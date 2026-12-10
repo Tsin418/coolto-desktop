@@ -3727,6 +3727,14 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
   x64；更新下载写入流补 error 监听与 drain 背压，磁盘满/占用不再成为主进程未捕获异常；PDF 双栏拆分时零星
   区间（右对齐日期、电话等）并入最近的栏，不再丢字。各项回归测试均先在旧代码失败。mac 更新链路仍未经真实
   打包与 macOS 实机验收，不标记完成；生产 feed 为空导致 mac 更新必失败仍待用户决策。
+- 2026-12-10 同一 PR 第三批：对话存储的读-改-写按对话文件串行（加密读写移至 `conversation-file.ts`，
+  沿用简历草稿仓库的按键 Promise 链），并发保存消息/关联简历/重命名不再互相覆盖，进行中的写入也不能复活已
+  删除的对话；两项回归测试在旧代码上每次失败。`conversation-store.ts` 245→237 行。
+- 2026-12-10 PR #9 CI：303ee8d/5f288a7 的 Windows 与 macOS `npm run check` 均失败（6574c1e 时 Windows 通过、
+  macOS 已失败）。本机以 8.3 短名 TEMP（模拟 GitHub Windows runner 的 `RUNNER~1` 临时目录）复现：唯一失败是新增
+  `owned-real-path` 测试用未 realpath 的 tmpdir 构造期望值，产品路径全部通过；已修正测试并在短名/常规 TEMP 下
+  均通过。macOS 失败日志需登录 GitHub 才能查看，伪 darwin 平台运行只得到 Windows 文件系统造成的假失败，根因
+  未定位，不标记 CI 通过。
 
 ## 明确不进入本路线
 

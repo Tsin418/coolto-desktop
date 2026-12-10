@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  mkdir, readFile, readdir, rm, unlink, writeFile,
-} from "node:fs/promises";
+import { mkdir, readdir, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
@@ -13,13 +11,12 @@ import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import { mergeExperienceImportResult, type ExperienceImportResultDetails } from "../../import/result-artifact.js";
 import { projectConversationMessages } from "./conversation-presentation.js";
 import { mergeMessageAttachments } from "./conversation-attachments.js";
-import { renameWithRetry } from "./atomic-rename.js";
+import { readConversationFile, serializeConversationChange, writeConversationFile } from "./conversation-file.js";
 import {
   UNTITLED_CONVERSATION, assertConversationId, conversationDetail, conversationSummary,
-  decryptConversation, deriveConversationTitle, encryptConversation, isMissingConversationFile,
-  isStoredConversation, type StoredConversation, withArtifactAnchor,
+  deriveConversationTitle, type StoredConversation, withArtifactAnchor,
 } from "./conversation-record.js";
-import { assertNoAmbiguousLegacyDirectory, localScopeDigest, requireScopedEnvelope, scopedDirectories } from "../../privacy/local-scope.js";
+import { assertNoAmbiguousLegacyDirectory, scopedDirectories } from "../../privacy/local-scope.js";
 
 export class ConversationStore {
   readonly #ownerId: string;
@@ -90,110 +87,124 @@ export class ConversationStore {
     assistantCompletedAt?: { timestamp: number; completedAt: string },
     terminal?: ConversationRunTerminal,
   ): Promise<ConversationDetail> {
-    const record = await this.getRecord(conversationId);
-    record.version = 4;
-    record.agentMessages = sanitizeAgentMessagesForPersistence(messages);
-    record.messageAttachments = mergeMessageAttachments(record.messageAttachments ?? [], pendingAttachments ?? [], messages, attachTimestamp);
-    if (assistantCompletedAt) record.assistantTimings = { ...(record.assistantTimings ?? {}), [String(assistantCompletedAt.timestamp)]: assistantCompletedAt.completedAt };
-    if (terminal) record.lastRun = structuredClone(terminal);
-    const visibleMessages = projectConversationMessages(record.agentMessages, record.messageAttachments, record.assistantTimings);
-    record.resumeArtifacts = (record.resumeArtifacts ?? []).map((artifact) =>
-      withArtifactAnchor(artifact, visibleMessages),
-    );
-    record.updatedAt = new Date().toISOString();
-    if (record.title === UNTITLED_CONVERSATION) record.title = deriveConversationTitle(messages);
-    await this.#write(record);
-    return conversationDetail(record);
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      record.version = 4;
+      record.agentMessages = sanitizeAgentMessagesForPersistence(messages);
+      record.messageAttachments = mergeMessageAttachments(record.messageAttachments ?? [], pendingAttachments ?? [], messages, attachTimestamp);
+      if (assistantCompletedAt) record.assistantTimings = { ...(record.assistantTimings ?? {}), [String(assistantCompletedAt.timestamp)]: assistantCompletedAt.completedAt };
+      if (terminal) record.lastRun = structuredClone(terminal);
+      const visibleMessages = projectConversationMessages(record.agentMessages, record.messageAttachments, record.assistantTimings);
+      record.resumeArtifacts = (record.resumeArtifacts ?? []).map((artifact) =>
+        withArtifactAnchor(artifact, visibleMessages),
+      );
+      record.updatedAt = new Date().toISOString();
+      if (record.title === UNTITLED_CONVERSATION) record.title = deriveConversationTitle(messages);
+      await this.#write(record);
+      return conversationDetail(record);
+    });
   }
 
   public async addResumeArtifact(
     conversationId: string,
     artifact: ResumeDraftArtifactReference,
   ): Promise<ConversationDetail> {
-    const record = await this.getRecord(conversationId);
-    record.version = 4;
-    const artifacts = record.resumeArtifacts ?? [];
-    const existing = artifacts.findIndex(
-      (candidate) => candidate.artifactId === artifact.artifactId,
-    );
-    if (existing >= 0) {
-      const previous = artifacts[existing];
-      artifacts[existing] = {
-        ...structuredClone(artifact),
-        ...(previous?.anchorMessageId
-          ? { anchorMessageId: previous.anchorMessageId }
-          : {}),
-      };
-    } else {
-      artifacts.push(structuredClone(artifact));
-    }
-    record.resumeArtifacts = artifacts;
-    record.activeResumeArtifactId = artifact.artifactId;
-    record.updatedAt = new Date().toISOString();
-    await this.#write(record);
-    return conversationDetail(record);
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      record.version = 4;
+      const artifacts = record.resumeArtifacts ?? [];
+      const existing = artifacts.findIndex(
+        (candidate) => candidate.artifactId === artifact.artifactId,
+      );
+      if (existing >= 0) {
+        const previous = artifacts[existing];
+        artifacts[existing] = {
+          ...structuredClone(artifact),
+          ...(previous?.anchorMessageId
+            ? { anchorMessageId: previous.anchorMessageId }
+            : {}),
+        };
+      } else {
+        artifacts.push(structuredClone(artifact));
+      }
+      record.resumeArtifacts = artifacts;
+      record.activeResumeArtifactId = artifact.artifactId;
+      record.updatedAt = new Date().toISOString();
+      await this.#write(record);
+      return conversationDetail(record);
+    });
   }
 
   public async setActiveResumeArtifact(
     conversationId: string,
     artifactId: string | undefined,
   ): Promise<ConversationDetail> {
-    const record = await this.getRecord(conversationId);
-    if (record.activeResumeArtifactId === artifactId) {
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      if (record.activeResumeArtifactId === artifactId) {
+        return conversationDetail(record);
+      }
+      if (artifactId) record.activeResumeArtifactId = artifactId;
+      else delete record.activeResumeArtifactId;
+      record.updatedAt = new Date().toISOString();
+      await this.#write(record);
       return conversationDetail(record);
-    }
-    if (artifactId) record.activeResumeArtifactId = artifactId;
-    else delete record.activeResumeArtifactId;
-    record.updatedAt = new Date().toISOString();
-    await this.#write(record);
-    return conversationDetail(record);
+    });
   }
 
   public async addExperienceImportResult(
     conversationId: string,
     result: ExperienceImportResultDetails,
   ): Promise<ConversationDetail> {
-    const record = await this.getRecord(conversationId);
-    record.version = 4;
-    const artifacts = record.experienceImportArtifacts ?? [];
-    const index = artifacts.findIndex(
-      (artifact) => artifact.proposalId === result.proposalId,
-    );
-    const merged = mergeExperienceImportResult(artifacts[index], result);
-    if (index >= 0) artifacts[index] = merged;
-    else artifacts.push(merged);
-    record.experienceImportArtifacts = artifacts;
-    record.updatedAt = new Date().toISOString();
-    await this.#write(record);
-    return conversationDetail(record);
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      record.version = 4;
+      const artifacts = record.experienceImportArtifacts ?? [];
+      const index = artifacts.findIndex(
+        (artifact) => artifact.proposalId === result.proposalId,
+      );
+      const merged = mergeExperienceImportResult(artifacts[index], result);
+      if (index >= 0) artifacts[index] = merged;
+      else artifacts.push(merged);
+      record.experienceImportArtifacts = artifacts;
+      record.updatedAt = new Date().toISOString();
+      await this.#write(record);
+      return conversationDetail(record);
+    });
   }
 
   public async rename(
     conversationId: string,
     title: string,
   ): Promise<ConversationSummary> {
-    const record = await this.getRecord(conversationId);
-    record.title = title.trim().slice(0, 80) || UNTITLED_CONVERSATION;
-    record.updatedAt = new Date().toISOString();
-    await this.#write(record);
-    return conversationSummary(record);
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      record.title = title.trim().slice(0, 80) || UNTITLED_CONVERSATION;
+      record.updatedAt = new Date().toISOString();
+      await this.#write(record);
+      return conversationSummary(record);
+    });
   }
 
   public async saveRunTerminal(
     conversationId: string,
     terminal: ConversationRunTerminal,
   ): Promise<ConversationDetail> {
-    const record = await this.getRecord(conversationId);
-    record.version = 4;
-    record.lastRun = structuredClone(terminal);
-    record.updatedAt = terminal.updatedAt;
-    await this.#write(record);
-    return conversationDetail(record);
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      record.version = 4;
+      record.lastRun = structuredClone(terminal);
+      record.updatedAt = terminal.updatedAt;
+      await this.#write(record);
+      return conversationDetail(record);
+    });
   }
 
   public async delete(conversationId: string): Promise<void> {
-    await this.getRecord(conversationId);
-    await unlink(this.#pathFor(conversationId));
+    return this.#serial(conversationId, async () => {
+      await this.getRecord(conversationId);
+      await unlink(this.#pathFor(conversationId));
+    });
   }
 
   public async clearAll(): Promise<void> {
@@ -205,37 +216,18 @@ export class ConversationStore {
     return join(this.#directory, `${conversationId}.coolto`);
   }
 
-  async #readFile(path: string): Promise<StoredConversation | undefined> {
-    try {
-      const encrypted = await readFile(path);
-      const serialized = decryptConversation(encrypted);
-      const parsed = JSON.parse(serialized) as unknown;
-      const record = requireScopedEnvelope<StoredConversation>(
-        parsed,
-        this.#apiBaseUrl,
-        this.#ownerId,
-      );
-      if (!isStoredConversation(record)) throw new Error("本地对话格式无效");
-      return record;
-    } catch (error: unknown) {
-      if (isMissingConversationFile(error)) {
-        return undefined;
-      }
-      throw error;
-    }
+  #readFile(path: string): Promise<StoredConversation | undefined> {
+    return readConversationFile(path, this.#apiBaseUrl, this.#ownerId);
   }
 
   async #write(record: StoredConversation): Promise<void> {
     await this.#ensureDirectory();
-    const destination = this.#pathFor(record.id);
-    const temporary = `${destination}.${randomUUID()}.tmp`;
-    const encrypted = encryptConversation(JSON.stringify({
-      scopeDigest: localScopeDigest(this.#apiBaseUrl, this.#ownerId),
-      ownerId: this.#ownerId,
-      value: record,
-    }));
-    await writeFile(temporary, encrypted, { mode: 0o600 });
-    await renameWithRetry(temporary, destination);
+    await writeConversationFile(this.#pathFor(record.id), record, this.#apiBaseUrl, this.#ownerId);
+  }
+
+  #serial<T>(conversationId: string, task: () => Promise<T>): Promise<T> {
+    assertConversationId(conversationId);
+    return serializeConversationChange(this.#pathFor(conversationId), task);
   }
 
   async #ensureDirectory(): Promise<void> {
