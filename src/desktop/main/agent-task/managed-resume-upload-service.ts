@@ -66,7 +66,7 @@ export class ManagedResumeUploadService {
   public async cleanupTask(taskId: string): Promise<void> {
     const path = this.#taskDirectory(taskId);
     this.#pending.delete(taskId);
-    await rm(path, { recursive: true, force: true });
+    await rm(path, { recursive: true, force: true, maxRetries: 5 });
   }
 
   public async cleanupExpired(now = Date.now()): Promise<void> {
@@ -84,7 +84,7 @@ export class ManagedResumeUploadService {
 
   public async clearAll(): Promise<void> {
     this.#pending.clear();
-    await rm(this.#ownerDirectory, { recursive: true, force: true });
+    await rm(this.#ownerDirectory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   async #stage(

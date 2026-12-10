@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { app, safeStorage } from "electron";
 
+import { renameWithRetry } from "../atomic-rename.js";
 import { canonicalApiOrigin } from "../../../privacy/export-canonical.js";
 
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
@@ -62,7 +63,7 @@ export class DeviceIdentityStore {
     await writeFile(temporary, encrypt(JSON.stringify(identities)), {
       mode: 0o600,
     });
-    await rename(temporary, this.#path);
+    await renameWithRetry(temporary, this.#path);
   }
 }
 

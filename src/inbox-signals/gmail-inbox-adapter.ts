@@ -5,6 +5,7 @@ import type {
   MailConnection,
 } from "./inbox-signal-types.js";
 import { fetchMailJson, MailHttpError, record, string } from "./mail-http.js";
+import { charsetParameter, decodeHtmlBytes, decodeWith } from "../net/html-charset.js";
 import { boundedMailText, htmlToPlainText } from "./mail-text.js";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -163,7 +164,7 @@ function readHeaders(value: unknown): Record<string, string> {
 }
 
 function readBody(part: Record<string, unknown>): string {
-  const own = decodeBody(record(part.body ?? {}, "Gmail body"), part.mimeType);
+  const own = decodeBody(part);
   if (own) return own;
   const parts = Array.isArray(part.parts) ? part.parts.map((item) => record(item, "Gmail part")) : [];
   const plain = parts.find((item) => item.mimeType === "text/plain");
@@ -177,10 +178,12 @@ function readBody(part: Record<string, unknown>): string {
   return "";
 }
 
-function decodeBody(body: Record<string, unknown>, mimeType: unknown): string {
+/** Gmail returns part bytes in the part's own charset (often GB2312/GBK), not UTF-8. */
+function decodeBody(part: Record<string, unknown>): string {
+  const body = record(part.body ?? {}, "Gmail body");
   if (typeof body.data !== "string") return "";
-  const decoded = Buffer.from(
-    body.data.replace(/-/gu, "+").replace(/_/gu, "/"), "base64",
-  ).toString("utf8");
-  return mimeType === "text/html" ? htmlToPlainText(decoded) : boundedMailText(decoded);
+  const bytes = Buffer.from(body.data, "base64url");
+  const contentType = readHeaders(part.headers)["content-type"] ?? null;
+  if (part.mimeType === "text/html") return htmlToPlainText(decodeHtmlBytes(bytes, contentType));
+  return boundedMailText(decodeWith(charsetParameter(contentType), bytes));
 }

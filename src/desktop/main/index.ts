@@ -14,8 +14,10 @@ import { runResumePerformanceQa } from "./resume-performance-qa.js";
 import { runResumeRendererQa } from "./dev-resume-renderer-qa.js";
 import { initializeNativeProtection } from "./native-protection.js";
 import { CalendarDeepLinkRouter } from "./calendar/calendar-deep-link-router.js";
+import { APP_USER_MODEL_ID } from "./app-identity.js";
 
 let mainWindow: BrowserWindow | undefined;
+if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(APP_USER_MODEL_ID);
 const calendarDeepLinks = new CalendarDeepLinkRouter(() => mainWindow);
 calendarDeepLinks.listen();
 calendarDeepLinks.acceptArguments(process.argv);

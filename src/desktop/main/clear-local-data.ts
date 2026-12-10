@@ -18,19 +18,31 @@ export interface ClearLocalDataTargets {
   calendar: { clearAll(): Promise<void> };
   managedResumeUploads: { clearAll(): Promise<void> };
   onboarding?: { clearLocal(): Promise<void> };
+  material?: { host: { clearLocalData(): Promise<void> } };
 }
 
 export async function clearLocalData(targets: ClearLocalDataTargets): Promise<void> {
-  await targets.conversations.clearAll();
-  await targets.onboarding?.clearLocal();
-  await targets.resumeDrafts.clearAll();
-  await targets.agentHarness.clearAll();
-  await targets.mailConnections.clearAll();
-  await targets.calendar.clearAll();
-  await targets.managedResumeUploads.clearAll();
-  await targets.deliveryResumeFiles.clearAll();
-  targets.selectedFiles.clear();
-  targets.syncStore.purgeLocal();
+  const steps: Array<() => void | Promise<void>> = [
+    // First, so the material host and its OCR worker release their files.
+    () => targets.material?.host.clearLocalData(),
+    () => targets.conversations.clearAll(),
+    () => targets.onboarding?.clearLocal(),
+    () => targets.resumeDrafts.clearAll(),
+    () => targets.agentHarness.clearAll(),
+    () => targets.mailConnections.clearAll(),
+    () => targets.calendar.clearAll(),
+    () => targets.managedResumeUploads.clearAll(),
+    () => targets.deliveryResumeFiles.clearAll(),
+    () => targets.selectedFiles.clear(),
+    () => targets.syncStore.purgeLocal(),
+  ];
+  // One locked file (common on Windows) must not leave every later target intact.
+  const failures: unknown[] = [];
+  for (const step of steps) {
+    try { await step(); } catch (error: unknown) { failures.push(error); }
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, "本地数据仍有部分未清除");
 }
 
 export interface ClearLocalBusinessServices extends Omit<ClearLocalDataTargets, "syncStore"> {

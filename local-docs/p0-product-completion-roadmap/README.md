@@ -3701,6 +3701,26 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
   Electron production build），`git diff --check` 通过。隔离真实 Electron production renderer + preload
   自动点击验收 9/9：原对话/上下文/A4 恢复、确认弹窗、新空白绑定对话、旧对话保留及全局新对话清理均通过；
   未调用模型、云端保存、正式用户数据、package、commit、push、上传或发版，BE5/S4.5 阶段总状态不变。
+- 2026-12-10 按用户“完善桌面端、确保改动兼容 mac 和 Windows”目标模式继续加固（分支
+  `fix/desktop-hardening-cross-platform`，追加到已开 PR #9，用户要求以 PR 提交、不合并）。本轮修复：
+  JD/网页与 Gmail 正文按 BOM→header charset→`<meta charset>`→UTF-8 解码，HTML 实体单遍解码；托盘图标
+  原 PNG 损坏（真实 Electron 读出 0×0），换为 16/32px 双倍图；本地桌面身份与同步密钥首启并发去重，写入
+  改为临时文件 + `renameWithRetry`；Agent 任务调度器防重入、失败指数退避（15s→15min）并在授权过期时
+  转 `expired`；提醒超时宽限 60s；Windows 打包版设置与 NSIS 一致的 AUMID `com.coolto.app`；两处对话框
+  在输入法组合中不响应 Esc/Enter；7 个账号/隐私/引导/日历/AI 配置存储的原子 rename 与 13 处递归删除
+  加入 Windows 锁重试；PDF 导出临时名与文件名按 UTF-8 255 字节截断（macOS 中文长名）；清除本地数据
+  先清素材库并逐项尝试、汇总失败；账号清理补齐素材目录；userData 上层存在 junction/subst/符号链接
+  （含 macOS `/var`→`/private/var`）时所有权校验改为按锚点真实路径比较，链接位于应用目录内仍拒绝；
+  账号切换时暂存目录被占用不再中断授权撤销；pdf.js 补齐 CMap 与标准字体目录，非嵌入中文字体 PDF
+  不再被误判为扫描件（OCR 渲染同步修复）；材料库构造时的后台加载在目录被清除后不再产生主进程未处理的
+  Promise 拒绝（此前 `material-product-approval-recovery` 在 Windows 上约 1/8～3/10 偶发失败，修复后
+  连续 12 次通过）。验证：每项新增回归测试均先在旧代码失败、新代码通过；
+  真实 Electron 读取托盘图标为 16×16、scale [1,2]；真实 Electron 从 `app.asar` 内以正斜杠路径读取
+  CMap 成功；`npm run check` 全绿（1424 个源文件均 ≤250 行、1715 项测试 1713 通过/0 失败/2 项 Windows 平台 skip、Node/Renderer typecheck、Node 与 Electron production build）；`git diff --check` 通过。未做：macOS 实机与真实打包验收
+  （托盘 template 图、AUMID 通知归属需打包后复核）；待用户决策项——Experience 未保存时退出被静默
+  拦截的确认弹窗（UI）、登出与运行中任务取消顺序、面试时区、macOS 生产更新 feed 为空导致更新必失败、
+  缺密钥时的孤立同步库、Ctrl/Cmd+R 默认菜单刷新；渲染层标题栏/对话框层级/侧栏折叠/聊天外链等 UI
+  修复需先出方案。未 package、未发版、未合并 PR。
 
 ## 明确不进入本路线
 

@@ -92,7 +92,7 @@ export class LocalSyncStore {
   public async removeLocalDirectory(): Promise<void> {
     const root = join(app.getPath("userData"), "sync");
     await assertOwnedSyncDirectoryTarget(root, this.directory);
-    await rm(this.directory, { recursive: true, force: true });
+    await rm(this.directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   public getState(): LocalSyncState | undefined {

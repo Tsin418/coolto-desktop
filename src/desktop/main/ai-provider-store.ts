@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { app, safeStorage } from "electron";
@@ -11,6 +11,7 @@ import {
   type AiProviderConfig,
   type AiProviderPublicView,
 } from "../../ai-provider-config.js";
+import { renameWithRetry } from "./atomic-rename.js";
 import { setAiProviderOverride } from "../../ai-provider-runtime.js";
 
 export class ElectronAiProviderStore {
@@ -44,7 +45,7 @@ export class ElectronAiProviderStore {
       safeStorage.encryptString(JSON.stringify(next)),
       { mode: 0o600 },
     );
-    await rename(temporary, this.#path);
+    await renameWithRetry(temporary, this.#path);
     setAiProviderOverride(next);
     return toAiProviderPublicView(next);
   }

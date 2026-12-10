@@ -2,6 +2,10 @@ import type { Reminder } from "../../../tracker/child-types.js";
 import { reminderDueState } from "../../../tracker/reminder-schedule.js";
 
 const MISSED_WINDOW_MS = 24 * 60 * 60 * 1_000;
+// Reminders are scanned every 15 s, so a reminder shown within this grace
+// period is on time; only one surfaced later (app closed, machine asleep) is
+// labelled as missed.
+const LATE_GRACE_MS = 60_000;
 
 export interface ReminderSchedulerStore {
   list(): Promise<Reminder[]>;
@@ -71,7 +75,7 @@ export class ReminderSchedulerCore {
     const key = this.#key(reminder);
     this.#active.add(key);
     const notification = this.createNotification(
-      reminder, now.getTime() > Date.parse(reminder.remindAt),
+      reminder, now.getTime() - Date.parse(reminder.remindAt) > LATE_GRACE_MS,
     );
     notification.once("show", () => this.#delivered(reminder, key));
     notification.once("failed", () => this.#active.delete(key));

@@ -52,7 +52,7 @@ export class ElectronAgentHarnessPersistence implements AgentHarnessStatePersist
   }
 
   public async clear(): Promise<void> {
-    await rm(this.#directory, { recursive: true, force: true });
+    await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 

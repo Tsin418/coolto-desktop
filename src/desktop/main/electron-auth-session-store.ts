@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
   mkdir,
   readFile,
-  rename,
   unlink,
   writeFile,
 } from "node:fs/promises";
@@ -14,6 +13,7 @@ import type {
   AuthSessionStore,
   StoredAuthSession,
 } from "../../auth/session-store.js";
+import { renameWithRetry } from "./atomic-rename.js";
 
 export class ElectronAuthSessionStore implements AuthSessionStore {
   readonly #apiBaseUrl: string;
@@ -50,7 +50,7 @@ export class ElectronAuthSessionStore implements AuthSessionStore {
     await writeFile(temporary, encrypt(JSON.stringify(session)), {
       mode: 0o600,
     });
-    await rename(temporary, this.#path);
+    await renameWithRetry(temporary, this.#path);
   }
 
   public async clear(): Promise<void> {

@@ -4,6 +4,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { app } from "electron";
 
 import { legacyOwnerKey, localScopeKey, syncScopeKey } from "../../../privacy/local-scope.js";
+import { resolvesInPlace } from "../owned-real-path.js";
 
 export interface AccountLocalPath {
   rootName: string;
@@ -24,6 +25,7 @@ export function accountLocalPaths(
       "managed-resume-uploads", "onboarding-demo"]
       .map((rootName) => ({ rootName, path: join(root, rootName, scope), kind: "directory" as const })),
     { rootName: "sync", path: join(root, "sync", syncScopeKey(apiBaseUrl, ownerId)), kind: "directory" },
+    { rootName: "materials", path: join(root, "materials", syncScopeKey(apiBaseUrl, ownerId)), kind: "directory" },
     { rootName: "onboarding", path: join(root, "onboarding", `${scope}.coolto`), kind: "file" },
   ];
 }
@@ -58,9 +60,11 @@ async function removeOwnedPath(userDataRoot: string, entry: AccountLocalPath): P
   const root = resolve(userDataRoot, entry.rootName);
   const rootReal = await existingRealPath(root);
   if (!rootReal) return;
-  if (!samePath(root, rootReal)) throw new Error("本地账号目录不是应用拥有的目录");
+  if (!await resolvesInPlace(userDataRoot, root, rootReal)) {
+    throw new Error("本地账号目录不是应用拥有的目录");
+  }
   const target = resolve(entry.path);
-  assertChild(rootReal, target);
+  assertChild(root, target);
   const info = await lstat(target).catch((error: unknown) => {
     if (isMissing(error)) return undefined;
     throw error;
@@ -72,8 +76,8 @@ async function removeOwnedPath(userDataRoot: string, entry: AccountLocalPath): P
   }
   const targetReal = await realpath(target);
   assertChild(rootReal, targetReal);
-  if (!samePath(target, targetReal)) throw new Error("拒绝删除链接目标");
-  await rm(target, { recursive: entry.kind === "directory", force: true });
+  if (!await resolvesInPlace(userDataRoot, target, targetReal)) throw new Error("拒绝删除链接目标");
+  await rm(target, { recursive: entry.kind === "directory", force: true, maxRetries: 5 });
 }
 
 function assertChild(root: string, target: string): void {
@@ -85,10 +89,6 @@ async function existingRealPath(path: string): Promise<string | undefined> {
     if (isMissing(error)) return undefined;
     throw error;
   }
-}
-function samePath(left: string, right: string): boolean {
-  const values = [resolve(left), resolve(right)];
-  return process.platform === "win32" ? values[0]!.toLowerCase() === values[1]!.toLowerCase() : values[0] === values[1];
 }
 function isMissing(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "code" in error && Reflect.get(error, "code") === "ENOENT");

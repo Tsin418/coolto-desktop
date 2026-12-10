@@ -145,11 +145,11 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
   }
 
   public async clearStaging(): Promise<void> {
-    await rm(this.#stagingDirectory, { recursive: true, force: true });
+    await rm(this.#stagingDirectory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   public async clearAll(): Promise<void> {
-    await rm(this.directory, { recursive: true, force: true });
+    await rm(this.directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   async #update(
@@ -223,7 +223,7 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
     if (this.#initialized) return;
     this.#initialized = true;
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
-    await rm(this.#stagingDirectory, { recursive: true, force: true });
+    await rm(this.#stagingDirectory, { recursive: true, force: true, maxRetries: 5 });
     const names = await readdir(this.directory);
     await Promise.all(names.filter((name) => name.endsWith(".tmp"))
       .map((name) => unlink(join(this.directory, name)).catch(() => undefined)));

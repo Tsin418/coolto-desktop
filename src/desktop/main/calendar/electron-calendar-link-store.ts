@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { app, safeStorage } from "electron";
@@ -12,6 +12,7 @@ import type {
   CalendarLink,
   CalendarLinkRepository,
 } from "../../../calendar/calendar-types.js";
+import { renameWithRetry } from "../atomic-rename.js";
 
 interface StoredLinks {
   version: 1;
@@ -61,7 +62,7 @@ export class ElectronCalendarLinkStore implements CalendarLinkRepository {
     await this.#load();
     await this.#write(async () => {
       this.#links.clear();
-      await rm(this.#directory, { recursive: true, force: true });
+      await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
     });
   }
 
@@ -104,7 +105,7 @@ export class ElectronCalendarLinkStore implements CalendarLinkRepository {
         ownerId: this.ownerId,
         value: payload,
       })), { mode: 0o600 });
-      await rename(temporary, this.#path);
+      await renameWithRetry(temporary, this.#path);
     } finally {
       await rm(temporary, { force: true });
     }

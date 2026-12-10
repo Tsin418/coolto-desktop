@@ -1,6 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
+import { decodeHtmlBytes } from "./html-charset.js";
 import { htmlToVisibleText } from "./html-visible-text.js";
 import {
   assertPublicHttpsUrl,
@@ -53,7 +54,7 @@ export async function fetchPublicHttpsText(
     if (Number.isFinite(length) && length > PUBLIC_HTTPS_MAX_BYTES) {
       throw new Error("岗位页面过大，无法抓取");
     }
-    const body = await readLimited(response);
+    const body = decodeHtmlBytes(await readLimited(response), type);
     const text = htmlToVisibleText(body);
     if (text.length < 10) throw new Error("岗位页面没有足够的可读正文");
     return { url: current.toString(), title: titleOf(body, current), text };
@@ -81,9 +82,11 @@ async function assertResolvedPublic(
   }
 }
 
-async function readLimited(response: Response): Promise<string> {
+async function readLimited(response: Response): Promise<Uint8Array> {
   const reader = response.body?.getReader();
-  if (!reader) return (await response.text()).slice(0, PUBLIC_HTTPS_MAX_BYTES);
+  if (!reader) {
+    return new Uint8Array(await response.arrayBuffer()).subarray(0, PUBLIC_HTTPS_MAX_BYTES);
+  }
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -94,7 +97,7 @@ async function readLimited(response: Response): Promise<string> {
     if (total > PUBLIC_HTTPS_MAX_BYTES) throw new Error("岗位页面过大，无法抓取");
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
 
 function titleOf(html: string, url: URL): string {

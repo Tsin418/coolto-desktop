@@ -1,5 +1,7 @@
 import { lstat, realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+
+import { resolvesInPlace } from "../owned-real-path.js";
 
 export function assertOwnedSyncDirectory(
   syncRoot: string,
@@ -22,7 +24,8 @@ export async function assertOwnedSyncDirectoryTarget(
   assertOwnedSyncDirectory(syncRoot, accountDirectory);
   const rootReal = await existingRealPath(syncRoot);
   if (!rootReal) return;
-  if (!samePath(syncRoot, rootReal)) {
+  const userData = dirname(resolve(syncRoot));
+  if (!await resolvesInPlace(userData, syncRoot, rootReal)) {
     throw new Error("拒绝删除链接同步根目录");
   }
   const info = await lstat(accountDirectory).catch((error: unknown) => {
@@ -33,7 +36,7 @@ export async function assertOwnedSyncDirectoryTarget(
   if (info.isSymbolicLink()) throw new Error("拒绝删除链接同步目录");
   const targetReal = await realpath(accountDirectory);
   assertOwnedSyncDirectory(rootReal, targetReal);
-  if (!samePath(accountDirectory, targetReal)) {
+  if (!await resolvesInPlace(userData, accountDirectory, targetReal)) {
     throw new Error("拒绝删除链接同步目录");
   }
 }
@@ -43,13 +46,6 @@ async function existingRealPath(path: string): Promise<string | undefined> {
     if (isMissing(error)) return undefined;
     throw error;
   }
-}
-
-function samePath(left: string, right: string): boolean {
-  const values = [resolve(left), resolve(right)];
-  return process.platform === "win32"
-    ? values[0]!.toLowerCase() === values[1]!.toLowerCase()
-    : values[0] === values[1];
 }
 
 function isMissing(error: unknown): boolean {

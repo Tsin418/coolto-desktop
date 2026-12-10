@@ -2,6 +2,7 @@ import mammoth from "mammoth";
 import { createRequire } from "node:module";
 
 import { extractLayoutText } from "./pdf-layout.js";
+import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
 import { ensurePdfEnvironment } from "./pdfjs-environment.js";
 import type {
   MaterialSelectedFileContent,
@@ -135,6 +136,7 @@ async function parsePdfPages(content: Buffer): Promise<string[]> {
   ) as typeof import("pdfjs-dist/legacy/build/pdf.mjs");
   const loadingTask = getDocument({
     data: new Uint8Array(content),
+    ...pdfjsDataOptions((id) => nodeRequire.resolve(id)),
   });
   const document = await loadingTask.promise;
   const pages: string[] = [];

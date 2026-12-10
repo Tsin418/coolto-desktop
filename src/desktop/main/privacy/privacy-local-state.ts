@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { mkdir, open, readFile, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { app, safeStorage } from "electron";
 
+import { renameWithRetry } from "../atomic-rename.js";
 import { canonicalApiOrigin } from "../../../privacy/export-canonical.js";
 import { localScopeDigest } from "../../../privacy/local-scope.js";
 import {
@@ -104,7 +105,7 @@ export class PrivacyLocalState {
       throw failure;
     }
     try {
-      await rename(temporary, this.#path);
+      await renameWithRetry(temporary, this.#path);
     } catch (error: unknown) {
       await unlink(temporary).catch(() => undefined);
       throw error;

@@ -17,7 +17,7 @@ test("deletion recovery discovery is fail-closed for links, corruption, ambiguit
   assert.match(source, /stat\(resolvedPath\)[\s\S]+size > 1024 \* 1024/u);
   assert.match(source, /必须是普通文件/u);
   assert.match(source, /handle\.sync\(\)/u);
-  assert.match(source, /rename\(temporary, destination\)/u);
+  assert.match(source, /renameWithRetry\(temporary, destination\)/u);
   assert.match(source, /unlink\(temporary\)/u);
 });
 test("discovery validates record self-binding before filtering foreign origins", async () => {

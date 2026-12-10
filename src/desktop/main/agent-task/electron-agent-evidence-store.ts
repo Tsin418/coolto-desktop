@@ -70,7 +70,7 @@ export class ElectronAgentEvidenceStore implements AgentEvidenceStore {
   }
 
   public clearAll(): Promise<void> {
-    return rm(this.#directory, { recursive: true, force: true });
+    return rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   #path(id: string): string { return join(this.#directory, `${id}.coolto`); }

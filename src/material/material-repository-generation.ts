@@ -38,7 +38,7 @@ export class MaterialGenerationStore {
     });
   }
   public async clear(): Promise<void> {
-    await this.#withRootLock(async () => { this.#catalog.clear(); this.#generation = undefined; await rm(this.root, { recursive: true, force: true }); });
+    await this.#withRootLock(async () => { this.#catalog.clear(); this.#generation = undefined; await rm(this.root, { recursive: true, force: true, maxRetries: 5 }); });
   }
 
   async #read<T>(operation: () => T | Promise<T>): Promise<T> {

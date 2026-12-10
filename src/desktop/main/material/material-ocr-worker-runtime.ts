@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { pdfjsDataOptions } from "../../../files/pdfjs-data-paths.js";
 import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/material-ocr-service.js";
 import type { MaterialOcrSegmentRecord } from "../../../material/material-repository.js";
 import type { MaterialMediaKind } from "../../../material/material-types.js";
@@ -171,7 +172,7 @@ async function renderPdfPages(bytes: Uint8Array): Promise<Buffer[]> {
   if (typeof globals.DOMPoint !== "function") globals.DOMPoint = canvasModule.DOMPoint;
   const { getDocument } = nodeRequire("pdfjs-dist/legacy/build/pdf.mjs") as typeof import("pdfjs-dist/legacy/build/pdf.mjs");
   const { createCanvas } = canvasModule;
-  const loadingTask = getDocument({ data: bytes });
+  const loadingTask = getDocument({ data: bytes, ...pdfjsDataOptions((id) => nodeRequire.resolve(id)) });
   const document = await loadingTask.promise;
   const pages: Buffer[] = [];
   let totalPixels = 0;

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { app, safeStorage } from "electron";
 
+import { renameWithRetry } from "../atomic-rename.js";
 import { localScopeDigest, localScopeKey, legacyOwnerKey, requireScopedEnvelope } from "../../../privacy/local-scope.js";
 import {
   ONBOARDING_VERSION,
@@ -56,7 +57,7 @@ export class ElectronOnboardingStateRepository implements OnboardingStateReposit
       value: status,
     }));
     await writeFile(temporary, encrypted, { mode: 0o600 });
-    await rename(temporary, this.#path);
+    await renameWithRetry(temporary, this.#path);
   }
 
   public async clear(): Promise<void> {

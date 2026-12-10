@@ -7,6 +7,7 @@ import {
   app,
   nativeImage,
   type BrowserWindow,
+  type NativeImage,
 } from "electron";
 
 import {
@@ -14,11 +15,17 @@ import {
   type DesktopShellPrefs,
 } from "./desktop-shell-prefs.js";
 import { resetQuitFlush } from "./quit-flush.js";
+import { TRAY_ICON_PNG_1X, TRAY_ICON_PNG_2X } from "./tray-icon-data.js";
 
-const TRAY_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAADUlEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
-  "base64",
-);
+function createTrayIcon(): NativeImage {
+  const image = nativeImage.createFromBuffer(
+    Buffer.from(TRAY_ICON_PNG_1X, "base64"), { scaleFactor: 1 },
+  );
+  image.addRepresentation({
+    scaleFactor: 2, buffer: Buffer.from(TRAY_ICON_PNG_2X, "base64"),
+  });
+  return image;
+}
 
 export interface DesktopWindowShell {
   prefs(): DesktopShellPrefs;
@@ -33,7 +40,7 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
   let prefs = parseDesktopShellPrefs(undefined);
   let quitting = false;
   const path = join(app.getPath("userData"), "desktop-shell.json");
-  const tray = new Tray(nativeImage.createFromBuffer(TRAY_PNG));
+  const tray = new Tray(createTrayIcon());
   const show = (): void => {
     if (window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();

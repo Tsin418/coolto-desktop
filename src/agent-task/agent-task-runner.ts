@@ -113,6 +113,16 @@ export class AgentTaskRunner {
     return next;
   }
 
+  /** Settles a queued/waiting task whose DelegationGrant lapsed; it never runs again. */
+  public async expire(taskId: string): Promise<AgentTaskV1> {
+    const task = await this.services.tasks.get(taskId);
+    if (task.status !== "queued" && task.status !== "waiting") return task;
+    const next = await this.services.tasks.setHostStatus(taskId, "expired");
+    await this.#reconcile(task, "grant_expired_before_receipt");
+    await this.changed(next);
+    return next;
+  }
+
   public async resume(taskId: string): Promise<AgentTaskV1> {
     const task = await this.services.tasks.get(taskId);
     const grant = await this.#grantContext(taskId);

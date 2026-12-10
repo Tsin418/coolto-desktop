@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 
 import type { DesktopApi, PrivacyDeletionState } from "@desktop/types";
 import { translate } from "../i18n/locale";
+import { isImeComposing } from "../lib/ime-keyboard";
 
 const props = defineProps<{
   api: DesktopApi;
@@ -93,6 +94,7 @@ function stepStatus(status: PrivacyDeletionState["steps"][number]["status"]): st
   })[status];
 }
 function keydown(event: KeyboardEvent): void {
+  if (isImeComposing(event)) return;
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();

@@ -53,7 +53,7 @@ export class OnboardingBrowserDemo {
   public async cleanup(): Promise<void> {
     this.operator.revokeWriteAccess("onboarding_demo_complete");
     this.browser.close();
-    await rm(this.#directory, { recursive: true, force: true });
+    await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   async #prepareResume(): Promise<void> {

@@ -114,7 +114,7 @@ let flushCalls = 0;
   },
   Menu: { buildFromTemplate: (template: unknown) => template },
   Tray: FakeTray,
-  nativeImage: { createFromBuffer: () => ({}) },
+  nativeImage: { createFromBuffer: () => ({ addRepresentation: () => {} }) },
 };
 const stubSource = ["app", "dialog", "Menu", "Tray", "nativeImage"]
   .map((name) => `export const ${name} = globalThis.__cooltoElectronStub.${name};`)

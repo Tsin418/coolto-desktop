@@ -67,7 +67,7 @@ export class ResumeDraftFileRepository {
   }
 
   public async clearAll(): Promise<void> {
-    await rm(this.directory, { recursive: true, force: true });
+    await rm(this.directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   public async save(draft: LocalResumeDraft): Promise<void> {

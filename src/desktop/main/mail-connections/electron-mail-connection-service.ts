@@ -109,7 +109,7 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
   public async clearAll(): Promise<void> {
     this.#connections = [];
     this.#tokens.clear();
-    await rm(this.#directory, { recursive: true, force: true });
+    await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
   async #accessToken(connectionId: string): Promise<string> {

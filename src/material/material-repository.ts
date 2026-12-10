@@ -76,6 +76,9 @@ export class EncryptedMaterialRepository implements MaterialRepository {
     this.#store = new MaterialGenerationStore(this.#root, this.#key, this.#ownerId, (value) => this.#aad(value));
     this.#proposalJournal = new EncryptedMaterialApprovalJournal(this.#root, this.#key, this.#aad("proposal-journal"));
     this.#ready = this.#store.load();
+    // 只用审批日志的调用方从不 await #ready；目录在后台加载期间被清除时，失败仍由下一次
+    // 读写抛给调用方，但不能变成主进程未处理的 Promise 拒绝。
+    this.#ready.catch(() => undefined);
   }
 
   public proposalJournal(): MaterialApprovalJournal { return this.#proposalJournal; }

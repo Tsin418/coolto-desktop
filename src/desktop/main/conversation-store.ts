@@ -197,7 +197,7 @@ export class ConversationStore {
   }
 
   public async clearAll(): Promise<void> {
-    await rm(this.#directory, { recursive: true, force: true });
+    await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
 

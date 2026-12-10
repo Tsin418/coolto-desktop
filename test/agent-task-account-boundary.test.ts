@@ -50,3 +50,40 @@ test("account change revokes gate, run and immutable grant", async () => {
     "cancel", "files", "delivery-staging",
   ]);
 });
+
+test("a locked staging folder does not stop account-change cleanup", async () => {
+  const ownerId = "owner";
+  const harness = new AgentHarnessServices(
+    ownerId,
+    new AgentHarnessStateRepository(ownerId, new MemoryAgentHarnessStatePersistence()),
+  );
+  const task = await harness.tasks.create("conversation", "Monitor roles");
+  const now = Date.now();
+  await harness.grants.create({
+    ownerId, taskId: task.id, taskGoalHash: task.goalHash,
+    allowedDomains: ["jobs.example"], blockedDomains: [],
+    allowedActions: ["browser.read", "task.lifecycle"],
+    jobCriteria: {}, assetPolicy: {}, answerPolicy: {}, submissionBudget: {},
+    unattended: true, validFrom: new Date(now - 1000).toISOString(),
+    expiresAt: new Date(now + 60_000).toISOString(), policyVersion: "be2",
+    confirmedByUserAt: new Date(now).toISOString(),
+  });
+  const calls: string[] = [];
+  const current = {
+    agentHarness: harness,
+    agent: { quiesce: async () => undefined },
+    selectedFiles: { clear: () => undefined },
+    deliveryResumeFiles: { clearStaging: async () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); } },
+    onboardingBrowser: { cleanup: async () => { calls.push("onboarding"); } },
+    reminderScheduler: { quiesce: async () => undefined },
+    agentTaskScheduler: { quiesce: async () => undefined },
+  } as unknown as UserServices;
+  await clearUserServices({
+    current,
+    reason: "account_changed",
+    browser: { revokeWriteAccess: () => undefined } as never,
+    status: { clear: () => undefined } as never,
+  });
+  assert.deepEqual(calls, ["onboarding"]);
+  assert.equal((await harness.grants.getActive(task.id)).revocation?.reason, "account_changed");
+});

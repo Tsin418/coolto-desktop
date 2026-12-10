@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
@@ -31,6 +31,22 @@ test("local desktop identity persists user and device ids", async () => {
     const user = createLocalDesktopUser(first.userId, first.deviceId);
     assert.equal(user.email, LOCAL_DESKTOP_EMAIL);
     assert.equal(user.status, "active");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("concurrent first launches share one local identity and leave no temp files", async () => {
+  const root = await mkdtemp(join(tmpdir(), "local-desktop-"));
+  try {
+    const path = localDesktopIdentityPath(root);
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => new LocalDesktopIdentityStore(path).loadOrCreate()),
+    );
+    assert.equal(new Set(results.map((item) => item.userId)).size, 1);
+    const stored = JSON.parse(await readFile(path, "utf8")) as { userId: string };
+    assert.equal(stored.userId, results[0]!.userId);
+    assert.deepEqual(await readdir(join(root, "local-desktop")), ["identity.json"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

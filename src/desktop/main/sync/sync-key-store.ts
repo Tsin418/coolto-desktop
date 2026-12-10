@@ -1,8 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { safeStorage } from "electron";
+
+import { renameWithRetry } from "../atomic-rename.js";
+
+// Two concurrent first opens must not each mint a key: only one survives the
+// rename, and anything encrypted with the other would be unreadable later.
+const inFlight = new Map<string, Promise<Buffer>>();
 
 export class SyncKeyStore {
   readonly #path: string;
@@ -11,7 +17,15 @@ export class SyncKeyStore {
     this.#path = join(directory, "payload-key.coolto");
   }
 
-  public async loadOrCreate(): Promise<Buffer> {
+  public loadOrCreate(): Promise<Buffer> {
+    const pending = inFlight.get(this.#path);
+    if (pending) return pending;
+    const next = this.#loadOrCreate().finally(() => inFlight.delete(this.#path));
+    inFlight.set(this.#path, next);
+    return next;
+  }
+
+  async #loadOrCreate(): Promise<Buffer> {
     requireEncryption();
     try {
       const encrypted = await readFile(this.#path);
@@ -29,8 +43,13 @@ export class SyncKeyStore {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     const temporary = `${this.#path}.${randomUUID()}.tmp`;
     const encrypted = safeStorage.encryptString(key.toString("base64"));
-    await writeFile(temporary, encrypted, { mode: 0o600 });
-    await rename(temporary, this.#path);
+    try {
+      await writeFile(temporary, encrypted, { mode: 0o600 });
+      await renameWithRetry(temporary, this.#path);
+    } catch (error: unknown) {
+      await rm(temporary, { force: true });
+      throw error;
+    }
     return key;
   }
 }

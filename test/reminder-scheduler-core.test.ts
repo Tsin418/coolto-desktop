@@ -63,6 +63,22 @@ test("超过 24 小时与父记录删除的提醒不创建系统通知", async (
   assert.equal(notifications, 0);
 });
 
+test("准点扫描到的提醒不标记为错过，晚于宽限期才标记为错过", async () => {
+  const titles: boolean[] = [];
+  for (const remindAt of ["2026-07-29T15:59:45.000Z", "2026-07-29T15:30:00.000Z"]) {
+    const reminder = record(remindAt);
+    const core = new ReminderSchedulerCore(
+      { list: async () => [reminder], markDelivered: async () => reminder },
+      ledger(new Set()), fakeWindow(),
+      (_reminder, missed) => { titles.push(missed); return fakeNotification("show").port; },
+      () => NOW,
+    );
+    await core.scan();
+  }
+  // 15 s after remindAt is a normal scan delay; 30 min late is a missed reminder.
+  assert.deepEqual(titles, [false, true]);
+});
+
 function record(remindAt: string): Reminder {
   return {
     id: "reminder", applicationId: "application", interviewRoundId: null,

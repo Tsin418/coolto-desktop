@@ -29,3 +29,24 @@ test("clearing local data includes immutable user delivery files", async () => {
     "sync",
   ]);
 });
+
+test("clearing local data clears the material host first and keeps going past failures", async () => {
+  const calls: string[] = [];
+  const failing = (name: string) => async () => { calls.push(name); throw new Error(`${name} locked`); };
+  await assert.rejects(clearLocalData({
+    material: { host: { clearLocalData: async () => { calls.push("materials"); } } },
+    conversations: { clearAll: failing("conversations") },
+    resumeDrafts: { clearAll: async () => { calls.push("drafts"); } },
+    agentHarness: { clearAll: failing("harness") },
+    mailConnections: { clearAll: async () => { calls.push("mail"); } },
+    calendar: { clearAll: async () => { calls.push("calendar"); } },
+    managedResumeUploads: { clearAll: async () => { calls.push("managed-uploads"); } },
+    deliveryResumeFiles: { clearAll: async () => { calls.push("delivery-files"); } },
+    selectedFiles: { clear: () => { calls.push("attachments"); } },
+    syncStore: { purgeLocal: () => { calls.push("sync"); } },
+  } as never), (error: unknown) => error instanceof AggregateError && error.errors.length === 2);
+  assert.deepEqual(calls, [
+    "materials", "conversations", "drafts", "harness", "mail", "calendar",
+    "managed-uploads", "delivery-files", "attachments", "sync",
+  ]);
+});

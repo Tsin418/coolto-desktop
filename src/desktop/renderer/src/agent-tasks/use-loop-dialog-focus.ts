@@ -1,5 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, useTemplateRef } from "vue";
 
+import { isImeComposing } from "../lib/ime-keyboard";
+
 export function useLoopDialogFocus(dismiss: () => void) {
   const dialog = useTemplateRef<HTMLElement>("dialog");
   let previousFocus: HTMLElement | null = null;
@@ -13,6 +15,8 @@ export function useLoopDialogFocus(dismiss: () => void) {
     if (previousFocus?.isConnected) previousFocus.focus();
   });
   function keydown(event: KeyboardEvent): void {
+    // Escape that cancels a pinyin candidate must not close the dialog.
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault(); event.stopPropagation();
       dismiss();

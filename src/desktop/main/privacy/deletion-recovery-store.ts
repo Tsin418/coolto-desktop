@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, open, readdir, readFile, realpath, rename, stat, unlink } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, realpath, stat, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 import { app, safeStorage } from "electron";
@@ -11,6 +11,8 @@ import {
   recoveryOwnerFromFilename,
   validateDeletionRecoveryDiscovery,
 } from "./deletion-recovery-validation.js";
+import { renameWithRetry } from "../atomic-rename.js";
+import { resolvesInPlace } from "../owned-real-path.js";
 import { canonicalApiOrigin } from "../../../privacy/export-canonical.js";
 
 export interface DeletionRecoveryRecord {
@@ -53,7 +55,9 @@ export class DeletionRecoveryStore implements DeletionRecoveryStorePort {
     const root = resolve(app.getPath("userData"), "privacy");
     const rootReal = await existingRealPath(root);
     if (!rootReal) return [];
-    if (resolve(root) !== resolve(rootReal)) throw new Error("删除恢复隐私目录不是应用拥有的目录");
+    if (!await resolvesInPlace(app.getPath("userData"), root, rootReal)) {
+      throw new Error("删除恢复隐私目录不是应用拥有的目录");
+    }
     requireEncryption();
     const entries = await readdir(rootReal, { withFileTypes: true });
     const stores: DeletionRecoveryStore[] = [];
@@ -133,7 +137,9 @@ export class DeletionRecoveryStore implements DeletionRecoveryStorePort {
       const root = resolve(app.getPath("userData"), "privacy");
       assertOwnedPrivacyPath(root, this.#path);
       const resolvedPath = await realpath(this.#path);
-      assertOwnedPrivacyPath(root, resolvedPath);
+      if (!await resolvesInPlace(app.getPath("userData"), this.#path, resolvedPath)) {
+        throw new Error("删除恢复路径不在应用隐私目录内");
+      }
       const parsed = JSON.parse(safeStorage.decryptString(await readFile(resolvedPath))) as unknown;
       if (!isValidDeletionRecoveryRecord(parsed, this.#apiBaseUrl, this.#ownerHash)) throw new Error("本地删除恢复记录格式无效");
       return parsed;
@@ -151,7 +157,9 @@ export class DeletionRecoveryStore implements DeletionRecoveryStorePort {
     assertOwnedPrivacyPath(root, destination);
     await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
     const rootReal = await realpath(root);
-    if (resolve(root) !== resolve(rootReal)) throw new Error("删除恢复隐私目录不是应用拥有的目录");
+    if (!await resolvesInPlace(app.getPath("userData"), root, rootReal)) {
+      throw new Error("删除恢复隐私目录不是应用拥有的目录");
+    }
     const parentReal = await realpath(dirname(destination));
     if (resolve(parentReal) !== resolve(rootReal)) throw new Error("删除恢复记录目录不是应用拥有的目录");
     const temporary = `${destination}.${randomUUID()}.tmp`;
@@ -173,7 +181,7 @@ export class DeletionRecoveryStore implements DeletionRecoveryStorePort {
       throw failure;
     }
     try {
-      await rename(temporary, destination);
+      await renameWithRetry(temporary, destination);
     } catch (error: unknown) {
       await unlink(temporary).catch(() => undefined);
       throw error;

@@ -11,7 +11,7 @@ import { EncryptedMaterialRepository, MemoryMaterialRepository, type MaterialSto
 
 async function cleanupDurableRoot(repositoryRoot: string): Promise<void> {
   await rm(materialOwnerRootLockPath(repositoryRoot), { recursive: true, force: true }).catch(() => undefined);
-  await rm(repositoryRoot, { recursive: true, force: true });
+  await rm(repositoryRoot, { recursive: true, force: true, maxRetries: 5 });
 }
 
 function record(): MaterialStoredRecord {

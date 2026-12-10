@@ -17,7 +17,7 @@ export async function clearUserServices(input: {
   await current.agent.quiesce();
   await current.material?.host.close().catch(() => undefined);
   current.selectedFiles.clear();
-  await current.deliveryResumeFiles.clearStaging();
+  await current.deliveryResumeFiles.clearStaging().catch(() => undefined);
   await current.onboardingBrowser?.cleanup().catch(() => undefined);
   if (input.reason !== "account_changed") return;
   const tasks = await current.agentHarness.tasks.list();
