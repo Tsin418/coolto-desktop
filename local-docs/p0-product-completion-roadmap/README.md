@@ -3733,8 +3733,10 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
 - 2026-12-10 PR #9 CI：303ee8d/5f288a7 的 Windows 与 macOS `npm run check` 均失败（6574c1e 时 Windows 通过、
   macOS 已失败）。本机以 8.3 短名 TEMP（模拟 GitHub Windows runner 的 `RUNNER~1` 临时目录）复现：唯一失败是新增
   `owned-real-path` 测试用未 realpath 的 tmpdir 构造期望值，产品路径全部通过；已修正测试并在短名/常规 TEMP 下
-  均通过。macOS 失败日志需登录 GitHub 才能查看，伪 darwin 平台运行只得到 Windows 文件系统造成的假失败，根因
-  未定位，不标记 CI 通过。
+  均通过（macOS 的 tmpdir `/var` 同样经符号链接指向 `/private/var`）。修正并追加对话串行化后，7343397 的 PR
+  CI `npm run check` 在 windows-latest 与 macos-latest 均通过。另以生产构建 `out/` + 隔离 QA profile 启动真实
+  Electron（模型地址指向不可达本地端口，未使用任何密钥）：首启引导与对话列表正常渲染，主进程日志无错误或未处理
+  拒绝；截图仅本地留存。仍未做真实安装包与 macOS 实机验收。
 
 ## 明确不进入本路线
 
