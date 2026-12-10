@@ -8,8 +8,9 @@ import { relative, resolve } from "node:path";
  * Ancestors of the app's userData may legitimately be links: an AppData moved
  * to another drive with a junction, a `subst`/mapped drive, a symlinked home.
  * Comparing a path with its own realpath rejected every such install and kept
- * the app from starting. Links at or below `anchor` still fail the check, so a
- * planted link inside userData can never redirect a recursive delete.
+ * the app from starting. `anchor` itself may be a link (a relocated profile);
+ * any link *below* it still fails the check, so a planted link inside userData
+ * can never redirect a recursive delete.
  */
 export async function resolvesInPlace(
   anchor: string,

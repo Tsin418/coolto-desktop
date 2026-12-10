@@ -3737,6 +3737,9 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
   CI `npm run check` 在 windows-latest 与 macos-latest 均通过。另以生产构建 `out/` + 隔离 QA profile 启动真实
   Electron（模型地址指向不可达本地端口，未使用任何密钥）：首启引导与对话列表正常渲染，主进程日志无错误或未处理
   拒绝；截图仅本地留存。仍未做真实安装包与 macOS 实机验收。
+- 2026-12-10 同一 PR 第四批：经历页未保存修改的 `beforeunload` 在退出时静默拦下关窗后，主进程退出状态
+  （quitting/flush/forceClose）不再残留，之后点关闭按钮恢复为收进托盘；真实 Electron 43 探针确认 close→
+  beforeunload 拦截→`will-prevent-unload` 触发一次且窗口保留。静默拦截本身是否改为确认弹窗仍待 UI 决策。
 
 ## 明确不进入本路线
 

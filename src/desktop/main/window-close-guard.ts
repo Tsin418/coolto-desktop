@@ -39,6 +39,13 @@ export class WindowCloseGuard {
       }
       void this.prompt(action === "prompt-hide" ? "hide" : "quit");
     });
+    // 页面 beforeunload（如经历页有未保存修改）静默拦下关闭时，本次退出已被取消；
+    // 复位退出状态，否则之后点关闭按钮会直接关窗/退出，而不是收进托盘。
+    window.webContents.on("will-prevent-unload", () => {
+      this.forceClose = false;
+      this.pending = undefined;
+      this.onQuitAborted();
+    });
   }
 
   public requestClose(): void {

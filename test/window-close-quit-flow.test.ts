@@ -48,10 +48,12 @@ class FakeWindow extends EventEmitter {
   public destroyed = false;
   public visible = true;
   public readonly sent: string[] = [];
-  public readonly webContents = {
+  /** Simulates a page whose beforeunload handler cancels the unload. */
+  public blockUnload = false;
+  public readonly webContents = Object.assign(new EventEmitter(), {
     send: (channel: string) => { this.sent.push(channel); },
     isDestroyed: () => this.destroyed,
-  };
+  });
 
   public constructor(private readonly owner: FakeApp) {
     super();
@@ -67,6 +69,10 @@ class FakeWindow extends EventEmitter {
     let prevented = false;
     this.emit("close", { preventDefault: () => { prevented = true; } } satisfies PreventableEvent);
     if (prevented) return false;
+    if (this.blockUnload) {
+      this.webContents.emit("will-prevent-unload", { preventDefault: () => {} });
+      return false;
+    }
     this.destroyed = true;
     this.visible = false;
     this.owner.windows.delete(this);
@@ -234,6 +240,22 @@ for (const os of ["win32", "darwin"] as const) {
     await settle();
     assert.equal(window.destroyed, true);
     assert.equal(fakeApp.exited, true);
+  });
+
+  test(`${os}: a page that silently blocks unload during quit keeps close-to-tray working`, async () => {
+    platform = os;
+    const { window, shell } = openMainWindow();
+    window.blockUnload = true;
+    fakeApp.quit();
+    await settle();
+    assert.equal(fakeApp.exited, false);
+    assert.equal(window.destroyed, false);
+    assert.equal(shell.isQuitting(), false);
+    window.blockUnload = false;
+    window.close();
+    assert.equal(window.destroyed, false, "close button must hide, not close");
+    assert.equal(window.visible, false);
+    assert.equal(fakeApp.exited, false);
   });
 
   test(`${os}: saving from the close-to-tray prompt hides without quitting`, async () => {
