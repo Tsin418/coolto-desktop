@@ -63,7 +63,8 @@ export async function uploadFileInput(
 
 export function buildFileFilters(accept: string): { name: string; extensions: string[] }[] {
   const extensions = accept.split(",").map((token) => token.trim()).filter((token) => token.startsWith("."))
-    .map((token) => token.slice(1).toLowerCase()).filter(Boolean);
+    // Dialog filters take a single, dot-free extension (".tar.gz" -> "gz"), as Electron requires.
+    .map((token) => token.slice(token.lastIndexOf(".") + 1).toLowerCase()).filter(Boolean);
   const filters: { name: string; extensions: string[] }[] = [];
   if (extensions.length > 0) filters.push({ name: "允许的文件", extensions: [...new Set(extensions)] });
   filters.push({ name: "所有文件", extensions: ["*"] }); return filters;

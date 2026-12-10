@@ -3743,6 +3743,10 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
 - 2026-12-10 同一 PR 第五批：简历库重命名输入框的 Enter/Escape 跳过输入法组合（macOS Chromium 选词 Enter
   仍报 `key: "Enter"`，而 v-model 在 compositionend 才写入，原实现会保存缺字标题）；沿用 ConversationDialog
   的 `isImeComposing` 模式，源码契约测试在旧代码失败。macOS 实机输入法验收未做。
+- 2026-12-10 同一 PR 第六批：数据导出保存对话框的过滤扩展名由 `coolto-export.json` 改为 `json`（Electron
+  要求扩展名不含点，macOS 存储面板只按最后一段扩展名匹配），建议文件名仍为 `*.coolto-export.json`；内置浏览器
+  上传选择框把 `accept=".tar.gz"` 之类转换为单段扩展名；新增源码扫描防止主进程再出现带点过滤扩展名。三项
+  测试在旧代码均失败。macOS 存储面板实机行为未验收。
 
 ## 明确不进入本路线
 
