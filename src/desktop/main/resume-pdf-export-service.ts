@@ -4,8 +4,10 @@ import { basename, isAbsolute } from "node:path";
 import { sha256, stableStringify } from "../../resume/stable-snapshot.js";
 import { ResumePdfExportError } from "../../resume/export/errors.js";
 import { verifyResumePdfIntegrity } from "../../resume/export/pdf-integrity.js";
-import { assertRevisionDeliveryPayloadCurrent } from
-  "../../resume/workspace/revision-delivery-contract.js";
+import {
+  assertRevisionDeliveryFrozenCurrent,
+  assertRevisionDeliveryPayloadCurrent,
+} from "../../resume/workspace/revision-delivery-contract.js";
 import type { ResumePdfPostflightResult } from "../../resume/pdf-postflight.js";
 import type {
   ResumePdfCompiler,
@@ -58,6 +60,15 @@ export class ResumePdfExportService implements ResumePdfExportGateway {
         "resume_pdf_payload_changed",
         "Resume structure changed after PDF export approval.",
       );
+    }
+    if (payload.deliveryManifest) {
+      assertRevisionDeliveryFrozenCurrent({
+        manifest: payload.deliveryManifest,
+        candidateId: payload.candidateId,
+        candidateRevision: payload.candidateRevision,
+        structure,
+        observedCompileResult: payload.compileResult,
+      });
     }
     const selectedPath = await this.saveDialog.choosePath(
       payload.suggestedFilename,

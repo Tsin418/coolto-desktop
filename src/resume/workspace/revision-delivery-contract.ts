@@ -1,5 +1,9 @@
 import { sha256, stableStringify } from "../stable-snapshot.js";
-import type { ResumeCompileResult } from "../compiler-types.js";
+import {
+  RESUME_LAYOUT_TOLERANCE_PX,
+  type ResumeCompileResult,
+} from "../compiler-types.js";
+import { ResumePdfExportError } from "../export/errors.js";
 import { resumeGenerationReadiness } from "./generation-readiness.js";
 import type { ResumeStructure } from "../types.js";
 import type { ResumeWorkspace } from "./types.js";
@@ -8,12 +12,15 @@ export type { RevisionDeliveryManifest } from "../export/types.js";
 
 export type RevisionDeliveryConsumer = "preview" | "save" | "pdf";
 
-export interface RevisionDeliveryPayload {
+export interface RevisionDeliveryFrozenPayload {
   readonly manifest: RevisionDeliveryManifest;
   readonly candidateId: string | undefined;
   readonly candidateRevision: number | undefined;
   readonly structure: ResumeStructure;
   readonly observedCompileResult: ResumeCompileResult;
+}
+
+export interface RevisionDeliveryPayload extends RevisionDeliveryFrozenPayload {
   readonly currentCompileResult: ResumeCompileResult;
 }
 
@@ -57,27 +64,88 @@ export function assertRevisionDeliveryCurrent(
   );
 }
 
-/** Rejects a product PDF payload whose observed or fresh compile changed. */
-export function assertRevisionDeliveryPayloadCurrent(
-  input: RevisionDeliveryPayload,
+const STALE_PAYLOAD_MESSAGE =
+  "Resume delivery is stale: candidate, revision, structure, or compile measurement changed";
+
+/**
+ * Rejects a product PDF payload whose candidate, revision, structure or stored
+ * measurement moved after freezing. Needs no fresh compile, so callers can run
+ * it before opening any dialog.
+ */
+export function assertRevisionDeliveryFrozenCurrent(
+  input: RevisionDeliveryFrozenPayload,
 ): void {
-  const structureHash = sha256(stableStringify(input.structure));
-  const observedCompileHash = mechanicalCompileHash(input.observedCompileResult);
-  const currentCompileHash = mechanicalCompileHash(input.currentCompileResult);
   if (
     input.candidateId !== input.manifest.candidateId ||
     input.candidateRevision !== input.manifest.revision ||
-    structureHash !== input.manifest.structureHash ||
-    observedCompileHash !== input.manifest.compileHash ||
-    currentCompileHash !== input.manifest.compileHash
+    sha256(stableStringify(input.structure)) !== input.manifest.structureHash ||
+    mechanicalCompileHash(input.observedCompileResult) !== input.manifest.compileHash
   ) {
-    throw new Error(
-      "Resume delivery is stale: candidate, revision, structure, or compile measurement changed",
+    throw new Error(STALE_PAYLOAD_MESSAGE);
+  }
+}
+
+/**
+ * Rejects a product PDF payload whose frozen revision moved, whose fresh
+ * export-time measurement is not a rendering of that same revision, or whose
+ * fresh measurement fails the one-page gates. On the same display the fresh
+ * measurement must reproduce the stored one exactly. The display environment
+ * (viewport size, devicePixelRatio) is not revision identity: on another
+ * display measurements may drift within the same rendering contract, and the
+ * fresh measurement must pass the gates by itself.
+ */
+export function assertRevisionDeliveryPayloadCurrent(
+  input: RevisionDeliveryPayload,
+): void {
+  assertRevisionDeliveryFrozenCurrent(input);
+  const current = input.currentCompileResult;
+  const observed = input.observedCompileResult;
+  if (
+    mechanicalCompileHash(current) !== input.manifest.compileHash &&
+    (stableStringify(current.viewport) === stableStringify(observed.viewport) ||
+      stableStringify(renderingContract(current)) !==
+        stableStringify(renderingContract(observed)))
+  ) {
+    throw new Error(STALE_PAYLOAD_MESSAGE);
+  }
+  const failures = layoutGateFailures(current);
+  if (failures.length) {
+    throw new ResumePdfExportError(
+      "resume_pdf_layout_failed",
+      `当前简历尚不能导出：导出时重新测量的版面未通过单页门槛（${failures.join("、")}）`,
     );
   }
 }
 
-/** Excludes observation timestamps and test-only fixture labels from identity. */
+/** What must be identical between the stored and the export-time measurement. */
+function renderingContract(result: ResumeCompileResult): unknown {
+  return {
+    templateId: result.templateId,
+    profileVersion: result.profileVersion,
+    profileHash: result.profileHash,
+    effectiveTargetBand: result.effectiveTargetBand,
+    bulletIds: result.bullets.map((bullet) => bullet.bulletId),
+  };
+}
+
+/** The renderer's own verdict plus the hard one-page gates, same tolerance. */
+function layoutGateFailures(result: ResumeCompileResult): string[] {
+  const failures: string[] = result.violations.map((item) => item.code);
+  if (!result.qualified) failures.push("layout_not_qualified");
+  if (!result.fontsReady) failures.push("font_unavailable");
+  if (result.pageCount > 1) failures.push("multiple_pages");
+  if (!(result.pageCount >= 1)) failures.push("invalid_page_geometry");
+  if (!(result.overflowPx <= RESUME_LAYOUT_TOLERANCE_PX)) {
+    failures.push("page_overflow");
+  }
+  return [...new Set(failures)];
+}
+
+/**
+ * Binds the stored measurement of a revision exactly. Excludes observation
+ * timestamps and test-only fixture labels. A fresh export-time result must match
+ * it on the same display; on another display the rendering contract applies.
+ */
 export function mechanicalCompileHash(result: ResumeCompileResult): string {
   const {
     fixtureId: _fixtureId,

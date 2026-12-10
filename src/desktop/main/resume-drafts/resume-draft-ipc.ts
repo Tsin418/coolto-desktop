@@ -9,13 +9,17 @@ import {
   parseRevisionDeliveryManifest,
   sameRevisionDelivery,
 } from "../../../resume/workspace/revision-delivery-contract.js";
-import type { RevisionDeliveryManifest } from "../../../resume/export/types.js";
+import type {
+  ResumePdfExportResult,
+  RevisionDeliveryManifest,
+} from "../../../resume/export/types.js";
 import type { LocalResumeDraft } from "../../../resume/draft/types.js";
 import { sha256, stableStringify } from "../../../resume/stable-snapshot.js";
 import type { ResumeWorkspace } from "../../../resume/workspace/types.js";
 import type {
   ResumeDraftDetail,
   ResumeDraftEditInput,
+  ResumeDraftExportPdfResult,
   ResumeDraftLineSpacingInput,
   ResumeDraftRestoreInput,
   ResumeDraftSaveInput,
@@ -118,10 +122,10 @@ export function registerResumeDraftIpc(
           draft,
           expectedRevision: input.expectedRevision,
         });
-        return current.resumePdfExports.exportPdf({
+        return rendererExportResult(await current.resumePdfExports.exportPdf({
           ...payload,
           deliveryManifest,
-        });
+        }));
       });
     },
   );
@@ -165,6 +169,13 @@ async function previewDetail(
   return previewDetailFromDraft(await current.resumeDrafts.get(artifactId));
 }
 
+
+/** The absolute save path stays in the host; the renderer only needs the file name. */
+function rendererExportResult(result: ResumePdfExportResult): ResumeDraftExportPdfResult {
+  if (result.status !== "exported") return { status: result.status };
+  const { status, filename, bytes, sha256, pageCount, embeddedFontNames } = result;
+  return { status, filename, bytes, sha256, pageCount, embeddedFontNames: [...embeddedFontNames] };
+}
 
 function previewDetailFromDraft(draft: LocalResumeDraft): ResumeDraftDetail {
   const detail = toResumeDraftDetail(draft);

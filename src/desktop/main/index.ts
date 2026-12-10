@@ -15,6 +15,7 @@ import { runResumeRendererQa } from "./dev-resume-renderer-qa.js";
 import { initializeNativeProtection } from "./native-protection.js";
 import { CalendarDeepLinkRouter } from "./calendar/calendar-deep-link-router.js";
 import { APP_USER_MODEL_ID } from "./app-identity.js";
+import { attachRendererCrashRecovery } from "./renderer-crash-recovery.js";
 
 let mainWindow: BrowserWindow | undefined;
 if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(APP_USER_MODEL_ID);
@@ -105,11 +106,12 @@ function createWindow(): void {
 
   // Load the renderer before heavy IPC/service wiring so CDP and ready-to-show
   // are not delayed (or starved) on environments where bootstrap work is slow.
-  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
-    void window.loadURL(process.env.ELECTRON_RENDERER_URL);
-  } else {
-    void window.loadFile(join(__dirname, "../renderer/index.html"));
-  }
+  const loadRenderer = (): Promise<void> =>
+    !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+      ? window.loadURL(process.env.ELECTRON_RENDERER_URL)
+      : window.loadFile(join(__dirname, "../renderer/index.html"));
+  void loadRenderer();
+  attachRendererCrashRecovery(window, { reload: loadRenderer });
 
   const browser = registerBrowserIpc(ipcMain, window);
   registerDesktopIpc(ipcMain, window, resumeCompiler, browser.agentController,

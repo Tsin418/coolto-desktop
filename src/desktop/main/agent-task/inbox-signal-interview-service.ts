@@ -6,6 +6,7 @@ import type { ApplicationSyncStore } from "../application-library/application-sy
 import type { InterviewProposalService } from "../tracker/interview-proposal-service.js";
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import { validateInterview } from "../tracker/interview-sync-mapping.js";
+import { assertUnchanged } from "../tracker/tracker-proposal-preview.js";
 
 interface StoredProposal {
   view: InboxInterviewProposalView;
@@ -41,14 +42,14 @@ export class InboxSignalInterviewService {
       throw new Error("请先确认 Application 已进入 interviewing，再准备 Interview Proposal");
     }
     assertMutation(signal.kind, input.mutation, input.interviewId);
-    const next = validateInterview(input.value);
-    if (input.mutation === "create" && (!next.scheduledAt || !next.timezone.trim())) {
-      throw new Error("面试邀请缺少完整时间或时区，必须先询问用户");
-    }
     const current = input.mutation === "update"
       ? await this.interviews.get(input.interviewId!) : null;
     if (current && current.applicationId !== application.id) {
       throw new Error("InterviewRound 不属于邮件关联的 Application");
+    }
+    const next = validateInterview(keepOmittedFields(input.value, current));
+    if (input.mutation === "create" && (!next.scheduledAt || !next.timezone.trim())) {
+      throw new Error("面试邀请缺少完整时间或时区，必须先询问用户");
     }
     const view: InboxInterviewProposalView = {
       id: uuidV7(), taskId: task.id, signalId: signal.id,
@@ -75,7 +76,7 @@ export class InboxSignalInterviewService {
     }
     const child = view.mutation === "create"
       ? await this.interviewProposals.prepareCreate(view.applicationId, view.next)
-      : await this.interviewProposals.prepareUpdate(view.interviewId!, view.next);
+      : await this.#prepareUnchangedUpdate(view);
     const result = await this.interviewProposals.execute(child.id);
     if (!("applicationId" in result)) throw new Error("Interview Proposal 意外返回删除结果");
     await this.harness.signals.markStatus(
@@ -85,12 +86,37 @@ export class InboxSignalInterviewService {
     return result;
   }
 
+  /** The card was approved against `view.current`; a record edited since then must be re-checked. */
+  async #prepareUnchangedUpdate(view: InboxInterviewProposalView) {
+    if (!view.current || !view.interviewId) throw new Error("interview_change 必须指定原 InterviewRound");
+    assertUnchanged(view.current, await this.interviews.get(view.interviewId));
+    const child = await this.interviewProposals.prepareUpdate(view.interviewId, view.next);
+    // The child re-reads the record (and re-checks it on execute); it must be the one the card showed.
+    if (!child.current) throw new Error("Interview Proposal 缺少当前记录");
+    assertUnchanged(view.current, child.current);
+    return child;
+  }
+
   async #runningTask() {
     const task = await this.harness.tasks.findRunningByConversation(this.conversationId);
     if (!task?.activeRunId) throw new Error("Inbox Interview Proposal 需要 running AgentTask");
     return task;
   }
 
+}
+
+/** A mail change only carries what it mentions; fields it omits keep the current round's values. */
+function keepOmittedFields(value: InterviewInput, current: InterviewRound | null): InterviewInput {
+  if (!current) return value;
+  return {
+    ...value,
+    scheduledAt: value.scheduledAt === undefined ? current.scheduledAt : value.scheduledAt,
+    durationMinutes: value.durationMinutes === undefined
+      ? current.durationMinutes : value.durationMinutes,
+    locationOrLink: value.locationOrLink === undefined
+      ? current.locationOrLink : value.locationOrLink,
+    interviewer: value.interviewer === undefined ? current.interviewer : value.interviewer,
+  };
 }
 
 function assertMutation(

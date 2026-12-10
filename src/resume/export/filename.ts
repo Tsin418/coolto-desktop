@@ -7,15 +7,15 @@ const LEADING_OR_TRAILING_SEPARATORS = /^[. -]+|[. -]+$/gu;
 const MAX_BASE_BYTES = 200;
 
 export function resumePdfFilename(title: string): string {
-  const normalized = title
+  const cleaned = title
     .normalize("NFKC")
     .replace(CONTROL_OR_PATH, "-")
     .replace(/\s+/gu, " ")
     .trim()
     .replace(TRAILING_DOTS_OR_SPACES, "")
-    .replace(LEADING_OR_TRAILING_SEPARATORS, "")
-    .slice(0, 120)
-    .trim();
+    .replace(LEADING_OR_TRAILING_SEPARATORS, "");
+  // Cut by code points: a UTF-16 slice can split an emoji into a lone surrogate (shown as �).
+  const normalized = Array.from(cleaned).slice(0, 120).join("").trim();
   const withoutExtension = normalized
     .replace(/\.pdf$/iu, "")
     .replace(LEADING_OR_TRAILING_SEPARATORS, "");

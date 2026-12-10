@@ -28,6 +28,7 @@ const ALLOWED_ACTIONS = new Set([
 interface StoredProposal {
   view: AgentTaskProposalView;
   executedTaskId: string | null;
+  executing?: Promise<string> | undefined;
 }
 
 export class AgentTaskProposalService {
@@ -58,6 +59,12 @@ export class AgentTaskProposalService {
     const stored = this.#proposals.get(proposalId);
     if (!stored) throw new Error("AgentTask Proposal 不存在或已失效");
     if (stored.executedTaskId) return stored.executedTaskId;
+    // A double click shares the first run instead of provisioning a second task and grant.
+    stored.executing ??= this.#execute(stored).finally(() => { stored.executing = undefined; });
+    return stored.executing;
+  }
+
+  async #execute(stored: StoredProposal): Promise<string> {
     const view = stored.view;
     if (canonicalHash(view.input as unknown as JsonValue) !== view.contentHash) {
       throw new Error("AgentTask Proposal contentHash 校验失败");

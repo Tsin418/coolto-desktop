@@ -2,10 +2,13 @@ import type { WebContents } from "electron";
 
 import type { BrowserWaitRequest } from "../../../browser/agent-control-types.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { PageScriptInterruptedError } from "./browser-page-script.js";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_TIMEOUT_MS = 30_000;
 const POLL_MS = 100;
+/** A hung poll may outlive the wait by at most this much before it is abandoned. */
+const SCRIPT_MARGIN_MS = 1_000;
 
 export async function waitForBrowserCondition(
   contents: WebContents,
@@ -25,7 +28,9 @@ export async function waitForBrowserCondition(
   while (Date.now() - started <= timeout) {
     if (signal?.aborted) throw new Error("浏览器等待已取消");
     if (contents.isDestroyed()) throw new Error("等待期间浏览器标签页已关闭");
-    const matched = await matches(contents, request, value);
+    const scriptTimeoutMs = Math.max(0, timeout - (Date.now() - started)) + SCRIPT_MARGIN_MS;
+    const matched = await matches(contents, request, value, { timeoutMs: scriptTimeoutMs, signal })
+      .catch((error: unknown) => { throw waitError(error, timeout); });
     if (request.kind === "network_idle") {
       idleSince = matched ? idleSince ?? Date.now() : undefined;
       if (idleSince && Date.now() - idleSince >= 500) return Date.now() - started;
@@ -41,15 +46,25 @@ async function matches(
   contents: WebContents,
   request: BrowserWaitRequest,
   value: string,
+  limits: { timeoutMs: number; signal: AbortSignal | undefined },
 ): Promise<boolean> {
   if (request.kind === "load" || request.kind === "network_idle") {
     return !contents.isLoading() && !contents.isLoadingMainFrame();
   }
   if (request.kind === "url") return contents.getURL().includes(value);
   const results = await executeInSameOriginFrames<boolean>(
-    contents, conditionScript(request, value),
+    contents, conditionScript(request, value), limits,
   );
   return results.some((result) => Boolean(result.value));
+}
+
+/** Keeps the wait's own messages when a poll is cut short by the page-script guard. */
+function waitError(error: unknown, timeout: number): unknown {
+  if (!(error instanceof PageScriptInterruptedError)) return error;
+  if (error.reason === "closed") return new Error("等待期间浏览器标签页已关闭");
+  if (error.reason === "aborted") return new Error("浏览器等待已取消");
+  if (error.reason === "timeout") return new Error(`等待浏览器条件超时（${timeout}ms）`);
+  return error;
 }
 
 function conditionScript(request: BrowserWaitRequest, value: string): string {

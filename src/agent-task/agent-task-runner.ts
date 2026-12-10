@@ -8,6 +8,8 @@ export interface AgentTaskPromptRuntime {
   revokeBrowserAccess(reason: string): void;
   cleanupTask?(taskId: string): Promise<void>;
 }
+/** Refusals the desktop runtime raises before a prompt begins, so the run never started. */
+const RUNTIME_BUSY = /另一个对话正在回复|正在处理上一条消息|Agent 运行期间不能切换工具/u;
 
 export class AgentTaskRunner {
   public constructor(
@@ -42,10 +44,7 @@ export class AgentTaskRunner {
   public async start(taskId: string): Promise<AgentTaskV1> {
     const task = await this.services.tasks.get(taskId);
     const grantContext = await this.#grantContext(task.id);
-    const run = await this.services.tasks.startRun({
-      taskId,
-      wakeCause: "user",
-    });
+    const run = await this.services.tasks.startRun({ taskId, wakeCause: "user" });
     this.services.stages.start({
       ownerId: task.ownerId, taskId: task.id, runId: run.id,
       grantHash: grantContext.grantHash,
@@ -69,11 +68,8 @@ export class AgentTaskRunner {
     await this.#assertResumeContext(task, grantContext.grantHash);
     const events = await this.services.events.pending(taskId);
     for (const event of events) await this.services.events.markDelivered(event.id);
-    const run = await this.services.tasks.startRun({
-      taskId,
-      wakeCause,
-      wakeEventIds: events.map((event) => event.id),
-    });
+    const wakeEventIds = events.map((event) => event.id);
+    const run = await this.services.tasks.startRun({ taskId, wakeCause, wakeEventIds });
     this.services.stages.start({
       ownerId: task.ownerId, taskId: task.id, runId: run.id,
       grantHash: grantContext.grantHash,
@@ -177,6 +173,16 @@ export class AgentTaskRunner {
       if (current && (current.status !== "running" || current.activeRunId !== runId)) {
         return current;
       }
+      if (error instanceof Error && RUNTIME_BUSY.test(error.message)) {
+        // Nothing ran: hand the task back resumable (the store can only restore
+        // waiting; others park as paused) and leave the other run's browser access.
+        const released = task.status === "waiting"
+          ? this.services.tasks.finishRun({ taskId: task.id, runId, taskStatus: "waiting",
+            waiting: task.waiting, stopReason: "runtime_busy" })
+          : this.services.tasks.setHostStatus(task.id, "paused");
+        await released.then((next) => this.changed(next)).catch(() => undefined);
+        throw error;
+      }
       this.runtime.revokeBrowserAccess("task_failed");
       try {
         const failed = await this.services.tasks.setHostStatus(task.id, "failed");
@@ -190,6 +196,7 @@ export class AgentTaskRunner {
   }
 
   #stopRuntime(task: AgentTaskV1, reason: string): void {
+    if (task.terminalAt) return; // a stale click must not stop whatever runs now
     this.services.runtimeProjection.clearTask(task.id);
     this.runtime.revokeBrowserAccess(reason);
     if (task.status === "running") this.runtime.cancel();

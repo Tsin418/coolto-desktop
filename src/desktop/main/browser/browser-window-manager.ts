@@ -25,10 +25,12 @@ import { browserHomeTaskSnapshot } from "./browser-home-page.js";
 import { browserPageHandoff } from "../../../browser/browser-page-handoff.js";
 import { IDLE_BROWSER_STATE, type BrowserWindowEmitters } from "./browser-window-state.js";
 export type { BrowserWindowEmitters } from "./browser-window-state.js";
+type PendingOpen = { url: string; displayUrl: string | undefined; hostInternal: boolean };
 export class BrowserWindowManager {
-  #pendingUrl: string | undefined;
+  /** 外壳就绪前打开的链接按顺序排队（快速双击两个链接不能丢掉第一个）。 */
+  #pending: PendingOpen[] = [];
   #pendingDisplayUrl: string | undefined;
-  #pendingHostInternal = false;
+  #shellReady = false;
   readonly #emitters: BrowserWindowEmitters;
   readonly #writeAccess = new BrowserWriteAccessGate();
   readonly #operator: BrowserPageOperatorImpl;
@@ -46,7 +48,7 @@ export class BrowserWindowManager {
     this.#host = new BrowserWindowHost(
       this.#presentation,
       () => this.pushState(),
-      () => this.#emitters.emitState({ ...IDLE_BROWSER_STATE }),
+      () => this.#windowClosed(),
       () => browserHomeTaskSnapshot(this.#agentStatus.get()),
       () => this.openAgentTask(),
     );
@@ -109,45 +111,38 @@ export class BrowserWindowManager {
   public open(input?: BrowserOpenInput, hostInternal = false): BrowserState {
     const presentationChanged = this.#presentation.apply(input);
     const url = input?.url?.trim();
-    if (this.#host.isOpen) {
-      this.#host.focus();
-      if (presentationChanged) this.#host.tabs?.refreshInternalPresentation();
-      if (url) this.#host.tabs?.newTab(url, this.#pendingDisplayUrl, hostInternal);
-      this.#pendingDisplayUrl = undefined;
-      this.pushState();
+    const request = url ? { url, displayUrl: this.#pendingDisplayUrl, hostInternal } : undefined;
+    this.#pendingDisplayUrl = undefined;
+    if (!this.#host.isOpen) {
+      this.#pending = request ? [request] : [];
+      this.#shellReady = false;
+      this.#host.open();
       return this.getState();
     }
-    this.#pendingUrl = url;
-    this.#pendingHostInternal = hostInternal;
-    this.#host.open();
+    this.#host.focus();
+    if (presentationChanged) this.#host.tabs?.refreshInternalPresentation();
+    if (request && !this.#shellReady) this.#pending.push(request);
+    else if (request) this.#host.tabs?.newTab(request.url, request.displayUrl, hostInternal);
+    this.pushState();
     return this.getState();
   }
-
   public openOnboardingDemo(url: string, theme: "light" | "dark"): BrowserState {
     this.#pendingDisplayUrl = "coolto://onboarding/example-application";
     return this.open({ url, theme }, true);
   }
-
-  public close(): void {
-    this.#host.close();
-  }
-
+  public close(): void { this.#host.close(); }
   public navigate(url: string): void {
     this.#host.requireTabs().activeTab()?.navigate(url);
   }
-
   public goBack(): void {
     this.#host.requireTabs().activeTab()?.goBack();
   }
-
   public goForward(): void {
     this.#host.requireTabs().activeTab()?.goForward();
   }
-
   public reload(): void {
     this.#host.requireTabs().activeTab()?.reload();
   }
-
   public stopLoading(): void {
     this.#host.tabs?.stopLoading();
   }
@@ -172,21 +167,16 @@ export class BrowserWindowManager {
   public minimize(): void {
     this.#host.minimize();
   }
-
   public toggleMaximize(): void {
     this.#host.toggleMaximize();
   }
-
   public get tabs(): BrowserTabManager | undefined {
     return this.#host.tabs;
   }
-
   public get shellCommands(): BrowserWindowHost { return this.#host; }
-
   public shellWebContents(): WebContents | undefined {
     return this.#host.shellWebContents();
   }
-
   public getState(): BrowserState {
     return this.#host.getState();
   }
@@ -230,17 +220,28 @@ export class BrowserWindowManager {
     this.#host.dispose();
   }
 
-  /** chrome renderer 就绪后调用，创建首个标签页。 */
+  /** chrome renderer 就绪后调用：无标签时建首个标签，再按打开顺序补开排队的链接。 */
   public onShellReady(locale?: BrowserLocale): void {
     const changed = this.#presentation.setLocale(locale);
     if (changed) this.#host.tabs?.refreshInternalPresentation();
-    if (this.#host.ensureFirstTab(this.#pendingUrl, this.#pendingDisplayUrl,
-      this.#pendingHostInternal)) {
-      this.#pendingUrl = undefined;
-      this.#pendingDisplayUrl = undefined;
-      this.#pendingHostInternal = false;
+    const tabs = this.#host.tabs;
+    if (tabs) {
+      const queued = this.#pending.splice(0);
+      const first = queued[0];
+      if (this.#host.ensureFirstTab(first?.url, first?.displayUrl, first?.hostInternal)) {
+        queued.shift();
+      }
+      for (const next of queued) tabs.newTab(next.url, next.displayUrl, next.hostInternal);
+      this.#shellReady = true;
     }
     this.pushState();
+  }
+  /** 窗口关闭会销毁全部标签：写权限与进行中的审核随之结束，聊天侧卡片不能卡在审核态。 */
+  #windowClosed(): void {
+    this.#pending = [];
+    this.#shellReady = false;
+    this.#operator.revokeWriteAccess("browser-closed");
+    this.#emitters.emitState({ ...IDLE_BROWSER_STATE });
   }
   #agentProjectionChanged(): void {
     this.#host.tabs?.refreshHomeTask();

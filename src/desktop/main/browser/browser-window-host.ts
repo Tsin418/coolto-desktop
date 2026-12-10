@@ -90,15 +90,10 @@ export class BrowserWindowHost {
       onLayoutChange: this.onLayoutChange,
       onClosed: (window) => {
         if (this.#window !== window) return;
-        this.#clearShellShortcut();
-        this.#downloads?.dispose();
-        this.#downloads = undefined;
-        this.#inspector?.dispose();
-        this.#inspector = undefined;
-        this.#tabs?.destroyAll();
-        this.#tabs = undefined;
-        this.#window = undefined;
-        this.onClosed();
+        try { this.#teardown(); } finally {
+          this.#window = undefined;
+          this.onClosed();
+        }
       },
     });
     this.#window = window;
@@ -215,15 +210,20 @@ export class BrowserWindowHost {
   }
 
   public dispose(): void {
-    this.#clearShellShortcut();
-    this.#downloads?.dispose();
+    try { this.#teardown(); } finally {
+      this.window?.destroy();
+      this.#window = undefined;
+    }
+  }
+
+  /** Drops every child host first, so one failing disposal cannot leave tabs running. */
+  #teardown(): void {
+    const [downloads, inspector, tabs] = [this.#downloads, this.#inspector, this.#tabs];
     this.#downloads = undefined;
-    this.#inspector?.dispose();
     this.#inspector = undefined;
-    this.#tabs?.destroyAll();
     this.#tabs = undefined;
-    this.window?.destroy();
-    this.#window = undefined;
+    this.#clearShellShortcut();
+    try { downloads?.dispose(); inspector?.dispose(); } finally { tabs?.destroyAll(); }
   }
 
   #focusShell(channel: string): boolean {

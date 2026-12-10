@@ -1,21 +1,14 @@
 import { randomUUID } from "node:crypto";
 
-import { app, WebContentsView, type BrowserWindow, type Rectangle } from "electron";
+import {
+  app, WebContentsView, type BrowserWindow, type Rectangle, type WebContents,
+} from "electron";
 
 import { browserNavigationFailureRecord } from "../../../browser/browser-tab-presentation.js";
 import { BrowserTabFaviconState } from "../../../browser/browser-tab-favicon.js";
 import { normalizeBrowserNavigationUrl } from "../../../browser/browser-navigation-url.js";
-import type {
-  BrowserLocale,
-  BrowserLoadPhase,
-  BrowserTabState,
-} from "../../shared/types.js";
-import {
-  browserErrorTitle,
-  browserErrorUrl,
-  isBrowserErrorUrl,
-  isBrowserInternalUrl,
-} from "./browser-error-page.js";
+import type { BrowserLocale, BrowserLoadPhase, BrowserTabState } from "../../shared/types.js";
+import { browserErrorUrl, isBrowserErrorUrl, isBrowserInternalUrl } from "./browser-error-page.js";
 import {
   browserHomeUrl,
   browserHomeTaskKey,
@@ -26,6 +19,7 @@ import {
 import { getBrowserSession } from "./browser-session.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import { BrowserTabControls } from "./browser-tab-controls.js";
+import { browserTabState } from "./browser-tab-state.js";
 import type { BrowserZoomAction } from "./browser-tab-zoom.js";
 import { buildBrowserUserAgent } from "./browser-user-agent.js";
 import {
@@ -42,6 +36,8 @@ export interface BrowserTabPresentationContext {
 export class BrowserTab {
   readonly id = randomUUID();
   readonly view: WebContentsView;
+  // Kept apart from `view.webContents`, which Electron clears once the page is destroyed.
+  readonly #contents: WebContents;
   readonly #internalToken = randomUUID();
   #failure: BrowserTabState["failure"] = null;
   #failedNavigationUrl: string | null = null;
@@ -67,7 +63,7 @@ export class BrowserTab {
         devTools: !app.isPackaged, nodeIntegration: false, sandbox: true,
       },
     });
-    const contents = this.view.webContents;
+    const contents = this.#contents = this.view.webContents;
     this.#controls = new BrowserTabControls({
       contents,
       internalToken: this.#internalToken,
@@ -119,25 +115,23 @@ export class BrowserTab {
       this.#favicon.update(contents.getURL(), favicons);
       this.onChange();
     });
-    contents.on("did-fail-load", (
-      _event, code, description, url, isMainFrame,
-    ) => {
+    contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
       if (!isMainFrame || code === -3 || isBrowserInternalUrl(url, this.#internalToken)) return;
-      const failure = browserNavigationFailureRecord(code, description, url);
-      this.#failure = failure.failure;
-      this.#failedNavigationUrl = failure.retryUrl;
-      this.#favicon.clearForFailure();
-      this.#loadPhase = "failed";
-      this.#showingErrorPage = true;
-      this.onChange();
-      void contents.loadURL(browserErrorUrl({
-        failure: this.#failure,
-        internalToken: this.#internalToken,
-        locale: this.presentation.locale(),
-        retryUrl: this.#failedNavigationUrl ?? this.#failure.url,
-        theme: this.presentation.theme(),
-      }));
+      this.#showFailure(browserNavigationFailureRecord(code, description, url));
     });
+    // A crashed renderer leaves a blank view; show the error page whose retry reloads the page.
+    contents.on("render-process-gone", (_event, { exitCode, reason }) => {
+      if (reason === "clean-exit" || contents.isDestroyed()) return;
+      const url = contents.getURL();
+      if (isBrowserInternalUrl(url, this.#internalToken)) this.refreshInternalPresentation();
+      else this.#showFailure(browserNavigationFailureRecord(exitCode,
+        `RENDERER_${reason.toUpperCase().replace(/-/gu, "_")}`, url));
+    });
+  }
+
+  /** Fires once the page is gone for good, e.g. after it called `window.close()`. */
+  public onDestroyed(listener: () => void): void {
+    this.#contents.once("destroyed", listener);
   }
 
   public loadUrl(url?: string, kind: BrowserInitialNavigationKind = "external"): void {
@@ -150,26 +144,20 @@ export class BrowserTab {
     if (target) this.#navigate(target);
   }
   public stop(): void {
-    this.view.webContents.stop();
+    this.#contents.stop();
     if (!this.#failure) this.#setPhase("complete");
   }
   public refreshInternalPresentation(): void {
-    const url = this.view.webContents.getURL();
+    const url = this.#contents.getURL();
     if (isBrowserHomeUrl(url, this.#internalToken)) {
       this.#navigate(this.#homeUrl());
     } else if (isBrowserErrorUrl(url, this.#internalToken) && this.#failure) {
       this.#showingErrorPage = true;
-      void this.view.webContents.loadURL(browserErrorUrl({
-        failure: this.#failure,
-        internalToken: this.#internalToken,
-        locale: this.presentation.locale(),
-        retryUrl: this.#failedNavigationUrl ?? this.#failure.url,
-        theme: this.presentation.theme(),
-      }));
+      this.#loadErrorPage();
     }
   }
   public refreshHomeTask(): void {
-    const url = this.view.webContents.getURL();
+    const url = this.#contents.getURL();
     if (!isBrowserHomeUrl(url, this.#internalToken)) return;
     const nextKey = browserHomeTaskKey(this.presentation.homeTask());
     if (nextKey !== this.#homeTaskKey) this.#navigate(this.#homeUrl());
@@ -179,13 +167,13 @@ export class BrowserTab {
     this.view.setVisible(active);
     this.#controls.setActive(active);
   }
-  public focus(): void { this.view.webContents.focus(); }
+  public focus(): void { this.#contents.focus(); }
   public goBack(): void {
-    const history = this.view.webContents.navigationHistory;
+    const history = this.#contents.navigationHistory;
     if (history.canGoBack()) history.goBack();
   }
   public goForward(): void {
-    const history = this.view.webContents.navigationHistory;
+    const history = this.#contents.navigationHistory;
     if (history.canGoForward()) history.goForward();
   }
   public reload(): void {
@@ -193,29 +181,17 @@ export class BrowserTab {
       ? this.#failedNavigationUrl
       : null;
     if (retryUrl) this.#navigate(retryUrl);
-    else this.view.webContents.reload();
+    else this.#contents.reload();
   }
   public getState(): BrowserTabState {
-    const contents = this.view.webContents;
-    const rawUrl = contents.getURL();
-    const home = isBrowserHomeUrl(rawUrl, this.#internalToken);
-    const failed = isBrowserErrorUrl(rawUrl, this.#internalToken) && this.#failure;
-    return {
-      id: this.id,
-      title: home ? this.presentation.locale() === "en-US" ? "New tab" : "新标签页"
-        : failed ? browserErrorTitle(this.presentation.locale())
-          : contents.getTitle() || (this.presentation.locale() === "en-US" ? "Loading…" : "加载中…"),
-      url: home ? null : failed ? this.#failure!.url
-        : this.displayUrl && rawUrl === this.#displaySourceUrl ? this.displayUrl : rawUrl || null,
-      isLoading: !this.#showingErrorPage && contents.isLoading(),
-      canGoBack: contents.navigationHistory.canGoBack(),
-      canGoForward: contents.navigationHistory.canGoForward(),
-      faviconUrl: this.#favicon.get(),
-      failure: this.#failure ? { ...this.#failure } : null,
-      loadPhase: this.#loadPhase,
-      find: this.#controls.findState,
+    return browserTabState({
+      id: this.id, contents: this.#contents, internalToken: this.#internalToken,
+      locale: this.presentation.locale(), failure: this.#failure,
+      showingErrorPage: this.#showingErrorPage, displayUrl: this.displayUrl,
+      displaySourceUrl: this.#displaySourceUrl, faviconUrl: this.#favicon.get(),
+      loadPhase: this.#loadPhase, find: this.#controls.findState,
       zoomFactor: this.#controls.zoomFactor,
-    };
+    });
   }
   public openFind(): void { this.#controls.openFind(); }
   public searchFind(query: string): void { this.#controls.searchFind(query); }
@@ -226,8 +202,8 @@ export class BrowserTab {
   public zoom(action: BrowserZoomAction): void { this.#controls.zoom(action); }
   public destroy(): void {
     this.#controls.dispose();
-    const contents = this.view.webContents as unknown as { destroy?: () => void };
-    contents.destroy?.();
+    if (this.#contents.isDestroyed()) return;
+    (this.#contents as unknown as { destroy?: () => void }).destroy?.();
   }
   #homeUrl(): string {
     const task = this.presentation.homeTask();
@@ -239,7 +215,27 @@ export class BrowserTab {
     this.#failure = null;
     this.#failedNavigationUrl = null;
     this.#showingErrorPage = false;
-    void this.view.webContents.loadURL(url);
+    void this.#contents.loadURL(url);
+  }
+  #showFailure(record: ReturnType<typeof browserNavigationFailureRecord>): void {
+    this.#failure = record.failure;
+    this.#failedNavigationUrl = record.retryUrl;
+    this.#favicon.clearForFailure();
+    this.#loadPhase = "failed";
+    this.#showingErrorPage = true;
+    this.onChange();
+    this.#loadErrorPage();
+  }
+  #loadErrorPage(): void {
+    const failure = this.#failure;
+    if (!failure) return;
+    void this.#contents.loadURL(browserErrorUrl({
+      failure,
+      internalToken: this.#internalToken,
+      locale: this.presentation.locale(),
+      retryUrl: this.#failedNavigationUrl ?? failure.url,
+      theme: this.presentation.theme(),
+    }));
   }
 
   #setPhase(phase: BrowserLoadPhase): void {

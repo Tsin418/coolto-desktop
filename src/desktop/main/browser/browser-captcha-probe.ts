@@ -2,6 +2,7 @@ import type { WebContents } from "electron";
 
 import type { CaptchaDetection } from "../../../browser/types.js";
 import { buildCaptchaProbeScript } from "./browser-captcha-scripts.js";
+import { runPageScript } from "./browser-page-script.js";
 
 /**
  * B4: 验证码探针的主进程封装。轮询由 BrowserCaptchaDetector 负责。
@@ -9,10 +10,9 @@ import { buildCaptchaProbeScript } from "./browser-captcha-scripts.js";
 export async function probeCaptcha(
   contents: WebContents,
 ): Promise<CaptchaDetection | null> {
-  const raw = (await contents.executeJavaScript(
-    buildCaptchaProbeScript(),
-    true,
-  )) as { kind?: unknown; detail?: unknown } | null | undefined;
+  const raw = await runPageScript<{ kind?: unknown; detail?: unknown } | null | undefined>(
+    contents, buildCaptchaProbeScript(),
+  );
   if (!raw || typeof raw !== "object") return null;
   const kind = normalizeKind(String(raw.kind ?? ""));
   const detail = typeof raw.detail === "string" ? raw.detail : undefined;

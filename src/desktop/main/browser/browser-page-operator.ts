@@ -17,7 +17,7 @@ import {
   setPageChecked,
   tagPageElements,
 } from "./browser-content-writer.js";
-import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { executeInSameOriginFrames, runPageScript } from "./browser-frame-execution.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 import { uploadFileInput } from "./browser-file-uploader.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
@@ -173,7 +173,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     const expectedOrigin = context.origin;
     if (!main || main.isDestroyed() || main.detached || !expectedOrigin ||
         main.origin !== expectedOrigin) throw new Error("frame_topology_unavailable");
-    const actualMainOrigin = await main.executeJavaScript("location.origin", true);
+    const actualMainOrigin = await runPageScript(context.webContents, "location.origin", { frame: main });
     if (actualMainOrigin !== expectedOrigin) throw new Error("frame_topology_unavailable");
     const children = main.framesInSubtree.filter((frame) => frame !== main);
     const processId = main.osProcessId;
@@ -183,7 +183,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     )) throw new Error("frame_topology_unavailable");
     for (const frame of children) {
       let actualOrigin: unknown;
-      try { actualOrigin = await frame.executeJavaScript("location.origin", true); }
+      try { actualOrigin = await runPageScript(context.webContents, "location.origin", { frame }); }
       catch { throw new Error("frame_topology_unavailable"); }
       if (actualOrigin !== frame.origin) throw new Error("frame_topology_unavailable");
     }

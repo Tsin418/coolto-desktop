@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { app, safeStorage } from "electron";
@@ -47,8 +47,13 @@ export class ElectronAgentHarnessPersistence implements AgentHarnessStatePersist
       ownerId: this.ownerId,
       value: state,
     }));
-    await writeFile(temporary, encrypted, { mode: 0o600 });
-    await renameAgentFile(temporary, this.#path);
+    try {
+      await writeFile(temporary, encrypted, { mode: 0o600 });
+      await renameAgentFile(temporary, this.#path);
+    } catch (error) {
+      await unlink(temporary).catch(() => undefined);
+      throw error;
+    }
   }
 
   public async clear(): Promise<void> {

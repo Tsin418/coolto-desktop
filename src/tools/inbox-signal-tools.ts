@@ -17,7 +17,12 @@ const browserCaptureParameters = Type.Object({
   directionEvidence: Type.String({ minLength: 1, maxLength: 500 }),
   sender: Type.String({ minLength: 1, maxLength: 500 }),
   subject: Type.String({ minLength: 1, maxLength: 1_000 }),
-  receivedAt: Type.String({ minLength: 1, maxLength: 100 }),
+  receivedAt: Type.String({
+    minLength: 1, maxLength: 100,
+    description:
+      "邮件接收时间，必须是带显式时区偏移的 ISO-8601 时间（Z 或 ±HH:MM），" +
+      "例如 2026-08-22T10:00:00+08:00；不接受 \"Aug 22, 10:00\" 或无偏移的 \"2026-08-22 10:00\"。",
+  }),
   receivedAtEvidence: Type.String({ minLength: 1, maxLength: 500 }),
   bodyText: Type.String({ minLength: 1, maxLength: 20_000 }),
 });

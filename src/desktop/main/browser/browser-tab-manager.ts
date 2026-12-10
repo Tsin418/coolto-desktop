@@ -59,6 +59,8 @@ export class BrowserTabManager {
       displayUrl,
     );
     this.#tabs.push(tab);
+    // A page may close itself (window.close()); drop it the way a user close does.
+    tab.onDestroyed(() => this.closeTab(tab.id));
     this.window.contentView.addChildView(tab.view);
     tab.loadUrl(url, hostInternal ? "host-internal" : "external");
     this.select(tab.id);
@@ -69,14 +71,16 @@ export class BrowserTabManager {
     const index = this.#tabs.findIndex((tab) => tab.id === tabId);
     if (index === -1) return;
     const [removed] = this.#tabs.splice(index, 1);
+    const windowAlive = !this.window.isDestroyed();
     if (removed) {
-      this.window.contentView.removeChildView(removed.view);
+      if (windowAlive) this.window.contentView.removeChildView(removed.view);
       removed.destroy();
     }
     if (this.#activeId === tabId) {
       const next = this.#tabs[index] ?? this.#tabs[index - 1];
       this.#activeId = next?.id ?? null;
     }
+    if (!windowAlive) return;
     if (this.#tabs.length === 0) {
       this.window.close();
       return;
@@ -205,12 +209,13 @@ export class BrowserTabManager {
 
   public destroyAll(): void {
     const alive = !this.window.isDestroyed();
-    for (const tab of this.#tabs) {
+    // Detach first: a contents destroyed synchronously (app shutdown) re-enters closeTab.
+    const tabs = this.#tabs.splice(0);
+    this.#activeId = null;
+    for (const tab of tabs) {
       if (alive) this.window.contentView.removeChildView(tab.view);
       tab.destroy();
     }
-    this.#tabs.length = 0;
-    this.#activeId = null;
   }
 
   #applyVisibility(): void {

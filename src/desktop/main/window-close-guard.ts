@@ -18,6 +18,10 @@ export class WindowCloseGuard {
   private forceClose = false;
   private prompting = false;
   private pending: WindowClosePromptMode | undefined;
+  /** A save-before-close request is out and its completion has not arrived. */
+  private awaitingSave = false;
+  /** The renderer process died; set until a (reloaded) page reports again. */
+  private rendererGone = false;
 
   public constructor(
     private readonly window: BrowserWindow,
@@ -46,6 +50,13 @@ export class WindowCloseGuard {
       this.pending = undefined;
       this.onQuitAborted();
     });
+    // A dead renderer can never answer "window:save-before-close": its unsaved
+    // edits are gone, so treat it as a failed save instead of waiting forever.
+    window.webContents.on("render-process-gone", () => {
+      this.rendererGone = true;
+      if (this.state === "dirty" || this.state === "saving") this.state = "error";
+      if (this.awaitingSave) this.completeSave(false);
+    });
   }
 
   public requestClose(): void {
@@ -53,10 +64,12 @@ export class WindowCloseGuard {
   }
 
   public report(state: WindowDraftSaveState): void {
+    this.rendererGone = false;
     this.state = state;
   }
 
   public completeSave(success: boolean): void {
+    this.awaitingSave = false;
     if (!success) {
       const mode = this.pending;
       this.state = "error";
@@ -83,7 +96,16 @@ export class WindowCloseGuard {
   }
 
   private async prompt(mode: WindowClosePromptMode): Promise<void> {
-    if (this.prompting || this.window.isDestroyed()) return;
+    if (this.window.isDestroyed()) return;
+    if (this.prompting) {
+      // A quit (tray, Cmd+Q, update install) while the close-to-tray prompt is
+      // open: preventing this close already cancelled that quit, and the open
+      // prompt keeps its meaning, so finish the cancellation like a cancelled
+      // quit prompt would. Otherwise quit state stays set and a later close
+      // quits (Windows) or destroys the window (macOS) without a quit flush.
+      if (mode === "quit" && this.pending !== "quit") this.onQuitAborted();
+      return;
+    }
     this.prompting = true;
     this.pending = mode;
     try {
@@ -109,8 +131,13 @@ export class WindowCloseGuard {
         cancelId: 2,
         noLink: true,
       });
-      if (result.response === 0 && !this.window.webContents.isDestroyed()) {
-        this.window.webContents.send("window:save-before-close");
+      if (result.response === 0) {
+        if (this.rendererGone || this.window.webContents.isDestroyed()) {
+          this.completeSave(false);
+        } else {
+          this.awaitingSave = true;
+          this.window.webContents.send("window:save-before-close");
+        }
       } else if (result.response === 1) {
         this.finish(mode);
       } else {

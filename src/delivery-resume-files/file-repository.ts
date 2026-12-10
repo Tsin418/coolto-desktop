@@ -1,31 +1,30 @@
 import { createHash, randomUUID } from "node:crypto";
-import {
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
-import { basename, join } from "node:path";
+import { mkdir, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 
 import {
-  validateDeliveryResumeContent,
-  validateDeliveryResumeFile,
-  type ValidatedDeliveryResumeFile,
+  validateDeliveryResumeContent, validateDeliveryResumeFile, type ValidatedDeliveryResumeFile,
 } from "./file-validation.js";
 import { replaceDeliveryResumeFile } from "./atomic-file.js";
 import {
-  emptyDeliveryResumeManifest,
-  DELIVERY_RESUME_SLOTS,
-  normalizeDeliveryResumeManifest,
+  emptyDeliveryResumeManifest, DELIVERY_RESUME_SLOTS, normalizeDeliveryResumeManifest,
   type DeliveryResumeManifest,
 } from "./manifest.js";
-import type {
-  DeliveryResumeFile,
-  DeliveryResumeFileCodec,
-  DeliveryResumeFileSource,
-} from "./types.js";
+import type { DeliveryResumeFile, DeliveryResumeFileCodec, DeliveryResumeFileSource } from "./types.js";
+
+// 清单读-改-写按目录串行：Agent 保存原始简历与用户重命名/设首选/删除并发时，后写者不得用旧快照
+// 覆盖前者，已删除的文件也不得带着缺失数据复活；同一目录的多个仓库实例共享同一队列。
+const pendingManifestChanges = new Map<string, Promise<void>>();
+
+function serializeManifestChange<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = pendingManifestChanges.get(key) ?? Promise.resolve();
+  const next = previous.then(task, task);
+  const marker = next.then(() => undefined, () => undefined);
+  pendingManifestChanges.set(key, marker);
+  return next.finally(() => {
+    if (pendingManifestChanges.get(key) === marker) pendingManifestChanges.delete(key);
+  });
+}
 
 export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
   readonly #manifestPath: string;
@@ -66,33 +65,25 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
     );
   }
 
-  async #importValidated(
-    validated: ValidatedDeliveryResumeFile,
-  ): Promise<DeliveryResumeFile> {
-    const manifest = await this.#readManifest();
-    const duplicate = manifest.files.find(
-      (file) => file.sha256 === validated.metadata.sha256,
-    );
-    if (duplicate) return structuredClone(duplicate);
-    const slot = DELIVERY_RESUME_SLOTS.find((candidate) =>
-      !manifest.files.some((file) => file.slot === candidate));
-    if (!slot) {
-      throw new Error("最多保存 3 份原始简历，请先删除一份后重试");
-    }
-    const metadata = {
-      ...validated.metadata,
-      preferred: manifest.files.length === 0,
-      slot,
-    };
-    await this.#writeBlob(metadata.id, validated.content);
-    try {
-      manifest.files.push(metadata);
-      await this.#writeManifest(manifest);
-    } catch (error) {
-      await unlink(this.#blobPath(metadata.id)).catch(() => undefined);
-      throw error;
-    }
-    return structuredClone(metadata);
+  #importValidated(validated: ValidatedDeliveryResumeFile): Promise<DeliveryResumeFile> {
+    return this.#serialized(async () => {
+      const manifest = await this.#readManifest();
+      const duplicate = manifest.files.find((file) => file.sha256 === validated.metadata.sha256);
+      if (duplicate) return structuredClone(duplicate);
+      const slot = DELIVERY_RESUME_SLOTS.find((candidate) =>
+        !manifest.files.some((file) => file.slot === candidate));
+      if (!slot) throw new Error("最多保存 3 份原始简历，请先删除一份后重试");
+      const metadata = { ...validated.metadata, preferred: manifest.files.length === 0, slot };
+      await this.#writeBlob(metadata.id, validated.content);
+      try {
+        manifest.files.push(metadata);
+        await this.#writeManifest(manifest);
+      } catch (error) {
+        await unlink(this.#blobPath(metadata.id)).catch(() => undefined);
+        throw error;
+      }
+      return structuredClone(metadata);
+    });
   }
 
   public async rename(fileId: string, title: string): Promise<DeliveryResumeFile> {
@@ -108,29 +99,33 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
 
   public async setPreferred(fileId: string): Promise<DeliveryResumeFile> {
     assertFileId(fileId);
-    const manifest = await this.#readManifest();
-    const selected = manifest.files.find((file) => file.id === fileId);
-    if (!selected) throw new Error("用户原始简历不存在");
-    const now = new Date().toISOString();
-    manifest.files = manifest.files.map((file) => ({
-      ...file,
-      preferred: file.id === fileId,
-      ...(file.id === fileId ? { updatedAt: now } : {}),
-    }));
-    await this.#writeManifest(manifest);
-    return structuredClone(manifest.files.find((file) => file.id === fileId)!);
+    return this.#serialized(async () => {
+      const manifest = await this.#readManifest();
+      const selected = manifest.files.find((file) => file.id === fileId);
+      if (!selected) throw new Error("用户原始简历不存在");
+      const now = new Date().toISOString();
+      manifest.files = manifest.files.map((file) => ({
+        ...file,
+        preferred: file.id === fileId,
+        ...(file.id === fileId ? { updatedAt: now } : {}),
+      }));
+      await this.#writeManifest(manifest);
+      return structuredClone(manifest.files.find((file) => file.id === fileId)!);
+    });
   }
 
   public async delete(fileId: string): Promise<void> {
     assertFileId(fileId);
-    const manifest = await this.#readManifest();
-    const removed = manifest.files.find((file) => file.id === fileId);
-    if (!removed) throw new Error("用户原始简历不存在");
-    manifest.files = manifest.files.filter((file) => file.id !== fileId);
-    if (removed.preferred && manifest.files[0]) manifest.files[0].preferred = true;
-    await this.#writeManifest(manifest);
-    await unlink(this.#blobPath(fileId)).catch((error: unknown) => {
-      if (!isMissing(error)) throw error;
+    await this.#serialized(async () => {
+      const manifest = await this.#readManifest();
+      const removed = manifest.files.find((file) => file.id === fileId);
+      if (!removed) throw new Error("用户原始简历不存在");
+      manifest.files = manifest.files.filter((file) => file.id !== fileId);
+      if (removed.preferred && manifest.files[0]) manifest.files[0].preferred = true;
+      await this.#writeManifest(manifest);
+      await unlink(this.#blobPath(fileId)).catch((error: unknown) => {
+        if (!isMissing(error)) throw error;
+      });
     });
   }
 
@@ -149,20 +144,27 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
   }
 
   public async clearAll(): Promise<void> {
-    await rm(this.directory, { recursive: true, force: true, maxRetries: 5 });
+    // 排在进行中的导入之后删除，避免其随后写回的清单让已清空的数据复活。
+    await this.#serialized(() => rm(this.directory, { recursive: true, force: true, maxRetries: 5 }));
   }
 
-  async #update(
+  #update(
     fileId: string,
     update: (file: DeliveryResumeFile) => DeliveryResumeFile,
   ): Promise<DeliveryResumeFile> {
     assertFileId(fileId);
-    const manifest = await this.#readManifest();
-    const index = manifest.files.findIndex((file) => file.id === fileId);
-    if (index < 0) throw new Error("用户原始简历不存在");
-    manifest.files[index] = update(manifest.files[index]!);
-    await this.#writeManifest(manifest);
-    return structuredClone(manifest.files[index]!);
+    return this.#serialized(async () => {
+      const manifest = await this.#readManifest();
+      const index = manifest.files.findIndex((file) => file.id === fileId);
+      if (index < 0) throw new Error("用户原始简历不存在");
+      manifest.files[index] = update(manifest.files[index]!);
+      await this.#writeManifest(manifest);
+      return structuredClone(manifest.files[index]!);
+    });
+  }
+
+  #serialized<T>(task: () => Promise<T>): Promise<T> {
+    return serializeManifestChange(resolve(this.directory), task);
   }
 
   async #readManifest(): Promise<DeliveryResumeManifest> {

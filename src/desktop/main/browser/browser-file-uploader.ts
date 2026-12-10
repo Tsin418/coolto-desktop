@@ -1,6 +1,7 @@
-import type { WebContents, WebFrameMain } from "electron";
+import type { WebContents } from "electron";
 import { BrowserWindow, dialog } from "electron";
 import type { FileUploadOutcome } from "../../../browser/types.js";
+import { runPageScript } from "./browser-page-script.js";
 
 /** Browser file injection is host-only; page scripts never receive a path. */
 export interface FileUploadResult { fileCount: number; }
@@ -26,7 +27,7 @@ export async function probeFileInput(
   return withDebugger(contents, async (debuggerHandle) => {
     const expected = expectedOrigin === undefined
       ? contents.mainFrame?.origin ?? null : expectedOrigin;
-    if (!await frameTopologySafe(contents.mainFrame, expected)) {
+    if (!await frameTopologySafe(contents, expected)) {
       return { ok: false, reason: "frame_topology_unavailable", accept: "", multiple: false };
     }
     const node = await findFileNode(contents, debuggerHandle, fillId, expected);
@@ -87,7 +88,7 @@ export async function setFileInputFiles(
   return withDebugger(contents, async (debuggerHandle) => {
     const expected = expectedOrigin === undefined
       ? contents.mainFrame?.origin ?? null : expectedOrigin;
-    if (!await frameTopologySafe(contents.mainFrame, expected)) {
+    if (!await frameTopologySafe(contents, expected)) {
       throw new Error("frame_topology_unavailable");
     }
     const node = await findFileNode(contents, debuggerHandle, fillId, expected);
@@ -97,7 +98,7 @@ export async function setFileInputFiles(
       throw new Error("目标不是原生 <input type=file>");
     }
     if (attrs.disabled !== undefined) throw new Error("目标文件输入框已禁用（element_disabled）");
-    if (!await frameTopologySafe(contents.mainFrame, expected)) {
+    if (!await frameTopologySafe(contents, expected)) {
       throw new Error("frame_topology_changed");
     }
     await debuggerHandle.sendCommand("DOM.setFileInputFiles", { nodeId: node.nodeId, files: filePaths });
@@ -117,7 +118,7 @@ async function findFileNode(
   fillId: string,
   expectedOrigin: string | null,
 ): Promise<CdpNode | null> {
-  if (!await frameTopologySafe(contents.mainFrame, expectedOrigin)) return null;
+  if (!await frameTopologySafe(contents, expectedOrigin)) return null;
   const document = await debuggerHandle.sendCommand("DOM.getDocument", { depth: -1, pierce: true }) as DomDocument;
   return document.root ? findNode(document.root, fillId, expectedOrigin) : null;
 }
@@ -138,22 +139,23 @@ function sameOriginFrame(node: CdpNode, origin: string | null): boolean {
   try { return new URL(src, origin).origin === origin; } catch { return false; }
 }
 async function frameTopologySafe(
-  main: WebFrameMain | null | undefined,
+  contents: WebContents,
   expectedOrigin: string | null,
 ): Promise<boolean> {
+  const main = contents.mainFrame;
   try {
     if (!main || !expectedOrigin || main.isDestroyed() || main.detached ||
         main.origin !== expectedOrigin) return false;
     const frames = main.framesInSubtree;
     const processId = main.osProcessId;
     if (!Number.isSafeInteger(processId) || !frames.includes(main)) return false;
-    const actualMainOrigin = await main.executeJavaScript("location.origin", true);
+    const actualMainOrigin = await runPageScript(contents, "location.origin", { frame: main });
     if (actualMainOrigin !== expectedOrigin) return false;
     for (const frame of frames) {
       if (frame.isDestroyed() || frame.detached ||
           !Number.isSafeInteger(frame.osProcessId) ||
           frame.osProcessId !== processId) return false;
-      const actualOrigin = await frame.executeJavaScript("location.origin", true);
+      const actualOrigin = await runPageScript(contents, "location.origin", { frame });
       if (actualOrigin !== expectedOrigin || actualOrigin !== frame.origin) return false;
     }
     return true;

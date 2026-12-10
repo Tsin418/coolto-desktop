@@ -26,42 +26,48 @@ export class ElectronAgentEvidenceStore implements AgentEvidenceStore {
     await mkdir(this.#directory, { recursive: true, mode: 0o700 });
     const destination = this.#path(evidence.id);
     const temporary = `${destination}.${randomUUID()}.tmp`;
-    await writeFile(temporary, safeStorage.encryptString(JSON.stringify({
-      scopeDigest: localScopeDigest(this.apiBaseUrl, this.ownerId),
-      ownerId: this.ownerId,
-      value: evidence,
-    })), { mode: 0o600 });
-    await renameAgentFile(temporary, destination);
+    try {
+      await writeFile(temporary, safeStorage.encryptString(JSON.stringify({
+        scopeDigest: localScopeDigest(this.apiBaseUrl, this.ownerId),
+        ownerId: this.ownerId,
+        value: evidence,
+      })), { mode: 0o600 });
+      await renameAgentFile(temporary, destination);
+    } catch (error) {
+      await unlink(temporary).catch(() => undefined);
+      throw error;
+    }
     return evidence;
   }
 
   public async read(evidenceId: string): Promise<AgentEvidenceV1 | undefined> {
     assertId(evidenceId);
-    try {
-      ensureEncryption();
-      const parsed = JSON.parse(safeStorage.decryptString(await readFile(this.#path(evidenceId)))) as unknown;
-      const evidence = requireScopedEnvelope<AgentEvidenceV1>(parsed, this.apiBaseUrl, this.ownerId);
-      if (!isEvidence(evidence) || evidence.ownerId !== this.ownerId) return undefined;
-      if (Date.parse(evidence.expiresAt) <= Date.now()) {
-        await unlink(this.#path(evidenceId)).catch(() => undefined);
-        return undefined;
-      }
-      return structuredClone(evidence);
-    } catch (error) {
-      if (isMissing(error)) return undefined;
-      throw error;
+    ensureEncryption();
+    const path = this.#path(evidenceId);
+    const bytes = await readFile(path).catch((error) => isMissing(error) ? undefined : Promise.reject(error));
+    // Unreadable content (power-loss stub, foreign key, corrupt JSON) is the same as missing.
+    const evidence = bytes && this.#decode(bytes);
+    if (!evidence) return undefined;
+    if (Date.parse(evidence.expiresAt) <= Date.now()) {
+      await unlink(path).catch(() => undefined);
+      return undefined;
     }
+    return structuredClone(evidence);
   }
 
+  /** Startup sweep. One bad file must never abort it: that would stop the account loading. */
   public async clearExpired(now = Date.now()): Promise<number> {
     ensureEncryption();
     let cleared = 0;
     for (const filename of await readdir(this.#directory).catch((error) => isMissing(error) ? [] : Promise.reject(error))) {
       if (!filename.endsWith(".coolto")) continue;
       const path = join(this.#directory, filename);
-      const parsed = JSON.parse(safeStorage.decryptString(await readFile(path))) as unknown;
-      const evidence = requireScopedEnvelope<AgentEvidenceV1>(parsed, this.apiBaseUrl, this.ownerId);
-      if (!isEvidence(evidence) || Date.parse(evidence.expiresAt) <= now) {
+      // Locked or vanished (EBUSY/EPERM/ENOENT): leave it for the next sweep.
+      const bytes = await readFile(path).catch(() => undefined);
+      if (!bytes) continue;
+      // Content this key cannot read never becomes readable again: drop it with the expired.
+      const evidence = this.#decode(bytes);
+      if (!evidence || Date.parse(evidence.expiresAt) <= now) {
         await unlink(path).catch(() => undefined);
         cleared += 1;
       }
@@ -74,6 +80,16 @@ export class ElectronAgentEvidenceStore implements AgentEvidenceStore {
   }
 
   #path(id: string): string { return join(this.#directory, `${id}.coolto`); }
+
+  #decode(bytes: Buffer): AgentEvidenceV1 | undefined {
+    try {
+      const parsed = JSON.parse(safeStorage.decryptString(bytes)) as unknown;
+      const evidence = requireScopedEnvelope<AgentEvidenceV1>(parsed, this.apiBaseUrl, this.ownerId);
+      return isEvidence(evidence) && evidence.ownerId === this.ownerId ? evidence : undefined;
+    } catch {
+      return undefined;
+    }
+  }
 }
 
 function ensureEncryption(): void {

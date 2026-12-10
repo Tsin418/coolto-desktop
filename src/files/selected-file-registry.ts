@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Stats } from "node:fs";
-import { lstat, open, realpath } from "node:fs/promises";
+import { lstat, open, realpath, type FileHandle } from "node:fs/promises";
 import { basename, extname } from "node:path";
 
 import type {
@@ -14,6 +14,7 @@ import type {
 
 const MAX_FILE_SIZE_MB = 20;
 const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
+const READ_CHUNK_SIZE = 1024 * 1024;
 export const FILE_TYPES: Record<string, SupportedImportFileType> = {
   ".pdf": "pdf",
   ".docx": "docx",
@@ -101,12 +102,16 @@ export class SelectedFileRegistry {
     this.#files.clear();
   }
 
+  // Errors from here are shown to the user as-is: name the file, never its path.
   async #inspect(inputPath: string, allowImages: boolean): Promise<RegisteredFile> {
     const inputStat = await lstat(inputPath).catch(() => undefined);
     if (!inputStat || inputStat.isSymbolicLink()) {
       throw new Error("为了保护本地文件边界，不能选择符号链接或已失效的附件");
     }
-    const resolvedPath = await realpath(inputPath);
+    if (!inputStat.isFile()) throw notRegularFileError(basename(inputPath));
+    const resolvedPath = await realpath(inputPath).catch(() => {
+      throw invalidatedFileError(basename(inputPath));
+    });
     const filename = basename(resolvedPath);
     const type = MATERIAL_FILE_TYPES[extname(resolvedPath).toLowerCase()];
     if (!type || (!allowImages && !isConversationType(type))) {
@@ -116,18 +121,20 @@ export class SelectedFileRegistry {
       throw invalidatedFileError(filename);
     });
     try {
-      const before = await handle.stat();
-      if (!before.isFile()) throw new Error(`附件不是普通文件：${inputPath}`);
-      if (before.size > MAX_FILE_SIZE) throw new Error(`附件超过 ${MAX_FILE_SIZE_MB}MB：${filename}`);
-      const content = await handle.readFile();
-      const after = await handle.stat();
-      if (!sameIdentity(identityFromStat(before), identityFromStat(after))) throw invalidatedFileError(filename);
+      const before = await statOpen(handle, filename);
+      if (!before.isFile()) throw notRegularFileError(filename);
+      if (before.size > MAX_FILE_SIZE) throw tooLargeError(filename);
+      const content = await readCapped(handle, Number(before.size), filename);
+      const after = await statOpen(handle, filename);
+      if (!sameIdentity(identityFromStat(before), identityFromStat(after)) || content.byteLength !== Number(after.size)) {
+        throw invalidatedFileError(filename);
+      }
       return {
         metadata: { id: `attachment-${randomUUID()}`, filename, type, sizeBytes: content.byteLength },
         content: new Uint8Array(content),
       };
     } finally {
-      await handle.close();
+      await handle.close().catch(() => undefined);
     }
   }
 
@@ -168,6 +175,38 @@ function sameIdentity(left: FileIdentity, right: FileIdentity): boolean {
     left.modifiedAtMs === right.modifiedAtMs &&
     left.createdAtMs === right.createdAtMs
   );
+}
+
+function statOpen(handle: FileHandle, filename: string): Promise<Stats> {
+  return handle.stat().catch(() => {
+    throw invalidatedFileError(filename);
+  });
+}
+
+/** Reads at most MAX_FILE_SIZE + 1 bytes, so a file that grows after the size check cannot exceed the limit in memory. */
+async function readCapped(handle: FileHandle, expectedSize: number, filename: string): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  let wanted = Math.min(expectedSize, MAX_FILE_SIZE) + 1;
+  for (;;) {
+    const chunk = Buffer.alloc(wanted);
+    const { bytesRead } = await handle.read(chunk, 0, wanted, total).catch(() => {
+      throw invalidatedFileError(filename);
+    });
+    if (bytesRead === 0) return chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total);
+    chunks.push(chunk.subarray(0, bytesRead));
+    total += bytesRead;
+    if (total > MAX_FILE_SIZE) throw tooLargeError(filename);
+    wanted = Math.min(READ_CHUNK_SIZE, MAX_FILE_SIZE + 1 - total);
+  }
+}
+
+function notRegularFileError(filename: string): Error {
+  return new Error(`附件不是普通文件：${filename}`);
+}
+
+function tooLargeError(filename: string): Error {
+  return new Error(`附件超过 ${MAX_FILE_SIZE_MB}MB：${filename}`);
 }
 
 function invalidatedFileError(filename: string): Error {

@@ -160,15 +160,7 @@ export class DesktopAuthService {
     if (!this.privacy.isCloudBusinessAllowed) {
       throw new Error("当前隐私同意尚未获得服务端确认");
     }
-    if (!this.#syncRuntime.isStarted) {
-      await startAuthSync(
-        this.#syncRuntime,
-        this.#apiBaseUrl,
-        user,
-        this.apiClient.sync,
-        true,
-      );
-    }
+    if (!this.#syncRuntime.isStarted) await this.#privacyCoordinator.resume(user);
   }
   public destroyLocalSync(): Promise<void> {
     return this.#syncRuntime.destroyLocal();

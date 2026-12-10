@@ -81,7 +81,9 @@ export class MaterialImportService {
       sourceKind,
       sourceLabel: input.sourceLabel ?? null,
       originalFilename: selected.metadata.filename,
-      title: input.title ?? titleFromFilename(selected.metadata.filename),
+      // The library passes the file's own name; "名称.txt" would read as a host name.
+      title: !input.title?.trim() || input.title === selected.metadata.filename
+        ? titleFromFilename(selected.metadata.filename) : input.title,
       capturedAt,
       needsOcr: parsed.requiresOcr,
     });

@@ -134,14 +134,20 @@ export async function listViews(views: Pick<DesktopMaterialViewService, "list" |
   return options?.query ? views.search(options) : views.list(options);
 }
 
+// The library imports each picked file once and never retries its id (a failure means
+// picking again), so the picked bytes are released whether the import succeeds or not.
 async function importMaterial(dependencies: MaterialIpcDependencies, input: MaterialImportViewInput): Promise<MaterialView> {
-  const result = await dependencies.importer.import({ ...input, ownerId: dependencies.ownerId });
-  const view = await dependencies.views.get(result.record.asset.identity.materialId);
-  if (!view) throw new Error("材料导入后无法读取本地视图");
-  if (result.record.lifecycleStatus === "queued") {
-    void dependencies.ocr.process(result.record.asset.identity.materialId).catch(() => undefined);
+  try {
+    const result = await dependencies.importer.import({ ...input, ownerId: dependencies.ownerId });
+    const view = await dependencies.views.get(result.record.asset.identity.materialId);
+    if (!view) throw new Error("材料导入后无法读取本地视图");
+    if (result.record.lifecycleStatus === "queued") {
+      void dependencies.ocr.process(result.record.asset.identity.materialId).catch(() => undefined);
+    }
+    return view;
+  } finally {
+    try { dependencies.files.remove(input?.fileId); } catch { /* never picked, or already released */ }
   }
-  return view;
 }
 
 async function processOcr(dependencies: MaterialIpcDependencies, materialId: string): Promise<MaterialView> {

@@ -175,6 +175,10 @@ class PersistentApplicationStorage {
     return this.#identities.resolve(entityType, idempotencyKey, request);
   }
 
+  public enqueueMany(mutations: readonly EnqueueMutation[]): string[] {
+    return mutations.map((mutation) => this.enqueue(mutation));
+  }
+
   public enqueue(mutation: EnqueueMutation): string {
     return this.#outbox.enqueue(mutation);
   }

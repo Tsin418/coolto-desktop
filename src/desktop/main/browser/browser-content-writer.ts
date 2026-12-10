@@ -13,6 +13,7 @@ import type { ClickTargetHint } from "./browser-click-guards.js";
 import { browserSitePolicyForOrigin } from "../../../browser/site-policy-registry.js";
 import { tagAccessibleElements } from "./browser-accessibility-tagger.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { runPageScript } from "./browser-page-script.js";
 import {
   runWithBrowserClickTargetHighlight,
   runWithBrowserTargetHighlight,
@@ -68,7 +69,7 @@ export async function fillPageField(
   value: string,
 ): Promise<WriteFieldMeta> {
   const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    contents.executeJavaScript(buildFillScript(fillId, value), true),
+    runPageScript(contents, buildFillScript(fillId, value)),
   ) as WriteScriptResult;
   ensureOk(result, "fillField");
   return extractMeta(result, "input");
@@ -80,7 +81,7 @@ export async function selectPageOption(
   value: string,
 ): Promise<WriteFieldMeta> {
   const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    contents.executeJavaScript(buildSelectScript(fillId, value), true),
+    runPageScript(contents, buildSelectScript(fillId, value)),
   ) as WriteScriptResult;
   ensureOk(result, "selectOption");
   return extractMeta(result, "select");
@@ -92,7 +93,7 @@ export async function setPageChecked(
   checked: boolean,
 ): Promise<WriteFieldMeta> {
   const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    contents.executeJavaScript(buildSetCheckedScript(fillId, checked), true),
+    runPageScript(contents, buildSetCheckedScript(fillId, checked)),
   ) as WriteScriptResult;
   ensureOk(result, "setChecked");
   return extractMeta(result, "checkbox");
@@ -103,7 +104,7 @@ export async function scrollPageToElement(
   fillId: string,
 ): Promise<void> {
   const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    contents.executeJavaScript(buildScrollScript(fillId), true),
+    runPageScript(contents, buildScrollScript(fillId)),
   ) as WriteScriptResult;
   ensureOk(result, "scrollTo");
 }
@@ -117,10 +118,7 @@ export async function readClickTargetHint(
   contents: WebContents,
   fillId: string,
 ): Promise<ClickTargetHint | null> {
-  return (await contents.executeJavaScript(
-    buildClickScript(fillId, "read"),
-    true,
-  )) as ClickTargetHint | null;
+  return runPageScript<ClickTargetHint | null>(contents, buildClickScript(fillId, "read"));
 }
 
 export async function performPageClick(
@@ -128,7 +126,7 @@ export async function performPageClick(
   fillId: string,
 ): Promise<void> {
   const result = await runWithBrowserClickTargetHighlight(contents, fillId, () =>
-    contents.executeJavaScript(buildClickScript(fillId, "click"), true),
+    runPageScript(contents, buildClickScript(fillId, "click")),
   ) as WriteScriptResult;
   ensureOk(result, "click");
 }

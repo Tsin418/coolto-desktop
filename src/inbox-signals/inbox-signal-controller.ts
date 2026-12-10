@@ -12,6 +12,7 @@ import type {
 } from "./inbox-signal-types.js";
 import { mailSecurityFlags } from "./mail-security.js";
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
+import { parseExplicitOffsetInstant } from "./explicit-offset-instant.js";
 import { boundedMailText } from "./mail-text.js";
 import { requireInboxTaskAccess } from "./inbox-task-access.js";
 import {
@@ -93,7 +94,7 @@ export class InboxSignalController {
           .filter(Boolean).every((value) => pageText.includes(value))) {
       throw new Error("Webmail sender/subject/time/direction/body 必须逐字来自当前页面");
     }
-    const receivedAt = new Date(input.receivedAt).toISOString();
+    const receivedAt = parseExplicitOffsetInstant(input.receivedAt);
     const identity = canonicalHash({
       origin: url.origin, url: url.toString(), sender, subject,
       direction, directionEvidence, receivedAtEvidence: timeEvidence, bodyText,

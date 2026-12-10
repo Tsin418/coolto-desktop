@@ -4,10 +4,12 @@ import type {
   InboxMessagePayloadV1,
   MailConnection,
 } from "./inbox-signal-types.js";
-import { fetchMailJson, record, string } from "./mail-http.js";
+import { MailAuthorizedClient } from "./mail-authorized-client.js";
+import { record, string } from "./mail-http.js";
 import { boundedMailText, htmlToPlainText } from "./mail-text.js";
 
 const ORIGIN = "https://graph.microsoft.com";
+const PAGE_LIMIT = 50;
 // Graph 返回的 nextLink/deltaLink 会把 inbox 换成文件夹 ID，写作 mailfolders('AQMk…')
 // 或 mailFolders/AAMk…=（大小写不固定）；只认 origin 与 me/mailfolders/*/messages/delta 形状。
 const DELTA_PATH = /^\/v1\.0\/me\/mailfolders(?:\/[^/]+|\([^/]+\))\/messages\/delta$/iu;
@@ -18,14 +20,14 @@ export class OutlookInboxAdapter implements InboxIncrementalAdapter {
   public async fetch(input: {
     connection: MailConnection; cursor: string | null; maxResults: number;
   }): Promise<InboxIncrementalPage> {
-    const token = await input.connection.accessToken();
+    const client = new MailAuthorizedClient(input.connection);
     let url = input.cursor
       ? validateCursor(input.cursor)
       : initialUrl(input.maxResults);
     const messages: InboxMessagePayloadV1[] = [];
     let cursor: string | null = null;
-    for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
-      const page = record(await fetchMailJson(url, token, {
+    for (let pageNumber = 0; pageNumber < PAGE_LIMIT; pageNumber += 1) {
+      const page = record(await client.json(url, {
         Prefer: `outlook.body-content-type="text", odata.maxpagesize=${input.maxResults}`,
       }), "Graph message delta");
       // 已取回的页必须整页保留：cursor 会越过本页，丢弃即永久丢失。
@@ -37,12 +39,12 @@ export class OutlookInboxAdapter implements InboxIncrementalAdapter {
       }
       const next = page["@odata.nextLink"];
       if (typeof next === "string") {
-        if (messages.length >= input.maxResults) {
-          cursor = validateCursor(next);
+        url = validateCursor(next);
+        // 达到 maxResults 或本轮页数上限时停在页间：nextLink 作为 cursor，下次轮询从这里继续。
+        if (messages.length >= input.maxResults || pageNumber === PAGE_LIMIT - 1) {
+          cursor = url;
           break;
         }
-        url = validateCursor(next);
-        if (pageNumber === 49) throw new Error("Graph delta 分页超过安全上限");
         continue;
       }
       cursor = typeof page["@odata.deltaLink"] === "string"

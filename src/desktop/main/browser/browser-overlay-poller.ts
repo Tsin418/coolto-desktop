@@ -19,6 +19,8 @@ export interface OverlayCallbacks {
   onDecision(fillId: string, decision: FieldReviewDecision): void;
   onComplete(outcome: ReviewOutcome): void;
   onError(message: string): void;
+  /** Overlay 被叫停（标签/窗口关闭、写权限收回、宿主清理），用户未给出审核结果。 */
+  onCancel?(): void;
 }
 
 /**
@@ -78,15 +80,15 @@ export class BrowserOverlayPoller {
     this.#timer = setInterval(() => void this.#tick(), POLL_INTERVAL_MS);
   }
 
+  /**
+   * cancel 会先同步通知 onCancel 再移除 Overlay：正在关闭的页面可能永不回应
+   * 移除脚本，聊天侧卡片不能等它。
+   */
   public async stop(reason: "complete" | "cancel"): Promise<void> {
-    this.#session += 1;
-    if (this.#timer) clearInterval(this.#timer);
-    const contents = this.#contents;
-    const cssKey = this.#cssKey;
-    this.#reset();
-    if (reason === "cancel" && contents && !contents.isDestroyed()) {
-      await safeRemove(contents, cssKey);
-    }
+    const { contents, cssKey, callbacks } = this.#halt();
+    if (reason !== "cancel") return;
+    callbacks?.onCancel?.();
+    if (contents && !contents.isDestroyed()) await safeRemove(contents, cssKey);
   }
 
   async #tick(): Promise<void> {
@@ -155,9 +157,24 @@ export class BrowserOverlayPoller {
 
   async #fail(session: number, message: string): Promise<void> {
     if (session !== this.#session) return;
-    const callbacks = this.#callbacks;
-    await this.stop("cancel");
+    const { contents, cssKey, callbacks } = this.#halt();
     callbacks?.onError(message);
+    if (contents && !contents.isDestroyed()) await safeRemove(contents, cssKey);
+  }
+
+  /** 结束本轮会话并清空状态，返回结束前的页面与回调；不通知任何回调。 */
+  #halt(): {
+    contents: WebContents | undefined;
+    cssKey: string | undefined;
+    callbacks: OverlayCallbacks | undefined;
+  } {
+    this.#session += 1;
+    if (this.#timer) clearInterval(this.#timer);
+    const halted = {
+      contents: this.#contents, cssKey: this.#cssKey, callbacks: this.#callbacks,
+    };
+    this.#reset();
+    return halted;
   }
 
   #reset(): void {

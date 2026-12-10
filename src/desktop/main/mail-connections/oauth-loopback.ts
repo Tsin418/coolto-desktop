@@ -125,9 +125,13 @@ async function listenForCallback(expectedState: string): Promise<{
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("OAuth loopback listener failed");
   const timeout = setTimeout(() => rejectCode(new Error("OAuth authorization timed out")), 300_000);
+  const settled = result.finally(() => clearTimeout(timeout));
+  // After an early failure (browser not opened, bad URL) nobody awaits the
+  // callback; a late rejection must not surface as an unhandled rejection.
+  settled.catch(() => undefined);
   return {
     redirectUri: `http://127.0.0.1:${address.port}/oauth/callback`,
-    result: result.finally(() => clearTimeout(timeout)),
-    close: () => server.close(),
+    result: settled,
+    close: () => { clearTimeout(timeout); server.close(); },
   };
 }

@@ -140,6 +140,10 @@ class AssetStorage {
     return { entityId: "app-created", operationId: "create-op" };
   }
 
+  public enqueueMany(mutations: readonly EnqueueMutation[]): string[] {
+    return mutations.map((mutation) => this.enqueue(mutation));
+  }
+
   public enqueue(mutation: EnqueueMutation): string {
     this.operations.push(structuredClone(mutation));
     return mutation.operationId;

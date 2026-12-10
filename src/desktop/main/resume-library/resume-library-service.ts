@@ -4,6 +4,7 @@ import type { LocalResumeDraft, ResumeDraftCheckpoint } from "../../../resume/dr
 import {
   appendDraftCheckpoint,
   summarizeDraft,
+  updateDraftWorkspace,
 } from "../../../resume/draft/projection.js";
 import { buildLibraryEntries, buildEntryFromFull } from "../../../resume/library/projection.js";
 import type { ResumeLibraryEntry } from "../../../resume/library/types.js";
@@ -73,20 +74,27 @@ export class ResumeLibraryService {
     artifactId: string,
     checkpointId: string,
   ): Promise<LocalResumeDraft> {
-    const draft = await this.draftRepo.get(artifactId);
-    const checkpoint = draft.checkpoints.find((c) => c.id === checkpointId);
-    if (!checkpoint) throw new Error(`检查点 ${checkpointId} 不存在`);
-
-    // Restore = apply checkpoint workspace as new working head, then add a checkpoint
-    const restored: LocalResumeDraft = {
-      ...draft,
-      updatedAt: new Date().toISOString(),
-      workspace: structuredClone(checkpoint.workspace),
-      pendingChange: null,
-    };
-    const withCheckpoint = appendDraftCheckpoint(restored, "restored", `恢复：${checkpoint.label}`);
-    await this.draftRepo.save(withCheckpoint);
-    return withCheckpoint;
+    // Same path as ResumeDraftEditingService.restore behind resume-drafts:restore: hold the
+    // artifact operation lock and make the restored content a NEW head revision, because the
+    // repository refuses to overwrite a newer head with the checkpoint's older revision.
+    return this.draftRepo.withArtifactOperationLock(artifactId, async () => {
+      const draft = await this.draftRepo.get(artifactId);
+      const checkpoint = draft.checkpoints.find((c) => c.id === checkpointId);
+      if (!checkpoint) throw new Error(`检查点 ${checkpointId} 不存在`);
+      const conversationId = draft.conversationIds[0];
+      if (!conversationId) throw new Error("本地简历缺少关联对话");
+      const workspace = {
+        ...structuredClone(checkpoint.workspace),
+        revision: draft.workspace.revision + 1,
+      };
+      const restored: LocalResumeDraft = {
+        ...updateDraftWorkspace(draft, conversationId, workspace),
+        pendingChange: null,
+      };
+      const withCheckpoint = appendDraftCheckpoint(restored, "restored", `恢复：${checkpoint.label}`);
+      await this.draftRepo.save(withCheckpoint);
+      return withCheckpoint;
+    });
   }
 
   public async getEntry(

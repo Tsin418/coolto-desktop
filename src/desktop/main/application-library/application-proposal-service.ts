@@ -74,6 +74,8 @@ export class ApplicationProposalService {
     const jd = applicationAsset(this.local, "job_description", input.jdId);
     const resume = applicationAsset(this.local, "resume", input.resumeId);
     const hash = applicationContentHash(resume.entity);
+    // Same Resume keeps its frozen fingerprint; stored view keeps live hash as drift baseline.
+    const frozen = input.resumeId === current.resumeId ? current.resumeContentHashSnapshot : hash;
     const duplicate = await this.#duplicate(jd.id, resume.id, applicationId);
     const view = this.#view(
       "relation_correction", input, jd, resume, hash, duplicate, current,
@@ -81,18 +83,16 @@ export class ApplicationProposalService {
     this.#proposals.set(view.id, {
       view,
       applicationId,
-      expectedVersion: current.entityVersion,
+      // Raw store versions: the same values assertApplicationVersion reads.
+      expectedVersion: currentEntity.entityVersion,
       expectedLocalVersion: currentEntity.localVersion,
-      update: structuredClone({
-        ...input,
-        resumeContentHashSnapshot: hash,
-      }),
+      update: structuredClone({ ...input, resumeContentHashSnapshot: frozen }),
       assetVersions: {
         jd: jd.entity.localVersion,
         resume: resume.entity.localVersion,
       },
     });
-    return structuredClone(view);
+    return structuredClone({ ...view, resumeContentHashSnapshot: frozen ?? hash });
   }
 
   public async prepareTransition(
@@ -104,11 +104,12 @@ export class ApplicationProposalService {
       throw new Error(`非法投递状态迁移：${current.status} → ${input.toStatus}`);
     }
     const view = { id: createUuidV7() };
+    const versions = applicationVersion(this.local, applicationId);
     this.#proposals.set(view.id, {
       view,
       applicationId,
-      expectedVersion: current.entityVersion,
-      expectedLocalVersion: applicationVersion(this.local, applicationId).localVersion,
+      expectedVersion: versions.entityVersion,
+      expectedLocalVersion: versions.localVersion,
       transition: structuredClone(input),
       assetSnapshots: captureApplicationAssetSnapshots(this.local, current),
     });
@@ -118,11 +119,12 @@ export class ApplicationProposalService {
   public async prepareDelete(applicationId: string): Promise<ApplicationProposalHandle> {
     const current = await this.applications.getApplication(applicationId);
     const view = { id: createUuidV7() };
+    const versions = applicationVersion(this.local, applicationId);
     this.#proposals.set(view.id, {
       view,
       applicationId,
-      expectedVersion: current.entityVersion,
-      expectedLocalVersion: applicationVersion(this.local, applicationId).localVersion,
+      expectedVersion: versions.entityVersion,
+      expectedLocalVersion: versions.localVersion,
       delete: true,
       assetSnapshots: captureApplicationAssetSnapshots(this.local, current),
     });
@@ -210,7 +212,6 @@ export class ApplicationProposalService {
       ? { count: matches.length, latestStatus: latest.status, latestAppliedAt: latest.appliedAt }
       : null;
   }
-
 
   #view(
     kind: ApplicationWriteProposal["kind"],

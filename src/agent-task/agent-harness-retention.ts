@@ -12,10 +12,16 @@ export function pruneAgentHarnessState(
   );
   const retainedReceiptIds = new Set(retainedReceipts.map((receipt) => receipt.id));
   state.actionReceipts = retainedReceipts;
+  // An unused token of a task's latest run is evidence that reconcileInvalidatedRun
+  // still has to turn into an "uncertain" receipt (e.g. after a crash mid-submit), so
+  // it outlives its expiry. Expiry still blocks it in ActionLedger.consume.
+  // Runs are appended in start order, so the last entry per task wins.
+  const latestRunByTask = new Map(state.runs.map((run) => [run.taskId, run.id]));
   state.actionTokens = state.actionTokens.filter((token) =>
     token.receiptId
       ? retainedReceiptIds.has(token.receiptId)
-      : Date.parse(token.expiresAt) >= now,
+      : Date.parse(token.expiresAt) >= now ||
+        latestRunByTask.get(token.taskId) === token.runId,
   );
   state.policyDecisions = state.policyDecisions.filter((decision) =>
     Date.parse(decision.decidedAt) >= receiptCutoff,

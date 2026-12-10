@@ -5,6 +5,7 @@ import type { UserServicesResolver } from "./user-services.js";
 let pendingQuitFlush: Promise<void> | undefined;
 let quitFlushRegistered = false;
 let flushed = false;
+let currentServices: UserServicesResolver | undefined;
 
 export function setPendingQuitFlush(flush: Promise<void>): void {
   pendingQuitFlush = flush;
@@ -17,7 +18,11 @@ export function resetQuitFlush(): void {
   pendingQuitFlush = undefined;
 }
 
+// Each main window registers its own resolver. macOS recreates the window (and
+// its resolver) on `activate` after the first one closed, so before-quit must
+// flush the latest registration, not the cleared one from the first window.
 export function registerQuitFlush(services: UserServicesResolver): void {
+  currentServices = services;
   if (quitFlushRegistered) return;
   quitFlushRegistered = true;
   app.on("before-quit", (event) => {
@@ -27,7 +32,7 @@ export function registerQuitFlush(services: UserServicesResolver): void {
     void (async () => {
       try {
         await Promise.race([
-          pendingQuitFlush ?? services.flushPending().catch(() => {}),
+          pendingQuitFlush ?? currentServices?.flushPending().catch(() => {}),
           new Promise((resolve) => setTimeout(resolve, 2_000)),
         ]);
       } catch {

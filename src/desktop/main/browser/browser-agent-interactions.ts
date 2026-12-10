@@ -5,6 +5,7 @@ import type {
   BrowserKeypressRequest,
 } from "../../../browser/agent-control-types.js";
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { runPageScript } from "./browser-page-script.js";
 
 const NAMED_KEYS = new Set([
   "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
@@ -31,12 +32,12 @@ export async function performAgentKeypress(
   request: BrowserKeypressRequest,
 ): Promise<void> {
   if (request.fillId) {
-    const focused = await contents.executeJavaScript(`(() => {
+    const focused = await runPageScript(contents, `(() => {
       ${ELEMENT_HELPERS_SCRIPT}
       const el = findEl(${JSON.stringify(request.fillId)});
       if (!el || typeof el.focus !== 'function') return false;
       el.focus(); return true;
-    })()`, true);
+    })()`);
     if (!focused) throw new Error("按键目标元素不存在或不可聚焦");
   }
   const { key, modifiers } = normalizeAgentKeypress(request);
@@ -69,7 +70,7 @@ async function runPointerScript(
   targetId: string | undefined,
   mode: "hover" | "drag",
 ): Promise<void> {
-  const result = await contents.executeJavaScript(`(() => {
+  const result = await runPageScript<{ ok?: boolean; reason?: string }>(contents, `(() => {
     ${ELEMENT_HELPERS_SCRIPT}
     const source = findEl(${JSON.stringify(sourceId)});
     if (!source) return { ok: false, reason: 'source_not_found' };
@@ -90,6 +91,6 @@ async function runPointerScript(
     drag(source, 'dragstart'); drag(target, 'dragenter'); drag(target, 'dragover');
     drag(target, 'drop'); drag(source, 'dragend');
     return { ok: true };
-  })()`, true) as { ok?: boolean; reason?: string };
+  })()`);
   if (!result?.ok) throw new Error(result?.reason ?? `${mode} 执行失败`);
 }

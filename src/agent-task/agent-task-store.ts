@@ -12,6 +12,9 @@ import { createDelegationGrant } from "./delegation-grant.js";
 import type { DelegationGrantDraft } from "./delegation-grant.js";
 import type { DelegationGrantV1 } from "./grant-types.js";
 
+const TERMINAL = new Set(["completed", "partially_completed", "failed", "canceled", "expired"]);
+type HostStatus = Extract<AgentTaskStatus, "paused" | "canceled" | "expired" | "failed">;
+
 export class AgentTaskStore {
   public constructor(
     private readonly ownerId: string,
@@ -101,8 +104,7 @@ export class AgentTaskStore {
         candidate.id !== task.id && candidate.status === "running")) {
         throw new Error("当前账号已有运行中的 AgentTask");
       }
-      if (["completed", "partially_completed", "failed", "canceled", "expired"]
-        .includes(task.status)) throw new Error("终态 AgentTask 不能重新运行");
+      if (TERMINAL.has(task.status)) throw new Error("终态 AgentTask 不能重新运行");
       const sequence = state.runs.filter((run) => run.taskId === task.id).length + 1;
       const run: AgentRunV1 = {
         version: 1, id: uuidV7(), taskId: task.id, ownerId: this.ownerId,
@@ -172,12 +174,13 @@ export class AgentTaskStore {
     });
   }
 
-  public setHostStatus(
-    taskId: string,
-    status: Extract<AgentTaskStatus, "paused" | "canceled" | "expired" | "failed">,
-  ): Promise<AgentTaskV1> {
+  public setHostStatus(taskId: string, status: HostStatus): Promise<AgentTaskV1> {
     return this.repository.update((state) => {
       const task = requireTask(state.tasks, taskId, this.ownerId);
+      // A finished task stays finished: cancel or a repeat is a no-op, anything else is stale.
+      const finished = TERMINAL.has(task.status);
+      if (finished && (status === task.status || status === "canceled")) return task;
+      if (finished) throw new Error("终态 AgentTask 不能重新运行");
       const now = new Date().toISOString();
       const run = state.runs.find((candidate) => candidate.id === task.activeRunId);
       if (run?.status === "running") {

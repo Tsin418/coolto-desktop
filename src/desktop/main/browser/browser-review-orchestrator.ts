@@ -50,22 +50,20 @@ export class BrowserReviewOrchestrator {
     await this.#overlay.start(contents, records, this.deps.presentation(), {
       onDecision: (fillId, decision) =>
         this.deps.emitReviewDecision(fillId, decision),
-      onComplete: (outcome) => {
-        this.deps.operator.exitReview();
-        this.deps.emitReviewComplete(outcome);
-        this.deps.emitFillProgress([], false);
-      },
+      onComplete: (outcome) => this.#finish(outcome),
       onError: (message) => {
-        this.deps.operator.exitReview();
-        this.deps.emitReviewComplete({
-          action: "mixed",
-          acceptedCount: 0,
-          rejectedCount: 0,
-        });
-        this.deps.emitFillProgress([], false);
+        this.#finish(abortedOutcome());
         console.warn("[browser-overlay] poller error:", message);
       },
+      // 标签/窗口关闭、写权限收回、宿主清理：没有审核结果，也必须让卡片退出审核态。
+      onCancel: () => this.#finish(abortedOutcome()),
     });
+  }
+
+  #finish(outcome: ReviewOutcome): void {
+    this.deps.operator.exitReview();
+    this.deps.emitReviewComplete(outcome);
+    this.deps.emitFillProgress([], false);
   }
 
   /**
@@ -97,4 +95,9 @@ export class BrowserReviewOrchestrator {
   public stopOverlay(): void {
     void this.#overlay.stop("cancel");
   }
+}
+
+/** 未经用户逐项决定就结束的审核（出错或被叫停）：不声称任何字段被接受。 */
+function abortedOutcome(): ReviewOutcome {
+  return { action: "mixed", acceptedCount: 0, rejectedCount: 0 };
 }

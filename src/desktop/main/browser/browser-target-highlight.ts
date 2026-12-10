@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { runPageScript } from "./browser-page-script.js";
 
 const HIGHLIGHT_LEAD_MS = 340;
 const HIGHLIGHT_MAX_MS = 450;
@@ -23,8 +24,8 @@ export async function runWithBrowserTargetHighlight<T>(
   const token = `${Date.now().toString(36)}-${++nextHighlight}`;
   let highlighted = false;
   try {
-    highlighted = await contents.executeJavaScript(
-      buildTargetHighlightScript(fillId, token, promoteClickTarget), true,
+    highlighted = await runPageScript(
+      contents, buildTargetHighlightScript(fillId, token, promoteClickTarget),
     ) === true;
   } catch {
     // Visual feedback is not an execution or authorization gate.
@@ -35,7 +36,7 @@ export async function runWithBrowserTargetHighlight<T>(
   } finally {
     if (highlighted) {
       try {
-        await contents.executeJavaScript(buildTargetHighlightClearScript(token), true);
+        await runPageScript(contents, buildTargetHighlightClearScript(token));
       } catch {
         // Navigation may destroy the page before cleanup; the document is already gone.
       }

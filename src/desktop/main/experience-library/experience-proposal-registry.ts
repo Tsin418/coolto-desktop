@@ -12,6 +12,8 @@ import type {
   ExperienceMutationExecutor,
 } from "./experience-mutation-executor.js";
 
+const EXPERIENCE_CHANGED = "经历已变化，请重新检查后再确认";
+
 interface StoredProposal {
   view: ExperienceWriteProposal;
   execution: ExperienceExecution;
@@ -81,6 +83,12 @@ export class ExperienceProposalRegistry {
       throw new Error("经历批量确认内容无效");
     }
     const stored = proposalIds.map((id) => this.#required(id));
+    // Versions are checked before the single atomic write, so two proposals built from
+    // the same Experience version would both pass and the later one would overwrite the
+    // earlier. Reject the whole batch instead; each one can still be re-checked on its own.
+    if (new Set(stored.map((item) => item.view.experienceId)).size !== stored.length) {
+      throw new Error(EXPERIENCE_CHANGED);
+    }
     stored.forEach((item) => this.#assertCurrent(item));
     const results = this.executor.executeMany(stored.map((item) => item.execution));
     proposalIds.forEach((id) => this.#proposals.delete(id));
@@ -102,7 +110,7 @@ export class ExperienceProposalRegistry {
       || current.entityVersion !== stored.view.expectedEntityVersion
     );
     if (createDrift || updateDrift) {
-      throw new Error("经历已变化，请重新检查后再确认");
+      throw new Error(EXPERIENCE_CHANGED);
     }
   }
 

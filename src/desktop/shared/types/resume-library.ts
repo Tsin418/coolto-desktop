@@ -64,7 +64,10 @@ export interface ResumeDraftSaveInput {
   deliveryManifest?: RevisionDeliveryManifest;
 }
 
-export type ResumeDraftExportPdfResult = ResumePdfExportResult;
+/** Renderer-facing export result: the host keeps the absolute path; only the file name crosses IPC. */
+export type ResumeDraftExportPdfResult =
+  | Extract<ResumePdfExportResult, { status: "cancelled" }>
+  | Omit<Extract<ResumePdfExportResult, { status: "exported" }>, "filePath">;
 
 export interface CloudResumePreview {
   resumeId: string;
