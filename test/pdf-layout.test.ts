@@ -105,3 +105,18 @@ test("a full-width band inside a two-column page stays readable", () => {
   assert.ok(text.includes("Education"), `got: ${text}`);
   assert.ok(text.includes("References available on request"), `got: ${text}`);
 });
+
+test("a short fragment outside both columns is kept in the nearest column", () => {
+  const left = ["Alice Chen", "Engineer", "Shanghai", "Projects", "Skills", "Awards"];
+  const right = ["Acme Corp", "Backend", "Payments", "Search", "Infra", "Mentoring"];
+  const text = extractLayoutText({
+    items: [
+      ...left.map((str, index) => item({ str, x: 72, y: 300 - index * 30, width: 60 })),
+      ...right.map((str, index) => item({ str, x: 400, y: 300 - index * 30, width: 60 })),
+      item({ str: "2019-2023", x: 560, y: 300, width: 20 }),
+    ],
+  });
+  assert.ok(text.includes("2019-2023"), `got: ${text}`);
+  assert.ok(text.indexOf("Awards") < text.indexOf("Acme Corp"), `got: ${text}`);
+  assert.match(text, /Acme Corp 2019-2023/u);
+});

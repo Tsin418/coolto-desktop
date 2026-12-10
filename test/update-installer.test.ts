@@ -18,6 +18,7 @@ import {
   findAppBundleInStaging,
   findPendingBackup,
   locateAppBundle,
+  recoverPendingBackup,
 } from "../src/desktop/main/update/update-installer.js";
 
 const execFileAsync = promisify(execFile);
@@ -136,5 +137,40 @@ test("findPendingBackup detects leftover backups and findAppBundleInStaging scan
     assert.equal(await findPendingBackup(join(dir, "missing")), null);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("recoverPendingBackup restores the backup when the installed bundle is gone", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "update-recover-"));
+  try {
+    const stagingRoot = join(dir, "staging");
+    const backupPlist = join(stagingRoot, "0.2.0", "backup", "Coolto.app", "Contents", "Info.plist");
+    await mkdir(join(backupPlist, ".."), { recursive: true });
+    await writeFile(backupPlist, "backup");
+    const appPath = join(dir, "Applications", "Coolto.app");
+    await mkdir(join(dir, "Applications"), { recursive: true });
+    assert.equal(await recoverPendingBackup(stagingRoot, appPath), true);
+    assert.equal(await readFile(join(appPath, "Contents", "Info.plist"), "utf8"), "backup");
+    assert.equal(await findPendingBackup(stagingRoot), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test("recoverPendingBackup keeps an intact installed bundle and drops the stale backup", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "update-recover-"));
+  try {
+    const stagingRoot = join(dir, "staging");
+    const backupPlist = join(stagingRoot, "0.2.0", "backup", "Coolto.app", "Contents", "Info.plist");
+    await mkdir(join(backupPlist, ".."), { recursive: true });
+    await writeFile(backupPlist, "backup");
+    const appPath = join(dir, "Applications", "Coolto.app");
+    await mkdir(join(appPath, "Contents"), { recursive: true });
+    await writeFile(join(appPath, "Contents", "Info.plist"), "current");
+    assert.equal(await recoverPendingBackup(stagingRoot, appPath), true);
+    assert.equal(await readFile(join(appPath, "Contents", "Info.plist"), "utf8"), "current");
+    assert.equal(await findPendingBackup(stagingRoot), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 });
   }
 });

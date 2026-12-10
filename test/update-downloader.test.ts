@@ -117,3 +117,36 @@ function createRandomBytes(size: number): Buffer {
   }
   return buffer;
 }
+
+test("selectZipFile picks the zip built for the running Mac architecture", () => {
+  const x64 = { url: "Coolto-0.2.0-mac.zip" };
+  const arm = { url: "Coolto-0.2.0-arm64-mac.zip" };
+  for (const files of [[x64, arm], [arm, x64]]) {
+    assert.equal(selectZipFile(files, "arm64"), arm);
+    assert.equal(selectZipFile(files, "x64"), x64);
+  }
+  assert.equal(selectZipFile([x64], "arm64"), x64);
+  assert.throws(() => selectZipFile([arm], "x64"), /当前 Mac 架构/u);
+});
+
+test("downloadUpdateFile rejects instead of crashing when the target cannot be written", async () => {
+  const payload = createRandomBytes(64 * 1024);
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Length": payload.byteLength });
+    response.end(payload);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const dir = await mkdtemp(join(tmpdir(), "update-dl-"));
+  try {
+    await assert.rejects(downloadUpdateFile({
+      files: [{ url: `http://127.0.0.1:${address.port}/Coolto-0.2.0.zip` }],
+      feedUrl: "http://127.0.0.1:1",
+      targetPath: dir,
+    }));
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});

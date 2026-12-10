@@ -90,7 +90,26 @@ function splitColumns(spans: Span[]): Span[][] {
   const gap = right.minCx - left.maxCx;
   const occupiedWidth = left.maxCx - left.minCx + (right.maxCx - right.minCx);
   if (gap < occupiedWidth * 0.08) return [spans];
-  return major.map((cluster) => cluster.spans);
+  // 零星区间（右对齐日期、页眉电话等）并入最近的栏，不能在拆栏时丢弃。
+  const columns = major.map((cluster) => [...cluster.spans]);
+  for (const cluster of clusters) {
+    if (major.includes(cluster)) continue;
+    columns[nearestColumn(major, cluster)]!.push(...cluster.spans);
+  }
+  return columns;
+}
+
+function nearestColumn(
+  major: readonly { minCx: number; maxCx: number }[],
+  cluster: { minCx: number; maxCx: number },
+): number {
+  let best = 0;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  major.forEach((column, index) => {
+    const distance = Math.max(0, column.minCx - cluster.maxCx, cluster.minCx - column.maxCx);
+    if (distance < bestDistance) { best = index; bestDistance = distance; }
+  });
+  return best;
 }
 
 function renderColumn(spans: Span[]): string {
