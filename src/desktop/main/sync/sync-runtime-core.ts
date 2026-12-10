@@ -43,7 +43,10 @@ export class SyncRuntimeCore {
     api: SyncApi,
     networkEnabled = true,
   ): Promise<void> {
-    const starting = this.#start(apiBaseUrl, userId, deviceId, api, networkEnabled);
+    // One start at a time: an overlapping start would stop() before the earlier store
+    // exists and leave that store open. #starting always settles after the latest start.
+    const starting = (this.#starting ?? Promise.resolve())
+      .then(() => this.#start(apiBaseUrl, userId, deviceId, api, networkEnabled));
     const settled = starting.then(() => undefined, () => undefined);
     this.#starting = settled;
     void settled.then(() => { if (this.#starting === settled) this.#starting = undefined; });
@@ -114,7 +117,8 @@ export class SyncRuntimeCore {
   public async destroyLocal(): Promise<void> {
     // A store still opening would otherwise open after this clear and keep its database
     // open, which Windows then refuses to delete while the key file beside it goes.
-    await this.#starting;
+    // Loop: a start requested while waiting must finish, and be torn down, too.
+    while (this.#starting) await this.#starting;
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
     this.#initial = undefined;

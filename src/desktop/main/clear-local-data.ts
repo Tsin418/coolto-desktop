@@ -117,8 +117,10 @@ export function registerClearLocalDataIpc(
       owner?.accountEmail,
     ));
     // Cached services hold the sync store the clear just closed; keeping them would
-    // fail every database read after the page reloads with the same local user.
-    if (result.status !== "blocked") await input.resetServices?.().catch(() => undefined);
+    // fail every database read after the page reloads with the same local user. Only a
+    // full clear reloads the page: after a partial one the session stays and sync is not
+    // restarted, so rebuilt services would fail too, and a reset could rewrite task state.
+    if (result.status === "cleared") await input.resetServices?.().catch(() => undefined);
     return result;
   });
 }

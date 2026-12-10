@@ -47,7 +47,7 @@ function harness(agentRunning: boolean, resetServices: () => Promise<void>) {
     },
   } as unknown as IpcMain;
   registerClearLocalDataIpc(ipcMain, input);
-  return { steps, run: () => handler!() };
+  return { steps, input, run: () => handler!() };
 }
 
 test("clearing local data drops the cached user services once the clear has run", async () => {
@@ -61,6 +61,13 @@ test("a blocked clear keeps the services, so a running agent is not cancelled", 
   const { steps, run } = harness(true, noop);
   assert.equal((await run()).status, "blocked");
   assert.deepEqual(steps, []);
+});
+
+test("a partial clear keeps the services, since the page does not reload", async () => {
+  const { steps, run, input } = harness(false, noop);
+  input.clearSync = async () => { steps.push("sync"); throw new Error("database is locked"); };
+  assert.equal((await run()).status, "partial_failure");
+  assert.equal(steps.includes("reset"), false);
 });
 
 test("a failing services reset does not turn a finished clear into an error", async () => {

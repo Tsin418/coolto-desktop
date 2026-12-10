@@ -24,20 +24,20 @@ export class ElectronAiProviderStore {
   }
 
   public async load(): Promise<AiProviderConfig> {
-    const stored = await this.#read();
-    const config = normalizeAiProviderConfig(stored === UNREADABLE ? {} : stored ?? {}, readAiProviderFromEnv());
+    const config = this.#merge(await this.#read());
     setAiProviderOverride(config);
     return config;
   }
 
   public async save(input: Partial<AiProviderConfig>): Promise<AiProviderPublicView> {
-    // A key that exists but cannot be decrypted now (Keychain access denied, a DPAPI
-    // key change) must not be overwritten by the empty default when it is not re-entered.
+    // Read once: a key that cannot be decrypted now (Keychain access denied, a DPAPI key
+    // change, a file briefly locked) must not be overwritten by the empty default.
     const keyEntered = Boolean(input.apiKey?.trim());
-    if (!keyEntered && await this.#read() === UNREADABLE) {
+    const stored = await this.#read();
+    if (!keyEntered && stored === UNREADABLE) {
       throw new Error("无法读取已保存的 API Key，请重新输入 API Key 后保存");
     }
-    const current = await this.load();
+    const current = this.#merge(stored);
     const next = normalizeAiProviderConfig({
       ...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
       ...(input.modelId === undefined ? {} : { modelId: input.modelId }),
@@ -60,6 +60,10 @@ export class ElectronAiProviderStore {
 
   public async publicView(): Promise<AiProviderPublicView> {
     return toAiProviderPublicView(await this.load());
+  }
+
+  #merge(stored: Partial<AiProviderConfig> | undefined | typeof UNREADABLE): AiProviderConfig {
+    return normalizeAiProviderConfig(stored === UNREADABLE ? {} : stored ?? {}, readAiProviderFromEnv());
   }
 
   async #read(): Promise<Partial<AiProviderConfig> | undefined | typeof UNREADABLE> {

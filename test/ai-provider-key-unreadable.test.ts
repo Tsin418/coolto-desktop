@@ -8,13 +8,18 @@ import test from "node:test";
 // Keychain denial on macOS or a DPAPI master-key change on Windows makes a stored
 // key undecryptable for a while; it must survive a save that does not replace it.
 let decryptFails = false;
+let decryptCalls = 0;
+let failOnCall = 0;
 (globalThis as Record<string, unknown>).__cooltoAiProviderStub = {
   app: { getPath: () => tmpdir() },
   safeStorage: {
     isEncryptionAvailable: () => true,
     encryptString: (value: string) => Buffer.from(value, "utf8"),
     decryptString: (value: Buffer) => {
-      if (decryptFails) throw new Error("Error while decrypting the ciphertext provided to safeStorage.decryptString.");
+      decryptCalls += 1;
+      if (decryptFails || decryptCalls === failOnCall) {
+        throw new Error("Error while decrypting the ciphertext provided to safeStorage.decryptString.");
+      }
       return value.toString("utf8");
     },
   },
@@ -49,6 +54,16 @@ test("a model-only save does not erase a key that cannot be decrypted right now"
   const config = await store.load();
   assert.equal(config.apiKey, "sk-real");
   assert.equal(config.modelId, "model-a");
+}));
+
+test("a save reads the stored key once, so a failure between two reads cannot wipe it", () => withStore(async (store) => {
+  await store.save({ baseUrl: BASE_URL, modelId: "model-a", apiKey: "sk-real" });
+  decryptCalls = 0;
+  failOnCall = 2;
+  try { await store.save({ baseUrl: BASE_URL, modelId: "model-b" }); } finally { failOnCall = 0; }
+  const config = await store.load();
+  assert.equal(config.apiKey, "sk-real");
+  assert.equal(config.modelId, "model-b");
 }));
 
 test("re-entering the key replaces an undecryptable one", () => withStore(async (store) => {
