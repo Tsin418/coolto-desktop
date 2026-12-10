@@ -16,6 +16,7 @@ import {
   type PrepareStagingInput,
 } from "./update-staging.js";
 import { initialState, reduceUpdateState } from "./update-state.js";
+import { rendererSafeError } from "../ipc-error-sanitizer.js";
 
 import type {
   ElectronUpdateServiceOptions,
@@ -243,6 +244,6 @@ export class ElectronUpdateService {
 }
 
 function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message || error.name;
-  return String(error);
+  const safe = rendererSafeError(error);
+  return safe instanceof Error ? safe.message || safe.name : String(safe);
 }

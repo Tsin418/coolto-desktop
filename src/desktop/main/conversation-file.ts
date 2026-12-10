@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, unlink, writeFile } from "node:fs/promises";
 
+import { safeStorage } from "electron";
+
+import { recordLocalDiagnostic } from "../../diagnostics/local-event-log.js";
 import { localScopeDigest, requireScopedEnvelope } from "../../privacy/local-scope.js";
 import { renameWithRetry } from "./atomic-rename.js";
 import {
@@ -40,6 +43,43 @@ export async function readConversationFile(
   }
 }
 
+/** Damaged files already reported this session, so a sidebar refresh does not repeat them. */
+const reportedUnreadableFiles = new Set<string>();
+
+function unreadableReason(error: unknown): string {
+  if (error instanceof SyntaxError) return "invalid_json";
+  const code = error && typeof error === "object" ? Reflect.get(error, "code") : undefined;
+  if (typeof code === "string") return code;
+  return error instanceof Error && /decrypt/iu.test(error.message) ? "decrypt_failed" : "invalid_record";
+}
+
+/**
+ * Reads one file for the conversation list. A zero-length, zero-filled, truncated,
+ * undecryptable or newer-format file must not hide every other conversation, so it is
+ * skipped (and left on disk untouched) with a metadata-only diagnostic. When secure
+ * storage itself is unavailable nothing can be read, so that error still surfaces.
+ */
+export async function readListedConversationFile(
+  path: string,
+  apiBaseUrl: string,
+  ownerId: string,
+): Promise<StoredConversation | undefined> {
+  try {
+    return await readConversationFile(path, apiBaseUrl, ownerId);
+  } catch (error: unknown) {
+    if (!safeStorage.isEncryptionAvailable()) throw error;
+    if (!reportedUnreadableFiles.has(path)) {
+      reportedUnreadableFiles.add(path);
+      recordLocalDiagnostic({
+        action: "app_start",
+        phase: "failure",
+        detail: { stage: "conversation_unreadable", reason: unreadableReason(error) },
+      });
+    }
+    return undefined;
+  }
+}
+
 export async function writeConversationFile(
   destination: string,
   record: StoredConversation,
@@ -52,6 +92,13 @@ export async function writeConversationFile(
     ownerId,
     value: record,
   }));
-  await writeFile(temporary, encrypted, { mode: 0o600 });
-  await renameWithRetry(temporary, destination);
+  try {
+    // flush: fsync before the rename, so a power cut is far less likely to leave an empty file.
+    await writeFile(temporary, encrypted, { mode: 0o600, flush: true });
+    await renameWithRetry(temporary, destination);
+  } catch (error: unknown) {
+    // The temporary file holds the full conversation text; never leave it behind.
+    await unlink(temporary).catch(() => undefined);
+    throw error;
+  }
 }

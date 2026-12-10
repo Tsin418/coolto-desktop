@@ -1,5 +1,6 @@
 import type { ExperienceReader } from "../../../api/types.js";
 import type { DelegationGrantV1 } from "../../../agent-task/grant-types.js";
+import { assertExperienceEvidenceEligible } from "../../../experience/evidence-eligibility.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 
 export async function validateBriefSourceRefs(
@@ -17,7 +18,8 @@ export async function validateBriefSourceRefs(
       continue;
     }
     if (ref.startsWith("experience:") && ref.slice(11)) {
-      await experiences.getExperience(ref.slice(11));
+      // Archived, deleted, conflict and failed Experiences are not new evidence.
+      assertExperienceEvidenceEligible(await experiences.getExperience(ref.slice(11)));
       continue;
     }
     if (ref.startsWith("web:") && webSourceAllowed(ref.slice(4), grant)) continue;

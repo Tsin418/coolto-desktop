@@ -3,7 +3,10 @@ import type {
   ExperienceDetail,
   ExperienceUpdateInput,
 } from "../../../../api/types.js";
-import type { ExperienceProposalSnapshot } from "../../../../experience/maintenance-types.js";
+import type {
+  ExperienceEditChanges,
+  ExperienceProposalSnapshot,
+} from "../../../../experience/maintenance-types.js";
 import type { ExperienceKind } from "../../../../experience/experience-kind.js";
 import { fieldsForExperienceKind } from "../../../../experience/experience-kind.js";
 import {
@@ -134,6 +137,23 @@ export function toExperienceUpdateInput(
     resumeSectionKey: value.resumeSectionKey,
     resumeSectionLabel: value.resumeSectionLabel,
     status: value.status,
+  };
+}
+
+// Only the fields changed since `loaded` was opened, pinned to the version it
+// showed, so a save cannot replay a stale form over newer writes.
+export function toExperienceEditChanges(
+  loaded: ExperienceDetail,
+  draft: ExperienceFormDraft,
+): ExperienceEditChanges {
+  const before: Record<string, unknown> = {
+    ...toExperienceUpdateInput(draftFromExperience(loaded)),
+  };
+  const changed = Object.entries(toExperienceUpdateInput(draft))
+    .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key]));
+  return {
+    ...Object.fromEntries(changed),
+    base: { revisionId: loaded.currentRevisionId, updatedAt: loaded.updatedAt },
   };
 }
 

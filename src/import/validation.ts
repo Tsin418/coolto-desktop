@@ -5,6 +5,7 @@ import type {
 import type { ExperienceImportCandidate } from "./types.js";
 import { normalizeResumeSection } from "../resume/contracts/section-contract.js";
 import { assertSingleEducationPeriod } from "../experience/material-partition.js";
+import { experienceCreateInputIssues } from "../experience/create-input-validation.js";
 
 const CATEGORIES = new Set<ExperienceCategory>([
   "work",
@@ -33,7 +34,7 @@ export function normalizeImportCandidate(
     sectionKey: input.resumeSectionKey ?? null,
     sectionLabel: input.resumeSectionLabel ?? null,
   });
-  return {
+  const candidate: ExperienceImportCandidate = {
     clientId,
     category: input.category,
     title,
@@ -60,6 +61,13 @@ export function normalizeImportCandidate(
     ...(section.sectionKey ? { resumeSectionKey: section.sectionKey } : {}),
     ...(section.sectionLabel ? { resumeSectionLabel: section.sectionLabel } : {}),
   };
+  // Same rules as the Experience editor; otherwise the saved record could not
+  // be edited or archived later.
+  const issue = experienceCreateInputIssues(candidate)[0];
+  if (issue) {
+    throw new Error(`候选经历 ${clientId} 的 ${issue.field} 无效：${issue.message}`);
+  }
+  return candidate;
 }
 
 function cleanOptional(value: string | undefined): string | undefined {

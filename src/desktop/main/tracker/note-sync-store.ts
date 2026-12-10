@@ -2,7 +2,9 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { ApplicationNote, NoteInput, TrackerChildTombstone } from "../../../tracker/child-types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { localNote, noteWritePayload, toNote } from "./note-sync-mapping.js";
-import { activeChildren } from "./tracker-mapping-utils.js";
+import {
+  liveChildren, requireChangedInterviewLink, requireLiveApplication,
+} from "./tracker-application-scope.js";
 import {
   requireActive, requireApplication, requireInterviewLink, tombstone, type TrackerStorage,
 } from "./tracker-store-utils.js";
@@ -16,7 +18,7 @@ export class NoteSyncStore {
 
   public async list(applicationId?: string): Promise<ApplicationNote[]> {
     await this.initialSync();
-    return activeChildren(this.store.listEntities("application_note"), applicationId)
+    return liveChildren(this.store, "application_note", applicationId)
       .map(toNote).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
@@ -45,7 +47,10 @@ export class NoteSyncStore {
     await this.initialSync();
     const entity = this.#active(id);
     const current = toNote(entity);
-    requireInterviewLink(this.store, current.applicationId, input.interviewRoundId);
+    requireLiveApplication(this.store, current.applicationId);
+    requireChangedInterviewLink(
+      this.store, current.applicationId, current.interviewRoundId, input.interviewRoundId,
+    );
     const now = new Date().toISOString();
     this.store.enqueue({ operationId: createUuidV7(), entityType: "application_note",
       entityId: id, action: "update", expectedVersion: entity.entityVersion,
@@ -57,6 +62,7 @@ export class NoteSyncStore {
   public async delete(id: string): Promise<TrackerChildTombstone> {
     await this.initialSync();
     const entity = this.#active(id);
+    requireLiveApplication(this.store, entity.payload.applicationId);
     const now = new Date().toISOString();
     this.store.enqueue({ operationId: createUuidV7(), entityType: "application_note",
       entityId: id, action: "delete", expectedVersion: entity.entityVersion,

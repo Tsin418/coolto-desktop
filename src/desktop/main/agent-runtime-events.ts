@@ -8,8 +8,8 @@ import { parseExperienceImportResult } from "../../import/result-artifact.js";
 import { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
 import { extractInsufficientCreditsDetail } from "./insufficient-credits-detect.js";
 import { traceStopReason, traceToolMetadata } from "./agent-runtime-trace.js";
-import { shouldPublishResumeWorkspace } from
-  "./resume-drafts/draft-publication.js";
+import { shouldPublishResumeWorkspace } from "./resume-drafts/draft-publication.js";
+import { rendererSafeErrorMessage, rendererSafeEventText } from "./ipc-error-sanitizer.js";
 import { syncDraftSupplementalMaterial } from
   "./resume-drafts/resume-experience-sync-service.js";
 import { tailoredResumeFallbackDecision } from
@@ -93,7 +93,7 @@ export class AgentRuntimeEvents {
         } catch (error: unknown) {
           this.emit(conversationId, {
             type: "resume.draft.save-failed",
-            message: error instanceof Error ? error.message : String(error),
+            message: rendererSafeErrorMessage(error),
           });
           throw error;
         }
@@ -121,7 +121,7 @@ export class AgentRuntimeEvents {
       if (!this.target.isDestroyed()) {
         this.target.send("agent:event", {
           conversationId,
-          event: event as DesktopAgentEvent,
+          event: rendererSafeEventText(event as DesktopAgentEvent),
         });
       }
     });

@@ -46,9 +46,23 @@ export interface ExperienceWriteProposal {
   preparedAt: string;
 }
 
+/** The Experience version an editor loaded: its body revision and last write. */
+export interface ExperienceEditBase {
+  revisionId: string | null;
+  updatedAt: string;
+}
+
+/**
+ * Field changes plus an optional base. With a base, prepare is rejected once the
+ * Experience moved past it; callers without one (agent tools) merge as before.
+ */
+export interface ExperienceEditChanges extends ExperienceUpdateInput {
+  base?: ExperienceEditBase;
+}
+
 export interface ExperiencePrepareUpdateRequest {
   experienceId: string;
-  changes: ExperienceUpdateInput;
+  changes: ExperienceEditChanges;
 }
 
 export interface ExperienceHistoryPage {

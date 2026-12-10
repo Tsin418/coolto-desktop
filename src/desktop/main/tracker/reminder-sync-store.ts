@@ -2,7 +2,9 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { Reminder, ReminderInput, TrackerChildTombstone } from "../../../tracker/child-types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { localReminder, reminderWritePayload, toReminder } from "./reminder-sync-mapping.js";
-import { activeChildren } from "./tracker-mapping-utils.js";
+import {
+  liveChildren, requireChangedInterviewLink, requireLiveApplication,
+} from "./tracker-application-scope.js";
 import {
   requireActive, requireApplication, requireInterviewLink, tombstone, type TrackerStorage,
 } from "./tracker-store-utils.js";
@@ -16,7 +18,7 @@ export class ReminderSyncStore {
 
   public async list(applicationId?: string): Promise<Reminder[]> {
     await this.initialSync();
-    return activeChildren(this.store.listEntities("reminder"), applicationId)
+    return liveChildren(this.store, "reminder", applicationId)
       .map(toReminder).sort((a, b) => a.remindAt.localeCompare(b.remindAt));
   }
 
@@ -45,7 +47,10 @@ export class ReminderSyncStore {
     await this.initialSync();
     const entity = this.#active(id);
     const current = toReminder(entity);
-    requireInterviewLink(this.store, current.applicationId, input.interviewRoundId);
+    requireLiveApplication(this.store, current.applicationId);
+    requireChangedInterviewLink(
+      this.store, current.applicationId, current.interviewRoundId, input.interviewRoundId,
+    );
     const now = new Date().toISOString();
     this.store.enqueue({ operationId: createUuidV7(), entityType: "reminder", entityId: id,
       action: "update", expectedVersion: entity.entityVersion,
@@ -65,6 +70,7 @@ export class ReminderSyncStore {
   public async delete(id: string): Promise<TrackerChildTombstone> {
     await this.initialSync();
     const entity = this.#active(id);
+    requireLiveApplication(this.store, entity.payload.applicationId);
     const now = new Date().toISOString();
     this.store.enqueue({ operationId: createUuidV7(), entityType: "reminder", entityId: id,
       action: "delete", expectedVersion: entity.entityVersion,

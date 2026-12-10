@@ -4,16 +4,24 @@ import type {
   ExperienceUpdateInput,
 } from "../../../api/types.js";
 import type {
+  ExperienceEditBase,
+  ExperienceEditChanges,
   ExperienceHistoryRequest,
   ExperiencePrepareRevisionRestoreRequest,
   ExperiencePrepareUpdateRequest,
 } from "../../../experience/maintenance-types.js";
+import {
+  normalizeResumeSection,
+  normalizeResumeSectionKey,
+  normalizeResumeSectionLabel,
+} from "../../../resume/contracts/section-contract.js";
 
 const CATEGORIES = new Set(["work", "project", "education", "volunteer", "other"]);
 const STATUSES = new Set(["active", "archived"]);
+const SECTION_KEYS = ["resumeSectionKey", "resumeSectionLabel"] as const;
 const UPDATE_KEYS = new Set([
   "category", "title", "content", "organization", "role", "location",
-  "startDate", "endDate", "tags", "status",
+  "startDate", "endDate", "tags", "status", ...SECTION_KEYS, "base",
 ]);
 
 export function parseExperienceId(value: unknown): string {
@@ -87,7 +95,7 @@ export function parseExperienceCreate(value: unknown): ExperienceCreateInput {
   const record = object(value, "新建请求");
   exactKeys(record, new Set([
     "category", "title", "content", "organization", "role", "location",
-    "startDate", "endDate", "tags",
+    "startDate", "endDate", "tags", ...SECTION_KEYS,
   ]));
   const category = string(record.category, "category");
   if (!CATEGORIES.has(category)) throw new Error("category 不合法");
@@ -102,6 +110,13 @@ export function parseExperienceCreate(value: unknown): ExperienceCreateInput {
     if (record[key] !== undefined) result[key] = string(record[key], key);
   }
   if (record.tags !== undefined) result.tags = strings(record.tags, "tags");
+  const section = normalizeResumeSection({
+    coreCategory: result.category,
+    sectionKey: optionalNullableString(record.resumeSectionKey, "resumeSectionKey"),
+    sectionLabel: optionalNullableString(record.resumeSectionLabel, "resumeSectionLabel"),
+  });
+  if (section.sectionKey) result.resumeSectionKey = section.sectionKey;
+  if (section.sectionLabel) result.resumeSectionLabel = section.sectionLabel;
   return result;
 }
 
@@ -112,8 +127,7 @@ export function parseExperienceUpdate(
   exactKeys(record, new Set(["experienceId", "changes"]));
   const changes = object(record.changes, "changes");
   exactKeys(changes, UPDATE_KEYS);
-  if (Object.keys(changes).length === 0) throw new Error("changes 不能为空");
-  const result: ExperienceUpdateInput = {};
+  const result: ExperienceEditChanges = {};
   if (changes.category !== undefined) {
     const category = string(changes.category, "category");
     if (!CATEGORIES.has(category)) throw new Error("category 不合法");
@@ -135,7 +149,31 @@ export function parseExperienceUpdate(
     }
   }
   if (changes.tags !== undefined) result.tags = strings(changes.tags, "tags");
+  // Each field is normalized here; the key/label pair is checked against the
+  // merged category by normalizeResumeSection when the update is prepared.
+  if (changes.resumeSectionKey !== undefined) {
+    result.resumeSectionKey = normalizeResumeSectionKey(
+      nullableString(changes.resumeSectionKey, "resumeSectionKey"),
+    );
+  }
+  if (changes.resumeSectionLabel !== undefined) {
+    result.resumeSectionLabel = normalizeResumeSectionLabel(
+      nullableString(changes.resumeSectionLabel, "resumeSectionLabel"),
+    );
+  }
+  if (Object.keys(result).length === 0) throw new Error("changes 不能为空");
+  if (changes.base !== undefined) result.base = editBase(changes.base);
   return { experienceId: parseExperienceId(record.experienceId), changes: result };
+}
+
+function editBase(value: unknown): ExperienceEditBase {
+  const record = object(value, "base");
+  exactKeys(record, new Set(["revisionId", "updatedAt"]));
+  const revisionId = nullableString(record.revisionId, "base.revisionId");
+  return {
+    revisionId: revisionId === null ? null : nonEmptyString(revisionId, "base.revisionId"),
+    updatedAt: nonEmptyString(record.updatedAt, "base.updatedAt"),
+  };
 }
 
 function object(value: unknown, label: string): Record<string, unknown> {
@@ -167,6 +205,10 @@ function nonEmptyString(value: unknown, label: string): string {
 function nullableString(value: unknown, label: string): string | null {
   if (value === null) return null;
   return string(value, label);
+}
+
+function optionalNullableString(value: unknown, label: string): string | null {
+  return value === undefined ? null : nullableString(value, label);
 }
 
 function strings(value: unknown, label: string): string[] {

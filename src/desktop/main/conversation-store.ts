@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rm, unlink } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
@@ -11,7 +11,8 @@ import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import { mergeExperienceImportResult, type ExperienceImportResultDetails } from "../../import/result-artifact.js";
 import { projectConversationMessages } from "./conversation-presentation.js";
 import { mergeMessageAttachments } from "./conversation-attachments.js";
-import { readConversationFile, serializeConversationChange, writeConversationFile } from "./conversation-file.js";
+import { readConversationFile, readListedConversationFile, serializeConversationChange, writeConversationFile } from "./conversation-file.js";
+import { removeConversationFiles } from "./conversation-file-remove.js";
 import {
   UNTITLED_CONVERSATION, assertConversationId, conversationDetail, conversationSummary,
   deriveConversationTitle, type StoredConversation, withArtifactAnchor,
@@ -38,7 +39,7 @@ export class ConversationStore {
     const records = await Promise.all(
       filenames
         .filter((filename) => filename.endsWith(".coolto"))
-        .map((filename) => this.#readFile(join(this.#directory, filename))),
+        .map((filename) => readListedConversationFile(join(this.#directory, filename), this.#apiBaseUrl, this.#ownerId)),
     );
     return records
       .filter((record): record is StoredConversation => record !== undefined)
@@ -201,9 +202,11 @@ export class ConversationStore {
   }
 
   public async delete(conversationId: string): Promise<void> {
+    // #serial validates the id; no decrypt, so damaged files stay deletable (directory is owner-scoped).
     return this.#serial(conversationId, async () => {
-      await this.getRecord(conversationId);
-      await unlink(this.#pathFor(conversationId));
+      if (!(await removeConversationFiles(this.#directory, conversationId))) {
+        throw new Error("对话不存在或不属于当前用户");
+      }
     });
   }
 

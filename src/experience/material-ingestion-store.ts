@@ -19,6 +19,7 @@ import type {
   ExperienceMaterialTarget,
 } from "./material-ingestion-types.js";
 import { assertSingleEducationPeriod } from "./material-partition.js";
+import { validateMaterialTarget } from "./create-input-validation.js";
 
 interface MaterialChunkState extends ExperienceMaterialChunkView {
   recordedText?: string;
@@ -32,6 +33,7 @@ interface MaterialSession {
   capturedAt: string;
   chunks: MaterialChunkState[];
   nextIndex: number;
+  committing: boolean;
 }
 
 export type MaterialChunkRecordResult =
@@ -59,6 +61,7 @@ export class ExperienceMaterialIngestionStore {
     source: ExperienceMaterialSource,
     target: ExperienceMaterialTarget,
   ): Promise<{ sessionId: string; chunk: ExperienceMaterialChunkView }> {
+    validateMaterialTarget(target);
     const material = await this.readMaterial(source);
     if (target.kind === "new" && target.category === "education") {
       assertSingleEducationPeriod(material.chunks.map((chunk) => chunk.text).join("\n"));
@@ -77,7 +80,7 @@ export class ExperienceMaterialIngestionStore {
     const session: MaterialSession = {
       id: randomUUID(), sourceHash: material.sourceHash, sourceLabel: material.sourceLabel,
       target: structuredClone(target), capturedAt: new Date().toISOString(),
-      chunks, nextIndex: 0,
+      chunks, nextIndex: 0, committing: false,
     };
     this.#sessions.set(session.id, session);
     return { sessionId: session.id, chunk: view(chunks[0]!) };
@@ -129,6 +132,7 @@ export class ExperienceMaterialIngestionStore {
   }): Promise<MaterialChunkRecordResult> {
     const session = this.#sessions.get(input.sessionId);
     if (!session) throw new Error("材料沉淀会话不存在或已结束");
+    if (session.committing) throw new Error("材料正在写入经历，请等待本次写入结果后再继续");
     const chunk = session.chunks[session.nextIndex];
     if (!chunk || chunk.chunkId !== input.chunkId) {
       throw new Error("材料分块已变化，请按宿主返回的当前分块继续");
@@ -149,12 +153,20 @@ export class ExperienceMaterialIngestionStore {
       };
     }
     chunk.recordedText = detailedText;
-    session.nextIndex += 1;
-    const next = session.chunks[session.nextIndex];
-    if (next) return { accepted: true, done: false, chunk: view(next) };
-    const result = await this.commit(session);
-    this.#sessions.delete(session.id);
-    return { accepted: true, done: true, result };
+    const next = session.chunks[session.nextIndex + 1];
+    if (next) {
+      session.nextIndex += 1;
+      return { accepted: true, done: false, chunk: view(next) };
+    }
+    // Stay on the last chunk until the commit succeeds so a failure can be retried.
+    session.committing = true;
+    try {
+      const result = await this.commit(session);
+      this.#sessions.delete(session.id);
+      return { accepted: true, done: true, result };
+    } finally {
+      session.committing = false;
+    }
   }
 
   private commit(session: MaterialSession): Promise<ExperienceMaterialCommitResult> {

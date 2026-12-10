@@ -197,11 +197,17 @@ function createItem(
     role: experience.role,
     location: experience.location,
     start_date: experience.startDate,
-    end_date: experience.endDate,
+    end_date: presentEndDate(experience.endDate, language),
     source_experience_id: experience.id,
     bullets: [],
     raw_text: experience.category === "education"
       ? projectEducationRawText(experience.content, language)
       : null,
   };
+}
+
+/** Experience keeps the `present` sentinel; the resume stores the shown word. */
+function presentEndDate(value: string | null, language: string): string | null {
+  if (value !== "present") return value;
+  return language.toLowerCase().startsWith("zh") ? "至今" : "Present";
 }

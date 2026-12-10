@@ -200,7 +200,9 @@ async function setup(
       company: "Acme", targetRole: "Backend Engineer", requirements: [] }) } as never,
     { getResume: async () => ({ id: "resume-1", title: "Resume",
       targetRole: "Backend", contentHash: "a".repeat(64) }) } as never,
-    { getExperience: async () => ({ id: "exp-1" }) } as never,
+    { getExperience: async () => ({
+      id: "exp-1", status: "active", deletedAt: null, syncStatus: "clean",
+    }) } as never,
     { prepareCreate: async () => ({ id: "reminder-proposal" }),
       execute: async () => ({ id: "reminder-1", applicationId: "app-1",
         remindAt: "2026-09-01T00:00:00Z" }) } as never,

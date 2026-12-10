@@ -86,9 +86,10 @@ import {
   registerDesktopShellIpc,
 } from "./desktop-shell-ipc.js";
 import { attachDesktopWindowShell } from "./desktop-window-shell.js";
+import { rendererSafeIpcMain } from "./ipc-error-sanitizer.js";
 
 export function registerDesktopIpc(
-  ipcMain: IpcMain,
+  rawIpcMain: IpcMain,
   window: BrowserWindow,
   resumeCompiler: ResumePdfCompiler,
   browserAgentController: BrowserAgentController,
@@ -96,6 +97,8 @@ export function registerDesktopIpc(
   browserAgentStatus: BrowserAgentStatusBridge,
   browserWindow: BrowserWindowManager,
 ): void {
+  // Every handler below rethrows errors with absolute paths reduced to file names.
+  const ipcMain = rendererSafeIpcMain(rawIpcMain);
   for (const channel of [
     ...AUTH_IPC_CHANNELS,
     ...AI_PROVIDER_IPC_CHANNELS,

@@ -14,7 +14,7 @@ import {
   draftFromExperience,
   emptyExperienceDraft,
   toExperienceCreateInput,
-  toExperienceUpdateInput,
+  toExperienceEditChanges,
   type ExperienceFormDraft,
 } from "./experience-form";
 
@@ -30,6 +30,8 @@ export function useExperienceMaintenance(
 ) {
   const editorMode = ref<EditorMode>();
   const editorExperienceId = ref<string>();
+  // The Experience as the editor loaded it: the base its save is checked against.
+  let editorSource: ExperienceDetail | undefined;
   const initialDraft = ref<ExperienceFormDraft>();
   const dirty = ref(false);
   const proposal = ref<ExperienceWriteProposal>();
@@ -43,6 +45,7 @@ export function useExperienceMaintenance(
   function startCreate(): void {
     editorMode.value = "create";
     editorExperienceId.value = undefined;
+    editorSource = undefined;
     initialDraft.value = emptyExperienceDraft();
     dirty.value = false;
     error.value = undefined;
@@ -51,24 +54,28 @@ export function useExperienceMaintenance(
   function startEdit(experience: ExperienceDetail): void {
     editorMode.value = "edit";
     editorExperienceId.value = experience.id;
+    editorSource = experience;
     initialDraft.value = draftFromExperience(experience);
     dirty.value = false;
     error.value = undefined;
   }
 
-  function requiredEditorId(): string {
-    if (!editorExperienceId.value) throw new Error(translate("当前编辑经历不存在"));
-    return editorExperienceId.value;
+  function requiredEditorSource(): ExperienceDetail {
+    if (!editorExperienceId.value || editorSource?.id !== editorExperienceId.value) {
+      throw new Error(translate("当前编辑经历不存在"));
+    }
+    return editorSource;
   }
 
   async function review(draft: ExperienceFormDraft): Promise<void> {
     if (!editorMode.value) return;
     await run(async () => {
-      proposal.value = editorMode.value === "create"
+      const source = editorMode.value === "edit" ? requiredEditorSource() : undefined;
+      proposal.value = !source
         ? await desktopApi.experiences.prepareCreate(toExperienceCreateInput(draft))
         : await desktopApi.experiences.prepareUpdate({
-            experienceId: requiredEditorId(),
-            changes: toExperienceUpdateInput(draft),
+            experienceId: source.id,
+            changes: toExperienceEditChanges(source, draft),
           });
     });
   }
@@ -136,6 +143,7 @@ export function useExperienceMaintenance(
   function discardEditor(): void {
     editorMode.value = undefined;
     editorExperienceId.value = undefined;
+    editorSource = undefined;
     initialDraft.value = undefined;
     dirty.value = false;
     error.value = undefined;

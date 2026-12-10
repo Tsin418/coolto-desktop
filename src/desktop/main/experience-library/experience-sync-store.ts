@@ -8,6 +8,7 @@ import type {
 } from "../../../api/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
+import { validateExperienceCreateInput } from "../../../experience/create-input-validation.js";
 import {
   buildLocalExperience,
   toExperienceDetail,
@@ -59,6 +60,9 @@ export class ExperienceSyncStore implements ExperienceReader, ExperienceWriter {
     input: ExperienceCreateInput,
     _signal?: AbortSignal,
   ): Promise<ExperienceDetail> {
+    // Every non-proposal create (approval-based import) must meet the same
+    // rules as the editor, or the record could never be edited or archived.
+    validateExperienceCreateInput(input);
     const identity = input.idempotencyKey
       ? this.store.resolveCreateIdentity(
           "experience",

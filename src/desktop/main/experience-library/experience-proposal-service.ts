@@ -1,9 +1,6 @@
+import type { ExperienceCreateInput, ExperienceDetail } from "../../../api/types.js";
 import type {
-  ExperienceCreateInput,
-  ExperienceDetail,
-  ExperienceUpdateInput,
-} from "../../../api/types.js";
-import type {
+  ExperienceEditChanges,
   ExperienceProposalKind,
   ExperienceSyncIssueView,
   ExperienceWriteProposal,
@@ -20,10 +17,7 @@ import {
   toExperienceDetail,
   toExperienceWritePayload,
 } from "./experience-sync-mapping.js";
-import {
-  buildExperienceDelete,
-  buildExperienceUpdate,
-} from "./experience-write-mapping.js";
+import { buildExperienceDelete, buildExperienceUpdate } from "./experience-write-mapping.js";
 import {
   changesFrom,
   createInput,
@@ -33,10 +27,9 @@ import {
   updateMutation,
 } from "./experience-proposal-mapping.js";
 import { ExperienceProposalRegistry } from "./experience-proposal-registry.js";
-import {
-  assertAssetCapacity,
-  countLiveAssets,
-} from "../asset-capacity.js";
+import { assertAssetCapacity, countLiveAssets } from "../asset-capacity.js";
+
+const EXPERIENCE_CHANGED = "经历已变化，请重新检查后再确认";
 
 export class ExperienceProposalService {
   readonly #registry: ExperienceProposalRegistry;
@@ -67,12 +60,15 @@ export class ExperienceProposalService {
 
   public async prepareUpdate(
     experienceId: string,
-    changes: ExperienceUpdateInput,
+    { base, ...changes }: ExperienceEditChanges,
     kind: ExperienceProposalKind = "update",
   ): Promise<ExperienceWriteProposal> {
     await this.initialSync();
     const entity = this.#editable(experienceId);
     const current = toExperienceDetail(entity);
+    // An editor opened before another write must not replay its stale form over it.
+    if (base && (base.revisionId !== current.currentRevisionId
+      || base.updatedAt !== current.updatedAt)) throw new Error(EXPERIENCE_CHANGED);
     const now = new Date().toISOString();
     const mapped = buildExperienceUpdate(
       entity, current, changes, createUuidV7(), now,
