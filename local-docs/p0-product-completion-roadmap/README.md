@@ -3747,6 +3747,15 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
   要求扩展名不含点，macOS 存储面板只按最后一段扩展名匹配），建议文件名仍为 `*.coolto-export.json`；内置浏览器
   上传选择框把 `accept=".tar.gz"` 之类转换为单段扩展名；新增源码扫描防止主进程再出现带点过滤扩展名。三项
   测试在旧代码均失败。macOS 存储面板实机行为未验收。
+- 2026-12-10 同一 PR 第七批（日历/邮件/同步审计，逐项复核后修复）：Outlook delta 游标校验原只认
+  `/me/mailFolders/inbox/messages/delta` 前缀，而 Graph 文档所示 nextLink/deltaLink 会写成 `mailfolders('<id>')` 或
+  `mailFolders/<id>`，导致首次拉取即失败、Outlook 收件从未生效；现按 origin + `me/mailfolders/*/messages/delta`
+  形状（不区分大小写）校验，其他路径与跨域仍拒绝。无 From 头的 Outlook 邮件不再使整页失败（与 Gmail 一样记为
+  unknown）。邮箱连接的读-改-写改为单一串行链，令牌刷新期间断开、清除本地数据或新增邮箱不再被旧列表回写
+  （此前可复活已断开邮箱，或在清除后把 refresh token 写回磁盘）。Calendar 映射在无法解密/账号不符/安全存储
+  不可用时，清除本地数据也能删除该目录。上述 13 项新测试在旧代码均失败。复核排除：macOS 关窗后日历深链无窗口
+  （非退出时关窗只隐藏，窗口仍在）。未修：Calendar.app 中删除/移动事件后 identifier 失效导致改期/取消永久
+  报错——需改原生 EventKit 桥并在 macOS 实机验证。Outlook 未用真实邮箱验收。
 
 ## 明确不进入本路线
 

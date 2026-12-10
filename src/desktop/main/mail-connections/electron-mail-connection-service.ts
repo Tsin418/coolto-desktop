@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  mkdir, readFile, rm, writeFile,
-} from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { app, safeStorage } from "electron";
@@ -39,6 +37,7 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
   #connections: StoredConnection[] | undefined;
   readonly #tokens = new Map<string, CachedToken>();
   readonly #refreshes = new Map<string, Promise<string>>();
+  #writeChain: Promise<void> = Promise.resolve();
   public constructor(
     private readonly apiBaseUrl: string,
     private readonly ownerId: string,
@@ -73,17 +72,17 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
     });
     const accountEmail = (await config.accountEmail(tokens.accessToken)).trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/u.test(accountEmail)) throw new Error("邮箱 Provider 未返回有效账号");
-    const connections = await this.#load();
-    const existing = connections.find((value) =>
-      value.provider === provider && value.accountEmail === accountEmail);
-    const connection: StoredConnection = {
-      id: existing?.id ?? uuidV7(), provider, accountEmail,
-      scopes: tokens.scope ? tokens.scope.split(" ").filter(Boolean) : config.scopes,
-      connectedAt: new Date().toISOString(), refreshToken: tokens.refreshToken,
-    };
-    await this.#save([
-      ...connections.filter((value) => value.id !== connection.id), connection,
-    ]);
+    let connection!: StoredConnection;
+    await this.#mutate((connections) => {
+      const existing = connections.find((value) =>
+        value.provider === provider && value.accountEmail === accountEmail);
+      connection = {
+        id: existing?.id ?? uuidV7(), provider, accountEmail,
+        scopes: tokens.scope ? tokens.scope.split(" ").filter(Boolean) : config.scopes,
+        connectedAt: new Date().toISOString(), refreshToken: tokens.refreshToken,
+      };
+      return [...connections.filter((value) => value.id !== connection.id), connection];
+    });
     this.#tokens.set(connection.id, {
       value: tokens.accessToken,
       expiresAt: Date.now() + tokens.expiresIn * 1_000,
@@ -92,11 +91,12 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
   }
 
   public async disconnect(connectionId: string): Promise<void> {
-    const connections = await this.#load();
-    if (!connections.some((value) => value.id === connectionId)) {
-      throw new Error("邮箱连接不存在");
-    }
-    await this.#save(connections.filter((value) => value.id !== connectionId));
+    await this.#mutate((connections) => {
+      if (!connections.some((value) => value.id === connectionId)) {
+        throw new Error("邮箱连接不存在");
+      }
+      return connections.filter((value) => value.id !== connectionId);
+    });
     this.#tokens.delete(connectionId);
   }
 
@@ -107,9 +107,11 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
   }
 
   public async clearAll(): Promise<void> {
-    this.#connections = [];
-    this.#tokens.clear();
-    await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
+    await this.#enqueue(async () => {
+      this.#connections = [];
+      this.#tokens.clear();
+      await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
+    });
   }
 
   async #accessToken(connectionId: string): Promise<string> {
@@ -130,14 +132,21 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
     if (!connection) throw new Error("邮箱连接不存在");
     const config = this.oauth.provider(connection.provider);
     if (!config) throw new Error(`${connection.provider} OAuth Client ID 尚未配置`);
+    const used = connection.refreshToken;
     const tokens = await this.oauth.refresh({
       tokenEndpoint: config.tokenEndpoint, clientId: config.clientId,
-      refreshToken: connection.refreshToken, scopes: config.scopes,
+      refreshToken: used, scopes: config.scopes,
     });
-    if (tokens.refreshToken !== connection.refreshToken) {
-      connection.refreshToken = tokens.refreshToken;
-      await this.#save(connections);
-    }
+    // 刷新期间连接可能被断开、清除或重新授权：重读最新列表，只轮换仍在用旧 token 的那一条。
+    let exists = false;
+    await this.#mutate((latest) => {
+      const target = latest.find((value) => value.id === connectionId);
+      exists = Boolean(target);
+      if (target?.refreshToken !== used || tokens.refreshToken === used) return null;
+      target.refreshToken = tokens.refreshToken;
+      return latest;
+    });
+    if (!exists) throw new Error("邮箱连接不存在");
     this.#tokens.set(connectionId, {
       value: tokens.accessToken,
       expiresAt: Date.now() + tokens.expiresIn * 1_000,
@@ -159,6 +168,19 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
       this.#connections = [];
     }
     return this.#connections;
+  }
+
+  #mutate(update: (latest: StoredConnection[]) => StoredConnection[] | null): Promise<void> {
+    return this.#enqueue(async () => {
+      const values = update(structuredClone(await this.#load()));
+      if (values) await this.#save(values);
+    });
+  }
+
+  #enqueue(task: () => Promise<void>): Promise<void> {
+    const next = this.#writeChain.then(task);
+    this.#writeChain = next.catch(() => undefined);
+    return next;
   }
 
   async #save(values: StoredConnection[]): Promise<void> {

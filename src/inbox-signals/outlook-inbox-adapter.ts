@@ -8,6 +8,9 @@ import { fetchMailJson, record, string } from "./mail-http.js";
 import { boundedMailText, htmlToPlainText } from "./mail-text.js";
 
 const ORIGIN = "https://graph.microsoft.com";
+// Graph 返回的 nextLink/deltaLink 会把 inbox 换成文件夹 ID，写作 mailfolders('AQMk…')
+// 或 mailFolders/AAMk…=（大小写不固定）；只认 origin 与 me/mailfolders/*/messages/delta 形状。
+const DELTA_PATH = /^\/v1\.0\/me\/mailfolders(?:\/[^/]+|\([^/]+\))\/messages\/delta$/iu;
 
 export class OutlookInboxAdapter implements InboxIncrementalAdapter {
   readonly provider = "outlook" as const;
@@ -64,8 +67,7 @@ function initialUrl(maxResults: number): string {
 
 function validateCursor(value: string): string {
   const url = new URL(value);
-  if (url.origin !== ORIGIN ||
-      !url.pathname.startsWith("/v1.0/me/mailFolders/inbox/messages/delta")) {
+  if (url.origin !== ORIGIN || !DELTA_PATH.test(url.pathname)) {
     throw new Error("Graph delta cursor origin/path 无效");
   }
   return url.toString();
@@ -75,7 +77,6 @@ function toMessage(
   connectionId: string,
   value: Record<string, unknown>,
 ): InboxMessagePayloadV1 {
-  const from = record(record(value.from, "Graph from").emailAddress, "Graph emailAddress");
   const body = record(value.body ?? {}, "Graph body");
   const content = typeof body.content === "string" ? body.content : "";
   const bodyText = body.contentType === "html"
@@ -85,10 +86,19 @@ function toMessage(
     sourceMessageId: string(value.id, "Graph message id"),
     internetMessageId: typeof value.internetMessageId === "string"
       ? value.internetMessageId : null,
-    sender: typeof from.address === "string" ? from.address : "unknown",
+    sender: senderAddress(value.from),
     subject: typeof value.subject === "string" && value.subject
       ? value.subject : "(no subject)",
     receivedAt: new Date(string(value.receivedDateTime, "Graph receivedDateTime")).toISOString(),
     bodyText,
   };
+}
+
+// 无 From 头的邮件 Graph 返回 from: null；与 Gmail 一致记为 unknown，避免整页失败、cursor 永不前进。
+function senderAddress(value: unknown): string {
+  const emailAddress = value && typeof value === "object"
+    ? (value as Record<string, unknown>).emailAddress : undefined;
+  const address = emailAddress && typeof emailAddress === "object"
+    ? (emailAddress as Record<string, unknown>).address : undefined;
+  return typeof address === "string" && address ? address : "unknown";
 }

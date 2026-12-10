@@ -59,9 +59,10 @@ export class ElectronCalendarLinkStore implements CalendarLinkRepository {
   }
 
   public async clearAll(): Promise<void> {
-    await this.#load();
+    // 不先读取：映射无法解密（钥匙串重置、账号不符）时，清除本地数据是唯一出路，不能因读取失败而中止。
     await this.#write(async () => {
       this.#links.clear();
+      this.#loaded = true;
       await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
     });
   }
