@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -44,8 +44,10 @@ test("a link inside the profile root is still refused", async () => {
 test("resolvesInPlace compares against the anchor's real location", async () => {
   const { base, userData, cleanup } = await fixture();
   try {
-    const real = join(base, "real", "userData", "sync");
+    // realpath 也会展开 Windows 8.3 短名（CI 的 tmpdir 是 C:\Users\RUNNER~1\...）。
+    const baseReal = await realpath(base);
+    const real = join(baseReal, "real", "userData", "sync");
     assert.equal(await resolvesInPlace(userData, join(userData, "sync"), real), true);
-    assert.equal(await resolvesInPlace(userData, join(userData, "sync"), join(base, "real")), false);
+    assert.equal(await resolvesInPlace(userData, join(userData, "sync"), join(baseReal, "real")), false);
   } finally { await cleanup(); }
 });
