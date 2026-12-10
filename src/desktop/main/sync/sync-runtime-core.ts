@@ -27,6 +27,7 @@ export class SyncRuntimeCore {
   #initial: Promise<void> | undefined;
   readonly #listeners = new Set<() => void>();
   #pendingDirectoryRemoval: (() => Promise<void>) | undefined;
+  #starting: Promise<void> | undefined;
   readonly #openStore: SyncRuntimeDependencies["openStore"];
   readonly #createWorker: SyncRuntimeDependencies["createWorker"];
 
@@ -35,12 +36,26 @@ export class SyncRuntimeCore {
     this.#createWorker = dependencies.createWorker;
   }
 
-  public async start(
+  public start(
     apiBaseUrl: string,
     userId: string,
     deviceId: string,
     api: SyncApi,
     networkEnabled = true,
+  ): Promise<void> {
+    const starting = this.#start(apiBaseUrl, userId, deviceId, api, networkEnabled);
+    const settled = starting.then(() => undefined, () => undefined);
+    this.#starting = settled;
+    void settled.then(() => { if (this.#starting === settled) this.#starting = undefined; });
+    return starting;
+  }
+
+  async #start(
+    apiBaseUrl: string,
+    userId: string,
+    deviceId: string,
+    api: SyncApi,
+    networkEnabled: boolean,
   ): Promise<void> {
     await this.stop();
     if (this.#pendingDirectoryRemoval) {
@@ -97,6 +112,9 @@ export class SyncRuntimeCore {
   }
 
   public async destroyLocal(): Promise<void> {
+    // A store still opening would otherwise open after this clear and keep its database
+    // open, which Windows then refuses to delete while the key file beside it goes.
+    await this.#starting;
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
     this.#initial = undefined;

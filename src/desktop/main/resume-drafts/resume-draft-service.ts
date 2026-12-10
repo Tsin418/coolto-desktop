@@ -48,18 +48,18 @@ export class ResumeDraftService {
     return this.repository.withArtifactOperationLock(artifactId, task);
   }
 
-  public async linkConversation(
-    artifactId: string,
-    conversationId: string,
-  ): Promise<LocalResumeDraft> {
-    const draft = await this.repository.get(artifactId);
-    if (draft.conversationIds.includes(conversationId)) return draft;
-    const linked: LocalResumeDraft = {
-      ...structuredClone(draft),
-      conversationIds: [...draft.conversationIds, conversationId],
-    };
-    await this.repository.save(linked);
-    return linked;
+  public linkConversation(artifactId: string, conversationId: string): Promise<LocalResumeDraft> {
+    // Locked like agent edits, so this copy never overwrites an AI change proposed meanwhile.
+    return this.repository.withArtifactOperationLock(artifactId, async () => {
+      const draft = await this.repository.get(artifactId);
+      if (draft.conversationIds.includes(conversationId)) return draft;
+      const linked: LocalResumeDraft = {
+        ...structuredClone(draft),
+        conversationIds: [...draft.conversationIds, conversationId],
+      };
+      await this.repository.save(linked);
+      return linked;
+    });
   }
 
   public async syncWorkspace(input: {

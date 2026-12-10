@@ -14,6 +14,8 @@ import {
 import { renameWithRetry } from "./atomic-rename.js";
 import { setAiProviderOverride } from "../../ai-provider-runtime.js";
 
+const UNREADABLE = Symbol("unreadable");
+
 export class ElectronAiProviderStore {
   readonly #path: string;
 
@@ -23,17 +25,23 @@ export class ElectronAiProviderStore {
 
   public async load(): Promise<AiProviderConfig> {
     const stored = await this.#read();
-    const config = normalizeAiProviderConfig(stored ?? {}, readAiProviderFromEnv());
+    const config = normalizeAiProviderConfig(stored === UNREADABLE ? {} : stored ?? {}, readAiProviderFromEnv());
     setAiProviderOverride(config);
     return config;
   }
 
   public async save(input: Partial<AiProviderConfig>): Promise<AiProviderPublicView> {
+    // A key that exists but cannot be decrypted now (Keychain access denied, a DPAPI
+    // key change) must not be overwritten by the empty default when it is not re-entered.
+    const keyEntered = Boolean(input.apiKey?.trim());
+    if (!keyEntered && await this.#read() === UNREADABLE) {
+      throw new Error("无法读取已保存的 API Key，请重新输入 API Key 后保存");
+    }
     const current = await this.load();
     const next = normalizeAiProviderConfig({
-      baseUrl: input.baseUrl,
-      modelId: input.modelId,
-      apiKey: input.apiKey?.trim() ? input.apiKey : current.apiKey,
+      ...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
+      ...(input.modelId === undefined ? {} : { modelId: input.modelId }),
+      apiKey: keyEntered && input.apiKey ? input.apiKey : current.apiKey,
     });
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error("系统安全存储不可用，拒绝保存 API Key");
@@ -54,7 +62,7 @@ export class ElectronAiProviderStore {
     return toAiProviderPublicView(await this.load());
   }
 
-  async #read(): Promise<Partial<AiProviderConfig> | undefined> {
+  async #read(): Promise<Partial<AiProviderConfig> | undefined | typeof UNREADABLE> {
     try {
       const raw = safeStorage.decryptString(await readFile(this.#path));
       return JSON.parse(raw) as Partial<AiProviderConfig>;
@@ -63,7 +71,7 @@ export class ElectronAiProviderStore {
         && (error as NodeJS.ErrnoException).code === "ENOENT") {
         return undefined;
       }
-      return undefined;
+      return UNREADABLE;
     }
   }
 }

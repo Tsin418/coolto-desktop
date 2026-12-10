@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, open, unlink } from "node:fs/promises";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { PrivacyApi } from "../../../api/privacy-api.js";
 import { buildExportPackage } from "../../../privacy/export-package.js";
@@ -121,8 +121,10 @@ async function writeAtomic(
   isCurrentOwner: () => boolean = () => true,
 ): Promise<void> {
   await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
-  const temporary = `${destination}.${randomUUID()}.tmp`;
-  const handle = await open(temporary, "w", 0o600);
+  // Same folder keeps the rename atomic; a fixed short name keeps it legal for any
+  // destination name the save dialog accepts (255 units on Windows, 255 bytes on macOS).
+  const temporary = join(dirname(destination), `.coolto-export-${randomUUID().slice(0, 8)}.tmp`);
+  const handle = await open(temporary, "wx", 0o600);
   let failure: unknown;
   try {
     await handle.writeFile(content, "utf8");

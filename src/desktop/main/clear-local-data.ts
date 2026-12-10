@@ -61,6 +61,8 @@ export interface ClearLocalIpcInput {
   clearDeviceIdentity(accountEmail?: string): Promise<void>;
   clearAccountDirectories?(ownerId: string): Promise<void>;
   clearPrivacyState?(ownerId: string): Promise<void>;
+  /** Drops cached per-user services; the reloaded page restores the same local user. */
+  resetServices?(): Promise<void>;
 }
 export function createLocalClearOperations(
   input: ClearLocalIpcInput,
@@ -109,10 +111,14 @@ export function registerClearLocalDataIpc(
 ): void {
   ipcMain.handle("data:clear-local", async (): Promise<LocalClearResult> => {
     const owner = input.getCurrentOwner?.();
-    return executeLocalClear(createLocalClearOperations(
+    const result = await executeLocalClear(createLocalClearOperations(
       input,
       owner?.ownerId,
       owner?.accountEmail,
     ));
+    // Cached services hold the sync store the clear just closed; keeping them would
+    // fail every database read after the page reloads with the same local user.
+    if (result.status !== "blocked") await input.resetServices?.().catch(() => undefined);
+    return result;
   });
 }

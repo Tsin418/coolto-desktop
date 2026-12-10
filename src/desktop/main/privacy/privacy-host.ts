@@ -62,6 +62,7 @@ export function createPrivacyHostWiring(
     clearSession: () => auth.clearAuthSession(),
     clearDeviceIdentity: (accountEmail) => auth.clearCurrentDeviceIdentity(accountEmail),
     clearAccountDirectories: (ownerId) => clearAccountLocalDirectories(auth.apiBaseUrl, ownerId),
+    resetServices: () => services.clear("account_changed"),
   };
   return {
     clearLocal,
