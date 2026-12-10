@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { downloadSaveNameParts } from "../src/browser/browser-download-save-name.js";
+import { downloadSaveNameParts, windowsSaveNameBudget } from "../src/browser/browser-download-save-name.js";
 
 const MAX_BYTES = 200;
 
@@ -96,4 +96,20 @@ test("dotfiles keep their leading dot and the extension budget counts bytes", ()
   const cjkExt = downloadSaveNameParts("文件.简历简历简历");
   assert.deepEqual(cjkExt, { stem: "文件.简历简历简历", extension: "" }, "19-byte extension");
   assert.deepEqual(downloadSaveNameParts("文件.简历"), { stem: "文件", extension: ".简历" });
+});
+
+test("Windows save names keep folder, name and a collision suffix within MAX_PATH", () => {
+  // An 86-character OneDrive-style Downloads folder, as in the field report.
+  const folder = `C:\Users\someone\OneDrive - Example Organisation Holdings\${"Downloads"}\Coolto browser`;
+  const budget = windowsSaveNameBudget(folder);
+  for (const input of [`${"Quarterly_offer_letter_".repeat(9)}.pdf`, `${"申请表".repeat(60)}.docx`]) {
+    const { stem, extension } = downloadSaveNameParts(input, budget);
+    const longest = `${folder}\${stem} (9999)${extension}`;
+    assert.ok(longest.length <= 259, `${longest.length} > 259`);
+    assert.ok(extension === ".pdf" || extension === ".docx");
+    assert.ok(stem.length > 0);
+  }
+  // Without a budget (macOS/Linux) only the byte cap applies.
+  const unbounded = downloadSaveNameParts(`${"a".repeat(195)}.pdf`);
+  assert.equal(`${unbounded.stem}${unbounded.extension}`.length, 199);
 });

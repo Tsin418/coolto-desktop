@@ -84,3 +84,24 @@ function press(
     ...changes,
   };
 }
+
+test("zoom follows the typed + and - on layouts that move them", () => {
+  const zoom = (action: string) => ({ kind: "zoom", action });
+  // macOS French AZERTY: "-" sits on the physical US "=" key, ")" on the US "-" key.
+  assert.deepEqual(resolve("darwin", press("Equal", "-", { meta: true })), zoom("out"));
+  assert.equal(resolve("darwin", press("Minus", ")", { meta: true })), null);
+  // German Shift+0 types "=": no zoom while Shift is held, as on US layouts.
+  assert.equal(resolve("win32", press("Digit0", "=", { control: true, shift: true })), null);
+  for (const platform of PLATFORMS) {
+    // German QWERTZ: "+" on BracketRight, "-" on Slash.
+    assert.deepEqual(resolve(platform, primary(platform, "BracketRight", "+")), zoom("in"), platform);
+    assert.deepEqual(resolve(platform, primary(platform, "Slash", "-")), zoom("out"), platform);
+    // US keys, the numpad and AZERTY "à" on Digit0 keep their meaning.
+    assert.deepEqual(resolve(platform, primary(platform, "Equal", "=")), zoom("in"), platform);
+    assert.deepEqual(resolve(platform, primary(platform, "Minus", "-")), zoom("out"), platform);
+    assert.deepEqual(resolve(platform, primary(platform, "Digit0", "0")), zoom("reset"), platform);
+    assert.deepEqual(resolve(platform, primary(platform, "Digit0", "à")), zoom("reset"), platform);
+    assert.deepEqual(resolve(platform, primary(platform, "NumpadSubtract", "-")), zoom("out"), platform);
+    assert.deepEqual(resolve(platform, primary(platform, "NumpadAdd", "+")), zoom("in"), platform);
+  }
+});

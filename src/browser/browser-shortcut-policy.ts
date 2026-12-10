@@ -76,10 +76,10 @@ export function resolveBrowserShortcut(
       direction: input.shift ? "previous" : "next",
     };
   }
-  if (isZoomInKey(input)) return { kind: "zoom", action: "in" };
+  const zoom = zoomAction(input);
+  if (zoom === "in") return { kind: "zoom", action: "in" };
   if (input.shift) return null;
-  if (isZoomOutKey(input)) return { kind: "zoom", action: "out" };
-  if (isZoomResetKey(input)) return { kind: "zoom", action: "reset" };
+  if (zoom) return { kind: "zoom", action: zoom };
   if (matches(input, "KeyL", "l")) return { kind: "focus-address" };
   if (matches(input, "KeyT", "t")) return { kind: "new-tab" };
   if (matches(input, "KeyW", "w")) return { kind: "close-tab" };
@@ -148,16 +148,17 @@ function matches(input: BrowserShortcutInput, code: string, key: string): boolea
   return input.code === code || pressed === key.toLowerCase();
 }
 
-function isZoomInKey(input: BrowserShortcutInput): boolean {
-  return input.code === "Equal" || input.code === "NumpadAdd" || input.key === "+";
-}
-
-function isZoomOutKey(input: BrowserShortcutInput): boolean {
-  return input.code === "Minus" || input.code === "NumpadSubtract" || input.key === "-";
-}
-
-function isZoomResetKey(input: BrowserShortcutInput): boolean {
-  return input.code === "Digit0" || input.code === "Numpad0" || input.key === "0";
+// Same rule as matches(): the typed ASCII character wins, so on Mac French AZERTY
+// "-" (physical code "Equal") zooms out. Named and non-ASCII keys use the code.
+function zoomAction(input: BrowserShortcutInput): "in" | "out" | "reset" | null {
+  if (/^[\x21-\x7e]$/u.test(input.key)) {
+    if (input.key === "+" || (input.key === "=" && !input.shift)) return "in";
+    if (input.key === "-") return "out";
+    return input.key === "0" ? "reset" : null;
+  }
+  if (input.code === "Equal" || input.code === "NumpadAdd") return "in";
+  if (input.code === "Minus" || input.code === "NumpadSubtract") return "out";
+  return input.code === "Digit0" || input.code === "Numpad0" ? "reset" : null;
 }
 
 function tabDigit(input: BrowserShortcutInput): number | null {

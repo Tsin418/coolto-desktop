@@ -6,7 +6,10 @@ import { join } from "node:path";
 import type { BrowserDownloadResult } from "../../../browser/agent-control-types.js";
 import { BrowserDownloadProjectionStore } from
   "../../../browser/browser-download-projection.js";
-import { downloadSaveNameParts } from "../../../browser/browser-download-save-name.js";
+import {
+  downloadSaveNameParts,
+  windowsSaveNameBudget,
+} from "../../../browser/browser-download-save-name.js";
 import type { BrowserDownloadView } from "../../shared/types.js";
 import { ensureBrowserDownloadRoot } from "./browser-download-root.js";
 import { onBrowserSessionChanged } from "./browser-session.js";
@@ -34,6 +37,7 @@ export class BrowserDownloadTracker {
       startedAt,
     });
     this.#notify();
+    let interrupted = false;
     const onUpdated = (_updatedEvent: Event, state: string): void => {
       this.#projection.update(
         id,
@@ -42,25 +46,21 @@ export class BrowserDownloadTracker {
         item.getTotalBytes(),
         new Date().toISOString(),
       );
+      // A resumable interruption (dropped connection, path too long) gets no "done"
+      // and the app has no resume UI: report it now so waiters do not time out. The
+      // name stays reserved until "done", in case Chromium resumes the download.
+      if (state === "interrupted" && !interrupted) this.#record(item, "interrupted");
+      interrupted = state === "interrupted";
       this.#notify();
     };
     item.on("updated", onUpdated);
     item.once("done", (_doneEvent, state) => {
       item.removeListener("updated", onUpdated);
-      this.#reservedPaths.delete(savePath);
+      this.#reservedPaths.delete(reservationKey(savePath));
       const status = state === "completed"
         ? "completed"
         : state === "cancelled" ? "cancelled" : "interrupted";
-      const completedAt = new Date().toISOString();
-      this.#records.push({
-        filename: item.getFilename().slice(0, 300),
-        sourceUrl: item.getURL().slice(0, 4096),
-        status,
-        receivedBytes: item.getReceivedBytes(),
-        totalBytes: item.getTotalBytes(),
-        completedAt,
-      });
-      if (this.#records.length > 20) this.#records.splice(0, this.#records.length - 20);
+      const completedAt = this.#record(item, status);
       this.#projection.update(
         id, status, item.getReceivedBytes(), item.getTotalBytes(), completedAt,
       );
@@ -127,21 +127,29 @@ export class BrowserDownloadTracker {
 
   #reserveSavePath(untrustedName: string): string {
     ensureBrowserDownloadRoot(this.downloadRoot);
-    const { stem, extension } = downloadSaveNameParts(untrustedName);
-    const safeName = `${stem}${extension}`;
-    const initial = join(this.downloadRoot, safeName);
-    if (!existsSync(initial) && !this.#reservedPaths.has(initial)) {
-      this.#reservedPaths.add(initial);
-      return initial;
-    }
-    let suffix = 1;
-    let candidate = join(this.downloadRoot, `${stem} (${suffix})${extension}`);
-    while (existsSync(candidate) || this.#reservedPaths.has(candidate)) {
-      suffix += 1;
+    const { stem, extension } = downloadSaveNameParts(untrustedName,
+      process.platform === "win32" ? windowsSaveNameBudget(this.downloadRoot) : undefined);
+    let candidate = join(this.downloadRoot, `${stem}${extension}`);
+    for (let suffix = 1; existsSync(candidate) ||
+      this.#reservedPaths.has(reservationKey(candidate)); suffix += 1) {
       candidate = join(this.downloadRoot, `${stem} (${suffix})${extension}`);
     }
-    this.#reservedPaths.add(candidate);
+    this.#reservedPaths.add(reservationKey(candidate));
     return candidate;
+  }
+
+  #record(item: DownloadItem, status: BrowserDownloadResult["status"]): string {
+    const completedAt = new Date().toISOString();
+    this.#records.push({
+      filename: item.getFilename().slice(0, 300),
+      sourceUrl: item.getURL().slice(0, 4096),
+      status,
+      receivedBytes: item.getReceivedBytes(),
+      totalBytes: item.getTotalBytes(),
+      completedAt,
+    });
+    if (this.#records.length > 20) this.#records.splice(0, this.#records.length - 20);
+    return completedAt;
   }
 
   #notify(): void {
@@ -152,4 +160,10 @@ export class BrowserDownloadTracker {
       if (!this.#disposed) this.changed();
     });
   }
+}
+
+// Windows and default macOS volumes ignore case (and macOS Unicode normalization):
+// "Report.pdf" and "report.pdf" in flight at once must not share one file.
+function reservationKey(path: string): string {
+  return path.normalize("NFC").toLowerCase();
 }
