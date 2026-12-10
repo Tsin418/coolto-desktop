@@ -34,14 +34,20 @@ export async function withMaterialRootLock<T>(lock: string, operation: () => Pro
   while (true) {
     const token = randomUUID();
     let created = false;
+    let transient: unknown;
     try { await mkdir(lock, { mode: 0o700 }); created = true; }
-    catch (error: unknown) { if ((error as NodeJS.ErrnoException).code !== "EEXIST" && !isTransientLockError(error)) throw error; }
+    catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST" && !isTransientLockError(error)) throw error;
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") transient = error;
+    }
     if (created && await claimNewDirectory(lock, token)) {
       try { return await operation(); }
       finally { await releaseMaterialRootLock(lock, token); }
     }
-    if (await reclaimMaterialRootLock(lock)) continue;
-    if (Date.now() >= deadline) throw new Error("材料本地锁繁忙，请稍后重试");
+    // A persistent EPERM (an ACL denying folder creation) leaves no lock directory, so reclaim
+    // always reports it gone: after a transient error, never retry at once, and honour the deadline.
+    if (await reclaimMaterialRootLock(lock) && !transient) continue;
+    if (Date.now() >= deadline) throw transient ?? new Error("材料本地锁繁忙，请稍后重试");
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }

@@ -3775,6 +3775,12 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
   直到点击/失败（不在 `close` 时释放：Windows 在 toast 超时也发 `close`，而通知仍可在操作中心点击），最多保留最近
   50 条，`dispose` 时释放。以显式 GC + WeakRef 的测试验证保留与释放，3 项新测试在旧代码均失败、连跑 15 次稳定。
   未在 macOS/Windows 实机验证通知中心停留与点击唤起。
+- 2026-12-10 同一 PR 第十批（独立复审发现）：f28f34d 把 Windows 上 mkdir 的 EPERM/EACCES/EBUSY 视为锁竞争后，
+  若 `materials` 父目录的 ACL 拒绝当前用户创建文件夹，锁目录始终不存在、回收恒报“已释放”，`withMaterialRootLock`
+  会跳过截止时间无限空转，“清除本地数据”随之永不返回。现在临时错误后不立即重试、每轮检查截止时间，超时抛出原错误；
+  EEXIST 路径与 main 一致。新测试用 icacls 拒绝创建文件夹，旧代码 5 秒后仍挂起、新代码约 300 ms 抛 EPERM（仅 Windows
+  运行，macOS 跳过）。另修正第八批 MAX_PATH 测试：模板字符串中的单反斜杠被吞掉，断言恒成立；改用 `path.win32.join`
+  构造路径，并确认去掉预算（306 > 259）或预算少 10 字符时均失败。
 
 ## 明确不进入本路线
 

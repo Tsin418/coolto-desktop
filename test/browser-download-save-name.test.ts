@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { win32 } from "node:path";
 import test from "node:test";
 
 import { downloadSaveNameParts, windowsSaveNameBudget } from "../src/browser/browser-download-save-name.js";
@@ -99,16 +100,24 @@ test("dotfiles keep their leading dot and the extension budget counts bytes", ()
 });
 
 test("Windows save names keep folder, name and a collision suffix within MAX_PATH", () => {
-  // An 86-character OneDrive-style Downloads folder, as in the field report.
-  const folder = `C:\Users\someone\OneDrive - Example Organisation Holdings\${"Downloads"}\Coolto browser`;
+  // A long OneDrive-style Downloads folder. win32.join keeps the fixture free of
+  // backslash escapes, which template literals would silently drop.
+  const folder = win32.join("C:/", "Users", "someone",
+    "OneDrive - Example Organisation Holdings", "Downloads", "Coolto browser download folder");
+  assert.equal(folder.length, 98);
   const budget = windowsSaveNameBudget(folder);
+  const lengths: number[] = [];
   for (const input of [`${"Quarterly_offer_letter_".repeat(9)}.pdf`, `${"申请表".repeat(60)}.docx`]) {
     const { stem, extension } = downloadSaveNameParts(input, budget);
-    const longest = `${folder}\${stem} (9999)${extension}`;
+    const longest = win32.join(folder, `${stem} (9999)${extension}`);
     assert.ok(longest.length <= 259, `${longest.length} > 259`);
     assert.ok(extension === ".pdf" || extension === ".docx");
-    assert.ok(stem.length > 0);
+    lengths.push(longest.length);
   }
+  // The ASCII name is cut by the path budget and uses all of it; the CJK name is
+  // already shorter after the 200-byte cap.
+  assert.equal(lengths[0], 259);
+  assert.ok(lengths[1]! < 259);
   // Without a budget (macOS/Linux) only the byte cap applies.
   const unbounded = downloadSaveNameParts(`${"a".repeat(195)}.pdf`);
   assert.equal(`${unbounded.stem}${unbounded.extension}`.length, 199);
