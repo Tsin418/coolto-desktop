@@ -12,7 +12,6 @@ import type {
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
-import { applicationDeleteMutations } from "./application-delete-cascade.js";
 import {
   enqueueStatusTransition,
   isRecordedTransition,
@@ -36,7 +35,7 @@ type ApplicationStorage = StatusTransitionStorage & Pick<
   "getEntity" | "listEntities" | "resolveCreateIdentity" | "enqueue"
 >;
 
-/** Local-first Application aggregate store. Child Tracker entities stay separate, but go with its delete. */
+/** Local-first Application aggregate store. Child Tracker entities stay separate. */
 export class ApplicationSyncStore {
   public constructor(
     private readonly store: ApplicationStorage,
@@ -140,8 +139,16 @@ export class ApplicationSyncStore {
     await this.initialSync();
     const entity = this.#active(id);
     const now = new Date().toISOString();
-    // Its interviews, notes and reminders are deleted in the same transaction.
-    this.store.enqueueMany(applicationDeleteMutations(this.store, entity, operationId, now));
+    this.store.enqueue({
+      operationId,
+      entityType: "application",
+      entityId: entity.entityId,
+      action: "delete",
+      expectedVersion: entity.entityVersion,
+      payload: {},
+      localPayload: structuredClone(entity.payload),
+      createdAt: now,
+    });
     this.trigger();
     const tombstone = this.store.getEntity("application", entity.entityId);
     if (!tombstone) throw new Error("Application 本地删除失败");
