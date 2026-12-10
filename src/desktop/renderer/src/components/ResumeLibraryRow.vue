@@ -41,8 +41,8 @@
         ref="renameInput"
         v-model="renameTitle"
         class="library-rename-input"
-        @keydown.enter="submitRename"
-        @keydown.escape="renaming = false"
+        @keydown.enter="onRenameEnter"
+        @keydown.escape="onRenameEscape"
       />
       <button @click="submitRename">{{ $t('确认') }}</button>
       <button @click="renaming = false">{{ $t('取消') }}</button>
@@ -54,6 +54,7 @@
 import { computed, nextTick, ref } from "vue";
 import type { ResumeLibraryEntry } from "@desktop/types";
 import { localeCode, translate, translateFormat } from "../i18n/locale";
+import { isImeComposing } from "../lib/ime-keyboard";
 import { resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
 
@@ -105,6 +106,18 @@ async function startRename() {
   renaming.value = true;
   await nextTick();
   renameInput.value?.focus();
+}
+
+// 输入法选词的 Enter/Escape 不能提交或关闭重命名：v-model 在 compositionend 才写入。
+function onRenameEnter(event: KeyboardEvent): void {
+  if (isImeComposing(event)) return;
+  event.preventDefault();
+  submitRename();
+}
+
+function onRenameEscape(event: KeyboardEvent): void {
+  if (isImeComposing(event)) return;
+  renaming.value = false;
 }
 
 function submitRename() {

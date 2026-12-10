@@ -3740,6 +3740,9 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
 - 2026-12-10 同一 PR 第四批：经历页未保存修改的 `beforeunload` 在退出时静默拦下关窗后，主进程退出状态
   （quitting/flush/forceClose）不再残留，之后点关闭按钮恢复为收进托盘；真实 Electron 43 探针确认 close→
   beforeunload 拦截→`will-prevent-unload` 触发一次且窗口保留。静默拦截本身是否改为确认弹窗仍待 UI 决策。
+- 2026-12-10 同一 PR 第五批：简历库重命名输入框的 Enter/Escape 跳过输入法组合（macOS Chromium 选词 Enter
+  仍报 `key: "Enter"`，而 v-model 在 compositionend 才写入，原实现会保存缺字标题）；沿用 ConversationDialog
+  的 `isImeComposing` 模式，源码契约测试在旧代码失败。macOS 实机输入法验收未做。
 
 ## 明确不进入本路线
 

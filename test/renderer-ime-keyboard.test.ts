@@ -87,3 +87,16 @@ test("Experience tag editor does not commit tags mid-composition", async () => {
   assert.ok(guard < body.indexOf("event.preventDefault()"));
   assert.ok(guard < body.indexOf("commit()"));
 });
+
+test("Resume library rename ignores IME composition for Enter and Escape", async () => {
+  const source = await component("ResumeLibraryRow.vue");
+  assert.match(source, /import \{ isImeComposing \} from "\.\.\/lib\/ime-keyboard";/u);
+  assert.match(source, /@keydown\.enter="onRenameEnter"/u);
+  assert.match(source, /@keydown\.escape="onRenameEscape"/u);
+  for (const name of ["onRenameEnter", "onRenameEscape"]) {
+    const body = functionBody(source, name);
+    assert.ok(body.indexOf("if (isImeComposing(event)) return;") >= 0, `${name} must guard IME composition`);
+  }
+  const enter = functionBody(source, "onRenameEnter");
+  assert.ok(enter.indexOf("isImeComposing") < enter.indexOf("submitRename()"));
+});
