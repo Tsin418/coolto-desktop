@@ -6,6 +6,11 @@ const MISSED_WINDOW_MS = 24 * 60 * 60 * 1_000;
 // period is on time; only one surfaced later (app closed, machine asleep) is
 // labelled as missed.
 const LATE_GRACE_MS = 60_000;
+// Electron removes a collected notification from macOS Notification Center and
+// drops its click events on Windows, so shown ones stay referenced until clicked.
+// Not released on "close": Windows emits it on toast timeout while the toast is
+// still clickable in Action Center. Bounded so unclicked ones cannot pile up.
+const MAX_RETAINED_NOTIFICATIONS = 50;
 
 export interface ReminderSchedulerStore {
   list(): Promise<Reminder[]>;
@@ -34,6 +39,7 @@ export interface ReminderWindowPort {
 
 export class ReminderSchedulerCore {
   readonly #active = new Set<string>();
+  readonly #retained = new Set<ReminderNotificationPort>();
   #disposed = false;
 
   public constructor(
@@ -58,6 +64,7 @@ export class ReminderSchedulerCore {
   public dispose(): void {
     this.#disposed = true;
     this.#active.clear();
+    this.#retained.clear();
   }
 
   #eligible(reminder: Reminder, now: Date): boolean {
@@ -77,9 +84,15 @@ export class ReminderSchedulerCore {
     const notification = this.createNotification(
       reminder, now.getTime() - Date.parse(reminder.remindAt) > LATE_GRACE_MS,
     );
+    this.#retain(notification);
+    const release = (): void => { this.#retained.delete(notification); };
     notification.once("show", () => this.#delivered(reminder, key));
-    notification.once("failed", () => this.#active.delete(key));
+    notification.once("failed", () => {
+      this.#active.delete(key);
+      release();
+    });
     notification.once("click", () => {
+      release();
       if (this.window.isMinimized()) this.window.restore();
       this.window.show();
       this.window.focus();
@@ -92,6 +105,14 @@ export class ReminderSchedulerCore {
     this.ledger.recordReminderDelivery(reminder.id, reminder.remindAt, deliveredAt);
     this.#active.delete(key);
     void this.reminders.markDelivered(reminder.id, deliveredAt).catch(() => undefined);
+  }
+
+  #retain(notification: ReminderNotificationPort): void {
+    this.#retained.add(notification);
+    for (const oldest of this.#retained) {
+      if (this.#retained.size <= MAX_RETAINED_NOTIFICATIONS) break;
+      this.#retained.delete(oldest);
+    }
   }
 
   #key(reminder: Reminder): string { return `${reminder.id}\0${reminder.remindAt}`; }
