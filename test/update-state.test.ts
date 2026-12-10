@@ -170,7 +170,7 @@ test("auto-download runs after update-available and reports progress", async () 
     version: "0.2.0",
     files: [{ url: "Coolto-0.2.0.zip", sha512: "hash", size: 100 }],
   });
-  await sleep(20);
+  await until(() => service.getState().phase === "downloaded");
   const state = service.getState();
   assert.equal(state.phase, "downloaded");
   assert.equal(state.updateVersion, "0.2.0");
@@ -189,7 +189,7 @@ test("download failure lands in the install error phase", async () => {
     version: "0.2.0",
     files: [{ url: "Coolto-0.2.0.zip" }],
   });
-  await sleep(10);
+  await until(() => service.getState().phase === "error");
   assert.equal(service.getState().phase, "error");
   assert.equal(service.getState().errorStage, "install");
 });
@@ -212,7 +212,7 @@ test("install in dev mode is fail-closed", async () => {
     version: "0.2.0",
     files: [{ url: "Coolto-0.2.0.zip" }],
   });
-  await sleep(20);
+  await until(() => service.getState().phase === "downloaded");
   assert.equal(service.getState().phase, "downloaded");
   service.install();
   assert.equal(service.getState().phase, "error");
@@ -325,6 +325,15 @@ function apply(
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Waits for an eventual state instead of a fixed sleep: under a parallel test
+ * run (and on CI runners) download -> verify -> extract can exceed 20 ms.
+ */
+async function until(condition: () => boolean, timeoutMs = 2_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!condition() && Date.now() < deadline) await sleep(5);
 }
 
 class FakeUpdateDriver implements UpdateDriver {
