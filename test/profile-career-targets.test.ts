@@ -75,21 +75,22 @@ test("trusted target creation keeps IDs opaque across content edits", () => {
   }), /opaque target idFactory/u);
 });
 
-test("legacy arrays collapse to one deterministic compatibility target", () => {
+test("legacy arrays become one deterministic compatibility target per role", () => {
   const targets = legacyToCareerTargets({
     targetRoles: ["工程师", "产品经理"], targetIndustries: ["互联网"], targetLocations: ["香港"],
   });
-  assert.equal(targets.length, 1);
-  assert.equal(targets[0]!.idKind, "legacy_compatibility");
-  assert.deepEqual(targets[0] && (({ role, industries, locations }) => ({ role, industries, locations }))(targets[0]), {
-    role: "产品经理", industries: ["互联网"], locations: ["香港"],
-  });
+  assert.equal(targets.length, 2);
+  assert.ok(targets.every((target) => target.idKind === "legacy_compatibility"));
+  assert.deepEqual(targets.map(({ role, industries, locations }) => ({ role, industries, locations })), [
+    { role: "产品经理", industries: ["互联网"], locations: ["香港"] },
+    { role: "工程师", industries: ["互联网"], locations: ["香港"] },
+  ]);
   const repeated = legacyToCareerTargets({
     targetRoles: ["工程师", "产品经理"], targetIndustries: ["互联网"], targetLocations: ["香港"],
   });
   assert.deepEqual(repeated.map((target) => target.id), targets.map((target) => target.id));
   assert.deepEqual(targetsToLegacy(targets), {
-    targetRoles: ["产品经理"], targetIndustries: ["互联网"], targetLocations: ["香港"],
+    targetRoles: ["产品经理", "工程师"], targetIndustries: ["互联网"], targetLocations: ["香港"],
   });
   const profile = normalizeCareerProfile({ targetRoles: ["工程师"], targetIndustries: [], targetLocations: [] });
   assert.equal(profile.careerTargets.length, 1);

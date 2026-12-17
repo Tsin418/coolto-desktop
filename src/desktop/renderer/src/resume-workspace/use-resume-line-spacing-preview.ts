@@ -43,6 +43,7 @@ export function useResumeLineSpacingPreview(input: {
     );
     const page = frame?.querySelector<HTMLElement>(".resume-document-page");
     if (!frame || !page || !template) return;
+    const scale = layoutScale(frame);
     const maximum = maximumSafeResumeLineSpacingPercent({
       maximumUsageRatio:
         input.draft().compileResult.effectiveTargetBand.maximum,
@@ -55,7 +56,7 @@ export function useResumeLineSpacingPreview(input: {
             percent,
           )),
         );
-        return measureResumePageGeometry(page);
+        return measureResumePageGeometry(page, scale);
       },
     });
     apply();
@@ -63,4 +64,11 @@ export function useResumeLineSpacingPreview(input: {
   }
 
   return { setTemplate, apply, refreshMaximum };
+}
+
+/** The editor zooms the page with `transform: scale()`; measure in layout px. */
+function layoutScale(frame: HTMLElement): number {
+  const layoutWidth = Number.parseFloat(getComputedStyle(frame).width);
+  const scale = frame.getBoundingClientRect().width / layoutWidth;
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
 }

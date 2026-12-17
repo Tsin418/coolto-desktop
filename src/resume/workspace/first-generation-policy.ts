@@ -2,6 +2,7 @@ import { groundedAdditionTargets } from "./grounded-addition-targets.js";
 import { itemLineWriteTargets } from "./item-line-plan.js";
 import {
   RESUME_DEFAULT_TARGET_USAGE_RATIO,
+  RESUME_GLOBAL_MINIMUM_USAGE_RATIO,
   RESUME_LAYOUT_TOLERANCE_PX,
 } from "../compiler-types.js";
 import type { ResumeWorkspace } from "./types.js";
@@ -10,6 +11,16 @@ import { selectedEvidenceIds } from "./evidence-assessment.js";
 /** A workspace without a published/local base is being written from scratch. */
 export function isFirstResumeGeneration(workspace: ResumeWorkspace): boolean {
   return !workspace.reuseBase;
+}
+
+/**
+ * Page fill keeps asking for growth until this ratio, so bullet line counts
+ * must not lock earlier: a first draft fills to 95%, a reuse draft to 92%.
+ */
+export function pageFillTargetUsageRatio(workspace: ResumeWorkspace): number {
+  return isFirstResumeGeneration(workspace)
+    ? RESUME_DEFAULT_TARGET_USAGE_RATIO
+    : RESUME_GLOBAL_MINIMUM_USAGE_RATIO;
 }
 
 /** Real source facts that can still become standalone bullets. */

@@ -5,6 +5,7 @@ import type {
   ExperienceWriteProposal,
 } from "../../../experience/maintenance-types.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
+import { assertAssetCapacity, countLiveAssets } from "../asset-capacity.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type {
@@ -46,6 +47,7 @@ export class ExperienceProposalRegistry {
       errorCode,
       preparedAt: new Date().toISOString(),
     };
+    this.#assertCapacity([view]);
     this.#proposals.set(view.id, { view, execution });
     return structuredClone(view);
   }
@@ -73,6 +75,7 @@ export class ExperienceProposalRegistry {
   public execute(proposalId: string): ExperienceExecutionResult {
     const stored = this.#required(proposalId);
     this.#assertCurrent(stored);
+    this.#assertCapacity([stored.view]);
     const result = this.executor.execute(stored.execution);
     this.#proposals.delete(proposalId);
     return result;
@@ -90,6 +93,7 @@ export class ExperienceProposalRegistry {
       throw new Error(EXPERIENCE_CHANGED);
     }
     stored.forEach((item) => this.#assertCurrent(item));
+    this.#assertCapacity(stored.map((item) => item.view));
     const results = this.executor.executeMany(stored.map((item) => item.execution));
     proposalIds.forEach((id) => this.#proposals.delete(id));
     return results;
@@ -114,7 +118,27 @@ export class ExperienceProposalRegistry {
     }
   }
 
+  // The cap is checked again at confirm time: proposals prepared below it (several
+  // creates, or a restore) must not together push active experiences past it.
+  #assertCapacity(views: readonly ExperienceWriteProposal[]): void {
+    const added = views.reduce((sum, view) => sum + activeDelta(view), 0);
+    if (added <= 0) return;
+    const live = countLiveAssets(this.local.listEntities("experience"));
+    // assertAssetCapacity refuses count >= max; the batch needs live + added <= max.
+    assertAssetCapacity("experience", live + added - 1);
+  }
+
   public discard(proposalId: string): void {
     this.#proposals.delete(proposalId);
   }
+}
+
+/** How many active experiences confirming this proposal adds (negative frees room). */
+function activeDelta(view: ExperienceWriteProposal): number {
+  // Accepting the server copy resolves a sync issue; it is never refused for room.
+  if (view.kind === "accept_server") return 0;
+  // Save-as-new keeps the source row, so only the new copy counts.
+  const before = view.kind === "save_as_new" ? false : view.current?.status === "active";
+  const after = view.next?.status === "active";
+  return Number(after) - Number(before);
 }

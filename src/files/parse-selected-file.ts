@@ -1,6 +1,8 @@
 import mammoth from "mammoth";
 import { createRequire } from "node:module";
 
+import { decodeTextBytes } from "./legacy-text-decoding.js";
+import { splitLongParagraph } from "./material-chunk-cut.js";
 import { extractLayoutText } from "./pdf-layout.js";
 import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
 import { ensurePdfEnvironment } from "./pdfjs-environment.js";
@@ -162,24 +164,11 @@ async function parseDocx(content: Buffer): Promise<string> {
 
 // Windows 记事本 / Git autocrlf 产出 CRLF，统一成 LF 才能按段落分块、匹配多段选区；
 // 无 BOM 的 UTF-16 或二进制内容会带 NUL，直接拒绝，避免污染材料与导出包。
+// 无 BOM 的旧编码按系统区域选择顺序（见 legacy-text-decoding.ts）。
 function decodeText(content: Buffer): string {
-  const text = decodeBytes(content).replace(/\r\n?/gu, "\n");
+  const text = decodeTextBytes(content).replace(/\r\n?/gu, "\n");
   if (text.includes("\u0000")) throw new Error("无法识别文本文件编码");
   return text;
-}
-
-function decodeBytes(content: Buffer): string {
-  const bomEncoding = content[0] === 0xff && content[1] === 0xfe ? "utf-16le"
-    : content[0] === 0xfe && content[1] === 0xff ? "utf-16be" : undefined;
-  const encodings = bomEncoding ? [bomEncoding] : ["utf-8", "gb18030", "windows-1252"];
-  for (const encoding of encodings) {
-    try {
-      return new TextDecoder(encoding, { fatal: true }).decode(content);
-    } catch {
-      continue;
-    }
-  }
-  throw new Error("无法识别文本文件编码");
 }
 
 function splitPart(label: string, text: string): Array<{ label: string; text: string }> {
@@ -190,9 +179,7 @@ function splitPart(label: string, text: string): Array<{ label: string; text: st
   for (const paragraph of paragraphs.length ? paragraphs : [text]) {
     if (paragraph.length > MAX_CHUNK_CHARS) {
       if (current) { chunks.push(current); current = ""; }
-      for (let start = 0; start < paragraph.length; start += MAX_CHUNK_CHARS) {
-        chunks.push(paragraph.slice(start, start + MAX_CHUNK_CHARS));
-      }
+      chunks.push(...splitLongParagraph(paragraph, MAX_CHUNK_CHARS));
     } else if (!current || current.length + paragraph.length + 2 <= MAX_CHUNK_CHARS) {
       current = current ? `${current}\n\n${paragraph}` : paragraph;
     } else {

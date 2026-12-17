@@ -46,12 +46,10 @@ const JOB_SCOUT_WRITE = new Set([
 
 export function applyToolCapabilities(tools: AgentTool[]): CapabilityAgentTool[] {
   return tools.map((tool) => {
-    const capability = capabilityFor(tool);
-    return {
-      ...tool,
-      executionMode: capability.concurrency,
-      capability,
-    };
+    // A tool that declares its own capability keeps it; the table below is only a fallback.
+    const declared = (tool as Partial<CapabilityAgentTool>).capability;
+    const capability = declared ? structuredClone(declared) : capabilityFor(tool);
+    return { ...tool, executionMode: capability.concurrency, capability };
   });
 }
 

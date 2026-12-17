@@ -191,6 +191,25 @@ export function hasUnsafeMaterialFilename(value: unknown): boolean {
   return CONTROL_PATTERN.test(value) || URL_SCHEME_PATTERN.test(networkValue) || ABSOLUTE_PATH_PATTERN.test(networkValue) || BACKSLASH_PATH_PATTERN.test(networkValue) || POSIX_PATH_PATTERN.test(networkValue) || BARE_HOST_PATTERN.test(networkValue) || IP_HOST_PATTERN.test(networkValue) || IPV6_HOST_PATTERN.test(networkValue) || LOCALHOST_PATTERN.test(networkValue) || hasSensitiveMaterialText(value) || JWT_PATTERN.test(value) || RAW_BODY_PATTERN.test(value);
 }
 
+const LOCAL_FILENAME_EXTENSION = /\.(?:pdf|docx|txt|md|markdown|png|jpe?g)$/iu;
+const DOTTED_NAME_PATTERN = /[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+const WEB_TLDS = new Set(["com", "net", "org", "edu", "gov", "cn", "io", "中国", "中國", "公司", "网络", "網絡"]);
+/**
+ * A local file's own base name (as the file picker reports it). Dots ("resume.v2", "张三.简历") and
+ * words such as Token or Session are ordinary in file names; a separator, a URL, an IP address,
+ * localhost, or a dotted name ending in a common web TLD ("example.com.pdf") is still refused.
+ */
+export function hasUnsafeLocalMaterialFilename(value: unknown): boolean {
+  if (typeof value !== "string") return true;
+  const networkValue = normalizeMaterialNetworkText(value);
+  const stem = networkValue.replace(LOCAL_FILENAME_EXTENSION, "");
+  return CONTROL_PATTERN.test(value) || /[\\/]/u.test(networkValue) || URL_SCHEME_PATTERN.test(stem) || IP_HOST_PATTERN.test(stem) || IPV6_HOST_PATTERN.test(stem) || LOCALHOST_PATTERN.test(stem)
+    || [...stem.matchAll(DOTTED_NAME_PATTERN)].some(([name]) => {
+      const labels = name.toLowerCase().split(".");
+      return labels[0] === "www" || WEB_TLDS.has(labels.at(-1) ?? "");
+    });
+}
+
 export function isForbiddenMaterialKey(key: string): boolean {
   return /(?:raw|body|bytes|payload|token|cookie|password|credential|secret|authorization|content|quote)/iu.test(key);
 }

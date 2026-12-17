@@ -1,5 +1,5 @@
 import { hashMaterialBytes } from "./material-identity.js";
-import { parseMaterialExportPackage, toMaterialExportRecord, type MaterialExportPackageV1 } from "./material-export-restore-validation.js";
+import { MAX_MATERIAL_EXPORT_RECORDS, parseMaterialExportPackage, toMaterialExportRecord, type MaterialExportPackageV1 } from "./material-export-restore-validation.js";
 import type { MaterialRepository } from "./material-repository.js";
 
 export type { MaterialExportPackageV1 } from "./material-export-restore-validation.js";
@@ -9,6 +9,9 @@ export class MaterialExportService {
 
   public async export(ownerId: string): Promise<MaterialExportPackageV1> {
     const records = await this.repository.exportAll();
+    if (records.length > MAX_MATERIAL_EXPORT_RECORDS) {
+      throw new Error(`材料数量超过单个导出包上限 ${MAX_MATERIAL_EXPORT_RECORDS} 份，无法生成可恢复的导出包`);
+    }
     if (records.some((record) => record.asset.identity.ownerId !== ownerId)) {
       throw new Error("材料仓库账号范围不一致");
     }

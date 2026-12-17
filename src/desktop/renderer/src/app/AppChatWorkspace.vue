@@ -189,7 +189,7 @@ function restartLastRun(): void { void send("请重新开始刚才的任务，�
                 @open="openExperienceImportResult(current.id, $event)"
                 @generate-general="send(GENERAL_RESUME_PROMPT)"
               />
-              <p v-if="runError" class="run-error" data-testid="chat-run-error">{{ runError }}</p>
+              <p v-if="runError" class="run-error" data-testid="chat-run-error">{{ $t(runError) }}</p>
               <ChatPendingAction
                 v-if="pendingApproval"
                 :request="pendingApproval"

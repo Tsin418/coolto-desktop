@@ -2,6 +2,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
 import { decodeHtmlBytes } from "./html-charset.js";
+import { firstTitleInnerHtml } from "./html-tag-scan.js";
 import { htmlToVisibleText } from "./html-visible-text.js";
 import {
   assertPublicHttpsUrl,
@@ -101,8 +102,8 @@ async function readLimited(response: Response): Promise<Uint8Array> {
 }
 
 function titleOf(html: string, url: URL): string {
-  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/iu);
-  const title = match?.[1] ? htmlToVisibleText(match[1], 160) : "";
+  const inner = firstTitleInnerHtml(html);
+  const title = inner ? htmlToVisibleText(inner, 160) : "";
   return title || url.hostname;
 }
 

@@ -30,7 +30,11 @@ export interface ResumePageGeometry {
   usageRatio: number;
 }
 
-function lastMeaningfulBottom(content: HTMLElement, contentTop: number): number {
+function lastMeaningfulBottom(
+  content: HTMLElement,
+  contentTop: number,
+  layoutScale: number,
+): number {
   const bottoms = Array.from(content.children)
     .filter(
       (candidate): candidate is HTMLElement => candidate instanceof HTMLElement,
@@ -40,7 +44,8 @@ function lastMeaningfulBottom(content: HTMLElement, contentTop: number): number 
         (candidate.textContent ?? "").trim() ||
         candidate.querySelector("img,svg,canvas"),
     )
-    .map((candidate) => candidate.getBoundingClientRect().bottom - contentTop)
+    .map((candidate) =>
+      (candidate.getBoundingClientRect().bottom - contentTop) / layoutScale)
     .filter((value) => Number.isFinite(value) && value >= 0);
   return bottoms.length ? Math.max(...bottoms) : 0;
 }
@@ -84,8 +89,13 @@ export function measureResumeDom(
   };
 }
 
+/**
+ * `layoutScale` is the CSS transform scale of an ancestor (the editor zooms the
+ * page); client rects are divided by it so every value stays in layout px.
+ */
 export function measureResumePageGeometry(
   page: HTMLElement,
+  layoutScale = 1,
 ): ResumePageGeometry {
   const box = page.querySelector<HTMLElement>(".resume-document-content-box");
   const content = page.querySelector<HTMLElement>(".resume-document-content");
@@ -106,7 +116,7 @@ export function measureResumePageGeometry(
   const bodyLineHeightPx = measureBodyLineHeight(page);
   const bodyFontSizePx = measureBodyFontSize(content);
   const contentTop = box.getBoundingClientRect().top;
-  const usedHeightPx = lastMeaningfulBottom(content, contentTop);
+  const usedHeightPx = lastMeaningfulBottom(content, contentTop, layoutScale);
   const scrollHeight = box.scrollHeight;
   const overflowPx = Math.max(0, scrollHeight - availableHeightPx);
   const pageCount = Math.max(

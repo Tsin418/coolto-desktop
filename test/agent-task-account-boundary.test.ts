@@ -34,7 +34,11 @@ test("account change revokes gate, run and immutable grant", async () => {
     selectedFiles: { clear: () => calls.push("files") },
     deliveryResumeFiles: { clearStaging: async () => { calls.push("delivery-staging"); } },
     reminderScheduler: { quiesce: async () => calls.push("reminders") },
-    agentTaskScheduler: { quiesce: async () => calls.push("task-scheduler") },
+    agentTaskScheduler: {
+      dispose: () => calls.push("task-scheduler-stop"),
+      quiesce: async () => calls.push("task-scheduler-drain"),
+    },
+    agentTasks: { interrupt: () => calls.push("task-interrupt") },
   } as unknown as UserServices;
   await clearUserServices({
     current,
@@ -45,9 +49,10 @@ test("account change revokes gate, run and immutable grant", async () => {
   const active = await harness.grants.getActive(task.id);
   assert.equal(active.revocation?.reason, "account_changed");
   assert.equal((await harness.tasks.get(task.id)).status, "paused");
+  // The live run is canceled before the scheduler tick that started it is awaited.
   assert.deepEqual(calls, [
-    "gate:account_changed", "status", "task-scheduler", "reminders",
-    "cancel", "files", "delivery-staging",
+    "gate:account_changed", "status", "task-scheduler-stop", "task-interrupt", "reminders",
+    "cancel", "task-scheduler-drain", "files", "delivery-staging",
   ]);
 });
 
@@ -76,7 +81,8 @@ test("a locked staging folder does not stop account-change cleanup", async () =>
     deliveryResumeFiles: { clearStaging: async () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); } },
     onboardingBrowser: { cleanup: async () => { calls.push("onboarding"); } },
     reminderScheduler: { quiesce: async () => undefined },
-    agentTaskScheduler: { quiesce: async () => undefined },
+    agentTaskScheduler: { dispose: () => undefined, quiesce: async () => undefined },
+    agentTasks: { interrupt: () => undefined },
   } as unknown as UserServices;
   await clearUserServices({
     current,

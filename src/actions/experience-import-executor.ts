@@ -38,12 +38,15 @@ async function executeImport(
     context.decision?.type === "accept" ? context.decision.selection : undefined,
     proposal,
   );
+  proposalStore.recordAcceptedSelection(payload.proposalId, selection.candidateIds, Object.keys(selection.profile ?? {}));
   const saved: Array<{ clientId: string; experienceId: string; title: string }> = [];
   const failed: Array<{ clientId: string; title: string; message: string }> = [];
   if (selection.profile && Object.keys(selection.profile).length) {
     if (!profiles) throw new Error("个人资料同步服务不可用");
     const profileProposal = await profiles.prepareImport(selection.profile, proposal.profileFields);
     await profiles.execute(profileProposal.id);
+    // A retry after a partial failure must not re-apply (or re-check) written fields.
+    proposalStore.markProfileFieldsApplied(proposal.id, Object.keys(selection.profile));
   }
   for (const item of proposal.candidates.filter((candidate) =>
     selection.candidateIds.has(candidate.candidate.clientId) && !candidate.savedExperienceId,
@@ -52,7 +55,8 @@ async function executeImport(
     try {
       const { clientId, ...input } = item.candidate;
       const experience = await writer.createExperience(
-        { ...input, idempotencyKey: `${proposal.id}:${clientId}` }, context.signal,
+        { ...input, revisionSource: "import", idempotencyKey: `${proposal.id}:${clientId}` },
+        context.signal,
       );
       proposalStore.markSaved(proposal.id, clientId, experience.id);
       saved.push({ clientId, experienceId: experience.id, title: item.candidate.title });
@@ -94,15 +98,22 @@ function readPayload(payload: unknown): ExperienceImportApprovalPayload {
   return { proposalId: (payload as { proposalId: string }).proposalId };
 }
 
+/**
+ * A selection sent by the approval card is final: a list that is empty or
+ * absent means "none of that kind". Only callers that send no selection at
+ * all (CLI / auto-approve) get the proposal's default selection.
+ */
 function readSelection(value: unknown, proposal: ReturnType<ExperienceImportProposalStore["get"]>) {
+  const explicit = value !== undefined && value !== null;
   const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const allowedCandidates = new Set(proposal.candidates.filter((item) => item.selected && !item.savedExperienceId)
     .map((item) => item.candidate.clientId));
-  const candidateIds = new Set(readStrings(input.candidateIds, [...allowedCandidates]));
+  const candidateIds = new Set(readStrings(input.candidateIds, explicit ? [] : [...allowedCandidates]));
   for (const id of candidateIds) if (!allowedCandidates.has(id)) throw new Error("只能确认当前导入提案中的经历");
   const fields = new Map(proposal.profileFields.map((field) => [field.field, field]));
-  const selected = input.profileFields === undefined ? proposal.profileFields.filter((field) => field.selectedByDefault)
-    .map((field) => ({ field: field.field, value: field.proposedValue })) : readProfileFields(input.profileFields);
+  const selected = input.profileFields !== undefined ? readProfileFields(input.profileFields)
+    : explicit ? [] : proposal.profileFields.filter((field) => field.selectedByDefault)
+      .map((field) => ({ field: field.field, value: field.proposedValue }));
   const profile: ProfileContactUpdate = {};
   for (const { field, value: next } of selected) {
     if (!fields.has(field)) throw new Error("只能确认当前导入提案中的个人资料字段");

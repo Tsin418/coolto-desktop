@@ -1,5 +1,5 @@
 import {
-  normalizeAiProviderConfig,
+  mergeAiProviderWithEnv,
   readAiProviderFromEnv,
   type AiProviderConfig,
 } from "./ai-provider-config.js";
@@ -15,5 +15,5 @@ export function setAiProviderOverride(
 export function resolveAiProviderConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): AiProviderConfig {
-  return normalizeAiProviderConfig(override ?? {}, readAiProviderFromEnv(env));
+  return mergeAiProviderWithEnv(override ?? {}, readAiProviderFromEnv(env));
 }

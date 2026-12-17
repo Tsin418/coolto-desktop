@@ -16,6 +16,11 @@ import { onboardingMessages } from "./catalog-onboarding.js";
 import { deliveryResumeMessages } from "./catalog-delivery-resume.js";
 import { privacyMessages } from "./catalog-privacy.js";
 import { profilePreferenceMessages } from "./catalog-profile-preference.js";
+import { loopMessages } from "./catalog-loops.js";
+import { materialMessages } from "./catalog-material.js";
+import { resumeProgressMessages } from "./catalog-resume-progress.js";
+import { settingsRepositoryMessages } from "./catalog-settings-repository.js";
+import { approvalDraftMessages } from "./catalog-approval-drafts.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -54,6 +59,11 @@ const messages: Record<string, string> = {
   ...calendarMessages,
   ...onboardingMessages,
   ...deliveryResumeMessages,
+  ...loopMessages,
+  ...materialMessages,
+  ...resumeProgressMessages,
+  ...settingsRepositoryMessages,
+  ...approvalDraftMessages,
 };
 let storageListening = false;
 

@@ -197,7 +197,7 @@ export function useExperienceMaintenance(
 
   return {
     answerLeave, busy, closeProposal, confirmLeave, dirty, discardEditor,
-    editorMode, error, executeProposal, initialDraft, openSyncIssue, prepareAction,
+    editorExperienceId, editorMode, error, executeProposal, initialDraft, openSyncIssue, prepareAction,
     prepareRestoreRevision, prepareSyncAction, proposal, requestCancelEditor, review, startCreate,
     startEdit, syncIssue, unsavedOpen,
   };

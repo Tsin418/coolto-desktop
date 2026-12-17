@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { constants } from "node:fs";
 import { access, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
@@ -36,45 +37,55 @@ export function buildReplaceScript(
     zipName,
     launchCommand = "open -n",
   } = input;
-  const newApp = join(stagingDir, appName);
-  const backup = join(stagingDir, "backup", appName);
-  const scriptPath = join(stagingDir, "replace.sh");
+  // The script only runs on macOS; posix joins keep it identical when built elsewhere (tests).
+  const newApp = posix.join(stagingDir, appName);
+  const backup = posix.join(stagingDir, "backup", appName);
+  const scriptPath = posix.join(stagingDir, "replace.sh");
+  const pgrepPattern = `[${exePath.charAt(0)}]${escapeRegex(exePath.slice(1))}`;
   const script = [
     "#!/bin/bash",
     "set -u",
-    `APP='${appPath}'`,
-    `NEW_APP='${newApp}'`,
-    `BACKUP='${backup}'`,
-    `STAGED='${stagingDir}'`,
+    `APP=${shellQuote(appPath)}`,
+    `NEW_APP=${shellQuote(newApp)}`,
+    `BACKUP=${shellQuote(backup)}`,
+    `STAGED=${shellQuote(stagingDir)}`,
+    "MOVED=0",
+    `relaunch() { ${launchCommand} "$APP"; }`,
+    // The app already quit: every failure puts the old bundle back and reopens it.
+    "fail() {",
+    '  if [ "$MOVED" = 1 ]; then rm -rf "$APP"; mv "$BACKUP" "$APP"; fi',
+    '  echo "$1" > "$STAGED/replace.log"',
+    "  relaunch",
+    "  exit 1",
+    "}",
     "for i in 1 2 3 4 5 6 7 8 9 10; do",
-    `  if ! pgrep -f '[${exePath.charAt(0)}]${escapeRegex(exePath.slice(1))}' >/dev/null 2>&1; then`,
+    `  if ! pgrep -f ${shellQuote(pgrepPattern)} >/dev/null 2>&1; then`,
     "    break",
     "  fi",
     "  sleep 1",
     "done",
     `mkdir -p "$STAGED/backup"`,
     'if [ -d "$APP" ]; then',
-    '  if ! mv "$APP" "$BACKUP"; then',
-    '    echo "backup-failed" > "$STAGED/replace.log"',
-    "    exit 1",
-    "  fi",
+    '  if ! mv "$APP" "$BACKUP"; then fail backup-failed; fi',
+    "  MOVED=1",
     "fi",
-    'if [ ! -d "$NEW_APP" ]; then',
-    '  if [ -d "$BACKUP" ]; then mv "$BACKUP" "$APP"; fi',
-    '  echo "missing-new-app" > "$STAGED/replace.log"',
-    "    exit 1",
-    "fi",
-    'if ! mv "$NEW_APP" "$APP"; then',
-    '  if [ -d "$BACKUP" ]; then mv "$BACKUP" "$APP"; fi',
-    '  echo "replace-failed" > "$STAGED/replace.log"',
-    "    exit 1",
-    "fi",
+    'if [ ! -d "$NEW_APP" ]; then fail missing-new-app; fi',
+    'if ! mv "$NEW_APP" "$APP"; then fail replace-failed; fi',
     'rm -rf "$STAGED/backup"',
     `rm -f "$STAGED/${zipName}" "$STAGED/replace.sh"`,
     'echo "ok" > "$STAGED/replace.log"',
-    `${launchCommand} "$APP"`,
+    "relaunch",
   ].join("\n");
   return { script, scriptPath };
+}
+
+/**
+ * Refuses an install the replace script could not complete: a read-only DMG
+ * mount, an App Translocation mount or a folder the user cannot write
+ * (standard user in /Applications) makes `mv "$APP"` fail after the app quit.
+ */
+export async function assertAppLocationWritable(appPath: string): Promise<void> {
+  await access(dirname(appPath), constants.W_OK);
 }
 
 /** Scans the staging root for a leftover backup from an interrupted update. */
@@ -120,6 +131,7 @@ export async function findAppBundleInStaging(
 export async function dispatchReplaceScript(
   input: ReplaceScriptInput,
 ): Promise<void> {
+  await assertAppLocationWritable(input.appPath);
   const { script, scriptPath } = buildReplaceScript(input);
   await writeFile(scriptPath, script, { mode: 0o755 });
   const child = spawn("/bin/bash", [scriptPath], {
@@ -160,4 +172,9 @@ async function pathMissing(filePath: string): Promise<boolean> {
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Single-quoted bash word; an apostrophe becomes '\'' so "Amy's Apps" stays one path. */
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`;
 }

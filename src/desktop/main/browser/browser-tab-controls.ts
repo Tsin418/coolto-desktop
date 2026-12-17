@@ -7,6 +7,7 @@ import type {
 } from "../../shared/types.js";
 import { attachBrowserContextMenu } from "./browser-context-menu.js";
 import { isBrowserInternalUrl } from "./browser-error-page.js";
+import { BrowserPageGesture, type BrowserPagePopup } from "./browser-popup-policy.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import { BrowserTabFindController } from "./browser-tab-find.js";
 import {
@@ -19,6 +20,7 @@ export class BrowserTabControls {
   readonly #detachNavigation: () => void;
   readonly #detachShortcut: () => void;
   readonly #find: BrowserTabFindController;
+  readonly #gesture: BrowserPageGesture;
   readonly #zoom: BrowserTabZoomController;
 
   public constructor(input: {
@@ -26,13 +28,15 @@ export class BrowserTabControls {
     internalToken: string;
     locale: () => BrowserLocale;
     onChange: () => void;
-    openUrl: (url: string) => void;
+    /** 页面弹窗带 popup；右键菜单等用户在宿主 UI 的动作不带。 */
+    openUrl: (url: string, popup?: BrowserPagePopup) => void;
     shortcutRouter: BrowserShortcutRouter;
     window: () => BrowserWindow | undefined;
   }) {
     this.#find = new BrowserTabFindController(input.contents, input.onChange);
     this.#zoom = new BrowserTabZoomController(input.contents, input.onChange);
     this.#detachShortcut = input.shortcutRouter.attach(input.contents);
+    this.#gesture = new BrowserPageGesture(input.contents);
     const onNavigate = (event: Electron.Event, url: string): void => {
       if (!isBrowserInternalUrl(url, input.internalToken) &&
         !normalizeBrowserNavigationUrl(url)) event.preventDefault();
@@ -41,7 +45,7 @@ export class BrowserTabControls {
     input.contents.on("will-redirect", onNavigate);
     input.contents.setWindowOpenHandler(({ url }) => {
       const target = normalizeBrowserNavigationUrl(url);
-      if (target) input.openUrl(target);
+      if (target) input.openUrl(target, { gesture: this.#gesture.consume() });
       return { action: "deny" };
     });
     this.#detachNavigation = () => {
@@ -72,6 +76,7 @@ export class BrowserTabControls {
 
   public dispose(): void {
     this.#find.dispose();
+    this.#gesture.dispose();
     this.#detachNavigation();
     this.#detachShortcut();
     this.#detachContextMenu();

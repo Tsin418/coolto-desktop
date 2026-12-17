@@ -98,7 +98,7 @@ const validParams = {
       requirementId: "req-2",
       requirementText: "精通 React",
       summary: "候选人有 React 项目经验",
-      evidence: [{ experienceId: "exp-1", revisionId: "rev-1", revisionContentHash: "ch-1", sourceQuote: "主导 React 组件开发" }],
+      evidence: [{ experienceId: "exp-1", revisionId: "rev-1", revisionContentHash: experienceHash, sourceQuote: "主导 React 组件开发" }],
     },
   ],
   gaps: [

@@ -9,6 +9,7 @@ import {
 } from "../../diagnostics/local-event-log.js";
 import { registerDesktopIpc } from "./ipc.js";
 import { registerBrowserIpc } from "./browser/browser-ipc.js";
+import { denyClientCertificateSelection } from "./browser/browser-client-certificate.js";
 import { ElectronResumeCompilerService } from "./resume-compiler-service.js";
 import { runResumePerformanceQa } from "./resume-performance-qa.js";
 import { runResumeRendererQa } from "./dev-resume-renderer-qa.js";
@@ -38,6 +39,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(bootstrap);
 }
 initializeNativeProtection();
+denyClientCertificateSelection(app);
 
 function createWindow(): void {
   const isMac = process.platform === "darwin";

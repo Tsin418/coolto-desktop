@@ -49,10 +49,12 @@ export function createRequestWriteAccessTool(
           details: { alreadyGranted: true },
         };
       }
+      // 审批绑定申请时的活跃标签与网站；接受时若已变化，executor 拒绝授予。
+      const target = operator.activeWriteTarget?.() ?? null;
       const payload = createBrowserWriteAccessApprovalPayload(
         params.reason,
-        null,
-        null,
+        target?.tabId ?? null,
+        target?.origin ?? null,
       );
       const approval = await approvalManager.request(
         createBrowserWriteAccessApprovalDraft(payload),

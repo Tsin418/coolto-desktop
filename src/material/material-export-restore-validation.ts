@@ -1,6 +1,7 @@
 import type { ParsedMaterialChunk } from "../files/parse-selected-file.js";
 import { canonicalMaterialJson, hashMaterialBytes, normalizeMaterialHash, type MaterialCanonicalValue } from "./material-identity.js";
 import { normalizeMaterialCitation } from "./material-citations.js";
+import { MATERIAL_OCR_FAILED_MESSAGE, safeMaterialErrorText } from "./material-error-text.js";
 import { normalizeMaterialAsset } from "./material-normalizer.js";
 import { MAX_OCR_SEGMENTS, ocrResultHash } from "./material-ocr-contract.js";
 import type { MaterialClassification, MaterialOcrBinding, MaterialOcrSegmentRecord, MaterialRelationRecord, MaterialStoredRecord } from "./material-repository.js";
@@ -11,6 +12,8 @@ const MAX_TEXT = 180_000;
 const MAX_CHUNKS = 512;
 const MAX_RELATIONS = 200;
 const MAX_CITATIONS = 200;
+/** The library has no size cap of its own; export refuses beyond this so every export restores. */
+export const MAX_MATERIAL_EXPORT_RECORDS = 10_000;
 
 export interface MaterialExportRecordV1 {
   asset: MaterialStoredRecord["asset"];
@@ -35,14 +38,16 @@ export interface MaterialExportPackageV1 {
 }
 
 export function toMaterialExportRecord(record: MaterialStoredRecord): MaterialExportRecordV1 {
+  // OCR text without an OCR result is a discarded run's leftover; an error may predate path-free errors.
+  const ocr = record.asset.processing.ocr !== null;
   return {
     asset: structuredClone(record.asset), lifecycleStatus: record.lifecycleStatus,
     classification: record.classification ?? "unclassified",
     bytesBase64: Buffer.from(record.bytes).toString("base64"),
     parsedText: record.parsedText, parsedChunks: record.parsedChunks.map((chunk) => ({ ...chunk })),
-    ocrText: record.ocrText, ocrSegments: record.ocrSegments.map(cloneSegment),
-    ocrBinding: record.ocrBinding ? structuredClone(record.ocrBinding) : null,
-    relations: record.relations.map(cloneRelation), lastError: record.lastError,
+    ocrText: ocr ? record.ocrText : null, ocrSegments: ocr ? record.ocrSegments.map(cloneSegment) : [],
+    ocrBinding: ocr && record.ocrBinding ? structuredClone(record.ocrBinding) : null,
+    relations: record.relations.map(cloneRelation), lastError: safeMaterialErrorText(record.lastError),
   };
 }
 
@@ -52,7 +57,7 @@ export function parseMaterialExportPackage(input: unknown, ownerId: string): Mat
   if (value.schema !== "material.export" || value.version !== 1) fail("版本不受支持");
   if (value.ownerId !== ownerId || !isSafeOpaqueId(value.ownerId)) fail("账号范围不一致");
   if (!isIsoTimestamp(value.exportedAt)) fail("导出时间无效");
-  if (!denseArray(value.records, MAX_RELATIONS)) fail("记录列表无效");
+  if (!denseArray(value.records, MAX_MATERIAL_EXPORT_RECORDS)) fail("记录列表无效");
   const ids = new Set<string>();
   return value.records.map((record, index) => {
     const parsed = parseRecord(record, ownerId, index);
@@ -78,11 +83,15 @@ function parseRecord(input: unknown, ownerId: string, index: number): MaterialSt
   const classification = parseClassification(value.classification);
   const parsedText = parseText(value.parsedText, "解析文本");
   const parsedChunks = parseChunks(value.parsedChunks);
-  const ocrText = parseText(value.ocrText, "OCR 文本", true);
-  const ocrSegments = parseSegments(value.ocrSegments);
+  // Older exports can carry a failed run's unbound OCR text: still validated, then dropped, never fatal.
+  const hasOcr = asset.processing.ocr !== null;
+  const parsedOcrText = parseText(value.ocrText, "OCR 文本", true);
+  const parsedOcrSegments = parseSegments(value.ocrSegments);
+  const ocrText = hasOcr ? parsedOcrText : null;
+  const ocrSegments = hasOcr ? parsedOcrSegments : [];
   const ocrBinding = parseOcrBinding(value.ocrBinding, asset, ocrText, ocrSegments);
   const relations = parseRelations(value.relations, asset);
-  const lastError = parseError(value.lastError);
+  const lastError = parseError(value.lastError, lifecycleStatus);
   assertState(asset, lifecycleStatus, classification, parsedText, ocrText, ocrSegments, ocrBinding, relations);
   return { asset, lifecycleStatus, classification, bytes, parsedText, parsedChunks, ocrText, ocrSegments, ocrBinding, relations, lastError };
 }
@@ -185,7 +194,13 @@ function parseText(value: unknown, label: string, allowEmpty = false): string | 
   else if (!boundedText(value, MAX_TEXT)) fail(`${label}无效`);
   return value;
 }
-function parseError(value: unknown): string | null { if (value === null) return null; if (!safeLabel(value, 1_000)) fail("错误状态无效"); return value; }
+/** One record's unsafe error text (e.g. an old raw OCR error with a path) is reset, not fatal to the package. */
+function parseError(value: unknown, lifecycle: MaterialStoredRecord["lifecycleStatus"]): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") fail("错误状态无效");
+  if (safeLabel(value, 1_000)) return value;
+  return lifecycle === "failed" ? MATERIAL_OCR_FAILED_MESSAGE : null;
+}
 function timestampOrNull(value: unknown, label: string): string | null { if (value === null) return null; if (!isIsoTimestamp(value)) fail(`${label}无效`); return value; }
 function decodeBytes(value: unknown): Buffer {
   if (typeof value !== "string" || value.length > Math.ceil(MAX_BYTES / 3) * 4 || value.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(value)) fail("原始字节编码无效");

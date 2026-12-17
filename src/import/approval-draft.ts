@@ -30,7 +30,7 @@ export function createExperienceImportApprovalDraft(
       ? `导入个人资料与 ${pending.length} 条经历`
       : `写入 ${pending.length} 条经历`,
     description:
-      "接受后会先保存到本机经历库，并由同步队列自动上传云端。",
+      "接受后会保存到本机经历库（开源版不连接 Coolto 云）。",
     preview: {
       summary: [
         { label: "待写入", value: `${pending.length} 条` },
@@ -40,7 +40,10 @@ export function createExperienceImportApprovalDraft(
           value: proposal.sourceLabel ?? proposal.sourceType,
         },
       ],
-      items: proposal.candidates.map((item) => ({
+      // A retry after a partial failure offers neither already-saved candidates
+      // nor ones the user declined; duplicates stay listed as skipped.
+      items: proposal.candidates.filter((item) =>
+        !item.savedExperienceId && (item.selected || item.duplicateOf)).map((item) => ({
         id: item.candidate.clientId,
         title: item.candidate.title,
         description: item.candidate.content,

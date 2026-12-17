@@ -47,7 +47,7 @@ export function missingNumbers(source: string[], detailedText: string): string[]
   const normalizedDetail = quantitativeKey(detailedText);
   const recordedCanonical = new Set(extractEvidenceNumbers(detailedText));
   return source.filter((value) => {
-    if (normalizedDetail.includes(quantitativeKey(value))) return false;
+    if (includesNumberPhrase(normalizedDetail, quantitativeKey(value))) return false;
     const canonical = extractEvidenceNumbers(value);
     return canonical.length === 1 && !/[\p{L}%％]/u.test(value)
       ? !recordedCanonical.has(canonical[0]!)
@@ -57,6 +57,32 @@ export function missingNumbers(source: string[], detailedText: string): string[]
 
 function quantitativeKey(value: string): string {
   return value.normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase();
+}
+
+const NUMBER_CHARACTER = /[\d零〇一二两三四五六七八九十百千万亿]/u;
+
+/**
+ * Finds the phrase only where its number is the whole number: "5%" is not inside "15%" or
+ * "1.5%", "3个" is not inside "13个" or "十三个", "10页" is not inside "110页".
+ */
+function includesNumberPhrase(detail: string, phrase: string): boolean {
+  if (!phrase) return false;
+  for (let index = detail.indexOf(phrase); index >= 0; index = detail.indexOf(phrase, index + 1)) {
+    const before = numberStart(phrase) ? extendsNumber(detail, index - 1, -1) : false;
+    const after = numberEnd(phrase) ? extendsNumber(detail, index + phrase.length, 1) : false;
+    if (!before && !after) return true;
+  }
+  return false;
+}
+
+function numberStart(phrase: string): boolean { return NUMBER_CHARACTER.test(phrase[0] ?? ""); }
+function numberEnd(phrase: string): boolean { return NUMBER_CHARACTER.test(phrase.at(-1) ?? ""); }
+
+/** A digit next to the match, or a decimal/thousands mark followed by one, continues the number. */
+function extendsNumber(detail: string, index: number, step: 1 | -1): boolean {
+  const next = detail[index] ?? "";
+  if (NUMBER_CHARACTER.test(next)) return true;
+  return (next === "." || next === ",") && /\d/u.test(detail[index + step] ?? "");
 }
 
 export function missingCriticalTexts(

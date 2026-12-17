@@ -25,6 +25,7 @@ const RESUME_TOOLS = new Set([
   "decline_resume_material",
   "prepare_experience_sync",
 ]);
+const MAX_COMPLETED_TRACES = 50;
 
 export interface ResumeTraceClock {
   now(): Date;
@@ -182,6 +183,10 @@ export class ResumeGenerationTraceStore {
     });
     const completed = structuredClone(active.trace);
     this.#completed.push(completed);
+    // One store lives for the whole session: keep only the most recent runs.
+    if (this.#completed.length > MAX_COMPLETED_TRACES) {
+      this.#completed.splice(0, this.#completed.length - MAX_COMPLETED_TRACES);
+    }
     this.#latestByConversation.set(conversationId, completed);
     recordProductAction("resume_generation", input.failed ? "failure" : "success", {
       outcome,

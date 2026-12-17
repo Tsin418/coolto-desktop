@@ -4,6 +4,7 @@ import type {
   MaterialRepository,
   MaterialStoredRecord,
 } from "./material-repository.js";
+import { safeMaterialErrorText } from "./material-error-text.js";
 
 export interface MaterialView {
   materialId: string;
@@ -64,7 +65,7 @@ export class MaterialViewService {
 }
 
 export function toMaterialView(record: MaterialStoredRecord): MaterialView {
-  const previewSource = record.ocrText ?? record.parsedText;
+  const previewSource = boundOcrText(record) ?? record.parsedText;
   const previewText = previewSource?.trim().slice(0, 1_200) || null;
   const expired = isOcrExpired(record.asset.processing.ocr?.expiresAt);
   return {
@@ -88,7 +89,7 @@ export function toMaterialView(record: MaterialStoredRecord): MaterialView {
     relationCount: record.relations.length,
     citationCount: record.relations.reduce((count, relation) => count + relation.citations.length, 0),
     relatedExperienceIds: relatedExperienceIdsFrom(record.relations),
-    lastError: record.lastError,
+    lastError: safeMaterialErrorText(record.lastError),
   };
 }
 
@@ -114,13 +115,13 @@ function toMaterialViewFromCatalog(entry: MaterialCatalogEntry): MaterialView {
     relationCount: entry.relations.length,
     citationCount: entry.relations.reduce((count, relation) => count + relation.citations.length, 0),
     relatedExperienceIds: relatedExperienceIdsFrom(entry.relations),
-    lastError: entry.lastError,
+    lastError: safeMaterialErrorText(entry.lastError),
   };
 }
 
 function matchesCatalog(entry: MaterialCatalogEntry, options: MaterialSearchOptions): boolean {
   if (!matchesFilters(entry, options)) return false;
-  const query = options.query?.trim().toLocaleLowerCase();
+  const query = searchKey(options.query);
   if (!query) return true;
   return matchesQuery(query, entry.asset.metadata.title, entry.asset.metadata.originalFilename, entry.asset.metadata.sourceLabel);
 }
@@ -134,14 +135,14 @@ function matchesRecord(record: MaterialStoredRecord, options: MaterialSearchOpti
     lastError: record.lastError,
   };
   if (!matchesFilters(entry, options)) return false;
-  const query = options.query?.trim().toLocaleLowerCase();
+  const query = searchKey(options.query);
   return !query || matchesQuery(
     query,
     record.asset.metadata.title,
     record.asset.metadata.originalFilename,
     record.asset.metadata.sourceLabel,
     record.parsedText,
-    record.ocrText,
+    boundOcrText(record),
   );
 }
 
@@ -151,7 +152,20 @@ function matchesFilters(entry: MaterialCatalogEntry, options: MaterialSearchOpti
 }
 
 function matchesQuery(query: string, ...values: Array<string | null | undefined>): boolean {
-  return values.some((value) => value?.toLocaleLowerCase().includes(query));
+  return values.some((value) => value && searchKey(value).includes(query));
+}
+
+/**
+ * PDF text can use compatibility forms (Kangxi radicals, full-width letters) and split one phrase
+ * with a layout space ("提升 30%"): both sides are NFKC-folded and compared without whitespace.
+ */
+function searchKey(value: string | undefined): string {
+  return (value ?? "").normalize("NFKC").toLocaleLowerCase().replace(/\s+/gu, "");
+}
+
+/** OCR text left by a run that failed or is being redone (older versions kept it) is never shown. */
+function boundOcrText(record: MaterialStoredRecord): string | null {
+  return record.asset.processing.status === "completed" ? record.ocrText : null;
 }
 
 

@@ -147,8 +147,8 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
           :aria-disabled="generating"
           :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
           @click="!generating && $emit('select', conversation.id)"
-          @keydown.enter="!generating && $emit('select', conversation.id)"
-          @keydown.space.prevent="!generating && $emit('select', conversation.id)"
+          @keydown.enter.self="!generating && $emit('select', conversation.id)"
+          @keydown.space.self.prevent="!generating && $emit('select', conversation.id)"
         >
           <span class="conversation-title">{{ conversation.title === "新对话" ? $t('新对话') : conversation.title }}</span>
           <span class="conversation-slot">

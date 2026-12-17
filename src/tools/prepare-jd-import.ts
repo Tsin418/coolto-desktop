@@ -106,7 +106,7 @@ export function createPrepareJdImportTool(
     label: "准备保存岗位描述",
     description:
       "用户粘贴 JD 或要求保存岗位描述时，提取结构化信息后必须调用本工具。" +
-      "本工具创建预览卡片供用户确认，不会直接写入云端。" +
+      "本工具创建预览卡片供用户确认，用户接受前不会写入本机 JD 库。" +
       "所有 requirements 必须来自原文，禁止编造。company 和 targetRole 不确定时省略。" +
       "粘贴内容用 sourceKind=pasted；从当前浏览器页面提取时用 browser 并逐字传入页面 HTTP(S) URL；" +
       "只给公开 HTTPS 链接、经 fetch_public_https_text 抓取时用 imported 并原样传入 sourceUrl；" +

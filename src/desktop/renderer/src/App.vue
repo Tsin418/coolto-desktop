@@ -42,7 +42,7 @@ const {
   profileDialogOpen,
   requestPrimaryView,
   settingsDialogOpen,
-} = useAppLifecycle(shell, mainWorkspace, firstVisit);
+} = useAppLifecycle(shell, mainWorkspace, firstVisit, () => onboarding.blocking.value);
 const {
   activeView,
   booting,

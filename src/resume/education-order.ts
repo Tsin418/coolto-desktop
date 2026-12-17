@@ -21,9 +21,19 @@ export function compareEducation(
 ): number {
   const currentDifference = Number(isCurrent(right.endDate)) - Number(isCurrent(left.endDate));
   if (currentDifference) return currentDifference;
-  return compareDateDescending(left.endDate, right.endDate)
+  return orderingDate(right) - orderingDate(left)
     || compareDateDescending(left.startDate, right.startDate)
     || left.id.localeCompare(right.id);
+}
+
+/**
+ * A degree is ordered by its end date. Without a usable end date it falls
+ * back to its start date, so an unfinished or undated-end degree is not
+ * ranked as the oldest. A missing end date is never read as "present"
+ * (未填结束日不等于 present): only an explicit current marker sorts first.
+ */
+function orderingDate(experience: ResumeSourceExperienceSnapshot): number {
+  return sortableDate(experience.endDate) || sortableDate(experience.startDate);
 }
 
 function isCurrent(value: string | null): boolean {

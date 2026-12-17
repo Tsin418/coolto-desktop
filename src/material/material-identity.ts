@@ -8,7 +8,6 @@ import type {
 } from "./material-types.js";
 import {
   assertMaterialIntakeAuthorized,
-  hasUnsafeMaterialFilename,
   hasUnsafeMaterialText,
   isDenseMaterialArray,
   isIsoTimestamp,
@@ -18,6 +17,7 @@ import {
   isSafeOpaqueId,
 } from "./material-types.js";
 import { validateOCRConfidence } from "./material-ocr-confidence.js";
+import { isSafeMaterialFilename, isSafeMaterialTitle } from "./material-filename.js";
 const MEDIA_KINDS = { pdf: true, docx: true, text: true, markdown: true, png: true, jpg: true, jpeg: true, scanned_pdf: true } as const;
 const IDENTITY_KEYS = ["materialId", "ownerId", "contentHash", "contentVersion"] as const;
 const REFERENCE_KEYS = ["materialId", "ownerId", "contentHash", "contentVersion", "sourceKind"] as const;
@@ -135,9 +135,9 @@ function assertMaterialAssetForReference(value: unknown, authorization?: Materia
   if (!isSafeOpaqueId(value.identity.materialId) || !isSafeOpaqueId(value.identity.ownerId)) throw new Error("Material asset identity is malformed");
   normalizeMaterialHash(value.identity.contentHash);
   if (!Number.isSafeInteger(value.identity.contentVersion) || (value.identity.contentVersion as number) < 1) throw new Error("Material asset version is malformed");
-  if (typeof value.metadata.title !== "string" || !value.metadata.title.trim() || value.metadata.title.length > 240 || hasUnsafeMaterialText(value.metadata.title)) throw new Error("Material asset metadata is malformed");
+  if (!isSafeMaterialTitle(value.metadata.title, value.metadata.originalFilename)) throw new Error("Material asset metadata is malformed");
   if (typeof value.metadata.mediaKind !== "string" || !Object.hasOwn(MEDIA_KINDS, value.metadata.mediaKind)) throw new Error("Material asset metadata is malformed");
-  if (!isMaterialSourceKind(value.metadata.sourceKind) || (value.metadata.sourceLabel !== null && (typeof value.metadata.sourceLabel !== "string" || value.metadata.sourceLabel.length > 240 || hasUnsafeMaterialText(value.metadata.sourceLabel))) || (value.metadata.originalFilename !== null && (typeof value.metadata.originalFilename !== "string" || value.metadata.originalFilename.length > 255 || /[\\/]/u.test(value.metadata.originalFilename) || value.metadata.originalFilename === "." || value.metadata.originalFilename === ".." || hasUnsafeMaterialFilename(value.metadata.originalFilename))) || !isIsoTimestamp(value.metadata.capturedAt)) throw new Error("Material asset metadata is malformed");
+  if (!isMaterialSourceKind(value.metadata.sourceKind) || (value.metadata.sourceLabel !== null && (typeof value.metadata.sourceLabel !== "string" || value.metadata.sourceLabel.length > 240 || hasUnsafeMaterialText(value.metadata.sourceLabel))) || (value.metadata.originalFilename !== null && !isSafeMaterialFilename(value.metadata.originalFilename)) || !isIsoTimestamp(value.metadata.capturedAt)) throw new Error("Material asset metadata is malformed");
   if (typeof value.processing.status !== "string" || !Object.hasOwn({ unprocessed: true, processing: true, completed: true, failed: true }, value.processing.status)) throw new Error("Material asset processing is malformed");
   if (value.processing.ocr !== null && validateOCRConfidence(value.processing.ocr).length > 0) throw new Error("Material asset OCR is malformed");
   assertMaterialIntakeAuthorized(value.metadata.sourceKind, authorization);

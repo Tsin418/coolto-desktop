@@ -2,6 +2,7 @@
 import { ArrowLeft, FileText, Trash2 } from "@lucide/vue";
 
 import type { MaterialApi, MaterialView } from "@desktop/types/material";
+import { translate } from "../i18n/locale";
 import MaterialOcrReview from "./MaterialOcrReview.vue";
 import MaterialRelationComposer from "./MaterialRelationComposer.vue";
 
@@ -16,15 +17,15 @@ const emit = defineEmits<{
 }>();
 
 function statusLabel(status: MaterialView["status"]): string {
-  return {
+  return translate({
     unclassified: "未归类", queued: "等待 OCR", processing: "处理中", needs_confirmation: "待确认",
     ready: "已整理", failed: "处理失败", expired: "OCR 已过期",
-  }[status];
+  }[status]);
 }
 </script>
 
 <template>
-  <aside class="material-detail-panel" aria-label="材料详情">
+  <aside class="material-detail-panel" :aria-label="$t('材料详情')">
     <button class="material-detail-back" type="button" @click="emit('back')">
       <ArrowLeft :size="15" aria-hidden="true" />{{ $t('返回列表') }}
     </button>
@@ -57,6 +58,7 @@ function statusLabel(status: MaterialView["status"]): string {
     </section>
     <MaterialOcrReview
       v-if="material.ocrConfidence !== null || material.status === 'needs_confirmation'"
+      :key="material.materialId"
       :material="material"
       :busy="busy"
       @confirm="emit('confirmOcr', $event)"
@@ -66,6 +68,7 @@ function statusLabel(status: MaterialView["status"]): string {
     </button>
     <MaterialRelationComposer
       v-if="api && (material.status === 'ready' || material.status === 'unclassified')"
+      :key="material.materialId"
       :api="api"
       :material="material"
       :busy="busy"

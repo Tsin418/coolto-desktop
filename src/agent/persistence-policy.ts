@@ -1,5 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
+import { redactBrowserToolArguments } from "./browser-tool-argument-redaction.js";
+
 const TRANSIENT_TOOL_NAMES = new Set([
   "get_resume",
   "create_resume_workspace",
@@ -83,16 +85,21 @@ export function sanitizeAgentMessagesForPersistence(
 function sanitizeAssistantMessage(message: Extract<AgentMessage, { role: "assistant" }>): AgentMessage {
   return {
     ...structuredClone(message),
-    content: message.content.map((part) => part.type === "toolCall" &&
-        TRANSIENT_TOOL_NAMES.has(part.name)
-      ? {
+    content: message.content.map((part) => {
+      if (part.type !== "toolCall") return structuredClone(part);
+      if (TRANSIENT_TOOL_NAMES.has(part.name)) {
+        return {
           ...part,
           arguments: {
             transient: true, toolName: part.name,
             instruction: expirationInstruction(part.name),
           },
-        }
-      : structuredClone(part)),
+        };
+      }
+      return isBrowserTool(part.name)
+        ? { ...structuredClone(part), arguments: redactBrowserToolArguments(part.arguments) }
+        : structuredClone(part);
+    }),
   } as AgentMessage;
 }
 

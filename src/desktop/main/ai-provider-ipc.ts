@@ -7,7 +7,8 @@ export function registerAiProviderIpc(
   ipcMain: IpcMain,
   store = new ElectronAiProviderStore(),
 ): void {
-  void store.load();
+  // An unreadable config at startup leaves the env/default config; Settings reports it.
+  void store.load().catch(() => undefined);
   ipcMain.handle("ai-provider:get", () => store.publicView());
   ipcMain.handle("ai-provider:save", (_event, input: AiProviderSaveInput) => {
     if (!input || typeof input.baseUrl !== "string" || typeof input.modelId !== "string") {

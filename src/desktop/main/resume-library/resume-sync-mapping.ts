@@ -27,7 +27,9 @@ export function buildLocalResume(
   const quality = payload.structured.quality_status;
   return {
     id,
-    title: payload.title.trim(),
+    // Title and archive state are library metadata the user sets on the Resume itself:
+    // re-saving a linked draft publishes its content and must not revert them.
+    title: current?.title ?? payload.title.trim(),
     targetRole: payload.targetRole,
     targetCompany: current?.targetCompany ?? null,
     jdId: payload.jdId || null,
@@ -35,7 +37,7 @@ export function buildLocalResume(
     content,
     contentHash: createHash("sha256").update(content).digest("hex"),
     schemaVersion: current?.schemaVersion ?? "resume-document-v1",
-    status: "active",
+    status: current?.status ?? "active",
     qualityStatus:
       quality === "passed" ? "passed" :
       quality === "failed" ? "failed" :

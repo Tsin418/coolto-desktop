@@ -18,9 +18,9 @@ export function createJdSaveApprovalDraft(
     actionType: JD_SAVE_ACTION_TYPE,
     scopeKey: JD_SAVE_APPROVAL_SCOPE,
     risk: "write",
-    title: "保存岗位描述到云端",
+    title: "保存岗位描述",
     description:
-      "接受后会先保存到本机 JD 库，并由同步队列自动上传云端。",
+      "接受后会保存到本机 JD 库（开源版不连接 Coolto 云）。",
     preview: {
       summary: [
         { label: "岗位", value: proposal.title },

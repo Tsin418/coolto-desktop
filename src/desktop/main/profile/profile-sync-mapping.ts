@@ -137,6 +137,11 @@ export function toProfileLocalPayload(profile: UserProfile): Record<string, unkn
   payload.careerTargets = careerTargets.map((target) => ({
     ...target, industries: [...target.industries], locations: [...target.locations],
   }));
+  // The local projection must stay readable: keep a stored stage this build does not
+  // recognize instead of dropping it (the push payload above still omits it).
+  if (!Object.prototype.hasOwnProperty.call(payload, "careerStage")) {
+    payload.careerStage = profile.careerStage ?? null;
+  }
   return payload;
 }
 

@@ -47,6 +47,11 @@ export function usePreferenceDialog(api: DesktopApi) {
     proposal.value = undefined; error.value = undefined;
   }
 
+  /** Leaves the review step; a form draft, if any, is kept as the user left it. */
+  function backToEdit(): void {
+    proposal.value = undefined; error.value = undefined;
+  }
+
   async function prepare(): Promise<void> {
     if (!draft.value) return;
     const formErrors = preferenceFormErrors(draft.value);
@@ -117,7 +122,7 @@ export function usePreferenceDialog(api: DesktopApi) {
 
   return {
     items, suggestions, resolution, draft, editingId, proposal, error, notice, busy,
-    load, beginCreate, beginEdit, cancelEdit, prepare, prepareAction, saveSuggestion,
+    load, beginCreate, beginEdit, cancelEdit, backToEdit, prepare, prepareAction, saveSuggestion,
     confirm, explain, rejectSuggestion, clearSuppressed,
   };
 }

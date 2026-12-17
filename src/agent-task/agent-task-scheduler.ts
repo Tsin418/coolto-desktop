@@ -55,10 +55,13 @@ export class AgentTaskScheduler {
 
   async #tickOnce(now: number): Promise<void> {
     if (this.#quiescing) return;
-    const tasks = await this.services.tasks.list();
-    for (const task of tasks) {
+    const listed = await this.services.tasks.list();
+    for (const { id } of listed) {
       if (this.#quiescing) return;
-      if (task.status !== "queued" && task.status !== "waiting") continue;
+      // An earlier task's run may have taken minutes: act on the task as it is now.
+      // The runner re-checks the status atomically when it opens the run.
+      const task = await this.services.tasks.get(id).catch(() => null);
+      if (!task || task.status !== "queued" && task.status !== "waiting") continue;
       if (await this.#expireIfGrantLapsed(task, now)) continue;
       if ((this.#failures.get(task.id)?.retryAt ?? 0) > now) continue;
       if (task.status === "queued") {

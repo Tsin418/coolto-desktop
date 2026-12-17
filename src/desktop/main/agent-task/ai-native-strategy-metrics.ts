@@ -52,15 +52,17 @@ function resumeVersionKey(application: ApplicationRecord): string {
   return `${title} · ${version}`;
 }
 
+/** Weeks start on the user's own Monday (this computer's zone), not the UTC one. */
 function cadence(applications: ApplicationRecord[]) {
   const counts = new Map<string, number>();
   for (const application of applications) {
     const value = Date.parse(application.appliedAt ?? application.createdAt);
     if (!Number.isFinite(value)) continue;
     const date = new Date(value);
-    const day = (date.getUTCDay() + 6) % 7;
-    date.setUTCDate(date.getUTCDate() - day);
-    const week = date.toISOString().slice(0, 10);
+    const monday = new Date(date.getFullYear(), date.getMonth(),
+      date.getDate() - (date.getDay() + 6) % 7);
+    const week = [monday.getFullYear(), monday.getMonth() + 1, monday.getDate()]
+      .map((part, index) => String(part).padStart(index ? 2 : 4, "0")).join("-");
     counts.set(week, (counts.get(week) ?? 0) + 1);
   }
   return [...counts].sort(([left], [right]) => left.localeCompare(right))

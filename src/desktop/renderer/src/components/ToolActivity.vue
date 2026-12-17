@@ -6,6 +6,7 @@ import {
 } from "@lucide/vue";
 import { computed } from "vue";
 import type { ToolRun } from "../chat/tool-run-state";
+import { translate } from "../i18n/locale";
 
 const props = defineProps<{
   runs: ToolRun[];
@@ -22,10 +23,10 @@ const progressLabel = computed(() =>
     ?.progressLabel,
 );
 const statusLabel = computed(() => {
-  if (hasError.value && !running.value) return "部分步骤未完成，请查看提示";
+  if (hasError.value && !running.value) return translate("部分步骤未完成，请查看提示");
   if (progressLabel.value) return progressLabel.value;
-  if (running.value) return "正在处理";
-  return "正在整理结果";
+  if (running.value) return translate("正在处理");
+  return translate("正在整理结果");
 });
 </script>
 

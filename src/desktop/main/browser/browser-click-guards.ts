@@ -9,14 +9,16 @@ import {
  * 通过页面注入脚本读取候选元素的关键属性后，在主进程用类型 + 文本正则双闸判定。
  *
  * 判定原则：
- *  1) 类型闸：<button type="submit"> / <input type="submit"|"image"> 直接拒绝
+ *  1) 类型闸：<button type="submit"> / <input type="submit"|"image"> 直接拒绝；
+ *     有 form owner 的 <button> 缺省或非法 type 时按 HTML 规则同样是提交控件
  *  2) 语义闸：可见文本 / aria-label / value / name / id / data-testid 命中中英文正则拒绝
  *  3) 提交别名：常见"下一步/继续"若同时位于 form 里且带 submit 语义时也拒绝
  *
  * 页面文本视为不可信数据；判定只用于「拒绝」，永远不当作「许可」凭据。
  */
 
-export type ClickTargetHint = ReadOnlyWebmailClickTarget;
+/** type 为规范化后的 .type；typeAttribute 为页面声明的原始 type（旧调用方可不提供）。 */
+export type ClickTargetHint = ReadOnlyWebmailClickTarget & { typeAttribute?: string | null };
 
 const SUBMIT_TEXT_PATTERN =
   /(提交|投递|申请|应聘|发送|发布|保存并提交|一键投递|立即投递|立即申请|\b(?:submit|send|apply|post|deliver)\b)/i;
@@ -32,13 +34,19 @@ export function evaluateClickTarget(
   hint: ClickTargetHint,
   origin?: string | null,
 ): ClickGuardResult {
-  const type = (hint.type ?? "").toLowerCase();
+  const type = declaredType(hint);
   const tag = hint.tagName.toLowerCase();
   if (tag === "input" && (type === "submit" || type === "image")) {
     return { allow: false, reason: "目标是 <input type=submit/image>，属于提交控件，Agent 禁止点击" };
   }
   if (tag === "button" && type === "submit") {
     return { allow: false, reason: "目标是 <button type=submit>，属于提交控件，Agent 禁止点击" };
+  }
+  if (isFormSubmitControl(hint)) {
+    return {
+      allow: false,
+      reason: "目标是表单内未声明或非法 type 的按钮，按 HTML 规则点击即提交表单，Agent 禁止点击",
+    };
   }
 
   const haystack = [
@@ -83,7 +91,7 @@ export function evaluateClickTarget(
 }
 
 export function isSubmissionTarget(hint: ClickTargetHint): boolean {
-  const type = (hint.type ?? "").toLowerCase();
+  const type = declaredType(hint);
   const tag = hint.tagName.toLowerCase();
   if ((tag === "input" && ["submit", "image"].includes(type)) ||
       (tag === "button" && type === "submit")) return true;
@@ -94,6 +102,21 @@ export function isSubmissionTarget(hint: ClickTargetHint): boolean {
   if (SUBMIT_TEXT_PATTERN.test(haystack)) return true;
   return hint.inForm && SOFT_NEXT_PATTERN.test(haystack) &&
     (type === "submit" || (tag === "button" && !type));
+}
+
+/** 页面声明的 type；没有 typeAttribute 的旧 hint 退回 type，保持表单外按钮的既有判定。 */
+function declaredType(hint: ClickTargetHint): string {
+  const raw = hint.typeAttribute === undefined ? hint.type : hint.typeAttribute;
+  return (raw ?? "").toLowerCase();
+}
+
+/** HTML：有 form owner 时，type 缺省/非法的 <button> 与 <input type=submit|image> 点击即提交。 */
+function isFormSubmitControl(hint: ClickTargetHint): boolean {
+  if (!hint.inForm) return false;
+  const type = (hint.type ?? "").toLowerCase();
+  const tag = hint.tagName.toLowerCase();
+  if (tag === "input") return type === "submit" || type === "image";
+  return tag === "button" && type !== "button" && type !== "reset";
 }
 
 function firstMatch(input: string, pattern: RegExp): string {

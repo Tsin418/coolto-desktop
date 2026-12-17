@@ -14,6 +14,7 @@ test("personal Webmail policies are explicit, supervised and send-denied", () =>
     [QQ_MAIL_SITE_POLICY, ["mail.qq.com"]],
     [OUTLOOK_PERSONAL_SITE_POLICY, [
       "outlook.live.com", "outlook.office.com", "outlook.cloud.microsoft",
+      "outlook.office365.com",
     ]],
     [NETEASE_163_PERSONAL_SITE_POLICY, ["mail.163.com", "hw.mail.163.com"]],
   ] as const;

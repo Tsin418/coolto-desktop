@@ -1,9 +1,10 @@
 import { ref } from "vue";
-import type { ResumeDraftDetail, ResumeDraftEditInput, ResumeDraftRestoreInput } from "@desktop/types";
+import type { ResumeDraftDetail, ResumeDraftRestoreInput } from "@desktop/types";
 import type { ResumeDraftSummary } from "../../../../resume/draft/types";
 import { desktopApi } from "../lib/desktop-api";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
+import { useResumeEditQueue } from "./use-resume-edit-queue";
 import { useResumeLineSpacing } from "./use-resume-line-spacing";
 export function useResumeWorkspace() {
   const drafts = ref<ResumeDraftSummary[]>([]);
@@ -17,12 +18,16 @@ export function useResumeWorkspace() {
   const localSaveState = ref<"idle" | "dirty" | "saving" | "saved" | "error">(
     "idle",
   );
-  let editQueue = Promise.resolve();
-  const pendingEdits = new Map<string, ResumeDraftEditInput>();
-  const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  const editFailures = new Map<string, string>();
   let exportMessageTimer: ReturnType<typeof setTimeout> | undefined;
   let saveMessageTimer: ReturnType<typeof setTimeout> | undefined;
+  const edits = useResumeEditQueue({
+    activeDraft,
+    error,
+    localSaveState,
+    reloadDrafts: loadDrafts,
+    errorMessage,
+  });
+  const flushPendingEdits = edits.flush;
   const lineSpacing = useResumeLineSpacing({
     activeDraft,
     error,
@@ -35,12 +40,12 @@ export function useResumeWorkspace() {
   }
   async function openDraft(artifactId: string): Promise<ResumeDraftDetail | undefined> {
     await lineSpacing.flush();
-    if (pendingEdits.size && !await flushPendingEdits()) return;
+    // A refused autosave (e.g. a pending AI change) must not hide the draft.
+    const flushed = !edits.hasPending() || await flushPendingEdits();
     busy.value = true;
-    error.value = undefined;
+    if (flushed) error.value = undefined;
     try {
-      activeDraft.value = await desktopApi.resumeDrafts.get(artifactId);
-      localSaveState.value = "saved";
+      showLoaded(await desktopApi.resumeDrafts.get(artifactId));
       await loadDrafts();
       return activeDraft.value;
     } catch (cause: unknown) {
@@ -57,70 +62,11 @@ export function useResumeWorkspace() {
       await loadDrafts();
     }
   }
-  async function edit(input: ResumeDraftEditInput): Promise<void> {
-    const key = editKey(input);
-    clearEditTimer(key);
-    pendingEdits.delete(key);
-    await enqueueEdit({ ...input, createCheckpoint: true }, true);
-  }
-  function autosave(input: ResumeDraftEditInput): void {
-    const key = editKey(input);
-    pendingEdits.set(key, { ...input, createCheckpoint: false });
-    clearEditTimer(key);
-    localSaveState.value = "dirty";
-    autosaveTimers.set(key, setTimeout(() => {
-      autosaveTimers.delete(key);
-      const pending = pendingEdits.get(key);
-      pendingEdits.delete(key);
-      if (pending) void enqueueEdit(pending, false);
-    }, 900));
-  }
-  function clearEditTimer(key: string): void {
-    const timer = autosaveTimers.get(key);
-    if (timer) clearTimeout(timer);
-    autosaveTimers.delete(key);
-  }
-  async function flushPendingEdits(): Promise<boolean> {
-    const pending = [...pendingEdits.values()];
-    pendingEdits.clear();
-    autosaveTimers.forEach(clearTimeout);
-    autosaveTimers.clear();
-    for (const input of pending) {
-      await enqueueEdit({ ...input, createCheckpoint: true }, true);
-    }
-    await editQueue;
-    return localSaveState.value !== "error" && editFailures.size === 0;
-  }
-  async function enqueueEdit(
-    input: ResumeDraftEditInput,
-    refreshView: boolean,
-  ): Promise<void> {
-    const key = editKey(input);
-    editQueue = editQueue.then(async () => {
-      localSaveState.value = "saving";
-      error.value = undefined;
-      try {
-        const saved = await desktopApi.resumeDrafts.edit(input);
-        editFailures.delete(key);
-        if (refreshView) {
-          activeDraft.value = saved;
-          await loadDrafts();
-        }
-        localSaveState.value = editFailures.size ? "error" : "saved";
-      } catch (cause: unknown) {
-        error.value = errorMessage(cause);
-        editFailures.set(key, error.value);
-        localSaveState.value = "error";
-      }
-    });
-    await editQueue;
-  }
   async function restore(input: ResumeDraftRestoreInput): Promise<void> {
     busy.value = true;
     error.value = undefined;
     try {
-      activeDraft.value = await desktopApi.resumeDrafts.restore(input);
-      localSaveState.value = "saved";
+      showLoaded(await desktopApi.resumeDrafts.restore(input));
       await loadDrafts();
     } catch (cause: unknown) {
       error.value = errorMessage(cause);
@@ -134,8 +80,7 @@ export function useResumeWorkspace() {
     busy.value = true;
     error.value = undefined;
     try {
-      activeDraft.value = await desktopApi.resumeDrafts[decision](draft.artifactId);
-      localSaveState.value = "saved";
+      showLoaded(await desktopApi.resumeDrafts[decision](draft.artifactId));
       await loadDrafts();
     } catch (cause: unknown) {
       error.value = errorMessage(cause);
@@ -195,10 +140,7 @@ export function useResumeWorkspace() {
 
   function clear(): void {
     lineSpacing.clear();
-    pendingEdits.clear();
-    autosaveTimers.forEach(clearTimeout);
-    autosaveTimers.clear();
-    editFailures.clear();
+    edits.reset();
     drafts.value = [];
     activeDraft.value = undefined;
     error.value = undefined;
@@ -207,6 +149,12 @@ export function useResumeWorkspace() {
     savingToLibrary.value = false;
     saveMessage.value = "";
     localSaveState.value = "idle";
+  }
+  /** The host's copy is on screen now: earlier refused edits of it are gone. */
+  function showLoaded(draft: ResumeDraftDetail): void {
+    activeDraft.value = draft;
+    edits.forgetFailures(draft.artifactId);
+    localSaveState.value = "saved";
   }
   function markLocalSaveFailed(message: string): void { error.value = message; localSaveState.value = "error"; }
   function markLocalSaving(replacePreview = false): void {
@@ -228,8 +176,8 @@ export function useResumeWorkspace() {
     loadDrafts,
     openDraft,
     refreshActive,
-    edit,
-    autosave,
+    edit: edits.edit,
+    autosave: edits.autosave,
     flushPendingEdits,
     restore,
     resolvePending,
@@ -239,11 +187,5 @@ export function useResumeWorkspace() {
     markLocalSaveFailed,
     markLocalSaving,
   };
-}
-function editKey(input: ResumeDraftEditInput): string {
-  const targetId = input.target.type === "bullet"
-    ? input.target.bulletId
-    : input.target.itemId;
-  return `${input.artifactId}:${input.target.type}:${targetId}`;
 }
 function errorMessage(error: unknown): string { return desktopErrorMessage(error); }

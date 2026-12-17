@@ -1,6 +1,7 @@
 import { wrapInternalPrompt } from "../agent/internal-prompt.js";
 import type { AgentHarnessServices } from "./agent-harness-services.js";
-import type { AgentTaskV1 } from "./task-types.js";
+import { agentTaskGrantContext, assertAgentTaskResumeContext } from "./agent-task-run-context.js";
+import type { AgentTaskStatus, AgentTaskV1 } from "./task-types.js";
 
 export interface AgentTaskPromptRuntime {
   prompt(conversationId: string, content: string): Promise<void>;
@@ -9,9 +10,16 @@ export interface AgentTaskPromptRuntime {
   cleanupTask?(taskId: string): Promise<void>;
 }
 /** Refusals the desktop runtime raises before a prompt begins, so the run never started. */
-const RUNTIME_BUSY = /另一个对话正在回复|正在处理上一条消息|Agent 运行期间不能切换工具/u;
+const RUNTIME_BUSY = /另一个对话正在回复|正在处理上一条消息|Agent 运行期间不能切换工具|运行时正在退出/u;
+/**
+ * 启动 starts only a queued task and a scheduler wake only a waiting one; 继续 also
+ * picks up a queued task (with its pending events). `running` is never startable.
+ */
+const RESUMABLE: readonly AgentTaskStatus[] = ["queued", "waiting", "paused"];
 
 export class AgentTaskRunner {
+  #interrupted = false;
+
   public constructor(
     private readonly services: AgentHarnessServices,
     private readonly runtime: AgentTaskPromptRuntime,
@@ -41,10 +49,23 @@ export class AgentTaskRunner {
     }
     return tasks;
   }
-  public async start(taskId: string): Promise<AgentTaskV1> {
+  /** Starts a queued task: the user's 启动 or the scheduler's auto-start of a loop. */
+  public start(taskId: string): Promise<AgentTaskV1> {
+    return this.#start(taskId, ["queued"]);
+  }
+
+  /**
+   * Host teardown (logout, account switch, window close) is about to cancel the
+   * runtime: a run it cuts short is parked as paused, never failed.
+   */
+  public interrupt(): void { this.#interrupted = true; }
+
+  async #start(taskId: string, allowed: readonly AgentTaskStatus[]): Promise<AgentTaskV1> {
     const task = await this.services.tasks.get(taskId);
-    const grantContext = await this.#grantContext(task.id);
-    const run = await this.services.tasks.startRun({ taskId, wakeCause: "user" });
+    const grantContext = await agentTaskGrantContext(this.services, task.id);
+    const run = await this.services.tasks.startRun({
+      taskId, wakeCause: "user", expectStatuses: expectedStatus(task, allowed),
+    });
     this.services.stages.start({
       ownerId: task.ownerId, taskId: task.id, runId: run.id,
       grantHash: grantContext.grantHash,
@@ -62,14 +83,17 @@ export class AgentTaskRunner {
   public async resumeFromEvents(
     taskId: string,
     wakeCause: "user" | "environment_event" = "environment_event",
+    allowed: readonly AgentTaskStatus[] = ["waiting"],
   ): Promise<AgentTaskV1> {
     const task = await this.services.tasks.get(taskId);
-    const grantContext = await this.#grantContext(task.id);
-    await this.#assertResumeContext(task, grantContext.grantHash);
+    const grantContext = await agentTaskGrantContext(this.services, task.id);
+    await assertAgentTaskResumeContext(this.services, task, grantContext.grantHash);
     const events = await this.services.events.pending(taskId);
-    for (const event of events) await this.services.events.markDelivered(event.id);
-    const wakeEventIds = events.map((event) => event.id);
-    const run = await this.services.tasks.startRun({ taskId, wakeCause, wakeEventIds });
+    // The same update that opens the run marks these delivered; a refusal keeps them pending.
+    const run = await this.services.tasks.startRun({
+      taskId, wakeCause, wakeEventIds: events.map((event) => event.id),
+      expectStatuses: expectedStatus(task, allowed),
+    });
     this.services.stages.start({
       ownerId: task.ownerId, taskId: task.id, runId: run.id,
       grantHash: grantContext.grantHash,
@@ -121,12 +145,12 @@ export class AgentTaskRunner {
 
   public async resume(taskId: string): Promise<AgentTaskV1> {
     const task = await this.services.tasks.get(taskId);
-    const grant = await this.#grantContext(taskId);
-    await this.#assertResumeContext(task, grant.grantHash);
+    const grant = await agentTaskGrantContext(this.services, taskId);
+    await assertAgentTaskResumeContext(this.services, task, grant.grantHash);
     const events = await this.services.events.pending(taskId);
     return events.length > 0
-      ? this.resumeFromEvents(taskId, "user")
-      : this.start(taskId);
+      ? this.resumeFromEvents(taskId, "user", RESUMABLE)
+      : this.#start(taskId, RESUMABLE);
   }
 
   public async revoke(
@@ -146,23 +170,21 @@ export class AgentTaskRunner {
   async #run(task: AgentTaskV1, runId: string, prompt: string): Promise<AgentTaskV1> {
     try {
       await this.runtime.prompt(task.conversationId, prompt);
-      const current = await this.services.tasks.get(task.id);
-      if (current.status === "running") {
-        const failed = await this.services.tasks.setHostStatus(task.id, "failed");
-        this.services.stages.clear(runId);
-        this.services.runtimeProjection.clearTask(task.id, runId);
-        await this.services.ledger.reconcileInvalidatedRun(
-          task.id, runId, "task_failed_before_receipt",
-        );
-        this.runtime.revokeBrowserAccess("task_failed");
-        await this.changed(failed);
-        return failed;
-      }
+      let current = await this.services.tasks.get(task.id);
       this.services.stages.clear(runId);
       this.services.runtimeProjection.clearTask(task.id, runId);
+      const superseded = current.activeRunId !== null && current.activeRunId !== runId;
+      if (!superseded && current.status === "running") {
+        // Ended without a lifecycle tool; host teardown parks it instead of failing it.
+        current = await this.services.tasks.setHostStatus(
+          task.id, this.#interrupted ? "paused" : "failed",
+        );
+      }
       await this.services.ledger.reconcileInvalidatedRun(
         task.id, runId, `task_${current.status}_before_receipt`,
       );
+      // A later run already owns the task and the browser access: leave both alone.
+      if (superseded) return current;
       this.runtime.revokeBrowserAccess(`task_${current.status}`);
       await this.changed(current);
       return current;
@@ -183,13 +205,14 @@ export class AgentTaskRunner {
         await released.then((next) => this.changed(next)).catch(() => undefined);
         throw error;
       }
-      this.runtime.revokeBrowserAccess("task_failed");
+      const status = this.#interrupted ? "paused" : "failed";
+      this.runtime.revokeBrowserAccess(`task_${status}`);
       try {
-        const failed = await this.services.tasks.setHostStatus(task.id, "failed");
+        const next = await this.services.tasks.setHostStatus(task.id, status);
         await this.services.ledger.reconcileInvalidatedRun(
-          task.id, runId, "task_failed_before_receipt",
+          task.id, runId, `task_${status}_before_receipt`,
         );
-        await this.changed(failed);
+        await this.changed(next);
       } catch { /* Preserve the original runtime error. */ }
       throw error;
     }
@@ -207,44 +230,12 @@ export class AgentTaskRunner {
       ? this.services.ledger.reconcileInvalidatedRun(task.id, task.activeRunId, errorCode)
       : Promise.resolve();
   }
-  async #grantContext(taskId: string) {
-    const active = await this.services.grants.getActive(taskId);
-    if (!active.grant || active.revocation) throw new Error("AgentTask grant 不可用");
-    return {
-      grantHash: active.grant.contentHash,
-      allowedDomains: active.grant.allowedDomains,
-      allowedActions: active.grant.allowedActions,
-      jobCriteria: active.grant.jobCriteria,
-      assetPolicy: active.grant.assetPolicy,
-      connectorPolicy: active.grant.connectorPolicy ?? {},
-      expiresAt: active.grant.expiresAt,
-    };
-  }
+}
 
-  async #assertResumeContext(
-    task: AgentTaskV1,
-    grantHash: string,
-  ): Promise<void> {
-    const checkpoint = await this.services.tasks.latestCheckpoint(task.id);
-    if (!checkpoint) return;
-    if (checkpoint.grantHash !== grantHash) {
-      throw new Error("AgentTask 授权已变化，请重新确认后再恢复");
-    }
-    const current = await this.services.profilePreferenceContext?.();
-    if (current?.profileLocalVersion !== undefined && checkpoint.profileLocalVersion === undefined) {
-      throw new Error("Profile 已变化（本机投影缺少版本），请重新读取并准备 AgentTask");
-    }
-    if (checkpoint.profileVersion !== undefined &&
-        checkpoint.profileVersion !== (current?.profileVersion ?? null)) {
-      throw new Error("Profile 已变化，请重新读取并准备 AgentTask");
-    }
-    if (checkpoint.profileLocalVersion !== undefined &&
-        checkpoint.profileLocalVersion !== (current?.profileLocalVersion ?? null)) {
-      throw new Error("Profile 已变化（本机投影），请重新读取并准备 AgentTask");
-    }
-    if (checkpoint.preferenceResolutionHash !== undefined &&
-        checkpoint.preferenceResolutionHash !== (current?.resolutionHash ?? null)) {
-      throw new Error("Preference 解析已变化，请重新读取并准备 AgentTask");
-    }
-  }
+/** Only the status the caller saw, and only if it may act on it; anything else is refused. */
+function expectedStatus(
+  task: AgentTaskV1,
+  allowed: readonly AgentTaskStatus[],
+): AgentTaskStatus[] {
+  return allowed.includes(task.status) ? [task.status] : [];
 }

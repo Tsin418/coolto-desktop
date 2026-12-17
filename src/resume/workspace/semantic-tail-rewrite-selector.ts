@@ -28,18 +28,18 @@ export function selectSemanticTailCandidates(
     byBullet.set(candidate.bulletId, values);
   }
   const selected = [...byBullet.values()].flatMap((values) =>
-    [...values].sort(compareCandidate).slice(0, 1)
+    [...values].sort(compareSemanticTailCandidates).slice(0, 1)
   );
   const reduced = selected.filter((candidate) =>
     candidate.lineCount < candidate.currentLineCount
   );
   if (reduced.length > 1) {
-    const keep = [...reduced].sort(compareCandidate)[0];
+    const keep = [...reduced].sort(compareSemanticTailCandidates)[0];
     for (const candidate of reduced) {
       if (candidate === keep) continue;
       const replacement = byBullet.get(candidate.bulletId)?.filter((item) =>
         item.lineCount === item.currentLineCount
-      ).sort(compareCandidate)[0];
+      ).sort(compareSemanticTailCandidates)[0];
       const index = selected.indexOf(candidate);
       if (replacement) selected[index] = replacement;
       else selected.splice(index, 1);
@@ -67,7 +67,8 @@ function layoutRejection(
   return undefined;
 }
 
-function compareCandidate(
+/** Best first: fewest line changes, tail nearest the ideal, smallest edit. */
+export function compareSemanticTailCandidates(
   left: MeasuredSemanticTailCandidate,
   right: MeasuredSemanticTailCandidate,
 ): number {

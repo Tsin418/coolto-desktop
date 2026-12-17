@@ -1,24 +1,25 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomUUID } from "node:crypto";
-import {
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import type {
   LocalResumeDraft,
   ResumeDraftCodec,
 } from "../../../resume/draft/types.js";
+import { assertNoAmbiguousLegacyDirectory } from "../../../privacy/local-scope.js";
 import {
-  assertNoAmbiguousLegacyDirectory,
-  requireScopedEnvelopeDigest,
-} from "../../../privacy/local-scope.js";
+  codecAvailable,
+  decodeDraftRecord,
+  DraftScopeMismatchError,
+  encodeDraftRecord,
+  reportUnreadableDraft,
+} from "./draft-file-record.js";
+import {
+  isMissingFileError,
+  unlinkDraftFile,
+  writeDraftFileAtomically,
+} from "./draft-file-io.js";
+import { assertDraftWritable, type DraftSaveOptions } from "./draft-write-guard.js";
 
 interface ArtifactOperationContext {
   repositoryKey: string;
@@ -28,6 +29,8 @@ interface ArtifactOperationContext {
 }
 const operationContext = new AsyncLocalStorage<ArtifactOperationContext>();
 const pendingWrites = new Map<string, Promise<void>>();
+/** Drafts deleted in this process: a write still holding an old copy must not recreate them. */
+const deletedDrafts = new Set<string>();
 export class ResumeDraftFileRepository {
   public constructor(
     private readonly ownerId: string,
@@ -43,7 +46,7 @@ export class ResumeDraftFileRepository {
     const records = await Promise.all(
       filenames
         .filter((filename) => filename.endsWith(".coolto-resume"))
-        .map((filename) => this.read(join(this.directory, filename))),
+        .map((filename) => this.readListed(join(this.directory, filename))),
     );
     return records
       .filter((draft): draft is LocalResumeDraft => draft !== undefined)
@@ -57,42 +60,38 @@ export class ResumeDraftFileRepository {
     return draft;
   }
 
+  /** Waits for in-flight operations on the draft, so none of them can write it back. */
   public async delete(artifactId: string): Promise<void> {
     assertArtifactId(artifactId);
-    try {
-      await unlink(this.pathFor(artifactId));
-    } catch (error: unknown) {
-      if (!isMissingFileError(error)) throw error;
-    }
+    const key = this.writeKey(artifactId);
+    await this.withArtifactOperationLock(artifactId, () =>
+      withWriteLock(key, async () => {
+        await unlinkDraftFile(this.pathFor(artifactId));
+        deletedDrafts.add(key);
+      }),
+    );
   }
 
   public async clearAll(): Promise<void> {
     await rm(this.directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
-  public async save(draft: LocalResumeDraft): Promise<void> {
+  public async save(
+    draft: LocalResumeDraft,
+    options: DraftSaveOptions = {},
+  ): Promise<void> {
     assertArtifactId(draft.artifactId);
     if (draft.ownerId !== this.ownerId) {
       throw new Error("拒绝保存其他用户的本地简历草稿");
     }
     const destination = this.pathFor(draft.artifactId);
     await this.ensureDirectory();
-    await withWriteLock(`${this.directory}\0${draft.artifactId}`, async () => {
-      const current = await this.read(destination);
-      if (
-        current &&
-        current.workspace.revision > draft.workspace.revision &&
-        !isPendingChangeRollback(current, draft)
-      ) {
-        throw new Error("拒绝覆盖较新的本地简历草稿");
-      }
-      const temporary = `${destination}.${randomUUID()}.tmp`;
-      const value = this.scopeDigest
-        ? { scopeDigest: this.scopeDigest, ownerId: this.ownerId, value: draft }
-        : draft;
-      const encoded = this.codec.encode(JSON.stringify(value));
-      await writeFile(temporary, encoded, { mode: 0o600 });
-      await retryRename(temporary, destination);
+    const key = this.writeKey(draft.artifactId);
+    await withWriteLock(key, async () => {
+      if (deletedDrafts.has(key)) throw new Error("本地简历草稿已删除");
+      assertDraftWritable(await this.read(destination), draft, options);
+      const encoded = encodeDraftRecord(draft, this.codec, this.scope());
+      await writeDraftFileAtomically(destination, encoded);
     });
   }
   public async withArtifactOperationLock<T>(
@@ -146,21 +145,37 @@ export class ResumeDraftFileRepository {
     return join(this.directory, `${artifactId}.coolto-resume`);
   }
 
+  private writeKey(artifactId: string): string {
+    return `${this.directory}\0${artifactId}`;
+  }
+
+  private scope() {
+    return { ownerId: this.ownerId, scopeDigest: this.scopeDigest };
+  }
+
   private async read(path: string): Promise<LocalResumeDraft | undefined> {
+    let bytes: Uint8Array;
     try {
-      const decoded = this.codec.decode(await readFile(path));
-      const parsed = JSON.parse(decoded) as unknown;
-      const value = this.scopeDigest
-        ? requireScopedEnvelopeDigest<LocalResumeDraft>(parsed, this.scopeDigest, this.ownerId)
-        : parsed;
-      if (!isLocalResumeDraft(value) || value.ownerId !== this.ownerId) {
-        if (this.scopeDigest) throw new Error("本地简历草稿来源与当前 API 账号不匹配");
-        return undefined;
-      }
-      return structuredClone(value);
+      bytes = await readFile(path);
     } catch (error: unknown) {
       if (isMissingFileError(error)) return undefined;
       throw error;
+    }
+    return decodeDraftRecord(bytes, this.codec, this.scope());
+  }
+
+  /**
+   * One zero-length, truncated, undecryptable or newer-format file must not hide every
+   * other draft: it is skipped (and left on disk) with a metadata-only diagnostic. A file
+   * from another API scope, or a key store that is down, still fails the whole list.
+   */
+  private async readListed(path: string): Promise<LocalResumeDraft | undefined> {
+    try {
+      return await this.read(path);
+    } catch (error: unknown) {
+      if (error instanceof DraftScopeMismatchError || !codecAvailable(this.codec)) throw error;
+      reportUnreadableDraft(path, error);
+      return undefined;
     }
   }
 }
@@ -177,67 +192,8 @@ async function withWriteLock<T>(
     if (pendingWrites.get(key) === marker) pendingWrites.delete(key);
   });
 }
-function isPendingChangeRollback(
-  current: LocalResumeDraft,
-  incoming: LocalResumeDraft,
-): boolean {
-  const pending = current.pendingChange;
-  if (!pending || incoming.pendingChange !== null) return false;
-  return pending.base.revision === incoming.workspace.revision &&
-    JSON.stringify(pending.base.structure) ===
-      JSON.stringify(incoming.workspace.structure) &&
-    JSON.stringify(pending.base.bindings) ===
-      JSON.stringify(incoming.workspace.bindings);
-}
 function assertArtifactId(value: string): void {
   if (!/^[0-9a-f-]{36}$/iu.test(value)) {
     throw new Error("无效的本地简历 ID");
   }
-}
-
-function isLocalResumeDraft(value: unknown): value is LocalResumeDraft {
-  if (!value || typeof value !== "object") return false;
-  const draft = value as Partial<LocalResumeDraft>;
-  return (
-    draft.schemaVersion === "local-resume-draft-v1" &&
-    typeof draft.artifactId === "string" &&
-    typeof draft.ownerId === "string" &&
-    Array.isArray(draft.conversationIds) &&
-    typeof draft.title === "string" &&
-    typeof draft.createdAt === "string" &&
-    typeof draft.updatedAt === "string" &&
-    Boolean(draft.workspace) &&
-    Array.isArray(draft.checkpoints) &&
-    "pendingChange" in draft &&
-    "cloudLink" in draft
-  );
-}
-
-function isMissingFileError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    (error as NodeJS.ErrnoException).code === "ENOENT"
-  );
-}
-
-const RENAME_RETRY_ATTEMPTS = 5;
-
-async function retryRename(from: string, to: string): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await rename(from, to);
-      return;
-    } catch (error: unknown) {
-      if (attempt >= RENAME_RETRY_ATTEMPTS || !isRetryableRenameError(error)) {
-        throw error;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 80 * attempt));
-    }
-  }
-}
-
-function isRetryableRenameError(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException).code;
-  return code === "EPERM" || code === "EBUSY" || code === "EACCES";
 }

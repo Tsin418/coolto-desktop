@@ -5,6 +5,7 @@ import {
 import { computed, shallowRef } from "vue";
 
 import type { AgentTaskDetailView } from "@desktop/types";
+import { translate, translateFormat } from "../i18n/locale";
 import { actionStatusLabel, taskStatusLabel, waitingReasonLabel } from "./agent-task-labels";
 import AgentTaskArtifactDetail from "./AgentTaskArtifactDetail.vue";
 
@@ -38,27 +39,28 @@ const visibleLeads = computed(() => props.detail.leads.slice(0, 12));
 const loop = computed(() => props.detail.grant?.loop ?? null);
 const loopDescription = computed(() => {
   if (loop.value?.kind === "resume_job_apply") {
-    return `${loop.value.resumeTitle} · ${loop.value.sources.join("、") || "岗位源未命名"}`;
+    return `${loop.value.resumeTitle} · ${loop.value.sources.join("、") || translate("岗位源未命名")}`;
   }
   if (loop.value?.kind === "mail_app_schedule") {
-    const directions = loop.value.directions.map((item) => item === "sent" ? "发件" : "收件");
+    const directions = loop.value.directions.map((item) => translate(item === "sent" ? "发件" : "收件"));
     const sources = [
       ...(loop.value.browserWebmail ? ["Browser Webmail"] : []),
-      ...(loop.value.connections ? [`${loop.value.connections} 个直连邮箱`] : []),
+      ...(loop.value.connections ? [translateFormat("{count} 个直连邮箱", { count: loop.value.connections })] : []),
     ];
-    return `${directions.join("、")} · 每 ${loop.value.pollIntervalMinutes} 分钟 · ${sources.join("、")}`;
+    const every = translateFormat("每 {minutes} 分钟", { minutes: loop.value.pollIntervalMinutes });
+    return `${directions.join("、")} · ${every} · ${sources.join("、")}`;
   }
   if (loop.value?.kind === "application_follow_up") {
-    return `每 ${loop.value.checkIntervalHours} 小时检查 · 当前投递`;
+    return translateFormat("每 {hours} 小时检查 · 当前投递", { hours: loop.value.checkIntervalHours });
   }
   if (loop.value?.kind === "interview_briefing") {
-    return `提前 ${loop.value.wakeBeforeMinutes} 分钟 · 当前面试`;
+    return translateFormat("提前 {minutes} 分钟 · 当前面试", { minutes: loop.value.wakeBeforeMinutes });
   }
   if (loop.value?.kind === "application_strategy") {
-    return `每 ${loop.value.reviewIntervalDays} 天复盘 · 全部投递`;
+    return translateFormat("每 {days} 天复盘 · 全部投递", { days: loop.value.reviewIntervalDays });
   }
   if (loop.value?.kind === "risk_deadline_watch") {
-    return `收件监控 · 每 ${loop.value.pollIntervalMinutes} 分钟`;
+    return translateFormat("收件监控 · 每 {minutes} 分钟", { minutes: loop.value.pollIntervalMinutes });
   }
   return "";
 });

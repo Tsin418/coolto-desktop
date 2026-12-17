@@ -91,12 +91,12 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
       const context = this.activeTab.resolve();
       return this.#accessState.check(context.tabId, context.origin);
     } catch (error) {
-      return {
-        ok: false,
-        message:
-          error instanceof Error ? error.message : "浏览器未打开或无活跃标签",
-      };
+      return { ok: false, message: error instanceof Error ? error.message : "浏览器未打开或无活跃标签" };
     }
+  }
+  public activeWriteTarget(): { tabId: string; origin: string | null } | null {
+    try { const { tabId, origin } = this.activeTab.resolve(); return { tabId, origin }; }
+    catch { return null; }
   }
   public async tagElements(preferredText?: string): Promise<FormElementSummary[]> {
     const ctx = this.#requireGranted();

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { AgentHarnessServices } from "../agent-task/agent-harness-services.js";
 import type {
   ApplicationListOptions,
@@ -26,7 +28,9 @@ export interface ApplicationCandidate {
 
 interface IssuedCandidate {
   applicationId: string;
-  entityVersion: number;
+  // entityVersion only moves on a server ack; with sync off a local edit leaves it
+  // unchanged, so the whole record as issued is what reveals a local change.
+  record: ApplicationRecord;
 }
 
 export class InboxApplicationCandidateReader {
@@ -77,7 +81,7 @@ export class InboxApplicationCandidateReader {
     const issued = this.#issuedByEvent.get(eventId)?.get(reference);
     if (!issued) throw new Error("Application 引用必须来自当前邮件的候选读取");
     const current = await this.applications.getApplication(issued.applicationId);
-    if (current.entityVersion !== issued.entityVersion || !isEligible(current)) {
+    if (!isDeepStrictEqual(current, issued.record) || !isEligible(current)) {
       throw new Error("Application 候选已变化，请重新读取后再关联");
     }
     return current.id;
@@ -115,7 +119,7 @@ export class InboxApplicationCandidateReader {
     }
     issued.set(reference, {
       applicationId: value.id,
-      entityVersion: value.entityVersion,
+      record: structuredClone(value),
     });
     return projectCandidate(reference, value);
   }

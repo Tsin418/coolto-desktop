@@ -14,9 +14,9 @@ export function createResumeSaveApprovalDraft(
     actionType: RESUME_SAVE_ACTION_TYPE,
     scopeKey: `resume-save:${payload.candidateId}`,
     risk: "write",
-    title: payload.mode === "new_resume" ? "保存新简历" : "覆盖云端简历",
+    title: payload.mode === "new_resume" ? "保存新简历" : "覆盖本机简历",
     description:
-      "接受后服务端将原子复验来源和 Chromium 布局；全部通过才写入唯一的云端简历文档。",
+      "来源与 Chromium 布局已在本机通过质量门；接受后写入本机简历库中唯一的简历文档（开源版不连接 Coolto 云）。",
     preview: {
       summary: [
         { label: "简历标题", value: payload.title },
@@ -28,14 +28,14 @@ export function createResumeSaveApprovalDraft(
       ],
       items: [
         {
-          title: "将影响的云端固定资产",
+          title: "将影响的本机简历库",
           description:
             payload.mode === "new_resume"
               ? "创建 1 份 Resume"
               : `原子替换 Resume ${payload.resumeId} 的当前内容`,
         },
       ],
-      warnings: ["云端 contentHash 在审批期间变化时，保存会失败并要求重新确认。"],
+      warnings: ["本机 contentHash 在审批期间变化时，保存会失败并要求重新确认。"],
     },
   };
 }

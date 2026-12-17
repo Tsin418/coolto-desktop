@@ -21,7 +21,7 @@ const title = computed(() => {
 });
 
 const detail = computed(() => {
-  if (props.status === "pending") return "已保存到本机，等待写入云端";
+  if (props.status === "pending") return "已保存到本机，修改已记入本地同步队列";
   if (props.status === "conflict") return "本机与服务端不一致，可重新保存或";
   return "上次提交未成功，可重新保存或";
 });

@@ -18,17 +18,22 @@ export function useApplicationTrackerDetail() {
   const error = ref<string>();
   const proposal = ref<TrackerChildProposal>();
   let applicationId: string | undefined;
+  let loadVersion = 0;
 
   async function load(id: string): Promise<void> {
+    const version = ++loadVersion;
+    // Another application's children must never stay listed (and editable) under this one.
+    if (id !== applicationId) detail.value = emptyDetail();
     applicationId = id;
     loading.value = true;
     error.value = undefined;
     try {
-      detail.value = await desktopApi.tracker.detail(id);
+      const value = await desktopApi.tracker.detail(id);
+      if (version === loadVersion) detail.value = value;
     } catch (cause) {
-      error.value = translate(messageOf(cause, "读取投递日程失败"));
+      if (version === loadVersion) error.value = translate(messageOf(cause, "读取投递日程失败"));
     } finally {
-      loading.value = false;
+      if (version === loadVersion) loading.value = false;
     }
   }
 

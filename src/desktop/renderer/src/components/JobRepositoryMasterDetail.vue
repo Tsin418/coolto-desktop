@@ -107,6 +107,7 @@ function trackResume(resume: JobRepositoryResume): void {
         />
         <DeliveryResumeFileDetail
           v-else-if="view === 'resumes' && selectedDelivery"
+          :key="selectedDelivery.id"
           :file="selectedDelivery"
           :busy="deliveryBusy"
           @back="emit('back')"

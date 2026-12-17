@@ -8,6 +8,7 @@ import type {
 import { browserChromeHeightDip } from
   "../../../browser/browser-agent-inspector-layout.js";
 import { BrowserTab } from "./browser-tab.js";
+import { BrowserScriptPopupBudget, type BrowserPagePopup } from "./browser-popup-policy.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import type { BrowserHomeTaskSnapshot } from "./browser-home-page.js";
 
@@ -30,6 +31,7 @@ const IDLE_STATE: BrowserState = {
 export class BrowserTabManager {
   readonly #tabs: BrowserTab[] = [];
   #activeId: string | null = null;
+  readonly #scriptPopups = new BrowserScriptPopupBudget();
   #chromeHeightCss = 84;
   #rightInset = 0;
 
@@ -46,12 +48,12 @@ export class BrowserTabManager {
     private readonly openTask: () => void = () => undefined,
   ) {}
 
-  public newTab(url?: string, displayUrl?: string, hostInternal = false): BrowserTab {
+  public newTab(
+    url?: string, displayUrl?: string, hostInternal = false, background = false,
+  ): BrowserTab {
     const tab = new BrowserTab(
       () => this.onChange(),
-      (openUrl) => {
-        this.newTab(openUrl);
-      },
+      (openUrl, popup) => this.#openFromPage(openUrl, popup),
       this.presentation,
       this.shortcutRouter,
       () => this.window.isDestroyed() ? undefined : this.window,
@@ -63,8 +65,17 @@ export class BrowserTabManager {
     tab.onDestroyed(() => this.closeTab(tab.id));
     this.window.contentView.addChildView(tab.view);
     tab.loadUrl(url, hostInternal ? "host-internal" : "external");
-    this.select(tab.id);
+    if (background && this.activeTab()) {
+      this.#applyVisibility();
+      this.onChange();
+    } else this.select(tab.id);
     return tab;
+  }
+
+  /** 页面发起的新标签：有新鲜用户手势才前台打开；纯脚本弹窗进后台且受窗口级配额限制。 */
+  #openFromPage(url: string, popup?: BrowserPagePopup): void {
+    if (!popup || popup.gesture) this.newTab(url);
+    else if (this.#scriptPopups.tryTake()) this.newTab(url, undefined, false, true);
   }
 
   public closeTab(tabId: string): void {

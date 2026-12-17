@@ -16,6 +16,7 @@ import {
   isBrowserHomeUrl,
   type BrowserHomeTaskSnapshot,
 } from "./browser-home-page.js";
+import type { BrowserPagePopup } from "./browser-popup-policy.js";
 import { getBrowserSession } from "./browser-session.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import { BrowserTabControls } from "./browser-tab-controls.js";
@@ -50,7 +51,7 @@ export class BrowserTab {
 
   public constructor(
     private readonly onChange: () => void,
-    onOpenUrl: (url: string) => void,
+    onOpenUrl: (url: string, popup?: BrowserPagePopup) => void,
     private readonly presentation: BrowserTabPresentationContext,
     shortcutRouter: BrowserShortcutRouter,
     window: () => BrowserWindow | undefined,

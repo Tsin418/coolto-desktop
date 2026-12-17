@@ -1,0 +1,135 @@
+import type { Ref } from "vue";
+
+import type {
+  ConversationDetail,
+  DesktopApprovalDecision,
+  DesktopApprovalRequest,
+  JdChatReference,
+  MessageAttachment,
+  ResumeChatReference,
+} from "@desktop/types";
+import { desktopApi } from "../lib/desktop-api";
+import type { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
+import { plainJdChatReference, plainResumeChatReference } from
+  "./chat-reference-payload";
+import { optimisticUserMessage } from "./chat-session-helpers";
+import { desktopErrorMessage } from "./desktop-error-message";
+import { startApprovedAgentTask } from "./start-approved-agent-task";
+import type { ToolRun } from "./tool-run-state";
+
+interface ChatRunState {
+  current: Ref<ConversationDetail | undefined>;
+  running: Ref<boolean>;
+  streamingText: Ref<string>;
+  runError: Ref<string | undefined>;
+  toolRuns: Ref<ToolRun[]>;
+  pendingApproval: Ref<DesktopApprovalRequest | undefined>;
+  approvalBusy: Ref<boolean>;
+  resumeWorkspace: ReturnType<typeof useResumeWorkspace>;
+  anchorResponseArtifacts(conversationId: string, previous: ReadonlySet<string>): void;
+  clearLiveResponse(): void;
+  refreshConversationList(): Promise<void>;
+}
+
+/**
+ * Prompt and approval IPC. `running` is cleared by run.completed before the
+ * prompt IPC settles and approvals never set it, so the user may already be on
+ * another conversation when an answer lands: answers only touch the view while
+ * their conversation is still shown, and each conversation stays "in flight"
+ * until its IPC settles.
+ */
+export function createChatRunActions(state: ChatRunState) {
+  const inFlight = new Map<string, number>();
+  const shown = (id: string) => state.current.value?.id === id;
+  // With no conversation shown (logout), the view's run state is reset too.
+  const ownsView = (id: string) => !state.current.value || shown(id);
+  function hold(id: string): void { inFlight.set(id, (inFlight.get(id) ?? 0) + 1); }
+  function settle(id: string): void {
+    const left = (inFlight.get(id) ?? 1) - 1;
+    if (left > 0) inFlight.set(id, left);
+    else inFlight.delete(id);
+  }
+
+  async function send(
+    text: string,
+    resumeReference?: ResumeChatReference,
+    jdReference?: JdChatReference,
+    attachments?: MessageAttachment[],
+  ): Promise<void> {
+    const conversation = state.current.value;
+    if (!conversation || state.running.value || inFlight.has(conversation.id)) return;
+    const conversationId = conversation.id;
+    const previousMessageIds = new Set(conversation.messages.map((message) => message.id));
+    conversation.messages.push(optimisticUserMessage(text, attachments));
+    state.running.value = true;
+    state.streamingText.value = "";
+    state.runError.value = undefined;
+    state.toolRuns.value = [];
+    state.pendingApproval.value = undefined;
+    hold(conversationId);
+    try {
+      const answer = await desktopApi.agent.prompt({
+        conversationId,
+        text,
+        ...(resumeReference ? {
+          resumeReference: plainResumeChatReference(resumeReference),
+        } : {}),
+        ...(jdReference ? { jdReference: plainJdChatReference(jdReference) } : {}),
+      });
+      if (shown(conversationId)) {
+        state.current.value = answer;
+        state.anchorResponseArtifacts(conversationId, previousMessageIds);
+        state.clearLiveResponse();
+      }
+      await state.refreshConversationList();
+      if (shown(conversationId)) await state.resumeWorkspace.refreshActive();
+    } catch (error: unknown) {
+      if (shown(conversationId)) state.runError.value = desktopErrorMessage(error);
+    } finally {
+      settle(conversationId);
+      if (ownsView(conversationId)) state.running.value = false;
+    }
+  }
+
+  async function resolveApproval(decision: DesktopApprovalDecision): Promise<void> {
+    const conversation = state.current.value;
+    const approval = state.pendingApproval.value;
+    if (!conversation || !approval) return;
+    const conversationId = conversation.id;
+    const previousMessageIds = new Set(conversation.messages.map((message) => message.id));
+    state.approvalBusy.value = true;
+    hold(conversationId);
+    try {
+      const answer = await desktopApi.agent.resolveApproval({
+        conversationId,
+        requestId: approval.id,
+        decision: JSON.parse(JSON.stringify(decision)),
+      });
+      if (shown(conversationId)) {
+        state.current.value = answer;
+        state.anchorResponseArtifacts(conversationId, previousMessageIds);
+        state.clearLiveResponse();
+      }
+      await state.refreshConversationList();
+      if (decision.type === "accept" && approval.actionType === "agent_task.provision") {
+        const started = await startApprovedAgentTask(desktopApi, conversationId);
+        if (shown(conversationId)) {
+          state.current.value = started;
+          state.clearLiveResponse();
+        }
+      }
+    } catch (error: unknown) {
+      if (shown(conversationId)) state.runError.value = desktopErrorMessage(error);
+    } finally {
+      settle(conversationId);
+      if (ownsView(conversationId)) state.approvalBusy.value = false;
+    }
+  }
+
+  return {
+    send,
+    resolveApproval,
+    /** True while a prompt or approval IPC for the conversation has not settled. */
+    inFlight: (conversationId: string) => inFlight.has(conversationId),
+  };
+}

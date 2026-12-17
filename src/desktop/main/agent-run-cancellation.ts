@@ -1,0 +1,33 @@
+import { AgentRunCancelledError } from "../../agent/agent-run-signal.js";
+
+/**
+ * Per-run Stop tokens, opened when a prompt IPC call arrives. A Stop pressed
+ * while that run is still preparing (context load, profile refresh, compaction,
+ * draft load) aborts its token, so the cancel cannot be lost before the model
+ * starts. Quiesce waits until every opened run has settled.
+ */
+export class AgentRunCancellation {
+  readonly #open = new Set<AbortController>();
+  readonly #idleWaiters: Array<() => void> = [];
+
+  public open(): AbortController {
+    const run = new AbortController();
+    this.#open.add(run);
+    return run;
+  }
+
+  public close(run: AbortController): void {
+    this.#open.delete(run);
+    if (this.#open.size > 0) return;
+    for (const resolve of this.#idleWaiters.splice(0)) resolve();
+  }
+
+  public cancelAll(): void {
+    for (const run of this.#open) run.abort(new AgentRunCancelledError());
+  }
+
+  public waitForIdle(): Promise<void> {
+    if (this.#open.size === 0) return Promise.resolve();
+    return new Promise((resolve) => this.#idleWaiters.push(resolve));
+  }
+}

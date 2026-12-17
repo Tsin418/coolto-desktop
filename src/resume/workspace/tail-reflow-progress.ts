@@ -7,6 +7,7 @@ import {
 } from "./tail-repair-state.js";
 import { appendBounded, migrateTailProgress } from
   "./tail-repair-progress-helpers.js";
+import { tailGrowthFingerprint } from "./tail-repair-fingerprint.js";
 
 const MAX_REFLOW_HISTORY = 12;
 
@@ -38,6 +39,43 @@ export function updateTailReflowProgress(
       continue;
     }
     byBulletId[bulletId] = nextProgress(prior, outcome);
+  }
+  return {
+    byBulletId,
+    stalled: failedBulletIds.size > 0 && [...failedBulletIds].every(
+      (bulletId) => isTailRepairExhausted(byBulletId[bulletId]),
+    ),
+  };
+}
+
+/**
+ * A rewrite the processor selected but the formal write then rejected was
+ * never applied: count the attempt and fingerprint it like any rejected
+ * reflow, so the identical batch cannot loop until the turn limit.
+ */
+export function rejectLostTailReflows(
+  progress: TailRepairProgressState,
+  lost: ReadonlyArray<{ bulletId: string; text: string }>,
+  failedBulletIds: ReadonlySet<string>,
+): TailRepairProgressState {
+  if (!lost.length) return progress;
+  const byBulletId = { ...progress.byBulletId };
+  for (const { bulletId, text } of lost) {
+    const prior = byBulletId[bulletId] ?? { consecutiveRejects: 0 };
+    byBulletId[bulletId] = {
+      ...prior,
+      mode: "reflow",
+      reflowAttempts: Math.min(MAX_TAIL_REFLOW_ATTEMPTS,
+        (prior.reflowAttempts ?? 0) + 1),
+      rejectedReflowFingerprints: appendBounded(
+        prior.rejectedReflowFingerprints,
+        tailGrowthFingerprint(text),
+        MAX_REFLOW_HISTORY,
+      ),
+      rejectedReflows: appendBounded(
+        prior.rejectedReflows, text, MAX_REFLOW_HISTORY,
+      ),
+    };
   }
   return {
     byBulletId,

@@ -4,14 +4,26 @@ import {
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { localScopeKey } from "../../../privacy/local-scope.js";
+import { browserUploadPath } from "../../../delivery-resume-files/upload-staging-path.js";
 
 import type { AgentHarnessServices } from
   "../../../agent-task/agent-harness-services.js";
 import type { BrowserPageOperator } from "../../../browser/types.js";
 import { resumePdfFilename } from "../../../resume/export/filename.js";
+import { verifyResumePdfIntegrity } from "../../../resume/export/pdf-integrity.js";
 import type { ResumePdfCompiler } from "../../../resume/export/types.js";
+import type { ResumePdfPostflightResult } from "../../../resume/pdf-postflight.js";
 import type { ResumePublicationGateway } from "../../../resume/save/types.js";
+import type { ResumeStructure } from "../../../resume/types.js";
 import { renameAgentFile } from "./atomic-agent-file.js";
+
+export interface ManagedResumeUploadOptions {
+  /** Same check the manual PDF export runs; injectable for tests. */
+  verifyIntegrity?: (
+    pdf: Uint8Array,
+    structure: ResumeStructure,
+  ) => Promise<ResumePdfPostflightResult>;
+}
 
 interface StagedResume {
   filename: string;
@@ -24,6 +36,7 @@ interface StagedResume {
 export class ManagedResumeUploadService {
   readonly #pending = new Map<string, Promise<StagedResume>>();
   readonly #ownerDirectory: string;
+  readonly #verifyIntegrity: NonNullable<ManagedResumeUploadOptions["verifyIntegrity"]>;
 
   public constructor(
     root: string,
@@ -33,8 +46,10 @@ export class ManagedResumeUploadService {
     private readonly resumes: ResumePublicationGateway,
     private readonly compiler: ResumePdfCompiler,
     private readonly browser: BrowserPageOperator,
+    options: ManagedResumeUploadOptions = {},
   ) {
     this.#ownerDirectory = join(root, localScopeKey(apiBaseUrl, ownerKey));
+    this.#verifyIntegrity = options.verifyIntegrity ?? verifyResumePdfIntegrity;
   }
 
   public async upload(conversationId: string, fillId: string) {
@@ -67,6 +82,8 @@ export class ManagedResumeUploadService {
     const path = this.#taskDirectory(taskId);
     this.#pending.delete(taskId);
     await rm(path, { recursive: true, force: true, maxRetries: 5 });
+    // Folders staged before the short-name layout were named by the full task ID.
+    await rm(this.#ownedDirectory(taskId), { recursive: true, force: true, maxRetries: 5 });
   }
 
   public async cleanupExpired(now = Date.now()): Promise<void> {
@@ -74,10 +91,13 @@ export class ManagedResumeUploadService {
       .catch((error) => isMissing(error) ? [] : Promise.reject(error));
     for (const entry of entries) {
       if (!entry.isDirectory() || !safeTaskId(entry.name)) continue;
-      const path = this.#taskDirectory(entry.name);
+      const path = this.#ownedDirectory(entry.name);
       const info = await stat(path).catch(() => null);
       if (info && now - info.mtimeMs > 24 * 60 * 60 * 1_000) {
-        await this.cleanupTask(entry.name);
+        for (const taskId of this.#pending.keys()) {
+          if (taskDirectoryName(taskId) === entry.name) this.#pending.delete(taskId);
+        }
+        await rm(path, { recursive: true, force: true, maxRetries: 5 });
       }
     }
   }
@@ -114,15 +134,19 @@ export class ManagedResumeUploadService {
     if (!compiled.result.qualified || compiled.result.pageCount !== 1) {
       throw new Error("冻结的 Resume 当前不能生成合格单页 PDF");
     }
+    // The manual export runs the same check: a PDF with missing text never leaves the host.
+    await this.#verifyIntegrity(compiled.pdf, resume.structured).catch((cause: unknown) => {
+      throw new Error("冻结的 Resume 生成的 PDF 未通过完整性校验（文字缺失或版式不合格），已停止上传", { cause });
+    });
     const directory = this.#taskDirectory(taskId);
-    await mkdir(directory, { recursive: true, mode: 0o700 });
     const filename = resumePdfFilename(resume.title);
     const path = join(directory, filename);
+    await mkdir(directory, { recursive: true, mode: 0o700 });
     const temporary = join(directory, `.${randomUUID()}.tmp`);
     await writeFile(temporary, compiled.pdf, { mode: 0o600 });
     await renameAgentFile(temporary, path);
     return {
-      filename, path, bytes: compiled.pdf.byteLength,
+      filename, path: browserUploadPath(path), bytes: compiled.pdf.byteLength,
       sha256: createHash("sha256").update(compiled.pdf).digest("hex"),
       pageCount: compiled.result.pageCount,
     };
@@ -136,12 +160,21 @@ export class ManagedResumeUploadService {
 
   #taskDirectory(taskId: string): string {
     if (!safeTaskId(taskId)) throw new Error("AgentTask ID 无效");
-    const path = resolve(this.#ownerDirectory, taskId);
+    return this.#ownedDirectory(taskDirectoryName(taskId));
+  }
+
+  #ownedDirectory(name: string): string {
+    const path = resolve(this.#ownerDirectory, name);
     if (dirname(path) !== resolve(this.#ownerDirectory)) {
       throw new Error("AgentTask 上传目录越界");
     }
     return path;
   }
+}
+
+/** 12 hex chars instead of the 36-char task ID: keeps the PDF path under Windows MAX_PATH. */
+function taskDirectoryName(taskId: string): string {
+  return createHash("sha256").update(taskId).digest("hex").slice(0, 12);
 }
 
 function safeTaskId(value: string): boolean {

@@ -83,28 +83,72 @@ export function findUnsupportedClaims(
   });
 }
 
+/**
+ * Whether a responsibility marker stands as its own word. A hyphen joins a
+ * prefix to the marker, so "co-led" / "co-owned" are not "led" / "owned":
+ * a shared role must not verify a sole-ownership claim.
+ */
 function hasWord(text: string, word: string): boolean {
-  return new RegExp(`(^|[^a-z])${word}([^a-z]|$)`, "u").test(text);
+  return new RegExp(
+    `(?<![\\p{Script=Latin}\\d_-])${word}(?![\\p{Script=Latin}\\d_-])`,
+    "u",
+  ).test(text);
 }
 
 /**
  * Whether `term` (a technology tag in either language) appears in `text`,
  * matching across the term's language group. Chinese variants use plain
- * substring matching; English variants normalize dashes/spaces so
- * "semi-conductor" and "semiconductor" are the same word, and very short
- * English abbreviations (ai, ev) match on word boundaries only.
+ * substring matching. English variants ignore dashes/spaces so
+ * "semi-conductor" and "semiconductor" are the same word, but must not run
+ * into a neighbouring Latin letter: "excellent" is not Excel and "trust" is
+ * not Rust. Very short English abbreviations (ai, ev) match only as written.
  */
 function termInText(text: string, term: string): boolean {
   const group = TECHNOLOGY_TERM_GROUPS.find((variants) =>
     variants.includes(term),
   );
   const variants = group ?? [term];
-  const normalizedText = text.toLocaleLowerCase().replace(/[-_\s]+/g, "");
+  const lowered = text.toLocaleLowerCase();
   return variants.some((variant) => {
     const v = variant.toLocaleLowerCase();
-    if (/^[a-z]{1,2}$/.test(v)) {
-      return hasWord(text, v);
+    if (CJK_TEXT.test(v)) {
+      return lowered.replace(SEPARATORS, "").includes(v.replace(SEPARATORS, ""));
     }
-    return normalizedText.includes(v.replace(/[-_\s]+/g, ""));
+    return latinTermInText(lowered, v, !/^[a-z]{1,2}$/.test(v));
   });
+}
+
+const CJK_TEXT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const LATIN_LETTER = /\p{Script=Latin}/u;
+const SEPARATORS = /[-_\s]+/gu;
+
+function latinTermInText(
+  text: string,
+  term: string,
+  ignoreSeparators: boolean,
+): boolean {
+  const target = ignoreSeparators ? term.replace(SEPARATORS, "") : term;
+  const searchable = ignoreSeparators ? text.replace(SEPARATORS, "") : text;
+  if (!target || !searchable.includes(target)) return false;
+  // Map every kept character back to its index in `text`, so boundaries are
+  // checked against the original neighbours, not the compacted ones.
+  const positions: number[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    if (!ignoreSeparators || !/[-_\s]/u.test(text[index]!)) positions.push(index);
+  }
+  for (
+    let found = searchable.indexOf(target);
+    found >= 0;
+    found = searchable.indexOf(target, found + 1)
+  ) {
+    const before = text[positions[found]! - 1] ?? "";
+    const after = text[positions[found + target.length - 1]! + 1] ?? "";
+    if (
+      !(LATIN_LETTER.test(before) && LATIN_LETTER.test(target[0]!)) &&
+      !(LATIN_LETTER.test(after) && LATIN_LETTER.test(target.at(-1)!))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }

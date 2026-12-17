@@ -180,7 +180,7 @@ test("a canceled runtime rejection cannot overwrite pause or stop", async (t) =>
         cancel: () => undefined,
         revokeBrowserAccess: () => undefined,
       });
-      const running = runner.start(value.task.id);
+      const running = runner.resume(value.task.id);
       await started;
       const expected = await runner[transition](value.task.id);
       rejectPrompt(new Error("runtime aborted after host transition"));
@@ -198,6 +198,6 @@ test("an active run runtime failure still becomes failed and rejects", async () 
     cancel: () => undefined,
     revokeBrowserAccess: () => undefined,
   });
-  await assert.rejects(runner.start(value.task.id), /real runtime failure/u);
+  await assert.rejects(runner.resume(value.task.id), /real runtime failure/u);
   assert.equal((await value.services.tasks.get(value.task.id)).status, "failed");
 });

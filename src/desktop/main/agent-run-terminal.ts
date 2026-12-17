@@ -49,7 +49,8 @@ function terminalMessage(
   if (/insufficient[_ -]?credits|余额不足|402/iu.test(message)) {
     return "Credit 余额不足，本次任务未完成。补充额度后可以继续。";
   }
-  if (/停滞|重复|轮次|调用上限|operation limit|turn/iu.test(message)) {
+  // Whole word only: "returned" in provider errors is not a turn limit.
+  if (/停滞|重复|轮次|调用上限|operation limit|\bturns?\b/iu.test(message)) {
     return "任务因连续无有效进展而停止；最近一次有效进度已保留。";
   }
   if (/网络|network|timeout|temporar|连接/iu.test(message)) {

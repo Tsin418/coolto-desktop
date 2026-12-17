@@ -23,6 +23,8 @@ import { reconcileReuseAdaptation } from "./reuse-adaptation.js";
 import { syncEvidenceAssessment } from "./evidence-assessment.js";
 import { persistRejectedSelectedEvidence } from "./evidence-write-rejection.js";
 import { workspaceOperationReceipt } from "./agent-operation-receipt.js";
+import { pageFillTargetUsageRatio } from "./first-generation-policy.js";
+import { failedTailBulletIds, tailProgressAfterWrite } from "./tail-write-loss.js";
 export async function applyAgentResumeContent(input: {
   workspace: ResumeWorkspace;
   items: readonly AgentItemContentInput[];
@@ -152,18 +154,21 @@ export async function applyAgentResumeContent(input: {
     }
   }
   const operation = workspaceOperationReceipt(appliedItemIds, rejectedItems);
+  const tailProgress = (failedBulletIds: ReadonlySet<string>) =>
+    tailProgressAfterWrite({ source, items: input.items, operation,
+      progress: input.tailRepairProgress, failedBulletIds });
   if (!appliedItemIds.length) {
-    const workspace = input.tailRepairProgress
-      ? input.store.replace(
-          workspaceWithTailRepairProgress(source, input.tailRepairProgress),
-          source.revision,
-        )
+    const progress = tailProgress(failedTailBulletIds(source.compileResult));
+    const workspace = progress
+      ? input.store.replace(workspaceWithTailRepairProgress(source, progress), source.revision)
       : persistRejectedSelectedEvidence(input.store, source, input.items, rejectedItems);
     return { workspace, operation };
   }
   structure.sections = structure.sections.filter((section) => section.items.length > 0);
   const compileResult = await input.compiler.compile(structure);
-  bulletLinePlans = lockMeasuredBulletLines(bulletLinePlans, compileResult);
+  bulletLinePlans = lockMeasuredBulletLines(
+    bulletLinePlans, compileResult, pageFillTargetUsageRatio(source),
+  );
   const augmentedFragments = reconcileAugmentedFragments(
     source,
     structure,
@@ -213,16 +218,9 @@ export async function applyAgentResumeContent(input: {
   };
   updated = reconcileReuseAdaptation(source, updated, appliedItemIds);
   updated.status = generationWorkspaceStatus(updated);
-  if (input.tailRepairProgress) {
-    const failedIds = new Set(compileResult.bullets
-      .filter((bullet) => !bullet.passed)
-      .map((bullet) => bullet.bulletId));
-    const progress = retainFailedTailProgress(
-      input.tailRepairProgress,
-      failedIds,
-    );
-    if (progress) updated = workspaceWithTailRepairProgress(updated, progress);
-  }
+  const failedIds = failedTailBulletIds(compileResult);
+  const progress = retainFailedTailProgress(tailProgress(failedIds), failedIds);
+  if (progress) updated = workspaceWithTailRepairProgress(updated, progress);
   if (input.pageFillAttempt) {
     updated = recordPageFillOutcome(
       updated,

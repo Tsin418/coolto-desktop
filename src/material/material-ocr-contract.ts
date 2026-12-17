@@ -1,3 +1,4 @@
+import { materialOcrFailureText } from "./material-error-text.js";
 import { hashMaterialText } from "./material-identity.js";
 import type { MaterialOcrBinding, MaterialOcrSegmentRecord, MaterialRepository } from "./material-repository.js";
 import type { MaterialOcrRequest, MaterialOcrResult } from "./material-ocr-service.js";
@@ -5,9 +6,11 @@ import type { MaterialOcrRequest, MaterialOcrResult } from "./material-ocr-servi
 export const MAX_OCR_INPUT_BYTES = 20 * 1024 * 1024;
 export const MAX_OCR_SEGMENTS = 20_000;
 
+export type MaterialOcrJobIdentity = Pick<MaterialOcrRequest, "materialId" | "contentHash" | "contentVersion">;
+
 export function assertCurrentOcrJob(
   record: { asset: { identity: { materialId: string; contentHash: string; contentVersion: number } } },
-  request: MaterialOcrRequest,
+  request: MaterialOcrJobIdentity,
 ): void {
   if (record.asset.identity.materialId !== request.materialId
     || record.asset.identity.contentHash !== request.contentHash
@@ -52,7 +55,7 @@ export function ocrResultHash(result: MaterialOcrResult): string {
 export async function markOcrFailed(
   repository: MaterialRepository,
   materialId: string,
-  request: MaterialOcrRequest,
+  request: MaterialOcrJobIdentity,
   error: unknown,
 ): Promise<void> {
   try {
@@ -65,8 +68,12 @@ export async function markOcrFailed(
         ...record,
         lifecycleStatus: "failed",
         asset: { ...record.asset, processing: { status: "failed", ocr: null } },
+        // A failed run keeps no OCR result, so the previous run's text must not stay searchable.
+        ocrText: null,
+        ocrSegments: [],
         ocrBinding: undefined,
-        lastError: error instanceof Error ? error.message : String(error),
+        // Raw worker errors can carry absolute paths; the renderer and exports get path-free text.
+        lastError: materialOcrFailureText(error),
       };
     });
   } catch {

@@ -1,4 +1,5 @@
 import type { AgentHarnessStateRepository } from "./agent-harness-state-repository.js";
+import { answerSlotKey, isNewer, newestPerAnswerSlot } from "./answer-vault-key.js";
 import type {
   AnswerVaultCategory,
   AnswerVaultEntryV1,
@@ -6,9 +7,14 @@ import type {
 } from "./answer-vault-types.js";
 import { canonicalHash } from "./canonical-hash.js";
 import type { JsonValue } from "./json-types.js";
+import {
+  normalizeSensitiveText,
+  SENSITIVE_IDENTITY_FIELD,
+} from "./sensitive-field-patterns.js";
 import { uuidV7 } from "./uuid-v7.js";
 
-const FORBIDDEN = /(eeo|equal employment|disability|disabled|veteran|race|ethnicity|gender|sex|religion|date of birth|\bdob\b|marital status|password|passcode|otp|one.?time|验证码|密码|残障|退伍|种族|宗教|性别|出生日期|婚姻|身份证|护照|legal attestation|background check|criminal record|signature)/iu;
+/** Vault-only extras on top of the shared EEO/identity/criminal-history list. */
+const VAULT_ONLY_FORBIDDEN = /(sex|password|passcode|otp|one.?time|验证码|密码|legal attestation|background check|signature)/iu;
 
 export class AnswerVaultStore {
   public constructor(
@@ -31,12 +37,17 @@ export class AnswerVaultStore {
         expiresAt: input.expiresAt ?? null,
       };
       const contentHash = canonicalHash(content as unknown as JsonValue);
-      const existing = state.answerVault.find((entry) =>
-        entry.category === content.category &&
-        entry.questionKey === content.questionKey &&
-        entry.scopeDomains.join("|") === content.scopeDomains.join("|"),
+      const slot = answerSlotKey(content);
+      const matches = state.answerVault.filter((entry) =>
+        entry.ownerId === this.ownerId && answerSlotKey(entry) === slot);
+      const existing = matches.reduce<AnswerVaultEntryV1 | undefined>(
+        (newest, entry) => !newest || isNewer(entry, newest) ? entry : newest,
+        undefined,
       );
       if (existing) {
+        // Older files may hold the same question twice; the new answer supersedes both.
+        state.answerVault = state.answerVault.filter((entry) =>
+          entry === existing || !matches.includes(entry));
         Object.assign(existing, content, { contentHash });
         return existing;
       }
@@ -54,6 +65,10 @@ export class AnswerVaultStore {
     normalizeDomains(input.scopeDomains);
   }
 
+  /**
+   * Without a domain only answers with no site scope are returned: an answer
+   * the user approved for one site must not leak into other sites.
+   */
   public list(input: {
     category?: AnswerVaultCategory;
     domain?: string;
@@ -63,12 +78,13 @@ export class AnswerVaultStore {
     const domain = input.domain
       ? normalizeDomains([input.domain])[0]
       : undefined;
-    return this.repository.read((state) => state.answerVault.filter((entry) =>
-      entry.ownerId === this.ownerId &&
+    return this.repository.read((state) => newestPerAnswerSlot(
+      state.answerVault.filter((entry) => entry.ownerId === this.ownerId),
+    ).filter((entry) =>
       (!input.category || entry.category === input.category) &&
       (!entry.expiresAt || Date.parse(entry.expiresAt) > now) &&
-      (!domain || entry.scopeDomains.length === 0 ||
-        entry.scopeDomains.some((value) => domain === value || domain.endsWith(`.${value}`))),
+      (entry.scopeDomains.length === 0 || (domain !== undefined &&
+        entry.scopeDomains.some((value) => domain === value || domain.endsWith(`.${value}`)))),
     ));
   }
 }
@@ -88,7 +104,8 @@ function validate(input: AnswerVaultWriteInputV1 & { confirmedAt: string }): voi
       throw new Error("Answer Vault 到期时间必须晚于确认时间");
     }
   }
-  if (FORBIDDEN.test(`${questionKey}\n${value}`)) {
+  const text = normalizeSensitiveText(`${questionKey}\n${value}`);
+  if (SENSITIVE_IDENTITY_FIELD.test(text) || VAULT_ONLY_FORBIDDEN.test(text)) {
     throw new Error("该字段属于 EEO/身份/法律/密码/OTP 禁存范围");
   }
 }

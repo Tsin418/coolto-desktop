@@ -9,15 +9,15 @@ export const jobProviderOptions: DialogSelectOption[] = [
 
 export function loopExpiry7And30Options(): DialogSelectOption[] {
   return numberSelectOptions([
-    { value: 7, label: "7 天" },
-    { value: 30, label: "30 天" },
+    { value: 7, label: translate("7 天") },
+    { value: 30, label: translate("30 天") },
   ]);
 }
 
 export function loopExpiry30And90Options(): DialogSelectOption[] {
   return numberSelectOptions([
-    { value: 30, label: "30 天" },
-    { value: 90, label: "90 天" },
+    { value: 30, label: translate("30 天") },
+    { value: 90, label: translate("90 天") },
   ]);
 }
 
@@ -39,7 +39,7 @@ export function loopReviewIntervalDayOptions(): DialogSelectOption[] {
 
 export function loopPollIntervalOptions(): DialogSelectOption[] {
   return numberSelectOptions([
-    { value: 15, label: "15 分钟" },
+    { value: 15, label: translate("15 分钟") },
     { value: 60, label: translate("1 小时") },
     { value: 240, label: translate("4 小时") },
   ]);

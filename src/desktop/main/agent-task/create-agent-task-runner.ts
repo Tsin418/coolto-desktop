@@ -8,6 +8,7 @@ import { AgentTaskScheduler } from "../../../agent-task/agent-task-scheduler.js"
 import { BrowserAgentProjectionCoordinator } from "./browser-agent-projection-coordinator.js";
 import type { BrowserState } from "../../shared/types.js";
 import { recordManagedTaskStatus } from "../../../diagnostics/record-product-action.js";
+import { isAgentHarnessStateUnreadable } from "../../../agent-task/agent-harness-state-unreadable.js";
 
 export async function createAgentTaskRuntime(
   services: AgentHarnessServices,
@@ -50,8 +51,18 @@ export async function createAgentTaskRuntime(
       }
     },
   );
-  await agentTasks.recoverInterrupted();
-  await projection.initialize();
+  try {
+    await agentTasks.recoverInterrupted();
+    await projection.initialize();
+  } catch (error) {
+    // A damaged state file costs only the agent tasks: the rest of the account's services
+    // still build, and every agent-task call reports the same path-free error. The file is
+    // kept (the persistence recorded the diagnostic) and no scheduler wakes are attempted.
+    if (!isAgentHarnessStateUnreadable(error)) throw error;
+    status.clearProjection();
+    agentTaskScheduler.dispose();
+    return { agentTasks, agentTaskScheduler };
+  }
   agentTaskScheduler.start();
   return { agentTasks, agentTaskScheduler };
 }

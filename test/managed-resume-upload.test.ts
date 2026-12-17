@@ -38,6 +38,7 @@ test("managed Resume PDF stays host-only and is removed with its task", async ()
     });
     await harness.tasks.startRun({ taskId: task.id, wakeCause: "user" });
     let uploadedPath = "";
+    const verified: Uint8Array[] = [];
     const service = new ManagedResumeUploadService(
       root, "https://qa.example", "owner", harness,
       { getResume: async () => ({
@@ -54,8 +55,11 @@ test("managed Resume PDF stays host-only and is removed with its task", async ()
         assert.deepEqual([...await readFile(uploadedPath)], [37, 80, 68, 70]);
         return { cancelled: false, filenames: ["Backend Resume.pdf"] };
       } } as never,
+      // The 4-byte stand-in PDF cannot pass the real integrity check.
+      { verifyIntegrity: async (pdf) => { verified.push(pdf); return {} as never; } },
     );
     const result = await service.upload("conversation", "resume-file");
+    assert.deepEqual(verified.map((pdf) => [...pdf]), [[37, 80, 68, 70]]);
     assert.equal(result.uploaded, true);
     assert.equal(result.filename, "Backend Resume.pdf");
     assert.equal("path" in result, false);

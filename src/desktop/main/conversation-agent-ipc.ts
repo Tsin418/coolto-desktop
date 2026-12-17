@@ -62,6 +62,7 @@ export function registerConversationAgentIpc(
   ipcMain.handle("conversations:delete", async (_event, conversationId: string) => {
     const current = await servicesForCurrentUser();
     await current.conversations.delete(conversationId);
+    current.agent.releaseConversation(conversationId);
     current.selectedFiles.release(conversationId);
   });
 

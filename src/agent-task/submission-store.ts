@@ -177,6 +177,20 @@ export class SubmissionStore {
     });
   }
 
+  /** Every intent of this owner for one JD/Resume/URL, with its receipt if any. */
+  public listForSubmissionKey(key: {
+    jdId: string; resumeId: string; targetUrl: string;
+  }): Promise<Array<{ intent: SubmissionIntentV1; receipt: SubmissionReceiptV1 | undefined }>> {
+    return this.repository.read((state) => state.submissionIntents
+      .filter((intent) => intent.ownerId === this.ownerId && intent.jdId === key.jdId &&
+        intent.resumeId === key.resumeId && intent.targetUrl === key.targetUrl)
+      .map((intent) => ({
+        intent,
+        receipt: state.submissionReceipts.find((value) =>
+          value.ownerId === this.ownerId && value.id === intent.submissionReceiptId),
+      })));
+  }
+
   public findByApplication(
     applicationId: string,
   ): Promise<SubmissionReceiptV1 | undefined> {

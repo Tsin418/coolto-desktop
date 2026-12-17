@@ -6,7 +6,10 @@ import type { DeliveryResumeFile, DeliveryResumeFileStore } from
   "../delivery-resume-files/types.js";
 import type { SelectedFileRegistry } from
   "../files/selected-file-registry.js";
-import { runWriteOperation } from "./browser/write-tool-helpers.js";
+import {
+  preflightWriteAccess,
+  runWriteOperation,
+} from "./browser/write-tool-helpers.js";
 
 const noParameters = Type.Object({});
 const selectParameters = Type.Object({
@@ -117,6 +120,8 @@ function browserUploadTool(
     parameters: uploadParameters,
     executionMode: "sequential",
     execute: async (_id, input) => {
+      // stage() writes a decrypted copy, so a denied call must fail before it.
+      preflightWriteAccess(browser);
       const file = await files.get(input.fileId);
       const path = await files.stage(input.fileId);
       return runWriteOperation(

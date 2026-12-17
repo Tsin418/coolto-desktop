@@ -30,7 +30,8 @@ export class BrowserWriteAccessGate {
     this.#origin = origin;
     this.#reason = reason;
     this.#expiresAt = Date.now() + IDLE_TIMEOUT_MS;
-    this.#reviewing = false;
+    // 重新授予不结束进行中的审核：审核只由 exitReview / revoke 结束，
+    // 否则逐次续授的写工具会在用户审核上一批时写入，且随后被 exitReview 清掉而漏审。
   }
 
   public revoke(_cause: string): void {

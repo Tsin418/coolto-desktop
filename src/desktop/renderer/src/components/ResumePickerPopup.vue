@@ -1,7 +1,14 @@
 <template>
   <div class="resume-picker-backdrop" @click.self="$emit('close')">
-    <div class="resume-picker">
-      <p class="resume-picker-title">{{ $t('选择简历') }}</p>
+    <div
+      ref="dialog"
+      class="resume-picker"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="resume-picker-title"
+      @keydown="focus.keydown"
+    >
+      <p id="resume-picker-title" class="resume-picker-title" tabindex="-1" data-loop-initial-focus>{{ $t('选择简历') }}</p>
       <div v-if="loading" class="resume-picker-loading">{{ $t('加载中…') }}</div>
       <ul v-else class="resume-picker-list" role="listbox">
         <li
@@ -27,11 +34,14 @@ import type { ResumeChatReference } from "@desktop/types";
 import type { ResumeLibraryEntry } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
 import { translate } from "../i18n/locale";
+import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 
 const emit = defineEmits<{
   select: [reference: ResumeChatReference];
   close: [];
 }>();
+// Escape closes even with an empty library; focus goes back to the opener.
+const focus = useLoopDialogFocus(() => emit("close"));
 
 const entries = ref<ResumeLibraryEntry[]>([]);
 const loading = ref(true);

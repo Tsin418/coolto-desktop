@@ -138,7 +138,7 @@ function selectAndReport(experienceId: string): void {
       <section class="experience-detail-pane">
         <ExperienceEditor
           v-if="maintenance.editorMode.value && maintenance.initialDraft.value"
-          :key="`${maintenance.editorMode.value}:${page.selectedId.value || 'new'}`"
+          :key="`${maintenance.editorMode.value}:${maintenance.editorExperienceId.value || 'new'}`"
           :mode="maintenance.editorMode.value"
           :initial="maintenance.initialDraft.value"
           :busy="maintenance.busy.value"

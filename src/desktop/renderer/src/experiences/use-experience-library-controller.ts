@@ -11,8 +11,11 @@ export function useExperienceLibraryController(
   importFocus: () => ExperienceImportFocus | undefined,
   onClearImportFocus: () => void,
 ) {
-  const page = useExperienceLibrary();
   const maintenance = useExperienceMaintenance(applied);
+  // A reload under an open editor would remount it and drop unsaved input.
+  const page = useExperienceLibrary({
+    holdReload: () => Boolean(maintenance.editorMode.value),
+  });
   const focusPosition = computed(() => {
     const index = page.focusedIds.value.indexOf(page.selectedId.value ?? "");
     return index < 0 ? 0 : index + 1;
@@ -110,8 +113,10 @@ export function useExperienceLibraryController(
   }
 
   async function syncAll(): Promise<void> {
-    await page.syncAll();
-    await page.load();
+    await leaveEditor(async () => {
+      await page.syncAll();
+      await page.load();
+    });
   }
 
   watch(importFocus, (focus) => {

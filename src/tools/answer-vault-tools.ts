@@ -38,7 +38,9 @@ function createReadTool(store: AnswerVaultStore): AgentTool<typeof readParameter
   return {
     name: "get_answer_vault",
     label: "读取 Answer Vault",
-    description: "读取用户已确认、未过期且适用于指定站点的常用求职答案。",
+    description:
+      "读取用户已确认、未过期且适用于指定站点的常用求职答案。" +
+      "不传 domain 只返回未限定站点的答案；站点专属答案必须传入当前页面域名。",
     parameters: readParameters,
     execute: async (_id, value) => {
       const entries = await store.list({

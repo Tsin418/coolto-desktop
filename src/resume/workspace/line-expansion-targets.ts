@@ -58,13 +58,14 @@ export function lineExpansionTargets(
     });
     if (sourceQuotes.length === 0) return [];
     const authorizedNeutral = factNeutralClosureActive(workspace);
+    const linePlan = workspace.bulletLinePlans?.[bullet.bulletId];
+    // Same ceiling as measureLineRewrites: never offer growth past a lock.
     const plannedLines = authorizedNeutral
-      ? Math.max(
-          bullet.lineCount + 1,
-          workspace.bulletLinePlans?.[bullet.bulletId]?.plannedLines ?? 0,
-        )
-      : workspace.bulletLinePlans?.[bullet.bulletId]?.plannedLines ??
-        bullet.lineCount + 1;
+      ? Math.max(bullet.lineCount + 1, linePlan?.plannedLines ?? 0)
+      : Math.min(
+          linePlan?.plannedLines ?? bullet.lineCount + 1,
+          linePlan?.lockedLines ?? Number.POSITIVE_INFINITY,
+        );
     const remainingPlannedLines = Math.max(0, plannedLines - bullet.lineCount);
     if (remainingPlannedLines === 0) return [];
     return [{

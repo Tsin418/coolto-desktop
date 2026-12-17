@@ -18,8 +18,13 @@ export function groundedAdditionTargets(
   workspace: ResumeWorkspace,
   maximum: number,
 ): GroundedAdditionTarget[] {
+  // A skills item may borrow another experience's id as its source (the
+  // synthetic item does), so it must never shadow that experience's item.
+  const writableSections = workspace.structure.sections.filter((section) =>
+    section.type !== "skills"
+  );
   const itemIdByExperience = new Map(
-    workspace.structure.sections.flatMap((section) =>
+    writableSections.flatMap((section) =>
       section.items.flatMap((item) =>
         item.source_experience_id
           ? [[item.source_experience_id, item.id] as const]
@@ -27,6 +32,9 @@ export function groundedAdditionTargets(
       ),
     ),
   );
+  const itemIds = new Set(writableSections.flatMap((section) =>
+    section.items.map((item) => item.id)
+  ));
   const selected = selectedEvidenceIds(workspace);
   if (workspace.workUnitMap?.status === "ready") {
     const usedUnits = new Set(
@@ -46,7 +54,7 @@ export function groundedAdditionTargets(
       !usedUnits.has(unit.workUnitId) &&
       (!selected || unit.evidenceIds.some((id) => selected.has(id)))
     ).flatMap((unit) => {
-      const itemId = itemIdByExperience.get(unit.sourceExperienceId);
+      const itemId = itemIds.has(unit.itemId) ? unit.itemId : undefined;
       const sourceQuote = unit.evidenceIds.map((id) => evidenceText.get(id) ?? "")
         .filter(Boolean).join("；");
       return itemId ? [{

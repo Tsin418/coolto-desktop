@@ -1,0 +1,58 @@
+export const materialMessages: Record<string, string> = {
+  "材料库": "Material library",
+  "材料列表": "Material list",
+  "材料详情": "Material details",
+  "本地材料": "Local material",
+  "删除材料": "Delete material",
+  "引用": "Citations",
+  "条引用": "citations",
+  "关联经历": "Linked experiences",
+  "尚未关联 Experience": "No linked Experience yet",
+  "本地预览": "Local preview",
+  "正文仍保存在主进程，当前没有可显示的预览。":
+    "The content stays in the main process; no preview is available yet.",
+  "开始本地 OCR": "Run local OCR",
+  "确认删除本地材料？": "Delete this local material?",
+  "取消不会产生任何变化；删除不会修改已发布的简历、投递或历史记录。":
+    "Canceling changes nothing. Deleting does not modify published resumes, applications, or history.",
+  "没有已确认的经历引用。": "No confirmed experience citations.",
+  "还没有材料": "No materials yet",
+  "选择 PDF、DOCX、TXT、MD、PNG 或 JPG，材料只保存在本机。":
+    "Choose a PDF, DOCX, TXT, MD, PNG, or JPG file. Materials stay on this device.",
+  "导入材料": "Import materials",
+  "没有符合当前搜索或筛选条件的材料": "No materials match the current search or filters",
+  "清除筛选": "Clear filters",
+  "更多材料操作": "More material actions",
+  "恢复备份": "Restore backup",
+  "导出备份": "Export backup",
+  "刷新材料列表": "Refresh material list",
+  "搜索材料": "Search materials",
+  "按状态筛选": "Filter by status",
+  "未归类": "Unclassified",
+  "等待 OCR": "Waiting for OCR",
+  "处理中": "Processing",
+  "已整理": "Organized",
+  "OCR 已过期": "OCR expired",
+  "材料宿主尚未接入": "Material host not connected",
+  "当前窗口没有暴露 MaterialHostPort；原始文件不会通过 Renderer 绕行。":
+    "This window does not expose MaterialHostPort; original files are never routed through the Renderer.",
+  "OCR 需要确认": "OCR needs confirmation",
+  "OCR 已完成": "OCR complete",
+  "置信度": "Confidence",
+  "低置信片段在确认前不会作为可靠事实进入经历、简历或面试。":
+    "Low-confidence passages are not used as reliable facts in experiences, resumes, or interviews until confirmed.",
+  "可选：修正 OCR 文本后再确认": "Optional: correct the OCR text before confirming",
+  "修正 OCR 文本": "Correct OCR text",
+  "确认 OCR 结果": "Confirm OCR result",
+  "建立 Experience 关系": "Link to an Experience",
+  "关系只保存引用位置，不复制材料正文。多个 ID 用逗号或换行分隔。":
+    "Links store only citation locations and never copy the material text. Separate multiple IDs with commas or line breaks.",
+  "例如：experience-…": "For example: experience-…",
+  "生成关系提案": "Create link proposal",
+  "材料关系提案": "Material link proposal",
+  "这只会写入明确的引用关系，不会复制整份材料正文。":
+    "This writes only explicit citation links and never copies the full material text.",
+  "宿主写入结果需要确认；为避免重复写入，此提案已暂停。":
+    "The host write result needs confirmation. This proposal is paused to avoid a duplicate write.",
+  "确认关系": "Confirm link",
+};

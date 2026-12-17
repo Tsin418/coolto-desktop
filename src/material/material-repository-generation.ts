@@ -16,6 +16,8 @@ const COMMIT_KEYS = ["schema", "version", "generation", "previousGeneration"] as
 export class MaterialGenerationStore {
   #generation: string | undefined;
   #catalog = new Map<string, MaterialCatalogEntry>();
+  /** Records found "processing" by this store's first load: crash leftovers, not live OCR jobs. */
+  #interrupted: Set<string> | undefined;
   readonly #lock: string;
 
   public constructor(private readonly root: string, private readonly key: Buffer, private readonly ownerId: string, private readonly aad: (value: string) => string) {
@@ -38,7 +40,7 @@ export class MaterialGenerationStore {
     });
   }
   public async clear(): Promise<void> {
-    await this.#withRootLock(async () => { this.#catalog.clear(); this.#generation = undefined; await rm(this.root, { recursive: true, force: true, maxRetries: 5 }); });
+    await this.#withRootLock(async () => { this.#catalog.clear(); this.#generation = undefined; this.#interrupted?.clear(); await rm(this.root, { recursive: true, force: true, maxRetries: 5 }); });
   }
 
   async #read<T>(operation: () => T | Promise<T>): Promise<T> {
@@ -58,6 +60,7 @@ export class MaterialGenerationStore {
         if ((afterMigration as NodeJS.ErrnoException).code !== "ENOENT") throw afterMigration;
         await this.#cleanupUncommitted();
       }
+      this.#recoverProcessing();
       return;
     }
     try { await this.#activate(marker); }
@@ -96,6 +99,8 @@ export class MaterialGenerationStore {
       } satisfies CommitMarker, this.key, this.aad("commit"));
       this.#generation = generation;
       this.#catalog = catalog;
+      // Every record was rewritten from the recovered view, so the recovery is now on disk.
+      this.#interrupted?.clear();
       await this.#cleanupInactive();
     } catch (error) {
       await rm(staging, { recursive: true, force: true }).catch(() => undefined);
@@ -162,8 +167,16 @@ export class MaterialGenerationStore {
   }
   async #cleanupUncommitted(): Promise<void> { await removeChildren(join(this.root, "staging"), () => true); await removeChildren(join(this.root, "generations"), () => true); }
   async #cleanupLegacy(): Promise<void> { await Promise.all([rm(join(this.root, "catalog.enc"), { force: true }), rm(join(this.root, "records"), { recursive: true, force: true }), rm(join(this.root, "raw"), { recursive: true, force: true })]); }
+  /**
+   * Only the first load can tell a crash leftover from a live job: later loads see "processing"
+   * written by this process's own OCR run, which must read back as processing and stay on disk.
+   */
   #recoverProcessing(): void {
-    this.#catalog = new Map([...this.#catalog.entries()].map(([id, entry]) => entry.lifecycleStatus === "processing"
+    this.#interrupted ??= new Set([...this.#catalog.values()]
+      .filter((entry) => entry.lifecycleStatus === "processing").map((entry) => entry.asset.identity.materialId));
+    if (this.#interrupted.size === 0) return;
+    const interrupted = this.#interrupted;
+    this.#catalog = new Map([...this.#catalog.entries()].map(([id, entry]) => entry.lifecycleStatus === "processing" && interrupted.has(id)
       ? [id, { ...entry, lifecycleStatus: "queued", lastError: "OCR interrupted; queued for retry", asset: { ...entry.asset, processing: { status: "unprocessed", ocr: entry.asset.processing.ocr } } }]
       : [id, entry]));
   }

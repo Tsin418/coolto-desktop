@@ -1,12 +1,15 @@
 import type { ResumePdfPostflightResult } from "../pdf-postflight.js";
-import {
-  extractEducationDetails,
-  presentEducationSupplement,
-} from "../education-details.js";
-import { educationFields } from "../education-fields.js";
 import { inspectResumePdf } from "../pdf-postflight.js";
+import { presentResumeItemPieces } from "../render/item-presentation.js";
 import type { ResumeStructure } from "../types.js";
 import { ResumePdfExportError } from "./errors.js";
+
+/** One piece of text the renderer prints, as the PDF text must contain it. */
+interface ExpectedFragment {
+  text: string;
+  /** Section headings print with CSS `text-transform: uppercase`. */
+  anyCase: boolean;
+}
 
 export async function verifyResumePdfIntegrity(
   pdf: Uint8Array,
@@ -35,16 +38,25 @@ export function missingPdfTextFragments(
   structure: ResumeStructure,
 ): string[] {
   const actual = normalizeVisibleText(extractedText);
-  return expectedVisibleFragments(structure).filter(
-    (fragment) => !actual.includes(normalizeVisibleText(fragment)),
-  );
+  const actualAnyCase = actual.toUpperCase();
+  return expectedVisibleFragments(structure)
+    .filter(({ text, anyCase }) => {
+      const expected = normalizeVisibleText(text);
+      return anyCase
+        ? !actualAnyCase.includes(expected.toUpperCase())
+        : !actual.includes(expected);
+    })
+    .map(({ text }) => text);
 }
 
-function expectedVisibleFragments(structure: ResumeStructure): string[] {
-  const fragments: string[] = [];
-  const add = (value: string | null | undefined): void => {
-    const cleaned = visibleMarkdownText(value ?? "").trim();
-    if (cleaned) fragments.push(cleaned);
+function expectedVisibleFragments(structure: ResumeStructure): ExpectedFragment[] {
+  const fragments = new Map<string, ExpectedFragment>();
+  const add = (value: string | null | undefined, anyCase = false): void => {
+    const text = visibleMarkdownText(value ?? "").trim();
+    if (!text) return;
+    const known = fragments.get(text);
+    // A heading that is also body text must match exactly there.
+    fragments.set(text, { text, anyCase: anyCase && (known?.anyCase ?? true) });
   };
   add(structure.contact?.name);
   add(structure.contact?.phone);
@@ -54,33 +66,18 @@ function expectedVisibleFragments(structure: ResumeStructure): string[] {
   add(structure.contact?.github);
   add(structure.contact?.website);
   for (const section of structure.sections) {
-    add(section.heading);
+    add(section.heading, true);
     for (const item of section.items) {
-      if (section.type === "education") {
-        const fields = educationFields(item);
-        add(fields.school);
-        add(fields.degree);
-        add(fields.major);
-        add(item.location);
-        add(item.start_date);
-        add(item.end_date);
-        const supplemental = presentEducationSupplement(
-          extractEducationDetails(item.raw_text),
-          structure.language,
-        );
-        add(supplemental.performance);
-        add(supplemental.coursework);
-      } else if (section.type === "experience") {
-        add(item.organization || item.title || item.role);
-        if (item.organization) add(item.title || item.role);
-      } else {
-        add(item.title);
+      for (const piece of presentResumeItemPieces(item, section.type, structure.language)) {
+        add(piece);
+      }
+      if (section.type !== "education" && section.type !== "experience") {
         add(item.raw_text);
       }
       for (const bullet of item.bullets) add(bullet.text);
     }
   }
-  return Array.from(new Set(fragments));
+  return [...fragments.values()];
 }
 
 function visibleMarkdownText(value: string): string {
@@ -91,9 +88,9 @@ function visibleMarkdownText(value: string): string {
     .replace(/[*_`~]/gu, "");
 }
 
+/** Whitespace and code points that print nothing (U+00AD, U+200B, U+FE0F...) never reach PDF text. */
 function normalizeVisibleText(value: string): string {
   return visibleMarkdownText(value)
     .normalize("NFKC")
-    .replace(/\s+/gu, "")
-    .trim();
+    .replace(/[\s\p{Default_Ignorable_Code_Point}]+/gu, "");
 }

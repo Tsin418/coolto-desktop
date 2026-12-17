@@ -8,7 +8,11 @@ import type { ResumePublicationGateway } from "../../../resume/save/types.js";
 import type { ApplicationProposalService } from "../application-library/application-proposal-service.js";
 import type { ManagedResumeUploadService } from "./managed-resume-upload-service.js";
 import { createApplicationInput } from "./submission-application-input.js";
+import { clickAndConfirmSubmission } from "./submission-confirmation.js";
 import { SubmissionReceiptRecovery } from "./submission-receipt-recovery.js";
+import {
+  assertNoUnresolvedSubmission, submissionClaims, submissionQueueKey,
+} from "./submission-resubmit-guard.js";
 export class ApplicationSubmissionService {
   readonly #recovery: SubmissionReceiptRecovery;
   public constructor(
@@ -60,6 +64,9 @@ export class ApplicationSubmissionService {
     if (!tab?.url || new URL(tab.url).origin !== new URL(targetUrl).origin) {
       throw new Error("当前标签页与目标投递 URL origin 不一致");
     }
+    await assertNoUnresolvedSubmission(this.harness.submissions, {
+      jdId: jd.id, resumeId: resume.id, targetUrl,
+    });
     const applicationInput = createApplicationInput({
       jdId: jd.id,
       resumeId: resume.id,
@@ -98,23 +105,20 @@ export class ApplicationSubmissionService {
         new URL(tab.url).origin !== new URL(intent.targetUrl).origin) {
       throw new Error("SubmissionIntent 已过期或页面上下文已变化");
     }
-    intent = await this.#authorize(intent);
-    const claim = await this.harness.submissions.claimIntent(
-      intent.id, new Date().toISOString(),
-    );
+    const prepared = intent;
+    const claim = await submissionClaims.run(submissionQueueKey(prepared), async () => {
+      await assertNoUnresolvedSubmission(this.harness.submissions, prepared, prepared.id);
+      const authorized = await this.#authorize(prepared);
+      return this.harness.submissions.claimIntent(authorized.id, new Date().toISOString());
+    });
     intent = claim.intent;
     if (!claim.claimed) {
       return (await this.#recovery.existingReceipt(intent)) ?? this.#finalize(intent, false);
     }
-    let confirmed = true;
-    try {
-      await this.browser.submitElement(intent.submitFillId);
-      await this.browser.waitFor({
-        kind: input.confirmationKind,
-        value: input.confirmationValue,
-        timeoutMs: input.timeoutMs ?? 15_000,
-      });
-    } catch { confirmed = false; }
+    const confirmed = await clickAndConfirmSubmission(this.browser, intent.submitFillId, {
+      kind: input.confirmationKind, value: input.confirmationValue,
+      ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+    });
     return this.#finalize(intent, confirmed);
   }
   async #finalize(

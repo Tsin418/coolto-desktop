@@ -74,6 +74,33 @@ export class ExperienceImportProposalStore {
     proposed.savedExperienceId = experienceId;
   }
 
+  /**
+   * Records what the user accepted, so a retry card after a partial failure
+   * pre-ticks only what was chosen but not written: declined candidates are no
+   * longer selectable and declined profile fields are listed unticked.
+   */
+  public recordAcceptedSelection(
+    proposalId: string,
+    candidateIds: Iterable<string>,
+    profileFields: Iterable<string>,
+  ): void {
+    const proposal = this.requireActive(proposalId);
+    const chosen = new Set(candidateIds);
+    for (const item of proposal.candidates) {
+      if (!item.savedExperienceId && !chosen.has(item.candidate.clientId)) item.selected = false;
+    }
+    const chosenFields = new Set(profileFields);
+    proposal.profileFields = proposal.profileFields.map((field) =>
+      chosenFields.has(field.field) ? field : { ...field, selectedByDefault: false });
+  }
+
+  /** Drops profile fields already written so a retry neither re-applies nor re-checks them. */
+  public markProfileFieldsApplied(proposalId: string, fields: readonly string[]): void {
+    const proposal = this.requireActive(proposalId);
+    const applied = new Set(fields);
+    proposal.profileFields = proposal.profileFields.filter((field) => !applied.has(field.field));
+  }
+
   public clear(proposalId: string): void {
     if (this.#active?.id === proposalId) {
       this.#active = undefined;

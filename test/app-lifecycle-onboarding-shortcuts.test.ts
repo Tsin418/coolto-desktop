@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ref } from "vue";
+
+import { mountComposable, settle } from "./support/renderer-mount.js";
+
+interface ShortcutEvent {
+  key: string; altKey: boolean; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean;
+  preventDefault(): void;
+}
+type KeyListener = (event: ShortcutEvent) => void;
+const keyListeners = new Set<KeyListener>();
+(globalThis as unknown as { window: unknown }).window = {
+  addEventListener: (type: string, listener: KeyListener) => {
+    if (type === "keydown") keyListeners.add(listener);
+  },
+  removeEventListener: (type: string, listener: KeyListener) => {
+    if (type === "keydown") keyListeners.delete(listener);
+  },
+};
+(globalThis as unknown as { document: unknown }).document = { querySelector: () => null };
+
+// Renderer modules use bundler resolution; a non-literal specifier keeps them
+// out of the Node tsc program while tsx still loads the real composable.
+const lifecycleModule = "../src/desktop/renderer/src/app/use-app-lifecycle.js";
+const { useAppLifecycle } = (await import(lifecycleModule)) as {
+  useAppLifecycle(
+    shell: unknown,
+    mainWorkspace: unknown,
+    firstVisit: unknown,
+    onboardingBlocking?: () => boolean,
+  ): { settingsDialogOpen: { value: boolean } };
+};
+
+function shell(platform: string, calls: string[]) {
+  return {
+    user: ref({ id: "u1" }),
+    current: ref({ id: "c1" }),
+    running: ref(false),
+    activeView: ref("chat"),
+    agentTaskFocusRequest: ref(),
+    browserPageHandoff: ref(),
+    desktopApi: { platform, calendar: { onOpenInterview: () => () => undefined } },
+    createChat: async () => { calls.push("createChat"); },
+    selectChat: async () => undefined,
+    openPrimaryView: () => undefined,
+    openAgentTask: () => undefined,
+    openTrackerApplication: () => undefined,
+  };
+}
+
+function press(key: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean }) {
+  let prevented = false;
+  const event: ShortcutEvent = {
+    key, altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, ...modifiers,
+    preventDefault: () => { prevented = true; },
+  };
+  for (const listener of keyListeners) listener(event);
+  return prevented;
+}
+
+function mount(platform: string, onboarding: { blocking: boolean }, calls: string[]) {
+  return mountComposable(() => useAppLifecycle(
+    shell(platform, calls),
+    ref(),
+    ref(false),
+    () => onboarding.blocking,
+  ));
+}
+
+test("Ctrl+N does not leave the onboarding sample while onboarding blocks the app", async () => {
+  const calls: string[] = [];
+  const onboarding = { blocking: true };
+  const mounted = mount("win32", onboarding, calls);
+  try {
+    assert.equal(press("n", { ctrlKey: true }), true, "the shortcut fell through to the browser");
+    await settle();
+    assert.deepEqual(calls, [], "Ctrl+N created a chat during onboarding");
+    onboarding.blocking = false;
+    press("n", { ctrlKey: true });
+    await settle();
+    assert.deepEqual(calls, ["createChat"], "Ctrl+N stopped working after onboarding");
+  } finally { mounted.unmount(); }
+});
+
+test("Cmd+N on macOS respects onboarding the same way", async () => {
+  const calls: string[] = [];
+  const mounted = mount("darwin", { blocking: true }, calls);
+  try {
+    press("n", { metaKey: true });
+    await settle();
+    assert.deepEqual(calls, [], "Cmd+N created a chat during onboarding");
+  } finally { mounted.unmount(); }
+});
+
+test("the settings shortcut stays available during onboarding, like the account menu", async () => {
+  const mounted = mount("win32", { blocking: true }, []);
+  try {
+    press(",", { ctrlKey: true });
+    assert.equal(mounted.result.settingsDialogOpen.value, true);
+  } finally { mounted.unmount(); }
+});

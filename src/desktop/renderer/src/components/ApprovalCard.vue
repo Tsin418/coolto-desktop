@@ -15,6 +15,7 @@ import type {
   DesktopApprovalRequest,
 } from "@desktop/types";
 import { isImeComposing } from "../lib/ime-keyboard";
+import { approvalAcceptSelection } from "./approval-selection";
 
 const props = defineProps<{
   request: DesktopApprovalRequest;
@@ -64,14 +65,9 @@ function onCustomEnter(event: KeyboardEvent): void {
 }
 
 function accept(): void {
-  const profileFields = [...selectedProfileFields.value].map((field) => ({
-    field, value: profileValues.value[field] ?? "",
-  }));
-  const candidateIds = [...selectedCandidates.value];
-  emit("decide", { type: "accept", selection: {
-    ...(profileFields.length ? { profileFields } : {}),
-    ...(candidateIds.length ? { candidateIds } : {}),
-  } });
+  emit("decide", { type: "accept", selection: approvalAcceptSelection(
+    selectedProfileFields.value, profileValues.value, selectedCandidates.value,
+  ) });
 }
 </script>
 

@@ -1,11 +1,17 @@
+import { SENSITIVE_NAME } from "./browser-accessibility-reader.js";
+
 /**
  * B3: tagElements 注入脚本构造。
  * 给可操作元素（input/textarea/select/button/a）注入 data-fill-id，
  * 返回带稳定 id 的元素摘要。跳过隐藏字段与不可见元素。
  * 已有 data-fill-id 的元素保留原 id，保证跨调用稳定。
+ * 口令、一次性验证码、支付卡字段不返回当前值（也不回退为正文），避免交给模型或随会话持久化。
  */
 export function buildTagElementsScript(maxElements: number): string {
   return `(() => {
+  const sensitiveName = new RegExp(${JSON.stringify(SENSITIVE_NAME.source)}, ${JSON.stringify(SENSITIVE_NAME.flags)});
+  const sensitiveAutocomplete = (token) => token === 'one-time-code' ||
+    token === 'current-password' || token === 'new-password' || token.startsWith('cc-');
   const labelFor = (el) => {
     if (el.id) {
       const l = el.ownerDocument.querySelector('label[for="' + CSS.escape(el.id) + '"]');
@@ -53,6 +59,17 @@ export function buildTagElementsScript(maxElements: number): string {
       return el.getAttribute('aria-checked');
     return undefined;
   };
+  // 按钮类 input 的 value 是可见文案、勾选框的 value 是固定值，二者都不是用户输入。
+  const typedValueField = (el, type) => el.isContentEditable ||
+    el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' &&
+    !['button', 'submit', 'reset', 'image', 'checkbox', 'radio'].includes(type));
+  const isSensitiveField = (el, label) => {
+    if (el.tagName === 'INPUT' && String(el.type || '').toLowerCase() === 'password') return true;
+    const tokens = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\\s+/);
+    if (tokens.some(sensitiveAutocomplete)) return true;
+    return [label, el.getAttribute('name'), el.id, el.getAttribute('placeholder'),
+      el.getAttribute('aria-label')].some((name) => !!name && sensitiveName.test(name));
+  };
   // 只收顶层 contenteditable：自身可编辑但最近的可编辑祖先就是自己，
   // 避免 Gmail 等嵌套 contenteditable 产生一堆重复 fillId。
   const isTopEditable = (el) => {
@@ -86,17 +103,19 @@ export function buildTagElementsScript(maxElements: number): string {
       const type = inputTypeOf(el);
       if (type === 'hidden' || !isVisible(el)) continue;
       if (el.isContentEditable && !isTopEditable(el)) continue;
-      const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+      const label = labelFor(el);
+      const masked = typedValueField(el, type) && isSensitiveField(el, label);
+      const text = masked ? '' : (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
       const summary = {
         fillId: ensureId(el), elementType: kindOf(el),
-        label: (labelFor(el) || text || '').slice(0, 200),
+        label: (label || text || '').slice(0, 200),
         role: (el.getAttribute('role') || '').slice(0, 80),
         text: text.slice(0, 300),
         placeholder: (el.getAttribute('placeholder') || '').slice(0, 200),
         required: el.hasAttribute('required') || el.getAttribute('aria-required') === 'true',
       };
       if (type) summary.inputType = type;
-      const currentValue = readValue(el);
+      const currentValue = masked ? undefined : readValue(el);
       if (currentValue !== undefined && currentValue !== '') summary.currentValue = currentValue;
       out.push(summary);
     }

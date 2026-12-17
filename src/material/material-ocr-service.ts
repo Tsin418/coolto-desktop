@@ -50,8 +50,13 @@ export interface MaterialOcrServiceOptions {
   expiresInMs?: number;
 }
 
+/** A waiting job holds no bytes and no deadline: both are taken when the job starts. */
+type QueuedOcrRequest = Omit<MaterialOcrRequest, "bytes" | "deadlineAt">;
+const OCR_DOCUMENT_TIME_MS = 600_000;
+
+/** One OCR job runs at a time; every other request waits its turn instead of being refused. */
 export class MaterialOcrService {
-  readonly #queue: Array<{ materialId: string; request: MaterialOcrRequest; resolve: (result: MaterialOcrResult) => void; reject: (error: unknown) => void }> = [];
+  readonly #queue: Array<{ materialId: string; request: QueuedOcrRequest; resolve: (result: MaterialOcrResult) => void; reject: (error: unknown) => void }> = [];
   readonly #jobs = new Map<string, Promise<MaterialOcrResult>>();
   readonly #materialJobs = new Map<string, string>();
   readonly #generations = new Map<string, number>();
@@ -87,18 +92,12 @@ export class MaterialOcrService {
     const generation = (this.#generations.get(normalizedId) ?? 0) + 1;
     this.#generations.set(normalizedId, generation);
     const jobId = `ocr-${normalizedId}-${generation}-${Date.now()}`;
-    const request: MaterialOcrRequest = {
+    const request: QueuedOcrRequest = {
       jobId, materialId: normalizedId, contentHash: current.asset.identity.contentHash,
       contentVersion: current.asset.identity.contentVersion,
-      mediaKind: current.asset.metadata.mediaKind, bytes: Uint8Array.from(current.bytes),
-      generation,
-      deadlineAt: new Date(Date.now() + 600_000).toISOString(),
+      mediaKind: current.asset.metadata.mediaKind, generation,
     };
     const promise = new Promise<MaterialOcrResult>((resolve, reject) => {
-      if (this.#active && this.#queue.length >= 1) {
-        reject(new Error("OCR 队列已满，请稍后重试"));
-        return;
-      }
       this.#queue.push({ materialId: normalizedId, request, resolve, reject });
       void this.#drain();
     });
@@ -166,16 +165,24 @@ export class MaterialOcrService {
     if (!job) return;
     this.#active = true;
     try {
-      await this.repository.update(job.materialId, (record) => {
+      const started = await this.repository.update(job.materialId, (record) => {
         assertCurrentOcrJob(record, job.request);
         return {
           ...record,
           lifecycleStatus: "processing",
           asset: { ...record.asset, processing: { status: "processing", ocr: null } },
+          // The rerun discards the previous result; its text must not stay previewable or searchable.
+          ocrText: null,
+          ocrSegments: [],
           ocrBinding: undefined,
         };
       });
-        const result = await this.worker.process(job.request);
+      assertCurrentOcrJob(started, job.request);
+      const request: MaterialOcrRequest = {
+        ...job.request, bytes: Uint8Array.from(started.bytes),
+        deadlineAt: new Date(Date.now() + OCR_DOCUMENT_TIME_MS).toISOString(),
+      };
+        const result = await this.worker.process(request);
         validateOcrResult(result);
         const latest = await this.repository.get(job.materialId);
         if (!latest) throw new Error("材料已删除，OCR 结果已丢弃");

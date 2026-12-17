@@ -47,6 +47,12 @@ export function useProfileDialog(api: DesktopApi) {
     }
   }
 
+  /** Leaves the review step for the form; the user's edits stay in the draft. */
+  function backToEdit(): void {
+    proposal.value = undefined;
+    error.value = undefined;
+  }
+
   function addTarget(): void {
     if (!draft.value || draft.value.careerTargets.length >= 20) return;
     const target: ProfileTargetDraft = {
@@ -109,7 +115,7 @@ export function useProfileDialog(api: DesktopApi) {
   }
 
   return {
-    profile, draft, proposal, editing, busy, error, load, beginEdit, cancelEdit,
+    profile, draft, proposal, editing, busy, error, load, beginEdit, cancelEdit, backToEdit,
     addTarget, updateTarget, removeTarget, setPrimary, prepare, acceptServer, confirm,
   };
 }

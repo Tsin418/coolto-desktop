@@ -57,7 +57,7 @@ export class InterviewSyncStore {
     this.store.enqueue({
       operationId: createUuidV7(), entityType: "interview_round", entityId: id,
       action: "update", expectedVersion: entity.entityVersion,
-      payload: interviewWritePayload(current.applicationId, input),
+      payload: interviewWritePayload(current.applicationId, input, current.timezone),
       localPayload: localInterview(id, current.applicationId, input, now, current), createdAt: now,
     });
     return this.#finish(id);

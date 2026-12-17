@@ -130,7 +130,7 @@ function createSection(
   language: ResumeCandidateLanguage,
 ): ResumeSection {
   if (type === "skills" && !experiences.length) {
-    return { id, type, heading, items: synthesizeSkillItems(allOrdered) };
+    return { id, type, heading, items: synthesizeSkillItems(allOrdered, language) };
   }
   return {
     id,
@@ -158,6 +158,7 @@ function orderSectionExperiences(
  */
 function synthesizeSkillItems(
   experiences: readonly ResumeSourceExperienceSnapshot[],
+  language: ResumeCandidateLanguage,
 ): ResumeSectionItem[] {
   const byExperience = new Map<string, string[]>();
   for (const { skill, experienceId } of collectSkillEvidence(experiences)) {
@@ -173,7 +174,9 @@ function synthesizeSkillItems(
   return [
     {
       id: "item-skills-synthetic",
-      title: `专业技能：${skills.join("、")}`,
+      title: language === "en-US"
+        ? `Skills: ${skills.join(", ")}`
+        : `专业技能：${skills.join("、")}`,
       organization: null,
       role: null,
       location: null,

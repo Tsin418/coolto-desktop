@@ -1,4 +1,7 @@
+import { replaceElements, replaceTags } from "./html-tag-scan.js";
+
 const MAX_VISIBLE_CHARS = 50_000;
+const HIDDEN_BLOCKS = ["script", "style", "noscript"] as const;
 
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   nbsp: " ",
@@ -9,12 +12,10 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   apos: "'",
 };
 
+/** Linear scans (see html-tag-scan.ts): a page of unclosed `<` must not stall the main process. */
 export function htmlToVisibleText(html: string, maxChars = MAX_VISIBLE_CHARS): string {
-  const text = decodeHtmlEntities(html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/giu, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/giu, " ")
-    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/giu, " ")
-    .replace(/<[^>]+>/gu, " "))
+  const withoutBlocks = HIDDEN_BLOCKS.reduce((text, tag) => replaceElements(text, tag, " "), html);
+  const text = decodeHtmlEntities(replaceTags(withoutBlocks, " "))
     .replace(/\s+/gu, " ")
     .trim();
   return text.length <= maxChars ? text : Array.from(text).slice(0, maxChars).join("");

@@ -15,18 +15,23 @@ export function plannedBulletLines(value: number | undefined): number {
   return Number.isInteger(value) && (value ?? 0) >= 1 ? value! : 1;
 }
 
-export function layoutCanLockBulletLines(result: ResumeCompileResult): boolean {
+/** `minimumUsageRatio` is the fill target below which lines may still grow. */
+export function layoutCanLockBulletLines(
+  result: ResumeCompileResult,
+  minimumUsageRatio = RESUME_GLOBAL_MINIMUM_USAGE_RATIO,
+): boolean {
   return result.pageCount === 1 &&
     result.overflowPx <= RESUME_LAYOUT_TOLERANCE_PX &&
     result.usedHeightPx + RESUME_LAYOUT_TOLERANCE_PX >=
-      result.availableHeightPx * RESUME_GLOBAL_MINIMUM_USAGE_RATIO;
+      result.availableHeightPx * minimumUsageRatio;
 }
 
 export function lockMeasuredBulletLines(
   plans: ResumeBulletLinePlans,
   result: ResumeCompileResult,
+  minimumUsageRatio = RESUME_GLOBAL_MINIMUM_USAGE_RATIO,
 ): ResumeBulletLinePlans {
-  if (!layoutCanLockBulletLines(result)) return plans;
+  if (!layoutCanLockBulletLines(result, minimumUsageRatio)) return plans;
   const measured = new Map(
     result.bullets.map((bullet) => [bullet.bulletId, bullet.lineCount]),
   );

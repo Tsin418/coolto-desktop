@@ -10,7 +10,15 @@ import type {
   ApplicationTombstone,
 } from "../../../tracker/types.js";
 import type { ApplicationProposalService } from "../application-library/application-proposal-service.js";
+import { KeyedSerialQueue } from "./keyed-serial-queue.js";
 import { createApplicationInput } from "./submission-application-input.js";
+
+/**
+ * One Tracker sync per receipt at a time, shared by every service instance:
+ * the model's sync_submission_receipt can overlap a receipt-confirm approval,
+ * and both would otherwise pass the duplicate check and create two Applications.
+ */
+const receiptSyncs = new KeyedSerialQueue();
 
 export class SubmissionReceiptRecovery {
   public constructor(
@@ -27,7 +35,18 @@ export class SubmissionReceiptRecovery {
       .find((value) => value.id === intent.submissionReceiptId);
   }
 
-  public async syncToTracker(
+  public syncToTracker(
+    intent: SubmissionIntentV1,
+    receipt: SubmissionReceiptV1,
+  ): Promise<SubmissionReceiptV1> {
+    return receiptSyncs.run(receipt.id, async () => this.#syncToTracker(
+      intent,
+      // Re-read inside the queue: an earlier sync may have linked it meanwhile.
+      await this.harness.submissions.getReceipt(receipt.id),
+    ));
+  }
+
+  async #syncToTracker(
     intent: SubmissionIntentV1,
     receipt: SubmissionReceiptV1,
   ): Promise<SubmissionReceiptV1> {

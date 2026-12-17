@@ -1,5 +1,7 @@
 export interface EducationDetails {
   gpa: string;
+  /** Set only when the sole stated GPA is a major GPA, so it is labelled as such. */
+  gpaScope?: "major";
   ranking: string;
   courses: string;
 }
@@ -14,8 +16,10 @@ export function extractEducationDetails(
   source: string | null | undefined,
 ): EducationDetails {
   const text = cleanSource(source);
+  const gpa = extractGpa(text);
   return {
-    gpa: extractGpa(text),
+    gpa: gpa.value,
+    ...(gpa.scope === "major" ? { gpaScope: "major" as const } : {}),
     ranking: extractRanking(text),
     courses: extractCourses(text),
   };
@@ -42,8 +46,11 @@ export function presentEducationSupplement(
   language: string,
 ): EducationSupplementalPresentation {
   const chinese = language.toLocaleLowerCase().startsWith("zh");
+  const gpaLabel = details.gpaScope === "major"
+    ? chinese ? "专业 GPA" : "Major GPA"
+    : "GPA";
   const performance = details.gpa
-    ? `GPA ${details.gpa}${details.ranking
+    ? `${gpaLabel} ${details.gpa}${details.ranking
       ? chinese ? `（${details.ranking}）` : ` (${details.ranking})`
       : ""}`
     : details.ranking;
@@ -53,19 +60,44 @@ export function presentEducationSupplement(
   return { performance, coursework };
 }
 
-function extractGpa(text: string): string {
-  const match = text.match(
-    /(?:\bGPA\b|平均绩点|绩点)[ \t]*(?:[:：]|为|是)?[ \t]*(\d+(?:\.\d+)?(?:[ \t]*\/[ \t]*\d+(?:\.\d+)?)?)/iu,
-  );
-  return match?.[1]?.replace(/[ \t]+/gu, "") ?? "";
+type GpaScope = "overall" | "major" | "unqualified";
+
+/**
+ * Qualified GPAs: "专业绩点 3.9/4.0，总绩点 3.5/4.0" states an overall GPA of
+ * 3.5, so the overall one wins, then an unqualified one; a major GPA is used
+ * only when nothing else is stated, and then keeps its "major" label.
+ */
+const GPA_PATTERN =
+  /(?:(总|综合|累计|专业课|专业|主修|\b(?:overall|cumulative|total|major))[ \t]*)?(?:\bGPA\b|平均绩点|绩点)[ \t]*(?:[:：]|为|是)?[ \t]*(\d+(?:\.\d+)?(?:[ \t]*\/[ \t]*\d+(?:\.\d+)?)?)/giu;
+
+function extractGpa(text: string): { value: string; scope: GpaScope } {
+  const stated = [...text.matchAll(GPA_PATTERN)].map((match) => ({
+    value: match[2]!.replace(/[ \t]+/gu, ""),
+    scope: gpaScope(match[1]),
+  }));
+  const chosen = stated.find((gpa) => gpa.scope === "overall") ??
+    stated.find((gpa) => gpa.scope === "unqualified") ??
+    stated.find((gpa) => gpa.scope === "major");
+  return chosen ?? { value: "", scope: "unqualified" };
 }
 
+function gpaScope(qualifier: string | undefined): GpaScope {
+  if (!qualifier) return "unqualified";
+  return /^(?:专业课|专业|主修|major)$/iu.test(qualifier) ? "major" : "overall";
+}
+
+/** Optional ranking words that may lead "前 N%" ("专业成绩排名前 10%"). */
+const RANKING_LEAD =
+  /(?:(专业|年级|综合|班级)[ \t]*)?(?:成绩[ \t]*)?(?:排名[ \t]*)?(?:位列[ \t]*)?$/u;
+
 function extractRanking(text: string): string {
-  const percentage = text.match(
-    /(?:(专业|年级|综合|班级)[ \t]*)?(?:成绩[ \t]*)?(?:排名[ \t]*)?(?:位列[ \t]*)?前[ \t]*(\d+(?:\.\d+)?)[ \t]*%/u,
-  );
-  if (percentage?.[2]) {
-    return `${percentage[1] ?? ""}前 ${percentage[2]}%`;
+  for (const match of text.matchAll(/前[ \t]*(\d+(?:\.\d+)?)[ \t]*%/gu)) {
+    const before = text.slice(0, match.index).replace(/[ \t]+$/u, "");
+    const lead = RANKING_LEAD.exec(before);
+    // Without a ranking word, 前 glued to another Han word is not a rank:
+    // "提前 20% 完成" (finished early), "目前 30%" (currently).
+    if (!lead?.[0] && /\p{Script=Han}$/u.test(before)) continue;
+    return `${lead?.[1] ?? ""}前 ${match[1]}%`;
   }
   const top = text.match(/\btop[ \t]+(\d+(?:\.\d+)?)[ \t]*%/iu);
   if (top?.[1]) return `Top ${top[1]}%`;

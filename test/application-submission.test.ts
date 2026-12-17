@@ -426,7 +426,8 @@ async function setup(
     }),
     submitElement: async (fillId: string) => { submitCalls.push(fillId); },
     waitFor: async () => {
-      if (waitFails) throw new Error("timeout");
+      // The confirmation page only exists after the submit click.
+      if (waitFails || submitCalls.length === 0) throw new Error("timeout");
       return { condition: "text", elapsedMs: 1,
         tab: { id: "tab-1" } } as never;
     },

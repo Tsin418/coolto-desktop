@@ -21,7 +21,11 @@ import { validateSemanticTailRewrite } from
 import { bestWorkingCandidates } from
   "./semantic-tail-working-candidate.js";
 import { resolveSemanticTailEvidence } from "./semantic-tail-evidence.js";
-import { updateTailReflowProgress } from "./tail-reflow-progress.js";
+import {
+  claimSemanticTailEvidence,
+  unclaimedTailCandidates,
+} from "./semantic-tail-evidence-claims.js";
+import { semanticTailBatchProgress } from "./semantic-tail-batch-progress.js";
 import { tailGrowthFingerprint } from "./tail-repair-state.js";
 import { tailRepairBatch } from "./tail-repair-targets.js";
 import type { ResumeWorkspace } from "./types.js";
@@ -125,6 +129,22 @@ export async function processSemanticTailRewriteBatch(
     ? await measureSemanticTailCandidates(workspace, prepared, compiler)
     : [];
   const selection = selectSemanticTailCandidates(measured);
+  const claims = claimSemanticTailEvidence(
+    workspace,
+    selection.selected,
+    measured.filter((candidate) =>
+      !selection.rejected.some((entry) => entry.candidate === candidate)
+    ),
+  );
+  for (const { candidate, reason } of claims.conflicts) {
+    feedback.push({
+      bulletId: candidate.bulletId,
+      candidateIndex: candidate.candidateIndex,
+      strategy: candidate.strategy,
+      status: "rejected",
+      reason,
+    });
+  }
   for (const rejected of selection.rejected) {
     feedback.push({
       bulletId: rejected.candidate.bulletId,
@@ -136,7 +156,7 @@ export async function processSemanticTailRewriteBatch(
       lastLineRatio: rejected.candidate.lastLineRatio,
     });
   }
-  const selected = await verifySelection(workspace, selection.selected, compiler);
+  const selected = await verifySelection(workspace, claims.selected, compiler);
   const updates = selected.map((candidate) => ({
     bulletId: candidate.bulletId,
     text: candidate.revisedText,
@@ -155,41 +175,13 @@ export async function processSemanticTailRewriteBatch(
   }
   const selectedIds = new Set(selected.map((candidate) => candidate.bulletId));
   const workingById = bestWorkingCandidates(
-    measured,
+    unclaimedTailCandidates(workspace, measured, selected),
     selectedIds,
     targets,
   );
-  const failedIds = new Set(workspace.compileResult.bullets
-    .filter((bullet) => !bullet.passed)
-    .map((bullet) => bullet.bulletId));
-  const progress = updateTailReflowProgress(
-    workspace.tailRepairProgress,
-    inputs.map((input) => ({
-      bulletId: input.bulletId,
-      applied: selectedIds.has(input.bulletId),
-      rewriteFingerprint: tailGrowthFingerprint(
-        input.candidates.map((candidate) => candidate.revisedText).join("\n"),
-      ),
-      ...(!selectedIds.has(input.bulletId)
-        ? {
-          rejectedRewrite: input.candidates.at(-1)?.revisedText ?? "",
-          ...(workingById.get(input.bulletId)
-            ? {
-              workingText: workingById.get(input.bulletId)!.revisedText,
-              workingLineCount: workingById.get(input.bulletId)!.lineCount,
-              workingLastLineRatio:
-                workingById.get(input.bulletId)!.lastLineRatio,
-              ...(workingById.get(input.bulletId)!.lengthBudget
-                ? { workingLengthBudget:
-                    workingById.get(input.bulletId)!.lengthBudget }
-                : {}),
-            }
-            : {}),
-        }
-        : {}),
-    })),
-    failedIds,
-  );
+  const progress = semanticTailBatchProgress({
+    workspace, inputs, selectedIds, workingById,
+  });
   const rejectedFeedback = feedback.filter((entry) =>
     entry.status === "rejected"
   );

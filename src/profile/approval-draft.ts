@@ -5,8 +5,15 @@ import type { ProfileWriteProposal } from "./types.js";
 export const PROFILE_UPDATE_ACTION_TYPE = "profile.update";
 export const PROFILE_UPDATE_APPROVAL_SCOPE = "profile.update";
 
+/**
+ * Carries the snapshot the card was built from, so the executor can honor the
+ * card's per-field selection and edits without trusting renderer-supplied values.
+ */
 export interface ProfileUpdateApprovalPayload {
   proposalId: string;
+  kind: ProfileWriteProposal["kind"];
+  current: UserProfile;
+  next: UserProfile | null;
 }
 
 const CONTACT_FIELDS = [
@@ -14,23 +21,28 @@ const CONTACT_FIELDS = [
   "linkedinUrl", "githubUrl", "personalWebsite",
 ] as const;
 
+/** Contact fields the card offers as tickable, editable rows. */
+export function profileUpdateContactFields(current: UserProfile, next: UserProfile | null) {
+  return next
+    ? CONTACT_FIELDS
+      .filter((field) => current[field] !== next[field])
+      .map((field) => ({
+        field, label: profileFieldLabel(field),
+        currentValue: current[field],
+        proposedValue: next[field] ?? "",
+        selectedByDefault: true,
+        confidence: "high" as const,
+      }))
+    : [];
+}
+
 export function createProfileUpdateApprovalDraft(
   proposal: ProfileWriteProposal,
 ): ApprovalDraft {
   if (!proposal.next && proposal.kind !== "accept_server") {
     throw new Error("个人资料更新提案缺少目标值");
   }
-  const profileFields = proposal.next
-    ? CONTACT_FIELDS
-      .filter((field) => proposal.current[field] !== proposal.next![field])
-      .map((field) => ({
-        field, label: profileFieldLabel(field),
-        currentValue: proposal.current[field],
-        proposedValue: proposal.next![field] ?? "",
-        selectedByDefault: true,
-        confidence: "high" as const,
-      }))
-    : [];
+  const profileFields = profileUpdateContactFields(proposal.current, proposal.next);
   const items = proposal.next ? profileItems(proposal.current, proposal.next) : [];
   if (!profileFields.length && !items.length && proposal.kind !== "accept_server") {
     throw new Error("个人资料没有需要更新的字段");
@@ -57,7 +69,11 @@ export function createProfileUpdateApprovalDraft(
 export function createProfileUpdateApprovalPayload(
   proposal: ProfileWriteProposal,
 ): ProfileUpdateApprovalPayload {
-  return { proposalId: proposal.id };
+  return {
+    proposalId: proposal.id, kind: proposal.kind,
+    current: structuredClone(proposal.current),
+    next: proposal.next ? structuredClone(proposal.next) : null,
+  };
 }
 
 function profileItems(current: UserProfile, next: UserProfile): ApprovalPreviewItem[] {

@@ -5,6 +5,7 @@ import {
   type ParsedMaterialDocument,
 } from "../files/parse-selected-file.js";
 import type { MaterialFileBoundary } from "./material-file-boundary.js";
+import { isSafeMaterialFilename, MATERIAL_FALLBACK_TITLE, materialTitleFromFilename } from "./material-filename.js";
 import {
   deriveMaterialId,
   hashMaterialBytes,
@@ -74,16 +75,19 @@ export class MaterialImportService {
     const parsed = await this.#parser.parse({ metadata: selected.metadata, content: Buffer.from(bytes) });
     const capturedAt = input.capturedAt ?? new Date().toISOString();
     const mediaKind = mediaKindFor(selected.metadata.type, parsed.requiresOcr);
+    const filename = selected.metadata.filename;
+    // A name the file-name rule refuses (e.g. "example.com.pdf") is dropped, not fatal to the import.
+    const originalFilename = filename.trim() && isSafeMaterialFilename(filename) ? filename : null;
     const asset = createAsset({
       ownerId,
       contentHash,
       mediaKind,
       sourceKind,
       sourceLabel: input.sourceLabel ?? null,
-      originalFilename: selected.metadata.filename,
-      // The library passes the file's own name; "名称.txt" would read as a host name.
-      title: !input.title?.trim() || input.title === selected.metadata.filename
-        ? titleFromFilename(selected.metadata.filename) : input.title,
+      originalFilename,
+      // The library passes the file's own name as the title; it becomes the name without extension.
+      title: !input.title?.trim() || input.title === filename
+        ? (originalFilename ? materialTitleFromFilename(originalFilename) : MATERIAL_FALLBACK_TITLE) : input.title,
       capturedAt,
       needsOcr: parsed.requiresOcr,
     });
@@ -109,7 +113,7 @@ function createAsset(input: {
   mediaKind: MaterialMediaKind;
   sourceKind: MaterialSourceKind;
   sourceLabel: string | null;
-  originalFilename: string;
+  originalFilename: string | null;
   title: string;
   capturedAt: string;
   needsOcr: boolean;
@@ -143,7 +147,4 @@ function mediaKindFor(type: string, needsOcr: boolean): MaterialMediaKind {
   if (type === "jpg" || type === "jpeg" || type === "png") return type;
   if (type === "pdf" || type === "docx" || type === "text" || type === "markdown") return type;
   throw new Error(`不支持的材料类型：${type}`);
-}
-function titleFromFilename(filename: string): string {
-  return filename.replace(/\.[^.]+$/u, "").trim() || "本地材料";
 }

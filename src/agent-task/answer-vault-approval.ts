@@ -1,4 +1,5 @@
 import type { ApprovalDraft } from "../approvals/types.js";
+import { normalizeAnswerQuestionKey } from "./answer-vault-key.js";
 import { canonicalHash } from "./canonical-hash.js";
 import type { AnswerVaultWriteInputV1 } from "./answer-vault-types.js";
 import type { JsonValue } from "./json-types.js";
@@ -10,7 +11,7 @@ export function createAnswerVaultApprovalDraft(
 ): ApprovalDraft {
   const scope = {
     category: input.category,
-    questionKey: input.questionKey.trim(),
+    questionKey: normalizeAnswerQuestionKey(input.questionKey),
     scopeDomains: [...input.scopeDomains].sort(),
   };
   return {

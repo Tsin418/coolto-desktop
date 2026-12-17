@@ -19,6 +19,7 @@ import ProfileSyncBanner from "./ProfileSyncBanner.vue";
 import ProfileTargetEditor from "./ProfileTargetEditor.vue";
 import { useProfileSelectOptions } from "../profile/profile-select-options";
 import { isImeComposing } from "../lib/ime-keyboard";
+import { translate, translateFormat } from "../i18n/locale";
 
 const props = defineProps<{ api: DesktopApi }>();
 const emit = defineEmits<{ close: [] }>();
@@ -48,7 +49,7 @@ const careerDiffs = computed(() => {
   const values = [
     ["当前职位", current.currentTitle, next.currentTitle],
     ["当前公司", current.currentCompany, next.currentCompany],
-    ["工作年限", current.yearsOfExperience == null ? null : `${current.yearsOfExperience} 年`, next.yearsOfExperience == null ? null : `${next.yearsOfExperience} 年`],
+    ["工作年限", yearsText(current.yearsOfExperience), yearsText(next.yearsOfExperience)],
     ["职业阶段", current.careerStage, next.careerStage],
     ["默认语言", current.preferredLanguage, next.preferredLanguage],
     ["默认风格", current.resumeStyle, next.resumeStyle],
@@ -107,7 +108,10 @@ function keydown(event: KeyboardEvent): void {
   }
 }
 
-function text(value: string | null | undefined): string { return value || "未填写"; }
+function text(value: string | null | undefined): string { return value || translate("未填写"); }
+function yearsText(value: number | null | undefined): string | null {
+  return value == null ? null : translateFormat("{years} 年", { years: value });
+}
 function careerStageText(value: string | null | undefined): string {
   return profileCareerStageLabel(value);
 }
@@ -116,8 +120,8 @@ function defaultText(kind: "language" | "resumeStyle", value: string | null | un
 }
 function targetsText(targets = state.profile.value?.careerTargets): string {
   return targets?.map((target) =>
-    `${target.isPrimary ? "主要：" : ""}${[target.role, ...target.industries, ...target.locations].filter(Boolean).join(" · ")}`,
-  ).join("；") || "未设置";
+    `${target.isPrimary ? translate("主要：") : ""}${[target.role, ...target.industries, ...target.locations].filter(Boolean).join(" · ")}`,
+  ).join("；") || translate("未设置");
 }
 </script>
 
@@ -164,7 +168,7 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
           </div>
           <footer class="profile-dialog-footer">
             <div class="dialog-actions">
-              <button class="secondary-button" type="button" data-profile-initial-focus :disabled="state.busy.value" @click="state.cancelEdit">{{ $t('返回修改') }}</button>
+              <button class="secondary-button" type="button" data-profile-initial-focus :disabled="state.busy.value" @click="state.backToEdit">{{ $t('返回修改') }}</button>
               <button class="primary-button" type="button" :disabled="state.busy.value" @click="state.confirm">{{ state.busy.value ? $t('正在保存…') : $t('确认并保存') }}</button>
             </div>
           </footer>
@@ -210,7 +214,7 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
             <h3>{{ $t('当前职业') }}</h3>
             <dl>
               <div><dt>{{ $t('职位 / 公司') }}</dt><dd>{{ [state.profile.value.currentTitle, state.profile.value.currentCompany].filter(Boolean).join(' · ') || $t('未填写') }}</dd></div>
-              <div><dt>{{ $t('工作年限') }}</dt><dd>{{ state.profile.value.yearsOfExperience === null || state.profile.value.yearsOfExperience === undefined ? $t('未填写') : `${state.profile.value.yearsOfExperience} 年` }}</dd></div>
+              <div><dt>{{ $t('工作年限') }}</dt><dd>{{ yearsText(state.profile.value.yearsOfExperience) ?? $t('未填写') }}</dd></div>
               <div><dt>{{ $t('职业阶段') }}</dt><dd>{{ $t(careerStageText(state.profile.value.careerStage)) }}</dd></div>
             </dl>
           </div>

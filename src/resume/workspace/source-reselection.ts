@@ -18,13 +18,20 @@ export function retainContentAcrossSourceExpansion(
   );
   const structure = structuredClone(fresh);
   const retainedBulletIds = new Set<string>();
+  const citesRetainedSources = bulletSourcesRetained(
+    previous,
+    nextSnapshot,
+    unchangedExperiences,
+  );
   for (const section of structure.sections) {
     for (const item of section.items) {
       if (!item.source_experience_id) continue;
       if (!unchangedExperiences.has(item.source_experience_id)) continue;
       const prior = previousItems.get(item.id);
       if (!prior) continue;
-      item.bullets = structuredClone(prior.bullets);
+      item.bullets = structuredClone(
+        prior.bullets.filter((bullet) => citesRetainedSources(bullet.id)),
+      );
       item.bullets.forEach((bullet) => retainedBulletIds.add(bullet.id));
     }
   }
@@ -73,6 +80,37 @@ function unchangedExperienceIds(
       ? [experience.id]
       : [];
   }));
+}
+
+/**
+ * Skills bullets may cite any experience, so the item's own source being
+ * unchanged is not enough: every cited excerpt must still be selected and
+ * unchanged, and cited user supplements must still belong to the selection.
+ */
+function bulletSourcesRetained(
+  previous: ResumeWorkspace,
+  next: ResumeSourceSnapshot,
+  unchanged: ReadonlySet<string>,
+): (bulletId: string) => boolean {
+  const selected = new Set(next.experiences.map((experience) => experience.id));
+  const bindings = new Map(
+    previous.bindings.map((binding) => [binding.bulletId, binding]),
+  );
+  const provenance = new Map(
+    (previous.bulletProvenance ?? []).map((entry) => [entry.bulletId, entry]),
+  );
+  const supplementalOwner = new Map(
+    (previous.supplementalEvidence ?? []).map((entry) =>
+      [entry.evidenceId, entry.experienceId] as const),
+  );
+  return (bulletId) =>
+    (bindings.get(bulletId)?.excerpts ?? []).every((excerpt) =>
+      unchanged.has(excerpt.experienceId)
+    ) &&
+    (provenance.get(bulletId)?.evidenceIds ?? []).every((evidenceId) => {
+      const owner = supplementalOwner.get(evidenceId);
+      return owner === undefined || selected.has(owner);
+    });
 }
 
 function hasPendingConfirmation(

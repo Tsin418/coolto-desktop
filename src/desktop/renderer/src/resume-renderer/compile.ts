@@ -6,7 +6,7 @@ import {
 import type { ResumeStructure } from "../../../../resume/types";
 import { resolveTailPolicy } from "../../../../resume/tail-policy";
 import { measureResumeDom } from "./dom-measurement";
-import { waitForResumeFonts } from "./font-readiness";
+import { settleResumeFontLoads, waitForResumeFonts } from "./font-readiness";
 import { renderResume } from "./render-dom";
 import {
   effectiveTargetBand,
@@ -94,6 +94,8 @@ export async function compileResume(
   await nextFrame();
   await nextFrame();
   const measurement = measureResumeDom(page, tailPolicy, structure.language);
+  // compileForPdf prints right after this result; nothing may still be loading.
+  await settleResumeFontLoads();
   violations.push(...measurement.violations);
   appendLayoutViolations(
     violations,

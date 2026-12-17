@@ -47,7 +47,7 @@ export class InboxSignalInterviewService {
     if (current && current.applicationId !== application.id) {
       throw new Error("InterviewRound 不属于邮件关联的 Application");
     }
-    const next = validateInterview(keepOmittedFields(input.value, current));
+    const next = validateInterview(keepOmittedFields(input.value, current), current?.timezone);
     if (input.mutation === "create" && (!next.scheduledAt || !next.timezone.trim())) {
       throw new Error("面试邀请缺少完整时间或时区，必须先询问用户");
     }

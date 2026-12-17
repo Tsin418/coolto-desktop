@@ -1,11 +1,12 @@
-import { Agent, type AgentEvent, type AgentMessage, type AgentTool } from
+import { Agent, convertToLlm, type AgentMessage, type AgentTool } from
   "@earendil-works/pi-agent-core";
 import { ApprovalManager } from "../approvals/approval-manager.js";
 import type { ApprovalDecision, ApprovalRequest } from "../approvals/types.js";
 import { isTransientModelError, MODEL_TRANSIENT_ERROR, OUTPUT_REPETITION_ERROR,
   outputRepetitionError, turnGovernorError } from "./agent-errors.js";
+import { AgentRunSignal } from "./agent-run-signal.js";
 import type { CooltoAgentListener, CooltoAgentOptions } from "./coolto-agent-types.js";
-import { guardFailureEvent, mapPiEvent } from "./events.js";
+import { subscribeCooltoAgent } from "./coolto-agent-subscription.js";
 import { recoverFromOutputRepetition, recoverFromTurnGovernor,
   recoveryRequiresToolCall, recoveryStreamOptions } from "./model-output-recovery.js";
 import { wrapResumeGenerationFollowUp } from "./internal-prompt.js";
@@ -25,6 +26,7 @@ export class CooltoAgent {
   #modelErrorMessage: string | undefined;
   #transientRecoveryRemaining = 0;
   #promptSequence = 0;
+  readonly #run = new AgentRunSignal();
   public constructor(options: CooltoAgentOptions) {
     this.#approvalManager = options.approvalManager;
     this.#turnGovernor = options.turnGovernor;
@@ -37,6 +39,9 @@ export class CooltoAgent {
         tools: options.tools,
         thinkingLevel: options.thinkingLevel ?? "off",
       },
+      // pi's harness conversion keeps compactionSummary as model context; the
+      // bare Agent default would silently drop it.
+      convertToLlm,
       streamFn: (model, context, streamOptions) => options.streamFn(
         model, context,
         recoveryStreamOptions(streamOptions, this.#requireToolCall),
@@ -117,9 +122,18 @@ export class CooltoAgent {
     if (this.isRunning) throw new Error("Agent 运行期间不能切换工具");
     this.#agent.state.tools = tools;
   }
+  /** Binds the host's per-run Stop signal; returns the unbind function. */
+  public bindRunSignal(signal: AbortSignal): () => void {
+    return this.#run.bind(signal, () => this.#agent.abort());
+  }
+  public get runSignal(): AbortSignal | undefined { return this.#run.signal; }
   public async prompt(input: string): Promise<void> {
     const text = input.trim();
     if (text.length === 0) return;
+    this.#run.throwIfAborted();
+    // A host follow-up queued by a turn that also stopped the run is stale
+    // (an active, still-settling run keeps its queue: pi rejects this prompt).
+    if (!this.isRunning) this.#agent.clearFollowUpQueue();
     this.#stoppedForOutputRepetition = false;
     this.#outputRepetitionReason = undefined;
     this.#promptSequence += 1;
@@ -127,8 +141,15 @@ export class CooltoAgent {
     this.#transientRecoveryRemaining = 1;
     this.#turnGovernor?.reset();
     this.#outputRepetitionGuard.reset();
-    await this.#agent.prompt(text);
-    this.#requireToolCall = false;
+    try {
+      await this.#agent.prompt(text);
+      this.#requireToolCall = false;
+      if (!this.#run.aborted) await this.#recoverAfterPrompt();
+    } finally {
+      if (!this.isRunning) this.#agent.clearFollowUpQueue();
+    }
+  }
+  async #recoverAfterPrompt(): Promise<void> {
     while (
       this.#stoppedForOutputRepetition &&
       this.#discardAbortedAssistantMessage()
@@ -193,41 +214,13 @@ export class CooltoAgent {
   }
 
   public subscribe(listener: CooltoAgentListener): () => void {
-    const unsubscribeAgent = this.#agent.subscribe(
-      async (event: AgentEvent, signal: AbortSignal) => {
-        const mapped = mapPiEvent(event);
-        if (mapped) {
-          if (
-            mapped.type === "run.failed" &&
-            isTransientModelError(this.#modelErrorMessage) &&
-            this.#transientRecoveryRemaining > 0
-          ) return;
-          if (
-            mapped.type === "run.completed" &&
-            isTransientModelError(this.#modelErrorMessage) &&
-            this.#transientRecoveryRemaining > 0
-          ) return;
-          if (
-            mapped.type === "run.completed" &&
-            this.#guardStopError
-          ) {
-            if (this.#stoppedForOutputRepetition) return;
-            await listener(guardFailureEvent(
-              this.#guardStopError!, this.#turnGovernor?.stopReason,
-            ), signal);
-            return;
-          }
-          await listener(mapped, signal);
-        }
-      },
-    );
-    const unsubscribeApprovals = this.#approvalManager?.subscribe(
-      async (event) => listener(event, new AbortController().signal),
-    );
-    return () => {
-      unsubscribeAgent();
-      unsubscribeApprovals?.();
-    };
+    return subscribeCooltoAgent(this.#agent, this.#approvalManager, {
+      transientRecoveryPending: () =>
+        isTransientModelError(this.#modelErrorMessage) && this.#transientRecoveryRemaining > 0,
+      guardStopError: () => this.#guardStopError,
+      stoppedForOutputRepetition: () => this.#stoppedForOutputRepetition,
+      turnGovernorStopReason: () => this.#turnGovernor?.stopReason,
+    }, listener);
   }
 
   #discardAbortedAssistantMessage(): boolean {

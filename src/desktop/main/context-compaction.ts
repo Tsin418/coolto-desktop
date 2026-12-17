@@ -1,11 +1,11 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
-import {
-  estimateContextTokens,
-  estimateTokens,
-  generateSummary,
-} from "@earendil-works/pi-agent-core";
+import { generateSummary } from "@earendil-works/pi-agent-core";
 import type { CooltoAgent } from "../../agent/coolto-agent.js";
+import {
+  compactionContextTokens,
+  retainAuthoritativeTail,
+} from "./context-compaction-tail.js";
 
 const SUMMARY_TOKENS = 16_000;
 const INPUT_HEADROOM_RATIO = 0.9;
@@ -27,6 +27,8 @@ export interface CompactionDependencies {
   model?: Model<Api>;
   thresholdTokens?: number;
   profilePreferenceAuthority?: ProfilePreferenceCompactionAuthority;
+  /** Aborts the summary request; defaults to the agent's current run (Stop) signal. */
+  signal?: AbortSignal;
 }
 
 export interface ContextCompactionBudget {
@@ -56,15 +58,16 @@ export async function maybeCompactAgentContext(
   if (!deps.models || !deps.model) return false;
   const budget = contextCompactionBudget(deps.model, deps.thresholdTokens);
   const messages = agent.getMessages();
-  const estimate = estimateContextTokens(messages);
-  if (estimate.tokens < budget.thresholdTokens) return false;
+  const tokensBefore = compactionContextTokens(messages);
+  if (tokensBefore < budget.thresholdTokens) return false;
+  const signal = deps.signal ?? agent.runSignal;
   const safeMessages = redactProfilePreferenceMessages(messages, deps.profilePreferenceAuthority);
-  const summary = await generateSummary(safeMessages, deps.models, deps.model, budget.summaryTokens);
-  if (summary.ok === false || !summary.value) return false;
+  const summary = await generateSummary(safeMessages, deps.models, deps.model, budget.summaryTokens, signal);
+  if (summary.ok === false || !summary.value || signal?.aborted) return false;
   const kept = retainAuthoritativeTail(safeMessages, budget.keepRecentTokens);
   agent.replaceMessages([{
     role: "compactionSummary", summary: summary.value,
-    tokensBefore: estimate.tokens, timestamp: Date.now(),
+    tokensBefore, timestamp: Date.now(),
   }, ...kept]);
   return true;
 }
@@ -100,42 +103,4 @@ export function profilePreferenceCompactionMarker(
   const profileVersion = authority?.profileVersion ?? "unknown";
   const resolutionHash = authority?.resolutionHash ?? "unknown";
   return `${PROFILE_PREFERENCE_COMPACTION_MARKER} profileVersion=${profileVersion} resolutionHash=${resolutionHash}`;
-}
-
-function retainAuthoritativeTail(messages: AgentMessage[], budget: number): AgentMessage[] {
-  const protectedIndexes = authoritativeResultIndexes(messages);
-  let used = [...protectedIndexes].reduce((total, index) => total + estimateTokens(messages[index]!), 0);
-  const keptIndexes = new Set(protectedIndexes);
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (!message || keptIndexes.has(index)) continue;
-    const tokens = estimateTokens(message);
-    if (used + tokens > budget && keptIndexes.size > 0) break;
-    used += tokens;
-    keptIndexes.add(index);
-  }
-  return [...keptIndexes].sort((left, right) => left - right).map((index) => messages[index]!);
-}
-
-function authoritativeResultIndexes(messages: AgentMessage[]): Set<number> {
-  const sourceTools = new Set(["create_resume_workspace"]);
-  const workspaceTools = new Set([
-    "create_resume_workspace", "get_resume_workspace", "apply_resume_content",
-    "add_resume_material", "confirm_no_resume_material", "pause_resume_for_material",
-    "decline_resume_material",
-  ]);
-  let source = -1;
-  let workspace = -1;
-  let profile = -1;
-  let preference = -1;
-  let error = -1;
-  messages.forEach((message, index) => {
-    if (message.role !== "toolResult") return;
-    if (sourceTools.has(message.toolName)) source = index;
-    if (workspaceTools.has(message.toolName)) workspace = index;
-    if (message.toolName === "get_user_profile" || message.toolName === "prepare_profile_update") profile = index;
-    if (message.toolName === "get_preferences" || message.toolName === "resolve_preferences" || message.toolName === "prepare_preference_change") preference = index;
-    if (message.isError) error = index;
-  });
-  return new Set([source, workspace, profile, preference, error].filter((index) => index >= 0));
 }

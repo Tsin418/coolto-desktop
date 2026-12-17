@@ -16,8 +16,12 @@ import {
   nextFocusedExperienceId,
   uniqueExperienceIds,
 } from "./experience-import-focus";
+import { useHeldSyncReload } from "./use-held-sync-reload";
 
-export function useExperienceLibrary() {
+export function useExperienceLibrary(options: {
+  /** True while a page reload would tear down unsaved work (an open editor). */
+  holdReload?: () => boolean;
+} = {}) {
   const catalog = ref<ExperienceSummary[]>([]);
   const query = ref("");
   const category = ref<ExperienceCategory | "">("");
@@ -71,16 +75,17 @@ export function useExperienceLibrary() {
     const version = ++loadVersion;
     loading.value = true;
     error.value = undefined;
-    catalog.value = [];
-    selected.value = undefined;
+    // The current list and detail stay on screen until the new results arrive.
     try {
       const result = await desktopApi.experiences.search({
         status: status.value,
         limit: 500,
       });
       if (version !== loadVersion) return;
+      const shownId = selectedId.value;
       catalog.value = result.items;
       ensureSelection(preferredId);
+      if (shownId && selectedId.value === shownId) void loadDetail(shownId, false, true);
     } catch (cause) {
       if (version === loadVersion) error.value = translate(messageOf(cause, "经历仓库加载失败"));
     } finally {
@@ -149,11 +154,11 @@ export function useExperienceLibrary() {
     if (nextId) await select(nextId);
   }
 
-  async function loadDetail(experienceId: string, open: boolean): Promise<void> {
+  async function loadDetail(experienceId: string, open: boolean, quiet = false): Promise<void> {
     const version = ++detailVersion;
     selectedId.value = experienceId;
     if (open) detailOpen.value = true;
-    detailLoading.value = true;
+    if (!quiet) detailLoading.value = true;
     error.value = undefined;
     try {
       const detail = await desktopApi.experiences.get(experienceId);
@@ -193,13 +198,20 @@ export function useExperienceLibrary() {
     tags.value = [];
   }
 
-  watch(status, () => void load());
+  watch(status, () => {
+    catalog.value = []; // the old list belongs to the other status
+    void load();
+  });
   watch(
     () => visible.value.map((item) => item.id).join("\u0000"),
     ensureSelection,
   );
+  const reloadAfterSync = useHeldSyncReload(
+    () => void load(selectedId.value),
+    options.holdReload,
+  );
   onMounted(() => {
-    unsubscribeSync = desktopApi.auth.onSyncCompleted(() => void load(selectedId.value));
+    unsubscribeSync = desktopApi.auth.onSyncCompleted(reloadAfterSync);
     void load();
   });
   onBeforeUnmount(() => unsubscribeSync?.());

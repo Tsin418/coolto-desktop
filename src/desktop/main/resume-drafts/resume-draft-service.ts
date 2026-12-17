@@ -1,5 +1,4 @@
 import type { ResumeWorkspace } from "../../../resume/workspace/types.js";
-import { randomUUID } from "node:crypto";
 import {
   appendDraftCheckpoint,
   createLocalResumeDraft,
@@ -15,8 +14,21 @@ import type {
 } from "../../../resume/draft/types.js";
 import { resumeGenerationReadiness } from "../../../resume/workspace/generation-readiness.js";
 import { ResumeDraftFileRepository } from "./draft-file-repository.js";
+import {
+  draftChangedError,
+  draftHead,
+  sameDraftHead,
+  type ResumeDraftHead,
+} from "./draft-content.js";
+import {
+  applyDraftChangeProposal,
+  type ResumeDraftChangeProposal,
+} from "./draft-proposal.js";
 
 export class ResumeDraftService {
+  /** Head of each draft as this service last wrote it for the agent (sync or proposal). */
+  readonly #agentHeads = new Map<string, ResumeDraftHead>();
+
   public constructor(
     private readonly ownerId: string,
     private readonly repository: ResumeDraftFileRepository,
@@ -66,6 +78,8 @@ export class ResumeDraftService {
     conversationId: string;
     workspace: ResumeWorkspace;
     artifactId?: string;
+    /** Head the workspace was derived from; defaults to this service's last agent write. */
+    base?: ResumeDraftHead;
   }): Promise<{ draft: LocalResumeDraft; created: boolean }> {
     const existing = input.artifactId
       ? await this.repository.get(input.artifactId)
@@ -84,7 +98,9 @@ export class ResumeDraftService {
           conversationId: input.conversationId,
           workspace: input.workspace,
         });
-    await this.repository.save(draft);
+    const expectedHead = existing ? this.agentBase(existing, input) : undefined;
+    await this.repository.save(draft, expectedHead ? { expectedHead } : {});
+    this.#agentHeads.set(draft.artifactId, draftHead(input.workspace));
     const saved = resumeGenerationReadiness(input.workspace).ready
       ? await this.ensureGeneratedCheckpoint(draft.artifactId)
       : draft;
@@ -119,30 +135,16 @@ export class ResumeDraftService {
     return draft;
   }
 
-  public async proposeChange(input: {
-    artifactId: string;
-    base: ResumeWorkspace;
-    proposed: ResumeWorkspace;
-    summary: string;
-  }): Promise<LocalResumeDraft> {
-    const draft = await this.repository.get(input.artifactId);
-    const changedBulletIds = changedBullets(input.base, input.proposed);
-    if (!workspaceContentChanged(input.base, input.proposed)) return draft;
-    const updated: LocalResumeDraft = {
-      ...draft,
-      updatedAt: new Date().toISOString(),
-      workspace: structuredClone(input.proposed),
-      pendingChange: {
-        id: randomUUID(),
-        createdAt: new Date().toISOString(),
-        summary: input.summary.trim() || "AI 修改简历内容",
-        changedBulletIds,
-        base: structuredClone(input.base),
-        proposed: structuredClone(input.proposed),
-      },
-    };
-    await this.repository.save(updated);
-    return updated;
+  public proposeChange(input: ResumeDraftChangeProposal): Promise<LocalResumeDraft> {
+    // Locked here too: the end-of-run proposal runs outside syncLatestWorkspace's lock.
+    return this.repository.withArtifactOperationLock(input.artifactId, async () => {
+      const draft = await this.repository.get(input.artifactId);
+      const updated = applyDraftChangeProposal(draft, input);
+      if (updated === draft) return draft;
+      await this.repository.save(updated, { expectedHead: draftHead(draft.workspace) });
+      this.#agentHeads.set(updated.artifactId, draftHead(updated.workspace));
+      return updated;
+    });
   }
 
   public async acceptPendingChange(
@@ -179,18 +181,22 @@ export class ResumeDraftService {
     return rejected;
   }
 
-  public async markExperienceSync(
+  public markExperienceSync(
     artifactId: string,
     state: ResumeDraftExperienceSyncState,
   ): Promise<LocalResumeDraft> {
-    const draft = await this.repository.get(artifactId);
-    const updated: LocalResumeDraft = {
-      ...draft,
-      updatedAt: new Date().toISOString(),
-      experienceSync: structuredClone(state),
-    };
-    await this.repository.save(updated);
-    return updated;
+    // Locked: this read-modify-write would otherwise drop a checkpoint, cloud link or
+    // conversation link written at the same revision while it was reading.
+    return this.repository.withArtifactOperationLock(artifactId, async () => {
+      const draft = await this.repository.get(artifactId);
+      const updated: LocalResumeDraft = {
+        ...draft,
+        updatedAt: new Date().toISOString(),
+        experienceSync: structuredClone(state),
+      };
+      await this.repository.save(updated);
+      return updated;
+    });
   }
 
   public artifactReference(draft: LocalResumeDraft): ResumeDraftArtifactReference {
@@ -212,35 +218,25 @@ export class ResumeDraftService {
 
   public async clearAll(): Promise<void> {
     await this.repository.clearAll();
+    this.#agentHeads.clear();
   }
-}
 
-function workspaceContentChanged(
-  base: ResumeWorkspace,
-  proposed: ResumeWorkspace,
-): boolean {
-  return (
-    JSON.stringify(base.structure) !== JSON.stringify(proposed.structure) ||
-    JSON.stringify(base.bindings) !== JSON.stringify(proposed.bindings) ||
-    JSON.stringify(base.supplementalEvidence ?? []) !==
-      JSON.stringify(proposed.supplementalEvidence ?? [])
-  );
-}
-
-function changedBullets(
-  base: ResumeWorkspace,
-  proposed: ResumeWorkspace,
-): string[] {
-  const before = new Map(
-    base.structure.sections.flatMap((section) =>
-      section.items.flatMap((item) =>
-        item.bullets.map((bullet) => [bullet.id, bullet.text] as const),
-      ),
-    ),
-  );
-  return proposed.structure.sections
-    .flatMap((section) => section.items)
-    .flatMap((item) => item.bullets)
-    .filter((bullet) => before.get(bullet.id) !== bullet.text)
-    .map((bullet) => bullet.id);
+  /**
+   * The head an agent sync must still find on disk. Without one recorded this session (e.g.
+   * after a restart) the head on disk is the base, but the same revision with other content
+   * is a manual edit the agent never saw.
+   */
+  private agentBase(
+    existing: LocalResumeDraft,
+    input: { workspace: ResumeWorkspace; base?: ResumeDraftHead },
+  ): ResumeDraftHead {
+    const known = input.base ?? this.#agentHeads.get(existing.artifactId);
+    if (known) return known;
+    const current = draftHead(existing.workspace);
+    const incoming = draftHead(input.workspace);
+    if (current.revision === incoming.revision && !sameDraftHead(current, incoming)) {
+      throw draftChangedError(current.revision);
+    }
+    return current;
+  }
 }

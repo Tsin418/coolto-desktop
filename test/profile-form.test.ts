@@ -52,7 +52,7 @@ test("Profile keeps unknown legacy defaults readable without treating them as ne
   assert.equal(profileCareerStageLabel("early_career"), "early_career");
 });
 
-test("Profile legacy arrays become one stable compatibility target and edits allocate opaque identity", () => {
+test("Profile legacy arrays become stable compatibility targets per role and edits allocate opaque identity", () => {
   const { careerTargets: _targets, ...legacyProfileBase } = profile();
   const legacyProfile = {
     ...legacyProfileBase,
@@ -60,12 +60,12 @@ test("Profile legacy arrays become one stable compatibility target and edits all
   };
   const first = profileDraft(legacyProfile);
   const second = profileDraft(legacyProfile);
-  assert.equal(first.careerTargets.length, 1);
-  assert.equal(first.careerTargets[0]?.idKind, "legacy_compatibility");
-  assert.equal(first.careerTargets[0]?.role, "产品经理");
+  assert.equal(first.careerTargets.length, 2);
+  assert.ok(first.careerTargets.every((target) => target.idKind === "legacy_compatibility"));
+  assert.deepEqual(first.careerTargets.map((target) => target.role), ["产品经理", "工程师"]);
   const edited = {
     ...first,
-    careerTargets: [{ ...first.careerTargets[0]!, role: "高级产品经理" }],
+    careerTargets: [{ ...first.careerTargets[0]!, role: "高级产品经理" }, first.careerTargets[1]!],
   };
   const changes = profileChanges(first, edited);
   assert.equal(changes.careerTargets?.[0]?.idKind, "opaque");

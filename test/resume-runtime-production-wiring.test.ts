@@ -96,6 +96,7 @@ test("approval continuation persists authoritative ready, needs, and stopped ter
       agent: {
         getPendingApprovals: () => [approval],
         resolveApproval: async () => undefined,
+        bindRunSignal: () => () => undefined,
         replaceMessages: () => undefined,
         getMessages: () => [],
       },

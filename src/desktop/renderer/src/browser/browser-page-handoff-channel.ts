@@ -3,17 +3,23 @@ import type { BrowserPageHandoffNavigationRequest } from
 
 type Listener = (request: BrowserPageHandoffNavigationRequest) => void;
 const listeners = new Set<Listener>();
-let current: BrowserPageHandoffNavigationRequest | undefined;
+/**
+ * A handoff published while no composer was mounted. It is handed to the next
+ * subscriber exactly once; replaying it on every mount re-sent old pages.
+ */
+let pending: BrowserPageHandoffNavigationRequest | undefined;
 
 export function publishBrowserPageHandoff(
   request: BrowserPageHandoffNavigationRequest,
 ): void {
-  current = request;
+  pending = listeners.size === 0 ? request : undefined;
   for (const listener of listeners) listener(request);
 }
 
 export function subscribeBrowserPageHandoff(listener: Listener): () => void {
   listeners.add(listener);
-  if (current) listener(current);
+  const request = pending;
+  pending = undefined;
+  if (request) listener(request);
   return () => listeners.delete(listener);
 }

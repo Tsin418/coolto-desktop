@@ -1,6 +1,6 @@
 import { isReadOnlyWebmailToolAllowed } from "./webmail-readonly-policy.js";
 import {
-  recruitingSitePolicyForHost, recruitingSitePolicyForOrigin,
+  recruitingSiteFamilyForHost, recruitingSitePolicyForHost, recruitingSitePolicyForOrigin,
 } from "./recruiting-site-policy.js";
 import { isRecruitingFormFixtureOrigin } from "./recruiting-form-fixture-policy.js";
 
@@ -57,7 +57,7 @@ export const QQ_MAIL_SITE_POLICY = personalWebmailPolicy(
 
 export const OUTLOOK_PERSONAL_SITE_POLICY = personalWebmailPolicy(
   "outlook-personal-web-v1", "个人 Outlook 邮箱",
-  ["outlook.live.com", "outlook.office.com", "outlook.cloud.microsoft"],
+  ["outlook.live.com", "outlook.office.com", "outlook.cloud.microsoft", "outlook.office365.com"],
 );
 
 export const NETEASE_163_PERSONAL_SITE_POLICY = personalWebmailPolicy(
@@ -78,10 +78,11 @@ export function browserSitePolicyForOrigin(
   try {
     const url = new URL(origin);
     if (url.protocol !== "https:") return undefined;
-    host = url.hostname.toLowerCase();
+    host = url.hostname.toLowerCase().replace(/\.$/u, "");
   } catch { return undefined; }
+  // Webmail 策略只收紧（只读），因此同站子域与末尾点 host 一律按后缀命中。
   return POLICIES.find((policy) =>
-    policy.domains.some((domain) => host === domain));
+    policy.domains.some((domain) => host === domain || host.endsWith(`.${domain}`)));
 }
 
 export function isBrowserSitePolicyAllowed(
@@ -94,10 +95,12 @@ export function isBrowserSitePolicyAllowed(
   let host: string | null = null;
   try { host = origin ? new URL(origin).hostname.toLowerCase() : null; }
   catch { /* malformed origin falls through to the generic guard */ }
-  const recruitingPolicy = origin
+  const exactRecruitingPolicy = origin
     ? recruitingSitePolicyForOrigin(origin) : undefined;
   const candidatePolicy = recruitingSitePolicyForHost(host);
-  if (candidatePolicy && !recruitingPolicy) return false;
+  if (candidatePolicy && !exactRecruitingPolicy) return false;
+  // 同站其它 host 按候选只读收紧；夹具写入仍只认精确夹具 origin。
+  const recruitingPolicy = exactRecruitingPolicy ?? recruitingSiteFamilyForHost(host);
   if (toolName === "browser_submit") {
     if (recruitingPolicy) return false;
     if (origin && browserSitePolicyForOrigin(origin)) return false;
@@ -106,7 +109,7 @@ export function isBrowserSitePolicyAllowed(
     ).includes(origin));
   }
   if (recruitingPolicy) {
-    if (RECRUITING_FORM_OBSERVE_TOOLS[toolName] === true) return true;
+    if (exactRecruitingPolicy && RECRUITING_FORM_OBSERVE_TOOLS[toolName] === true) return true;
     if (isRecruitingFormFixtureOrigin(origin) &&
         (RECRUITING_FORM_WRITE_TOOLS[toolName] === true ||
           toolName === "request_write_access")) return true;

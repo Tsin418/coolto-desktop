@@ -1,7 +1,10 @@
 import { extractEvidenceNumbers } from "../evidence-numbers.js";
 import { findRepeatedFragment } from "../planning/text-repetition.js";
 import { findResumePaddingIssue } from "../planning/text-padding.js";
-import { resolveGroundedEvidence } from "./agent-workspace-evidence.js";
+import {
+  resolveGroundedEvidence,
+  type ReservedEvidencePredicate,
+} from "./agent-workspace-evidence.js";
 import type { AgentBulletContentInput } from "./agent-content-types.js";
 import type { ResumeBulletProvenance, ResumeWorkspace } from "./types.js";
 import { plannedBulletLines } from "./bullet-line-plan.js";
@@ -17,6 +20,7 @@ export function buildValidatedBullet(input: {
   index: number;
   retainedIds: Set<string>;
   retainedTexts: string[];
+  isEvidenceReserved?: ReservedEvidencePredicate;
 }) {
   const text = input.bullet.text.trim();
   if (!text) throw new Error("bullet 文本为空");
@@ -68,6 +72,8 @@ export function buildValidatedBullet(input: {
       text: evidenceText,
       evidenceIds: input.bullet.evidenceIds ?? [],
       requirementIds,
+      ...(input.isEvidenceReserved
+        ? { isReserved: input.isEvidenceReserved } : {}),
     });
     evidenceIds = resolved.evidenceIds;
     binding = resolved.binding;

@@ -3,6 +3,7 @@ import { ShieldCheck } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { AgentTaskProposalView } from "@desktop/types";
+import { translate } from "../i18n/locale";
 
 const props = defineProps<{ proposal: AgentTaskProposalView }>();
 const kind = computed(() => props.proposal.input.jobCriteria.loopKind);
@@ -20,7 +21,7 @@ const directions = computed(() => {
   const value = props.proposal.input.connectorPolicy?.scheduleMailDirections ??
     props.proposal.input.connectorPolicy?.riskMailDirections;
   if (!Array.isArray(value)) return "";
-  return value.map((item) => item === "sent" ? "发件" : "收件").join("、");
+  return value.map((item) => translate(item === "sent" ? "发件" : "收件")).join("、");
 });
 const scopes: Record<string, string> = {
   resume_job_apply: "读取已选简历、查找岗位、保存 JD、填写页面、逐次确认提交",
@@ -47,7 +48,7 @@ const autoStartAfter = computed(() => {
 </script>
 
 <template>
-  <section class="loop-review" aria-label="授权范围">
+  <section class="loop-review" :aria-label="$t('授权范围')">
     <header><ShieldCheck :size="18" aria-hidden="true" />
       <div><strong>{{ $t('检查授权范围') }}</strong><span>{{ $t('确认后范围不可静默扩大') }}</span></div>
     </header>

@@ -76,7 +76,9 @@ export function normalizePreferenceValue(
   key: PreferenceKeyV1,
   value: unknown,
 ): PreferenceValueV1 {
-  const normalized = isListKey(key) ? normalizeTextList(value) : normalizeEnum(key, value);
+  const normalized = isListKey(key)
+    ? normalizeTextList(value, isOrderedListKey(key))
+    : normalizeEnum(key, value);
   assertSafePreferenceValue(normalized);
   return normalized;
 }
@@ -122,7 +124,12 @@ function normalizeEnum(key: PreferenceKeyV1, value: unknown): string {
   return normalized;
 }
 
-function normalizeTextList(value: unknown): string[] {
+/** List keys whose order carries meaning (a priority); set-like lists are sorted. */
+function isOrderedListKey(key: PreferenceKeyV1): boolean {
+  return key === "job_search.location_priority";
+}
+
+function normalizeTextList(value: unknown, ordered: boolean): string[] {
   if (!Array.isArray(value)) throw new Error("Preference 列表值必须是字符串数组");
   if (value.length > 20) throw new Error("Preference 列表最多只能有 20 项");
   const normalized = value.map((item) => {
@@ -132,5 +139,5 @@ function normalizeTextList(value: unknown): string[] {
     return text;
   });
   if (new Set(normalized).size !== normalized.length) throw new Error("Preference 列表不能有重复值");
-  return normalized.sort();
+  return ordered ? normalized : normalized.sort();
 }

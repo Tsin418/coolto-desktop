@@ -94,6 +94,22 @@ export function recruitingSitePolicyForHost(
     policy.domains.includes(normalized));
 }
 
+/** 生产站点的可注册域：同站其它 host 只按候选只读收紧，绝不据此授予写入。 */
+const SITE_REGISTRABLE_DOMAINS: Readonly<Record<SupportedRecruitingSiteId, string>> =
+  Object.freeze({ boss_zhipin: "zhipin.com", jobsdb_hk: "jobsdb.com", linkedin: "linkedin.com" });
+
+/** 后缀匹配同站任意子域（含裸域、末尾点）；仅供只读收紧使用。 */
+export function recruitingSiteFamilyForHost(
+  host: string | null,
+): RecruitingSitePolicyV1 | undefined {
+  const normalized = host?.trim().toLowerCase().replace(/\.$/u, "");
+  if (!normalized) return undefined;
+  return RECRUITING_SITE_POLICIES.find((policy) => {
+    const domain = SITE_REGISTRABLE_DOMAINS[policy.siteId];
+    return normalized === domain || normalized.endsWith(`.${domain}`);
+  });
+}
+
 export function isRecruitingSitePolicyAllowed(
   origin: string | null,
   capability: RecruitingCapability,

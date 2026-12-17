@@ -6,8 +6,11 @@ import {
   type ClearLocalIpcInput,
 } from "../clear-local-data.js";
 import type { UserServicesResolver } from "../user-services.js";
+import { clearStoredAiProvider } from "../ai-provider-store.js";
 import type { BrowserWindowManager } from "../browser/browser-window-manager.js";
 import { getBrowserSession, getBrowserSessionForScope } from "../browser/browser-session.js";
+import { anonymousBrowserSession, clearBrowserSessions } from "./browser-data-clear.js";
+import { runAllClearSteps } from "./clear-all-steps.js";
 import { offlineScopeDigest } from "../../../privacy/export-canonical.js";
 import { DeletionRecoveryStore } from "./deletion-recovery-store.js";
 import { createLocalExportReader } from "./local-export-reader.js";
@@ -56,11 +59,15 @@ export function createPrivacyHostWiring(
       const target = scope
         ? getBrowserSessionForScope(scope.apiBaseUrl, scope.ownerId)
         : getBrowserSession();
-      await target.clearStorageData();
+      await clearBrowserSessions([target, anonymousBrowserSession()]);
     },
     clearRendererStorage: () => window.webContents.session.clearStorageData(),
     clearSession: () => auth.clearAuthSession(),
-    clearDeviceIdentity: (accountEmail) => auth.clearCurrentDeviceIdentity(accountEmail),
+    // The user's own AI API key is local credential state too, and is cleared in the same step.
+    clearDeviceIdentity: (accountEmail) => runAllClearSteps([
+      () => auth.clearCurrentDeviceIdentity(accountEmail),
+      () => clearStoredAiProvider(),
+    ], "本机凭据仍有部分未清除"),
     clearAccountDirectories: (ownerId) => clearAccountLocalDirectories(auth.apiBaseUrl, ownerId),
     resetServices: () => services.clear("account_changed"),
   };

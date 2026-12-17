@@ -1,5 +1,7 @@
 import { extractEvidenceNumbers } from "../evidence-numbers.js";
 import { splitEvidenceRanges } from "../evidence-ranges.js";
+import { reservedRangesFromBindings } from "../evidence-validation.js";
+import { rangesOverlap } from "../excerpt-validation.js";
 import type {
   BulletEvidenceBinding,
   ResumeSourceExperienceSnapshot,
@@ -13,6 +15,32 @@ export interface WorkspaceEvidenceRecord {
   experienceId: string;
   text: string;
   excerpt?: BulletEvidenceBinding["excerpts"][number];
+}
+
+/** True when another bullet already holds this evidence exclusively. */
+export type ReservedEvidencePredicate = (
+  record: WorkspaceEvidenceRecord,
+  sharedEvidence: boolean,
+) => boolean;
+
+/**
+ * Reads the live binding list and used-supplement set, so evidence accepted
+ * earlier in the same submission counts as reserved for later bullets.
+ */
+export function reservedEvidencePredicate(
+  bindings: readonly BulletEvidenceBinding[],
+  usedSupplemental: ReadonlySet<string>,
+): ReservedEvidencePredicate {
+  return (record, sharedEvidence) => {
+    if (usedSupplemental.has(record.evidenceId)) return true;
+    const excerpt = record.excerpt;
+    if (!excerpt || sharedEvidence) return false;
+    return reservedRangesFromBindings(bindings).some((range) =>
+      range.experienceId === excerpt.experienceId &&
+      range.revisionId === excerpt.revisionId &&
+      rangesOverlap(range.start, range.end, excerpt.sourceStart, excerpt.sourceEnd)
+    );
+  };
 }
 
 export function workspaceEvidenceRecords(
@@ -50,6 +78,7 @@ export function resolveGroundedEvidence(input: {
   text: string;
   evidenceIds: readonly string[];
   requirementIds: readonly string[];
+  isReserved?: ReservedEvidencePredicate;
 }): { binding?: BulletEvidenceBinding; evidenceIds: string[] } {
   const ids = [...new Set(input.evidenceIds.map((value) => value.trim()))];
   if (!ids.length || ids.some((value) => !value)) {
@@ -79,6 +108,7 @@ export function resolveGroundedEvidence(input: {
     records,
     [...byId.values()],
     skillItem ? undefined : input.item.source_experience_id ?? undefined,
+    (record) => input.isReserved?.(record, skillItem) ?? false,
   );
   const excerpts = records.flatMap((record) => record.excerpt ?? []);
   const sourceExperienceId =
@@ -122,16 +152,21 @@ function coverGroundedNumbers(
   text: string,
   cited: WorkspaceEvidenceRecord[],
   candidates: WorkspaceEvidenceRecord[],
-  experienceId?: string,
+  experienceId: string | undefined,
+  isReserved: (record: WorkspaceEvidenceRecord) => boolean,
 ): WorkspaceEvidenceRecord[] {
   const records = [...cited];
   let missing = missingNumbers(text, records);
   for (const value of missing) {
-    const covering = candidates.find((candidate) =>
+    const covers = (candidate: WorkspaceEvidenceRecord) =>
       !records.some((record) => record.evidenceId === candidate.evidenceId) &&
       (!experienceId || candidate.experienceId === experienceId) &&
-      extractEvidenceNumbers(candidate.text).includes(value),
-    );
+      extractEvidenceNumbers(candidate.text).includes(value);
+    // Prefer evidence no other bullet holds; a reserved match stays only as a
+    // fallback so the ledger still reports the reuse explicitly.
+    const covering = candidates.find((candidate) =>
+      covers(candidate) && !isReserved(candidate)
+    ) ?? candidates.find(covers);
     if (covering) records.push(covering);
   }
   missing = missingNumbers(text, records);

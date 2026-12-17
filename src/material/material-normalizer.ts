@@ -8,7 +8,6 @@ import {
   type MaterialMetadataV1,
   type MaterialProcessingStatus,
   type MaterialValidationIssue,
-  hasUnsafeMaterialFilename,
   hasUnsafeMaterialText,
   isIsoTimestamp,
   isMaterialDataProperty,
@@ -16,6 +15,7 @@ import {
   isMaterialSourceKind,
   isSafeOpaqueId,
 } from "./material-types.js";
+import { isSafeMaterialFilename, isSafeMaterialTitle } from "./material-filename.js";
 import { normalizeMaterialHash } from "./material-identity.js";
 import { normalizeOCRConfidence, validateOCRConfidence } from "./material-ocr-confidence.js";
 
@@ -92,11 +92,11 @@ function normalizeMetadata(value: MaterialMetadataV1): MaterialMetadataV1 {
 }
 function validateMetadata(value: Record<string, unknown>, issues: MaterialValidationIssue[]): void {
   if (!checkKeys(value, METADATA_KEYS, "metadata", issues)) return;
-  if (typeof value.title !== "string" || !value.title.trim() || value.title.length > 240 || hasUnsafeMaterialText(value.title)) issue("metadata.title", "unsafe_value", "title is empty or unsafe", issues);
+  if (!isSafeMaterialTitle(value.title, value.originalFilename)) issue("metadata.title", "unsafe_value", "title is empty or unsafe", issues);
   if (typeof value.mediaKind !== "string" || !Object.hasOwn(MEDIA_KINDS, value.mediaKind)) issue("metadata.mediaKind", "invalid_enum", "unsupported media kind", issues);
   if (typeof value.sourceKind !== "string" || !Object.hasOwn(SOURCE_KINDS, value.sourceKind)) issue("metadata.sourceKind", "invalid_enum", "unsupported source kind", issues);
   validateNullableText(value.sourceLabel, "metadata.sourceLabel", 240, issues);
-  if (value.originalFilename !== null && (typeof value.originalFilename !== "string" || value.originalFilename.length > 255 || /[\\/]/u.test(value.originalFilename) || value.originalFilename === "." || value.originalFilename === ".." || hasUnsafeMaterialFilename(value.originalFilename))) issue("metadata.originalFilename", "unsafe_value", "filename must be a safe basename", issues);
+  if (value.originalFilename !== null && !isSafeMaterialFilename(value.originalFilename)) issue("metadata.originalFilename", "unsafe_value", "filename must be a safe basename", issues);
   if (!isIsoTimestamp(value.capturedAt)) issue("metadata.capturedAt", "invalid_timestamp", "capturedAt is invalid", issues);
 }
 function validateProcessing(value: Record<string, unknown>, issues: MaterialValidationIssue[]): void {

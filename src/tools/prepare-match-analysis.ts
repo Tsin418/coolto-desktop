@@ -2,7 +2,6 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { ExperienceReader, JdReader } from "../api/types.js";
-import { validateMatchExperienceReferences } from "../match/experience-evidence-validator.js";
 import type { MatchReportExperienceReference, MatchGap, MatchHighlight } from "../match/types.js";
 import { buildMatchReport } from "../match/report-builder.js";
 import { MatchReportStore } from "../match/report-store.js";
@@ -12,6 +11,7 @@ import {
   MATCH_SCORER_VERSION,
   resolveHostCoverage,
 } from "../match/score-trust.js";
+import { validateMatchEvidence } from "./match-highlight-evidence.js";
 
 const dimensionKeySchema = Type.Union([
   Type.Literal("skills"),
@@ -73,7 +73,8 @@ const parameters = Type.Object({
   highlights: Type.Array(highlightSchema, {
     minItems: 0,
     maxItems: 20,
-    description: "强匹配项，每条必须有至少一条原文引用证据。没有满足的要求时传空数组。",
+    description:
+      "强匹配项，每条必须有至少一条原文引用证据；证据的经历与版本必须已列入 usedExperiences，sourceQuote 必须逐字摘自该版本正文。没有满足的要求时传空数组。",
   }),
   gaps: Type.Array(gapSchema, {
     minItems: 0,
@@ -139,11 +140,6 @@ export function createPrepareMatchAnalysisTool(
           revisionId: e.revisionId,
           contentHash: e.contentHash,
         }));
-      await validateMatchExperienceReferences(
-        experienceReader,
-        experienceRefs,
-        signal,
-      );
 
       const dimensionInputs: DimensionInput[] = params.dimensions.map((d) => ({
         dimension: d.dimension,
@@ -162,6 +158,7 @@ export function createPrepareMatchAnalysisTool(
           sourceQuote: ev.sourceQuote,
         })),
       }));
+      await validateMatchEvidence(experienceReader, experienceRefs, highlights, signal);
 
       const gaps: MatchGap[] = params.gaps.map((g) => ({
         requirementId: g.requirementId,

@@ -11,6 +11,7 @@ import type { ResumeWorkspace } from "./types.js";
 import { supplementalNumericEvidenceForBullet } from
   "./agent-content-state.js";
 import { assertWorkUnitsUnused } from "./work-unit-ownership.js";
+import { reservedEvidencePredicate } from "./agent-workspace-evidence.js";
 
 type ResumeItem =
   ResumeWorkspace["structure"]["sections"][number]["items"][number];
@@ -52,6 +53,10 @@ export function validateAgentItemBullets(input: {
   let retainedIds = new Set(input.retainedIds);
   let retainedTexts = [...input.retainedTexts];
   const acceptedBindings = [...baseBindings];
+  const isEvidenceReserved = reservedEvidencePredicate(
+    acceptedBindings,
+    usedSupplemental,
+  );
   const built: ValidatedBullet[] = [];
   const errors: WorkspaceBulletValidationError[] = [];
 
@@ -66,6 +71,7 @@ export function validateAgentItemBullets(input: {
         index,
         retainedIds: nextIds,
         retainedTexts: nextTexts,
+        isEvidenceReserved,
       });
       assertWorkUnitsUnused(entry.provenance.workUnitIds, usedWorkUnits);
       assertSupplementalAvailable(entry.provenance.evidenceIds, {

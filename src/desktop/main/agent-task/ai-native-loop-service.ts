@@ -8,9 +8,8 @@ import type { ApplicationSyncStore } from "../application-library/application-sy
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderProposalService } from "../tracker/reminder-proposal-service.js";
 import { assertMailDirectionAllowed } from "../../../inbox-signals/mail-direction-policy.js";
-import {
-  assertFollowUpSpacing, normalizeFollowUpSchedule,
-} from "./ai-native-follow-up-policy.js";
+import { assertFollowUpSpacing, followUpDraft } from "./ai-native-follow-up-policy.js";
+import { userLocalInstant } from "./ai-native-loop-time.js";
 import { validateBriefSourceRefs } from "./ai-native-brief-source-policy.js";
 import { buildApplicationStrategySnapshot } from "./ai-native-strategy-metrics.js";
 
@@ -77,20 +76,16 @@ export class AiNativeLoopService {
     }
     const task = await this.#runningTask();
     this.#requireAction(task.grant.allowedActions, "follow_up.write");
-    const schedule = normalizeFollowUpSchedule(input.scheduledFor, input.timezone);
+    const draft = followUpDraft(task.task.id, input);
     const checkIntervalHours = numberPolicy(
       task.grant.connectorPolicy?.checkIntervalHours, 24,
     );
     assertFollowUpSpacing(
       await this.harness.aiNativeArtifacts.list(task.task.id),
-      input.applicationId, schedule.scheduledFor, checkIntervalHours,
+      input.applicationId, draft.scheduledFor, checkIntervalHours,
+      canonicalHash(draft as unknown as JsonValue),
     );
-    return this.harness.aiNativeArtifacts.create({
-      kind: "follow_up_draft", taskId: task.task.id,
-      dedupeKey: `follow-up:${input.applicationId}:${schedule.scheduledFor}`,
-      applicationId: input.applicationId, subject: input.subject.trim(),
-      body: input.body.trim(), ...schedule,
-    });
+    return this.harness.aiNativeArtifacts.create(draft);
   }
 
   public async createBrief(input: {
@@ -180,7 +175,7 @@ export class AiNativeLoopService {
       applicationId: signal.applicationId, severity: input.severity,
       title: input.title.trim(), rationale: input.rationale.trim(),
       evidenceQuotes: signal.evidenceQuotes,
-      deadlineAt: input.deadlineAt ? new Date(input.deadlineAt).toISOString() : null,
+      deadlineAt: input.deadlineAt ? userLocalInstant(input.deadlineAt, "截止时间") : null,
     });
   }
 
@@ -205,7 +200,7 @@ export class AiNativeLoopService {
     await this.applications.getApplication(input.applicationId);
     return this.reminderProposals.prepareCreate(input.applicationId, {
       interviewRoundId: input.interviewId ?? null,
-      title: input.title.trim(), remindAt: new Date(input.remindAt).toISOString(),
+      title: input.title.trim(), remindAt: userLocalInstant(input.remindAt, "Reminder 时间"),
       status: "scheduled", deliveredAt: null,
     });
   }

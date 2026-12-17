@@ -144,12 +144,16 @@ export function legacyToCareerTargets(input: {
   const industries = normalizedList(input.targetIndustries === undefined ? [] : input.targetIndustries, "targetIndustries");
   const locations = normalizedList(input.targetLocations === undefined ? [] : input.targetLocations, "targetLocations");
   if (roles.length === 0 && industries.length === 0 && locations.length === 0) return [];
-  const identity = { role: roles[0] ?? null, industries, locations };
-  return [normalizeCareerTarget({
-    ...identity,
-    id: legacyTargetId(identity),
-    idKind: "legacy_compatibility",
-  })];
+  // One target per legacy role (normalizedList caps roles at the 20-target limit);
+  // without roles, industries/locations still form a single role-less target.
+  return (roles.length ? roles : [null]).map((role) => {
+    const identity = { role, industries, locations };
+    return normalizeCareerTarget({
+      ...identity,
+      id: legacyTargetId(identity),
+      idKind: "legacy_compatibility",
+    });
+  });
 }
 
 export function targetsToLegacy(targets: readonly CareerTargetV1[]): {

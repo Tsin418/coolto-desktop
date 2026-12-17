@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { uuidV7 } from "../../../agent-task/uuid-v7.js";
 import type { AgentHarnessServices } from "../../../agent-task/agent-harness-services.js";
 import type {
@@ -10,6 +12,9 @@ import type { ApplicationSyncStore } from "../application-library/application-sy
 
 interface StoredProposal {
   view: InboxApplicationProposalView;
+  // entityVersion only moves on a server ack; with sync off a local edit leaves it
+  // unchanged, so the whole Application as prepared is what reveals a local change.
+  application: ApplicationRecord;
   executed: InboxApplicationProposalResult | null;
 }
 
@@ -40,7 +45,9 @@ export class InboxSignalApplicationService {
       clearPendingConfirmation: action.clearPendingConfirmation,
       preparedAt: new Date().toISOString(),
     };
-    this.#proposals.set(view.id, { view: structuredClone(view), executed: null });
+    this.#proposals.set(view.id, {
+      view: structuredClone(view), application: structuredClone(application), executed: null,
+    });
     await this.harness.signals.markStatus(
       task.id, signal.id, signal.contentHash, "proposed",
     );
@@ -57,8 +64,7 @@ export class InboxSignalApplicationService {
       this.applications.getApplication(view.applicationId),
     ]);
     if (signal.contentHash !== view.signalContentHash ||
-        current.entityVersion !== view.applicationVersion ||
-        current.status !== view.currentStatus) {
+        !isDeepStrictEqual(current, stored.application)) {
       throw new Error("邮件信号或 Application 已变化，请重新检查");
     }
     let application: ApplicationRecord;

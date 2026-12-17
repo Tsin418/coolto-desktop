@@ -24,11 +24,11 @@ export function useApplicationTracker() {
     loading.value = true;
     error.value = undefined;
     try {
-      const [page, availableReferences] = await Promise.all([
-        desktopApi.applications.list(),
+      const [items, availableReferences] = await Promise.all([
+        listAllApplications(),
         desktopApi.applications.references(),
       ]);
-      applications.value = page.items;
+      applications.value = items;
       references.value = availableReferences;
       if (selected.value) {
         selected.value = applications.value.find(
@@ -151,6 +151,25 @@ export function useApplicationTracker() {
     transition,
     remove,
   };
+}
+
+/** Board, timeline and calendar need every application, not the default first page. */
+async function listAllApplications(): Promise<ApplicationRecord[]> {
+  const byId = new Map<string, ApplicationRecord>();
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await desktopApi.applications.list({
+      ...(cursor ? { cursor } : {}),
+      limit: 500,
+    });
+    for (const item of page.items) if (!byId.has(item.id)) byId.set(item.id, item);
+    cursor = page.nextCursor ?? undefined;
+    // A repeated cursor would loop forever; fail with the generic load error.
+    if (cursor && seen.has(cursor)) throw new Error();
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return [...byId.values()];
 }
 
 function messageOf(cause: unknown, fallback: string): string {

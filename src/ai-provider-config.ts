@@ -28,6 +28,25 @@ export function normalizeAiProviderConfig(
   };
 }
 
+/**
+ * Fills unset fields from the environment, but an environment key only goes to
+ * the address the environment itself names (or the default one): a saved custom
+ * Base URL without its own key must never receive a DEEPSEEK/OPENAI/LLM key.
+ */
+export function mergeAiProviderWithEnv(
+  input: Partial<AiProviderConfig>,
+  env: Partial<AiProviderConfig>,
+): AiProviderConfig {
+  const config = normalizeAiProviderConfig(input, env);
+  if (input.apiKey?.trim()) return config;
+  const envBaseUrl = env.baseUrl?.trim() || DEFAULT_LLM_BASE_URL;
+  return sameBaseUrl(config.baseUrl, envBaseUrl) ? config : { ...config, apiKey: "" };
+}
+
+function sameBaseUrl(left: string, right: string): boolean {
+  return left.trim().replace(/\/+$/u, "") === right.trim().replace(/\/+$/u, "");
+}
+
 export function readAiProviderFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): Partial<AiProviderConfig> {

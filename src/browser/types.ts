@@ -113,6 +113,8 @@ export interface BrowserPageOperator {
    * 空闲超时或导航到新 origin 时自动收回。
    */
   grantWriteAccess(reason: string): void;
+  /** 当前活跃标签与 origin；写权限审批在申请时记录、接受时核对。无活跃标签返回 null。 */
+  activeWriteTarget?(): { tabId: string; origin: string | null } | null;
   revokeWriteAccess(cause: string): void;
   /** 写原语调用前统一检查；返回 { ok:false, message } 时应作为 isError 返回。 */
   checkWriteAccess(): WriteAccessCheck;

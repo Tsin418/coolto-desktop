@@ -194,9 +194,12 @@ export function buildClickScript(fillId: string, mode: "read" | "click"): string
       '[role="option"],[role="row"],[role="listitem"],[role="treeitem"],[role="tab"]')) || el;
     const text = (target.innerText || target.textContent || '').trim().slice(0, 200);
     const value = ('value' in target ? String(target.value || '') : '').slice(0, 200);
+    // type 取规范化后的 .type：<button> 缺省/非法 type 即 submit；form owner 含 form="id" 关联。
+    const typed = (target.tagName === 'BUTTON' || target.tagName === 'INPUT') && typeof target.type === 'string';
     return {
       tagName: target.tagName,
-      type: target.getAttribute('type'),
+      type: typed ? target.type : target.getAttribute('type'),
+      typeAttribute: target.getAttribute('type'),
       role: target.getAttribute('role'),
       ariaLabel: target.getAttribute('aria-label') || '',
       text,
@@ -208,7 +211,7 @@ export function buildClickScript(fillId: string, mode: "read" | "click"): string
       href: target.href || '',
       className: String(target.className || ''),
       download: target.hasAttribute('download'),
-      inForm: !!(target.closest && target.closest('form')),
+      inForm: !!((typed && target.form) || (target.closest && target.closest('form'))),
     };
   })();`;
   }

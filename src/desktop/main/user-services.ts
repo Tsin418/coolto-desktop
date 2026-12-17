@@ -5,6 +5,7 @@ import type { BrowserAgentStatusBridge } from "./browser/browser-agent-status-br
 import type { ResumePdfCompiler } from "../../resume/export/types.js";
 import { DesktopAuthService } from "./auth-service.js";
 import { clearUserServices } from "./clear-user-services.js";
+import { quiesceUserAgentWork } from "./quiesce-user-agent-work.js";
 import { resetBrowserSessionScope } from "./browser/browser-session.js";
 import { createUserServices } from "./create-user-services.js";
 import type { UserServices } from "./user-services-contract.js";
@@ -83,9 +84,7 @@ export class UserServicesResolver {
     return this.creation.then(async () => {
       const current = this.services;
       if (!current) return;
-      await current.agentTaskScheduler.quiesce();
-      await current.reminderScheduler.quiesce();
-      await current.agent.quiesce();
+      await quiesceUserAgentWork(current);
     });
   }
 

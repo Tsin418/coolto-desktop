@@ -45,6 +45,20 @@ export function createBrowserWriteAccessApprovalPayload(
   return { reason, tabId, origin };
 }
 
+/**
+ * 审批卡只对申请时的标签与网站有效：接受时活跃标签或其 origin 已变化则返回拒绝原因，
+ * 避免授权落到卡片从未展示过的页面。一致时返回 null。
+ */
+export function browserWriteAccessTargetMismatch(
+  payload: BrowserWriteAccessApprovalPayload,
+  current: { tabId: string; origin: string | null } | null,
+): string | null {
+  if ((current?.tabId ?? null) === payload.tabId &&
+      (current?.origin ?? null) === payload.origin) return null;
+  return `当前活跃标签或网站已不是申请写权限时的页面（申请时：${payload.origin ?? "无活跃页面"}），` +
+    "本次未授予写权限。请切回原页面后重新调用 request_write_access。";
+}
+
 export function readBrowserWriteAccessPayload(
   payload: unknown,
 ): BrowserWriteAccessApprovalPayload {

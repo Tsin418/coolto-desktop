@@ -1,25 +1,17 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 
-import type { ChatMessage, ConversationDetail, ConversationSummary,
-  DesktopApprovalDecision, DesktopApprovalRequest, JdChatReference,
-  MessageAttachment, ResumeChatReference } from "@desktop/types";
+import type { ConversationDetail, ConversationSummary,
+  DesktopApprovalRequest } from "@desktop/types";
 import type { ToolRun } from "./tool-run-state";
 import { desktopApi } from "../lib/desktop-api";
 import type { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { findReusableEmptyConversation } from "./conversation-list";
 import { useJdArtifacts } from "./use-jd-artifacts";
 import { useMatchReports } from "./use-match-reports";
-import { startApprovedAgentTask } from "./start-approved-agent-task";
 import { createAgentEventHandler } from "./agent-event-handler";
-import {
-  createArtifactAnchorer,
-  createRunStateReset,
-  optimisticUserMessage,
-} from "./chat-session-helpers";
-import { desktopErrorMessage } from "./desktop-error-message";
+import { createChatRunActions } from "./chat-run-actions";
+import { createArtifactAnchorer, createRunStateReset } from "./chat-session-helpers";
 import { useChatAuth } from "./use-chat-auth";
-import { plainJdChatReference, plainResumeChatReference } from
-  "./chat-reference-payload";
 
 type ResumeWorkspace = ReturnType<typeof useResumeWorkspace>;
 
@@ -41,6 +33,8 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
   const match = useMatchReports();
   const approvalByConversation = new Map<string, DesktopApprovalRequest>();
   let creatingConversation = false;
+  // Bumped on every switch: a slower, older conversation load never lands.
+  let selection = 0;
   let unsubscribeEvents: (() => void) | undefined;
   const { clearLiveResponse, clearRunState } = createRunStateReset({
     streamingText,
@@ -64,6 +58,13 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     match,
     resumeWorkspace,
   });
+  const run = createChatRunActions({
+    current, running, streamingText, runError, toolRuns, pendingApproval, approvalBusy,
+    resumeWorkspace, anchorResponseArtifacts, clearLiveResponse, refreshConversationList,
+  });
+  /** The run's conversation: refused for delete like select/create refuse while running. */
+  const busyConversation = (id: string) =>
+    run.inFlight(id) || (running.value && current.value?.id === id);
   onMounted(async () => {
     unsubscribeEvents = desktopApi.agent.onEvent(handleAgentEvent);
     await auth.restore();
@@ -73,6 +74,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     if (running.value) await desktopApi.agent.cancel();
   }
   function clearAuthenticatedState(): void {
+    selection += 1;
     authenticatedReady.value = false;
     current.value = undefined;
     conversations.value = [];
@@ -103,12 +105,16 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
       return;
     }
     creatingConversation = true;
+    const request = ++selection;
     try {
-      current.value = await desktopApi.conversations.create();
-      clearRunState();
-      pendingApproval.value = undefined;
-      jd.switchConversation(current.value?.id);
-      match.switchConversation(current.value?.id);
+      const created = await desktopApi.conversations.create();
+      if (request === selection) {
+        current.value = created;
+        clearRunState();
+        pendingApproval.value = undefined;
+        jd.switchConversation(created?.id);
+        match.switchConversation(created?.id);
+      }
       await refreshConversationList();
     } finally {
       creatingConversation = false;
@@ -119,8 +125,12 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     conversationId: string,
     force = false,
   ): Promise<void> {
-    if (running.value || (!force && current.value?.id === conversationId)) return;
-    current.value = await desktopApi.conversations.get(conversationId);
+    if (running.value) return;
+    const request = ++selection;
+    if (!force && current.value?.id === conversationId) return;
+    const next = await desktopApi.conversations.get(conversationId);
+    if (request !== selection) return;
+    current.value = next;
     clearRunState();
     pendingApproval.value = approvalByConversation.get(conversationId);
     jd.switchConversation(conversationId);
@@ -132,12 +142,17 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     mode: "rename" | "delete",
     conversation: ConversationSummary,
   ): void {
+    if (mode === "delete" && busyConversation(conversation.id)) return;
     dialog.value = { mode, conversation };
   }
 
   async function confirmDialog(value?: string): Promise<void> {
     const active = dialog.value;
     if (!active) return;
+    if (active.mode === "delete" && busyConversation(active.conversation.id)) {
+      dialog.value = undefined;
+      return;
+    }
     if (active.mode === "rename") {
       await desktopApi.conversations.rename({
         conversationId: active.conversation.id,
@@ -160,73 +175,6 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     }
   }
 
-  async function send(
-    text: string,
-    resumeReference?: ResumeChatReference,
-    jdReference?: JdChatReference,
-    attachments?: MessageAttachment[],
-  ): Promise<void> {
-    if (!current.value || running.value) return;
-    const conversationId = current.value.id;
-    const previousMessageIds = new Set(
-      current.value.messages.map((message) => message.id),
-    );
-    current.value.messages.push(optimisticUserMessage(text, attachments));
-    running.value = true;
-    streamingText.value = "";
-    runError.value = undefined;
-    toolRuns.value = [];
-    pendingApproval.value = undefined;
-    try {
-      current.value = await desktopApi.agent.prompt({
-        conversationId,
-        text,
-        ...(resumeReference ? {
-          resumeReference: plainResumeChatReference(resumeReference),
-        } : {}),
-        ...(jdReference ? { jdReference: plainJdChatReference(jdReference) } : {}),
-      });
-      anchorResponseArtifacts(conversationId, previousMessageIds);
-      clearLiveResponse();
-      await refreshConversationList();
-      await resumeWorkspace.refreshActive();
-    } catch (error: unknown) {
-      runError.value = desktopErrorMessage(error);
-    } finally {
-      running.value = false;
-    }
-  }
-
-  async function resolveApproval(
-    decision: DesktopApprovalDecision,
-  ): Promise<void> {
-    if (!current.value || !pendingApproval.value) return;
-    const conversationId = current.value.id;
-    const actionType = pendingApproval.value.actionType;
-    const previousMessageIds = new Set(
-      current.value.messages.map((message) => message.id),
-    );
-    approvalBusy.value = true;
-    try {
-      current.value = await desktopApi.agent.resolveApproval({
-        conversationId,
-        requestId: pendingApproval.value.id,
-        decision: JSON.parse(JSON.stringify(decision)),
-      });
-      anchorResponseArtifacts(conversationId, previousMessageIds);
-      clearLiveResponse();
-      await refreshConversationList();
-      if (decision.type === "accept" && actionType === "agent_task.provision") {
-        current.value = await startApprovedAgentTask(desktopApi, conversationId);
-        clearLiveResponse();
-      }
-    } catch (error: unknown) {
-      runError.value = desktopErrorMessage(error);
-    } finally {
-      approvalBusy.value = false;
-    }
-  }
-
   return {
     ...auth,
     conversations, current, running,
@@ -242,8 +190,8 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     reloadConversation: (id: string) => selectConversation(id, true),
     openDialog,
     confirmDialog,
-    send,
-    resolveApproval,
+    send: run.send,
+    resolveApproval: run.resolveApproval,
     openJdDetail: jd.openDetail,
     openMatchDetail: match.openDetail,
   };

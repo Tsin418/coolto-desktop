@@ -31,6 +31,8 @@ import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
 import type { ProfileProposalExecutor } from "../../profile/types.js";
 import type { ExperienceProposalService } from "./experience-library/experience-proposal-service.js";
 import { ConversationRunGate } from "./conversation-run-gate.js";
+import { AgentRunCancellation } from "./agent-run-cancellation.js";
+import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
 import { LocalExperienceMaterialCommitter } from "./experience-library/experience-material-committer.js";
 import type { ManagedResumeUploadService } from "./agent-task/managed-resume-upload-service.js";
 import type { PreferenceProposalService } from "./preference/preference-proposal-service.js";
@@ -43,7 +45,7 @@ export class DesktopAgentRuntime {
   readonly #traces = new ResumeGenerationTraceStore();
   readonly #contexts: AgentRuntimeContextStore;
   readonly #runGate = new ConversationRunGate();
-  #cancelRequested = false;
+  readonly #runs = new AgentRunCancellation();
   #persistChain: Promise<void> = Promise.resolve();
   readonly #selectedFiles: ConversationSelectedFiles;
   public constructor(
@@ -118,6 +120,11 @@ export class DesktopAgentRuntime {
     return (await this.#contextFor(conversationId)).agent.getPendingApprovals();
   }
   public async prompt(input: AgentPromptInput): Promise<ConversationDetail> {
+    // Stop token from IPC arrival: a Stop during setup applies to this run.
+    const run = this.#runs.open();
+    try { return await this.#prompt(input, run.signal); } finally { this.#runs.close(run); }
+  }
+  async #prompt(input: AgentPromptInput, stop: AbortSignal): Promise<ConversationDetail> {
     const conversationId = input.conversationId;
     if (!this.#runGate.isAccepting) throw new Error("运行时正在退出，请稍候再试");
     const context = await this.#contextFor(conversationId);
@@ -125,19 +132,21 @@ export class DesktopAgentRuntime {
     // may narrow/expand within its capability grant in the context factory;
     // renderer input has no authority to choose a domain.
     await context.scopeTools();
-    if (context.agent.isRunning) {
-      throw new Error("正在处理上一条消息，请稍候再试");
-    }
+    if (context.agent.isRunning) throw new Error("正在处理上一条消息，请稍候再试");
     this.#runGate.begin(conversationId);
-    this.#cancelRequested = false;
+    // Compaction's summary and agent.prompt() (right before the model) honor it.
+    const unbindStop = context.agent.bindRunSignal(stop);
     const pendingAttachments = this.#selectedFiles.list(conversationId)
       .map((f) => ({ ...f, fileId: f.id, status: "pending" as const }));
     this.#traces.start(conversationId, readConfig().modelId);
     let failed = false;
     let unsubscribePersist = () => {};
     try {
+      stop.throwIfAborted();
       await context.refreshProfilePreferenceContext?.();
+      stop.throwIfAborted();
       await compactBeforeAgentPrompt(context, this.compactionThreshold);
+      stop.throwIfAborted();
       unsubscribePersist = context.agent.subscribe((event) => {
         if (event.type === "turn.completed") {
           void this.#persistSnapshot(conversationId, context.agent).catch(() => {});
@@ -151,13 +160,19 @@ export class DesktopAgentRuntime {
       });
       const lastAssistant = [...result.messages].reverse().find((m) => m.role === "assistant");
       const assistantCompletedAt = lastAssistant ? { timestamp: lastAssistant.timestamp, completedAt: new Date().toISOString() } : undefined;
-      return await this.#enqueuePersist(() => this.#store.saveMessages(conversationId, result.messages, pendingAttachments, result.attachTimestamp, assistantCompletedAt, createRunTerminalForContext(context, this.#cancelRequested)));
+      return await this.#enqueuePersist(() => this.#store.saveMessages(conversationId, result.messages, pendingAttachments, result.attachTimestamp, assistantCompletedAt, createRunTerminalForContext(context, stop.aborted)));
     } catch (error) {
+      if (isAgentRunCancelled(error)) {
+        // Stopped before the model started: nothing ran, the transcript is unchanged.
+        this.#traces.recordStopReason(conversationId, "cancelled");
+        return await this.#enqueuePersist(() => this.#store.saveRunTerminal(conversationId, createRunTerminalForContext(context, true)));
+      }
       failed = true;
-      await this.#enqueuePersist(() => this.#store.saveRunTerminal(conversationId, createRunTerminalForContext(context, this.#cancelRequested, error))).catch(() => undefined);
+      await this.#enqueuePersist(() => this.#store.saveRunTerminal(conversationId, createRunTerminalForContext(context, stop.aborted, error))).catch(() => undefined);
       throw error;
     } finally {
       unsubscribePersist();
+      unbindStop();
       if (failed) {
         await this.#persistSnapshot(conversationId, context.agent).catch(() => {});
       }
@@ -170,14 +185,15 @@ export class DesktopAgentRuntime {
     }
   }
   public cancel(): void {
-    this.#cancelRequested = true;
+    this.#runs.cancelAll();
     const id = this.#runGate.currentConversationId;
     if (id) { this.#traces.recordStopReason(id, "cancelled"); this.#contexts.get(id)?.agent.cancel(); }
   }
   public async quiesce(): Promise<void> {
     this.#runGate.quiesce();
     this.cancel();
-    await this.#runGate.waitForIdle();
+    // Runs still loading their context have not entered the run gate yet.
+    await Promise.all([this.#runGate.waitForIdle(), this.#runs.waitForIdle()]);
     await this.flushPending();
   }
   /** Persists the in-flight transcript snapshot before the app quits. */
@@ -201,25 +217,29 @@ export class DesktopAgentRuntime {
     ).then(() => undefined);
   }
   public generationTrace(conversationId: string) { return this.#traces.latestForConversation(conversationId); }
-  public resolveApproval(
+  public async resolveApproval(
     conversationId: string,
     requestId: string,
     decision: ApprovalDecision,
   ): Promise<ConversationDetail> {
-    return resolveAgentApproval({
-      conversationId,
-      requestId,
-      decision,
-      getContext: (id) => this.#contextFor(id),
-      runGate: this.#runGate,
-      events: this.#events,
-      resumeDrafts: this.#resumeDrafts,
-      conversations: this.#store,
-      setCancelRequested: (value) => { this.#cancelRequested = value; },
-      isCancelRequested: () => this.#cancelRequested,
-      enqueuePersist: (task) => this.#enqueuePersist(task),
-      persistSnapshot: (id, agent) => this.#persistSnapshot(id, agent),
-    });
+    // Like prompt(): a Stop during context load or the queue applies to this resolution.
+    const run = this.#runs.open();
+    try {
+      return await resolveAgentApproval({
+        conversationId, requestId, decision,
+        getContext: (id) => this.#contextFor(id),
+        runGate: this.#runGate, events: this.#events,
+        resumeDrafts: this.#resumeDrafts, conversations: this.#store, stop: run.signal,
+        enqueuePersist: (task) => this.#enqueuePersist(task),
+        persistSnapshot: (id, agent) => this.#persistSnapshot(id, agent),
+      });
+    } finally { this.#runs.close(run); }
+  }
+  /** Drops a deleted conversation's cached context; no-op (false) while it runs (the run owns it). */
+  public releaseConversation(conversationId: string): boolean {
+    if (this.#runGate.currentConversationId === conversationId) return false;
+    this.#contexts.clear(conversationId);
+    return true;
   }
   async #contextFor(conversationId: string) {
     return this.#contexts.load(conversationId);

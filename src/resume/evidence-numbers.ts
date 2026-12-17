@@ -1,3 +1,9 @@
+import {
+  arabicNumberTokens,
+  canonicalArabicNumber,
+  normalizeNumberText,
+} from "./evidence-number-arabic.js";
+
 /**
  * Extracts every number-like token from a value and canonicalizes it so that
  * equivalent spellings compare equal: "10万+", "100,000+" and "100000" all
@@ -6,30 +12,30 @@
  * Percentages keep their numeric value ("80%" -> "80").
  */
 export function extractEvidenceNumbers(value: string): string[] {
+  const text = normalizeNumberText(value);
   // Compound English numbers ("twenty-one") are matched first and blanked
   // out so the single-word pass cannot double-extract "twenty" + "one".
-  const compoundEnglish = [...value.matchAll(ENGLISH_COMPOUND_REGEX)].map(
+  const compoundEnglish = [...text.matchAll(ENGLISH_COMPOUND_REGEX)].map(
     (match) => match[0],
   );
-  const withoutCompounds = value.replace(ENGLISH_COMPOUND_REGEX, " ");
+  const withoutCompounds = text.replace(ENGLISH_COMPOUND_REGEX, " ");
   const tokens = [
-    ...value.matchAll(
-      /(?<![\p{L}\d])(?:\p{Sc}\s*)?\d[\d,]*(?:\.\d+)?(?:\s*(?:万|亿|千|百|[KMB]))?(?:\s*\+)?(?:\s*%)?(?![\p{L}\d])/giu,
-    ),
-    ...[...value.matchAll(/[零一二两三四五六七八九十百千万亿]+/gu)]
-      .filter((match) => isUnambiguousChineseNumber(value, match)),
+    ...arabicNumberTokens(text),
+    ...[...text.matchAll(/[零一二两三四五六七八九十百千万亿]+/gu)]
+      .filter((match) => isUnambiguousChineseNumber(text, match))
+      .map((match) => match[0]),
     ...compoundEnglish,
     ...[...withoutCompounds.matchAll(ENGLISH_WORD_REGEX)].map(
       (match) => match[0],
     ),
   ];
   return tokens
-    .map((match) =>
-      (typeof match === "string" ? match : match[0]).toLowerCase(),
-    )
+    .map((token) => token.toLowerCase())
     // A standalone 一 is overwhelmingly a character-level morpheme
     // ("一级", "第一", "统一"), not a numeric claim; treating it as a
     // number mis-rejects Chinese resumes built from English evidence.
+    // A standalone English "one" mirrors it ("one of", "one-stop" vs
+    // "之一"); "twenty-one" stays a claim through the compound pass.
     // Other single Chinese digits (三/两/…/十) stay verifiable claims
     // ("三大支柱", "十大市场"). A standalone unit character (百/千/万/亿)
     // without any digit character is vague wording ("数百", "上千", "上亿"),
@@ -37,6 +43,7 @@ export function extractEvidenceNumbers(value: string): string[] {
     .filter(
       (token) =>
         token !== "一" &&
+        token !== "one" &&
         (/[零一二两三四五六七八九十]/.test(token) ||
           !/^[百千万亿]+$/u.test(token)),
     )
@@ -65,19 +72,8 @@ function canonicalNumber(token: string): string {
     }
     return clean;
   }
-  const arabic = /^(\d+(?:\.\d+)?)(万|亿|千|百|k|m|b)?\+?%?$/.exec(clean);
-  if (arabic) {
-    let value = Number.parseFloat(arabic[1]!);
-    const unit = arabic[2];
-    if (unit === "万") value *= 10_000;
-    else if (unit === "亿") value *= 100_000_000;
-    else if (unit === "千") value *= 1_000;
-    else if (unit === "百") value *= 100;
-    else if (unit === "k") value *= 1_000;
-    else if (unit === "m") value *= 1_000_000;
-    else if (unit === "b") value *= 1_000_000_000;
-    return String(value);
-  }
+  const arabic = canonicalArabicNumber(clean);
+  if (arabic !== undefined) return arabic;
   if (/[零一二两三四五六七八九十]/.test(clean)) {
     const chinese = chineseNumberValue(clean);
     if (chinese !== undefined) return String(chinese);

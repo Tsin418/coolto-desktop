@@ -9,6 +9,11 @@ import {
   type JdSearchOptions,
 } from "../../../api/types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
+import {
+  compareKeysetDesc,
+  encodeKeysetCursor,
+  keysetCursorStart,
+} from "../sync/keyset-cursor.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import {
   canonicalRequirementCategory,
@@ -141,12 +146,12 @@ export function filterJds(
   all: JdRecord[],
   options: JdSearchOptions,
 ): { items: JdRecord[]; nextCursor: string | null } {
-  const sorted = [...all].sort(compareByUpdatedThenId);
-  const start = decodeCursor(options.cursor, sorted);
+  const sorted = [...all].sort(compareKeysetDesc);
+  const start = keysetCursorStart(options.cursor, sorted);
   const limit = clampLimit(options.limit);
   const page = sorted.slice(start, start + limit);
-  const end = start + limit;
-  const nextCursor = end < sorted.length ? encodeCursor(page[page.length - 1]) : null;
+  const last = page[page.length - 1];
+  const nextCursor = start + limit < sorted.length && last ? encodeKeysetCursor(last) : null;
   return { items: page, nextCursor };
 }
 
@@ -190,27 +195,9 @@ function canonicalToLegacy(
   return "low";
 }
 
-function compareByUpdatedThenId(a: JdRecord, b: JdRecord): number {
-  if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
-  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
-}
-
 function clampLimit(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit) || limit < 1) return 100;
   return Math.min(limit, 500);
-}
-
-function encodeCursor(jd: JdRecord | undefined): string | null {
-  if (!jd) return null;
-  return Buffer.from(`${jd.updatedAt}\u0000${jd.id}`, "utf8").toString("base64url");
-}
-
-function decodeCursor(cursor: string | undefined, sorted: JdRecord[]): number {
-  if (!cursor) return 0;
-  const decoded = Buffer.from(cursor, "base64url").toString("utf8");
-  const [updatedAt, id] = decoded.split("\u0000");
-  const index = sorted.findIndex((jd) => jd.updatedAt === updatedAt && jd.id === id);
-  return index < 0 ? sorted.length : index + 1;
 }
 
 function sha256(content: string): string {

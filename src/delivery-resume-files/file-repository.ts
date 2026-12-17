@@ -6,6 +6,8 @@ import {
   validateDeliveryResumeContent, validateDeliveryResumeFile, type ValidatedDeliveryResumeFile,
 } from "./file-validation.js";
 import { replaceDeliveryResumeFile } from "./atomic-file.js";
+import { removeDeliveryResumeBlob } from "./blob-remove.js";
+import { writeUploadStagingCopy } from "./upload-staging-path.js";
 import {
   emptyDeliveryResumeManifest, DELIVERY_RESUME_SLOTS, normalizeDeliveryResumeManifest,
   type DeliveryResumeManifest,
@@ -79,7 +81,7 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
         manifest.files.push(metadata);
         await this.#writeManifest(manifest);
       } catch (error) {
-        await unlink(this.#blobPath(metadata.id)).catch(() => undefined);
+        await removeDeliveryResumeBlob(this.#blobPath(metadata.id)).catch(() => undefined);
         throw error;
       }
       return structuredClone(metadata);
@@ -120,23 +122,18 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
       const manifest = await this.#readManifest();
       const removed = manifest.files.find((file) => file.id === fileId);
       if (!removed) throw new Error("用户原始简历不存在");
+      // Blob first: if a lock outlasts the retries the entry stays listed and the user can retry.
+      await removeDeliveryResumeBlob(this.#blobPath(fileId));
       manifest.files = manifest.files.filter((file) => file.id !== fileId);
       if (removed.preferred && manifest.files[0]) manifest.files[0].preferred = true;
       await this.#writeManifest(manifest);
-      await unlink(this.#blobPath(fileId)).catch((error: unknown) => {
-        if (!isMissing(error)) throw error;
-      });
     });
   }
 
   public async stage(fileId: string): Promise<string> {
     const file = await this.get(fileId);
     const content = await this.#readBlob(file);
-    const directory = join(this.#stagingDirectory, randomUUID());
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    const stage = join(directory, basename(file.originalFilename));
-    await writeFile(stage, content, { mode: 0o600 });
-    return stage;
+    return writeUploadStagingCopy(this.#stagingDirectory, basename(file.originalFilename), content);
   }
 
   public async clearStaging(): Promise<void> {

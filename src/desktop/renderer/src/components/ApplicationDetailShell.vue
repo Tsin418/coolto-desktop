@@ -24,10 +24,11 @@ const nextRound = computed(() => Math.max(0, ...tracker.detail.value.interviews.
 
 watch(() => props.application.id, (id) => {
   calendarMessage.value = undefined;
+  submissionReceipt.value = undefined;
   void tracker.load(id);
   void desktopApi.agentTasks.submissionReceipt(id)
-    .then((value) => { submissionReceipt.value = value; })
-    .catch(() => { submissionReceipt.value = undefined; });
+    .then((value) => { if (props.application.id === id) submissionReceipt.value = value; })
+    .catch(() => { if (props.application.id === id) submissionReceipt.value = undefined; });
   void desktopApi.calendar.status().then((value) => {
     calendarSupported.value = value.supported;
   }).catch(() => { calendarSupported.value = false; });

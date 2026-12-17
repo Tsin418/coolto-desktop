@@ -11,6 +11,8 @@ export function useAppLifecycle(
   shell: AppShell,
   mainWorkspace: Ref<MainWorkspaceHandle | undefined>,
   firstVisit: Ref<boolean>,
+  /** Onboarding owns the workspace; like the sidebar, Ctrl/Cmd+N must not leave it. */
+  onboardingBlocking: () => boolean = () => false,
 ) {
   const profileDialogOpen = ref(false);
   const profileTrigger = ref<HTMLElement>();
@@ -108,7 +110,7 @@ export function useAppLifecycle(
     const key = event.key.toLowerCase();
     if (key === "n") {
       event.preventDefault();
-      guardNavigation(() => shell.createChat());
+      if (!onboardingBlocking()) guardNavigation(() => shell.createChat());
       return;
     }
     if (key === ",") {

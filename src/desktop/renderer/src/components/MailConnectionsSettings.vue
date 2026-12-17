@@ -83,7 +83,7 @@ function label(provider: MailProviderView["provider"]): string {
       <button v-for="provider in providers" :key="provider.provider" class="secondary-button" type="button"
         :disabled="Boolean(busy) || !provider.configured" @click="connect(provider.provider)">
         <LoaderCircle v-if="busy === provider.provider" class="spin" :size="14" aria-hidden="true" />
-        {{ provider.configured ? $t(`连接 ${label(provider.provider)}`) : $t(`${label(provider.provider)} 尚未配置`) }}
+        {{ $tf(provider.configured ? '连接 {provider}' : '{provider} 尚未配置', { provider: label(provider.provider) }) }}
       </button>
       <button class="secondary-button" type="button" @click="scheduleOpen = true">
         <CalendarClock :size="14" aria-hidden="true" />{{ $t('联动 App 日程') }}

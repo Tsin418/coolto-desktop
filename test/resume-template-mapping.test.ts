@@ -284,7 +284,8 @@ test("Section E PDF integrity expects the rendered company and localized positio
   };
   assert.deepEqual(
     missingPdfTextFragments(
-      "工作经历 LongBridge Singapore 股票研究实习生",
+      // The renderer also prints the item's dates and location; integrity checks them too.
+      "工作经历 LongBridge Singapore Sep 2023 – Jun 2025 股票研究实习生 Hong Kong",
       structure,
     ),
     [],

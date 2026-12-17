@@ -6,6 +6,11 @@ import {
   type ApplicationTransitionInput,
   type ApplicationUpdateInput,
 } from "../../../tracker/types.js";
+import {
+  compareKeysetDesc,
+  encodeKeysetCursor,
+  keysetCursorStart,
+} from "../sync/keyset-cursor.js";
 
 export interface ApplicationSnapshots {
   jdTitle: string | null;
@@ -121,12 +126,12 @@ export function filterApplications(
       (value) => value.toLocaleLowerCase().includes(query),
     );
   });
-  const sorted = [...filtered].sort(compareApplication);
-  const start = cursorStart(options.cursor, sorted);
+  const sorted = [...filtered].sort(compareKeysetDesc);
+  const start = keysetCursorStart(options.cursor, sorted);
   const limit = clampLimit(options.limit);
   const items = sorted.slice(start, start + limit);
   const next = start + limit < sorted.length ? items.at(-1) : undefined;
-  return { items, nextCursor: next ? encodeCursor(next) : null };
+  return { items, nextCursor: next ? encodeKeysetCursor(next) : null };
 }
 
 function toProjectionPayload(value: ApplicationRecord): Record<string, unknown> {
@@ -134,22 +139,6 @@ function toProjectionPayload(value: ApplicationRecord): Record<string, unknown> 
   return payload;
 }
 
-function compareApplication(a: ApplicationRecord, b: ApplicationRecord): number {
-  if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
-  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
-}
-
 function clampLimit(limit: number | undefined): number {
   return limit && Number.isFinite(limit) && limit > 0 ? Math.min(limit, 500) : 100;
-}
-
-function encodeCursor(item: ApplicationRecord): string {
-  return Buffer.from(`${item.updatedAt}\0${item.id}`, "utf8").toString("base64url");
-}
-
-function cursorStart(cursor: string | undefined, items: ApplicationRecord[]): number {
-  if (!cursor) return 0;
-  const [updatedAt, id] = Buffer.from(cursor, "base64url").toString("utf8").split("\0");
-  const index = items.findIndex((item) => item.updatedAt === updatedAt && item.id === id);
-  return index < 0 ? items.length : index + 1;
 }

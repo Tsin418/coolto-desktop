@@ -16,6 +16,7 @@ export function useAgentTasks(
   const busy = shallowRef<TaskAction>();
   const error = shallowRef<string>();
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
+  let detailRequest = 0;
 
   const selected = computed(() => detail.value?.task);
 
@@ -24,7 +25,8 @@ export function useAgentTasks(
     error.value = undefined;
     try {
       tasks.value = await api.agentTasks.list();
-      const target = initialTaskId() ?? selectedId.value ?? tasks.value[0]?.id;
+      // The focus request only picks the first task; Refresh keeps the user's pick.
+      const target = selectedId.value ?? initialTaskId() ?? tasks.value[0]?.id;
       if (target) await select(target);
       else detail.value = undefined;
     } catch (cause) {
@@ -36,10 +38,20 @@ export function useAgentTasks(
 
   async function select(taskId: string): Promise<void> {
     selectedId.value = taskId;
+    await refresh(taskId);
+  }
+
+  /** Re-reads a task; an answer only lands if it is still the newest read of the selection. */
+  async function refresh(taskId: string): Promise<void> {
+    if (selectedId.value !== taskId) return;
+    const request = ++detailRequest;
     try {
-      detail.value = await api.agentTasks.get(taskId);
+      const next = await api.agentTasks.get(taskId);
+      if (request === detailRequest && selectedId.value === taskId) detail.value = next;
     } catch (cause) {
-      error.value = message(cause, "读取 Agent 任务详情失败");
+      if (request === detailRequest && selectedId.value === taskId) {
+        error.value = message(cause, "读取 Agent 任务详情失败");
+      }
     }
   }
 
@@ -52,13 +64,17 @@ export function useAgentTasks(
       const operation = api.agentTasks[action](taskId);
       if (action === "start" || action === "resume") {
         await new Promise((resolve) => setTimeout(resolve, 50));
-        await select(taskId);
+        await refresh(taskId);
       }
-      detail.value = await operation;
+      const next = await operation;
+      if (selectedId.value === taskId) {
+        detailRequest += 1;
+        detail.value = next;
+      }
       tasks.value = await api.agentTasks.list();
     } catch (cause) {
       error.value = message(cause, `Agent 任务${action}失败`);
-      await select(taskId);
+      await refresh(taskId);
     } finally {
       busy.value = undefined;
     }
@@ -71,7 +87,8 @@ export function useAgentTasks(
   onMounted(() => {
     void load();
     refreshTimer = setInterval(() => {
-      if (detail.value?.task.status === "running") void select(detail.value.task.id);
+      const shown = detail.value?.task;
+      if (shown?.status === "running" && shown.id === selectedId.value) void refresh(shown.id);
     }, 1_000);
   });
   onBeforeUnmount(() => {

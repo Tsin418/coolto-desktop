@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MaterialView } from "@desktop/types/material";
+import { translate } from "../i18n/locale";
 
 defineProps<{
   materials: readonly MaterialView[];
@@ -8,7 +9,7 @@ defineProps<{
 defineEmits<{ select: [materialId: string] }>();
 
 function statusLabel(status: MaterialView["status"]): string {
-  return {
+  return translate({
     unclassified: "未归类",
     queued: "等待 OCR",
     processing: "处理中",
@@ -16,7 +17,7 @@ function statusLabel(status: MaterialView["status"]): string {
     ready: "已整理",
     failed: "处理失败",
     expired: "OCR 已过期",
-  }[status];
+  }[status]);
 }
 </script>
 

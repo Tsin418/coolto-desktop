@@ -9,10 +9,12 @@ import type {
 } from "./task-types.js";
 import { uuidV7 } from "./uuid-v7.js";
 import { createDelegationGrant } from "./delegation-grant.js";
+import { isAgentHarnessStateUnreadable } from "./agent-harness-state-unreadable.js";
+import { openTaskRun, TERMINAL_TASK_STATUSES as TERMINAL } from "./agent-task-run-start.js";
+import type { StartRunInput } from "./agent-task-run-start.js";
 import type { DelegationGrantDraft } from "./delegation-grant.js";
 import type { DelegationGrantV1 } from "./grant-types.js";
 
-const TERMINAL = new Set(["completed", "partially_completed", "failed", "canceled", "expired"]);
 type HostStatus = Extract<AgentTaskStatus, "paused" | "canceled" | "expired" | "failed">;
 
 export class AgentTaskStore {
@@ -74,7 +76,12 @@ export class AgentTaskStore {
     return this.repository.read((state) => state.tasks.find((task) =>
       task.ownerId === this.ownerId && task.conversationId === conversationId &&
       task.status === "running" && task.activeRunId !== null,
-    ) ?? null);
+    ) ?? null).catch((error: unknown) => {
+      // An unreadable state was never loaded, so no run can have started from it; chat
+      // asks this before every prompt and tool call and must keep working meanwhile.
+      if (isAgentHarnessStateUnreadable(error)) return null;
+      throw error;
+    });
   }
 
   public getActiveRun(taskId: string): Promise<AgentRunV1> {
@@ -86,41 +93,10 @@ export class AgentTaskStore {
     });
   }
 
-  public startRun(input: {
-    taskId: string;
-    wakeCause: AgentRunV1["wakeCause"];
-    wakeEventIds?: string[];
-  }): Promise<AgentRunV1> {
-    return this.repository.update((state) => {
-      const task = requireTask(state.tasks, input.taskId, this.ownerId);
-      if (!task.grantId) throw new Error("AgentTask 尚未获得 DelegationGrant");
-      const grant = state.grants.find((candidate) => candidate.id === task.grantId);
-      const expiresAt = grant ? Date.parse(grant.expiresAt) : Number.NaN;
-      if (!grant || state.revocations.some((value) => value.grantId === grant.id) ||
-          !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-        throw new Error("AgentTask DelegationGrant 不可用");
-      }
-      if (state.tasks.some((candidate) =>
-        candidate.id !== task.id && candidate.status === "running")) {
-        throw new Error("当前账号已有运行中的 AgentTask");
-      }
-      if (TERMINAL.has(task.status)) throw new Error("终态 AgentTask 不能重新运行");
-      const sequence = state.runs.filter((run) => run.taskId === task.id).length + 1;
-      const run: AgentRunV1 = {
-        version: 1, id: uuidV7(), taskId: task.id, ownerId: this.ownerId,
-        sequence, wakeCause: input.wakeCause,
-        wakeEventIds: [...new Set(input.wakeEventIds ?? [])], status: "running",
-        modelCalls: 0, toolCalls: 0, startedAt: new Date().toISOString(),
-        endedAt: null, stopReason: null, currentStage: "observe",
-        stageTransitionId: null,
-      };
-      state.runs.push(run);
-      task.status = "running";
-      task.activeRunId = run.id;
-      task.waiting = null;
-      task.updatedAt = run.startedAt;
-      return run;
-    });
+  public startRun(input: StartRunInput): Promise<AgentRunV1> {
+    return this.repository.update((state) => openTaskRun(
+      state, requireTask(state.tasks, input.taskId, this.ownerId), this.ownerId, input,
+    ));
   }
 
   public recordCheckpoint(
