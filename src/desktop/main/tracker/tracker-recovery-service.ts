@@ -4,6 +4,7 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { TrackerRecoveryProposal, TrackerSyncIssueSummary } from "../../../tracker/child-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { readableEntities } from "../sync/readable-records.js";
 import type { EnqueueMutation, SyncIssue } from "../sync/local-sync-types.js";
 
 const TRACKER_TYPES = ["application", "interview_round", "application_note", "reminder"] as const;
@@ -23,7 +24,7 @@ export class TrackerRecoveryService {
 
   public async list(): Promise<TrackerSyncIssueSummary[]> {
     await this.initialSync();
-    return TRACKER_TYPES.flatMap((type) => this.store.listEntities(type).flatMap((entity) => {
+    return TRACKER_TYPES.flatMap((type) => readableEntities(this.store, type).flatMap((entity) => {
       const issue = this.store.getSyncIssue(type, entity.entityId);
       return issue ? [summary(issue)] : [];
     }));

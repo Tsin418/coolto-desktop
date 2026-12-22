@@ -4,6 +4,7 @@ import type {
   MaterialRepository,
   MaterialStoredRecord,
 } from "./material-repository.js";
+import { MaterialDamagedError } from "./material-damaged-error.js";
 import { safeMaterialErrorText } from "./material-error-text.js";
 
 export interface MaterialView {
@@ -58,12 +59,25 @@ export class MaterialViewService {
   }
 
   public async search(options: MaterialSearchOptions = {}): Promise<MaterialView[]> {
-    const records = await this.repository.exportAll();
+    const records = await this.#readable();
     const filtered = records.filter((record) => matchesRecord(record, options));
     return filtered
       .sort((left, right) => right.asset.metadata.capturedAt.localeCompare(left.asset.metadata.capturedAt))
       .slice(0, Math.max(1, Math.min(options.limit ?? 100, 500)))
       .map(toMaterialView);
+  }
+
+  /** One damaged material must not end the search in all the others. */
+  async #readable(): Promise<MaterialStoredRecord[]> {
+    try { return await this.repository.exportAll(); } catch (error: unknown) {
+      if (!(error instanceof MaterialDamagedError)) throw error;
+    }
+    const records: MaterialStoredRecord[] = [];
+    for (const entry of await this.repository.list()) {
+      const record = await this.repository.get(entry.asset.identity.materialId).catch(() => undefined);
+      if (record) records.push(record);
+    }
+    return records;
   }
 }
 

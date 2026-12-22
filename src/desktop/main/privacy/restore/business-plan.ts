@@ -10,6 +10,7 @@ import {
   toProfileLocalPayload, toProfileServerPushPayload, toUserProfile,
 } from "../../profile/profile-sync-mapping.js";
 import type { EnqueueMutation } from "../../sync/local-sync-types.js";
+import { liveEntities } from "../../sync/readable-records.js";
 import { importedEntity, readBusinessRecord, type BusinessRecord } from "./business-records.js";
 import { planExperienceHistory } from "./experience-history-plan.js";
 import { RestoreSelection, type RestoreInput, type RestorePart, type RestorePlan } from "./restore-plan.js";
@@ -98,8 +99,8 @@ function planPreferences(
   const { syncStore, ownerId } = input.targets;
   const slot = (value: PlainRecord): string =>
     `${String(value.key)}|${scopeKey(normalizeScope(value.scope) as PreferenceScopeV1)}`;
-  const taken = new Set(syncStore.listEntities("user_preference")
-    .filter((entity) => entity.operation !== "delete" && entity.payload.status === "active")
+  const taken = new Set(liveEntities(syncStore, "user_preference")
+    .filter((entity) => entity.payload.status === "active")
     .map((entity) => slot(entity.payload)));
   const selection = new RestoreSelection<BusinessRecord>("preference");
   for (const value of input.content.business.get("user_preference") ?? []) {
@@ -122,8 +123,10 @@ function planPreferences(
 function planProfile(input: RestoreInput, mutations: EnqueueMutation[]): RestorePlan["counts"][number] {
   const { syncStore, ownerId } = input.targets;
   const selection = new RestoreSelection<{ id: string; profile: UserProfile }>("profile");
-  const stored = syncStore.getEntity("user_profile", ownerId);
-  const current = stored && stored.operation !== "delete" ? toUserProfile(stored) : undefined;
+  const stored = syncStore.getEntityOrBlank("user_profile", ownerId);
+  // A damaged one comes without content, and counts as not filled in.
+  const current = stored && stored.operation !== "delete" && Object.keys(stored.payload).length > 0
+    ? toUserProfile(stored) : undefined;
   for (const value of input.content.business.get("user_profile") ?? []) {
     selection.add(
       () => ({ id: ownerId, profile: toUserProfile(importedEntity("user_profile", ownerId, value)) }),

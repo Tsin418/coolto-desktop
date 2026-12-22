@@ -122,7 +122,7 @@ export function buildLocalJd(
 export function toJdRecord(entity: LocalEntity): JdRecord {
   const payload = entity.payload;
   return {
-    id: str(payload.id),
+    id: str(payload.id) || entity.entityId,
     title: str(payload.title),
     company: nullableStr(payload.company),
     location: nullableStr(payload.location),

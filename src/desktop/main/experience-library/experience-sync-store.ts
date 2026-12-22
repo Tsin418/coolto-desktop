@@ -7,6 +7,7 @@ import type {
   ExperienceWriter,
 } from "../../../api/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities, readEach } from "../sync/readable-records.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import { validateExperienceCreateInput } from "../../../experience/create-input-validation.js";
 import {
@@ -74,7 +75,7 @@ export class ExperienceSyncStore implements ExperienceReader, ExperienceWriter {
     if (existing) return toExperienceDetail(existing);
     assertAssetCapacity(
       "experience",
-      countLiveAssets(this.store.listEntities("experience")),
+      countLiveAssets(liveEntities(this.store, "experience")),
     );
     const id = identity.entityId;
     const revisionId = createUuidV7();
@@ -97,10 +98,7 @@ export class ExperienceSyncStore implements ExperienceReader, ExperienceWriter {
   }
 
   #activeExperiences(): ExperienceDetail[] {
-    return this.store
-      .listEntities("experience")
-      .filter((entity) => entity.operation !== "delete")
-      .map(toExperienceDetail);
+    return readEach(liveEntities(this.store, "experience"), toExperienceDetail);
   }
 }
 

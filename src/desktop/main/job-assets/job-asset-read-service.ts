@@ -42,7 +42,8 @@ export class JobAssetReadService {
       readAllJds(this.jds),
       this.resumes.list(),
       readAllApplications(this.applications),
-      this.deliveryResumeFiles.list(),
+      // Unreadable files must not hide the jobs and resumes; the notice for damaged data names them.
+      this.deliveryResumeFiles.list().catch(() => []),
     ]);
     return projectJobRepository({ jds, resumes, applications, deliveryResumeFiles });
   }

@@ -8,6 +8,7 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import { assertAssetCapacity, countLiveAssets } from "../asset-capacity.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities } from "../sync/readable-records.js";
 import type {
   ExperienceExecution,
   ExperienceMutationExecutor,
@@ -123,7 +124,7 @@ export class ExperienceProposalRegistry {
   #assertCapacity(views: readonly ExperienceWriteProposal[]): void {
     const added = views.reduce((sum, view) => sum + activeDelta(view), 0);
     if (added <= 0) return;
-    const live = countLiveAssets(this.local.listEntities("experience"));
+    const live = countLiveAssets(liveEntities(this.local, "experience"));
     // assertAssetCapacity refuses count >= max; the batch needs live + added <= max.
     assertAssetCapacity("experience", live + added - 1);
   }

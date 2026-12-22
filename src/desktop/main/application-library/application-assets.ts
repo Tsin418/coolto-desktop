@@ -11,6 +11,7 @@ import type {
   ApplicationUpdateInput,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { findReadable, liveEntities } from "../sync/readable-records.js";
 import type { ApplicationSnapshots } from "./application-sync-mapping.js";
 
 type AssetStorage = Pick<LocalSyncStore, "getEntity" | "listEntities">;
@@ -142,7 +143,7 @@ export class ApplicationAssets {
       if (!linked) throw new Error(`引用资产 ${id} 不存在`);
       return frozenResume(current, id, false);
     }
-    const hash = this.store.getEntity("resume", id)?.payload.contentHash;
+    const hash = findReadable(this.store, "resume", id)?.payload.contentHash;
     const contentHash = typeof hash === "string" && /^[0-9a-f]{64}$/u.test(hash) ? hash : null;
     if (!contentHash && !linked) throw new Error("所选简历没有有效的内容指纹");
     return { id, ...live, file: false, contentHash };
@@ -156,7 +157,7 @@ export class ApplicationAssets {
   }
 
   #entity(type: AssetType, id: string): { title: string; localVersion: number } | undefined {
-    const entity = this.store.getEntity(type, id);
+    const entity = findReadable(this.store, type, id);
     const title = entity?.payload.title;
     if (!entity || entity.operation === "delete" || typeof title !== "string" || !title.trim()) {
       return undefined;
@@ -165,30 +166,30 @@ export class ApplicationAssets {
   }
 
   #titled(type: AssetType): ApplicationReferenceOption[] {
-    return this.store.listEntities(type).flatMap((entity) => {
+    return liveEntities(this.store, type).flatMap((entity) => {
       const live = this.#entity(type, entity.entityId);
       return live ? [{ id: entity.entityId, title: live.title }] : [];
     }).sort((left, right) => left.title.localeCompare(right.title, "zh-CN"));
   }
 
   #company(jdId: string): { company?: string } {
-    const company = this.store.getEntity("job_description", jdId)?.payload.company;
+    const company = findReadable(this.store, "job_description", jdId)?.payload.company;
     return typeof company === "string" && company.trim() ? { company: company.trim() } : {};
   }
 
   /** An archived job is put away; an archived Resume may well be the one that was sent. */
   #archived(jdId: string): { archived?: true } {
-    return this.store.getEntity("job_description", jdId)?.payload.status === "archived"
+    return findReadable(this.store, "job_description", jdId)?.payload.status === "archived"
       ? { archived: true } : {};
   }
 
   #belowStandard(resumeId: string): { belowStandard?: boolean } {
-    const quality = this.store.getEntity("resume", resumeId)?.payload.qualityStatus;
+    const quality = findReadable(this.store, "resume", resumeId)?.payload.qualityStatus;
     return quality === "needs_revision" || quality === "failed" ? { belowStandard: true } : {};
   }
 
   #targetJd(resumeId: string): { targetJdTitle?: string | null; targetJdCompany?: string } {
-    const jdId = this.store.getEntity("resume", resumeId)?.payload.jdId;
+    const jdId = findReadable(this.store, "resume", resumeId)?.payload.jdId;
     if (typeof jdId !== "string" || !jdId) return {};
     const jd = this.#entity("job_description", jdId);
     const { company } = jd ? this.#company(jdId) : {};

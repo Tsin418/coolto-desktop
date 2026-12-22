@@ -46,6 +46,16 @@ export class LocalEntityStore {
     return row ? this.#map(row) : undefined;
   }
 
+  /** For a record the user fills in again: one that cannot be read comes without its content. */
+  public getOrBlank(entityType: SyncEntityType, entityId: string): LocalEntity | undefined {
+    try { return this.get(entityType, entityId); } catch {
+      const row = this.database.prepare(`
+        SELECT ${columns} FROM sync_entities WHERE entity_type = ? AND entity_id = ?
+      `).get(entityType, entityId) as unknown as EntityRow;
+      return this.#entity(row, {}, null);
+    }
+  }
+
   /** All or nothing: a page must not show a shorter list as if that was everything. */
   public list(entityType: SyncEntityType): LocalEntity[] {
     const { entities, damaged } = this.listReadable(entityType);
@@ -80,6 +90,11 @@ export class LocalEntityStore {
   }
 
   #map(row: EntityRow): LocalEntity {
+    return this.#entity(row, this.codec.decode<Record<string, unknown>>(row.payload), row.last_server_payload
+      ? this.codec.decode<Record<string, unknown>>(row.last_server_payload) : null);
+  }
+
+  #entity(row: EntityRow, payload: Record<string, unknown>, lastServerPayload: Record<string, unknown> | null): LocalEntity {
     return {
       entityType: row.entity_type,
       entityId: row.entity_id,
@@ -88,11 +103,9 @@ export class LocalEntityStore {
       syncStatus: row.sync_status,
       operation: row.operation,
       changedAt: row.changed_at,
-      payload: this.codec.decode<Record<string, unknown>>(row.payload),
+      payload,
       lastServerOperation: row.last_server_operation ?? null,
-      lastServerPayload: row.last_server_payload
-        ? this.codec.decode<Record<string, unknown>>(row.last_server_payload)
-        : null,
+      lastServerPayload,
       lastErrorCode: row.last_error_code,
     };
   }

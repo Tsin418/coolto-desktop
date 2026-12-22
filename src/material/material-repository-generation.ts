@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
+import { MaterialDamagedError } from "./material-damaged-error.js";
 import { renameMaterialPath } from "./material-fs-retry.js";
 import type { MaterialCatalogEntry, MaterialStoredRecord } from "./material-repository.js";
 import { readMaterialEncrypted, writeMaterialEncrypted } from "./material-repository-crypto.js";
@@ -33,9 +34,10 @@ export class MaterialGenerationStore {
   public async transaction<T>(operation: (records: Map<string, MaterialStoredRecord>) => T | Promise<T>): Promise<T> {
     return this.#withRootLock(async () => {
       await this.#load();
-      const records = await this.#records();
+      const damaged: MaterialCatalogEntry[] = [];
+      const records = await this.#records(damaged);
       const result = await operation(records);
-      await this.#commit(records);
+      await this.#commit(records, damaged.filter((entry) => !records.has(entry.asset.identity.materialId)));
       return result;
     });
   }
@@ -75,12 +77,19 @@ export class MaterialGenerationStore {
     await this.#cleanupLegacy();
     this.#recoverProcessing();
   }
-  async #records(): Promise<Map<string, MaterialStoredRecord>> {
+  /** With `damaged`, a record that cannot be read is put there instead of failing all of them. */
+  async #records(damaged?: MaterialCatalogEntry[]): Promise<Map<string, MaterialStoredRecord>> {
     const records = new Map<string, MaterialStoredRecord>();
-    for (const entry of this.#catalog.values()) records.set(entry.asset.identity.materialId, await this.#readRecord(entry));
+    for (const entry of this.#catalog.values()) try {
+      records.set(entry.asset.identity.materialId, await this.#readRecord(entry));
+    } catch (error: unknown) {
+      if (!damaged || !(error instanceof MaterialDamagedError)) throw error;
+      damaged.push(entry);
+    }
     return records;
   }
-  async #commit(records: ReadonlyMap<string, MaterialStoredRecord>): Promise<void> {
+  /** `damaged` records move on as the files they are: a save elsewhere neither fails nor drops them. */
+  async #commit(records: ReadonlyMap<string, MaterialStoredRecord>, damaged: readonly MaterialCatalogEntry[] = []): Promise<void> {
     const generation = `gen-${randomUUID()}`;
     const staging = join(this.root, "staging", generation);
     const destination = join(this.root, "generations", generation);
@@ -90,6 +99,14 @@ export class MaterialGenerationStore {
         const normalized = normalizeMaterialRecord(record);
         await this.#writeRecord(staging, normalized);
         catalog.set(normalized.asset.identity.materialId, toMaterialCatalogEntry(normalized));
+      }
+      for (const entry of damaged) {
+        const id = entry.asset.identity.materialId;
+        for (const file of [["records", `${id}.enc`], ["raw", `${id}.bin`]] as const) {
+          await mkdir(join(staging, file[0]), { recursive: true });
+          await copyFile(join(this.root, "generations", this.#generation!, ...file), join(staging, ...file));
+        }
+        catalog.set(id, entry);
       }
       await writeMaterialEncrypted(join(staging, "catalog.enc"), [...catalog.values()], this.key, this.aad("catalog"));
       await mkdir(join(this.root, "generations"), { recursive: true });
@@ -128,6 +145,9 @@ export class MaterialGenerationStore {
     return catalog;
   }
   async #readRecord(entry: MaterialCatalogEntry): Promise<MaterialStoredRecord> {
+    try { return await this.#decodeRecord(entry); } catch (error: unknown) { throw MaterialDamagedError.from(error); }
+  }
+  async #decodeRecord(entry: MaterialCatalogEntry): Promise<MaterialStoredRecord> {
     if (!this.#generation) throw new Error("Material repository has no active generation");
     const root = join(this.root, "generations", this.#generation);
     const id = entry.asset.identity.materialId;

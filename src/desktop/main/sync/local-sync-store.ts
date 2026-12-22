@@ -172,6 +172,9 @@ export class LocalSyncStore {
   ): LocalEntity | undefined {
     return this.#entities.get(entityType, entityId);
   }
+  public getEntityOrBlank(entityType: SyncEntityType, entityId: string): LocalEntity | undefined {
+    return this.#entities.getOrBlank(entityType, entityId);
+  }
   public hasPendingLocalChanges(entityTypes: readonly SyncEntityType[]): boolean {
     return this.#entities.hasPendingChanges(entityTypes);
   }

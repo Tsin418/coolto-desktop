@@ -10,6 +10,7 @@ import type {
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities } from "../sync/readable-records.js";
 import { jdFormInput, normalizeJdForm } from "./jd-change-mapping.js";
 import type { JdSyncStore } from "./jd-sync-store.js";
 
@@ -102,8 +103,8 @@ export class JdProposalService {
   }
 
   #links(jdId: string): JdLinkCounts {
-    const linked = (type: SyncEntityType) => this.store.listEntities(type)
-      .filter((entity) => entity.operation !== "delete" && entity.payload.jdId === jdId).length;
+    const linked = (type: SyncEntityType) => liveEntities(this.store, type)
+      .filter((entity) => entity.payload.jdId === jdId).length;
     return { resumes: linked("resume"), applications: linked("application") };
   }
 

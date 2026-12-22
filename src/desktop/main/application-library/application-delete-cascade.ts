@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities } from "../sync/readable-records.js";
 import type { EnqueueMutation, LocalEntity } from "../sync/local-sync-types.js";
 import { activeChildren } from "../tracker/tracker-mapping-utils.js";
 
@@ -28,7 +29,7 @@ export function applicationDeleteMutations(
   now: string,
 ): EnqueueMutation[] {
   const children = CHILD_TYPES.flatMap(([entityType, label]) =>
-    activeChildren(store.listEntities(entityType), application.entityId).map((child) => {
+    activeChildren(liveEntities(store, entityType), application.entityId).map((child) => {
       // Same gate as deleting the child on its own (requireActive).
       if (child.syncStatus === "conflict" || child.syncStatus === "failed") {
         throw new Error(`请先处理${label}的保存问题`);

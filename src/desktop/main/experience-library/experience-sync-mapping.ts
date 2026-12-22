@@ -88,7 +88,7 @@ export function toExperienceDetail(entity: LocalEntity): ExperienceDetail {
   const payload = entity.payload;
   const currentRevision = toExperienceRevision(payload.currentRevision);
   return {
-    id: str(payload.id),
+    id: str(payload.id) || entity.entityId,
     category: str(payload.category) as ExperienceDetail["category"],
     title: str(payload.title),
     organization: nullableStr(payload.organization),

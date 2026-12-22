@@ -9,6 +9,7 @@ import type {
 import type { JdFormInput } from "../../../jd/library-types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities, readEach } from "../sync/readable-records.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import {
   assignRequirements,
@@ -128,10 +129,7 @@ export class JdSyncStore implements JdReader, JdWriter {
   }
 
   #activeJds(): JdRecord[] {
-    return this.store
-      .listEntities("job_description")
-      .filter((entity) => entity.operation !== "delete")
-      .map(toJdRecord);
+    return readEach(liveEntities(this.store, "job_description"), toJdRecord);
   }
 }
 

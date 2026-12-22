@@ -1,5 +1,6 @@
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities, readEach } from "../sync/readable-records.js";
 import type {
   ResumePublicationGateway,
   ResumePublicationResult,
@@ -34,10 +35,7 @@ export class ResumeSyncStore implements ResumePublicationGateway {
 
   public async listResumes(_signal?: AbortSignal): Promise<ResumeFull[]> {
     await this.initialSync();
-    return this.store
-      .listEntities("resume")
-      .filter((entity) => entity.operation !== "delete")
-      .map(toResume);
+    return readEach(liveEntities(this.store, "resume"), toResume);
   }
 
   public async getResume(
@@ -70,7 +68,7 @@ export class ResumeSyncStore implements ResumePublicationGateway {
     if (!existing) {
       assertAssetCapacity(
         "resume",
-        countLiveAssets(this.store.listEntities("resume")),
+        countLiveAssets(liveEntities(this.store, "resume")),
       );
     }
     let full = buildLocalResume(identity.entityId, payload, undefined);
@@ -124,7 +122,7 @@ export class ResumeSyncStore implements ResumePublicationGateway {
   /** The same content as an independent resume; the original stays as it is. */
   public async createCopy(resumeId: string, title: string): Promise<ResumeFull> {
     const source = await this.getResume(resumeId);
-    assertAssetCapacity("resume", countLiveAssets(this.store.listEntities("resume")));
+    assertAssetCapacity("resume", countLiveAssets(liveEntities(this.store, "resume")));
     const now = new Date().toISOString();
     const full: ResumeFull = {
       ...structuredClone(source), id: createUuidV7(), title, status: "active",
@@ -136,8 +134,8 @@ export class ResumeSyncStore implements ResumePublicationGateway {
 
   /** Applications name the resume they were sent with. */
   public applicationCount(resumeId: string): number {
-    return this.store.listEntities("application").filter((entity) =>
-      entity.operation !== "delete" && entity.payload.resumeId === resumeId).length;
+    return liveEntities(this.store, "application")
+      .filter((entity) => entity.payload.resumeId === resumeId).length;
   }
 
   public delete(resumeId: string): void {

@@ -58,6 +58,10 @@ export const fileMessages: Record<string, string> = {
   "材料数量超过单个导出包上限 {count} 份，无法生成可恢复的导出包":
     "The library has more than {count} materials, too many for one backup file",
   "材料仓库账号范围不一致": "The library holds materials of another workspace",
+  "材料内容无效": "The content of a material is not valid",
+  "文件内容无效": "The content of a file is not valid",
+  "这份材料的文件已损坏，读不出来。重新导入原来的文件就能恢复它。":
+    "The file of this material is damaged and cannot be read. Import the original file again to restore it.",
   "材料 {id} 原始字节指纹不匹配": "The stored file of a material is damaged: “{id}”",
   "材料备份文件无效": "This is not a valid material backup",
   "材料 {id} 已存在但内容不一致": "A material in the backup exists here with other content: “{id}”",

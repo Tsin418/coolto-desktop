@@ -11,6 +11,7 @@ import type {
   ApplicationUpdateInput,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities, readEach } from "../sync/readable-records.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { ApplicationAssets, type ApplicationAssetLinks, type ApplicationFileReader } from "./application-assets.js";
 import { applicationDeleteMutations } from "./application-delete-cascade.js";
@@ -54,10 +55,7 @@ export class ApplicationSyncStore {
     options: ApplicationListOptions = {},
   ): Promise<ApplicationListResult> {
     await this.initialSync();
-    const applications = this.store
-      .listEntities("application")
-      .filter((entity) => entity.operation !== "delete")
-      .map(toApplicationRecord);
+    const applications = readEach(liveEntities(this.store, "application"), toApplicationRecord);
     const { items, nextCursor } = filterApplications(applications, options);
     return { items, nextCursor };
   }

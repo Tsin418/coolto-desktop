@@ -2,6 +2,7 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { InterviewInput, InterviewRound, TrackerChildTombstone } from "../../../tracker/child-types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { interviewWritePayload, localInterview, toInterview } from "./interview-sync-mapping.js";
+import { readEach } from "../sync/readable-records.js";
 import { liveChildren, requireLiveApplication } from "./tracker-application-scope.js";
 import { requireActive, requireApplication, tombstone, type TrackerStorage } from "./tracker-store-utils.js";
 
@@ -14,8 +15,7 @@ export class InterviewSyncStore {
 
   public async list(applicationId?: string): Promise<InterviewRound[]> {
     await this.initialSync();
-    return liveChildren(this.store, "interview_round", applicationId)
-      .map(toInterview)
+    return readEach(liveChildren(this.store, "interview_round", applicationId), toInterview)
       .sort((a, b) => a.roundNumber - b.roundNumber || a.createdAt.localeCompare(b.createdAt));
   }
 

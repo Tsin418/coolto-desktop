@@ -5,6 +5,7 @@ import type {
 } from "../../../experience/maintenance-types.js";
 import { stripMaterialMarkers } from "../../../experience/material-content.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { repairOverwrittenTexts } from "./experience-overwritten-text-repair.js";
 import { ExperienceRevisionArchive } from "./experience-revision-archive.js";
 import { toExperienceDetail } from "./experience-sync-mapping.js";
 
@@ -21,6 +22,7 @@ export class ExperienceHistoryService {
     const archive = new ExperienceRevisionArchive(local.revisions);
     try {
       archive.prepare();
+      repairOverwrittenTexts(local, archive);
     } catch (error: unknown) {
       // Without the oldest versions the workspace is still usable; the next start tries again.
       console.error("[experience-history] older versions could not be prepared", error);
@@ -52,7 +54,9 @@ export class ExperienceHistoryService {
   }
 
   #revisions(experience: ExperienceDetail): ExperienceRevision[] {
-    const earlier = this.archive.list(experience.id, experience.currentRevisionId);
+    // A text of references alone is what 0.1.27 left of an overwritten one: nothing to read or restore.
+    const earlier = this.archive.list(experience.id, experience.currentRevisionId)
+      .filter((item) => reads(item)?.trim());
     const all = experience.currentRevision ? [experience.currentRevision, ...earlier] : earlier;
     // Linking a material writes a new version whose text reads the same.
     return all.filter((item, index) => index === 0

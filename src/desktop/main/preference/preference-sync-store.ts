@@ -1,5 +1,6 @@
 import type { LocalEntity, EnqueueMutation, SyncIssue } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities, readEach } from "../sync/readable-records.js";
 import type {
   PreferenceListFilterV1,
   PreferenceReaderV1,
@@ -120,7 +121,9 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
     const result: PreferenceDesktopView = {
       ...preference,
       syncStatus: entity?.syncStatus ?? "clean",
-      localUsage: usage ? await usage.usage(preference.id) : null,
+      localUsage: await usage?.usage(preference.id)
+        // How often a rule was used is kept with the Agent tasks; without them the rule still counts.
+        .catch(() => null) ?? null,
     };
     if (issue) result.syncIssue = issueView(entity!, preference, issue, this.ownerId);
     return result;
@@ -132,15 +135,14 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
   }
 
   private listLocal(filter: PreferenceListFilterV1): PreferenceV1[] {
-    return this.listLocalEntries(filter)
-      .map((entity) => toPreference(entity, this.ownerId))
+    return readEach(this.listLocalEntries(filter), (entity) => toPreference(entity, this.ownerId))
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 
   private listLocalEntries(filter: PreferenceListFilterV1): LocalEntity[] {
-    return this.local.listEntities("user_preference")
-      .filter((entity) => entity.operation === "upsert")
-      .filter((entity) => matchesFilter(toPreference(entity, this.ownerId), filter));
+    return readEach(liveEntities(this.local, "user_preference"), (entity) =>
+      ({ entity, matches: matchesFilter(toPreference(entity, this.ownerId), filter) }))
+      .flatMap(({ entity, matches }) => matches ? [entity] : []);
   }
 }
 

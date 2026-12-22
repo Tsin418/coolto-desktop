@@ -9,6 +9,7 @@ import { validateExperienceSnapshot } from "../../../experience/validation.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { LocalEntity, SyncIssue } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveEntities } from "../sync/readable-records.js";
 import type { ExperienceExecution } from "./experience-mutation-executor.js";
 import { ExperienceMutationExecutor } from "./experience-mutation-executor.js";
 import { buildExperienceCreateProposal } from "./experience-create-proposal.js";
@@ -48,7 +49,7 @@ export class ExperienceProposalService {
     await this.initialSync();
     assertAssetCapacity(
       "experience",
-      countLiveAssets(this.local.listEntities("experience")),
+      countLiveAssets(liveEntities(this.local, "experience")),
     );
     const draft = buildExperienceCreateProposal(input);
     return this.#registry.addCreate(

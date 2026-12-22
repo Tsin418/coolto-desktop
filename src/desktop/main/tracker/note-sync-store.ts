@@ -2,6 +2,7 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { ApplicationNote, NoteInput, TrackerChildTombstone } from "../../../tracker/child-types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { localNote, noteWritePayload, toNote } from "./note-sync-mapping.js";
+import { readEach } from "../sync/readable-records.js";
 import {
   liveChildren, requireChangedInterviewLink, requireLiveApplication,
 } from "./tracker-application-scope.js";
@@ -18,8 +19,8 @@ export class NoteSyncStore {
 
   public async list(applicationId?: string): Promise<ApplicationNote[]> {
     await this.initialSync();
-    return liveChildren(this.store, "application_note", applicationId)
-      .map(toNote).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return readEach(liveChildren(this.store, "application_note", applicationId), toNote)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   public async get(id: string): Promise<ApplicationNote> {

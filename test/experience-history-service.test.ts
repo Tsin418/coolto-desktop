@@ -199,3 +199,25 @@ test("a batch keeps the replaced text of every experience in it", async () => {
   assert.deepEqual(await texts(b), ["B before"]);
   store.close();
 });
+
+test("one unreadable old write or version costs only that version", async () => {
+  const first = await workspace();
+  const id = await first.create("第一版");
+  await first.update(id, { content: "第二版" });
+  await first.update(id, { content: "第三版" });
+  first.store.close();
+  const database = rawDatabase(first.userId);
+  database.exec("DELETE FROM entity_revisions; DELETE FROM entity_revision_seeds");
+  database.exec("UPDATE local_outbox SET payload = x'00' WHERE rowid = (SELECT MIN(rowid) FROM local_outbox)");
+  database.close();
+  const next = await workspace(first.userId);
+  assert.deepEqual(await next.texts(id), ["第三版", "第二版"]);
+  await next.update(id, { content: "第四版" });
+  next.store.close();
+  const again = rawDatabase(first.userId);
+  again.exec("UPDATE entity_revisions SET payload = x'00' WHERE rowid = (SELECT MIN(rowid) FROM entity_revisions)");
+  again.close();
+  const last = await workspace(first.userId);
+  assert.deepEqual(await last.texts(id), ["第四版", "第三版"]);
+  last.store.close();
+});

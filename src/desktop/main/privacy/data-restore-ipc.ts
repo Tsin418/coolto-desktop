@@ -6,6 +6,7 @@ import type { DesktopAuthService } from "../auth-service.js";
 import { clearCurrentOwner, createLocalClearOperations, type ClearLocalIpcInput } from "../clear-local-data.js";
 import { hostText } from "../host-language.js";
 import { removeEveryOwnersData } from "../recovery/set-aside.js";
+import { countUnreadableOf } from "../recovery/unreadable-records.js";
 import { WorkspaceRecovery } from "../recovery/workspace-recovery.js";
 import { createElectronResumeDraftRepository } from "../resume-drafts/electron-draft-repository.js";
 import type { UserServicesResolver } from "../user-services.js";
@@ -16,7 +17,7 @@ import type { RestoreTargets } from "./restore/restore-plan.js";
 
 export const DATA_RESTORE_IPC_CHANNELS = [
   "data:restore:choose", "data:restore:open", "data:restore:apply", "data:restore:cancel",
-  "data:recovery:check", "data:recovery:open-folder", "data:recovery:clear",
+  "data:recovery:check", "data:recovery:unreadable", "data:recovery:open-folder", "data:recovery:clear",
 ] as const;
 
 export interface DataRestoreIpcInput {
@@ -72,6 +73,10 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
   });
   ipcMain.handle("data:restore:cancel", (_event, restoreId: unknown) => restore.cancel(restoreIdOf(restoreId)));
   ipcMain.handle("data:recovery:check", () => recovery.check());
+  ipcMain.handle("data:recovery:unreadable", async () => {
+    const { apiBaseUrl, ownerId } = await services.get();
+    return countUnreadableOf(auth.requireSyncStore(), apiBaseUrl, ownerId);
+  });
   ipcMain.handle("data:recovery:open-folder", async () => {
     const failure = await shell.openPath(app.getPath("userData"));
     if (failure) throw new Error("无法打开数据文件夹");

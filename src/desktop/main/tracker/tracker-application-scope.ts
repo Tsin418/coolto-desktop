@@ -1,5 +1,6 @@
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
+import { liveEntities } from "../sync/readable-records.js";
 import { activeChildren } from "./tracker-mapping-utils.js";
 import { requireInterviewLink, type TrackerStorage } from "./tracker-store-utils.js";
 
@@ -14,11 +15,9 @@ export function liveChildren(
   entityType: SyncEntityType,
   applicationId?: string,
 ): LocalEntity[] {
-  const children = activeChildren(store.listEntities(entityType), applicationId);
+  const children = activeChildren(liveEntities(store, entityType), applicationId);
   if (applicationId) return isLiveApplication(store, applicationId) ? children : [];
-  const live = new Set(store.listEntities("application")
-    .filter((entity) => entity.operation !== "delete")
-    .map((entity) => entity.entityId));
+  const live = new Set(liveEntities(store, "application").map((entity) => entity.entityId));
   return children.filter((entity) => {
     const owner = entity.payload.applicationId;
     return typeof owner === "string" && live.has(owner);

@@ -67,28 +67,9 @@ export class ProfileSyncStore implements ProfileReaderV2 {
    * chat and resume tools can read a profile without requiring cloud sync.
    */
   public ensureLocalEmptyProfile(): void {
-    const existing = this.local.getEntity("user_profile", this.ownerId);
+    const existing = this.stored();
     if (existing && existing.operation !== "delete") return;
-    const empty: UserProfile = {
-      fullName: null,
-      contactEmail: null,
-      email: null,
-      phone: null,
-      location: null,
-      linkedinUrl: null,
-      githubUrl: null,
-      personalWebsite: null,
-      currentTitle: null,
-      currentCompany: null,
-      yearsOfExperience: null,
-      careerStage: null,
-      targetRoles: [],
-      targetIndustries: [],
-      targetLocations: [],
-      careerTargets: [],
-      preferredLanguage: hostLanguage(),
-      resumeStyle: "standard",
-    };
+    const empty = emptyProfile();
     this.local.enqueue({
       operationId: createUuidV7(),
       entityType: "user_profile",
@@ -100,8 +81,16 @@ export class ProfileSyncStore implements ProfileReaderV2 {
     });
   }
 
+  /** There is only this one: when it is damaged, it can be filled in again and saved over. */
+  private stored(): LocalEntity | undefined {
+    try { return this.local.getEntity("user_profile", this.ownerId); } catch {
+      const damaged = this.local.getEntityOrBlank("user_profile", this.ownerId);
+      return damaged && { ...damaged, payload: toProfileLocalPayload(emptyProfile()) };
+    }
+  }
+
   public currentEntity(): LocalEntity {
-    const entity = this.local.getEntity("user_profile", this.ownerId);
+    const entity = this.stored();
     if (!entity || entity.operation === "delete") throw new Error("个人资料不存在");
     return entity;
   }
@@ -155,4 +144,27 @@ export class ProfileSyncStore implements ProfileReaderV2 {
       localProfile: toUserProfile(entity), serverProfile,
     };
   }
+}
+
+function emptyProfile(): UserProfile {
+  return {
+    fullName: null,
+    contactEmail: null,
+    email: null,
+    phone: null,
+    location: null,
+    linkedinUrl: null,
+    githubUrl: null,
+    personalWebsite: null,
+    currentTitle: null,
+    currentCompany: null,
+    yearsOfExperience: null,
+    careerStage: null,
+    targetRoles: [],
+    targetIndustries: [],
+    targetLocations: [],
+    careerTargets: [],
+    preferredLanguage: hostLanguage(),
+    resumeStyle: "standard",
+  };
 }

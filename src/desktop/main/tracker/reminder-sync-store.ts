@@ -2,6 +2,7 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { Reminder, ReminderInput, TrackerChildTombstone } from "../../../tracker/child-types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { localReminder, reminderWritePayload, toReminder } from "./reminder-sync-mapping.js";
+import { readEach } from "../sync/readable-records.js";
 import {
   liveChildren, requireChangedInterviewLink, requireLiveApplication,
 } from "./tracker-application-scope.js";
@@ -18,8 +19,8 @@ export class ReminderSyncStore {
 
   public async list(applicationId?: string): Promise<Reminder[]> {
     await this.initialSync();
-    return liveChildren(this.store, "reminder", applicationId)
-      .map(toReminder).sort((a, b) => a.remindAt.localeCompare(b.remindAt));
+    return readEach(liveChildren(this.store, "reminder", applicationId), toReminder)
+      .sort((a, b) => a.remindAt.localeCompare(b.remindAt));
   }
 
   public async get(id: string): Promise<Reminder> {

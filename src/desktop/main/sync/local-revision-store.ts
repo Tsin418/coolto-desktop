@@ -65,7 +65,7 @@ export class LocalRevisionStore {
     return (this.database.prepare(`
       SELECT entity_id, revision_id, created_at, payload FROM entity_revisions
       WHERE entity_type = ? AND entity_id = ? ORDER BY rowid DESC
-    `).all(entityType, entityId) as unknown as RevisionRow[]).map((row) => this.#map(row));
+    `).all(entityType, entityId) as unknown as RevisionRow[]).flatMap((row) => readable(() => this.#map(row)));
   }
 
   public remove(entityType: SyncEntityType, entityId: string): void {
@@ -108,10 +108,10 @@ export class LocalRevisionStore {
       SELECT entity_id, action, created_at, payload FROM local_outbox
       WHERE entity_type = ? ORDER BY rowid
     `).all(entityType) as unknown as Array<Omit<RevisionRow, "revision_id"> & { action: SyncAction }>)
-      .map((row) => ({
+      .flatMap((row) => readable(() => ({
         entityId: row.entity_id, action: row.action, createdAt: row.created_at,
         payload: this.codec.decode<Record<string, unknown>>(row.payload),
-      }));
+      })));
   }
 
   #map(row: RevisionRow): StoredRevision {
@@ -120,4 +120,9 @@ export class LocalRevisionStore {
       payload: this.codec.decode<Record<string, unknown>>(row.payload),
     };
   }
+}
+
+/** One damaged version must not take every other one with it. */
+function readable<T>(read: () => T): T[] {
+  try { return [read()]; } catch { return []; }
 }

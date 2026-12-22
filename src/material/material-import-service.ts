@@ -4,6 +4,7 @@ import {
   parseSelectedMaterialDocument,
   type ParsedMaterialDocument,
 } from "../files/parse-selected-file.js";
+import { MaterialDamagedError } from "./material-damaged-error.js";
 import type { MaterialFileBoundary } from "./material-file-boundary.js";
 import { isSafeMaterialFilename, MATERIAL_FALLBACK_TITLE, materialTitleFromFilename } from "./material-filename.js";
 import {
@@ -69,7 +70,11 @@ export class MaterialImportService {
     const duplicate = existing.find((entry) => entry.asset.identity.ownerId === ownerId
       && entry.asset.identity.contentHash === contentHash);
     if (duplicate) {
-      const record = await this.repository.get(duplicate.asset.identity.materialId);
+      // The same file again is how a damaged copy of it is repaired.
+      const record = await this.repository.get(duplicate.asset.identity.materialId).catch((error: unknown) => {
+        if (error instanceof MaterialDamagedError) return undefined;
+        throw error;
+      });
       if (record) return { duplicate: true, record };
     }
     const parsed = await this.#parser.parse({ metadata: selected.metadata, content: Buffer.from(bytes) });

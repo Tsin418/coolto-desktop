@@ -212,7 +212,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
     data: {
       clearLocal: unavailable,
       restore: { choose: unavailable, open: unavailable, apply: unavailable, cancel: unavailable },
-      recovery: { check: unavailable, openFolder: unavailable, clear: unavailable },
+      recovery: { check: unavailable, unreadable: unavailable, openFolder: unavailable, clear: unavailable },
     },
     browser: {
       open: unavailable,
