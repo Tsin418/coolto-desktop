@@ -6,12 +6,15 @@ const MESSAGE_LENGTH = 3_500;
 const MESSAGE_LIMIT = 8;
 const KEPT_CHARACTERS = 2_000_000;
 
-/** The part of the output that says what went wrong: the failed tests, else the last lines. */
+/** The part of the output that says what went wrong: the failed tests, the failed check, else the last lines. */
 export function failureText(output) {
   // eslint-disable-next-line no-control-regex -- colour codes are noise in an annotation
   const plain = output.replace(/\u001B\[[0-9;]*m/gu, "").replace(/\r\n/gu, "\n");
   const failed = plain.lastIndexOf("failing tests:");
   if (failed >= 0) return plain.slice(failed).trim();
+  // scripts/verify-packaged-features.mjs names the check and the reason first, then what the app showed.
+  const check = plain.lastIndexOf("\nFAILED: ");
+  if (check >= 0) return plain.slice(check).trim();
   return plain.trimEnd().split("\n").slice(-60).join("\n");
 }
 

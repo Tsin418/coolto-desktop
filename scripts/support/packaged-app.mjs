@@ -67,19 +67,27 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
       if (problem) problems.push(problem);
     });
     for (const domain of ["Runtime", "Page", "Log"]) await session.send(`${domain}.enable`);
+    await actAsFocused(session);
+    const windows = async () => (await (await fetch(`${base}/json`)).json()).filter(({ type }) => type === "page");
     return {
       ...pageActions(session),
       /** Errors the page wrote to its console, and exceptions nobody caught. */
       problems,
       output: () => output,
       running: () => child.exitCode === null,
+      /** The addresses of all open windows and tabs. */
+      windows: async () => (await windows()).map(({ url }) => url),
       /** Another window or tab of the app, by its address. */
       async page(what, matches, timeoutMs = 20_000) {
         const deadline = Date.now() + timeoutMs;
         for (;;) {
-          const targets = await (await fetch(`${base}/json`)).json();
-          const found = targets.find((target) => target.type === "page" && matches(target.url));
-          if (found) return pageActions(await connectCdp(found.webSocketDebuggerUrl));
+          const targets = await windows();
+          const found = targets.find((target) => matches(target.url));
+          if (found) {
+            const opened = await connectCdp(found.webSocketDebuggerUrl);
+            await actAsFocused(opened);
+            return pageActions(opened);
+          }
           if (Date.now() > deadline) {
             throw new Error(`Waited ${timeoutMs / 1000}s for: ${what}. Open: ${targets.map((target) => target.url).join(", ")}`);
           }
@@ -110,6 +118,9 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
     throw new Error(`${failure?.message ?? error.message}\n--- output of the app ---\n${output.slice(-6000)}`);
   }
 }
+
+/** On a build machine another program may be in front, and a page without the focus ignores typed text. */
+const actAsFocused = (session) => session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
 
 /** Helpers end just after the app itself; one that stays would hold the profile and the next update. */
 async function noProcessLeft(profile) {

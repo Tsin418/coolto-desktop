@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { UserProfile } from "../../../api/types.js";
 import type {
   ProfileContactView,
@@ -78,7 +80,7 @@ export class ProfileSyncStore implements ProfileReaderV2 {
 
   /** There is only this one: when it is damaged, it can be filled in again and saved over. */
   private stored(): LocalEntity | undefined {
-    try { return this.local.getEntity("user_profile", this.ownerId); } catch {
+    try { return followInterfaceLanguage(this.local.getEntity("user_profile", this.ownerId)); } catch {
       const damaged = this.local.getEntityOrBlank("user_profile", this.ownerId);
       return damaged && { ...damaged, payload: toProfileLocalPayload(emptyProfile()) };
     }
@@ -139,6 +141,16 @@ export class ProfileSyncStore implements ProfileReaderV2 {
       localProfile: toUserProfile(entity), serverProfile,
     };
   }
+}
+
+/**
+ * The empty profile is stored at the first start. Until the user saves something in it, its
+ * resume language is only a guess, and the interface language of today is the better one.
+ */
+function followInterfaceLanguage(entity: LocalEntity | undefined): LocalEntity | undefined {
+  if (!entity || entity.localVersion !== 1) return entity;
+  const payload = { ...entity.payload, preferredLanguage: hostLanguage() };
+  return isDeepStrictEqual(payload, toProfileLocalPayload(emptyProfile())) ? { ...entity, payload } : entity;
 }
 
 function emptyProfile(): UserProfile {

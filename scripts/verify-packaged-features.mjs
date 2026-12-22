@@ -110,6 +110,7 @@ try {
   const { app, model } = run;
   console.error(`\nFAILED: ${current}\n${error.stack ?? error}`);
   console.error(`\n--- page ---\n${await app?.text().catch(() => "(not reachable)")}`);
+  console.error(`\n--- windows ---\n${(await app?.windows().catch(() => []))?.join("\n")}`);
   await app?.shot(join(shots, `failed-${slug(current)}.png`)).catch(() => undefined);
   if (app?.problems.length) console.error(`\n--- errors in the page ---\n${app.problems.slice(-12).join("\n")}`);
   console.error(`\n--- model ---\n${model.seen.notes.slice(-12).join("\n")}`);

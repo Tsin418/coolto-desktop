@@ -37,3 +37,12 @@ test("the failed tests are quoted rather than the end of the log", async () => {
   assert.equal(annotations("t", "x".repeat(100_000)).length, 8);
   assert.deepEqual(annotations("t", "a\nb"), ["::error title=t (1)::a%0Ab"]);
 });
+
+// The page, the model and the app print more than 60 lines after the reason, which was cut off.
+test("a failed check of the packaged app is quoted from its name and reason on", async () => {
+  const { failureText } = await import(new URL("../scripts/run-and-explain.mjs", import.meta.url).href) as {
+    failureText(output: string): string;
+  };
+  const text = failureText(`ok  app opens\n\nFAILED: resume PDF\nError: no file\n${"later\n".repeat(100)}`);
+  assert.match(text, /^FAILED: resume PDF\nError: no file\nlater/u);
+});
