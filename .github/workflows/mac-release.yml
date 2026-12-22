@@ -44,6 +44,9 @@ jobs:
       - name: Build and verify both apps
         run: npm run package:mac:dmg
 
+      - name: Verify the architectures and signatures
+        run: node scripts/verify-mac-apps.mjs dist-electron
+
       # The app keeps the key of its encrypted data in the login keychain. This one is empty,
       # unlocked and thrown away with the machine, so no password prompt can block the check.
       - name: Prepare a keychain

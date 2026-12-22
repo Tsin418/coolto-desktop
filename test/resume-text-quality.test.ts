@@ -79,3 +79,17 @@ test("resume repetition detection ignores partial English word collisions", () =
     "负责数据分析并形成周报，负责数据分析并形成周报",
   ));
 });
+
+test("an English word may occur twice in a bullet, a repeated phrase may not", () => {
+  for (const text of [
+    "Split 1 monolith into 6 Go services and planned the migration of 48 interfaces, with no payment incident during the whole migration",
+    "Led the integration of 3 suppliers and wrote the integration tests of the billing service",
+  ]) assert.equal(findRepeatedFragment(text), null);
+  assert.ok(findRepeatedFragment("Built the reporting platform for clients, built the reporting platform for clients"));
+});
+
+test("an English stutter is found although a word may return later in the bullet", () => {
+  assert.equal(findRepeatedFragment("Built the queue with retries with retries and alerts"), " with retries");
+  assert.equal(findRepeatedFragment("Planned the migration of 48 tables and led the migration of 6 services"), null);
+  assert.ok(findRepeatedFragment("Cut the response time of the order service, then the response time of the order page"));
+});

@@ -4,18 +4,25 @@
  * would look broken in the final resume, so it is treated as a rewrite-worthy
  * failure. Cross-bullet comparisons use a longer window (12): bullets written
  * by the same model naturally share short closing phrases, and only longer
- * shared wording signals a near-duplicate.
+ * shared wording signals a near-duplicate. The numbers are for Chinese: ten Latin letters are one
+ * word, so a purely English fragment has to be twice as long, unless it follows itself at once.
  */
 export function findRepeatedFragment(
   text: string,
   minWindow = 10,
 ): string | null {
   const chars = [...text];
-  for (let window = Math.max(minWindow, 16); window >= minWindow; window -= 1) {
+  const longest = Math.max(minWindow, 16);
+  for (let window = longest * 2; window >= minWindow; window -= 1) {
     const seen = new Set<string>();
     for (let index = 0; index + window <= chars.length; index += 1) {
       const fragment = chars.slice(index, index + window).join("");
-      if (!isCompleteAsciiFragment(chars, index, window, fragment)) continue;
+      const ascii = /^[\x00-\x7F]+$/u.test(fragment);
+      if (ascii ? !isWholeWords(chars, index, window) : window > longest) continue;
+      if (ascii && window < minWindow * 2) {
+        if (chars.slice(index + window, index + window * 2).join("") === fragment) return fragment;
+        continue;
+      }
       if (seen.has(fragment)) return fragment;
       seen.add(fragment);
     }
@@ -23,13 +30,7 @@ export function findRepeatedFragment(
   return null;
 }
 
-function isCompleteAsciiFragment(
-  chars: string[],
-  index: number,
-  window: number,
-  fragment: string,
-): boolean {
-  if (!/^[\x00-\x7F]+$/u.test(fragment)) return true;
+function isWholeWords(chars: string[], index: number, window: number): boolean {
   const startsInsideWord = index > 0 && /[A-Za-z0-9]/u.test(chars[index - 1]!) &&
     /[A-Za-z0-9]/u.test(chars[index]!);
   const end = index + window;

@@ -45,6 +45,9 @@ jobs:
     timeout-minutes: 40
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # electron-builder does not sign in pull requests, to protect certificates. There is none
+      # here: "-" in electron-builder.yml signs without one, as a release does.
+      CSC_FOR_PULL_REQUEST: "true"
     steps:
       - name: Check out source
         uses: actions/checkout@v4

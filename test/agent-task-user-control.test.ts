@@ -161,7 +161,9 @@ test("retry uses the resume as it is now, and only after the user confirmed agai
   assert.equal((await services.tasks.get(task.id)).status, "failed");
 });
 
-test("a changed Profile no longer strands a waiting task: the next run is told to read it again", async () => {
+for (const clock of ["running", "standing still"]) test(`a changed Profile no longer strands a waiting task: the next run is told to read it again (clock ${clock})`, async (context) => {
+  // Two checkpoints can share a millisecond, and a clock can be set back: the newest is the one written last.
+  if (clock === "standing still") context.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const { services } = open();
   let version = 1;
   services.profilePreferenceContext = async () => ({

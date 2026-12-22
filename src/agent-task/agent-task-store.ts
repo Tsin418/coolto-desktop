@@ -140,10 +140,11 @@ export class AgentTaskStore {
 
   public latestCheckpoint(taskId: string): Promise<AgentCheckpointV1 | null> {
     return this.repository.read((state) => {
-      const checkpoint = state.checkpoints
-        .filter((candidate) => candidate.taskId === taskId && candidate.ownerId === this.ownerId)
-        .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-      return checkpoint ?? null;
+      const own = state.checkpoints
+        .filter((candidate) => candidate.taskId === taskId && candidate.ownerId === this.ownerId);
+      // Not by time: two can share a millisecond, and the clock can be set back.
+      const latestId = state.tasks.find((task) => task.id === taskId)?.latestCheckpointId;
+      return own.find((candidate) => candidate.id === latestId) ?? own.at(-1) ?? null;
     });
   }
 
