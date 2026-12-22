@@ -5,13 +5,13 @@ import { join } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { app } from "electron";
 
-import type { ConversationDetail, ConversationRunTerminal, ConversationSummary, MessageAttachment } from "../shared/types.js";
+import type { ApprovalResultArtifact, ConversationDetail, ConversationRunTerminal, ConversationSummary, JdArtifactData, MessageAttachment } from "../shared/types.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import type { ExperienceImportResultDetails } from "../../import/result-artifact.js";
 import { readConversationFile, readListedConversationFile, serializeConversationChange, writeConversationFile } from "./conversation-file.js";
 import { removeConversationFiles } from "./conversation-file-remove.js";
 import { ConversationMatchReports } from "./conversation-artifact-reports.js";
-import { applyExperienceImportResult, applyMessages, applyResumeArtifact } from
+import { applyExperienceImportResult, applyMessages, applyResumeArtifact, applySavedJd } from
   "./conversation-record-changes.js";
 import {
   UNTITLED_CONVERSATION, assertConversationId, conversationDetail, conversationSummary,
@@ -155,6 +155,16 @@ export class ConversationStore {
       applyExperienceImportResult(record, result);
       await this.#write(record);
       return conversationDetail(record);
+    });
+  }
+
+  public addSavedJd(conversationId: string, artifact: JdArtifactData): Promise<void> {
+    return this.#change(conversationId, (record) => applySavedJd(record, artifact));
+  }
+
+  public addApprovalResult(conversationId: string, result: ApprovalResultArtifact): Promise<void> {
+    return this.#change(conversationId, (record) => {
+      record.approvalResults = [...(record.approvalResults ?? []), structuredClone(result)];
     });
   }
 

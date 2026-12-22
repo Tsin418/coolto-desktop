@@ -4,6 +4,7 @@ import {
   createLocalResumeDraft,
   summarizeDraft,
   updateDraftWorkspace,
+  withFirstVersion,
 } from "../../../resume/draft/projection.js";
 import type {
   LocalResumeDraft,
@@ -153,7 +154,7 @@ export class ResumeDraftService {
     const draft = await this.repository.get(artifactId);
     if (!draft.pendingChange) throw new Error("当前没有待接受的 AI 修改");
     const accepted: LocalResumeDraft = {
-      ...draft,
+      ...withFirstVersion({ ...draft, workspace: draft.pendingChange.base }),
       updatedAt: new Date().toISOString(),
       workspace: structuredClone(draft.pendingChange.proposed),
       pendingChange: null,

@@ -1,6 +1,12 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 
 import { claimBrowserPageHandoff } from "../../../../browser/browser-agent-task-navigation.js";
+import {
+  onOpenProfileDialog,
+  type ProfileDialogRequest,
+} from "../profile/open-profile-dialog";
+import { onOpenSettings, settingsClosed, type SettingsSection } from "../settings/open-settings";
+import { focusComposer } from "./focus-composer";
 import type { AppShell } from "./use-app-shell";
 
 type MainWorkspaceHandle = {
@@ -16,9 +22,11 @@ export function useAppLifecycle(
 ) {
   const profileDialogOpen = ref(false);
   const profileTrigger = ref<HTMLElement>();
+  const profileRequest = ref<ProfileDialogRequest>({});
   const preferenceDialogOpen = ref(false);
   const preferenceTrigger = ref<HTMLElement>();
   const settingsDialogOpen = ref(false);
+  const settingsSection = ref<SettingsSection>();
   function guardNavigation(action: () => void | Promise<void>): void {
     void (async () => {
       if (shell.running.value) return;
@@ -30,8 +38,18 @@ export function useAppLifecycle(
     })();
   }
 
-  function openTaskFromSettings(taskId: string): void {
+  function openSettingsAt(section?: SettingsSection): void {
+    settingsSection.value = section;
+    settingsDialogOpen.value = true;
+  }
+
+  function closeSettings(): void {
     settingsDialogOpen.value = false;
+    settingsClosed();
+  }
+
+  function openTaskFromSettings(taskId: string): void {
+    closeSettings();
     shell.openAgentTask(taskId);
   }
 
@@ -47,8 +65,9 @@ export function useAppLifecycle(
     shell.openPrimaryView("agent_tasks");
   }
 
-  function openProfile(trigger: HTMLElement): void {
+  function openProfile(trigger: HTMLElement, request: ProfileDialogRequest = {}): void {
     profileTrigger.value = trigger;
+    profileRequest.value = request;
     profileDialogOpen.value = true;
   }
 
@@ -104,6 +123,8 @@ export function useAppLifecycle(
   });
 
   let unsubscribeCalendar: () => void = () => undefined;
+  let unsubscribeProfile: () => void = () => undefined;
+  let unsubscribeSettings: () => void = () => undefined;
   function onShortcut(event: KeyboardEvent): void {
     const modifier = shell.desktopApi.platform === "darwin" ? event.metaKey : event.ctrlKey;
     if (!modifier || event.altKey || event.shiftKey) return;
@@ -115,15 +136,18 @@ export function useAppLifecycle(
     }
     if (key === ",") {
       event.preventDefault();
-      settingsDialogOpen.value = true;
+      openSettingsAt();
       return;
     }
     if (key !== "l") return;
     event.preventDefault();
-    document.querySelector<HTMLElement>("[data-testid='chat-composer-input']")?.focus();
+    void focusComposer();
   }
   onMounted(() => {
     window.addEventListener("keydown", onShortcut);
+    unsubscribeSettings = onOpenSettings(openSettingsAt);
+    unsubscribeProfile = onOpenProfileDialog((request) =>
+      openProfile(document.activeElement as HTMLElement | null ?? document.body, request));
     unsubscribeCalendar = shell.desktopApi.calendar.onOpenInterview((target) => {
       guardNavigation(() => shell.openTrackerApplication(target.applicationId, target.interviewId));
     });
@@ -131,20 +155,26 @@ export function useAppLifecycle(
   onBeforeUnmount(() => {
     window.removeEventListener("keydown", onShortcut);
     unsubscribeCalendar();
+    unsubscribeProfile();
+    unsubscribeSettings();
   });
 
   return {
     closeProfile,
     closePreferences,
+    closeSettings,
     guardNavigation,
     openProfile,
     openProfileFromSettings,
     openPreferences,
     openPreferencesFromSettings,
+    openSettingsAt,
     openTaskFromSettings,
     preferenceDialogOpen,
     profileDialogOpen,
+    profileRequest,
     requestPrimaryView,
     settingsDialogOpen,
+    settingsSection,
   };
 }

@@ -8,6 +8,7 @@ import {
 } from "../src/agent-task/agent-harness-state-repository.js";
 import { InboxApplicationCandidateReader } from
   "../src/inbox-signals/inbox-application-candidate-reader.js";
+import type { InterviewRound } from "../src/tracker/child-types.js";
 import type { ApplicationRecord } from "../src/tracker/types.js";
 import { createInboxSignalTools } from "../src/tools/inbox-signal-tools.js";
 import type { InboxSignalController } from
@@ -34,6 +35,22 @@ test("candidate search issues event-bound refs and excludes unsafe projections",
 
   const repeated = await value.reader.search({ eventId: value.eventId });
   assert.equal(repeated.items[0]?.applicationRef, "app_1");
+});
+
+test("a candidate brings its interviews, so that a mail about a new time can name the right one", async () => {
+  const value = await setup();
+  const reader = new InboxApplicationCandidateReader("conversation", value.harness, value.source, {
+    list: async (applicationId) => applicationId !== "application-clean" ? [] : [{
+      id: "interview-1", applicationId, roundNumber: 1, interviewType: "video", status: "scheduled",
+      scheduledAt: "2026-12-28T06:00:00.000Z", timezone: "Asia/Shanghai", interviewer: "李工",
+    } as InterviewRound],
+  });
+  const { items } = await reader.search({ eventId: value.eventId });
+  assert.deepEqual(items[0]!.interviews, [{
+    interviewId: "interview-1", roundNumber: 1, interviewType: "video", status: "scheduled",
+    startsAt: "2026-12-28T14:00", timezone: "Asia/Shanghai",
+  }]);
+  assert.deepEqual(items[1]!.interviews, []);
 });
 
 test("candidate refs reject guessing, cross-event reuse and version drift", async () => {
@@ -120,19 +137,16 @@ async function setup() {
     application("application-conflict", "conflict"),
     application("application-failed", "failed"),
   ];
-  const reader = new InboxApplicationCandidateReader(
-    "conversation",
-    harness,
-    {
-      listApplications: async ({ query }) => ({
-        items: applications.filter((item) => !query ||
-          `${item.companyName} ${item.roleName}`.includes(query)),
-        nextCursor: null,
-      }),
-      getApplication: async (id) => applications.find((item) => item.id === id)!,
-    },
-  );
-  return { harness, reader, eventId: event.id, taskId: task.id, applications };
+  const source: ConstructorParameters<typeof InboxApplicationCandidateReader>[2] = {
+    listApplications: async ({ query }) => ({
+      items: applications.filter((item) => !query ||
+        `${item.companyName} ${item.roleName}`.includes(query)),
+      nextCursor: null,
+    }),
+    getApplication: async (id) => applications.find((item) => item.id === id)!,
+  };
+  const reader = new InboxApplicationCandidateReader("conversation", harness, source);
+  return { harness, source, reader, eventId: event.id, taskId: task.id, applications };
 }
 
 function mailEvent(taskId: string, suffix: string) {

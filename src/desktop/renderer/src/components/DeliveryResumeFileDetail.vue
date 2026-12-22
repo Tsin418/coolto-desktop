@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, Ellipsis, FileText, Send, Star, Trash2 } from "@lucide/vue";
-import { ref } from "vue";
+import { ArrowLeft, FileText, Pencil, Send, Star, Trash2 } from "@lucide/vue";
+import { nextTick, ref } from "vue";
 
 import type { DeliveryResumeFile } from "@desktop/types";
 import { fileSize } from "../attachments/attachment-formatters";
-import { translateFormat } from "../i18n/locale";
+import { useEscapeLayer } from "../composables/use-escape-layer";
+import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
 const props = defineProps<{ file: DeliveryResumeFile; busy?: boolean }>();
 const emit = defineEmits<{
@@ -15,6 +16,14 @@ const emit = defineEmits<{
 }>();
 const renaming = ref(false);
 const title = ref(props.file.title);
+const titleInput = ref<HTMLInputElement>();
+
+async function startRename(): Promise<void> {
+  title.value = props.file.title;
+  renaming.value = true;
+  await nextTick();
+  titleInput.value?.select();
+}
 
 function saveRename(): void {
   const value = title.value.trim();
@@ -23,11 +32,12 @@ function saveRename(): void {
   renaming.value = false;
 }
 
-function requestDelete(): void {
-  if (confirm(translateFormat(
-    "删除本机投递文件“{title}”？此操作不会删除或修改其他简历。",
-    { title: props.file.title },
-  ))) emit("delete");
+const deleting = ref(false);
+useEscapeLayer(() => deleting.value, () => { deleting.value = false; }, { dialog: true });
+
+function confirmDelete(): void {
+  deleting.value = false;
+  emit("delete");
 }
 </script>
 
@@ -40,7 +50,7 @@ function requestDelete(): void {
       <div class="repository-detail-title">
         <div>
           <form v-if="renaming" class="delivery-resume-rename" @submit.prevent="saveRename">
-            <input v-model="title" maxlength="240" :aria-label="$t('投递文件名称')" />
+            <input ref="titleInput" v-model="title" maxlength="240" :aria-label="$t('投递文件名称')" />
             <button type="submit" :disabled="busy">{{ $t('保存') }}</button>
             <button type="button" @click="renaming = false">{{ $t('取消') }}</button>
           </form>
@@ -64,17 +74,14 @@ function requestDelete(): void {
         <span v-if="file.preferred" class="delivery-resume-preferred">
           <Star :size="13" fill="currentColor" aria-hidden="true" />{{ $t('当前首选') }}
         </span>
-        <details class="repository-more-actions">
-          <summary class="repository-more-trigger" :aria-label="$t('更多投递文件操作')">
-            <Ellipsis :size="17" aria-hidden="true" />
-          </summary>
-          <div class="repository-action-menu">
-            <button type="button" @click="title = file.title; renaming = true">{{ $t('重命名') }}</button>
-            <button class="danger" type="button" @click="requestDelete">
-              <Trash2 :size="13" aria-hidden="true" />{{ $t('删除本机文件') }}
-            </button>
-          </div>
-        </details>
+        <RepositoryActionMenu :label="$t('更多投递文件操作')">
+          <button class="icon-label" type="button" :disabled="busy" @click="startRename">
+            <Pencil :size="13" aria-hidden="true" />{{ $t('重命名') }}
+          </button>
+          <button class="danger icon-label" type="button" :disabled="busy" @click="deleting = true">
+            <Trash2 :size="13" aria-hidden="true" />{{ $t('删除本机文件') }}
+          </button>
+        </RepositoryActionMenu>
       </div>
     </header>
     <div class="repository-detail-scroll">
@@ -90,9 +97,20 @@ function requestDelete(): void {
         <dl>
           <div><dt>{{ $t('原文件名') }}</dt><dd>{{ file.originalFilename }}</dd></div>
           <div><dt>{{ $t('格式与大小') }}</dt><dd>{{ file.type.toUpperCase() }} · {{ fileSize(file.sizeBytes) }}</dd></div>
-          <div><dt>SHA-256</dt><dd><code>{{ file.sha256.slice(0, 16) }}…</code></dd></div>
         </dl>
       </section>
     </div>
+    <Teleport to="body">
+      <div v-if="deleting" class="dialog-backdrop" @mousedown.self="deleting = false">
+        <section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="delivery-file-delete-title">
+          <h2 id="delivery-file-delete-title">{{ $t('删除这份原始简历？') }}</h2>
+          <p>{{ $tf('“{title}”会从这台电脑上的简历资产里删除，不能恢复。其他简历和投递记录不受影响。', { title: file.title }) }}</p>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" autofocus @click="deleting = false">{{ $t('取消') }}</button>
+            <button class="primary-button danger" type="button" @click="confirmDelete">{{ $t('删除本机文件') }}</button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
   </article>
 </template>

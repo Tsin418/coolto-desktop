@@ -9,7 +9,6 @@ import type {
   StreamFn,
   ThinkingLevel,
 } from "@earendil-works/pi-agent-core";
-import { randomUUID } from "node:crypto";
 import {
   createModels,
   type Api,
@@ -82,22 +81,14 @@ export interface AgentDependencies {
   models?: Models;
 }
 
-export interface CreditGatewayOptions {
-  baseUrl: string;
-  operationType: string;
-  getSessionToken: () => string;
-  createRequestId?: () => string;
-}
-
 export function createDeepSeekDependencies(
   modelId = DEFAULT_MODEL_ID,
-  gateway?: CreditGatewayOptions,
 ): AgentDependencies {
   const models: MutableModels = createModels();
   models.setProvider(deepseekProvider());
 
-  const registeredModel = models.getModel(DEFAULT_PROVIDER_ID, modelId);
-  if (!registeredModel) {
+  const model = models.getModel(DEFAULT_PROVIDER_ID, modelId);
+  if (!model) {
     const available = models
       .getModels(DEFAULT_PROVIDER_ID)
       .map((candidate) => candidate.id)
@@ -107,58 +98,13 @@ export function createDeepSeekDependencies(
     );
   }
 
-  const model = gateway
-    ? {
-        ...registeredModel,
-        baseUrl: `${gateway.baseUrl.replace(/\/+$/u, "")}/api/llm`,
-      }
-    : registeredModel;
-
   const baseStream = models.streamSimple.bind(models);
   return {
     model,
     models,
-    streamFn: (modelInput, context, options) => {
-      // 不设置产品固定输出上限：pi-ai 按模型声明的物理容量生成请求额度，
-      // Credit 网关再按本次剩余余额动态收窄 max_tokens。
-      const streamOptions = { ...options, temperature: AGENT_TEMPERATURE };
-      if (!gateway) {
-        return baseStream(modelInput, context, streamOptions);
-      }
-      const originalPayloadTransform = options?.onPayload;
-      return baseStream(modelInput, context, {
-        ...streamOptions,
-        apiKey: "coolto-session-auth",
-        headers: {
-          ...options?.headers,
-          Cookie: `access_token=${gateway.getSessionToken()}`,
-        },
-        onPayload: async (payload, payloadModel) => {
-          const transformed =
-            (await originalPayloadTransform?.(payload, payloadModel)) ?? payload;
-          return withCreditMetadata(
-            transformed,
-            gateway.operationType,
-            gateway.createRequestId?.() ?? randomUUID(),
-          );
-        },
-      });
-    },
-  };
-}
-
-export function withCreditMetadata(
-  payload: unknown,
-  operationType: string,
-  requestId: string,
-): unknown {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new Error("LLM 网关请求体必须是 JSON object");
-  }
-  return {
-    ...payload,
-    operation_type: operationType,
-    request_id: requestId,
+    // 不设置产品固定输出上限：pi-ai 按模型声明的物理容量生成请求额度。
+    streamFn: (modelInput, context, options) =>
+      baseStream(modelInput, context, { ...options, temperature: AGENT_TEMPERATURE }),
   };
 }
 

@@ -2,6 +2,7 @@ import "./style.css";
 
 import type { ResumeRendererHostApi } from "../../../../resume/compiler-types";
 import { compileResume } from "./compile";
+import { resumeDocumentTitle } from "./document-title";
 
 declare global {
   interface Window {
@@ -16,6 +17,7 @@ if (!root) {
 
 window.resumeRendererHost.onCompile(async (request) => {
   try {
+    document.title = resumeDocumentTitle(request.structure);
     const result = await compileResume(
       root,
       request.structure,

@@ -28,7 +28,7 @@ const NOW = "2026-12-02T02:00:00.000Z";
 async function exported(local: ExportLocalPayload): Promise<any> {
   const envelope = await buildExportPackage({
     snapshot: null, accountScopeDigest: "d".repeat(64), local, mode: "offline_stale",
-    passphrase: PASSPHRASE, includeConversations: true, includeDrafts: true, includeTasks: true,
+    passphrase: PASSPHRASE, includeConversations: true, includeDrafts: true, includeTasks: true, includeFiles: false,
   });
   const { body, rootSha256 } = envelope.manifest;
   const aad = buildExportAad(envelope.format, envelope.exportId, envelope.scope, envelope.snapshot, body, rootSha256);
@@ -38,7 +38,7 @@ async function exported(local: ExportLocalPayload): Promise<any> {
 
 const read = async (include: { conversations?: boolean; drafts?: boolean }): Promise<ExportLocalPayload> =>
   (await createLocalExportReader(() => undefined, () => undefined).read({
-    apiBaseUrl: API, ownerId: OWNER, includeTasks: false,
+    apiBaseUrl: API, ownerId: OWNER, includeTasks: false, includeFiles: false,
     includeConversations: include.conversations === true, includeDrafts: include.drafts === true,
   })).payload;
 

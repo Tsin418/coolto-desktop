@@ -1,4 +1,4 @@
-import { app } from "electron";
+import { app, shell } from "electron";
 
 import type {
   BrowserAgentController,
@@ -52,6 +52,10 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
 
   public downloadSnapshot() { return this.#downloads.snapshot(); }
   public dismissDownload(id: string): boolean { return this.#downloads.dismiss(id); }
+  public revealDownload(id: string): void {
+    const path = this.#downloads.savedPath(id);
+    if (path) shell.showItemInFolder(path);
+  }
 
   public listTabs(): BrowserAgentTab[] {
     const tabs = this.deps.tabs();

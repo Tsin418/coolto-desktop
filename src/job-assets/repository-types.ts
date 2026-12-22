@@ -13,6 +13,8 @@ import type { DeliveryResumeFile } from "../delivery-resume-files/types.js";
 export interface JobRepositoryReference {
   id: string | null;
   title: string;
+  /** Set for a job that is still saved: many postings share one title. */
+  company?: string | null;
   state: AssetReferenceState;
 }
 
@@ -34,12 +36,15 @@ export interface JobRepositoryJd {
   id: string;
   title: string;
   company: string | null;
+  location: string | null;
+  archived: boolean;
   targetRole: string | null;
   sourceKind: import("../jd/source.js").JdSourceKind;
   sourceUrl: string | null;
   rawText: string;
   requirements: readonly JdRequirement[];
   syncStatus: TrackerSyncStatus;
+  createdAt: string;
   updatedAt: string;
   targetedResumeIds: readonly string[];
   targetedResumeEntryIds: readonly string[];

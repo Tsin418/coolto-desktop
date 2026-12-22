@@ -45,6 +45,10 @@ interface Options {
   activeArtifactType: Ref<"resume" | "jd" | "match">;
   artifactOpen: Ref<boolean>;
   closeNarrowSidebar(): void;
+  /** The window is too narrow for both: only a click on the resume opens it. */
+  previewReplacesChat?(): boolean;
+  /** Puts the cursor into the message field. */
+  focusComposer(): Promise<void>;
   conversationsApi: ConversationsDesktopApi;
 }
 
@@ -61,7 +65,7 @@ export function useResumeConversationContext(options: Options) {
     resetPreview = true,
   ): Promise<void> {
     if (resetPreview) options.preview.resetResumePreview();
-    prepareResumeView();
+    prepareResumeView(true);
     const initial = await options.workspace.openDraft(artifactId);
     if (!initial) return;
     const linked = latestLinkedConversation(
@@ -98,6 +102,7 @@ export function useResumeConversationContext(options: Options) {
     options.artifactOpen.value = false;
     options.closeNarrowSidebar();
     await options.session.createConversation();
+    await options.focusComposer();
   }
 
   function requestContextReset(): void {
@@ -154,11 +159,11 @@ export function useResumeConversationContext(options: Options) {
     return reference?.source === "local" ? reference : undefined;
   }
 
-  function prepareResumeView(): void {
+  function prepareResumeView(asked = false): void {
     options.closeNarrowSidebar();
     options.activeView.value = "chat";
     options.activeArtifactType.value = "resume";
-    options.artifactOpen.value = true;
+    if (asked || !options.previewReplacesChat?.()) options.artifactOpen.value = true;
   }
 
   return {

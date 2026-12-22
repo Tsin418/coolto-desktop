@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
-import { browserControlResult } from "./browser-control-result.js";
+import { browserControlResult, openedTab } from "./browser-control-result.js";
 
 const empty = Type.Object({});
 const navigation = Type.Object({
@@ -22,10 +22,10 @@ export function createBrowserNavigationTools(
         "把当前标签页导航到完整 HTTP(S) URL。禁止 javascript/file/data URL 和 URL 内嵌凭证。" +
         controlNotice,
       parameters: navigation,
-      execute: async (_id, input) =>
-        browserControlResult(() =>
-          controller.navigate((input as { url: string }).url),
-        ),
+      execute: async (_id, input, signal) =>
+        browserControlResult(() => openedTab(
+          controller, controller.navigate((input as { url: string }).url), signal,
+        )),
     },
     {
       name: "browser_go_back",

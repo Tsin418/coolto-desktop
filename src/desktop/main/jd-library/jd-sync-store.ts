@@ -6,6 +6,8 @@ import type {
   JdSearchResult,
   JdWriter,
 } from "../../../api/types.js";
+import type { JdFormInput } from "../../../jd/library-types.js";
+import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import {
@@ -15,6 +17,8 @@ import {
   toJdRecord,
   toJdWritePayload,
 } from "./jd-sync-mapping.js";
+import { changedJdPayload, jdWritePayload, mergeJdRequirements } from "./jd-change-mapping.js";
+import { JdProposalService } from "./jd-proposal-service.js";
 
 /**
  * Local-first store for job descriptions. Reads come from the local projection;
@@ -22,11 +26,16 @@ import {
  * IDs are assigned once at create time and stay stable across sync.
  */
 export class JdSyncStore implements JdReader, JdWriter {
+  /** Changes a person makes in the job library, each prepared and then confirmed. */
+  public readonly proposals: JdProposalService;
+
   public constructor(
     private readonly store: LocalSyncStore,
     private readonly trigger: () => void,
     private readonly initialSync: () => Promise<void>,
-  ) {}
+  ) {
+    this.proposals = new JdProposalService(store, this);
+  }
 
   public async listJds(
     options: JdSearchOptions = {},
@@ -81,6 +90,43 @@ export class JdSyncStore implements JdReader, JdWriter {
     return toJdRecord(entity);
   }
 
+  /** Requirement lines that were kept keep their IDs. */
+  public updateJd(jdId: string, input: JdFormInput, operationId: string): JdRecord {
+    const entity = this.#required(jdId);
+    const requirements = mergeJdRequirements(toJdRecord(entity).requirements, input);
+    const now = new Date().toISOString();
+    return this.#write(entity, changedJdPayload(entity.payload, input, requirements, now), operationId);
+  }
+
+  public setJdStatus(jdId: string, status: "active" | "archived", operationId: string): JdRecord {
+    const entity = this.#required(jdId);
+    return this.#write(entity, { ...entity.payload, status }, operationId);
+  }
+
+  public deleteJd(jdId: string, operationId: string): void {
+    const entity = this.#required(jdId);
+    this.store.enqueue({
+      operationId, entityType: "job_description", entityId: jdId, action: "delete",
+      expectedVersion: entity.entityVersion, payload: {}, localPayload: entity.payload,
+    });
+    this.trigger();
+  }
+
+  #write(entity: LocalEntity, localPayload: Record<string, unknown>, operationId: string): JdRecord {
+    this.store.enqueue({
+      operationId, entityType: "job_description", entityId: entity.entityId, action: "update",
+      expectedVersion: entity.entityVersion, payload: jdWritePayload(localPayload), localPayload,
+    });
+    this.trigger();
+    return toJdRecord(this.#required(entity.entityId));
+  }
+
+  #required(jdId: string): LocalEntity {
+    const entity = this.store.getEntity("job_description", jdId);
+    if (!entity || entity.operation === "delete") throw new Error(`JD ${jdId} 不存在`);
+    return entity;
+  }
+
   #activeJds(): JdRecord[] {
     return this.store
       .listEntities("job_description")
@@ -97,6 +143,7 @@ function idempotencyRequest(input: JdCreateInput): Record<string, unknown> {
     targetRole: input.targetRole ?? null,
     sourceKind: input.sourceKind ?? "pasted",
     sourceUrl: input.sourceUrl ?? null,
+    ...(input.location ? { location: input.location } : {}),
     requirements: input.requirements ?? [],
   };
 }

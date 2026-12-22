@@ -5,7 +5,6 @@ export const runTerminalMessages: Record<string, string> = {
   "最近一次任务未完成。": "The latest task was not completed.",
   "打开已保留草稿": "Open saved draft",
   "继续完成": "Continue",
-  "重新开始": "Start over",
   "等待补充材料": "Waiting for more details",
   "需要继续完善": "Needs more work",
   "等待内容确认": "Waiting for confirmation",
@@ -22,6 +21,23 @@ export const runTerminalMessages: Record<string, string> = {
   "任务因网络或服务暂时不可用而中断，可以稍后继续。":
     "The task was interrupted because the network or service was unavailable. You can continue later.",
   "任务未完成，可以重试。": "This task is not finished. You can try again.",
+  "填写个人信息": "Fill in personal information",
+  "生成简历还缺少个人信息：{fields}。填好后点“继续完成”。":
+    "The resume still needs personal information: {fields}. Fill it in, then choose “Continue”.",
+  "简历已达标，可以预览、保存和导出。": "The resume meets the standard. You can preview, save and export it.",
+  "简历还没达标。请回答对话里的问题，或告诉助手没有更多材料。":
+    "The resume is still below standard. Answer the question in the chat, or tell the assistant you have nothing more to add.",
+  "简历还没达标。可以继续补充，也可以在预览上方确认原因后直接保存或导出。":
+    "The resume is still below standard. Add more, or save or export it above the preview after confirming the reasons.",
+  "已停止追问，草稿已保留。": "No more questions. Your draft was kept.",
+  "已停止追问，草稿已保留。它没有达标，但可以在预览上方确认原因后保存或导出。":
+    "No more questions. Your draft was kept. It is below standard, but you can save or export it above the preview after confirming the reasons.",
+  "本次简历处理未完成，已保留最近一次有效草稿。": "The resume was not finished. Your latest valid draft was kept.",
+  // Kept in conversations saved by earlier versions.
+  "当前简历已达到交付门槛，可以预览、保存和导出。": "The resume meets the standard. You can preview, save and export it.",
+  "当前简历还未达到交付门槛，请补充事实或选择停止。":
+    "The resume is still below standard. Add facts, or choose to stop.",
+  "已停止追问并保留当前草稿。": "No more questions. Your draft was kept.",
   "已保留最近一次有效草稿。": "Your latest valid draft was kept.",
   "检测到模型输出停滞或重复，本次生成未完成，请重试。":
     "The model stalled or kept repeating itself, so this generation did not finish. Try again.",

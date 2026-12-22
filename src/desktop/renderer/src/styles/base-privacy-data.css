@@ -72,11 +72,6 @@
   font-size: 11px;
 }
 
-.privacy-policy-hash {
-  font-family: var(--font-mono);
-  font-size: 11px !important;
-}
-
 .privacy-policy-content {
   display: grid;
   gap: 10px;
@@ -139,7 +134,7 @@
 
 .privacy-data-success {
   margin: 0;
-  color: #4c875e;
+  color: var(--success);
   font-size: 12.5px;
   line-height: 1.5;
 }

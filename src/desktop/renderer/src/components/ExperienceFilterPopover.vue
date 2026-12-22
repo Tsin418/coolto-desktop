@@ -2,18 +2,17 @@
 import { Check, SlidersHorizontal, X } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
-import type { ExperienceCategory } from "@desktop/types";
-import { EXPERIENCE_CATEGORY_LABELS } from "../../../../experience/timeline-labels";
+import { EXPERIENCE_KIND_LABELS, type ExperienceKind } from "../../../../experience/experience-kind";
 
 const props = defineProps<{
-  category: ExperienceCategory | "";
+  category: ExperienceKind | "";
   status: "active" | "archived";
   tags: string[];
   availableTags: string[];
   count: number;
 }>();
 const emit = defineEmits<{
-  "update:category": [value: ExperienceCategory | ""];
+  "update:category": [value: ExperienceKind | ""];
   "update:status": [value: "active" | "archived"];
   toggleTag: [tag: string];
   clear: [];
@@ -21,7 +20,7 @@ const emit = defineEmits<{
 
 const open = ref(false);
 const root = ref<HTMLElement>();
-const categoryOptions = computed(() => Object.entries(EXPERIENCE_CATEGORY_LABELS));
+const categoryOptions = computed(() => Object.entries(EXPERIENCE_KIND_LABELS));
 const displayTags = computed(() => [
   ...new Set([...props.tags, ...props.availableTags]),
 ].sort((a, b) => a.localeCompare(b, "zh-CN")));
@@ -66,7 +65,7 @@ onBeforeUnmount(() => {
     >
       <div class="experience-filter-heading">
         <strong>{{ $t('筛选经历') }}</strong>
-        <button type="button" :aria-label="$t('关闭筛选')" @click="open = false">
+        <button type="button" :aria-label="$t('关闭筛选')" :title="$t('关闭筛选')" @click="open = false">
           <X :size="15" aria-hidden="true" />
         </button>
       </div>
@@ -84,7 +83,7 @@ onBeforeUnmount(() => {
         <span>{{ $t('类别') }}</span>
         <select
           :value="category"
-          @change="$emit('update:category', ($event.target as HTMLSelectElement).value as ExperienceCategory | '')"
+          @change="$emit('update:category', ($event.target as HTMLSelectElement).value as ExperienceKind | '')"
         >
           <option value="">{{ $t('全部类别') }}</option>
           <option v-for="[value, label] in categoryOptions" :key="value" :value="value">

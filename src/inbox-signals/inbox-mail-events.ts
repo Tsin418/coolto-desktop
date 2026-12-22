@@ -14,6 +14,8 @@ export interface InboxEventSummary {
   eventId: string; provider: string; sender: string; subject: string;
   direction: MailDirection; receivedAt: string;
   sourceMessageHash: string; securityFlags: string[];
+  /** Delivered again after a sync started over; its signal stands. */
+  alreadyClassified?: true;
 }
 
 /**

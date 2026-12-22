@@ -31,6 +31,7 @@ export interface CalendarLink {
 
 export interface CalendarLinkRepository {
   get(interviewId: string): Promise<CalendarLink | null>;
+  list(): Promise<CalendarLink[]>;
   upsert(link: CalendarLink): Promise<void>;
   remove(interviewId: string): Promise<void>;
   clearAll(): Promise<void>;
@@ -54,6 +55,13 @@ export interface CalendarSyncResult {
     | "blocked";
   message: string;
   requiredAccess?: "write_only" | "full_access";
+}
+
+/** What happened to the system calendar events of interviews that were deleted. */
+export interface CalendarReleaseResult {
+  removed: number;
+  /** Events still in the calendar: the user chose so, or they could not be removed. */
+  kept: number;
 }
 
 export type CalendarBlockedReason =

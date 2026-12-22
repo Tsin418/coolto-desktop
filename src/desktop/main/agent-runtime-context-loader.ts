@@ -3,6 +3,7 @@ import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import type { ConversationStore } from "./conversation-store.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import type { ResumeProfilePreferenceBinding } from "../../resume/workspace/profile-preference-binding.js";
+import { preferenceDecisionHash } from "./profile-preference-context.js";
 import { restoreLatestInProgressResume } from "./resume-drafts/resume-conversation-restorer.js";
 
 export class AgentRuntimeContextStore {
@@ -86,8 +87,9 @@ export class AgentRuntimeContextStore {
   }
 }
 
-async function readProfilePreferenceBinding(
-  context: ConversationAgentContext,
+/** With the version of the local profile: a binding without it never matches a saved draft. */
+export async function readProfilePreferenceBinding(
+  context: Pick<ConversationAgentContext, "refreshProfilePreferenceContext" | "profilePreferenceAuthority">,
 ): Promise<ResumeProfilePreferenceBinding> {
   const authority = context.refreshProfilePreferenceContext
     ? await context.refreshProfilePreferenceContext()
@@ -100,6 +102,7 @@ async function readProfilePreferenceBinding(
     }),
     targetFingerprint: authority.targetFingerprint,
     preferenceResolutionHash: authority.resolutionHash,
+    preferenceDecisionHash: preferenceDecisionHash(authority.resolution),
     explainability: {
       appliedKeys: authority.resolution.applied.map((item) => item.key),
       overriddenCount: authority.resolution.overridden.length,

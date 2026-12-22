@@ -92,12 +92,13 @@ export function createPrivacyHostWiring(
           };
         },
         {
-          read: async (scope) => {
+          read: async (scope, onDamaged) => {
             try {
               const store = auth.requireSyncStore();
               return buildLocalBusinessSnapshot({
                 source: store,
                 accountScopeDigest: scope.scopeDigest,
+                onDamaged,
               });
             } catch (cause: unknown) {
               // Leaving the data out would hand the user a "backup" that has none of it.

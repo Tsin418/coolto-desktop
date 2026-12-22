@@ -71,7 +71,7 @@ function setEndMode(value: string): void {
         />
       </div>
       <small v-if="errors.startDate" class="experience-field-error">
-        {{ errors.startDate }}
+        {{ $t(errors.startDate) }}
       </small>
     </label>
 
@@ -104,7 +104,7 @@ function setEndMode(value: string): void {
         />
       </div>
       <small v-if="errors.endDate" class="experience-field-error">
-        {{ errors.endDate }}
+        {{ $t(errors.endDate) }}
       </small>
     </label>
   </div>

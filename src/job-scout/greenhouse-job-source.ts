@@ -24,10 +24,10 @@ export async function fetchGreenhouseJobs(
   signal?: AbortSignal,
 ): Promise<JobSourceResult> {
   const key = assertSourceKey(boardToken, "Greenhouse board token");
-  const value = await readJson(await fetcher(
+  const value = await readJson(fetcher(
     `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(key)}/jobs?content=true`,
     signal ? { signal } : {},
-  ), "Greenhouse Job Board API");
+  ), "Greenhouse");
   const jobs = (value as { jobs?: unknown })?.jobs;
   if (!Array.isArray(jobs)) throw new Error("Greenhouse jobs 响应格式无效");
   return {

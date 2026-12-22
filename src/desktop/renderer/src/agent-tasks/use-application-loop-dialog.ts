@@ -33,8 +33,7 @@ export function useApplicationLoopDialog(input: {
       };
       proposal.value = input.kind === "follow_up"
         ? await input.api.agentTasks.prepareFollowUpLoop({
-            ...common, allowedDomains: domains(form.domains),
-            checkIntervalHours: form.checkIntervalHours,
+            ...common, checkIntervalHours: form.checkIntervalHours,
           })
         : await input.api.agentTasks.prepareInterviewBriefingLoop({
             ...common, interviewId: form.interviewId,

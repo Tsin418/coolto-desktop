@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, watch } from "vue";
 import type { ApplicationNote, ApplicationRecord, ApplicationReferenceOptions, ApplicationStatus, ApplicationUpdateInput, InterviewRound, Reminder, SubmissionReceiptView, TrackerChildKind } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { useEscapeLayer } from "../composables/use-escape-layer";
+import { linkedCalendarInterviews, releaseCalendarEvents } from "../tracker/calendar-release";
 import { useApplicationTrackerDetail } from "../tracker/use-application-tracker-detail";
 import ApplicationDetailPanel from "./ApplicationDetailPanel.vue";
 import InterviewEditorDialog from "./InterviewEditorDialog.vue";
@@ -12,11 +13,11 @@ import TrackerChildProposalDialog from "./TrackerChildProposalDialog.vue";
 import { desktopApi } from "../lib/desktop-api";
 
 const props = defineProps<{ application: ApplicationRecord; references: ApplicationReferenceOptions; busy?: boolean; error?: string | undefined; focusInterviewId?: string | undefined; loopsEnabled?: boolean }>();
-const emit = defineEmits<{ close: []; update: [changes: ApplicationUpdateInput]; transition: [status: ApplicationStatus]; delete: []; openUrl: [url: string]; openAsset: [kind: "jd" | "resume", id: string]; childrenChanged: []; startLoop: [kind: "follow_up" | "briefing", interviews: InterviewRound[]]; prepareInterview: [] }>();
+const emit = defineEmits<{ close: []; update: [changes: ApplicationUpdateInput]; transition: [status: ApplicationStatus]; delete: []; openUrl: [url: string]; openAsset: [kind: "jd" | "resume", id: string]; childrenChanged: []; startLoop: [kind: "follow_up" | "briefing", interviews: InterviewRound[]]; prepareInterview: []; correctStatus: []; referencesChanged: [] }>();
 const tracker = useApplicationTrackerDetail();
 const editor = ref<"interview" | "note" | "reminder">();
 /** What the open editor was opened for; the panel may move on to another application. */
-const editorOwner = shallowRef<{ applicationId: string; interviews: InterviewRound[] }>();
+const editorOwner = shallowRef<{ applicationId: string; interviews: InterviewRound[]; subject: string }>();
 const interview = ref<InterviewRound>();
 const note = ref<ApplicationNote>();
 const reminder = ref<Reminder>();
@@ -24,6 +25,9 @@ const submissionReceipt = ref<SubmissionReceiptView>();
 const calendarSupported = shallowRef(false);
 const calendarBusyId = shallowRef<string>();
 const calendarMessage = shallowRef<string>();
+/** Interviews of this application with an event in the system calendar; read before a delete. */
+const linkedInterviews = shallowRef<string[]>([]);
+const subject = computed(() => `${props.application.companyName} · ${props.application.roleName}`);
 const nextRound = computed(() => Math.max(0, ...tracker.detail.value.interviews.map((item) => item.roundNumber)) + 1);
 
 watch(() => props.application.id, (id) => {
@@ -43,7 +47,7 @@ watch(() => props.application, (next, previous) => {
 });
 function open(kind: typeof editor.value, value?: InterviewRound | ApplicationNote | Reminder): void {
   editor.value = kind;
-  editorOwner.value = { applicationId: props.application.id, interviews: tracker.detail.value.interviews };
+  editorOwner.value = { applicationId: props.application.id, interviews: tracker.detail.value.interviews, subject: subject.value };
   interview.value = kind === "interview" ? value as InterviewRound | undefined : undefined;
   note.value = kind === "note" ? value as ApplicationNote | undefined : undefined;
   reminder.value = kind === "reminder" ? value as Reminder | undefined : undefined;
@@ -53,7 +57,12 @@ useEscapeLayer(() => Boolean(editor.value), closeEditor, { dialog: true });
 useEscapeLayer(() => Boolean(tracker.proposal.value), () => {
   if (!tracker.busy.value) tracker.proposal.value = undefined;
 }, { dialog: true });
-async function remove(kind: TrackerChildKind, id: string): Promise<void> { await tracker.reviewDelete(kind, id); }
+async function remove(kind: TrackerChildKind, id: string): Promise<void> {
+  editorOwner.value = undefined;
+  linkedInterviews.value = kind === "interview"
+    ? await linkedCalendarInterviews(props.application.id) : [];
+  await tracker.reviewDelete(kind, id);
+}
 async function reviewInterview(value: Parameters<typeof tracker.reviewInterview>[1]): Promise<void> {
   await tracker.reviewInterview(interview.value?.id, value, editorOwner.value?.applicationId);
 }
@@ -63,43 +72,68 @@ async function reviewNote(value: Parameters<typeof tracker.reviewNote>[1]): Prom
 async function reviewReminder(value: Parameters<typeof tracker.reviewReminder>[1]): Promise<void> {
   await tracker.reviewReminder(reminder.value?.id, value, editorOwner.value?.applicationId);
 }
-async function execute(): Promise<void> {
+async function execute(removeEvents = true): Promise<void> {
+  const deleted = tracker.proposal.value?.mutation === "delete" ? tracker.proposal.value : undefined;
+  const linked = Boolean(deleted?.current && linkedInterviews.value.includes(deleted.current.id));
   await tracker.execute();
   // The editor waits hidden behind the confirmation, so going back or a refused save
   // returns to what was typed.
-  if (!tracker.proposal.value) closeEditor();
+  if (!tracker.proposal.value) {
+    closeEditor();
+    if (deleted && linked) {
+      calendarMessage.value = await releaseCalendarEvents(deleted.applicationId, removeEvents);
+    }
+  }
   emit("childrenChanged");
 }
+async function calendarFile(action: "open" | "save", value: InterviewRound): Promise<void> {
+  const input = { applicationId: props.application.id, interviewId: value.id };
+  await calendarAction(value.id, async () => {
+    if (action === "open") {
+      await desktopApi.calendar.openInterviewFile(input);
+      return "已交给默认的日历应用；请在那里保存。改期后再次打开可更新，部分日历会另存一份。";
+    }
+    const { outcome } = await desktopApi.calendar.saveInterviewFile(input);
+    return outcome === "saved" ? "日历文件已保存。" : undefined;
+  });
+}
 async function syncInterview(value: InterviewRound): Promise<void> {
-  const applicationId = props.application.id;
-  calendarBusyId.value = value.id;
-  calendarMessage.value = undefined;
-  try {
-    let result = await desktopApi.calendar.syncInterview({ applicationId, interviewId: value.id });
+  const input = { applicationId: props.application.id, interviewId: value.id };
+  await calendarAction(value.id, async () => {
+    let result = await desktopApi.calendar.syncInterview(input);
     if (result.outcome === "permission_required" && result.requiredAccess) {
       await desktopApi.calendar.requestAccess(result.requiredAccess);
-      result = await desktopApi.calendar.syncInterview({ applicationId, interviewId: value.id });
+      result = await desktopApi.calendar.syncInterview(input);
     }
-    if (props.application.id === applicationId) calendarMessage.value = result.message;
+    return result.message;
+  });
+}
+async function calendarAction(interviewId: string, action: () => Promise<string | undefined>): Promise<void> {
+  const applicationId = props.application.id;
+  calendarBusyId.value = interviewId;
+  calendarMessage.value = undefined;
+  try {
+    const message = await action();
+    if (props.application.id === applicationId) calendarMessage.value = message;
   } catch (cause) {
     if (props.application.id !== applicationId) return;
-    calendarMessage.value = ipcErrorText(cause, "Tracker 操作失败");
+    calendarMessage.value = ipcErrorText(cause, "投递追踪操作失败");
   } finally { calendarBusyId.value = undefined; }
 }
 </script>
 
 <template>
-  <ApplicationDetailPanel :application="application" :references="references" :detail="tracker.detail.value" :detail-loading="tracker.loading.value" :submission-receipt="submissionReceipt" :focus-interview-id="focusInterviewId" :calendar-supported="calendarSupported" :calendar-busy-id="calendarBusyId" :calendar-message="calendarMessage" :loops-enabled="loopsEnabled" :busy="busy || tracker.busy.value" :error="error || tracker.error.value" @close="$emit('close')" @update="$emit('update', $event)" @transition="$emit('transition', $event)" @delete="$emit('delete')" @open-url="$emit('openUrl', $event)" @open-asset="(kind, id) => $emit('openAsset', kind, id)" @start-loop="$emit('startLoop', $event, tracker.detail.value.interviews)" @prepare-interview="$emit('prepareInterview')" @add-interview="open('interview')" @edit-interview="open('interview', $event)" @sync-interview="syncInterview" @add-note="open('note')" @edit-note="open('note', $event)" @add-reminder="open('reminder')" @edit-reminder="open('reminder', $event)" @remove-child="remove" />
+  <ApplicationDetailPanel :application="application" :references="references" :detail="tracker.detail.value" :detail-loading="tracker.loading.value" :submission-receipt="submissionReceipt" :focus-interview-id="focusInterviewId" :calendar-supported="calendarSupported" :calendar-busy-id="calendarBusyId" :calendar-message="calendarMessage" :loops-enabled="loopsEnabled" :busy="busy || tracker.busy.value" :error="error || tracker.error.value" @close="$emit('close')" @update="$emit('update', $event)" @transition="$emit('transition', $event)" @delete="$emit('delete')" @open-url="$emit('openUrl', $event)" @open-asset="(kind, id) => $emit('openAsset', kind, id)" @start-loop="$emit('startLoop', $event, tracker.detail.value.interviews)" @prepare-interview="$emit('prepareInterview')" @correct-status="$emit('correctStatus')" @references-changed="$emit('referencesChanged')" @add-interview="open('interview')" @edit-interview="open('interview', $event)" @sync-interview="syncInterview" @calendar-file="calendarFile" @add-note="open('note')" @edit-note="open('note', $event)" @add-reminder="open('reminder')" @edit-reminder="open('reminder', $event)" @remove-child="remove" />
   <Transition name="overlay-fade">
-    <InterviewEditorDialog v-if="editor === 'interview'" v-show="!tracker.proposal.value" :interview="interview" :next-round="nextRound" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewInterview" />
+    <InterviewEditorDialog v-if="editor === 'interview'" v-show="!tracker.proposal.value" :interview="interview" :subject="editorOwner?.subject" :next-round="nextRound" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewInterview" />
   </Transition>
   <Transition name="overlay-fade">
-    <NoteEditorDialog v-if="editor === 'note'" v-show="!tracker.proposal.value" :note="note" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewNote" />
+    <NoteEditorDialog v-if="editor === 'note'" v-show="!tracker.proposal.value" :note="note" :subject="editorOwner?.subject" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewNote" />
   </Transition>
   <Transition name="overlay-fade">
-    <ReminderEditorDialog v-if="editor === 'reminder'" v-show="!tracker.proposal.value" :reminder="reminder" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewReminder" />
+    <ReminderEditorDialog v-if="editor === 'reminder'" v-show="!tracker.proposal.value" :reminder="reminder" :subject="editorOwner?.subject" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewReminder" />
   </Transition>
   <Transition name="overlay-fade">
-    <TrackerChildProposalDialog v-if="tracker.proposal.value" :proposal="tracker.proposal.value" :busy="tracker.busy.value" :error="tracker.error.value" @close="tracker.proposal.value = undefined" @confirm="execute" />
+    <TrackerChildProposalDialog v-if="tracker.proposal.value" :proposal="tracker.proposal.value" :subject="editorOwner?.subject ?? subject" :linked-event="linkedInterviews.includes(tracker.proposal.value.current?.id ?? '')" :busy="tracker.busy.value" :error="tracker.error.value" @close="tracker.proposal.value = undefined" @confirm="execute" />
   </Transition>
 </template>

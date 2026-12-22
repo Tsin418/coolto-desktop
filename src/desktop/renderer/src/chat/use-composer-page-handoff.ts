@@ -1,9 +1,11 @@
 import { onBeforeUnmount, onMounted } from "vue";
 
+import { plainPageTitle } from "../../../../browser/plain-page-title.js";
 import { buildAnalyzeJdPageInstruction } from
   "../../../../job-assets/job-action-instruction.js";
 import { subscribeBrowserPageHandoff } from
   "../browser/browser-page-handoff-channel";
+import { translateSentences } from "../i18n/host-sentences";
 import { translateFormat } from "../i18n/locale";
 
 export function useComposerPageHandoff(input: {
@@ -19,14 +21,14 @@ export function useComposerPageHandoff(input: {
       lastSequence = request.sequence;
       if (input.blocked()) return;
       if (request.page.intent === "analyze_jd") {
-        input.analyze(buildAnalyzeJdPageInstruction(
-          request.page.title,
+        input.analyze(translateSentences(buildAnalyzeJdPageInstruction(
+          plainPageTitle(request.page.title),
           request.page.url,
-        ));
+        )));
         return;
       }
       input.draft(translateFormat("请使用这个页面作为上下文：{title}\n{url}", {
-        title: request.page.title,
+        title: plainPageTitle(request.page.title),
         url: request.page.url,
       }));
     });

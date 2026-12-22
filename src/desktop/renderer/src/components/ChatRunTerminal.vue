@@ -7,6 +7,11 @@ import {
   Square,
 } from "@lucide/vue";
 import type { ConversationRunTerminal } from "@desktop/types";
+import { openSettings } from "../settings/open-settings";
+import { pointsAtAiSettings } from "../settings/ai-provider-messages";
+import { openProfileDialog } from "../profile/open-profile-dialog";
+import { PROFILE_FORM_FIELDS } from "../profile/profile-form";
+import { localeCode, translate, translateFormat } from "../i18n/locale";
 
 const props = defineProps<{ terminal: ConversationRunTerminal }>();
 defineEmits<{
@@ -21,6 +26,17 @@ function title(): string {
   if (props.terminal.status === "stopped") return "已停止追问";
   if (props.terminal.status === "needs_user_decision") return "等待你补充信息";
   return "任务未完成";
+}
+
+function message(): string {
+  const { message: text, missingContact } = props.terminal;
+  // "任务已取消" needs no second line that says it again.
+  if (!missingContact) return text === `${title()}。` ? "" : translate(text ?? "最近一次任务未完成。");
+  const names = PROFILE_FORM_FIELDS.filter((field) => missingContact.includes(field.key))
+    .map((field) => translate(field.label));
+  return translateFormat("生成简历还缺少个人信息：{fields}。填好后点“继续完成”。", {
+    fields: names.join(localeCode() === "zh-CN" ? "、" : ", "),
+  });
 }
 </script>
 
@@ -41,8 +57,24 @@ function title(): string {
     <CircleAlert v-else aria-hidden="true" :size="17" />
     <div>
       <strong>{{ $t(title()) }}</strong>
-      <span>{{ $t(terminal.message ?? '最近一次任务未完成。') }}</span>
+      <span v-if="message()">{{ message() }}</span>
       <div class="chat-run-terminal-actions">
+        <button
+          v-if="terminal.missingContact"
+          class="secondary-button"
+          type="button"
+          @click="openProfileDialog({ field: terminal.missingContact[0] })"
+        >
+          {{ $t('填写个人信息') }}
+        </button>
+        <button
+          v-if="pointsAtAiSettings(terminal.message)"
+          class="secondary-button"
+          type="button"
+          @click="openSettings('ai')"
+        >
+          {{ $t('打开 AI 设置') }}
+        </button>
         <button
           v-if="terminal.artifactId"
           class="secondary-button"
@@ -52,7 +84,7 @@ function title(): string {
           {{ $t('打开已保留草稿') }}
         </button>
         <button
-          v-if="terminal.canContinue && terminal.status !== 'needs_user_decision'"
+          v-if="terminal.canContinue && (terminal.status !== 'needs_user_decision' || terminal.missingContact)"
           class="secondary-button"
           type="button"
           @click="$emit('continue')"

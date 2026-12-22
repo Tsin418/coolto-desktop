@@ -143,7 +143,7 @@ export class DesktopAgentRuntime {
     // Ordinary prompts always start from host-safe discovery.  A managed task
     // may narrow/expand within its capability grant in the context factory;
     // renderer input has no authority to choose a domain.
-    await context.scopeTools();
+    await context.scopeTools(input.text);
     if (context.agent.isRunning) throw new Error("正在处理上一条消息，请稍候再试");
     return runAgentPrompt({
       input, context, stop,
@@ -194,13 +194,17 @@ export class DesktopAgentRuntime {
         getContext: (id) => this.#contextFor(id),
         runGate: this.#runGate, events: this.#events,
         resumeDrafts: this.#resumeDrafts, conversations: this.#store, stop: run.signal,
-        persistence: this.#persistence,
+        persistence: this.#persistence, compactionThreshold: this.compactionThreshold,
       });
     } finally { this.#runs.close(run); }
   }
   /** True from the arrival of a prompt or approval until it settled, context loading included. */
   public isConversationBusy(conversationId: string): boolean {
     return this.#runs.isOpen(conversationId);
+  }
+  /** Whether a card of this conversation still waits for the user; a relaunch forgets it. */
+  public hasPendingApproval(conversationId: string): boolean {
+    return (this.#contexts.get(conversationId)?.agent.getPendingApprovals().length ?? 0) > 0;
   }
   /** Drops a deleted conversation's cached context; no-op (false) while it runs (the run owns it). */
   public releaseConversation(conversationId: string): boolean {

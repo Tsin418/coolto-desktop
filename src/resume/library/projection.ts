@@ -131,6 +131,10 @@ function toCloudSummary(cloud: ResumeFull): ResumeLibraryCloudSummary {
     jdId: cloud.jdId,
     status: cloud.status,
     qualityStatus: cloud.qualityStatus,
+    ...(cloud.qualityStatus !== "passed" && cloud.qualityIssues.length
+      ? { qualityIssues: cloud.qualityIssues.map(({ code, message }) =>
+          ({ code: String(code), message: String(message) })) }
+      : {}),
     contentHash: cloud.contentHash,
     updatedAt: cloud.updatedAt,
   };

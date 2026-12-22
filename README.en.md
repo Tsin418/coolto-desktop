@@ -42,30 +42,32 @@ If it does not start, check these first:
 The sidebar has six entries:
 
 - **New chat**: give the Agent a task in plain language. Supports attachments, streaming replies, visible tool steps and approval cards.
-- **Experience library**: keep your experience as reusable material, with search, filters, archive and restore. One experience can be used in many resumes.
-- **Job repository**: store JDs (paste the text or give a public link), resumes, and your own original resume files. It can produce a match analysis from a JD and your experiences, listing matches, gaps and the evidence for them.
+- **Experience library**: keep your experience as reusable material, with search, filters, archive and restore. Earlier versions can be compared and brought back. One experience can be used in many resumes.
+- **Job repository**: store JDs (fill them in by hand, paste the text or give a public link), resumes, and your own original resume files. It can produce a match analysis from a JD and your experiences, listing matches, gaps and the evidence for them.
 - **Material library**: keep PDF, DOCX, TXT, MD, PNG and JPG files on your computer. Text in images is read by local Chinese and English OCR.
-- **Application tracker**: view applications as a board, timeline or calendar, and record interviews, notes and reminders.
-- **Agent tasks**: run tasks you authorise in the built-in browser, such as reading and filtering one company's public jobs on Greenhouse or Lever. You can pause, take over or stop a task at any time. Tasks run only while the app is open.
+- **Application tracker**: view applications as a board, timeline or calendar, and record interviews, notes and reminders. Paste a recruiting email to recognise a status change or an interview time.
+- **Agent tasks**: run tasks you authorise in the built-in browser, such as reading and filtering one company's public jobs on Greenhouse or Lever. A task asks before it changes a web page, and on real sites you make the final submission yourself. You can pause, take over or stop a task at any time. Tasks run only while the app is open.
 
-**Resumes** can be general or aimed at one JD. The content must be traceable to your experiences and numbers need a source; when a resume does not meet the quality bar, the app says why. Preview, saving and PDF export use the same version, laid out as one A4 page.
+**Resumes** can be general or aimed at one JD. The content must be traceable to your experiences and numbers need a source; when a resume falls short of the layout standard, for example because it does not fill the page, the app says why, and you can still save and export it after confirming. Preview, saving and PDF export use the same version, laid out as one A4 page.
 
 The interface has light and dark themes.
 
 ## Configuring a model
 
+In **Settings → AI provider**, choose a service, enter the key and the model name, then select "Test connection" to check that it works.
+
 Coolto uses the OpenAI Chat Completions format: it sends streaming requests to `<base URL>/chat/completions`. The model must support **tool calling**.
 
 | Service | Base URL | Notes |
 | --- | --- | --- |
-| DeepSeek | `https://api.deepseek.com` | The default. The live-model evaluations recorded in this repository used `deepseek-v4-flash`. The app pre-fills the model name `deepseek-chat`; if the provider says that model does not exist, use a name it currently offers |
+| DeepSeek | `https://api.deepseek.com` | The default. The live-model evaluations recorded in this repository used `deepseek-v4-flash`. The app pre-fills `deepseek-flash`; a saved `deepseek-chat` or `deepseek-reasoner`, which the provider has switched off, is replaced by it |
 | Ollama, LM Studio and others on this computer | For example `http://localhost:11434/v1` | The API key can stay empty. If a key for another service is already saved, Settings asks for one; any few characters will do. Use the name of a model you have downloaded |
 | OpenAI | `https://api.openai.com/v1` | Request parameters follow OpenAI's rules. **Not verified with a real account** |
 | Other compatible services | The address the provider gives you, usually ending in `/v1` | Only common parameters are sent. **Not verified one by one** |
 
 Coolto picks the request parameters from the base URL: DeepSeek gets its own, well-known providers get those in a built-in catalogue, and an address it does not know gets only `max_tokens: 16384` and `temperature: 0.1`. If the service says `max_tokens` is too large, lower it with the environment variable `LLM_MAX_TOKENS`.
 
-**Choose a model with a large context window, preferably 128k or more.** An ordinary chat uses about 28,000 tokens before any history is added, so a 32k model is very tight and an 8k model cannot work. For an address it does not know, Coolto assumes a window of 128,000 tokens when deciding when to compress history; in Ollama you have to raise the context window yourself.
+**Choose a model with a large context window, preferably 128k or more.** An ordinary chat uses about 28,000 tokens before any history is added, so a 32k model is very tight and an 8k model cannot work. For an address it does not know, Coolto assumes a window of 128,000 tokens when deciding when to compress history; in Ollama or LM Studio you have to raise the context there to 64k or more. If you know the real window of a model, you can also enter it in the AI settings.
 
 The base URL may start with `http://`. Use `https://` for anything that is not on your own machine; otherwise the key and your content travel unencrypted.
 
@@ -81,7 +83,7 @@ When running from source you can also put a `.env` file in the repository root. 
 
 Then fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Values saved in Settings take precedence over `.env`. Never commit `.env`.
 
-The program also reads `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `DEEPSEEK_API_KEY`, and sends each key only to its own provider. With only `OPENAI_API_KEY` set, it uses OpenAI with the model `gpt-4.1-mini`; with both keys set, it uses DeepSeek. For any other service, use `LLM_BASE_URL` with `LLM_API_KEY`.
+The program also reads `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `DEEPSEEK_API_KEY`, and sends each key only to its own provider. With only `OPENAI_API_KEY` set, it uses OpenAI with the model `gpt-5.6-luna`; with both keys set, it uses DeepSeek. For any other service, use `LLM_BASE_URL` with `LLM_API_KEY`.
 
 ## Privacy and safety
 
@@ -97,13 +99,17 @@ Business data, chats, drafts, materials and the API key are stored encrypted, wi
 
 Cookies from the built-in browser, meaning your logins on websites, are stored by Chromium. Cookie encryption is switched on only in packaged builds, not when running from source.
 
-**Settings → Privacy & data** lets you export or clear the data on this computer. The export is encrypted with a passphrase you choose. You can decrypt it from the source folder (run `npm install` first):
+**Settings → Privacy & data** lets you export, restore or clear the data on this computer. Coolto keeps no copy in any cloud, so export before you change or reinstall your computer, then choose "Restore from an export" on the new one. A restore only adds; it never overwrites or deletes what is already there.
+
+The export is encrypted with a passphrase you choose. **Without the passphrase it cannot be opened.** The API key, mailbox access, sign-ins in the built-in browser and calendar links are not included and have to be set up again.
+
+To look inside a file, decrypt it from the source folder (run `npm install` first):
 
 ```text
 npm run export:decrypt -- "<export file>" "<output file.json>"
 ```
 
-It asks for the passphrase without showing it. The output is **unencrypted** JSON, never overwrites a file, and cannot be imported back into the app. Without the passphrase the file cannot be opened.
+It asks for the passphrase without showing it. The output is **unencrypted** JSON and never overwrites a file.
 
 ### When it uses the network
 
@@ -113,8 +119,8 @@ It asks for the passphrase without showing it. The output is **unencrypted** JSO
 | You give it a job or web page link | That website |
 | Reading public job listings | The public Greenhouse or Lever API |
 | Using the built-in browser | Sites you or the Agent open. Text that is not a URL typed into the address bar is searched on Bing |
-| Connecting Gmail or Outlook (optional; you supply your own OAuth client ID) | Google or Microsoft, with read permission only |
-| **Running a packaged, installed build** | It checks `home.coolto.com.cn` for updates at startup; see [Building and packaging](#building-and-packaging). `npm run desktop:dev` does not check |
+| Connecting Gmail or Outlook (optional) | Google or Microsoft, with read permission only. You enter your own OAuth client ID in Settings |
+| You click "Check for updates" (installed builds only) | GitHub Releases. Nothing is checked at startup, and downloading and installing each need their own click |
 
 There is a local diagnostics log (`diagnostics/events.jsonl` in the user data folder). It records actions and outcomes only, without your content or keys, and is not uploaded.
 
@@ -134,13 +140,11 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a 
 - **It does not remember the form fields of each job site.** The app can store common answers you have confirmed, but it has no per-site memory of form structure.
 - **Job site support is limited.** BOSS Zhipin, JobsDB Hong Kong and LinkedIn are only "candidates": the Agent can read and match there, but cannot fill in, upload or submit. Greenhouse and Lever are used only to find jobs and are not verified places to apply. See the [site support boundary](local-docs/site-support-boundary.md) (Chinese).
 - **Controlled form filling and submission has been accepted only on the local test pages in this repository.** Do not treat it as reliable automatic applying.
-- Recording an application needs a resume from the resume library. A resume file you added yourself ("original resume") cannot be selected there yet.
-- The revision history of an experience shows only the current version. The text before an edit is not kept.
-- A chat attachment can be at most 20 MB. Scanned PDFs have no text layer and cannot be read.
-- The data export leaves out original files and cannot currently be imported back; decrypting it needs the source setup. Material library backups are **not encrypted**, and can only be restored into the same local data they came from.
-- Writing to the system calendar works on macOS only and needs the native module from a packaged build.
+- **Connecting a mailbox needs your own client ID.** Google's testing mode asks you to sign in again every 7 days, and Outlook needs an Azure account. The simplest way needs no setup: paste the email into the chat or the tracker, or drop an `.eml` file there. Mailboxes are checked only while the app is open.
+- A chat attachment can be at most 20 MB. A scanned PDF has no text layer: add it to the material library, which reads the text from the picture, and check the result.
+- A data export can be at most 256 MB. The material library's own backups are **not encrypted**, and can only be restored into the same local data they came from.
+- Writing straight to the system calendar works only in the installed macOS app. Otherwise you can save an interview as an `.ics` file and open it in your calendar app; to remove it later, delete it there yourself.
 - On Linux, only running from source and an AppImage smoke test have been done, not full acceptance.
-- `npm run dev` and `npm run logout` belong to an older command-line entry that still requires signing in to a Coolto backend. They do not work in this repository.
 
 ## Building and packaging
 
@@ -156,10 +160,11 @@ npm run desktop:build
 | Windows x64 | `npm run package:win` | Rust (rustup) and the MSVC build tools. At the end the script silently installs, starts and uninstalls the app once to verify the installer |
 | macOS (Apple silicon required) | `npm run package:mac:dmg` | Rust (rustup) and the Xcode command line tools |
 | Linux x64 | `npm run package:linux` | None |
+| Just trying a packaged build on this computer | `npm run package:win:local` or `npm run package:mac:local` | None. You get a folder that needs no installation, without the integrity protection of a release |
 
 Before you package:
 
-- **Change the update address first.** `publish.url` in `electron-builder.yml` points to `https://home.coolto.com.cn/downloads/`. If you leave it, your build checks there at startup. On Windows, a newer version is downloaded automatically and installed when the app quits, replacing your own build.
+- **Change the update source before you distribute your own version.** `publish` in `electron-builder.yml` points to the GitHub Releases of this repository. If you leave it, people who click "Check for updates" will install this repository's version.
 - The default configuration has no Windows code signing, and macOS builds get only an ad-hoc signature without notarisation, so the system will show security warnings.
 
 Published versions are under [Releases](https://github.com/JsChen766/coolto-desktop/releases), and changes are listed in [CHANGELOG.md](CHANGELOG.md) (Chinese). When running from source, update with `git pull` followed by `npm install`. Your data is not in the repository folder and is not affected.

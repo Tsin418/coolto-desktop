@@ -1,30 +1,33 @@
 /** Approval card titles, descriptions, labels and warnings produced by the main process. */
 export const approvalDraftMessages: Record<string, string> = {
-  "接受后会保存到本机经历库（开源版不连接 Coolto 云）。":
-    "Accepting saves to the experience library on this device. The open-source build does not connect to Coolto cloud.",
+  "接受后会保存到本机经历库。": "Accepting saves to the experience library on this computer.",
   "保存岗位描述": "Save job description",
-  "接受后会保存到本机 JD 库（开源版不连接 Coolto 云）。":
-    "Accepting saves to the JD library on this device. The open-source build does not connect to Coolto cloud.",
+  "接受后保存到这台电脑上的求职仓库。": "Accepting saves it to the job library on this computer.",
   "保存新简历": "Save new resume",
   "覆盖本机简历": "Replace resume on this device",
-  "来源与 Chromium 布局已在本机通过质量门；接受后写入本机简历库中唯一的简历文档（开源版不连接 Coolto 云）。":
-    "Sources and the Chromium layout already passed the quality gate on this device. Accepting writes one resume document to the resume library on this device. The open-source build does not connect to Coolto cloud.",
+  "来源和排版都已通过检查；接受后存入本机简历库。":
+    "Sources and layout passed the checks. Accepting saves the resume to the resume library on this computer.",
   "确认提交这份岗位申请": "Confirm this job application",
   "这是本次岗位的最终提交确认；接受后 Agent 才能点击当前页面的提交按钮。":
     "This is the final confirmation for submitting this application. Only after you accept can the Agent click the submit button on the current page.",
   "简历版本": "Resume version",
   "目标页面": "Target page",
-  "确认仅对当前岗位、当前简历版本和当前页面生效，页面变化后必须重新确认。":
-    "This confirmation covers only this job, this resume version and this page. If the page changes, you must confirm again.",
-  "拒绝不会点击提交，也不会创建 Application 投递事实。":
+  "确认只对这个岗位、这份简历和当前标签页有效；15 分钟内没有提交，需要重新确认。":
+    "This confirmation covers only this job, this resume and the current tab. If nothing is submitted within 15 minutes, confirm again.",
+  "拒绝不会点击提交，也不会创建投递记录。":
     "If you reject, nothing is submitted and no application is recorded.",
+  "申请已准备好，请你来提交": "The application is ready. You submit it",
+  "这个网站的提交按钮由你自己点。接受后，请在浏览器里核对内容再点提交。":
+    "On this site you press the submit button yourself. After accepting, check the form in the browser and submit it.",
+  "接受后，这次投递会列在「Agent 任务」页顶部，提交完请在那里选择「已投递」或「标记为未投递」。":
+    "After you accept, this submission is listed at the top of the Agent tasks page. Once you are done, choose \"Submitted\" or \"Mark as not submitted\" there.",
   "确认待核验投递已发生": "Confirm this unverified submission went through",
-  "用户明确确认站点结果后，接受此卡才会创建唯一 Tracker Application；不会再次点击站点提交。":
-    "Accept only after you have checked the result on the site yourself. Accepting creates one application in the Tracker; it does not click submit on the site again.",
+  "请先在网站上确认提交结果，再接受。接受后只会创建一条投递记录，不会再次点击提交。":
+    "Accept only after you have checked the result on the site yourself. Accepting creates one application in the tracker; it does not click submit on the site again.",
   "这只确认既有本地投递回执，不会重新访问或提交招聘网站。":
     "This only confirms the submission receipt already on this computer. The job site is not visited or submitted to again.",
-  "拒绝不会创建 Application。": "If you reject, no application is created.",
-  "保存到 Answer Vault": "Save to Answer Vault",
+  "拒绝不会创建投递记录。": "If you reject, no application is created.",
+  "保存到常用回答": "Save to saved answers",
   "仅在你接受后，将这条常用求职事实写入本机加密存储。":
     "Only if you accept, this frequently used fact is written to encrypted storage on this computer.",
   "问题": "Question",
@@ -34,10 +37,26 @@ export const approvalDraftMessages: Record<string, string> = {
   "EEO、残障、退伍军人、种族、宗教、性别、身份、法律声明、密码和 OTP 不会保存。":
     "EEO, disability, veteran, race, religion, gender, identity, legal statements, passwords and one-time codes are never saved.",
   "添加求职提醒": "Add a job search reminder",
-  "确认后写入 App Tracker，并由本机通知调度执行。":
-    "After confirmation, this is added to the Tracker and delivered as a notification on this computer.",
+  "确认后存进投递追踪，到时间由这台电脑发出通知。":
+    "After confirmation, this is added to the application tracker and delivered as a notification on this computer.",
   "关联": "Linked to",
   "操作意图": "Purpose",
+  "页面标题": "Page title",
+  "允许后台任务操作当前浏览器页面": "Let the task work on the current browser page",
+  "接受后，这个任务会继续运行，并在这个标签页填写、勾选、点击非提交按钮。提交申请会另外请你确认。":
+    "After you accept, the task goes on and fills in, ticks and clicks (never submit buttons) in this tab. Submitting an application is confirmed separately.",
+  "只对这个标签页和这个网站有效；这次运行结束、离开网站或 5 分钟没有操作时自动失效。":
+    "Valid only for this tab and this site. It ends when this run ends, when the tab leaves the site, or after 5 minutes without use.",
+  "拒绝后任务会停下，不会再次询问，除非你让它继续。":
+    "If you reject, the task stops and does not ask again unless you continue it.",
+  "Agent 填写的内容": "Filled in by the Agent",
+  "未命名的字段": "Unnamed field", "空": "Empty",
+  "这次没有 Agent 填写的记录，请在浏览器里核对整张表。":
+    "There is no record of anything the Agent filled in. Check the whole form in the browser.",
+  "字段较多，这里只列出一部分，其余请在浏览器里核对。":
+    "There are many fields and only some are listed here. Check the others in the browser.",
+  "这里只列出 Agent 填写的内容；你自己填的部分请在浏览器里核对。":
+    "Only what the Agent filled in is listed here. Check what you filled in yourself in the browser.",
   "作用站点": "Site",
   "允许 AI 操作当前浏览器页面": "Allow the AI to act on the current browser page",
   "AI 不会点击提交/发送按钮；最终提交请你手动完成。":
@@ -76,7 +95,6 @@ export const approvalDraftMessages: Record<string, string> = {
     "Check the mail source, quotes, interview time and time zone before accepting.",
   "邮件主题": "Mail subject",
   "Agent 置信度": "Agent confidence",
-  "Tracker 变更": "Tracker change",
   "时区": "Time zone",
   "分类": "Category",
   "重要性": "Importance",
@@ -92,18 +110,18 @@ export const approvalDraftMessages: Record<string, string> = {
   "确认行为建议为长期偏好": "Turn a suggestion into a long-term preference",
   "更新个人资料": "Update your profile",
   "待更新字段": "Fields to update",
-  "Profile 版本": "Profile version",
+  "个人信息版本": "Profile version",
   "新目标": "New targets",
   "简历默认设置": "Resume defaults",
   "确认 AI 补写内容": "Confirm text added by the AI",
-  "这些内容并非直接来自经历仓库。接受后标记为已确认；拒绝后会移除整条补写 bullet 或仅回退补写片段。":
+  "这些内容并非直接来自经历仓库。接受后标记为已确认；拒绝后会移除补写的整条要点，或只撤回补写的片段。":
     "This text does not come directly from your experience library. Accepting marks it as confirmed. Rejecting removes the added bullet, or undoes only the added wording.",
   "待确认内容": "To confirm",
-  "AI 补写修饰片段，拒绝后恢复原 bullet": "Wording added by the AI. Rejecting restores the original bullet.",
-  "AI 补写完整 bullet，拒绝后从草稿移除": "A whole bullet added by the AI. Rejecting removes it from the draft.",
+  "AI 补写的修饰片段，拒绝后恢复原要点": "Wording added by the AI. Rejecting restores the original bullet.",
+  "AI 补写的整条要点，拒绝后从草稿移除": "A whole bullet added by the AI. Rejecting removes it from the draft.",
   "导出简历 PDF": "Export resume PDF",
-  "接受后将打开系统保存位置选择器，并使用同一 Chromium 简历模板生成和复验 PDF。":
-    "Accepting opens the system dialog to choose where to save, then creates and checks the PDF with the same Chromium resume template.",
+  "接受后选择保存位置，再按预览的版式生成 PDF。":
+    "After you accept, choose where to save. The PDF has the same layout as the preview.",
   "建议文件名": "Suggested file name",
   "页数": "Pages",
   "本地文件写入": "Write a file on this computer",
@@ -123,9 +141,9 @@ export const approvalDraftMessages: Record<string, string> = {
   "目标岗位": "Target role",
   "保存方式": "How it is saved",
   "模板": "Template",
-  "创建 1 份 Resume": "Creates 1 resume",
+  "创建 1 份简历": "Creates 1 resume",
   "将影响的本机简历库": "Effect on the resume library on this computer",
-  "本机 contentHash 在审批期间变化时，保存会失败并要求重新确认。":
+  "如果等待确认期间这份简历有改动，保存不会覆盖它，会请你重新确认。":
     "If the saved resume changes while this is waiting for approval, saving fails and you will be asked to confirm again.",
   "接受后 AI 可在当前活跃标签页填写、勾选、点击非提交按钮。AI 永远不会点击提交/发送按钮，最终提交仍由你手动完成。5 分钟无操作、切换到其他网站或你主动结束时权限自动收回。":
     "If you accept, the AI can fill in fields, tick boxes and click buttons other than submit in the current tab. The AI never clicks submit or send; you always do the final submission yourself. The permission ends after 5 minutes without activity, when you switch to another site, or when you end it.",
@@ -138,17 +156,17 @@ export const approvalDraftMessages: Record<string, string> = {
   "不过期": "Never",
   "面试日程": "Interview",
   "无浏览器站点": "No browser sites",
-  "当前已冻结的 Application": "The application already chosen",
+  "已选定的投递": "The application already chosen",
   "仅 App 打开时": "Only while the app is open",
   "不允许自动提交": "Automatic submission is not allowed",
-  "浏览器 Webmail": "Browser webmail",
+  "网页邮箱": "Webmail in the browser",
   "未授权": "Not allowed",
   "读取授权网页": "Read allowed pages",
   "控制授权网页": "Control allowed pages",
   "填写授权网页": "Fill in allowed pages",
   "确认后提交表单": "Submit forms after you confirm",
   "审核填写字段": "Review filled fields",
-  "暂停、等待或完成任务": "Pause, wait for or finish the task",
+  "暂停或结束任务": "Pause or end the task",
   "评估岗位": "Evaluate jobs",
   "读取投递候选": "Read candidate applications",
   "确认后创建投递记录": "Create applications after you confirm",
@@ -183,4 +201,7 @@ export const approvalDraftMessages: Record<string, string> = {
     "Accepting saves the interview on this computer. No email is changed or sent.",
   "无业务上限，使用你自己的模型接口": "No limit; uses your own model API",
   "这台电脑上的投递统计": "Application statistics on this computer",
+  "{directions}识别；写入前逐条确认": "Mail: {directions}. You confirm each entry before it is saved.",
+  "未指定方向": "Not specified",
+  "证据 {count}": "Evidence {count}",
 };

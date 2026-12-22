@@ -7,6 +7,7 @@ export const ATTACHMENT_IPC_CHANNELS = [
   "attachments:select",
   ATTACHMENT_CAPTURE_IPC_CHANNEL,
   "attachments:remove",
+  "attachments:restore",
 ] as const;
 
 /** Captures an immutable byte snapshot in the host-owned registry. */

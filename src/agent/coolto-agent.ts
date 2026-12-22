@@ -11,6 +11,7 @@ import { recoverFromOutputRepetition, recoverFromTurnGovernor,
   recoveryRequiresToolCall, recoveryStreamOptions } from "./model-output-recovery.js";
 import { wrapResumeGenerationFollowUp } from "./internal-prompt.js";
 import { StreamingOutputRepetitionGuard, type OutputRepetitionReason } from "./output-repetition-guard.js";
+import { RunCompaction } from "./run-compaction.js";
 import type { TurnGovernor } from "./turn-governor.js";
 export class CooltoAgent {
   readonly #agent: Agent;
@@ -27,6 +28,7 @@ export class CooltoAgent {
   #transientRecoveryRemaining = 0;
   #promptSequence = 0;
   readonly #run = new AgentRunSignal();
+  public readonly compaction = new RunCompaction();
   public constructor(options: CooltoAgentOptions) {
     this.#approvalManager = options.approvalManager;
     this.#turnGovernor = options.turnGovernor;
@@ -51,9 +53,8 @@ export class CooltoAgent {
       toolExecution: "parallel",
       ...(options.getApiKey ? { getApiKey: options.getApiKey } : {}),
       ...(options.beforeToolCall ? { beforeToolCall: options.beforeToolCall } : {}),
-      ...(options.afterToolCall
-        ? { afterToolCall: options.afterToolCall }
-        : {}),
+      ...(options.afterToolCall ? { afterToolCall: options.afterToolCall } : {}),
+      prepareNextTurnWithContext: (turn, signal) => this.compaction.nextTurn(this.#agent, turn, signal),
       ...(options.transformContext ? { transformContext: options.transformContext } : {}),
       ...(options.shouldStopAfterTurn
         ? { shouldStopAfterTurn: options.shouldStopAfterTurn } : {}),
@@ -182,10 +183,8 @@ export class CooltoAgent {
       this.#modelErrorMessage = undefined;
       await this.#agent.continue();
     }
-    await recoverFromTurnGovernor(
-      this.#agent, this.#turnGovernor, this.#turnGovernorRecovery,
-      this.#promptSequence,
-    );
+    await recoverFromTurnGovernor(this.#agent, this.#turnGovernor,
+      this.#turnGovernorRecovery, this.#promptSequence);
   }
   public getMessages(): AgentMessage[] {
     return structuredClone(this.#agent.state.messages);

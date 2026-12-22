@@ -16,31 +16,33 @@ export async function agentTaskGrantContext(services: AgentHarnessServices, task
   };
 }
 
-/** A resumed run must see the grant and Profile/Preference its last checkpoint saw. */
-export async function assertAgentTaskResumeContext(
+/** Told to a run that starts after the user changed the Profile or the preferences. */
+const REREAD_NOTICE = "Profile 或偏好自上次检查点后已变化：不要沿用之前的结论，请重新读取后再继续。";
+
+/**
+ * A resumed run must have the grant its last checkpoint had. A changed Profile or
+ * Preference does not stop it: refusing left every waiting loop stuck for good after an
+ * ordinary Profile edit. The run is told to read them again instead; writes are still
+ * confirmed one by one, and the grant cannot widen.
+ */
+export async function agentTaskResumeNotice(
   services: AgentHarnessServices,
   task: AgentTaskV1,
   grantHash: string,
-): Promise<void> {
+): Promise<string[]> {
   const checkpoint = await services.tasks.latestCheckpoint(task.id);
-  if (!checkpoint) return;
+  if (!checkpoint) return [];
   if (checkpoint.grantHash !== grantHash) {
     throw new Error("AgentTask 授权已变化，请重新确认后再恢复");
   }
   const current = await services.profilePreferenceContext?.();
-  if (current?.profileLocalVersion !== undefined && checkpoint.profileLocalVersion === undefined) {
-    throw new Error("Profile 已变化（本机投影缺少版本），请重新读取并准备 AgentTask");
-  }
-  if (checkpoint.profileVersion !== undefined &&
-      checkpoint.profileVersion !== (current?.profileVersion ?? null)) {
-    throw new Error("Profile 已变化，请重新读取并准备 AgentTask");
-  }
-  if (checkpoint.profileLocalVersion !== undefined &&
-      checkpoint.profileLocalVersion !== (current?.profileLocalVersion ?? null)) {
-    throw new Error("Profile 已变化（本机投影），请重新读取并准备 AgentTask");
-  }
-  if (checkpoint.preferenceResolutionHash !== undefined &&
-      checkpoint.preferenceResolutionHash !== (current?.resolutionHash ?? null)) {
-    throw new Error("Preference 解析已变化，请重新读取并准备 AgentTask");
-  }
+  const changed =
+    current?.profileLocalVersion !== undefined && checkpoint.profileLocalVersion === undefined ||
+    checkpoint.profileVersion !== undefined &&
+      checkpoint.profileVersion !== (current?.profileVersion ?? null) ||
+    checkpoint.profileLocalVersion !== undefined &&
+      checkpoint.profileLocalVersion !== (current?.profileLocalVersion ?? null) ||
+    checkpoint.preferenceResolutionHash !== undefined &&
+      checkpoint.preferenceResolutionHash !== (current?.resolutionHash ?? null);
+  return changed ? [REREAD_NOTICE] : [];
 }

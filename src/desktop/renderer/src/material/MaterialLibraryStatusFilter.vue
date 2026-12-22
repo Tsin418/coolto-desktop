@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
     >
       <div class="repository-filter-heading">
         <strong>{{ $t('按状态筛选') }}</strong>
-        <button type="button" :aria-label="$t('关闭筛选')" @click="open = false">
+        <button type="button" :aria-label="$t('关闭筛选')" :title="$t('关闭筛选')" @click="open = false">
           <X :size="15" aria-hidden="true" />
         </button>
       </div>

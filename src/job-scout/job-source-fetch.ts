@@ -15,11 +15,19 @@ export interface JobSourceResult {
   listings: JobSourceListing[];
 }
 
+/** The Agent passes these on to the user, so they say what happened and what to check. */
 export async function readJson(
-  response: Response,
+  request: Promise<Response>,
   source: string,
 ): Promise<unknown> {
-  if (!response.ok) throw new Error(`${source} 返回 HTTP ${response.status}`);
+  const response = await request.catch((cause: unknown) => {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    throw new Error(`连接不上 ${source}，请检查网络后重试`, { cause });
+  });
+  if (response.status === 404) {
+    throw new Error(`${source} 没有找到这家公司的公开招聘页，请核对招聘页网址（HTTP 404）`);
+  }
+  if (!response.ok) throw new Error(`${source} 暂时无法读取，请稍后再试（HTTP ${response.status}）`);
   return response.json();
 }
 

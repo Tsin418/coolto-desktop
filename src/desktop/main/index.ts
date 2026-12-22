@@ -1,12 +1,13 @@
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 
-import { app, BrowserWindow, ipcMain, safeStorage, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, safeStorage, shell } from "electron";
 
 import {
   configureLocalDiagnostics,
   recordLocalDiagnostic,
 } from "../../diagnostics/local-event-log.js";
+import { setHostLanguage, systemLanguage } from "./host-language.js";
 import { registerDesktopIpc } from "./ipc.js";
 import { registerBrowserIpc } from "./browser/browser-ipc.js";
 import { denyClientCertificateSelection } from "./browser/browser-client-certificate.js";
@@ -17,6 +18,9 @@ import { initializeNativeProtection } from "./native-protection.js";
 import { CalendarDeepLinkRouter } from "./calendar/calendar-deep-link-router.js";
 import { APP_USER_MODEL_ID } from "./app-identity.js";
 import { attachRendererCrashRecovery } from "./renderer-crash-recovery.js";
+import { askAfterRepeatedCrash } from "./window-close-dialogs.js";
+import { installMacAppMenu } from "./mac-app-menu.js";
+import { preventDictionaryDownload } from "./spellcheck-offline.js";
 
 let mainWindow: BrowserWindow | undefined;
 if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(APP_USER_MODEL_ID);
@@ -40,6 +44,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 initializeNativeProtection();
 denyClientCertificateSelection(app);
+preventDictionaryDownload(app);
 
 function createWindow(): void {
   const isMac = process.platform === "darwin";
@@ -62,6 +67,8 @@ function createWindow(): void {
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
       devTools: !app.isPackaged,
+      // Month and date fields follow the language of the app, not that of the system.
+      enableBlinkFeatures: "LangAttributeAwareFormControlUI",
       nodeIntegration: false,
       sandbox: true,
     },
@@ -115,7 +122,7 @@ function createWindow(): void {
       ? window.loadURL(process.env.ELECTRON_RENDERER_URL)
       : window.loadFile(join(__dirname, "../renderer/index.html"));
   void loadRenderer();
-  attachRendererCrashRecovery(window, { reload: loadRenderer });
+  attachRendererCrashRecovery(window, { reload: loadRenderer, askToReload: () => askAfterRepeatedCrash(window) });
 
   const browser = registerBrowserIpc(ipcMain, window);
   registerDesktopIpc(ipcMain, window, resumeCompiler, browser.agentController,
@@ -124,6 +131,8 @@ function createWindow(): void {
 }
 
 async function bootstrap(): Promise<void> {
+  setHostLanguage(systemLanguage(app.getLocale()));
+  installMacAppMenu((template) => Menu.setApplicationMenu(Menu.buildFromTemplate(template)));
   // Headless / keyring-less Linux (CI, cloud VMs): Electron safeStorage stays
   // unavailable without gnome-keyring/libsecret. Unpackaged builds always opt
   // into plaintext encryption; packaged OSS/box smoke may set

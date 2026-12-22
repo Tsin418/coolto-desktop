@@ -19,8 +19,9 @@ import type {
   PendingOperation,
   SyncIssue,
 } from "./local-sync-types.js";
-import { LocalEntityStore } from "./local-entity-store.js";
+import { LocalEntityStore, type ReadableEntities } from "./local-entity-store.js";
 import { LocalOutboxStore } from "./local-outbox-store.js";
+import { LocalRevisionStore } from "./local-revision-store.js";
 import {
   LocalCreateIdentityStore,
   type LocalCreateIdentity,
@@ -44,6 +45,7 @@ interface StateRow {
 }
 
 export class LocalSyncStore {
+  public readonly revisions: LocalRevisionStore;
   readonly #outbox: LocalOutboxStore;
   readonly #remote: RemotePageWriter;
   readonly #createIdentities: LocalCreateIdentityStore;
@@ -57,6 +59,7 @@ export class LocalSyncStore {
     private readonly directory: string,
     private readonly mergeLocalPayload?: LocalPayloadMerger,
   ) {
+    this.revisions = new LocalRevisionStore(database, codec);
     this.#outbox = new LocalOutboxStore(database, codec, mergeLocalPayload);
     this.#remote = new RemotePageWriter(database, codec, mergeLocalPayload);
     this.#createIdentities = new LocalCreateIdentityStore(database);
@@ -169,22 +172,16 @@ export class LocalSyncStore {
   ): LocalEntity | undefined {
     return this.#entities.get(entityType, entityId);
   }
-  public hasPendingLocalChanges(
-    entityTypes: readonly SyncEntityType[],
-  ): boolean {
-    if (entityTypes.length === 0) return false;
-    const placeholders = entityTypes.map(() => "?").join(", ");
-    const row = this.database.prepare(`
-      SELECT EXISTS(
-        SELECT 1 FROM sync_entities
-        WHERE entity_type IN (${placeholders}) AND sync_status <> 'clean'
-      ) AS pending
-    `).get(...entityTypes) as { pending: number };
-    return row.pending === 1;
+  public hasPendingLocalChanges(entityTypes: readonly SyncEntityType[]): boolean {
+    return this.#entities.hasPendingChanges(entityTypes);
   }
 
   public listEntities(entityType: SyncEntityType): LocalEntity[] {
     return this.#entities.list(entityType);
+  }
+
+  public listReadableEntities(entityType: SyncEntityType): ReadableEntities {
+    return this.#entities.listReadable(entityType);
   }
 
   public getSyncIssue(entityType: SyncEntityType, entityId: string): SyncIssue | undefined {
@@ -230,6 +227,7 @@ export class LocalSyncStore {
         DELETE FROM local_outbox;
         DELETE FROM local_create_identities;
         DELETE FROM sync_conflicts;
+        DELETE FROM entity_revisions;
         DELETE FROM sync_failures;
         DELETE FROM reminder_delivery_receipts;
         DELETE FROM sync_state;

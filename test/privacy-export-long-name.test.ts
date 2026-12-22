@@ -23,7 +23,7 @@ test("exports to a long file name the save dialog accepted", async () => {
     const result = await service.export({
       includeConversations: false,
       includeDrafts: false,
-      includeTasks: false,
+      includeTasks: false, includeFiles: false,
       includeCloudAssets: false,
       passphrase: "correct horse battery staple",
     } as never);

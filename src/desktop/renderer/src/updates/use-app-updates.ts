@@ -1,43 +1,29 @@
-import { onBeforeUnmount, onMounted, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 
-import { useUpdates } from "./use-updates";
+import type { AppUpdateState } from "@desktop/types";
+import { desktopApi } from "../lib/desktop-api";
 
 /**
- * Wires the update composable into the app lifecycle: mounts the state
- * subscription, triggers one silent check once the user is authenticated,
- * and cleans up on unmount.
+ * Mirrors the updater state of the main process. Mounting only reads that state: the
+ * release page is asked when the user clicks "check", never at launch.
  */
-export function useAppUpdates(authenticated: () => unknown) {
-  const {
-    state,
-    checking,
-    upToDateFlash,
-    mount,
-    checkSilently,
-    checkManually,
-    install,
-  } = useUpdates();
+export function useAppUpdates() {
+  const updateState = ref<AppUpdateState>({
+    phase: "idle", currentVersion: "", updateVersion: null, percent: null,
+    message: null, errorStage: null, problem: null,
+  });
   let unsubscribe: (() => void) | undefined;
 
-  onMounted(() => {
-    void mount().then((detach) => {
-      unsubscribe = detach;
-    });
-    // Forced updates: check right after the window loads, independent of
-    // login state. The driver dedupes concurrent checks.
-    checkSilently();
+  onMounted(async () => {
+    unsubscribe = desktopApi.updates.onStateChange((next) => { updateState.value = next; });
+    updateState.value = await desktopApi.updates.getState().catch(() => updateState.value);
   });
   onBeforeUnmount(() => unsubscribe?.());
 
-  watch(authenticated, (user) => {
-    if (user) checkSilently();
-  });
-
   return {
-    updateState: state,
-    updateChecking: checking,
-    updateUpToDate: upToDateFlash,
-    checkUpdate: checkManually,
-    installUpdate: install,
+    updateState,
+    checkUpdate: () => void desktopApi.updates.check(),
+    downloadUpdate: () => void desktopApi.updates.download(),
+    installUpdate: () => void desktopApi.updates.install(),
   };
 }

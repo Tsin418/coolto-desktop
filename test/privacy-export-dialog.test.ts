@@ -26,7 +26,7 @@ test("local export binds one owner across service reads and digest creation", as
     import.meta.url,
   ), "utf8");
   assert.match(reader, /services\?\.ownerId === selection\.ownerId[\s\S]{0,100}services\.apiBaseUrl === selection\.apiBaseUrl/u);
-  assert.match(reader, /readFromLocalOwner\(selection\.ownerId/u);
+  assert.match(reader, /ownerSources\(selection\.apiBaseUrl, selection\.ownerId\)/u);
   assert.match(service, /const scope = this\.getScope\(\)/u);
   assert.match(service, /sameScope\(scope, this\.getScope\(\)\)/u);
 });

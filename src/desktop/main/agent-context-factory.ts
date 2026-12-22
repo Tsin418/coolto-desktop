@@ -6,6 +6,7 @@ import type { BrowserAgentController } from "../../browser/agent-control-types.j
 import type { BrowserPageOperator } from "../../browser/types.js";
 import { isBe2SitePolicyAllowed } from "../../browser/be2-site-policy.js";
 import type { AgentHarnessServices } from "../../agent-task/agent-harness-services.js";
+import { createChatUrlGuard } from "../../agent-task/chat-url-policy.js";
 import { ManagedTaskPolicyHooks } from "../../agent-task/managed-task-policy-hooks.js";
 import { TaskLifecycleController } from "../../agent-task/task-lifecycle-controller.js";
 import { readConfig } from "../../config.js";
@@ -26,6 +27,7 @@ import type { ConversationAgentContext, ProfilePreferenceAuthority } from "./age
 import type { ProfileProposalExecutor } from "../../profile/types.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import { createResumeGenerationFollowUp, createResumeOutputRepetitionRecovery, createResumeTurnGovernorRecovery } from "./resume-generation-follow-up.js";
+import { userChangeDone, type CurrentUserMessage } from "./user-draft-edit.js";
 import { createResumeInteractionStop } from "./resume-interaction-stop.js";
 import type { AgentTaskProposalService } from "./agent-task/agent-task-proposal-service.js";
 import { JobScoutController } from "../../job-scout/job-scout-controller.js";
@@ -39,12 +41,14 @@ import { InboxSignalController } from "../../inbox-signals/inbox-signal-controll
 import { InboxApplicationCandidateReader } from "../../inbox-signals/inbox-application-candidate-reader.js";
 import { InboxSignalApplicationService } from "./agent-task/inbox-signal-application-service.js";
 import { InboxSignalInterviewService } from "./agent-task/inbox-signal-interview-service.js";
+import { MailTrackerUpdateService } from "./mail-connections/mail-tracker-update-service.js";
+import { userMessageTexts } from "./mail-connections/user-message-texts.js";
 import type { InterviewSyncStore } from "./tracker/interview-sync-store.js";
 import type { InterviewProposalService } from "./tracker/interview-proposal-service.js";
 import {
+  contextForChat,
   contextForManagedTask,
   toolsForConversationRun,
-  type ConversationToolContext,
   type ManagedConversationToolScope,
 } from "./agent-task/conversation-tool-scope.js";
 import type { DeliveryResumeFileStore } from "../../delivery-resume-files/types.js";
@@ -52,6 +56,7 @@ import type { ExperienceProposalService } from "./experience-library/experience-
 import { LocalExperienceMaterialCommitter } from "./experience-library/experience-material-committer.js";
 import { ExperienceMaterialIngestionStore } from "../../experience/material-ingestion-store.js";
 import { bindApprovalTaskWake } from "../../agent-task/approval-task-wake-bridge.js";
+import { chosenResumeSources } from "./agent-task/chosen-resume-sources.js";
 import type { ManagedResumeUploadService } from "./agent-task/managed-resume-upload-service.js";
 import { AiNativeLoopService } from "./agent-task/ai-native-loop-service.js";
 import type { ReminderProposalService } from "./tracker/reminder-proposal-service.js";
@@ -76,9 +81,14 @@ export class AgentContextFactory {
     const resumeCompiler = new TracedResumeCompiler(deps.resumeCompiler, deps.traces, conversationId);
     const inboxApplication = new InboxSignalApplicationService(conversationId, deps.agentHarness, deps.applications);
     const inboxInterview = new InboxSignalInterviewService(conversationId, deps.agentHarness, deps.applications, deps.interviews, deps.interviewProposals);
+    const mailTrackerUpdates = new MailTrackerUpdateService({
+      applications: deps.applications, interviews: deps.interviews, interviewProposals: deps.interviewProposals,
+      userTexts: () => userMessageTexts(agent.getMessages()),
+      deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
     const applicationSubmission = new ApplicationSubmissionService(conversationId, deps.agentHarness,
       deps.browserAgentController, deps.jds, deps.resumePublications,
-      deps.applicationProposals, deps.managedResumeUploads);
+      deps.applicationProposals, deps.managedResumeUploads, { records: deps.applications });
     const aiNativeLoops = new AiNativeLoopService(conversationId, deps.agentHarness, deps.applications,
       deps.interviews, deps.jds, deps.resumePublications, deps.experiences, deps.reminderProposals);
     const approvalManager = createActionApprovalManager({
@@ -89,6 +99,7 @@ export class AgentContextFactory {
       jdWriter: deps.jds,
       jdProposalStore,
       browserPageOperator: deps.browserPageOperator,
+      chosenResumes: chosenResumeSources(deps),
       resumeWorkspaceStore: workspaceStore,
       resumeCompiler,
       resumeExperienceSyncProposals: deps.experienceProposals,
@@ -96,8 +107,8 @@ export class AgentContextFactory {
       agentTaskProposals: deps.agentTaskProposals,
       answerVault: deps.agentHarness.answers,
       inboxApplicationProposals: inboxApplication,
-      inboxInterviewProposals: inboxInterview,
-      applicationSubmissions: applicationSubmission,
+      inboxInterviewProposals: inboxInterview, mailTrackerUpdates,
+      applicationSubmissions: applicationSubmission, applicationProposals: deps.applicationProposals,
       aiNativeLoops,
     });
     bindApprovalTaskWake(approvalManager, conversationId, deps.agentHarness);
@@ -106,7 +117,7 @@ export class AgentContextFactory {
       jd: deps.jds,
       experience: deps.experiences,
     });
-    const currentUserMessage: { timestamp: number | undefined; text?: string } = { timestamp: undefined };
+    const currentUserMessage: CurrentUserMessage = { timestamp: undefined };
     const materialIngestion = new ExperienceMaterialIngestionStore(selectedFiles,
       new LocalExperienceMaterialCommitter(deps.experiences, deps.experienceProposals),
       deps.browserAgentController,
@@ -126,14 +137,14 @@ export class AgentContextFactory {
       isBe2SitePolicyAllowed,
     );
     const inboxApplicationCandidates = new InboxApplicationCandidateReader(
-      conversationId, deps.agentHarness, deps.applications,
+      conversationId, deps.agentHarness, deps.applications, deps.interviews,
     );
     const tools = createAgentContextTools({
       deps, conversationId, currentUserMessage, selectedFiles,
       proposalStore, jdProposalStore, matchReportStore, workspaceStore,
       resumeCompiler, approvalManager, materialIngestion, taskLifecycle,
       jobScout, inboxSignals, inboxApplicationCandidates, inboxApplication,
-      inboxInterview, applicationSubmission, aiNativeLoops, sourceBuilder,
+      inboxInterview, mailTrackerUpdates, applicationSubmission, aiNativeLoops, sourceBuilder,
       modelId: () => modelDependencies.model.id,
     });
     const taskPolicy = new ManagedTaskPolicyHooks({
@@ -145,20 +156,25 @@ export class AgentContextFactory {
       grantBrowserAccess: (reason) => deps.browserPageOperator.grantWriteAccess(reason),
       revokeBrowserAccess: (reason) => deps.browserPageOperator.revokeWriteAccess(reason),
     });
+    const chatUrlGuard = createChatUrlGuard({
+      conversationId, tasks: deps.agentHarness.tasks, operator: deps.browserPageOperator,
+      browser: deps.browserAgentController, userTexts: () => userMessageTexts(agent.getMessages()),
+    });
     const agent = createCooltoAgent({
       thinkingLevel: config.thinkingLevel,
       approvalManager,
       tools,
-      beforeToolCall: taskPolicy.beforeToolCall,
+      beforeToolCall: async (call) => await chatUrlGuard(call) ?? taskPolicy.beforeToolCall(call),
       afterToolCall: taskPolicy.afterToolCall,
       shouldStopAfterTurn: createResumeInteractionStop(
         workspaceStore,
         () => currentUserMessage.text,
+        () => currentUserMessage.timestamp,
       ),
       automaticFollowUp: createResumeGenerationFollowUp(
         workspaceStore,
         () => currentUserMessage.timestamp,
-        () => currentUserMessage.text,
+        () => currentUserMessage.text, () => userChangeDone(currentUserMessage),
       ),
       outputRepetitionRecovery:
         createResumeOutputRepetitionRecovery(workspaceStore),
@@ -177,6 +193,7 @@ export class AgentContextFactory {
         }),
         resolutionHash: context.preferenceResolutionHash,
         targetFingerprint: context.targetFingerprint,
+        resumeDefaults: context.resumeDefaults,
         resolution: context.resolution,
       };
     };
@@ -189,7 +206,7 @@ export class AgentContextFactory {
       resumeCompiler,
       jdProposalStore,
       matchReportStore,
-      scopeTools: async () => {
+      scopeTools: async (text) => {
         const task = await deps.agentHarness.tasks.findRunningByConversation(conversationId);
         const active = task ? await deps.agentHarness.grants.getActive(task.id) : undefined;
         const managedScope: ManagedConversationToolScope | false = task
@@ -203,7 +220,7 @@ export class AgentContextFactory {
         // renderer input and must not be able to widen a task into another domain.
         const resolvedContext = task
           ? contextForManagedTask(task.capabilityProfile)
-          : "discovery" as ConversationToolContext;
+          : contextForChat(text, deps.browserAgentController.getActiveTab()?.url, userMessageTexts(agent.getMessages()));
         agent.setTools(toolsForConversationRun(tools, managedScope, resolvedContext));
       },
       approvalManager,

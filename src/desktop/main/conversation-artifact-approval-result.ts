@@ -1,0 +1,46 @@
+import type { ApprovalResultArtifact, ChatMessage, DesktopAgentEvent } from "../shared/types.js";
+import { sanitizeRendererText } from "./ipc-error-sanitizer.js";
+
+/** Their result has a place of its own in the chat: a card, or the run that follows at once. */
+const SHOWN_ELSEWHERE = new Set([
+  "jd.save", "experience.import", "resume.strategy.choose", "agent_task.provision",
+]);
+
+/** Keeps what became of each card the user accepted, so the chat can say so and still knows later. */
+export class ApprovalResultRecorder {
+  readonly #cards = new Map<string, { title: string; actionType: string }>();
+
+  public constructor(
+    private readonly save: (conversationId: string, result: ApprovalResultArtifact) => Promise<void>,
+  ) {}
+
+  /** The write is over by now, so a result that cannot be saved only costs its line after a relaunch. */
+  public async record(conversationId: string, event: DesktopAgentEvent): Promise<ApprovalResultArtifact | undefined> {
+    if (event.type === "approval.required") {
+      const { id, title, actionType } = event.request;
+      this.#cards.set(id, { title, actionType });
+      return undefined;
+    }
+    if (event.type === "approval.resolved" && event.decision !== "accept") this.#cards.delete(event.requestId);
+    if (event.type !== "approval.completed" && event.type !== "approval.failed") return undefined;
+    const card = this.#cards.get(event.requestId);
+    this.#cards.delete(event.requestId);
+    const failed = event.type === "approval.failed";
+    if (!card || !failed && SHOWN_ELSEWHERE.has(card.actionType)) return undefined;
+    const result: ApprovalResultArtifact = {
+      requestId: event.requestId,
+      title: card.title,
+      outcome: failed ? "failed" : "done",
+      text: failed ? sanitizeRendererText(event.message) : event.summary,
+      createdAt: new Date().toISOString(),
+    };
+    await this.save(conversationId, result).catch(() => undefined);
+    return result;
+  }
+}
+
+/** The last message there was when the user decided: a reply that came later is about the result. */
+export function approvalResultAnchorId(messages: ChatMessage[], createdAt: string): string | undefined {
+  const decided = Date.parse(createdAt);
+  return messages.findLast((message) => Date.parse(message.createdAt) <= decided)?.id;
+}

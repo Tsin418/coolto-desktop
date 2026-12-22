@@ -54,11 +54,11 @@ export function createProfileUpdateApprovalDraft(
     title: proposal.kind === "accept_server" ? "采用个人资料的另一版本" : "更新个人资料",
     description: proposal.kind === "accept_server"
       ? "接受后将用另一版本替换当前个人资料。"
-      : "接受后会写入本机个人资料（开源版不连接 Coolto 云）。",
+      : "接受后保存在这台电脑上的个人资料里。",
     preview: {
       summary: [
         { label: "待更新字段", value: `${profileFields.length + items.length} 项` },
-        { label: "Profile 版本", value: String(proposal.current.entityVersion ?? "未知") },
+        { label: "个人信息版本", value: String(proposal.current.entityVersion ?? "未知") },
       ],
       ...(profileFields.length ? { profileFields } : {}),
       ...(items.length ? { items } : {}),

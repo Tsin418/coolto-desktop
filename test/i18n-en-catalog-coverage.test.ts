@@ -173,9 +173,9 @@ const WRAPPED_SPOTS: Record<string, string[]> = {
   "material/MaterialLibraryList.vue": ["未归类", "等待 OCR", "待确认", "处理失败", "OCR 已过期"],
   "material/MaterialDetailPanel.vue": ["未归类", "等待 OCR", "待确认", "处理失败", "材料详情"],
   "agent-tasks/LoopDelegationReview.vue": ["发件", "收件", "授权范围"],
-  "agent-tasks/AgentTaskInspector.vue": ["岗位源未命名", "发件", "收件", "直连邮箱", "分钟", "小时检查", "天复盘"],
-  "components/ProfileDialog.vue": ["主要：", "未设置", "未填写", " 年"],
-  "components/MailConnectionsSettings.vue": ["连接 ", "尚未配置"],
+  "agent-tasks/agent-task-loop-text.ts": ["岗位源未命名", "发件", "收件", "直连邮箱", "分钟", "小时检查", "天复盘"],
+  "profile/profile-text.ts": ["主要：", "未设置", "未填写", " 年"],
+  "mail/MailProviderRow.vue": ["连接 ", "需要先填写客户端 ID"],
 };
 
 test("formerly raw renderer copy sits in a translation call with a checkable key", () => {

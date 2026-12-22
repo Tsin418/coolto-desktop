@@ -1,3 +1,4 @@
+import type { TaskPageAccessPort } from "./browser/request-write-access.js";
 import type { CurrentUserReader, ExperienceReader, JdReader, UserProfileReader } from "../api/types.js";
 import type { SelectedFileRegistry } from "../files/selected-file-registry.js";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
@@ -7,6 +8,7 @@ import type { ResumePublicationGateway } from "../resume/save/types.js";
 import type { SyncNowResult } from "./sync-now.js";
 import type { MatchReportStore } from "../match/report-store.js";
 import type { BrowserPageOperator, BrowserPageReader } from "../browser/types.js";
+import type { ChosenResumeSources } from "../browser/resume-upload-approval.js";
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
 import type { AgentOrchestratedDependencies } from "./agent-orchestrated/index.js";
 import type { ProfileProposalExecutor } from "../profile/types.js";
@@ -21,12 +23,13 @@ import type { ApplicationSubmissionService } from "../desktop/main/agent-task/ap
 import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
 import type { InboxToolRegistryDependencies } from "./inbox-tool-registry.js";
 import type { LocalFileToolDependencies } from "./local-file-tools.js";
+import type { ApplicationRecordToolDependencies } from "./application-record-tool.js";
 import type { PreferenceToolDependencies } from "./preference-tool-registry.js";
 
 /** Host capabilities the tool registry may assemble tools from. */
 export interface ToolRegistryDependencies extends
   InboxToolRegistryDependencies, LocalFileToolDependencies,
-  AiNativeToolDependencies, PreferenceToolDependencies {
+  AiNativeToolDependencies, PreferenceToolDependencies, ApplicationRecordToolDependencies {
   currentUserReader?: CurrentUserReader;
   userProfileReader?: UserProfileReader;
   profileProposals?: ProfileProposalExecutor;
@@ -45,6 +48,8 @@ export interface ToolRegistryDependencies extends
   browserPageReader?: BrowserPageReader;
   browserAgentController?: BrowserAgentController;
   browserPageOperator?: BrowserPageOperator;
+  taskPageAccess?: TaskPageAccessPort;
+  chosenResumes?: ChosenResumeSources;
   agentTaskLifecycle?: TaskLifecycleController;
   agentTaskProposals?: AgentTaskProposalService;
   conversationId?: string;

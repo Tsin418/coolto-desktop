@@ -54,6 +54,11 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
     return structuredClone(file);
   }
 
+  /** The checked bytes of a stored file, for the user's own data export. */
+  public async content(fileId: string): Promise<Uint8Array> {
+    return this.#readBlob(await this.get(fileId));
+  }
+
   public async importFile(path: string): Promise<DeliveryResumeFile> {
     return this.#importValidated(await validateDeliveryResumeFile(path));
   }

@@ -1,14 +1,17 @@
 // Node module hooks: compile the listed .vue files for real (script setup + inline
 // template, TS stripped); every other .vue import becomes a recording stub component.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { compileScript, parse } from "@vue/compiler-sfc";
+import { compileScript, parse, registerTS } from "@vue/compiler-sfc";
 import ts from "typescript";
 
 let real = new Set();
+registerTS(() => ts);
+// Props declared in a .ts file next to the component.
+const files = { fileExists: existsSync, readFile: (file) => existsSync(file) ? readFileSync(file, "utf8") : undefined };
 
 export function initialize(data) {
   real = new Set(data?.real ?? []);
@@ -25,7 +28,7 @@ export async function load(url, context, next) {
 function compile(path) {
   const { descriptor } = parse(readFileSync(path, "utf8"), { filename: path });
   const id = createHash("sha256").update(path).digest("hex").slice(0, 8);
-  const script = compileScript(descriptor, { id, inlineTemplate: true });
+  const script = compileScript(descriptor, { id, inlineTemplate: true, fs: files });
   let code = ts.transpileModule(script.content, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;

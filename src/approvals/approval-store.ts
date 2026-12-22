@@ -62,6 +62,11 @@ export class ApprovalStore {
     return cloneStored(approval);
   }
 
+  public assignTask(requestId: string, taskId: string): void {
+    const approval = this.#pending.get(requestId);
+    if (approval) approval.request.taskId = taskId;
+  }
+
   public take(requestId: string): StoredApproval {
     const approval = this.get(requestId);
     this.#pending.delete(requestId);

@@ -3,7 +3,8 @@ import { resolveInstant } from "../tracker/zoned-instant.js";
 /**
  * Reminder and deadline times come from mail ("by 12 March"). A date-only or
  * offset-less value is the user's own calendar day and clock (this computer's
- * zone; a date alone means 00:00), never UTC midnight. Returns UTC ISO.
+ * zone; a date alone means 00:00, and callers give reminders 09:00), never UTC
+ * midnight. Returns UTC ISO.
  */
 export function userLocalInstant(value: string, label: string): string {
   const time = resolveInstant(value, undefined, { allowDateOnly: true });

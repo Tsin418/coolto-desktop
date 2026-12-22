@@ -10,7 +10,7 @@
 .delivery-resume-file-row > svg,
 .delivery-resume-source-badge,
 .delivery-resume-preferred {
-  color: var(--stage-offer);
+  color: var(--success);
 }
 
 .delivery-resume-slot-marker {
@@ -19,7 +19,7 @@
   height: 20px;
   display: inline-grid;
   place-items: center;
-  color: var(--stage-offer);
+  color: var(--success);
 }
 
 .delivery-resume-slot-marker b {

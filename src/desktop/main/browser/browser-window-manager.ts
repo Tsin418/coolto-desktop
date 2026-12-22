@@ -38,7 +38,8 @@ export class BrowserWindowManager {
   readonly #agentStatus = new BrowserAgentStatusBridge(() =>
     this.#agentProjectionChanged());
   readonly #permissionStatus: BrowserPermissionStatusBridge;
-  readonly #presentation = new BrowserWindowPresentation();
+  readonly #presentation = new BrowserWindowPresentation(() => {
+    this.#host.tabs?.refreshInternalPresentation(); this.pushState(); });
   readonly #originTracker: BrowserActiveOriginTracker;
   readonly #review: BrowserReviewOrchestrator;
   readonly #host: BrowserWindowHost;
@@ -123,7 +124,9 @@ export class BrowserWindowManager {
     }
     this.#host.focus();
     if (presentationChanged) this.#host.tabs?.refreshInternalPresentation();
-    if (request && !this.#shellReady) this.#pending.push(request);
+    const kept = input?.tabId ? this.#host.tabs?.tab(input.tabId) : undefined;
+    if (kept) this.#host.tabs?.select(kept.id);
+    else if (request && !this.#shellReady) this.#pending.push(request);
     else if (request) this.#host.tabs?.newTab(request.url, request.displayUrl, hostInternal);
     this.pushState();
     return this.getState();
@@ -145,9 +148,8 @@ export class BrowserWindowManager {
   public reload(): void {
     this.#host.requireTabs().activeTab()?.reload();
   }
-  public stopLoading(): void {
-    this.#host.tabs?.stopLoading();
-  }
+  public stopLoading(): void { this.#host.tabs?.stopLoading(); }
+  public revealDownload(id: string): void { this.#agentController.revealDownload(id); }
   public dismissDownload(id: string): void {
     this.#agentController.dismissDownload(id);
     if (this.#agentController.downloadSnapshot().length === 0) {
@@ -221,8 +223,7 @@ export class BrowserWindowManager {
 
   /** chrome renderer 就绪后调用：无标签时建首个标签，再按打开顺序补开排队的链接。 */
   public onShellReady(locale?: BrowserLocale): void {
-    const changed = this.#presentation.setLocale(locale);
-    if (changed) this.#host.tabs?.refreshInternalPresentation();
+    if (this.#presentation.setLocale(locale)) this.#host.tabs?.refreshInternalPresentation();
     const tabs = this.#host.tabs;
     if (tabs) {
       const queued = this.#pending.splice(0);

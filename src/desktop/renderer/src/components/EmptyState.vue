@@ -15,6 +15,8 @@ import {
 import { computed } from "vue";
 
 import type { EmptyStateStage } from "../app/use-empty-state-stages";
+import { translateSentences } from "../i18n/host-sentences";
+import { openSettings } from "../settings/open-settings";
 
 const props = defineProps<{ stage: EmptyStateStage }>();
 
@@ -34,11 +36,16 @@ type Suggestion = {
   title: string;
   prompt?: string;
   draft?: string;
-  action?: "experiences" | "library" | "tracker" | "browser" | "import" | "delivery";
+  action?: "settings" | "experiences" | "library" | "tracker" | "browser" | "import" | "delivery";
   primary?: boolean;
 };
 
 const stageSuggestions: Record<EmptyStateStage, Suggestion[]> = {
+  ai_setup: [
+    { icon: Sparkles, title: "设置 AI 接口", action: "settings", primary: true },
+    { icon: FolderOpen, title: "打开经历仓库", action: "experiences" },
+    { icon: Globe, title: "浏览求职网站", action: "browser" },
+  ],
   experience_intake: [
     {
       icon: FileUp,
@@ -58,9 +65,9 @@ const stageSuggestions: Record<EmptyStateStage, Suggestion[]> = {
       prompt: "我想先告诉你一段经历，请引导我补充职责、方法、成果和可核验事实，并帮我写进经历仓库。",
     },
     {
-      icon: ArrowRight,
-      title: "稍后再说",
-      prompt: "我想稍后再整理经历和生成通用简历。",
+      icon: Globe,
+      title: "浏览求职网站",
+      action: "browser",
     },
   ],
   general_resume: [
@@ -81,16 +88,16 @@ const stageSuggestions: Record<EmptyStateStage, Suggestion[]> = {
       action: "import",
     },
     {
-      icon: ArrowRight,
-      title: "稍后再说",
-      prompt: "我想稍后再生成通用简历。",
+      icon: ClipboardPaste,
+      title: "粘贴目标岗位 JD",
+      draft: "请帮我保存一个新的岗位目标：",
     },
   ],
   job_target: [
     {
       icon: ClipboardPaste,
       title: "粘贴目标岗位 JD",
-      prompt: "请帮我保存一个新的岗位目标：",
+      draft: "请帮我保存一个新的岗位目标：",
     },
     {
       icon: Link2,
@@ -142,6 +149,11 @@ const stageSuggestions: Record<EmptyStateStage, Suggestion[]> = {
 const suggestions = computed(() => stageSuggestions[props.stage]);
 
 const stageCopy: Record<EmptyStateStage, { title: string; description: string }> = {
+  ai_setup: {
+    title: "先连接你的 AI 模型",
+    description:
+      "Coolto 用你自己的模型服务来对话、整理经历和写简历。准备好服务商的 API Key，填一次就行，它只保存在这台电脑上。",
+  },
   experience_intake: {
     title: "先建立你的专属经历仓库",
     description:
@@ -167,14 +179,15 @@ const stageCopy: Record<EmptyStateStage, { title: string; description: string }>
 };
 
 function run(item: Suggestion): void {
-  if (item.action === "experiences") emit("openExperiences");
+  if (item.action === "settings") openSettings("ai");
+  else if (item.action === "experiences") emit("openExperiences");
   else if (item.action === "library") emit("openLibrary");
   else if (item.action === "tracker") emit("openTracker");
   else if (item.action === "browser") emit("openBrowser");
   else if (item.action === "import") emit("importResume");
   else if (item.action === "delivery") emit("saveDeliveryResume");
-  if (item.draft) emit("draftPrompt", item.draft);
-  else if (item.prompt) emit("usePrompt", item.prompt);
+  if (item.draft) emit("draftPrompt", translateSentences(item.draft));
+  else if (item.prompt) emit("usePrompt", translateSentences(item.prompt));
 }
 </script>
 

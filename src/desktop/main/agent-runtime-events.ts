@@ -1,12 +1,13 @@
 import type { WebContents } from "electron";
 import { createMatchEmitter } from "./match-emitter.js";
-import type { DesktopAgentEvent } from "../shared/types.js";
+import type { DesktopAgentEvent, JdArtifactData } from "../shared/types.js";
+import { pendingJdArtifact } from "./conversation-artifact-jd.js";
+import { ApprovalResultRecorder } from "./conversation-artifact-approval-result.js";
 import { ConversationStore } from "./conversation-store.js";
 import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import { parseExperienceImportResult } from "../../import/result-artifact.js";
 import { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
-import { extractInsufficientCreditsDetail } from "./insufficient-credits-detect.js";
 import { traceStopReason, traceToolMetadata } from "./agent-runtime-trace.js";
 import { shouldPublishResumeWorkspace } from "./resume-drafts/draft-publication.js";
 import { rendererSafeErrorMessage, rendererSafeEventText } from "./ipc-error-sanitizer.js";
@@ -17,6 +18,10 @@ import { tailoredResumeFallbackDecision } from
 import type { ExperienceMaterialCommitter } from
   "../../experience/material-ingestion-types.js";
 export class AgentRuntimeEvents {
+  private readonly jdCards = new Map<string, JdArtifactData>();
+  private readonly approvalResults = new ApprovalResultRecorder(
+    (conversationId, result) => this.store.addApprovalResult(conversationId, result));
+
   public constructor(
     private readonly target: WebContents,
     private readonly store: ConversationStore,
@@ -49,16 +54,6 @@ export class AgentRuntimeEvents {
           conversationId,
           traceStopReason(event.message, event.governorStopReason),
         );
-        // A gateway insufficient_credits rejection surfaces here as a folded
-        // error string; forward the structured balance breakdown so the
-        // renderer can open the purchase dialog.
-        const detail = extractInsufficientCreditsDetail(event.message);
-        if (detail && !this.target.isDestroyed()) {
-          this.target.send("agent:event", {
-            conversationId,
-            event: { type: "agent.insufficient-credits", detail },
-          });
-        }
       }
       if (event.type === "tool.started") {
         this.traces.recordToolStarted(conversationId, event.callId, event.name);
@@ -121,14 +116,16 @@ export class AgentRuntimeEvents {
           event: rendererSafeEventText(event as DesktopAgentEvent),
         });
       }
+      const result = await this.approvalResults.record(conversationId, event as DesktopAgentEvent);
+      if (result) this.emit(conversationId, { type: "approval.result", data: result });
     });
   }
-  public emitJdSaved(conversationId: string, approvalRequestId: string, jdId: string): void {
-    this.emit(conversationId, {
-      type: "jd.saved",
-      approvalRequestId,
-      jdId,
-    });
+  /** The job is saved already, so a refused write only costs its card after a relaunch. */
+  public async emitJdSaved(conversationId: string, approvalRequestId: string, jdId: string): Promise<void> {
+    this.emit(conversationId, { type: "jd.saved", approvalRequestId, jdId });
+    const card = this.jdCards.get(approvalRequestId);
+    this.jdCards.delete(approvalRequestId);
+    if (card) await this.store.addSavedJd(conversationId, { ...card, status: "saved", jdId }).catch(() => undefined);
   }
   public emitAssistantNotice(
     conversationId: string,
@@ -182,35 +179,11 @@ export class AgentRuntimeEvents {
     }
     });
   }
-  private emitJdProposal(
-    conversationId: string,
-    context: ConversationAgentContext,
-  ): void {
-    const proposal = context.jdProposalStore.getActive();
-    if (!proposal) return;
-    const approval = context.agent
-      .getPendingApprovals()
-      .find((item) => item.actionType === "jd.save");
-    if (!approval) return;
-    this.emit(conversationId, {
-      type: "jd.proposal.created",
-      data: {
-        proposalId: proposal.id,
-        approvalRequestId: approval.id,
-        title: proposal.title,
-        company: proposal.company,
-        targetRole: proposal.targetRole,
-        sourceKind: proposal.sourceKind,
-        sourceUrl: proposal.sourceUrl,
-        requirements: proposal.requirements.map((requirement) => ({
-          text: requirement.text,
-          category: requirement.category,
-          importance: requirement.importance,
-        })),
-        status: "pending",
-        createdAt: approval.createdAt,
-      },
-    });
+  private emitJdProposal(conversationId: string, context: ConversationAgentContext): void {
+    const data = pendingJdArtifact(context);
+    if (!data) return;
+    this.jdCards.set(data.approvalRequestId, data);
+    this.emit(conversationId, { type: "jd.proposal.created", data });
   }
 
   public showDraft(conversationId: string, artifactId: string): void {

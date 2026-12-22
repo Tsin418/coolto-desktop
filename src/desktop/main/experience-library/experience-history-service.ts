@@ -1,124 +1,72 @@
-import type {
-  ExperienceRevision,
-  ExperienceRevisionPage,
-  ExperienceRevisionReader,
-} from "../../../api/types.js";
+import type { ExperienceDetail, ExperienceRevision } from "../../../api/types.js";
 import type {
   ExperienceHistoryPage,
   ExperienceHistoryRequest,
 } from "../../../experience/maintenance-types.js";
-import type { LocalEntity } from "../sync/local-sync-types.js";
+import { stripMaterialMarkers } from "../../../experience/material-content.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { ExperienceRevisionArchive } from "./experience-revision-archive.js";
 import { toExperienceDetail } from "./experience-sync-mapping.js";
 
 const PAGE_SIZE = 10;
 
+/** The current text of an experience followed by its earlier ones, all from this computer. */
 export class ExperienceHistoryService {
-  readonly #loaded = new Map<string, ExperienceRevision>();
-  #loadedExperienceId: string | undefined;
-
-  public constructor(
+  private constructor(
     private readonly local: LocalSyncStore,
-    private readonly remote: ExperienceRevisionReader,
+    private readonly archive: ExperienceRevisionArchive,
   ) {}
 
-  public async list(
-    request: ExperienceHistoryRequest,
-  ): Promise<ExperienceHistoryPage> {
-    const entity = this.#requiredEntity(request.experienceId);
-    if (!request.cursor || this.#loadedExperienceId !== request.experienceId) {
-      this.#loaded.clear();
-      this.#loadedExperienceId = request.experienceId;
-    }
-    const pending = request.cursor ? null : pendingRevision(entity);
-    if (isUnsyncedCreate(entity)) {
-      return {
-        items: [], nextCursor: null, pendingRevision: pending, unavailable: false,
-      };
-    }
-    let page: ExperienceRevisionPage;
+  public static open(local: LocalSyncStore): ExperienceHistoryService {
+    const archive = new ExperienceRevisionArchive(local.revisions);
     try {
-      page = await this.remote.listExperienceRevisions(
-        request.experienceId,
-        request.cursor,
-        PAGE_SIZE,
-        AbortSignal.timeout(10_000),
-      );
-    } catch {
-      return {
-        items: [], nextCursor: request.cursor ?? null,
-        pendingRevision: pending, unavailable: true,
-      };
+      archive.prepare();
+    } catch (error: unknown) {
+      // Without the oldest versions the workspace is still usable; the next start tries again.
+      console.error("[experience-history] older versions could not be prepared", error);
     }
-    for (const revision of page.items) {
-      this.#loaded.set(revision.id, structuredClone(revision));
-    }
+    return new ExperienceHistoryService(local, archive);
+  }
+
+  public async list(request: ExperienceHistoryRequest): Promise<ExperienceHistoryPage> {
+    const all = this.#revisions(this.#experience(request.experienceId));
+    // A cursor is the last version shown. It is gone once newer edits pushed it over the limit.
+    const start = request.cursor ? all.findIndex((item) => item.id === request.cursor) + 1 : 0;
+    if (request.cursor && start === 0) return { items: [], nextCursor: null };
+    const items = all.slice(start, start + PAGE_SIZE);
     return {
-      ...page,
-      pendingRevision: pending && !page.items.some((item) => sameRevision(item, pending))
-        ? pending
-        : null,
-      unavailable: false,
+      items,
+      nextCursor: start + PAGE_SIZE < all.length ? items.at(-1)!.id : null,
     };
   }
 
-  public loadedRevision(
-    experienceId: string,
-    revisionId: string,
-  ): ExperienceRevision {
-    if (this.#loadedExperienceId !== experienceId) {
-      throw new Error("历史版本已失效，请重新打开版本记录");
-    }
-    const revision = this.#loaded.get(revisionId);
-    if (!revision || revision.experienceId !== experienceId) {
-      throw new Error("历史版本未加载或已经失效");
-    }
-    const current = toExperienceDetail(
-      this.#requiredEntity(experienceId),
-    ).currentRevision;
-    if (current && sameRevision(current, revision)) {
+  /** An earlier text to put back. Restoring is an ordinary edit that the user still confirms. */
+  public earlierRevision(experienceId: string, revisionId: string): ExperienceRevision {
+    const experience = this.#experience(experienceId);
+    const revision = this.#revisions(experience).find((item) => item.id === revisionId);
+    if (!revision) throw new Error("这个版本已不在这台电脑上，请重新打开版本记录");
+    if (reads(revision) === reads(experience.currentRevision)) {
       throw new Error("该版本正文已是当前内容");
     }
-    return structuredClone(revision);
+    return revision;
   }
 
-  #requiredEntity(experienceId: string): LocalEntity {
+  #revisions(experience: ExperienceDetail): ExperienceRevision[] {
+    const earlier = this.archive.list(experience.id, experience.currentRevisionId);
+    const all = experience.currentRevision ? [experience.currentRevision, ...earlier] : earlier;
+    // Linking a material writes a new version whose text reads the same.
+    return all.filter((item, index) => index === 0
+      || reads(item) !== reads(all[index - 1]));
+  }
+
+  #experience(experienceId: string): ExperienceDetail {
     const entity = this.local.getEntity("experience", experienceId);
-    if (!entity || entity.operation === "delete") {
-      throw new Error(`经历 ${experienceId} 不存在`);
-    }
-    return entity;
+    if (!entity || entity.operation === "delete") throw new Error("这条经历已不存在");
+    return toExperienceDetail(entity);
   }
 }
 
-export function pendingRevision(entity: LocalEntity): ExperienceRevision | null {
-  if (entity.syncStatus !== "pending") return null;
-  const local = toExperienceDetail(entity).currentRevision;
-  if (!local) return null;
-  const server = revisionFromPayload(entity.lastServerPayload);
-  if (server && sameRevision(local, server)) return null;
-  if (!server && entity.entityVersion > 0) return null;
-  return local;
-}
-
-function isUnsyncedCreate(entity: LocalEntity): boolean {
-  return entity.entityVersion === 0 && entity.lastServerOperation !== "upsert";
-}
-
-function revisionFromPayload(
-  payload: Record<string, unknown> | null | undefined,
-): ExperienceRevision | undefined {
-  if (!payload?.currentRevision) return undefined;
-  const baseline: LocalEntity = {
-    entityType: "experience", entityId: "baseline", entityVersion: 1,
-    localVersion: 1, syncStatus: "clean", operation: "upsert",
-    changedAt: "", payload,
-  };
-  return toExperienceDetail(baseline).currentRevision;
-}
-
-function sameRevision(a: ExperienceRevision, b: ExperienceRevision): boolean {
-  if (a.id === b.id) return true;
-  if (a.revisionHash && b.revisionHash) return a.revisionHash === b.revisionHash;
-  return a.content === b.content;
+/** The text as the user sees it. */
+function reads(revision: ExperienceRevision | null | undefined): string | undefined {
+  return revision ? stripMaterialMarkers(revision.content) : undefined;
 }

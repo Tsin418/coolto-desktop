@@ -74,6 +74,10 @@ export class ElectronAgentHarnessPersistence implements AgentHarnessStatePersist
     }
   }
 
+  public async setAside(): Promise<void> {
+    await renameAgentFile(this.#path, join(this.#directory, `state.unreadable-${Date.now()}.coolto`));
+  }
+
   public async clear(): Promise<void> {
     await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }

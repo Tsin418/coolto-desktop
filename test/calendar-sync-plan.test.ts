@@ -82,7 +82,7 @@ test("reschedule and cancel require full access after creation", () => {
 test("permission denial degrades without changing Tracker facts", () => {
   assert.deepEqual(plan("denied", null), {
     kind: "blocked", reason: "permission_denied",
-    message: "系统日历权限已拒绝，Tracker 记录不受影响",
+    message: "系统日历权限已拒绝，投递记录不受影响",
   });
   assert.equal(plan("unavailable", null).kind, "blocked");
 });

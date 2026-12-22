@@ -183,7 +183,8 @@ test("manual edits autosave without creating history until the edit is committed
       text: "基于已有访谈记录整理需求，并保留原始事实引用",
       createCheckpoint: false,
     });
-    assert.equal(autosaved.checkpoints.length, 0);
+    // Only the text as it was generated is kept; the autosave itself makes no version.
+    assert.deepEqual(autosaved.checkpoints.map((item) => item.label), ["生成的初稿"]);
     assert.equal(
       autosaved.structure.sections
         .flatMap((section) => section.items)
@@ -196,8 +197,8 @@ test("manual edits autosave without creating history until the edit is committed
       target: { type: "bullet", bulletId },
       text: "基于已有访谈记录整理需求，保留事实引用并支持后续复核。",
     });
-    assert.equal(committed.checkpoints.length, 1);
-    assert.equal(committed.checkpoints[0]?.reason, "manual_edit");
+    assert.equal(committed.checkpoints.length, 2);
+    assert.equal(committed.checkpoints[1]?.reason, "manual_edit");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

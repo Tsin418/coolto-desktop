@@ -1,63 +1,14 @@
 import type { ResumeDraftArtifactReference } from "../../../resume/draft/types.js";
+import type { ResumeContactField } from "../../../resume/contracts/profile-contact.js";
 import type { ExperienceImportResultArtifact } from "../../../import/result-artifact.js";
 import type { DesktopApprovalDecision } from "./approvals.js";
-import type { MatchReportArtifactData } from "./artifacts.js";
+import type { JdArtifactData, MatchReportArtifactData } from "./artifacts.js";
 
 export type ChatRole = "user" | "assistant";
 
 export interface DesktopUser {
   id: string;
   email: string;
-}
-
-export interface DesktopCreditTransaction {
-  amount: number;
-  transactionType: string;
-  createdAt: string;
-}
-
-export interface DesktopCreditSummary {
-  weeklyFreeCredits: number;
-  weeklyFreeExpiresAt?: string;
-  creditBalance: number;
-  creditExpiresAt?: string;
-  planType: string;
-  hasFreeTrial: boolean;
-  /** 管理员不限量用户（不扣费、不计费展示）。 */
-  unlimited: boolean;
-  recentTransactions: DesktopCreditTransaction[];
-}
-
-export interface CheckoutPlan {
-  planType: "WEEKLY" | "MONTHLY";
-  priceCny: number;
-  credits: number;
-  validDays: number;
-}
-
-export interface CheckoutResult {
-  checkoutId: string;
-  afdianUrl: string;
-}
-
-export type CheckoutVerifyStatus = "completed" | "pending" | "not_found";
-
-export interface CheckoutVerifyResult {
-  status: CheckoutVerifyStatus;
-  credits: number;
-}
-
-export interface CreditBalanceDetail {
-  total: number;
-  weeklyFree: number;
-  creditBalance: number;
-  estimated: number;
-}
-
-export interface EmailChallengeView {
-  challengeId: string;
-  expiresAt: string;
-  retryAfterSeconds: number;
 }
 
 export interface ChatMessage {
@@ -102,6 +53,22 @@ export interface ConversationRunTerminal {
   artifactId: string | null;
   canContinue: boolean;
   updatedAt: string;
+  /** The run ended with a card waiting for the user. The card itself lives only as long as the app runs. */
+  awaitingApproval?: true;
+  /** A resume could not be started: these contact fields of the profile are empty. */
+  missingContact?: ResumeContactField[];
+}
+
+/** What became of a card the user accepted. */
+export interface ApprovalResultArtifact {
+  requestId: string;
+  /** Title of the card. */
+  title: string;
+  outcome: "done" | "failed";
+  /** What was done, or why it was not. */
+  text: string;
+  createdAt: string;
+  anchorMessageId?: string;
 }
 
 export interface ConversationSummary {
@@ -120,6 +87,9 @@ export interface ConversationDetail extends ConversationSummary {
   resumeArtifacts: ResumeDraftArtifactReference[];
   experienceImportArtifacts: ExperienceImportResultArtifact[];
   matchReports?: MatchReportArtifactData[];
+  /** Jobs saved from this conversation; cards still waiting for the user are not stored. */
+  jdArtifacts?: JdArtifactData[];
+  approvalResults?: ApprovalResultArtifact[];
 }
 
 export interface DesktopAttachment {
@@ -159,6 +129,8 @@ export interface AgentPromptInput {
   text: string;
   resumeReference?: ResumeChatReference;
   jdReference?: JdChatReference;
+  /** Asks again about the last message, whose run failed, instead of adding another one. */
+  retry?: boolean;
   usageContext?: {
     operationType?: string;
     scenarioRunId?: string;

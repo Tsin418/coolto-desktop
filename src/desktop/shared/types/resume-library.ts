@@ -5,6 +5,8 @@ import type {
   RevisionDeliveryManifest,
 } from "../../../resume/export/types.js";
 import type { ResumeStructure } from "../../../resume/types.js";
+import type { ResumeShortfallCode } from
+  "../../../resume/workspace/below-standard-delivery.js";
 import type { ResumeWorkspaceStatus } from "../../../resume/workspace/types.js";
 import type {
   ResumeGenerationBlocker,
@@ -56,17 +58,23 @@ export interface ResumeDraftExportPdfInput {
   artifactId: string;
   expectedRevision: number;
   deliveryManifest?: RevisionDeliveryManifest;
+  /** The manifest's shortfalls, sent only after the user confirmed exactly these. */
+  confirmedShortfalls?: readonly ResumeShortfallCode[];
 }
 
 export interface ResumeDraftSaveInput {
   artifactId: string;
   expectedRevision: number;
   deliveryManifest?: RevisionDeliveryManifest;
+  /** The manifest's shortfalls, sent only after the user confirmed exactly these. */
+  confirmedShortfalls?: readonly ResumeShortfallCode[];
 }
 
 /** Renderer-facing export result: the host keeps the absolute path; only the file name crosses IPC. */
 export type ResumeDraftExportPdfResult =
   | Extract<ResumePdfExportResult, { status: "cancelled" }>
+  /** Nothing was written: the layout changed since the draft was measured, and it is measured anew. */
+  | { status: "remeasured" }
   | Omit<Extract<ResumePdfExportResult, { status: "exported" }>, "filePath">;
 
 export interface CloudResumePreview {
@@ -97,23 +105,9 @@ export interface ResumeDraftRestoreInput {
   checkpointId: string;
 }
 
-export interface LibraryRenameInput {
-  resumeId: string;
-  title: string;
-}
-
 export interface LibraryArchiveInput {
   resumeId: string;
   archive: boolean;
-}
-
-export interface LibraryDeleteDraftInput {
-  artifactId: string;
-}
-
-export interface LibraryRestoreCheckpointInput {
-  artifactId: string;
-  checkpointId: string;
 }
 
 export interface ApplicationUpdateRequest {

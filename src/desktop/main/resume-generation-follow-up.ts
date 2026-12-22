@@ -1,12 +1,21 @@
 import { resumeContentProgressKey } from "../../resume/workspace/agent-progress-key.js";
 import { resumeAgentNextAction } from "../../resume/workspace/agent-next-action.js";
+import {
+  automaticWritingUnfinished,
+  unfinishedWritingInstruction,
+} from "../../resume/workspace/automatic-writing-unfinished.js";
+import { closedForMessage } from "../../resume/workspace/fact-neutral-stall.js";
 import { resumeGenerationReadiness } from "../../resume/workspace/generation-readiness.js";
+import { USER_EDIT_HINT } from "../../resume/workspace/user-directed-edit.js";
 import type { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { OutputRepetitionReason } from
   "../../agent/output-repetition-guard.js";
 import type { TurnGovernorStopReason } from "../../agent/turn-governor.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
+
+/** A model that ignores the order twice will not follow it a third time. */
+const MAX_ANSWER_ORDERS = 2;
 
 export interface ResumeOutputRecoveryInput {
   reason: OutputRepetitionReason;
@@ -20,12 +29,14 @@ export function createResumeGenerationFollowUp(
   store: ResumeWorkspaceStore,
   currentUserMessageTimestamp: () => number | undefined = () => undefined,
   currentUserMessageText: () => string | undefined = () => undefined,
+  userChangeDone: () => boolean = () => false,
 ): (promptSequence: number, message: AgentMessage) =>
   string | { instruction: string; requireToolCall: boolean } | undefined {
   let lastQueuedKey: string | undefined;
+  let answerOrders: { key: string; count: number } | undefined;
   return (promptSequence, message) => {
     const workspace = store.latest();
-    if (!workspace) return undefined;
+    if (!workspace || userChangeDone()) return undefined;
     const action = resumeAgentNextAction(workspace);
     const noMoreMaterial = hasNoMoreResumeMaterialIntent(
       currentUserMessageText(),
@@ -36,6 +47,7 @@ export function createResumeGenerationFollowUp(
       action.mode === "await_augmented_confirmation"
     ) return undefined;
     const reopenStalledClosure = noMoreMaterial &&
+      !closedForMessage(workspace, currentUserMessageTimestamp()) &&
       workspace.materialRequest?.status === "declined" &&
       workspace.materialRequest.resolution === "best_effort_stalled";
     if (action.mode === "stop_insufficient_material" ||
@@ -61,7 +73,12 @@ export function createResumeGenerationFollowUp(
         request && userTimestamp &&
         Date.parse(request.requestedAt) <= userTimestamp,
       );
-      return noMoreMaterial || requestPredatesUser ? {
+      if (!noMoreMaterial && !requestPredatesUser) return undefined;
+      const key = `${promptSequence}:${resumeContentProgressKey(workspace)}`;
+      const count = answerOrders?.key === key ? answerOrders.count + 1 : 1;
+      if (count > MAX_ANSWER_ORDERS) return undefined;
+      answerOrders = { key, count };
+      return {
             instruction: [
               noMoreMaterial
                 ? "当前真实用户消息已明确没有更多材料，不能再次显示或改写材料问题。"
@@ -70,10 +87,11 @@ export function createResumeGenerationFollowUp(
               `candidateId=${workspace.candidateId}`,
               `expectedRevision=${workspace.revision}`,
               ...(action.requestId ? [`requestId=${action.requestId}`] : []),
+              ...(noMoreMaterial ? [] : [USER_EDIT_HINT]),
               "不得再次输出纯文本确认，也不得换一种说法追问。",
             ].join("\n"),
             requireToolCall: true,
-          } : undefined;
+          };
     }
     const key = `${promptSequence}:${resumeContentProgressKey(workspace)}`;
     if (key === lastQueuedKey) return undefined;
@@ -127,6 +145,9 @@ export function createResumeTurnGovernorRecovery(
         "先检查最近真实用户消息；若用户只是不需要补充、没有更多材料或要求按现有信息继续，第一项输出必须调用 confirm_no_resume_material 且不传场景问题，进入最终收尾。只有用户明确停止整份生成或接受未达标草稿时才调用 decline_resume_material。否则只显示以下一个权威问题：",
         action.question ?? materialStallQuestion(),
       ].join("\n");
+    }
+    if (action.mode !== "group_work_units" && automaticWritingUnfinished(workspace)) {
+      return [`运行保护原因=${reason}。`, ...unfinishedWritingInstruction(workspace, action.mode)].join("\n");
     }
     return [
       `运行保护原因=${reason}。现有自动写作已连续没有可靠进展，不要重试原工具。`,

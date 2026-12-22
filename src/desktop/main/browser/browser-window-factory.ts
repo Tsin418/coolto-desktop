@@ -7,6 +7,7 @@ import type {
   BrowserShellState,
   DesktopPlatform,
 } from "../../shared/types.js";
+import { hostText } from "../host-language.js";
 import { getBrowserSession } from "./browser-session.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import { BrowserTabManager } from "./browser-tab-manager.js";
@@ -41,7 +42,7 @@ export function createBrowserWindow(
     minHeight: 520,
     show: false,
     backgroundColor: deps.theme() === "dark" ? "#1b1b19" : "#fbfbfa",
-    title: "Coolto 浏览器",
+    title: hostText("Coolto 浏览器"),
     ...(isMac
       ? {
           titleBarStyle: "hiddenInset",

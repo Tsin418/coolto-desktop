@@ -4,7 +4,7 @@ import { sanitizeAgentMessagesForPersistence } from "../../agent/persistence-pol
 import { mergeExperienceImportResult, type ExperienceImportResultDetails } from "../../import/result-artifact.js";
 import type { MatchReportEntry } from "../../match/report-store.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
-import type { MessageAttachment } from "../shared/types.js";
+import type { JdArtifactData, MessageAttachment } from "../shared/types.js";
 import { mergeMessageAttachments } from "./conversation-attachments.js";
 import { replaceConversationMessages } from "./conversation-history.js";
 import {
@@ -64,6 +64,14 @@ export function applyExperienceImportResult(
   if (index >= 0) artifacts[index] = merged;
   else artifacts.push(merged);
   record.experienceImportArtifacts = artifacts;
+}
+
+export function applySavedJd(record: StoredConversation, artifact: JdArtifactData): void {
+  touch(record);
+  record.jdArtifacts = [
+    ...(record.jdArtifacts ?? []).filter(({ proposalId }) => proposalId !== artifact.proposalId),
+    structuredClone(artifact),
+  ];
 }
 
 export function applyMatchReports(

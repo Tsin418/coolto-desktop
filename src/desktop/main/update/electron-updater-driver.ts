@@ -5,6 +5,9 @@ import type { UpdateInfo as UpdaterUpdateInfo } from "electron-updater";
 import { onceQuitCancelled } from "../window-close-quit-signal.js";
 
 const { autoUpdater } = electronUpdater;
+// electron-updater adds a random id of this installation to every request, for staged
+// rollouts. Coolto has none, so nothing that identifies the user is sent.
+autoUpdater.requestHeaders = { "x-user-staging-id": "none" };
 
 import type {
   UpdateDriver,
@@ -24,6 +27,12 @@ export const electronUpdaterDriver: UpdateDriver = {
   set autoDownload(value: boolean) {
     autoUpdater.autoDownload = value;
   },
+  get autoInstallOnAppQuit() {
+    return autoUpdater.autoInstallOnAppQuit;
+  },
+  set autoInstallOnAppQuit(value: boolean) {
+    autoUpdater.autoInstallOnAppQuit = value;
+  },
   get forceDevUpdateConfig() {
     return autoUpdater.forceDevUpdateConfig;
   },
@@ -36,6 +45,9 @@ export const electronUpdaterDriver: UpdateDriver = {
   },
   checkForUpdates() {
     return autoUpdater.checkForUpdates();
+  },
+  downloadUpdate() {
+    return autoUpdater.downloadUpdate();
   },
   // electron-updater starts the installer and quits afterwards, but the installer
   // force-closes a running app within seconds: that would cut off an unsaved-draft

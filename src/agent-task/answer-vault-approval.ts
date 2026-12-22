@@ -18,7 +18,7 @@ export function createAnswerVaultApprovalDraft(
     actionType: ANSWER_VAULT_UPSERT_ACTION,
     scopeKey: `answer-vault:${canonicalHash(scope as unknown as JsonValue)}`,
     risk: "sensitive",
-    title: "保存到 Answer Vault",
+    title: "保存到常用回答",
     description: "仅在你接受后，将这条常用求职事实写入本机加密存储。",
     preview: {
       summary: [

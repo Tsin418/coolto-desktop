@@ -54,14 +54,7 @@ test("webmail read-only policy covers subdomains, aliases and trailing-dot hosts
   assert.equal(browserSitePolicyForOrigin("https://mail.qq.com.evil.example"), undefined);
 });
 
-test("webmail capture still needs an exact acceptance origin on a subdomain", () => {
-  const previous = process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS;
-  process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS = "https://mail.163.com";
-  try {
-    assert.equal(isBrowserSitePolicyAllowed("https://mail.163.com", "capture_browser_mail_event"), true);
-    assert.equal(isBrowserSitePolicyAllowed("https://x.mail.163.com", "capture_browser_mail_event"), false);
-  } finally {
-    if (previous === undefined) delete process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS;
-    else process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS = previous;
-  }
+test("webmail capture works on a subdomain of a known mail site only", () => {
+  assert.equal(isBrowserSitePolicyAllowed("https://x.mail.163.com", "capture_browser_mail_event"), true);
+  assert.equal(isBrowserSitePolicyAllowed("https://x.163.com", "capture_browser_mail_event"), false);
 });

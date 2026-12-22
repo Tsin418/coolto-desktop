@@ -32,8 +32,8 @@
   background: var(--surface);
 }
 
-.repository-asset-row.archived {
-  opacity: 0.62;
+.repository-asset-row.archived :is(strong, small, span) {
+  color: var(--muted-light);
 }
 
 .repository-asset-row > svg {

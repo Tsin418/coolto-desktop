@@ -40,6 +40,12 @@ export class ElectronCalendarLinkStore implements CalendarLinkRepository {
     return link ? structuredClone(link) : null;
   }
 
+  public async list(): Promise<CalendarLink[]> {
+    await this.#load();
+    await this.#writeChain;
+    return structuredClone([...this.#links.values()]);
+  }
+
   public async upsert(link: CalendarLink): Promise<void> {
     await this.#load();
     const value = normalizeLink(link);

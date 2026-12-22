@@ -167,9 +167,10 @@ const READ_SCOPES = new Set([
   "tracker.application.read", "mail.read", "answers.read", "task.lifecycle",
 ]);
 
+// `tracker.application.update` and `tracker.interview.update` are not here: the only tools that need
+// them open an approval card, and the write runs in the executor once the user has accepted it.
 const APPROVED_ACTION_SCOPES = new Set([
-  "browser.write", "browser.download", "browser.submit",
-  "tracker.application.create", "tracker.application.update", "tracker.interview.update",
+  "browser.write", "browser.download", "browser.submit", "tracker.application.create",
 ]);
 const RECONCILE_SCOPES = new Set([
   "application.loop.read", "tracker.application.read", "resume.read",

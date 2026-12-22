@@ -48,8 +48,8 @@
   background: var(--surface);
 }
 
-.experience-timeline-item.archived {
-  opacity: 0.64;
+.experience-timeline-item.archived :is(strong, span) {
+  color: var(--muted-light);
 }
 
 .experience-timeline-date {

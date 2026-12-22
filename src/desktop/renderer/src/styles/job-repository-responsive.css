@@ -72,8 +72,14 @@
     gap: 10px;
   }
 
+  /* Only the first line has to leave room for the window buttons. */
+  .repository-header {
+    padding-right: 14px;
+  }
+
   .repository-heading {
     flex: 1;
+    padding-right: var(--window-controls-width, 0px);
   }
 
   .repository-header-primary .repository-view-switcher {
@@ -86,8 +92,13 @@
     justify-content: center;
   }
 
+  .repository-toolbar-leading {
+    flex: 1;
+    gap: 8px;
+  }
+
   .repository-search {
-    flex: 1 1 220px;
+    flex: 1 1 200px;
     width: auto;
     max-width: none;
   }
@@ -109,3 +120,14 @@
   }
 }
 
+/* A low window, for example at 200% zoom: the title scrolls away with the content. */
+@media (max-height: 560px) {
+  .repository-detail {
+    overflow-y: auto;
+  }
+
+  .repository-detail-scroll {
+    flex: 0 0 auto;
+    overflow-y: visible;
+  }
+}

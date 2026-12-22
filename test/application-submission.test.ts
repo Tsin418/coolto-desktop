@@ -330,6 +330,39 @@ test("prepare tool creates a per-job approval before browser_submit", async () =
   assert.ok((await value.harness.submissions.getIntent(details.intent.id)).confirmedByUserAt);
 });
 
+test("the final card lists every value the Agent filled in, so each one can be checked", async () => {
+  const value = await setup(false);
+  const approvals = createActionApprovalManager({
+    experienceWriter: {} as never,
+    importProposalStore: new ExperienceImportProposalStore(),
+    applicationSubmissions: value.submissions,
+  });
+  const record = (label: string, valueAfter: string) => ({
+    fillId: label, label, elementType: "input" as const, valueBefore: "", valueAfter, writtenAt: "",
+  });
+  const input = {
+    jdId: "jd-1", resumeId: "resume-1", targetUrl: "https://jobs.example/apply", submitFillId: "submit-1",
+  };
+  const card = async (filled: ReturnType<typeof record>[]) => {
+    await createApplicationSubmissionTools(value.submissions, approvals, () => filled)[0]!
+      .execute("prepare", input);
+    return approvals.listPending().at(-1)!.preview;
+  };
+  const long = "很".repeat(400);
+  const some = await card([record("姓名", "陈晓岚"), record("", "是"), record("自我介绍", long)]);
+  assert.equal(some.items?.length, 1);
+  assert.equal(some.items![0]!.title, "Agent 填写的内容");
+  assert.deepEqual(some.items![0]!.fields!.slice(0, 2), [
+    { label: "姓名", value: "陈晓岚" }, { label: "未命名的字段", value: "是" },
+  ]);
+  assert.ok(some.items![0]!.fields![2]!.value.length < 210, "a long answer is shortened");
+  assert.match(some.warnings!.join(""), /只列出 Agent 填写的内容/u);
+
+  const none = await card([]);
+  assert.equal(none.items, undefined);
+  assert.match(none.warnings!.join(""), /没有 Agent 填写的记录/u, "an empty list is said, not hidden");
+});
+
 test("started SubmissionIntent reconciles to pending without a second site click", async () => {
   const value = await setup(false);
   const intent = await value.submissions.prepare({
@@ -489,6 +522,8 @@ async function setup(
   const createService = (conversationId = "conversation") =>
     new ApplicationSubmissionService(
       conversationId, harness, browser, jds, resumes, proposals, uploads,
+      // These cases are about the site where the host may click submit (the local test page).
+      { canSubmit: () => true },
     );
   const submissions = createService();
   return {

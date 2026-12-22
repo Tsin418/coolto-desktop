@@ -1,0 +1,16 @@
+import { ipcRenderer } from "electron";
+
+import type { JobAssetsDesktopApi } from "../shared/types/job-assets.js";
+
+export const jobAssetsPreloadApi: JobAssetsDesktopApi = {
+  get: () => ipcRenderer.invoke("job-assets:get"),
+  prepareJdCreate: (input) => ipcRenderer.invoke("job-assets:prepare-jd-create", input),
+  prepareJdUpdate: (input) => ipcRenderer.invoke("job-assets:prepare-jd-update", input),
+  prepareJdStatus: (input) => ipcRenderer.invoke("job-assets:prepare-jd-status", input),
+  prepareJdDelete: (jdId) => ipcRenderer.invoke("job-assets:prepare-jd-delete", jdId),
+  executeJdProposal: (id) => ipcRenderer.invoke("job-assets:execute-jd-proposal", id),
+  renameResume: (input) => ipcRenderer.invoke("job-assets:rename-resume", input),
+  copyResume: (input) => ipcRenderer.invoke("job-assets:copy-resume", input),
+  prepareResumeDelete: (target) => ipcRenderer.invoke("job-assets:prepare-resume-delete", target),
+  executeResumeDelete: (id) => ipcRenderer.invoke("job-assets:execute-resume-delete", id),
+};

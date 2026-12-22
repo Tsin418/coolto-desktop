@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import type { ChatMessage } from "@desktop/types";
 import {
+  ApprovalResults,
+  ChatRunError,
   ChatRunTerminal,
   ChatMessageView,
   EmptyState,
@@ -10,7 +12,6 @@ import {
   JdArtifactCard,
   JdDetailPanel,
   MarkdownContent,
-  MatchReportCard,
   MatchReportPanel,
   ResumeArtifactCard,
   ToolActivity,
@@ -22,7 +23,11 @@ import ResumePreviewOutlet from "./ResumePreviewOutlet.vue";
 import ChatPendingAction from "./ChatPendingAction.vue";
 import ChatComposerHost from "./ChatComposerHost.vue";
 import ChatHeaderHost from "./ChatHeaderHost.vue";
+import MatchReportCards from "./MatchReportCards.vue";
+import { rematch } from "./rematch";
+import { translateSentences } from "../i18n/host-sentences";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
+import { editSentMessage } from "../chat/edit-sent-message";
 import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
 const props = defineProps<{
   shell: AppShell;
@@ -47,16 +52,15 @@ const {
   draftCloudState,
   fillProgress,
   jdArtifacts,
-  matchReports,
   openExperienceImportResult,
   openJdPanel,
-  openMatchPanel,
   openPrimaryView,
   openResumeDraft,
   openTracker, importDeliveryResumeFile,
   pendingApproval,
   resolveApproval,
   resumeWorkspace,
+  retry,
   runError,
   running,
   scroller,
@@ -83,10 +87,20 @@ const showRunTerminal = computed(() => {
   return terminal.status !== "ready_for_approval" ||
     resumeWorkspace.activeDraft.value?.generationReady === true;
 });
+/** The last message got no answer: asking again sends that message, not another one. */
+const unanswered = computed(() => current.value?.messages.at(-1)?.role === "user");
+/** The last thing the user said, while the message box is theirs to use. */
+const editableId = computed(() => running.value || props.composerDisabled || props.composerGuided
+  ? undefined : current.value?.messages.filter((message) => message.role === "user").at(-1)?.id);
+const editMessage = (message: ChatMessage) => editSentMessage(message, {
+  restoreFile: conversationAttachment.restore, reference: props.shell.referenceOf(message) });
 const { elapsed: streamingElapsed } = useStreamingElapsed(props.shell.running);
 const GENERAL_RESUME_PROMPT = "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。";
-function continueLastRun(): void { void send("请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。"); }
-function restartLastRun(): void { void send("请重新开始刚才的任务，重新检查当前资料后执行；不要复用失败的中间状态。"); }
+function sendRequest(text: string): void { void send(translateSentences(text)); }
+function continueLastRun(): void { sendRequest("请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。"); }
+function restartLastRun(): void {
+  void (unanswered.value ? retry() : sendRequest("请重新开始刚才的任务，重新检查当前资料后执行；不要复用失败的中间状态。"));
+}
 </script>
 <template>
       <ChatHeaderHost :shell="shell" />
@@ -106,7 +120,7 @@ function restartLastRun(): void { void send("请重新开始刚才的任务，�
                 @import-resume="conversationAttachment.select" @save-delivery-resume="importDeliveryResumeFile"
               />
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
-                <ChatMessageView :message="message" />
+                <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />
                 <ResumeArtifactCard
                   v-for="artifact in current.resumeArtifacts.filter(
                     (item) => item.anchorMessageId === message.id,
@@ -124,14 +138,8 @@ function restartLastRun(): void { void send("请重新开始刚才的任务，�
                   :artifact="jdArtifact"
                   @open="openJdPanel"
                 />
-                <MatchReportCard
-                  v-for="report in matchReports.filter(
-                    (item) => item.anchorMessageId === message.id,
-                  )"
-                  :key="report.reportId"
-                  :report="report"
-                  @open="openMatchPanel"
-                />
+                <MatchReportCards :shell="shell" :message-id="message.id" />
+                <ApprovalResults :results="current.approvalResults?.filter((item) => item.anchorMessageId === message.id) ?? []" />
                 <ExperienceImportResultCard
                   v-for="artifact in current.experienceImportArtifacts.filter(
                     (item) => item.anchorMessageId === message.id,
@@ -139,7 +147,7 @@ function restartLastRun(): void { void send("请重新开始刚才的任务，�
                   :key="artifact.proposalId"
                   :artifact="artifact"
                   @open="openExperienceImportResult(current.id, $event)"
-                  @generate-general="send(GENERAL_RESUME_PROMPT)"
+                  @generate-general="sendRequest(GENERAL_RESUME_PROMPT)"
                 />
               </template>
               <ChatRunTerminal v-if="showRunTerminal" :terminal="current.lastRun!" @continue="continueLastRun" @restart="restartLastRun" @open-draft="openResumeDraft" />
@@ -172,14 +180,7 @@ function restartLastRun(): void { void send("请重新开始刚才的任务，�
                 :artifact="jdArtifact"
                 @open="openJdPanel"
               />
-              <MatchReportCard
-                v-for="report in matchReports.filter(
-                  (item) => !item.anchorMessageId,
-                )"
-                :key="report.reportId"
-                :report="report"
-                @open="openMatchPanel"
-              />
+              <MatchReportCards :shell="shell" />
               <ExperienceImportResultCard
                 v-for="artifact in current.experienceImportArtifacts.filter(
                   (item) => !item.anchorMessageId,
@@ -187,9 +188,9 @@ function restartLastRun(): void { void send("请重新开始刚才的任务，�
                 :key="artifact.proposalId"
                 :artifact="artifact"
                 @open="openExperienceImportResult(current.id, $event)"
-                @generate-general="send(GENERAL_RESUME_PROMPT)"
+                @generate-general="sendRequest(GENERAL_RESUME_PROMPT)"
               />
-              <p v-if="runError" class="run-error" data-testid="chat-run-error">{{ runError.split('\n').map((line) => $t(line)).join('\n') }}</p>
+              <ChatRunError v-if="runError" :message="runError" :can-retry="unanswered && !running" @retry="retry" />
               <ChatPendingAction
                 v-if="pendingApproval"
                 :request="pendingApproval"
@@ -231,8 +232,10 @@ function restartLastRun(): void { void send("请重新开始刚才的任务，�
         <MatchReportPanel
           v-else-if="artifactOpen && activeArtifactType === 'match' && activeMatchReport"
           :data="activeMatchReport"
+          :busy="running"
+          @rematch="rematch(shell, activeMatchReport)"
           @generate="send(
-            buildMatchReportResumeInstruction(activeMatchReport.jdTitle),
+            translateSentences(buildMatchReportResumeInstruction(activeMatchReport.jdTitle)),
             undefined,
             { action: 'generate', jdId: activeMatchReport.jdId, title: activeMatchReport.jdTitle },
           )"

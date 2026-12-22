@@ -249,7 +249,6 @@ async function submitMessage(session, message) {
 
 async function submitReferencedMessage(session, message, jdId) {
   const started = await evaluate(session, `(async () => {
-    await window.coolto.auth.syncNow();
     const assets = await window.coolto.jobAssets.get();
     const jd = assets.jds.find((item) => item.id === ${JSON.stringify(jdId)});
     const conversationId = (await window.coolto.conversations.list())[0]?.id;

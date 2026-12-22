@@ -1,9 +1,11 @@
-type ComposerDraftListener = (text: string) => void;
+/** `append` keeps what the user already typed. */
+interface ComposerDraftOptions { append?: boolean }
+type ComposerDraftListener = (text: string, options: ComposerDraftOptions) => void;
 
 const listeners = new Set<ComposerDraftListener>();
 
-export function publishComposerDraft(text: string): void {
-  listeners.forEach((listener) => listener(text));
+export function publishComposerDraft(text: string, options: ComposerDraftOptions = {}): void {
+  listeners.forEach((listener) => listener(text, options));
 }
 
 export function subscribeComposerDraft(

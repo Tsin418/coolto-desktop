@@ -1,0 +1,108 @@
+/**
+ * What the host says about a chosen file, a pasted link or a material, on a page or in a chat.
+ * A name stays inside “…” in the English text too, so that it is recognized as a name there.
+ */
+export const fileMessages: Record<string, string> = {
+  // Reading a file.
+  "“{name}”设有打开密码，无法读取。请另存一份不带密码的文件，再重新选择":
+    "“{name}” is protected by a password. Save a copy without a password and choose that one",
+  "“{name}”不是有效的 PDF，或文件已损坏": "“{name}” is not a valid PDF, or it is damaged",
+  "“{name}”不是有效的 DOCX，或文件已损坏": "“{name}” is not a valid DOCX, or it is damaged",
+  "“{name}”设有密码，或是旧版 Word 文件。请在 Word 中另存为不带密码的 .docx，再重新选择":
+    "“{name}” has a password or is an old Word file. Save it in Word as a .docx without a password and choose that one",
+  "无法识别文本文件编码": "The encoding of this text file is not recognized",
+  "未能从 {name} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话":
+    "“{name}” is a scan without text. Import it in the material library to recognize the text, then paste it here",
+  "未能从 {name} 提取文本": "No text was found in “{name}”",
+  "材料文本超过 {count} 字符，请拆分后上传": "The text is longer than {count} characters. Split the file and add the parts",
+  "PDF 页数超过 50 页上限": "The PDF has more than 50 pages",
+  "图片材料不能进入对话附件通道": "Images cannot be attached to a chat",
+  "未找到用户明确选择的附件：{name}": "The chosen file is no longer available: “{name}”",
+  "为了保护本地文件边界，不能选择符号链接或已失效的附件":
+    "Shortcuts (symbolic links) and files that no longer exist cannot be chosen",
+  "不支持的附件类型：{name}；仅支持 PDF、DOCX、TXT、MD、PNG、JPG":
+    "This file type is not supported: “{name}”. Use PDF, DOCX, TXT, MD, PNG or JPG",
+  "对话不能读取图片。可以把图片文件导入“材料库”识别文字，再粘贴到对话":
+    "The chat cannot read pictures. Import the picture file into the Material library to recognize its text, then paste that here",
+  "这份文件不在电脑上，请先保存再添加": "This file is not on this computer. Save it first, then add it",
+  "不支持的附件类型：{name}；仅支持 PDF、DOCX、TXT、MD":
+    "This file type is not supported: “{name}”. Use PDF, DOCX, TXT or MD",
+  "附件不是普通文件：{name}": "This is not a file: “{name}”",
+  "附件超过 {size}MB：{name}": "The file is larger than {size} MB: “{name}”",
+  "附件“{name}”已失效或被替换，请重新选择": "“{name}” was changed or removed. Choose it again",
+  "导入失败，请重试": "The import failed. Try again",
+  // Reading a link.
+  "链接重定向无效": "The link redirects to an invalid address",
+  "链接重定向过多": "The link redirects too often",
+  "网页没有足够的可读正文，可能需要登录或在浏览器中加载。请在内置浏览器打开，或直接粘贴正文":
+    "The page has too little readable text. It may need a sign-in or a browser. Open it in the built-in browser or paste the text",
+  "不能抓取内网或本机地址": "Addresses on this computer or in a private network cannot be read",
+  "找不到这个网站，请检查链接和网络": "This website was not found. Check the link and your network",
+  "网站没有返回这个页面（状态码 {status}）": "The website did not return this page (status {status})",
+  "只接受完整的 HTTPS 链接": "Enter a complete HTTPS link",
+  "链接只允许 HTTPS": "Only HTTPS links are allowed",
+  "链接不能包含用户名或密码": "The link must not contain a user name or password",
+  // The material library.
+  "Material {id} 不存在": "This material no longer exists: “{id}”",
+  "材料删除确认已取消或已使用": "The deletion was canceled or already done",
+  "材料数量超过单个导出包上限 {count} 份，无法生成可恢复的导出包":
+    "The library has more than {count} materials, too many for one backup file",
+  "材料仓库账号范围不一致": "The library holds materials of another workspace",
+  "材料 {id} 原始字节指纹不匹配": "The stored file of a material is damaged: “{id}”",
+  "材料备份文件无效": "This is not a valid material backup",
+  "材料 {id} 已存在但内容不一致": "A material in the backup exists here with other content: “{id}”",
+  "材料文件引用必须来自当前用户明确选择的文件": "Choose the file again",
+  "材料服务正在关闭，不能开始新操作": "The app is closing",
+  "材料账号不能为空": "The workspace is not ready. Restart the app",
+  "不支持的材料类型：{type}": "This file type is not supported: “{type}”",
+  "材料已删除，关系提案失效": "The material was deleted; nothing was linked",
+  "材料版本已变化，关系提案失效，请重新确认": "The material changed. Choose the experiences again",
+  "材料关系提案已存在": "This link is already being saved",
+  "材料关系提案执行状态无效": "The link could not be saved. Choose the experiences again",
+  "材料关系提案不存在或已经处理": "This link was already saved or canceled",
+  "材料关系提案正在恢复": "This link is being checked. Try again in a moment",
+  "材料关系已存在，请重新读取当前材料": "This link already exists",
+  "宿主准备回执无效": "The link could not be saved. Try again",
+  "系统安全存储不可用，无法打开材料仓库":
+    "Secure storage of the system is not available, so the material library cannot be opened",
+  "材料导入后无法读取本地视图": "The material was imported but cannot be shown. Refresh the list",
+  // Recognizing text.
+  "OCR 处理失败，请重试": "Text recognition failed. Try again",
+  "OCR 结果已过期，请重新读取当前材料": "The recognized text is out of date. Refresh the list",
+  "OCR 确认绑定已失效，请重新处理材料": "The recognized text no longer fits the file. Recognize it again",
+  "OCR worker 返回结果无效": "Text recognition returned no usable result",
+  "OCR 片段结果无效": "Text recognition returned no usable result",
+  "OCR 服务已关闭": "Text recognition has stopped",
+  "OCR 输入超过 20 MiB": "The file is too large for text recognition (20 MB)",
+  "材料没有待确认的 OCR 结果": "There is no recognized text to confirm",
+  "当前 OCR 不需要重复确认": "This text is already confirmed",
+  "OCR 已过期，请重新处理": "The recognized text has expired. Recognize it again",
+  "修正后的 OCR 文本超过 180000 字符上限": "The corrected text is longer than 180,000 characters",
+  "OCR 结果绑定不完整，请重新处理": "The recognized text is incomplete. Recognize it again",
+  "OCR 已取消": "Text recognition was canceled",
+  "材料已删除，OCR 结果已丢弃": "The material was deleted; the recognized text was dropped",
+  "OCR 尚未获得用户确认，不能建立经历关系": "Check and confirm the recognized text first",
+  "OCR 已过期，请重新处理后再建立经历关系": "The recognized text has expired. Recognize it again before linking",
+  "OCR 证据不足，不能建立经历关系": "The recognized text is too uncertain to link this material",
+  "OCR 页数超过 50 页上限": "The scan has more than 50 pages",
+  "OCR 像素超过上限": "The pages are too large for text recognition",
+  "OCR 语言资源无效: {name}": "A language file for text recognition is missing: “{name}”. Reinstall the app",
+  "OCR 文档已超过 600 秒时限": "Text recognition took longer than 10 minutes and was stopped",
+  "OCR 超过 600 秒文档时限": "Text recognition took longer than 10 minutes and was stopped",
+  "OCR 单页超过 120 秒时限": "One page took longer than 2 minutes and recognition was stopped",
+  "OCR 文本超过 180000 字符上限": "The recognized text is longer than 180,000 characters",
+  "OCR 片段超过上限": "The file has too much text for recognition",
+  "OCR 图片尺寸无法安全解析": "The size of this image cannot be read",
+  "OCR JPEG 尺寸无法安全解析": "The size of this image cannot be read",
+  "文字识别意外中断，请重试": "Text recognition was interrupted. Try again",
+  "识别这份文件需要的内存过多，已停止": "Text recognition needed too much memory and was stopped",
+  "OCR worker 已关闭": "Text recognition has stopped",
+  "OCR job 已经在处理中": "The text is already being recognized",
+  "写入 {count} 条经历": "Experiences to add: {count}",
+  "导入个人资料与 {count} 条经历": "Profile details, and experiences to add: {count}",
+  "这些经历已在经历仓库里": "These experiences are already in your library",
+  "没有新的经历要保存。要更新已有的经历，请在经历仓库里修改，或直接告诉我。":
+    "There is nothing new to save. To update an experience, edit it in the experience library or tell me here.",
+  "已跳过：经历仓库里已有“{title}”，类别、组织、角色和时间都相同":
+    "Skipped: “{title}” is already in your library with the same type, organization, role and dates",
+};

@@ -80,3 +80,16 @@ test("a resumable interruption is reported to waiters without a done event", asy
   item.emit("done", {}, "completed");
   assert.equal((await instance.waitFor("Offer", 500)).status, "completed");
 });
+
+test("only a finished download can be shown in its folder, and its path stays in the host", async (t) => {
+  const { start, instance } = await tracker(t);
+  const item = start("Offer.pdf");
+  const id = instance.snapshot()[0]!.id;
+  assert.equal(instance.savedPath(id), null);
+  item.emit("done", {}, "completed");
+  assert.equal(instance.savedPath(id), item.savePath);
+  assert.equal(JSON.stringify(instance.snapshot()).includes("coolto-download-names-"), false);
+  assert.equal(instance.savedPath("unknown"), null);
+  instance.dismiss(id);
+  assert.equal(instance.savedPath(id), null);
+});

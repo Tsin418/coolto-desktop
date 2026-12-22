@@ -2,13 +2,16 @@ import { onBeforeUnmount, ref } from "vue";
 
 import type {
   DesktopUser,
-  EmailChallengeView,
   PrivacyDeletionState,
   PrivacyGateState,
 } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
 import { desktopErrorMessage } from "./desktop-error-message";
 import { translate } from "../i18n/locale";
+import type { StartupProblem } from "../app/startup-problem-text";
+
+/** After this, a start that has not finished says so. */
+const SLOW_START_MS = 20_000;
 
 export function useChatAuth(
   onAuthenticated: () => Promise<void>,
@@ -21,7 +24,8 @@ export function useChatAuth(
   const deletionState = ref<PrivacyDeletionState>();
   const loginBusy = ref(false);
   const loginError = ref<string>();
-  const emailChallenge = ref<EmailChallengeView>();
+  /** Set while the saved data is not open; the page then offers ways out instead of empty lists. */
+  const startupProblem = ref<StartupProblem>();
   const unsubscribeDeletion = desktopApi.privacy.onDeletionStateChange((state) => {
     deletionState.value = state;
     if (state.status !== "idle" && state.status !== "awaiting_control_ack" && user.value) {
@@ -58,18 +62,39 @@ export function useChatAuth(
   }
 
   async function restore(): Promise<void> {
+    booting.value = true;
+    const slow = setTimeout(() => { startupProblem.value ??= "slow"; }, SLOW_START_MS);
     try {
       user.value = await desktopApi.auth.getCurrentUser();
       await refreshPrivacy();
       await refreshDeletion();
-      if (user.value && !deletionActive() && privacyAccepted()) {
-        await onAuthenticated();
-      }
-    } catch (error: unknown) {
-      loginError.value = translate(desktopErrorMessage(error));
+      startupProblem.value = await enterWorkspace();
+    } catch {
+      startupProblem.value = await workspaceProblem() ?? "unknown";
     } finally {
+      clearTimeout(slow);
+      if (startupProblem.value) leaveWorkspace();
       booting.value = false;
     }
+  }
+
+  /** Opens the workspace once consent allows it; returns why it did not open. */
+  async function enterWorkspace(): Promise<StartupProblem | undefined> {
+    if (!user.value || deletionActive() || !privacyAccepted()) return undefined;
+    const problem = await workspaceProblem();
+    if (problem) return problem;
+    // Empty lists would look as if everything was gone.
+    return onAuthenticated().then(() => undefined, () => "unknown" as const);
+  }
+
+  async function workspaceProblem(): Promise<StartupProblem | undefined> {
+    const { problem } = await desktopApi.data.recovery.check().catch(() => ({ problem: "unknown" as const }));
+    return problem ?? undefined;
+  }
+
+  function leaveWorkspace(): void {
+    user.value = undefined;
+    onLogout();
   }
 
   async function acceptPrivacy(): Promise<void> {
@@ -77,10 +102,13 @@ export function useChatAuth(
     loginError.value = undefined;
     try {
       privacyState.value = await desktopApi.privacy.accept();
-      if (user.value && privacyAccepted() && !deletionActive()) await onAuthenticated();
+      startupProblem.value = await enterWorkspace();
     } catch (error: unknown) {
+      // Accepting also opens the data for the first time.
       loginError.value = translate(desktopErrorMessage(error));
+      startupProblem.value = await workspaceProblem();
     } finally {
+      if (startupProblem.value) leaveWorkspace();
       loginBusy.value = false;
     }
   }
@@ -97,34 +125,6 @@ export function useChatAuth(
     }
   }
 
-  async function requestEmailCode(email: string): Promise<void> {
-    loginBusy.value = true;
-    loginError.value = undefined;
-    try {
-      emailChallenge.value = await desktopApi.auth.requestEmailCode(email);
-    } catch (error: unknown) {
-      loginError.value = translate(desktopErrorMessage(error));
-    } finally {
-      loginBusy.value = false;
-    }
-  }
-
-  async function verifyEmailCode(
-    email: string,
-    challengeId: string,
-    code: string,
-  ): Promise<void> {
-    const authenticated = await runLogin(() =>
-      desktopApi.auth.verifyEmailCode(email, challengeId, code),
-    );
-    if (authenticated) emailChallenge.value = undefined;
-  }
-
-  function resetEmailChallenge(): void {
-    emailChallenge.value = undefined;
-    loginError.value = undefined;
-  }
-
   async function logout(): Promise<void> {
     await cancelRunning();
     await desktopApi.auth.logout();
@@ -135,42 +135,19 @@ export function useChatAuth(
     await refreshPrivacy().catch(() => undefined);
   }
 
-  async function runLogin(
-    authenticate: () => Promise<DesktopUser>,
-  ): Promise<boolean> {
-    loginBusy.value = true;
-    loginError.value = undefined;
-    try {
-      user.value = await authenticate();
-      localStorage.setItem("coolto-visited", "1");
-      await refreshPrivacy();
-      await refreshDeletion();
-      if (!deletionActive() && privacyAccepted()) await onAuthenticated();
-      return true;
-    } catch (error: unknown) {
-      loginError.value = translate(desktopErrorMessage(error));
-      return false;
-    } finally {
-      loginBusy.value = false;
-    }
-  }
-
   return {
     acceptPrivacy,
     booting,
     declinePrivacy,
     deletionState,
-    emailChallenge,
     loginBusy,
     loginError,
     logout,
     privacyState,
     refreshDeletion,
     refreshPrivacy,
-    requestEmailCode,
-    resetEmailChallenge,
     restore,
+    startupProblem,
     user,
-    verifyEmailCode,
   };
 }

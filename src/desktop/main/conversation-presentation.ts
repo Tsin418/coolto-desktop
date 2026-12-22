@@ -118,7 +118,7 @@ export function presentConversationContent(
 }
 
 const TRAILING_HOST_BLOCK =
-  /<(resume_reference|jd_reference|attachment_notice)>[\s\S]*?<\/\1>\s*$/u;
+  /<(resume_reference|jd_reference|attachment_notice|outdated_match_reports|confirmed_preferences)>[\s\S]*?<\/\1>\s*$/u;
 
 /** One message can carry several blocks (reference, then attachments). */
 function withoutHostBlocks(value: string): string {

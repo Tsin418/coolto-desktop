@@ -1,7 +1,8 @@
 import type { ApprovalDecision } from "../../approvals/types.js";
 import type { ConversationDetail } from "../shared/types.js";
-import { buildBrowserWriteAccessContinuationPrompt, prepareBrowserWriteAccessContinuation } from "./browser-write-access-continuation.js";
+import { buildBrowserWriteAccessContinuationPrompt, prepareBrowserWriteAccessContinuation, prepareResumeUploadContinuation } from "./browser-write-access-continuation.js";
 import { announceResumeGenerationStart, buildJdContinuationPrompt, prepareJdContinuation } from "./jd-continuation.js";
+import { compactDuringAgentRun } from "./agent-runtime-compaction.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
 import { keepSentMessage, textMessage } from "./agent-prompt-message.js";
 import { runContinuationPrompt } from "./agent-runtime-prompt.js";
@@ -28,6 +29,7 @@ export async function resolveAgentApproval(options: {
   /** This resolution's Stop token, opened when the IPC call arrived. */
   stop: AbortSignal;
   persistence: AgentRunPersistence;
+  compactionThreshold: () => Promise<number | undefined>;
 }): Promise<ConversationDetail> {
   const context = await options.getContext(options.conversationId);
   await options.runGate.beginAfterCurrent(options.conversationId);
@@ -35,6 +37,7 @@ export async function resolveAgentApproval(options: {
   const isCancelRequested = () => options.stop.aborted;
   const unbindStop = context.agent.bindRunSignal(options.stop);
   const unsubscribePersist = persistEveryTurn(options.conversationId, context, options.persistence);
+  const unbindCompaction = compactDuringAgentRun(context, options.compactionThreshold);
   const saveTranscript = (cancelled: boolean) => options.persistence.enqueue(() =>
     options.conversations.saveMessages(options.conversationId, context.agent.getMessages(),
       undefined, undefined, undefined, createRunTerminalForContext(context, cancelled)));
@@ -46,6 +49,9 @@ export async function resolveAgentApproval(options: {
       context.agent, options.requestId, options.decision,
     );
     const writeAccessContinuation = prepareBrowserWriteAccessContinuation(
+      context.agent, options.requestId, options.decision,
+    );
+    const resumeUploadContinuation = prepareResumeUploadContinuation(
       context.agent, options.requestId, options.decision,
     );
     const resumeStrategyChoice = pendingResumeStrategyChoice(
@@ -71,20 +77,26 @@ export async function resolveAgentApproval(options: {
       agent: context.agent,
       syncWorkspace: () => options.events.syncLatestWorkspace(options.conversationId, context),
     });
+    // A task is woken by the card itself (bindApprovalTaskWake): prompting the chat too would do the work twice.
+    const forTask = approval?.taskId !== undefined;
     const savedJd = jdContinuation?.getSavedJd();
     if (savedJd && !isCancelRequested()) {
-      options.events.emitJdSaved(options.conversationId, options.requestId, savedJd.jdId);
+      await options.events.emitJdSaved(options.conversationId, options.requestId, savedJd.jdId);
       if (savedJd.resumeRequested) {
         announceResumeGenerationStart(context.agent, options.events, options.conversationId);
       }
-      await runContinuationPrompt(() => context.agent.prompt(buildJdContinuationPrompt(savedJd)));
+      if (!forTask) await runContinuationPrompt(() => context.agent.prompt(buildJdContinuationPrompt(savedJd)));
     }
     const grantedReason = writeAccessContinuation?.getGrantedReason();
-    if (grantedReason && !isCancelRequested()) {
+    if (grantedReason && !forTask && !isCancelRequested()) {
       await context.advanceTaskStage?.("approved_action", "user_approved_browser_access");
       await runContinuationPrompt(() => context.agent.prompt(
         buildBrowserWriteAccessContinuationPrompt(grantedReason),
       ));
+    }
+    const uploadPrompt = resumeUploadContinuation?.getPrompt();
+    if (uploadPrompt && !forTask && !isCancelRequested()) {
+      await runContinuationPrompt(() => context.agent.prompt(uploadPrompt));
     }
     await continueAfterResumeStrategyChoice({
       choice: resumeStrategyChoice,
@@ -113,6 +125,7 @@ export async function resolveAgentApproval(options: {
     throw error;
   } finally {
     unsubscribePersist();
+    unbindCompaction();
     unbindStop();
     if (failed) await options.persistence.snapshot(options.conversationId, context).catch(() => {});
     delete context.sentMessage;

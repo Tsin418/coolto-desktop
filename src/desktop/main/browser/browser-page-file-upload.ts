@@ -1,41 +1,43 @@
 import type { WebContents } from "electron";
 
-import type { FileUploadOutcome } from "../../../browser/types.js";
-import { probeFileInput, setFileInputFiles } from "./browser-file-uploader.js";
+import type { BrowserFieldWriteRecord, FileUploadOutcome } from "../../../browser/types.js";
+import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { FIELD_LABEL_SCRIPT } from "./browser-field-label-script.js";
+import { uploadFileInput } from "./browser-file-uploader.js";
+import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
+import { runPageScript } from "./browser-page-script.js";
 
-export async function uploadPageFile(
-  contents: WebContents,
-  fillId: string,
-  picker: {
-    pick(options: { accept: string; multiple: boolean }): Promise<string[]>;
-  },
-  touch: () => void,
-  registeredPaths?: readonly string[],
-): Promise<FileUploadOutcome> {
-  const probe = await probeFileInput(contents, fillId);
-  if (!probe.ok) throw new Error(uploadReason(probe.reason));
-  const paths = registeredPaths?.length ? [...registeredPaths] : await picker.pick({
-    accept: probe.accept, multiple: probe.multiple,
-  });
-  if (paths.length === 0) return { cancelled: true };
-  const result = await setFileInputFiles(contents, fillId, paths);
-  touch();
-  return {
-    cancelled: false,
-    filenames: paths.map((path) => path.split(/[\\/]/u).pop() ?? path),
-    fileCount: result.fileCount,
-  };
+const FALLBACK_LABEL = "文件附件";
+
+/** What the page calls a file field; its input is usually hidden behind a styled button. */
+export async function readFileFieldLabel(contents: WebContents, fillId: string): Promise<string> {
+  const label = await runPageScript<unknown>(contents, buildFileLabelScript(fillId)).catch(() => "");
+  return typeof label === "string" && label ? label.slice(0, 200) : FALLBACK_LABEL;
 }
 
-function uploadReason(reason: string | undefined): string {
-  if (reason === "element_not_found") {
-    return "目标元素不存在（element_not_found）";
-  }
-  if (reason === "not_file_input") {
-    return "目标不是原生 <input type=file>，无法上传；请提示用户手动上传附件";
-  }
-  if (reason === "element_disabled") {
-    return "目标文件输入框已禁用（element_disabled）";
-  }
-  return reason ?? "文件上传失败";
+/** Uploads and reports the change like any other filled field, so the review shows the file. */
+export async function uploadPageFile(
+  target: { webContents: WebContents; origin: string | null },
+  fillId: string,
+  picker: { pick(options: { accept: string; multiple: boolean }): Promise<string[]> },
+  registeredPaths?: readonly string[],
+): Promise<{ outcome: FileUploadOutcome; record?: BrowserFieldWriteMeta }> {
+  const label = await readFileFieldLabel(target.webContents, fillId);
+  const outcome = await uploadFileInput(
+    target.webContents, fillId, target.origin, picker, registeredPaths,
+  );
+  if (outcome.cancelled) return { outcome };
+  const elementType: BrowserFieldWriteRecord["elementType"] = "input";
+  return { outcome, record: {
+    elementType, label, valueBefore: "", valueAfter: outcome.filenames.join("、"),
+  } };
+}
+
+function buildFileLabelScript(fillId: string): string {
+  return `(() => {
+  ${ELEMENT_HELPERS_SCRIPT}
+  ${FIELD_LABEL_SCRIPT}
+  const el = findEl(${JSON.stringify(fillId)});
+  return el ? fieldLabel(el) || labelText(el.getAttribute('name')) : '';
+})();`;
 }

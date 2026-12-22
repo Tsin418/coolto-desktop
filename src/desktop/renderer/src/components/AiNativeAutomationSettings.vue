@@ -24,8 +24,8 @@ async function show(kind: "strategy" | "risk"): Promise<void> {
 
 <template>
   <section class="settings-section">
-    <div class="settings-section-title icon-label"><Radar :size="15" :stroke-width="1.8" aria-hidden="true" /><h3>{{ $t('AI Native 自动化') }}</h3></div>
-    <p class="settings-section-desc">{{ $t('让 Agent 定期复盘投递策略，或监控求职邮件中的截止日期与风险。建议和提醒均保留确认边界。') }}</p>
+    <div class="settings-section-title icon-label"><Radar :size="15" :stroke-width="1.8" aria-hidden="true" /><h3>{{ $t('自动化任务') }}</h3></div>
+    <p class="settings-section-desc">{{ $t('建议和提醒都要你确认后才会生效。任务只在 App 打开时运行。') }}</p>
     <div class="settings-section-actions">
       <button class="secondary-button" type="button" @click="show('strategy')">{{ $t('策略复盘') }}</button>
       <button class="secondary-button" type="button" @click="show('risk')">{{ $t('风险与截止监控') }}</button>

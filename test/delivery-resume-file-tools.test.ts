@@ -4,13 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import type { BrowserPageOperator } from "../src/browser/types.js";
 import type {
   DeliveryResumeFile,
   DeliveryResumeFileStore,
 } from "../src/delivery-resume-files/types.js";
-import { createDeliveryResumeFileTools } from
-  "../src/tools/delivery-resume-file-tools.js";
 import { requireToolCapability } from "../src/tools/tool-capabilities.js";
 import { createToolRegistry } from "../src/tools/registry.js";
 import { createLocalFileTools } from "../src/tools/local-file-tools.js";
@@ -47,25 +44,6 @@ test("delivery file tools select any user file without resume-writing tools", as
   const result = await tools[2]!.execute("select", { fileId: file.id });
   assert.deepEqual(selected, [file.id]);
   assert.match(result.content[0]?.type === "text" ? result.content[0].text : "", /任意岗位/u);
-});
-
-test("browser delivery upload resolves a host path without exposing it", async () => {
-  let paths: readonly string[] | undefined;
-  const source = fakeSource([]);
-  const browser = {
-    checkWriteAccess: () => ({ ok: true as const }),
-    uploadFile: async (_fillId: string, registered?: readonly string[]) => {
-      paths = registered;
-      return { cancelled: false as const, filenames: ["resume.pdf"], fileCount: 1 };
-    },
-  } as BrowserPageOperator;
-  const tool = createDeliveryResumeFileTools(source, browser)
-    .find((item) => item.name === "browser_upload_delivery_resume")!;
-  const result = await tool.execute("upload", { fileId: file.id, fillId: "file-1" });
-
-  assert.deepEqual(paths, ["/host-only/staged-resume.pdf"]);
-  assert.doesNotMatch(JSON.stringify(result), /host-only/u);
-  assert.equal((result.details as { sha256: string }).sha256, file.sha256);
 });
 
 test("a newly attached file can be saved unchanged as a delivery resume", async () => {

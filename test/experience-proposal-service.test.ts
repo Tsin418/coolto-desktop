@@ -16,6 +16,7 @@ import type {
 } from "../src/desktop/main/sync/local-sync-types.js";
 
 class FakeLocalSyncStore {
+  readonly revisions = { add: () => undefined, remove: () => undefined };
   entity: LocalEntity = {
     entityType: "experience",
     entityId: "exp-1",

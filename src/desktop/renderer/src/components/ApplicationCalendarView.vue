@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types";
+import { localeCode } from "../i18n/locale";
 import { applicationStage } from "../tracker/application-board";
 import {
   buildApplicationCalendar,
@@ -16,8 +17,12 @@ import { STATUS_LABELS } from "../tracker/application-labels";
 const props = defineProps<{ applications: ApplicationRecord[]; interviews: InterviewRound[]; reminders: Reminder[] }>();
 defineEmits<{ open: [application: ApplicationRecord] }>();
 
-const shownInterviews = computed(() => calendarChildren(props.applications, props.interviews));
-const shownReminders = computed(() => calendarChildren(props.applications, props.reminders));
+/** An interview without a time is not drawn; it only must not upset the order. */
+const NO_TIME = "1970-01-01T00:00:00.000Z";
+const shownInterviews = computed(() => calendarChildren(props.applications, props.interviews)
+  .sort((left, right) => Date.parse(left.scheduledAt ?? NO_TIME) - Date.parse(right.scheduledAt ?? NO_TIME)));
+const shownReminders = computed(() => calendarChildren(props.applications, props.reminders)
+  .sort((left, right) => Date.parse(left.remindAt) - Date.parse(right.remindAt)));
 const anchor = ref(initialCalendarAnchor(props.applications, new Date(), [
   ...shownInterviews.value.map((item) => item.scheduledAt),
   ...shownReminders.value.map((item) => item.remindAt),
@@ -40,6 +45,14 @@ function dateKey(value: string): string {
 function application(id: string): ApplicationRecord | undefined {
   return props.applications.find((item) => item.id === id);
 }
+/** Company and role: two interviews on one day are often the same round. */
+function subject(applicationId: string): string[] {
+  const found = application(applicationId);
+  return found ? [found.companyName, found.roleName] : [];
+}
+function timeOf(value: string): string {
+  return new Date(value).toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
+}
 </script>
 
 <template>
@@ -50,11 +63,11 @@ function application(id: string): ApplicationRecord | undefined {
         <span>{{ $t('投递、面试与单次提醒') }}</span>
       </div>
       <nav :aria-label="$t('切换月份')">
-        <button type="button" :aria-label="$t('上个月')" @click="shift(-1)">
+        <button type="button" :aria-label="$t('上个月')" :title="$t('上个月')" @click="shift(-1)">
           <ChevronLeft :size="15" aria-hidden="true" />
         </button>
         <button type="button" @click="today">{{ $t('今天') }}</button>
-        <button type="button" :aria-label="$t('下个月')" @click="shift(1)">
+        <button type="button" :aria-label="$t('下个月')" :title="$t('下个月')" @click="shift(1)">
           <ChevronRight :size="15" aria-hidden="true" />
         </button>
       </nav>
@@ -89,15 +102,17 @@ function application(id: string): ApplicationRecord | undefined {
             :key="item.id"
             type="button"
             class="calendar-child-event interview"
+            :title="[...subject(item.applicationId), $tf('第 {round} 轮面试', { round: item.roundNumber }), timeOf(item.scheduledAt!)].join(' · ')"
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
-          ><i aria-hidden="true" /><span>{{ $tf('第 {round} 轮面试', { round: item.roundNumber }) }}</span><small>{{ new Date(item.scheduledAt!).toLocaleTimeString($locale(), { hour: '2-digit', minute: '2-digit' }) }}</small></button>
+          ><i aria-hidden="true" /><span>{{ subject(item.applicationId)[0] }} · {{ $tf('第 {round} 轮面试', { round: item.roundNumber }) }}</span><small>{{ timeOf(item.scheduledAt!) }}</small></button>
           <button
             v-for="item in shownReminders.filter(value => dateKey(value.remindAt) === day.dateKey)"
             :key="item.id"
             type="button"
             class="calendar-child-event reminder"
+            :title="[item.title, ...subject(item.applicationId), timeOf(item.remindAt)].join(' · ')"
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
-          ><i aria-hidden="true" /><span>{{ item.title }}</span><small>{{ new Date(item.remindAt).toLocaleTimeString($locale(), { hour: '2-digit', minute: '2-digit' }) }}</small></button>
+          ><i aria-hidden="true" /><span>{{ item.title }}</span><small>{{ timeOf(item.remindAt) }}</small></button>
         </div>
       </section>
     </div>

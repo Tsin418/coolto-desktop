@@ -7,6 +7,7 @@ export type LocalDiagnosticAction =
   | "resume_generation"
   | "resume_export"
   | "data_export"
+  | "data_restore"
   | "data_clear"
   | "managed_task";
 

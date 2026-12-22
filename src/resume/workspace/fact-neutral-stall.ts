@@ -2,6 +2,16 @@ import { createResumeMaterialRequest } from "./material-request.js";
 import type { ResumeMaterialRequestKind } from "./material-request-types.js";
 import type { ResumeWorkspace } from "./types.js";
 
+/** Another pass over the same facts cannot give more: one user message starts it only once. */
+export function closedForMessage(
+  workspace: ResumeWorkspace,
+  userMessageTimestamp: number | undefined,
+): boolean {
+  return userMessageTimestamp !== undefined &&
+    workspace.materialRequest?.resolution === "best_effort_stalled" &&
+    workspace.factNeutralAuthorization?.confirmedMessageTimestamp === userMessageTimestamp;
+}
+
 /** Ends an authorized neutral closure without re-asking the user for facts. */
 export function stopFactNeutralClosure(input: {
   workspace: ResumeWorkspace;

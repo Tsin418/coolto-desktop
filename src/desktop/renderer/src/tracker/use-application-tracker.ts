@@ -15,11 +15,13 @@ import { ipcErrorText } from "../app/ipc-error-text";
 
 export function useApplicationTracker() {
   const applications = ref<ApplicationRecord[]>([]);
-  const references = ref<ApplicationReferenceOptions>({ jds: [], resumes: [] });
+  const references = ref<ApplicationReferenceOptions>({ jds: [], resumes: [], files: [] });
   const selected = ref<ApplicationRecord>();
   const loading = ref(false);
   const busy = ref(false);
   const error = ref<string>();
+  /** Counts this window's own changes, so that an older read cannot undo one. */
+  let changes = 0;
 
   async function load(): Promise<void> {
     loading.value = true;
@@ -40,6 +42,29 @@ export function useApplicationTracker() {
       error.value = ipcErrorText(cause, "加载投递追踪失败");
     } finally {
       loading.value = false;
+    }
+  }
+
+  /** Something else wrote: shows it without a spinner and without dropping a message. */
+  async function refresh(): Promise<void> {
+    if (loading.value || busy.value) return;
+    const before = changes;
+    try {
+      const items = await listAllApplications();
+      if (before !== changes || busy.value) return;
+      applications.value = items;
+      if (selected.value) {
+        selected.value = items.find((item) => item.id === selected.value?.id);
+      }
+    } catch { /* the next reload or the refresh button tries again */ }
+  }
+
+  /** A job or a file was added while a form is open; the form itself is left alone. */
+  async function loadReferences(): Promise<void> {
+    try {
+      references.value = await desktopApi.applications.references();
+    } catch (cause: unknown) {
+      error.value = ipcErrorText(cause, "加载投递追踪失败");
     }
   }
 
@@ -99,11 +124,12 @@ export function useApplicationTracker() {
     application: ApplicationRecord,
     toStatus: ApplicationStatus,
     reason: string | null,
+    correction = false,
   ): Promise<void> {
     const proposal = await run(
       () => desktopApi.applications.prepareTransition({
         applicationId: application.id,
-        transition: { toStatus, reason },
+        transition: { toStatus, reason, ...(correction ? { correction: true } : {}) },
       }),
       "检查状态迁移失败",
     );
@@ -118,6 +144,7 @@ export function useApplicationTracker() {
     await run(async () => {
       const result = await desktopApi.applications.executeProposal(proposal.id);
       if (isApplicationRecord(result)) throw new Error("确认内容不是删除结果");
+      changes += 1;
       applications.value = applications.value.filter((item) => item.id !== application.id);
       if (selected.value?.id === application.id) selected.value = undefined;
     }, "删除投递记录失败");
@@ -139,6 +166,7 @@ export function useApplicationTracker() {
   }
 
   function adopt(updated: ApplicationRecord): void {
+    changes += 1;
     const index = applications.value.findIndex((item) => item.id === updated.id);
     if (index >= 0) applications.value[index] = updated;
     else applications.value.unshift(updated);
@@ -166,6 +194,8 @@ export function useApplicationTracker() {
     busy,
     error,
     load,
+    loadReferences,
+    refresh,
     create,
     prepareCreate,
     prepareUpdate,

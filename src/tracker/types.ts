@@ -20,6 +20,8 @@ export interface ApplicationRecord {
   id: string;
   jdId: string | null;
   resumeId: string | null;
+  /** An uploaded original resume file sent instead of a library Resume; never set together with resumeId. */
+  resumeFileId?: string | null;
   companyName: string;
   roleName: string;
   jdTitleSnapshot: string | null;
@@ -46,6 +48,7 @@ export interface ApplicationRecord {
 export interface ApplicationCreateInput {
   jdId?: string | null;
   resumeId?: string | null;
+  resumeFileId?: string | null;
   companyName: string;
   roleName: string;
   jdTitleSnapshot?: string | null;
@@ -66,6 +69,8 @@ export interface ApplicationCreateInput {
 export interface ApplicationUpdateInput {
   jdId: string | null;
   resumeId: string | null;
+  /** Left out: an application that used a file keeps it, unless resumeId is set. */
+  resumeFileId?: string | null;
   resumeContentHashSnapshot?: string | null;
   companyName: string;
   roleName: string;
@@ -83,6 +88,8 @@ export interface ApplicationTransitionInput {
   toStatus: ApplicationStatus;
   occurredAt?: string | null;
   reason?: string | null;
+  /** Corrects a status that was set by mistake: any other status is allowed, history keeps both. */
+  correction?: true;
 }
 
 export interface ApplicationListOptions {
@@ -104,14 +111,38 @@ export interface ApplicationReferenceOption {
   title: string;
 }
 
+export interface ApplicationJdOption extends ApplicationReferenceOption {
+  /** Put away in the job library: offered only where an application already names it. */
+  archived?: true;
+  /** Tells the same role at two companies apart; absent when the job names no company. */
+  company?: string;
+}
+
+/** The job of a review. */
+export type ApplicationJdReference = Omit<ApplicationJdOption, "archived">;
+
 export interface ApplicationResumeOption extends ApplicationReferenceOption {
   /** The job a tailored resume was written for: null once deleted, absent for a general resume. */
   targetJdTitle?: string | null;
+  targetJdCompany?: string;
+  /** The user saved it knowing that it is below standard. */
+  belowStandard?: boolean;
+}
+
+/** An original resume file the user uploaded, as the form offers it. */
+export interface ApplicationFileOption extends ApplicationReferenceOption {
+  type: "pdf" | "docx";
 }
 
 export interface ApplicationReferenceOptions {
-  jds: ApplicationReferenceOption[];
+  jds: ApplicationJdOption[];
   resumes: ApplicationResumeOption[];
+  files?: ApplicationFileOption[];
+}
+
+/** The resume of a review: `file` marks an uploaded original instead of a library Resume. */
+export interface ApplicationResumeReference extends ApplicationReferenceOption {
+  file?: true;
 }
 
 export interface ApplicationDuplicateWarning {
@@ -126,10 +157,10 @@ export interface ApplicationWriteProposal {
   applicationId: string | null;
   companyName: string;
   roleName: string;
-  jd: ApplicationReferenceOption;
-  resume: ApplicationReferenceOption;
-  previousJd: ApplicationReferenceOption | null;
-  previousResume: ApplicationReferenceOption | null;
+  jd: ApplicationJdReference;
+  resume: ApplicationResumeReference;
+  previousJd: ApplicationJdReference | null;
+  previousResume: ApplicationResumeReference | null;
   resumeContentHashSnapshot: string;
   duplicate: ApplicationDuplicateWarning | null;
   preparedAt: string;

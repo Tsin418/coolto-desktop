@@ -4,6 +4,7 @@ import { canonicalHash } from "../../../agent-task/canonical-hash.js";
 import type { JsonValue } from "../../../agent-task/json-types.js";
 import type { SubmissionIntentV1, SubmissionReceiptV1 } from "../../../agent-task/submission-types.js";
 import type { BrowserAgentController } from "../../../browser/agent-control-types.js";
+import { isBrowserSitePolicyAllowed } from "../../../browser/site-policy-registry.js";
 import type { ResumePublicationGateway } from "../../../resume/save/types.js";
 import type { ApplicationProposalService } from "../application-library/application-proposal-service.js";
 import type { ManagedResumeUploadService } from "./managed-resume-upload-service.js";
@@ -13,6 +14,7 @@ import { SubmissionReceiptRecovery } from "./submission-receipt-recovery.js";
 import {
   assertNoUnresolvedSubmission, submissionClaims, submissionQueueKey,
 } from "./submission-resubmit-guard.js";
+import type { ApplicationRecords } from "./submission-tracker-sync.js";
 /** Only a certain "not attempted" may be `failed`: that status lets the job be prepared again. */
 const RESULT_OF = {
   confirmed: { action: "succeeded", receipt: "confirmed", errorCode: null },
@@ -30,9 +32,14 @@ export class ApplicationSubmissionService {
     private readonly resumes: ResumePublicationGateway,
     private readonly applications: ApplicationProposalService,
     private readonly uploads: ManagedResumeUploadService,
+    private readonly host: {
+      records?: ApplicationRecords;
+      /** Whether the host may click submit on this origin; elsewhere the user does it. */
+      canSubmit?: (origin: string) => boolean;
+    } = {},
   ) {
     this.#recovery = new SubmissionReceiptRecovery(
-      conversationId, harness, applications,
+      conversationId, harness, applications, host.records,
     );
   }
   public async prepare(input: {
@@ -67,6 +74,8 @@ export class ApplicationSubmissionService {
       throw new Error("实际投递 Resume 未通过质量门槛、已归档或缺少有效 hash");
     }
     const targetUrl = new URL(input.targetUrl).toString();
+    const canSubmit = this.host.canSubmit ??
+      ((origin: string) => isBrowserSitePolicyAllowed(origin, "browser_submit"));
     const tab = this.browser.getActiveTab();
     if (!tab?.url || new URL(tab.url).origin !== new URL(targetUrl).origin) {
       throw new Error("当前标签页与目标投递 URL origin 不一致");
@@ -90,6 +99,7 @@ export class ApplicationSubmissionService {
       company: applicationInput.companyName, role: applicationInput.roleName,
       targetUrl, tabId: tab.id,
       submitFillId: input.submitFillId, preparedAt: new Date().toISOString(),
+      submitBy: canSubmit(new URL(targetUrl).origin) ? "app" : "user",
       expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
     });
   }
@@ -216,9 +226,10 @@ export class ApplicationSubmissionService {
     return this.#recovery.assertReceiptAuthority(receiptId);
   }
   public async confirm(intentId: string): Promise<SubmissionIntentV1> {
-    return this.harness.submissions.confirmIntent(
-      intentId, new Date().toISOString(),
-    );
+    const at = new Date().toISOString();
+    const intent = await this.harness.submissions.confirmIntent(intentId, at);
+    if (intent.submitBy === "user") await this.harness.submissionDecisions.handOver(intentId, at);
+    return intent;
   }
   public async reject(intentId: string): Promise<SubmissionIntentV1> {
     const intent = await this.harness.submissions.rejectIntent(

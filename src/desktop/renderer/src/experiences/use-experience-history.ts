@@ -10,7 +10,6 @@ export function useExperienceHistory(
 ) {
   const open = ref(false);
   const items = ref<ExperienceRevision[]>([]);
-  const pending = ref<ExperienceRevision>();
   const nextCursor = ref<string>();
   const loading = ref(false);
   const loadingMore = ref(false);
@@ -33,7 +32,6 @@ export function useExperienceHistory(
     loadVersion += 1;
     open.value = false;
     items.value = [];
-    pending.value = undefined;
     nextCursor.value = undefined;
     loading.value = false;
     loadingMore.value = false;
@@ -42,7 +40,7 @@ export function useExperienceHistory(
 
   function toggle(): void {
     open.value = !open.value;
-    if (open.value && !items.value.length && !pending.value) void load(false);
+    if (open.value && !items.value.length) void load(false);
   }
 
   async function load(more: boolean): Promise<void> {
@@ -55,18 +53,9 @@ export function useExperienceHistory(
         ...(more && nextCursor.value ? { cursor: nextCursor.value } : {}),
       });
       if (version !== loadVersion) return;
-      if (page.unavailable) {
-        if (!more) {
-          items.value = [];
-          pending.value = page.pendingRevision ?? undefined;
-        }
-        error.value = translate("更早的版本没有保存在这台电脑上，当前正文可正常使用。");
-        return;
-      }
       items.value = more
         ? mergeExperienceRevisions(items.value, page.items)
         : page.items;
-      if (!more) pending.value = page.pendingRevision ?? undefined;
       nextCursor.value = page.nextCursor ?? undefined;
     } catch {
       if (version !== loadVersion) return;
@@ -80,7 +69,6 @@ export function useExperienceHistory(
   }
 
   return {
-    error, items, load, loading, loadingMore, nextCursor, open, pending,
-    reset, toggle,
+    error, items, load, loading, loadingMore, nextCursor, open, reset, toggle,
   };
 }

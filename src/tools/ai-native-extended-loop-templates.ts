@@ -9,7 +9,6 @@ interface BaseLoopInput {
 
 export interface FollowUpLoopInput extends BaseLoopInput {
   applicationId: string;
-  allowedDomains: string[];
   checkIntervalHours: number;
   autoStartAfter: string;
 }
@@ -34,14 +33,14 @@ export interface RiskDeadlineLoopInput extends BaseLoopInput {
   pollIntervalMinutes: number;
 }
 
+/** Writes the mail as text; the user copies and sends it. So it needs no website. */
 export function followUpLoopTemplate(input: FollowUpLoopInput): AgentTaskDelegationInput {
   return applicationTemplate(input, "application_follow_up", [
     "application.loop.read", "follow_up.write", "jd.read", "resume.read",
-    "browser.read", "browser.control", "browser.write",
   ], {
     checkIntervalHours: boundedInteger(input.checkIntervalHours, 1, 720, "跟进检查间隔"),
     autoStartAfter: normalizedAutoStartAfter(input.autoStartAfter),
-  }, input.allowedDomains);
+  }, []);
 }
 
 export function interviewBriefingLoopTemplate(

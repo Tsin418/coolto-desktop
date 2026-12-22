@@ -1,6 +1,6 @@
 import type { JdArtifactData, MatchReportArtifactData } from "./artifacts.js";
 import type { BrowserFillRecordView } from "./browser.js";
-import type { ChatMessage, CreditBalanceDetail } from "./conversations.js";
+import type { ApprovalResultArtifact, ChatMessage } from "./conversations.js";
 import type { ResumeToolProgress } from "../../../agent/tool-progress.js";
 
 export type { ResumeToolProgress } from "../../../agent/tool-progress.js";
@@ -75,7 +75,6 @@ export type DesktopAgentEvent =
       progress?: ResumeToolProgress;
     }
   | { type: "run.failed"; message: string }
-  | { type: "agent.insufficient-credits"; detail: CreditBalanceDetail }
   | { type: "run.completed" }
   | { type: "turn.completed" }
   | { type: "resume.draft.updated"; artifactId: string }
@@ -90,6 +89,7 @@ export type DesktopAgentEvent =
   | { type: "approval.executing"; requestId: string }
   | { type: "approval.completed"; requestId: string; summary: string; details?: unknown }
   | { type: "approval.failed"; requestId: string; message: string }
+  | { type: "approval.result"; data: ApprovalResultArtifact }
   | { type: "jd.proposal.created"; data: JdArtifactData }
   | { type: "jd.saved"; approvalRequestId: string; jdId: string }
   | { type: "match.report.created"; data: MatchReportArtifactData }

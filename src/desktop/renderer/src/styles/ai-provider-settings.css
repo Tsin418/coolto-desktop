@@ -27,3 +27,59 @@
 .ai-provider-form button {
   align-self: flex-start;
 }
+
+.ai-provider-form .dialog-select-trigger {
+  align-self: stretch;
+}
+
+.ai-provider-form p { margin: 0; }
+
+.ai-provider-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-provider-note > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.ai-provider-note > svg {
+  flex: none;
+  margin-top: 1.5px;
+}
+
+.ai-provider-note.attention > svg,
+.ai-provider-note.is-limited > svg {
+  color: var(--warning);
+}
+
+.ai-provider-note.attention,
+.ai-provider-note.is-ok,
+.ai-provider-note.is-limited {
+  color: var(--text);
+}
+
+.ai-provider-note.is-ok > svg {
+  color: var(--success);
+}
+
+.ai-provider-note.is-failed {
+  color: var(--danger);
+}
+
+.ai-provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Keeps the answer of a test clear of the page edge when it scrolls into view. */
+.ai-provider-answer {
+  scroll-margin-bottom: 16px;
+}

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { ResumeLibraryEntry } from "@desktop/types";
+import { useEscapeLayer } from "../composables/use-escape-layer";
 
 defineProps<{ entry: ResumeLibraryEntry }>();
-defineEmits<{ close: []; local: []; cloud: [] }>();
+const emit = defineEmits<{ close: []; local: []; cloud: [] }>();
+useEscapeLayer(() => true, () => emit("close"), { dialog: true });
 </script>
 
 <template>

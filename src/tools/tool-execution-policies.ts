@@ -9,7 +9,7 @@ const SEQUENTIAL_TOOL_NAMES = new Set([
   "decline_resume_material", "prepare_experience_sync", "prepare_agent_task",
   "browser_click_element", "browser_fill_field", "browser_select_option",
   "browser_set_checked", "browser_upload_file", "browser_start_review",
-  "browser_upload_delivery_resume", "select_delivery_resume_file",
+  "browser_upload_delivery_resume", "browser_upload_library_resume", "select_delivery_resume_file",
   "save_selected_file_as_delivery_resume",
   "request_write_access", "browser_new_tab", "browser_select_tab",
   "browser_close_tab", "browser_navigate", "browser_go_back",

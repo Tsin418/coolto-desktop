@@ -36,8 +36,9 @@ export async function readAgentTaskDetail(
   services: AgentHarnessServices,
   taskId: string,
 ): Promise<AgentTaskDetailView> {
-  const [task, active, receipts, events, decisions, leads, evaluations, artifacts] = await Promise.all([
+  const [task, lastReport, active, receipts, events, decisions, leads, evaluations, artifacts] = await Promise.all([
     services.tasks.get(taskId),
+    services.tasks.lastReport(taskId),
     services.grants.getActive(taskId),
     services.ledger.listReceipts(taskId),
     services.events.all(taskId),
@@ -48,6 +49,7 @@ export async function readAgentTaskDetail(
   ]);
   return {
     task: toAgentTaskView(task),
+    lastReport,
     grant: active.grant
       ? {
           id: active.grant.id,
@@ -58,6 +60,7 @@ export async function readAgentTaskDetail(
           expiresAt: active.grant.expiresAt,
           revokedAt: active.revocation?.revokedAt ?? null,
           loop: loopSummary(active.grant),
+          autoStarts: typeof active.grant.connectorPolicy?.autoStartAfter === "string",
         }
       : null,
     receipts: receipts.map((receipt): AgentTaskReceiptView => ({
@@ -72,17 +75,18 @@ export async function readAgentTaskDetail(
     activity: [
       ...events.map((event): AgentTaskActivityView => ({
         id: event.id, kind: "event", title: event.type,
-        detail: `${event.source} · ${event.trust}`,
+        detail: "",
         status: event.status, occurredAt: event.receivedAt,
       })),
-      ...decisions.map((decision): AgentTaskActivityView => ({
+      // An allowed action shows up through its receipt.
+      ...decisions.filter((decision) => decision.decision !== "allow").map((decision): AgentTaskActivityView => ({
         id: `${decision.toolCallId}:${decision.decidedAt}`, kind: "policy",
-        title: decision.reasonCode, detail: decision.toolCallId,
+        title: decision.reasonCode, detail: "",
         status: decision.decision, occurredAt: decision.decidedAt,
       })),
       ...receipts.map((receipt): AgentTaskActivityView => ({
         id: receipt.id, kind: "receipt", title: receipt.toolName,
-        detail: receipt.errorCode ?? receipt.targetOrigin ?? "动作回执",
+        detail: receipt.targetOrigin ?? "",
         status: receipt.status, occurredAt: receipt.createdAt,
       })),
     ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
@@ -106,7 +110,7 @@ function toArtifactView(
 ): AgentTaskArtifactView {
   if (value.kind === "follow_up_draft") return {
     id: value.id, kind: value.kind, title: value.subject,
-    summary: `计划于 ${value.scheduledFor} 跟进`, applicationId: value.applicationId,
+    summary: "跟进邮件草稿，由你发送", applicationId: value.applicationId,
     createdAt: value.createdAt, detail: {
       body: value.body, scheduledFor: value.scheduledFor, timezone: value.timezone,
     },

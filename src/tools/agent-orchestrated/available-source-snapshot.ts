@@ -31,7 +31,7 @@ export async function buildAvailableResumeSnapshot(
       );
     }
   }
-  throw new Error("没有可用于简历的 active 经历");
+  throw noExperience("没有可用于简历的 active 经历");
 }
 
 /** Rebuilds a general source without ever consulting a JD. */
@@ -58,5 +58,9 @@ export async function buildAvailableGeneralResumeSnapshot(
       );
     }
   }
-  throw new Error("没有可用于通用简历的 active 经历");
+  throw noExperience("没有可用于通用简历的 active 经历");
+}
+
+function noExperience(message: string): ResumeSourceSnapshotError {
+  return new ResumeSourceSnapshotError("no_available_experience", message);
 }

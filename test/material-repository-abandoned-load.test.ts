@@ -24,3 +24,18 @@ test("a repository whose background load fails never leaks an unhandled rejectio
     await rm(base, { recursive: true, force: true, maxRetries: 5 });
   }
 });
+
+// The first failure was remembered, so the material library stayed broken until the next start.
+test("a repository whose first load failed opens once the cause is gone", async () => {
+  const base = await mkdtemp(join(tmpdir(), "coolto-material-retry-"));
+  const blocker = join(base, "not-yet-a-directory");
+  await writeFile(blocker, "x");
+  try {
+    const repository = new EncryptedMaterialRepository(join(blocker, "materials"), "owner-a", randomBytes(32));
+    await assert.rejects(repository.list());
+    await rm(blocker);
+    assert.deepEqual(await repository.list(), []);
+  } finally {
+    await rm(base, { recursive: true, force: true, maxRetries: 5 });
+  }
+});

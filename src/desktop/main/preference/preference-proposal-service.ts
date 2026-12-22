@@ -3,7 +3,7 @@ import {
   normalizePreferenceValue,
   preferenceAllowsScope,
 } from "../../../preference/key-registry.js";
-import { normalizeScope } from "../../../preference/normalizer.js";
+import { normalizeScope, scopeKey } from "../../../preference/normalizer.js";
 import type {
   PreferenceMutationInputV1,
   PreferenceV1,
@@ -40,9 +40,16 @@ export class PreferenceProposalService {
     private readonly suggestions?: PreferenceSuggestionStore,
   ) {}
 
+  /** A rule has one value: a new one for a rule in use becomes a change of it. */
   public async prepareCreate(input: PreferenceMutationInputV1): Promise<PreferenceWriteProposalV1> {
     await this.initialSync();
     const normalized = normalizeInput(input);
+    const inUse = (await this.preferences.listPreferences()).find((item) =>
+      item.key === normalized.key && scopeKey(item.scope) === scopeKey(normalized.scope));
+    if (inUse && JSON.stringify(inUse.value) === JSON.stringify(normalized.value)) {
+      throw new Error("已经有一条相同的偏好");
+    }
+    if (inUse) return this.prepareUpdate(inUse.id, normalized);
     const now = new Date().toISOString();
     const next = createPreferenceSnapshot(this.ownerId, createUuidV7(), normalized, now);
     await this.assertNotDuplicate(next);
@@ -128,13 +135,13 @@ export class PreferenceProposalService {
 
   public async execute(id: string): Promise<PreferenceV1 | null> {
     const entry = this.#entries.get(id);
-    if (!entry) throw new Error("Preference 确认不存在或已失效");
+    if (!entry) throw new Error("确认内容已失效，请重新检查");
     if (this.#executing.has(id)) throw new Error("这项确认正在执行，请稍候");
     this.#executing.add(id);
     try {
       if (entry.mode !== "create") {
         const entity = this.preferences.currentEntity(entry.proposal.preferenceId!);
-        if (entity.localVersion !== entry.proposal.localVersion || entity.entityVersion !== entry.preparedEntityVersion) throw new Error("Preference 已变化，请重新检查后再确认");
+        if (entity.localVersion !== entry.proposal.localVersion || entity.entityVersion !== entry.preparedEntityVersion) throw new Error("这条偏好已被修改，请重新检查后再确认");
         if (entry.mode === "accept") {
           const issue = this.preferences.getSyncIssue(entity.entityId);
           if (!issue || issue.serverVersion < 1 || !issue.serverOperation) {
@@ -202,7 +209,7 @@ export class PreferenceProposalService {
 
   private async assertNotDuplicate(next: PreferenceV1, exceptId?: string): Promise<void> {
     const preferences = await this.preferences.listAll();
-    if (preferences.some((item) => item.id !== exceptId && item.deletedAt === null && item.status === "active" && item.contentHash === next.contentHash)) throw new Error("已存在内容相同的 Preference");
+    if (preferences.some((item) => item.id !== exceptId && item.deletedAt === null && item.status === "active" && item.contentHash === next.contentHash)) throw new Error("已经有一条相同的偏好");
   }
 }
 

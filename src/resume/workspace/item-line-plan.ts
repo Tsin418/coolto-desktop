@@ -4,6 +4,7 @@ import {
 } from "../quality/evidence-candidates.js";
 import { selectedEvidenceIds } from "./evidence-assessment.js";
 import { observedWorkspaceItemLines } from "./item-line-budget.js";
+import { itemWorkUnits, type ItemWorkUnit } from "./item-work-units.js";
 import type { ResumeItemTier, ResumeWorkspace } from "./types.js";
 import {
   RESUME_GLOBAL_MINIMUM_USAGE_RATIO,
@@ -13,13 +14,6 @@ import {
 export interface ItemLineEvidence {
   evidenceId: string;
   text: string;
-}
-
-export interface ItemLineWorkUnit {
-  workUnitId: string;
-  label: string;
-  kind: string;
-  evidence: ItemLineEvidence[];
 }
 
 export interface ItemLineWriteTarget {
@@ -38,7 +32,7 @@ export interface ItemLineWriteTarget {
     workUnitIds: string[];
   }>;
   availableEvidence: ItemLineEvidence[];
-  availableWorkUnits: ItemLineWorkUnit[];
+  availableWorkUnits: ItemWorkUnit[];
   requiredEdit: string;
 }
 
@@ -73,9 +67,6 @@ export function itemLineWriteTargets(
         text: entry.text,
       })),
   ];
-  const evidenceText = new Map(evidence.map((entry) => [
-    entry.evidenceId, entry.text,
-  ]));
   return workspace.structure.sections.flatMap((section) =>
     section.items.flatMap((item) => {
       const budget = workspace.itemLineBudgets?.[item.id];
@@ -98,21 +89,8 @@ export function itemLineWriteTargets(
         entry.experienceId === item.source_experience_id &&
         (!selected || used.has(entry.evidenceId) || selected.has(entry.evidenceId))
       ).map(({ evidenceId, text }) => ({ evidenceId, text }));
-      const availableWorkUnits = workspace.workUnitMap?.status === "ready"
-        ? workspace.workUnitMap.units.filter((unit) =>
-            unit.itemId === item.id && (!selected || unit.evidenceIds.some(
-              (id) => used.has(id) || selected.has(id),
-            ))
-          ).map((unit) => ({
-            workUnitId: unit.workUnitId,
-            label: unit.label,
-            kind: unit.kind,
-            evidence: unit.evidenceIds.map((evidenceId) => ({
-              evidenceId,
-              text: evidenceText.get(evidenceId) ?? "",
-            })),
-          }))
-        : [];
+      const availableWorkUnits = itemWorkUnits(workspace, item.id, (evidenceId) =>
+        !selected || used.has(evidenceId) || selected.has(evidenceId));
       return [{
         itemId: item.id,
         sourceExperienceId: item.source_experience_id ?? "",

@@ -45,7 +45,7 @@ export function resumeJobLoopTemplate(
     throw new Error("岗位源 sourceKey/company 不能为空");
   }
   const sourceDomains = sources.flatMap((source) => source.provider === "greenhouse"
-    ? ["boards-api.greenhouse.io", "boards.greenhouse.io"]
+    ? ["boards-api.greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io"]
     : ["api.lever.co", "jobs.lever.co"]);
   return {
     conversationId: input.conversationId,

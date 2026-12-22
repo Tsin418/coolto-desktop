@@ -81,7 +81,7 @@ export class AgentTaskScheduler {
           dedupeKey: `timer:${task.id}:${wakeAfter}`,
           payloadRef: null, payloadHash: task.goalHash,
         });
-      } else if (!await this.#hasWakeEvent(task.id, task.waiting.eventTypes)) continue;
+      } else if (!await this.#hasWakeEvent(task.id, task.waiting)) continue;
       if (this.#quiescing) return;
       await this.#attempt(task.id, now, () => this.runner.resumeFromEvents(task.id));
     }
@@ -110,9 +110,13 @@ export class AgentTaskScheduler {
     return true;
   }
 
-  async #hasWakeEvent(taskId: string, eventTypes: string[]): Promise<boolean> {
+  async #hasWakeEvent(
+    taskId: string, { reason, eventTypes }: NonNullable<AgentTaskV1["waiting"]>,
+  ): Promise<boolean> {
     const pending = await this.services.events.pending(taskId);
-    return pending.some((event) => eventTypes.length === 0 || eventTypes.includes(event.type));
+    // The Agent lists accept and reject; a card can also fail or be answered in words.
+    return pending.some((event) => eventTypes.length === 0 || eventTypes.includes(event.type) ||
+      reason === "approval" && event.source === "approval");
   }
 
   async #isAutoStartLoop(taskId: string, now: number): Promise<boolean> {

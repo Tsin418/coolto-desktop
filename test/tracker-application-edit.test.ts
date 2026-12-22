@@ -18,6 +18,7 @@ const propose = (apply: () => void) => {
 const empty = async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] });
 (globalThis as any).window = {
   coolto: {
+    auth: { onSyncCompleted: () => () => undefined },
     applications: {
       list: async () => ({ items: [structuredClone(stored)], nextCursor: null }),
       references: async () => ({ jds: [], resumes: [] }),

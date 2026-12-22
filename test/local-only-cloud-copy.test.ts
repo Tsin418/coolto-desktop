@@ -71,7 +71,7 @@ test("resume save, PDF export and JD import copy describe the local library", ()
   assert.equal(replace.title, "覆盖本机简历");
   assert.match(replace.description, /本机简历库/u);
   assert.equal(replace.preview.items?.[0]?.title, "将影响的本机简历库");
-  assert.deepEqual(replace.preview.warnings, ["本机 contentHash 在审批期间变化时，保存会失败并要求重新确认。"]);
+  assert.deepEqual(replace.preview.warnings, ["如果等待确认期间这份简历有改动，保存不会覆盖它，会请你重新确认。"]);
   const exported = createResumePdfExportApprovalDraft({
     source: "published", resumeId: "r", title: "t", suggestedFilename: "t.pdf",
     compileResult: { bullets: [], pageCount: 1, usageRatio: 0.9 },

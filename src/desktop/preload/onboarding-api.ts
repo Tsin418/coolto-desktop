@@ -9,6 +9,7 @@ export const onboardingPreloadApi: OnboardingDesktopApi = {
     ipcRenderer.invoke("onboarding:advance", action, locale),
   openBrowserDemo: (theme) =>
     ipcRenderer.invoke("onboarding:browser-demo", theme),
+  restart: () => ipcRenderer.invoke("onboarding:restart"),
   skip: () => ipcRenderer.invoke("onboarding:skip"),
   complete: (locale) => ipcRenderer.invoke("onboarding:complete", locale),
 };

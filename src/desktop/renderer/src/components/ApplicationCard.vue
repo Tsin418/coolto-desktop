@@ -4,7 +4,7 @@ import { computed } from "vue";
 
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
 import { STATUS_LABELS, syncLabel } from "../tracker/application-labels";
-import { applicationStage } from "../tracker/application-board";
+import { APPLICATION_DRAG_TYPE, applicationStage } from "../tracker/application-board";
 import { trackerNow } from "../tracker/tracker-clock";
 import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } from "../tracker/upcoming";
 import { localeCode, translate } from "../i18n/locale";
@@ -22,7 +22,15 @@ const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow
 defineEmits<{
   open: [];
   transition: [status: ApplicationStatus];
+  correct: [];
 }>();
+
+/** The menu on the card does the same without a pointer. */
+function dragStart(event: DragEvent): void {
+  if (!event.dataTransfer) return;
+  event.dataTransfer.setData(APPLICATION_DRAG_TYPE, props.application.id);
+  event.dataTransfer.effectAllowed = "move";
+}
 
 function dateLabel(value: string | null): string {
   return value
@@ -35,6 +43,8 @@ function dateLabel(value: string | null): string {
   <article
     class="tracker-card"
     :class="`stage-${applicationStage(application.status)}`"
+    :draggable="!busy"
+    @dragstart="dragStart"
   >
     <button class="tracker-card-open" type="button" @click="$emit('open')">
       <div class="tracker-card-heading">
@@ -74,6 +84,7 @@ function dateLabel(value: string | null): string {
         :disabled="busy"
         compact
         @select="$emit('transition', $event)"
+        @correct="$emit('correct')"
       />
     </footer>
   </article>

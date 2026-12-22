@@ -3,6 +3,8 @@ import { captureHostFileReference } from "./attachments/host-file-reference.js";
 import { SelectedFileRegistry } from "../../files/selected-file-registry.js";
 export class ConversationSelectedFiles {
   readonly #registries = new Map<string, SelectedFileRegistry>();
+  /** Where each chosen file came from, by its id; it never leaves this process or reaches the disk. */
+  readonly #sources = new Map<string, Map<string, string>>();
 
   public forConversation(conversationId: string): SelectedFileRegistry {
     const existing = this.#registries.get(conversationId);
@@ -20,10 +22,19 @@ export class ConversationSelectedFiles {
     conversationId: string,
     inputPath: string,
   ): Promise<SelectedFileMetadata> {
-    return captureHostFileReference(
+    const file = await captureHostFileReference(
       this.forConversation(conversationId),
       inputPath,
     );
+    const sources = this.#sources.get(conversationId) ?? new Map<string, string>();
+    this.#sources.set(conversationId, sources.set(file.id, inputPath));
+    return file;
+  }
+
+  /** Reads a file again that the user chose in this conversation since the app started. */
+  public async restore(conversationId: string, fileId: string): Promise<SelectedFileMetadata | undefined> {
+    const source = this.#sources.get(conversationId)?.get(fileId);
+    return source === undefined ? undefined : this.replace(conversationId, source);
   }
 
   public remove(conversationId: string, fileId: string): void {
@@ -37,10 +48,12 @@ export class ConversationSelectedFiles {
   public release(conversationId: string): void {
     this.#registries.get(conversationId)?.clear();
     this.#registries.delete(conversationId);
+    this.#sources.delete(conversationId);
   }
 
   public clear(): void {
     for (const registry of this.#registries.values()) registry.clear();
     this.#registries.clear();
+    this.#sources.clear();
   }
 }

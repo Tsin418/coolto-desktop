@@ -24,6 +24,14 @@ const columns = `
   last_server_payload, last_error_code
 `;
 
+export interface ReadableEntities {
+  entities: LocalEntity[];
+  damaged: unknown[];
+}
+
+const DAMAGED_RECORD =
+  "有已保存的记录损坏，这一页无法读取。请在“设置 → 隐私与数据”导出其余数据，清除本机数据后再从导出文件恢复。";
+
 export class LocalEntityStore {
   public constructor(
     private readonly database: DatabaseSync,
@@ -38,12 +46,37 @@ export class LocalEntityStore {
     return row ? this.#map(row) : undefined;
   }
 
+  /** All or nothing: a page must not show a shorter list as if that was everything. */
   public list(entityType: SyncEntityType): LocalEntity[] {
+    const { entities, damaged } = this.listReadable(entityType);
+    if (damaged.length > 0) throw new Error(DAMAGED_RECORD, { cause: damaged[0] });
+    return entities;
+  }
+
+  /** What can still be read, with one error for each record that cannot. */
+  public listReadable(entityType: SyncEntityType): ReadableEntities {
     const rows = this.database.prepare(`
       SELECT ${columns} FROM sync_entities
       WHERE entity_type = ? ORDER BY changed_at DESC, entity_id
     `).all(entityType) as unknown as EntityRow[];
-    return rows.map((row) => this.#map(row));
+    const entities: LocalEntity[] = [];
+    const damaged: unknown[] = [];
+    for (const row of rows) {
+      try { entities.push(this.#map(row)); } catch (error: unknown) { damaged.push(error); }
+    }
+    return { entities, damaged };
+  }
+
+  public hasPendingChanges(entityTypes: readonly SyncEntityType[]): boolean {
+    if (entityTypes.length === 0) return false;
+    const placeholders = entityTypes.map(() => "?").join(", ");
+    const row = this.database.prepare(`
+      SELECT EXISTS(
+        SELECT 1 FROM sync_entities
+        WHERE entity_type IN (${placeholders}) AND sync_status <> 'clean'
+      ) AS pending
+    `).get(...entityTypes) as { pending: number };
+    return row.pending === 1;
   }
 
   #map(row: EntityRow): LocalEntity {

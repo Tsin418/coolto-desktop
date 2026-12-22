@@ -45,6 +45,8 @@ export interface LocalResumeDraft {
   ownerId: string;
   conversationIds: string[];
   title: string;
+  /** The user named this resume; the Agent's next edit must not put the job title back. */
+  titleEdited?: boolean;
   createdAt: string;
   updatedAt: string;
   workspace: ResumeWorkspace;
@@ -73,6 +75,8 @@ export interface ResumeDraftSummary {
   title: string;
   jdId: string | null;
   jdTitle: string | null;
+  /** Company of that job as it is saved now. */
+  jdCompany?: string | null;
   targetRole: string | null;
   conversationIds: string[];
   updatedAt: string;

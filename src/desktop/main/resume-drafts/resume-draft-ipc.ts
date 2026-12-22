@@ -2,28 +2,21 @@ import type { IpcMain } from "electron";
 
 import { buildDraftPdfExportPayload } from "../../../resume/export/draft-export.js";
 import { buildDraftSavePayload } from "../../../resume/save/draft-save.js";
-import { toResumeDraftDetail } from "./draft-view.js";
 import {
-  assertRevisionDeliveryCurrent,
-  createRevisionDeliveryManifest,
-  parseRevisionDeliveryManifest,
-  sameRevisionDelivery,
-} from "../../../resume/workspace/revision-delivery-contract.js";
-import type {
-  ResumePdfExportResult,
-  RevisionDeliveryManifest,
-} from "../../../resume/export/types.js";
-import type { LocalResumeDraft } from "../../../resume/draft/types.js";
+  deliveryManifestFor,
+  parseDraftDeliveryInput,
+  previewDetailFromDraft,
+  rendererExportResult,
+  type ResumeDraftDeliveryInput,
+} from "./draft-delivery.js";
 import { sha256, stableStringify } from "../../../resume/stable-snapshot.js";
-import type { ResumeWorkspace } from "../../../resume/workspace/types.js";
 import type {
   ResumeDraftDetail,
   ResumeDraftEditInput,
-  ResumeDraftExportPdfResult,
   ResumeDraftLineSpacingInput,
   ResumeDraftRestoreInput,
-  ResumeDraftSaveInput,
 } from "../../shared/types.js";
+import { sidebarDrafts } from "../job-assets/resume-targets.js";
 import type { UserServices } from "../user-services.js";
 
 export const RESUME_DRAFT_IPC_CHANNELS = [
@@ -64,9 +57,10 @@ export function registerResumeDraftIpc(
         () => action(current),
       );
     });
-  ipcMain.handle("resume-drafts:list", async () =>
-    (await servicesForCurrentUser()).resumeDrafts.list(),
-  );
+  ipcMain.handle("resume-drafts:list", async () => {
+    const current = await servicesForCurrentUser();
+    return sidebarDrafts(await current.resumeDrafts.list(), current);
+  });
   ipcMain.handle("resume-drafts:get", async (_event, artifactId: string) => {
     const current = await servicesForCurrentUser();
     return previewDetail(current, artifactId);
@@ -121,18 +115,24 @@ export function registerResumeDraftIpc(
         const payload = buildDraftPdfExportPayload({
           draft,
           expectedRevision: input.expectedRevision,
+          ...confirmed(input),
         });
-        return rendererExportResult(await current.resumePdfExports.exportPdf({
-          ...payload,
-          deliveryManifest,
-        }));
+        try {
+          return rendererExportResult(await current.resumePdfExports.exportPdf({
+            ...payload,
+            deliveryManifest,
+          }));
+        } catch (error: unknown) {
+          if (!await current.resumeDraftEditing.remeasure(input.artifactId)) throw error;
+          return { status: "remeasured" as const };
+        }
       });
     },
   );
   ipcMain.handle(
     "resume-drafts:save",
-    async (_event, rawInput: ResumeDraftSaveInput) => {
-      const input = parseSaveInput(rawInput);
+    async (_event, rawInput: unknown) => {
+      const input = parseDraftDeliveryInput(rawInput, "简历保存参数无效");
       return withDraftOperationLock(input.artifactId, async (current) => {
         const draft = await current.resumeDrafts.get(input.artifactId);
         const deliveryManifest = deliveryManifestFor(
@@ -143,6 +143,7 @@ export function registerResumeDraftIpc(
         const payload = buildDraftSavePayload({
           draft,
           expectedRevision: input.expectedRevision,
+          ...confirmed(input),
         });
         const deliveryPayload = { ...payload, deliveryManifest };
         const idempotencyKey = sha256(stableStringify({
@@ -162,81 +163,13 @@ export function registerResumeDraftIpc(
   );
 }
 
+function confirmed(input: ResumeDraftDeliveryInput) {
+  return input.confirmedShortfalls ? { confirmedShortfalls: input.confirmedShortfalls } : {};
+}
+
 async function previewDetail(
   current: UserServices,
   artifactId: string,
 ): Promise<ResumeDraftDetail> {
   return previewDetailFromDraft(await current.resumeDrafts.get(artifactId));
-}
-
-
-/** The absolute save path stays in the host; the renderer only needs the file name. */
-function rendererExportResult(result: ResumePdfExportResult): ResumeDraftExportPdfResult {
-  if (result.status !== "exported") return { status: result.status };
-  const { status, filename, bytes, sha256, pageCount, embeddedFontNames } = result;
-  return { status, filename, bytes, sha256, pageCount, embeddedFontNames: [...embeddedFontNames] };
-}
-
-function previewDetailFromDraft(draft: LocalResumeDraft): ResumeDraftDetail {
-  const detail = toResumeDraftDetail(draft);
-  if (!detail.generationReadiness.ready) return detail;
-  return {
-    ...detail,
-    deliveryManifest: createRevisionDeliveryManifest(
-      draft.workspace,
-      "preview",
-    ),
-  };
-}
-function deliveryManifestFor(
-  workspace: ResumeWorkspace,
-  consumer: "save" | "pdf",
-  expected: RevisionDeliveryManifest | undefined,
-): RevisionDeliveryManifest {
-  if (!expected || expected.consumer !== "preview") {
-    throw new Error("Resume delivery requires a preview delivery manifest");
-  }
-  const current = createRevisionDeliveryManifest(workspace, consumer);
-  assertRevisionDeliveryCurrent(expected, workspace);
-  if (!sameRevisionDelivery(expected, current)) {
-    throw new Error("Resume delivery is stale: preview version changed");
-  }
-  return current;
-}
-
-
-const DRAFT_INPUT_KEYS: Record<string, true> = { artifactId: true, expectedRevision: true, deliveryManifest: true };
-
-function parseSaveInput(value: unknown): ResumeDraftSaveInput {
-  return parseDraftDeliveryInput(value, "简历保存参数无效");
-}
-
-function parseDraftDeliveryInput(
-  value: unknown,
-  errorMessage: string,
-): ResumeDraftSaveInput {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(errorMessage);
-  }
-  const record = value as Record<string, unknown>;
-  const artifactId = record.artifactId;
-  const expectedRevision = record.expectedRevision;
-  if (
-    Object.keys(record).some((key) => !DRAFT_INPUT_KEYS[key]) ||
-    typeof artifactId !== "string" ||
-    !artifactId.trim() ||
-    typeof expectedRevision !== "number" ||
-    !Number.isInteger(expectedRevision) ||
-    expectedRevision < 0
-  ) {
-    throw new Error(errorMessage);
-  }
-  const deliveryManifest = parseRevisionDeliveryManifest(
-    record.deliveryManifest,
-  );
-  return {
-    artifactId: artifactId.trim(),
-    expectedRevision,
-    ...(deliveryManifest ? { deliveryManifest } : {}),
-  };
 }

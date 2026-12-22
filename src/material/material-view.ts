@@ -28,6 +28,8 @@ export interface MaterialView {
   citationCount: number;
   relatedExperienceIds: string[];
   lastError: string | null;
+  /** The whole text, only from `get`; the list carries none. */
+  text?: string;
 }
 
 export interface MaterialSearchOptions {
@@ -45,13 +47,14 @@ export class MaterialViewService {
     const entries = await this.repository.list();
     const views = entries
       .filter((entry) => matchesCatalog(entry, options))
+      .sort((left, right) => right.asset.metadata.capturedAt.localeCompare(left.asset.metadata.capturedAt))
       .map((entry) => toMaterialViewFromCatalog(entry));
     return views.slice(0, Math.max(1, Math.min(options.limit ?? 100, 500)));
   }
 
   public async get(materialId: string): Promise<MaterialView | undefined> {
     const record = await this.repository.get(materialId);
-    return record ? toMaterialView(record) : undefined;
+    return record ? { ...toMaterialView(record), text: materialText(record) } : undefined;
   }
 
   public async search(options: MaterialSearchOptions = {}): Promise<MaterialView[]> {
@@ -65,8 +68,8 @@ export class MaterialViewService {
 }
 
 export function toMaterialView(record: MaterialStoredRecord): MaterialView {
-  const previewSource = boundOcrText(record) ?? record.parsedText;
-  const previewText = previewSource?.trim().slice(0, 1_200) || null;
+  const previewSource = materialText(record);
+  const previewText = previewSource.slice(0, 1_200) || null;
   const expired = isOcrExpired(record.asset.processing.ocr?.expiresAt);
   return {
     materialId: record.asset.identity.materialId,
@@ -82,15 +85,20 @@ export function toMaterialView(record: MaterialStoredRecord): MaterialView {
     status: expired ? "expired" : displayStatus(record.classification ?? "unclassified", record.lifecycleStatus),
     processingStatus: record.asset.processing.status,
     previewText,
-    previewTruncated: Boolean(previewSource && previewSource.length > 1_200),
+    previewTruncated: previewSource.length > 1_200,
     ocrConfidence: record.asset.processing.ocr?.overallConfidence ?? null,
     needsUserConfirmation: record.asset.processing.ocr?.needsUserConfirmation ?? false,
     expiresAt: record.asset.processing.ocr?.expiresAt ?? null,
     relationCount: record.relations.length,
     citationCount: record.relations.reduce((count, relation) => count + relation.citations.length, 0),
     relatedExperienceIds: relatedExperienceIdsFrom(record.relations),
-    lastError: safeMaterialErrorText(record.lastError),
+    lastError: displayError(record.lifecycleStatus, record.lastError),
   };
+}
+
+/** What is waiting or running has not failed; a note about its last run is not for the user. */
+function displayError(status: MaterialStoredRecord["lifecycleStatus"], error: string | null): string | null {
+  return status === "queued" || status === "processing" ? null : safeMaterialErrorText(error);
 }
 
 function toMaterialViewFromCatalog(entry: MaterialCatalogEntry): MaterialView {
@@ -115,7 +123,7 @@ function toMaterialViewFromCatalog(entry: MaterialCatalogEntry): MaterialView {
     relationCount: entry.relations.length,
     citationCount: entry.relations.reduce((count, relation) => count + relation.citations.length, 0),
     relatedExperienceIds: relatedExperienceIdsFrom(entry.relations),
-    lastError: safeMaterialErrorText(entry.lastError),
+    lastError: displayError(entry.lifecycleStatus, entry.lastError),
   };
 }
 
@@ -161,6 +169,10 @@ function matchesQuery(query: string, ...values: Array<string | null | undefined>
  */
 function searchKey(value: string | undefined): string {
   return (value ?? "").normalize("NFKC").toLocaleLowerCase().replace(/\s+/gu, "");
+}
+
+function materialText(record: MaterialStoredRecord): string {
+  return (boundOcrText(record) ?? record.parsedText ?? "").trim();
 }
 
 /** OCR text left by a run that failed or is being redone (older versions kept it) is never shown. */

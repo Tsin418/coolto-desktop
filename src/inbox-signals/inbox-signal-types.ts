@@ -62,6 +62,8 @@ export interface MailConnection {
   provider: ConnectedInboxProvider;
   accountEmail: string;
   accessToken(): Promise<string>;
+  /** The mail API refused this token although it has not run out, so it is not handed out again. */
+  rejectAccessToken?(token: string): void;
 }
 
 export interface MailConnectionRegistry {
@@ -80,6 +82,8 @@ export interface InboxIncrementalPage {
 
 export interface InboxIncrementalAdapter {
   readonly provider: ConnectedInboxProvider;
+  /** Whether the saved position is in the middle of a listing, not at its end. */
+  hasMore?(cursor: string): boolean;
   fetch(input: {
     connection: MailConnection;
     cursor: string | null;

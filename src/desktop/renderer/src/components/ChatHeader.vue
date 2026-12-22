@@ -17,6 +17,7 @@ import { translate, translateFormat } from "../i18n/locale";
 import IconButton from "./IconButton.vue";
 import ResumeLineSpacingControl from "./ResumeLineSpacingControl.vue";
 import { resumeDraftBlockedReason } from "../resume-workspace/resume-draft-status";
+import { joinReasons, shortfallReasons } from "../resume-workspace/resume-quality-mark";
 
 const props = defineProps<{
   title: string;
@@ -26,6 +27,8 @@ const props = defineProps<{
   resumeContextActive?: boolean;
   contextResetDisabled?: boolean;
   resumeDraft: ResumeDraftDetail | undefined;
+  /** The agent is still writing: a below-standard draft is not offered for saving yet. */
+  generating?: boolean;
   exporting?: boolean;
   exportMessage?: string;
   savingToLibrary?: boolean;
@@ -59,7 +62,20 @@ function factLabel(value: ResumeDraftDetail["quality"]["factIntegrity"]): string
   return translate("待重新验证");
 }
 
+function deliverable(draft: ResumeDraftDetail): boolean {
+  if (draft.pendingChange || !draft.deliveryManifest) return false;
+  return !draft.deliveryManifest.shortfalls || !props.generating;
+}
+
 function resumeActionLabel(action: "保存到简历库" | "导出到本地文件"): string {
+  const shortfalls = props.resumeDraft?.pendingChange
+    ? undefined : props.resumeDraft?.deliveryManifest?.shortfalls;
+  if (shortfalls) {
+    if (props.generating) return translate("正在生成中，完成或停止后再保存或导出");
+    return translateFormat("{action}：未达标（{reasons}），需要你先确认。", {
+      action: translate(action), reasons: joinReasons(shortfallReasons(shortfalls)),
+    });
+  }
   const blocked = props.resumeDraft && resumeDraftBlockedReason(props.resumeDraft);
   if (!blocked) return translate(action);
   return translateFormat("{action}：{reason}，暂时不能保存或导出。{nextStep}", {
@@ -127,9 +143,7 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
           :icon="CloudUpload"
           :label="resumeActionLabel('保存到简历库')"
           :disabled="
-            savingToLibrary ||
-            !resumeDraft.generationReadiness.ready ||
-            Boolean(resumeDraft.pendingChange)
+            savingToLibrary || !deliverable(resumeDraft)
           "
           @click="$emit('saveResume')"
         />
@@ -137,9 +151,7 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
           :icon="Download"
           :label="resumeActionLabel('导出到本地文件')"
           :disabled="
-            exporting ||
-            !resumeDraft.generationReadiness.ready ||
-            Boolean(resumeDraft.pendingChange)
+            exporting || !deliverable(resumeDraft)
           "
           @click="$emit('exportResume')"
         />

@@ -23,7 +23,7 @@ const codec: ResumeDraftCodec = {
   decode: (value) => new TextDecoder().decode(value),
 };
 const EDITED = "基于已有访谈记录整理需求，并保留原始事实引用";
-type RestoreVia = "resume-drafts:restore" | "library:restore-checkpoint";
+type RestoreVia = "resume-drafts:restore" | "ResumeLibraryService";
 
 async function withEditedDraft(
   run: (input: {
@@ -57,7 +57,7 @@ async function withEditedDraft(
   }
 }
 
-for (const via of ["resume-drafts:restore", "library:restore-checkpoint"] as const) {
+for (const via of ["resume-drafts:restore", "ResumeLibraryService"] as const) {
   test(`restoring a measured "generated" checkpoint (${via}) keeps the head exportable`, async () => {
     await withEditedDraft(async ({ restore, draft }) => {
       const generated = draft.checkpoints.find((checkpoint) => checkpoint.reason === "generated")!;

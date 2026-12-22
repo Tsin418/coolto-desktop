@@ -18,7 +18,10 @@ export function assertMailDirectionAllowed(
 export function nextMailPollAt(
   policy: Record<string, JsonValue> | undefined,
   now = Date.now(),
+  morePages = false,
 ): string {
+  // The first check covers 30 days, one page at a time; that must not take days of intervals.
+  if (morePages) return new Date(now + 60_000).toISOString();
   const configured = policy?.pollIntervalMinutes;
   const minutes = typeof configured === "number" && Number.isInteger(configured) &&
     configured >= 5 && configured <= 1440 ? configured : 15;

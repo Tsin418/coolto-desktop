@@ -28,7 +28,7 @@ function patch(
     <div class="profile-subsection-heading">
       <div>
         <h3 id="profile-targets-title">{{ $t('求职目标') }}</h3>
-        <p>{{ $t('可设置多个方向；主要目标只用于表达当前优先级，不会创建 JD 关系。') }}</p>
+        <p>{{ $t('可以设置多个方向，主要目标优先。') }}</p>
       </div>
       <button class="small-secondary-button icon-label" type="button" :disabled="disabled || targets.length >= 20" @click="emit('add')">
         <Plus :size="14" :stroke-width="1.9" aria-hidden="true" />
@@ -59,6 +59,6 @@ function patch(
         </button>
       </div>
     </div>
-    <p v-if="error" class="profile-field-error" role="alert">{{ error }}</p>
+    <small v-if="error" class="profile-field-error" role="alert">{{ $t(error) }}</small>
   </section>
 </template>

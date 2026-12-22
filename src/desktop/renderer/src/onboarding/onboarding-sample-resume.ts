@@ -1,4 +1,5 @@
 import { getResumeFixture } from "../../../../resume/fixtures.js";
+import { localeCode } from "../i18n/locale.js";
 import type {
   CurrentResumeStructure,
   ResumeBullet,
@@ -7,6 +8,7 @@ import type {
 
 export function createOnboardingSampleResume(): CurrentResumeStructure {
   const structure = getResumeFixture("zh-qualified");
+  structure.language = localeCode();
   structure.contact = {
     name: "林小满（示例）", phone: "+852 5555 0108",
     email: "demo@coolto.example", location: "Hong Kong",

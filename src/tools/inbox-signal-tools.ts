@@ -69,7 +69,7 @@ export function createInboxSignalTools(
     };
   const fetchTool: AgentTool<typeof fetchParameters> = {
       name: "fetch_inbox_events", label: "增量读取求职邮箱",
-      description: "从用户在 DelegationGrant 中选择的已连接 Gmail/Outlook 增量读取邮件。只返回事件摘要；不会发送、删除或修改邮件。",
+      description: "从用户在 DelegationGrant 中选择的已连接 Gmail/Outlook 增量读取邮件。只返回事件摘要；alreadyClassified=true 的邮件此前已处理，跳过即可。不会发送、删除或修改邮件。",
       parameters: fetchParameters, executionMode: "sequential",
       execute: async (_id, value) => result({
         events: await controller.fetch(value),

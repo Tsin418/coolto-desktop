@@ -56,6 +56,24 @@ test("Inbox screening Proposal uses the existing legal transition path", async (
   assert.equal(value.transitionCalls, 1);
 });
 
+test("an interview invitation reaches a tracked application that is still 已投递", async () => {
+  const value = await setup("interview_invite", false);
+  const proposal = await value.service.prepare(value.signalId);
+  assert.equal(proposal.targetStatus, "interviewing");
+  await value.service.execute(proposal.id);
+  assert.equal(value.application.status, "interviewing");
+  assert.deepEqual(value.transitions.map((item) => item.toStatus), ["screening", "interviewing"],
+    "each step is one the tracker allows");
+  assert.match(value.transitions[1]!.reason, /interview_invite/u, "the history names the mail");
+  assert.doesNotMatch(value.transitions[1]!.reason, /Inbox signal|[0-9a-f]{8}-/u);
+});
+
+test("a mail cannot reopen an application that has ended", async () => {
+  const value = await setup("interview_invite", false);
+  value.application.status = "rejected";
+  await assert.rejects(value.service.prepare(value.signalId), /已结束/u);
+});
+
 test("Inbox Proposal rejects drift and unlinked signals", async () => {
   const value = await setup("screening", false);
   const proposal = await value.service.prepare(value.signalId);
@@ -98,6 +116,7 @@ async function setup(kind: ExternalSignalKind, pendingConfirmation: boolean) {
   };
   let updateCalls = 0;
   let transitionCalls = 0;
+  const transitions: { toStatus: ApplicationRecord["status"]; reason: string }[] = [];
   const applications = {
     getApplication: async () => structuredClone(application),
     updateApplication: async (_id: string, input: { pendingConfirmation: boolean }) => {
@@ -106,8 +125,9 @@ async function setup(kind: ExternalSignalKind, pendingConfirmation: boolean) {
       application.entityVersion += 1;
       return structuredClone(application);
     },
-    transitionApplication: async (_id: string, input: { toStatus: ApplicationRecord["status"] }) => {
+    transitionApplication: async (_id: string, input: { toStatus: ApplicationRecord["status"]; reason: string }) => {
       transitionCalls += 1;
+      transitions.push({ toStatus: input.toStatus, reason: input.reason });
       application.status = input.toStatus;
       application.entityVersion += 1;
       return structuredClone(application);
@@ -120,7 +140,7 @@ async function setup(kind: ExternalSignalKind, pendingConfirmation: boolean) {
     "conversation", harness, applications,
   );
   return {
-    harness, taskId: task.id, application, signalId, service,
+    harness, taskId: task.id, application, signalId, service, transitions,
     get updateCalls() { return updateCalls; },
     get transitionCalls() { return transitionCalls; },
   };

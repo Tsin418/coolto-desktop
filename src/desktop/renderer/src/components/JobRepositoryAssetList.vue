@@ -10,10 +10,13 @@ import { STATUS_LABELS } from "../tracker/application-labels";
 import {
   assetSyncLabel,
   jobSubtitle,
+  relatedResumeCount,
   resumeKindLabel,
   resumeSyncLabel,
+  resumeTargetLabel,
   shortDate,
 } from "../job-assets/job-repository-labels";
+import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 
 defineProps<{
   view: "jobs" | "resumes";
@@ -37,7 +40,7 @@ defineEmits<{
         v-for="jd in jds"
         :key="jd.id"
         class="repository-asset-row"
-        :class="{ active: selectedId === jd.id }"
+        :class="{ active: selectedId === jd.id, archived: jd.archived }"
         type="button"
         @click="$emit('selectJd', jd.id)"
       >
@@ -46,7 +49,7 @@ defineEmits<{
         <strong>{{ jd.title }}</strong>
         <small v-if="jobSubtitle(jd)">{{ jobSubtitle(jd) }}</small>
         <span class="repository-row-facts">
-          <span>{{ $tf('{count} 份关联简历', { count: jd.targetedResumeEntryIds.length }) }}</span>
+          <span>{{ $tf('{count} 份关联简历', { count: relatedResumeCount(jd) }) }}</span>
           <span>{{ $tf('{count} 次投递', { count: jd.applicationSummary.total }) }}</span>
           <span v-if="jd.applicationSummary.latest">
             {{ STATUS_LABELS[jd.applicationSummary.latest.status] }}
@@ -76,10 +79,11 @@ defineEmits<{
       <FileText :size="17" aria-hidden="true" />
       <span class="repository-asset-copy">
         <strong>{{ resume.entry.displayTitle }}</strong>
-        <small>{{ resume.entry.cloud?.targetRole ?? resume.entry.local?.targetRole ?? resumeKindLabel(resume) }}</small>
+        <small>{{ resumeTargetLabel(resume) }}</small>
         <span class="repository-row-facts">
           <span><Link :size="11" aria-hidden="true" />{{ resumeKindLabel(resume) }}</span>
           <span>{{ $tf('{count} 次投递', { count: resume.applicationSummary.total }) }}</span>
+          <span v-if="belowStandardReasons(resume.entry.cloud)">{{ $t('未达标') }}</span>
           <span v-if="resume.entry.cloud?.status === 'archived'">{{ $t('已归档') }}</span>
         </span>
       </span>

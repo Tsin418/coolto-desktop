@@ -6,10 +6,12 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   appendControlledAssistantMessage,
   appendResumeRunFeedback,
+  resumeRunFeedbackState,
   type ResumeRunFeedbackState,
 } from "../src/desktop/main/resume-run-feedback.js";
 import { replaceFailedResumeRunWithStrategyMessage } from
   "../src/desktop/main/resume-strategy-messages.js";
+import { createReadySaveFixture } from "./support/resume-save-fixture.js";
 
 test("controlled assistant notice is persisted as a public message", () => {
   const messages = [assistantText("准备审批", 1)];
@@ -94,6 +96,16 @@ test("file-backed update explains natural-language gaps without metrics", () => 
   assert.doesNotMatch(text(messages.at(-1)), /66\.7|75|页面占比|事实校验/u);
 });
 
+test("facts typed in the chat are not called a file", () => {
+  const question = "我还带过 3 名同学每周评审需求";
+  const messages = appendResumeRunFeedback({
+    messages: turn(question, "add_resume_material", { addedEvidence: [{ text: "verified" }] }),
+    userText: question,
+    state: incompleteState(["bullet_tail_too_short"]),
+  });
+  assert.match(text(messages.at(-1)), /^已按你提供的内容完成修改，但当前简历尚未达标。/u);
+});
+
 test("no-material confirmation refuses invention and returns the gap", () => {
   const messages = appendResumeRunFeedback({
     messages: turn("这些都没有", "confirm_no_resume_material", {}),
@@ -128,6 +140,50 @@ test("an existing model summary is replaced by the controlled outcome", () => {
   assert.equal(result.length, messages.length);
   assert.match(text(result.at(-1)), /^本轮修改已完成，但当前简历尚未达标。/u);
   assert.doesNotMatch(text(result.at(-1)), /页面占比|事实校验|97%/u);
+});
+
+test("a run whose writes all failed never claims a finished change", () => {
+  const said = (toolName: string, details: object, isError: boolean, userText = "把第一条改短") => {
+    const messages = turn(userText, toolName, details);
+    Object.assign(messages.at(-1)!, { isError });
+    return text(appendResumeRunFeedback({
+      messages, userText, state: incompleteState(["page_underfilled"]) }).at(-1));
+  };
+  for (const answer of [
+    said("apply_resume_content", {}, true),
+    said("create_resume_workspace", { status: "rejected", writeRejectedReason: "x" }, false),
+    said("apply_resume_content", { writeRejectedReason: "x" }, false),
+  ]) {
+    assert.match(answer, /^这次没有改动简历，草稿保持原样。/u);
+    assert.doesNotMatch(answer, /完成/u);
+  }
+  assert.match(said("apply_resume_content", {}, true, "没有更多材料了"), /^收到，我不会补写不存在的经历，草稿保持原样。/u);
+});
+
+test("a run the user stopped is not summed up as finished", () => {
+  const messages = turn("请生成一份通用简历", "create_resume_workspace", {});
+  assert.equal(appendResumeRunFeedback({ messages, userText: "请生成一份通用简历", stopped: true,
+    state: incompleteState(["page_underfilled"]) }), messages);
+});
+
+test("writes that left the text as it was are not called a finished change", async () => {
+  const { ready } = await createReadySaveFixture();
+  const same = { ...structuredClone(ready), revision: ready.revision + 3 };
+  assert.equal(resumeRunFeedbackState(same, ready)?.unchanged, true);
+  assert.equal(resumeRunFeedbackState(same)?.unchanged, undefined, "a new resume has nothing to compare with");
+  const messages = appendResumeRunFeedback({
+    messages: turn("没有更多材料了", "apply_resume_content", {}),
+    userText: "没有更多材料了",
+    state: { ...incompleteState(["page_underfilled"]), unchanged: true },
+  });
+  assert.match(text(messages.at(-1)), /^收到，我不会补写不存在的经历，草稿保持原样。/u);
+});
+
+test("what is missing for a new resume is not replaced by a summary of the old draft", () => {
+  const messages = turn("再生成一份", "create_resume_workspace", { status: "missing_prerequisites" });
+  messages.push(assistantText("现在还不能生成简历，缺少：电话。", 4));
+  assert.deepEqual(appendResumeRunFeedback({
+    messages, userText: "再生成一份", state: incompleteState(["page_underfilled"]) }), messages);
 });
 
 test("an authoritative material question remains unchanged", () => {

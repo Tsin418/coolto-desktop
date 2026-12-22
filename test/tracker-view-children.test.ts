@@ -15,6 +15,7 @@ let pendingOverview: Promise<void> | undefined;
 let overviewError: Error | undefined;
 (globalThis as any).window = {
   coolto: {
+    auth: { onSyncCompleted: () => () => undefined },
     applications: {
       list: async () => ({ items: [...host.applications], nextCursor: null }),
       references: async () => ({ jds: [], resumes: [] }),
@@ -118,7 +119,7 @@ test("a canceled interview or reminder is not on the calendar", async (t) => {
   await showCalendar();
   assert.deepEqual(calendarReminders(view.root), []);
   assert.deepEqual(view.root.byClass("interview").map((node: any) => node.byTag("span")[0].text),
-    ["第 2 轮面试", "第 3 轮面试"]);
+    ["Alpha · 第 2 轮面试", "Alpha · 第 3 轮面试"]);
 });
 
 test("a schedule that could not be read is reported, and retry reads it again", async (t) => {

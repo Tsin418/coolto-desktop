@@ -21,7 +21,15 @@ const completeParameters = Type.Object({
 
 export function createAgentTaskLifecycleTools(
   controller: TaskLifecycleController,
+  pendingCards?: () => readonly unknown[],
 ): AgentTool[] {
+  // Without a card there is nothing to accept, and the task would wait for good.
+  const assertCardShown = async (reason: string) => {
+    if (reason !== "approval" || !pendingCards || pendingCards().length > 0 ||
+        await controller.hasApprovalAnswer()) return;
+    throw new Error("现在没有等待用户确认的卡片。请先用对应的 prepare 工具或 request_write_access 显示确认卡；" +
+      "只是要问用户时，请用 reason=answer。");
+  };
   return [
     {
       name: "task_checkpoint", label: "保存 Agent 任务检查点",
@@ -41,6 +49,7 @@ export function createAgentTaskLifecycleTools(
         "必须是本条 assistant message 的唯一工具调用；成功后结束当前 run。",
       parameters: waitParameters,
       execute: async (_id, input) => {
+        await assertCardShown((input as { reason: string }).reason);
         const value = await controller.wait(input as never);
         return { content: [{ type: "text", text: "任务已进入等待。" }], details: value,
           terminate: true };
@@ -59,6 +68,7 @@ export function createAgentTaskLifecycleTools(
       }),
       execute: async (_id, input) => {
         const value = input as { reason: "approval" | "takeover" | "answer"; summary: string };
+        await assertCardShown(value.reason);
         const eventTypes = value.reason === "approval"
           ? ["approval.accepted", "approval.rejected"] : ["user.response"];
         const task = await controller.wait({ ...value, eventTypes });

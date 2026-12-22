@@ -1,6 +1,15 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt as scryptCallback } from "node:crypto";
 
-export const EXPORT_MAX_BYTES = 64 * 1024 * 1024;
+/** Room for every uploaded file of a normal workspace; the body is held in memory as one string. */
+export const EXPORT_MAX_BYTES = 256 * 1024 * 1024;
+
+/** The export would be larger than a file this app can open again. */
+export class ExportTooLargeError extends Error {
+  public constructor() {
+    super("导出内容超过 256 MiB 上限");
+    this.name = "ExportTooLargeError";
+  }
+}
 export const EXPORT_SCRYPT = {
   N: 32_768,
   r: 8,
@@ -34,7 +43,7 @@ export async function encryptExportPayload(
   aad: string,
 ): Promise<EncryptedExportPayload> {
   validatePassphrase(passphrase);
-  if (plaintext.byteLength > EXPORT_MAX_BYTES) throw new Error("导出内容超过 64 MiB 上限");
+  if (plaintext.byteLength > EXPORT_MAX_BYTES) throw new ExportTooLargeError();
   const salt = randomBytes(16);
   const nonce = randomBytes(12);
   const key = await deriveKey(passphrase, salt);
@@ -42,7 +51,7 @@ export async function encryptExportPayload(
   cipher.setAAD(Buffer.from(aad, "utf8"));
   const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   const payload = ciphertext.toString("base64");
-  if (Buffer.byteLength(payload, "utf8") > EXPORT_MAX_BYTES) throw new Error("导出密文超过 64 MiB 上限");
+  if (payload.length > EXPORT_MAX_BYTES) throw new ExportTooLargeError();
   return {
     salt: salt.toString("base64"), nonce: nonce.toString("base64"), tag: cipher.getAuthTag().toString("base64"),
     aadSha256: createHash("sha256").update(aad, "utf8").digest("hex"), payload,
@@ -59,7 +68,7 @@ export async function decryptExportPayload(
   const nonce = decodeExact(encrypted.nonce, 12, "nonce");
   const tag = decodeExact(encrypted.tag, 16, "tag");
   const payload = Buffer.from(encrypted.payload, "base64");
-  if (payload.byteLength > EXPORT_MAX_BYTES) throw new ExportDecryptError("damaged", "导出密文超过 64 MiB 上限");
+  if (payload.byteLength > EXPORT_MAX_BYTES) throw new ExportDecryptError("damaged", "导出密文超过 256 MiB 上限");
   const aadSha256 = createHash("sha256").update(aad, "utf8").digest("hex");
   if (encrypted.aadSha256 !== aadSha256) throw new ExportDecryptError("damaged", "导出 AAD 校验失败");
   const key = await deriveKey(passphrase, salt);

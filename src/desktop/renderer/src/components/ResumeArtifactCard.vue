@@ -3,6 +3,7 @@ import { ArrowUpRight, FileText, HardDrive, RefreshCw } from "@lucide/vue";
 
 import type { ResumeDraftArtifactReference } from "../../../../resume/draft/types";
 import { translate } from "../i18n/locale";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
 
@@ -19,7 +20,7 @@ function stateLabel(
   artifact: ResumeDraftArtifactReference,
   value?: "local_only" | "synced" | "local_changes",
 ) {
-  const progress = resumeDraftProgressLabel(artifact);
+  const progress = resumeDraftProgressLabel({ ...artifact, cloudState: value });
   if (progress) return progress;
   if (value === "synced") return translate("已加入简历库");
   if (value === "local_changes") return translate("本地草稿有新修改");
@@ -45,7 +46,7 @@ function stateLabel(
       <FileText :size="18" :stroke-width="1.6" />
     </span>
     <span class="resume-artifact-copy">
-      <strong>{{ artifact.title }}</strong>
+      <strong>{{ resumeHostLabel(artifact.title) }}</strong>
       <span class="icon-label">
         <RefreshCw
           v-if="cloudState === 'local_changes'"

@@ -11,7 +11,11 @@ interface KeydownEvent extends ImeKeyboardEventLike {
   readonly defaultPrevented: boolean;
   preventDefault(): void;
 }
-type KeydownBinding = (type: "keydown", listener: (event: KeydownEvent) => void) => void;
+type KeydownBinding = (
+  type: "keydown" | "pointerdown" | "beforeinput",
+  listener: (event: KeydownEvent) => void,
+  capture?: boolean,
+) => void;
 interface Page {
   document: { querySelectorAll(selector: string): Iterable<Dialog> };
   window: { addEventListener: KeydownBinding; removeEventListener: KeydownBinding };
@@ -20,8 +24,8 @@ const page = globalThis as unknown as Page;
 
 interface EscapeLayer {
   close: () => void;
-  /** Set for modal dialogs: the dialog and what its fields held when it opened. */
-  dialog?: { element: Dialog | undefined; fields: string } | undefined;
+  /** Set for modal dialogs: the dialog and what its fields held before the user touched it. */
+  dialog?: { element: Dialog | undefined; fields?: string } | undefined;
 }
 
 /** Open layers, oldest first. Escape goes to the newest one only. */
@@ -36,6 +40,25 @@ function fieldsOf(dialog: Dialog | undefined): string {
   return JSON.stringify([...fields].map((field) => field.value || field.textContent));
 }
 
+/**
+ * A dialog may fill its fields itself some time after opening, such as the job it was opened
+ * for. So its own state is read at the first click or key, before that changes anything.
+ */
+const TOUCHES = ["pointerdown", "keydown", "beforeinput"] as const;
+function onTouch(event?: KeydownEvent): void {
+  if (event?.key === "Escape") return;
+  const element = topDialog();
+  for (const { dialog } of layers) {
+    if (dialog && dialog.element === element) dialog.fields ??= fieldsOf(element);
+  }
+}
+
+function listen(on: boolean): void {
+  const bind = on ? page.window.addEventListener : page.window.removeEventListener;
+  bind.call(page.window, "keydown", onKeydown);
+  for (const type of TOUCHES) bind.call(page.window, type, onTouch, true);
+}
+
 function onKeydown(event: KeydownEvent): void {
   // Not ours: cancelling an input-method candidate, a control that used the key itself,
   // or one long press walking through every layer.
@@ -46,7 +69,8 @@ function onKeydown(event: KeydownEvent): void {
   const layer = layers.filter((item) => item.dialog?.element === dialog).at(-1);
   if (!layer) return;
   // Escape never throws away unsaved input; the dialog's own buttons do.
-  if (layer.dialog && fieldsOf(layer.dialog.element) !== layer.dialog.fields) return;
+  const own = layer.dialog?.fields;
+  if (own !== undefined && fieldsOf(layer.dialog?.element) !== own) return;
   event.preventDefault();
   layer.close();
 }
@@ -66,18 +90,15 @@ export function useEscapeLayer(
     const index = layers.indexOf(layer);
     if (index < 0) return;
     layers.splice(index, 1);
-    if (!layers.length) page.window.removeEventListener("keydown", onKeydown);
+    if (!layers.length) listen(false);
   }
 
   function update(): void {
     remove();
     if (!open()) return;
-    // One tick later: v-model fills the fields only after this runs.
-    if (options.dialog) void nextTick(() => {
-      const element = topDialog();
-      layer.dialog = { element, fields: fieldsOf(element) };
-    });
-    if (!layers.length) page.window.addEventListener("keydown", onKeydown);
+    // One tick later the dialog is on the page.
+    if (options.dialog) void nextTick(() => { layer.dialog = { element: topDialog() }; });
+    if (!layers.length) listen(true);
     layers.push(layer);
   }
 

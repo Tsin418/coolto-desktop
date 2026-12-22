@@ -33,7 +33,7 @@ export function registerPreferenceIpc(
   stores: () => Promise<PreferenceSyncStore>,
   proposals: () => Promise<PreferenceProposalService>,
   suggestions: () => Promise<PreferenceSuggestionStore>,
-  signalReader?: PreferenceSignalReader,
+  signals: () => Promise<PreferenceSignalReader>,
 ): void {
   ipc.handle("preferences:list", async (_event, input) => {
     const store = await stores();
@@ -44,7 +44,7 @@ export function registerPreferenceIpc(
     return store.getPreferenceView(preferenceId(id), await suggestions());
   });
   ipc.handle("preferences:resolve", async (_event, input) =>
-    resolveCurrent(await stores(), await suggestions(), resolveInput(input)));
+    resolveCurrent(await stores(), resolveInput(input)));
   ipc.handle("preferences:prepare-create", async (_event, input) =>
     (await proposals()).prepareCreate(createMutationInput(input)));
   ipc.handle("preferences:prepare-create-from-suggestion", async (_event, input, id) =>
@@ -66,25 +66,21 @@ export function registerPreferenceIpc(
   ipc.handle("preferences:suggestions:list", async () => {
     const suggestionStore = await suggestions();
     await suggestionStore.reconcileAccepted(await stores());
-    if (!signalReader) return [];
     const now = new Date();
-    return suggestionStore.refresh(signalReader,
+    return suggestionStore.refresh(await signals(),
       new Date(now.getTime() - 30 * 86_400_000).toISOString(), now.toISOString(), now.toISOString());
   });
-  ipc.handle("preferences:suggestions:reject", async (_event, id) => {
-    if (!signalReader) throw new Error("行为建议来源尚未启用");
-    return (await suggestions()).reject(suggestionId(id), signalReader.evidenceResolver());
-  });
+  ipc.handle("preferences:suggestions:reject", async (_event, id) =>
+    (await suggestions()).reject(suggestionId(id), (await signals()).evidenceResolver()));
   ipc.handle("preferences:suggestions:clear-suppressed", async () =>
     (await suggestions()).clearSuppressions());
 }
 
 async function resolveCurrent(
   store: PreferenceSyncStore,
-  usage: PreferenceSuggestionStore,
   input: PreferenceResolveRequest,
 ): Promise<PreferenceResolutionV1> {
-  const resolution = resolvePreferences({
+  return resolvePreferences({
     preferences: await store.listPreferences(),
     context: {
       ownerId: store.ownerId, sessionId: input.sessionId ?? "settings",
@@ -95,8 +91,4 @@ async function resolveCurrent(
     ...(input.currentOverrides ? { currentOverrides: input.currentOverrides } : {}),
     now: new Date().toISOString(),
   });
-  await Promise.all(resolution.applied
-    .filter((entry) => !entry.preferenceId.startsWith("current-turn:"))
-    .map((entry) => usage.recordUse(entry.preferenceId)));
-  return resolution;
 }

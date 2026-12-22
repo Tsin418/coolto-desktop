@@ -1,9 +1,14 @@
 import type { ApprovalDraft, ApprovalPreviewPreference } from "../approvals/types.js";
 import { scopeKey } from "./normalizer.js";
-import type { PreferenceWriteProposalV1 } from "./types.js";
+import type { PreferenceScopeV1, PreferenceV1, PreferenceWriteProposalV1 } from "./types.js";
 
 export const PREFERENCE_CHANGE_ACTION_TYPE = "preference.change";
 export const PREFERENCE_CHANGE_APPROVAL_SCOPE = "preference.change";
+
+const DESCRIPTIONS: Partial<Record<ApprovalPreviewPreference["action"], string>> = {
+  delete: "接受后从这台电脑上删除，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。",
+  disable: "接受后停用，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。",
+};
 
 export interface PreferenceChangeApprovalPayload {
   proposalId: string;
@@ -14,12 +19,13 @@ export function createPreferenceApprovalDraft(
 ): ApprovalDraft {
   const current = proposal.current;
   const next = proposal.next;
+  const action = previewAction(proposal);
   const preview: ApprovalPreviewPreference = {
-    action: previewAction(proposal),
+    action,
     key: next?.key ?? current?.key ?? "unknown",
-    currentValue: current ? valueText(current.value) : "未设置",
-    proposedValue: next ? valueText(next.value) : "删除后不再生效",
-    scope: next ? scopeKey(next.scope) : current ? scopeKey(current.scope) : "global",
+    currentValue: !current ? "未设置" : action === "enable" ? "已停用" : valueText(current.value),
+    proposedValue: proposedText(action, next),
+    scope: scopeCode((next ?? current)?.scope),
     priority: next?.priority ?? current?.priority ?? null,
     source: next?.source ?? current?.source ?? null,
     explanation: proposal.explanation,
@@ -29,13 +35,9 @@ export function createPreferenceApprovalDraft(
     scopeKey: PREFERENCE_CHANGE_APPROVAL_SCOPE,
     risk: preview.action === "delete" ? "destructive" : "write",
     title: actionTitle(preview.action),
-    description: "接受后会写入本机长期偏好（开源版不连接 Coolto 云）。只影响之后的新任务；已生成的简历、投递记录和历史对话不会改变。",
+    description: DESCRIPTIONS[action] ?? "接受后保存在这台电脑上，之后的新任务会照做；已生成的简历、投递记录和历史对话不会改变。",
     preview: {
-      summary: [
-        { label: "规则", value: preview.key },
-        { label: "作用域", value: preview.scope },
-        { label: "优先级", value: preview.priority === null ? "未设置" : String(preview.priority) },
-      ],
+      summary: [],
       preference: preview,
     },
   };
@@ -57,12 +59,23 @@ function previewAction(
   return proposal.action;
 }
 
+function proposedText(action: ApprovalPreviewPreference["action"], next: PreferenceV1 | null): string {
+  if (action === "delete" || !next) return "删除后不再生效";
+  return action === "disable" ? "停用，可以重新启用" : valueText(next.value);
+}
+
 function actionTitle(action: ApprovalPreviewPreference["action"]): string {
   return {
     create: "保存为长期偏好", update: "更新长期偏好", disable: "停用长期偏好",
     enable: "重新启用长期偏好", delete: "删除长期偏好", reapply: "重新应用长期偏好",
     accept_server: "采用长期偏好的另一版本",
   }[action];
+}
+
+/** The card names the target rule in words; its fingerprint means nothing to the user. */
+function scopeCode(scope: PreferenceScopeV1 | undefined): string {
+  if (!scope) return "global";
+  return scope.targetFingerprint ? `${scope.kind}:target` : scopeKey(scope);
 }
 
 function valueText(value: string | string[]): string {

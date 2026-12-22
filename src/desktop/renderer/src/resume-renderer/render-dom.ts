@@ -163,6 +163,7 @@ export function renderResume(
   page.dataset.templateId = template.template_id;
   page.dataset.profileVersion = template.profile_version;
   page.dataset.profileHash = template.profile_hash;
+  page.dataset.language = structure.language;
   const box = element("div", "resume-document-content-box");
   const content = element("div", "resume-document-content");
   appendHeader(content, structure);

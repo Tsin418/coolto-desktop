@@ -24,24 +24,24 @@ Object.assign(globalThis as any, {
       experiences: {
         search: async () => ({ items: [experience("pending"), { ...experience("pending"), id: "exp-2" }] }),
         get: async () => experience("pending"),
-        history: async () => ({
-          items: [], nextCursor: null, unavailable: false,
-          pendingRevision: experience("pending").currentRevision,
-        }),
+        history: async () => ({ items: [experience("pending").currentRevision], nextCursor: null }),
       },
+      window: { onQuitBlocked: () => () => undefined },
     },
   }),
 });
 
 registerSfc([
-  "ExperienceDetail", "ExperienceTimelineItem", "ExperienceHistory", "ExperienceLibraryView",
+  "ExperienceDetail", "ExperienceTimelineItem", "ExperienceHistory", "ExperienceRevisionItem", "ExperienceLibraryView",
   "ApplicationRecordPanel", "ApplicationCard", "ProfileSyncBanner", "JdArtifactCard",
-  "ResumeLibraryRow", "ApprovalCard", "MailConnectionsSettings", "CalendarSettings", "AiProviderSettings",
+  "ApprovalCard", "MailConnectionsSettings", "MailProviderRow", "CalendarSettings", "AiProviderSettings",
 ]);
 const show = async (name: string, props: Record<string, unknown>) =>
   mountSfc(await loadComponent(name), props).root;
 const labelsModule = "../src/desktop/renderer/src/tracker/application-labels.js";
 const { syncLabel } = await import(labelsModule) as { syncLabel(status: string): string };
+const resumeLabelsModule = "../src/desktop/renderer/src/job-assets/job-repository-labels.js";
+const { resumeSyncLabel } = await import(resumeLabelsModule) as { resumeSyncLabel(status: string): string };
 
 test("an experience saved on this computer reads as saved, a problem still as a problem", async () => {
   const notice = async (status: string) =>
@@ -63,7 +63,8 @@ test("the only version of an experience is its current one, not one waiting to s
   const root = await show("ExperienceHistory", { experience: experience("pending") });
   root.byTag("button")[0]!.props.onClick();
   await settle();
-  assert.equal(stub("ExperienceRevisionItem").label, "当前版本");
+  assert.match(root.text, /当前版本/u);
+  assert.doesNotMatch(root.text, /等待|同步/u);
 });
 
 test("a library of saved experiences does not offer to sync them", async () => {
@@ -106,14 +107,11 @@ test("personal details saved on this computer show no spinner and no queue", asy
   assert.doesNotMatch((await show("ProfileSyncBanner", { status: "failed" })).text, /已保存/u);
 });
 
-test("a resume in the library reads as saved, with or without a working draft", async () => {
-  const badge = async (syncStatus: string) => (await show("ResumeLibraryRow", {
-    entry: { entryId: "r", displayTitle: "简历", syncStatus, availableOperations: [] },
-  })).byClass("library-sync-badge")[0]!.text.trim();
-  assert.equal(await badge("synced"), "已保存");
-  assert.equal(await badge("cloud_only"), "已保存");
+test("a resume in the library reads as saved, with or without a working draft", () => {
+  assert.equal(resumeSyncLabel("synced"), "已保存");
+  assert.equal(resumeSyncLabel("cloud_only"), "已保存");
   for (const status of ["local_only", "local_changes", "cloud_changes", "conflict"]) {
-    assert.notEqual(await badge(status), "已保存");
+    assert.notEqual(resumeSyncLabel(status), "已保存");
   }
 });
 

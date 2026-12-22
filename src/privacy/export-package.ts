@@ -8,7 +8,7 @@ import {
   canonicalExportJson,
   manifestRootSha256,
 } from "./export-canonical.js";
-import { encryptExportPayload } from "./export-crypto.js";
+import { encryptExportPayload, EXPORT_MAX_BYTES, ExportTooLargeError } from "./export-crypto.js";
 import type {
   ExportEnvelopeV1,
   ExportLocalPayload,
@@ -25,6 +25,7 @@ export interface ExportPackageInput {
   includeConversations: boolean;
   includeDrafts: boolean;
   includeTasks: boolean;
+  includeFiles?: boolean;
   passphrase: string;
   mode: ExportSnapshotView["mode"];
   exportId?: string;
@@ -40,7 +41,7 @@ export async function buildExportPackage(input: ExportPackageInput): Promise<Exp
     localConversations: input.includeConversations,
     localDrafts: input.includeDrafts,
     localTasks: input.includeTasks,
-    rawFiles: false,
+    rawFiles: input.includeFiles === true,
   };
   const local = selectLocal(input.local, input);
   assertSafeExportValue(input.snapshot?.entries ?? [], "cloud.entries");
@@ -92,9 +93,7 @@ export async function buildExportPackage(input: ExportPackageInput): Promise<Exp
     },
     payload: ciphertext,
   };
-  if (Buffer.byteLength(canonicalExportJson(envelope), "utf8") > 64 * 1024 * 1024) {
-    throw new Error("导出包超过 64 MiB 上限");
-  }
+  if (Buffer.byteLength(canonicalExportJson(envelope), "utf8") > EXPORT_MAX_BYTES) throw new ExportTooLargeError();
   return envelope;
 }
 
@@ -103,6 +102,10 @@ function selectLocal(local: ExportLocalPayload, input: ExportPackageInput): Expo
     ...(input.includeConversations && local.conversations ? { conversations: local.conversations } : {}),
     ...(input.includeDrafts && local.drafts ? { drafts: local.drafts } : {}),
     ...(input.includeTasks && local.tasks ? { tasks: local.tasks } : {}),
+    ...(local.experienceHistory?.length ? { experienceHistory: local.experienceHistory } : {}),
+    ...(local.answers?.length ? { answers: local.answers } : {}),
+    ...(input.includeFiles && local.materials ? { materials: local.materials } : {}),
+    ...(input.includeFiles && local.deliveryFiles ? { deliveryFiles: local.deliveryFiles } : {}),
   };
 }
 

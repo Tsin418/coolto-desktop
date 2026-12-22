@@ -8,6 +8,7 @@ import { AgentTaskScheduler } from "../../../agent-task/agent-task-scheduler.js"
 import { BrowserAgentProjectionCoordinator } from "./browser-agent-projection-coordinator.js";
 import type { BrowserState } from "../../shared/types.js";
 import { recordManagedTaskStatus } from "../../../diagnostics/record-product-action.js";
+import { reviveLostApprovals } from "../../../agent-task/revive-lost-approvals.js";
 import { isAgentHarnessStateUnreadable } from "../../../agent-task/agent-harness-state-unreadable.js";
 
 export async function createAgentTaskRuntime(
@@ -23,11 +24,17 @@ export async function createAgentTaskRuntime(
     services, status, browserController, browser,
   );
   status.bindSource(() => projection.dispose());
+  // A page the user still has to submit reads the staged resume when it is sent.
+  const cleanupUnlessHeld = async (taskId: string) => {
+    const held = await services.submissionDecisions.listHeld();
+    if (held.some(({ intent }) => intent.taskId === taskId && intent.submitBy === "user")) return;
+    await cleanupTask(taskId);
+  };
   const changed = async (task: import("../../../agent-task/task-types.js").AgentTaskV1) => {
     recordManagedTaskStatus(task.status, { taskId: task.id });
     await projection.taskChanged(task);
     if (["completed", "partially_completed", "failed", "canceled", "expired"]
-      .includes(task.status)) await cleanupTask(task.id).catch(() => undefined);
+      .includes(task.status)) await cleanupUnlessHeld(task.id).catch(() => undefined);
   };
   const agentTasks = new AgentTaskRunner(services, {
     prompt: async (conversationId, content) => {
@@ -35,7 +42,7 @@ export async function createAgentTaskRuntime(
     },
     cancel: () => agent.cancel(),
     revokeBrowserAccess: (reason) => browser.revokeWriteAccess(reason),
-    cleanupTask,
+    cleanupTask: cleanupUnlessHeld,
   }, changed);
   const agentTaskScheduler = new AgentTaskScheduler(
     services,
@@ -53,14 +60,15 @@ export async function createAgentTaskRuntime(
   );
   try {
     await agentTasks.recoverInterrupted();
+    await reviveLostApprovals(services);
     await projection.initialize();
   } catch (error) {
     // A damaged state file costs only the agent tasks: the rest of the account's services
     // still build, and every agent-task call reports the same path-free error. The file is
-    // kept (the persistence recorded the diagnostic) and no scheduler wakes are attempted.
+    // kept (the persistence recorded the diagnostic) and the scheduler stays idle until the
+    // user starts over from the task page.
     if (!isAgentHarnessStateUnreadable(error)) throw error;
     status.clearProjection();
-    agentTaskScheduler.dispose();
     return { agentTasks, agentTaskScheduler };
   }
   agentTaskScheduler.start();

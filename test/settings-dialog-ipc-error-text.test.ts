@@ -40,7 +40,7 @@ test("the preference dialog shows the reason, not Electron's IPC wrapper", async
 test("the export dialog shows the reason, not Electron's IPC wrapper", async () => {
   await assert.rejects(submitPrivacyExport({
     values: { passphrase: "export passphrase", confirmation: "export passphrase" },
-    options: { includeCloudAssets: false, includeConversations: true, includeDrafts: true, includeTasks: true },
+    options: { includeCloudAssets: false, includeConversations: true, includeDrafts: true, includeTasks: true, includeFiles: true },
     reset: () => undefined,
     exportData: rejecting("privacy:export", "导出文件写入失败，请重试"),
   }), { message: "导出文件写入失败，请重试" });

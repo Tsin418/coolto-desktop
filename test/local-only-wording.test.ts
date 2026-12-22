@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { setLocale, translate } from "../src/desktop/renderer/src/i18n/locale.js";
 import { createSyncNowTool } from "../src/tools/sync-now.js";
-import { hostTexts, RENDERER_ROOT, rendererTexts } from "./support/renderer-text.js";
+import { hostTexts, rendererTexts } from "./support/renderer-text.js";
 
 // The open-source build has no Coolto account, no Coolto server and no sync. Its interface
 // must not speak of them, except to say that they are not there.
@@ -14,17 +13,21 @@ const FALSE_ENGLISH = /\b(?:cloud|servers?|sync\w*|outbox|sign(?:ed)?[ -](?:in|o
 const TRUE_STATEMENTS = [
   /不连接 Coolto 云/u, /不会经过 Coolto 云/u, /没有登录账号/u,
   // The system calendar and mailboxes are real services the user connects.
-  /Calendar/u, /邮箱|邮件/u,
+  /系统日历/u, /邮箱|邮件/u,
+  // The user's own account on this computer, and other programs that may hold a file.
+  /系统账户|登录电脑/u, /杀毒软件/u,
   // The user's credentials for other services stay out of model requests and are cleared.
   /登录凭据/u,
+  // The user's own account with the company that runs the mailbox.
+  /Google|Microsoft/u,
   // The user's own account with the company that runs the model.
   /模型服务账户/u,
   // The phrase the user types to confirm a deletion.
   /DELETE MY ACCOUNT/u,
 ];
 
-/** Demo data, and the sign-in and credit screens, which nothing in this build opens. */
-const NOT_SHOWN = /^lib\/|-qa\/|^onboarding\/onboarding-sample-|^credits\/|^components\/(?:LoginScreen|Credit|InsufficientCredits)/u;
+/** Demo data, which this app never shows. */
+const NOT_SHOWN = /^lib\/|-qa\/|^onboarding\/onboarding-sample-/u;
 
 const texts = rendererTexts(NOT_SHOWN);
 
@@ -45,11 +48,6 @@ test("neither does its English version", () => {
       .map(({ at, english }) => `${at} ${JSON.stringify(english)}`);
     assert.deepEqual(offenders, []);
   } finally { setLocale("zh-CN"); }
-});
-
-test("the screens left out are really not opened by the app", () => {
-  const app = readFileSync(`${RENDERER_ROOT}/App.vue`, "utf8");
-  assert.doesNotMatch(app, /<(?:LoginScreen|CreditsHost|CreditDialog|InsufficientCreditsDialog)\b/u);
 });
 
 /** Where the main process words cards, errors and tools that the user or the Agent reads. */

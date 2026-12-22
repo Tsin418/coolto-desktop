@@ -21,16 +21,18 @@ export function createExperienceImportApprovalDraft(
   const duplicates = proposal.candidates.filter(
     (item) => item.duplicateOf !== undefined,
   );
+  const nothingNew = !pending.length && duplicates.length > 0 && !proposal.profileFields.length;
 
   return {
     actionType: EXPERIENCE_IMPORT_ACTION_TYPE,
     scopeKey: EXPERIENCE_IMPORT_APPROVAL_SCOPE,
     risk: "write",
-    title: proposal.profileFields.length
+    title: nothingNew ? "这些经历已在经历仓库里" : proposal.profileFields.length
       ? `导入个人资料与 ${pending.length} 条经历`
       : `写入 ${pending.length} 条经历`,
-    description:
-      "接受后会保存到本机经历库（开源版不连接 Coolto 云）。",
+    description: nothingNew
+      ? "没有新的经历要保存。要更新已有的经历，请在经历仓库里修改，或直接告诉我。"
+      : "接受后会保存到本机经历库。",
     preview: {
       summary: [
         { label: "待写入", value: `${pending.length} 条` },
@@ -51,7 +53,7 @@ export function createExperienceImportApprovalDraft(
         ...(!item.selected && item.duplicateOf
           ? {
               warning:
-                `默认跳过：疑似与“${item.duplicateOf.title}”重复`,
+                `已跳过：经历仓库里已有“${item.duplicateOf.title}”，类别、组织、角色和时间都相同`,
             }
           : {}),
       })),

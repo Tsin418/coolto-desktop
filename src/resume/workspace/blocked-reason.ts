@@ -44,6 +44,11 @@ const RULES: readonly Rule[] = [
     nextStep: "在聊天的确认卡中接受或拒绝即可。" },
 ];
 
+/** The reason alone, for a resume the user knowingly saves or exports below standard. */
+export function resumeShortfallReason(code: string): string {
+  return (RULES.find((entry) => entry.codes.includes(code)) ?? UNFINISHED).reason;
+}
+
 /**
  * Explains the same gate that disables Save and Export; it never decides whether the gate opens.
  * Undefined means nothing is blocking.

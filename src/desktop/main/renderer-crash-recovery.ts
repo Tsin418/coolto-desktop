@@ -13,6 +13,8 @@ export interface RendererCrashRecoveryOptions {
   reload: () => Promise<unknown>;
   now?: () => number;
   record?: (input: RecordLocalDiagnosticInput) => void;
+  /** Asks in place of a page that crashed again right away; resolves to true to load it anyway. */
+  askToReload?: () => Promise<boolean>;
 }
 
 // Without this a crashed (or OOM-killed) renderer leaves a blank window that
@@ -35,6 +37,15 @@ export function attachRendererCrashRecovery(
     // A load replaced by a newer one also rejects; it says nothing about the page.
     void options.reload().catch(() => { if (current === attempt) blank = true; });
   };
+  let asking = false;
+  const ask = async (question: () => Promise<boolean>): Promise<void> => {
+    if (asking) return;
+    asking = true;
+    const again = await question().catch(() => false);
+    asking = false;
+    // Focusing the window may have loaded the page in the meantime.
+    if (again && blank && !window.isDestroyed()) reload(now());
+  };
   window.webContents.on("render-process-gone", (_event, details) => {
     if (details.reason === "clean-exit" || window.isDestroyed()) return;
     const at = now();
@@ -50,7 +61,10 @@ export function attachRendererCrashRecovery(
       },
     });
     if (reloaded) reload(at);
-    else blank = true;
+    else {
+      blank = true;
+      if (options.askToReload && window.isVisible()) void ask(options.askToReload);
+    }
   });
   window.on("focus", () => {
     if (blank && !window.isDestroyed()) reload(now());

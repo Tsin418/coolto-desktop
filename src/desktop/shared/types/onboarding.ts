@@ -39,6 +39,8 @@ export interface OnboardingDesktopApi {
   start(locale: OnboardingLocale): Promise<OnboardingResult>;
   advance(action: OnboardingAction, locale: OnboardingLocale): Promise<OnboardingResult>;
   openBrowserDemo(theme: "light" | "dark"): Promise<void>;
+  /** Lets a finished tour start again. */
+  restart(): Promise<void>;
   skip(): Promise<OnboardingResult>;
   complete(locale: OnboardingLocale): Promise<OnboardingResult>;
 }

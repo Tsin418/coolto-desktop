@@ -2,6 +2,7 @@ import type { WebContents } from "electron";
 
 import { isUserOnlyField, type PageFieldDescriptor } from "../../../browser/user-only-field-policy.js";
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { FIELD_LABEL_SCRIPT } from "./browser-field-label-script.js";
 import { runPageScript } from "./browser-page-script.js";
 
 const USER_ONLY_FIELD_MESSAGE =
@@ -34,6 +35,7 @@ export async function assertFocusNotUserOnlyField(contents: WebContents): Promis
 export function buildFieldDescriptorScript(fillId: string | null): string {
   return `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
+  ${FIELD_LABEL_SCRIPT}
   const focused = () => {
     let el = document.activeElement;
     for (let depth = 0; el && depth < 20; depth += 1) {
@@ -70,8 +72,13 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
   const widget = ['option', 'radio', 'menuitemradio', 'checkbox', 'switch', 'combobox', 'listbox',
     'textbox', 'searchbox', 'spinbutton'].includes(role) || attr(el, 'aria-haspopup') === 'listbox';
   const button = el.tagName === 'BUTTON' || role === 'button';
-  if (!typed && !widget && !button) return null;
   const caption = textOf(el);
+  if (!typed && !widget && !button) {
+    // A plain element can be a home-made select or one of its answers; links cannot.
+    return el.tagName === 'A' || role ? null : { names: [caption.length <= 6 ? caption : '',
+      ...textsAround(el, isOther, caption)].filter(Boolean),
+    group: '', autocomplete: '', choices: [], password: false };
+  }
   const namesOf = (item) => [
     ...(item.labels ? Array.from(item.labels).map(textOf) : []), ...labelledBy(item),
     ...['aria-label', 'placeholder', 'title', 'name', 'id'].map((name) => attr(item, name)),
@@ -82,7 +89,7 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
     return { names: caption.length <= 6 ? [caption] : [], group: '', autocomplete: '',
       choices: [], password: false };
   }
-  const names = namesOf(el);
+  const names = [...namesOf(el), fieldCaption(el), choiceQuestion(el)];
   if (!typed || type === 'checkbox' || type === 'radio') names.push(caption);
   const list = role === 'option' && el.closest('[role="listbox"]');
   if (list) {

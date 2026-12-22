@@ -1,5 +1,6 @@
 import type { ActionExecutor } from "../approvals/executor-registry.js";
 import type { InboxSignalApplicationService } from "../desktop/main/agent-task/inbox-signal-application-service.js";
+import type { MailTrackerUpdateService } from "../desktop/main/mail-connections/mail-tracker-update-service.js";
 import type { InboxSignalInterviewService } from "../desktop/main/agent-task/inbox-signal-interview-service.js";
 
 export function createInboxApplicationApprovalExecutor(
@@ -10,7 +11,7 @@ export function createInboxApplicationApprovalExecutor(
       const proposalId = readProposalId(payload);
       const result = await proposals.execute(proposalId);
       return {
-        summary: "已按确认的邮件信号更新 Application Tracker。",
+        summary: "已根据邮件更新投递追踪。",
         details: {
           proposalId, signalId: result.signalId,
           applicationId: result.application.id,
@@ -30,12 +31,31 @@ export function createInboxInterviewApprovalExecutor(
       const proposalId = readProposalId(payload);
       const interview = await proposals.execute(proposalId);
       return {
-        summary: "已按确认的邮件信号写入 InterviewRound。",
+        summary: "已根据邮件保存面试安排。",
         details: {
           proposalId, interviewId: interview.id,
           applicationId: interview.applicationId,
           scheduledAt: interview.scheduledAt, timezone: interview.timezone,
           status: interview.status,
+        },
+      };
+    },
+  };
+}
+
+export function createMailUpdateApprovalExecutor(updates: MailTrackerUpdateService): ActionExecutor {
+  return {
+    execute: async ({ payload }) => {
+      const view = await updates.execute(readProposalId(payload));
+      return {
+        summary: "已根据邮件更新投递追踪。",
+        details: {
+          companyName: view.companyName, roleName: view.roleName,
+          status: view.statusPath.at(-1) ?? view.currentStatus,
+          ...(view.interview ? {
+            scheduledAt: view.interview.next.scheduledAt ?? null, timezone: view.interview.next.timezone,
+            interviewStatus: view.interview.next.status,
+          } : {}),
         },
       };
     },

@@ -6,6 +6,9 @@ import {
 } from "./application-form.js";
 
 type UpdateField = keyof ApplicationUpdateInput;
+/** The one resume that was sent sits in one of two fields: they always move together. */
+const RESUME_FIELDS = ["resumeId", "resumeFileId"] as const;
+type ResumeLink = Pick<ApplicationUpdateInput, (typeof RESUME_FIELDS)[number]>;
 
 /**
  * An update replaces every field, but the user only typed in some. Fields left as they
@@ -23,6 +26,10 @@ export function mergeApplicationUpdate(
     if (changes[field] === shown[field]) merged[field] = live[field];
     else if (live[field] !== base[field] && live[field] !== changes[field]) return undefined;
   }
+  if (!sameResume(changes, shown)) {
+    if (!sameResume(live, base) && !sameResume(live, changes)) return undefined;
+    for (const field of RESUME_FIELDS) merged[field] = changes[field];
+  }
   return merged as ApplicationUpdateInput;
 }
 
@@ -37,7 +44,14 @@ export function rebaseApplicationForm(
   for (const field of Object.keys(shown) as Array<keyof ApplicationFormModel>) {
     if (form[field] !== shown[field]) rebased[field] = form[field];
   }
+  if (!sameResume(form, shown)) {
+    for (const field of RESUME_FIELDS) rebased[field] = form[field];
+  }
   return rebased as ApplicationFormModel;
+}
+
+function sameResume(left: ResumeLink, right: ResumeLink): boolean {
+  return RESUME_FIELDS.every((field) => (left[field] || null) === (right[field] || null));
 }
 
 export function hasApplicationEdits(

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { app, safeStorage } from "electron";
 
 import {
+  isContextWindow,
   mergeAiProviderWithEnv,
   normalizeAiProviderConfig,
   readAiProviderFromEnv,
@@ -11,6 +12,8 @@ import {
   type AiProviderConfig,
   type AiProviderPublicView,
 } from "../../ai-provider-config.js";
+import { isLoopbackAddress } from "../../agent/provider-address.js";
+import { DEFAULT_LLM_BASE_URL } from "../../local-desktop.js";
 import { assertAiProviderBaseUrl, isSameAiProviderServer } from "./ai-provider-base-url.js";
 import { setAiProviderOverride } from "../../ai-provider-runtime.js";
 import { writeFileDurably } from "./sync/durable-file-write.js";
@@ -19,7 +22,10 @@ const UNREADABLE = Symbol("unreadable");
 const DIRECTORY = "ai-provider";
 const UNREADABLE_KEY_MESSAGE = "无法读取已保存的 API Key，请重新输入 API Key 后保存";
 const KEY_FOR_OTHER_SERVER =
-  "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key 后保存；本机模型服务不校验 Key 时可填任意内容。";
+  "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key。";
+
+const MODEL_REQUIRED = "请填写模型名，它写在模型服务商的文档里";
+const INVALID_CONTEXT_WINDOW = "上下文长度无效，请填写 token 数，例如 128000";
 
 /** The config AI calls use now: the last one read or saved successfully. */
 let live: AiProviderConfig | undefined;
@@ -69,7 +75,21 @@ export class ElectronAiProviderStore {
   }
 
   public async save(input: Partial<AiProviderConfig>): Promise<AiProviderPublicView> {
+    const next = await this.entered(input);
+    if (!safeStorage.isEncryptionAvailable()) {
+      throw new Error("系统安全存储不可用，拒绝保存 API Key");
+    }
+    await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(next)));
+    goLive(next);
+    return toAiProviderPublicView(next);
+  }
+
+  /** The config the values in the form stand for: an empty key field means the saved key. */
+  public async entered(input: Partial<AiProviderConfig>): Promise<AiProviderConfig> {
     if (input.baseUrl !== undefined) assertAiProviderBaseUrl(input.baseUrl);
+    if (input.contextWindow !== undefined && !isContextWindow(input.contextWindow)) {
+      throw new Error(INVALID_CONTEXT_WINDOW);
+    }
     // Read once: a key that cannot be decrypted now (Keychain access denied, a DPAPI key
     // change, a file briefly locked) must not be overwritten by the empty default.
     const keyEntered = Boolean(input.apiKey?.trim());
@@ -82,16 +102,18 @@ export class ElectronAiProviderStore {
       baseUrl: input.baseUrl ?? current.baseUrl,
       modelId: input.modelId ?? current.modelId,
       apiKey: keyEntered && input.apiKey ? input.apiKey : current.apiKey,
+      ...(input.contextWindow ? { contextWindow: input.contextWindow } : {}),
     });
+    // Only the default address has a default model.
+    if (input.modelId?.trim() === "" && !isSameAiProviderServer(next.baseUrl, DEFAULT_LLM_BASE_URL)) {
+      throw new Error(MODEL_REQUIRED);
+    }
     if (!keyEntered && current.apiKey && !isSameAiProviderServer(next.baseUrl, current.baseUrl)) {
+      // A model server on this computer usually has no key at all.
+      if (isLoopbackAddress(next.baseUrl)) return { ...next, apiKey: "" };
       throw new Error(KEY_FOR_OTHER_SERVER);
     }
-    if (!safeStorage.isEncryptionAvailable()) {
-      throw new Error("系统安全存储不可用，拒绝保存 API Key");
-    }
-    await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(next)));
-    goLive(next);
-    return toAiProviderPublicView(next);
+    return next;
   }
 
   public async publicView(): Promise<AiProviderPublicView> {

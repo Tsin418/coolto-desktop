@@ -9,6 +9,9 @@ import {
 import type { AgentEvidenceStore, AgentEvidenceV1 } from "../src/agent-task/evidence-types.js";
 import { TaskLifecycleController } from "../src/agent-task/task-lifecycle-controller.js";
 import { InboxSignalController } from "../src/inbox-signals/inbox-signal-controller.js";
+import { GmailInboxAdapter } from "../src/inbox-signals/gmail-inbox-adapter.js";
+import { formatGmailCursor } from "../src/inbox-signals/gmail-sync-cursor.js";
+import { OutlookInboxAdapter } from "../src/inbox-signals/outlook-inbox-adapter.js";
 import type { BrowserAgentController } from "../src/browser/agent-control-types.js";
 import type {
   InboxIncrementalAdapter,
@@ -42,6 +45,9 @@ test("Inbox controller persists encrypted events, dedupes and records grounded s
   assert.equal(signal.applicationId, "application-1");
   assert.equal(signal.status, "classified");
   assert.equal((await value.controller.list()).length, 1);
+  const [again] = await value.controller.fetch({ connectionId: "gmail-1" });
+  assert.equal(second[0]!.alreadyClassified, undefined);
+  assert.equal(again!.alreadyClassified, true, "it came back after the sync restarted");
   await assert.rejects(value.controller.record({
     eventId: first[0]!.eventId, kind: "offer", confidence: 99,
     applicationId: "application-1", rationale: "Changed classification",
@@ -61,6 +67,25 @@ test("Inbox controller rejects unselected connections and fabricated evidence", 
     applicationId: "application-1", rationale: "Unsupported",
     evidenceQuotes: ["You have an offer"],
   }), /逐字来自当前邮件/u);
+});
+
+test("the next check comes soon while the mailbox still has pages to read", async () => {
+  const value = await setup();
+  const now = Date.now();
+  await value.controller.fetch({ connectionId: "gmail-1" });
+  assert.equal(Date.parse(await value.controller.nextPollAt(now)), now + 15 * 60_000);
+  for (const cursor of [
+    formatGmailCursor({ phase: "list", historyId: "101", pageToken: "p2" }),
+    formatGmailCursor({ phase: "history", historyId: "101", pageToken: "p2" }),
+  ]) {
+    await value.harness.signals.saveCursor({ taskId: value.taskId, provider: "gmail",
+      connectionId: "gmail-1", cursor, updatedAt: new Date(now).toISOString() });
+    assert.equal(Date.parse(await value.controller.nextPollAt(now)), now + 60_000);
+  }
+  const delta = "https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta?";
+  const outlook = new OutlookInboxAdapter();
+  assert.equal(outlook.hasMore(`${delta}$skiptoken=abc`), true);
+  assert.equal(outlook.hasMore(`${delta}$deltatoken=abc`), false);
 });
 
 test("AgentTask cannot wait while a delivered mail event is unclassified", async () => {
@@ -169,6 +194,7 @@ async function setup() {
   ]);
   const adapter: InboxIncrementalAdapter = {
     provider: "gmail",
+    hasMore: (cursor) => new GmailInboxAdapter().hasMore(cursor),
     fetch: async ({ connection: selected }) => ({
       messages: [{ ...message, connectionId: selected.id }], cursor: "101",
     }),

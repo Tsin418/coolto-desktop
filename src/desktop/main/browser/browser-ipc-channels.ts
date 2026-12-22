@@ -68,6 +68,7 @@ export const BROWSER_DOWNLOAD_POPOVER_CHANNELS = {
   focus: "browser-download-popover:focus",
   close: "browser-download-popover:close",
   dismiss: "browser-download-popover:dismiss",
+  reveal: "browser-download-popover:reveal",
 } as const;
 
 export type BrowserIpcChannel =

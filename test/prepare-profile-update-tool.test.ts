@@ -48,7 +48,7 @@ test("profile update is prepared for approval and writes only after acceptance",
   assert.equal(pending.length, 1);
   assert.equal(pending[0]?.actionType, "profile.update");
   assert.equal(pending[0]?.title, "更新个人资料");
-  assert.match(pending[0]?.description ?? "", /本机个人资料/);
+  assert.match(pending[0]?.description ?? "", /保存在这台电脑上的个人资料/);
   assert.doesNotMatch(pending[0]?.description ?? "", /Coolto 同步协议/);
   assert.deepEqual(
     pending[0]?.preview.profileFields?.map((field) => ({

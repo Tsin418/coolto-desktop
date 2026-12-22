@@ -17,6 +17,7 @@ export interface PrepareStagingInput {
   feedUrl: string;
   files: DownloadUpdateInput["files"];
   onProgress?: DownloadUpdateInput["onProgress"];
+  fetch?: DownloadUpdateInput["fetch"];
   download?: (input: DownloadUpdateInput) => Promise<{
     bytes: number;
     sha512: string;
@@ -40,6 +41,7 @@ export async function prepareStaging(
       feedUrl: input.feedUrl,
       targetPath: zipPath,
       ...(input.onProgress ? { onProgress: input.onProgress } : {}),
+      ...(input.fetch ? { fetch: input.fetch } : {}),
     });
     await mkdir(staging, { recursive: true });
     await (input.extractZip ?? extractWithDitto)(zipPath, staging);

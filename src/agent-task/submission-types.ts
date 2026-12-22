@@ -21,6 +21,8 @@ export interface SubmissionIntentV1 {
   rejectedByUserAt: string | null;
   startedAt: string | null;
   submissionReceiptId: string | null;
+  /** "user": the host may not click submit on this site, so the user presses it. */
+  submitBy?: "app" | "user";
 }
 
 export interface SubmissionReceiptV1 {
@@ -41,5 +43,7 @@ export interface SubmissionReceiptV1 {
   status: "confirmed" | "pending" | "failed";
   applicationId: string | null;
   userConfirmedAt: string | null;
+  /** Set when the user said nothing was submitted; the status is then `failed`. */
+  closedByUserAt?: string;
   createdAt: string;
 }

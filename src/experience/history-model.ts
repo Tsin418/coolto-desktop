@@ -2,6 +2,10 @@ import type {
   ExperienceDetail,
   ExperienceRevision,
 } from "../api/types.js";
+import { stripMaterialMarkers } from "./material-content.js";
+
+/** Replaced texts kept for each experience, on top of the current one. */
+export const MAX_OLD_REVISIONS = 50;
 
 const SOURCE_LABELS: Record<string, string> = {
   manual: "手动编辑",
@@ -31,7 +35,8 @@ export function canRestoreExperienceRevision(
   }
   const current = experience.currentRevision;
   if (!current) return true;
-  if (current.id === revision.id || current.content === revision.content) return false;
+  if (current.id === revision.id
+    || stripMaterialMarkers(current.content) === stripMaterialMarkers(revision.content)) return false;
   return !current.revisionHash
     || !revision.revisionHash
     || current.revisionHash !== revision.revisionHash;

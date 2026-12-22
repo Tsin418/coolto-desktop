@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { ref } from "vue";
 
 import type {
   ExperienceDetail,
@@ -18,6 +18,7 @@ import {
   toExperienceEditChanges,
   type ExperienceFormDraft,
 } from "./experience-form";
+import { useUnsavedExperience } from "./use-unsaved-experience";
 
 type EditorMode = "create" | "edit";
 type DetailAction = "archive" | "restore" | "delete";
@@ -37,11 +38,12 @@ export function useExperienceMaintenance(
   const dirty = ref(false);
   const proposal = ref<ExperienceWriteProposal>();
   const syncIssue = ref<ExperienceSyncIssueView>();
-  const unsavedOpen = ref(false);
   const busy = ref(false);
   const error = ref<string>();
-  let leavePromise: Promise<boolean> | undefined;
-  let resolveLeave: ((value: boolean) => void) | undefined;
+  const unsaved = useUnsavedExperience({
+    dirty: () => Boolean(editorMode.value) && dirty.value,
+    discard: discardEditor,
+  });
 
   function startCreate(): void {
     editorMode.value = "create";
@@ -79,6 +81,8 @@ export function useExperienceMaintenance(
             changes: toExperienceEditChanges(source, draft),
           });
     });
+    // Saving before leaving ends here when there is nothing to confirm.
+    if (!proposal.value) unsaved.settle(false);
   }
 
   async function prepareAction(
@@ -134,11 +138,12 @@ export function useExperienceMaintenance(
       syncIssue.value = undefined;
       discardEditor();
       await onApplied(result, current.kind);
+      unsaved.settle(true);
     });
   }
 
   async function requestCancelEditor(): Promise<void> {
-    if (await confirmLeave()) discardEditor();
+    if (await unsaved.confirmLeave()) discardEditor();
   }
 
   function discardEditor(): void {
@@ -150,26 +155,10 @@ export function useExperienceMaintenance(
     error.value = undefined;
   }
 
-  function confirmLeave(): Promise<boolean> {
-    if (!editorMode.value || !dirty.value) return Promise.resolve(true);
-    if (leavePromise) return leavePromise;
-    unsavedOpen.value = true;
-    leavePromise = new Promise<boolean>((resolve) => {
-      resolveLeave = resolve;
-    });
-    return leavePromise;
-  }
-
-  function answerLeave(allow: boolean): void {
-    unsavedOpen.value = false;
-    resolveLeave?.(allow);
-    resolveLeave = undefined;
-    leavePromise = undefined;
-  }
-
   function closeProposal(): void {
     proposal.value = undefined;
     error.value = undefined;
+    unsaved.settle(false);
   }
 
   async function run(task: () => Promise<void>): Promise<void> {
@@ -184,23 +173,11 @@ export function useExperienceMaintenance(
     }
   }
 
-  function beforeUnload(event: BeforeUnloadEvent): void {
-    if (!dirty.value) return;
-    event.preventDefault();
-    event.returnValue = "";
-  }
-
-  onMounted(() => window.addEventListener("beforeunload", beforeUnload));
-  onBeforeUnmount(() => {
-    window.removeEventListener("beforeunload", beforeUnload);
-    answerLeave(false);
-  });
-
   return {
-    answerLeave, busy, closeProposal, confirmLeave, dirty, discardEditor,
+    busy, closeProposal, confirmLeave: unsaved.confirmLeave, dirty, discardEditor,
     editorExperienceId, editorMode, error, executeProposal, initialDraft, openSyncIssue, prepareAction,
     prepareRestoreRevision, prepareSyncAction, proposal, requestCancelEditor, review, startCreate,
-    startEdit, syncIssue, unsavedOpen,
+    startEdit, syncIssue, unsaved,
   };
 }
 

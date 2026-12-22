@@ -62,3 +62,25 @@ test("OpenAI-compatible runtime caps maxTokens for BYO hosts", () => {
   assert.ok(runtime.model.maxTokens <= OPENAI_COMPAT_MAX_TOKENS_CEILING);
   assert.equal(runtime.model.id, "agnes-2.5-flash");
 });
+
+test("model names DeepSeek switched off are replaced where the app or .env.example had filled them in", () => {
+  const model = (baseUrl: string, modelId: string) => normalizeAiProviderConfig({ baseUrl, modelId }).modelId;
+  assert.equal(model("https://api.deepseek.com", "deepseek-chat"), "deepseek-flash");
+  assert.equal(model("https://api.deepseek.com/v1", "deepseek-reasoner"), "deepseek-flash");
+  assert.equal(model("https://api.deepseek.com", "deepseek-v4-pro"), "deepseek-v4-pro");
+  assert.equal(model("https://relay.example/v1", "deepseek-chat"), "deepseek-chat", "a relay may still map it");
+  assert.equal(model("", ""), "deepseek-flash");
+});
+
+test("a context window comes from the form or LLM_CONTEXT_WINDOW and replaces the catalogue's", () => {
+  assert.equal(readAiProviderFromEnv({ LLM_CONTEXT_WINDOW: "32768" }).contextWindow, 32_768);
+  for (const value of ["", "lots", "128", "-1", "1.5"]) {
+    assert.equal("contextWindow" in readAiProviderFromEnv({ LLM_CONTEXT_WINDOW: value }), false, value);
+  }
+  const window = (contextWindow?: number) => {
+    const { model } = createOpenAiCompatibleDependencies("local", "http://localhost:11434/v1", () => "", contextWindow);
+    return [model.contextWindow, model.maxTokens];
+  };
+  assert.deepEqual(window(), [128_000, 16_384]);
+  assert.deepEqual(window(32_768), [32_768, 8_192], "the reply stays well inside a smaller window");
+});

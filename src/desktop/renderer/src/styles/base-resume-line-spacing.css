@@ -55,7 +55,7 @@
 }
 
 .resume-line-spacing-range-wrap input:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--text);
   outline-offset: 4px;
 }
 

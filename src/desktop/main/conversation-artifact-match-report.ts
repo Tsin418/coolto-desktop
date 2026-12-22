@@ -25,5 +25,6 @@ export function matchReportArtifact(
     scorerVersion: report.meta.scorerVersion,
     generatedAt: report.meta.generatedAt,
     expired: report.expired,
+    ...(report.expiredReason ? { expiredReason: report.expiredReason } : {}),
   };
 }

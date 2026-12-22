@@ -12,6 +12,7 @@ const validExport = {
   includeConversations: false,
   includeDrafts: false,
   includeTasks: false,
+  includeFiles: false,
   passphrase: "one-shot passphrase",
 };
 
@@ -32,6 +33,7 @@ test("privacy IPC accepts only fresh plain export payloads", () => {
     includeConversations: false,
     includeDrafts: false,
     includeTasks: false,
+    includeFiles: false,
     passphrase: "one-shot passphrase",
   });
   assert.throws(() => parsePrivacyExportOptions(inherited), /无效/u);

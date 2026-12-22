@@ -57,7 +57,7 @@
   background: transparent;
 }
 
-.experience-revision-item.pending {
+.experience-revision-item.current {
   border-color: transparent;
   background: var(--surface-strong);
 }
@@ -104,7 +104,31 @@
   overflow: visible;
 }
 
+.experience-revision-legend {
+  margin: 11px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.experience-revision-legend ins {
+  margin-left: 8px;
+}
+
+.experience-revision-item del {
+  color: var(--danger);
+  text-decoration: line-through;
+}
+
+.experience-revision-item ins {
+  color: var(--success);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .experience-revision-item footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 11px;
 }
 

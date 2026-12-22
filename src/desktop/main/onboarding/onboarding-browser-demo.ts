@@ -5,6 +5,7 @@ import { app } from "electron";
 import { localScopeKey } from "../../../privacy/local-scope.js";
 
 import type { BrowserPageOperator, FormElementSummary } from "../../../browser/types.js";
+import { hostLanguage, hostText } from "../host-language.js";
 import type { BrowserTab } from "../browser/browser-tab.js";
 import type { BrowserWindowManager } from "../browser/browser-window-manager.js";
 
@@ -17,7 +18,6 @@ type TourPageOperator = BrowserPageOperator & { grantedTabId?(): string | null }
 
 export class OnboardingBrowserDemo {
   readonly #directory: string;
-  readonly #resumePath: string;
   #opening: Promise<void> | undefined;
 
   public constructor(
@@ -27,7 +27,6 @@ export class OnboardingBrowserDemo {
     private readonly operator: TourPageOperator,
   ) {
     this.#directory = join(app.getPath("userData"), "onboarding-demo", localScopeKey(apiBaseUrl, ownerId));
-    this.#resumePath = join(this.#directory, "Coolto-示例岗位简历.pdf");
   }
 
   /** Opens the test page, replacing the one an earlier click opened. */
@@ -61,7 +60,7 @@ export class OnboardingBrowserDemo {
 
   async #fill(): Promise<void> {
     const elements = await this.operator.tagElements();
-    await this.operator.fillField(requireField(elements, "姓名").fillId, "林小满（示例）");
+    await this.operator.fillField(requireField(elements, "姓名").fillId, hostText("林小满（示例）"));
     await this.operator.fillField(
       requireField(elements, "简历联系邮箱").fillId,
       "demo@coolto.example",
@@ -81,6 +80,10 @@ export class OnboardingBrowserDemo {
       throw new Error("浏览器里还有一批填写等待你审核，请先在那个页面接受或拒绝，再打开测试页面。");
     }
     this.operator.revokeWriteAccess("onboarding_demo_reopened");
+  }
+
+  get #resumePath(): string {
+    return join(this.#directory, `${hostText("Coolto-示例岗位简历")}.pdf`);
   }
 
   #tabs(): readonly BrowserTab[] { return this.browser.tabs?.allTabs() ?? []; }
@@ -108,7 +111,7 @@ export class OnboardingBrowserDemo {
       openedId ??= opened[0]?.id;
       const tab = opened.find(isTourTab);
       const state = tab?.getState();
-      if (tab && state?.title === PAGE_TITLE && !state.isLoading) {
+      if (tab && state?.title === hostText(PAGE_TITLE) && !state.isLoading) {
         this.browser.tabs?.select(tab.id);
         return tab.id;
       }
@@ -130,26 +133,26 @@ function requireField(
   fields: FormElementSummary[],
   label: string,
 ): FormElementSummary {
-  const field = fields.find((candidate) => candidate.label.includes(label));
+  const field = fields.find((candidate) => candidate.label.includes(hostText(label)));
   if (!field) throw new Error(`示例申请页缺少字段：${label}`);
   return field;
 }
 
 function demoPageUrl(theme: "light" | "dark"): string {
   const dark = theme === "dark";
-  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>${PAGE_TITLE}</title>
+  const html = `<!doctype html><html lang="${hostLanguage()}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${hostText(PAGE_TITLE)}</title>
 <style>body{font:15px system-ui;margin:0;background:${dark ? "#181818" : "#f7f7f5"};color:${dark ? "#eee" : "#222"}}
 main{max-width:760px;margin:48px auto;padding:28px;background:${dark ? "#242424" : "#fff"};border-radius:12px}
 h1{font-size:24px;margin:0 0 6px}p{color:${dark ? "#aaa" : "#666"}}form{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
 label{display:grid;gap:6px}input{font:inherit;padding:10px;border:1px solid ${dark ? "#444" : "#ccc"};border-radius:8px;background:transparent;color:inherit}
 .wide{grid-column:1/-1}.note{margin-top:22px;padding:12px;border-radius:8px;background:${dark ? "#303030" : "#eee"}}</style></head>
-<body><main><h1>Nova Labs · 数据分析师</h1><p>Coolto 本地示例申请页，不会连接或提交到任何外部网站。</p>
-<form onsubmit="return false"><label>姓名<input name="fullName" autocomplete="off"></label>
-<label>简历联系邮箱<input name="email" type="email" autocomplete="off"></label>
-<label>所在地<input name="location" autocomplete="off"></label>
-<label>测试简历<input name="resume" type="file" accept=".pdf"></label></form>
-<div class="note">填写后请使用 Coolto 的真实页内审核控件逐项接受或拒绝。</div></main></body></html>`;
+<body><main><h1>${hostText("Nova Labs · 数据分析师")}</h1><p>${hostText("Coolto 本地示例申请页，不会连接或提交到任何外部网站。")}</p>
+<form onsubmit="return false"><label>${hostText("姓名")}<input name="fullName" autocomplete="off"></label>
+<label>${hostText("简历联系邮箱")}<input name="email" type="email" autocomplete="off"></label>
+<label>${hostText("所在地")}<input name="location" autocomplete="off"></label>
+<label>${hostText("测试简历")}<input name="resume" type="file" accept=".pdf"></label></form>
+<div class="note">${hostText("填写后，请在页面上逐项接受或拒绝。")}</div></main></body></html>`;
   return `data:text/html;charset=UTF-8,${encodeURIComponent(html)}`;
 }
 

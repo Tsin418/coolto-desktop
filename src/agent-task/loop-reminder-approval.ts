@@ -12,7 +12,7 @@ export function createLoopReminderApprovalDraft(
     scopeKey: `ai-native-reminder:${proposal.applicationId}:${proposal.id}`,
     risk: "write",
     title: "添加求职提醒",
-    description: "确认后写入 App Tracker，并由本机通知调度执行。",
+    description: "确认后存进投递追踪，到时间由这台电脑发出通知。",
     preview: { summary: [
       { label: "提醒", value: proposal.next.title },
       { label: "时间", value: proposal.next.remindAt },

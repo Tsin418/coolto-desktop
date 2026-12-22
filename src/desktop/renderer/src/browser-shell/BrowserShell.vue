@@ -17,7 +17,7 @@ import BrowserPageHandoffButton from "./BrowserPageHandoffButton.vue";
 import BrowserTabStrip from "./BrowserTabStrip.vue";
 import BrowserWindowControls from "./BrowserWindowControls.vue";
 import BrowserNavigationProgress from "./BrowserNavigationProgress.vue";
-import { localeCode, setLocale } from "../i18n/locale";
+import { localeCode, setLocale, translate } from "../i18n/locale";
 
 const shell = window.browserShell;
 
@@ -57,6 +57,7 @@ const canHandOffPage = computed(() => /^https?:\/\//u.test(activeTab.value?.url 
 
 const unsubscribe = shell.onStateChanged((next) => {
   setLocale(next.locale);
+  document.title = translate("Coolto 浏览器");
   state.value = next;
   document.documentElement.classList.toggle("dark", next.theme === "dark");
 });

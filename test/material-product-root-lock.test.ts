@@ -188,3 +188,16 @@ test("a cross-process old marker cannot rename a replacement after directory rec
     await rm(root, { recursive: true, force: true });
   }
 });
+
+// Quitting between creating the directory and writing the marker leaves either empty. Nobody waited
+// long enough to take it over, so the material library failed after a quick restart.
+for (const left of ["directory", "marker"]) test(`an empty lock ${left} left by a closed app does not outlast the wait for it`, async () => {
+  const root = await mkdtemp(join(tmpdir(), "coolto-material-lock-"));
+  const lock = join(root, "material.lock");
+  try {
+    await mkdir(lock);
+    if (left === "marker") await writeFile(materialRootLockMarkerPath(lock, randomUUID()), "");
+    assert.equal(await withMaterialRootLock(lock, async () => "entered", 5_000), "entered");
+    await assert.rejects(stat(lock), { code: "ENOENT" });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

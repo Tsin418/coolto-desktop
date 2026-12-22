@@ -39,15 +39,17 @@ let detail: AgentTaskDetailView = {
     unattended: true, expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     revokedAt: null,
     loop: { kind: "resume_job_apply", resumeTitle: "Backend Resume", sources: ["Acme"] },
+    autoStarts: false,
   },
+  lastReport: null,
   receipts: [{
     id: "receipt-qa", toolName: "browser_navigate", status: "succeeded",
     targetOrigin: "https://jobs.example", errorCode: null,
     evidenceCount: 1, createdAt: now,
   }],
   activity: [{
-    id: "activity-qa", kind: "policy", title: "grant_allowed",
-    detail: "browser_navigate", status: "allow", occurredAt: now,
+    id: "activity-qa", kind: "policy", title: "domain_not_allowed",
+    detail: "", status: "block", occurredAt: now,
   }],
   leads: [{
     id: "lead-qa", company: "Acme", role: "Backend Engineer",
@@ -105,13 +107,20 @@ const agentTasks: DesktopApi["agentTasks"] = {
     return structuredClone(detail);
   },
   submissionReceipt: async () => undefined,
+  delete: async () => undefined,
+  prepareRetry: async () => { throw new Error("not used"); },
+  startOver: async () => undefined,
+  heldSubmissions: async () => [],
+  resolveSubmission: async () => ({ applicationId: null }),
 };
 const api = {
   agentTasks,
   mailConnections: {
     providers: async () => [
-      { provider: "gmail", configured: true, requiredReadScope: "gmail.readonly", sendPermissionRequested: false },
-      { provider: "outlook", configured: true, requiredReadScope: "Mail.Read", sendPermissionRequested: false },
+      { provider: "gmail", configured: true, requiredReadScope: "gmail.readonly", sendPermissionRequested: false,
+        source: "saved", clientId: "qa.apps.googleusercontent.com", hasClientSecret: true },
+      { provider: "outlook", configured: true, requiredReadScope: "Mail.Read", sendPermissionRequested: false,
+        source: "saved", clientId: "00000000-0000-4000-8000-000000000000", hasClientSecret: false },
     ],
     list: async () => [{
       id: "gmail-qa", provider: "gmail", accountEmail: "qa@example.com",
@@ -129,7 +138,7 @@ const answerApproval: DesktopApprovalRequest = {
   id: "approval-answer-qa",
   actionType: "answer_vault.upsert",
   risk: "sensitive",
-  title: "保存到 Answer Vault",
+  title: "保存到常用回答",
   description: "仅在你接受后，将这条常用求职事实写入本机加密存储。",
   preview: {
     summary: [

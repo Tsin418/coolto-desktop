@@ -32,10 +32,11 @@ import { createReuseAdaptation } from "../../resume/workspace/reuse-adaptation.j
 import { createItemLineBudgets } from "../../resume/workspace/item-line-budget.js";
 import { pendingResumeWorkUnitMap } from "../../resume/workspace/work-unit-map.js";
 import { sameResumeGenerationTarget } from "../../resume/source-strategy.js";
-import type { ResumeProfilePreferenceBinding } from "../../resume/workspace/profile-preference-binding.js";
+import { sameProfilePreference, type ResumeProfilePreferenceBinding } from "../../resume/workspace/profile-preference-binding.js";
 import { resolveWorkspaceSeed } from "./create-workspace-seed.js";
 import { sameSelectionPolicy } from "../../resume/workspace/selection-policy.js";
 import { prepareWorkspaceSelection } from "./create-workspace-selection.js";
+import { explainMissingPrerequisites } from "./missing-prerequisites-result.js";
 export function createResumeWorkspaceTool(
   snapshotBuilder: ResumeSourceSnapshotBuilder,
   compiler: ResumeCompiler,
@@ -44,7 +45,7 @@ export function createResumeWorkspaceTool(
   resumeDraftReader?: ResumeReuseDraftSource,
   profilePreferenceContext?: () => Promise<ResumeProfilePreferenceBinding>,
 ): AgentTool<typeof createWorkspaceParameters> {
-  return {
+  return explainMissingPrerequisites(snapshotBuilder, {
     name: "create_resume_workspace",
     label: "创建简历工作区",
     description:
@@ -111,10 +112,7 @@ export function createResumeWorkspaceTool(
         existing.lineBudgetVersion === "item-lines-v1" &&
         sameRecord(existing.itemTiers ?? {}, itemTiers) &&
         sameFixedPresentation(existing.structure, freshStructure) &&
-        (existing.profilePreferenceBinding?.profileEntityVersion ?? null) === (profilePreferenceBinding?.profileEntityVersion ?? null) &&
-        (existing.profilePreferenceBinding?.preferenceResolutionHash ?? null) === (profilePreferenceBinding?.preferenceResolutionHash ?? null) &&
-        (existing.profilePreferenceBinding?.targetFingerprint ?? null) === (profilePreferenceBinding?.targetFingerprint ?? null) &&
-        (existing.profilePreferenceBinding?.profileLocalVersion ?? null) === (profilePreferenceBinding?.profileLocalVersion ?? null)
+        sameProfilePreference(existing.profilePreferenceBinding, profilePreferenceBinding)
       ) {
         return createWorkspaceResult(existing, "unchanged", []);
       }
@@ -245,5 +243,5 @@ export function createResumeWorkspaceTool(
         newItemIds,
       );
     },
-  };
+  });
 }

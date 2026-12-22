@@ -47,8 +47,8 @@ export function createBrowserStartReviewTool(
         note: params.note ?? "",
         instruction:
           "已在页面上注入审核 Overlay。请等待用户在 Overlay 上逐字段决定，" +
-          "不要再调用任何 browser_* 写工具；用户处理完毕后你会收到 " +
-          "browser.review.complete 事件继续下一步。",
+          "不要再调用任何 browser_* 写工具。请结束本轮并告诉用户：处理完后由用户自己提交，" +
+          "表单还有下一步时在对话里说一声再继续。",
       };
       return {
         content: [{ type: "text", text: JSON.stringify(summary) }],

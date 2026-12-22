@@ -14,6 +14,9 @@ export function registerBrowserDownloadPopoverIpc(
   onPopover(ipcMain, manager, C.dismiss, (_event, downloadId) => {
     if (validDownloadId(downloadId)) manager.dismissDownload(downloadId);
   }, true);
+  onPopover(ipcMain, manager, C.reveal, (_event, downloadId) => {
+    if (validDownloadId(downloadId)) manager.revealDownload(downloadId);
+  }, true);
 }
 
 function onPopover(

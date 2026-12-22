@@ -23,6 +23,7 @@ export class BrowserDownloadTracker {
   readonly #projection = new BrowserDownloadProjectionStore();
   readonly #records: BrowserDownloadResult[] = [];
   readonly #reservedPaths = new Set<string>();
+  readonly #savedPaths = new Map<string, string>();
   readonly #onDownload = (_event: Event, item: DownloadItem): void => {
     const id = randomUUID();
     const savePath = this.#reserveSavePath(item.getFilename());
@@ -60,6 +61,7 @@ export class BrowserDownloadTracker {
       const status = state === "completed"
         ? "completed"
         : state === "cancelled" ? "cancelled" : "interrupted";
+      if (status === "completed") this.#savedPaths.set(id, savePath);
       const completedAt = this.#record(item, status);
       this.#projection.update(
         id, status, item.getReceivedBytes(), item.getTotalBytes(), completedAt,
@@ -91,7 +93,11 @@ export class BrowserDownloadTracker {
 
   public snapshot(): BrowserDownloadView[] { return this.#projection.snapshot(); }
 
+  /** Host only: where a finished download was saved. */
+  public savedPath(id: string): string | null { return this.#savedPaths.get(id) ?? null; }
+
   public dismiss(id: string): boolean {
+    this.#savedPaths.delete(id);
     const dismissed = this.#projection.dismiss(id);
     if (dismissed) this.#notify();
     return dismissed;
@@ -123,6 +129,7 @@ export class BrowserDownloadTracker {
     this.#records.length = 0;
     this.#projection.clear();
     this.#reservedPaths.clear();
+    this.#savedPaths.clear();
   }
 
   #reserveSavePath(untrustedName: string): string {

@@ -9,6 +9,7 @@ import {
 import { ManagedTaskPolicyHooks } from "../src/agent-task/managed-task-policy-hooks.js";
 import type { BrowserAgentController } from "../src/browser/agent-control-types.js";
 import { applyToolCapabilities } from "../src/tools/tool-capabilities.js";
+import { acceptPageCard } from "./support/page-card.js";
 
 async function setup(mode: "inactive" | "throw") {
   const ownerId = `owner-policy-${mode}`;
@@ -39,6 +40,7 @@ async function setup(mode: "inactive" | "throw") {
     { name: "browser_fill_field", label: "fill", description: "",
       parameters: {} as never, execute: async () => ({ content: [], details: {} }) },
   ]);
+  acceptPageCard(services, task.id, tab.id, tab.url);
   let access = false;
   let revocations = 0;
   const hooks = new ManagedTaskPolicyHooks({

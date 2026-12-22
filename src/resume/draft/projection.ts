@@ -46,7 +46,7 @@ export function updateDraftWorkspace(
   return {
     ...structuredClone(source),
     conversationIds,
-    title: draftTitle(workspace),
+    title: source.titleEdited ? source.title : draftTitle(workspace),
     updatedAt: now,
     workspace: structuredClone(workspace),
   };
@@ -70,6 +70,12 @@ export function appendDraftCheckpoint(
     updatedAt: now,
     checkpoints: [...source.checkpoints, checkpoint],
   };
+}
+
+/** Keeps the text as it was generated; a below-standard draft has no version of its own yet. */
+export function withFirstVersion(draft: LocalResumeDraft): LocalResumeDraft {
+  return draft.checkpoints.length ? draft
+    : appendDraftCheckpoint(draft, "generated", "生成的初稿");
 }
 
 export function summarizeDraft(draft: LocalResumeDraft): ResumeDraftSummary {

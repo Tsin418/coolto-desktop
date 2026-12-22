@@ -11,8 +11,8 @@ test("JD save approval copy says the JD stays on this device", () => {
   );
   const { title, description } = createJdSaveApprovalDraft(proposal);
   assert.equal(title, "保存岗位描述");
-  assert.equal(description, "接受后会保存到本机 JD 库（开源版不连接 Coolto 云）。");
+  assert.equal(description, "接受后保存到这台电脑上的求职仓库。");
   for (const text of [title, description]) {
-    assert.doesNotMatch(text, /云端|上传|同步队列/u);
+    assert.doesNotMatch(text, /云|上传|同步/u);
   }
 });

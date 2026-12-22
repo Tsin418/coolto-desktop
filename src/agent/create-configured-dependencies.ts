@@ -13,6 +13,7 @@ export function createConfiguredModelDependencies(
     config.modelId || provider.modelId,
     provider.baseUrl,
     () => provider.apiKey,
+    provider.contextWindow,
   );
 }
 

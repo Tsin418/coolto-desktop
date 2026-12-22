@@ -24,7 +24,7 @@ async function executeSave(
     ? await gateway.publishNew(payload, context.request.payloadHash, context.signal)
     : await gateway.publishExisting(payload, context.request.payloadHash, context.signal);
   return {
-    summary: `简历已保存并发布：${payload.title}`,
+    summary: `简历已保存：${payload.title}`,
     details: {
       proposalId: payload.proposalId,
       resumeId: published.id,

@@ -2,11 +2,21 @@
 import { ArrowLeft, FileText, Trash2 } from "@lucide/vue";
 
 import type { MaterialApi, MaterialView } from "@desktop/types/material";
+import { computed } from "vue";
 import { translate } from "../i18n/locale";
+import { materialTypeLabel } from "./material-labels";
 import MaterialOcrReview from "./MaterialOcrReview.vue";
 import MaterialRelationComposer from "./MaterialRelationComposer.vue";
+import type { MaterialExperiences } from "./use-material-experiences";
 
-defineProps<{ material: MaterialView; api?: MaterialApi; busy?: boolean }>();
+const props = defineProps<{
+  material: MaterialView;
+  experiences: MaterialExperiences;
+  api?: MaterialApi;
+  busy?: boolean;
+  /** The user just asked for the text of this image or scan to be recognized. */
+  recognizing?: boolean;
+}>();
 const emit = defineEmits<{
   back: [];
   ocr: [];
@@ -15,6 +25,13 @@ const emit = defineEmits<{
   changed: [];
   error: [message: string];
 }>();
+
+const waiting = computed(() => props.recognizing
+  || props.material.status === "queued" || props.material.status === "processing");
+const canRecognize = computed(() => ["failed", "expired", "needs_confirmation"].includes(props.material.status));
+const emptyText = computed(() => translate(waiting.value
+  ? "正在识别文字，完成后会显示在这里。"
+  : canRecognize.value ? "还没有识别出文字。" : "这份材料没有可显示的文字。"));
 
 function statusLabel(status: MaterialView["status"]): string {
   return translate({
@@ -46,22 +63,25 @@ function sourceLabel(kind: string | undefined): string {
       </button>
     </header>
     <dl class="material-meta-grid">
-      <dt>{{ $t('状态') }}</dt><dd>{{ statusLabel(material.status) }}</dd>
-      <dt>{{ $t('类型') }}</dt><dd>{{ material.mediaKind }}</dd>
+      <dt>{{ $t('状态') }}</dt><dd>{{ statusLabel(recognizing ? 'processing' : material.status) }}</dd>
+      <dt>{{ $t('类型') }}</dt><dd>{{ materialTypeLabel(material.mediaKind) }}</dd>
       <dt>{{ $t('来源') }}</dt><dd>{{ material.sourceLabel || sourceLabel(material.sourceKind) }}</dd>
-      <dt>{{ $t('引用') }}</dt><dd>{{ material.citationCount }}</dd>
       <dt>{{ $t('关联经历') }}</dt>
       <dd v-if="material.relatedExperienceIds.length">
         <ul class="material-related-experiences">
-          <li v-for="experienceId in material.relatedExperienceIds" :key="experienceId">{{ experienceId }}</li>
+          <li v-for="experienceId in material.relatedExperienceIds" :key="experienceId">
+            {{ experiences.title(experienceId) }}
+            <small v-if="experiences.dates(experienceId)">{{ experiences.dates(experienceId) }}</small>
+          </li>
         </ul>
       </dd>
-      <dd v-else class="material-muted">{{ $t('尚未关联 Experience') }}</dd>
+      <dd v-else class="material-muted">{{ $t('尚未关联') }}</dd>
     </dl>
-    <section class="material-preview-section">
-      <h3>{{ $t('本地预览') }}</h3>
-      <p v-if="material.previewText">{{ material.previewText }}<span v-if="material.previewTruncated">…</span></p>
-      <p v-else class="material-muted">{{ $t('正文仍保存在主进程，当前没有可显示的预览。') }}</p>
+    <section v-if="!material.needsUserConfirmation" class="material-preview-section">
+      <h3>{{ $t('文字内容') }}</h3>
+      <!-- Keyboard users scroll it too, and the text can be selected and copied. -->
+      <p v-if="material.text" class="material-text" tabindex="0">{{ material.text }}</p>
+      <p v-else class="material-muted">{{ emptyText }}</p>
     </section>
     <MaterialOcrReview
       v-if="material.ocrConfidence !== null || material.status === 'needs_confirmation'"
@@ -70,18 +90,19 @@ function sourceLabel(kind: string | undefined): string {
       :busy="busy"
       @confirm="emit('confirmOcr', $event)"
     />
-    <button v-if="material.status === 'queued' || material.status === 'failed' || material.status === 'expired'" class="secondary-button" type="button" :disabled="busy" @click="emit('ocr')">
-      {{ busy ? $t('正在处理…') : $t('开始本地 OCR') }}
+    <button v-if="canRecognize" class="secondary-button" type="button" :disabled="busy || recognizing" @click="emit('ocr')">
+      {{ recognizing ? $t('正在处理…') : $t('重新识别文字') }}
     </button>
     <MaterialRelationComposer
       v-if="api && (material.status === 'ready' || material.status === 'unclassified')"
       :key="material.materialId"
       :api="api"
       :material="material"
+      :experiences="experiences"
       :busy="busy"
       @changed="emit('changed')"
       @error="emit('error', $event)"
     />
-    <p v-if="material.lastError" class="material-detail-error" role="alert">{{ material.lastError }}</p>
+    <p v-if="material.lastError" class="material-detail-error" role="alert">{{ $t(material.lastError) }}</p>
   </aside>
 </template>

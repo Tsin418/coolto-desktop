@@ -1,30 +1,22 @@
 <script setup lang="ts">
-import { AlertCircle, BookOpen, CheckCircle, Sparkles } from "@lucide/vue";
+import { AlertCircle, BookOpen, CheckCircle, RefreshCw, Sparkles } from "@lucide/vue";
 
 import type { MatchReportArtifactData, MatchDimensionScore } from "../../../../desktop/shared/types";
 import { translate } from "../i18n/locale";
+import {
+  canMatchAgain, displayScore, reportTime, severityLabel, staleReasonText, tierColor, tierLabel,
+} from "../job-assets/match-report-labels";
 
 defineProps<{
   data: MatchReportArtifactData;
+  /** A run is going on: no new request can be sent. */
+  busy?: boolean;
 }>();
 
 defineEmits<{
   generate: [];
+  rematch: [];
 }>();
-
-function tierLabel(tier: MatchReportArtifactData["tier"]): string {
-  if (tier === "excellent") return translate("优秀");
-  if (tier === "good") return translate("良好");
-  if (tier === "moderate") return translate("基本匹配");
-  return translate("较弱");
-}
-
-function tierColor(tier: MatchReportArtifactData["tier"]): string {
-  if (tier === "excellent") return "#5c9e6f";
-  if (tier === "good") return "#5b8fd4";
-  if (tier === "moderate") return "#c8943a";
-  return "#b95a5a";
-}
 
 function dimensionLabel(key: string): string {
   if (key === "skills") return translate("技能匹配");
@@ -34,34 +26,18 @@ function dimensionLabel(key: string): string {
   return key;
 }
 
-function severityLabel(severity: string): string {
-  if (severity === "must_have") return translate("必须");
-  if (severity === "preferred") return translate("优先");
-  return translate("可选");
-}
-
 function severityColor(severity: string): string {
-  if (severity === "must_have") return "#b95a5a";
-  if (severity === "preferred") return "#c8943a";
-  return "#888";
+  if (severity === "must_have") return "var(--danger)";
+  if (severity === "preferred") return "var(--warning)";
+  return "var(--muted)";
 }
 
 function scoreBarWidth(dim: MatchDimensionScore): string {
   return `${dim.score}%`;
 }
 
-function formatDate(iso: string): string {
-  return iso.slice(0, 16).replace("T", " ");
-}
-
 function formatRatio(value: number): string {
   return `${Math.round(value * 100)}%`;
-}
-
-function displayScore(data: MatchReportArtifactData): number {
-  return typeof data.displayScore === "number"
-    ? data.displayScore
-    : Math.round(data.finalScore);
 }
 
 function confidenceLabel(confidence: MatchReportArtifactData["scoreConfidence"] | undefined): string {
@@ -81,6 +57,7 @@ function confidenceLabel(confidence: MatchReportArtifactData["scoreConfidence"] 
         <span class="match-panel-tier" :style="{ color: tierColor(data.tier) }">
           {{ tierLabel(data.tier) }}
         </span>
+        <span v-if="data.expired" class="match-expired-badge">{{ $t('已失效') }}</span>
         <h2 class="match-panel-title">{{ data.jdTitle }}</h2>
         <p v-if="data.jdCompany" class="match-panel-company">{{ data.jdCompany }}</p>
       </div>
@@ -136,6 +113,10 @@ function confidenceLabel(confidence: MatchReportArtifactData["scoreConfidence"] 
       </ul>
     </section>
 
+    <section v-else class="match-panel-section">
+      <p class="match-panel-empty">{{ $t('没有找到能证明岗位要求的经历原文。补充经历后可以重新匹配。') }}</p>
+    </section>
+
     <section v-if="data.gaps.length > 0" class="match-panel-section">
       <h3 class="match-panel-section-title">
         <AlertCircle :size="14" :stroke-width="2" aria-hidden="true" />
@@ -177,13 +158,25 @@ function confidenceLabel(confidence: MatchReportArtifactData["scoreConfidence"] 
     </section>
 
     <footer class="match-panel-footer">
-      <span>{{ $t('生成于') }} {{ formatDate(data.generatedAt) }}</span>
-      <span v-if="data.expired" class="match-expired-badge">{{ $t('已失效') }}</span>
+      <span>{{ $t('生成于') }} {{ reportTime(data.generatedAt) }}</span>
+      <template v-if="data.expired">
+        <span>{{ staleReasonText(data) }}</span>
+      </template>
       <button
-        class="primary-button icon-label match-panel-generate"
+        v-if="canMatchAgain(data)"
+        class="icon-label match-panel-rematch"
+        :class="data.expired ? 'primary-button' : 'secondary-button'"
         type="button"
-        :disabled="data.expired"
-        :title="data.expired ? $t('报告已失效，请先重新匹配') : undefined"
+        :disabled="busy"
+        @click="$emit('rematch')"
+      >
+        <RefreshCw :size="14" aria-hidden="true" />{{ $t('重新匹配') }}
+      </button>
+      <button
+        v-if="!data.expired"
+        class="primary-button icon-label"
+        type="button"
+        :disabled="busy"
         @click="$emit('generate')"
       >
         <Sparkles :size="14" aria-hidden="true" />

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { JdProposal, JdProposalRequirement } from "./types.js";
+import type { JdDuplicate } from "./library-types.js";
 import type { JdSourceKind } from "./source.js";
 
 export class JdProposalStore {
@@ -13,6 +14,7 @@ export class JdProposalStore {
     targetRole: string | null,
     requirements: JdProposalRequirement[],
     source: { kind?: JdSourceKind; url?: string | null } = {},
+    more: { location?: string | null; duplicate?: JdDuplicate | null } = {},
   ): JdProposal {
     const id = `jd-proposal-${randomUUID()}`;
     this.#active = {
@@ -24,7 +26,10 @@ export class JdProposalStore {
       sourceKind: source.kind ?? "pasted",
       sourceUrl: source.url ?? null,
       requirements: structuredClone(requirements),
-      duplicateStatus: "none",
+      duplicateStatus: !more.duplicate ? "none"
+        : more.duplicate.reason === "same_text" ? "exact" : "similar",
+      location: more.location ?? null,
+      duplicate: more.duplicate ?? null,
       createdAt: new Date().toISOString(),
     };
     return structuredClone(this.#active);

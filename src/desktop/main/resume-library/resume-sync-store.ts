@@ -117,6 +117,35 @@ export class ResumeSyncStore implements ResumePublicationGateway {
     return this.replaceMetadata(current, { status });
   }
 
+  /** The same content as an independent resume; the original stays as it is. */
+  public async createCopy(resumeId: string, title: string): Promise<ResumeFull> {
+    const source = await this.getResume(resumeId);
+    assertAssetCapacity("resume", countLiveAssets(this.store.listEntities("resume")));
+    const now = new Date().toISOString();
+    const full: ResumeFull = {
+      ...structuredClone(source), id: createUuidV7(), title, status: "active",
+      entityVersion: 1, createdAt: now, updatedAt: now,
+    };
+    this.enqueue(full.id, "create", null, full);
+    return full;
+  }
+
+  /** Applications name the resume they were sent with. */
+  public applicationCount(resumeId: string): number {
+    return this.store.listEntities("application").filter((entity) =>
+      entity.operation !== "delete" && entity.payload.resumeId === resumeId).length;
+  }
+
+  public delete(resumeId: string): void {
+    const entity = this.store.getEntity("resume", resumeId);
+    if (!entity || entity.operation === "delete") throw new Error(`简历 ${resumeId} 不存在`);
+    this.store.enqueue({
+      operationId: createUuidV7(), entityType: "resume", entityId: resumeId, action: "delete",
+      expectedVersion: entity.entityVersion, payload: {}, localPayload: entity.payload,
+    });
+    this.trigger();
+  }
+
   public syncStatus(resumeId: string): LocalEntity["syncStatus"] | undefined {
     return this.store.getEntity("resume", resumeId)?.syncStatus;
   }

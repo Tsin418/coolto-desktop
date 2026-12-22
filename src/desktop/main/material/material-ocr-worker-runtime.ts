@@ -4,20 +4,17 @@ import { join } from "node:path";
 
 import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/material-ocr-service.js";
 import type { MaterialOcrSegmentRecord } from "../../../material/material-repository.js";
+import { ocrTextFromTsv } from "../../../material/material-ocr-text.js";
 import type { MaterialMediaKind } from "../../../material/material-types.js";
-import {
-  MAX_OCR_DOCUMENT_PIXELS,
-  MAX_OCR_PAGE_PIXELS,
-  MAX_OCR_PAGES,
-  renderScannedPdfPages,
-} from "./material-ocr-pdf-pages.js";
+import { MAX_OCR_PAGE_PIXELS, scannedPdfPages } from "./material-ocr-pdf-pages.js";
 
 const nodeRequire = createRequire(__filename);
 const MAX_TEXT_CHARS = 180_000;
 const MAX_SEGMENTS_PER_PAGE = 4_000;
 const MAX_SEGMENTS = 20_000;
 const MAX_PAGE_TIME_MS = 120_000;
-const MAX_WORKER_RSS = 512 * 1024 * 1024;
+/** Stops a runaway. The language data alone takes about 500 MB here, the largest picture 100 MB more. */
+const MAX_WORKER_RSS = 1024 * 1024 * 1024;
 const MEDIA_KINDS: Record<MaterialMediaKind, true> = {
   pdf: true, docx: true, text: true, markdown: true, png: true, jpg: true, jpeg: true, scanned_pdf: true,
 };
@@ -69,28 +66,24 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
   });
   try {
     const pages = request.mediaKind === "scanned_pdf"
-      ? await renderScannedPdfPages(request.bytes, nodeRequire) : [Buffer.from(request.bytes)];
-    if (Date.now() >= deadline) throw new Error("OCR 文档已超过 600 秒时限");
-    const pixels = await pagePixels(pages);
-    if (pages.length > MAX_OCR_PAGES || pixels.some((value) => value > MAX_OCR_PAGE_PIXELS)
-      || pixels.reduce((sum, value) => sum + value, 0) > MAX_OCR_DOCUMENT_PIXELS) {
-      throw new Error("OCR 页数或像素超过上限");
-    }
+      ? scannedPdfPages(request.bytes, nodeRequire) : [pictureWithinLimit(Buffer.from(request.bytes))];
     const texts: string[] = [];
     const segments: MaterialOcrSegmentRecord[] = [];
     let totalChars = 0;
-    for (let index = 0; index < pages.length; index += 1) {
+    let pageNumber = 0;
+    for await (const page of pages) {
+      pageNumber += 1;
       if (cancelled.has(request.jobId)) throw new Error("OCR 已取消");
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error("OCR 文档已超过 600 秒时限");
-      const result = await recognizePage(worker, pages[index]!, Math.min(MAX_PAGE_TIME_MS, remaining));
+      const result = await recognizePage(worker, page, Math.min(MAX_PAGE_TIME_MS, remaining));
       assertWorkerMemory();
-      const text = typeof result.data.text === "string" ? result.data.text.trim() : "";
+      const text = ocrTextFromTsv(result.data.tsv);
       if (text) texts.push(text);
       totalChars += text.length;
       if (totalChars > MAX_TEXT_CHARS) throw new Error("OCR 文本超过 180000 字符上限");
       const pageStart = segments.length;
-      appendTsvSegments(segments, result.data.tsv, index + 1, pageStart);
+      appendTsvSegments(segments, result.data.tsv, pageNumber, pageStart);
       if (segments.length - pageStart > MAX_SEGMENTS_PER_PAGE || segments.length > MAX_SEGMENTS) {
         throw new Error("OCR 片段超过上限");
       }
@@ -113,7 +106,7 @@ async function recognizePage(
   let timer: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
-      worker.recognize(image, {}, { text: true, tsv: true }),
+      worker.recognize(image, {}, { text: false, tsv: true }),
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject(new Error("OCR 单页超过 120 秒时限")), timeoutMs);
       }),
@@ -123,8 +116,9 @@ async function recognizePage(
   }
 }
 
-function pagePixels(pages: readonly Buffer[]): number[] {
-  return pages.map(imagePixelsFromHeader);
+function pictureWithinLimit(picture: Buffer): Buffer {
+  if (imagePixelsFromHeader(picture) > MAX_OCR_PAGE_PIXELS) throw new Error("OCR 像素超过上限");
+  return picture;
 }
 
 function imagePixelsFromHeader(bytes: Buffer): number {
@@ -200,7 +194,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function assertWorkerMemory(): void {
-  if (process.memoryUsage().rss > MAX_WORKER_RSS) throw new Error("OCR worker 内存超过 512 MiB 上限");
+  if (process.memoryUsage().rss > MAX_WORKER_RSS) throw new Error("识别这份文件需要的内存过多，已停止");
 }
 
 export function defaultOcrResourceDirectory(): string {

@@ -25,6 +25,8 @@ export interface ApplicationStatusEvent {
   occurredAt: string;
   operationId: string;
   createdAt: string;
+  /** The user corrected a status set by mistake; not a step of the application itself. */
+  correction?: true;
 }
 
 export interface InterviewRound extends TrackerChildBase {

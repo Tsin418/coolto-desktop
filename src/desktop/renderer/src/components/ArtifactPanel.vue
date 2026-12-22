@@ -13,11 +13,15 @@ import type {
   ResumeDraftEditInput,
   ResumeDraftRestoreInput,
 } from "@desktop/types";
+import { translateSentences } from "../i18n/host-sentences";
 import { translate } from "../i18n/locale";
 import A4ResumeEditor from "./A4ResumeEditor.vue";
 import IconButton from "./IconButton.vue";
 import { resumeDraftBlockedReason, resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
+import { belowStandardSummary, shortfallReasons } from
+  "../resume-workspace/resume-quality-mark";
 
 const props = defineProps<{
   draft?: ResumeDraftDetail | undefined;
@@ -45,6 +49,12 @@ const localState = computed(() => {
   if (props.localSaveState === "dirty") return translate("有尚未自动保存的修改");
   if (props.localSaveState === "error") return translate("本地保存失败");
   if (!props.draft) return "";
+  const shortfalls = props.draft.deliveryManifest?.shortfalls;
+  if (shortfalls && !props.draft.pendingChange) {
+    const saved = props.draft.cloudState === "synced";
+    return `${belowStandardSummary(shortfallReasons(shortfalls))} · ${
+      saved ? translate("已加入简历库") : translate("已自动保存到本地")}`;
+  }
   const blocked = resumeDraftBlockedReason(props.draft);
   const progress = blocked ? translate(blocked.reason) : resumeDraftProgressLabel({
     workspaceStatus: props.draft.workspaceStatus,
@@ -84,7 +94,7 @@ const localState = computed(() => {
         </button>
         <div class="artifact-title icon-label">
           <FileText :size="16" :stroke-width="1.8" aria-hidden="true" />
-          <span>{{ draft?.title ?? $t('简历预览') }}</span>
+          <span>{{ draft ? resumeHostLabel(draft.title) : $t('简历预览') }}</span>
         </div>
         <span v-if="draft" class="artifact-local-state">{{ localState }}</span>
       </div>
@@ -97,7 +107,7 @@ const localState = computed(() => {
       />
     </header>
 
-    <div v-if="error" class="artifact-error">{{ error }}</div>
+    <div v-if="error" class="artifact-error" role="alert">{{ translateSentences(error) }}</div>
 
     <div v-if="busy && !draft" class="artifact-loading">
       <LoaderCircle class="spin" :size="20" :stroke-width="1.8" />
@@ -123,7 +133,7 @@ const localState = computed(() => {
           "
         >
           <span>
-            <strong>{{ checkpoint.label }}</strong>
+            <strong>{{ resumeHostLabel(checkpoint.label) }}</strong>
             <small>{{ $tf('本地修订 {revision}', { revision: checkpoint.revision }) }}</small>
           </span>
           <time>{{ new Date(checkpoint.createdAt).toLocaleString($locale()) }}</time>
@@ -148,7 +158,7 @@ const localState = computed(() => {
 
       <footer v-if="draft.pendingChange" class="resume-change-actions">
         <div>
-          <strong>{{ draft.pendingChange.summary }}</strong>
+          <strong>{{ resumeHostLabel(draft.pendingChange.summary) }}</strong>
           <span>{{ $t('修改尚未合并到本地工作稿') }}</span>
         </div>
         <div class="resume-change-buttons">

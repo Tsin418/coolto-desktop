@@ -23,11 +23,11 @@ export const REMINDER_STATUS_LABELS = localizedRecord<ReminderStatus>({
   scheduled: "待提醒", delivered: "已送达", dismissed: "已忽略", canceled: "已取消",
 });
 
-export const CHILD_LABELS = localizedRecord<TrackerChildKind>({
-  interview: "面试", note: "笔记", reminder: "提醒",
-});
-export const MUTATION_LABELS = localizedRecord<TrackerMutationKind>({
-  create: "新增", update: "修改", delete: "删除",
+/** Whole sentences: "Confirm Add Notes?" is what a title put together from two labels says. */
+export const PROPOSAL_TITLES = localizedRecord<`${TrackerMutationKind}_${TrackerChildKind}`>({
+  create_interview: "确认新增面试？", update_interview: "确认修改面试？", delete_interview: "确认删除面试？",
+  create_note: "确认新增笔记？", update_note: "确认修改笔记？", delete_note: "确认删除笔记？",
+  create_reminder: "确认新增提醒？", update_reminder: "确认修改提醒？", delete_reminder: "确认删除提醒？",
 });
 
 /** The `datetime-local` value of an instant on the clock of `timeZone`, or of this computer. */

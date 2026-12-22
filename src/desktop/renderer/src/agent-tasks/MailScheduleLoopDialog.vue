@@ -3,6 +3,7 @@ import { CalendarClock, X } from "@lucide/vue";
 
 import type { DesktopApi, MailConnectionView } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
+import MailSourceFields from "./MailSourceFields.vue";
 import LoopDelegationReview from "./LoopDelegationReview.vue";
 import { loopExpiry7And30Options, loopMailPollIntervalOptions } from "./loop-select-options";
 import { useMailScheduleLoopDialog } from "./use-mail-schedule-loop-dialog";
@@ -22,9 +23,6 @@ const pollIntervalOptions = loopMailPollIntervalOptions();
 const expiryOptions = loopExpiry7And30Options();
 function dismiss(): void { if (!state.busy.value) emit("close"); }
 const focus = useLoopDialogFocus(dismiss);
-function providerLabel(value: MailConnectionView): string {
-  return value.provider === "gmail" ? "Gmail" : "Outlook";
-}
 </script>
 
 <template>
@@ -33,25 +31,15 @@ function providerLabel(value: MailConnectionView): string {
       aria-labelledby="mail-loop-title" @keydown="focus.keydown">
       <header class="loop-dialog-header">
         <div><span class="loop-dialog-icon"><CalendarClock :size="17" aria-hidden="true" /></span>
-          <div><h2 id="mail-loop-title">{{ $t('联动 App 日程') }}</h2>
-            <p>{{ $t('识别邮件后生成确认项，不直接改写投递事实。') }}</p></div></div>
-        <button class="icon-button" type="button" :aria-label="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button>
+          <div><h2 id="mail-loop-title">{{ $t('定期检查收件箱') }}</h2>
+            <p>{{ $t('Agent 按间隔读取新邮件，找到邀请和结果后请你确认。') }}</p></div></div>
+        <button class="icon-button" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button>
       </header>
 
       <form v-if="state.stage.value === 'configure'" class="loop-form" @submit.prevent="state.review">
         <label><span>{{ $t('任务目标') }}</span><input v-model="state.form.goal" data-loop-initial-focus maxlength="4000" required /></label>
-        <fieldset><legend>{{ $t('邮件来源') }}</legend>
-          <label class="loop-check-row"><input v-model="state.form.browserWebmail" type="checkbox" />
-            <span><strong>Browser Webmail</strong><small>{{ $t('支持当前授权域名中的收件箱和发件箱') }}</small></span></label>
-          <label v-for="connection in connections" :key="connection.id" class="loop-check-row">
-            <input type="checkbox" :checked="state.form.mailConnectionIds.includes(connection.id)"
-              @change="state.toggleConnection(connection.id, ($event.target as HTMLInputElement).checked)" />
-            <span><strong>{{ providerLabel(connection) }}</strong><small>{{ connection.accountEmail }}</small></span>
-          </label>
-          <p v-if="!connections.length" class="loop-field-note">{{ $t('当前没有 Gmail/Outlook 直连，仍可使用 Browser Webmail。') }}</p>
-        </fieldset>
-        <label v-if="state.form.browserWebmail"><span>{{ $t('Webmail 域名') }}</span>
-          <input v-model="state.form.allowedDomains" :placeholder="$t('例如 mail.example.com，多个用逗号分隔')" required /></label>
+        <MailSourceFields v-model:browser-webmail="state.form.browserWebmail" v-model:webmail="state.form.webmail"
+          v-model:mail-connection-ids="state.form.mailConnectionIds" :connections="connections" />
         <fieldset><legend>{{ $t('识别方向') }}</legend><div class="loop-choice-row">
           <label><input v-model="state.form.received" type="checkbox" />{{ $t('收件') }}</label>
           <label><input v-model="state.form.sent" type="checkbox" :disabled="!state.form.browserWebmail" />{{ $t('发件') }}</label>
@@ -68,7 +56,7 @@ function providerLabel(value: MailConnectionView): string {
             @update:model-value="state.form.expiryDays = Number($event)"
           /></label>
         </div>
-        <p class="loop-rule">{{ $t('固定规则：不申请发送权限；Application 和面试日程始终逐条确认。') }}</p>
+        <p class="loop-rule">{{ $t('只读取邮件，不会发送或修改。投递状态和面试日程始终逐条确认。') }}</p>
       </form>
       <LoopDelegationReview v-else-if="state.proposal.value" :proposal="state.proposal.value" />
       <p v-if="state.error.value" class="form-error" role="alert">{{ $t(state.error.value) }}</p>

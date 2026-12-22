@@ -1,29 +1,26 @@
 <script setup lang="ts">
-import { CloudUpload, Menu, Plus, RefreshCw, Search } from "@lucide/vue";
+import { Menu, Plus, RefreshCw, Search } from "@lucide/vue";
 
-import type { ExperienceCategory } from "@desktop/types";
+import type { ExperienceKind } from "../../../../experience/experience-kind";
 import ExperienceFilterPopover from "./ExperienceFilterPopover.vue";
 
 defineProps<{
   query: string;
-  category: ExperienceCategory | "";
+  category: ExperienceKind | "";
   status: "active" | "archived";
   tags: string[];
   availableTags: string[];
   filterCount: number;
   loading: boolean;
-  hasPending?: boolean;
-  syncing?: boolean;
 }>();
 defineEmits<{
   "update:query": [value: string];
-  "update:category": [value: ExperienceCategory | ""];
+  "update:category": [value: ExperienceKind | ""];
   "update:status": [value: "active" | "archived"];
   toggleTag: [tag: string];
   clearFilters: [];
   newExperience: [];
   refresh: [];
-  syncAll: [];
   toggleSidebar: [];
 }>();
 </script>
@@ -69,17 +66,6 @@ defineEmits<{
         @toggle-tag="$emit('toggleTag', $event)"
         @clear="$emit('clearFilters')"
       />
-      <button
-        v-if="hasPending"
-        class="experience-refresh icon-button"
-        type="button"
-        :disabled="syncing"
-        :aria-label="$t('刷新保存状态')"
-        :title="$t('刷新保存状态')"
-        @click="$emit('syncAll')"
-      >
-        <CloudUpload :size="16" :class="{ spin: syncing }" aria-hidden="true" />
-      </button>
       <button
         class="experience-refresh icon-button"
         type="button"

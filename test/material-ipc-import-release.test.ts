@@ -82,3 +82,19 @@ test("importing an id that was never picked still reports the registry error", (
   await assert.rejects(invoke("material:import", { fileId: "attachment-not-picked" }), /未找到用户明确选择的附件/u);
   assert.equal(files.list().length, 2);
 }));
+
+test("a file dropped on the library is imported like a picked one, and its path stays in the host", () =>
+  withMaterialIpc(undefined, async (invoke, files) => {
+    const dropped = join(await mkdtemp(join(tmpdir(), "coolto-material-drop-")), "作品说明.txt");
+    await writeFile(dropped, "把漏斗流失点做成 A/B 实验。");
+    try {
+      const captured = await invoke("material:capture-file", dropped) as MaterialSelectedFileMetadata[];
+      assert.deepEqual(captured.map((file) => file.filename), ["作品说明.txt"]);
+      assert.ok(!JSON.stringify(captured).includes("coolto-material-drop-"));
+      const view = await invoke("material:import", { fileId: captured[0]!.id }) as { materialId: string };
+      assert.ok(view.materialId);
+      assert.deepEqual(files.list(), []);
+      // webUtils has no path for something that is not a file on disk.
+      assert.deepEqual(await invoke("material:capture-file", ""), []);
+    } finally { await rm(join(dropped, ".."), { recursive: true, force: true }); }
+  }));

@@ -2,14 +2,15 @@ import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
 import { readConfig } from "../../config.js";
 import type { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
 import type { AgentPromptInput, ConversationDetail, MessageAttachment } from "../shared/types.js";
-import { createPromptMessage, keepSentMessage, transcriptWithSentMessage } from "./agent-prompt-message.js";
-import { compactBeforeAgentPrompt } from "./agent-runtime-compaction.js";
+import { createPromptMessage, keepSentMessage, takeFailedMessage, transcriptWithSentMessage } from "./agent-prompt-message.js";
+import { compactBeforeAgentPrompt, compactDuringAgentRun } from "./agent-runtime-compaction.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import { executeAgentPrompt } from "./agent-runtime-prompt.js";
 import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
 import type { ConversationRunGate } from "./conversation-run-gate.js";
 import type { ConversationStore } from "./conversation-store.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
+import { turnNotices } from "./turn-notices.js";
 
 /** Serialized transcript writes of the runtime; one failed write does not block the next. */
 export interface AgentRunPersistence {
@@ -71,8 +72,10 @@ export async function runAgentPrompt(options: {
   let failed = false;
   let unsaved: { attachments: MessageAttachment[]; timestamp: number } | undefined;
   let unsubscribePersist = () => {};
+  let unbindCompaction = () => {};
   try {
-    const sent = context.sentMessage = createPromptMessage(input, attachments);
+    const sent = context.sentMessage = (input.retry && takeFailedMessage(context, input.text))
+      || createPromptMessage(input, attachments, undefined, await turnNotices(context, conversationId, conversations));
     const saved = await saveBeforeRun(conversationId, context, attachments, conversations, persistence);
     if (!saved) unsaved = { attachments, timestamp: sent.timestamp };
     stop.throwIfAborted();
@@ -81,6 +84,7 @@ export async function runAgentPrompt(options: {
     await compactBeforeAgentPrompt(context, options.compactionThreshold);
     stop.throwIfAborted();
     unsubscribePersist = persistEveryTurn(conversationId, context, persistence);
+    unbindCompaction = compactDuringAgentRun(context, options.compactionThreshold);
     const { messages } = await executeAgentPrompt({
       prompt: input, context, resumeDrafts: options.resumeDrafts, pendingAttachments: attachments,
     });
@@ -108,6 +112,7 @@ export async function runAgentPrompt(options: {
     throw error;
   } finally {
     unsubscribePersist();
+    unbindCompaction();
     unbindStop();
     if (failed) await persistence.snapshot(conversationId, context).catch(() => {});
     traces.finish(conversationId, {

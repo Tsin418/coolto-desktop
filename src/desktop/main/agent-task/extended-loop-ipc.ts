@@ -73,7 +73,6 @@ export function parseFollowUpLoopInput(value: unknown): FollowUpLoopPrepareInput
   const input = record(value);
   return {
     ...base(input), applicationId: text(input.applicationId, "applicationId"),
-    allowedDomains: strings(input.allowedDomains),
     checkIntervalHours: integer(input.checkIntervalHours, 1, 720, "checkIntervalHours"),
   };
 }

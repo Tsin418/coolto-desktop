@@ -1,19 +1,16 @@
 export const feedbackMessages: Record<string, string> = {
   "帮助与反馈": "Help & feedback",
-  "遇到问题或有功能建议，可以通过反馈表单告诉我们。表单会在系统浏览器中打开，Coolto 不会自动附带你的邮箱、简历或聊天内容。": "If you run into a problem or have a feature suggestion, let us know through the feedback form. It opens in your system browser, and Coolto does not automatically include your email, resumes, or chat content.",
-  "提交反馈": "Submit feedback",
+  "遇到问题或有功能建议，可以在 GitHub 上告诉我们。页面会在系统浏览器中打开；那里的内容所有人可见，请不要写入个人信息。Coolto 不会自动附带你的简历或聊天内容。":
+    "Found a problem or have an idea? Tell us on GitHub. The page opens in your browser. Everything there is public, so leave out personal details. Coolto never attaches your resume or chats.",
+  "在 GitHub 上反馈": "Give feedback on GitHub",
   "AI 接口": "AI provider",
-  "填写你自己的 OpenAI 兼容接口。数据只保存在本机，不会经过 Coolto 云。": "Use your own OpenAI-compatible endpoint. Data stays on this device and does not go through Coolto cloud.",
   "接口地址": "Base URL",
   "模型名": "Model",
   "例如 https://api.deepseek.com": "For example https://api.deepseek.com",
-  "例如 deepseek-chat": "For example deepseek-chat",
   "已保存，留空则保持不变": "Saved. Leave blank to keep it",
   "不会显示在界面里": "Never shown in the UI",
-  "兼容 OpenAI Chat Completions。Key 只保存在本机系统凭据库，渲染层拿不到明文。": "Compatible with OpenAI Chat Completions. The key stays in the OS credential store; the renderer never sees the plaintext.",
   "保存 AI 接口": "Save AI provider",
   "已保存，下次对话会使用新配置。": "Saved. The next chat will use the new settings.",
-  "本机工作区": "Local workspace",
   "无法初始化本机工作区": "Could not initialize the local workspace",
   "开源 Desktop 的数据只在本机。你可以查看隐私政策，或清除当前设备上的本地数据。": "Open-source Desktop keeps data on this device. You can review the privacy policy or clear local data on this computer.",
 };

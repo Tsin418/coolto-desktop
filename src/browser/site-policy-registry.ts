@@ -65,7 +65,12 @@ export const NETEASE_163_PERSONAL_SITE_POLICY = personalWebmailPolicy(
   ["mail.163.com", "hw.mail.163.com"],
 );
 
+export const GMAIL_PERSONAL_SITE_POLICY = personalWebmailPolicy(
+  "gmail-personal-web-v1", "Gmail", "mail.google.com",
+);
+
 const POLICIES = [
+  GMAIL_PERSONAL_SITE_POLICY,
   QQ_MAIL_SITE_POLICY,
   OUTLOOK_PERSONAL_SITE_POLICY,
   NETEASE_163_PERSONAL_SITE_POLICY,
@@ -122,9 +127,8 @@ export function isBrowserSitePolicyAllowed(
     const policy = browserSitePolicyForOrigin(origin);
     if (!policy || policy.status === "blocked" ||
         !policy.capabilities.includes("capture_mail")) return false;
-    return policy.status === "verified" || configuredOrigins(
-      "COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS",
-    ).includes(origin);
+    // Copying an open mail changes nothing on the page, and every field must be on it word for word.
+    return true;
   }
   const webmailPolicy = origin ? browserSitePolicyForOrigin(origin) : undefined;
   if (webmailPolicy && (toolName.startsWith("browser_") ||

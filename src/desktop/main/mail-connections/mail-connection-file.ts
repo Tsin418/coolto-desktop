@@ -7,7 +7,20 @@ import { localScopeKey, requireScopedEnvelope, scopedEnvelope } from "../../../p
 import type { MailConnectionView } from "../../shared/types.js";
 import { renameAgentFile } from "../agent-task/atomic-agent-file.js";
 
-export interface StoredConnection extends MailConnectionView { refreshToken: string }
+export interface StoredConnection extends Omit<MailConnectionView, "needsReconnect"> {
+  refreshToken: string;
+  /** The OAuth client the token was issued to. Missing in files from before clients could change. */
+  clientId?: string;
+  /** The provider refused the refresh token for good. */
+  expired?: boolean;
+}
+
+/** What the interface may know: no token, and whether the mailbox needs a new sign-in. */
+export function toView(value: StoredConnection, currentClientId: string | undefined): MailConnectionView {
+  const { refreshToken: _secret, clientId, expired, ...view } = structuredClone(value);
+  const replaced = Boolean(clientId && currentClientId && clientId !== currentClientId);
+  return { ...view, needsReconnect: Boolean(expired) || replaced };
+}
 
 /** The bytes are there but this OS key cannot open them. */
 export const UNREADABLE = Symbol("unreadable");

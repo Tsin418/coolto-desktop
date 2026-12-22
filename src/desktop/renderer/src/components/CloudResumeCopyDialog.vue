@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useEscapeLayer } from "../composables/use-escape-layer";
+
 defineProps<{ title: string }>();
-defineEmits<{ close: []; confirm: [] }>();
+const emit = defineEmits<{ close: []; confirm: [] }>();
+useEscapeLayer(() => true, () => emit("close"), { dialog: true });
 </script>
 
 <template>

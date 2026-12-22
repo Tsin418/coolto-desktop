@@ -27,9 +27,17 @@ const STYLE_LIMIT = /太|过|超/u;
 const EXISTING_RESUME = new RegExp(`${VERB}(?:好|过|完|出来)?的简历`, "gu");
 const REQUESTED = new RegExp(`${VERB}.{0,10}简历|简历.{0,10}(?:生成|制作|开始)`, "u");
 
+const ENGLISH_VERB = "(?:creat|mak|writ|generat|prepar|build|draft|tailor|produc)(?:e|es|ing)?";
+const ENGLISH_REQUESTED = new RegExp(`\\b${ENGLISH_VERB}\\b.{0,60}\\b(?:resume|cv)\\b`, "iu");
+const ENGLISH_DECLINED = new RegExp(
+  "\\b(?:not|don['’]t|no need to|without|never|stop|skip|cancel)\\b.{0,30}\\b(?:resume|cv)\\b" +
+  "|\\bonly (?:save|add)\\b.{0,30}\\b(?:jd|job|role)\\b", "iu");
+
 export function resumeRequestIntent(text: string): "requested" | "declined" | undefined {
   let intent: "requested" | "declined" | undefined;
   for (const raw of text.split(CLAUSE_BREAK)) {
+    if (ENGLISH_DECLINED.test(raw)) { intent = "declined"; continue; }
+    if (ENGLISH_REQUESTED.test(raw)) { intent = "requested"; continue; }
     const clause = raw.replace(ASKING_FORMS, "").replace(EXISTING_RESUME, "");
     const declined = DECLINED.map((pattern) => pattern.exec(clause)).find(Boolean);
     if (declined) {

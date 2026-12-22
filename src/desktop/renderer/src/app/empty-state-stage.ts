@@ -1,6 +1,7 @@
 import type { ResumeLibraryEntry } from "../../../../resume/library/types.js";
 
 export type EmptyStateStage =
+  | "ai_setup"
   | "experience_intake"
   | "general_resume"
   | "job_target"
@@ -8,6 +9,8 @@ export type EmptyStateStage =
   | "active_search";
 
 export interface EmptyStateFacts {
+  /** False while no model service is set up: nothing in the chat can work before that. */
+  aiReady?: boolean;
   experienceCount: number;
   generalResumeCount: number;
   deliveryResumeFileCount: number;
@@ -18,6 +21,7 @@ export interface EmptyStateFacts {
 export function resolveEmptyStateStage(
   facts: EmptyStateFacts,
 ): EmptyStateStage {
+  if (facts.aiReady === false) return "ai_setup";
   if (facts.experienceCount === 0) {
     return "experience_intake";
   }

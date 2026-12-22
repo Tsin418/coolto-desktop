@@ -98,6 +98,7 @@ export function createDemoChatApis(draft: ResumeDraftDetail, now: Date) {
       if (attachments.get(conversationId)?.id !== fileId) throw new Error("附件不存在");
       attachments.delete(conversationId);
     },
+    restore: async ({ conversationId }) => selectDemoAttachment(conversationId),
   };
   const agentApi: DesktopApi["agent"] = {
     pendingApprovals: async () => [],

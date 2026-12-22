@@ -8,6 +8,7 @@ import { createExtractPageTool } from "./extract-page.js";
 import {
   createBrowserControlTools,
   createBrowserWriteTools,
+  createResumeUploadTools,
 } from "./browser/index.js";
 import { createRecruitingFormTools } from "./browser/recruiting-form-tools.js";
 import { createFetchPublicHttpsTextTool } from "./fetch-public-https-text.js";
@@ -28,6 +29,7 @@ import { createPrepareAiNativeLoopTools } from "./prepare-ai-native-loops.js";
 import { createAiNativeTools } from "./ai-native-tool-registry.js";
 import { applyExecutionPolicies } from "./tool-execution-policies.js";
 import { createJobScoutTools } from "./job-scout-tools.js";
+import { createApplicationRecordTools } from "./application-record-tool.js";
 import { createApplicationSubmissionTools } from "./application-submission-tools.js";
 import { createAnswerVaultTools } from "./answer-vault-tools.js";
 import { createInboxTools } from "./inbox-tool-registry.js";
@@ -96,6 +98,7 @@ export function createToolRegistry(
       createPrepareJdImportTool(
         dependencies.jdProposalStore,
         dependencies.approvalManager,
+        dependencies.jdReader,
       ),
       createFetchPublicHttpsTextTool(),
     );
@@ -136,6 +139,7 @@ export function createToolRegistry(
   if (dependencies.applicationSubmission && dependencies.approvalManager) {
     businessTools.push(...createApplicationSubmissionTools(
       dependencies.applicationSubmission, dependencies.approvalManager,
+      () => dependencies.browserPageOperator?.getFillLog() ?? [],
     ));
   }
   businessTools.push(...createAiNativeTools(dependencies));
@@ -147,12 +151,16 @@ export function createToolRegistry(
         : {}),
     }));
   }
-  businessTools.push(...createInboxTools(dependencies));
+  businessTools.push(...createInboxTools(dependencies), ...createApplicationRecordTools(dependencies));
   if (dependencies.browserPageOperator && dependencies.approvalManager) {
     businessTools.push(
       ...createBrowserWriteTools(
         dependencies.browserPageOperator,
         dependencies.approvalManager,
+        dependencies.taskPageAccess,
+      ),
+      ...createResumeUploadTools(
+        dependencies.browserPageOperator, dependencies.approvalManager, dependencies.chosenResumes ?? {},
       ),
     );
   }
@@ -163,7 +171,8 @@ export function createToolRegistry(
   }
   if (dependencies.agentTaskLifecycle) {
     businessTools.push(
-      ...createAgentTaskLifecycleTools(dependencies.agentTaskLifecycle),
+      ...createAgentTaskLifecycleTools(dependencies.agentTaskLifecycle,
+        dependencies.approvalManager && (() => dependencies.approvalManager!.listPending())),
     );
   }
   if (

@@ -5,3 +5,18 @@
  * toast notifications (and taskbar button) with the installed shortcut.
  */
 export const APP_USER_MODEL_ID = "com.coolto.app";
+
+/**
+ * App name of `npm run package:*:local` (scripts/package-local.mjs). It gives that package a
+ * profile of its own, apart from the data of an installed Coolto.
+ */
+export const LOCAL_PACKAGE_NAME = "Coolto Local";
+
+/**
+ * Registering coolto:// is a setting of the whole user account. Only the installed app does it;
+ * a local package, or a check that runs in a temporary profile, would take the links away from it.
+ */
+export function ownsCooltoLinks(app: Pick<Electron.App, "isPackaged" | "getName" | "commandLine">): boolean {
+  return app.isPackaged && app.getName() !== LOCAL_PACKAGE_NAME
+    && !app.commandLine.hasSwitch("user-data-dir");
+}

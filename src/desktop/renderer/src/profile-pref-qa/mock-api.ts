@@ -158,7 +158,8 @@ export function createPhase2QaApi(): DesktopApi {
       providers: async () => [],
       list: async () => [],
       connect: async () => { throw new Error("qa"); },
-      disconnect: async () => undefined,
+      disconnect: async () => ({ provider: "gmail" as const, accessRevoked: true }),
+      cancelConnect: async () => undefined,
     },
     calendar: { status: async () => ({ supported: false, permission: "denied" as const }) },
   } as unknown as DesktopApi;

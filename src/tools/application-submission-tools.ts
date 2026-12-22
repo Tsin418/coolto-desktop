@@ -6,6 +6,7 @@ import {
   createSubmissionApprovalDraft,
   createSubmissionReceiptConfirmationDraft,
 } from "../agent-task/submission-approval.js";
+import type { BrowserFieldWriteRecord } from "../browser/types.js";
 import type { ApplicationSubmissionService } from "../desktop/main/agent-task/application-submission-service.js";
 
 const prepareParameters = Type.Object({
@@ -29,6 +30,7 @@ const syncParameters = Type.Object({
 export function createApplicationSubmissionTools(
   service: ApplicationSubmissionService,
   approvals: ApprovalManager,
+  filled: () => readonly BrowserFieldWriteRecord[] = () => [],
 ): AgentTool[] {
   return [
     {
@@ -42,15 +44,20 @@ export function createApplicationSubmissionTools(
       execute: async (_id, input) => {
         const intent = await service.prepare(input as never);
         const approval = await approvals.request(
-          createSubmissionApprovalDraft(intent), { intentId: intent.id },
+          createSubmissionApprovalDraft(intent, filled()), { intentId: intent.id },
         );
         return {
           content: [{ type: "text", text: JSON.stringify({
             intentId: intent.id,
             approvalRequestId: approval.id,
             expiresAt: intent.expiresAt,
-            instruction: "最终确认卡已显示。调用 task_need_user(reason=approval) 等待决定；" +
-              "收到 approval.accepted 才可 browser_submit，approval.rejected 必须跳过。",
+            submitBy: intent.submitBy ?? "app",
+            instruction: intent.submitBy === "user"
+              ? "这个网站由用户自己点提交，确认卡已显示。调用 task_need_user(reason=approval) 等待决定；" +
+                "收到 approval.accepted 后不要调用 browser_submit，也不要改动这个页面：请用户在浏览器里点提交，" +
+                "再到「Agent 任务」页选择「已投递」或「标记为未投递」。approval.rejected 必须跳过。"
+              : "最终确认卡已显示。调用 task_need_user(reason=approval) 等待决定；" +
+                "收到 approval.accepted 才可 browser_submit，approval.rejected 必须跳过。",
           }) }],
           details: { intent, approvalRequestId: approval.id },
         };

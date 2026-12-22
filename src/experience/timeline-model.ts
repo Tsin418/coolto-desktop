@@ -1,13 +1,11 @@
-import type {
-  ExperienceCategory,
-  ExperienceSummary,
-} from "../api/types.js";
+import type { ExperienceSummary } from "../api/types.js";
 import { normalizeExperienceText } from "./text-highlight.js";
-import { isSkillsExperience } from "./experience-kind.js";
+import { experienceKind, isSkillsExperience, type ExperienceKind } from "./experience-kind.js";
+import { stripMaterialMarkers } from "./material-content.js";
 
 export interface ExperienceTimelineFilters {
   query: string;
-  category: ExperienceCategory | "";
+  category: ExperienceKind | "";
   tags: string[];
 }
 
@@ -24,7 +22,7 @@ export function filterExperienceCatalog(
   const query = normalizeExperienceText(filters.query);
   const wantedTags = filters.tags.map(normalizeExperienceText).filter(Boolean);
   return catalog.filter((experience) => {
-    if (filters.category && experience.category !== filters.category) return false;
+    if (filters.category && experienceKind(experience) !== filters.category) return false;
     if (query && !searchText(experience).includes(query)) return false;
     const tags = new Set(experience.tags.map(normalizeExperienceText));
     return wantedTags.every((tag) => tags.has(tag));
@@ -66,7 +64,7 @@ export function experienceMatchContext(
     (value) => normalizeExperienceText(value).includes(wanted),
   );
   if (tag) return `标签：${tag}`;
-  const line = experience.currentRevision?.content.split(/\r?\n/).find(
+  const line = stripMaterialMarkers(experience.currentRevision?.content ?? "").split(/\r?\n/).find(
     (value) => normalizeExperienceText(value).includes(wanted),
   );
   return line ? shorten(line.trim(), 96) : null;
@@ -79,7 +77,7 @@ function searchText(experience: ExperienceSummary): string {
     experience.role,
     experience.location,
     ...experience.tags,
-    experience.currentRevision?.content,
+    stripMaterialMarkers(experience.currentRevision?.content ?? ""),
   ].filter((value): value is string => typeof value === "string")
     .map(normalizeExperienceText)
     .join(" ");

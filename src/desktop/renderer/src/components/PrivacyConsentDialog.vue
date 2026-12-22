@@ -55,7 +55,7 @@ function keydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="login-screen">
+  <div class="privacy-screen">
     <section
       ref="dialog"
       class="privacy-card"

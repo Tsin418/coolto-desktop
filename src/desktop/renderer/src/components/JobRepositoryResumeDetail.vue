@@ -1,23 +1,21 @@
 <script setup lang="ts">
 import {
-  ArrowLeft,
-  Ellipsis,
-  Eye,
-  Link,
-  Link2Off,
-  Search,
-  Send,
+  Archive, ArchiveRestore, ArrowLeft, ClipboardList, Copy, Eye, Link, Link2Off, Pencil, Search, Send, Trash2,
 } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { JobRepositoryResume, ResumeLibraryEntry } from "@desktop/types";
 import { STATUS_LABELS } from "../tracker/application-labels";
 import {
-  resumeKindLabel,
+  jobOptionLabel,
   resumeSyncLabel,
+  resumeTargetLabel,
   shortDate,
 } from "../job-assets/job-repository-labels";
+import { belowStandardReasons, belowStandardSummary } from
+  "../resume-workspace/resume-quality-mark";
 import JobRepositoryApplicationList from "./JobRepositoryApplicationList.vue";
+import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
 const props = defineProps<{ resume: JobRepositoryResume }>();
 defineEmits<{
@@ -27,6 +25,10 @@ defineEmits<{
   tracker: [];
   automate: [];
   jd: [id: string];
+  rename: [];
+  copy: [];
+  archive: [archived: boolean];
+  delete: [];
 }>();
 
 const showPrimaryJd = computed(
@@ -49,6 +51,8 @@ const relatedJobCount = computed(
   () => (showPrimaryJd.value ? 1 : 0) + otherAppliedJds.value.length,
 );
 const recentApplications = computed(() => props.resume.applications.slice(0, 3));
+const belowStandard = computed(() => belowStandardReasons(props.resume.entry.cloud));
+const archived = computed(() => props.resume.entry.cloud?.status === "archived");
 const canAutomate = computed(() => props.resume.entry.cloud?.status === "active" &&
   props.resume.entry.cloud.qualityStatus === "passed");
 </script>
@@ -63,8 +67,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
         <div>
           <h2>{{ resume.entry.displayTitle }}</h2>
           <p>
-            {{ resume.entry.cloud?.targetRole ?? resumeKindLabel(resume) }}
-        <template v-if="resume.entry.cloud?.status === 'archived'"> · {{ $t('已归档') }}</template>
+            {{ resumeTargetLabel(resume) }}<template v-if="archived"> · {{ $t('已归档') }}</template>
           </p>
         </div>
         <span
@@ -101,24 +104,25 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
         >
           <Send :size="14" aria-hidden="true" />{{ $t('记录投递') }}
         </button>
-        <details class="repository-more-actions">
-          <summary
-            class="repository-more-trigger"
-            :aria-label="$t('更多简历操作')"
-            :aria-disabled="!resume.resumeId"
-          >
-            <Ellipsis :size="17" :stroke-width="1.8" aria-hidden="true" />
-          </summary>
-          <div class="repository-action-menu">
-            <button
-              type="button"
-              :disabled="!resume.resumeId"
-              @click="$emit('tracker')"
-            >
-              {{ $t('查看全部投递') }}
+        <RepositoryActionMenu :label="$t('更多简历操作')">
+          <button class="icon-label" type="button" @click="$emit('rename')">
+            <Pencil :size="14" aria-hidden="true" />{{ $t('重命名') }}
+          </button>
+          <button class="icon-label" type="button" @click="$emit('copy')">
+            <Copy :size="14" aria-hidden="true" />{{ $t('复制一份') }}
+          </button>
+          <template v-if="resume.resumeId">
+            <button class="icon-label" type="button" @click="$emit('archive', !archived)">
+              <component :is="archived ? ArchiveRestore : Archive" :size="14" aria-hidden="true" />{{ archived ? $t('取消归档') : $t('归档简历') }}
             </button>
-          </div>
-        </details>
+            <button class="icon-label" type="button" @click="$emit('tracker')">
+              <ClipboardList :size="14" aria-hidden="true" />{{ $t('查看全部投递') }}
+            </button>
+          </template>
+          <button class="icon-label danger-text" type="button" @click="$emit('delete')">
+            <Trash2 :size="14" aria-hidden="true" />{{ $t('删除简历') }}
+          </button>
+        </RepositoryActionMenu>
       </div>
     </header>
 
@@ -126,9 +130,10 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
       <div class="repository-overview" :aria-label="$t('简历概览')">
         <span>
           <strong>{{ $t('主要目标') }}</strong>
-          {{ resume.kind === 'generic' ? $t('通用简历') : resume.primaryJd.title }}
+          {{ resumeTargetLabel(resume) }}
         </span>
         <span>{{ $tf('{count} 个投递岗位', { count: resume.appliedJds.length }) }}</span>
+        <span v-if="belowStandard">{{ belowStandardSummary(belowStandard) }}</span>
         <span v-if="resume.applicationSummary.latest">
           {{ $tf('最近 {status}', { status: STATUS_LABELS[resume.applicationSummary.latest.status] }) }}
           · {{ shortDate(resume.applicationSummary.latest.occurredAt) }}
@@ -151,7 +156,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
             <Link2Off v-if="resume.primaryJd.state !== 'linked'" :size="15" aria-hidden="true" />
             <Link v-else :size="15" aria-hidden="true" />
             <span>
-              <strong>{{ resume.primaryJd.title }}</strong>
+              <strong>{{ jobOptionLabel(resume.primaryJd) }}</strong>
               <small v-if="resume.primaryJd.state === 'missing'">{{ $t('引用资产已缺失') }}</small>
             </span>
             <span class="repository-relation-badge">
@@ -169,7 +174,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
             <Link2Off v-if="jd.state !== 'linked'" :size="15" aria-hidden="true" />
             <Link v-else :size="15" aria-hidden="true" />
             <span>
-              <strong>{{ jd.title }}</strong>
+              <strong>{{ jobOptionLabel(jd) }}</strong>
               <small v-if="jd.state === 'missing'">{{ $t('引用资产已缺失') }}</small>
             </span>
             <span class="repository-relation-badge">{{ $t('实际投递') }}</span>

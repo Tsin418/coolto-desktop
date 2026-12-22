@@ -83,6 +83,6 @@ test("a clean exit, a destroyed window or a failed reload does not throw or loop
 
 test("the main window wires crash recovery to the same renderer load", async () => {
   const source = await readFile(new URL("../src/desktop/main/index.ts", import.meta.url), "utf8");
-  assert.match(source, /attachRendererCrashRecovery\(window, \{ reload: loadRenderer \}\)/u);
+  assert.match(source, /attachRendererCrashRecovery\(window, \{ reload: loadRenderer,/u);
   assert.match(source, /void loadRenderer\(\);/u);
 });

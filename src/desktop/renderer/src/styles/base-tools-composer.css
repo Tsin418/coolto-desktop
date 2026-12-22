@@ -53,7 +53,8 @@
   background: transparent;
   color: var(--text);
   font-size: 14.5px;
-  line-height: 1.55;
+  /* Whole pixels: a fraction makes one line higher than its box and shows a scrollbar. */
+  line-height: 22px;
 }
 
 .composer textarea::placeholder {

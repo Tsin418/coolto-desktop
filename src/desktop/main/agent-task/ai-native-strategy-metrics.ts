@@ -47,7 +47,7 @@ function sourceKey(application: ApplicationRecord): string {
 }
 
 function resumeVersionKey(application: ApplicationRecord): string {
-  const title = application.resumeTitleSnapshot ?? "未关联 Resume";
+  const title = application.resumeTitleSnapshot ?? "未关联简历";
   const version = application.resumeContentHashSnapshot?.slice(0, 12) ?? "未冻结版本";
   return `${title} · ${version}`;
 }

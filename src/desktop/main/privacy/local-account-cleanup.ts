@@ -7,6 +7,9 @@ import { legacyOwnerKey, localScopeKey, syncScopeKey } from "../../../privacy/lo
 import { resolvesInPlace } from "../owned-real-path.js";
 import { removeSyncDirectory } from "../sync/sync-directory.js";
 
+/** Data that did not open waits here, untouched, until the user clears local data. */
+export const SET_ASIDE_FOLDER = "unreadable-data";
+
 export interface AccountLocalPath {
   rootName: string;
   path: string;
@@ -22,7 +25,7 @@ export function accountLocalPaths(
   const scope = localScopeKey(apiBaseUrl, ownerId);
   return [
     ...["conversations", "resume-drafts", "agent-harness", "agent-evidence",
-      "calendar-links", "mail-connections", "delivery-resume-files",
+      "calendar-links", "calendar-files", "mail-connections", "delivery-resume-files",
       "managed-resume-uploads", "onboarding-demo"]
       .map((rootName) => ({ rootName, path: join(root, rootName, scope), kind: "directory" as const })),
     { rootName: "sync", path: join(root, "sync", syncScopeKey(apiBaseUrl, ownerId)), kind: "directory" },
@@ -38,6 +41,9 @@ export async function clearAccountLocalDirectories(apiBaseUrl: string, ownerId: 
   for (const entry of accountLocalPaths(apiBaseUrl, ownerId, userDataRoot)) {
     try { await removeOwnedPath(userDataRoot, entry); } catch { failures.push(entry.rootName); }
   }
+  // `rm` removes a link itself and never follows it.
+  await rm(join(userDataRoot, SET_ASIDE_FOLDER), { recursive: true, force: true, maxRetries: 5 })
+    .catch(() => { failures.push(SET_ASIDE_FOLDER); });
   if (failures.length > 0) throw new Error("本机账号数据仍有目录未清除");
 }
 

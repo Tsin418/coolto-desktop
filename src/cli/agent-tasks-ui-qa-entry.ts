@@ -33,7 +33,7 @@ app.whenReady().then(async () => {
         (await window.webContents.capturePage()).toPNG());
     }
     expect("00 Answer Vault approval renders immutable facts",
-      approval.includes("保存到 Answer Vault") &&
+      approval.includes("保存到常用回答") &&
       approval.includes("Are you authorized to work in Canada?") &&
       approval.includes("jobs.example"));
     expect("00c resume mismatch renders a normal two-action strategy card",
@@ -48,7 +48,7 @@ app.whenReady().then(async () => {
     await window.webContents.executeJavaScript(
       "document.querySelector('#resume-loop-qa')?.remove()", true,
     );
-    await clickText(window, "联动 App 日程");
+    await clickText(window, "定期检查收件箱");
     await waitFor(window, ".loop-dialog");
     expect("00e Mail Loop dialog exposes source, direction and interval",
       (await text(window)).includes("识别方向") && (await text(window)).includes("检查间隔"));
@@ -67,16 +67,16 @@ app.whenReady().then(async () => {
     expect("02 inspector shows local runtime", wide.text.includes("仅在 App 打开时运行"));
     expect("02a shortlist lead renders", wide.text.includes("Backend Engineer") && wide.text.includes("86"));
     expect("02b Loop summary uses product labels without hashes",
-      wide.text.includes("自动找岗 Loop") && wide.text.includes("Backend Resume") &&
+      wide.text.includes("自动找岗") && wide.text.includes("Backend Resume") &&
       !wide.text.includes("resumeContentHash"));
     if (screenshotPath) await writeFile(
       screenshotVariant(screenshotPath, "task-center"),
       (await window.webContents.capturePage()).toPNG(),
     );
     await clickText(window, "动态");
-    expect("03 activity source loads", (await text(window)).includes("grant_allowed"));
+    expect("03 activity source loads", (await text(window)).includes("网站不在授权范围内"));
     await clickText(window, "回执");
-    expect("04 receipt section renders", (await text(window)).includes("browser_navigate"));
+    expect("04 receipt section renders", (await text(window)).includes("打开网页"));
     await clickText(window, "授权");
     expect("05 grant domains render", (await text(window)).includes("jobs.example"));
     await clickText(window, "概览");

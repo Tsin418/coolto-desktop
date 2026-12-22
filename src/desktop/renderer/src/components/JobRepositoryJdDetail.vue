@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import {
+  Archive,
+  ArchiveRestore,
   ArrowLeft,
-  Ellipsis,
+  ClipboardList,
+  ExternalLink,
   FileSearch,
   FileText,
   Link2Off,
+  Pencil,
   Send,
   Sparkles,
+  Trash2,
 } from "@lucide/vue";
 import { computed } from "vue";
 
@@ -19,10 +24,15 @@ import { STATUS_LABELS } from "../tracker/application-labels";
 import {
   assetSyncLabel,
   jobSubtitle,
+  relatedResumeCount,
   resumeSyncLabel,
   shortDate,
 } from "../job-assets/job-repository-labels";
+import { jdSourceLabel } from "../job-assets/jd-source-label";
+import { desktopApi } from "../lib/desktop-api";
+import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 import JobRepositoryApplicationList from "./JobRepositoryApplicationList.vue";
+import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
 const props = defineProps<{
   jd: JobRepositoryJd;
@@ -36,6 +46,9 @@ defineEmits<{
   record: [];
   tracker: [];
   resume: [entryId: string];
+  edit: [];
+  archive: [archived: boolean];
+  delete: [];
 }>();
 
 const targetedResumes = computed(() => {
@@ -43,9 +56,6 @@ const targetedResumes = computed(() => {
   return props.resumes.filter((resume) => ids.has(resume.entry.entryId));
 });
 const recentApplications = computed(() => props.jd.applications.slice(0, 3));
-const relatedResumeCount = computed(
-  () => targetedResumes.value.length + props.jd.otherUsedResumes.length,
-);
 
 function importanceLabel(value: string | null): string {
   if (value === "must_have") return translate("必须");
@@ -69,7 +79,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
       <div class="repository-detail-title">
         <div>
           <h2>{{ jd.title }}</h2>
-          <p v-if="jobSubtitle(jd)">{{ jobSubtitle(jd) }}</p>
+          <p v-if="jobSubtitle(jd) || jd.archived">{{ [jobSubtitle(jd), jd.archived ? $t('已归档') : ''].filter(Boolean).join(' · ') }}</p>
         </div>
         <span
           v-if="jd.syncStatus !== 'clean'"
@@ -86,36 +96,46 @@ function resumeEntryId(resumeId: string | null): string | undefined {
         <button class="secondary-button icon-label" type="button" @click="$emit('record')">
           <Send :size="14" aria-hidden="true" />{{ $t('记录投递') }}
         </button>
-        <details class="repository-more-actions">
-          <summary class="repository-more-trigger" :aria-label="$t('更多岗位操作')">
-            <Ellipsis :size="17" :stroke-width="1.8" aria-hidden="true" />
-          </summary>
-          <div class="repository-action-menu">
-            <button class="icon-label" type="button" @click="$emit('match')">
-              <FileSearch :size="14" aria-hidden="true" />{{ $t('匹配经历') }}
-            </button>
-            <button type="button" @click="$emit('tracker')">{{ $t('查看全部投递') }}</button>
-          </div>
-        </details>
+        <button class="secondary-button icon-label" type="button" @click="$emit('match')">
+          <FileSearch :size="14" aria-hidden="true" />{{ $t('匹配经历') }}
+        </button>
+        <RepositoryActionMenu :label="$t('更多岗位操作')">
+          <button class="icon-label" type="button" @click="$emit('edit')">
+            <Pencil :size="14" aria-hidden="true" />{{ $t('编辑岗位') }}
+          </button>
+          <button class="icon-label" type="button" @click="$emit('archive', !jd.archived)">
+            <component :is="jd.archived ? ArchiveRestore : Archive" :size="14" aria-hidden="true" />{{ jd.archived ? $t('取消归档') : $t('归档岗位') }}
+          </button>
+          <button class="icon-label" type="button" @click="$emit('tracker')">
+            <ClipboardList :size="14" aria-hidden="true" />{{ $t('查看全部投递') }}
+          </button>
+          <button class="icon-label danger-text" type="button" @click="$emit('delete')">
+            <Trash2 :size="14" aria-hidden="true" />{{ $t('删除岗位') }}
+          </button>
+        </RepositoryActionMenu>
       </div>
     </header>
 
     <div class="repository-detail-scroll">
       <div class="repository-overview" :aria-label="$t('岗位概览')">
-        <span>{{ $tf('{count} 份关联简历', { count: relatedResumeCount }) }}</span>
+        <span>{{ $tf('{count} 份关联简历', { count: relatedResumeCount(jd) }) }}</span>
         <span>{{ $tf('{count} 次投递', { count: jd.applicationSummary.total }) }}</span>
         <span v-if="jd.applicationSummary.latest">
           {{ $tf('最近 {status}', { status: STATUS_LABELS[jd.applicationSummary.latest.status] }) }}
           · {{ shortDate(jd.applicationSummary.latest.occurredAt) }}
         </span>
+        <span>{{ $tf('来源：{source}', { source: jdSourceLabel(jd.sourceKind, jd.sourceUrl) }) }}</span>
+        <button v-if="jd.sourceUrl" class="repository-link-action icon-label" type="button" :title="jd.sourceUrl" @click="desktopApi.shell.openExternal(jd.sourceUrl)">
+          <ExternalLink :size="12" aria-hidden="true" />{{ $t('打开岗位链接') }}
+        </button>
       </div>
 
       <section class="repository-section">
         <div class="repository-section-heading">
           <h3>{{ $t('关联简历') }}</h3>
-          <span>{{ relatedResumeCount }}</span>
+          <span>{{ relatedResumeCount(jd) }}</span>
         </div>
-        <div v-if="relatedResumeCount" class="repository-reference-list">
+        <div v-if="relatedResumeCount(jd)" class="repository-reference-list">
           <button
             v-for="resume in targetedResumes"
             :key="resume.entry.entryId"
@@ -125,7 +145,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
             <FileText :size="15" aria-hidden="true" />
             <span>
               <strong>{{ resume.entry.displayTitle }}</strong>
-              <small>{{ resume.entry.cloud?.targetRole ?? resume.entry.local?.targetRole ?? $t('未填写目标岗位') }}</small>
+              <small>{{ resume.entry.cloud?.targetRole ?? resume.entry.local?.targetRole ?? $t('未填写目标岗位') }}{{ belowStandardReasons(resume.entry.cloud) ? ` · ${$t('未达标')}` : '' }}</small>
             </span>
             <span class="repository-reference-badges">
               <span class="repository-relation-badge">{{ $t('针对本岗位') }}</span>
@@ -149,7 +169,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
               $emit('resume', resumeEntryId(resume.id)!)
             "
           >
-            <Link2Off v-if="resume.state !== 'linked'" :size="15" aria-hidden="true" />
+            <Link2Off v-if="resume.state === 'missing'" :size="15" aria-hidden="true" />
             <FileText v-else :size="15" aria-hidden="true" />
             <span>
               <strong>{{ resume.title }}</strong>

@@ -23,3 +23,11 @@ test("conversation row keys only switch chats when the row itself has focus", as
     "Space on a row button is swallowed by the row");
   assert.doesNotMatch(row, /@keydown\.(enter|space)(\.prevent)?="/u);
 });
+
+test("the open menu of a conversation stays above the rows below while it is pressed", async () => {
+  const css = await source("styles/base-sidebar-conversations.css");
+  // Pressing the menu also presses its row; the scaled row let the next rows cover the menu,
+  // so "delete" never received its click.
+  assert.match(css, /\.conversation-row:active:not\(\.disabled, :has\(\.conversation-menu\)\) \{/u);
+  assert.match(css, /\.conversation-row:has\(\.conversation-menu\) \{\s*z-index: 1;/u);
+});

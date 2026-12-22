@@ -1,5 +1,6 @@
 import type {
   JobFilter,
+  RepositorySort,
   RepositoryView,
   ResumeFilter,
 } from "./job-repository-filter";
@@ -9,6 +10,7 @@ export interface JobRepositoryNavigationState {
   query: string;
   jobFilter: JobFilter;
   resumeFilter: ResumeFilter;
+  sort: RepositorySort;
   selectedJdId: string | null;
   selectedResumeId: string | null;
   detailOpen: boolean;
@@ -20,6 +22,7 @@ export function defaultJobRepositoryNavigation(): JobRepositoryNavigationState {
     query: "",
     jobFilter: "",
     resumeFilter: "",
+    sort: "recent",
     selectedJdId: null,
     selectedResumeId: null,
     detailOpen: false,

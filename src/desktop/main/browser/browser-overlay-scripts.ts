@@ -24,12 +24,14 @@ const COPY = {
     progress: "已处理 {done}/{total}", acceptAll: "✓ 全部接受", rejectAll: "× 全部拒绝",
     field: "审核字段：", accept: "✓ 接受", reject: "× 拒绝",
     pending: "待审核", accepted: "已接受", rejected: "已拒绝",
+    rejectedByHand: "请在网页上重选",
   },
   "en-US": {
     region: "Fill review", title: "Coolto filled these fields. Review each change.",
     progress: "{done}/{total} reviewed", acceptAll: "✓ Accept all", rejectAll: "× Reject all",
     field: "Review field: ", accept: "✓ Accept", reject: "× Reject",
     pending: "Pending", accepted: "Accepted", rejected: "Rejected",
+    rejectedByHand: "Choose again on the page",
   },
 } as const;
 
@@ -138,7 +140,8 @@ ${OVERLAY_VIEWPORT_RUNTIME_SCRIPT}
       || entry.accept.getAttribute('aria-pressed') !== String(fieldDecision === 'accepted')
       || entry.reject.getAttribute('aria-pressed') !== String(fieldDecision === 'rejected')
       || entry.decision.textContent !== (fieldDecision === 'accepted'
-        ? copy.accepted : fieldDecision === 'rejected' ? copy.rejected : copy.pending)) return null;
+        ? copy.accepted : fieldDecision !== 'rejected' ? copy.pending
+        : entry.record.elementType === 'choice' ? copy.rejectedByHand : copy.rejected)) return null;
     if (!offscreen) {
       const badgeStyle = getComputedStyle(entry.badge);
       if (badgeStyle.position !== 'absolute' || badgeStyle.pointerEvents !== 'auto'

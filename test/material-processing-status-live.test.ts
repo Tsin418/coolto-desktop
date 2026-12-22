@@ -66,6 +66,11 @@ test("a crash leftover stays recovered across reads and saves, and a new OCR run
     const reopened = new EncryptedMaterialRepository(root, "owner-a", key);
     assert.equal((await reopened.get(id))?.lifecycleStatus, "queued");
     assert.equal((await reopened.list())[0]?.lastError, "OCR interrupted; queued for retry");
+    // Waiting for its next turn is a status, not an error to show.
+    const views = new MaterialViewService(reopened);
+    const [listed] = await views.list();
+    assert.deepEqual([listed?.status, listed?.lastError], ["queued", null]);
+    assert.equal((await views.get(listed!.materialId))?.lastError, null);
     await reopened.save(queued("owner-a", 4));
     assert.equal((await reopened.get(id))?.lifecycleStatus, "queued");
 

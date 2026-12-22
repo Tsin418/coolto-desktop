@@ -9,6 +9,7 @@ import type {
 import { REPOSITORY_VIEW_ORDER } from "../motion/segment-view-motion";
 import { jdTrackerTarget, resumeTrackerTarget } from "../job-assets/job-repository-tracker-target";
 import type { RepositoryView } from "../job-assets/job-repository-filter";
+import { resumeSubject, type ResumeSubject } from "../job-assets/use-resume-maintenance";
 import type { TrackerAssetTarget } from "../tracker/tracker-navigation";
 import JobRepositoryAssetList from "./JobRepositoryAssetList.vue";
 import SegmentViewTransition from "./SegmentViewTransition.vue";
@@ -43,6 +44,13 @@ const emit = defineEmits<{
   back: [];
   resumeFromJd: [entryId: string];
   jdFromResume: [jdId: string];
+  editJd: [jd: JobRepositoryJd];
+  archiveJd: [jd: JobRepositoryJd, archived: boolean];
+  deleteJd: [jd: JobRepositoryJd];
+  renameResume: [resume: ResumeSubject];
+  copyResume: [resume: ResumeSubject];
+  archiveResume: [resume: ResumeSubject, archived: boolean];
+  deleteResume: [resume: ResumeSubject];
 }>();
 
 function recordJd(jd: JobRepositoryJd): void {
@@ -94,6 +102,9 @@ function trackResume(resume: JobRepositoryResume): void {
           @record="recordJd(selectedJd)"
           @tracker="emit('tracker', jdTrackerTarget(selectedJd))"
           @resume="emit('resumeFromJd', $event)"
+          @edit="emit('editJd', selectedJd)"
+          @archive="emit('archiveJd', selectedJd, $event)"
+          @delete="emit('deleteJd', selectedJd)"
         />
         <JobRepositoryResumeDetail
           v-else-if="view === 'resumes' && selectedResume"
@@ -104,6 +115,10 @@ function trackResume(resume: JobRepositoryResume): void {
           @tracker="trackResume(selectedResume)"
           @automate="emit('resumeLoop', selectedResume)"
           @jd="emit('jdFromResume', $event)"
+          @rename="emit('renameResume', resumeSubject(selectedResume))"
+          @copy="emit('copyResume', resumeSubject(selectedResume))"
+          @archive="emit('archiveResume', resumeSubject(selectedResume), $event)"
+          @delete="emit('deleteResume', resumeSubject(selectedResume))"
         />
         <DeliveryResumeFileDetail
           v-else-if="view === 'resumes' && selectedDelivery"

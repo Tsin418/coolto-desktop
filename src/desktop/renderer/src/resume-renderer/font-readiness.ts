@@ -29,6 +29,8 @@ export async function waitForResumeFonts(
       sample: "English resume 2026",
       used: /[A-Za-z0-9]/u.test(text),
     },
+    // Declared in style.css next to the template's two families; never reported.
+    { family: "Liberation Serif Symbols", sample: "• – ’", used: false },
   ];
   const styles = Array.from(
     new Set([

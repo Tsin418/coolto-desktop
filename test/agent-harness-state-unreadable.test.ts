@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -118,4 +118,27 @@ test("clearing local agent data recovers a damaged harness", async () => {
   const created = await services.tasks.create("conversation", "Watch mail again");
   assert.equal((await services.tasks.list())[0]?.id, created.id);
   assert.notDeepEqual(await readFile(file), Buffer.alloc(16));
+});
+
+test("starting over keeps the damaged file aside and gives working tasks back", async () => {
+  const { file, bytes } = await damagedState("owner-reset", async (path) => {
+    await writeFile(path, Buffer.alloc((await readFile(path)).length));
+  });
+  const services = harness("owner-reset");
+  const runtime = await buildRuntime(services);
+  await services.startOver();
+  assert.deepEqual(await services.tasks.list(), []);
+  const task = await services.tasks.create("conversation", "New task");
+  assert.equal((await runtime.agentTasks.cancel(task.id)).status, "canceled");
+  const kept = (await readdir(join(file, ".."))).filter((name) => name.startsWith("state.unreadable-"));
+  assert.equal(kept.length, 1);
+  assert.deepEqual(await readFile(join(file, "..", kept[0]!)), bytes);
+});
+
+test("starting over never touches a state that can be read", async () => {
+  const services = harness("owner-healthy");
+  const task = await services.tasks.create("conversation", "Watch mail");
+  await services.startOver();
+  await harness("owner-healthy").startOver();
+  assert.deepEqual((await harness("owner-healthy").tasks.list()).map((value) => value.id), [task.id]);
 });

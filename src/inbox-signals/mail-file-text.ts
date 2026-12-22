@@ -1,0 +1,45 @@
+import { wallTimeOf } from "../tracker/zoned-instant.js";
+import type { MailTextLanguage } from "./calendar-invite.js";
+import { parseEmlPart, splitHeaders } from "./eml-message.js";
+import { zonedHeaderTime } from "./gmail-message.js";
+import { readGmailBody, readGmailHeaders } from "./gmail-mime-body.js";
+
+export const MAX_MAIL_FILE_BYTES = 20 * 1024 * 1024;
+const MAIL_HEADERS = new Set(["from", "subject", "date", "to", "received", "message-id", "mime-version"]);
+const LABELS = {
+  zh: { from: "发件人：", subject: "主题：", date: "时间：" },
+  en: { from: "From: ", subject: "Subject: ", date: "Date: " },
+} as const;
+
+/**
+ * The text of an .eml file, as the user could have copied it out of a mail program: who, what,
+ * when, the body and any invitation. Attached files stay out.
+ */
+export function mailFileText(
+  bytes: Uint8Array, options: { language: MailTextLanguage; deviceZone: string },
+): string {
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) {
+    throw new Error("不支持 Outlook 的 .msg 文件。请在邮件里复制正文后粘贴，或把邮件另存为 .eml");
+  }
+  if (bytes.byteLength > MAX_MAIL_FILE_BYTES) throw new Error("邮件文件超过 20MB，请复制正文后粘贴");
+  const raw = Buffer.from(bytes).toString("latin1").replace(/^ï»¿/u, "").replace(/^From [^\n]*\n/u, "");
+  const names = splitHeaders(raw).headers.filter((item) => MAIL_HEADERS.has(item.name.toLowerCase()));
+  if (names.length < 2) throw new Error("这不是邮件文件。请选择 .eml 文件，或复制邮件正文后粘贴");
+  const payload = parseEmlPart(raw);
+  const body = readGmailBody(payload, [], options);
+  if (!body) throw new Error("这封邮件里没有可以读取的文字，内容可能是图片");
+  const headers = readGmailHeaders(payload.headers);
+  const label = LABELS[options.language];
+  const time = headers.date ? zonedHeaderTime(headers.date) : null;
+  return [
+    ...headers.from ? [`${label.from}${oneLine(headers.from)}`] : [],
+    ...headers.subject ? [`${label.subject}${oneLine(headers.subject)}`] : [],
+    ...time === null ? [] : [`${label.date}${wallTimeOf(new Date(time).toISOString(), options.deviceZone)
+      .replace("T", " ")} (${options.deviceZone})`],
+    "", body,
+  ].join("\n").trim();
+}
+
+function oneLine(value: string): string {
+  return value.replace(/\s+/gu, " ").trim().slice(0, 500);
+}

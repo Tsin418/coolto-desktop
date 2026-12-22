@@ -53,7 +53,13 @@ export class OnboardingService {
     if (current.state === "completed") return { status: current, conversation: null };
     if (current.conversationId) {
       const existing = await this.#conversationOrNull(current.conversationId);
-      if (existing) return { status: current, conversation: existing };
+      if (existing) {
+        // Nothing was answered yet: the welcome follows a change of the language.
+        const conversation = current.step === "welcome"
+          ? await this.conversations.saveMessages(existing.id, [onboardingIntroMessage(locale)])
+          : existing;
+        return { status: current, conversation };
+      }
     }
     const created = await this.conversations.create();
     await this.conversations.rename(created.id, "开始使用 Coolto");
@@ -106,6 +112,12 @@ export class OnboardingService {
     await this.state.write(status);
     return { status, conversation };
   }
+
+  /** From the settings: forgets the finished tour, so the next start begins again. */
+  public async restart(): Promise<void> {
+    if ((await this.status()).state === "completed") await this.state.write(initialStatus());
+  }
+
   public async clearLocal(): Promise<void> {
     await this.state.clear?.();
   }

@@ -1,31 +1,18 @@
 import type { AgentHarnessServices } from "../../../agent-task/agent-harness-services.js";
-import { canonicalHash } from "../../../agent-task/canonical-hash.js";
-import type { JsonValue } from "../../../agent-task/json-types.js";
 import type { SubmissionCardDetails } from "../../../agent-task/submission-approval.js";
 import type {
   SubmissionIntentV1,
   SubmissionReceiptV1,
 } from "../../../agent-task/submission-types.js";
-import type {
-  ApplicationRecord,
-  ApplicationTombstone,
-} from "../../../tracker/types.js";
 import type { ApplicationProposalService } from "../application-library/application-proposal-service.js";
-import { KeyedSerialQueue } from "./keyed-serial-queue.js";
-import { createApplicationInput } from "./submission-application-input.js";
-
-/**
- * One Tracker sync per receipt at a time, shared by every service instance:
- * the model's sync_submission_receipt can overlap a receipt-confirm approval,
- * and both would otherwise pass the duplicate check and create two Applications.
- */
-const receiptSyncs = new KeyedSerialQueue();
+import { syncReceiptToTracker, type ApplicationRecords } from "./submission-tracker-sync.js";
 
 export class SubmissionReceiptRecovery {
   public constructor(
     private readonly conversationId: string,
     private readonly harness: AgentHarnessServices,
     private readonly applications: ApplicationProposalService,
+    private readonly records?: ApplicationRecords,
   ) {}
 
   public async existingReceipt(
@@ -40,29 +27,9 @@ export class SubmissionReceiptRecovery {
     intent: SubmissionIntentV1,
     receipt: SubmissionReceiptV1,
   ): Promise<SubmissionReceiptV1> {
-    return receiptSyncs.run(receipt.id, async () => this.#syncToTracker(
-      intent,
-      // Re-read inside the queue: an earlier sync may have linked it meanwhile.
-      await this.harness.submissions.getReceipt(receipt.id),
-    ));
-  }
-
-  async #syncToTracker(
-    intent: SubmissionIntentV1,
-    receipt: SubmissionReceiptV1,
-  ): Promise<SubmissionReceiptV1> {
-    if (receipt.applicationId) return receipt;
-    if (receipt.status === "pending" && !receipt.userConfirmedAt) return receipt;
-    if (receipt.status !== "confirmed" && receipt.status !== "pending") return receipt;
-    const existing = await this.applications.findExistingBySubmissionKey({
-      dedupeKey: canonicalHash({
-        jdId: intent.jdId, resumeId: intent.resumeId, targetUrl: intent.targetUrl,
-      } as JsonValue),
-      jdId: intent.jdId, resumeId: intent.resumeId,
-      resumeContentHash: intent.resumeContentHash,
-    });
-    const application = existing ?? await this.#createFreshApplication(intent);
-    return this.harness.submissions.linkApplication(receipt.id, application.id);
+    return syncReceiptToTracker({
+      submissions: this.harness.submissions, proposals: this.applications, records: this.records,
+    }, intent, receipt.id);
   }
 
   public async syncReceipt(receiptId: string): Promise<SubmissionReceiptV1> {
@@ -120,20 +87,6 @@ export class SubmissionReceiptRecovery {
     return this.harness.submissions.getReceiptForConversation(
       receiptId, this.conversationId, task.id,
     );
-  }
-
-  async #createFreshApplication(
-    intent: SubmissionIntentV1,
-  ): Promise<ApplicationRecord | ApplicationTombstone> {
-    const proposal = await this.applications.prepareCreate(createApplicationInput({
-      jdId: intent.jdId, resumeId: intent.resumeId,
-      company: intent.company, role: intent.role, targetUrl: intent.targetUrl,
-    }));
-    if (proposal.duplicate ||
-        proposal.resumeContentHashSnapshot !== intent.resumeContentHash) {
-      throw new Error("投递恢复资产已变化或已有重复记录，请重新检查后再确认");
-    }
-    return this.applications.execute(proposal.id);
   }
 }
 

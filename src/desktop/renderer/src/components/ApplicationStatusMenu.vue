@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ChevronDown } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
 import type { ApplicationStatus } from "@desktop/types";
-import { useEscapeLayer } from "../composables/use-escape-layer";
+import { useMenuPopover } from "../composables/use-menu-popover";
 import { allowedApplicationTransitions } from "../../../../tracker/application-status";
 import { transitionLabel } from "../tracker/application-labels";
 
@@ -15,25 +15,35 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [status: ApplicationStatus];
+  /** The status was set by mistake or steps were skipped. */
+  correct: [];
 }>();
 
-const open = ref(false);
-const trigger = ref<HTMLButtonElement>();
-useEscapeLayer(() => open.value, () => {
-  open.value = false;
-  trigger.value?.focus();
-});
+const { root, trigger, panel, open } = useMenuPopover();
 const transitions = computed(() => allowedApplicationTransitions(props.status));
 
 function select(status: ApplicationStatus): void {
   open.value = false;
   emit("select", status);
 }
+function correct(): void {
+  open.value = false;
+  emit("correct");
+}
 </script>
 
 <template>
-  <div v-if="transitions.length" class="tracker-status-menu" @click.stop>
+  <div ref="root" class="tracker-status-menu" @click.stop>
     <button
+      v-if="!transitions.length"
+      class="tracker-status-trigger"
+      :class="{ compact }"
+      type="button"
+      :disabled="disabled"
+      @click="correct"
+    >{{ $t('更正状态') }}</button>
+    <button
+      v-else
       ref="trigger"
       class="tracker-status-trigger"
       :class="{ compact }"
@@ -45,7 +55,7 @@ function select(status: ApplicationStatus): void {
       <span>{{ $t('推进状态') }}</span>
       <ChevronDown :size="13" :stroke-width="1.8" aria-hidden="true" />
     </button>
-    <div v-if="open" class="tracker-status-popover popover">
+    <div v-if="open" ref="panel" class="tracker-status-popover popover">
       <button
         v-for="target in transitions"
         :key="target"
@@ -54,6 +64,7 @@ function select(status: ApplicationStatus): void {
       >
         {{ transitionLabel(status, target) }}
       </button>
+      <button class="tracker-status-correct" type="button" @click="correct">{{ $t('更正状态…') }}</button>
     </div>
   </div>
 </template>

@@ -3,8 +3,8 @@ import { ref } from "vue";
 import { commonMessages } from "./catalog-common.js";
 import { runTerminalMessages } from "./catalog-run-terminal.js";
 import { copyMessages } from "./catalog-copy.js";
-import { creditMessages } from "./catalog-credits.js";
 import { agentTaskMessages } from "./catalog-agent-tasks.js";
+import { agentTaskControlMessages } from "./catalog-agent-task-control.js";
 import { browserShellMessages } from "./catalog-browser-shell.js";
 import { detailMessages } from "./catalog-details.js";
 import { formatMessages } from "./catalog-format.js";
@@ -14,6 +14,7 @@ import { resumeAgentMessages } from "./catalog-resume-agent.js";
 import { calendarMessages } from "./catalog-calendar.js";
 import { onboardingMessages } from "./catalog-onboarding.js";
 import { deliveryResumeMessages } from "./catalog-delivery-resume.js";
+import { dataBackupMessages } from "./catalog-data-backup.js";
 import { privacyMessages } from "./catalog-privacy.js";
 import { profilePreferenceMessages } from "./catalog-profile-preference.js";
 import { loopMessages } from "./catalog-loops.js";
@@ -23,12 +24,21 @@ import { settingsRepositoryMessages } from "./catalog-settings-repository.js";
 import { approvalDraftMessages } from "./catalog-approval-drafts.js";
 import { providerErrorMessages } from "./catalog-provider-errors.js";
 import { savedLocallyMessages } from "./catalog-saved-locally.js";
+import { fileMessages } from "./catalog-files.js";
 import { formLabelMessages } from "./catalog-form-labels.js";
 import { hostMessages } from "./catalog-host-messages.js";
+import { hostChatMessages } from "./catalog-host-chat.js";
+import { tourSampleMessages } from "./catalog-tour-samples.js";
+import { aiProviderMessages } from "./catalog-ai-provider.js";
+import { chatMessages } from "./catalog-chat.js";
+import { jobMessages } from "./catalog-jobs.js";
+import { mailMessages } from "./catalog-mail.js";
+import { trackerMessages } from "./catalog-tracker.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
 interface LocaleRuntime {
+  navigator?: { language?: string };
   localStorage?: {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
@@ -44,11 +54,19 @@ const STORAGE_KEY = "coolto-locale";
 const runtime = (globalThis as { window?: LocaleRuntime }).window;
 const stored = runtime?.localStorage?.getItem(STORAGE_KEY) ?? null;
 
-export const appLocale = ref<AppLocale>(stored === "en-US" ? "en-US" : "zh-CN");
+/** The language chosen before; on a first start the one of the computer. */
+export function firstLocale(chosen: string | null, system: string | undefined): AppLocale {
+  if (chosen === "zh-CN" || chosen === "en-US") return chosen;
+  return system && !/^zh\b/iu.test(system) ? "en-US" : "zh-CN";
+}
+
+export const appLocale = ref<AppLocale>(firstLocale(stored, runtime?.navigator?.language));
 
 const messages: Record<string, string> = {
+  ...tourSampleMessages,
   ...commonMessages,
   ...profilePreferenceMessages,
+  ...dataBackupMessages,
   ...privacyMessages,
   ...runTerminalMessages,
   ...detailMessages,
@@ -57,7 +75,7 @@ const messages: Record<string, string> = {
   ...domainMessages,
   ...feedbackMessages,
   ...resumeAgentMessages,
-  ...creditMessages,
+  ...agentTaskControlMessages,
   ...agentTaskMessages,
   ...browserShellMessages,
   ...calendarMessages,
@@ -70,14 +88,31 @@ const messages: Record<string, string> = {
   ...approvalDraftMessages,
   ...providerErrorMessages,
   ...savedLocallyMessages,
+  ...fileMessages,
   ...formLabelMessages,
   ...hostMessages,
+  ...hostChatMessages,
+  ...aiProviderMessages,
+  ...chatMessages,
+  ...jobMessages,
+  ...mailMessages,
+  ...trackerMessages,
 };
 let storageListening = false;
+
+/** Every Chinese text of the app with its English. */
+export function knownTexts(): Readonly<Record<string, string>> {
+  return messages;
+}
 
 export function translate(source: string): string {
   if (appLocale.value === "zh-CN") return source;
   return messages[source] ?? source;
+}
+
+/** A fixed sentence on the first line, what a service itself said below it. */
+export function translateLines(source: string): string {
+  return source.split("\n").map(translate).join("\n");
 }
 
 export function translateFormat(
@@ -86,6 +121,9 @@ export function translateFormat(
 ): string {
   let result = translate(source);
   for (const [key, value] of Object.entries(values)) {
+    // "{count} {count|resume|resumes}": the word for one and for any other number.
+    result = result.replaceAll(new RegExp(`\\{${key}\\|([^|}]*)\\|([^}]*)\\}`, "gu"),
+      (_match, one: string, other: string) => Number(value) === 1 ? one : other);
     result = result.replaceAll(`{${key}}`, String(value));
   }
   return result;

@@ -1,4 +1,4 @@
-import { translate } from "../i18n/locale";
+import { translateSentences } from "../i18n/host-sentences.js";
 
 /**
  * Why an action failed, in the user's language and without the wrapper Electron puts around
@@ -8,5 +8,5 @@ export function ipcErrorText(cause: unknown, fallback = "操作未完成，请�
   const reason = cause instanceof Error
     ? cause.message.replace(/^Error invoking remote method '[^']+':\s*(?:\w*Error:\s*)?/u, "")
     : "";
-  return translate(reason || fallback);
+  return translateSentences(reason || fallback);
 }

@@ -26,8 +26,12 @@ test("settings profile pane shows always-on-top and an AI provider pane", async 
     new URL("../src/desktop/renderer/src/components/SettingsDialog.vue", import.meta.url),
     "utf8",
   );
-  assert.match(source, /窗口置顶/u);
-  assert.match(source, /setAlwaysOnTop/u);
+  const windowSettings = await readFile(
+    new URL("../src/desktop/renderer/src/components/WindowSettings.vue", import.meta.url), "utf8",
+  );
+  assert.match(source, /<WindowSettings :api="api"/u);
+  assert.match(windowSettings, /窗口置顶/u);
+  assert.match(windowSettings, /setAlwaysOnTop/u);
   assert.match(source, /AiProviderSettings/u);
   assert.match(source, /activeNav === 'ai'/u);
 });

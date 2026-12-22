@@ -42,6 +42,7 @@ class FakeTabs {
     this.active = tab;
     return tab;
   }
+  select(id: string): void { this.active = this.tab(id) ?? this.active; }
   closeTab(id: string): void {
     const tab = this.tab(id);
     if (!tab) return;
@@ -185,6 +186,26 @@ test("closing the reviewed tab clears the card with an outcome", async () => {
     assert.deepEqual(h.outcomes, [ABORTED]);
     assert.equal(h.manager.pageOperator.isWriteAccessGranted(), false);
     assert.equal(h.manager.pageOperator.isReviewing(), false);
+  } finally {
+    h.manager.dispose();
+  }
+});
+
+test("a page the user still has to submit is shown in the tab where it was filled in", () => {
+  const h = createManager();
+  try {
+    const url = "https://jobs.example/apply";
+    h.manager.open({ url });
+    h.manager.onShellReady("zh-CN");
+    const filled = h.tabs().list[0]!;
+    h.tabs().newTab("https://example.com/other");
+    h.manager.open({ url, tabId: filled.id });
+    assert.equal(h.tabs().active, filled);
+    assert.equal(h.tabs().list.length, 2, "no second, empty form");
+    h.tabs().closeTab(filled.id);
+    h.manager.open({ url, tabId: filled.id });
+    assert.equal(h.tabs().active!.url, url, "a closed tab is opened again");
+    assert.equal(h.tabs().list.length, 2);
   } finally {
     h.manager.dispose();
   }

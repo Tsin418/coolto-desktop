@@ -61,6 +61,13 @@ export class AnswerVaultStore {
     });
   }
 
+  /** Every answer with its site scope and expiry, for the user's own data export. */
+  public all(): Promise<AnswerVaultEntryV1[]> {
+    return this.repository.read((state) => newestPerAnswerSlot(
+      state.answerVault.filter((entry) => entry.ownerId === this.ownerId),
+    ));
+  }
+
   public async validate(input: AnswerVaultWriteInputV1): Promise<void> {
     validate({ ...input, confirmedAt: new Date().toISOString() });
     normalizeDomains(input.scopeDomains);

@@ -141,7 +141,7 @@ test("downloadUpdateFile rejects instead of crashing when the target cannot be w
   const dir = await mkdtemp(join(tmpdir(), "update-dl-"));
   try {
     await assert.rejects(downloadUpdateFile({
-      files: [{ url: `http://127.0.0.1:${address.port}/Coolto-0.2.0.zip` }],
+      files: [{ url: `http://127.0.0.1:${address.port}/Coolto-0.2.0.zip`, sha512: "unused" }],
       feedUrl: "http://127.0.0.1:1",
       targetPath: dir,
     }));
@@ -149,4 +149,15 @@ test("downloadUpdateFile rejects instead of crashing when the target cannot be w
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(dir, { recursive: true, force: true, maxRetries: 5 });
   }
+});
+
+test("downloadUpdateFile refuses a release file that has no checksum", async () => {
+  let requests = 0;
+  await assert.rejects(downloadUpdateFile({
+    files: [{ url: "https://updates.example/Coolto-0.2.0.zip" }],
+    feedUrl: "",
+    targetPath: join(tmpdir(), "never-written.zip"),
+    fetch: async () => { requests += 1; return new Response("x"); },
+  }), /SHA-512/u);
+  assert.equal(requests, 0);
 });

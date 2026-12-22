@@ -11,12 +11,16 @@ import {
   filterJds,
   filterResumes,
   type JobFilter,
+  type RepositorySort,
   type RepositoryView,
   type ResumeFilter,
 } from "../job-assets/job-repository-filter";
 import { useJobRepository } from "../job-assets/use-job-repository";
+import { useJdMaintenance } from "../job-assets/use-jd-maintenance";
+import { useResumeMaintenance, type ResumeChange } from "../job-assets/use-resume-maintenance";
 import type { JobRepositoryNavigationState } from "../job-assets/job-repository-navigation";
 import type { TrackerAssetTarget } from "../tracker/tracker-navigation";
+import JobRepositoryDialogs from "./JobRepositoryDialogs.vue";
 import JobRepositoryEmptyState from "./JobRepositoryEmptyState.vue";
 import JobRepositoryHeader from "./JobRepositoryHeader.vue";
 import JobRepositoryMasterDetail from "./JobRepositoryMasterDetail.vue";
@@ -35,6 +39,7 @@ const emit = defineEmits<{
   delivery: [file: DeliveryResumeFile];
   resumeLoop: [resume: JobRepositoryResume];
   openChat: [];
+  resumesChanged: [change: ResumeChange];
 }>();
 
 const repository = useJobRepository();
@@ -42,22 +47,24 @@ const view = ref<RepositoryView>(props.navigation.view);
 const query = ref(props.navigation.query);
 const jobFilter = ref<JobFilter>(props.navigation.jobFilter);
 const resumeFilter = ref<ResumeFilter>(props.navigation.resumeFilter);
+const sort = ref<RepositorySort>(props.navigation.sort);
 const selectedJdId = ref<string | null>(props.navigation.selectedJdId);
 const selectedResumeId = ref<string | null>(props.navigation.selectedResumeId);
 const detailOpen = ref(props.navigation.detailOpen);
 
 const filteredJds = computed(() =>
-  filterJds(repository.snapshot.value.jds, query.value, jobFilter.value),
+  filterJds(repository.snapshot.value.jds, query.value, jobFilter.value, sort.value),
 );
 const filteredResumes = computed(() =>
-  filterResumes(repository.snapshot.value.resumes, query.value, resumeFilter.value),
+  filterResumes(repository.snapshot.value.resumes, query.value, resumeFilter.value, sort.value),
 );
+const setError = (value: string | undefined): void => { repository.error.value = value; };
 const deliveryFiles = useDeliveryResumeFiles({
   snapshot: repository.snapshot, selectedEntryId: selectedResumeId,
   view, query, resumeFilter,
   hasRegularResumeResults: () => filteredResumes.value.length > 0,
   load: repository.load,
-  setError: (value) => { repository.error.value = value; },
+  setError,
   closeDetail: () => { detailOpen.value = false; },
   openDetail: () => { detailOpen.value = true; },
 });
@@ -91,12 +98,26 @@ const listHasItems = computed(() =>
     ? filteredJds.value.length > 0
     : filteredResumes.value.length > 0 || deliveryFiles.filtered.value.length > 0,
 );
+const allArchived = computed(() => !query.value &&
+  (view.value === "jobs" ? !jobFilter.value : !resumeFilter.value));
+const hasConflicts = computed(() => view.value === "jobs"
+  ? repository.snapshot.value.jds.some((jd) => jd.syncStatus === "conflict")
+  : repository.snapshot.value.resumes.some((resume) => resume.entry.syncStatus === "conflict"));
+const jobs = useJdMaintenance({ load: repository.load, show: showJd, setError });
+const resumes = useResumeMaintenance(async (change) => {
+  await repository.load();
+  if (change.kind === "deleted") detailOpen.value = false;
+  const restored = change.kind === "archived" && resumeFilter.value === "archived";
+  if (change.entryId && (change.kind === "copied" || restored)) showResume(change.entryId);
+  emit("resumesChanged", change);
+});
+watch(() => resumes.error.value, (message) => { if (!resumes.dialog.value) setError(message); });
 watch(view, () => { query.value = ""; detailOpen.value = false; });
 watch(
-  [view, query, jobFilter, resumeFilter, selectedJdId, selectedResumeId, detailOpen],
+  [view, query, jobFilter, resumeFilter, sort, selectedJdId, selectedResumeId, detailOpen],
   () => emit("navigate", {
     view: view.value, query: query.value, jobFilter: jobFilter.value,
-    resumeFilter: resumeFilter.value, selectedJdId: selectedJdId.value,
+    resumeFilter: resumeFilter.value, sort: sort.value, selectedJdId: selectedJdId.value,
     selectedResumeId: selectedResumeId.value, detailOpen: detailOpen.value,
   }),
 );
@@ -111,14 +132,17 @@ function selectJd(id: string): void { selectedJdId.value = id; detailOpen.value 
 function selectResume(id: string): void { selectedResumeId.value = id; detailOpen.value = true; }
 function selectDeliveryFile(id: string): void { deliveryFiles.select(id); detailOpen.value = true; }
 
-function showResumeFromJd(entryId: string): void {
-  view.value = "resumes"; query.value = ""; resumeFilter.value = "";
+function showResume(entryId: string): void {
+  const entry = repository.snapshot.value.resumes.find((item) => item.entry.entryId === entryId)?.entry;
+  view.value = "resumes"; query.value = "";
+  resumeFilter.value = entry?.cloud?.status === "archived" ? "archived" : "";
   selectedResumeId.value = entryId;
   void nextTick(() => { detailOpen.value = true; });
 }
 
-function showJdFromResume(jdId: string): void {
-  view.value = "jobs"; query.value = ""; jobFilter.value = "";
+function showJd(jdId: string): void {
+  const jd = repository.snapshot.value.jds.find((item) => item.id === jdId);
+  view.value = "jobs"; query.value = ""; jobFilter.value = jd?.archived ? "archived" : "";
   selectedJdId.value = jdId;
   void nextTick(() => { detailOpen.value = true; });
 }
@@ -131,12 +155,15 @@ function showJdFromResume(jdId: string): void {
       v-model:query="query"
       v-model:job-filter="jobFilter"
       v-model:resume-filter="resumeFilter"
+      v-model:sort="sort"
+      :has-conflicts="hasConflicts"
       :loading="repository.loading.value"
       :delivery-file-count="repository.snapshot.value.deliveryResumeFiles.filter((f) => f.slot !== null).length"
       @refresh="repository.load()"
       @toggle-sidebar="$emit('toggleSidebar')"
       @applications="$emit('applications')"
       @import-delivery="deliveryFiles.importFile"
+      @add-job="jobs.openCreate"
       @clear-filters="clearFilters"
     />
     <div v-if="repository.error.value" class="tracker-error-banner" role="alert">
@@ -146,17 +173,19 @@ function showJdFromResume(jdId: string): void {
     <div v-if="repository.loading.value && allEmpty" class="repository-page-state">
       {{ $t('正在读取求职资产…') }}
     </div>
-    <JobRepositoryEmptyState v-else-if="allEmpty" variant="global" @open-chat="$emit('openChat')" />
+    <JobRepositoryEmptyState v-else-if="allEmpty" variant="global" @open-chat="$emit('openChat')" @add-job="jobs.openCreate" />
     <JobRepositoryEmptyState
       v-else-if="!viewHasCatalog"
       :variant="view"
       @open-chat="$emit('openChat')"
+      @add-job="jobs.openCreate"
       @import-delivery="deliveryFiles.importFile"
     />
     <JobRepositoryEmptyState
       v-else-if="!listHasItems"
-      variant="filter"
+      :variant="allArchived ? 'archived' : 'filter'"
       :view="view"
+      @show-archived="view === 'jobs' ? jobFilter = 'archived' : resumeFilter = 'archived'"
       @clear-filters="clearFilters"
     />
     <JobRepositoryMasterDetail
@@ -183,8 +212,16 @@ function showJdFromResume(jdId: string): void {
       @delivery="(file) => $emit('delivery', file)"
       @rename-delivery="deliveryFiles.rename"
       @remove-delivery="deliveryFiles.remove"
-      @resume-from-jd="showResumeFromJd"
-      @jd-from-resume="showJdFromResume"
+      @resume-from-jd="showResume"
+      @jd-from-resume="showJd"
+      @edit-jd="jobs.openEdit"
+      @archive-jd="jobs.setArchived"
+      @delete-jd="jobs.openDelete"
+      @rename-resume="resumes.openRename"
+      @copy-resume="resumes.copy"
+      @archive-resume="resumes.setArchived"
+      @delete-resume="resumes.openDelete"
     />
+    <JobRepositoryDialogs :jobs="jobs" :resumes="resumes" />
   </div>
 </template>

@@ -6,6 +6,7 @@ import type { JobRepositoryNavigationState } from
 import type { AppShell } from "../app/use-app-shell";
 import AppChatWorkspace from "../app/AppChatWorkspace.vue";
 import ApplicationTrackerView from "../components/ApplicationTrackerView.vue";
+import DataRestoreDialog from "../components/DataRestoreDialog.vue";
 import ExperienceLibraryView from "../components/ExperienceLibraryView.vue";
 import JobRepositoryView from "../components/JobRepositoryView.vue";
 import OnboardingGuideBar from "./OnboardingGuideBar.vue";
@@ -23,11 +24,13 @@ const experienceSeen = ref(false);
 const applicationSeen = ref(false);
 const composerFocused = ref(false);
 const skipDialogOpen = ref(false);
+const restoreOpen = ref(false);
 const navigation = ref<JobRepositoryNavigationState>({
   view: "jobs",
   query: "",
   jobFilter: "",
   resumeFilter: "",
+  sort: "recent",
   selectedJdId: SAMPLE_JD_ID,
   selectedResumeId: null,
   detailOpen: true,
@@ -54,39 +57,40 @@ const guide = computed(() => {
         ? "示例指令正在填入聊天框"
         : "先从聊天框开始使用 Coolto",
       description: composerFocused.value
-        ? "文字填写完成后，请点击输入框右下角的真实发送按钮。"
-        : "Coolto 的核心使用方式是从聊天框告诉 Agent 你想做什么；请点击下方输入框。",
+        ? "文字填好后，点输入框右下角的发送按钮。"
+        : "在聊天框里告诉 Coolto 你想做什么。点击下方输入框试试。",
       action: undefined,
+      secondary: "从另一台电脑恢复",
     };
     case "experience": return {
-      title: "在真实经历仓库查看长期事实",
+      title: "在经历仓库查看你的经历",
       description: experienceSeen.value
-        ? "你看到的是可被不同 JD 和简历复用的结构化事实。"
+        ? "每条经历只存一次，之后可以用在不同岗位的简历里。"
         : "请先点击任意一条示例经历，查看职责、方法和成果。",
-      action: experienceSeen.value ? "同意继续到示例岗位" : undefined,
+      action: experienceSeen.value ? "继续到示例岗位" : undefined,
     };
     case "resume": return {
-      title: "从真实求职仓库准备岗位简历",
-      description: "点击 Nova Labs 示例 JD 中的“准备岗位简历”。固定结果不会调用模型。",
+      title: "在求职仓库准备岗位简历",
+      description: "点击 Nova Labs 示例岗位里的“准备岗位简历”。示例结果是预先写好的，不会调用模型。",
       action: undefined,
     };
     case "browser": return {
-      title: "固定测试简历已显示在真实 A4 工作区",
-      description: "下一步将打开真实 Browser Shell 的本地测试申请页。",
-      action: "同意打开并填写测试页面",
+      title: "示例简历已打开",
+      description: "下一步会在内置浏览器里打开一个本机的测试申请页。",
+      action: "打开并填写测试页面",
     };
     case "browser_review": return {
-      title: "请在 Browser Shell 中检查填写结果",
-      description: "使用页内真实审核控件接受或拒绝；完成后 App 会自动进入投递追踪。",
+      title: "请在内置浏览器里检查填写结果",
+      description: "在页面上逐项接受或拒绝，完成后会自动进入投递追踪。",
       action: undefined,
       secondary: "重新打开测试页面",
     };
     case "tracker": return {
-      title: "在真实投递追踪中查看刚才的记录",
+      title: "在投递追踪里查看刚才的记录",
       description: applicationSeen.value
-        ? "以后可以在这里使用看板、时间轴和 App 内日历追踪进度。"
-        : "请点击 Nova Labs 示例投递卡片查看详情；本引导不展示邮箱扫描。",
-      action: applicationSeen.value ? "我已经了解投递追踪" : undefined,
+        ? "以后可以在这里用看板、时间轴和日历跟进进度。"
+        : "点击 Nova Labs 示例投递卡片查看详情。",
+      action: applicationSeen.value ? "继续下一步" : undefined,
     };
     case "complete": return {
       title: "体验完成。现在，先建立你的经历仓库",
@@ -94,7 +98,7 @@ const guide = computed(() => {
       action: "清理示例并开始添加经历",
       secondary: "稍后再说",
     };
-    default: return { title: "正在准备一次性体验", description: "请稍候。" };
+    default: return { title: "正在准备引导", description: "请稍候。" };
   }
 });
 
@@ -111,7 +115,8 @@ async function primaryAction(): Promise<void> {
 }
 
 async function secondaryAction(): Promise<void> {
-  if (step.value === "browser_review") await props.controller.reopenBrowserDemo();
+  if (step.value === "welcome") restoreOpen.value = true;
+  else if (step.value === "browser_review") await props.controller.reopenBrowserDemo();
   else if (step.value === "complete") await props.controller.complete(false);
 }
 
@@ -143,7 +148,7 @@ async function generateResume(
   <main class="main-workspace onboarding-workspace">
     <div v-if="controller.checking.value" class="onboarding-page-state">
       <span class="boot-pulse" aria-hidden="true" />
-      <strong>{{ $t('正在准备一次性示例体验…') }}</strong>
+      <strong>{{ $t('正在准备引导…') }}</strong>
     </div>
     <div v-else-if="controller.error.value && !controller.active.value" class="onboarding-page-state" role="alert">
       <strong>{{ $t('首次体验暂时无法启动') }}</strong>
@@ -208,6 +213,7 @@ async function generateResume(
       @close="skipDialogOpen = false"
       @confirm="confirmSkip"
     />
+    <DataRestoreDialog v-if="restoreOpen" :api="shell.desktopApi" @close="restoreOpen = false" />
   </main>
 </template>
 

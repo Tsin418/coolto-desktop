@@ -34,7 +34,7 @@ function statusIcon(status: AgentTaskView["status"]) {
       <component :is="statusIcon(task.status)" :size="15" :stroke-width="1.8" aria-hidden="true" />
       <span class="task-copy">
         <strong>{{ task.goal }}</strong>
-        <small>{{ $t(taskStatusLabel(task.status)) }} · {{ new Date(task.updatedAt).toLocaleString() }}</small>
+        <small>{{ $t(taskStatusLabel(task.status)) }} · {{ new Date(task.updatedAt).toLocaleString($locale()) }}</small>
       </span>
     </button>
   </div>

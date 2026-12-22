@@ -9,59 +9,47 @@ import {
   type ProfileFormDraft,
   type ProfileFormErrors,
 } from "../profile/profile-form";
-import {
-  profileCareerStageLabel,
-  profileDefaultLabel,
-} from "../../../../profile/profile-defaults";
+import type { ProfileDialogRequest } from "../profile/open-profile-dialog";
+import { profileCareerDiffs, profileText as text } from "../profile/profile-text";
 import { useProfileDialog } from "../profile/use-profile-dialog";
+import type { ResumeContactField } from "../../../../resume/contracts/profile-contact";
 import DialogSelect from "./DialogSelect.vue";
+import ProfileDialogView from "./ProfileDialogView.vue";
 import ProfileSyncBanner from "./ProfileSyncBanner.vue";
 import ProfileTargetEditor from "./ProfileTargetEditor.vue";
 import { useProfileSelectOptions } from "../profile/profile-select-options";
 import { isImeComposing } from "../lib/ime-keyboard";
-import { translate, translateFormat } from "../i18n/locale";
 
-const props = defineProps<{ api: DesktopApi }>();
+const props = defineProps<{ api: DesktopApi; request?: ProfileDialogRequest | undefined }>();
 const emit = defineEmits<{ close: [] }>();
 const state = useProfileDialog(props.api);
 const errors = ref<ProfileFormErrors>({});
 const dialog = ref<HTMLElement>();
 const { careerStageOptions, languageOptions, resumeStyleOptions } = useProfileSelectOptions(state.draft);
+/** An empty profile must not read as "saved". */
+/** "Saved" would be wrong above an empty profile and above changes still being typed. */
+const nothingSaved = computed(() => state.profile.value?.syncStatus === "pending"
+  && (state.editing.value || PROFILE_FORM_FIELDS.every((field) => !state.profile.value?.[field.key])));
 const changedFields = computed(() => PROFILE_FORM_FIELDS.filter((field) =>
   state.proposal.value?.next?.[field.key] !== state.proposal.value?.current[field.key]));
-const careerChanged = computed(() => {
-  const current = state.proposal.value?.current;
-  const next = state.proposal.value?.next;
-  return Boolean(current && next && (
-    current.currentTitle !== next.currentTitle ||
-    current.currentCompany !== next.currentCompany ||
-    current.yearsOfExperience !== next.yearsOfExperience ||
-    current.careerStage !== next.careerStage ||
-    current.preferredLanguage !== next.preferredLanguage ||
-    current.resumeStyle !== next.resumeStyle ||
-    JSON.stringify(current.careerTargets ?? []) !== JSON.stringify(next.careerTargets ?? [])
-  ));
-});
 const careerDiffs = computed(() => {
-  const current = state.proposal.value?.current;
-  const next = state.proposal.value?.next;
-  if (!current || !next) return [];
-  const values = [
-    ["当前职位", current.currentTitle, next.currentTitle],
-    ["当前公司", current.currentCompany, next.currentCompany],
-    ["工作年限", yearsText(current.yearsOfExperience), yearsText(next.yearsOfExperience)],
-    ["职业阶段", current.careerStage, next.careerStage],
-    ["默认语言", current.preferredLanguage, next.preferredLanguage],
-    ["默认风格", current.resumeStyle, next.resumeStyle],
-    ["求职目标", targetsText(current.careerTargets), targetsText(next.careerTargets)],
-  ] as const;
-  return values.filter(([, before, after]) => before !== after)
-    .map(([key, before, after]) => ({ key, before: text(before), after: text(after) }));
+  const proposal = state.proposal.value;
+  return proposal?.next ? profileCareerDiffs(proposal.current, proposal.next) : [];
 });
 
-onMounted(() => { void state.load().then(focusInitial); });
-watch(state.editing, () => { void nextTick(focusInitial); });
+onMounted(() => { void state.load().then(() => {
+  if (props.request?.field) return beginEdit(props.request.field);
+  focusInitial();
+}); });
+// Asked for again while already open, for example from a second message about contact data.
+watch(() => props.request, (request) => { if (request?.field && !state.proposal.value) void beginEdit(request.field); });
+watch(() => state.draft.value?.careerTargets, () => { delete errors.value.careerTargets; });
+watch(state.editing, (editing) => { if (!editing) void nextTick(focusInitial); });
 watch(state.proposal, () => { void nextTick(focusInitial); });
+// A button that was disabled while saving could not take the focus then.
+watch(state.busy, (busy) => { if (!busy) void nextTick(() => {
+  if (document.activeElement === dialog.value || document.activeElement === document.body) focusInitial();
+}); });
 
 function setField(key: keyof ProfileFormDraft, value: string): void {
   if (!state.draft.value) return;
@@ -73,22 +61,35 @@ function patch(key: keyof ProfileFormDraft, event: Event): void {
   setField(key, (event.target as HTMLInputElement).value);
 }
 
+async function beginEdit(field?: ResumeContactField): Promise<void> {
+  if (!state.editing.value) state.beginEdit();
+  await nextTick();
+  focusField(field ?? "fullName");
+}
+
+function focusField(field: string): void {
+  dialog.value?.querySelector<HTMLElement>(`[data-profile-field="${field}"]`)?.focus();
+}
+
 async function review(): Promise<void> {
   if (!state.draft.value) return;
   errors.value = profileFormErrors(state.draft.value);
-  const first = Object.keys(errors.value)[0];
+  const first = PROFILE_FORM_FIELDS.find((field) => errors.value[field.key])?.key
+    ?? Object.keys(errors.value)[0];
   if (first) {
     await nextTick();
-    dialog.value?.querySelector<HTMLElement>(`[data-profile-field="${first}"]`)
-      ?.focus();
+    focusField(first);
     return;
   }
   await state.prepare();
 }
 
 function dismiss(): void { emit("close"); }
+/** A stray click beside the dialog must not throw away what was typed. */
+function dismissFromBackdrop(): void { if (!state.dirty.value) dismiss(); }
+/** The control of the step on screen, before the close button they all share. */
 function focusInitial(): void {
-  dialog.value?.querySelector<HTMLElement>("[data-profile-initial-focus]")?.focus();
+  [...dialog.value?.querySelectorAll<HTMLElement>("[data-profile-initial-focus]") ?? []].at(-1)?.focus();
 }
 function keydown(event: KeyboardEvent): void {
   if (isImeComposing(event)) return;
@@ -107,31 +108,16 @@ function keydown(event: KeyboardEvent): void {
     event.preventDefault(); first.focus();
   }
 }
-
-function text(value: string | null | undefined): string { return value || translate("未填写"); }
-function yearsText(value: number | null | undefined): string | null {
-  return value == null ? null : translateFormat("{years} 年", { years: value });
-}
-function careerStageText(value: string | null | undefined): string {
-  return profileCareerStageLabel(value);
-}
-function defaultText(kind: "language" | "resumeStyle", value: string | null | undefined): string {
-  return profileDefaultLabel(kind, value);
-}
-function targetsText(targets = state.profile.value?.careerTargets): string {
-  return targets?.map((target) =>
-    `${target.isPrimary ? translate("主要：") : ""}${[target.role, ...target.industries, ...target.locations].filter(Boolean).join(" · ")}`,
-  ).join("；") || translate("未设置");
-}
 </script>
 
 <template>
-  <div class="dialog-backdrop profile-dialog-backdrop" @mousedown.self="dismiss">
+  <div class="dialog-backdrop profile-dialog-backdrop" @mousedown.self="dismissFromBackdrop">
     <section ref="dialog" class="dialog-card profile-dialog" role="dialog" aria-modal="true"
+      :data-unsaved="String(state.dirty.value)"
       aria-labelledby="profile-dialog-title"
       tabindex="-1" @keydown="keydown">
       <header class="profile-dialog-header">
-        <h2 id="profile-dialog-title">{{ $t('个人档案') }}</h2>
+        <h2 id="profile-dialog-title">{{ $t('个人信息') }}</h2>
         <button class="icon-button" type="button" data-profile-initial-focus :aria-label="$t('关闭个人信息')" :title="$t('关闭')" @click.stop="dismiss">
           <X :size="17" :stroke-width="1.8" aria-hidden="true" />
         </button>
@@ -143,7 +129,7 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
 
         <template v-else-if="state.profile.value">
           <ProfileSyncBanner
-            v-if="state.profile.value.syncStatus !== 'clean'"
+            v-if="state.profile.value.syncStatus !== 'clean' && !nothingSaved"
             :status="state.profile.value.syncStatus"
             :busy="state.busy.value"
             @accept-server="state.acceptServer"
@@ -151,8 +137,8 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
 
           <div v-if="state.proposal.value" class="profile-dialog-stage" aria-live="polite">
           <div class="profile-proposal profile-dialog-scroll app-scrollbar">
-          <h3>{{ state.proposal.value.kind === 'accept_server' ? $t('确认采用另一版本') : $t('确认个人档案修改') }}</h3>
-          <p>{{ state.proposal.value.kind === 'accept_server' ? $t('确认后将用另一版本替换当前个人档案。') : $t('确认后保存到这台电脑。') }}</p>
+          <h3>{{ state.proposal.value.kind === 'accept_server' ? $t('确认采用另一版本') : $t('确认个人信息修改') }}</h3>
+          <p>{{ state.proposal.value.kind === 'accept_server' ? $t('确认后将用另一版本替换当前个人信息。') : $t('确认后保存到这台电脑。') }}</p>
           <dl class="profile-proposal-changes">
             <div v-for="field in changedFields" :key="field.key">
               <dt>{{ $t(field.label) }}</dt>
@@ -164,7 +150,6 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
             </div>
           </dl>
           <dl v-if="careerDiffs.length" class="profile-proposal-career-diff" :aria-label="$t('职业背景变更')"><div v-for="field in careerDiffs" :key="field.key"><dt>{{ $t(field.key) }}</dt><dd><span>{{ field.before }}</span><span class="profile-proposal-arrow" aria-hidden="true">→</span><span>{{ field.after }}</span></dd></div></dl>
-          <p v-if="careerChanged" class="profile-proposal-item">{{ $t('职业背景、求职目标和简历默认值会一并更新。') }}</p>
           </div>
           <footer class="profile-dialog-footer">
             <div class="dialog-actions">
@@ -174,9 +159,9 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
           </footer>
           </div>
 
-          <form v-else-if="state.editing.value && state.draft.value" class="profile-dialog-stage" @submit.prevent="review">
+          <form v-else-if="state.editing.value && state.draft.value" class="profile-dialog-stage" novalidate @submit.prevent="review">
           <div class="profile-form profile-dialog-scroll app-scrollbar">
-          <p class="profile-form-hint">{{ $t('姓名、电话和简历联系邮箱用于生成简历时的必填 header；职业背景和目标可稍后补充。') }}</p>
+          <p class="profile-form-hint">{{ $t('姓名、电话和邮箱会写在每份简历的开头，必须填写；其他内容可以稍后补充。') }}</p>
           <section class="profile-subsection"><h3>{{ $t('联系方式') }}</h3><div class="profile-form-grid">
             <label v-for="field in PROFILE_FORM_FIELDS" :key="field.key" class="profile-form-field">
               <span>{{ $t(field.label) }}<b v-if="field.required" aria-hidden="true"> *</b></span>
@@ -194,7 +179,7 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
           <section class="profile-subsection"><h3>{{ $t('简历默认值') }}</h3><div class="profile-form-grid">
             <label class="profile-form-field"><span>{{ $t('默认语言') }}</span><DialogSelect :model-value="state.draft.value.preferredLanguage" :options="languageOptions" :disabled="state.busy.value" @update:model-value="setField('preferredLanguage', $event)" /></label>
             <label class="profile-form-field"><span>{{ $t('默认风格') }}</span><DialogSelect :model-value="state.draft.value.resumeStyle" :options="resumeStyleOptions" :disabled="state.busy.value" @update:model-value="setField('resumeStyle', $event)" /></label>
-          </div><p class="profile-form-hint">{{ $t('语言和风格只影响后续生成指导，不改写事实或页面质量门槛。当前消息可以临时覆盖，但不会自动保存。') }}</p></section>
+          </div><p class="profile-form-hint">{{ $t('之后生成的简历默认使用。在对话里说一声，就可以只改这一次。') }}</p></section>
           </div>
           <footer class="profile-dialog-footer">
             <div class="dialog-actions">
@@ -204,39 +189,7 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
           </footer>
         </form>
 
-          <div v-else class="profile-dialog-stage">
-          <div class="profile-view profile-dialog-scroll app-scrollbar">
-          <div class="profile-view-subsection">
-            <h3>{{ $t('联系方式') }}</h3>
-            <dl><div v-for="field in PROFILE_FORM_FIELDS" :key="field.key"><dt>{{ $t(field.label) }}</dt><dd>{{ text(state.profile.value[field.key]) }}</dd></div></dl>
-          </div>
-          <div class="profile-view-subsection">
-            <h3>{{ $t('当前职业') }}</h3>
-            <dl>
-              <div><dt>{{ $t('职位 / 公司') }}</dt><dd>{{ [state.profile.value.currentTitle, state.profile.value.currentCompany].filter(Boolean).join(' · ') || $t('未填写') }}</dd></div>
-              <div><dt>{{ $t('工作年限') }}</dt><dd>{{ yearsText(state.profile.value.yearsOfExperience) ?? $t('未填写') }}</dd></div>
-              <div><dt>{{ $t('职业阶段') }}</dt><dd>{{ $t(careerStageText(state.profile.value.careerStage)) }}</dd></div>
-            </dl>
-          </div>
-          <div class="profile-view-subsection">
-            <h3>{{ $t('求职目标') }}</h3>
-            <p class="profile-view-targets">{{ targetsText() }}</p>
-          </div>
-          <div class="profile-view-subsection">
-            <h3>{{ $t('简历默认值') }}</h3>
-            <dl>
-              <div><dt>{{ $t('语言') }}</dt><dd>{{ $t(defaultText('language', state.profile.value.preferredLanguage)) }}</dd></div>
-              <div><dt>{{ $t('风格') }}</dt><dd>{{ $t(defaultText('resumeStyle', state.profile.value.resumeStyle)) }}</dd></div>
-            </dl>
-          </div>
-          </div>
-          <footer class="profile-dialog-footer">
-            <div class="dialog-actions">
-              <button class="secondary-button" type="button" data-profile-initial-focus @click="dismiss">{{ $t('关闭') }}</button>
-              <button class="primary-button" type="button" @click="state.beginEdit">{{ $t('编辑') }}</button>
-            </div>
-          </footer>
-          </div>
+          <ProfileDialogView v-else :profile="state.profile.value" @close="dismiss" @edit="beginEdit" />
         </template>
       </div>
     </section>

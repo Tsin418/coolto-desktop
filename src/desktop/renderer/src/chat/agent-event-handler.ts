@@ -7,6 +7,7 @@ import type {
 } from "@desktop/types";
 import { appendVisibleAssistantDelta } from "../../../../agent/user-visible-text.js";
 import { completeToolRun, type ToolRun } from "./tool-run-state";
+import { showApprovalResult } from "./chat-session-helpers";
 import { desktopErrorMessage } from "./desktop-error-message";
 import {
   completedToolProgressLabel,
@@ -49,6 +50,8 @@ export function createAgentEventHandler(state: AgentEventState) {
       }
       if (event.decision === "reject") {
         state.jd.updateStatus(conversationId, event.requestId, "rejected");
+      } else if (event.decision !== "accept") {
+        state.jd.withdraw(conversationId, event.requestId);
       }
       return;
     }
@@ -75,6 +78,8 @@ export function createAgentEventHandler(state: AgentEventState) {
       }
       return;
     }
+    // A save that failed leaves no card to decide on; the line of the result says why.
+    if (event.type === "approval.failed") state.jd.withdraw(conversationId, event.requestId);
     if (event.type === "approval.completed") {
       if (state.pendingApproval.value?.id === event.requestId) {
         state.approvalBusy.value = false;
@@ -144,11 +149,16 @@ function handleCurrentConversationEvent(
       state.resumeWorkspace.markLocalSaveFailed(event.message);
       return;
     case "approval.failed":
+      state.approvalBusy.value = false;
+      return;
+    case "approval.result":
+      showApprovalResult(state.current.value, event.data);
+      return;
     case "run.failed":
       state.approvalBusy.value = false;
-      if (event.type === "run.failed") state.streamingText.value = "";
+      state.streamingText.value = "";
       state.runError.value = desktopErrorMessage(event.message);
-      if (event.type === "run.failed") state.running.value = false;
+      state.running.value = false;
       return;
     case "run.completed":
       state.running.value = false;

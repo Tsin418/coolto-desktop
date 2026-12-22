@@ -1,4 +1,4 @@
-import type { CurrentUser, DeviceInput } from "../../api/types.js";
+import type { CurrentUser } from "../../api/types.js";
 import type { PrivacyService } from "./privacy/privacy-service.js";
 
 export interface AuthPrivacyCoordinatorOptions {
@@ -60,25 +60,5 @@ export class AuthPrivacyCoordinator {
   /** Restarts sync after privacy is accepted again, with the network mode this session began with. */
   public resume(user: CurrentUser): Promise<void> {
     return this.#startSync(user, this.#networkEnabled);
-  }
-}
-
-export function desktopPlatform(): DeviceInput["platform"] {
-  if (process.platform === "darwin") return "macos";
-  if (process.platform === "win32") return "windows";
-  return "linux";
-}
-
-export async function withTimeout<T>(promise: Promise<T>, milliseconds: number, message: string): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_resolve, reject) => {
-        timeout = setTimeout(() => reject(new Error(message)), milliseconds);
-      }),
-    ]);
-  } finally {
-    if (timeout) clearTimeout(timeout);
   }
 }

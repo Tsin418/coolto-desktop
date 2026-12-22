@@ -126,7 +126,9 @@ test("referenced draft recovery keeps an un-drifted reference recoverable", asyn
   assert.equal(promptCalls, 1);
 });
 
-test("referenced draft activation rejects each memory freshness drift before prompting", async () => {
+// The memory copy only shows what the previous run left behind. Whether the draft may be edited is
+// decided by its sources (rejected in the next two tests); lost updates are refused on writing.
+test("referenced draft activation starts from the saved draft, not from an older memory copy", async () => {
   const cases = [
     {
       name: "revision",
@@ -158,36 +160,30 @@ test("referenced draft activation rejects each memory freshness drift before pro
     context.sourceBuilder = {
       build: async () => persisted.sourceSnapshot,
     } as never;
-    const safeRevision = context.workspaceStore.latest()?.revision;
-    const safeSource = context.workspaceStore.latest()
-      ?.sourceSnapshot.sourceFingerprint;
 
-    await assert.rejects(
-      executeAgentPrompt({
-        prompt: {
-          text: "继续修改这份简历",
-          resumeReference: {
-            source: "local",
-            artifactId: `artifact-memory-drift-${scenario.name}`,
-            label: "旧草稿",
-          },
-        } as never,
-        context,
-        resumeDrafts: {
-          get: async () => ({
-            artifactId: `artifact-memory-drift-${scenario.name}`,
-            workspace: persisted,
-          }),
-        } as never,
-        pendingAttachments: [],
-      }),
-      /重新读取|revision|source/u,
-    );
-    assert.equal(promptCalls, 0, scenario.name);
-    assert.equal(context.workspaceStore.latest()?.revision, safeRevision);
+    await executeAgentPrompt({
+      prompt: {
+        text: "继续修改这份简历",
+        resumeReference: {
+          source: "local",
+          artifactId: `artifact-memory-drift-${scenario.name}`,
+          label: "旧草稿",
+        },
+      } as never,
+      context,
+      resumeDrafts: {
+        get: async () => ({
+          artifactId: `artifact-memory-drift-${scenario.name}`,
+          workspace: persisted,
+        }),
+      } as never,
+      pendingAttachments: [],
+    });
+    assert.equal(promptCalls, 1, scenario.name);
+    assert.equal(context.workspaceStore.latest()?.revision, persisted.revision);
     assert.equal(
       context.workspaceStore.latest()?.sourceSnapshot.sourceFingerprint,
-      safeSource,
+      persisted.sourceSnapshot.sourceFingerprint,
     );
   }
 });
@@ -246,7 +242,7 @@ test("referenced draft activation rejects source drift after restart refusal", a
       resumeDrafts: draftReader as never,
       pendingAttachments: [],
     }),
-    /重新读取|漂移/u,
+    /已有改动/u,
   );
   assert.equal(promptCalls, 0);
   assert.equal(context.workspaceStore.latest(), undefined);
@@ -296,7 +292,7 @@ test("referenced draft activation rejects reused cloud Resume drift", async () =
       } as never,
       pendingAttachments: [],
     }),
-    /重新读取|漂移/u,
+    /已有改动/u,
   );
   assert.equal(promptCalls, 0);
   assert.equal(context.workspaceStore.latest(), undefined);

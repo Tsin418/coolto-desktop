@@ -49,6 +49,7 @@ const APPROVAL_CARDS = [
   "src/experience/maintenance-approval.ts",
   "src/import/approval-draft.ts",
   "src/inbox-signals/inbox-action-approval.ts",
+  "src/inbox-signals/mail-update-approval.ts",
   "src/jd/approval-draft.ts",
   "src/preference/approval-draft.ts",
   "src/profile/approval-draft.ts",
@@ -58,6 +59,7 @@ const APPROVAL_CARDS = [
   "src/resume/material/unverified-fact-approval.ts",
   "src/resume/save/approval-draft.ts",
   "src/resume/strategy/choice-approval.ts",
+  "src/tracker/application-record-approval.ts",
 ];
 /** Values are shown as they are, because most of them are the user's own data; the rest is for the Agent. */
 const NOT_CARD_LABEL = /^(?:value|Error|summary|target|labels|"[a-z_]+\.[\w.]+"|)$/u;

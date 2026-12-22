@@ -64,8 +64,8 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
 
   public currentEntity(id: string): LocalEntity {
     const entity = this.local.getEntity("user_preference", id);
-    if (!entity || entity.operation === "delete") throw new Error("Preference 不存在");
-    if (toPreference(entity, this.ownerId).deletedAt !== null) throw new Error("Preference 已删除");
+    if (!entity || entity.operation === "delete") throw new Error("这条偏好已不存在");
+    if (toPreference(entity, this.ownerId).deletedAt !== null) throw new Error("这条偏好已删除");
     return entity;
   }
 

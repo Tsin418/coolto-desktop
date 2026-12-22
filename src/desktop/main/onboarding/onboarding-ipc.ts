@@ -42,6 +42,8 @@ export function registerOnboardingIpc(
       theme === "dark" ? "dark" : "light",
     );
   });
+  ipcMain.handle("onboarding:restart", async () =>
+    (await servicesForCurrentUser()).onboarding.restart());
   ipcMain.handle("onboarding:skip", async () => {
     const current = await servicesForCurrentUser();
     await cleanUpDemo(current);
@@ -76,6 +78,7 @@ export const ONBOARDING_IPC_CHANNELS = [
   "onboarding:start",
   "onboarding:advance",
   "onboarding:browser-demo",
+  "onboarding:restart",
   "onboarding:skip",
   "onboarding:complete",
 ] as const;

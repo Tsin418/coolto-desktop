@@ -3,6 +3,7 @@ import type {
   OnboardingStep,
 } from "../../../shared/types.js";
 import { projectJobRepository } from "../../../../job-assets/repository-projection.js";
+import { translate } from "../i18n/locale.js";
 import { createOnboardingSampleResumeApi } from "./onboarding-sample-resume-api.js";
 import {
   SAMPLE_APPLICATION_ID,
@@ -22,16 +23,24 @@ export interface OnboardingSampleRuntime {
   setStep(step: OnboardingStep): void;
 }
 
+/** The samples are written in Chinese; every text of them has its English in the catalog. */
+function inAppLanguage<Value>(value: Value): Value {
+  if (typeof value === "string") return translate(value) as Value;
+  if (Array.isArray(value)) return value.map(inAppLanguage) as Value;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, inAppLanguage(item)])) as Value;
+}
+
 export function createOnboardingSampleRuntime(
   base: DesktopApi,
   initialStep: OnboardingStep,
 ): OnboardingSampleRuntime {
   const now = new Date();
-  const experiences = sampleExperiences(now);
-  const jd = sampleJd(now);
-  const draft = sampleDraft(now);
+  const experiences = inAppLanguage(sampleExperiences(now));
+  const jd = inAppLanguage(sampleJd(now));
+  const draft = inAppLanguage(sampleDraft(now));
   const resume = sampleResumeEntry(draft);
-  const application = sampleApplication(now);
+  const application = inAppLanguage(sampleApplication(now));
   const draftApi = createOnboardingSampleResumeApi(draft);
   let step = initialStep;
   const blocked = async (): Promise<never> => {
@@ -48,9 +57,8 @@ export function createOnboardingSampleRuntime(
 
   const api: DesktopApi = {
     ...base,
-    auth: { ...base.auth, syncNow: async () => undefined },
     profile: {
-      get: async () => sampleProfile(), prepareUpdate: blocked,
+      get: async () => inAppLanguage(sampleProfile()), prepareUpdate: blocked,
       prepareReapply: blocked, prepareAcceptServer: blocked,
       executeProposal: blocked,
     },
@@ -64,7 +72,7 @@ export function createOnboardingSampleRuntime(
       get: async (id) => structuredClone(requireById(experiences, id, "示例经历")),
       history: async ({ experienceId }) => ({
         items: structuredClone(requireById(experiences, experienceId, "示例经历").revisions),
-        nextCursor: null, pendingRevision: null, unavailable: false,
+        nextCursor: null,
       }),
       prepareCreate: blocked, prepareUpdate: blocked, prepareArchive: blocked,
       prepareRestore: blocked, prepareDelete: blocked,
@@ -89,14 +97,16 @@ export function createOnboardingSampleRuntime(
         contentHash: "a".repeat(64), updatedAt: draft.updatedAt,
         structure: structuredClone(draft.structure),
       }),
-      rename: blocked, archive: blocked, deleteDraft: blocked,
-      getCheckpoints: async () => [], restoreCheckpoint: blocked,
+      archive: blocked,
     },
     deliveryResumeFiles: {
       list: async () => [], importFile: async () => undefined,
       rename: blocked, select: blocked, delete: async () => undefined,
     },
     jobAssets: {
+      prepareJdCreate: blocked, prepareJdUpdate: blocked, prepareJdStatus: blocked,
+      prepareJdDelete: blocked, executeJdProposal: blocked,
+      renameResume: blocked, copyResume: blocked, prepareResumeDelete: blocked, executeResumeDelete: blocked,
       get: async () => projectJobRepository({
         jds: [jd],
         resumes: resumeReady() ? [resume] : [],

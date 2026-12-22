@@ -1,6 +1,6 @@
 import type { ResumeFull } from "../../../resume/types.js";
 import type { CloudResumePreview } from "../../shared/types.js";
-import type { LocalResumeDraft, ResumeDraftCheckpoint } from "../../../resume/draft/types.js";
+import type { LocalResumeDraft } from "../../../resume/draft/types.js";
 import { summarizeDraft } from "../../../resume/draft/projection.js";
 import { buildLibraryEntries, buildEntryFromFull } from "../../../resume/library/projection.js";
 import type { ResumeLibraryEntry } from "../../../resume/library/types.js";
@@ -42,14 +42,6 @@ export class ResumeLibraryService {
     };
   }
 
-  public async rename(
-    resumeId: string,
-    title: string,
-    signal?: AbortSignal,
-  ): Promise<ResumeFull> {
-	return this.resumes.rename(resumeId, title);
-  }
-
   public async archive(resumeId: string, signal?: AbortSignal): Promise<ResumeFull> {
 	return this.resumes.setStatus(resumeId, "archived");
   }
@@ -62,16 +54,11 @@ export class ResumeLibraryService {
     await this.draftRepo.delete(artifactId);
   }
 
-  public async getCheckpoints(artifactId: string): Promise<ResumeDraftCheckpoint[]> {
-    const draft = await this.draftRepo.get(artifactId);
-    return draft.checkpoints;
-  }
-
   public async restoreCheckpoint(
     artifactId: string,
     checkpointId: string,
   ): Promise<LocalResumeDraft> {
-    // Same implementation as ResumeDraftEditingService.restore behind resume-drafts:restore.
+    // Same implementation as ResumeDraftEditingService.restore, which the version list uses.
     return restoreDraftCheckpoint(this.draftRepo, {
       artifactId,
       checkpointId,

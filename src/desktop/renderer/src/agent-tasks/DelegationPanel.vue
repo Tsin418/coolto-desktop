@@ -3,6 +3,7 @@ import { ArrowRight, Check, LoaderCircle, MessageSquareText, ShieldCheck, X } fr
 import { nextTick, shallowRef, useTemplateRef } from "vue";
 
 import type { DesktopApprovalDecision, DesktopApprovalRequest } from "@desktop/types";
+import { approvalFieldValue } from "../app/approval-field-value";
 
 defineProps<{ request: DesktopApprovalRequest; busy?: boolean }>();
 const emit = defineEmits<{ decide: [decision: DesktopApprovalDecision] }>();
@@ -30,13 +31,13 @@ function submitEdit(): void {
   >
     <header class="delegation-heading">
       <span class="shield-mark"><ShieldCheck :size="19" :stroke-width="1.8" aria-hidden="true" /></span>
-      <div><p>{{ $t('Delegation Grant') }}</p><h3>{{ $t(request.title) }}</h3>
+      <div><p>{{ $t('授权') }}</p><h3>{{ $t(request.title) }}</h3>
         <span>{{ busy ? $t('正在建立本机任务…') : $t('确认后授权范围不可静默扩大') }}</span></div>
     </header>
     <p class="delegation-description">{{ $t(request.description) }}</p>
     <dl class="delegation-facts">
       <template v-for="field in request.preview.summary" :key="field.label">
-        <dt>{{ $t(field.label) }}</dt><dd>{{ field.value }}</dd>
+        <dt>{{ $t(field.label) }}</dt><dd>{{ approvalFieldValue(field) }}</dd>
       </template>
     </dl>
     <div class="delegation-warnings">

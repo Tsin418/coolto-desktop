@@ -1,15 +1,17 @@
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { JdChatReference, ResumeChatReference } from "@desktop/types";
 import { toMessageAttachment } from "../attachments/attachment-formatters";
 import { useConversationAttachment } from "../attachments/use-conversation-attachment";
 import { useBrowserState } from "../browser/use-browser-state";
 import { useFillProgress } from "../browser/use-fill-progress";
+import { useChatScroll } from "../chat/use-chat-scroll";
 import { useChatSession } from "../chat/use-chat-session";
 import { desktopApi } from "../lib/desktop-api";
 import { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { useAppUpdates } from "../updates/use-app-updates";
 import { useBrowserAgentTaskNavigation } from "./use-browser-agent-task-navigation";
 import { useResumeLibraryPreview } from "./use-resume-library-preview";
+import { focusComposer } from "./focus-composer";
 import { useResumeConversationContext } from
   "./use-resume-conversation-context";
 import { useResumeInstructionActions } from "./use-resume-instruction-actions";
@@ -23,15 +25,14 @@ export function useAppShell() {
   const activeView = ref<AppView>("chat");
   const resumeWorkspace = useResumeWorkspace();
   const session = useChatSession(resumeWorkspace);
-  const updates = useAppUpdates(() => session.user.value);
+  const updates = useAppUpdates();
   const conversationAttachment = useConversationAttachment(
     () => session.current.value?.id,
   );
   const browser = useBrowserState();
-  const fillProgress = useFillProgress();
+  const fillProgress = useFillProgress(() => session.current.value?.id);
   const { page: browserPageHandoff, task: agentTaskFocusRequest, focusTask } =
     useBrowserAgentTaskNavigation();
-  const scroller = ref<HTMLElement>();
   const dark = ref(localStorage.getItem("coolto-theme") === "dark");
   const narrowScreen = window.matchMedia("(max-width: 820px)");
   useWindowCloseSave(resumeWorkspace);
@@ -45,19 +46,9 @@ export function useAppShell() {
     fillProgress.unmount();
     narrowScreen.removeEventListener("change", handleNarrowScreen);
   });
-  watch(
-    [
-      () => session.current.value?.messages.length,
-      session.streamingText,
-      session.pendingApproval,
-      session.jdArtifacts,
-      session.matchReports,
-      fillProgress.records,
-      fillProgress.lastOutcome,
-      fillProgress.captcha,
-    ],
-    () => void nextTick(scrollToBottom),
-  );
+  const scroller = useChatScroll(() => session.current.value, [
+    session.streamingText, session.toolRuns, session.jdArtifacts, session.matchReports, fillProgress.records,
+  ], [session.runError, session.pendingApproval, fillProgress.lastOutcome, fillProgress.captcha]);
   const resumePreview = useResumeLibraryPreview({
     activeView,
     activeArtifactType, artifactOpen,
@@ -72,10 +63,12 @@ export function useAppShell() {
     session,
     workspace: resumeWorkspace,
     preview: resumePreview,
+    focusComposer,
     activeView,
     activeArtifactType,
     artifactOpen,
     closeNarrowSidebar,
+    previewReplacesChat: () => narrowScreen.matches,
     conversationsApi: desktopApi.conversations,
   });
   watch(
@@ -85,7 +78,7 @@ export function useAppShell() {
       resumePreview.adoptCreatedLocalDraft(draft);
       activeView.value = "chat";
       activeArtifactType.value = "resume";
-      artifactOpen.value = true;
+      if (!narrowScreen.matches) artifactOpen.value = true;
       closeNarrowSidebar();
     },
   );
@@ -99,8 +92,16 @@ export function useAppShell() {
       text, resumeReference, jdReference,
       attachment ? [toMessageAttachment(attachment)] : undefined,
     );
+    await afterRun();
+  }
+  async function retry(): Promise<void> {
+    await session.retry();
+    await afterRun();
+  }
+  async function afterRun(): Promise<void> {
     await resumeConversations.restoreCurrentResumeContext();
-    await conversationAttachment.remove().catch(() => undefined);
+    // A message that failed can be sent again, and needs its file for that.
+    if (!session.runError.value) await conversationAttachment.remove().catch(() => undefined);
   }
   function openPrimaryView(view: "agent_tasks" | "experiences" | "library" | "material"): void {
     resumePreview.resetResumePreview();
@@ -173,13 +174,6 @@ export function useAppShell() {
     document.documentElement.classList.toggle("dark", dark.value);
   }
 
-  function scrollToBottom(): void {
-    scroller.value?.scrollTo({
-      top: scroller.value.scrollHeight,
-      behavior: "smooth",
-    });
-  }
-
   const { jobFlow, deliveryResume, experienceImport } = useWorkspaceFlows({
     activeView, closeNarrowSidebar, createChat: resumeConversations.createChat,
     selectConversation: resumeConversations.selectChat,
@@ -225,6 +219,7 @@ export function useAppShell() {
     openExperienceImportResult: experienceImport.open,
     returnToImportConversation: experienceImport.returnToConversation,
     resumeWorkspace,
+    retry,
     saveResumeToCloud: resumeInstructions.saveToCloud,
     scroller,
     send,
@@ -233,11 +228,7 @@ export function useAppShell() {
     toggleArtifact,
     toggleBrowser,
     toggleTheme,
-    updateState: updates.updateState,
-    updateChecking: updates.updateChecking,
-    updateUpToDate: updates.updateUpToDate,
-    checkUpdate: updates.checkUpdate,
-    installUpdate: updates.installUpdate,
+    ...updates,
   };
   }
 export type AppShell = ReturnType<typeof useAppShell>;

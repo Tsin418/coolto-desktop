@@ -7,7 +7,7 @@ const options = {
   includeCloudAssets: true,
   includeConversations: false,
   includeDrafts: false,
-  includeTasks: false,
+  includeTasks: false, includeFiles: false,
 };
 
 test("export form resets before awaiting and returns no credential fields", async () => {

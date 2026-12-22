@@ -118,6 +118,34 @@
   color: var(--danger) !important;
 }
 
+.approval-notes {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.approval-notes li { display: flex; align-items: flex-start; gap: 6px; }
+.approval-notes svg { flex: none; margin-top: 2px; color: var(--warning); }
+
+.approval-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.approval-result > svg { flex: none; margin-top: 2px; }
+.approval-result strong { display: block; color: var(--text); font-weight: 600; }
+.approval-result.is-done > svg { color: var(--success); }
+.approval-result.is-failed > svg { color: var(--danger); }
+
 .approval-actions {
   margin-top: 14px;
   display: grid;

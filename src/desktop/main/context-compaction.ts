@@ -33,6 +33,10 @@ export interface CompactionDependencies {
   profilePreferenceAuthority?: ProfilePreferenceCompactionAuthority;
   /** The message about to be sent; it needs room next to the kept history. */
   incoming?: AgentMessage;
+  /** The request being worked on; it stays word for word however long ago it was sent. */
+  currentRequest?: number | undefined;
+  /** Called before a summary is requested, whether or not it succeeds. */
+  onSummary?: () => void;
   /** Aborts the summary request; defaults to the agent's current run (Stop) signal. */
   signal?: AbortSignal;
 }
@@ -79,28 +83,39 @@ export async function maybeCompactAgentContext(
   agent: CooltoAgent,
   deps: CompactionDependencies,
 ): Promise<boolean> {
-  if (!deps.models || !deps.model) return false;
-  const messages = agent.getMessages();
+  const compacted = await compactedMessages(agent, agent.getMessages(), deps);
+  if (compacted) agent.replaceMessages(compacted);
+  return Boolean(compacted);
+}
+
+/** A summary and the recent messages when `messages` need it; undefined when they do not. */
+export async function compactedMessages(
+  agent: Pick<CooltoAgent, "instructionText" | "runSignal">,
+  messages: AgentMessage[],
+  deps: CompactionDependencies,
+): Promise<AgentMessage[] | undefined> {
+  if (!deps.models || !deps.model) return undefined;
   const instructions = textTokens(agent.instructionText);
   const incoming = deps.incoming ? compactionTokens(deps.incoming) : 0;
   const budget = contextCompactionBudget(deps.model, deps.thresholdTokens, instructions + incoming);
   const context = compactionContextTokens(messages);
   const tokensBefore = context.tokens + incoming;
   const requestTokens = tokensBefore + (context.includesInstructions ? 0 : instructions);
-  if (tokensBefore < budget.thresholdTokens && requestTokens < budget.requestTokens) return false;
+  if (tokensBefore < budget.thresholdTokens && requestTokens < budget.requestTokens) return undefined;
   // Summarising a history hardly longer than its summary frees nothing.
-  if (historyTokens(messages) <= 2 * budget.summaryTokens) return false;
+  if (historyTokens(messages) <= 2 * budget.summaryTokens) return undefined;
   const signal = deps.signal ?? agent.runSignal;
   const safeMessages = redactProfilePreferenceMessages(messages, deps.profilePreferenceAuthority);
+  deps.onSummary?.();
   const summary = await summarizeWithinWindow(
     safeMessages, deps.models, deps.model, budget.summaryTokens, signal);
-  if (!summary || signal?.aborted) return false;
-  const kept = retainAuthoritativeTail(safeMessages, budget.keepRecentTokens);
-  agent.replaceMessages([{
+  if (!summary || signal?.aborted) return undefined;
+  const kept = new Set(retainAuthoritativeTail(safeMessages, budget.keepRecentTokens));
+  return [{
     role: "compactionSummary", summary,
     tokensBefore, timestamp: Date.now(),
-  }, ...kept]);
-  return true;
+  }, ...safeMessages.filter((message) => kept.has(message) ||
+    (message.role === "user" && message.timestamp === deps.currentRequest))];
 }
 
 export function redactProfilePreferenceMessages(

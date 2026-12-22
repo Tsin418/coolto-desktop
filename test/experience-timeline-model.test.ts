@@ -61,6 +61,17 @@ test("professional skills stay outside the missing-date group", () => {
   assert.equal(experienceCategoryLabel(skills), "专业技能");
 });
 
+test("skills are a category of their own, also when filtering", () => {
+  const catalog = [
+    experience("award", { category: "other" }),
+    experience("skills", { category: "other", resumeSectionKey: "skills" }),
+  ];
+  const only = (category: "other" | "skills") =>
+    filterExperienceCatalog(catalog, { query: "", category, tags: [] }).map((item) => item.id);
+  assert.deepEqual(only("other"), ["award"]);
+  assert.deepEqual(only("skills"), ["skills"]);
+});
+
 test("experience filters normalize NFKC and require every exact tag", () => {
   const catalog = [
     experience("match", {

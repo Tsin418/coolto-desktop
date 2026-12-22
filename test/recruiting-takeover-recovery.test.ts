@@ -12,6 +12,7 @@ import {
   createRecruitingTakeoverState, enterRecruitingTakeover, resumeRecruitingTakeover,
   validateRecruitingTakeover, type RecruitingTakeoverContext,
 } from "../src/browser/recruiting-takeover-contract.js";
+import { acceptPageCard } from "./support/page-card.js";
 
 const context: RecruitingTakeoverContext = { taskId: "task-1", runId: "run-1", tabId: "tab-1", origin: "https://boss-zhipin.test", observationHash: "obs-1", grantHash: "grant-1" };
 
@@ -68,6 +69,8 @@ test("managed form takeover blocks model observation and resumes the same task",
   assert.equal((await before(hooks, "browser_snapshot", "snapshot-2"))?.block, true);
   assert.equal(await before(hooks, "browser_recruiting_form_observe", "observe-3"), undefined);
   await after(hooks, "browser_recruiting_form_observe", "observe-3", { mode: "synthetic_review", surface: "form", tabId: tab.id, origin: "https://boss-zhipin.test", observationHash: "obs-3", tab: { id: tab.id, url: tab.url } });
+  assert.match((await before(hooks, "browser_recruiting_form_fill", "fill-no-card"))?.reason ?? "", /page_access_required/u);
+  acceptPageCard(services, task.id, tab.id, tab.url);
   assert.equal(await before(hooks, "browser_recruiting_form_fill", "fill-1", { fillId: "fullName", value: "Ada" }), undefined);
 });
 test("task switching clears observation and late call state", async () => {

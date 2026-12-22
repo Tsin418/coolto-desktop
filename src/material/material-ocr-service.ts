@@ -132,7 +132,8 @@ export class MaterialOcrService {
     if (correctedText !== undefined && correctedText.trim().length > 180_000) {
       throw new Error("修正后的 OCR 文本超过 180000 字符上限");
     }
-    const ocr: OCRConfidenceV1 = { ...current.asset.processing.ocr, needsUserConfirmation: false, confirmedAt: now };
+    // Checked text does not expire: recognizing it again would discard the corrections.
+    const ocr: OCRConfidenceV1 = { ...current.asset.processing.ocr, needsUserConfirmation: false, confirmedAt: now, expiresAt: null };
     const ocrText = correctedText?.trim() || current.ocrText;
     if (ocrText === null || ocr.engine === null || ocr.overallConfidence === null) throw new Error("OCR 结果绑定不完整，请重新处理");
     const ocrBinding: MaterialOcrBinding = {

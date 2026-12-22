@@ -11,7 +11,9 @@ export interface ApplicationFormModel {
   deliveryMethod: ApplicationCreateInput["deliveryMethod"];
   targetUrl: string;
   jdId: string;
+  /** The resume that was sent: one from the library, or an uploaded original file. */
   resumeId: string;
+  resumeFileId: string;
   companyBusiness: string;
   roleSummary: string;
   companyCulture: string;
@@ -27,6 +29,7 @@ export function emptyApplicationForm(): ApplicationFormModel {
     targetUrl: "",
     jdId: "",
     resumeId: "",
+    resumeFileId: "",
     companyBusiness: "",
     roleSummary: "",
     companyCulture: "",
@@ -44,6 +47,7 @@ export function prefilledApplicationForm(
     roleName: input?.roleName ?? empty.roleName,
     jdId: input?.jdId ?? empty.jdId,
     resumeId: input?.resumeId ?? empty.resumeId,
+    resumeFileId: input?.resumeFileId ?? empty.resumeFileId,
   };
 }
 
@@ -56,6 +60,7 @@ export function applicationFormOf(value: ApplicationRecord): ApplicationFormMode
     targetUrl: value.targetUrl ?? "",
     jdId: value.jdId ?? "",
     resumeId: value.resumeId ?? "",
+    resumeFileId: value.resumeFileId ?? "",
     companyBusiness: value.companyBusiness ?? "",
     roleSummary: value.roleSummary ?? "",
     companyCulture: value.companyCulture ?? "",
@@ -72,6 +77,7 @@ export function toCreateInput(value: ApplicationFormModel): ApplicationCreateInp
     targetUrl: optional(value.targetUrl),
     jdId: optional(value.jdId),
     resumeId: optional(value.resumeId),
+    resumeFileId: optional(value.resumeFileId),
     companyBusiness: optional(value.companyBusiness),
     roleSummary: optional(value.roleSummary),
     companyCulture: optional(value.companyCulture),
@@ -84,6 +90,7 @@ export function toUpdateInput(value: ApplicationFormModel): ApplicationUpdateInp
   return {
     jdId: optional(value.jdId),
     resumeId: optional(value.resumeId),
+    resumeFileId: optional(value.resumeFileId),
     companyName: value.companyName.trim(),
     roleName: value.roleName.trim(),
     deliveryMethod: value.deliveryMethod,

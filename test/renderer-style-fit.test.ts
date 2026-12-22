@@ -52,3 +52,20 @@ test("a label that a style writes in Chinese has the catalog's English for the E
     setLocale("zh-CN");
   }
 });
+
+test("the question before quitting lies above every other layer", async () => {
+  const { readdir, readFile: read } = await import("node:fs/promises");
+  const folder = new URL("../src/desktop/renderer/src/styles/", import.meta.url);
+  let top = 0;
+  const others: number[] = [];
+  for (const name of await readdir(folder)) {
+    if (!name.endsWith(".css")) continue;
+    for (const rule of (await read(new URL(name, folder), "utf8")).matchAll(/([^{}]+)\{[^{}]*z-index:\s*(\d+)/gu)) {
+      if (rule[1]!.includes("dialog-backdrop--topmost")) top = Number(rule[2]);
+      else others.push(Number(rule[2]));
+    }
+  }
+  assert.ok(top > Math.max(...others), `${top} is not above ${Math.max(...others)}`);
+  const dialog = await read(new URL("../components/OpenFormsDialog.vue", folder), "utf8");
+  assert.match(dialog, /class="dialog-backdrop dialog-backdrop--topmost"/u);
+});

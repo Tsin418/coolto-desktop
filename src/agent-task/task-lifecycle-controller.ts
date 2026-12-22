@@ -91,6 +91,12 @@ export class TaskLifecycleController {
     return waiting;
   }
 
+  /** The user can answer a card before the Agent says that it waits for it. */
+  public async hasApprovalAnswer(): Promise<boolean> {
+    const pending = await this.services.events.pending((await this.#runningTask()).id);
+    return pending.some((event) => event.source === "approval");
+  }
+
   public async complete(input: {
     partial: boolean;
     summary: string;

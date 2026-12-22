@@ -60,6 +60,7 @@ mount("#application-qa", ApplicationQaFixture, {});
 
 const materialApi: MaterialApi = {
   select: async () => [],
+  selectFile: async () => [],
   list: async () => [],
   get: async () => undefined,
   import: async () => { throw new Error("qa"); },

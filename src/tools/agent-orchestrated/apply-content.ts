@@ -4,6 +4,7 @@ import { applyAgentResumeContent } from "../../resume/workspace/agent-content-ap
 import { buildAgentWorkspaceReceipt } from "../../resume/workspace/agent-workspace-view.js";
 import { resumeAgentNextAction } from "../../resume/workspace/agent-next-action.js";
 import { resumeWriteRejection } from "../../resume/workspace/agent-write-rejection.js";
+import { finishUserEdit, isUserDirectedEdit, USER_EDIT_ACTION, USER_EDIT_DONE, type UserDraftEdit } from "../../resume/workspace/user-directed-edit.js";
 import { selectLineRewrites } from "../../resume/workspace/line-rewrite-selector.js";
 import { pageFillExpansionRewrites } from "../../resume/workspace/page-fill-expansion-input.js";
 import { formalLineRewriteOutcome } from "../../resume/workspace/line-rewrite-formal-outcome.js";
@@ -17,14 +18,14 @@ import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js"
 import { resolveResumeContentChanges } from "./content-change-resolver.js";
 import { resumeWriteRejectedResult } from "./resume-write-rejected-result.js";
 import { applyContentParameters as parameters } from "./apply-content-parameters.js";
-import { recordPageFillOutcome } from "../../resume/workspace/page-fill-progress.js";
+import { isPageFillAttempt, recordPageFillOutcome } from "../../resume/workspace/page-fill-progress.js";
 import { resumeWriteResultForModel } from "./resume-write-result-for-model.js";
 import { resumeWriteLoopGuardKey } from "../../resume/workspace/resume-write-loop-key.js";
 import { syncAugmentedApproval } from "./sync-augmented-approval.js";
 import { mergeFactNeutralFragments, safeFactNeutralFragmentsForWrite } from "./fact-neutral-write.js";
 import { isFirstResumeGeneration } from "../../resume/workspace/first-generation-policy.js";
 import { tryApplyWorkUnitGrouping } from "./apply-work-unit-grouping.js";
-export function createApplyResumeContentTool(compiler: ResumeCompiler, store: ResumeWorkspaceStore, approvalManager?: ApprovalManager): AgentTool<typeof parameters> {
+export function createApplyResumeContentTool(compiler: ResumeCompiler, store: ResumeWorkspaceStore, approvalManager?: ApprovalManager, draftEdit?: UserDraftEdit): AgentTool<typeof parameters> {
   return {
     name: "apply_resume_content",
     label: "批量写入简历内容",
@@ -40,8 +41,9 @@ export function createApplyResumeContentTool(compiler: ResumeCompiler, store: Re
           `expectedRevision=${params.expectedRevision} 与当前 revision=${workspace.revision} 不一致；草稿未修改，请从本回执复制当前 revision，不要自行递增`,
         );
       }
-      const action = resumeAgentNextAction(workspace);
-      const pageFillAttempt = action.mode === "increase_usage";
+      const userEdit = isUserDirectedEdit(workspace, params, draftEdit);
+      const action = userEdit ? USER_EDIT_ACTION : resumeAgentNextAction(workspace);
+      const pageFillAttempt = isPageFillAttempt(workspace, action.mode);
       const modeCount = [params.workUnits, params.items, params.bulletUpdates,
         params.bulletRemovals, params.bulletAdditions, params.tailGrowths,
         params.lineExpansions, params.lineRewrites, params.tailRewrites]
@@ -52,7 +54,7 @@ export function createApplyResumeContentTool(compiler: ResumeCompiler, store: Re
           "workUnits、items、bulletUpdates、bulletRemovals、bulletAdditions、tailGrowths、lineExpansions、lineRewrites、tailRewrites 必须且只能提供一种",
         );
       }
-      const rejectedReason = resumeWriteRejection(workspace, params);
+      const rejectedReason = resumeWriteRejection(workspace, params, action);
       if (rejectedReason) return resumeWriteRejectedResult(workspace, rejectedReason);
       const grouped = tryApplyWorkUnitGrouping(workspace, params.workUnits, store);
       if (grouped) return grouped;
@@ -178,7 +180,7 @@ export function createApplyResumeContentTool(compiler: ResumeCompiler, store: Re
           );
         }
       }
-      const applied = await applyAgentResumeContent({
+      const written = await applyAgentResumeContent({
         workspace,
         items,
         ...(tailRepairProgress ? { tailRepairProgress } : {}),
@@ -192,6 +194,7 @@ export function createApplyResumeContentTool(compiler: ResumeCompiler, store: Re
           ? { factNeutralFragments } : {}),
         allowPartialItemProgress: isFirstResumeGeneration(workspace) && (action.mode === "write_item_lines" || action.mode === "integrate_supplemental_evidence"),
       });
+      const applied = userEdit ? finishUserEdit(store, workspace, written, draftEdit) : written;
       if ((params.lineExpansions || params.lineRewrites) &&
         lineRewriteDiagnostics) {
         const formal = formalLineRewriteOutcome(
@@ -200,10 +203,7 @@ export function createApplyResumeContentTool(compiler: ResumeCompiler, store: Re
         lineRewriteDiagnostics = formal.diagnostics;
         rewriteWarning = formal.warning;
       }
-      const payload = buildAgentWorkspaceReceipt(
-        applied.workspace,
-        applied.operation,
-      );
+      const payload = { ...buildAgentWorkspaceReceipt(applied.workspace, applied.operation), ...(userEdit ? USER_EDIT_DONE : {}) };
       const approvalRequestId = await syncAugmentedApproval(
         applied.workspace,
         approvalManager,

@@ -12,6 +12,7 @@ import { createDelegationGrant } from "./delegation-grant.js";
 import { isAgentHarnessStateUnreadable } from "./agent-harness-state-unreadable.js";
 import { openTaskRun, TERMINAL_TASK_STATUSES as TERMINAL } from "./agent-task-run-start.js";
 import type { StartRunInput } from "./agent-task-run-start.js";
+import { removeTaskRecords } from "./agent-task-removal.js";
 import type { DelegationGrantDraft } from "./delegation-grant.js";
 import type { DelegationGrantV1 } from "./grant-types.js";
 
@@ -68,6 +69,28 @@ export class AgentTaskStore {
 
   public get(taskId: string): Promise<AgentTaskV1> {
     return this.repository.read((state) => requireTask(state.tasks, taskId, this.ownerId));
+  }
+
+  /** Null once the user deleted the task; get() is for callers that need it to exist. */
+  public find(taskId: string): Promise<AgentTaskV1 | null> {
+    return this.repository.read((state) => state.tasks.find((task) =>
+      task.id === taskId && task.ownerId === this.ownerId) ?? null);
+  }
+
+  public remove(taskId: string): Promise<void> {
+    return this.repository.update((state) => {
+      requireTask(state.tasks, taskId, this.ownerId);
+      removeTaskRecords(state, taskId);
+    });
+  }
+
+  /** The last finished run's own words; host codes such as `host_failed` are not for people. */
+  public lastReport(taskId: string): Promise<string | null> {
+    return this.repository.read((state) => {
+      const reason = state.runs.findLast((run) => run.taskId === taskId && run.endedAt)?.stopReason;
+      return reason && !/^(?:host_\w+|app_restart|grant_revoked|runtime_busy|approval_card_lost)$/u.test(reason)
+        ? reason : null;
+    });
   }
 
   public findRunningByConversation(
@@ -150,7 +173,8 @@ export class AgentTaskStore {
     });
   }
 
-  public setHostStatus(taskId: string, status: HostStatus): Promise<AgentTaskV1> {
+  /** `report` tells the user why a run ended early, e.g. the model service's error. */
+  public setHostStatus(taskId: string, status: HostStatus, report?: string): Promise<AgentTaskV1> {
     return this.repository.update((state) => {
       const task = requireTask(state.tasks, taskId, this.ownerId);
       // A finished task stays finished: cancel or a repeat is a no-op, anything else is stale.
@@ -162,7 +186,7 @@ export class AgentTaskStore {
       if (run?.status === "running") {
         run.status = status === "failed" ? "failed" : "canceled";
         run.endedAt = now;
-        run.stopReason = `host_${status}`;
+        run.stopReason = report?.trim().slice(0, 300) || `host_${status}`;
       }
       task.status = status;
       task.activeRunId = null;

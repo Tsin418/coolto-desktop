@@ -8,6 +8,7 @@ import type {
   InboxMessagePayloadV1,
   MailConnectionRegistry,
 } from "./inbox-signal-types.js";
+import { explainMailReadError } from "./mail-read-errors.js";
 import { mailSecurityFlags } from "./mail-security.js";
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
 import { InboxMailEvents, type InboxEventSummary } from "./inbox-mail-events.js";
@@ -52,7 +53,18 @@ export class InboxSignalController {
     const active = await requireInboxTaskAccess(
       this.conversationId, this.harness, "mail.read",
     );
-    return nextMailPollAt(active.grant.connectorPolicy, now);
+    const policy = active.grant.connectorPolicy;
+    return nextMailPollAt(policy, now, await this.#hasMorePages(active.task.id, policy?.mailConnectionIds));
+  }
+
+  async #hasMorePages(taskId: string, selected: unknown): Promise<boolean> {
+    if (!Array.isArray(selected)) return false;
+    for (const { id, provider } of await this.connections.list?.() ?? []) {
+      if (!selected.includes(id)) continue;
+      const cursor = await this.harness.signals.cursor(taskId, provider, id);
+      if (cursor && this.#adapters.get(provider)?.hasMore?.(cursor)) return true;
+    }
+    return false;
   }
 
   public async captureBrowser(input: WebmailCaptureInput): Promise<InboxEventSummary> {
@@ -98,7 +110,11 @@ export class InboxSignalController {
     const cursor = await this.harness.signals.cursor(
       active.task.id, connection.provider, connection.id,
     );
-    const page = await adapter.fetch({ connection, cursor, maxResults });
+    const page = await adapter.fetch({ connection, cursor, maxResults }).catch((error: unknown) => {
+      throw explainMailReadError(
+        connection.provider, error, nextMailPollAt(active.grant.connectorPolicy),
+      );
+    });
     const summaries: InboxEventSummary[] = [];
     for (const message of page.messages) {
       const securedMessage: InboxMessagePayloadV1 = {
@@ -115,7 +131,13 @@ export class InboxSignalController {
     });
     const seen = new Set(summaries.map((summary) => summary.eventId));
     const leftovers = await this.#events.unclassified(active.task.id);
-    return [...summaries, ...leftovers.filter((summary) => !seen.has(summary.eventId))];
+    // A sync that started over delivers earlier mail again; the Agent need not read it twice.
+    const done = new Set((await this.harness.signals.list(active.task.id)).map(({ eventId }) => eventId));
+    return [
+      ...summaries.map((summary) => done.has(summary.eventId)
+        ? { ...summary, alreadyClassified: true as const } : summary),
+      ...leftovers.filter((summary) => !seen.has(summary.eventId)),
+    ];
   }
 
   public async readEvent(eventId: string): Promise<InboxMessagePayloadV1> {

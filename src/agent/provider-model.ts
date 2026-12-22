@@ -36,14 +36,23 @@ export interface ProviderModel {
   acceptsTemperature: boolean;
 }
 
-/** What pi-ai knows about this model at this address, or cautious values when it knows nothing. */
+/**
+ * What pi-ai knows about this model at this address, or cautious values when it knows nothing.
+ * A window the user entered wins: only they know how a local server was started.
+ */
 export function resolveProviderModel(
   id: string,
   baseUrl: string,
   env: NodeJS.ProcessEnv = process.env,
+  contextWindow?: number,
 ): ProviderModel {
+  const withLimits = (model: ChatModel): ChatModel => {
+    const window = contextWindow ?? model.contextWindow;
+    return { ...model, contextWindow: window,
+      maxTokens: resolveOpenAiCompatMaxTokens(model.maxTokens, env, window) };
+  };
   if (isDeepSeekAddress(baseUrl)) {
-    return { model: withLimits({ ...DEEPSEEK_TEMPLATE, id, baseUrl }, env), acceptsTemperature: true };
+    return { model: withLimits({ ...DEEPSEEK_TEMPLATE, id, baseUrl }), acceptsTemperature: true };
   }
   const listed = catalogueModelsAt(baseUrl);
   const entry = findModel(listed, id);
@@ -53,7 +62,7 @@ export function resolveProviderModel(
   return {
     model: withLimits({
       ...known, id, baseUrl, api: "openai-completions", ...(compat ? { compat } : {}),
-    }, env),
+    }),
     acceptsTemperature: entry || relayed
       ? !isReasoningModel((entry ?? relayed)!)
       // An id missing from OpenAI's own list is most likely a newer reasoning model.
@@ -74,10 +83,6 @@ export function resolveOpenAiCompatMaxTokens(
     return Math.min(Math.floor(configured), Math.floor(contextWindow / 2));
   }
   return Math.min(modelMaxTokens, OPENAI_COMPAT_MAX_TOKENS_CEILING, Math.floor(contextWindow / 4));
-}
-
-function withLimits(model: ChatModel, env: NodeJS.ProcessEnv): ChatModel {
-  return { ...model, maxTokens: resolveOpenAiCompatMaxTokens(model.maxTokens, env, model.contextWindow) };
 }
 
 function unlistedModel(id: string): ChatModel {

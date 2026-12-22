@@ -1,4 +1,5 @@
 import { app, type BrowserWindow } from "electron";
+import { ownsCooltoLinks } from "../app-identity.js";
 import { parseCalendarDeepLink, type CalendarTarget } from "./calendar-deep-link.js";
 
 export class CalendarDeepLinkRouter {
@@ -11,7 +12,7 @@ export class CalendarDeepLinkRouter {
       event.preventDefault();
       this.#accept(url);
     });
-    if (app.isPackaged) app.setAsDefaultProtocolClient("coolto");
+    if (ownsCooltoLinks(app)) app.setAsDefaultProtocolClient("coolto");
   }
 
   public acceptArguments(arguments_: readonly string[]): void {

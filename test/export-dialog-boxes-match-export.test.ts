@@ -19,7 +19,7 @@ const real = globalThis.FormData;
 test.after(() => { globalThis.FormData = real; });
 
 const PASSPHRASE = "export passphrase for a test";
-const OPTIONS = ["includeConversations", "includeDrafts", "includeTasks"] as const;
+const OPTIONS = ["includeConversations", "includeDrafts", "includeFiles", "includeTasks"] as const;
 
 /** The dialog with a form that behaves like a browser's: reset() empties fields and boxes. */
 function open(exportData: (options: Record<string, unknown>) => Promise<unknown>, localOnly = true) {
@@ -53,12 +53,13 @@ test("a second export from the open dialog holds what its boxes show", async () 
   const dialog = open(async (options) => { sent.push(options); return { fileName: "a.json", mode: "offline_stale" }; });
   await dialog.toggle(0);
   const shown = () => dialog.boxes.map((box) => box.checked === true);
-  assert.deepEqual(shown(), [true, false, false]);
+  // A backup leaves out nothing that can be restored, unless the user says so.
+  assert.deepEqual(shown(), [false, true, true, false]);
   await dialog.submit();
   const second = shown();
   await dialog.submit();
   assert.equal(sent.length, 2);
-  assert.equal(sent[0]!.includeConversations, true);
+  assert.deepEqual(OPTIONS.map((name) => sent[0]![name]), [false, true, true, false]);
   assert.deepEqual(OPTIONS.map((name) => sent[1]![name]), second, "the file and the boxes agree");
   dialog.unmount();
 });

@@ -27,7 +27,7 @@ export function createInboxApplicationApprovalDraft(
         { label: "邮件来源", value: proposal.sender },
         { label: "邮件主题", value: proposal.subject },
         { label: "Agent 置信度", value: `${proposal.confidence}%` },
-        { label: "Tracker 变更", value: target },
+        { label: "投递状态", value: target },
       ],
       items: proposal.evidenceQuotes.map((quote, index) => ({
         title: `证据 ${index + 1}`, description: quote,
@@ -72,7 +72,9 @@ export function createInboxInterviewApprovalDraft(
  * link planted in the mail must be seen here before it lands in the Tracker. An update shows
  * the saved value too: `old → new`.
  */
-function interviewFields(proposal: InboxInterviewProposalView): ApprovalPreviewField[] {
+export function interviewFields(
+  proposal: Pick<InboxInterviewProposalView, "current" | "next">,
+): ApprovalPreviewField[] {
   const next = fieldValues(proposal.next);
   const current = proposal.current ? fieldValues(proposal.current) : null;
   return Object.entries(next).map(([label, value]) => {

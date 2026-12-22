@@ -14,11 +14,14 @@ import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js"
 import type { ApprovalManager } from "../../approvals/approval-manager.js";
 import type { ResumeExperienceSyncProposalPort } from "../../resume/material/experience-sync-port.js";
 import type { PreferenceReaderV1, PreferenceResolutionV1 } from "../../preference/types.js";
+import type { CurrentUserMessage } from "./user-draft-edit.js";
+import type { ResumeDefaults } from "./profile-preference-context.js";
 import type { PreferenceSuggestionStore } from "./agent-task/preference-suggestion-store.js";
 import type { CapabilityStage } from "../../agent-task/capability-stage-types.js";
 export interface ProfilePreferenceAuthority extends ProfilePreferenceCompactionAuthority {
   targetFingerprint: string | null;
   profileLocalVersion?: number;
+  resumeDefaults?: ResumeDefaults;
   resolution: PreferenceResolutionV1;
 }
 
@@ -30,7 +33,8 @@ export interface ConversationAgentContext {
   resumeCompiler: ResumeCompiler;
   jdProposalStore: JdProposalStore;
   matchReportStore: MatchReportStore;
-  scopeTools: () => Promise<void>;
+  /** `text` is what the user sent: a message that carries a mail gets fewer tools. */
+  scopeTools: (text?: string) => Promise<void>;
   approvalManager: ApprovalManager;
   experienceSyncProposals: ResumeExperienceSyncProposalPort;
   preferences: PreferenceReaderV1;
@@ -39,7 +43,7 @@ export interface ConversationAgentContext {
   profilePreferenceAuthority?: ProfilePreferenceAuthority;
   refreshProfilePreferenceContext?: () => Promise<ProfilePreferenceAuthority>;
   artifactIdByCandidate: Map<string, string>;
-  currentUserMessage: { timestamp: number | undefined; text?: string };
+  currentUserMessage: CurrentUserMessage;
   /** What the user sent for the active run; saved before the model sees it. */
   sentMessage?: UserMessage;
   compaction?: CompactionDependencies;

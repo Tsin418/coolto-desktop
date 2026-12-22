@@ -52,9 +52,9 @@ export function completedToolProgressLabel(
     case "depth_repair": {
       const stacked = stackedSuffix(progress);
       return (progress.appliedRewriteCount ?? 0) > 0
-        ? translateFormat("已应用 {count} 条 bullet 深度扩写", { count: progress.appliedRewriteCount! }) +
+        ? translateFormat("已扩写 {count} 条要点", { count: progress.appliedRewriteCount! }) +
           stacked + usageSuffix
-        : translate("正在修复一行 bullet") + usageSuffix;
+        : translate("正在修正一条要点") + usageSuffix;
     }
     case "filling":
       if ((progress.appliedRewriteCount ?? 0) > 0) {
@@ -71,7 +71,7 @@ export function completedToolProgressLabel(
       });
     case "trimming":
       return (progress.removedBulletCount ?? 0) > 0
-        ? translateFormat("已移除 {count} 条低价值 bullet 并重新排版", {
+        ? translateFormat("已移除 {count} 条价值较低的要点并重新排版", {
           count: progress.removedBulletCount!,
         }) + usageSuffix
         : translate("内容超过一页，正在执行最小删减");
@@ -95,10 +95,10 @@ function applyStartedLabel(args: unknown): string {
     ? args as Record<string, unknown>
     : {};
   if (Array.isArray(value.tailRewrites)) return translate("正在生成并实测自然的完整尾行改写");
-  if (Array.isArray(value.tailGrowths)) return translate("正在按 CEU 长度预算批量完善尾行");
-  if (Array.isArray(value.bulletRemovals)) return translate("正在移除一条低价值 bullet 并重新排版");
-  if (Array.isArray(value.lineExpansions)) return translate("正在按内容结构扩写 bullet 并重新排版");
-  if (Array.isArray(value.lineRewrites)) return translate("正在批量扩写 bullet 并重新排版");
+  if (Array.isArray(value.tailGrowths)) return translate("正在完善各要点的末行");
+  if (Array.isArray(value.bulletRemovals)) return translate("正在移除一条价值较低的要点并重新排版");
+  if (Array.isArray(value.lineExpansions)) return translate("正在按内容结构扩写要点并重新排版");
+  if (Array.isArray(value.lineRewrites)) return translate("正在批量扩写要点并重新排版");
   if (Array.isArray(value.bulletAdditions)) {
     return translate("正在补足页面内容并重新排版");
   }

@@ -7,6 +7,8 @@ import type {
   DeliveryResumeFileSelectInput,
 } from "../../shared/types.js";
 
+import { hostText } from "../host-language.js";
+
 type RepositoryProvider = () => Promise<DeliveryResumeFileRepository>;
 
 export function registerDeliveryResumeFileIpc(
@@ -18,9 +20,9 @@ export function registerDeliveryResumeFileIpc(
     (await getRepository()).list());
   ipcMain.handle("delivery-resume-files:import", async () => {
     const selection = await dialog.showOpenDialog(window, {
-      title: "保存用户原始简历用于投递",
+      title: hostText("保存用户原始简历用于投递"),
       properties: ["openFile"],
-      filters: [{ name: "简历文件", extensions: ["pdf", "docx"] }],
+      filters: [{ name: hostText("简历文件"), extensions: ["pdf", "docx"] }],
     });
     const path = selection.filePaths[0];
     return selection.canceled || !path

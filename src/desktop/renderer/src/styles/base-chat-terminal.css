@@ -28,6 +28,11 @@
   line-height: 1.5;
 }
 
+.chat-run-error .run-error {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .chat-run-terminal-actions {
   margin-top: 5px;
   display: flex;

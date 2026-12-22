@@ -40,6 +40,8 @@ export function applyDraftChangeProposal(
     // The same AI run refining its own pending proposal from the same base.
     (pending !== null && sameDraftHead(draftHead(pending.base), base));
   if (!startedHere) throw draftChangedError(draft.workspace.revision);
+  // A change on top of an undecided one: the user has accepted neither, so Reject undoes both.
+  const undecided = pending?.base ?? input.base;
   return {
     ...draft,
     updatedAt: now,
@@ -48,8 +50,8 @@ export function applyDraftChangeProposal(
       id: randomUUID(),
       createdAt: now,
       summary: input.summary.trim() || "AI 修改简历内容",
-      changedBulletIds: changedBullets(input.base, input.proposed),
-      base: structuredClone(input.base),
+      changedBulletIds: changedBullets(undecided, input.proposed),
+      base: structuredClone(undecided),
       proposed: structuredClone(input.proposed),
     },
   };

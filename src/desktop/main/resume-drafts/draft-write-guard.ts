@@ -13,6 +13,8 @@ export interface DraftSaveOptions {
    * never silently replace a manual edit, restore or Accept that landed meanwhile.
    */
   expectedHead?: ResumeDraftHead;
+  /** The user brings the draft back from an export, also when it was deleted in this session. */
+  restore?: boolean;
 }
 
 /** Runs inside the per-artifact write lock, against the copy currently on disk. */

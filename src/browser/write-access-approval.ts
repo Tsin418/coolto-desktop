@@ -11,13 +11,30 @@ export interface BrowserWriteAccessApprovalPayload {
 
 export function createBrowserWriteAccessApprovalDraft(
   payload: BrowserWriteAccessApprovalPayload,
+  shown: { tabTitle?: string; taskId?: string } = {},
 ): ApprovalDraft {
   const summary = [
     { label: "操作意图", value: payload.reason },
     ...(payload.origin
       ? [{ label: "作用站点", value: payload.origin }]
       : []),
+    ...(shown.tabTitle ? [{ label: "页面标题", value: shown.tabTitle.slice(0, 80) }] : []),
   ];
+  if (shown.taskId) return {
+    actionType: BROWSER_WRITE_ACCESS_ACTION_TYPE,
+    scopeKey: `${BROWSER_WRITE_ACCESS_APPROVAL_SCOPE}:task:${shown.taskId}`,
+    risk: "write",
+    title: "允许后台任务操作当前浏览器页面",
+    description: "接受后，这个任务会继续运行，并在这个标签页填写、勾选、点击非提交按钮。" +
+      "提交申请会另外请你确认。",
+    preview: {
+      summary,
+      warnings: [
+        "只对这个标签页和这个网站有效；这次运行结束、离开网站或 5 分钟没有操作时自动失效。",
+        "拒绝后任务会停下，不会再次询问，除非你让它继续。",
+      ],
+    },
+  };
   return {
     actionType: BROWSER_WRITE_ACCESS_ACTION_TYPE,
     scopeKey: BROWSER_WRITE_ACCESS_APPROVAL_SCOPE,

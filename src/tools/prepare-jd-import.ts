@@ -2,11 +2,13 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 import { randomUUID } from "node:crypto";
 
+import type { JdReader } from "../api/types.js";
 import { ApprovalManager } from "../approvals/approval-manager.js";
 import {
   createJdSaveApprovalDraft,
   createJdSaveApprovalPayload,
 } from "../jd/approval-draft.js";
+import { findDuplicateJd } from "../jd/duplicates.js";
 import { JdProposalStore } from "../jd/proposal-store.js";
 import type { JdProposal, JdProposalRequirement } from "../jd/types.js";
 import { normalizeJdSourceUrl } from "../jd/source.js";
@@ -67,7 +69,7 @@ const sourceKindSchema = Type.Union([
 
 const parameters = Type.Object({
   rawText: Type.String({
-    minLength: 10,
+    minLength: 1,
     maxLength: 50_000,
     description: "用户粘贴的 JD 原文，不要修改或截断。",
   }),
@@ -88,18 +90,24 @@ const parameters = Type.Object({
       description: "目标角色。原文中没有时省略。",
     }),
   ),
+  location: Type.Optional(
+    Type.String({
+      maxLength: 300,
+      description: "工作地点。原文中没有时省略。",
+    }),
+  ),
   sourceKind: Type.Optional(sourceKindSchema),
   sourceUrl: Type.Optional(Type.String({ maxLength: 4096 })),
   requirements: Type.Array(requirementSchema, {
-    minItems: 1,
     maxItems: 50,
-    description: "从原文提取的全部岗位要求。",
+    description: "从原文提取的全部岗位要求。原文没有写任何要求时传空数组，不要自己补。",
   }),
 });
 
 export function createPrepareJdImportTool(
   proposalStore: JdProposalStore,
   approvalManager: ApprovalManager,
+  jobs?: Pick<JdReader, "listJds">,
 ): AgentTool<typeof parameters> {
   return {
     name: "prepare_jd_import",
@@ -113,7 +121,7 @@ export function createPrepareJdImportTool(
       "文件导入用 imported。没有可靠 URL 时省略 sourceUrl。" +
       "用户要求修改时，用修正后的完整参数再调用一次本工具。",
     parameters,
-    execute: async (_toolCallId, params) => {
+    execute: async (_toolCallId, params, signal) => {
       const requirements: JdProposalRequirement[] =
         params.requirements.map((r, i) => ({
           clientId: `req-${i + 1}`,
@@ -125,6 +133,12 @@ export function createPrepareJdImportTool(
           v2Category: r.v2Category ?? null,
         }));
 
+      const sourceUrl = normalizeJdSourceUrl(params.sourceUrl);
+      const candidate = {
+        title: params.title, company: params.company ?? null, rawText: params.rawText, sourceUrl,
+      };
+      const saved = await jobs?.listJds({ limit: 500, includeArchived: true }, signal);
+      const duplicate = findDuplicateJd(candidate, saved?.items ?? []);
       const unsaved = proposalStore.getActive();
       const proposal = proposalStore.create(
         params.rawText,
@@ -134,8 +148,9 @@ export function createPrepareJdImportTool(
         requirements,
         {
           kind: params.sourceKind ?? "pasted",
-          url: normalizeJdSourceUrl(params.sourceUrl),
+          url: sourceUrl,
         },
+        { location: params.location?.trim() || null, duplicate },
       );
 
       const idempotencyKey = randomUUID();
@@ -155,11 +170,16 @@ export function createPrepareJdImportTool(
         requirementsCount: proposal.requirements.length,
         approvalRequestId: approval.id,
         ...(lost ? { replacedUnsavedTitle: lost } : {}),
+        ...(duplicate ? { existingJob: duplicate } : {}),
         instruction:
           (lost
             ? `上一份待确认的岗位「${lost}」已被本卡片取代，尚未保存：请如实告诉用户，` +
               "并在用户处理完本卡片后再为它调用一次本工具。"
             : "") +
+          (duplicate
+            ? "这个岗位看起来已保存过（见 existingJob）：请告诉用户，并说明接受会另存一份，拒绝则继续用已有的那份。"
+            : "") +
+          (requirements.length ? "" : "原文没有写岗位要求：请如实告诉用户，匹配前最好补充完整的岗位描述。") +
           "宿主已显示接受、拒绝和自定义回答的待决策卡片。" +
           "请简要说明提取结果并等待用户通过卡片决定，不要要求用户输入确认短语。",
       };

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
  * Section G-1 update smoke driver.
- * Drives a running packaged Coolto app over CDP (--remote-debugging-port):
- *   node scripts/update-smoke.mjs --check    trigger a manual check, watch to downloaded
- *   node scripts/update-smoke.mjs --install  trigger quitAndInstall after download
+ * Drives a running packaged Coolto app over CDP (--remote-debugging-port), one step per
+ * call like the account menu (the app never checks or downloads by itself):
+ *   node scripts/update-smoke.mjs --check     check, watch to available
+ *   node scripts/update-smoke.mjs --download  download the found version, watch to downloaded
+ *   node scripts/update-smoke.mjs --install   trigger quitAndInstall after download
  * Prints state snapshots to stdout as JSON lines.
  */
 import { setTimeout as sleep } from "node:timers/promises";
@@ -87,11 +89,8 @@ async function waitForPhase(session, phase, previous) {
   throw new Error(`Timed out waiting for phase ${phase}`);
 }
 
-const mode = process.argv.includes("--install")
-  ? "install"
-  : process.argv.includes("--check")
-    ? "check"
-    : "state";
+const mode = ["install", "download", "check"].find((name) =>
+  process.argv.includes(`--${name}`)) ?? "state";
 
 const page = await findPage();
 console.log(`[smoke] connected to ${page.webSocketDebuggerUrl}`);
@@ -104,7 +103,11 @@ const initial = await evaluate(
 console.log(`[smoke] initial ${JSON.stringify(initial)}`);
 
 if (mode === "check") {
-  await evaluate(session, 'window.coolto.updates.check("manual")');
+  await evaluate(session, "window.coolto.updates.check()");
+  await waitForPhase(session, "available", JSON.stringify(initial));
+} else if (mode === "download") {
+  // Not awaited: the call returns when the download is done, the states show progress.
+  await evaluate(session, "void window.coolto.updates.download()");
   await waitForPhase(session, "downloaded", JSON.stringify(initial));
 } else if (mode === "install") {
   console.log("[smoke] calling install()");

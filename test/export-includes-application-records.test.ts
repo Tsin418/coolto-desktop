@@ -34,7 +34,7 @@ test("an export holds interviews, notes, reminders, history, profile and prefere
   });
   const envelope = await buildExportPackage({
     snapshot, local: {}, mode: "offline_stale", passphrase: PASSPHRASE, snapshotEntriesLocalOnly: true,
-    includeConversations: false, includeDrafts: false, includeTasks: false,
+    includeConversations: false, includeDrafts: false, includeTasks: false, includeFiles: false,
   });
   const { body, rootSha256 } = envelope.manifest;
   const aad = buildExportAad(envelope.format, envelope.exportId, envelope.scope, envelope.snapshot, body, rootSha256);

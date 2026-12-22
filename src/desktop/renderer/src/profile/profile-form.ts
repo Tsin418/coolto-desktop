@@ -81,6 +81,10 @@ export function profileFormErrors(draft: ProfileFormDraft): ProfileFormErrors {
       : message.includes("网址") ? firstInvalidUrl(draft) : "fullName";
     errors[key] = message;
   }
+  // Any country's format is fine, but a resume with a phone nobody can dial is not.
+  if (draft.phone.trim() && draft.phone.replace(/\D/gu, "").length < 5) {
+    errors.phone = "请填写有效的电话号码";
+  }
   if (draft.yearsOfExperience?.trim()) {
     const years = Number(draft.yearsOfExperience);
     if (!Number.isInteger(years) || years < 0 || years > 80) {
@@ -113,7 +117,12 @@ export function profileChanges(before: ProfileFormDraft, after: ProfileFormDraft
 }
 
 export function profileContactFields(draft: ProfileFormDraft): ResumeContactFields {
-  return normalizeResumeContact({ fullName: draft.fullName, phone: draft.phone, contactEmail: draft.contactEmail, location: draft.location, linkedinUrl: draft.linkedinUrl, githubUrl: draft.githubUrl, personalWebsite: draft.personalWebsite });
+  return normalizeResumeContact({ fullName: draft.fullName, phone: draft.phone, contactEmail: draft.contactEmail, location: draft.location, linkedinUrl: withHttps(draft.linkedinUrl), githubUrl: withHttps(draft.githubUrl), personalWebsite: withHttps(draft.personalWebsite) });
+}
+/** "github.com/alice" is what people type or paste; the stored address is a full one. */
+function withHttps(value: string): string {
+  const typed = value.trim();
+  return /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+([/?#]\S*)?$/u.test(typed) ? `https://${typed}` : typed;
 }
 export function cloneProfileDraft(draft: ProfileFormDraft): ProfileFormDraft {
   return {
@@ -160,4 +169,4 @@ function toTargetDraft(target: CareerTargetV1): ProfileTargetDraft {
 function list(value: string): string[] { return value.split(/[,，\n]/u).map((item) => item.normalize("NFKC").trim()).filter(Boolean); }
 function clean(value: string | undefined): string | null { const result = value?.normalize("NFKC").trim() ?? ""; return result || null; }
 function parseYears(value: string | undefined): number | null { const text = value?.trim() ?? ""; return text ? Number(text) : null; }
-function firstInvalidUrl(draft: ProfileFormDraft): ResumeContactField { return (["linkedinUrl", "githubUrl", "personalWebsite"] as const).find((key) => draft[key].trim() && !draft[key].trim().startsWith("https://")) ?? "linkedinUrl"; }
+function firstInvalidUrl(draft: ProfileFormDraft): ResumeContactField { return (["linkedinUrl", "githubUrl", "personalWebsite"] as const).find((key) => draft[key].trim() && !withHttps(draft[key]).startsWith("https://")) ?? "linkedinUrl"; }

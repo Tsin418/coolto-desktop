@@ -36,13 +36,11 @@ const focus = useLoopDialogFocus(dismiss);
         <NotebookText v-else :size="17" aria-hidden="true" /></span><div>
           <h2 :id="`${kind}-loop-title`">{{ $t(kind === 'follow_up' ? '安排投递跟进' : '准备面试简报') }}</h2>
           <p>{{ application.companyName }} · {{ application.roleName }}</p></div></div>
-        <button class="icon-button" type="button" :aria-label="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button>
+        <button class="icon-button" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button>
       </header>
       <form v-if="state.stage.value === 'configure'" class="loop-form" @submit.prevent="state.review">
         <label><span>{{ $t('任务目标') }}</span><input v-model="state.form.goal" data-loop-initial-focus required /></label>
-        <label v-if="kind === 'follow_up'"><span>{{ $t('Webmail 域名') }}</span>
-          <input v-model="state.form.domains" :placeholder="$t('例如 mail.example.com')" required /></label>
-        <label v-else><span>{{ $t('允许研究域名（可选）') }}</span>
+        <label v-if="kind === 'briefing'"><span>{{ $t('允许研究域名（可选）') }}</span>
           <input v-model="state.form.domains" :placeholder="$t('多个域名用逗号分隔')" /></label>
         <div v-if="kind === 'follow_up'" class="loop-two-column">
           <label><span>{{ $t('检查间隔') }}</span><DialogSelect
@@ -67,7 +65,7 @@ const focus = useLoopDialogFocus(dismiss);
             @update:model-value="state.form.wakeBeforeMinutes = Number($event)"
           /></label>
         </div>
-        <p class="loop-rule">{{ $t(kind === 'follow_up' ? '只填写跟进邮件，最终发送由你点击。' : '简报必须引用当前 JD、Resume 或经历，不写入业务事实。') }}</p>
+        <p class="loop-rule">{{ $t(kind === 'follow_up' ? '到时间后，Agent 会把跟进邮件写在任务结果里；由你复制、修改并发送。' : '简报会注明引用了哪份岗位、简历或经历，不会修改它们。') }}</p>
       </form>
       <LoopDelegationReview v-else-if="state.proposal.value" :proposal="state.proposal.value" />
       <p v-if="state.error.value" class="form-error" role="alert">{{ $t(state.error.value) }}</p>

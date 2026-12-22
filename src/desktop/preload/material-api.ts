@@ -1,9 +1,13 @@
-import { ipcRenderer } from "electron";
+import { ipcRenderer, webUtils } from "electron";
 
 import type { MaterialApi } from "../shared/types/material.js";
 
 export const materialPreloadApi: MaterialApi = {
   select: () => ipcRenderer.invoke("material:select"),
+  selectFile: (file) => {
+    const inputPath = webUtils.getPathForFile(file);
+    return inputPath ? ipcRenderer.invoke("material:capture-file", inputPath) : Promise.resolve([]);
+  },
   list: (options) => ipcRenderer.invoke("material:list", options),
   get: (materialId) => ipcRenderer.invoke("material:get", materialId),
   import: (input) => ipcRenderer.invoke("material:import", input),

@@ -17,6 +17,7 @@ import type { ToolCapabilityMetadataV1 } from "../src/agent-task/tool-capability
 import { uuidV7 } from "../src/agent-task/uuid-v7.js";
 import { applyToolCapabilities } from "../src/tools/tool-capabilities.js";
 import type { BrowserAgentController } from "../src/browser/agent-control-types.js";
+import { acceptPageCard } from "./support/page-card.js";
 
 const ownerId = "owner-1";
 const metadata: ToolCapabilityMetadataV1 = {
@@ -198,6 +199,7 @@ test("managed hooks block stale writes then issue and reconcile one action token
     }),
   } as BrowserAgentController;
   const services = new AgentHarnessServices(ownerId, value.repository);
+  acceptPageCard(services, granted.task.id, "tab-1", "https://jobs.example/apply");
   const hooks = new ManagedTaskPolicyHooks({
     conversationId: granted.task.conversationId,
     services,

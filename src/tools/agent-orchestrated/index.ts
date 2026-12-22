@@ -4,6 +4,7 @@ import type { ApprovalManager } from "../../approvals/approval-manager.js";
 import type { ResumeExperienceSyncProposalPort } from "../../resume/material/experience-sync-port.js";
 import type { ResumeSourceSnapshotBuilder } from "../../resume/source-snapshot.js";
 import type { ResumeCompiler } from "../../resume/workspace/compiler-port.js";
+import type { UserDraftEdit } from "../../resume/workspace/user-directed-edit.js";
 import type { ResumePublicationGateway } from "../../resume/save/types.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import { createApplyResumeContentTool } from "./apply-content.js";
@@ -28,6 +29,8 @@ export interface AgentOrchestratedDependencies {
   currentUserMessageTimestamp?: () => number | undefined;
   /** What the user really typed this turn; facts are checked against it. */
   currentUserMessageText?: () => string | undefined;
+  /** Lets the user's own text change through while the page is still being filled. */
+  userDraftEdit?: UserDraftEdit;
   approvalManager?: ApprovalManager;
   experienceSyncProposals?: ResumeExperienceSyncProposalPort;
   profilePreferenceContext?: () => Promise<ResumeProfilePreferenceBinding>;
@@ -50,7 +53,9 @@ export function createAgentOrchestratedTools(
       dependencies.resumeDraftReader,
       dependencies.profilePreferenceContext,
     ),
-    createGetResumeWorkspaceTool(dependencies.store),
+    createGetResumeWorkspaceTool(
+      dependencies.store, dependencies.currentUserMessageTimestamp, dependencies.userDraftEdit,
+    ),
     createAssessResumeEvidenceTool(dependencies.store),
     createPauseResumeForMaterialTool(dependencies.store),
     createConfirmNoResumeMaterialTool(
@@ -62,6 +67,7 @@ export function createAgentOrchestratedTools(
       dependencies.compiler,
       dependencies.store,
       dependencies.approvalManager,
+      dependencies.userDraftEdit,
     ),
     createAddResumeMaterialTool(
       dependencies.store,

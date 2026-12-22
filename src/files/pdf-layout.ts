@@ -6,6 +6,7 @@
  *
  * 输入结构刻意用宽松类型，兼容 pdfjs TextContent 与测试构造数据。
  */
+import { belongsToRows, splitAtGutter } from "./pdf-columns.js";
 
 export interface PdfTextItemLike {
   str?: unknown;
@@ -44,7 +45,7 @@ export function extractLayoutText(textContent: {
   }
   if (spans.length === 0) return "";
 
-  return splitColumns(spans)
+  return (splitAtGutter(spans) ?? splitColumns(spans))
     .map(renderColumn)
     .filter((column) => column.length > 0)
     .join("\n\n");
@@ -90,6 +91,7 @@ function splitColumns(spans: Span[]): Span[][] {
   const gap = right.minCx - left.maxCx;
   const occupiedWidth = left.maxCx - left.minCx + (right.maxCx - right.minCx);
   if (gap < occupiedWidth * 0.08) return [spans];
+  if (major.length === 2 && belongsToRows(left.spans, right.spans)) return [spans];
   // 零星区间（右对齐日期、页眉电话等）并入最近的栏，不能在拆栏时丢弃。
   const columns = major.map((cluster) => [...cluster.spans]);
   for (const cluster of clusters) {

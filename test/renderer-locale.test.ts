@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
@@ -41,6 +43,16 @@ test("renderer locale translates personal information UI copy", () => {
 test("renderer locale translates the feedback entry copy", () => {
   setLocale("en-US");
   assert.equal(translate("帮助与反馈"), "Help & feedback");
-  assert.equal(translate("提交反馈"), "Submit feedback");
+  assert.equal(translate("在 GitHub 上反馈"), "Give feedback on GitHub");
   setLocale("zh-CN");
+});
+
+test("dates follow the language of the app, not that of the computer", () => {
+  const root = join(process.cwd(), "src/desktop/renderer/src");
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) => entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]);
+  const system = files(root).filter((path) => /\.(?:vue|ts)$/u.test(path))
+    .flatMap((path) => (readFileSync(path, "utf8").match(/toLocale(?:Date|Time)?String\(\)/gu) ?? [])
+      .map(() => path.slice(root.length + 1)));
+  assert.deepEqual(system, []);
 });

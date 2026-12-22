@@ -1,7 +1,6 @@
 import type { DesktopApi, ResumeDraftDetail } from "@desktop/types";
 
 import {
-  createDemoCheckpoints,
   createDemoLibraryEntries,
   draftSummary,
 } from "./demo-resume-data";
@@ -89,10 +88,6 @@ export function createDemoLibraryApi(): DesktopApi["library"] {
       updatedAt: new Date().toISOString(),
       structure: getResumeFixture("zh-qualified"),
     }),
-    rename: async (input) => ({ id: input.resumeId, title: input.title }) as never,
     archive: async () => ({}) as never,
-    deleteDraft: async () => undefined,
-    getCheckpoints: async () => createDemoCheckpoints(),
-    restoreCheckpoint: async () => ({}) as never,
   };
 }

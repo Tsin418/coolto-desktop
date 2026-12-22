@@ -15,6 +15,7 @@ import type {
   CalendarSyncResult,
 } from "../../../calendar/calendar-types.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
+import { hostLanguage } from "../host-language.js";
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderSyncStore } from "../tracker/reminder-sync-store.js";
 
@@ -77,7 +78,7 @@ export class CalendarSyncService {
     ]);
     const deepLink = calendarDeepLink(application.id, interview.id);
     const plan = planInterviewCalendarSync({
-      application, interview, deepLink, authorization, link, reminders,
+      application, interview, deepLink, authorization, link, reminders, language: hostLanguage(),
     });
     return this.#execute(plan, application.id, interview.id);
   }
@@ -98,7 +99,7 @@ export class CalendarSyncService {
           message: "需要允许 Coolto 向系统日历添加事件" };
       case "request_full_access":
         return { outcome: "permission_required", requiredAccess: "full_access",
-          message: "改期或取消已有事件需要完整 Calendar 权限" };
+          message: "改期或取消已有事件需要系统日历的完整访问权限" };
       case "create":
         await this.#create(plan.draft, applicationId, interviewId);
         return { outcome: "created", message: "面试已添加到系统日历" };
@@ -169,12 +170,12 @@ function statusView(authorization: CalendarAuthorizationStatus): CalendarStatusV
       full_access: "可添加、改期和取消 Coolto 关联事件",
       denied: "系统日历权限已拒绝",
       restricted: "系统限制了日历权限",
-      unavailable: "当前设备不支持 macOS Calendar",
+      unavailable: "这台电脑不支持系统日历",
     })[authorization],
   };
 }
 
-function calendarDeepLink(applicationId: string, interviewId: string): string {
+export function calendarDeepLink(applicationId: string, interviewId: string): string {
   return `coolto://tracker/application/${encodeURIComponent(applicationId)}` +
     `?interview=${encodeURIComponent(interviewId)}`;
 }

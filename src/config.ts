@@ -16,25 +16,10 @@ export type AgentThinkingLevel =
   | "xhigh"
   | "max";
 
-const CREDIT_OPERATION_TYPES = [
-  "jd_parse",
-  "match_analyze",
-  "match_score",
-  "resume_generate",
-  "cover_letter",
-  "self_intro",
-  "experience_extract",
-  "jd_suggest",
-] as const;
-
-export type CreditOperationType = (typeof CREDIT_OPERATION_TYPES)[number];
-
 export interface AppConfig {
   apiKey?: string;
   modelId: string;
   apiBaseUrl: string;
-  llmGatewayBaseUrl?: string;
-  llmOperationType: CreditOperationType;
   thinkingLevel: AgentThinkingLevel;
   /** Maximum lines a resume bullet may occupy (2 or 3). */
   resumeMaxBulletLines: 2 | 3;
@@ -55,20 +40,9 @@ export function readConfig(
     ...(provider.apiKey ? { apiKey: provider.apiKey } : {}),
     modelId: provider.modelId || DEFAULT_MODEL_ID,
     apiBaseUrl: readApiBaseUrl(env),
-    llmOperationType: readOperationType(env),
     thinkingLevel: readThinkingLevel(env),
     resumeMaxBulletLines: readMaxBulletLines(env),
   };
-}
-
-function readOperationType(env: NodeJS.ProcessEnv): CreditOperationType {
-  const value = env.COOLTO_LLM_OPERATION_TYPE?.trim() || "match_analyze";
-  if ((CREDIT_OPERATION_TYPES as readonly string[]).includes(value)) {
-    return value as CreditOperationType;
-  }
-  throw new Error(
-    `COOLTO_LLM_OPERATION_TYPE 必须是 ${CREDIT_OPERATION_TYPES.join(" / ")}，当前为 "${value}"`,
-  );
 }
 
 function readMaxBulletLines(env: NodeJS.ProcessEnv): 2 | 3 {

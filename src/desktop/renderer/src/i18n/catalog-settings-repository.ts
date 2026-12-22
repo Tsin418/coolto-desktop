@@ -2,8 +2,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "设置内容": "Settings content",
   "设置分类": "Settings categories",
   "连接与日程": "Connections & schedule",
-  "邮箱直连与系统日历权限；默认可通过浏览器 Webmail 识别邮件。":
-    "Direct mail connections and system calendar access. By default, emails can be detected through browser Webmail.",
   "自动化": "Automation",
   "让 Agent 定期复盘投递策略，或监控求职邮件中的截止日期与风险。":
     "Let the Agent periodically review your application strategy or watch job-search emails for deadlines and risks.",
@@ -50,13 +48,5 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "简历内容已经更新，请重新打开后再试。": "The resume has been updated. Reopen it and try again.",
   "操作未完成，请重新打开当前内容后再试。":
     "The action did not complete. Reopen the current content and try again.",
-  "检测到新版本": "New version available",
-  "最新版本 v{version}，请更新后继续使用。": "The latest version is v{version}. Update to continue.",
-  "请更新后继续使用。": "Update to continue.",
-  "正在下载更新 {percent}%": "Downloading update {percent}%",
-  "正在准备更新…": "Preparing update…",
   "更新": "Update",
-  "更新检查失败": "Update check failed",
-  "无法连接更新服务。": "Could not reach the update service.",
-  "为正常使用，请先完成更新。": "Complete the update to keep using Coolto.",
 };

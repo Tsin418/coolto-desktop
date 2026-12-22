@@ -82,6 +82,7 @@ export async function runManagedApplyQa(input: {
     { getResume: async () => ({ id: "resume-qa", title: "QA Resume",
       contentHash: "b".repeat(64), qualityStatus: "passed", status: "active" }) } as never,
     proposals, { cleanupTask: async () => undefined } as never,
+    { canSubmit: () => true }, // the harness's own local page
   );
   const intent = await service.prepare({
     jdId: "jd-qa", resumeId: "resume-qa",

@@ -1,4 +1,5 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { FIELD_LABEL_SCRIPT } from "./browser-field-label-script.js";
 
 /**
  * B3: 写原语注入脚本（fill/select/setChecked/click/scroll）。
@@ -15,15 +16,8 @@ export function buildFillScript(fillId: string, value: string): string {
   ${ELEMENT_HELPERS_SCRIPT}
   const el = findEl(${q(fillId)});
   if (!el) return { ok: false, reason: 'element_not_found' };
-  const readLabel = () => {
-    if (el.id) {
-      const l = document.querySelector('label[for="' + el.id + '"]');
-      if (l && l.innerText) return l.innerText.trim();
-    }
-    const wrap = el.closest && el.closest('label');
-    if (wrap && wrap.innerText) return wrap.innerText.trim();
-    return el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
-  };
+  ${FIELD_LABEL_SCRIPT}
+  const readLabel = () => fieldLabel(el) || el.getAttribute('placeholder') || '';
   if (el.isContentEditable) {
     if (el.getAttribute('aria-disabled') === 'true')
       return { ok: false, reason: 'element_disabled' };
@@ -109,13 +103,8 @@ export function buildSelectScript(fillId: string, value: string): string {
   if (set) set.call(el, target.value); else el.value = target.value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
-  const label = (function () {
-    if (el.id) {
-      const l = document.querySelector('label[for="' + el.id + '"]');
-      if (l && l.innerText) return l.innerText.trim();
-    }
-    return el.getAttribute('aria-label') || '';
-  })();
+  ${FIELD_LABEL_SCRIPT}
+  const label = fieldLabel(el);
   return {
     ok: true,
     valueBefore: (labelBefore || '').slice(0, 500),
@@ -142,15 +131,10 @@ export function buildSetCheckedScript(fillId: string, checked: boolean): string 
   else el.checked = ${checked ? "true" : "false"};
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
-  const label = (function () {
-    if (el.id) {
-      const l = document.querySelector('label[for="' + el.id + '"]');
-      if (l && l.innerText) return l.innerText.trim();
-    }
-    const wrap = el.closest && el.closest('label');
-    if (wrap && wrap.innerText) return wrap.innerText.trim();
-    return el.getAttribute('aria-label') || '';
-  })();
+  ${FIELD_LABEL_SCRIPT}
+  const question = choiceQuestion(el);
+  const label = question && !question.startsWith(fieldLabel(el))
+    ? question.slice(0, 120) + '：' + fieldLabel(el) : fieldLabel(el);
   return {
     ok: true,
     valueBefore: wasChecked ? '选中' : '未选中',

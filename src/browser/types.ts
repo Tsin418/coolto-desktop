@@ -69,7 +69,9 @@ export interface BrowserFieldWriteRecord {
     | "select"
     | "checkbox"
     | "radio"
-    | "contenteditable";
+    | "contenteditable"
+    /** Picked in the page's own menu or calendar: only the user can change it back. */
+    | "choice";
   valueBefore: string;
   valueAfter: string;
   writtenAt: string;
@@ -114,7 +116,7 @@ export interface BrowserPageOperator {
    */
   grantWriteAccess(reason: string): void;
   /** 当前活跃标签与 origin；写权限审批在申请时记录、接受时核对。无活跃标签返回 null。 */
-  activeWriteTarget?(): { tabId: string; origin: string | null } | null;
+  activeWriteTarget?(): { tabId: string; origin: string | null; title?: string } | null;
   revokeWriteAccess(cause: string): void;
   /** 写原语调用前统一检查；返回 { ok:false, message } 时应作为 isError 返回。 */
   checkWriteAccess(): WriteAccessCheck;
@@ -135,6 +137,8 @@ export interface BrowserPageOperator {
     fillId: string,
     registeredPaths?: readonly string[],
   ): Promise<FileUploadOutcome>;
+  /** The page's own name for a file field; shown on the card that asks to upload. */
+  readFileFieldLabel?(fillId: string): Promise<string>;
 
   /**
    * B4: 审核阶段控制。enterReview 前 fillLog 必须非空；进入后 gate 转为

@@ -156,6 +156,22 @@ test("one AI run may refine its pending proposal from the same base", async () =
   });
 });
 
+// The next message starts from the text on screen, which already holds the undecided change.
+test("a second AI change on top of an undecided one leaves both to the user", async () => {
+  await withDrafts(async ({ drafts, ready, artifactId, aiEdit }) => {
+    const base = structuredClone(ready);
+    const first = await aiEdit(base);
+    await drafts.proposeChange({ artifactId, base, proposed: first, summary: "AI 修改" });
+    const second = await aiEdit(first, `${AI_TEXT}并复核口径。`);
+    await drafts.proposeChange({ artifactId, base: first, proposed: second, summary: "AI 修改" });
+    const { pendingChange } = await drafts.get(artifactId);
+    assert.equal(pendingChange?.base.revision, base.revision);
+    assert.ok(pendingChange!.changedBulletIds.length > 0);
+    const rejected = await drafts.rejectPendingChange(artifactId);
+    assert.deepEqual(bulletTexts(rejected.workspace), bulletTexts(base), "the undecided change was never accepted");
+  });
+});
+
 test("an agent sync continuing from its own last write still saves", async () => {
   await withDrafts(async ({ drafts, ready, artifactId, aiEdit }) => {
     const next = await aiEdit(ready);

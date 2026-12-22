@@ -143,5 +143,5 @@ test("export crypto enforces portable scrypt bounds and authenticates AAD", asyn
   assert.deepEqual(await decryptExportPayload(encrypted, "correct horse battery", aad), plaintext);
   await assert.rejects(decryptExportPayload(encrypted, "wrong horse battery", aad));
   await assert.rejects(decryptExportPayload({ ...encrypted, aadSha256: "0".repeat(64) }, "correct horse battery", aad), /AAD/u);
-  await assert.rejects(encryptExportPayload(Buffer.alloc(EXPORT_MAX_BYTES + 1), "correct horse battery", aad), /64 MiB/u);
+  await assert.rejects(encryptExportPayload(Buffer.alloc(EXPORT_MAX_BYTES + 1), "correct horse battery", aad), /256 MiB/u);
 });

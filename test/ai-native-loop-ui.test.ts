@@ -47,9 +47,11 @@ test("Mail loop dialog keeps Browser and connector sources explicit", async () =
     api: loopApi(calls), conversationId: "conversation", connections,
     started: () => undefined,
   });
-  state.form.allowedDomains = "mail.example";
+  assert.deepEqual(state.form.mailConnectionIds, ["gmail-1"], "a working connection comes first");
+  assert.equal(state.form.browserWebmail, false);
+  state.form.browserWebmail = true;
+  await nextTick();
   state.form.sent = true;
-  state.toggleConnection("gmail-1", true);
   await state.review();
   assert.equal(state.stage.value, "review");
   assert.deepEqual(calls, ["prepare-mail"]);
@@ -67,7 +69,6 @@ test("remaining four Loop dialogs use dedicated proposal paths", async () => {
     api: loopApi(calls), conversationId: "conversation", application,
     interviews: [], kind: "follow_up", started: () => undefined,
   });
-  follow.form.domains = "mail.example";
   await follow.review();
   const brief = useApplicationLoopDialog({
     api: loopApi(calls), conversationId: "conversation", application,
@@ -84,7 +85,7 @@ test("remaining four Loop dialogs use dedicated proposal paths", async () => {
     api: loopApi(calls), conversationId: "conversation", connections: [],
     kind: "risk", started: () => undefined,
   });
-  risk.form.allowedDomains = "mail.example";
+  assert.equal(risk.form.browserWebmail, true);
   await risk.review();
   assert.deepEqual(calls, ["prepare-follow", "prepare-brief", "prepare-strategy", "prepare-risk"]);
 });
@@ -93,7 +94,7 @@ test("visible Loop surfaces keep one-row actions, review copy and reduced motion
   const [resume, mail, application, automation, inspector, artifact, focus, styles] = await Promise.all([
     source("../src/desktop/renderer/src/components/JobRepositoryResumeDetail.vue"),
     source("../src/desktop/renderer/src/components/MailConnectionsSettings.vue"),
-    source("../src/desktop/renderer/src/components/ApplicationDetailPanel.vue"),
+    source("../src/desktop/renderer/src/components/ApplicationAssetLinks.vue"),
     source("../src/desktop/renderer/src/components/AiNativeAutomationSettings.vue"),
     source("../src/desktop/renderer/src/agent-tasks/AgentTaskInspector.vue"),
     source("../src/desktop/renderer/src/agent-tasks/AgentTaskArtifactDetail.vue"),
@@ -102,18 +103,18 @@ test("visible Loop surfaces keep one-row actions, review copy and reduced motion
   ]);
   assert.match(resume, /自动找岗/u);
   assert.match(resume, /qualityStatus === "passed"/u);
-  assert.match(mail, /联动 App 日程/u);
+  assert.match(mail, /定期检查收件箱/u);
   assert.match(application, /安排跟进/u);
   assert.match(application, /准备面试/u);
   assert.match(automation, /策略复盘/u);
   assert.match(automation, /风险与截止监控/u);
-  assert.match(inspector, /Loop 产物/u);
+  assert.match(inspector, /任务结果/u);
   assert.match(artifact, /evidenceQuotes/u);
   assert.match(artifact, /recommendations/u);
   assert.match(artifact, /sourceLabel/u);
   assert.match(focus, /stopPropagation/u);
   assert.match(focus, /previousFocus/u);
-  assert.match(inspector, /每个岗位提交前单独确认/u);
+  assert.match(await source("../src/desktop/renderer/src/agent-tasks/agent-task-loop-text.ts"), /每个岗位提交前单独确认/u);
   assert.doesNotMatch(inspector, /resumeContentHash/u);
   assert.match(styles, /prefers-reduced-motion/u);
   assert.match(styles, /loop-dialog-actions/u);
@@ -135,7 +136,8 @@ function loopApi(calls: string[]): DesktopApi {
   });
   return { agentTasks: {
     prepareResumeJobLoop: async () => { calls.push("prepare-resume"); return proposal("resume_job_apply"); },
-    prepareMailScheduleLoop: async () => { calls.push("prepare-mail"); return proposal("mail_app_schedule"); },
+    // What Electron does with the arguments; a reactive array cannot be cloned.
+    prepareMailScheduleLoop: async (value: unknown) => { structuredClone(value); calls.push("prepare-mail"); return proposal("mail_app_schedule"); },
     prepareFollowUpLoop: async () => { calls.push("prepare-follow"); return proposal("application_follow_up"); },
     prepareInterviewBriefingLoop: async () => { calls.push("prepare-brief"); return proposal("interview_briefing"); },
     prepareStrategyLoop: async () => { calls.push("prepare-strategy"); return proposal("application_strategy"); },

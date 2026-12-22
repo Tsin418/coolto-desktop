@@ -7,7 +7,7 @@
  * ResumeVersionDiff, cloud version history, or cloud rollback.
  */
 
-import type { ResumeStatus } from "../types.js";
+import type { ResumeQualityIssue, ResumeStatus } from "../types.js";
 import type { ResumeGenerationStrategy } from "../source-strategy.js";
 
 // ---------------------------------------------------------------------------
@@ -50,6 +50,8 @@ export interface ResumeLibraryCloudSummary {
   jdId: string | null;
   status: ResumeStatus;
   qualityStatus: import("../types.js").ResumeQualityStatus;
+  /** Why the saved content is below standard; absent for a qualified resume. */
+  qualityIssues?: ResumeQualityIssue[];
   contentHash: string;
   updatedAt: string;
 }
@@ -84,6 +86,8 @@ export interface ResumeLibraryEntry {
   displayTitle: string;
   cloud: ResumeLibraryCloudSummary | null;
   local: ResumeLibraryLocalSummary | null;
+  /** The saved job this resume was made for. */
+  target?: { title: string; company: string | null };
   syncStatus: ResumeLibrarySyncStatus;
   availableOperations: ResumeLibraryOperation[];
 }

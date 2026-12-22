@@ -1,5 +1,4 @@
-import { app, type BrowserWindow, type IpcMain } from "electron";
-import { join } from "node:path";
+import type { BrowserWindow, IpcMain } from "electron";
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
 import type { BrowserPageOperator } from "../../browser/types.js";
 import type { BrowserAgentStatusBridge } from "./browser/browser-agent-status-bridge.js";
@@ -20,10 +19,6 @@ import { ResumeLibraryService } from "./resume-library/resume-library-service.js
 import { registerResumeLibraryIpc, LIBRARY_IPC_CHANNELS } from "./resume-library/resume-library-ipc.js";
 import { AUTH_IPC_CHANNELS, registerAuthIpc } from "./auth-ipc.js";
 import { AI_PROVIDER_IPC_CHANNELS, registerAiProviderIpc } from "./ai-provider-ipc.js";
-import {
-  CHECKOUT_IPC_CHANNELS,
-  registerCheckoutIpc,
-} from "./checkout-ipc.js";
 import { SHELL_IPC_CHANNELS, registerShellIpc } from "./shell-ipc.js";
 import {
   APPLICATION_IPC_CHANNELS,
@@ -34,7 +29,11 @@ import {
   JOB_ASSET_IPC_CHANNELS,
   registerJobAssetIpc,
 } from "./job-assets/job-asset-ipc.js";
+import { JD_IPC_CHANNELS, registerJdIpc } from "./jd-library/jd-ipc.js";
 import { JobAssetReadService } from "./job-assets/job-asset-read-service.js";
+import { registerResumeMaintenanceIpc, RESUME_MAINTENANCE_IPC_CHANNELS } from "./job-assets/resume-maintenance-ipc.js";
+import { withTargetJob } from "./job-assets/resume-targets.js";
+import { resumeMaintenanceFor } from "./job-assets/resume-maintenance-service.js";
 import {
   EXPERIENCE_IPC_CHANNELS,
   registerExperienceIpc,
@@ -44,16 +43,13 @@ import {
   TRACKER_CHILD_IPC_CHANNELS,
 } from "./tracker/tracker-ipc.js";
 import { PROFILE_IPC_CHANNELS, registerProfileIpc } from "./profile/profile-ipc.js";
+import { applicationSignals } from "./preference/application-signal-reader.js";
 import {
   PREFERENCE_IPC_CHANNELS,
   registerPreferenceIpc,
 } from "./preference/preference-ipc.js";
-import { ElectronUpdateService } from "./update/electron-update-service.js";
-import { electronUpdaterDriver } from "./update/electron-updater-driver.js";
-import {
-  registerUpdateIpc,
-  UPDATE_IPC_CHANNELS,
-} from "./update/update-ipc.js";
+import { registerAppUpdates } from "./update/register-app-updates.js";
+import { UPDATE_IPC_CHANNELS } from "./update/update-ipc.js";
 import {
   registerWindowCloseGuardIpc,
   WINDOW_CLOSE_IPC_CHANNELS,
@@ -78,6 +74,7 @@ import {
   registerOnboardingIpc,
 } from "./onboarding/onboarding-ipc.js";
 import { createPrivacyHostWiring } from "./privacy/privacy-host.js";
+import { DATA_RESTORE_IPC_CHANNELS, registerDataRestoreIpc } from "./privacy/data-restore-ipc.js";
 import { registerQuitFlush, setPendingQuitFlush } from "./quit-flush.js";
 import { MATERIAL_IPC_CHANNELS } from "./material/material-ipc.js";
 import { registerAppMaterialIpc } from "./material/register-app-material-ipc.js";
@@ -102,13 +99,12 @@ export function registerDesktopIpc(
   for (const channel of [
     ...AUTH_IPC_CHANNELS,
     ...AI_PROVIDER_IPC_CHANNELS,
-    ...CHECKOUT_IPC_CHANNELS,
     ...SHELL_IPC_CHANNELS,
     ...CONVERSATION_AGENT_IPC_CHANNELS,
     ...RESUME_DRAFT_IPC_CHANNELS,
     ...LIBRARY_IPC_CHANNELS,
     ...APPLICATION_IPC_CHANNELS,
-    ...JOB_ASSET_IPC_CHANNELS,
+    ...JOB_ASSET_IPC_CHANNELS, ...JD_IPC_CHANNELS, ...RESUME_MAINTENANCE_IPC_CHANNELS,
     ...EXPERIENCE_IPC_CHANNELS,
     ...TRACKER_CHILD_IPC_CHANNELS,
     ...PROFILE_IPC_CHANNELS,
@@ -122,13 +118,13 @@ export function registerDesktopIpc(
     ...ONBOARDING_IPC_CHANNELS,
     ...MATERIAL_IPC_CHANNELS,
     ...DESKTOP_SHELL_IPC_CHANNELS,
-    "data:clear-local",
+    "data:clear-local", ...DATA_RESTORE_IPC_CHANNELS,
   ]) {
     ipcMain.removeHandler(channel);
   }
   const auth = new DesktopAuthService();
   const windowShell = attachDesktopWindowShell(window);
-  const closeGuard = new WindowCloseGuard(window, () => !windowShell.isQuitting(), () => windowShell.cancelQuit());
+  const closeGuard = new WindowCloseGuard(window, () => !windowShell.isQuitting(), () => windowShell.cancelQuit(), undefined, windowShell);
   const services = new UserServicesResolver(
     auth,
     window,
@@ -166,7 +162,6 @@ export function registerDesktopIpc(
     privacyWiring.ipc,
   );
   registerAiProviderIpc(ipcMain);
-  registerCheckoutIpc(ipcMain, auth);
   registerResumeDraftIpc(ipcMain, servicesForCurrentUser);
   registerMailConnectionIpc(ipcMain, servicesForCurrentUser);
   registerCalendarIpc(ipcMain, servicesForCurrentUser);
@@ -176,19 +171,7 @@ export function registerDesktopIpc(
     async () => (await servicesForCurrentUser()).deliveryResumeFiles,
   );
 
-  const updateService = new ElectronUpdateService(electronUpdaterDriver, {
-    feedUrl: process.env.COOLTO_UPDATE_FEED_URL ?? "",
-    currentVersion: () => app.getVersion(),
-    forceDev:
-      !app.isPackaged && process.env.COOLTO_UPDATE_DEV === "1",
-    isPackaged: app.isPackaged,
-    exePath: () => app.getPath("exe"),
-    stagingRoot: join(app.getPath("userData"), "update-staging"),
-    quit: () => app.quit(),
-  });
-  updateService.init();
-  void updateService.checkPendingInstall();
-  registerUpdateIpc(ipcMain, window, updateService);
+  registerAppUpdates(ipcMain, window);
   registerWindowCloseGuardIpc(ipcMain, closeGuard);
   registerConversationAgentIpc(
     ipcMain,
@@ -197,6 +180,7 @@ export function registerDesktopIpc(
     closeGuard,
   );
   registerClearLocalDataIpc(ipcMain, privacyWiring.clearLocal);
+  registerDataRestoreIpc(ipcMain, { auth, window, services, clearLocal: privacyWiring.clearLocal });
   registerShellIpc(ipcMain);
   registerDesktopShellIpc(ipcMain, windowShell, servicesForCurrentUser);
   const resumeLibraryForCurrentUser = async () => {
@@ -207,7 +191,8 @@ export function registerDesktopIpc(
       createElectronResumeDraftRepository(auth.apiBaseUrl, user.id),
     );
   };
-  registerResumeLibraryIpc(ipcMain, resumeLibraryForCurrentUser);
+  registerResumeLibraryIpc(ipcMain, resumeLibraryForCurrentUser,
+    async (entries) => withTargetJob(entries, (await servicesForCurrentUser()).jds));
   registerJobAssetIpc(ipcMain, async () => {
     const current = await servicesForCurrentUser();
     return new JobAssetReadService(
@@ -217,6 +202,11 @@ export function registerDesktopIpc(
       current.deliveryResumeFiles,
     );
   });
+  registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
+  registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(
+    (await servicesForCurrentUser()).resumes,
+    () => createElectronResumeDraftRepository(auth.apiBaseUrl, auth.requireCurrentUser().id),
+  ));
   registerApplicationIpc(
     ipcMain,
     async () => (await servicesForCurrentUser()).applications,
@@ -240,6 +230,7 @@ export function registerDesktopIpc(
     async () => (await servicesForCurrentUser()).preferences,
     async () => (await servicesForCurrentUser()).preferenceProposals,
     async () => (await servicesForCurrentUser()).agentHarness.preferenceSuggestions,
+    async () => applicationSignals(await servicesForCurrentUser()),
   );
   registerTrackerChildIpc(ipcMain, servicesForCurrentUser);
   registerAgentTaskIpc(ipcMain, servicesForCurrentUser, () => browserWindow.open());

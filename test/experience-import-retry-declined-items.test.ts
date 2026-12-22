@@ -74,7 +74,7 @@ test("a selection without declines keeps every unwritten item ticked for retry",
     candidateIds: ["candidate-1", "candidate-2", "candidate-3"], profileFields: [],
   });
   assert.equal(
-    retry.preview.items?.find((item) => item.id === "candidate-4")?.warning?.startsWith("默认跳过"), true,
+    retry.preview.items?.find((item) => item.id === "candidate-4")?.warning?.startsWith("已跳过"), true,
     "duplicates stay listed as skipped",
   );
 });

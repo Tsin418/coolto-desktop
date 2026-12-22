@@ -18,6 +18,7 @@ import type { MaterialRelationProposalV1 } from "../src/material/material-relati
 const ORIGINAL = "Cut p99 latency from 900ms to 120ms across 14 services.";
 
 class FakeLocalSyncStore {
+  readonly revisions = { add: () => undefined, remove: () => undefined };
   entity: LocalEntity = {
     entityType: "experience",
     entityId: "exp-1",

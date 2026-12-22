@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { ArrowUp, FileText, Paperclip, Plus, Square, X } from "@lucide/vue";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useTemplateRef,
-} from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import ComposerResumeContext from "./ComposerResumeContext.vue";
 import IconButton from "./IconButton.vue";
 import ResumePickerPopup from "./ResumePickerPopup.vue";
@@ -16,6 +9,7 @@ import { attachmentStatus, fileSize } from "../attachments/attachment-formatters
 import { subscribeComposerDraft } from "../chat/composer-draft-channel";
 import { subscribeResumeReference } from "../resume-workspace/resume-reference-channel";
 import { translate } from "../i18n/locale";
+import { isImeComposing } from "../lib/ime-keyboard";
 import { useComposerDrop } from "../chat/use-composer-drop";
 import { useGuidedComposer } from "../chat/use-guided-composer";
 import type { ComposerProps } from "./composer-props";
@@ -33,6 +27,8 @@ const emit = defineEmits<{
   focus: [];
 }>();
 
+/** What a file sent without a word asks for: the two things a file here is for. */
+const ATTACHMENT_ONLY_TEXT = "请看这份附件：如果是我的经历材料，就整理进经历仓库；如果是岗位描述，就帮我保存这个岗位。";
 const text = ref("");
 const reference = ref<ResumeChatReference>();
 const pickerOpen = ref(false);
@@ -47,6 +43,7 @@ const {
   handleDragOver,
   handleDrop,
   handleFileInput,
+  handlePaste,
 } = useComposerDrop({
   selectAttachmentFile: (file) => emit("selectAttachmentFile", file),
   selectResumeReference: selectReference,
@@ -68,8 +65,8 @@ function resize(): void {
   element.style.height = "auto";
   element.style.height = `${Math.min(element.scrollHeight, 180)}px`;
 }
-function fillDraft(value: string): void {
-  text.value = value;
+function fillDraft(value: string, { append = false } = {}): void {
+  text.value = append && text.value.trim() ? `${text.value.trim()}\n\n${value}` : value;
   void nextTick(() => { resize(); textarea.value?.focus(); });
 }
 const guidance = useGuidedComposer({
@@ -79,7 +76,7 @@ const guidance = useGuidedComposer({
 });
 
 function send(): void {
-  const value = text.value.trim();
+  const value = text.value.trim() || (props.attachment ? translate(ATTACHMENT_ONLY_TEXT) : "");
   if (!value || props.disabled || props.running || guidance.typing.value) return;
   emit("send", value, effectiveReference.value);
   text.value = "";
@@ -93,7 +90,7 @@ function clearReference(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+  if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event)) {
     event.preventDefault();
     send();
   }
@@ -194,6 +191,7 @@ function selectReference(selected: ResumeChatReference): void {
         @input="resize"
         @focus="$emit('focus')"
         @keydown="handleKeydown"
+        @paste="handlePaste"
       />
       <div class="composer-actions">
         <div class="composer-left">
@@ -230,7 +228,7 @@ function selectReference(selected: ResumeChatReference): void {
           data-testid="chat-composer-send"
           :aria-label="$t('发送')"
           :title="$t('发送')"
-          :disabled="disabled || guidance.typing.value || !text.trim()"
+          :disabled="disabled || guidance.typing.value || !(text.trim() || attachment)"
           @click="send"
         >
           <ArrowUp :size="17" :stroke-width="2.2" />

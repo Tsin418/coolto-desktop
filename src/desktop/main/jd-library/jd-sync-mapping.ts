@@ -27,7 +27,7 @@ const V2_IMPORTANCE_VALUES: readonly JdRequirementV2Importance[] = [
   "optional",
 ];
 
-interface AssignedRequirement {
+export interface AssignedRequirement {
   id: string;
   text: string;
   category: string;
@@ -96,6 +96,7 @@ export function buildLocalJd(
     id,
     title: input.title,
     company: input.company ?? null,
+    location: input.location?.trim() || null,
     targetRole: input.targetRole ?? null,
     sourceKind: source.kind,
     sourceUrl: source.url,
@@ -124,6 +125,8 @@ export function toJdRecord(entity: LocalEntity): JdRecord {
     id: str(payload.id),
     title: str(payload.title),
     company: nullableStr(payload.company),
+    location: nullableStr(payload.location),
+    status: payload.status === "archived" ? "archived" : "active",
     targetRole: nullableStr(payload.targetRole),
     sourceKind: mappedJdSourceKind(payload.sourceKind),
     sourceUrl: nullableStr(payload.sourceUrl),
@@ -146,7 +149,8 @@ export function filterJds(
   all: JdRecord[],
   options: JdSearchOptions,
 ): { items: JdRecord[]; nextCursor: string | null } {
-  const sorted = [...all].sort(compareKeysetDesc);
+  const sorted = all.filter((jd) => options.includeArchived || jd.status !== "archived")
+    .sort(compareKeysetDesc);
   const start = keysetCursorStart(options.cursor, sorted);
   const limit = clampLimit(options.limit);
   const page = sorted.slice(start, start + limit);

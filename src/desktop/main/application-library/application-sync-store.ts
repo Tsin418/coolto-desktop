@@ -1,19 +1,18 @@
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
-import { canTransitionApplication } from "../../../tracker/application-status.js";
+import { assertApplicationTransition } from "../../../tracker/application-status.js";
 import type {
   ApplicationCreateInput,
   ApplicationListOptions,
   ApplicationListResult,
   ApplicationRecord,
-  ApplicationReferenceOption,
   ApplicationReferenceOptions,
-  ApplicationResumeOption,
   ApplicationTombstone,
   ApplicationTransitionInput,
   ApplicationUpdateInput,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
+import { ApplicationAssets, type ApplicationFileReader } from "./application-assets.js";
 import { applicationDeleteMutations } from "./application-delete-cascade.js";
 import {
   enqueueStatusTransition,
@@ -24,10 +23,10 @@ import {
   buildLocalApplication,
   buildUpdatedApplication,
   filterApplications,
-  type ApplicationSnapshots,
   toApplicationCreatePayload,
   toApplicationUpdatePayload,
 } from "./application-sync-mapping.js";
+import { APPLICATION_CHANGED } from "./application-write-proposal-service.js";
 import {
   toApplicationRecord,
   toApplicationTombstone,
@@ -40,11 +39,16 @@ type ApplicationStorage = StatusTransitionStorage & Pick<
 
 /** Local-first Application aggregate store. Child Tracker entities stay separate, but go with its delete. */
 export class ApplicationSyncStore {
+  public readonly assets: ApplicationAssets;
+
   public constructor(
     private readonly store: ApplicationStorage,
     private readonly trigger: () => void,
     private readonly initialSync: () => Promise<void>,
-  ) {}
+    resumeFiles?: ApplicationFileReader,
+  ) {
+    this.assets = new ApplicationAssets(store, resumeFiles);
+  }
 
   public async listApplications(
     options: ApplicationListOptions = {},
@@ -65,17 +69,14 @@ export class ApplicationSyncStore {
 
   public async listReferenceOptions(): Promise<ApplicationReferenceOptions> {
     await this.initialSync();
-    return {
-      jds: this.#referenceOptions("job_description"),
-      resumes: this.#referenceOptions("resume").map((option) => this.#withTargetJd(option)),
-    };
+    return this.assets.options();
   }
 
   public async createApplication(
     input: ApplicationCreateInput,
   ): Promise<ApplicationRecord> {
     await this.initialSync();
-    const snapshots = this.#createSnapshots(input);
+    const snapshots = await this.assets.snapshots(input);
     const request = identityRequest(input);
     const identity = input.idempotencyKey
       ? this.store.resolveCreateIdentity("application", input.idempotencyKey, request)
@@ -102,9 +103,12 @@ export class ApplicationSyncStore {
     operationId = createUuidV7(),
   ): Promise<ApplicationRecord> {
     await this.initialSync();
+    const before = this.#active(id);
+    const snapshots = await this.assets.snapshots(input, toApplicationRecord(before));
     const entity = this.#active(id);
+    // Another edit landed while the files were read: this update replaces every field.
+    if (entity.localVersion !== before.localVersion) throw new Error(APPLICATION_CHANGED);
     const current = toApplicationRecord(entity);
-    const snapshots = this.#updateSnapshots(current, input);
     const now = new Date().toISOString();
     this.store.enqueue({
       operationId,
@@ -112,7 +116,7 @@ export class ApplicationSyncStore {
       entityId: entity.entityId,
       action: "update",
       expectedVersion: entity.entityVersion,
-      payload: toApplicationUpdatePayload(input),
+      payload: toApplicationUpdatePayload(input, snapshots.resumeFileId),
       localPayload: buildUpdatedApplication(current, input, snapshots, now),
       createdAt: now,
     });
@@ -128,9 +132,7 @@ export class ApplicationSyncStore {
     const entity = this.#active(id);
     const current = toApplicationRecord(entity);
     if (isRecordedTransition(this.store, current.id, input, operationId)) return current;
-    if (!canTransitionApplication(current.status, input.toStatus)) {
-      throw new Error(`非法投递状态迁移：${current.status} → ${input.toStatus}`);
-    }
+    assertApplicationTransition(current.status, input);
     enqueueStatusTransition(this.store, entity, current, input, operationId);
     return this.#finish(entity.entityId);
   }
@@ -165,78 +167,6 @@ export class ApplicationSyncStore {
     const entity = this.store.getEntity("application", id);
     if (!entity) throw new Error("Application 本地写入失败");
     return toApplicationRecord(entity);
-  }
-
-  #createSnapshots(input: ApplicationCreateInput): ApplicationSnapshots {
-    return {
-      jdTitle: this.#assetTitle("job_description", input.jdId, input.jdTitleSnapshot),
-      resumeTitle: this.#assetTitle("resume", input.resumeId, input.resumeTitleSnapshot),
-      resumeContentHash: input.resumeContentHashSnapshot
-        ?? this.#resumeContentHash(input.resumeId),
-    };
-  }
-
-  #updateSnapshots(
-    current: ApplicationRecord,
-    input: ApplicationUpdateInput,
-  ): ApplicationSnapshots {
-    return {
-      jdTitle: input.jdId === current.jdId
-        ? current.jdTitleSnapshot
-        : this.#assetTitle("job_description", input.jdId, null),
-      resumeTitle: input.resumeId === current.resumeId
-        ? current.resumeTitleSnapshot
-        : this.#assetTitle("resume", input.resumeId, null),
-      resumeContentHash: input.resumeId === current.resumeId
-        ? current.resumeContentHashSnapshot
-        : input.resumeContentHashSnapshot ?? this.#resumeContentHash(input.resumeId),
-    };
-  }
-
-  #assetTitle(
-    entityType: "job_description" | "resume",
-    id: string | null | undefined,
-    fallback: string | null | undefined,
-  ): string | null {
-    if (!id) return fallback?.trim() || null;
-    const entity = this.store.getEntity(entityType, id);
-    if (!entity || entity.operation === "delete") throw new Error(`引用资产 ${id} 不存在`);
-    const title = entity.payload.title;
-    if (typeof title !== "string" || !title.trim()) throw new Error(`引用资产 ${id} 缺少标题`);
-    return title;
-  }
-
-  #referenceOptions(
-    entityType: "job_description" | "resume",
-  ): ApplicationReferenceOptions["jds"] {
-    return this.store
-      .listEntities(entityType)
-      .filter((entity) => entity.operation !== "delete")
-      .flatMap((entity) => {
-        const title = entity.payload.title;
-        return typeof title === "string" && title.trim()
-          ? [{ id: entity.entityId, title }]
-          : [];
-      })
-      .sort((left, right) => left.title.localeCompare(right.title, "zh-CN"));
-  }
-
-  #withTargetJd(option: ApplicationReferenceOption): ApplicationResumeOption {
-    const jdId = this.store.getEntity("resume", option.id)?.payload.jdId;
-    if (typeof jdId !== "string" || !jdId) return option;
-    const jd = this.store.getEntity("job_description", jdId);
-    const title = jd?.operation === "delete" ? undefined : jd?.payload.title;
-    return { ...option, targetJdTitle: typeof title === "string" ? title : null };
-  }
-
-  #resumeContentHash(id: string | null | undefined): string | null {
-    if (!id) return null;
-    const entity = this.store.getEntity("resume", id);
-    const hash = entity?.payload.contentHash;
-    if (entity?.operation === "delete" || typeof hash !== "string") {
-      throw new Error(`Resume ${id} 缺少内容指纹`);
-    }
-    return hash;
   }
 }
 

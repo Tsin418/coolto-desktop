@@ -88,6 +88,7 @@ export class ResumeDraftFileRepository {
     await this.ensureDirectory();
     const key = this.writeKey(draft.artifactId);
     await withWriteLock(key, async () => {
+      if (options.restore) deletedDrafts.delete(key);
       if (deletedDrafts.has(key)) throw new Error("本地简历草稿已删除");
       assertDraftWritable(await this.read(destination), draft, options);
       const encoded = encodeDraftRecord(draft, this.codec, this.scope());

@@ -2,6 +2,7 @@ import { app, dialog, type BrowserWindow, type IpcMain } from "electron";
 
 import type { WindowDraftSaveState } from "../shared/types.js";
 import { resetQuitFlush, setQuitHold } from "./quit-flush.js";
+import { unsavedResumePrompt, type WindowCloseRules } from "./window-close-dialogs.js";
 import { hideWindowToTray } from "./window-close-hide.js";
 import {
   closePromptAbortsQuit,
@@ -13,6 +14,7 @@ import {
 export const WINDOW_CLOSE_IPC_CHANNELS = [
   "window:draft-save-state",
   "window:save-before-close-complete",
+  "window:quit",
 ] as const;
 
 export class WindowCloseGuard {
@@ -24,12 +26,15 @@ export class WindowCloseGuard {
   private awaitingSave = false;
   /** The renderer process died; set until a (reloaded) page reports again. */
   private rendererGone = false;
+  /** The page was asked about unsaved input and has none, so the next quit goes through. */
+  private pageAgreed = false;
 
   public constructor(
     private readonly window: BrowserWindow,
     private readonly shouldHide: () => boolean = () => true,
     private readonly onQuitAborted: () => void = () => {},
     private readonly quitApp: () => void = () => app.quit(),
+    private readonly rules?: WindowCloseRules,
   ) {
     window.on("close", (event) => {
       const action = resolveWindowCloseAction({
@@ -39,16 +44,22 @@ export class WindowCloseGuard {
       });
       if (action === "allow") return;
       event.preventDefault();
+      if (action !== "prompt-quit" && this.rules?.closeQuits()) {
+        // An ordinary quit, which asks about unsaved work itself.
+        this.quitApp();
+        return;
+      }
       if (action === "hide") {
-        hideWindowToTray(this.window);
+        this.hide();
         return;
       }
       void this.prompt(action === "prompt-hide" ? "hide" : "quit");
     });
     setQuitHold(() => {
-      if (window.isDestroyed() || resolveWindowCloseAction({
+      if (window.isDestroyed()) return false;
+      if (resolveWindowCloseAction({
         forceClose: this.forceClose, quitting: true, draftState: this.state,
-      }) !== "prompt-quit") return false;
+      }) !== "prompt-quit") return this.askPage();
       // After every before-quit listener ran, so an abort is the last word on it.
       queueMicrotask(() => void this.prompt("quit"));
       return true;
@@ -57,10 +68,8 @@ export class WindowCloseGuard {
     // 复位退出状态，否则之后点关闭按钮会直接关窗/退出，而不是收进托盘。
     // 从托盘退出时窗口是隐藏的：显示出来，让用户看到是哪处修改拦下了退出。
     window.webContents.on("will-prevent-unload", () => {
-      this.forceClose = false;
-      this.pending = undefined;
-      this.onQuitAborted();
-      window.show();
+      // Read before the reset: a page that blocks a reload must not offer to quit.
+      this.quitBlocked(!this.shouldHide());
     });
     // A dead renderer can never answer "window:save-before-close": its unsaved
     // edits are gone, so treat it as a failed save instead of waiting forever.
@@ -73,6 +82,11 @@ export class WindowCloseGuard {
 
   public requestClose(): void {
     this.window.close();
+  }
+
+  /** Quits after the page that blocked the last attempt has let go of its edits. */
+  public quit(): void {
+    this.quitApp();
   }
 
   public report(state: WindowDraftSaveState): void {
@@ -111,6 +125,43 @@ export class WindowCloseGuard {
     this.quitApp();
   }
 
+  /** Returns true while the page is asked; a page without unsaved input then quits by itself. */
+  private askPage(): boolean {
+    const pageAgreed = this.pageAgreed;
+    this.pageAgreed = false;
+    if (pageAgreed || this.rendererGone || !this.rules) return false;
+    void this.rules.pageBlocksQuit().catch(() => false).then((blocks) => {
+      if (blocks && !this.window.isDestroyed()) return this.quitBlocked(true);
+      this.pageAgreed = true;
+      this.quitApp();
+    });
+    return true;
+  }
+
+  private quitBlocked(quitting: boolean): void {
+    this.forceClose = false;
+    this.pending = undefined;
+    this.onQuitAborted();
+    this.window.show();
+    if (quitting) this.window.webContents.send("window:quit-blocked");
+  }
+
+  private hide(): void {
+    const answer = this.rules?.firstClose();
+    if (!answer) {
+      hideWindowToTray(this.window);
+      return;
+    }
+    if (this.prompting) return;
+    this.prompting = true;
+    void answer.catch(() => "stay" as const).then((choice) => {
+      this.prompting = false;
+      if (this.window.isDestroyed()) return;
+      if (choice === "hide") hideWindowToTray(this.window);
+      else if (choice === "quit") this.quitApp();
+    });
+  }
+
   private async prompt(mode: WindowClosePromptMode): Promise<void> {
     if (this.window.isDestroyed()) return;
     if (this.prompting) {
@@ -127,28 +178,9 @@ export class WindowCloseGuard {
     // Quitting from the tray: the window (and the edit this asks about) is hidden.
     if (mode === "quit") this.window.show();
     try {
-      const failed = this.state === "error";
-      const hiding = mode === "hide";
-      const result = await dialog.showMessageBox(this.window, {
-        type: failed ? "error" : "warning",
-        title: failed ? "本地自动保存失败" : "还有修改尚未保存",
-        message: failed
-          ? hiding
-            ? "最近的简历修改没有成功保存到本机，直接关闭窗口可能丢失内容"
-            : "最近的简历修改没有成功保存到本机，直接退出可能丢失内容"
-          : hiding
-            ? "是否先把当前简历修改保存到本机再关闭窗口？"
-            : "是否先把当前简历修改保存到本机再退出？",
-        detail: failed
-          ? "建议返回应用重试；也可以仅保留最后一次成功保存的本地草稿"
-          : "简历库保存和 PDF 导出不影响本地自动草稿",
-        buttons: hiding
-          ? ["保存本地草稿并关闭到托盘", "保留上次本地草稿并关闭到托盘", "取消"]
-          : ["保存本地草稿并退出", "保留上次本地草稿并退出", "取消"],
-        defaultId: 0,
-        cancelId: 2,
-        noLink: true,
-      });
+      const result = await dialog.showMessageBox(
+        this.window, unsavedResumePrompt(mode, this.state === "error"),
+      );
       if (result.response === 0) {
         if (this.rendererGone || this.window.webContents.isDestroyed()) {
           this.completeSave(false);
@@ -178,6 +210,7 @@ export function registerWindowCloseGuardIpc(
     if (!isSaveState(state)) throw new Error("窗口保存状态无效");
     guard.report(state);
   });
+  ipcMain.handle("window:quit", () => guard.quit());
   ipcMain.handle(
     "window:save-before-close-complete",
     (_event, success: unknown) => {

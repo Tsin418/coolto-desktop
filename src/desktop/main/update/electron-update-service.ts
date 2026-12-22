@@ -1,22 +1,19 @@
-import type {
-  AppUpdateState,
-  UpdateStateEvent,
-  UpdateTrigger,
-} from "../../shared/types.js";
-import { locateAppBundle, recoverPendingBackup } from "./update-installer.js";
-import { startReplacement } from "./update-replacement.js";
-import {
-  prepareStaging,
-  type PrepareStagingInput,
-} from "./update-staging.js";
-import { initialState, reduceUpdateState } from "./update-state.js";
-import { rendererSafeError } from "../ipc-error-sanitizer.js";
+import type { AppUpdateState, UpdateStateEvent } from "../../shared/types.js";
 import { onceQuitCancelled } from "../window-close-quit-signal.js";
-
+import { locateAppBundle, recoverPendingBackup } from "./update-installer.js";
+import {
+  checkFailureEvent,
+  failureEvent,
+  hasInstallerFor,
+  noInstallerEvent,
+  unsupportedEvent,
+} from "./update-problem.js";
+import { startReplacement } from "./update-replacement.js";
+import { prepareStaging } from "./update-staging.js";
+import { initialState, reduceUpdateState } from "./update-state.js";
 import type {
   ElectronUpdateServiceOptions,
   UpdateDriver,
-  UpdateDriverEventMap,
   UpdateInfo,
 } from "./update-types.js";
 
@@ -27,12 +24,17 @@ export type {
   UpdateInfo,
 } from "./update-types.js";
 
+/**
+ * Checks, downloads and installs only when the user asks for that very step. The app
+ * makes no request to the release page at launch and installs nothing when it quits.
+ */
 export class ElectronUpdateService {
   private state: AppUpdateState;
   private readonly listeners = new Set<(state: AppUpdateState) => void>();
   private checkingPromise: Promise<void> | null = null;
   private downloadPromise: Promise<void> | null = null;
   private pendingUpdate: UpdateInfo | null = null;
+  private readonly platform: NodeJS.Platform;
   /** Windows: electron-updater owns download+install (NSIS). macOS: self-owned. */
   private readonly nativeWindowsFlow: boolean;
 
@@ -40,38 +42,26 @@ export class ElectronUpdateService {
     private readonly driver: UpdateDriver,
     private readonly options: ElectronUpdateServiceOptions,
   ) {
-    this.nativeWindowsFlow = (options.platform ?? process.platform) === "win32";
+    this.platform = options.platform ?? process.platform;
+    this.nativeWindowsFlow = this.platform === "win32";
     this.state = initialState(options.currentVersion());
   }
 
   public init(): void {
     this.driver.forceDevUpdateConfig = this.options.forceDev ?? false;
-    this.driver.autoDownload = this.nativeWindowsFlow;
+    this.driver.autoDownload = false;
+    this.driver.autoInstallOnAppQuit = false;
     this.driver.setFeedURL(this.options.feedUrl);
-    this.driver.on("checking-for-update", () =>
-      this.apply({ type: "checking" }),
-    );
-    this.driver.on("update-available", (info) => {
-      this.pendingUpdate = info;
-      this.apply({ type: "available", version: info?.version ?? "未知版本" });
-      if (!this.nativeWindowsFlow) void this.startDownload();
+    this.driver.on("checking-for-update", () => this.apply({ type: "checking" }));
+    this.driver.on("update-available", (info) => this.offer(info));
+    this.driver.on("update-not-available", () => {
+      this.pendingUpdate = null;
+      this.apply({ type: "not-available" });
     });
-    this.driver.on("update-not-available", () =>
-      this.apply({ type: "not-available" }),
-    );
-    this.driver.on("error", (error) =>
-      this.apply({
-        type: "error",
-        message: errorMessage(error),
-        stage: "check",
-      }),
-    );
+    this.driver.on("error", (error) => this.fail(error));
     if (this.nativeWindowsFlow) {
       this.driver.on("download-progress", (progress) =>
-        this.apply({
-          type: "download-progress",
-          percent: progress.percent,
-        }),
+        this.apply({ type: "download-progress", percent: progress.percent }),
       );
       this.driver.on("update-downloaded", (info) =>
         this.apply({
@@ -93,22 +83,39 @@ export class ElectronUpdateService {
     };
   }
 
-  public async checkForUpdates(_trigger: UpdateTrigger): Promise<void> {
+  public async checkForUpdates(): Promise<void> {
+    if (this.downloadPromise || this.state.phase === "installing") return;
     if (this.checkingPromise) return this.checkingPromise;
     this.checkingPromise = (async () => {
       try {
-        await this.driver.checkForUpdates();
+        if (await this.driver.checkForUpdates() === null) this.apply(unsupportedEvent());
       } catch (error) {
-        this.apply({
-          type: "error",
-          message: errorMessage(error),
-          stage: "check",
-        });
+        this.fail(error);
       } finally {
         this.checkingPromise = null;
       }
     })();
     return this.checkingPromise;
+  }
+
+  /** Starts the download of the version the last check found. */
+  public async download(): Promise<void> {
+    if (this.downloadPromise) return this.downloadPromise;
+    const update = this.pendingUpdate;
+    const { phase } = this.state;
+    if (!update || (phase !== "available" && phase !== "error")) return;
+    this.apply({ type: "download-started" });
+    this.downloadPromise = (async () => {
+      try {
+        if (this.nativeWindowsFlow) await this.driver.downloadUpdate();
+        else await this.stage(update);
+      } catch (error) {
+        this.apply(failureEvent(error, "install"));
+      } finally {
+        this.downloadPromise = null;
+      }
+    })();
+    return this.downloadPromise;
   }
 
   public install(): void {
@@ -119,6 +126,7 @@ export class ElectronUpdateService {
         type: "error",
         message: "开发模式不支持自动安装，请从发布页手动下载。",
         stage: "install",
+        problem: "unsupported",
       });
       return;
     }
@@ -128,11 +136,7 @@ export class ElectronUpdateService {
         const version = state.updateVersion;
         this.driver.quitAndInstall(() => this.apply({ type: "downloaded", version }));
       } catch (error) {
-        this.apply({
-          type: "error",
-          message: `更新安装失败：${errorMessage(error)}`,
-          stage: "install",
-        });
+        this.apply(failureEvent(error, "install"));
       }
       return;
     }
@@ -153,55 +157,47 @@ export class ElectronUpdateService {
         type: "error",
         message: "上次更新未完成，已恢复当前版本，可重新检查更新。",
         stage: "install",
+        problem: "interrupted",
       });
     } catch (error) {
       console.error("[update] recovery failed:", error);
     }
   }
 
-  private startDownload(): Promise<void> {
-    if (this.downloadPromise) return this.downloadPromise;
-    const files = this.pendingUpdate?.files;
-    if (!files?.length) {
-      this.apply({
-        type: "error",
-        message: "更新源没有可下载的更新包。",
-        stage: "install",
-      });
-      return Promise.resolve();
+  private offer(info: UpdateInfo): void {
+    if (!hasInstallerFor(this.platform, info?.files)) {
+      this.pendingUpdate = null;
+      this.apply(noInstallerEvent(info?.version));
+      return;
     }
-    const version = this.pendingUpdate?.version ?? "unknown";
-    this.downloadPromise = (async () => {
-      try {
-        await prepareStaging({
-          version,
-          stagingRoot: this.options.stagingRoot,
-          feedUrl: this.options.feedUrl,
-          files,
-          onProgress: (progress) =>
-            this.apply({
-              type: "download-progress",
-              percent: progress.percent,
-            }),
-          ...(this.options.download
-            ? { download: this.options.download }
-            : {}),
-          ...(this.options.extractZip
-            ? { extractZip: this.options.extractZip }
-            : {}),
-        });
-        this.apply({ type: "downloaded", version });
-      } catch (error) {
-        this.apply({
-          type: "error",
-          message: errorMessage(error),
-          stage: "install",
-        });
-      } finally {
-        this.downloadPromise = null;
-      }
-    })();
-    return this.downloadPromise;
+    this.pendingUpdate = info;
+    this.apply({ type: "available", version: info.version ?? "未知版本" });
+  }
+
+  /** electron-updater reports one failure twice: as an event and as a rejection. */
+  private fail(error: unknown): void {
+    if (this.downloadPromise || this.state.phase === "installing") {
+      this.apply(failureEvent(error, "install"));
+      return;
+    }
+    this.pendingUpdate = null;
+    this.apply(checkFailureEvent(error, this.options.currentVersion()));
+  }
+
+  private async stage(update: UpdateInfo): Promise<void> {
+    const version = update.version ?? "unknown";
+    await prepareStaging({
+      version,
+      stagingRoot: this.options.stagingRoot,
+      feedUrl: this.options.feedUrl,
+      files: update.files ?? [],
+      onProgress: (progress) =>
+        this.apply({ type: "download-progress", percent: progress.percent }),
+      ...(this.options.fetch ? { fetch: this.options.fetch } : {}),
+      ...(this.options.download ? { download: this.options.download } : {}),
+      ...(this.options.extractZip ? { extractZip: this.options.extractZip } : {}),
+    });
+    this.apply({ type: "downloaded", version });
   }
 
   private async dispatchReplacement(version: string): Promise<void> {
@@ -213,11 +209,7 @@ export class ElectronUpdateService {
       });
       this.options.quit();
     } catch (error) {
-      this.apply({
-        type: "error",
-        message: `更新安装失败：${errorMessage(error)}`,
-        stage: "install",
-      });
+      this.apply(failureEvent(error, "install"));
     }
   }
 
@@ -228,9 +220,4 @@ export class ElectronUpdateService {
       listener(snapshot);
     }
   }
-}
-
-function errorMessage(error: unknown): string {
-  const safe = rendererSafeError(error);
-  return safe instanceof Error ? safe.message || safe.name : String(safe);
 }

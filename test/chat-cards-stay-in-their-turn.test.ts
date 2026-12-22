@@ -69,3 +69,23 @@ test("cards of the run that just answered go under its reply", async () => {
   assert.deepEqual(anchors(chat.jdArtifacts.value), ["assistant-13"]);
   unmount();
 });
+
+test("a job card nobody can decide on any more goes away; a decided one stays", async () => {
+  const { emit } = installChatApi();
+  const { chat, unmount } = await mountChatSession();
+  await chat.selectConversation("A");
+  const pending = (second: number, approvalRequestId: string) =>
+    emit("A", { ...jdCard(second), data: { ...jdCard(second).data, approvalRequestId } });
+  const resolved = (requestId: string, decision: string) => emit("A", { type: "approval.resolved", requestId, decision });
+  const shown = () => chat.jdArtifacts.value.map((card) => (card as { approvalRequestId?: string }).approvalRequestId);
+  pending(1, "changed");
+  resolved("changed", "custom");
+  assert.deepEqual(shown(), [], "the user asked for something else, but the card still said it was waiting");
+  pending(2, "older");
+  resolved("older", "replaced");
+  pending(3, "newer");
+  assert.deepEqual(shown(), ["newer"]);
+  resolved("newer", "reject");
+  assert.deepEqual(shown(), ["newer"]);
+  unmount();
+});

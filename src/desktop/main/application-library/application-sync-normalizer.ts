@@ -14,6 +14,9 @@ export function toApplicationRecord(entity: LocalEntity): ApplicationRecord {
     id: requiredString(value.id, "application.id"),
     jdId: nullableString(value.jdId, "application.jdId"),
     resumeId: nullableString(value.resumeId, "application.resumeId"),
+    // Applications saved before files could be used have no such field.
+    resumeFileId: value.resumeFileId === undefined
+      ? null : nullableString(value.resumeFileId, "application.resumeFileId"),
     companyName: requiredString(value.companyName, "application.companyName"),
     roleName: requiredString(value.roleName, "application.roleName"),
     jdTitleSnapshot: nullableString(value.jdTitleSnapshot, "application.jdTitleSnapshot"),

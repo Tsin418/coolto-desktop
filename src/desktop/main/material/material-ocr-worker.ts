@@ -13,6 +13,8 @@ interface PendingOcr {
   timer: NodeJS.Timeout;
 }
 
+const INTERRUPTED = "文字识别意外中断，请重试";
+
 export class ElectronMaterialOcrWorker {
   readonly #pending = new Map<string, PendingOcr>();
   readonly #entryPath: string;
@@ -73,7 +75,7 @@ export class ElectronMaterialOcrWorker {
     this.#restartCount = 0;
     if (value.error) pending.reject(new Error(value.error));
     else if (value.result) pending.resolve(value.result);
-    else pending.reject(new Error("OCR worker returned an invalid response"));
+    else pending.reject(new Error(INTERRUPTED));
   }
 
   #exit(current: UtilityProcess, code: number): void {
@@ -81,9 +83,10 @@ export class ElectronMaterialOcrWorker {
     this.#process = undefined;
     const pending = [...this.#pending.values()];
     this.#pending.clear();
+    if (pending.length) console.error(`[material-ocr] worker exited (${code})`);
     for (const entry of pending) {
       clearTimeout(entry.timer);
-      entry.reject(new Error(`OCR worker exited (${code})`));
+      entry.reject(new Error(INTERRUPTED));
     }
     if (!this.#closed && this.#restartCount < 1) {
       this.#restartCount += 1;

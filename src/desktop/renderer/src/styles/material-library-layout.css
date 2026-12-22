@@ -134,19 +134,21 @@
   display: inline-flex;
 }
 
-.material-notice,
-.material-error-banner {
+.material-notice {
   margin: 0;
-  padding: 9px 18px;
+  padding: 9px 20px;
+  color: var(--text-soft);
   font-size: 12px;
 }
 
-.material-error-banner {
-  color: var(--accent-strong);
+.material-library-view .material-error-banner {
+  margin-top: 10px;
 }
 
-.material-notice {
-  color: var(--text-soft);
+/* One line for each file that could not be imported. */
+.material-error-banner span {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .material-overlay {
@@ -161,15 +163,6 @@
 
 .material-more-actions {
   position: relative;
-}
-
-.material-more-actions > summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.material-more-actions > summary::-webkit-details-marker {
-  display: none;
 }
 
 .material-more-menu {

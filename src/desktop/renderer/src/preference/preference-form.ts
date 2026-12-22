@@ -5,8 +5,10 @@ import {
   type PreferenceScopeKind,
   type PreferenceValueV1,
 } from "../../../../preference/types.js";
-import { preferenceAllowsScope } from "../../../../preference/key-registry.js";
+import { isListKey, preferenceAllowsScope, preferenceChoices } from "../../../../preference/key-registry.js";
+import { PREFERENCE_KEY_LABELS, PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels.js";
 import type { PreferenceDesktopView } from "../../../shared/types/preferences.js";
+import { translate } from "../i18n/locale.js";
 
 export interface PreferenceFormDraft {
   key: PreferenceKeyV1;
@@ -29,7 +31,7 @@ export function preferenceScopesForKey(key: PreferenceKeyV1): readonly Preferenc
 export function preferenceDraft(item?: PreferenceDesktopView): PreferenceFormDraft {
   return {
     key: item?.key ?? "resume.tone",
-    value: item ? valueText(item.value) : "restrained",
+    value: item ? [item.value].flat().join("、") : "restrained",
     scopeKind: item?.scope.kind ?? "global",
     targetFingerprint: item?.scope.targetFingerprint ?? "",
     domain: item?.scope.domain ?? "",
@@ -37,10 +39,15 @@ export function preferenceDraft(item?: PreferenceDesktopView): PreferenceFormDra
   };
 }
 
+/** Another rule starts with its own first value: a tone is no place to work. */
+export function preferenceDraftForKey(draft: PreferenceFormDraft, key: PreferenceKeyV1): PreferenceFormDraft {
+  return { ...draft, key, value: preferenceChoices(key)?.[0] ?? "" };
+}
+
 export function preferenceFormErrors(draft: PreferenceFormDraft): PreferenceFormErrors {
   const errors: Partial<Record<keyof PreferenceFormDraft, string>> = {};
   if (!PREFERENCE_KEYS.includes(draft.key)) errors.key = "偏好类型无效";
-  if (!draft.value.trim()) errors.value = "偏好值不能为空";
+  if (!draft.value.trim()) errors.value = "请填写内容";
   if (!preferenceAllowsScope(draft.key, draft.scopeKind)) errors.scopeKind = "偏好类型不支持该作用域";
   if (draft.scopeKind === "browser_fill" && !draft.domain.trim()) errors.domain = "浏览器作用域需要精确域名";
   if (draft.targetFingerprint.trim() &&
@@ -51,8 +58,8 @@ export function preferenceFormErrors(draft: PreferenceFormDraft): PreferenceForm
 }
 
 export function preferenceInput(draft: PreferenceFormDraft): PreferenceMutationInputV1 {
-  const value = listKey(draft.key)
-    ? draft.value.split(/[,，\n]/u).map((item) => item.trim()).filter(Boolean)
+  const value = isListKey(draft.key)
+    ? draft.value.split(/[,，、\n]/u).map((item) => item.trim()).filter(Boolean)
     : draft.value.trim();
   return {
     key: draft.key, value, priority: Number(draft.priority),
@@ -66,24 +73,11 @@ export function preferenceInput(draft: PreferenceFormDraft): PreferenceMutationI
   } as PreferenceMutationInputV1;
 }
 
+/** A value in the words of the interface; the user's own words stay as written. */
 export function valueText(value: PreferenceValueV1): string {
-  return Array.isArray(value) ? value.join(", ") : value;
-}
-
-export function scopeText(item: Pick<PreferenceDesktopView, "scope">): string {
-  if (item.scope.kind === "global") return "全局";
-  if (item.scope.kind === "browser_fill") return `浏览器：${item.scope.domain ?? "精确域名"}`;
-  return item.scope.targetFingerprint ? `${item.scope.kind} · 当前目标` : item.scope.kind;
+  return Array.isArray(value) ? value.join("、") : translate(PREFERENCE_VALUE_LABELS[value] ?? value);
 }
 
 export function keyText(key: PreferenceKeyV1): string {
-  return {
-    "resume.tone": "简历语气", "resume.bullet_style": "Bullet 表达方式",
-    "resume.avoid_terms": "简历避免词", "job_search.location_priority": "岗位地点优先级",
-    "job_search.work_mode": "工作方式",
-  }[key];
-}
-
-function listKey(key: PreferenceKeyV1): boolean {
-  return key === "resume.avoid_terms" || key === "job_search.location_priority";
+  return translate(PREFERENCE_KEY_LABELS[key]);
 }

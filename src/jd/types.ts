@@ -11,6 +11,7 @@ import type {
   JdRequirementV2Category,
   JdRequirementV2Importance,
 } from "../api/types.js";
+import type { JdDuplicate } from "./library-types.js";
 import type { JdSourceKind } from "./source.js";
 
 // ---------------------------------------------------------------------------
@@ -29,7 +30,7 @@ export interface JdProposalRequirement {
 }
 
 // ---------------------------------------------------------------------------
-// Duplicate status — P0 always `none`; field reserved for future dedup.
+// Duplicate status — whether the job is already saved. Only told, never refused.
 // ---------------------------------------------------------------------------
 
 export type JdDuplicateStatus = "none" | "exact" | "similar";
@@ -48,6 +49,9 @@ export interface JdProposal {
   sourceUrl: string | null;
   requirements: JdProposalRequirement[];
   duplicateStatus: JdDuplicateStatus;
+  location?: string | null;
+  /** The saved job this one repeats. */
+  duplicate?: JdDuplicate | null;
   createdAt: string;
 }
 
@@ -64,5 +68,6 @@ export interface JdSaveApprovalPayload {
   sourceKind: JdSourceKind;
   sourceUrl: string | null;
   requirements: JdProposalRequirement[];
+  location?: string | null;
   idempotencyKey: string;
 }

@@ -2,6 +2,7 @@ import type {
   ConversationRunTerminal,
   ConversationRunStatus,
 } from "../shared/types.js";
+import { PROVIDER_ERRORS } from "../../agent/provider-error-message.js";
 import type { ResumeWorkspaceStatus } from
   "../../resume/workspace/types.js";
 
@@ -48,6 +49,9 @@ function terminalMessage(
     return "任务正在等待你补充信息，请查看对话中的最后一个问题。";
   }
   const message = error instanceof Error ? error.message : String(error ?? "");
+  // Which setting to fix. Only the fixed sentence: what the service said may quote the request.
+  const [reason = ""] = message.split("\n");
+  if ((Object.values(PROVIDER_ERRORS) as string[]).includes(reason)) return reason;
   if (/insufficient[_ -]?credits|余额不足|(?<!\d)402(?!\d)/iu.test(message)) {
     return "模型服务账户余额不足，本次任务未完成。充值后可以继续。";
   }

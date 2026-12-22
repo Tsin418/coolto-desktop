@@ -75,6 +75,11 @@ export class InterviewSyncStore {
     return tombstone(this.store.getEntity("interview_round", id)!);
   }
 
+  /** False once it, or the application it belongs to, was deleted. */
+  public exists(id: string): boolean {
+    return liveChildren(this.store, "interview_round").some((entity) => entity.entityId === id);
+  }
+
   public raw(id: string): LocalEntity | undefined {
     return this.store.getEntity("interview_round", id);
   }

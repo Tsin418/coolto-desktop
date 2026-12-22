@@ -56,6 +56,14 @@ export function useOnboarding(shell: AppShell) {
     },
   );
 
+  watch(appLocale, async (locale) => {
+    if (!active.value || status.value?.step !== "welcome") return;
+    runtime = createOnboardingSampleRuntime(base, status.value.step);
+    setDesktopApiOverride(runtime.api);
+    const { conversation } = await base.onboarding.start(locale);
+    if (conversation) await shell.reloadConversation(conversation.id);
+  });
+
   async function initialize(run: number): Promise<void> {
     error.value = undefined;
     try {
@@ -172,6 +180,22 @@ export function useOnboarding(shell: AppShell) {
     }
   }
 
+  /** From the settings: the whole tour once more, with fresh samples. */
+  async function restart(): Promise<void> {
+    if (busy.value || blocking.value) return;
+    // The tour clears the resume workspace; an edit made a moment ago is saved first.
+    if (!await shell.resumeWorkspace.flushPendingEdits()) return;
+    checking.value = true;
+    try {
+      await base.onboarding.restart();
+    } catch (cause) {
+      error.value = messageOf(cause);
+      checking.value = false;
+      return;
+    }
+    await initialize(++initialization);
+  }
+
   async function finish(
     result: OnboardingResult,
     startExperience: boolean,
@@ -213,7 +237,7 @@ export function useOnboarding(shell: AppShell) {
 
   return {
     active, advance, blocking, busy, checking, complete, error,
-    openBrowserDemo, reopenBrowserDemo, retry, skip, status,
+    openBrowserDemo, reopenBrowserDemo, restart, retry, skip, status,
   };
 }
 

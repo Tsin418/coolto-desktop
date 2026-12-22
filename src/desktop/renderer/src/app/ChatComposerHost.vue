@@ -2,6 +2,8 @@
 import type { ResumeChatReference } from "@desktop/types";
 import Composer from "../components/Composer.vue";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
+import { ipcErrorText } from "./ipc-error-text";
+import { isMailFile, mailFileText } from "../mail/mail-file";
 import { useComposerPageHandoff } from "../chat/use-composer-page-handoff";
 import type { AppShell } from "./use-app-shell";
 
@@ -34,6 +36,14 @@ useComposerPageHandoff({
   blocked: () => Boolean(props.disabled || props.guided || running.value),
 });
 
+/** A dropped mail becomes text the user can read and shorten before sending it. */
+async function selectFile(file: File): Promise<void> {
+  if (!isMailFile(file)) return conversationAttachment.selectFile(file);
+  conversationAttachment.error.value = undefined;
+  try { publishComposerDraft(await mailFileText(desktopApi, file), { append: true }); }
+  catch (cause) { conversationAttachment.error.value = ipcErrorText(cause); }
+}
+
 function send(text: string, reference?: ResumeChatReference): void {
   if (props.guided) {
     emit("guidedSend", text);
@@ -59,7 +69,7 @@ function send(text: string, reference?: ResumeChatReference): void {
     @send="send"
     @cancel="desktopApi.agent.cancel"
     @select-attachment="conversationAttachment.select"
-    @select-attachment-file="conversationAttachment.selectFile"
+    @select-attachment-file="selectFile"
     @remove-attachment="conversationAttachment.remove"
     @clear-resume-context="clearResumeOperationContext"
     @request-local-copy="requestCloudResumeCopy"

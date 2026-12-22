@@ -16,7 +16,7 @@ export function createResumePdfExportApprovalDraft(
     risk: "write",
     title: "导出简历 PDF",
     description:
-      "接受后将打开系统保存位置选择器，并使用同一 Chromium 简历模板生成和复验 PDF。",
+      "接受后选择保存位置，再按预览的版式生成 PDF。",
     preview: {
       summary: [
         { label: "简历", value: payload.title },

@@ -33,6 +33,9 @@
 }
 .tracker-status-popover button:hover { background: var(--surface); color: var(--text); }
 
+/* The one entry that goes against the usual order. */
+.tracker-status-popover .tracker-status-correct { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; }
+
 .tracker-create-dialog { width: min(680px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; }
 .tracker-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tracker-form-grid label,
@@ -46,6 +49,20 @@
   font-size: 11.5px;
 }
 .tracker-form-wide { grid-column: 1 / -1; }
+.tracker-form-field { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.tracker-form-field > label { width: 100%; }
+.tracker-form-add {
+  padding: 2px 0;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+}
+.tracker-form-add:hover:not(:disabled) { color: var(--text); }
+.tracker-dialog-field + .tracker-dialog-field { margin-top: 12px; }
+.tracker-dialog-subject { margin: 0 0 12px; color: var(--text-soft); font-size: 12px; }
 .tracker-form-grid input,
 .tracker-form-grid select,
 .tracker-form-stack textarea,

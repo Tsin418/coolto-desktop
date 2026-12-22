@@ -71,32 +71,6 @@ export function createDemoLibraryEntries(): ResumeLibraryEntry[] {
   ];
 }
 
-export function createDemoCheckpoints() {
-  return [
-    {
-      id: "cp-1",
-      label: "完成生成",
-      reason: "generated" as const,
-      createdAt: new Date(Date.now() - 7_200_000).toISOString(),
-      workspace: {} as never,
-    },
-    {
-      id: "cp-2",
-      label: "接受 AI 修改",
-      reason: "ai_change_accepted" as const,
-      createdAt: new Date(Date.now() - 3_600_000).toISOString(),
-      workspace: {} as never,
-    },
-    {
-      id: "cp-3",
-      label: "手动修改",
-      reason: "manual_edit" as const,
-      createdAt: new Date(Date.now() - 1_800_000).toISOString(),
-      workspace: {} as never,
-    },
-  ];
-}
-
 export function createDemoDraft(now: Date): ResumeDraftDetail {
   const structure = getResumeFixture("zh-qualified");
   const bullets = structure.sections.flatMap((section) =>

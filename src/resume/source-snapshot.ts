@@ -18,8 +18,13 @@ import {
   type TailoredResumeSourceSnapshot,
 } from "./source-types.js";
 import { ResumeSourceSnapshotError } from "./source-snapshot-error.js";
+import type { MissingResumePrerequisites } from "./generation-prerequisites.js";
 import { deepFreeze, sha256, stableStringify } from "./stable-snapshot.js";
-import { missingResumeContactFields } from "./contracts/profile-contact.js";
+import {
+  missingResumeContactFields,
+  type ResumeContactField,
+  type ResumeContactFields,
+} from "./contracts/profile-contact.js";
 import { experienceEvidenceEligibility } from "../experience/evidence-eligibility.js";
 import { orderResumeSourceExperiences } from "./education-order.js";
 
@@ -65,7 +70,7 @@ export class ResumeSourceSnapshotBuilder {
       this.#readers.currentUser.getCurrentUser(signal),
       this.#readers.profile.getUserProfile(signal),
       this.#readers.jd.getJd(jdId, signal),
-      this.#activeEducationIds(signal),
+      this.#activeIds("education", signal),
     ]);
     const completeExperienceIds = [...new Set([...experienceIds, ...educationIds])];
     const experiences = await Promise.all(
@@ -118,7 +123,7 @@ export class ResumeSourceSnapshotBuilder {
     const [currentUser, profile, educationIds] = await Promise.all([
       this.#readers.currentUser.getCurrentUser(signal),
       this.#readers.profile.getUserProfile(signal),
-      this.#activeEducationIds(signal),
+      this.#activeIds("education", signal),
     ]);
     const completeExperienceIds = [...new Set([...experienceIds, ...educationIds])];
     const experiences = await Promise.all(
@@ -161,18 +166,32 @@ export class ResumeSourceSnapshotBuilder {
     });
   }
 
-  async #activeEducationIds(signal?: AbortSignal): Promise<string[]> {
+  /** Contact data and education are needed for every resume, whatever the JD or selection. */
+  public async missingPrerequisites(signal?: AbortSignal): Promise<MissingResumePrerequisites> {
+    const [profile, educationIds, allIds] = await Promise.all([
+      this.#readers.profile.getUserProfile(signal),
+      this.#activeIds("education", signal),
+      this.#activeIds(undefined, signal),
+    ]);
+    return {
+      contact: missingContact(profile),
+      education: educationIds.length === 0,
+      experiences: allIds.length <= educationIds.length,
+    };
+  }
+
+  async #activeIds(category: "education" | undefined, signal?: AbortSignal): Promise<string[]> {
     const ids = new Set<string>();
     const cursors = new Set<string>();
     let cursor: string | undefined;
     do {
       const page = await this.#readers.experience.searchExperiences(
-        { category: "education", status: "active", limit: 100, ...(cursor ? { cursor } : {}) },
+        { ...(category ? { category } : {}), status: "active", limit: 100, ...(cursor ? { cursor } : {}) },
         signal,
       );
       for (const experience of page.items) {
         if (
-          experience.category === "education" &&
+          (!category || experience.category === category) &&
           experienceEvidenceEligibility(experience).eligible
         ) ids.add(experience.id);
       }
@@ -184,13 +203,17 @@ export class ResumeSourceSnapshotBuilder {
   }
 }
 
-function validateResumeContact(profile: {
-  fullName: string | null; phone: string | null; contactEmail: string | null;
-}): void {
-  const missing = missingResumeContactFields({
-    ...profile, location: null, linkedinUrl: null, githubUrl: null,
-    personalWebsite: null,
+type RequiredContact = Pick<ResumeContactFields, "fullName" | "phone" | "contactEmail">;
+
+function missingContact({ fullName, phone, contactEmail }: RequiredContact): ResumeContactField[] {
+  return missingResumeContactFields({
+    fullName, phone, contactEmail,
+    location: null, linkedinUrl: null, githubUrl: null, personalWebsite: null,
   });
+}
+
+function validateResumeContact(profile: RequiredContact): void {
+  const missing = missingContact(profile);
   if (missing.length) throw new ResumeSourceSnapshotError(
     "missing_required_profile_fields",
     `Resume generation requires: ${missing.join(", ")}.`,

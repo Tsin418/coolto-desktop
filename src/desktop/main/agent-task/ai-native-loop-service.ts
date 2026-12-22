@@ -9,6 +9,7 @@ import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderProposalService } from "../tracker/reminder-proposal-service.js";
 import { assertMailDirectionAllowed } from "../../../inbox-signals/mail-direction-policy.js";
 import { assertFollowUpSpacing, followUpDraft } from "./ai-native-follow-up-policy.js";
+import { reminderDayTime } from "../../../tracker/reminder-schedule.js";
 import { userLocalInstant } from "./ai-native-loop-time.js";
 import { validateBriefSourceRefs } from "./ai-native-brief-source-policy.js";
 import { buildApplicationStrategySnapshot } from "./ai-native-strategy-metrics.js";
@@ -200,7 +201,7 @@ export class AiNativeLoopService {
     await this.applications.getApplication(input.applicationId);
     return this.reminderProposals.prepareCreate(input.applicationId, {
       interviewRoundId: input.interviewId ?? null,
-      title: input.title.trim(), remindAt: userLocalInstant(input.remindAt, "Reminder 时间"),
+      title: input.title.trim(), remindAt: userLocalInstant(reminderDayTime(input.remindAt), "Reminder 时间"),
       status: "scheduled", deliveredAt: null,
     });
   }

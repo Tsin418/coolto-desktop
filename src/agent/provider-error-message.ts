@@ -19,7 +19,7 @@ export const PROVIDER_ERRORS = {
   addressNotFound: "这个接口地址没有提供模型服务。请在「设置 → AI 接口」核对接口地址，多数服务的地址以 /v1 结尾。",
   addressInvalid: "接口地址无效，请填写以 http:// 或 https:// 开头的完整地址",
   toolsUnsupported: "这个模型不支持工具调用，无法在 Coolto 中使用。请在「设置 → AI 接口」换一个支持工具调用的模型。",
-  contextTooLong: "这次对话超过了模型能处理的长度。请新建对话、减少材料，或换用上下文更长的模型。",
+  contextTooLong: "这次对话超过了模型能处理的长度。请新建对话、减少材料，或换用上下文更长的模型；如果服务能处理更长的内容，请在「设置 → AI 接口」填写它的上下文长度。",
   outputLimit: "模型服务不接受当前的回复长度上限。请用环境变量 LLM_MAX_TOKENS 设置一个更小的值，然后重启应用。",
   badRequest: "模型服务不接受这次请求。请在「设置 → AI 接口」核对接口地址和模型名是否匹配。",
   serverError: "模型服务暂时出错，请稍后再试。",

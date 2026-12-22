@@ -7,14 +7,14 @@ const LABELS = { application: "投递记录", interview_round: "面试", applica
 
 <template>
   <div class="dialog-backdrop" @mousedown.self="$emit('close')">
-    <section class="dialog-card tracker-sync-issues" role="dialog" aria-modal="true" :aria-label="$t('处理 Tracker 保存问题')">
+    <section class="dialog-card tracker-sync-issues" role="dialog" aria-modal="true" :aria-label="$t('处理投递保存问题')">
       <template v-if="proposal">
         <h2>{{ $t('确认处理保存问题？') }}</h2>
         <p>{{ proposal.action === 'accept_server' ? $t('本地修改将被另一版本替换。') : $t('本地修改将基于另一版本重新保存。') }}</p>
         <p>{{ $tf('对象：{kind}；错误：{error}', { kind: $t(LABELS[proposal.issue.entityType]), error: proposal.issue.errorCode }) }}</p>
       </template>
       <template v-else>
-        <h2>{{ $t('Tracker 保存问题') }}</h2>
+        <h2>{{ $t('投递保存问题') }}</h2>
         <p>{{ $t('这些修改不会自动覆盖另一版本，请逐项选择处理方式。') }}</p>
         <div class="tracker-sync-issue-list">
           <article v-for="issue in issues" :key="`${issue.entityType}:${issue.entityId}`">

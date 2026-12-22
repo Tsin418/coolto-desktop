@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { isAvailableGeneralResume, resolveEmptyStateStage } from
@@ -26,6 +27,15 @@ test("first-use guidance builds a general resume before asking for a JD", () => 
     jdCount: 0,
     applicationCount: 0,
   }), "job_target");
+});
+
+test("without a model service the chat first says how to set one up", () => {
+  const facts = {
+    experienceCount: 3, generalResumeCount: 1, deliveryResumeFileCount: 0, jdCount: 2, applicationCount: 1,
+  };
+  assert.equal(resolveEmptyStateStage({ ...facts, aiReady: false }), "ai_setup");
+  assert.equal(resolveEmptyStateStage({ ...facts, aiReady: true }), "active_search");
+  assert.equal(resolveEmptyStateStage(facts), "active_search");
 });
 
 test("existing application journeys are not reset by the new onboarding step", () => {
@@ -75,4 +85,13 @@ test("a ready local general draft completes onboarding before cloud save", () =>
     syncStatus: "local_only",
     availableOperations: ["open"],
   }), true);
+});
+
+test("an empty tracker says what it is for and how to start", async () => {
+  const { knownTexts } = await import("../src/desktop/renderer/src/i18n/locale.js");
+  const stage = readFileSync("src/desktop/renderer/src/components/ApplicationTrackerStage.vue", "utf8");
+  const hint = /FIRST_APPLICATION_HINT = "([^"]+)"/u.exec(stage)?.[1] ?? "";
+  assert.match(hint, /“记录投递”/u, "names the button that starts it");
+  assert.match(knownTexts()[hint] ?? "", new RegExp(knownTexts()["记录投递"]!, "u"));
+  assert.match(stage, /!hasApplications \? FIRST_APPLICATION_HINT/u);
 });

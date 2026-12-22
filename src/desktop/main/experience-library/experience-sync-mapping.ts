@@ -86,7 +86,7 @@ function sectionFor(input: ExperienceCreateInput) {
 /** Map a local sync entity (local or server projection payload) to a detail. */
 export function toExperienceDetail(entity: LocalEntity): ExperienceDetail {
   const payload = entity.payload;
-  const currentRevision = toRevision(payload.currentRevision);
+  const currentRevision = toExperienceRevision(payload.currentRevision);
   return {
     id: str(payload.id),
     category: str(payload.category) as ExperienceDetail["category"],
@@ -111,7 +111,7 @@ export function toExperienceDetail(entity: LocalEntity): ExperienceDetail {
   };
 }
 
-function toRevision(value: unknown): ExperienceRevision | undefined {
+export function toExperienceRevision(value: unknown): ExperienceRevision | undefined {
   if (!value || typeof value !== "object") return undefined;
   const record = value as Record<string, unknown>;
   return {
@@ -125,7 +125,7 @@ function toRevision(value: unknown): ExperienceRevision | undefined {
   };
 }
 
-function sha256(content: string): string {
+export function sha256(content: string): string {
   return createHash("sha256").update(content).digest("hex");
 }
 

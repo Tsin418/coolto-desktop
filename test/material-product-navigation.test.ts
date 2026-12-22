@@ -60,7 +60,7 @@ test("§10 material library UI surfaces processing status, OCR confirm, relation
   const impact = await readFile("src/desktop/renderer/src/material/MaterialImpactPreview.vue", "utf8");
   assert.match(impact, /确认删除本地材料/u);
   assert.match(impact, /affectedExperiences/u);
-  assert.match(impact, /条引用/u);
+  assert.match(impact, /experiences\.title/u);
   assert.match(impact, /不会修改已发布的简历/u);
 
   const dialogs = await readFile("src/desktop/main/material/material-file-dialogs.ts", "utf8");

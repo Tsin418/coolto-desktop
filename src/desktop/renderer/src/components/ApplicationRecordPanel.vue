@@ -24,7 +24,7 @@ function roundLabel(id: string | null, interviews: InterviewRound[]): string | n
       <header><div><strong>{{ $t('状态历史') }}</strong><span>{{ events.length }}</span></div></header>
       <ol>
         <li class="baseline"><i /><div><strong>{{ $t('记录投递') }} · {{ STATUS_LABELS.applied }}</strong><time :datetime="application.appliedAt ?? application.createdAt">{{ time(application.appliedAt ?? application.createdAt) }}</time></div></li>
-        <li v-for="event in events" :key="event.id"><i /><div><strong>{{ event.fromStatus ? STATUS_LABELS[event.fromStatus] : $t('初始状态') }} → {{ STATUS_LABELS[event.toStatus] }}</strong><time :datetime="event.occurredAt">{{ time(event.occurredAt) }}</time><p v-if="event.reason">{{ event.reason }}</p></div></li>
+        <li v-for="event in events" :key="event.id"><i /><div><strong>{{ event.fromStatus ? STATUS_LABELS[event.fromStatus] : $t('初始状态') }} → {{ STATUS_LABELS[event.toStatus] }}<template v-if="event.correction"> · {{ $t('更正') }}</template></strong><time :datetime="event.occurredAt">{{ time(event.occurredAt) }}</time><p v-if="event.reason">{{ event.reason }}</p></div></li>
         <li v-if="application.syncStatus === 'pending' && !statusHistoryConsistent({ ...application, syncStatus: 'clean' }, events)" class="pending"><i /><div><strong>{{ $t('当前状态') }} · {{ STATUS_LABELS[application.status] }}</strong><time :datetime="application.updatedAt">{{ time(application.updatedAt) }}</time></div></li>
       </ol>
       <p v-if="!statusHistoryConsistent(application, events)" class="tracker-history-warning" role="alert">{{ $t('当前状态与状态历史不一致，请刷新后再操作。') }}</p>
@@ -32,7 +32,7 @@ function roundLabel(id: string | null, interviews: InterviewRound[]): string | n
     <section class="tracker-child-section">
       <header><div><strong>{{ $t('笔记') }}</strong><span>{{ notes.length }}</span></div><button type="button" :disabled="busy" @click="$emit('addNote')"><FilePlus2 :size="14" />{{ $t('添加笔记') }}</button></header>
       <div v-if="notes.length" class="tracker-note-list">
-        <article v-for="note in notes" :key="note.id"><header><div><strong>{{ NOTE_TYPE_LABELS[note.noteType] }}</strong><span v-if="roundLabel(note.interviewRoundId, interviews)">{{ roundLabel(note.interviewRoundId, interviews) }}</span><time :datetime="note.updatedAt">{{ time(note.updatedAt) }}</time></div><nav><button type="button" :aria-label="$t('修改笔记')" @click="$emit('editNote', note)"><Pencil :size="14" /></button><button type="button" :aria-label="$t('删除笔记')" @click="$emit('removeNote', note.id)"><Trash2 :size="14" /></button></nav></header><p>{{ note.content }}</p></article>
+        <article v-for="note in notes" :key="note.id"><header><div><strong>{{ NOTE_TYPE_LABELS[note.noteType] }}</strong><span v-if="roundLabel(note.interviewRoundId, interviews)">{{ roundLabel(note.interviewRoundId, interviews) }}</span><time :datetime="note.updatedAt">{{ time(note.updatedAt) }}</time></div><nav><button type="button" :aria-label="$t('修改笔记')" :title="$t('修改笔记')" @click="$emit('editNote', note)"><Pencil :size="14" /></button><button type="button" :aria-label="$t('删除笔记')" :title="$t('删除笔记')" @click="$emit('removeNote', note.id)"><Trash2 :size="14" /></button></nav></header><p>{{ note.content }}</p></article>
       </div>
       <p v-else class="tracker-child-empty">{{ $t('尚未添加笔记。') }}</p>
     </section>

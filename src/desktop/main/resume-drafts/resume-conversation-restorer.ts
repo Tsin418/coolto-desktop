@@ -6,15 +6,19 @@ import type { ResumePublicationGateway } from
   "../../../resume/save/types.js";
 import { localDraftContentHash } from
   "../../../resume/reuse/local-draft-source.js";
+import { sourceStillSupportsDraft } from
+  "../../../resume/source-additions.js";
 import { sha256, stableStringify } from
   "../../../resume/stable-snapshot.js";
-import type { ResumeSourceSnapshotBuilder } from
-  "../../../resume/source-snapshot.js";
+import {
+  ResumeSourceSnapshotError,
+  type ResumeSourceSnapshotBuilder,
+} from "../../../resume/source-snapshot.js";
 import type { ResumeWorkspaceStatus } from
   "../../../resume/workspace/types.js";
 import type { ResumeWorkspace } from
   "../../../resume/workspace/types.js";
-import type { ResumeProfilePreferenceBinding } from
+import { sameProfilePreference, type ResumeProfilePreferenceBinding } from
   "../../../resume/workspace/profile-preference-binding.js";
 import type { ResumeWorkspaceStore } from
   "../../../resume/workspace/workspace-store.js";
@@ -44,8 +48,9 @@ export type ResumeRestorationReaders = Pick<
   "sourceBuilder" | "resumeReader" | "profilePreferenceContext"
 >;
 
-const RESUME_RESTORE_DRIFT_ERROR =
-  "当前简历引用已漂移，必须重新读取当前 JD、Experience、Resume 和 workspace";
+const RESUME_SOURCES_CHANGED =
+  "这份简历用到的个人信息、经历、岗位或参考简历已有改动，助手不能接着改它。" +
+  "可以直接在预览里手动修改；或点输入框上方的 × 移除引用，再让助手重新生成一份。";
 
 export async function restoreLatestInProgressResume(
   artifacts: readonly ResumeDraftArtifactReference[],
@@ -82,9 +87,18 @@ export async function assertResumeWorkspaceCurrent(
   drafts: ResumeDraftReader,
   readers: ResumeRestorationReaders,
 ): Promise<void> {
-  if (!await resumeWorkspaceIsCurrent(workspace, drafts, readers)) {
-    throw new Error(RESUME_RESTORE_DRIFT_ERROR);
-  }
+  const current = await resumeWorkspaceIsCurrent(workspace, drafts, readers)
+    .catch((error: unknown) => {
+      if (isMissingSource(error)) return false;
+      throw error;
+    });
+  if (!current) throw new Error(RESUME_SOURCES_CHANGED);
+}
+
+/** An archived, deleted or emptied source is a change like any other. */
+function isMissingSource(error: unknown): boolean {
+  return error instanceof ResumeSourceSnapshotError ||
+    (error instanceof Error && /^(经历|JD) \S+ 不存在$/u.test(error.message));
 }
 
 async function matchesCurrentResumeState(
@@ -106,7 +120,7 @@ async function matchesCurrentResumeState(
           experienceIds,
           template: source.template,
         });
-    if (current.sourceFingerprint !== source.sourceFingerprint) return false;
+    if (!sourceStillSupportsDraft(source, current, workspace.supplementalEvidence ?? [])) return false;
   }
   if (!await matchesCurrentProfilePreference(workspace, context)) return false;
   return matchesCurrentResumeBase(workspace, drafts, context);
@@ -119,16 +133,7 @@ async function matchesCurrentProfilePreference(
   const binding = workspace.profilePreferenceBinding;
   if (!binding) return true;
   if (!context.profilePreferenceContext) return false;
-  const current = await context.profilePreferenceContext();
-  if (current.profileLocalVersion !== undefined && binding.profileLocalVersion === undefined) {
-    return false;
-  }
-  const localProfileChanged = binding.profileLocalVersion !== undefined &&
-    current.profileLocalVersion !== binding.profileLocalVersion;
-  return current.profileEntityVersion === binding.profileEntityVersion &&
-    !localProfileChanged &&
-    current.preferenceResolutionHash === binding.preferenceResolutionHash &&
-    current.targetFingerprint === binding.targetFingerprint;
+  return sameProfilePreference(binding, await context.profilePreferenceContext());
 }
 
 async function matchesCurrentResumeBase(

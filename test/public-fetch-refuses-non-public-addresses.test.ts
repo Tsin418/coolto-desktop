@@ -63,11 +63,57 @@ test("a hostname with any non-public DNS answer is never requested", async () =>
   }
 });
 
-test("a fake-IP proxy answer explains itself instead of calling the site internal", async () => {
-  await assert.rejects(fetchPublicHttpsText("https://jobs.example/role", {
-    lookup: async () => [{ address: "198.18.0.7" }],
-    fetch: async () => htmlPage(),
-  }), /fake-IP/u);
+// Clash, Surge and sing-box in fake-IP mode answer every lookup from 198.18.0.0/15 and open the
+// real connection themselves, so for a public name that answer is the only one there is.
+test("a public host name behind a fake-IP proxy is read through the address the proxy gave", async () => {
+  const seen: Array<readonly string[]> = [];
+  for (const [url, address] of [
+    ["https://jobs.example.com/role", "198.18.0.7"], ["https://jobs.xn--fiqs8s/role", "198.19.255.254"],
+  ] as const) {
+    const page = await fetchPublicHttpsText(url, {
+      lookup: async () => [{ address }],
+      fetch: async (_url, _init, addresses) => { seen.push(addresses); return htmlPage(); },
+    });
+    assert.match(page.text, /billing API/u);
+  }
+  assert.deepEqual(seen, [["198.18.0.7"], ["198.19.255.254"]]);
+});
+
+test("the fake-IP range is accepted for nothing but a public name's own answer", async () => {
+  const answers: Array<[url: string, addresses: string[]]> = [
+    ["https://198.18.0.7/role", ["198.18.0.7"]],
+    ["https://[::ffff:198.18.0.7]/role", ["::ffff:198.18.0.7"]],
+    ["https://intranet/role", ["198.18.0.7"]],
+    ["https://jobs.example/role", ["198.18.0.7"]],
+    ["https://hr.test/role", ["198.18.0.7"]],
+    ["https://nas.intranet/role", ["198.18.0.7"]],
+    ["https://jobs.example.com/role", ["::ffff:198.18.0.7"]],
+    ["https://jobs.example.com/role", ["198.18.0.7", "192.168.1.8"]],
+    ["https://jobs.example.com/role", ["198.18.0.7", "fd00::5"]],
+    ["https://jobs.example.com/role", ["198.18.0.7", "8.8.8.8"]],
+    ["https://jobs.example.com/role", ["198.20.0.7", "10.0.0.7"]],
+  ];
+  for (const [url, addresses] of answers) {
+    let fetched = false;
+    await assert.rejects(fetchPublicHttpsText(url, {
+      lookup: async () => addresses.map((address) => ({ address })),
+      fetch: async () => { fetched = true; return htmlPage(); },
+    }), /内网/u, `${url} ${addresses.join()}`);
+    assert.equal(fetched, false, url);
+  }
+});
+
+test("a redirect from a fake-IP page is checked like any other", async () => {
+  for (const [location, address] of [
+    ["https://198.18.0.9/", "198.18.0.9"], ["https://router.example.com/", "192.168.1.1"], ["http://a.example.com/", "8.8.8.8"],
+  ] as const) {
+    const requested: string[] = [];
+    await assert.rejects(fetchPublicHttpsText("https://jobs.example.com/role", {
+      lookup: async (host) => [{ address: host === "jobs.example.com" ? "198.18.0.7" : address }],
+      fetch: async (url) => { requested.push(url); return new Response(null, { status: 302, headers: { location } }); },
+    }), /内网|HTTPS/u, location);
+    assert.deepEqual(requested, ["https://jobs.example.com/role"]);
+  }
 });
 
 test("each redirect hop is resolved and checked again", async () => {

@@ -11,6 +11,7 @@
     transform var(--motion-instant) var(--ease-out-quart);
 }
 
+.tracker-card[draggable="true"] { cursor: grab; }
 .tracker-card:hover { background: var(--surface-strong); }
 .tracker-card:active { transform: scale(var(--press-scale)); }
 
@@ -29,7 +30,7 @@
 
 .tracker-card-open:focus-visible {
   border-radius: 7px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent);
 }
 
 .tracker-card-heading {
@@ -62,7 +63,7 @@
   white-space: nowrap;
 }
 
-.tracker-exact-status.status-offer { background: color-mix(in srgb, #5c9e6f 14%, var(--surface)); color: #4c875e; }
+.tracker-exact-status.status-offer { background: color-mix(in srgb, var(--success) 12%, var(--bg)); color: var(--success); }
 .tracker-exact-status.status-rejected { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger); }
 .tracker-exact-status.status-no_response { color: var(--muted-light); }
 .tracker-sync-state.conflict,

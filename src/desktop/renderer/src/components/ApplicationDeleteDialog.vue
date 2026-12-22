@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import type { ApplicationRecord } from "@desktop/types";
+import CalendarEventRemovalField from "./CalendarEventRemovalField.vue";
 
 defineProps<{
   application: ApplicationRecord;
   busy?: boolean;
   error?: string | undefined;
   childCounts?: { interviews: number; notes: number; reminders: number } | undefined;
+  /** How many of its interviews have an event in the system calendar. */
+  linkedEvents?: number;
 }>();
-defineEmits<{ close: []; confirm: [] }>();
+defineEmits<{ close: []; confirm: [removeEvents: boolean] }>();
+const removeEvents = ref(true);
 </script>
 
 <template>
@@ -22,12 +27,13 @@ defineEmits<{ close: []; confirm: [] }>();
       <p v-if="childCounts && (childCounts.interviews || childCounts.notes || childCounts.reminders)">
         {{ $tf('同时删除 {interviews} 场面试、{notes} 条笔记和 {reminders} 个提醒；本机将立即停止这些提醒。', childCounts) }}
       </p>
+      <CalendarEventRemovalField v-if="childCounts?.interviews" v-model="removeEvents" :events="linkedEvents ?? 0" />
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
       <div class="dialog-actions">
         <button class="secondary-button" type="button" :disabled="busy" @click="$emit('close')">
           {{ $t('取消') }}
         </button>
-        <button class="primary-button danger" type="button" :disabled="busy" @click="$emit('confirm')">
+        <button class="primary-button danger" type="button" :disabled="busy" @click="$emit('confirm', removeEvents)">
           {{ busy ? $t('正在删除…') : $t('删除记录') }}
         </button>
       </div>

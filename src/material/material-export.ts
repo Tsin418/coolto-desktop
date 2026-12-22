@@ -40,7 +40,7 @@ export class MaterialExportService {
         ? JSON.parse(Buffer.from(input).toString("utf8")) as MaterialExportPackageV1
         : input;
     } catch {
-      throw new Error("材料导出包不是有效 JSON");
+      throw new Error("材料备份文件无效");
     }
     const prepared = parseMaterialExportPackage(value, ownerId);
     const existing = await Promise.all(prepared.map((item) => this.repository.get(item.asset.identity.materialId)));

@@ -2,6 +2,7 @@ import type {
   MatchDimensionScore,
   MatchGap,
   MatchHighlight,
+  MatchReportStaleReason,
 } from "../../../match/types.js";
 
 export type MatchReportTier = "excellent" | "good" | "moderate" | "weak";
@@ -26,6 +27,7 @@ export interface MatchReportArtifactData {
   scorerVersion: string;
   generatedAt: string;
   expired: boolean;
+  expiredReason?: MatchReportStaleReason;
   anchorMessageId?: string;
 }
 

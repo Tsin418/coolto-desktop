@@ -6,6 +6,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  watch,
 } from "vue";
 
 import {
@@ -52,6 +53,19 @@ const rangeStyle = computed(() => {
 onMounted(() => document.addEventListener("pointerdown", closeFromOutside));
 onBeforeUnmount(() => document.removeEventListener("pointerdown", closeFromOutside));
 
+// A button that disables itself while the change is saved drops the focus, and with it Escape.
+let lastFocused: (HTMLElement & { disabled?: boolean }) | undefined;
+watch(() => props.saving, async (saving) => {
+  if (saving || !open.value) return;
+  await nextTick();
+  if (document.activeElement && document.activeElement !== document.body) return;
+  (lastFocused && !lastFocused.disabled ? lastFocused : slider.value)?.focus();
+});
+
+function rememberFocus(event: FocusEvent): void {
+  lastFocused = event.target as HTMLElement;
+}
+
 async function toggle(): Promise<void> {
   if (props.disabled) return;
   open.value = !open.value;
@@ -97,7 +111,7 @@ function reset(): void {
 </script>
 
 <template>
-  <div ref="root" class="resume-line-spacing-control" @keydown.esc.stop="closeFromKeyboard">
+  <div ref="root" class="resume-line-spacing-control" @focusin="rememberFocus" @keydown.esc.stop="closeFromKeyboard">
     <IconButton
       :icon="AlignVerticalSpaceAround"
       :label="$t('调整行间距')"
@@ -137,6 +151,7 @@ function reset(): void {
         <button
           type="button"
           :aria-label="$t('减小行间距')"
+          :title="$t('减小行间距')"
           :disabled="disabled || saving || value <= RESUME_LINE_SPACING_MIN_PERCENT"
           @click="adjust(-RESUME_LINE_SPACING_STEP_PERCENT)"
         >
@@ -148,6 +163,7 @@ function reset(): void {
         <button
           type="button"
           :aria-label="$t('增大行间距')"
+          :title="$t('增大行间距')"
           :disabled="disabled || saving || value >= maximum"
           @click="adjust(RESUME_LINE_SPACING_STEP_PERCENT)"
         >

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   browserSitePolicyForOrigin,
+  GMAIL_PERSONAL_SITE_POLICY,
   isBrowserSitePolicyAllowed,
   NETEASE_163_PERSONAL_SITE_POLICY,
   OUTLOOK_PERSONAL_SITE_POLICY,
@@ -12,6 +13,7 @@ import {
 test("personal Webmail policies are explicit, supervised and send-denied", () => {
   const cases = [
     [QQ_MAIL_SITE_POLICY, ["mail.qq.com"]],
+    [GMAIL_PERSONAL_SITE_POLICY, ["mail.google.com"]],
     [OUTLOOK_PERSONAL_SITE_POLICY, [
       "outlook.live.com", "outlook.office.com", "outlook.cloud.microsoft",
       "outlook.office365.com",
@@ -56,47 +58,33 @@ test("personal Webmail policies are explicit, supervised and send-denied", () =>
   assert.equal(browserSitePolicyForOrigin("https://mail.126.com"), undefined);
 });
 
-test("candidate Webmail capture is fail-closed except for exact acceptance origins", () => {
+test("mail can be copied from every known Webmail site without a developer setting, and nowhere else", () => {
   const previous = process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS;
   delete process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS;
   try {
     for (const origin of [
-      "https://mail.qq.com",
-      "https://outlook.live.com",
-      "https://outlook.office.com",
-      "https://outlook.cloud.microsoft",
-      "https://mail.163.com",
-      "https://hw.mail.163.com",
+      "https://mail.qq.com", "https://wx.mail.qq.com", "https://outlook.live.com",
+      "https://outlook.office.com", "https://outlook.cloud.microsoft",
+      "https://mail.163.com", "https://hw.mail.163.com", "https://mail.google.com",
     ]) {
-      assert.equal(isBrowserSitePolicyAllowed(
-        origin, "capture_browser_mail_event",
-      ), false);
+      assert.equal(isBrowserSitePolicyAllowed(origin, "capture_browser_mail_event"), true, origin);
     }
-    process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS =
-      "https://outlook.live.com,https://outlook.office.com,https://outlook.cloud.microsoft,https://mail.163.com,https://hw.mail.163.com";
-    assert.equal(isBrowserSitePolicyAllowed(
-      "https://outlook.live.com", "capture_browser_mail_event",
-    ), true);
-    assert.equal(isBrowserSitePolicyAllowed(
-      "https://outlook.office.com", "capture_browser_mail_event",
-    ), true);
-    assert.equal(isBrowserSitePolicyAllowed(
-      "https://outlook.cloud.microsoft", "capture_browser_mail_event",
-    ), true);
-    assert.equal(isBrowserSitePolicyAllowed(
-      "https://mail.163.com", "capture_browser_mail_event",
-    ), true);
-    assert.equal(isBrowserSitePolicyAllowed(
-      "https://hw.mail.163.com", "capture_browser_mail_event",
-    ), true);
-    assert.equal(isBrowserSitePolicyAllowed(
-      "https://mail.qq.com", "capture_browser_mail_event",
-    ), false);
-    assert.equal(isBrowserSitePolicyAllowed(
-      "https://exmail.qq.com", "capture_browser_mail_event",
-    ), false);
+    for (const origin of [
+      "https://exmail.qq.com", "https://mail.qq.com.evil.example", "http://mail.163.com",
+      "https://mail.126.com", "https://www.google.com", "https://example.com",
+    ]) {
+      assert.equal(isBrowserSitePolicyAllowed(origin, "capture_browser_mail_event"), false, origin);
+    }
+    assert.equal(isBrowserSitePolicyAllowed(null, "capture_browser_mail_event"), false);
   } finally {
-    if (previous === undefined) delete process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS;
-    else process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS = previous;
+    if (previous !== undefined) process.env.COOLTO_BROWSER_SITE_ACCEPTANCE_ORIGINS = previous;
   }
+});
+
+test("Gmail in the built-in browser is read-only for the Agent", () => {
+  for (const tool of ["browser_fill_field", "browser_keypress", "browser_upload_file", "browser_submit",
+    "browser_download", "request_write_access"]) {
+    assert.equal(isBrowserSitePolicyAllowed("https://mail.google.com", tool), false, tool);
+  }
+  assert.equal(isBrowserSitePolicyAllowed("https://mail.google.com", "browser_snapshot"), true);
 });

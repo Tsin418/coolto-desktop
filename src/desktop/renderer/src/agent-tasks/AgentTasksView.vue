@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Bot, Menu, RefreshCw } from "@lucide/vue";
+import { Bot, CircleAlert, Menu, RefreshCw } from "@lucide/vue";
 import { shallowRef, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import AgentTaskInspector from "./AgentTaskInspector.vue";
 import AgentTaskList from "./AgentTaskList.vue";
+import HeldSubmissions from "./HeldSubmissions.vue";
+import RetryTaskDialog from "./RetryTaskDialog.vue";
 import { useAgentTasks } from "./use-agent-tasks";
 
 const props = defineProps<{
@@ -17,10 +19,28 @@ const emit = defineEmits<{
 }>();
 const tasks = useAgentTasks(props.api, () => props.focusRequest?.taskId);
 const mobileDetail = shallowRef(false);
+const retrying = shallowRef(false);
+const startingOver = shallowRef(false);
 
 async function selectTask(taskId: string): Promise<void> {
   await tasks.select(taskId);
   mobileDetail.value = true;
+}
+
+/** The new task starts by itself unless it is a loop with its own first run. */
+async function showRestarted(taskId: string): Promise<void> {
+  retrying.value = false;
+  await tasks.load();
+  await selectTask(taskId);
+  const created = tasks.detail.value;
+  if (created?.task.id === taskId && created.task.status === "queued" && !created.grant?.autoStarts) {
+    void tasks.act("start");
+  }
+}
+
+async function removeTask(): Promise<void> {
+  await tasks.remove();
+  if (!tasks.error.value) mobileDetail.value = false;
 }
 
 watch(() => props.focusRequest, (request) => {
@@ -31,16 +51,29 @@ watch(() => props.focusRequest, (request) => {
 <template>
   <section class="agent-tasks-view">
     <header class="tasks-header">
-      <button class="icon-button sidebar-button" type="button" :aria-label="$t('打开侧栏')" @click="emit('toggleSidebar')">
+      <button class="icon-button sidebar-button" type="button" :aria-label="$t('打开侧栏')" :title="$t('打开侧栏')" @click="emit('toggleSidebar')">
         <Menu :size="18" aria-hidden="true" />
       </button>
       <div><h1>{{ $t('Agent 任务') }}</h1><p>{{ $t('本机任务 · 仅在 App 打开时运行') }}</p></div>
-      <button class="icon-button" type="button" :aria-label="$t('刷新')" @click="tasks.load">
+      <button class="icon-button" type="button" :aria-label="$t('刷新')" :title="$t('刷新')" @click="tasks.load">
         <RefreshCw :size="17" aria-hidden="true" />
       </button>
     </header>
 
-    <div v-if="tasks.loading.value && tasks.tasks.value.length === 0" class="tasks-empty">
+    <HeldSubmissions :api="api" class="tasks-held" @open-page="tasks.openBrowser" />
+
+    <div v-if="tasks.unavailable.value" class="tasks-empty" role="alert">
+      <CircleAlert :size="24" :stroke-width="1.5" aria-hidden="true" />
+      <h2>{{ $t('Agent 任务打不开') }}</h2>
+      <p>{{ tasks.error.value }}</p>
+      <div class="empty-actions">
+        <button class="secondary-button" type="button" @click="tasks.load">{{ $t('重试') }}</button>
+        <button v-if="!startingOver" class="secondary-button" type="button" @click="startingOver = true">{{ $t('重新开始记录') }}</button>
+        <button v-else class="primary-button danger" type="button" @click="tasks.startOver().then(() => { startingOver = false; })">{{ $t('确认重新开始') }}</button>
+      </div>
+      <p v-if="startingOver">{{ $t('会清空任务列表并从空白开始。打不开的文件会改名保留，不会删除。') }}</p>
+    </div>
+    <div v-else-if="tasks.loading.value && tasks.tasks.value.length === 0" class="tasks-empty">
       {{ $t('正在读取本机 Agent 任务…') }}
     </div>
     <div v-else-if="tasks.tasks.value.length === 0" class="tasks-empty">
@@ -65,14 +98,21 @@ watch(() => props.focusRequest, (request) => {
         @open-browser="tasks.openBrowser"
         @open-lead="tasks.openBrowser($event)"
         @open-conversation="emit('openConversation', $event)"
+        @retry="retrying = true"
+        @delete="removeTask"
         @back="mobileDetail = false"
       />
+      <p v-else-if="tasks.error.value" class="tasks-empty" role="alert">{{ tasks.error.value }}</p>
     </div>
+    <RetryTaskDialog v-if="retrying && tasks.selected.value" :api="api" :task="tasks.selected.value"
+      @close="retrying = false" @started="showRestarted" />
   </section>
 </template>
 
 <style scoped>
-.agent-tasks-view { height: 100%; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
+.agent-tasks-view { height: 100%; min-width: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); background: var(--bg); }
+.tasks-header { grid-row: 1; } .tasks-held { grid-row: 2; } .tasks-empty, .tasks-workspace { grid-row: 3; }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .tasks-header { min-height: 66px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px;
   align-items: center; padding: 10px calc(18px + var(--window-controls-width, 0px)) 10px 18px; border-bottom: 1px solid var(--border); }
 .tasks-header h1 { margin: 0; font-size: 16px; } .tasks-header p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }

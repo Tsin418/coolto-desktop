@@ -3,9 +3,10 @@ import { mkdir, open, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { PrivacyApi } from "../../../api/privacy-api.js";
-import { buildExportPackage } from "../../../privacy/export-package.js";
+import { ExportTooLargeError } from "../../../privacy/export-crypto.js";
+import { buildExportPackage, type ExportPackageInput } from "../../../privacy/export-package.js";
 import { canonicalExportJson } from "../../../privacy/export-canonical.js";
-import type { ExportLocalPayload } from "../../../privacy/export-types.js";
+import type { ExportEnvelopeV1, ExportLocalPayload } from "../../../privacy/export-types.js";
 import type { CloudExportSnapshotV1 } from "../../../privacy/types.js";
 import type { PrivacyExportOptions, PrivacyExportResult } from "../../shared/types/privacy.js";
 import { renameWithRetry } from "../atomic-rename.js";
@@ -17,10 +18,15 @@ export interface ExportLocalReadOptions {
   includeConversations: boolean;
   includeDrafts: boolean;
   includeTasks: boolean;
+  includeFiles?: boolean;
 }
 
 export interface ExportLocalReader {
-  read(options?: ExportLocalReadOptions): Promise<{ payload: ExportLocalPayload; hasPending: boolean }>;
+  read(options?: ExportLocalReadOptions): Promise<{
+    payload: ExportLocalPayload; hasPending: boolean;
+    /** Stored items that could not be read and are therefore missing from the payload. */
+    unreadable?: number;
+  }>;
 }
 
 export interface ExportSaveDialog {
@@ -36,7 +42,7 @@ export interface DataExportScope {
 
 /** Optional OSS/local path: project sync-store business assets without cloud. */
 export interface LocalBusinessSnapshotReader {
-  read(scope: DataExportScope): Promise<CloudExportSnapshotV1 | null>;
+  read(scope: DataExportScope, onDamaged: (count: number) => void): Promise<CloudExportSnapshotV1 | null>;
 }
 
 export class DataExportService {
@@ -57,25 +63,28 @@ export class DataExportService {
       includeConversations: options.includeConversations,
       includeDrafts: options.includeDrafts,
       includeTasks: options.includeTasks,
+      includeFiles: options.includeFiles,
     });
     if (!sameScope(scope, this.getScope())) throw new Error("账号来源切换期间拒绝导出");
     let snapshot = options.includeCloudAssets ? await this.api.exportSnapshot() : null;
     let snapshotEntriesLocalOnly = false;
+    let unreadable = local.unreadable ?? 0;
     if (!snapshot && this.localBusiness) {
-      snapshot = await this.localBusiness.read(scope);
+      snapshot = await this.localBusiness.read(scope, (count) => { unreadable += count; });
       snapshotEntriesLocalOnly = snapshot !== null;
     }
     if (!sameScope(scope, this.getScope())) throw new Error("账号来源切换期间拒绝导出");
     const mode = options.includeCloudAssets && snapshot
       ? (local.hasPending ? "local_pending" : "synchronized")
       : "offline_stale";
-    const envelope = await buildExportPackage({
+    const envelope = await buildPackage({
       snapshot,
       accountScopeDigest: snapshot?.accountScopeDigest ?? scope.scopeDigest,
       local: local.payload,
       includeConversations: options.includeConversations,
       includeDrafts: options.includeDrafts,
       includeTasks: options.includeTasks,
+      includeFiles: options.includeFiles,
       passphrase: options.passphrase,
       mode,
       createdAt: this.now().toISOString(),
@@ -91,9 +100,10 @@ export class DataExportService {
     if (!sameScope(scope, this.getScope())) throw new Error("账号来源切换期间拒绝导出");
     try {
       await writeAtomic(destination, canonicalExportJson(envelope), () => sameScope(scope, this.getScope()));
-    } catch {
+    } catch (cause: unknown) {
       recordLocalDiagnostic({ action: "data_export", phase: "failure" });
-      throw new Error("导出文件写入失败，请重试");
+      throw new Error(WRITE_PROBLEMS[String((cause as NodeJS.ErrnoException).code)] ??
+        "导出文件写入失败，请重试", { cause });
     }
     recordLocalDiagnostic({
       action: "data_export",
@@ -103,10 +113,29 @@ export class DataExportService {
         includeConversations: options.includeConversations,
         includeDrafts: options.includeDrafts,
         includeTasks: options.includeTasks,
+        includeFiles: options.includeFiles,
         includeCloudAssets: options.includeCloudAssets,
       },
     });
-    return { status: "exported", fileName: basename(destination), mode };
+    return { status: "exported", fileName: basename(destination), mode, unreadable };
+  }
+}
+
+const WRITE_PROBLEMS: Record<string, string> = {
+  ENOSPC: "磁盘空间不足，导出没有完成。请清理空间或换一个位置。",
+  EACCES: "这个位置不能写入，请换一个文件夹。",
+  EPERM: "这个位置不能写入，请换一个文件夹。",
+  EROFS: "这个位置不能写入，请换一个文件夹。",
+};
+
+async function buildPackage(input: ExportPackageInput): Promise<ExportEnvelopeV1> {
+  try {
+    return await buildExportPackage(input);
+  } catch (cause: unknown) {
+    if (!(cause instanceof ExportTooLargeError)) throw cause;
+    throw new Error(input.includeFiles
+      ? "内容超过导出上限 256 MiB。请取消勾选“上传的材料和原始简历文件”后重试，文件需要另行保存。"
+      : "内容超过导出上限 256 MiB，请减少勾选的内容后重试。", { cause });
   }
 }
 

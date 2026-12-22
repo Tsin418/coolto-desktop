@@ -59,6 +59,8 @@ export interface ApprovalRequest
   id: string;
   payloadHash: string;
   createdAt: string;
+  /** The AgentTask that waits for this card; its own run continues, not the chat. */
+  taskId?: string;
 }
 
 export type ApprovalDecision =

@@ -2,6 +2,9 @@
 import ChatHeader from "../components/ChatHeader.vue";
 import ResumeContextResetDialog from
   "../components/ResumeContextResetDialog.vue";
+import ResumeBelowStandardDialog from
+  "../components/ResumeBelowStandardDialog.vue";
+import { conversationTitle } from "../chat/conversation-list";
 import type { AppShell } from "./use-app-shell";
 
 const props = defineProps<{ shell: AppShell }>();
@@ -11,6 +14,7 @@ const {
   resumeOperationContext, resumeWorkspace, running, saveResumeToCloud,
   sidebarOpen, toggleArtifact, toggleBrowser,
 } = props.shell;
+const { deliveryConfirmation } = props.shell.resumeWorkspace;
 
 function rename(): void {
   const value = current.value;
@@ -27,11 +31,12 @@ function rename(): void {
 
 <template>
   <ChatHeader
-    :title="!current || current.title === '新对话' ? $t('新对话') : current.title"
+    :title="conversationTitle(current?.title ?? '新对话')"
     :sidebar-open="sidebarOpen"
     :artifact-open="artifactOpen"
     :browser-open="browser.state.isOpen"
     :resume-draft="resumeWorkspace.activeDraft.value"
+    :generating="running"
     :resume-context-active="resumeOperationContext?.source === 'local'"
     :context-reset-disabled="running || resettingContext"
     :exporting="resumeWorkspace.exporting.value"
@@ -57,5 +62,11 @@ function rename(): void {
     :busy="resettingContext"
     @close="resetConfirmation = false"
     @confirm="confirmContextReset"
+  />
+  <ResumeBelowStandardDialog
+    v-if="deliveryConfirmation"
+    :confirmation="deliveryConfirmation"
+    @close="resumeWorkspace.cancelDelivery"
+    @confirm="resumeWorkspace.confirmDelivery"
   />
 </template>

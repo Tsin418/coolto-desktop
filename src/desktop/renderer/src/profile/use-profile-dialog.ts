@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 import type {
   DesktopApi,
@@ -7,7 +7,8 @@ import type {
 } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 import type { ProfileTargetDraft, ProfileFormDraft } from "./profile-form.js";
-import { cloneProfileDraft, profileChanges, profileDraft } from "./profile-form.js";
+import { profileName } from "./profile-name.js";
+import { cloneProfileDraft, profileChanges, profileDraft, profileDraftEqual } from "./profile-form.js";
 
 export function useProfileDialog(api: DesktopApi) {
   const profile = ref<ProfileContactView>();
@@ -17,11 +18,15 @@ export function useProfileDialog(api: DesktopApi) {
   const busy = ref(false);
   const proposal = ref<ProfileWriteProposal>();
   const error = ref<string>();
+  /** Something typed that is not saved yet. */
+  const dirty = computed(() => editing.value && Boolean(draft.value && baseline.value)
+    && !profileDraftEqual(draft.value!, baseline.value!));
 
   async function load(): Promise<void> {
     await run(async () => {
       const current = await api.profile.get();
       profile.value = current;
+      profileName.value = current.fullName?.trim() ?? "";
       if (!editing.value) {
         draft.value = profileDraft(current);
         baseline.value = cloneProfileDraft(draft.value);
@@ -100,6 +105,7 @@ export function useProfileDialog(api: DesktopApi) {
     await run(async () => {
       const acceptedServer = proposal.value!.kind === "accept_server";
       const current = await api.profile.executeProposal(proposal.value!.id);
+      profileName.value = current.fullName?.trim() ?? "";
       profile.value = { ...current, syncStatus: acceptedServer ? "clean" : "pending" };
       draft.value = profileDraft(current);
       baseline.value = cloneProfileDraft(draft.value);
@@ -116,7 +122,7 @@ export function useProfileDialog(api: DesktopApi) {
   }
 
   return {
-    profile, draft, proposal, editing, busy, error, load, beginEdit, cancelEdit, backToEdit,
+    profile, draft, proposal, editing, dirty, busy, error, load, beginEdit, cancelEdit, backToEdit,
     addTarget, updateTarget, removeTarget, setPrimary, prepare, acceptServer, confirm,
   };
 }

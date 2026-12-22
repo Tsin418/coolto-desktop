@@ -6,7 +6,6 @@ import type {
   FormElementSummary,
   WriteAccessCheck,
 } from "../../../browser/types.js";
-import { isRecruitingFormFixtureOrigin } from "../../../browser/recruiting-form-fixture-policy.js";
 import { evaluateClickTarget } from "./browser-click-guards.js";
 import {
   fillPageField,
@@ -21,7 +20,8 @@ import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { readBrowserFrameSummary, type BrowserFrameSummary } from "./browser-frame-summary.js";
 import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
-import { uploadFileInput } from "./browser-file-uploader.js";
+import { readFileFieldLabel, uploadPageFile } from "./browser-page-file-upload.js";
+import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
 import { BrowserPageAccessState } from "./browser-page-access-state.js";
 export interface ActiveTabContext {
@@ -49,6 +49,7 @@ export interface FilePicker {
 export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #accessState: BrowserPageAccessState;
   readonly #fillLog = new BrowserFillLog();
+  readonly #choices = new BrowserChoiceWatcher();
   /** The grant can move to another tab while the user is still reviewing this one. */
   #reviewedTabId: string | null = null;
   public constructor(
@@ -95,8 +96,11 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
       return { ok: false, message: error instanceof Error ? error.message : "浏览器未打开或无活跃标签" };
     }
   }
-  public activeWriteTarget(): { tabId: string; origin: string | null } | null {
-    try { const { tabId, origin } = this.activeTab.resolve(); return { tabId, origin }; }
+  public activeWriteTarget(): { tabId: string; origin: string | null; title?: string } | null {
+    try {
+      const { tabId, origin, webContents } = this.activeTab.resolve();
+      return { tabId, origin, title: webContents.getTitle?.() ?? "" };
+    }
     catch { return null; }
   }
   public async tagElements(preferredText?: string): Promise<FormElementSummary[]> {
@@ -144,7 +148,9 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
       );
     }
     const before = new Set(this.activeTab.openTabIds?.() ?? []);
-    await performPageClick(ctx.webContents, fillId);
+    const picked = await this.#choices.around(ctx.webContents, ctx.tabId, fillId,
+      () => performPageClick(ctx.webContents, fillId));
+    if (picked) this.#fillLog.record(picked.fillId, picked.meta, ctx.tabId);
     this.gate.touch();
     return { openedTabIds: (this.activeTab.openTabIds?.() ?? []).filter((id) => !before.has(id)) };
   }
@@ -158,16 +164,15 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async uploadFile(fillId: string, registeredPaths?: readonly string[]):
   Promise<FileUploadOutcome> {
     const ctx = this.#requireGranted();
-    const outcome = await uploadFileInput(
-      ctx.webContents, fillId, ctx.origin, this.filePicker, registeredPaths,
-    );
-    if (!outcome.cancelled && isRecruitingFormFixtureOrigin(ctx.origin)) {
-      this.#fillLog.record(fillId, {
-        elementType: "input", label: "文件附件", valueBefore: "",
-        valueAfter: outcome.filenames.join("、"),
-      }, ctx.tabId);
+    const { outcome, record } = await uploadPageFile(ctx, fillId, this.filePicker, registeredPaths);
+    if (record) {
+      this.#fillLog.record(fillId, record, ctx.tabId);
+      this.gate.touch();
     }
     return outcome;
+  }
+  public readFileFieldLabel(fillId: string): Promise<string> {
+    return readFileFieldLabel(this.activeTab.resolve().webContents, fillId);
   }
   public async readFrameSummary(): Promise<BrowserFrameSummary> {
     return readBrowserFrameSummary(this.activeTab.resolve());

@@ -25,4 +25,10 @@ export const agentTasksPreloadApi: DesktopApi["agentTasks"] = {
   revoke: (id) => ipcRenderer.invoke("agent-tasks:revoke", id),
   submissionReceipt: (id) =>
     ipcRenderer.invoke("agent-tasks:submission-receipt", id),
+  delete: (id) => ipcRenderer.invoke("agent-tasks:delete", id),
+  prepareRetry: (id) => ipcRenderer.invoke("agent-tasks:prepare-retry", id),
+  startOver: () => ipcRenderer.invoke("agent-tasks:start-over"),
+  heldSubmissions: () => ipcRenderer.invoke("agent-tasks:held-submissions"),
+  resolveSubmission: (id, decision) =>
+    ipcRenderer.invoke("agent-tasks:resolve-submission", id, decision),
 };

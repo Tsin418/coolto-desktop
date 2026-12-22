@@ -13,6 +13,8 @@ import type { LocalEntity } from "../sync/local-sync-types.js";
 /** Minimal sync surface needed to project UI-visible business assets. */
 export interface LocalBusinessExportSource {
   listEntities(entityType: SyncEntityType): LocalEntity[];
+  /** Separates records that are damaged; a source without it fails as a whole. */
+  listReadableEntities?(entityType: SyncEntityType): { entities: LocalEntity[]; damaged: unknown[] };
 }
 
 const BUSINESS_KINDS = [
@@ -50,15 +52,20 @@ export function buildLocalBusinessSnapshot(input: {
   policyVersion?: string;
   capturedAt?: string;
   snapshotId?: string;
+  /** Told how many records are missing because they cannot be read. */
+  onDamaged?: ((count: number) => void) | undefined;
 }): CloudExportSnapshotV1 {
   const capturedAt = input.capturedAt ?? new Date().toISOString();
   const entries: CloudExportSnapshotEntry[] = [];
   const counts: Record<string, number> = {};
   const byKind = new Map<string, LocalEntity[]>();
+  const damaged: unknown[] = [];
 
   for (const spec of BUSINESS_KINDS) {
-    const live = input.source.listEntities(spec.entityType)
-      .filter((entity) => entity.operation !== "delete");
+    const stored = input.source.listReadableEntities?.(spec.entityType)
+      ?? { entities: input.source.listEntities(spec.entityType), damaged: [] };
+    damaged.push(...stored.damaged);
+    const live = stored.entities.filter((entity) => entity.operation !== "delete");
     byKind.set(spec.kind, live);
     counts[spec.kind] = live.length;
     for (const entity of live) {
@@ -75,6 +82,10 @@ export function buildLocalBusinessSnapshot(input: {
       });
     }
   }
+
+  // A key that fits nothing is not a backup with gaps.
+  if (damaged.length > 0 && entries.length === 0) throw damaged[0];
+  input.onDamaged?.(damaged.length);
 
   const relationships = buildRelationships(byKind);
   const relationshipBody = canonicalExportJson(relationships);

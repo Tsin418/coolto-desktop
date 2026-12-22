@@ -48,6 +48,7 @@ function fixture() {
     adapter,
     {
       get: async (id) => links.get(id) ?? null,
+      list: async () => [...links.values()],
       upsert: async (link) => { links.set(link.interviewId, link); },
       remove: async (id) => { links.delete(id); },
       clearAll: async () => { links.clear(); },

@@ -108,7 +108,8 @@ export function parsePrivacyExportOptions(value: unknown): PrivacyExportOptions 
   if (typeof passphrase !== "string" || passphrase.length < 8 || passphrase.length > 512) throw new Error("导出参数无效");
   return {
     includeCloudAssets: boolean(record.includeCloudAssets), includeConversations: boolean(record.includeConversations),
-    includeDrafts: boolean(record.includeDrafts), includeTasks: boolean(record.includeTasks), passphrase,
+    includeDrafts: boolean(record.includeDrafts), includeTasks: boolean(record.includeTasks),
+    includeFiles: boolean(record.includeFiles), passphrase,
   };
 }
 
@@ -120,7 +121,7 @@ export function parsePrivacyDeletionInput(value: unknown): PrivacyDeletionInput 
 
 const EXPORT_FIELDS: Record<string, true> = {
   includeCloudAssets: true, includeConversations: true, includeDrafts: true,
-  includeTasks: true, passphrase: true,
+  includeTasks: true, includeFiles: true, passphrase: true,
 };
 const DELETION_FIELDS: Record<string, true> = { accountEmail: true, confirmation: true };
 

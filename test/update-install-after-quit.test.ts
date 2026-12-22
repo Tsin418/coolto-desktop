@@ -66,12 +66,14 @@ test("Windows: the installer starts only once every window has agreed to close",
 
 class FakeDriver implements UpdateDriver {
   public autoDownload = false;
+  public autoInstallOnAppQuit = false;
   public forceDevUpdateConfig = false;
   public installs = 0;
   public cancel: () => void = () => undefined;
   readonly #handlers = new Map<string, (payload: never) => void>();
   public setFeedURL(): void {}
   public async checkForUpdates(): Promise<void> {}
+  public async downloadUpdate(): Promise<void> {}
   public quitAndInstall(onCancelled: () => void): void { this.installs += 1; this.cancel = onCancelled; }
   public on<Event extends keyof UpdateDriverEventMap>(event: Event, listener: UpdateDriverEventMap[Event]): void {
     this.#handlers.set(event, listener as (payload: never) => void);
@@ -114,6 +116,7 @@ test("macOS: a cancelled quit stops the replacement and offers the update again"
     });
     service.init();
     driver.emit("update-available", { version: "0.2.0", files: [{ url: "Coolto-0.2.0.zip" }] });
+    void service.download();
     for (let wait = 0; wait < 100 && service.getState().phase !== "downloaded"; wait += 1) await settle();
 
     service.install();

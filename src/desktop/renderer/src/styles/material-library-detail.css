@@ -79,12 +79,33 @@
   line-height: 1.55;
 }
 
+.material-preview-section .material-text {
+  max-height: 360px;
+  overflow-y: auto;
+  user-select: text;
+  font-size: 12.5px;
+}
+
+.material-related-experiences {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.material-related-experiences small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .material-muted {
   color: var(--muted) !important;
 }
 
 .material-detail-error {
   margin: 12px 0 0;
-  color: var(--accent-strong);
+  color: var(--danger);
   font-size: 12px;
 }

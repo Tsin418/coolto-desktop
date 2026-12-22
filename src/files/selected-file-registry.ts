@@ -115,7 +115,7 @@ export class SelectedFileRegistry {
     const filename = basename(resolvedPath);
     const type = MATERIAL_FILE_TYPES[extname(resolvedPath).toLowerCase()];
     if (!type || (!allowImages && !isConversationType(type))) {
-      throw new Error(`不支持的附件类型：${filename}；仅支持 PDF、DOCX、TXT、MD`);
+      throw new Error(`不支持的附件类型：${filename}；仅支持 PDF、DOCX、TXT、MD${allowImages ? "、PNG、JPG" : ""}`);
     }
     const handle = await open(resolvedPath, "r").catch(() => {
       throw invalidatedFileError(filename);

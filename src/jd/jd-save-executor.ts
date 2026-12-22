@@ -53,6 +53,7 @@ async function executeSave(
       ...(payload.targetRole ? { targetRole: payload.targetRole } : {}),
       sourceKind: payload.sourceKind,
       sourceUrl: payload.sourceUrl,
+      ...(payload.location ? { location: payload.location } : {}),
       requirements,
       idempotencyKey: payload.idempotencyKey,
     },

@@ -24,6 +24,7 @@ export class StatusEventReader {
           occurredAt: dateString(value.occurredAt, "statusEvent.occurredAt"),
           operationId: requiredString(value.operationId, "statusEvent.operationId"),
           createdAt: dateString(value.createdAt, "statusEvent.createdAt"),
+          ...(value.correction === true ? { correction: true as const } : {}),
         };
       }).sort(compareStatusEvents);
   }

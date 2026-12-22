@@ -25,8 +25,6 @@ export const deliveryResumeMessages: Record<string, string> = {
   "原文件名": "Original filename",
   "格式与大小": "Format and size",
   "投递文件名称": "Delivery file name",
-  "删除本机投递文件“{title}”？此操作不会删除或修改其他简历。":
-    "Delete the local delivery file “{title}”? This will not delete or change any other resume.",
   "可直接用于此岗位的投递文件": "Delivery files available for this role",
   "用户源文件不参与相关性判断；你可以指定其中任何一份用于这个岗位。":
     "User source files are not relevance-scored; you may choose any of them for this role.",

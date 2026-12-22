@@ -5,8 +5,14 @@ import type { DesktopApi } from "@desktop/types";
 import { createDemoApplications } from "./demo-application-api";
 import { createDemoLibraryEntries } from "./demo-resume-data";
 
+const readOnly = async (): Promise<never> => { throw new Error("Demo 不支持岗位维护"); };
+
 export function createDemoJobAssetsApi(now: Date): DesktopApi["jobAssets"] {
   return {
+    prepareJdCreate: readOnly, prepareJdUpdate: readOnly, prepareJdStatus: readOnly,
+    prepareJdDelete: readOnly, executeJdProposal: readOnly,
+    renameResume: readOnly, copyResume: readOnly,
+    prepareResumeDelete: readOnly, executeResumeDelete: readOnly,
     get: async () => projectJobRepository({
       jds: createDemoJds(now),
       resumes: createDemoLibraryEntries(),

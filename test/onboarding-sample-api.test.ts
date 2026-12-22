@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { DesktopApi } from "../src/desktop/shared/types.js";
+import { setLocale } from "../src/desktop/renderer/src/i18n/locale.js";
 import { createOnboardingSampleRuntime } from
   "../src/desktop/renderer/src/onboarding/onboarding-sample-api.js";
 
@@ -36,6 +37,21 @@ test("sample runtime isolates fixed data and reveals it by real-flow stage", asy
   assert.equal(applications.items.length, 1);
   assert.equal(applications.items[0]?.source, "browser");
   assert.equal(applications.items[0]?.syncStatus, "clean");
+});
+
+test("the samples of the tour are English in English mode", async () => {
+  setLocale("en-US");
+  try {
+    const { api } = createOnboardingSampleRuntime(baseApi(), "tracker");
+    const [draft] = await api.resumeDrafts.list();
+    const shown = JSON.stringify([
+      await api.experiences.search(), await api.jobAssets.get(), await api.applications.list(),
+      await api.profile.get(), draft, await api.resumeDrafts.get(draft!.artifactId),
+    ]);
+    assert.doesNotMatch(shown, /\p{Script=Han}/u);
+  } finally {
+    setLocale("zh-CN");
+  }
 });
 
 test("sample runtime blocks writes to formal business APIs", async () => {

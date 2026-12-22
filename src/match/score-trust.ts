@@ -68,10 +68,8 @@ export function resolveHostCoverage(input: HostCoverageInput): HostCoverageResul
   const highlightCount = input.highlights.length;
   const computedCoverage =
     totalRequirementCount === 0 ? 0 : covered.size / totalRequirementCount;
-  const computedEvidence =
-    highlightCount === 0
-      ? (totalRequirementCount === 0 ? 1 : 0)
-      : highlightsWithEvidence / highlightCount;
+  // Without a single quote nothing supports the score, whether or not the job has requirements.
+  const computedEvidence = highlightCount === 0 ? 0 : highlightsWithEvidence / highlightCount;
 
   const coverageRatio = round2(
     Math.min(clamp01(input.claimedCoverageRatio), computedCoverage),

@@ -1,8 +1,11 @@
 export const loopMessages: Record<string, string> = {
+  "复制主题和正文": "Copy subject and text", "已复制": "Copied", "用邮件软件打开": "Open in mail program",
+  "建议发送时间": "Suggested time to send",
+  "收件人由你填写，邮件也由你发送。": "You add the recipient, and you send it.",
+  "正文较长，请复制后粘贴到邮件里。收件人由你填写，邮件也由你发送。":
+    "The text is long: copy it and paste it into the mail. You add the recipient, and you send it.",
+  "没能复制，请选中文字后手动复制。": "Could not copy. Select the text and copy it yourself.",
   "任务目标": "Task goal",
-  "Webmail 域名": "Webmail domain",
-  "例如 mail.example.com": "For example mail.example.com",
-  "例如 mail.example.com，多个用逗号分隔": "For example mail.example.com; separate multiple with commas",
   "允许研究域名（可选）": "Allowed research domains (optional)",
   "多个域名用逗号分隔": "Separate multiple domains with commas",
   "检查间隔": "Check interval",
@@ -15,30 +18,23 @@ export const loopMessages: Record<string, string> = {
   "检查授权": "Review access",
   "确认并启动任务": "Confirm and start task",
   "邮件来源": "Mail sources",
-  "读取已授权域名中的收件箱": "Reads the inbox on authorized domains",
-  "支持当前授权域名中的收件箱和发件箱": "Supports the inbox and sent mail on authorized domains",
-  "当前没有 Gmail/Outlook 直连，仍可使用 Browser Webmail。":
-    "No direct Gmail/Outlook connection yet. You can still use Browser Webmail.",
   "识别方向": "Mail to scan",
   "收件": "Received",
   "发件": "Sent",
-  "至少 5 条投递记录才生成建议；相关性不会表述为因果，所有调整仅为 Proposal。":
-    "Suggestions need at least 5 applications. Correlation is never presented as causation, and every adjustment is only a Proposal.",
+  "至少有 5 条投递记录才会给出建议；建议由你确认后才会生效。":
+    "Suggestions need at least 5 applications. They apply only after you confirm them.",
   "风险只标记“需复核”，不会断言诈骗；截止提醒写入 App 前必须确认。":
     "Risks are only flagged as “Needs review”, never asserted as fraud. Deadline reminders must be confirmed before they are written to the App.",
-  "固定规则：不申请发送权限；Application 和面试日程始终逐条确认。":
-    "Fixed rule: send permission is never requested; Applications and interview schedules are always confirmed one by one.",
   "固定规则：匹配分低于 80 不入选；每个岗位提交前单独确认。":
     "Fixed rule: jobs scoring below 80 are not shortlisted; each application is confirmed before it is submitted.",
-  "只填写跟进邮件，最终发送由你点击。": "Only drafts the follow-up email; you click send yourself.",
-  "简报必须引用当前 JD、Resume 或经历，不写入业务事实。":
-    "Briefs must cite the current JD, Resume, or experiences, and never write records.",
+  "到时间后，Agent 会把跟进邮件写在任务结果里；由你复制、修改并发送。":
+    "When it is time, the Agent writes the follow-up email into the task results. You copy, change and send it.",
+  "简报会注明引用了哪份岗位、简历或经历，不会修改它们。":
+    "The brief names the job, resume or experience it cites and does not change them.",
   "只基于投递数据提出建议，不自动改写资产。":
     "Suggests changes from application data only and never rewrites assets automatically.",
   "保留邮件原文证据，提醒写入前逐条确认。":
     "Keeps the original email as evidence; each reminder is confirmed before it is saved.",
-  "识别邮件后生成确认项，不直接改写投递事实。":
-    "Detected emails become items to confirm; application records are never rewritten directly.",
   "安排投递跟进": "Schedule application follow-up",
   "联动 App 日程": "Link to App schedule",
   "用此简历自动找岗": "Auto job search with this resume",
@@ -74,6 +70,7 @@ export const loopMessages: Record<string, string> = {
   "使用简历": "Resume used",
   "岗位来源": "Job sources",
   "邮件方向": "Mail scanned",
+  "不打开任何网站": "Opens no website", "跟进邮件草稿，由你发送": "Follow-up email draft, for you to send",
   "仅已连接邮箱": "Connected mailboxes only",
   "可执行范围": "Allowed scope",
   "运行条件": "Runs",
@@ -83,21 +80,21 @@ export const loopMessages: Record<string, string> = {
     "Read the selected resume, find jobs, save JDs, fill in pages, and confirm each submission",
   "读取和分类邮件、读取投递候选、逐条确认投递状态与面试日程":
     "Read and classify emails, read application candidates, and confirm each status and interview schedule",
-  "读取当前投递并填写跟进草稿，发送仍由你完成":
-    "Read the current application and fill in a follow-up draft; you still send it yourself",
-  "读取当前 JD、Resume 与经历，生成有来源的面试简报":
-    "Read the current JD, Resume, and experiences to produce a sourced interview brief",
-  "聚合投递状态并生成策略 Proposal，不改写业务资产":
-    "Aggregate application statuses into a strategy Proposal without rewriting assets",
+  "读取当前投递并写好跟进邮件，由你复制和发送":
+    "Read this application and write the follow-up email; you copy and send it",
+  "读取这次投递的岗位、简历和经历，生成有来源的面试简报":
+    "Read the job, resume and experiences of this application and write an interview brief with sources",
+  "汇总投递状态并提出策略建议，不改动你的数据":
+    "Summarize your applications and suggest a strategy. Your data is not changed.",
   "读取求职邮件并标记截止或风险，提醒写入前逐条确认":
     "Read job-search emails and flag deadlines or risks; each reminder is confirmed before it is saved",
-  "仅执行授权中的本地动作": "Only local actions within the grant",
-  "每个岗位提交前都会再次询问，不会批量静默提交。":
-    "You are asked again before each application is submitted; nothing is submitted silently in bulk.",
-  "邮件只用于识别求职事件，Application 与面试日程仍逐条确认。":
-    "Emails are used only to detect job-search events; Applications and interview schedules are still confirmed one by one.",
-  "Agent 不发送邮件；草稿会停在网页中等待你检查和点击。":
-    "The Agent never sends email; the draft waits on the page for you to review and send.",
+  "仅执行授权中的本地动作": "Only the local actions you allowed",
+  "填写申请页面前会先征得你同意，每个岗位提交前再单独确认。":
+    "It asks you before filling in an application page, and confirms each application again before it is submitted.",
+  "邮件只用于识别求职进展，投递和面试日程仍由你逐条确认。":
+    "Emails are only used to find job search updates. You still confirm every application and interview.",
+  "Agent 不发送邮件，也不打开你的邮箱；邮件文字会放在任务结果里。":
+    "The Agent sends no mail and does not open your mailbox. The text is placed in the task results.",
   "无来源内容不会进入简报，也不会因此写入新的业务事实。":
     "Unsourced content never enters the brief, and no new records are written from it.",
   "样本不足时不生成结论，相关性不会冒充因果关系。":
@@ -105,40 +102,31 @@ export const loopMessages: Record<string, string> = {
   "风险只显示为需复核，截止提醒不会静默写入 App。":
     "Risks are shown only as needing review; deadline reminders are never silently written to the App.",
   "范围外动作将被阻止。": "Actions outside the scope will be blocked.",
-  "Loop 产物": "Loop outputs",
+  "任务结果": "Results",
   "截止时间": "Deadline",
-  "自动找岗 Loop": "Auto job search Loop",
-  "邮件日程 Loop": "Mail schedule Loop",
-  "投递跟进 Loop": "Application follow-up Loop",
-  "面试简报 Loop": "Interview brief Loop",
-  "策略复盘 Loop": "Strategy review Loop",
-  "风险截止 Loop": "Risk & deadline Loop",
+  "邮件日程": "Mail schedule",
+  "投递跟进": "Application follow-up",
+  "面试简报": "Interview brief",
+  "策略复盘": "Strategy review",
+  "风险与截止": "Risks & deadlines",
   "每个岗位提交前单独确认": "Each application is confirmed before submission",
   "业务日程写入前逐条确认": "Each schedule entry is confirmed before it is saved",
   "邮件发送始终由你完成": "You always send emails yourself",
   "结论必须保留来源": "Conclusions must keep their sources",
-  "策略变更仅生成 Proposal": "Strategy changes only create Proposals",
+  "策略调整只提建议，由你确认": "Strategy changes are only suggested. You confirm them.",
   "提醒写入前逐条确认": "Each reminder is confirmed before it is saved",
   "范围外动作会被阻止": "Out-of-scope actions are blocked",
-  "AI Native 自动化": "AI Native automation",
-  "让 Agent 定期复盘投递策略，或监控求职邮件中的截止日期与风险。建议和提醒均保留确认边界。":
-    "Let the Agent periodically review your application strategy or watch job-search emails for deadlines and risks. Suggestions and reminders always need your confirmation.",
-  "策略复盘": "Strategy review",
+  "自动化任务": "Automated tasks",
+  "建议和提醒都要你确认后才会生效。任务只在 App 打开时运行。":
+    "Suggestions and reminders take effect only after you confirm them. Tasks run only while the app is open.",
   "风险与截止监控": "Risk & deadline watch",
-  "Browser Agent / 可选邮箱直连": "Browser Agent / Optional direct mail connection",
-  "默认可通过已授权的浏览器 Webmail 识别邮件；这里的 API 直连仅用于更稳定的增量同步。只申请读取权限，不申请发送权限。App 关闭后不会同步。":
-    "By default, emails are detected through authorized browser Webmail. The direct API connection here only makes incremental sync more reliable. It requests read access only, never send access, and does not sync while the App is closed.",
-  "Gmail 使用 gmail.readonly；Outlook 使用 Mail.Read。发送权限始终为关闭。":
-    "Gmail uses gmail.readonly; Outlook uses Mail.Read. Send permission is always off.",
   "再次确认断开": "Confirm disconnect",
   "断开": "Disconnect",
-  "连接 {provider}": "Connect {provider}",
-  "{provider} 尚未配置": "{provider} not configured",
   "岗位源未命名": "Unnamed job source",
-  "{count} 个直连邮箱": "{count} direct mail connections",
-  "每 {minutes} 分钟": "Every {minutes} minutes",
-  "每 {hours} 小时检查 · 当前投递": "Checks every {hours} hours · Current application",
-  "提前 {minutes} 分钟 · 当前面试": "{minutes} minutes ahead · Current interview",
-  "每 {days} 天复盘 · 全部投递": "Reviews every {days} days · All applications",
-  "收件监控 · 每 {minutes} 分钟": "Inbox watch · Every {minutes} minutes",
+  "{count} 个直连邮箱": "{count} direct mail {count|connection|connections}",
+  "每 {minutes} 分钟": "Every {minutes} {minutes|minute|minutes}",
+  "每 {hours} 小时检查 · 当前投递": "Checks every {hours} {hours|hour|hours} · Current application",
+  "提前 {minutes} 分钟 · 当前面试": "{minutes} {minutes|minute|minutes} ahead · Current interview",
+  "每 {days} 天复盘 · 全部投递": "Reviews every {days} {days|day|days} · All applications",
+  "收件监控 · 每 {minutes} 分钟": "Inbox watch · Every {minutes} {minutes|minute|minutes}",
 };

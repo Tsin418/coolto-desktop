@@ -283,7 +283,7 @@ test("scheduler waits for a formal Loop autoStartAfter", async () => {
   const autoStartAfter = new Date(now + 30_000).toISOString();
   const proposal = proposals.prepare(followUpLoopTemplate({
     conversationId: "conversation", goal: "Follow up", applicationId: "app-1",
-    allowedDomains: ["mail.example"], checkIntervalHours: 24, autoStartAfter,
+    checkIntervalHours: 24, autoStartAfter,
     expiresAt: new Date(now + 60_000).toISOString(),
   }));
   const taskId = await proposals.execute(proposal.id);

@@ -212,7 +212,7 @@
 
 .settings-clear-success {
   margin: 0;
-  color: #4c875e;
+  color: var(--success);
   font-size: 12.5px;
 }
 
@@ -232,15 +232,11 @@
     border-right: none;
     border-bottom: 1px solid var(--border);
     padding: 8px 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
   }
 
   .settings-dialog-nav ul {
     flex-direction: row;
-    flex-wrap: nowrap;
-    width: max-content;
-    min-width: 100%;
+    flex-wrap: wrap;
   }
 
   .settings-dialog-nav-item {

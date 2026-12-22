@@ -53,7 +53,11 @@ test("leftover PRD surfaces expose disclosure, JD analyze, URL paste, and interv
   assert.match(empty, /粘贴岗位网页链接/u);
   assert.match(empty, /准备面试问题/u);
   assert.match(detail, /prepareInterview/u);
-  assert.match(detail, /准备面试简报/u);
+  // The two buttons moved into a part of the detail panel.
+  assert.match(detail, /<ApplicationAssetLinks\b/u);
+  assert.match(await readFile(new URL(
+    "../src/desktop/renderer/src/components/ApplicationAssetLinks.vue", import.meta.url,
+  ), "utf8"), /准备面试简报/u);
   assert.match(ipc, /isQuitting/u);
   assert.match(registry, /createFetchPublicHttpsTextTool/u);
 });

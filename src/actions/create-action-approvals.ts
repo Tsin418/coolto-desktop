@@ -5,6 +5,9 @@ import { ActionExecutorRegistry } from "../approvals/executor-registry.js";
 import type { BrowserPageOperator } from "../browser/types.js";
 import { createBrowserWriteAccessExecutor } from "../browser/browser-write-access-executor.js";
 import { BROWSER_WRITE_ACCESS_ACTION_TYPE } from "../browser/write-access-approval.js";
+import { BROWSER_RESUME_UPLOAD_ACTION, type ChosenResumeSources } from
+  "../browser/resume-upload-approval.js";
+import { createResumeUploadExecutor } from "../browser/resume-upload-executor.js";
 import {
   EXPERIENCE_IMPORT_ACTION_TYPE,
 } from "../import/approval-draft.js";
@@ -46,6 +49,7 @@ import type {
 import type { AgentTaskProposalService } from "../desktop/main/agent-task/agent-task-proposal-service.js";
 import { AGENT_TASK_PROVISION_ACTION } from "../desktop/main/agent-task/agent-task-approval.js";
 import { createAgentTaskApprovalExecutor } from "../desktop/main/agent-task/agent-task-approval-executor.js";
+import { registerApplicationRecordApproval, type ApplicationRecordExecutor } from "../tracker/application-record-approval.js";
 import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
 import { ANSWER_VAULT_UPSERT_ACTION } from "../agent-task/answer-vault-approval.js";
 import { createAnswerVaultApprovalExecutor } from "../agent-task/answer-vault-approval-executor.js";
@@ -54,7 +58,12 @@ import { INBOX_APPLICATION_UPDATE_ACTION } from "../inbox-signals/inbox-action-a
 import { createInboxApplicationApprovalExecutor } from "../inbox-signals/inbox-action-approval-executor.js";
 import type { InboxSignalInterviewService } from "../desktop/main/agent-task/inbox-signal-interview-service.js";
 import { INBOX_INTERVIEW_UPDATE_ACTION } from "../inbox-signals/inbox-action-approval.js";
-import { createInboxInterviewApprovalExecutor } from "../inbox-signals/inbox-action-approval-executor.js";
+import {
+  createInboxInterviewApprovalExecutor, createMailUpdateApprovalExecutor,
+} from "../inbox-signals/inbox-action-approval-executor.js";
+import { MAIL_TRACKER_UPDATE_ACTION } from "../inbox-signals/mail-update-approval.js";
+import type { MailTrackerUpdateService } from
+  "../desktop/main/mail-connections/mail-tracker-update-service.js";
 import {
   createResumeStrategyChoiceExecutor,
   RESUME_STRATEGY_CHOICE_ACTION,
@@ -84,6 +93,7 @@ export interface ActionApprovalDependencies {
   resumePublications?: ResumePublicationGateway;
   resumePdfExports?: ResumePdfExportGateway;
   browserPageOperator?: BrowserPageOperator;
+  chosenResumes?: ChosenResumeSources;
   resumeWorkspaceStore?: ResumeWorkspaceStore;
   resumeCompiler?: ResumeCompiler;
   resumeExperienceSyncProposals?: ResumeExperienceSyncProposalPort;
@@ -92,6 +102,8 @@ export interface ActionApprovalDependencies {
   answerVault?: AnswerVaultStore;
   inboxApplicationProposals?: InboxSignalApplicationService;
   inboxInterviewProposals?: InboxSignalInterviewService;
+  mailTrackerUpdates?: MailTrackerUpdateService;
+  applicationProposals?: ApplicationRecordExecutor;
   applicationSubmissions?: ApplicationSubmissionService;
   aiNativeLoops?: AiNativeLoopService;
 }
@@ -147,6 +159,10 @@ export function createActionApprovalManager(
       BROWSER_WRITE_ACCESS_ACTION_TYPE,
       createBrowserWriteAccessExecutor(deps.browserPageOperator),
     );
+    executors.register(
+      BROWSER_RESUME_UPLOAD_ACTION,
+      createResumeUploadExecutor(deps.browserPageOperator, deps.chosenResumes ?? {}),
+    );
   }
   if (deps.resumeWorkspaceStore && deps.resumeCompiler) {
     executors.register(
@@ -195,6 +211,13 @@ export function createActionApprovalManager(
       createInboxInterviewApprovalExecutor(deps.inboxInterviewProposals),
     );
   }
+  if (deps.mailTrackerUpdates) {
+    executors.register(
+      MAIL_TRACKER_UPDATE_ACTION,
+      createMailUpdateApprovalExecutor(deps.mailTrackerUpdates),
+    );
+  }
+  registerApplicationRecordApproval(executors, deps.applicationProposals);
   if (deps.applicationSubmissions) {
     executors.register(
       SUBMISSION_CONFIRM_ACTION,

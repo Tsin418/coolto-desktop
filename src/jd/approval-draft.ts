@@ -8,6 +8,13 @@ const SOURCE_LABELS = {
   imported: "文件导入",
 } as const;
 
+/** The label says why, so the value holds nothing but the user's own words. */
+const DUPLICATE_LABELS = {
+  same_text: "已有正文相同的岗位",
+  same_url: "已有链接相同的岗位",
+  same_title_company: "已有同公司同名的岗位",
+} as const;
+
 export const JD_SAVE_ACTION_TYPE = "jd.save";
 export const JD_SAVE_APPROVAL_SCOPE = "jd.save";
 
@@ -20,13 +27,20 @@ export function createJdSaveApprovalDraft(
     risk: "write",
     title: "保存岗位描述",
     description:
-      "接受后会保存到本机 JD 库（开源版不连接 Coolto 云）。",
+      "接受后保存到这台电脑上的求职仓库。",
     preview: {
       summary: [
         { label: "岗位", value: proposal.title },
         ...(proposal.company
           ? [{ label: "公司", value: proposal.company }]
           : []),
+        ...(proposal.location
+          ? [{ label: "地点", value: proposal.location }]
+          : []),
+        ...(proposal.duplicate ? [{
+          label: DUPLICATE_LABELS[proposal.duplicate.reason],
+          value: [proposal.duplicate.title, proposal.duplicate.company].filter(Boolean).join(" · "),
+        }] : []),
         { label: "来源", value: sourceLabel(proposal) },
         ...(proposal.sourceUrl
           ? [{ label: "来源 URL", value: proposal.sourceUrl }]
@@ -69,6 +83,7 @@ export function createJdSaveApprovalPayload(
     sourceKind: proposal.sourceKind,
     sourceUrl: proposal.sourceUrl,
     requirements: structuredClone(proposal.requirements),
+    ...(proposal.location ? { location: proposal.location } : {}),
     idempotencyKey,
   };
 }

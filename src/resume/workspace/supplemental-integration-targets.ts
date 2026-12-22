@@ -1,3 +1,4 @@
+import { itemWorkUnits, type ItemWorkUnit } from "./item-work-units.js";
 import type { ResumeWorkspace } from "./types.js";
 
 export interface SupplementalIntegrationTarget {
@@ -13,6 +14,8 @@ export interface SupplementalIntegrationTarget {
     requirementIds: string[];
   }>;
   supplementalEvidence: Array<{ evidenceId: string; text: string }>;
+  /** All units of this item: every line must name the complete ones it is written from. */
+  availableWorkUnits: ItemWorkUnit[];
 }
 
 /** Each supplemented experience must contribute at least one formal bullet fact. */
@@ -57,6 +60,7 @@ export function supplementalIntegrationTargets(
         supplementalEvidence: supplemental.filter((entry) =>
           entry.experienceId === experienceId && !used.has(entry.evidenceId)
         ).map(({ evidenceId, text }) => ({ evidenceId, text })),
+        availableWorkUnits: itemWorkUnits(workspace, item.id),
       }];
     })
   );

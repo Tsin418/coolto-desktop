@@ -20,7 +20,7 @@
 
 .resume-drag-instruction svg {
   flex: 0 0 auto;
-  color: var(--accent-strong);
+  color: var(--text);
 }
 
 .resume-history-heading {

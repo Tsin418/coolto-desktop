@@ -1,28 +1,18 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
-import type { BrowserPageOperator } from "../browser/types.js";
 import type { DeliveryResumeFile, DeliveryResumeFileStore } from
   "../delivery-resume-files/types.js";
 import type { SelectedFileRegistry } from
   "../files/selected-file-registry.js";
-import {
-  preflightWriteAccess,
-  runWriteOperation,
-} from "./browser/write-tool-helpers.js";
 
 const noParameters = Type.Object({});
 const selectParameters = Type.Object({
   fileId: Type.String({ minLength: 1, maxLength: 100 }),
 });
-const uploadParameters = Type.Object({
-  fileId: Type.String({ minLength: 1, maxLength: 100 }),
-  fillId: Type.String({ minLength: 1, maxLength: 200 }),
-});
 
 export function createDeliveryResumeFileTools(
   files: DeliveryResumeFileStore,
-  browser?: BrowserPageOperator,
   selectedFiles?: SelectedFileRegistry,
 ): AgentTool[] {
   const tools: AgentTool[] = [
@@ -67,7 +57,6 @@ export function createDeliveryResumeFileTools(
     },
   ];
   if (selectedFiles) tools.push(saveSelectedFileTool(files, selectedFiles));
-  if (browser) tools.push(browserUploadTool(files, browser));
   return tools;
 }
 
@@ -105,40 +94,4 @@ function saveSelectedFileTool(
 
 function slotLabel(file: DeliveryResumeFile): string {
   return file.slot ? `原始简历 ${file.slot}` : "历史原始简历";
-}
-
-function browserUploadTool(
-  files: DeliveryResumeFileStore,
-  browser: BrowserPageOperator,
-): AgentTool<typeof uploadParameters> {
-  return {
-    name: "browser_upload_delivery_resume",
-    label: "上传用户原始简历",
-    description:
-      "把已选择的用户原始简历原样挂载到当前网页的原生文件输入框。fileId 必须来自" +
-      " list_delivery_resume_files；不向模型或 Renderer 暴露本地路径。需已授予浏览器写权限。",
-    parameters: uploadParameters,
-    executionMode: "sequential",
-    execute: async (_id, input) => {
-      // stage() writes a decrypted copy, so a denied call must fail before it.
-      preflightWriteAccess(browser);
-      const file = await files.get(input.fileId);
-      const path = await files.stage(input.fileId);
-      return runWriteOperation(
-        browser,
-        () => browser.uploadFile(input.fillId, [path]),
-        (outcome) => ({
-          content: [{ type: "text", text: outcome.cancelled
-            ? "未挂载用户原始简历。"
-            : `已原样挂载《${file.title}》；发送或提交仍遵循当前人工确认规则。` }],
-          details: {
-            fileId: file.id,
-            filename: file.originalFilename,
-            sha256: file.sha256,
-            uploaded: !outcome.cancelled,
-          },
-        }),
-      );
-    },
-  };
 }

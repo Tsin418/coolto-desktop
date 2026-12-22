@@ -30,7 +30,7 @@ defineProps<{
         <span>
           {{ context === 'resume'
             ? (application.jdTitleSnapshot ?? $t('未关联 JD'))
-          : (application.resumeTitleSnapshot ?? $t('未关联 Resume')) }}
+          : (application.resumeTitleSnapshot ?? $t('未关联简历')) }}
         </span>
         <span
           v-if="application.syncStatus !== 'clean'"

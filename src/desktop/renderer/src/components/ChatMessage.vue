@@ -1,21 +1,28 @@
 <script setup lang="ts">
-import { Check, Copy, FileText } from "@lucide/vue";
+import { Check, Copy, FileText, Pencil } from "@lucide/vue";
 import { computed, ref } from "vue";
 import type { ChatMessage } from "@desktop/types";
 
+import { translateSentences } from "../i18n/host-sentences";
+import { localeCode } from "../i18n/locale";
 import MarkdownContent from "./MarkdownContent.vue";
 
 const props = defineProps<{
   message: ChatMessage;
+  /** Offers to put the message back into the message box. */
+  editable?: boolean;
 }>();
+defineEmits<{ edit: [] }>();
 
+/** What the host itself said is stored in Chinese; answers of the model stay as they are. */
+const answer = computed(() => translateSentences(props.message.content));
 const copied = ref(false);
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
 const isFresh = Date.now() - Date.parse(props.message.createdAt) < 2000;
 
 const completedTime = computed(() => {
   if (!props.message.completedAt) return "";
-  return new Date(props.message.completedAt).toLocaleTimeString([], {
+  return new Date(props.message.completedAt).toLocaleTimeString(localeCode(), {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -23,7 +30,7 @@ const completedTime = computed(() => {
 
 async function copyContent(): Promise<void> {
   try {
-    await navigator.clipboard.writeText(props.message.content);
+    await navigator.clipboard.writeText(answer.value);
   } catch {
     return;
   }
@@ -59,9 +66,19 @@ async function copyContent(): Promise<void> {
         </div>
       </div>
       <div class="user-bubble">{{ message.content }}</div>
+      <button
+        v-if="editable"
+        type="button"
+        class="copy-button"
+        :title="$t('编辑后重发')"
+        :aria-label="$t('编辑后重发')"
+        @click="$emit('edit')"
+      >
+        <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+      </button>
     </div>
     <template v-else>
-      <MarkdownContent :content="message.content" />
+      <MarkdownContent :content="answer" />
       <div v-if="message.completedAt" class="message-meta">
         <button
           type="button"

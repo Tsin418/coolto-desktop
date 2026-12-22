@@ -5,6 +5,7 @@ import type {
   ExperienceUpdateInput,
 } from "../../../api/types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
+import { joinMaterialMarkers, splitMaterialMarkers } from "../../../experience/material-content.js";
 import { normalizeResumeSection } from "../../../resume/contracts/section-contract.js";
 
 export interface ExperienceMutation {
@@ -19,7 +20,7 @@ export function buildExperienceUpdate(
   revisionId: string,
   now: string,
 ): ExperienceMutation {
-  const content = changes.content ?? current.currentRevision?.content ?? "";
+  const content = contentAfter(changes, current.currentRevision?.content ?? "");
   const next = {
     category: changes.category ?? current.category,
     title: changes.title ?? current.title,
@@ -115,4 +116,11 @@ function revisionNumber(value: unknown): number {
 
 function hash(content: string): string {
   return createHash("sha256").update(content).digest("hex");
+}
+
+/** The assistant reads the text without the app's marker lines; its rewrite must not drop them. */
+function contentAfter(changes: ExperienceUpdateInput, before: string): string {
+  if (changes.content === undefined) return before;
+  if (changes.revisionSource !== "app_generated") return changes.content;
+  return joinMaterialMarkers(splitMaterialMarkers(changes.content).text, splitMaterialMarkers(before).markers);
 }

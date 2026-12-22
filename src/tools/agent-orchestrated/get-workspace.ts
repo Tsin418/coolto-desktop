@@ -8,14 +8,19 @@ import {
   buildAgentWorkspaceView,
 } from "../../resume/workspace/agent-workspace-view.js";
 import { ResumeWorkspaceError } from "../../resume/workspace/errors.js";
+import { usableBelowStandard } from "../../resume/workspace/below-standard-delivery.js";
+import { USER_EDIT_HINT, type UserDraftEdit } from "../../resume/workspace/user-directed-edit.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 
 const parameters = Type.Object({});
 
 export function createGetResumeWorkspaceTool(
   store: ResumeWorkspaceStore,
+  currentUserMessageTimestamp: () => number | undefined = () => undefined,
+  draftEdit?: UserDraftEdit,
 ): AgentTool<typeof parameters> {
-  let lastReturnedProgressKey: string | undefined;
+  // Results of earlier messages are cut from the context, so every message may read the text once.
+  let lastReturnedKey: string | undefined;
   return {
     name: "get_resume_workspace",
     label: "读取简历工作区",
@@ -31,8 +36,9 @@ export function createGetResumeWorkspaceTool(
         );
       }
       const progressKey = resumeContentProgressKey(workspace);
-      const repeated = progressKey === lastReturnedProgressKey;
-      lastReturnedProgressKey = progressKey;
+      const returnedKey = `${currentUserMessageTimestamp() ?? ""}:${progressKey}`;
+      const repeated = returnedKey === lastReturnedKey;
+      lastReturnedKey = returnedKey;
       const receipt = buildAgentWorkspaceReceipt(workspace) as {
         nextAction: object;
       } & Record<string, unknown>;
@@ -40,6 +46,7 @@ export function createGetResumeWorkspaceTool(
         workspace.revision,
         receipt.nextAction,
         repeated,
+        Boolean(draftEdit?.requested()) && usableBelowStandard(workspace),
       );
       const payload = repeated
         ? { ...receipt, recovery: directive }
@@ -68,6 +75,7 @@ function recoveryDirective(
   revision: number,
   nextAction: object,
   repeated: boolean,
+  editable: boolean,
 ) {
   const mode = actionMode(nextAction);
   return {
@@ -75,7 +83,8 @@ function recoveryDirective(
     repeated,
     instruction: mode === "stop"
       ? "恢复已完成；当前 nextAction.mode=stop，立即停止工具循环"
-      : `恢复已完成；禁止再次调用 get_resume_workspace。立即使用 expectedRevision=${revision} 严格执行 nextAction.mode=${mode}`,
+      : `恢复已完成；禁止再次调用 get_resume_workspace。立即使用 expectedRevision=${revision} 严格执行 nextAction.mode=${mode}` +
+        (editable ? `。${USER_EDIT_HINT}` : ""),
   };
 }
 

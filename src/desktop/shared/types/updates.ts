@@ -1,6 +1,17 @@
-export type UpdateTrigger = "manual" | "silent";
-
 export type UpdateErrorStage = "check" | "install";
+
+/** Why there is nothing to install, when the app can say so plainly. */
+export type UpdateProblem =
+  /** GitHub could not be reached. */
+  | "offline"
+  /** A newer release exists, but without an installer for this system. */
+  | "no-installer"
+  /** This build cannot update itself: run from source or packaged for local use. */
+  | "unsupported"
+  /** The download did not match the checksum of the release and was deleted. */
+  | "checksum"
+  /** The last installation was cut off; the previous version was put back. */
+  | "interrupted";
 
 export type AppUpdatePhase =
   | "idle"
@@ -22,13 +33,23 @@ export interface AppUpdateState {
   message: string | null;
   /** Whether the error happened while checking or while installing. */
   errorStage: UpdateErrorStage | null;
+  /** Set in the error phase when the cause is a known one. */
+  problem: UpdateProblem | null;
 }
 
 export type UpdateStateEvent =
   | { type: "checking" }
   | { type: "not-available" }
   | { type: "available"; version: string }
+  | { type: "download-started" }
   | { type: "download-progress"; percent: number }
   | { type: "downloaded"; version: string }
   | { type: "installing" }
-  | { type: "error"; message: string; stage: UpdateErrorStage };
+  | {
+      type: "error";
+      message: string;
+      stage: UpdateErrorStage;
+      problem?: UpdateProblem;
+      /** The release the problem is about, when it is known. */
+      version?: string;
+    };

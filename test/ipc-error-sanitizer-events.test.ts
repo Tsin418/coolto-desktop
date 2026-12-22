@@ -104,7 +104,7 @@ test("an updater error state pushed to the renderer carries no absolute path", a
   driver.checkFailure = nodeSystemError("EPERM", "operation not permitted", "open",
     "C:\\Users\\alice\\AppData\\Local\\coolto-updater\\pending\\Coolto-Setup-1.2.0.exe");
   const win = updateService(driver, "win32");
-  await win.service.checkForUpdates("manual");
+  await win.service.checkForUpdates();
   assert.equal(win.service.getState().message, "EPERM: operation not permitted, open 'Coolto-Setup-1.2.0.exe'");
   for (const state of [...mac.pushed, ...win.pushed]) assert.doesNotMatch(String(state.message), ABSOLUTE_PATH);
 });

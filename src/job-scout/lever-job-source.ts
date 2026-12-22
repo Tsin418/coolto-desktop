@@ -30,10 +30,10 @@ export async function fetchLeverJobs(
   signal?: AbortSignal,
 ): Promise<JobSourceResult> {
   const key = assertSourceKey(site, "Lever site");
-  const value = await readJson(await fetcher(
+  const value = await readJson(fetcher(
     `https://api.lever.co/v0/postings/${encodeURIComponent(key)}?mode=json`,
     { headers: { Accept: "application/json" }, ...(signal ? { signal } : {}) },
-  ), "Lever Postings API");
+  ), "Lever");
   if (!Array.isArray(value)) throw new Error("Lever postings 响应格式无效");
   return {
     company: company.trim() || key,

@@ -112,7 +112,7 @@ export class BrowserLeadStore {
         throw new Error("Lead score 必须为 0–100");
       }
       if (input.shortlisted && input.score < 80) {
-        throw new Error("低于 80% 的岗位不能进入 Shortlist");
+        throw new Error("低于 80% 的岗位不能入选");
       }
       if (!input.rationale.trim()) throw new Error("Lead evaluation 必须包含理由");
       const evaluation: BrowserLeadEvaluationV1 = {

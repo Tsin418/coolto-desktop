@@ -36,6 +36,8 @@ export function interviewCalendarEvent(input: {
   interview: CalendarInterview;
   deepLink: string;
   reminders?: CalendarReminder[];
+  /** The language of the title the user will read in the calendar. */
+  language?: "zh-CN" | "en-US";
 }): CalendarEventDraft {
   const { application, interview } = input;
   if (application.id !== interview.applicationId) {
@@ -57,7 +59,9 @@ export function interviewCalendarEvent(input: {
   const place = eventPlace(interview.locationOrLink);
   return {
     sourceId: `coolto:interview:${interview.id}`,
-    title: `${application.companyName} · ${application.roleName} · 第 ${interview.roundNumber} 轮${typeLabel(interview.interviewType)}`,
+    title: `${application.companyName} · ${application.roleName} · ` + (input.language === "en-US"
+      ? `Round ${interview.roundNumber} ${ENGLISH_TYPES[interview.interviewType]}`
+      : `第 ${interview.roundNumber} 轮${typeLabel(interview.interviewType)}`),
     startAt: start.toISOString(),
     endAt: end.toISOString(),
     timezone,
@@ -111,6 +115,11 @@ function alarmOffsets(
     return [Math.round((remindAt - start.getTime()) / 60_000)];
   }))].sort((a, b) => a - b);
 }
+
+const ENGLISH_TYPES: Record<CalendarInterview["interviewType"], string> = {
+  phone: "phone interview", video: "video interview", onsite: "on-site interview",
+  hr: "HR interview", technical: "technical interview", case: "case interview", other: "interview",
+};
 
 function typeLabel(type: CalendarInterview["interviewType"]): string {
   return ({

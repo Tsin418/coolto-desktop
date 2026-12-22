@@ -13,6 +13,8 @@ export function registerSfc(real: string[]): void {
 }
 
 export async function loadComponent(name: string): Promise<any> {
+  // desktop-api.ts reads the host bridge when it is first imported.
+  (globalThis as any).window ??= { coolto: {} };
   const url = pathToFileURL(
     `${process.cwd()}/src/desktop/renderer/src/components/${name}.vue`,
   ).href;
@@ -71,6 +73,9 @@ export class FakeNode {
   public byTag(tag: string): FakeNode[] { return this.find((node) => node.tag === tag); }
   public focused = 0;
   public focus(): void { this.focused += 1; }
+  public scrolled = 0;
+  public scrollIntoView(): void { this.scrolled += 1; }
+  public contains(other: unknown): boolean { return this.find((node) => node === other).length > 0; }
   public get textContent(): string { return this.text; }
   /** A comma list of `tag`, `.class` and `[attribute="value"]`, in document order. */
   public querySelectorAll(selector: string): FakeNode[] {
@@ -136,6 +141,7 @@ export function mountSfc(component: any, props: Record<string, unknown> = {}) {
 /** Stands in for the browser's key events and document queries over `root`. */
 export function fakePage(root: () => FakeNode) {
   const listeners = new Set<(event: any) => void>();
+  const touches = new Set<() => void>();
   (globalThis as any).document = {
     querySelectorAll: (selector: string) => root().querySelectorAll(selector),
   };
@@ -144,11 +150,15 @@ export function fakePage(root: () => FakeNode) {
     window: {
       addEventListener: (name: string, listener: (event: any) => void) => {
         if (name === "keydown") listeners.add(listener);
+        if (name === "pointerdown") touches.add(listener as () => void);
       },
       removeEventListener: (_name: string, listener: (event: any) => void) => {
         listeners.delete(listener);
+        touches.delete(listener as () => void);
       },
     },
+    /** The user clicks into the page, as before any typing or choosing. */
+    touch(): void { for (const listener of [...touches]) listener(); },
     /** Escape as a browser sends it; true when something used it. */
     async escape(over: Record<string, unknown> = {}): Promise<boolean> {
       const event = {

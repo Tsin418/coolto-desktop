@@ -1,0 +1,37 @@
+import type { ActionExecutor } from "../approvals/executor-registry.js";
+import { readResumeUploadPayload, type ChosenResumeSources } from "./resume-upload-approval.js";
+import type { BrowserPageOperator } from "./types.js";
+
+/** Runs only after the user accepted the card that named the file and the site. */
+export function createResumeUploadExecutor(
+  operator: BrowserPageOperator,
+  sources: ChosenResumeSources,
+): ActionExecutor {
+  return {
+    execute: async (context) => {
+      const payload = readResumeUploadPayload(context.payload);
+      const source = sources[payload.kind];
+      if (!source) throw new Error("找不到这份简历");
+      const current = await source.describe(payload.id);
+      if (current.hash !== payload.hash) {
+        throw new Error("这份简历在确认前已被修改，没有上传；请重新发起上传");
+      }
+      const path = await source.stage(payload.id, current);
+      // From here to the upload nothing yields before the page is checked and access is bound.
+      const target = operator.activeWriteTarget?.() ?? null;
+      if (target?.tabId !== payload.tabId || target.origin !== payload.origin) {
+        throw new Error(`当前网页已不是 ${payload.origin}，没有上传；请切回原页面后重新发起上传`);
+      }
+      // The write access may have run out while the card waited; this card names the page itself.
+      const opened = !operator.checkWriteAccess().ok && !operator.isReviewing();
+      if (opened) operator.grantWriteAccess(`上传《${payload.filename}》`);
+      const outcome = await operator.uploadFile(payload.fillId, [path]);
+      if (outcome.cancelled) throw new Error("没有上传这份简历");
+      return {
+        summary: `已把《${payload.filename}》放进「${payload.fieldLabel}」`,
+        details: { filename: payload.filename, fieldLabel: payload.fieldLabel, origin: payload.origin },
+      };
+    },
+    reject: () => undefined,
+  };
+}

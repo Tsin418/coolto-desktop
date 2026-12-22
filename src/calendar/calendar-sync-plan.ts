@@ -26,6 +26,7 @@ export function planInterviewCalendarSync(input: {
   authorization: CalendarAuthorizationStatus;
   link: CalendarLink | null;
   reminders?: Array<Pick<Reminder, "interviewRoundId" | "remindAt" | "status">>;
+  language?: "zh-CN" | "en-US";
 }): CalendarSyncPlan {
   const linkError = validateLink(input.link, input.application.id, input.interview.id);
   if (linkError) return linkError;
@@ -84,14 +85,14 @@ function existingMutation(
 function permissionBlock(status: CalendarAuthorizationStatus): CalendarSyncPlan {
   if (status === "denied") {
     return { kind: "blocked", reason: "permission_denied",
-      message: "系统日历权限已拒绝，Tracker 记录不受影响" };
+      message: "系统日历权限已拒绝，投递记录不受影响" };
   }
   if (status === "restricted") {
     return { kind: "blocked", reason: "permission_restricted",
-      message: "系统限制了日历权限，Tracker 记录不受影响" };
+      message: "系统限制了日历权限，投递记录不受影响" };
   }
   return { kind: "blocked", reason: "platform_unavailable",
-    message: "当前设备不支持 macOS Calendar 同步" };
+    message: "这台电脑不支持系统日历" };
 }
 
 function validateLink(

@@ -1,6 +1,7 @@
 import type { ShouldStopAfterTurnContext } from "@earendil-works/pi-agent-core";
 
 import { resumeAgentNextAction } from "../../resume/workspace/agent-next-action.js";
+import { closedForMessage } from "../../resume/workspace/fact-neutral-stall.js";
 import type { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
 import {
@@ -17,6 +18,7 @@ const USER_BOUNDARY_MODES = new Set([
 export function createResumeInteractionStop(
   store: ResumeWorkspaceStore,
   currentUserMessageText: () => string | undefined = () => undefined,
+  currentUserMessageTimestamp: () => number | undefined = () => undefined,
 ): (context: ShouldStopAfterTurnContext) => boolean {
   return (context) => {
     const workspace = store.latest();
@@ -25,13 +27,25 @@ export function createResumeInteractionStop(
     if (awaitingMaterialApproval(context.toolResults)) return true;
     const action = resumeAgentNextAction(workspace);
     if (action.mode === "stop_insufficient_material" &&
+      !closedForMessage(workspace, currentUserMessageTimestamp()) &&
       hasNoMoreResumeMaterialIntent(currentUserMessageText())) {
       return false;
     }
     if (action.mode === "request_more_material") {
-      return crossedResumeMaterialBoundary(context.toolResults);
+      return crossedResumeMaterialBoundary(context.toolResults) &&
+        !rereadToUseAnAnswer(context, workspace.materialRequest?.requestedAt, currentUserMessageTimestamp());
     }
     if (context.toolResults.length) return false;
     return USER_BOUNDARY_MODES.has(action.mode);
   };
+}
+
+/** The user has already answered this question; the model only looked the draft up again. */
+function rereadToUseAnAnswer(
+  context: ShouldStopAfterTurnContext,
+  requestedAt: string | undefined,
+  userTimestamp: number | undefined,
+): boolean {
+  return Boolean(requestedAt && userTimestamp && Date.parse(requestedAt) <= userTimestamp) &&
+    context.toolResults.every((result) => result.toolName === "get_resume_workspace");
 }

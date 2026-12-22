@@ -2,16 +2,19 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { safeStorage } from "electron";
 
 import type {
+  ApprovalResultArtifact,
   ChatMessage,
   ConversationDetail,
   ConversationRunTerminal,
   ConversationSummary,
+  JdArtifactData,
   MessageAttachment,
 } from "../shared/types.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import type { ExperienceImportResultArtifact } from "../../import/result-artifact.js";
 import type { MatchReportEntry } from "../../match/report-store.js";
 import { artifactAnchorId, savedAnchorId } from "./conversation-artifact-anchor.js";
+import { approvalResultAnchorId } from "./conversation-artifact-approval-result.js";
 import { matchReportArtifact } from "./conversation-artifact-match-report.js";
 import { conversationTranscript } from "./conversation-history.js";
 import {
@@ -42,6 +45,10 @@ export interface StoredConversation {
   resumeArtifactAddedAt?: Record<string, string>;
   experienceImportArtifacts?: ExperienceImportResultArtifact[];
   matchReports?: MatchReportEntry[];
+  /** Cards of the jobs saved from this conversation. */
+  jdArtifacts?: JdArtifactData[];
+  /** What became of the cards the user accepted. */
+  approvalResults?: ApprovalResultArtifact[];
   messageAttachments?: StoredMessageAttachment[];
   /** assistant 消息完成时间：key = 消息 timestamp，value = 结束时间 ISO。 */
   assistantTimings?: Record<string, string>;
@@ -87,6 +94,10 @@ export function conversationDetail(
       withAnchor(artifact, artifactAnchorId(messages, artifact.createdAt))),
     matchReports: (record.matchReports ?? []).map((entry) =>
       withAnchor(matchReportArtifact(entry), artifactAnchorId(messages, entry.report.meta.generatedAt))),
+    jdArtifacts: (record.jdArtifacts ?? []).map((artifact) =>
+      withAnchor(artifact, artifactAnchorId(messages, artifact.createdAt))),
+    approvalResults: (record.approvalResults ?? []).map((result) =>
+      withAnchor(result, approvalResultAnchorId(messages, result.createdAt))),
   };
 }
 
@@ -156,6 +167,8 @@ export function isStoredConversation(
     (candidate.experienceImportArtifacts === undefined ||
       Array.isArray(candidate.experienceImportArtifacts)) &&
     (candidate.matchReports === undefined || Array.isArray(candidate.matchReports)) &&
+    (candidate.jdArtifacts === undefined || Array.isArray(candidate.jdArtifacts)) &&
+    (candidate.approvalResults === undefined || Array.isArray(candidate.approvalResults)) &&
     (candidate.messageAttachments === undefined ||
       candidate.messageAttachments.every(isStoredMessageAttachment)) &&
     (candidate.assistantTimings === undefined ||

@@ -1,3 +1,4 @@
+import { resumeErrorMessage } from "./resume-error-message";
 import { ref, watch, type Ref } from "vue";
 
 import type { ResumeDraftDetail } from "@desktop/types";
@@ -79,7 +80,7 @@ export function useResumeLineSpacing(input: {
         await input.reloadDrafts();
       } catch (cause: unknown) {
         restorePersistedPercent();
-        input.error.value = errorMessage(cause);
+        input.error.value = resumeErrorMessage(cause);
         input.localSaveState.value = "error";
       } finally {
         saving.value = false;
@@ -104,8 +105,4 @@ export function useResumeLineSpacing(input: {
   }
 
   return { percent, maximumPercent, saving, preview, updateMaximum, commit, flush, clear };
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

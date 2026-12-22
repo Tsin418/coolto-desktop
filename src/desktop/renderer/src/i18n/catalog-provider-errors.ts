@@ -17,8 +17,8 @@ export const providerErrorMessages: Record<string, string> = {
     "The endpoint URL is not valid. Enter a full address starting with http:// or https://",
   "这个模型不支持工具调用，无法在 Coolto 中使用。请在「设置 → AI 接口」换一个支持工具调用的模型。":
     "This model does not support tool calling, so Coolto cannot use it. Choose one that does in Settings → AI provider.",
-  "这次对话超过了模型能处理的长度。请新建对话、减少材料，或换用上下文更长的模型。":
-    "This chat is longer than the model can handle. Start a new chat, use less material, or choose a model with a longer context.",
+  "这次对话超过了模型能处理的长度。请新建对话、减少材料，或换用上下文更长的模型；如果服务能处理更长的内容，请在「设置 → AI 接口」填写它的上下文长度。":
+    "This chat is longer than the model can handle. Start a new chat, use less material, or choose a model with a longer context. If the service can handle more, enter its context length in Settings → AI provider.",
   "模型服务不接受当前的回复长度上限。请用环境变量 LLM_MAX_TOKENS 设置一个更小的值，然后重启应用。":
     "The model service does not accept the current reply length limit. Set a smaller value in the LLM_MAX_TOKENS environment variable, then restart the app.",
   "模型服务不接受这次请求。请在「设置 → AI 接口」核对接口地址和模型名是否匹配。":

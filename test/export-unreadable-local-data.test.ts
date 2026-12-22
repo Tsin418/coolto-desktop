@@ -58,7 +58,7 @@ function exportWith(listEntities: () => unknown[]) {
   };
   const services = { current: () => undefined };
   return createPrivacyHostWiring(auth, inert(), services, inert()).ipc.exportService.export({
-    includeCloudAssets: false, includeConversations: false, includeDrafts: false, includeTasks: false,
+    includeCloudAssets: false, includeConversations: false, includeDrafts: false, includeTasks: false, includeFiles: false,
     passphrase: "export passphrase for a test",
   });
 }

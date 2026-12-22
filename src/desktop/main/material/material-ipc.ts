@@ -3,6 +3,7 @@ import type { IpcMain } from "electron";
 import type {
   MaterialImportViewInput,
   MaterialExportReceipt,
+  MaterialImportView,
   MaterialRelationCitationInput,
   MaterialRelationProposalView,
 } from "../../shared/types/material.js";
@@ -46,7 +47,7 @@ function resolveMaterialIpcDependencies(
 }
 
 export const MATERIAL_IPC_CHANNELS = [
-  "material:select", "material:list", "material:get", "material:import", "material:ocr",
+  "material:select", "material:capture-file", "material:list", "material:get", "material:import", "material:ocr",
   "material:ocr-confirm", "material:relation:prepare", "material:relation:approve",
   "material:relation:reject", "material:delete:preview", "material:delete:cancel",
   "material:delete:confirm", "material:export", "material:restore",
@@ -56,6 +57,11 @@ export function registerMaterialIpc(ipcMain: IpcMain, source: MaterialIpcDepende
   ipcMain.handle("material:select", async () => {
     const dependencies = await resolveMaterialIpcDependencies(source);
     return dependencies.files.registerPaths(await dependencies.selectPaths());
+  });
+  ipcMain.handle("material:capture-file", async (_event, inputPath: unknown) => {
+    if (typeof inputPath !== "string" || !inputPath.trim()) return [];
+    const dependencies = await resolveMaterialIpcDependencies(source);
+    return dependencies.files.registerPaths([inputPath]);
   });
   ipcMain.handle("material:list", async (_event, options?: unknown) => {
     const dependencies = await resolveMaterialIpcDependencies(source);
@@ -136,7 +142,7 @@ export async function listViews(views: Pick<DesktopMaterialViewService, "list" |
 
 // The library imports each picked file once and never retries its id (a failure means
 // picking again), so the picked bytes are released whether the import succeeds or not.
-async function importMaterial(dependencies: MaterialIpcDependencies, input: MaterialImportViewInput): Promise<MaterialView> {
+async function importMaterial(dependencies: MaterialIpcDependencies, input: MaterialImportViewInput): Promise<MaterialImportView> {
   try {
     const result = await dependencies.importer.import({ ...input, ownerId: dependencies.ownerId });
     const view = await dependencies.views.get(result.record.asset.identity.materialId);
@@ -144,7 +150,7 @@ async function importMaterial(dependencies: MaterialIpcDependencies, input: Mate
     if (result.record.lifecycleStatus === "queued") {
       void dependencies.ocr.process(result.record.asset.identity.materialId).catch(() => undefined);
     }
-    return view;
+    return { ...view, duplicate: result.duplicate };
   } finally {
     try { dependencies.files.remove(input?.fileId); } catch { /* never picked, or already released */ }
   }

@@ -15,7 +15,8 @@ import type {
   DesktopApprovalRequest,
 } from "@desktop/types";
 import { isImeComposing } from "../lib/ime-keyboard";
-import { approvalFieldValue } from "../app/approval-field-value";
+import { approvalFieldValue, approvalItemTitle } from "../app/approval-field-value";
+import { translateSentences } from "../i18n/host-sentences";
 import { approvalAcceptSelection } from "./approval-selection";
 
 const props = defineProps<{
@@ -87,7 +88,7 @@ function accept(): void {
         <ShieldCheck :size="18" :stroke-width="1.8" />
       </div>
       <div>
-        <h3 :id="titleId">{{ $t(request.title) }}</h3>
+        <h3 :id="titleId">{{ translateSentences(request.title) }}</h3>
         <p>{{ busy ? $t('正在执行，请稍候…') : $t('Agent 正在等待你的确认') }}</p>
       </div>
     </header>
@@ -120,24 +121,22 @@ function accept(): void {
       <h4>{{ $t('长期偏好变更') }}</h4>
       <dl class="approval-preference-diff">
         <div><dt>{{ $t('规则') }}</dt><dd>{{ approvalFieldValue({ label: '规则', value: request.preview.preference.key }) }}</dd></div>
-        <div><dt>{{ $t('当前值') }}</dt><dd><span>{{ request.preview.preference.currentValue }}</span> → {{ request.preview.preference.proposedValue }}</dd></div>
-        <div><dt>{{ $t('作用域') }}</dt><dd>{{ approvalFieldValue({ label: '作用域', value: request.preview.preference.scope }) }}</dd></div>
-        <div><dt>{{ $t('优先级') }}</dt><dd>{{ request.preview.preference.priority ?? $t('未设置') }}</dd></div>
-        <div><dt>{{ $t('来源') }}</dt><dd>{{ request.preview.preference.source ?? $t('直接用户设置') }}</dd></div>
+        <div><dt>{{ $t('当前值') }}</dt><dd><span>{{ approvalFieldValue({ label: '偏好', value: request.preview.preference.currentValue }) }}</span> → {{ approvalFieldValue({ label: '偏好', value: request.preview.preference.proposedValue }) }}</dd></div>
+        <div v-if="request.preview.preference.scope !== 'global'"><dt>{{ $t('作用域') }}</dt><dd>{{ approvalFieldValue({ label: '作用域', value: request.preview.preference.scope }) }}</dd></div>
       </dl>
       <p class="approval-preference-explanation">{{ $t(request.preview.preference.explanation) }}</p>
     </section>
 
     <div
       v-for="item in request.preview.items ?? []"
-      :key="item.title"
+      :key="item.id ?? item.title"
       class="approval-item"
     >
       <label v-if="item.id" class="approval-item-title">
         <input v-model="selectedCandidates" type="checkbox" :value="item.id" :disabled="Boolean(item.warning)">
         <strong>{{ item.title }}</strong>
       </label>
-      <strong v-else>{{ item.title }}</strong>
+      <strong v-else>{{ approvalItemTitle(item.title) }}</strong>
       <p v-if="item.description">{{ $t(item.description) }}</p>
       <div v-if="item.fields?.length" class="approval-item-fields">
         <span v-for="field in item.fields" :key="field.label">
@@ -147,9 +146,16 @@ function accept(): void {
       </div>
       <p v-if="item.warning" class="approval-warning icon-label">
         <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ $t(item.warning) }}</span>
+        <span>{{ translateSentences(item.warning) }}</span>
       </p>
     </div>
+
+    <ul v-if="request.preview.warnings?.length" class="approval-notes" :aria-label="$t('确认前请注意')">
+      <li v-for="warning in request.preview.warnings" :key="warning">
+        <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ $t(warning) }}</span>
+      </li>
+    </ul>
 
     <div class="approval-actions">
       <button

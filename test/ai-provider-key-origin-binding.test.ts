@@ -51,7 +51,7 @@ const live = () => { const { baseUrl, apiKey, modelId } = resolveAiProviderConfi
 for (const [name, saved, next] of [
   ["another host", "https://api.example.com/v1", "https://other.example/v1"],
   ["a subdomain of the same site", "https://api.example.com/v1", "https://eu.api.example.com/v1"],
-  ["another port", "http://127.0.0.1:8080/v1", "http://127.0.0.1:9090/v1"],
+  ["another port", "https://api.example.com/v1", "https://api.example.com:8443/v1"],
   ["the same host without encryption", "https://api.example.com/v1", "http://api.example.com/v1"],
   ["the default address, by emptying the field", "https://api.example.com/v1", ""],
 ] as const) {
@@ -86,6 +86,12 @@ test("with no key saved, a local model server can be chosen without entering one
   await save("http://localhost:11434/v1");
   await save("http://192.168.1.20:1234/v1");
   assert.deepEqual(live(), { baseUrl: "http://192.168.1.20:1234/v1", apiKey: "", modelId: "model-a" });
+}));
+
+test("changing to a model server on this computer needs no key, and drops the saved one", () => withSettings(async (save) => {
+  await save("https://api.example.com/v1", KEY);
+  await save("http://localhost:11434/v1", undefined, "qwen3");
+  assert.deepEqual(live(), { baseUrl: "http://localhost:11434/v1", apiKey: "", modelId: "qwen3" });
 }));
 
 test("a key from the environment is not saved for another address either", () => withSettings(async (save) => {

@@ -161,10 +161,10 @@ export function resumeAgentNextAction(
   const evidenceAction = evidenceAssessmentNextAction(workspace);
   if (evidenceAction) return evidenceAction;
   const usageAction = resumeUsageNextAction(workspace);
-  if (
-    resumeGenerationReadiness(workspace).ready &&
-    !(isFirstResumeGeneration(workspace) && usageAction)
-  ) return { mode: "stop" };
+  // Filling a qualified page further is optional, and impossible without a target to fill it with.
+  const canFillFurther = isFirstResumeGeneration(workspace) && usageAction &&
+    (usageAction.maximumAddedBullets > 0 || usageAction.lineExpansionTargets.length > 0);
+  if (resumeGenerationReadiness(workspace).ready && !canFillFurther) return { mode: "stop" };
 
   if (
     compile.pageCount !== 1 ||

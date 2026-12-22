@@ -1,21 +1,48 @@
+export type MailConnectionProvider = "gmail" | "outlook";
+
 export interface MailConnectionView {
   id: string;
-  provider: "gmail" | "outlook";
+  provider: MailConnectionProvider;
   accountEmail: string;
   scopes: string[];
   connectedAt: string;
+  /** The provider ended the access, or it belongs to a client ID that was replaced. */
+  needsReconnect?: boolean;
 }
 
 export interface MailProviderView {
-  provider: "gmail" | "outlook";
+  provider: MailConnectionProvider;
   configured: boolean;
   requiredReadScope: "gmail.readonly" | "Mail.Read";
   sendPermissionRequested: false;
+  /** Where the OAuth client comes from: entered in Settings, or a developer's environment. */
+  source: "saved" | "environment" | "none";
+  clientId: string | null;
+  /** The secret itself never leaves the main process. */
+  hasClientSecret: boolean;
+}
+
+export interface MailClientInput {
+  clientId: string;
+  /** Google issues one for desktop clients. Empty keeps the saved one of the same client. */
+  clientSecret?: string;
+}
+
+export interface MailDisconnectResult {
+  provider: MailConnectionProvider;
+  /** False when the provider could not be told: the access then ends on its account page. */
+  accessRevoked: boolean;
 }
 
 export interface MailConnectionsDesktopApi {
   providers(): Promise<MailProviderView[]>;
   list(): Promise<MailConnectionView[]>;
-  connect(provider: "gmail" | "outlook"): Promise<MailConnectionView>;
-  disconnect(connectionId: string): Promise<void>;
+  connect(provider: MailConnectionProvider): Promise<MailConnectionView>;
+  /** Gives up a sign-in that waits for the browser. */
+  cancelConnect(): Promise<void>;
+  disconnect(connectionId: string): Promise<MailDisconnectResult>;
+  saveClient(provider: MailConnectionProvider, input: MailClientInput): Promise<void>;
+  removeClient(provider: MailConnectionProvider): Promise<void>;
+  /** The text of an .eml file the user picked or dropped; the file is not kept. */
+  readMailFile(bytes: Uint8Array): Promise<string>;
 }

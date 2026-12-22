@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type { BrowserFillRecordView } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
@@ -10,7 +10,7 @@ import { desktopApi } from "../lib/desktop-api";
  * - lastOutcome: 最近一次审核结果（用于聊天面板卡片展示"已接受 X / 拒绝 Y"）
  * - captcha: 最近一次验证码提示（用户手动通过后可主动 clear）
  */
-export function useFillProgress() {
+export function useFillProgress(conversationId: () => string | undefined = () => undefined) {
   const records = ref<BrowserFillRecordView[]>([]);
   const reviewing = ref(false);
   const lastOutcome = ref<{
@@ -31,6 +31,9 @@ export function useFillProgress() {
   const rejectedCount = computed(
     () => records.value.filter((r) => r.decision === "rejected").length,
   );
+
+  // Both belong to the chat that filled the page, not to the one opened next.
+  watch(conversationId, () => { lastOutcome.value = undefined; captcha.value = undefined; });
 
   const unsubs: Array<() => void> = [];
 

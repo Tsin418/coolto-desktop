@@ -129,12 +129,12 @@ function idleState(): PrivacyDeletionState {
           <h2 id="delete-account-title">{{ $t('删除工作区及全部数据') }}</h2>
           <p>{{ $t('这项操作不可逆，删除完成后无法恢复。') }}</p>
         </div>
-        <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" @click="emit('close')">
+        <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
           <X :size="17" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </header>
 
-      <p id="delete-account-warning" class="privacy-data-warning" role="note">{{ $t('Coolto 只能删除保存在这台电脑上的工作区数据；雇主、招聘网站、邮箱/日历 Provider、系统备份和已经提交到外部的数据不会被删除。') }}</p>
+      <p id="delete-account-warning" class="privacy-data-warning" role="note">{{ $t('Coolto 只能删除保存在这台电脑上的数据；雇主、招聘网站、邮箱和日历服务、系统备份以及已经提交到外部的数据不会被删除。') }}</p>
       <p class="privacy-data-status" role="status">{{ $t('当前状态') }}：{{ $t(statusLabel(state.status)) }}</p>
       <p v-if="state.message" class="privacy-data-note">{{ state.message }}</p>
       <p v-if="loading" class="privacy-data-note">{{ $t('正在加载…') }}</p>

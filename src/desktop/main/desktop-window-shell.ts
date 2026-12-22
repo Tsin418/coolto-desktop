@@ -10,12 +10,13 @@ import {
   type NativeImage,
 } from "electron";
 
-import {
-  parseDesktopShellPrefs,
-  type DesktopShellPrefs,
-} from "./desktop-shell-prefs.js";
+import type { DesktopShellPrefs } from "../shared/types.js";
+import { parseDesktopShellPrefs, type StoredShellPrefs } from "./desktop-shell-prefs.js";
+import { hostText, onHostLanguageChanged } from "./host-language.js";
 import { resetQuitFlush } from "./quit-flush.js";
 import { TRAY_ICON_PNG_1X, TRAY_ICON_PNG_2X } from "./tray-icon-data.js";
+import { askFirstClose, type WindowCloseRules } from "./window-close-dialogs.js";
+import { pageBlocksUnload } from "./page-unsaved-check.js";
 import { signalQuitCancelled } from "./window-close-quit-signal.js";
 
 function createTrayIcon(): NativeImage {
@@ -28,12 +29,13 @@ function createTrayIcon(): NativeImage {
   return image;
 }
 
-export interface DesktopWindowShell {
+export interface DesktopWindowShell extends WindowCloseRules {
   prefs(): DesktopShellPrefs;
   isQuitting(): boolean;
   /** The current quit attempt was cancelled; closes hide to the tray again. */
   cancelQuit(): void;
   setAlwaysOnTop(value: boolean): Promise<DesktopShellPrefs>;
+  setCloseToTray(value: boolean): Promise<DesktopShellPrefs>;
   dispose(): void;
 }
 
@@ -52,18 +54,33 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
     quitting = true;
   });
   tray.setToolTip("Coolto");
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "显示主窗口", click: show },
-    { label: "退出 Coolto", click: () => app.quit() },
+  const buildMenu = (): void => tray.setContextMenu(Menu.buildFromTemplate([
+    { label: hostText("显示主窗口"), click: show },
+    { label: hostText("退出 Coolto"), click: () => app.quit() },
   ]));
+  buildMenu();
+  const stopLanguage = onHostLanguageChanged(buildMenu);
   tray.on("click", show);
   void loadPrefs(path).then((loaded) => {
     prefs = loaded;
     if (!window.isDestroyed()) window.setAlwaysOnTop(prefs.alwaysOnTop);
   });
-  window.on("closed", () => tray.destroy());
+  window.on("closed", () => {
+    stopLanguage();
+    tray.destroy();
+  });
+  // Closing the window keeps every macOS app running; the Dock and Cmd+Q are how it ends.
+  const mac = process.platform === "darwin";
+  const view = (): DesktopShellPrefs => ({
+    alwaysOnTop: prefs.alwaysOnTop, closeToTray: mac || prefs.closeToTray !== false,
+  });
+  const change = async (next: Partial<StoredShellPrefs>): Promise<DesktopShellPrefs> => {
+    prefs = { ...prefs, ...next };
+    await savePrefs(path, prefs);
+    return view();
+  };
   return {
-    prefs: () => prefs,
+    prefs: view,
     isQuitting: () => quitting,
     cancelQuit: () => {
       quitting = false;
@@ -71,18 +88,28 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
       signalQuitCancelled();
     },
     setAlwaysOnTop: async (value) => {
-      prefs = { alwaysOnTop: value };
       if (!window.isDestroyed()) window.setAlwaysOnTop(value);
-      await savePrefs(path, prefs);
-      return prefs;
+      return change({ alwaysOnTop: value });
+    },
+    setCloseToTray: (value) => change({ closeToTray: value }),
+    closeQuits: () => !view().closeToTray,
+    pageBlocksQuit: () => pageBlocksUnload(window),
+    firstClose: () => {
+      if (mac || prefs.closeToTray !== undefined) return undefined;
+      return askFirstClose(window).then(async (answer) => {
+        // A setting that cannot be saved only means that the question comes again.
+        if (answer !== "stay") await change({ closeToTray: answer === "hide" }).catch(() => undefined);
+        return answer;
+      });
     },
     dispose: () => {
+      stopLanguage();
       if (!tray.isDestroyed()) tray.destroy();
     },
   };
 }
 
-async function loadPrefs(path: string): Promise<DesktopShellPrefs> {
+async function loadPrefs(path: string): Promise<StoredShellPrefs> {
   try {
     return parseDesktopShellPrefs(JSON.parse(await readFile(path, "utf8")));
   } catch {
@@ -90,7 +117,7 @@ async function loadPrefs(path: string): Promise<DesktopShellPrefs> {
   }
 }
 
-async function savePrefs(path: string, prefs: DesktopShellPrefs): Promise<void> {
+async function savePrefs(path: string, prefs: StoredShellPrefs): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `${JSON.stringify(prefs)}\n`, "utf8");
 }

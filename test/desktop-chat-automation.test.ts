@@ -162,7 +162,10 @@ test("desktop chat components expose the stable smoke contract", async () => {
     "chat-composer-send",
     "chat-composer-stop",
   ]) assert.match(composer, new RegExp(`data-testid="${selector}"`, "u"));
-  assert.match(workspace, /data-testid="chat-run-error"/u);
+  assert.match(workspace, /<ChatRunError\b/u);
+  assert.match(await readFile(new URL(
+    "../src/desktop/renderer/src/components/ChatRunError.vue", import.meta.url,
+  ), "utf8"), /data-testid="chat-run-error"/u);
   assert.match(tools, /data-tool-error/u);
   assert.match(tools, /data-testid="resume-generation-progress"/u);
   assert.match(navigation, /data-testid="sidebar-new-chat"/u);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
-import { onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
@@ -13,14 +13,19 @@ const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLElement>();
 const form = ref<HTMLFormElement>();
 const includeCloudAssets = ref(!props.localOnly);
-const includeConversations = ref(false);
-const includeDrafts = ref(false);
+const includeConversations = ref(true);
+const includeDrafts = ref(true);
+const includeFiles = ref(true);
 const includeTasks = ref(false);
 const busy = ref(false);
 const error = ref<string>();
-const result = ref<{ fileName: string | null; mode: string | null }>();
+const result = ref<{ fileName: string | null; unreadable: number; cancelled: boolean }>();
 
 onMounted(() => dialog.value?.querySelector<HTMLElement>("input")?.focus());
+// The form is disabled while exporting and loses the focus, and with it Escape and Tab.
+watch(busy, (running) => {
+  if (!running) void nextTick(() => form.value?.querySelector<HTMLElement>('[type="password"]')?.focus());
+});
 
 async function submit(): Promise<void> {
   const values = new FormData(form.value);
@@ -39,11 +44,14 @@ async function submit(): Promise<void> {
         includeConversations: includeConversations.value,
         includeDrafts: includeDrafts.value,
         includeTasks: includeTasks.value,
+        includeFiles: includeFiles.value,
       },
       reset: clearPassphrases,
       exportData: props.api.privacy.exportData,
     });
-    result.value = { fileName: exported.fileName, mode: exported.mode };
+    result.value = {
+      fileName: exported.fileName, unreadable: exported.unreadable ?? 0, cancelled: exported.status === "cancelled",
+    };
   } catch (caught: unknown) {
     error.value = ipcErrorText(caught, "导出失败，请重试");
   } finally {
@@ -94,23 +102,26 @@ function keydown(event: KeyboardEvent): void {
       @keydown="keydown"
     >
       <header class="privacy-data-dialog-header">
+        <div>
           <h2 id="privacy-export-title">{{ $t(localOnly ? '导出本机数据' : '导出数据') }}</h2>
-          <p id="privacy-export-description">{{ $t(localOnly ? '导出这台电脑上的经历、JD、简历、投递及面试、笔记、提醒、个人资料和偏好；对话、草稿与任务可选。' : '导出这台电脑上的经历、JD、简历、投递及面试、笔记、提醒、个人资料和偏好；对话、草稿与任务可选。') }}</p>
-        <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" @click="emit('close')">
+          <p id="privacy-export-description">{{ $t('导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、JD、简历、投递及面试、笔记、提醒和投递常用答案。') }}</p>
+        </div>
+        <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
           <X :size="17" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </header>
 
       <form ref="form" @submit.prevent="submit">
         <fieldset class="privacy-data-options">
-          <legend>{{ $t('导出范围') }}</legend>
+          <legend>{{ $t('还要包含') }}</legend>
           <label v-if="!localOnly"><input v-model="includeCloudAssets" type="checkbox" /> {{ $t('求职数据（推荐）') }}</label>
-          <label><input v-model="includeConversations" type="checkbox" /> {{ $t('本机对话记录') }}</label>
-          <label><input v-model="includeDrafts" type="checkbox" /> {{ $t('本机简历草稿与检查点') }}</label>
-          <label><input v-model="includeTasks" type="checkbox" /> {{ $t('本机任务摘要') }}</label>
+          <label><input v-model="includeConversations" type="checkbox" /> {{ $t('对话和匹配报告') }}</label>
+          <label><input v-model="includeDrafts" type="checkbox" /> {{ $t('简历草稿与检查点') }}</label>
+          <label><input v-model="includeFiles" type="checkbox" /> {{ $t('上传的材料和原始简历文件') }}</label>
+          <label><input v-model="includeTasks" type="checkbox" /> {{ $t('Agent 任务摘要（只供查看，不会恢复）') }}</label>
         </fieldset>
 
-        <p class="privacy-data-note">{{ $t('Cookies、Token、密码、浏览器状态、原始文件和绝对路径永远不会导出。') }}</p>
+        <p class="privacy-data-note">{{ $t('不包含 AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联，换电脑后需要重新设置。') }}</p>
         <label class="privacy-data-field">
           <span>{{ $t('导出密码') }}</span>
           <input name="passphrase" type="password" autocomplete="new-password" :disabled="busy" />
@@ -119,6 +130,7 @@ function keydown(event: KeyboardEvent): void {
           <span>{{ $t('再次输入导出密码') }}</span>
           <input name="confirmation" type="password" autocomplete="new-password" :disabled="busy" />
         </label>
+        <p class="privacy-data-note">{{ $t('打开文件需要这个密码。Coolto 不保存它，忘记后无法找回。') }}</p>
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
         <div class="privacy-data-actions">
           <button class="secondary-button" type="button" :disabled="busy" @click="emit('close')">{{ $t('取消') }}</button>
@@ -127,9 +139,11 @@ function keydown(event: KeyboardEvent): void {
           </button>
         </div>
       </form>
-      <p v-if="result" class="privacy-data-success" role="status">
-        {{ result.fileName ? `${$t('已导出到')} ${result.fileName}` : $t('导出已完成') }}
-        <span v-if="result.mode === 'offline_stale'">{{ $t('（仅包含这台电脑上的数据）') }}</span>
+      <p v-if="result" :class="result.cancelled ? 'privacy-data-status' : 'privacy-data-success'" role="status">
+        {{ result.cancelled ? $t('已取消导出') : result.fileName ? `${$t('已导出到')} ${result.fileName}` : $t('导出已完成') }}
+      </p>
+      <p v-if="result?.unreadable" class="form-error" role="alert">
+        {{ $tf('有 {count} 项内容无法读取，没有写进文件。', { count: result.unreadable }) }}
       </p>
     </section>
   </div>

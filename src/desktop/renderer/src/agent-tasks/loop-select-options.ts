@@ -1,6 +1,6 @@
 import { numberSelectOptions } from "../components/dialog-select-options";
 import type { DialogSelectOption } from "../components/dialog-select-types";
-import { translate, translateFormat } from "../i18n/locale";
+import { localeCode, translate, translateFormat } from "../i18n/locale";
 
 export const jobProviderOptions: DialogSelectOption[] = [
   { value: "greenhouse", label: "Greenhouse" },
@@ -76,7 +76,7 @@ export function loopInterviewSelectOptions(
   return items.map((item) => ({
     value: item.id,
     label: `${translateFormat("第 {round} 轮", { round: item.roundNumber })} · ${
-      item.scheduledAt ? new Date(item.scheduledAt).toLocaleString() : ""
+      item.scheduledAt ? new Date(item.scheduledAt).toLocaleString(localeCode()) : ""
     }`,
   }));
 }

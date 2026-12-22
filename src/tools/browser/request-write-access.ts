@@ -2,11 +2,18 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import { ApprovalManager } from "../../approvals/approval-manager.js";
+import type { TaskPageAccess } from "../../agent-task/task-page-access.js";
 import type { BrowserPageOperator } from "../../browser/types.js";
 import {
   createBrowserWriteAccessApprovalDraft,
   createBrowserWriteAccessApprovalPayload,
 } from "../../browser/write-access-approval.js";
+
+/** The AgentTask that runs in this conversation, if one does: it needs a permission of its own. */
+export interface TaskPageAccessPort {
+  running(): Promise<{ id: string; activeRunId: string | null } | null>;
+  access: TaskPageAccess;
+}
 
 const parameters = Type.Object({
   reason: Type.String({
@@ -26,6 +33,7 @@ const parameters = Type.Object({
 export function createRequestWriteAccessTool(
   operator: BrowserPageOperator,
   approvalManager: ApprovalManager,
+  tasks?: TaskPageAccessPort,
 ): AgentTool<typeof parameters> {
   return {
     name: "request_write_access",
@@ -41,7 +49,18 @@ export function createRequestWriteAccessTool(
       // 授权只对获批的标签与网站有效：在别的页面上必须重新弹卡，不能回答「已授予」。
       const access = operator.checkWriteAccess();
       if (!access.ok && operator.isReviewing()) throw new Error(access.message);
-      if (access.ok) {
+      const target = operator.activeWriteTarget?.() ?? null;
+      const task = await tasks?.running();
+      if (task && tasks) {
+        if (!target?.origin) throw new Error("还没有打开要操作的网页，请先打开它再申请。");
+        if (tasks.access.wasRefused(task.id, target.origin)) {
+          throw new Error(`用户没有允许操作 ${target.origin}，不要再次申请。请用 task_need_user 说明情况并停下。`);
+        }
+      }
+      // While a task runs the host opens the gate call by call, so only its own card counts.
+      if (task && tasks
+        ? tasks.access.covers(task.id, task.activeRunId ?? "", target ?? { tabId: null, origin: null })
+        : access.ok) {
         return {
           content: [
             {
@@ -53,21 +72,25 @@ export function createRequestWriteAccessTool(
         };
       }
       // 审批绑定申请时的活跃标签与网站；接受时若已变化，executor 拒绝授予。
-      const target = operator.activeWriteTarget?.() ?? null;
       const payload = createBrowserWriteAccessApprovalPayload(
         params.reason,
         target?.tabId ?? null,
         target?.origin ?? null,
       );
       const approval = await approvalManager.request(
-        createBrowserWriteAccessApprovalDraft(payload),
+        createBrowserWriteAccessApprovalDraft(payload, {
+          ...(target?.title ? { tabTitle: target.title } : {}), ...(task ? { taskId: task.id } : {}),
+        }),
         payload,
       );
+      if (task) tasks?.access.asked(approval.id, task.id, target ?? { tabId: null, origin: null });
       const summary = {
         approvalRequestId: approval.id,
         reason: params.reason,
-        instruction:
-          "已弹出用户审批卡片。请简要说明将做什么并等待用户决定，不要要求用户输入确认短语；" +
+        instruction: task
+          ? "确认卡已显示。请立即调用 task_need_user(reason=approval) 等待；收到 approval.accepted 后，" +
+            "重新 browser_snapshot 和 browser_tag_elements 再填写。approval.rejected 时不得再次申请。"
+          : "已弹出用户审批卡片。请简要说明将做什么并等待用户决定，不要要求用户输入确认短语；" +
           "用户接受后你才可以调用其他 browser_* 写工具。",
       };
       return {

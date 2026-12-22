@@ -62,7 +62,8 @@ function updateKind(value: string): void {
   patch(patchForExperienceKind(value as ExperienceKind));
 }
 
-async function submit(): Promise<void> {
+/** Sends the form to the change review; false when it shows what has to be corrected first. */
+async function submit(): Promise<boolean> {
   form.value = {
     ...form.value,
     tags: normalizeExperienceTags(form.value.tags, form.value.tagInput),
@@ -75,10 +76,13 @@ async function submit(): Promise<void> {
     formElement.value
       ?.querySelector<HTMLElement>(`[data-field="${firstField}"]`)
       ?.focus();
-    return;
+    return false;
   }
   emit("review", cloneExperienceDraft(form.value));
+  return true;
 }
+
+defineExpose({ submit });
 </script>
 
 <template>
@@ -114,7 +118,7 @@ async function submit(): Promise<void> {
 
     <div v-if="errorList.length" class="experience-form-error-summary" role="alert">
       <strong>{{ $t('请先修正以下内容') }}</strong>
-      <span v-for="message in errorList" :key="message">{{ message }}</span>
+      <span v-for="message in errorList" :key="message">{{ $t(message) }}</span>
     </div>
     <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
 
@@ -139,7 +143,7 @@ async function submit(): Promise<void> {
             autocomplete="off"
             @input="patch({ title: ($event.target as HTMLInputElement).value })"
           />
-          <small v-if="errors.title" class="experience-field-error">{{ errors.title }}</small>
+          <small v-if="errors.title" class="experience-field-error">{{ $t(errors.title) }}</small>
         </label>
       </div>
 
@@ -154,7 +158,7 @@ async function submit(): Promise<void> {
             autocomplete="off"
             @input="patch({ [field]: ($event.target as HTMLInputElement).value })"
           />
-          <small v-if="errors[field]" class="experience-field-error">{{ errors[field] }}</small>
+          <small v-if="errors[field]" class="experience-field-error">{{ $t(errors[field]!) }}</small>
         </label>
       </div>
 
@@ -182,7 +186,7 @@ async function submit(): Promise<void> {
           rows="10"
           @input="patch({ content: ($event.target as HTMLTextAreaElement).value })"
         />
-        <small v-if="errors.content" class="experience-field-error">{{ errors.content }}</small>
+        <small v-if="errors.content" class="experience-field-error">{{ $t(errors.content) }}</small>
       </label>
     </div>
   </form>

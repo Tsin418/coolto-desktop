@@ -1,6 +1,7 @@
 import type { AgentHarnessServices } from "../../../agent-task/agent-harness-services.js";
 import { uuidV7 } from "../../../agent-task/uuid-v7.js";
 import type { InboxInterviewProposalView } from "../../../inbox-signals/inbox-action-types.js";
+import { assertNewInterview } from "../../../inbox-signals/mail-tracker-rules.js";
 import type { InterviewInput, InterviewRound } from "../../../tracker/child-types.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import type { InterviewProposalService } from "../tracker/interview-proposal-service.js";
@@ -50,6 +51,9 @@ export class InboxSignalInterviewService {
     const next = validateInterview(keepOmittedFields(input.value, current), current?.timezone);
     if (input.mutation === "create" && (!next.scheduledAt || !next.timezone.trim())) {
       throw new Error("面试邀请缺少完整时间或时区，必须先询问用户");
+    }
+    if (input.mutation === "create") {
+      assertNewInterview(await this.interviews.list(application.id), next);
     }
     const view: InboxInterviewProposalView = {
       id: uuidV7(), taskId: task.id, signalId: signal.id,

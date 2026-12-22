@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { History } from "@lucide/vue";
+import { computed } from "vue";
 
 import type { ExperienceDetail, ExperienceRevision } from "@desktop/types";
-import {
-  restoreDisabledReason,
-} from "../../../../experience/history-model";
+import { MAX_OLD_REVISIONS, restoreDisabledReason } from "../../../../experience/history-model";
 import { useExperienceHistory } from "../experiences/use-experience-history";
 import ExperienceRevisionItem from "./ExperienceRevisionItem.vue";
 import { translate } from "../i18n/locale";
@@ -12,6 +11,7 @@ import { translate } from "../i18n/locale";
 const props = defineProps<{ experience: ExperienceDetail; busy?: boolean }>();
 const emit = defineEmits<{ restore: [revision: ExperienceRevision] }>();
 const history = useExperienceHistory(() => props.experience);
+const onlyCurrent = computed(() => !history.error.value && history.items.value.length <= 1);
 
 function disabledReason(revision: ExperienceRevision): string | undefined {
   if (props.busy) return translate("正在处理");
@@ -41,31 +41,21 @@ function disabledReason(revision: ExperienceRevision): string | undefined {
         {{ $t('正在读取版本记录…') }}
       </div>
       <template v-else>
-        <ExperienceRevisionItem
-          v-if="history.pending.value"
-          :revision="history.pending.value"
-          :label="$t('当前版本')"
-          pending
-        />
         <p v-if="history.error.value" class="experience-history-error" role="status">
           {{ history.error.value }}
           <button type="button" @click="history.load(false)">{{ $t('重试') }}</button>
         </p>
         <ExperienceRevisionItem
-          v-for="(revision, index) in history.items.value"
+          v-for="revision in history.items.value"
           :key="revision.id"
           :revision="revision"
-          :label="index === 0
-            ? (history.pending.value ? $t('上一版本') : $t('当前版本'))
-            : undefined"
+          :current="revision.id === experience.currentRevisionId"
+          :current-content="experience.currentRevision?.content ?? ''"
           :restore-disabled="disabledReason(revision)"
           @restore="emit('restore', $event)"
         />
-        <p
-          v-if="!history.error.value && !history.pending.value && !history.items.value.length"
-          class="experience-history-state"
-        >
-          {{ $t('暂无可显示的版本记录。') }}
+        <p v-if="onlyCurrent" class="experience-history-state">
+          {{ $tf('正文改过之后，旧版本会列在这里，每条经历保留最近 {count} 个。', { count: MAX_OLD_REVISIONS }) }}
         </p>
         <button
           v-if="history.nextCursor.value"

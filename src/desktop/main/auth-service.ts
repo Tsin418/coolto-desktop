@@ -2,37 +2,25 @@ import { app } from "electron";
 
 import { AuthPrivacyCoordinator } from "./auth-helpers.js";
 import { CooltoApiClient } from "../../api/coolto-api-client.js";
-import type {
-  CurrentUser,
-  DeviceInput,
-  EmailChallengeAccepted,
-} from "../../api/types.js";
+import type { CurrentUser } from "../../api/types.js";
 import { loadLocalEnv } from "../../config.js";
 import {
   LOCAL_DESKTOP_ORIGIN,
   LOCAL_DESKTOP_TOKEN,
   createLocalDesktopUser,
 } from "../../local-desktop.js";
-import { createUuidV7 } from "../../sync/uuid-v7.js";
 import { ElectronAuthSessionStore } from "./electron-auth-session-store.js";
 import { createLocalDesktopPrivacyApi } from "./local-desktop-privacy-api.js";
 import { createLocalDesktopIdentityStore } from "./local-desktop-identity-evidence.js";
+import type { LocalDesktopIdentity } from "./local-desktop-identity-store.js";
 import { PrivacyService } from "./privacy/privacy-service.js";
 import { PrivacyLocalState } from "./privacy/privacy-local-state.js";
 import { DeletionRecoveryStore } from "./privacy/deletion-recovery-store.js";
 import type { LocalSyncStore } from "./sync/local-sync-store.js";
 import { DeviceIdentityStore } from "./sync/device-identity-store.js";
 import { SyncRuntime } from "./sync/sync-runtime.js";
-import {
-  createPlanCheckout,
-  getCheckoutPlans,
-  verifyPlanCheckout,
-} from "./auth-billing.js";
-import {
-  buildDeviceInput,
-  saveAuthSession,
-  startAuthSync,
-} from "./auth-runtime-helpers.js";
+import { saveAuthSession, startAuthSync } from "./auth-runtime-helpers.js";
+
 export class DesktopAuthService {
   readonly apiClient: CooltoApiClient;
   readonly #apiBaseUrl: string;
@@ -80,61 +68,30 @@ export class DesktopAuthService {
 
   public async restore(): Promise<CurrentUser | undefined> {
     if (this.#currentUser) return this.#currentUser;
-    const identity = await createLocalDesktopIdentityStore(
-      app.getPath("userData"),
-      () => this.#sessionStore.load(),
-    ).loadOrCreate();
+    const identity = await this.#identity();
     const user = createLocalDesktopUser(identity.userId, identity.deviceId);
     this.apiClient.restoreSession(LOCAL_DESKTOP_TOKEN);
     await this.#privacyCoordinator.activate(user, false);
     return user;
   }
 
-  public async requestEmailCode(email: string): Promise<EmailChallengeAccepted> {
-    const device = await buildDeviceInput(this.#deviceIdentities, this.#apiBaseUrl, email);
-    return this.apiClient.requestEmailChallenge(
-      {
-        challengeId: createUuidV7(),
-        email,
-        purpose: "login",
-        device,
-      },
-      AbortSignal.timeout(15_000),
-    );
+  /** Whose data this computer holds; undefined when the identity is damaged and nothing tells. */
+  public async localOwnerId(): Promise<string | undefined> {
+    return this.#currentUser?.id ?? (await this.#identity().catch(() => undefined))?.userId;
   }
 
-  public async verifyEmailCode(
-    email: string,
-    challengeId: string,
-    code: string,
-  ): Promise<CurrentUser> {
-    const signal = AbortSignal.timeout(15_000);
-    const device = await buildDeviceInput(this.#deviceIdentities, this.#apiBaseUrl, email);
-    const { user: remoteUser } = await this.apiClient.verifyEmailChallenge(
-      { challengeId, code, device },
-      signal,
-    );
-    const user: CurrentUser = {
-      ...remoteUser,
-      status: remoteUser.status ?? "active",
-      deviceId: remoteUser.deviceId ?? device.id,
-    };
-    await this.#privacyCoordinator.activate(user, true);
-    return user;
+  /** Closes the database and forgets the user, so the next `restore` opens everything again. */
+  public async close(): Promise<void> {
+    await this.#syncRuntime.stop();
+    this.privacy.clearCurrentUser();
+    this.#currentUser = undefined;
   }
 
-  async #completeLogin(
-    device: DeviceInput,
-    signal: AbortSignal,
-  ): Promise<CurrentUser> {
-    const remoteUser = await this.apiClient.getCurrentUser(signal);
-    const user: CurrentUser = {
-      ...remoteUser,
-      status: remoteUser.status ?? "active",
-      deviceId: remoteUser.deviceId ?? device.id,
-    };
-    await this.#privacyCoordinator.activate(user, true);
-    return user;
+  #identity(): Promise<LocalDesktopIdentity> {
+    return createLocalDesktopIdentityStore(
+      app.getPath("userData"),
+      () => this.#sessionStore.load(),
+    ).loadOrCreate();
   }
 
   public async logout(): Promise<void> {
@@ -176,29 +133,6 @@ export class DesktopAuthService {
     this.apiClient.clearSession();
     this.privacy.clearCurrentUser();
     this.#currentUser = undefined;
-  }
-
-  public getCredits() {
-    return {
-      weeklyFreeCredits: 0,
-      creditBalance: 0,
-      planType: "NONE",
-      hasFreeTrial: false,
-      unlimited: true,
-      recentTransactions: [],
-    };
-  }
-
-  public getCheckoutPlans() {
-    return getCheckoutPlans(this);
-  }
-
-  public createCheckout(planType: string) {
-    return createPlanCheckout(this, planType);
-  }
-
-  public verifyCheckout(checkoutId: string) {
-    return verifyPlanCheckout(this, checkoutId);
   }
 
   public requireSyncStore(): LocalSyncStore {

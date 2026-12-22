@@ -89,6 +89,7 @@ test("a dialog closes while untouched and stays once it holds input", async (t) 
   await show("panel");
   await show("editor", modal(text, choice));
 
+  page.touch();
   text.value = "Ask about on-call";
   await page.escape();
   text.value = "";
@@ -96,6 +97,18 @@ test("a dialog closes while untouched and stays once it holds input", async (t) 
   await page.escape();
   assert.deepEqual(closed, [], "neither the typed note nor the picked type was thrown away");
   choice.content = "General";
+  await page.escape();
+  assert.deepEqual(closed, ["editor"]);
+});
+
+test("what a dialog loads by itself after opening is not input", async (t) => {
+  const { closed, page, show } = setup(t, ["editor"], ["editor"]);
+  const choice = new FakeNode("button");
+  choice.props.class = "dialog-select-trigger";
+  choice.content = "Choose a job";
+  await show("editor", modal(choice));
+  // The list of jobs arrives and shows the one the dialog was opened for.
+  choice.content = "Backend engineer";
   await page.escape();
   assert.deepEqual(closed, ["editor"]);
 });

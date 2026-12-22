@@ -1,7 +1,10 @@
-import { createApp } from "vue";
+import { createApp, watch } from "vue";
 
 import App from "./App.vue";
+import { keepPageFocus } from "./app/page-focus";
+import { getBaseDesktopApi } from "./lib/desktop-api";
 import {
+  appLocale,
   initializeLocale,
   localeCode,
   translate,
@@ -24,6 +27,7 @@ import "./styles/job-repository-list.css";
 import "./styles/job-repository-detail.css";
 import "./styles/delivery-resume-files.css";
 import "./styles/job-repository-content.css";
+import "./styles/job-repository-forms.css";
 import "./styles/job-repository-responsive.css";
 import "./styles/material-library-layout.css";
 import "./styles/material-library-list.css";
@@ -46,8 +50,13 @@ import "./styles/profile-dialog.css";
 import "./styles/profile-sync-banner.css";
 
 initializeLocale();
+// The host draws the tray, the native dialogs and the notifications.
+watch(appLocale, (language) => {
+  void getBaseDesktopApi().window.setLanguage(language).catch(() => undefined);
+}, { immediate: true });
 const app = createApp(App);
 app.config.globalProperties.$t = translate;
 app.config.globalProperties.$locale = localeCode;
 app.config.globalProperties.$tf = translateFormat;
 app.mount("#app");
+keepPageFocus();

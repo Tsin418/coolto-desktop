@@ -216,3 +216,15 @@ test("the conversation stays undeletable until its prompt IPC settles", { timeou
   release("get:A"); // the stub list still names A, so it is reopened as the next conversation
   await confirming;
 });
+
+// A guard stopped the run, but the resume was already finished, so the host answered normally.
+// "本次任务未完成" stayed on screen under "当前简历已全部达标".
+test("an answer takes back the failure that was shown while the run was still going", async () => {
+  const chat = await sessionOn("A");
+  const sending = chat.send("hi");
+  emit("A", { type: "run.failed", message: "连续操作返回了相同结果，自动处理已停止；本次任务未完成。" });
+  assert.match(chat.runError.value ?? "", /未完成/u);
+  release("prompt:A");
+  await sending;
+  assert.equal(chat.runError.value, undefined);
+});

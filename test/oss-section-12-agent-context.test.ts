@@ -24,13 +24,15 @@ const FINAL_DELIVERY_AND_MAIL_TOOLS = [
   "browser_submit",
   "sync_submission_receipt",
   "confirm_submission_receipt",
-  "list_mail_connections",
   "fetch_inbox_events",
   "capture_browser_mail_event",
   "prepare_inbox_application_update",
   "prepare_inbox_interview_update",
   "search_application_candidates",
 ] as const;
+
+/** Reads no mail and starts nothing: a chat needs both to show the user a task to confirm. */
+const PROPOSAL_TOOLS = ["list_mail_connections", "prepare_agent_task"] as const;
 
 const RESUME_ORIENTED_TOOLS = [
   "search_experiences",
@@ -75,7 +77,7 @@ test("§12 matrix: resume and discovery hide final delivery / mail tools", () =>
     ...FINAL_DELIVERY_AND_MAIL_TOOLS.map(tool),
     tool("browser_snapshot"),
     tool("task_wait"),
-    tool("prepare_agent_task"),
+    ...PROPOSAL_TOOLS.map(tool),
   ];
   for (const context of ["discovery", "resume"] as ConversationToolContext[]) {
     const visible = new Set(
@@ -89,7 +91,9 @@ test("§12 matrix: resume and discovery hide final delivery / mail tools", () =>
     }
     assert.equal(visible.has("browser_snapshot"), false);
     assert.equal(visible.has("task_wait"), false);
-    assert.equal(visible.has("prepare_agent_task"), false);
+    for (const name of PROPOSAL_TOOLS) {
+      assert.equal(visible.has(name), true, `${context} should keep ${name}`);
+    }
   }
 });
 

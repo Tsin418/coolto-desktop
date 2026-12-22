@@ -19,8 +19,10 @@ export class TracedResumeCompiler implements ResumePdfCompiler {
     return this.#measure(() => this.delegate.compile(structure));
   }
 
-  public compileForPdf(structure: ResumeStructure): Promise<ResumePdfCompilation> {
-    return this.#measure(() => this.delegate.compileForPdf(structure));
+  public compileForPdf(
+    ...input: Parameters<ResumePdfCompiler["compileForPdf"]>
+  ): Promise<ResumePdfCompilation> {
+    return this.#measure(() => this.delegate.compileForPdf(...input));
   }
 
   async #measure<T>(operation: () => Promise<T>): Promise<T> {

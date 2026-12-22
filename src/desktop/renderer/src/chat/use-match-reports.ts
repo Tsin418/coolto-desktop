@@ -4,6 +4,10 @@ import type { ChatMessage, MatchReportArtifactData } from "@desktop/types";
 import { anchorUnassigned } from "@desktop/artifact-anchor";
 import { endOfEarlierTurn } from "./chat-session-helpers";
 
+function expiry({ expiredReason }: MatchReportArtifactData): Partial<MatchReportArtifactData> {
+  return { expired: true, ...(expiredReason ? { expiredReason } : {}) };
+}
+
 export function useMatchReports() {
   const matchReports = ref<MatchReportArtifactData[]>([]);
   const activeMatchReport = ref<MatchReportArtifactData>();
@@ -20,7 +24,7 @@ export function useMatchReports() {
       const anchorMessageId = data.anchorMessageId ?? previous.anchorMessageId;
       list[existing] = {
         // A conversation read just before a report expired must not bring it back.
-        ...data, expired: data.expired || previous.expired,
+        ...(previous.expired && !data.expired ? { ...data, ...expiry(previous) } : data),
         ...(anchorMessageId ? { anchorMessageId } : {}),
       };
     } else list.push(data);

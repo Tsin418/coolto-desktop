@@ -45,7 +45,7 @@ app.whenReady().then(async () => {
     expect("[A1-ui] profile DialogSelect opens themed menu", stageLabel.length > 0);
     await setInputValue(window, '.profile-dialog input[data-profile-field="fullName"]', "自动化验收名");
     await clickIn(window, ".profile-dialog", "保存");
-    await waitText(window, "确认个人档案修改");
+    await waitText(window, "确认个人信息修改");
     await clickText(window, "确认并保存");
     await waitText(window, "自动化验收名");
 
@@ -66,6 +66,7 @@ app.whenReady().then(async () => {
     await clickText(window, "新增偏好");
     await waitFor(window, ".preference-form .dialog-select-trigger");
     await openDialogSelect(window, ".preference-form");
+    await clickText(window, "简历避免词");
     await setInputValue(window, ".preference-form input[placeholder]", "qa-pref-value");
     await clickText(window, "查看变更并确认");
     await waitText(window, "确认偏好变更");
@@ -79,7 +80,7 @@ app.whenReady().then(async () => {
     await clickNav(window, "preferences");
     await clickText(window, "管理偏好");
     await waitText(window, "行为建议");
-    expect("[A5] seeded behavior suggestion renders", (await bodyText(window)).includes("简历语气") || (await bodyText(window)).includes("行为建议"));
+    expect("[A5] seeded behavior suggestion renders", (await bodyText(window)).includes("最近 30 天出现过 2 次"));
     await clickText(window, "关闭");
 
     await window.webContents.reload();

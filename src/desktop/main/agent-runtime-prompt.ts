@@ -20,6 +20,7 @@ import { requestResumeStrategyChoice } from
   "../../resume/strategy/choice-approval.js";
 import { replaceFailedResumeRunWithStrategyMessage } from
   "./resume-strategy-messages.js";
+import { userChangeDone } from "./user-draft-edit.js";
 import { resumeContinuationDecision } from "./resume-continuation.js";
 
 const STRATEGY_FALLBACK_MESSAGE =
@@ -58,14 +59,17 @@ export async function executeAgentPrompt(
       summary: `AI 修改：${prompt.resumeReference?.label ?? "简历内容"}`,
     };
   }
-  const messageStartIndex = context.agent.getMessages().length;
   // pi-agent-core owns the complete model -> tool -> model loop. A real user
   // message maps to exactly one prompt; the host never injects phase prompts
   // or re-prompts a half-finished resume workspace.
   context.currentUserMessage.timestamp = message.timestamp;
   context.currentUserMessage.text = prompt.text;
+  context.currentUserMessage.draftEdit = editBase ? "requested" : undefined;
   await context.refreshProfilePreferenceContext?.();
   await context.agent.prompt(messageText(message), message.timestamp);
+  // Found again afterwards: a long run may have replaced what came before it with a summary.
+  const messageStartIndex = Math.max(0, context.agent.getMessages().findIndex((item) =>
+    item.role === "user" && item.timestamp === message.timestamp));
   const runStopError = context.agent.runStopError;
   const proposed = context.workspaceStore.latest();
   const continuationDecision = proposed
@@ -81,7 +85,7 @@ export async function executeAgentPrompt(
     const messagesWithFeedback = appendResumeRunFeedback({
       messages: terminalMessages,
       userText: prompt.text,
-      state: resumeRunFeedbackState(proposed),
+      state: resumeRunFeedbackState(proposed, editBase?.workspace),
     });
     if (editBase && proposed && proposed.revision !== editBase.workspace.revision) {
       await input.resumeDrafts.proposeChange({
@@ -119,6 +123,7 @@ export async function executeAgentPrompt(
     context.agent.getMessages(),
     proposed,
     messageStartIndex,
+    userChangeDone(context.currentUserMessage),
   );
   context.agent.replaceMessages(canonicalMessages);
   if (editBase && proposed && proposed.revision !== editBase.workspace.revision) {
@@ -132,7 +137,8 @@ export async function executeAgentPrompt(
   const messagesWithFeedback = appendResumeRunFeedback({
     messages: canonicalMessages,
     userText: prompt.text,
-    state: resumeRunFeedbackState(proposed),
+    stopped: context.agent.runSignal?.aborted === true,
+    state: resumeRunFeedbackState(proposed, editBase?.workspace),
   });
   context.agent.replaceMessages(messagesWithFeedback);
   return { messages: messagesWithFeedback };

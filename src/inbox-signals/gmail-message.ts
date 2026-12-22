@@ -1,7 +1,7 @@
 import type { InboxMessagePayloadV1 } from "./inbox-signal-types.js";
 import type { MailAuthorizedClient } from "./mail-authorized-client.js";
 import { MailHttpError, record, string } from "./mail-http.js";
-import { readGmailBody, readGmailHeaders } from "./gmail-mime-body.js";
+import { calendarAttachmentIds, readGmailBody, readGmailHeaders } from "./gmail-mime-body.js";
 import { mailSender, mailSubject } from "./mail-text.js";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -35,14 +35,30 @@ async function messageIfPresent(
       await client.json(`${API}/messages/${encodeURIComponent(id)}?${query}`),
       "Gmail messages.get",
     );
-    return toPayload(connectionId, message);
+    return toPayload(connectionId, message, await attachedCalendars(client, id, message));
   } catch (error) {
     if (error instanceof MailHttpError && error.status === 404) return null;
     throw error;
   }
 }
 
-function toPayload(connectionId: string, message: Record<string, unknown>): InboxMessagePayloadV1 {
+/** Outlook and many recruiting systems send the time of an interview only in an attached invite.ics. */
+async function attachedCalendars(
+  client: MailAuthorizedClient, id: string, message: Record<string, unknown>,
+): Promise<string[]> {
+  const ids = calendarAttachmentIds(record(message.payload, "Gmail payload")).slice(0, 2);
+  return Promise.all(ids.map(async (attachmentId) => {
+    const attachment = record(await client.json(
+      `${API}/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`,
+    ), "Gmail attachments.get");
+    return typeof attachment.data === "string"
+      ? Buffer.from(attachment.data, "base64url").toString("utf8") : "";
+  }));
+}
+
+function toPayload(
+  connectionId: string, message: Record<string, unknown>, calendars: string[],
+): InboxMessagePayloadV1 {
   const payload = record(message.payload, "Gmail payload");
   const headers = readGmailHeaders(payload.headers);
   return {
@@ -52,7 +68,7 @@ function toPayload(connectionId: string, message: Record<string, unknown>): Inbo
     sender: mailSender(headers.from),
     subject: mailSubject(headers.subject),
     receivedAt: new Date(receivedTime(message.internalDate, headers.date)).toISOString(),
-    bodyText: readGmailBody(payload),
+    bodyText: readGmailBody(payload, calendars),
   };
 }
 
@@ -79,7 +95,7 @@ const RFC5322_DATE = new RegExp(
   "(?::(\\d{2}))?\\s+([+-]\\d{4}|[a-z]{1,3})(?=\\s|\\(|$)", "iu",
 );
 
-function zonedHeaderTime(value: string): number | null {
+export function zonedHeaderTime(value: string): number | null {
   const match = RFC5322_DATE.exec(value);
   const month = MONTHS.indexOf(match?.[2]?.toLowerCase() ?? "");
   const offset = zoneOffsetMinutes(match?.[7] ?? "");

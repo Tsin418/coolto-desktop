@@ -92,7 +92,7 @@ export class BrowserWriteAccessGate {
         ok: false,
         message:
           "上一批写入正等待用户在页内 Overlay 上逐项审核，暂不接受新的写入。" +
-          "请等待 browser:review-complete 事件后再决定下一步。",
+          "请停止写入，等用户在页面上完成审核后再继续。",
       };
     }
     if (Date.now() > this.#expiresAt) {

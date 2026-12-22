@@ -59,7 +59,7 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
     <header v-if="hasRecords" class="fp-header">
       <span class="fp-title">
         <ShieldAlert :size="16" :stroke-width="1.8" />
-        {{ reviewing ? $t('请在浏览器 Overlay 上逐项审核') : $t('AI 正在按你的授权填写页面') }}
+        {{ reviewing ? $t('请在浏览器页面上逐项审核') : $t('AI 正在按你的授权填写页面') }}
       </span>
       <button
         v-if="!reviewing"
@@ -79,8 +79,7 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
         :data-decision="record.decision"
       >
         <span class="fp-label">
-          {{ record.label || record.fillId }}
-          <span class="fp-type">{{ record.elementType }}</span>
+          {{ record.label || $t('未命名字段') }}
         </span>
         <span class="fp-value">{{ record.writtenValue }}</span>
         <span class="fp-badge" :data-decision="record.decision">
@@ -117,45 +116,36 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
 
     <div v-if="captcha" class="fp-captcha">
       <span>
-        {{ $tf('检测到 {captcha}，AI 已暂停写入。请你手动通过验证码后再让 AI 继续。', { captcha: captchaLabel }) }}
+        {{ $tf('页面上有 {captcha}，Agent 不会处理它，请你在浏览器里完成。', { captcha: captchaLabel }) }}
       </span>
-      <button type="button" @click="emit('dismissCaptcha')">{{ $t('已处理') }}</button>
+      <button type="button" @click="emit('dismissCaptcha')">{{ $t('好的') }}</button>
     </div>
   </div>
 </template>
 
 <style scoped>
 .fill-progress-card {
-  border: 1px solid #d4d4d8;
   border-radius: 10px;
-  background: #fafaf9;
+  background: var(--surface);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  color: var(--text);
   font-size: 13px;
 }
 .fp-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
 }
 .fp-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #334155;
   font-weight: 600;
-}
-.fp-abort {
-  border: 1px solid #ef4444;
-  color: #ef4444;
-  background: #fff;
-  border-radius: 6px;
-  padding: 4px 10px;
-  cursor: pointer;
-  font: inherit;
 }
 .fp-list {
   list-style: none;
@@ -171,53 +161,29 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
   gap: 10px;
   align-items: center;
   padding: 6px 8px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--bg);
   border-radius: 8px;
 }
-.fp-item[data-decision="accepted"] {
-  border-color: #22c55e;
-}
-.fp-item[data-decision="rejected"] {
-  border-color: #ef4444;
-  opacity: 0.75;
-}
-.fp-label {
-  color: #0f172a;
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fp-type {
-  font-size: 11px;
-  color: #94a3b8;
-  text-transform: uppercase;
-}
+.fp-label,
 .fp-value {
-  color: #475569;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.fp-value { color: var(--text-soft); }
+.fp-item[data-decision="rejected"] .fp-value { text-decoration: line-through; }
 .fp-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #64748b;
+  color: var(--muted);
 }
-.fp-badge[data-decision="accepted"] {
-  color: #16a34a;
-}
-.fp-badge[data-decision="rejected"] {
-  color: #dc2626;
-}
+.fp-badge[data-decision="accepted"] { color: var(--success); }
+.fp-badge[data-decision="rejected"] { color: var(--danger); }
 .fp-summary {
   margin: 0;
-  color: #64748b;
+  color: var(--muted);
   font-size: 12px;
 }
 .fp-outcome,
@@ -228,23 +194,23 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
   justify-content: space-between;
   padding: 8px 10px;
   border-radius: 8px;
+  background: var(--bg);
 }
-.fp-outcome {
-  background: #ecfdf5;
-  color: #065f46;
-}
-.fp-captcha {
-  background: #fef3c7;
-  color: #92400e;
-}
+.fp-outcome { color: var(--success); }
+.fp-captcha { color: var(--warning); }
+.fp-abort,
 .fp-outcome button,
 .fp-captcha button {
-  border: none;
-  background: rgba(15, 23, 42, 0.1);
-  color: inherit;
-  padding: 4px 10px;
+  flex: none;
   border-radius: 6px;
+  background: var(--surface-strong);
+  color: var(--text);
+  padding: 4px 10px;
   cursor: pointer;
   font: inherit;
 }
+.fp-abort { color: var(--danger); }
+.fp-abort:hover,
+.fp-outcome button:hover,
+.fp-captcha button:hover { background: color-mix(in srgb, var(--text) 12%, var(--surface-strong)); }
 </style>

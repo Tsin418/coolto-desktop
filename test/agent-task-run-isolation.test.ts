@@ -10,6 +10,7 @@ import {
 import { ManagedTaskPolicyHooks } from "../src/agent-task/managed-task-policy-hooks.js";
 import type { BrowserAgentController } from "../src/browser/agent-control-types.js";
 import { applyToolCapabilities } from "../src/tools/tool-capabilities.js";
+import { acceptPageCard } from "./support/page-card.js";
 
 const OWNER_ID = "owner-safety";
 
@@ -34,6 +35,7 @@ async function setup() {
   });
   const firstRun = await services.tasks.startRun({ taskId: task.id, wakeCause: "user" });
   let url = "https://jobs.example/apply";
+  acceptPageCard(services, task.id, "tab-1", url);
   let accessGranted = false;
   const browser = {
     getActiveTab: () => ({

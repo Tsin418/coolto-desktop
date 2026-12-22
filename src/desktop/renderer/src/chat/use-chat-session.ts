@@ -134,7 +134,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     current.value = next;
     clearRunState();
     pendingApproval.value = approvalByConversation.get(conversationId);
-    jd.switchConversation(conversationId);
+    jd.switchConversation(conversationId, next.jdArtifacts);
     match.switchConversation(conversationId, next.matchReports);
     if (force) await refreshConversationList();
   }
@@ -197,6 +197,8 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     openDialog,
     confirmDialog,
     send: run.send,
+    retry: run.retry,
+    referenceOf: run.referenceOf,
     resolveApproval: run.resolveApproval,
     openJdDetail: jd.openDetail,
     openMatchDetail: match.openDetail,

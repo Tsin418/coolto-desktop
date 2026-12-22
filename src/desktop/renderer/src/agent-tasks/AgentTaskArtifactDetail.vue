@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { AgentTaskArtifactView } from "@desktop/types";
+import FollowUpDraft from "./FollowUpDraft.vue";
 
 defineProps<{ artifact: AgentTaskArtifactView }>();
 
 function sourceLabel(value: string): string {
   if (value.startsWith("web:")) return value.slice(4);
   if (value.startsWith("jd:")) return "当前 JD";
-  if (value.startsWith("resume:")) return "当前 Resume";
+  if (value.startsWith("resume:")) return "当前简历";
   if (value.startsWith("experience:")) return "经历证据";
   return "已验证来源";
 }
@@ -15,8 +16,8 @@ function sourceLabel(value: string): string {
 <template>
   <div class="artifact-detail">
     <template v-if="artifact.kind === 'follow_up_draft'">
-      <p>{{ artifact.detail.body }}</p>
-      <small>{{ new Date(artifact.detail.scheduledFor).toLocaleString() }} · {{ artifact.detail.timezone }}</small>
+      <FollowUpDraft :subject="artifact.title" :body="artifact.detail.body" />
+      <small>{{ $t('建议发送时间') }}：{{ new Date(artifact.detail.scheduledFor).toLocaleString($locale()) }} · {{ artifact.detail.timezone }}</small>
     </template>
     <template v-else-if="artifact.kind === 'interview_brief'">
       <section v-for="section in artifact.detail.sections" :key="section.heading">
@@ -31,7 +32,7 @@ function sourceLabel(value: string): string {
     <template v-else>
       <p>{{ artifact.detail.rationale }}</p>
       <blockquote v-for="quote in artifact.detail.evidenceQuotes" :key="quote">{{ quote }}</blockquote>
-      <small v-if="artifact.detail.deadlineAt">{{ $t('截止时间') }}：{{ new Date(artifact.detail.deadlineAt).toLocaleString() }}</small>
+      <small v-if="artifact.detail.deadlineAt">{{ $t('截止时间') }}：{{ new Date(artifact.detail.deadlineAt).toLocaleString($locale()) }}</small>
     </template>
   </div>
 </template>

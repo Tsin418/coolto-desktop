@@ -21,7 +21,7 @@ const BROWSER_WRITE = new Set([
   "browser_tag_elements", "browser_fill_field", "browser_select_option",
   "browser_set_checked", "browser_click_element", "browser_scroll_to",
   "browser_upload_file", "browser_keypress", "browser_hover", "browser_drag",
-  "browser_upload_delivery_resume",
+  "browser_upload_delivery_resume", "browser_upload_library_resume",
   "browser_upload_frozen_resume",
 ]);
 const RECRUITING_FORM_READ: Record<string, true> = {
@@ -86,14 +86,15 @@ function capabilityFor(tool: AgentTool): ToolCapabilityMetadataV1 {
   if (tool.name === "browser_download") return metadata({
     scope: "browser.download", fresh: true, reconcile: true,
   });
-  if (tool.name === "request_write_access" || tool.name === "browser_start_review") {
-    return metadata({
-      scope: tool.name === "request_write_access"
-        ? "browser.request_access" : "browser.review",
-      fresh: false,
-      unattendedAllowed: false,
-    });
-  }
+  // Asking changes nothing: it shows a card, and the page stays closed until the user accepts it.
+  if (tool.name === "request_write_access") return {
+    sideEffect: "reversible", risk: "R1", requiredScopes: ["browser.read"],
+    concurrency: "sequential", idempotency: "request_key", evidence: "none",
+    requiresFreshObservation: false, unattendedAllowed: true,
+  };
+  if (tool.name === "browser_start_review") return metadata({
+    scope: "browser.review", fresh: false, unattendedAllowed: false,
+  });
   if (TASK_LIFECYCLE.has(tool.name)) {
     return {
       sideEffect: "reversible", risk: "R1", requiredScopes: ["task.lifecycle"],

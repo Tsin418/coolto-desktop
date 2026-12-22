@@ -1,47 +1,27 @@
 <script setup lang="ts">
-import { ArrowUpRight, CheckCircle, AlertCircle } from "@lucide/vue";
+import { ArrowUpRight, CheckCircle, AlertCircle, RefreshCw } from "@lucide/vue";
 
 import type { MatchReportArtifactData } from "../../../../desktop/shared/types";
-import { translate } from "../i18n/locale";
+import {
+  canMatchAgain, severityLabel, displayScore, staleReasonText, tierColor, tierLabel,
+} from "../job-assets/match-report-labels";
 
 defineProps<{
   report: MatchReportArtifactData;
+  /** A run is going on: no new request can be sent. */
+  busy?: boolean;
 }>();
 
 defineEmits<{
   open: [reportId: string];
+  rematch: [];
 }>();
-
-function tierLabel(tier: MatchReportArtifactData["tier"]): string {
-  if (tier === "excellent") return translate("优秀");
-  if (tier === "good") return translate("良好");
-  if (tier === "moderate") return translate("基本匹配");
-  return translate("较弱");
-}
-
-function tierColor(tier: MatchReportArtifactData["tier"]): string {
-  if (tier === "excellent") return "#5c9e6f";
-  if (tier === "good") return "#5b8fd4";
-  if (tier === "moderate") return "#c8943a";
-  return "#b95a5a";
-}
-
-function severityLabel(severity: string): string {
-  if (severity === "must_have") return translate("必须");
-  if (severity === "preferred") return translate("优先");
-  return translate("可选");
-}
-
-function displayScore(report: MatchReportArtifactData): number {
-  return typeof report.displayScore === "number"
-    ? report.displayScore
-    : Math.round(report.finalScore);
-}
 </script>
 
 <template>
+  <div class="match-report-card">
   <button
-    class="match-report-card"
+    class="match-card-open-area"
     type="button"
     @click="$emit('open', report.reportId)"
   >
@@ -86,4 +66,17 @@ function displayScore(report: MatchReportArtifactData): number {
       <span class="match-gap-text">{{ report.gaps[0]!.requirementText }}</span>
     </div>
   </button>
+  <div v-if="report.expired" class="match-stale-row">
+    <span>{{ staleReasonText(report) }}</span>
+    <button
+      v-if="canMatchAgain(report)"
+      class="secondary-button icon-label"
+      type="button"
+      :disabled="busy"
+      @click="$emit('rematch')"
+    >
+      <RefreshCw :size="13" aria-hidden="true" />{{ $t('重新匹配') }}
+    </button>
+  </div>
+  </div>
 </template>

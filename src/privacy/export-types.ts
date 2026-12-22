@@ -9,7 +9,8 @@ export interface ExportScope {
   localConversations: boolean;
   localDrafts: boolean;
   localTasks: boolean;
-  rawFiles: false;
+  /** Uploaded materials and original resumes, with their content. */
+  rawFiles: boolean;
 }
 
 export interface ExportSnapshotView {
@@ -62,6 +63,14 @@ export interface ExportLocalPayload {
   conversations?: unknown[];
   drafts?: unknown[];
   tasks?: unknown[];
+  /** Earlier texts of each experience, oldest first. */
+  experienceHistory?: unknown[];
+  /** Answers the user confirmed for job application forms. */
+  answers?: unknown[];
+  /** Uploaded materials; the bytes are base64 inside the encrypted body. */
+  materials?: unknown[];
+  /** Original resumes kept for applications, with their bytes. */
+  deliveryFiles?: unknown[];
 }
 
 export interface ExportPayloadV1 {

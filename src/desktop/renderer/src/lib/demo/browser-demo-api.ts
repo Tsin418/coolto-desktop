@@ -16,7 +16,7 @@ export function createBrowserDemoApi(): DesktopApi {
   const now = new Date();
   const draft = createDemoDraft(now);
   const chat = createDemoChatApis(draft, now);
-  let currentUser: DesktopUser = {
+  const currentUser: DesktopUser = {
     id: "preview-user",
     email: "preview@example.com",
   };
@@ -26,34 +26,18 @@ export function createBrowserDemoApi(): DesktopApi {
     prepareDelete: async (): Promise<never> => { throw new Error("Demo 不支持 Tracker 子记录维护"); },
     executeProposal: async (): Promise<never> => { throw new Error("Demo 不支持 Tracker 子记录维护"); },
   };
+  const demoRestore = async (): Promise<never> => { throw new Error("Browser Demo 不执行真实数据恢复"); };
   return {
     platform: "darwin",
     auth: {
       getCurrentUser: async () => currentUser,
-      getCredits: async () => ({
-        weeklyFreeCredits: 10,
-        creditBalance: 15,
-        planType: "NONE",
-        hasFreeTrial: true,
-        unlimited: false,
-        recentTransactions: [],
-      }),
-      requestEmailCode: async () => ({
-        challengeId: crypto.randomUUID(),
-        expiresAt: new Date(Date.now() + 600_000).toISOString(),
-        retryAfterSeconds: 60,
-      }),
-      verifyEmailCode: async (email) => {
-        currentUser = { id: "preview-user", email };
-        return currentUser;
-      },
       logout: async () => undefined,
-      syncNow: async () => undefined,
       onSyncCompleted: () => () => undefined,
     },
     aiProvider: {
-      get: async () => ({ baseUrl: "https://api.deepseek.com", modelId: "deepseek-chat", hasApiKey: false }),
+      get: async () => ({ baseUrl: "https://api.deepseek.com", modelId: "deepseek-flash", hasApiKey: false }),
       save: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
+      test: async () => { throw new Error("Browser Demo 不连接模型服务"); },
     },
     privacy: {
       getState: async () => ({
@@ -98,28 +82,23 @@ export function createBrowserDemoApi(): DesktopApi {
       onStateChange: () => () => undefined,
       onDeletionStateChange: () => () => undefined,
     },
-    checkout: {
-      plans: async () => [
-        { planType: "WEEKLY", priceCny: 990, credits: 100, validDays: 7 },
-        { planType: "MONTHLY", priceCny: 2990, credits: 350, validDays: 30 },
-      ],
-      create: async (planType) => ({
-        checkoutId: `demo-${planType}-${Date.now()}`,
-        afdianUrl: `https://ifdian.net/order/create?custom_order_id=demo&plan_type=${planType}`,
-      }),
-      verify: async () => ({ status: "pending", credits: 0 }),
-    },
     shell: {
       openExternal: async () => undefined,
     },
     mailConnections: {
       providers: async () => [
-        { provider: "gmail", configured: false, requiredReadScope: "gmail.readonly", sendPermissionRequested: false },
-        { provider: "outlook", configured: false, requiredReadScope: "Mail.Read", sendPermissionRequested: false },
+        { provider: "gmail", configured: false, requiredReadScope: "gmail.readonly", sendPermissionRequested: false,
+          source: "none", clientId: null, hasClientSecret: false },
+        { provider: "outlook", configured: false, requiredReadScope: "Mail.Read", sendPermissionRequested: false,
+          source: "none", clientId: null, hasClientSecret: false },
       ],
       list: async () => [],
       connect: async () => { throw new Error("Demo 模式未配置邮箱 OAuth"); },
-      disconnect: async () => undefined,
+      disconnect: async () => ({ provider: "gmail", accessRevoked: true }),
+      cancelConnect: async () => undefined,
+      saveClient: async () => { throw new Error("Demo 模式未配置邮箱 OAuth"); },
+      removeClient: async () => undefined,
+      readMailFile: async () => { throw new Error("邮件文件无法读取"); },
     },
     calendar: {
       status: async () => ({ supported: true, authorization: "write_only",
@@ -130,6 +109,10 @@ export function createBrowserDemoApi(): DesktopApi {
         message: "可添加事件；改期或取消需要完整权限" }),
       syncInterview: async () => ({ outcome: "created", message: "面试已添加到系统日历" }),
       openSystemSettings: async () => undefined,
+      saveInterviewFile: async () => ({ outcome: "canceled" }),
+      openInterviewFile: async () => { throw new Error("Demo 不支持日历文件"); },
+      linkedInterviews: async () => [],
+      releaseDeleted: async () => ({ removed: 0, kept: 0 }),
       onOpenInterview: () => () => undefined,
     },
     onboarding: {
@@ -137,6 +120,7 @@ export function createBrowserDemoApi(): DesktopApi {
       start: async () => ({ status: { version: 1, state: "completed", step: "completed", conversationId: null, completedAt: new Date().toISOString() }, conversation: null }),
       advance: async () => { throw new Error("Browser Demo 不运行首次体验"); },
       openBrowserDemo: async () => undefined,
+      restart: async () => undefined,
       skip: async () => ({ status: { version: 1, state: "completed", step: "completed", conversationId: null, completedAt: new Date().toISOString() }, conversation: null }),
       complete: async () => ({ status: { version: 1, state: "completed", step: "completed", conversationId: null, completedAt: new Date().toISOString() }, conversation: null }),
     },
@@ -151,8 +135,10 @@ export function createBrowserDemoApi(): DesktopApi {
         percent: null,
         message: null,
         errorStage: null,
+        problem: null,
       }),
       check: async () => undefined,
+      download: async () => undefined,
       install: async () => undefined,
       onStateChange: () => () => undefined,
     },
@@ -174,6 +160,11 @@ export function createBrowserDemoApi(): DesktopApi {
       cancel: async () => { throw new Error("Demo 不支持 Agent 任务"); },
       revoke: async () => { throw new Error("Demo 不支持 Agent 任务"); },
       submissionReceipt: async () => undefined,
+      delete: async () => undefined,
+      prepareRetry: async () => { throw new Error("Demo 不支持 Agent 任务"); },
+      startOver: async () => undefined,
+      heldSubmissions: async () => [],
+      resolveSubmission: async () => ({ applicationId: null }),
     },
     library: createDemoLibraryApi(),
     deliveryResumeFiles: {
@@ -188,7 +179,7 @@ export function createBrowserDemoApi(): DesktopApi {
       search: async () => ({ items: [], nextCursor: null }),
       get: async () => { throw new Error("Demo 中没有经历"); },
       history: async () => ({
-        items: [], nextCursor: null, pendingRevision: null, unavailable: false,
+        items: [], nextCursor: null,
       }),
       prepareCreate: async () => { throw new Error("Demo 不支持经历维护"); },
       prepareUpdate: async () => { throw new Error("Demo 不支持经历维护"); },
@@ -234,8 +225,12 @@ export function createBrowserDemoApi(): DesktopApi {
       reportDraftSaveState: async () => undefined,
       completeSaveBeforeClose: async () => undefined,
       onSaveBeforeClose: () => () => undefined,
-      desktopPrefs: async () => ({ alwaysOnTop: false }),
-      setAlwaysOnTop: async (alwaysOnTop) => ({ alwaysOnTop }),
+      onQuitBlocked: () => () => undefined,
+      quit: async () => undefined,
+      desktopPrefs: async () => ({ alwaysOnTop: false, closeToTray: true }),
+      setAlwaysOnTop: async (alwaysOnTop) => ({ alwaysOnTop, closeToTray: true }),
+      setCloseToTray: async (closeToTray) => ({ alwaysOnTop: false, closeToTray }),
+      setLanguage: async () => undefined,
       assetUsage: async () => ({
         experiences: 2, experienceMax: 200, resumes: 1, resumeMax: 100,
       }),
@@ -244,6 +239,10 @@ export function createBrowserDemoApi(): DesktopApi {
       clearLocal: async () => {
         throw new Error("Browser Demo 不执行真实本地清除");
       },
+      restore: {
+        choose: async () => undefined, open: demoRestore, apply: demoRestore, cancel: async () => undefined,
+      },
+      recovery: { check: async () => ({ problem: null }), openFolder: async () => undefined, clear: demoRestore },
     },
     browser: createDemoBrowserApi(),
   };

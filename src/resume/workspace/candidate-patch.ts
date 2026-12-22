@@ -42,6 +42,8 @@ export function applyCandidatePatch(
   sourceBindings: readonly BulletEvidenceBinding[],
   operations: readonly ResumePatchOperation[],
   additionalNumericEvidenceByBullet: ReadonlyMap<string, string> = new Map(),
+  /** Lines whose source is recorded elsewhere, such as a fact the user added in the chat. */
+  unboundBulletIds: ReadonlySet<string> = new Set(),
 ): PatchedResumeCandidate {
   if (!operations.length) {
     throw new ResumeWorkspaceError(
@@ -72,7 +74,7 @@ export function applyCandidatePatch(
       );
     }
   }
-  assertBindingCoverage(structure, bindings);
+  assertBindingCoverage(structure, bindings, unboundBulletIds);
   const ledger = new EvidenceLedger(snapshot);
   for (const binding of bindings.values()) {
     ledger.reserve(
@@ -225,10 +227,11 @@ function toResumeBullet(binding: BulletEvidenceBinding) {
 function assertBindingCoverage(
   structure: ResumeStructure,
   bindings: ReadonlyMap<string, BulletEvidenceBinding>,
+  unboundBulletIds: ReadonlySet<string>,
 ): void {
   const bulletIds = structure.sections.flatMap((section) =>
     section.items.flatMap((item) => item.bullets.map((bullet) => bullet.id)),
-  );
+  ).filter((id) => !unboundBulletIds.has(id));
   if (
     bulletIds.length !== bindings.size ||
     new Set(bulletIds).size !== bulletIds.length ||

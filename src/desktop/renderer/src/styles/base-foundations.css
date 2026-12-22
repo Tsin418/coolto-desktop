@@ -30,6 +30,21 @@ textarea {
   font: inherit;
 }
 
+/* The browser's own placeholder is half transparent and too faint to read. */
+::placeholder {
+  color: var(--muted-light);
+  opacity: 1;
+}
+
+/* These fields have no frame of their own: the box around them shows the focus. */
+.tracker-search:focus-within,
+.repository-search:focus-within,
+.experience-search:focus-within,
+.material-library-search:focus-within,
+.approval-custom:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent);
+}
+
 button {
   border: 0;
 }
@@ -222,3 +237,6 @@ button:disabled {
   width: var(--window-controls-width, 0px);
   height: 48px;
 }
+
+/* Quitting asks about dialogs that are open, so the question lies above every one of them. */
+.dialog-backdrop.dialog-backdrop--topmost { z-index: 200; }

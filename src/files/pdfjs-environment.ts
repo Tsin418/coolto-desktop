@@ -31,6 +31,24 @@ export async function ensurePdfEnvironment(): Promise<void> {
   }
 }
 
+type Pdfjs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+
+/**
+ * Loads pdf.js with its Node code paths. pdf.js takes an Electron utility process (where scans
+ * are recognized) for a web page and then asks for a browser worker, so while it loads the
+ * process is presented as the main one, which pdf.js does treat as Node.
+ */
+export function loadPdfjs(load: NodeJS.Require): Pdfjs {
+  const type = Object.getOwnPropertyDescriptor(process, "type");
+  if (type && type.configurable !== true) return load("pdfjs-dist/legacy/build/pdf.mjs") as Pdfjs;
+  if (type) Object.defineProperty(process, "type", { value: "browser", configurable: true });
+  try {
+    return load("pdfjs-dist/legacy/build/pdf.mjs") as Pdfjs;
+  } finally {
+    if (type) Object.defineProperty(process, "type", type);
+  }
+}
+
 function installPolyfill(): void {
   const globals = globalThis as Record<string, unknown>;
   globals.DOMMatrix = MinimalDOMMatrix;

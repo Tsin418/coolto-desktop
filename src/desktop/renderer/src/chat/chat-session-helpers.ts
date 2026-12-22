@@ -2,6 +2,7 @@ import type { Ref } from "vue";
 
 import { latestNewAssistantMessageId } from "@desktop/artifact-anchor";
 import type {
+  ApprovalResultArtifact,
   ChatMessage,
   ConversationDetail,
   DesktopApprovalRequest,
@@ -10,6 +11,21 @@ import type {
 import type { ToolRun } from "./tool-run-state";
 import type { useJdArtifacts } from "./use-jd-artifacts";
 import type { useMatchReports } from "./use-match-reports";
+
+/** Not when the message has to change first: a reference that went stale fails the same way again. */
+export function retryHelps(error: string): boolean {
+  return !error.includes("移除引用");
+}
+
+/** Below the message the card belonged to; the saved conversation brings the same line back later. */
+export function showApprovalResult(
+  conversation: ConversationDetail | undefined, result: ApprovalResultArtifact,
+): void {
+  if (!conversation || conversation.approvalResults?.some((item) => item.requestId === result.requestId)) return;
+  const anchorMessageId = conversation.messages.at(-1)?.id;
+  conversation.approvalResults = [...conversation.approvalResults ?? [],
+    { ...result, ...(anchorMessageId ? { anchorMessageId } : {}) }];
+}
 
 export function optimisticUserMessage(
   text: string,

@@ -1,5 +1,8 @@
 import type { JsonValue } from "../../../agent-task/json-types.js";
 import type { AgentTaskStatus } from "../../../agent-task/task-types.js";
+import type {
+  HeldSubmissionDecision, HeldSubmissionResult, HeldSubmissionView, SubmissionReceiptView,
+} from "./agent-submissions.js";
 
 export interface AgentTaskDelegationInput {
   conversationId: string;
@@ -56,7 +59,6 @@ export interface FollowUpLoopPrepareInput {
   conversationId: string;
   goal: string;
   applicationId: string;
-  allowedDomains: string[];
   checkIntervalHours: number;
   expiresAt: string;
 }
@@ -184,6 +186,8 @@ export type AgentTaskArtifactView = AgentTaskArtifactBaseView & (
 
 export interface AgentTaskDetailView {
   task: AgentTaskView;
+  /** What the last run reported when it ended; null when it ended without a report. */
+  lastReport: string | null;
   grant: null | {
     id: string;
     allowedDomains: string[];
@@ -193,6 +197,8 @@ export interface AgentTaskDetailView {
     expiresAt: string;
     revokedAt: string | null;
     loop: AgentTaskLoopSummary | null;
+    /** Starts by itself at a planned time, so it needs no first click. */
+    autoStarts: boolean;
   };
   receipts: AgentTaskReceiptView[];
   activity: AgentTaskActivityView[];
@@ -217,17 +223,13 @@ export interface AgentTaskDesktopApi {
   cancel(taskId: string): Promise<AgentTaskDetailView>;
   revoke(taskId: string): Promise<AgentTaskDetailView>;
   submissionReceipt(applicationId: string): Promise<SubmissionReceiptView | undefined>;
-}
-
-export interface SubmissionReceiptView {
-  id: string;
-  jdId: string;
-  resumeId: string;
-  resumeContentHash: string;
-  company: string;
-  role: string;
-  targetUrl: string;
-  siteApplicationId: string | null;
-  status: "confirmed" | "pending" | "failed";
-  createdAt: string;
+  delete(taskId: string): Promise<void>;
+  /** The same scope as a proposal the user confirms again. */
+  prepareRetry(taskId: string): Promise<AgentTaskProposalView>;
+  /** Sets an unreadable local task file aside and starts with an empty one. */
+  startOver(): Promise<void>;
+  heldSubmissions(): Promise<HeldSubmissionView[]>;
+  resolveSubmission(
+    submissionId: string, decision: HeldSubmissionDecision,
+  ): Promise<HeldSubmissionResult>;
 }

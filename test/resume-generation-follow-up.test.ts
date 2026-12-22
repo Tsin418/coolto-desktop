@@ -102,6 +102,28 @@ test("a host material boundary stops after the tool even if quotes would differ"
   } as never), true);
 });
 
+test("rereading the draft does not cut off the answer the user just gave", async () => {
+  const store = new ResumeWorkspaceStore();
+  const create = createResumeWorkspaceTool(
+    createWorkspaceSnapshotBuilder(), new FixtureResumeCompiler(), store,
+  );
+  await create.execute("answered-boundary", {
+    jdId: "jd-1", language: "zh-CN",
+    experiences: [{ experienceId: "work-1", tier: "main" }],
+  });
+  forceMaterialBoundary(store);
+  const requestedAt = Date.parse(store.latest()!.materialRequest!.requestedAt);
+  const stop = (userTimestamp: number | undefined, ...toolNames: string[]) =>
+    createResumeInteractionStop(store, () => "我还带过 3 名实习生", () => userTimestamp)({
+      toolResults: toolNames.map((toolName) => ({ toolName, isError: false, details: {} })),
+      message: { role: "assistant", content: [], timestamp: 2 },
+    } as never);
+  assert.equal(stop(requestedAt + 1_000, "get_resume_workspace"), false);
+  assert.equal(stop(requestedAt - 1_000, "get_resume_workspace"), true, "a question the user has not seen yet");
+  assert.equal(stop(requestedAt + 1_000, "get_resume_workspace", "add_resume_material"), true);
+  assert.equal(stop(undefined, "get_resume_workspace"), true);
+});
+
 test("a text-only stop at an existing material boundary requires one resolution tool", async () => {
   const store = new ResumeWorkspaceStore();
   const create = createResumeWorkspaceTool(

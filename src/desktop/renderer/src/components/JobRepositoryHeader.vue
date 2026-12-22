@@ -5,12 +5,14 @@ import {
   FileText,
   FileUp,
   Menu,
+  Plus,
   RefreshCw,
   Search,
 } from "@lucide/vue";
 
 import type {
   JobFilter,
+  RepositorySort,
   RepositoryView,
   ResumeFilter,
 } from "../job-assets/job-repository-filter";
@@ -27,6 +29,8 @@ defineProps<{
   query: string;
   jobFilter: JobFilter;
   resumeFilter: ResumeFilter;
+  sort: RepositorySort;
+  hasConflicts: boolean;
   deliveryFileCount: number;
   loading: boolean;
 }>();
@@ -35,6 +39,8 @@ defineEmits<{
   "update:query": [value: string];
   "update:jobFilter": [value: JobFilter];
   "update:resumeFilter": [value: ResumeFilter];
+  "update:sort": [value: RepositorySort];
+  addJob: [];
   refresh: [];
   toggleSidebar: [];
   applications: [];
@@ -91,10 +97,24 @@ defineEmits<{
           :view="view"
           :job-filter="jobFilter"
           :resume-filter="resumeFilter"
+          :sort="sort"
+          :has-conflicts="hasConflicts"
+          @update:sort="$emit('update:sort', $event)"
           @update:job-filter="$emit('update:jobFilter', $event)"
           @update:resume-filter="$emit('update:resumeFilter', $event)"
           @clear="$emit('clearFilters')"
         />
+        <button
+          v-if="view === 'jobs'"
+          class="primary-button icon-label"
+          type="button"
+          :title="$t('添加岗位')"
+          :aria-label="$t('添加岗位')"
+          @click="$emit('addJob')"
+        >
+          <Plus :size="14" aria-hidden="true" />
+          <span class="repository-toolbar-action-label">{{ $t('添加岗位') }}</span>
+        </button>
         <button
           v-if="view === 'resumes'"
           class="primary-button icon-label"
@@ -110,6 +130,8 @@ defineEmits<{
         <button
           class="secondary-button icon-label repository-applications"
           type="button"
+          :title="$t('投递记录')"
+          :aria-label="$t('投递记录')"
           @click="$emit('applications')"
         >
           <ClipboardList :size="14" aria-hidden="true" />

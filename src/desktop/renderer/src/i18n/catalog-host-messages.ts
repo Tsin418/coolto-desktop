@@ -6,8 +6,8 @@ export const hostMessages: Record<string, string> = {
     "The key file of the local database is missing or damaged, so saved content cannot be read for now. Nothing was changed. Restore payload-key.coolto in the Coolto data folder from a backup, then restart. Without a backup, move the sync folder elsewhere and Coolto will start empty.",
   "首次体验进度无法读取，点击“跳过引导”即可直接使用 Coolto。":
     "Onboarding progress cannot be read. Choose “Skip” to start using Coolto.",
-  "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key 后保存；本机模型服务不校验 Key 时可填任意内容。":
-    "The address points to a different server, and the saved API key is only for the old one. Enter the API key for the new address, then save. A local model server that does not check keys accepts any text.",
+  "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key。":
+    "The address points to a different server, and the saved API key is only for the old one. Enter the API key for the new address.",
   "无法读取本机保存的经历、JD、简历和投递，导出没有完成。数据没有被改动，请重新启动 Coolto 后再试。":
     "Saved experiences, JDs, resumes and applications could not be read, so the export was not completed. Nothing was changed. Restart Coolto and try again.",
   "无法读取已保存的邮箱连接，请在设置中重新连接邮箱":
@@ -17,7 +17,6 @@ export const hostMessages: Record<string, string> = {
     "No AI model is set up yet. Enter the address, model name and API key in Settings → AI provider.",
   "有补充内容没有在你本轮消息中逐字出现，已放进确认卡。你确认后才会写入经历并用于简历；拒绝则不会使用。":
     "Some added details do not appear word for word in your latest message, so they are on a confirmation card. They are saved to your experience and used in the resume only if you confirm; if you decline, they are not used.",
-  "投递记录已变化，请重新检查后再确认": "This application has changed. Review it and confirm again.",
   "系统日历中的原事件已不存在，已重新添加面试":
     "The original Calendar event no longer exists. The interview was added again.",
   "完整日历权限刚刚生效，请重启 Coolto 后再次同步":

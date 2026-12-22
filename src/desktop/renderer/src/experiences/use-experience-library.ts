@@ -1,13 +1,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import type {
-  ExperienceCategory,
   ExperienceDetail,
   ExperienceSummary,
 } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { desktopApi } from "../lib/desktop-api";
 import { localeCode } from "../i18n/locale";
+import type { ExperienceKind } from "../../../../experience/experience-kind.js";
 import {
   filterExperienceCatalog,
   groupExperienceTimeline,
@@ -25,7 +25,7 @@ export function useExperienceLibrary(options: {
 } = {}) {
   const catalog = ref<ExperienceSummary[]>([]);
   const query = ref("");
-  const category = ref<ExperienceCategory | "">("");
+  const category = ref<ExperienceKind | "">("");
   const status = ref<"active" | "archived">("active");
   const tags = ref<string[]>([]);
   const selectedId = ref<string>();
@@ -33,7 +33,6 @@ export function useExperienceLibrary(options: {
   const detailOpen = ref(false);
   const loading = ref(false);
   const detailLoading = ref(false);
-  const syncing = ref(false);
   const error = ref<string>();
   const focusedItems = ref<ExperienceSummary[]>([]);
   const focusedIds = ref<string[]>([]);
@@ -217,26 +216,11 @@ export function useExperienceLibrary(options: {
   });
   onBeforeUnmount(() => unsubscribeSync?.());
 
-  const pendingCount = computed(
-    () => catalog.value.filter((item) => item.syncStatus && item.syncStatus !== "clean").length,
-  );
-
-  async function syncAll(): Promise<void> {
-    if (syncing.value) return;
-    syncing.value = true;
-    try {
-      await desktopApi.auth.syncNow();
-      await load(selectedId.value);
-    } finally {
-      syncing.value = false;
-    }
-  }
-
   return {
     availableTags, catalog, category, clearFilters, detailLoading, detailOpen,
     clearImportedFocus, error, filterCount, focusActive, focusLoading,
     focusMissingCount, focusedIds, focusImportedExperiences, groups, load,
-    loading, moveImportedFocus, pendingCount, query, select, selected, selectedId,
-    status, syncAll, syncing, tags, toggleTag, visible,
+    loading, moveImportedFocus, query, select, selected, selectedId,
+    status, tags, toggleTag, visible,
   };
 }

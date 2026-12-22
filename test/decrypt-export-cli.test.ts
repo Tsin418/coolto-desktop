@@ -46,7 +46,7 @@ before(async () => {
     },
   );
   await service.export({
-    includeCloudAssets: false, includeConversations: true, includeDrafts: false, includeTasks: false,
+    includeCloudAssets: false, includeConversations: true, includeDrafts: false, includeTasks: false, includeFiles: false,
     passphrase: PASSPHRASE,
   });
   envelope = JSON.parse(await readFile(exported, "utf8")) as ExportEnvelopeV1;

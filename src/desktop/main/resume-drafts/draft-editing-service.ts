@@ -4,7 +4,7 @@ import type {
   ResumeDraftLineSpacingInput,
   ResumeDraftRestoreInput,
 } from "../../shared/types.js";
-import { updateDraftWorkspace } from "../../../resume/draft/projection.js";
+import { updateDraftWorkspace, withFirstVersion } from "../../../resume/draft/projection.js";
 import { ResumeManualEditor } from "../../../resume/draft/manual-editor.js";
 import { ResumeDraftService } from "./resume-draft-service.js";
 import { restoreDraftCheckpoint } from "./draft-restore.js";
@@ -31,7 +31,7 @@ export class ResumeDraftEditingService {
       input.text,
     );
     const updated = updateDraftWorkspace(
-      current,
+      withFirstVersion(current),
       requireConversationId(current.conversationIds),
       workspace,
     );
@@ -65,7 +65,7 @@ export class ResumeDraftEditingService {
       input.scalePercent,
     );
     const updated = updateDraftWorkspace(
-      current,
+      withFirstVersion(current),
       requireConversationId(current.conversationIds),
       workspace,
     );
@@ -77,6 +77,17 @@ export class ResumeDraftEditingService {
         "调整行间距",
       ),
     );
+  }
+
+  /** After an app update the stored measurement may no longer be what the page prints as. */
+  public async remeasure(artifactId: string): Promise<boolean> {
+    const current = await this.drafts.get(artifactId);
+    if (current.pendingChange) return false;
+    const workspace = await this.editor.remeasure(current.workspace);
+    if (!workspace) return false;
+    await this.drafts.save(updateDraftWorkspace(
+      current, requireConversationId(current.conversationIds), workspace));
+    return true;
   }
 
   public async restore(

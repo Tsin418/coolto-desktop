@@ -66,8 +66,8 @@ test("in English mode every line of these messages is English", () => {
       assert.doesNotMatch(translate(text), /[一-鿿]/u, text);
     }
   } finally { setLocale("zh-CN"); }
-  const view = readFileSync(new URL("../src/desktop/renderer/src/app/AppChatWorkspace.vue", import.meta.url), "utf8");
-  assert.match(view, /runError\.split\('\\n'\)\.map\(\(line\) => \$t\(line\)\)\.join\('\\n'\)/u,
+  const view = readFileSync(new URL("../src/desktop/renderer/src/components/ChatRunError.vue", import.meta.url), "utf8");
+  assert.match(view, /translateLines\(message\)/u,
     "a message with the service's own words on a second line has no translation as a whole");
 });
 

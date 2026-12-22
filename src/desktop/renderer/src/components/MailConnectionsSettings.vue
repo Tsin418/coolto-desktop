@@ -1,99 +1,54 @@
 <script setup lang="ts">
-import { CalendarClock, Check, LoaderCircle, Mail, Unplug } from "@lucide/vue";
-import { onMounted, ref } from "vue";
+import { CalendarClock, Mail } from "@lucide/vue";
+import { ref } from "vue";
 
-import type { DesktopApi, MailConnectionView, MailProviderView } from "@desktop/types";
-import { ipcErrorText } from "../app/ipc-error-text";
+import type { DesktopApi } from "@desktop/types";
 import MailScheduleLoopDialog from "../agent-tasks/MailScheduleLoopDialog.vue";
+import MailProviderRow from "../mail/MailProviderRow.vue";
+import { useMailConnections } from "../mail/use-mail-connections";
 
 const props = defineProps<{ api: DesktopApi; conversationId: string }>();
 const emit = defineEmits<{ started: [taskId: string] }>();
-const providers = ref<MailProviderView[]>([]);
-const connections = ref<MailConnectionView[]>([]);
-const busy = ref<string>();
-const confirmingDisconnect = ref<string>();
-const error = ref<string>();
+const mail = useMailConnections(props.api);
+const { providers, connections, busy, errors, notices } = mail;
 const scheduleOpen = ref(false);
-
-onMounted(load);
-
-async function load(): Promise<void> {
-  error.value = undefined;
-  // Apart from each other: an unreadable connection file must not take the Connect buttons away.
-  const [available, saved] = await Promise.allSettled([
-    props.api.mailConnections.providers(), props.api.mailConnections.list(),
-  ]);
-  if (available.status === "fulfilled") providers.value = available.value;
-  if (saved.status === "fulfilled") connections.value = saved.value;
-  for (const result of [available, saved]) {
-    if (result.status === "rejected") error.value = ipcErrorText(result.reason);
-  }
-}
-
-async function connect(provider: MailProviderView["provider"]): Promise<void> {
-  busy.value = provider;
-  error.value = undefined;
-  try {
-    await props.api.mailConnections.connect(provider);
-    await load();
-  } catch (reason) {
-    error.value = ipcErrorText(reason);
-  } finally { busy.value = undefined; }
-}
-
-async function disconnect(connectionId: string): Promise<void> {
-  if (confirmingDisconnect.value !== connectionId) {
-    confirmingDisconnect.value = connectionId;
-    return;
-  }
-  busy.value = connectionId;
-  error.value = undefined;
-  try {
-    await props.api.mailConnections.disconnect(connectionId);
-    confirmingDisconnect.value = undefined;
-    await load();
-  } catch (reason) {
-    error.value = ipcErrorText(reason);
-  } finally { busy.value = undefined; }
-}
-
-function label(provider: MailProviderView["provider"]): string {
-  return provider === "gmail" ? "Gmail" : "Outlook";
-}
 </script>
 
 <template>
   <section class="settings-section">
     <div class="settings-section-title icon-label">
       <Mail :size="15" :stroke-width="1.8" aria-hidden="true" />
-      <h3>{{ $t('Browser Agent / 可选邮箱直连') }}</h3>
+      <h3>{{ $t('求职邮件') }}</h3>
     </div>
     <p class="settings-section-desc">
-      {{ $t('默认可通过已授权的浏览器 Webmail 识别邮件；这里的 API 直连仅用于更稳定的增量同步。只申请读取权限，不申请发送权限。App 关闭后不会同步。') }}
+      {{ $t('把面试邀请和申请结果写进投递追踪，有三种方式。Coolto 只读取邮件，不会发送、删除或修改；每次写入前都先请你确认。') }}
     </p>
-    <div v-if="connections.length" class="mail-connection-list">
-      <div v-for="connection in connections" :key="connection.id" class="mail-connection-row">
-        <span><Check :size="14" aria-hidden="true" />
-          <strong>{{ label(connection.provider) }}</strong> · {{ connection.accountEmail }}</span>
-        <button class="secondary-button" type="button" :disabled="Boolean(busy)" @click="disconnect(connection.id)">
-          <LoaderCircle v-if="busy === connection.id" class="spin" :size="14" aria-hidden="true" />
-          <Unplug v-else :size="14" aria-hidden="true" />
-          {{ $t(confirmingDisconnect === connection.id ? '再次确认断开' : '断开') }}
-        </button>
-      </div>
+    <div class="mail-way">
+      <h4>{{ $t('粘贴或拖入一封邮件') }}</h4>
+      <p class="settings-section-desc">{{ $t('不需要设置。在投递追踪里点“从邮件更新”，或把邮件正文、.eml 文件放进对话输入框。') }}</p>
+    </div>
+    <div class="mail-way">
+      <h4>{{ $t('读取内置浏览器里打开的邮件') }}</h4>
+      <p class="settings-section-desc">{{ $t('不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让 Agent 检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。') }}</p>
+    </div>
+    <div class="mail-way">
+      <h4>{{ $t('直接连接 Gmail 或 Outlook') }}</h4>
+      <p class="settings-section-desc">{{ $t('需要先在 Google 或 Microsoft 创建你自己的客户端 ID，之后检查新邮件不用打开网页。只申请读取收件箱的权限。') }}</p>
+      <MailProviderRow v-for="provider in providers" :key="provider.provider" :api="api" :provider="provider"
+        :connection="connections.find((item) => item.provider === provider.provider)"
+        :busy="busy?.provider === provider.provider ? busy.action : undefined" :locked="Boolean(busy)"
+        :error="errors[provider.provider]" :notice="notices[provider.provider]"
+        @connect="mail.connect(provider.provider)" @cancel="mail.cancelConnect()"
+        @disconnect="mail.disconnect(connections.find((item) => item.provider === provider.provider)!)"
+        @changed="mail.load()" />
+      <p v-if="errors.list" class="form-error" role="alert">{{ errors.list }}</p>
     </div>
     <div class="settings-section-actions">
-      <button v-for="provider in providers" :key="provider.provider" class="secondary-button" type="button"
-        :disabled="Boolean(busy) || !provider.configured" @click="connect(provider.provider)">
-        <LoaderCircle v-if="busy === provider.provider" class="spin" :size="14" aria-hidden="true" />
-        {{ $tf(provider.configured ? '连接 {provider}' : '{provider} 尚未配置', { provider: label(provider.provider) }) }}
-      </button>
       <button class="secondary-button" type="button" @click="scheduleOpen = true">
-        <CalendarClock :size="14" aria-hidden="true" />{{ $t('联动 App 日程') }}
+        <CalendarClock :size="14" aria-hidden="true" />{{ $t('定期检查收件箱') }}
       </button>
     </div>
-    <p class="settings-section-desc">{{ $t('Gmail 使用 gmail.readonly；Outlook 使用 Mail.Read。发送权限始终为关闭。') }}</p>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p class="settings-section-desc">{{ $t('已连接的邮箱会按间隔检查新邮件。只在 Coolto 打开时进行。') }}</p>
     <MailScheduleLoopDialog v-if="scheduleOpen" :api="api"
       :conversation-id="conversationId" :connections="connections"
       @close="scheduleOpen = false" @started="scheduleOpen = false; emit('started', $event)" />
@@ -101,9 +56,7 @@ function label(provider: MailProviderView["provider"]): string {
 </template>
 
 <style scoped>
-.mail-connection-list { display: grid; gap: 8px; margin: 10px 0; }
-.mail-connection-row { display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; }
-.mail-connection-row > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 560px) { .mail-connection-row { align-items: stretch; flex-direction: column; } }
+.mail-way { display: grid; gap: 3px; margin-top: 6px; }
+.mail-way h4 { margin: 0; font-size: 12.5px; font-weight: 600; }
+.mail-provider:first-of-type { margin-top: 6px; }
 </style>

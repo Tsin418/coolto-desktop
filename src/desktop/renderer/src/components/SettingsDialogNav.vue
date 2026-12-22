@@ -8,21 +8,15 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "@lucide/vue";
+import type { SettingsSection } from "../settings/open-settings";
 
-export type SettingsNavId =
-  | "profile"
-  | "ai"
-  | "connections"
-  | "automation"
-  | "privacy"
-  | "preferences"
-  | "help";
+export type SettingsNavId = SettingsSection;
 
 const props = defineProps<{ active: SettingsNavId }>();
 const emit = defineEmits<{ select: [id: SettingsNavId] }>();
 
 const items: { id: SettingsNavId; label: string; icon: typeof IdCard }[] = [
-  { id: "profile", label: "个人档案", icon: IdCard },
+  { id: "profile", label: "个人信息", icon: IdCard },
   { id: "ai", label: "AI 接口", icon: Sparkles },
   { id: "connections", label: "连接与日程", icon: Link2 },
   { id: "automation", label: "自动化", icon: Radar },

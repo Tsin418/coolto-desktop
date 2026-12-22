@@ -33,7 +33,7 @@ import type { ReminderProposalService } from "./tracker/reminder-proposal-servic
 import type { ReminderSyncStore } from "./tracker/reminder-sync-store.js";
 import type { TrackerRecoveryService } from "./tracker/tracker-recovery-service.js";
 import type { UserFileServices } from "./user-file-services.js";
-import type { CalendarSyncService } from "./calendar/calendar-sync-service.js";
+import type { DesktopCalendar } from "./calendar/create-calendar-service.js";
 import type { ManagedResumeUploadService } from
   "./agent-task/managed-resume-upload-service.js";
 import type { MaterialUserHostBundle } from "./material/open-material-user-host.js";
@@ -74,7 +74,7 @@ export interface UserServices extends UserFileServices {
   reminderScheduler: ReminderNotificationScheduler;
   trackerRecovery: TrackerRecoveryService;
   mailConnections: ElectronMailConnectionService;
-  calendar: CalendarSyncService;
+  calendar: DesktopCalendar;
   onboarding: OnboardingService;
   onboardingBrowser: OnboardingBrowserDemo;
   material: MaterialUserHostBundle;

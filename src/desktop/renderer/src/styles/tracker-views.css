@@ -1,17 +1,3 @@
-.tracker-view {
-  --stage-applied: #aa7729;
-  --stage-screening: #4f78a8;
-  --stage-interviewing: #7862a5;
-  --stage-result: #568464;
-}
-
-:root.dark .tracker-view {
-  --stage-applied: #d6a656;
-  --stage-screening: #78a3d0;
-  --stage-interviewing: #a68bd1;
-  --stage-result: #80b38c;
-}
-
 .stage-applied { --stage-color: var(--stage-applied); }
 .stage-screening { --stage-color: var(--stage-screening); }
 .stage-interviewing { --stage-color: var(--stage-interviewing); }
@@ -70,7 +56,7 @@
 }
 
 .tracker-card .tracker-exact-status {
-  background: color-mix(in srgb, var(--stage-color) 12%, var(--surface));
+  background: color-mix(in srgb, var(--stage-color) 12%, var(--bg));
   color: var(--stage-color);
 }
 .stage-result .tracker-exact-status.status-rejected { color: var(--danger); }
@@ -202,15 +188,14 @@
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); }
 .calendar-weekdays { padding: 0 1px; color: var(--muted); text-align: center; font-size: 10px; }
 .calendar-weekdays span { padding: 6px 0; }
-.calendar-days { min-height: 0; flex: 1; grid-template-rows: repeat(6, minmax(78px, 1fr)); gap: 1px; overflow: auto; }
+.calendar-days { min-height: 0; flex: 1; grid-template-rows: repeat(6, minmax(max-content, auto)); gap: 1px; overflow: auto; }
 .calendar-day {
-  min-width: 110px; min-height: 0;
+  min-width: 110px; min-height: 78px;
   padding: 6px;
   background: var(--bg);
   display: flex; flex-direction: column;
-  overflow: hidden;
 }
-.calendar-day.outside { opacity: 0.42; }
+.calendar-day.outside { background: var(--surface); }
 .calendar-day > time {
   width: 21px;
   height: 21px;
@@ -226,21 +211,20 @@
   margin-top: 3px;
   display: flex; flex: 1; flex-direction: column;
   gap: 3px;
-  overflow-y: auto; overscroll-behavior: contain;
 }
 .calendar-events button {
   width: 100%;
   min-height: 22px;
   padding: 0 5px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--stage-color) 11%, var(--surface));
+  background: color-mix(in srgb, var(--stage-color) 11%, var(--bg));
   color: var(--text-soft);
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 9.5px;
 }
-.calendar-events button:hover { background: color-mix(in srgb, var(--stage-color) 18%, var(--surface)); }
+.calendar-events button:hover { background: color-mix(in srgb, var(--stage-color) 18%, var(--bg)); }
 .calendar-events span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-events small { margin-left: auto; color: var(--stage-color); font-size: 8.5px; white-space: nowrap; }
 

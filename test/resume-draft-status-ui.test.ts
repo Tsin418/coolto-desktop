@@ -20,14 +20,13 @@ test("draft status distinguishes incomplete, material, and ready states", () => 
   }), "");
 });
 
-test("draft cards and repository rows render the mechanical status", async () => {
-  const [card, panel, sidebar, row] = await Promise.all([
+test("draft cards, the resume panel and the sidebar render the mechanical status", async () => {
+  const [card, panel, sidebar] = await Promise.all([
     source("../src/desktop/renderer/src/components/ResumeArtifactCard.vue"),
     source("../src/desktop/renderer/src/components/ArtifactPanel.vue"),
-    source("../src/desktop/renderer/src/components/Sidebar.vue"),
-    source("../src/desktop/renderer/src/components/ResumeLibraryRow.vue"),
+    source("../src/desktop/renderer/src/components/SidebarResumeList.vue"),
   ]);
-  for (const value of [card, panel, sidebar, row]) {
+  for (const value of [card, panel, sidebar]) {
     assert.match(value, /resumeDraftProgressLabel/u);
   }
 });

@@ -8,12 +8,33 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.match-report-card:has(> .match-card-open-area:hover) {
+  background: var(--surface-strong);
+}
+
+.match-card-open-area {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   text-align: left;
   cursor: pointer;
 }
 
-.match-report-card:hover {
-  background: var(--surface-strong);
+.match-stale-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
 }
 
 .match-card-header {
@@ -27,7 +48,7 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  border: 2.5px solid var(--tier-color, #5b8fd4);
+  border: 2.5px solid var(--tier-color, var(--info));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -96,7 +117,7 @@
 .match-hi-icon {
   flex: 0 0 auto;
   margin-top: 1px;
-  color: #5c9e6f;
+  color: var(--success);
 }
 
 .match-top-gap {
@@ -109,12 +130,12 @@
 
 .match-gap-icon {
   flex: 0 0 auto;
-  color: #b95a5a;
+  color: var(--danger);
 }
 
 .match-gap-severity {
   font-weight: 600;
-  color: #b95a5a;
+  color: var(--danger);
   flex: 0 0 auto;
 }
 
@@ -139,10 +160,10 @@
 }
 
 .match-score-confidence-low {
-  color: #b95a5a;
+  color: var(--danger);
   font-weight: 600;
 }
 
 .match-score-confidence-medium {
-  color: #c8943a;
+  color: var(--warning);
 }

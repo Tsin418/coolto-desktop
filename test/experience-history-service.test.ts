@@ -1,113 +1,201 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { register } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test, { after } from "node:test";
 
-import type {
-  ExperienceRevision,
-  ExperienceRevisionReader,
-} from "../src/api/types.js";
-import {
-  ExperienceHistoryService,
-  pendingRevision,
-} from "../src/desktop/main/experience-library/experience-history-service.js";
-import { buildLocalExperience } from "../src/desktop/main/experience-library/experience-sync-mapping.js";
-import type { LocalSyncStore } from "../src/desktop/main/sync/local-sync-store.js";
-import type { LocalEntity } from "../src/desktop/main/sync/local-sync-types.js";
+import { MAX_OLD_REVISIONS } from "../src/experience/history-model.js";
 
-test("history separates a changed pending body from online pages", async () => {
-  const entity = pendingEntity("Local pending", "Server body");
-  const remote = new FakeRemote([revision("server-rev", "Server body")]);
-  const history = service(entity, remote);
-  const page = await history.list({ experienceId: "exp-1" });
+// Real LocalSyncStore (SQLite + codec) with only the Electron surface stubbed.
+const userData = await mkdtemp(join(tmpdir(), "coolto-experience-history-"));
+(globalThis as Record<string, unknown>).__experienceHistoryElectron = {
+  app: { getPath: () => userData },
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: (value: string) => Buffer.from(value, "utf8"),
+    decryptString: (value: Buffer) => value.toString("utf8"),
+  },
+};
+const stubUrl = `data:text/javascript,${encodeURIComponent(
+  "const s = globalThis.__experienceHistoryElectron; export const app = s.app; export const safeStorage = s.safeStorage; export default s;",
+)}`;
+register(`data:text/javascript,${encodeURIComponent(`export async function resolve(specifier, context, next) {
+  if (specifier === "electron") return { url: ${JSON.stringify(stubUrl)}, shortCircuit: true };
+  return next(specifier, context);
+}`)}`);
 
-  assert.equal(page.pendingRevision?.content, "Local pending");
-  assert.equal(page.unavailable, false);
-  assert.deepEqual(page.items.map((item) => item.id), ["server-rev"]);
-  assert.equal(history.loadedRevision("exp-1", "server-rev").content, "Server body");
-});
+const { LocalSyncStore } = await import("../src/desktop/main/sync/local-sync-store.js");
+const { syncScopeKey } = await import("../src/privacy/local-scope.js");
+const library = "../src/desktop/main/experience-library";
+const { ExperienceHistoryService } = await import(`${library}/experience-history-service.js`) as
+  typeof import("../src/desktop/main/experience-library/experience-history-service.js");
+const { ExperienceProposalService } = await import(`${library}/experience-proposal-service.js`) as
+  typeof import("../src/desktop/main/experience-library/experience-proposal-service.js");
+const { ExperienceMutationExecutor } = await import(`${library}/experience-mutation-executor.js`) as
+  typeof import("../src/desktop/main/experience-library/experience-mutation-executor.js");
 
-test("metadata-only pending does not create a fake local revision", () => {
-  const entity = pendingEntity("Same body", "Same body");
-  entity.payload = { ...entity.payload, title: "Renamed locally" };
-  assert.equal(pendingRevision(entity), null);
-});
+after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
 
-test("loaded current content cannot become a restore no-op", async () => {
-  const payload = buildLocalExperience("exp-1", "current", input("Current"), NOW);
-  const entity = localEntity(payload, {});
-  const history = service(entity, new FakeRemote([revision("current", "Current")]));
-  await history.list({ experienceId: "exp-1" });
-  assert.throws(
-    () => history.loadedRevision("exp-1", "current"),
-    /已是当前内容/,
-  );
-});
+const API = "local://desktop";
 
-test("unsynced create returns only the local revision without remote I/O", async () => {
-  const payload = buildLocalExperience("exp-1", "local-rev", input("Draft"), NOW);
-  const entity = localEntity(payload, { entityVersion: 0, syncStatus: "pending" });
-  const remote = new FakeRemote([]);
-  const page = await service(entity, remote).list({ experienceId: "exp-1" });
-  assert.equal(page.pendingRevision?.id, "local-rev");
-  assert.equal(page.items.length, 0);
-  assert.equal(remote.calls, 0);
-});
-
-test("offline history still returns the local pending body", async () => {
-  const entity = pendingEntity("Local pending", "Server body");
-  const remote: ExperienceRevisionReader = {
-    async listExperienceRevisions() { throw new TypeError("fetch failed"); },
+async function workspace(userId = `user-${Math.random().toString(16).slice(2)}`) {
+  const store = await LocalSyncStore.open(API, userId);
+  const history = ExperienceHistoryService.open(store);
+  const proposals = new ExperienceProposalService(
+    store, new ExperienceMutationExecutor(store, () => undefined), async () => undefined);
+  const create = async (content: string) => proposals.execute((await proposals.prepareCreate({
+    category: "work", title: "Acme", content,
+  })).id).experience!.id;
+  const update = async (id: string, changes: Record<string, unknown>) =>
+    proposals.execute((await proposals.prepareUpdate(id, changes)).id);
+  const texts = async (id: string) => {
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await history.list({ experienceId: id, ...(cursor ? { cursor } : {}) });
+      seen.push(...page.items.map((item) => item.content));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return seen;
   };
-  const page = await service(entity, remote).list({ experienceId: "exp-1" });
-  assert.equal(page.unavailable, true);
-  assert.equal(page.pendingRevision?.content, "Local pending");
-  assert.equal(page.items.length, 0);
+  return { userId, store, history, proposals, create, update, texts };
+}
+
+function rawDatabase(userId: string): DatabaseSync {
+  return new DatabaseSync(join(userData, "sync", syncScopeKey(API, userId), "local-sync.sqlite"));
+}
+
+test("every replaced text stays readable, newest first, after the current one", async () => {
+  const { store, history, create, update, texts } = await workspace();
+  const id = await create("First");
+  assert.deepEqual(await texts(id), ["First"]);
+  await update(id, { content: "Second" });
+  await update(id, { content: "Third" });
+  assert.deepEqual(await texts(id), ["Third", "Second", "First"]);
+  const page = await history.list({ experienceId: id });
+  assert.equal(page.items[0]!.id, store.getEntity("experience", id)!.payload.currentRevisionId);
+  store.close();
 });
 
-class FakeRemote implements ExperienceRevisionReader {
-  calls = 0;
-  public constructor(private readonly items: ExperienceRevision[]) {}
-  async listExperienceRevisions() {
-    this.calls += 1;
-    return { items: this.items, nextCursor: null };
-  }
-}
+test("changing anything but the text adds no version", async () => {
+  const { store, create, update, texts } = await workspace();
+  const id = await create("Same text");
+  await update(id, { title: "Renamed", tags: ["Go"] });
+  await update(id, { status: "archived" });
+  await update(id, { status: "active" });
+  assert.deepEqual(await texts(id), ["Same text"]);
+  store.close();
+});
 
-function service(entity: LocalEntity, remote: ExperienceRevisionReader) {
-  const local = { getEntity: () => entity } as unknown as LocalSyncStore;
-  return new ExperienceHistoryService(local, remote);
-}
+// Linking a material adds a line below the text that the user never sees.
+test("a version that reads the same as the next one is not listed", async () => {
+  const { store, history, create, update, texts } = await workspace();
+  const id = await create("First");
+  const linked = "First\n\n【材料引用】mat_1\n{\"schema\":\"material.citation\",\"version\":1}";
+  await update(id, { content: linked, revisionSource: "import" });
+  assert.deepEqual(await texts(id), [linked]);
+  await update(id, { content: "Second" });
+  assert.deepEqual(await texts(id), ["Second", linked]);
+  const [, earlier] = (await history.list({ experienceId: id })).items;
+  assert.equal(history.earlierRevision(id, earlier!.id).content, linked);
+  await update(id, { content: "First" });
+  assert.throws(() => history.earlierRevision(id, earlier!.id), /已是当前内容/u);
+  store.close();
+});
 
-function pendingEntity(localBody: string, serverBody: string): LocalEntity {
-  const local = buildLocalExperience("exp-1", "local-rev", input(localBody), NOW);
-  const server = buildLocalExperience("exp-1", "server-rev", input(serverBody), NOW);
-  return localEntity(local, {
-    entityVersion: 3,
-    syncStatus: "pending",
-    lastServerOperation: "upsert",
-    lastServerPayload: server,
-  });
-}
+test("an earlier text is restored through an ordinary edit and becomes a new version", async () => {
+  const { store, history, proposals, create, update, texts } = await workspace();
+  const id = await create("First");
+  await update(id, { content: "Second" });
+  const earlier = (await history.list({ experienceId: id })).items[1]!;
+  const { content } = history.earlierRevision(id, earlier.id);
+  const proposal = await proposals.prepareUpdate(id, { content }, "restore_revision");
+  assert.equal(proposal.next!.content, "First");
+  assert.deepEqual(await texts(id), ["Second", "First"], "nothing changes before the user confirms");
+  proposals.execute(proposal.id);
+  assert.deepEqual(await texts(id), ["First", "Second", "First"]);
+  assert.throws(() => history.earlierRevision(id, earlier.id), /已是当前内容/u);
+  assert.throws(() => history.earlierRevision(id, "gone"), /已不在这台电脑上/u);
+  store.close();
+});
 
-function localEntity(
-  payload: Record<string, unknown>,
-  overrides: Partial<LocalEntity>,
-): LocalEntity {
-  return {
-    entityType: "experience", entityId: "exp-1", entityVersion: 1,
-    localVersion: 2, syncStatus: "clean", operation: "upsert",
-    changedAt: NOW, payload, ...overrides,
-  };
-}
+test("the latest versions are kept, and pages hold ten each", async () => {
+  const { store, history, create, update, texts } = await workspace();
+  const id = await create("Text 0");
+  for (let index = 1; index <= MAX_OLD_REVISIONS + 5; index += 1) await update(id, { content: `Text ${index}` });
+  const all = await texts(id);
+  assert.equal(all.length, MAX_OLD_REVISIONS + 1);
+  assert.equal(all[0], `Text ${MAX_OLD_REVISIONS + 5}`);
+  assert.equal(all.at(-1), "Text 5");
+  assert.equal((await history.list({ experienceId: id })).items.length, 10);
+  assert.deepEqual(await history.list({ experienceId: id, cursor: "pruned" }), { items: [], nextCursor: null });
+  store.close();
+});
 
-function input(content: string) {
-  return { category: "work" as const, title: "Engineer", content };
-}
+test("deleting an experience deletes its versions, and only its own", async () => {
+  const { userId, store, history, proposals, create, update, texts } = await workspace();
+  const [gone, kept] = [await create("Gone 1"), await create("Kept 1")];
+  await update(gone, { content: "Gone 2" });
+  await update(kept, { content: "Kept 2" });
+  proposals.execute((await proposals.prepareDelete(gone)).id);
+  await assert.rejects(history.list({ experienceId: gone }), /已不存在/u);
+  assert.deepEqual(await texts(kept), ["Kept 2", "Kept 1"]);
+  store.close();
+  const database = rawDatabase(userId);
+  const ids = database.prepare("SELECT DISTINCT entity_id FROM entity_revisions").all();
+  assert.deepEqual(ids.map((row) => row.entity_id), [kept]);
+  database.close();
+});
 
-function revision(id: string, content: string): ExperienceRevision {
-  return {
-    id, experienceId: "exp-1", content, source: "manual",
-    revisionHash: null, factBankStatus: "not_applicable", createdAt: NOW,
-  };
-}
+test("clearing local data removes every version; the stored bytes are not readable", async () => {
+  const { userId, store, create, update } = await workspace();
+  const id = await create("Secret wording one");
+  await update(id, { content: "Secret wording two" });
+  const database = rawDatabase(userId);
+  const row = database.prepare("SELECT payload FROM entity_revisions").get() as { payload: Uint8Array };
+  assert.equal(Buffer.from(row.payload).includes("Secret wording"), false);
+  store.purgeLocal();
+  assert.equal(database.prepare("SELECT 1 FROM entity_revisions").get(), undefined);
+  database.close();
+  store.close();
+});
 
-const NOW = "2026-07-29T00:00:00.000Z";
+test("experiences edited before history existed get their earlier texts back", async () => {
+  const first = await workspace();
+  const edited = await first.create("Old 1");
+  await first.update(edited, { title: "Only the title" });
+  await first.update(edited, { content: "Old 2" });
+  await first.update(edited, { content: "Old 3" });
+  const deleted = await first.create("Deleted 1");
+  await first.update(deleted, { content: "Deleted 2" });
+  first.proposals.execute((await first.proposals.prepareDelete(deleted)).id);
+  first.store.close();
+  // A database as the version before this one left it.
+  const database = rawDatabase(first.userId);
+  database.exec("DROP TABLE entity_revisions; DROP TABLE entity_revision_seeds;");
+  database.close();
+
+  const second = await workspace(first.userId);
+  assert.deepEqual(await second.texts(edited), ["Old 3", "Old 2", "Old 1"]);
+  await assert.rejects(second.history.list({ experienceId: deleted }), /已不存在/u);
+  await second.update(edited, { content: "New 4" });
+  second.store.close();
+
+  const third = await workspace(first.userId);
+  assert.deepEqual(await third.texts(edited), ["New 4", "Old 3", "Old 2", "Old 1"]);
+  third.store.close();
+});
+
+test("a batch keeps the replaced text of every experience in it", async () => {
+  const { store, proposals, create, texts } = await workspace();
+  const [a, b] = [await create("A before"), await create("B before")];
+  proposals.executeMany([
+    (await proposals.prepareUpdate(a, { content: "A after" })).id,
+    (await proposals.prepareUpdate(b, { title: "Only the title" })).id,
+  ]);
+  assert.deepEqual(await texts(a), ["A after", "A before"]);
+  assert.deepEqual(await texts(b), ["B before"]);
+  store.close();
+});

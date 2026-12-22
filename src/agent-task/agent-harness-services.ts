@@ -8,11 +8,13 @@ import { PolicyDecisionStore } from "./policy-decision-store.js";
 import type { AgentEvidenceStore } from "./evidence-types.js";
 import { BrowserLeadStore } from "./browser-lead-store.js";
 import { SubmissionStore } from "./submission-store.js";
+import { SubmissionUserDecisions } from "./submission-user-decisions.js";
 import { AnswerVaultStore } from "./answer-vault-store.js";
 import { ExternalSignalStore } from "./external-signal-store.js";
 import { AgentRuntimeProjectionObserver } from "./runtime-projection-observer.js";
 import { PreferenceSuggestionStore } from "../desktop/main/agent-task/preference-suggestion-store.js";
 import { TaskStageController, type CapabilityStage, type ProfilePreferenceContextSnapshot, type StageTransitionV1 } from "./stage-policy.js";
+import { TaskPageAccess } from "./task-page-access.js";
 export class AgentHarnessServices {
   readonly tasks: AgentTaskStore;
   readonly grants: DelegationGrantStore;
@@ -22,10 +24,12 @@ export class AgentHarnessServices {
   readonly policyDecisions: PolicyDecisionStore;
   readonly leads: BrowserLeadStore;
   readonly submissions: SubmissionStore;
+  readonly submissionDecisions: SubmissionUserDecisions;
   readonly answers: AnswerVaultStore;
   readonly signals: ExternalSignalStore;
   readonly preferenceSuggestions: PreferenceSuggestionStore;
   readonly stages = new TaskStageController();
+  readonly pageAccess = new TaskPageAccess();
   readonly runtimeProjection = new AgentRuntimeProjectionObserver();
   profilePreferenceContext?: () => Promise<ProfilePreferenceContextSnapshot>;
 
@@ -42,10 +46,14 @@ export class AgentHarnessServices {
     this.policyDecisions = new PolicyDecisionStore(ownerId, repository);
     this.leads = new BrowserLeadStore(ownerId, repository);
     this.submissions = new SubmissionStore(ownerId, repository);
+    this.submissionDecisions = new SubmissionUserDecisions(ownerId, repository);
     this.answers = new AnswerVaultStore(ownerId, repository);
     this.signals = new ExternalSignalStore(ownerId, repository);
     this.preferenceSuggestions = new PreferenceSuggestionStore(ownerId, repository);
   }
+
+  /** Starts with an empty state after the stored one became unreadable. */
+  public startOver(): Promise<void> { return this.repository.startOver(); }
 
   public clearAll(): Promise<void> {
     this.stages.clearAll();

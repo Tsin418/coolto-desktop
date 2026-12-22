@@ -2,8 +2,9 @@ import type {
   ExperienceProposalSnapshot,
   ExperienceWriteProposal,
 } from "../../../../experience/maintenance-types.js";
-import { EXPERIENCE_CATEGORY_LABELS } from "../../../../experience/timeline-labels.js";
-import { localeCode, translate } from "../i18n/locale";
+import { EXPERIENCE_KIND_LABELS, experienceKind } from "../../../../experience/experience-kind.js";
+import { stripMaterialMarkers } from "../../../../experience/material-content.js";
+import { localeCode, translate } from "../i18n/locale.js";
 
 const FIELD_LABELS: Array<
   [keyof ExperienceProposalSnapshot, string]
@@ -37,6 +38,12 @@ export function experienceProposalTitle(
   return translate(titles[proposal.kind]);
 }
 
+export function experienceProposalConfirm(kind: ExperienceWriteProposal["kind"]): string {
+  if (kind === "delete") return translate("确认删除");
+  if (kind === "archive") return translate("确认归档");
+  return translate(kind === "restore" || kind === "restore_revision" ? "确认恢复" : "确认并保存");
+}
+
 export function experienceProposalImpact(
   proposal: ExperienceWriteProposal,
 ): string {
@@ -47,7 +54,7 @@ export function experienceProposalImpact(
     return translate("恢复后将重新参与经历发现、匹配和简历生成。");
   }
   if (proposal.kind === "delete") {
-    return translate("删除后将从普通经历仓库移除且不能在普通界面恢复；已有冻结事实不会被删除。");
+    return translate("删除后无法恢复，这条经历的版本记录也会一起删除。已生成的简历和投递不受影响。");
   }
   if (proposal.kind === "accept_server" && !proposal.next) {
     return translate("另一版本已经删除这条经历；接受后当前内容也会从经历仓库移除。");
@@ -59,13 +66,13 @@ export function experienceProposalImpact(
     return translate("本地内容会保存为一条新的独立经历，原经历按另一版本处理。");
   }
   if (proposal.kind === "restore_revision") {
-    return translate("只恢复所选历史正文；其他字段保持当前值，并创建新的不可变正文版本。原历史不会被覆盖。");
+    return translate("只换回所选版本的正文，其他内容不变。现在的正文会留在版本记录里。");
   }
   return proposal.kind === "create"
     ? translate("确认后保存到这台电脑。")
     : revisionChanged(proposal)
-      ? translate("经历正文已变化，将创建新的不可变正文版本。")
-      : translate("正文没有变化，本次只更新元数据，不会创建新的正文版本。");
+      ? translate("正文有改动，改动前的正文会留在版本记录里。")
+      : translate("正文没有变化，只更新下列内容。");
 }
 
 export function changedExperienceFields(
@@ -73,8 +80,8 @@ export function changedExperienceFields(
 ): Array<{ label: string; before: string; after: string }> {
   if (!proposal.next) return [];
   return FIELD_LABELS.flatMap(([key, label]) => {
-    const before = proposal.current ? display(key, proposal.current[key]) : "—";
-    const after = display(key, proposal.next?.[key]);
+    const before = proposal.current ? display(key, proposal.current) : "—";
+    const after = display(key, proposal.next!);
     return before === after ? [] : [{ label: translate(label), before, after }];
   });
 }
@@ -89,14 +96,12 @@ export function revisionChanged(proposal: ExperienceWriteProposal): boolean {
 
 function display(
   key: keyof ExperienceProposalSnapshot,
-  value: ExperienceProposalSnapshot[typeof key] | undefined,
+  snapshot: ExperienceProposalSnapshot,
 ): string {
+  const value = snapshot[key];
   if (value === null || value === undefined || value === "") return translate("未填写");
-  if (key === "category") {
-    return translate(EXPERIENCE_CATEGORY_LABELS[
-      value as ExperienceProposalSnapshot["category"]
-    ]);
-  }
+  if (key === "category") return translate(EXPERIENCE_KIND_LABELS[experienceKind(snapshot)]);
+  if (key === "content") return stripMaterialMarkers(snapshot.content);
   if (key === "status") return translate(value === "archived" ? "已归档" : "在用");
   if (key === "endDate" && value === "present") return translate("至今");
   if (Array.isArray(value)) {

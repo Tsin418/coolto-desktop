@@ -6,6 +6,9 @@ import { buildAgentWorkspaceReceipt } from "../../resume/workspace/agent-workspa
 import { ResumeWorkspaceError } from "../../resume/workspace/errors.js";
 import { startEvidenceReassessment } from
   "../../resume/workspace/evidence-assessment.js";
+import { allEvidenceWritten } from
+  "../../resume/workspace/evidence-assessment-candidates.js";
+import { closedForMessage } from "../../resume/workspace/fact-neutral-stall.js";
 import { resumeGenerationReadiness } from
   "../../resume/workspace/generation-readiness.js";
 import { scenarioMaterialQuestion } from "../../resume/workspace/material-question.js";
@@ -48,22 +51,28 @@ export function createConfirmNoResumeMaterialTool(
           `Candidate revision changed from ${params.expectedRevision} to ${workspace.revision}.`,
         );
       }
+      const messageTimestamp = currentUserMessageTimestamp();
+      if (closedForMessage(workspace, messageTimestamp)) {
+        throw new Error("这条用户消息已经收尾过一次，现有事实写不出更多内容。不要再次收尾；直接说明当前草稿还差什么。");
+      }
       const request = workspace.materialRequest;
       const reopeningStalledClosure = Boolean(
         request?.status === "declined" &&
         request.resolution === "best_effort_stalled" &&
         workspace.factNeutralAuthorization,
       );
-      if ((workspace.status !== "needs_user_decision" &&
+      // The user may say so before being asked, once their own library has nothing left to use.
+      const answeredEarly = !request && !workspace.factNeutralAuthorization &&
+        !params.scenarioQuestions?.length && allEvidenceWritten(workspace);
+      if (!answeredEarly && ((workspace.status !== "needs_user_decision" &&
         !reopeningStalledClosure) ||
-        !request?.kind || !ELIGIBLE_KINDS.has(request.kind)) {
+        !request?.kind || !ELIGIBLE_KINDS.has(request.kind))) {
         throw new Error("当前暂停原因不允许用中性内容代替真实事实");
       }
-      const messageTimestamp = currentUserMessageTimestamp();
       if (!messageTimestamp) throw new Error("当前用户消息来源不可用，不能确认无补充事实");
       void compiler;
       const closureWorkspace = workspace;
-      const updated = request.discoveryStage === "scenario_probe" ||
+      const updated = request?.discoveryStage === "scenario_probe" ||
           !params.scenarioQuestions?.length
         ? authorizeNeutral(
             closureWorkspace,
@@ -117,15 +126,15 @@ function authorizeNeutral(
   messageTimestamp: number,
   scenarioQuestions: readonly string[] | undefined,
 ): ResumeWorkspace {
-  const request = workspace.materialRequest!;
+  const request = workspace.materialRequest;
   if (scenarioQuestions?.length) {
     throw new Error("场景追问后只有用户明确表示全部没有时才能授权，第二次调用不要再传问题");
   }
-  if (request.discoveryStage === "scenario_probe" &&
+  if (request?.discoveryStage === "scenario_probe" &&
     request.firstUnableMessageTimestamp === messageTimestamp) {
     throw new Error("场景问题发出后必须等待用户回答，不能在同一轮自行解锁");
   }
-  const kind = request.kind! as
+  const kind = (request?.kind ?? "agent_declared") as
     "agent_declared" | "critical_skill" | "bullet_count_insufficient" |
     "page_fill_stalled" | "line_rewrite_stalled" | "tail_repair_stalled";
   const revision = workspace.revision + 1;

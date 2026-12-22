@@ -22,6 +22,8 @@ export async function createSubmissionFixture(options: {
   page?: SubmissionPage & { afterClick?: SubmissionPage };
   waitFails?: boolean;
   trackerDelayMs?: number;
+  /** False on every real site: the host never clicks submit there. */
+  hostMaySubmit?: boolean;
 } = {}) {
   const ownerId = "owner";
   const harness = new AgentHarnessServices(
@@ -74,9 +76,11 @@ export async function createSubmissionFixture(options: {
   const applications: ApplicationRecord[] = [];
   let trackerWriteFailures = options.trackerWriteFailures ?? 0;
   let proposalSequence = 0;
+  const createInputs: ApplicationCreateInput[] = [];
   const proposals = {
     prepareCreate: async (input: ApplicationCreateInput) => {
       proposalSequence += 1;
+      createInputs.push(structuredClone(input));
       const matches = applications.filter((value) =>
         value.jdId === input.jdId && value.resumeId === input.resumeId);
       return {
@@ -123,10 +127,12 @@ export async function createSubmissionFixture(options: {
   const uploads = { cleanupTask: async () => undefined } as never;
   const createService = () => new ApplicationSubmissionService(
     "conversation", harness, browser, jds, resumes, proposals, uploads,
+    { canSubmit: () => options.hostMaySubmit ?? true },
   );
   return {
     harness, submissions: createService(), createService,
-    submitCalls, waitRequests, applications, state,
+    submitCalls, waitRequests, applications, state, proposals, createInputs, task, browser, jds, resumes,
+    records: { listApplications: async () => ({ items: applications, nextCursor: null }) } as never,
   };
 }
 

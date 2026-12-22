@@ -43,49 +43,55 @@ export const onboardingMessages: Record<string, string> = {
   "使用通用简历": "Use general resume",
   "不继续投递": "Stop this application",
   "先用完全虚构的资料体验": "Start with fully fictional sample data",
-  "确认后会进入真实经历仓库；示例不会写入你的正式资产。":
-    "Continue into the real experience library. Samples will not be written to your real assets.",
-  "同意并开始一次性体验": "Agree and start the one-time tour",
-  "在真实经历仓库查看长期事实": "View reusable facts in the real experience library",
+  "在经历仓库查看你的经历": "See your experience in the experience library",
   "请先点击任意一条示例经历，查看职责、方法和成果。":
     "Select a sample experience to view its responsibilities, methods and outcomes.",
-  "你看到的是可被不同 JD 和简历复用的结构化事实。":
-    "These are structured facts that can be reused across JDs and resumes.",
-  "同意继续到示例岗位": "Continue to the sample role",
-  "从真实求职仓库准备岗位简历": "Prepare a resume from the real job repository",
-  "点击 Nova Labs 示例 JD 中的“准备岗位简历”。固定结果不会调用模型。":
-    "Select Prepare role resume on the Nova Labs sample JD. The fixed result does not call a model.",
-  "固定测试简历已显示在真实 A4 工作区": "The fixed sample resume is open in the real A4 workspace",
-  "下一步将打开真实 Browser Shell 的本地测试申请页。":
-    "Next, the real Browser Shell will open a local test application page.",
-  "同意打开并填写测试页面": "Open and fill the test page",
-  "请在 Browser Shell 中检查填写结果": "Review the filled fields in Browser Shell",
-  "使用页内真实审核控件接受或拒绝；完成后 App 会自动进入投递追踪。":
-    "Use the real in-page review controls. The App will open application tracking when complete.",
+  "每条经历只存一次，之后可以用在不同岗位的简历里。":
+    "Each experience is saved once and can be used in resumes for different roles.",
+  "继续到示例岗位": "Continue to the sample job",
+  "在求职仓库准备岗位简历": "Prepare a resume in the job repository",
+  "点击 Nova Labs 示例岗位里的“准备岗位简历”。示例结果是预先写好的，不会调用模型。":
+    "Select Prepare role resume in the Nova Labs sample job. The result is written in advance and calls no model.",
+  "示例简历已打开": "The sample resume is open",
+  "下一步会在内置浏览器里打开一个本机的测试申请页。":
+    "Next, the built-in browser opens a test application page on this computer.",
+  "打开并填写测试页面": "Open and fill the test page",
+  "请在内置浏览器里检查填写结果": "Review the filled fields in the built-in browser",
+  "在页面上逐项接受或拒绝，完成后会自动进入投递追踪。":
+    "Accept or reject each field on the page. The application tracker opens when you are done.",
   "重新打开测试页面": "Reopen test page",
   "测试页面没有准备好，请点击“重新打开测试页面”再试一次。":
     "The test page was not ready. Select Reopen test page to try again.",
   "浏览器里还有一批填写等待你审核，请先在那个页面接受或拒绝，再打开测试页面。":
     "Another page in the browser has filled fields waiting for your review. Accept or reject them there first, then open the test page.",
-  "在真实投递追踪中查看刚才的记录": "View the sample record in real application tracking",
-  "请点击 Nova Labs 示例投递卡片查看详情；本引导不展示邮箱扫描。":
-    "Open the Nova Labs sample application. This tour does not demonstrate inbox scanning.",
-  "以后可以在这里使用看板、时间轴和 App 内日历追踪进度。":
-    "Use the board, timeline and in-app calendar here to follow progress.",
-  "我已经了解投递追踪": "I understand application tracking",
+  "在投递追踪里查看刚才的记录": "See the sample application in the tracker",
+  "点击 Nova Labs 示例投递卡片查看详情。":
+    "Open the Nova Labs sample application to see its details.",
+  "以后可以在这里用看板、时间轴和日历跟进进度。":
+    "Follow your progress here with the board, timeline and calendar.",
+  "继续下一步": "Continue",
   "全流程体验完成": "Full workflow tour complete",
   "确认后立即清理全部示例数据和临时文件，只保留这条引导对话。":
     "Continue to remove all sample data and temporary files, keeping only this guide conversation.",
   "清理示例并完成体验": "Clean up samples and finish",
-  "正在准备一次性体验": "Preparing the one-time tour",
-  "正在准备一次性示例体验…": "Preparing the one-time sample tour…",
+  "开始使用 Coolto": "Getting started with Coolto",
+  "正在准备引导": "Preparing the tour",
+  "正在准备引导…": "Preparing the tour…",
+  "再看一遍引导": "Take the tour again",
+  "引导用虚构的示例带你走一遍经历、简历和投递，结束后示例会清理，不影响你的数据。":
+    "The tour walks you through experience, resumes and applications with made-up samples. They are removed at the end and your data is not touched.",
+  "先连接你的 AI 模型": "First connect your AI model",
+  "Coolto 用你自己的模型服务来对话、整理经历和写简历。准备好服务商的 API Key，填一次就行，它只保存在这台电脑上。":
+    "Coolto uses your own model service to chat, organize experience and write resumes. Have an API key from a provider ready. You enter it once, and it stays on this computer.",
+  "设置 AI 接口": "Set up the AI provider",
+  "打开经历仓库": "Open the experience library",
   "首次体验暂时无法启动": "The first-use tour could not start",
   "先从聊天框开始使用 Coolto": "Start with the Coolto chat box",
-  "Coolto 的核心使用方式是从聊天框告诉 Agent 你想做什么；请点击下方输入框。":
-    "Coolto starts with telling the Agent what you want in chat. Select the input below.",
+  "在聊天框里告诉 Coolto 你想做什么。点击下方输入框试试。":
+    "Tell Coolto what you want in the chat box. Select it below to try.",
   "示例指令正在填入聊天框": "A sample instruction is being entered",
-  "文字填写完成后，请点击输入框右下角的真实发送按钮。":
-    "When the text is ready, select the real Send button in the lower-right corner.",
+  "文字填好后，点输入框右下角的发送按钮。":
+    "When the text is ready, select Send in the lower-right corner.",
   "请使用准备好的示例资料，带我体验如何保存经历、根据 JD 生成简历并追踪投递。":
     "Use the prepared sample data to show me how to save experience, create a resume from a JD, and track an application.",
 };

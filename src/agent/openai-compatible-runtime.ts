@@ -1,24 +1,28 @@
 import { createModels, createProvider, type Models, type MutableModels } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 
-import { DEFAULT_LLM_BASE_URL } from "../local-desktop.js";
-import { AGENT_TEMPERATURE, DEFAULT_MODEL_ID, type AgentDependencies } from "./create-agent.js";
+import { DEFAULT_LLM_BASE_URL, DEFAULT_LLM_MODEL_ID } from "../local-desktop.js";
+import { AGENT_TEMPERATURE, type AgentDependencies } from "./create-agent.js";
 import { isLoopbackAddress } from "./provider-address.js";
 import { providerErrorMessage, PROVIDER_ERRORS, type ProviderRequestOutcome } from
   "./provider-error-message.js";
 import { resolveProviderModel } from "./provider-model.js";
-import { observedFetch, withReadableErrors, WITHOUT_KEY } from "./provider-request.js";
+import { parameterTolerantFetch } from "./provider-parameter-retry.js";
+import { assertRoomForReply, observedFetch, withReadableErrors, WITHOUT_KEY } from "./provider-request.js";
 
 export { OPENAI_COMPAT_MAX_TOKENS_CEILING, resolveOpenAiCompatMaxTokens } from "./provider-model.js";
 
 export function createOpenAiCompatibleDependencies(
-  modelId = DEFAULT_MODEL_ID,
+  modelId = DEFAULT_LLM_MODEL_ID,
   baseUrl = DEFAULT_LLM_BASE_URL,
   getApiKey?: () => string,
+  contextWindow?: number,
 ): AgentDependencies {
   const { model, acceptsTemperature } = resolveProviderModel(
-    modelId.trim() || DEFAULT_MODEL_ID,
+    modelId.trim() || DEFAULT_LLM_MODEL_ID,
     baseUrl.trim().replace(/\/+$/u, "") || DEFAULT_LLM_BASE_URL,
+    process.env,
+    contextWindow,
   );
   const local = isLoopbackAddress(model.baseUrl);
   const registry: MutableModels = createModels();
@@ -38,7 +42,12 @@ export function createOpenAiCompatibleDependencies(
     const stream = registry.streamSimple(modelInput, context, {
       ...options,
       ...(apiKey || !local ? { apiKey } : WITHOUT_KEY),
-      fetch: observedFetch(options?.fetch, outcome),
+      fetch: observedFetch(parameterTolerantFetch(options?.fetch, `${model.baseUrl}\n${model.id}`), outcome),
+      onPayload: async (payload, payloadModel) => {
+        const sent = await options?.onPayload?.(payload, payloadModel) ?? payload;
+        assertRoomForReply(sent, options?.maxTokens ?? model.maxTokens);
+        return sent;
+      },
     });
     return withReadableErrors(stream, (message) => apiKey || local
       ? providerErrorMessage(message, outcome, { apiKey, local })

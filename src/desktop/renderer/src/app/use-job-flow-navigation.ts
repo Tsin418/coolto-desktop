@@ -6,11 +6,14 @@ import {
   defaultJobRepositoryNavigation,
   type JobRepositoryNavigationState,
 } from "../job-assets/job-repository-navigation";
+import { translateSentences } from "../i18n/host-sentences";
 import { buildInterviewQuestionsInstruction, buildJdActionInstruction } from "../../../../job-assets/job-action-instruction.js";
 import type {
   TrackerAssetTarget,
   TrackerNavigationContext,
 } from "../tracker/tracker-navigation";
+import { appLocale } from "../i18n/locale";
+import { MAIL_UPDATE_REQUESTS } from "../../../../inbox-signals/mail-in-message.js";
 import type { AppView } from "./use-app-shell";
 
 interface JobFlowDependencies {
@@ -80,7 +83,7 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
     title: string,
   ): Promise<void> {
     await deps.createChat();
-    await deps.send(buildJdActionInstruction(action, title), {
+    await deps.send(translateSentences(buildJdActionInstruction(action, title)), {
       action,
       jdId,
       title,
@@ -90,13 +93,19 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
   async function startGeneralResume(): Promise<void> {
     await deps.createChat();
     await deps.send(
-      "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。",
+      translateSentences("请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。"),
     );
   }
 
   async function startInterviewPrep(title: string, company?: string): Promise<void> {
     await deps.createChat();
-    await deps.send(buildInterviewQuestionsInstruction(title, company));
+    await deps.send(translateSentences(buildInterviewQuestionsInstruction(title, company)));
+  }
+
+  /** The first line also tells the host that the rest of the message is a mail. */
+  async function startMailUpdate(mail: string): Promise<void> {
+    await deps.createChat();
+    await deps.send(`${MAIL_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`);
   }
 
   return {
@@ -107,6 +116,7 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
     openTrackerAsset,
     startJdAction,
     startInterviewPrep,
+    startMailUpdate,
     startGeneralResume,
     trackerContext,
     updateRepositoryNavigation,
@@ -121,6 +131,7 @@ function copyNavigation(
     query: value.query,
     jobFilter: value.jobFilter,
     resumeFilter: value.resumeFilter,
+    sort: value.sort,
     selectedJdId: value.selectedJdId,
     selectedResumeId: value.selectedResumeId,
     detailOpen: value.detailOpen,

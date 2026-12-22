@@ -1,12 +1,11 @@
 import type { ResumeCompiler } from "../workspace/compiler-port.js";
-import { RESUME_LAYOUT_TOLERANCE_PX } from "../compiler-types.js";
+import { RESUME_LAYOUT_TOLERANCE_PX, type ResumeCompileResult } from "../compiler-types.js";
 import { withResumeLineSpacing } from "../layout-line-spacing.js";
-import { applyCandidatePatch } from "../workspace/candidate-patch.js";
 import { ResumeWorkspaceError } from "../workspace/errors.js";
 import { generationWorkspaceStatus } from "../workspace/generation-readiness.js";
+import { mechanicalCompileHash } from "../workspace/revision-delivery-contract.js";
 import type { ResumeWorkspace } from "../workspace/types.js";
-import { supplementalNumericEvidenceForBullet } from
-  "../workspace/agent-content-state.js";
+import { editBulletByHand } from "./manual-bullet-edit.js";
 
 export type ResumeManualEditTarget =
   | { type: "bullet"; bulletId: string }
@@ -24,7 +23,7 @@ export class ResumeManualEditor {
     if (!text) throw new Error("简历内容不能为空");
     const edited =
       target.type === "bullet"
-        ? editBullet(source, target.bulletId, text)
+        ? editBulletByHand(source, target.bulletId, text)
         : editRawText(source, target.itemId, text);
     return this.compileEdit(
       source,
@@ -48,13 +47,22 @@ export class ResumeManualEditor {
     );
   }
 
+  /** The same text measured by today's layout, or undefined when nothing about it changed. */
+  public async remeasure(source: ResumeWorkspace): Promise<ResumeWorkspace | undefined> {
+    const structure = clearQualityMetadata(source.structure);
+    const measured = await this.compiler.compile(structure);
+    if (mechanicalCompileHash(measured) === mechanicalCompileHash(source.compileResult)) return undefined;
+    return this.compileEdit(source, structure, structuredClone(source.bindings), false, measured);
+  }
+
   private async compileEdit(
     source: ResumeWorkspace,
     structure: ResumeWorkspace["structure"],
     bindings: ResumeWorkspace["bindings"],
     rejectPageOverflow = false,
+    measured?: ResumeCompileResult,
   ): Promise<ResumeWorkspace> {
-    const compileResult = await this.compiler.compile(structure);
+    const compileResult = measured ?? await this.compiler.compile(structure);
     if (
       rejectPageOverflow &&
       (
@@ -92,41 +100,6 @@ export class ResumeManualEditor {
     updated.status = generationWorkspaceStatus(updated);
     return updated;
   }
-}
-
-function editBullet(
-  source: ResumeWorkspace,
-  bulletId: string,
-  text: string,
-) {
-  const binding = source.bindings.find(
-    (candidate) => candidate.bulletId === bulletId,
-  );
-  if (!binding) {
-    throw new ResumeWorkspaceError(
-      "bullet_not_found",
-      `Bullet ${bulletId} was not found.`,
-    );
-  }
-  return applyCandidatePatch(
-    source.sourceSnapshot,
-    source.structure,
-    source.bindings,
-    [
-      {
-        op: "replace_bullet",
-        bulletId,
-        binding: { ...structuredClone(binding), bulletText: text },
-      },
-    ],
-    new Map(source.bindings.flatMap((candidate) => {
-      const evidence = supplementalNumericEvidenceForBullet(
-        source, source.bulletProvenance, candidate.bulletId,
-        candidate.sourceExperienceId,
-      );
-      return evidence ? [[candidate.bulletId, evidence]] : [];
-    })),
-  );
 }
 
 function editRawText(

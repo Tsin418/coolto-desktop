@@ -117,8 +117,14 @@
   color: var(--text);
 }
 
-.conversation-row:active:not(.disabled) {
+.conversation-row:active:not(.disabled, :has(.conversation-menu)) {
   transform: scale(var(--press-scale));
+}
+
+/* Its menu reaches over the rows below. Scaling the row moved the menu behind them while the
+   button was down, and the click went to one of them. */
+.conversation-row:has(.conversation-menu) {
+  z-index: 1;
 }
 
 .conversation-row.disabled {

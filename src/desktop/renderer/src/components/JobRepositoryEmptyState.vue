@@ -4,11 +4,13 @@ import { BriefcaseBusiness, FileText } from "@lucide/vue";
 import type { RepositoryView } from "../job-assets/job-repository-filter";
 
 defineProps<{
-  variant: "global" | RepositoryView | "filter";
+  variant: "global" | RepositoryView | "filter" | "archived";
   view?: RepositoryView;
 }>();
 defineEmits<{
   openChat: [];
+  addJob: [];
+  showArchived: [];
   importDelivery: [];
   clearFilters: [];
 }>();
@@ -18,19 +20,25 @@ defineEmits<{
   <div class="repository-page-state repository-empty-state">
     <template v-if="variant === 'global'">
       <BriefcaseBusiness :size="23" aria-hidden="true" />
-      <strong>{{ $t('尚无 JD 和 Resume') }}</strong>
-      <p>{{ $t('在对话里粘贴 JD 或生成简历后，会出现在这里。') }}</p>
-      <button class="primary-button" type="button" @click="$emit('openChat')">
-        {{ $t('回到对话') }}
-      </button>
+      <strong>{{ $t('还没有岗位和简历') }}</strong>
+      <p>{{ $t('可以在这里添加岗位，也可以在对话里粘贴岗位描述或生成简历。') }}</p>
+      <div class="repository-empty-actions">
+        <button class="primary-button" type="button" @click="$emit('addJob')">{{ $t('添加岗位') }}</button>
+        <button class="secondary-button" type="button" @click="$emit('openChat')">{{ $t('回到对话') }}</button>
+      </div>
     </template>
     <template v-else-if="variant === 'jobs'">
       <BriefcaseBusiness :size="23" aria-hidden="true" />
       <strong>{{ $t('还没有岗位') }}</strong>
-      <p>{{ $t('在对话里粘贴 JD，确认保存后再回到这里查看。') }}</p>
-      <button class="primary-button" type="button" @click="$emit('openChat')">
-        {{ $t('回到对话') }}
-      </button>
+      <p>{{ $t('可以在这里添加，也可以在对话里粘贴岗位描述。') }}</p>
+      <div class="repository-empty-actions">
+        <button class="primary-button" type="button" @click="$emit('addJob')">{{ $t('添加岗位') }}</button>
+        <button class="secondary-button" type="button" @click="$emit('openChat')">{{ $t('回到对话') }}</button>
+      </div>
+    </template>
+    <template v-else-if="variant === 'archived'">
+      <strong>{{ view === 'jobs' ? $t('岗位都已归档') : $t('简历都已归档') }}</strong>
+      <button class="secondary-button" type="button" @click="$emit('showArchived')">{{ $t('查看已归档') }}</button>
     </template>
     <template v-else-if="variant === 'resumes'">
       <FileText :size="23" aria-hidden="true" />

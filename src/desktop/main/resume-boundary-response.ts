@@ -2,10 +2,13 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
 import { resumeAgentNextAction } from
   "../../resume/workspace/agent-next-action.js";
+import { belowStandardShortfalls, shortfallReasonText } from
+  "../../resume/workspace/below-standard-delivery.js";
 import { resumeBlockedReason } from "../../resume/workspace/blocked-reason.js";
 import { resumeGenerationReadiness } from
   "../../resume/workspace/generation-readiness.js";
 import type { ResumeWorkspace } from "../../resume/workspace/types.js";
+import { USE_ANYWAY_HINT } from "./resume-gap-description.js";
 import { appendControlledAssistantMessage } from "./resume-run-feedback.js";
 import {
   awaitingMaterialApproval,
@@ -19,7 +22,7 @@ const MATERIAL_APPROVAL_RESPONSE =
 const STALLED_RESPONSE =
   "自动写作已停止并保留当前最好草稿。这份简历尚未达到交付门槛。";
 
-/** A stopped draft cannot be saved or exported, so say why and what still helps. */
+/** Says why a stopped draft is below the bar, whether it can be used anyway, and what helps. */
 function stoppedExplanation(workspace: ResumeWorkspace): string {
   const blocked = resumeBlockedReason({
     blockers: resumeGenerationReadiness(workspace).blockers,
@@ -28,6 +31,10 @@ function stoppedExplanation(workspace: ResumeWorkspace): string {
     noMoreMaterial: Boolean(workspace.factNeutralAuthorization) ||
       workspace.materialRequest?.resolution !== "best_effort_stalled",
   });
+  const shortfalls = belowStandardShortfalls(workspace);
+  if (blocked && shortfalls) {
+    return `目前未达标：${shortfallReasonText(shortfalls)}。${USE_ANYWAY_HINT}${blocked.nextStep}`;
+  }
   return blocked ? `目前${blocked.reason}，暂时不能保存或导出。${blocked.nextStep}` : "";
 }
 
@@ -36,8 +43,10 @@ export function canonicalizeResumeBoundaryResponse(
   messages: AgentMessage[],
   workspace: ResumeWorkspace | undefined,
   startIndex: number,
+  /** The user changed the text instead of answering: the open question was asked before. */
+  userChangeDone = false,
 ): AgentMessage[] {
-  if (!workspace || startIndex >= messages.length) return messages;
+  if (!workspace || userChangeDone || startIndex >= messages.length) return messages;
   const currentRun = messages.slice(startIndex);
   const toolResults = currentRun.flatMap((message) =>
     message.role === "toolResult" ? [message] : []

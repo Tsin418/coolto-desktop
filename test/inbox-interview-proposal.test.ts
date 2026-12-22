@@ -53,6 +53,18 @@ test("confirmed sent mail can create an App interview schedule", async () => {
   assert.equal(value.createCalls, 1);
 });
 
+test("an invitation that is already in the Tracker is not proposed twice", async () => {
+  const value = await setup();
+  value.rounds.push(round({ ...interviewInput, scheduledAt: "2026-08-24T18:00:00+08:00" }));
+  await assert.rejects(value.service.prepare({
+    signalId: value.inviteSignalId, mutation: "create", value: { ...interviewInput, roundNumber: 2 },
+  }), /同一时间/u);
+  await assert.rejects(value.service.prepare({
+    signalId: value.inviteSignalId, mutation: "create",
+    value: { ...interviewInput, scheduledAt: "2026-08-30T10:00:00Z" },
+  }), /第 1 轮.*第 2 轮/u, "the card must not be shown for a round that cannot be saved");
+});
+
 const interviewInput: InterviewInput = {
   roundNumber: 1, interviewType: "video",
   scheduledAt: "2026-08-24T10:00:00Z", timezone: "Asia/Hong_Kong",
@@ -87,7 +99,9 @@ async function setup() {
   let current = round(interviewInput);
   let createCalls = 0;
   let updateCalls = 0;
+  const rounds: InterviewRound[] = [];
   const interviews = {
+    list: async () => structuredClone(rounds),
     get: async (id: string) => {
       if (id !== current.id) throw new Error("missing interview");
       return structuredClone(current);
@@ -112,7 +126,7 @@ async function setup() {
     interviews, new InterviewProposalService(interviews),
   );
   return {
-    service, inviteSignalId, changeSignalId, scheduleSignalId,
+    service, inviteSignalId, changeSignalId, scheduleSignalId, rounds,
     get createCalls() { return createCalls; },
     get updateCalls() { return updateCalls; },
   };

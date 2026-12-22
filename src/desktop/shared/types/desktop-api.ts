@@ -10,13 +10,10 @@ import type {
   TrackerSyncIssueSummary,
 } from "../../../tracker/child-types.js";
 import type {
-  LocalResumeDraft,
-  ResumeDraftCheckpoint,
   ResumeDraftSummary,
 } from "../../../resume/draft/types.js";
 import type { ResumeLibraryEntry } from "../../../resume/library/types.js";
 import type { ResumeFull } from "../../../resume/types.js";
-import type { JobRepositorySnapshot } from "../../../job-assets/repository-types.js";
 import type {
   ApplicationCreateInput,
   ApplicationListOptions,
@@ -54,24 +51,16 @@ import type {
   AgentPromptInput,
   ApprovalResolveInput,
   AttachmentRemoveInput,
-  CheckoutPlan,
-  CheckoutResult,
-  CheckoutVerifyResult,
   ConversationDetail,
   ConversationsDesktopApi,
   DesktopAttachment,
-  DesktopCreditSummary,
   DesktopUser,
-  EmailChallengeView,
 } from "./conversations.js";
 import type {
   ApplicationTransitionRequest,
   ApplicationPrepareUpdateRequest,
   ApplicationUpdateRequest,
   LibraryArchiveInput,
-  LibraryDeleteDraftInput,
-  LibraryRenameInput,
-  LibraryRestoreCheckpointInput,
   CloudResumePreview,
   ResumeDraftDetail,
   ResumeDraftEditInput, ResumeDraftLineSpacingInput,
@@ -80,33 +69,27 @@ import type {
   ResumeDraftRestoreInput,
   ResumeDraftSaveInput,
 } from "./resume-library.js";
-import type { AppUpdateState, UpdateTrigger } from "./updates.js";
+import type { AppUpdateState } from "./updates.js";
 import type { AgentTaskDesktopApi } from "./agent-tasks.js";
 import type { MailConnectionsDesktopApi } from "./mail-connections.js";
 import type { TrackerChildDesktopApi } from "./tracker-child-api.js";
 import type { DeliveryResumeFilesDesktopApi } from "./delivery-resume-files.js";
 import type { OnboardingDesktopApi } from "./onboarding.js";
 import type { CalendarDesktopApi } from "./calendar.js";
+import type { DataRecoveryDesktopApi } from "./data-recovery.js";
+import type { DataRestoreDesktopApi } from "./data-restore.js";
 import type { LocalClearResultView, PrivacyDesktopApi } from "./privacy.js";
 import type { AiProviderDesktopApi } from "./ai-provider.js";
 import type { PreferenceDesktopApi } from "./preferences.js";
 import type { MaterialApi } from "./material.js";
+import type { JobAssetsDesktopApi } from "./job-assets.js";
 
 export interface DesktopApi {
   platform: DesktopPlatform;
   auth: {
     getCurrentUser(): Promise<DesktopUser | undefined>;
-    getCredits(): Promise<DesktopCreditSummary>;
-    requestEmailCode(email: string): Promise<EmailChallengeView>;
-    verifyEmailCode(email: string, challengeId: string, code: string): Promise<DesktopUser>;
     logout(): Promise<void>;
-    syncNow(): Promise<void>;
     onSyncCompleted(listener: () => void): () => void;
-  };
-  checkout: {
-    plans(): Promise<CheckoutPlan[]>;
-    create(planType: string): Promise<CheckoutResult>;
-    verify(checkoutId: string): Promise<CheckoutVerifyResult>;
   };
   shell: {
     openExternal(url: string): Promise<void>;
@@ -125,6 +108,8 @@ export interface DesktopApi {
       file: File,
     ): Promise<DesktopAttachment | undefined>;
     remove(input: AttachmentRemoveInput): Promise<void>;
+    /** The file of a sent message again; nothing when the app was restarted since. */
+    restore(input: AttachmentRemoveInput): Promise<DesktopAttachment | undefined>;
   };
   resumeDrafts: {
     list(): Promise<ResumeDraftSummary[]>;
@@ -139,7 +124,8 @@ export interface DesktopApi {
   };
   updates: {
     getState(): Promise<AppUpdateState>;
-    check(trigger: UpdateTrigger): Promise<void>;
+    check(): Promise<void>;
+    download(): Promise<void>;
     install(): Promise<void>;
     onStateChange(listener: (state: AppUpdateState) => void): () => void;
   };
@@ -154,16 +140,10 @@ export interface DesktopApi {
   library: {
     list(): Promise<ResumeLibraryEntry[]>;
     preview(resumeId: string): Promise<CloudResumePreview>;
-    rename(input: LibraryRenameInput): Promise<ResumeFull>;
     archive(input: LibraryArchiveInput): Promise<ResumeFull>;
-    deleteDraft(input: LibraryDeleteDraftInput): Promise<void>;
-    getCheckpoints(artifactId: string): Promise<ResumeDraftCheckpoint[]>;
-    restoreCheckpoint(input: LibraryRestoreCheckpointInput): Promise<LocalResumeDraft>;
   };
   deliveryResumeFiles: DeliveryResumeFilesDesktopApi;
-  jobAssets: {
-    get(): Promise<JobRepositorySnapshot>;
-  };
+  jobAssets: JobAssetsDesktopApi;
   experiences: {
     search(options?: ExperienceSearchOptions): Promise<ExperienceSearchResult>;
     get(experienceId: string): Promise<ExperienceDetail>;
@@ -225,17 +205,29 @@ export interface DesktopApi {
     reportDraftSaveState(state: WindowDraftSaveState): Promise<void>;
     completeSaveBeforeClose(success: boolean): Promise<void>;
     onSaveBeforeClose(listener: () => void): () => void;
+    /** Quitting was cancelled because this page holds unsaved edits; `quit` tries again. */
+    onQuitBlocked(listener: () => void): () => void;
+    quit(): Promise<void>;
     desktopPrefs(): Promise<DesktopShellPrefs>;
     setAlwaysOnTop(value: boolean): Promise<DesktopShellPrefs>;
+    setCloseToTray(value: boolean): Promise<DesktopShellPrefs>;
     assetUsage(): Promise<DesktopAssetUsage>;
+    /** The language of the tray, native dialogs and notifications. */
+    setLanguage(language: "zh-CN" | "en-US"): Promise<void>;
   };
   data: {
     clearLocal(): Promise<LocalClearResultView>;
+    restore: DataRestoreDesktopApi;
+    recovery: DataRecoveryDesktopApi;
   };
   browser: BrowserDesktopApi;
 }
 export type WindowDraftSaveState = "idle" | "dirty" | "saving" | "saved" | "error";
-export interface DesktopShellPrefs { alwaysOnTop: boolean; }
+export interface DesktopShellPrefs {
+  alwaysOnTop: boolean;
+  /** The X hides the window to the tray instead of quitting. Always so on macOS. */
+  closeToTray: boolean;
+}
 export interface DesktopAssetUsage {
   experiences: number;
   experienceMax: number;

@@ -10,8 +10,10 @@ import {
   applicationsInColumn,
   type TrackerViewMode,
 } from "./application-board";
+import { linkedCalendarInterviews, releaseCalendarEvents } from "./calendar-release";
 import type { TrackerNavigationContext } from "./tracker-navigation";
 import { useApplicationTracker } from "./use-application-tracker";
+import { useStatusChange } from "./use-status-change";
 
 export function useApplicationTrackerPage(
   context: () => TrackerNavigationContext | undefined,
@@ -27,13 +29,18 @@ export function useApplicationTrackerPage(
   const transitionTarget = ref<ApplicationStatus>();
   const transitionApplication = ref<ApplicationRecord>();
   const deleteTarget = ref<ApplicationRecord>();
+  const linkedInterviews = ref<string[]>([]);
+  /** Something the user still has to do by hand. */
+  const notice = ref<string>();
+  const filterCleared = ref(false);
+  const asset = computed(() => filterCleared.value ? undefined : context()?.asset);
 
   const filtered = computed(() => {
     const value = query.value.trim().toLocaleLowerCase();
     return tracker.applications.value.filter((application) => {
-      const asset = context()?.asset;
-      if (asset?.kind === "jd" && application.jdId !== asset.id) return false;
-      if (asset?.kind === "resume" && application.resumeId !== asset.id) return false;
+      const only = asset.value;
+      if (only?.kind === "jd" && application.jdId !== only.id) return false;
+      if (only?.kind === "resume" && application.resumeId !== only.id) return false;
       return !value || [application.companyName, application.roleName].some((text) =>
         text.toLocaleLowerCase().includes(value),
       );
@@ -41,15 +48,19 @@ export function useApplicationTrackerPage(
   });
   const createInitial = computed(() => {
     if (context()?.create) return context()?.create;
-    const asset = context()?.asset;
-    if (asset?.kind === "jd") return { jdId: asset.id };
-    if (asset?.kind === "resume") return { resumeId: asset.id };
+    if (asset.value?.kind === "jd") return { jdId: asset.value.id };
+    if (asset.value?.kind === "resume") return { resumeId: asset.value.id };
     return undefined;
   });
 
   onMounted(async () => { await tracker.load(); focusApplication(context()?.applicationId); });
   // Watches the request, not the id: the same application can be asked for twice.
-  watch(context, (request) => focusApplication(request?.applicationId));
+  watch(context, (request) => {
+    filterCleared.value = false;
+    focusApplication(request?.applicationId);
+  });
+  // A job or resume saved elsewhere since the tracker was opened belongs in the form too.
+  watch(createOpen, (open) => { if (open) void tracker.loadReferences(); });
 
   function focusApplication(applicationId?: string): void {
     if (!applicationId) return;
@@ -79,12 +90,26 @@ export function useApplicationTrackerPage(
     } catch { /* error is exposed by tracker */ }
   }
 
+  const statusChange = useStatusChange({
+    advance: prepareTransition,
+    save: async (application, target, reason, correction) => {
+      await tracker.transition(application, target, reason, correction);
+      await reloadChildren();
+    },
+  });
+
+  function dropApplication(id: string, statuses: readonly ApplicationStatus[]): void {
+    const application = tracker.applications.value.find((item) => item.id === id);
+    if (application) statusChange.drop(application, statuses);
+  }
+
   async function updateSelected(changes: ApplicationUpdateInput): Promise<void> {
     const current = tracker.selected.value;
     if (!current) return;
     try {
       const merged = await tracker.reconcile(current, changes);
-      if (current.jdId !== changes.jdId || current.resumeId !== changes.resumeId) {
+      if (current.jdId !== changes.jdId || current.resumeId !== changes.resumeId
+        || (current.resumeFileId ?? null) !== (changes.resumeFileId ?? null)) {
         correctionProposal.value = await tracker.prepareUpdate(current.id, merged);
       } else {
         await tracker.update(current.id, merged);
@@ -115,11 +140,20 @@ export function useApplicationTrackerPage(
     } catch { /* keep proposal open */ }
   }
 
-  async function confirmDelete(): Promise<void> {
-    if (!deleteTarget.value) return;
+  async function requestDelete(application: ApplicationRecord): Promise<void> {
+    linkedInterviews.value = await linkedCalendarInterviews(application.id);
+    deleteTarget.value = application;
+  }
+
+  async function confirmDelete(removeEvents = true): Promise<void> {
+    const target = deleteTarget.value;
+    if (!target) return;
     try {
-      await tracker.remove(deleteTarget.value);
+      await tracker.remove(target);
       deleteTarget.value = undefined;
+      if (linkedInterviews.value.length) {
+        notice.value = await releaseCalendarEvents(target.id, removeEvents);
+      }
       await reloadChildren();
     } catch { /* keep confirmation open */ }
   }
@@ -127,6 +161,8 @@ export function useApplicationTrackerPage(
   return {
     activeView,
     applicationsFor,
+    asset,
+    clearFilter: () => { filterCleared.value = true; },
     confirmDelete,
     confirmTransition,
     correctionProposal,
@@ -134,12 +170,17 @@ export function useApplicationTrackerPage(
     createOpen,
     createProposal,
     deleteTarget,
+    dropApplication,
     executeCorrection,
     executeCreate,
     filtered,
+    linkedInterviews,
+    notice,
     prepareCreate,
     prepareTransition,
     query,
+    requestDelete,
+    statusChange,
     tracker,
     transitionApplication,
     transitionTarget,

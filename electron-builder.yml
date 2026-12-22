@@ -1,5 +1,10 @@
 appId: com.coolto.app
 productName: Coolto
+# Company in the file properties and publisher in the Windows list of installed apps;
+# without it Windows shows "GitHub, Inc.", the maker of the Electron binary.
+extraMetadata:
+  author:
+    name: Coolto
 directories:
   output: dist-electron
   buildResources: build
@@ -33,9 +38,12 @@ extraResources:
     to: licenses/LICENSE.txt
   - from: THIRD_PARTY_NOTICES.md
     to: licenses/THIRD_PARTY_NOTICES.md
+# Written into app-update.yml: where "check for updates" looks. A fork changes this and
+# RELEASES_URL in src/desktop/renderer/src/updates/release-page.ts.
 publish:
-  provider: generic
-  url: https://home.coolto.com.cn/downloads/
+  provider: github
+  owner: JsChen766
+  repo: coolto-desktop
 protocols:
   - name: Coolto
     schemes:
@@ -57,16 +65,17 @@ mac:
   extraResources:
     - from: native/coolto-core/artifacts/coolto-core.darwin-universal.node
       to: native/coolto-core.node
+  # One app per architecture: a universal app cannot be merged from packages that ship one
+  # native file per architecture (@napi-rs/canvas). The updater picks the zip by architecture.
   target:
-    - target: dir
-      arch:
-        - universal
     - target: zip
       arch:
-        - universal
+        - x64
+        - arm64
     - target: dmg
       arch:
-        - universal
+        - x64
+        - arm64
 dmg:
   artifactName: ${productName}-${version}-${arch}.dmg
 win:

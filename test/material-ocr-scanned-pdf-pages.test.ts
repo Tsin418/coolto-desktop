@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
-import { renderScannedPdfPages } from "../src/desktop/main/material/material-ocr-pdf-pages.js";
+import { scannedPdfPages } from "../src/desktop/main/material/material-ocr-pdf-pages.js";
 
 const nodeRequire = createRequire(import.meta.url);
 const RED_BLUE_PIXELS = "ff0000" + "0000ff";
@@ -42,8 +42,14 @@ async function pixelsOf(png: Buffer) {
   };
 }
 
+async function drawn(pdf: Uint8Array): Promise<Buffer[]> {
+  const pages: Buffer[] = [];
+  for await (const page of scannedPdfPages(pdf, nodeRequire)) pages.push(page);
+  return pages;
+}
+
 test("every page of a scanned PDF is drawn for recognition on a white page", async () => {
-  const pages = await renderScannedPdfPages(scannedPdf(2), nodeRequire);
+  const pages = await drawn(scannedPdf(2));
   assert.equal(pages.length, 2);
   for (const page of pages) {
     const { size, at } = await pixelsOf(page);
@@ -55,6 +61,23 @@ test("every page of a scanned PDF is drawn for recognition on a white page", asy
 });
 
 test("a scan over the page or pixel limit is refused before it is drawn", async () => {
-  await assert.rejects(renderScannedPdfPages(scannedPdf(51), nodeRequire), /50 页上限/u);
-  await assert.rejects(renderScannedPdfPages(scannedPdf(1, 2_600), nodeRequire), /像素超过上限/u);
+  await assert.rejects(drawn(scannedPdf(51)), /50 页上限/u);
+  await assert.rejects(drawn(scannedPdf(1, 5_100)), /像素超过上限/u);
+});
+
+// A photo saved as a PDF has one point for each pixel. Drawn at twice that, one page was over the
+// limit and eight pages took more than a gigabyte.
+test("a page that is already large is drawn no larger than it needs to be read", async () => {
+  const [page] = await drawn(scannedPdf(1, 3_500));
+  const { size, at } = await pixelsOf(page!);
+  assert.ok(size[0]! >= 1_900 && size[0]! * size[1]! <= 4_000_000, `drawn at ${size.join("x")}`);
+  assert.deepEqual(at(100, 100), [255, 0, 0, 255]);
+});
+
+test("pages are drawn one at a time, and share the limit of the document", async () => {
+  const pages = scannedPdfPages(scannedPdf(50, 3_500), nodeRequire);
+  const { value } = await pages.next();
+  const { size } = await pixelsOf(value as Buffer);
+  assert.ok(size[0]! * size[1]! * 50 <= 250_000_000, `drawn at ${size.join("x")}`);
+  await pages.return(undefined);
 });

@@ -2,10 +2,18 @@ import type {
   BrowserLocale,
   BrowserOpenInput,
 } from "../../shared/types.js";
+import { hostLanguage, onHostLanguageChanged } from "../host-language.js";
 
 export class BrowserWindowPresentation {
-  #locale: BrowserLocale = "zh-CN";
+  #locale: BrowserLocale = hostLanguage();
   #theme: "light" | "dark" = "light";
+
+  /** The language of the app also counts when the Agent or the tour opens the window. */
+  public constructor(onLocaleChanged: () => void = () => undefined) {
+    onHostLanguageChanged(() => {
+      if (this.setLocale(hostLanguage())) onLocaleChanged();
+    });
+  }
 
   public get locale(): BrowserLocale { return this.#locale; }
   public get theme(): "light" | "dark" { return this.#theme; }

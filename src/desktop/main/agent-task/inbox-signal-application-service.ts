@@ -7,7 +7,7 @@ import type {
   InboxApplicationProposalView,
 } from "../../../inbox-signals/inbox-action-types.js";
 import type { ApplicationRecord, ApplicationStatus, ApplicationUpdateInput } from "../../../tracker/types.js";
-import { canTransitionApplication } from "../../../tracker/application-status.js";
+import { mailHistoryReason, mailStatusPath } from "../../../inbox-signals/mail-tracker-rules.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 
 interface StoredProposal {
@@ -70,14 +70,15 @@ export class InboxSignalApplicationService {
     let application: ApplicationRecord;
     if (view.clearPendingConfirmation) {
       application = await this.applications.updateApplication(
-        current.id, applicationUpdate(current, false),
+        current.id, confirmedApplicationUpdate(current),
       );
     } else if (view.targetStatus) {
-      application = await this.applications.transitionApplication(current.id, {
-        toStatus: view.targetStatus,
-        occurredAt: signal.receivedAt,
-        reason: `Inbox signal ${signal.id}: ${signal.rationale}`,
-      });
+      application = current;
+      for (const toStatus of mailStatusPath(current.status, view.targetStatus)) {
+        application = await this.applications.transitionApplication(current.id, {
+          toStatus, occurredAt: signal.receivedAt, reason: mailHistoryReason(signal),
+        });
+      }
     } else {
       throw new Error("Inbox Tracker Proposal 没有可执行变更");
     }
@@ -113,23 +114,19 @@ function actionFor(
   const targetStatus = targets[kind];
   if (!targetStatus) throw new Error("该邮件信号需要 Interview 专用 Proposal 或人工处理");
   if (application.status === targetStatus) throw new Error("Application 已处于目标状态");
-  if (!canTransitionApplication(application.status, targetStatus)) {
-    throw new Error(`邮件信号不能触发非法状态迁移：${application.status} → ${targetStatus}`);
-  }
+  mailStatusPath(application.status, targetStatus);
   return { targetStatus, clearPendingConfirmation: false };
 }
 
-function applicationUpdate(
-  value: ApplicationRecord,
-  pendingConfirmation: boolean,
-): ApplicationUpdateInput {
+/** The same Application, no longer waiting for proof that it was submitted. */
+export function confirmedApplicationUpdate(value: ApplicationRecord): ApplicationUpdateInput {
   return {
     jdId: value.jdId, resumeId: value.resumeId,
     ...(value.resumeContentHashSnapshot
       ? { resumeContentHashSnapshot: value.resumeContentHashSnapshot } : {}),
     companyName: value.companyName, roleName: value.roleName,
     deliveryMethod: value.deliveryMethod, targetUrl: value.targetUrl,
-    appliedAt: value.appliedAt, pendingConfirmation,
+    appliedAt: value.appliedAt, pendingConfirmation: false,
     companyBusiness: value.companyBusiness, roleSummary: value.roleSummary,
     companyCulture: value.companyCulture, rejectionReason: value.rejectionReason,
   };

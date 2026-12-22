@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { ExperienceReader } from "../api/types.js";
+import { stripMaterialMarkers } from "../experience/material-content.js";
 
 const parameters = Type.Object({
   experienceId: Type.String({
@@ -39,7 +40,15 @@ export function createGetExperienceTool(
         content: [
           {
             type: "text",
-            text: JSON.stringify(result),
+            text: JSON.stringify({
+              ...result,
+              ...(result.currentRevision ? {
+                currentRevision: {
+                  ...result.currentRevision,
+                  content: stripMaterialMarkers(result.currentRevision.content),
+                },
+              } : {}),
+            }),
           },
         ],
         details: result,

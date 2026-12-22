@@ -3,6 +3,7 @@ export type ResumeSourceSnapshotErrorCode =
   | "duplicate_experience_id"
   | "profile_identity_mismatch"
   | "missing_required_profile_fields"
+  | "no_available_experience"
   | "invalid_jd"
   | "duplicate_requirement_id"
   | "inactive_experience"

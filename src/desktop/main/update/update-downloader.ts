@@ -21,6 +21,7 @@ export interface DownloadUpdateInput {
   feedUrl: string;
   targetPath: string;
   signal?: AbortSignal;
+  fetch?: typeof fetch;
   onProgress?: (progress: DownloadProgress) => void;
 }
 
@@ -29,9 +30,10 @@ export async function downloadUpdateFile(
 ): Promise<{ bytes: number; sha512: string }> {
   const file = selectZipFile(input.files);
   const url = resolveUpdateUrl(file.url, input.feedUrl);
-  const expectedSha512 = file.sha512 ? trimSha512(file.sha512) : null;
+  if (!file.sha512) throw new Error("更新包没有 SHA-512 校验值，已停止下载");
+  const expectedSha512 = trimSha512(file.sha512);
   await mkdir(dirname(input.targetPath), { recursive: true });
-  const response = await fetch(url, { signal: input.signal ?? null });
+  const response = await (input.fetch ?? fetch)(url, { signal: input.signal ?? null });
   if (!response.ok) {
     throw new Error(`下载失败：HTTP ${response.status}`);
   }
@@ -71,7 +73,7 @@ export async function downloadUpdateFile(
     throw error;
   }
   const actual = hash.digest("base64");
-  if (expectedSha512 && actual !== expectedSha512) {
+  if (actual !== expectedSha512) {
     await rm(input.targetPath, { force: true });
     throw new Error("更新包校验失败：SHA-512 不匹配");
   }

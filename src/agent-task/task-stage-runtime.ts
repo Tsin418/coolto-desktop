@@ -1,9 +1,51 @@
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+
+import { requireToolCapability } from "../tools/tool-capabilities.js";
 import type { AgentHarnessServices } from "./agent-harness-services.js";
+import type { PolicyDecisionV1 } from "./grant-types.js";
+import type { EnvironmentEventV1 } from "./environment-event-types.js";
 import {
   CAPABILITY_STAGES,
   type CapabilityStage,
   type ProfilePreferenceContextSnapshot,
 } from "./stage-policy.js";
+
+/**
+ * A run starts by looking. What the user accepted while the task waited counts for the run it wakes,
+ * as it would have for a run that was still going; the events are delivered once, so it opens one run.
+ * Changing a page needs its own card on top (TaskPageAccess).
+ */
+export async function openTaskStage(services: AgentHarnessServices, input: {
+  task: { id: string; ownerId: string };
+  runId: string;
+  grantHash: string;
+  byUser: boolean;
+  events?: readonly EnvironmentEventV1[];
+}): Promise<void> {
+  const { task, runId, grantHash } = input;
+  if (input.byUser) services.pageAccess.mayAskAgain(task.id);
+  services.stages.start({ ownerId: task.ownerId, taskId: task.id, runId, grantHash });
+  if (input.events?.some((event) => event.source === "approval" &&
+      event.trust === "trusted_system" && event.type === "approval.accepted")) {
+    await advanceTaskStageAfterApproval(services, task.id, runId);
+  }
+}
+
+const NEXT_STEP: Record<string, string> = {
+  stage_scope_not_granted: "。先读取现状（例如 get_resume、list_job_leads 或 browser_snapshot）；" +
+    "要填写或点击页面，再调用 request_write_access 请用户允许",
+  site_policy_blocked: "。如果没有打开网页（例如 App 刚重启），先用 browser_new_tab 打开目标页面；" +
+    "否则这个网站不允许此操作，请改由用户处理",
+  page_access_required: "。先调用 request_write_access 请用户允许操作当前标签页，" +
+    "再用 task_need_user(reason=approval) 等待",
+  fresh_observation_required: "。先对当前标签调用 browser_snapshot，再在 30 秒内操作",
+  domain_not_allowed: "。这个站点不在用户授权的范围内，请用 task_need_user 说明并交给用户",
+};
+
+export function refusedToolText(decision: PolicyDecisionV1): string {
+  return decision.decision === "ask" ? `需要用户确认：${decision.reasonCode}`
+    : `Harness 已阻止：${decision.reasonCode}${NEXT_STEP[decision.reasonCode] ?? ""}`;
+}
 
 export function createTaskStageAdvancer(
   services: AgentHarnessServices,
@@ -55,8 +97,11 @@ export async function advanceTaskStageAfterAction(
   services: AgentHarnessServices,
   conversationId: string,
   receiptRecorded: boolean,
+  tool: AgentTool | undefined,
 ): Promise<void> {
-  if (!receiptRecorded) return;
+  // A form has many fields: only an action that has to be reconciled afterwards ends the acting.
+  if (!receiptRecorded || !tool ||
+      requireToolCapability(tool).idempotency !== "receipt_reconcile") return;
   const task = await services.tasks.findRunningByConversation(conversationId);
   if (!task?.activeRunId) return;
   const active = await services.grants.getActive(task.id);

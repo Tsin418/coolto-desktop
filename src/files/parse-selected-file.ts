@@ -1,12 +1,13 @@
 import mammoth from "mammoth";
 import { createRequire } from "node:module";
 
+import { readableParseError } from "./file-parse-errors.js";
 import { decodeTextBytes } from "./legacy-text-decoding.js";
 import { splitLongParagraph } from "./material-chunk-cut.js";
 import { extractLayoutText } from "./pdf-layout.js";
 import { pageHasUnreadableContent } from "./pdf-page-content.js";
 import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
-import { ensurePdfEnvironment } from "./pdfjs-environment.js";
+import { ensurePdfEnvironment, loadPdfjs } from "./pdfjs-environment.js";
 import type {
   MaterialSelectedFileContent,
   SelectedFileContent,
@@ -51,7 +52,7 @@ export async function parseSelectedFile(
   const document = await parseSelectedMaterialDocument(selectedFile);
   if (document.requiresOcr) {
     throw new Error(
-      `未能从 ${selectedFile.metadata.filename} 提取文本；扫描版 PDF 暂不支持 OCR`,
+      `未能从 ${selectedFile.metadata.filename} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话`,
     );
   }
   const { chunks: _chunks, requiresOcr: _requiresOcr, ocrPages: _ocrPages, ...parsed } = document;
@@ -73,7 +74,7 @@ export async function parseSelectedMaterialDocument(
   } else {
     switch (selectedFile.metadata.type) {
       case "pdf": {
-        const pages = await parsePdfPages(selectedFile.content);
+        const pages = await parsePdfPages(selectedFile.metadata.filename, selectedFile.content);
         parts = pages.map(({ text }, index) => ({ label: `第 ${index + 1} 页`, text }));
         // 整份都没有文本时仍按扫描件处理；否则只有真正有内容却读不出文本的页才需要 OCR。
         const hasText = pages.some((page) => page.text.trim());
@@ -82,7 +83,7 @@ export async function parseSelectedMaterialDocument(
         break;
       }
       case "docx":
-        parts = [{ label: "文档正文", text: await parseDocx(selectedFile.content) }];
+        parts = [{ label: "文档正文", text: await parseDocx(selectedFile.metadata.filename, selectedFile.content) }];
         break;
       case "text":
       case "markdown":
@@ -102,7 +103,7 @@ export async function parseSelectedMaterialDocument(
   }
   if (requiresOcr && !options.allowOcr) {
     throw new Error(
-      `未能从 ${selectedFile.metadata.filename} 提取文本；扫描版 PDF 暂不支持 OCR`,
+      `未能从 ${selectedFile.metadata.filename} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话`,
     );
   }
   if (normalized.length > MAX_MATERIAL_CHARS) {
@@ -134,17 +135,18 @@ export function chunkMaterialText(label: string, text: string): ParsedMaterialCh
 }
 
 async function parsePdfPages(
+  filename: string,
   content: Buffer,
 ): Promise<Array<{ text: string; unreadable: boolean }>> {
   await ensurePdfEnvironment();
-  const { getDocument, OPS } = nodeRequire(
-    "pdfjs-dist/legacy/build/pdf.mjs",
-  ) as typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { getDocument, OPS } = loadPdfjs(nodeRequire);
   const loadingTask = getDocument({
     data: new Uint8Array(content),
     ...pdfjsDataOptions((id) => nodeRequire.resolve(id)),
   });
-  const document = await loadingTask.promise;
+  const document = await loadingTask.promise.catch((error: unknown) => {
+    throw readableParseError("pdf", filename, content, error);
+  });
   const pages: Array<{ text: string; unreadable: boolean }> = [];
 
   try {
@@ -163,8 +165,10 @@ async function parsePdfPages(
   return pages;
 }
 
-async function parseDocx(content: Buffer): Promise<string> {
-  const result = await mammoth.extractRawText({ buffer: content });
+async function parseDocx(filename: string, content: Buffer): Promise<string> {
+  const result = await mammoth.extractRawText({ buffer: content }).catch((error: unknown) => {
+    throw readableParseError("docx", filename, content, error);
+  });
   return result.value;
 }
 

@@ -30,6 +30,7 @@ test("download popover IPC requires its trusted visible WebContentsView", () => 
   let open = false;
   const manager = {
     dismissDownload: (id: string) => calls.push(`dismiss:${id}`),
+    revealDownload: (id: string) => calls.push(`reveal:${id}`),
     shellCommands: {
       get isDownloadPopoverOpen() { return open; },
       downloadPopoverWebContents: () => popover,
@@ -43,11 +44,15 @@ test("download popover IPC requires its trusted visible WebContentsView", () => 
   ipc.emit(C.ready, popover);
   ipc.emit(C.close, popover);
   ipc.emit(C.dismiss, popover, "download-1");
+  ipc.emit(C.reveal, popover, "download-1");
   assert.deepEqual(calls, ["ready"]);
 
   open = true;
   ipc.emit(C.dismiss, popover, "x".repeat(129));
+  ipc.emit(C.reveal, popover, "../../secret".repeat(20));
+  ipc.emit(C.reveal, {}, "download-1");
+  ipc.emit(C.reveal, popover, "download-1");
   ipc.emit(C.dismiss, popover, "download-1");
   ipc.emit(C.close, popover);
-  assert.deepEqual(calls, ["ready", "dismiss:download-1", "close"]);
+  assert.deepEqual(calls, ["ready", "reveal:download-1", "dismiss:download-1", "close"]);
 });

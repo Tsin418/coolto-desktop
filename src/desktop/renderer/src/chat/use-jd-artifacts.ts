@@ -12,7 +12,8 @@ export function useJdArtifacts() {
   function add(conversationId: string, data: JdArtifactData): void {
     const list = byConversation.get(conversationId) ?? [];
     const existing = list.findIndex((j) => j.proposalId === data.proposalId);
-    if (existing >= 0) list[existing] = data;
+    // A stored card knows its place in the conversation; one still in memory may not.
+    if (existing >= 0) list[existing] = { ...list[existing], ...data };
     else list.push(data);
     byConversation.set(conversationId, list);
     return syncView(conversationId);
@@ -44,6 +45,15 @@ export function useJdArtifacts() {
     }
   }
 
+  /** The user asked for something else instead: nothing waits for a decision on this card any more. */
+  function withdraw(conversationId: string, approvalRequestId: string): void {
+    const list = byConversation.get(conversationId) ?? [];
+    byConversation.set(conversationId, list.filter((item) =>
+      item.approvalRequestId !== approvalRequestId || item.status !== "pending"));
+    if (activeJd.value?.approvalRequestId === approvalRequestId) activeJd.value = undefined;
+    syncView(conversationId);
+  }
+
   function openDetail(proposalId: string): void {
     const found = jdArtifacts.value.find((j) => j.proposalId === proposalId);
     if (found) activeJd.value = { ...found };
@@ -64,8 +74,13 @@ export function useJdArtifacts() {
 
   let activeConversationId: string | undefined;
 
-  function switchConversation(conversationId: string | undefined): void {
+  /** `saved`: the cards stored with the conversation, all there is after a relaunch. */
+  function switchConversation(
+    conversationId: string | undefined,
+    saved: readonly JdArtifactData[] = [],
+  ): void {
     activeConversationId = conversationId;
+    if (conversationId) for (const card of saved) add(conversationId, { ...card });
     jdArtifacts.value = conversationId
       ? [...(byConversation.get(conversationId) ?? [])]
       : [];
@@ -90,6 +105,7 @@ export function useJdArtifacts() {
     activeJd,
     add,
     updateStatus,
+    withdraw,
     anchorPending,
     openDetail,
     switchConversation,

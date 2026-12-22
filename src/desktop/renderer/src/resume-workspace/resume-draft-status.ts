@@ -21,8 +21,11 @@ export function resumeDraftBlockedReason(
 export function resumeDraftProgressLabel(input: {
   workspaceStatus?: ResumeWorkspaceStatus;
   generationReady?: boolean;
+  cloudState?: ResumeDraftDetail["cloudState"] | undefined;
 }): string {
   if (input.generationReady === true) return "";
+  // The user confirmed the reasons and kept it; there is nothing left to wait for.
+  if (input.cloudState === "synced") return translate("未达标，已加入简历库");
   if (input.workspaceStatus === "needs_user_decision") {
     return translate("等待补充材料");
   }

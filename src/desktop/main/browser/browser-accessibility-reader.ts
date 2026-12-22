@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 
 import type { BrowserAccessibilityNode } from "../../../browser/agent-control-types.js";
+import { isUserOnlyFieldText } from "../../../browser/user-only-field-policy.js";
 
 const MAX_AX_NODES = 500;
 /** 名称命中即视为口令/验证码类字段；tagElements 页面脚本以 source 形式复用同一规则。 */
@@ -47,7 +48,7 @@ function toNode(node: CdpAxNode): BrowserAccessibilityNode {
   return {
     role: text(node.role, 80),
     name,
-    value: protectedValue || SENSITIVE_NAME.test(name)
+    value: protectedValue || SENSITIVE_NAME.test(name) || isUserOnlyFieldText(name)
       ? "[REDACTED]"
       : text(node.value, 500),
     description: text(node.description, 300),

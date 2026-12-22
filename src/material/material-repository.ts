@@ -63,7 +63,7 @@ export class EncryptedMaterialRepository implements MaterialRepository {
   readonly #scopeKey: string;
   readonly #store: MaterialGenerationStore;
   readonly #proposalJournal: MaterialApprovalJournal;
-  readonly #ready: Promise<void>;
+  #ready: Promise<void> | undefined;
   #writeQueue: Promise<void> = Promise.resolve();
 
   public constructor(root: string, ownerId: string, key: Uint8Array, scopeKey = "default") {
@@ -75,19 +75,24 @@ export class EncryptedMaterialRepository implements MaterialRepository {
     this.#key = Buffer.from(key);
     this.#store = new MaterialGenerationStore(this.#root, this.#key, this.#ownerId, (value) => this.#aad(value));
     this.#proposalJournal = new EncryptedMaterialApprovalJournal(this.#root, this.#key, this.#aad("proposal-journal"));
-    this.#ready = this.#store.load();
-    // 只用审批日志的调用方从不 await #ready；目录在后台加载期间被清除时，失败仍由下一次
-    // 读写抛给调用方，但不能变成主进程未处理的 Promise 拒绝。
-    this.#ready.catch(() => undefined);
+    void this.#opened().catch(() => undefined);
+  }
+
+  /** 首次加载失败（例如锁被占用）不会被记住：正在等待的调用方收到错误，下一次读写重新加载。 */
+  #opened(): Promise<void> {
+    return this.#ready ??= this.#store.load().catch((error: unknown) => {
+      this.#ready = undefined;
+      throw error;
+    });
   }
 
   public proposalJournal(): MaterialApprovalJournal { return this.#proposalJournal; }
-  public async list(): Promise<MaterialCatalogEntry[]> { await this.#ready; return this.#store.list(); }
-  public async get(materialId: string): Promise<MaterialStoredRecord | undefined> { await this.#ready; return this.#store.get(materialId); }
-  public async save(record: MaterialStoredRecord): Promise<MaterialStoredRecord> { await this.#ready; return this.#enqueueWrite(async () => (await this.#saveMany([record]))[0]!); }
-  public async saveMany(records: readonly MaterialStoredRecord[]): Promise<MaterialStoredRecord[]> { await this.#ready; return this.#enqueueWrite(() => this.#saveMany(records)); }
+  public async list(): Promise<MaterialCatalogEntry[]> { await this.#opened(); return this.#store.list(); }
+  public async get(materialId: string): Promise<MaterialStoredRecord | undefined> { await this.#opened(); return this.#store.get(materialId); }
+  public async save(record: MaterialStoredRecord): Promise<MaterialStoredRecord> { await this.#opened(); return this.#enqueueWrite(async () => (await this.#saveMany([record]))[0]!); }
+  public async saveMany(records: readonly MaterialStoredRecord[]): Promise<MaterialStoredRecord[]> { await this.#opened(); return this.#enqueueWrite(() => this.#saveMany(records)); }
   public async update(materialId: string, update: (record: MaterialStoredRecord) => MaterialStoredRecord): Promise<MaterialStoredRecord> {
-    await this.#ready;
+    await this.#opened();
     return this.#enqueueWrite(() => this.#store.transaction((next) => {
       const current = next.get(materialId.trim());
       if (!current) throw new Error(`Material ${materialId} 不存在`);
@@ -95,7 +100,7 @@ export class EncryptedMaterialRepository implements MaterialRepository {
     }));
   }
   public async compareAndSave(materialId: string, expectedHash: string, update: (record: MaterialStoredRecord) => MaterialStoredRecord): Promise<MaterialStoredRecord> {
-    await this.#ready;
+    await this.#opened();
     return this.#enqueueWrite(() => this.#store.transaction((next) => {
       const current = next.get(materialId.trim());
       if (!current || current.asset.identity.contentHash !== expectedHash) throw new Error("材料已删除或版本已变化，请重新确认");
@@ -103,7 +108,7 @@ export class EncryptedMaterialRepository implements MaterialRepository {
     }));
   }
   public async compareAndRemove(materialId: string, expectedHash: string, verify: (record: MaterialStoredRecord) => boolean): Promise<void> {
-    await this.#ready;
+    await this.#opened();
     await this.#enqueueWrite(() => this.#store.transaction((next) => {
       const current = next.get(materialId.trim());
       if (!current || current.asset.identity.contentHash !== expectedHash || !verify(cloneMaterialRecord(current))) throw new Error("材料已变化，请重新查看删除影响");
@@ -111,14 +116,14 @@ export class EncryptedMaterialRepository implements MaterialRepository {
     }));
   }
   public async remove(materialId: string): Promise<void> {
-    await this.#ready;
+    await this.#opened();
     await this.#enqueueWrite(() => this.#store.transaction((next) => { next.delete(materialId.trim()); }));
   }
   public async clear(): Promise<void> {
-    await this.#ready;
+    await this.#opened();
     await this.#enqueueWrite(() => this.#store.clear());
   }
-  public async exportAll(): Promise<MaterialStoredRecord[]> { await this.#ready; return [...(await this.#store.records()).values()].map(cloneMaterialRecord); }
+  public async exportAll(): Promise<MaterialStoredRecord[]> { await this.#opened(); return [...(await this.#store.records()).values()].map(cloneMaterialRecord); }
 
   async #saveMany(records: readonly MaterialStoredRecord[]): Promise<MaterialStoredRecord[]> {
     return this.#store.transaction((next) => this.#applyRecords(next, records));

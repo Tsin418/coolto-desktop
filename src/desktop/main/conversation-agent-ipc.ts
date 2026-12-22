@@ -12,9 +12,11 @@ import type {
   ConversationRenameInput,
   ConversationResumeContextInput,
 } from "../shared/types.js";
+import { hostText } from "./host-language.js";
 import type { UserServices } from "./user-services.js";
 import type { WindowCloseGuard } from "./window-close-guard.js";
 import { sanitizeAgentPromptInput } from "./agent-prompt-input.js";
+import { withUnfinishedRun } from "./conversation-unfinished-run.js";
 
 type CurrentUserServices = () => Promise<UserServices>;
 
@@ -33,9 +35,13 @@ export function registerConversationAgentIpc(
   ipcMain.handle("conversations:create-for-resume", async (_event, artifactId: string) =>
     (await servicesForCurrentUser()).resumeConversationLinks.create(artifactId),
   );
-  ipcMain.handle("conversations:get", async (_event, conversationId: string) =>
-    (await servicesForCurrentUser()).conversations.get(conversationId),
-  );
+  ipcMain.handle("conversations:get", async (_event, conversationId: string) => {
+    const { agent, conversations } = await servicesForCurrentUser();
+    return withUnfinishedRun(await conversations.get(conversationId), {
+      busy: agent.isConversationBusy(conversationId),
+      awaitingApproval: agent.hasPendingApproval(conversationId),
+    });
+  });
   ipcMain.handle(
     "conversations:bind-resume",
     async (_event, input: ConversationResumeContextInput) =>
@@ -82,10 +88,10 @@ export function registerConversationAgentIpc(
       throw new Error("Agent 回复期间不能更换附件");
     }
     const selection = await dialog.showOpenDialog(window, {
-      title: "选择经历材料",
+      title: hostText("选择经历材料"),
       properties: ["openFile"],
       filters: [{
-        name: "文档材料",
+        name: hostText("文档材料"),
         extensions: ["pdf", "docx", "txt", "md", "markdown"],
       }],
     });
@@ -116,6 +122,13 @@ export function registerConversationAgentIpc(
       current.selectedFiles.remove(input.conversationId, input.fileId);
     },
   );
+
+  ipcMain.handle("attachments:restore", async (_event, input: AttachmentRemoveInput) => {
+    const current = await servicesForCurrentUser();
+    await current.conversations.get(input.conversationId);
+    if (current.agent.isRunning) throw new Error("Agent 回复期间不能更换附件");
+    return current.selectedFiles.restore(input.conversationId, input.fileId);
+  });
 
   ipcMain.handle("agent:prompt", async (_event, input: AgentPromptInput) => {
     const current = await servicesForCurrentUser();

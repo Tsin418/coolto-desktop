@@ -34,6 +34,7 @@ export function isRecordedTransition(
     event.applicationId !== applicationId ||
     event.toStatus !== input.toStatus ||
     event.reason !== normalizeReason(input.reason) ||
+    Boolean(event.correction) !== Boolean(input.correction) ||
     event.occurredAt !== occurredAt
   ) {
     throw new Error("operationId 已被另一条本地同步操作使用");
@@ -52,9 +53,10 @@ export function enqueueStatusTransition(
   const now = new Date().toISOString();
   const reason = normalizeReason(input.reason);
   const occurredAt = input.occurredAt == null ? now : normalizeOccurredAt(input.occurredAt);
+  // A corrected rejection leaves no reason on the record; the history keeps it.
   const rejectionReason = input.toStatus === "rejected"
     ? reason ?? current.rejectionReason
-    : current.rejectionReason;
+    : input.correction ? null : current.rejectionReason;
   const eventId = statusEventId(operationId);
   const event = {
     applicationId: current.id,
@@ -63,6 +65,7 @@ export function enqueueStatusTransition(
     reason,
     occurredAt,
     operationId,
+    ...(input.correction ? { correction: true } : {}),
   };
   writeTogether(store, [
     {

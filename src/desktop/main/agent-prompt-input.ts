@@ -11,6 +11,7 @@ export function sanitizeAgentPromptInput(input: AgentPromptInput): AgentPromptIn
     text: input.text,
     ...(input.resumeReference ? { resumeReference: input.resumeReference } : {}),
     ...(input.jdReference ? { jdReference: input.jdReference } : {}),
+    ...(input.retry === true ? { retry: true } : {}),
     ...(input.usageContext ? { usageContext: input.usageContext } : {}),
   };
 }

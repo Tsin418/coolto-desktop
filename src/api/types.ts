@@ -124,6 +124,10 @@ export interface JdRecord {
   entityVersion: number;
   deletedAt: string | null;
   syncStatus?: "clean" | "pending" | "conflict" | "failed";
+  /** Work place as the posting states it. */
+  location?: string | null;
+  /** An archived job stays readable by ID but is not offered as a choice; absent means active. */
+  status?: "active" | "archived";
 }
 
 export interface JdSearchResult {
@@ -134,6 +138,8 @@ export interface JdSearchResult {
 export interface JdSearchOptions {
   limit?: number;
   cursor?: string;
+  /** Archived jobs are left out unless asked for. */
+  includeArchived?: boolean;
 }
 
 export interface JdReader {
@@ -151,6 +157,7 @@ export interface JdCreateInput {
   targetRole?: string;
   sourceKind?: import("../jd/source.js").JdSourceKind;
   sourceUrl?: string | null;
+  location?: string | null;
   requirements?: Array<{
     text: string;
     category: string;

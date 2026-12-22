@@ -14,20 +14,25 @@ export function bindApprovalTaskWake(
   return approvals.subscribe(async (event) => {
     if (event.type === "approval.required") {
       const task = await services.tasks.findRunningByConversation(conversationId);
-      if (task) requestTasks.set(event.request.id, task.id);
+      if (task) {
+        requestTasks.set(event.request.id, task.id);
+        approvals.assignTask(event.request.id, task.id);
+      }
       return;
     }
     const decision = wakeDecision(event);
     if (!("requestId" in event)) return;
     const taskId = requestTasks.get(event.requestId);
-    if (!decision || !taskId) {
-      if (event.type === "approval.failed" ||
-          event.type === "approval.resolved" && event.decision !== "accept") {
-        requestTasks.delete(event.requestId);
-      }
+    if (event.type === "approval.resolved" && event.decision === "replaced") {
+      // A newer card of the same task took its place; that one wakes the task.
+      requestTasks.delete(event.requestId);
+      services.pageAccess.decided(event.requestId, "none");
       return;
     }
+    if (!decision || !taskId) return;
     requestTasks.delete(event.requestId);
+    services.pageAccess.decided(event.requestId,
+      decision === "accepted" || decision === "rejected" ? decision : "none");
     const task = await services.tasks.get(taskId).catch(() => null);
     if (!task || task.conversationId !== conversationId ||
         !["running", "waiting"].includes(task.status) ||
@@ -45,10 +50,10 @@ export function bindApprovalTaskWake(
   });
 }
 
-function wakeDecision(event: ApprovalEvent): "accepted" | "rejected" | null {
+/** Every end of a card wakes its task: one that failed or was answered in words left it waiting for good. */
+function wakeDecision(event: ApprovalEvent): "accepted" | "rejected" | "failed" | "answered" | null {
   if (event.type === "approval.completed") return "accepted";
-  if (event.type === "approval.resolved" && event.decision === "reject") {
-    return "rejected";
-  }
-  return null;
+  if (event.type === "approval.failed") return "failed";
+  if (event.type !== "approval.resolved" || event.decision === "accept") return null;
+  return event.decision === "reject" ? "rejected" : "answered";
 }

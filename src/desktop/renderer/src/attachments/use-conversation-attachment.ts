@@ -2,6 +2,7 @@ import { onBeforeUnmount, ref, watch } from "vue";
 
 import type {
   DesktopAgentEvent,
+  MessageAttachment,
   MessageAttachmentStatus,
 } from "@desktop/types";
 import {
@@ -9,6 +10,7 @@ import {
   type AttachmentView,
 } from "./attachment-event-tracker";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
 
 export type { AttachmentView } from "./attachment-event-tracker";
@@ -70,13 +72,36 @@ export function useConversationAttachment(
   async function selectFile(file: File): Promise<void> {
     const id = conversationId();
     if (!id || selecting.value) return;
+    if (file.type.startsWith("image/")) {
+      error.value = translate("对话不能读取图片。可以把图片文件导入“材料库”识别文字，再粘贴到对话");
+      return;
+    }
     selecting.value = true;
     error.value = undefined;
     try {
       const selected = await desktopApi.attachments.selectFile(id, file);
-      if (selected && conversationId() === id) {
+      if (!selected) error.value = translate("这份文件不在电脑上，请先保存再添加");
+      else if (conversationId() === id) {
         attachment.value = tracker.sync(id, selected);
       }
+    } catch (cause: unknown) {
+      error.value = ipcErrorText(cause);
+    } finally {
+      selecting.value = false;
+    }
+  }
+
+  /** The file of a sent message, unless another one is attached already. */
+  async function restore({ fileId, filename }: Pick<MessageAttachment, "fileId" | "filename">): Promise<void> {
+    const id = conversationId();
+    if (!id || selecting.value || attachment.value) return;
+    selecting.value = true;
+    error.value = undefined;
+    try {
+      const selected = await desktopApi.attachments.restore({ conversationId: id, fileId });
+      if (conversationId() !== id) return;
+      if (selected) attachment.value = tracker.sync(id, selected);
+      else error.value = translateFormat("Coolto 重启后不保留附件“{name}”，请重新添加", { name: filename });
     } catch (cause: unknown) {
       error.value = ipcErrorText(cause);
     } finally {
@@ -116,6 +141,7 @@ export function useConversationAttachment(
     error,
     select,
     remove,
+    restore,
     liveStatusFor,
     selectFile,
     liveVersion,

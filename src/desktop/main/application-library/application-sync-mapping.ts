@@ -13,6 +13,7 @@ import {
 } from "../sync/keyset-cursor.js";
 
 export interface ApplicationSnapshots {
+  resumeFileId?: string | null;
   jdTitle: string | null;
   resumeTitle: string | null;
   resumeContentHash: string | null;
@@ -25,6 +26,7 @@ export function toApplicationCreatePayload(
   return {
     jdId: input.jdId ?? null,
     resumeId: input.resumeId ?? null,
+    ...fileField(snapshots.resumeFileId),
     companyName: input.companyName.trim(),
     roleName: input.roleName.trim(),
     jdTitleSnapshot: snapshots.jdTitle,
@@ -44,10 +46,12 @@ export function toApplicationCreatePayload(
 
 export function toApplicationUpdatePayload(
   input: ApplicationUpdateInput,
+  resumeFileId?: string | null,
 ): Record<string, unknown> {
   return {
     jdId: input.jdId,
     resumeId: input.resumeId,
+    ...fileField(resumeFileId),
     resumeContentHashSnapshot: input.resumeContentHashSnapshot,
     companyName: input.companyName.trim(),
     roleName: input.roleName.trim(),
@@ -69,6 +73,7 @@ export function toApplicationTransitionPayload(
     toStatus: input.toStatus,
     occurredAt: input.occurredAt ?? null,
     reason: input.reason ?? null,
+    ...(input.correction ? { correction: true } : {}),
   };
 }
 
@@ -98,6 +103,7 @@ export function buildUpdatedApplication(
   return {
     ...toProjectionPayload(current),
     ...toApplicationUpdatePayload(input),
+    resumeFileId: snapshots.resumeFileId ?? null,
     jdTitleSnapshot: snapshots.jdTitle,
     resumeTitleSnapshot: snapshots.resumeTitle,
     resumeContentHashSnapshot: snapshots.resumeContentHash,
@@ -132,6 +138,11 @@ export function filterApplications(
   const items = sorted.slice(start, start + limit);
   const next = start + limit < sorted.length ? items.at(-1) : undefined;
   return { items, nextCursor: next ? encodeKeysetCursor(next) : null };
+}
+
+/** Only an application that used an uploaded file names one. */
+function fileField(resumeFileId: string | null | undefined): Record<string, unknown> {
+  return resumeFileId ? { resumeFileId } : {};
 }
 
 function toProjectionPayload(value: ApplicationRecord): Record<string, unknown> {

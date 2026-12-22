@@ -10,7 +10,15 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
     return element;
   };
   const absoluteRect = (element) => {
-    let rect = element.getBoundingClientRect();
+    // A file input is usually hidden behind a styled button: point at what the user sees.
+    let shown = element;
+    let rect = shown.getBoundingClientRect();
+    const least = element.type === 'file' ? 24 : 4;
+    while (rect.width < least || rect.height < 4) {
+      shown = shown.parentElement || (shown.getRootNode && shown.getRootNode().host);
+      if (!shown) { rect = element.getBoundingClientRect(); break; }
+      rect = shown.getBoundingClientRect();
+    }
     let view = element.ownerDocument?.defaultView;
     while (view?.frameElement) {
       const frameRect = view.frameElement.getBoundingClientRect();
@@ -33,6 +41,10 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
     const found = Array.from(root.querySelectorAll('[data-fill-id]'))
       .find((element) => element.getAttribute('data-fill-id') === fillId);
     if (found) return wrapField(found);
+    for (const host of root.querySelectorAll('*')) {
+      const nested = host.shadowRoot && findIn(host.shadowRoot, fillId);
+      if (nested) return nested;
+    }
     for (const frame of root.querySelectorAll('iframe,frame')) {
       try {
         if (frame.contentDocument) {
@@ -51,7 +63,7 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
     element.dispatchEvent(new view.Event('change', { bubbles: true }));
   };
   const writeValue = (record, value) => {
-    const element = findField(record.fillId);
+    const element = record.elementType === 'choice' ? null : findField(record.fillId);
     if (!element) return;
     const target = element.__cooltoReviewTarget || element;
     try {
@@ -84,4 +96,5 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
   };
   const restoreValue = (record) => writeValue(record, record.valueBefore || '');
   const rejectValue = (record) => restoreValue(record);
+  const rejectedText = (record) => record.elementType === 'choice' ? COPY.rejectedByHand : COPY.rejected;
 `;

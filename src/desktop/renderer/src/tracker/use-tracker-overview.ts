@@ -21,8 +21,15 @@ export function useTrackerOverview() {
       error.value = undefined;
     } catch (cause) {
       if (version !== loadVersion) return;
-      error.value = ipcErrorText(cause, "读取 Tracker 日程失败");
+      error.value = ipcErrorText(cause, "读取投递日程失败");
     }
   }
-  return { error, load, snapshot };
+  /** What a deleted application takes with it. */
+  function countsOf(applicationId: string) {
+    const count = (items: ReadonlyArray<{ applicationId: string }>) =>
+      items.filter((item) => item.applicationId === applicationId).length;
+    const { interviews, notes, reminders } = snapshot.value;
+    return { interviews: count(interviews), notes: count(notes), reminders: count(reminders) };
+  }
+  return { countsOf, error, load, snapshot };
 }

@@ -1,6 +1,7 @@
 import type { ExperienceReader, JdReader } from "../../api/types.js";
-import { matchReportIsCurrent } from "../../match/report-freshness.js";
+import { matchReportStaleReason } from "../../match/report-freshness.js";
 import type { MatchReportEntry } from "../../match/report-store.js";
+import type { MatchReportStaleReason } from "../../match/types.js";
 import { applyExpiredMatchReports, applyMatchReports } from "./conversation-record-changes.js";
 import type { StoredConversation } from "./conversation-record.js";
 
@@ -26,7 +27,7 @@ type ChangeConversation = (
  */
 export class ConversationMatchReports {
   readonly #current = new Map<string, MatchReportEntry[]>();
-  readonly #expired = new Set<string>();
+  readonly #expired = new Map<string, MatchReportStaleReason>();
   readonly #change: ChangeConversation;
   #sources: MatchReportSources | undefined;
 
@@ -50,8 +51,10 @@ export class ConversationMatchReports {
     this.#follow(record.id, record.matchReports);
     await this.#expireChanged(record.id);
     // Another read may have expired a report after this record was read.
-    record.matchReports = record.matchReports.map((entry) =>
-      this.#expired.has(entry.report.id) ? asExpired(entry) : entry);
+    record.matchReports = record.matchReports.map((entry) => {
+      const reason = this.#expired.get(entry.report.id);
+      return reason ? asExpired(entry, reason) : entry;
+    });
   }
 
   /** Expires every followed report whose JD or experiences changed; returns each one once. */
@@ -75,11 +78,11 @@ export class ConversationMatchReports {
     const expired: MatchReportEntry[] = [];
     for (const entry of this.#current.get(conversationId) ?? []) {
       // A failed read says nothing about the sources; the next check decides.
-      const current = await matchReportIsCurrent(entry.report, sources.jds, sources.experiences)
-        .catch(() => true);
-      if (current || this.#expired.has(entry.report.id)) continue;
-      this.#expired.add(entry.report.id);
-      expired.push(asExpired(entry));
+      const reason = await matchReportStaleReason(entry.report, sources.jds, sources.experiences)
+        .catch(() => undefined);
+      if (!reason || this.#expired.has(entry.report.id)) continue;
+      this.#expired.set(entry.report.id, reason);
+      expired.push(asExpired(entry, reason));
     }
     if (expired.length === 0) return [];
     this.#current.set(conversationId, (this.#current.get(conversationId) ?? [])
@@ -92,12 +95,12 @@ export class ConversationMatchReports {
 
   #follow(conversationId: string, reports: readonly MatchReportEntry[]): void {
     const known = this.#current.get(conversationId) ?? [];
-    const skip = new Set([...this.#expired, ...known.map(({ report }) => report.id)]);
+    const skip = new Set([...this.#expired.keys(), ...known.map(({ report }) => report.id)]);
     const added = reports.filter(({ report }) => !report.expired && !skip.has(report.id));
     if (added.length > 0) this.#current.set(conversationId, [...known, ...added]);
   }
 }
 
-function asExpired(entry: MatchReportEntry): MatchReportEntry {
-  return { ...entry, report: { ...entry.report, expired: true } };
+function asExpired(entry: MatchReportEntry, expiredReason: MatchReportStaleReason): MatchReportEntry {
+  return { ...entry, report: { ...entry.report, expired: true, expiredReason } };
 }

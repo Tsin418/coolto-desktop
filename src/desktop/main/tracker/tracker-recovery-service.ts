@@ -118,7 +118,7 @@ function reapplyMutation(issue: SyncIssue): EnqueueMutation {
 
 function writePayload(type: SyncEntityType, value: Record<string, unknown>): Record<string, unknown> {
   const keys = type === "application"
-    ? ["jdId", "resumeId", "companyName", "roleName", "deliveryMethod", "targetUrl", "appliedAt",
+    ? ["jdId", "resumeId", "resumeFileId", "companyName", "roleName", "deliveryMethod", "targetUrl", "appliedAt",
         "pendingConfirmation", "companyBusiness", "roleSummary", "companyCulture", "rejectionReason",
         "resumeContentHashSnapshot"]
     : type === "interview_round"

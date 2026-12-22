@@ -8,8 +8,8 @@ import {
   normalizeResumeMaterialRequest,
 } from "../../resume/workspace/material-request.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
-import { hasPendingEvidenceAssessmentWork } from
-  "../../resume/workspace/evidence-assessment.js";
+import { automaticWritingUnfinished } from
+  "../../resume/workspace/automatic-writing-unfinished.js";
 
 const parameters = Type.Object({
   candidateId: Type.String({ minLength: 1 }),
@@ -40,10 +40,7 @@ export function createDeclineResumeMaterialTool(
         );
       }
       const resolution = params.resolution ?? "user_stopped_questions";
-      if (resolution === "best_effort_stalled" && workspace.workUnitMap &&
-        (workspace.workUnitMap.status === "pending" ||
-          !workspace.evidenceAssessment ||
-          hasPendingEvidenceAssessmentWork(workspace))) {
+      if (resolution === "best_effort_stalled" && automaticWritingUnfinished(workspace)) {
         throw new Error(
           "WorkUnit 分组及两轮证据复评尚未完成，不能提前结束自动写作",
         );

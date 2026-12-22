@@ -2,26 +2,28 @@ import { createHash } from "node:crypto";
 
 import type { ExperienceReader, JdReader, JdRequirement } from "../api/types.js";
 import { validateMatchExperienceReferences } from "./experience-evidence-validator.js";
-import type { MatchReport } from "./types.js";
+import type { MatchReport, MatchReportStaleReason } from "./types.js";
 
 /**
- * Whether a report still describes the current JD and the current text of every experience
- * it used. Needs nothing but the report, so it also answers for one read back from disk.
+ * Why a report no longer describes the current JD or the current text of an experience it
+ * used; undefined while it does. Needs nothing but the report, so it also answers for one
+ * read back from disk.
  */
-export async function matchReportIsCurrent(
+export async function matchReportStaleReason(
   report: MatchReport,
   jds: Pick<JdReader, "getJd">,
   experiences: ExperienceReader,
-): Promise<boolean> {
+): Promise<MatchReportStaleReason | undefined> {
   const jd = await present(jds.getJd(report.jd.jdId));
-  if (!jd || jd.jdHash !== report.jd.jdHash) return false;
-  if (jdRequirementsHash(jd.requirements) !== report.jd.requirementsHash) return false;
+  if (!jd) return "jd_deleted";
+  if (jd.jdHash !== report.jd.jdHash) return "jd_changed";
+  if (jdRequirementsHash(jd.requirements) !== report.jd.requirementsHash) return "jd_changed";
   for (const { experienceId } of report.experiences) {
     // Read first: "cannot be read right now" must not look like "no longer matches".
-    if (!await present(experiences.getExperience(experienceId))) return false;
+    if (!await present(experiences.getExperience(experienceId))) return "experience_changed";
   }
   return validateMatchExperienceReferences(experiences, report.experiences)
-    .then(() => true, () => false);
+    .then(() => undefined, () => "experience_changed" as const);
 }
 
 /** Pins what a report was scored against; jdHash does not cover edited requirements. */

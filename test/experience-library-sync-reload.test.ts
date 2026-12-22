@@ -7,7 +7,6 @@ import { deferred, mountComposable, settle } from "./support/renderer-mount.js";
 let syncListener: (() => void) | undefined;
 let searchGate: ReturnType<typeof deferred<void>> | undefined;
 let searches = 0;
-let syncs = 0;
 const item = (id: string) => ({
   id, title: id, category: "work", tags: [], status: "active",
   startDate: "2024-01", endDate: "present", updatedAt: "2026-01-01T00:00:00.000Z",
@@ -18,8 +17,8 @@ const item = (id: string) => ({
   coolto: {
     auth: {
       onSyncCompleted: (listener: () => void) => { syncListener = listener; return () => undefined; },
-      syncNow: async () => { syncs += 1; },
     },
+    window: { onQuitBlocked: () => () => undefined },
     experiences: {
       search: async () => {
         searches += 1;
@@ -43,12 +42,11 @@ interface LibraryController {
   maintenance: {
     dirty: Ref<boolean>;
     editorMode: Ref<string | undefined>;
-    unsavedOpen: Ref<boolean>;
+    unsaved: { asking: Ref<string | undefined>; answer(choice: "stay", submit: () => Promise<boolean>): Promise<void> };
     discardEditor(): void;
-    answerLeave(allow: boolean): void;
   };
   editExperience(): void;
-  syncAll(): Promise<void>;
+  refresh(): Promise<void>;
 }
 // Renderer modules use bundler resolution; a non-literal specifier keeps them
 // out of the Node tsc program while tsx still loads the real composable.
@@ -73,7 +71,6 @@ async function openEditor() {
 beforeEach(() => {
   searchGate = undefined;
   searches = 0;
-  syncs = 0;
 });
 
 test("a sync after any local write waits until the open editor closes", async () => {
@@ -110,15 +107,16 @@ test("a reload keeps the list and the selection on screen until new results arri
   assert.equal(page.selected.value?.id, "e2");
 });
 
-test("the header sync asks before leaving an editor with unsaved changes", async () => {
+test("the header refresh asks before leaving an editor with unsaved changes", async () => {
   const controller = await openEditor();
-  const syncing = controller.syncAll();
+  const before = searches;
+  const refreshing = controller.refresh();
   await settle();
-  assert.equal(controller.maintenance.unsavedOpen.value, true);
-  assert.equal(syncs, 0, "syncing reloads the page and drops the unsaved edit without asking");
+  assert.equal(controller.maintenance.unsaved.asking.value, "leave");
+  assert.equal(searches, before, "refreshing reloads the page and drops the unsaved edit without asking");
 
-  controller.maintenance.answerLeave(false);
-  await syncing;
-  assert.equal(syncs, 0);
+  void controller.maintenance.unsaved.answer("stay", async () => false);
+  await refreshing;
+  assert.equal(searches, before);
   assert.equal(controller.maintenance.editorMode.value, "edit");
 });

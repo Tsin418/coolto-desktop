@@ -2,8 +2,8 @@ import { ref } from "vue";
 import type { ResumeDraftDetail, ResumeDraftRestoreInput } from "@desktop/types";
 import type { ResumeDraftSummary } from "../../../../resume/draft/types";
 import { desktopApi } from "../lib/desktop-api";
-import { translate, translateFormat } from "../i18n/locale";
-import { desktopErrorMessage } from "../chat/desktop-error-message";
+import { resumeErrorMessage } from "./resume-error-message";
+import { useResumeDelivery } from "./use-resume-delivery";
 import { useResumeEditQueue } from "./use-resume-edit-queue";
 import { useResumeLineSpacing } from "./use-resume-line-spacing";
 export function useResumeWorkspace() {
@@ -11,21 +11,15 @@ export function useResumeWorkspace() {
   const activeDraft = ref<ResumeDraftDetail>();
   const busy = ref(false);
   const error = ref<string>();
-  const exporting = ref(false);
-  const exportMessage = ref("");
-  const savingToLibrary = ref(false);
-  const saveMessage = ref("");
   const localSaveState = ref<"idle" | "dirty" | "saving" | "saved" | "error">(
     "idle",
   );
-  let exportMessageTimer: ReturnType<typeof setTimeout> | undefined;
-  let saveMessageTimer: ReturnType<typeof setTimeout> | undefined;
   const edits = useResumeEditQueue({
     activeDraft,
     error,
     localSaveState,
     reloadDrafts: loadDrafts,
-    errorMessage,
+    errorMessage: resumeErrorMessage,
   });
   const flushPendingEdits = edits.flush;
   const lineSpacing = useResumeLineSpacing({
@@ -33,6 +27,15 @@ export function useResumeWorkspace() {
     error,
     localSaveState,
     flushTextEdits: flushPendingEdits,
+    reloadDrafts: loadDrafts,
+  });
+  const { clear: clearDelivery, ...delivery } = useResumeDelivery({
+    activeDraft,
+    error,
+    flush: async () => {
+      await lineSpacing.flush();
+      return flushPendingEdits();
+    },
     reloadDrafts: loadDrafts,
   });
   async function loadDrafts(): Promise<void> {
@@ -49,7 +52,7 @@ export function useResumeWorkspace() {
       await loadDrafts();
       return activeDraft.value;
     } catch (cause: unknown) {
-      error.value = errorMessage(cause);
+      error.value = resumeErrorMessage(cause);
     } finally {
       busy.value = false;
     }
@@ -69,7 +72,7 @@ export function useResumeWorkspace() {
       showLoaded(await desktopApi.resumeDrafts.restore(input));
       await loadDrafts();
     } catch (cause: unknown) {
-      error.value = errorMessage(cause);
+      error.value = resumeErrorMessage(cause);
     } finally {
       busy.value = false;
     }
@@ -83,71 +86,18 @@ export function useResumeWorkspace() {
       showLoaded(await desktopApi.resumeDrafts[decision](draft.artifactId));
       await loadDrafts();
     } catch (cause: unknown) {
-      error.value = errorMessage(cause);
+      error.value = resumeErrorMessage(cause);
     } finally {
       busy.value = false;
     }
   }
-  async function exportActiveDraft(): Promise<void> {
-    await lineSpacing.flush();
-    if (!await flushPendingEdits()) return;
-    const draft = activeDraft.value;
-    if (!draft || exporting.value) return;
-    exporting.value = true;
-    error.value = undefined;
-    exportMessage.value = "";
-    try {
-      const result = await desktopApi.resumeDrafts.exportPdf({
-        artifactId: draft.artifactId,
-        expectedRevision: draft.revision,
-        ...(draft.deliveryManifest ? { deliveryManifest: { consumer: draft.deliveryManifest.consumer, candidateId: draft.deliveryManifest.candidateId, revision: draft.deliveryManifest.revision, observedRevision: draft.deliveryManifest.observedRevision, sourceFingerprint: draft.deliveryManifest.sourceFingerprint, structureHash: draft.deliveryManifest.structureHash, compileHash: draft.deliveryManifest.compileHash } } : {}),
-      });
-      if (result.status === "exported") {
-        exportMessage.value = translateFormat("已导出到 {file}", { file: result.filename });
-        if (exportMessageTimer) clearTimeout(exportMessageTimer);
-        exportMessageTimer = setTimeout(() => { exportMessage.value = ""; }, 4000);
-      }
-    } catch (cause: unknown) {
-      error.value = errorMessage(cause);
-    } finally {
-      exporting.value = false;
-    }
-  }
-  async function saveActiveDraft(): Promise<void> {
-    await lineSpacing.flush();
-    if (!await flushPendingEdits()) return;
-    const draft = activeDraft.value;
-    if (!draft || savingToLibrary.value) return;
-    savingToLibrary.value = true;
-    error.value = undefined;
-    saveMessage.value = "";
-    try {
-      activeDraft.value = await desktopApi.resumeDrafts.save({
-        artifactId: draft.artifactId,
-        expectedRevision: draft.revision,
-        ...(draft.deliveryManifest ? { deliveryManifest: { consumer: draft.deliveryManifest.consumer, candidateId: draft.deliveryManifest.candidateId, revision: draft.deliveryManifest.revision, observedRevision: draft.deliveryManifest.observedRevision, sourceFingerprint: draft.deliveryManifest.sourceFingerprint, structureHash: draft.deliveryManifest.structureHash, compileHash: draft.deliveryManifest.compileHash } } : {}),
-      });
-      await loadDrafts();
-      saveMessage.value = translate("已保存到简历库");
-      if (saveMessageTimer) clearTimeout(saveMessageTimer);
-      saveMessageTimer = setTimeout(() => { saveMessage.value = ""; }, 4000);
-    } catch (cause: unknown) {
-      error.value = errorMessage(cause);
-    } finally {
-      savingToLibrary.value = false;
-    }
-  }
-
   function clear(): void {
     lineSpacing.clear();
     edits.reset();
     drafts.value = [];
     activeDraft.value = undefined;
     error.value = undefined;
-    exporting.value = false;
-    exportMessage.value = "";
-    savingToLibrary.value = false;
-    saveMessage.value = "";
+    clearDelivery();
     localSaveState.value = "idle";
   }
   /** The host's copy is on screen now: earlier refused edits of it are gone. */
@@ -167,10 +117,7 @@ export function useResumeWorkspace() {
     activeDraft,
     busy,
     error,
-    exporting,
-    exportMessage,
-    savingToLibrary,
-    saveMessage,
+    ...delivery,
     lineSpacing,
     localSaveState,
     loadDrafts,
@@ -181,11 +128,8 @@ export function useResumeWorkspace() {
     flushPendingEdits,
     restore,
     resolvePending,
-    exportActiveDraft,
-    saveActiveDraft,
     clear,
     markLocalSaveFailed,
     markLocalSaving,
   };
 }
-function errorMessage(error: unknown): string { return desktopErrorMessage(error); }

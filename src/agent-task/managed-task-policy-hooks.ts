@@ -16,6 +16,7 @@ import {
 import {
   advanceTaskStageAfterAction,
   advanceTaskStageAfterObservation,
+  refusedToolText,
 } from "./task-stage-runtime.js";
 
 const TERMINAL_TOOLS = new Set(["task_wait", "task_need_user", "task_complete"]);
@@ -114,7 +115,8 @@ export class ManagedTaskPolicyHooks {
     };
     const decision = constrainManagedReadSurface({
       browser: this.options.browser,
-      decision: evaluateDelegationPolicy(policy),
+      decision: this.options.services.pageAccess.constrain(
+        evaluateDelegationPolicy(policy), policy, target.tabId),
       policy,
       sitePolicyAllows: this.options.sitePolicyAllows,
       toolName: context.toolCall.name,
@@ -132,9 +134,7 @@ export class ManagedTaskPolicyHooks {
       }
       return {
         block: true,
-        reason: decision.decision === "ask"
-          ? `需要用户确认：${decision.reasonCode}`
-          : `Harness 已阻止：${decision.reasonCode}`,
+        reason: refusedToolText(decision),
       };
     }
     let token: ActionTokenV1 | null = null;
@@ -222,6 +222,7 @@ export class ManagedTaskPolicyHooks {
       );
       await advanceTaskStageAfterAction(
         this.options.services, this.options.conversationId, receiptRecorded,
+        this.#tools.get(context.toolCall.name),
       );
       const takeover = this.#execution.takeoverStatus();
       if (takeover !== "agent" && !wasTakeoverBlocked) {

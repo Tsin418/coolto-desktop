@@ -60,12 +60,18 @@ function requireMainSender(
 function parseOpenInput(value: unknown): BrowserOpenInput | undefined {
   if (value === undefined) return undefined;
   const record = requireRecord(value, "browser open input");
-  requireKnownKeys(record, new Set(["url", "theme", "locale"]));
+  requireKnownKeys(record, new Set(["url", "tabId", "theme", "locale"]));
   const input: BrowserOpenInput = {};
   if (record.url !== undefined) {
     const url = normalizeBrowserNavigationUrl(record.url);
     if (!url) throw new Error("Invalid browser open URL");
     input.url = url;
+  }
+  if (record.tabId !== undefined) {
+    if (typeof record.tabId !== "string" || !record.tabId || record.tabId.length > 200) {
+      throw new Error("Invalid browser tab");
+    }
+    input.tabId = record.tabId;
   }
   if (record.theme !== undefined) {
     if (record.theme !== "light" && record.theme !== "dark") {

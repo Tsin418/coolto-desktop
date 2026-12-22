@@ -11,6 +11,7 @@ const C = {
   focus: "browser-download-popover:focus",
   close: "browser-download-popover:close",
   dismiss: "browser-download-popover:dismiss",
+  reveal: "browser-download-popover:reveal",
 } as const satisfies typeof import(
   "../main/browser/browser-ipc-channels.js"
 ).BROWSER_DOWNLOAD_POPOVER_CHANNELS;
@@ -19,6 +20,7 @@ const api: BrowserDownloadPopoverApi = {
   ready: () => ipcRenderer.send(C.ready),
   close: () => ipcRenderer.send(C.close),
   dismiss: (downloadId) => ipcRenderer.send(C.dismiss, downloadId),
+  reveal: (downloadId) => ipcRenderer.send(C.reveal, downloadId),
   onStateChanged: (listener) => {
     const handler = (
       _event: Electron.IpcRendererEvent,

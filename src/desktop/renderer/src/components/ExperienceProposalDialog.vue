@@ -2,8 +2,10 @@
 import { computed } from "vue";
 
 import type { ExperienceWriteProposal } from "@desktop/types";
+import { useEscapeLayer } from "../composables/use-escape-layer";
 import {
   changedExperienceFields,
+  experienceProposalConfirm,
   experienceProposalImpact,
   experienceProposalTitle,
 } from "../experiences/experience-proposal-view";
@@ -24,16 +26,13 @@ const dangerous = computed(
   () => props.proposal.kind === "delete"
     || (props.proposal.kind === "accept_server" && !props.proposal.next),
 );
-const confirmLabel = computed(() => {
-  if (props.busy) return translate("正在处理…");
-  return props.proposal.kind === "restore_revision"
-    ? translate("确认恢复")
-    : translate("确认并保存");
-});
+const confirmLabel = computed(() => props.busy
+  ? translate("正在处理…") : experienceProposalConfirm(props.proposal.kind));
 
 function dismiss(): void {
   editable.value ? emit("back") : emit("close");
 }
+useEscapeLayer(() => true, () => { if (!props.busy) dismiss(); }, { dialog: true });
 </script>
 
 <template>

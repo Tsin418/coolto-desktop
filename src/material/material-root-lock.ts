@@ -3,7 +3,12 @@ import { mkdir, open, readdir, readFile, rename, rmdir, stat, unlink } from "nod
 import { basename, dirname, join } from "node:path";
 
 export interface MaterialRootLockEntry { pid: number; token: string; acquiredAt: string; }
-export const MATERIAL_ROOT_LOCK_STALE_MS = 30_000;
+/**
+ * How long a directory or marker without a readable owner is left alone. Creating both takes
+ * milliseconds; one that stays like this is from an app that closed in between. Shorter than
+ * any wait for the lock, so that the app gets through when it is started again right away.
+ */
+export const MATERIAL_ROOT_LOCK_STALE_MS = 2_000;
 const OWNER_NAME = /^owner-([a-f0-9-]{36})\.json$/u;
 const WINDOWS_TRANSIENT_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
 const MISSING = Symbol("missing");
@@ -105,10 +110,17 @@ async function claimNewDirectory(lock: string, token: string): Promise<boolean> 
   catch (error: unknown) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "EEXIST" || code === "ENOENT" || isTransientLockError(error)) return false;
+    await removeEmptyDirectory(lock);
     throw error;
   }
   try { await handle.writeFile(JSON.stringify(entry), "utf8"); await handle.sync(); }
-  finally { await handle.close().catch(() => undefined); }
+  catch (error: unknown) {
+    // A full disk, for instance: without a readable owner the lock would only look busy.
+    await handle.close().catch(() => undefined);
+    await retireMarker(lock, marker, token, "unwritten").catch(() => undefined);
+    throw error;
+  }
+  await handle.close().catch(() => undefined);
   const entries = await observe(readdir(lock, { withFileTypes: true }));
   if (entries !== MISSING && entries !== BUSY && entries.length === 1 && entries[0]?.isFile()
     && entries[0].name === basename(marker)) return true;

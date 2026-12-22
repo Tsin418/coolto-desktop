@@ -1,7 +1,3 @@
-.preference-dialog-backdrop {
-  z-index: 110;
-}
-
 .preference-dialog {
   width: min(680px, 100%);
   max-height: min(760px, calc(100vh - 48px));
@@ -12,30 +8,24 @@
 }
 .preference-dialog-header { padding: 22px 24px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .preference-dialog-header p { margin-bottom: 0; }
-.preference-error,
-.preference-notice,
-.preference-loading,
+.preference-dialog > .preference-error,
+.preference-dialog > .preference-notice,
+.preference-dialog > .preference-loading { margin: 14px 24px 0; }
 .preference-proposal,
 .preference-form,
 .preference-list-section,
-.preference-suggestions,
-.preference-effect,
-.preference-answer-vault { margin: 18px 24px 24px; }
+.preference-suggestions { margin: 18px 24px 24px; }
 .preference-error { padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger) !important; }
 .preference-notice { color: var(--text-soft); }
 .preference-loading,
 .preference-muted,
 .preference-form-hint { color: var(--muted); font-size: 12px; }
-.preference-list-section,
-.preference-suggestions,
-.preference-effect,
-.preference-answer-vault { min-height: 0; overflow-y: auto; }
+.preference-dialog-body { min-height: 0; overflow-y: auto; }
 .preference-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .preference-section-heading h3,
 .preference-proposal h3,
-.preference-answer-vault h3 { margin: 0 0 5px; font-size: 14px; }
-.preference-section-heading p,
-.preference-answer-vault p { margin: 0; color: var(--muted); font-size: 12px; }
+.preference-form h3 { margin: 0 0 5px; font-size: 14px; }
+.preference-section-heading p { margin: 0; color: var(--muted); font-size: 12px; }
 .preference-empty { margin: 22px 0 0; color: var(--muted); font-size: 13px; }
 .preference-row { display: flex; justify-content: space-between; gap: 14px; padding: 13px 0; border-top: 1px solid var(--border); }
 .preference-row-main { min-width: 0; display: grid; gap: 4px; }
@@ -50,7 +40,7 @@
 .preference-form input,
 .preference-form select { min-width: 0; width: 100%; }
 .preference-form small { color: var(--danger); }
-.preference-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
+.preference-form small.preference-form-hint { color: var(--muted); }
 .preference-proposal { min-height: 0; overflow-y: auto; }
 .preference-proposal > p { color: var(--text-soft); font-size: 12px; line-height: 1.5; }
 .preference-proposal dl { display: grid; gap: 8px; margin: 16px 0 0; }
@@ -60,17 +50,7 @@
 .preference-impact { padding: 9px 0; color: var(--muted) !important; }
 .preference-suggestion { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--surface); }
 .preference-suggestion p { margin: 7px 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
-.preference-suggestion dl { display: grid; gap: 5px; margin: 0; font-size: 11px; }
-.preference-suggestion dl div { display: grid; grid-template-columns: 55px minmax(0, 1fr); gap: 8px; }
-.preference-suggestion dt { color: var(--muted); }
-.preference-suggestion dd { margin: 0; overflow-wrap: anywhere; }
 .preference-suggestion-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
-.preference-effect { padding-top: 12px; border-top: 1px solid var(--border); }
-.preference-effect-row { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 12px; }
-.preference-effect-row small { grid-column: 2; color: var(--muted); }
-.preference-effect-row.muted { color: var(--muted); }
-.preference-effect-row.conflict { color: var(--danger); }
-.preference-answer-vault { padding-top: 12px; border-top: 1px solid var(--border); }
 .preference-dialog > .dialog-actions {
   flex-shrink: 0;
   margin: 4px 24px 22px;
@@ -84,9 +64,7 @@
   .preference-dialog-backdrop { padding: 10px calc(10px + var(--window-controls-width, 0px)) 10px 10px; }
   .preference-dialog { width: 100%; max-height: none; height: calc(100vh - 20px); border-radius: 12px; }
   .preference-dialog-header { padding: 18px 18px 0; }
-  .preference-error, .preference-notice, .preference-loading, .preference-proposal, .preference-form, .preference-list-section, .preference-suggestions, .preference-effect, .preference-answer-vault { margin-left: 18px; margin-right: 18px; }
-  .preference-dialog > .dialog-actions { margin-left: 18px; margin-right: 18px; margin-bottom: 18px; }
+  .preference-dialog > .preference-error, .preference-dialog > .preference-notice, .preference-dialog > .preference-loading, .preference-proposal, .preference-form, .preference-list-section, .preference-suggestions { margin-left: 18px; margin-right: 18px; }
   .preference-row { flex-direction: column; }
   .preference-row-actions { justify-content: flex-start; }
-  .preference-form-grid { grid-template-columns: 1fr; }
-}
+  }

@@ -6,7 +6,7 @@ import { recordToSelectOptions } from "./dialog-select-options";
 import { isIanaTimeZone } from "../../../../tracker/zoned-instant";
 import { INTERVIEW_STATUS_LABELS, INTERVIEW_TYPE_LABELS, isoFromLocal, localDateTime } from "../tracker/tracker-child-labels";
 
-const props = defineProps<{ interview?: InterviewRound | undefined; nextRound: number; busy?: boolean; error?: string | undefined }>();
+const props = defineProps<{ interview?: InterviewRound | undefined; subject?: string | undefined; nextRound: number; busy?: boolean; error?: string | undefined }>();
 const emit = defineEmits<{ close: []; review: [value: InterviewInput] }>();
 const interviewTypeOptions = recordToSelectOptions(INTERVIEW_TYPE_LABELS);
 const interviewStatusOptions = recordToSelectOptions(INTERVIEW_STATUS_LABELS);
@@ -44,6 +44,7 @@ function review(): void {
   <div class="dialog-backdrop" @mousedown.self="$emit('close')">
     <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" @submit.prevent="review">
       <h2>{{ interview ? $t('修改面试') : $t('安排面试') }}</h2>
+      <p v-if="subject" class="tracker-dialog-subject">{{ subject }}</p>
       <div class="tracker-child-grid">
         <label><span>{{ $t('轮次') }}</span><input v-model.number="form.roundNumber" type="number" min="1" required /></label>
         <label><span>{{ $t('类型') }}</span><DialogSelect v-model="form.interviewType" :options="interviewTypeOptions" /></label>

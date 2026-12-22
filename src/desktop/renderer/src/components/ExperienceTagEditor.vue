@@ -47,6 +47,7 @@ function remove(tag: string): void {
           type="button"
           :disabled="disabled"
           :aria-label="$tf('移除标签 {tag}', { tag })"
+          :title="$tf('移除标签 {tag}', { tag })"
           @click="remove(tag)"
         >
           <X :size="12" aria-hidden="true" />
@@ -65,6 +66,6 @@ function remove(tag: string): void {
         @blur="commit"
       />
     </div>
-    <small v-if="errors.tags" class="experience-field-error">{{ errors.tags }}</small>
+    <small v-if="errors.tags" class="experience-field-error">{{ $t(errors.tags) }}</small>
   </label>
 </template>

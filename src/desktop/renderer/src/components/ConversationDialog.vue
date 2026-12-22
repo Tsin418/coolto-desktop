@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+import { useEscapeLayer } from "../composables/use-escape-layer";
 import { isImeComposing } from "../lib/ime-keyboard";
 
 const props = defineProps<{
@@ -14,6 +15,7 @@ const emit = defineEmits<{
 }>();
 
 const value = ref(props.title);
+useEscapeLayer(() => true, () => emit("close"), { dialog: true });
 
 function onEnter(event: KeyboardEvent): void {
   if (isImeComposing(event)) return;

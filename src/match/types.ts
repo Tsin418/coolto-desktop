@@ -98,4 +98,9 @@ export interface MatchReport {
   evidenceCompleteness: number;
   meta: MatchReportMeta;
   expired: boolean;
+  /** Missing on reports that expired before this was recorded. */
+  expiredReason?: MatchReportStaleReason;
 }
+
+/** What made a report outdated; the user and the Agent are told the same reason. */
+export type MatchReportStaleReason = "jd_changed" | "jd_deleted" | "experience_changed";

@@ -91,6 +91,20 @@ export function initializeLocalSyncSchema(database: DatabaseSync): void {
       delivered_at TEXT NOT NULL,
       PRIMARY KEY (reminder_id, remind_at)
     ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS entity_revisions (
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      revision_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      payload BLOB NOT NULL,
+      PRIMARY KEY (entity_type, entity_id, revision_id)
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS entity_revision_seeds (
+      entity_type TEXT PRIMARY KEY,
+      seeded_at TEXT NOT NULL
+    ) STRICT;
   `);
   migrateLocalSyncSchema(database);
 }

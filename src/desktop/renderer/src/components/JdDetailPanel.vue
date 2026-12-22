@@ -58,12 +58,12 @@ function categoryLabel(value: string): string {
           <dd>{{ data.targetRole }}</dd>
         </template>
         <dt>{{ $t('来源') }}</dt>
-        <dd>{{ jdSourceLabel(data.sourceKind) }}</dd>
+        <dd>{{ jdSourceLabel(data.sourceKind, data.sourceUrl) }}</dd>
         <template v-if="data.sourceUrl">
           <dt>{{ $t('来源 URL') }}</dt>
           <dd>
             <button
-              class="jd-source-link"
+              class="small-secondary-button"
               type="button"
               @click="desktopApi.shell.openExternal(data.sourceUrl!)"
             >

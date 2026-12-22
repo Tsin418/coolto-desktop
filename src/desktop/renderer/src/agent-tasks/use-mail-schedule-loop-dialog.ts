@@ -6,6 +6,8 @@ import type {
   MailConnectionView,
 } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { translate } from "../i18n/locale.js";
+import { initialMailSource, mailSourceInput } from "./mail-source.js";
 
 export function useMailScheduleLoopDialog(input: {
   api: DesktopApi;
@@ -18,12 +20,10 @@ export function useMailScheduleLoopDialog(input: {
   const busy = shallowRef(false);
   const error = shallowRef<string>();
   const form = reactive({
-    goal: "识别求职邮件，并把确认后的面试安排写入 App 日程",
-    browserWebmail: true,
-    allowedDomains: "",
+    goal: translate("识别求职邮件，并把确认后的面试安排写入投递追踪"),
+    ...initialMailSource(input.connections),
     received: true,
     sent: false,
-    mailConnectionIds: [] as string[],
     pollIntervalMinutes: 15,
     expiryDays: 30,
   });
@@ -31,11 +31,6 @@ export function useMailScheduleLoopDialog(input: {
     if (!enabled) form.sent = false;
   });
 
-  function toggleConnection(id: string, checked: boolean): void {
-    form.mailConnectionIds = checked
-      ? [...new Set([...form.mailConnectionIds, id])]
-      : form.mailConnectionIds.filter((item) => item !== id);
-  }
   async function review(): Promise<void> {
     if (!input.conversationId) return fail("当前任务对话不可用");
     const directions = [
@@ -44,22 +39,13 @@ export function useMailScheduleLoopDialog(input: {
     ];
     if (!directions.length) return fail("请至少选择收件或发件");
     if (!form.browserWebmail && !form.mailConnectionIds.length) {
-      return fail("请选择 Browser Webmail 或一个已连接邮箱");
-    }
-    if (!form.browserWebmail && form.sent) {
-      return fail("发件识别需要 Browser Webmail；邮箱直连仅支持收件");
-    }
-    const allowedDomains = splitDomains(form.allowedDomains);
-    if (form.browserWebmail && !allowedDomains.length) {
-      return fail("使用 Browser Webmail 时请填写邮箱域名");
+      return fail("请选择内置浏览器或一个已连接的邮箱");
     }
     busy.value = true; error.value = undefined;
     try {
       proposal.value = await input.api.agentTasks.prepareMailScheduleLoop({
         conversationId: input.conversationId, goal: form.goal.trim(), directions,
-        browserWebmail: form.browserWebmail,
-        mailConnectionIds: form.mailConnectionIds,
-        allowedDomains,
+        ...mailSourceInput(form),
         pollIntervalMinutes: form.pollIntervalMinutes,
         expiresAt: new Date(Date.now() + form.expiryDays * 86_400_000).toISOString(),
       });
@@ -78,9 +64,5 @@ export function useMailScheduleLoopDialog(input: {
   }
   function edit(): void { stage.value = "configure"; proposal.value = undefined; }
   function fail(message: string): void { error.value = message; }
-  return { stage, proposal, busy, error, form, toggleConnection, review, start, edit };
-}
-
-function splitDomains(value: string): string[] {
-  return [...new Set(value.split(/[\s,，;；]+/u).map((item) => item.trim()).filter(Boolean))];
+  return { stage, proposal, busy, error, form, review, start, edit };
 }

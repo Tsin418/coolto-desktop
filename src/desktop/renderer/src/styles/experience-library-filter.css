@@ -96,6 +96,10 @@
   font-size: 11px;
 }
 
+.experience-filter-popover select:focus-visible {
+  border-color: var(--muted);
+}
+
 .experience-filter-popover fieldset {
   max-height: 154px;
   margin: 14px 0 0;

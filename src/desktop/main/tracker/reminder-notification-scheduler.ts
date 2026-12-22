@@ -1,5 +1,7 @@
 import { Notification, type BrowserWindow } from "electron";
 
+import { reminderNotificationText } from "../../../tracker/reminder-schedule.js";
+import { hostText } from "../host-language.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { ReminderSyncStore } from "./reminder-sync-store.js";
 import { ReminderSchedulerCore } from "./reminder-scheduler-core.js";
@@ -20,10 +22,15 @@ export class ReminderNotificationScheduler {
       reminders,
       ledger,
       window,
-      (reminder, missed) => new Notification({
-        title: missed ? "错过的求职提醒" : "求职提醒",
-        body: reminder.title,
-        silent: false,
+      (reminder, missed) => {
+        const text = reminderNotificationText(
+          reminder, missed, ledger.getEntity("application", reminder.applicationId)?.payload,
+        );
+        return new Notification({ ...text, title: hostText(text.title), silent: false });
+      },
+      () => new Date(),
+      (reminder) => window.webContents.send("calendar:open-interview", {
+        applicationId: reminder.applicationId, interviewId: reminder.interviewRoundId ?? "",
       }),
     );
     this.#timer = setInterval(() => void this.scan(), SCAN_INTERVAL_MS);

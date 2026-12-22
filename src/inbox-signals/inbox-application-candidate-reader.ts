@@ -6,11 +6,25 @@ import type {
   ApplicationListResult,
   ApplicationRecord,
 } from "../tracker/types.js";
+import type { InterviewRound } from "../tracker/child-types.js";
+import { isIanaTimeZone, wallTimeOf } from "../tracker/zoned-instant.js";
 import { requireInboxTaskAccess } from "./inbox-task-access.js";
 
 interface ApplicationSource {
   listApplications(options: ApplicationListOptions): Promise<ApplicationListResult>;
   getApplication(id: string): Promise<ApplicationRecord>;
+}
+
+interface InterviewSource { list(applicationId: string): Promise<InterviewRound[]> }
+
+/** Enough to tell the rounds apart: a mail about a new time has to name the one it moves. */
+export interface CandidateInterview {
+  interviewId: string;
+  roundNumber: number;
+  interviewType: InterviewRound["interviewType"];
+  status: InterviewRound["status"];
+  startsAt: string | null;
+  timezone: string;
 }
 
 export interface ApplicationCandidate {
@@ -24,6 +38,7 @@ export interface ApplicationCandidate {
   deliveryMethod: ApplicationRecord["deliveryMethod"];
   source: ApplicationRecord["source"];
   syncStatus: "clean" | "pending";
+  interviews: CandidateInterview[];
 }
 
 interface IssuedCandidate {
@@ -42,6 +57,7 @@ export class InboxApplicationCandidateReader {
     private readonly conversationId: string,
     private readonly harness: AgentHarnessServices,
     private readonly applications: ApplicationSource,
+    private readonly interviews?: InterviewSource,
   ) {}
 
   public async search(input: {
@@ -67,7 +83,8 @@ export class InboxApplicationCandidateReader {
     const eligible = page.items.filter(isEligible);
     return {
       eventId: input.eventId,
-      items: eligible.map((item) => this.#issue(input.eventId, item)),
+      items: await Promise.all(eligible.map(async (item) =>
+        this.#issue(input.eventId, item, await this.interviews?.list(item.id) ?? []))),
       nextCursor: page.nextCursor,
       excludedCount: page.items.length - eligible.length,
     };
@@ -101,6 +118,7 @@ export class InboxApplicationCandidateReader {
   #issue(
     eventId: string,
     value: ApplicationRecord & { syncStatus: "clean" | "pending" },
+    interviews: InterviewRound[],
   ): ApplicationCandidate {
     let references = this.#refByEventId.get(eventId);
     if (!references) {
@@ -121,7 +139,7 @@ export class InboxApplicationCandidateReader {
       applicationId: value.id,
       record: structuredClone(value),
     });
-    return projectCandidate(reference, value);
+    return projectCandidate(reference, value, interviews);
   }
 }
 
@@ -134,6 +152,7 @@ function isEligible(value: ApplicationRecord): value is ApplicationRecord & {
 function projectCandidate(
   applicationRef: string,
   value: ApplicationRecord & { syncStatus: "clean" | "pending" },
+  interviews: InterviewRound[],
 ): ApplicationCandidate {
   return {
     applicationRef,
@@ -146,5 +165,11 @@ function projectCandidate(
     deliveryMethod: value.deliveryMethod,
     source: value.source,
     syncStatus: value.syncStatus,
+    interviews: interviews.map((item) => ({
+      interviewId: item.id, roundNumber: item.roundNumber, interviewType: item.interviewType,
+      status: item.status, timezone: item.timezone,
+      startsAt: item.scheduledAt && isIanaTimeZone(item.timezone)
+        ? wallTimeOf(item.scheduledAt, item.timezone) : item.scheduledAt,
+    })),
   };
 }

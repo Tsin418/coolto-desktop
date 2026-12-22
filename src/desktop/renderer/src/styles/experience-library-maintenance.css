@@ -58,7 +58,7 @@
 }
 
 .experience-more-menu button:hover {
-  background: var(--bg-hover);
+  background: var(--surface-hover);
 }
 
 .experience-more-menu .destructive {

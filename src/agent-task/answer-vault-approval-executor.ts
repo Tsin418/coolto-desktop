@@ -16,7 +16,7 @@ export function createAnswerVaultApprovalExecutor(
         confirmedAt: new Date().toISOString(),
       });
       return {
-        summary: "Answer Vault 已保存用户确认的求职事实。",
+        summary: "已保存到常用回答。",
         details: {
           answerVaultEntryId: entry.id,
           category: entry.category,

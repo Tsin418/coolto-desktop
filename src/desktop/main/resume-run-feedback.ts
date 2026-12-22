@@ -6,7 +6,12 @@ import { resumeGenerationReadiness } from
   "../../resume/workspace/generation-readiness.js";
 import type { ResumeWorkspace } from "../../resume/workspace/types.js";
 import { projectConversationMessages } from "./conversation-presentation.js";
+import { belowStandardShortfalls, shortfallReasonText } from
+  "../../resume/workspace/below-standard-delivery.js";
+import { MISSING_PREREQUISITES } from "../../tools/agent-orchestrated/missing-prerequisites-result.js";
+import { ADD_FACTS_HINT, USE_ANYWAY_HINT, resumeGapDescription } from "./resume-gap-description.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
+import { workspaceContentChanged } from "./resume-drafts/draft-content.js";
 import { awaitingMaterialApproval } from "./resume-material-boundary.js";
 
 const RESUME_RESULT_TOOLS = new Set([
@@ -24,13 +29,19 @@ export interface ResumeRunFeedbackState {
   blockerCodes: string[];
   warningCodes?: string[];
   materialQuestion?: string;
+  /** Why it is below standard, when the user may still save or export it after confirming that. */
+  belowStandard?: string;
+  /** The draft the run started from still has the same text. */
+  unchanged?: boolean;
 }
 
 export function resumeRunFeedbackState(
   workspace: ResumeWorkspace | undefined,
+  base?: ResumeWorkspace,
 ): ResumeRunFeedbackState | undefined {
   if (!workspace) return undefined;
   const readiness = resumeGenerationReadiness(workspace);
+  const shortfalls = belowStandardShortfalls(workspace);
   return {
     ready: readiness.ready,
     ...(readiness.warnings.some((warning) =>
@@ -43,6 +54,8 @@ export function resumeRunFeedbackState(
     violationCodes: workspace.compileResult.violations.map((item) => item.code),
     blockerCodes: readiness.blockers.map((item) => item.code),
     warningCodes: readiness.warnings.map((item) => item.code),
+    ...(base && !workspaceContentChanged(base, workspace) ? { unchanged: true } : {}),
+    ...(shortfalls ? { belowStandard: shortfallReasonText(shortfalls) } : {}),
     ...(workspace.materialRequest?.question
       ? { materialQuestion: workspace.materialRequest.question }
       : {}),
@@ -53,14 +66,18 @@ export function appendResumeRunFeedback(input: {
   messages: AgentMessage[];
   userText: string;
   state: ResumeRunFeedbackState | undefined;
+  /** The user stopped the run; the card below the answer says so. */
+  stopped?: boolean;
 }): AgentMessage[] {
-  if (!input.state) return input.messages;
+  if (!input.state || input.stopped) return input.messages;
   const turnStart = latestUserIndex(input.messages);
   const turn = turnStart >= 0 ? input.messages.slice(turnStart) : [];
   if (!turn.length || hasAuthoritativeQuestion(turn)) return input.messages;
   const results = turn.filter(isResumeToolResult);
   // The boundary response already tells the user to decide on the card.
   if (awaitingMaterialApproval(results)) return input.messages;
+  // The answer already names what is missing; the older draft is beside the point.
+  if (objectValue(results.at(-1)?.details)?.status === MISSING_PREREQUISITES) return input.messages;
   const noMaterialIntent = hasNoMoreResumeMaterialIntent(input.userText);
   const fileIntent = !noMaterialIntent &&
     /文件|附件|材料|作品|报告|模型|PPT/iu.test(input.userText);
@@ -69,6 +86,8 @@ export function appendResumeRunFeedback(input: {
     state: input.state,
     fileIntent,
     noMaterialIntent,
+    unchanged: input.state.unchanged === true ||
+      (results.length > 0 && results.every(wroteNothing)),
     materialApplied: results.some(materialWasApplied),
     materialFailed: results.some((result) =>
       result.toolName === "add_resume_material" && result.isError
@@ -93,6 +112,8 @@ function buildFeedback(input: {
   state: ResumeRunFeedbackState;
   fileIntent: boolean;
   noMaterialIntent: boolean;
+  /** Every write of this run failed or was refused. */
+  unchanged: boolean;
   materialApplied: boolean;
   materialFailed: boolean;
 }): string {
@@ -103,11 +124,13 @@ function buildFeedback(input: {
       : "这次没有从你提供的文件中提取到可安全写入的内容，当前草稿未修改。\n" +
           "缺口：请确认文件已成功附加，并说明文件对应的经历和需要修改的部分。";
   }
-  const prefix = input.materialApplied
-    ? "已根据你提供的文件完成修改。"
-    : input.noMaterialIntent
-      ? "收到，我不会补写不存在的经历。已仅基于现有内容完成修改。"
-      : "本轮修改已完成。";
+  const prefix = input.unchanged
+    ? `${input.noMaterialIntent ? "收到，我不会补写不存在的经历" : "这次没有改动简历"}，草稿保持原样。`
+    : input.materialApplied
+      ? input.fileIntent ? "已根据你提供的文件完成修改。" : "已按你提供的内容完成修改。"
+      : input.noMaterialIntent
+        ? "收到，我不会补写不存在的经历。已仅基于现有内容完成修改。"
+        : "本轮修改已完成。";
   if (input.state.ready) {
     if (input.state.warningCodes?.includes("critical_skill_evidence_missing")) {
       return `${prefix}当前简历已通过机械与事实门槛；警告：目标岗位的关键能力仍缺少可核验的经历支持，你已选择跳过该警告。可以预览、保存和导出。`;
@@ -116,50 +139,10 @@ function buildFeedback(input: {
       ? `${prefix}当前简历已通过机械与事实门槛；由于使用了低相关但真实的内容完成篇幅，岗位定向证据有限。可以预览、保存和导出。`
       : `${prefix}当前简历已全部达标，可以预览、保存和导出。`;
   }
-  return `${prefix.replace(/。$/u, "")}，但当前简历尚未达标。\n` +
-    `缺口：${gapDescription(input.state)}`;
-}
-
-function gapDescription(state: ResumeRunFeedbackState): string {
-  const codes = new Set([...state.violationCodes, ...state.blockerCodes]);
-  const gaps: string[] = [];
-  if (codes.has("bullet_tail_too_short")) {
-    gaps.push("部分经历要点的最后一行仍过短，需要补充更具体的方法、范围、交付物或结果");
-  }
-  if (codes.has("page_underfilled")) {
-    gaps.push("现有内容还不足以形成完整的一页简历，需要补充更具体的工作内容或成果");
-  }
-  if (codes.has("page_overflow") || codes.has("multiple_pages") ||
-    codes.has("page_overfilled")) {
-    gaps.push("当前内容超过一页，需要继续精简低相关或重复内容");
-  }
-  if (codes.has("critical_skill_evidence_missing")) {
-    gaps.push("目标岗位的关键能力仍缺少可核验的经历支持");
-  }
-  if (codes.has("supplemental_evidence_not_integrated")) {
-    gaps.push("你提供的材料尚未完整写入对应经历");
-  }
-  if (codes.has("bullet_count_too_low")) {
-    gaps.push("部分核心经历的内容还不够完整");
-  }
-  if (codes.has("item_empty")) {
-    gaps.push("部分已选经历还没有形成有证据支持的独立工作单元");
-  }
-  if (codes.has("item_line_budget_shortfall") ||
-    codes.has("item_line_allocation_stale")) {
-    gaps.push("部分高相关经历还没有达到应有的内容深度，需要按当前岗位重新分配正文行数");
-  }
-  if (codes.has("augmented_confirmation_pending")) {
-    gaps.push("补写内容仍需要你确认");
-  }
-  if (!gaps.length && state.materialQuestion) {
-    gaps.push(stripMaterialMarker(state.materialQuestion));
-  }
-  return gaps.length ? gaps.join("；") : "仍有内容需要继续修改";
-}
-
-function stripMaterialMarker(value: string): string {
-  return value.replace(/^【[^】]+】/u, "").trim();
+  return `${input.unchanged ? prefix : `${prefix.replace(/。$/u, "")}，但`}当前简历尚未达标。\n` +
+    (input.state.belowStandard
+      ? `缺口：${input.state.belowStandard}。${ADD_FACTS_HINT}\n${USE_ANYWAY_HINT}`
+      : `缺口：${resumeGapDescription(input.state)}`);
 }
 
 function latestUserIndex(messages: AgentMessage[]): number {
@@ -191,6 +174,12 @@ function hasToolCall(message: AssistantMessage): boolean {
 function isResumeToolResult(message: AgentMessage): message is ToolResultMessage {
   return message.role === "toolResult" &&
     RESUME_RESULT_TOOLS.has(message.toolName);
+}
+
+function wroteNothing(result: ToolResultMessage): boolean {
+  const details = objectValue(result.details);
+  return result.isError || Boolean(details?.writeRejectedReason) ||
+    details?.status === "rejected";
 }
 
 function materialWasApplied(result: ToolResultMessage): boolean {

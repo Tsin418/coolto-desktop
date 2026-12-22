@@ -88,12 +88,12 @@
 }
 
 .composer.drag-active {
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  background: color-mix(in srgb, var(--text) 10%, var(--surface));
 }
 
 .composer-drop-hint {
   min-height: 26px;
-  color: var(--accent-strong);
+  color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;

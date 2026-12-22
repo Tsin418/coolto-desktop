@@ -5,7 +5,7 @@ import DialogSelect from "./DialogSelect.vue";
 import { interviewRoundSelectOptions, recordToSelectOptions } from "./dialog-select-options";
 import { NOTE_TYPE_LABELS } from "../tracker/tracker-child-labels";
 
-const props = defineProps<{ note?: ApplicationNote | undefined; interviews: InterviewRound[]; busy?: boolean; error?: string | undefined }>();
+const props = defineProps<{ note?: ApplicationNote | undefined; subject?: string | undefined; interviews: InterviewRound[]; busy?: boolean; error?: string | undefined }>();
 defineEmits<{ close: []; review: [value: NoteInput] }>();
 const noteTypeOptions = recordToSelectOptions(NOTE_TYPE_LABELS);
 const interviewOptions = computed(() => interviewRoundSelectOptions(props.interviews));
@@ -16,6 +16,7 @@ const form = reactive({ interviewRoundId: props.note?.interviewRoundId ?? "", no
   <div class="dialog-backdrop" @mousedown.self="$emit('close')">
     <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" @submit.prevent="$emit('review', { interviewRoundId: form.interviewRoundId || null, noteType: form.noteType, content: form.content })">
       <h2>{{ note ? $t('修改笔记') : $t('添加笔记') }}</h2>
+      <p v-if="subject" class="tracker-dialog-subject">{{ subject }}</p>
       <div class="tracker-child-grid">
         <label><span>{{ $t('类型') }}</span><DialogSelect v-model="form.noteType" :options="noteTypeOptions" /></label>
         <label><span>{{ $t('关联面试') }}</span><DialogSelect v-model="form.interviewRoundId" :options="interviewOptions" /></label>

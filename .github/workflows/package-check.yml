@@ -1,0 +1,123 @@
+name: Package check
+
+# Builds the real installers with the hardened chain on both systems, then uses the packaged
+# app the way a person would (scripts/verify-packaged-features.mjs). Needs no secrets and
+# publishes nothing, so it runs on pull requests from forks as well.
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "native/**"
+      - "build/**"
+      - "resources/**"
+      - "third_party/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "electron-builder.yml"
+      - "electron.vite.config.ts"
+      - ".github/workflows/package-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package and use the app (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            targets: x86_64-pc-windows-msvc
+            package: npm run package:win
+            app: dist-electron/win-unpacked
+          - os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            package: npm run package:mac:dmg
+            app: dist-electron/mac-arm64/Coolto.app
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      # Native module, encrypted main bundle, installers, release checks. On Windows this also
+      # installs the app into a folder of the build, starts it and removes it again.
+      - name: Build and verify the installers
+        run: ${{ matrix.package }}
+
+      - name: Verify the macOS architectures and signature
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in mac:x86_64 mac-arm64:arm64; do
+            app="dist-electron/${pair%%:*}/Coolto.app"
+            [[ "$(lipo -archs "$app/Contents/MacOS/Coolto")" == "${pair##*:}" ]]
+            native="$(lipo -archs "$app/Contents/Resources/native/coolto-core.node")"
+            [[ "$native" == *arm64* && "$native" == *x86_64* ]]
+            codesign --verify --deep --strict "$app"
+          done
+
+      # The app keeps the key of its encrypted data in the login keychain. This one is empty,
+      # unlocked and thrown away with the machine, so no password prompt can block the check.
+      - name: Prepare a keychain
+        if: runner.os == 'macOS'
+        run: |
+          security create-keychain -p "" coolto-check.keychain
+          security set-keychain-settings coolto-check.keychain
+          security unlock-keychain -p "" coolto-check.keychain
+          security list-keychains -d user -s coolto-check.keychain login.keychain
+          security default-keychain -d user -s coolto-check.keychain
+
+      - name: Use the packaged app
+        timeout-minutes: 10
+        run: node scripts/verify-packaged-features.mjs ${{ matrix.app }} --shots dist-electron/packaged-check
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ runner.os }}
+          path: dist-electron/packaged-check
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload installers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            dist-electron/*.exe
+            dist-electron/*.dmg
+            dist-electron/*.zip
+            dist-electron/*.blockmap
+            dist-electron/latest*.yml
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0

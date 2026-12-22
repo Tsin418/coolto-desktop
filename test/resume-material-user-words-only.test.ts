@@ -51,10 +51,10 @@ async function harness(input: { userText?: string; timestamp?: number; content?:
   const approvals = new ApprovalManager(new ApprovalStore(), executors);
   const tool = createAddResumeMaterialTool(store, () => input.timestamp, () => input.userText,
     { proposals, approvals });
-  const add = async (facts: string[]) => {
+  const add = async (facts: string[], experienceId = "work-1") => {
     const workspace = store.latest()!;
     return tool.execute("add", { candidateId: workspace.candidateId,
-      expectedRevision: workspace.revision, experienceId: "work-1", facts });
+      expectedRevision: workspace.revision, experienceId, facts });
   };
   return { store, source, proposals, approvals, add };
 }
@@ -156,4 +156,14 @@ test("a pending card ends the run and is what the user is told about", async () 
   const last = messages.at(-1) as { content: { text: string }[] };
   assert.match(last.content[0]!.text, /确认卡/u);
   assert.doesNotMatch(last.content[0]!.text, /已写入/u);
+});
+
+// Found in the running app: education is shown as it is stored, so a fact added to it could never
+// be written, and the draft stayed blocked with "supplemental_evidence_not_integrated".
+test("a fact for an education entry is refused before it blocks the draft", async () => {
+  const fact = "获得校级一等奖学金";
+  const value = await harness({ userText: fact, timestamp: 99 });
+  const before = structuredClone(value.store.latest()!);
+  await assert.rejects(value.add([fact], "edu-1"), /教育经历[\s\S]*经历库/u);
+  assert.deepEqual(value.store.latest(), before);
 });

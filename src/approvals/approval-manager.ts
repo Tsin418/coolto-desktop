@@ -45,6 +45,10 @@ export class ApprovalManager {
     return approval.request;
   }
 
+  public assignTask(requestId: string, taskId: string): void {
+    this.store.assignTask(requestId, taskId);
+  }
+
   public listPending(): ApprovalRequest[] {
     return this.store.list();
   }

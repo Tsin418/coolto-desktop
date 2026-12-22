@@ -21,7 +21,7 @@ export function createAugmentedApprovalDraft(
     risk: "sensitive",
     title: "确认 AI 补写内容",
     description:
-      "这些内容并非直接来自经历仓库。接受后标记为已确认；拒绝后会移除整条补写 bullet 或仅回退补写片段。",
+      "这些内容并非直接来自经历仓库。接受后标记为已确认；拒绝后会移除补写的整条要点，或只撤回补写的片段。",
     preview: {
       summary: [
         { label: "待确认内容", value: `${pending.length} 条` },
@@ -30,8 +30,8 @@ export function createAugmentedApprovalDraft(
       items: pending.map((item) => ({
         title: item.text,
         warning: item.kind === "fragment"
-          ? "AI 补写修饰片段，拒绝后恢复原 bullet"
-          : "AI 补写完整 bullet，拒绝后从草稿移除",
+          ? "AI 补写的修饰片段，拒绝后恢复原要点"
+          : "AI 补写的整条要点，拒绝后从草稿移除",
       })),
     },
   };

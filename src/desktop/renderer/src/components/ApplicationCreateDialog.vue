@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type {
   ApplicationCreateInput,
@@ -26,9 +26,17 @@ const emit = defineEmits<{
   review: [input: ApplicationCreateInput];
   confirm: [proposalId: string];
   back: [];
+  referencesChanged: [];
 }>();
 
 const form = ref(prefilledApplicationForm(props.initial));
+// The chosen job already says the company and the role; what was typed is kept.
+watch([() => form.value.jdId, () => props.references.jds], ([jdId, jds]) => {
+  const jd = jds.find((item) => item.id === jdId);
+  if (!jd) return;
+  form.value.companyName ||= (jd.company ?? "").slice(0, 240);
+  form.value.roleName ||= jd.title.slice(0, 240);
+}, { immediate: true });
 const untouched = JSON.stringify(form.value);
 
 /** A click beside the dialog is easily made by accident; it must not throw away input. */
@@ -43,7 +51,7 @@ const valid = computed(
     && form.value.roleName.trim()
     && form.value.appliedAt
     && form.value.jdId
-    && form.value.resumeId,
+    && (form.value.resumeId || form.value.resumeFileId),
   ),
 );
 </script>
@@ -60,14 +68,16 @@ const valid = computed(
         : emit('review', toCreateInput(form))"
     >
       <h2>{{ $t('记录一次投递') }}</h2>
-      <p v-if="proposal">{{ $t('请核对实际投递关系与 Resume 内容指纹，再执行最终确认。') }}</p>
-      <p v-else>{{ $t('投递完成后记录；JD 与实际使用的 Resume 均为必选。') }}</p>
+      <p v-if="proposal">{{ $t('请核对关联的岗位和简历，再确认。') }}</p>
+      <p v-else>{{ $t('投递完成后记录；岗位和实际投递的简历都要选。') }}</p>
+      <p v-if="!proposal && !references.jds.length">{{ $t('还没有保存的岗位，请先在下面添加岗位。') }}</p>
       <ApplicationProposalSummary v-if="proposal" :proposal="proposal" />
       <ApplicationEditorFields
         v-else
         v-model="form"
         :references="references"
         require-references
+        @references-changed="$emit('referencesChanged')"
       />
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
       <div class="dialog-actions">

@@ -1,6 +1,7 @@
 import type { ApprovalDraft } from "../approvals/types.js";
 import type { ExperienceWriteProposal } from "./maintenance-types.js";
-import { EXPERIENCE_CATEGORY_LABELS } from "./timeline-labels.js";
+import { EXPERIENCE_KIND_LABELS, experienceKind } from "./experience-kind.js";
+import { stripMaterialMarkers } from "./material-content.js";
 
 export const EXPERIENCE_MAINTENANCE_ACTION_TYPE = "experience.maintenance";
 
@@ -50,11 +51,11 @@ function proposalFields(proposal: ExperienceWriteProposal) {
   const next = proposal.next;
   if (!next) return [];
   const values = [
-    ["类别", EXPERIENCE_CATEGORY_LABELS[next.category]],
+    ["类别", EXPERIENCE_KIND_LABELS[experienceKind(next)]],
     ["组织", next.organization], ["角色", next.role],
     ["开始", next.startDate], ["结束", next.endDate],
     ["标签", next.tags.join("、")],
-    ["正文", shorten(next.content, 1_200)],
+    ["正文", shorten(stripMaterialMarkers(next.content), 1_200)],
   ] as const;
   return values.flatMap(([label, value]) => value ? [{ label, value }] : []);
 }

@@ -49,9 +49,38 @@ test("fixed script completes once without any model dependency", async () => {
   assert.equal(completed.status.step, "completed");
   assert.ok(completed.status.completedAt);
   assert.match(textOf(conversations.messages.at(-1)!), /示例数据已清理/u);
-  assert.match(textOf(conversations.messages.at(-1)!), /先沉淀真实经历/u);
+  assert.match(textOf(conversations.messages.at(-1)!), /先添加你自己的经历/u);
   await service.start("zh-CN");
   assert.equal(conversations.created, 1, "completed onboarding never restarts");
+});
+
+test("the welcome follows a change of the language, later steps stay", async () => {
+  const conversations = new MemoryConversations();
+  const service = new OnboardingService(new MemoryState(), conversations);
+  await service.start("zh-CN");
+  await service.start("en-US");
+  assert.equal(conversations.messages.length, 1);
+  assert.match(textOf(conversations.messages[0]!), /Welcome to Coolto/u);
+  await service.advance("accept_sample_profile", "en-US");
+  await service.start("zh-CN");
+  assert.equal(conversations.messages.length, 3);
+  assert.match(textOf(conversations.messages[0]!), /Welcome to Coolto/u);
+});
+
+test("a finished tour can be taken again from the settings", async () => {
+  const state = new MemoryState();
+  const conversations = new MemoryConversations();
+  const service = new OnboardingService(state, conversations);
+  await service.start("en-US");
+  await service.restart();
+  assert.equal((await service.status()).state, "in_progress", "a tour on screen is not thrown away");
+  await service.skip();
+  await service.restart();
+  assert.equal((await service.status()).state, "not_started");
+  const again = await service.start("en-US");
+  assert.equal(again.status.step, "welcome");
+  assert.match(textOf(conversations.messages[0]!), /take it again from Settings/u);
+  assert.doesNotMatch(textOf(conversations.messages[0]!), /one-time/u);
 });
 
 test("out-of-order actions fail closed and English script is deterministic", async () => {
@@ -64,7 +93,7 @@ test("out-of-order actions fail closed and English script is deterministic", asy
     /不能执行 generate_sample_resume/u,
   );
   await service.advance("accept_sample_profile", "en-US");
-  assert.match(textOf(conversations.messages.at(-1)!), /real experience library/u);
+  assert.match(textOf(conversations.messages.at(-1)!), /open the experience library/u);
 });
 
 test("skip completes every active step and resets the guide conversation", async () => {

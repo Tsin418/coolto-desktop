@@ -1,32 +1,35 @@
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
-import { canTransitionApplication } from "../../../tracker/application-status.js";
-import {
-  applicationAsset,
-  applicationContentHash,
-  applicationVersion,
-  assertApplicationAssetSnapshots,
-  assertApplicationVersion,
-  assertCreateProposalAssets,
-  assertUpdateProposalAssets,
-  captureApplicationAssetSnapshots,
-  findExistingApplicationBySubmissionKey,
-  type ApplicationProposalHandle,
-  type StoredApplicationProposal,
-} from "./application-write-proposal-service.js";
+import { assertApplicationTransition } from "../../../tracker/application-status.js";
 import type {
   ApplicationCreateInput,
   ApplicationDuplicateWarning,
   ApplicationRecord,
-  ApplicationReferenceOption,
+  ApplicationReferenceOptions,
   ApplicationTombstone,
   ApplicationTransitionInput,
   ApplicationUpdateInput,
   ApplicationWriteProposal,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import {
+  previousResume,
+  resumeChoice,
+  type FrozenApplicationAssets,
+} from "./application-assets.js";
 import type { ApplicationSyncStore } from "./application-sync-store.js";
+import {
+  applicationVersion,
+  assertApplicationVersion,
+  findExistingApplicationBySubmissionKey,
+  type ApplicationProposalHandle,
+  type StoredApplicationProposal,
+} from "./application-write-proposal-service.js";
 
 type ProposalStorage = Pick<LocalSyncStore, "getEntity">;
+type ChosenAssets = {
+  jd: NonNullable<FrozenApplicationAssets["jd"]>;
+  resume: NonNullable<FrozenApplicationAssets["resume"]>;
+};
 
 export class ApplicationProposalService {
   readonly #proposals = new Map<string, StoredApplicationProposal>();
@@ -37,32 +40,37 @@ export class ApplicationProposalService {
     private readonly applications: ApplicationSyncStore,
   ) {}
 
+  public references(): Promise<ApplicationReferenceOptions> {
+    return this.applications.listReferenceOptions();
+  }
+
+  /** `frozen`: the Resume version a submission really used, when it was edited since. */
   public async prepareCreate(
     input: ApplicationCreateInput,
+    frozen?: { resumeContentHash: string },
   ): Promise<ApplicationWriteProposal> {
     await this.applications.listReferenceOptions();
-    const jd = applicationAsset(this.local, "job_description", input.jdId);
-    const resume = applicationAsset(this.local, "resume", input.resumeId);
-    const hash = applicationContentHash(resume.entity);
-    const duplicate = await this.#duplicate(jd.id, resume.id);
-    const view = this.#view("create", input, jd, resume, hash, duplicate);
+    const assets = chosen(await this.applications.assets.freeze(input));
+    const { jd, resume } = assets;
+    const view = this.#view("create", input, assets, await this.#duplicate(assets));
     this.#proposals.set(view.id, {
       view,
-      assetVersions: {
-        jd: jd.entity.localVersion,
-        resume: resume.entity.localVersion,
-      },
+      assets,
       create: structuredClone({
         ...input,
         jdId: jd.id,
-        resumeId: resume.id,
+        resumeId: resume.file ? null : resume.id,
+        resumeFileId: resume.file ? resume.id : null,
         jdTitleSnapshot: jd.title,
         resumeTitleSnapshot: resume.title,
-        resumeContentHashSnapshot: hash,
+        resumeContentHashSnapshot: frozen?.resumeContentHash ?? resume.contentHash,
         idempotencyKey: view.id,
       }),
     });
-    return structuredClone(view);
+    return structuredClone({
+      ...view,
+      resumeContentHashSnapshot: frozen?.resumeContentHash ?? view.resumeContentHashSnapshot,
+    });
   }
 
   public async prepareUpdate(
@@ -70,29 +78,23 @@ export class ApplicationProposalService {
     input: ApplicationUpdateInput,
   ): Promise<ApplicationWriteProposal> {
     const current = await this.applications.getApplication(applicationId);
-    const currentEntity = applicationVersion(this.local, applicationId);
-    const jd = applicationAsset(this.local, "job_description", input.jdId);
-    const resume = applicationAsset(this.local, "resume", input.resumeId);
-    const hash = applicationContentHash(resume.entity);
-    // Same Resume keeps its frozen fingerprint; stored view keeps live hash as drift baseline.
-    const frozen = input.resumeId === current.resumeId ? current.resumeContentHashSnapshot : hash;
-    const duplicate = await this.#duplicate(jd.id, resume.id, applicationId);
-    const view = this.#view(
-      "relation_correction", input, jd, resume, hash, duplicate, current,
-    );
+    const baseline = this.#baseline(applicationId);
+    const assets = chosen(await this.applications.assets.freeze(input, current));
+    const { resumeId, resumeFileId } = resumeChoice(input, current);
+    // The same Resume keeps the fingerprint it was sent with.
+    const kept = resumeId === current.resumeId && resumeFileId === (current.resumeFileId ?? null);
+    const frozen = kept ? current.resumeContentHashSnapshot : assets.resume.contentHash;
+    const view = this.#view("relation_correction", input, assets,
+      await this.#duplicate(assets, applicationId), current);
     this.#proposals.set(view.id, {
       view,
-      applicationId,
-      // Raw store versions: the same values assertApplicationVersion reads.
-      expectedVersion: currentEntity.entityVersion,
-      expectedLocalVersion: currentEntity.localVersion,
-      update: structuredClone({ ...input, resumeContentHashSnapshot: frozen }),
-      assetVersions: {
-        jd: jd.entity.localVersion,
-        resume: resume.entity.localVersion,
-      },
+      ...baseline,
+      assets,
+      update: structuredClone({ ...input, resumeFileId, resumeContentHashSnapshot: frozen }),
     });
-    return structuredClone({ ...view, resumeContentHashSnapshot: frozen ?? hash });
+    return structuredClone({
+      ...view, resumeContentHashSnapshot: frozen ?? view.resumeContentHashSnapshot,
+    });
   }
 
   public async prepareTransition(
@@ -100,35 +102,17 @@ export class ApplicationProposalService {
     input: ApplicationTransitionInput,
   ): Promise<ApplicationProposalHandle> {
     const current = await this.applications.getApplication(applicationId);
-    if (!canTransitionApplication(current.status, input.toStatus)) {
-      throw new Error(`非法投递状态迁移：${current.status} → ${input.toStatus}`);
-    }
-    const view = { id: createUuidV7() };
-    const versions = applicationVersion(this.local, applicationId);
-    this.#proposals.set(view.id, {
-      view,
-      applicationId,
-      expectedVersion: versions.entityVersion,
-      expectedLocalVersion: versions.localVersion,
-      transition: structuredClone(input),
-      assetSnapshots: captureApplicationAssetSnapshots(this.local, current),
-    });
-    return structuredClone(view);
+    assertApplicationTransition(current.status, input);
+    const baseline = this.#baseline(applicationId);
+    const assets = await this.applications.assets.freeze(current, current);
+    return this.#store({ ...baseline, assets, transition: structuredClone(input) });
   }
 
   public async prepareDelete(applicationId: string): Promise<ApplicationProposalHandle> {
     const current = await this.applications.getApplication(applicationId);
-    const view = { id: createUuidV7() };
-    const versions = applicationVersion(this.local, applicationId);
-    this.#proposals.set(view.id, {
-      view,
-      applicationId,
-      expectedVersion: versions.entityVersion,
-      expectedLocalVersion: versions.localVersion,
-      delete: true,
-      assetSnapshots: captureApplicationAssetSnapshots(this.local, current),
-    });
-    return structuredClone(view);
+    const baseline = this.#baseline(applicationId);
+    const assets = await this.applications.assets.freeze(current, current);
+    return this.#store({ ...baseline, assets, delete: true });
   }
 
   /** Receipt recovery uses the frozen intent key and Resume hash after restart. */
@@ -140,6 +124,7 @@ export class ApplicationProposalService {
   }): Promise<ApplicationRecord | undefined> {
     return findExistingApplicationBySubmissionKey(this.applications, input);
   }
+
   public async execute(
     proposalId: string,
   ): Promise<ApplicationRecord | ApplicationTombstone> {
@@ -150,47 +135,7 @@ export class ApplicationProposalService {
     }
     this.#executing.add(proposalId);
     try {
-      let result: ApplicationRecord | ApplicationTombstone;
-      if ("create" in proposal) {
-        assertCreateProposalAssets(this.local, proposal);
-        result = await this.applications.createApplication({
-          ...proposal.create,
-          idempotencyKey: proposal.view.id,
-        });
-      } else {
-        const current = await this.applications.getApplication(proposal.applicationId);
-        assertApplicationVersion(
-          this.local,
-          proposal.applicationId,
-          proposal.expectedVersion,
-          proposal.expectedLocalVersion,
-        );
-        if ("transition" in proposal || "delete" in proposal) {
-          assertApplicationAssetSnapshots(this.local, current, proposal.assetSnapshots);
-        }
-        if ("update" in proposal) {
-          assertUpdateProposalAssets(this.local, proposal);
-          result = await this.applications.updateApplication(
-            proposal.applicationId,
-            proposal.update,
-            proposal.view.id,
-          );
-        } else if ("transition" in proposal) {
-          if (!canTransitionApplication(current.status, proposal.transition.toStatus)) {
-            throw new Error(`非法投递状态迁移：${current.status} → ${proposal.transition.toStatus}`);
-          }
-          result = await this.applications.transitionApplication(
-            proposal.applicationId,
-            proposal.transition,
-            proposal.view.id,
-          );
-        } else {
-          result = await this.applications.deleteApplication(
-            proposal.applicationId,
-            proposal.view.id,
-          );
-        }
-      }
+      const result = await this.#write(proposal);
       this.#proposals.delete(proposalId);
       return result;
     } finally {
@@ -198,13 +143,62 @@ export class ApplicationProposalService {
     }
   }
 
+  async #write(
+    proposal: StoredApplicationProposal,
+  ): Promise<ApplicationRecord | ApplicationTombstone> {
+    const { assets } = this.applications;
+    if ("create" in proposal) {
+      await assets.assertUnchanged(proposal.assets, proposal.create);
+      return this.applications.createApplication({
+        ...proposal.create, idempotencyKey: proposal.view.id,
+      });
+    }
+    const { applicationId, view } = proposal;
+    const current = await this.applications.getApplication(applicationId);
+    this.#assertVersion(proposal);
+    await assets.assertUnchanged(
+      proposal.assets, "update" in proposal ? proposal.update : current, current,
+    );
+    // Reading the files took time; nothing may have been saved in between.
+    this.#assertVersion(proposal);
+    if ("update" in proposal) {
+      return this.applications.updateApplication(applicationId, proposal.update, view.id);
+    }
+    return "transition" in proposal
+      ? this.applications.transitionApplication(applicationId, proposal.transition, view.id)
+      : this.applications.deleteApplication(applicationId, view.id);
+  }
+
+  #store(
+    value: Omit<Extract<StoredApplicationProposal, { transition: unknown }>, "view">
+      | Omit<Extract<StoredApplicationProposal, { delete: true }>, "view">,
+  ): ApplicationProposalHandle {
+    const view = { id: createUuidV7() };
+    this.#proposals.set(view.id, { ...value, view });
+    return { ...view };
+  }
+
+  /** Raw store versions: the same values assertApplicationVersion reads. */
+  #baseline(applicationId: string) {
+    const { entityVersion, localVersion } = applicationVersion(this.local, applicationId);
+    return { applicationId, expectedVersion: entityVersion, expectedLocalVersion: localVersion };
+  }
+
+  #assertVersion(value: {
+    applicationId: string; expectedVersion: number; expectedLocalVersion: number;
+  }): void {
+    assertApplicationVersion(
+      this.local, value.applicationId, value.expectedVersion, value.expectedLocalVersion,
+    );
+  }
+
   async #duplicate(
-    jdId: string,
-    resumeId: string,
+    { jd, resume }: ChosenAssets,
     excludeId?: string,
   ): Promise<ApplicationDuplicateWarning | null> {
-    const page = await this.applications.listApplications({ jdId, resumeId, limit: 500 });
-    const matches = page.items.filter((item) => item.id !== excludeId);
+    const page = await this.applications.listApplications({ jdId: jd.id, limit: 500 });
+    const matches = page.items.filter((item) => item.id !== excludeId &&
+      (resume.file ? item.resumeFileId : item.resumeId) === resume.id);
     const latest = [...matches].sort((left, right) =>
       applicationTime(right).localeCompare(applicationTime(left)),
     )[0];
@@ -216,9 +210,7 @@ export class ApplicationProposalService {
   #view(
     kind: ApplicationWriteProposal["kind"],
     input: Pick<ApplicationCreateInput, "companyName" | "roleName">,
-    jd: ApplicationReferenceOption,
-    resume: ApplicationReferenceOption,
-    hash: string,
+    { jd, resume }: ChosenAssets,
     duplicate: ApplicationDuplicateWarning | null,
     current?: ApplicationRecord,
   ): ApplicationWriteProposal {
@@ -228,19 +220,21 @@ export class ApplicationProposalService {
       applicationId: current?.id ?? null,
       companyName: input.companyName.trim(),
       roleName: input.roleName.trim(),
-      jd: { id: jd.id, title: jd.title },
-      resume: { id: resume.id, title: resume.title },
-      previousJd: current?.jdId
-        ? { id: current.jdId, title: current.jdTitleSnapshot ?? "引用资产已缺失" }
-        : null,
-      previousResume: current?.resumeId
-        ? { id: current.resumeId, title: current.resumeTitleSnapshot ?? "引用资产已缺失" }
-        : null,
-      resumeContentHashSnapshot: hash,
+      jd: this.applications.assets.jdReference(jd),
+      resume: { id: resume.id, title: resume.title, ...(resume.file ? { file: true } : {}) },
+      previousJd: current ? this.applications.assets.previousJd(current) : null,
+      previousResume: current ? previousResume(current) : null,
+      resumeContentHashSnapshot: resume.contentHash ?? "",
       duplicate,
       preparedAt: new Date().toISOString(),
     };
   }
+}
+
+function chosen({ jd, resume }: FrozenApplicationAssets): ChosenAssets {
+  if (!jd) throw new Error("请选择投递 JD");
+  if (!resume) throw new Error("请选择实际投递的 Resume");
+  return { jd, resume };
 }
 
 function applicationTime(value: ApplicationRecord): string {

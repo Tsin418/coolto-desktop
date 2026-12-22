@@ -7,6 +7,7 @@ import { JdProposalStore } from "../src/jd/proposal-store.js";
 import type { JdRecord } from "../src/api/types.js";
 import { projectConversationMessages } from "../src/desktop/main/conversation-presentation.js";
 import { buildJdContinuationPrompt } from "../src/desktop/main/jd-continuation.js";
+import { jdSourceLabel } from "../src/desktop/renderer/src/job-assets/jd-source-label.js";
 
 // A computed specifier keeps the renderer module, which has its own tsconfig, out of this one.
 const labelsModule = "../src/desktop/renderer/src/job-assets/job-repository-labels.js";
@@ -51,4 +52,10 @@ test("a job read from a public link is not labelled as an imported file", () => 
   };
   assert.equal(source("https://jobs.example/1"), "网页链接");
   assert.equal(source(null), "文件导入");
+});
+
+test("the job card and the job detail name a link like the approval card does", () => {
+  assert.equal(jdSourceLabel("imported", "https://jobs.example/1"), "网页链接");
+  assert.equal(jdSourceLabel("imported", null), "文件导入");
+  assert.equal(jdSourceLabel("manual", "https://jobs.example/1"), "手动录入");
 });

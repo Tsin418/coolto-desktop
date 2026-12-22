@@ -67,6 +67,13 @@ export function createAddResumeMaterialTool(
       if (!experience) {
         throw new Error(`经历 ${params.experienceId} 不在当前工作区`);
       }
+      if (experience.category === "education") {
+        // Education is shown as it is stored: the fact could never be written into this draft.
+        throw new Error(
+          "教育经历在简历中按经历库的内容固定展示，不能作为补充材料写入。如果这条事实属于其他经历，请改用那条经历；" +
+          "如果确实属于教育经历，请告诉用户先更新经历库里的教育经历，再重新生成简历",
+        );
+      }
       const sourceMessageTimestamp = currentUserMessageTimestamp();
       const existing = workspace.supplementalEvidence ?? [];
       const existingFacts = new Set(existing.map((item) => normalized(item.text)));

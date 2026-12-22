@@ -22,6 +22,10 @@ const READ_ONCE_TOOLS: Record<string, ResumeReadAsset> = {
   find_resume_reuse_candidates: "jd",
 };
 
+const INTERNAL = /<coolto_internal_continuation>/u;
+/** Host prompts too, but each opens a new run of an AgentTask, which has to look again. */
+const TASK_RUN = /<coolto_agent_task_start \/>|<coolto_environment_events \/>/u;
+
 /** Blocks the second exact call unless the first result was transient. */
 export function createRepetitionGuard(limit = 2) {
   let lastKey: string | undefined;
@@ -98,7 +102,8 @@ function latestUserMarker(
 ): string {
   const user = [...messages].reverse().find((message) =>
     message.role === "user" && "content" in message &&
-    !stableStringify(message.content).includes("<coolto_internal_continuation>")
+    (!INTERNAL.test(stableStringify(message.content)) ||
+      TASK_RUN.test(stableStringify(message.content)))
   );
   return user && "content" in user
     ? `${user.timestamp}\u0000${stableStringify(user.content)}` : "none";

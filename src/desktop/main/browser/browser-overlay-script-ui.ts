@@ -41,7 +41,7 @@ export const OVERLAY_UI_RUNTIME_SCRIPT = `
     entry.accept.setAttribute('aria-pressed', String(decision === 'accepted'));
     entry.reject.setAttribute('aria-pressed', String(decision === 'rejected'));
     entry.decision.textContent = decision === 'accepted' ? COPY.accepted
-      : decision === 'rejected' ? COPY.rejected : COPY.pending;
+      : decision === 'rejected' ? rejectedText(entry.record) : COPY.pending;
   };
   const updateProgress = () => {
     const values = Object.values(state.decisions);

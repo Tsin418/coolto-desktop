@@ -26,11 +26,16 @@ const normalized = files.map((file) =>
 );
 requireFile(normalized, "out/main/index.cjs");
 requireFile(normalized, "out/main/index.bin");
+requireFile(normalized, "out/main/material-ocr-worker.cjs");
+// The OCR utility process needs its own entry file. It holds no Agent code; the protected
+// markers are searched in the whole archive below, so this file is covered as well.
+const allowedMainFiles = new Set([
+  "out/main/index.cjs",
+  "out/main/index.bin",
+  "out/main/material-ocr-worker.cjs",
+]);
 const unexpectedMainFiles = normalized.filter(
-  (file) =>
-    file.startsWith("out/main/") &&
-    file !== "out/main/index.cjs" &&
-    file !== "out/main/index.bin",
+  (file) => file.startsWith("out/main/") && !allowedMainFiles.has(file),
 );
 if (unexpectedMainFiles.length) {
   throw new Error(
@@ -54,6 +59,10 @@ const entry = extractFile(asarPath, archivePath("index.cjs"));
 const payload = extractFile(asarPath, archivePath("index.bin"));
 assertEncryptedPayload(payload);
 assertNoProtectedMarkers(await readFile(asarPath));
+const ocrWorker = extractFile(asarPath, archivePath("material-ocr-worker.cjs"));
+if (ocrWorker.byteLength > 65_536) {
+  throw new Error("The OCR worker entry is unexpectedly large: main-process code may be bundled into it");
+}
 if (entry.byteLength > 4096) throw new Error("Protected main loader is unexpectedly large");
 if (payload.byteLength < 100_000) throw new Error("Protected main payload is unexpectedly small");
 const nativeSize = (await stat(nativePath)).size;

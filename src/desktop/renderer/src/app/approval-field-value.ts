@@ -1,5 +1,12 @@
-import { translate } from "../i18n/locale";
+import { PREFERENCE_KEY_LABELS, PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels";
+import { appLocale, translate } from "../i18n/locale";
+import { COMPOSED } from "./approval-composed-value";
 
+export { approvalItemTitle } from "./approval-composed-value";
+
+const APPLICATION_STATUS = {
+  applied: "已投递", screening: "筛选沟通", interviewing: "面试", offer: "Offer", rejected: "已拒绝", no_response: "无回应",
+};
 const PRESENT = { present: "至今" };
 const EXPERIENCE_CATEGORY = {
   work: "工作", project: "项目", education: "教育", volunteer: "志愿", other: "其他",
@@ -21,12 +28,12 @@ const CODES: Record<string, Record<string, string>> = {
     phone: "电话面试", video: "视频面试", onsite: "现场面试", hr: "HR 面试",
     technical: "技术面试", case: "案例面试", other: "其他",
   },
-  "规则": {
-    "resume.tone": "简历语气", "resume.bullet_style": "Bullet 表达方式",
-    "resume.avoid_terms": "简历避免词", "job_search.location_priority": "岗位地点优先级",
-    "job_search.work_mode": "工作方式",
-  },
-  "作用域": { global: "全局", "resume:*": "简历", "job_search:*": "岗位搜索", "interview:*": "面试" },
+  "规则": PREFERENCE_KEY_LABELS,
+  "偏好": PREFERENCE_VALUE_LABELS,
+  "作用域": { global: "全局", "resume:*": "简历", "job_search:*": "岗位搜索", "interview:*": "面试",
+    "resume:target": "只用于主要求职目标", "job_search:target": "只用于主要求职目标" },
+  "投递状态": APPLICATION_STATUS,
+  "投递方式": { form_fill: "网页表单", email_fill: "邮件投递", manual: "手动记录", other: "其他方式" },
   "状态": { scheduled: "已安排", completed: "已完成", canceled: "已取消" },
 };
 
@@ -36,8 +43,14 @@ const WORDED_BY_APP = new Set([
   "邮箱连接", "投递范围", "分析范围", "运行条件", "来源", "保存方式", "保存范围", "类别", "时间",
 ]);
 
+/** Labels whose value is a count; English needs no measure word after the number. */
+const COUNTS = new Set(["要求数量", "待处理经历", "待写入", "疑似重复", "待确认内容", "待更新经历", "待更新字段"]);
+
 /** An approval card's value in plain words of the interface language; user data stays as it is. */
 export function approvalFieldValue(field: { label: string; value: string }): string {
+  if (COUNTS.has(field.label) && appLocale.value !== "zh-CN") return field.value.replace(/ [条项]$/u, "");
+  const composed = COMPOSED[field.label];
+  if (composed) return composed(field.value);
   const codes = CODES[field.label];
   if (!codes && !WORDED_BY_APP.has(field.label)) return field.value;
   // Changes read `old → new`, lists `a、b`.

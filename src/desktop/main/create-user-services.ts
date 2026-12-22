@@ -132,10 +132,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
         resolutionHash: context.preferenceResolutionHash,
       };
     };
-    const experienceHistory = new ExperienceHistoryService(
-      syncStore,
-      input.auth.apiClient,
-    );
+    const experienceHistory = ExperienceHistoryService.open(syncStore);
     const experienceProposals = new ExperienceProposalService(
       syncStore,
       new ExperienceMutationExecutor(syncStore, triggerSync),
@@ -150,9 +147,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const jds = new JdSyncStore(syncStore, triggerSync, waitForInitialSync);
     conversations.matchReports.connect({ jds, experiences });
     const applications = new ApplicationSyncStore(
-      syncStore,
-      triggerSync,
-      waitForInitialSync,
+      syncStore, triggerSync, waitForInitialSync, deliveryResumeFiles,
     );
     const applicationProposals = new ApplicationProposalService(syncStore, applications);
     const mailConnections = new ElectronMailConnectionService(apiBaseUrl, user.id);

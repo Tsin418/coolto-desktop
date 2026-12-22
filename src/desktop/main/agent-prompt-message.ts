@@ -14,6 +14,7 @@ export function createPromptMessage(
   prompt: AgentPromptInput,
   attachments: MessageAttachment[],
   timestamp = Date.now(),
+  hostNotice = "",
 ): UserMessage {
   if (prompt.resumeReference && prompt.jdReference) {
     throw new Error("一次消息不能同时引用 JD 和 Resume");
@@ -24,7 +25,7 @@ export function createPromptMessage(
       ? promptWithResumeReference(prompt.text, prompt.resumeReference)
       : prompt.text;
   const notice = attachments.length > 0 ? buildAttachmentNotice(attachments) : "";
-  return textMessage(text + notice, timestamp);
+  return textMessage(text + notice + hostNotice, timestamp);
 }
 
 export function textMessage(text: string, timestamp: number): UserMessage {
@@ -34,6 +35,18 @@ export function textMessage(text: string, timestamp: number): UserMessage {
 export function messageText(message: UserMessage): string {
   return typeof message.content === "string" ? message.content : message.content
     .flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
+}
+
+/**
+ * Takes the last message back out of the transcript when its run failed, so that asking
+ * again sends the same message instead of a second one. Undefined when it never got there.
+ */
+export function takeFailedMessage(context: ConversationAgentContext, text: string): UserMessage | undefined {
+  const messages = context.agent.getMessages();
+  const last = messages.at(-1);
+  if (last?.role !== "user" || !messageText(last).includes(text.trim())) return undefined;
+  context.agent.replaceMessages(messages.slice(0, -1));
+  return last;
 }
 
 /** The agent transcript plus the sent message while no model call has consumed it yet. */

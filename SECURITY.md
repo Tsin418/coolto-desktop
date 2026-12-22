@@ -59,7 +59,7 @@
 - 你在审批卡片上接受了错误的内容；
 - 使用 `http://` 接口地址时的网络窃听。
 
-打包版本会从 `electron-builder.yml` 里写的地址获取更新，默认是 `https://home.coolto.com.cn/downloads/`。控制该地址的人可以向已安装的版本推送代码，因此自行打包时请先修改它。
+用户点击「检查更新」后，打包版本会从 `electron-builder.yml` 里 `publish` 指定的 GitHub Releases 获取更新，并核对文件的 SHA-512。启动时不会检查。能在那里发布版本的人可以向点击更新的用户提供代码，因此分发自己的版本时请先修改它。
 
 ## English
 
@@ -118,4 +118,4 @@ Not defended against:
 - wrong content that you accept on an approval card;
 - eavesdropping when the base URL uses `http://`.
 
-Packaged builds fetch updates from the address in `electron-builder.yml`, by default `https://home.coolto.com.cn/downloads/`. Whoever controls that address can push code to installed copies, so change it before making your own packages.
+After the user clicks "Check for updates", packaged builds fetch updates from the GitHub Releases named under `publish` in `electron-builder.yml` and check the SHA-512 of the file. Nothing is checked at startup. Whoever can publish releases there can offer code to users who update, so change it before you distribute your own version.

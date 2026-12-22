@@ -9,9 +9,12 @@ import type { InboxSignalApplicationService } from
   "../desktop/main/agent-task/inbox-signal-application-service.js";
 import type { InboxSignalInterviewService } from
   "../desktop/main/agent-task/inbox-signal-interview-service.js";
+import type { MailTrackerUpdateService } from
+  "../desktop/main/mail-connections/mail-tracker-update-service.js";
 import { createPrepareInboxApplicationTool } from "./inbox-action-tools.js";
 import { createPrepareInboxInterviewTool } from "./inbox-interview-tools.js";
 import { createInboxSignalTools } from "./inbox-signal-tools.js";
+import { createMailTrackerTools } from "./mail-tracker-tools.js";
 
 export interface InboxToolRegistryDependencies {
   approvalManager?: ApprovalManager;
@@ -19,6 +22,7 @@ export interface InboxToolRegistryDependencies {
   inboxApplicationCandidates?: InboxApplicationCandidateReader;
   inboxApplicationProposals?: InboxSignalApplicationService;
   inboxInterviewProposals?: InboxSignalInterviewService;
+  mailTrackerUpdates?: MailTrackerUpdateService;
 }
 
 export function createInboxTools(
@@ -41,6 +45,11 @@ export function createInboxTools(
     tools.push(createPrepareInboxInterviewTool({
       proposals: dependencies.inboxInterviewProposals,
       approvals: dependencies.approvalManager,
+    }));
+  }
+  if (dependencies.mailTrackerUpdates && dependencies.approvalManager) {
+    tools.push(...createMailTrackerTools({
+      updates: dependencies.mailTrackerUpdates, approvals: dependencies.approvalManager,
     }));
   }
   return tools;

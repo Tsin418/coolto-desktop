@@ -9,30 +9,33 @@ import CalendarSettings from "./CalendarSettings.vue";
 import AiNativeAutomationSettings from "./AiNativeAutomationSettings.vue";
 import AiProviderSettings from "./AiProviderSettings.vue";
 import PrivacyDataSection from "./PrivacyDataSection.vue";
+import WindowSettings from "./WindowSettings.vue";
 import SettingsDialogNav, { type SettingsNavId } from "./SettingsDialogNav.vue";
 import { isImeComposing } from "../lib/ime-keyboard";
 
-const props = defineProps<{ api: DesktopApi; conversationId: string }>();
+const props = defineProps<{
+  api: DesktopApi;
+  conversationId: string;
+  section?: SettingsNavId | undefined;
+  /** The AI is replying, or the tour is already on screen. */
+  tourUnavailable?: boolean;
+}>();
 const emit = defineEmits<{
   close: [];
   openProfile: [];
   openPreferences: [];
   openAgentTask: [taskId: string];
+  restartTour: [];
 }>();
 const dialog = ref<HTMLElement>();
-const activeNav = ref<SettingsNavId>("profile");
+const activeNav = ref<SettingsNavId>(props.section ?? "profile");
 const feedbackError = ref<string>();
-const alwaysOnTop = ref(false);
 
-const FEEDBACK_FORM_URL =
-  "https://gjp785oqywpv.jp.larksuite.com/share/base/form/shrjpRBazL52SDCRqU2gJI8489c";
+const FEEDBACK_URL = "https://github.com/JsChen766/coolto-desktop/issues";
 
 onMounted(() => {
   dialog.value?.focus();
   dialog.value?.querySelector<HTMLElement>("[data-settings-initial-focus]")?.focus();
-  void props.api.window.desktopPrefs().then((prefs) => {
-    alwaysOnTop.value = prefs.alwaysOnTop;
-  });
 });
 
 function dismiss(event?: Event): void {
@@ -44,15 +47,10 @@ function selectNav(id: SettingsNavId): void {
   activeNav.value = id;
 }
 
-async function toggleAlwaysOnTop(event: Event): Promise<void> {
-  const checked = event.target instanceof HTMLInputElement && event.target.checked;
-  alwaysOnTop.value = (await props.api.window.setAlwaysOnTop(checked)).alwaysOnTop;
-}
-
 async function openFeedback(): Promise<void> {
   feedbackError.value = undefined;
   try {
-    await props.api.shell.openExternal(FEEDBACK_FORM_URL);
+    await props.api.shell.openExternal(FEEDBACK_URL);
   } catch (error: unknown) {
     feedbackError.value = ipcErrorText(error);
   }
@@ -120,6 +118,7 @@ function keydown(event: KeyboardEvent): void {
           class="icon-button"
           type="button"
           :aria-label="$t('关闭设置')"
+          :title="$t('关闭设置')"
           @click.stop="dismiss"
         >
           <X :size="17" :stroke-width="1.8" aria-hidden="true" />
@@ -130,7 +129,7 @@ function keydown(event: KeyboardEvent): void {
         <SettingsDialogNav :active="activeNav" @select="selectNav" />
         <div class="settings-dialog-pane app-scrollbar" role="region" :aria-label="$t('设置内容')">
           <template v-if="activeNav === 'profile'">
-            <h3>{{ $t('个人档案') }}</h3>
+            <h3>{{ $t('个人信息') }}</h3>
             <p class="settings-pane-lead">
               {{ $t('查看和编辑你的联系方式与职业画像，Agent 会使用这些信息生成简历。') }}
             </p>
@@ -144,23 +143,13 @@ function keydown(event: KeyboardEvent): void {
                 {{ $t('编辑个人信息') }}
               </button>
             </div>
-            <label class="settings-toggle">
-              <input
-                type="checkbox"
-                :checked="alwaysOnTop"
-                @change="toggleAlwaysOnTop"
-              >
-              <span>
-                <strong>{{ $t('窗口置顶') }}</strong>
-                <small>{{ $t('填表时让主窗口保持在最前，方便对照简历和经历。') }}</small>
-              </span>
-            </label>
+            <WindowSettings :api="api" />
           </template>
 
           <template v-else-if="activeNav === 'ai'">
             <h3>{{ $t('AI 接口') }}</h3>
             <p class="settings-pane-lead">
-              {{ $t('填写你自己的 OpenAI 兼容接口。数据只保存在本机，不会经过 Coolto 云。') }}
+              {{ $t('填写你自己的 OpenAI 兼容接口。设置只保存在这台电脑，请求直接发给你填的地址。') }}
             </p>
             <AiProviderSettings :api="api" />
           </template>
@@ -168,7 +157,7 @@ function keydown(event: KeyboardEvent): void {
           <template v-else-if="activeNav === 'connections'">
             <h3>{{ $t('连接与日程') }}</h3>
             <p class="settings-pane-lead">
-              {{ $t('邮箱直连与系统日历权限；默认可通过浏览器 Webmail 识别邮件。') }}
+              {{ $t('读取求职邮件的方式，以及系统日历的权限。') }}
             </p>
             <div class="settings-pane-block">
               <MailConnectionsSettings
@@ -203,7 +192,7 @@ function keydown(event: KeyboardEvent): void {
           <template v-else-if="activeNav === 'preferences'">
             <h3>{{ $t('偏好') }}</h3>
             <p class="settings-pane-lead">
-              {{ $t('管理长期表达和求职决策习惯；它不会覆盖个人档案或 Answer Vault。') }}
+              {{ $t('管理长期的表达和求职决策习惯；不会改动个人信息和常用回答。') }}
             </p>
             <button class="secondary-button settings-section-action" type="button" @click="emit('openPreferences')">
               {{ $t('管理偏好') }}
@@ -213,11 +202,25 @@ function keydown(event: KeyboardEvent): void {
           <template v-else>
             <h3>{{ $t('帮助与反馈') }}</h3>
             <p class="settings-pane-lead">
-              {{ $t('遇到问题或有功能建议，可以通过反馈表单告诉我们。表单会在系统浏览器中打开，Coolto 不会自动附带你的邮箱、简历或聊天内容。') }}
+              {{ $t('引导用虚构的示例带你走一遍经历、简历和投递，结束后示例会清理，不影响你的数据。') }}
+            </p>
+            <div class="settings-section-actions">
+              <button
+                class="secondary-button"
+                type="button"
+                data-settings-initial-focus
+                :disabled="tourUnavailable"
+                @click="emit('restartTour')"
+              >
+                {{ $t('再看一遍引导') }}
+              </button>
+            </div>
+            <p class="settings-pane-lead">
+              {{ $t('遇到问题或有功能建议，可以在 GitHub 上告诉我们。页面会在系统浏览器中打开；那里的内容所有人可见，请不要写入个人信息。Coolto 不会自动附带你的简历或聊天内容。') }}
             </p>
             <button class="secondary-button settings-section-action" type="button" @click="openFeedback">
               <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
-              <span>{{ $t('提交反馈') }}</span>
+              <span>{{ $t('在 GitHub 上反馈') }}</span>
             </button>
             <p v-if="feedbackError" class="form-error" role="alert">{{ feedbackError }}</p>
           </template>

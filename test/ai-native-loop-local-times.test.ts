@@ -14,7 +14,7 @@ test("a date-only or offset-less reminder time keeps the user's calendar day", a
   await inZones(async () => {
     const value = loop();
     await value.service.prepareReminder({ applicationId: "app-1", title: "Due", remindAt: "2026-03-12" });
-    assert.equal(value.reminder, new Date(2026, 2, 12).toISOString());
+    assert.equal(value.reminder, new Date(2026, 2, 12, 9).toISOString(), "a reminder for a day fires at 09:00");
     await value.service.prepareReminder({
       applicationId: "app-1", title: "Due", remindAt: "2026-03-12T09:30:00",
     });

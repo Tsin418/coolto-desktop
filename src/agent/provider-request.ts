@@ -5,9 +5,23 @@ import {
   type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
 
-import type { ProviderRequestOutcome } from "./provider-error-message.js";
+import { PROVIDER_ERRORS, type ProviderRequestOutcome } from "./provider-error-message.js";
 
 type FetchFunction = NonNullable<SimpleStreamOptions["fetch"]>;
+/** Too short for a sentence or a tool call. */
+const USELESS_REPLY_TOKENS = 512;
+
+/**
+ * When the conversation fills the model's window, pi-ai still sends it and asks for a reply of
+ * as little as one token: the user would get a cut-off word, or the service's raw error.
+ */
+export function assertRoomForReply(payload: unknown, requested: number): void {
+  const { max_tokens: limit, max_completion_tokens: newer } = (payload ?? {}) as Record<string, unknown>;
+  const reply = limit ?? newer;
+  if (typeof reply === "number" && reply < Math.min(requested, USELESS_REPLY_TOKENS)) {
+    throw new Error(PROVIDER_ERRORS.contextTooLong);
+  }
+}
 
 /**
  * Local servers run without a key. pi-ai refuses to start without one, so it gets a

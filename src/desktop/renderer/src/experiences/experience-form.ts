@@ -13,9 +13,10 @@ import {
   experienceValidationIssues,
   type ExperienceValidationField,
 } from "../../../../experience/validation.js";
+import { dateMode, dateValue, type EndDateMode, type StartDateMode } from "./experience-date-modes.js";
+import { joinMaterialMarkers, splitMaterialMarkers } from "../../../../experience/material-content.js";
 
-export type StartDateMode = "none" | "month" | "day";
-export type EndDateMode = "none" | "present" | "month" | "day";
+export type { EndDateMode, StartDateMode } from "./experience-date-modes.js";
 
 export interface ExperienceFormDraft {
   category: ExperienceDetail["category"];
@@ -32,6 +33,8 @@ export interface ExperienceFormDraft {
   tags: string[];
   tagInput: string;
   content: string;
+  /** Lines the app keeps below the text; hidden in the form, saved back with it. */
+  contentMarkers: string;
   status: ExperienceDetail["status"];
 }
 
@@ -61,6 +64,7 @@ export function emptyExperienceDraft(): ExperienceFormDraft {
     tags: [],
     tagInput: "",
     content: "",
+    contentMarkers: "",
     status: "active",
   };
 }
@@ -72,6 +76,7 @@ export function draftFromExperience(
   const end = experience.endDate === "present"
     ? { mode: "present" as const, value: "" }
     : dateMode(experience.endDate);
+  const { text, markers } = splitMaterialMarkers(experience.currentRevision?.content ?? "");
   return {
     category: experience.category,
     title: experience.title,
@@ -86,7 +91,8 @@ export function draftFromExperience(
     endValue: end.value,
     tags: [...experience.tags],
     tagInput: "",
-    content: experience.currentRevision?.content ?? "",
+    content: text,
+    contentMarkers: markers,
     status: experience.status,
   };
 }
@@ -207,7 +213,7 @@ function normalized(draft: ExperienceFormDraft) {
   return {
     category: draft.category,
     title: draft.title.trim(),
-    content: draft.content.trim(),
+    content: joinMaterialMarkers(draft.content.trim(), draft.contentMarkers),
     organization: draft.organization.trim(),
     role: draft.role.trim(),
     location: draft.location.trim(),
@@ -229,18 +235,4 @@ export function patchForExperienceKind(kind: ExperienceKind): Partial<Experience
         startMode: "none", startValue: "", endMode: "none", endValue: "",
       }
     : fields;
-}
-
-function dateMode(value: string | null): { mode: StartDateMode; value: string } {
-  if (!value) return { mode: "none", value: "" };
-  return { mode: value.length === 7 ? "month" : "day", value };
-}
-
-function dateValue(
-  mode: StartDateMode | EndDateMode,
-  value: string,
-): string | null {
-  if (mode === "none") return null;
-  if (mode === "present") return "present";
-  return value;
 }

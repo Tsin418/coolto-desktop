@@ -41,6 +41,15 @@ export function usedEvidenceIds(workspace: ResumeWorkspace): Set<string> {
     .flatMap((entry) => entry.evidenceIds));
 }
 
+/** Every writable fact of the chosen experiences is already in the draft. */
+export function allEvidenceWritten(workspace: ResumeWorkspace): boolean {
+  if (workspace.workUnitMap?.status === "pending") return false;
+  const used = usedEvidenceIds(workspace);
+  const candidates = assessmentCandidates(workspace);
+  return candidates.length > 0 &&
+    candidates.every((candidate) => used.has(candidate.evidenceId));
+}
+
 export function recencyKey(candidate: { endDate: string | null }): string {
   return candidate.endDate === "present" ? "9999-12-31" : candidate.endDate ?? "";
 }

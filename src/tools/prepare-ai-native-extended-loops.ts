@@ -25,7 +25,6 @@ const base = {
 };
 const followUp = Type.Object({
   ...base, applicationId: Type.String({ minLength: 1, maxLength: 200 }),
-  allowedDomains: Type.Array(Type.String({ minLength: 1, maxLength: 500 }), { maxItems: 50 }),
   checkIntervalHours: Type.Integer({ minimum: 1, maximum: 720 }),
 });
 const briefing = Type.Object({

@@ -31,7 +31,7 @@ const focus = useLoopDialogFocus(dismiss);
         <div><span class="loop-dialog-icon"><Search :size="17" aria-hidden="true" /></span>
           <div><h2 id="resume-loop-title">{{ $t('用此简历自动找岗') }}</h2>
             <p>{{ $t('先冻结来源和权限，Agent 再开始运行。') }}</p></div></div>
-        <button class="icon-button" type="button" :aria-label="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button>
+        <button class="icon-button" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button>
       </header>
 
       <form v-if="state.stage.value === 'configure'" class="loop-form" @submit.prevent="state.review">
@@ -42,9 +42,10 @@ const focus = useLoopDialogFocus(dismiss);
           <div v-for="(source, index) in state.form.sources" :key="index" class="loop-source-row">
             <DialogSelect v-model="source.provider" :options="jobProviderOptions" :aria-label="$t('岗位源类型')" />
             <input v-model="source.company" :placeholder="$t('公司名称')" maxlength="300" required />
-            <input v-model="source.sourceKey" placeholder="Source Key" maxlength="100" required />
+            <input v-model="source.sourceKey" :placeholder="$t('招聘页网址，如 jobs.lever.co/公司')" maxlength="500" required />
             <button class="icon-button" type="button" :disabled="state.form.sources.length === 1"
-              :aria-label="$t('删除岗位源')" @click="state.removeSource(index)"><Trash2 :size="15" aria-hidden="true" /></button>
+              :aria-label="$t('删除岗位源')"
+              :title="$t('删除岗位源')" @click="state.removeSource(index)"><Trash2 :size="15" aria-hidden="true" /></button>
           </div>
           <button class="loop-inline-action" type="button" :disabled="state.form.sources.length >= 4" @click="state.addSource">
             <Plus :size="14" aria-hidden="true" />{{ $t('添加岗位源') }}</button>

@@ -83,6 +83,13 @@ export function normalizePreferenceValue(
   return normalized;
 }
 
+/** The values a rule can take, or undefined when the user writes a list. */
+export function preferenceChoices(key: PreferenceKeyV1): readonly string[] | undefined {
+  if (key === "resume.tone") return RESUME_TONES;
+  if (key === "resume.bullet_style") return BULLET_STYLES;
+  return key === "job_search.work_mode" ? WORK_MODES : undefined;
+}
+
 export function preferenceAllowsScope(
   key: PreferenceKeyV1,
   scopeKind: PreferenceScopeKind,
@@ -94,7 +101,7 @@ export function assertSafePreferenceValue(value: PreferenceValueV1 | string): vo
   const values = Array.isArray(value) ? value : [value];
   for (const item of values) {
     if (typeof item !== "string" || hasSensitiveShape(item)) {
-      throw new Error("Preference 值属于敏感身份、法律或认证信息禁存范围");
+      throw new Error("偏好里不能保存敏感信息，例如证件、账号或联系方式");
     }
   }
 }
@@ -115,12 +122,7 @@ export function isListKey(key: PreferenceKeyV1): boolean {
 function normalizeEnum(key: PreferenceKeyV1, value: unknown): string {
   if (typeof value !== "string") throw new Error(`${key} 必须是受支持的字符串值`);
   const normalized = value.normalize("NFKC").trim();
-  const choices = key === "resume.tone"
-    ? RESUME_TONES
-    : key === "resume.bullet_style"
-      ? BULLET_STYLES
-      : WORK_MODES;
-  if (!choices.includes(normalized as never)) throw new Error(`${key} 使用了不支持的值`);
+  if (!preferenceChoices(key)?.includes(normalized)) throw new Error(`${key} 使用了不支持的值`);
   return normalized;
 }
 
@@ -131,13 +133,13 @@ function isOrderedListKey(key: PreferenceKeyV1): boolean {
 
 function normalizeTextList(value: unknown, ordered: boolean): string[] {
   if (!Array.isArray(value)) throw new Error("Preference 列表值必须是字符串数组");
-  if (value.length > 20) throw new Error("Preference 列表最多只能有 20 项");
+  if (value.length > 20) throw new Error("最多填写 20 项");
   const normalized = value.map((item) => {
     if (typeof item !== "string") throw new Error("Preference 列表只能包含字符串");
     const text = item.normalize("NFKC").trim();
-    if (!text || [...text].length > 120) throw new Error("Preference 列表项不能为空且最多 120 个 Unicode 字符");
+    if (!text || [...text].length > 120) throw new Error("每一项不能为空，最多 120 个字");
     return text;
   });
-  if (new Set(normalized).size !== normalized.length) throw new Error("Preference 列表不能有重复值");
+  if (new Set(normalized).size !== normalized.length) throw new Error("不能有重复的内容");
   return ordered ? normalized : normalized.sort();
 }

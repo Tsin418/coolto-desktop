@@ -4,6 +4,7 @@ import type {
   InboxMessagePayloadV1,
   MailConnection,
 } from "./inbox-signal-types.js";
+import { outlookInviteText } from "./outlook-event-message.js";
 import { MailAuthorizedClient } from "./mail-authorized-client.js";
 import { MailHttpError, record, string } from "./mail-http.js";
 import { boundedMailText, htmlToPlainText, mailSender, mailSubject } from "./mail-text.js";
@@ -18,6 +19,11 @@ const EXPIRED_SYNC_STATE = /syncStateNotFound|syncStateInvalid|resyncRequired/iu
 
 export class OutlookInboxAdapter implements InboxIncrementalAdapter {
   readonly provider = "outlook" as const;
+
+  /** A nextLink carries `$skiptoken`; the deltaLink at the end carries `$deltatoken`. */
+  public hasMore(cursor: string): boolean {
+    return URL.canParse(cursor) && new URL(cursor).searchParams.has("$skiptoken");
+  }
 
   public async fetch(input: {
     connection: MailConnection; cursor: string | null; maxResults: number;
@@ -50,7 +56,7 @@ export class OutlookInboxAdapter implements InboxIncrementalAdapter {
       for (const item of Array.isArray(page.value) ? page.value : []) {
         const message = record(item, "Graph message");
         if (message["@removed"] || message.isDraft === true) continue;
-        messages.push(toMessage(input.connection.id, message));
+        messages.push(toMessage(input.connection.id, message, await outlookInviteText(client, message)));
       }
       const next = page["@odata.nextLink"];
       if (typeof next === "string") {
@@ -100,6 +106,7 @@ function validateCursor(value: string): string {
 function toMessage(
   connectionId: string,
   value: Record<string, unknown>,
+  inviteText: string,
 ): InboxMessagePayloadV1 {
   const body = record(value.body ?? {}, "Graph body");
   const content = typeof body.content === "string" ? body.content : "";
@@ -113,7 +120,7 @@ function toMessage(
     sender: senderAddress(value.from),
     subject: mailSubject(value.subject),
     receivedAt: new Date(string(value.receivedDateTime, "Graph receivedDateTime")).toISOString(),
-    bodyText,
+    bodyText: [boundedMailText(bodyText, 20_000 - inviteText.length - 2), inviteText].filter(Boolean).join("\n\n"),
   };
 }
 

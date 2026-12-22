@@ -1,0 +1,44 @@
+/* Adding and editing a job */
+.jd-form-grid {
+  margin-top: 13px;
+}
+
+.jd-form-extract {
+  min-height: 32px;
+  align-self: flex-start;
+}
+
+.repository-action-menu.align-end {
+  right: 0;
+  left: auto;
+}
+
+/* Local resumes in the sidebar */
+.resume-draft-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.resume-draft-row small {
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.resume-draft-item > .conversation-more {
+  right: 3px;
+}
+
+.resume-draft-item:hover > .conversation-more:not(:disabled),
+.resume-draft-item > .conversation-more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.resume-draft-item > .conversation-more:disabled {
+  display: none;
+}
+
+.resume-draft-menu {
+  position: fixed;
+  right: auto;
+}

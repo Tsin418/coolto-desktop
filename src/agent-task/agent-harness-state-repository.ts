@@ -3,11 +3,14 @@ import {
   type AgentHarnessStateV1,
 } from "./agent-harness-state.js";
 import { pruneAgentHarnessState } from "./agent-harness-retention.js";
+import { isAgentHarnessStateUnreadable } from "./agent-harness-state-unreadable.js";
 
 export interface AgentHarnessStatePersistence {
   load(): Promise<AgentHarnessStateV1 | undefined>;
   save(state: AgentHarnessStateV1): Promise<void>;
   clear(): Promise<void>;
+  /** Renames an unreadable file so a new one can be started; the old one is kept. */
+  setAside?(): Promise<void>;
 }
 
 export class AgentHarnessStateRepository {
@@ -52,6 +55,20 @@ export class AgentHarnessStateRepository {
   public async clear(): Promise<void> {
     await this.#updates;
     await this.persistence.clear();
+    this.#state = emptyAgentHarnessState(this.ownerId);
+    this.#notify();
+  }
+
+  /** Only for a state that cannot be read: a readable one is never touched. */
+  public async startOver(): Promise<void> {
+    await this.#updates;
+    try {
+      await this.#initialize();
+      return;
+    } catch (error) {
+      if (!isAgentHarnessStateUnreadable(error)) throw error;
+    }
+    await this.persistence.setAside?.();
     this.#state = emptyAgentHarnessState(this.ownerId);
     this.#notify();
   }

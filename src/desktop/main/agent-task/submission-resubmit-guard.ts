@@ -34,14 +34,16 @@ export async function assertNoUnresolvedSubmission(
       throw new Error(
         `同一 JD/Resume/投递 URL 已有站点提交回执 ${receipt.id}（${state}），托管模式拒绝再次提交。` +
         "请调用 sync_submission_receipt 重放 Tracker 写入；站点结果不确定时先向用户核实，" +
-        "再调用 confirm_submission_receipt。回执属于其他任务时请告知用户处理。",
+        "再调用 confirm_submission_receipt。用户也可以在「Agent 任务」页的待核对的投递里自己处理：" +
+        "已投递，或标记为未投递后重新发起。",
       );
     }
     if (intent.startedAt) {
       throw new Error(
         `同一 JD/Resume/投递 URL 的 SubmissionIntent ${intent.id} 已开始提交但尚无回执，` +
         "托管模式拒绝再次提交。请用该 intentId 重新调用 browser_submit 对账（不会再次点击），" +
-        "再按回执调用 sync_submission_receipt 或 confirm_submission_receipt。",
+        "再按回执调用 sync_submission_receipt 或 confirm_submission_receipt。" +
+        "用户也可以在「Agent 任务」页的待核对的投递里自己处理。",
       );
     }
   }

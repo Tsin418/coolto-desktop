@@ -4,7 +4,17 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  unicode-range: U+0000-024F, U+1E00-1EFF;
+  unicode-range: U+0000-024F, U+0370-052F, U+1E00-1EFF;
+}
+
+/* Punctuation, arrows and signs of an English resume. A Chinese one takes them from Noto Serif SC. */
+@font-face {
+  font-family: "Liberation Serif Symbols";
+  src: url("../resume/template/fonts/LiberationSerif-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+2000-2BFF;
 }
 
 @font-face {
@@ -13,7 +23,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  unicode-range: U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF,
+  unicode-range: U+2000-2BFF, U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF,
     U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
 }
 
@@ -49,7 +59,7 @@ body {
   overflow: hidden;
   background: #fff;
   color: #000;
-  font-family: "Liberation Serif", "Noto Serif SC", serif;
+  font-family: "Liberation Serif", "Noto Serif SC", "Liberation Serif Symbols", serif;
   font-size: var(--resume-body-font-size);
   font-weight: var(--resume-body-font-weight);
   line-height: var(--resume-body-line-height);
@@ -191,6 +201,10 @@ body {
 
 .resume-document-richtext a {
   overflow-wrap: anywhere;
+}
+
+.resume-document-page[data-language^="en"] {
+  font-family: "Liberation Serif", "Liberation Serif Symbols", "Noto Serif SC", serif;
 }
 
 @media print {

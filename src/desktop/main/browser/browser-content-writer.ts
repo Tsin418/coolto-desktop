@@ -10,6 +10,7 @@ import {
   buildSetCheckedScript,
 } from "./browser-writer-actions.js";
 import type { ClickTargetHint } from "./browser-click-guards.js";
+import { isUserOnlyFieldText } from "../../../browser/user-only-field-policy.js";
 import { browserSitePolicyForOrigin } from "../../../browser/site-policy-registry.js";
 import { tagAccessibleElements } from "./browser-accessibility-tagger.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
@@ -183,7 +184,11 @@ function normalizeMetaType(
   }
 }
 
-function normalizeSummary(raw: FormElementSummary): FormElementSummary {
+/** Exported for tests: the only shape of a page element that reaches the model. */
+export function normalizeSummary(raw: FormElementSummary & { fieldName?: string }): FormElementSummary {
+  // What the user typed into a field only they may answer stays on the page.
+  const personal = [raw.label, raw.placeholder, raw.fieldName]
+    .some((name) => !!name && isUserOnlyFieldText(String(name)));
   return {
     fillId: String(raw.fillId ?? ""),
     elementType: normalizeElementType(raw.elementType),
@@ -193,7 +198,7 @@ function normalizeSummary(raw: FormElementSummary): FormElementSummary {
     label: String(raw.label ?? "").slice(0, 200),
     placeholder: String(raw.placeholder ?? "").slice(0, 200),
     required: Boolean(raw.required),
-    ...(raw.currentValue !== undefined
+    ...(raw.currentValue !== undefined && !personal
       ? { currentValue: String(raw.currentValue).slice(0, 500) }
       : {}),
   };

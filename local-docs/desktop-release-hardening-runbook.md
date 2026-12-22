@@ -6,7 +6,7 @@
 
 ## 1. 当前目标和安全边界
 
-当前方案的目标是提高静态提取和普通逆向的成本，同时保持 Windows x64 与 macOS Universal 的跨机器兼容性。
+当前方案的目标是提高静态提取和普通逆向的成本，同时保持 Windows x64 与 macOS（Intel / Apple 芯片各一个包）的跨机器兼容性。
 它不是不可破解的 DRM，也不能承诺专业逆向者永远拿不到运行时明文。
 
 | 对手/动作 | 当前防护效果 |
@@ -49,8 +49,13 @@ Rust 的 `runProtectedMain` 在原生模块内认证、解密并执行 Main。�
 | `scripts/protect-main-bundle.mjs` | 加密完整 Main、生成 loader、阻止已知 ESM-only 包残留为 `require()` |
 | `scripts/verify-release-hardening.mjs` | 检查 ASAR、密文、额外 Main 块、原生接口、source map 和 Electron Fuses |
 | `scripts/verify-windows-installer.mjs` | 隔离安装、哈希对比、真实 bootstrap/Renderer 验收、卸载清理 |
+| `scripts/verify-packaged-features.mjs` | 启动打包后的应用，像用户一样走一遍主要功能（见 4.4） |
+| `scripts/install-mac-native-packages.mjs` | 给 Mac 双架构打包补齐另一架构的 `@napi-rs` 原生包 |
+| `scripts/package-local.mjs` | 不需要 Rust 的本地试用包，不是发行包（见 4.5） |
+| `scripts/upload-draft-release.mjs` | 核对更新元数据与文件后，上传到 GitHub Release 草稿 |
 | `electron-builder.yml` | ASAR、Fuses、平台目标、原生 extraResources、签名和更新源 |
-| `.github/workflows/macos-universal.yml` | macOS Universal 构建、双架构和 ad-hoc 签名验证 |
+| `.github/workflows/package-check.yml` | PR 门禁：两个系统真实打包、验证、使用打包后的应用，并上传安装包和截图 |
+| `.github/workflows/win-release.yml` / `mac-release.yml` | 手动运行：打包、验证，上传到 GitHub Release 草稿 |
 
 `native/coolto-core/artifacts/` 已被 `.gitignore` 忽略，其中 `.main-key` 是临时构建秘密。不得打印、提交、
 上传或复制到发行包；只允许构建脚本读取。
@@ -104,33 +109,57 @@ native:build:win
 不得通过 `--disable-gpu` 让正式冒烟测试绕过 Renderer/GPU 路径。最终仍需在一台正常 Intel/AMD x64
 Windows 机器上卸载失败旧版、正常点击安装并人工启动一次。
 
-### 4.3 macOS Universal
+### 4.3 macOS（Intel 与 Apple 芯片）
 
-Windows 不能可信地产出或验收 Universal、`lipo`、DMG 和 codesign 结果。必须在 macOS 构建机或现有
-GitHub Actions 工作流执行：
+Windows 不能可信地产出或验收 `lipo`、DMG 和 codesign 结果。必须在 Apple 芯片的 macOS 构建机或
+GitHub Actions 上执行：
 
 ```bash
 npm run check
 npm run package:mac:dmg
 ```
 
+产物是两个独立的应用：`dist-electron/mac/Coolto.app`（x64）和 `dist-electron/mac-arm64/Coolto.app`，各有
+zip 和 dmg。不做 Universal 应用：`@napi-rs/canvas` 每个架构一个原生文件，electron-builder 无法合并。npm 只安装
+本机架构的原生包，所以 `package:mac*` 会先运行 `scripts/install-mac-native-packages.mjs` 补齐另一架构。
+
 `native:build:mac` 必须在同一轮随机密钥下分别构建 arm64/x64，再用 `lipo` 合并原生模块。验证至少包括：
 
-- `Coolto.app/Contents/MacOS/Coolto` 同时含 `arm64` 和 `x86_64`；
-- `Contents/Resources/native/coolto-core.node` 同时含两种架构；
-- `verify:release:mac` 通过；
+- 两个应用的 `Contents/MacOS/Coolto` 分别是 `x86_64` 和 `arm64`；
+- 两个应用的 `Contents/Resources/native/coolto-core.node` 都同时含两种架构；
+- `verify:release:mac` 对两个应用都通过；
 - `codesign --verify --deep --strict` 通过；
-- DMG/ZIP 和更新元数据被上传为同一轮 artifact。
+- zip、dmg 和 `latest-mac.yml` 来自同一轮构建。
 
-当前 macOS 使用 ad-hoc 签名，未 notarize。在 Actions 真正运行通过以前，不得把 macOS Universal 标记为
-实测完成。
+当前 macOS 使用 ad-hoc 签名，未 notarize。
+
+### 4.4 打包后的功能检查
+
+```bash
+npm run verify:packaged -- dist-electron/win-unpacked
+npm run verify:packaged -- dist-electron/mac-arm64/Coolto.app
+```
+
+脚本用临时数据目录启动真实的打包应用，只通过页面操作（Fuses 关闭了 Node 调试口）：跳过引导、保存 AI 接口、
+聊天、导入 PDF 和 DOCX、图片 OCR、生成一页简历并确认内置字体已加载、检查更新的提示、退出、确认数据目录里没有
+可读的个人信息、重启后数据仍在，最后确认应用除了
+那次“检查更新”的 `github.com` 以外，没有访问本机以外的地址（网络在检查期间被切断）。模型是脚本里的本机模拟服务，不需要密钥。
+失败时退出码非 0，并输出页面文字、应用日志和截图目录。它不覆盖原生对话框（导出 PDF、选择文件）和签名。
+
+### 4.5 本地试用包（不需要 Rust）
+
+`npm run package:win:local` / `npm run package:mac:local` 用普通 `desktop:build` 生成未压缩成安装器的应用，
+放在 `dist-electron/local`。它没有加密主进程、没有原生模块，启动日志会写明 `unprotected package`，不能检查更新，
+数据放在独立的 “Coolto Local” 目录，也不会接管 `coolto://` 链接。它不是发行包，`verify-release-hardening.mjs`
+会拒绝它。检查功能时加 `--unprotected`。
 
 ## 5. 自动门禁必须保留
 
 发布审计至少应持续拒绝以下情况：
 
 - ASAR 内存在产品 `.ts`、`.tsx`、`.vue`、source map 或 `.cjsc`；
-- `out/main` 除 `index.cjs` loader 和 `index.bin` 密文外还有其他代码块；
+- `out/main` 除 `index.cjs` loader、`index.bin` 密文和 `material-ocr-worker.cjs` 外还有其他代码块。OCR 在独立的
+  utility process 里运行，必须有自己的入口文件；它不含 Agent 逻辑，上限 64 KB，并随整个 ASAR 检查受保护提示词；
 - 密文缺少 `CLTOENC1` header、尺寸异常或可直接检出受保护提示词；
 - loader 超出合理上限，暗示主逻辑重新进入明文 loader；
 - Rust 模块缺失、过小、缺少 `runProtectedMain` 或暴露明文解密接口；
@@ -164,8 +193,7 @@ bytecode 作为通用发行壳，也不得把“在构建机可运行”当作�
 - Windows 当前 `NotSigned`，SmartScreen/“未知发布者”提示仍可能出现；加密壳不能替代 Authenticode。
 - macOS 当前仅 ad-hoc 签名，Gatekeeper 提示仍可能出现；正式外部分发应使用 Developer ID 并 notarize。
 - 免费自签名证书不能建立公有系统信任，不能承诺不提示。
-- `electron-builder.yml` 的更新源目前仍是 `http://127.0.0.1:8099`。在用户提供准确 HTTPS 发布地址并重打包
-  以前，不得宣称自动更新已可用于公网发行。
+- 更新源是本仓库的 GitHub Releases（见第 10 节）。Release 里没有安装包时，应用会说明并提供发布页入口。
 - 安装包只应从受控网站/GitHub Release 提供，并同时公布版本、平台、架构、文件大小和 SHA-256。
 
 签名和更新地址变更都属于发布配置决策。后续 Agent 必须先向用户确认确切证书方案和 HTTPS 地址，不能猜测。
@@ -196,55 +224,56 @@ bytecode 作为通用发行壳，也不得把“在构建机可运行”当作�
 2. `npm run check`、Rust tests、release audit、安装/Bundle 验收的真实结果。
 3. 产物绝对路径、版本、架构、大小和 SHA-256。
 4. Authenticode/codesign/notarization 的真实状态。
-5. 是否仍使用 localhost 更新源。
+5. GitHub Release 草稿里有哪些文件，是否已由维护者发布。
 6. 哪些代码被加密、哪些仅压缩，以及动态逆向仍存在的边界。
 7. 是否 commit、是否 push；没有用户明确授权时不得执行。
 8. 把真实结果、失败与遗留项写回正式 Roadmap，不能因局部测试通过提前标记完成。
 
 ## 10. 自动更新与发布源（2026-08-15 起）
 
-### 10.1 发布源架构
+### 10.1 发布源
 
-- 服务器：`<release-server>`（Ubuntu 24.04 + Docker + Caddy），域名 `*.coolto.com.cn`。
-- 发布目录：`/srv/coolto-releases/`（root:root 0644），经 Caddy 路由
-  `home.coolto.com.cn/downloads/` 静态托管（见 `cv-agent-app-be/Caddyfile` 与
-  `compose.prod.yaml` 的 caddy volumes）。
-- 更新 feed（electron-updater generic provider）：
-  - Windows：`https://home.coolto.com.cn/downloads/latest.yml`
-  - macOS：`https://home.coolto.com.cn/downloads/latest-mac.yml`
-- 客户端 feed URL：`src/desktop/main/ipc.ts` —— 生产默认
-  `https://home.coolto.com.cn/downloads/`，开发（unpackaged）默认
-  `http://127.0.0.1:8099`（本地模拟），可被 `COOLTO_UPDATE_FEED_URL` 覆盖。
-- 官网下载页：`/srv/coolto-releases/index.html`（由
-  `cv-agent-app/scripts/generate-download-page.mjs` 生成，从
-  `latest.yml`/`latest-mac.yml` 自动读取版本与产物名）。
+更新来自 `JsChen766/coolto-desktop` 的 GitHub Releases（`electron-builder.yml` 的 `publish`，打包时写入
+`app-update.yml`）。发布页链接在 `src/desktop/renderer/src/updates/release-page.ts`，fork 时两处一起改。
 
-### 10.2 客户端更新链路（0.1.3+）
+每个 Release 必须包含安装包、`latest.yml` / `latest-mac.yml` 和 blockmap。没有 `latest*.yml` 的 Release 会被当作
+“没有适合本机系统的安装包”。草稿和 pre-release 不会被应用找到。
 
-- Windows：electron-updater 原生 NSIS 链路。`autoDownload=true`，
-  `update-available` 后由 electron-updater 下载 `.exe`（校验 latest.yml 的
-  sha512），`update-downloaded` 事件进入 `downloaded` 阶段，用户点击安装时
-  调用 `quitAndInstall()`（静默运行安装器并重启）。平台分支在
-  `src/desktop/main/update/electron-update-service.ts`（`nativeWindowsFlow`）。
-- macOS：保留自研 zip 链路（下载 zip → ditto 解压 → bash 替换 .app → 重启）。
-- 状态机阶段：`idle → checking → available → downloading → downloaded →
-  installing / error`，经 IPC `updates:event` 推送到渲染端。
+`COOLTO_UPDATE_FEED_URL` 可改用别的更新源；打包后的应用只接受本机地址（`127.0.0.1` / `localhost`）。
 
-### 10.3 CI 全景（2026-08-15 起）
+0.1.26 及更早的已安装版本仍读取旧地址 `https://home.coolto.com.cn/downloads/`。本仓库的 workflow 不再更新该服务器，
+这些用户需要手动安装一次新版本，或由服务器维护者在旧地址放一次新版本。
 
-`cv_agent_frontend` 仓库三个发布 workflow（均在 main 分支）：
+### 10.2 客户端更新链路
 
-| Workflow | 触发 | 产物/动作 |
-|---|---|---|
-| `Build Windows Release` | dispatch / `win-v*` tag | NSIS exe + latest.yml + blockmap → 服务器；重新生成下载页 |
-| `Build macOS Release` | dispatch / `mac-v*` tag | x64/arm64 zip + latest-mac.yml → 服务器；重新生成下载页 |
-| `Deploy Homepage` | dispatch | 从服务器 feed 读最新版本 → `VITE_RELEASE_VERSION` 注入 → 构建官网 → 备份 + 替换 website-dist |
-| `Admin CI and production deploy`（cv-agent 仓库） | push `admin` 分支 | make check + race tests → 服务器 `cv-agent-admin-deploy`（迁移 → 构建 → 重建 → 健康检查）。受 `ADMIN_DEPLOY_ENABLED` 变量控制 |
+应用启动时不联网检查，也不会自己下载或在退出时安装。账户菜单里依次点击三次：
 
-Secrets：`RELEASE_SERVER_SSH_KEY`（ed25519，公钥在服务器 authorized_keys，标签
-`coolto-mac-ci`）、`RELEASE_SERVER_HOST`、`RELEASE_SERVER_USER`。
+1. “检查更新”：访问 GitHub，得到“已是最新版本”、新版本号、没有适合本机的安装包、无法连接，或这个构建不能自动更新；
+2. “下载 v…”：Windows 由 electron-updater 下载 `.exe`，macOS 由自有链路下载 zip；都必须通过 SHA-512；
+3. “退出并安装 v…”：有未保存的草稿时先询问。Windows 运行安装器并重启；macOS 解压、替换 `.app` 并重启，失败时恢复旧版。
 
-### 10.4 分支保护（2026-08-15 起）
+状态机：`idle → checking → available → downloading → downloaded → installing / error`，`error` 带 `problem`
+说明原因。代码在 `src/desktop/main/update/`。
+
+本地模拟：`node scripts/update-feed-server.mjs <目录> 8099`，然后带
+`COOLTO_UPDATE_FEED_URL=http://127.0.0.1:8099` 启动应用；`scripts/update-smoke.mjs` 可按步骤驱动。该服务器也按
+GitHub 的地址格式应答，说明在文件头部。
+
+### 10.3 发布流程（GitHub Actions）
+
+1. 提升 `package.json` 和 `package-lock.json` 的版本号，合入 `main`。
+2. Actions → `Build Windows Release` → Run workflow；再从同一提交运行 `Build macOS Release`。
+3. 两个 workflow 各自打包、验证、使用打包后的应用，然后把安装包、`latest*.yml` 和 blockmap 上传到草稿
+   `v<版本号>`。只用内置 `GITHUB_TOKEN`，不需要其他 secret。
+4. 维护者在 Releases 页面检查草稿：两个系统的文件齐全、说明正确，然后手动发布。发布后应用才能找到新版本。
+
+版本号已经发布过，或草稿属于另一个提交时，上传会失败并说明原因。已发布的版本不要替换文件，应提升版本号。
+
+`Deploy Homepage` 与桌面端发布无关：它构建 `HomePage-Web` 分支的官网并部署到旧服务器，只有配置了
+`RELEASE_SERVER_*` 才运行。它默认从服务器的 `latest.yml` 读版本号，而该文件不再更新；运行时请填写
+`release-version`，并确认官网的下载链接指向存在的文件。
+
+### 10.4 分支保护（2026-08-15 起，旧私有仓库）
 
 以下分支全部启用 GitHub branch protection：**禁止直接推送（含管理员），
 代码必须通过 Pull Request 合入**（approvals 数 0，即只要求 MR 形式；如需
@@ -257,45 +286,6 @@ Secrets：`RELEASE_SERVER_SSH_KEY`（ed25519，公钥在服务器 authorized_key
 
 注意：分支保护生效后，**CI 的 workflow 文件本身也走 MR 合入**；服务器端
 部署脚本（/usr/local/bin/cv-agent-deploy 等）由 CI 调用，不在此列。
-
-官网下载链接版本号由 `Deploy Homepage` 自动从服务器 `latest.yml` 读取注入
-（`homepage-web/src/lib/region.ts` 的 `RELEASE_VERSION` 读
-`import.meta.env.VITE_RELEASE_VERSION`，本地构建 fallback 0.1.4）；
-`scripts/generate-download-page.mjs` 生成 `/downloads/` 下载页，win/mac 两个
-发布 workflow 上传后都会重新生成。
-
-### 10.4 Windows 发布流程（GitHub Actions，与 macOS 一致）
-
-- Workflow：`cv_agent_frontend` 仓库 `.github/workflows/win-release.yml`（main 分支）。
-- 手动触发：GitHub → Actions → Build Windows Release → Run workflow → 选 `app` 分支。
-- 流程：windows-latest → npm ci → native:build:win（MSVC）→
-  desktop:build:protected → electron-builder --win nsis --x64 → verify release →
-  verify installer（真实安装 + bootstrap + 卸载，脚本自包含，CI 可跑）→
-  scp latest.yml + exe + blockmap → 从服务器拉 latest-mac.yml 重新生成下载页 →
-  上传 index.html。
-- 本地等效流程（无 CI 时）：
-  `npm run package:win` → `node scripts/generate-download-page.mjs` → 上传
-  latest.yml + exe + blockmap + index.html → /srv/coolto-releases/。
-
-### 10.4 macOS 发布流程（GitHub Actions）
-
-- Workflow：`cv_agent_frontend` 仓库 `.github/workflows/mac-release.yml`（main 分支）。
-- 手动触发：GitHub → Actions → Build macOS Release → Run workflow → 选 `app` 分支。
-- 流程：macos-14 (arm64) → npm ci → 强制安装 x64 可选原生包
-  （@napi-rs/canvas-darwin-x64、@napi-rs/keyring-darwin-x64，--force 跳过
-  EBADPLATFORM）→ native:build:mac（universal）→ desktop:build:protected →
-  electron-builder --mac zip --x64 --arm64（双架构独立 zip；universal 合并
-  无法处理 canvas/keyring 这类第三方双架构 napi 包，故不用 universal）→
-  对每个 .app 跑 verify → scp 两个 zip + latest-mac.yml → sudo install 到
-  /srv/coolto-releases/。
-- 产物：`Coolto-<v>-mac.zip`（x64，文件名无 arch 标记，electron-updater 默认
-  按 x64 匹配）+ `Coolto-<v>-arm64-mac.zip`；latest-mac.yml 含两个 files 条目。
-- Secrets（仓库级）：`RELEASE_SERVER_SSH_KEY`（专用 ed25519 私钥，公钥在服务器
-  `~/.ssh/authorized_keys`，标签 `coolto-mac-ci`）、`RELEASE_SERVER_HOST`、
-  `RELEASE_SERVER_USER`。
-- 限制：macOS 构建必须在 macOS 主机上（`build-native-core.mjs` 强制校验
-  darwin/arm64），Windows 构建只能在 Windows 主机上。CI 产物未签名
-  （`identity: "-"`）。
 
 ### 10.5 已验证基线（2026-08-15）
 

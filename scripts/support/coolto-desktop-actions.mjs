@@ -10,7 +10,6 @@ const SNAPSHOT_JS = `(() => {
   let surface = "unknown";
   if (document.querySelector(".boot-screen")) surface = "boot";
   else if (document.querySelector(".privacy-card")) surface = "privacy";
-  else if (document.querySelector(".login-screen")) surface = "login";
   else if (document.querySelector('[data-testid="chat-composer"]')) surface = "app";
   const testids = [...document.querySelectorAll("[data-testid]")]
     .filter(visible)

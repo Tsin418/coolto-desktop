@@ -169,3 +169,5 @@
 .experience-form-error-summary strong {
   font-size: 12px;
 }
+
+.experience-editor-actions button { flex: 0 0 auto; white-space: nowrap; }

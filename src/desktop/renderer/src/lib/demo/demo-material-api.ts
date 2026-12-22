@@ -7,6 +7,7 @@ const unsupported = async (): Promise<never> => {
 export function createDemoMaterialApi(): MaterialApi {
   return {
     select: unsupported,
+    selectFile: unsupported,
     list: async () => [],
     get: async () => undefined,
     import: unsupported,

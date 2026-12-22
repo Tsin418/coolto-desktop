@@ -2,6 +2,7 @@
 import { Radar, ScrollText, X } from "@lucide/vue";
 import type { DesktopApi, MailConnectionView } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
+import MailSourceFields from "./MailSourceFields.vue";
 import LoopDelegationReview from "./LoopDelegationReview.vue";
 import {
   loopExpiry30And90Options,
@@ -24,9 +25,6 @@ const pollIntervalOptions = loopPollIntervalOptions();
 const riskExpiryOptions = loopExpiry7And30Options();
 function dismiss(): void { if (!state.busy.value) emit("close"); }
 const focus = useLoopDialogFocus(dismiss);
-function provider(value: MailConnectionView): string {
-  return value.provider === "gmail" ? "Gmail" : "Outlook";
-}
 </script>
 
 <template>
@@ -38,7 +36,7 @@ function provider(value: MailConnectionView): string {
         <Radar v-else :size="17" aria-hidden="true" /></span><div>
           <h2 :id="`${kind}-loop-title`">{{ $t(kind === 'strategy' ? '策略复盘' : '风险与截止监控') }}</h2>
           <p>{{ $t(kind === 'strategy' ? '只基于投递数据提出建议，不自动改写资产。' : '保留邮件原文证据，提醒写入前逐条确认。') }}</p>
-        </div></div><button class="icon-button" type="button" :aria-label="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button></header>
+        </div></div><button class="icon-button" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button></header>
       <form v-if="state.stage.value === 'configure'" class="loop-form" @submit.prevent="state.review">
         <label><span>{{ $t('任务目标') }}</span><input v-model="state.form.goal" data-loop-initial-focus required /></label>
         <template v-if="kind === 'strategy'">
@@ -51,14 +49,11 @@ function provider(value: MailConnectionView): string {
             :options="strategyExpiryOptions"
             @update:model-value="state.form.expiryDays = Number($event)"
           /></label></div>
-          <p class="loop-rule">{{ $t('至少 5 条投递记录才生成建议；相关性不会表述为因果，所有调整仅为 Proposal。') }}</p>
+          <p class="loop-rule">{{ $t('至少有 5 条投递记录才会给出建议；建议由你确认后才会生效。') }}</p>
         </template>
         <template v-else>
-          <fieldset><legend>{{ $t('邮件来源') }}</legend>
-            <label class="loop-check-row"><input v-model="state.form.browserWebmail" type="checkbox" /><span><strong>Browser Webmail</strong><small>{{ $t('读取已授权域名中的收件箱') }}</small></span></label>
-            <label v-for="item in connections" :key="item.id" class="loop-check-row"><input type="checkbox" :checked="state.form.mailConnectionIds.includes(item.id)" @change="state.toggleConnection(item.id, ($event.target as HTMLInputElement).checked)" /><span><strong>{{ provider(item) }}</strong><small>{{ item.accountEmail }}</small></span></label>
-          </fieldset>
-          <label v-if="state.form.browserWebmail"><span>{{ $t('Webmail 域名') }}</span><input v-model="state.form.allowedDomains" :placeholder="$t('例如 mail.example.com')" required /></label>
+          <MailSourceFields v-model:browser-webmail="state.form.browserWebmail" v-model:webmail="state.form.webmail"
+            v-model:mail-connection-ids="state.form.mailConnectionIds" :connections="connections" />
           <div class="loop-two-column"><label><span>{{ $t('检查间隔') }}</span><DialogSelect
             :model-value="String(state.form.pollIntervalMinutes)"
             :options="pollIntervalOptions"

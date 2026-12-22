@@ -1,5 +1,6 @@
 import type { ResumeCompileResult } from "../compiler-types.js";
 import type { ResumeStructure } from "../types.js";
+import type { ResumeShortfallCode } from "../workspace/below-standard-delivery.js";
 
 export type ResumePdfExportSourceInput =
   | {
@@ -21,6 +22,8 @@ export interface RevisionDeliveryManifest {
   readonly sourceFingerprint: string;
   readonly structureHash: string;
   readonly compileHash: string;
+  /** Present only on a below-standard revision: what the user has to confirm. */
+  readonly shortfalls?: readonly ResumeShortfallCode[];
 }
 
 export interface ResolvedResumePdfSource {
@@ -53,7 +56,13 @@ export interface ResumePdfCompilation {
 
 export interface ResumePdfCompiler {
   compile(structure: ResumeStructure): Promise<ResumeCompileResult>;
-  compileForPdf(structure: ResumeStructure): Promise<ResumePdfCompilation>;
+  /** Prints only a qualified page, unless the caller checks the measurement itself. */
+  compileForPdf(
+    structure: ResumeStructure,
+    fixtureId?: string,
+    captureScreenshot?: boolean,
+    allowUnqualified?: boolean,
+  ): Promise<ResumePdfCompilation>;
 }
 
 export type ResumePdfExportResult =

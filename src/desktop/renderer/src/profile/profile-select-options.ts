@@ -11,6 +11,7 @@ import {
   isProfileResumeStyle,
 } from "../../../../profile/profile-defaults";
 import type { ProfileFormDraft } from "./profile-form";
+import { careerStageText, languageText, resumeStyleText } from "./profile-text";
 
 export function useProfileSelectOptions(
   draft: Ref<ProfileFormDraft | null | undefined>,
@@ -26,7 +27,7 @@ export function useProfileSelectOptions(
     if (value.careerStage && !isProfileCareerStage(value.careerStage)) {
       options.push({ value: value.careerStage, label: translate("未识别") });
     }
-    for (const stage of PROFILE_CAREER_STAGES) options.push({ value: stage, label: stage });
+    for (const stage of PROFILE_CAREER_STAGES) options.push({ value: stage, label: careerStageText(stage) });
     return options;
   });
 
@@ -37,7 +38,7 @@ export function useProfileSelectOptions(
     if (value.preferredLanguage && !isProfileLanguage(value.preferredLanguage)) {
       options.push({ value: value.preferredLanguage, label: translate("未识别") });
     }
-    for (const language of PROFILE_LANGUAGES) options.push({ value: language, label: language });
+    for (const language of PROFILE_LANGUAGES) options.push({ value: language, label: languageText(language) });
     return options;
   });
 
@@ -48,7 +49,7 @@ export function useProfileSelectOptions(
     if (value.resumeStyle && !isProfileResumeStyle(value.resumeStyle)) {
       options.push({ value: value.resumeStyle, label: translate("未识别") });
     }
-    for (const style of PROFILE_RESUME_STYLES) options.push({ value: style, label: style });
+    for (const style of PROFILE_RESUME_STYLES) options.push({ value: style, label: resumeStyleText(style) });
     return options;
   });
 

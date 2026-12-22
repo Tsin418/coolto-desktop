@@ -18,4 +18,6 @@ export interface AgentEvidenceStore {
   read(evidenceId: string): Promise<AgentEvidenceV1 | undefined>;
   clearExpired(now?: number): Promise<number>;
   clearAll(): Promise<void>;
+  /** Removes what was captured for one task the user deleted. */
+  clearTask?(taskId: string): Promise<void>;
 }

@@ -30,7 +30,7 @@ export function browserErrorUrl(input: {
   main { width: min(620px, 100%); display: grid; gap: 16px; }
   h1 { margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: -.025em; }
   p { margin: 0; color: ${dark ? "#b5b2aa" : "#4a4944"}; line-height: 1.6; }
-  code { display: block; overflow-wrap: anywhere; color: ${dark ? "#85827a" : "#7b7971"};
+  code { display: block; overflow-wrap: anywhere; color: ${dark ? "#a29f97" : "#5d5b54"};
     font: 12px/1.5 "SFMono-Regular", Consolas, monospace; }
   nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   a { min-height: 38px; display: inline-flex; align-items: center; padding: 0 14px;

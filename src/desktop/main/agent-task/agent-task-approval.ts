@@ -38,7 +38,7 @@ export function createAgentTaskApprovalDraft(
           value: readAppSchedule(proposal.input.connectorPolicy),
         }] : []),
         ...(["application_follow_up", "interview_briefing"].includes(String(kind))
-          ? [{ label: "投递范围", value: "当前已冻结的 Application" }] : []),
+          ? [{ label: "投递范围", value: "已选定的投递" }] : []),
         ...(kind === "application_strategy"
           ? [{ label: "分析范围", value: "这台电脑上的投递统计" }] : []),
         ...(typeof proposal.input.connectorPolicy?.autoStartAfter === "string"
@@ -59,7 +59,7 @@ function allowedActionLabels(actions: string[]): string {
     "browser.read": "读取授权网页", "browser.control": "控制授权网页",
     "browser.write": "填写授权网页", "browser.submit": "确认后提交表单",
     "browser.download": "下载文件", "browser.review": "审核填写字段",
-    "task.lifecycle": "暂停、等待或完成任务",
+    "task.lifecycle": "暂停或结束任务",
     "jobs.search": "搜索岗位", "jobs.evaluate": "评估岗位",
     "tracker.application.read": "读取投递候选",
     "tracker.application.create": "确认后创建投递记录",
@@ -82,7 +82,7 @@ function readMailConnections(
   policy: AgentTaskProposalView["input"]["connectorPolicy"],
 ): string {
   const values = policy?.mailConnectionIds;
-  const labels = policy?.browserWebmail === true ? ["浏览器 Webmail"] : [];
+  const labels = policy?.browserWebmail === true ? ["网页邮箱"] : [];
   if (Array.isArray(values)) {
     labels.push(...values.filter((value): value is string => typeof value === "string"));
   }

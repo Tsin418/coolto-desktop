@@ -10,24 +10,22 @@ import type {
   DesktopAgentEvent,
   DesktopApi,
 } from "../shared/types.js";
+import { dataPreloadApi } from "./data-api.js";
 import { onboardingPreloadApi } from "./onboarding-api.js";
 import { agentTasksPreloadApi } from "./agent-tasks-api.js";
+import { calendarPreloadApi } from "./calendar-api.js";
 import { childApi, subscribeIpc } from "./ipc-helpers.js";
 import { conversationPreloadApi } from "./conversation-api.js";
 import { preferencePreloadApi } from "./preference-api.js";
 import { materialPreloadApi } from "./material-api.js";
+import { jobAssetsPreloadApi } from "./job-assets-api.js";
 import { aiProviderPreloadApi } from "./ai-provider-api.js";
 
 const api: DesktopApi = {
   platform: process.platform,
   auth: {
     getCurrentUser: () => ipcRenderer.invoke("auth:current"),
-    getCredits: () => ipcRenderer.invoke("auth:credits"),
-    requestEmailCode: (email) => ipcRenderer.invoke("auth:email-code:request", email),
-    verifyEmailCode: (email, challengeId, code) =>
-      ipcRenderer.invoke("auth:email-code:verify", email, challengeId, code),
     logout: () => ipcRenderer.invoke("auth:logout"),
-    syncNow: () => ipcRenderer.invoke("auth:sync-now"),
     onSyncCompleted: (listener) => subscribeIpc("sync:completed", listener),
   },
   aiProvider: aiProviderPreloadApi,
@@ -43,13 +41,6 @@ const api: DesktopApi = {
     onStateChange: (listener) => subscribeIpc("privacy:event", listener),
     onDeletionStateChange: (listener) =>
       subscribeIpc("privacy:deletion:event", listener),
-  },
-  checkout: {
-    plans: () => ipcRenderer.invoke("checkout:plans"),
-    create: (planType: string) =>
-      ipcRenderer.invoke("checkout:create", planType),
-    verify: (checkoutId: string) =>
-      ipcRenderer.invoke("checkout:verify", checkoutId),
   },
   shell: {
     openExternal: (url: string) =>
@@ -69,6 +60,8 @@ const api: DesktopApi = {
     },
     remove: (input: AttachmentRemoveInput) =>
       ipcRenderer.invoke("attachments:remove", input),
+    restore: (input: AttachmentRemoveInput) =>
+      ipcRenderer.invoke("attachments:restore", input),
   },
   resumeDrafts: {
     list: () => ipcRenderer.invoke("resume-drafts:list"),
@@ -87,7 +80,8 @@ const api: DesktopApi = {
   },
   updates: {
     getState: () => ipcRenderer.invoke("updates:state"),
-    check: (trigger) => ipcRenderer.invoke("updates:check", trigger),
+    check: () => ipcRenderer.invoke("updates:check"),
+    download: () => ipcRenderer.invoke("updates:download"),
     install: () => ipcRenderer.invoke("updates:install"),
     onStateChange: (listener) =>
       subscribeIpc("updates:event", listener),
@@ -95,13 +89,7 @@ const api: DesktopApi = {
   library: {
     list: () => ipcRenderer.invoke("library:list"),
     preview: (resumeId) => ipcRenderer.invoke("library:preview", resumeId),
-    rename: (input) => ipcRenderer.invoke("library:rename", input),
     archive: (input) => ipcRenderer.invoke("library:archive", input),
-    deleteDraft: (input) => ipcRenderer.invoke("library:delete-draft", input),
-    getCheckpoints: (artifactId) =>
-      ipcRenderer.invoke("library:get-checkpoints", artifactId),
-    restoreCheckpoint: (input) =>
-      ipcRenderer.invoke("library:restore-checkpoint", input),
   },
   deliveryResumeFiles: {
     list: () => ipcRenderer.invoke("delivery-resume-files:list"),
@@ -110,9 +98,7 @@ const api: DesktopApi = {
     select: (input) => ipcRenderer.invoke("delivery-resume-files:select", input),
     delete: (input) => ipcRenderer.invoke("delivery-resume-files:delete", input),
   },
-  jobAssets: {
-    get: () => ipcRenderer.invoke("job-assets:get"),
-  },
+  jobAssets: jobAssetsPreloadApi,
   experiences: {
     search: (options) => ipcRenderer.invoke("experiences:search", options),
     get: (experienceId) => ipcRenderer.invoke("experiences:get", experienceId),
@@ -192,14 +178,12 @@ const api: DesktopApi = {
     connect: (provider) => ipcRenderer.invoke("mail-connections:connect", provider),
     disconnect: (connectionId) =>
       ipcRenderer.invoke("mail-connections:disconnect", connectionId),
+    cancelConnect: () => ipcRenderer.invoke("mail-connections:cancel-connect"),
+    saveClient: (provider, input) => ipcRenderer.invoke("mail-connections:save-client", provider, input),
+    removeClient: (provider) => ipcRenderer.invoke("mail-connections:remove-client", provider),
+    readMailFile: (bytes) => ipcRenderer.invoke("mail-connections:read-mail-file", bytes),
   },
-  calendar: {
-    status: () => ipcRenderer.invoke("calendar:status"),
-    requestAccess: (level) => ipcRenderer.invoke("calendar:request-access", level),
-    syncInterview: (input) => ipcRenderer.invoke("calendar:sync-interview", input),
-    openSystemSettings: () => ipcRenderer.invoke("calendar:open-system-settings"),
-    onOpenInterview: (listener) => subscribeIpc("calendar:open-interview", listener),
-  },
+  calendar: calendarPreloadApi,
   onboarding: onboardingPreloadApi,
   agentTasks: agentTasksPreloadApi,
   window: {
@@ -212,13 +196,15 @@ const api: DesktopApi = {
       ipcRenderer.invoke("window:save-before-close-complete", success),
     onSaveBeforeClose: (listener) =>
       subscribeIpc("window:save-before-close", listener),
+    onQuitBlocked: (listener) => subscribeIpc("window:quit-blocked", listener),
+    quit: () => ipcRenderer.invoke("window:quit"),
     desktopPrefs: () => ipcRenderer.invoke("window:desktop-prefs"),
     setAlwaysOnTop: (value) => ipcRenderer.invoke("window:set-always-on-top", value),
+    setCloseToTray: (value) => ipcRenderer.invoke("window:set-close-to-tray", value),
     assetUsage: () => ipcRenderer.invoke("window:asset-usage"),
+    setLanguage: (language) => ipcRenderer.invoke("window:set-language", language),
   },
-  data: {
-    clearLocal: () => ipcRenderer.invoke("data:clear-local"),
-  },
+  data: dataPreloadApi,
   browser: {
     open: (input?: BrowserOpenInput) =>
       ipcRenderer.invoke("browser:open", input),

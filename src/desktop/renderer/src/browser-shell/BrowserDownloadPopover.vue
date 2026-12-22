@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  CheckCircle2, CircleX, LoaderCircle, TriangleAlert, X,
+  CheckCircle2, CircleX, FolderOpen, LoaderCircle, TriangleAlert, X,
 } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef } from "vue";
 
@@ -87,12 +87,19 @@ function formatBytes(bytes: number): string {
             :value="progress(download) ?? undefined" max="100"
             :aria-label="$tf('{filename} 下载进度', { filename: download.filename })" />
         </div>
-        <button v-if="download.status !== 'progressing'" class="icon-button dismiss"
-          type="button" :aria-label="$tf('移除下载记录：{filename}', {
-            filename: download.filename,
-          })" :title="$t('移除下载记录')" @click="api.dismiss(download.id)">
-          <X :size="14" :stroke-width="1.9" aria-hidden="true" />
-        </button>
+        <div class="download-actions">
+          <button v-if="download.status === 'completed'" class="icon-button" type="button"
+            :aria-label="$tf('在文件夹中显示：{filename}', { filename: download.filename })"
+            :title="$t('在文件夹中显示')" @click="api.reveal(download.id)">
+            <FolderOpen :size="14" :stroke-width="1.9" aria-hidden="true" />
+          </button>
+          <button v-if="download.status !== 'progressing'" class="icon-button"
+            type="button" :aria-label="$tf('移除下载记录：{filename}', {
+              filename: download.filename,
+            })" :title="$t('移除下载记录')" @click="api.dismiss(download.id)">
+            <X :size="14" :stroke-width="1.9" aria-hidden="true" />
+          </button>
+        </div>
       </li>
     </ol>
   </section>
@@ -119,7 +126,7 @@ function formatBytes(bytes: number): string {
 .icon-button:focus-visible { outline: 2px solid var(--selection-bg); outline-offset: 1px; }
 .download-list { max-height: calc(100vh - 62px); margin: 0; padding: 4px; overflow: auto;
   list-style: none; }
-.download-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 28px;
+.download-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto;
   gap: 9px; align-items: start; padding: 10px 8px; border-radius: 8px; }
 .download-row:hover { background: var(--surface); }
 .status-icon { margin-top: 2px; color: var(--muted); }
@@ -134,7 +141,7 @@ function formatBytes(bytes: number): string {
 .download-state { display: flex; justify-content: space-between; gap: 8px;
   color: var(--text-soft); font-size: 11.5px; }
 progress { width: 100%; height: 3px; border: 0; accent-color: var(--browser-accent); }
-.dismiss { margin-top: -3px; }
+.download-actions { display: flex; margin-top: -3px; }
 @media (prefers-reduced-motion: no-preference) {
   .download-popover { animation: download-enter var(--motion-standard) var(--ease-out-quart)
     both; }

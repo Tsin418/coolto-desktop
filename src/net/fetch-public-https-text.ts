@@ -5,7 +5,7 @@ import { decodeHtmlBytes } from "./html-charset.js";
 import { firstTitleInnerHtml } from "./html-tag-scan.js";
 import { htmlToVisibleText } from "./html-visible-text.js";
 import { pinnedHttpsFetch } from "./pinned-https-fetch.js";
-import { assertPublicHttpsUrl } from "./public-https-policy.js";
+import { assertPublicHttpsUrl, isPublicDomainName } from "./public-https-policy.js";
 import { isFakeIpAnswer, isPrivateOrLocalIp } from "./public-ip-ranges.js";
 
 export const PUBLIC_HTTPS_MAX_BYTES = 200_000;
@@ -23,26 +23,30 @@ export interface PublicHttpsFetch {
 
 export async function fetchPublicHttpsText(
   raw: string,
-  deps?: { lookup?: PublicHttpsLookup; fetch?: PublicHttpsFetch },
+  deps?: { lookup?: PublicHttpsLookup; fetch?: PublicHttpsFetch; signal?: AbortSignal | undefined },
 ): Promise<{ url: string; title: string; text: string }> {
   const lookup = deps?.lookup ?? defaultLookup;
   const fetchImpl = deps?.fetch ?? pinnedHttpsFetch;
+  const stop = deps?.signal;
   let current = assertPublicHttpsUrl(raw);
   for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
+    stop?.throwIfAborted();
     const addresses = await resolvePublicAddresses(current.hostname, lookup);
+    stop?.throwIfAborted();
+    const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const response = await fetchImpl(current.toString(), {
       method: "GET",
       redirect: "manual",
       credentials: "omit",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: stop ? AbortSignal.any([stop, timeout]) : timeout,
       headers: {
         Accept: "text/html, text/plain, application/xhtml+xml",
         "User-Agent": "Coolto-Desktop/1.0",
       },
-    }, addresses);
+    }, addresses).catch((error: unknown) => { throw connectionError(error, stop); });
     if (response.status >= 300 && response.status < 400) {
       const next = response.headers.get("location");
-      if (!next || hop === MAX_HOPS) throw new Error("岗位链接重定向无效");
+      if (!next || hop === MAX_HOPS) throw new Error("链接重定向无效");
       current = assertPublicHttpsUrl(new URL(next, current).toString());
       continue;
     }
@@ -52,22 +56,37 @@ export async function fetchPublicHttpsText(
       throw new Error(refusal);
     }
     const type = response.headers.get("content-type");
-    const body = decodeHtmlBytes(await readLimited(response), type);
+    const bytes = await readLimited(response).catch((error: unknown) => {
+      throw error instanceof PageTooLargeError ? error : connectionError(error, stop);
+    });
+    const body = decodeHtmlBytes(bytes, type);
     const text = htmlToVisibleText(body);
-    if (text.length < 10) throw new Error("岗位页面没有足够的可读正文");
+    if (text.length < 10) throw new Error("网页没有足够的可读正文，可能需要登录或在浏览器中加载。请在内置浏览器打开，或直接粘贴正文");
     return { url: current.toString(), title: titleOf(body, current), text };
   }
-  throw new Error("岗位链接重定向过多");
+  throw new Error("链接重定向过多");
+}
+
+class PageTooLargeError extends Error {
+  public constructor() { super("网页过大，无法抓取"); }
+}
+
+/** What to say when the connection fails; stopping is not a failure and keeps its own error. */
+function connectionError(error: unknown, stop: AbortSignal | undefined): unknown {
+  if (stop?.aborted) return stop.reason;
+  return new Error(error instanceof Error && error.name === "TimeoutError"
+    ? "网页太久没有响应，请稍后再试，或直接粘贴正文"
+    : "无法连接到这个网站，请检查网络和链接，或直接粘贴正文", { cause: error });
 }
 
 function unreadableReason(response: Response): string | undefined {
-  if (!response.ok) return "无法读取该岗位链接";
+  if (!response.ok) return `网站没有返回这个页面（状态码 ${response.status}）`;
   const type = response.headers.get("content-type") ?? "text/html";
   if (!/text\/html|text\/plain|application\/xhtml\+xml/iu.test(type)) {
-    return "该链接不是可读的岗位页面";
+    return "该链接不是可读的网页";
   }
   const length = Number(response.headers.get("content-length"));
-  if (Number.isFinite(length) && length > PUBLIC_HTTPS_MAX_BYTES) return "岗位页面过大，无法抓取";
+  if (Number.isFinite(length) && length > PUBLIC_HTTPS_MAX_BYTES) return new PageTooLargeError().message;
   return undefined;
 }
 
@@ -84,13 +103,13 @@ async function resolvePublicAddresses(
   try {
     records = await lookup(host);
   } catch {
-    throw new Error("无法解析该岗位链接");
+    throw new Error("找不到这个网站，请检查链接和网络");
   }
-  if (records.some((row) => isFakeIpAnswer(row.address))) {
-    throw new Error(
-      "不能抓取内网或本机地址：当前代理软件（fake-IP 模式）把该网站解析到了保留地址，" +
-      "无法确认它是公网网站。请在内置浏览器打开该岗位页，或直接粘贴岗位正文",
-    );
+  // A proxy in fake-IP mode answers with a stand-in address and resolves the name itself, so the
+  // real address cannot be checked here. The connection still needs a certificate for this public
+  // name, which a device on the user's network does not have.
+  if (records.length && isPublicDomainName(host) && records.every((row) => isFakeIpAnswer(row.address))) {
+    return records.map((row) => row.address);
   }
   if (!records.length || records.some((row) => isPrivateOrLocalIp(row.address))) {
     throw new Error("不能抓取内网或本机地址");
@@ -112,7 +131,7 @@ async function readLimited(response: Response): Promise<Uint8Array> {
     total += value.byteLength;
     if (total > PUBLIC_HTTPS_MAX_BYTES) {
       void reader.cancel().catch(() => undefined);
-      throw new Error("岗位页面过大，无法抓取");
+      throw new PageTooLargeError();
     }
     chunks.push(value);
   }

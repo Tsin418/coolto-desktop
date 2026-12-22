@@ -10,6 +10,7 @@
     >
       <p id="resume-picker-title" class="resume-picker-title" tabindex="-1" data-loop-initial-focus>{{ $t('选择简历') }}</p>
       <div v-if="loading" class="resume-picker-loading">{{ $t('加载中…') }}</div>
+      <p v-else-if="entries.length === 0" class="resume-picker-loading">{{ $t('还没有简历。先生成一份，再回来引用。') }}</p>
       <ul v-else class="resume-picker-list" role="listbox">
         <li
           v-for="entry in entries"
@@ -21,7 +22,7 @@
           @keydown.enter="pick(entry)"
         >
           <span class="resume-picker-item-title">{{ entry.displayTitle }}</span>
-          <span class="resume-picker-item-meta">{{ statusLabel(entry) }}</span>
+          <span class="resume-picker-item-meta">{{ targetLabel(entry) }}{{ statusLabel(entry) }}{{ belowStandardReasons(entry.cloud) ? ` · ${$t('未达标')}` : '' }}</span>
         </li>
       </ul>
     </div>
@@ -34,6 +35,8 @@ import type { ResumeChatReference } from "@desktop/types";
 import type { ResumeLibraryEntry } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
 import { translate } from "../i18n/locale";
+import { jobOptionLabel } from "../job-assets/job-repository-labels";
+import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 
 const emit = defineEmits<{
@@ -48,11 +51,19 @@ const loading = ref(true);
 
 onMounted(async () => {
   try {
-    entries.value = await desktopApi.library.list();
+    entries.value = (await desktopApi.library.list())
+      .filter((entry) => entry.cloud?.status !== "archived");
   } finally {
     loading.value = false;
   }
 });
+
+/** Two resumes for the same role differ by the company they were made for. */
+function targetLabel({ target, displayTitle }: ResumeLibraryEntry): string {
+  if (!target) return "";
+  const label = target.title === displayTitle ? target.company : jobOptionLabel(target);
+  return label ? `${label} · ` : "";
+}
 
 function statusLabel(entry: ResumeLibraryEntry): string {
   const s = entry.syncStatus;

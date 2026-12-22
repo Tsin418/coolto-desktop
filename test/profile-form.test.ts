@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -70,6 +71,23 @@ test("Profile legacy arrays become stable compatibility targets per role and edi
   const changes = profileChanges(first, edited);
   assert.equal(changes.careerTargets?.[0]?.idKind, "opaque");
   assert.notEqual(changes.careerTargets?.[0]?.id, first.careerTargets[0]?.id);
+});
+
+test("a phone without a number is named; international formats are fine", () => {
+  const draft = { ...profileDraft(profile()), phone: "abc" };
+  assert.equal(profileFormErrors(draft).phone, "请填写有效的电话号码");
+  for (const phone of ["+49 (0)151 2345-6789 ext. 12", "+852 8765 4321", "010-12345678转8"]) {
+    assert.equal(profileFormErrors({ ...draft, phone }).phone, undefined, phone);
+  }
+});
+
+// The browser's own check refused "linkedin.com/in/alice" before the form could complete it.
+test("a link without https:// is completed, and the browser's own check does not get in the way", async () => {
+  const draft = { ...profileDraft(profile()), linkedinUrl: "linkedin.com/in/alice" };
+  assert.deepEqual(profileFormErrors(draft), {});
+  assert.equal(profileContactFields(draft).linkedinUrl, "https://linkedin.com/in/alice");
+  const dialog = await readFile("src/desktop/renderer/src/components/ProfileDialog.vue", "utf8");
+  assert.match(dialog, /<form [^>]*novalidate/u);
 });
 
 function profile() {

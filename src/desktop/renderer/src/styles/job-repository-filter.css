@@ -56,6 +56,10 @@
   padding: 4px;
 }
 
+.repository-filter-popover label + label {
+  margin-top: 10px;
+}
+
 .repository-filter-popover label {
   display: grid;
   gap: 6px;

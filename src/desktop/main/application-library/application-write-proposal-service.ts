@@ -1,112 +1,33 @@
 import type {
   ApplicationCreateInput,
   ApplicationRecord,
-  ApplicationReferenceOption,
   ApplicationTransitionInput,
   ApplicationUpdateInput,
   ApplicationWriteProposal,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
+import type { FrozenApplicationAssets } from "./application-assets.js";
 import type { ApplicationSyncStore } from "./application-sync-store.js";
 
 export type ApplicationProposalHandle = { id: string };
 type ApplicationStorage = Pick<LocalSyncStore, "getEntity">;
-type ApplicationAssetVersions = { jd: number; resume: number };
 
-export type ApplicationAssetSnapshots = {
-  jd: { id: string; title: string; localVersion: number };
-  resume: { id: string; title: string; localVersion: number; contentHash: string };
-};
+export const APPLICATION_CHANGED = "投递记录已变化，请重新检查后再确认";
+
+/** What every proposal about a stored application was prepared against. */
+interface ApplicationBaseline {
+  applicationId: string;
+  expectedVersion: number;
+  expectedLocalVersion: number;
+  assets: FrozenApplicationAssets;
+}
 
 export type StoredApplicationProposal =
-  | { view: ApplicationWriteProposal; create: ApplicationCreateInput; assetVersions: ApplicationAssetVersions }
-  | {
-      view: ApplicationWriteProposal;
-      applicationId: string;
-      expectedVersion: number;
-      expectedLocalVersion: number;
-      update: ApplicationUpdateInput;
-      assetVersions: ApplicationAssetVersions;
-    }
-  | {
-      view: ApplicationProposalHandle;
-      applicationId: string;
-      expectedVersion: number;
-      expectedLocalVersion: number;
-      transition: ApplicationTransitionInput;
-      assetSnapshots: ApplicationAssetSnapshots;
-    }
-  | {
-      view: ApplicationProposalHandle;
-      applicationId: string;
-      expectedVersion: number;
-      expectedLocalVersion: number;
-      delete: true;
-      assetSnapshots: ApplicationAssetSnapshots;
-    };
-
-export function applicationAsset(
-  storage: ApplicationStorage,
-  type: "job_description" | "resume",
-  id: string | null | undefined,
-): ApplicationReferenceOption & { entity: LocalEntity } {
-  if (!id) throw new Error(type === "resume" ? "请选择实际投递的 Resume" : "请选择投递 JD");
-  const entity = storage.getEntity(type, id);
-  const title = entity?.payload.title;
-  if (!entity || entity.operation === "delete" || typeof title !== "string" || !title.trim()) {
-    throw new Error(`引用资产 ${id} 不存在`);
-  }
-  return { id, title: title.trim(), entity };
-}
-
-export function applicationContentHash(entity: LocalEntity): string {
-  const value = entity.payload.contentHash;
-  if (typeof value !== "string" || !/^[0-9a-f]{64}$/u.test(value)) {
-    throw new Error("实际投递 Resume 缺少有效内容指纹");
-  }
-  return value;
-}
-
-export function captureApplicationAssetSnapshots(
-  storage: ApplicationStorage,
-  application: Pick<ApplicationRecord, "jdId" | "resumeId">,
-): ApplicationAssetSnapshots {
-  const jd = applicationAsset(storage, "job_description", application.jdId);
-  const resume = applicationAsset(storage, "resume", application.resumeId);
-  return {
-    jd: { id: jd.id, title: jd.title, localVersion: jd.entity.localVersion },
-    resume: {
-      id: resume.id,
-      title: resume.title,
-      localVersion: resume.entity.localVersion,
-      contentHash: applicationContentHash(resume.entity),
-    },
-  };
-}
-
-export function assertApplicationAssetSnapshots(
-  storage: ApplicationStorage,
-  application: Pick<ApplicationRecord, "jdId" | "resumeId">,
-  frozen: ApplicationAssetSnapshots,
-): void {
-  try {
-    const current = captureApplicationAssetSnapshots(storage, application);
-    if (
-      current.jd.id !== frozen.jd.id ||
-      current.jd.title !== frozen.jd.title ||
-      current.jd.localVersion !== frozen.jd.localVersion ||
-      current.resume.id !== frozen.resume.id ||
-      current.resume.title !== frozen.resume.title ||
-      current.resume.localVersion !== frozen.resume.localVersion ||
-      current.resume.contentHash !== frozen.resume.contentHash
-    ) {
-      throw new Error("投递 JD 或 Resume 已变化，请重新检查后再确认");
-    }
-  } catch {
-    throw new Error("投递 JD 或 Resume 已变化，请重新检查后再确认");
-  }
-}
+  | { view: ApplicationWriteProposal; create: ApplicationCreateInput; assets: FrozenApplicationAssets }
+  | ApplicationBaseline & { view: ApplicationWriteProposal; update: ApplicationUpdateInput }
+  | ApplicationBaseline & { view: ApplicationProposalHandle; transition: ApplicationTransitionInput }
+  | ApplicationBaseline & { view: ApplicationProposalHandle; delete: true };
 
 export function applicationVersion(
   storage: ApplicationStorage,
@@ -128,43 +49,10 @@ export function assertApplicationVersion(
     current.entityVersion !== expectedVersion ||
     current.localVersion !== expectedLocalVersion
   ) {
-    throw new Error("投递记录已变化，请重新检查后再确认");
+    throw new Error(APPLICATION_CHANGED);
   }
 }
 
-export function assertCreateProposalAssets(
-  storage: ApplicationStorage,
-  proposal: Extract<StoredApplicationProposal, { create: ApplicationCreateInput }>,
-): void {
-  const jd = applicationAsset(storage, "job_description", proposal.create.jdId);
-  const resume = applicationAsset(storage, "resume", proposal.create.resumeId);
-  if (
-    jd.entity.localVersion !== proposal.assetVersions.jd ||
-    resume.entity.localVersion !== proposal.assetVersions.resume ||
-    jd.title !== proposal.view.jd.title ||
-    resume.title !== proposal.view.resume.title ||
-    applicationContentHash(resume.entity) !== proposal.view.resumeContentHashSnapshot
-  ) {
-    throw new Error("投递 JD 或 Resume 已变化，请重新检查后再确认");
-  }
-}
-
-export function assertUpdateProposalAssets(
-  storage: ApplicationStorage,
-  proposal: Extract<StoredApplicationProposal, { update: ApplicationUpdateInput }>,
-): void {
-  const jd = applicationAsset(storage, "job_description", proposal.update.jdId);
-  const resume = applicationAsset(storage, "resume", proposal.update.resumeId);
-  if (
-    jd.entity.localVersion !== proposal.assetVersions.jd ||
-    resume.entity.localVersion !== proposal.assetVersions.resume ||
-    jd.title !== proposal.view.jd.title ||
-    resume.title !== proposal.view.resume.title ||
-    applicationContentHash(resume.entity) !== proposal.view.resumeContentHashSnapshot
-  ) {
-    throw new Error("投递 JD 或 Resume 已变化，请重新检查后再确认");
-  }
-}
 /** Finds one durable Application for a frozen submission intent. */
 export async function findExistingApplicationBySubmissionKey(
   applications: Pick<ApplicationSyncStore, "listApplications">,

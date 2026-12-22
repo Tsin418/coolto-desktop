@@ -100,6 +100,7 @@ test("approval continuation persists authoritative ready, needs, and stopped ter
         subscribe: () => () => undefined,
         replaceMessages: () => undefined,
         getMessages: () => [],
+        compaction: { bind: () => () => undefined },
       },
       workspaceStore: { latest: () => entry.workspace },
       artifactIdByCandidate: new Map([[entry.workspace.candidateId, ARTIFACT_ID]]),
@@ -138,6 +139,7 @@ test("approval continuation persists authoritative ready, needs, and stopped ter
 test("ready workspace reaches the production terminal wrapper as a visible ready state", async () => {
   const { ready } = await createReadySaveFixture();
   const terminal = createRunTerminalForContext({
+    agent: { getPendingApprovals: () => [], getMessages: () => [] },
     workspaceStore: { latest: () => ready },
     artifactIdByCandidate: new Map([[ready.candidateId, ARTIFACT_ID]]),
   } as never, false);
@@ -161,6 +163,7 @@ test("declined material requests persist as stopped terminals", async () => {
     },
   };
   const terminal = createRunTerminalForContext({
+    agent: { getPendingApprovals: () => [], getMessages: () => [] },
     workspaceStore: { latest: () => stopped },
     artifactIdByCandidate: new Map([[ready.candidateId, ARTIFACT_ID]]),
   } as never, false);

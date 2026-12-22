@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Plus, RefreshCw, Search } from "@lucide/vue";
+import { ArrowLeft, Mail, Plus, RefreshCw, Search } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 
 import type { TrackerNavigationContext } from "../tracker/tracker-navigation";
@@ -11,15 +11,19 @@ import ApplicationCreateDialog from "./ApplicationCreateDialog.vue";
 import ApplicationCorrectionDialog from "./ApplicationCorrectionDialog.vue";
 import ApplicationDeleteDialog from "./ApplicationDeleteDialog.vue";
 import ApplicationDetailShell from "./ApplicationDetailShell.vue";
+import ApplicationStatusDialog from "./ApplicationStatusDialog.vue";
 import ApplicationTransitionDialog from "./ApplicationTransitionDialog.vue";
 import ApplicationTrackerStage from "./ApplicationTrackerStage.vue";
 import ApplicationViewSwitcher from "./ApplicationViewSwitcher.vue";
+import { useTrackerLiveRefresh } from "../tracker/use-tracker-live-refresh";
+import { useTrackerLoop } from "../tracker/use-tracker-loop";
 import { useTrackerOverview } from "../tracker/use-tracker-overview";
 import { useTrackerSyncRecovery } from "../tracker/use-tracker-sync-recovery";
 import { useTrackerDialogEscape } from "../tracker/use-tracker-dialog-escape";
+import TrackerFilterBar from "./TrackerFilterBar.vue";
 import TrackerSyncIssuesDialog from "./TrackerSyncIssuesDialog.vue";
 import ApplicationLoopDialog from "../agent-tasks/ApplicationLoopDialog.vue";
-import type { ApplicationRecord, InterviewRound } from "@desktop/types";
+import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
 
 const props = defineProps<{ context?: TrackerNavigationContext; conversationId?: string }>();
 const emit = defineEmits<{
@@ -28,10 +32,9 @@ const emit = defineEmits<{
   applicationOpened: [applicationId: string];
   openAgentTask: [taskId: string];
   prepareInterview: [title: string, company: string];
+  updateFromMail: [mail: string];
 }>();
-const loopKind = ref<"follow_up" | "briefing">();
-const loopInterviews = ref<InterviewRound[]>([]);
-const loopApplication = ref<ApplicationRecord>();
+const mailOpen = ref(false);
 
 const page = useApplicationTrackerPage(() => props.context, () => childrenChanged());
 const overview = useTrackerOverview();
@@ -40,12 +43,15 @@ const recovery = useTrackerSyncRecovery(async () => {
 });
 onMounted(() => Promise.all([overview.load(), recovery.load()]));
 useTrackerDialogEscape(page, recovery);
+useTrackerLiveRefresh(() => Promise.all([page.tracker.refresh(), childrenChanged()]));
 const {
-  activeView, applicationsFor, confirmDelete, confirmTransition,
-  correctionProposal, createInitial, createOpen, createProposal, deleteTarget,
-  executeCorrection, executeCreate, filtered, prepareCreate, prepareTransition,
-  query, tracker, transitionApplication, transitionTarget, updateSelected,
+  activeView, applicationsFor, asset, clearFilter, confirmDelete, confirmTransition,
+  correctionProposal, createInitial, createOpen, createProposal, deleteTarget, dropApplication,
+  executeCorrection, executeCreate, filtered, linkedInterviews, notice, prepareCreate,
+  prepareTransition, query, requestDelete, statusChange, tracker, transitionApplication,
+  transitionTarget, updateSelected,
 } = page;
+const { loop, startLoop } = useTrackerLoop(tracker.selected);
 
 function openAsset(kind: "jd" | "resume", id: string): void {
   emit("openAsset", kind, id);
@@ -60,11 +66,6 @@ async function childrenChanged(): Promise<void> {
 function openApplication(application: (typeof filtered.value)[number]): void {
   tracker.selected.value = application;
   emit("applicationOpened", application.id);
-}
-function startLoop(kind: "follow_up" | "briefing", interviews: InterviewRound[]): void {
-  loopKind.value = kind;
-  loopInterviews.value = interviews;
-  loopApplication.value = tracker.selected.value;
 }
 function prepareInterview(): void {
   const selected = tracker.selected.value;
@@ -94,20 +95,27 @@ function prepareInterview(): void {
       >
         <RefreshCw :size="16" :class="{ spin: tracker.loading.value }" aria-hidden="true" />
       </button>
+      <button class="secondary-button tracker-create-button" type="button" @click="mailOpen = true">
+        <Mail :size="15" aria-hidden="true" />{{ $t('从邮件更新') }}
+      </button>
       <button class="primary-button tracker-create-button" type="button" @click="createOpen = true">
         <Plus :size="15" aria-hidden="true" />{{ $t('记录投递') }}
       </button>
     </header>
-    <div v-if="context?.asset" class="tracker-context-filter">
-      {{ $tf('仅显示与 {title} 精确关联的投递', { title: context.asset.title }) }}
-    </div>
+    <TrackerFilterBar :asset-title="asset?.title" :query="query"
+      :no-match="Boolean(tracker.applications.value.length) && !filtered.length"
+      @clear-asset="clearFilter" @clear-query="query = ''" />
 
     <div v-if="tracker.error.value || overview.error.value" class="tracker-error-banner" role="alert">
       <span>{{ tracker.error.value || overview.error.value }}</span>
       <button type="button" @click="refresh">{{ $t('重试') }}</button>
     </div>
+    <div v-if="notice" class="tracker-error-banner" role="alert">
+      <span>{{ notice }}</span>
+      <button type="button" @click="notice = undefined">{{ $t('知道了') }}</button>
+    </div>
     <div v-if="recovery.issues.value.length" class="tracker-error-banner" role="alert">
-      <span>{{ $tf('{count} 项 Tracker 修改需要处理', { count: recovery.issues.value.length }) }}</span>
+      <span>{{ $tf('{count} 项投递修改需要处理', { count: recovery.issues.value.length }) }}</span>
       <button type="button" @click="recovery.open.value = true">{{ $t('查看并处理') }}</button>
     </div>
 
@@ -132,6 +140,8 @@ function prepareInterview(): void {
       :applications-for="applicationsFor"
       @open="openApplication"
       @transition="prepareTransition"
+      @correct="statusChange.correct"
+      @dropped="dropApplication"
     />
 
     <ApplicationDetailShell
@@ -141,11 +151,13 @@ function prepareInterview(): void {
       :busy="tracker.busy.value"
       :loops-enabled="Boolean(conversationId)"
       :error="tracker.error.value"
-      :focus-interview-id="context?.interviewId"
+      :focus-interview-id="tracker.selected.value.id === context?.applicationId ? context?.interviewId : undefined"
       @close="tracker.selected.value = undefined"
       @update="updateSelected"
       @transition="prepareTransition(tracker.selected.value!, $event)"
-      @delete="deleteTarget = tracker.selected.value"
+      @correct-status="statusChange.correct(tracker.selected.value!)"
+      @references-changed="tracker.loadReferences"
+      @delete="requestDelete(tracker.selected.value!)"
       @open-url="openPresentedBrowser(desktopApi, { url: $event })"
       @open-asset="openAsset"
       @children-changed="childrenChanged"
@@ -163,6 +175,7 @@ function prepareInterview(): void {
         :error="tracker.error.value"
         @close="createOpen = false; createProposal = undefined"
         @back="createProposal = undefined"
+        @references-changed="tracker.loadReferences"
         @review="prepareCreate"
         @confirm="executeCreate"
       />
@@ -189,16 +202,23 @@ function prepareInterview(): void {
       />
     </Transition>
     <Transition name="overlay-fade">
+      <ApplicationStatusDialog
+        v-if="statusChange.request.value"
+        :request="statusChange.request.value"
+        :busy="tracker.busy.value"
+        :error="tracker.error.value"
+        @close="statusChange.request.value = undefined"
+        @confirm="statusChange.confirm"
+      />
+    </Transition>
+    <Transition name="overlay-fade">
       <ApplicationDeleteDialog
         v-if="deleteTarget"
         :application="deleteTarget"
         :busy="tracker.busy.value"
         :error="tracker.error.value"
-        :child-counts="{
-          interviews: overview.snapshot.value.interviews.filter(item => item.applicationId === deleteTarget!.id).length,
-          notes: overview.snapshot.value.notes.filter(item => item.applicationId === deleteTarget!.id).length,
-          reminders: overview.snapshot.value.reminders.filter(item => item.applicationId === deleteTarget!.id).length,
-        }"
+        :child-counts="overview.countsOf(deleteTarget.id)"
+        :linked-events="linkedInterviews.length"
         @close="deleteTarget = undefined"
         @confirm="confirmDelete"
       />
@@ -216,9 +236,11 @@ function prepareInterview(): void {
         @confirm="recovery.execute"
       />
     </Transition>
-    <ApplicationLoopDialog v-if="loopKind && loopApplication"
-      :api="desktopApi" :conversation-id="conversationId ?? ''" :application="loopApplication"
-      :interviews="loopInterviews" :kind="loopKind" @close="loopKind = undefined"
-      @started="loopKind = undefined; $emit('openAgentTask', $event)" />
+    <MailUpdateDialog v-if="mailOpen" :api="desktopApi" @close="mailOpen = false"
+      @submit="mailOpen = false; $emit('updateFromMail', $event)" />
+    <ApplicationLoopDialog v-if="loop"
+      :api="desktopApi" :conversation-id="conversationId ?? ''" :application="loop.application"
+      :interviews="loop.interviews" :kind="loop.kind" @close="loop = undefined"
+      @started="loop = undefined; $emit('openAgentTask', $event)" />
   </div>
 </template>

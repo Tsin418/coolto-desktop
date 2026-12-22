@@ -101,11 +101,22 @@
   font-weight: 600;
 }
 
+/* An error stays red next to the plain text of its dialog. */
+.dialog-card .form-error { color: var(--danger); }
+
 .dialog-card p {
   margin: 7px 0 16px;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.5;
+}
+
+.below-standard-reasons {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .dialog-actions {
@@ -128,9 +139,18 @@
     min-width: 220px;
   }
 
-  .artifact-panel,
   .jd-detail-panel,
   .match-report-panel {
+    display: none;
+  }
+
+  /* No room side by side: the open preview takes the place of the chat. */
+  .artifact-panel {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .workspace-body:has(> .artifact-panel) > .chat-pane {
     display: none;
   }
 

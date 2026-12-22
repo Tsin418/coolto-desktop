@@ -20,6 +20,10 @@ interface GmailRun {
 export class GmailInboxAdapter implements InboxIncrementalAdapter {
   readonly provider = "gmail" as const;
 
+  public hasMore(cursor: string): boolean {
+    return Boolean(parseGmailCursor(cursor)?.pageToken);
+  }
+
   public async fetch(input: {
     connection: MailConnection; cursor: string | null; maxResults: number;
   }): Promise<InboxIncrementalPage> {

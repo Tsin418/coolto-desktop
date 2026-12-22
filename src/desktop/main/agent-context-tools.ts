@@ -10,22 +10,25 @@ import type { ExperienceMaterialIngestionStore } from "../../experience/material
 import type { ConversationSelectedFiles } from "./conversation-selected-files.js";
 import type { InboxSignalApplicationService } from "./agent-task/inbox-signal-application-service.js";
 import type { InboxSignalInterviewService } from "./agent-task/inbox-signal-interview-service.js";
+import type { MailTrackerUpdateService } from "./mail-connections/mail-tracker-update-service.js";
 import type { InboxSignalController } from "../../inbox-signals/inbox-signal-controller.js";
 import type { InboxApplicationCandidateReader } from "../../inbox-signals/inbox-application-candidate-reader.js";
 import type { ApplicationSubmissionService } from "./agent-task/application-submission-service.js";
 import type { AiNativeLoopService } from "./agent-task/ai-native-loop-service.js";
+import { chosenResumeSources } from "./agent-task/chosen-resume-sources.js";
 import type { TaskLifecycleController } from "../../agent-task/task-lifecycle-controller.js";
 import type { JobScoutController } from "../../job-scout/job-scout-controller.js";
 import { createToolRegistry } from "../../tools/registry.js";
 import type { AgentContextFactoryDependencies } from "./agent-context-factory.js";
 import type { ResumeSourceSnapshotBuilder } from "../../resume/source-snapshot.js";
+import { userDraftEdit, type CurrentUserMessage } from "./user-draft-edit.js";
 import { resolveResumeProfilePreferenceContext } from "./profile-preference-context.js";
 import type { ResumeProfilePreferenceBinding } from "../../resume/workspace/profile-preference-binding.js";
 
 export interface AgentToolAssemblyInput {
   deps: AgentContextFactoryDependencies;
   conversationId: string;
-  currentUserMessage: { timestamp: number | undefined; text?: string };
+  currentUserMessage: CurrentUserMessage;
   selectedFiles: SelectedFileRegistry;
   proposalStore: ExperienceImportProposalStore;
   jdProposalStore: JdProposalStore;
@@ -40,6 +43,7 @@ export interface AgentToolAssemblyInput {
   inboxApplicationCandidates: InboxApplicationCandidateReader;
   inboxApplication: InboxSignalApplicationService;
   inboxInterview: InboxSignalInterviewService;
+  mailTrackerUpdates: MailTrackerUpdateService;
   applicationSubmission: ApplicationSubmissionService;
   aiNativeLoops: AiNativeLoopService;
   sourceBuilder: ResumeSourceSnapshotBuilder;
@@ -63,14 +67,20 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
     selectedFileRegistry: input.selectedFiles, deliveryResumeFiles: deps.deliveryResumeFiles,
     managedResumeUploads: deps.managedResumeUploads, aiNativeLoops: input.aiNativeLoops,
     browserPageReader: deps.browserAgentController, browserAgentController: deps.browserAgentController,
-    browserPageOperator: deps.browserPageOperator, agentTaskLifecycle: input.taskLifecycle,
+    browserPageOperator: deps.browserPageOperator, chosenResumes: chosenResumeSources(deps),
+    taskPageAccess: {
+      running: () => deps.agentHarness.tasks.findRunningByConversation(input.conversationId),
+      access: deps.agentHarness.pageAccess,
+    },
+    agentTaskLifecycle: input.taskLifecycle,
     agentTaskProposals: deps.agentTaskProposals, conversationId: input.conversationId,
     jobScout: input.jobScout, applicationSubmission: input.applicationSubmission,
     applications: deps.applications, interviews: deps.interviews,
+    applicationProposals: deps.applicationProposals,
     answerVault: deps.agentHarness.answers, inboxSignals: input.inboxSignals,
     inboxApplicationCandidates: input.inboxApplicationCandidates,
     inboxApplicationProposals: input.inboxApplication,
-    inboxInterviewProposals: input.inboxInterview,
+    inboxInterviewProposals: input.inboxInterview, mailTrackerUpdates: input.mailTrackerUpdates,
     agentOrchestrated: {
       snapshotBuilder: input.sourceBuilder, compiler: input.resumeCompiler,
       store: input.workspaceStore, resumeReader: deps.resumePublications,
@@ -78,6 +88,7 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
       profilePreferenceContext: () => readProfilePreferenceBinding(input),
       currentUserMessageTimestamp: () => input.currentUserMessage.timestamp,
       currentUserMessageText: () => input.currentUserMessage.text,
+      userDraftEdit: userDraftEdit(input.currentUserMessage),
       approvalManager: input.approvalManager,
       experienceSyncProposals: deps.experienceProposals,
     },

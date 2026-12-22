@@ -65,11 +65,10 @@ export interface ExperiencePrepareUpdateRequest {
   changes: ExperienceEditChanges;
 }
 
+/** Newest first; the first page starts with the current text. */
 export interface ExperienceHistoryPage {
   items: ExperienceRevision[];
   nextCursor: string | null;
-  pendingRevision: ExperienceRevision | null;
-  unavailable: boolean;
 }
 
 export interface ExperienceHistoryRequest {

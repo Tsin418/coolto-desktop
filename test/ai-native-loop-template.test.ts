@@ -52,7 +52,9 @@ test("resume job template freezes one Resume and the complete managed apply scop
   assert.ok(input.allowedActions.includes("jd.write"));
   assert.ok(input.allowedActions.includes("browser.submit"));
   assert.deepEqual(input.allowedDomains, [
-    "boards-api.greenhouse.io", "boards.greenhouse.io", "careers.acme.example",
+    // Greenhouse serves today's postings from job-boards.greenhouse.io.
+    "boards-api.greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io",
+    "careers.acme.example",
   ]);
 });
 
@@ -84,7 +86,7 @@ test("mail schedule template freezes direction, source and local polling", () =>
 test("extended AI Native templates freeze scopes and keep external writes gated", () => {
   const follow = followUpLoopTemplate({
     conversationId: "conversation", goal: "Follow up", applicationId: "app-1",
-    allowedDomains: ["mail.example"], checkIntervalHours: 72, expiresAt: expiresAt(),
+    checkIntervalHours: 72, expiresAt: expiresAt(),
     autoStartAfter: new Date().toISOString(),
   });
   assert.equal(follow.assetPolicy.applicationId, "app-1");

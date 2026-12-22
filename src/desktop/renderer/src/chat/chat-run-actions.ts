@@ -1,6 +1,7 @@
 import type { Ref } from "vue";
 
 import type {
+  ChatMessage,
   ConversationDetail,
   ConversationSummary,
   DesktopApprovalDecision,
@@ -34,6 +35,13 @@ interface ChatRunState {
   refreshConversationList(): Promise<void>;
 }
 
+interface SentMessage {
+  text: string;
+  resumeReference?: ResumeChatReference | undefined;
+  jdReference?: JdChatReference | undefined;
+  retry?: boolean;
+}
+
 /**
  * Prompt and approval IPC. `running` is cleared by run.completed before the
  * prompt IPC settles and approvals never set it, so the user may already be on
@@ -43,6 +51,7 @@ interface ChatRunState {
  */
 export function createChatRunActions(state: ChatRunState) {
   const inFlight = new Map<string, number>();
+  let lastSent: SentMessage & { conversationId: string } | undefined;
   const shown = (id: string) => state.current.value?.id === id;
   // With no conversation shown (logout), the view's run state is reset too.
   const ownsView = (id: string) => !state.current.value || shown(id);
@@ -75,11 +84,41 @@ export function createChatRunActions(state: ChatRunState) {
     jdReference?: JdChatReference,
     attachments?: MessageAttachment[],
   ): Promise<void> {
-    const conversation = state.current.value;
-    if (!conversation || state.running.value || inFlight.has(conversation.id)) return;
-    const conversationId = conversation.id;
+    const conversation = idleConversation();
+    if (!conversation) return;
+    lastSent = { conversationId: conversation.id, text, resumeReference, jdReference };
     const previousMessageIds = new Set(conversation.messages.map((message) => message.id));
     conversation.messages.push(optimisticUserMessage(text, attachments));
+    await ask(conversation.id, previousMessageIds, lastSent);
+  }
+
+  /** Sends the last message again when its run failed. The conversation keeps one copy of it. */
+  async function retry(): Promise<void> {
+    const conversation = idleConversation();
+    const last = conversation?.messages.at(-1);
+    if (!conversation || last?.role !== "user") return;
+    const same = lastSent?.conversationId === conversation.id && lastSent.text === last.content;
+    await ask(conversation.id, new Set(conversation.messages.map((message) => message.id)), {
+      ...(same ? lastSent : {}), text: last.content, retry: true,
+    });
+  }
+
+  /** The resume part a sent message was about; known until the app closes. */
+  function referenceOf(message: ChatMessage): ResumeChatReference | undefined {
+    const same = lastSent?.conversationId === state.current.value?.id && lastSent?.text === message.content;
+    return same ? lastSent?.resumeReference : undefined;
+  }
+
+  function idleConversation(): ConversationDetail | undefined {
+    const conversation = state.current.value;
+    return conversation && !state.running.value && !inFlight.has(conversation.id) ? conversation : undefined;
+  }
+
+  async function ask(
+    conversationId: string,
+    previousMessageIds: ReadonlySet<string>,
+    { text, resumeReference, jdReference, retry }: SentMessage,
+  ): Promise<void> {
     state.running.value = true;
     state.streamingText.value = "";
     state.runError.value = undefined;
@@ -94,9 +133,12 @@ export function createChatRunActions(state: ChatRunState) {
           resumeReference: plainResumeChatReference(resumeReference),
         } : {}),
         ...(jdReference ? { jdReference: plainJdChatReference(jdReference) } : {}),
+        ...(retry ? { retry } : {}),
       });
       if (shown(conversationId)) {
         state.current.value = answer;
+        // The answer is the last word: a guard may stop a run whose work was already done.
+        state.runError.value = undefined;
         state.anchorResponseArtifacts(conversationId, previousMessageIds);
         state.clearLiveResponse();
       }
@@ -147,6 +189,8 @@ export function createChatRunActions(state: ChatRunState) {
 
   return {
     send,
+    retry,
+    referenceOf,
     resolveApproval,
     /** True while a prompt or approval IPC for the conversation has not settled. */
     inFlight: (conversationId: string) => inFlight.has(conversationId),

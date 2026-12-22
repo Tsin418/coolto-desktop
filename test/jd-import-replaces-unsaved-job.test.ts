@@ -4,6 +4,7 @@ import test from "node:test";
 import { createActionApprovalManager } from "../src/actions/create-action-approvals.js";
 import type { JdRecord } from "../src/api/types.js";
 import { ExperienceImportProposalStore } from "../src/import/proposal-store.js";
+import { buildJdContinuationPrompt } from "../src/desktop/main/jd-continuation.js";
 import { JdProposalStore } from "../src/jd/proposal-store.js";
 import { createPrepareJdImportTool } from "../src/tools/prepare-jd-import.js";
 
@@ -66,4 +67,11 @@ test("a job that was already decided is not reported as lost", async () => {
   await approvals.resolve(approvals.listPending()[0]!.id, { type: "accept" });
   assert.deepEqual(saved, ["前端工程师"]);
   assert.equal((await prepare(jobB)).replacedUnsavedTitle, undefined);
+});
+
+// A user who pastes two jobs confirms the second one; the first must come back without asking.
+test("after a job is saved the Agent is told to go on with the ones that had to wait", () => {
+  const prompt = buildJdContinuationPrompt({ jdId: "jd-1", title: "后端工程师" });
+  assert.match(prompt, /replacedUnsavedTitle/u);
+  assert.match(prompt, /prepare_jd_import/u);
 });

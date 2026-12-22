@@ -75,6 +75,15 @@ export class ElectronAgentEvidenceStore implements AgentEvidenceStore {
     return cleared;
   }
 
+  public async clearTask(taskId: string): Promise<void> {
+    for (const filename of await readdir(this.#directory).catch(() => [])) {
+      if (!filename.endsWith(".coolto")) continue;
+      const path = join(this.#directory, filename);
+      const bytes = await readFile(path).catch(() => undefined);
+      if (bytes && this.#decode(bytes)?.taskId === taskId) await unlink(path).catch(() => undefined);
+    }
+  }
+
   public clearAll(): Promise<void> {
     return rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }

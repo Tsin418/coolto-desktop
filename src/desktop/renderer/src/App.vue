@@ -1,21 +1,25 @@
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { ref } from "vue";
 
 import {
   ConversationDialog,
   Sidebar,
 } from "./app/app-components";
+import { conversationTitle } from "./chat/conversation-list";
 import AppMainWorkspace from "./app/AppMainWorkspace.vue";
 import { useAppLifecycle } from "./app/use-app-lifecycle";
 import { useAppShell } from "./app/use-app-shell";
 import { usePrivacyGate } from "./privacy/use-privacy-gate";
 import ResumePreviewChoiceDialog from "./components/ResumePreviewChoiceDialog.vue";
 import CloudResumeCopyDialog from "./components/CloudResumeCopyDialog.vue";
+import OpenFormsDialog from "./components/OpenFormsDialog.vue";
 import PrivacyGateShell from "./components/PrivacyGateShell.vue";
 import ProfileDialog from "./components/ProfileDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
+import StartupRecoveryScreen from "./components/StartupRecoveryScreen.vue";
 import PreferenceDialog from "./components/PreferenceDialog.vue";
 import WindowTitleBar from "./components/WindowTitleBar.vue";
+import { applyResumeChange } from "./job-assets/use-resume-maintenance";
 import OnboardingWorkspace from "./onboarding/OnboardingWorkspace.vue";
 import { useOnboarding } from "./onboarding/use-onboarding";
 
@@ -32,16 +36,20 @@ const firstVisit = ref(localStorage.getItem("coolto-visited") === null);
 const {
   closePreferences,
   closeProfile,
+  closeSettings,
   guardNavigation,
   openPreferences,
   openPreferencesFromSettings,
   openProfile,
   openProfileFromSettings,
+  openSettingsAt,
   openTaskFromSettings,
   preferenceDialogOpen,
   profileDialogOpen,
+  profileRequest,
   requestPrimaryView,
   settingsDialogOpen,
+  settingsSection,
 } = useAppLifecycle(shell, mainWorkspace, firstVisit, () => onboarding.blocking.value);
 const {
   activeView,
@@ -64,30 +72,38 @@ const {
   openResumeDraft,
   resumeOperationContext,
   resumePreviewChoice,
+  restore,
   resumeWorkspace,
   running,
+  startupProblem,
   selectChat,
   sidebarOpen,
   toggleTheme,
-  updateChecking,
   updateState,
-  updateUpToDate,
   checkUpdate,
+  downloadUpdate,
   user,
   openTracker,
   openPrimaryView,
 } = shell;
 const onboarding = useOnboarding(shell);
 
-function closeSettings(): void {
-  settingsDialogOpen.value = false;
-  void nextTick(() => document.querySelector<HTMLElement>(".user-menu-trigger")?.focus());
+function restartTour(): void {
+  closeSettings();
+  guardNavigation(onboarding.restart);
 }
 </script>
 
 <template>
   <div class="app-frame" :class="[`platform-${desktopApi.platform}`]">
-    <div v-if="booting" class="boot-screen">
+    <StartupRecoveryScreen
+      v-if="startupProblem"
+      :api="desktopApi"
+      :problem="startupProblem"
+      :busy="booting"
+      @retry="restore"
+    />
+    <div v-else-if="booting" class="boot-screen">
       <div class="boot-pulse" />
     </div>
     <PrivacyGateShell
@@ -115,18 +131,16 @@ function closeSettings(): void {
         v-if="sidebarOpen"
         :conversations="conversations"
         :current-id="current?.id"
-        :user="user"
         :dark="dark"
         :resume-drafts="resumeWorkspace.drafts.value"
         :current-draft-id="resumeWorkspace.activeDraft.value?.artifactId"
         :active-view="activeView"
         :generating="running || onboarding.blocking.value"
         :update-state="updateState"
-        :update-checking="updateChecking"
-        :update-up-to-date="updateUpToDate"
         @create="guardNavigation(createChat)"
         @select="guardNavigation(() => selectChat($event))"
         @select-draft="guardNavigation(() => openResumeDraft($event))"
+        @resumes-changed="applyResumeChange(resumeWorkspace, $event)"
         @open-experiences="requestPrimaryView('experiences')"
         @open-agent-tasks="requestPrimaryView('agent_tasks')"
         @open-library="requestPrimaryView('library')"
@@ -136,8 +150,9 @@ function closeSettings(): void {
         @delete="openDialog('delete', $event)"
         @toggle-theme="toggleTheme"
         @open-profile="openProfile"
-        @open-settings="settingsDialogOpen = true"
+        @open-settings="openSettingsAt()"
         @check-update="checkUpdate"
+        @download-update="downloadUpdate"
         @install-update="installUpdate"
         @logout="guardNavigation(logout)"
       />
@@ -158,7 +173,7 @@ function closeSettings(): void {
         <ConversationDialog
           v-if="dialog"
           :mode="dialog.mode"
-          :title="dialog.conversation.title"
+          :title="conversationTitle(dialog.conversation.title)"
           @close="dialog = undefined"
           @confirm="confirmDialog"
         />
@@ -181,7 +196,12 @@ function closeSettings(): void {
         />
       </Transition>
       <Transition name="overlay-fade">
-        <ProfileDialog v-if="profileDialogOpen" :api="desktopApi" @close="closeProfile" />
+        <ProfileDialog
+          v-if="profileDialogOpen"
+          :api="desktopApi"
+          :request="profileRequest"
+          @close="closeProfile"
+        />
       </Transition>
       <Transition name="overlay-fade">
         <PreferenceDialog v-if="preferenceDialogOpen" :api="desktopApi" @close="closePreferences" />
@@ -191,6 +211,9 @@ function closeSettings(): void {
           v-if="settingsDialogOpen"
           :api="desktopApi"
           :conversation-id="current?.id ?? ''"
+          :section="settingsSection"
+          :tour-unavailable="running || onboarding.blocking.value"
+          @restart-tour="restartTour"
           @close="closeSettings"
           @open-profile="openProfileFromSettings"
           @open-preferences="openPreferencesFromSettings"
@@ -198,6 +221,7 @@ function closeSettings(): void {
         />
       </Transition>
     </div>
+    <OpenFormsDialog />
     <WindowTitleBar v-if="desktopApi.platform !== 'darwin'" />
   </div>
 </template>

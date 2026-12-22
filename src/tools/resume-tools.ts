@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { ResumePublicationGateway } from "../resume/save/types.js";
+import type { ResumeFull } from "../resume/types.js";
 import type { JdReader } from "../api/types.js";
 import { createFindResumeReuseCandidatesTool } from "./find-resume-reuse-candidates.js";
 import {
@@ -10,6 +11,13 @@ import {
   type ResumeReuseDraftSource,
 } from "../resume/reuse/local-draft-source.js";
 import { resumeGenerationStrategy } from "../resume/source-strategy.js";
+
+/** Why a saved resume is below standard, in plain words; nothing for a qualified one. */
+function qualityReasons(resume: ResumeFull): { qualityIssues?: string[] } {
+  const reasons = resume.qualityIssues.flatMap(({ message }) =>
+    typeof message === "string" && message ? [message] : []);
+  return resume.qualityStatus !== "passed" && reasons.length ? { qualityIssues: reasons } : {};
+}
 
 const listParameters = Type.Object({});
 const getParameters = Type.Object({
@@ -40,6 +48,7 @@ export function createResumeReadTools(
         jdId: resume.jdId,
         contentHash: resume.contentHash,
         qualityStatus: resume.qualityStatus,
+        ...qualityReasons(resume),
         updatedAt: resume.updatedAt,
       }));
       const localGeneral = localDrafts
@@ -94,6 +103,7 @@ export function createResumeReadTools(
         contentHash: resume.contentHash,
         schemaVersion: resume.schemaVersion,
         qualityStatus: resume.qualityStatus,
+        ...qualityReasons(resume),
         status: resume.status,
         updatedAt: resume.updatedAt,
         structured: structuredClone(resume.structured),

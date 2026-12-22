@@ -1,9 +1,28 @@
 import type { ResumeWorkspace } from "./types.js";
 import { initialMaterialQuestion } from "./material-question.js";
 import { factNeutralClosureActive } from "./first-generation-policy.js";
+import { allEvidenceWritten } from "./evidence-assessment-candidates.js";
+import { resumeGenerationStrategy } from "../source-strategy.js";
 import { stopFactNeutralClosure } from "./fact-neutral-stall.js";
 
 export const MAX_ZERO_GROWTH_ROUNDS = 2;
+
+/**
+ * Writes that can only make the page fuller. With every fact already in the draft, asking for
+ * more lines per experience is the same task: without this count a thin profile was asked for
+ * lines it could not have, until the run guard stopped it without a word to the user. A
+ * tailored draft keeps its own way out, the choice between the general resume and stopping.
+ */
+export function isPageFillAttempt(workspace: ResumeWorkspace, mode: string): boolean {
+  if (mode === "increase_usage") return true;
+  if (mode !== "write_item_lines") return false;
+  if (factNeutralClosureActive(workspace)) return true;
+  return allEvidenceWritten(workspace) && (
+    Boolean(workspace.factNeutralAuthorization) ||
+    workspace.selectionPolicy === "user_directed" ||
+    resumeGenerationStrategy(workspace.sourceSnapshot) === "general"
+  );
+}
 
 export function recordPageFillOutcome(
   workspace: ResumeWorkspace,

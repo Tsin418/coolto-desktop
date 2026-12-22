@@ -12,6 +12,7 @@ import AppChatWorkspace from "./AppChatWorkspace.vue";
 import type { AppShell } from "./use-app-shell";
 import type { JobRepositoryResume } from "@desktop/types";
 import ResumeJobLoopDialog from "../agent-tasks/ResumeJobLoopDialog.vue";
+import { applyResumeChange } from "../job-assets/use-resume-maintenance";
 
 const props = defineProps<{ shell: AppShell }>();
 const experienceLibrary = ref<InstanceType<typeof ExperienceLibraryView>>();
@@ -20,8 +21,8 @@ const {
   activeView, agentTaskFocusRequest, clearExperienceImportFocus, closeTracker, current, desktopApi,
   experienceImportFocus, jobRepositoryNavigation, openRepositoryTracker,
   openTrackerAsset, requestResumePreview, returnToImportConversation,
-  openAgentTask, selectChat, showSidebar, startDeliveryResumeFile, startInterviewPrep, startJdAction, trackerContext,
-  updateRepositoryNavigation,
+  openAgentTask, selectChat, showSidebar, startDeliveryResumeFile, startInterviewPrep, startJdAction, startMailUpdate, trackerContext,
+  resumeWorkspace, updateRepositoryNavigation,
 } = props.shell;
 
 function recordFromRepository(
@@ -60,6 +61,7 @@ defineExpose({ confirmExperienceLeave });
       @open-asset="openTrackerAsset"
       @open-agent-task="openAgentTask"
       @prepare-interview="startInterviewPrep"
+      @update-from-mail="startMailUpdate"
     />
     <ExperienceLibraryView
       v-else-if="activeView === 'experiences'"
@@ -81,6 +83,7 @@ defineExpose({ confirmExperienceLeave });
       @applications="openRepositoryTracker()"
       @delivery="startDeliveryResumeFile"
       @resume-loop="loopResume = $event"
+      @resumes-changed="applyResumeChange(resumeWorkspace, $event)"
       @open-chat="selectChat(current?.id ?? '')"
     />
     <MaterialLibraryView

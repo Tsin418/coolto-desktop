@@ -8,7 +8,7 @@ import { createBrowserObservationTools } from "./browser-observation-tools.js";
 import { createBrowserInteractionTools } from "./browser-interaction-tools.js";
 import { createBrowserDownloadTool } from "./browser-download-tool.js";
 import { createBrowserTabTools } from "./browser-tab-tools.js";
-import { createRequestWriteAccessTool } from "./request-write-access.js";
+import { createRequestWriteAccessTool, type TaskPageAccessPort } from "./request-write-access.js";
 import { createBrowserTagElementsTool } from "./browser-tag-elements.js";
 import { createBrowserFillFieldTool } from "./browser-fill-field.js";
 import { createBrowserSelectOptionTool } from "./browser-select-option.js";
@@ -17,6 +17,8 @@ import { createBrowserClickElementTool } from "./browser-click-element.js";
 import { createBrowserScrollToTool } from "./browser-scroll-to.js";
 import { createBrowserUploadFileTool } from "./browser-upload-file.js";
 import { createBrowserStartReviewTool } from "./browser-start-review.js";
+
+export { createResumeUploadTools } from "./browser-upload-resume.js";
 
 export function createBrowserControlTools(
   controller: BrowserAgentController,
@@ -37,9 +39,10 @@ export function createBrowserControlTools(
 export function createBrowserWriteTools(
   operator: BrowserPageOperator,
   approvalManager: ApprovalManager,
+  tasks?: TaskPageAccessPort,
 ): AgentTool[] {
   return [
-    createRequestWriteAccessTool(operator, approvalManager),
+    createRequestWriteAccessTool(operator, approvalManager, tasks),
     createBrowserTagElementsTool(operator),
     createBrowserFillFieldTool(operator),
     createBrowserSelectOptionTool(operator),

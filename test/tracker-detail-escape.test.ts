@@ -94,6 +94,7 @@ test("Escape leaves an unsaved note, its confirmation and the panel in the right
 
   stub("ApplicationRecordPanel").onAddNote();
   await settle();
+  page.touch();
   root.byTag("textarea")[0]!.type("Ask about on-call");
   await page.escape();
   assert.equal(root.byTag("textarea")[0]?.value, "Ask about on-call");

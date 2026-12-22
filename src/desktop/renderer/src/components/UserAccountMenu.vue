@@ -4,28 +4,22 @@ import {
   IdCard,
   Languages,
   Moon,
-  RefreshCw,
   Settings,
   Sun,
 } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 
-import type { AppUpdateState, DesktopUser } from "@desktop/types";
+import type { AppUpdateState } from "@desktop/types";
 import { useEscapeLayer } from "../composables/use-escape-layer";
-import {
-  appLocale,
-  toggleLocale,
-  translate,
-  translateFormat,
-} from "../i18n/locale";
+import { appLocale, toggleLocale } from "../i18n/locale";
+import { desktopApi } from "../lib/desktop-api";
+import { loadProfileName, profileName } from "../profile/profile-name";
+import AppUpdateMenu from "./AppUpdateMenu.vue";
 
 const props = defineProps<{
-  user: DesktopUser;
   dark: boolean;
   open: boolean;
   updateState: AppUpdateState;
-  updateChecking: boolean;
-  updateUpToDate: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -35,37 +29,22 @@ const emit = defineEmits<{
   openProfile: [trigger: HTMLElement];
   openSettings: [];
   checkUpdate: [];
+  downloadUpdate: [];
   installUpdate: [];
 }>();
 
 const userMenuTrigger = ref<HTMLButtonElement>();
+const identity = ref<HTMLButtonElement>();
 
-const updateRowLabel = computed(() => {
-  const phase = props.updateState.phase;
-  if (props.updateChecking) return translate("正在检查更新…");
-  if (phase === "installing") return translate("正在更新…");
-  if (phase === "downloaded") return translate("更新并安装");
-  if (phase === "downloading" || phase === "available") {
-    return translateFormat("发现新版本 v{version}，正在下载… {percent}%", {
-      version: props.updateState.updateVersion ?? "?",
-      percent: props.updateState.percent ?? 0,
-    });
-  }
-  if (phase === "error") {
-    return props.updateState.errorStage === "install"
-      ? translate("更新失败，点击重试")
-      : translate("检查更新失败，点击重试");
-  }
-  if (props.updateUpToDate) return translate("已是最新版本");
-  return translateFormat("检查更新 v{version}", {
-    version: props.updateState.currentVersion,
-  });
-});
+// The Agent can change the name too, so it is read again with the menu.
+onMounted(() => void loadProfileName(desktopApi));
+watch(() => props.open, (open) => { if (open) void loadProfileName(desktopApi); });
 
-function openProfile(): void {
-  if (!userMenuTrigger.value) return;
+/** The dialog gives focus back to the button it was opened from. */
+function openProfile(trigger: HTMLElement | undefined): void {
+  if (!trigger) return;
   emitClose();
-  emit("openProfile", userMenuTrigger.value);
+  emit("openProfile", trigger);
 }
 
 function emitClose(): void {
@@ -80,21 +59,23 @@ useEscapeLayer(() => props.open, () => {
 
 <template>
   <div class="user-row">
-    <div class="user-avatar" aria-hidden="true">
-      {{ user.email.slice(0, 1).toUpperCase() }}
-    </div>
-    <div class="user-copy">
-      <span class="user-email">{{ user.email }}</span>
-      <span class="user-status-row">
-        <span>{{ $t('本机工作区') }}</span>
+    <button ref="identity" class="user-identity" type="button" :title="$t('个人信息')" @click="openProfile(identity)">
+      <span class="user-avatar" aria-hidden="true">
+        <template v-if="profileName">{{ [...profileName][0]!.toUpperCase() }}</template>
+        <IdCard v-else :size="15" :stroke-width="1.8" />
       </span>
-    </div>
+      <span class="user-copy">
+        <span class="user-name">{{ profileName || $t('个人信息') }}</span>
+        <span>{{ profileName ? $t('个人信息') : $t('填写姓名和联系方式') }}</span>
+      </span>
+    </button>
     <button
       class="user-menu-trigger"
       ref="userMenuTrigger"
       type="button"
       :aria-label="$t('账户菜单')"
       :title="$t('账户菜单')"
+      :aria-expanded="open"
       @click.stop="$emit('toggle')"
     >
       <Ellipsis :size="17" :stroke-width="1.8" aria-hidden="true" />
@@ -114,7 +95,7 @@ useEscapeLayer(() => props.open, () => {
         <Languages :size="16" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ appLocale === "zh-CN" ? $t('切换到英文') : 'Switch to Chinese' }}</span>
       </button>
-      <button class="menu-row icon-label" type="button" @click="openProfile">
+      <button class="menu-row icon-label" type="button" @click="openProfile(userMenuTrigger)">
         <IdCard :size="16" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ $t('个人信息') }}</span>
       </button>
@@ -122,25 +103,12 @@ useEscapeLayer(() => props.open, () => {
         <Settings :size="16" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ $t('设置') }}</span>
       </button>
-      <button
-        class="menu-row icon-label update-menu-row"
-        type="button"
-        :disabled="updateChecking || updateState.phase === 'installing'"
-        :title="updateRowLabel"
-        @click="
-          updateState.phase === 'downloaded'
-            ? $emit('installUpdate')
-            : $emit('checkUpdate')
-        "
-      >
-        <RefreshCw
-          :size="16"
-          :stroke-width="1.8"
-          :class="{ spin: updateChecking || updateState.phase === 'installing' }"
-          aria-hidden="true"
-        />
-        <span>{{ updateRowLabel }}</span>
-      </button>
+      <AppUpdateMenu
+        :state="updateState"
+        @check="$emit('checkUpdate')"
+        @download="$emit('downloadUpdate')"
+        @install="$emit('installUpdate')"
+      />
     </div>
   </div>
 </template>

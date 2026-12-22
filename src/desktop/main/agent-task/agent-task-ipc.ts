@@ -17,14 +17,15 @@ import {
 } from "../../../tools/ai-native-loop-templates.js";
 import { EXTENDED_LOOP_IPC_CHANNELS, registerExtendedLoopIpc } from
   "./extended-loop-ipc.js";
+import { AGENT_TASK_CONTROL_IPC_CHANNELS, registerAgentTaskControlIpc } from
+  "./agent-task-control-ipc.js";
 import { assertMailConnectionsBelongToAccount } from "./validate-mail-schedule-connections.js";
 export const AGENT_TASK_IPC_CHANNELS = [
   "agent-tasks:list", "agent-tasks:get", "agent-tasks:prepare",
   "agent-tasks:execute-proposal", "agent-tasks:start", "agent-tasks:resume",
   "agent-tasks:pause", "agent-tasks:cancel", "agent-tasks:revoke",
-  "agent-tasks:submission-receipt",
   "agent-tasks:prepare-resume-job-loop", "agent-tasks:prepare-mail-schedule-loop",
-  ...EXTENDED_LOOP_IPC_CHANNELS,
+  ...EXTENDED_LOOP_IPC_CHANNELS, ...AGENT_TASK_CONTROL_IPC_CHANNELS,
 ] as const;
 export function registerAgentTaskIpc(
   ipcMain: IpcMain,
@@ -40,6 +41,7 @@ export function registerAgentTaskIpc(
   ipcMain.handle("agent-tasks:prepare", async (_event, input: unknown) =>
     (await services()).agentTaskProposals.prepare(parseAgentTaskDelegationInput(input)));
   registerExtendedLoopIpc(ipcMain, services);
+  registerAgentTaskControlIpc(ipcMain, services);
   ipcMain.handle("agent-tasks:prepare-resume-job-loop", async (_event, value: unknown) => {
     const current = await services();
     const input = parseResumeJobLoopInput(value);
@@ -86,17 +88,6 @@ export function registerAgentTaskIpc(
     const taskId = parseAgentTaskId(value, "taskId");
     await current.agentTasks.revoke(taskId, "user");
     return readAgentTaskDetail(current.agentHarness, taskId);
-  });
-  ipcMain.handle("agent-tasks:submission-receipt", async (_event, value: unknown) => {
-    const receipt = await (await services()).agentHarness.submissions
-      .findByApplication(parseAgentTaskId(value, "applicationId"));
-    return receipt ? {
-      id: receipt.id, jdId: receipt.jdId, resumeId: receipt.resumeId,
-      resumeContentHash: receipt.resumeContentHash, company: receipt.company,
-      role: receipt.role, targetUrl: receipt.targetUrl,
-      siteApplicationId: receipt.siteApplicationId, status: receipt.status,
-      createdAt: receipt.createdAt,
-    } : undefined;
   });
 }
 

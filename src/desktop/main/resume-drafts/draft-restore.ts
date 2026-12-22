@@ -16,7 +16,7 @@ export interface DraftRestorePort {
 }
 
 /**
- * The one restore path behind resume-drafts:restore and library:restore-checkpoint. The
+ * The one restore path, behind resume-drafts:restore. The
  * checkpoint content becomes a NEW head revision (the repository refuses to overwrite a
  * newer head with an older revision), recorded as a "restored" checkpoint in the same write.
  */

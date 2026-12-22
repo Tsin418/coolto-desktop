@@ -2,17 +2,20 @@
 import type { ExperienceDetail, ExperienceSyncIssueView } from "@desktop/types";
 
 import { experienceDateRange } from "../../../../experience/timeline-labels";
+import { useEscapeLayer } from "../composables/use-escape-layer";
 import { translateDateRange } from "../i18n/locale";
 
-defineProps<{
+const props = defineProps<{
   issue: ExperienceSyncIssueView;
   busy?: boolean;
   error?: string | undefined;
 }>();
-defineEmits<{
+const emit = defineEmits<{
   close: [];
   action: [value: "accept_server" | "reapply" | "save_as_new"];
 }>();
+
+useEscapeLayer(() => true, () => { if (!props.busy) emit("close"); }, { dialog: true });
 
 function subtitle(experience: ExperienceDetail): string {
   return [

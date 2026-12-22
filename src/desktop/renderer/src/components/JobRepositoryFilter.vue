@@ -2,16 +2,19 @@
 import { SlidersHorizontal, X } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
-import type { JobFilter, RepositoryView, ResumeFilter } from "../job-assets/job-repository-filter";
+import type { JobFilter, RepositorySort, RepositoryView, ResumeFilter } from "../job-assets/job-repository-filter";
 
 const props = defineProps<{
   view: RepositoryView;
   jobFilter: JobFilter;
   resumeFilter: ResumeFilter;
+  sort: RepositorySort;
+  hasConflicts: boolean;
 }>();
 const emit = defineEmits<{
   "update:jobFilter": [value: JobFilter];
   "update:resumeFilter": [value: ResumeFilter];
+  "update:sort": [value: RepositorySort];
   clear: [];
 }>();
 
@@ -47,7 +50,7 @@ onBeforeUnmount(() => {
       @click.stop="open = !open"
     >
       <SlidersHorizontal :size="15" aria-hidden="true" />
-      {{ $t('筛选') }}
+      {{ $t('筛选与排序') }}
       <span v-if="count">{{ count }}</span>
     </button>
     <div
@@ -59,7 +62,7 @@ onBeforeUnmount(() => {
     >
       <div class="repository-filter-heading">
         <strong>{{ view === 'jobs' ? $t('筛选岗位') : $t('筛选简历') }}</strong>
-        <button type="button" :aria-label="$t('关闭筛选')" @click="open = false">
+        <button type="button" :aria-label="$t('关闭筛选')" :title="$t('关闭筛选')" @click="open = false">
           <X :size="15" aria-hidden="true" />
         </button>
       </div>
@@ -73,7 +76,8 @@ onBeforeUnmount(() => {
           <option value="with_resumes">{{ $t('有简历') }}</option>
           <option value="without_resumes">{{ $t('无简历') }}</option>
           <option value="applied">{{ $t('已有投递') }}</option>
-          <option value="conflict">{{ $t('版本冲突') }}</option>
+          <option value="archived">{{ $t('已归档') }}</option>
+          <option v-if="hasConflicts" value="conflict">{{ $t('版本冲突') }}</option>
         </select>
       </label>
       <label v-else>
@@ -86,8 +90,20 @@ onBeforeUnmount(() => {
           <option value="targeted">{{ $t('针对性') }}</option>
           <option value="generic">{{ $t('通用') }}</option>
           <option value="user_original">{{ $t('原始简历') }}</option>
-          <option value="archived">{{ $t('归档') }}</option>
-          <option value="conflict">{{ $t('版本冲突') }}</option>
+          <option value="archived">{{ $t('已归档') }}</option>
+          <option v-if="hasConflicts" value="conflict">{{ $t('版本冲突') }}</option>
+        </select>
+      </label>
+      <label>
+        <span>{{ $t('排序') }}</span>
+        <select
+          :value="sort"
+          @change="$emit('update:sort', ($event.target as HTMLSelectElement).value as RepositorySort)"
+        >
+          <option value="recent">{{ $t('最近更新') }}</option>
+          <option v-if="view === 'jobs'" value="added">{{ $t('最近添加') }}</option>
+          <option value="company">{{ $t('按公司') }}</option>
+          <option value="title">{{ $t('按名称') }}</option>
         </select>
       </label>
       <button

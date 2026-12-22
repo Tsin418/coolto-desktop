@@ -50,6 +50,8 @@ export class ReminderSchedulerCore {
       reminder: Reminder, missed: boolean,
     ) => ReminderNotificationPort,
     private readonly now: () => Date = () => new Date(),
+    /** Shows the reminder's application once its notification brought the window up. */
+    private readonly open: (reminder: Reminder) => void = () => undefined,
   ) {}
 
   public async scan(): Promise<void> {
@@ -81,8 +83,10 @@ export class ReminderSchedulerCore {
   #show(reminder: Reminder, now: Date): void {
     const key = this.#key(reminder);
     this.#active.add(key);
+    // One set for a time already past is shown right away; nobody missed it.
+    const due = Math.max(Date.parse(reminder.remindAt), Date.parse(reminder.updatedAt));
     const notification = this.createNotification(
-      reminder, now.getTime() - Date.parse(reminder.remindAt) > LATE_GRACE_MS,
+      reminder, now.getTime() - due > LATE_GRACE_MS,
     );
     this.#retain(notification);
     const release = (): void => { this.#retained.delete(notification); };
@@ -96,6 +100,7 @@ export class ReminderSchedulerCore {
       if (this.window.isMinimized()) this.window.restore();
       this.window.show();
       this.window.focus();
+      this.open(reminder);
     });
     notification.show();
   }

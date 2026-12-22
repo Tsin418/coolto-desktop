@@ -138,3 +138,12 @@ async function setup() {
   const run = await services.tasks.startRun({ taskId: task.id, wakeCause: "user" });
   return { services, task, run };
 }
+
+test("a company page that is not there is named, not only an HTTP code", async () => {
+  const answer = (status: number) => async () => new Response("{}", { status });
+  await assert.rejects(fetchGreenhouseJobs("acme", "Acme", answer(404)), /没有找到.*招聘页.*404/u);
+  await assert.rejects(fetchLeverJobs("acme", "Acme", answer(404)), /没有找到.*招聘页.*404/u);
+  await assert.rejects(fetchLeverJobs("acme", "Acme", answer(503)), /暂时无法读取.*503/u);
+  await assert.rejects(fetchLeverJobs("acme", "Acme", async () => { throw new TypeError("fetch failed"); }),
+    /连接不上 Lever/u);
+});

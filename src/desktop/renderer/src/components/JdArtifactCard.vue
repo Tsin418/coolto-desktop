@@ -23,7 +23,7 @@ function statusLabel(status: JdArtifactData["status"]): string {
 <template>
   <button
     class="jd-artifact-card"
-    :class="{ 'jd-saved': artifact.status === 'saved', 'jd-rejected': artifact.status === 'rejected' }"
+    :class="{ 'jd-rejected': artifact.status === 'rejected' }"
     type="button"
     @click="$emit('open', artifact.proposalId)"
   >
@@ -48,7 +48,7 @@ function statusLabel(status: JdArtifactData["status"]): string {
         <Briefcase v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
         {{ statusLabel(artifact.status) }}
         <template v-if="artifact.company"> · {{ artifact.company }}</template>
-        · {{ jdSourceLabel(artifact.sourceKind) }}
+        · {{ jdSourceLabel(artifact.sourceKind, artifact.sourceUrl) }}
       </span>
     </span>
     <ArrowUpRight

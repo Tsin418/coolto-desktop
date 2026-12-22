@@ -25,6 +25,7 @@ test("initialState exposes the current version and idle defaults", () => {
     percent: null,
     message: null,
     errorStage: null,
+    problem: null,
   });
 });
 
@@ -114,10 +115,11 @@ test("service maps driver events into state and notifies subscribers", () => {
   service.init();
 
   driver.emit("checking-for-update");
+  driver.emit("update-available", { version: "0.2.0", files: [{ url: "Coolto-0.2.0.zip" }] });
   driver.emit("update-available", { version: "0.2.0", files: [] });
 
   assert.deepEqual(seen, ["checking", "available", "error"]);
-  assert.equal(service.getState().errorStage, "install");
+  assert.equal(service.getState().problem, "no-installer");
 });
 
 test("service surfaces driver errors as the check error phase", () => {
@@ -134,8 +136,8 @@ test("concurrent checkForUpdates calls share a single driver check", async () =>
   const driver = new FakeUpdateDriver();
   const service = createService(driver);
   service.init();
-  const first = service.checkForUpdates("silent");
-  const second = service.checkForUpdates("manual");
+  const first = service.checkForUpdates();
+  const second = service.checkForUpdates();
   await Promise.all([first, second]);
   assert.equal(driver.checkCalls, 1);
 });
@@ -145,13 +147,13 @@ test("checkForUpdates failure lands in error phase and releases the lock", async
   driver.failChecks = true;
   const service = createService(driver);
   service.init();
-  await service.checkForUpdates("manual");
+  await service.checkForUpdates();
   assert.equal(service.getState().phase, "error");
-  await service.checkForUpdates("manual");
+  await service.checkForUpdates();
   assert.equal(driver.checkCalls, 2, "the lock must be released after failure");
 });
 
-test("auto-download runs after update-available and reports progress", async () => {
+test("a requested download is staged and becomes installable", async () => {
   const driver = new FakeUpdateDriver();
   const stagingRoot = await mkdtemp(join(tmpdir(), "update-test-"));
   const service = createService(driver, {
@@ -170,6 +172,7 @@ test("auto-download runs after update-available and reports progress", async () 
     version: "0.2.0",
     files: [{ url: "Coolto-0.2.0.zip", sha512: "hash", size: 100 }],
   });
+  void service.download();
   await until(() => service.getState().phase === "downloaded");
   const state = service.getState();
   assert.equal(state.phase, "downloaded");
@@ -189,6 +192,7 @@ test("download failure lands in the install error phase", async () => {
     version: "0.2.0",
     files: [{ url: "Coolto-0.2.0.zip" }],
   });
+  void service.download();
   await until(() => service.getState().phase === "error");
   assert.equal(service.getState().phase, "error");
   assert.equal(service.getState().errorStage, "install");
@@ -212,6 +216,7 @@ test("install in dev mode is fail-closed", async () => {
     version: "0.2.0",
     files: [{ url: "Coolto-0.2.0.zip" }],
   });
+  void service.download();
   await until(() => service.getState().phase === "downloaded");
   assert.equal(service.getState().phase, "downloaded");
   service.install();
@@ -241,19 +246,22 @@ test("checkPendingInstall is skipped in dev mode", async () => {
   assert.equal(service.getState().phase, "idle");
 });
 
-test("windows flow lets the driver auto-download and reports its events", async () => {
+test("windows flow lets the driver download on request and reports its events", async () => {
   const driver = new FakeUpdateDriver();
   const service = createService(driver, { platform: "win32" });
   service.init();
-  assert.equal(driver.autoDownload, true, "win32 driver must auto-download");
+  assert.equal(driver.autoDownload, false, "win32 driver must wait for the user");
 
-  driver.emit("update-available", { version: "0.2.0", files: [] });
+  driver.emit("update-available", { version: "0.2.0", files: WINDOWS_FILES });
   await sleep(10);
   assert.equal(
     service.getState().phase,
     "available",
     "win32 flow must not self-download after update-available",
   );
+  assert.equal(driver.downloadCalls, 0);
+  await service.download();
+  assert.equal(driver.downloadCalls, 1);
 
   driver.emit("download-progress", { percent: 30 });
   assert.equal(service.getState().phase, "downloading");
@@ -268,7 +276,7 @@ test("windows install runs quitAndInstall and enters installing", () => {
   const driver = new FakeUpdateDriver();
   const service = createService(driver, { platform: "win32" });
   service.init();
-  driver.emit("update-available", { version: "0.2.0", files: [] });
+  driver.emit("update-available", { version: "0.2.0", files: WINDOWS_FILES });
   driver.emit("download-progress", { percent: 100 });
   driver.emit("update-downloaded", { version: "0.2.0", files: [] });
   service.install();
@@ -283,13 +291,15 @@ test("windows install in dev mode is fail-closed", () => {
     isPackaged: false,
   });
   service.init();
-  driver.emit("update-available", { version: "0.2.0", files: [] });
+  driver.emit("update-available", { version: "0.2.0", files: WINDOWS_FILES });
   driver.emit("update-downloaded", { version: "0.2.0", files: [] });
   service.install();
   assert.equal(driver.quitAndInstallCalls, 0);
   assert.equal(service.getState().phase, "error");
   assert.equal(service.getState().errorStage, "install");
 });
+
+const WINDOWS_FILES = [{ url: "Coolto-0.2.0-x64.exe", sha512: "hash" }];
 
 function createService(
   driver: UpdateDriver,
@@ -338,6 +348,8 @@ async function until(condition: () => boolean, timeoutMs = 2_000): Promise<void>
 
 class FakeUpdateDriver implements UpdateDriver {
   public autoDownload = true;
+  public autoInstallOnAppQuit = true;
+  public downloadCalls = 0;
   public forceDevUpdateConfig = false;
   public checkCalls = 0;
   public failChecks = false;
@@ -351,6 +363,10 @@ class FakeUpdateDriver implements UpdateDriver {
   public async checkForUpdates(): Promise<void> {
     this.checkCalls += 1;
     if (this.failChecks) throw new Error("feed unreachable");
+  }
+
+  public async downloadUpdate(): Promise<void> {
+    this.downloadCalls += 1;
   }
 
   public quitAndInstall(): void {

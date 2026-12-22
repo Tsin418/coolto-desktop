@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Ellipsis, Menu, Plus, RefreshCw, Search } from "@lucide/vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
+
 import type { MaterialView } from "@desktop/types/material";
+import { useEscapeLayer } from "../composables/use-escape-layer";
 import MaterialLibraryStatusFilter from "./MaterialLibraryStatusFilter.vue";
 
 defineProps<{
@@ -10,7 +13,7 @@ defineProps<{
   busy: boolean;
   apiReady: boolean;
 }>();
-defineEmits<{
+const emit = defineEmits<{
   "update:query": [value: string];
   "update:status": [value: MaterialView["status"] | ""];
   toggleSidebar: [];
@@ -20,6 +23,24 @@ defineEmits<{
   refresh: [];
   clearFilters: [];
 }>();
+
+const menu = ref<HTMLElement>();
+const menuOpen = ref(false);
+useEscapeLayer(() => menuOpen.value, () => { menuOpen.value = false; });
+
+function choose(action: "restore" | "export"): void {
+  menuOpen.value = false;
+  if (action === "restore") emit("restorePackage");
+  else emit("exportPackage");
+}
+
+function closeOutside(event: MouseEvent): void {
+  if (!menu.value?.contains(event.target as Node)) menuOpen.value = false;
+}
+
+// Capturing: other menus keep their clicks to themselves.
+onMounted(() => window.addEventListener("click", closeOutside, true));
+onBeforeUnmount(() => window.removeEventListener("click", closeOutside, true));
 </script>
 
 <template>
@@ -35,19 +56,26 @@ defineEmits<{
         <Menu :size="17" aria-hidden="true" />
       </button>
       <h1>{{ $t('材料库') }}</h1>
-      <details class="material-more-actions no-drag">
-        <summary class="icon-button" :aria-label="$t('更多材料操作')" :title="$t('更多材料操作')">
+      <div ref="menu" class="material-more-actions no-drag">
+        <button
+          class="icon-button"
+          type="button"
+          :aria-expanded="menuOpen"
+          :aria-label="$t('更多材料操作')"
+          :title="$t('更多材料操作')"
+          @click="menuOpen = !menuOpen"
+        >
           <Ellipsis :size="16" aria-hidden="true" />
-        </summary>
-        <div class="material-more-menu" role="menu">
-          <button type="button" role="menuitem" :disabled="busy || !apiReady" @click="$emit('restorePackage')">
+        </button>
+        <div v-if="menuOpen" class="material-more-menu">
+          <button type="button" :disabled="busy || !apiReady" @click="choose('restore')">
             {{ $t('恢复备份') }}
           </button>
-          <button type="button" role="menuitem" :disabled="busy || !apiReady" @click="$emit('exportPackage')">
+          <button type="button" :disabled="busy || !apiReady" @click="choose('export')">
             {{ $t('导出备份') }}
           </button>
         </div>
-      </details>
+      </div>
       <div class="window-controls-slot no-drag" aria-hidden="true" />
     </div>
     <div class="material-library-header-toolbar no-drag">

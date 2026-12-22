@@ -1,4 +1,4 @@
-import { isOpenAiAddress, isSameServer } from "./agent/provider-address.js";
+import { isDeepSeekAddress, isOpenAiAddress, isSameServer } from "./agent/provider-address.js";
 import {
   DEFAULT_LLM_BASE_URL,
   DEFAULT_LLM_MODEL_ID,
@@ -8,31 +8,51 @@ import {
 export { DEFAULT_LLM_BASE_URL } from "./local-desktop.js";
 
 /**
- * Used when the environment points at OpenAI and names no model. pi-ai lists it as a
- * non-reasoning model (so it takes the agent's temperature) with a 1M-token window.
+ * Used when the environment points at OpenAI and names no model. It takes tools over Chat
+ * Completions and is in pi-ai's catalogue; gpt-4.1-mini is switched off on 2027-01-14.
  */
-export const DEFAULT_OPENAI_MODEL_ID = "gpt-4.1-mini";
+export const DEFAULT_OPENAI_MODEL_ID = "gpt-5.6-luna";
+
+/** Names DeepSeek switched off on 2026-07-24. The app used to fill in the first one itself. */
+const RETIRED_DEEPSEEK_MODELS = new Set(["deepseek-chat", "deepseek-reasoner"]);
 
 export interface AiProviderConfig {
   baseUrl: string;
   apiKey: string;
   modelId: string;
+  /** Tokens the model can handle at once, when the user knows better than the catalogue. */
+  contextWindow?: number;
 }
 
 export interface AiProviderPublicView {
   baseUrl: string;
   modelId: string;
   hasApiKey: boolean;
+  contextWindow?: number;
+}
+
+/** Below this a number was most likely meant in thousands ("128"). */
+export const MIN_CONTEXT_WINDOW = 1_024;
+export const MAX_CONTEXT_WINDOW = 10_000_000;
+
+export function isContextWindow(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value)
+    && value >= MIN_CONTEXT_WINDOW && value <= MAX_CONTEXT_WINDOW;
 }
 
 export function normalizeAiProviderConfig(
   input: Partial<AiProviderConfig>,
   fallback: Partial<AiProviderConfig> = {},
 ): AiProviderConfig {
+  const baseUrl = trimOrDefault(input.baseUrl, fallback.baseUrl, DEFAULT_LLM_BASE_URL);
+  const modelId = trimOrDefault(input.modelId, fallback.modelId, DEFAULT_LLM_MODEL_ID);
+  const contextWindow = [input.contextWindow, fallback.contextWindow].find(isContextWindow);
   return {
-    baseUrl: trimOrDefault(input.baseUrl, fallback.baseUrl, DEFAULT_LLM_BASE_URL),
+    baseUrl,
     apiKey: trimOrDefault(input.apiKey, fallback.apiKey, ""),
-    modelId: trimOrDefault(input.modelId, fallback.modelId, DEFAULT_LLM_MODEL_ID),
+    modelId: isDeepSeekAddress(baseUrl) && RETIRED_DEEPSEEK_MODELS.has(modelId)
+      ? DEFAULT_LLM_MODEL_ID : modelId,
+    ...(contextWindow ? { contextWindow } : {}),
   };
 }
 
@@ -74,11 +94,13 @@ export function readAiProviderFromEnv(
   const vendorKey = isSameServer(address, read("OPENAI_BASE_URL") || OPENAI_LLM_BASE_URL) && openAiKey
     || isSameServer(address, DEFAULT_LLM_BASE_URL) && deepSeekKey
     || "";
+  const contextWindow = Number(read("LLM_CONTEXT_WINDOW"));
   return {
     baseUrl,
     apiKey: read("LLM_API_KEY") || vendorKey,
     modelId: read("LLM_MODEL") || read("COOLTO_MODEL")
       || (isOpenAiAddress(address) ? DEFAULT_OPENAI_MODEL_ID : ""),
+    ...(isContextWindow(contextWindow) ? { contextWindow } : {}),
   };
 }
 
@@ -89,6 +111,7 @@ export function toAiProviderPublicView(
     baseUrl: config.baseUrl,
     modelId: config.modelId,
     hasApiKey: config.apiKey.length > 0,
+    ...(config.contextWindow ? { contextWindow: config.contextWindow } : {}),
   };
 }
 

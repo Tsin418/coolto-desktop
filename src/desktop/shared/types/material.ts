@@ -24,7 +24,12 @@ export interface MaterialView {
   citationCount: number;
   relatedExperienceIds: string[];
   lastError: string | null;
+  /** The whole text, only from `get`; the list carries none. */
+  text?: string;
 }
+
+/** `duplicate`: this file was in the library before and was not added again. */
+export type MaterialImportView = MaterialView & { duplicate: boolean };
 export interface MaterialSearchOptions {
   query?: string;
   status?: MaterialViewStatus;
@@ -82,9 +87,11 @@ export interface MaterialExportReceipt {
 
 export interface MaterialApi {
   select(): Promise<MaterialSelectedFileMetadata[]>;
+  /** A file the user dropped on the library; its path stays in the host. */
+  selectFile(file: File): Promise<MaterialSelectedFileMetadata[]>;
   list(options?: MaterialSearchOptions): Promise<MaterialView[]>;
   get(materialId: string): Promise<MaterialView | undefined>;
-  import(input: MaterialImportViewInput): Promise<MaterialView>;
+  import(input: MaterialImportViewInput): Promise<MaterialImportView>;
   processOcr(materialId: string): Promise<MaterialView>;
   confirmOcr(materialId: string, correctedText?: string): Promise<MaterialView>;
   prepareRelation(input: {

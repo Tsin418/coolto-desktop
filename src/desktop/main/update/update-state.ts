@@ -12,6 +12,7 @@ export function initialState(currentVersion: string): AppUpdateState {
     percent: null,
     message: null,
     errorStage: null,
+    problem: null,
   };
 }
 
@@ -26,6 +27,7 @@ export function reduceUpdateState(
         phase: "checking",
         message: null,
         errorStage: null,
+        problem: null,
       };
     case "not-available":
       return {
@@ -35,6 +37,7 @@ export function reduceUpdateState(
         percent: null,
         message: null,
         errorStage: null,
+        problem: null,
       };
     case "available":
       return {
@@ -44,6 +47,16 @@ export function reduceUpdateState(
         percent: null,
         message: null,
         errorStage: null,
+        problem: null,
+      };
+    case "download-started":
+      return {
+        ...state,
+        phase: "downloading",
+        percent: 0,
+        message: null,
+        errorStage: null,
+        problem: null,
       };
     case "download-progress":
       return {
@@ -52,6 +65,7 @@ export function reduceUpdateState(
         percent: clampPercent(event.percent),
         message: null,
         errorStage: null,
+        problem: null,
       };
     case "downloaded":
       return {
@@ -61,6 +75,7 @@ export function reduceUpdateState(
         percent: 100,
         message: null,
         errorStage: null,
+        problem: null,
       };
     case "installing":
       return {
@@ -68,6 +83,7 @@ export function reduceUpdateState(
         phase: "installing",
         message: null,
         errorStage: null,
+        problem: null,
       };
     case "error":
       return {
@@ -75,6 +91,8 @@ export function reduceUpdateState(
         phase: "error",
         message: event.message,
         errorStage: event.stage,
+        problem: event.problem ?? null,
+        updateVersion: event.version ?? state.updateVersion,
       };
   }
 }

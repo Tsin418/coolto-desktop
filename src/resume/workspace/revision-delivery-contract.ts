@@ -4,11 +4,20 @@ import {
   type ResumeCompileResult,
 } from "../compiler-types.js";
 import { ResumePdfExportError } from "../export/errors.js";
+import {
+  belowStandardShortfalls,
+  isConfirmedBelowStandardLayout,
+  isConfirmedLayoutShortfall,
+  type ResumeShortfallCode,
+} from "./below-standard-delivery.js";
 import { resumeGenerationReadiness } from "./generation-readiness.js";
 import type { ResumeStructure } from "../types.js";
 import type { ResumeWorkspace } from "./types.js";
 import type { RevisionDeliveryManifest } from "../export/types.js";
+import { sameRevisionDelivery } from "./revision-delivery-manifest.js";
 export type { RevisionDeliveryManifest } from "../export/types.js";
+export { parseRevisionDeliveryManifest, sameRevisionDelivery } from
+  "./revision-delivery-manifest.js";
 
 export type RevisionDeliveryConsumer = "preview" | "save" | "pdf";
 
@@ -24,13 +33,19 @@ export interface RevisionDeliveryPayload extends RevisionDeliveryFrozenPayload {
   readonly currentCompileResult: ResumeCompileResult;
 }
 
-/** Freezes one current, mechanically qualified workspace for delivery. */
+/**
+ * Freezes one current, mechanically qualified workspace for delivery. A below-standard one is
+ * accepted only on request, and then the manifest names what it falls short of.
+ */
 export function createRevisionDeliveryManifest(
   workspace: ResumeWorkspace,
   consumer: RevisionDeliveryConsumer = "preview",
+  options: { allowBelowStandard?: boolean } = {},
 ): RevisionDeliveryManifest {
   const readiness = resumeGenerationReadiness(workspace);
-  if (!readiness.ready) {
+  const shortfalls = options.allowBelowStandard
+    ? belowStandardShortfalls(workspace) : undefined;
+  if (!readiness.ready && !shortfalls) {
     throw new Error(
       `Resume delivery requires current mechanical readiness: ${readiness.blockers
         .map((blocker) => blocker.code)
@@ -49,6 +64,7 @@ export function createRevisionDeliveryManifest(
     sourceFingerprint: workspace.sourceSnapshot.sourceFingerprint,
     structureHash: sha256(stableStringify(workspace.structure)),
     compileHash: mechanicalCompileHash(workspace.compileResult),
+    ...(shortfalls ? { shortfalls: Object.freeze(shortfalls) } : {}),
   });
 }
 
@@ -57,7 +73,9 @@ export function assertRevisionDeliveryCurrent(
   manifest: RevisionDeliveryManifest,
   workspace: ResumeWorkspace,
 ): void {
-  const current = createRevisionDeliveryManifest(workspace, manifest.consumer);
+  const current = createRevisionDeliveryManifest(workspace, manifest.consumer, {
+    allowBelowStandard: Boolean(manifest.shortfalls),
+  });
   if (sameRevisionDelivery(manifest, current)) return;
   throw new Error(
     "Resume delivery is stale: candidate, revision, source, structure, or compile measurement changed",
@@ -108,7 +126,7 @@ export function assertRevisionDeliveryPayloadCurrent(
   ) {
     throw new Error(STALE_PAYLOAD_MESSAGE);
   }
-  const failures = layoutGateFailures(current);
+  const failures = layoutGateFailures(current, input.manifest.shortfalls);
   if (failures.length) {
     throw new ResumePdfExportError(
       "resume_pdf_layout_failed",
@@ -128,10 +146,19 @@ function renderingContract(result: ResumeCompileResult): unknown {
   };
 }
 
-/** The renderer's own verdict plus the hard one-page gates, same tolerance. */
-function layoutGateFailures(result: ResumeCompileResult): string[] {
-  const failures: string[] = result.violations.map((item) => item.code);
-  if (!result.qualified) failures.push("layout_not_qualified");
+/**
+ * The renderer's own verdict plus the hard one-page gates, same tolerance. Only failures the
+ * user confirmed for this frozen revision are left out.
+ */
+function layoutGateFailures(
+  result: ResumeCompileResult,
+  shortfalls: readonly ResumeShortfallCode[] | undefined,
+): string[] {
+  const failures: string[] = result.violations.map((item) => item.code)
+    .filter((code) => !isConfirmedLayoutShortfall(code, shortfalls));
+  if (!result.qualified && !isConfirmedBelowStandardLayout(result, shortfalls)) {
+    failures.push("layout_not_qualified");
+  }
   if (!result.fontsReady) failures.push("font_unavailable");
   if (result.pageCount > 1) failures.push("multiple_pages");
   if (!(result.pageCount >= 1)) failures.push("invalid_page_geometry");
@@ -153,65 +180,4 @@ export function mechanicalCompileHash(result: ResumeCompileResult): string {
     ...mechanical
   } = result;
   return sha256(stableStringify(mechanical));
-}
-
-const DELIVERY_MANIFEST_KEYS: Record<string, true> = { consumer: true, candidateId: true, revision: true, observedRevision: true, sourceFingerprint: true, structureHash: true, compileHash: true };
-
-export function parseRevisionDeliveryManifest(
-  value: unknown,
-): RevisionDeliveryManifest | undefined {
-  if (value === undefined) return undefined;
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("简历交付版本参数无效");
-  }
-  const record = value as Record<string, unknown>;
-  if (
-    Object.keys(record).some((key) => !DELIVERY_MANIFEST_KEYS[key]) ||
-    !isConsumer(record.consumer) ||
-    !isNonEmptyString(record.candidateId) ||
-    !isRevision(record.revision) ||
-    !isRevision(record.observedRevision) ||
-    !isNonEmptyString(record.sourceFingerprint) ||
-    !isSha256(record.structureHash) ||
-    !isSha256(record.compileHash)
-  ) {
-    throw new Error("简历交付版本参数无效");
-  }
-  return {
-    consumer: record.consumer,
-    candidateId: record.candidateId,
-    revision: record.revision,
-    observedRevision: record.observedRevision,
-    sourceFingerprint: record.sourceFingerprint,
-    structureHash: record.structureHash,
-    compileHash: record.compileHash,
-  };
-}
-
-function isConsumer(value: unknown): value is RevisionDeliveryManifest["consumer"] {
-  return value === "preview" || value === "save" || value === "pdf";
-}
-
-function isRevision(value: unknown): value is number {
-  return Number.isInteger(value) && Number(value) >= 0;
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && Boolean(value);
-}
-
-function isSha256(value: unknown): value is string {
-  return typeof value === "string" && /^[a-f0-9]{64}$/iu.test(value);
-}
-/** Consumers may differ; the delivered candidate and measured revision may not. */
-export function sameRevisionDelivery(
-  left: RevisionDeliveryManifest,
-  right: RevisionDeliveryManifest,
-): boolean {
-  return left.candidateId === right.candidateId &&
-    left.revision === right.revision &&
-    left.observedRevision === right.observedRevision &&
-    left.sourceFingerprint === right.sourceFingerprint &&
-    left.structureHash === right.structureHash &&
-    left.compileHash === right.compileHash;
 }

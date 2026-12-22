@@ -13,6 +13,7 @@ export function jdReference(
   return {
     id,
     title: jd?.title ?? (snapshot?.trim() || "引用 JD 已缺失"),
+    ...(jd?.company ? { company: jd.company } : {}),
     state: jd ? "linked" : "missing",
   };
 }
@@ -23,7 +24,7 @@ export function resumeReference(
   resumes: ReadonlyMap<string, ResumeLibraryEntry>,
 ): JobRepositoryReference {
   if (!id) {
-    return { id: null, title: snapshot?.trim() || "未关联 Resume", state: "empty" };
+    return { id: null, title: snapshot?.trim() || "未关联简历", state: "empty" };
   }
   const resume = resumes.get(id);
   return {

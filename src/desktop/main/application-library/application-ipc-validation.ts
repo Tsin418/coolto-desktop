@@ -12,19 +12,19 @@ const STATUSES = new Set([
 ]);
 
 const CREATE_KEYS = new Set([
-  "jdId", "resumeId", "companyName", "roleName", "jdTitleSnapshot",
+  "jdId", "resumeId", "resumeFileId", "companyName", "roleName", "jdTitleSnapshot",
   "resumeTitleSnapshot", "resumeContentHashSnapshot", "deliveryMethod",
   "targetUrl", "appliedAt", "pendingConfirmation", "source", "dedupeKey",
   "companyBusiness", "roleSummary", "companyCulture", "idempotencyKey",
 ]);
 
 const UPDATE_KEYS = new Set([
-  "jdId", "resumeId", "resumeContentHashSnapshot", "companyName", "roleName",
+  "jdId", "resumeId", "resumeFileId", "resumeContentHashSnapshot", "companyName", "roleName",
   "deliveryMethod", "targetUrl", "appliedAt", "pendingConfirmation",
   "companyBusiness", "roleSummary", "companyCulture", "rejectionReason",
 ]);
 
-const TRANSITION_KEYS = new Set(["toStatus", "occurredAt", "reason"]);
+const TRANSITION_KEYS = new Set(["toStatus", "occurredAt", "reason", "correction"]);
 
 const LIST_KEYS = new Set(["status", "query", "jdId", "resumeId", "cursor", "limit"]);
 
@@ -51,7 +51,7 @@ export function parseApplicationCreate(value: unknown): ApplicationCreateInput {
     deliveryMethod: enumValue(record.deliveryMethod, DELIVERY_METHODS, "deliveryMethod"),
   };
   for (const key of [
-    "jdId", "resumeId", "jdTitleSnapshot", "resumeTitleSnapshot",
+    "jdId", "resumeId", "resumeFileId", "jdTitleSnapshot", "resumeTitleSnapshot",
     "resumeContentHashSnapshot", "targetUrl", "appliedAt", "dedupeKey",
     "companyBusiness", "roleSummary", "companyCulture",
   ] as const) {
@@ -91,6 +91,9 @@ export function parseApplicationUpdate(value: unknown): {
     companyCulture: nullableString(changes.companyCulture, "companyCulture"),
     rejectionReason: nullableString(changes.rejectionReason, "rejectionReason"),
   };
+  if (changes.resumeFileId !== undefined) {
+    result.resumeFileId = nullableString(changes.resumeFileId, "resumeFileId");
+  }
   if (changes.resumeContentHashSnapshot !== undefined) {
     result.resumeContentHashSnapshot = nullableString(
       changes.resumeContentHashSnapshot, "resumeContentHashSnapshot",
@@ -115,6 +118,9 @@ export function parseApplicationTransition(value: unknown): {
   }
   if (transition.reason !== undefined) {
     result.reason = nullableString(transition.reason, "reason");
+  }
+  if (transition.correction !== undefined && bool(transition.correction, "correction")) {
+    result.correction = true;
   }
   return { applicationId: parseApplicationId(record.applicationId), transition: result };
 }

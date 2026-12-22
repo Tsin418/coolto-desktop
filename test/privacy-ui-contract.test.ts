@@ -7,10 +7,11 @@ async function source(name: string): Promise<string> {
 }
 
 test("privacy dialogs keep destructive states keyboard reachable", async () => {
-  const [exportDialog, deletionDialog, section] = await Promise.all([
+  const [exportDialog, deletionDialog, section, clear] = await Promise.all([
     source("components/DataExportDialog.vue"),
     source("components/AccountDeletionDialog.vue"),
     source("components/PrivacyDataSection.vue"),
+    source("components/ClearLocalData.vue"),
   ]);
   for (const dialog of [exportDialog, deletionDialog]) {
     assert.match(dialog, /aria-modal="true"/u);
@@ -22,12 +23,13 @@ test("privacy dialogs keep destructive states keyboard reachable", async () => {
   assert.match(exportDialog, /privacy-export-description/u);
   assert.match(deletionDialog, /delete-account-warning/u);
   assert.match(deletionDialog, /third-party|外部/u);
-  assert.match(section, /partial_failure/u);
-  assert.match(section, /blocked/u);
+  assert.match(section, /<ClearLocalData :clear="api\.data\.clearLocal"/u);
+  assert.match(clear, /partial_failure/u);
+  assert.match(clear, /blocked/u);
   assert.match(section, /data-export-trigger/u);
   assert.match(section, /导出本机数据/u);
-  assert.match(section, /清除本机数据/u);
-  assert.doesNotMatch(section, /云端资产保留/u);
+  assert.match(clear, /清除本机数据/u);
+  assert.doesNotMatch(section + clear, /云端资产保留/u);
   assert.doesNotMatch(section, /deletionTrigger/u);
   assert.match(section, /nextTick/u);
 });

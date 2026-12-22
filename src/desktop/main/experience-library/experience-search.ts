@@ -2,6 +2,7 @@ import type {
   ExperienceDetail,
   ExperienceSearchOptions,
 } from "../../../api/types.js";
+import { stripMaterialMarkers } from "../../../experience/material-content.js";
 import {
   compareKeysetDesc,
   encodeKeysetCursor,
@@ -40,7 +41,7 @@ function searchText(experience: ExperienceDetail): string {
     experience.role,
     experience.location,
     ...experience.tags,
-    experience.currentRevision?.content,
+    stripMaterialMarkers(experience.currentRevision?.content ?? ""),
   ].filter((value): value is string => typeof value === "string")
     .map(normalize)
     .join(" ");

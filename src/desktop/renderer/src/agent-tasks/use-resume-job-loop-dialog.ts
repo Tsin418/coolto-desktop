@@ -6,6 +6,7 @@ import type {
   JobRepositoryResume,
 } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { jobBoardSource } from "./job-board-link.js";
 
 export function useResumeJobLoopDialog(input: {
   api: DesktopApi;
@@ -36,7 +37,12 @@ export function useResumeJobLoopDialog(input: {
     const resumeId = input.resume.resumeId;
     if (!resumeId || !input.conversationId) return fail("当前简历或任务对话不可用");
     if (form.sources.some((item) => !item.sourceKey.trim() || !item.company.trim())) {
-      return fail("请填写每个岗位源的公司和 Source Key");
+      return fail("请填写每个岗位来源的公司和招聘页网址");
+    }
+    for (const item of form.sources) {
+      const source = jobBoardSource(item.sourceKey, item.provider);
+      if (!source) return fail("认不出这个招聘页网址。目前支持 Greenhouse 和 Lever 的公开招聘页");
+      Object.assign(item, source);
     }
     busy.value = true; error.value = undefined;
     try {

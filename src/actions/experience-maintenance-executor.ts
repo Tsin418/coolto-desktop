@@ -14,7 +14,7 @@ export function createExperienceMaintenanceExecutor(
         ? proposals.executeMany(payload.proposalIds)
         : payload.proposalIds.map((id) => proposals.execute(id));
       return {
-        summary: `已将 ${results.length} 条经历修正加入本地同步队列`,
+        summary: `已保存到经历仓库：${results.length} 条经历。`,
         details: { changedCount: results.length },
       };
     },

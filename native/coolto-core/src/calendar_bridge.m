@@ -10,11 +10,12 @@ static dispatch_queue_t CooltoCalendarQueue(void) {
   return queue;
 }
 
+// Only read and written on CooltoCalendarQueue().
+static EKEventStore *CooltoStore;
+
 static EKEventStore *CooltoCalendarStore(void) {
-  static EKEventStore *store;
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{ store = [[EKEventStore alloc] init]; });
-  return store;
+  if (!CooltoStore) CooltoStore = [[EKEventStore alloc] init];
+  return CooltoStore;
 }
 
 static char *CooltoJSON(NSDictionary *value) {
@@ -49,7 +50,9 @@ static BOOL CooltoApply(EKEvent *event, NSDictionary *input, NSString **error) {
   NSString *title = input[@"title"];
   NSDate *start = CooltoDate(input[@"startAt"]);
   NSDate *end = CooltoDate(input[@"endAt"]);
-  NSTimeZone *timezone = [NSTimeZone timeZoneWithName:input[@"timezone"]];
+  // timeZoneWithName: raises on anything but a string.
+  NSString *zone = input[@"timezone"];
+  NSTimeZone *timezone = [zone isKindOfClass:NSString.class] ? [NSTimeZone timeZoneWithName:zone] : nil;
   if (![title isKindOfClass:NSString.class] || !start || !end || !timezone) {
     if (error) *error = @"Calendar event 内容无效";
     return NO;
@@ -112,6 +115,8 @@ char *coolto_calendar_request_access(int full_access) {
   });
   dispatch_semaphore_wait(semaphore, DISPATCH_TIME_FOREVER);
   if (!granted) return CooltoJSON(CooltoError(requestError.localizedDescription));
+  // A store opened before the grant does not see the user's events; the next call opens a new one.
+  dispatch_sync(CooltoCalendarQueue(), ^{ CooltoStore = nil; });
   return CooltoJSON(@{ @"ok": @YES,
     @"status": @(coolto_calendar_authorization_status()) });
 }

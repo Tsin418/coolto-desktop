@@ -72,6 +72,7 @@ test("opening and resetting a local Resume keeps an exact persistent context", a
     activeArtifactType: ref("resume"),
     artifactOpen: ref(false),
     closeNarrowSidebar: () => undefined,
+    focusComposer: async () => undefined,
     conversationsApi: api as never,
   });
 
@@ -86,6 +87,23 @@ test("opening and resetting a local Resume keeps an exact persistent context", a
   assert.deepEqual(current.value?.messages, []);
   assert.equal(current.value?.activeResumeArtifactId, "draft-1");
   assert.equal(resumeReference.value?.artifactId, "draft-1");
+});
+
+test("a new chat is ready to type in", async () => {
+  const { useResumeConversationContext } = await import(
+    "../src/desktop/renderer/src/app/use-resume-conversation-context.js"
+  );
+  const steps: string[] = [];
+  const controller = useResumeConversationContext({
+    session: {
+      authenticatedReady: ref(false), createConversation: async () => { steps.push("create"); },
+    },
+    workspace: {}, preview: { resetResumePreview: () => undefined },
+    activeView: ref("tracker"), artifactOpen: ref(true), closeNarrowSidebar: () => undefined,
+    focusComposer: async () => { steps.push("focus"); },
+  } as unknown as Parameters<typeof useResumeConversationContext>[0]);
+  await controller.createChat();
+  assert.deepEqual(steps, ["create", "focus"]);
 });
 
 function conversation(id: string, updatedAt: string): ConversationDetail {

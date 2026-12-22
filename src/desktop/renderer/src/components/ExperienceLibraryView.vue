@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Library } from "@lucide/vue";
+import { useTemplateRef } from "vue";
 import type { ExperienceImportFocus } from "../experiences/experience-import-focus";
 import { useExperienceLibraryController } from "../experiences/use-experience-library-controller";
 import ExperienceDetail from "./ExperienceDetail.vue";
@@ -32,15 +33,18 @@ const {
   refresh,
   restoreRevision,
   selectExperience,
-  syncAll,
-  syncing,
   updateFilter,
 } = useExperienceLibraryController(
   () => props.importFocus,
   () => emit("clearImportFocus"),
 );
 
+const editor = useTemplateRef<InstanceType<typeof ExperienceEditor>>("editor");
 defineExpose({ confirmLeave: maintenance.confirmLeave });
+
+function submitEditor(): Promise<boolean> {
+  return editor.value?.submit() ?? Promise.resolve(false);
+}
 
 function selectAndReport(experienceId: string): void {
   selectExperience(experienceId);
@@ -69,8 +73,6 @@ function selectAndReport(experienceId: string): void {
       @refresh="refresh"
       @new-experience="newExperience"
       @toggle-sidebar="$emit('toggleSidebar')"
-      @sync-all="syncAll"
-      :syncing="syncing"
     />
 
     <ExperienceImportFocusBar
@@ -120,7 +122,7 @@ function selectAndReport(experienceId: string): void {
       <strong>
         {{ page.status.value === 'archived' ? $t('尚无已归档经历') : $t('尚无在用经历') }}
       </strong>
-        <p>{{ $t('可以新建经历，也可以回到对话从现有简历导入。') }}</p>
+      <p v-if="page.status.value !== 'archived'">{{ $t('可以新建经历，也可以回到对话从现有简历导入。') }}</p>
     </div>
     <div v-else class="experience-layout">
       <aside class="experience-list-pane">
@@ -129,12 +131,13 @@ function selectAndReport(experienceId: string): void {
           :selected-id="page.selectedId.value"
           :highlighted-ids="page.focusedIds.value"
           :query="page.query.value"
-          :empty-label="$t('没有符合当前搜索或筛选条件的经历')"
+          :empty-label="page.catalog.value.length ? $t('没有符合当前搜索或筛选条件的经历') : $t('这里还没有经历')"
           @select="selectAndReport"
         />
       </aside>
       <section class="experience-detail-pane">
         <ExperienceEditor
+          ref="editor"
           v-if="maintenance.editorMode.value && maintenance.initialDraft.value"
           :key="`${maintenance.editorMode.value}:${maintenance.editorExperienceId.value || 'new'}`"
           :mode="maintenance.editorMode.value"
@@ -187,9 +190,9 @@ function selectAndReport(experienceId: string): void {
     </Transition>
     <Transition name="overlay-fade">
       <ExperienceUnsavedDialog
-        v-if="maintenance.unsavedOpen.value"
-        @stay="maintenance.answerLeave(false)"
-        @discard="maintenance.answerLeave(true)"
+        v-if="maintenance.unsaved.asking.value"
+        :reason="maintenance.unsaved.asking.value"
+        @answer="maintenance.unsaved.answer($event, submitEditor)"
       />
     </Transition>
   </div>

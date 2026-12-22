@@ -1,7 +1,7 @@
 import type { WebContents } from "electron";
 import { BrowserWindow, dialog } from "electron";
 import type { FileUploadOutcome } from "../../../browser/types.js";
-import { runPageScript } from "./browser-page-script.js";
+import { hostText } from "../host-language.js";
 
 /** Browser file injection is host-only; page scripts never receive a path. */
 export interface FileUploadResult { fileCount: number; }
@@ -12,6 +12,8 @@ interface CdpNode {
   nodeName?: string;
   attributes?: string[];
   children?: CdpNode[];
+  /** Only on a document node: the address it really shows now. */
+  documentURL?: string;
   contentDocument?: CdpNode;
   shadowRoots?: CdpNode[];
 }
@@ -27,16 +29,14 @@ export async function probeFileInput(
   return withDebugger(contents, async (debuggerHandle) => {
     const expected = expectedOrigin === undefined
       ? contents.mainFrame?.origin ?? null : expectedOrigin;
-    if (!await frameTopologySafe(contents, expected)) {
-      return { ok: false, reason: "frame_topology_unavailable", accept: "", multiple: false };
-    }
-    const node = await findFileNode(contents, debuggerHandle, fillId, expected);
-    if (!node) return { ok: false, reason: "element_not_found", accept: "", multiple: false };
+    if (!mainFrameShows(contents, expected)) return refused("page_changed");
+    const node = await findFileNode(debuggerHandle, fillId, expected);
+    if (!node) return refused("element_not_found");
     const attrs = attributes(node);
     if ((node.nodeName ?? "").toUpperCase() !== "INPUT" || attrs.type?.toLowerCase() !== "file") {
-      return { ok: false, reason: "not_file_input", accept: "", multiple: false };
+      return refused("not_file_input");
     }
-    if (attrs.disabled !== undefined) return { ok: false, reason: "element_disabled", accept: "", multiple: false };
+    if (attrs.disabled !== undefined) return refused("element_disabled");
     return { ok: true, accept: (attrs.accept ?? "").slice(0, 200), multiple: attrs.multiple !== undefined };
   });
 }
@@ -67,8 +67,8 @@ export function buildFileFilters(accept: string): { name: string; extensions: st
     // Dialog filters take a single, dot-free extension (".tar.gz" -> "gz"), as Electron requires.
     .map((token) => token.slice(token.lastIndexOf(".") + 1).toLowerCase()).filter(Boolean);
   const filters: { name: string; extensions: string[] }[] = [];
-  if (extensions.length > 0) filters.push({ name: "允许的文件", extensions: [...new Set(extensions)] });
-  filters.push({ name: "所有文件", extensions: ["*"] }); return filters;
+  if (extensions.length > 0) filters.push({ name: hostText("允许的文件"), extensions: [...new Set(extensions)] });
+  filters.push({ name: hostText("所有文件"), extensions: ["*"] }); return filters;
 }
 export async function pickLocalFiles(parent: BrowserWindow | undefined, options: { accept: string; multiple: boolean }): Promise<string[]> {
   const properties: Array<"openFile" | "multiSelections"> = ["openFile"];
@@ -88,80 +88,62 @@ export async function setFileInputFiles(
   return withDebugger(contents, async (debuggerHandle) => {
     const expected = expectedOrigin === undefined
       ? contents.mainFrame?.origin ?? null : expectedOrigin;
-    if (!await frameTopologySafe(contents, expected)) {
-      throw new Error("frame_topology_unavailable");
-    }
-    const node = await findFileNode(contents, debuggerHandle, fillId, expected);
+    if (!mainFrameShows(contents, expected)) throw new Error(uploadReason("page_changed"));
+    const node = await findFileNode(debuggerHandle, fillId, expected);
     if (!node) throw new Error("目标元素不存在（element_not_found）");
     const attrs = attributes(node);
     if ((node.nodeName ?? "").toUpperCase() !== "INPUT" || attrs.type?.toLowerCase() !== "file") {
       throw new Error("目标不是原生 <input type=file>");
     }
     if (attrs.disabled !== undefined) throw new Error("目标文件输入框已禁用（element_disabled）");
-    if (!await frameTopologySafe(contents, expected)) {
-      throw new Error("frame_topology_changed");
-    }
+    if (!mainFrameShows(contents, expected)) throw new Error(uploadReason("page_changed"));
     await debuggerHandle.sendCommand("DOM.setFileInputFiles", { nodeId: node.nodeId, files: filePaths });
     const resolved = await debuggerHandle.sendCommand("DOM.resolveNode", { nodeId: node.nodeId }) as { object?: { objectId?: string } };
     const objectId = resolved.object?.objectId;
     if (!objectId) throw new Error("无法获取文件输入框的 objectId");
-    const dispatched = await debuggerHandle.sendCommand("Runtime.callFunctionOn", {
-      objectId, returnByValue: true, functionDeclaration: "function () { this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true })); return { ok: true, fileCount: this.files ? this.files.length : 0 }; }",
+    // The command fires input and change itself; repeating them made sites upload the file twice.
+    const chosen = await debuggerHandle.sendCommand("Runtime.callFunctionOn", {
+      objectId, returnByValue: true,
+      functionDeclaration: "function () { return { ok: true, fileCount: this.files ? this.files.length : 0 }; }",
     }) as EvaluateResult;
-    return { fileCount: readFileCount(dispatched, filePaths.length) };
+    return { fileCount: readFileCount(chosen, filePaths.length) };
   });
 }
 
 async function findFileNode(
-  contents: WebContents,
-  debuggerHandle: BrowserDebugger,
-  fillId: string,
-  expectedOrigin: string | null,
+  debuggerHandle: BrowserDebugger, fillId: string, origin: string | null,
 ): Promise<CdpNode | null> {
-  if (!await frameTopologySafe(contents, expectedOrigin)) return null;
   const document = await debuggerHandle.sendCommand("DOM.getDocument", { depth: -1, pierce: true }) as DomDocument;
-  return document.root ? findNode(document.root, fillId, expectedOrigin) : null;
+  return document.root ? findNode(document.root, fillId, origin) : null;
 }
-function findNode(node: CdpNode, fillId: string, documentOrigin: string | null): CdpNode | null {
+/**
+ * Searches the page and its own-site frames. Frames of other sites (captcha, statistics) are on
+ * almost every application page: they are left out, not a reason to refuse the page's own field.
+ */
+function findNode(node: CdpNode, fillId: string, origin: string | null): CdpNode | null {
   if (attributes(node)["data-fill-id"] === fillId) return node;
   for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) {
-    const found = findNode(child, fillId, documentOrigin); if (found) return found;
+    const found = findNode(child, fillId, origin); if (found) return found;
   }
-  if (node.contentDocument && sameOriginFrame(node, documentOrigin)) {
-    return findNode(node.contentDocument, fillId, documentOrigin);
+  if (node.contentDocument && sameOriginFrame(node, origin)) {
+    return findNode(node.contentDocument, fillId, origin);
   }
   return null;
 }
-function sameOriginFrame(node: CdpNode, origin: string | null): boolean {
-  if (!origin) return false;
-  const src = attributes(node).src;
-  if (!src || src === "about:blank" || src === "about:srcdoc") return true;
-  try { return new URL(src, origin).origin === origin; } catch { return false; }
+function sameOriginFrame(frame: CdpNode, origin: string | null): boolean {
+  const sandbox = attributes(frame).sandbox;
+  if (!origin || sandbox !== undefined && !/(?:^|\s)allow-same-origin(?:\s|$)/iu.test(sandbox)) return false;
+  // Not the src attribute: a frame can have been sent elsewhere since.
+  const url = frame.contentDocument?.documentURL ?? "";
+  if (url === "" || url === "about:blank" || url === "about:srcdoc") return true;
+  try { return new URL(url).origin === origin; } catch { return false; }
 }
-async function frameTopologySafe(
-  contents: WebContents,
-  expectedOrigin: string | null,
-): Promise<boolean> {
+function mainFrameShows(contents: WebContents, origin: string | null): boolean {
   const main = contents.mainFrame;
-  try {
-    if (!main || !expectedOrigin || main.isDestroyed() || main.detached ||
-        main.origin !== expectedOrigin) return false;
-    const frames = main.framesInSubtree;
-    const processId = main.osProcessId;
-    if (!Number.isSafeInteger(processId) || !frames.includes(main)) return false;
-    const actualMainOrigin = await runPageScript(contents, "location.origin", { frame: main });
-    if (actualMainOrigin !== expectedOrigin) return false;
-    for (const frame of frames) {
-      if (frame.isDestroyed() || frame.detached ||
-          !Number.isSafeInteger(frame.osProcessId) ||
-          frame.osProcessId !== processId) return false;
-      const actualOrigin = await runPageScript(contents, "location.origin", { frame });
-      if (actualOrigin !== expectedOrigin || actualOrigin !== frame.origin) return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return Boolean(main && origin && !main.isDestroyed() && !main.detached && main.origin === origin);
+}
+function refused(reason: string): FileInputProbe {
+  return { ok: false, reason, accept: "", multiple: false };
 }
 function attributes(node: CdpNode): Record<string, string> {
   const result: Record<string, string> = {};
@@ -186,6 +168,7 @@ async function withDebugger<T>(contents: WebContents, operation: (debuggerHandle
 function uploadReason(reason: string | undefined): string {
   if (reason === "element_not_found") return "目标元素不存在（element_not_found）";
   if (reason === "not_file_input") return "目标不是原生 <input type=file>，无法上传；请提示用户手动上传附件";
+  if (reason === "page_changed") return "页面已跳转到其他网站，未上传文件；请重新观察页面";
   if (reason === "element_disabled") return "目标文件输入框已禁用（element_disabled）";
   return reason ?? "文件上传失败";
 }

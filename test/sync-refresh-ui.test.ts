@@ -15,7 +15,7 @@ test("background sync completion reloads the experience projection", async () =>
   assert.match(runtimeCore, /finally[\s\S]+#listeners/u);
   assert.match(runtime, /SyncRuntimeCore/u);
   assert.match(preload, /sync:completed/u);
-  assert.match(library, /onSyncCompleted[\s\S]+load\(selectedId\.value\)/u);
+  assert.match(library, /load\(selectedId\.value\)[\s\S]+onSyncCompleted\(reloadAfterSync\)/u);
 });
 
 test("resume IPC failures become user-facing messages", () => {
@@ -36,7 +36,8 @@ test("leaving resume context clears operation errors", async () => {
     source("../src/desktop/renderer/src/resume-workspace/use-resume-workspace.ts"),
     source("../src/desktop/renderer/src/app/use-resume-library-preview.ts"),
   ]);
-  assert.match(workspace, /desktopErrorMessage/u);
+  // Its texts come from resume-error-message.ts; test/resume-below-standard-ui.test.ts runs it.
+  assert.match(workspace, /resumeErrorMessage/u);
   assert.match(preview, /resetResumePreview[\s\S]+clearLocalError/u);
 });
 

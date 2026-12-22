@@ -9,6 +9,7 @@ import type {
 } from "../api/types.js";
 import { experienceEvidenceEligibility } from
   "../experience/evidence-eligibility.js";
+import { stripMaterialMarkers } from "../experience/material-content.js";
 
 const EXPERIENCE_CATEGORIES = [
   "work",
@@ -107,6 +108,6 @@ function projectExperienceForModel(item: ExperienceSummary) {
     tags: item.tags,
     resumeSectionKey: item.resumeSectionKey ?? null,
     resumeSectionLabel: item.resumeSectionLabel ?? null,
-    currentContent,
+    currentContent: currentContent === null ? null : stripMaterialMarkers(currentContent),
   };
 }

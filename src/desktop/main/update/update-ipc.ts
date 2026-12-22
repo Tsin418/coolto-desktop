@@ -1,11 +1,11 @@
 import type { BrowserWindow, IpcMain } from "electron";
 
-import type { UpdateTrigger } from "../../shared/types.js";
 import type { ElectronUpdateService } from "./electron-update-service.js";
 
 export const UPDATE_IPC_CHANNELS = [
   "updates:state",
   "updates:check",
+  "updates:download",
   "updates:install",
 ] as const;
 
@@ -20,9 +20,7 @@ export function registerUpdateIpc(
   };
   service.subscribe(pushState);
   ipcMain.handle("updates:state", () => service.getState());
-  ipcMain.handle(
-    "updates:check",
-    (_event, trigger: UpdateTrigger) => service.checkForUpdates(trigger),
-  );
+  ipcMain.handle("updates:check", () => service.checkForUpdates());
+  ipcMain.handle("updates:download", () => service.download());
   ipcMain.handle("updates:install", () => service.install());
 }

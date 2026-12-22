@@ -65,7 +65,7 @@ export function registerExperienceIpc(
     "experiences:prepare-restore-revision",
     async (_event, value: unknown) => {
       const input = parseRevisionRestore(value);
-      const revision = (await getHistory()).loadedRevision(
+      const revision = (await getHistory()).earlierRevision(
         input.experienceId,
         input.revisionId,
       );

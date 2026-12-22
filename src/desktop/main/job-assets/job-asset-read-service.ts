@@ -52,6 +52,7 @@ async function readAllJds(source: JdSource): Promise<JdRecord[]> {
   return readAll((cursor) => source.listJds({
     ...(cursor ? { cursor } : {}),
     limit: 500,
+    includeArchived: true,
   }));
 }
 

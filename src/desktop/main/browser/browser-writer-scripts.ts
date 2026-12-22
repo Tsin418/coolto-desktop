@@ -1,4 +1,5 @@
 import { SENSITIVE_NAME } from "./browser-accessibility-reader.js";
+import { FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT } from "./browser-field-label-script.js";
 
 /**
  * B3: tagElements 注入脚本构造。
@@ -12,15 +13,8 @@ export function buildTagElementsScript(maxElements: number): string {
   const sensitiveName = new RegExp(${JSON.stringify(SENSITIVE_NAME.source)}, ${JSON.stringify(SENSITIVE_NAME.flags)});
   const sensitiveAutocomplete = (token) => token === 'one-time-code' ||
     token === 'current-password' || token === 'new-password' || token.startsWith('cc-');
-  const labelFor = (el) => {
-    if (el.id) {
-      const l = el.ownerDocument.querySelector('label[for="' + CSS.escape(el.id) + '"]');
-      if (l && l.innerText) return l.innerText.trim();
-    }
-    const wrap = el.closest && el.closest('label');
-    if (wrap && wrap.innerText) return wrap.innerText.trim();
-    return el.getAttribute('aria-label') || el.getAttribute('title') || '';
-  };
+${FIELD_LABEL_SCRIPT}
+${PLAIN_CONTROL_SCRIPT}
   const isVisible = (el) => {
     const view = el.ownerDocument.defaultView;
     if (!view || !(el instanceof view.HTMLElement)) return false;
@@ -94,24 +88,28 @@ export function buildTagElementsScript(maxElements: number): string {
   const selector =
     'input, textarea, select, button, a[href], [contenteditable=""], [contenteditable="true"], ' +
     '[draggable="true"], [data-drop-target], [role="option"], [role="row"], ' +
-    '[role="listitem"], [role="treeitem"], [role="tab"], [role="button"], [role="link"]';
+    '[role="listitem"], [role="treeitem"], [role="tab"], [role="button"], [role="link"], ' +
+    '[role="combobox"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="gridcell"]';
   const out = [];
   const visit = (root) => {
-    const nodes = root.querySelectorAll(selector);
-    for (const el of nodes) {
+    // Plain elements come last, so they never push a real field out of the limit.
+    const plain = Array.from(root.querySelectorAll('div,span,li,td')).filter(isPlainControl);
+    for (const el of [...root.querySelectorAll(selector), ...plain]) {
       if (out.length >= ${maxElements}) return;
       const type = inputTypeOf(el);
-      if (type === 'hidden' || !isVisible(el)) continue;
+      // The real file input is almost always hidden behind a styled "Attach" button.
+      if (type === 'hidden' || (!isVisible(el) && type !== 'file')) continue;
       if (el.isContentEditable && !isTopEditable(el)) continue;
-      const label = labelFor(el);
+      const label = fieldLabel(el) || (plain.includes(el) && !floatingLayer(el) ? textAround(el) : '');
       const masked = typedValueField(el, type) && isSensitiveField(el, label);
       const text = masked ? '' : (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
       const summary = {
         fillId: ensureId(el), elementType: kindOf(el),
         label: (label || text || '').slice(0, 200),
         role: (el.getAttribute('role') || '').slice(0, 80),
-        text: text.slice(0, 300),
+        text: (text || choiceQuestion(el)).slice(0, 300),
         placeholder: (el.getAttribute('placeholder') || '').slice(0, 200),
+        fieldName: ((el.getAttribute('name') || '') + ' ' + el.id).trim().slice(0, 200),
         required: el.hasAttribute('required') || el.getAttribute('aria-required') === 'true',
       };
       if (type) summary.inputType = type;

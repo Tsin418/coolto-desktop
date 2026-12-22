@@ -8,6 +8,8 @@ import {
   assertRevisionDeliveryFrozenCurrent,
   assertRevisionDeliveryPayloadCurrent,
 } from "../../resume/workspace/revision-delivery-contract.js";
+import { isConfirmedBelowStandardLayout } from
+  "../../resume/workspace/below-standard-delivery.js";
 import type { ResumePdfPostflightResult } from "../../resume/pdf-postflight.js";
 import type {
   ResumePdfCompiler,
@@ -76,7 +78,10 @@ export class ResumePdfExportService implements ResumePdfExportGateway {
     if (!selectedPath) return { status: "cancelled" };
     const filePath = normalizeSelectedPath(selectedPath);
     assertNotAborted(signal);
-    const compilation = await this.compiler.compileForPdf(structure);
+    // A confirmed below-standard page is printed too; both checks below still judge it.
+    const compilation = await this.compiler.compileForPdf(
+      structure, undefined, false, Boolean(payload.deliveryManifest?.shortfalls),
+    );
     assertCompileContract(compilation.result, payload);
     if (payload.deliveryManifest) {
       assertRevisionDeliveryPayloadCurrent({
@@ -120,8 +125,9 @@ function assertCompileContract(
   result: Awaited<ReturnType<ResumePdfCompiler["compile"]>>,
   payload: ResumePdfExportApprovalPayload,
 ): void {
+  const shortfalls = payload.deliveryManifest?.shortfalls;
   if (
-    !result.qualified ||
+    (!result.qualified && !isConfirmedBelowStandardLayout(result, shortfalls)) ||
     result.templateId !== payload.compileResult.templateId ||
     result.profileVersion !== payload.compileResult.profileVersion ||
     result.profileHash !== payload.compileResult.profileHash

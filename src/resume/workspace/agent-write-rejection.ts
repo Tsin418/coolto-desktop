@@ -49,8 +49,8 @@ export interface ResumeWriteParams {
 export function resumeWriteRejection(
   workspace: ResumeWorkspace,
   params: ResumeWriteParams,
+  action = resumeAgentNextAction(workspace),
 ): string | undefined {
-  const action = resumeAgentNextAction(workspace);
   const neutralModeError = factNeutralModeError(workspace, params);
   if (neutralModeError) return neutralModeError;
   const groupingRejection = workUnitGroupingWriteRejection(action, params);

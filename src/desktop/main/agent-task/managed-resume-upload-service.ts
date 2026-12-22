@@ -8,6 +8,7 @@ import { browserUploadPath } from "../../../delivery-resume-files/upload-staging
 
 import type { AgentHarnessServices } from
   "../../../agent-task/agent-harness-services.js";
+import type { ChosenResumeSource } from "../../../browser/resume-upload-approval.js";
 import type { BrowserPageOperator } from "../../../browser/types.js";
 import { resumePdfFilename } from "../../../resume/export/filename.js";
 import { verifyResumePdfIntegrity } from "../../../resume/export/pdf-integrity.js";
@@ -78,6 +79,24 @@ export class ManagedResumeUploadService {
     };
   }
 
+  /** The same PDF for a chat: the user picks the resume and accepts a card that names it. */
+  public chosenResumes(): ChosenResumeSource {
+    return {
+      describe: async (id) => {
+        const resume = await this.resumes.getResume(id);
+        if (resume.status !== "active" || resume.qualityStatus !== "passed") {
+          throw new Error("这份简历已归档或未通过质量检查，不能上传；请换一份或先完善它");
+        }
+        return { title: resume.title, filename: resumePdfFilename(resume.title), hash: resume.contentHash };
+      },
+      // Keyed by content, so an edited resume never reuses the older file.
+      stage: async (id, expected) => (await this.#stage(
+        `chat-${createHash("sha256").update(`${id}:${expected.hash}`).digest("hex")}`,
+        { id, title: expected.title, contentHash: expected.hash },
+      )).path,
+    };
+  }
+
   public async cleanupTask(taskId: string): Promise<void> {
     const path = this.#taskDirectory(taskId);
     this.#pending.delete(taskId);
@@ -128,15 +147,15 @@ export class ManagedResumeUploadService {
     const resume = await this.resumes.getResume(frozen.id);
     if (resume.status !== "active" || resume.qualityStatus !== "passed" ||
         resume.title !== frozen.title || resume.contentHash !== frozen.contentHash) {
-      throw new Error("冻结的 Resume 已归档、未达标或版本已变化");
+      throw new Error("选定的简历已归档、未达标或版本已变化");
     }
     const compiled = await this.compiler.compileForPdf(resume.structured);
     if (!compiled.result.qualified || compiled.result.pageCount !== 1) {
-      throw new Error("冻结的 Resume 当前不能生成合格单页 PDF");
+      throw new Error("选定的简历当前不能生成合格的单页 PDF");
     }
     // The manual export runs the same check: a PDF with missing text never leaves the host.
     await this.#verifyIntegrity(compiled.pdf, resume.structured).catch((cause: unknown) => {
-      throw new Error("冻结的 Resume 生成的 PDF 未通过完整性校验（文字缺失或版式不合格），已停止上传", { cause });
+      throw new Error("选定的简历生成的 PDF 未通过完整性校验（文字缺失或版式不合格），已停止上传", { cause });
     });
     const directory = this.#taskDirectory(taskId);
     const filename = resumePdfFilename(resume.title);

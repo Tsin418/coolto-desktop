@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BriefcaseBusiness, Clock3, ExternalLink, FileText, MessageSquareText, NotebookText, Pencil, Trash2, X } from "@lucide/vue";
+import { Pencil, Trash2, X } from "@lucide/vue";
 import { ref, watch } from "vue";
 
 import type {
@@ -22,6 +22,7 @@ import {
   syncLabel,
 } from "../tracker/application-labels";
 import { useApplicationEditForm } from "../tracker/use-application-edit-form";
+import ApplicationAssetLinks from "./ApplicationAssetLinks.vue";
 import ApplicationEditorFields from "./ApplicationEditorFields.vue";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
 import ApplicationSchedulePanel from "./ApplicationSchedulePanel.vue";
@@ -47,6 +48,7 @@ const emit = defineEmits<{
   close: [];
   update: [changes: ApplicationUpdateInput];
   transition: [status: ApplicationStatus];
+  correctStatus: [];
   delete: [];
   openUrl: [url: string];
   openAsset: [kind: "jd" | "resume", id: string];
@@ -58,8 +60,10 @@ const emit = defineEmits<{
   editReminder: [value: Reminder];
   removeChild: [kind: "interview" | "note" | "reminder", id: string];
   syncInterview: [value: InterviewRound];
+  calendarFile: [action: "open" | "save", value: InterviewRound];
   startLoop: [kind: "follow_up" | "briefing"];
   prepareInterview: [];
+  referencesChanged: [];
 }>();
 
 const { editing, form, startEditing } = useApplicationEditForm(() => props.application);
@@ -70,7 +74,8 @@ const DETAIL_TABS = [
   { id: "records", label: "记录" },
 ] as const;
 
-watch(() => props.focusInterviewId, (id) => { if (id) activeTab.value = "schedule"; }, {
+// Set but empty: a reminder that belongs to no interview was clicked.
+watch(() => props.focusInterviewId, (id) => { if (id !== undefined) activeTab.value = "schedule"; }, {
   immediate: true,
 });
 
@@ -108,6 +113,7 @@ function save(): void {
         :status="application.status"
         :disabled="busy"
         @select="$emit('transition', $event)"
+        @correct="$emit('correctStatus')"
       />
     </div>
     <div v-if="error" class="tracker-detail-error" role="alert">{{ error }}</div>
@@ -120,8 +126,10 @@ function save(): void {
       <ApplicationEditorFields
         v-model="form"
         :references="references"
+        :current="application"
         include-rejection-reason
         require-references
+        @references-changed="$emit('referencesChanged')"
       />
       <div class="tracker-detail-edit-actions">
         <button class="secondary-button" type="button" @click="editing = false">{{ $t('取消') }}</button>
@@ -134,7 +142,7 @@ function save(): void {
         <div><dt>{{ $t('投递时间') }}</dt><dd>{{ application.appliedAt ? new Date(application.appliedAt).toLocaleString($locale()) : $t('待确认') }}</dd></div>
         <div><dt>{{ $t('投递方式') }}</dt><dd>{{ deliveryLabel(application.deliveryMethod) }}</dd></div>
         <div><dt>{{ $t('关联 JD') }}</dt><dd>{{ application.jdTitleSnapshot ?? $t('未关联') }}</dd></div>
-        <div><dt>{{ $t('投递简历') }}</dt><dd>{{ application.resumeTitleSnapshot ?? $t('未关联') }}</dd></div>
+        <div><dt>{{ $t('投递简历') }}</dt><dd>{{ application.resumeTitleSnapshot ?? $t('未关联') }}{{ application.resumeFileId ? ` · ${$t('原始文件')}` : '' }}</dd></div>
         <div>
           <dt>{{ $t('简历版本') }}</dt>
           <dd>{{ application.resumeContentHashSnapshot
@@ -157,46 +165,16 @@ function save(): void {
         <div><dt>{{ $t('公司文化') }}</dt><dd>{{ application.companyCulture ?? '—' }}</dd></div>
         <div v-if="application.rejectionReason"><dt>{{ $t('拒绝原因') }}</dt><dd>{{ application.rejectionReason }}</dd></div>
       </dl>
-      <button
-        v-if="application.targetUrl"
-        class="tracker-target-link"
-        type="button"
-        @click="$emit('openUrl', application.targetUrl)"
-      >
-        <ExternalLink :size="14" aria-hidden="true" />{{ $t('查看岗位链接') }}
-      </button>
-      <div class="tracker-asset-links app-scrollbar">
-        <button
-          v-if="application.jdId"
-          class="secondary-button icon-label"
-          type="button"
-          @click="$emit('openAsset', 'jd', application.jdId)"
-        >
-          <BriefcaseBusiness :size="14" aria-hidden="true" />{{ $t('查看 JD') }}
-        </button>
-        <button
-          v-if="application.resumeId"
-          class="secondary-button icon-label"
-          type="button"
-          @click="$emit('openAsset', 'resume', application.resumeId)"
-        >
-          <FileText :size="14" aria-hidden="true" />{{ $t('查看 Resume') }}
-        </button>
-        <button v-if="loopsEnabled && !['offer', 'rejected'].includes(application.status)"
-          class="secondary-button icon-label" type="button" @click="$emit('startLoop', 'follow_up')">
-          <Clock3 :size="14" aria-hidden="true" />{{ $t('安排跟进') }}
-        </button>
-        <button
-          v-if="application.jdId || application.roleName"
-          class="secondary-button icon-label" type="button"
-          @click="$emit('prepareInterview')">
-          <MessageSquareText :size="14" aria-hidden="true" />{{ $t('准备面试问题') }}
-        </button>
-        <button v-if="loopsEnabled && detail.interviews.some(item => item.status === 'scheduled')"
-          class="secondary-button icon-label" type="button" @click="$emit('startLoop', 'briefing')">
-          <NotebookText :size="14" aria-hidden="true" />{{ $t('准备面试简报') }}
-        </button>
-      </div>
+      <ApplicationAssetLinks
+        :application="application"
+        :references="references"
+        :loops-enabled="loopsEnabled"
+        :has-upcoming-interview="detail.interviews.some(item => item.status === 'scheduled')"
+        @open-url="$emit('openUrl', $event)"
+        @open-asset="(kind, id) => $emit('openAsset', kind, id)"
+        @start-loop="$emit('startLoop', $event)"
+        @prepare-interview="$emit('prepareInterview')"
+      />
     </div>
 
     <div v-else-if="detailLoading" class="tracker-loading">{{ $t('正在读取本地日程…') }}</div>
@@ -215,6 +193,7 @@ function save(): void {
       @edit-reminder="$emit('editReminder', $event)"
       @remove="(kind, id) => $emit('removeChild', kind, id)"
       @sync-interview="$emit('syncInterview', $event)"
+      @calendar-file="(action, value) => $emit('calendarFile', action, value)"
     />
     <ApplicationRecordPanel
       v-else

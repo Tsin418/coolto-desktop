@@ -9,7 +9,8 @@ export interface BrowserFillRecordView {
     | "select"
     | "checkbox"
     | "radio"
-    | "contenteditable";
+    | "contenteditable"
+    | "choice";
   writtenValue: string;
   decision: "pending" | "accepted" | "rejected";
 }
@@ -76,6 +77,8 @@ export interface BrowserDownloadPopoverApi {
   ready(): void;
   close(): void;
   dismiss(downloadId: string): void;
+  /** Opens the folder that holds a finished download. */
+  reveal(downloadId: string): void;
   onStateChanged(
     listener: (state: BrowserDownloadPopoverViewState) => void,
   ): () => void;
@@ -95,6 +98,8 @@ export interface BrowserState {
 
 export interface BrowserOpenInput {
   url?: string;
+  /** Shows this tab if it is still open; otherwise `url` is loaded in a new one. */
+  tabId?: string;
   theme?: "light" | "dark";
   locale?: BrowserLocale;
 }

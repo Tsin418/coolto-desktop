@@ -45,7 +45,7 @@
   }
 
   .material-library-search {
-    flex-basis: 100%;
+    flex-basis: 160px;
     max-width: none;
   }
 }

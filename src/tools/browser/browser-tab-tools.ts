@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
-import { browserControlResult } from "./browser-control-result.js";
+import { browserControlResult, openedTab } from "./browser-control-result.js";
 
 const empty = Type.Object({});
 const optionalUrl = Type.Object({
@@ -46,10 +46,10 @@ export function createBrowserTabTools(
         "这是可见控制动作，调用前必须先用 request_write_access 获得用户授权；" +
         "浏览器关闭时应提示用户先打开，不得自行启动隐藏窗口。",
       parameters: optionalUrl,
-      execute: async (_id, input) =>
-        browserControlResult(() =>
-          controller.newTab((input as { url?: string }).url),
-        ),
+      execute: async (_id, input, signal) =>
+        browserControlResult(() => openedTab(
+          controller, controller.newTab((input as { url?: string }).url), signal,
+        )),
     },
     {
       name: "browser_select_tab",

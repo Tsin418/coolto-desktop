@@ -79,7 +79,11 @@ export class BrowserAgentProjectionCoordinator {
     if (!taskId || this.#disposed) return;
     const version = ++this.#refreshVersion;
     try {
-      const task = await this.services.tasks.get(taskId);
+      const task = await this.services.tasks.find(taskId);
+      if (!task) { // Deleted by the user.
+        if (taskId === this.#taskId) { this.#taskId = null; this.status.clearProjection(); }
+        return;
+      }
       const runtime = this.runtimeFacts?.(task) ?? this.#defaultRuntimeFacts(task);
       const state = projectBrowserAgentChrome(await this.readFacts(
         this.services, task, runtime,

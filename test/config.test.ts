@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { AGENT_TEMPERATURE } from "../src/agent/create-agent.js";
 import { setAiProviderOverride } from "../src/ai-provider-runtime.js";
 import { readConfig } from "../src/config.js";
 import { LOCAL_DESKTOP_ORIGIN } from "../src/local-desktop.js";
@@ -17,7 +18,6 @@ test("config uses local origin and env LLM settings without a credit gateway", (
       apiKey: "secret",
       modelId: "my-model",
       apiBaseUrl: LOCAL_DESKTOP_ORIGIN,
-      llmOperationType: "match_analyze",
       thinkingLevel: "off",
       resumeMaxBulletLines: 3,
     },
@@ -27,9 +27,8 @@ test("config uses local origin and env LLM settings without a credit gateway", (
 test("config allows missing API key and keeps OpenAI-compatible defaults", () => {
   setAiProviderOverride(undefined);
   assert.deepEqual(readConfig({}), {
-    modelId: "deepseek-chat",
+    modelId: "deepseek-flash",
     apiBaseUrl: LOCAL_DESKTOP_ORIGIN,
-    llmOperationType: "match_analyze",
     thinkingLevel: "off",
     resumeMaxBulletLines: 3,
   });
@@ -63,12 +62,10 @@ test("config allows missing API key and keeps OpenAI-compatible defaults", () =>
       }),
     /COOLTO_RESUME_MAX_BULLET_LINES/,
   );
-  assert.throws(
-    () =>
-      readConfig({
-        DEEPSEEK_API_KEY: "secret",
-        COOLTO_LLM_OPERATION_TYPE: "unknown",
-      }),
-    /COOLTO_LLM_OPERATION_TYPE/,
-  );
+  // A setting of the former hosted service has no effect, so it must not stop the app.
+  assert.doesNotThrow(() => readConfig({ COOLTO_LLM_OPERATION_TYPE: "unknown" }));
+});
+
+test("agent sampling uses the confirmed global temperature", () => {
+  assert.equal(AGENT_TEMPERATURE, 0.1);
 });

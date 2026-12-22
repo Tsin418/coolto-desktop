@@ -125,7 +125,7 @@ test("full export path: DataExportService writes decryptable package with UI ass
       includeCloudAssets: true,
       includeConversations: true,
       includeDrafts: true,
-      includeTasks: true,
+      includeTasks: true, includeFiles: false,
       passphrase: PASSPHRASE,
     });
     assert.equal(result.status, "exported");
@@ -236,7 +236,7 @@ test("OSS local-only full path: sync business assets + optional locals, written 
       includeCloudAssets: false,
       includeConversations: true,
       includeDrafts: true,
-      includeTasks: true,
+      includeTasks: true, includeFiles: false,
       passphrase: PASSPHRASE,
     });
     assert.equal(result.status, "exported");
@@ -312,7 +312,7 @@ test("full export path: save dialog cancel returns cancelled without writing", a
     includeCloudAssets: true,
     includeConversations: false,
     includeDrafts: false,
-    includeTasks: false,
+    includeTasks: false, includeFiles: false,
     passphrase: PASSPHRASE,
   });
   assert.deepEqual(result, { status: "cancelled", fileName: null, mode: null });

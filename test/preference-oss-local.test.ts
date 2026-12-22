@@ -48,8 +48,8 @@ function proposal(partial: Partial<PreferenceWriteProposalV1> = {}): PreferenceW
 
 test("Preference approval draft is local-only and previews before write", () => {
   const draft = createPreferenceApprovalDraft(proposal());
-  assert.match(draft.description, /写入本机长期偏好/u);
-  assert.match(draft.description, /开源版不连接 Coolto 云/u);
+  assert.match(draft.description, /接受后保存在这台电脑上/u);
+  assert.doesNotMatch(draft.description, /云|同步/u);
   assert.equal(draft.title, "保存为长期偏好");
   assert.equal(draft.preview?.preference?.proposedValue, "restrained");
   assert.doesNotMatch(draft.description, /Coolto 同步协议/u);
@@ -114,4 +114,25 @@ test("deleted preference is ignored and current-turn override wins", () => {
   assert.equal(overridden.applied[0]?.value, "restrained");
   assert.equal(overridden.applied[0]?.reason, "current_turn_override");
   assert.ok(overridden.overridden.some((item) => item.preferenceId === "active"));
+});
+
+test("a card that deletes or pauses a preference says so, not that it will be followed", () => {
+  const saved = { ...proposal().next!, value: "restrained" as const, status: "active" as const };
+  const gone = createPreferenceApprovalDraft({ ...proposal(), action: "delete", current: saved,
+    next: { ...saved, status: "disabled", deletedAt: "2026-12-22T00:00:00.000Z" } });
+  assert.equal(gone.preview.preference?.proposedValue, "删除后不再生效");
+  assert.match(gone.description, /删除/u);
+  assert.doesNotMatch(gone.description, /会照做/u);
+
+  const paused = createPreferenceApprovalDraft({ ...proposal(), action: "disable", current: saved,
+    next: { ...saved, status: "disabled" } });
+  assert.equal(paused.preview.preference?.proposedValue, "停用，可以重新启用");
+  assert.match(paused.description, /停用/u);
+  assert.doesNotMatch(paused.description, /会照做/u);
+
+  const back = createPreferenceApprovalDraft({ ...proposal(), action: "update",
+    current: { ...saved, status: "disabled" }, next: saved });
+  assert.equal(back.preview.preference?.currentValue, "已停用");
+  assert.equal(back.preview.preference?.proposedValue, "restrained");
+  assert.match(back.description, /会照做/u);
 });
