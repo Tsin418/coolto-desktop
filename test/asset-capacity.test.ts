@@ -26,7 +26,7 @@ test("asset capacity blocks at PRD limits", () => {
   );
   assert.throws(
     () => assertAssetCapacity("resume", MAX_ACTIVE_RESUMES),
-    /云端简历已达上限 100/,
+    /已保存的简历已达上限 100/,
   );
 });
 

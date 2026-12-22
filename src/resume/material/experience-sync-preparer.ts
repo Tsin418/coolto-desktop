@@ -44,6 +44,6 @@ export async function prepareExperienceSyncProposals(
     prepared.forEach((proposal) => proposals.discard(proposal.id));
     throw error;
   }
-  if (!prepared.length) throw new Error("当前简历没有待同步的新事实");
+  if (!prepared.length) throw new Error("当前简历没有待保存的新事实");
   return prepared;
 }

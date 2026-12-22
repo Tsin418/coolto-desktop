@@ -1,4 +1,5 @@
 import type { BrowserAgentController } from "../../../browser/agent-control-types.js";
+import { SubmissionNotAttemptedError } from "../../../browser/submission-not-attempted.js";
 
 /** One poll of the existing wait (browser-agent-wait clamps to its minimum). */
 const BASELINE_TIMEOUT_MS = 100;
@@ -9,6 +10,8 @@ export interface SubmissionConfirmationCondition {
   value: string;
   timeoutMs?: number;
 }
+
+export type SubmissionOutcome = "confirmed" | "uncertain" | "not_attempted";
 
 /**
  * Clicks the verified submit control and reports whether the site confirmed
@@ -21,7 +24,7 @@ export async function clickAndConfirmSubmission(
   browser: BrowserAgentController,
   submitFillId: string,
   condition: SubmissionConfirmationCondition,
-): Promise<boolean> {
+): Promise<SubmissionOutcome> {
   const alreadyMet = await browser.waitFor({
     kind: condition.kind, value: condition.value, timeoutMs: BASELINE_TIMEOUT_MS,
   }).then(() => true, () => false);
@@ -32,8 +35,8 @@ export async function clickAndConfirmSubmission(
       value: condition.value,
       timeoutMs: condition.timeoutMs ?? DEFAULT_CONFIRMATION_TIMEOUT_MS,
     });
-  } catch {
-    return false;
+  } catch (error) {
+    return error instanceof SubmissionNotAttemptedError ? "not_attempted" : "uncertain";
   }
-  return !alreadyMet;
+  return alreadyMet ? "uncertain" : "confirmed";
 }

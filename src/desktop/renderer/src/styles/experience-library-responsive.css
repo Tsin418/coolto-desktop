@@ -69,6 +69,7 @@
 
   .experience-search {
     width: 100%;
+    max-width: none;
     flex-basis: 100%;
   }
 
@@ -158,14 +159,6 @@
 
   .experience-detail-actions .secondary-button {
     flex: 1;
-  }
-
-  .experience-date-control {
-    grid-template-columns: 1fr;
-  }
-
-  .experience-date-control select:only-child {
-    grid-column: auto;
   }
 
   .experience-sync-actions button {

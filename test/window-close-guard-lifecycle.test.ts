@@ -62,6 +62,7 @@ class FakeWindow extends EventEmitter {
     this.webContents.emit("render-process-gone", {}, { reason: "crashed", exitCode: 1 });
   }
   public hide(): void { this.visible = false; }
+  public isFullScreen(): boolean { return false; }
   public show(): void { this.visible = true; }
   public isDestroyed(): boolean { return this.destroyed; }
   public isMinimized(): boolean { return false; }

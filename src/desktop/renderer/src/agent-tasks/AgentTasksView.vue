@@ -79,7 +79,8 @@ watch(() => props.focusRequest, (request) => {
 .icon-button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px;
   background: transparent; color: var(--text-soft); cursor: pointer; }
 .icon-button:hover, .icon-button:focus-visible { background: var(--surface-hover); color: var(--text); }
-.sidebar-button { display: none; } .tasks-workspace { min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+.sidebar-button { display: none; } .sidebar-hidden .sidebar-button { display: grid; }
+.tasks-workspace { min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
 .tasks-list-pane { min-width: 0; overflow: auto; border-right: 1px solid var(--border); }
 .tasks-empty { display: grid; place-items: center; align-content: center; gap: 8px; padding: 32px; text-align: center; color: var(--muted); }
 .tasks-empty h2 { margin: 4px 0 0; color: var(--text); font-size: 17px; } .tasks-empty p { margin: 0; max-width: 420px; }

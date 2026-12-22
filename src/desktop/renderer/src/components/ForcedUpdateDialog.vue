@@ -46,7 +46,7 @@ defineEmits<{
           }}
         </p>
 
-        <div v-if="state.phase === 'downloading'" class="forced-update-progress" aria-label="下载进度">
+        <div v-if="state.phase === 'downloading'" class="forced-update-progress" :aria-label="$t('下载进度')">
           <div class="forced-update-progress-track">
             <div class="forced-update-progress-fill" :style="{ width: `${state.percent ?? 0}%` }" />
           </div>

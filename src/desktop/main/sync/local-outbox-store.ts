@@ -80,6 +80,11 @@ export class LocalOutboxStore {
     return mutation.operationId;
   }
 
+  /**
+   * The oldest change of every entity, when it is due and nothing of that entity is blocked.
+   * A newer change waits for the older one: an update must not arrive before its create.
+   * `rowid` is the order of writing; timestamps repeat within a batch and can run backwards.
+   */
   public listReady(now: string, limit: number): PendingOperation[] {
     const rows = this.database
       .prepare(`
@@ -89,32 +94,26 @@ export class LocalOutboxStore {
         WHERE status = 'pending' AND next_attempt_at <= ?
           AND NOT EXISTS (
             SELECT 1
-            FROM local_outbox AS blocked
-            WHERE blocked.entity_type = local_outbox.entity_type
-              AND blocked.entity_id = local_outbox.entity_id
-              AND blocked.status IN ('conflict', 'failed')
+            FROM local_outbox AS other
+            WHERE other.entity_type = local_outbox.entity_type
+              AND other.entity_id = local_outbox.entity_id
+              AND (other.status IN ('conflict', 'failed') OR other.rowid < local_outbox.rowid)
           )
-        ORDER BY created_at, operation_id
+        ORDER BY rowid
         LIMIT ?
       `)
       .all(now, limit) as unknown as OutboxRow[];
-    const seen = new Set<string>();
-    return rows.flatMap((row) => {
-      const entityKey = `${row.entity_type}\0${row.entity_id}`;
-      if (seen.has(entityKey)) return [];
-      seen.add(entityKey);
-      return [{
-        operationId: row.operation_id,
-        entityType: row.entity_type,
-        entityId: row.entity_id,
-        action: row.action,
-        expectedVersion: row.expected_version,
-        payload: this.codec.decode<Record<string, unknown>>(row.payload),
-        attemptCount: row.attempt_count,
-        createdAt: row.created_at,
-        nextAttemptAt: row.next_attempt_at,
-      }];
-    });
+    return rows.map((row) => ({
+      operationId: row.operation_id,
+      entityType: row.entity_type,
+      entityId: row.entity_id,
+      action: row.action,
+      expectedVersion: row.expected_version,
+      payload: this.codec.decode<Record<string, unknown>>(row.payload),
+      attemptCount: row.attempt_count,
+      createdAt: row.created_at,
+      nextAttemptAt: row.next_attempt_at,
+    }));
   }
 
   public applyResult(result: import("../../../sync/types.js").SyncOperationResult, retryAt: string): void {

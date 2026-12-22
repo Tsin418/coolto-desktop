@@ -15,6 +15,7 @@ import type {
   DesktopApprovalRequest,
 } from "@desktop/types";
 import { isImeComposing } from "../lib/ime-keyboard";
+import { approvalFieldValue } from "../app/approval-field-value";
 import { approvalAcceptSelection } from "./approval-selection";
 
 const props = defineProps<{
@@ -96,7 +97,7 @@ function accept(): void {
     <dl v-if="request.preview.summary.length" class="approval-summary">
       <template v-for="field in request.preview.summary" :key="field.label">
         <dt>{{ $t(field.label) }}</dt>
-        <dd>{{ field.value }}</dd>
+        <dd>{{ approvalFieldValue(field) }}</dd>
       </template>
     </dl>
 
@@ -118,13 +119,13 @@ function accept(): void {
     <section v-if="request.preview.preference" class="approval-preference-section">
       <h4>{{ $t('长期偏好变更') }}</h4>
       <dl class="approval-preference-diff">
-        <div><dt>{{ $t('规则') }}</dt><dd>{{ request.preview.preference.key }}</dd></div>
+        <div><dt>{{ $t('规则') }}</dt><dd>{{ approvalFieldValue({ label: '规则', value: request.preview.preference.key }) }}</dd></div>
         <div><dt>{{ $t('当前值') }}</dt><dd><span>{{ request.preview.preference.currentValue }}</span> → {{ request.preview.preference.proposedValue }}</dd></div>
-        <div><dt>{{ $t('作用域') }}</dt><dd>{{ request.preview.preference.scope }}</dd></div>
+        <div><dt>{{ $t('作用域') }}</dt><dd>{{ approvalFieldValue({ label: '作用域', value: request.preview.preference.scope }) }}</dd></div>
         <div><dt>{{ $t('优先级') }}</dt><dd>{{ request.preview.preference.priority ?? $t('未设置') }}</dd></div>
         <div><dt>{{ $t('来源') }}</dt><dd>{{ request.preview.preference.source ?? $t('直接用户设置') }}</dd></div>
       </dl>
-      <p class="approval-preference-explanation">{{ request.preview.preference.explanation }}</p>
+      <p class="approval-preference-explanation">{{ $t(request.preview.preference.explanation) }}</p>
     </section>
 
     <div
@@ -141,7 +142,7 @@ function accept(): void {
       <div v-if="item.fields?.length" class="approval-item-fields">
         <span v-for="field in item.fields" :key="field.label">
           <small>{{ $t(field.label) }}</small>
-          {{ field.value }}
+          {{ approvalFieldValue(field) }}
         </span>
       </div>
       <p v-if="item.warning" class="approval-warning icon-label">

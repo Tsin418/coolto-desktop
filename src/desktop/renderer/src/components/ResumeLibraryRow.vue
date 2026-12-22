@@ -85,11 +85,11 @@ const draftProgress = computed(() =>
 
 const syncLabel = computed(() => {
   const map: Record<string, string> = {
-    cloud_only: "仅云端",
-    local_only: "仅本机",
-    synced: "已同步",
+    cloud_only: "已保存",
+    local_only: "本地草稿",
+    synced: "已保存",
     local_changes: "有本地修改",
-    cloud_changes: "云端已更新",
+    cloud_changes: "已保存版本较新",
     conflict: "冲突",
   };
   return translate(map[props.entry.syncStatus] ?? props.entry.syncStatus);
@@ -131,7 +131,7 @@ function submitRename() {
 function confirmDelete() {
   menuOpen.value = false;
   if (props.entry.local && confirm(translateFormat(
-    "删除本地草稿“{title}”？此操作不影响云端简历。",
+    "删除本地草稿“{title}”？此操作不影响简历库中已保存的简历。",
     { title: props.entry.displayTitle },
   ))) {
     emit("delete", props.entry.local.artifactId);

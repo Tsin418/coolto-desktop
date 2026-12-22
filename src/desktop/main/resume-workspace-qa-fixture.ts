@@ -20,12 +20,12 @@ export function createResumeWorkspaceQaFixture() {
   // representative of a one-page draft instead of the old 9.75pt capacity.
   fixture.sections.find((section) => section.type === "experience")
     ?.items.forEach((item) => item.bullets.pop());
-  const sourceItems = fixture.sections.flatMap((section) =>
-    section.type === "education" ||
-    section.type === "experience" ||
-    section.type === "project" ||
-    section.type === "skills"
-      ? section.items.map((item) => ({ sectionType: section.type, item }))
+  const sourceItems = fixture.sections.flatMap(({ type: sectionType, items }) =>
+    sectionType === "education" ||
+    sectionType === "experience" ||
+    sectionType === "project" ||
+    sectionType === "skills"
+      ? items.map((item) => ({ sectionType, item }))
       : [],
   );
   const skillTags =
@@ -207,6 +207,8 @@ function qaJd(): JdRecord {
     title: "G4 QA",
     company: "Coolto",
     targetRole: "Product Manager",
+    sourceKind: "manual",
+    sourceUrl: null,
     rawText: "Validate the grounded resume quality repair loop.",
     requirements: [],
     jdHash: "qa-jd-hash",
@@ -215,5 +217,7 @@ function qaJd(): JdRecord {
     sourceThreadId: null,
     createdAt: "2026-07-01T00:00:00Z",
     updatedAt: "2026-07-02T00:00:00Z",
+    entityVersion: 1,
+    deletedAt: null,
   };
 }

@@ -45,7 +45,7 @@ export function registerAgentTaskIpc(
     const input = parseResumeJobLoopInput(value);
     const resume = await current.resumes.getResume(input.resumeId);
     if (resume.status !== "active" || resume.qualityStatus !== "passed") {
-      throw new Error("只有 active 且质量通过的云端简历可以启动自动找岗");
+      throw new Error("只有 active 且质量通过的已保存简历可以启动自动找岗");
     }
     return current.agentTaskProposals.prepare(resumeJobLoopTemplate({
       ...input, resumeTitle: resume.title, resumeContentHash: resume.contentHash,

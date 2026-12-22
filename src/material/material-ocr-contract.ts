@@ -52,11 +52,31 @@ export function ocrResultHash(result: MaterialOcrResult): string {
   }));
 }
 
-export async function markOcrFailed(
+export function markOcrFailed(
   repository: MaterialRepository,
   materialId: string,
   request: MaterialOcrJobIdentity,
   error: unknown,
+): Promise<void> {
+  // Raw worker errors can carry absolute paths; the renderer and exports get path-free text.
+  return settleWithoutResult(repository, materialId, request, "failed", materialOcrFailureText(error));
+}
+
+/** Shutdown is not a failure of the document: it waits for the next start instead. */
+export function requeueInterruptedOcr(
+  repository: MaterialRepository,
+  materialId: string,
+  request: MaterialOcrJobIdentity,
+): Promise<void> {
+  return settleWithoutResult(repository, materialId, request, "queued", null);
+}
+
+async function settleWithoutResult(
+  repository: MaterialRepository,
+  materialId: string,
+  request: MaterialOcrJobIdentity,
+  lifecycleStatus: "failed" | "queued",
+  lastError: string | null,
 ): Promise<void> {
   try {
     const current = await repository.get(materialId);
@@ -66,14 +86,13 @@ export async function markOcrFailed(
       assertCurrentOcrJob(record, request);
       return {
         ...record,
-        lifecycleStatus: "failed",
-        asset: { ...record.asset, processing: { status: "failed", ocr: null } },
-        // A failed run keeps no OCR result, so the previous run's text must not stay searchable.
+        lifecycleStatus,
+        asset: { ...record.asset, processing: { status: lifecycleStatus === "failed" ? "failed" : "unprocessed", ocr: null } },
+        // A run without a result keeps no OCR text, so the previous run's text must not stay searchable.
         ocrText: null,
         ocrSegments: [],
         ocrBinding: undefined,
-        // Raw worker errors can carry absolute paths; the renderer and exports get path-free text.
-        lastError: materialOcrFailureText(error),
+        lastError,
       };
     });
   } catch {

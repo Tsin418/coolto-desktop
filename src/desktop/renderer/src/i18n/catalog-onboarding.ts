@@ -17,8 +17,6 @@ export const onboardingMessages: Record<string, string> = {
   "稍后再说": "Maybe later",
   "跳过引导": "Skip tour",
   "跳过整个新手引导？": "Skip the entire tour?",
-  "所有示例数据、临时简历和示例浏览器页面都会清理。你的正式账号数据不会受到影响，之后将直接进入 Coolto 首页。":
-    "All sample data, temporary resumes and sample browser pages will be removed. Your real account data will not be affected, and you will go directly to the Coolto home screen.",
   "继续引导": "Continue tour",
   "跳过并进入首页": "Skip and go to home",
   "正在跳过…": "Skipping…",
@@ -65,6 +63,10 @@ export const onboardingMessages: Record<string, string> = {
   "使用页内真实审核控件接受或拒绝；完成后 App 会自动进入投递追踪。":
     "Use the real in-page review controls. The App will open application tracking when complete.",
   "重新打开测试页面": "Reopen test page",
+  "测试页面没有准备好，请点击“重新打开测试页面”再试一次。":
+    "The test page was not ready. Select Reopen test page to try again.",
+  "浏览器里还有一批填写等待你审核，请先在那个页面接受或拒绝，再打开测试页面。":
+    "Another page in the browser has filled fields waiting for your review. Accept or reject them there first, then open the test page.",
   "在真实投递追踪中查看刚才的记录": "View the sample record in real application tracking",
   "请点击 Nova Labs 示例投递卡片查看详情；本引导不展示邮箱扫描。":
     "Open the Nova Labs sample application. This tour does not demonstrate inbox scanning.",

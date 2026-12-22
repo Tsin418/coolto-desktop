@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, shallowReadonly, shallowRef } from "vue";
 
 import type { AgentTaskDetailView, AgentTaskView, DesktopApi } from "@desktop/types";
+import { ipcErrorText } from "../app/ipc-error-text";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 
 type TaskAction = "start" | "resume" | "pause" | "cancel" | "revoke";
@@ -30,7 +31,7 @@ export function useAgentTasks(
       if (target) await select(target);
       else detail.value = undefined;
     } catch (cause) {
-      error.value = message(cause, "读取 Agent 任务失败");
+      error.value = ipcErrorText(cause, "读取 Agent 任务失败");
     } finally {
       loading.value = false;
     }
@@ -50,7 +51,7 @@ export function useAgentTasks(
       if (request === detailRequest && selectedId.value === taskId) detail.value = next;
     } catch (cause) {
       if (request === detailRequest && selectedId.value === taskId) {
-        error.value = message(cause, "读取 Agent 任务详情失败");
+        error.value = ipcErrorText(cause, "读取 Agent 任务详情失败");
       }
     }
   }
@@ -73,7 +74,7 @@ export function useAgentTasks(
       }
       tasks.value = await api.agentTasks.list();
     } catch (cause) {
-      error.value = message(cause, `Agent 任务${action}失败`);
+      error.value = ipcErrorText(cause, "Agent 任务操作失败，请重试");
       await refresh(taskId);
     } finally {
       busy.value = undefined;
@@ -102,8 +103,4 @@ export function useAgentTasks(
     error: shallowReadonly(error),
     load, select, act, openBrowser,
   };
-}
-
-function message(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
 }

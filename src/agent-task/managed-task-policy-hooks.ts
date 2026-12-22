@@ -10,7 +10,9 @@ import type { PolicyDecisionV1 } from "./grant-types.js";
 import type { ActionTokenV1 } from "./receipt-types.js";
 import { ManagedTaskExecutionState } from "./managed-task-execution-state.js";
 import { constrainManagedReadSurface } from "./managed-task-read-surface.js";
-import { managedTaskTargetContext, toManagedTaskJson } from "./managed-task-target-context.js";
+import {
+  managedTaskTargetChanged, managedTaskTargetContext, toManagedTaskJson,
+} from "./managed-task-target-context.js";
 import {
   advanceTaskStageAfterAction,
   advanceTaskStageAfterObservation,
@@ -156,6 +158,12 @@ export class ManagedTaskPolicyHooks {
     );
     let accessOpened = false;
     if (needsBrowserAccess) {
+      // Synchronous with the grant below, which binds to whatever tab is active at that moment.
+      if (managedTaskTargetChanged(this.options.browser, context.toolCall.name, context.args, target)) {
+        await this.#recordBlock(task.id, context.toolCall.id, decision, token,
+          "browser_target_changed");
+        return { block: true, reason: "活跃标签页或网站已变化，请重新观察后再操作" };
+      }
       try {
         this.options.grantBrowserAccess?.(`DelegationGrant ${grant?.id ?? ""}`);
         accessOpened = Boolean(this.options.grantBrowserAccess);
@@ -224,7 +232,6 @@ export class ManagedTaskPolicyHooks {
       this.options.services.runtimeProjection.finish(context.toolCall.id);
     }
   };
-
 
   async #recordBlock(
     taskId: string,

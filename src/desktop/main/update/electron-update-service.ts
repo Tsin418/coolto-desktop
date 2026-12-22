@@ -1,22 +1,17 @@
-import { basename, join } from "node:path";
-
 import type {
   AppUpdateState,
   UpdateStateEvent,
   UpdateTrigger,
 } from "../../shared/types.js";
-import {
-  dispatchReplaceScript,
-  findAppBundleInStaging,
-  locateAppBundle,
-  recoverPendingBackup,
-} from "./update-installer.js";
+import { locateAppBundle, recoverPendingBackup } from "./update-installer.js";
+import { startReplacement } from "./update-replacement.js";
 import {
   prepareStaging,
   type PrepareStagingInput,
 } from "./update-staging.js";
 import { initialState, reduceUpdateState } from "./update-state.js";
 import { rendererSafeError } from "../ipc-error-sanitizer.js";
+import { onceQuitCancelled } from "../window-close-quit-signal.js";
 
 import type {
   ElectronUpdateServiceOptions,
@@ -129,8 +124,9 @@ export class ElectronUpdateService {
     }
     if (this.nativeWindowsFlow) {
       try {
-        this.driver.quitAndInstall();
         this.apply({ type: "installing" });
+        const version = state.updateVersion;
+        this.driver.quitAndInstall(() => this.apply({ type: "downloaded", version }));
       } catch (error) {
         this.apply({
           type: "error",
@@ -140,6 +136,7 @@ export class ElectronUpdateService {
       }
       return;
     }
+    this.apply({ type: "installing" });
     void this.dispatchReplacement(state.updateVersion);
   }
 
@@ -208,22 +205,12 @@ export class ElectronUpdateService {
   }
 
   private async dispatchReplacement(version: string): Promise<void> {
-    const staging = join(this.options.stagingRoot, version);
     try {
-      const bundle = await findAppBundleInStaging(staging);
-      if (!bundle) throw new Error("更新文件不完整，请重试。");
-      const exePath = this.options.exePath();
-      await dispatchReplaceScript({
-        appPath: locateAppBundle(exePath),
-        exePath,
-        stagingDir: staging,
-        appName: basename(bundle),
-        zipName: "update.zip",
-        ...(this.options.launchCommand
-          ? { launchCommand: this.options.launchCommand }
-          : {}),
+      const stopReplacement = await startReplacement(this.options, version);
+      onceQuitCancelled(() => {
+        stopReplacement();
+        this.apply({ type: "downloaded", version });
       });
-      this.apply({ type: "installing" });
       this.options.quit();
     } catch (error) {
       this.apply({

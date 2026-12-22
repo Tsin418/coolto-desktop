@@ -6,7 +6,10 @@ import {
 } from "../../agent/internal-prompt.js";
 import { presentAssistantText } from "../../agent/user-visible-text.js";
 import type { ChatMessage, MessageAttachment } from "../shared/types.js";
+import { isConversationMessage } from "./conversation-history.js";
 import type { StoredMessageAttachment } from "./conversation-record.js";
+import { DERIVED_TITLE_LENGTH, singleLineTitle, truncateTitle } from
+  "./conversation-title.js";
 import {
   INITIAL_MATERIAL_MARKER,
   SCENARIO_PROBE_MARKER,
@@ -33,14 +36,11 @@ export function projectConversationMessages(
     attachmentsByTimestamp.set(stored.messageTimestamp, group);
   }
   const visible: ChatMessage[] = [];
-  messages.forEach((message, index) => {
-    if (message.role !== "user" && message.role !== "assistant") return;
-    if (message.role === "assistant" && includesToolCall(message.content)) return;
+  const usedIds = new Map<string, number>();
+  messages.filter(isConversationMessage).forEach((message, index, spoken) => {
     if (
       message.role === "assistant" &&
-      isWrappedResumeGenerationFollowUp(
-        extractText(messageContent(messages[index + 1])),
-      )
+      isWrappedResumeGenerationFollowUp(extractText(spoken[index + 1]?.content))
     ) return;
     const raw = extractText(message.content);
     if (isHiddenInternalPrompt(raw)) return;
@@ -60,7 +60,7 @@ export function projectConversationMessages(
         ? assistantTimings?.[String(message.timestamp)]
         : undefined;
     visible.push({
-      id: `${message.role}-${message.timestamp ?? index}-${index}`,
+      id: stableMessageId(`${message.role}-${message.timestamp ?? index}`, usedIds),
       role: message.role,
       content,
       createdAt: timestamp,
@@ -71,19 +71,11 @@ export function projectConversationMessages(
   return visible;
 }
 
-function messageContent(message: AgentMessage | undefined): unknown {
-  return message && "content" in message ? message.content : undefined;
-}
-
-function includesToolCall(content: unknown): boolean {
-  return Array.isArray(content) && content.some((part) =>
-    Boolean(
-      part &&
-      typeof part === "object" &&
-      "type" in part &&
-      part.type === "toolCall",
-    ),
-  );
+/** Independent of the transcript position, so cards keep their message on compaction. */
+function stableMessageId(base: string, used: Map<string, number>): string {
+  const repeats = used.get(base) ?? 0;
+  used.set(base, repeats + 1);
+  return repeats === 0 ? base : `${base}.${repeats}`;
 }
 
 function isHiddenInternalPrompt(value: string): boolean {
@@ -114,11 +106,7 @@ export function presentConversationContent(
   value: string,
   role: "user" | "assistant",
 ): string {
-  const stripped = value
-    .replace(/\n*<resume_reference>[\s\S]*?<\/resume_reference>\s*$/u, "")
-    .replace(/\n*<jd_reference>[\s\S]*?<\/jd_reference>\s*$/u, "")
-    .replace(/\n*<attachment_notice>[\s\S]*?<\/attachment_notice>\s*$/u, "")
-    .trimEnd();
+  const stripped = withoutHostBlocks(value);
   if (role !== "user") return presentAssistantText(authoritativeAssistantContent(stripped));
   return stripped.replace(
     /^请针对 JD「([^」]+)」（jdId:\s*[^）]+）(生成针对性简历。|匹配经历库并给出匹配结果。)$/u,
@@ -129,6 +117,19 @@ export function presentConversationContent(
   );
 }
 
+const TRAILING_HOST_BLOCK =
+  /<(resume_reference|jd_reference|attachment_notice)>[\s\S]*?<\/\1>\s*$/u;
+
+/** One message can carry several blocks (reference, then attachments). */
+function withoutHostBlocks(value: string): string {
+  let text = value.trimEnd();
+  for (;;) {
+    const next = text.replace(TRAILING_HOST_BLOCK, "").trimEnd();
+    if (next === text) return text;
+    text = next;
+  }
+}
+
 function authoritativeAssistantContent(value: string): string {
   const positions = [INITIAL_MATERIAL_MARKER, SCENARIO_PROBE_MARKER]
     .map((marker) => value.indexOf(marker))
@@ -136,16 +137,34 @@ function authoritativeAssistantContent(value: string): string {
   return positions.length ? value.slice(Math.min(...positions)) : value;
 }
 
+/** The title taken from the first thing the user said, or "" when there is none. */
+export function firstMessageTitle(messages: AgentMessage[]): string {
+  const firstUser = projectConversationMessages(messages).find(
+    (message) => message.role === "user",
+  );
+  return truncateTitle(singleLineTitle(firstUser?.content ?? ""), DERIVED_TITLE_LENGTH);
+}
+
+/**
+ * Titles derived by earlier versions may hold an internal id, leaked reference
+ * markup or half an emoji. Those are derived again; a title the user chose is not.
+ */
 export function presentConversationTitle(
   storedTitle: string,
   messages: AgentMessage[],
 ): string {
-  if (!storedTitle.includes("jdId:")) return storedTitle;
-  const firstUser = projectConversationMessages(messages).find(
-    (message) => message.role === "user",
-  );
-  const normalized = (firstUser?.content ?? "").replace(/\s+/g, " ").trim();
-  return normalized ? normalized.slice(0, 28) : storedTitle;
+  if (!storedTitle.includes("jdId:") && !isRawDerivedTitle(storedTitle, messages)) {
+    return storedTitle;
+  }
+  return firstMessageTitle(messages) || storedTitle;
+}
+
+function isRawDerivedTitle(storedTitle: string, messages: AgentMessage[]): boolean {
+  if (storedTitle.length !== DERIVED_TITLE_LENGTH) return false;
+  const first = messages.filter((message) => message.role === "user")
+    .map((message) => extractText(message.content))
+    .find((text) => !isHiddenInternalPrompt(text) && text.trim());
+  return singleLineTitle(first ?? "").slice(0, DERIVED_TITLE_LENGTH) === storedTitle;
 }
 
 function extractText(content: unknown): string {

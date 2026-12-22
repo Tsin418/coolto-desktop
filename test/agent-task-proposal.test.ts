@@ -76,7 +76,7 @@ test("AI Native approval copy is kind-specific and hides internal scopes", () =>
   });
   const content = JSON.stringify(createAgentTaskApprovalDraft(proposal));
   assert.match(content, /读取投递统计/u);
-  assert.match(content, /当前账号的投递统计/u);
+  assert.match(content, /这台电脑上的投递统计/u);
   assert.doesNotMatch(content, /strategy\.read|最低匹配|投递数量/u);
 });
 

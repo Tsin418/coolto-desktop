@@ -12,10 +12,6 @@
   background: color-mix(in srgb, var(--muted) 10%, var(--surface));
 }
 
-.profile-sync-banner.pending {
-  background: color-mix(in srgb, #9a7a2a 12%, var(--surface));
-}
-
 .profile-sync-banner.conflict,
 .profile-sync-banner.failed {
   background: color-mix(in srgb, var(--danger) 9%, var(--surface));
@@ -25,10 +21,6 @@
   flex-shrink: 0;
   display: block;
   color: var(--text-soft);
-}
-
-.profile-sync-banner.pending .profile-sync-banner-icon {
-  color: #9a7a2a;
 }
 
 .profile-sync-banner.conflict .profile-sync-banner-icon,

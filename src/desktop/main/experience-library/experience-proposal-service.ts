@@ -146,7 +146,7 @@ export class ExperienceProposalService {
     let execution: ExperienceExecution;
     let next: ExperienceDetail;
     if (issue.serverOperation === "delete") {
-      throw new Error("服务端经历已删除，只能接受删除或另存为新经历");
+      throw new Error("另一版本已删除这条经历，只能接受删除或另存为新经历");
     } else if (issue.serverOperation === "upsert" && issue.serverPayload) {
       const serverEntity = serverLocalEntity(issue);
       const server = toExperienceDetail(serverEntity);
@@ -168,7 +168,7 @@ export class ExperienceProposalService {
         localPayload: { ...issue.localPayload, updatedAt: now }, createdAt: now,
       } };
     } else {
-      throw new Error("最新服务端版本尚未拉取");
+      throw new Error("另一版本的内容不在这台电脑上，无法重新应用");
     }
     validateExperienceSnapshot(snapshot(next));
     return this.#registry.add(
@@ -225,7 +225,7 @@ export class ExperienceProposalService {
     const entity = this.#requiredEntity(id);
     if (entity.operation === "delete") throw new Error("已删除经历不能修改");
     if (entity.syncStatus === "conflict" || entity.syncStatus === "failed") {
-      throw new Error("请先解决经历同步问题");
+      throw new Error("请先处理这条经历的保存问题");
     }
     return entity;
   }
@@ -240,7 +240,7 @@ export class ExperienceProposalService {
 
   #issue(id: string): SyncIssue {
     const issue = this.local.getSyncIssue("experience", id);
-    if (!issue) throw new Error("同步问题不存在或已经解决");
+    if (!issue) throw new Error("保存问题不存在或已经处理");
     return issue;
   }
 }

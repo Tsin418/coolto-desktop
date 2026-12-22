@@ -6,20 +6,27 @@ export interface ExperienceImportResultPresentation {
   buttonLabel?: string;
 }
 
+type TextFormat = (source: string, values: Record<string, string | number>) => string;
+
+const inChinese: TextFormat = (source, values) =>
+  source.replace(/\{(\w+)\}/gu, (_match, key: string) => String(values[key]));
+
+/** `format` puts the title and summary into the language of the interface. */
 export function presentExperienceImportResult(
   artifact: ExperienceImportResultArtifact,
+  format: TextFormat = inChinese,
 ): ExperienceImportResultPresentation {
   const savedCount = artifact.saved.length;
   const partial = savedCount > 0 && artifact.failedCount > 0;
-  const summary = [`已入库 ${savedCount} 条`];
-  if (artifact.failedCount) summary.push(`${artifact.failedCount} 条待重试`);
+  const summary = [format("已入库 {count} 条", { count: savedCount })];
+  if (artifact.failedCount) summary.push(format("{count} 条待重试", { count: artifact.failedCount }));
   if (artifact.skippedDuplicateCount) {
-    summary.push(`${artifact.skippedDuplicateCount} 条疑似重复已跳过`);
+    summary.push(format("{count} 条疑似重复已跳过", { count: artifact.skippedDuplicateCount }));
   }
   return {
-    title: savedCount === 0
+    title: format(savedCount === 0
       ? "经历暂未导入"
-      : partial ? "经历部分导入完成" : "经历导入完成",
+      : partial ? "经历部分导入完成" : "经历导入完成", {}),
     summary: summary.join(" · "),
     ...(savedCount
       ? {

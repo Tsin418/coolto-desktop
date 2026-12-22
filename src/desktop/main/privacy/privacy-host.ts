@@ -99,8 +99,9 @@ export function createPrivacyHostWiring(
                 source: store,
                 accountScopeDigest: scope.scopeDigest,
               });
-            } catch {
-              return null;
+            } catch (cause: unknown) {
+              // Leaving the data out would hand the user a "backup" that has none of it.
+              throw new Error("无法读取本机保存的经历、JD、简历和投递，导出没有完成。数据没有被改动，请重新启动 Coolto 后再试。", { cause });
             }
           },
         },

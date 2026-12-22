@@ -7,7 +7,8 @@ import type {
   ResumeLibraryEntry,
 } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
-import { localeCode, translate } from "../i18n/locale";
+import { localeCode } from "../i18n/locale";
+import { ipcErrorText } from "./ipc-error-text";
 import type { AppView } from "./use-app-shell";
 
 type PreviewSource = "local" | "cloud";
@@ -74,8 +75,7 @@ export function useResumeLibraryPreview(options: ResumeLibraryPreviewOptions) {
       cloudResumePreview.value = preview;
       resumeOperationContext.value = cloudReference(entry, preview);
     } catch (error) {
-      cloudResumePreviewError.value =
-        translate(error instanceof Error ? error.message : "读取云端简历失败");
+      cloudResumePreviewError.value = ipcErrorText(error, "读取已保存的简历失败");
     } finally {
       cloudResumePreviewBusy.value = false;
     }
@@ -100,8 +100,8 @@ export function useResumeLibraryPreview(options: ResumeLibraryPreviewOptions) {
     resumeOperationContext.value = copyReference;
     await options.sendInstruction(
       localeCode() === "zh-CN"
-        ? `请为云端简历“${reference.label}”创建本地可编辑工作副本。`
-        : `Create a local editable working copy of the cloud resume “${reference.label}”.`,
+        ? `请为已保存的简历“${reference.label}”创建可编辑的工作副本。`
+        : `Create an editable working copy of the saved resume “${reference.label}”.`,
       copyReference,
     );
   }

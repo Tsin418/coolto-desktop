@@ -1,16 +1,17 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { readFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { app, safeStorage } from "electron";
 
-import { renameWithRetry } from "../atomic-rename.js";
+import { writeFileDurably } from "../sync/durable-file-write.js";
 import { localScopeDigest, localScopeKey, legacyOwnerKey, requireScopedEnvelope } from "../../../privacy/local-scope.js";
 import {
   ONBOARDING_VERSION,
   type OnboardingStatus,
 } from "../../shared/types.js";
 import type { OnboardingStateRepository } from "./onboarding-service.js";
+
+const UNREADABLE_STATE = "首次体验进度无法读取，点击“跳过引导”即可直接使用 Coolto。";
 
 const STEPS = new Set<OnboardingStatus["step"]>([
   "welcome", "experience", "resume", "browser", "browser_review",
@@ -32,16 +33,25 @@ export class ElectronOnboardingStateRepository implements OnboardingStateReposit
 
   public async read(): Promise<OnboardingStatus | undefined> {
     await this.#assertLegacyAbsent();
+    let encrypted: Buffer;
     try {
-      const encrypted = await readFile(this.#path);
-      const parsed = requireScopedEnvelope<OnboardingStatus>(
-        JSON.parse(this.#decrypt(encrypted)), this.#apiBaseUrl, this.#ownerId,
-      );
-      return isStatus(parsed) ? parsed : undefined;
+      encrypted = await readFile(this.#path);
     } catch (error: unknown) {
       if (isMissing(error)) return undefined;
       throw error;
     }
+    if (!safeStorage.isEncryptionAvailable()) {
+      throw new Error("系统安全存储不可用，无法读取首次体验状态");
+    }
+    let parsed: OnboardingStatus;
+    try {
+      parsed = requireScopedEnvelope<OnboardingStatus>(
+        JSON.parse(safeStorage.decryptString(encrypted)), this.#apiBaseUrl, this.#ownerId,
+      );
+    } catch (cause: unknown) {
+      throw new Error(UNREADABLE_STATE, { cause });
+    }
+    return isStatus(parsed) ? parsed : undefined;
   }
 
   public async write(status: OnboardingStatus): Promise<void> {
@@ -49,15 +59,12 @@ export class ElectronOnboardingStateRepository implements OnboardingStateReposit
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error("系统安全存储不可用，无法保存首次体验状态");
     }
-    await mkdir(join(app.getPath("userData"), "onboarding"), { recursive: true, mode: 0o700 });
-    const temporary = `${this.#path}.${randomUUID()}.tmp`;
     const encrypted = safeStorage.encryptString(JSON.stringify({
       scopeDigest: localScopeDigest(this.#apiBaseUrl, this.#ownerId),
       ownerId: this.#ownerId,
       value: status,
     }));
-    await writeFile(temporary, encrypted, { mode: 0o600 });
-    await renameWithRetry(temporary, this.#path);
+    await writeFileDurably(this.#path, encrypted);
   }
 
   public async clear(): Promise<void> {
@@ -72,13 +79,6 @@ export class ElectronOnboardingStateRepository implements OnboardingStateReposit
       throw error;
     }
     throw new Error("检测到未绑定 API 来源的旧首次体验状态，已拒绝读取或覆盖");
-  }
-
-  #decrypt(value: Buffer): string {
-    if (!safeStorage.isEncryptionAvailable()) {
-      throw new Error("系统安全存储不可用，无法读取首次体验状态");
-    }
-    return safeStorage.decryptString(value);
   }
 }
 

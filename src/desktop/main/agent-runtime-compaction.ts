@@ -8,6 +8,7 @@ export async function compactBeforeAgentPrompt(
   const thresholdTokens = await threshold().catch(() => undefined);
   await maybeCompactAgentContext(context.agent, {
     ...context.compaction,
+    ...(context.sentMessage ? { incoming: context.sentMessage } : {}),
     ...(thresholdTokens === undefined ? {} : { thresholdTokens }),
     ...(context.profilePreferenceAuthority
       ? { profilePreferenceAuthority: context.profilePreferenceAuthority }

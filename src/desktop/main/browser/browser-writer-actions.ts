@@ -218,13 +218,13 @@ export function buildClickScript(fillId: string, mode: "read" | "click"): string
   return `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
   const el = findEl(${q(fillId)});
-  if (!el) return { ok: false, reason: 'element_not_found' };
+  if (!el) return { ok: false, reason: 'element_not_found', clicked: false };
   const ownRole = String(el.getAttribute('role') || '').toLowerCase();
   const ownInteractive = ['button','link','option','row','listitem','treeitem','tab']
     .includes(ownRole) || ['BUTTON','A','INPUT','SELECT','TEXTAREA'].includes(el.tagName);
   const target = ownInteractive ? el : (el.closest && el.closest(
     '[role="option"],[role="row"],[role="listitem"],[role="treeitem"],[role="tab"]')) || el;
-  if (target.disabled) return { ok: false, reason: 'element_disabled' };
+  if (target.disabled) return { ok: false, reason: 'element_disabled', clicked: false };
   try {
     target.click();
     return { ok: true };

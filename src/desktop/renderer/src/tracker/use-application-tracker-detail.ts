@@ -10,6 +10,7 @@ import type {
 } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
 import { translate } from "../i18n/locale";
+import { ipcErrorText } from "../app/ipc-error-text";
 
 export function useApplicationTrackerDetail() {
   const detail = ref<ApplicationTrackerDetail>(emptyDetail());
@@ -23,37 +24,46 @@ export function useApplicationTrackerDetail() {
   async function load(id: string): Promise<void> {
     const version = ++loadVersion;
     // Another application's children must never stay listed (and editable) under this one.
-    if (id !== applicationId) detail.value = emptyDetail();
+    // A reload of the same one keeps its rows on screen instead of the loading text.
+    if (id !== applicationId) {
+      detail.value = emptyDetail();
+      loading.value = true;
+    }
     applicationId = id;
-    loading.value = true;
     error.value = undefined;
     try {
       const value = await desktopApi.tracker.detail(id);
       if (version === loadVersion) detail.value = value;
     } catch (cause) {
-      if (version === loadVersion) error.value = translate(messageOf(cause, "读取投递日程失败"));
+      if (version === loadVersion) error.value = ipcErrorText(cause, "读取投递日程失败");
     } finally {
       if (version === loadVersion) loading.value = false;
     }
   }
 
-  async function reviewInterview(id: string | undefined, value: InterviewInput) {
+  // `owner` is the application the editor was opened for: the one on screen may have
+  // changed since, and the text must not be filed under it.
+  async function reviewInterview(
+    id: string | undefined, value: InterviewInput, owner = applicationId,
+  ) {
     await review(() => id
       ? desktopApi.interviews.prepareUpdate({ id, value })
-      : desktopApi.interviews.prepareCreate({ applicationId: requiredApplication(), value }));
+      : desktopApi.interviews.prepareCreate({ applicationId: required(owner), value }));
   }
 
-  async function reviewNote(id: string | undefined, value: NoteInput) {
+  async function reviewNote(id: string | undefined, value: NoteInput, owner = applicationId) {
     await review(() => id
       ? desktopApi.notes.prepareUpdate({ id, value })
-      : desktopApi.notes.prepareCreate({ applicationId: requiredApplication(), value }));
+      : desktopApi.notes.prepareCreate({ applicationId: required(owner), value }));
   }
 
-  async function reviewReminder(id: string | undefined, value: ReminderInput) {
+  async function reviewReminder(
+    id: string | undefined, value: ReminderInput, owner = applicationId,
+  ) {
     if (value.status === "scheduled") await requestNotificationPermission();
     await review(() => id
       ? desktopApi.reminders.prepareUpdate({ id, value })
-      : desktopApi.reminders.prepareCreate({ applicationId: requiredApplication(), value }));
+      : desktopApi.reminders.prepareCreate({ applicationId: required(owner), value }));
   }
 
   async function reviewDelete(kind: TrackerChildKind, id: string): Promise<void> {
@@ -66,7 +76,7 @@ export function useApplicationTrackerDetail() {
     await run(async () => {
       await childApi(current.entityKind).executeProposal(current.id);
       proposal.value = undefined;
-      await load(requiredApplication());
+      await load(required(applicationId));
     });
   }
 
@@ -77,13 +87,13 @@ export function useApplicationTrackerDetail() {
   async function run(task: () => Promise<void>): Promise<void> {
     busy.value = true;
     error.value = undefined;
-    try { await task(); } catch (cause) { error.value = translate(messageOf(cause, "Tracker 操作失败")); }
+    try { await task(); } catch (cause) { error.value = ipcErrorText(cause, "Tracker 操作失败"); }
     finally { busy.value = false; }
   }
 
-  function requiredApplication(): string {
-    if (!applicationId) throw new Error(translate("当前投递记录不存在"));
-    return applicationId;
+  function required(id: string | undefined): string {
+    if (!id) throw new Error(translate("当前投递记录不存在"));
+    return id;
   }
 
   return {
@@ -104,8 +114,4 @@ function childApi(kind: TrackerChildKind) {
 
 function emptyDetail(): ApplicationTrackerDetail {
   return { statusEvents: [], interviews: [], notes: [], reminders: [] };
-}
-
-function messageOf(cause: unknown, fallback: string): string {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
 }

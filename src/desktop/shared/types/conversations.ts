@@ -1,6 +1,7 @@
 import type { ResumeDraftArtifactReference } from "../../../resume/draft/types.js";
 import type { ExperienceImportResultArtifact } from "../../../import/result-artifact.js";
 import type { DesktopApprovalDecision } from "./approvals.js";
+import type { MatchReportArtifactData } from "./artifacts.js";
 
 export type ChatRole = "user" | "assistant";
 
@@ -118,6 +119,7 @@ export interface ConversationDetail extends ConversationSummary {
   messages: ChatMessage[];
   resumeArtifacts: ResumeDraftArtifactReference[];
   experienceImportArtifacts: ExperienceImportResultArtifact[];
+  matchReports?: MatchReportArtifactData[];
 }
 
 export interface DesktopAttachment {

@@ -123,7 +123,8 @@ export interface BrowserPageOperator {
   fillField(fillId: string, value: string): Promise<void>;
   selectOption(fillId: string, value: string): Promise<void>;
   setChecked(fillId: string, checked: boolean): Promise<void>;
-  clickElement(fillId: string): Promise<void>;
+  /** openedTabIds：点击期间页面新开的后台标签页（弹窗不会抢走当前标签页）。 */
+  clickElement(fillId: string): Promise<{ openedTabIds: string[] }>;
   scrollTo(fillId: string): Promise<void>;
   /**
    * B5: 向原生 `<input type=file>` 上传本地文件。弹出系统文件选择框让用户

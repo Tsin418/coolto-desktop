@@ -29,6 +29,17 @@ export function managedTaskTargetContext(
   return { tabId, url: observationUrl, origin };
 }
 
+/** Whether the call would now act on another tab or site than the one the policy judged. */
+export function managedTaskTargetChanged(
+  browser: BrowserAgentController,
+  toolName: string,
+  args: unknown,
+  judged: { tabId: string | null; origin: string | null },
+): boolean {
+  const current = managedTaskTargetContext(browser, toolName, args);
+  return current.tabId !== judged.tabId || current.origin !== judged.origin;
+}
+
 export function managedTaskActiveContext(
   browser: BrowserAgentController,
   tabId: string | null | undefined = undefined,

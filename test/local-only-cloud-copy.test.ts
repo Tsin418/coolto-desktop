@@ -31,11 +31,6 @@ const CHECKED_FILES = [
   `${renderer}/i18n/catalog-profile-preference.ts`,
   `${renderer}/i18n/catalog-settings-repository.ts`,
 ];
-// Mirrors JobRepositoryResumeDetail.vue copy, which is outside this change.
-const KNOWN_ELSEWHERE = new Set([
-  "需要 active 且质量通过的云端简历",
-  "Requires an active cloud resume that passed the quality check",
-]);
 
 /** The sentence around `at`, bounded by sentence punctuation, quotes or a line break. */
 function sentenceAt(text: string, at: number): string {
@@ -56,10 +51,10 @@ test("changed copy mentions the cloud only to say the build does not connect to 
   for (const file of CHECKED_FILES) {
     const text = readFileSync(file, "utf8");
     for (const sentence of cloudSentences(text, /云端/gu)) {
-      if (!/不连接/u.test(sentence) && !KNOWN_ELSEWHERE.has(sentence)) offenders.push(`${file}: ${sentence}`);
+      if (!/不连接/u.test(sentence)) offenders.push(`${file}: ${sentence}`);
     }
     for (const sentence of cloudSentences(text, /\bcloud\b/giu)) {
-      if (!/does not connect/u.test(sentence) && !KNOWN_ELSEWHERE.has(sentence)) {
+      if (!/does not connect/u.test(sentence)) {
         offenders.push(`${file}: ${sentence}`);
       }
     }

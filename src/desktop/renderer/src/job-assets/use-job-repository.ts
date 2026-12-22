@@ -2,7 +2,7 @@ import { onMounted, ref } from "vue";
 
 import type { JobRepositorySnapshot } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
-import { translate } from "../i18n/locale";
+import { ipcErrorText } from "../app/ipc-error-text";
 
 export function useJobRepository() {
   const snapshot = ref<JobRepositorySnapshot>({
@@ -17,7 +17,7 @@ export function useJobRepository() {
     try {
       snapshot.value = await desktopApi.jobAssets.get();
     } catch (cause) {
-      error.value = translate(cause instanceof Error ? cause.message : "求职仓库加载失败");
+      error.value = ipcErrorText(cause, "求职仓库加载失败");
     } finally {
       loading.value = false;
     }

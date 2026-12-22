@@ -34,7 +34,7 @@ defineProps<{ proposal: ApplicationWriteProposal }>();
       }) }}
     </p>
     <p class="application-proposal-footnote">
-      {{ $t('确认后写入本地 Outbox；离线、待同步或冲突状态下也会保留本次确认的内容指纹。') }}
+      {{ $t('确认后保存到这台电脑，并保留本次确认时的简历内容指纹。') }}
     </p>
   </div>
 </template>

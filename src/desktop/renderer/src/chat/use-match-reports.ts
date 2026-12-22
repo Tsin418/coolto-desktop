@@ -1,7 +1,8 @@
 import { ref } from "vue";
 
-import type { MatchReportArtifactData } from "@desktop/types";
+import type { ChatMessage, MatchReportArtifactData } from "@desktop/types";
 import { anchorUnassigned } from "@desktop/artifact-anchor";
+import { endOfEarlierTurn } from "./chat-session-helpers";
 
 export function useMatchReports() {
   const matchReports = ref<MatchReportArtifactData[]>([]);
@@ -13,10 +14,19 @@ export function useMatchReports() {
   function add(conversationId: string, data: MatchReportArtifactData): void {
     const list = byConversation.get(conversationId) ?? [];
     const existing = list.findIndex((r) => r.reportId === data.reportId);
-    if (existing >= 0) list[existing] = data;
-    else list.push(data);
+    if (existing >= 0) {
+      // An update (a report that expired) keeps the card where it was first shown.
+      const previous = list[existing]!;
+      const anchorMessageId = data.anchorMessageId ?? previous.anchorMessageId;
+      list[existing] = {
+        // A conversation read just before a report expired must not bring it back.
+        ...data, expired: data.expired || previous.expired,
+        ...(anchorMessageId ? { anchorMessageId } : {}),
+      };
+    } else list.push(data);
     byConversation.set(conversationId, list);
     syncView(conversationId);
+    if (activeMatchReport.value?.reportId === data.reportId) openDetail(data.reportId);
   }
 
   function openDetail(reportId: string): void {
@@ -24,15 +34,26 @@ export function useMatchReports() {
     if (found) activeMatchReport.value = { ...found };
   }
 
-  function anchorPending(conversationId: string, messageId?: string): void {
+  function anchorPending(
+    conversationId: string,
+    newestReply?: string,
+    messages: ChatMessage[] = [],
+  ): void {
     const list = byConversation.get(conversationId);
     if (!list) return;
-    anchorUnassigned(list, messageId);
+    for (const item of list) {
+      anchorUnassigned([item], endOfEarlierTurn(messages, item.generatedAt) ?? newestReply);
+    }
     syncView(conversationId);
   }
 
-  function switchConversation(conversationId: string | undefined): void {
+  /** `saved`: the reports stored with the conversation, all there is after a relaunch. */
+  function switchConversation(
+    conversationId: string | undefined,
+    saved: readonly MatchReportArtifactData[] = [],
+  ): void {
     activeConversationId = conversationId;
+    if (conversationId) for (const report of saved) add(conversationId, { ...report });
     matchReports.value = conversationId
       ? [...(byConversation.get(conversationId) ?? [])]
       : [];

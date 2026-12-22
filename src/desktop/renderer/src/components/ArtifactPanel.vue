@@ -16,7 +16,7 @@ import type {
 import { translate } from "../i18n/locale";
 import A4ResumeEditor from "./A4ResumeEditor.vue";
 import IconButton from "./IconButton.vue";
-import { resumeDraftProgressLabel } from
+import { resumeDraftBlockedReason, resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
 
 const props = defineProps<{
@@ -45,7 +45,8 @@ const localState = computed(() => {
   if (props.localSaveState === "dirty") return translate("有尚未自动保存的修改");
   if (props.localSaveState === "error") return translate("本地保存失败");
   if (!props.draft) return "";
-  const progress = resumeDraftProgressLabel({
+  const blocked = resumeDraftBlockedReason(props.draft);
+  const progress = blocked ? translate(blocked.reason) : resumeDraftProgressLabel({
     workspaceStatus: props.draft.workspaceStatus,
     generationReady: props.draft.generationReadiness.ready,
   });
@@ -107,7 +108,7 @@ const localState = computed(() => {
       <div v-if="historyOpen" class="resume-history-panel">
         <div class="resume-history-heading">
           <strong>{{ $t('本地版本') }}</strong>
-          <span>{{ $t('恢复不会写入云端') }}</span>
+          <span>{{ $t('恢复不会改动简历库中已保存的简历') }}</span>
         </div>
         <button
           v-for="checkpoint in [...draft.checkpoints].reverse()"

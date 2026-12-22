@@ -295,6 +295,7 @@ test("user can skip a critical-skill warning without inventing the skill", async
   const supplemented = resultText(await createAddResumeMaterialTool(
     value.store,
     () => 200,
+    () => "使用 Kubernetes 部署数据服务并完成发布检查",
   ).execute("resolve-skipped-warning", {
     candidateId: skipped.candidateId,
     expectedRevision: skipped.revision,

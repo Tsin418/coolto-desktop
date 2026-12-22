@@ -39,13 +39,13 @@ test("HTML bytes default to UTF-8 and survive unknown charset labels", () => {
 test("HTML entities decode numerically and in a single pass", () => {
   assert.equal(decodeHtmlEntities("&#20013;&#x6587; &amp;lt;b&amp;gt; &lt;b&gt;"), "中文 &lt;b&gt; <b>");
   assert.equal(decodeHtmlEntities("&#0; &#xD800; &#1114112; &unknown;"), "&#0; &#xD800; &#1114112; &unknown;");
-  assert.equal(htmlToVisibleText("<p>A&#160;B &bull;</p>"), "A B &bull;");
+  assert.equal(htmlToVisibleText("<p>A&#160;B &bull;</p>"), "A B •");
   assert.equal(htmlToVisibleText("<p>a😀b</p>", 2), "a😀");
 });
 
 test("public HTTPS fetch decodes a GBK career page end to end", async () => {
   const page = await fetchPublicHttpsText("https://jobs.example/gbk", {
-    lookup: async () => [{ address: "203.0.113.10" }],
+    lookup: async () => [{ address: "8.8.8.8" }],
     fetch: async () => new Response(gbkPage(""), {
       status: 200,
       headers: { "content-type": "text/html; charset=gbk" },

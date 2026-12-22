@@ -5,6 +5,7 @@ import { computed } from "vue";
 import type { ExperienceImportResultArtifact } from "../../../../import/result-artifact";
 import { presentExperienceImportResult } from "../../../../import/result-presentation";
 import { resultElementId } from "../app/use-experience-import-navigation";
+import { translateFormat } from "../i18n/locale";
 
 const props = defineProps<{ artifact: ExperienceImportResultArtifact }>();
 defineEmits<{
@@ -12,7 +13,7 @@ defineEmits<{
   generateGeneral: [];
 }>();
 
-const view = computed(() => presentExperienceImportResult(props.artifact));
+const view = computed(() => presentExperienceImportResult(props.artifact, translateFormat));
 </script>
 
 <template>

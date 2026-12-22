@@ -3,6 +3,7 @@ import { ExternalLink, X } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
+import { ipcErrorText } from "../app/ipc-error-text";
 import MailConnectionsSettings from "./MailConnectionsSettings.vue";
 import CalendarSettings from "./CalendarSettings.vue";
 import AiNativeAutomationSettings from "./AiNativeAutomationSettings.vue";
@@ -53,7 +54,7 @@ async function openFeedback(): Promise<void> {
   try {
     await props.api.shell.openExternal(FEEDBACK_FORM_URL);
   } catch (error: unknown) {
-    feedbackError.value = error instanceof Error ? error.message : String(error);
+    feedbackError.value = ipcErrorText(error);
   }
 }
 
@@ -194,7 +195,7 @@ function keydown(event: KeyboardEvent): void {
           <template v-else-if="activeNav === 'privacy'">
             <h3>{{ $t('隐私与数据') }}</h3>
             <p class="settings-pane-lead">
-              {{ $t('导出、清除本机或删除账号；政策与数据操作均在确认边界内执行。') }}
+              {{ $t('查看隐私政策、导出或清除本机数据；清除前会再次确认。') }}
             </p>
             <PrivacyDataSection :api="api" />
           </template>

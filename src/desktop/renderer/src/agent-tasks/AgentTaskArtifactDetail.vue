@@ -21,7 +21,7 @@ function sourceLabel(value: string): string {
     <template v-else-if="artifact.kind === 'interview_brief'">
       <section v-for="section in artifact.detail.sections" :key="section.heading">
         <strong>{{ section.heading }}</strong><p>{{ section.content }}</p>
-        <small>{{ $t('来源') }}：{{ section.sourceRefs.map(sourceLabel).join('、') }}</small>
+        <small>{{ $t('来源') }}：{{ section.sourceRefs.map((ref) => $t(sourceLabel(ref))).join('、') }}</small>
       </section>
     </template>
     <template v-else-if="artifact.kind === 'strategy_proposal'">

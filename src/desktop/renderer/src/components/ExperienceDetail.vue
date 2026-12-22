@@ -5,9 +5,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { ExperienceDetail, ExperienceRevision } from "@desktop/types";
 import {
   experienceCategoryLabel,
-  EXPERIENCE_SYNC_LABELS,
   experienceDateRange,
 } from "../../../../experience/timeline-labels";
+import { assetSyncLabel } from "../job-assets/job-repository-labels";
 import { translateDateRange } from "../i18n/locale";
 import ExperienceHistory from "./ExperienceHistory.vue";
 import { stripMaterialMarkers } from "../../../../experience/material-content";
@@ -100,19 +100,19 @@ function closeMenu(): void {
         :class="experience.syncStatus"
         role="status"
       >
-        <strong>{{ $t(EXPERIENCE_SYNC_LABELS[experience.syncStatus]) }}</strong>
-        <span v-if="experience.syncStatus === 'pending'">{{ $t('这条经历已保存在本机，正在等待同步。') }}</span>
+        <strong>{{ assetSyncLabel(experience.syncStatus) }}</strong>
+        <span v-if="experience.syncStatus === 'pending'">{{ $t('这条经历已保存在这台电脑上。') }}</span>
         <span v-else-if="experience.syncStatus === 'conflict'">
-          {{ $t('服务端与本地内容存在冲突，需要先处理后才能继续编辑。') }}
+          {{ $t('这条经历有两个内容不同的版本，需要先处理后才能继续编辑。') }}
         </span>
-        <span v-else>{{ $t('最近一次同步未能写入，需要先处理后才能继续编辑。') }}</span>
+        <span v-else>{{ $t('最近一次修改未能保存，需要先处理后才能继续编辑。') }}</span>
         <button
           v-if="experience.syncStatus === 'conflict' || experience.syncStatus === 'failed'"
           type="button"
           :disabled="busy"
           @click="$emit('resolveSync')"
         >
-          {{ $t('处理同步问题') }}
+          {{ $t('处理保存问题') }}
         </button>
       </div>
 

@@ -1,5 +1,6 @@
 import type { ApprovalEvent } from "../../approvals/types.js";
 import { JD_SAVE_ACTION_TYPE } from "../../jd/approval-draft.js";
+import { resumeRequestIntent } from "../../jd/resume-request-intent.js";
 import type { CooltoAgent } from "../../agent/coolto-agent.js";
 import type { ApprovalDecision } from "../../approvals/types.js";
 import { wrapInternalPrompt } from "../../agent/internal-prompt.js";
@@ -60,12 +61,8 @@ export function resumeGenerationWasRequested(messages: ReturnType<CooltoAgent["g
     .filter((message) => message.role === "user")
     .map((message) => message.content);
   for (const text of users.reverse()) {
-    if (/不(?:要)?(?:生成|制作|做|写).{0,8}简历|只保存.{0,12}(?:JD|岗位)/iu.test(text)) {
-      return false;
-    }
-    if (/(?:生成|制作|做|写|准备).{0,10}简历|简历.{0,10}(?:生成|制作|开始)/iu.test(text)) {
-      return true;
-    }
+    const intent = resumeRequestIntent(text);
+    if (intent) return intent === "requested";
     if (/JD|岗位/iu.test(text)) return false;
   }
   return false;
@@ -85,9 +82,9 @@ export function announceResumeGenerationStart(
 
 export function buildJdContinuationPrompt(jd: { jdId: string; title: string }): string {
   return wrapInternalPrompt(
-    `JD「${jd.title}」已保存到本地同步队列（jdId: ${jd.jdId}）。` +
+    `JD「${jd.title}」已保存到本机（jdId: ${jd.jdId}）。` +
     `请根据对话历史中用户当前最新、明确的意图继续下一步操作；若用户已修改或取消原始目标，不得继续旧目标。` +
     `如果用户原本要求根据此 JD 生成简历，请使用 jdId 继续执行；` +
-    `否则简要确认 JD 已保存并等待同步即可。`,
+    `否则简要确认 JD 已保存到本机即可。`,
   );
 }

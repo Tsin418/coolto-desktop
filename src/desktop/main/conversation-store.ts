@@ -5,18 +5,19 @@ import { join } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { app } from "electron";
 
-import { sanitizeAgentMessagesForPersistence } from "../../agent/persistence-policy.js";
 import type { ConversationDetail, ConversationRunTerminal, ConversationSummary, MessageAttachment } from "../shared/types.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
-import { mergeExperienceImportResult, type ExperienceImportResultDetails } from "../../import/result-artifact.js";
-import { projectConversationMessages } from "./conversation-presentation.js";
-import { mergeMessageAttachments } from "./conversation-attachments.js";
+import type { ExperienceImportResultDetails } from "../../import/result-artifact.js";
 import { readConversationFile, readListedConversationFile, serializeConversationChange, writeConversationFile } from "./conversation-file.js";
 import { removeConversationFiles } from "./conversation-file-remove.js";
+import { ConversationMatchReports } from "./conversation-artifact-reports.js";
+import { applyExperienceImportResult, applyMessages, applyResumeArtifact } from
+  "./conversation-record-changes.js";
 import {
   UNTITLED_CONVERSATION, assertConversationId, conversationDetail, conversationSummary,
-  deriveConversationTitle, type StoredConversation, withArtifactAnchor,
+  type StoredConversation,
 } from "./conversation-record.js";
+import { RENAMED_TITLE_LENGTH, truncateTitle } from "./conversation-title.js";
 import { assertNoAmbiguousLegacyDirectory, scopedDirectories } from "../../privacy/local-scope.js";
 
 export class ConversationStore {
@@ -24,6 +25,7 @@ export class ConversationStore {
   readonly #apiBaseUrl: string;
   readonly #directory: string;
   readonly #legacyDirectory: string;
+  public readonly matchReports = new ConversationMatchReports((id, change) => this.#change(id, change));
 
   public constructor(apiBaseUrl: string, ownerId: string) {
     this.#apiBaseUrl = apiBaseUrl;
@@ -65,7 +67,9 @@ export class ConversationStore {
   }
 
   public async get(conversationId: string): Promise<ConversationDetail> {
-    return conversationDetail(await this.getRecord(conversationId));
+    const record = await this.getRecord(conversationId);
+    await this.matchReports.refresh(record);
+    return conversationDetail(record);
   }
 
   public async loadMessages(conversationId: string): Promise<AgentMessage[]> {
@@ -90,19 +94,26 @@ export class ConversationStore {
   ): Promise<ConversationDetail> {
     return this.#serial(conversationId, async () => {
       const record = await this.getRecord(conversationId);
-      record.version = 4;
-      record.agentMessages = sanitizeAgentMessagesForPersistence(messages);
-      record.messageAttachments = mergeMessageAttachments(record.messageAttachments ?? [], pendingAttachments ?? [], messages, attachTimestamp);
+      applyMessages(record, messages, pendingAttachments, attachTimestamp);
       if (assistantCompletedAt) record.assistantTimings = { ...(record.assistantTimings ?? {}), [String(assistantCompletedAt.timestamp)]: assistantCompletedAt.completedAt };
       if (terminal) record.lastRun = structuredClone(terminal);
-      const visibleMessages = projectConversationMessages(record.agentMessages, record.messageAttachments, record.assistantTimings);
-      record.resumeArtifacts = (record.resumeArtifacts ?? []).map((artifact) =>
-        withArtifactAnchor(artifact, visibleMessages),
-      );
-      record.updatedAt = new Date().toISOString();
-      if (record.title === UNTITLED_CONVERSATION) record.title = deriveConversationTitle(messages);
       await this.#write(record);
       return conversationDetail(record);
+    });
+  }
+
+  /** Saves what the user just sent before its run starts, so no crash or failure loses it. */
+  public async saveSentMessage(
+    conversationId: string,
+    messages: AgentMessage[],
+    sent: { timestamp: number; attachments: MessageAttachment[] },
+  ): Promise<void> {
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      applyMessages(record, messages, sent.attachments, sent.timestamp);
+      // The saved outcome describes the previous run, not this message.
+      delete record.lastRun;
+      await this.#write(record);
     });
   }
 
@@ -112,25 +123,7 @@ export class ConversationStore {
   ): Promise<ConversationDetail> {
     return this.#serial(conversationId, async () => {
       const record = await this.getRecord(conversationId);
-      record.version = 4;
-      const artifacts = record.resumeArtifacts ?? [];
-      const existing = artifacts.findIndex(
-        (candidate) => candidate.artifactId === artifact.artifactId,
-      );
-      if (existing >= 0) {
-        const previous = artifacts[existing];
-        artifacts[existing] = {
-          ...structuredClone(artifact),
-          ...(previous?.anchorMessageId
-            ? { anchorMessageId: previous.anchorMessageId }
-            : {}),
-        };
-      } else {
-        artifacts.push(structuredClone(artifact));
-      }
-      record.resumeArtifacts = artifacts;
-      record.activeResumeArtifactId = artifact.artifactId;
-      record.updatedAt = new Date().toISOString();
+      applyResumeArtifact(record, artifact);
       await this.#write(record);
       return conversationDetail(record);
     });
@@ -159,16 +152,7 @@ export class ConversationStore {
   ): Promise<ConversationDetail> {
     return this.#serial(conversationId, async () => {
       const record = await this.getRecord(conversationId);
-      record.version = 4;
-      const artifacts = record.experienceImportArtifacts ?? [];
-      const index = artifacts.findIndex(
-        (artifact) => artifact.proposalId === result.proposalId,
-      );
-      const merged = mergeExperienceImportResult(artifacts[index], result);
-      if (index >= 0) artifacts[index] = merged;
-      else artifacts.push(merged);
-      record.experienceImportArtifacts = artifacts;
-      record.updatedAt = new Date().toISOString();
+      applyExperienceImportResult(record, result);
       await this.#write(record);
       return conversationDetail(record);
     });
@@ -180,7 +164,7 @@ export class ConversationStore {
   ): Promise<ConversationSummary> {
     return this.#serial(conversationId, async () => {
       const record = await this.getRecord(conversationId);
-      record.title = title.trim().slice(0, 80) || UNTITLED_CONVERSATION;
+      record.title = truncateTitle(title.trim(), RENAMED_TITLE_LENGTH) || UNTITLED_CONVERSATION;
       record.updatedAt = new Date().toISOString();
       await this.#write(record);
       return conversationSummary(record);
@@ -207,13 +191,14 @@ export class ConversationStore {
       if (!(await removeConversationFiles(this.#directory, conversationId))) {
         throw new Error("对话不存在或不属于当前用户");
       }
+      this.matchReports.forget(conversationId);
     });
   }
 
   public async clearAll(): Promise<void> {
+    this.matchReports.forget();
     await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }
-
 
   #pathFor(conversationId: string): string {
     return join(this.#directory, `${conversationId}.coolto`);
@@ -226,6 +211,14 @@ export class ConversationStore {
   async #write(record: StoredConversation): Promise<void> {
     await this.#ensureDirectory();
     await writeConversationFile(this.#pathFor(record.id), record, this.#apiBaseUrl, this.#ownerId);
+  }
+
+  #change(conversationId: string, change: (record: StoredConversation) => void): Promise<void> {
+    return this.#serial(conversationId, async () => {
+      const record = await this.getRecord(conversationId);
+      change(record);
+      await this.#write(record);
+    });
   }
 
   #serial<T>(conversationId: string, task: () => Promise<T>): Promise<T> {

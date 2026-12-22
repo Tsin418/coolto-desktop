@@ -129,6 +129,11 @@
   display: none;
 }
 
+/* The only way back to a collapsed sidebar from here. */
+.sidebar-hidden .material-sidebar-toggle {
+  display: inline-flex;
+}
+
 .material-notice,
 .material-error-banner {
   margin: 0;

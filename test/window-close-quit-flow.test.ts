@@ -84,6 +84,7 @@ class FakeWindow extends EventEmitter {
   }
 
   public hide(): void { this.visible = false; }
+  public isFullScreen(): boolean { return false; }
   public show(): void { this.visible = true; }
   public isDestroyed(): boolean { return this.destroyed; }
   public isMinimized(): boolean { return false; }

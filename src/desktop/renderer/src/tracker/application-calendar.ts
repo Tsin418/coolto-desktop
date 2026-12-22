@@ -18,12 +18,23 @@ export interface ApplicationCalendarMonth {
 
 export const CALENDAR_WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"] as const;
 
+/** Interviews and reminders of the applications shown; canceled ones will not take place. */
+export function calendarChildren<T extends { applicationId: string; status: string }>(
+  applications: ApplicationRecord[],
+  children: T[],
+): T[] {
+  const shown = new Set(applications.map((item) => item.id));
+  return children.filter((item) => shown.has(item.applicationId) && item.status !== "canceled");
+}
+
 export function initialCalendarAnchor(
   applications: ApplicationRecord[],
   now = new Date(),
+  scheduled: ReadonlyArray<string | null> = [],
 ): Date {
   const current = monthStart(now);
-  if (applications.some((item) => sameMonth(item.appliedAt, current))) return current;
+  if ([...applications.map((item) => item.appliedAt), ...scheduled]
+    .some((value) => sameMonth(value, current))) return current;
   const latest = applications
     .map((item) => item.appliedAt ? new Date(item.appliedAt) : null)
     .filter((value): value is Date => Boolean(value && !Number.isNaN(value.getTime())))

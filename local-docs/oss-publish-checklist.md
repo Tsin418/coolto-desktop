@@ -84,8 +84,8 @@
 
 ```bash
 git log --all --pretty=format:'%h %s' -S 'E:\vsProjects' --name-only
-git log -p --all -S 'chenandrew'   # 个人邮箱曾入树；当前 tip 已占位
-git log -p --all -S '263824690'    # 个人 qq 曾入树；当前 tip 已占位
+git log -p --all -S '<个人邮箱前缀>'   # 个人邮箱曾入树；当前 tip 已占位
+git log -p --all -S '<个人 QQ 号>'    # 个人 qq 曾入树；当前 tip 已占位
 git log -p --all -G 'sk-[a-zA-Z0-9]{24,}' -- test/ src/
 git grep -nE 'sk-[a-zA-Z0-9]{20,}|E:\\vsProjects' -- ':!.cursor-pm' || true
 ```

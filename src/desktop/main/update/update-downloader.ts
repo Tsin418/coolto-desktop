@@ -102,6 +102,7 @@ function isArm64Artifact(url: string): boolean {
 }
 
 export function resolveUpdateUrl(fileUrl: string, feedUrl: string): string {
+  if (URL.canParse(fileUrl)) return new URL(fileUrl).toString();
   try {
     const base = feedUrl.endsWith("/") ? feedUrl : `${feedUrl}/`;
     return new URL(fileUrl, base).toString();

@@ -5,6 +5,7 @@ import type {
   ProfileContactView,
   ProfileWriteProposal,
 } from "../../../shared/types.js";
+import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 import type { ProfileTargetDraft, ProfileFormDraft } from "./profile-form.js";
 import { cloneProfileDraft, profileChanges, profileDraft } from "./profile-form.js";
 
@@ -110,7 +111,7 @@ export function useProfileDialog(api: DesktopApi) {
   async function run(action: () => Promise<void>): Promise<void> {
     busy.value = true; error.value = undefined;
     try { await action(); } catch (reason) {
-      error.value = reason instanceof Error ? reason.message : "个人信息操作失败";
+      error.value = reason instanceof Error ? desktopErrorMessage(reason) : "个人信息操作失败";
     } finally { busy.value = false; }
   }
 

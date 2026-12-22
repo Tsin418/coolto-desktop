@@ -44,7 +44,7 @@ function disabledReason(revision: ExperienceRevision): string | undefined {
         <ExperienceRevisionItem
           v-if="history.pending.value"
           :revision="history.pending.value"
-          :label="$t('本机待同步版本')"
+          :label="$t('当前版本')"
           pending
         />
         <p v-if="history.error.value" class="experience-history-error" role="status">
@@ -56,7 +56,7 @@ function disabledReason(revision: ExperienceRevision): string | undefined {
           :key="revision.id"
           :revision="revision"
           :label="index === 0
-            ? (history.pending.value ? $t('最近已同步版本') : $t('当前版本'))
+            ? (history.pending.value ? $t('上一版本') : $t('当前版本'))
             : undefined"
           :restore-disabled="disabledReason(revision)"
           @restore="emit('restore', $event)"

@@ -5,49 +5,88 @@ import { app } from "electron";
 import { localScopeKey } from "../../../privacy/local-scope.js";
 
 import type { BrowserPageOperator, FormElementSummary } from "../../../browser/types.js";
+import type { BrowserTab } from "../browser/browser-tab.js";
 import type { BrowserWindowManager } from "../browser/browser-window-manager.js";
 
 const PAGE_TITLE = "Coolto 示例申请";
+/** The address BrowserWindowManager shows for the tour's page; no web page can have it. */
+const PAGE_ADDRESS = "coolto://onboarding/example-application";
+
+/** Which tab holds the grant decides whether a pending review is the tour's own. */
+type TourPageOperator = BrowserPageOperator & { grantedTabId?(): string | null };
 
 export class OnboardingBrowserDemo {
   readonly #directory: string;
   readonly #resumePath: string;
+  #opening: Promise<void> | undefined;
 
   public constructor(
     apiBaseUrl: string,
     ownerId: string,
     private readonly browser: BrowserWindowManager,
-    private readonly operator: BrowserPageOperator,
+    private readonly operator: TourPageOperator,
   ) {
     this.#directory = join(app.getPath("userData"), "onboarding-demo", localScopeKey(apiBaseUrl, ownerId));
     this.#resumePath = join(this.#directory, "Coolto-示例岗位简历.pdf");
   }
 
-  public async openAndFill(theme: "light" | "dark"): Promise<void> {
-    await this.#prepareResume();
-    const existingTabIds = new Set(
-      this.browser.tabs?.allTabs().map((tab) => tab.id) ?? [],
-    );
-    this.browser.openOnboardingDemo(demoPageUrl(theme), theme);
-    await this.#waitForPage(existingTabIds);
-    this.operator.grantWriteAccess("填写 Coolto 本地一次性示例申请页");
+  /** Opens the test page, replacing the one an earlier click opened. */
+  public openAndFill(theme: "light" | "dark"): Promise<void> {
+    this.#opening ??= this.#openAndFill(theme).finally(() => { this.#opening = undefined; });
+    return this.#opening;
+  }
+
+  async #openAndFill(theme: "light" | "dark"): Promise<void> {
+    this.#endOwnReview();
+    const existing = new Set(this.#tabs().map((tab) => tab.id));
+    let granted = false;
     try {
-      const elements = await this.operator.tagElements();
-      await this.operator.fillField(requireField(elements, "姓名").fillId, "林小满（示例）");
-      await this.operator.fillField(
-        requireField(elements, "简历联系邮箱").fillId,
-        "demo@coolto.example",
-      );
-      await this.operator.fillField(requireField(elements, "所在地").fillId, "Hong Kong");
-      await this.operator.uploadFile(
-        requireField(elements, "测试简历").fillId,
-        [this.#resumePath],
-      );
+      await this.#prepareResume();
+      this.browser.openOnboardingDemo(demoPageUrl(theme), theme);
+      const tabId = await this.#waitForPage(existing);
+      // Only now: closing the last tab would close the window.
+      this.#closeTabs((tab) => isTourTab(tab) && tab.id !== tabId);
+      this.operator.grantWriteAccess("填写 Coolto 本地一次性示例申请页");
+      granted = true;
+      await this.#fill();
       this.operator.enterReview();
     } catch (error) {
-      this.operator.revokeWriteAccess("onboarding_demo_failed");
-      throw error;
+      console.warn("[onboarding-demo] test page not ready:",
+        error instanceof Error ? error.message : String(error));
+      if (granted) this.operator.revokeWriteAccess("onboarding_demo_failed");
+      this.#closeTabs(isTourTab);
+      throw new Error("测试页面没有准备好，请点击“重新打开测试页面”再试一次。", { cause: error });
     }
+  }
+
+  async #fill(): Promise<void> {
+    const elements = await this.operator.tagElements();
+    await this.operator.fillField(requireField(elements, "姓名").fillId, "林小满（示例）");
+    await this.operator.fillField(
+      requireField(elements, "简历联系邮箱").fillId,
+      "demo@coolto.example",
+    );
+    await this.operator.fillField(requireField(elements, "所在地").fillId, "Hong Kong");
+    await this.operator.uploadFile(
+      requireField(elements, "测试简历").fillId,
+      [this.#resumePath],
+    );
+  }
+
+  /** A review on any other page is the user's to finish: the tour neither ends nor accepts it. */
+  #endOwnReview(): void {
+    if (!this.operator.isReviewing()) return;
+    const reviewed = this.operator.grantedTabId?.();
+    if (!this.#tabs().some((tab) => tab.id === reviewed && isTourTab(tab))) {
+      throw new Error("浏览器里还有一批填写等待你审核，请先在那个页面接受或拒绝，再打开测试页面。");
+    }
+    this.operator.revokeWriteAccess("onboarding_demo_reopened");
+  }
+
+  #tabs(): readonly BrowserTab[] { return this.browser.tabs?.allTabs() ?? []; }
+
+  #closeTabs(matches: (tab: BrowserTab) => boolean): void {
+    for (const tab of this.#tabs().filter(matches)) this.browser.tabs?.closeTab(tab.id);
   }
 
   public async cleanup(): Promise<void> {
@@ -61,21 +100,30 @@ export class OnboardingBrowserDemo {
     await writeFile(this.#resumePath, minimalPdf(), { mode: 0o600 });
   }
 
-  async #waitForPage(existingTabIds: ReadonlySet<string>): Promise<void> {
+  async #waitForPage(existing: ReadonlySet<string>): Promise<string> {
     const deadline = Date.now() + 12_000;
+    let openedId: string | undefined;
     while (Date.now() < deadline) {
-      const tabs = this.browser.tabs;
-      const tab = tabs?.allTabs().find((candidate) =>
-        !existingTabIds.has(candidate.id) && candidate.getState().title === PAGE_TITLE);
+      const opened = this.#tabs().filter((tab) => !existing.has(tab.id));
+      openedId ??= opened[0]?.id;
+      const tab = opened.find(isTourTab);
       const state = tab?.getState();
       if (tab && state?.title === PAGE_TITLE && !state.isLoading) {
-        tabs?.select(tab.id);
-        return;
+        this.browser.tabs?.select(tab.id);
+        return tab.id;
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    throw new Error("本地示例申请页加载超时");
+    // It never got as far as its address, so it is still blank.
+    this.#closeTabs((tab) => tab.id === openedId && tab.getState().url === null);
+    // The window was opened for the tour and has nothing to show.
+    if (existing.size === 0 && this.#tabs().length === 0) this.browser.close();
+    throw new Error("local test page did not load in time");
   }
+}
+
+function isTourTab(tab: BrowserTab): boolean {
+  return tab.getState().url === PAGE_ADDRESS;
 }
 
 function requireField(

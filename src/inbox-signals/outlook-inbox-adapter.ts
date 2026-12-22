@@ -5,14 +5,16 @@ import type {
   MailConnection,
 } from "./inbox-signal-types.js";
 import { MailAuthorizedClient } from "./mail-authorized-client.js";
-import { record, string } from "./mail-http.js";
-import { boundedMailText, htmlToPlainText } from "./mail-text.js";
+import { MailHttpError, record, string } from "./mail-http.js";
+import { boundedMailText, htmlToPlainText, mailSender, mailSubject } from "./mail-text.js";
 
 const ORIGIN = "https://graph.microsoft.com";
 const PAGE_LIMIT = 50;
 // Graph 返回的 nextLink/deltaLink 会把 inbox 换成文件夹 ID，写作 mailfolders('AQMk…')
 // 或 mailFolders/AAMk…=（大小写不固定）；只认 origin 与 me/mailfolders/*/messages/delta 形状。
 const DELTA_PATH = /^\/v1\.0\/me\/mailfolders(?:\/[^/]+|\([^/]+\))\/messages\/delta$/iu;
+// Graph 让保存的 delta token 失效时返回 410，或带这些错误码的其它 4xx。
+const EXPIRED_SYNC_STATE = /syncStateNotFound|syncStateInvalid|resyncRequired/iu;
 
 export class OutlookInboxAdapter implements InboxIncrementalAdapter {
   readonly provider = "outlook" as const;
@@ -20,10 +22,23 @@ export class OutlookInboxAdapter implements InboxIncrementalAdapter {
   public async fetch(input: {
     connection: MailConnection; cursor: string | null; maxResults: number;
   }): Promise<InboxIncrementalPage> {
+    const first = initialUrl(input.maxResults);
+    if (!input.cursor) return this.#delta(input, first);
+    try {
+      return await this.#delta(input, validateCursor(input.cursor));
+    } catch (error) {
+      // 失效的 cursor 每次轮询都会同样失败；重新列出最近 30 天，已有邮件由 dedupeKey 去重。
+      if (isExpiredCursor(error)) return this.#delta(input, first);
+      throw error;
+    }
+  }
+
+  async #delta(
+    input: { connection: MailConnection; maxResults: number },
+    start: string,
+  ): Promise<InboxIncrementalPage> {
     const client = new MailAuthorizedClient(input.connection);
-    let url = input.cursor
-      ? validateCursor(input.cursor)
-      : initialUrl(input.maxResults);
+    let url = start;
     const messages: InboxMessagePayloadV1[] = [];
     let cursor: string | null = null;
     for (let pageNumber = 0; pageNumber < PAGE_LIMIT; pageNumber += 1) {
@@ -54,6 +69,13 @@ export class OutlookInboxAdapter implements InboxIncrementalAdapter {
     if (!cursor) throw new Error("Graph delta 未返回可恢复 cursor");
     return { messages, cursor };
   }
+}
+
+/** 404：cursor 指向的文件夹 ID 已不存在（如邮箱迁移）；首次同步用的是固定名称 inbox。 */
+function isExpiredCursor(error: unknown): boolean {
+  if (!(error instanceof MailHttpError)) return false;
+  return error.status === 410 || error.status === 404 ||
+    (error.status >= 400 && error.status < 500 && EXPIRED_SYNC_STATE.test(error.message));
 }
 
 function initialUrl(maxResults: number): string {
@@ -89,8 +111,7 @@ function toMessage(
     internetMessageId: typeof value.internetMessageId === "string"
       ? value.internetMessageId : null,
     sender: senderAddress(value.from),
-    subject: typeof value.subject === "string" && value.subject
-      ? value.subject : "(no subject)",
+    subject: mailSubject(value.subject),
     receivedAt: new Date(string(value.receivedDateTime, "Graph receivedDateTime")).toISOString(),
     bodyText,
   };
@@ -102,5 +123,5 @@ function senderAddress(value: unknown): string {
     ? (value as Record<string, unknown>).emailAddress : undefined;
   const address = emailAddress && typeof emailAddress === "object"
     ? (emailAddress as Record<string, unknown>).address : undefined;
-  return typeof address === "string" && address ? address : "unknown";
+  return mailSender(address);
 }

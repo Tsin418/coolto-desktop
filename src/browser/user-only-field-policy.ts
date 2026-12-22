@@ -1,0 +1,56 @@
+import {
+  matchesPersonalHistoryField,
+  matchesSensitiveIdentityField,
+  normalizeSensitiveText,
+} from "../agent-task/sensitive-field-patterns.js";
+
+/** What the page says about one field. All of it is untrusted, so it can only ever refuse a write. */
+export interface PageFieldDescriptor {
+  /** Label, aria-label, placeholder, title, name, id: anything that names this field. */
+  names: string[];
+  /** Caption of the nearest fieldset or radio group. */
+  group: string;
+  autocomplete: string;
+  /** Labels of the other choices of the same question. */
+  choices: string[];
+  password: boolean;
+}
+
+const USER_ONLY_AUTOCOMPLETE = /(?:^|\s)(?:bday(?:-day|-month|-year)?|sex|one-time-code|(?:current|new)-password|cc-[a-z-]+)(?=\s|$)/iu;
+const CREDENTIAL = /password|passcode|密码|口令|\botp\b|one.?time (?:pass)?code|verification code|captcha|验证码|安全码/iu;
+const MALE = /^(?:male|man|男|男性|男士)$/iu;
+const FEMALE = /^(?:female|woman|女|女性|女士)$/iu;
+
+/**
+ * Date of birth, identity numbers, gender, ethnicity, disability, salary history and one-time
+ * codes are the user's to enter. The host decides this, whatever the model or the page says.
+ */
+export function isUserOnlyField(field: PageFieldDescriptor): boolean {
+  if (field.password || USER_ONLY_AUTOCOMPLETE.test(field.autocomplete)) return true;
+  if (field.names.some((name) => isUserOnlyFieldText(name) || isGenderChoice(name))) return true;
+  // "身份信息" captions the block that also holds the name and phone number.
+  if (isUserOnlyFieldText(field.group.replace(/身份信息/gu, " "))) return true;
+  const choices = field.choices.map((choice) => choice.trim());
+  return choices.some((choice) => MALE.test(choice)) && choices.some((choice) => FEMALE.test(choice));
+}
+
+export function isUserOnlyFieldText(text: string): boolean {
+  const words = readableWords(text);
+  return matchesSensitiveIdentityField(words) || matchesPersonalHistoryField(words) ||
+    CREDENTIAL.test(words);
+}
+
+function isGenderChoice(text: string): boolean {
+  return MALE.test(text.trim()) || FEMALE.test(text.trim());
+}
+
+/** Splits identifiers into words and removes ordinary words that merely contain a listed term. */
+function readableWords(text: string): string {
+  return normalizeSensitiveText(text)
+    .replace(/(\p{Ll}|\d)(\p{Lu})/gu, "$1 $2")
+    .replace(/[_\-./[\]:]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .replace(/(?<=[a-z])(?:race|eeo)/giu, "")
+    .replace(/\bdisabl(?:e|es|ing)\b/giu, "")
+    .replace(/(?:民族|宗教)(?=大学|学)/gu, "");
+}

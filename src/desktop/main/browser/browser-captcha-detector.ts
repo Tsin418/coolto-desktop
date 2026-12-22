@@ -30,7 +30,9 @@ export class BrowserCaptchaDetector {
     contents: WebContents,
     callbacks: CaptchaDetectorCallbacks,
   ): void {
-    if (this.#timer) return;
+    if (this.#timer && this.#contents === contents) return;
+    // 写权限可以不经收回直接换到另一个标签页，探测必须跟着换。
+    this.stop();
     this.#contents = contents;
     this.#callbacks = callbacks;
     this.#lastKind = null;
@@ -52,8 +54,10 @@ export class BrowserCaptchaDetector {
       return;
     }
     this.#busy = true;
+    const contents = this.#contents;
     try {
-      const detection = await probeCaptcha(this.#contents);
+      const detection = await probeCaptcha(contents);
+      if (this.#contents !== contents) return;
       if (!detection) {
         this.#lastKind = null;
         return;

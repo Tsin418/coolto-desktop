@@ -1,0 +1,123 @@
+import type { Api, Model, OpenAICompletionsCompat } from "@earendil-works/pi-ai";
+
+import { isDeepSeekAddress, isOpenAiAddress } from "./provider-address.js";
+import { catalogueModelsAt, DEEPSEEK_TEMPLATE, findModel, findOpenAiModel } from "./provider-catalogue.js";
+
+type ChatModel = Model<"openai-completions">;
+
+/** Largest reply this app asks for. Many hosts reject the 384k DeepSeek's entry allows. */
+export const OPENAI_COMPAT_MAX_TOKENS_CEILING = 65_536;
+
+/**
+ * Limits for a model pi-ai's catalogue does not list. 95% of its 644 Chat Completions
+ * models have a window of at least 128,000 and 89% accept a 16,384-token reply. The window
+ * cannot be much smaller: instructions and tools alone take about 20,000 to 30,000 tokens,
+ * and pi-ai asks for a one-token reply once it believes the window is full.
+ */
+export const UNLISTED_CONTEXT_WINDOW = 128_000;
+export const UNLISTED_MAX_TOKENS = 16_384;
+
+/**
+ * The fields every Chat Completions server knows. pi-ai's URL detection takes an unknown
+ * host for OpenAI and would add `store`, `strict`, `developer`, `reasoning_effort` and
+ * `max_completion_tokens`, which are OpenAI's own. Everything else stays detected.
+ */
+const PORTABLE_COMPAT: OpenAICompletionsCompat = {
+  supportsStore: false,
+  supportsDeveloperRole: false,
+  supportsReasoningEffort: false,
+  supportsStrictMode: false,
+  maxTokensField: "max_tokens",
+};
+
+export interface ProviderModel {
+  model: ChatModel;
+  /** Whether a temperature may be sent; some models accept only their default. */
+  acceptsTemperature: boolean;
+}
+
+/** What pi-ai knows about this model at this address, or cautious values when it knows nothing. */
+export function resolveProviderModel(
+  id: string,
+  baseUrl: string,
+  env: NodeJS.ProcessEnv = process.env,
+): ProviderModel {
+  if (isDeepSeekAddress(baseUrl)) {
+    return { model: withLimits({ ...DEEPSEEK_TEMPLATE, id, baseUrl }, env), acceptsTemperature: true };
+  }
+  const listed = catalogueModelsAt(baseUrl);
+  const entry = findModel(listed, id);
+  const relayed = listed.length === 0 ? findOpenAiModel(id) : undefined;
+  const { compat: _compat, ...known } = entry ?? unlistedModel(id);
+  const compat = entry && isChatModel(entry) ? entry.compat : hostCompat(baseUrl, listed, relayed);
+  return {
+    model: withLimits({
+      ...known, id, baseUrl, api: "openai-completions", ...(compat ? { compat } : {}),
+    }, env),
+    acceptsTemperature: entry || relayed
+      ? !isReasoningModel((entry ?? relayed)!)
+      // An id missing from OpenAI's own list is most likely a newer reasoning model.
+      : !isOpenAiAddress(baseUrl),
+  };
+}
+
+/** `LLM_MAX_TOKENS` wins; otherwise the model's own limit up to the app's ceiling. */
+export function resolveOpenAiCompatMaxTokens(
+  modelMaxTokens: number,
+  env: NodeJS.ProcessEnv = process.env,
+  contextWindow = Number.POSITIVE_INFINITY,
+): number {
+  const configured = Number(env.LLM_MAX_TOKENS?.trim() || Number.NaN);
+  // Compaction reserves the reply inside the window, so a reply limit near the window (102
+  // catalogue entries list the same number for both) would leave no room for the conversation.
+  if (Number.isFinite(configured) && configured >= 1) {
+    return Math.min(Math.floor(configured), Math.floor(contextWindow / 2));
+  }
+  return Math.min(modelMaxTokens, OPENAI_COMPAT_MAX_TOKENS_CEILING, Math.floor(contextWindow / 4));
+}
+
+function withLimits(model: ChatModel, env: NodeJS.ProcessEnv): ChatModel {
+  return { ...model, maxTokens: resolveOpenAiCompatMaxTokens(model.maxTokens, env, model.contextWindow) };
+}
+
+function unlistedModel(id: string): ChatModel {
+  return {
+    id, name: id, api: "openai-completions", provider: "openai-compatible", baseUrl: "",
+    reasoning: false, input: ["text"],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: UNLISTED_CONTEXT_WINDOW, maxTokens: UNLISTED_MAX_TOKENS,
+  };
+}
+
+/**
+ * How to talk to a host about a model that has no Chat Completions entry of its own: as its
+ * listed models are talked to. OpenAI's rules are what URL detection falls back to, and they
+ * also hold for one of OpenAI's reasoning models behind a relay.
+ */
+function hostCompat(
+  baseUrl: string,
+  listed: readonly Model<Api>[],
+  relayed: Model<Api> | undefined,
+): OpenAICompletionsCompat | undefined {
+  if (isOpenAiAddress(baseUrl)) return undefined;
+  const sibling = listed.find(isChatModel);
+  if (sibling) return sibling.compat && pickHostFields(sibling.compat);
+  return relayed && isReasoningModel(relayed)
+    ? { ...PORTABLE_COMPAT, maxTokensField: "max_completion_tokens" }
+    : PORTABLE_COMPAT;
+}
+
+function pickHostFields(compat: OpenAICompletionsCompat): OpenAICompletionsCompat {
+  return Object.fromEntries(Object.keys(PORTABLE_COMPAT)
+    .map((key) => [key, compat[key as keyof OpenAICompletionsCompat]])
+    .filter(([, value]) => value !== undefined));
+}
+
+function isChatModel(model: Model<Api>): model is ChatModel {
+  return model.api === "openai-completions";
+}
+
+/** The catalogue has no temperature flag; reasoning models are the ones that fix it. */
+function isReasoningModel(model: Model<Api>): boolean {
+  return model.reasoning || model.thinkingLevelMap?.off === null;
+}

@@ -1,7 +1,7 @@
 import { ref } from "vue";
 import type { TrackerRecoveryProposal, TrackerSyncIssueSummary } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
-import { translate } from "../i18n/locale";
+import { ipcErrorText } from "../app/ipc-error-text";
 
 export function useTrackerSyncRecovery(afterChange: () => Promise<void>) {
   const issues = ref<TrackerSyncIssueSummary[]>([]);
@@ -43,7 +43,7 @@ export function useTrackerSyncRecovery(afterChange: () => Promise<void>) {
     busy.value = true;
     error.value = undefined;
     try { await task(); } catch (cause) {
-      error.value = translate(cause instanceof Error ? cause.message : "同步恢复失败");
+      error.value = ipcErrorText(cause, "处理保存问题失败");
     } finally { busy.value = false; }
   }
 

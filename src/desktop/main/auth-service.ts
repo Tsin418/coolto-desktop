@@ -16,10 +16,7 @@ import {
 import { createUuidV7 } from "../../sync/uuid-v7.js";
 import { ElectronAuthSessionStore } from "./electron-auth-session-store.js";
 import { createLocalDesktopPrivacyApi } from "./local-desktop-privacy-api.js";
-import {
-  LocalDesktopIdentityStore,
-  localDesktopIdentityPath,
-} from "./local-desktop-identity-store.js";
+import { createLocalDesktopIdentityStore } from "./local-desktop-identity-evidence.js";
 import { PrivacyService } from "./privacy/privacy-service.js";
 import { PrivacyLocalState } from "./privacy/privacy-local-state.js";
 import { DeletionRecoveryStore } from "./privacy/deletion-recovery-store.js";
@@ -83,8 +80,9 @@ export class DesktopAuthService {
 
   public async restore(): Promise<CurrentUser | undefined> {
     if (this.#currentUser) return this.#currentUser;
-    const identity = await new LocalDesktopIdentityStore(
-      localDesktopIdentityPath(app.getPath("userData")),
+    const identity = await createLocalDesktopIdentityStore(
+      app.getPath("userData"),
+      () => this.#sessionStore.load(),
     ).loadOrCreate();
     const user = createLocalDesktopUser(identity.userId, identity.deviceId);
     this.apiClient.restoreSession(LOCAL_DESKTOP_TOKEN);
@@ -151,7 +149,7 @@ export class DesktopAuthService {
   }
 
   public requireCurrentUser(): CurrentUser {
-    if (!this.#currentUser) throw new Error("请先登录 Coolto");
+    if (!this.#currentUser) throw new Error("本机工作区尚未就绪，请稍后重试或重新启动 Coolto");
     return this.#currentUser;
   }
 

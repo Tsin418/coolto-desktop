@@ -1,3 +1,5 @@
+import { OVERLAY_PLACEMENT_RUNTIME_SCRIPT } from "./browser-overlay-placement.js";
+
 /** Accessible review UI and reversible layout lifecycle executed in the page. */
 export const OVERLAY_UI_RUNTIME_SCRIPT = `
   const mask = make('div', { id: MASK_ID, 'aria-hidden': 'true' });
@@ -96,35 +98,32 @@ export const OVERLAY_UI_RUNTIME_SCRIPT = `
     entries.push(entry);
   }
   state.entries = entries;
-
-  const positionEntry = (entry) => {
-    entry.element = findField(entry.record.fillId) || entry.element;
+${OVERLAY_PLACEMENT_RUNTIME_SCRIPT}
+  const positionEntry = (entry, occupied, placed) => {
     if (!entry.element || !entry.element.isConnected) { entry.badge.hidden = true; return; }
     const rect = entry.element.getBoundingClientRect();
     const width = entry.badge.offsetWidth || 150;
     const height = entry.badge.offsetHeight || 34;
-    const gap = 6;
     const viewportWidth = document.documentElement.clientWidth;
     const viewportHeight = document.documentElement.clientHeight;
     const offscreen = rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.right <= 0
       || rect.top >= viewportHeight || rect.left >= viewportWidth;
     if (offscreen) { entry.badge.hidden = true; return; }
     entry.badge.hidden = false;
-    const candidates = [
-      { top: rect.top + (rect.height - height) / 2, left: rect.right + gap },
-      { top: rect.top + (rect.height - height) / 2, left: rect.left - width - gap },
-      { top: rect.top - height - gap, left: rect.left },
-      { top: rect.bottom + gap, left: rect.left },
-    ];
-    const inside = (point) => point.left >= 0 && point.left + width <= viewportWidth
-      && point.top >= 0 && point.top + height <= viewportHeight;
-    const point = candidates.find(inside) || candidates[0];
-    entry.badge.style.top = window.scrollY + Math.max(0, point.top) + 'px';
-    entry.badge.style.left = window.scrollX
-      + Math.max(0, Math.min(point.left, viewportWidth - width)) + 'px';
+    const box = placeBadge(rect, width, height,
+      { width: viewportWidth, height: viewportHeight }, occupied, placed);
+    placed.push(box);
+    entry.badge.style.top = window.scrollY + box.top + 'px';
+    entry.badge.style.left = window.scrollX + box.left + 'px';
   };
   let animationFrame = 0;
-  const relayout = () => { animationFrame = 0; for (const entry of entries) positionEntry(entry); };
+  const relayout = () => {
+    animationFrame = 0;
+    for (const entry of entries) entry.element = findField(entry.record.fillId) || entry.element;
+    const occupied = occupiedRects();
+    const placed = [];
+    for (const entry of entries) positionEntry(entry, occupied, placed);
+  };
   const scheduleRelayout = () => {
     if (!animationFrame) animationFrame = requestAnimationFrame(relayout);
   };

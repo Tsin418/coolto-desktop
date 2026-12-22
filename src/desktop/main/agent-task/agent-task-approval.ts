@@ -27,7 +27,7 @@ export function createAgentTaskApprovalDraft(
           { label: "投递简历", value: selectedResume(proposal.input.assetPolicy) },
           { label: "提交规则", value: submissionMode(proposal.input.assetPolicy) },
           { label: "最低匹配", value: "80%" },
-          { label: "投递数量", value: "无业务上限，消耗用户 credit" },
+          { label: "投递数量", value: "无业务上限，使用你自己的模型接口" },
         ] : []),
         ...(["mail_app_schedule", "risk_deadline_watch"].includes(String(kind)) ? [{
           label: "邮箱连接",
@@ -40,7 +40,7 @@ export function createAgentTaskApprovalDraft(
         ...(["application_follow_up", "interview_briefing"].includes(String(kind))
           ? [{ label: "投递范围", value: "当前已冻结的 Application" }] : []),
         ...(kind === "application_strategy"
-          ? [{ label: "分析范围", value: "当前账号的投递统计" }] : []),
+          ? [{ label: "分析范围", value: "这台电脑上的投递统计" }] : []),
         ...(typeof proposal.input.connectorPolicy?.autoStartAfter === "string"
           ? [{ label: "首次运行", value: proposal.input.connectorPolicy.autoStartAfter }] : []),
         { label: "运行条件", value: "仅 App 打开时" },

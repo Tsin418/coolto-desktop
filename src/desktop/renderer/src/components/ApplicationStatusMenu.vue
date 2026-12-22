@@ -3,6 +3,7 @@ import { ChevronDown } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { ApplicationStatus } from "@desktop/types";
+import { useEscapeLayer } from "../composables/use-escape-layer";
 import { allowedApplicationTransitions } from "../../../../tracker/application-status";
 import { transitionLabel } from "../tracker/application-labels";
 
@@ -17,6 +18,11 @@ const emit = defineEmits<{
 }>();
 
 const open = ref(false);
+const trigger = ref<HTMLButtonElement>();
+useEscapeLayer(() => open.value, () => {
+  open.value = false;
+  trigger.value?.focus();
+});
 const transitions = computed(() => allowedApplicationTransitions(props.status));
 
 function select(status: ApplicationStatus): void {
@@ -28,6 +34,7 @@ function select(status: ApplicationStatus): void {
 <template>
   <div v-if="transitions.length" class="tracker-status-menu" @click.stop>
     <button
+      ref="trigger"
       class="tracker-status-trigger"
       :class="{ compact }"
       type="button"

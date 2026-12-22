@@ -1,4 +1,9 @@
 import type { JobSourceListing } from "../agent-task/browser-lead-types.js";
+import { decodeHtmlEntities } from "../net/html-entities.js";
+import { htmlToVisibleText } from "../net/html-visible-text.js";
+
+/** BrowserLeadStore keeps at most this much of a description. */
+const MAX_DESCRIPTION_CHARS = 100_000;
 
 export type JobSourceFetch = (
   input: string | URL,
@@ -27,30 +32,14 @@ export function assertSourceKey(value: string, label: string): string {
 }
 
 /**
- * Undo one level of HTML entity escaping (Greenhouse returns `content`
- * escaped, e.g. "&lt;p&gt;"). `&amp;` is decoded last so a double-escaped
- * "&amp;lt;" or "&amp;nbsp;" stays as a single entity for plainText().
+ * Undo one level of HTML entity escaping (Greenhouse returns `content` escaped, e.g.
+ * "&lt;p&gt;"). A double-escaped "&amp;lt;" stays a single entity for plainText().
  */
 export function decodeHtmlEntitiesOnce(value: unknown): string {
-  return String(value ?? "")
-    .replace(/&lt;/giu, "<")
-    .replace(/&gt;/giu, ">")
-    .replace(/&quot;/giu, "\"")
-    .replace(/&#39;|&apos;/giu, "'")
-    .replace(/&amp;/giu, "&");
+  return decodeHtmlEntities(String(value ?? ""));
 }
 
+/** Uses the same linear tag scan and entity table as fetched pages (see src/net). */
 export function plainText(value: unknown): string {
-  return String(value ?? "")
-    .replace(/<script[\s\S]*?<\/script>/giu, " ")
-    .replace(/<style[\s\S]*?<\/style>/giu, " ")
-    .replace(/<[^>]+>/gu, " ")
-    .replace(/&nbsp;|&#160;/giu, " ")
-    .replace(/&amp;/giu, "&")
-    .replace(/&lt;/giu, "<")
-    .replace(/&gt;/giu, ">")
-    .replace(/&quot;/giu, "\"")
-    .replace(/&#39;|&apos;/giu, "'")
-    .replace(/\s+/gu, " ")
-    .trim();
+  return htmlToVisibleText(String(value ?? ""), MAX_DESCRIPTION_CHARS);
 }

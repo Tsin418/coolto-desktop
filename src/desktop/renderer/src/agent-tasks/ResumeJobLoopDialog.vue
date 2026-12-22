@@ -59,7 +59,7 @@ const focus = useLoopDialogFocus(dismiss);
         <p class="loop-rule">{{ $t('固定规则：匹配分低于 80 不入选；每个岗位提交前单独确认。') }}</p>
       </form>
       <LoopDelegationReview v-else-if="state.proposal.value" :proposal="state.proposal.value" />
-      <p v-if="state.error.value" class="form-error" role="alert">{{ state.error.value }}</p>
+      <p v-if="state.error.value" class="form-error" role="alert">{{ $t(state.error.value) }}</p>
       <footer class="dialog-actions loop-dialog-actions">
         <button class="secondary-button" type="button" :disabled="state.busy.value" @click="state.stage.value === 'review' ? state.edit() : dismiss()">
           {{ $t(state.stage.value === 'review' ? '返回修改' : '暂不创建') }}</button>

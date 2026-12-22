@@ -16,9 +16,10 @@ import ApplicationTrackerStage from "./ApplicationTrackerStage.vue";
 import ApplicationViewSwitcher from "./ApplicationViewSwitcher.vue";
 import { useTrackerOverview } from "../tracker/use-tracker-overview";
 import { useTrackerSyncRecovery } from "../tracker/use-tracker-sync-recovery";
+import { useTrackerDialogEscape } from "../tracker/use-tracker-dialog-escape";
 import TrackerSyncIssuesDialog from "./TrackerSyncIssuesDialog.vue";
 import ApplicationLoopDialog from "../agent-tasks/ApplicationLoopDialog.vue";
-import type { InterviewRound } from "@desktop/types";
+import type { ApplicationRecord, InterviewRound } from "@desktop/types";
 
 const props = defineProps<{ context?: TrackerNavigationContext; conversationId?: string }>();
 const emit = defineEmits<{
@@ -26,17 +27,19 @@ const emit = defineEmits<{
   openAsset: [kind: "jd" | "resume", id: string];
   applicationOpened: [applicationId: string];
   openAgentTask: [taskId: string];
-  prepareInterview: [title: string];
+  prepareInterview: [title: string, company: string];
 }>();
 const loopKind = ref<"follow_up" | "briefing">();
 const loopInterviews = ref<InterviewRound[]>([]);
+const loopApplication = ref<ApplicationRecord>();
 
-const page = useApplicationTrackerPage(() => props.context);
+const page = useApplicationTrackerPage(() => props.context, () => childrenChanged());
 const overview = useTrackerOverview();
 const recovery = useTrackerSyncRecovery(async () => {
   await Promise.all([tracker.load(), overview.load()]);
 });
 onMounted(() => Promise.all([overview.load(), recovery.load()]));
+useTrackerDialogEscape(page, recovery);
 const {
   activeView, applicationsFor, confirmDelete, confirmTransition,
   correctionProposal, createInitial, createOpen, createProposal, deleteTarget,
@@ -61,11 +64,12 @@ function openApplication(application: (typeof filtered.value)[number]): void {
 function startLoop(kind: "follow_up" | "briefing", interviews: InterviewRound[]): void {
   loopKind.value = kind;
   loopInterviews.value = interviews;
+  loopApplication.value = tracker.selected.value;
 }
 function prepareInterview(): void {
   const selected = tracker.selected.value;
   if (!selected) return;
-  emit("prepareInterview", selected.jdTitleSnapshot ?? selected.roleName);
+  emit("prepareInterview", selected.jdTitleSnapshot ?? selected.roleName, selected.companyName);
 }
 </script>
 
@@ -98,9 +102,9 @@ function prepareInterview(): void {
       {{ $tf('仅显示与 {title} 精确关联的投递', { title: context.asset.title }) }}
     </div>
 
-    <div v-if="tracker.error.value" class="tracker-error-banner" role="alert">
-      <span>{{ tracker.error.value }}</span>
-      <button type="button" @click="tracker.load()">{{ $t('重试') }}</button>
+    <div v-if="tracker.error.value || overview.error.value" class="tracker-error-banner" role="alert">
+      <span>{{ tracker.error.value || overview.error.value }}</span>
+      <button type="button" @click="refresh">{{ $t('重试') }}</button>
     </div>
     <div v-if="recovery.issues.value.length" class="tracker-error-banner" role="alert">
       <span>{{ $tf('{count} 项 Tracker 修改需要处理', { count: recovery.issues.value.length }) }}</span>
@@ -212,8 +216,8 @@ function prepareInterview(): void {
         @confirm="recovery.execute"
       />
     </Transition>
-    <ApplicationLoopDialog v-if="loopKind && tracker.selected.value"
-      :api="desktopApi" :conversation-id="conversationId ?? ''" :application="tracker.selected.value"
+    <ApplicationLoopDialog v-if="loopKind && loopApplication"
+      :api="desktopApi" :conversation-id="conversationId ?? ''" :application="loopApplication"
       :interviews="loopInterviews" :kind="loopKind" @close="loopKind = undefined"
       @started="loopKind = undefined; $emit('openAgentTask', $event)" />
   </div>

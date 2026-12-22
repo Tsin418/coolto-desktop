@@ -56,9 +56,7 @@ async function exchangeCode(input: {
     }),
     signal: AbortSignal.timeout(30_000),
   });
-  const value = await response.json() as Record<string, unknown>;
-  if (!response.ok) throw new Error(`OAuth token exchange failed (${response.status})`);
-  return readTokens(value, true);
+  return readTokens(await tokenResponse(response, "exchange"), true);
 }
 
 export async function refreshOAuthToken(input: {
@@ -73,10 +71,25 @@ export async function refreshOAuthToken(input: {
     }),
     signal: AbortSignal.timeout(30_000),
   });
-  const value = await response.json() as Record<string, unknown>;
-  if (!response.ok) throw new Error(`OAuth token refresh failed (${response.status})`);
-  const tokens = readTokens(value, false);
+  const tokens = readTokens(await tokenResponse(response, "refresh"), false);
   return { ...tokens, refreshToken: tokens.refreshToken || input.refreshToken };
+}
+
+/** A proxy or an outage answers with an HTML page: report the status, not a JSON parse error. */
+async function tokenResponse(
+  response: Response, step: "exchange" | "refresh",
+): Promise<Record<string, unknown>> {
+  const parsed = await response.json().catch(() => undefined) as unknown;
+  const value = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+    ? parsed as Record<string, unknown> : undefined;
+  if (response.ok && value) return value;
+  // Revoked, or run out: Google ends the access of an app in "testing" after 7 days.
+  if (step === "refresh" && (value?.error === "invalid_grant" || value?.error === "interaction_required")) {
+    throw new Error("邮箱授权已过期或被撤销，请在设置中重新连接该邮箱");
+  }
+  const code = typeof value?.error === "string" && /^[\w.-]{1,64}$/u.test(value.error)
+    ? value.error : response.ok ? "response is not JSON" : "";
+  throw new Error(`OAuth token ${step} failed (${response.status})${code ? `: ${code}` : ""}`);
 }
 
 function readTokens(value: Record<string, unknown>, requireRefresh: boolean): OAuthTokenResponse {

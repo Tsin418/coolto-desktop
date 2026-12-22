@@ -12,7 +12,7 @@ export function jdReference(
   const jd = jds.get(id);
   return {
     id,
-    title: jd?.title ?? snapshot?.trim() ?? "引用 JD 已缺失",
+    title: jd?.title ?? (snapshot?.trim() || "引用 JD 已缺失"),
     state: jd ? "linked" : "missing",
   };
 }
@@ -28,7 +28,7 @@ export function resumeReference(
   const resume = resumes.get(id);
   return {
     id,
-    title: resume?.displayTitle ?? snapshot?.trim() ?? "引用 Resume 已缺失",
+    title: resume?.displayTitle ?? (snapshot?.trim() || "引用 Resume 已缺失"),
     state: resume ? "linked" : "missing",
   };
 }
@@ -37,9 +37,9 @@ export function uniqueJdReferences(
   applications: readonly ApplicationRecord[],
   jds: ReadonlyMap<string, JdRecord>,
 ): JobRepositoryReference[] {
-  return uniqueReferences(applications.map((application) =>
-    jdReference(application.jdId, application.jdTitleSnapshot, jds),
-  ));
+  return uniqueReferences(applications
+    .filter((application) => names(application.jdId, application.jdTitleSnapshot))
+    .map((application) => jdReference(application.jdId, application.jdTitleSnapshot, jds)));
 }
 
 export function uniqueOtherResumeReferences(
@@ -50,7 +50,8 @@ export function uniqueOtherResumeReferences(
   return uniqueReferences(
     applications
       .filter((application) =>
-        !application.resumeId || !targetedResumeIds.has(application.resumeId),
+        names(application.resumeId, application.resumeTitleSnapshot) &&
+        (!application.resumeId || !targetedResumeIds.has(application.resumeId)),
       )
       .map((application) =>
         resumeReference(
@@ -60,6 +61,11 @@ export function uniqueOtherResumeReferences(
         ),
       ),
   );
+}
+
+/** An application recorded without a JD or resume refers to nothing that could be listed. */
+function names(id: string | null, snapshot: string | null): boolean {
+  return Boolean(id || snapshot?.trim());
 }
 
 function uniqueReferences(

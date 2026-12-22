@@ -1,20 +1,19 @@
 import type { ApplicationStatusEvent } from "../../../tracker/child-types.js";
+import { compareStatusEvents } from "../../../tracker/status-history.js";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import { liveChildren } from "./tracker-application-scope.js";
 import { dateString, enumValue, nullableString, requiredString } from "./tracker-mapping-utils.js";
 
 export class StatusEventReader {
   public constructor(
-    private readonly store: Pick<LocalSyncStore, "listEntities">,
+    private readonly store: Pick<LocalSyncStore, "getEntity" | "listEntities">,
     private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async list(applicationId?: string): Promise<ApplicationStatusEvent[]> {
     await this.initialSync();
-    return this.store.listEntities("application_status_event")
-      .filter((entity) => entity.operation !== "delete" && (
-        !applicationId || entity.payload.applicationId === applicationId
-      ))
+    return liveChildren(this.store, "application_status_event", applicationId)
       .map((entity) => {
         const value = entity.payload;
         return {
@@ -26,7 +25,7 @@ export class StatusEventReader {
           operationId: requiredString(value.operationId, "statusEvent.operationId"),
           createdAt: dateString(value.createdAt, "statusEvent.createdAt"),
         };
-      }).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
+      }).sort(compareStatusEvents);
   }
 }
 

@@ -106,6 +106,8 @@ function createWindow(): void {
     mainWindow = undefined;
   });
 
+  calendarDeepLinks.attach(window);
+
   // Load the renderer before heavy IPC/service wiring so CDP and ready-to-show
   // are not delayed (or starved) on environments where bootstrap work is slow.
   const loadRenderer = (): Promise<void> =>

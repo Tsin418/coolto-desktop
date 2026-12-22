@@ -3,6 +3,8 @@ import { constants } from "node:fs";
 import { access, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
+const EXIT_WAIT_SECONDS = 300;
+
 export interface ReplaceScriptInput {
   appPath: string;
   exePath: string;
@@ -11,6 +13,8 @@ export interface ReplaceScriptInput {
   zipName: string;
   /** Command used to relaunch the new app after replacement (tests stub it). */
   launchCommand?: string;
+  /** Shell that runs the script; injected for tests. */
+  bash?: string;
 }
 
 export interface ReplaceScriptResult {
@@ -58,10 +62,12 @@ export function buildReplaceScript(
     "  relaunch",
     "  exit 1",
     "}",
-    "for i in 1 2 3 4 5 6 7 8 9 10; do",
-    `  if ! pgrep -f ${shellQuote(pgrepPattern)} >/dev/null 2>&1; then`,
-    "    break",
-    "  fi",
+    // Never swap the bundle under a running app: its unsaved-draft prompt may stay
+    // open for a while. A cancelled quit kills this script (see dispatchReplaceScript).
+    "WAITED=0",
+    `while pgrep -f ${shellQuote(pgrepPattern)} >/dev/null 2>&1; do`,
+    `  if [ "$WAITED" -ge ${EXIT_WAIT_SECONDS} ]; then fail still-running; fi`,
+    "  WAITED=$((WAITED + 1))",
     "  sleep 1",
     "done",
     `mkdir -p "$STAGED/backup"`,
@@ -126,19 +132,21 @@ export async function findAppBundleInStaging(
 
 /**
  * Writes the replacement script and dispatches it as a detached process that
- * survives the app quitting. Returns after the script is dispatched.
+ * survives the app quitting. Returns after the script is dispatched, with a function
+ * that stops it: until the app has exited it only waits.
  */
 export async function dispatchReplaceScript(
   input: ReplaceScriptInput,
-): Promise<void> {
+): Promise<() => void> {
   await assertAppLocationWritable(input.appPath);
   const { script, scriptPath } = buildReplaceScript(input);
   await writeFile(scriptPath, script, { mode: 0o755 });
-  const child = spawn("/bin/bash", [scriptPath], {
+  const child = spawn(input.bash ?? "/bin/bash", [scriptPath], {
     detached: true,
     stdio: "ignore",
   });
   child.unref();
+  return () => { child.kill(); };
 }
 
 /**

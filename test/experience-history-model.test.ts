@@ -24,7 +24,7 @@ test("same content and blocked sync states cannot restore", () => {
   assert.equal(restoreDisabledReason(current, revision("old", "current")), "已是当前正文");
   const conflict = detail("conflict");
   assert.equal(canRestoreExperienceRevision(conflict, revision("old", "different")), false);
-  assert.equal(restoreDisabledReason(conflict, revision("old", "different")), "请先处理同步问题");
+  assert.equal(restoreDisabledReason(conflict, revision("old", "different")), "请先处理保存问题");
   assert.equal(canRestoreExperienceRevision(detail("pending"), revision("old", "different")), true);
 });
 

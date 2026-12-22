@@ -1,10 +1,11 @@
-import type { CurrentUser } from "./api/types.js";
+import type { CurrentUser, CurrentUserReader } from "./api/types.js";
 
 export const LOCAL_DESKTOP_ORIGIN = "local://desktop";
 export const LOCAL_DESKTOP_EMAIL = "local@desktop";
 export const LOCAL_DESKTOP_TOKEN = "local-desktop-token";
 export const DEFAULT_LLM_BASE_URL = "https://api.deepseek.com";
 export const DEFAULT_LLM_MODEL_ID = "deepseek-chat";
+export const OPENAI_LLM_BASE_URL = "https://api.openai.com/v1";
 
 export function createLocalDesktopUser(
   userId: string,
@@ -16,4 +17,12 @@ export function createLocalDesktopUser(
     status: "active",
     deviceId,
   };
+}
+
+/**
+ * Who the Agent and resume generation work for. This edition has no account server,
+ * so the answer is the workspace on this computer and never a network request.
+ */
+export function localCurrentUserReader(user: CurrentUser): CurrentUserReader {
+  return { getCurrentUser: async () => ({ ...user }) };
 }

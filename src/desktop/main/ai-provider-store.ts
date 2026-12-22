@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 
 import { app, safeStorage } from "electron";
 
@@ -12,13 +11,15 @@ import {
   type AiProviderConfig,
   type AiProviderPublicView,
 } from "../../ai-provider-config.js";
-import { assertAiProviderBaseUrl } from "./ai-provider-base-url.js";
-import { renameWithRetry } from "./atomic-rename.js";
+import { assertAiProviderBaseUrl, isSameAiProviderServer } from "./ai-provider-base-url.js";
 import { setAiProviderOverride } from "../../ai-provider-runtime.js";
+import { writeFileDurably } from "./sync/durable-file-write.js";
 
 const UNREADABLE = Symbol("unreadable");
 const DIRECTORY = "ai-provider";
 const UNREADABLE_KEY_MESSAGE = "无法读取已保存的 API Key，请重新输入 API Key 后保存";
+const KEY_FOR_OTHER_SERVER =
+  "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key 后保存；本机模型服务不校验 Key 时可填任意内容。";
 
 /** The config AI calls use now: the last one read or saved successfully. */
 let live: AiProviderConfig | undefined;
@@ -78,21 +79,17 @@ export class ElectronAiProviderStore {
     }
     const current = this.#merge(stored);
     const next = normalizeAiProviderConfig({
-      ...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
-      ...(input.modelId === undefined ? {} : { modelId: input.modelId }),
+      baseUrl: input.baseUrl ?? current.baseUrl,
+      modelId: input.modelId ?? current.modelId,
       apiKey: keyEntered && input.apiKey ? input.apiKey : current.apiKey,
     });
+    if (!keyEntered && current.apiKey && !isSameAiProviderServer(next.baseUrl, current.baseUrl)) {
+      throw new Error(KEY_FOR_OTHER_SERVER);
+    }
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error("系统安全存储不可用，拒绝保存 API Key");
     }
-    await mkdir(dirname(this.#path), { recursive: true, mode: 0o700 });
-    const temporary = `${this.#path}.${randomUUID()}.tmp`;
-    await writeFile(
-      temporary,
-      safeStorage.encryptString(JSON.stringify(next)),
-      { mode: 0o600 },
-    );
-    await renameWithRetry(temporary, this.#path);
+    await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(next)));
     goLive(next);
     return toAiProviderPublicView(next);
   }

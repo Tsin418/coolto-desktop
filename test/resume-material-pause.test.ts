@@ -154,6 +154,7 @@ test("must-have technology evidence passes, and only a relevant grounded answer 
   const add = createAddResumeMaterialTool(
     store,
     () => 9876,
+    () => "负责整理周度产品数据并输出复盘报告；使用 Kubernetes 部署数据服务并完成发布检查",
   );
   const stillPaused = payload(await add.execute("add-unrelated-material", {
     candidateId: warned.candidateId,
@@ -285,7 +286,11 @@ test("Agent can pause for one material question and resume from the user answer"
   assert.equal(blocked.revision, paused.revision);
   assert.match(blocked.writeRejectedReason, /等待用户回应补充邀约/u);
 
-  const add = createAddResumeMaterialTool(store, () => 1234);
+  const add = createAddResumeMaterialTool(
+    store,
+    () => 1234,
+    () => "将周报处理时间缩短了 30%",
+  );
   const resumed = payload(await add.execute("add", {
     candidateId: created.candidateId,
     expectedRevision: paused.revision,
@@ -409,7 +414,11 @@ test("partial material answers narrow the gap and an explicit decline ends the r
   assert.equal(requested.nextAction.mode, "request_more_material");
   assert.match(requested.nextAction.question, /具体方法/u);
 
-  const add = createAddResumeMaterialTool(store, () => 2_000);
+  const add = createAddResumeMaterialTool(
+    store,
+    () => 2_000,
+    () => "与产品团队核对每周异常数据并记录处理结论；维护周度指标报表并向业务负责人同步数据偏差",
+  );
   const partial = payload(await add.execute("partial-answer", {
     candidateId: requested.candidateId,
     expectedRevision: requested.revision,

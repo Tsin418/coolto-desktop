@@ -1,9 +1,17 @@
+import { isOpenAiAddress, isSameServer } from "./agent/provider-address.js";
 import {
   DEFAULT_LLM_BASE_URL,
   DEFAULT_LLM_MODEL_ID,
+  OPENAI_LLM_BASE_URL,
 } from "./local-desktop.js";
 
 export { DEFAULT_LLM_BASE_URL } from "./local-desktop.js";
+
+/**
+ * Used when the environment points at OpenAI and names no model. pi-ai lists it as a
+ * non-reasoning model (so it takes the agent's temperature) with a 1M-token window.
+ */
+export const DEFAULT_OPENAI_MODEL_ID = "gpt-4.1-mini";
 
 export interface AiProviderConfig {
   baseUrl: string;
@@ -47,16 +55,30 @@ function sameBaseUrl(left: string, right: string): boolean {
   return left.trim().replace(/\/+$/u, "") === right.trim().replace(/\/+$/u, "");
 }
 
+/**
+ * `LLM_*` is the app's own configuration: its key goes to the address it names, or the
+ * default one. A vendor's variable is often set system-wide for other tools, so its key
+ * only goes to that vendor: OPENAI_API_KEY to OPENAI_BASE_URL (OpenAI when unset),
+ * DEEPSEEK_API_KEY to DeepSeek. An address without its own key stays without one.
+ */
 export function readAiProviderFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): Partial<AiProviderConfig> {
+  const read = (name: string) => env[name]?.trim() || "";
+  const openAiKey = read("OPENAI_API_KEY");
+  const deepSeekKey = read("DEEPSEEK_API_KEY");
+  const onlyOpenAiKey = openAiKey && !deepSeekKey && !read("LLM_API_KEY");
+  const baseUrl = read("LLM_BASE_URL") || read("OPENAI_BASE_URL")
+    || (onlyOpenAiKey ? OPENAI_LLM_BASE_URL : "");
+  const address = baseUrl || DEFAULT_LLM_BASE_URL;
+  const vendorKey = isSameServer(address, read("OPENAI_BASE_URL") || OPENAI_LLM_BASE_URL) && openAiKey
+    || isSameServer(address, DEFAULT_LLM_BASE_URL) && deepSeekKey
+    || "";
   return {
-    baseUrl: env.LLM_BASE_URL?.trim() || env.OPENAI_BASE_URL?.trim() || "",
-    apiKey: env.LLM_API_KEY?.trim()
-      || env.OPENAI_API_KEY?.trim()
-      || env.DEEPSEEK_API_KEY?.trim()
-      || "",
-    modelId: env.LLM_MODEL?.trim() || env.COOLTO_MODEL?.trim() || "",
+    baseUrl,
+    apiKey: read("LLM_API_KEY") || vendorKey,
+    modelId: read("LLM_MODEL") || read("COOLTO_MODEL")
+      || (isOpenAiAddress(address) ? DEFAULT_OPENAI_MODEL_ID : ""),
   };
 }
 

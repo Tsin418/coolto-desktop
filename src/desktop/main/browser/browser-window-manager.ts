@@ -52,7 +52,8 @@ export class BrowserWindowManager {
       () => browserHomeTaskSnapshot(this.#agentStatus.get()),
       () => this.openAgentTask(),
     );
-    const resolver: ActiveTabResolver = { resolve: () => this.#resolveActive() };
+    const resolver: ActiveTabResolver = { resolve: () => this.#resolveActive(),
+      openTabIds: () => (this.#host.tabs?.allTabs() ?? []).map((tab) => tab.id) };
     const reviewStarter: ReviewStarter = {
       start: (records) => this.#review.startReview(records),
     };
@@ -84,6 +85,7 @@ export class BrowserWindowManager {
     this.#review = new BrowserReviewOrchestrator({
       operator: this.#operator,
       activeWebContents: () => activeTabContext(this.#host.tabs)?.webContents,
+      showTab: (tabId) => this.#host.tabs?.select(tabId),
       presentation: () => ({ locale: this.#presentation.locale, theme: this.#presentation.theme }),
       emitFillProgress: emitters.emitFillProgress,
       emitReviewDecision: emitters.emitReviewDecision,
@@ -146,7 +148,6 @@ export class BrowserWindowManager {
   public stopLoading(): void {
     this.#host.tabs?.stopLoading();
   }
-
   public dismissDownload(id: string): void {
     this.#agentController.dismissDownload(id);
     if (this.#agentController.downloadSnapshot().length === 0) {
@@ -209,9 +210,7 @@ export class BrowserWindowManager {
    * B4: 用户点「中止填写」→ 转入 Overlay 让用户逐字段决定，
    * 已写入字段不能绕过审核直接生效。
    */
-  public abortFill(): void {
-    this.#review.abortFill();
-  }
+  public abortFill(): void { this.#review.abortFill(); }
 
   public dispose(): void {
     this.#permissionStatus.dispose();

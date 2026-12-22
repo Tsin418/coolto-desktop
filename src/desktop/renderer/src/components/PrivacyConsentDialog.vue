@@ -80,7 +80,7 @@ function keydown(event: KeyboardEvent): void {
         {{ error ?? state?.error }}
       </p>
       <p v-if="state?.restrictedRecovery" class="form-error" role="alert">
-        {{ $t('账号当前处于删除恢复状态，请完成恢复或退出登录。') }}
+        {{ $t('工作区正处于删除恢复状态，请完成恢复或重新载入工作区。') }}
       </p>
 
       <div class="privacy-summary">
@@ -131,7 +131,7 @@ function keydown(event: KeyboardEvent): void {
             :disabled="busy"
             @click="emit('logout')"
           >
-            {{ $t('退出登录') }}
+            {{ $t('重新载入工作区') }}
           </button>
           <button
             class="privacy-link-button danger-text"

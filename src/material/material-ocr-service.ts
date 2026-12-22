@@ -7,6 +7,7 @@ import {
   assertCurrentOcrJob,
   assertOcrBinding,
   markOcrFailed,
+  requeueInterruptedOcr,
   MAX_OCR_INPUT_BYTES,
   MAX_OCR_SEGMENTS,
   ocrResultHash,
@@ -109,6 +110,14 @@ export class MaterialOcrService {
       this.#jobs.delete(jobId);
       if (this.#materialJobs.get(normalizedId) === jobId) this.#materialJobs.delete(normalizedId);
     }
+  }
+
+  /** Restarts OCR that was still waiting or running when the app last closed. */
+  public async resumePending(): Promise<void> {
+    const waiting = (await this.repository.list())
+      .filter((entry) => entry.lifecycleStatus === "queued");
+    // A failure is stored on its own record; the other materials still get their turn.
+    await Promise.allSettled(waiting.map((entry) => this.process(entry.asset.identity.materialId)));
   }
 
   public async confirm(materialId: string, correctedText?: string): Promise<void> {
@@ -221,7 +230,9 @@ export class MaterialOcrService {
         }));
       job.resolve(result);
     } catch (error: unknown) {
-      await markOcrFailed(this.repository, job.materialId, job.request, error).catch(() => undefined);
+      await (this.#closed
+        ? requeueInterruptedOcr(this.repository, job.materialId, job.request)
+        : markOcrFailed(this.repository, job.materialId, job.request, error)).catch(() => undefined);
       job.reject(error);
     } finally {
       this.#active = false;

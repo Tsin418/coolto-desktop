@@ -43,7 +43,6 @@ export const browserShellMessages: Record<string, string> = {
   "你": "You",
   "Agent": "Agent",
   "关闭任务详情": "Close task details",
-  "当前状态": "Current status",
   "需要你处理": "Needs your attention",
   "当前目标": "Current goal",
   "正在执行": "In progress",

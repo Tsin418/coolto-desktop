@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { decodeTextBytes } from "./legacy-text-decoding.js";
 import { splitLongParagraph } from "./material-chunk-cut.js";
 import { extractLayoutText } from "./pdf-layout.js";
+import { pageHasUnreadableContent } from "./pdf-page-content.js";
 import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
 import { ensurePdfEnvironment } from "./pdfjs-environment.js";
 import type {
@@ -73,10 +74,11 @@ export async function parseSelectedMaterialDocument(
     switch (selectedFile.metadata.type) {
       case "pdf": {
         const pages = await parsePdfPages(selectedFile.content);
-        parts = pages.map((text, index) => ({ label: `第 ${index + 1} 页`, text }));
-        ocrPages = pages
-          .map((text, index) => (text.trim() ? -1 : index + 1))
-          .filter((page) => page > 0);
+        parts = pages.map(({ text }, index) => ({ label: `第 ${index + 1} 页`, text }));
+        // 整份都没有文本时仍按扫描件处理；否则只有真正有内容却读不出文本的页才需要 OCR。
+        const hasText = pages.some((page) => page.text.trim());
+        ocrPages = pages.flatMap((page, index) =>
+          (hasText ? page.unreadable : true) ? [index + 1] : []);
         break;
       }
       case "docx":
@@ -131,9 +133,11 @@ export function chunkMaterialText(label: string, text: string): ParsedMaterialCh
   }));
 }
 
-async function parsePdfPages(content: Buffer): Promise<string[]> {
+async function parsePdfPages(
+  content: Buffer,
+): Promise<Array<{ text: string; unreadable: boolean }>> {
   await ensurePdfEnvironment();
-  const { getDocument } = nodeRequire(
+  const { getDocument, OPS } = nodeRequire(
     "pdfjs-dist/legacy/build/pdf.mjs",
   ) as typeof import("pdfjs-dist/legacy/build/pdf.mjs");
   const loadingTask = getDocument({
@@ -141,14 +145,16 @@ async function parsePdfPages(content: Buffer): Promise<string[]> {
     ...pdfjsDataOptions((id) => nodeRequire.resolve(id)),
   });
   const document = await loadingTask.promise;
-  const pages: string[] = [];
+  const pages: Array<{ text: string; unreadable: boolean }> = [];
 
   try {
     if (document.numPages > 50) throw new Error("PDF 页数超过 50 页上限");
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const textContent = await page.getTextContent();
-      pages.push(extractLayoutText(textContent));
+      const text = extractLayoutText(textContent);
+      // 空白页（分页符、封底）没有可识别的内容，不能因此把整份文本 PDF 当成扫描件。
+      pages.push({ text, unreadable: !text.trim() && await pageHasUnreadableContent(page, OPS) });
     }
   } finally {
     await loadingTask.destroy();

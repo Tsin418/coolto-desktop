@@ -40,8 +40,8 @@ export interface ToolRegistryDependencies extends
   selectedFileRegistry?: SelectedFileRegistry;
   approvalManager?: ApprovalManager;
   matchReportStore?: MatchReportStore;
-  /** Local BYO model id recorded on MatchReport.meta (no secrets). */
-  matchModelId?: string;
+  /** Local BYO model id recorded on MatchReport.meta (no secrets); read for every report. */
+  matchModelId?: string | (() => string);
   browserPageReader?: BrowserPageReader;
   browserAgentController?: BrowserAgentController;
   browserPageOperator?: BrowserPageOperator;

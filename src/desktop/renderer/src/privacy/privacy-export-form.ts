@@ -2,6 +2,7 @@ import type {
   PrivacyExportOptions,
   PrivacyExportResult,
 } from "../../../shared/types/privacy.js";
+import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 
 export interface PrivacyExportFormInput {
   passphrase: unknown;
@@ -39,7 +40,7 @@ function stringValue(value: unknown): string {
 }
 
 function redactExportError(error: unknown, secrets: readonly string[]): string {
-  const message = error instanceof Error ? error.message : "导出失败，请重试";
+  const message = error instanceof Error ? desktopErrorMessage(error) : "导出失败，请重试";
   return secrets.some((secret) => secret.length > 0 && message.includes(secret))
     ? "导出失败，请重试"
     : message;

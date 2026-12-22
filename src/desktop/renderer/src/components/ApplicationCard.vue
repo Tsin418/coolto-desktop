@@ -5,6 +5,8 @@ import { computed } from "vue";
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
 import { STATUS_LABELS, syncLabel } from "../tracker/application-labels";
 import { applicationStage } from "../tracker/application-board";
+import { trackerNow } from "../tracker/tracker-clock";
+import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } from "../tracker/upcoming";
 import { localeCode, translate } from "../i18n/locale";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
 
@@ -14,12 +16,8 @@ const props = defineProps<{
   reminders: Reminder[];
   busy?: boolean;
 }>();
-const nextInterview = computed(() => props.interviews
-  .filter((item) => item.status === "scheduled" && item.scheduledAt)
-  .sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!))[0]);
-const nextReminder = computed(() => props.reminders
-  .filter((item) => item.status === "scheduled")
-  .sort((a, b) => a.remindAt.localeCompare(b.remindAt))[0]);
+const nextInterview = computed(() => upcomingInterview(props.interviews, trackerNow.value));
+const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value));
 
 defineEmits<{
   open: [];

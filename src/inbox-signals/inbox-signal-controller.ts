@@ -1,20 +1,18 @@
 import type { AgentHarnessServices } from "../agent-task/agent-harness-services.js";
 import { canonicalHash } from "../agent-task/canonical-hash.js";
 import type { JsonValue } from "../agent-task/json-types.js";
-import type { AgentTaskV1 } from "../agent-task/task-types.js";
 import type {
   ExternalSignalKind,
   ExternalSignalV1,
   InboxIncrementalAdapter,
   InboxMessagePayloadV1,
   MailConnectionRegistry,
-  MailDirection,
 } from "./inbox-signal-types.js";
 import { mailSecurityFlags } from "./mail-security.js";
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
-import { parseExplicitOffsetInstant } from "./explicit-offset-instant.js";
-import { boundedMailText } from "./mail-text.js";
+import { InboxMailEvents, type InboxEventSummary } from "./inbox-mail-events.js";
 import { requireInboxTaskAccess } from "./inbox-task-access.js";
+import { captureWebmailMessage, type WebmailCaptureInput } from "./webmail-capture.js";
 import {
   assertMailDirectionAllowed, nextMailPollAt, requireSelectedMailConnection,
 } from "./mail-direction-policy.js";
@@ -25,6 +23,7 @@ export interface InboxApplicationReader {
 
 export class InboxSignalController {
   readonly #adapters: Map<string, InboxIncrementalAdapter>;
+  readonly #events: InboxMailEvents;
 
   public constructor(
     private readonly conversationId: string,
@@ -39,6 +38,7 @@ export class InboxSignalController {
     ) => boolean,
   ) {
     this.#adapters = new Map(adapters.map((adapter) => [adapter.provider, adapter]));
+    this.#events = new InboxMailEvents(harness);
   }
 
   public async listConnections() {
@@ -55,15 +55,7 @@ export class InboxSignalController {
     return nextMailPollAt(active.grant.connectorPolicy, now);
   }
 
-  public async captureBrowser(input: {
-    sender: string; subject: string; receivedAt: string;
-    receivedAtEvidence: string; bodyText: string;
-    direction: MailDirection; directionEvidence: string;
-  }): Promise<{
-    eventId: string; provider: string; sender: string; subject: string;
-    direction: MailDirection; receivedAt: string;
-    sourceMessageHash: string; securityFlags: string[];
-  }> {
+  public async captureBrowser(input: WebmailCaptureInput): Promise<InboxEventSummary> {
     const active = await requireInboxTaskAccess(
       this.conversationId, this.harness, "mail.read",
     );
@@ -81,43 +73,15 @@ export class InboxSignalController {
     if (!this.sitePolicyAllows?.(url.origin, "capture_browser_mail_event")) {
       throw new Error("当前 Webmail Site Policy 尚未通过或不允许 capture");
     }
-    const sender = input.sender.trim();
-    const subject = input.subject.trim();
-    const timeEvidence = input.receivedAtEvidence.trim();
-    const direction = input.direction;
-    const directionEvidence = input.directionEvidence.trim();
-    const bodyText = boundedMailText(input.bodyText);
-    const pageText = observation.page.text;
-    if (!sender || !subject || !timeEvidence || !bodyText ||
-        !directionEvidence ||
-        ![sender, subject, timeEvidence, bodyText, directionEvidence]
-          .filter(Boolean).every((value) => pageText.includes(value))) {
-      throw new Error("Webmail sender/subject/time/direction/body 必须逐字来自当前页面");
-    }
-    const receivedAt = parseExplicitOffsetInstant(input.receivedAt);
-    const identity = canonicalHash({
-      origin: url.origin, url: url.toString(), sender, subject,
-      direction, directionEvidence, receivedAtEvidence: timeEvidence, bodyText,
-    } as JsonValue);
-    const message: InboxMessagePayloadV1 = {
-      version: 1, provider: "browser_webmail",
-      connectionId: `browser:${url.origin}`, sourceMessageId: identity,
-      internetMessageId: null, direction, directionEvidence,
-      sender, subject, receivedAt, bodyText,
-      securityFlags: mailSecurityFlags(`${subject}\n${bodyText}`),
-    };
-    return this.#ingest(active.task, message,
-      `mail:browser_webmail:${url.origin}:${identity}`);
+    const { message, dedupeKey } = captureWebmailMessage(input, url, observation.page.text);
+    return this.#events.ingest(active.task, message, dedupeKey);
   }
 
+  /** New mail of the connection, then earlier mail that still has to be classified. */
   public async fetch(input: {
     connectionId: string;
     maxResults?: number;
-  }): Promise<Array<{
-    eventId: string; provider: string; sender: string;
-    subject: string; receivedAt: string; sourceMessageHash: string;
-    securityFlags: string[];
-  }>> {
+  }): Promise<InboxEventSummary[]> {
     const active = await requireInboxTaskAccess(
       this.conversationId, this.harness, "mail.read",
     );
@@ -135,35 +99,30 @@ export class InboxSignalController {
       active.task.id, connection.provider, connection.id,
     );
     const page = await adapter.fetch({ connection, cursor, maxResults });
-    const summaries = [];
+    const summaries: InboxEventSummary[] = [];
     for (const message of page.messages) {
       const securedMessage: InboxMessagePayloadV1 = {
         ...message,
         securityFlags: mailSecurityFlags(`${message.subject}\n${message.bodyText}`),
       };
       const dedupeKey = `mail:${connection.provider}:${connection.id}:${message.sourceMessageId}`;
-      summaries.push(await this.#ingest(active.task, securedMessage, dedupeKey));
+      summaries.push(await this.#events.ingest(active.task, securedMessage, dedupeKey));
     }
     await this.harness.signals.saveCursor({
       taskId: active.task.id, provider: connection.provider,
       connectionId: connection.id, cursor: page.cursor,
       updatedAt: new Date().toISOString(),
     });
-    return summaries;
+    const seen = new Set(summaries.map((summary) => summary.eventId));
+    const leftovers = await this.#events.unclassified(active.task.id);
+    return [...summaries, ...leftovers.filter((summary) => !seen.has(summary.eventId))];
   }
 
   public async readEvent(eventId: string): Promise<InboxMessagePayloadV1> {
     const active = await requireInboxTaskAccess(
       this.conversationId, this.harness, "mail.read",
     );
-    const event = await this.harness.events.get(active.task.id, eventId);
-    if (event.source !== "mail" || !event.payloadRef) throw new Error("Mail event payload 不可用");
-    const evidence = await this.harness.evidence?.read(event.payloadRef);
-    if (!evidence || evidence.kind !== "connector_payload" ||
-        evidence.payloadHash !== event.payloadHash) {
-      throw new Error("邮件原始 evidence 已过期或 hash 不匹配");
-    }
-    return readPayload(evidence.payload);
+    return (await this.#events.read(active.task.id, eventId)).message;
   }
 
   public async record(input: {
@@ -173,12 +132,13 @@ export class InboxSignalController {
     const active = await requireInboxTaskAccess(
       this.conversationId, this.harness, "mail.classify",
     );
-    const message = await this.readEvent(input.eventId);
+    await requireInboxTaskAccess(this.conversationId, this.harness, "mail.read");
+    const { eventId, message } = await this.#events.read(active.task.id, input.eventId);
     const applicationId = input.applicationId ?? null;
     if (applicationId) await this.applications.getApplication(applicationId);
     assertEvidenceQuotes(message, input.evidenceQuotes);
     return this.harness.signals.record({
-      taskId: active.task.id, eventId: input.eventId,
+      taskId: active.task.id, eventId,
       provider: message.provider, connectionId: message.connectionId,
       sourceMessageId: message.sourceMessageId,
       sourceMessageHash: canonicalHash(message as unknown as JsonValue),
@@ -195,46 +155,9 @@ export class InboxSignalController {
     const active = await requireInboxTaskAccess(
       this.conversationId, this.harness, "mail.read",
     );
+    await this.#events.unclassified(active.task.id); // releases mail that can no longer be classified
     return this.harness.signals.list(active.task.id);
   }
-
-  async #ingest(task: AgentTaskV1, message: InboxMessagePayloadV1, dedupeKey: string) {
-    if (!this.harness.evidence) throw new Error("加密 Connector evidence store 不可用");
-    const payloadHash = canonicalHash(message as unknown as JsonValue);
-    let event = await this.harness.events.findByDedupeKey(task.id, dedupeKey);
-    if (!event) {
-      const evidence = await this.harness.evidence.save({
-        taskId: task.id, runId: task.activeRunId!, kind: "connector_payload",
-        payloadHash, payload: message as unknown as JsonValue,
-        createdAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-      });
-      event = await this.harness.events.enqueue({
-        taskId: task.id, source: "mail",
-        type: message.direction === "sent" ? "mail.message_sent" : "mail.message_received",
-        trust: "external_untrusted", occurredAt: message.receivedAt,
-        dedupeKey, payloadRef: evidence.id, payloadHash,
-      });
-    }
-    await this.harness.events.markDelivered(event.id);
-    return {
-      eventId: event.id, provider: message.provider, sender: message.sender,
-      subject: message.subject, direction: message.direction,
-      receivedAt: message.receivedAt,
-      sourceMessageHash: payloadHash, securityFlags: message.securityFlags ?? [],
-    };
-  }
-
-}
-
-function readPayload(value: JsonValue): InboxMessagePayloadV1 {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Connector payload 无效");
-  }
-  const payload = structuredClone(value) as unknown as InboxMessagePayloadV1;
-  payload.direction ??= "received";
-  payload.directionEvidence ??= null;
-  return payload;
 }
 
 function assertEvidenceQuotes(message: InboxMessagePayloadV1, quotes: string[]): void {

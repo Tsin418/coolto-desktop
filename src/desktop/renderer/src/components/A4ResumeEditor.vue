@@ -218,7 +218,7 @@ function emitChangedText(
         <strong>{{ $t('固定资产内容') }}</strong>
       </div>
       <p>
-        {{ $t('此内容来自个人资料或经历库。为保证 App、Web 与云端一致，不能只在简历中单独修改。') }}
+        {{ $t('此内容来自个人资料或经历库。为保证两处一致，不能只在简历中单独修改。') }}
       </p>
       <div class="resume-lock-actions">
         <button type="button" @click="locked = undefined">{{ $t('知道了') }}</button>

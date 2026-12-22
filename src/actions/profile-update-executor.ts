@@ -45,7 +45,7 @@ function prepareAdjusted(
 ): Promise<ProfileWriteProposal> {
   if (kind === "reapply") return profiles.prepareReapply(changes);
   if (kind === "manual" || kind === "import") return profiles.prepareUpdate(changes, kind);
-  throw new Error("接受服务端版本不支持按字段调整");
+  throw new Error("采用另一版本时不支持按字段调整");
 }
 
 function readPayload(payload: unknown): ProfileUpdateApprovalPayload {

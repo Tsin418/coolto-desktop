@@ -15,7 +15,7 @@ export function createRunTerminal(input: {
   const status = runStatus(input);
   return {
     status,
-    message: terminalMessage(status, input.error),
+    message: terminalMessage(status, input.error, input.artifactId !== undefined),
     artifactId: input.artifactId ?? null,
     canContinue: status !== "completed",
     updatedAt: input.now ?? new Date().toISOString(),
@@ -37,24 +37,26 @@ function runStatus(input: {
 function terminalMessage(
   status: ConversationRunStatus,
   error: unknown,
+  draftKept: boolean,
 ): string | null {
   if (status === "completed") return null;
+  const ending = draftKept ? "；最近一次有效草稿已保留。" : "。";
   if (status === "cancelled") {
-    return "任务已取消；最近一次有效草稿和进度已保留。";
+    return `任务已取消${ending}`;
   }
   if (status === "needs_user_decision") {
     return "任务正在等待你补充信息，请查看对话中的最后一个问题。";
   }
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if (/insufficient[_ -]?credits|余额不足|402/iu.test(message)) {
-    return "Credit 余额不足，本次任务未完成。补充额度后可以继续。";
+  if (/insufficient[_ -]?credits|余额不足|(?<!\d)402(?!\d)/iu.test(message)) {
+    return "模型服务账户余额不足，本次任务未完成。充值后可以继续。";
   }
   // Whole word only: "returned" in provider errors is not a turn limit.
   if (/停滞|重复|轮次|调用上限|operation limit|\bturns?\b/iu.test(message)) {
-    return "任务因连续无有效进展而停止；最近一次有效进度已保留。";
+    return `任务因连续无有效进展而停止${ending}`;
   }
   if (/网络|network|timeout|temporar|连接/iu.test(message)) {
     return "任务因网络或服务暂时不可用而中断，可以稍后继续。";
   }
-  return "任务未完成；最近一次有效进度已保留，可以重试。";
+  return "任务未完成，可以重试。";
 }

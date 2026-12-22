@@ -2,6 +2,7 @@ import type { InboxMessagePayloadV1 } from "./inbox-signal-types.js";
 import type { MailAuthorizedClient } from "./mail-authorized-client.js";
 import { MailHttpError, record, string } from "./mail-http.js";
 import { readGmailBody, readGmailHeaders } from "./gmail-mime-body.js";
+import { mailSender, mailSubject } from "./mail-text.js";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 /** Gmail rejects bursts of parallel calls per user with 429 "Too many concurrent requests". */
@@ -48,8 +49,8 @@ function toPayload(connectionId: string, message: Record<string, unknown>): Inbo
     version: 1, provider: "gmail", connectionId, direction: "received",
     sourceMessageId: string(message.id, "Gmail message id"),
     internetMessageId: headers["message-id"] ?? null,
-    sender: headers.from ?? "unknown",
-    subject: headers.subject ?? "(no subject)",
+    sender: mailSender(headers.from),
+    subject: mailSubject(headers.subject),
     receivedAt: new Date(receivedTime(message.internalDate, headers.date)).toISOString(),
     bodyText: readGmailBody(payload),
   };

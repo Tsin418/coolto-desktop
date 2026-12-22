@@ -1,3 +1,4 @@
+import type { dispatchReplaceScript } from "./update-installer.js";
 import type { PrepareStagingInput } from "./update-staging.js";
 
 export interface UpdateInfo {
@@ -19,8 +20,11 @@ export interface UpdateDriver {
   forceDevUpdateConfig: boolean;
   setFeedURL(url: string): void;
   checkForUpdates(): Promise<unknown>;
-  /** Runs the downloaded installer and quits the app (NSIS/Windows flow). */
-  quitAndInstall(): void;
+  /**
+   * Quits the app and runs the downloaded installer once it has closed (NSIS/Windows
+   * flow). `onCancelled` runs if a window cancels that quit; nothing is installed then.
+   */
+  quitAndInstall(onCancelled: () => void): void;
   on<Event extends keyof UpdateDriverEventMap>(
     event: Event,
     listener: UpdateDriverEventMap[Event],
@@ -43,6 +47,7 @@ export interface ElectronUpdateServiceOptions {
   /** Injected for tests. */
   download?: PrepareStagingInput["download"];
   extractZip?: PrepareStagingInput["extractZip"];
+  replaceApp?: typeof dispatchReplaceScript;
   launchCommand?: string;
   /**
    * Process platform; defaults to process.platform. Windows runs the native

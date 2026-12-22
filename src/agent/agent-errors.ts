@@ -1,32 +1,40 @@
 import type { TurnGovernorStopReason } from "./turn-governor.js";
 
+// The agent does not know whether a draft exists; the chat adds that where one does.
 export const OUTPUT_REPETITION_ERROR =
-  "检测到模型输出停滞或重复，本次生成未完成；已保留最近一次有效草稿，请重试";
+  "检测到模型输出停滞或重复，本次生成未完成，请重试。";
 export const OUTPUT_REPEATED_CYCLE_ERROR =
-  "检测到模型输出停滞或重复（可见内容连续循环），本次生成未完成；已保留最近一次有效草稿，请重试";
+  "检测到模型输出停滞或重复（可见内容连续循环），本次生成未完成，请重试。";
 export const OUTPUT_NARRATIVE_LIMIT_ERROR =
-  "检测到模型输出停滞或重复（可见说明超过 8000 字），本次生成未完成；已保留最近一次有效草稿，请重试";
+  "检测到模型输出停滞或重复（可见说明超过 8000 字），本次生成未完成，请重试。";
 export const TURN_GOVERNOR_ERROR =
-  "检测到 Agent 连续重复调用同一工具且没有完成任务，本次生成未完成；已保留最近一次有效草稿";
+  "检测到 Agent 连续重复调用同一工具且没有完成任务，本次生成未完成。";
 export const MODEL_TRANSIENT_ERROR =
-  "模型连接暂时中断，自动重试后仍未恢复；已保留最近一次有效草稿";
+  "模型连接暂时中断，自动重试后仍未恢复。请检查网络，并在「设置 → AI 接口」核对接口地址，然后重试。";
+
+const TURN_LIMIT_ERROR = "自动处理已达到轮次上限；本次任务未完成。";
+const GOVERNOR_ERRORS: Record<TurnGovernorStopReason, string> = {
+  same_tool_outcome: "连续操作返回了相同结果，自动处理已停止；本次任务未完成。",
+  same_tool_sequence: "连续操作没有产生新的正式内容或版面进展，自动处理已停止；本次任务未完成。",
+  repeated_tool_errors: "连续工具调用失败，自动处理已停止；本次任务未完成。",
+  maximum_turns: TURN_LIMIT_ERROR,
+  maximum_phase_turns: TURN_LIMIT_ERROR,
+  maximum_total_turns: TURN_LIMIT_ERROR,
+  terminal_model_failure: "模型执行被中断，自动处理无法继续；本次任务未完成。",
+};
 
 export function turnGovernorError(reason: TurnGovernorStopReason): string {
-  const preserved = "本次任务未完成；已保留最近一次有效草稿";
-  switch (reason) {
-    case "same_tool_outcome":
-      return `连续操作返回了相同结果，自动处理已停止；${preserved}`;
-    case "same_tool_sequence":
-      return `连续操作没有产生新的正式内容或版面进展，自动处理已停止；${preserved}`;
-    case "repeated_tool_errors":
-      return `连续工具调用失败，自动处理已停止；${preserved}`;
-    case "maximum_turns":
-    case "maximum_phase_turns":
-    case "maximum_total_turns":
-      return `自动处理已达到轮次上限；${preserved}`;
-    case "terminal_model_failure":
-      return `模型执行被中断，自动处理无法继续；${preserved}`;
-  }
+  return GOVERNOR_ERRORS[reason];
+}
+
+const INTERRUPTED_RUN_ERRORS = new Set([
+  OUTPUT_REPETITION_ERROR, OUTPUT_REPEATED_CYCLE_ERROR, OUTPUT_NARRATIVE_LIMIT_ERROR,
+  TURN_GOVERNOR_ERROR, MODEL_TRANSIENT_ERROR, ...Object.values(GOVERNOR_ERRORS),
+]);
+
+/** A run that was cut off midway, so work it had already saved is worth mentioning. */
+export function isInterruptedRunError(message: string): boolean {
+  return INTERRUPTED_RUN_ERRORS.has(message);
 }
 
 export function isTransientModelError(message: string | undefined): boolean {

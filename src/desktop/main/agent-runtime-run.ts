@@ -1,0 +1,121 @@
+import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
+import { readConfig } from "../../config.js";
+import type { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
+import type { AgentPromptInput, ConversationDetail, MessageAttachment } from "../shared/types.js";
+import { createPromptMessage, keepSentMessage, transcriptWithSentMessage } from "./agent-prompt-message.js";
+import { compactBeforeAgentPrompt } from "./agent-runtime-compaction.js";
+import type { ConversationAgentContext } from "./agent-runtime-context.js";
+import { executeAgentPrompt } from "./agent-runtime-prompt.js";
+import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
+import type { ConversationRunGate } from "./conversation-run-gate.js";
+import type { ConversationStore } from "./conversation-store.js";
+import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
+
+/** Serialized transcript writes of the runtime; one failed write does not block the next. */
+export interface AgentRunPersistence {
+  enqueue<T>(task: () => Promise<T>): Promise<T>;
+  /** Transcript only; run outcome and attachments are saved by the run itself. */
+  snapshot(conversationId: string, context: ConversationAgentContext): Promise<void>;
+}
+
+/** Saves the transcript after every finished turn, so a crash costs at most one turn. */
+export function persistEveryTurn(
+  conversationId: string,
+  context: ConversationAgentContext,
+  persistence: AgentRunPersistence,
+): () => void {
+  return context.agent.subscribe((event) => {
+    if (event.type === "turn.completed") {
+      void persistence.snapshot(conversationId, context).catch(() => {});
+    }
+  });
+}
+
+/**
+ * Saves the sent message before anything slow or fallible starts. False when the
+ * disk refused: the run still answers, and its final save tries again.
+ */
+export async function saveBeforeRun(
+  conversationId: string,
+  context: ConversationAgentContext,
+  attachments: MessageAttachment[],
+  conversations: ConversationStore,
+  persistence: AgentRunPersistence,
+): Promise<boolean> {
+  const { sentMessage } = context;
+  if (!sentMessage) return true;
+  return persistence.enqueue(() => conversations.saveSentMessage(
+    conversationId, transcriptWithSentMessage(context), { timestamp: sentMessage.timestamp, attachments },
+  )).then(() => true, () => false);
+}
+
+/** One user message: saved first, then prepared, run and saved with its outcome. */
+export async function runAgentPrompt(options: {
+  input: AgentPromptInput;
+  context: ConversationAgentContext;
+  attachments: MessageAttachment[];
+  stop: AbortSignal;
+  runGate: ConversationRunGate;
+  traces: ResumeGenerationTraceStore;
+  resumeDrafts: ResumeDraftService;
+  conversations: ConversationStore;
+  persistence: AgentRunPersistence;
+  compactionThreshold: () => Promise<number | undefined>;
+}): Promise<ConversationDetail> {
+  const { input, context, attachments, stop, traces, conversations, persistence } = options;
+  const { conversationId } = input;
+  options.runGate.begin(conversationId);
+  // Compaction's summary and agent.prompt() (right before the model) honor it.
+  const unbindStop = context.agent.bindRunSignal(stop);
+  traces.start(conversationId, readConfig().modelId);
+  let failed = false;
+  let unsaved: { attachments: MessageAttachment[]; timestamp: number } | undefined;
+  let unsubscribePersist = () => {};
+  try {
+    const sent = context.sentMessage = createPromptMessage(input, attachments);
+    const saved = await saveBeforeRun(conversationId, context, attachments, conversations, persistence);
+    if (!saved) unsaved = { attachments, timestamp: sent.timestamp };
+    stop.throwIfAborted();
+    await context.refreshProfilePreferenceContext?.();
+    stop.throwIfAborted();
+    await compactBeforeAgentPrompt(context, options.compactionThreshold);
+    stop.throwIfAborted();
+    unsubscribePersist = persistEveryTurn(conversationId, context, persistence);
+    const { messages } = await executeAgentPrompt({
+      prompt: input, context, resumeDrafts: options.resumeDrafts, pendingAttachments: attachments,
+    });
+    const lastAssistant = messages.findLast((message) => message.role === "assistant");
+    const completed = lastAssistant
+      ? { timestamp: lastAssistant.timestamp, completedAt: new Date().toISOString() } : undefined;
+    return await persistence.enqueue(() => conversations.saveMessages(
+      conversationId, messages, unsaved?.attachments, unsaved?.timestamp, completed,
+      createRunTerminalForContext(context, stop.aborted),
+    ));
+  } catch (error) {
+    keepSentMessage(context);
+    if (isAgentRunCancelled(error)) {
+      // Stopped before the model started: nothing ran, only the user's message was added.
+      traces.recordStopReason(conversationId, "cancelled");
+      return await persistence.enqueue(() => conversations.saveMessages(
+        conversationId, context.agent.getMessages(), unsaved?.attachments, unsaved?.timestamp, undefined,
+        createRunTerminalForContext(context, true),
+      ));
+    }
+    failed = true;
+    await persistence.enqueue(() => conversations.saveRunTerminal(
+      conversationId, createRunTerminalForContext(context, stop.aborted, error),
+    )).catch(() => undefined);
+    throw error;
+  } finally {
+    unsubscribePersist();
+    unbindStop();
+    if (failed) await persistence.snapshot(conversationId, context).catch(() => {});
+    traces.finish(conversationId, {
+      workspaceStatus: context.workspaceStore.latest()?.status ?? null,
+      failed,
+    });
+    delete context.sentMessage;
+    delete context.activeEdit;
+    options.runGate.finish(conversationId);
+  }
+}

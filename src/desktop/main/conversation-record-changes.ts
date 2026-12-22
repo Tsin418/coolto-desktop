@@ -1,0 +1,101 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+
+import { sanitizeAgentMessagesForPersistence } from "../../agent/persistence-policy.js";
+import { mergeExperienceImportResult, type ExperienceImportResultDetails } from "../../import/result-artifact.js";
+import type { MatchReportEntry } from "../../match/report-store.js";
+import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
+import type { MessageAttachment } from "../shared/types.js";
+import { mergeMessageAttachments } from "./conversation-attachments.js";
+import { replaceConversationMessages } from "./conversation-history.js";
+import {
+  deriveConversationTitle, UNTITLED_CONVERSATION, type StoredConversation,
+} from "./conversation-record.js";
+
+/** In-place edits of one stored conversation; the store serializes and writes them. */
+export function applyMessages(
+  record: StoredConversation,
+  messages: AgentMessage[],
+  attachments: MessageAttachment[] = [],
+  attachTimestamp?: number,
+): void {
+  touch(record);
+  replaceConversationMessages(record, sanitizeAgentMessagesForPersistence(messages));
+  record.messageAttachments = mergeMessageAttachments(
+    record.messageAttachments ?? [], attachments, messages, attachTimestamp,
+  );
+  if (record.title === UNTITLED_CONVERSATION) record.title = deriveConversationTitle(record);
+}
+
+export function applyResumeArtifact(
+  record: StoredConversation,
+  artifact: ResumeDraftArtifactReference,
+): void {
+  touch(record);
+  const artifacts = record.resumeArtifacts ?? [];
+  const index = artifacts.findIndex(
+    (candidate) => candidate.artifactId === artifact.artifactId,
+  );
+  const previous = artifacts[index];
+  if (previous) {
+    artifacts[index] = {
+      ...structuredClone(artifact),
+      ...(previous.anchorMessageId ? { anchorMessageId: previous.anchorMessageId } : {}),
+    };
+  } else {
+    artifacts.push(structuredClone(artifact));
+    record.resumeArtifactAddedAt = {
+      ...record.resumeArtifactAddedAt, [artifact.artifactId]: record.updatedAt,
+    };
+  }
+  record.resumeArtifacts = artifacts;
+  record.activeResumeArtifactId = artifact.artifactId;
+}
+
+export function applyExperienceImportResult(
+  record: StoredConversation,
+  result: ExperienceImportResultDetails,
+): void {
+  touch(record);
+  const artifacts = record.experienceImportArtifacts ?? [];
+  const index = artifacts.findIndex(
+    (artifact) => artifact.proposalId === result.proposalId,
+  );
+  const merged = mergeExperienceImportResult(artifacts[index], result);
+  if (index >= 0) artifacts[index] = merged;
+  else artifacts.push(merged);
+  record.experienceImportArtifacts = artifacts;
+}
+
+export function applyMatchReports(
+  record: StoredConversation,
+  reports: readonly MatchReportEntry[],
+): void {
+  touch(record);
+  replaceMatchReports(record, reports);
+}
+
+/** Not activity in the conversation, so it keeps its place in the list. */
+export function applyExpiredMatchReports(
+  record: StoredConversation,
+  reports: readonly MatchReportEntry[],
+): void {
+  replaceMatchReports(record, reports);
+}
+
+function replaceMatchReports(
+  record: StoredConversation,
+  reports: readonly MatchReportEntry[],
+): void {
+  const saved = record.matchReports ?? [];
+  for (const entry of reports) {
+    const index = saved.findIndex(({ report }) => report.id === entry.report.id);
+    if (index >= 0) saved[index] = structuredClone(entry);
+    else saved.push(structuredClone(entry));
+  }
+  record.matchReports = saved;
+}
+
+function touch(record: StoredConversation): void {
+  record.version = 4;
+  record.updatedAt = new Date().toISOString();
+}

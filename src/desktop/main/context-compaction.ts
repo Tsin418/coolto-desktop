@@ -1,16 +1,20 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
-import { generateSummary } from "@earendil-works/pi-agent-core";
 import type { CooltoAgent } from "../../agent/coolto-agent.js";
+import { CONTEXT_SAFETY_TOKENS, summarizeWithinWindow } from "./context-compaction-summary.js";
 import {
   compactionContextTokens,
+  compactionTokens,
+  historyTokens,
   retainAuthoritativeTail,
+  textTokens,
 } from "./context-compaction-tail.js";
 
 const SUMMARY_TOKENS = 16_000;
 const INPUT_HEADROOM_RATIO = 0.9;
 const RECENT_TAIL_RATIO = 0.75;
 const MIN_INPUT_BUDGET = 16_000;
+const MIN_ANSWER_TOKENS = 4_096;
 const PROFILE_PREFERENCE_TOOLS = new Set([
   "get_user_profile", "prepare_profile_update", "get_preferences",
   "resolve_preferences", "prepare_preference_change", "get_preference_suggestions",
@@ -27,28 +31,48 @@ export interface CompactionDependencies {
   model?: Model<Api>;
   thresholdTokens?: number;
   profilePreferenceAuthority?: ProfilePreferenceCompactionAuthority;
+  /** The message about to be sent; it needs room next to the kept history. */
+  incoming?: AgentMessage;
   /** Aborts the summary request; defaults to the agent's current run (Stop) signal. */
   signal?: AbortSignal;
 }
 
 export interface ContextCompactionBudget {
   thresholdTokens: number;
+  /** Bound for the whole request: instructions, tools, history and new message. */
+  requestTokens: number;
   keepRecentTokens: number;
   summaryTokens: number;
 }
 
+/** `fixedTokens` is what every request carries besides the history. */
 export function contextCompactionBudget(
   model: Model<Api>,
   serverPromptLimit?: number,
+  fixedTokens = 0,
 ): ContextCompactionBudget {
-  const modelInputCapacity = Math.max(MIN_INPUT_BUDGET, model.contextWindow - model.maxTokens);
-  const serverCapacity = serverPromptLimit && serverPromptLimit > 0 ? serverPromptLimit : modelInputCapacity;
-  const inputCapacity = Math.min(modelInputCapacity, serverCapacity);
-  const thresholdTokens = Math.max(MIN_INPUT_BUDGET, Math.floor(inputCapacity * INPUT_HEADROOM_RATIO));
+  const requestTokens = Math.floor(modelInputCapacity(model, fixedTokens) * INPUT_HEADROOM_RATIO);
+  const thresholdTokens = serverPromptLimit && serverPromptLimit > 0
+    ? Math.min(requestTokens, Math.max(MIN_INPUT_BUDGET, Math.floor(serverPromptLimit * INPUT_HEADROOM_RATIO)))
+    : requestTokens;
+  const room = Math.max(0, Math.min(thresholdTokens, requestTokens - fixedTokens));
   return {
-    thresholdTokens, keepRecentTokens: Math.floor(thresholdTokens * RECENT_TAIL_RATIO),
+    thresholdTokens, requestTokens,
+    keepRecentTokens: Math.floor(room * RECENT_TAIL_RATIO),
     summaryTokens: Math.min(SUMMARY_TOKENS, Math.floor(thresholdTokens * 0.1)),
   };
+}
+
+/**
+ * Many models report maxTokens equal to the window, so at most half of it is
+ * set aside for the answer. pi shortens the answer to the space that is left,
+ * so instructions that need more than the other half may still use it.
+ */
+function modelInputCapacity(model: Model<Api>, fixedTokens: number): number {
+  const window = model.contextWindow > 0 ? model.contextWindow : 2 * MIN_INPUT_BUDGET;
+  const answer = Math.min(model.maxTokens > 0 ? model.maxTokens : window, Math.floor(window / 2));
+  const largest = window - CONTEXT_SAFETY_TOKENS - MIN_ANSWER_TOKENS;
+  return Math.max(window - answer, Math.min(largest, fixedTokens + MIN_INPUT_BUDGET));
 }
 
 export async function maybeCompactAgentContext(
@@ -56,17 +80,24 @@ export async function maybeCompactAgentContext(
   deps: CompactionDependencies,
 ): Promise<boolean> {
   if (!deps.models || !deps.model) return false;
-  const budget = contextCompactionBudget(deps.model, deps.thresholdTokens);
   const messages = agent.getMessages();
-  const tokensBefore = compactionContextTokens(messages);
-  if (tokensBefore < budget.thresholdTokens) return false;
+  const instructions = textTokens(agent.instructionText);
+  const incoming = deps.incoming ? compactionTokens(deps.incoming) : 0;
+  const budget = contextCompactionBudget(deps.model, deps.thresholdTokens, instructions + incoming);
+  const context = compactionContextTokens(messages);
+  const tokensBefore = context.tokens + incoming;
+  const requestTokens = tokensBefore + (context.includesInstructions ? 0 : instructions);
+  if (tokensBefore < budget.thresholdTokens && requestTokens < budget.requestTokens) return false;
+  // Summarising a history hardly longer than its summary frees nothing.
+  if (historyTokens(messages) <= 2 * budget.summaryTokens) return false;
   const signal = deps.signal ?? agent.runSignal;
   const safeMessages = redactProfilePreferenceMessages(messages, deps.profilePreferenceAuthority);
-  const summary = await generateSummary(safeMessages, deps.models, deps.model, budget.summaryTokens, signal);
-  if (summary.ok === false || !summary.value || signal?.aborted) return false;
+  const summary = await summarizeWithinWindow(
+    safeMessages, deps.models, deps.model, budget.summaryTokens, signal);
+  if (!summary || signal?.aborted) return false;
   const kept = retainAuthoritativeTail(safeMessages, budget.keepRecentTokens);
   agent.replaceMessages([{
-    role: "compactionSummary", summary: summary.value,
+    role: "compactionSummary", summary,
     tokensBefore, timestamp: Date.now(),
   }, ...kept]);
   return true;

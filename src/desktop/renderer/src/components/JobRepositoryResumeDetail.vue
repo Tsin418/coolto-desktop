@@ -80,7 +80,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
           class="secondary-button icon-label"
           type="button"
           :disabled="!canAutomate"
-          :title="canAutomate ? $t('用此简历启动自动找岗') : $t('需要 active 且质量通过的云端简历')"
+          :title="canAutomate ? $t('用此简历启动自动找岗') : $t('需要已保存、未归档且质量检查通过的简历')"
           @click="$emit('automate')"
         >
           <Search :size="14" aria-hidden="true" />{{ $t('自动找岗') }}
@@ -96,7 +96,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
           class="primary-button icon-label"
           type="button"
           :disabled="!resume.resumeId"
-          :title="resume.resumeId ? $t('记录实际投递') : $t('请先将简历保存到云端')"
+          :title="resume.resumeId ? $t('记录实际投递') : $t('请先将简历保存到简历库')"
           @click="$emit('record')"
         >
           <Send :size="14" aria-hidden="true" />{{ $t('记录投递') }}

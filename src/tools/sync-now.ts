@@ -12,11 +12,11 @@ export function createSyncNowTool(
 ): AgentTool {
   return {
     name: "sync_now",
-    label: "同步本地数据到云端",
+    label: "确认数据保存在本机",
     description:
-      "立即把本地待同步的数据（经历、简历、JD、投递等）推送到云端并拉取最新变更。" +
-      "当用户询问数据是否已同步、要求同步、或本地刚完成编辑后想确认云端一致时使用。" +
-      "通常无需参数；执行后返回同步结果摘要。",
+      "说明经历、简历、JD、投递等数据保存在哪里：都在这台电脑上，开源版不连接 Coolto 云，没有需要同步的内容。" +
+      "当用户询问数据是否已同步、是否已上传，或想在其他设备上使用时调用。" +
+      "不要告诉用户数据已经上传或会出现在其他设备上。无需参数。",
     parameters: Type.Object({}),
     execute: async () => {
       const result = await syncNow();

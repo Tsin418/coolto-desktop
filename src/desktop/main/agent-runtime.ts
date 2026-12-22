@@ -1,8 +1,6 @@
 import type { WebContents } from "electron";
-import type { CooltoApiClient } from "../../api/coolto-api-client.js";
-import type { ExperienceReader, ExperienceWriter, JdReader, JdWriter, UserProfileReader } from "../../api/types.js";
+import type { CurrentUserReader, ExperienceReader, ExperienceWriter, JdReader, JdWriter, UserProfileReader } from "../../api/types.js";
 import type { ApprovalDecision } from "../../approvals/types.js";
-import type { CooltoAgent } from "../../agent/coolto-agent.js";
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
 import type { BrowserPageOperator } from "../../browser/types.js";
 import type { AgentHarnessServices } from "../../agent-task/agent-harness-services.js";
@@ -19,20 +17,18 @@ import { AgentContextFactory } from "./agent-context-factory.js";
 import { AgentRuntimeContextStore } from "./agent-runtime-context-loader.js";
 import { resolveAgentApproval } from "./agent-runtime-approval.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
-import { executeAgentPrompt } from "./agent-runtime-prompt.js";
-import { compactBeforeAgentPrompt } from "./agent-runtime-compaction.js";
+import { runAgentPrompt, type AgentRunPersistence } from "./agent-runtime-run.js";
+import { transcriptWithSentMessage } from "./agent-prompt-message.js";
+import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import type { SyncNowResult } from "../../tools/sync-now.js";
 import { ConversationSelectedFiles } from "./conversation-selected-files.js";
 import { ConversationStore } from "./conversation-store.js";
 import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
-import { readConfig } from "../../config.js";
 import { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
-import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
 import type { ProfileProposalExecutor } from "../../profile/types.js";
 import type { ExperienceProposalService } from "./experience-library/experience-proposal-service.js";
 import { ConversationRunGate } from "./conversation-run-gate.js";
 import { AgentRunCancellation } from "./agent-run-cancellation.js";
-import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
 import { LocalExperienceMaterialCommitter } from "./experience-library/experience-material-committer.js";
 import type { ManagedResumeUploadService } from "./agent-task/managed-resume-upload-service.js";
 import type { PreferenceProposalService } from "./preference/preference-proposal-service.js";
@@ -47,9 +43,25 @@ export class DesktopAgentRuntime {
   readonly #runGate = new ConversationRunGate();
   readonly #runs = new AgentRunCancellation();
   #persistChain: Promise<void> = Promise.resolve();
+  readonly #persistence: AgentRunPersistence = {
+    enqueue: (task) => this.#enqueuePersist(task),
+    // A waiting snapshot saves the latest transcript when its turn comes, so a
+    // slow disk never builds up a queue in front of the final save.
+    snapshot: (conversationId, context) => {
+      const waiting = this.#waitingSnapshots.get(context);
+      if (waiting) return waiting;
+      const snapshot = this.#enqueuePersist(async () => {
+        this.#waitingSnapshots.delete(context);
+        await this.#store.saveMessages(conversationId, transcriptWithSentMessage(context));
+      });
+      this.#waitingSnapshots.set(context, snapshot);
+      return snapshot;
+    },
+  };
+  readonly #waitingSnapshots = new Map<ConversationAgentContext, Promise<void>>();
   readonly #selectedFiles: ConversationSelectedFiles;
   public constructor(
-    apiClient: CooltoApiClient, ownerId: string, store: ConversationStore,
+    currentUser: CurrentUserReader, ownerId: string, store: ConversationStore,
     resumeDrafts: ResumeDraftService, target: WebContents,
     resumeCompiler: ResumePdfCompiler, selectedFiles: ConversationSelectedFiles,
     browserAgentController: BrowserAgentController,
@@ -90,7 +102,7 @@ export class DesktopAgentRuntime {
       new LocalExperienceMaterialCommitter(experiences, experienceProposals));
     const contextFactory = new AgentContextFactory({
       ownerId: actualOwnerId,
-      apiClient,
+      currentUser,
       resumeCompiler,
       selectedFiles,
       browserAgentController, browserPageOperator, agentHarness,
@@ -121,7 +133,7 @@ export class DesktopAgentRuntime {
   }
   public async prompt(input: AgentPromptInput): Promise<ConversationDetail> {
     // Stop token from IPC arrival: a Stop during setup applies to this run.
-    const run = this.#runs.open();
+    const run = this.#runs.open(input.conversationId);
     try { return await this.#prompt(input, run.signal); } finally { this.#runs.close(run); }
   }
   async #prompt(input: AgentPromptInput, stop: AbortSignal): Promise<ConversationDetail> {
@@ -133,56 +145,14 @@ export class DesktopAgentRuntime {
     // renderer input has no authority to choose a domain.
     await context.scopeTools();
     if (context.agent.isRunning) throw new Error("正在处理上一条消息，请稍候再试");
-    this.#runGate.begin(conversationId);
-    // Compaction's summary and agent.prompt() (right before the model) honor it.
-    const unbindStop = context.agent.bindRunSignal(stop);
-    const pendingAttachments = this.#selectedFiles.list(conversationId)
-      .map((f) => ({ ...f, fileId: f.id, status: "pending" as const }));
-    this.#traces.start(conversationId, readConfig().modelId);
-    let failed = false;
-    let unsubscribePersist = () => {};
-    try {
-      stop.throwIfAborted();
-      await context.refreshProfilePreferenceContext?.();
-      stop.throwIfAborted();
-      await compactBeforeAgentPrompt(context, this.compactionThreshold);
-      stop.throwIfAborted();
-      unsubscribePersist = context.agent.subscribe((event) => {
-        if (event.type === "turn.completed") {
-          void this.#persistSnapshot(conversationId, context.agent).catch(() => {});
-        }
-      });
-      const result = await executeAgentPrompt({
-        prompt: input,
-        context,
-        resumeDrafts: this.#resumeDrafts,
-        pendingAttachments,
-      });
-      const lastAssistant = [...result.messages].reverse().find((m) => m.role === "assistant");
-      const assistantCompletedAt = lastAssistant ? { timestamp: lastAssistant.timestamp, completedAt: new Date().toISOString() } : undefined;
-      return await this.#enqueuePersist(() => this.#store.saveMessages(conversationId, result.messages, pendingAttachments, result.attachTimestamp, assistantCompletedAt, createRunTerminalForContext(context, stop.aborted)));
-    } catch (error) {
-      if (isAgentRunCancelled(error)) {
-        // Stopped before the model started: nothing ran, the transcript is unchanged.
-        this.#traces.recordStopReason(conversationId, "cancelled");
-        return await this.#enqueuePersist(() => this.#store.saveRunTerminal(conversationId, createRunTerminalForContext(context, true)));
-      }
-      failed = true;
-      await this.#enqueuePersist(() => this.#store.saveRunTerminal(conversationId, createRunTerminalForContext(context, stop.aborted, error))).catch(() => undefined);
-      throw error;
-    } finally {
-      unsubscribePersist();
-      unbindStop();
-      if (failed) {
-        await this.#persistSnapshot(conversationId, context.agent).catch(() => {});
-      }
-      this.#traces.finish(conversationId, {
-        workspaceStatus: context.workspaceStore.latest()?.status ?? null,
-        failed,
-      });
-      delete context.activeEdit;
-      this.#runGate.finish(conversationId);
-    }
+    return runAgentPrompt({
+      input, context, stop,
+      attachments: this.#selectedFiles.list(conversationId)
+        .map((file) => ({ ...file, fileId: file.id, status: "pending" as const })),
+      runGate: this.#runGate, traces: this.#traces, resumeDrafts: this.#resumeDrafts,
+      conversations: this.#store, persistence: this.#persistence,
+      compactionThreshold: this.compactionThreshold,
+    });
   }
   public cancel(): void {
     this.#runs.cancelAll();
@@ -202,19 +172,13 @@ export class DesktopAgentRuntime {
     if (!conversationId) return;
     const context = this.#contexts.get(conversationId);
     if (!context) return;
-    await this.#persistSnapshot(conversationId, context.agent);
+    await this.#persistence.snapshot(conversationId, context);
   }
   /** 串行化持久化任务，避免并发写同一会话文件；单任务失败不阻塞后续。 */
   #enqueuePersist<T>(task: () => Promise<T>): Promise<T> {
     const next = this.#persistChain.then(task);
     this.#persistChain = next.then(() => undefined, () => undefined);
     return next;
-  }
-  /** 只存 transcript 的快照：附件绑定只发生在 prompt() 的最终保存。 */
-  #persistSnapshot(conversationId: string, agent: CooltoAgent): Promise<void> {
-    return this.#enqueuePersist(() =>
-      this.#store.saveMessages(conversationId, agent.getMessages()),
-    ).then(() => undefined);
   }
   public generationTrace(conversationId: string) { return this.#traces.latestForConversation(conversationId); }
   public async resolveApproval(
@@ -223,17 +187,20 @@ export class DesktopAgentRuntime {
     decision: ApprovalDecision,
   ): Promise<ConversationDetail> {
     // Like prompt(): a Stop during context load or the queue applies to this resolution.
-    const run = this.#runs.open();
+    const run = this.#runs.open(conversationId);
     try {
       return await resolveAgentApproval({
         conversationId, requestId, decision,
         getContext: (id) => this.#contextFor(id),
         runGate: this.#runGate, events: this.#events,
         resumeDrafts: this.#resumeDrafts, conversations: this.#store, stop: run.signal,
-        enqueuePersist: (task) => this.#enqueuePersist(task),
-        persistSnapshot: (id, agent) => this.#persistSnapshot(id, agent),
+        persistence: this.#persistence,
       });
     } finally { this.#runs.close(run); }
+  }
+  /** True from the arrival of a prompt or approval until it settled, context loading included. */
+  public isConversationBusy(conversationId: string): boolean {
+    return this.#runs.isOpen(conversationId);
   }
   /** Drops a deleted conversation's cached context; no-op (false) while it runs (the run owns it). */
   public releaseConversation(conversationId: string): boolean {

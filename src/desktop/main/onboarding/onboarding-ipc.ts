@@ -44,16 +44,21 @@ export function registerOnboardingIpc(
   });
   ipcMain.handle("onboarding:skip", async () => {
     const current = await servicesForCurrentUser();
-    await current.onboardingBrowser.cleanup();
+    await cleanUpDemo(current);
     return current.onboarding.skip();
   });
   ipcMain.handle("onboarding:complete", async (_event, locale: unknown) => {
     const current = await servicesForCurrentUser();
     const status = await current.onboarding.status();
     requireStep(status.step, "complete");
-    await current.onboardingBrowser.cleanup();
+    await cleanUpDemo(current);
     return current.onboarding.complete(readLocale(locale));
   });
+}
+
+/** A sample file another program still holds open must not keep the user in onboarding. */
+async function cleanUpDemo(services: Pick<UserServices, "onboardingBrowser">): Promise<void> {
+  await services.onboardingBrowser.cleanup().catch(() => undefined);
 }
 
 function readLocale(value: unknown): OnboardingLocale {

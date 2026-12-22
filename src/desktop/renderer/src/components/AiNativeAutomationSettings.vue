@@ -2,6 +2,7 @@
 import { Radar } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 import type { DesktopApi, MailConnectionView } from "@desktop/types";
+import { ipcErrorText } from "../app/ipc-error-text";
 import GlobalAiLoopDialog from "../agent-tasks/GlobalAiLoopDialog.vue";
 
 const props = defineProps<{ api: DesktopApi; conversationId: string }>();
@@ -11,7 +12,7 @@ const open = ref<"strategy" | "risk">();
 const error = ref<string>();
 async function load(): Promise<void> {
   try { connections.value = await props.api.mailConnections.list(); }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause); }
+  catch (cause) { error.value = ipcErrorText(cause); }
 }
 onMounted(load);
 async function show(kind: "strategy" | "risk"): Promise<void> {

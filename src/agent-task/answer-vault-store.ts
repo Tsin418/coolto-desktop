@@ -8,6 +8,7 @@ import type {
 import { canonicalHash } from "./canonical-hash.js";
 import type { JsonValue } from "./json-types.js";
 import {
+  matchesPersonalHistoryField,
   normalizeSensitiveText,
   SENSITIVE_IDENTITY_FIELD,
 } from "./sensitive-field-patterns.js";
@@ -105,7 +106,8 @@ function validate(input: AnswerVaultWriteInputV1 & { confirmedAt: string }): voi
     }
   }
   const text = normalizeSensitiveText(`${questionKey}\n${value}`);
-  if (SENSITIVE_IDENTITY_FIELD.test(text) || VAULT_ONLY_FORBIDDEN.test(text)) {
+  if (SENSITIVE_IDENTITY_FIELD.test(text) || matchesPersonalHistoryField(text) ||
+      VAULT_ONLY_FORBIDDEN.test(text)) {
     throw new Error("该字段属于 EEO/身份/法律/密码/OTP 禁存范围");
   }
 }

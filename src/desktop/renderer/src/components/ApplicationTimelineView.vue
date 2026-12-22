@@ -77,6 +77,6 @@ function dateLabel(value: string | null): string {
       </button>
     </div>
     <p v-else class="tracker-empty-view">{{ $t('当前筛选下没有可展示的投递记录。') }}</p>
-    <footer class="timeline-note">{{ $t('投递日期与状态变化来自服务端事实记录；本机待同步状态不会伪造成历史事件。') }}</footer>
+    <footer class="timeline-note">{{ $t('投递日期与状态变化来自保存在这台电脑上的投递记录。') }}</footer>
   </section>
 </template>

@@ -1,10 +1,11 @@
-import type { CooltoAgent } from "../../agent/coolto-agent.js";
 import type { ApprovalDecision } from "../../approvals/types.js";
 import type { ConversationDetail } from "../shared/types.js";
 import { buildBrowserWriteAccessContinuationPrompt, prepareBrowserWriteAccessContinuation } from "./browser-write-access-continuation.js";
 import { announceResumeGenerationStart, buildJdContinuationPrompt, prepareJdContinuation } from "./jd-continuation.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
+import { keepSentMessage, textMessage } from "./agent-prompt-message.js";
 import { runContinuationPrompt } from "./agent-runtime-prompt.js";
+import { persistEveryTurn, saveBeforeRun, type AgentRunPersistence } from "./agent-runtime-run.js";
 import { continueAfterResumeAugmentation } from "./resume-augmentation-resolution.js";
 import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
 import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
@@ -26,15 +27,15 @@ export async function resolveAgentApproval(options: {
   conversations: ConversationStore;
   /** This resolution's Stop token, opened when the IPC call arrived. */
   stop: AbortSignal;
-  enqueuePersist<T>(task: () => Promise<T>): Promise<T>;
-  persistSnapshot(conversationId: string, agent: CooltoAgent): Promise<void>;
+  persistence: AgentRunPersistence;
 }): Promise<ConversationDetail> {
   const context = await options.getContext(options.conversationId);
   await options.runGate.beginAfterCurrent(options.conversationId);
   // A Stop during context load or while queued still applies: never reset it.
   const isCancelRequested = () => options.stop.aborted;
   const unbindStop = context.agent.bindRunSignal(options.stop);
-  const saveTranscript = (cancelled: boolean) => options.enqueuePersist(() =>
+  const unsubscribePersist = persistEveryTurn(options.conversationId, context, options.persistence);
+  const saveTranscript = (cancelled: boolean) => options.persistence.enqueue(() =>
     options.conversations.saveMessages(options.conversationId, context.agent.getMessages(),
       undefined, undefined, undefined, createRunTerminalForContext(context, cancelled)));
   let failed = false;
@@ -51,10 +52,16 @@ export async function resolveAgentApproval(options: {
       context.agent, options.requestId, options.decision,
     );
     if (options.decision.type === "custom") {
-      context.currentUserMessage.timestamp = Date.now();
+      const timestamp = context.currentUserMessage.timestamp = Date.now();
       context.currentUserMessage.text = options.decision.text;
+      if (approval && options.decision.text.trim()) {
+        context.sentMessage = textMessage(options.decision.text, timestamp);
+        await saveBeforeRun(
+          options.conversationId, context, [], options.conversations, options.persistence);
+      }
     }
-    await context.agent.resolveApproval(options.requestId, options.decision);
+    await context.agent.resolveApproval(
+      options.requestId, options.decision, context.sentMessage?.timestamp);
     await continueAfterResumeAugmentation({
       ...(approval?.actionType ? { actionType: approval.actionType } : {}),
       decision: options.decision,
@@ -95,17 +102,20 @@ export async function resolveAgentApproval(options: {
     });
     return await saveTranscript(isCancelRequested());
   } catch (error) {
+    keepSentMessage(context);
     // A model run (custom answer, continuation) refused because Stop fired.
     if (isAgentRunCancelled(error)) return await saveTranscript(true);
     failed = true;
-    await options.enqueuePersist(() => options.conversations.saveRunTerminal(
+    await options.persistence.enqueue(() => options.conversations.saveRunTerminal(
       options.conversationId,
       createRunTerminalForContext(context, isCancelRequested(), error),
     )).catch(() => undefined);
     throw error;
   } finally {
+    unsubscribePersist();
     unbindStop();
-    if (failed) await options.persistSnapshot(options.conversationId, context.agent).catch(() => {});
+    if (failed) await options.persistence.snapshot(options.conversationId, context).catch(() => {});
+    delete context.sentMessage;
     options.runGate.finish(options.conversationId);
   }
 }

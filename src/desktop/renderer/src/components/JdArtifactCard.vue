@@ -14,7 +14,7 @@ defineEmits<{
 }>();
 
 function statusLabel(status: JdArtifactData["status"]): string {
-  if (status === "saved") return translate("已保存，等待同步");
+  if (status === "saved") return translate("已保存");
   if (status === "rejected") return translate("已拒绝");
   return translate("等待确认");
 }

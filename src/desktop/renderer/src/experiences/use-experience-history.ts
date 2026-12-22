@@ -60,7 +60,7 @@ export function useExperienceHistory(
           items.value = [];
           pending.value = page.pendingRevision ?? undefined;
         }
-        error.value = translate("历史记录需要联网查看。当前正文与本机待同步版本仍可使用。");
+        error.value = translate("更早的版本没有保存在这台电脑上，当前正文可正常使用。");
         return;
       }
       items.value = more
@@ -70,7 +70,7 @@ export function useExperienceHistory(
       nextCursor.value = page.nextCursor ?? undefined;
     } catch {
       if (version !== loadVersion) return;
-      error.value = translate("历史记录需要联网查看。当前正文与本机待同步版本仍可使用。");
+      error.value = translate("版本记录读取失败，请重试。当前正文可正常使用。");
     } finally {
       if (version === loadVersion) {
         loading.value = false;

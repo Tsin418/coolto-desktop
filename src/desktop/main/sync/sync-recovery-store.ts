@@ -70,7 +70,7 @@ export class SyncRecoveryStore {
   #resolve(entityType: SyncEntityType, entityId: string, row: IssueRow): void {
     this.#clear(entityType, entityId);
     if (row.last_server_operation === null) {
-      if (row.action !== "create") throw new Error("最新服务端版本尚未拉取");
+      if (row.action !== "create") throw new Error("另一版本的内容不在这台电脑上，无法采用");
       this.database.prepare(`
         DELETE FROM sync_entities WHERE entity_type = ? AND entity_id = ?
       `).run(entityType, entityId);
@@ -130,7 +130,7 @@ export class SyncRecoveryStore {
 
   #required(entityType: SyncEntityType, entityId: string): IssueRow {
     const row = this.#row(entityType, entityId);
-    if (!row) throw new Error("同步问题不存在或已经解决");
+    if (!row) throw new Error("保存问题不存在或已经处理");
     return row;
   }
 

@@ -7,7 +7,7 @@
 ## 第一步：必读文档（按顺序）
 
 ### 全局约定
-- `/Users/apple/cv-agent-app/AGENTS.md` — 工作原则：**不确定必追问**、每阶段完成写回 roadmap、文件 ≤250 行、非用户要求不 commit
+- `~/cv-agent-app/AGENTS.md` — 工作原则：**不确定必追问**、每阶段完成写回 roadmap、文件 ≤250 行、非用户要求不 commit
 
 ### B4 上下文（按顺序读）
 1. `local-docs/browser-autofill-roadmap/README.md` — 路线总览 + 执行原则（读写分离、写权限闸门、不分模式、Agent 永不点提交、事后 Overlay 逐字段审核）

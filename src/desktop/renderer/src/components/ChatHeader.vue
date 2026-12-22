@@ -13,9 +13,10 @@ import {
 import { ref } from "vue";
 
 import type { ResumeDraftDetail } from "@desktop/types";
-import { translate } from "../i18n/locale";
+import { translate, translateFormat } from "../i18n/locale";
 import IconButton from "./IconButton.vue";
 import ResumeLineSpacingControl from "./ResumeLineSpacingControl.vue";
+import { resumeDraftBlockedReason } from "../resume-workspace/resume-draft-status";
 
 const props = defineProps<{
   title: string;
@@ -59,8 +60,13 @@ function factLabel(value: ResumeDraftDetail["quality"]["factIntegrity"]): string
 }
 
 function resumeActionLabel(action: "保存到简历库" | "导出到本地文件"): string {
-  const blocker = props.resumeDraft?.generationReadiness.blockers[0]?.message;
-  return blocker ? `${translate(action)}：${blocker}` : translate(action);
+  const blocked = props.resumeDraft && resumeDraftBlockedReason(props.resumeDraft);
+  if (!blocked) return translate(action);
+  return translateFormat("{action}：{reason}，暂时不能保存或导出。{nextStep}", {
+    action: translate(action),
+    reason: translate(blocked.reason),
+    nextStep: translate(blocked.nextStep),
+  });
 }
 </script>
 

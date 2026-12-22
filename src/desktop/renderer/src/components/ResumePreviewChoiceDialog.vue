@@ -14,16 +14,16 @@ defineEmits<{ close: []; local: []; cloud: [] }>();
       :aria-label="$t('选择简历预览版本')"
     >
       <h2>{{ $t('选择预览版本') }}</h2>
-      <p>{{ $tf('“{title}”的本地与云端内容存在冲突，请明确选择本次要查看的版本。', { title: entry.displayTitle }) }}</p>
+      <p>{{ $tf('“{title}”的本地草稿与已保存的简历内容不同，请选择本次要查看的版本。', { title: entry.displayTitle }) }}</p>
       <div class="dialog-actions">
         <button class="secondary-button" type="button" @click="$emit('close')">
           {{ $t('取消') }}
         </button>
         <button class="secondary-button" type="button" @click="$emit('cloud')">
-          {{ $t('预览云端版本') }}
+          {{ $t('预览已保存版本') }}
         </button>
         <button class="primary-button" type="button" @click="$emit('local')">
-          {{ $t('预览本地版本') }}
+          {{ $t('预览本地草稿') }}
         </button>
       </div>
     </section>

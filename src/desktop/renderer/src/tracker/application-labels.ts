@@ -22,9 +22,9 @@ export function transitionLabel(
 }
 
 export function syncLabel(value: ApplicationRecord["syncStatus"]): string {
-  if (value === "pending") return translate("等待同步");
-  if (value === "conflict") return translate("同步冲突");
-  return translate("已同步");
+  if (value === "conflict") return translate("版本冲突");
+  if (value === "failed") return translate("写入失败");
+  return translate("已保存");
 }
 
 export function deliveryLabel(value: ApplicationRecord["deliveryMethod"]): string {

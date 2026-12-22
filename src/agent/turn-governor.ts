@@ -192,7 +192,7 @@ function isTerminalModelFailure(
   message: ShouldStopAfterTurnContext["message"],
 ): boolean {
   if (message.stopReason !== "error") return false;
-  return /prompt_too_large|context length|maximum context|too large|terminated|insufficient_credits|credit_exhausted|Credit 余额不足|402/iu.test(
+  return /prompt_too_large|context length|maximum context|too large|terminated|insufficient_credits|credit_exhausted|Credit 余额不足|(?<!\d)402(?!\d)/iu.test(
     message.errorMessage ?? "",
   );
 }

@@ -1,8 +1,13 @@
-import type { CalendarAdapter } from "../../../calendar/calendar-adapter.js";
+import {
+  isCalendarEventMissing,
+  type CalendarAdapter,
+  type CalendarEventIdentity,
+} from "../../../calendar/calendar-adapter.js";
 import { calendarEventFingerprint } from "../../../calendar/interview-calendar-event.js";
 import { planInterviewCalendarSync } from "../../../calendar/calendar-sync-plan.js";
 import type {
   CalendarAuthorizationStatus,
+  CalendarEventDraft,
   CalendarLink,
   CalendarLinkRepository,
   CalendarStatusView,
@@ -13,8 +18,17 @@ import type { ApplicationSyncStore } from "../application-library/application-sy
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderSyncStore } from "../tracker/reminder-sync-store.js";
 
+const RESTART_REQUIRED: CalendarSyncResult = {
+  outcome: "blocked", message: "完整日历权限刚刚生效，请重启 Coolto 后再次同步",
+};
+
 export class CalendarSyncService {
   readonly #pending = new Map<string, Promise<CalendarSyncResult>>();
+  /**
+   * Full access was granted while the app runs. The native event store was opened
+   * before that and may not see existing events, so "missing" cannot be trusted yet.
+   */
+  #upgradedAccess = false;
 
   public constructor(
     private readonly adapter: CalendarAdapter,
@@ -31,7 +45,10 @@ export class CalendarSyncService {
   public async requestAccess(
     level: "write_only" | "full_access",
   ): Promise<CalendarStatusView> {
-    return statusView(await this.adapter.requestAccess(level));
+    const before = await this.adapter.authorizationStatus();
+    const after = await this.adapter.requestAccess(level);
+    if (before !== "full_access" && after === "full_access") this.#upgradedAccess = true;
+    return statusView(after);
   }
 
   public syncInterview(applicationId: string, interviewId: string): Promise<CalendarSyncResult> {
@@ -82,29 +99,49 @@ export class CalendarSyncService {
       case "request_full_access":
         return { outcome: "permission_required", requiredAccess: "full_access",
           message: "改期或取消已有事件需要完整 Calendar 权限" };
-      case "create": {
-        const identity = await this.adapter.createEvent(plan.draft);
-        const now = new Date().toISOString();
-        await this.links.upsert({
-          applicationId, interviewId, ...identity,
-          eventFingerprint: calendarEventFingerprint(plan.draft),
-          createdAt: now, updatedAt: now,
-        });
+      case "create":
+        await this.#create(plan.draft, applicationId, interviewId);
         return { outcome: "created", message: "面试已添加到系统日历" };
-      }
       case "update": {
-        const identity = await this.adapter.updateEvent(
-          plan.link.eventIdentifier, plan.draft,
-        );
+        let identity: CalendarEventIdentity;
+        try {
+          identity = await this.adapter.updateEvent(plan.link.eventIdentifier, plan.draft);
+        } catch (error) {
+          if (!isCalendarEventMissing(error)) throw error;
+          if (this.#upgradedAccess) return RESTART_REQUIRED;
+          // The link names an event that no longer exists; keeping it would make
+          // every later sync of this interview fail, so start over with a new one.
+          await this.#create(plan.draft, applicationId, interviewId);
+          return { outcome: "created", message: "系统日历中的原事件已不存在，已重新添加面试" };
+        }
         await this.links.upsert(updatedLink(plan.link, identity,
           calendarEventFingerprint(plan.draft)));
         return { outcome: "updated", message: "系统日历中的面试已更新" };
       }
       case "cancel":
-        await this.adapter.cancelEvent(plan.link.eventIdentifier);
+        try {
+          await this.adapter.cancelEvent(plan.link.eventIdentifier);
+        } catch (error) {
+          if (!isCalendarEventMissing(error)) throw error;
+          if (this.#upgradedAccess) return RESTART_REQUIRED;
+        }
         await this.links.remove(interviewId);
         return { outcome: "canceled", message: "系统日历中的面试已取消" };
     }
+  }
+
+  async #create(
+    draft: CalendarEventDraft,
+    applicationId: string,
+    interviewId: string,
+  ): Promise<void> {
+    const identity = await this.adapter.createEvent(draft);
+    const now = new Date().toISOString();
+    await this.links.upsert({
+      applicationId, interviewId, ...identity,
+      eventFingerprint: calendarEventFingerprint(draft),
+      createdAt: now, updatedAt: now,
+    });
   }
 }
 

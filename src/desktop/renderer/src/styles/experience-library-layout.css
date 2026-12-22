@@ -10,7 +10,9 @@
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  gap: 14px;
+  /* The tools move to a second row rather than under the window controls. */
+  flex-wrap: wrap;
+  gap: 10px 14px;
 }
 
 .platform-darwin .experience-header {
@@ -30,11 +32,17 @@
   display: none;
 }
 
+/* The only way back to a collapsed sidebar from here. */
+.sidebar-hidden .experience-sidebar-toggle {
+  display: inline-flex;
+}
+
 .experience-header-tools {
   min-width: 0;
-  margin-left: auto;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -46,7 +54,9 @@
 }
 
 .experience-search {
-  width: min(290px, 30vw);
+  min-width: 120px;
+  max-width: min(290px, 30vw);
+  flex: 1 1 auto;
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;

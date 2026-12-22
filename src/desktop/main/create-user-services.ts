@@ -11,9 +11,9 @@ import type { ResumePdfCompiler } from "../../resume/export/types.js";
 import { DesktopAgentRuntime } from "./agent-runtime.js";
 import { ApplicationSyncStore } from "./application-library/application-sync-store.js";
 import { ApplicationProposalService } from "./application-library/application-proposal-service.js";
+import { localCurrentUserReader } from "../../local-desktop.js";
 import { DesktopAuthService } from "./auth-service.js";
 import {
-  readCompactionThreshold,
   runSyncNow,
 } from "./user-services-helpers.js";
 import { ConversationStore } from "./conversation-store.js";
@@ -59,6 +59,7 @@ import type { UserServices } from "./user-services-contract.js";
 import { setBrowserSessionScope } from "./browser/browser-session.js";
 import { createCalendarService } from "./calendar/create-calendar-service.js";
 import { openMaterialUserHost } from "./material/open-material-user-host.js";
+import { refreshMatchReports } from "./match-emitter.js";
 
 export interface UserServicesFactoryInput {
   auth: DesktopAuthService;
@@ -96,7 +97,11 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const draftRepository = createElectronResumeDraftRepository(apiBaseUrl, user.id);
     const draftLinker = new ResumeDraftCloudLinker(draftRepository);
     const syncStore = input.auth.requireSyncStore();
-    const triggerSync = () => input.auth.triggerSync();
+    // Runs after every local write: match reports made from the old data expire.
+    const triggerSync = () => {
+      input.auth.triggerSync();
+      void refreshMatchReports(input.window.webContents, conversations).catch(() => undefined);
+    };
     const waitForInitialSync = () => input.auth.waitForInitialSync();
     const resumes = new ResumeSyncStore(
       syncStore,
@@ -143,6 +148,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       experienceProposals,
     });
     const jds = new JdSyncStore(syncStore, triggerSync, waitForInitialSync);
+    conversations.matchReports.connect({ jds, experiences });
     const applications = new ApplicationSyncStore(
       syncStore,
       triggerSync,
@@ -173,7 +179,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     );
     const agentTaskProposals = new AgentTaskProposalService(agentHarness);
     const agent = new DesktopAgentRuntime(
-      input.auth.apiClient, user.id, conversations, resumeDrafts, input.window.webContents,
+      localCurrentUserReader(user), user.id, conversations, resumeDrafts, input.window.webContents,
       input.resumeCompiler, selectedFiles, input.browserAgentController,
       input.browserPageOperator, agentHarness, agentTaskProposals,
       resumes, applications, applicationProposals, deliveryResumeFiles,
@@ -182,7 +188,8 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       profileProposals, preferences, preferenceProposals, agentHarness.preferenceSuggestions,
       experienceProposals,
       material.host,
-      () => readCompactionThreshold(input.auth.apiClient),
+      // Only the hosted edition had a server-side prompt limit; the model's own window counts here.
+      async () => undefined,
       () => runSyncNow(input.auth),
       () => input.auth.privacy.requireCloudBusinessAccess(),
     );

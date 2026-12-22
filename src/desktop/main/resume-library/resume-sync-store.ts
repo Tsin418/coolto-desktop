@@ -97,7 +97,7 @@ export class ResumeSyncStore implements ResumePublicationGateway {
       payload.expectedContentHash &&
       payload.expectedContentHash !== current.contentHash
     ) {
-      throw new Error("云端简历内容已变化，请重新确认后再覆盖");
+      throw new Error("已保存的简历内容已变化，请重新确认后再覆盖");
     }
     this.enqueue(current.id, "update", current.entityVersion, full);
     await this.linkDraft(payload.candidateId, full);

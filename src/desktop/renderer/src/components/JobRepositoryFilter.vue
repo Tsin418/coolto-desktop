@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
           <option value="with_resumes">{{ $t('有简历') }}</option>
           <option value="without_resumes">{{ $t('无简历') }}</option>
           <option value="applied">{{ $t('已有投递') }}</option>
-          <option value="conflict">{{ $t('同步冲突') }}</option>
+          <option value="conflict">{{ $t('版本冲突') }}</option>
         </select>
       </label>
       <label v-else>
@@ -87,7 +87,7 @@ onBeforeUnmount(() => {
           <option value="generic">{{ $t('通用') }}</option>
           <option value="user_original">{{ $t('原始简历') }}</option>
           <option value="archived">{{ $t('归档') }}</option>
-          <option value="conflict">{{ $t('同步冲突') }}</option>
+          <option value="conflict">{{ $t('版本冲突') }}</option>
         </select>
       </label>
       <button

@@ -6,6 +6,14 @@
   "type": "module",
   "main": "out/main/index.cjs",
   "description": "Open-source local Coolto desktop agent with a bring-your-own OpenAI-compatible LLM",
+  "homepage": "https://github.com/JsChen766/coolto-desktop#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JsChen766/coolto-desktop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/JsChen766/coolto-desktop/issues"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -24,7 +32,7 @@
     "verify:release:win": "node scripts/verify-release-hardening.mjs dist-electron/win-unpacked",
     "verify:installer:win": "node scripts/verify-windows-installer.mjs",
     "verify:release:mac": "node scripts/verify-release-hardening.mjs dist-electron/mac-universal/Coolto.app",
-    "desktop:typecheck": "tsc -p tsconfig.preload.json --noEmit && vue-tsc -p tsconfig.web.json --noEmit",
+    "desktop:typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.preload.json --noEmit && vue-tsc -p tsconfig.web.json --noEmit",
     "qa:resume-renderer": "npm run desktop:build && node scripts/run-resume-renderer-qa.mjs",
     "qa:browser-agent": "npm run desktop:build && esbuild src/cli/browser-agent-qa-entry.ts --bundle --platform=node --format=cjs --external:electron --outfile=out/cli/browser-agent-qa-entry.cjs && node scripts/run-browser-agent-qa.mjs",
     "qa:browser-shell": "node scripts/run-browser-shell-ui-qa.mjs",
@@ -42,6 +50,7 @@
     "desktop:driver": "node scripts/coolto-desktop-driver.mjs",
     "pdf:export": "npm run desktop:build && esbuild src/cli/pdf-export-entry.ts --bundle --platform=node --format=cjs --external:electron --outfile=out/cli/pdf-export-entry.cjs && electron out/cli/pdf-export-entry.cjs",
     "cli:electron": "npm run desktop:build && esbuild src/cli/electron-main.ts --bundle --platform=node --format=cjs --external:electron --external:@napi-rs/keyring --external:pdfjs-dist --outfile=out/cli/electron-main.cjs && electron out/cli/electron-main.cjs",
+    "export:decrypt": "node --import tsx src/cli/decrypt-export.ts",
     "eval:resume-agent": "node --import tsx scripts/run-resume-agent-eval.ts",
     "eval:inbox-association": "node --import tsx scripts/run-inbox-association-eval.ts",
     "eval:tail-repair": "npm run desktop:build && esbuild src/cli/tail-repair-eval-entry.ts --bundle --platform=node --format=cjs --define:import.meta.url=__filename --external:electron --external:@napi-rs/keyring --external:pdfjs-dist --outfile=out/cli/tail-repair-eval-entry.cjs && electron out/cli/tail-repair-eval-entry.cjs",
@@ -65,16 +74,16 @@
     "@napi-rs/canvas": "^1.0.6",
     "@napi-rs/keyring": "^1.3.0",
     "@vueuse/core": "^14.4.0",
-    "dompurify": "3.4.13",
-    "electron-updater": "^6.8.9",
-    "mammoth": "^1.12.0",
-    "markdown-it": "^14.3.0",
+    "dompurify": "3.5.2",
+    "electron-updater": "^6.8.12",
+    "mammoth": "^1.13.1",
+    "markdown-it": "^14.3.4",
     "marked": "^18.0.7",
     "motion-v": "^2.4.2",
     "pdfjs-dist": "6.2.108",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0",
-    "vue": "^3.5.40"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
@@ -83,11 +92,16 @@
     "@types/markdown-it": "^14.1.2",
     "@types/node": "24.10.1",
     "@vitejs/plugin-vue": "^6.0.8",
-    "electron": "^43.2.0",
+    "electron": "^43.10.1",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "vue-tsc": "^3.3.8"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   }
 }

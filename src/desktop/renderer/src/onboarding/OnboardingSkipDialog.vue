@@ -18,7 +18,7 @@ function close(): void {
     >
       <h2 id="onboarding-skip-title">{{ $t('跳过整个新手引导？') }}</h2>
       <p id="onboarding-skip-description">
-        {{ $t('所有示例数据、临时简历和示例浏览器页面都会清理。你的正式账号数据不会受到影响，之后将直接进入 Coolto 首页。') }}
+        {{ $t('所有示例数据、临时简历和示例浏览器页面都会清理。你的正式数据不会受到影响，之后将直接进入 Coolto 首页。') }}
       </p>
       <p v-if="error" role="alert">{{ error }}</p>
       <div class="dialog-actions">

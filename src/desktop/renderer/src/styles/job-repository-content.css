@@ -202,6 +202,14 @@
   content: "收起";
 }
 
+:lang(en) .repository-collapsible > summary::after {
+  content: "Expand";
+}
+
+:lang(en) .repository-collapsible[open] > summary::after {
+  content: "Collapse";
+}
+
 .repository-collapsible-body {
   padding-top: 8px;
 }

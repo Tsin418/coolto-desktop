@@ -5,7 +5,7 @@ import { nextTick, ref } from "vue";
 import type { DesktopApi } from "@desktop/types";
 import type { PrivacyPolicyView } from "../../../../privacy/types.js";
 import { BUNDLED_PRIVACY_POLICY, PRIVACY_POLICY_CONTENT } from "../../../../privacy/policy.js";
-import { translate } from "../i18n/locale";
+import { ipcErrorText } from "../app/ipc-error-text";
 import DataExportDialog from "./DataExportDialog.vue";
 
 const props = defineProps<{ api: DesktopApi }>();
@@ -51,7 +51,7 @@ async function openPolicy(): Promise<void> {
       ?.querySelector<HTMLElement>("[data-privacy-policy-initial-focus]")
       ?.focus();
   } catch (error: unknown) {
-    policyError.value = translate(error instanceof Error ? error.message : "无法读取隐私政策");
+    policyError.value = ipcErrorText(error, "无法读取隐私政策");
   } finally {
     policyLoading.value = false;
   }
@@ -71,7 +71,7 @@ async function clearDevice(): Promise<void> {
     confirmingClear.value = false;
     if (result.status === "cleared") window.setTimeout(() => window.location.reload(), 900);
   } catch (error: unknown) {
-    clearError.value = translate(error instanceof Error ? error.message : "清除本机数据失败");
+    clearError.value = ipcErrorText(error, "清除本机数据失败");
     clearResult.value = "partial_failure";
     confirmingClear.value = false;
   } finally {
@@ -147,10 +147,10 @@ function policyKeydown(event: KeyboardEvent): void {
     />
     <p v-if="policyError" class="form-error" role="alert">{{ policyError }}</p>
     <p v-if="!confirmingClear" class="settings-section-desc">
-      {{ $t('清除本机数据会删除本机对话、草稿、任务、连接、浏览器状态和同步数据库；开源 Desktop 无云端资产。系统 Downloads 中的文件不受影响。') }}
+      {{ $t('清除本机数据会删除这台电脑上的经历、JD、简历、投递、材料、对话、草稿、任务、连接和浏览器状态，以及已保存的 API Key。系统 Downloads 中的文件不受影响。') }}
     </p>
     <p v-else class="settings-clear-warning" role="alert">
-      {{ $t('确认清除本机数据？本机业务数据与本地登录/凭据状态将被删除；开源 Desktop 无云端资产可删。') }}
+      {{ $t('确认清除本机数据？这台电脑上的求职数据、对话、连接和已保存的 API Key 都会被删除，且无法撤销。') }}
     </p>
     <div class="settings-section-actions">
       <button v-if="confirmingClear" class="secondary-button" type="button" :disabled="clearing" @click="confirmingClear = false">{{ $t('取消') }}</button>
@@ -160,7 +160,7 @@ function policyKeydown(event: KeyboardEvent): void {
       </button>
     </div>
     <p v-if="clearResult === 'cleared'" class="settings-clear-success" role="status">{{ $t('本地数据已清除，正在重新加载…') }}</p>
-    <p v-if="clearResult === 'partial_failure'" class="form-error" role="alert">{{ $t('本机部分数据未能清除，请重试。开源 Desktop 无云端副本可回灌。') }}</p>
+    <p v-if="clearResult === 'partial_failure'" class="form-error" role="alert">{{ $t('本机部分数据未能清除，请重试。') }}</p>
     <p v-if="clearResult === 'blocked'" class="form-error" role="alert">{{ $t('Agent 或浏览器操作正在运行，请完成或停止后再清除。') }}</p>
     <p v-if="clearError" class="form-error" role="alert">{{ clearError }}</p>
     <div v-if="policyOpen" class="dialog-backdrop privacy-data-backdrop" @mousedown.self="closePolicy">
@@ -177,7 +177,7 @@ function policyKeydown(event: KeyboardEvent): void {
           <div>
             <h2 id="privacy-policy-title">{{ $t('当前隐私政策') }}</h2>
             <p id="privacy-policy-description">
-              {{ policyServerAvailable ? $t('服务端返回的政策信息') : $t('服务端隐私政策当前不可用') }}
+              {{ policyServerAvailable ? $t('随 App 提供的政策信息') : $t('隐私政策当前不可用') }}
             </p>
           </div>
           <button
@@ -192,15 +192,15 @@ function policyKeydown(event: KeyboardEvent): void {
         </header>
         <dl class="privacy-policy-metadata">
           <div>
-            <dt>{{ $t('服务端政策版本') }}</dt>
+            <dt>{{ $t('政策版本') }}</dt>
             <dd>{{ serverPolicyVersion || $t('未知') }}</dd>
           </div>
           <div>
-            <dt>{{ $t('服务端内容哈希') }}</dt>
+            <dt>{{ $t('内容哈希') }}</dt>
             <dd class="privacy-policy-hash">{{ serverContentHash || $t('未知') }}</dd>
           </div>
           <div>
-            <dt>{{ $t('服务端变更类型') }}</dt>
+            <dt>{{ $t('变更类型') }}</dt>
             <dd>
               <span v-if="serverChangeClass === 'major'">{{ $t('重大变更') }}</span>
               <span v-else-if="serverChangeClass === 'minor'">{{ $t('一般变更') }}</span>
@@ -209,18 +209,18 @@ function policyKeydown(event: KeyboardEvent): void {
             </dd>
           </div>
           <div>
-            <dt>{{ $t('服务端生效时间') }}</dt>
+            <dt>{{ $t('生效时间') }}</dt>
             <dd>{{ serverEffectiveAt || $t('时间未知') }}</dd>
           </div>
         </dl>
         <p v-if="!policyServerAvailable" class="privacy-data-warning" role="alert">
-          {{ $t('当前无法读取服务端隐私政策，未展示未核验正文。') }}
+          {{ $t('当前无法读取隐私政策，未展示未核验正文。') }}
         </p>
         <p v-else-if="policyAvailable" class="privacy-data-status" role="status">
-          {{ $t('本地正文与服务端内容一致。') }}
+          {{ $t('正文与政策记录一致。') }}
         </p>
         <p v-else class="privacy-data-warning" role="alert">
-          {{ $t('服务端政策与本地正文不一致，当前不会展示未核验正文。') }}
+          {{ $t('政策记录与本地正文不一致，当前不会展示未核验正文。') }}
         </p>
         <p v-if="policyAvailable" class="privacy-policy-content">
           <span v-for="line in PRIVACY_POLICY_CONTENT" :key="line">{{ $t(line) }}</span>

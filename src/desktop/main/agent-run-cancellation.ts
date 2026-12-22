@@ -7,13 +7,17 @@ import { AgentRunCancelledError } from "../../agent/agent-run-signal.js";
  * starts. Quiesce waits until every opened run has settled.
  */
 export class AgentRunCancellation {
-  readonly #open = new Set<AbortController>();
+  readonly #open = new Map<AbortController, string>();
   readonly #idleWaiters: Array<() => void> = [];
 
-  public open(): AbortController {
+  public open(conversationId: string): AbortController {
     const run = new AbortController();
-    this.#open.add(run);
+    this.#open.set(run, conversationId);
     return run;
+  }
+
+  public isOpen(conversationId: string): boolean {
+    return [...this.#open.values()].includes(conversationId);
   }
 
   public close(run: AbortController): void {
@@ -23,7 +27,7 @@ export class AgentRunCancellation {
   }
 
   public cancelAll(): void {
-    for (const run of this.#open) run.abort(new AgentRunCancelledError());
+    for (const run of this.#open.keys()) run.abort(new AgentRunCancelledError());
   }
 
   public waitForIdle(): Promise<void> {

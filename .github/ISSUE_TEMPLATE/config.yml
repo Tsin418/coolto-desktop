@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安全漏洞 / Security vulnerability
+    url: https://github.com/JsChen766/coolto-desktop/security
+    about: 请在 Security 页面私密报告，不要发公开 Issue。Report privately on the Security page, not in a public issue.

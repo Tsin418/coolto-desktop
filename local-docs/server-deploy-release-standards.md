@@ -8,7 +8,7 @@
 
 ## 1. 总体架构
 
-单台生产服务器（`43.132.228.181`，Ubuntu + Docker + Caddy，域名 `*.coolto.com.cn`）。
+单台生产服务器（`<release-server>`，Ubuntu + Docker + Caddy，域名 `*.coolto.com.cn`）。
 三个 Compose 项目（`cv-agent-app-be`、`cv-agent-admin`、`cv-agent-api-service`）共享 Caddy
 与 Docker 网络，共五个公网入口：
 
@@ -146,7 +146,7 @@ approvals 数 0（只要求 MR 形式），`enforce_admins=true`，禁止 force 
 | `~/.local/state/cv-agent-app-be/` | be 部署状态：`current-sha` / `previous-sha` |
 
 服务器访问：CI 使用仓库 Secrets 里的部署密钥（`RELEASE_SERVER_SSH_KEY` /
-`DEPLOY_SSH_PRIVATE_KEY`）；人工运维走工作区 `scripts/ssh-run.py`（密码登录，带
+`DEPLOY_SSH_PRIVATE_KEY`）；人工运维走工作区 `scripts/ssh-run.py`（带
 `--upload`/`--download`）。**凭证不入任何仓库**。
 
 ## 8. 发布后验证清单

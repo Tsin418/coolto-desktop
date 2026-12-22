@@ -8,6 +8,7 @@ import {
   AttachmentEventTracker,
   type AttachmentView,
 } from "./attachment-event-tracker";
+import { ipcErrorText } from "../app/ipc-error-text";
 import { desktopApi } from "../lib/desktop-api";
 
 export type { AttachmentView } from "./attachment-event-tracker";
@@ -45,7 +46,7 @@ export function useConversationAttachment(
         attachment.value = tracker.sync(id, selected);
       }
     } catch (cause: unknown) {
-      if (conversationId() === id) error.value = errorMessage(cause);
+      if (conversationId() === id) error.value = ipcErrorText(cause);
     }
   }
 
@@ -60,7 +61,7 @@ export function useConversationAttachment(
         attachment.value = tracker.sync(id, selected);
       }
     } catch (cause: unknown) {
-      error.value = errorMessage(cause);
+      error.value = ipcErrorText(cause);
     } finally {
       selecting.value = false;
     }
@@ -77,7 +78,7 @@ export function useConversationAttachment(
         attachment.value = tracker.sync(id, selected);
       }
     } catch (cause: unknown) {
-      error.value = errorMessage(cause);
+      error.value = ipcErrorText(cause);
     } finally {
       selecting.value = false;
     }
@@ -96,7 +97,7 @@ export function useConversationAttachment(
       tracker.remove(id);
       attachment.value = undefined;
     } catch (cause: unknown) {
-      error.value = errorMessage(cause);
+      error.value = ipcErrorText(cause);
     }
   }
 
@@ -119,10 +120,4 @@ export function useConversationAttachment(
     selectFile,
     liveVersion,
   };
-}
-
-function errorMessage(value: unknown): string {
-  return (value instanceof Error ? value.message : String(value))
-    .replace(/^Error invoking remote method '[^']+':\s*/u, "")
-    .replace(/^Error:\s*/u, "");
 }

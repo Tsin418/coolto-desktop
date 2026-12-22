@@ -10,7 +10,8 @@ import type {
   ApplicationWriteProposal,
 } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
-import { translate } from "../i18n/locale";
+import { mergeApplicationUpdate } from "./application-edit";
+import { ipcErrorText } from "../app/ipc-error-text";
 
 export function useApplicationTracker() {
   const applications = ref<ApplicationRecord[]>([]);
@@ -36,7 +37,7 @@ export function useApplicationTracker() {
         );
       }
     } catch (cause: unknown) {
-      error.value = translate(messageOf(cause, "加载投递追踪失败"));
+      error.value = ipcErrorText(cause, "加载投递追踪失败");
     } finally {
       loading.value = false;
     }
@@ -69,6 +70,24 @@ export function useApplicationTracker() {
       if (!isApplicationRecord(result)) throw new Error("确认内容不是投递记录");
       return result;
     });
+  }
+
+  /**
+   * The user's edits of `base` on top of the stored record, which mail processing may
+   * have changed since. When both changed one field, the newer record is shown under
+   * the user's edits and the save stops, so a second save is an informed one.
+   */
+  async function reconcile(
+    base: ApplicationRecord,
+    changes: ApplicationUpdateInput,
+  ): Promise<ApplicationUpdateInput> {
+    return run(async () => {
+      const live = await desktopApi.applications.get(base.id);
+      const merged = mergeApplicationUpdate(base, changes, live);
+      if (merged) return merged;
+      adopt(live);
+      throw new Error("投递记录已变化，请重新检查后再确认");
+    }, "保存投递记录失败");
   }
 
   async function update(id: string, changes: ApplicationUpdateInput): Promise<void> {
@@ -109,17 +128,21 @@ export function useApplicationTracker() {
     error.value = undefined;
     try {
       const updated = await action();
-      const index = applications.value.findIndex((item) => item.id === updated.id);
-      if (index >= 0) applications.value[index] = updated;
-      else applications.value.unshift(updated);
-      if (selected.value?.id === updated.id) selected.value = updated;
+      adopt(updated);
       return updated;
     } catch (cause: unknown) {
-      error.value = translate(messageOf(cause, "保存投递记录失败"));
+      error.value = ipcErrorText(cause, "保存投递记录失败");
       throw cause;
     } finally {
       busy.value = false;
     }
+  }
+
+  function adopt(updated: ApplicationRecord): void {
+    const index = applications.value.findIndex((item) => item.id === updated.id);
+    if (index >= 0) applications.value[index] = updated;
+    else applications.value.unshift(updated);
+    if (selected.value?.id === updated.id) selected.value = updated;
   }
 
   async function run<T>(action: () => Promise<T>, fallback: string): Promise<T> {
@@ -128,7 +151,7 @@ export function useApplicationTracker() {
     try {
       return await action();
     } catch (cause: unknown) {
-      error.value = translate(messageOf(cause, fallback));
+      error.value = ipcErrorText(cause, fallback);
       throw cause;
     } finally {
       busy.value = false;
@@ -147,6 +170,7 @@ export function useApplicationTracker() {
     prepareCreate,
     prepareUpdate,
     executeProposal,
+    reconcile,
     update,
     transition,
     remove,
@@ -170,10 +194,6 @@ async function listAllApplications(): Promise<ApplicationRecord[]> {
     if (cursor) seen.add(cursor);
   } while (cursor);
   return [...byId.values()];
-}
-
-function messageOf(cause: unknown, fallback: string): string {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
 }
 function isApplicationRecord(
   value: ApplicationRecord | ApplicationTombstone,

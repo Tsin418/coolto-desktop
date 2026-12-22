@@ -15,6 +15,8 @@ import { useApplicationTracker } from "./use-application-tracker";
 
 export function useApplicationTrackerPage(
   context: () => TrackerNavigationContext | undefined,
+  /** Interviews, reminders and status events change with a delete or a status change. */
+  reloadChildren: () => Promise<void> = async () => undefined,
 ) {
   const tracker = useApplicationTracker();
   const query = ref("");
@@ -46,12 +48,16 @@ export function useApplicationTrackerPage(
   });
 
   onMounted(async () => { await tracker.load(); focusApplication(context()?.applicationId); });
-  watch(() => context()?.applicationId, focusApplication);
+  // Watches the request, not the id: the same application can be asked for twice.
+  watch(context, (request) => focusApplication(request?.applicationId));
 
   function focusApplication(applicationId?: string): void {
     if (!applicationId) return;
-    tracker.selected.value = tracker.applications.value.find((item) => item.id === applicationId);
-    if (tracker.selected.value) activeView.value = "calendar";
+    const target = tracker.applications.value.find((item) => item.id === applicationId);
+    // A link to a deleted application must not close what is open.
+    if (!target) return;
+    tracker.selected.value = target;
+    activeView.value = "calendar";
   }
 
   function applicationsFor(statuses: readonly ApplicationStatus[]): ApplicationRecord[] {
@@ -69,6 +75,7 @@ export function useApplicationTrackerPage(
       await tracker.transition(transitionApplication.value, transitionTarget.value, reason);
       transitionApplication.value = undefined;
       transitionTarget.value = undefined;
+      await reloadChildren();
     } catch { /* error is exposed by tracker */ }
   }
 
@@ -76,10 +83,11 @@ export function useApplicationTrackerPage(
     const current = tracker.selected.value;
     if (!current) return;
     try {
+      const merged = await tracker.reconcile(current, changes);
       if (current.jdId !== changes.jdId || current.resumeId !== changes.resumeId) {
-        correctionProposal.value = await tracker.prepareUpdate(current.id, changes);
+        correctionProposal.value = await tracker.prepareUpdate(current.id, merged);
       } else {
-        await tracker.update(current.id, changes);
+        await tracker.update(current.id, merged);
       }
     } catch { /* keep editor open */ }
   }
@@ -112,6 +120,7 @@ export function useApplicationTrackerPage(
     try {
       await tracker.remove(deleteTarget.value);
       deleteTarget.value = undefined;
+      await reloadChildren();
     } catch { /* keep confirmation open */ }
   }
 

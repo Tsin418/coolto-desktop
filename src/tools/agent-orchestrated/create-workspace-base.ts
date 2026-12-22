@@ -23,7 +23,7 @@ export async function resolveWorkspaceBase(input: {
     throw new Error("baseResumeId 与 baseDraftArtifactId 只能提供一个");
   }
   if (input.baseResumeId) {
-    if (!input.resumeReader) throw new Error("当前运行时不支持云端 Resume 基底");
+    if (!input.resumeReader) throw new Error("当前运行时不支持以已保存的简历为基底");
     return {
       kind: "cloud",
       sourceId: input.baseResumeId,

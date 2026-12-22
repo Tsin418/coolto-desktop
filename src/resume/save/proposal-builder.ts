@@ -90,7 +90,7 @@ function resolveCloudTarget(input: BuildResumeSaveProposalInput) {
   const resumeId = input.resumeId?.trim();
   const expectedContentHash = input.expectedContentHash?.trim();
   if (!resumeId || !expectedContentHash) {
-    throw new Error("覆盖云端简历时必须指定 resumeId 和当前 contentHash");
+    throw new Error("覆盖已保存的简历时必须指定 resumeId 和当前 contentHash");
   }
   return { resumeId, expectedContentHash };
 }

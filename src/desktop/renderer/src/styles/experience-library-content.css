@@ -134,10 +134,6 @@
   color: var(--danger);
 }
 
-.experience-sync-label.pending {
-  color: var(--stage-applied);
-}
-
 .experience-match-context {
   color: var(--muted);
   font-size: 10px;

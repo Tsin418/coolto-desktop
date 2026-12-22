@@ -26,11 +26,7 @@ import {
   hoverAgentElement,
   performAgentKeypress,
 } from "./browser-agent-interactions.js";
-import { isSubmissionTarget } from "./browser-click-guards.js";
-import {
-  performPageClick,
-  readClickTargetHint,
-} from "./browser-content-writer.js";
+import { submitPageElement } from "./browser-submit-element.js";
 
 export interface BrowserAgentControllerDeps {
   tabs: () => BrowserTabManager | undefined;
@@ -213,14 +209,11 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
     );
   }
 
-  public async submitElement(fillId: string): Promise<void> {
-    this.deps.requireControlAccess();
-    const contents = this.deps.activeContext().webContents;
-    const hint = await readClickTargetHint(contents, fillId);
-    if (!hint || !isSubmissionTarget(hint)) {
-      throw new Error("browser_submit 只接受明确的 submit/send 控件");
-    }
-    await performPageClick(contents, fillId);
+  public submitElement(fillId: string): Promise<void> {
+    return submitPageElement(() => {
+      this.deps.requireControlAccess();
+      return this.deps.activeContext().webContents;
+    }, fillId);
   }
 
   public dispose(): void {

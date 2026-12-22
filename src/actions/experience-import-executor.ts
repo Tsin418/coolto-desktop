@@ -81,7 +81,7 @@ async function executeImport(
     },
   );
   return {
-    summary: `个人资料已${selection.profile ? "加入本地同步队列；" : "未变更；"}已保存 ${saved.length} 条经历到本地，等待同步`,
+    summary: `个人资料${selection.profile ? "已保存" : "未变更"}；已保存 ${saved.length} 条经历到本机`,
     details,
     ...(failed.length ? { nextApproval: {
       draft: createExperienceImportApprovalDraft(proposalStore.get(proposal.id)),

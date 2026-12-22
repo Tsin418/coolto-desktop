@@ -24,7 +24,7 @@ export function createJdTools(jdReader: JdReader): AgentTool[] {
     name: "search_jds",
     label: "列出岗位描述",
     description:
-      "分页列出当前登录用户保存的 JD。结果只包含选择所需的摘要；需要完整岗位正文和 requirement IDs 时再调用 get_jd。",
+      "分页列出本机保存的 JD。结果只包含选择所需的摘要；需要完整岗位正文和 requirement IDs 时再调用 get_jd。",
     parameters: searchParameters,
     execute: async (_toolCallId, params, signal) => {
       const result = await jdReader.listJds(params, signal);

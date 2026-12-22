@@ -1,5 +1,8 @@
+import { app } from "electron";
 import electronUpdater from "electron-updater";
 import type { UpdateInfo as UpdaterUpdateInfo } from "electron-updater";
+
+import { onceQuitCancelled } from "../window-close-quit-signal.js";
 
 const { autoUpdater } = electronUpdater;
 
@@ -34,8 +37,23 @@ export const electronUpdaterDriver: UpdateDriver = {
   checkForUpdates() {
     return autoUpdater.checkForUpdates();
   },
-  quitAndInstall() {
-    autoUpdater.quitAndInstall();
+  // electron-updater starts the installer and quits afterwards, but the installer
+  // force-closes a running app within seconds: that would cut off an unsaved-draft
+  // prompt and ignore its cancel button. Start it when every window has closed.
+  quitAndInstall(onCancelled) {
+    const install = (event: { preventDefault(): void }): void => {
+      stopListening();
+      event.preventDefault();
+      autoUpdater.quitAndInstall();
+      // Also when the installer could not start: no window is left to stay open for.
+      setImmediate(() => app.quit());
+    };
+    const stopListening = onceQuitCancelled(() => {
+      app.removeListener("will-quit", install);
+      onCancelled();
+    });
+    app.once("will-quit", install);
+    app.quit();
   },
   on(event, listener) {
     switch (event) {
@@ -86,13 +104,31 @@ export const electronUpdaterDriver: UpdateDriver = {
   },
 };
 
+/**
+ * Feeds list file names; only electron-updater's provider knows the feed's address
+ * when it comes from app-update.yml. It is set before "update-available" is emitted.
+ */
+function fileAddresses(info: UpdaterUpdateInfo): Map<string, string> {
+  const { updateInfoAndProvider: found } = autoUpdater as unknown as {
+    updateInfoAndProvider?: {
+      provider: { resolveFiles(info: UpdaterUpdateInfo): Array<{ url: URL; info: { url: string } }> };
+    } | null;
+  };
+  try {
+    return new Map(found?.provider.resolveFiles(info).map((file) => [file.info.url, file.url.href]));
+  } catch {
+    return new Map();
+  }
+}
+
 function toDriverInfo(info: UpdaterUpdateInfo): UpdateInfo {
+  const addresses = fileAddresses(info);
   return {
     version: info?.version,
     files: info?.files?.map((file) => ({
-      url: file.url,
+      url: addresses.get(file.url) ?? file.url,
       sha512: file.sha512,
-      size: file.size,
+      ...(file.size === undefined ? {} : { size: file.size }),
     })),
   };
 }

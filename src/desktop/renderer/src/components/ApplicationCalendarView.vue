@@ -6,6 +6,7 @@ import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types
 import { applicationStage } from "../tracker/application-board";
 import {
   buildApplicationCalendar,
+  calendarChildren,
   CALENDAR_WEEKDAYS,
   initialCalendarAnchor,
   shiftCalendarMonth,
@@ -15,7 +16,12 @@ import { STATUS_LABELS } from "../tracker/application-labels";
 const props = defineProps<{ applications: ApplicationRecord[]; interviews: InterviewRound[]; reminders: Reminder[] }>();
 defineEmits<{ open: [application: ApplicationRecord] }>();
 
-const anchor = ref(initialCalendarAnchor(props.applications));
+const shownInterviews = computed(() => calendarChildren(props.applications, props.interviews));
+const shownReminders = computed(() => calendarChildren(props.applications, props.reminders));
+const anchor = ref(initialCalendarAnchor(props.applications, new Date(), [
+  ...shownInterviews.value.map((item) => item.scheduledAt),
+  ...shownReminders.value.map((item) => item.remindAt),
+]));
 const calendar = computed(() => buildApplicationCalendar(anchor.value, props.applications));
 
 function shift(offset: number): void {
@@ -79,14 +85,14 @@ function application(id: string): ApplicationRecord | undefined {
             <small>{{ STATUS_LABELS[application.status] }}</small>
           </button>
           <button
-            v-for="item in interviews.filter(value => value.scheduledAt && dateKey(value.scheduledAt) === day.dateKey)"
+            v-for="item in shownInterviews.filter(value => value.scheduledAt && dateKey(value.scheduledAt) === day.dateKey)"
             :key="item.id"
             type="button"
             class="calendar-child-event interview"
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
           ><i aria-hidden="true" /><span>{{ $tf('第 {round} 轮面试', { round: item.roundNumber }) }}</span><small>{{ new Date(item.scheduledAt!).toLocaleTimeString($locale(), { hour: '2-digit', minute: '2-digit' }) }}</small></button>
           <button
-            v-for="item in reminders.filter(value => dateKey(value.remindAt) === day.dateKey)"
+            v-for="item in shownReminders.filter(value => dateKey(value.remindAt) === day.dateKey)"
             :key="item.id"
             type="button"
             class="calendar-child-event reminder"

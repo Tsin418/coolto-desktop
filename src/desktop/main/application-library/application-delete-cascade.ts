@@ -7,11 +7,12 @@ import { activeChildren } from "../tracker/tracker-mapping-utils.js";
 
 type CascadeStorage = Pick<LocalSyncStore, "listEntities">;
 
-/** Interview, Note and Reminder belong to one Application and go with it. */
+/** Interview, Note, Reminder and status history belong to one Application and go with it. */
 const CHILD_TYPES: ReadonlyArray<readonly [SyncEntityType, string]> = [
   ["interview_round", "面试记录"],
   ["application_note", "笔记"],
   ["reminder", "提醒"],
+  ["application_status_event", "状态历史"],
 ];
 
 /**
@@ -30,7 +31,7 @@ export function applicationDeleteMutations(
     activeChildren(store.listEntities(entityType), application.entityId).map((child) => {
       // Same gate as deleting the child on its own (requireActive).
       if (child.syncStatus === "conflict" || child.syncStatus === "failed") {
-        throw new Error(`请先解决${label}同步问题`);
+        throw new Error(`请先处理${label}的保存问题`);
       }
       return deleteMutation(child, childOperationId(operationId, child), now);
     }));

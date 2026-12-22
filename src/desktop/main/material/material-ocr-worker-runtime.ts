@@ -2,15 +2,17 @@ import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { pdfjsDataOptions } from "../../../files/pdfjs-data-paths.js";
 import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/material-ocr-service.js";
 import type { MaterialOcrSegmentRecord } from "../../../material/material-repository.js";
 import type { MaterialMediaKind } from "../../../material/material-types.js";
+import {
+  MAX_OCR_DOCUMENT_PIXELS,
+  MAX_OCR_PAGE_PIXELS,
+  MAX_OCR_PAGES,
+  renderScannedPdfPages,
+} from "./material-ocr-pdf-pages.js";
 
 const nodeRequire = createRequire(__filename);
-const MAX_PAGES = 50;
-const MAX_PAGE_PIXELS = 25_000_000;
-const MAX_DOCUMENT_PIXELS = 250_000_000;
 const MAX_TEXT_CHARS = 180_000;
 const MAX_SEGMENTS_PER_PAGE = 4_000;
 const MAX_SEGMENTS = 20_000;
@@ -67,11 +69,11 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
   });
   try {
     const pages = request.mediaKind === "scanned_pdf"
-      ? await renderPdfPages(request.bytes) : [Buffer.from(request.bytes)];
+      ? await renderScannedPdfPages(request.bytes, nodeRequire) : [Buffer.from(request.bytes)];
     if (Date.now() >= deadline) throw new Error("OCR 文档已超过 600 秒时限");
     const pixels = await pagePixels(pages);
-    if (pages.length > MAX_PAGES || pixels.some((value) => value > MAX_PAGE_PIXELS)
-      || pixels.reduce((sum, value) => sum + value, 0) > MAX_DOCUMENT_PIXELS) {
+    if (pages.length > MAX_OCR_PAGES || pixels.some((value) => value > MAX_OCR_PAGE_PIXELS)
+      || pixels.reduce((sum, value) => sum + value, 0) > MAX_OCR_DOCUMENT_PIXELS) {
       throw new Error("OCR 页数或像素超过上限");
     }
     const texts: string[] = [];
@@ -163,34 +165,6 @@ function appendTsvSegments(target: MaterialOcrSegmentRecord[], value: unknown, f
       confidence: Math.max(0, Math.min(1, confidence)), page,
       bbox: { x: left, y: top, width: Math.max(0, width), height: Math.max(0, height) } });
   }
-}
-
-async function renderPdfPages(bytes: Uint8Array): Promise<Buffer[]> {
-  const canvasModule = nodeRequire("@napi-rs/canvas") as typeof import("@napi-rs/canvas");
-  const globals = globalThis as Record<string, unknown>;
-  if (typeof globals.DOMMatrix !== "function") globals.DOMMatrix = canvasModule.DOMMatrix;
-  if (typeof globals.DOMPoint !== "function") globals.DOMPoint = canvasModule.DOMPoint;
-  const { getDocument } = nodeRequire("pdfjs-dist/legacy/build/pdf.mjs") as typeof import("pdfjs-dist/legacy/build/pdf.mjs");
-  const { createCanvas } = canvasModule;
-  const loadingTask = getDocument({ data: bytes, ...pdfjsDataOptions((id) => nodeRequire.resolve(id)) });
-  const document = await loadingTask.promise;
-  const pages: Buffer[] = [];
-  let totalPixels = 0;
-  try {
-    if (document.numPages > MAX_PAGES) throw new Error("OCR 页数超过 50 页上限");
-    for (let number = 1; number <= document.numPages; number += 1) {
-      const page = await document.getPage(number);
-      const viewport = page.getViewport({ scale: 2 });
-      const width = Math.ceil(viewport.width);
-      const height = Math.ceil(viewport.height);
-      const pixels = width * height;
-      if (pixels > MAX_PAGE_PIXELS || (totalPixels += pixels) > MAX_DOCUMENT_PIXELS) throw new Error("OCR 像素超过上限");
-      const canvas = createCanvas(width, height);
-      await page.render({ canvasContext: canvas.getContext("2d") as never, viewport }).promise;
-      pages.push(canvas.toBuffer("image/png"));
-    }
-  } finally { await loadingTask.destroy(); }
-  return pages;
 }
 
 function unwrapMessage(value: unknown): unknown {

@@ -19,6 +19,11 @@ export class CalendarDeepLinkRouter {
     if (url) this.#accept(url);
   }
 
+  /** Delivers a link that arrived while the page was loading or reloading. */
+  public attach(window: BrowserWindow): void {
+    window.webContents.on("did-stop-loading", () => this.flush());
+  }
+
   public flush(): void {
     if (!this.#pending) return;
     const window = this.window();

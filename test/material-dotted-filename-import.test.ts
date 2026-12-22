@@ -36,6 +36,11 @@ const NAMES: Array<[string, string]> = [
   ["Session Notes.txt", "Session Notes"],
   ["API_Token_设计.md", "API_Token_设计"],
   ["OAuth.接入复盘.txt", "OAuth.接入复盘"],
+  // The last word is also a web TLD, but no address is written like this.
+  ["Neural.Net.txt", "Neural.Net"],
+  ["ASP.NET 项目.md", "ASP.NET 项目"],
+  ["John.Doe.Resume.CN.txt", "John.Doe.Resume.CN"],
+  ["简历.cn.txt", "简历.cn"],
 ];
 
 for (const [name, title] of NAMES) {
@@ -60,10 +65,12 @@ test("a title the user typed does not have to rescue a dotted original filename"
 });
 
 test("a file name that is itself a web address imports with a neutral title instead of failing", async () => {
-  const { result } = await importNamed("example.com.txt");
-  assert.equal(result.duplicate, false);
-  assert.equal(result.record.asset.metadata.title, "本地材料");
-  assert.equal(result.record.asset.metadata.originalFilename, null);
+  for (const name of ["example.com.txt", "my-site.example.net.md", "www.Example.io.txt", "Www.示例.txt"]) {
+    const { result } = await importNamed(name);
+    assert.equal(result.duplicate, false);
+    assert.equal(result.record.asset.metadata.title, "本地材料", name);
+    assert.equal(result.record.asset.metadata.originalFilename, null, name);
+  }
 });
 
 test("free-text fields keep their address and secret checks", () => {

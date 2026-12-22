@@ -10,6 +10,7 @@ import {
   minimumDetailChars,
   missingCriticalTexts,
   missingNumbers,
+  unsupportedNumbers,
 } from "./material-ingestion-inventory.js";
 import type {
   ExperienceMaterialChunkView,
@@ -20,6 +21,15 @@ import type {
 } from "./material-ingestion-types.js";
 import { assertSingleEducationPeriod } from "./material-partition.js";
 import { validateMaterialTarget } from "./create-input-validation.js";
+import { userDesignatedPageAsMaterial } from "./user-designated-page.js";
+
+/** The user did not hand the open page over, so its text needs the normal approval. */
+export class MaterialPageNotDesignatedError extends Error {
+  public constructor() {
+    super("用户本轮消息没有明确要求把当前网页写入经历，不能自动沉淀；请整理后用 prepare_experience_maintenance 提交，由用户在确认卡中决定");
+    this.name = "MaterialPageNotDesignatedError";
+  }
+}
 
 interface MaterialChunkState extends ExperienceMaterialChunkView {
   recordedText?: string;
@@ -41,6 +51,7 @@ export type MaterialChunkRecordResult =
       accepted: false;
       chunk: ExperienceMaterialChunkView;
       missingNumbers: string[];
+      unsupportedNumbers: string[];
       missingCriticalTexts: string[];
       minimumDetailChars: number;
     }
@@ -114,6 +125,9 @@ export class ExperienceMaterialIngestionStore {
     if (!this.browser) throw new Error("浏览器页面读取服务不可用");
     const page = await this.browser.readActivePage();
     if (!/^https?:\/\//u.test(page.url)) throw new Error("当前网页 URL 无效");
+    if (!userDesignatedPageAsMaterial(this.currentUserText?.(), page.url)) {
+      throw new MaterialPageNotDesignatedError();
+    }
     if (page.textTruncated) throw new Error("当前网页正文被截断，不能冒充完整材料沉淀");
     assertMaterialLength(page.text);
     return selectedMaterial({
@@ -142,12 +156,15 @@ export class ExperienceMaterialIngestionStore {
     const missingCritical = missingCriticalTexts(
       chunk.criticalTexts, input.coveredCriticalTexts, detailedText,
     );
+    const unsupported = unsupportedNumbers(
+      detailedText, session.chunks.map((entry) => entry.text).join("\n"));
     if (detailedText.length < chunk.minimumDetailChars ||
-      missingNumeric.length || missingCritical.length) {
+      missingNumeric.length || missingCritical.length || unsupported.length) {
       return {
         accepted: false,
         chunk: view(chunk),
         missingNumbers: missingNumeric,
+        unsupportedNumbers: unsupported,
         missingCriticalTexts: missingCritical,
         minimumDetailChars: chunk.minimumDetailChars,
       };

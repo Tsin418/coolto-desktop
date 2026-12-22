@@ -1,9 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
-import { app, safeStorage } from "electron";
-import { localScopeDigest, localScopeKey, requireScopedEnvelope } from "../../../privacy/local-scope.js";
 import { uuidV7 } from "../../../agent-task/uuid-v7.js";
 import type {
   ConnectedInboxProvider,
@@ -11,7 +5,7 @@ import type {
   MailConnectionRegistry,
 } from "../../../inbox-signals/inbox-signal-types.js";
 import type { MailConnectionView, MailProviderView } from "../../shared/types.js";
-import { renameAgentFile } from "../agent-task/atomic-agent-file.js";
+import { MailConnectionFile, UNREADABLE, type StoredConnection } from "./mail-connection-file.js";
 import { mailOAuthProvider, type MailOAuthProviderConfig } from "./mail-oauth-provider.js";
 import {
   refreshOAuthToken,
@@ -19,7 +13,6 @@ import {
   type OAuthTokenResponse,
 } from "./oauth-loopback.js";
 
-interface StoredConnection extends MailConnectionView { refreshToken: string }
 interface CachedToken { value: string; expiresAt: number }
 export interface MailConnectionOAuthDependencies {
   provider(value: ConnectedInboxProvider): MailOAuthProviderConfig | undefined;
@@ -27,24 +20,23 @@ export interface MailConnectionOAuthDependencies {
   refresh(input: Parameters<typeof refreshOAuthToken>[0]): Promise<OAuthTokenResponse>;
 }
 
+const UNREADABLE_MESSAGE = "无法读取已保存的邮箱连接，请在设置中重新连接邮箱";
+
 const DEFAULT_OAUTH: MailConnectionOAuthDependencies = {
   provider: mailOAuthProvider, authorize: runOAuthLoopback, refresh: refreshOAuthToken,
 };
 
 export class ElectronMailConnectionService implements MailConnectionRegistry {
-  readonly #directory: string;
-  readonly #path: string;
-  #connections: StoredConnection[] | undefined;
+  readonly #file: MailConnectionFile;
   readonly #tokens = new Map<string, CachedToken>();
   readonly #refreshes = new Map<string, Promise<string>>();
   #writeChain: Promise<void> = Promise.resolve();
   public constructor(
-    private readonly apiBaseUrl: string,
-    private readonly ownerId: string,
+    apiBaseUrl: string,
+    ownerId: string,
     private readonly oauth: MailConnectionOAuthDependencies = DEFAULT_OAUTH,
   ) {
-    this.#directory = join(app.getPath("userData"), "mail-connections", localScopeKey(apiBaseUrl, ownerId));
-    this.#path = join(this.#directory, "connections.coolto");
+    this.#file = new MailConnectionFile(apiBaseUrl, ownerId);
   }
 
   public providers(): MailProviderView[] {
@@ -56,8 +48,10 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
     }));
   }
 
+  /** Lists nothing for an unreadable file: Settings then still offers 连接, which replaces it. */
   public async list(): Promise<MailConnectionView[]> {
-    return (await this.#load()).map(toView);
+    const stored = await this.#file.read();
+    return stored === UNREADABLE ? [] : stored.map(toView);
   }
 
   public async connect(provider: ConnectedInboxProvider): Promise<MailConnectionView> {
@@ -82,7 +76,7 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
         connectedAt: new Date().toISOString(), refreshToken: tokens.refreshToken,
       };
       return [...connections.filter((value) => value.id !== connection.id), connection];
-    });
+    }, { replaceUnreadable: true });
     this.#tokens.set(connection.id, {
       value: tokens.accessToken,
       expiresAt: Date.now() + tokens.expiresIn * 1_000,
@@ -108,9 +102,8 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
 
   public async clearAll(): Promise<void> {
     await this.#enqueue(async () => {
-      this.#connections = [];
       this.#tokens.clear();
-      await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
+      await this.#file.clear();
     });
   }
 
@@ -155,25 +148,20 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
   }
 
   async #load(): Promise<StoredConnection[]> {
-    if (this.#connections) return this.#connections;
-    try {
-      ensureEncryption();
-      const parsed = JSON.parse(safeStorage.decryptString(await readFile(this.#path))) as unknown;
-      const values = requireScopedEnvelope<StoredConnection[]>(
-        parsed, this.apiBaseUrl, this.ownerId,
-      );
-      this.#connections = Array.isArray(values) && values.every(isConnection) ? values : [];
-    } catch (error) {
-      if (!isMissing(error)) throw error;
-      this.#connections = [];
-    }
-    return this.#connections;
+    const stored = await this.#file.read();
+    if (stored === UNREADABLE) throw new Error(UNREADABLE_MESSAGE);
+    return stored;
   }
 
-  #mutate(update: (latest: StoredConnection[]) => StoredConnection[] | null): Promise<void> {
+  /** Only a fresh sign-in may replace an unreadable file; anything else would discard it unasked. */
+  #mutate(
+    update: (latest: StoredConnection[]) => StoredConnection[] | null,
+    options: { replaceUnreadable?: boolean } = {},
+  ): Promise<void> {
     return this.#enqueue(async () => {
-      const values = update(structuredClone(await this.#load()));
-      if (values) await this.#save(values);
+      const stored = options.replaceUnreadable ? await this.#file.read() : await this.#load();
+      const values = update(stored === UNREADABLE ? [] : structuredClone(stored));
+      if (values) await this.#file.save(values);
     });
   }
 
@@ -182,39 +170,9 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
     this.#writeChain = next.catch(() => undefined);
     return next;
   }
-
-  async #save(values: StoredConnection[]): Promise<void> {
-    ensureEncryption();
-    await mkdir(this.#directory, { recursive: true, mode: 0o700 });
-    const temporary = `${this.#path}.${randomUUID()}.tmp`;
-    await writeFile(temporary, safeStorage.encryptString(JSON.stringify({
-      scopeDigest: localScopeDigest(this.apiBaseUrl, this.ownerId),
-      ownerId: this.ownerId,
-      value: values,
-    })), { mode: 0o600 });
-    await renameAgentFile(temporary, this.#path);
-    this.#connections = structuredClone(values);
-  }
 }
 
 function toView(value: StoredConnection): MailConnectionView {
   const { refreshToken: _secret, ...view } = structuredClone(value);
   return view;
-}
-
-function ensureEncryption(): void {
-  if (!safeStorage.isEncryptionAvailable()) throw new Error("系统安全存储不可用，拒绝保存邮箱连接");
-}
-
-function isConnection(value: unknown): value is StoredConnection {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Partial<StoredConnection>;
-  return typeof item.id === "string" && ["gmail", "outlook"].includes(item.provider ?? "") &&
-    typeof item.accountEmail === "string" && typeof item.refreshToken === "string" &&
-    Array.isArray(item.scopes) && typeof item.connectedAt === "string";
-}
-
-function isMissing(error: unknown): boolean {
-  return Boolean(error && typeof error === "object" && "code" in error &&
-    (error as { code?: string }).code === "ENOENT");
 }

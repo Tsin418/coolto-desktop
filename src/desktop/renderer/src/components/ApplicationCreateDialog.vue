@@ -29,6 +29,14 @@ const emit = defineEmits<{
 }>();
 
 const form = ref(prefilledApplicationForm(props.initial));
+const untouched = JSON.stringify(form.value);
+
+/** A click beside the dialog is easily made by accident; it must not throw away input. */
+function closeFromOutside(): void {
+  if (props.busy || props.proposal || JSON.stringify(form.value) !== untouched) return;
+  emit("close");
+}
+
 const valid = computed(
   () => Boolean(
     form.value.companyName.trim()
@@ -41,7 +49,7 @@ const valid = computed(
 </script>
 
 <template>
-  <div class="dialog-backdrop" @mousedown.self="$emit('close')">
+  <div class="dialog-backdrop" @mousedown.self="closeFromOutside">
     <form
       class="dialog-card tracker-create-dialog"
       role="dialog"
@@ -72,7 +80,7 @@ const valid = computed(
           {{ proposal ? $t('返回修改') : $t('取消') }}
         </button>
         <button class="primary-button" type="submit" :disabled="busy || !valid">
-          {{ busy ? $t('正在处理…') : proposal ? $t('确认并写入 Outbox') : $t('检查投递信息') }}
+          {{ busy ? $t('正在处理…') : proposal ? $t('确认并保存') : $t('检查投递信息') }}
         </button>
       </div>
     </form>

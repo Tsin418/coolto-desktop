@@ -7,6 +7,7 @@ import { createElectronResumeDraftRepository } from "../resume-drafts/electron-d
 import { ResumeDraftService } from "../resume-drafts/resume-draft-service.js";
 import type { UserServices } from "../user-services-contract.js";
 import type { ExportLocalReader, ExportLocalReadOptions } from "./data-export-service.js";
+import { withoutForbiddenExportFields } from "../../../privacy/export-package.js";
 import type { ExportLocalPayload } from "../../../privacy/export-types.js";
 
 const SYNC_TYPES = [
@@ -93,7 +94,8 @@ async function readConversations(store: ConversationStore): Promise<unknown[]> {
 }
 
 function sanitizeDraft(draft: LocalResumeDraft): unknown {
-  return {
+  // Every copy of the workspace holds the profile it was made from, with the user's internal id.
+  return withoutForbiddenExportFields({
     artifactId: draft.artifactId,
     title: draft.title,
     createdAt: draft.createdAt,
@@ -102,7 +104,7 @@ function sanitizeDraft(draft: LocalResumeDraft): unknown {
     checkpoints: draft.checkpoints,
     pendingChange: draft.pendingChange,
     cloudLink: draft.cloudLink,
-  };
+  });
 }
 
 function sanitizeTask(task: AgentTaskV1): unknown {

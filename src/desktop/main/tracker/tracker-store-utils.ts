@@ -18,7 +18,7 @@ export function requireActive(
   const entity = normalized ? store.getEntity(entityType, normalized) : undefined;
   if (!entity || entity.operation === "delete") throw new Error(`${label}不存在`);
   if (entity.syncStatus === "conflict" || entity.syncStatus === "failed") {
-    throw new Error(`请先解决${label}同步问题`);
+    throw new Error(`请先处理${label}的保存问题`);
   }
   return entity;
 }

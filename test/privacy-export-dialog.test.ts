@@ -8,7 +8,10 @@ test("export dialog keeps passphrases in uncontrolled one-shot inputs", async ()
     import.meta.url,
   ), "utf8");
   assert.match(source, /new FormData\(form\.value\)/u);
-  assert.match(source, /form\.value\?\.reset\(\)/u);
+  // form.reset() emptied the boxes as well, while their values stayed ticked.
+  assert.match(source, /reset: clearPassphrases/u);
+  assert.match(source, /querySelectorAll<HTMLInputElement>\('\[type="password"\]'\)[\s\S]{0,40}field\.value = ""/u);
+  assert.doesNotMatch(source, /\.reset\(\)/u);
   assert.doesNotMatch(source, /passphrase\s*=\s*ref|confirmation\s*=\s*ref/u);
   assert.doesNotMatch(source, /localStorage|sessionStorage/u);
   assert.doesNotMatch(source, /result\.value[\s\S]{0,160}passphrase/u);

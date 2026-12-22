@@ -5,8 +5,9 @@ import type {
   ExperienceDetail,
   ExperienceSummary,
 } from "@desktop/types";
+import { ipcErrorText } from "../app/ipc-error-text";
 import { desktopApi } from "../lib/desktop-api";
-import { localeCode, translate } from "../i18n/locale";
+import { localeCode } from "../i18n/locale";
 import {
   filterExperienceCatalog,
   groupExperienceTimeline,
@@ -87,7 +88,7 @@ export function useExperienceLibrary(options: {
       ensureSelection(preferredId);
       if (shownId && selectedId.value === shownId) void loadDetail(shownId, false, true);
     } catch (cause) {
-      if (version === loadVersion) error.value = translate(messageOf(cause, "经历仓库加载失败"));
+      if (version === loadVersion) error.value = ipcErrorText(cause, "经历仓库加载失败");
     } finally {
       if (version === loadVersion) loading.value = false;
     }
@@ -165,7 +166,7 @@ export function useExperienceLibrary(options: {
       if (version === detailVersion) selected.value = detail;
     } catch (cause) {
       if (version === detailVersion) {
-        error.value = translate(messageOf(cause, "经历详情加载失败"));
+        error.value = ipcErrorText(cause, "经历详情加载失败");
       }
     } finally {
       if (version === detailVersion) detailLoading.value = false;
@@ -238,8 +239,4 @@ export function useExperienceLibrary(options: {
     loading, moveImportedFocus, pendingCount, query, select, selected, selectedId,
     status, syncAll, syncing, tags, toggleTag, visible,
   };
-}
-
-function messageOf(cause: unknown, fallback: string): string {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
 }

@@ -16,10 +16,17 @@
   line-height: 1.5;
 }
 
+.experience-import-result-card .approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 .experience-import-result-card .approval-button {
   width: fit-content;
   min-width: 190px;
+  max-width: 100%;
   gap: 8px;
+  white-space: normal;
 }
 
 .experience-import-focus-bar {

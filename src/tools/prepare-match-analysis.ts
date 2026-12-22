@@ -2,13 +2,15 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { ExperienceReader, JdReader } from "../api/types.js";
-import type { MatchReportExperienceReference, MatchGap, MatchHighlight } from "../match/types.js";
+import type { MatchReportExperienceReference } from "../match/types.js";
 import { buildMatchReport } from "../match/report-builder.js";
+import { jdRequirementsHash } from "../match/report-freshness.js";
 import { MatchReportStore } from "../match/report-store.js";
-import { scoreToTier } from "../match/scorer.js";
+import { bindMatchToRequirements } from "../match/requirement-binding.js";
 import type { DimensionInput } from "../match/scorer.js";
 import {
   MATCH_SCORER_VERSION,
+  presentMatchResult,
   resolveHostCoverage,
 } from "../match/score-trust.js";
 import { validateMatchEvidence } from "./match-highlight-evidence.js";
@@ -26,6 +28,14 @@ const severitySchema = Type.Union([
   Type.Literal("optional"),
 ]);
 
+/** The host fills in the JD's own text and importance, so the model may leave them out. */
+const requirementTextSchema = Type.Optional(Type.String({
+  maxLength: 2000,
+  description: "可省略；报告始终显示该 requirementId 在 JD 中的原文。",
+}));
+/** prepare_jd_import saves up to 50 requirements; a report must be able to name all of them. */
+const MAX_REQUIREMENTS = 50;
+
 const evidenceSchema = Type.Object({
   experienceId: Type.String({ minLength: 1 }),
   revisionId: Type.String({ minLength: 1 }),
@@ -41,15 +51,15 @@ const dimensionSchema = Type.Object({
 
 const highlightSchema = Type.Object({
   requirementId: Type.String({ minLength: 1 }),
-  requirementText: Type.String({ minLength: 1, maxLength: 1000 }),
+  requirementText: requirementTextSchema,
   summary: Type.String({ minLength: 1, maxLength: 500 }),
   evidence: Type.Array(evidenceSchema, { minItems: 1, maxItems: 10 }),
 });
 
 const gapSchema = Type.Object({
   requirementId: Type.String({ minLength: 1 }),
-  requirementText: Type.String({ minLength: 1, maxLength: 1000 }),
-  severity: severitySchema,
+  requirementText: requirementTextSchema,
+  severity: Type.Optional(severitySchema),
   explanation: Type.String({ minLength: 1, maxLength: 500 }),
   suggestion: Type.String({ minLength: 1, maxLength: 500 }),
 });
@@ -72,14 +82,16 @@ const parameters = Type.Object({
   }),
   highlights: Type.Array(highlightSchema, {
     minItems: 0,
-    maxItems: 20,
+    maxItems: MAX_REQUIREMENTS,
     description:
       "强匹配项，每条必须有至少一条原文引用证据；证据的经历与版本必须已列入 usedExperiences，sourceQuote 必须逐字摘自该版本正文。没有满足的要求时传空数组。",
   }),
   gaps: Type.Array(gapSchema, {
     minItems: 0,
-    maxItems: 20,
-    description: "未满足或不足的岗位要求。没有缺口时传空数组。",
+    maxItems: MAX_REQUIREMENTS,
+    description:
+      "未满足或不足的岗位要求。JD 的每个必须项都要出现在 highlights 或 gaps 中，否则宿主拒绝；" +
+      "severity 以 JD 为准，可省略。没有缺口时传空数组。",
   }),
   usedExperiences: Type.Array(usedExperienceSchema, {
     minItems: 0,
@@ -101,8 +113,11 @@ const parameters = Type.Object({
 });
 
 export interface PrepareMatchAnalysisOptions {
-  /** Local BYO model id / config name recorded on the report (no secrets). */
-  modelId?: string;
+  /**
+   * Local BYO model id / config name recorded on the report (no secrets). A conversation
+   * outlives changes in Settings, so the desktop app passes a reader.
+   */
+  modelId?: string | (() => string);
 }
 
 export function createPrepareMatchAnalysisTool(
@@ -111,10 +126,8 @@ export function createPrepareMatchAnalysisTool(
   matchReportStore: MatchReportStore,
   options: PrepareMatchAnalysisOptions = {},
 ): AgentTool<typeof parameters> {
-  const resolvedModelId =
-    typeof options.modelId === "string" && options.modelId.trim().length > 0
-      ? options.modelId.trim()
-      : "local-byo";
+  const currentModelId = () =>
+    (typeof options.modelId === "function" ? options.modelId() : options.modelId)?.trim() || "local-byo";
 
   return {
     name: "prepare_match_analysis",
@@ -131,6 +144,7 @@ export function createPrepareMatchAnalysisTool(
       const jdRef = {
         jdId: jd.id,
         jdHash: jd.jdHash,
+        requirementsHash: jdRequirementsHash(jd.requirements),
         requirementIds: jd.requirements.map((r) => r.id),
       };
 
@@ -147,26 +161,10 @@ export function createPrepareMatchAnalysisTool(
         rationale: d.rationale,
       }));
 
-      const highlights: MatchHighlight[] = params.highlights.map((h) => ({
-        requirementId: h.requirementId,
-        requirementText: h.requirementText,
-        summary: h.summary,
-        evidence: h.evidence.map((ev) => ({
-          experienceId: ev.experienceId,
-          revisionId: ev.revisionId,
-          revisionContentHash: ev.revisionContentHash,
-          sourceQuote: ev.sourceQuote,
-        })),
-      }));
+      const { highlights, gaps } = bindMatchToRequirements(
+        jd.requirements, params.highlights, params.gaps,
+      );
       await validateMatchEvidence(experienceReader, experienceRefs, highlights, signal);
-
-      const gaps: MatchGap[] = params.gaps.map((g) => ({
-        requirementId: g.requirementId,
-        requirementText: g.requirementText,
-        severity: g.severity,
-        explanation: g.explanation,
-        suggestion: g.suggestion,
-      }));
 
       const hostCoverage = resolveHostCoverage({
         requirementIds: jdRef.requirementIds,
@@ -186,7 +184,7 @@ export function createPrepareMatchAnalysisTool(
         jdRef,
         experienceRefs,
         {
-          modelId: resolvedModelId,
+          modelId: currentModelId(),
           scorerVersion: MATCH_SCORER_VERSION,
           generatedAt: new Date().toISOString(),
         },
@@ -194,12 +192,15 @@ export function createPrepareMatchAnalysisTool(
 
       matchReportStore.add(report, jd.title, jd.company);
 
+      // Same rounding and tier as the card, so the reply cannot quote a different score.
+      const shown = presentMatchResult(report.finalScore, report.evidenceCompleteness);
       const summary = {
         reportId: report.id,
         jdTitle: jd.title,
         jdCompany: jd.company,
-        finalScore: report.finalScore,
-        tier: scoreToTier(report.finalScore),
+        displayScore: shown.displayScore,
+        scoreConfidence: shown.confidence,
+        tier: shown.tier,
         highlightsCount: report.highlights.length,
         gapsCount: report.gaps.length,
         coverageRatio: report.coverageRatio,

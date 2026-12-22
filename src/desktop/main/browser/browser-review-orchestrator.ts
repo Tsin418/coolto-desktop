@@ -16,6 +16,7 @@ import type { BrowserPageOperatorImpl } from "./browser-page-operator.js";
 export interface ReviewOrchestratorDeps {
   operator: BrowserPageOperatorImpl;
   activeWebContents: () => WebContents | undefined;
+  showTab?: (tabId: string) => void;
   presentation: () => { locale: BrowserLocale; theme: "light" | "dark" };
   emitFillProgress: (
     records: BrowserFieldWriteRecord[],
@@ -73,6 +74,9 @@ export class BrowserReviewOrchestrator {
   public abortFill(): void {
     if (this.#overlay.isActive()) return;
     if (this.deps.operator.getFillLog().length === 0) return;
+    // 用户可能正看着别的标签页；Overlay 只有在写入所在的页面上才能逐项撤回。
+    const tabId = this.deps.operator.grantedTabId();
+    if (tabId) this.deps.showTab?.(tabId);
     try {
       this.deps.operator.enterReview();
     } catch {

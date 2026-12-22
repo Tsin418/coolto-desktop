@@ -61,6 +61,10 @@ export function registerConversationAgentIpc(
   );
   ipcMain.handle("conversations:delete", async (_event, conversationId: string) => {
     const current = await servicesForCurrentUser();
+    // Scheduled Agent tasks run conversations the renderer does not know are busy.
+    if (current.agent.isConversationBusy(conversationId)) {
+      throw new Error("正在处理上一条消息，请稍候再试。");
+    }
     await current.conversations.delete(conversationId);
     current.agent.releaseConversation(conversationId);
     current.selectedFiles.release(conversationId);

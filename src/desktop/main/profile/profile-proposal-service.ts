@@ -65,7 +65,7 @@ export class ProfileProposalService {
     await this.initialSync();
     const entity = this.profiles.currentEntity();
     if (entity.syncStatus !== "conflict" && entity.syncStatus !== "failed") {
-      throw new Error("同步问题不存在或已经解决");
+      throw new Error("保存问题不存在或已经处理");
     }
     const issue = this.profiles.getSyncIssue();
     const server = issue?.serverOperation === "upsert" && issue.serverPayload
@@ -82,7 +82,7 @@ export class ProfileProposalService {
     const entity = this.profiles.currentEntity();
     const issue = this.profiles.getSyncIssue();
     if (!issue || issue.serverOperation !== "upsert" || !issue.serverPayload) {
-      throw new Error("最新服务端版本尚未拉取");
+      throw new Error("另一版本的内容不在这台电脑上，无法采用");
     }
     const server = toUserProfile({
       ...entity, entityVersion: issue.serverVersion, payload: issue.serverPayload,
@@ -122,7 +122,7 @@ export class ProfileProposalService {
   #editable(): LocalEntity {
     const entity = this.profiles.currentEntity();
     if (entity.syncStatus === "conflict" || entity.syncStatus === "failed") {
-      throw new Error("请先解决个人资料同步问题");
+      throw new Error("请先处理个人资料的保存问题");
     }
     return entity;
   }

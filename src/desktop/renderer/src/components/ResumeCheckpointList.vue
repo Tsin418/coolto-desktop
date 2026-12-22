@@ -6,7 +6,7 @@
     </div>
 
     <p class="checkpoint-note">
-      {{ $t('恢复检查点会创建新的本地工作头，不删除后续检查点，也不写入云端。') }}
+      {{ $t('恢复检查点会创建新的工作版本，不删除后续检查点，也不改动简历库中已保存的简历。') }}
     </p>
 
     <ul class="checkpoint-list" v-if="checkpoints.length">

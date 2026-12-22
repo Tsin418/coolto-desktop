@@ -7,8 +7,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "自动化": "Automation",
   "让 Agent 定期复盘投递策略，或监控求职邮件中的截止日期与风险。":
     "Let the Agent periodically review your application strategy or watch job-search emails for deadlines and risks.",
-  "导出、清除本机或删除账号；政策与数据操作均在确认边界内执行。":
-    "Export, clear this device, or delete your account. Policy and data actions always need your confirmation.",
   "无法读取隐私政策": "Failed to load the privacy policy",
   "清除本机数据失败": "Failed to clear local data",
   "继续确认删除": "Continue confirming deletion",
@@ -24,14 +22,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "文件导入": "File import",
   "粘贴内容": "Pasted content",
   "手动录入": "Manual entry",
-  "同步全部": "Sync all",
-  "正在同步": "Syncing",
-  "版本冲突": "Version conflict",
-  "同步未完成": "Sync incomplete",
-  "已保存到本机，修改已记入本地同步队列": "Saved on this device; the change is recorded in the local sync queue",
-  "本机与服务端不一致，可重新保存或": "This device and the server differ. Save again or",
-  "上次提交未成功，可重新保存或": "The last submission failed. Save again or",
-  "使用服务端版本": "Use server version",
   "回到对话": "Back to chat",
   "在对话里粘贴 JD 或生成简历后，会出现在这里。":
     "JDs you paste in chat and resumes you generate will appear here.",
@@ -45,7 +35,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "没有符合当前搜索或筛选条件的岗位": "No jobs match the current search or filters",
   "没有符合当前搜索或筛选条件的简历": "No resumes match the current search or filters",
   "用此简历启动自动找岗": "Start an auto job search with this resume",
-  "需要 active 且质量通过的云端简历": "Requires an active cloud resume that passed the quality check",
   "自动找岗": "Auto job search",
   "检查状态迁移失败": "Failed to review the status change",
   "检查删除投递失败": "Failed to review the application deletion",
@@ -53,8 +42,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "确认内容不是删除结果": "The confirmed content is not a deletion result",
   "简历已就绪": "Resume ready",
   "已停止追问": "Follow-up questions stopped",
-  "余额不足，请先补充额度或等待每周免费额度恢复。":
-    "Insufficient credits. Top up your credits or wait for your weekly free credits to refresh.",
   "正在处理上一条消息，请稍候再试。": "Still processing the previous message. Please try again shortly.",
   "当前简历尚未通过生成门槛，请先继续完善。":
     "This resume has not passed the generation checks yet. Keep refining it first.",

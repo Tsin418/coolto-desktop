@@ -27,6 +27,8 @@ export interface BrowserLeadEvaluationV1 {
   ownerId: string;
   taskId: string;
   leadId: string;
+  /** Posting content this score was given for; absent on evaluations saved by older versions. */
+  leadContentHash?: string;
   runId: string;
   score: number;
   shortlisted: boolean;

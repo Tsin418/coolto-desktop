@@ -26,6 +26,8 @@ export interface AgentOrchestratedDependencies {
   resumeReader?: ResumePublicationGateway;
   resumeDraftReader?: ResumeReuseDraftSource;
   currentUserMessageTimestamp?: () => number | undefined;
+  /** What the user really typed this turn; facts are checked against it. */
+  currentUserMessageText?: () => string | undefined;
   approvalManager?: ApprovalManager;
   experienceSyncProposals?: ResumeExperienceSyncProposalPort;
   profilePreferenceContext?: () => Promise<ResumeProfilePreferenceBinding>;
@@ -64,6 +66,13 @@ export function createAgentOrchestratedTools(
     createAddResumeMaterialTool(
       dependencies.store,
       dependencies.currentUserMessageTimestamp ?? (() => undefined),
+      dependencies.currentUserMessageText,
+      dependencies.approvalManager && dependencies.experienceSyncProposals
+        ? {
+            approvals: dependencies.approvalManager,
+            proposals: dependencies.experienceSyncProposals,
+          }
+        : undefined,
     ),
     createDeclineResumeMaterialTool(
       dependencies.store,

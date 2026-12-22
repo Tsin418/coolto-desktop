@@ -118,6 +118,11 @@ export class CooltoAgent {
   public get toolNames(): string[] {
     return this.#agent.state.tools.map((tool) => tool.name);
   }
+  /** What every request carries besides the messages, for context-size estimates. */
+  public get instructionText(): string {
+    const { systemPrompt, tools } = this.#agent.state;
+    return systemPrompt + JSON.stringify(tools.map(({ name, description, parameters }) => ({ name, description, parameters })));
+  }
   public setTools(tools: AgentTool[]): void {
     if (this.isRunning) throw new Error("Agent 运行期间不能切换工具");
     this.#agent.state.tools = tools;
@@ -127,7 +132,8 @@ export class CooltoAgent {
     return this.#run.bind(signal, () => this.#agent.abort());
   }
   public get runSignal(): AbortSignal | undefined { return this.#run.signal; }
-  public async prompt(input: string): Promise<void> {
+  /** `timestamp` identifies the user message, so a host can save it before the run. */
+  public async prompt(input: string, timestamp = Date.now()): Promise<void> {
     const text = input.trim();
     if (text.length === 0) return;
     this.#run.throwIfAborted();
@@ -142,7 +148,7 @@ export class CooltoAgent {
     this.#turnGovernor?.reset();
     this.#outputRepetitionGuard.reset();
     try {
-      await this.#agent.prompt(text);
+      await this.#agent.prompt({ role: "user", content: [{ type: "text", text }], timestamp });
       this.#requireToolCall = false;
       if (!this.#run.aborted) await this.#recoverAfterPrompt();
     } finally {
@@ -196,13 +202,14 @@ export class CooltoAgent {
   public async resolveApproval(
     requestId: string,
     decision: ApprovalDecision,
+    answerTimestamp?: number,
   ): Promise<void> {
     if (!this.#approvalManager) {
       throw new Error("当前 Agent 未配置审批管理器");
     }
     await this.#approvalManager.resolve(requestId, decision);
     if (decision.type === "custom") {
-      await this.prompt(decision.text);
+      await this.prompt(decision.text, answerTimestamp);
     }
   }
   public cancel(): void {

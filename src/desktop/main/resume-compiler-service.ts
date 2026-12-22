@@ -69,7 +69,7 @@ export class ElectronResumeCompilerService implements ResumePdfCompiler {
         displayHeaderFooter: false,
         printBackground: true,
         scale: 1,
-        margins: { marginType: "none" },
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
         preferCSSPageSize: true,
       });
       const screenshot = captureScreenshot
@@ -180,6 +180,10 @@ export class ElectronResumeCompilerService implements ResumePdfCompiler {
         nodeIntegration: false,
         sandbox: true,
         backgroundThrottling: false,
+        // Line heights snap to device pixels, so a window at the monitor's scale measured up to
+        // 0.8% less of the page than printToPDF lays out. Rendering offscreen at scale 1 matches
+        // the PDF on every display, and its frames are not throttled like a hidden window's.
+        offscreen: { deviceScaleFactor: 1 },
         partition: `resume-renderer-${process.pid}`,
       },
     });

@@ -19,6 +19,17 @@ const ARABIC_NUMBER_REGEX = new RegExp(
   "giu",
 );
 
+/**
+ * "2B" for "to business" ("2B业务", "2B/2C", "2b SaaS") is a word, not two billion. Only wording
+ * that cannot follow an amount counts; "2B 美元", "2B users" and "用户规模2B" stay claims.
+ */
+const TO_BUSINESS_REGEX = new RegExp(
+  String.raw`(?<![\p{Sc}\d.,]\s*)(?<!\p{Script=Latin})2b(?=\s*(?:业务|产品|端|侧|客户|销售(?!额|量|收入)` +
+    String.raw`|行业|市场|平台|企业|领域|模式|场景|赛道|方向|服务|软件|营销|运营|获客|商业|解决方案|saas` +
+    String.raw`|[/、和与及&+]\s*2c(?!\p{Script=Latin})))|(?<=(?<![\p{Script=Latin}\d])2c\s*[/、和与及&+]\s*)2b(?![\p{Script=Latin}\d])`,
+  "giu",
+);
+
 const THOUSANDS_GROUPED = /^\d{1,3}(?:,\d{3})+(?:\.\d+)*$/u;
 
 const UNIT_MULTIPLIERS: Record<string, number> = {
@@ -52,7 +63,8 @@ export function normalizeNumberText(value: string): string {
 
 /** Raw Arabic number tokens of already-normalized text, in source order. */
 export function arabicNumberTokens(text: string): string[] {
-  return [...text.matchAll(ARABIC_NUMBER_REGEX)].flatMap((match) => {
+  const claims = text.replace(TO_BUSINESS_REGEX, "  ");
+  return [...claims.matchAll(ARABIC_NUMBER_REGEX)].flatMap((match) => {
     const digits = match[1]!;
     if (!digits.includes(",") || THOUSANDS_GROUPED.test(digits)) {
       return [match[0]];

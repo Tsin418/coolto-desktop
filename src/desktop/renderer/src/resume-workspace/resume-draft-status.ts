@@ -1,6 +1,22 @@
 import type { ResumeWorkspaceStatus } from
   "../../../../resume/workspace/types.js";
+import {
+  resumeBlockedReason,
+  type ResumeBlockedReason,
+} from "../../../../resume/workspace/blocked-reason.js";
+import type { ResumeDraftDetail } from "../../../shared/types.js";
 import { translate } from "../i18n/locale.js";
+
+/** Why Save and Export are disabled for this draft; undefined when they are not. */
+export function resumeDraftBlockedReason(
+  draft: Pick<ResumeDraftDetail, "generationReadiness" | "compileResult" | "pendingChange">,
+): ResumeBlockedReason | undefined {
+  return resumeBlockedReason({
+    blockers: draft.generationReadiness.blockers,
+    violations: draft.compileResult.violations,
+    pendingChange: Boolean(draft.pendingChange),
+  });
+}
 
 export function resumeDraftProgressLabel(input: {
   workspaceStatus?: ResumeWorkspaceStatus;

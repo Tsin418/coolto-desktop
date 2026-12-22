@@ -1229,7 +1229,11 @@ test("source expansion retains user-provided facts for selected experiences", as
       items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
     }),
   );
-  const add = createAddResumeMaterialTool(value.store, () => 1_234_567);
+  const add = createAddResumeMaterialTool(
+    value.store,
+    () => 1_234_567,
+    () => "补充了真实的用户访谈方法",
+  );
   const added = text(
     await add.execute("material-before-expand", {
       candidateId: first.candidateId,
@@ -1842,7 +1846,11 @@ test("a user-supplied fact must be integrated before page-fill expansion", async
     items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
   }));
   value.store.restore(underfilledWorkspace(value.store.latest()!, 0.84));
-  const add = createAddResumeMaterialTool(value.store, () => 55_555);
+  const add = createAddResumeMaterialTool(
+    value.store,
+    () => 55_555,
+    () => "组织 6 场用户访谈并形成产品需求优先级",
+  );
   const added = text(await add.execute("new-grounded-page-fact", {
     candidateId: created.candidateId,
     expectedRevision: written.revision,
@@ -1998,7 +2006,11 @@ test("two consecutive zero-growth page-fill rounds pause for user material", asy
   assert.match(second.nextAction.question, /具体职责|项目背景|方法|结果/u);
   assert.equal(second.materialRequest.kind, "page_fill_stalled");
 
-  const add = createAddResumeMaterialTool(value.store, () => 66_666);
+  const add = createAddResumeMaterialTool(
+    value.store,
+    () => 66_666,
+    () => "补充完成 5 场需求评审并记录关键决策",
+  );
   const resumed = text(await add.execute("resume-after-page-stall", {
     candidateId: created.candidateId,
     expectedRevision: workspace.revision,
@@ -2445,7 +2457,11 @@ test("add_resume_material appends user facts without mutating the source snapsho
   const created = await createWorkspace(value);
   const sourceBefore = value.store.latest()!.sourceSnapshot.experiences
     .find((item) => item.id === "work-1")!.content;
-  const add = createAddResumeMaterialTool(value.store, () => 1_234_567);
+  const add = createAddResumeMaterialTool(
+    value.store,
+    () => 1_234_567,
+    () => "独立搭建自动化检查流程并覆盖 5 个数据源",
+  );
   const payload = text(
     await add.execute("material", {
       candidateId: created.candidateId,

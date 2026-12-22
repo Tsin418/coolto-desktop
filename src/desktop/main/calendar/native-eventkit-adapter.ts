@@ -32,7 +32,14 @@ export class NativeEventKitAdapter implements CalendarAdapter {
     level: "write_only" | "full_access",
   ): Promise<CalendarAuthorizationStatus> {
     const binding = requireCalendarBinding();
-    const result = response(await binding.calendarRequestAccess!(level));
+    const reply = await binding.calendarRequestAccess!(level);
+    // A refusal comes back as a failure without a reason. Once the user (or an
+    // earlier choice, or a policy) has decided, the status says what happened.
+    const decided = authorization(binding.calendarAuthorizationStatus!());
+    if (parsed(reply).ok !== true && decided !== "not_determined" && decided !== "unavailable") {
+      return decided;
+    }
+    const result = response(reply);
     const numeric = typeof result.status === "number" ? result.status : -1;
     return authorization(["not_determined", "restricted", "denied", "write_only",
       "full_access"][numeric] ?? "unavailable");
@@ -81,13 +88,17 @@ function nativeEventKitAvailable(): boolean {
   return canUseNativeEventKit(process.platform, app.runningUnderARM64Translation);
 }
 
-function response(serialized: string): Record<string, unknown> {
+function parsed(serialized: string): Record<string, unknown> {
   let value: unknown;
   try { value = JSON.parse(serialized); } catch { throw new Error("EventKit 返回无效结果"); }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("EventKit 返回无效结果");
   }
-  const result = value as Record<string, unknown>;
+  return value as Record<string, unknown>;
+}
+
+function response(serialized: string): Record<string, unknown> {
+  const result = parsed(serialized);
   if (result.ok !== true) {
     throw new Error(typeof result.error === "string" ? result.error : "EventKit 操作失败");
   }

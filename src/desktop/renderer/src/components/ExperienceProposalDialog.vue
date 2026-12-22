@@ -28,7 +28,7 @@ const confirmLabel = computed(() => {
   if (props.busy) return translate("正在处理…");
   return props.proposal.kind === "restore_revision"
     ? translate("确认恢复")
-    : translate("确认并写入 Outbox");
+    : translate("确认并保存");
 });
 
 function dismiss(): void {

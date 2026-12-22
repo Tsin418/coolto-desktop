@@ -1,4 +1,6 @@
-import type { ApprovalDraft } from "../approvals/types.js";
+import type { ApprovalDraft, ApprovalPreviewField } from "../approvals/types.js";
+import type { InterviewInput } from "../tracker/child-types.js";
+import { isIanaTimeZone, resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
 import type {
   InboxApplicationProposalView,
   InboxInterviewProposalView,
@@ -31,8 +33,8 @@ export function createInboxApplicationApprovalDraft(
         title: `证据 ${index + 1}`, description: quote,
       })),
       warnings: [
-        "BE5 首版不自动迁移状态；每一条邮件信号都需要你确认。",
-        "接受后写入现有 Application LocalSyncStore/Outbox，不修改或发送邮件。",
+        "投递状态不会自动变更；每一条邮件信号都需要你确认。",
+        "接受后更新这台电脑上的投递记录；不会修改或发送邮件。",
       ],
     },
   };
@@ -51,19 +53,50 @@ export function createInboxInterviewApprovalDraft(
       summary: [
         { label: "岗位", value: `${proposal.companyName} · ${proposal.roleName}` },
         { label: "邮件来源", value: proposal.sender },
+        { label: "邮件主题", value: proposal.subject },
         { label: "Agent 置信度", value: `${proposal.confidence}%` },
-        { label: "轮次", value: String(proposal.next.roundNumber) },
-        { label: "类型", value: proposal.next.interviewType },
-        { label: "时间", value: proposal.next.scheduledAt ?? "未确认" },
-        { label: "时区", value: proposal.next.timezone },
-        { label: "状态", value: proposal.next.status },
+        ...interviewFields(proposal),
       ],
       items: proposal.evidenceQuotes.map((quote, index) => ({
         title: `证据 ${index + 1}`, description: quote,
       })),
       warnings: [
-        "接受后写入现有 Interview Proposal/LocalSyncStore/Outbox；不会修改或发送邮件。",
+        "接受后把面试安排保存到这台电脑；不会修改或发送邮件。",
       ],
     },
   };
+}
+
+/**
+ * Every field the accepted proposal writes. They come from untrusted mail text, so a meeting
+ * link planted in the mail must be seen here before it lands in the Tracker. An update shows
+ * the saved value too: `old → new`.
+ */
+function interviewFields(proposal: InboxInterviewProposalView): ApprovalPreviewField[] {
+  const next = fieldValues(proposal.next);
+  const current = proposal.current ? fieldValues(proposal.current) : null;
+  return Object.entries(next).map(([label, value]) => {
+    const before = current?.[label] ?? value;
+    return { label, value: before === value ? value : `${before} → ${value}` };
+  });
+}
+
+function fieldValues(value: InterviewInput): Record<string, string> {
+  return {
+    "轮次": String(value.roundNumber),
+    "类型": value.interviewType,
+    "时间": value.scheduledAt ? wallTime(value.scheduledAt, value.timezone) : "未确认",
+    "时区": value.timezone,
+    "时长（分钟）": String(value.durationMinutes ?? "—"),
+    "地点或链接": value.locationOrLink?.trim() || "—",
+    "面试官": value.interviewer?.trim() || "—",
+    "状态": value.status,
+  };
+}
+
+/** The clock in the interview's own zone: a saved `02:00Z` and a mailed `10:00` can be the same time. */
+function wallTime(scheduledAt: string, timezone: string): string {
+  const instant = isIanaTimeZone(timezone) ? resolveInstant(scheduledAt, timezone) : Number.NaN;
+  return Number.isFinite(instant)
+    ? wallTimeOf(new Date(instant).toISOString(), timezone).replace("T", " ") : scheduledAt;
 }

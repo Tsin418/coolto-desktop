@@ -3,10 +3,10 @@ import type { ExperienceSummary } from "@desktop/types";
 import { computed } from "vue";
 import {
   experienceCategoryLabel,
-  EXPERIENCE_SYNC_LABELS,
   experienceDateRange,
   experienceSubtitle,
 } from "../../../../experience/timeline-labels";
+import { assetSyncLabel } from "../job-assets/job-repository-labels";
 import { translateDateRange, translateFormat } from "../i18n/locale";
 import { experienceMatchContext } from "../../../../experience/timeline-model";
 import ExperienceHighlightedText from "./ExperienceHighlightedText.vue";
@@ -60,7 +60,7 @@ const context = computed(() => {
           class="experience-sync-label"
           :class="experience.syncStatus"
         >
-          {{ $t(EXPERIENCE_SYNC_LABELS[experience.syncStatus]) }}
+          {{ assetSyncLabel(experience.syncStatus) }}
         </span>
       </span>
       <small v-if="context" class="experience-match-context">

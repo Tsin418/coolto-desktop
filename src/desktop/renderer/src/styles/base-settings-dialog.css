@@ -218,7 +218,7 @@
 
 @media (max-width: 720px) {
   .settings-dialog {
-    width: calc(100vw - 24px);
+    width: 100%;
     height: min(560px, calc(100vh - 24px));
     max-height: calc(100vh - 24px);
   }

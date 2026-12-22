@@ -20,6 +20,16 @@ const BUSINESS_KINDS = [
   { entityType: "job_description" as const, kind: "jd", folder: "jds" },
   { entityType: "resume" as const, kind: "resume", folder: "resumes" },
   { entityType: "application" as const, kind: "application", folder: "applications" },
+  {
+    entityType: "application_status_event" as const,
+    kind: "application_status_event",
+    folder: "application-status-events",
+  },
+  { entityType: "interview_round" as const, kind: "interview_round", folder: "interviews" },
+  { entityType: "application_note" as const, kind: "application_note", folder: "notes" },
+  { entityType: "reminder" as const, kind: "reminder", folder: "reminders" },
+  { entityType: "user_profile" as const, kind: "user_profile", folder: "profile" },
+  { entityType: "user_preference" as const, kind: "user_preference", folder: "preferences" },
 ];
 
 const STRIP_KEYS = new Set([
@@ -30,8 +40,9 @@ const STRIP_KEYS = new Set([
 
 /**
  * Build a CloudExportSnapshotV1-shaped package from the local sync store so OSS
- * 「导出本机数据」includes experiences / JDs / resumes / applications even when
- * includeCloudAssets is false (no Coolto cloud).
+ * 「导出本机数据」includes everything the user entered (experiences, JDs, resumes,
+ * applications with their records, profile, preferences) even when includeCloudAssets
+ * is false (no Coolto cloud).
  */
 export function buildLocalBusinessSnapshot(input: {
   source: LocalBusinessExportSource;
@@ -54,7 +65,8 @@ export function buildLocalBusinessSnapshot(input: {
       const value = sanitizeExportValue(entity.payload);
       const body = canonicalExportJson(value);
       entries.push({
-        path: `local-business/${spec.folder}/${entity.entityId}.json`,
+        // The profile is stored under the owner id, which an export never names.
+        path: `local-business/${spec.folder}/${spec.kind === "user_profile" ? "profile" : entity.entityId}.json`,
         kind: spec.kind,
         bytes: Buffer.byteLength(body, "utf8"),
         sha256: createHash("sha256").update(body, "utf8").digest("hex"),

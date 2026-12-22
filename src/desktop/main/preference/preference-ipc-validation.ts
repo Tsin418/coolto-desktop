@@ -73,7 +73,7 @@ export function mutationInput(value: unknown, partial = false): PreferencePartia
     record.scope = scope;
   }
   if (record.priority !== undefined || !partial) {
-    if (!Number.isInteger(record.priority) || record.priority < 0 || record.priority > 100) throw new Error("Preference priority 必须是 0 到 100 的整数");
+    if (typeof record.priority !== "number" || !Number.isInteger(record.priority) || record.priority < 0 || record.priority > 100) throw new Error("Preference priority 必须是 0 到 100 的整数");
   }
   if (record.source !== undefined && record.source !== "explicit_user" && record.source !== "behavior_confirmed") throw new Error("Preference source 无效");
   if (record.sourceSuggestionHash !== undefined && record.sourceSuggestionHash !== null &&

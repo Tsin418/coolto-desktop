@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { InterviewRound } from "../tracker/child-types.js";
 import type { Reminder } from "../tracker/child-types.js";
 import type { ApplicationRecord } from "../tracker/types.js";
+import { calendarTimezone } from "./calendar-timezone.js";
 import type { CalendarEventDraft } from "./calendar-types.js";
 
 type CalendarApplication = Pick<
@@ -47,8 +48,8 @@ export function interviewCalendarEvent(input: {
   if (!interview.durationMinutes || interview.durationMinutes < 1) {
     throw new CalendarMappingError("missing_duration", "面试时长尚未确认");
   }
-  const timezone = interview.timezone.trim();
-  if (!validTimezone(timezone)) {
+  const timezone = calendarTimezone(interview.timezone);
+  if (!timezone) {
     throw new CalendarMappingError("invalid_timezone", "面试时区无效");
   }
   const deepLink = safeDeepLink(input.deepLink);
@@ -95,15 +96,6 @@ function safeDeepLink(value: string): string {
     return url.toString();
   } catch {
     throw new CalendarMappingError("invalid_deep_link", "Calendar 深链无效");
-  }
-}
-
-function validTimezone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value }).format(0);
-    return true;
-  } catch {
-    return false;
   }
 }
 

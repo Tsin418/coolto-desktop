@@ -1,7 +1,8 @@
 import { ref } from "vue";
 
-import type { JdArtifactData } from "@desktop/types";
+import type { ChatMessage, JdArtifactData } from "@desktop/types";
 import { anchorUnassigned } from "@desktop/artifact-anchor";
+import { endOfEarlierTurn } from "./chat-session-helpers";
 
 export function useJdArtifacts() {
   const jdArtifacts = ref<JdArtifactData[]>([]);
@@ -48,10 +49,16 @@ export function useJdArtifacts() {
     if (found) activeJd.value = { ...found };
   }
 
-  function anchorPending(conversationId: string, messageId?: string): void {
+  function anchorPending(
+    conversationId: string,
+    newestReply?: string,
+    messages: ChatMessage[] = [],
+  ): void {
     const list = byConversation.get(conversationId);
     if (!list) return;
-    anchorUnassigned(list, messageId);
+    for (const item of list) {
+      anchorUnassigned([item], endOfEarlierTurn(messages, item.createdAt) ?? newestReply);
+    }
     syncView(conversationId);
   }
 

@@ -5,6 +5,7 @@ import type { ApplicationFormModel } from "../tracker/application-form";
 import DialogSelect from "./DialogSelect.vue";
 import type { DialogSelectOption } from "./dialog-select-types";
 import { translate } from "../i18n/locale";
+import { resumeOptionLabel } from "../job-assets/job-repository-labels";
 
 const props = defineProps<{
   references: ApplicationReferenceOptions;
@@ -28,7 +29,7 @@ const jdOptions = computed<DialogSelectOption[]>(() => [
 
 const resumeOptions = computed<DialogSelectOption[]>(() => [
   { value: "", label: translate(props.requireReferences ? "请选择实际投递 Resume" : "不关联") },
-  ...props.references.resumes.map((item) => ({ value: item.id, label: item.title })),
+  ...props.references.resumes.map((item) => ({ value: item.id, label: resumeOptionLabel(item) })),
 ]);
 </script>
 

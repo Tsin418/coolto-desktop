@@ -6,7 +6,10 @@ import {
   maximumSafeResumeLineSpacingPercent,
   scaledResumeBodyLineHeight,
 } from "../../../../resume/layout-line-spacing";
-import { measureResumePageGeometry } from "../resume-renderer/dom-measurement";
+import {
+  measureResumePageGeometry,
+  type ResumePageGeometry,
+} from "../resume-renderer/dom-measurement";
 import type { ResumeTemplateManifestEntry } from "../resume-renderer/template";
 
 export function useResumeLineSpacingPreview(input: {
@@ -44,6 +47,10 @@ export function useResumeLineSpacingPreview(input: {
     const page = frame?.querySelector<HTMLElement>(".resume-document-page");
     if (!frame || !page || !template) return;
     const scale = layoutScale(frame);
+    const compilerGap = compilerUsageGap(
+      input.draft().compileResult.usageRatio,
+      measureResumePageGeometry(page, scale),
+    );
     const maximum = maximumSafeResumeLineSpacingPercent({
       maximumUsageRatio:
         input.draft().compileResult.effectiveTargetBand.maximum,
@@ -56,7 +63,8 @@ export function useResumeLineSpacingPreview(input: {
             percent,
           )),
         );
-        return measureResumePageGeometry(page, scale);
+        const visible = measureResumePageGeometry(page, scale);
+        return { ...visible, usageRatio: visible.usageRatio + compilerGap };
       },
     });
     apply();
@@ -64,6 +72,17 @@ export function useResumeLineSpacingPreview(input: {
   }
 
   return { setTemplate, apply, refreshMaximum };
+}
+
+/**
+ * How much more of the page the compiler counts than this window shows. Line heights snap to the
+ * monitor's pixels here and to scale 1 in the compiler; the difference stays the same at every
+ * spacing, give or take a pixel. Measure the page as drawn, before trying other spacings.
+ */
+function compilerUsageGap(compiledUsageRatio: number, drawn: ResumePageGeometry): number {
+  const pixel = RESUME_LAYOUT_TOLERANCE_PX / Math.max(1, drawn.availableHeightPx);
+  const gap = compiledUsageRatio - drawn.usageRatio;
+  return gap > pixel ? gap + pixel : 0;
 }
 
 /** The editor zooms the page with `transform: scale()`; measure in layout px. */

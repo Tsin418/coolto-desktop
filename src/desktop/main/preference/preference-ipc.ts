@@ -2,7 +2,7 @@ import type { IpcMain } from "electron";
 
 import { resolvePreferences } from "../../../preference/resolution.js";
 import type { PreferenceResolutionV1 } from "../../../preference/types.js";
-import type { PreferenceSignalReader } from "../agent-task/preference-signal-reader.js";
+import type { PreferenceSignalReader } from "../../../agent-task/preference-signal-reader.js";
 import type { PreferenceSuggestionStore } from "../agent-task/preference-suggestion-store.js";
 import { PreferenceProposalService } from "./preference-proposal-service.js";
 import { PreferenceSyncStore } from "./preference-sync-store.js";

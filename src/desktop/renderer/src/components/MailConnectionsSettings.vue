@@ -3,6 +3,7 @@ import { CalendarClock, Check, LoaderCircle, Mail, Unplug } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 
 import type { DesktopApi, MailConnectionView, MailProviderView } from "@desktop/types";
+import { ipcErrorText } from "../app/ipc-error-text";
 import MailScheduleLoopDialog from "../agent-tasks/MailScheduleLoopDialog.vue";
 
 const props = defineProps<{ api: DesktopApi; conversationId: string }>();
@@ -18,12 +19,14 @@ onMounted(load);
 
 async function load(): Promise<void> {
   error.value = undefined;
-  try {
-    [providers.value, connections.value] = await Promise.all([
-      props.api.mailConnections.providers(), props.api.mailConnections.list(),
-    ]);
-  } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : String(reason);
+  // Apart from each other: an unreadable connection file must not take the Connect buttons away.
+  const [available, saved] = await Promise.allSettled([
+    props.api.mailConnections.providers(), props.api.mailConnections.list(),
+  ]);
+  if (available.status === "fulfilled") providers.value = available.value;
+  if (saved.status === "fulfilled") connections.value = saved.value;
+  for (const result of [available, saved]) {
+    if (result.status === "rejected") error.value = ipcErrorText(result.reason);
   }
 }
 
@@ -34,7 +37,7 @@ async function connect(provider: MailProviderView["provider"]): Promise<void> {
     await props.api.mailConnections.connect(provider);
     await load();
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : String(reason);
+    error.value = ipcErrorText(reason);
   } finally { busy.value = undefined; }
 }
 
@@ -50,7 +53,7 @@ async function disconnect(connectionId: string): Promise<void> {
     confirmingDisconnect.value = undefined;
     await load();
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : String(reason);
+    error.value = ipcErrorText(reason);
   } finally { busy.value = undefined; }
 }
 

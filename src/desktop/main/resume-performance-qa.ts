@@ -9,10 +9,8 @@ import { ElectronResumeCompilerService } from "./resume-compiler-service.js";
 import {
   runPerformanceSession,
 } from "./resume-performance-session.js";
-import type {
-  PerformanceManifest,
-  PerformanceRun,
-} from "./resume-performance-session.js";
+import type { PerformanceRun } from "./resume-performance-quality.js";
+import type { PerformanceManifest } from "./resume-performance-session.js";
 
 const localApiBaseUrl = "http://127.0.0.1:8080";
 

@@ -5,8 +5,8 @@ export function desktopErrorMessage(error: unknown): string {
     .replace(/^Error invoking remote method '[^']+':\s*/u, "")
     .replace(/^Error:\s*/u, "");
 
-  if (/insufficient_credits|余额不足|402/iu.test(cleaned)) {
-    return "余额不足，请先补充额度或等待每周免费额度恢复。";
+  if (/insufficient_credits|余额不足|(?<!\d)402(?!\d)/iu.test(cleaned)) {
+    return "模型服务账户余额不足，请到服务商处充值后再试。";
   }
   if (/already processing/iu.test(cleaned)) {
     return "正在处理上一条消息，请稍候再试。";

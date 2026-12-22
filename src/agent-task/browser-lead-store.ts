@@ -41,8 +41,11 @@ export class BrowserLeadStore {
           lead.dedupeKey === dedupeKey,
         );
         if (existing) {
-          existing.state = existing.contentHash === contentHash
-            ? "unchanged" : "changed";
+          // A change stays visible until the new content has been evaluated.
+          const pending = existing.state === "changed" &&
+            !state.leadEvaluations.some((value) => evaluates(value, existing));
+          existing.state = existing.contentHash !== contentHash || pending
+            ? "changed" : "unchanged";
           Object.assign(existing, listing, { contentHash, lastSeenAt: now });
           return existing;
         }
@@ -114,7 +117,8 @@ export class BrowserLeadStore {
       if (!input.rationale.trim()) throw new Error("Lead evaluation 必须包含理由");
       const evaluation: BrowserLeadEvaluationV1 = {
         version: 1, id: uuidV7(), ownerId: this.ownerId,
-        taskId: input.taskId, leadId: input.leadId, runId: input.runId,
+        taskId: input.taskId, leadId: input.leadId,
+        leadContentHash: scoredContentHash(lead), runId: input.runId,
         score: input.score, shortlisted: input.shortlisted,
         rationale: input.rationale.trim().slice(0, 4000),
         evidenceRefs: [...new Set(input.evidenceRefs ?? [])],
@@ -125,14 +129,19 @@ export class BrowserLeadStore {
     });
   }
 
+  /** Latest evaluation of each lead's current content; a score given to older content is stale. */
   public latestEvaluations(
     taskId: string,
   ): Promise<BrowserLeadEvaluationV1[]> {
     return this.repository.read((state) => {
       requireTask(state.tasks, taskId, this.ownerId);
+      const leads = new Map(state.browserLeads.map((lead) => [lead.id, lead] as const));
       const latest = new Map<string, BrowserLeadEvaluationV1>();
       for (const evaluation of state.leadEvaluations) {
-        if (evaluation.taskId === taskId) latest.set(evaluation.leadId, evaluation);
+        const lead = leads.get(evaluation.leadId);
+        if (evaluation.taskId === taskId && lead && evaluates(evaluation, lead)) {
+          latest.set(evaluation.leadId, evaluation);
+        }
       }
       return [...latest.values()];
     });
@@ -151,6 +160,19 @@ export class BrowserLeadStore {
       );
     }
   }
+}
+
+function evaluates(evaluation: BrowserLeadEvaluationV1, lead: BrowserLeadV1): boolean {
+  if (evaluation.leadId !== lead.id) return false;
+  return evaluation.leadContentHash === undefined
+    ? lead.state !== "changed"
+    : evaluation.leadContentHash === scoredContentHash(lead);
+}
+
+/** What a score depends on. Boards bump `sourceUpdatedAt` without changing the posting. */
+function scoredContentHash(lead: BrowserLeadV1): string {
+  const { company, role, location, workplaceType, description } = lead;
+  return canonicalHash({ company, role, location, workplaceType, description });
 }
 
 function normalizeListing(

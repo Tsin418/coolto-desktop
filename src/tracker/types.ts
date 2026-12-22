@@ -104,9 +104,14 @@ export interface ApplicationReferenceOption {
   title: string;
 }
 
+export interface ApplicationResumeOption extends ApplicationReferenceOption {
+  /** The job a tailored resume was written for: null once deleted, absent for a general resume. */
+  targetJdTitle?: string | null;
+}
+
 export interface ApplicationReferenceOptions {
   jds: ApplicationReferenceOption[];
-  resumes: ApplicationReferenceOption[];
+  resumes: ApplicationResumeOption[];
 }
 
 export interface ApplicationDuplicateWarning {

@@ -29,7 +29,7 @@ export function experienceProposalTitle(
     archive: "确认归档经历",
     restore: "确认恢复经历",
     delete: "确认删除经历",
-    accept_server: "确认接受服务端版本",
+    accept_server: "确认采用另一版本",
     reapply: "确认重新应用本地修改",
     save_as_new: "确认另存为新经历",
     restore_revision: "确认恢复历史正文",
@@ -50,19 +50,19 @@ export function experienceProposalImpact(
     return translate("删除后将从普通经历仓库移除且不能在普通界面恢复；已有冻结事实不会被删除。");
   }
   if (proposal.kind === "accept_server" && !proposal.next) {
-    return translate("服务端已经删除这条经历；接受后本地副本也会从普通经历仓库移除。");
+    return translate("另一版本已经删除这条经历；接受后当前内容也会从经历仓库移除。");
   }
   if (proposal.kind === "reapply") {
-    return translate("本地修改将基于最新服务端版本重新提交，不会静默覆盖未知版本。");
+    return translate("本地修改将基于另一版本重新保存。");
   }
   if (proposal.kind === "save_as_new") {
-    return translate("本地内容会保存为一条新的独立经历，原同步问题按服务端事实处理。");
+    return translate("本地内容会保存为一条新的独立经历，原经历按另一版本处理。");
   }
   if (proposal.kind === "restore_revision") {
     return translate("只恢复所选历史正文；其他字段保持当前值，并创建新的不可变正文版本。原历史不会被覆盖。");
   }
   return proposal.kind === "create"
-    ? translate("确认后先保存到本机并写入 Outbox，随后由同步链路提交。")
+    ? translate("确认后保存到这台电脑。")
     : revisionChanged(proposal)
       ? translate("经历正文已变化，将创建新的不可变正文版本。")
       : translate("正文没有变化，本次只更新元数据，不会创建新的正文版本。");

@@ -53,6 +53,7 @@ function displayScore(report: MatchReportArtifactData): number {
       <div class="match-card-meta">
         <span class="match-tier-badge" :style="{ color: tierColor(report.tier) }">
           {{ tierLabel(report.tier) }}
+          <span v-if="report.expired" class="match-expired-badge">{{ $t('已失效') }}</span>
         </span>
         <strong class="match-jd-title">{{ report.jdTitle }}</strong>
         <span v-if="report.jdCompany" class="match-jd-company">{{ report.jdCompany }}</span>

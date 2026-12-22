@@ -5,7 +5,9 @@ import type {
   ApplicationListOptions,
   ApplicationListResult,
   ApplicationRecord,
+  ApplicationReferenceOption,
   ApplicationReferenceOptions,
+  ApplicationResumeOption,
   ApplicationTombstone,
   ApplicationTransitionInput,
   ApplicationUpdateInput,
@@ -65,7 +67,7 @@ export class ApplicationSyncStore {
     await this.initialSync();
     return {
       jds: this.#referenceOptions("job_description"),
-      resumes: this.#referenceOptions("resume"),
+      resumes: this.#referenceOptions("resume").map((option) => this.#withTargetJd(option)),
     };
   }
 
@@ -140,7 +142,7 @@ export class ApplicationSyncStore {
     await this.initialSync();
     const entity = this.#active(id);
     const now = new Date().toISOString();
-    // Its interviews, notes and reminders are deleted in the same transaction.
+    // Its interviews, notes, reminders and status history are deleted in the same transaction.
     this.store.enqueueMany(applicationDeleteMutations(this.store, entity, operationId, now));
     this.trigger();
     const tombstone = this.store.getEntity("application", entity.entityId);
@@ -217,6 +219,14 @@ export class ApplicationSyncStore {
           : [];
       })
       .sort((left, right) => left.title.localeCompare(right.title, "zh-CN"));
+  }
+
+  #withTargetJd(option: ApplicationReferenceOption): ApplicationResumeOption {
+    const jdId = this.store.getEntity("resume", option.id)?.payload.jdId;
+    if (typeof jdId !== "string" || !jdId) return option;
+    const jd = this.store.getEntity("job_description", jdId);
+    const title = jd?.operation === "delete" ? undefined : jd?.payload.title;
+    return { ...option, targetJdTitle: typeof title === "string" ? title : null };
   }
 
   #resumeContentHash(id: string | null | undefined): string | null {

@@ -7,6 +7,7 @@ import type {
   PreferenceWriteProposalV1,
 } from "@desktop/types";
 import type { PreferenceMutationInputV1 } from "../../../../preference/types.js";
+import { desktopErrorMessage } from "../chat/desktop-error-message";
 import {
   preferenceDraft,
   preferenceFormErrors,
@@ -116,7 +117,7 @@ export function usePreferenceDialog(api: DesktopApi) {
   async function run(action: () => Promise<void>): Promise<void> {
     busy.value = true; error.value = undefined;
     try { await action(); } catch (reason) {
-      error.value = reason instanceof Error ? reason.message : "偏好操作失败";
+      error.value = reason instanceof Error ? desktopErrorMessage(reason) : "偏好操作失败";
     } finally { busy.value = false; }
   }
 

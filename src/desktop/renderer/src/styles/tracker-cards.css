@@ -65,8 +65,8 @@
 .tracker-exact-status.status-offer { background: color-mix(in srgb, #5c9e6f 14%, var(--surface)); color: #4c875e; }
 .tracker-exact-status.status-rejected { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger); }
 .tracker-exact-status.status-no_response { color: var(--muted-light); }
-.tracker-sync-state.pending { color: #9a7a2a; }
-.tracker-sync-state.conflict { color: var(--danger); }
+.tracker-sync-state.conflict,
+.tracker-sync-state.failed { color: var(--danger); }
 
 .tracker-card-meta,
 .tracker-card-refs {

@@ -113,5 +113,6 @@ export interface BrowserAgentController extends BrowserPageReader {
     timeoutMs?: number,
     signal?: AbortSignal,
   ): Promise<BrowserDownloadResult>;
+  /** Rejects with SubmissionNotAttemptedError only when the click certainly did not happen. */
   submitElement(fillId: string): Promise<void>;
 }

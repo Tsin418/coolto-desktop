@@ -74,8 +74,8 @@ defineEmits<{
         class="experience-refresh icon-button"
         type="button"
         :disabled="syncing"
-        :aria-label="$t('同步全部')"
-        :title="$t('同步全部')"
+        :aria-label="$t('刷新保存状态')"
+        :title="$t('刷新保存状态')"
         @click="$emit('syncAll')"
       >
         <CloudUpload :size="16" :class="{ spin: syncing }" aria-hidden="true" />

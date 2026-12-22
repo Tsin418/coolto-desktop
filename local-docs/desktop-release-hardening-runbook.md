@@ -205,7 +205,7 @@ bytecode 作为通用发行壳，也不得把“在构建机可运行”当作�
 
 ### 10.1 发布源架构
 
-- 服务器：`43.132.228.181`（Ubuntu 24.04 + Docker + Caddy），域名 `*.coolto.com.cn`。
+- 服务器：`<release-server>`（Ubuntu 24.04 + Docker + Caddy），域名 `*.coolto.com.cn`。
 - 发布目录：`/srv/coolto-releases/`（root:root 0644），经 Caddy 路由
   `home.coolto.com.cn/downloads/` 静态托管（见 `cv-agent-app-be/Caddyfile` 与
   `compose.prod.yaml` 的 caddy volumes）。

@@ -38,7 +38,10 @@ export function createRequestWriteAccessTool(
       "永远不要尝试自行开启或绕过写权限。",
     parameters,
     execute: async (_toolCallId, params) => {
-      if (operator.isWriteAccessGranted()) {
+      // 授权只对获批的标签与网站有效：在别的页面上必须重新弹卡，不能回答「已授予」。
+      const access = operator.checkWriteAccess();
+      if (!access.ok && operator.isReviewing()) throw new Error(access.message);
+      if (access.ok) {
         return {
           content: [
             {

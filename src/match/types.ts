@@ -65,6 +65,8 @@ export interface MatchGap {
 export interface MatchReportJdReference {
   jdId: string;
   jdHash: string | null;
+  /** The requirements as scored; a report without it cannot be verified and counts as outdated. */
+  requirementsHash?: string;
   requirementIds: string[];
 }
 

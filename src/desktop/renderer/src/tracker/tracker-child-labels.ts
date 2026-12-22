@@ -6,6 +6,7 @@ import type {
   TrackerChildKind,
   TrackerMutationKind,
 } from "@desktop/types";
+import { resolveInstant, wallTimeOf } from "../../../../tracker/zoned-instant.js";
 import { localizedRecord, translate } from "../i18n/locale";
 
 export const INTERVIEW_TYPE_LABELS = localizedRecord<InterviewType>({
@@ -29,16 +30,19 @@ export const MUTATION_LABELS = localizedRecord<TrackerMutationKind>({
   create: "新增", update: "修改", delete: "删除",
 });
 
-export function localDateTime(value: string | null | undefined): string {
+/** The `datetime-local` value of an instant on the clock of `timeZone`, or of this computer. */
+export function localDateTime(value: string | null | undefined, timeZone?: string): string {
   if (!value) return "";
+  if (timeZone) return wallTimeOf(value, timeZone);
   const date = new Date(value);
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
-export function isoFromLocal(value: string): string | null {
+/** Reads a `datetime-local` value on the clock of `timeZone`, or of this computer. */
+export function isoFromLocal(value: string, timeZone?: string): string | null {
   if (!value) return null;
-  const time = new Date(value);
-  if (!Number.isFinite(time.getTime())) throw new Error(translate("日期时间无效"));
-  return time.toISOString();
+  const time = resolveInstant(value, timeZone);
+  if (!Number.isFinite(time)) throw new Error(translate("日期时间无效"));
+  return new Date(time).toISOString();
 }

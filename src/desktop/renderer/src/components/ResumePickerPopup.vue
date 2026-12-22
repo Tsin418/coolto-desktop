@@ -56,11 +56,11 @@ onMounted(async () => {
 
 function statusLabel(entry: ResumeLibraryEntry): string {
   const s = entry.syncStatus;
-  if (s === "synced") return translate("已同步");
-  if (s === "cloud_only") return translate("仅云端");
-  if (s === "local_only") return translate("仅本机");
+  if (s === "synced") return translate("已保存");
+  if (s === "cloud_only") return translate("已保存");
+  if (s === "local_only") return translate("本地草稿");
   if (s === "local_changes") return translate("有本地修改");
-  if (s === "cloud_changes") return translate("云端已更新");
+  if (s === "cloud_changes") return translate("已保存版本较新");
   if (s === "conflict") return translate("冲突");
   return "";
 }

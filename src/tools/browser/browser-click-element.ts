@@ -8,6 +8,12 @@ const parameters = Type.Object({
   fillId: Type.String({ minLength: 1, maxLength: 200 }),
 });
 
+function openedTabsNote(tabIds: string[]): string {
+  return tabIds.length === 0 ? "" :
+    `页面在后台打开了新标签页（tabId：${tabIds.join("、")}），当前标签页没有变化；` +
+    "不要重复点击，需要查看时用 browser_select_tab 切换过去再观察。";
+}
+
 /**
  * B3: 点击元素。硬约束：提交/发送按钮拒绝执行。
  * 判定由主进程 evaluateClickTarget 完成（type + 文案正则）；
@@ -29,11 +35,11 @@ export function createBrowserClickElementTool(
       runWriteOperation(
         operator,
         () => operator.clickElement(params.fillId),
-        () => ({
+        ({ openedTabIds }) => ({
           content: [
-            { type: "text", text: `已点击元素 ${params.fillId}。` },
+            { type: "text", text: `已点击元素 ${params.fillId}。${openedTabsNote(openedTabIds)}` },
           ],
-          details: { fillId: params.fillId },
+          details: { fillId: params.fillId, openedTabIds },
         }),
       ),
   };

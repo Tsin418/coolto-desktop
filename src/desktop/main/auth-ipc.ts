@@ -38,6 +38,8 @@ export function registerAuthIpc(
   ipcMain.handle("auth:logout", async () => {
     await resetUserServices();
     await auth.logout();
+    // This build has no sign-in form: the reloaded page restores the local workspace.
+    if (!window.isDestroyed()) window.webContents.reload();
   });
   ipcMain.handle("auth:sync-now", () => auth.syncNow());
 }

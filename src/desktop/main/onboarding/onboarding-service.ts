@@ -111,7 +111,9 @@ export class OnboardingService {
   }
 
   public async skip(): Promise<OnboardingResult> {
-    const current = await this.status();
+    // Onboarding covers the workspace, so a state that cannot be read must not hold the user
+    // there: skipping replaces it.
+    const current = await this.status().catch(initialStatus);
     if (current.state === "completed") {
       return {
         status: current,

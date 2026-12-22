@@ -1,6 +1,8 @@
 import { app, dialog, type BrowserWindow, type IpcMain } from "electron";
 
 import type { WindowDraftSaveState } from "../shared/types.js";
+import { resetQuitFlush, setQuitHold } from "./quit-flush.js";
+import { hideWindowToTray } from "./window-close-hide.js";
 import {
   closePromptAbortsQuit,
   resolveCloseCompletion,
@@ -38,17 +40,27 @@ export class WindowCloseGuard {
       if (action === "allow") return;
       event.preventDefault();
       if (action === "hide") {
-        this.window.hide();
+        hideWindowToTray(this.window);
         return;
       }
       void this.prompt(action === "prompt-hide" ? "hide" : "quit");
     });
+    setQuitHold(() => {
+      if (window.isDestroyed() || resolveWindowCloseAction({
+        forceClose: this.forceClose, quitting: true, draftState: this.state,
+      }) !== "prompt-quit") return false;
+      // After every before-quit listener ran, so an abort is the last word on it.
+      queueMicrotask(() => void this.prompt("quit"));
+      return true;
+    });
     // 页面 beforeunload（如经历页有未保存修改）静默拦下关闭时，本次退出已被取消；
     // 复位退出状态，否则之后点关闭按钮会直接关窗/退出，而不是收进托盘。
+    // 从托盘退出时窗口是隐藏的：显示出来，让用户看到是哪处修改拦下了退出。
     window.webContents.on("will-prevent-unload", () => {
       this.forceClose = false;
       this.pending = undefined;
       this.onQuitAborted();
+      window.show();
     });
     // A dead renderer can never answer "window:save-before-close": its unsaved
     // edits are gone, so treat it as a failed save instead of waiting forever.
@@ -79,18 +91,22 @@ export class WindowCloseGuard {
       }
       return;
     }
+    this.state = "saved";
     this.finish(this.pending);
   }
 
+  // Keeping the last saved draft is not a save: a page closed to the tray still
+  // holds the edit, so `state` stays as reported and a later quit asks again.
   private finish(mode: WindowClosePromptMode | undefined): void {
-    this.state = "saved";
     this.pending = undefined;
     if (resolveCloseCompletion(mode) === "hide") {
-      this.window.hide();
+      hideWindowToTray(this.window);
       return;
     }
     // The prevented close already cancelled the original quit; quit again so
-    // macOS exits too (its window-all-closed handler never quits).
+    // macOS exits too (its window-all-closed handler never quits). The agent kept
+    // running behind the prompt, so that quit must flush the transcript again.
+    resetQuitFlush();
     this.forceClose = true;
     this.quitApp();
   }
@@ -108,6 +124,8 @@ export class WindowCloseGuard {
     }
     this.prompting = true;
     this.pending = mode;
+    // Quitting from the tray: the window (and the edit this asks about) is hidden.
+    if (mode === "quit") this.window.show();
     try {
       const failed = this.state === "error";
       const hiding = mode === "hide";
@@ -135,6 +153,8 @@ export class WindowCloseGuard {
         if (this.rendererGone || this.window.webContents.isDestroyed()) {
           this.completeSave(false);
         } else {
+          // An earlier save may have completed (and cleared this) behind the prompt.
+          this.pending = mode;
           this.awaitingSave = true;
           this.window.webContents.send("window:save-before-close");
         }

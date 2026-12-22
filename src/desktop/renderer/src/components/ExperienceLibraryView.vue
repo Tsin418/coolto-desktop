@@ -28,7 +28,6 @@ const {
   maintenance,
   newExperience,
   page,
-  pendingCount,
   prepareDetailAction,
   refresh,
   restoreRevision,
@@ -71,7 +70,6 @@ function selectAndReport(experienceId: string): void {
       @new-experience="newExperience"
       @toggle-sidebar="$emit('toggleSidebar')"
       @sync-all="syncAll"
-      :has-pending="pendingCount > 0"
       :syncing="syncing"
     />
 

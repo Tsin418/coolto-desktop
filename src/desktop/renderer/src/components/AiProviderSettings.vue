@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
+import { ipcErrorText } from "../app/ipc-error-text";
 
 const props = defineProps<{ api: DesktopApi }>();
 const baseUrl = ref("");
@@ -18,7 +19,7 @@ onMounted(() => {
     modelId.value = view.modelId;
     hasApiKey.value = view.hasApiKey;
   }).catch((caught: unknown) => {
-    error.value = caught instanceof Error ? caught.message : String(caught);
+    error.value = ipcErrorText(caught);
   });
 });
 
@@ -36,7 +37,7 @@ async function save(): Promise<void> {
     apiKey.value = "";
     saved.value = true;
   } catch (caught: unknown) {
-    error.value = caught instanceof Error ? caught.message : String(caught);
+    error.value = ipcErrorText(caught);
   } finally {
     busy.value = false;
   }

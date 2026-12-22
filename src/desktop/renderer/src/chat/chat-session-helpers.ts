@@ -44,6 +44,18 @@ export function createRunStateReset(state: {
   return { clearLiveResponse, clearRunState };
 }
 
+/**
+ * The last message of the turn a card was created in, when a later request
+ * followed. Such a card is left over from a failed or unwatched run and must
+ * not move to the newest reply. Undefined while its turn is still the last one.
+ */
+export function endOfEarlierTurn(messages: ChatMessage[], createdAt: string): string | undefined {
+  const created = Date.parse(createdAt);
+  const nextRequest = messages.findIndex((message) =>
+    message.role === "user" && Date.parse(message.createdAt) > created);
+  return messages[nextRequest - 1]?.id;
+}
+
 export function createArtifactAnchorer(
   current: Ref<ConversationDetail | undefined>,
   jd: ReturnType<typeof useJdArtifacts>,
@@ -54,11 +66,9 @@ export function createArtifactAnchorer(
     previousMessageIds: ReadonlySet<string>,
   ): void => {
     if (!current.value || current.value.id !== conversationId) return;
-    const messageId = latestNewAssistantMessageId(
-      current.value.messages,
-      previousMessageIds,
-    );
-    jd.anchorPending(conversationId, messageId);
-    match.anchorPending(conversationId, messageId);
+    const { messages } = current.value;
+    const newestReply = latestNewAssistantMessageId(messages, previousMessageIds);
+    jd.anchorPending(conversationId, newestReply, messages);
+    match.anchorPending(conversationId, newestReply, messages);
   };
 }

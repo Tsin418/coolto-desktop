@@ -7,7 +7,7 @@ import {
 } from "../src/agent/system-prompt.js";
 
 test("system prompt plans dynamic bullet lines and uses component expansion", () => {
-  assert.equal(SYSTEM_PROMPT_VERSION, "coolto-local-agent/v159");
+  assert.equal(SYSTEM_PROMPT_VERSION, "coolto-local-agent/v160");
   assert.match(COOLTO_SYSTEM_PROMPT, /fetch_public_https_text/);
   assert.match(COOLTO_SYSTEM_PROMPT, /用户当前最新、明确的指令具有最高执行优先级/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /信息不足但仍可安全、可逆执行/u);
@@ -61,6 +61,10 @@ test("system prompt plans dynamic bullet lines and uses component expansion", ()
   assert.match(COOLTO_SYSTEM_PROMPT, /尽可能丰富的自然文本/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /纯文本正文/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /record_experience_material_chunk/u);
+  assert.match(COOLTO_SYSTEM_PROMPT, /逐字摘录用户本轮原话/u);
+  assert.match(COOLTO_SYSTEM_PROMPT, /宿主改出确认卡，尚未写入/u);
+  assert.match(COOLTO_SYSTEM_PROMPT, /page_not_designated.*prepare_experience_maintenance/u);
+  assert.match(COOLTO_SYSTEM_PROMPT, /不得出现材料中没有的数字/u);
   assert.doesNotMatch(COOLTO_SYSTEM_PROMPT, /repair_bullet_depth/);
   assert.doesNotMatch(COOLTO_SYSTEM_PROMPT, /tailExpansions/);
   assert.match(COOLTO_SYSTEM_PROMPT, /保存和导出不是 Agent 行为/);

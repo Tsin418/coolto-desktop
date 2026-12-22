@@ -16,6 +16,7 @@ import {
 } from "./desktop-shell-prefs.js";
 import { resetQuitFlush } from "./quit-flush.js";
 import { TRAY_ICON_PNG_1X, TRAY_ICON_PNG_2X } from "./tray-icon-data.js";
+import { signalQuitCancelled } from "./window-close-quit-signal.js";
 
 function createTrayIcon(): NativeImage {
   const image = nativeImage.createFromBuffer(
@@ -67,6 +68,7 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
     cancelQuit: () => {
       quitting = false;
       resetQuitFlush();
+      signalQuitCancelled();
     },
     setAlwaysOnTop: async (value) => {
       prefs = { alwaysOnTop: value };

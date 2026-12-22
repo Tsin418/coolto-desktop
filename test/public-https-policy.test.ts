@@ -31,7 +31,7 @@ test("HTML visible text strips scripts and keeps a bounded excerpt", () => {
 
 test("public HTTPS fetch follows one public redirect and blocks private DNS", async () => {
   const page = await fetchPublicHttpsText("https://jobs.example/old", {
-    lookup: async () => [{ address: "203.0.113.10" }],
+    lookup: async () => [{ address: "8.8.8.8" }],
     fetch: async (url) => {
       if (url === "https://jobs.example/old") {
         return new Response(null, {

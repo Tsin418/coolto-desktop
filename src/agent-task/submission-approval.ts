@@ -12,10 +12,7 @@ export function createSubmissionApprovalDraft(intent: SubmissionIntentV1): Appro
     description: "这是本次岗位的最终提交确认；接受后 Agent 才能点击当前页面的提交按钮。",
     preview: {
       summary: [
-        { label: "公司", value: intent.company },
-        { label: "岗位", value: intent.role },
-        { label: "简历", value: intent.resumeTitle },
-        { label: "目标页面", value: safeOrigin(intent.targetUrl) },
+        ...submissionSummary(intent),
         { label: "简历版本", value: "已冻结当前确认版本" },
       ],
       warnings: [
@@ -25,8 +22,14 @@ export function createSubmissionApprovalDraft(intent: SubmissionIntentV1): Appro
     },
   };
 }
+/** What the user needs to recognise the submission a receipt stands for. */
+export type SubmissionCardDetails = Pick<
+  SubmissionIntentV1, "company" | "role" | "resumeTitle" | "targetUrl"
+>;
+
 export function createSubmissionReceiptConfirmationDraft(
   receiptId: string,
+  submission?: SubmissionCardDetails,
 ): ApprovalDraft {
   return {
     actionType: SUBMISSION_CONFIRM_ACTION,
@@ -36,13 +39,24 @@ export function createSubmissionReceiptConfirmationDraft(
     description:
       "用户明确确认站点结果后，接受此卡才会创建唯一 Tracker Application；不会再次点击站点提交。",
     preview: {
-      summary: [{ label: "SubmissionReceipt", value: receiptId }],
+      summary: submission
+        ? submissionSummary(submission)
+        : [{ label: "SubmissionReceipt", value: receiptId }],
       warnings: [
         "这只确认既有本地投递回执，不会重新访问或提交招聘网站。",
         "拒绝不会创建 Application。",
       ],
     },
   };
+}
+
+function submissionSummary(value: SubmissionCardDetails): Array<{ label: string; value: string }> {
+  return [
+    { label: "公司", value: value.company },
+    { label: "岗位", value: value.role },
+    { label: "简历", value: value.resumeTitle },
+    { label: "目标页面", value: safeOrigin(value.targetUrl) },
+  ];
 }
 
 function safeOrigin(value: string): string {

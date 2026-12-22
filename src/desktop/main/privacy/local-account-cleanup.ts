@@ -5,6 +5,7 @@ import { app } from "electron";
 
 import { legacyOwnerKey, localScopeKey, syncScopeKey } from "../../../privacy/local-scope.js";
 import { resolvesInPlace } from "../owned-real-path.js";
+import { removeSyncDirectory } from "../sync/sync-directory.js";
 
 export interface AccountLocalPath {
   rootName: string;
@@ -77,6 +78,10 @@ async function removeOwnedPath(userDataRoot: string, entry: AccountLocalPath): P
   const targetReal = await realpath(target);
   assertChild(rootReal, targetReal);
   if (!await resolvesInPlace(userDataRoot, target, targetReal)) throw new Error("拒绝删除链接目标");
+  if (entry.rootName === "sync") {
+    await removeSyncDirectory(target);
+    return;
+  }
   await rm(target, { recursive: entry.kind === "directory", force: true, maxRetries: 5 });
 }
 

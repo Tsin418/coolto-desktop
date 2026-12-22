@@ -92,11 +92,11 @@
 }
 
 .tracker-sync-state.conflict,
+.tracker-sync-state.failed,
 .library-sync-badge.conflict {
   color: var(--danger);
 }
 
-.tracker-sync-state.pending,
 .library-sync-badge.local_changes,
 .library-sync-badge.cloud_changes {
   color: var(--stage-applied);

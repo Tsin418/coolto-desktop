@@ -6,6 +6,7 @@ import { Type } from "@earendil-works/pi-ai";
 import type { BrowserAgentController, BrowserObservation } from "../../browser/agent-control-types.js";
 import type { BrowserPageOperator, FormElementSummary } from "../../browser/types.js";
 import { recruitingFormFixturePolicyForOrigin } from "../../browser/recruiting-form-fixture-policy.js";
+import { isUserOnlyFieldText } from "../../browser/user-only-field-policy.js";
 import { normalizeRecruitingFrameSummary } from "../../browser/recruiting-page-recognition.js";
 import { observeRecruitingPage } from "../../job-scout/recruiting-page-source.js";
 import type { SelectedFileRegistry } from "../../files/selected-file-registry.js";
@@ -193,7 +194,8 @@ function liveValues(observation: BrowserObservationWithFrames, tagged: readonly 
 function fieldKind(field: { label: string; name: string; inputType: string }, tagged?: FormElementSummary): FormFieldKind {
   const type = field.inputType.trim().toLowerCase(); const role = tagged?.role?.trim().toLowerCase(); const signal = `${field.label} ${field.name} ${type}`.toLowerCase();
   if (role === "combobox" || role === "listbox" || type === "combobox" || type === "listbox") return "unknown";
-  if (/password|otp|验证码|身份|eeo|gender|race|religion|veteran|disab|legal|consent/u.test(signal)) return "sensitive";
+  if (/password|otp|验证码|身份|eeo|gender|race|religion|veteran|disab|legal|consent/u.test(signal) ||
+      isUserOnlyFieldText(field.label) || isUserOnlyFieldText(field.name)) return "sensitive";
   if (type === "email") return "email"; if (/tel|phone|mobile|手机/u.test(signal)) return "phone"; if (type === "date") return "date";
   if (type === "select") return "select"; if (type === "checkbox") return "checkbox"; if (type === "radio") return "radio"; if (type === "file") return "file";
   if (["text", "textarea", "search"].includes(type)) return "text"; return "unknown";

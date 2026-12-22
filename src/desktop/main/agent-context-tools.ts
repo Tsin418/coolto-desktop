@@ -17,7 +17,6 @@ import type { AiNativeLoopService } from "./agent-task/ai-native-loop-service.js
 import type { TaskLifecycleController } from "../../agent-task/task-lifecycle-controller.js";
 import type { JobScoutController } from "../../job-scout/job-scout-controller.js";
 import { createToolRegistry } from "../../tools/registry.js";
-import { readConfig } from "../../config.js";
 import type { AgentContextFactoryDependencies } from "./agent-context-factory.js";
 import type { ResumeSourceSnapshotBuilder } from "../../resume/source-snapshot.js";
 import { resolveResumeProfilePreferenceContext } from "./profile-preference-context.js";
@@ -26,7 +25,7 @@ import type { ResumeProfilePreferenceBinding } from "../../resume/workspace/prof
 export interface AgentToolAssemblyInput {
   deps: AgentContextFactoryDependencies;
   conversationId: string;
-  currentUserMessage: { timestamp: number | undefined };
+  currentUserMessage: { timestamp: number | undefined; text?: string };
   selectedFiles: SelectedFileRegistry;
   proposalStore: ExperienceImportProposalStore;
   jdProposalStore: JdProposalStore;
@@ -44,13 +43,14 @@ export interface AgentToolAssemblyInput {
   applicationSubmission: ApplicationSubmissionService;
   aiNativeLoops: AiNativeLoopService;
   sourceBuilder: ResumeSourceSnapshotBuilder;
+  /** The model of the current turn; Settings may change it while the conversation is open. */
+  modelId: () => string;
 }
 
 export function createAgentContextTools(input: AgentToolAssemblyInput): CapabilityAgentTool[] {
   const { deps } = input;
-  const config = readConfig();
   return createToolRegistry({
-    currentUserReader: deps.apiClient, userProfileReader: deps.profiles,
+    currentUserReader: deps.currentUser, userProfileReader: deps.profiles,
     profileProposals: deps.profileProposals, preferences: deps.preferences,
     preferenceProposals: deps.preferenceProposals,
     preferenceUsage: deps.preferenceSuggestions, preferenceOwnerId: deps.ownerId,
@@ -58,7 +58,7 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
     materialHost: deps.materialHost,
     jdReader: deps.jds, resumeReader: deps.resumePublications,
     importProposalStore: input.proposalStore, jdProposalStore: input.jdProposalStore,
-    matchReportStore: input.matchReportStore, matchModelId: config.modelId,
+    matchReportStore: input.matchReportStore, matchModelId: input.modelId,
     approvalManager: input.approvalManager,
     selectedFileRegistry: input.selectedFiles, deliveryResumeFiles: deps.deliveryResumeFiles,
     managedResumeUploads: deps.managedResumeUploads, aiNativeLoops: input.aiNativeLoops,
@@ -77,6 +77,7 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
       resumeDraftReader: deps.resumeDrafts,
       profilePreferenceContext: () => readProfilePreferenceBinding(input),
       currentUserMessageTimestamp: () => input.currentUserMessage.timestamp,
+      currentUserMessageText: () => input.currentUserMessage.text,
       approvalManager: input.approvalManager,
       experienceSyncProposals: deps.experienceProposals,
     },

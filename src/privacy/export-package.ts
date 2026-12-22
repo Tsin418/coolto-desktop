@@ -121,6 +121,15 @@ function localEntriesFor(local: ExportPayloadV1["local"]): ExportManifestEntry[]
   });
 }
 
+/** A copy without the fields assertSafeExportValue refuses, at any depth. */
+export function withoutForbiddenExportFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutForbiddenExportFields);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !FORBIDDEN_KEYS.has(key.toLowerCase()))
+    .map(([key, item]) => [key, withoutForbiddenExportFields(item)]));
+}
+
 function assertSafeExportValue(value: unknown, path: string): void {
   if (Array.isArray(value)) {
     value.forEach((item, index) => assertSafeExportValue(item, `${path}[${index}]`));

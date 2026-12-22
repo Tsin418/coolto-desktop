@@ -1,7 +1,6 @@
 import { createActionApprovalManager } from "../../actions/create-action-approvals.js";
 import { createCooltoAgent } from "../../agent/create-agent.js";
-import { createConfiguredModelDependencies } from "../../agent/create-configured-dependencies.js";
-import type { CooltoApiClient } from "../../api/coolto-api-client.js";
+import { TurnModelDependencies } from "../../agent/create-configured-dependencies.js";
 import type { ExperienceReader, ExperienceWriter, JdReader, JdWriter, UserProfileReader } from "../../api/types.js";
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
 import type { BrowserPageOperator } from "../../browser/types.js";
@@ -102,7 +101,7 @@ export class AgentContextFactory {
       aiNativeLoops,
     });
     bindApprovalTaskWake(approvalManager, conversationId, deps.agentHarness);
-    const sourceBuilder = new ResumeSourceSnapshotBuilder({ currentUser: deps.apiClient,
+    const sourceBuilder = new ResumeSourceSnapshotBuilder({ currentUser: deps.currentUser,
       profile: deps.profiles,
       jd: deps.jds,
       experience: deps.experiences,
@@ -113,10 +112,7 @@ export class AgentContextFactory {
       deps.browserAgentController,
       () => currentUserMessage.text,
     );
-    const modelDependencies = createConfiguredModelDependencies(
-      config,
-      () => deps.apiClient.getSessionToken(),
-    );
+    const modelDependencies = new TurnModelDependencies();
     const taskLifecycle = new TaskLifecycleController(
       conversationId,
       deps.agentHarness,
@@ -138,6 +134,7 @@ export class AgentContextFactory {
       resumeCompiler, approvalManager, materialIngestion, taskLifecycle,
       jobScout, inboxSignals, inboxApplicationCandidates, inboxApplication,
       inboxInterview, applicationSubmission, aiNativeLoops, sourceBuilder,
+      modelId: () => modelDependencies.model.id,
     });
     const taskPolicy = new ManagedTaskPolicyHooks({
       conversationId,
@@ -149,8 +146,6 @@ export class AgentContextFactory {
       revokeBrowserAccess: (reason) => deps.browserPageOperator.revokeWriteAccess(reason),
     });
     const agent = createCooltoAgent({
-      ...(config.apiKey ? { apiKey: config.apiKey } : {}),
-      modelId: config.modelId,
       thinkingLevel: config.thinkingLevel,
       approvalManager,
       tools,
@@ -170,6 +165,7 @@ export class AgentContextFactory {
       turnGovernorRecovery:
         createResumeTurnGovernorRecovery(workspaceStore),
     }, modelDependencies);
+    modelDependencies.follow(() => agent.runSignal);
     const loadProfilePreferenceContext = async (): Promise<ProfilePreferenceAuthority> => {
       const context = await resolveResumeProfilePreferenceContext(
         deps.ownerId, conversationId, deps.profiles, deps.preferences,
@@ -225,8 +221,11 @@ export class AgentContextFactory {
       },
       artifactIdByCandidate: new Map(),
       currentUserMessage,
-      compaction: { ...(modelDependencies.models
-        ? { models: modelDependencies.models } : {}), model: modelDependencies.model },
+      // Read per use: a compaction belongs to the turn it runs in, like the model calls.
+      compaction: {
+        get models() { return modelDependencies.models; },
+        get model() { return modelDependencies.model; },
+      },
     };
     deps.events.subscribe(conversationId, context);
     return context;

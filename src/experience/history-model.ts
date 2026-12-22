@@ -42,7 +42,7 @@ export function restoreDisabledReason(
   revision: ExperienceRevision,
 ): string | undefined {
   if (experience.syncStatus === "conflict" || experience.syncStatus === "failed") {
-    return "请先处理同步问题";
+    return "请先处理保存问题";
   }
   return canRestoreExperienceRevision(experience, revision)
     ? undefined

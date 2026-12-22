@@ -21,6 +21,10 @@ import { materialMessages } from "./catalog-material.js";
 import { resumeProgressMessages } from "./catalog-resume-progress.js";
 import { settingsRepositoryMessages } from "./catalog-settings-repository.js";
 import { approvalDraftMessages } from "./catalog-approval-drafts.js";
+import { providerErrorMessages } from "./catalog-provider-errors.js";
+import { savedLocallyMessages } from "./catalog-saved-locally.js";
+import { formLabelMessages } from "./catalog-form-labels.js";
+import { hostMessages } from "./catalog-host-messages.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -64,6 +68,10 @@ const messages: Record<string, string> = {
   ...resumeProgressMessages,
   ...settingsRepositoryMessages,
   ...approvalDraftMessages,
+  ...providerErrorMessages,
+  ...savedLocallyMessages,
+  ...formLabelMessages,
+  ...hostMessages,
 };
 let storageListening = false;
 

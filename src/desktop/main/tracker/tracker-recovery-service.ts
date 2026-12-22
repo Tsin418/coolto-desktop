@@ -46,13 +46,13 @@ export class TrackerRecoveryService {
 
   public async execute(id: string): Promise<void> {
     const entry = this.#proposals.get(id);
-    if (!entry) throw new Error("同步恢复确认不存在或已经失效");
-    if (this.#executing.has(id)) throw new Error("这项同步恢复正在执行，请稍候");
+    if (!entry) throw new Error("这项确认不存在或已经失效");
+    if (this.#executing.has(id)) throw new Error("这项确认正在执行，请稍候");
     this.#executing.add(id);
     try {
       const issue = this.#issue(entry.proposal.issue.entityType, entry.proposal.issue.entityId);
       if (fingerprint(issue) !== entry.fingerprint) {
-        throw new Error("同步问题已经变化，请重新检查");
+        throw new Error("保存问题已经变化，请重新检查");
       }
       if (entry.proposal.action === "accept_server") {
         this.store.acceptServer(issue.entityType, issue.entityId);
@@ -74,7 +74,7 @@ export class TrackerRecoveryService {
   #issue(type: SyncEntityType, id: string): SyncIssue {
     const issue = this.store.getSyncIssue(type, id);
     if (!issue || !TRACKER_TYPES.includes(type as typeof TRACKER_TYPES[number])) {
-      throw new Error("同步问题不存在或已经解决");
+      throw new Error("保存问题不存在或已经处理");
     }
     return issue;
   }
@@ -107,7 +107,7 @@ function canReapply(issue: SyncIssue): boolean {
 function reapplyMutation(issue: SyncIssue): EnqueueMutation {
   const now = new Date().toISOString();
   const action = issue.action;
-  if (action === "transition") throw new Error("状态迁移冲突必须先接受服务端状态，再重新选择迁移");
+  if (action === "transition") throw new Error("投递状态有两个版本，请先采用另一版本，再重新变更状态");
   return {
     operationId: createUuidV7(), entityType: issue.entityType, entityId: issue.entityId,
     action, expectedVersion: action === "create" ? null : issue.serverVersion,

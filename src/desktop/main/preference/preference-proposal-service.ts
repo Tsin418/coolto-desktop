@@ -103,19 +103,19 @@ export class PreferenceProposalService {
     const entity = this.preferences.currentEntity(id);
     const issue = this.preferences.getSyncIssue(id);
     if (!issue || issue.serverVersion < 1 || !issue.serverOperation) {
-      throw new Error("服务端版本尚未拉取，只能先重试同步");
+      throw new Error("另一版本的内容不在这台电脑上，无法采用");
     }
     const server = issue.serverOperation === "upsert" && issue.serverPayload
       ? toPreference({ ...entity, entityVersion: issue.serverVersion, payload: issue.serverPayload }, this.ownerId)
       : null;
-    return this.add("accept_server", toPreference(entity, this.ownerId), server, entity, entity.entityVersion, "accept", "接受服务端 Preference");
+    return this.add("accept_server", toPreference(entity, this.ownerId), server, entity, entity.entityVersion, "accept", "采用这条偏好的另一版本");
   }
 
   public async prepareReapply(id: string): Promise<PreferenceWriteProposalV1> {
     await this.initialSync();
     const entity = this.preferences.currentEntity(id);
     const issue = this.preferences.getSyncIssue(id);
-    if (!issue || issue.serverOperation !== "upsert" || !issue.serverPayload) throw new Error("最新服务端 Preference 尚未拉取");
+    if (!issue || issue.serverOperation !== "upsert" || !issue.serverPayload) throw new Error("另一版本的内容不在这台电脑上，无法重新应用");
     const local = toPreference(entity, this.ownerId);
     const server = toPreference({ ...entity, entityVersion: issue.serverVersion, payload: issue.serverPayload }, this.ownerId);
     const next = updatePreferenceSnapshot(server, {
@@ -123,7 +123,7 @@ export class PreferenceProposalService {
       source: local.source, sourceSuggestionHash: local.sourceSuggestionHash, status: local.status,
     }, new Date().toISOString());
     await this.assertNotDuplicate(next, id);
-    return this.add("reapply", server, next, entity, issue.serverVersion, "reapply", "基于最新服务端版本重新应用 Preference");
+    return this.add("reapply", server, next, entity, issue.serverVersion, "reapply", "在另一版本的基础上重新应用这条偏好");
   }
 
   public async execute(id: string): Promise<PreferenceV1 | null> {
@@ -138,7 +138,7 @@ export class PreferenceProposalService {
         if (entry.mode === "accept") {
           const issue = this.preferences.getSyncIssue(entity.entityId);
           if (!issue || issue.serverVersion < 1 || !issue.serverOperation) {
-            throw new Error("服务端版本尚未拉取，只能先重试同步");
+            throw new Error("另一版本的内容不在这台电脑上，无法采用");
           }
         }
       }
@@ -180,7 +180,7 @@ export class PreferenceProposalService {
   #editable(id: string): LocalEntity {
     const entity = this.preferences.currentEntity(id);
     if (entity.syncStatus === "conflict" || entity.syncStatus === "failed") {
-      throw new Error("请先解决 Preference 同步问题");
+      throw new Error("请先处理这条偏好的保存问题");
     }
     return entity;
   }

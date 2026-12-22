@@ -9,16 +9,6 @@ export const EXPERIENCE_CATEGORY_LABELS: Record<ExperienceCategory, string> = {
   other: "其他",
 };
 
-export const EXPERIENCE_SYNC_LABELS: Record<
-  NonNullable<ExperienceSummary["syncStatus"]>,
-  string
-> = {
-  clean: "已同步",
-  pending: "待同步",
-  conflict: "同步冲突",
-  failed: "同步失败",
-};
-
 export function experienceSubtitle(experience: ExperienceSummary): string {
   return [experience.organization, experience.role].filter(Boolean).join(" · ");
 }

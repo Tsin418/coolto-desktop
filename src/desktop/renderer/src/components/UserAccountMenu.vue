@@ -11,6 +11,7 @@ import {
 import { computed, ref } from "vue";
 
 import type { AppUpdateState, DesktopUser } from "@desktop/types";
+import { useEscapeLayer } from "../composables/use-escape-layer";
 import {
   appLocale,
   toggleLocale,
@@ -70,6 +71,11 @@ function openProfile(): void {
 function emitClose(): void {
   emit("close");
 }
+
+useEscapeLayer(() => props.open, () => {
+  emitClose();
+  userMenuTrigger.value?.focus();
+});
 </script>
 
 <template>

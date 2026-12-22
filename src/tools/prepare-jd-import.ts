@@ -8,7 +8,7 @@ import {
   createJdSaveApprovalPayload,
 } from "../jd/approval-draft.js";
 import { JdProposalStore } from "../jd/proposal-store.js";
-import type { JdProposalRequirement } from "../jd/types.js";
+import type { JdProposal, JdProposalRequirement } from "../jd/types.js";
 import { normalizeJdSourceUrl } from "../jd/source.js";
 
 const importanceSchema = Type.Union([
@@ -125,6 +125,7 @@ export function createPrepareJdImportTool(
           v2Category: r.v2Category ?? null,
         }));
 
+      const unsaved = proposalStore.getActive();
       const proposal = proposalStore.create(
         params.rawText,
         params.title,
@@ -143,6 +144,8 @@ export function createPrepareJdImportTool(
         createJdSaveApprovalPayload(proposal, idempotencyKey),
       );
 
+      // Only one job can wait for confirmation, so a card for another job is gone now.
+      const lost = unsaved && !isSameJob(unsaved, proposal) ? unsaved.title : undefined;
       const summary = {
         proposalId: proposal.id,
         title: proposal.title,
@@ -151,7 +154,12 @@ export function createPrepareJdImportTool(
         sourceUrl: proposal.sourceUrl,
         requirementsCount: proposal.requirements.length,
         approvalRequestId: approval.id,
+        ...(lost ? { replacedUnsavedTitle: lost } : {}),
         instruction:
+          (lost
+            ? `上一份待确认的岗位「${lost}」已被本卡片取代，尚未保存：请如实告诉用户，` +
+              "并在用户处理完本卡片后再为它调用一次本工具。"
+            : "") +
           "宿主已显示接受、拒绝和自定义回答的待决策卡片。" +
           "请简要说明提取结果并等待用户通过卡片决定，不要要求用户输入确认短语。",
       };
@@ -161,4 +169,12 @@ export function createPrepareJdImportTool(
       };
     },
   };
+}
+
+/** A corrected proposal keeps the posting text or the title and company of the first one. */
+function isSameJob(left: JdProposal, right: JdProposal): boolean {
+  const text = (value: string) => value.replace(/\s+/gu, "");
+  const [a, b] = [text(left.rawText), text(right.rawText)];
+  return a.includes(b) || b.includes(a) ||
+    (left.title.trim() === right.title.trim() && left.company === right.company);
 }

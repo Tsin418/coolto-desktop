@@ -1,3 +1,4 @@
+import type { UserMessage } from "@earendil-works/pi-ai";
 import type { CooltoAgent } from "../../agent/coolto-agent.js";
 import type {
   CompactionDependencies,
@@ -39,6 +40,8 @@ export interface ConversationAgentContext {
   refreshProfilePreferenceContext?: () => Promise<ProfilePreferenceAuthority>;
   artifactIdByCandidate: Map<string, string>;
   currentUserMessage: { timestamp: number | undefined; text?: string };
+  /** What the user sent for the active run; saved before the model sees it. */
+  sentMessage?: UserMessage;
   compaction?: CompactionDependencies;
   activeEdit?: {
     artifactId: string;

@@ -151,8 +151,8 @@ function targetsText(targets = state.profile.value?.careerTargets): string {
 
           <div v-if="state.proposal.value" class="profile-dialog-stage" aria-live="polite">
           <div class="profile-proposal profile-dialog-scroll app-scrollbar">
-          <h3>{{ state.proposal.value.kind === 'accept_server' ? $t('确认接受服务端版本') : $t('确认个人档案修改') }}</h3>
-          <p>{{ state.proposal.value.kind === 'accept_server' ? $t('确认后将以最新服务端版本替换本机个人档案。') : $t('确认后先保存到本机并写入 Outbox，随后由同步链路提交。') }}</p>
+          <h3>{{ state.proposal.value.kind === 'accept_server' ? $t('确认采用另一版本') : $t('确认个人档案修改') }}</h3>
+          <p>{{ state.proposal.value.kind === 'accept_server' ? $t('确认后将用另一版本替换当前个人档案。') : $t('确认后保存到这台电脑。') }}</p>
           <dl class="profile-proposal-changes">
             <div v-for="field in changedFields" :key="field.key">
               <dt>{{ $t(field.label) }}</dt>

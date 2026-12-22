@@ -179,9 +179,9 @@ test("conflicted Preference blocks ordinary mutation until recovery", async () =
     localPayload: entity.payload, serverPayload: null,
   };
   const { proposals } = service(local);
-  await assert.rejects(() => proposals.prepareUpdate(id, { value: "direct" }), /解决 Preference 同步问题/u);
-  await assert.rejects(() => proposals.prepareDisable(id), /解决 Preference 同步问题/u);
-  await assert.rejects(() => proposals.prepareDelete(id), /解决 Preference 同步问题/u);
+  await assert.rejects(() => proposals.prepareUpdate(id, { value: "direct" }), /先处理这条偏好的保存问题/u);
+  await assert.rejects(() => proposals.prepareDisable(id), /先处理这条偏好的保存问题/u);
+  await assert.rejects(() => proposals.prepareDelete(id), /先处理这条偏好的保存问题/u);
   assert.equal(local.writes.length, 0);
 });
 

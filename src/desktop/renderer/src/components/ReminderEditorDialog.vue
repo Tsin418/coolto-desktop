@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from "vue";
+import { computed, reactive, watch } from "vue";
 import type { InterviewRound, Reminder, ReminderInput } from "@desktop/types";
 import DialogSelect from "./DialogSelect.vue";
 import { interviewRoundSelectOptions, recordToSelectOptions } from "./dialog-select-options";
@@ -9,15 +9,24 @@ const props = defineProps<{ reminder?: Reminder | undefined; interviews: Intervi
 const emit = defineEmits<{ close: []; review: [value: ReminderInput] }>();
 const reminderStatusOptions = recordToSelectOptions(REMINDER_STATUS_LABELS);
 const interviewOptions = computed(() => interviewRoundSelectOptions(props.interviews));
+const shownTime = localDateTime(props.reminder?.remindAt ?? new Date(Date.now() + 3_600_000).toISOString());
 const form = reactive({
   interviewRoundId: props.reminder?.interviewRoundId ?? "", title: props.reminder?.title ?? "",
-  remindAt: localDateTime(props.reminder?.remindAt ?? new Date(Date.now() + 3_600_000).toISOString()),
+  remindAt: shownTime,
   status: props.reminder?.status ?? "scheduled",
+});
+// A reminder moved to a time still to come has not been delivered: left as "delivered"
+// it would never fire. The status field shows the change and can be set back.
+watch(() => form.remindAt, (value) => {
+  if (form.status === "delivered" && Date.parse(value) > Date.now()) form.status = "scheduled";
 });
 function review(): void {
   emit("review", { interviewRoundId: form.interviewRoundId || null, title: form.title,
-    remindAt: isoFromLocal(form.remindAt)!, status: form.status,
-    deliveredAt: form.status === "delivered" ? new Date().toISOString() : null });
+    remindAt: form.remindAt === shownTime && props.reminder
+      ? props.reminder.remindAt : isoFromLocal(form.remindAt)!,
+    status: form.status,
+    deliveredAt: form.status === "delivered"
+      ? props.reminder?.deliveredAt ?? new Date().toISOString() : null });
 }
 </script>
 

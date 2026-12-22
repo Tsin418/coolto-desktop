@@ -1,6 +1,7 @@
 import type { AgentHarnessServices } from "../../../agent-task/agent-harness-services.js";
 import { canonicalHash } from "../../../agent-task/canonical-hash.js";
 import type { JsonValue } from "../../../agent-task/json-types.js";
+import type { SubmissionCardDetails } from "../../../agent-task/submission-approval.js";
 import type {
   SubmissionIntentV1,
   SubmissionReceiptV1,
@@ -77,6 +78,7 @@ export class SubmissionReceiptRecovery {
     if (receipt.taskId !== taskId) {
       throw new Error("SubmissionReceipt 与 Approval task 不一致");
     }
+    assertMayHaveReachedSite(receipt);
     const confirmed = await this.harness.submissions.confirmReceipt(
       receipt.id, new Date().toISOString(),
     );
@@ -85,17 +87,19 @@ export class SubmissionReceiptRecovery {
 
   public async assertReceiptAuthority(
     receiptId: string,
-  ): Promise<{ taskId: string }> {
+  ): Promise<{ taskId: string; submission: SubmissionCardDetails }> {
     const task = await this.harness.tasks.findRunningByConversation(
       this.conversationId,
     );
     if (!task?.activeRunId) {
       throw new Error("SubmissionReceipt 与当前 AgentTask/Conversation 不一致");
     }
-    await this.harness.submissions.getReceiptForConversation(
+    const { receipt, intent } = await this.harness.submissions.getReceiptForConversation(
       receiptId, this.conversationId, task.id,
     );
-    return { taskId: task.id };
+    assertMayHaveReachedSite(receipt);
+    const { company, role, resumeTitle, targetUrl } = intent;
+    return { taskId: task.id, submission: { company, role, resumeTitle, targetUrl } };
   }
 
   async #receiptForCurrentTask(
@@ -131,4 +135,9 @@ export class SubmissionReceiptRecovery {
     }
     return this.applications.execute(proposal.id);
   }
+}
+
+function assertMayHaveReachedSite(receipt: SubmissionReceiptV1): void {
+  if (receipt.status !== "failed") return;
+  throw new Error("本次投递没有点击提交，不能确认为已投递；请重新准备并由用户确认后再提交");
 }

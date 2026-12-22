@@ -23,7 +23,7 @@ export function createFindResumeReuseCandidatesTool(
     name: "find_resume_reuse_candidates",
     label: "查找可复用简历基底",
     description:
-      "在为新 JD 创建简历工作区前，查找质量通过的云端 Resume 或本地 ResumeDraft。" +
+      "在为新 JD 创建简历工作区前，查找质量通过的已保存 Resume 或 ResumeDraft。" +
       "宿主只按目标岗位、JD 关键词重叠和更新时间缩小候选，不决定是否复用；" +
       "你必须读取候选的完整 JD/Resume 后自行判断。没有合适候选时从零生成。",
     parameters,

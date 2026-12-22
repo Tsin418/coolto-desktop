@@ -13,6 +13,11 @@ interface LeverJob {
   hostedUrl?: unknown;
   descriptionPlain?: unknown;
   description?: unknown;
+  lists?: unknown;
+  salaryDescriptionPlain?: unknown;
+  salaryDescription?: unknown;
+  additionalPlain?: unknown;
+  additional?: unknown;
   workplaceType?: unknown;
   categories?: { location?: unknown };
   createdAt?: unknown;
@@ -47,11 +52,33 @@ function normalize(job: LeverJob, company: string): JobSourceListing {
     role: job.text,
     location: String(job.categories?.location ?? ""),
     workplaceType: typeof job.workplaceType === "string" ? job.workplaceType : null,
-    description: typeof job.descriptionPlain === "string"
-      ? job.descriptionPlain.trim()
-      : plainText(job.description),
+    description: postingText(job),
     targetUrl: job.hostedUrl,
     sourceUpdatedAt: typeof job.createdAt === "number"
       ? new Date(job.createdAt).toISOString() : null,
   };
+}
+
+/**
+ * Lever keeps only the opening and body in `description`; requirement and responsibility
+ * bullets are in `lists` and the closing text in `additional`.
+ */
+function postingText(job: LeverJob): string {
+  return [
+    plainOrHtml(job.descriptionPlain, job.description),
+    ...(Array.isArray(job.lists) ? job.lists.map(listText) : []),
+    plainOrHtml(job.salaryDescriptionPlain, job.salaryDescription),
+    plainOrHtml(job.additionalPlain, job.additional),
+  ].filter(Boolean).join("\n\n");
+}
+
+function listText(value: unknown): string {
+  const list = (value ?? {}) as { text?: unknown; content?: unknown };
+  const items = String(list.content ?? "").split(/<\/li>/iu)
+    .map(plainText).filter(Boolean).map((item) => `- ${item}`);
+  return [plainText(list.text), ...items].filter(Boolean).join("\n");
+}
+
+function plainOrHtml(plain: unknown, html: unknown): string {
+  return typeof plain === "string" && plain.trim() ? plain.trim() : plainText(html);
 }

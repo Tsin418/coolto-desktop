@@ -15,7 +15,7 @@ defineEmits<{ close: []; confirm: [] }>();
     <section class="dialog-card" role="dialog" aria-modal="true" :aria-label="$t('删除投递记录')">
       <h2>{{ $t('删除这条投递记录？') }}</h2>
       <p>
-        {{ $tf('“{company} · {role}”会从当前设备移除并等待同步删除；关联的 JD 和简历不会被删除。', {
+        {{ $tf('“{company} · {role}”会从这台电脑上删除；关联的 JD 和简历不会被删除。', {
           company: application.companyName, role: application.roleName,
         }) }}
       </p>

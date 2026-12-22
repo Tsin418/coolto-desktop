@@ -28,10 +28,7 @@ export class AgentRuntimeEvents {
     conversationId: string,
     context: ConversationAgentContext,
   ): void {
-    const emitMatchReport = createMatchEmitter(
-      this.target,
-      context.matchReportStore,
-    );
+    const emitMatchReport = createMatchEmitter(this.target, context.matchReportStore, this.store);
     context.agent.subscribe(async (event) => {
       if (event.type === "model.started") {
         this.traces.recordModelStarted(conversationId);
@@ -110,7 +107,7 @@ export class AgentRuntimeEvents {
         event.name === "prepare_match_analysis" &&
         !event.isError
       ) {
-        emitMatchReport(conversationId);
+        await emitMatchReport(conversationId);
       }
       if (event.type === "approval.completed") {
         const result = parseExperienceImportResult(event.details);

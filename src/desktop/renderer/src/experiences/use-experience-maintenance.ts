@@ -8,6 +8,7 @@ import type {
   ExperienceWriteProposal,
 } from "@desktop/types";
 import type { ExperienceProposalKind } from "../../../../experience/maintenance-types.js";
+import { ipcErrorText } from "../app/ipc-error-text";
 import { desktopApi } from "../lib/desktop-api";
 import { translate } from "../i18n/locale";
 import {
@@ -177,7 +178,7 @@ export function useExperienceMaintenance(
     try {
       await task();
     } catch (cause) {
-      error.value = translate(messageOf(cause));
+      error.value = messageOf(cause);
     } finally {
       busy.value = false;
     }
@@ -204,7 +205,5 @@ export function useExperienceMaintenance(
 }
 
 function messageOf(cause: unknown): string {
-  return cause instanceof Error && cause.message
-    ? cause.message
-    : "经历操作失败，请重试";
+  return ipcErrorText(cause, "经历操作失败，请重试");
 }

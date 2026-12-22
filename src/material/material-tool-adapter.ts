@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
-import type { ToolCapabilityMetadataV1 } from "../agent-task/tool-capability-types.js";
+import type { HarnessToolResultV1, ToolCapabilityMetadataV1 } from "../agent-task/tool-capability-types.js";
 import type { MaterialHostPort, MaterialPrepareRelationInput } from "./material-host-contract.js";
 import type { MaterialSearchOptions, MaterialView } from "./material-view.js";
 
@@ -9,7 +9,6 @@ export type MaterialCapabilityAgentTool = AgentTool & { capability: ToolCapabili
 
 type ToolExecutor = (id: string, params: unknown) => Promise<unknown>;
 interface IdParams { materialId: string; }
-interface OcrParams extends IdParams { correctedText?: string; }
 
 const listParameters = Type.Object({
   query: Type.Optional(Type.String({ maxLength: 200 })),
@@ -24,10 +23,6 @@ const relationParameters = Type.Object({
     experienceId: Type.String({ minLength: 1, maxLength: 160 }),
     citations: Type.Array(Type.Record(Type.String(), Type.Unknown()), { minItems: 1, maxItems: 200 }),
   }), { maxItems: 200 }),
-});
-const ocrParameters = Type.Object({
-  materialId: Type.String({ minLength: 1, maxLength: 160 }),
-  correctedText: Type.Optional(Type.String({ maxLength: 180000 })),
 });
 
 export function createMaterialToolAdapter(host: MaterialHostPort): MaterialCapabilityAgentTool[] {
@@ -44,11 +39,41 @@ export function createMaterialToolAdapter(host: MaterialHostPort): MaterialCapab
     atomicTool("prepare_material_delete", "预览材料删除影响", "展示受影响的 Experience 引用；不会删除材料或修改已发布资产。", idParameters, async (_id, params) => ({
       impact: await host.materialTools.prepareDelete((params as IdParams).materialId),
     })),
-    atomicTool("confirm_material_ocr", "确认材料 OCR", "仅在用户明确确认或修正低置信 OCR 后调用。", ocrParameters, async (_id, params) => {
-      const input = params as OcrParams;
-      return { material: agentSafeView(await host.materialTools.confirmOcr(input.materialId, input.correctedText)) };
-    }),
+    ocrConfirmationTool(host),
   ];
+}
+
+/**
+ * Confirming low-confidence OCR turns it into usable evidence, so only the user does it, in the
+ * library's review panel. The Agent never sees the OCR text and cannot vouch for or rewrite it.
+ */
+function ocrConfirmationTool(host: MaterialHostPort): MaterialCapabilityAgentTool {
+  const base = atomicTool(
+    "confirm_material_ocr", "确认材料 OCR",
+    "查询一份材料的 OCR 是否在等用户确认，并返回应转告用户的操作。只有用户能在材料库中确认或修正 OCR 文本；本工具不会代为确认，也不会改动材料。",
+    idParameters, async () => undefined,
+  );
+  return {
+    ...base,
+    execute: async (_toolCallId, params) => {
+      const { materialId } = params as IdParams;
+      const view = await host.materialTools.get(materialId);
+      if (!view) throw new Error(`Material ${materialId} 不存在`);
+      const waiting = view.needsUserConfirmation && view.status !== "expired";
+      const result: HarnessToolResultV1<{ material: MaterialView | undefined }> = {
+        status: waiting ? "needs_user" : "blocked",
+        data: { material: agentSafeView(view) },
+        receiptId: null,
+        errorCode: waiting ? "user_confirmation_required" : "ocr_confirmation_not_available",
+        message: waiting
+          ? "尚未确认。请用户打开“材料库”，核对这份材料的识别文本，必要时修正，再点“确认 OCR 结果”"
+          : view.status === "expired"
+            ? "OCR 已过期，请用户在“材料库”中重新运行本地 OCR"
+            : "这份材料当前不需要确认 OCR",
+      };
+      return { content: [{ type: "text", text: JSON.stringify(result) }], details: result };
+    },
+  };
 }
 function agentSafeView(view: MaterialView | undefined): MaterialView | undefined {
   if (!view) return undefined;

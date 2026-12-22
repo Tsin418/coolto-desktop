@@ -18,6 +18,6 @@ export function assertAssetCapacity(
   throw new Error(
     kind === "experience"
       ? `经历已达上限 ${max} 条，请先归档或删除后再新增。`
-      : `云端简历已达上限 ${max} 份，请先归档后再保存新简历。`,
+      : `已保存的简历已达上限 ${max} 份，请先归档后再保存新简历。`,
   );
 }

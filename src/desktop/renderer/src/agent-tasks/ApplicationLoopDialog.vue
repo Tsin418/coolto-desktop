@@ -70,7 +70,7 @@ const focus = useLoopDialogFocus(dismiss);
         <p class="loop-rule">{{ $t(kind === 'follow_up' ? '只填写跟进邮件，最终发送由你点击。' : '简报必须引用当前 JD、Resume 或经历，不写入业务事实。') }}</p>
       </form>
       <LoopDelegationReview v-else-if="state.proposal.value" :proposal="state.proposal.value" />
-      <p v-if="state.error.value" class="form-error" role="alert">{{ state.error.value }}</p>
+      <p v-if="state.error.value" class="form-error" role="alert">{{ $t(state.error.value) }}</p>
       <footer class="dialog-actions loop-dialog-actions"><button class="secondary-button" type="button" :disabled="state.busy.value" @click="state.stage.value === 'review' ? state.edit() : dismiss()">{{ $t(state.stage.value === 'review' ? '返回修改' : '暂不创建') }}</button>
         <button class="primary-button" type="button" :disabled="state.busy.value || (kind === 'briefing' && !state.scheduled.length)" @click="state.stage.value === 'review' ? state.start() : state.review()">{{ $t(state.busy.value ? '正在处理…' : state.stage.value === 'review' ? '确认并启动任务' : '检查授权') }}</button></footer>
     </section>

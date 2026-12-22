@@ -1,7 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { safeStorage } from "electron";
 
-import { inferArtifactAnchor } from "../shared/artifact-anchor.js";
 import type {
   ChatMessage,
   ConversationDetail,
@@ -11,7 +10,12 @@ import type {
 } from "../shared/types.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import type { ExperienceImportResultArtifact } from "../../import/result-artifact.js";
+import type { MatchReportEntry } from "../../match/report-store.js";
+import { artifactAnchorId, savedAnchorId } from "./conversation-artifact-anchor.js";
+import { matchReportArtifact } from "./conversation-artifact-match-report.js";
+import { conversationTranscript } from "./conversation-history.js";
 import {
+  firstMessageTitle,
   presentConversationTitle,
   projectConversationMessages,
 } from "./conversation-presentation.js";
@@ -28,10 +32,16 @@ export interface StoredConversation {
   title: string;
   createdAt: string;
   updatedAt: string;
+  /** The model context a run resumes from; compaction may have shortened it. */
   agentMessages: AgentMessage[];
+  /** Older messages compaction removed from the model context; still shown to the user. */
+  archivedMessages?: AgentMessage[];
   activeResumeArtifactId?: string;
   resumeArtifacts?: ResumeDraftArtifactReference[];
+  /** When each resume card entered this conversation (the draft itself may be older). */
+  resumeArtifactAddedAt?: Record<string, string>;
   experienceImportArtifacts?: ExperienceImportResultArtifact[];
+  matchReports?: MatchReportEntry[];
   messageAttachments?: StoredMessageAttachment[];
   /** assistant 消息完成时间：key = 消息 timestamp，value = 结束时间 ISO。 */
   assistantTimings?: Record<string, string>;
@@ -57,71 +67,62 @@ export function decryptConversation(value: Buffer): string {
 export function conversationSummary(
   record: StoredConversation,
 ): ConversationSummary {
-  return {
-    id: record.id,
-    title: presentConversationTitle(record.title, record.agentMessages),
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    ...(record.activeResumeArtifactId
-      ? { activeResumeArtifactId: record.activeResumeArtifactId }
-      : {}),
-    messageCount: projectConversationMessages(
-      record.agentMessages,
-      record.messageAttachments,
-    ).length,
-    ...(record.lastRun ? { lastRun: structuredClone(record.lastRun) } : {}),
-  };
+  return summaryWithMessages(record, visibleMessages(record));
 }
 
 export function conversationDetail(
   record: StoredConversation,
 ): ConversationDetail {
-  const messages = projectConversationMessages(
-    record.agentMessages,
-    record.messageAttachments,
-  );
+  const messages = visibleMessages(record);
   return {
-    ...conversationSummary(record),
+    ...summaryWithMessages(record, messages),
     messages,
-    resumeArtifacts: structuredClone(record.resumeArtifacts ?? []).map(
-      (artifact) => withArtifactAnchor(artifact, messages),
-    ),
-    experienceImportArtifacts: structuredClone(
-      record.experienceImportArtifacts ?? [],
-    ).map((artifact) => withImportArtifactAnchor(artifact, messages)),
+    resumeArtifacts: (record.resumeArtifacts ?? []).map((artifact) => {
+      const addedAt = record.resumeArtifactAddedAt?.[artifact.artifactId];
+      return withAnchor(artifact, addedAt
+        ? artifactAnchorId(messages, addedAt)
+        : savedAnchorId(messages, artifact) ?? artifactAnchorId(messages, artifact.createdAt));
+    }),
+    experienceImportArtifacts: (record.experienceImportArtifacts ?? []).map((artifact) =>
+      withAnchor(artifact, artifactAnchorId(messages, artifact.createdAt))),
+    matchReports: (record.matchReports ?? []).map((entry) =>
+      withAnchor(matchReportArtifact(entry), artifactAnchorId(messages, entry.report.meta.generatedAt))),
   };
 }
 
-function withImportArtifactAnchor(
-  artifact: ExperienceImportResultArtifact,
-  messages: ChatMessage[],
-): ExperienceImportResultArtifact {
-  const anchorMessageId = artifact.anchorMessageId
-    ?? inferArtifactAnchor(messages, artifact.createdAt);
-  return {
-    ...artifact,
-    ...(anchorMessageId ? { anchorMessageId } : {}),
-  };
-}
-
-export function withArtifactAnchor(
-  artifact: ResumeDraftArtifactReference,
-  messages: ChatMessage[],
-): ResumeDraftArtifactReference {
-  const anchorMessageId =
-    artifact.anchorMessageId ?? inferArtifactAnchor(messages, artifact.createdAt);
-  return {
-    ...artifact,
-    ...(anchorMessageId ? { anchorMessageId } : {}),
-  };
-}
-
-export function deriveConversationTitle(messages: AgentMessage[]): string {
-  const firstUser = projectConversationMessages(messages).find(
-    (message) => message.role === "user",
+function visibleMessages(record: StoredConversation): ChatMessage[] {
+  return projectConversationMessages(
+    conversationTranscript(record), record.messageAttachments, record.assistantTimings,
   );
-  const normalized = (firstUser?.content ?? "").replace(/\s+/g, " ").trim();
-  return normalized ? normalized.slice(0, 28) : UNTITLED_CONVERSATION;
+}
+
+function summaryWithMessages(
+  record: StoredConversation,
+  messages: ChatMessage[],
+): ConversationSummary {
+  return {
+    id: record.id,
+    title: presentConversationTitle(record.title, conversationTranscript(record)),
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    ...(record.activeResumeArtifactId
+      ? { activeResumeArtifactId: record.activeResumeArtifactId }
+      : {}),
+    messageCount: messages.length,
+    ...(record.lastRun ? { lastRun: structuredClone(record.lastRun) } : {}),
+  };
+}
+
+function withAnchor<T extends { anchorMessageId?: string }>(
+  artifact: T,
+  anchorMessageId: string | undefined,
+): T {
+  const { anchorMessageId: _saved, ...rest } = structuredClone(artifact);
+  return { ...rest, ...(anchorMessageId ? { anchorMessageId } : {}) } as T;
+}
+
+export function deriveConversationTitle(record: StoredConversation): string {
+  return firstMessageTitle(conversationTranscript(record)) || UNTITLED_CONVERSATION;
 }
 
 export function assertConversationId(value: string): void {
@@ -146,12 +147,15 @@ export function isStoredConversation(
     typeof candidate.createdAt === "string" &&
     typeof candidate.updatedAt === "string" &&
     Array.isArray(candidate.agentMessages) &&
+    (candidate.archivedMessages === undefined ||
+      Array.isArray(candidate.archivedMessages)) &&
     (candidate.activeResumeArtifactId === undefined ||
       typeof candidate.activeResumeArtifactId === "string") &&
     (candidate.resumeArtifacts === undefined ||
       Array.isArray(candidate.resumeArtifacts)) &&
     (candidate.experienceImportArtifacts === undefined ||
       Array.isArray(candidate.experienceImportArtifacts)) &&
+    (candidate.matchReports === undefined || Array.isArray(candidate.matchReports)) &&
     (candidate.messageAttachments === undefined ||
       candidate.messageAttachments.every(isStoredMessageAttachment)) &&
     (candidate.assistantTimings === undefined ||

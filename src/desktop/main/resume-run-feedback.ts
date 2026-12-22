@@ -7,6 +7,7 @@ import { resumeGenerationReadiness } from
 import type { ResumeWorkspace } from "../../resume/workspace/types.js";
 import { projectConversationMessages } from "./conversation-presentation.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
+import { awaitingMaterialApproval } from "./resume-material-boundary.js";
 
 const RESUME_RESULT_TOOLS = new Set([
   "create_resume_workspace",
@@ -58,6 +59,8 @@ export function appendResumeRunFeedback(input: {
   const turn = turnStart >= 0 ? input.messages.slice(turnStart) : [];
   if (!turn.length || hasAuthoritativeQuestion(turn)) return input.messages;
   const results = turn.filter(isResumeToolResult);
+  // The boundary response already tells the user to decide on the card.
+  if (awaitingMaterialApproval(results)) return input.messages;
   const noMaterialIntent = hasNoMoreResumeMaterialIntent(input.userText);
   const fileIntent = !noMaterialIntent &&
     /文件|附件|材料|作品|报告|模型|PPT/iu.test(input.userText);

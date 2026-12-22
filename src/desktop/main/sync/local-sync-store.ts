@@ -1,4 +1,4 @@
-import { chmod, mkdir, rm } from "node:fs/promises";
+import { chmod, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -31,8 +31,11 @@ import { withImmediateTransaction } from "./sqlite-transaction.js";
 import { SyncKeyStore } from "./sync-key-store.js";
 import { SyncRecoveryStore } from "./sync-recovery-store.js";
 import { ReminderDeliveryStore } from "./reminder-delivery-store.js";
+import { holdsEncryptedRows } from "./encrypted-rows.js";
 import {
   assertOwnedSyncDirectoryTarget,
+  removeSyncDirectory,
+  SYNC_DATABASE_FILE,
 } from "./sync-directory.js";
 
 interface StateRow {
@@ -72,11 +75,11 @@ export class LocalSyncStore {
   ): Promise<LocalSyncStore> {
     const directory = syncDirectory(apiBaseUrl, userId);
     await mkdir(directory, { recursive: true, mode: 0o700 });
-    const key = await new SyncKeyStore(directory).loadOrCreate();
-    const databasePath = join(directory, "local-sync.sqlite");
+    const databasePath = join(directory, SYNC_DATABASE_FILE);
     const database = new DatabaseSync(databasePath);
     try {
       await chmod(databasePath, 0o600);
+      const key = await new SyncKeyStore(directory).loadOrCreate(() => holdsEncryptedRows(database));
       initializeLocalSyncSchema(database);
       const merger = mergeLocalPayloadFactory?.(database, userId);
       return new LocalSyncStore(database, new SyncPayloadCodec(key), directory, merger);
@@ -92,7 +95,7 @@ export class LocalSyncStore {
   public async removeLocalDirectory(): Promise<void> {
     const root = join(app.getPath("userData"), "sync");
     await assertOwnedSyncDirectoryTarget(root, this.directory);
-    await rm(this.directory, { recursive: true, force: true, maxRetries: 5 });
+    await removeSyncDirectory(this.directory);
   }
 
   public getState(): LocalSyncState | undefined {

@@ -55,6 +55,23 @@ export function missingNumbers(source: string[], detailedText: string): string[]
   });
 }
 
+const LIST_MARKER = /(^|\n)[ \t]*(?:[（(][ \t]*\d{1,2}[ \t]*[)）]|\d{1,2}(?:[)）、．]|\.(?!\d)))/gu;
+const DOTTED_MONTH = /(?<![\d.])((?:19|20)\d{2})\.(0?[1-9]|1[0-2])(?!\d|\s*[%％万亿倍])/gu;
+
+/**
+ * Numbers in the recorded text that the material does not contain. Imports are written without a
+ * confirmation card, so a number the Agent added would become evidence nobody confirmed. List
+ * numbering and "2024.03" written as "2024年3月" are layout, not new numbers.
+ */
+export function unsupportedNumbers(detailedText: string, sourceText: string): string[] {
+  const supported = new Set([
+    ...extractEvidenceNumbers(sourceText),
+    ...extractEvidenceNumbers(sourceText.replace(DOTTED_MONTH, "$1-$2")),
+  ]);
+  const claims = detailedText.replace(LIST_MARKER, "$1").replace(DOTTED_MONTH, "$1-$2");
+  return [...new Set(extractEvidenceNumbers(claims))].filter((value) => !supported.has(value));
+}
+
 function quantitativeKey(value: string): string {
   return value.normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase();
 }

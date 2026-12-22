@@ -30,7 +30,7 @@ export async function assertNoUnresolvedSubmission(
     if (intent.id === exceptIntentId) continue;
     if (receipt) {
       if (receipt.applicationId || receipt.status === "failed") continue;
-      const state = receipt.status === "pending" ? "站点结果待核验" : "已投递、Tracker 待同步";
+      const state = receipt.status === "pending" ? "站点结果待核验" : "已投递、投递记录待写入";
       throw new Error(
         `同一 JD/Resume/投递 URL 已有站点提交回执 ${receipt.id}（${state}），托管模式拒绝再次提交。` +
         "请调用 sync_submission_receipt 重放 Tracker 写入；站点结果不确定时先向用户核实，" +

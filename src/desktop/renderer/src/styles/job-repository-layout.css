@@ -54,6 +54,11 @@
   display: none;
 }
 
+/* The only way back to a collapsed sidebar from here. */
+.sidebar-hidden .repository-sidebar-toggle {
+  display: inline-flex;
+}
+
 .repository-heading {
   min-width: max-content;
 }

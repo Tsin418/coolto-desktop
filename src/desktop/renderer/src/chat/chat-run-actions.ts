@@ -2,12 +2,14 @@ import type { Ref } from "vue";
 
 import type {
   ConversationDetail,
+  ConversationSummary,
   DesktopApprovalDecision,
   DesktopApprovalRequest,
   JdChatReference,
   MessageAttachment,
   ResumeChatReference,
 } from "@desktop/types";
+import { isInterruptedRunError } from "../../../../agent/agent-errors.js";
 import { desktopApi } from "../lib/desktop-api";
 import type { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { plainJdChatReference, plainResumeChatReference } from
@@ -18,6 +20,7 @@ import { startApprovedAgentTask } from "./start-approved-agent-task";
 import type { ToolRun } from "./tool-run-state";
 
 interface ChatRunState {
+  conversations: Ref<ConversationSummary[]>;
   current: Ref<ConversationDetail | undefined>;
   running: Ref<boolean>;
   streamingText: Ref<string>;
@@ -48,6 +51,22 @@ export function createChatRunActions(state: ChatRunState) {
     const left = (inFlight.get(id) ?? 1) - 1;
     if (left > 0) inFlight.set(id, left);
     else inFlight.delete(id);
+  }
+
+  /**
+   * The failed message is saved, so the list has to show it: a stale entry still
+   * looks empty and would be offered again as the "new" conversation.
+   */
+  async function showFailure(conversationId: string, error: unknown): Promise<void> {
+    const reason = desktopErrorMessage(error);
+    if (shown(conversationId)) state.runError.value = reason;
+    await state.refreshConversationList().catch(() => undefined);
+    const draftKept = state.conversations.value.some((item) =>
+      item.id === conversationId && item.activeResumeArtifactId);
+    if (draftKept && isInterruptedRunError(reason) &&
+      shown(conversationId) && state.runError.value === reason) {
+      state.runError.value = `${reason}\n已保留最近一次有效草稿。`;
+    }
   }
 
   async function send(
@@ -84,7 +103,7 @@ export function createChatRunActions(state: ChatRunState) {
       await state.refreshConversationList();
       if (shown(conversationId)) await state.resumeWorkspace.refreshActive();
     } catch (error: unknown) {
-      if (shown(conversationId)) state.runError.value = desktopErrorMessage(error);
+      await showFailure(conversationId, error);
     } finally {
       settle(conversationId);
       if (ownsView(conversationId)) state.running.value = false;
@@ -119,7 +138,7 @@ export function createChatRunActions(state: ChatRunState) {
         }
       }
     } catch (error: unknown) {
-      if (shown(conversationId)) state.runError.value = desktopErrorMessage(error);
+      await showFailure(conversationId, error);
     } finally {
       settle(conversationId);
       if (ownsView(conversationId)) state.approvalBusy.value = false;

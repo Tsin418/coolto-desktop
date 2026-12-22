@@ -47,6 +47,8 @@ export interface ResumePdfExportApprovalPayload
 export interface ResumePdfCompilation {
   result: ResumeCompileResult;
   pdf: Uint8Array;
+  /** PNG of the compiled page, only when the caller asked for one. */
+  screenshot?: Uint8Array;
 }
 
 export interface ResumePdfCompiler {

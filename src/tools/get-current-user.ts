@@ -8,9 +8,9 @@ export function createGetCurrentUserTool(
 ): AgentTool {
   return {
     name: "get_current_user",
-    label: "读取当前登录用户",
+    label: "读取本机工作区信息",
     description:
-      "当需要确认当前登录账号、用户 ID 或登录邮箱时使用。只读取当前会话对应的用户，不用于读取简历、经历、JD 或其他用户。",
+      "当需要确认这台电脑上的工作区、用户 ID 或工作区邮箱时使用；没有登录账号。不用于读取简历、经历、JD 或联系方式。",
     parameters: Type.Object({}),
     execute: async (_toolCallId, _params, signal) => {
       const user = await currentUserReader.getCurrentUser(signal);

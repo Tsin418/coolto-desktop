@@ -12,7 +12,8 @@ import {
   SAMPLE_DRAFT_ID,
   type OnboardingSampleRuntime,
 } from "./onboarding-sample-api";
-import { appLocale } from "../i18n/locale";
+import { desktopErrorMessage } from "../chat/desktop-error-message";
+import { appLocale, translate } from "../i18n/locale";
 
 export function useOnboarding(shell: AppShell) {
   const status = ref<OnboardingStatus>();
@@ -45,9 +46,11 @@ export function useOnboarding(shell: AppShell) {
   );
 
   watch(
-    () => shell.fillProgress.lastOutcome.value?.at,
-    (at) => {
-      if (at && status.value?.step === "browser_review" && !busy.value) {
+    () => shell.fillProgress.lastOutcome.value,
+    (outcome) => {
+      // Closing the test page ends the review too, but with no decision on any field.
+      const decided = (outcome?.acceptedCount ?? 0) + (outcome?.rejectedCount ?? 0) > 0;
+      if (decided && status.value?.step === "browser_review" && !busy.value) {
         void advance("finish_browser_demo");
       }
     },
@@ -175,6 +178,8 @@ export function useOnboarding(shell: AppShell) {
   ): Promise<void> {
     setDesktopApiOverride(undefined);
     runtime = undefined;
+    // The sample form's review result does not belong in the user's first own chat.
+    shell.fillProgress.dismissOutcome();
     shell.resumeWorkspace.clear();
     await shell.resumeWorkspace.loadDrafts();
     if (result.conversation) await shell.reloadConversation(result.conversation.id);
@@ -215,5 +220,5 @@ export function useOnboarding(shell: AppShell) {
 export type OnboardingController = ReturnType<typeof useOnboarding>;
 
 function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+  return translate(desktopErrorMessage(cause));
 }

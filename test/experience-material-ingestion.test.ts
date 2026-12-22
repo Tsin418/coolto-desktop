@@ -141,6 +141,7 @@ test("current browser page enters the same chunked ingestion flow", async () => 
       text: "完成市场分析报告，覆盖 8 个国家并输出增长方案。",
       textTruncated: false, formFields: [],
     }) },
+    () => "把当前网页沉淀到我的项目经历",
   );
   const started = await store.begin({ kind: "web" }, {
     kind: "existing", experienceId: "experience-web",

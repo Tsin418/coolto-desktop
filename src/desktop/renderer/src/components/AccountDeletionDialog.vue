@@ -3,7 +3,7 @@ import { X } from "@lucide/vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 
 import type { DesktopApi, PrivacyDeletionState } from "@desktop/types";
-import { translate } from "../i18n/locale";
+import { ipcErrorText } from "../app/ipc-error-text";
 import { isImeComposing } from "../lib/ime-keyboard";
 
 const props = defineProps<{
@@ -28,7 +28,7 @@ onMounted(async () => {
     accountEmail.value = user?.email ?? "";
     state.value = await props.api.privacy.getDeletionState();
   } catch (caught: unknown) {
-    error.value = translate(caught instanceof Error ? caught.message : "无法读取删除状态");
+    error.value = ipcErrorText(caught, "无法读取删除状态");
   } finally {
     loading.value = false;
   }
@@ -43,7 +43,7 @@ async function start(): Promise<void> {
     return;
   }
   if (!accountEmail.value.trim()) {
-    error.value = "请输入当前登录账号邮箱";
+    error.value = "请输入当前工作区邮箱";
     return;
   }
   busy.value = true;
@@ -54,7 +54,7 @@ async function start(): Promise<void> {
     });
     confirmation.value = "";
   } catch (caught: unknown) {
-    error.value = translate(caught instanceof Error ? caught.message : "删除请求失败，请重试");
+    error.value = ipcErrorText(caught, "删除请求失败，请重试");
   } finally {
     busy.value = false;
   }
@@ -67,7 +67,7 @@ async function runAction(action: () => Promise<PrivacyDeletionState>): Promise<v
   error.value = undefined;
   busy.value = true;
   try { state.value = await action(); }
-  catch (caught: unknown) { error.value = translate(caught instanceof Error ? caught.message : "删除恢复失败，请重试"); }
+  catch (caught: unknown) { error.value = ipcErrorText(caught, "删除恢复失败，请重试"); }
   finally { busy.value = false; }
 }
 
@@ -79,9 +79,9 @@ function statusLabel(status: PrivacyDeletionState["status"]): string {
 }
 function stepName(name: PrivacyDeletionState["steps"][number]["name"]): string {
   return ({
-    cloud_assets: "云端业务数据",
-    sync_history: "同步历史",
-    identity: "账号与登录凭证",
+    cloud_assets: "求职数据",
+    sync_history: "修改历史",
+    identity: "工作区身份与凭证",
     third_party_boundary: "第三方数据范围",
   })[name];
 }
@@ -126,22 +126,22 @@ function idleState(): PrivacyDeletionState {
     <section ref="dialog" class="dialog-card privacy-data-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-warning" @keydown="keydown">
       <header class="privacy-data-dialog-header">
         <div>
-          <h2 id="delete-account-title">{{ $t('删除账号及云端数据') }}</h2>
-          <p>{{ $t('这项操作不可逆。删除完成后，Coolto 不提供账号恢复。') }}</p>
+          <h2 id="delete-account-title">{{ $t('删除工作区及全部数据') }}</h2>
+          <p>{{ $t('这项操作不可逆，删除完成后无法恢复。') }}</p>
         </div>
         <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" @click="emit('close')">
           <X :size="17" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </header>
 
-      <p id="delete-account-warning" class="privacy-data-warning" role="note">{{ $t('Coolto 只能删除自己拥有的账号、云端业务数据与本机数据；雇主、招聘网站、邮箱/日历 Provider、系统备份和已经提交到外部的数据不会被删除。') }}</p>
+      <p id="delete-account-warning" class="privacy-data-warning" role="note">{{ $t('Coolto 只能删除保存在这台电脑上的工作区数据；雇主、招聘网站、邮箱/日历 Provider、系统备份和已经提交到外部的数据不会被删除。') }}</p>
       <p class="privacy-data-status" role="status">{{ $t('当前状态') }}：{{ $t(statusLabel(state.status)) }}</p>
       <p v-if="state.message" class="privacy-data-note">{{ state.message }}</p>
       <p v-if="loading" class="privacy-data-note">{{ $t('正在加载…') }}</p>
 
       <template v-if="state.status === 'idle' || state.status === 'awaiting_control_ack'">
         <label class="privacy-data-field">
-          <span>{{ $t('输入当前账号邮箱') }}</span>
+          <span>{{ $t('输入当前工作区邮箱') }}</span>
           <input v-model="accountEmail" type="email" autocomplete="username" :disabled="busy || loading" />
         </label>
         <label class="privacy-data-field">
@@ -159,10 +159,10 @@ function idleState(): PrivacyDeletionState {
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
       <div class="privacy-data-actions">
-        <button v-if="standalone" class="privacy-link-button" type="button" :disabled="busy" @click="emit('logout')">{{ $t('退出登录') }}</button>
+        <button v-if="standalone" class="privacy-link-button" type="button" :disabled="busy" @click="emit('logout')">{{ $t('重新载入工作区') }}</button>
         <button class="secondary-button" type="button" :disabled="busy" @click="emit('close')">{{ $t('取消') }}</button>
         <button v-if="state.retryable && state.status !== 'idle'" class="secondary-button" type="button" :disabled="busy" @click="retry">{{ state.status === 'awaiting_control_ack' ? $t('继续确认删除') : $t('重试') }}</button>
-        <button v-if="state.status === 'idle' || (state.status === 'awaiting_control_ack' && !state.retryable)" class="primary-button danger-button" type="button" :disabled="busy || loading" @click="start">{{ busy ? $t('正在处理…') : $t('确认删除账号') }}</button>
+        <button v-if="state.status === 'idle' || (state.status === 'awaiting_control_ack' && !state.retryable)" class="primary-button danger-button" type="button" :disabled="busy || loading" @click="start">{{ busy ? $t('正在处理…') : $t('确认删除工作区') }}</button>
         <button v-else-if="state.status === 'completed'" class="primary-button" type="button" :disabled="busy" @click="emit('close')">{{ $t('已完成') }}</button>
       </div>
     </section>

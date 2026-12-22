@@ -1,5 +1,4 @@
-import type { CooltoApiClient } from "../../api/coolto-api-client.js";
-import type { ExperienceReader, ExperienceWriter, JdReader, JdWriter, UserProfileReader } from "../../api/types.js";
+import type { CurrentUserReader, ExperienceReader, ExperienceWriter, JdReader, JdWriter, UserProfileReader } from "../../api/types.js";
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
 import type { BrowserPageOperator } from "../../browser/types.js";
 import type { AgentHarnessServices } from "../../agent-task/agent-harness-services.js";
@@ -26,7 +25,7 @@ import type { MaterialHostPort } from "../../material/material-host-contract.js"
 
 export interface AgentContextFactoryDependencies {
   ownerId: string;
-  apiClient: CooltoApiClient;
+  currentUser: CurrentUserReader;
   resumeCompiler: ResumePdfCompiler;
   selectedFiles: ConversationSelectedFiles;
   deliveryResumeFiles: DeliveryResumeFileStore;

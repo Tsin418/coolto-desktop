@@ -17,7 +17,9 @@ import {
   setPageChecked,
   tagPageElements,
 } from "./browser-content-writer.js";
-import { executeInSameOriginFrames, runPageScript } from "./browser-frame-execution.js";
+import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { readBrowserFrameSummary, type BrowserFrameSummary } from "./browser-frame-summary.js";
+import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 import { uploadFileInput } from "./browser-file-uploader.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
@@ -27,14 +29,11 @@ export interface ActiveTabContext {
   origin: string | null;
   webContents: WebContents;
 }
-export interface BrowserFrameSummary {
-  sameOriginFrames: number;
-  crossOriginFrames: number;
-  openShadowRoots: number;
-}
 export interface ActiveTabResolver {
   /** 返回当前活跃标签的执行上下文；无活跃标签或浏览器未打开时抛错。 */
   resolve(): ActiveTabContext;
+  /** 窗口内全部标签页 id，用于发现点击新开的后台标签页。 */
+  openTabIds?(): string[];
 }
 export interface ReviewStarter {
   /** 由 BrowserWindowManager 提供：给定 fillLog 后注入 Overlay 并开启轮询。 */
@@ -50,6 +49,8 @@ export interface FilePicker {
 export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #accessState: BrowserPageAccessState;
   readonly #fillLog = new BrowserFillLog();
+  /** The grant can move to another tab while the user is still reviewing this one. */
+  #reviewedTabId: string | null = null;
   public constructor(
     private readonly gate: BrowserWriteAccessGate,
     private readonly activeTab: ActiveTabResolver,
@@ -105,34 +106,34 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     return result;
   }
   public async fillField(fillId: string, value: string): Promise<void> {
-    const ctx = this.#requireGranted();
+    const ctx = await this.#requireWritableField(fillId);
     const valueBefore = await readExactFieldValue(ctx.webContents, fillId);
     const meta = await fillPageField(ctx.webContents, fillId, value);
     this.#fillLog.record(fillId, {
       ...meta, valueBefore: valueBefore ?? meta.valueBefore, valueAfter: value,
-    });
+    }, ctx.tabId);
     this.gate.touch();
   }
 
   public async selectOption(fillId: string, value: string): Promise<void> {
-    const ctx = this.#requireGranted();
+    const ctx = await this.#requireWritableField(fillId);
     const valueBefore = await readExactFieldValue(ctx.webContents, fillId);
     const meta = await selectPageOption(ctx.webContents, fillId, value);
     this.#fillLog.record(fillId, {
       ...meta, valueBefore: valueBefore ?? meta.valueBefore,
-    });
+    }, ctx.tabId);
     this.gate.touch();
   }
 
   public async setChecked(fillId: string, checked: boolean): Promise<void> {
-    const ctx = this.#requireGranted();
+    const ctx = await this.#requireWritableField(fillId);
     const meta = await setPageChecked(ctx.webContents, fillId, checked);
-    this.#fillLog.record(fillId, meta);
+    this.#fillLog.record(fillId, meta, ctx.tabId);
     this.gate.touch();
   }
 
-  public async clickElement(fillId: string): Promise<void> {
-    const ctx = this.#requireGranted();
+  public async clickElement(fillId: string): Promise<{ openedTabIds: string[] }> {
+    const ctx = await this.#requireWritableField(fillId);
     const hint = await readClickTargetHint(ctx.webContents, fillId);
     if (!hint) throw new Error("目标元素不存在（element_not_found）");
     const guard = evaluateClickTarget(hint, ctx.origin);
@@ -142,8 +143,10 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
           "该按钮疑似提交/发送控件，Agent 禁止点击；请让用户手动完成提交",
       );
     }
+    const before = new Set(this.activeTab.openTabIds?.() ?? []);
     await performPageClick(ctx.webContents, fillId);
     this.gate.touch();
+    return { openedTabIds: (this.activeTab.openTabIds?.() ?? []).filter((id) => !before.has(id)) };
   }
 
   public async scrollTo(fillId: string): Promise<void> {
@@ -162,37 +165,12 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
       this.#fillLog.record(fillId, {
         elementType: "input", label: "文件附件", valueBefore: "",
         valueAfter: outcome.filenames.join("、"),
-      });
+      }, ctx.tabId);
     }
     return outcome;
   }
-  /** Host-derived frame topology; page content never supplies this trust signal. */
   public async readFrameSummary(): Promise<BrowserFrameSummary> {
-    const context = this.activeTab.resolve();
-    const main = context.webContents.mainFrame;
-    const expectedOrigin = context.origin;
-    if (!main || main.isDestroyed() || main.detached || !expectedOrigin ||
-        main.origin !== expectedOrigin) throw new Error("frame_topology_unavailable");
-    const actualMainOrigin = await runPageScript(context.webContents, "location.origin", { frame: main });
-    if (actualMainOrigin !== expectedOrigin) throw new Error("frame_topology_unavailable");
-    const children = main.framesInSubtree.filter((frame) => frame !== main);
-    const processId = main.osProcessId;
-    if (!Number.isSafeInteger(processId) || children.some((frame) =>
-      frame.isDestroyed() || frame.detached ||
-      !Number.isSafeInteger(frame.osProcessId) || frame.osProcessId !== processId,
-    )) throw new Error("frame_topology_unavailable");
-    for (const frame of children) {
-      let actualOrigin: unknown;
-      try { actualOrigin = await runPageScript(context.webContents, "location.origin", { frame }); }
-      catch { throw new Error("frame_topology_unavailable"); }
-      if (actualOrigin !== frame.origin) throw new Error("frame_topology_unavailable");
-    }
-    const sameOrigin = children.filter((frame) => frame.origin === expectedOrigin);
-    return {
-      sameOriginFrames: sameOrigin.length,
-      crossOriginFrames: children.length - sameOrigin.length,
-      openShadowRoots: 0,
-    };
+    return readBrowserFrameSummary(this.activeTab.resolve());
   }
   public async readCheckableState(fillId: string): Promise<boolean | null> {
     const context = this.activeTab.resolve();
@@ -214,16 +192,19 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     return this.gate.isReviewing();
   }
 
+  /** 只含获得写权限的标签页上的写入；其他标签页的写入留待各自审核。 */
   public getFillLog(): BrowserFieldWriteRecord[] {
-    return this.#fillLog.list();
+    return this.#fillLog.list(this.grantedTabId());
   }
+  public grantedTabId(): string | null { return this.gate.snapshot().tabId; }
   public enterReview(): void {
-    if (!this.#fillLog.hasEntries) {
+    const snapshot = this.getFillLog();
+    if (snapshot.length === 0) {
       throw new Error("fillLog 为空，无法进入审核阶段");
     }
+    this.#reviewedTabId = this.grantedTabId();
     this.gate.setReviewing(true);
     this.#accessState.changed();
-    const snapshot = this.#fillLog.list();
     void this.reviewStarter.start(snapshot).catch(() => {
       // 注入失败时回滚 reviewing 位，让 Agent 有机会重试。
       this.gate.setReviewing(false);
@@ -233,7 +214,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
 
   public exitReview(): void {
     this.gate.setReviewing(false);
-    this.#fillLog.clear();
+    this.#fillLog.clear(this.#reviewedTabId);
     this.#accessState.changed();
   }
 
@@ -244,6 +225,14 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     return ctx;
   }
 
+  /** Also refuses fields only the user may answer; re-checks access after reading the page. */
+  async #requireWritableField(fillId: string): Promise<ActiveTabContext> {
+    const { tabId, webContents } = this.#requireGranted();
+    await assertNotUserOnlyField(webContents, fillId);
+    const current = this.#requireGranted();
+    if (current.tabId !== tabId) throw new Error("活跃标签页已变化，请重新观察");
+    return current;
+  }
 }
 async function readExactFieldValue(contents: WebContents, fillId: string): Promise<string | null> {
   try { const executions = await executeInSameOriginFrames<string | null>(contents, `(() => { const el = Array.from(document.querySelectorAll('[data-fill-id]')).find((item) => item.getAttribute('data-fill-id') === ${JSON.stringify(fillId)}); return el && 'value' in el ? String(el.value || '') : el?.isContentEditable ? String(el.innerText || '') : null; })()`); return executions.find((item) => typeof item.value === "string")?.value ?? null; } catch { return null; }

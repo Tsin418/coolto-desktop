@@ -11,6 +11,7 @@ import { useMatchReports } from "./use-match-reports";
 import { createAgentEventHandler } from "./agent-event-handler";
 import { createChatRunActions } from "./chat-run-actions";
 import { createArtifactAnchorer, createRunStateReset } from "./chat-session-helpers";
+import { desktopErrorMessage } from "./desktop-error-message";
 import { useChatAuth } from "./use-chat-auth";
 
 type ResumeWorkspace = ReturnType<typeof useResumeWorkspace>;
@@ -59,7 +60,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     resumeWorkspace,
   });
   const run = createChatRunActions({
-    current, running, streamingText, runError, toolRuns, pendingApproval, approvalBusy,
+    conversations, current, running, streamingText, runError, toolRuns, pendingApproval, approvalBusy,
     resumeWorkspace, anchorResponseArtifacts, clearLiveResponse, refreshConversationList,
   });
   /** The run's conversation: refused for delete like select/create refuse while running. */
@@ -134,7 +135,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     clearRunState();
     pendingApproval.value = approvalByConversation.get(conversationId);
     jd.switchConversation(conversationId);
-    match.switchConversation(conversationId);
+    match.switchConversation(conversationId, next.matchReports);
     if (force) await refreshConversationList();
   }
 
@@ -153,18 +154,23 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
       dialog.value = undefined;
       return;
     }
-    if (active.mode === "rename") {
-      await desktopApi.conversations.rename({
-        conversationId: active.conversation.id,
-        title: value?.trim() ?? "",
-      });
-      if (current.value?.id === active.conversation.id && value?.trim()) {
-        current.value.title = value.trim();
+    try {
+      if (active.mode === "rename") {
+        const renamed = await desktopApi.conversations.rename({
+          conversationId: active.conversation.id,
+          title: value?.trim() ?? "",
+        });
+        if (current.value?.id === renamed.id) current.value.title = renamed.title;
+      } else {
+        await desktopApi.conversations.delete(active.conversation.id);
+        approvalByConversation.delete(active.conversation.id);
+        if (current.value?.id === active.conversation.id) current.value = undefined;
       }
-    } else {
-      await desktopApi.conversations.delete(active.conversation.id);
-      approvalByConversation.delete(active.conversation.id);
-      if (current.value?.id === active.conversation.id) current.value = undefined;
+    } catch (error: unknown) {
+      // The main process refuses it while a scheduled task runs there.
+      dialog.value = undefined;
+      runError.value = desktopErrorMessage(error);
+      return;
     }
     dialog.value = undefined;
     await refreshConversationList();

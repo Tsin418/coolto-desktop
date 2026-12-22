@@ -25,9 +25,9 @@ function roundLabel(id: string | null, interviews: InterviewRound[]): string | n
       <ol>
         <li class="baseline"><i /><div><strong>{{ $t('记录投递') }} · {{ STATUS_LABELS.applied }}</strong><time :datetime="application.appliedAt ?? application.createdAt">{{ time(application.appliedAt ?? application.createdAt) }}</time></div></li>
         <li v-for="event in events" :key="event.id"><i /><div><strong>{{ event.fromStatus ? STATUS_LABELS[event.fromStatus] : $t('初始状态') }} → {{ STATUS_LABELS[event.toStatus] }}</strong><time :datetime="event.occurredAt">{{ time(event.occurredAt) }}</time><p v-if="event.reason">{{ event.reason }}</p></div></li>
-        <li v-if="application.syncStatus === 'pending'" class="pending"><i /><div><strong>{{ $t('本机状态待同步') }} · {{ STATUS_LABELS[application.status] }}</strong><time :datetime="application.updatedAt">{{ time(application.updatedAt) }}</time></div></li>
+        <li v-if="application.syncStatus === 'pending' && !statusHistoryConsistent({ ...application, syncStatus: 'clean' }, events)" class="pending"><i /><div><strong>{{ $t('当前状态') }} · {{ STATUS_LABELS[application.status] }}</strong><time :datetime="application.updatedAt">{{ time(application.updatedAt) }}</time></div></li>
       </ol>
-      <p v-if="!statusHistoryConsistent(application, events)" class="tracker-history-warning" role="alert">{{ $t('当前状态与服务端历史暂不一致，请刷新同步后再操作。') }}</p>
+      <p v-if="!statusHistoryConsistent(application, events)" class="tracker-history-warning" role="alert">{{ $t('当前状态与状态历史不一致，请刷新后再操作。') }}</p>
     </section>
     <section class="tracker-child-section">
       <header><div><strong>{{ $t('笔记') }}</strong><span>{{ notes.length }}</span></div><button type="button" :disabled="busy" @click="$emit('addNote')"><FilePlus2 :size="14" />{{ $t('添加笔记') }}</button></header>

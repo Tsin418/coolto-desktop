@@ -41,6 +41,8 @@ export async function openMaterialUserHost(input: {
     cwd: process.cwd(),
   }));
   const ocr = new MaterialOcrService(repository, worker);
+  // Imports whose OCR had not finished when the app closed would otherwise wait forever.
+  void ocr.resumePending().catch(() => undefined);
   const views = new MaterialViewService(repository);
   const deleteImpact = new MaterialDeleteImpactService(repository);
   const exports = new MaterialExportService(repository);

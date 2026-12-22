@@ -73,9 +73,11 @@ test("without a configured key no request sends the env key to a custom base URL
         messages: [{ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1 }],
       }, {});
       const message = await stream.result();
-      assert.equal(compacted, false);
-      assert.equal(message.stopReason, "error");
-      assert.equal(seen.some((headers) => headers.authorization?.includes("sk-from-env")), false);
+      // This address is on this computer, where a server needs no key: both requests go out
+      // without one. A remote address without a key is refused (provider-request-shape.test.ts).
+      assert.equal(compacted, true);
+      assert.equal(message.stopReason, "stop");
+      assert.deepEqual(seen.map((headers) => headers.authorization), [undefined, undefined]);
     });
   } finally {
     delete process.env.DEEPSEEK_API_KEY;

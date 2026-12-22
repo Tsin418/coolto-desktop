@@ -91,7 +91,7 @@ async function submit(): Promise<void> {
     <header class="experience-editor-header">
       <div>
         <h2>{{ mode === "create" ? $t('新建经历') : $t('编辑经历') }}</h2>
-        <p>{{ $t('保存前会先展示实际变化，确认后才写入本地同步队列。') }}</p>
+        <p>{{ $t('保存前会先展示实际变化，确认后才会保存到经历库。') }}</p>
       </div>
       <div class="experience-editor-actions">
         <button

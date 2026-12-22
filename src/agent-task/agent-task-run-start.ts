@@ -45,7 +45,9 @@ export function openTaskRun(
   const wakeEventIds = [...new Set(input.wakeEventIds ?? [])];
   const run: AgentRunV1 = {
     version: 1, id: uuidV7(), taskId: task.id, ownerId,
-    sequence: state.runs.filter((candidate) => candidate.taskId === task.id).length + 1,
+    // Older runs are trimmed, so counting them would hand out a number twice.
+    sequence: state.runs.reduce((last, candidate) =>
+      candidate.taskId === task.id ? Math.max(last, candidate.sequence) : last, 0) + 1,
     wakeCause: input.wakeCause, wakeEventIds, status: "running",
     modelCalls: 0, toolCalls: 0, startedAt: new Date().toISOString(),
     endedAt: null, stopReason: null, currentStage: "observe",

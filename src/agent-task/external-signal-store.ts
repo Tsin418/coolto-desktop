@@ -124,7 +124,11 @@ export class ExternalSignalStore {
       const pending = state.events.filter((event) =>
         event.taskId === taskId && event.source === "mail" &&
         event.status !== "dead_letter" && !recorded.has(event.id));
-      if (pending.length) throw new Error(`仍有 ${pending.length} 封邮件未分类或关联`);
+      if (pending.length) {
+        // The agent may have lost the ids with an earlier checkpoint; it needs them to classify.
+        const ids = pending.slice(0, 20).map((event) => event.id).join("、");
+        throw new Error(`仍有 ${pending.length} 封邮件未分类或关联（eventId：${ids}）`);
+      }
     });
   }
 }

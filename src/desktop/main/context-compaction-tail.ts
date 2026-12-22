@@ -11,6 +11,10 @@ import {
 const WIDE_CHARACTER =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}　-〿＀-￯]/gu;
 
+export function textTokens(text: string): number {
+  return Math.ceil(text.length / 4 + (text.match(WIDE_CHARACTER)?.length ?? 0) * 0.75);
+}
+
 /** Token estimate for one message: pi's chars/4 plus the CJK correction. */
 export function compactionTokens(message: AgentMessage): number {
   const counted = "content" in message ? message.content
@@ -19,16 +23,32 @@ export function compactionTokens(message: AgentMessage): number {
   return estimateTokens(message) + Math.ceil(wide * 0.75);
 }
 
-/** Provider usage of the last reply plus CJK-aware estimates of what followed. */
-export function compactionContextTokens(messages: AgentMessage[]): number {
+export function historyTokens(messages: AgentMessage[]): number {
+  return messages.reduce((total, message) => total + compactionTokens(message), 0);
+}
+
+/**
+ * Provider usage of the last reply plus CJK-aware estimates of what followed.
+ * Provider usage already contains the instructions and tools; an estimate does
+ * not. Usage from before the last compaction describes messages that are gone.
+ */
+export function compactionContextTokens(
+  messages: AgentMessage[],
+): { tokens: number; includesInstructions: boolean } {
   const estimate = estimateContextTokens(messages);
-  const trailingFrom = estimate.lastUsageIndex === null ? 0 : estimate.lastUsageIndex + 1;
-  return messages.slice(trailingFrom)
-    .reduce((total, message) => total + compactionTokens(message), estimate.usageTokens);
+  const reply = estimate.lastUsageIndex === null ? undefined : messages[estimate.lastUsageIndex];
+  const compactedAt = messages.findLast((message) => message.role === "compactionSummary")?.timestamp;
+  if (!reply || (compactedAt !== undefined && reply.timestamp <= compactedAt)) {
+    return { tokens: historyTokens(messages), includesInstructions: false };
+  }
+  const trailing = messages.slice(estimate.lastUsageIndex! + 1);
+  return { tokens: estimate.usageTokens + historyTokens(trailing), includesInstructions: true };
 }
 
 /**
  * Keeps the latest authoritative tool results and a recent tail within budget.
+ * Authoritative results get at most half of it, newest first: the model can
+ * read a dropped one again, but it cannot answer an oversized request.
  * Every kept tool result keeps the assistant message that called it (and that
  * call's sibling results); like pi's findCutPoint, the tail never starts at a
  * tool result. OpenAI-compatible APIs reject a tool message without its call.
@@ -36,20 +56,23 @@ export function compactionContextTokens(messages: AgentMessage[]): number {
 export function retainAuthoritativeTail(messages: AgentMessage[], budget: number): AgentMessage[] {
   const kept = new Set<number>();
   const owners = toolCallOwners(messages);
-  for (const index of authoritativeResultIndexes(messages)) {
+  let used = 0;
+  for (const index of [...authoritativeResultIndexes(messages)].sort((left, right) => right - left)) {
     const message = messages[index];
     const owner = message?.role === "toolResult" ? owners.get(message.toolCallId) : undefined;
-    if (owner !== undefined) keepToolBlock(messages, owner, kept);
+    if (owner === undefined) continue;
+    const block = toolBlock(messages, owner).filter((item) => !kept.has(item));
+    const size = historyTokens(block.map((item) => messages[item]!));
+    if (used + size > budget / 2) continue;
+    used += size;
+    for (const item of block) kept.add(item);
   }
-  let used = [...kept].reduce((total, index) => total + compactionTokens(messages[index]!), 0);
   let start = messages.length;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]!;
     if (!kept.has(index)) used += compactionTokens(message);
-    if (message.role === "toolResult") continue;
-    if (used > budget && start < messages.length) break;
-    start = index;
     if (used > budget) break;
+    if (message.role !== "toolResult") start = index;
   }
   for (let index = start; index < messages.length; index += 1) kept.add(index);
   const ordered = [...kept].sort((left, right) => left - right).map((index) => messages[index]!);
@@ -67,16 +90,18 @@ function toolCallOwners(messages: AgentMessage[]): Map<string, number> {
   return owners;
 }
 
-function keepToolBlock(messages: AgentMessage[], owner: number, kept: Set<number>): void {
+/** The assistant message at `owner` and every result of its tool calls. */
+function toolBlock(messages: AgentMessage[], owner: number): number[] {
   const assistant = messages[owner];
-  if (assistant?.role !== "assistant") return;
+  if (assistant?.role !== "assistant") return [];
   const ids = new Set(assistant.content.flatMap((part) => part.type === "toolCall" ? [part.id] : []));
-  kept.add(owner);
+  const block = [owner];
   for (let index = owner + 1; index < messages.length; index += 1) {
     const message = messages[index]!;
     if (message.role === "assistant") break;
-    if (message.role === "toolResult" && ids.has(message.toolCallId)) kept.add(index);
+    if (message.role === "toolResult" && ids.has(message.toolCallId)) block.push(index);
   }
+  return block;
 }
 
 function authoritativeResultIndexes(messages: AgentMessage[]): Set<number> {

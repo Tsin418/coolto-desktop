@@ -6,11 +6,14 @@ import type {
 } from "../../../browser/agent-control-types.js";
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
 import { runPageScript } from "./browser-page-script.js";
+import { assertFocusNotUserOnlyField, assertNotUserOnlyField } from "./browser-user-only-fields.js";
 
 const NAMED_KEYS = new Set([
   "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
   "PageUp", "PageDown", "Home", "End", "Backspace", "Delete",
 ]);
+/** Keys that only leave a field, so they stay usable inside one the user has to fill in. */
+const LEAVE_FIELD_KEYS = new Set(["Tab", "Escape"]);
 const FORBIDDEN_KEYS = new Set(["Enter", "NumpadEnter", "Space", " "]);
 
 export function normalizeAgentKeypress(input: BrowserKeypressRequest): {
@@ -31,7 +34,10 @@ export async function performAgentKeypress(
   contents: WebContents,
   request: BrowserKeypressRequest,
 ): Promise<void> {
+  const { key, modifiers } = normalizeAgentKeypress(request);
+  const editsField = !LEAVE_FIELD_KEYS.has(key);
   if (request.fillId) {
+    if (editsField) await assertNotUserOnlyField(contents, request.fillId);
     const focused = await runPageScript(contents, `(() => {
       ${ELEMENT_HELPERS_SCRIPT}
       const el = findEl(${JSON.stringify(request.fillId)});
@@ -40,7 +46,8 @@ export async function performAgentKeypress(
     })()`);
     if (!focused) throw new Error("按键目标元素不存在或不可聚焦");
   }
-  const { key, modifiers } = normalizeAgentKeypress(request);
+  // Focusing can move on to another field, and without a fillId the page decides the target.
+  if (editsField) await assertFocusNotUserOnlyField(contents);
   contents.sendInputEvent({ type: "keyDown", keyCode: key, modifiers });
   if (key.length === 1 && !modifiers.some((value) => value !== "shift")) {
     contents.sendInputEvent({ type: "char", keyCode: key, modifiers });

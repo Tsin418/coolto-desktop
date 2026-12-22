@@ -197,7 +197,8 @@ const WEB_TLDS = new Set(["com", "net", "org", "edu", "gov", "cn", "io", "中国
 /**
  * A local file's own base name (as the file picker reports it). Dots ("resume.v2", "张三.简历") and
  * words such as Token or Session are ordinary in file names; a separator, a URL, an IP address,
- * localhost, or a dotted name ending in a common web TLD ("example.com.pdf") is still refused.
+ * localhost, or a dotted name written like an address ("example.com.pdf") is still refused; a name
+ * that merely ends in the same letters ("Neural.Net.pdf", "John.Doe.CN.pdf", "简历.cn.pdf") is not one.
  */
 export function hasUnsafeLocalMaterialFilename(value: unknown): boolean {
   if (typeof value !== "string") return true;
@@ -206,7 +207,9 @@ export function hasUnsafeLocalMaterialFilename(value: unknown): boolean {
   return CONTROL_PATTERN.test(value) || /[\\/]/u.test(networkValue) || URL_SCHEME_PATTERN.test(stem) || IP_HOST_PATTERN.test(stem) || IPV6_HOST_PATTERN.test(stem) || LOCALHOST_PATTERN.test(stem)
     || [...stem.matchAll(DOTTED_NAME_PATTERN)].some(([name]) => {
       const labels = name.toLowerCase().split(".");
-      return labels[0] === "www" || WEB_TLDS.has(labels.at(-1) ?? "");
+      const tld = labels.at(-1) ?? "";
+      const plainAddress = !/\p{Lu}/u.test(name) && (!/^[a-z]+$/u.test(tld) || /^[a-z\d.-]+$/u.test(name));
+      return labels[0] === "www" || (WEB_TLDS.has(tld) && plainAddress);
     });
 }
 

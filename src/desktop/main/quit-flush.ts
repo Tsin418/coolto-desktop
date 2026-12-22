@@ -5,7 +5,17 @@ import type { UserServicesResolver } from "./user-services.js";
 let pendingQuitFlush: Promise<void> | undefined;
 let quitFlushRegistered = false;
 let flushed = false;
+/** The before-quit flush in flight; a cancelled one must not quit when it lands. */
+let flushing: symbol | undefined;
 let currentServices: UserServicesResolver | undefined;
+let holdQuit: (() => boolean) | undefined;
+
+// A window that refuses to close cancels the quit, but Electron still closes the other
+// windows. The main window therefore answers here, before any window starts closing:
+// `hold` returns true when it asks the user first and quits again itself afterwards.
+export function setQuitHold(hold: () => boolean): void {
+  holdQuit = hold;
+}
 
 export function setPendingQuitFlush(flush: Promise<void>): void {
   pendingQuitFlush = flush;
@@ -15,6 +25,7 @@ export function setPendingQuitFlush(flush: Promise<void>): void {
 // must flush again instead of reusing this attempt's stale snapshot.
 export function resetQuitFlush(): void {
   flushed = false;
+  flushing = undefined;
   pendingQuitFlush = undefined;
 }
 
@@ -26,9 +37,14 @@ export function registerQuitFlush(services: UserServicesResolver): void {
   if (quitFlushRegistered) return;
   quitFlushRegistered = true;
   app.on("before-quit", (event) => {
-    if (flushed) return;
-    flushed = true;
+    if (flushed) {
+      if (holdQuit?.()) event.preventDefault();
+      return;
+    }
     event.preventDefault();
+    // Quitting twice (Cmd+Q again, tray) must not exit under the running save.
+    if (flushing) return;
+    const attempt = flushing = Symbol("quit");
     void (async () => {
       try {
         await Promise.race([
@@ -37,9 +53,11 @@ export function registerQuitFlush(services: UserServicesResolver): void {
         ]);
       } catch {
         // Never block quitting on a failed snapshot.
-      } finally {
-        app.quit();
       }
+      if (flushing !== attempt) return;
+      flushing = undefined;
+      flushed = true;
+      app.quit();
     })();
   });
 }

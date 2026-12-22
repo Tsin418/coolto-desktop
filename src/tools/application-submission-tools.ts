@@ -74,9 +74,9 @@ export function createApplicationSubmissionTools(
     },
     {
       name: "sync_submission_receipt",
-      label: "同步投递回执到 Tracker",
+      label: "把投递回执写入 Tracker",
       description:
-        "当站点投递已发生但 Tracker 写入失败时，重放既有不可变 Application Proposal/Outbox。" +
+        "当站点投递已发生但 Tracker 写入失败时，重新写入已确认的投递记录。" +
         "不会再次点击站点提交。",
       parameters: syncParameters,
       executionMode: "sequential",
@@ -103,7 +103,7 @@ export function createApplicationSubmissionTools(
         const authority = await service.assertReceiptAuthority(receiptId);
         const approvalPayload = { receiptId, taskId: authority.taskId };
         const approval = await approvals.request(
-          createSubmissionReceiptConfirmationDraft(receiptId), approvalPayload,
+          createSubmissionReceiptConfirmationDraft(receiptId, authority.submission), approvalPayload,
         );
         return {
           content: [{ type: "text", text: JSON.stringify({

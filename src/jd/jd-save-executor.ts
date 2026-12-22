@@ -65,7 +65,7 @@ async function executeSave(
     sourceKind: payload.sourceKind,
   });
   return {
-    summary: `已保存岗位描述「${jdRecord.title}」到本地，等待同步`,
+    summary: `已保存岗位描述「${jdRecord.title}」到本机`,
     details: {
       jdId: jdRecord.id,
       title: jdRecord.title,

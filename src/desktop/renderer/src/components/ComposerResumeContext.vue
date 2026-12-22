@@ -16,7 +16,7 @@ function contextLabel(): string {
   if (props.reference.source !== "cloud") return translate("正在操作 · 本地工作稿");
   return props.copyRequested
     ? translate("正在操作 · 本地副本待创建")
-    : translate("正在操作 · 云端只读");
+    : translate("正在操作 · 已保存版本（只读）");
 }
 </script>
 

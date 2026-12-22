@@ -4,6 +4,7 @@
  * cannot inflate them. Display precision is degraded when evidence is thin.
  */
 
+import { scoreToTier } from "./scorer.js";
 import type { MatchHighlight } from "./types.js";
 
 export const MATCH_SCORER_VERSION = "1.1";
@@ -116,4 +117,13 @@ export function presentMatchScore(
     return { displayScore: Math.round(clamped), confidence };
   }
   return { displayScore: Math.round(clamped / 5) * 5, confidence };
+}
+
+/** The tier belongs to the score the user sees: a card reading 90 must not say 良好. */
+export function presentMatchResult(
+  finalScore: number,
+  evidenceCompleteness: number,
+): ReturnType<typeof presentMatchScore> & { tier: ReturnType<typeof scoreToTier> } {
+  const shown = presentMatchScore(finalScore, evidenceCompleteness);
+  return { ...shown, tier: scoreToTier(shown.displayScore) };
 }

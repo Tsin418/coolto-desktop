@@ -56,7 +56,7 @@ test("the conversations:delete handler releases the deleted conversation", async
   const services = {
     conversations: { delete: async (id: string) => { order.push(`delete ${id}`); } },
     selectedFiles: { release: (id: string) => order.push(`files ${id}`) },
-    agent: { releaseConversation: (id: string) => order.push(`context ${id}`) },
+    agent: { isConversationBusy: () => false, releaseConversation: (id: string) => order.push(`context ${id}`) },
   };
   registerConversationAgentIpc(
     { handle: (channel: string, handler: (...args: unknown[]) => Promise<unknown>) => handlers.set(channel, handler) } as never,

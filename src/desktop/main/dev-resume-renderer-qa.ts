@@ -9,7 +9,7 @@ import { ElectronResumeCompilerService } from "./resume-compiler-service.js";
 import { runResumePdfExportQa } from "./resume-pdf-export-qa.js";
 import { runResumeWorkspaceQa } from "./resume-workspace-qa.js";
 
-async function writeOutput(path: string, data: string | Buffer): Promise<void> {
+async function writeOutput(path: string, data: string | Uint8Array): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, data);
 }

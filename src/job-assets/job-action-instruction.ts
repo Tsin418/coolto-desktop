@@ -7,8 +7,10 @@ export function buildJdActionInstruction(
     : `请为岗位「${title}」匹配经历库，并给出匹配结果。`;
 }
 
-export function buildInterviewQuestionsInstruction(title: string): string {
-  return `请根据我的经历和岗位「${title}」，帮我准备面试问题与作答要点。`;
+/** Two applications often share a job title; the company tells the Agent which one is meant. */
+export function buildInterviewQuestionsInstruction(title: string, company?: string | null): string {
+  const role = company?.trim() ? `「${company.trim()}」的岗位「${title}」` : `岗位「${title}」`;
+  return `请根据我的经历和${role}，帮我准备面试问题与作答要点。`;
 }
 
 export function buildAnalyzeJdPageInstruction(title: string, url: string): string {

@@ -3,6 +3,7 @@ import { CalendarDays, ExternalLink, LoaderCircle } from "@lucide/vue";
 import { onMounted, shallowRef } from "vue";
 
 import type { CalendarStatusView, DesktopApi } from "@desktop/types";
+import { ipcErrorText } from "../app/ipc-error-text";
 
 const props = defineProps<{ api: DesktopApi }>();
 const status = shallowRef<CalendarStatusView>();
@@ -14,25 +15,21 @@ onMounted(() => { if (props.api.platform === "darwin") void load(); });
 async function load(): Promise<void> {
   error.value = undefined;
   try { status.value = await props.api.calendar.status(); }
-  catch (cause) { error.value = message(cause); }
+  catch (cause) { error.value = ipcErrorText(cause); }
 }
 
 async function enable(): Promise<void> {
   busy.value = true;
   error.value = undefined;
   try { status.value = await props.api.calendar.requestAccess("write_only"); }
-  catch (cause) { error.value = message(cause); }
+  catch (cause) { error.value = ipcErrorText(cause); }
   finally { busy.value = false; }
 }
 
 async function openSettings(): Promise<void> {
   error.value = undefined;
   try { await props.api.calendar.openSystemSettings(); }
-  catch (cause) { error.value = message(cause); }
-}
-
-function message(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+  catch (cause) { error.value = ipcErrorText(cause); }
 }
 </script>
 

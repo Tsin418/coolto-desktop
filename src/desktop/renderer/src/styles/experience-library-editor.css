@@ -94,18 +94,19 @@
 }
 
 .experience-date-control {
-  display: grid;
-  grid-template-columns: minmax(105px, 0.8fr) minmax(140px, 1.2fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 7px;
-}
-
-.experience-date-control select:only-child,
-.experience-date-control > .dialog-select:only-child {
-  grid-column: 1 / -1;
 }
 
 .experience-date-control > .dialog-select {
   min-width: 0;
+  flex: 2 1 105px;
+}
+
+.experience-date-control > input {
+  min-width: 0;
+  flex: 3 1 140px;
 }
 
 .experience-tag-editor {

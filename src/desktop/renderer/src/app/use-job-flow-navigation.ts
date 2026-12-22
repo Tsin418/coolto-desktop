@@ -94,9 +94,9 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
     );
   }
 
-  async function startInterviewPrep(title: string): Promise<void> {
+  async function startInterviewPrep(title: string, company?: string): Promise<void> {
     await deps.createChat();
-    await deps.send(buildInterviewQuestionsInstruction(title));
+    await deps.send(buildInterviewQuestionsInstruction(title, company));
   }
 
   return {

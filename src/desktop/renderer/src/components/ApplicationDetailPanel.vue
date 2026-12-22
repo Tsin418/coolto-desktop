@@ -13,15 +13,15 @@ import type {
   Reminder,
   SubmissionReceiptView,
 } from "@desktop/types";
-import {
-  applicationFormOf,
-  toUpdateInput,
-} from "../tracker/application-form";
+import { useEscapeLayer } from "../composables/use-escape-layer";
+import { hasApplicationEdits } from "../tracker/application-edit";
+import { toUpdateInput } from "../tracker/application-form";
 import {
   deliveryLabel,
   STATUS_LABELS,
   syncLabel,
 } from "../tracker/application-labels";
+import { useApplicationEditForm } from "../tracker/use-application-edit-form";
 import ApplicationEditorFields from "./ApplicationEditorFields.vue";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
 import ApplicationSchedulePanel from "./ApplicationSchedulePanel.vue";
@@ -62,26 +62,24 @@ const emit = defineEmits<{
   prepareInterview: [];
 }>();
 
-const editing = ref(false);
+const { editing, form, startEditing } = useApplicationEditForm(() => props.application);
 const activeTab = ref<"overview" | "schedule" | "records">("overview");
 const DETAIL_TABS = [
   { id: "overview", label: "概览" },
   { id: "schedule", label: "日程" },
   { id: "records", label: "记录" },
 ] as const;
-const form = ref(applicationFormOf(props.application));
 
 watch(() => props.focusInterviewId, (id) => { if (id) activeTab.value = "schedule"; }, {
   immediate: true,
 });
 
-watch(
-  () => props.application,
-  (application) => {
-    form.value = applicationFormOf(application);
-    editing.value = false;
-  },
-);
+useEscapeLayer(() => true, () => emit("close"));
+useEscapeLayer(() => editing.value, () => {
+  // Unsaved edits stay; bring them into view when another tab hides them.
+  if (hasApplicationEdits(form.value, props.application)) activeTab.value = "overview";
+  else editing.value = false;
+});
 
 function save(): void {
   emit("update", toUpdateInput(form.value));
@@ -231,7 +229,7 @@ function save(): void {
     />
 
     <footer v-if="activeTab === 'overview' && !editing" class="tracker-detail-footer">
-      <button class="secondary-button icon-label" type="button" @click="editing = true">
+      <button class="secondary-button icon-label" type="button" @click="startEditing">
         <Pencil :size="14" aria-hidden="true" />{{ $t('编辑信息') }}
       </button>
       <button class="tracker-delete-button icon-label" type="button" @click="$emit('delete')">

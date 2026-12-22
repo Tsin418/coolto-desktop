@@ -8,11 +8,18 @@ import type { ResumePublicationGateway } from "../../../resume/save/types.js";
 import type { ApplicationProposalService } from "../application-library/application-proposal-service.js";
 import type { ManagedResumeUploadService } from "./managed-resume-upload-service.js";
 import { createApplicationInput } from "./submission-application-input.js";
-import { clickAndConfirmSubmission } from "./submission-confirmation.js";
+import { clickAndConfirmSubmission, type SubmissionOutcome } from "./submission-confirmation.js";
 import { SubmissionReceiptRecovery } from "./submission-receipt-recovery.js";
 import {
   assertNoUnresolvedSubmission, submissionClaims, submissionQueueKey,
 } from "./submission-resubmit-guard.js";
+/** Only a certain "not attempted" may be `failed`: that status lets the job be prepared again. */
+const RESULT_OF = {
+  confirmed: { action: "succeeded", receipt: "confirmed", errorCode: null },
+  uncertain: { action: "uncertain", receipt: "pending", errorCode: "submission_confirmation_uncertain" },
+  not_attempted: { action: "failed", receipt: "failed", errorCode: "submission_not_attempted" },
+} as const;
+
 export class ApplicationSubmissionService {
   readonly #recovery: SubmissionReceiptRecovery;
   public constructor(
@@ -99,7 +106,7 @@ export class ApplicationSubmissionService {
     await this.#assertRunningIntent(intent);
     const existing = await this.#recovery.existingReceipt(intent);
     if (existing) return existing;
-    if (intent.startedAt) return this.#finalize(intent, false);
+    if (intent.startedAt) return this.#finalize(intent, "uncertain");
     const tab = this.browser.getActiveTab();
     if (!tab?.url || tab.id !== intent.tabId || Date.now() >= Date.parse(intent.expiresAt) ||
         new URL(tab.url).origin !== new URL(intent.targetUrl).origin) {
@@ -113,17 +120,17 @@ export class ApplicationSubmissionService {
     });
     intent = claim.intent;
     if (!claim.claimed) {
-      return (await this.#recovery.existingReceipt(intent)) ?? this.#finalize(intent, false);
+      return (await this.#recovery.existingReceipt(intent)) ?? this.#finalize(intent, "uncertain");
     }
-    const confirmed = await clickAndConfirmSubmission(this.browser, intent.submitFillId, {
+    const outcome = await clickAndConfirmSubmission(this.browser, intent.submitFillId, {
       kind: input.confirmationKind, value: input.confirmationValue,
       ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
     });
-    return this.#finalize(intent, confirmed);
+    return this.#finalize(intent, outcome);
   }
   async #finalize(
     intent: SubmissionIntentV1,
-    confirmed: boolean,
+    outcome: SubmissionOutcome,
   ): Promise<SubmissionReceiptV1> {
     if (!intent.actionTokenId) throw new Error("SubmissionIntent 缺少提交令牌");
     const action = await this.harness.ledger.consume({
@@ -132,22 +139,25 @@ export class ApplicationSubmissionService {
       targetOrigin: new URL(intent.targetUrl).origin,
       tabId: intent.tabId,
       observationHash: null,
-      status: confirmed ? "succeeded" : "uncertain",
+      status: RESULT_OF[outcome].action,
       observationAfterHash: null,
-      errorCode: confirmed ? null : "submission_confirmation_uncertain",
+      errorCode: RESULT_OF[outcome].errorCode,
     });
     const receipt = await this.harness.submissions.createReceipt({
       taskId: intent.taskId, runId: intent.runId, intentId: intent.id,
       actionReceiptId: action.id, jdId: intent.jdId, resumeId: intent.resumeId,
       resumeContentHash: intent.resumeContentHash, company: intent.company,
       role: intent.role, targetUrl: intent.targetUrl, siteApplicationId: null,
-      status: confirmed ? "confirmed" : "pending", applicationId: null,
+      status: RESULT_OF[outcome].receipt, applicationId: null,
       userConfirmedAt: null, createdAt: new Date().toISOString(),
     });
     await this.#recovery.syncToTracker(intent, receipt).catch(() => undefined);
     const result = (await this.harness.submissions.list(intent.taskId))
       .find((value) => value.id === receipt.id)!;
-    await this.uploads.cleanupTask(intent.taskId).catch(() => undefined);
+    // Nothing was sent: the form still needs the staged resume for the next attempt.
+    if (outcome !== "not_attempted") {
+      await this.uploads.cleanupTask(intent.taskId).catch(() => undefined);
+    }
     return result;
   }
   async #authorize(intent: SubmissionIntentV1): Promise<SubmissionIntentV1> {
@@ -202,7 +212,7 @@ export class ApplicationSubmissionService {
   }
   public assertReceiptAuthority(
     receiptId: string,
-  ): Promise<{ taskId: string }> {
+  ): ReturnType<SubmissionReceiptRecovery["assertReceiptAuthority"]> {
     return this.#recovery.assertReceiptAuthority(receiptId);
   }
   public async confirm(intentId: string): Promise<SubmissionIntentV1> {

@@ -26,7 +26,7 @@ export function createResumeReadTools(
     name: "list_resumes",
     label: "查看简历列表",
     description:
-      "列出用户可见的云端简历，以及尚未保存到云端但已达标的本地通用简历。",
+      "列出简历库中已保存的简历，以及尚未保存到简历库但已达标的通用简历草稿。",
     parameters: listParameters,
     execute: async (_toolCallId, _params, signal) => {
       const [resumes, localDrafts] = await Promise.all([
@@ -72,7 +72,7 @@ export function createResumeReadTools(
     name: "get_resume",
     label: "读取简历",
     description:
-      "读取指定云端 Resume 或合格本地 ResumeDraft 的结构化正文；resumeId/artifactId 必须且只能提供一个。",
+      "读取指定的已保存 Resume 或合格 ResumeDraft 的结构化正文；resumeId/artifactId 必须且只能提供一个。",
     parameters: getParameters,
     execute: async (_toolCallId, params, signal) => {
       if (Boolean(params.resumeId) === Boolean(params.artifactId)) {

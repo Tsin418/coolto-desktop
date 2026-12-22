@@ -22,6 +22,13 @@ function statusLabel(status: MaterialView["status"]): string {
     ready: "已整理", failed: "处理失败", expired: "OCR 已过期",
   }[status]);
 }
+
+const SOURCE_LABELS: Record<string, string> = {
+  user_upload: "你上传的文件", user_text: "你输入的文字", delivery_resume: "投递用简历",
+};
+function sourceLabel(kind: string | undefined): string {
+  return translate(SOURCE_LABELS[kind ?? ""] ?? "本地材料");
+}
 </script>
 
 <template>
@@ -41,7 +48,7 @@ function statusLabel(status: MaterialView["status"]): string {
     <dl class="material-meta-grid">
       <dt>{{ $t('状态') }}</dt><dd>{{ statusLabel(material.status) }}</dd>
       <dt>{{ $t('类型') }}</dt><dd>{{ material.mediaKind }}</dd>
-      <dt>{{ $t('来源') }}</dt><dd>{{ material.sourceLabel || material.sourceKind }}</dd>
+      <dt>{{ $t('来源') }}</dt><dd>{{ material.sourceLabel || sourceLabel(material.sourceKind) }}</dd>
       <dt>{{ $t('引用') }}</dt><dd>{{ material.citationCount }}</dd>
       <dt>{{ $t('关联经历') }}</dt>
       <dd v-if="material.relatedExperienceIds.length">

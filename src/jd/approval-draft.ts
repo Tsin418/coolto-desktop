@@ -27,7 +27,7 @@ export function createJdSaveApprovalDraft(
         ...(proposal.company
           ? [{ label: "公司", value: proposal.company }]
           : []),
-        { label: "来源", value: SOURCE_LABELS[proposal.sourceKind] },
+        { label: "来源", value: sourceLabel(proposal) },
         ...(proposal.sourceUrl
           ? [{ label: "来源 URL", value: proposal.sourceUrl }]
           : []),
@@ -42,12 +42,18 @@ export function createJdSaveApprovalDraft(
           { label: "分类", value: req.category },
           { label: "重要性", value: req.importance },
           ...(req.v2Importance
-            ? [{ label: "v2 重要性", value: req.v2Importance }]
+            ? [{ label: "要求程度", value: req.v2Importance }]
             : []),
         ],
       })),
     },
   };
+}
+
+/** `imported` covers both files and public links; only links carry a URL. */
+function sourceLabel(proposal: JdProposal): string {
+  return proposal.sourceKind === "imported" && proposal.sourceUrl
+    ? "网页链接" : SOURCE_LABELS[proposal.sourceKind];
 }
 
 export function createJdSaveApprovalPayload(

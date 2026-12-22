@@ -5,15 +5,27 @@ export type BrowserFieldWriteMeta = Pick<
   "elementType" | "label" | "valueAfter" | "valueBefore"
 >;
 
+interface LogEntry { tabId: string | null; record: BrowserFieldWriteRecord }
+
+/** Unreviewed writes. Each belongs to the tab it was made on: a review runs inside one page. */
 export class BrowserFillLog {
-  readonly #records: BrowserFieldWriteRecord[] = [];
+  #entries: LogEntry[] = [];
 
-  public get hasEntries(): boolean { return this.#records.length > 0; }
-  public clear(): void { this.#records.length = 0; }
-  public list(): BrowserFieldWriteRecord[] { return structuredClone(this.#records); }
+  public get hasEntries(): boolean { return this.#entries.length > 0; }
 
-  public record(fillId: string, meta: BrowserFieldWriteMeta): void {
-    const existing = this.#records.find((record) => record.fillId === fillId);
+  /** Without a tab: everything. */
+  public clear(tabId: string | null = null): void {
+    this.#entries = tabId === null ? [] : this.#entries.filter((entry) => entry.tabId !== tabId);
+  }
+
+  public list(tabId: string | null = null): BrowserFieldWriteRecord[] {
+    return this.#entries.filter((entry) => tabId === null || entry.tabId === tabId)
+      .map((entry) => structuredClone(entry.record));
+  }
+
+  public record(fillId: string, meta: BrowserFieldWriteMeta, tabId: string | null = null): void {
+    const existing = this.#entries.find((entry) =>
+      entry.tabId === tabId && entry.record.fillId === fillId)?.record;
     if (existing) {
       existing.valueAfter = meta.valueAfter;
       existing.label = meta.label || existing.label;
@@ -21,10 +33,9 @@ export class BrowserFillLog {
       existing.writtenAt = new Date().toISOString();
       return;
     }
-    this.#records.push({
-      fillId,
-      ...structuredClone(meta),
-      writtenAt: new Date().toISOString(),
+    this.#entries.push({
+      tabId,
+      record: { fillId, ...structuredClone(meta), writtenAt: new Date().toISOString() },
     });
   }
 }

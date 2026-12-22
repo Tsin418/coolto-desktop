@@ -246,7 +246,11 @@ class FakeExperienceProposals implements ResumeExperienceSyncProposalPort {
 
 test("prepare_experience_sync batches supplemental facts behind approval", async () => {
   const value = await workspaceHarness();
-  const add = createAddResumeMaterialTool(value.store, () => 99);
+  const add = createAddResumeMaterialTool(
+    value.store,
+    () => 99,
+    () => "补充了用户明确提供的新职责范围",
+  );
   await add.execute("add", {
     candidateId: value.created.candidateId,
     expectedRevision: value.created.revision,
@@ -281,7 +285,11 @@ test("supplemental facts auto-capture before the resume qualifies", async () => 
     "保留异常样本与逐项复核记录",
     "交付可复用的周度分析底稿",
   ];
-  const add = createAddResumeMaterialTool(value.store, () => 99);
+  const add = createAddResumeMaterialTool(
+    value.store,
+    () => 99,
+    () => "覆盖三个业务团队的数据口径核对，保留异常样本与逐项复核记录，交付可复用的周度分析底稿",
+  );
   await add.execute("add-before-qualified", {
     candidateId: value.created.candidateId,
     expectedRevision: value.created.revision,
@@ -338,7 +346,11 @@ test("qualified draft automatically captures supplemental evidence once", async 
       })],
     }],
   });
-  const add = createAddResumeMaterialTool(value.store, () => 99);
+  const add = createAddResumeMaterialTool(
+    value.store,
+    () => 99,
+    () => "补充了用户明确提供的新职责范围",
+  );
   const added = resultText(await add.execute("add-auto-sync", {
     candidateId: value.created.candidateId,
     expectedRevision: value.store.latest()!.revision,

@@ -1,3 +1,6 @@
+/** A saved key belongs to the server it was entered for, so it must not follow an address elsewhere. */
+export { isSameServer as isSameAiProviderServer } from "../../agent/provider-address.js";
+
 /** Far above any real gateway path; keeps a pasted blob out of the stored config. */
 export const AI_PROVIDER_BASE_URL_MAX_LENGTH = 2_048;
 
