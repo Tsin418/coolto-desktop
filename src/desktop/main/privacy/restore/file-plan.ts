@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { win32 } from "node:path";
 import { createHash } from "node:crypto";
 
 import { answerSlotKey } from "../../../../agent-task/answer-vault-key.js";
@@ -26,7 +26,8 @@ export const planDeliveryFileRestore: RestorePart = async (input) => {
     selection.add(() => {
       const file = plainRecord(value, "原始简历");
       const content = fileBytes(file.contentBase64);
-      const filename = basename(boundedText(file.originalFilename, "文件名", 255));
+      // The export may come from the other system: win32 knows both separators and drive letters.
+      const filename = win32.basename(boundedText(file.originalFilename, "文件名", 255));
       validateDeliveryResumeContent(filename, content);
       return {
         id: recordId(file.id), filename, content, preferred: file.preferred === true,

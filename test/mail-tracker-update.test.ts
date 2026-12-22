@@ -8,6 +8,7 @@ import type { InterviewSyncStore } from "../src/desktop/main/tracker/interview-s
 import { createMailUpdateApprovalDraft } from "../src/inbox-signals/mail-update-approval.js";
 import type { InterviewInput, InterviewRound } from "../src/tracker/child-types.js";
 import type { ApplicationRecord, ApplicationStatus } from "../src/tracker/types.js";
+import { resolveInstant } from "../src/tracker/zoned-instant.js";
 
 const MAIL = [
   "发件人：王经理 <hr@xinghe.example>", "主题：星河科技面试邀请", "",
@@ -47,19 +48,22 @@ function setup(texts: string[] = [MAIL], options: { now?: string } = {}) {
       return structuredClone(record);
     },
   } as unknown as ApplicationSyncStore;
+  // Like the real store: a wall time belongs to the interview's zone and is kept as a UTC instant.
+  const stored = (input: InterviewInput) => input.scheduledAt
+    ? { ...input, scheduledAt: new Date(resolveInstant(input.scheduledAt, input.timezone)).toISOString() } : input;
   const interviews = {
     list: async (id?: string) => structuredClone(rounds.filter((item) => !id || item.applicationId === id)),
     get: async (id: string) => structuredClone(rounds.find((item) => item.id === id)!),
     create: async (applicationId: string, input: InterviewInput, id: string) => {
       writes.push("interview");
       const at = "2026-12-01T00:00:00Z";
-      rounds.push({ durationMinutes: null, locationOrLink: null, interviewer: null, scheduledAt: null, ...input, id,
+      rounds.push({ durationMinutes: null, locationOrLink: null, interviewer: null, scheduledAt: null, ...stored(input), id,
         applicationId, entityVersion: 1, createdAt: at, updatedAt: at, deletedAt: null, syncStatus: "pending" } as InterviewRound);
       return structuredClone(rounds.at(-1)!);
     },
     update: async (id: string, input: InterviewInput) => {
       writes.push("interview update");
-      return structuredClone(Object.assign(rounds.find((item) => item.id === id)!, input));
+      return structuredClone(Object.assign(rounds.find((item) => item.id === id)!, stored(input)));
     },
   } as unknown as InterviewSyncStore;
   const service = new MailTrackerUpdateService({
@@ -96,7 +100,7 @@ test("an invitation moves the right application to 面试中 and adds the interv
   await value.service.execute(view.id);
   assert.deepEqual(value.writes, ["screening", "interviewing"].map((status) =>
     `${status}: 恭喜您通过后端开发工程师的简历筛选`).concat("interview"));
-  assert.equal(value.rounds[0]!.scheduledAt, "2026-12-28T14:00");
+  assert.equal(value.rounds[0]!.scheduledAt, "2026-12-28T06:00:00.000Z");
   await value.service.execute(view.id);
   assert.equal(value.writes.length, 3, "a repeated approval writes nothing");
 });

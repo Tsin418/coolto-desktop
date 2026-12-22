@@ -72,16 +72,7 @@ jobs:
 
       - name: Verify the macOS architectures and signature
         if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          for pair in mac:x86_64 mac-arm64:arm64; do
-            app="dist-electron/${pair%%:*}/Coolto.app"
-            [[ "$(lipo -archs "$app/Contents/MacOS/Coolto")" == "${pair##*:}" ]]
-            native="$(lipo -archs "$app/Contents/Resources/native/coolto-core.node")"
-            [[ "$native" == *arm64* && "$native" == *x86_64* ]]
-            codesign --verify --deep --strict "$app"
-          done
+        run: node scripts/run-and-explain.mjs node scripts/verify-mac-apps.mjs dist-electron
 
       # The app keeps the key of its encrypted data in the login keychain. This one is empty,
       # unlocked and thrown away with the machine, so no password prompt can block the check.
