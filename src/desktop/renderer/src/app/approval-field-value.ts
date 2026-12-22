@@ -18,7 +18,8 @@ const CODES: Record<string, Record<string, string>> = {
   "要求程度": { must_have: "必须", preferred: "优先", optional: "可选" },
   "分类": {
     skill: "技能", experience: "经验", education: "学历", certification: "认证",
-    language: "语言", soft_skill: "软技能",
+    language: "语言", soft_skill: "软技能", responsibility: "职责", qualification: "任职资格",
+    technology: "技术", domain: "业务领域", other: "其他",
   },
   "类别": EXPERIENCE_CATEGORY,
   "开始": PRESENT,

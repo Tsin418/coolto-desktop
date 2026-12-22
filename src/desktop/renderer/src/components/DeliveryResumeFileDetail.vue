@@ -85,7 +85,7 @@ function confirmDelete(): void {
         </RepositoryActionMenu>
       </div>
     </header>
-    <div class="repository-detail-scroll">
+    <div class="repository-detail-scroll app-scrollbar">
       <div class="delivery-resume-rule">
         <FileText :size="17" aria-hidden="true" />
         <p>

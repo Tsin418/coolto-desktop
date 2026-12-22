@@ -78,5 +78,6 @@
   font-size: 10.5px;
 }
 
+.tracker-card-meta { align-items: center; }
 .tracker-card-refs span { min-width: 0; display: inline-flex; align-items: center; gap: 3px; }
 .tracker-card-actions { min-height: 24px; display: flex; justify-content: flex-end; }

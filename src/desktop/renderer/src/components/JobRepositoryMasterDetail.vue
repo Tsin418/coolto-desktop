@@ -79,7 +79,7 @@ function trackResume(resume: JobRepositoryResume): void {
 <template>
   <SegmentViewTransition :view-key="view" :order="REPOSITORY_VIEW_ORDER" stage-class="repository-view-stage">
     <div class="repository-layout">
-      <aside class="repository-list-pane">
+      <aside class="repository-list-pane app-scrollbar">
         <JobRepositoryAssetList
           :view="view"
           :jds="jds"

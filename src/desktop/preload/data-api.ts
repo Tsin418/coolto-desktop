@@ -16,6 +16,8 @@ export const dataPreloadApi: DesktopApi["data"] = {
   recovery: {
     check: () => ipcRenderer.invoke("data:recovery:check"),
     unreadable: () => ipcRenderer.invoke("data:recovery:unreadable"),
+    unfinished: () => ipcRenderer.invoke("data:recovery:unfinished"),
+    dismissUnfinished: () => ipcRenderer.invoke("data:recovery:dismiss-unfinished"),
     openFolder: () => ipcRenderer.invoke("data:recovery:open-folder"),
     clear: () => ipcRenderer.invoke("data:recovery:clear"),
   },

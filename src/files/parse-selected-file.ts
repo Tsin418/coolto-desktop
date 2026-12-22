@@ -1,12 +1,13 @@
-import mammoth from "mammoth";
 import { createRequire } from "node:module";
 
 import { docxUnpacksTooLarge } from "./docx-size-limit.js";
+import { docxText } from "./docx-text.js";
 import { readableParseError } from "./file-parse-errors.js";
 import { decodeTextBytes } from "./legacy-text-decoding.js";
 import { splitLongParagraph } from "./material-chunk-cut.js";
 import { extractLayoutText } from "./pdf-layout.js";
 import { pageHasUnreadableContent } from "./pdf-page-content.js";
+import { withoutRunningEdges } from "./pdf-page-edges.js";
 import { pdfUnpacksTooLarge } from "./pdf-size-limit.js";
 import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
 import { ensurePdfEnvironment, loadPdfjs } from "./pdfjs-environment.js";
@@ -166,12 +167,13 @@ async function parsePdfPages(
     await loadingTask.destroy();
   }
 
-  return pages;
+  const texts = withoutRunningEdges(pages.map(({ text }) => text));
+  return pages.map(({ unreadable }, index) => ({ text: texts[index]!, unreadable }));
 }
 
 async function parseDocx(filename: string, content: Buffer): Promise<string> {
   try {
-    if (!docxUnpacksTooLarge(content)) return (await mammoth.extractRawText({ buffer: content })).value;
+    if (!docxUnpacksTooLarge(content)) return await docxText(content);
   } catch (error: unknown) {
     throw readableParseError("docx", filename, content, error);
   }

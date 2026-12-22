@@ -13,10 +13,12 @@ import { ConversationRecords } from "./conversation-records.js";
 import { executeLocalClear } from "./local-clear-service.js";
 import { DataRestoreService, RestoreIncompleteError } from "./restore/data-restore-service.js";
 import type { RestoreTargets } from "./restore/restore-plan.js";
+import { UnfinishedChange } from "./unfinished-change.js";
 
 export const DATA_RESTORE_IPC_CHANNELS = [
   "data:restore:choose", "data:restore:open", "data:restore:apply", "data:restore:cancel",
   "data:recovery:check", "data:recovery:unreadable", "data:recovery:open-folder", "data:recovery:clear",
+  "data:recovery:unfinished", "data:recovery:dismiss-unfinished",
 ] as const;
 
 export interface DataRestoreIpcInput {
@@ -30,6 +32,7 @@ export interface DataRestoreIpcInput {
 export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcInput): void {
   const { clearLocal, services, window, workspace } = input;
   const recovery = createRecovery(input);
+  const unfinished = clearLocal.unfinished ?? new UnfinishedChange(app.getPath("userData"));
   const restore = new DataRestoreService({
     chooseFile: async () => {
       const result = await dialog.showOpenDialog(window, {
@@ -59,7 +62,8 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
     return restore.open(restoreIdOf(restoreId), passphrase);
   });
   ipcMain.handle("data:restore:apply", async (_event, restoreId: unknown) => {
-    const result = await restore.apply(restoreIdOf(restoreId)).catch((error: unknown): RestoreResult => {
+    const id = restoreIdOf(restoreId);
+    const result = await unfinished.during("restore", () => restore.apply(id)).catch((error: unknown): RestoreResult => {
       if (error instanceof RestoreIncompleteError) return { counts: [], incomplete: error.message };
       throw error;
     });
@@ -76,13 +80,15 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
     const { apiBaseUrl, ownerId } = await services.get();
     return countUnreadableOf(workspace.requireStore(), apiBaseUrl, ownerId);
   });
+  ipcMain.handle("data:recovery:unfinished", () => unfinished.read());
+  ipcMain.handle("data:recovery:dismiss-unfinished", () => unfinished.dismiss());
   ipcMain.handle("data:recovery:open-folder", async () => {
     const failure = await shell.openPath(app.getPath("userData"));
     if (failure) throw new Error("无法打开数据文件夹");
   });
   ipcMain.handle("data:recovery:clear", async () => {
     // Data that opens after all is cleared the usual way, with every service there to help.
-    return (await recovery.check()).problem === null ? clearCurrentOwner(clearLocal) : recovery.clear();
+    return (await recovery.check()).problem === null ? clearCurrentOwner(clearLocal) : unfinished.during("clear", () => recovery.clear());
   });
 }
 

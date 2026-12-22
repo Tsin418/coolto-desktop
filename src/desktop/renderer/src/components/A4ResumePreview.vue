@@ -51,7 +51,7 @@ function updateScale(): void {
 </script>
 
 <template>
-  <div ref="viewport" class="resume-editor-viewport">
+  <div ref="viewport" class="resume-editor-viewport app-scrollbar">
     <div
       class="resume-a4-stage"
       :style="{

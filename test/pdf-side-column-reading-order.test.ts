@@ -84,3 +84,22 @@ test("section labels beside their text stay with that text", () => {
   ]));
   assert.match(text, /教育经历 海岭大学[\s\S]*工作经历 云帆电商[\s\S]*专业技能 Go/u);
 });
+
+// With one line height for the whole page every line of the side column has a line opposite.
+test("a side column whose lines are all level is told by its own section headings", () => {
+  const side: Line[] = [["林之遥", 30, 800, 27], ["139-0000-0000", 30, 785, 66], ["zhiyao.lin@example.test", 30, 770, 104], ["教育经历", 30, 755, 36],
+    ["海岭大学 工业设计", 30, 740, 75], ["2014.09 – 2018.06", 30, 725, 78], ["技能", 30, 710, 18], ["Figma、Sketch", 30, 695, 64], ["用户访谈", 30, 680, 36]];
+  const main: Line[] = [["工作经历", 183, 800, 36], ["青禾科技有限公司｜设计师", 183, 785, 135], ["负责 6 个城市的结算流程，完成率由 61% 提升至 78%，并沉淀出一套", 196, 770, 361],
+    ["设计规范", 196, 755, 36], ["搭建用户分层看板，每周输出一份复盘报告", 196, 740, 171], ["星芒传媒｜视觉设计", 183, 725, 81], ["产出 120 张海报，平均阅读 8,600 次", 196, 710, 149],
+    ["协调 3 位设计师完成改版", 196, 695, 101], ["项目经历", 183, 680, 36], ["校园地图改版", 183, 665, 54], ["访谈 24 位同学，重画 3 条主路线", 183, 650, 134]];
+  const text = extractLayoutText(page([...side, ...main]));
+  assert.equal(text, `${side.map(([str]) => str).join("\n")}\n\n${main.map(([str]) => str).join("\n")}`);
+});
+
+test("two dates in a side column that happen to be level do not make it a time line", () => {
+  const side: Line[] = [["2014.09 – 2018.06", 30, 704, 78], ["海岭大学 工业设计", 30, 693, 75], ["2018.09 – 2021.06", 30, 674, 78],
+    ["海岭大学 设计学 硕士", 30, 664, 86], ["附加信息", 30, 634, 42], ["英语六级", 30, 620, 36], ["PMP", 30, 604, 20]];
+  const main: Line[] = [["青禾科技有限公司", 183, 704, 135], ["负责 6 个城市的社群运营，沉淀活动", 196, 688, 361], ["流程", 196, 674, 36],
+    ["搭建用户分层看板", 196, 658, 171], ["星芒传媒", 183, 643, 81], ["撰写推文 120 篇", 196, 627, 149], ["协调改版", 196, 613, 100]];
+  assert.match(extractLayoutText(page([...side, ...main])), /PMP\n\n青禾科技有限公司\n负责/u);
+});

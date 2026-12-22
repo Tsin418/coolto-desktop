@@ -35,7 +35,9 @@ const form = ref(props.jd ? jdFormOf(props.jd) : emptyJdForm());
 const untouched = JSON.stringify(form.value);
 const typed = new Set<JdFormField>(props.jd
   ? ["title", "company", "location", "sourceUrl", "required", "preferred"] : []);
-useEscapeLayer(() => true, () => { props.proposal ? emit("back") : emit("close"); }, { dialog: true });
+useEscapeLayer(() => true, () => emit("close"), { dialog: true });
+// The question holds no input of its own, so Escape always answers it; the text is still in the form.
+useEscapeLayer(() => Boolean(props.proposal), () => emit("back"), { dialog: true });
 
 /** An answer to the last attempt says nothing about what was typed since. */
 const shownError = ref(props.error);
@@ -45,6 +47,8 @@ watch(form, () => { shownError.value = undefined; }, { deep: true });
 const existingButton = ref<HTMLButtonElement>();
 const saveButton = ref<HTMLButtonElement>();
 const linkInput = ref<HTMLInputElement>();
+const titleInput = ref<HTMLInputElement>();
+const companyInput = ref<HTMLInputElement>();
 const duplicate = computed(() => props.proposal?.duplicate);
 const count = computed(() => requirementCount(form.value));
 const requirementText = computed(() => count.value
@@ -66,6 +70,18 @@ watch(() => props.busy ? "busy" : duplicate.value ? "asked" : props.error ?? "fo
 watch(() => form.value.rawText, () => {
   if (!props.jd) form.value = fillFromText(form.value, typed);
 });
+
+/** After a whole posting is pasted, the cursor waits in the first name the text did not state. */
+async function onPaste(event: ClipboardEvent): Promise<void> {
+  const text = event.target as HTMLTextAreaElement;
+  const whole = text.selectionStart === 0 && text.selectionEnd === text.value.length;
+  if (props.jd || !whole) return;
+  await new Promise((resolve) => { setTimeout(resolve); });
+  await nextTick();
+  if (!form.value.rawText.trim()) return;
+  if (!form.value.title.trim()) titleInput.value?.focus();
+  else if (!form.value.company.trim()) companyInput.value?.focus();
+}
 
 /** A cleared field may be filled from the text again. */
 function onInput(field: JdFormField): void {
@@ -104,12 +120,12 @@ function closeFromOutside(): void {
         <div class="tracker-form-stack">
           <label>
             <span>{{ $t('岗位描述') }} *</span>
-            <textarea v-model="form.rawText" autofocus rows="8" maxlength="50000" required />
+            <textarea v-model="form.rawText" autofocus rows="8" maxlength="50000" required @paste="onPaste" />
           </label>
         </div>
         <div class="tracker-form-grid jd-form-grid">
-          <label><span>{{ $t('岗位名称') }} *</span><input v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
-          <label><span>{{ $t('公司') }}</span><input v-model="form.company" maxlength="300" @input="onInput('company')" /></label>
+          <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
+          <label><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300" @input="onInput('company')" /></label>
           <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" @input="onInput('location')" /></label>
           <label><span>{{ $t('岗位链接') }}</span><input ref="linkInput" v-model="form.sourceUrl" inputmode="url" maxlength="4096" placeholder="https://" @input="onInput('sourceUrl')" /></label>
         </div>

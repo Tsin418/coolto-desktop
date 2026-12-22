@@ -154,7 +154,7 @@ export const commonMessages: Record<string, string> = {
   "编辑个人信息": "Edit profile",
   "隐私与数据": "Privacy & data",
   "清除本地数据": "Clear local data",
-  "再次确认清除": "Confirm clearing again",
+  "再次确认清除": "Confirm clearing",
   "正在清除…": "Clearing…",
   "本地数据已清除，正在重新加载…": "Local data cleared. Reloading…",
   "偏好": "Preferences",

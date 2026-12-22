@@ -125,7 +125,7 @@ function selectAndReport(experienceId: string): void {
       <p v-if="page.status.value !== 'archived'">{{ $t('可以新建经历，也可以回到对话从现有简历导入。') }}</p>
     </div>
     <div v-else class="experience-layout">
-      <aside class="experience-list-pane">
+      <aside class="experience-list-pane app-scrollbar">
         <ExperienceTimeline
           :groups="page.groups.value"
           :selected-id="page.selectedId.value"

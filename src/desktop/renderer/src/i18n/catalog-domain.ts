@@ -105,7 +105,7 @@ export const domainMessages: Record<string, string> = {
   "编辑经历": "Edit experience",
   "经历正文": "Experience details",
   "选择一条经历查看详情": "Select an experience to view details",
-  "搜索经历、组织、标签或正文": "Search experience, organization, tags, or content",
+  "搜索经历、组织、标签或正文": "Search titles, employers, tags, text",
   "没有符合当前搜索或筛选条件的经历": "No experiences match the current search or filters",
   "尚无在用经历": "No active experiences",
   "尚无已归档经历": "No archived experiences",

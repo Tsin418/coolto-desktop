@@ -11,6 +11,9 @@ export function registerBrowserDownloadPopoverIpc(
     manager.shellCommands.onDownloadPopoverReady());
   onPopover(ipcMain, manager, C.close, () =>
     manager.shellCommands.closeDownloadPopover(), true);
+  onPopover(ipcMain, manager, C.cancel, (_event, downloadId) => {
+    if (validDownloadId(downloadId)) manager.cancelDownload(downloadId);
+  }, true);
   onPopover(ipcMain, manager, C.dismiss, (_event, downloadId) => {
     if (validDownloadId(downloadId)) manager.dismissDownload(downloadId);
   }, true);

@@ -12,6 +12,7 @@ export class ApprovalResultRecorder {
 
   public constructor(
     private readonly save: (conversationId: string, result: ApprovalResultArtifact) => Promise<void>,
+    private readonly noteAccepted: (conversationId: string) => Promise<void>,
   ) {}
 
   /** The write is over by now, so a result that cannot be saved only costs its line after a relaunch. */
@@ -21,7 +22,11 @@ export class ApprovalResultRecorder {
       this.#cards.set(id, { title, actionType });
       return undefined;
     }
-    if (event.type === "approval.resolved" && event.decision !== "accept") this.#cards.delete(event.requestId);
+    if (event.type === "approval.resolved") {
+      // Before the write: a crash in the middle must not read as "nothing was done".
+      if (event.decision === "accept") await this.noteAccepted(conversationId).catch(() => undefined);
+      else this.#cards.delete(event.requestId);
+    }
     if (event.type !== "approval.completed" && event.type !== "approval.failed") return undefined;
     const card = this.#cards.get(event.requestId);
     this.#cards.delete(event.requestId);

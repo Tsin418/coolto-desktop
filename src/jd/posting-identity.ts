@@ -1,0 +1,136 @@
+/**
+ * Title, company and place of a pasted job. Only what the text states clearly is taken; with two
+ * candidates, or a name that could be anything, the field stays empty for the user to fill in.
+ */
+import { employerNamedTwice, legalCompanyName, splitHiring, writesForSomebody } from "./posting-employer.js";
+import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
+import { englishPlace } from "./posting-place-en.js";
+import {
+  factsOf, headingKind, isPageButton, isRoleName, withoutFacts, ZH_BASE_PLACE, ZH_PLACES,
+} from "./posting-vocabulary.js";
+
+export interface JdTextHints {
+  title?: string;
+  company?: string;
+  location?: string;
+  sourceUrl?: string;
+}
+
+const HEAD_LINES = 24;
+const TITLE = "(?:招聘|应聘)?(?:职位|岗位)(?:名称)?|job title|position|role|title";
+const COMPANY = "(?:公司|企业)(?:名称|全称)?|招聘(?:单位|公司)|用人单位|company(?: name)?|employer";
+const PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|地点|城市|地址|(?:work |job )?location";
+/** These name their value even without a colon: beside them, or on the next line. */
+const FULL_TITLE = "(?:职位|岗位)名称|job title";
+const FULL_COMPANY = "(?:公司|企业)(?:名称|全称)|company name";
+const FULL_PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|(?:work |job )?location";
+const RECRUITING = /^(?:[【\[（(]?(?:急招|急聘|诚聘|诚招|招聘|直招|热招|内推|社招|校招|高薪(?:诚)?聘|re|fwd?|subject|主题|转发)[】\]）)]?[|｜:：\s!！]*)+/iu;
+const HEADCOUNT = /\s*(?:[一二两三四五六七八九十\d]+|若干)\s*[名人]$/u;
+
+export function readJdTextHints(rawText: string): JdTextHints {
+  const lines = postingLines(rawText);
+  const head = headOf(lines);
+  const titles = titlesOf(lines, head);
+  const title = titles.length === 1 ? titles[0]! : undefined;
+  const company = companyOf(lines, title);
+  const location = placeOf(lines, head);
+  const sourceUrl = /https?:\/\/[^\s<>"'，。；）)】]+/iu.exec(rawText)?.[0];
+  return {
+    ...(title ? { title } : {}), ...(company ? { company } : {}),
+    ...(location ? { location } : {}), ...(sourceUrl ? { sourceUrl } : {}),
+  };
+}
+
+/** What stands above the description: that is where a posting names itself. */
+function headOf(lines: readonly string[]): string[] {
+  const end = lines.findIndex((line) => {
+    const kind = headingKind(withoutBullet(line.split(/[:：\t]/u)[0]!));
+    return kind !== undefined && kind !== "field";
+  });
+  return lines.slice(0, end < 0 ? HEAD_LINES : Math.min(end, HEAD_LINES))
+    .filter((line) => line.length <= 160 && !isPageButton(line));
+}
+
+function titlesOf(lines: readonly string[], head: readonly string[]): string[] {
+  const named = labelled(lines, TITLE, FULL_TITLE).filter((value) => value.length <= 100 && !/[。！？!?]|\.$/u.test(value));
+  if (named.length) return named;
+  // A numbered role is one of several openings, not the title of this one.
+  const found = head.flatMap((line, index) => hasBullet(line) && listsRoles(lines) ? [] : rolesIn(line).map((role) => ({
+    role, facts: [line, head[index + 1] ?? ""].some((near) => factsOf(near).length > 0 || Boolean(placeIn(near))),
+  })));
+  const all = [...new Set(found.map(({ role }) => role))];
+  if (all.length < 2) return all;
+  const placed = [...new Set(found.filter(({ facts }) => facts).map(({ role }) => role))];
+  return placed.length === 1 ? placed : all;
+}
+
+function listsRoles(lines: readonly string[]): boolean {
+  return lines.filter((line) => hasBullet(line) && rolesIn(line).length > 0).length > 1;
+}
+
+function rolesIn(line: string): string[] {
+  const text = withoutBullet(line).replace(RECRUITING, "");
+  const hiring = splitHiring(text);
+  if (hiring) return isRoleName(hiring.role) ? [hiring.role] : [];
+  if (/女士|先生|\bHR\b|·\s*招聘/u.test(text)) return [];
+  return text.split(/[|｜]/u).map((part) => {
+    const role = withoutFacts(part);
+    // A title is copied as it stands: "(12-month contract)" inside it is part of it.
+    return (part.includes(role) ? role : part).replace(RECRUITING, "").replace(HEADCOUNT, "").trim();
+  }).filter(isRoleName);
+}
+
+function companyOf(lines: readonly string[], title: string | undefined): string | undefined {
+  const only = (values: readonly string[]) => new Set(values).size === 1 ? values[0] : undefined;
+  const named = labelled(lines, COMPANY, FULL_COMPANY)
+    .filter((value) => value.length <= 60 && !/[。！？，；!?;]|^(?:我们|是|一家)|\b(?:is|are|we)\b/u.test(value) && !isPageButton(value));
+  if (named.length) return only(named);
+  if (writesForSomebody(lines)) return undefined;
+  const legal = lines.flatMap(legalCompanyName);
+  return legal.length ? only(legal) : employerNamedTwice(lines, title);
+}
+
+function placeOf(lines: readonly string[], head: readonly string[]): string | undefined {
+  const short = (value: string) => value.length <= 80 && !/[。！？!?]/u.test(value) && withoutFacts(`${value} |`) !== "" || Boolean(placeIn(value));
+  const beside = labelled(head, PLACE, undefined).filter(short)[0];
+  if (beside) return beside;
+  const pinned = head.map((line) => /^\s*📍\s*(.{2,40})$/u.exec(line)?.[1]?.trim()).find(Boolean);
+  if (pinned) return pinned;
+  const [named, ...others] = head.flatMap((line) => placeIn(line) ?? []);
+  if (named) return others.every((other) => other.slice(0, 2) === named.slice(0, 2)) ? named : undefined;
+  const based = lines.map((line) => ZH_BASE_PLACE.exec(line)?.[1]).find(Boolean);
+  return based ?? labelled(lines, PLACE, FULL_PLACE).filter((value) => short(value) && !isPageButton(value))[0];
+}
+
+/** A place in a line of short facts, never one inside a sentence. */
+function placeIn(line: string): string | undefined {
+  if (line.length > 80 || /[。！？；，]/u.test(line)) return undefined;
+  return ZH_PLACES.exec(line)?.[0] ?? englishPlace(line);
+}
+
+/** Values a posting labels itself: "公司：…", a table row, or the label above its value. */
+function labelled(lines: readonly string[], names: string, full: string | undefined): string[] {
+  const mark = "[\\s#*【\\[]*";
+  const inline = new RegExp(`^${mark}(?:${names})(?:\\s*[/|]?\\s*[A-Za-z][A-Za-z ]{2,20})?[\\]】*]*\\s*[:：]\\s*(.{1,120}?)\\s*$`, "iu");
+  const cell = new RegExp(`^${mark}(?:${names})\\t+([^\\t]{1,120})$`, "iu");
+  const alone = full ? new RegExp(`^(?:${full})$`, "iu") : undefined;
+  const beside = full ? new RegExp(`^(?:${full})\\s+(\\p{Script=Han}.{1,60})$`, "iu") : undefined;
+  const values = lines.flatMap((line, index) => {
+    const text = withoutBullet(line);
+    const row = tableValue(line, lines[index + 1], names);
+    const value = row ?? inline.exec(text)?.[1] ?? cell.exec(line)?.[1] ?? beside?.exec(text)?.[1]
+      ?? (alone?.test(text) ? lines[index + 1] : undefined);
+    const clean = value?.split(/\s+\S{1,8}[:：]/u)[0]!.replace(/[*】\]]+$/u, "").trim();
+    return clean ? [clean] : [];
+  });
+  return [...new Set(values)];
+}
+
+/** A table with its headings in the first row and one job below it. */
+function tableValue(line: string, next: string | undefined, names: string): string | undefined {
+  const cells = line.split("\t").map((cell) => cell.trim());
+  const values = next?.split("\t").map((cell) => cell.trim()) ?? [];
+  if (cells.length < 3 || cells.length !== values.length) return undefined;
+  const at = cells.findIndex((cell) => new RegExp(`^(?:${names})$`, "iu").test(cell));
+  return at < 0 ? undefined : values[at];
+}

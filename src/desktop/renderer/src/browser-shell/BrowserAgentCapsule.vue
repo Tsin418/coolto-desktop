@@ -86,7 +86,7 @@ const tooltip = computed(() => summaryCopy.value
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  flex: 0 1 250px;
+  flex: 0 1 290px;
   min-width: 0;
   height: 30px;
   padding: 0 11px;
@@ -107,7 +107,7 @@ const tooltip = computed(() => summaryCopy.value
   color: var(--browser-on-solid); }
 .capsule-icon, .capsule-state { flex: none; }
 .capsule-state { font-weight: 600; }
-.capsule-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capsule-summary { min-width: 0; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .capsule-icon { color: currentColor; }
 
 @media (max-width: 760px) {

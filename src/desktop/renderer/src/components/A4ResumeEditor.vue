@@ -193,7 +193,7 @@ function emitChangedText(
 </script>
 
 <template>
-  <div ref="viewport" class="resume-editor-viewport" @scroll="locked = undefined">
+  <div ref="viewport" class="resume-editor-viewport app-scrollbar" @scroll="locked = undefined">
     <div
       class="resume-a4-stage"
       :style="{

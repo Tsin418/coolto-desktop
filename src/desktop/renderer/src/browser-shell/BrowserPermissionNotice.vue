@@ -39,7 +39,8 @@ function permissionLabel(permission: string): string {
   padding: 0 5px 0 9px; border-radius: 8px; background: var(--surface-strong);
   color: var(--text-soft); }
 .permission-notice div { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
-.permission-notice strong { color: var(--text); font-size: 12px; white-space: nowrap; }
+.permission-notice strong { min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  color: var(--text); font-size: 12px; white-space: nowrap; }
 .permission-notice span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .permission-notice button { display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;

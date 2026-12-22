@@ -11,6 +11,7 @@ import {
   windowsSaveNameBudget,
 } from "../../../browser/browser-download-save-name.js";
 import type { BrowserDownloadView } from "../../shared/types.js";
+import { BrowserDownloadJournal } from "./browser-download-journal.js";
 import { ensureBrowserDownloadRoot } from "./browser-download-root.js";
 import { onBrowserSessionChanged } from "./browser-session.js";
 
@@ -20,6 +21,9 @@ const RECENT_MS = 30_000;
 export class BrowserDownloadTracker {
   #changeQueued = false;
   #disposed = false;
+  /** Everything Chromium may still write to, an interrupted download included. */
+  readonly #live = new Map<string, DownloadItem>();
+  readonly #journal: BrowserDownloadJournal;
   readonly #projection = new BrowserDownloadProjectionStore();
   readonly #records: BrowserDownloadResult[] = [];
   readonly #reservedPaths = new Set<string>();
@@ -37,9 +41,15 @@ export class BrowserDownloadTracker {
       totalBytes: item.getTotalBytes(),
       startedAt,
     });
+    this.#live.set(id, item);
+    this.#journal.started({
+      id, startedAt, path: savePath, totalBytes: item.getTotalBytes(),
+      filename: item.getFilename(), sourceOrigin: this.#originOf(id),
+    });
     this.#notify();
     let interrupted = false;
     const onUpdated = (_updatedEvent: Event, state: string): void => {
+      this.#journal.writing(id);
       this.#projection.update(
         id,
         state === "interrupted" ? "interrupted" : "progressing",
@@ -57,6 +67,9 @@ export class BrowserDownloadTracker {
     item.on("updated", onUpdated);
     item.once("done", (_doneEvent, state) => {
       item.removeListener("updated", onUpdated);
+      this.#live.delete(id);
+      // Quitting cancels too, without asking: the next start says that it was not finished.
+      if (state !== "cancelled") this.#journal.ended(id);
       this.#reservedPaths.delete(reservationKey(savePath));
       const status = state === "completed"
         ? "completed"
@@ -75,7 +88,10 @@ export class BrowserDownloadTracker {
     private readonly getSession: () => Session,
     private readonly downloadRoot: string,
     private readonly changed: () => void = () => undefined,
+    journalFile?: string,
   ) {
+    this.#journal = new BrowserDownloadJournal(journalFile);
+    this.#reportUnfinished();
     if (!ensureBrowserDownloadRoot(downloadRoot)) {
       console.warn("[browser-download] download folder unavailable; downloads may fail");
     }
@@ -96,7 +112,17 @@ export class BrowserDownloadTracker {
   /** Host only: where a finished download was saved. */
   public savedPath(id: string): string | null { return this.#savedPaths.get(id) ?? null; }
 
+  /** Stops a running download; Chromium removes what it had written so far. */
+  public cancel(id: string): boolean {
+    const item = this.#live.get(id);
+    if (!item) return false;
+    this.#journal.ended(id);
+    item.cancel();
+    return true;
+  }
+
   public dismiss(id: string): boolean {
+    this.cancel(id); // An interrupted one still holds its partial file.
     this.#savedPaths.delete(id);
     const dismissed = this.#projection.dismiss(id);
     if (dismissed) this.#notify();
@@ -130,6 +156,23 @@ export class BrowserDownloadTracker {
     this.#projection.clear();
     this.#reservedPaths.clear();
     this.#savedPaths.clear();
+    this.#live.clear();
+  }
+
+  /** Downloads the last run did not finish: say so, once. */
+  #reportUnfinished(): void {
+    for (const entry of this.#journal.takeUnfinished()) {
+      this.#projection.start({
+        ...entry, sourceUrl: entry.sourceOrigin ?? "", receivedBytes: entry.bytes,
+      });
+      this.#projection.update(entry.id, entry.complete ? "completed" : "interrupted",
+        entry.bytes, entry.totalBytes, entry.startedAt);
+      if (entry.complete) this.#savedPaths.set(entry.id, entry.path);
+    }
+  }
+
+  #originOf(id: string): string | null {
+    return this.#projection.snapshot().find((entry) => entry.id === id)?.sourceOrigin ?? null;
   }
 
   #reserveSavePath(untrustedName: string): string {

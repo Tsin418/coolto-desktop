@@ -40,7 +40,7 @@
 }
 
 .match-panel-title,
-.match-panel-company {
+:where(.match-report-panel) p {
   margin: 0;
 }
 
@@ -172,6 +172,11 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.match-evidence-item svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
 }
 
 .match-evidence-item {

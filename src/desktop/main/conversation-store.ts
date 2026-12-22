@@ -158,9 +158,11 @@ export class ConversationStore {
   }
 
   public addApprovalResult(conversationId: string, result: ApprovalResultArtifact): Promise<void> {
-    return this.#change(conversationId, (record) => {
-      record.approvalResults = [...(record.approvalResults ?? []), structuredClone(result)];
-    });
+    return this.#change(conversationId, (record) => { (record.approvalResults ??= []).push(structuredClone(result)); });
+  }
+
+  public noteAcceptedCard(conversationId: string): Promise<void> {
+    return this.#change(conversationId, (record) => { record.acceptedCardAt = new Date().toISOString(); });
   }
 
   /** A chat that has no name yet takes this one and keeps its place in the list. */

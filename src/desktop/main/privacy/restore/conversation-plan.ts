@@ -20,6 +20,7 @@ const CARRIED: Record<Exclude<keyof StoredConversation, RebuiltField>, (value: u
   activeResumeArtifactId: same, resumeArtifacts: same, resumeArtifactAddedAt: same,
   experienceImportArtifacts: same, matchReports: same, messageAttachments: same, assistantTimings: same,
   lastRun: same, undecidedJobs: readUndecidedJobs, jdArtifacts: restoredJdCards, approvalResults: restoredApprovalResults,
+  acceptedCardAt: same,
 };
 
 /** Conversations with what the Agent remembers of them, their cards and match reports. */

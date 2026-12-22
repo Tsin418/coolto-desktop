@@ -21,7 +21,8 @@ import type { ExperienceMaterialCommitter } from
 export class AgentRuntimeEvents {
   private readonly jdCards = new Map<string, JdArtifactData>();
   private readonly approvalResults = new ApprovalResultRecorder(
-    (conversationId, result) => this.store.addApprovalResult(conversationId, result));
+    (conversationId, result) => this.store.addApprovalResult(conversationId, result),
+    (conversationId) => this.store.noteAcceptedCard(conversationId));
 
   public constructor(
     private readonly target: WebContents,

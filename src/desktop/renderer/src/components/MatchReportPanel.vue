@@ -48,7 +48,7 @@ function confidenceLabel(confidence: MatchReportArtifactData["scoreConfidence"] 
 </script>
 
 <template>
-  <aside class="match-report-panel">
+  <aside class="match-report-panel app-scrollbar">
     <div class="match-panel-header">
       <div class="match-panel-score" :style="{ '--tier-color': tierColor(data.tier) }">
         {{ displayScore(data) }}

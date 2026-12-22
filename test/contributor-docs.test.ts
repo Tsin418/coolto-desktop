@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
@@ -99,9 +99,35 @@ test("the Chinese and the English README give the same commands, links and table
       headings: [...text.matchAll(/^(#+) /gmu)].map(([, level]) => level),
       commands: [...text.matchAll(/(?:npm (?:run|install|start)|git clone|node -v)[^`\n"]*/gu)].map(([line]) => line.trim()),
       tableRows: [...text.matchAll(/^\| /gmu)].length,
-      links: [...text.matchAll(/\]\(([^)\s#]+)/gu)].map(([, link]) => link!).filter((link) => !/README/u.test(link)).sort(),
+      links: [...text.matchAll(/\]\(([^)\s#]+)/gu)].map(([, link]) => link!).filter((link) => !/README/u.test(link))
+        .map((link) => link.replace(/-(?:zh|en)\.png$/u, ".png")).sort(),
       names: [...new Set([...text.matchAll(/`([\w%~./: -]+)`/gu)].map(([, name]) => name!))].sort(),
     };
   };
   assert.deepEqual(shape("README.en.md"), shape("README.md"));
+});
+
+// A picture that is missing or has no description tells a reader, or a screen reader, nothing.
+test("both READMEs show the same pictures, each with a description in the language of the file", () => {
+  const MAX_BYTES = 320_000;
+  const problems: string[] = [];
+  const shown = (readme: string, language: "zh" | "en") => {
+    const text = read(readme);
+    if (/<img\b/iu.test(text)) problems.push(`${readme}: write pictures as ![description](path)`);
+    return [...text.matchAll(/!\[([^\]]*)\]\(([^)\s]*)[^)]*\)/gu)].map(([, alt, path]) => {
+      const name = /^docs\/images\/([a-z0-9-]+)-(zh|en)\.png$/u.exec(path!);
+      if (!name || name[2] !== language) problems.push(`${readme}: ${path} is not docs/images/<name>-${language}.png`);
+      if (!existsSync(path!)) problems.push(`${readme}: ${path} is missing`);
+      else if (statSync(path!).size > MAX_BYTES) problems.push(`${readme}: ${path} is larger than ${MAX_BYTES} bytes`);
+      if (alt!.trim().length < 12) problems.push(`${readme}: ${path} has no useful description`);
+      else if (/\p{Script=Han}/u.test(alt!) !== (language === "zh")) problems.push(`${readme}: ${path} is described in the other language`);
+      return name?.[1] ?? path!;
+    });
+  };
+  const chinese = shown("README.md", "zh");
+  assert.deepEqual(shown("README.en.md", "en"), chinese);
+  assert.deepEqual(problems, []);
+  assert.ok(chinese.length >= 5, "the READMEs show what the app looks like");
+  const used = chinese.flatMap((name) => [`${name}-en.png`, `${name}-zh.png`]).sort();
+  assert.deepEqual(readdirSync("docs/images").sort(), used, "a picture no README shows");
 });

@@ -10,6 +10,7 @@ const C = {
   stateChanged: "browser-download-popover:state-changed",
   focus: "browser-download-popover:focus",
   close: "browser-download-popover:close",
+  cancel: "browser-download-popover:cancel",
   dismiss: "browser-download-popover:dismiss",
   reveal: "browser-download-popover:reveal",
 } as const satisfies typeof import(
@@ -19,6 +20,7 @@ const C = {
 const api: BrowserDownloadPopoverApi = {
   ready: () => ipcRenderer.send(C.ready),
   close: () => ipcRenderer.send(C.close),
+  cancel: (downloadId) => ipcRenderer.send(C.cancel, downloadId),
   dismiss: (downloadId) => ipcRenderer.send(C.dismiss, downloadId),
   reveal: (downloadId) => ipcRenderer.send(C.reveal, downloadId),
   onStateChanged: (listener) => {

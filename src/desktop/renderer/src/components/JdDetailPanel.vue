@@ -32,7 +32,7 @@ function categoryLabel(value: string): string {
 </script>
 
 <template>
-  <aside class="jd-detail-panel">
+  <aside class="jd-detail-panel app-scrollbar">
     <header class="jd-detail-header">
       <div class="jd-detail-title-wrap">
         <div class="artifact-title icon-label">

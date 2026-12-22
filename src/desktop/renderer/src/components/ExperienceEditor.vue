@@ -126,7 +126,7 @@ defineExpose({ submit });
     </div>
     <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
 
-    <div class="experience-editor-scroll">
+    <div class="experience-editor-scroll app-scrollbar">
       <div class="experience-form-grid">
         <label class="experience-form-field">
           <span>{{ $t('类别') }}</span>

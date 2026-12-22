@@ -13,6 +13,7 @@ import { offlineScopeDigest } from "../../../privacy/export-canonical.js";
 import { createLocalExportReader } from "./local-export-reader.js";
 import { clearAccountLocalDirectories } from "./local-account-cleanup.js";
 import { DataExportService } from "./data-export-service.js";
+import { UnfinishedChange } from "./unfinished-change.js";
 import { ElectronExportSaveDialog } from "./electron-export-save-dialog.js";
 import { buildLocalBusinessSnapshot } from "./local-business-export-snapshot.js";
 
@@ -57,6 +58,7 @@ export function createPrivacyHostWiring(
     clearAccountDirectories: (ownerId) => clearAccountLocalDirectories(apiBaseUrl, ownerId),
     closeWorkspace: async () => workspace.close(),
     resetServices: () => services.clear("account_changed"),
+    unfinished: new UnfinishedChange(app.getPath("userData")),
   };
   return {
     clearLocal,

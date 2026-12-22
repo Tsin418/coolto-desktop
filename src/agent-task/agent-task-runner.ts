@@ -72,6 +72,7 @@ export class AgentTaskRunner {
     await openTaskStage(this.services, {
       task, runId: run.id, grantHash: grantContext.grantHash, byUser: true,
     });
+    await this.changed(await this.services.tasks.get(task.id));
     return this.#run(task, run.id, wrapInternalPrompt([
       "<coolto_agent_task_start />",
       `用户已确认的任务目标：${task.goal}`,

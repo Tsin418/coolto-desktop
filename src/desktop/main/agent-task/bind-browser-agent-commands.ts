@@ -22,7 +22,7 @@ export function bindBrowserAgentCommands(
           payloadRef: null, payloadHash: task.goalHash,
         });
       }
-      await current.agentTasks.resume(taskId);
+      await resumeUntilRunning(current, taskId);
       return;
     }
     if (command === "takeover") {
@@ -37,4 +37,24 @@ export function bindBrowserAgentCommands(
     }
     await current.agentTasks.pause(taskId);
   });
+}
+
+/**
+ * A resumed run can take minutes. The command is over once the task runs: until then the
+ * buttons are off, and the user must be able to take over again, pause or stop.
+ */
+async function resumeUntilRunning(
+  { agentHarness, agentTasks }: Pick<UserServices, "agentHarness" | "agentTasks">,
+  taskId: string,
+): Promise<void> {
+  let stopWatching = (): void => undefined;
+  const running = new Promise<void>((resolve) => {
+    stopWatching = agentHarness.subscribe(() => {
+      void agentHarness.tasks.find(taskId).then((task) => {
+        if (task?.status === "running") resolve();
+      }).catch(() => undefined);
+    });
+  });
+  // A run that fails later shows its reason on the task itself.
+  try { await Promise.race([running, agentTasks.resume(taskId)]); } finally { stopWatching(); }
 }

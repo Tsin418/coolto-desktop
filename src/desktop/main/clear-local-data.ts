@@ -6,6 +6,7 @@ import {
   type LocalClearResult,
   type LocalClearScope,
 } from "./privacy/local-clear-service.js";
+import type { UnfinishedChange } from "./privacy/unfinished-change.js";
 
 export interface ClearLocalDataTargets {
   conversations: { clearAll(): Promise<void> };
@@ -63,6 +64,8 @@ export interface ClearLocalIpcInput {
   clearAccountDirectories?(ownerId: string): Promise<void>;
   /** Drops cached per-user services; the reloaded page restores the same local user. */
   resetServices?(): Promise<void>;
+  /** Says at the next start that a clear was cut off. */
+  unfinished?: UnfinishedChange;
 }
 export function createLocalClearOperations(
   input: ClearLocalIpcInput,
@@ -104,7 +107,8 @@ export function createLocalClearOperations(
 
 export async function clearCurrentOwner(input: ClearLocalIpcInput): Promise<LocalClearResult> {
   const owner = input.getCurrentOwner?.();
-  const result = await executeLocalClear(createLocalClearOperations(input, owner?.ownerId));
+  const clear = () => executeLocalClear(createLocalClearOperations(input, owner?.ownerId));
+  const result = await (input.unfinished?.during("clear", clear) ?? clear());
   // Cached services hold the sync store the clear just closed; keeping them would
   // fail every database read after the page reloads with the same local user. Only a
   // full clear reloads the page: after a partial one the closed database is not opened

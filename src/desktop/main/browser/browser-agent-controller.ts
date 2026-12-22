@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { app, shell } from "electron";
 
 import type {
@@ -47,10 +49,12 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
         process.env.COOLTO_BROWSER_QA_DOWNLOAD_ROOT,
       ),
       deps.onDownloadsChanged,
+      join(app.getPath("userData"), "browser-downloads.json"),
     );
   }
 
   public downloadSnapshot() { return this.#downloads.snapshot(); }
+  public cancelDownload(id: string): boolean { return this.#downloads.cancel(id); }
   public dismissDownload(id: string): boolean { return this.#downloads.dismiss(id); }
   public revealDownload(id: string): void {
     const path = this.#downloads.savedPath(id);

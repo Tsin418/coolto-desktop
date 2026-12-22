@@ -74,3 +74,14 @@ test("approval cards have English titles, descriptions, labels and warnings", ()
       .map(({ text, at }) => `${at} ${JSON.stringify(text)}`), []);
   } finally { setLocale("zh-CN"); }
 });
+
+// "页面操作已完成" stayed Chinese under "Recent activity" in the English browser window.
+test("what the browser window says about a running task has an English entry", () => {
+  const labels = hostTexts("src/browser/browser-agent-projection.ts").filter(({ text }) => !text.includes("{}"));
+  assert.ok(labels.length > 40, `the scanner found only ${labels.length} labels`);
+  setLocale("en-US");
+  try {
+    assert.deepEqual(labels.filter(({ text }) => translate(text) === text)
+      .map(({ text, at }) => `${at} ${JSON.stringify(text)}`), []);
+  } finally { setLocale("zh-CN"); }
+});

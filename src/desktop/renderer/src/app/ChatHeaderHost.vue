@@ -9,7 +9,7 @@ import type { AppShell } from "./use-app-shell";
 
 const props = defineProps<{ shell: AppShell }>();
 const {
-  artifactOpen, browser, confirmContextReset, current, exportResume,
+  activeArtifactType, artifactOpen, browser, confirmContextReset, current, exportResume,
   openDialog, requestContextReset, resetConfirmation, resettingContext,
   resumeOperationContext, resumeWorkspace, running, saveResumeToCloud,
   sidebarOpen, toggleArtifact, toggleBrowser,
@@ -34,6 +34,7 @@ function rename(): void {
     :title="conversationTitle(current?.title ?? '新对话')"
     :sidebar-open="sidebarOpen"
     :artifact-open="artifactOpen"
+    :other-panel-open="activeArtifactType !== 'resume'"
     :browser-open="browser.state.isOpen"
     :resume-draft="resumeWorkspace.activeDraft.value"
     :generating="running"

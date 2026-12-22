@@ -150,11 +150,10 @@ export class BrowserWindowManager {
   }
   public stopLoading(): void { this.#host.tabs?.stopLoading(); }
   public revealDownload(id: string): void { this.#agentController.revealDownload(id); }
+  public cancelDownload(id: string): void { this.#agentController.cancelDownload(id); }
   public dismissDownload(id: string): void {
     this.#agentController.dismissDownload(id);
-    if (this.#agentController.downloadSnapshot().length === 0) {
-      this.#host.closeDownloadPopover();
-    }
+    if (!this.#agentController.downloadSnapshot().length) this.#host.closeDownloadPopover();
   }
 
   public toggleDownloadPopover(): void {
@@ -201,10 +200,11 @@ export class BrowserWindowManager {
 
   public pushState(): void {
     if (this.#originTracker.sync(this.#host.tabs)) this.#operator.contextChanged();
-    this.#emitters.emitState(this.getState());
+    const state = this.getState();
+    this.#emitters.emitState(state);
     if (this.#host.tabs) this.#emitters.emitShellState(this.#host.shellState(
       this.#agentStatus.get(), this.#agentController.downloadSnapshot(),
-      this.#permissionStatus.get(),
+      this.#permissionStatus.get(state.currentUrl),
     ));
   }
 

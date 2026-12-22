@@ -18,7 +18,7 @@ const { AgentContextFactory } = await import("../src/desktop/main/agent-context-
 const { ApprovalManager } = await import("../src/approvals/approval-manager.js");
 const { ApprovalStore } = await import("../src/approvals/approval-store.js");
 const { ActionExecutorRegistry } = await import("../src/approvals/executor-registry.js");
-const { withUnfinishedRun } = await import("../src/desktop/main/conversation-unfinished-run.js");
+const { UNFINISHED_RUN_TEXTS, withUnfinishedRun } = await import("../src/desktop/main/conversation-unfinished-run.js");
 const renderer = (path: string) => import(new URL(`../src/desktop/renderer/src/${path}`, import.meta.url).href);
 const { setLocale } = await renderer("i18n/locale.ts");
 const { translateSentences } = await renderer("i18n/host-sentences.ts");
@@ -94,6 +94,21 @@ test("a crash right after the write does not claim that nothing was done", () =>
   const relaunched = { busy: false, awaitingApproval: false };
   assert.equal(withUnfinishedRun(detail, relaunched).lastRun?.status, "completed");
   assert.equal(withUnfinishedRun({ ...detail, approvalResults: [] }, relaunched).lastRun?.status, "failed");
+});
+
+test("a crash while an accepted card is carried out says that it may already be done", async () => {
+  let onDisk: ConversationDetail | undefined;
+  const chat = await chatWithCard("tracker.application_record", async () => {
+    onDisk = await newConversationStore().get((await newConversationStore().list())[0]!.id);
+    return { summary: "已记录到投递追踪。" };
+  });
+  const relaunched = { busy: false, awaitingApproval: false };
+  const waiting = await newConversationStore().get(chat.id);
+  assert.equal(withUnfinishedRun(waiting, relaunched).lastRun?.message, UNFINISHED_RUN_TEXTS.approvalLost);
+  await chat.accept();
+  assert.equal(onDisk?.id, chat.id);
+  assert.equal(withUnfinishedRun(onDisk!, relaunched).lastRun?.message, UNFINISHED_RUN_TEXTS.approvalCutOff);
+  assert.notEqual(UNFINISHED_RUN_TEXTS.approvalCutOff, undefined);
 });
 
 test("the open chat shows the result at once, and a failed save does not leave its job card waiting", async () => {

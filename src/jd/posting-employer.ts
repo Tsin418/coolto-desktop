@@ -1,0 +1,74 @@
+import { headingKind, isPageButton, isRoleName, ZH_PLACES } from "./posting-vocabulary.js";
+import { hasBullet } from "./posting-lines.js";
+
+const LEGAL_ZH = /^[\p{Script=Han}\p{L}\p{N}（）()·&]{2,40}(?:有限责任公司|有限公司|股份公司|集团|事务所)(?:[（(][^()（）]{1,20}[)）])?(?:.{0,8}分公司)?$/u;
+const LEGAL_EN = /^\p{Lu}[\p{L}\p{N}&.,' -]{1,60}\b(?:Inc|Ltd|LLC|Limited|Corp|Corporation|GmbH|PLC|plc)\.?$/u;
+/** The line of the site that shows the posting, not of the employer. */
+const SITE_LINE = /©|版权|ICP|备案|许可证|copyright|all rights reserved|技术支持/iu;
+const NOTICE = /(?:20\d{2}\s*[年届]?)?(?:春季|秋季|校园|社会)*(?:诚聘|招聘)?(?:公告|启事|简章|信息)?$/u;
+/** An agency writes for somebody else: its own name is on the page, the employer's often is not. */
+const FOR_SOMEBODY = /代招|代聘|委托招聘|委托我|猎头|\b(?:our|my) client\b|on behalf of/iu;
+/** Words before "招聘" that name no employer. */
+const NOBODY = /^(?:.*(?:某|知名|头部|朋友|我们?|公司|客户|团队|部门|急|诚|高薪|内推|猎头|直|长期|大量|现|正在)|校园|社会|实习生?|(?:20)?\d{2}届?|春季|秋季|全国|官方|岗位|职位|人才)$/u;
+const RANK = /^(?:专员|经理|主管|总监|顾问|助理|负责人|专家|实习生|组长|会)$/u;
+const NAME = "\\p{Lu}[\\p{L}\\p{N}&.'’-]*(?: (?:\\p{Lu}[\\p{L}\\p{N}&.'’-]*|&|of|and)){0,3}";
+const DEPARTMENT = /^(?:sales|marketing|engineering|design|product|operations|finance|people|legal|support|data|research|it|hr|customer success|human resources|研发|技术|产品|运营|市场|销售|财务|人事|行政|设计|职能)(?:部|中心)?$/iu;
+const NOT_A_NAME = /^(?:we|this|that|the|our|it|you|your|there|what|who|if|as|in|at|my|all|both|here|how|a|an)\b|\b(?:team|role|job|position|department|group|company|you|us|work|home|night|scale)$/iu;
+
+/** "山岚文化招新媒体编辑", "Northwind hiring Data Engineer in Singapore", "Engineer at Larkfield". */
+export function splitHiring(line: string): { employer: string; role: string } | undefined {
+  const zh = /^(.{0,24}?)(?:诚聘|急聘|招聘|招募|诚招|急招|招(?![商标投募待租行采聘]|生(?!产)))([^，,。；;！!]{2,30})/u.exec(line);
+  if (zh && !RANK.test(zh[2]!) && !/[，,。：:]/u.test(zh[1]!)) {
+    const role = zh[2]!.replace(/\s*(?:[一二两三四五六七八九十\d]+|若干)\s*[名人]$/u, "").trim();
+    if (isRoleName(role)) return { employer: zh[1]!.replace(/(?:正在|现|公开)$/u, "").trim(), role };
+  }
+  const en = new RegExp(`^(${NAME}) (?:is )?hiring (?:an? )?(\\p{Lu}.{2,80}?)(?: in \\p{Lu}[^|]*)?(?: \\|.*)?$`, "u").exec(line)
+    ?? undefined;
+  if (en && isRoleName(en[2]!)) return { employer: en[1]!, role: en[2]! };
+  const at = new RegExp(`^(?:opportunity: |re: )?(\\p{Lu}[^.!?]{2,80}?) at (${NAME})$`, "iu").exec(line);
+  return at && isRoleName(at[1]!) ? { employer: at[2]!, role: at[1]! } : undefined;
+}
+
+export function writesForSomebody(lines: readonly string[]): boolean {
+  return lines.some((line) => FOR_SOMEBODY.test(line));
+}
+
+/** A registered name on a line of its own is the employer's; two of them are nobody's for sure. */
+export function legalCompanyName(line: string): string[] {
+  if (line.length > 120 || SITE_LINE.test(line) || hasBullet(line)) return [];
+  const parts = [line, ...line.split(/\s+/u)].map((part) => part.replace(/[：:]$/u, "").replace(NOTICE, "").trim());
+  const name = parts.find((part) => part.length >= 5 && (LEGAL_ZH.test(part) || LEGAL_EN.test(part))
+    && !NOBODY.test(part.replace(/(?:有限责任公司|有限公司|股份公司|集团|事务所).*$/u, "")));
+  return name ? [name] : [];
+}
+
+/**
+ * Without a label or a registered name the employer has to be named twice: where postings put it
+ * (beside the title, "About …", "… is an equal opportunity employer"), and once more in a sentence.
+ */
+export function employerNamedTwice(lines: readonly string[], title: string | undefined): string | undefined {
+  const placed = new Map<string, number>();
+  const add = (value: string | undefined, line: number) => {
+    const name = value?.trim() ?? "";
+    if (name.length >= 2 && !NOT_A_NAME.test(name) && !DEPARTMENT.test(name) && !NOBODY.test(name) && !isRoleName(name)
+      && !headingKind(name) && !isPageButton(name) && ZH_PLACES.exec(name)?.[0] !== name) placed.set(name, line);
+  };
+  const at = title ? lines.findIndex((line) => line.includes(title)) : -1;
+  for (const [index, line] of lines.entries()) {
+    add(splitHiring(line.replace(/^[^|｜:：]{1,10}[|｜:：]\s*/u, ""))?.employer, index);
+    add(new RegExp(`^About (${NAME})$`, "u").exec(line)?.[1], index);
+    add(/^关于(\p{L}[\p{L}\p{N}]{1,15})$/u.exec(line)?.[1], index);
+    add(new RegExp(`(?:^|[.!?] )(${NAME}) is an equal opportunity`, "u").exec(line)?.[1], index);
+    if (at >= 0 && Math.abs(index - at) <= 4 && line.length <= 60 && index !== at) add(line.split(/[·•|｜]/u)[0], index);
+  }
+  const sure = [...placed].filter(([name, own]) => lines.some((line, index) => index !== own && speaksOf(line, name)));
+  return sure.length === 1 ? sure[0]![0] : undefined;
+}
+
+/** A sentence whose subject is the employer; a word that merely occurs again proves nothing. */
+function speaksOf(line: string, name: string): boolean {
+  const word = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return /\p{Script=Han}/u.test(name)
+    ? new RegExp(`(?:加入|关于|来自|在)${word}|${word}(?:是|成立|创立|创办|致力|专注|拥有|为)`, "u").test(line)
+    : new RegExp(`(?:\\b(?:At|Join|join|joining|at|About) ${word}\\b|(?:^|[.!?] )${word}(?:'s|’s| (?:is|was|has|makes|builds|helps|provides|offers|runs|develops|creates|operates|works)\\b))`, "u").test(line);
+}

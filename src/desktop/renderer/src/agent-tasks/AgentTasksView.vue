@@ -82,7 +82,7 @@ watch(() => props.focusRequest, (request) => {
       <p>{{ $t('回到对话，告诉 Agent 想寻找什么岗位和允许操作的网站。') }}</p>
     </div>
     <div v-else class="tasks-workspace" :class="{ 'show-mobile-detail': mobileDetail }">
-      <aside class="tasks-list-pane">
+      <aside class="tasks-list-pane app-scrollbar">
         <AgentTaskList
           :tasks="tasks.tasks.value"
           :selected-id="tasks.selectedId.value"

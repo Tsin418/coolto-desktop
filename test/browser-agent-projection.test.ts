@@ -47,6 +47,19 @@ test("projector derives an acting Chrome view and limits safe grant/activity det
   });
 });
 
+// While the Agent waits for "submit this application", the panel said "目标站点 尚未确定" although it
+// had just filled in the form there. Between two actions the site is the one it worked on last.
+test("a waiting task names the site the Agent worked on last", () => {
+  const waiting = (activityRows: BrowserAgentProjectionFacts["activity"]) => projectBrowserAgentChrome(facts({
+    task: task({ status: "waiting", waitingReason: "approval" }),
+    pageAccess: { mode: "read_only", origin: null, targetTabId: null }, activity: activityRows,
+  }), NOW)!.targetOrigin;
+  const older = { ...activity("receipt", "action_succeeded", "navigate", "2026-08-30T11:50:00.000Z"), origin: "https://old.example/" };
+  assert.equal(waiting([activity("receipt", "action_succeeded", "fill", "2026-08-30T11:58:00.000Z"), older]), "https://jobs.example");
+  assert.equal(waiting([{ ...older, origin: null }, activity("policy", "policy_blocked", null, "2026-08-30T11:59:00.000Z")]), null);
+  assert.equal(waiting([]), null);
+});
+
 test("projector uses factual phase precedence and only derives required user actions", () => {
   const reviewing = projectBrowserAgentChrome(facts({
     review: { total: 5, decided: 2 },

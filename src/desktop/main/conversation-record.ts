@@ -53,6 +53,8 @@ export interface StoredConversation {
   undecidedJobs?: JdProposal[];
   /** What became of the cards the user accepted. */
   approvalResults?: ApprovalResultArtifact[];
+  /** When the user last accepted a card, written before it is carried out. */
+  acceptedCardAt?: string;
   messageAttachments?: StoredMessageAttachment[];
   /** assistant 消息完成时间：key = 消息 timestamp，value = 结束时间 ISO。 */
   assistantTimings?: Record<string, string>;
@@ -101,6 +103,7 @@ export function conversationDetail(
       withAnchor(artifact, artifactAnchorId(messages, artifact.createdAt))),
     approvalResults: (record.approvalResults ?? []).map((result) =>
       withAnchor(result, approvalResultAnchorId(messages, result.createdAt))),
+    ...(typeof record.acceptedCardAt === "string" ? { acceptedCardAt: record.acceptedCardAt } : {}),
   };
 }
 

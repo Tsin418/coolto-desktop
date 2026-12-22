@@ -23,7 +23,7 @@ function statusLabel(status: MaterialView["status"]): string {
 </script>
 
 <template>
-  <div class="material-list-pane" :aria-label="$t('材料列表')">
+  <div class="material-list-pane app-scrollbar" :aria-label="$t('材料列表')">
     <button
       v-for="material in materials"
       :key="material.materialId"

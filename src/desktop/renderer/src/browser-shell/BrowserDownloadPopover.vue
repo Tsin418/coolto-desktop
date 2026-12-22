@@ -22,6 +22,10 @@ const unsubscribe = api.onStateChanged((next) => {
   state.value = next;
   setLocale(next.locale);
   document.documentElement.classList.toggle("dark", next.theme === "dark");
+  // The row the user just removed held the focus.
+  void nextTick(() => {
+    if (document.activeElement === document.body) closeButton.value?.focus();
+  });
 });
 const unsubscribeFocus = api.onFocus(async () => {
   await nextTick();
@@ -79,7 +83,7 @@ function formatBytes(bytes: number): string {
           <strong :title="download.filename">{{ download.filename }}</strong>
           <span>{{ download.sourceOrigin ?? $t('未知来源') }}</span>
           <div class="download-state">
-            <span>{{ $t(statusLabel(download.status)) }}</span>
+            <span role="status">{{ $t(statusLabel(download.status)) }}</span>
             <span v-if="progress(download) !== null">{{ progress(download) }}%</span>
             <span v-else>{{ formatBytes(download.receivedBytes) }}</span>
           </div>
@@ -93,10 +97,14 @@ function formatBytes(bytes: number): string {
             :title="$t('在文件夹中显示')" @click="api.reveal(download.id)">
             <FolderOpen :size="14" :stroke-width="1.9" aria-hidden="true" />
           </button>
-          <button v-if="download.status !== 'progressing'" class="icon-button"
-            type="button" :aria-label="$tf('移除下载记录：{filename}', {
-              filename: download.filename,
-            })" :title="$t('移除下载记录')" @click="api.dismiss(download.id)">
+          <!-- One button for both, so that the keyboard focus stays when a download stops. -->
+          <button class="icon-button" type="button"
+            :aria-label="download.status === 'progressing'
+              ? $tf('取消下载：{filename}', { filename: download.filename })
+              : $tf('移除下载记录：{filename}', { filename: download.filename })"
+            :title="download.status === 'progressing' ? $t('取消下载') : $t('移除下载记录')"
+            @click="download.status === 'progressing'
+              ? api.cancel(download.id) : api.dismiss(download.id)">
             <X :size="14" :stroke-width="1.9" aria-hidden="true" />
           </button>
         </div>

@@ -54,13 +54,23 @@ function getSession(partition: string): Session {
   if (existing) return existing;
   const current = session.fromPartition(partition);
   current.setPermissionCheckHandler(() => false);
-  current.setPermissionRequestHandler((contents, permission, callback) => {
+  current.setPermissionRequestHandler((contents, permission, callback, details) => {
     callback(false);
-    const event = { origin: safeOrigin(contents.getURL()), permission };
+    const event = {
+      origin: safeOrigin(contents.getURL()),
+      permission: permission === "media" ? mediaPermission(details) : permission,
+    };
     for (const listener of permissionListeners) listener(event);
   });
   sessions.set(partition, current);
   return current;
+}
+
+/** Electron asks for "media"; the user knows it as the camera or the microphone. */
+function mediaPermission(details: object): string {
+  const types = "mediaTypes" in details ? details.mediaTypes : undefined;
+  return Array.isArray(types) && types.includes("audio") && !types.includes("video")
+    ? "microphone" : "camera";
 }
 
 function safeOrigin(value: string): string | null {

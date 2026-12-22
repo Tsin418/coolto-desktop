@@ -52,7 +52,7 @@ function sourceLabel(kind: string | undefined): string {
 </script>
 
 <template>
-  <aside class="material-detail-panel" :aria-label="$t('材料详情')">
+  <aside class="material-detail-panel app-scrollbar" :aria-label="$t('材料详情')">
     <button class="material-detail-back" type="button" @click="emit('back')">
       <ArrowLeft :size="15" aria-hidden="true" />{{ $t('返回列表') }}
     </button>

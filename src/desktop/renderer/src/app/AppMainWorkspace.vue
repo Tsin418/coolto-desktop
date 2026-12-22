@@ -9,6 +9,7 @@ import {
 } from "./app-components";
 import AgentTasksView from "../agent-tasks/AgentTasksView.vue";
 import AppChatWorkspace from "./AppChatWorkspace.vue";
+import UnfinishedChangeNotice from "./UnfinishedChangeNotice.vue";
 import UnreadableRecordsNotice from "./UnreadableRecordsNotice.vue";
 import type { AppShell } from "./use-app-shell";
 import type { JobRepositoryResume } from "@desktop/types";
@@ -93,6 +94,7 @@ defineExpose({ confirmExperienceLeave });
       @open-chat="selectChat(current?.id ?? '')"
     />
     <AppChatWorkspace v-else :shell="shell" />
+    <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
     <ResumeJobLoopDialog v-if="loopResume" :api="desktopApi"
       :conversation-id="current?.id ?? ''" :resume="loopResume"

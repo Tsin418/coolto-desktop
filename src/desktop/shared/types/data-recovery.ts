@@ -18,10 +18,15 @@ export type UnreadableKind =
   | "preference" | "draft" | "conversation" | "originalFile";
 export type UnreadableRecords = Partial<Record<UnreadableKind, number>>;
 
+/** What the app was doing with all of the data when it closed without finishing. */
+export type UnfinishedChangeKind = "restore" | "clear";
+
 export interface DataRecoveryDesktopApi {
   /** Opens the workspace completely, or says why it does not open. Changes no data. */
   check(): Promise<WorkspaceCheck>;
   unreadable(): Promise<UnreadableRecords>;
+  unfinished(): Promise<UnfinishedChangeKind | null>;
+  dismissUnfinished(): Promise<void>;
   openFolder(): Promise<void>;
   /** Clears local data without opening it first. */
   clear(): Promise<LocalClearResultView>;

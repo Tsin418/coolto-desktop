@@ -4,6 +4,10 @@
 
 Coolto is a desktop app for job seekers. It helps you organise your experience, compare it with a job description (JD), generate a one-page resume, and keep track of every application.
 
+![The main window of Coolto: on the left a chat in which the user asks for a resume for one job, on the right a preview of the finished one-page A4 resume](docs/images/resume-chat-en.png)
+
+The people, companies, figures and replies in the pictures were written for demonstration; none of them are real.
+
 - **Who it is for**: people who are looking for a job and are willing to bring their own large-model API. There is no Coolto account and the app itself is free; you pay your model provider directly.
 - **What stays on your computer**: experiences, JDs, resumes, application records, materials and chats. The version in this repository has no Coolto cloud and no cloud sync.
 - **What leaves your computer**: when you ask the Agent to do something, the content it needs is sent to the model endpoint you configured. Other network use is listed under [Privacy and safety](#privacy-and-safety).
@@ -45,10 +49,21 @@ The sidebar has six entries:
 
 - **New chat**: give the Agent a task in plain language. Supports attachments, pasted screenshots, streaming replies, visible tool steps and approval cards. Earlier chats can be searched.
 - **Experience library**: keep your experience as reusable material, with search, filters, archive and restore. Earlier versions can be compared and brought back. One experience can be used in many resumes.
+
+  ![The experience library: work, projects and education in order of time on the left, and the dates, organization, tags and text of the selected experience on the right](docs/images/experience-library-en.png)
+
 - **Job repository**: store JDs (fill them in by hand, paste the text or give a public link), resumes, and your own original resume files. It can produce a match analysis from a JD and your experiences, listing matches, gaps and the evidence for them.
+
+  ![A match report: a total of 89.6, the scores for skills, experience, education and overall impression, and for each strength the sentence from the experience library it is based on](docs/images/match-report-en.png)
+
 - **Material library**: keep PDF, DOCX, TXT, MD, PNG and JPG files on your computer. Text in images is read by local Chinese and English OCR.
 - **Application tracker**: view applications as a board, timeline or calendar, sort them, and record interviews, notes and reminders. Paste a recruiting email to recognise a status change or an interview time.
+
+  ![The application board in the dark theme: columns for applied, screening, interviews and outcome, with the company, role, interview date and reminder on each card](docs/images/application-board-en.png)
+
 - **Agent tasks**: run tasks you authorise in the built-in browser, such as reading and filtering one company's public jobs on Greenhouse or Lever. A task asks before it changes a web page, and on real sites you make the final submission yourself. You can pause, take over or stop a task at any time. Tasks run only while the app is open.
+
+  ![The built-in browser: an application form on a careers page is filled in but not submitted, and the panel on the right shows that the task is waiting for the user's approval, what it may do and its recent activity](docs/images/agent-browser-en.png)
 
 **Resumes** can be general or aimed at one JD. The content must be traceable to your experiences and numbers need a source; when a resume falls short of the layout standard, for example because it does not fill the page, the app says why, and you can still save and export it after confirming. Preview, saving and PDF export use the same version, laid out as one A4 page.
 

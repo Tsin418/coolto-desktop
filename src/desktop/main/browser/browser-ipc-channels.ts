@@ -66,6 +66,7 @@ export const BROWSER_DOWNLOAD_POPOVER_CHANNELS = {
   stateChanged: "browser-download-popover:state-changed",
   focus: "browser-download-popover:focus",
   close: "browser-download-popover:close",
+  cancel: "browser-download-popover:cancel",
   dismiss: "browser-download-popover:dismiss",
   reveal: "browser-download-popover:reveal",
 } as const;

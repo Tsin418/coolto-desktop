@@ -1,4 +1,5 @@
 import type { ApprovalDraft } from "../approvals/types.js";
+import { namesCompany } from "./duplicates.js";
 import type { JdProposal, JdSaveApprovalPayload } from "./types.js";
 
 const SOURCE_LABELS = {
@@ -35,6 +36,10 @@ export function createJdSaveApprovalDraft(
         { label: "岗位", value: proposal.title },
         ...(proposal.company
           ? [{ label: "公司", value: proposal.company }]
+          : []),
+        // The Agent may know it from elsewhere, or have guessed; it goes into every application.
+        ...(proposal.company && !namesCompany(proposal.rawText, proposal.company)
+          ? [{ label: "原文没有写这个公司名，请核对", value: proposal.company }]
           : []),
         ...(proposal.location
           ? [{ label: "地点", value: proposal.location }]

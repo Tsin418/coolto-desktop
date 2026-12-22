@@ -6,7 +6,8 @@
  *
  * 输入结构刻意用宽松类型，兼容 pdfjs TextContent 与测试构造数据。
  */
-import { belongsToRows, splitAtGutter } from "./pdf-columns.js";
+import { partsRows, splitAtGutter } from "./pdf-columns.js";
+import { joinRuns, type TextRun } from "./pdf-text-runs.js";
 
 export interface PdfTextItemLike {
   str?: unknown;
@@ -17,24 +18,17 @@ export interface PdfTextItemLike {
   [key: string]: unknown;
 }
 
-interface Span {
-  str: string;
-  hasEOL: boolean;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+type Span = TextRun;
 
 export function extractLayoutText(textContent: {
   items: PdfTextItemLike[];
 }): string {
-  const spans: Span[] = [];
+  const runs: Span[] = [];
   for (const item of textContent.items) {
     const str = item.str;
     if (typeof str !== "string" || str.length === 0) continue;
     const transform = Array.isArray(item.transform) ? item.transform : [];
-    spans.push({
+    runs.push({
       str,
       hasEOL: item.hasEOL === true,
       x: toNumber(transform[4]),
@@ -43,6 +37,7 @@ export function extractLayoutText(textContent: {
       height: toNumber(item.height),
     });
   }
+  const spans = joinRuns(runs);
   if (spans.length === 0) return "";
 
   return (splitAtGutter(spans) ?? splitColumns(spans))
@@ -91,7 +86,7 @@ function splitColumns(spans: Span[]): Span[][] {
   const gap = right.minCx - left.maxCx;
   const occupiedWidth = left.maxCx - left.minCx + (right.maxCx - right.minCx);
   if (gap < occupiedWidth * 0.08) return [spans];
-  if (major.length === 2 && belongsToRows(left.spans, right.spans)) return [spans];
+  if (partsRows(left.spans, major.slice(1).flatMap((cluster) => cluster.spans))) return [spans];
   // 零星区间（右对齐日期、页眉电话等）并入最近的栏，不能在拆栏时丢弃。
   const columns = major.map((cluster) => [...cluster.spans]);
   for (const cluster of clusters) {

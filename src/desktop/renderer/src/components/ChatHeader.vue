@@ -23,6 +23,8 @@ const props = defineProps<{
   title: string;
   sidebarOpen: boolean;
   artifactOpen: boolean;
+  /** The panel shows a job or a match report, so the resume tools would act on something unseen. */
+  otherPanelOpen?: boolean;
   browserOpen: boolean;
   resumeContextActive?: boolean;
   contextResetDisabled?: boolean;
@@ -123,7 +125,7 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
         :active="browserOpen"
         @click="$emit('toggleBrowser')"
       />
-      <div v-if="artifactOpen && resumeDraft" class="resume-header-tools">
+      <div v-if="artifactOpen && !otherPanelOpen && resumeDraft" class="resume-header-tools">
         <IconButton
           :icon="ChartNoAxesCombined"
           :label="$t('高级详情')"

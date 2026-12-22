@@ -26,6 +26,8 @@ export const hostMessages: Record<string, string> = {
   "面试时区无效": "The interview time zone is invalid",
   "材料库的密钥文件缺失或已损坏，已保存的材料暂时无法读取。数据没有被改动，请从备份恢复 Coolto 数据文件夹里 materials 中的 repository.key 后重新启动；没有备份时，可把 materials 文件夹移到别处，Coolto 会以空材料库启动。":
     "The key file of the material library is missing or damaged, so saved materials cannot be read for now. Nothing was changed. Restore repository.key in the materials folder of the Coolto data folder from a backup, then restart. Without a backup, move the materials folder elsewhere and Coolto will start with an empty material library.",
+  "本机工作区在打开期间被关闭，请重试": "Your local data was closed while it was being opened. Try again.",
+  "本机数据还没有打开": "Your local data is not open yet. Try again in a moment.",
   "本机工作区尚未就绪，请稍后重试或重新启动 Coolto":
     "The local workspace is not ready yet. Try again shortly or restart Coolto.",
   "模型服务账户余额不足，请到服务商处充值后再试。":

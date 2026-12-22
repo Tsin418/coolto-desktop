@@ -44,7 +44,10 @@ export class BrowserDownloadProjectionStore {
     this.#records.set(id, {
       ...record,
       status,
-      receivedBytes: safeBytes(receivedBytes),
+      // Cancelling resets Chromium's count: keep how far the download was.
+      receivedBytes: status === "cancelled"
+        ? Math.max(record.receivedBytes, safeBytes(receivedBytes))
+        : safeBytes(receivedBytes),
       totalBytes: safeBytes(totalBytes),
       updatedAt,
     });

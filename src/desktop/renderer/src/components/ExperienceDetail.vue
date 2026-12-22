@@ -95,7 +95,7 @@ function closeMenu(): void {
       </div>
     </header>
 
-    <div class="experience-detail-scroll">
+    <div class="experience-detail-scroll app-scrollbar">
       <div
         v-if="experience.syncStatus && experience.syncStatus !== 'clean'"
         class="experience-sync-notice"

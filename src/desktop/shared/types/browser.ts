@@ -76,6 +76,8 @@ export interface BrowserDownloadPopoverViewState {
 export interface BrowserDownloadPopoverApi {
   ready(): void;
   close(): void;
+  /** Stops a running download and removes its partial file. */
+  cancel(downloadId: string): void;
   dismiss(downloadId: string): void;
   /** Opens the folder that holds a finished download. */
   reveal(downloadId: string): void;

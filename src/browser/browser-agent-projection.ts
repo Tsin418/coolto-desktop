@@ -29,7 +29,8 @@ export function projectBrowserAgentChrome(
     summary: phaseSummary(phase, facts, currentAction?.label ?? null),
     currentAction,
     targetTabId,
-    targetOrigin: currentAction?.targetOrigin ?? safeOrigin(facts.pageAccess?.origin),
+    targetOrigin: currentAction?.targetOrigin ?? safeOrigin(facts.pageAccess?.origin) ??
+      lastSite(facts.activity),
     delegation,
     pageAccess: facts.pageAccess ? {
       mode: facts.pageAccess.mode,
@@ -84,6 +85,12 @@ function projectDelegation(
     unattended: Boolean(value.unattended),
     expiresAt: safeTime(value.expiresAt, ""),
   };
+}
+/** Between two actions the target is the site of the last one, not "undetermined". */
+function lastSite(values: BrowserAgentProjectionFacts["activity"]): string | null {
+  const sites = values.filter((item) => item.kind === "receipt" && safeOrigin(item.origin))
+    .sort((a, b) => timeValue(b.occurredAt) - timeValue(a.occurredAt));
+  return safeOrigin(sites[0]?.origin);
 }
 function projectActivity(values: BrowserAgentProjectionFacts["activity"]):
 BrowserAgentChromeView["recentActivity"] {

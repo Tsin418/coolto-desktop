@@ -198,7 +198,10 @@ export function createUnavailableDesktopApi(): DesktopApi {
       clearLocal: unavailable,
       clearBrowser: unavailable,
       restore: { choose: unavailable, open: unavailable, apply: unavailable, cancel: unavailable },
-      recovery: { check: unavailable, unreadable: unavailable, openFolder: unavailable, clear: unavailable },
+      recovery: {
+        check: unavailable, unreadable: unavailable, openFolder: unavailable, clear: unavailable,
+        unfinished: unavailable, dismissUnfinished: unavailable,
+      },
     },
     browser: {
       open: unavailable,

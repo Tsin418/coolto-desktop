@@ -33,7 +33,9 @@ export function splitAtGutter<T extends PlacedText>(spans: readonly T[]): T[][] 
     const rightRows = rowsOf(right);
     const rows = Math.min(leftRows.length, rightRows.length);
     if (rows < MIN_ROWS || start - Math.max(...left.map((span) => span.x + span.width)) < MIN_GUTTER) continue;
-    if (!independent(leftRows, rightRows)) continue;
+    if (!hasHeading(left) || !hasHeading(right)) {
+      if (!independent(leftRows, rightRows) || datesOfRows(left, right)) continue;
+    }
     if (!best || crossing < best.crossing || (crossing === best.crossing && rows > best.rows)) {
       best = { cut, crossing, rows };
     }
@@ -63,11 +65,17 @@ function levelColumns(visible: readonly PlacedText[], starts: readonly number[])
   return best?.cut;
 }
 
-/** Lines about as long as half a page: running text, never a date or a label. */
+/**
+ * Lines about as long as half a page: running text, or an employer with its date at the end of the
+ * line. A date or a label alone, or the cells of a table, are none.
+ */
 function isText(spans: readonly PlacedText[], pageWidth: number): boolean {
   const rows = rowsOf(spans);
-  const long = rows.filter((y) =>
-    extent(spans.filter((span) => Math.abs(span.y - y) <= BASELINE_TOLERANCE)) >= pageWidth * LONG_LINE_SHARE);
+  const long = rows.filter((y) => {
+    const row = spans.filter((span) => Math.abs(span.y - y) <= BASELINE_TOLERANCE).sort((a, b) => a.x - b.x);
+    const ends = isDate(row.at(-1)!) ? extent(row) : Math.max(...row.map((span) => span.width));
+    return ends >= pageWidth * LONG_LINE_SHARE;
+  });
   return long.length >= MIN_ROWS;
 }
 
@@ -76,20 +84,43 @@ function extent(spans: readonly PlacedText[]): number {
   return Math.max(...spans.map((span) => span.x + span.width)) - Math.min(...spans.map((span) => span.x));
 }
 
+const HEADING = /^(?:(?:工作|实习|项目|教育|校园|实践)(?:经历|经验|背景)|(?:专业|个人|职业|核心)?技能|联系方式|基本信息|自我评价|个人(?:简介|总结)|(?:技能|资格)?证书|语言(?:能力)?|(?:荣誉|获奖)(?:奖项|经历|情况)?|兴趣爱好|(?:work |professional )?experience|employment|education|projects?|(?:technical )?skills|contact|languages?|certifications?|awards|interests|profile|summary)$/iu;
+
+/** Each side has a section of its own; labels beside their text have all headings on one side. */
+function hasHeading(spans: readonly PlacedText[]): boolean {
+  return spans.some(({ str }) => HEADING.test(str.trim()));
+}
+
 /** Both sides hold lines of their own: a good part of each has no line at the same height opposite. */
 function independent(left: readonly number[], right: readonly number[]): boolean {
   return ownRows(left, right) && ownRows(right, left);
 }
 
 /**
- * Dates at the right margin, or labels at the left one: one side only ever continues a row of
- * the other, which also has rows of its own. Splitting would part a date from its employer.
+ * Whether two columns would part what stands in one row: dates at the right margin or labels at the
+ * left one only continue rows of the other side, and long lines run on below the other column.
  */
-export function belongsToRows(left: readonly PlacedText[], right: readonly PlacedText[]): boolean {
+export function partsRows(left: readonly PlacedText[], right: readonly PlacedText[]): boolean {
   const [leftRows, rightRows] = [rowsOf(left), rowsOf(right)];
-  return ownRows(leftRows, rightRows) !== ownRows(rightRows, leftRows)
-    && [[leftRows, rightRows], [rightRows, leftRows]].some(([rows, others]) =>
-      rows!.every((y) => others!.some((other) => Math.abs(other - y) <= BASELINE_TOLERANCE)));
+  const edge = Math.min(...right.map((span) => span.x));
+  const crossing = left.filter((span) => span.x + span.width > edge).length;
+  const continues = (rows: readonly number[], others: readonly number[]) => ownRows(others, rows)
+    && rows.every((y) => others.some((other) => Math.abs(other - y) <= BASELINE_TOLERANCE));
+  return continues(leftRows, rightRows) || continues(rightRows, leftRows)
+    || datesOfRows(left, right) || crossing > left.length * MAX_CROSSING_SHARE;
+}
+
+const DATES = /^(?=.*(?:19|20)\d{2})(?:[\d\s./年月日\-–—~～至到今]|present|now|current|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6})+$/iu;
+
+function isDate({ str }: PlacedText): boolean { return str.length <= 40 && DATES.test(str.trim()); }
+
+/** A time line: one side is mostly dates, and nearly each of them has its text at the same height. */
+function datesOfRows(left: readonly PlacedText[], right: readonly PlacedText[]): boolean {
+  return [[left, right], [right, left]].some(([side, other]) => {
+    const dates = side!.filter(isDate);
+    const level = dates.filter(({ y }) => other!.some((span) => Math.abs(span.y - y) <= BASELINE_TOLERANCE));
+    return level.length >= 2 && level.length >= dates.length * 0.8 && dates.length * 2 >= rowsOf(side!).length;
+  });
 }
 
 function ownRows(rows: readonly number[], others: readonly number[]): boolean {

@@ -46,7 +46,7 @@ const actionLabels = computed(() =>
 </script>
 
 <template>
-  <article class="task-inspector">
+  <article class="task-inspector app-scrollbar">
     <header class="inspector-header">
       <button class="mobile-back" type="button" :aria-label="$t('返回任务列表')" @click="emit('back')">
         <ChevronLeft :size="17" aria-hidden="true" />{{ $t('任务列表') }}

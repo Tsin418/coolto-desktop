@@ -98,6 +98,8 @@ export interface ConversationDetail extends ConversationSummary {
   /** Jobs saved from this conversation. */
   jdArtifacts?: JdArtifactData[];
   approvalResults?: ApprovalResultArtifact[];
+  /** When the user last accepted a card. Its result follows, unless the app closed in between. */
+  acceptedCardAt?: string;
 }
 
 export interface DesktopAttachment {
