@@ -124,7 +124,7 @@ export function createDemoDraft(now: Date): ResumeDraftDetail {
       profileHash: structure.layout_profile_hash,
       qualified: true,
       fontsReady: true,
-      loadedFontFamilies: ["SimSun", "Times New Roman"],
+      loadedFontFamilies: ["Noto Serif SC", "Liberation Serif"],
       observedAt: updatedAt,
       viewport: { widthPx: 1280, heightPx: 820, devicePixelRatio: 1 },
       pageCount: 1,

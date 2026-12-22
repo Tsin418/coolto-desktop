@@ -118,7 +118,7 @@ export class CliSemanticCompiler implements ResumeCompiler {
       profileHash: "sha256:cli-calibrated",
       qualified: violations.length === 0,
       fontsReady: true,
-      loadedFontFamilies: ["SimSun", "Times New Roman"],
+      loadedFontFamilies: ["Noto Serif SC", "Liberation Serif"],
       observedAt: new Date().toISOString(),
       viewport: { widthPx: 1280, heightPx: 900, devicePixelRatio: 1 },
       pageCount: usageRatio > 1 ? 2 : 1,

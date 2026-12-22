@@ -22,14 +22,14 @@
       },
       "fonts": {
         "chinese": {
-          "family": "SimSun",
-          "file_id": "simsun.ttc",
-          "checksum_sha256": "120a51d2b14eb588700a21e15fc301f0ea55d7c1a4e1f3ae61db83b7c8d42cd6"
+          "family": "Noto Serif SC",
+          "file_id": "NotoSerifSC-Regular.ttf",
+          "checksum_sha256": "ae02fc3367f2e330051bd6186f9ffbe140967a557e83a005b64f59efde03f532"
         },
         "english": {
-          "family": "Times New Roman",
-          "file_id": "times.ttf",
-          "checksum_sha256": "2cff2a03d8034801979dd6d16f09b9a825c3d710fcf068f2ebfbf0e1425c87cf"
+          "family": "Liberation Serif",
+          "file_id": "LiberationSerif-Regular.ttf",
+          "checksum_sha256": "058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74"
         }
       },
       "styles": {
@@ -126,14 +126,14 @@
       },
       "fonts": {
         "chinese": {
-          "family": "SimSun",
-          "file_id": "simsun.ttc",
-          "checksum_sha256": "120a51d2b14eb588700a21e15fc301f0ea55d7c1a4e1f3ae61db83b7c8d42cd6"
+          "family": "Noto Serif SC",
+          "file_id": "NotoSerifSC-Regular.ttf",
+          "checksum_sha256": "ae02fc3367f2e330051bd6186f9ffbe140967a557e83a005b64f59efde03f532"
         },
         "english": {
-          "family": "Times New Roman",
-          "file_id": "times.ttf",
-          "checksum_sha256": "2cff2a03d8034801979dd6d16f09b9a825c3d710fcf068f2ebfbf0e1425c87cf"
+          "family": "Liberation Serif",
+          "file_id": "LiberationSerif-Regular.ttf",
+          "checksum_sha256": "058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74"
         }
       },
       "styles": {

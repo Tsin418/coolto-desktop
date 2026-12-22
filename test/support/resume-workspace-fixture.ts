@@ -90,7 +90,7 @@ export class FixtureResumeCompiler implements ResumeCompiler {
       profileHash: "sha256:fixture",
       qualified: violations.length === 0,
       fontsReady: true,
-      loadedFontFamilies: ["SimSun", "Times New Roman"],
+      loadedFontFamilies: ["Noto Serif SC", "Liberation Serif"],
       observedAt: "2026-07-24T00:00:00.000Z",
       viewport: { widthPx: 1280, heightPx: 900, devicePixelRatio: 1 },
       pageCount: usageRatio > 1 ? 2 : 1,

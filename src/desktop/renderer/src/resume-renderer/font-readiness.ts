@@ -8,7 +8,7 @@ export interface FontReadiness {
 /**
  * Loads every bundled resume font, not only the ones the page text uses.
  * Measurement probes CJK widths with "水" even on an English page, which starts
- * the SimSun load; with `font-display: block`, text whose font list reaches a
+ * the Chinese font load; with `font-display: block`, text whose font list reaches a
  * still-loading face prints invisibly. `loadedFamilies` keeps reporting the
  * families the page text itself uses.
  */

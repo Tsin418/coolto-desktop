@@ -8,13 +8,7 @@ How this list was made: dependency licences were read from `package-lock.json` a
 
 ## Open items
 
-- **TODO(fonts):** the two font files below are proprietary and **may not be redistributed under MIT**. They are not cleared for redistribution. A replacement is being prepared. Remove this line and update the table once they are gone.
-
-  | File in `src/desktop/renderer/src/resume/template/fonts/` | Font | Rights holder named in the file |
-  | --- | --- | --- |
-  | `simsun.ttc` | SimSun 5.23 | ZHONGYI Electronic Co.; "Microsoft supplied font" |
-  | `times.ttf` | Times New Roman 7.00 | The Monotype Corporation; "Microsoft supplied font" |
-
+- **Fonts in the Git history:** older commits contain `simsun.ttc` (SimSun) and `times.ttf` (Times New Roman). Both are proprietary and are not covered by the MIT licence. The current version does not contain or use them.
 - **Tesseract language data:** the exact upstream origin is not confirmed; see the next section.
 - **Rust crates** in the native module: licences not confirmed; see below.
 - **Resume template references:** the files under `resources/resume-template/web-reference/`, and `resume-layout-templates-v1.json` next to the fonts, were copied from the sibling projects `cv-agent-app` and `cv-agent-be`. This repository does not record the licence of those projects.
@@ -25,6 +19,8 @@ How this list was made: dependency licences were read from `package-lock.json` a
 | Files | What they are | Licence | Status |
 | --- | --- | --- | --- |
 | `build/material-ocr/eng.traineddata`, `chi_sim.traineddata` | Tesseract OCR data for English and Simplified Chinese | Apache-2.0 according to the upstream Tesseract `tessdata` project | Not confirmed locally. The files contain no licence text, and the repository does not record the download address or upstream version |
+| `src/desktop/renderer/src/resume/template/fonts/NotoSerifSC-Regular.ttf` | Noto Serif SC 2.02, the Chinese resume font. Modified: static Regular weight, one glyph per character, layout tables removed (see `scripts/build-resume-fonts.py`) | SIL OFL 1.1 | Confirmed: [`third_party/noto-serif-sc/OFL.txt`](third_party/noto-serif-sc/OFL.txt) |
+| `src/desktop/renderer/src/resume/template/fonts/LiberationSerif-Regular.ttf` | Liberation Serif 2.1.5, the Latin resume font, unmodified | SIL OFL 1.1 | Confirmed: [`third_party/liberation-serif/OFL.txt`](third_party/liberation-serif/OFL.txt) |
 | `third_party/inter/OFL.txt` | Licence of the Inter font, which is installed from `@fontsource/inter` | SIL OFL 1.1 | Confirmed: [`third_party/inter/OFL.txt`](third_party/inter/OFL.txt) |
 
 SHA-256 of the OCR files, for comparison with an upstream copy:

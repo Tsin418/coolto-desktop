@@ -9,7 +9,7 @@ const compileModule = "../src/desktop/renderer/src/resume-renderer/compile.js";
 const templateModule = "../src/desktop/renderer/src/resume-renderer/template.js";
 
 // Measurement calibrates CJK widths with "水" even on an English page, which starts
-// the 18 MB SimSun load; with `font-display: block` the PDF printed right after the
+// the large Chinese font load; with `font-display: block` the PDF printed right after the
 // compile result then misses bullets, dates and locations.
 
 interface FakeFonts {
@@ -59,7 +59,7 @@ class FakeElement {
   querySelector(): null { this.onQuery(); return null; }
 }
 
-test("font readiness loads SimSun for an English-only page and requires it", async (t) => {
+test("font readiness loads the Chinese font for an English-only page and requires it", async (t) => {
   const { waitForResumeFonts } = await import(fontModule);
   const { requireResumeTemplate } = await import(templateModule);
   const template = requireResumeTemplate("resume-standard");

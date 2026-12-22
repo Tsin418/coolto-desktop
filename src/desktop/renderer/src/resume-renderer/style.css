@@ -1,6 +1,6 @@
 @font-face {
-  font-family: "Times New Roman";
-  src: url("../resume/template/fonts/times.ttf") format("truetype");
+  font-family: "Liberation Serif";
+  src: url("../resume/template/fonts/LiberationSerif-Regular.ttf") format("truetype");
   font-style: normal;
   font-weight: 400;
   font-display: block;
@@ -8,8 +8,8 @@
 }
 
 @font-face {
-  font-family: "SimSun";
-  src: url("../resume/template/fonts/simsun.ttc") format("truetype");
+  font-family: "Noto Serif SC";
+  src: url("../resume/template/fonts/NotoSerifSC-Regular.ttf") format("truetype");
   font-style: normal;
   font-weight: 400;
   font-display: block;
@@ -49,7 +49,7 @@ body {
   overflow: hidden;
   background: #fff;
   color: #000;
-  font-family: "Times New Roman", "SimSun", serif;
+  font-family: "Liberation Serif", "Noto Serif SC", serif;
   font-size: var(--resume-body-font-size);
   font-weight: var(--resume-body-font-weight);
   line-height: var(--resume-body-line-height);

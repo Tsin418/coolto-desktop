@@ -20,8 +20,8 @@ export interface ResumePdfPostflightResult {
   missingFontNames: string[];
   cjkFontNames: string[];
   latinFontNames: string[];
-  hasTimesNewRoman: boolean;
-  hasSimSun: boolean;
+  hasLatinResumeFont: boolean;
+  hasCjkResumeFont: boolean;
   violations: string[];
 }
 
@@ -91,14 +91,14 @@ export async function inspectResumePdf(
   );
   const uniqueCjkFontNames = unique(cjkFontNames);
   const uniqueLatinFontNames = unique(latinFontNames);
-  const hasTimesNewRoman =
+  const hasLatinResumeFont =
     uniqueLatinFontNames.length > 0 &&
     uniqueLatinFontNames.every((name) =>
-      /TimesNewRoman|Times-Roman/i.test(name),
+      /LiberationSerif/i.test(name),
     );
-  const hasSimSun =
+  const hasCjkResumeFont =
     uniqueCjkFontNames.length > 0 &&
-    uniqueCjkFontNames.every((name) => /SimSun|NSimSun/i.test(name));
+    uniqueCjkFontNames.every((name) => /NotoSerifSC/i.test(name));
   const isA4Portrait =
     Math.abs(viewport.width - A4_WIDTH_POINTS) <= PAGE_SIZE_TOLERANCE_POINTS &&
     Math.abs(viewport.height - A4_HEIGHT_POINTS) <= PAGE_SIZE_TOLERANCE_POINTS;
@@ -107,10 +107,10 @@ export async function inspectResumePdf(
   if (!isA4Portrait) violations.push("pdf_page_size");
   if (!extractedText) violations.push("pdf_text_layer_missing");
   if (missingFontNames.length) violations.push("pdf_font_resource_missing");
-  if (uniqueLatinFontNames.length && !hasTimesNewRoman) {
+  if (uniqueLatinFontNames.length && !hasLatinResumeFont) {
     violations.push("pdf_latin_font_mismatch");
   }
-  if (uniqueCjkFontNames.length && !hasSimSun) {
+  if (uniqueCjkFontNames.length && !hasCjkResumeFont) {
     violations.push("pdf_cjk_font_mismatch");
   }
   document.cleanup();
@@ -126,8 +126,8 @@ export async function inspectResumePdf(
     missingFontNames,
     cjkFontNames: uniqueCjkFontNames,
     latinFontNames: uniqueLatinFontNames,
-    hasTimesNewRoman,
-    hasSimSun,
+    hasLatinResumeFont,
+    hasCjkResumeFont,
     violations,
   };
 }

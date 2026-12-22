@@ -92,7 +92,7 @@ export function sampleDraft(now = new Date()): ResumeDraftDetail {
     compileResult: {
       templateId: "resume-standard", profileVersion: structure.layout_profile_version,
       profileHash: structure.layout_profile_hash, qualified: true, fontsReady: true,
-      loadedFontFamilies: ["SimSun", "Times New Roman"], observedAt: updatedAt,
+      loadedFontFamilies: ["Noto Serif SC", "Liberation Serif"], observedAt: updatedAt,
       viewport: { widthPx: 1280, heightPx: 820, devicePixelRatio: 1 },
       pageCount: 1, overflowPx: 0, usedHeightPx: 930, availableHeightPx: 1000,
       bodyLineHeightPx: 15.34, bodyFontSizePx: 14, usageRatio: 0.93,

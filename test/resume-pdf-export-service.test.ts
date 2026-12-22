@@ -76,8 +76,8 @@ function postflightFixture() {
   return {
     valid: true, pageCount: 1, widthPoints: 595.28, heightPoints: 841.89,
     isA4Portrait: true, hasTextLayer: true, extractedText: "resume",
-    embeddedFontNames: ["SimSun", "TimesNewRoman"], missingFontNames: [],
-    cjkFontNames: ["SimSun"], latinFontNames: ["TimesNewRoman"],
-    hasTimesNewRoman: true, hasSimSun: true, violations: [],
+    embeddedFontNames: ["NotoSerifSC-Regular", "LiberationSerif"], missingFontNames: [],
+    cjkFontNames: ["NotoSerifSC-Regular"], latinFontNames: ["LiberationSerif"],
+    hasLatinResumeFont: true, hasCjkResumeFont: true, violations: [],
   };
 }

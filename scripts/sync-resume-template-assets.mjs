@@ -43,25 +43,8 @@ const lockPath = path.join(
 );
 
 const files = [
-  {
-    source: path.join(
-      backendRoot,
-      "contracts",
-      "resume-layout-templates-v1.json",
-    ),
-    target: path.join(runtimeRoot, "resume-layout-templates-v1.json"),
-    origin: "cv-agent-be/contracts/resume-layout-templates-v1.json",
-  },
-  {
-    source: path.join(backendRoot, "app", "infra", "layout", "fonts", "simsun.ttc"),
-    target: path.join(runtimeRoot, "fonts", "simsun.ttc"),
-    origin: "cv-agent-be/app/infra/layout/fonts/simsun.ttc",
-  },
-  {
-    source: path.join(backendRoot, "app", "infra", "layout", "fonts", "times.ttf"),
-    target: path.join(runtimeRoot, "fonts", "times.ttf"),
-    origin: "cv-agent-be/app/infra/layout/fonts/times.ttf",
-  },
+  // The manifest and fonts are not copied: this repository ships its own open
+  // fonts, so the manifest differs from the backend contract in `fonts` only.
   ...[
     ["src/components/ResumeDocument.vue", "ResumeDocument.vue.source"],
     ["src/utils/resume-template-manifest.ts", "resume-template-manifest.ts.source"],
@@ -95,6 +78,13 @@ async function loadJson(candidate) {
   return JSON.parse(await readFile(candidate, "utf8"));
 }
 
+function withoutFonts(manifest) {
+  return {
+    ...manifest,
+    templates: manifest.templates.map(({ fonts: _fonts, ...template }) => template),
+  };
+}
+
 async function validateManifestAndFonts() {
   const appManifestPath = path.join(
     runtimeRoot,
@@ -111,37 +101,20 @@ async function validateManifestAndFonts() {
   assert.ok(standard, "App resume manifest is missing resume-standard");
   assert.ok(sparse, "App resume manifest is missing resume-sparse");
 
-  const [appSimSun, appTimes] = await Promise.all([
-    readFile(path.join(runtimeRoot, "fonts", "simsun.ttc")),
-    readFile(path.join(runtimeRoot, "fonts", "times.ttf")),
+  const [chineseFont, englishFont] = await Promise.all([
+    readFile(path.join(runtimeRoot, "fonts", standard.fonts.chinese.file_id)),
+    readFile(path.join(runtimeRoot, "fonts", standard.fonts.english.file_id)),
   ]);
   assert.equal(
-    digest(appSimSun),
+    digest(chineseFont),
     standard.fonts.chinese.checksum_sha256,
-    "App SimSun font drifted from the template manifest",
+    "Chinese resume font drifted from the template manifest",
   );
   assert.equal(
-    digest(appTimes),
+    digest(englishFont),
     standard.fonts.english.checksum_sha256,
-    "App Times New Roman font drifted from the template manifest",
+    "English resume font drifted from the template manifest",
   );
-
-  const webSimSunPath = path.join(webRoot, "src", "static", "fonts", "simsun.ttc");
-  const webTimesPath = path.join(webRoot, "src", "static", "fonts", "times.ttf");
-  if (await exists(webSimSunPath)) {
-    assert.equal(
-      digest(await readFile(webSimSunPath)),
-      digest(appSimSun),
-      "App SimSun font drifted from the Web renderer font",
-    );
-  }
-  if (await exists(webTimesPath)) {
-    assert.equal(
-      digest(await readFile(webTimesPath)),
-      digest(appTimes),
-      "App Times New Roman font drifted from the Web renderer font",
-    );
-  }
 
   const backendManifestPath = path.join(
     backendRoot,
@@ -155,15 +128,15 @@ async function validateManifestAndFonts() {
   );
   if (await exists(backendManifestPath)) {
     assert.deepEqual(
-      appManifest,
-      await loadJson(backendManifestPath),
+      withoutFonts(appManifest),
+      withoutFonts(await loadJson(backendManifestPath)),
       "App resume manifest drifted from the backend contract",
     );
   }
   if (await exists(webManifestPath)) {
     assert.deepEqual(
-      appManifest,
-      await loadJson(webManifestPath),
+      withoutFonts(appManifest),
+      withoutFonts(await loadJson(webManifestPath)),
       "App resume manifest drifted from the Web renderer contract",
     );
   }

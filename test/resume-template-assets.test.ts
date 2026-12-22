@@ -80,12 +80,12 @@ test("copied font binaries match the manifest checksums", async () => {
     (template) => template.template_id === "resume-standard",
   );
   assert.ok(standard);
-  const [simSun, times] = await Promise.all([
-    readFile(new URL("fonts/simsun.ttc", templateRoot)),
-    readFile(new URL("fonts/times.ttf", templateRoot)),
+  const [chinese, english] = await Promise.all([
+    readFile(new URL("fonts/NotoSerifSC-Regular.ttf", templateRoot)),
+    readFile(new URL("fonts/LiberationSerif-Regular.ttf", templateRoot)),
   ]);
-  assert.equal(sha256(simSun), standard.fonts.chinese.checksum_sha256);
-  assert.equal(sha256(times), standard.fonts.english.checksum_sha256);
+  assert.equal(sha256(chinese), standard.fonts.chinese.checksum_sha256);
+  assert.equal(sha256(english), standard.fonts.english.checksum_sha256);
 });
 
 test("Web renderer snapshot preserves the canonical DOM and CSS contract", async () => {

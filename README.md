@@ -187,4 +187,4 @@ npm run desktop:build
 
 ## 许可证
 
-本项目代码采用 [MIT 许可证](LICENSE)。第三方组件和素材各有自己的许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。其中简历模板目前使用的两个字体文件不能按 MIT 再分发，正在处理替换。
+本项目代码采用 [MIT 许可证](LICENSE)。第三方组件和素材各有自己的许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。简历模板使用的 Noto Serif SC 和 Liberation Serif 采用 SIL OFL 1.1。

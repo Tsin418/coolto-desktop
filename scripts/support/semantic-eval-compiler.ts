@@ -19,7 +19,7 @@ export class SemanticEvalCompiler implements ResumeCompiler {
         "130b516b3eb2f0a5a335ff525eebd3ca43dcce1053ab02a06d384e3a18f09fc0",
       qualified: !underfilled,
       fontsReady: true,
-      loadedFontFamilies: ["SimSun", "Times New Roman"],
+      loadedFontFamilies: ["Noto Serif SC", "Liberation Serif"],
       observedAt: "2026-07-24T00:00:00.000Z",
       viewport: { widthPx: 1280, heightPx: 900, devicePixelRatio: 1 },
       pageCount: 1,

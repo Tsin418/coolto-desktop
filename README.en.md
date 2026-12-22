@@ -187,4 +187,4 @@ First-time contributors are welcome. Fork the repository and open a pull request
 
 ## Licence
 
-The project's code is under the [MIT licence](LICENSE). Third-party components and assets have their own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Two font files currently used by the resume template may not be redistributed under MIT; a replacement is in progress.
+The project's code is under the [MIT licence](LICENSE). Third-party components and assets have their own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The resume template uses Noto Serif SC and Liberation Serif, both under the SIL OFL 1.1.

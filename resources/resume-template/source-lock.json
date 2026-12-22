@@ -3,24 +3,6 @@
   "backend_manifest_schema": "resume-layout-templates-v1",
   "files": [
     {
-      "origin": "cv-agent-be/contracts/resume-layout-templates-v1.json",
-      "target": "src/desktop/renderer/src/resume/template/resume-layout-templates-v1.json",
-      "sha256": "72a6812848b24d0bfafad109f0af4028dae6b8bfc958efcbd11eba992e01384d",
-      "size": 5562
-    },
-    {
-      "origin": "cv-agent-be/app/infra/layout/fonts/simsun.ttc",
-      "target": "src/desktop/renderer/src/resume/template/fonts/simsun.ttc",
-      "sha256": "120a51d2b14eb588700a21e15fc301f0ea55d7c1a4e1f3ae61db83b7c8d42cd6",
-      "size": 18070492
-    },
-    {
-      "origin": "cv-agent-be/app/infra/layout/fonts/times.ttf",
-      "target": "src/desktop/renderer/src/resume/template/fonts/times.ttf",
-      "sha256": "2cff2a03d8034801979dd6d16f09b9a825c3d710fcf068f2ebfbf0e1425c87cf",
-      "size": 1195688
-    },
-    {
       "origin": "cv-agent-app/src/components/ResumeDocument.vue",
       "target": "resources/resume-template/web-reference/ResumeDocument.vue.source",
       "sha256": "1c45232220598510bdc19c23b481da159c500fd808ca0826a829fcd4fee3999c",

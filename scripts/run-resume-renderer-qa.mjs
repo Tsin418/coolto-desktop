@@ -85,10 +85,10 @@ const byId = new Map(results.slice(2).map((result) => [result.fixtureId, result]
 const scaled = byId.get("body-scale-probe");
 assert.ok(scaled.bodyFontSizePx > firstQualified.bodyFontSizePx);
 assert.ok(scaled.bullets[0].ceuPx > firstQualified.bullets[0].ceuPx);
-assert.deepEqual(byId.get("en-qualified").loadedFontFamilies, ["Times New Roman"]);
+assert.deepEqual(byId.get("en-qualified").loadedFontFamilies, ["Liberation Serif"]);
 assert.deepEqual(byId.get("mixed-qualified").loadedFontFamilies, [
-  "SimSun",
-  "Times New Roman",
+  "Noto Serif SC",
+  "Liberation Serif",
 ]);
 assert.equal(byId.get("markdown-qualified").qualified, true);
 assert.equal(byId.get("long-contact-qualified").qualified, true);
@@ -137,8 +137,8 @@ assert.equal(report.postflight.valid, true);
 assert.equal(report.postflight.pageCount, 1);
 assert.equal(report.postflight.isA4Portrait, true);
 assert.equal(report.postflight.hasTextLayer, true);
-assert.equal(report.postflight.hasSimSun, true);
-assert.equal(report.postflight.hasTimesNewRoman, true);
+assert.equal(report.postflight.hasCjkResumeFont, true);
+assert.equal(report.postflight.hasLatinResumeFont, true);
 assert.doesNotMatch(report.postflight.extractedText, /\*\*|__/);
 assert.match(report.postflight.extractedText, /GPA\s*3\.8\s*\/\s*4\.0/u);
 assert.match(report.postflight.extractedText, /专业前\s*10\s*%/u);

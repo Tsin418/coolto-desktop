@@ -47,7 +47,7 @@ test("global page gates cannot drift below the product requirements", () => {
   assert.equal(RESUME_LAYOUT_TOLERANCE_PX, 1);
 });
 
-test("PDF font classification treats digits as Times New Roman content", () => {
+test("PDF font classification treats digits as Latin content", () => {
   assert.equal(containsLatinOrDigit("2026"), true);
   assert.equal(containsLatinOrDigit("English"), true);
   assert.equal(containsLatinOrDigit("中文"), false);
