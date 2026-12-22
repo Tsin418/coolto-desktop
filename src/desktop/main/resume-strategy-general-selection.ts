@@ -20,7 +20,7 @@ export async function activateBestAvailableGeneralResume(input: {
   conversations: ConversationStore;
   context: ConversationAgentContext;
   events: AgentRuntimeEvents;
-}): Promise<GeneralResumeSelection> {
+}): Promise<GeneralResumeSelection | undefined> {
   const draft = (await input.drafts.listReusableDrafts())
     .filter((candidate) =>
       resumeGenerationStrategy(candidate.workspace.sourceSnapshot) === "general"
@@ -29,9 +29,7 @@ export async function activateBestAvailableGeneralResume(input: {
       Number(isReusableLocalDraft(right)) - Number(isReusableLocalDraft(left)) ||
       right.updatedAt.localeCompare(left.updatedAt)
     )[0];
-  if (!draft) {
-    throw new Error("当前没有可使用的通用简历");
-  }
+  if (!draft) return undefined;
   const targetJdId = input.context.workspaceStore.latest()
     ?.sourceSnapshot.jd?.id ?? null;
   input.context.workspaceStore.restore(draft.workspace);

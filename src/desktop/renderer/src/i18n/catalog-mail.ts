@@ -16,6 +16,8 @@ export const mailMessages: Record<string, string> = {
   "定期检查收件箱": "Check inbox regularly",
   "已连接的邮箱会按间隔检查新邮件。只在 Coolto 打开时进行。":
     "Connected mailboxes are checked for new emails at an interval, only while Coolto is open.",
+  "一次只能放入一封邮件，这次只放入了“{name}”。其余的请再添加一次。":
+    "One email is added at a time, and this time it was “{name}”. Add the others again.",
   "未连接": "Not connected",
   "需要先填写客户端 ID": "Needs a client ID first",
   "请在浏览器中登录邮箱": "Sign in to your mailbox in the browser",

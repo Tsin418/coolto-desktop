@@ -9,7 +9,7 @@
 .loop-form > label, .loop-form fieldset label:not(.loop-check-row) { display: grid; gap: 6px; color: var(--text-soft); font-size: .8125rem; }
 .loop-form select, .loop-form textarea { width: 100%; min-height: 42px; border: 1px solid var(--border); border-radius: 10px;
   padding: 0 11px; background: var(--bg); color: var(--text); outline: none; }
-.loop-form select:focus-visible, .loop-form textarea:focus-visible { border-color: var(--border-strong);
+.loop-form select:focus-visible, .loop-form textarea:focus-visible { border-color: var(--muted);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--border) 58%, transparent); }
 .loop-form input::placeholder { color: var(--text-soft); opacity: 1; }
 .loop-dialog button:focus-visible, .loop-dialog input:focus-visible, .loop-dialog select:focus-visible {

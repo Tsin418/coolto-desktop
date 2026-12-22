@@ -56,7 +56,9 @@ function launch(responses: Parameters<typeof fauxAgent>[0], options: { failing?:
   const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
   registerConversationAgentIpc(
     { handle: (channel: string, handler: never) => handlers.set(channel, handler) } as never,
-    {} as never, async () => ({ conversations: store, agent: runtime }) as never, {} as never,
+    {} as never, async () => ({
+      conversations: store, agent: runtime, agentHarness: { tasks: { list: async () => [] } },
+    }) as never, {} as never,
   );
   const open = (id: string) => handlers.get("conversations:get")!({}, id) as Promise<ConversationDetail>;
   const cards = (id: string) =>

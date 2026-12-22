@@ -1,6 +1,7 @@
 import { createApp, watch } from "vue";
 
 import App from "./App.vue";
+import { ignoreHeldEnter } from "./app/held-enter";
 import { keepPageFocus } from "./app/page-focus";
 import { getBaseDesktopApi } from "./lib/desktop-api";
 import {
@@ -61,3 +62,4 @@ app.config.globalProperties.$locale = localeCode;
 app.config.globalProperties.$tf = translateFormat;
 app.mount("#app");
 keepPageFocus();
+ignoreHeldEnter(document);

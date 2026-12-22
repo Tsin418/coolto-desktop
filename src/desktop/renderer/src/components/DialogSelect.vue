@@ -33,6 +33,8 @@ const root = ref<HTMLElement>();
 const trigger = ref<HTMLButtonElement>();
 const open = ref(false);
 const focusedIndex = ref(-1);
+/** The arrow keys are in use, so the choice they are on needs a mark of its own. */
+const byKey = ref(false);
 const listId = useId();
 
 const selected = computed(() => props.options.find((option) => option.value === props.modelValue));
@@ -83,6 +85,7 @@ function pick(value: string): void {
 }
 
 function moveFocus(delta: number): void {
+  byKey.value = true;
   const total = props.options.length;
   if (!total) return;
   let index = focusedIndex.value < 0 ? 0 : focusedIndex.value;
@@ -101,22 +104,23 @@ function scrollFocusedIntoView(): void {
 
 function onTriggerKeydown(event: KeyboardEvent): void {
   if (props.disabled) return;
-  if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    if (!open.value) void toggle();
-    else if (event.key === "ArrowDown") moveFocus(1);
-    else if (event.key === "ArrowUp") moveFocus(-1);
-    else if (focusedIndex.value >= 0) pick(props.options[focusedIndex.value]!.value);
+  // The focus stays on the trigger while the list is open.
+  if (open.value) {
+    onListKeydown(event);
     return;
   }
-  if (event.key === "Escape" && open.value) {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
     event.preventDefault();
-    event.stopPropagation();
-    close();
+    byKey.value = true;
+    void toggle();
   }
 }
 
 function onListKeydown(event: KeyboardEvent): void {
+  if (event.key === "Tab") {
+    close(false);
+    return;
+  }
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
@@ -135,12 +139,14 @@ function onListKeydown(event: KeyboardEvent): void {
   }
   if (event.key === "Home") {
     event.preventDefault();
+    byKey.value = true;
     focusedIndex.value = props.options.findIndex((option) => !option.disabled);
     scrollFocusedIntoView();
     return;
   }
   if (event.key === "End") {
     event.preventDefault();
+    byKey.value = true;
     for (let index = props.options.length - 1; index >= 0; index -= 1) {
       if (!props.options[index]?.disabled) {
         focusedIndex.value = index;
@@ -162,12 +168,14 @@ function onListKeydown(event: KeyboardEvent): void {
     <button
       ref="trigger"
       type="button"
+      role="combobox"
       class="dialog-select-trigger"
       :class="{ invalid }"
       :disabled="disabled"
       :aria-expanded="open"
       aria-haspopup="listbox"
       :aria-controls="listId"
+      :aria-activedescendant="open && focusedIndex >= 0 ? `${listId}-${focusedIndex}` : undefined"
       :aria-invalid="invalid || undefined"
       :aria-describedby="describedBy || undefined"
       :aria-label="ariaLabel"
@@ -183,6 +191,7 @@ function onListKeydown(event: KeyboardEvent): void {
         v-if="open"
         :id="listId"
         class="dialog-select-menu popover"
+        :class="{ 'by-key': byKey }"
         role="listbox"
         :style="menuStyle"
         :aria-label="ariaLabel"
@@ -191,6 +200,7 @@ function onListKeydown(event: KeyboardEvent): void {
       >
         <li
           v-for="(option, index) in options"
+          :id="`${listId}-${index}`"
           :key="`${option.value}-${index}`"
           role="option"
           :data-index="index"
@@ -203,7 +213,7 @@ function onListKeydown(event: KeyboardEvent): void {
             :class="{ selected: option.value === modelValue, focused: index === focusedIndex }"
             :disabled="option.disabled"
             @click="pick(option.value)"
-            @mouseenter="focusedIndex = index"
+            @mouseenter="focusedIndex = index; byKey = false"
           >
             <Check class="dialog-select-check" :size="14" :stroke-width="2.2" aria-hidden="true" />
             <span>{{ option.label }}</span>

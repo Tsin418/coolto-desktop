@@ -22,6 +22,7 @@ import {
   syncLabel,
 } from "../tracker/application-labels";
 import { useApplicationEditForm } from "../tracker/use-application-edit-form";
+import { useCoveringPanel } from "../tracker/use-covering-panel";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import ApplicationAssetLinks from "./ApplicationAssetLinks.vue";
 import ApplicationEditorFields from "./ApplicationEditorFields.vue";
@@ -68,6 +69,7 @@ const emit = defineEmits<{
 }>();
 
 const { editing, form, startEditing } = useApplicationEditForm(() => props.application);
+const panel = useCoveringPanel(() => props.application.id, () => { if (!editing.value) emit("close"); });
 const activeTab = ref<"overview" | "schedule" | "records">("overview");
 const DETAIL_TABS = [
   { id: "overview", label: "概览" },
@@ -93,7 +95,7 @@ function save(): void {
 </script>
 
 <template>
-  <aside class="tracker-detail-panel">
+  <aside ref="panel" class="tracker-detail-panel" tabindex="-1" :aria-label="$t('投递详情')">
     <header class="tracker-detail-header">
       <div>
         <span>{{ $t('投递详情') }}</span>
@@ -153,7 +155,7 @@ function save(): void {
         <div v-if="submissionReceipt">
           <dt>{{ $t('投递证据') }}</dt>
           <dd>
-            {{ $t(submissionReceipt.status === 'confirmed' ? '已确认提交' : '提交结果待核验') }} ·
+            {{ $t(submissionReceipt.status === 'confirmed' ? '已确认提交' : '由你确认已提交') }} ·
             {{ new Date(submissionReceipt.createdAt).toLocaleString($locale()) }} ·
             {{ submissionReceipt.resumeContentHash.slice(0, 12) }}…
           </dd>

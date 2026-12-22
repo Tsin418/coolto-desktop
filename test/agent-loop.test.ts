@@ -1069,6 +1069,31 @@ test("resume agent keeps recovering runaway narration without persisting it", as
   assert.match(JSON.stringify(agent.getMessages()), /简历已从最近一次有效草稿继续完成/u);
 });
 
+// A user who asked for a long text watched 8,000 characters appear and then all of them vanish.
+test("outside a resume, a long answer is kept up to the limit and marked as cut off", async () => {
+  // Timed, so that the stop arrives while the answer is still being written.
+  const faux = fauxProvider({ tokensPerSecond: 1_000_000 });
+  const answer = Array.from({ length: 12_000 }, (_, index) => String.fromCodePoint(0x4e00 + index)).join("");
+  faux.setResponses([fauxAssistantMessage(answer), fauxAssistantMessage("接着写完了")]);
+  const events: CooltoAgentEvent[] = [];
+  const agent = createCooltoAgent({ tools: [], outputRepetitionRecovery: () => undefined },
+    { model: faux.getModel(), streamFn: faux.provider.streamSimple.bind(faux.provider) });
+  agent.subscribe((event) => { events.push(event); });
+
+  await agent.prompt("请写一份很长的面试问答");
+
+  assert.equal(faux.state.callCount, 1);
+  assert.equal(agent.runStopError, undefined);
+  assert.equal(events.at(-1)?.type, "run.completed");
+  assert.equal(events.some((event) => event.type === "run.failed"), false);
+  const kept = agent.getMessages().at(-1)!;
+  assert.equal(kept.role === "assistant" && kept.stopReason, "length");
+  assert.match(JSON.stringify(kept), new RegExp(answer.slice(0, 7_900), "u"));
+
+  await agent.prompt("继续");
+  assert.match(JSON.stringify(agent.getMessages().at(-1)), /接着写完了/u);
+});
+
 test("agent transparently retries one transient model stream failure", async () => {
   const faux = fauxProvider({ tokensPerSecond: 0 });
   faux.setResponses([

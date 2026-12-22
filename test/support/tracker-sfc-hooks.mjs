@@ -37,6 +37,11 @@ function compile(path) {
     code = code.replace(/\bTransition as _Transition\s*,?/u, "");
     code += "\nconst _Transition = (_props, { slots }) => slots.default ? slots.default() : null;\n";
   }
+  // A teleported list stays where it is written: there is no page body to move it to.
+  if (/\bTeleport as _Teleport\b/u.test(code)) {
+    code = code.replace(/\bTeleport as _Teleport\s*,?/u, "");
+    code += "\nconst _Teleport = (_props, { slots }) => slots.default ? slots.default() : null;\n";
+  }
   return code;
 }
 

@@ -4,20 +4,18 @@ import { ref } from "vue";
 
 import type { LocalClearResultView } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { useClearConfirmation } from "../composables/use-clear-confirmation";
 
 const props = defineProps<{ clear: () => Promise<LocalClearResultView["status"]> }>();
-const confirming = ref(false);
+const { confirming, cancel, confirmed } = useClearConfirmation();
 const clearing = ref(false);
 const result = ref<LocalClearResultView["status"]>();
 const error = ref<string>();
 
-async function clearBrowser(): Promise<void> {
+async function clearBrowser(press: MouseEvent): Promise<void> {
   result.value = undefined;
   error.value = undefined;
-  if (!confirming.value) {
-    confirming.value = true;
-    return;
-  }
+  if (!confirmed(press)) return;
   clearing.value = true;
   try {
     result.value = await props.clear();
@@ -39,7 +37,7 @@ async function clearBrowser(): Promise<void> {
       {{ $t('确认清除浏览器数据？内置浏览器会关闭，网页里还没提交的内容会丢失，招聘网站需要重新登录。') }}
     </p>
     <div class="settings-section-actions">
-      <button v-if="confirming" class="secondary-button" type="button" :disabled="clearing" @click="confirming = false">{{ $t('取消') }}</button>
+      <button v-if="confirming" ref="cancel" class="secondary-button" type="button" :disabled="clearing" @click="confirming = false">{{ $t('取消') }}</button>
       <button class="secondary-button" type="button" :disabled="clearing" @click="clearBrowser">
         <Globe :size="14" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ clearing ? $t('正在清除…') : confirming ? $t('再次确认清除') : $t('清除浏览器数据') }}</span>

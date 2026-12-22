@@ -13,7 +13,7 @@ import { ADD_FACTS_HINT, USE_ANYWAY_HINT, resumeGapDescription } from "./resume-
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
 import { workspaceContentChanged } from "./resume-drafts/draft-content.js";
 import { awaitingMaterialApproval } from "./resume-material-boundary.js";
-import { handedOverFileUnused } from "./handed-over-file.js";
+import { handedOverFileUnused, handsOverFile } from "./handed-over-file.js";
 
 const RESUME_RESULT_TOOLS = new Set([
   "create_resume_workspace",
@@ -86,7 +86,7 @@ export function appendResumeRunFeedback(input: {
   const noMaterialIntent = hasNoMoreResumeMaterialIntent(input.userText);
   const fileIntent = !noMaterialIntent &&
     /文件|附件|材料|作品|报告|模型|PPT/iu.test(input.userText) &&
-    (results.length > 0 || handedOverFileUnused(turn, input.userText));
+    (results.length ? handsOverFile(turn, input.userText) : handedOverFileUnused(turn, input.userText));
   if (!results.length && !fileIntent && !noMaterialIntent) return input.messages;
   const feedback = buildFeedback({
     state: input.state,
@@ -94,6 +94,7 @@ export function appendResumeRunFeedback(input: {
     noMaterialIntent,
     unchanged: input.state.unchanged === true ||
       (results.length > 0 && results.every(wroteNothing)),
+    rewritten: results.some((result) => result.toolName === "apply_resume_content" && !wroteNothing(result)),
     materialApplied: results.some(materialWasApplied),
     materialFailed: results.some((result) =>
       result.toolName === "add_resume_material" && result.isError
@@ -120,10 +121,12 @@ function buildFeedback(input: {
   noMaterialIntent: boolean;
   /** Every write of this run failed or was refused. */
   unchanged: boolean;
+  /** The text of the resume was written in this run. */
+  rewritten: boolean;
   materialApplied: boolean;
   materialFailed: boolean;
 }): string {
-  if (input.fileIntent && !input.materialApplied) {
+  if (input.fileIntent && !input.materialApplied && (input.materialFailed || input.unchanged || !input.rewritten)) {
     return input.materialFailed
       ? "这次没有成功把你提供的文件内容写入简历，当前草稿未修改。\n" +
           "缺口：请确认文件已成功附加，并说明文件对应的经历和需要修改的部分。"

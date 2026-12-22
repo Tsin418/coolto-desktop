@@ -146,7 +146,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
             <FileText :size="15" aria-hidden="true" />
             <span>
               <strong>{{ resumeHostLabel(resume.entry.displayTitle) }}</strong>
-              <small>{{ resume.entry.cloud?.targetRole ?? resume.entry.local?.targetRole ?? $t('未填写目标岗位') }}{{ belowStandardReasons(resume.entry.cloud) ? ` · ${$t('未达标')}` : '' }}</small>
+              <small>{{ resume.entry.cloud?.targetRole ?? resume.entry.local?.targetRole ?? jd.title }}{{ belowStandardReasons(resume.entry.cloud) ? ` · ${$t('未达标')}` : '' }}</small>
             </span>
             <span class="repository-reference-badges">
               <span class="repository-relation-badge">{{ $t('针对本岗位') }}</span>

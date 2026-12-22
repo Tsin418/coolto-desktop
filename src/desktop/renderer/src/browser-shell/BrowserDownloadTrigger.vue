@@ -36,7 +36,7 @@ defineExpose({ focus: () => trigger.value?.focus() });
   background: transparent; color: var(--text-soft); cursor: pointer; }
 .download-trigger:hover, .download-trigger:focus-visible, .download-trigger.active {
   background: var(--surface-hover); }
-.download-trigger:focus-visible { outline: 2px solid var(--selection-bg); outline-offset: 1px; }
+.download-trigger:focus-visible { outline: 2px solid var(--browser-accent); outline-offset: 1px; }
 .download-count { position: absolute; right: -2px; bottom: -1px; min-width: 15px;
   height: 15px; padding: 0 3px; border-radius: 8px; background: var(--text);
   color: var(--bg); font: 600 9px/15px var(--font-ui); }

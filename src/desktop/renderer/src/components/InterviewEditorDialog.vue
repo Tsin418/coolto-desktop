@@ -42,8 +42,8 @@ function review(): void {
 
 <template>
   <div class="dialog-backdrop" @mousedown.self="$emit('close')">
-    <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" @submit.prevent="review">
-      <h2>{{ interview ? $t('修改面试') : $t('安排面试') }}</h2>
+    <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" aria-labelledby="tracker-child-title" @submit.prevent="review">
+      <h2 id="tracker-child-title">{{ interview ? $t('修改面试') : $t('安排面试') }}</h2>
       <p v-if="subject" class="tracker-dialog-subject">{{ subject }}</p>
       <div class="tracker-child-grid">
         <label><span>{{ $t('轮次') }}</span><input v-model.number="form.roundNumber" type="number" min="1" required /></label>

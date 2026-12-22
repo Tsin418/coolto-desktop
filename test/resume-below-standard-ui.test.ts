@@ -301,3 +301,16 @@ test("the save and export buttons keep the focus while they work", async () => {
     assert.equal(Boolean(button?.disabled), false, name);
   }
 });
+
+test("a resume made for a job does not say on that job's page that it has no target", async () => {
+  const resume = repositoryResume(entry("passed"));
+  const { root, unmount } = mountSfc(await loadComponent("JobRepositoryJdDetail"), {
+    jd: { id: "jd-1", title: "后端开发工程师", company: "星河科技", targetRole: null, requirements: [], applications: [],
+      targetedResumeEntryIds: [resume.entry.entryId], otherUsedResumes: [], applicationSummary: { total: 0, latest: null }, sourceKind: "pasted", syncStatus: "synced" },
+    resumes: [resume],
+  });
+  const row = root.text;
+  assert.doesNotMatch(row, /未填写目标岗位/u);
+  assert.match(row, /针对本岗位/u);
+  unmount();
+});

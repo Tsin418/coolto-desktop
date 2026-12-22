@@ -116,3 +116,26 @@ test("a field without the browser's outline shows the focus in another way", () 
     !focus.some((shown) => name === shown || name.startsWith(`${shown} `)));
   assert.deepEqual(silent, []);
 });
+
+test("a focus ring can be seen, in both themes", () => {
+  // Selects and buttons have no cursor to show where the keyboard is. The composer has one.
+  const rules = sources.filter(({ at }) => /\.(?:css|vue)$/u.test(at)).flatMap(({ at, text }) =>
+    [...text.replace(/\/\*[\s\S]*?\*\//gu, "").matchAll(/([^{};]+)\{([^{}]*)\}/gu)]
+      .map(([, names, body]) => ({ at, names: names!.trim().replace(/\s+/gu, " "), body: body! })))
+    .filter(({ names }) => /:focus/u.test(names) && names !== ".composer:focus-within");
+  const weak = rules.flatMap(({ at, names, body }) => {
+    const ring = [...body.matchAll(/(?:outline|border-color|box-shadow):([^;]+)/gu)].map((match) => match[1]!).join(" ");
+    const mixed = [...ring.matchAll(/color-mix\(in srgb,\s*var\(--([\w-]+)\)\s*(\d+)%,\s*transparent\)/gu)];
+    const plain = [...ring.replace(/color-mix\([^)]*\)[^)]*\)/gu, "").matchAll(/var\(--([\w-]+)\)/gu)]
+      .map((match) => match[1]!).filter((name) => !name.startsWith("shadow-"));
+    if (!mixed.length && !plain.length) return [];
+    return themes.flatMap((theme) => {
+      const ground = color(theme.name, "bg");
+      const best = Math.max(...plain.map((name) => contrast(color(theme.name, name), ground)),
+        ...mixed.map(([, name, share]) =>
+          contrast(mix(color(theme.name, name!), ground, Number(share) / 100), ground)));
+      return best >= 3 ? [] : [`${theme.name} ${at} ${names}: ${best.toFixed(2)}`];
+    });
+  });
+  assert.deepEqual(weak, []);
+});

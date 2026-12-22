@@ -230,6 +230,7 @@ test("the host activates an existing ready general draft without writing it", as
     } as unknown as AgentRuntimeEvents,
   });
 
+  assert.ok(selected);
   assert.equal(selected.artifactId, "general-1");
   assert.equal(selected.generationReady, true);
   assert.equal(selected.targetJdId, targeted.sourceSnapshot.jd?.id);
@@ -285,9 +286,39 @@ test("the host still switches to an unfinished general draft without generating"
     } as unknown as AgentRuntimeEvents,
   });
 
+  assert.ok(selected);
   assert.equal(selected.artifactId, "general-unfinished");
   assert.equal(selected.generationReady, false);
   assert.deepEqual(shown, ["general-unfinished"]);
+});
+
+// The card offers the general resume without knowing whether there is one.
+test("choosing the general resume without having one says how to get it", async () => {
+  const harness = continuationHarness();
+  harness.agent.replaceMessages([{
+    role: "assistant", content: [{ type: "text", text: STRATEGY_FALLBACK_MESSAGE }], timestamp: 1, usage: { cost: {} },
+  } as unknown as AgentMessage]);
+  await continueAfterResumeStrategyChoice({
+    choice: "use_general_resume",
+    cancelled: false,
+    agent: harness.agent,
+    events: harness.events,
+    conversationId: "conversation-1",
+    useGeneralResume: () => activateBestAvailableGeneralResume({
+      conversationId: "conversation-1",
+      drafts: { listReusableDrafts: async () => [] } as unknown as ResumeDraftService,
+      conversations: {} as ConversationStore,
+      context: {} as ConversationAgentContext,
+      events: harness.events,
+    }),
+  });
+  assert.equal(harness.notices.length, 1);
+  assert.match(harness.notices[0]!, /还没有通用简历.*生成一份通用简历/u);
+  assert.equal(harness.messages.length, 2, "the answer stays in the chat");
+  setLocale("en-US");
+  try {
+    assert.doesNotMatch(translate(harness.notices[0]!), /\p{Script=Han}/u);
+  } finally { setLocale("zh-CN"); }
 });
 
 test("stopping the application ends the strategy session without another model turn", async () => {

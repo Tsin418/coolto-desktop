@@ -31,7 +31,7 @@ const JD = { title: "后端开发工程师", company: "星河科技",
   requirements: [{ text: "熟悉 Go", category: "skill", importance: "high", keywords: [] }] };
 
 /** One app process on the same files: store, runtime, IPC and an agent that can prepare a job. */
-function launch(responses: Parameters<typeof fauxAgent>[0]) {
+function launch(responses: Parameters<typeof fauxAgent>[0], tasks: object[] | Error = []) {
   const store = newConversationStore();
   const executors = new ActionExecutorRegistry();
   const jdProposalStore = new JdProposalStore();
@@ -67,7 +67,9 @@ function launch(responses: Parameters<typeof fauxAgent>[0]) {
   const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
   registerConversationAgentIpc(
     { handle: (channel: string, handler: never) => handlers.set(channel, handler) } as never,
-    {} as never, async () => ({ conversations: store, agent: runtime }) as never, {} as never,
+    {} as never, async () => ({
+      conversations: store, agent: runtime, agentHarness: { tasks: { list: async () => { if (tasks instanceof Error) throw tasks; return tasks; } } },
+    }) as never, {} as never,
   );
   const open = (id: string) => handlers.get("conversations:get")!({}, id) as Promise<ConversationDetail>;
   return { store, runtime, agent, open };
@@ -104,6 +106,17 @@ test("a card that waited for the user is announced as expired after a relaunch, 
   const { lastRun } = await launch([]).open(id);
   assert.deepEqual([lastRun?.status, lastRun?.message, lastRun?.canContinue],
     ["failed", UNFINISHED_RUN_TEXTS.approvalLost, true]);
+});
+
+test("the card of a task comes back by itself: the chat does not offer to prepare it", async () => {
+  const first = launch([reply(fauxToolCall("prepare_other", {}), { stopReason: "toolUse" }), reply("等待确认。")]);
+  const { id } = await first.store.create();
+  await first.runtime.prompt({ conversationId: id, text: "检查邮件" });
+  const task = (reason: string) => ({ conversationId: id, status: "waiting", waiting: { reason } });
+  assert.equal((await launch([], [task("timer")]).open(id)).lastRun?.status, "completed");
+  // Without a valid grant the task stays where it was: then the chat still says it.
+  assert.equal((await launch([], [task("approval")]).open(id)).lastRun?.message, UNFINISHED_RUN_TEXTS.approvalLost);
+  assert.equal((await launch([], new Error("tasks unreadable")).open(id)).messages.length, 2, "the chat opens all the same");
 });
 
 test("a declined card is over: nothing is announced", async () => {

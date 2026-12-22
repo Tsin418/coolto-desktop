@@ -158,7 +158,6 @@ export const domainMessages: Record<string, string> = {
   "引用缺失": "Missing reference",
   "主要目标": "Primary target",
   "主要目标 · 实际投递": "Primary target · Actually submitted",
-  "未填写目标岗位": "No target role",
   "工作": "Work",
   "项目": "Project",
   "教育": "Education",

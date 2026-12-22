@@ -123,7 +123,7 @@ function formatBytes(bytes: number): string {
   width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent;
   color: var(--text-soft); cursor: pointer; }
 .icon-button:hover, .icon-button:focus-visible { background: var(--surface-hover); }
-.icon-button:focus-visible { outline: 2px solid var(--selection-bg); outline-offset: 1px; }
+.icon-button:focus-visible { outline: 2px solid var(--browser-accent); outline-offset: 1px; }
 .download-list { max-height: calc(100vh - 62px); margin: 0; padding: 4px; overflow: auto;
   list-style: none; }
 .download-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto;

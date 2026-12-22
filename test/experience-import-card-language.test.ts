@@ -42,3 +42,11 @@ test("its two buttons move to a second line when the card is narrow", () => {
   assert.match(actions, /flex-wrap:\s*wrap/u);
   assert.match(rule(".experience-import-result-card .approval-button"), /max-width:\s*100%/u);
 });
+
+test("the three buttons of an approval card move to a second line when the chat is narrow", () => {
+  // "Accept and run", "Reject", "Custom response": in fixed columns the last one ran out of the card.
+  const css = readFileSync("src/desktop/renderer/src/styles/base-approvals.css", "utf8");
+  const actions = css.split("\n.approval-actions {")[1]?.split("}")[0] ?? assert.fail("no rule");
+  assert.match(actions, /display:\s*flex/u);
+  assert.match(actions, /flex-wrap:\s*wrap/u);
+});

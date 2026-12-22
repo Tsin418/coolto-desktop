@@ -30,7 +30,7 @@
 
 .tracker-card-open:focus-visible {
   border-radius: 7px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 55%, transparent);
 }
 
 .tracker-card-heading {

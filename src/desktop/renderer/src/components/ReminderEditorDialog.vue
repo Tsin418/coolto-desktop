@@ -42,8 +42,8 @@ function review(): void {
 
 <template>
   <div class="dialog-backdrop" @mousedown.self="$emit('close')">
-    <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" @submit.prevent="review">
-      <h2>{{ reminder ? $t('修改提醒') : $t('添加单次提醒') }}</h2>
+    <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" aria-labelledby="tracker-child-title" @submit.prevent="review">
+      <h2 id="tracker-child-title">{{ reminder ? $t('修改提醒') : $t('添加单次提醒') }}</h2>
       <p v-if="subject" class="tracker-dialog-subject">{{ subject }}</p>
       <div class="tracker-child-grid">
         <label class="wide"><span>{{ $t('提醒内容') }}</span><input v-model="form.title" maxlength="240" required /></label>

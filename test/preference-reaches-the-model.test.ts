@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   contextFor, conversationRuntime, fauxAgent, newConversationStore, removeConversationRunFiles, reply,
 } from "./support/conversation-run-harness.js";
+import { wrapInternalPrompt } from "../src/agent/internal-prompt.js";
+import { userMessageTexts } from "../src/desktop/main/mail-connections/user-message-texts.js";
 import { resolveResumeProfilePreferenceContext } from "../src/desktop/main/profile-preference-context.js";
 import { createPreferenceSnapshot } from "../src/desktop/main/preference/preference-sync-mapping.js";
 import type { PreferenceMutationInputV1, PreferenceV1 } from "../src/preference/types.js";
@@ -17,7 +19,7 @@ const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}
 const preference = (id: string, input: Omit<PreferenceMutationInputV1, "priority">, minute = 0): PreferenceV1 =>
   createPreferenceSnapshot(OWNER, id, { ...input, priority: 50 } as PreferenceMutationInputV1, at(minute));
 
-async function chat(
+async function conversation(
   saved: PreferenceV1[],
   resumeDefaults?: { language: string | null; style: string | null },
 ) {
@@ -35,15 +37,22 @@ async function chat(
   });
   const runtime = conversationRuntime(() => context, store);
   const { id } = await store.create();
+  const answer = () => faux.setResponses([async (input: { messages: Array<{ role: string; content: unknown }> }) => {
+    seen = JSON.stringify(input.messages.findLast(({ role }) => role === "user")!.content);
+    return reply("好的。")();
+  }] as never);
+  answer();
+  return { runtime, id, answer, used, seen: () => seen };
+}
+
+async function chat(...options: Parameters<typeof conversation>) {
+  const { runtime, id, answer, used, seen } = await conversation(...options);
   const ask = async (text: string) => {
-    faux.setResponses([async (input: { messages: Array<{ role: string; content: unknown }> }) => {
-      seen = JSON.stringify(input.messages.findLast(({ role }) => role === "user")!.content);
-      return reply("好的。")();
-    }] as never);
+    answer();
     const detail = await runtime.prompt({ conversationId: id, text });
     assert.equal(detail.messages.findLast(({ role }) => role === "user")!.content, text,
       "the user sees only what was typed");
-    return seen;
+    return seen();
   };
   return { ask, used };
 }
@@ -107,4 +116,21 @@ test("the profile defaults are read together with the preferences", async () => 
     }),
   }, { listPreferences: async () => [] } as never);
   assert.deepEqual(context.resumeDefaults, { language: "en-US", style: "direct" });
+});
+
+// The first message of an Agent task is the app's own. With a preference saved it no longer ended
+// with its closing tag, so the chat showed the whole instruction as if the user had typed it.
+test("a prompt of the app stays hidden when the preferences follow it", async () => {
+  const saved = [preference("p1", { key: "resume.tone", value: "restrained", scope: { kind: "global" } })];
+  const { runtime, id, seen } = await conversation(saved);
+  const detail = await runtime.prompt({ conversationId: id, text: wrapInternalPrompt("taskId=secret-id") });
+  assert.match(seen(), /secret-id[\s\S]*resume\.tone: restrained/u, "the model gets both");
+  assert.deepEqual(detail.messages.map(({ role }) => role), ["assistant"]);
+  assert.doesNotMatch(JSON.stringify(detail), /secret-id/u);
+});
+
+test("a prompt of the app with preferences behind it is not taken for something the user wrote", () => {
+  const user = (content: string) => ({ role: "user" as const, content, timestamp: 1 });
+  const block = "\n\n<confirmed_preferences>\n- resume.tone: restrained\n</confirmed_preferences>";
+  assert.deepEqual(userMessageTexts([user(wrapInternalPrompt("内部指令") + block), user("你好" + block)]), ["你好" + block]);
 });

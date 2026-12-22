@@ -1,4 +1,4 @@
-import { ref, type Ref } from "vue";
+import { nextTick, ref, type Ref } from "vue";
 
 import type { ResumeChatReference, ResumeDraftDetail } from "@desktop/types";
 import { publishResumeReference } from "./resume-reference-channel";
@@ -10,11 +10,16 @@ interface LockedPopover {
   reference: ResumeChatReference;
 }
 
+/** Its height, a little rounded up, to know whether it fits below the field. */
+const HEIGHT = 150;
+
 export function useResumeLockPopover(
   viewport: Ref<HTMLElement | undefined>,
   draft: () => ResumeDraftDetail,
 ) {
   const locked = ref<LockedPopover>();
+  const popover = ref<HTMLElement>();
+  let field: HTMLElement | undefined;
 
   function makeLocked(element: HTMLElement): void {
     if (element.classList.contains("resume-editable-text")) return;
@@ -38,12 +43,16 @@ export function useResumeLockPopover(
     const rect = element.getBoundingClientRect();
     const itemId = element.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
     const sectionId = element.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId;
+    field = element;
+    const below = rect.bottom - containerRect.top + 8;
+    const above = rect.top - containerRect.top - HEIGHT - 8;
     locked.value = {
       left: Math.max(
         12,
         Math.min(container.clientWidth - 264, rect.left - containerRect.left),
       ),
-      top: Math.max(12, rect.bottom - containerRect.top + 8),
+      top: container.scrollTop
+        + (below + HEIGHT <= container.clientHeight || above < 0 ? Math.max(12, below) : above),
       reference: {
         artifactId: draft().artifactId,
         targetType: "locked_field",
@@ -51,6 +60,17 @@ export function useResumeLockPopover(
         label: element.innerText.trim().slice(0, 64) || translate("固定信息"),
       },
     };
+    void nextTick(() => popover.value?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }));
+  }
+
+  function close(): void {
+    locked.value = undefined;
+    field?.focus({ preventScroll: true });
+  }
+
+  /** The focus went on to something the popover would hide. */
+  function leave(event: FocusEvent): void {
+    if (!popover.value?.contains(event.relatedTarget as Node | null)) locked.value = undefined;
   }
 
   function sendLockedToChat(): void {
@@ -59,5 +79,5 @@ export function useResumeLockPopover(
     locked.value = undefined;
   }
 
-  return { locked, makeLocked, sendLockedToChat };
+  return { close, leave, locked, makeLocked, popover, sendLockedToChat };
 }

@@ -5,6 +5,10 @@
   font-weight: 600;
 }
 
+.suggestion-card.is-primary .suggestion-arrow {
+  color: inherit;
+}
+
 .suggestion-card.is-primary:hover {
   border-color: transparent;
   color: var(--bg);

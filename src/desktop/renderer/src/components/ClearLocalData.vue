@@ -5,20 +5,18 @@ import { ref } from "vue";
 import type { LocalClearResultView } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { reloadPage } from "../app/reload-page";
+import { useClearConfirmation } from "../composables/use-clear-confirmation";
 
 const props = defineProps<{ clear: () => Promise<LocalClearResultView> }>();
-const confirming = ref(false);
+const { confirming, cancel, confirmed } = useClearConfirmation();
 const clearing = ref(false);
 const result = ref<LocalClearResultView["status"]>();
 const error = ref<string>();
 
-async function clearDevice(): Promise<void> {
-  if (!confirming.value) {
-    confirming.value = true;
-    result.value = undefined;
-    error.value = undefined;
-    return;
-  }
+async function clearDevice(press: MouseEvent): Promise<void> {
+  result.value = undefined;
+  error.value = undefined;
+  if (!confirmed(press)) return;
   clearing.value = true;
   try {
     result.value = (await props.clear()).status;
@@ -42,7 +40,7 @@ async function clearDevice(): Promise<void> {
       {{ $t('确认清除本机数据？这台电脑上的求职数据、对话、连接和已保存的 API Key 都会被删除，且无法撤销。') }}
     </p>
     <div class="settings-section-actions">
-      <button v-if="confirming" class="secondary-button" type="button" :disabled="clearing" @click="confirming = false">{{ $t('取消') }}</button>
+      <button v-if="confirming" ref="cancel" class="secondary-button" type="button" :disabled="clearing" @click="confirming = false">{{ $t('取消') }}</button>
       <button class="secondary-button danger-text" type="button" :disabled="clearing" @click="clearDevice">
         <Trash2 :size="14" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ clearing ? $t('正在清除…') : confirming ? $t('再次确认清除') : $t('清除本机数据') }}</span>

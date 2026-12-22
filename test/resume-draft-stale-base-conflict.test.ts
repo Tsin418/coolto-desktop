@@ -172,6 +172,27 @@ test("a second AI change on top of an undecided one leaves both to the user", as
   });
 });
 
+// One message makes the agent write several times. With an undecided change in the draft, the second
+// write was taken for somebody else's edit, and the whole answer failed.
+test("a run on top of an undecided change may write more than once", async () => {
+  await withDrafts(async ({ drafts, ready, artifactId, aiEdit }) => {
+    const base = structuredClone(ready);
+    const first = await aiEdit(base);
+    await drafts.proposeChange({ artifactId, base, proposed: first, summary: "AI 修改" });
+    const second = await aiEdit(first, `${AI_TEXT}并复核口径。`);
+    await drafts.proposeChange({ artifactId, base: first, proposed: second, summary: "AI 修改" });
+    const third = await aiEdit(second, `${AI_TEXT}并整理复核记录。`);
+    await drafts.proposeChange({ artifactId, base: first, proposed: third, summary: "AI 修改" });
+    assert.equal((await drafts.get(artifactId)).workspace.revision, third.revision);
+    // A run that started before these writes is still refused.
+    await assert.rejects(drafts.proposeChange({
+      artifactId, base: second, proposed: await aiEdit(second, `${AI_TEXT}并归档。`), summary: "AI 修改",
+    }), CONFLICT);
+    const rejected = await drafts.rejectPendingChange(artifactId);
+    assert.deepEqual(bulletTexts(rejected.workspace), bulletTexts(base), "Reject undoes all of it");
+  });
+});
+
 test("an agent sync continuing from its own last write still saves", async () => {
   await withDrafts(async ({ drafts, ready, artifactId, aiEdit }) => {
     const next = await aiEdit(ready);

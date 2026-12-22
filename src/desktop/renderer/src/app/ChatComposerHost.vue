@@ -5,8 +5,9 @@ import type { ResumeChatReference } from "@desktop/types";
 import Composer from "../components/Composer.vue";
 import ComposerPictureNotice from "../components/ComposerPictureNotice.vue";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
+import { focusComposer } from "./focus-composer";
 import { ipcErrorText } from "./ipc-error-text";
-import { isMailFile, mailFileText } from "../mail/mail-file";
+import { droppedMail, isMailFile } from "../mail/mail-file";
 import { useComposerPageHandoff } from "../chat/use-composer-page-handoff";
 import { isPictureFile, usePictureText } from "../chat/use-picture-text";
 import type { AppShell } from "./use-app-shell";
@@ -58,8 +59,18 @@ async function selectFile(file: File, others: number): Promise<void> {
   pictures.moveOn();
   if (!isMailFile(file)) return conversationAttachment.selectFile(file, others);
   conversationAttachment.error.value = undefined;
-  try { publishComposerDraft(await mailFileText(desktopApi, file), { append: true }); }
+  try {
+    const mail = await droppedMail(desktopApi, file, others);
+    publishComposerDraft(mail.text, { append: true });
+    conversationAttachment.error.value = mail.notice;
+  }
   catch (cause) { conversationAttachment.error.value = ipcErrorText(cause); }
+}
+
+/** The button is disabled while the file is read, so the focus would fall on the page. */
+async function chooseAttachment(): Promise<void> {
+  await conversationAttachment.select();
+  await focusComposer();
 }
 
 function send(text: string, reference?: ResumeChatReference): void {
@@ -87,7 +98,7 @@ function send(text: string, reference?: ResumeChatReference): void {
     @focus="$emit('guidedFocus')"
     @send="send"
     @cancel="desktopApi.agent.cancel"
-    @select-attachment="conversationAttachment.select"
+    @select-attachment="chooseAttachment"
     @select-attachment-file="selectFile"
     @remove-attachment="conversationAttachment.remove"
     @clear-resume-context="clearResumeOperationContext"

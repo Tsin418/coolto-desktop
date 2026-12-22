@@ -75,6 +75,7 @@ function closeMenu(): void {
             :disabled="busy"
             :aria-label="$t('更多经历操作')"
             :title="$t('更多经历操作')"
+            :aria-expanded="menuOpen"
             @click="menuOpen = !menuOpen"
           >
             <Ellipsis :size="17" :stroke-width="1.8" aria-hidden="true" />

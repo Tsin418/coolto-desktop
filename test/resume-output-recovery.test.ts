@@ -3,8 +3,9 @@ import test from "node:test";
 
 import { buildResumeOutputRecoveryInstruction } from
   "../src/desktop/main/resume-generation-follow-up.js";
-import { createResumeTurnGovernorRecovery } from
+import { createResumeOutputRepetitionRecovery, createResumeTurnGovernorRecovery } from
   "../src/desktop/main/resume-generation-follow-up.js";
+import { resumeAgentNextAction } from "../src/resume/workspace/agent-next-action.js";
 import { ResumeWorkspaceStore } from
   "../src/resume/workspace/workspace-store.js";
 import { createResumeWorkspaceTool } from
@@ -76,6 +77,23 @@ test("turn governor recovery stops at the best draft instead of asking for mater
   assert.match(instruction ?? "", /resolution=best_effort_stalled/u);
   assert.doesNotMatch(instruction ?? "", /旧简历、工作总结、项目文档/u);
   assert.match(instruction ?? "", /不要重试原工具/u);
+});
+
+test("a long answer is not taken back once the resume no longer needs work", async () => {
+  const store = new ResumeWorkspaceStore();
+  const recovery = createResumeOutputRepetitionRecovery(store);
+  assert.equal(recovery(1, "narrative_limit"), undefined);
+  await createResumeWorkspaceTool(createWorkspaceSnapshotBuilder(), new FixtureResumeCompiler(), store)
+    .execute("create", { jdId: "jd-1", language: "zh-CN", experiences: [{ experienceId: "work-1", tier: "secondary" }] });
+  assert.match(recovery(1, "narrative_limit") ?? "", /第一项输出必须是工具调用/u);
+
+  store.restore({ ...store.latest()!, status: "needs_user_decision", materialRequest: {
+    kind: "tail_repair_stalled", reason: "事实不足", question: "当前最好草稿已保留。", discoveryStage: "guidance",
+    requestedAt: "2026-08-27T00:00:00.000Z", respondedAt: "2026-08-28T00:00:00.000Z",
+    status: "declined", resolution: "best_effort_stalled",
+  } });
+  assert.equal(resumeAgentNextAction(store.latest()!).mode, "stop_insufficient_material");
+  assert.equal(recovery(2, "narrative_limit"), undefined);
 });
 
 test("turn governor recovery advances before a resume workspace exists", () => {

@@ -10,7 +10,7 @@ Coolto is a desktop app for job seekers. It helps you organise your experience, 
 
 Technically it is an Electron + Vue 3 desktop program with a local Agent written in TypeScript. The code is MIT licensed.
 
-The app interface is available in Chinese and English. It starts in Chinese; to switch, open the account menu at the bottom of the sidebar and choose 切换到英文. Most project documents are in Chinese; issues and pull requests in English are welcome.
+The app interface is available in Chinese and English. It starts in Chinese on a Chinese system and in English on any other; to switch, open the account menu at the bottom of the sidebar. Most project documents are in Chinese; issues and pull requests in English are welcome.
 
 ## Quick start
 

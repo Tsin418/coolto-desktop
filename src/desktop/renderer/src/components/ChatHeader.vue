@@ -151,19 +151,21 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
           :disabled="!deliverable(resumeDraft)"
           @click="$emit('exportResume')"
         />
-        <span v-if="exporting" class="resume-export-status">
-          <LoaderCircle class="spin" :size="13" :stroke-width="1.8" aria-hidden="true" />
-          {{ $t('正在导出…') }}
-        </span>
-        <span v-else-if="exportMessage" class="resume-export-status">
-          {{ exportMessage }}
-        </span>
-        <span v-else-if="savingToLibrary" class="resume-export-status">
-          <LoaderCircle class="spin" :size="13" :stroke-width="1.8" aria-hidden="true" />
-          {{ $t('正在保存到简历库…') }}
-        </span>
-        <span v-else-if="saveMessage" class="resume-export-status">
-          {{ saveMessage }}
+        <span class="resume-export-live" role="status">
+          <span v-if="exporting" class="resume-export-status">
+            <LoaderCircle class="spin" :size="13" :stroke-width="1.8" aria-hidden="true" />
+            {{ $t('正在导出…') }}
+          </span>
+          <span v-else-if="exportMessage" class="resume-export-status">
+            {{ exportMessage }}
+          </span>
+          <span v-else-if="savingToLibrary" class="resume-export-status">
+            <LoaderCircle class="spin" :size="13" :stroke-width="1.8" aria-hidden="true" />
+            {{ $t('正在保存到简历库…') }}
+          </span>
+          <span v-else-if="saveMessage" class="resume-export-status">
+            {{ saveMessage }}
+          </span>
         </span>
         <div v-if="detailsOpen" class="resume-details-popover">
           <div class="resume-detail-row">

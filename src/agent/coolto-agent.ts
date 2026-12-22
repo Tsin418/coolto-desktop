@@ -7,7 +7,7 @@ import { isTransientModelError, MODEL_TRANSIENT_ERROR, OUTPUT_REPETITION_ERROR,
 import { AgentRunSignal } from "./agent-run-signal.js";
 import type { CooltoAgentListener, CooltoAgentOptions } from "./coolto-agent-types.js";
 import { subscribeCooltoAgent } from "./coolto-agent-subscription.js";
-import { recoverFromOutputRepetition, recoverFromTurnGovernor,
+import { isLongAnswer, keepAsCutOff, recoverFromOutputRepetition, recoverFromTurnGovernor,
   recoveryRequiresToolCall, recoveryStreamOptions } from "./model-output-recovery.js";
 import { wrapResumeGenerationFollowUp } from "./internal-prompt.js";
 import { StreamingOutputRepetitionGuard, type OutputRepetitionReason } from "./output-repetition-guard.js";
@@ -66,13 +66,15 @@ export class CooltoAgent {
         this.#outputRepetitionReason = undefined;
       }
       if (
-        event.type === "message_update" &&
+        event.type === "message_update" && !this.#outputRepetitionReason &&
         event.assistantMessageEvent.type === "text_delta" &&
         (this.#outputRepetitionReason = this.#outputRepetitionGuard.append(
           event.assistantMessageEvent.delta,
         ))
       ) {
-        this.#stoppedForOutputRepetition = true;
+        const reason = this.#outputRepetitionReason;
+        this.#stoppedForOutputRepetition =
+          !isLongAnswer(reason, () => this.#outputRepetitionRecovery?.(this.#promptSequence, reason));
         this.#agent.abort();
       }
       if (event.type === "message_end" && event.message.role === "assistant") {
@@ -174,6 +176,7 @@ export class CooltoAgent {
         this.#requireToolCall = false;
       }
     }
+    if (this.#outputRepetitionReason && !this.#stoppedForOutputRepetition) keepAsCutOff(this.#agent);
     if (
       isTransientModelError(this.#modelErrorMessage) &&
       this.#transientRecoveryRemaining > 0 &&
@@ -211,14 +214,8 @@ export class CooltoAgent {
       await this.prompt(decision.text, answerTimestamp);
     }
   }
-  public cancel(): void {
-    this.#agent.abort();
-  }
-
-  public reset(): void {
-    this.#agent.reset();
-  }
-
+  public cancel(): void { this.#agent.abort(); }
+  public reset(): void { this.#agent.reset(); }
   public subscribe(listener: CooltoAgentListener): () => void {
     return subscribeCooltoAgent(this.#agent, this.#approvalManager, {
       transientRecoveryPending: () =>

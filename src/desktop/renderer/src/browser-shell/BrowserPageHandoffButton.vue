@@ -17,5 +17,5 @@ defineEmits<{ open: [] }>();
   width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent;
   color: var(--text-soft); cursor: pointer; }
 .handoff-button:hover, .handoff-button:focus-visible { background: var(--surface-hover); }
-.handoff-button:focus-visible { outline: 2px solid var(--selection-bg); outline-offset: 1px; }
+.handoff-button:focus-visible { outline: 2px solid var(--browser-accent); outline-offset: 1px; }
 </style>

@@ -16,6 +16,7 @@ import { useResumeConversationContext } from
   "./use-resume-conversation-context";
 import { useResumeInstructionActions } from "./use-resume-instruction-actions";
 import { useSidePanelFocus } from "./use-side-panel-focus";
+import { useSidebarFocus } from "./use-sidebar-focus";
 import { useWindowCloseSave } from "./use-window-close-save";
 import { useWorkspaceFlows } from "./use-workspace-flows";
 export type AppView = "chat" | "agent_tasks" | "experiences" | "library" | "tracker" | "material";
@@ -38,6 +39,7 @@ export function useAppShell() {
   const narrowScreen = window.matchMedia("(max-width: 820px)");
   useWindowCloseSave(resumeWorkspace);
   useSidePanelFocus(artifactOpen, () => narrowScreen.matches);
+  useSidebarFocus(sidebarOpen, () => narrowScreen.matches);
   onMounted(() => {
     applyTheme();
     fillProgress.mount();

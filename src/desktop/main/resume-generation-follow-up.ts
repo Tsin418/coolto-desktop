@@ -18,6 +18,9 @@ import { asksSomethingElse } from "./own-request.js";
 /** A model that ignores the order twice will not follow it a third time. */
 const MAX_ANSWER_ORDERS = 2;
 
+const RESTING_MODES: ReadonlySet<string> =
+  new Set(["stop", "await_augmented_confirmation", "stop_insufficient_material"]);
+
 export interface ResumeOutputRecoveryInput {
   reason: OutputRepetitionReason;
   candidateId: string;
@@ -118,11 +121,11 @@ export function createResumeOutputRepetitionRecovery(
   return (_promptSequence, reason) => {
     const workspace = store.latest();
     if (!workspace) return undefined;
+    const nextAction = resumeAgentNextAction(workspace);
+    // The resume is at rest, so a long text is what the user asked for.
+    if (reason === "narrative_limit" && RESTING_MODES.has(nextAction.mode)) return undefined;
     return buildResumeOutputRecoveryInstruction({
-      reason,
-      candidateId: workspace.candidateId,
-      revision: workspace.revision,
-      nextAction: resumeAgentNextAction(workspace),
+      reason, candidateId: workspace.candidateId, revision: workspace.revision, nextAction,
     });
   };
 }

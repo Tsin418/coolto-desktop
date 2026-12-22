@@ -3,10 +3,28 @@ import type { StreamFn } from "@earendil-works/pi-agent-core";
 
 import { wrapInternalPrompt } from "./internal-prompt.js";
 import type { CooltoAgentOptions } from "./coolto-agent-types.js";
+import type { OutputRepetitionReason } from "./output-repetition-guard.js";
 import type { TurnGovernor } from "./turn-governor.js";
 
 const BASE_RECOVERY =
   "上一条模型响应因长时间没有工具推进而被中止。不要复述已删除的分析。若下方权威状态仍给出与用户当前指令一致的安全工具动作，第一项输出必须是一次批量工具调用，禁止先输出可见计划；若没有安全动作，保留当前最好结果并结束恢复。运行保护本身不得产生新的用户问题；只有原任务无法执行、用户未拒绝追问且缺失信息无法合理判断时，才提出一个不超过100字的必要问题。";
+
+/** No unfinished work waits for a tool call, so a long text is the answer itself and not a runaway plan. */
+export function isLongAnswer(reason: OutputRepetitionReason, authority: () => string | undefined): boolean {
+  return reason === "narrative_limit" && !authority();
+}
+
+/**
+ * Ends the stopped answer as one that reached the length limit: the user keeps it and is told how to go on.
+ * As "aborted" it would also be left out of the next request, and “继续” would have nothing to continue.
+ */
+export function keepAsCutOff(agent: Agent): void {
+  const last = agent.state.messages.at(-1);
+  if (last?.role !== "assistant" || last.stopReason !== "aborted") return;
+  const { errorMessage: _aborted, ...answer } = last;
+  agent.state.messages = [...agent.state.messages.slice(0, -1),
+    { ...answer, stopReason: "length", content: last.content.filter((part) => part.type !== "toolCall") }];
+}
 
 export function recoveryRequiresToolCall(authority?: string): boolean {
   return Boolean(authority?.includes("第一项输出必须是工具调用"));

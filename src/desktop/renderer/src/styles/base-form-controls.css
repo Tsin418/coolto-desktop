@@ -43,7 +43,7 @@
 
 .dialog-card input:not([type="checkbox"]):not([type="radio"]):focus,
 .dialog-card select:focus {
-  border-color: var(--border-strong);
+  border-color: var(--muted);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--border) 58%, transparent);
 }
 

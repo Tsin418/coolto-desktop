@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import {
   EXPERIENCE_KIND_LABELS,
@@ -37,6 +37,9 @@ const emit = defineEmits<{
 const form = ref(cloneExperienceDraft(props.initial));
 const errors = ref<ExperienceFormErrors>({});
 const formElement = ref<HTMLFormElement>();
+const titleField = ref<HTMLInputElement>();
+// The button that opened the editor is gone; without this the focus fell back to the list.
+onMounted(() => titleField.value?.focus());
 const dirty = computed(() => !sameExperienceDraft(form.value, props.initial));
 const errorList = computed(() => [...new Set(Object.values(errors.value))]);
 const kind = computed(() => experienceKind(form.value));
@@ -138,6 +141,7 @@ defineExpose({ submit });
         <label class="experience-form-field">
           <span>{{ $t('标题') }}</span>
           <input
+            ref="titleField"
             data-field="title"
             :value="form.title"
             :disabled="busy"

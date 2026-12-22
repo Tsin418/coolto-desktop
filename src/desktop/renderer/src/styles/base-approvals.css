@@ -148,12 +148,13 @@
 
 .approval-actions {
   margin-top: 14px;
-  display: grid;
-  grid-template-columns: 1.3fr 0.7fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 }
 
 .approval-button {
+  flex: 1 1 auto;
   min-height: 38px;
   min-width: 0;
   padding: 0 11px;

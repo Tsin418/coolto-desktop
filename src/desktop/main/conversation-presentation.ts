@@ -3,6 +3,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   isWrappedInternalPrompt,
   isWrappedResumeGenerationFollowUp,
+  withoutHostBlocks,
 } from "../../agent/internal-prompt.js";
 import { presentAssistantText } from "../../agent/user-visible-text.js";
 import type { ChatMessage, MessageAttachment } from "../shared/types.js";
@@ -116,19 +117,6 @@ export function presentConversationContent(
         ? action
         : "匹配经历库，并给出匹配结果。"}`,
   );
-}
-
-const TRAILING_HOST_BLOCK =
-  /<(resume_reference|jd_reference|attachment_notice|outdated_match_reports|confirmed_preferences)>[\s\S]*?<\/\1>\s*$/u;
-
-/** One message can carry several blocks (reference, then attachments). */
-function withoutHostBlocks(value: string): string {
-  let text = value.trimEnd();
-  for (;;) {
-    const next = text.replace(TRAILING_HOST_BLOCK, "").trimEnd();
-    if (next === text) return text;
-    text = next;
-  }
 }
 
 function authoritativeAssistantContent(value: string): string {

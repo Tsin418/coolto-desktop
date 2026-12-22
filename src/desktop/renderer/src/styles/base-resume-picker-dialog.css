@@ -85,6 +85,12 @@
   animation: overlay-enter var(--motion-standard) var(--ease-out-quart);
 }
 
+/* No specificity: a dialog with a scroll area of its own keeps it. */
+:where(.dialog-card) {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
 .dialog-card {
   width: min(400px, 100%);
   padding: 20px;

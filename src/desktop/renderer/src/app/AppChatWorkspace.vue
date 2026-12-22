@@ -28,6 +28,7 @@ import { rematch } from "./rematch";
 import { GENERAL_RESUME_PROMPT, regenerateResume } from "./regenerate-resume";
 import { translateSentences } from "../i18n/host-sentences";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
+import { artifactsWithCurrentNames } from "../resume-workspace/artifacts-with-current-names";
 import { editSentMessage } from "../chat/edit-sent-message";
 import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
 const props = defineProps<{
@@ -70,6 +71,7 @@ const {
   toggleBrowser,
   toolRuns,
 } = props.shell;
+const resumeCards = computed(() => artifactsWithCurrentNames(current.value?.resumeArtifacts ?? [], resumeWorkspace.drafts.value));
 /** 合并附件实时状态到消息卡片；liveVersion 保证事件到来时重渲染。 */
 const messagesWithLiveStatus = computed<ChatMessage[]>(() => {
   void conversationAttachment.liveVersion.value;
@@ -123,7 +125,7 @@ function restartLastRun(): void {
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
                 <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />
                 <ResumeArtifactCard
-                  v-for="artifact in current.resumeArtifacts.filter(
+                  v-for="artifact in resumeCards.filter(
                     (item) => item.anchorMessageId === message.id,
                   )"
                   :key="artifact.artifactId"
@@ -165,7 +167,7 @@ function restartLastRun(): void {
                 <span v-if="running" class="stream-status"><span class="stream-dot" aria-hidden="true" /><span v-if="!toolRuns.length && !streamingText" role="status">{{ $t('正在处理') }}</span><span class="stream-elapsed">{{ streamingElapsed }}</span></span>
               </article>
               <ResumeArtifactCard
-                v-for="artifact in current.resumeArtifacts.filter(
+                v-for="artifact in resumeCards.filter(
                   (item) => !item.anchorMessageId,
                 )"
                 :key="artifact.artifactId"

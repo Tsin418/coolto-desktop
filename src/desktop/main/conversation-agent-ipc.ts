@@ -18,7 +18,7 @@ import type { UserServices } from "./user-services.js";
 import type { WindowCloseGuard } from "./window-close-guard.js";
 import { sanitizeAgentPromptInput } from "./agent-prompt-input.js";
 import { tidyConversations } from "./conversation-tidy.js";
-import { withUnfinishedRun } from "./conversation-unfinished-run.js";
+import { taskShowsCardAgain, withUnfinishedRun } from "./conversation-unfinished-run.js";
 
 type CurrentUserServices = () => Promise<UserServices>;
 
@@ -45,9 +45,11 @@ export function registerConversationAgentIpc(
     (await servicesForCurrentUser()).resumeConversationLinks.create(artifactId),
   );
   ipcMain.handle("conversations:get", async (_event, conversationId: string) => {
-    const { agent, conversations } = await servicesForCurrentUser();
+    const { agent, agentHarness, conversations } = await servicesForCurrentUser();
     const detail = await conversations.get(conversationId);
     return withUnfinishedRun(detail, {
+      cardReturns: detail.lastRun?.awaitingApproval === true &&
+        taskShowsCardAgain(await agentHarness.tasks.list().catch(() => []), conversationId),
       busy: agent.isConversationBusy(conversationId),
       // The card of an undecided job comes back with "agent:pending-approvals".
       awaitingApproval: agent.hasPendingApproval(conversationId) || detail.hasUndecidedJobs === true,

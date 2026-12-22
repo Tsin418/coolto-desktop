@@ -20,7 +20,10 @@ export interface ResumeDraftPendingChange {
   createdAt: string;
   summary: string;
   changedBulletIds: string[];
+  /** What Reject returns to: the last text the user agreed to. */
   base: ResumeWorkspace;
+  /** What the run that wrote `proposed` started from; later than `base` on top of an undecided change. */
+  startedFrom?: { revision: number; contentHash: string };
   proposed: ResumeWorkspace;
 }
 

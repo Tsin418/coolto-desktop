@@ -221,3 +221,29 @@ test("a renderer that exits cleanly is not reported as a crash", () => {
   assert.equal(tab.getState().failure, null);
   assert.equal(contents.loads.length, loads);
 });
+
+// Back showed the source of the error page in the address bar, and Reload only drew it again.
+test("going back to a page that failed shows its address again, and reload retries it", () => {
+  const { tabs } = manager();
+  const tab = tabs.newTab("https://jobs.example/gone");
+  const contents = contentsOf(tab);
+  const arrive = (url: string) => {
+    contents.url = url;
+    contents.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
+    contents.emit("did-navigate", {}, url);
+    contents.emit("did-stop-loading");
+  };
+  contents.emit("did-fail-load", {}, -105, "ERR_NAME_NOT_RESOLVED", "https://jobs.example/gone", true);
+  const errorPage = contents.url;
+  arrive(errorPage);
+  arrive("https://jobs.example/list");
+  assert.equal(tab.getState().failure, null);
+  arrive(errorPage);
+  const state = tab.getState();
+  assert.equal(state.url, "https://jobs.example/gone");
+  assert.equal(state.title, browserErrorTitle("en-US"));
+  assert.equal(state.failure?.code, -105);
+  assert.equal(state.loadPhase, "failed");
+  tab.reload();
+  assert.equal(contents.loads.at(-1), "https://jobs.example/gone");
+});

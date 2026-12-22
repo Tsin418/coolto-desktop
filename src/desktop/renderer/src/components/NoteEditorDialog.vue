@@ -14,8 +14,8 @@ const form = reactive({ interviewRoundId: props.note?.interviewRoundId ?? "", no
 
 <template>
   <div class="dialog-backdrop" @mousedown.self="$emit('close')">
-    <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" @submit.prevent="$emit('review', { interviewRoundId: form.interviewRoundId || null, noteType: form.noteType, content: form.content })">
-      <h2>{{ note ? $t('修改笔记') : $t('添加笔记') }}</h2>
+    <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" aria-labelledby="tracker-child-title" @submit.prevent="$emit('review', { interviewRoundId: form.interviewRoundId || null, noteType: form.noteType, content: form.content })">
+      <h2 id="tracker-child-title">{{ note ? $t('修改笔记') : $t('添加笔记') }}</h2>
       <p v-if="subject" class="tracker-dialog-subject">{{ subject }}</p>
       <div class="tracker-child-grid">
         <label><span>{{ $t('类型') }}</span><DialogSelect v-model="form.noteType" :options="noteTypeOptions" /></label>

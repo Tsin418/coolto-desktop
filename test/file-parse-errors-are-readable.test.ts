@@ -91,14 +91,19 @@ test("a small DOCX that unpacks to far more than it could need is refused before
   }
 });
 
-test("the material library names images among the types it takes; the chat does not", async () => {
+// The chat reads pictures too, and its message left them out.
+test("a wrong file is told every type that works, pictures included", async () => {
   const directory = await mkdtemp(join(tmpdir(), "coolto-type-"));
   try {
     const path = join(directory, "程序.exe");
     await writeFile(path, "MZ");
     const registry = new SelectedFileRegistry();
     await assert.rejects(registry.registerMaterialPaths([path]), /仅支持 PDF、DOCX、TXT、MD、PNG、JPG$/u);
-    await assert.rejects(registry.registerPaths([path]), /仅支持 PDF、DOCX、TXT、MD$/u);
+    await assert.rejects(registry.registerPaths([path]), /仅支持 PDF、DOCX、TXT、MD、PNG、JPG$/u);
+    // A picture that comes this way was not read, so the list must not promise it.
+    const picture = join(directory, "截图.png");
+    await writeFile(picture, "png");
+    await assert.rejects(registry.registerPaths([picture]), /仅支持 PDF、DOCX、TXT、MD$/u);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -37,8 +37,8 @@ export function applyDraftChangeProposal(
   if (pending && sameDraftHead(draftHead(pending.proposed), proposed)) return draft;
   const base = draftHead(input.base);
   const startedHere = sameDraftHead(draftHead(draft.workspace), base) ||
-    // The same AI run refining its own pending proposal from the same base.
-    (pending !== null && sameDraftHead(draftHead(pending.base), base));
+    // The same AI run refining its own pending proposal.
+    (pending !== null && sameDraftHead(pending.startedFrom ?? draftHead(pending.base), base));
   if (!startedHere) throw draftChangedError(draft.workspace.revision);
   // A change on top of an undecided one: the user has accepted neither, so Reject undoes both.
   const undecided = pending?.base ?? input.base;
@@ -52,6 +52,7 @@ export function applyDraftChangeProposal(
       summary: input.summary.trim() || "AI 修改简历内容",
       changedBulletIds: changedBullets(undecided, input.proposed),
       base: structuredClone(undecided),
+      startedFrom: base,
       proposed: structuredClone(input.proposed),
     },
   };

@@ -73,6 +73,7 @@ export class FakeNode {
   public byTag(tag: string): FakeNode[] { return this.find((node) => node.tag === tag); }
   public focused = 0;
   public focus(): void { this.focused += 1; }
+  public getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
   public scrolled = 0;
   public scrollIntoView(): void { this.scrolled += 1; }
   public contains(other: unknown): boolean { return this.find((node) => node === other).length > 0; }

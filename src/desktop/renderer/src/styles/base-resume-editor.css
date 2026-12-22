@@ -140,6 +140,13 @@
   outline: none;
 }
 
+/* On the white page in both themes. */
+.resume-drag-handle:focus-visible,
+.resume-locked-field:focus-visible {
+  outline: 2px solid #4f7559;
+  outline-offset: 1px;
+}
+
 .resume-drag-handle:active {
   cursor: grabbing;
 }

@@ -1,6 +1,10 @@
 import { keepFocus, type FocusNode } from "../lib/modal-focus";
+import { uncoverFocus } from "./uncover-focus";
 
 export function keepPageFocus(): void {
+  document.addEventListener("focusin", ({ target }) => {
+    if (target instanceof HTMLElement) uncoverFocus(target);
+  });
   keepFocus({
     body: document.body,
     active: () => document.activeElement,

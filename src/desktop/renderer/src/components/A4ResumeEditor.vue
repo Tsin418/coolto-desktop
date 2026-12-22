@@ -32,7 +32,7 @@ const viewport = ref<HTMLElement>();
 const resumeRoot = ref<HTMLElement>();
 const scale = ref(1);
 const pageSize = ref({ width: 794, height: 1123 });
-const { locked, makeLocked, sendLockedToChat } = useResumeLockPopover(
+const { close: closeLocked, leave: leaveLocked, locked, makeLocked, popover, sendLockedToChat } = useResumeLockPopover(
   viewport,
   () => props.draft,
 );
@@ -210,8 +210,11 @@ function emitChangedText(
 
     <div
       v-if="locked"
+      ref="popover"
       class="resume-lock-popover"
       :style="{ left: `${locked.left}px`, top: `${locked.top}px` }"
+      @keydown.esc.stop.prevent="closeLocked"
+      @focusout="leaveLocked"
     >
       <div class="resume-lock-title icon-label">
         <LockKeyhole :size="15" :stroke-width="1.8" aria-hidden="true" />
@@ -221,7 +224,7 @@ function emitChangedText(
         {{ $t('此内容来自个人资料或经历库。为保证两处一致，不能只在简历中单独修改。') }}
       </p>
       <div class="resume-lock-actions">
-        <button type="button" @click="locked = undefined">{{ $t('知道了') }}</button>
+        <button type="button" @click="closeLocked">{{ $t('知道了') }}</button>
         <button class="icon-label" type="button" @click="sendLockedToChat">
           <MessageSquareText :size="14" :stroke-width="1.8" aria-hidden="true" />
           {{ $t('在聊天中修改') }}

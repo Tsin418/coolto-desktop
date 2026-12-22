@@ -22,6 +22,7 @@
 }
 
 .experience-import-result-card .approval-button {
+  flex: 0 1 auto;
   width: fit-content;
   min-width: 190px;
   max-width: 100%;

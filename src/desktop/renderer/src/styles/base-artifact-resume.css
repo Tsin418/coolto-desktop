@@ -156,6 +156,11 @@
   gap: 2px;
 }
 
+/* Always there, so that a finished export is read out. */
+.resume-export-live {
+  display: contents;
+}
+
 .resume-export-status {
   max-width: 190px;
   overflow: hidden;

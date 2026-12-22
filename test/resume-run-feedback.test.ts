@@ -128,6 +128,19 @@ test("a file request without an applied tool result reports no modification", ()
   assert.match(text(messages.at(-1)), /请确认文件已成功附加/u);
 });
 
+// Resumes are full of these words: "领域模型", "技术文件", "分析报告".
+test("a change that mentions a model, a report or material is not taken for a file", () => {
+  const said = (userText: string, details: object) => text(appendResumeRunFeedback({
+    messages: turn(userText, "apply_resume_content", details), userText, state: readyState() }).at(-1));
+  for (const request of ["把「指导新人熟悉领域模型」改成「带领新人熟悉领域模型」", "用我的材料生成一份通用简历",
+    "请基于这份匹配报告生成简历", "按我发的文件改一下措辞"]) {
+    assert.match(said(request, {}), /^本轮修改已完成。/u, request);
+  }
+  for (const request of ["把「熟悉领域模型」改成「精通领域模型」", "把「开发风控模型」改成「主导风控模型」"]) {
+    assert.match(said(request, { writeRejectedReason: "x" }), /^这次没有改动简历，草稿保持原样。/u, request);
+  }
+});
+
 test("an existing model summary is replaced by the controlled outcome", () => {
   const messages = turn("继续修改", "apply_resume_content", {});
   messages.push(assistantText("页面占比 97%，事实校验通过。", 4));

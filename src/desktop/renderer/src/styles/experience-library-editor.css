@@ -89,7 +89,7 @@
 .experience-form-field select:focus,
 .experience-form-field textarea:focus,
 .experience-tag-editor:focus-within {
-  border-color: var(--border-strong);
+  border-color: var(--muted);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--border) 58%, transparent);
 }
 

@@ -34,14 +34,16 @@ export interface BrowserTabPresentationContext {
   homeTask: () => BrowserHomeTaskSnapshot | null;
 }
 
+type BrowserFailureRecord = ReturnType<typeof browserNavigationFailureRecord>;
+
 export class BrowserTab {
   readonly id = randomUUID();
   readonly view: WebContentsView;
   // Kept apart from `view.webContents`, which Electron clears once the page is destroyed.
   readonly #contents: WebContents;
   readonly #internalToken = randomUUID();
-  #failure: BrowserTabState["failure"] = null;
-  #failedNavigationUrl: string | null = null;
+  #failed: BrowserFailureRecord | null = null;
+  readonly #errorPages = new Map<string, BrowserFailureRecord>();
   readonly #favicon = new BrowserTabFaviconState();
   #loadPhase: BrowserLoadPhase = "idle";
   #homeTaskKey = "";
@@ -87,8 +89,7 @@ export class BrowserTab {
       if (!details.isMainFrame || details.isSameDocument) return;
       if (this.#showingErrorPage && isBrowserErrorUrl(details.url, this.#internalToken)) return;
       this.#showingErrorPage = false;
-      this.#failure = null;
-      this.#failedNavigationUrl = null;
+      this.#failed = null;
       this.#favicon.startNavigation(contents.getURL(), details.url);
       this.#controls.resetOnNavigation();
       this.#setPhase("starting");
@@ -98,8 +99,11 @@ export class BrowserTab {
     });
     contents.on("did-navigate", (_event, url) => {
       this.#controls.onNavigation();
-      if (!isBrowserErrorUrl(url, this.#internalToken)) this.#setPhase("committed");
-      else this.onChange();
+      if (!isBrowserErrorUrl(url, this.#internalToken)) return this.#setPhase("committed");
+      // Back and Forward reach an error page again without a new failure.
+      this.#failed ??= this.#errorPages.get(url) ?? null;
+      this.#showingErrorPage = this.#failed !== null;
+      this.#setPhase("failed");
     });
     contents.on("did-navigate-in-page", this.onChange);
     contents.on("dom-ready", () => {
@@ -146,13 +150,13 @@ export class BrowserTab {
   }
   public stop(): void {
     this.#contents.stop();
-    if (!this.#failure) this.#setPhase("complete");
+    if (!this.#failed) this.#setPhase("complete");
   }
   public refreshInternalPresentation(): void {
     const url = this.#contents.getURL();
     if (isBrowserHomeUrl(url, this.#internalToken)) {
       this.#navigate(this.#homeUrl());
-    } else if (isBrowserErrorUrl(url, this.#internalToken) && this.#failure) {
+    } else if (isBrowserErrorUrl(url, this.#internalToken) && this.#failed) {
       this.#showingErrorPage = true;
       this.#loadErrorPage();
     }
@@ -178,16 +182,14 @@ export class BrowserTab {
     if (history.canGoForward()) history.goForward();
   }
   public reload(): void {
-    const retryUrl = this.#showingErrorPage
-      ? this.#failedNavigationUrl
-      : null;
+    const retryUrl = this.#showingErrorPage ? this.#failed?.retryUrl : null;
     if (retryUrl) this.#navigate(retryUrl);
     else this.#contents.reload();
   }
   public getState(): BrowserTabState {
     return browserTabState({
       id: this.id, contents: this.#contents, internalToken: this.#internalToken,
-      locale: this.presentation.locale(), failure: this.#failure,
+      locale: this.presentation.locale(), failure: this.#failed?.failure ?? null,
       showingErrorPage: this.#showingErrorPage, displayUrl: this.displayUrl,
       displaySourceUrl: this.#displaySourceUrl, faviconUrl: this.#favicon.get(),
       loadPhase: this.#loadPhase, find: this.#controls.findState,
@@ -213,14 +215,12 @@ export class BrowserTab {
       this.#internalToken, task);
   }
   #navigate(url: string): void {
-    this.#failure = null;
-    this.#failedNavigationUrl = null;
+    this.#failed = null;
     this.#showingErrorPage = false;
     void this.#contents.loadURL(url);
   }
-  #showFailure(record: ReturnType<typeof browserNavigationFailureRecord>): void {
-    this.#failure = record.failure;
-    this.#failedNavigationUrl = record.retryUrl;
+  #showFailure(record: BrowserFailureRecord): void {
+    this.#failed = record;
     this.#favicon.clearForFailure();
     this.#loadPhase = "failed";
     this.#showingErrorPage = true;
@@ -228,15 +228,17 @@ export class BrowserTab {
     this.#loadErrorPage();
   }
   #loadErrorPage(): void {
-    const failure = this.#failure;
-    if (!failure) return;
-    void this.#contents.loadURL(browserErrorUrl({
+    if (!this.#failed) return;
+    const { failure, retryUrl } = this.#failed;
+    const url = browserErrorUrl({
       failure,
       internalToken: this.#internalToken,
       locale: this.presentation.locale(),
-      retryUrl: this.#failedNavigationUrl ?? failure.url,
+      retryUrl: retryUrl ?? failure.url,
       theme: this.presentation.theme(),
-    }));
+    });
+    this.#errorPages.set(url, this.#failed);
+    void this.#contents.loadURL(url);
   }
 
   #setPhase(phase: BrowserLoadPhase): void {
