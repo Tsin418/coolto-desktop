@@ -32,16 +32,15 @@ Object.assign(dialog, {
 Object.assign(shell, { openPath: async () => "" });
 registerDataRestoreIpc({ handle: (name: string, run: never) => handlers.set(name, run) } as never, {
   window: {} as never,
-  auth: {
-    apiBaseUrl: API, privacy: { isCloudBusinessAllowed: true }, restore: async () => undefined,
-    resumeAfterPrivacy: async () => undefined, close: async () => undefined, localOwnerId: async () => target.ownerId,
-    requireSyncStore: () => { if (!state.dataOpens) throw new Error("file is not a database"); return target.syncStore; },
+  workspace: {
+    apiBaseUrl: API, open: async () => undefined, close: () => undefined, ownerId: async () => target.ownerId,
+    requireStore: () => { if (!state.dataOpens) throw new Error("file is not a database"); return target.syncStore; },
   } as never,
   services: { current: () => current, get: async () => current, clear: async (reason?: string) => { state.reset += 1; reasons.push(reason); } } as never,
   clearLocal: {
     services: () => undefined, getCurrentOwner: () => ({ ownerId: target.ownerId }), quiesce: async () => { state.cleared += 1; },
     clearSync: async () => undefined, clearBrowser: async () => undefined, clearRendererStorage: async () => undefined,
-    clearSession: async () => undefined, clearDeviceIdentity: async () => undefined,
+    clearCredentials: async () => undefined, closeWorkspace: async () => undefined,
   } as never,
 });
 const call = async (name: string, value?: unknown): Promise<any> => handlers.get(name)!({}, value);

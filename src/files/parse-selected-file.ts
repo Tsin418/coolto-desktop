@@ -7,6 +7,7 @@ import { decodeTextBytes } from "./legacy-text-decoding.js";
 import { splitLongParagraph } from "./material-chunk-cut.js";
 import { extractLayoutText } from "./pdf-layout.js";
 import { pageHasUnreadableContent } from "./pdf-page-content.js";
+import { pdfUnpacksTooLarge } from "./pdf-size-limit.js";
 import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
 import { ensurePdfEnvironment, loadPdfjs } from "./pdfjs-environment.js";
 import type {
@@ -107,9 +108,7 @@ export async function parseSelectedMaterialDocument(
       `未能从 ${selectedFile.metadata.filename} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话`,
     );
   }
-  if (normalized.length > MAX_MATERIAL_CHARS) {
-    throw new Error(`材料文本超过 ${MAX_MATERIAL_CHARS.toLocaleString()} 字符，请拆分后上传`);
-  }
+  if (normalized.length > MAX_MATERIAL_CHARS) throw tooMuchText();
   const chunks = normalizedParts.flatMap((part) => splitPart(part.label, part.text));
   return {
     fileId: selectedFile.metadata.id,
@@ -139,6 +138,7 @@ async function parsePdfPages(
   filename: string,
   content: Buffer,
 ): Promise<Array<{ text: string; unreadable: boolean }>> {
+  if (pdfUnpacksTooLarge(content)) throw unpacksTooLarge(filename);
   await ensurePdfEnvironment();
   const { getDocument, OPS } = loadPdfjs(nodeRequire);
   const loadingTask = getDocument({
@@ -149,6 +149,7 @@ async function parsePdfPages(
     throw readableParseError("pdf", filename, content, error);
   });
   const pages: Array<{ text: string; unreadable: boolean }> = [];
+  let charCount = 0;
 
   try {
     if (document.numPages > 50) throw new Error("PDF 页数超过 50 页上限");
@@ -156,6 +157,8 @@ async function parsePdfPages(
       const page = await document.getPage(pageNumber);
       const textContent = await page.getTextContent();
       const text = extractLayoutText(textContent);
+      charCount += text.trim().length;
+      if (charCount > MAX_MATERIAL_CHARS) throw tooMuchText();
       // 空白页（分页符、封底）没有可识别的内容，不能因此把整份文本 PDF 当成扫描件。
       pages.push({ text, unreadable: !text.trim() && await pageHasUnreadableContent(page, OPS) });
     }
@@ -172,7 +175,15 @@ async function parseDocx(filename: string, content: Buffer): Promise<string> {
   } catch (error: unknown) {
     throw readableParseError("docx", filename, content, error);
   }
-  throw new Error(`“${filename}”展开后的内容太多，请拆分成几份再添加`);
+  throw unpacksTooLarge(filename);
+}
+
+function unpacksTooLarge(filename: string): Error {
+  return new Error(`“${filename}”展开后的内容太多，请拆分成几份再添加`);
+}
+
+function tooMuchText(): Error {
+  return new Error(`材料文本超过 ${MAX_MATERIAL_CHARS.toLocaleString()} 字符，请拆分后上传`);
 }
 
 // Windows 记事本 / Git autocrlf 产出 CRLF，统一成 LF 才能按段落分块、匹配多段选区；

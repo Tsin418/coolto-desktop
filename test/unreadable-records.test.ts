@@ -65,17 +65,17 @@ async function withDamagedCopies(damage: "bytes" | "shape"): Promise<Space> {
 
 async function lists(space: Space): Promise<Record<string, number>> {
   const store = space.syncStore;
-  const applications = new ApplicationSyncStore(store, quiet, nothing);
+  const applications = new ApplicationSyncStore(store, quiet);
   return {
-    experience: (await new ExperienceSyncStore(store, quiet, nothing).searchExperiences()).items.length,
-    job: (await new JdSyncStore(store, quiet, nothing).listJds({ limit: 500, includeArchived: true })).items.length,
-    resume: (await new ResumeSyncStore(store, quiet, nothing, nothing).listResumes()).length,
+    experience: (await new ExperienceSyncStore(store, quiet).searchExperiences()).items.length,
+    job: (await new JdSyncStore(store, quiet).listJds({ limit: 500, includeArchived: true })).items.length,
+    resume: (await new ResumeSyncStore(store, quiet, nothing).listResumes()).length,
     application: (await applications.listApplications()).items.length,
     choices: (await applications.listReferenceOptions()).resumes.length,
-    interview: (await new InterviewSyncStore(store, quiet, nothing).list()).length,
-    note: (await new NoteSyncStore(store, quiet, nothing).list()).length,
-    reminder: (await new ReminderSyncStore(store, quiet, nothing).list()).length,
-    preference: (await new PreferenceSyncStore(space.ownerId, store, quiet, nothing).listAll({ includeDisabled: true })).length,
+    interview: (await new InterviewSyncStore(store, quiet).list()).length,
+    note: (await new NoteSyncStore(store, quiet).list()).length,
+    reminder: (await new ReminderSyncStore(store, quiet).list()).length,
+    preference: (await new PreferenceSyncStore(space.ownerId, store, quiet).listAll({ includeDisabled: true })).length,
   };
 }
 
@@ -96,7 +96,7 @@ for (const damage of ["bytes", "shape"] as const) {
     const counts = await countUnreadable(space.syncStore, space.ownerId, { ...none, drafts: async () => 2 });
     assert.deepEqual([counts.experience ?? 0, counts.job ?? 0, counts.resume, counts.application, counts.preference, counts.draft],
       [1 - shown, 1 - shown, 1, 1, 1, 2]);
-    const found = await new ExperienceSyncStore(space.syncStore, quiet, nothing).searchExperiences();
+    const found = await new ExperienceSyncStore(space.syncStore, quiet).searchExperiences();
     assert.equal(found.items.some((item) => item.id === "damaged-experience"), shown === 1);
     assert.ok(counts.applicationDetail! >= 1);
   });
@@ -109,12 +109,12 @@ test("an unreadable list of original files or of Agent tasks leaves jobs and pre
   await fillWorkspace({ syncStore, ownerId, ...space });
   const broken = async (): Promise<never> => { throw new Error("unreadable"); };
   const page = await new JobAssetReadService(
-    new JdSyncStore(syncStore, quiet, nothing), { list: async () => [] },
-    new ApplicationSyncStore(syncStore, quiet, nothing), { list: broken },
+    new JdSyncStore(syncStore, quiet), { list: async () => [] },
+    new ApplicationSyncStore(syncStore, quiet), { list: broken },
   ).get();
   assert.equal(page.jds.length, 1);
   assert.deepEqual(page.deliveryResumeFiles, []);
-  const preferences = new PreferenceSyncStore(ownerId, syncStore, quiet, nothing);
+  const preferences = new PreferenceSyncStore(ownerId, syncStore, quiet);
   const [view] = await preferences.listViews({ includeDisabled: true }, { usage: broken } as never);
   assert.equal(view!.localUsage, null);
   const counts = await countUnreadable(syncStore, ownerId, { ...none, originals: async () => 2 });
@@ -129,7 +129,7 @@ test("damaged personal information can be filled in again and restored from an e
   const { syncStore, ownerId } = space;
   const file = join(app.getPath("userData"), "with-profile.json");
   await exportWorkspace(space, file);
-  const name = (await new ProfileSyncStore(ownerId, syncStore, quiet, nothing).getUserProfile()).fullName;
+  const name = (await new ProfileSyncStore(ownerId, syncStore, quiet).getUserProfile()).fullName;
   assert.ok(name);
   const damage = (): void => {
     const raw = new DatabaseSync(join(app.getPath("userData"), "sync", syncScopeKey(API, ownerId), "local-sync.sqlite"));
@@ -137,7 +137,7 @@ test("damaged personal information can be filled in again and restored from an e
     raw.close();
   };
   damage();
-  const profiles = new ProfileSyncStore(ownerId, syncStore, quiet, nothing);
+  const profiles = new ProfileSyncStore(ownerId, syncStore, quiet);
   const blank = await profiles.getUserProfile();
   assert.equal(blank.fullName, null);
   assert.equal((await countUnreadable(syncStore, ownerId, none)).profile, 1, "reading does not write over it");

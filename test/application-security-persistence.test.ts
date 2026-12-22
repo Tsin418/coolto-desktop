@@ -31,7 +31,7 @@ test("receipt recovery scans durable same-key candidates after SQLite restart", 
       title: "Resume snapshot", contentHash: hash,
     });
     storage = new PersistentApplicationStorage(firstDatabase, key);
-    const firstStore = new ApplicationSyncStore(storage, () => {}, async () => {});
+    const firstStore = new ApplicationSyncStore(storage, () => {});
     const firstProposals = new ApplicationProposalService(storage, firstStore);
     const proposal = await firstProposals.prepareCreate(createInput());
     const created = await firstProposals.execute(proposal.id);
@@ -43,7 +43,7 @@ test("receipt recovery scans durable same-key candidates after SQLite restart", 
     const reopenedDatabase = new DatabaseSync(path);
     initializeLocalSyncSchema(reopenedDatabase);
     storage = new PersistentApplicationStorage(reopenedDatabase, key);
-    const restartedStore = new ApplicationSyncStore(storage, () => {}, async () => {});
+    const restartedStore = new ApplicationSyncStore(storage, () => {});
     const restarted = new ApplicationProposalService(storage, restartedStore);
     const recovered = await restarted.findExistingBySubmissionKey({
       dedupeKey: "submission-key", jdId: "jd-1", resumeId: "resume-1", resumeContentHash: hash,

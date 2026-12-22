@@ -23,20 +23,15 @@ const status = { fail: true };
 
 // Renderer modules use bundler resolution; non-literal specifiers keep them out of the Node tsc program.
 const onboardingModule = "../src/desktop/renderer/src/onboarding/use-onboarding.js";
-const gateModule = "../src/desktop/renderer/src/privacy/use-privacy-gate.js";
 const { useOnboarding } = (await import(onboardingModule)) as {
   useOnboarding(shell: unknown): {
     error: { value: string | undefined }; blocking: { value: boolean }; skip(): Promise<boolean>;
   };
 };
-const { usePrivacyGate } = (await import(gateModule)) as {
-  usePrivacyGate(host: unknown): { open: { value: boolean } };
-};
-
 test("an onboarding failure is shown as its reason, and skipping opens the workspace", async () => {
   const chats: string[] = [];
   const mounted = mountComposable(() => useOnboarding({
-    user: ref({ id: "u1" }), authenticatedReady: ref(true),
+    workspaceOpen: ref(true), workspaceReady: ref(true),
     fillProgress: { lastOutcome: ref(undefined), dismissOutcome: () => undefined },
     activeView: ref("chat"), artifactOpen: ref(false), activeArtifactType: ref(""),
     resumeWorkspace: { clear: () => undefined, loadDrafts: async () => undefined, drafts: ref([]) },
@@ -51,21 +46,4 @@ test("an onboarding failure is shown as its reason, and skipping opens the works
   assert.equal(onboarding.blocking.value, false);
   assert.deepEqual(chats, ["new"]);
   mounted.unmount();
-});
-
-const accepted = { available: true, consent: { status: "accepted" }, restrictedRecovery: false };
-
-test("a startup failure shows its reason, not a consent form that cannot be submitted", () => {
-  const gate = (user: unknown, state: unknown) => usePrivacyGate({
-    user: ref(user), privacyState: ref(state), deletionState: ref(undefined),
-    acceptPrivacy: async () => undefined, declinePrivacy: async () => undefined,
-  }).open.value;
-  // auth:current failed: there is no user and nothing was learned about consent.
-  assert.equal(gate(undefined, undefined), false);
-  // With a user, consent that is unknown or not given still closes the workspace.
-  assert.equal(gate({ id: "u1" }, undefined), true);
-  assert.equal(gate({ id: "u1" }, { ...accepted, consent: null }), true);
-  assert.equal(gate(undefined, { ...accepted, consent: null }), true);
-  assert.equal(gate({ id: "u1" }, { ...accepted, restrictedRecovery: true }), true);
-  assert.equal(gate({ id: "u1" }, accepted), false);
 });

@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+interface PageReading {
+  pageProblem(event: { method: string; params: unknown }): string | undefined;
+  foreignChinese(shown: string, own: string): string[];
+  countDifferences(before: Record<string, number>, after: Record<string, number>): string[];
+  nextMinute(now: Date): Date;
+  localMinute(date: Date): string;
+}
+const { countDifferences, foreignChinese, localMinute, nextMinute, pageProblem } =
+  await import(new URL("../scripts/support/packaged-checks/page-reading.mjs", import.meta.url).href) as PageReading;
+
+test("errors in the page are kept, and ordinary messages are not", () => {
+  const log = (type: string, ...values: unknown[]) =>
+    pageProblem({ method: "Runtime.consoleAPICalled", params: { type, args: values.map((value) => ({ value })) } });
+  assert.equal(log("error", "Save failed", 3), "console.error: Save failed 3");
+  assert.equal(log("warning", "Slow"), undefined);
+  assert.equal(log("log", "Ready"), undefined);
+  assert.equal(pageProblem({
+    method: "Runtime.exceptionThrown",
+    params: { exceptionDetails: { text: "Uncaught", exception: { description: "TypeError: x is undefined" } } },
+  }), "exception: TypeError: x is undefined");
+  assert.equal(pageProblem({
+    method: "Runtime.exceptionThrown", params: { exceptionDetails: { text: "Uncaught (in promise)" } },
+  }), "exception: Uncaught (in promise)");
+  const entry = (level: string) => pageProblem({
+    method: "Log.entryAdded", params: { entry: { level, source: "security", text: "Refused to load", url: "https://example.com/a.js" } },
+  });
+  assert.equal(entry("error"), "security: Refused to load https://example.com/a.js");
+  assert.equal(entry("info"), undefined);
+  assert.equal(pageProblem({ method: "Page.loadEventFired", params: {} }), undefined);
+});
+
+test("Chinese the user did not write is found once, next to the user's own words", () => {
+  const own = "后端开发工程师，星河科技（虚构）";
+  assert.deepEqual(foreignChinese("Applied: 后端开发工程师 at 星河科技\nSaved", own), []);
+  assert.deepEqual(foreignChinese("Jobs 已保存 · 后端开发工程师 · 已保存 · 3 份", own), ["已保存", "份"]);
+  assert.deepEqual(foreignChinese("No Chinese here", ""), []);
+});
+
+test("a restored workspace is compared kind by kind", () => {
+  assert.deepEqual(countDifferences({ jobs: 3, materials: 1 }, { jobs: 3, materials: 1 }), []);
+  assert.deepEqual(countDifferences({ jobs: 3, materials: 1 }, { jobs: 2 }), ["jobs: 3 -> 2", "materials: 1 -> 0"]);
+  assert.deepEqual(countDifferences({}, { notes: 1 }), ["notes: 0 -> 1"]);
+});
+
+test("a reminder is set for a full minute that leaves time to save it", () => {
+  for (const [now, next] of [
+    ["2026-12-23T03:00:00.000Z", "2026-12-23T03:01:00.000Z"],
+    ["2026-12-23T03:00:30.000Z", "2026-12-23T03:01:00.000Z"],
+    ["2026-12-23T03:00:31.000Z", "2026-12-23T03:02:00.000Z"],
+    ["2026-12-31T23:59:59.000Z", "2027-01-01T00:01:00.000Z"],
+  ]) assert.equal(nextMinute(new Date(now!)).toISOString(), next);
+  // The field takes the time of this computer, whatever its zone is.
+  const date = new Date(2026, 0, 5, 7, 9);
+  assert.equal(localMinute(date), "2026-01-05T07:09");
+  assert.equal(new Date(localMinute(date)).getTime(), date.getTime());
+});

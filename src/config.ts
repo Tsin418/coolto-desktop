@@ -3,9 +3,6 @@ import { resolve } from "node:path";
 
 import { DEFAULT_MODEL_ID } from "./agent/create-agent.js";
 import { resolveAiProviderConfig } from "./ai-provider-runtime.js";
-import { LOCAL_DESKTOP_ORIGIN } from "./local-desktop.js";
-
-export const DEFAULT_API_BASE_URL = LOCAL_DESKTOP_ORIGIN;
 
 export type AgentThinkingLevel =
   | "off"
@@ -19,7 +16,6 @@ export type AgentThinkingLevel =
 export interface AppConfig {
   apiKey?: string;
   modelId: string;
-  apiBaseUrl: string;
   thinkingLevel: AgentThinkingLevel;
   /** Maximum lines a resume bullet may occupy (2 or 3). */
   resumeMaxBulletLines: 2 | 3;
@@ -39,7 +35,6 @@ export function readConfig(
   return {
     ...(provider.apiKey ? { apiKey: provider.apiKey } : {}),
     modelId: provider.modelId || DEFAULT_MODEL_ID,
-    apiBaseUrl: readApiBaseUrl(env),
     thinkingLevel: readThinkingLevel(env),
     resumeMaxBulletLines: readMaxBulletLines(env),
   };
@@ -70,10 +65,4 @@ function readThinkingLevel(env: NodeJS.ProcessEnv): AgentThinkingLevel {
   throw new Error(
     `COOLTO_AGENT_THINKING_LEVEL 必须是 ${allowed.join(" / ")}，当前为 "${value}"`,
   );
-}
-
-export function readApiBaseUrl(
-  _env: NodeJS.ProcessEnv = process.env,
-): string {
-  return LOCAL_DESKTOP_ORIGIN;
 }

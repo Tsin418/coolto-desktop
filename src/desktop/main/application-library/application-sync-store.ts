@@ -45,7 +45,6 @@ export class ApplicationSyncStore {
   public constructor(
     private readonly store: ApplicationStorage,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
     resumeFiles?: ApplicationFileReader,
   ) {
     this.assets = new ApplicationAssets(store, resumeFiles);
@@ -54,19 +53,16 @@ export class ApplicationSyncStore {
   public async listApplications(
     options: ApplicationListOptions = {},
   ): Promise<ApplicationListResult> {
-    await this.initialSync();
     const applications = readEach(liveEntities(this.store, "application"), toApplicationRecord);
     const { items, nextCursor } = filterApplications(applications, options);
     return { items, nextCursor };
   }
 
   public async getApplication(id: string): Promise<ApplicationRecord> {
-    await this.initialSync();
     return toApplicationRecord(this.#active(id));
   }
 
   public async listReferenceOptions(): Promise<ApplicationReferenceOptions> {
-    await this.initialSync();
     return this.assets.options();
   }
 
@@ -75,7 +71,6 @@ export class ApplicationSyncStore {
     input: ApplicationCreateInput,
     sent?: ApplicationAssetLinks,
   ): Promise<ApplicationRecord> {
-    await this.initialSync();
     const snapshots = await this.assets.snapshots(input, undefined, sent);
     const request = identityRequest(input);
     const identity = input.idempotencyKey
@@ -102,7 +97,6 @@ export class ApplicationSyncStore {
     input: ApplicationUpdateInput,
     operationId = createUuidV7(),
   ): Promise<ApplicationRecord> {
-    await this.initialSync();
     const before = this.#active(id);
     const snapshots = await this.assets.snapshots(input, toApplicationRecord(before));
     const entity = this.#active(id);
@@ -128,7 +122,6 @@ export class ApplicationSyncStore {
     input: ApplicationTransitionInput,
     operationId = createUuidV7(),
   ): Promise<ApplicationRecord> {
-    await this.initialSync();
     const entity = this.#active(id);
     const current = toApplicationRecord(entity);
     if (isRecordedTransition(this.store, current.id, input, operationId)) return current;
@@ -141,7 +134,6 @@ export class ApplicationSyncStore {
     id: string,
     operationId = createUuidV7(),
   ): Promise<ApplicationTombstone> {
-    await this.initialSync();
     const entity = this.#active(id);
     const now = new Date().toISOString();
     // Its interviews, notes, reminders and status history are deleted in the same transaction.

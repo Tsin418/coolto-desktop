@@ -13,7 +13,7 @@ async function bootstrap() {
     const root = await mkdtemp(join(tmpdir(), "coolto-material-electron-"));
     try {
       const outfile = resolve("out/cli/material-product-acceptance.cjs");
-      await build({ entryPoints: [fileURLToPath(import.meta.url)], outfile, bundle: true, platform: "node", format: "cjs", target: "node22", define: { "import.meta.url": "__filename" }, external: ["electron", "esbuild", "@napi-rs/canvas", "@napi-rs/keyring", "tesseract.js", "pdfjs-dist"] });
+      await build({ entryPoints: [fileURLToPath(import.meta.url)], outfile, bundle: true, platform: "node", format: "cjs", target: "node22", define: { "import.meta.url": "__filename" }, external: ["electron", "esbuild", "@napi-rs/canvas", "tesseract.js", "pdfjs-dist"] });
       const require = createRequire(import.meta.url);
       const electronBinary = process.env.ELECTRON_BIN ?? require("electron");
       const child = spawn(electronBinary, [outfile], { cwd: process.cwd(), env: { ...process.env, COOLTO_MAT_ACCEPTANCE_BUNDLED: "1", COOLTO_MAT_ACCEPTANCE_ROOT: root }, stdio: "inherit" });
@@ -83,7 +83,7 @@ async function runAcceptance() {
     const exports = new MaterialExportService(repository);
     localSync = await LocalSyncStore.open("https://material-acceptance.invalid", ownerId);
     const experienceExecutor = new ExperienceMutationExecutor(localSync, () => undefined);
-    const experienceProposals = new ExperienceProposalService(localSync, experienceExecutor, async () => undefined);
+    const experienceProposals = new ExperienceProposalService(localSync, experienceExecutor);
     const seedProposal = await experienceProposals.prepareCreate({ category: "other", title: "Synthetic target", content: "Existing local fact", tags: ["material"], revisionSource: "manual" });
     const seedResult = experienceProposals.execute(seedProposal.id);
     const targetExperienceId = seedResult.experience?.id;
@@ -100,14 +100,12 @@ async function runAcceptance() {
     const relation = await host.materialTools.prepareRelation({ materialId: processed.materialId, classification: "classified", experienceReferences: [{ experienceId: targetExperienceId, citations: [{ schema: "material.citation", version: 1, ownerId, materialId: processed.materialId, materialHash: processed.contentHash, materialVersion: 1, location: { kind: "page", page: 1, sectionLabel: null } }] }] });
     await host.approveRelation(relation.proposal.proposalId);
     const toolResult = await tools.find((tool) => tool.name === "list_materials")?.execute("acceptance", {});
-    const pendingOperations = localSync.listReadyOperations();
-    const pending = pendingOperations.length;
+    const savedExperienceIds = localSync.listEntities("experience").map(({ entityId }) => entityId);
     const reopened = await MaterialFileRepository.openForOwner(ownerId);
     const accountB = await MaterialFileRepository.openForOwner("electron-synthetic-owner-b");
     const restored = new MaterialExportService(new MaterialFileRepository(join(root, "restored"), ownerId, randomBytes(32)));
     const restoredCount = await restored.restore(ownerId, await exports.encode(ownerId));
     const current = await repository.get(processed.materialId);
-    const outboxExperienceIds = pendingOperations.map((operation) => operation.entityId);
     const lowConfidence = await repository.get(processed.materialId);
     if (!lowConfidence?.asset.processing.ocr) throw new Error("OCR result missing for UI proof");
     await repository.save({
@@ -118,10 +116,10 @@ async function runAcceptance() {
     });
     featureWindow = openMaterialFeatureWindow({ ownerId, repository, files, importer, ocr, proposals, views, deleteImpact, exports, selectPaths: async () => selectedPaths, show: false });
     const uiProof = await runFeatureWindowProof(featureWindow, targetExperienceId);
-    if (current?.classification !== "classified" || !current.ocrSegments.length || !outboxExperienceIds.includes(targetExperienceId) || !tools.every((tool) => typeof tool.name === "string")) {
+    if (current?.classification !== "classified" || !current.ocrSegments.length || !savedExperienceIds.includes(targetExperienceId) || !tools.every((tool) => typeof tool.name === "string")) {
       throw new Error("MAT Electron acceptance assertions failed");
     }
-    const marker = { marker: "MAT_PRODUCT_ELECTRON_ACCEPT", pickerMode, mediaKind: processed.mediaKind, classification: current.classification, ocrSegments: current.ocrSegments.length, relationExperienceId: targetExperienceId, outboxExperienceIds, agentToolNames: tools.map((tool) => tool.name), toolReturned: Boolean(toolResult), outboxPending: pending, restartCatalog: (await reopened.list()).length, accountBCatalog: (await accountB.list()).length, restoredCount, ocrResourceProof: { languages: resourceProof.languages, workerPathPresent: resourceProof.workerPath.length > 0 }, uiProof };
+    const marker = { marker: "MAT_PRODUCT_ELECTRON_ACCEPT", pickerMode, mediaKind: processed.mediaKind, classification: current.classification, ocrSegments: current.ocrSegments.length, relationExperienceId: targetExperienceId, savedExperienceIds, agentToolNames: tools.map((tool) => tool.name), toolReturned: Boolean(toolResult), restartCatalog: (await reopened.list()).length, accountBCatalog: (await accountB.list()).length, restoredCount, ocrResourceProof: { languages: resourceProof.languages, workerPathPresent: resourceProof.workerPath.length > 0 }, uiProof };
     if (process.env.MAT_MARKER_PATH) await writeFile(process.env.MAT_MARKER_PATH, JSON.stringify(marker, null, 2), "utf8");
     console.log(JSON.stringify(marker));
     await closeHost(); closeHost = async () => undefined;

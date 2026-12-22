@@ -38,7 +38,6 @@ export class ExperienceProposalService {
   public constructor(
     private readonly local: LocalSyncStore,
     executor: ExperienceMutationExecutor,
-    private readonly initialSync: () => Promise<void>,
   ) {
     this.#registry = new ExperienceProposalRegistry(local, executor);
   }
@@ -46,7 +45,6 @@ export class ExperienceProposalService {
   public async prepareCreate(
     input: ExperienceCreateInput,
   ): Promise<ExperienceWriteProposal> {
-    await this.initialSync();
     assertAssetCapacity(
       "experience",
       countLiveAssets(liveEntities(this.local, "experience")),
@@ -64,7 +62,6 @@ export class ExperienceProposalService {
     { base, ...changes }: ExperienceEditChanges,
     kind: ExperienceProposalKind = "update",
   ): Promise<ExperienceWriteProposal> {
-    await this.initialSync();
     const entity = this.#editable(experienceId);
     const current = toExperienceDetail(entity);
     // An editor opened before another write must not replay its stale form over it.
@@ -100,7 +97,6 @@ export class ExperienceProposalService {
   }
 
   public async prepareDelete(experienceId: string): Promise<ExperienceWriteProposal> {
-    await this.initialSync();
     const entity = this.#editable(experienceId);
     const now = new Date().toISOString();
     const mapped = buildExperienceDelete(entity, now);
@@ -116,7 +112,6 @@ export class ExperienceProposalService {
   }
 
   public async getSyncIssue(experienceId: string): Promise<ExperienceSyncIssueView> {
-    await this.initialSync();
     const issue = this.#issue(experienceId);
     return issueView(issue, this.#requiredEntity(issue.entityId));
   }
@@ -124,7 +119,6 @@ export class ExperienceProposalService {
   public async prepareAcceptServer(
     experienceId: string,
   ): Promise<ExperienceWriteProposal> {
-    await this.initialSync();
     const issue = this.#issue(experienceId);
     const view = issueView(issue, this.#requiredEntity(issue.entityId));
     const entity = this.#requiredEntity(experienceId);
@@ -139,7 +133,6 @@ export class ExperienceProposalService {
   }
 
   public async prepareReapply(experienceId: string): Promise<ExperienceWriteProposal> {
-    await this.initialSync();
     const issue = this.#issue(experienceId);
     const entity = this.#requiredEntity(experienceId);
     const localDetail = toExperienceDetail(entity);
@@ -181,7 +174,6 @@ export class ExperienceProposalService {
   public async prepareSaveAsNew(
     experienceId: string,
   ): Promise<ExperienceWriteProposal> {
-    await this.initialSync();
     const issue = this.#issue(experienceId);
     const entity = this.#requiredEntity(experienceId);
     const current = toExperienceDetail(entity);
@@ -218,7 +210,6 @@ export class ExperienceProposalService {
   }
 
   async #current(id: string): Promise<ExperienceDetail> {
-    await this.initialSync();
     return toExperienceDetail(this.#requiredEntity(id));
   }
 

@@ -17,6 +17,7 @@ import { hostText } from "./host-language.js";
 import type { UserServices } from "./user-services.js";
 import type { WindowCloseGuard } from "./window-close-guard.js";
 import { sanitizeAgentPromptInput } from "./agent-prompt-input.js";
+import { tidyConversations } from "./conversation-tidy.js";
 import { withUnfinishedRun } from "./conversation-unfinished-run.js";
 
 type CurrentUserServices = () => Promise<UserServices>;
@@ -27,9 +28,13 @@ export function registerConversationAgentIpc(
   servicesForCurrentUser: CurrentUserServices,
   closeGuard: WindowCloseGuard,
 ): void {
-  ipcMain.handle("conversations:list", async () =>
-    (await servicesForCurrentUser()).conversations.list(),
-  );
+  const tidied = new WeakSet<UserServices>();
+  ipcMain.handle("conversations:list", async () => {
+    const current = await servicesForCurrentUser();
+    if (tidied.has(current)) return current.conversations.list();
+    tidied.add(current);
+    return tidyConversations(current.conversations, current.agentHarness.tasks);
+  });
   ipcMain.handle("conversations:search", async (_event, query: unknown) =>
     typeof query === "string" ? (await servicesForCurrentUser()).conversations.search(query.slice(0, 200)) : [],
   );

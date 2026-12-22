@@ -5,14 +5,10 @@ import { nextTick, onMounted, ref, watch } from "vue";
 import type { DesktopApi } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { submitPrivacyExport } from "../privacy/privacy-export-form";
-const props = defineProps<{
-  api: DesktopApi;
-  localOnly?: boolean;
-}>();
+const props = defineProps<{ api: DesktopApi }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLElement>();
 const form = ref<HTMLFormElement>();
-const includeCloudAssets = ref(!props.localOnly);
 const includeConversations = ref(true);
 const includeDrafts = ref(true);
 const includeFiles = ref(true);
@@ -40,7 +36,6 @@ async function submit(): Promise<void> {
     const exported = await submitPrivacyExport({
       values: exportValues,
       options: {
-        includeCloudAssets: includeCloudAssets.value,
         includeConversations: includeConversations.value,
         includeDrafts: includeDrafts.value,
         includeTasks: includeTasks.value,
@@ -103,7 +98,7 @@ function keydown(event: KeyboardEvent): void {
     >
       <header class="privacy-data-dialog-header">
         <div>
-          <h2 id="privacy-export-title">{{ $t(localOnly ? '导出本机数据' : '导出数据') }}</h2>
+          <h2 id="privacy-export-title">{{ $t('导出本机数据') }}</h2>
           <p id="privacy-export-description">{{ $t('导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、JD、简历、投递及面试、笔记、提醒和投递常用答案。') }}</p>
         </div>
         <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
@@ -114,7 +109,6 @@ function keydown(event: KeyboardEvent): void {
       <form ref="form" @submit.prevent="submit">
         <fieldset class="privacy-data-options">
           <legend>{{ $t('还要包含') }}</legend>
-          <label v-if="!localOnly"><input v-model="includeCloudAssets" type="checkbox" /> {{ $t('求职数据（推荐）') }}</label>
           <label><input v-model="includeConversations" type="checkbox" /> {{ $t('对话和匹配报告') }}</label>
           <label><input v-model="includeDrafts" type="checkbox" /> {{ $t('简历草稿与检查点') }}</label>
           <label><input v-model="includeFiles" type="checkbox" /> {{ $t('上传的材料和原始简历文件') }}</label>

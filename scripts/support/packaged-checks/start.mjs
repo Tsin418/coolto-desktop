@@ -1,0 +1,73 @@
+import { access } from "node:fs/promises";
+import { join } from "node:path";
+
+import { READY_MARKER } from "../packaged-app.mjs";
+import { MOCK_KEY, MOCK_MODEL } from "../packaged-mock-model.mjs";
+import { closeSettings, openSettings } from "./common.mjs";
+
+export async function bundledFiles({ options, paths }) {
+  const wanted = ["material-ocr/eng.traineddata", "material-ocr/chi_sim.traineddata",
+    "licenses/LICENSE.txt", "licenses/THIRD_PARTY_NOTICES.md", "licenses/third_party"];
+  if (!options.unprotected) wanted.push("native/coolto-core.node", "app-update.yml");
+  const missing = [];
+  for (const name of wanted) await access(join(paths.resources, name)).catch(() => missing.push(name));
+  if (missing.length) throw new Error(`Missing in ${paths.resources}: ${missing.join(", ")}`);
+}
+
+export async function appOpens(run) {
+  run.app = await run.start(0);
+  const { app, options } = run;
+  await app.until("the first page", "document.body.innerText.length > 40", 30_000);
+  if (!options.unprotected && !app.output().includes(READY_MARKER)) {
+    throw new Error("The encrypted main bundle did not report that it started through the native module");
+  }
+  if (!/[a-z]{4}/u.test(await app.text())) throw new Error("An English system should get English texts");
+  await app.useChinese();
+  return options.unprotected ? "unprotected package" : "started through the native module";
+}
+
+export async function skipTour({ app }) {
+  await app.click("跳过引导", 30_000);
+  await app.click("跳过并进入首页");
+  await app.until("the start page", "!document.querySelector('.onboarding-workspace')");
+}
+
+export async function saveProvider(run) {
+  const { app, model } = run;
+  await openSettings(run, "ai");
+  await app.fill("input[name=llm-base-url]", model.baseUrl);
+  await app.fill("input[name=llm-model]", MOCK_MODEL);
+  await app.fill("input[name=llm-api-key]", MOCK_KEY);
+  await app.click("测试连接");
+  await app.until("a successful connection test",
+    "document.querySelector('[data-testid=ai-provider-test-result]')?.classList.contains('is-ok')");
+  await app.click("保存 AI 接口");
+  await app.until("the saved provider", "window.coolto.aiProvider.get().then((view) => view.hasApiKey)");
+  await run.shot("ai-provider");
+  await closeSettings(run);
+}
+
+export async function nativeModule({ app, options }) {
+  const calendar = JSON.stringify(await app.js("window.coolto.calendar.status()"));
+  if (options.unprotected) {
+    if (!app.output().includes("unprotected package")) throw new Error("An unprotected package must say so in its log");
+  } else if (process.platform === "darwin" && /unavailable|"supported":false/u.test(calendar)) {
+    throw new Error(`The native calendar is not reachable: ${calendar}`);
+  }
+  return `calendar ${calendar}`;
+}
+
+/** The answer depends on the network, which is cut here: the app has to say so plainly. */
+export async function updateCheck(run) {
+  const { app, options } = run;
+  await app.click(".user-menu-trigger");
+  await app.click(".update-menu-row");
+  const state = await app.until("an answer to the update check",
+    "window.coolto.updates.getState().then((state) => state.phase === 'error' && state)", 30_000);
+  const expected = options.unprotected ? "unsupported" : "offline";
+  if (state.problem !== expected) throw new Error(`Expected the problem "${expected}": ${JSON.stringify(state)}`);
+  const note = await app.until("a note in the menu", "document.querySelector('.update-menu-note')?.innerText");
+  await run.shot("update-note");
+  await app.click(".user-menu-trigger");
+  return note;
+}

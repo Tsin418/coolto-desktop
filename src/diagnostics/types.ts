@@ -9,6 +9,7 @@ export type LocalDiagnosticAction =
   | "data_export"
   | "data_restore"
   | "data_clear"
+  | "reminder"
   | "managed_task";
 
 export type LocalDiagnosticPhase =

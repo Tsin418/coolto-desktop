@@ -18,9 +18,9 @@ import { AgentRuntimeContextStore } from "./agent-runtime-context-loader.js";
 import { resolveAgentApproval } from "./agent-runtime-approval.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
 import { runAgentPrompt, type AgentRunPersistence } from "./agent-runtime-run.js";
-import { transcriptWithSentMessage } from "./agent-prompt-message.js";
+import { transcriptSoFar, transcriptWithSentMessage } from "./agent-prompt-message.js";
+import { createInterruptedTerminal } from "./agent-runtime-terminal.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
-import type { SyncNowResult } from "../../tools/sync-now.js";
 import { ConversationSelectedFiles } from "./conversation-selected-files.js";
 import { ConversationStore } from "./conversation-store.js";
 import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
@@ -79,9 +79,6 @@ export class DesktopAgentRuntime {
     preferenceSuggestions: PreferenceSuggestionStore,
     experienceProposals: ExperienceProposalService,
     materialHost: MaterialHostPort,
-    private readonly compactionThreshold: () => Promise<number | undefined>,
-    private readonly syncNow: () => Promise<SyncNowResult>,
-    private readonly requireCloudBusinessAccess: () => void,
   ) {
     // Keep the pre-Profile/PREF positional constructor usable for focused
     // runtime tests and embedders while the production path passes ownerId.
@@ -118,13 +115,11 @@ export class DesktopAgentRuntime {
       preferenceSuggestions,
       experienceProposals, materialHost, resumeDrafts: actualResumeDrafts, events: this.#events,
       traces: this.#traces,
-      syncNow: this.syncNow,
     });
     this.#contexts = new AgentRuntimeContextStore({
       contextFactory,
       store: actualStore,
       resumeDrafts: actualResumeDrafts,
-      requireCloudBusinessAccess: this.requireCloudBusinessAccess,
     });
   }
   public get isRunning(): boolean { return this.#runGate.isRunning; }
@@ -157,7 +152,6 @@ export class DesktopAgentRuntime {
         .map((file) => ({ ...file, fileId: file.id, status: "pending" as const })),
       runGate: this.#runGate, traces: this.#traces, resumeDrafts: this.#resumeDrafts,
       conversations: this.#store, persistence: this.#persistence,
-      compactionThreshold: this.compactionThreshold,
     });
   }
   /** The user's Stop: ends the waiting of the chat on screen, or else what runs. */
@@ -166,8 +160,10 @@ export class DesktopAgentRuntime {
     if (waiting.length) this.#runs.cancel(waiting);
     else this.cancel();
   }
-  public cancel(): void {
-    this.#runs.cancelAll();
+  /** A task is paused or ended: the user's message that waits behind it is not part of it. */
+  public cancelTaskRun(): void { this.cancel(this.#runGate.waitingConversationIds); }
+  public cancel(except: readonly string[] = []): void {
+    this.#runs.cancelAll(except);
     const id = this.#runGate.currentConversationId;
     if (id) { this.#traces.recordStopReason(id, "cancelled"); this.#contexts.get(id)?.agent.cancel(); }
   }
@@ -178,13 +174,16 @@ export class DesktopAgentRuntime {
     await Promise.all([this.#runGate.waitForIdle(), this.#runs.waitForIdle()]);
     await this.flushPending();
   }
-  /** Persists the in-flight transcript snapshot before the app quits. */
+  /** Before the app quits: saves what is there of a running answer, marked as unfinished. */
   public async flushPending(): Promise<void> {
     const conversationId = this.#runGate.currentConversationId;
     if (!conversationId) return;
     const context = this.#contexts.get(conversationId);
     if (!context) return;
-    await this.#persistence.snapshot(conversationId, context);
+    await this.#enqueuePersist(() => this.#store.saveMessages(
+      conversationId, transcriptSoFar(context), undefined, undefined, undefined,
+      createInterruptedTerminal(context),
+    ));
   }
   /** 串行化持久化任务，避免并发写同一会话文件；单任务失败不阻塞后续。 */
   #enqueuePersist<T>(task: () => Promise<T>): Promise<T> {
@@ -206,7 +205,7 @@ export class DesktopAgentRuntime {
         getContext: (id) => this.#contextFor(id),
         runGate: this.#runGate, events: this.#events,
         resumeDrafts: this.#resumeDrafts, conversations: this.#store, stop: run.signal,
-        persistence: this.#persistence, compactionThreshold: this.compactionThreshold,
+        persistence: this.#persistence,
       });
     } finally { this.#runs.close(run); }
   }

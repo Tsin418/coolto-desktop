@@ -17,7 +17,7 @@ const rejecting = (channel: string, message: string) => async () => {
     tracker: {
       detail: rejecting("tracker:detail", "日期时间无效"),
       overview: rejecting("tracker:overview", "日期时间无效"),
-      retryPending: rejecting("tracker:retry-pending", "日期时间无效"),
+      prepareRecovery: rejecting("tracker:prepare-recovery", "日期时间无效"),
     },
     interviews: { prepareCreate: rejecting("interviews:prepare-create", "第 1 轮面试已存在") },
   },
@@ -41,7 +41,7 @@ test("the tracker shows the reason in the user's language, not Electron's IPC wr
   assert.equal(detail.error.value, "Interview round 1 already exists");
 
   const recovery = (await load("use-tracker-sync-recovery")).useTrackerSyncRecovery(async () => undefined);
-  await recovery.retryPending();
+  await recovery.prepare({ entityType: "reminder", entityId: "r-1" }, "accept_server");
   assert.equal(recovery.error.value, "Invalid date and time");
 });
 

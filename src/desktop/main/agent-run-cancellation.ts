@@ -26,8 +26,8 @@ export class AgentRunCancellation {
     for (const resolve of this.#idleWaiters.splice(0)) resolve();
   }
 
-  public cancelAll(): void {
-    for (const run of this.#open.keys()) run.abort(new AgentRunCancelledError());
+  public cancelAll(except: readonly string[] = []): void {
+    this.cancel([...this.#open.values()].filter((id) => !except.includes(id)));
   }
 
   public cancel(conversationIds: readonly string[]): void {

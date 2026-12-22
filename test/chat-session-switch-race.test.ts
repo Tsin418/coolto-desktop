@@ -57,13 +57,8 @@ const api = {
       gated(`approve:${input.conversationId}:${input.requestId}`, () => detail(input.conversationId)),
     cancel: async () => undefined,
   },
-  auth: { getCurrentUser: async () => undefined },
-  privacy: {
-    onDeletionStateChange: () => () => undefined,
-    onStateChange: () => () => undefined,
-    getState: async () => undefined,
-    getDeletionState: async () => undefined,
-  },
+  // Not open yet: each test loads the conversations it needs itself.
+  data: { recovery: { check: async () => ({ problem: "unknown" }) } },
 };
 (globalThis as unknown as { window: unknown }).window = { coolto: api };
 
@@ -97,6 +92,9 @@ async function sessionOn(id?: string): Promise<ChatSession> {
   const workspace = { loadDrafts: async () => undefined, refreshActive: async () => undefined, clear: () => undefined };
   const view = mountComposable(() => useChatSession(workspace));
   mounted.push(view.unmount);
+  await settle(); // the start ends without open data and clears the chat
+  // A start that ends without open data clears the chat, so it has to be over first.
+  await settle();
   if (id) {
     const selecting = view.result.selectConversation(id);
     release(`get:${id}`);

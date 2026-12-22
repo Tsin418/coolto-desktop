@@ -48,7 +48,6 @@ function setup() {
   const proposals = new ExperienceProposalService(
     store,
     new ExperienceMutationExecutor(store, () => undefined),
-    async () => undefined,
   );
   return { local, proposals };
 }

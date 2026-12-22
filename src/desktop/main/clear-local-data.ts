@@ -51,23 +51,22 @@ export interface ClearLocalBusinessServices extends Omit<ClearLocalDataTargets, 
 
 export interface ClearLocalIpcInput {
   services: () => ClearLocalBusinessServices | undefined;
-  getCurrentOwner?: () => { ownerId: string; accountEmail?: string } | undefined;
+  getCurrentOwner?: () => { ownerId: string } | undefined;
   scopeForOwner?: (ownerId: string) => LocalClearScope;
   quiesce(): Promise<void>;
   clearSync(): Promise<void>;
   clearBrowser(scope?: LocalClearScope): Promise<void>;
   clearRendererStorage(): Promise<void>;
-  clearSession(): Promise<void>;
-  clearDeviceIdentity(accountEmail?: string): Promise<void>;
+  /** The saved AI API key, and what older versions kept to sign in. */
+  clearCredentials(): Promise<void>;
+  closeWorkspace(): Promise<void>;
   clearAccountDirectories?(ownerId: string): Promise<void>;
-  clearPrivacyState?(ownerId: string): Promise<void>;
   /** Drops cached per-user services; the reloaded page restores the same local user. */
   resetServices?(): Promise<void>;
 }
 export function createLocalClearOperations(
   input: ClearLocalIpcInput,
   ownerId?: string,
-  accountEmail?: string,
   allowMissingOwner = false,
 ): LocalClearOperations {
   const services = input.services();
@@ -81,7 +80,6 @@ export function createLocalClearOperations(
   };
   return {
     agentRunning: services?.agent.isRunning ?? false,
-    ...(accountEmail ? { accountEmail } : {}),
     ...(ownerId && input.scopeForOwner ? { scope: input.scopeForOwner(ownerId) } : {}),
     quiesce: async () => {
       ensureOwner();
@@ -96,33 +94,46 @@ export function createLocalClearOperations(
       }
       ensureOwner();
       if (ownerId && input.clearAccountDirectories) await input.clearAccountDirectories(ownerId);
-      if (ownerId && input.clearPrivacyState) await input.clearPrivacyState(ownerId);
     },
     clearBrowser: async (scope) => { ensureOwner(); await input.clearBrowser(scope); ensureOwner(); },
     clearRendererStorage: async () => { ensureOwner(); await input.clearRendererStorage(); ensureOwner(); },
-    clearDeviceIdentity: async (email) => { ensureOwner(); await input.clearDeviceIdentity(email); ensureOwner(); },
-    clearSession: async () => { ensureOwner(); await input.clearSession(); },
+    clearCredentials: async () => { ensureOwner(); await input.clearCredentials(); ensureOwner(); },
+    closeWorkspace: async () => { ensureOwner(); await input.closeWorkspace(); },
   };
 }
 
 export async function clearCurrentOwner(input: ClearLocalIpcInput): Promise<LocalClearResult> {
   const owner = input.getCurrentOwner?.();
-  const result = await executeLocalClear(createLocalClearOperations(
-    input,
-    owner?.ownerId,
-    owner?.accountEmail,
-  ));
+  const result = await executeLocalClear(createLocalClearOperations(input, owner?.ownerId));
   // Cached services hold the sync store the clear just closed; keeping them would
   // fail every database read after the page reloads with the same local user. Only a
-  // full clear reloads the page: after a partial one the session stays and sync is not
-  // restarted, so rebuilt services would fail too, and a reset could rewrite task state.
+  // full clear reloads the page: after a partial one the closed database is not opened
+  // again, so rebuilt services would fail too, and a reset could rewrite task state.
   if (result.status === "cleared") await input.resetServices?.().catch(() => undefined);
   return result;
 }
+
+/** Sign-ins, cookies and cache of the in-app browser, and nothing else. */
+export async function clearBrowserOnly(input: ClearLocalIpcInput): Promise<LocalClearResult["status"]> {
+  if (input.services()?.agent.isRunning) return "blocked";
+  const owner = input.getCurrentOwner?.();
+  try {
+    await input.clearBrowser(owner && input.scopeForOwner?.(owner.ownerId));
+    return "cleared";
+  } catch {
+    return "partial_failure";
+  }
+}
+
+export const CLEAR_LOCAL_DATA_IPC_CHANNELS = ["data:clear-local", "data:clear-browser"] as const;
 
 export function registerClearLocalDataIpc(
   ipcMain: IpcMain,
   input: ClearLocalIpcInput,
 ): void {
   ipcMain.handle("data:clear-local", () => clearCurrentOwner(input));
+}
+
+export function registerClearBrowserDataIpc(ipcMain: IpcMain, input: ClearLocalIpcInput): void {
+  ipcMain.handle("data:clear-browser", () => clearBrowserOnly(input));
 }

@@ -44,7 +44,7 @@ function defaultCardSelection(request: ApprovalRequest) {
 test("retry after a partial import failure saves only what is left", async () => {
   const local = new FakeLocalSyncStore();
   const profiles = new ProfileSyncStore(
-    "owner-1", local as unknown as LocalSyncStore, () => undefined, async () => undefined,
+    "owner-1", local as unknown as LocalSyncStore, () => undefined,
   );
   await profiles.getUserProfile();
   const store = new ExperienceImportProposalStore();
@@ -69,7 +69,7 @@ test("retry after a partial import failure saves only what is left", async () =>
       },
     },
     importProposalStore: store,
-    profileProposals: new ProfileProposalService(profiles, async () => undefined),
+    profileProposals: new ProfileProposalService(profiles),
   });
   const first = await approvals.request(
     createExperienceImportApprovalDraft(proposal), createExperienceImportApprovalPayload(proposal),

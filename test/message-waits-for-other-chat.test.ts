@@ -68,3 +68,34 @@ test("quitting ends what waits, and a background task is still told to come back
   assert.equal(runtime.isRunning, false);
   assert.ok(knownTexts()["另一个对话正在回复，完成后会接着处理这里。不想等可以点停止。"]);
 });
+
+// Pausing the Agent task is the other way to get rid of the waiting. It took the message along.
+test("stopping the task that runs lets the message that waits for it go on", async () => {
+  const { runtime, b, running, answer } = await twoChats();
+  const queued = runtime.promptInTurn({ conversationId: b, text: "第二个问题" });
+  await pause(40);
+  runtime.cancelTaskRun();
+  answer.resolve();
+  assert.equal((await running).lastRun?.status, "cancelled");
+  const detail = await queued;
+  assert.equal(detail.lastRun?.status, "completed");
+  assert.deepEqual(detail.messages.map(({ content }) => content), ["第二个问题", "第二个的回答"]);
+  assert.equal(runtime.isRunning, false);
+});
+
+// The chat showed "AgentRunCancelledError: 任务已取消" to a user who had pressed Stop.
+test("an accepted card whose waiting is stopped is not an error, and still waits for the user", async () => {
+  const { runtime, b, running, answer, waiting, second } = await twoChats();
+  let pending = 1;
+  Object.assign(second.agent, { getPendingApprovals: () => Array.from({ length: pending }, () => ({ id: "card" })),
+    resolveApproval: async () => { pending = 0; } });
+  const accepted = runtime.resolveApproval(b, "card", { type: "accept" });
+  await pause(40);
+  assert.deepEqual(waiting, [b]);
+  runtime.stop();
+  assert.equal((await accepted).id, b);
+  assert.equal(pending, 1);
+  answer.resolve();
+  assert.equal((await running).messages.at(-1)?.content, "第一个答完了");
+  assert.equal(runtime.isRunning, false);
+});

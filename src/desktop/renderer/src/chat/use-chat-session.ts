@@ -5,7 +5,7 @@ import type { ConversationDetail, ConversationSummary,
 import type { ToolRun } from "./tool-run-state";
 import { desktopApi } from "../lib/desktop-api";
 import type { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
-import { findReusableEmptyConversation } from "./conversation-list";
+import { findReusableEmptyConversation, UNTITLED_CONVERSATION } from "./conversation-list";
 import { useJdArtifacts } from "./use-jd-artifacts";
 import { useMatchReports } from "./use-match-reports";
 import { createAgentEventHandler } from "./agent-event-handler";
@@ -13,7 +13,7 @@ import { createChatRunActions } from "./chat-run-actions";
 import { createArtifactAnchorer, createRunStateReset } from "./chat-session-helpers";
 import { desktopErrorMessage } from "./desktop-error-message";
 import { refreshPendingApproval } from "./pending-approval-projection";
-import { useChatAuth } from "./use-chat-auth";
+import { useWorkspaceStart } from "../app/use-workspace-start";
 
 type ResumeWorkspace = ReturnType<typeof useResumeWorkspace>;
 
@@ -26,7 +26,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
   const toolRuns = ref<ToolRun[]>([]);
   const pendingApproval = ref<DesktopApprovalRequest>();
   const approvalBusy = ref(false);
-  const authenticatedReady = ref(false);
+  const workspaceReady = ref(false);
   const dialog = ref<{
     mode: "rename" | "delete";
     conversation: ConversationSummary;
@@ -46,7 +46,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     approvalBusy,
   });
   const anchorResponseArtifacts = createArtifactAnchorer(current, jd, match);
-  const auth = useChatAuth(loadConversations, clearAuthenticatedState, cancelRunning);
+  const start = useWorkspaceStart(loadConversations, clearWorkspaceState);
   const handleAgentEvent = createAgentEventHandler({
     current,
     running,
@@ -69,15 +69,12 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     run.inFlight(id) || (running.value && current.value?.id === id);
   onMounted(async () => {
     unsubscribeEvents = desktopApi.agent.onEvent(handleAgentEvent);
-    await auth.restore();
+    await start.restore();
   });
   onBeforeUnmount(() => unsubscribeEvents?.());
-  async function cancelRunning(): Promise<void> {
-    if (running.value) await desktopApi.agent.cancel();
-  }
-  function clearAuthenticatedState(): void {
+  function clearWorkspaceState(): void {
     selection += 1;
-    authenticatedReady.value = false;
+    workspaceReady.value = false;
     current.value = undefined;
     conversations.value = [];
     approvalByConversation.clear();
@@ -92,10 +89,13 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     const first = conversations.value[0];
     if (first) await selectConversation(first.id);
     else await createConversation();
-    authenticatedReady.value = true;
+    workspaceReady.value = true;
   }
   async function refreshConversationList(): Promise<void> {
     conversations.value = await desktopApi.conversations.list();
+    const shown = conversations.value.find(({ id }) => id === current.value?.id);
+    // A task that starts from an unnamed chat gives it a name.
+    if (shown && current.value?.title === UNTITLED_CONVERSATION) current.value.title = shown.title;
   }
 
   async function createConversation(): Promise<void> {
@@ -197,11 +197,11 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
   }
 
   return {
-    ...auth,
+    ...start,
     conversations, current, running,
     streamingText, runError, toolRuns,
-    pendingApproval, approvalBusy, authenticatedReady,
-    dialog,
+    pendingApproval, approvalBusy, workspaceReady,
+    dialog, refreshConversationList,
     jdArtifacts: jd.jdArtifacts,
     activeJd: jd.activeJd,
     matchReports: match.matchReports,

@@ -1,8 +1,4 @@
-import type {
-  OutboxOperation,
-  SyncAction,
-  SyncEntityType,
-} from "../../../sync/types.js";
+import type { SyncAction, SyncEntityType } from "../../../sync/types.js";
 
 export interface EnqueueMutation {
   operationId: string;
@@ -14,6 +10,7 @@ export interface EnqueueMutation {
   localPayload?: Record<string, unknown>;
   createdAt?: string;
 }
+/** Combines the version of a former server with what only this computer knows. */
 export interface LocalPayloadMerger {
   (
     entityType: SyncEntityType,
@@ -28,6 +25,7 @@ export interface LocalEntity {
   entityId: string;
   entityVersion: number;
   localVersion: number;
+  /** "conflict" and "failed" come from the server of older versions and wait for the user's choice. */
   syncStatus: "clean" | "pending" | "conflict" | "failed";
   operation: "upsert" | "delete";
   changedAt: string;
@@ -47,11 +45,6 @@ export interface SyncIssue {
   localPayload: Record<string, unknown>;
   serverPayload: Record<string, unknown> | null;
   errorCode: string;
-}
-
-export interface PendingOperation extends OutboxOperation {
-  createdAt: string;
-  nextAttemptAt: string;
 }
 
 export interface OutboxRow {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { setLocale, translate } from "../src/desktop/renderer/src/i18n/locale.js";
-import { createSyncNowTool } from "../src/tools/sync-now.js";
+
 import { hostTexts, rendererTexts } from "./support/renderer-text.js";
 
 // The open-source build has no Coolto account, no Coolto server and no sync. Its interface
@@ -22,8 +22,8 @@ const TRUE_STATEMENTS = [
   /Google|Microsoft/u,
   // The user's own account with the company that runs the model.
   /模型服务账户/u,
-  // The phrase the user types to confirm a deletion.
-  /DELETE MY ACCOUNT/u,
+  // The user's own accounts on job sites, which clearing the browser signs out of.
+  /招聘网站需要重新登录/u,
 ];
 
 /** Demo data, which this app never shows. */
@@ -78,11 +78,4 @@ test("cards, errors and tool descriptions of the main process do not either", ()
     .filter(({ text }) => !TRUE_STATEMENTS.slice(0, 3).some((statement) => statement.test(text)))
     .map(({ text, at }) => `${at} ${JSON.stringify(text)}`);
   assert.deepEqual(offenders, []);
-});
-
-test("the sync_now tool does not promise an upload", () => {
-  const tool = createSyncNowTool(async () => ({ ok: true, message: "" }));
-  assert.doesNotMatch(tool.label, /云端|同步/u);
-  assert.doesNotMatch(tool.description, /推送|拉取|云端一致/u);
-  assert.match(tool.description, /不连接 Coolto 云/u);
 });

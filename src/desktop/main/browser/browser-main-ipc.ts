@@ -24,10 +24,6 @@ export function registerBrowserMainIpc(
     requireMainSender(event, mainContents);
     return manager.close();
   });
-  ipcMain.handle(C.navigate, (event, input: unknown) => {
-    requireMainSender(event, mainContents);
-    return manager.navigate(parseNavigateUrl(input));
-  });
   ipcMain.handle(C.goBack, (event) => {
     requireMainSender(event, mainContents);
     return manager.goBack();
@@ -81,14 +77,6 @@ function parseOpenInput(value: unknown): BrowserOpenInput | undefined {
   }
   if (record.locale !== undefined) input.locale = browserLocale(record.locale);
   return input;
-}
-
-function parseNavigateUrl(value: unknown): string {
-  const record = requireRecord(value, "browser navigation input");
-  requireKnownKeys(record, new Set(["url"]));
-  const url = normalizeBrowserNavigationUrl(record.url);
-  if (!url) throw new Error("Invalid browser navigation URL");
-  return url;
 }
 
 function browserLocale(value: unknown): BrowserLocale {

@@ -4,6 +4,7 @@ import { isWrappedInternalPrompt } from "../../agent/internal-prompt.js";
 import type { ConversationRunTerminal } from "../shared/types.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import { createRunTerminal } from "./agent-run-terminal.js";
+import { UNFINISHED_RUN_TEXTS } from "./conversation-unfinished-run.js";
 import { contactFieldNames } from "../../resume/generation-prerequisites.js";
 import { missingContactOfRun } from "../../tools/agent-orchestrated/missing-prerequisites-result.js";
 import { usableBelowStandard } from "../../resume/workspace/below-standard-delivery.js";
@@ -43,6 +44,12 @@ export function createRunTerminalForContext(
 ): ConversationRunTerminal {
   const awaitingApproval = context.agent.getPendingApprovals().length > 0;
   return { ...outcome(context, cancelled, error), ...(awaitingApproval ? { awaitingApproval } : {}) };
+}
+
+/** The app closes under a running answer; a run that goes on after all replaces this. */
+export function createInterruptedTerminal(context: ConversationAgentContext): ConversationRunTerminal {
+  return { ...createRunTerminalForContext(context, false, new Error()),
+    status: "failed", message: UNFINISHED_RUN_TEXTS.interrupted, canContinue: true };
 }
 
 function outcome(context: ConversationAgentContext, cancelled: boolean, error?: unknown): ConversationRunTerminal {

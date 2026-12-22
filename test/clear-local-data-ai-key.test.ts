@@ -16,6 +16,7 @@ const inert = (): unknown => new Proxy(function inert() {}, {
   construct: () => inert() as object,
 });
 let onDecrypt: (() => void) | undefined;
+let lockedOnce: Error | undefined;
 const fakeSession = () => ({
   setPermissionCheckHandler() {}, setPermissionRequestHandler() {},
   clearStorageData: async () => {}, clearCache: async () => {}, clearAuthCache: async () => {},
@@ -24,7 +25,7 @@ const names = ["BrowserWindow", "Menu", "Notification", "Tray", "WebContentsView
   "ipcMain", "nativeImage", "nativeTheme", "net", "powerMonitor", "protocol", "screen",
   "shell", "systemPreferences", "utilityProcess", "webContents"];
 (globalThis as Bag).__cooltoClearAiKeyElectron = Object.fromEntries([
-  ["app", { getPath: () => userData, isPackaged: false, getVersion: () => "0.0.0", on() {}, once() {} }],
+  ["app", { getPath: () => { const failure = lockedOnce; lockedOnce = undefined; if (failure) throw failure; return userData; }, isPackaged: false, getVersion: () => "0.0.0", on() {}, once() {} }],
   ["session", { fromPartition: () => fakeSession() }],
   ["safeStorage", {
     isEncryptionAvailable: () => true,
@@ -67,21 +68,18 @@ const keyDirectory = join(userData, "ai-provider");
 const exists = (path: string) => stat(path).then(() => true, () => false);
 test.after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
 
-async function clearWith(overrides: Record<string, unknown> = {}) {
+async function clearWith(beforeCredentials: () => void = () => undefined) {
   const user = { id: "user-1", email: "local@desktop" };
-  const auth = {
+  const workspace = {
     apiBaseUrl: "local://desktop",
-    apiClient: { privacy: inert() },
-    privacy: { clearLocalStateForOwner: async () => {} },
-    requireCurrentUser: () => user,
-    destroyLocalSync: async () => {},
-    clearAuthSession: async () => {},
-    clearCurrentDeviceIdentity: async () => {},
-    ...overrides,
+    requireOwner: () => user,
+    destroyStore: async () => {},
+    close: () => {},
   };
   const services = { current: () => undefined, quiesce: async () => {}, clear: async () => {} };
-  const wiring = createPrivacyHostWiring(auth, { webContents: { session: fakeSession() } }, services, { close() {} });
-  return executeLocalClear(createLocalClearOperations(wiring.clearLocal as never, user.id, user.email));
+  const wiring = createPrivacyHostWiring(workspace, { webContents: { session: fakeSession() } }, services, { close() {} });
+  const clearLocal = { ...wiring.clearLocal as object, clearRendererStorage: async () => beforeCredentials() };
+  return executeLocalClear(createLocalClearOperations(clearLocal as never, user.id));
 }
 
 async function saveKey() {
@@ -105,12 +103,12 @@ test("a full local clear deletes the stored AI API key and forgets it in memory"
   assert.deepEqual(await store.publicView().then((view) => view.hasApiKey), false);
 });
 
-test("the key is cleared even when the device identity cannot be, and the failure is reported", async () => {
+test("the key is cleared even when an old sign-in file cannot be, and the failure is reported", async () => {
   await saveKey();
   const locked = Object.assign(new Error("locked"), { code: "EBUSY" });
-  const result = await clearWith({ clearCurrentDeviceIdentity: async () => { throw locked; } });
+  const result = await clearWith(() => { lockedOnce = locked; });
   assert.equal(result.status, "partial_failure");
-  assert.deepEqual(result.failed, [{ scope: "device_identity", code: "EBUSY" }]);
+  assert.deepEqual(result.failed, [{ scope: "credentials", code: "EBUSY" }]);
   assert.equal(await exists(keyDirectory), false);
   assert.equal(resolveAiProviderConfig({}).apiKey, "");
 });

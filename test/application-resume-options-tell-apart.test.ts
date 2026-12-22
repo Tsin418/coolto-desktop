@@ -24,7 +24,7 @@ function library(entities: Array<[type: string, id: string, payload: Record<stri
         syncStatus: "pending", operation: "create", changedAt: "", payload: change.localPayload } as never);
     },
   };
-  return new ApplicationSyncStore(storage as never, () => undefined, async () => undefined);
+  return new ApplicationSyncStore(storage as never, () => undefined);
 }
 
 const resume = (jdId: string | null) => ({ title: TITLE, jdId, status: "active", contentHash: "e".repeat(64) });

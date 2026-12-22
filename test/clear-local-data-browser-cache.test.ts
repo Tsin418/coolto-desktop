@@ -73,13 +73,11 @@ function wiring() {
   calls.length = 0;
   failing.clear();
   let closed = 0;
-  const auth = {
+  const workspace = {
     apiBaseUrl: "local://desktop",
-    apiClient: { privacy: inert() },
-    privacy: inert(),
-    requireCurrentUser: () => ({ id: "user-1", email: "local@desktop" }),
+    requireOwner: () => ({ id: "user-1", email: "local@desktop" }),
   };
-  const host = createPrivacyHostWiring(auth, inert(), inert(), { close: () => { closed += 1; } });
+  const host = createPrivacyHostWiring(workspace, inert(), inert(), { close: () => { closed += 1; } });
   return { clearBrowser: host.clearLocal.clearBrowser, closed: () => closed };
 }
 

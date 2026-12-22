@@ -3,7 +3,7 @@ import test from "node:test";
 
 import type { DeliveryResumeFile } from "../src/delivery-resume-files/types.js";
 import type { ApplicationRecord, ApplicationUpdateInput } from "../src/tracker/types.js";
-import { deleteAsset, noop, openStore, putAsset, ready } from "./support/tracker-real-store.js";
+import { deleteAsset, noop, openStore, putAsset } from "./support/tracker-real-store.js";
 
 const { ApplicationSyncStore } = await import(
   "../src/desktop/main/application-library/application-sync-store.js"
@@ -32,7 +32,7 @@ async function setup() {
   putAsset(store, "job_description", "jd-1", { title: "Backend", company: "Acme" });
   putAsset(store, "resume", "res-1", { title: "Library resume", contentHash: RESUME_HASH });
   const files = [file("file-1", "My own CV")];
-  const applications = new ApplicationSyncStore(store, noop, ready, { list: async () => files });
+  const applications = new ApplicationSyncStore(store, noop, { list: async () => files });
   const proposals = new ApplicationProposalService(store, applications);
   return { store, files, applications, proposals };
 }

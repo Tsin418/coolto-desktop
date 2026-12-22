@@ -33,7 +33,6 @@ export class JdSyncStore implements JdReader, JdWriter {
   public constructor(
     private readonly store: LocalSyncStore,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
   ) {
     this.proposals = new JdProposalService(store, this);
   }
@@ -42,14 +41,12 @@ export class JdSyncStore implements JdReader, JdWriter {
     options: JdSearchOptions = {},
     _signal?: AbortSignal,
   ): Promise<JdSearchResult> {
-    await this.initialSync();
     const all = this.#activeJds();
     const { items, nextCursor } = filterJds(all, options);
     return { items, nextCursor };
   }
 
   public async getJd(jdId: string, _signal?: AbortSignal): Promise<JdRecord> {
-    await this.initialSync();
     const normalizedId = jdId.trim();
     if (!normalizedId) throw new Error("jdId 不能为空");
     const entity = this.store.getEntity("job_description", normalizedId);

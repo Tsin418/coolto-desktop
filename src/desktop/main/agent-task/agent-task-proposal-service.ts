@@ -34,7 +34,11 @@ interface StoredProposal {
 export class AgentTaskProposalService {
   readonly #proposals = new Map<string, StoredProposal>();
 
-  public constructor(private readonly services: AgentHarnessServices) {}
+  public constructor(
+    private readonly services: AgentHarnessServices,
+    /** Gives the chat of a new task the name of the task. */
+    private readonly nameConversation: (conversationId: string, goal: string) => Promise<void> = async () => undefined,
+  ) {}
 
   public prepare(input: AgentTaskDelegationInput): AgentTaskProposalView {
     const normalized = normalizeInput(input);
@@ -91,6 +95,7 @@ export class AgentTaskProposalService {
       confirmedByUserAt: now,
     });
     stored.executedTaskId = created.task.id;
+    await this.nameConversation(view.input.conversationId, view.input.goal).catch(() => undefined);
     return created.task.id;
   }
 }

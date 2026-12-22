@@ -7,24 +7,8 @@ export function createUnavailableDesktopApi(): DesktopApi {
   };
   return {
     platform: "darwin",
-    auth: {
-      getCurrentUser: unavailable,
-      logout: unavailable,
-      onSyncCompleted: () => () => undefined,
-    },
     aiProvider: { get: unavailable, save: unavailable, test: unavailable },
-    privacy: {
-      getState: unavailable,
-      accept: unavailable,
-      decline: unavailable,
-      exportData: unavailable,
-      startDeletion: unavailable,
-      retryDeletion: unavailable,
-      acknowledgeDeletion: unavailable,
-      getDeletionState: unavailable,
-      onStateChange: () => () => undefined,
-      onDeletionStateChange: () => () => undefined,
-    },
+    privacy: { exportData: unavailable },
     shell: { openExternal: unavailable },
     mailConnections: {
       providers: unavailable, list: unavailable,
@@ -155,7 +139,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       executeProposal: unavailable,
     },
     preferences: {
-      list: unavailable, get: unavailable, resolve: unavailable,
+      list: unavailable,
       prepareCreate: unavailable, prepareUpdate: unavailable,
       prepareCreateFromSuggestion: unavailable,
       prepareDisable: unavailable, prepareEnable: unavailable,
@@ -192,7 +176,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       executeProposal: unavailable,
     },
     tracker: { detail: unavailable, overview: unavailable, syncIssues: unavailable,
-      prepareRecovery: unavailable, executeRecovery: unavailable, retryPending: unavailable },
+      prepareRecovery: unavailable, executeRecovery: unavailable },
     interviews: childUnavailable(unavailable),
     notes: childUnavailable(unavailable),
     reminders: childUnavailable(unavailable),
@@ -210,14 +194,15 @@ export function createUnavailableDesktopApi(): DesktopApi {
       setLanguage: async () => undefined,
     },
     data: {
+      onChanged: () => () => undefined,
       clearLocal: unavailable,
+      clearBrowser: unavailable,
       restore: { choose: unavailable, open: unavailable, apply: unavailable, cancel: unavailable },
       recovery: { check: unavailable, unreadable: unavailable, openFolder: unavailable, clear: unavailable },
     },
     browser: {
       open: unavailable,
       close: unavailable,
-      navigate: unavailable,
       goBack: unavailable,
       goForward: unavailable,
       reload: unavailable,

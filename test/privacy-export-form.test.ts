@@ -4,7 +4,6 @@ import test from "node:test";
 import { submitPrivacyExport } from "../src/desktop/renderer/src/privacy/privacy-export-form.js";
 
 const options = {
-  includeCloudAssets: true,
   includeConversations: false,
   includeDrafts: false,
   includeTasks: false, includeFiles: false,
@@ -12,8 +11,8 @@ const options = {
 
 test("export form resets before awaiting and returns no credential fields", async () => {
   const events: string[] = [];
-  let resolveExport!: (value: { status: "exported"; fileName: string; mode: "synchronized" }) => void;
-  const exportPromise = new Promise<{ status: "exported"; fileName: string; mode: "synchronized" }>((resolve) => {
+  let resolveExport!: (value: { status: "exported"; fileName: string }) => void;
+  const exportPromise = new Promise<{ status: "exported"; fileName: string }>((resolve) => {
     resolveExport = resolve;
   });
   const pending = submitPrivacyExport({
@@ -27,12 +26,11 @@ test("export form resets before awaiting and returns no credential fields", asyn
   });
   await Promise.resolve();
   assert.deepEqual(events, ["reset", "export"]);
-  resolveExport({ status: "exported", fileName: "coolto-export.json", mode: "synchronized" });
+  resolveExport({ status: "exported", fileName: "coolto-export.json" });
   const result = await pending;
   assert.deepEqual(result, {
     status: "exported",
     fileName: "coolto-export.json",
-    mode: "synchronized",
   });
   assert.doesNotMatch(JSON.stringify(result), /correct horse/u);
 });

@@ -3,12 +3,14 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   ONBOARDING_VERSION,
   type ConversationDetail,
+  type ConversationSummary,
   type OnboardingAction,
   type OnboardingLocale,
   type OnboardingResult,
   type OnboardingStatus,
   type OnboardingStep,
 } from "../../shared/types.js";
+import { unusedConversation } from "../conversation-tidy.js";
 import {
   onboardingCompletedMessages,
   onboardingIntroMessage,
@@ -22,6 +24,7 @@ export interface OnboardingStateRepository {
 }
 
 export interface OnboardingConversationStore {
+  list(): Promise<ConversationSummary[]>;
   create(): Promise<ConversationDetail>;
   get(conversationId: string): Promise<ConversationDetail>;
   loadMessages(conversationId: string): Promise<AgentMessage[]>;
@@ -61,7 +64,8 @@ export class OnboardingService {
         return { status: current, conversation };
       }
     }
-    const created = await this.conversations.create();
+    // The app opens with an empty chat; the tour takes it instead of leaving it behind.
+    const created = unusedConversation(await this.conversations.list()) ?? await this.conversations.create();
     await this.conversations.rename(created.id, "开始使用 Coolto");
     const conversation = await this.conversations.saveMessages(
       created.id,

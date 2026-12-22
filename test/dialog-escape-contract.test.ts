@@ -12,15 +12,13 @@ function components(dir: string): string[] {
   });
 }
 
-/** Must be answered with a button: the terms of use, before anything else can be used. */
-const MUST_ANSWER = new Set(["PrivacyConsentDialog.vue"]);
 const HANDLES = /useEscapeLayer|useLoopDialogFocus|Escape|keydown\.esc/u;
 
 test("every dialog closes with Escape", () => {
   const all = components(RENDERER).map((path) => ({ name: basename(path), text: readFileSync(path, "utf8") }));
   const tracker = readFileSync(join(RENDERER, "tracker/use-tracker-dialog-escape.ts"), "utf8");
   const missing = all.filter(({ name, text }) => {
-    if (!/aria-modal="true"/u.test(text) || MUST_ANSWER.has(name) || HANDLES.test(text)) return false;
+    if (!/aria-modal="true"/u.test(text) || HANDLES.test(text)) return false;
     // The tracker page closes the dialogs it opens itself.
     const tag = `<${name.replace(".vue", "")}`;
     return !all.some((parent) => parent.text.includes(tag) &&

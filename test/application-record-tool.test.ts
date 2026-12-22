@@ -6,7 +6,7 @@ import { createActionApprovalManager } from "../src/actions/create-action-approv
 import { toolsForConversationRun } from "../src/desktop/main/agent-task/conversation-tool-scope.js";
 import { createToolRegistry } from "../src/tools/registry.js";
 import type { DeliveryResumeFile } from "../src/delivery-resume-files/types.js";
-import { noop, openStore, putAsset, ready } from "./support/tracker-real-store.js";
+import { noop, openStore, putAsset } from "./support/tracker-real-store.js";
 
 const { ApplicationSyncStore } = await import(
   "../src/desktop/main/application-library/application-sync-store.js");
@@ -28,7 +28,7 @@ async function setup() {
   putAsset(store, "job_description", "jd-1", { title: "后端开发工程师", company: "星河科技" });
   putAsset(store, "job_description", "jd-2", { title: "数据工程师" });
   putAsset(store, "resume", "res-1", { title: "通用简历", contentHash: HASH });
-  const applications = new ApplicationSyncStore(store, noop, ready, { list: async () => [file] });
+  const applications = new ApplicationSyncStore(store, noop, { list: async () => [file] });
   const applicationProposals = new ApplicationProposalService(store, applications);
   const approvals = createActionApprovalManager({
     experienceWriter: {} as never, importProposalStore: {} as never, applicationProposals,

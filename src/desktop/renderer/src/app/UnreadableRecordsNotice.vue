@@ -20,7 +20,7 @@ onMounted(async () => {
     <AlertTriangle class="profile-sync-banner-icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
     <strong class="profile-sync-banner-title">{{ $t('有保存的内容读不出来，列表里没有显示它们') }}</strong>
     <span class="profile-sync-banner-detail">{{ text }}</span>
-    <span class="profile-sync-banner-detail">{{ $t('文件没有被删除。可以先导出其余内容作为备份。') }}</span>
+    <span class="profile-sync-banner-detail">{{ $t('文件没有被删除。有以前的导出文件时，可以用它找回；没有时，请先导出其余内容作为备份。') }}</span>
     <button class="profile-sync-banner-link" type="button" @click="openSettings('privacy')">{{ $t('打开隐私与数据') }}</button>
     <button class="profile-sync-banner-link" type="button" @click="records = {}">{{ $t('知道了') }}</button>
   </section>

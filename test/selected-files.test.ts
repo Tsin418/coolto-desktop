@@ -10,25 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { parseCliArguments } from "../src/cli/args.js";
 import { parseSelectedFile } from "../src/files/parse-selected-file.js";
 import { SelectedFileRegistry } from "../src/files/selected-file-registry.js";
 import { ConversationSelectedFiles } from "../src/desktop/main/conversation-selected-files.js";
-
-test("CLI separates explicit attachments from natural-language input", async () => {
-  assert.deepEqual(
-    await parseCliArguments([
-      "--attach",
-      "/tmp/resume.pdf",
-      "--attach=/tmp/history.docx",
-      "请导入这些经历",
-    ]),
-    {
-      prompt: "请导入这些经历",
-      attachmentPaths: ["/tmp/resume.pdf", "/tmp/history.docx"],
-    },
-  );
-});
 
 test("selected file registry only reads explicitly registered text files", async () => {
   const directory = await mkdtemp(join(tmpdir(), "coolto-import-"));

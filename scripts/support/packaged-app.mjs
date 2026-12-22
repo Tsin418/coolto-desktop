@@ -1,12 +1,15 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { captureScreenshot, connectCdp, evaluate, findCooltoPage } from "./coolto-desktop-cdp.mjs";
+import { connectCdp, findCooltoPage } from "./coolto-desktop-cdp.mjs";
+import { pageProblem } from "./packaged-checks/page-reading.mjs";
+import { pageActions } from "./packaged-page.mjs";
 
 export const READY_MARKER = "COOLTO_MAIN_BOOTSTRAP_READY";
+const QUIT_LIMIT_MS = 10_000;
 const MAC = process.platform === "darwin";
 
 export function packagedPaths(appPath) {
@@ -58,25 +61,47 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
       findCooltoPage(base, 60_000),
       exited.then((code) => { throw new Error(`The app quit while starting (code ${code})`); }),
     ]);
-    const session = await connectCdp(page.webSocketDebuggerUrl);
-    await session.send("Runtime.enable");
-    await session.send("Page.enable");
+    const problems = [];
+    const session = await connectCdp(page.webSocketDebuggerUrl, (event) => {
+      const problem = pageProblem(event);
+      if (problem) problems.push(problem);
+    });
+    for (const domain of ["Runtime", "Page", "Log"]) await session.send(`${domain}.enable`);
     return {
       ...pageActions(session),
+      /** Errors the page wrote to its console, and exceptions nobody caught. */
+      problems,
       output: () => output,
       running: () => child.exitCode === null,
-      /** Quits like the menu does, so that everything pending is written. */
+      /** Another window or tab of the app, by its address. */
+      async page(what, matches, timeoutMs = 20_000) {
+        const deadline = Date.now() + timeoutMs;
+        for (;;) {
+          const targets = await (await fetch(`${base}/json`)).json();
+          const found = targets.find((target) => target.type === "page" && matches(target.url));
+          if (found) return pageActions(await connectCdp(found.webSocketDebuggerUrl));
+          if (Date.now() > deadline) {
+            throw new Error(`Waited ${timeoutMs / 1000}s for: ${what}. Open: ${targets.map((target) => target.url).join(", ")}`);
+          }
+          await sleep(200);
+        }
+      },
+      /** Quits like the menu does, so that everything pending is written, and says how long it took. */
       async quit() {
+        const started = Date.now();
         if (MAC) child.kill("SIGTERM"); // Electron turns it into an ordinary quit.
         else {
           const version = await (await fetch(`${base}/json/version`)).json();
           const browser = await connectCdp(version.webSocketDebuggerUrl);
           void browser.send("Browser.close").catch(() => undefined);
         }
-        const code = await Promise.race([exited, sleep(20_000).then(() => "timeout")]);
+        const code = await Promise.race([exited, sleep(QUIT_LIMIT_MS).then(() => "timeout")]);
+        const seconds = (Date.now() - started) / 1000;
         session.close();
-        if (code === "timeout") { kill(); throw new Error("The app did not quit within 20 seconds"); }
+        if (code === "timeout") { kill(); throw new Error(`The app did not quit within ${QUIT_LIMIT_MS / 1000} seconds`); }
         if (code !== 0 && code !== "SIGTERM") throw new Error(`The app quit with code ${code}`);
+        await noProcessLeft(profile);
+        return `${seconds.toFixed(1)}s, no process left`;
       },
       kill,
     };
@@ -86,93 +111,28 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
   }
 }
 
-function pageActions(session) {
-  const js = (expression) => evaluate(session, expression);
-  const actions = {
-    js,
-    session,
-    text: () => js("document.body.innerText"),
-    shot: (path) => captureScreenshot(session, path),
-    async until(what, expression, timeoutMs = 20_000) {
-      const deadline = Date.now() + timeoutMs;
-      for (;;) {
-        const value = await js(expression);
-        if (value) return value;
-        if (Date.now() > deadline) throw new Error(`Waited ${timeoutMs / 1000}s for: ${what}`);
-        await sleep(200);
-      }
-    },
-    /** Clicks the visible control with this CSS selector or this exact label, with the mouse. */
-    async click(target, timeoutMs = 10_000) {
-      const place = () => actions.until(`a clickable "${target}"`, `(${locate})(${JSON.stringify(target)})`, timeoutMs);
-      let point = await place();
-      // Lists scroll and cards slide in: click where the control has come to rest.
-      for (let before; before?.x !== point.x || before?.y !== point.y;) {
-        before = point;
-        await sleep(150);
-        point = await place();
-      }
-      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-        await session.send("Input.dispatchMouseEvent", {
-          type, x: point.x, y: point.y, clickCount: 1,
-          button: type === "mouseMoved" ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0,
-        });
-      }
-      await sleep(300);
-    },
-    async fill(selector, text) {
-      await actions.click(selector);
-      await js(`document.querySelector(${JSON.stringify(selector)}).select()`);
-      await session.send("Input.insertText", { text });
-      await sleep(100);
-    },
-    /** The language is a setting of the page; reading it again takes a reload. */
-    async useChinese() {
-      await js("localStorage.setItem('coolto-locale', 'zh-CN'); window.beforeReload = true");
-      await session.send("Page.reload");
-      for (let attempt = 0; attempt < 100; attempt += 1) {
-        // The page cannot answer while it is being replaced.
-        if (await js("!window.beforeReload && document.body.innerText.length > 40").catch(() => false)) return;
-        await sleep(200);
-      }
-      throw new Error("The page did not come back after a reload");
-    },
-    async chooseFile(selector, path) {
-      const { root } = await session.send("DOM.getDocument", { depth: 0 });
-      const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
-      if (!nodeId) throw new Error(`No file field ${selector}`);
-      await session.send("DOM.setFileInputFiles", { nodeId, files: [path] });
-    },
-    async dropFile(selector, path) {
-      const point = await actions.until(`a place to drop on: ${selector}`, `(${locate})(${JSON.stringify(selector)})`);
-      const data = { items: [], files: [path], dragOperationsMask: 1 };
-      for (const type of ["dragEnter", "dragOver", "drop"]) {
-        await session.send("Input.dispatchDragEvent", { type, x: point.x, y: point.y, data });
-      }
-    },
-  };
-  return actions;
+/** Helpers end just after the app itself; one that stays would hold the profile and the next update. */
+async function noProcessLeft(profile) {
+  const deadline = Date.now() + 5_000;
+  for (;;) {
+    const left = processesOf(profile);
+    if (!left.length) return;
+    if (Date.now() > deadline) throw new Error(`Still running after the app quit:\n${left.join("\n")}`);
+    await sleep(500);
+  }
 }
 
-/** Runs in the page. */
-const locate = String(function locate(target) {
-  const isSelector = /^(?:[a-z]*\[|[.#])/u.test(target);
-  const label = (element) => (element.innerText.trim() || element.getAttribute("aria-label") || "")
-    .replace(/\s+/gu, " ");
-  const element = isSelector
-    ? document.querySelector(target)
-    : [...document.querySelectorAll("button,[role=button],[role=tab],[role=menuitem],a")]
-      .filter((item) => item.getClientRects().length)
-      .findLast((item) => label(item) === target);
-  if (!element || element.disabled) return null;
-  element.scrollIntoView({ block: "nearest" });
-  const box = element.getBoundingClientRect();
-  if (!box.width || !box.height) return null;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  const top = document.elementFromPoint(x, y);
-  return top && (element.contains(top) || top.contains(element)) ? { x, y } : null;
-});
+/** Every process of the app names its profile folder, whose random parent folder is ours alone. */
+function processesOf(profile) {
+  const mark = basename(dirname(profile));
+  const listed = MAC
+    ? spawnSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 })
+    : spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"],
+    { encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
+  if (listed.status !== 0) throw new Error(`Cannot list the processes: ${listed.error?.message ?? listed.stderr}`);
+  return listed.stdout.split(/\r?\n/u).filter((line) => line.includes(mark)).map((line) => line.trim().slice(0, 300));
+}
 
 /** Addresses the app's own network stack was asked for, without its internal schemes. */
 export async function requestedHosts(netLog) {

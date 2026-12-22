@@ -48,6 +48,7 @@ export const trackerMessages: Record<string, string> = {
   "面试时间": "Interview time",
   "提醒时间": "Reminder time",
   "显示全部": "Show all",
+  "按投递日期": "Date applied",
   "没有找到“{query}”的投递": "No application matches “{query}”",
   "清除搜索": "Clear search",
   "没有可以打开日历文件的应用，请改为保存文件":
@@ -71,4 +72,5 @@ export const trackerMessages: Record<string, string> = {
   "同一岗位和简历已经有投递记录，确认是又投了一次再接受。":
     "This job and resume are already recorded. Accept only if you applied again.",
   "已记录到投递追踪。": "Saved to the tracker.",
+  "显示更多（还有 {count} 条）": "Show more ({count} left)",
 };

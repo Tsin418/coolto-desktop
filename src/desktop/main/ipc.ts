@@ -4,8 +4,8 @@ import type { BrowserPageOperator } from "../../browser/types.js";
 import type { BrowserAgentStatusBridge } from "./browser/browser-agent-status-bridge.js";
 import { bindBrowserAgentCommands } from "./agent-task/bind-browser-agent-commands.js";
 import type { ResumePdfCompiler } from "../../resume/export/types.js";
-import { DesktopAuthService } from "./auth-service.js";
-import { registerClearLocalDataIpc } from "./clear-local-data.js";
+import { LocalWorkspace } from "./local-workspace.js";
+import { CLEAR_LOCAL_DATA_IPC_CHANNELS, registerClearBrowserDataIpc, registerClearLocalDataIpc } from "./clear-local-data.js";
 import {
   CONVERSATION_AGENT_IPC_CHANNELS,
   registerConversationAgentIpc,
@@ -17,7 +17,6 @@ import {
 } from "./resume-drafts/resume-draft-ipc.js";
 import { ResumeLibraryService } from "./resume-library/resume-library-service.js";
 import { registerResumeLibraryIpc, LIBRARY_IPC_CHANNELS } from "./resume-library/resume-library-ipc.js";
-import { AUTH_IPC_CHANNELS, registerAuthIpc } from "./auth-ipc.js";
 import { AI_PROVIDER_IPC_CHANNELS, registerAiProviderIpc } from "./ai-provider-ipc.js";
 import { SHELL_IPC_CHANNELS, registerShellIpc } from "./shell-ipc.js";
 import {
@@ -74,6 +73,7 @@ import {
   registerOnboardingIpc,
 } from "./onboarding/onboarding-ipc.js";
 import { createPrivacyHostWiring } from "./privacy/privacy-host.js";
+import { PRIVACY_IPC_CHANNELS, registerPrivacyIpc } from "./privacy/privacy-ipc.js";
 import { DATA_RESTORE_IPC_CHANNELS, registerDataRestoreIpc } from "./privacy/data-restore-ipc.js";
 import { registerQuitFlush, setPendingQuitFlush } from "./quit-flush.js";
 import { MATERIAL_IPC_CHANNELS } from "./material/material-ipc.js";
@@ -98,7 +98,7 @@ export function registerDesktopIpc(
   // Every handler below rethrows errors with absolute paths reduced to file names.
   const ipcMain = rendererSafeIpcMain(rawIpcMain);
   for (const channel of [
-    ...AUTH_IPC_CHANNELS,
+    ...PRIVACY_IPC_CHANNELS,
     ...AI_PROVIDER_IPC_CHANNELS,
     ...SHELL_IPC_CHANNELS,
     ...CONVERSATION_AGENT_IPC_CHANNELS,
@@ -119,15 +119,15 @@ export function registerDesktopIpc(
     ...ONBOARDING_IPC_CHANNELS,
     ...MATERIAL_IPC_CHANNELS, ...ORIGINAL_FILE_IPC_CHANNELS,
     ...DESKTOP_SHELL_IPC_CHANNELS,
-    "data:clear-local", ...DATA_RESTORE_IPC_CHANNELS,
+    ...CLEAR_LOCAL_DATA_IPC_CHANNELS, ...DATA_RESTORE_IPC_CHANNELS,
   ]) {
     ipcMain.removeHandler(channel);
   }
-  const auth = new DesktopAuthService();
+  const workspace = new LocalWorkspace();
   const windowShell = attachDesktopWindowShell(window);
   const closeGuard = new WindowCloseGuard(window, () => !windowShell.isQuitting(), () => windowShell.cancelQuit(), undefined, windowShell);
   const services = new UserServicesResolver(
-    auth,
+    workspace,
     window,
     resumeCompiler,
     browserAgentController,
@@ -136,8 +136,7 @@ export function registerDesktopIpc(
     browserWindow,
   );
   window.once("closed", () => {
-    void services.clear("window_closed");
-    void auth.dispose();
+    void services.clear("window_closed").catch(() => undefined).finally(() => workspace.close());
   });
   const servicesForCurrentUser = () => services.get();
   bindBrowserAgentCommands(browserAgentStatus, servicesForCurrentUser);
@@ -150,18 +149,12 @@ export function registerDesktopIpc(
     setPendingQuitFlush(services.flushPending().catch(() => {}));
   });
   const privacyWiring = createPrivacyHostWiring(
-    auth,
+    workspace,
     window,
     services,
     browserWindow,
   );
-  registerAuthIpc(
-    ipcMain,
-    window,
-    auth,
-    () => services.clear("account_changed"),
-    privacyWiring.ipc,
-  );
+  registerPrivacyIpc(ipcMain, privacyWiring.exportService);
   registerAiProviderIpc(ipcMain);
   registerResumeDraftIpc(ipcMain, servicesForCurrentUser);
   registerMailConnectionIpc(ipcMain, servicesForCurrentUser);
@@ -181,15 +174,15 @@ export function registerDesktopIpc(
     closeGuard,
   );
   registerClearLocalDataIpc(ipcMain, privacyWiring.clearLocal);
-  registerDataRestoreIpc(ipcMain, { auth, window, services, clearLocal: privacyWiring.clearLocal });
+  registerClearBrowserDataIpc(ipcMain, privacyWiring.clearLocal);
+  registerDataRestoreIpc(ipcMain, { workspace, window, services, clearLocal: privacyWiring.clearLocal });
   registerShellIpc(ipcMain);
   registerDesktopShellIpc(ipcMain, windowShell);
   const resumeLibraryForCurrentUser = async () => {
-    const user = auth.requireCurrentUser();
     const currentServices = await servicesForCurrentUser();
     return new ResumeLibraryService(
       currentServices.resumes,
-      createElectronResumeDraftRepository(auth.apiBaseUrl, user.id),
+      createElectronResumeDraftRepository(currentServices.apiBaseUrl, currentServices.ownerId),
     );
   };
   registerResumeLibraryIpc(ipcMain, resumeLibraryForCurrentUser,
@@ -206,7 +199,7 @@ export function registerDesktopIpc(
   registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
   registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(
     (await servicesForCurrentUser()).resumes,
-    () => createElectronResumeDraftRepository(auth.apiBaseUrl, auth.requireCurrentUser().id),
+    () => createElectronResumeDraftRepository(workspace.apiBaseUrl, workspace.requireOwner().id),
   ));
   registerApplicationIpc(
     ipcMain,

@@ -18,7 +18,7 @@ import { plainJdChatReference, plainResumeChatReference } from
 import { optimisticUserMessage } from "./chat-session-helpers";
 import { desktopErrorMessage } from "./desktop-error-message";
 import { startApprovedAgentTask } from "./start-approved-agent-task";
-import type { ToolRun } from "./tool-run-state";
+import { WAITING_RUN, type ToolRun } from "./tool-run-state";
 
 interface ChatRunState {
   conversations: Ref<ConversationSummary[]>;
@@ -55,7 +55,7 @@ export function createChatRunActions(state: ChatRunState) {
   const inFlight = new Map<string, number>();
   let lastSent: SentMessage & { conversationId: string } | undefined;
   const shown = (id: string) => state.current.value?.id === id;
-  // With no conversation shown (logout), the view's run state is reset too.
+  // With no conversation shown (the saved data is closed), the view's run state is reset too.
   const ownsView = (id: string) => !state.current.value || shown(id);
   function hold(id: string): void { inFlight.set(id, (inFlight.get(id) ?? 0) + 1); }
   function settle(id: string): void {
@@ -111,6 +111,14 @@ export function createChatRunActions(state: ChatRunState) {
     return same ? lastSent?.resumeReference : undefined;
   }
 
+  /** A card that waited and then needed no answer from the model never reports a run. */
+  function endWaiting(id: string): void {
+    const others = state.toolRuns.value.filter(({ callId }) => callId !== WAITING_RUN);
+    if (!shown(id) || others.length === state.toolRuns.value.length) return;
+    state.toolRuns.value = others;
+    state.running.value = false;
+  }
+
   function idleConversation(): ConversationDetail | undefined {
     const conversation = state.current.value;
     return conversation && !state.running.value && !inFlight.has(conversation.id) ? conversation : undefined;
@@ -149,6 +157,8 @@ export function createChatRunActions(state: ChatRunState) {
     } catch (error: unknown) {
       await showFailure(conversationId, error);
     } finally {
+      // A message does not decide on a card that waited before it.
+      await state.refreshCard(conversationId);
       settle(conversationId);
       if (ownsView(conversationId)) state.running.value = false;
     }
@@ -167,7 +177,7 @@ export function createChatRunActions(state: ChatRunState) {
         conversationId,
         requestId: approval.id,
         decision: JSON.parse(JSON.stringify(decision)),
-      });
+      }).finally(() => endWaiting(conversationId));
       if (shown(conversationId)) {
         state.current.value = answer;
         state.anchorResponseArtifacts(conversationId, previousMessageIds);

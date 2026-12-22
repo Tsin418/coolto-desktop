@@ -6,6 +6,7 @@ import {
   boundedText, isPlainRecord, plainList, plainRecord, recordId, timestampText,
 } from "../../../../privacy/restore-data.js";
 import { ExperienceRevisionArchive } from "../../experience-library/experience-revision-archive.js";
+import { findReadable } from "../../sync/readable-records.js";
 import type { BusinessRecord } from "./business-records.js";
 import type { RestoreInput } from "./restore-plan.js";
 
@@ -24,7 +25,7 @@ export function planExperienceHistory(
   const found: Array<{ id: string; revisions: ExperienceRevision[] }> = [];
   for (const { id, currentRevisionId } of exportedExperiences(input)) {
     if (current.has(id)) continue;
-    const here = syncStore.getEntity("experience", id);
+    const here = findReadable(syncStore, "experience", id);
     if (here && here.operation !== "delete" && here.payload.currentRevisionId === currentRevisionId &&
         archive.list(id, null).length === 0) current.set(id, currentRevisionId);
   }

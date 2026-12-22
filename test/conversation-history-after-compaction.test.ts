@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   contextFor, conversationRuntime, fauxAgent, newConversationStore, removeConversationRunFiles, reply,
 } from "./support/conversation-run-harness.js";
+import { smallWindow } from "./support/small-window-model.js";
 
 // Context compaction shortens what the model reads. The user's own chat history,
 // its cards and its title must not shrink with it.
@@ -17,7 +18,7 @@ const assistant = (text: string, timestamp: number) => ({
 });
 const start = Date.now() - 1_000_000;
 const padding = "x".repeat(12_000);
-/** Eight turns, far above the 16,000-token compaction floor. */
+/** Eight turns, more than the 16,000 tokens that the window leaves for them. */
 const turns = Array.from({ length: 8 }, (_, index) => [
   { role: "user", content: `问题${index} ${padding}`, timestamp: start + index * 1000 },
   assistant(`回答${index}`, start + index * 1000 + 500),
@@ -32,8 +33,8 @@ function compactingRuntime(store: ReturnType<typeof newConversationStore>, repli
   const summaries = { count: 0 };
   const models = { completeSimple: async () => assistant(`SUMMARY ${++summaries.count}`, Date.now()) };
   const runtime = conversationRuntime(
-    () => contextFor(agent, { compaction: { models, model: faux.getModel() } }),
-    store, { threshold: async () => 1 },
+    () => contextFor(agent, { compaction: { models, model: smallWindow(faux.getModel(), agent) } }),
+    store,
   );
   return { agent, runtime, summaries };
 }

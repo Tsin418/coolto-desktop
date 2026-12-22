@@ -1,7 +1,5 @@
 import type { IpcMain } from "electron";
 
-import { resolvePreferences } from "../../../preference/resolution.js";
-import type { PreferenceResolutionV1 } from "../../../preference/types.js";
 import type { PreferenceSignalReader } from "../../../agent-task/preference-signal-reader.js";
 import type { PreferenceSuggestionStore } from "../agent-task/preference-suggestion-store.js";
 import { PreferenceProposalService } from "./preference-proposal-service.js";
@@ -12,13 +10,11 @@ import {
   mutationInput,
   preferenceId,
   proposalId,
-  resolveInput,
   suggestionId,
-  type PreferenceResolveRequest,
 } from "./preference-ipc-validation.js";
 
 export const PREFERENCE_IPC_CHANNELS = [
-  "preferences:list", "preferences:get", "preferences:resolve",
+  "preferences:list",
   "preferences:prepare-create", "preferences:prepare-update",
   "preferences:prepare-create-from-suggestion",
   "preferences:prepare-disable", "preferences:prepare-enable",
@@ -39,12 +35,6 @@ export function registerPreferenceIpc(
     const store = await stores();
     return store.listViews(listFilter(input), await suggestions());
   });
-  ipc.handle("preferences:get", async (_event, id) => {
-    const store = await stores();
-    return store.getPreferenceView(preferenceId(id), await suggestions());
-  });
-  ipc.handle("preferences:resolve", async (_event, input) =>
-    resolveCurrent(await stores(), resolveInput(input)));
   ipc.handle("preferences:prepare-create", async (_event, input) =>
     (await proposals()).prepareCreate(createMutationInput(input)));
   ipc.handle("preferences:prepare-create-from-suggestion", async (_event, input, id) =>
@@ -74,21 +64,4 @@ export function registerPreferenceIpc(
     (await suggestions()).reject(suggestionId(id), (await signals()).evidenceResolver()));
   ipc.handle("preferences:suggestions:clear-suppressed", async () =>
     (await suggestions()).clearSuppressions());
-}
-
-async function resolveCurrent(
-  store: PreferenceSyncStore,
-  input: PreferenceResolveRequest,
-): Promise<PreferenceResolutionV1> {
-  return resolvePreferences({
-    preferences: await store.listPreferences(),
-    context: {
-      ownerId: store.ownerId, sessionId: input.sessionId ?? "settings",
-      turnId: input.turnId ?? "settings", actionId: input.actionId ?? "settings",
-      taskScope: input.taskScope ?? "global", targetFingerprint: input.targetFingerprint ?? null,
-      domain: input.domain ?? null,
-    },
-    ...(input.currentOverrides ? { currentOverrides: input.currentOverrides } : {}),
-    now: new Date().toISOString(),
-  });
 }

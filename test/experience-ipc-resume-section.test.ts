@@ -60,10 +60,9 @@ async function wire() {
   const store = await LocalSyncStore.open(
     "local://desktop", `user-${Math.random().toString(16).slice(2)}`,
   );
-  const ready = async () => undefined;
-  const experiences = new ExperienceSyncStore(store, () => undefined, ready);
+  const experiences = new ExperienceSyncStore(store, () => undefined);
   const proposals = new ExperienceProposalService(
-    store, new ExperienceMutationExecutor(store, () => undefined), ready,
+    store, new ExperienceMutationExecutor(store, () => undefined),
   );
   const handlers = new Map<string, Handler>();
   registerExperienceIpc(

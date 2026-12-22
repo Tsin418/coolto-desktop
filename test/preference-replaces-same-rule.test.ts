@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { noop, openStore, ready } from "./support/tracker-real-store.js";
+import { noop, openStore } from "./support/tracker-real-store.js";
 import type { PreferenceMutationInputV1 } from "../src/preference/types.js";
 
 const { PreferenceProposalService } = await import("../src/desktop/main/preference/preference-proposal-service.js");
@@ -10,8 +10,8 @@ const { PreferenceSyncStore } = await import("../src/desktop/main/preference/pre
 // A second "简历语气" stood next to the first one: both read 已启用 and only one was ever used.
 async function world() {
   const owner = "user-1";
-  const store = new PreferenceSyncStore(owner, await openStore(), noop, ready);
-  const proposals = new PreferenceProposalService(owner, store, ready);
+  const store = new PreferenceSyncStore(owner, await openStore(), noop);
+  const proposals = new PreferenceProposalService(owner, store);
   const save = async (input: PreferenceMutationInputV1) =>
     proposals.execute((await proposals.prepareCreate(input)).id);
   return { store, proposals, save };

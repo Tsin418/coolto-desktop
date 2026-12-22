@@ -119,8 +119,8 @@ function harness() {
   storage.seed("job_description", "jd-1", { title: "JD snapshot" });
   storage.seed("resume", "resume-1", { title: "Resume snapshot", contentHash: hash });
   storage.seed("application", "app-1", applicationPayload());
-  const store = new ApplicationSyncStore(storage, () => {}, async () => {});
-  const events = new StatusEventReader(storage, async () => {});
+  const store = new ApplicationSyncStore(storage, () => {});
+  const events = new StatusEventReader(storage);
   return { storage, store, events };
 }
 

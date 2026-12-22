@@ -11,9 +11,11 @@ import { buildExperienceUpdate } from "./experience-write-mapping.js";
  * Version 0.1.27 replaced the text of an experience with the reference when a material was linked
  * to it. Puts the text back above the reference, as linking writes it today. Only a text that is
  * nothing but references, written by that version, is touched, so an edit made since then stays.
+ * A record with an open save problem waits: a write would close the problem without asking.
  */
 export function repairOverwrittenTexts(local: LocalSyncStore, archive: ExperienceRevisionArchive): void {
   for (const entity of liveEntities(local, "experience")) {
+    if (entity.syncStatus === "conflict" || entity.syncStatus === "failed") continue;
     const experience = toExperienceDetail(entity);
     const current = experience.currentRevision;
     if (!current || !isOnlyReferences(current.content)) continue;

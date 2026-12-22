@@ -9,10 +9,8 @@ import { executeLocalClear } from "../src/desktop/main/privacy/local-clear-servi
 
 function operations(overrides: Partial<Parameters<typeof executeLocalClear>[0]> = {}) {
   const calls: string[] = [];
-  const cloudRequests: string[] = [];
   return {
     calls,
-    cloudRequests,
     operations: {
       agentRunning: false,
       quiesce: async () => undefined,
@@ -20,22 +18,21 @@ function operations(overrides: Partial<Parameters<typeof executeLocalClear>[0]> 
       clearBusiness: async () => { calls.push("business"); },
       clearBrowser: async () => { calls.push("browser"); },
       clearRendererStorage: async () => { calls.push("renderer"); },
-      clearDeviceIdentity: async () => { calls.push("device"); },
-      clearSession: async () => { calls.push("session"); },
+      clearCredentials: async () => { calls.push("credentials"); },
+      closeWorkspace: async () => { calls.push("workspace"); },
       ...overrides,
     },
   };
 }
 
-test("local clear stops at an active agent without cloud calls", async () => {
+test("local clear stops at an active agent", async () => {
   const fixture = operations({ agentRunning: true });
   const result = await executeLocalClear(fixture.operations);
   assert.equal(result.status, "blocked");
   assert.deepEqual(fixture.calls, []);
-  assert.deepEqual(fixture.cloudRequests, []);
 });
 
-test("local clear is ordered, preserves cloud, and reports retryable scope failures", async () => {
+test("local clear is ordered and reports retryable scope failures", async () => {
   let failOnce = true;
   const fixture = operations({
     clearBrowser: async () => {
@@ -48,25 +45,13 @@ test("local clear is ordered, preserves cloud, and reports retryable scope failu
   });
   const first = await executeLocalClear(fixture.operations);
   assert.equal(first.status, "partial_failure");
-  assert.equal(first.cloudAssets, "preserved");
   assert.deepEqual(first.failed, [{ scope: "browser", code: "local_clear_failed" }]);
-  assert.deepEqual(fixture.calls, ["sync", "business", "browser", "renderer", "device"]);
+  assert.deepEqual(fixture.calls, ["sync", "business", "browser", "renderer", "credentials"]);
 
   const second = await executeLocalClear(fixture.operations);
   assert.equal(second.status, "cleared");
   assert.deepEqual(second.failed, []);
-  assert.equal(fixture.cloudRequests.length, 0);
-});
-test("deletion cleanup forwards the recovered account email to device identity removal", async () => {
-  const fixture = operations();
-  let clearedEmail: string | undefined;
-  fixture.operations.accountEmail = "a@example.com";
-  fixture.operations.clearDeviceIdentity = async (accountEmail) => {
-    clearedEmail = accountEmail;
-  };
-  const result = await executeLocalClear(fixture.operations);
-  assert.equal(result.status, "cleared");
-  assert.equal(clearedEmail, "a@example.com");
+  assert.equal(fixture.calls.at(-1), "workspace", "the workspace closes only after everything else went");
 });
 test("local clear quiesces schedulers before deleting scopes", async () => {
   const fixture = operations({
@@ -96,12 +81,11 @@ test("offline local clear still purges the current owner without UserServices", 
     clearSync: async () => undefined,
     clearBrowser: async () => undefined,
     clearRendererStorage: async () => undefined,
-    clearSession: async () => undefined,
-    clearDeviceIdentity: async () => undefined,
+    clearCredentials: async () => undefined,
+    closeWorkspace: async () => undefined,
     clearAccountDirectories: async (ownerId) => { calls.push(`dirs:${ownerId}`); },
-    clearPrivacyState: async (ownerId) => { calls.push(`privacy:${ownerId}`); },
   };
-  const local = createLocalClearOperations(input, "owner-a", "a@example.com");
+  const local = createLocalClearOperations(input, "owner-a");
   await local.clearBusiness();
-  assert.deepEqual(calls, ["dirs:owner-a", "privacy:owner-a"]);
+  assert.deepEqual(calls, ["dirs:owner-a"]);
 });

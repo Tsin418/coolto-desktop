@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -44,6 +45,57 @@ export const JOB = [
   "1. 负责交易与订单系统的设计、开发与性能优化；", "2. 参与微服务架构演进，保障高并发场景下的稳定性；",
   "任职要求：", "1. 熟悉 Go 或 Java，了解微服务与消息队列（Kafka/RocketMQ）；", "2. 熟悉 MySQL、Redis；",
 ].join("\n");
+
+/** Typed into the form by hand; the requirements are read out of the text. */
+export const HAND_JOB = {
+  title: "平台研发工程师", company: "青石网络（虚构）",
+  text: "【平台研发工程师】青石网络（虚构）\n任职要求：\n1. 熟悉 Go 与分布式系统；\n2. 有限流或高并发经验。",
+};
+/** Pasted into a chat and left on its approval card, across a reload and a restart. */
+export const WAITING_JOB = {
+  title: "支付研发工程师", company: "南湾支付（虚构）",
+  text: "【支付研发工程师】南湾支付（虚构）\n任职要求：\n1. 熟悉支付渠道与对账；\n2. 熟悉 MySQL。",
+};
+export const COMPANY = "星河科技（虚构）";
+
+/** An interview invitation, as pasted from a mail program. Always for a day still to come. */
+export function interviewMail(now = new Date()) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 15, 0);
+  const two = (value) => String(value).padStart(2, "0");
+  const timeQuote = `${day.getFullYear()}年${day.getMonth() + 1}月${day.getDate()}日 15:00`;
+  const date = [day.getFullYear(), two(day.getMonth() + 1), two(day.getDate())];
+  return {
+    startsAt: `${date.join("-")}T15:00`, stamp: `${date.join("")}T150000`, timeQuote,
+    link: "https://meeting.example.com/j/73220", interviewer: "周老师",
+    quotes: ["您的简历已通过筛选", "诚邀您参加第一轮视频面试"],
+    text: [`主题：【${COMPANY}】后端开发工程师面试邀请`, "发件人：hr@xinghe.example.com", "",
+      `${PERSON}，您好！`, "您的简历已通过筛选，诚邀您参加第一轮视频面试。", `时间：${timeQuote}，约 40 分钟`,
+      "会议链接：https://meeting.example.com/j/73220", "面试官：周老师", `${COMPANY}人力资源部`].join("\n"),
+  };
+}
+
+/** An application form on this computer, for the built-in browser. Counts what is really sent. */
+export async function startFormSite() {
+  const seen = { submitted: 0 };
+  const server = createServer((request, response) => {
+    if (request.method === "POST") seen.submitted += 1;
+    response.writeHead(request.url === "/apply" ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
+    response.end(request.url === "/apply" ? FORM_PAGE : "");
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return {
+    seen, url: `http://127.0.0.1:${server.address().port}/apply`,
+    close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }),
+  };
+}
+
+const FORM_PAGE = `<!doctype html><html lang="zh-CN"><head><title>投递申请表</title></head><body>
+<h1>后端开发工程师 投递申请表</h1><form method="post" action="/submit">
+<p><label for="name">姓名</label> <input id="name" name="name"></p>
+<p><label for="phone">手机</label> <input id="phone" name="phone" type="tel"></p>
+<p><label for="email">邮箱</label> <input id="email" name="email" type="email"></p>
+<p><label for="about">自我评价</label> <textarea id="about" name="about"></textarea></p>
+<p><button type="submit">提交申请</button></p></form></body></html>`;
 
 /** Writes a PDF, a DOCX and a PNG into `directory` and returns their paths. */
 export async function writeFixtures(directory) {

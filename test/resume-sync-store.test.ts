@@ -16,7 +16,6 @@ test("new resume save reuses its local identity after draft linking fails", asyn
   const store = new ResumeSyncStore(
     fake as unknown as LocalSyncStore,
     () => undefined,
-    async () => undefined,
     async () => {
       linkAttempts += 1;
       if (linkAttempts === 1) throw new Error("draft link failed");
@@ -45,7 +44,6 @@ test("publishing a general resume keeps jdId null in the local Outbox", async ()
   const resumes = new ResumeSyncStore(
     fake as unknown as LocalSyncStore,
     () => undefined,
-    async () => undefined,
     async () => undefined,
   );
   const { store, proposalBuilder, ready } = await createReadySaveFixture();

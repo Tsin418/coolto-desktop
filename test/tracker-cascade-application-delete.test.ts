@@ -56,13 +56,12 @@ async function world(wrap = (store: Store): AppStorage => store) {
     "local://desktop", `user-${Math.random().toString(16).slice(2)}`,
   );
   const noop = () => undefined;
-  const ready = async () => undefined;
-  const applications = new ApplicationSyncStore(wrap(store), noop, ready);
-  const interviews = new InterviewSyncStore(store, noop, ready);
-  const notes = new NoteSyncStore(store, noop, ready);
-  const reminders = new ReminderSyncStore(store, noop, ready);
+  const applications = new ApplicationSyncStore(wrap(store), noop);
+  const interviews = new InterviewSyncStore(store, noop);
+  const notes = new NoteSyncStore(store, noop);
+  const reminders = new ReminderSyncStore(store, noop);
   const detail = new ApplicationTrackerDetailService(
-    new StatusEventReader(store, ready), interviews, notes, reminders,
+    new StatusEventReader(store), interviews, notes, reminders,
   );
   async function seed(companyName: string) {
     const application = await applications.createApplication({

@@ -1,43 +1,14 @@
-export const PRIVACY_POLICY_VERSION = "privacy-2026-10-18-v1" as const;
-
-export type PrivacyConsentStatus =
-  | "accepted"
-  | "required"
-  | "declined"
-  | "withdrawn";
-
-export interface PrivacyPolicyView {
-  policyVersion: string;
-  contentHash: string;
-  effectiveAt: string;
-  changeClass: "major" | "minor";
-}
-
-export interface PrivacyConsentView {
-  policyVersion: string;
-  status: PrivacyConsentStatus;
-  acceptedAt: string | null;
-  decisionAt: string | null;
-}
-
-export interface PrivacyConsentDecision {
-  policyVersion: string;
-  contentHash: string;
-  decision: "accept" | "decline" | "withdraw";
-  deviceId: string;
-  appVersion: string;
-}
+export const PRIVACY_POLICY_VERSION = "privacy-2026-12-23-v1" as const;
 
 export type ExportSnapshotMode =
   | "synchronized"
   | "local_pending"
   | "offline_stale";
 
-export interface ExportSnapshotRequest {
-  schemaVersion: 1;
-  includeRevisionHistory: true;
-}
-
+/**
+ * The export file keeps the names it had when the records came from a server, so that files of
+ * every version can be restored and decrypted by the same code.
+ */
 export interface CloudExportSnapshotEntry {
   path: string;
   kind: string;
@@ -65,55 +36,4 @@ export interface CloudExportSnapshotV1 {
   relationshipCount: number;
   relationshipSha256: string;
   rootSha256: string;
-}
-
-export type DeletionStatus =
-  | "awaiting_control_ack"
-  | "pending_deletion"
-  | "processing"
-  | "partial_failure"
-  | "completed"
-  | "failed";
-
-export type DeletionStepStatus =
-  | "pending"
-  | "completed"
-  | "failed"
-  | "not_applicable";
-
-export interface DeletionStepView {
-  name: "cloud_assets" | "sync_history" | "identity" | "third_party_boundary";
-  status: DeletionStepStatus;
-  updatedAt: string;
-  errorCode: string | null;
-}
-
-export interface DeletionRequestView {
-  requestId: string;
-  status: DeletionStatus;
-  retryable: boolean;
-  steps: DeletionStepView[];
-  thirdPartyDataUnaffected: true;
-  updatedAt: string;
-  completedAt: string | null;
-}
-
-export interface DeletionStartResponse extends DeletionRequestView {
-  deletionControlToken: string;
-}
-
-export interface DeletionAckResponse {
-  requestId: string;
-  status: "acknowledged";
-}
-
-export interface PrivacyRequester {
-  request<T>(path: string, init?: RequestInit): Promise<T>;
-  requestControl<T>(path: string, token: string, init?: RequestInit): Promise<T>;
-  getJson<T>(path: string, signal?: AbortSignal): Promise<T>;
-  requestAckReplay<T>(
-    path: string,
-    idempotencyKey: string,
-    init?: RequestInit,
-  ): Promise<T>;
 }

@@ -1,10 +1,9 @@
 import { app, dialog, shell, type BrowserWindow, type IpcMain } from "electron";
 
-import { LOCAL_DESKTOP_EMAIL } from "../../../local-desktop.js";
 import type { RestoreResult } from "../../shared/types/data-restore.js";
-import type { DesktopAuthService } from "../auth-service.js";
 import { clearCurrentOwner, createLocalClearOperations, type ClearLocalIpcInput } from "../clear-local-data.js";
 import { hostText } from "../host-language.js";
+import type { LocalWorkspace } from "../local-workspace.js";
 import { removeEveryOwnersData } from "../recovery/set-aside.js";
 import { countUnreadableOf } from "../recovery/unreadable-records.js";
 import { WorkspaceRecovery } from "../recovery/workspace-recovery.js";
@@ -21,7 +20,7 @@ export const DATA_RESTORE_IPC_CHANNELS = [
 ] as const;
 
 export interface DataRestoreIpcInput {
-  auth: DesktopAuthService;
+  workspace: LocalWorkspace;
   window: BrowserWindow;
   services: UserServicesResolver;
   clearLocal: ClearLocalIpcInput;
@@ -29,7 +28,7 @@ export interface DataRestoreIpcInput {
 
 /** Restoring an export, and getting back into the app when the saved data does not open. */
 export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcInput): void {
-  const { auth, clearLocal, services, window } = input;
+  const { clearLocal, services, window, workspace } = input;
   const recovery = createRecovery(input);
   const restore = new DataRestoreService({
     chooseFile: async () => {
@@ -44,7 +43,7 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
     },
     targets: async () => {
       if ((await recovery.check()).problem !== null) return undefined;
-      return restoreTargets(auth, services);
+      return restoreTargets(workspace, services);
     },
     makeRoom: () => recovery.makeRoom(),
     assertIdle: () => {
@@ -75,7 +74,7 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
   ipcMain.handle("data:recovery:check", () => recovery.check());
   ipcMain.handle("data:recovery:unreadable", async () => {
     const { apiBaseUrl, ownerId } = await services.get();
-    return countUnreadableOf(auth.requireSyncStore(), apiBaseUrl, ownerId);
+    return countUnreadableOf(workspace.requireStore(), apiBaseUrl, ownerId);
   });
   ipcMain.handle("data:recovery:open-folder", async () => {
     const failure = await shell.openPath(app.getPath("userData"));
@@ -87,45 +86,43 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
   });
 }
 
-function createRecovery({ auth, services, clearLocal }: DataRestoreIpcInput): WorkspaceRecovery {
+function createRecovery({ workspace, services, clearLocal }: DataRestoreIpcInput): WorkspaceRecovery {
   const userData = app.getPath("userData");
   return new WorkspaceRecovery({
-    userData, apiBaseUrl: auth.apiBaseUrl,
+    userData, apiBaseUrl: workspace.apiBaseUrl,
     openStore: async () => {
-      await auth.restore();
-      if (!auth.privacy.isCloudBusinessAllowed) return undefined;
-      await auth.resumeAfterPrivacy();
-      return auth.requireSyncStore();
+      await workspace.open();
+      return workspace.requireStore();
     },
     openServices: () => services.get(),
     close: async () => {
       await services.clear("account_changed");
-      await auth.close();
+      workspace.close();
     },
-    ownerId: () => auth.localOwnerId(),
+    ownerId: () => workspace.ownerId(),
     restReadable: async (ownerId) => {
-      const { records, unreadable } = await new ConversationRecords(auth.apiBaseUrl, ownerId).all();
+      const { records, unreadable } = await new ConversationRecords(workspace.apiBaseUrl, ownerId).all();
       return records.length > 0 || unreadable === 0;
     },
     clear: (ownerId) => executeLocalClear(createLocalClearOperations(
       ownerId ? clearLocal : {
-        ...clearLocal, clearDeviceIdentity: async (email) => {
-          await clearLocal.clearDeviceIdentity(email);
+        ...clearLocal, clearCredentials: async () => {
+          await clearLocal.clearCredentials();
           await removeEveryOwnersData(userData);
         },
       },
-      ownerId, LOCAL_DESKTOP_EMAIL, true,
+      ownerId, true,
     )),
   });
 }
 
 async function restoreTargets(
-  auth: DesktopAuthService, services: UserServicesResolver,
+  workspace: LocalWorkspace, services: UserServicesResolver,
 ): Promise<RestoreTargets> {
   const current = await services.get();
   const { material } = current;
   return {
-    ownerId: current.ownerId, apiBaseUrl: current.apiBaseUrl, syncStore: auth.requireSyncStore(),
+    ownerId: current.ownerId, apiBaseUrl: current.apiBaseUrl, syncStore: workspace.requireStore(),
     drafts: createElectronResumeDraftRepository(current.apiBaseUrl, current.ownerId),
     deliveryFiles: current.deliveryResumeFiles, answers: current.agentHarness.answers,
     material: {

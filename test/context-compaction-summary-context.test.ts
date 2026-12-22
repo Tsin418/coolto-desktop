@@ -6,6 +6,7 @@ import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/provid
 
 import { createCooltoAgent } from "../src/agent/create-agent.js";
 import { maybeCompactAgentContext } from "../src/desktop/main/context-compaction.js";
+import { smallWindow } from "./support/small-window-model.js";
 
 // Compaction replaces older history with a role:"compactionSummary" message.
 // pi-agent-core's default message conversion drops that role, so the agent must
@@ -32,7 +33,7 @@ test("the compaction summary reaches the model on the next prompt", async () => 
     user("z".repeat(10_000)), assistant("recent reply")]);
   const models = { completeSimple: async () => assistant("SUMMARY-MARKER: user wants a PM resume") } as never;
 
-  assert.equal(await maybeCompactAgentContext(agent, { models, model: faux.getModel() as never, thresholdTokens: 1 }), true);
+  assert.equal(await maybeCompactAgentContext(agent, { models, model: smallWindow(faux.getModel(), agent) }), true);
   assert.equal(agent.getMessages()[0]?.role, "compactionSummary");
   await agent.prompt("继续");
 

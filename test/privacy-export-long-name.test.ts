@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { DataExportService } from "../src/desktop/main/privacy/data-export-service.js";
+import { buildLocalBusinessSnapshot } from "../src/desktop/main/privacy/local-business-export-snapshot.js";
 
 // Windows (255 UTF-16 units) and macOS (255 UTF-8 bytes) both allow a 220-character
 // name, and the save dialog accepts it. The temporary file beside it must not be longer.
@@ -15,18 +16,17 @@ test("exports to a long file name the save dialog accepted", async () => {
     await writeFile(join(root, name), "probe");
     await rm(join(root, name));
     const service = new DataExportService(
-      { exportSnapshot: async () => null } as never,
-      { read: async () => ({ payload: {}, hasPending: false }) } as never,
+      { read: async () => ({ payload: {} }) },
       { choosePath: async () => join(root, name) },
       () => ({ ownerId: "owner", apiBaseUrl: "local://desktop", scopeDigest: "digest" }),
+      { read: async () => buildLocalBusinessSnapshot({ source: { listEntities: () => [] }, accountScopeDigest: "digest" }) },
     );
     const result = await service.export({
       includeConversations: false,
       includeDrafts: false,
       includeTasks: false, includeFiles: false,
-      includeCloudAssets: false,
       passphrase: "correct horse battery staple",
-    } as never);
+    });
     assert.equal(result.status, "exported");
     assert.deepEqual(await readdir(root), [name], "only the export is left, no temporary file");
   } finally {

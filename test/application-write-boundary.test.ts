@@ -197,7 +197,7 @@ function harness(withApplication = false): {
     contentHash: "a".repeat(64),
   });
   if (withApplication) storage.seed("application", "app-1", applicationPayload(), 1);
-  const store = new ApplicationSyncStore(storage, () => {}, async () => {});
+  const store = new ApplicationSyncStore(storage, () => {});
   return { storage, store, proposals: new ApplicationProposalService(storage, store) };
 }
 

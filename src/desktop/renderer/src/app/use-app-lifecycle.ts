@@ -108,15 +108,15 @@ export function useAppLifecycle(
     });
   }
 
-  watch(shell.user, (next, previous) => {
+  watch(shell.workspaceOpen, (next, previous) => {
     if (previous && !next) firstVisit.value = false;
   });
   watch(shell.agentTaskFocusRequest, (request) => {
     if (request) void openAgentTaskFromBrowser();
   });
   let handledPageHandoff = 0;
-  watch([shell.browserPageHandoff, shell.current, shell.user], ([request, conversation, account]) => {
-    const claimed = claimBrowserPageHandoff(request, handledPageHandoff, Boolean(conversation && account));
+  watch([shell.browserPageHandoff, shell.current, shell.workspaceOpen], ([request, conversation, open]) => {
+    const claimed = claimBrowserPageHandoff(request, handledPageHandoff, Boolean(conversation && open));
     if (claimed === null || !conversation) return;
     handledPageHandoff = claimed;
     if (shell.activeView.value !== "chat") guardNavigation(() => shell.selectChat(conversation.id));

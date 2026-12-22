@@ -36,7 +36,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
   return next(specifier, context);
 }`)}`);
 
-const { DesktopAuthService } = await import("../src/desktop/main/auth-service.js");
+const { LocalWorkspace } = await import("../src/desktop/main/local-workspace.js");
 const { ProfileSyncStore } = await import("../src/desktop/main/profile/profile-sync-store.js");
 
 const EXPERIENCE = "0190aaaa-0000-7000-8000-0000000000e1";
@@ -56,33 +56,31 @@ const sessionFile = () => join(userData, "auth", "session.coolto");
 
 /** First launch; `saveData` stores one experience, `readProfile` also opens the profile once. */
 async function firstLaunch(options: { saveData?: boolean; readProfile?: boolean } = {}): Promise<string> {
-  const auth = new DesktopAuthService();
+  const workspace = new LocalWorkspace();
   try {
-    const user = await auth.restore();
-    assert.ok(user);
-    const store = auth.requireSyncStore();
+    const user = await workspace.open();
+    const store = workspace.requireStore();
     if (options.saveData ?? true) {
       store.enqueue({ operationId: "0190aaaa-0000-7000-8000-0000000000a1", entityType: "experience",
         entityId: EXPERIENCE, action: "create", expectedVersion: null, payload: { title: "kept" } });
     }
     if (options.readProfile ?? true) {
-      await new ProfileSyncStore(user.id, store, () => undefined, async () => undefined).getUserProfile();
+      await new ProfileSyncStore(user.id, store, () => undefined).getUserProfile();
     }
     return user.id;
   } finally {
-    await auth.dispose();
+    workspace.close();
   }
 }
 
 /** A later launch: who the workspace belongs to, and whether the saved experience is there. */
 async function relaunch(): Promise<{ userId: string; title: unknown }> {
-  const auth = new DesktopAuthService();
+  const workspace = new LocalWorkspace();
   try {
-    const user = await auth.restore();
-    assert.ok(user);
-    return { userId: user.id, title: auth.requireSyncStore().getEntity("experience", EXPERIENCE)?.payload.title };
+    const user = await workspace.open();
+    return { userId: user.id, title: workspace.requireStore().getEntity("experience", EXPERIENCE)?.payload.title };
   } finally {
-    await auth.dispose();
+    workspace.close();
   }
 }
 
@@ -117,14 +115,28 @@ for (const [name, damage] of DAMAGE) {
   });
 }
 
-test("the saved login is enough when the copy and the profile row are missing", async () => {
+test("the sign-in file of 0.1.27 is enough when the copy and the profile row are missing", async () => {
   const userId = await firstLaunch({ readProfile: false });
-  const session = await readFile(sessionFile());
   await forgetCopies();
   await mkdir(join(userData, "auth"));
-  await writeFile(sessionFile(), session);
+  await writeFile(sessionFile(), `enc:${JSON.stringify({
+    version: 1, apiBaseUrl: "local://desktop", accessToken: "local-desktop-token",
+    currentUser: { id: userId, email: "local@desktop", status: "active", deviceId: "0190aaaa-0000-7000-8000-0000000000d1" },
+  })}`);
   await writeFile(identityFile(), "");
   assert.deepEqual(await relaunch(), { userId, title: "kept" });
+});
+
+test("a sign-in to another server does not name the owner of the local data", async () => {
+  await firstLaunch({ readProfile: false });
+  await forgetCopies();
+  await mkdir(join(userData, "auth"));
+  await writeFile(sessionFile(), `enc:${JSON.stringify({
+    version: 1, apiBaseUrl: "https://api.example.com", accessToken: "t",
+    currentUser: { id: "somebody-else", email: "a@example.com", deviceId: "d" },
+  })}`);
+  await writeFile(identityFile(), "");
+  await assert.rejects(relaunch(), /本机身份文件已损坏/u);
 });
 
 test("saved data whose owner cannot be worked out is reported, never replaced by an empty workspace", async () => {

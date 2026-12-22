@@ -38,9 +38,9 @@ class FakeLocalSyncStore {
 test("editing another field keeps a stored unrecognized careerStage readable", async () => {
   const local = new FakeLocalSyncStore();
   const store = new ProfileSyncStore(
-    "owner-1", local as unknown as LocalSyncStore, () => undefined, async () => undefined,
+    "owner-1", local as unknown as LocalSyncStore, () => undefined,
   );
-  const proposals = new ProfileProposalService(store, async () => undefined);
+  const proposals = new ProfileProposalService(store);
   const proposal = await proposals.prepareUpdate({ phone: "13800000000" });
   await proposals.execute(proposal.id);
   const after = await store.getUserProfile();

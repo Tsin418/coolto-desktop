@@ -5,17 +5,15 @@ import test from "node:test";
 import { desktopErrorMessage } from
   "../src/desktop/renderer/src/chat/desktop-error-message.js";
 
-test("background sync completion reloads the experience projection", async () => {
-  const [runtime, runtimeCore, preload, library] = await Promise.all([
-    source("../src/desktop/main/sync/sync-runtime.ts"),
-    source("../src/desktop/main/sync/sync-runtime-core.ts"),
-    source("../src/desktop/preload/index.ts"),
+test("a local write reloads the experience projection", async () => {
+  const [services, preload, library] = await Promise.all([
+    source("../src/desktop/main/create-user-services.ts"),
+    source("../src/desktop/preload/data-api.ts"),
     source("../src/desktop/renderer/src/experiences/use-experience-library.ts"),
   ]);
-  assert.match(runtimeCore, /finally[\s\S]+#listeners/u);
-  assert.match(runtime, /SyncRuntimeCore/u);
-  assert.match(preload, /sync:completed/u);
-  assert.match(library, /load\(selectedId\.value\)[\s\S]+onSyncCompleted\(reloadAfterSync\)/u);
+  assert.match(services, /const triggerSync = [\s\S]+?webContents\.send\("data:changed"\)/u);
+  assert.match(preload, /onChanged: \(listener\) => subscribeIpc\("data:changed", listener\)/u);
+  assert.match(library, /load\(selectedId\.value\)[\s\S]+onChanged\(reloadAfterChange\)/u);
 });
 
 test("resume IPC failures become user-facing messages", () => {

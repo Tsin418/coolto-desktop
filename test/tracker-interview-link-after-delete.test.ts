@@ -46,11 +46,10 @@ async function world() {
     "local://desktop", `user-${Math.random().toString(16).slice(2)}`,
   );
   const noop = () => undefined;
-  const ready = async () => undefined;
-  const applications = new ApplicationSyncStore(store, noop, ready);
-  const interviews = new InterviewSyncStore(store, noop, ready);
-  const notes = new NoteSyncStore(store, noop, ready);
-  const reminders = new ReminderSyncStore(store, noop, ready);
+  const applications = new ApplicationSyncStore(store, noop);
+  const interviews = new InterviewSyncStore(store, noop);
+  const notes = new NoteSyncStore(store, noop);
+  const reminders = new ReminderSyncStore(store, noop);
   async function application(): Promise<string> {
     return (await applications.createApplication({
       companyName: "Acme", roleName: "Backend", deliveryMethod: "manual",

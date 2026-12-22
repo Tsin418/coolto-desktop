@@ -175,3 +175,12 @@
   bottom: 40px;
   width: 216px;
 }
+
+/* Text at 200% leaves about 400 px of height: the resumes covered the chats and the account row.
+   The sidebar then scrolls as one, with the account at the bottom. */
+@media (max-height: 599px) {
+  .sidebar { overflow-y: auto; scroll-padding-bottom: 64px; }
+  .sidebar > * { flex: none; }
+  .conversation-scroll { flex: none; overflow: visible; }
+  .sidebar-footer { position: sticky; bottom: -10px; z-index: 2; margin-top: auto; padding-bottom: 10px; background: var(--bg); }
+}

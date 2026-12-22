@@ -93,3 +93,13 @@ test("300 long conversations answer quickly", async () => {
   assert.deepEqual(hits.map((hit) => hit.id), [ids[299]]);
   assert.ok(elapsed < 1000, `took ${Math.round(elapsed)} ms`);
 });
+
+// A virus scanner holds a file for a moment. The conversation then stayed out of every search.
+test("a conversation that could not be read once is found when it can be read again", async () => {
+  const id = await conversation("锁住的对话", [user("关于 Flink 的问题")]);
+  const stub = (globalThis as any).__cooltoConversationSearchStub.safeStorage;
+  const { decryptString } = stub;
+  stub.decryptString = () => { throw new Error("EBUSY"); };
+  try { assert.deepEqual(await store.search("flink"), []); } finally { stub.decryptString = decryptString; }
+  assert.deepEqual((await store.search("flink")).map((hit) => hit.id), [id]);
+});

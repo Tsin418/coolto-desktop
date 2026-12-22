@@ -8,6 +8,7 @@ import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { createCooltoAgent } from "../src/agent/create-agent.js";
 import { createOpenAiCompatibleDependencies } from "../src/agent/openai-compatible-runtime.js";
 import { maybeCompactAgentContext } from "../src/desktop/main/context-compaction.js";
+import { smallWindow } from "./support/small-window-model.js";
 
 // OpenAI-compatible APIs reject a role:"tool" message that does not follow the
 // assistant message carrying its tool_call. Compaction keeps the latest
@@ -34,8 +35,8 @@ async function compact(messages: AgentMessage[]): Promise<AgentMessage[]> {
     model: faux.getModel(), streamFn: faux.provider.streamSimple.bind(faux.provider),
   });
   agent.replaceMessages(messages);
-  // Prompt limit 1 -> threshold 16,000 and a 12,000-token recent tail.
-  assert.equal(await maybeCompactAgentContext(agent, { models, model: faux.getModel() as never, thresholdTokens: 1 }), true);
+  // 16,000 tokens for the conversation, of which the recent tail takes 12,000.
+  assert.equal(await maybeCompactAgentContext(agent, { models, model: smallWindow(faux.getModel(), agent) }), true);
   return agent.getMessages();
 }
 

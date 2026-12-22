@@ -43,6 +43,7 @@ function conversations() {
   let next = 0;
   const detail = (id: string) => ({ id, title: "t", messages: messages.get(id) ?? [] });
   return {
+    list: async () => [],
     create: async () => { const id = `c${next += 1}`; messages.set(id, []); return detail(id) as never; },
     get: async (id: string) => detail(id) as never,
     loadMessages: async (id: string) => (messages.get(id) ?? []) as never,

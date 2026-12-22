@@ -13,18 +13,15 @@ export class AgentRuntimeContextStore {
   readonly #contextFactory: AgentContextFactory;
   readonly #store: ConversationStore;
   readonly #resumeDrafts: ResumeDraftService;
-  readonly #requireCloudBusinessAccess: () => void;
 
   public constructor(options: {
     contextFactory: AgentContextFactory;
     store: ConversationStore;
     resumeDrafts: ResumeDraftService;
-    requireCloudBusinessAccess?(): void;
   }) {
     this.#contextFactory = options.contextFactory;
     this.#store = options.store;
     this.#resumeDrafts = options.resumeDrafts;
-    this.#requireCloudBusinessAccess = options.requireCloudBusinessAccess ?? (() => undefined);
   }
 
   public get(conversationId: string): ConversationAgentContext | undefined {
@@ -37,7 +34,6 @@ export class AgentRuntimeContextStore {
    * build a context and the slower one would replace the cached transcript.
    */
   public async load(conversationId: string): Promise<ConversationAgentContext> {
-    this.#requireCloudBusinessAccess();
     const existing = this.#contexts.get(conversationId);
     if (existing) return existing;
     const inFlight = this.#pending.get(conversationId);

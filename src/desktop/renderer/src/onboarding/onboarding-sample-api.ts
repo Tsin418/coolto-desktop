@@ -140,7 +140,7 @@ export function createOnboardingSampleRuntime(
       detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
       overview: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
       syncIssues: async () => [], prepareRecovery: blocked,
-      executeRecovery: async () => undefined, retryPending: async () => undefined,
+      executeRecovery: async () => undefined,
     },
     interviews: childBlocked,
     notes: childBlocked,

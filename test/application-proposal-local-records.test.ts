@@ -3,9 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test, { after } from "node:test";
 
 import type { ApplicationUpdateInput } from "../src/tracker/types.js";
+import { syncScopeKey } from "../src/privacy/local-scope.js";
 import type { LocalSyncStore as Store } from "../src/desktop/main/sync/local-sync-store.js";
 
 // Real LocalSyncStore (SQLite + codec) with only the Electron surface stubbed.
@@ -27,6 +29,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
 }`)}`);
 
 const { LocalSyncStore } = await import("../src/desktop/main/sync/local-sync-store.js");
+const { SYNC_DATABASE_FILE } = await import("../src/desktop/main/sync/sync-directory.js");
 const { ApplicationSyncStore } = await import(
   "../src/desktop/main/application-library/application-sync-store.js"
 );
@@ -42,9 +45,10 @@ const HASH_OTHER_RESUME = "c".repeat(64);
 const CHANGED = /投递记录已变化，请重新检查后再确认/u;
 
 async function setup() {
-  const store: Store = await LocalSyncStore.open(
-    "local://desktop", `user-${Math.random().toString(16).slice(2)}`,
-  );
+  const ownerId = `user-${Math.random().toString(16).slice(2)}`;
+  const store: Store = await LocalSyncStore.open("local://desktop", ownerId);
+  const databasePath = join(
+    userData, "sync", syncScopeKey("local://desktop", ownerId), SYNC_DATABASE_FILE);
   const put = (entityType: "job_description" | "resume", id: string, payload: object) =>
     store.enqueue({
       operationId: crypto.randomUUID(), entityType, entityId: id,
@@ -52,14 +56,14 @@ async function setup() {
     });
   put("job_description", "jd-1", { title: "Backend JD" });
   put("resume", "res-1", { title: "Resume A", contentHash: HASH_FROZEN });
-  const applications = new ApplicationSyncStore(store, () => undefined, async () => undefined);
+  const applications = new ApplicationSyncStore(store, () => undefined);
   const proposals = new ApplicationProposalService(store, applications);
   const created = await proposals.prepareCreate({
     jdId: "jd-1", resumeId: "res-1", companyName: "Acme", roleName: "Backend",
     deliveryMethod: "manual",
   });
   const appId = (await proposals.execute(created.id)).id;
-  return { store, applications, proposals, appId };
+  return { store, applications, proposals, appId, databasePath };
 }
 
 function correction(overrides: Partial<ApplicationUpdateInput> = {}): ApplicationUpdateInput {
@@ -71,36 +75,36 @@ function correction(overrides: Partial<ApplicationUpdateInput> = {}): Applicatio
   };
 }
 
-/** The outbox lists one ready operation per entity: the oldest pending one. */
-function nextPending(store: Store, appId: string) {
-  return store
-    .listReadyOperations(new Date(Date.now() + 1e9).toISOString(), 500)
-    .find((operation) => operation.entityId === appId);
+function onDatabase<T>(path: string, run: (database: DatabaseSync) => T): T {
+  const database = new DatabaseSync(path);
+  try { return run(database); } finally { database.close(); }
 }
 
-/** Simulates the create being confirmed at version 1 (local edit counter untouched). */
-function confirmCreate(store: Store, appId: string): void {
-  const create = nextPending(store, appId);
-  assert.equal(create?.action, "create");
-  store.applyOperationResult({
-    operationId: create.operationId, entityId: appId, status: "applied",
-    appliedVersion: 1, errorCode: null,
-  }, new Date().toISOString());
+/** The operations noted for a record, in the order they were made. */
+function operations(path: string, appId: string) {
+  return onDatabase(path, (database) => database.prepare(
+    "SELECT operation_id AS id, action FROM local_outbox WHERE entity_id = ? ORDER BY rowid",
+  ).all(appId) as Array<{ id: string; action: string }>);
+}
+
+/** Only the confirmed version moves, as after a server took the record; the edit counter stays. */
+function moveConfirmedVersion(path: string, appId: string): void {
+  onDatabase(path, (database) => database.prepare(
+    "UPDATE sync_entities SET entity_version = 1 WHERE entity_id = ?").run(appId));
 }
 
 test("a status change on a never-synced local Application succeeds", async () => {
-  const { store, applications, proposals, appId } = await setup();
+  const { store, applications, proposals, appId, databasePath } = await setup();
   try {
     assert.equal(store.getEntity("application", appId)?.entityVersion, 0);
     const handle = await proposals.prepareTransition(appId, { toStatus: "screening" });
     const result = await proposals.execute(handle.id);
     assert.equal("status" in result ? result.status : undefined, "screening");
     assert.equal((await applications.getApplication(appId)).status, "screening");
-    confirmCreate(store, appId);
-    const transition = nextPending(store, appId);
-    assert.equal(transition?.action, "transition");
-    assert.equal(transition?.operationId, handle.id);
-    assert.equal(transition?.expectedVersion, 1);
+    const [create, transition, ...more] = operations(databasePath, appId);
+    assert.equal(create?.action, "create");
+    assert.deepEqual({ ...transition }, { id: handle.id, action: "transition" });
+    assert.deepEqual(more, []);
   } finally { store.close(); }
 });
 
@@ -139,12 +143,11 @@ for (const kind of kinds) {
   });
 
   test(`a ${kind} is rejected when the confirmed version moved after the proposal`, async () => {
-    const { store, applications, proposals, appId } = await setup();
+    const { store, applications, proposals, appId, databasePath } = await setup();
     try {
       const id = await prepare(proposals, kind, appId);
       const localVersion = store.getEntity("application", appId)?.localVersion;
-      confirmCreate(store, appId);
-      // Only the confirmed entity version moved; the local edit counter did not.
+      moveConfirmedVersion(databasePath, appId);
       assert.equal(store.getEntity("application", appId)?.entityVersion, 1);
       assert.equal(store.getEntity("application", appId)?.localVersion, localVersion);
       await assert.rejects(() => proposals.execute(id), CHANGED);
@@ -166,7 +169,7 @@ async function prepare(
 }
 
 test("the approval card shows the frozen fingerprint when the Resume is unchanged", async () => {
-  const { store, applications, proposals, appId } = await setup();
+  const { store, applications, proposals, appId, databasePath } = await setup();
   try {
     // The Resume is regenerated after the Application was recorded.
     store.enqueue({
@@ -179,10 +182,8 @@ test("the approval card shows the frozen fingerprint when the Resume is unchange
     await proposals.execute(proposal.id);
     const stored = await applications.getApplication(appId);
     assert.equal(stored.resumeContentHashSnapshot, proposal.resumeContentHashSnapshot);
-    confirmCreate(store, appId);
-    const update = nextPending(store, appId);
-    assert.equal(update?.action, "update");
-    assert.equal(update?.payload.resumeContentHashSnapshot, HASH_FROZEN);
+    assert.deepEqual(operations(databasePath, appId).map(({ action }) => action), ["create", "update"]);
+    assert.equal(store.getEntity("application", appId)?.payload.resumeContentHashSnapshot, HASH_FROZEN);
   } finally { store.close(); }
 });
 

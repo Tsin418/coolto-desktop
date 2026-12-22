@@ -232,6 +232,24 @@ test("deleting names the material and the experiences it is linked to; errors ar
   unmount();
 });
 
+test("a damaged material says so instead of looking empty, and can still be deleted", async () => {
+  const text = "这份材料的文件已损坏，读不出来。重新导入原来的文件就能恢复它。";
+  const items = [material("mat-1", { status: "ready" })];
+  const { root, unmount } = await page(items, {
+    get: async () => { throw wrapped("material:get", text); },
+    previewDelete: async () => ({
+      materialId: "mat-1", confirmationToken: "t-1", publishedAssetsPreserved: true, affectedExperiences: [],
+    }),
+    confirmDelete: async () => { items.length = 0; },
+  });
+  assert.equal(root.byClass("material-detail-error")[0]?.text, text);
+  assert.doesNotMatch(root.text, /没有可显示的文字|关联所选/u);
+  await click(root, "删除材料");
+  await click(root, "确认删除");
+  assert.match(root.text, /还没有材料/u);
+  unmount();
+});
+
 test("a library that could not be read is never shown as empty, and can be tried again", async () => {
   let broken = true;
   const { root, unmount } = await page([material("mat-1")], {

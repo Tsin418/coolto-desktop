@@ -71,18 +71,18 @@ export async function openWorkspace(ownerId = `user-${randomUUID()}`) {
   return {
     ownerId, targets, syncStore, drafts, deliveryFiles, materials, answers: harness.answers,
     conversations: new ConversationStore(API, ownerId),
-    experiences: new ExperienceSyncStore(syncStore, none, ready),
+    experiences: new ExperienceSyncStore(syncStore, none),
     history: ExperienceHistoryService.open(syncStore),
     experienceEdits: new ExperienceProposalService(
-      syncStore, new ExperienceMutationExecutor(syncStore, none), ready),
-    jds: new JdSyncStore(syncStore, none, ready),
-    resumes: new ResumeSyncStore(syncStore, none, ready, ready),
-    applications: new ApplicationSyncStore(syncStore, none, ready, deliveryFiles),
-    interviews: new InterviewSyncStore(syncStore, none, ready),
-    notes: new NoteSyncStore(syncStore, none, ready),
-    reminders: new ReminderSyncStore(syncStore, none, ready),
-    profiles: new ProfileSyncStore(ownerId, syncStore, none, ready),
-    preferences: new PreferenceSyncStore(ownerId, syncStore, none, ready),
+      syncStore, new ExperienceMutationExecutor(syncStore, none)),
+    jds: new JdSyncStore(syncStore, none),
+    resumes: new ResumeSyncStore(syncStore, none, ready),
+    applications: new ApplicationSyncStore(syncStore, none, deliveryFiles),
+    interviews: new InterviewSyncStore(syncStore, none),
+    notes: new NoteSyncStore(syncStore, none),
+    reminders: new ReminderSyncStore(syncStore, none),
+    profiles: new ProfileSyncStore(ownerId, syncStore, none),
+    preferences: new PreferenceSyncStore(ownerId, syncStore, none),
   };
 }
 
@@ -172,13 +172,13 @@ export async function exportWorkspace(
 ) {
   const scope = { ownerId: space.ownerId, apiBaseUrl: API, scopeDigest: "e".repeat(64) };
   const service = new DataExportService(
-    {} as never, createLocalExportReader(() => undefined, () => space.syncStore),
+    createLocalExportReader(() => undefined, () => space.syncStore),
     { choosePath: async () => path }, () => scope,
     { read: async (_scope: unknown, onDamaged: (count: number) => void) =>
       buildLocalBusinessSnapshot({ source: space.syncStore, accountScopeDigest: scope.scopeDigest, onDamaged }) },
   );
   return service.export({
-    includeCloudAssets: false, includeConversations: true, includeDrafts: true, includeTasks: true,
+    includeConversations: true, includeDrafts: true, includeTasks: true,
     includeFiles: true, passphrase: PASSPHRASE, ...options,
   });
 }

@@ -10,11 +10,9 @@ import { dateString, enumValue, nullableString, requiredString } from "./tracker
 export class StatusEventReader {
   public constructor(
     private readonly store: Pick<LocalSyncStore, "getEntity" | "listEntities">,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async list(applicationId?: string): Promise<ApplicationStatusEvent[]> {
-    await this.initialSync();
     return readEach(liveChildren(this.store, "application_status_event", applicationId), toStatusEvent)
       .sort(compareStatusEvents);
   }

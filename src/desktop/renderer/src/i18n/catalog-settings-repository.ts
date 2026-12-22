@@ -5,10 +5,7 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "自动化": "Automation",
   "让 Agent 定期复盘投递策略，或监控求职邮件中的截止日期与风险。":
     "Let the Agent periodically review your application strategy or watch job-search emails for deadlines and risks.",
-  "无法读取隐私政策": "Failed to load the privacy policy",
   "清除本机数据失败": "Failed to clear local data",
-  "继续确认删除": "Continue confirming deletion",
-  "不适用": "Not applicable",
   "个人资料": "Profile details",
   "低置信度，请核对": "Low confidence — please verify",
   "长期偏好变更": "Long-term preference change",

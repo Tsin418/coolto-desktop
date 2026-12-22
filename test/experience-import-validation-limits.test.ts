@@ -64,7 +64,7 @@ class FakeLocalSyncStore {
 function syncStore() {
   const local = new FakeLocalSyncStore();
   const store = new ExperienceSyncStore(
-    local as unknown as LocalSyncStore, () => undefined, async () => undefined,
+    local as unknown as LocalSyncStore, () => undefined,
   );
   return { local, store };
 }

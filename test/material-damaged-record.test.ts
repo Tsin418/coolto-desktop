@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { SelectedFileRegistry } from "../src/files/selected-file-registry.js";
+import { MaterialDeleteImpactService } from "../src/material/material-delete-impact.js";
 import { MaterialDamagedError } from "../src/material/material-damaged-error.js";
 import { RegistryMaterialFileBoundary } from "../src/material/material-file-boundary.js";
 import { MaterialImportService } from "../src/material/material-import-service.js";
@@ -52,4 +53,24 @@ test("importing the same file again repairs its damaged material", async (t) => 
   assert.equal((await add("甲.txt")).duplicate, false);
   assert.match((await open().get(id))!.parsedText!, /甲\.txt/u);
   assert.equal((await open().list()).length, 2);
+});
+
+test("a damaged material can be deleted, and the others stay", async (t) => {
+  const { id, open } = await damagedLibrary(t);
+  const deletion = new MaterialDeleteImpactService(open());
+  const impact = await deletion.preview(id);
+  assert.deepEqual([impact.materialId, impact.affectedExperiences], [id, []]);
+  await deletion.confirm(impact.confirmationToken);
+  assert.deepEqual((await open().list()).map((entry) => entry.asset.metadata.originalFilename), ["乙.txt"]);
+  assert.equal(await open().get(id), undefined);
+  await assert.rejects(deletion.confirm(impact.confirmationToken), /已取消或已使用/u);
+});
+
+test("a damaged material that was repaired meanwhile is not deleted unseen", async (t) => {
+  const { add, id, open } = await damagedLibrary(t);
+  const deletion = new MaterialDeleteImpactService(open());
+  const impact = await deletion.preview(id);
+  await add("甲.txt");
+  await assert.rejects(deletion.confirm(impact.confirmationToken), /材料已变化/u);
+  assert.match((await open().get(id))!.parsedText!, /甲\.txt/u);
 });

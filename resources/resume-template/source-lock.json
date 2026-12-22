@@ -43,12 +43,6 @@
       "target": "resources/resume-template/web-reference/generated-content.ts.source",
       "sha256": "1092e9f84919d5b14f0b1350705ab7836ed581e019917e3c9a3b4a984ad552a4",
       "size": 4000
-    },
-    {
-      "origin": "cv-agent-app/src/api/resumes.ts",
-      "target": "resources/resume-template/web-reference/resumes-api.ts.source",
-      "sha256": "e1d80ba07ed2de14d5558e58939d89e6f97a6420d9006121291baef5dc71ba14",
-      "size": 6220
     }
   ]
 }

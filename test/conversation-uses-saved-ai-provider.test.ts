@@ -34,16 +34,16 @@ function openContext(id: string) {
 
 async function withConversation(run: (input: {
   say: (text: string) => Promise<unknown>;
-  save: (provider: { baseUrl: string; modelId: string; apiKey?: string }) => Promise<unknown>;
+  save: (provider: { baseUrl: string; modelId: string; apiKey?: string; contextWindow?: number }) => Promise<unknown>;
   context: () => ReturnType<typeof openContext>;
   mocks: [ProviderMock, ProviderMock];
-}) => Promise<void>, threshold?: () => Promise<number | undefined>): Promise<void> {
+}) => Promise<void>): Promise<void> {
   const userData = await mkdtemp(join(tmpdir(), "coolto-saved-provider-"));
   const mocks: [ProviderMock, ProviderMock] = [await startProviderMock(), await startProviderMock()];
   const conversations = newConversationStore();
   const { id } = await conversations.create();
   let context: ReturnType<typeof openContext> | undefined;
-  const runtime = runtimeWith(() => context = openContext(id), conversations, threshold);
+  const runtime = runtimeWith(() => context = openContext(id), conversations);
   const settings = new ElectronAiProviderStore(userData);
   try {
     await run({ say: (text) => runtime.prompt({ conversationId: id, text }),
@@ -103,7 +103,8 @@ test("compaction uses the turn's address, model, key and window, also when Setti
     // The default address is DeepSeek with its 1M window; an unlisted model gets a smaller one.
     await say("建立上下文").catch(() => undefined);
     const windowBefore = context().compaction!.model!.contextWindow;
-    await save({ baseUrl: first.baseUrl, modelId: "model-one", apiKey: "key-one" });
+    // Small enough that the 20,000 tokens below do not fit next to the instructions.
+    await save({ baseUrl: first.baseUrl, modelId: "model-one", apiKey: "key-one", contextWindow: 44_000 });
     context().agent.replaceMessages([
       { role: "user", content: [{ type: "text", text: "x".repeat(80_000) }], timestamp: 1 }]);
     first.answer(async (request, response) => {
@@ -117,7 +118,7 @@ test("compaction uses the turn's address, model, key and window, also when Setti
     assert.deepEqual(sent(second), []);
     assert.equal(context().compaction!.model!.id, "model-two", "the next turn compacts for the new model");
     assert.notEqual(context().compaction!.model!.contextWindow, windowBefore);
-  }, async () => 1));
+  }));
 
 test("an approval's follow-up answer is a new turn too", () =>
   withConversation(async ({ say, save, context, mocks: [first, second] }) => {

@@ -8,6 +8,7 @@ import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { createCooltoAgent } from "../src/agent/create-agent.js";
 import { createOpenAiCompatibleDependencies } from "../src/agent/openai-compatible-runtime.js";
 import { maybeCompactAgentContext } from "../src/desktop/main/context-compaction.js";
+import { smallWindow } from "./support/small-window-model.js";
 
 // The compaction summary is a separate completeSimple request. It must carry the
 // key configured for the user's OpenAI-compatible endpoint, and it must never
@@ -50,7 +51,7 @@ test("the compaction summary request carries the configured API key, not the env
       const deps = createOpenAiCompatibleDependencies("deepseek-v4-flash", baseUrl, () => "sk-user-configured");
       const agent = longConversationAgent();
       const compacted = await maybeCompactAgentContext(agent, {
-        ...(deps.models ? { models: deps.models } : {}), model: deps.model, thresholdTokens: 1,
+        ...(deps.models ? { models: deps.models } : {}), model: smallWindow(deps.model, agent),
       });
       assert.equal(compacted, true);
       assert.deepEqual(seen.map((headers) => headers.authorization), ["Bearer sk-user-configured"]);
@@ -66,8 +67,9 @@ test("without a configured key no request sends the env key to a custom base URL
   try {
     await withSummaryServer(async (baseUrl, seen) => {
       const deps = createOpenAiCompatibleDependencies("deepseek-v4-flash", baseUrl, () => "");
-      const compacted = await maybeCompactAgentContext(longConversationAgent(), {
-        ...(deps.models ? { models: deps.models } : {}), model: deps.model, thresholdTokens: 1,
+      const agent = longConversationAgent();
+      const compacted = await maybeCompactAgentContext(agent, {
+        ...(deps.models ? { models: deps.models } : {}), model: smallWindow(deps.model, agent),
       });
       const stream = await deps.streamFn(deps.model, {
         messages: [{ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1 }],

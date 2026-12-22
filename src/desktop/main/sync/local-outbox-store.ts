@@ -4,23 +4,20 @@ import { canonicalJson } from "./canonical-json.js";
 import type {
   OutboxRow,
   EnqueueMutation,
-  PendingOperation,
-  LocalPayloadMerger,
 } from "./local-sync-types.js";
 import { SyncPayloadCodec } from "./payload-codec.js";
-import { OutboxResultWriter } from "./outbox-result-writer.js";
 import { withImmediateTransaction } from "./sqlite-transaction.js";
 
+/**
+ * Writes a change to its record and notes the operation. Nothing sends the operations anywhere:
+ * they make a repeated write harmless, and those that a server refused in older versions carry
+ * the user's side of a save problem that is still open.
+ */
 export class LocalOutboxStore {
-  readonly #results: OutboxResultWriter;
-
   public constructor(
     private readonly database: DatabaseSync,
     private readonly codec: SyncPayloadCodec,
-    mergeLocalPayload?: LocalPayloadMerger,
-  ) {
-    this.#results = new OutboxResultWriter(database, codec, mergeLocalPayload);
-  }
+  ) {}
 
   public enqueue(mutation: EnqueueMutation): string {
     return withImmediateTransaction(this.database, () => this.#enqueue(mutation));
@@ -78,52 +75,6 @@ export class LocalOutboxStore {
         this.codec.encode(mutation.localPayload ?? mutation.payload),
       );
     return mutation.operationId;
-  }
-
-  /**
-   * The oldest change of every entity, when it is due and nothing of that entity is blocked.
-   * A newer change waits for the older one: an update must not arrive before its create.
-   * `rowid` is the order of writing; timestamps repeat within a batch and can run backwards.
-   */
-  public listReady(now: string, limit: number): PendingOperation[] {
-    const rows = this.database
-      .prepare(`
-        SELECT operation_id, entity_type, entity_id, action, expected_version,
-               payload, created_at, attempt_count, next_attempt_at
-        FROM local_outbox
-        WHERE status = 'pending' AND next_attempt_at <= ?
-          AND NOT EXISTS (
-            SELECT 1
-            FROM local_outbox AS other
-            WHERE other.entity_type = local_outbox.entity_type
-              AND other.entity_id = local_outbox.entity_id
-              AND (other.status IN ('conflict', 'failed') OR other.rowid < local_outbox.rowid)
-          )
-        ORDER BY rowid
-        LIMIT ?
-      `)
-      .all(now, limit) as unknown as OutboxRow[];
-    return rows.map((row) => ({
-      operationId: row.operation_id,
-      entityType: row.entity_type,
-      entityId: row.entity_id,
-      action: row.action,
-      expectedVersion: row.expected_version,
-      payload: this.codec.decode<Record<string, unknown>>(row.payload),
-      attemptCount: row.attempt_count,
-      createdAt: row.created_at,
-      nextAttemptAt: row.next_attempt_at,
-    }));
-  }
-
-  public applyResult(result: import("../../../sync/types.js").SyncOperationResult, retryAt: string): void {
-    this.#results.apply(result, retryAt);
-  }
-
-  public retryPendingNow(now: string): void {
-    this.database.prepare(`
-      UPDATE local_outbox SET next_attempt_at = ? WHERE status = 'pending'
-    `).run(now);
   }
 
   #find(operationId: string): OutboxRow | undefined {

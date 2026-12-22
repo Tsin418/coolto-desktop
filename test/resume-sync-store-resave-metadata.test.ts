@@ -31,7 +31,7 @@ async function publishedLinkedDraft() {
   const { ready } = await createReadySaveFixture();
   const local = localStore();
   let link: { resumeId: string; contentHash: string } | null = null;
-  const resumes = new ResumeSyncStore(local.store, () => undefined, async () => undefined,
+  const resumes = new ResumeSyncStore(local.store, () => undefined,
     async (_candidateId, resume) => { link = { resumeId: resume.id, contentHash: resume.contentHash }; });
   const draft = createLocalResumeDraft({ ownerId: "user-1", conversationId: "c1", workspace: ready });
   await resumes.publishNew(buildDraftSavePayload({ draft, expectedRevision: ready.revision }), "key-1");

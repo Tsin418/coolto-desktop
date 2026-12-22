@@ -14,7 +14,7 @@ import { latestLinkedConversation } from
 type AppView = "chat" | "agent_tasks" | "experiences" | "library" | "tracker" | "material";
 
 interface SessionPort {
-  authenticatedReady: Ref<boolean>;
+  workspaceReady: Ref<boolean>;
   conversations: Ref<ConversationSummary[]>;
   current: Ref<ConversationDetail | undefined>;
   running: Ref<boolean>;
@@ -56,7 +56,7 @@ export function useResumeConversationContext(options: Options) {
   const resetConfirmation = ref(false);
   const resettingContext = ref(false);
 
-  watch(options.session.authenticatedReady, (ready) => {
+  watch(options.session.workspaceReady, (ready) => {
     if (ready) void restoreCurrentResumeContext();
   });
 

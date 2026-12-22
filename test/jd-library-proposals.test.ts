@@ -41,7 +41,7 @@ const form: JdFormInput = {
 async function setup() {
   const store: Store = await LocalSyncStore.open("local://desktop", `user-${Math.random().toString(16).slice(2)}`);
   let writes = 0;
-  const jds = new JdSyncStore(store, () => { writes += 1; }, async () => undefined);
+  const jds = new JdSyncStore(store, () => { writes += 1; });
   const add = async (input: JdFormInput = form) =>
     (await jds.proposals.execute((await jds.proposals.prepareCreate(input)).id)).jdId;
   const link = (entityType: "resume" | "application", jdId: string) => store.enqueue({

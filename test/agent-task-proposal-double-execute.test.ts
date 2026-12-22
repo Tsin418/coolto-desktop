@@ -29,3 +29,19 @@ test("executing one proposal twice at once provisions a single task", async () =
   assert.equal((await services.tasks.list()).length, 1);
   assert.equal(await proposals.execute(view.id), ids[0]);
 });
+
+test("the chat of a new task gets the goal as its name, and a failed naming keeps the task", async () => {
+  const { services } = setup();
+  const named: string[][] = [];
+  const proposals = new AgentTaskProposalService(services, async (...input) => {
+    named.push(input);
+    throw new Error("locked");
+  });
+  const view = proposals.prepare({
+    conversationId: "conversation", goal: "Watch deadlines", allowedDomains: [], blockedDomains: [],
+    allowedActions: ["task.lifecycle"], jobCriteria: {}, assetPolicy: {}, answerPolicy: {},
+    unattended: true, expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  } as never);
+  assert.ok(await proposals.execute(view.id));
+  assert.deepEqual(named, [["conversation", "Watch deadlines"]]);
+});

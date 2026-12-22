@@ -9,23 +9,12 @@ import type {
   PreferenceMutationInputV1,
   PreferenceScopeKind,
   PreferenceScopeV1,
-  PreferenceTurnOverrideV1,
   PreferenceValueV1,
 } from "../../../preference/types.js";
 
 const KEYS = ["key", "value", "scope", "priority", "source", "sourceSuggestionHash", "status"] as const;
 const SCOPES = ["global", "resume", "job_search", "browser_fill", "interview"] as const;
 type PreferencePartialInput = Partial<PreferenceMutationInputV1> & { status?: "active" | "disabled" };
-
-export interface PreferenceResolveRequest {
-  sessionId?: string;
-  turnId?: string;
-  actionId?: string;
-  taskScope?: PreferenceScopeKind;
-  targetFingerprint?: string | null;
-  domain?: string | null;
-  currentOverrides?: PreferenceTurnOverrideV1[];
-}
 
 export function preferenceId(value: unknown): string {
   if (typeof value !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(value)) throw new Error("Preference id 无效");
@@ -92,40 +81,6 @@ export function listFilter(value: unknown): PreferenceListFilterV1 {
   if (record.targetFingerprint !== undefined && typeof record.targetFingerprint !== "string") throw new Error("Preference targetFingerprint 无效");
   if (record.includeDisabled !== undefined && typeof record.includeDisabled !== "boolean") throw new Error("Preference includeDisabled 无效");
   return record as PreferenceListFilterV1;
-}
-
-export function resolveInput(value: unknown): PreferenceResolveRequest {
-  if (value === undefined || value === null) return {};
-  const record = object(value, "Preference resolution");
-  const allowed = ["sessionId", "turnId", "actionId", "taskScope", "targetFingerprint", "domain", "currentOverrides"];
-  if (Object.keys(record).some((key) => !allowed.includes(key))) throw new Error("Preference resolution 字段无效");
-  for (const key of ["sessionId", "turnId", "actionId"] as const) {
-    if (record[key] !== undefined && (typeof record[key] !== "string" || !record[key].trim() || record[key].length > 128)) throw new Error(`Preference ${key} 无效`);
-  }
-  if (record.taskScope !== undefined && !SCOPES.includes(record.taskScope as PreferenceScopeKind)) throw new Error("Preference taskScope 无效");
-  for (const key of ["targetFingerprint", "domain"] as const) {
-    if (record[key] !== undefined && record[key] !== null && typeof record[key] !== "string") throw new Error(`Preference ${key} 无效`);
-  }
-  if (record.targetFingerprint !== undefined && record.targetFingerprint !== null && !/^[0-9a-f]{64}$/u.test(record.targetFingerprint as string)) throw new Error("Preference targetFingerprint 无效");
-  if (record.currentOverrides !== undefined) {
-    if (!Array.isArray(record.currentOverrides) || record.currentOverrides.length > 20) throw new Error("Preference currentOverrides 无效");
-    record.currentOverrides = record.currentOverrides.map(normalizeOverride);
-  }
-  return record as PreferenceResolveRequest;
-}
-
-function normalizeOverride(value: unknown): PreferenceTurnOverrideV1 {
-  const record = object(value, "Preference override");
-  if (!isPreferenceKey(record.key)) throw new Error("Preference override key 无效");
-  const result: PreferenceTurnOverrideV1 = {
-    key: record.key, value: normalizePreferenceValue(record.key, record.value),
-  };
-  if (record.scope !== undefined) result.scope = normalizeScope(record.scope) as PreferenceScopeV1;
-  if (record.reason !== undefined) {
-    if (typeof record.reason !== "string" || record.reason.length > 500) throw new Error("Preference override reason 无效");
-    result.reason = record.reason;
-  }
-  return result;
 }
 
 function object(value: unknown, path: string): Record<string, unknown> {

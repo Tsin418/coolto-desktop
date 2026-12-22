@@ -77,8 +77,6 @@ export const profilePreferenceMessages: Record<string, string> = {
   "还没有已确认的长期偏好": "No confirmed long-term preferences yet",
   "本机已确认": "Confirmed on this device",
   "已写入本机": "Written on this device",
-  "同步冲突": "Sync conflict",
-  "同步失败": "Sync failed",
   "本机尚未使用": "Not used on this device yet",
   "停用": "Disable",
   "重新启用": "Enable again",

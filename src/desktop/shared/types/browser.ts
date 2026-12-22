@@ -104,10 +104,6 @@ export interface BrowserOpenInput {
   locale?: BrowserLocale;
 }
 
-export interface BrowserNavigateInput {
-  url: string;
-}
-
 export interface BrowserPageHandoffView {
   title: string;
   url: string;

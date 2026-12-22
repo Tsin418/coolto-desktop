@@ -149,3 +149,27 @@ test("a picture picked in the file dialog is read like a pasted one, a document 
     await assert.rejects(chosenPicture(join(folder, "folder.png")), /已失效的附件/u);
   } finally { await rm(folder, { recursive: true, force: true }); }
 });
+
+test("a picture added while another is read, or a message sent meanwhile, does not vanish without a word", async () => {
+  const drafts: string[] = [];
+  const stop = subscribeComposerDraft((text: string) => { drafts.push(text); });
+  const scope = effectScope();
+  const pictures = scope.run(() => usePictureText(() => "c-1"));
+  const shot = (name: string) => new File([PNG], name, { type: "image/png" });
+  void pictures.read(shot("first.png")); await settle();
+  void pictures.read(shot("second.png")); await settle();
+  assert.equal(answers.length, 1);
+  answers.shift()!.resolve("第一张"); await settle();
+  assert.match(pictures.error.value ?? "", /一次只能识别一张图片，这次识别了“first.png”/u);
+
+  void pictures.read(shot("third.png")); await settle();
+  assert.equal(pictures.error.value, undefined);
+  pictures.moveOn();
+  assert.equal(pictures.reading.value, true, "the picture was not part of the message");
+  answers.shift()!.resolve("第三张"); await settle();
+  assert.deepEqual(drafts, ["第一张", "第三张"]);
+  assert.equal(pictures.error.value, undefined, "the picture skipped before is told once");
+  pictures.moveOn();
+  assert.equal(pictures.notice.value, undefined);
+  scope.stop(); stop();
+});

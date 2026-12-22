@@ -7,6 +7,7 @@ import type {
   ResumeDraftCodec,
 } from "../../../resume/draft/types.js";
 import { assertNoAmbiguousLegacyDirectory } from "../../../privacy/local-scope.js";
+import { idsWithContent, isLostFile } from "../lost-file.js";
 import {
   codecAvailable,
   decodeDraftRecord,
@@ -53,6 +54,15 @@ export class ResumeDraftFileRepository {
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
+  /** Every id with a file, except the ones whose content is lost: a backup may fill those. */
+  public async keptIds(): Promise<Set<string>> {
+    await this.ensureDirectory();
+    const ids = (await readdir(this.directory))
+      .filter((filename) => filename.endsWith(".coolto-resume"))
+      .map((filename) => filename.slice(0, -".coolto-resume".length));
+    return idsWithContent(ids, (id) => this.isLost(this.pathFor(id)));
+  }
+
   public async get(artifactId: string): Promise<LocalResumeDraft> {
     assertArtifactId(artifactId);
     const draft = await this.read(this.pathFor(artifactId));
@@ -90,7 +100,9 @@ export class ResumeDraftFileRepository {
     await withWriteLock(key, async () => {
       if (options.restore) deletedDrafts.delete(key);
       if (deletedDrafts.has(key)) throw new Error("本地简历草稿已删除");
-      assertDraftWritable(await this.read(destination), draft, options);
+      const current = options.restore && await this.isLost(destination)
+        ? undefined : await this.read(destination);
+      assertDraftWritable(current, draft, options);
       const encoded = encodeDraftRecord(draft, this.codec, this.scope());
       await writeDraftFileAtomically(destination, encoded);
     });
@@ -152,6 +164,10 @@ export class ResumeDraftFileRepository {
 
   private scope() {
     return { ownerId: this.ownerId, scopeDigest: this.scopeDigest };
+  }
+
+  private async isLost(path: string): Promise<boolean> {
+    return codecAvailable(this.codec) && isLostFile(path, (bytes) => this.codec.decode(bytes));
   }
 
   private async read(path: string): Promise<LocalResumeDraft | undefined> {

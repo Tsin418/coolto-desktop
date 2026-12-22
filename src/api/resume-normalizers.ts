@@ -38,24 +38,6 @@ export function normalizeResumeFull(value: unknown): ResumeFull {
   };
 }
 
-export function normalizeResumeList(value: unknown): ResumeFull[] {
-  const source = record(value, "resume list");
-  return array(source.items).map((item) => {
-    const summary = normalizeResume(record(item, "resume"));
-    return {
-      ...summary,
-      structured: { language: "zh-CN", contact: null, sections: [] },
-      content: "",
-      score: emptyScore(),
-      evidenceSummary: [],
-      riskSummary: [],
-      missingInfo: [],
-      qualityIssues: [],
-      qualityGateVersion: null,
-    };
-  });
-}
-
 function normalizeResume(source: Record<string, unknown>): Resume {
   return {
     id: text(source.id, "resume.id"),
@@ -89,10 +71,6 @@ function normalizeScore(value: unknown): ResumeScore {
       "score.quantified_impact",
     ),
   };
-}
-
-function emptyScore(): ResumeScore {
-  return { overall: 0, relevance: 0, clarity: 0, evidenceStrength: 0, quantifiedImpact: 0 };
 }
 
 function record(value: unknown, label: string): Record<string, unknown> {

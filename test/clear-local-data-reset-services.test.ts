@@ -35,8 +35,8 @@ function harness(agentRunning: boolean, resetServices: () => Promise<void>) {
     clearSync: step("sync"),
     clearBrowser: step("browser"),
     clearRendererStorage: step("renderer"),
-    clearSession: step("session"),
-    clearDeviceIdentity: step("device"),
+    clearCredentials: step("credentials"),
+    closeWorkspace: step("workspace"),
     resetServices: async () => { steps.push("reset"); await resetServices(); },
   };
   let handler: (() => Promise<LocalClearResult>) | undefined;
@@ -54,7 +54,7 @@ test("clearing local data drops the cached user services once the clear has run"
   const { steps, run } = harness(false, noop);
   const result = await run();
   assert.equal(result.status, "cleared");
-  assert.deepEqual(steps, ["quiesce", "sync", "browser", "renderer", "device", "session", "reset"]);
+  assert.deepEqual(steps, ["quiesce", "sync", "browser", "renderer", "credentials", "workspace", "reset"]);
 });
 
 test("a blocked clear keeps the services, so a running agent is not cancelled", async () => {

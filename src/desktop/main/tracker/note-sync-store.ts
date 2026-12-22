@@ -14,17 +14,14 @@ export class NoteSyncStore {
   public constructor(
     private readonly store: TrackerStorage,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async list(applicationId?: string): Promise<ApplicationNote[]> {
-    await this.initialSync();
     return readEach(liveChildren(this.store, "application_note", applicationId), toNote)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   public async get(id: string): Promise<ApplicationNote> {
-    await this.initialSync();
     return toNote(this.#active(id));
   }
 
@@ -33,7 +30,6 @@ export class NoteSyncStore {
     input: NoteInput,
     id = createUuidV7(),
   ): Promise<ApplicationNote> {
-    await this.initialSync();
     requireApplication(this.store, applicationId);
     requireInterviewLink(this.store, applicationId, input.interviewRoundId);
     const now = new Date().toISOString();
@@ -45,7 +41,6 @@ export class NoteSyncStore {
   }
 
   public async update(id: string, input: NoteInput): Promise<ApplicationNote> {
-    await this.initialSync();
     const entity = this.#active(id);
     const current = toNote(entity);
     requireLiveApplication(this.store, current.applicationId);
@@ -61,7 +56,6 @@ export class NoteSyncStore {
   }
 
   public async delete(id: string): Promise<TrackerChildTombstone> {
-    await this.initialSync();
     const entity = this.#active(id);
     requireLiveApplication(this.store, entity.payload.applicationId);
     const now = new Date().toISOString();

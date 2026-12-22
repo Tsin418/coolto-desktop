@@ -9,17 +9,7 @@ export const savedLocallyMessages: Record<string, string> = {
   "投递保存问题": "Applications not saved",
   "此内容来自个人资料或经历库。为保证两处一致，不能只在简历中单独修改。":
     "This content comes from your profile or experience library. To keep both consistent, it cannot be edited only in this resume.",
-  "请输入当前工作区邮箱": "Enter the email of this workspace.",
   "求职数据": "Job search data",
-  "修改历史": "Change history",
-  "工作区身份与凭证": "Workspace identity and credentials",
-  "删除工作区及全部数据": "Delete the workspace and all its data",
-  "这项操作不可逆，删除完成后无法恢复。": "This cannot be undone. Deleted data cannot be restored.",
-  "Coolto 只能删除保存在这台电脑上的数据；雇主、招聘网站、邮箱和日历服务、系统备份以及已经提交到外部的数据不会被删除。":
-    "Coolto can only delete the workspace data stored on this computer. Data held by employers, job sites, mail or calendar providers, system backups, or already submitted elsewhere is not deleted.",
-  "输入当前工作区邮箱": "Enter the workspace email",
-  "重新载入工作区": "Reload workspace",
-  "确认删除工作区": "Confirm workspace deletion",
   "确认并保存": "Confirm and save",
   "“{company} · {role}”会从这台电脑上删除；关联的 JD 和简历不会被删除。":
     "“{company} · {role}” will be deleted from this computer. The linked JD and resume will not be deleted.",
@@ -36,10 +26,6 @@ export const savedLocallyMessages: Record<string, string> = {
   "只读预览": "Read-only preview",
   "正在读取已保存的简历…": "Loading the saved resume…",
   "正在操作 · 已保存版本（只读）": "Working · Saved version (read-only)",
-  "导出这台电脑上的经历、JD、简历、投递及面试、笔记、提醒、个人资料和偏好；对话、草稿与任务可选。":
-    "Exports the experiences, JDs, resumes, applications with interviews, notes and reminders, profile and preferences on this computer. Conversations, drafts and tasks are optional.",
-  "求职数据（推荐）": "Job search data (recommended)",
-  "（仅包含这台电脑上的数据）": "(contains only the data on this computer)",
   "保存前会先展示实际变化，确认后才会保存到经历库。":
     "Review the actual changes before they are saved to the experience library.",
   "处理经历保存问题": "Resolve a problem saving this experience",
@@ -59,17 +45,9 @@ export const savedLocallyMessages: Record<string, string> = {
   "请先将简历保存到简历库": "Save the resume to the library first",
   "这条偏好有两个不同的版本；可采用另一版本，或重新应用本机规则。":
     "This preference has two different versions. Use the other version, or reapply your rule.",
-  "工作区正处于删除恢复状态，请完成恢复或重新载入工作区。":
-    "The workspace is recovering from a deletion. Finish the recovery or reload the workspace.",
   "随 App 提供的政策信息": "Policy information that comes with the app",
-  "隐私政策当前不可用": "The privacy policy is not available right now",
   "政策版本": "Policy version",
   "生效时间": "Effective from",
-  "当前无法读取隐私政策，未展示未核验正文。":
-    "The privacy policy cannot be read right now, so its unverified text is not shown.",
-  "正文与政策记录一致。": "The text matches the policy record.",
-  "政策记录与本地正文不一致，当前不会展示未核验正文。":
-    "The policy record does not match the local text, so the unverified text is not shown.",
   "确认采用另一版本": "Confirm using the other version",
   "确认后将用另一版本替换当前个人信息。": "After confirmation, the other version replaces your current profile.",
   "确认后保存到这台电脑。": "After confirmation, this is saved on this computer.",
@@ -83,8 +61,6 @@ export const savedLocallyMessages: Record<string, string> = {
   "预览本地草稿": "Preview local draft",
   "查看隐私政策、导出或清除本机数据；清除前会再次确认。":
     "View the privacy policy, or export or clear the data on this computer. Clearing asks for confirmation first.",
-  "确认后保存到这台电脑，可立即查看。":
-    "After confirmation, this is saved on this computer and available right away.",
   "处理投递保存问题": "Resolve applications that were not saved",
   "确认处理保存问题？": "Resolve this save problem?",
   "本地修改将被另一版本替换。": "The other version will replace your change.",

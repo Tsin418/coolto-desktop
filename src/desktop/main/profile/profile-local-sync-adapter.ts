@@ -13,12 +13,12 @@ import { ProfileTargetIdentityStore } from "./profile-target-identity-store.js";
 
 type IdentityResolver = (fingerprint: string, preferredId?: string) => string;
 
-/** Preserves App-local target identities while remote Profile payloads stay canonical. */
+/** Keeps the local ids of target roles when a version kept from an older server is accepted. */
 export const mergeProfileLocalPayload: LocalPayloadMerger = (entityType, current, server) =>
   mergeProfilePayload(entityType, current, server, (fingerprint, preferredId) => preferredId ?? randomUUID());
 
-/** Validate the canonical/legacy contract before a remote page can commit. */
-export function assertProfileSyncPayload(
+/** A server version whose two notations of the targets disagree is not accepted. */
+function assertProfileSyncPayload(
   entityType: string,
   payload: Record<string, unknown>,
 ): void {

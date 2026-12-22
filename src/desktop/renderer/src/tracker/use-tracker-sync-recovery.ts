@@ -35,10 +35,6 @@ export function useTrackerSyncRecovery(afterChange: () => Promise<void>) {
     });
   }
 
-  async function retryPending(): Promise<void> {
-    await run(async () => { await desktopApi.tracker.retryPending(); });
-  }
-
   async function run(task: () => Promise<void>): Promise<void> {
     busy.value = true;
     error.value = undefined;
@@ -47,5 +43,5 @@ export function useTrackerSyncRecovery(afterChange: () => Promise<void>) {
     } finally { busy.value = false; }
   }
 
-  return { busy, error, execute, issues, load, open, prepare, proposal, retryPending };
+  return { busy, error, execute, issues, load, open, prepare, proposal };
 }

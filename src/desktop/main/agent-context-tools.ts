@@ -92,7 +92,6 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
       approvalManager: input.approvalManager,
       experienceSyncProposals: deps.experienceProposals,
     },
-    syncNow: deps.syncNow,
   });
 }
 

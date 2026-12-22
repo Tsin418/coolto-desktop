@@ -10,6 +10,7 @@ import {
   applicationsInColumn,
   type TrackerViewMode,
 } from "./application-board";
+import { sortApplications, useApplicationOrder } from "./application-order";
 import { linkedCalendarInterviews, releaseCalendarEvents } from "./calendar-release";
 import type { TrackerNavigationContext } from "./tracker-navigation";
 import { useApplicationTracker } from "./use-application-tracker";
@@ -23,6 +24,7 @@ export function useApplicationTrackerPage(
   const tracker = useApplicationTracker();
   const query = ref("");
   const activeView = ref<TrackerViewMode>("board");
+  const order = useApplicationOrder(activeView);
   const createOpen = ref(Boolean(context()?.create));
   const createProposal = ref<ApplicationWriteProposal>();
   const correctionProposal = ref<ApplicationWriteProposal>();
@@ -37,14 +39,14 @@ export function useApplicationTrackerPage(
 
   const filtered = computed(() => {
     const value = query.value.trim().toLocaleLowerCase();
-    return tracker.applications.value.filter((application) => {
+    return sortApplications(tracker.applications.value.filter((application) => {
       const only = asset.value;
       if (only?.kind === "jd" && application.jdId !== only.id) return false;
       if (only?.kind === "resume" && application.resumeId !== only.id) return false;
       return !value || [application.companyName, application.roleName].some((text) =>
         text.toLocaleLowerCase().includes(value),
       );
-    });
+    }), order.value);
   });
   const createInitial = computed(() => {
     if (context()?.create) return context()?.create;
@@ -176,6 +178,7 @@ export function useApplicationTrackerPage(
     filtered,
     linkedInterviews,
     notice,
+    order,
     prepareCreate,
     prepareTransition,
     query,

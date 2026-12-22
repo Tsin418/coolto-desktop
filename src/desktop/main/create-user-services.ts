@@ -2,7 +2,6 @@ import { app, type BrowserWindow } from "electron";
 import { localScopeDigest } from "../../privacy/local-scope.js";
 import { join } from "node:path";
 
-import type { CooltoApiClient } from "../../api/coolto-api-client.js";
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
 import type { BrowserPageOperator } from "../../browser/types.js";
 import type { BrowserAgentStatusBridge } from "./browser/browser-agent-status-bridge.js";
@@ -12,10 +11,7 @@ import { DesktopAgentRuntime } from "./agent-runtime.js";
 import { ApplicationSyncStore } from "./application-library/application-sync-store.js";
 import { ApplicationProposalService } from "./application-library/application-proposal-service.js";
 import { localCurrentUserReader } from "../../local-desktop.js";
-import { DesktopAuthService } from "./auth-service.js";
-import {
-  runSyncNow,
-} from "./user-services-helpers.js";
+import type { LocalWorkspace } from "./local-workspace.js";
 import { ConversationStore } from "./conversation-store.js";
 import { ElectronResumePdfSaveDialog } from "./electron-pdf-save-dialog.js";
 import { ExperienceSyncStore } from "./experience-library/experience-sync-store.js";
@@ -62,7 +58,7 @@ import { openMaterialUserHost } from "./material/open-material-user-host.js";
 import { refreshMatchReports } from "./match-emitter.js";
 
 export interface UserServicesFactoryInput {
-  auth: DesktopAuthService;
+  workspace: LocalWorkspace;
   window: BrowserWindow;
   resumeCompiler: ResumePdfCompiler;
   browserAgentController: BrowserAgentController;
@@ -72,12 +68,9 @@ export interface UserServicesFactoryInput {
 }
 
 export async function createUserServices(input: UserServicesFactoryInput): Promise<UserServices> {
-  const user = input.auth.requireCurrentUser();
-  const apiBaseUrl = input.auth.apiBaseUrl;
+  const user = input.workspace.requireOwner();
+  const apiBaseUrl = input.workspace.apiBaseUrl;
   const scopeDigest = localScopeDigest(apiBaseUrl, user.id);
-  if (!input.auth.privacy.isCloudBusinessAllowed) {
-    throw new Error('请先完成当前版本的隐私同意或删除恢复');
-  }
     setBrowserSessionScope(apiBaseUrl, user.id);
     const conversations = new ConversationStore(apiBaseUrl, user.id);
     const { onboarding, onboardingBrowser } = createOnboardingServices({
@@ -96,29 +89,26 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const { selectedFiles, deliveryResumeFiles } = createUserFileServices(apiBaseUrl, user.id);
     const draftRepository = createElectronResumeDraftRepository(apiBaseUrl, user.id);
     const draftLinker = new ResumeDraftCloudLinker(draftRepository);
-    const syncStore = input.auth.requireSyncStore();
-    // Runs after every local write: match reports made from the old data expire.
+    const syncStore = input.workspace.requireStore();
+    // Runs after every local write: open pages read again, and match reports made from the old data expire.
     const triggerSync = () => {
-      input.auth.triggerSync();
+      if (!input.window.isDestroyed()) input.window.webContents.send("data:changed");
       void refreshMatchReports(input.window.webContents, conversations).catch(() => undefined);
     };
-    const waitForInitialSync = () => input.auth.waitForInitialSync();
     const resumes = new ResumeSyncStore(
       syncStore,
       triggerSync,
-      waitForInitialSync,
       (candidateId, resume) => draftLinker.link(candidateId, resume),
     );
     const experiences = new ExperienceSyncStore(
       syncStore,
       triggerSync,
-      waitForInitialSync,
     );
-    const profiles = new ProfileSyncStore(user.id, syncStore, triggerSync, waitForInitialSync);
-    const profileProposals = new ProfileProposalService(profiles, waitForInitialSync);
-    const preferences = new PreferenceSyncStore(user.id, syncStore, triggerSync, waitForInitialSync);
+    const profiles = new ProfileSyncStore(user.id, syncStore, triggerSync);
+    const profileProposals = new ProfileProposalService(profiles);
+    const preferences = new PreferenceSyncStore(user.id, syncStore, triggerSync);
     const preferenceProposals = new PreferenceProposalService(
-      user.id, preferences, waitForInitialSync, agentHarness.preferenceSuggestions,
+      user.id, preferences, agentHarness.preferenceSuggestions,
     );
     agentHarness.profilePreferenceContext = async () => {
       const context = await resolveResumeProfilePreferenceContext(
@@ -136,7 +126,6 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const experienceProposals = new ExperienceProposalService(
       syncStore,
       new ExperienceMutationExecutor(syncStore, triggerSync),
-      waitForInitialSync,
     );
     const material = await openMaterialUserHost({
       ownerId: user.id,
@@ -144,10 +133,10 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       syncStore,
       experienceProposals,
     });
-    const jds = new JdSyncStore(syncStore, triggerSync, waitForInitialSync);
+    const jds = new JdSyncStore(syncStore, triggerSync);
     conversations.matchReports.connect({ jds, experiences });
     const applications = new ApplicationSyncStore(
-      syncStore, triggerSync, waitForInitialSync, deliveryResumeFiles,
+      syncStore, triggerSync, deliveryResumeFiles,
     );
     const applicationProposals = new ApplicationProposalService(syncStore, applications);
     const mailConnections = new ElectronMailConnectionService(apiBaseUrl, user.id);
@@ -156,14 +145,14 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       apiBaseUrl, user.id, agentHarness, resumes, input.resumeCompiler, input.browserPageOperator,
     );
     void managedResumeUploads.cleanupExpired().catch(() => undefined);
-    const interviews = new InterviewSyncStore(syncStore, triggerSync, waitForInitialSync);
+    const interviews = new InterviewSyncStore(syncStore, triggerSync);
     const interviewProposals = new InterviewProposalService(interviews);
-    const notes = new NoteSyncStore(syncStore, triggerSync, waitForInitialSync);
-    const reminders = new ReminderSyncStore(syncStore, triggerSync, waitForInitialSync);
+    const notes = new NoteSyncStore(syncStore, triggerSync);
+    const reminders = new ReminderSyncStore(syncStore, triggerSync);
     const reminderProposals = new ReminderProposalService(reminders);
     const calendar = createCalendarService(apiBaseUrl, user.id, applications, interviews, reminders);
     const trackerDetail = new ApplicationTrackerDetailService(
-      new StatusEventReader(syncStore, waitForInitialSync), interviews, notes, reminders,
+      new StatusEventReader(syncStore), interviews, notes, reminders,
     );
     const reminderScheduler = new ReminderNotificationScheduler(
       reminders, syncStore, input.window,
@@ -172,7 +161,8 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       input.resumeCompiler,
       new ElectronResumePdfSaveDialog(input.window),
     );
-    const agentTaskProposals = new AgentTaskProposalService(agentHarness);
+    const agentTaskProposals = new AgentTaskProposalService(
+      agentHarness, (id, goal) => conversations.nameUntitled(id, goal));
     const agent = new DesktopAgentRuntime(
       localCurrentUserReader(user), user.id, conversations, resumeDrafts, input.window.webContents,
       input.resumeCompiler, selectedFiles, input.browserAgentController,
@@ -183,10 +173,6 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       profileProposals, preferences, preferenceProposals, agentHarness.preferenceSuggestions,
       experienceProposals,
       material.host,
-      // Only the hosted edition had a server-side prompt limit; the model's own window counts here.
-      async () => undefined,
-      () => runSyncNow(input.auth),
-      () => input.auth.privacy.requireCloudBusinessAccess(),
     );
     const { agentTasks, agentTaskScheduler } = await createAgentTaskRuntime(
       agentHarness, agent, input.browserAgentStatus, input.browserPageOperator,
@@ -231,9 +217,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       reminders,
       reminderProposals,
       reminderScheduler,
-      trackerRecovery: new TrackerRecoveryService(
-        syncStore, triggerSync, waitForInitialSync, () => input.auth.syncNow(),
-      ),
+      trackerRecovery: new TrackerRecoveryService(syncStore, triggerSync),
       mailConnections,
       calendar,
       onboarding,

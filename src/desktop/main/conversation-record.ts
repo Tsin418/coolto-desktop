@@ -23,6 +23,7 @@ import {
   presentConversationTitle,
   projectConversationMessages,
 } from "./conversation-presentation.js";
+import { UNTITLED_CONVERSATION } from "./conversation-title.js";
 
 export interface StoredMessageAttachment extends MessageAttachment {
   /** 绑定用户消息的 AgentMessage.timestamp（消息没有稳定 id）。 */
@@ -57,8 +58,6 @@ export interface StoredConversation {
   assistantTimings?: Record<string, string>;
   lastRun?: ConversationRunTerminal;
 }
-
-export const UNTITLED_CONVERSATION = "新对话";
 
 export function encryptConversation(value: string): Buffer {
   if (!safeStorage.isEncryptionAvailable()) {

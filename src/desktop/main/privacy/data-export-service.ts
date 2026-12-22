@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
-import { PrivacyApi } from "../../../api/privacy-api.js";
 import { ExportTooLargeError } from "../../../privacy/export-crypto.js";
 import { buildExportPackage, type ExportPackageInput } from "../../../privacy/export-package.js";
 import { canonicalExportJson } from "../../../privacy/export-canonical.js";
@@ -23,7 +22,7 @@ export interface ExportLocalReadOptions {
 
 export interface ExportLocalReader {
   read(options?: ExportLocalReadOptions): Promise<{
-    payload: ExportLocalPayload; hasPending: boolean;
+    payload: ExportLocalPayload;
     /** Stored items that could not be read and are therefore missing from the payload. */
     unreadable?: number;
   }>;
@@ -33,25 +32,23 @@ export interface ExportSaveDialog {
   choosePath(suggestedFilename: string): Promise<string | undefined>;
 }
 
-
 export interface DataExportScope {
   ownerId: string;
   apiBaseUrl: string;
   scopeDigest: string;
 }
 
-/** Optional OSS/local path: project sync-store business assets without cloud. */
+/** Experiences, JDs, resumes and applications, from the local database. */
 export interface LocalBusinessSnapshotReader {
-  read(scope: DataExportScope, onDamaged: (count: number) => void): Promise<CloudExportSnapshotV1 | null>;
+  read(scope: DataExportScope, onDamaged: (count: number) => void): Promise<CloudExportSnapshotV1>;
 }
 
 export class DataExportService {
   public constructor(
-    private readonly api: PrivacyApi,
     private readonly local: ExportLocalReader,
     private readonly saveDialog: ExportSaveDialog,
     private readonly getScope: () => DataExportScope,
-    private readonly localBusiness: LocalBusinessSnapshotReader | null = null,
+    private readonly localBusiness: LocalBusinessSnapshotReader,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -66,36 +63,29 @@ export class DataExportService {
       includeFiles: options.includeFiles,
     });
     if (!sameScope(scope, this.getScope())) throw new Error("账号来源切换期间拒绝导出");
-    let snapshot = options.includeCloudAssets ? await this.api.exportSnapshot() : null;
-    let snapshotEntriesLocalOnly = false;
     let unreadable = local.unreadable ?? 0;
-    if (!snapshot && this.localBusiness) {
-      snapshot = await this.localBusiness.read(scope, (count) => { unreadable += count; });
-      snapshotEntriesLocalOnly = snapshot !== null;
-    }
+    const snapshot = await this.localBusiness.read(scope, (count) => { unreadable += count; });
     if (!sameScope(scope, this.getScope())) throw new Error("账号来源切换期间拒绝导出");
-    const mode = options.includeCloudAssets && snapshot
-      ? (local.hasPending ? "local_pending" : "synchronized")
-      : "offline_stale";
     const envelope = await buildPackage({
       snapshot,
-      accountScopeDigest: snapshot?.accountScopeDigest ?? scope.scopeDigest,
+      accountScopeDigest: snapshot.accountScopeDigest,
       local: local.payload,
       includeConversations: options.includeConversations,
       includeDrafts: options.includeDrafts,
       includeTasks: options.includeTasks,
       includeFiles: options.includeFiles,
       passphrase: options.passphrase,
-      mode,
+      // The name in the file format for data that came from this computer and no server.
+      mode: "offline_stale",
       createdAt: this.now().toISOString(),
-      snapshotEntriesLocalOnly,
+      snapshotEntriesLocalOnly: true,
     });
     if (!sameScope(scope, this.getScope())) throw new Error("账号来源切换期间拒绝导出");
     const suggestedFilename = `coolto-export-v1-${filenameTimestamp(this.now())}.coolto-export.json`;
     const destination = await this.saveDialog.choosePath(suggestedFilename);
     if (!destination) {
       recordLocalDiagnostic({ action: "data_export", phase: "cancelled" });
-      return { status: "cancelled", fileName: null, mode: null };
+      return { status: "cancelled", fileName: null };
     }
     if (!sameScope(scope, this.getScope())) throw new Error("账号来源切换期间拒绝导出");
     try {
@@ -109,15 +99,13 @@ export class DataExportService {
       action: "data_export",
       phase: "success",
       detail: {
-        mode,
         includeConversations: options.includeConversations,
         includeDrafts: options.includeDrafts,
         includeTasks: options.includeTasks,
         includeFiles: options.includeFiles,
-        includeCloudAssets: options.includeCloudAssets,
       },
     });
-    return { status: "exported", fileName: basename(destination), mode, unreadable };
+    return { status: "exported", fileName: basename(destination), unreadable };
   }
 }
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { ParsedMaterialChunk } from "../files/parse-selected-file.js";
 import type { MaterialAssetV1 } from "./material-types.js";
 import { EncryptedMaterialApprovalJournal, type MaterialApprovalJournal } from "./material-proposal-journal.js";
-import { MaterialGenerationStore } from "./material-repository-generation.js";
+import { MaterialGenerationStore, type MaterialChanges } from "./material-repository-generation.js";
 import { assertImmutableMaterialRaw, assertMaterialOwner, cloneMaterialRecord, normalizeMaterialRecord } from "./material-repository-helpers.js";
 
 export { MemoryMaterialRepository } from "./material-repository-memory.js";
@@ -93,24 +93,24 @@ export class EncryptedMaterialRepository implements MaterialRepository {
   public async saveMany(records: readonly MaterialStoredRecord[]): Promise<MaterialStoredRecord[]> { await this.#opened(); return this.#enqueueWrite(() => this.#saveMany(records)); }
   public async update(materialId: string, update: (record: MaterialStoredRecord) => MaterialStoredRecord): Promise<MaterialStoredRecord> {
     await this.#opened();
-    return this.#enqueueWrite(() => this.#store.transaction((next) => {
-      const current = next.get(materialId.trim());
+    return this.#enqueueWrite(() => this.#store.transaction(async (next) => {
+      const current = await next.get(materialId.trim());
       if (!current) throw new Error(`Material ${materialId} 不存在`);
-      return this.#applyRecords(next, [update(cloneMaterialRecord(current))])[0]!;
+      return (await this.#applyRecords(next, [update(cloneMaterialRecord(current))]))[0]!;
     }));
   }
   public async compareAndSave(materialId: string, expectedHash: string, update: (record: MaterialStoredRecord) => MaterialStoredRecord): Promise<MaterialStoredRecord> {
     await this.#opened();
-    return this.#enqueueWrite(() => this.#store.transaction((next) => {
-      const current = next.get(materialId.trim());
+    return this.#enqueueWrite(() => this.#store.transaction(async (next) => {
+      const current = await next.get(materialId.trim());
       if (!current || current.asset.identity.contentHash !== expectedHash) throw new Error("材料已删除或版本已变化，请重新确认");
-      return this.#applyRecords(next, [update(cloneMaterialRecord(current))])[0]!;
+      return (await this.#applyRecords(next, [update(cloneMaterialRecord(current))]))[0]!;
     }));
   }
   public async compareAndRemove(materialId: string, expectedHash: string, verify: (record: MaterialStoredRecord) => boolean): Promise<void> {
     await this.#opened();
-    await this.#enqueueWrite(() => this.#store.transaction((next) => {
-      const current = next.get(materialId.trim());
+    await this.#enqueueWrite(() => this.#store.transaction(async (next) => {
+      const current = await next.get(materialId.trim());
       if (!current || current.asset.identity.contentHash !== expectedHash || !verify(cloneMaterialRecord(current))) throw new Error("材料已变化，请重新查看删除影响");
       next.delete(current.asset.identity.materialId);
     }));
@@ -128,7 +128,7 @@ export class EncryptedMaterialRepository implements MaterialRepository {
   async #saveMany(records: readonly MaterialStoredRecord[]): Promise<MaterialStoredRecord[]> {
     return this.#store.transaction((next) => this.#applyRecords(next, records));
   }
-  #applyRecords(next: Map<string, MaterialStoredRecord>, records: readonly MaterialStoredRecord[]): MaterialStoredRecord[] {
+  async #applyRecords(next: MaterialChanges, records: readonly MaterialStoredRecord[]): Promise<MaterialStoredRecord[]> {
     const normalized = records.map(normalizeMaterialRecord);
     const ids = new Set<string>();
     for (const record of normalized) {
@@ -136,9 +136,9 @@ export class EncryptedMaterialRepository implements MaterialRepository {
       const id = record.asset.identity.materialId;
       if (ids.has(id)) throw new Error(`Material ${id} 重复提交`);
       ids.add(id);
-      const previous = next.get(id);
+      const previous = await next.get(id);
       if (previous) assertImmutableMaterialRaw(previous, record);
-      next.set(id, record);
+      next.set(record);
     }
     return normalized.map(cloneMaterialRecord);
   }

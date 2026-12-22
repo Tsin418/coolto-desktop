@@ -8,7 +8,6 @@ import type {
 } from "@desktop/types";
 import type {
   PreferenceMutationInputV1,
-  PreferenceResolutionV1,
   PreferenceV1,
 } from "../../../../preference/types.js";
 import type { PreferenceSuggestionV1 } from "@desktop/types";
@@ -76,7 +75,6 @@ export function createPhase2QaApi(): DesktopApi {
     },
     preferences: {
       list: async () => structuredClone(state.preferences),
-      get: async (id: string) => state.preferences.find((item) => item.id === id) ?? null,
       prepareCreate: async (input: PreferenceMutationInputV1) => {
         const next = preferenceView(input, crypto.randomUUID());
         return addPreferenceProposal("create", null, next);
@@ -123,19 +121,6 @@ export function createPhase2QaApi(): DesktopApi {
         preferenceProposals.delete(id);
         return proposal.next;
       },
-      resolve: async (): Promise<PreferenceResolutionV1> => ({
-        context: {
-          ownerId, sessionId: "s-qa", turnId: "t-qa", actionId: "a-qa",
-          taskScope: "global", targetFingerprint: null, domain: null,
-        },
-        contextFingerprint: "qa-context",
-        resolutionHash: "qa-resolution",
-        applied: [], overridden: [], conflicts: [], ignored: [],
-        explainabilitySnapshot: {
-          version: 1, contextFingerprint: "qa-context",
-          applied: [], overridden: [], conflicts: [], ignored: [],
-        },
-      }),
       suggestions: {
         list: async (): Promise<PreferenceSuggestionV1[]> => {
           const item: PreferenceSuggestionV1 = {

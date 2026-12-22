@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { PrivacyApi } from "../src/api/privacy-api.js";
 import { DataExportService } from "../src/desktop/main/privacy/data-export-service.js";
 import { buildLocalBusinessSnapshot } from "../src/desktop/main/privacy/local-business-export-snapshot.js";
 import type { LocalEntity } from "../src/desktop/main/sync/local-sync-types.js";
@@ -34,8 +33,7 @@ before(async () => {
   exported = join(root, "my data.coolto-export.json");
   const scopeDigest = offlineScopeDigest(API, OWNER);
   const service = new DataExportService(
-    {} as PrivacyApi,
-    { read: async () => ({ payload: { conversations: CONVERSATIONS }, hasPending: false }) },
+    { read: async () => ({ payload: { conversations: CONVERSATIONS } }) },
     { choosePath: async () => exported },
     () => ({ ownerId: OWNER, apiBaseUrl: API, scopeDigest }),
     {
@@ -46,7 +44,7 @@ before(async () => {
     },
   );
   await service.export({
-    includeCloudAssets: false, includeConversations: true, includeDrafts: false, includeTasks: false, includeFiles: false,
+    includeConversations: true, includeDrafts: false, includeTasks: false, includeFiles: false,
     passphrase: PASSPHRASE,
   });
   envelope = JSON.parse(await readFile(exported, "utf8")) as ExportEnvelopeV1;

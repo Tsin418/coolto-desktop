@@ -24,7 +24,7 @@ async function setup(saved = true) {
     encode: (value) => Buffer.from(value, "utf8"), decode: (value) => Buffer.from(value).toString("utf8"),
   });
   const linker = new ResumeDraftCloudLinker(drafts);
-  const resumes = new ResumeSyncStore(store, noop, settled, (id, resume) => linker.link(id, resume));
+  const resumes = new ResumeSyncStore(store, noop, (id, resume) => linker.link(id, resume));
   const { ready } = await createReadySaveFixture();
   const draft = createLocalResumeDraft({ ownerId: "user-1", conversationId: "c-1", workspace: ready });
   await drafts.save(draft);

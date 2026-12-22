@@ -7,9 +7,8 @@ import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import type { JdArtifactData, MessageAttachment } from "../shared/types.js";
 import { mergeMessageAttachments } from "./conversation-attachments.js";
 import { replaceConversationMessages } from "./conversation-history.js";
-import {
-  deriveConversationTitle, UNTITLED_CONVERSATION, type StoredConversation,
-} from "./conversation-record.js";
+import { deriveConversationTitle, type StoredConversation } from "./conversation-record.js";
+import { UNTITLED_CONVERSATION } from "./conversation-title.js";
 
 /** In-place edits of one stored conversation; the store serializes and writes them. */
 export function applyMessages(

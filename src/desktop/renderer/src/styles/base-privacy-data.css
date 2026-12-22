@@ -147,42 +147,6 @@
   gap: 8px;
 }
 
-.privacy-action-group {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.privacy-data-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.privacy-data-steps li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text-soft);
-  font-size: 12px;
-}
-
-.privacy-data-steps small {
-  grid-column: 1 / -1;
-  color: var(--danger);
-}
-
-.danger-button {
-  color: var(--danger);
-}
 .privacy-data-dialog button:focus-visible,
 .privacy-data-dialog input:focus-visible {
   outline: 2px solid var(--text);
@@ -196,14 +160,12 @@
     padding: 16px;
   }
 
-  .privacy-data-actions,
-  .privacy-action-group {
+  .privacy-data-actions {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .privacy-data-actions > button,
-  .privacy-action-group > button {
+  .privacy-data-actions > button {
     width: 100%;
   }
 }
@@ -214,13 +176,11 @@
     max-height: calc(100vh - 24px);
   }
 
-  .privacy-data-actions,
-  .privacy-action-group {
+  .privacy-data-actions {
     justify-content: stretch;
   }
 
-  .privacy-data-actions > button,
-  .privacy-action-group > button {
+  .privacy-data-actions > button {
     flex: 1 1 auto;
   }
 }

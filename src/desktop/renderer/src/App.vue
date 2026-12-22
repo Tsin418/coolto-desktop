@@ -9,11 +9,9 @@ import { conversationTitle } from "./chat/conversation-list";
 import AppMainWorkspace from "./app/AppMainWorkspace.vue";
 import { useAppLifecycle } from "./app/use-app-lifecycle";
 import { useAppShell } from "./app/use-app-shell";
-import { usePrivacyGate } from "./privacy/use-privacy-gate";
 import ResumePreviewChoiceDialog from "./components/ResumePreviewChoiceDialog.vue";
 import CloudResumeCopyDialog from "./components/CloudResumeCopyDialog.vue";
 import OpenFormsDialog from "./components/OpenFormsDialog.vue";
-import PrivacyGateShell from "./components/PrivacyGateShell.vue";
 import ProfileDialog from "./components/ProfileDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import StartupRecoveryScreen from "./components/StartupRecoveryScreen.vue";
@@ -24,13 +22,6 @@ import OnboardingWorkspace from "./onboarding/OnboardingWorkspace.vue";
 import { useOnboarding } from "./onboarding/use-onboarding";
 
 const shell = useAppShell();
-const {
-  accept: acceptPrivacy,
-  decline: declinePrivacy,
-  open: privacyGateOpen,
-  recoveryOpen: deletionRecoveryOpen,
-  state: privacyState,
-} = usePrivacyGate(shell);
 const mainWorkspace = ref<InstanceType<typeof AppMainWorkspace>>();
 const firstVisit = ref(localStorage.getItem("coolto-visited") === null);
 const {
@@ -65,9 +56,6 @@ const {
   desktopApi,
   dialog,
   installUpdate,
-  loginBusy,
-  loginError,
-  logout,
   openDialog,
   openResumeDraft,
   resumeOperationContext,
@@ -82,7 +70,7 @@ const {
   updateState,
   checkUpdate,
   downloadUpdate,
-  user,
+  workspaceOpen,
   openTracker,
   openPrimaryView,
 } = shell;
@@ -106,24 +94,8 @@ function restartTour(): void {
     <div v-else-if="booting" class="boot-screen">
       <div class="boot-pulse" />
     </div>
-    <PrivacyGateShell
-      v-else-if="deletionRecoveryOpen || privacyGateOpen"
-      :api="desktopApi"
-      :gate-open="privacyGateOpen"
-      :recovery-open="deletionRecoveryOpen"
-      :state="privacyState"
-      :busy="loginBusy"
-      :error="loginError"
-      :authenticated="Boolean(user)"
-      @agree="acceptPrivacy"
-      @decline="declinePrivacy"
-      @logout="logout"
-    />
-    <div v-else-if="!user" class="boot-screen">
-      <p>{{ loginError || $t('无法初始化本机工作区') }}</p>
-    </div>
     <div
-      v-else
+      v-else-if="workspaceOpen"
       class="app-shell"
       :class="[`platform-${desktopApi.platform}`, { 'sidebar-hidden': !sidebarOpen }]"
     >
@@ -154,7 +126,6 @@ function restartTour(): void {
         @check-update="checkUpdate"
         @download-update="downloadUpdate"
         @install-update="installUpdate"
-        @logout="guardNavigation(logout)"
       />
       <button
         v-if="sidebarOpen"

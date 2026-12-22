@@ -8,22 +8,21 @@ export type LocalClearStatus = "cleared" | "partial_failure" | "blocked";
 
 export interface LocalClearResult {
   status: LocalClearStatus;
-  cloudAssets: "preserved";
   cleared: string[];
   failed: Array<{ scope: string; code: string }>;
 }
 
 export interface LocalClearOperations {
   agentRunning: boolean;
-  accountEmail?: string;
   scope?: LocalClearScope;
   quiesce(): Promise<void>;
   clearSync(): Promise<void>;
   clearBusiness(): Promise<void>;
   clearBrowser(scope?: LocalClearScope): Promise<void>;
   clearRendererStorage(): Promise<void>;
-  clearSession(): Promise<void>;
-  clearDeviceIdentity(accountEmail?: string): Promise<void>;
+  clearCredentials(): Promise<void>;
+  /** Last, and only after everything else went: a clear that failed can then be repeated. */
+  closeWorkspace(): Promise<void>;
 }
 
 export async function executeLocalClear(
@@ -37,7 +36,6 @@ export async function executeLocalClear(
     });
     return {
       status: "blocked",
-      cloudAssets: "preserved",
       cleared: [],
       failed: [{ scope: "agent", code: "agent_running" }],
     };
@@ -49,14 +47,9 @@ export async function executeLocalClear(
   await runScope("business", operations.clearBusiness, cleared, failed);
   await runScope("browser", () => operations.clearBrowser(operations.scope), cleared, failed);
   await runScope("renderer", operations.clearRendererStorage, cleared, failed);
-  await runScope(
-    "device_identity",
-    () => operations.clearDeviceIdentity(operations.accountEmail),
-    cleared,
-    failed,
-  );
+  await runScope("credentials", operations.clearCredentials, cleared, failed);
   if (failed.length === 0) {
-    await runScope("session", operations.clearSession, cleared, failed);
+    await runScope("workspace", operations.closeWorkspace, cleared, failed);
   }
   const status = failed.length === 0 ? "cleared" : "partial_failure";
   recordLocalDiagnostic({
@@ -66,7 +59,6 @@ export async function executeLocalClear(
   });
   return {
     status,
-    cloudAssets: "preserved",
     cleared,
     failed,
   };

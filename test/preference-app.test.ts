@@ -75,8 +75,8 @@ class FlakyHarnessPersistence implements AgentHarnessStatePersistence {
 }
 
 function service(local: FakeLocal, suggestions?: PreferenceSuggestionStore): { store: PreferenceSyncStore; proposals: PreferenceProposalService } {
-  const store = new PreferenceSyncStore(ownerId, local as unknown as LocalSyncStore, () => undefined, async () => undefined);
-  return { store, proposals: new PreferenceProposalService(ownerId, store, async () => undefined, suggestions) };
+  const store = new PreferenceSyncStore(ownerId, local as unknown as LocalSyncStore, () => undefined);
+  return { store, proposals: new PreferenceProposalService(ownerId, store, suggestions) };
 }
 
 function pendingSuggestion(id = "suggestion-1"): PreferenceSuggestionV1 {

@@ -124,8 +124,8 @@ export const dataBackupMessages: Record<string, string> = {
   "提醒和正在运行的任务会继续。关闭这一项后，点窗口的关闭按钮会退出 Coolto。":
     "Reminders and running tasks continue. When this is off, the close button of the window quits Coolto.",
   "设置没有保存，请重试": "The setting was not saved. Try again.",
-  "有已保存的记录损坏，这一页无法读取。请在“设置 → 隐私与数据”导出其余数据，清除本机数据后再从导出文件恢复。":
-    "A saved record is damaged, so this page cannot be read. Export the rest under Settings → Privacy & data, clear local data, then restore from the export.",
+  "有已保存的记录损坏，这一页无法读取。如果有以前的导出文件，请在“设置 → 隐私与数据”用“从导出文件恢复”找回。":
+    "A saved record is damaged, so this page cannot be read. If you have an earlier export file, use “Restore from an export” under Settings → Privacy & data.",
   "磁盘空间不足，导出没有完成。请清理空间或换一个位置。": "The disk is full, so the export was not completed. Free up space or choose another place.",
   "这个位置不能写入，请换一个文件夹。": "This place cannot be written to. Choose another folder.",
   "内容超过导出上限 256 MiB。请取消勾选“上传的材料和原始简历文件”后重试，文件需要另行保存。":
@@ -133,7 +133,7 @@ export const dataBackupMessages: Record<string, string> = {
   "内容超过导出上限 256 MiB，请减少勾选的内容后重试。": "The content is over the export limit of 256 MiB. Tick fewer boxes and try again.",
   "从另一台电脑恢复": "Restore from another computer",
   "有保存的内容读不出来，列表里没有显示它们": "Some saved items cannot be read and are missing from the lists",
-  "文件没有被删除。可以先导出其余内容作为备份。": "Nothing was deleted. You can export the rest as a backup.",
+  "文件没有被删除。有以前的导出文件时，可以用它找回；没有时，请先导出其余内容作为备份。": "Nothing was deleted. An earlier export file can bring them back. If you have none, export the rest as a backup first.",
   "打开隐私与数据": "Open Privacy & data",
   "个人信息 {count} 项": "Personal information: {count}",
   "经历 {count} 项": "Experiences: {count}",

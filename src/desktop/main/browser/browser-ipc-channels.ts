@@ -1,7 +1,6 @@
 export const BROWSER_IPC_CHANNELS = {
   open: "browser:open",
   close: "browser:close",
-  navigate: "browser:navigate",
   goBack: "browser:go-back",
   goForward: "browser:go-forward",
   reload: "browser:reload",
@@ -77,7 +76,6 @@ export type BrowserIpcChannel =
 export const BROWSER_INVOKE_CHANNELS: BrowserIpcChannel[] = [
   BROWSER_IPC_CHANNELS.open,
   BROWSER_IPC_CHANNELS.close,
-  BROWSER_IPC_CHANNELS.navigate,
   BROWSER_IPC_CHANNELS.goBack,
   BROWSER_IPC_CHANNELS.goForward,
   BROWSER_IPC_CHANNELS.reload,

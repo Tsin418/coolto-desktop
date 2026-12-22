@@ -17,6 +17,8 @@ const props = defineProps<{
   busy?: boolean;
   /** The user just asked for the text of this image or scan to be recognized. */
   recognizing?: boolean;
+  /** Why it cannot be opened: only deleting it is left. */
+  unreadable?: string | undefined;
 }>();
 const emit = defineEmits<{
   back: [];
@@ -78,33 +80,36 @@ function sourceLabel(kind: string | undefined): string {
       </dd>
       <dd v-else class="material-muted">{{ $t('尚未关联') }}</dd>
     </dl>
-    <OriginalFileCopy :key="material.materialId" kind="material" :id="material.materialId" />
-    <section v-if="!material.needsUserConfirmation" class="material-preview-section">
-      <h3>{{ $t('文字内容') }}</h3>
-      <!-- Keyboard users scroll it too, and the text can be selected and copied. -->
-      <p v-if="material.text" class="material-text" tabindex="0">{{ material.text }}</p>
-      <p v-else class="material-muted">{{ emptyText }}</p>
-    </section>
-    <MaterialOcrReview
-      v-if="material.ocrConfidence !== null || material.status === 'needs_confirmation'"
-      :key="material.materialId"
-      :material="material"
-      :busy="busy"
-      @confirm="emit('confirmOcr', $event)"
-    />
-    <button v-if="canRecognize" class="secondary-button" type="button" :disabled="busy || recognizing" @click="emit('ocr')">
-      {{ recognizing ? $t('正在处理…') : $t('重新识别文字') }}
-    </button>
-    <MaterialRelationComposer
-      v-if="api && (material.status === 'ready' || material.status === 'unclassified')"
-      :key="material.materialId"
-      :api="api"
-      :material="material"
-      :experiences="experiences"
-      :busy="busy"
-      @changed="emit('changed')"
-      @error="emit('error', $event)"
-    />
-    <p v-if="material.lastError" class="material-detail-error" role="alert">{{ $t(material.lastError) }}</p>
+    <p v-if="unreadable" class="material-detail-error" role="alert">{{ unreadable }}</p>
+    <template v-else>
+      <OriginalFileCopy :key="material.materialId" kind="material" :id="material.materialId" />
+      <section v-if="!material.needsUserConfirmation" class="material-preview-section">
+        <h3>{{ $t('文字内容') }}</h3>
+        <!-- Keyboard users scroll it too, and the text can be selected and copied. -->
+        <p v-if="material.text" class="material-text" tabindex="0">{{ material.text }}</p>
+        <p v-else class="material-muted">{{ emptyText }}</p>
+      </section>
+      <MaterialOcrReview
+        v-if="material.ocrConfidence !== null || material.status === 'needs_confirmation'"
+        :key="material.materialId"
+        :material="material"
+        :busy="busy"
+        @confirm="emit('confirmOcr', $event)"
+      />
+      <button v-if="canRecognize" class="secondary-button" type="button" :disabled="busy || recognizing" @click="emit('ocr')">
+        {{ recognizing ? $t('正在处理…') : $t('重新识别文字') }}
+      </button>
+      <MaterialRelationComposer
+        v-if="api && (material.status === 'ready' || material.status === 'unclassified')"
+        :key="material.materialId"
+        :api="api"
+        :material="material"
+        :experiences="experiences"
+        :busy="busy"
+        @changed="emit('changed')"
+        @error="emit('error', $event)"
+      />
+      <p v-if="material.lastError" class="material-detail-error" role="alert">{{ $t(material.lastError) }}</p>
+    </template>
   </aside>
 </template>

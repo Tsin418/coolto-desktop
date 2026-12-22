@@ -25,8 +25,7 @@ const tool = (name: string): AgentTool => ({
 test("ordinary conversations start from safe local discovery", () => {
   const tools = [tool("search_experiences"), tool("get_preferences"), tool("resolve_preferences"),
     tool("prepare_profile_update"), tool("browser_snapshot"), tool("fetch_inbox_events"),
-    tool("list_mail_connections"), tool("search_application_candidates"), tool("fetch_job_source"),
-    tool("sync_now"), tool("task_wait")];
+    tool("list_mail_connections"), tool("search_application_candidates"), tool("fetch_job_source"), tool("task_wait")];
   // Listing the connected mailboxes is needed to propose a mail loop; reading mail stays blocked.
   assert.deepEqual(toolsForConversationRun(tools, false).map((item) => item.name), [
     "search_experiences", "get_preferences", "resolve_preferences", "prepare_profile_update",
@@ -128,7 +127,7 @@ test("IPC sanitizes prompt input and runtime never reads renderer context author
 test("a message that carries a mail gets no tool that reaches the browser, the network or a mailbox", () => {
   const names = [
     "search_tracked_applications", "prepare_mail_tracker_update", "prepare_jd_import", "get_jd",
-    "extract_page", "fetch_public_https_text", "browser_navigate", "request_write_access", "sync_now",
+    "extract_page", "fetch_public_https_text", "browser_navigate", "request_write_access",
     "begin_experience_material_ingestion", "prepare_profile_update", "create_resume_workspace", "prepare_agent_task",
   ];
   const tools = names.map((name) => ({ name })) as AgentTool[];

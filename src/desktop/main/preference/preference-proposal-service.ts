@@ -33,13 +33,11 @@ export class PreferenceProposalService {
   public constructor(
     private readonly ownerId: string,
     private readonly preferences: PreferenceSyncStore,
-    private readonly initialSync: () => Promise<void>,
     private readonly suggestions?: PreferenceSuggestionStore,
   ) {}
 
   /** A rule has one value: a new one for a rule in use becomes a change of it. */
   public async prepareCreate(input: PreferenceMutationInputV1): Promise<PreferenceWriteProposalV1> {
-    await this.initialSync();
     const normalized = normalizeInput(input);
     const inUse = await this.#inUse(normalized);
     if (inUse && JSON.stringify(inUse.value) === JSON.stringify(normalized.value)) {
@@ -59,7 +57,6 @@ export class PreferenceProposalService {
     if (!this.suggestions) throw new Error("Preference suggestion store 尚未启用");
     await this.suggestions.reconcileAccepted(this.preferences);
     const suggestion = await this.suggestions.assertPending(suggestionId);
-    await this.initialSync();
     const normalized = normalizeInput({ ...input, source: "behavior_confirmed" });
     if (normalized.key !== suggestion.key ||
         JSON.stringify(normalized.value) !== JSON.stringify(suggestion.proposedValue) ||
@@ -77,7 +74,6 @@ export class PreferenceProposalService {
     id: string,
     input: Partial<PreferenceMutationInputV1> & { status?: "active" | "disabled" },
   ): Promise<PreferenceWriteProposalV1> {
-    await this.initialSync();
     const entity = this.#editable(id);
     const current = toPreference(entity, this.ownerId);
     const next = updatePreferenceSnapshot(current, normalizePartialInput(input), new Date().toISOString());
@@ -98,7 +94,6 @@ export class PreferenceProposalService {
   }
 
   public async prepareDelete(id: string): Promise<PreferenceWriteProposalV1> {
-    await this.initialSync();
     const entity = this.#editable(id);
     const current = toPreference(entity, this.ownerId);
     const next = deletePreferenceSnapshot(current, new Date().toISOString());
@@ -106,7 +101,6 @@ export class PreferenceProposalService {
   }
 
   public async prepareAcceptServer(id: string): Promise<PreferenceWriteProposalV1> {
-    await this.initialSync();
     const entity = this.preferences.currentEntity(id);
     const issue = this.preferences.getSyncIssue(id);
     if (!issue || issue.serverVersion < 1 || !issue.serverOperation) {
@@ -119,7 +113,6 @@ export class PreferenceProposalService {
   }
 
   public async prepareReapply(id: string): Promise<PreferenceWriteProposalV1> {
-    await this.initialSync();
     const entity = this.preferences.currentEntity(id);
     const issue = this.preferences.getSyncIssue(id);
     if (!issue || issue.serverOperation !== "upsert" || !issue.serverPayload) throw new Error("另一版本的内容不在这台电脑上，无法重新应用");

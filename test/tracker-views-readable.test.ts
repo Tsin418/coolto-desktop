@@ -15,13 +15,13 @@ const applications = [
 ];
 const empty = { statusEvents: [], interviews: [], notes: [], reminders: [] };
 (globalThis as any).window = { coolto: {
-  auth: { onSyncCompleted: () => () => undefined },
+  data: { onChanged: () => () => undefined },
   applications: {
     list: async () => ({ items: applications, nextCursor: null }),
     references: async () => ({ jds: [], resumes: [], files: [] }),
   },
   tracker: { overview: async () => empty, detail: async () => empty,
-    syncIssues: async () => [], retryPending: async () => undefined },
+    syncIssues: async () => [] },
 } };
 
 async function tracker(t: TestContext) {

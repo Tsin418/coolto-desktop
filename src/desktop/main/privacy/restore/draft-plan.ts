@@ -4,12 +4,13 @@ import {
 import type { LocalResumeDraft } from "../../../../resume/draft/types.js";
 import { sha256, stableStringify } from "../../../../resume/stable-snapshot.js";
 import { toResumeDraftDetail } from "../../resume-drafts/draft-view.js";
+import { findReadable } from "../../sync/readable-records.js";
 import { RestoreSelection, type RestoreInput, type RestorePart } from "./restore-plan.js";
 
 /** Resume drafts with their history, still usable by the editor, the export and the Agent. */
 export const planDraftRestore: RestorePart = async (input) => {
   const { drafts, ownerId } = input.targets;
-  const present = new Set((await drafts.list()).map((draft) => draft.artifactId));
+  const present = await drafts.keptIds();
   const selection = new RestoreSelection<{ id: string; draft: LocalResumeDraft }>("draft");
   for (const value of input.content.drafts) {
     selection.add(() => {
@@ -85,6 +86,6 @@ function replaceText(value: unknown, replacements: ReadonlyMap<string, string>):
 function withLinkedRecords(draft: LocalResumeDraft, input: RestoreInput): LocalResumeDraft {
   const link = draft.cloudLink;
   const resume = link && typeof link.resumeId === "string"
-    ? input.targets.syncStore.getEntity("resume", link.resumeId) : undefined;
+    ? findReadable(input.targets.syncStore, "resume", link.resumeId) : undefined;
   return resume && resume.operation !== "delete" ? draft : { ...draft, cloudLink: null };
 }

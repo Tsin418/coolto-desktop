@@ -44,7 +44,7 @@ async function workspace(userId = `user-${Math.random().toString(16).slice(2)}`)
   const store = await LocalSyncStore.open(API, userId);
   const history = ExperienceHistoryService.open(store);
   const proposals = new ExperienceProposalService(
-    store, new ExperienceMutationExecutor(store, () => undefined), async () => undefined);
+    store, new ExperienceMutationExecutor(store, () => undefined));
   const create = async (content: string) => proposals.execute((await proposals.prepareCreate({
     category: "work", title: "Acme", content,
   })).id).experience!.id;

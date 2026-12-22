@@ -66,7 +66,7 @@ test("receipt recovery links the durable Application after SQLite reopen", async
       title: "Resume snapshot", contentHash: hash,
     });
     storage = new PersistentApplicationStorage(firstDatabase, key);
-    const firstStore = new ApplicationSyncStore(storage, () => {}, async () => {});
+    const firstStore = new ApplicationSyncStore(storage, () => {});
     const firstProposals = new ApplicationProposalService(storage, firstStore);
     const input = {
       jdId: "jd-1", resumeId: "resume-1", companyName: "Coolto",
@@ -101,7 +101,7 @@ test("receipt recovery links the durable Application after SQLite reopen", async
     const reopenedDatabase = new DatabaseSync(path);
     initializeLocalSyncSchema(reopenedDatabase);
     storage = new PersistentApplicationStorage(reopenedDatabase, key);
-    const restartedStore = new ApplicationSyncStore(storage, () => {}, async () => {});
+    const restartedStore = new ApplicationSyncStore(storage, () => {});
     const restartedProposals = new ApplicationProposalService(storage, restartedStore);
     const submitCalls: string[] = [];
     const browser = {

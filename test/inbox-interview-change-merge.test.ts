@@ -96,7 +96,7 @@ async function setup() {
     entityType: "application", entityId: "app", entityVersion: 1, localVersion: 1,
     syncStatus: "clean", operation: "upsert", changedAt: "2026-12-01T00:00:00.000Z", payload: {},
   });
-  const interviews = new InterviewSyncStore(memory, () => undefined, async () => undefined);
+  const interviews = new InterviewSyncStore(memory, () => undefined);
   const created = await interviews.create("app", original, "round-1");
   // Age the record so a later edit always gets a different updatedAt.
   memory.getEntity("interview_round", created.id)!.payload.updatedAt = "2026-12-01T00:00:00.000Z";

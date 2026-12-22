@@ -19,12 +19,6 @@ export {
   COOLTO_SYSTEM_PROMPT,
   SYSTEM_PROMPT_VERSION,
 } from "./agent/system-prompt.js";
-export {
-  CooltoApiClient,
-  CooltoApiError,
-  type CooltoApiClientOptions,
-} from "./api/coolto-api-client.js";
-export { ApiContractError } from "./api/normalizers.js";
 export type {
   CurrentUser,
   CurrentUserReader,
@@ -42,8 +36,6 @@ export type {
   JdRequirement,
   JdSearchOptions,
   JdSearchResult,
-  LoginCredentials,
-  LoginUser,
   UserProfile,
   UserProfileReader,
 } from "./api/types.js";
@@ -108,18 +100,6 @@ export type {
   ResumeWorkspace,
   ResumeWorkspaceStatus,
 } from "./resume/workspace/types.js";
-export {
-  KeychainSessionStore,
-  type KeychainSessionStoreOptions,
-} from "./auth/keychain-session-store.js";
-export {
-  ensureAuthenticated,
-  type AuthenticatedUser,
-} from "./auth/session-manager.js";
-export type {
-  AuthSessionStore,
-  StoredAuthSession,
-} from "./auth/session-store.js";
 export {
   ExperienceImportProposalStore,
 } from "./import/proposal-store.js";

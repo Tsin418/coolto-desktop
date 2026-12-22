@@ -19,6 +19,8 @@ const api = computed(() => props.api ?? resolveMaterialApi());
 const materials = ref<MaterialView[]>([]);
 /** The selected material with its text; the list carries none. */
 const detail = ref<MaterialView>();
+/** Why the selected material cannot be opened; it can still be deleted. */
+const detailError = ref<string>();
 const selectedId = ref<string>();
 const query = ref("");
 const status = ref<MaterialView["status"] | "">("");
@@ -48,7 +50,7 @@ useMaterialProgress(() => materials.value, () => recognizing.value, () => load(t
 
 onMounted(() => { void load(); void experiences.load(); });
 watch([query, status], () => { void load(); });
-watch(selectedId, () => { void loadDetail(); });
+watch(selectedId, () => { detailError.value = undefined; void loadDetail(); });
 
 let loadSequence = 0;
 
@@ -80,8 +82,11 @@ async function load(quiet = false): Promise<void> {
 async function loadDetail(): Promise<void> {
   const materialId = selectedId.value;
   if (!api.value || !materialId) return;
-  const view = await api.value.get(materialId).catch(() => undefined);
-  if (materialId === selectedId.value) detail.value = view;
+  let failure: string | undefined;
+  const view = await api.value.get(materialId).catch((cause: unknown) => { failure = ipcErrorText(cause); return undefined; });
+  if (materialId !== selectedId.value) return;
+  detail.value = view;
+  detailError.value = failure;
 }
 
 async function reload(materialId?: string): Promise<void> {
@@ -177,6 +182,7 @@ function resolveMaterialApi(): MaterialApi | undefined {
           :material="selected"
           :experiences="experiences"
           :busy="busy"
+          :unreadable="detailError"
           :recognizing="recognizing.includes(selected.materialId)"
           @back="detailOpen = false"
           @ocr="actions.recognize"

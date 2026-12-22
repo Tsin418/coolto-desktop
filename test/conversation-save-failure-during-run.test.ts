@@ -103,6 +103,29 @@ test("quitting while the run is being prepared keeps the message", async () => {
   await run;
 });
 
+test("quitting while an answer is written keeps what arrived and offers to continue", async () => {
+  const text = Array.from({ length: 40 }, (_, index) => `第 ${index + 1} 点：编号 ${index * 37 + 11} 的要求你已经满足。`).join("");
+  const { agent } = fauxAgent([reply(text)], {}, { tokensPerSecond: 200 });
+  const store = newConversationStore();
+  const { id } = await store.create();
+  const runtime = conversationRuntime(() => contextFor(agent), store);
+  const run = runtime.prompt({ conversationId: id, text: "这个岗位适合我吗" });
+  for (let waited = 0; !agent.replySoFar && waited < 200; waited += 1) await pause(10);
+  await pause(100);
+  await runtime.flushPending();
+  const saved = await newConversationStore().get(id);
+  const partial = saved.messages.at(-1)!;
+  assert.deepEqual(saved.messages.map(({ role }) => role), ["user", "assistant"]);
+  assert.ok(partial.content.length > 0 && partial.content.length < text.length && text.startsWith(partial.content));
+  assert.equal(saved.lastRun?.status, "failed");
+  assert.equal(saved.lastRun?.canContinue, true);
+  assert.match(saved.lastRun?.message ?? "", /上次的回答没有完成/u);
+  // The quit was called off: the whole answer replaces the part, once.
+  const detail = await run;
+  assert.deepEqual(detail.messages.map(({ content }) => content), ["这个岗位适合我吗", text]);
+  assert.equal(detail.lastRun?.status, "completed");
+});
+
 test("a run started by an approval is saved after every turn", async () => {
   const executors = new ActionExecutorRegistry();
   executors.register(BROWSER_WRITE_ACCESS_ACTION_TYPE, { execute: async () => assert.fail("not accepted") });

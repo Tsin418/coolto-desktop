@@ -58,7 +58,7 @@ async function assertAssetDrift(
   const storage = new AssetStorage();
   seedReferences(storage);
   storage.seed("application", "app-1", applicationPayload());
-  const store = new ApplicationSyncStore(storage, () => {}, async () => {});
+  const store = new ApplicationSyncStore(storage, () => {});
   const proposals = new ApplicationProposalService(storage, store);
   const proposal = kind === "transition"
     ? await proposals.prepareTransition("app-1", { toStatus: "screening" })

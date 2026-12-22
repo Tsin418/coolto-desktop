@@ -26,7 +26,6 @@ export class ResumeSyncStore implements ResumePublicationGateway {
   public constructor(
     private readonly store: LocalSyncStore,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
     private readonly linkDraft: (
       candidateId: string,
       resume: ResumeFull,
@@ -34,7 +33,6 @@ export class ResumeSyncStore implements ResumePublicationGateway {
   ) {}
 
   public async listResumes(_signal?: AbortSignal): Promise<ResumeFull[]> {
-    await this.initialSync();
     return readEach(liveEntities(this.store, "resume"), toResume);
   }
 
@@ -42,7 +40,6 @@ export class ResumeSyncStore implements ResumePublicationGateway {
     resumeId: string,
     _signal?: AbortSignal,
   ): Promise<ResumeFull> {
-    await this.initialSync();
     const entity = this.store.getEntity("resume", resumeId);
     if (!entity || entity.operation === "delete") {
       throw new Error(`简历 ${resumeId} 不存在`);

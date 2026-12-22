@@ -30,3 +30,16 @@ test("the header shows the title that was saved, not the text that was typed", a
   assert.equal(chat.dialog.value, undefined);
   unmount();
 });
+
+test("the open chat takes the name that a task gave it, and keeps one the user gave", async () => {
+  const { api } = installChatApi();
+  const { chat, unmount } = await mountChatSession();
+  await chat.selectConversation("A");
+  api.conversations.list = async () => [summary("A", "找三个后端岗位")];
+  await chat.refreshConversationList();
+  assert.equal(chat.current.value?.title, "A");
+  chat.current.value!.title = "新对话";
+  await chat.refreshConversationList();
+  assert.equal(chat.current.value?.title, "找三个后端岗位");
+  unmount();
+});

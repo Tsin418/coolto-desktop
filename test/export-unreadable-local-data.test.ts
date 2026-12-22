@@ -44,21 +44,20 @@ registerHooks({
 const hostPath = "../src/desktop/main/privacy/privacy-host.js";
 const { createPrivacyHostWiring } = await import(hostPath) as {
   createPrivacyHostWiring: (...args: unknown[]) => {
-    ipc: { exportService: { export(options: Record<string, unknown>): Promise<{ status: string }> } };
+    exportService: { export(options: Record<string, unknown>): Promise<{ status: string }> };
   };
 };
 test.after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
 
 function exportWith(listEntities: () => unknown[]) {
-  const auth = {
+  const workspace = {
     apiBaseUrl: "local://desktop",
-    apiClient: { privacy: inert() },
-    requireCurrentUser: () => ({ id: "user-1", email: "local@desktop" }),
-    requireSyncStore: () => ({ listEntities, hasPendingLocalChanges: () => true }),
+    requireOwner: () => ({ id: "user-1", email: "local@desktop" }),
+    requireStore: () => ({ listEntities }),
   };
   const services = { current: () => undefined };
-  return createPrivacyHostWiring(auth, inert(), services, inert()).ipc.exportService.export({
-    includeCloudAssets: false, includeConversations: false, includeDrafts: false, includeTasks: false, includeFiles: false,
+  return createPrivacyHostWiring(workspace, inert(), services, inert()).exportService.export({
+    includeConversations: false, includeDrafts: false, includeTasks: false, includeFiles: false,
     passphrase: "export passphrase for a test",
   });
 }

@@ -5,7 +5,6 @@ import type { ApprovalManager } from "../approvals/approval-manager.js";
 import type { ExperienceImportProposalStore } from "../import/proposal-store.js";
 import type { JdProposalStore } from "../jd/proposal-store.js";
 import type { ResumePublicationGateway } from "../resume/save/types.js";
-import type { SyncNowResult } from "./sync-now.js";
 import type { MatchReportStore } from "../match/report-store.js";
 import type { BrowserPageOperator, BrowserPageReader } from "../browser/types.js";
 import type { ChosenResumeSources } from "../browser/resume-upload-approval.js";
@@ -57,5 +56,4 @@ export interface ToolRegistryDependencies extends
   applicationSubmission?: ApplicationSubmissionService;
   answerVault?: AnswerVaultStore;
   agentOrchestrated?: AgentOrchestratedDependencies;
-  syncNow?: () => Promise<SyncNowResult>;
 }

@@ -43,12 +43,19 @@ export function validateOcrResult(result: MaterialOcrResult): void {
   }
 }
 
+/**
+ * Every field is named, in the order the recognition writes them: an export sorts the fields, and
+ * the same result must keep the fingerprint that was saved with it.
+ */
 export function ocrResultHash(result: MaterialOcrResult): string {
   return hashMaterialText(JSON.stringify({
     text: result.text,
     overallConfidence: result.overallConfidence,
-    segments: result.segments,
-    engine: result.engine,
+    segments: result.segments.map(({ segmentId, text, confidence, page, bbox }) => ({
+      segmentId, text, confidence, page,
+      bbox: bbox && { x: bbox.x, y: bbox.y, width: bbox.width, height: bbox.height },
+    })),
+    engine: { name: result.engine.name, version: result.engine.version },
   }));
 }
 

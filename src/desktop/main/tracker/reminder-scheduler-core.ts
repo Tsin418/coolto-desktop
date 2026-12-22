@@ -1,3 +1,4 @@
+import { recordLocalDiagnostic } from "../../../diagnostics/local-event-log.js";
 import type { Reminder } from "../../../tracker/child-types.js";
 import { reminderDueState } from "../../../tracker/reminder-schedule.js";
 
@@ -11,6 +12,8 @@ const LATE_GRACE_MS = 60_000;
 // Not released on "close": Windows emits it on toast timeout while the toast is
 // still clickable in Action Center. Bounded so unclicked ones cannot pile up.
 const MAX_RETAINED_NOTIFICATIONS = 50;
+/** The system shows them one after the other: more missed ones than this come as one. */
+const MAX_SEPARATE_MISSED = 3;
 
 export interface ReminderSchedulerStore {
   list(): Promise<Reminder[]>;
@@ -48,7 +51,7 @@ export class ReminderSchedulerCore {
     private readonly ledger: ReminderDeliveryLedger,
     private readonly window: ReminderWindowPort,
     private readonly createNotification: (
-      reminder: Reminder, missed: boolean,
+      reminder: Reminder, missed: boolean, others: number,
     ) => ReminderNotificationPort,
     private readonly now: () => Date = () => new Date(),
     /** Shows the reminder's application once its notification brought the window up. */
@@ -59,8 +62,12 @@ export class ReminderSchedulerCore {
     if (this.#disposed) return;
     const now = this.now();
     const reminders = await this.reminders.list().catch(() => []);
-    for (const reminder of reminders) {
-      if (this.#eligible(reminder, now)) this.#show(reminder, now);
+    const due = reminders.filter((reminder) => this.#eligible(reminder, now));
+    const missed = due.filter((reminder) => isMissed(reminder, now));
+    const together = missed.length > MAX_SEPARATE_MISSED ? missed : [];
+    for (const reminder of due) if (!together.includes(reminder)) this.#show([reminder], now);
+    if (together.length) {
+      this.#show(together.sort((left, right) => Date.parse(right.remindAt) - Date.parse(left.remindAt)), now);
     }
   }
 
@@ -81,19 +88,24 @@ export class ReminderSchedulerCore {
       !this.#active.has(this.#key(reminder));
   }
 
-  #show(reminder: Reminder, now: Date): void {
-    const key = this.#key(reminder);
-    this.#active.add(key);
-    // One set for a time already past is shown right away; nobody missed it.
-    const due = Math.max(Date.parse(reminder.remindAt), Date.parse(reminder.updatedAt));
+  /** One notification: it names the first reminder and stands for all of them. */
+  #show(reminders: readonly Reminder[], now: Date): void {
+    const reminder = reminders[0]!;
+    for (const item of reminders) this.#active.add(this.#key(item));
     const notification = this.createNotification(
-      reminder, now.getTime() - due > LATE_GRACE_MS,
+      reminder, isMissed(reminder, now), reminders.length - 1,
     );
     this.#retain(notification);
     const release = (): void => { this.#retained.delete(notification); };
-    notification.once("show", () => this.#delivered(reminder, key));
-    notification.once("failed", () => {
-      this.#active.delete(key);
+    const count = reminders.length;
+    recordLocalDiagnostic({ action: "reminder", phase: "started", detail: { count, missed: isMissed(reminder, now) } });
+    notification.once("show", () => {
+      recordLocalDiagnostic({ action: "reminder", phase: "success", detail: { count } });
+      for (const item of reminders) this.#delivered(item, this.#key(item));
+    });
+    notification.once("failed", (_event, error) => {
+      recordLocalDiagnostic({ action: "reminder", phase: "failure", detail: { count, error: String(error) } });
+      for (const item of reminders) this.#active.delete(this.#key(item));
       release();
     });
     notification.once("click", () => {
@@ -130,4 +142,10 @@ export class ReminderSchedulerCore {
   }
 
   #key(reminder: Reminder): string { return `${reminder.id}\0${reminder.remindAt}`; }
+}
+
+/** One set for a time already past is shown right away; nobody missed it. */
+function isMissed(reminder: Reminder, now: Date): boolean {
+  const due = Math.max(Date.parse(reminder.remindAt), Date.parse(reminder.updatedAt));
+  return now.getTime() - due > LATE_GRACE_MS;
 }

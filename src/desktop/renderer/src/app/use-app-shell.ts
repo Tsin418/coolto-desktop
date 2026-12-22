@@ -115,6 +115,8 @@ export function useAppShell() {
   }
   function openAgentTask(taskId: string): void {
     focusTask(taskId);
+    // A task that just started gave its chat a name.
+    void session.refreshConversationList().catch(() => undefined);
     openPrimaryView("agent_tasks");
   }
   function openTracker(): void {

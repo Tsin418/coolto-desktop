@@ -1,7 +1,7 @@
 import type { ConversationSummary } from "../../../shared/types.js";
 import { translate } from "../i18n/locale.js";
 
-const UNTITLED_CONVERSATION = "新对话";
+export const UNTITLED_CONVERSATION = "新对话";
 /** Titles the app gives; any other title is the user's own text. */
 const APP_TITLES = new Set([UNTITLED_CONVERSATION, "开始使用 Coolto"]);
 

@@ -11,6 +11,7 @@ import type {
   ApplicationUpdateInput,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
+import type { LocalEntity } from "../sync/local-sync-types.js";
 import { findReadable, liveEntities } from "../sync/readable-records.js";
 import type { ApplicationSnapshots } from "./application-sync-mapping.js";
 
@@ -51,14 +52,18 @@ export class ApplicationAssets {
     private readonly files: ApplicationFileReader = NO_FILES,
   ) {}
 
+  /** Reads every job and resume once: each read decrypts the whole text, for a few words of it. */
   public async options(): Promise<ApplicationReferenceOptions> {
     const files = await this.files.list();
+    const jds = titled(liveEntities(this.store, "job_description"));
+    const jobs = new Map(jds.map((jd) => [jd.id, jd]));
     return {
-      jds: this.#titled("job_description").map((option) => ({
-        ...option, ...this.#company(option.id), ...this.#archived(option.id),
+      jds: jds.map(({ id, title, payload }) => ({
+        // An archived job is put away; an archived Resume may well be the one that was sent.
+        id, title, ...company(payload), ...(payload.status === "archived" ? { archived: true as const } : {}),
       })),
-      resumes: this.#titled("resume").map((option) => ({
-        ...option, ...this.#targetJd(option.id), ...this.#belowStandard(option.id),
+      resumes: titled(liveEntities(this.store, "resume")).map(({ id, title, payload }) => ({
+        id, title, ...targetJd(payload.jdId, jobs), ...belowStandard(payload.qualityStatus),
       })),
       files: files.map(({ id, title, type }) => ({ id, title, type })),
     };
@@ -119,7 +124,7 @@ export class ApplicationAssets {
 
   /** A job as a review names it. */
   public jdReference(jd: ApplicationReferenceOption): ApplicationJdReference {
-    return { id: jd.id, title: jd.title, ...this.#company(jd.id) };
+    return { id: jd.id, title: jd.title, ...company(findReadable(this.store, "job_description", jd.id)?.payload) };
   }
 
   /** The job the application was linked to before a correction, by its frozen title. */
@@ -158,43 +163,41 @@ export class ApplicationAssets {
 
   #entity(type: AssetType, id: string): { title: string; localVersion: number } | undefined {
     const entity = findReadable(this.store, type, id);
-    const title = entity?.payload.title;
-    if (!entity || entity.operation === "delete" || typeof title !== "string" || !title.trim()) {
-      return undefined;
-    }
-    return { title: title.trim(), localVersion: entity.localVersion };
+    const title = text(entity?.payload.title);
+    return entity && entity.operation !== "delete" && title
+      ? { title, localVersion: entity.localVersion } : undefined;
   }
+}
 
-  #titled(type: AssetType): ApplicationReferenceOption[] {
-    return liveEntities(this.store, type).flatMap((entity) => {
-      const live = this.#entity(type, entity.entityId);
-      return live ? [{ id: entity.entityId, title: live.title }] : [];
-    }).sort((left, right) => left.title.localeCompare(right.title, "zh-CN"));
-  }
+interface TitledAsset extends ApplicationReferenceOption { payload: LocalEntity["payload"] }
 
-  #company(jdId: string): { company?: string } {
-    const company = findReadable(this.store, "job_description", jdId)?.payload.company;
-    return typeof company === "string" && company.trim() ? { company: company.trim() } : {};
-  }
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
 
-  /** An archived job is put away; an archived Resume may well be the one that was sent. */
-  #archived(jdId: string): { archived?: true } {
-    return findReadable(this.store, "job_description", jdId)?.payload.status === "archived"
-      ? { archived: true } : {};
-  }
+function titled(entities: readonly LocalEntity[]): TitledAsset[] {
+  return entities.flatMap(({ entityId, payload }) => {
+    const title = text(payload.title);
+    return title ? [{ id: entityId, title, payload }] : [];
+  }).sort((left, right) => left.title.localeCompare(right.title, "zh-CN"));
+}
 
-  #belowStandard(resumeId: string): { belowStandard?: boolean } {
-    const quality = findReadable(this.store, "resume", resumeId)?.payload.qualityStatus;
-    return quality === "needs_revision" || quality === "failed" ? { belowStandard: true } : {};
-  }
+function company(payload: LocalEntity["payload"] | undefined): { company?: string } {
+  const name = text(payload?.company);
+  return name ? { company: name } : {};
+}
 
-  #targetJd(resumeId: string): { targetJdTitle?: string | null; targetJdCompany?: string } {
-    const jdId = findReadable(this.store, "resume", resumeId)?.payload.jdId;
-    if (typeof jdId !== "string" || !jdId) return {};
-    const jd = this.#entity("job_description", jdId);
-    const { company } = jd ? this.#company(jdId) : {};
-    return { targetJdTitle: jd?.title ?? null, ...(company ? { targetJdCompany: company } : {}) };
-  }
+function belowStandard(quality: unknown): { belowStandard?: boolean } {
+  return quality === "needs_revision" || quality === "failed" ? { belowStandard: true } : {};
+}
+
+function targetJd(
+  jdId: unknown, jobs: ReadonlyMap<string, TitledAsset>,
+): { targetJdTitle?: string | null; targetJdCompany?: string } {
+  if (typeof jdId !== "string" || !jdId) return {};
+  const jd = jobs.get(jdId);
+  const name = company(jd?.payload).company;
+  return { targetJdTitle: jd?.title ?? null, ...(name ? { targetJdCompany: name } : {}) };
 }
 
 /** One resume at most. A writer that does not know about files leaves the current one alone. */

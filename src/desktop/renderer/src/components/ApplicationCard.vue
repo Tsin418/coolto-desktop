@@ -7,7 +7,8 @@ import { STATUS_LABELS, syncLabel } from "../tracker/application-labels";
 import { APPLICATION_DRAG_TYPE, applicationStage } from "../tracker/application-board";
 import { trackerNow } from "../tracker/tracker-clock";
 import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } from "../tracker/upcoming";
-import { localeCode, translate } from "../i18n/locale";
+import { translate } from "../i18n/locale";
+import { shortDate } from "../lib/short-date";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
 
@@ -34,9 +35,7 @@ function dragStart(event: DragEvent): void {
 }
 
 function dateLabel(value: string | null): string {
-  return value
-    ? new Intl.DateTimeFormat(localeCode(), { month: "numeric", day: "numeric" }).format(new Date(value))
-    : translate("待确认");
+  return value ? shortDate(value) : translate("待确认");
 }
 </script>
 

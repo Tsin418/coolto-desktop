@@ -19,7 +19,7 @@ test("ApplicationSyncStore creates from local asset snapshots through Outbox", a
     contentHash: "a".repeat(64),
   });
   let triggers = 0;
-  const store = new ApplicationSyncStore(storage, () => { triggers += 1; }, async () => {});
+  const store = new ApplicationSyncStore(storage, () => { triggers += 1; });
 
   const created = await store.createApplication({
     jdId: "jd-1",
@@ -48,7 +48,7 @@ test("Application proposal rejects Resume hash drift before Outbox execution", a
     title: "Resume snapshot",
     contentHash: "b".repeat(64),
   });
-  const store = new ApplicationSyncStore(storage, () => {}, async () => {});
+  const store = new ApplicationSyncStore(storage, () => {});
   const proposals = new ApplicationProposalService(storage, store);
   const proposal = await proposals.prepareCreate({
     jdId: "jd-1",
@@ -87,7 +87,7 @@ test("Application duplicate warning uses latest applied fact", async () => {
     "app-new",
     linkedApplicationPayload("app-new", "2026-07-28T08:00:00.000Z", "applied"),
   );
-  const store = new ApplicationSyncStore(storage, () => {}, async () => {});
+  const store = new ApplicationSyncStore(storage, () => {});
   const proposals = new ApplicationProposalService(storage, store);
   const proposal = await proposals.prepareCreate({
     jdId: "jd-1",
@@ -105,7 +105,7 @@ test("Application duplicate warning uses latest applied fact", async () => {
 test("ApplicationSyncStore updates metadata, transitions, then tombstones", async () => {
   const storage = new FakeStorage();
   storage.seed("application", "app-1", applicationPayload(), 3);
-  const store = new ApplicationSyncStore(storage, () => {}, async () => {});
+  const store = new ApplicationSyncStore(storage, () => {});
 
   const updated = await store.updateApplication("app-1", {
     jdId: null,
@@ -154,7 +154,7 @@ test("Application references keep archived Resume selectable", async () => {
     status: "archived",
     contentHash: "e".repeat(64),
   });
-  const store = new ApplicationSyncStore(storage, () => {}, async () => {});
+  const store = new ApplicationSyncStore(storage, () => {});
   const references = await store.listReferenceOptions();
   assert.deepEqual(references.resumes, [
     { id: "resume-archived", title: "Archived Resume" },

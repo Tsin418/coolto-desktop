@@ -55,7 +55,7 @@ async function selectFile(file: File, others: number): Promise<void> {
     conversationAttachment.error.value = undefined;
     return pictures.read(file, others);
   }
-  pictures.reset();
+  pictures.moveOn();
   if (!isMailFile(file)) return conversationAttachment.selectFile(file, others);
   conversationAttachment.error.value = undefined;
   try { publishComposerDraft(await mailFileText(desktopApi, file), { append: true }); }
@@ -63,7 +63,7 @@ async function selectFile(file: File, others: number): Promise<void> {
 }
 
 function send(text: string, reference?: ResumeChatReference): void {
-  pictures.reset();
+  pictures.moveOn();
   if (props.guided) {
     emit("guidedSend", text);
     return;

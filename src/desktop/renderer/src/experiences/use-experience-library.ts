@@ -17,7 +17,7 @@ import {
   nextFocusedExperienceId,
   uniqueExperienceIds,
 } from "./experience-import-focus";
-import { useHeldSyncReload } from "./use-held-sync-reload";
+import { useHeldReload } from "./use-held-reload";
 
 export function useExperienceLibrary(options: {
   /** True while a page reload would tear down unsaved work (an open editor). */
@@ -42,7 +42,7 @@ export function useExperienceLibrary(options: {
   let loadVersion = 0;
   let detailVersion = 0;
   let focusVersion = 0;
-  let unsubscribeSync: (() => void) | undefined;
+  let unsubscribeChanges: (() => void) | undefined;
 
   const focusActive = computed(() => focusRequested.value);
   const visible = computed(() => {
@@ -206,15 +206,15 @@ export function useExperienceLibrary(options: {
     () => visible.value.map((item) => item.id).join("\u0000"),
     ensureSelection,
   );
-  const reloadAfterSync = useHeldSyncReload(
+  const reloadAfterChange = useHeldReload(
     () => void load(selectedId.value),
     options.holdReload,
   );
   onMounted(() => {
-    unsubscribeSync = desktopApi.auth.onSyncCompleted(reloadAfterSync);
+    unsubscribeChanges = desktopApi.data.onChanged(reloadAfterChange);
     void load();
   });
-  onBeforeUnmount(() => unsubscribeSync?.());
+  onBeforeUnmount(() => unsubscribeChanges?.());
 
   return {
     availableTags, catalog, category, clearFilters, detailLoading, detailOpen,

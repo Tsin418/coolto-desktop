@@ -15,7 +15,6 @@ import { createFetchPublicHttpsTextTool } from "./fetch-public-https-text.js";
 import { createPrepareJdImportTool } from "./prepare-jd-import.js";
 import { createRuntimeInfoTool } from "./runtime-info.js";
 import { createJdTools } from "./jd-tools.js";
-import { createSyncNowTool } from "./sync-now.js";
 import { createResumeReadTools } from "./resume-tools.js";
 import { createPrepareMatchAnalysisTool } from "./prepare-match-analysis.js";
 import { createAgentOrchestratedTools } from "./agent-orchestrated/index.js";
@@ -47,9 +46,6 @@ export function createToolRegistry(
   );
   const businessTools: AgentTool[] = [];
 
-  if (dependencies.syncNow) {
-    businessTools.push(createSyncNowTool(dependencies.syncNow));
-  }
   if (dependencies.currentUserReader) {
     businessTools.push(
       createGetCurrentUserTool(dependencies.currentUserReader),

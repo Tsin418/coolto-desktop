@@ -14,8 +14,7 @@ const ENTITY_TYPES: readonly SyncEntityType[] = [
 export interface WorkspaceRecoveryOptions {
   userData: string;
   apiBaseUrl: string;
-  /** Starts the local user and opens the database; undefined until consent was given. */
-  openStore(): Promise<Pick<LocalSyncStore, "listReadableEntities"> | undefined>;
+  openStore(): Promise<Pick<LocalSyncStore, "listReadableEntities">>;
   /** Everything built on top of the database. */
   openServices(): Promise<unknown>;
   /** Closes whatever is open, so files can be moved or deleted and the next try starts afresh. */
@@ -33,9 +32,7 @@ export class WorkspaceRecovery {
 
   public async check(): Promise<WorkspaceCheck> {
     try {
-      const store = await this.options.openStore();
-      if (!store) return { problem: null };
-      assertReadable(store);
+      assertReadable(await this.options.openStore());
       await this.options.openServices();
       return { problem: null };
     } catch (error: unknown) {

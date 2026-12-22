@@ -43,8 +43,8 @@ export const reply = (...args: Parameters<typeof fauxAssistantMessage>) => async
   return { ...fauxAssistantMessage(...args), timestamp: Date.now() };
 };
 
-export function fauxAgent(responses: FauxResponses, options: AgentOptions = {}) {
-  const faux = fauxProvider({ tokensPerSecond: 0 });
+export function fauxAgent(responses: FauxResponses, options: AgentOptions = {}, speed = { tokensPerSecond: 0 }) {
+  const faux = fauxProvider(speed);
   faux.setResponses(responses);
   const agent = createCooltoAgent({ tools: [], ...options }, {
     model: faux.getModel(), streamFn: faux.provider.streamSimple.bind(faux.provider),
@@ -69,7 +69,6 @@ export function conversationRuntime(
   store: Store,
   options: {
     selectedFiles?: InstanceType<typeof ConversationSelectedFiles>;
-    threshold?: () => Promise<number | undefined>;
   } = {},
 ): Runtime {
   AgentContextFactory.prototype.create = ((id: string) => contexts(id)) as never;
@@ -77,7 +76,6 @@ export function conversationRuntime(
   const args: unknown[] = [
     stub, "owner-a", store, stub, { isDestroyed: () => true, send: () => undefined },
     stub, options.selectedFiles ?? { list: () => [] }, ...Array.from({ length: 22 }, () => stub),
-    options.threshold ?? (async () => undefined), async () => ({ ok: true, message: "" }), () => undefined,
   ];
   return new (DesktopAgentRuntime as unknown as new (...input: unknown[]) => Runtime)(...args);
 }

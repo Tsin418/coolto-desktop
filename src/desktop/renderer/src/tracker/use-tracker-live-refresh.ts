@@ -13,7 +13,7 @@ export function useTrackerLiveRefresh(reload: () => Promise<unknown>): void {
   let unsubscribe = (): void => undefined;
 
   onMounted(() => {
-    unsubscribe = desktopApi.auth.onSyncCompleted(() => {
+    unsubscribe = desktopApi.data.onChanged(() => {
       clearTimeout(timer);
       timer = setTimeout(() => void reload(), QUIET_MS);
     });

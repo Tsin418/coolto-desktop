@@ -28,10 +28,10 @@ class FakeLocalSyncStore {
 async function setup() {
   const local = new FakeLocalSyncStore();
   const profiles = new ProfileSyncStore(
-    "owner-1", local as unknown as LocalSyncStore, () => undefined, async () => undefined,
+    "owner-1", local as unknown as LocalSyncStore, () => undefined,
   );
   await profiles.getUserProfile();
-  const service = new ProfileProposalService(profiles, async () => undefined);
+  const service = new ProfileProposalService(profiles);
   const approvals = createActionApprovalManager({
     experienceWriter: { createExperience: async () => { throw new Error("unused"); } },
     importProposalStore: new ExperienceImportProposalStore(),

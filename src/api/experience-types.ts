@@ -46,11 +46,6 @@ export interface ExperienceSearchResult {
   nextCursor: string | null;
 }
 
-export interface ExperienceRevisionPage {
-  items: ExperienceRevision[];
-  nextCursor: string | null;
-}
-
 export interface ExperienceSearchOptions {
   q?: string;
   category?: ExperienceCategory;
@@ -71,15 +66,6 @@ export interface ExperienceReader {
     experienceId: string,
     signal?: AbortSignal,
   ): Promise<ExperienceDetail>;
-}
-
-export interface ExperienceRevisionReader {
-  listExperienceRevisions(
-    experienceId: string,
-    cursor?: string,
-    limit?: number,
-    signal?: AbortSignal,
-  ): Promise<ExperienceRevisionPage>;
 }
 
 export interface ExperienceCreateInput {
@@ -118,18 +104,6 @@ export interface ExperienceUpdateInput {
 export interface ExperienceWriter {
   createExperience(
     input: ExperienceCreateInput,
-    signal?: AbortSignal,
-  ): Promise<ExperienceDetail>;
-}
-
-export interface ExperienceMaintenanceWriter {
-  updateExperience(
-    experienceId: string,
-    input: ExperienceUpdateInput,
-    signal?: AbortSignal,
-  ): Promise<ExperienceDetail>;
-  deleteExperience(
-    experienceId: string,
     signal?: AbortSignal,
   ): Promise<ExperienceDetail>;
 }

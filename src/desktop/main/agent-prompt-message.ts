@@ -58,6 +58,15 @@ export function transcriptWithSentMessage(context: ConversationAgentContext): Ag
   return [...messages, sent];
 }
 
+/** The same plus the text of an answer that is still being written, kept like a stopped one. */
+export function transcriptSoFar(context: ConversationAgentContext): AgentMessage[] {
+  const messages = transcriptWithSentMessage(context);
+  const reply = context.agent.replySoFar;
+  if (reply?.role !== "assistant") return messages;
+  const content = reply.content.filter((part) => part.type === "text" && part.text.trim());
+  return content.length ? [...messages, { ...structuredClone(reply), content, stopReason: "aborted" }] : messages;
+}
+
 /** Keeps a message whose run was stopped or failed before the model saw it. */
 export function keepSentMessage(context: ConversationAgentContext): void {
   if (context.sentMessage && !context.agent.isRunning) {

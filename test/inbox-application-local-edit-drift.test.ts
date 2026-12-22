@@ -87,7 +87,7 @@ async function setup(pendingConfirmation: boolean) {
   const store = await LocalSyncStore.open(
     "local://desktop", `user-${Math.random().toString(16).slice(2)}`,
   );
-  const applications = new ApplicationSyncStore(store, () => undefined, async () => undefined);
+  const applications = new ApplicationSyncStore(store, () => undefined);
   const application = await applications.createApplication({
     companyName: "Acme", roleName: "Backend Engineer", deliveryMethod: "manual",
     pendingConfirmation,

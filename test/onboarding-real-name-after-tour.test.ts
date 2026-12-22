@@ -8,10 +8,11 @@ import { mountComposable, settle } from "./support/renderer-mount.js";
 // there afterwards until the user opened the menu.
 const at = (state: string) => ({ version: 1, state, step: "welcome", conversationId: null, completedAt: null });
 let state = "in_progress";
+let asked = 0;
 (globalThis as unknown as { window: unknown }).window = {
   coolto: {
     browser: { close: async () => undefined },
-    profile: { get: async () => ({ fullName: "Real User" }) },
+    profile: { get: async () => { asked += 1; return { fullName: "Real User" }; } },
     onboarding: {
       status: async () => at(state),
       start: async () => ({ status: at("in_progress"), conversation: null }),
@@ -30,7 +31,7 @@ const { loadProfileName, profileName } = await import(nameModule);
 
 test("the sidebar shows the user again as soon as the tour ends, however often it runs", async () => {
   const { result: tour, unmount } = mountComposable(() => useOnboarding({
-    user: ref({ id: "u1" }), authenticatedReady: ref(true),
+    workspaceOpen: ref(true), workspaceReady: ref(true),
     fillProgress: { lastOutcome: ref(), dismissOutcome: () => undefined },
     activeView: ref("chat"), artifactOpen: ref(false), activeArtifactType: ref(""),
     resumeWorkspace: {
@@ -56,6 +57,16 @@ test("the sidebar shows the user again as soon as the tour ends, however often i
   assert.equal(profileName.value, sample);
   await tour.complete(false);
   assert.equal(profileName.value, "Real User");
+  unmount();
+});
+
+test("before the workspace is open nothing asks for the profile", async () => {
+  asked = 0;
+  const { unmount } = mountComposable(() => useOnboarding({
+    workspaceOpen: ref(false), workspaceReady: ref(false), fillProgress: { lastOutcome: ref() },
+  } as never));
+  await settle();
+  assert.equal(asked, 0);
   unmount();
 });
 

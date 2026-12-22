@@ -1,10 +1,12 @@
 import type { SyncEntityType } from "../../../sync/types.js";
+import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { liveEntities } from "../sync/readable-records.js";
 import { activeChildren } from "./tracker-mapping-utils.js";
 import { requireInterviewLink, type TrackerStorage } from "./tracker-store-utils.js";
 
-type ScopeStorage = Pick<TrackerStorage, "getEntity" | "listEntities">;
+type ScopeStorage = Pick<TrackerStorage, "getEntity" | "listEntities">
+  & Partial<Pick<LocalSyncStore, "liveEntityIds">>;
 
 /**
  * Active children whose Application is still active. Children left behind by an
@@ -17,7 +19,8 @@ export function liveChildren(
 ): LocalEntity[] {
   const children = activeChildren(liveEntities(store, entityType), applicationId);
   if (applicationId) return isLiveApplication(store, applicationId) ? children : [];
-  const live = new Set(liveEntities(store, "application").map((entity) => entity.entityId));
+  const live = store.liveEntityIds?.("application")
+    ?? new Set(liveEntities(store, "application").map((entity) => entity.entityId));
   return children.filter((entity) => {
     const owner = entity.payload.applicationId;
     return typeof owner === "string" && live.has(owner);

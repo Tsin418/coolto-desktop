@@ -54,8 +54,8 @@ class FakeLocalSyncStore {
 }
 
 function service(local: FakeLocalSyncStore, ownerId = "user-a") {
-  const store = new ProfileSyncStore(ownerId, local as unknown as LocalSyncStore, () => undefined, async () => undefined);
-  return { store, proposals: new ProfileProposalService(store, async () => undefined) };
+  const store = new ProfileSyncStore(ownerId, local as unknown as LocalSyncStore, () => undefined);
+  return { store, proposals: new ProfileProposalService(store) };
 }
 
 test("Profile proposal writes no Outbox entry before approval and keeps resume email separate", async () => {
@@ -162,7 +162,7 @@ test("OSS empty Profile seed keeps contact fields null so users can skip and sti
   assert.equal(local.writes[0]?.entityId, "local-owner");
 });
 
-test("offline Profile update survives restart and remains ready for Outbox replay", async () => {
+test("a Profile update survives a restart, with the operation that made it", async () => {
   const directory = await mkdtemp(join(tmpdir(), "coolto-profile-sync-"));
   const path = join(directory, "local-sync.sqlite");
   const key = Buffer.alloc(32, 9);
@@ -177,9 +177,10 @@ test("offline Profile update survives restart and remains ready for Outbox repla
     first.close();
     const restarted = new DatabaseSync(path);
     const codec = new SyncPayloadCodec(key);
-    const ready = new LocalOutboxStore(restarted, codec).listReady("9999-01-01T00:00:00Z", 1);
-    assert.equal(ready[0]?.entityType, "user_profile");
-    assert.equal(ready[0]?.payload.contactEmail, "offline@example.test");
+    const [operation] = restarted.prepare("SELECT entity_type, payload FROM local_outbox WHERE status = 'pending'")
+      .all() as Array<{ entity_type: string; payload: Uint8Array }>;
+    assert.equal(operation?.entity_type, "user_profile");
+    assert.equal(codec.decode<Record<string, unknown>>(operation!.payload).contactEmail, "offline@example.test");
     assert.equal(new LocalEntityStore(restarted, codec).get("user_profile", "user-a")?.syncStatus, "pending");
     restarted.close();
   } finally {

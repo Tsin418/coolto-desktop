@@ -4,9 +4,8 @@ import test from "node:test";
 import { AGENT_TEMPERATURE } from "../src/agent/create-agent.js";
 import { setAiProviderOverride } from "../src/ai-provider-runtime.js";
 import { readConfig } from "../src/config.js";
-import { LOCAL_DESKTOP_ORIGIN } from "../src/local-desktop.js";
 
-test("config uses local origin and env LLM settings without a credit gateway", () => {
+test("config takes the model settings from the environment", () => {
   setAiProviderOverride(undefined);
   assert.deepEqual(
     readConfig({
@@ -17,7 +16,6 @@ test("config uses local origin and env LLM settings without a credit gateway", (
     {
       apiKey: "secret",
       modelId: "my-model",
-      apiBaseUrl: LOCAL_DESKTOP_ORIGIN,
       thinkingLevel: "off",
       resumeMaxBulletLines: 3,
     },
@@ -28,7 +26,6 @@ test("config allows missing API key and keeps OpenAI-compatible defaults", () =>
   setAiProviderOverride(undefined);
   assert.deepEqual(readConfig({}), {
     modelId: "deepseek-flash",
-    apiBaseUrl: LOCAL_DESKTOP_ORIGIN,
     thinkingLevel: "off",
     resumeMaxBulletLines: 3,
   });

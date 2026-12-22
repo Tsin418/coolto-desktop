@@ -22,11 +22,13 @@ export class ReminderNotificationScheduler {
       reminders,
       ledger,
       window,
-      (reminder, missed) => {
+      (reminder, missed, others) => {
         const text = reminderNotificationText(
           reminder, missed, ledger.getEntity("application", reminder.applicationId)?.payload,
         );
-        return new Notification({ ...text, title: hostText(text.title), silent: false });
+        const more = others
+          ? `\n${hostText("另有 {count} 条提醒也已到期，可以在投递追踪的日历里查看").replace("{count}", String(others))}` : "";
+        return new Notification({ title: hostText(text.title), body: text.body + more, silent: false });
       },
       () => new Date(),
       (reminder) => window.webContents.send("calendar:open-interview", {

@@ -1,49 +1,8 @@
 import type { CareerTargetV1 } from "../profile/career-target-types.js";
-export interface LoginCredentials {
-  email: string;
-  password: string;
-  device?: DeviceInput;
-}
-
-export interface DeviceInput {
-  id: string;
-  name: string;
-  platform: "macos" | "windows" | "linux";
-  appVersion: string;
-}
-
-export interface LoginUser {
-  userId: string;
-  email: string;
-}
-
-export interface EmailChallengeInput {
-	challengeId: string;
-	email: string;
-	purpose: "login";
-	device: DeviceInput;
-}
-
-export interface EmailChallengeAccepted {
-	challengeId: string;
-	expiresAt: string;
-	retryAfterSeconds: number;
-}
-
-export interface EmailVerifyInput {
-	challengeId: string;
-	code: string;
-	device: DeviceInput;
-}
-
-export interface EmailLoginResult {
-	user: CurrentUser;
-}
 
 export interface CurrentUser {
   id: string;
   email: string;
-  status?: "active" | "suspended" | "pending_deletion" | "deleted";
   deviceId?: string;
 }
 
@@ -173,8 +132,3 @@ export interface JdWriter {
   createJd(input: JdCreateInput, signal?: AbortSignal): Promise<JdRecord>;
 }
 export type * from "./experience-types.js";
-
-export interface AppConfigView {
-  /** Context compaction threshold in tokens; undefined when unset. */
-  contextCompactThresholdTokens?: number;
-}

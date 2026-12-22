@@ -23,7 +23,7 @@ interface SearchableConversation {
  * searched and again only after they changed, so typing on does not decrypt everything each time.
  */
 export class ConversationSearch {
-  readonly #read = new Map<string, { stamp: string; conversation: SearchableConversation | undefined }>();
+  readonly #read = new Map<string, { stamp: string; conversation: SearchableConversation }>();
 
   public async run(
     directory: string,
@@ -61,7 +61,9 @@ export class ConversationSearch {
     const known = this.#read.get(name);
     if (known?.stamp === stamp) return known.conversation;
     const record = await read(path);
-    const conversation = record && searchable(record);
+    // Not remembered: a file that a virus scanner holds now can be read at the next search.
+    if (!record) { this.#read.delete(name); return undefined; }
+    const conversation = searchable(record);
     this.#read.set(name, { stamp, conversation });
     return conversation;
   }

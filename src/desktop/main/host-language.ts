@@ -36,6 +36,8 @@ const ENGLISH: Record<string, string> = {
   "隐藏 Coolto": "Hide Coolto",
   "求职提醒": "Job search reminder",
   "错过的求职提醒": "Missed job search reminder",
+  "另有 {count} 条提醒也已到期，可以在投递追踪的日历里查看":
+    "{count} more reminders are due. See them in the calendar of the application tracker.",
   "本地自动保存失败": "Automatic saving failed",
   "还有修改尚未保存": "There are unsaved changes",
   "最近的简历修改没有成功保存到本机，直接关闭窗口可能丢失内容":

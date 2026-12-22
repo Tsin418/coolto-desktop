@@ -1,4 +1,4 @@
-import type { DesktopApi, DesktopUser } from "@desktop/types";
+import type { DesktopApi } from "@desktop/types";
 
 import { createDemoApplicationApi } from "./demo-application-api";
 import { createDemoJobAssetsApi } from "./demo-job-assets-api";
@@ -16,10 +16,6 @@ export function createBrowserDemoApi(): DesktopApi {
   const now = new Date();
   const draft = createDemoDraft(now);
   const chat = createDemoChatApis(draft, now);
-  const currentUser: DesktopUser = {
-    id: "preview-user",
-    email: "preview@example.com",
-  };
   const childUnsupported = {
     prepareCreate: async (): Promise<never> => { throw new Error("Demo 不支持 Tracker 子记录维护"); },
     prepareUpdate: async (): Promise<never> => { throw new Error("Demo 不支持 Tracker 子记录维护"); },
@@ -29,58 +25,15 @@ export function createBrowserDemoApi(): DesktopApi {
   const demoRestore = async (): Promise<never> => { throw new Error("Browser Demo 不执行真实数据恢复"); };
   return {
     platform: "darwin",
-    auth: {
-      getCurrentUser: async () => currentUser,
-      logout: async () => undefined,
-      onSyncCompleted: () => () => undefined,
-    },
     aiProvider: {
       get: async () => ({ baseUrl: "https://api.deepseek.com", modelId: "deepseek-flash", hasApiKey: false }),
       save: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
       test: async () => { throw new Error("Browser Demo 不连接模型服务"); },
     },
     privacy: {
-      getState: async () => ({
-        available: true,
-        policy: {
-          policyVersion: "privacy-2026-09-08-v1",
-          contentHash: "demo-policy-hash",
-          effectiveAt: "2026-09-08T00:00:00Z",
-          changeClass: "major",
-        },
-        consent: {
-          policyVersion: "privacy-2026-09-08-v1",
-          status: "accepted",
-          acceptedAt: now.toISOString(),
-          decisionAt: now.toISOString(),
-        },
-        localAccepted: true,
-        error: null,
-        restrictedRecovery: false,
-      }),
-      accept: async () => {
-        throw new Error("Browser Demo 不执行真实隐私同意");
-      },
-      decline: async () => {
-        throw new Error("Browser Demo 不执行真实隐私同意");
-      },
       exportData: async () => {
         throw new Error("Browser Demo 不执行真实数据导出");
       },
-      startDeletion: async () => {
-        throw new Error("Browser Demo 不执行真实账号删除");
-      },
-      retryDeletion: async () => {
-        throw new Error("Browser Demo 不执行真实账号删除");
-      },
-      acknowledgeDeletion: async () => {
-        throw new Error("Browser Demo 不执行真实账号删除");
-      },
-      getDeletionState: async () => {
-        throw new Error("Browser Demo 不执行真实账号删除");
-      },
-      onStateChange: () => () => undefined,
-      onDeletionStateChange: () => () => undefined,
     },
     shell: {
       openExternal: async () => undefined,
@@ -214,7 +167,6 @@ export function createBrowserDemoApi(): DesktopApi {
       syncIssues: async () => [],
       prepareRecovery: async () => { throw new Error("Demo 中没有同步问题"); },
       executeRecovery: async () => undefined,
-      retryPending: async () => undefined,
     },
     interviews: childUnsupported,
     notes: childUnsupported,
@@ -234,9 +186,11 @@ export function createBrowserDemoApi(): DesktopApi {
       setLanguage: async () => undefined,
     },
     data: {
+      onChanged: () => () => undefined,
       clearLocal: async () => {
         throw new Error("Browser Demo 不执行真实本地清除");
       },
+      clearBrowser: async () => { throw new Error("Browser Demo 不执行真实本地清除"); },
       restore: {
         choose: async () => undefined, open: demoRestore, apply: demoRestore, cancel: async () => undefined,
       },

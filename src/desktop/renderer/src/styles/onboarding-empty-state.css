@@ -20,9 +20,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* A longer English label takes a second line instead of running into the arrow. */
 .suggestion-list.is-three-column .suggestion-card span {
   min-width: 0;
-  white-space: nowrap;
 }
 
 .composer.guided-highlight {

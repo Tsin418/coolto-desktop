@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeUserProfile } from "../src/api/normalizers.js";
 import { resolveResumeProfilePreferenceContext } from "../src/desktop/main/profile-preference-context.js";
 
 import type { UserProfile } from "../src/api/types.js";
@@ -97,25 +96,6 @@ test("canonical-only local Profile projections derive legacy arrays", () => {
   assert.deepEqual(projected.targetLocations, ["香港"]);
 });
 
-
-test("Profile API normalization accepts backend targets without IDs", () => {
-  const normalized = normalizeUserProfile({
-    ...profile, email: "login@example.com", careerStage: "career_switcher",
-    careerTargets: [{ role: "产品经理", industries: ["互联网"], locations: ["香港"], isPrimary: true }],
-    entityVersion: 2, updatedAt: "2026-01-01T00:00:00.000Z",
-  });
-  assert.equal(normalized.careerStage, "career_change");
-  assert.equal(normalized.careerTargets?.[0]?.idKind, "legacy_compatibility");
-  assert.equal(normalized.entityVersion, 2);
-});
-
-test("Profile API normalization rejects disagreement between canonical and legacy targets", () => {
-  assert.throws(() => normalizeUserProfile({
-    ...profile,
-    careerTargets: [{ role: "产品经理", industries: ["互联网"], locations: ["香港"], isPrimary: true }],
-    targetRoles: ["工程师"],
-  }), /不一致/u);
-});
 test("resume Profile Preference binding is deterministic across create and restore reads", async () => {
   const profileValue = {
     ...profile, entityVersion: 7, updatedAt: "2026-01-01T00:00:00.000Z",

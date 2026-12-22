@@ -1,13 +1,14 @@
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 
-import { app, BrowserWindow, ipcMain, Menu, safeStorage, screen, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, screen, shell } from "electron";
 
 import {
   configureLocalDiagnostics,
   recordLocalDiagnostic,
 } from "../../diagnostics/local-event-log.js";
 import { setHostLanguage, systemLanguage } from "./host-language.js";
+import { answerFileDialogsForChecks } from "./check-file-dialogs.js";
 import { registerDesktopIpc } from "./ipc.js";
 import { registerBrowserIpc } from "./browser/browser-ipc.js";
 import { denyClientCertificateSelection } from "./browser/browser-client-certificate.js";
@@ -27,7 +28,6 @@ if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(APP_US
 const calendarDeepLinks = new CalendarDeepLinkRouter(() => mainWindow);
 calendarDeepLinks.listen();
 calendarDeepLinks.acceptArguments(process.argv);
-// Open-source Desktop never points at Coolto cloud or Credit.
 // Single instance: two processes writing the same conversation files corrupt
 // each other's atomic saves (EPERM on rename); keep one instance and focus it.
 if (!app.requestSingleInstanceLock()) {
@@ -45,6 +45,7 @@ if (!app.requestSingleInstanceLock()) {
 initializeNativeProtection();
 denyClientCertificateSelection(app);
 preventDictionaryDownload(app);
+answerFileDialogsForChecks(app, dialog);
 
 function createWindow(): void {
   const isMac = process.platform === "darwin";

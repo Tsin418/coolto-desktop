@@ -1,4 +1,5 @@
 import { localeCode, translate } from "../i18n/locale";
+import { shortDate } from "./short-date";
 
 export function relativeTime(value: string, now = Date.now()): string {
   const elapsed = now - new Date(value).getTime();
@@ -9,8 +10,5 @@ export function relativeTime(value: string, now = Date.now()): string {
   if (hours < 24) return localeCode() === "zh-CN" ? `${hours} 小时` : `${hours} hr`;
   const days = Math.floor(hours / 24);
   if (days < 7) return localeCode() === "zh-CN" ? `${days} 天` : `${days} day${days === 1 ? "" : "s"}`;
-  return new Intl.DateTimeFormat(localeCode(), {
-    month: "numeric",
-    day: "numeric",
-  }).format(new Date(value));
+  return shortDate(value, now);
 }

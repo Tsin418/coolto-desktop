@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { APPLICATION_DRAG_TYPE } from "../tracker/application-board";
 import ApplicationCard from "./ApplicationCard.vue";
 
-defineProps<{
+const props = defineProps<{
   title: string;
   description: string;
   applications: ApplicationRecord[];
@@ -20,6 +20,29 @@ const emit = defineEmits<{
   correct: [application: ApplicationRecord];
   dropped: [applicationId: string];
 }>();
+
+const NONE: never[] = [];
+/** Grouped once for the column: a card given a new list renders again, for hundreds of cards at a time. */
+function byApplication<T extends { applicationId: string }>(items: readonly T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const group = groups.get(item.applicationId);
+    if (group) group.push(item); else groups.set(item.applicationId, [item]);
+  }
+  return groups;
+}
+const interviewsOf = computed(() => byApplication(props.interviews));
+const remindersOf = computed(() => byApplication(props.reminders));
+
+/** Hundreds of cards at once freeze the window after every move; more come as the user scrolls. */
+const CARDS = 30;
+const limit = ref(CARDS);
+const shown = computed(() => props.applications.slice(0, limit.value));
+const left = computed(() => props.applications.length - shown.value.length);
+function scrolled(event: Event): void {
+  const { scrollTop, clientHeight, scrollHeight } = event.currentTarget as HTMLElement;
+  if (left.value > 0 && scrollTop + clientHeight * 1.5 > scrollHeight) limit.value += CARDS;
+}
 
 const over = ref(false);
 function dragOver(event: DragEvent): void {
@@ -52,18 +75,21 @@ function drop(event: DragEvent): void {
       </div>
       <b>{{ applications.length }}</b>
     </header>
-    <div class="tracker-column-list">
+    <div class="tracker-column-list" @scroll.passive="scrolled">
       <ApplicationCard
-        v-for="application in applications"
+        v-for="application in shown"
         :key="application.id"
         :application="application"
         :busy="busy"
-        :interviews="interviews.filter(item => item.applicationId === application.id)"
-        :reminders="reminders.filter(item => item.applicationId === application.id)"
+        :interviews="interviewsOf.get(application.id) ?? NONE"
+        :reminders="remindersOf.get(application.id) ?? NONE"
         @open="$emit('open', application)"
         @transition="$emit('transition', application, $event)"
         @correct="$emit('correct', application)"
       />
+      <button v-if="left > 0" class="tracker-column-more" type="button" @click="limit += CARDS">
+        {{ $tf('显示更多（还有 {count} 条）', { count: left }) }}
+      </button>
       <p v-if="applications.length === 0" class="tracker-column-empty">{{ $t(emptyHint ?? '暂无记录') }}</p>
     </div>
   </section>

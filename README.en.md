@@ -43,11 +43,11 @@ If it does not start, check these first:
 
 The sidebar has six entries:
 
-- **New chat**: give the Agent a task in plain language. Supports attachments, streaming replies, visible tool steps and approval cards.
+- **New chat**: give the Agent a task in plain language. Supports attachments, pasted screenshots, streaming replies, visible tool steps and approval cards. Earlier chats can be searched.
 - **Experience library**: keep your experience as reusable material, with search, filters, archive and restore. Earlier versions can be compared and brought back. One experience can be used in many resumes.
 - **Job repository**: store JDs (fill them in by hand, paste the text or give a public link), resumes, and your own original resume files. It can produce a match analysis from a JD and your experiences, listing matches, gaps and the evidence for them.
 - **Material library**: keep PDF, DOCX, TXT, MD, PNG and JPG files on your computer. Text in images is read by local Chinese and English OCR.
-- **Application tracker**: view applications as a board, timeline or calendar, and record interviews, notes and reminders. Paste a recruiting email to recognise a status change or an interview time.
+- **Application tracker**: view applications as a board, timeline or calendar, sort them, and record interviews, notes and reminders. Paste a recruiting email to recognise a status change or an interview time.
 - **Agent tasks**: run tasks you authorise in the built-in browser, such as reading and filtering one company's public jobs on Greenhouse or Lever. A task asks before it changes a web page, and on real sites you make the final submission yourself. You can pause, take over or stop a task at any time. Tasks run only while the app is open.
 
 **Resumes** can be general or aimed at one JD. The content must be traceable to your experiences and numbers need a source; when a resume falls short of the layout standard, for example because it does not fill the page, the app says why, and you can still save and export it after confirming. Preview, saving and PDF export use the same version, laid out as one A4 page.
@@ -154,7 +154,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a 
 - **Controlled form filling and submission has been accepted only on the local test pages in this repository.** Do not treat it as reliable automatic applying.
 - **Connecting a mailbox needs your own client ID.** Google's testing mode asks you to sign in again every 7 days, and Outlook needs an Azure account. The simplest way needs no setup: paste the email into the chat or the tracker, or drop an `.eml` file there. Mailboxes are checked only while the app is open.
 - A chat attachment can be at most 20 MB. A scanned PDF has no text layer: add it to the material library, which reads the text from the picture, and check the result.
-- A data export can be at most 256 MB. The material library's own backups are **not encrypted**, and can only be restored into the same local data they came from.
+- A data export can be at most 256 MB. The material library's own backups are **not encrypted**, so keep them somewhere safe.
+- Only one chat generates an answer at a time; messages to other chats wait in line. At most 200 experiences and 100 resumes can be active; archived ones do not count.
 - Writing straight to the system calendar works only in the installed macOS app. Otherwise you can save an interview as an `.ics` file and open it in your calendar app; to remove it later, delete it there yourself.
 - On Linux, only running from source and an AppImage smoke test have been done, not full acceptance.
 

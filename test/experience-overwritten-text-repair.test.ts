@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { openStore } from "./support/tracker-real-store.js";
@@ -17,7 +18,7 @@ const link = (id: string) => `\n\n【材料引用】mat_${id}\n${JSON.stringify(
 async function oldWorkspace(...texts: string[]) {
   const store = await openStore();
   const proposals = new ExperienceProposalService(
-    store, new ExperienceMutationExecutor(store, () => undefined), async () => undefined);
+    store, new ExperienceMutationExecutor(store, () => undefined));
   const id = proposals.execute((await proposals.prepareCreate({
     category: "work", title: "Acme", content: "placeholder",
   })).id).experience!.id;
@@ -65,4 +66,18 @@ test("a text the user wrote after the link, and a link on an empty text, stay as
   const empty = await oldWorkspace("", link("one"));
   empty.open();
   assert.equal(empty.text(), link("one"));
+});
+
+test("an experience whose save problem is still open waits for the user's decision", async () => {
+  const { store, id, open, text } = await oldWorkspace("Cut the error rate by 40%.", link("one"));
+  const { database } = store as unknown as { database: DatabaseSync };
+  // Only an older version can have left a refused change.
+  const mark = (status: string) => database.prepare("UPDATE sync_entities SET sync_status = ? WHERE entity_id = ?").run(status, id);
+  mark("conflict");
+  open();
+  assert.equal(store.getEntity("experience", id)!.syncStatus, "conflict", "a write would close the problem without asking");
+  assert.equal(text(), link("one"));
+  mark("clean");
+  open();
+  assert.equal(text(), `Cut the error rate by 40%.${link("one")}`, "once it is decided, the next start repairs the text");
 });

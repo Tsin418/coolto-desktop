@@ -61,7 +61,6 @@ export async function runAgentPrompt(options: {
   resumeDrafts: ResumeDraftService;
   conversations: ConversationStore;
   persistence: AgentRunPersistence;
-  compactionThreshold: () => Promise<number | undefined>;
   /** The message waits while another conversation answers, instead of being refused. */
   onWaiting?: (() => void) | undefined;
 }): Promise<ConversationDetail> {
@@ -88,10 +87,10 @@ export async function runAgentPrompt(options: {
     stop.throwIfAborted();
     await context.refreshProfilePreferenceContext?.();
     stop.throwIfAborted();
-    await compactBeforeAgentPrompt(context, options.compactionThreshold);
+    await compactBeforeAgentPrompt(context);
     stop.throwIfAborted();
     unsubscribePersist = persistEveryTurn(conversationId, context, persistence);
-    unbindCompaction = compactDuringAgentRun(context, options.compactionThreshold);
+    unbindCompaction = compactDuringAgentRun(context);
     const { messages } = await executeAgentPrompt({
       prompt: input, context, resumeDrafts: options.resumeDrafts, pendingAttachments: attachments,
     });

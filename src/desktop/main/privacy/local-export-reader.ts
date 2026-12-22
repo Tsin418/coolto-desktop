@@ -7,11 +7,6 @@ import type { UserServices } from "../user-services-contract.js";
 import type { ExportLocalReader } from "./data-export-service.js";
 import { readLocalExportRecords, type LocalExportSources } from "./local-export-records.js";
 
-const SYNC_TYPES = [
-  "user_profile", "experience", "job_description", "resume", "application",
-  "application_status_event", "interview_round", "application_note", "reminder",
-] as const;
-
 export function createLocalExportReader(
   getServices: () => UserServices | undefined,
   getSyncStore: () => LocalSyncStore | undefined,
@@ -29,14 +24,10 @@ export function createLocalExportReader(
       const services = getServices();
       const open = services?.ownerId === selection.ownerId &&
         services.apiBaseUrl === selection.apiBaseUrl ? services : undefined;
-      const read = await readLocalExportRecords(
+      return readLocalExportRecords(
         { ...(open ? sourcesOf(open) : ownerSources(selection.apiBaseUrl, selection.ownerId)), syncStore: getSyncStore },
         selection,
       );
-      return {
-        ...read,
-        hasPending: open ? getSyncStore()?.hasPendingLocalChanges(SYNC_TYPES) ?? false : false,
-      };
     },
   };
 }

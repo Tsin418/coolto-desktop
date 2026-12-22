@@ -6,11 +6,6 @@ import type { JdArtifactData, MatchReportArtifactData } from "./artifacts.js";
 
 export type ChatRole = "user" | "assistant";
 
-export interface DesktopUser {
-  id: string;
-  email: string;
-}
-
 export interface ChatMessage {
   id: string;
   role: ChatRole;
@@ -82,7 +77,7 @@ export interface ConversationSummary {
   updatedAt: string;
   messageCount: number;
   lastRun?: ConversationRunTerminal;
-  /** Local-only active editing context; not part of cloud Resume state. */
+  /** Local-only active editing context; not part of the saved resume. */
   activeResumeArtifactId?: string;
 }
 
@@ -171,6 +166,7 @@ export interface ResumeChatReference {
   targetType: "resume" | "bullet" | "item" | "locked_field";
   targetId: string;
   label: string;
+  /** "cloud" is the resume saved in the local database; old conversations contain the word. */
   source?: "local" | "cloud";
   resumeId?: string;
   contentHash?: string;

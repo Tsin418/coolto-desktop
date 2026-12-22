@@ -19,14 +19,14 @@ export function useOnboarding(shell: AppShell) {
   const base = getBaseDesktopApi();
   const samples = createSampleWorkspace(base);
 
-  const blocking = computed(() => Boolean(shell.user.value) && (
+  const blocking = computed(() => shell.workspaceOpen.value && (
     checking.value || active.value || Boolean(error.value)
   ));
 
   watch(
-    [shell.user, shell.authenticatedReady],
-    ([user, ready]) => {
-      if (!user) {
+    [shell.workspaceOpen, shell.workspaceReady],
+    ([open, ready]) => {
+      if (!open) {
         initialization += 1;
         deactivate();
         checking.value = false;

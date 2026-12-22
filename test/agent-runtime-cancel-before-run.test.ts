@@ -9,14 +9,15 @@ import {
   runtimeWith as runtimeFor,
   type Runtime,
 } from "./support/desktop-agent-runtime-harness.js";
+import { smallWindow } from "./support/small-window-model.js";
 
 // A Stop pressed while a run is still preparing (first-use context load, profile
 // refresh, compaction, draft load) belongs to that run: the model must not start,
 // no tool may run, and quiesce() must wait until the run has settled.
 test.after(removeHarnessUserData);
 
-const runtimeWith = (context: object, store: ReturnType<typeof newConversationStore>,
-  threshold?: () => Promise<number | undefined>): Runtime => runtimeFor(() => context, store, threshold);
+const runtimeWith = (context: object, store: ReturnType<typeof newConversationStore>): Runtime =>
+  runtimeFor(() => context, store);
 
 for (const [blockedRefresh, phase] of [
   [1, "the first-use context load"],
@@ -43,7 +44,7 @@ for (const [blockedRefresh, phase] of [
 }
 
 test("a Stop during compaction aborts the summary request and the run", async () => {
-  const { faux, context } = harness(0);
+  const { agent, faux, context } = harness(0);
   const summaryStarted = Promise.withResolvers<void>();
   let summarySignal: AbortSignal | undefined;
   let finishSummary = () => {};
@@ -63,14 +64,14 @@ test("a Stop during compaction aborts the summary request and the run", async ()
       });
     },
   };
-  Object.assign(context, { compaction: { models, model: faux.getModel() } });
+  Object.assign(context, { compaction: { models, model: smallWindow(faux.getModel(), agent) } });
   const store = newConversationStore();
   const { id } = await store.create();
   await store.saveMessages(id, [
     { role: "user", content: [{ type: "text", text: "x".repeat(80_000) }], timestamp: 1 },
     assistant("earlier reply", "stop"),
   ] as never);
-  const runtime = runtimeWith(context, store, async () => 1);
+  const runtime = runtimeWith(context, store);
 
   const running = runtime.prompt({ conversationId: id, text: "继续" });
   await summaryStarted.promise;

@@ -55,7 +55,6 @@ import type {
   ConversationsDesktopApi,
   ChosenPicture,
   DesktopAttachment,
-  DesktopUser,
 } from "./conversations.js";
 import type {
   ApplicationTransitionRequest,
@@ -88,11 +87,6 @@ import type { JobAssetsDesktopApi } from "./job-assets.js";
 
 export interface DesktopApi {
   platform: DesktopPlatform;
-  auth: {
-    getCurrentUser(): Promise<DesktopUser | undefined>;
-    logout(): Promise<void>;
-    onSyncCompleted(listener: () => void): () => void;
-  };
   shell: {
     openExternal(url: string): Promise<void>;
   };
@@ -196,7 +190,6 @@ export interface DesktopApi {
       action: TrackerRecoveryProposal["action"];
     }): Promise<TrackerRecoveryProposal>;
     executeRecovery(proposalId: string): Promise<void>;
-    retryPending(): Promise<void>;
   };
   interviews: TrackerChildDesktopApi<InterviewRound, InterviewInput>;
   notes: TrackerChildDesktopApi<ApplicationNote, NoteInput>;
@@ -218,7 +211,11 @@ export interface DesktopApi {
     setLanguage(language: "zh-CN" | "en-US"): Promise<void>;
   };
   data: {
+    /** After every local write, whoever made it: the page, the Agent or a background task. */
+    onChanged(listener: () => void): () => void;
     clearLocal(): Promise<LocalClearResultView>;
+    /** Sign-ins, cookies and cache of the in-app browser only. */
+    clearBrowser(): Promise<LocalClearResultView["status"]>;
     restore: DataRestoreDesktopApi;
     recovery: DataRecoveryDesktopApi;
   };

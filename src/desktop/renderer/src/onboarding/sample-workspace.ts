@@ -13,8 +13,9 @@ export function createSampleWorkspace(base: DesktopApi) {
       void loadProfileName(runtime.api);
     },
     setStep(step: OnboardingStatus["step"]): void { runtime?.setStep(step); },
-    /** Resolves once the user's own name is back. */
-    end(): Promise<void> {
+    /** Resolves once the user's own name is back; at a start there are no samples to put away. */
+    async end(): Promise<void> {
+      if (!runtime) return;
       runtime = undefined;
       setDesktopApiOverride(undefined);
       return loadProfileName(base);

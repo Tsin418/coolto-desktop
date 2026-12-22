@@ -6,7 +6,7 @@ import type {
   DesktopApprovalRequest,
 } from "@desktop/types";
 import { appendVisibleAssistantDelta } from "../../../../agent/user-visible-text.js";
-import { completeToolRun, type ToolRun } from "./tool-run-state";
+import { completeToolRun, WAITING_RUN, type ToolRun } from "./tool-run-state";
 import { showApprovalResult } from "./chat-session-helpers";
 import { translate } from "../i18n/locale";
 import { desktopErrorMessage } from "./desktop-error-message";
@@ -17,8 +17,6 @@ import {
 import type { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import type { useJdArtifacts } from "./use-jd-artifacts";
 import type { useMatchReports } from "./use-match-reports";
-
-const WAITING = "waiting-for-other-chat";
 
 interface AgentEventState {
   current: Ref<ConversationDetail | undefined>;
@@ -112,11 +110,13 @@ function handleCurrentConversationEvent(
 ): void {
   switch (event.type) {
     case "run.waiting":
-      state.toolRuns.value = [{ callId: WAITING, name: WAITING, status: "running",
+      // An accepted card waits as well: without this it had no Stop button.
+      state.running.value = true;
+      state.toolRuns.value = [{ callId: WAITING_RUN, name: WAITING_RUN, status: "running",
         progressLabel: translate("另一个对话正在回复，完成后会接着处理这里。不想等可以点停止。") }];
       return;
     case "run.started":
-      state.toolRuns.value = state.toolRuns.value.filter(({ callId }) => callId !== WAITING);
+      state.toolRuns.value = state.toolRuns.value.filter(({ callId }) => callId !== WAITING_RUN);
       state.running.value = true;
       state.runError.value = undefined;
       return;

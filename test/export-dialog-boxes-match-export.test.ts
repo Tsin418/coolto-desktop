@@ -22,8 +22,8 @@ const PASSPHRASE = "export passphrase for a test";
 const OPTIONS = ["includeConversations", "includeDrafts", "includeFiles", "includeTasks"] as const;
 
 /** The dialog with a form that behaves like a browser's: reset() empties fields and boxes. */
-function open(exportData: (options: Record<string, unknown>) => Promise<unknown>, localOnly = true) {
-  const { root, unmount } = mountSfc(DataExportDialog, { localOnly, api: { privacy: { exportData } } });
+function open(exportData: (options: Record<string, unknown>) => Promise<unknown>) {
+  const { root, unmount } = mountSfc(DataExportDialog, { api: { privacy: { exportData } } });
   const form = root.byTag("form")[0] as FakeNode & Record<string, unknown>;
   const inputs = root.byTag("input") as Array<FakeNode & { checked?: boolean }>;
   const boxes = inputs.filter((input) => input.props.type === "checkbox");
@@ -50,7 +50,7 @@ function open(exportData: (options: Record<string, unknown>) => Promise<unknown>
 
 test("a second export from the open dialog holds what its boxes show", async () => {
   const sent: Array<Record<string, unknown>> = [];
-  const dialog = open(async (options) => { sent.push(options); return { fileName: "a.json", mode: "offline_stale" }; });
+  const dialog = open(async (options) => { sent.push(options); return { fileName: "a.json" }; });
   await dialog.toggle(0);
   const shown = () => dialog.boxes.map((box) => box.checked === true);
   // A backup leaves out nothing that can be restored, unless the user says so.
@@ -66,13 +66,13 @@ test("a second export from the open dialog holds what its boxes show", async () 
 
 test("the same holds after an export that failed, and with every box in use", async () => {
   const sent: Array<Record<string, unknown>> = [];
-  const dialog = open(async (options) => { sent.push(options); throw new Error("disk full"); }, false);
-  await dialog.toggle(1);
-  await dialog.toggle(3);
+  const dialog = open(async (options) => { sent.push(options); throw new Error("disk full"); });
+  await dialog.toggle(0);
+  await dialog.toggle(2);
   await dialog.submit();
   const second = dialog.boxes.map((box) => box.checked === true);
   await dialog.submit();
-  assert.deepEqual(["includeCloudAssets", ...OPTIONS].map((name) => sent[1]![name]), second);
+  assert.deepEqual(OPTIONS.map((name) => sent[1]![name]), second);
   dialog.unmount();
 });
 
@@ -80,7 +80,7 @@ test("both passphrase fields are empty as soon as the export starts", async () =
   let during: string[] | undefined;
   const dialog = open(async () => {
     during = dialog.passwords.map((field) => field.value);
-    return { fileName: null, mode: null };
+    return { fileName: null };
   });
   await dialog.submit();
   assert.deepEqual(during, ["", ""]);

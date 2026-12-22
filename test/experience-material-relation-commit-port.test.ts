@@ -62,19 +62,25 @@ class FakeLocalSyncStore {
 function setup() {
   const local = new FakeLocalSyncStore();
   const store = local as unknown as LocalSyncStore;
-  let onSync: (() => Promise<void>) | undefined;
+  let betweenReads: (() => Promise<void>) | undefined;
   const proposals = new ExperienceProposalService(
     store,
     new ExperienceMutationExecutor(store, () => undefined),
-    async () => {
-      const hook = onSync;
-      onSync = undefined;
-      await hook?.();
-    },
   );
-  const port = createExperienceMaterialRelationCommitPort(proposals, store);
+  // The port has read the body by now, and the proposal has not.
+  const later = Object.create(proposals, {
+    prepareUpdate: { value: async (...args: Parameters<ExperienceProposalService["prepareUpdate"]>) => {
+      const hook = betweenReads;
+      betweenReads = undefined;
+      await hook?.();
+      return proposals.prepareUpdate(...args);
+    } },
+    discard: { value: (id: string) => proposals.discard(id) },
+    executeMany: { value: (ids: string[]) => proposals.executeMany(ids) },
+  }) as ExperienceProposalService;
+  const port = createExperienceMaterialRelationCommitPort(later, store);
   const body = () => toExperienceDetail(local.entity).currentRevision?.content;
-  return { local, proposals, port, body, beforeSnapshot: (hook: () => Promise<void>) => { onSync = hook; } };
+  return { local, proposals, port, body, beforeSnapshot: (hook: () => Promise<void>) => { betweenReads = hook; } };
 }
 
 function citation(sectionLabel: string) {

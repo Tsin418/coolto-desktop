@@ -32,7 +32,7 @@ const calendar = {
 };
 (globalThis as any).window = {
   coolto: {
-    auth: { onSyncCompleted: () => () => undefined },
+    data: { onChanged: () => () => undefined },
     platform: "win32",
     applications: {
       list: async () => ({ items: [applicationRecord("app-a")], nextCursor: null }),
@@ -46,7 +46,7 @@ const calendar = {
     tracker: {
       overview: async () => ({ statusEvents: [], interviews: [interview], notes: [], reminders: [] }),
       detail: async () => ({ statusEvents: [], interviews: [interview], notes: [], reminders: [] }),
-      syncIssues: async () => [], retryPending: async () => undefined,
+      syncIssues: async () => [],
     },
     interviews: {
       prepareDelete: async (id: string) => ({ id: "p", entityKind: "interview", mutation: "delete",

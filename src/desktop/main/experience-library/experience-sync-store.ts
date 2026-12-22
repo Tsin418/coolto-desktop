@@ -30,14 +30,12 @@ export class ExperienceSyncStore implements ExperienceReader, ExperienceWriter {
   public constructor(
     private readonly store: LocalSyncStore,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async searchExperiences(
     options: ExperienceSearchOptions = {},
     _signal?: AbortSignal,
   ): Promise<ExperienceSearchResult> {
-    await this.initialSync();
     const all = this.#activeExperiences();
     const { items, nextCursor } = filterExperiences(all, options);
     return { items, nextCursor };
@@ -47,7 +45,6 @@ export class ExperienceSyncStore implements ExperienceReader, ExperienceWriter {
     experienceId: string,
     _signal?: AbortSignal,
   ): Promise<ExperienceDetail> {
-    await this.initialSync();
     const normalizedId = experienceId.trim();
     if (!normalizedId) throw new Error("experienceId 不能为空");
     const entity = this.store.getEntity("experience", normalizedId);

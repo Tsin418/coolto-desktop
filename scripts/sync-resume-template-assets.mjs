@@ -53,7 +53,6 @@ const files = [
     ["src/utils/resume-section-order.ts", "resume-section-order.ts.source"],
     ["src/utils/structured-content.ts", "structured-content.ts.source"],
     ["src/types/generated-content.ts", "generated-content.ts.source"],
-    ["src/api/resumes.ts", "resumes-api.ts.source"],
   ].map(([source, target]) => ({
     source: path.join(webRoot, source),
     target: path.join(referenceRoot, target),

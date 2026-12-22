@@ -4,7 +4,6 @@ import type {
   AgentPromptInput,
   AttachmentRemoveInput,
   ApprovalResolveInput,
-  BrowserNavigateInput,
   BrowserOpenInput,
   BrowserState,
   DesktopAgentEvent,
@@ -24,24 +23,9 @@ import { aiProviderPreloadApi } from "./ai-provider-api.js";
 
 const api: DesktopApi = {
   platform: process.platform,
-  auth: {
-    getCurrentUser: () => ipcRenderer.invoke("auth:current"),
-    logout: () => ipcRenderer.invoke("auth:logout"),
-    onSyncCompleted: (listener) => subscribeIpc("sync:completed", listener),
-  },
   aiProvider: aiProviderPreloadApi,
   privacy: {
-    getState: () => ipcRenderer.invoke("privacy:get-state"),
-    accept: () => ipcRenderer.invoke("privacy:accept"),
-    decline: () => ipcRenderer.invoke("privacy:decline"),
     exportData: (options) => ipcRenderer.invoke("privacy:export", options),
-    startDeletion: (input) => ipcRenderer.invoke("privacy:deletion:start", input),
-    retryDeletion: () => ipcRenderer.invoke("privacy:deletion:retry"),
-    acknowledgeDeletion: () => ipcRenderer.invoke("privacy:deletion:ack"),
-    getDeletionState: () => ipcRenderer.invoke("privacy:deletion:state"),
-    onStateChange: (listener) => subscribeIpc("privacy:event", listener),
-    onDeletionStateChange: (listener) =>
-      subscribeIpc("privacy:deletion:event", listener),
   },
   shell: {
     openExternal: (url: string) =>
@@ -149,7 +133,6 @@ const api: DesktopApi = {
     syncIssues: () => ipcRenderer.invoke("tracker:sync-issues"),
     prepareRecovery: (input) => ipcRenderer.invoke("tracker:prepare-recovery", input),
     executeRecovery: (id) => ipcRenderer.invoke("tracker:execute-recovery", id),
-    retryPending: () => ipcRenderer.invoke("tracker:retry-pending"),
   },
   interviews: childApi("interviews"),
   notes: childApi("notes"),
@@ -210,8 +193,6 @@ const api: DesktopApi = {
     open: (input?: BrowserOpenInput) =>
       ipcRenderer.invoke("browser:open", input),
     close: () => ipcRenderer.invoke("browser:close"),
-    navigate: (input: BrowserNavigateInput) =>
-      ipcRenderer.invoke("browser:navigate", input),
     goBack: () => ipcRenderer.invoke("browser:go-back"),
     goForward: () => ipcRenderer.invoke("browser:go-forward"),
     reload: () => ipcRenderer.invoke("browser:reload"),

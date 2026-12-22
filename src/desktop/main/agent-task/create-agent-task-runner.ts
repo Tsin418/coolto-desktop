@@ -40,7 +40,7 @@ export async function createAgentTaskRuntime(
     prompt: async (conversationId, content) => {
       await agent.prompt({ conversationId, text: content });
     },
-    cancel: () => agent.cancel(),
+    cancel: () => agent.cancelTaskRun(),
     revokeBrowserAccess: (reason) => browser.revokeWriteAccess(reason),
     cleanupTask: cleanupUnlessHeld,
   }, changed);

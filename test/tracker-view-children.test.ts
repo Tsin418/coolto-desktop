@@ -6,7 +6,7 @@ import {
   settle, stub, stubs,
 } from "./support/tracker-sfc.js";
 
-registerSfc(["ApplicationTrackerView", "ApplicationTrackerStage", "ApplicationCalendarView"]);
+registerSfc(["ApplicationTrackerView", "ApplicationTrackerStage", "ApplicationCalendarView", "TrackerViewToolbar"]);
 
 const DAY = 86_400_000;
 const host = { applications: [] as any[], interviews: [] as any[], reminders: [] as any[], events: [] as any[] };
@@ -15,7 +15,7 @@ let pendingOverview: Promise<void> | undefined;
 let overviewError: Error | undefined;
 (globalThis as any).window = {
   coolto: {
-    auth: { onSyncCompleted: () => () => undefined },
+    data: { onChanged: () => () => undefined },
     applications: {
       list: async () => ({ items: [...host.applications], nextCursor: null }),
       references: async () => ({ jds: [], resumes: [] }),
@@ -46,7 +46,6 @@ let overviewError: Error | undefined;
         return value;
       },
       syncIssues: async () => [],
-      retryPending: async () => undefined,
     },
   },
 };

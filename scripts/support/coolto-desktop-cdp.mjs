@@ -37,7 +37,7 @@ export async function findCooltoPage(base, waitMs) {
   throw new Error(`No Coolto CDP page at ${base} within ${waitMs}ms (${lastError})`);
 }
 
-export async function connectCdp(url) {
+export async function connectCdp(url, onEvent) {
   const socket = new WebSocket(url);
   await new Promise((resolveOpen, rejectOpen) => {
     socket.addEventListener("open", resolveOpen, { once: true });
@@ -47,6 +47,7 @@ export async function connectCdp(url) {
   const pending = new Map();
   socket.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
+    if (message.method) onEvent?.(message);
     const callback = pending.get(message.id);
     if (!callback) return;
     pending.delete(message.id);

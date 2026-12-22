@@ -1,9 +1,12 @@
 import { ipcRenderer } from "electron";
 
 import type { DesktopApi } from "../shared/types.js";
+import { subscribeIpc } from "./ipc-helpers.js";
 
 export const dataPreloadApi: DesktopApi["data"] = {
+  onChanged: (listener) => subscribeIpc("data:changed", listener),
   clearLocal: () => ipcRenderer.invoke("data:clear-local"),
+  clearBrowser: () => ipcRenderer.invoke("data:clear-browser"),
   restore: {
     choose: () => ipcRenderer.invoke("data:restore:choose"),
     open: (input) => ipcRenderer.invoke("data:restore:open", input),

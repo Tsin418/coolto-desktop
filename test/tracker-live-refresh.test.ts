@@ -15,7 +15,7 @@ let transitionError: Error | undefined;
 const detail = async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [...reminders] });
 (globalThis as any).window = {
   coolto: {
-    auth: { onSyncCompleted: (listener: () => void) => {
+    data: { onChanged: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     } },
@@ -35,7 +35,7 @@ const detail = async () => ({ statusEvents: [], interviews: [], notes: [], remin
         return applications[0];
       },
     },
-    tracker: { overview: detail, detail, syncIssues: async () => [], retryPending: async () => undefined },
+    tracker: { overview: detail, detail, syncIssues: async () => [] },
     agentTasks: { submissionReceipt: async () => undefined },
     calendar: { status: async () => ({ supported: false }), linkedInterviews: async () => [] },
   },

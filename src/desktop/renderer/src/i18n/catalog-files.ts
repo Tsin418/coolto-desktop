@@ -70,6 +70,7 @@ export const fileMessages: Record<string, string> = {
   "材料账号不能为空": "The workspace is not ready. Restart the app",
   "不支持的材料类型：{type}": "This file type is not supported: “{type}”",
   "材料已删除，关系提案失效": "The material was deleted; nothing was linked",
+  "材料已变化，请重新查看删除影响": "The material changed. Look again at what deleting it does",
   "材料版本已变化，关系提案失效，请重新确认": "The material changed. Choose the experiences again",
   "材料关系提案已存在": "This link is already being saved",
   "材料关系提案执行状态无效": "The link could not be saved. Choose the experiences again",

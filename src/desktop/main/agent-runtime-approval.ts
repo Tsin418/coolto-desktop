@@ -30,18 +30,23 @@ export async function resolveAgentApproval(options: {
   /** This resolution's Stop token, opened when the IPC call arrived. */
   stop: AbortSignal;
   persistence: AgentRunPersistence;
-  compactionThreshold: () => Promise<number | undefined>;
 }): Promise<ConversationDetail> {
   const context = await options.getContext(options.conversationId);
   if (options.runGate.isBusyElsewhere(options.conversationId)) {
     options.events.emitWaiting(options.conversationId);
-    await options.runGate.beginInTurn(options.conversationId, options.stop);
+    try {
+      await options.runGate.beginInTurn(options.conversationId, options.stop);
+    } catch (error) {
+      // The user did not want to wait: nothing was decided, and the card is still there.
+      if (isAgentRunCancelled(error)) return options.conversations.get(options.conversationId);
+      throw error;
+    }
   } else await options.runGate.beginAfterCurrent(options.conversationId);
   // A Stop during context load or while queued still applies: never reset it.
   const isCancelRequested = () => options.stop.aborted;
   const unbindStop = context.agent.bindRunSignal(options.stop);
   const unsubscribePersist = persistEveryTurn(options.conversationId, context, options.persistence);
-  const unbindCompaction = compactDuringAgentRun(context, options.compactionThreshold);
+  const unbindCompaction = compactDuringAgentRun(context);
   const saveTranscript = async (cancelled: boolean) => {
     await showNextJob(context);
     return options.persistence.enqueue(() =>

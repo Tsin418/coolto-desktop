@@ -46,7 +46,6 @@ const emit = defineEmits<{
   checkUpdate: [];
   downloadUpdate: [];
   installUpdate: [];
-  logout: [];
 }>();
 
 const openMenuId = ref<string>();

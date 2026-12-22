@@ -8,7 +8,7 @@ import { mountComposable } from "./support/renderer-mount.js";
 let history: () => Promise<unknown> = async () => undefined;
 Object.assign(globalThis as any, {
   window: Object.assign(new EventTarget(), {
-    coolto: { auth: { onSyncCompleted: () => () => undefined }, experiences: { history: () => history() } },
+    coolto: { data: { onChanged: () => () => undefined }, experiences: { history: () => history() } },
   }),
 });
 const hook = "../src/desktop/renderer/src/experiences/use-experience-history.js";

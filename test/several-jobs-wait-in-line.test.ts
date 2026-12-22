@@ -167,3 +167,26 @@ test("an unreadable waiting job costs that job only, and the new texts are in En
   assert.deepEqual(readUndecidedJobs(undefined), []);
   assert.ok(knownTexts()["后面还有"]);
 });
+
+test("jobs that only look alike are not taken for one: none is replaced unseen", async () => {
+  const bare = (rawText: string, ...texts: string[]) => ({ title: "产品经理", rawText,
+    requirements: texts.map((text) => ({ text, category: "skill", importance: "high" as const, keywords: [] })) });
+  // Postings copied without the name of the company, for the same kind of job.
+  const app = launch([prepare(bare("负责支付产品，三年以上经验。", "三年以上经验"),
+    bare("负责海外增长，英语流利。", "英语流利")), reply("请逐个确认。"), reply("已保存。"), reply("已保存。")]);
+  const id = await threeJobs(app);
+  await app.decide(id, "accept");
+  assert.deepEqual(await app.title(id), ["产品经理"]);
+  await app.decide(id, "accept");
+  assert.equal(app.saved.size, 2);
+
+  // One text with two jobs, which both ask for a degree.
+  const degree = { text: "本科及以上学历", category: "education", importance: "high" as const, keywords: [] };
+  const both = [job("前端工程师", "React", POSTING), job("后端工程师", "Go", POSTING)]
+    .map((item) => ({ ...item, requirements: [...item.requirements, degree] }));
+  const text = launch([prepare(...both), reply("请逐个确认。"), reply("已保存。")]);
+  const chat = await threeJobs(text);
+  assert.deepEqual(await text.title(chat), ["前端工程师"]);
+  await text.decide(chat, "accept");
+  assert.deepEqual(await text.title(chat), ["后端工程师"]);
+});

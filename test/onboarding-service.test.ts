@@ -131,6 +131,18 @@ test("skip before start is persistent and completed skip is idempotent", async (
   assert.equal(conversations.created, 0);
 });
 
+test("the tour uses the empty chat the app opened with, so skipping leaves one", async () => {
+  const conversations = new MemoryConversations();
+  await conversations.create();
+  const service = new OnboardingService(new MemoryState(), conversations);
+  const started = await service.start("zh-CN");
+  assert.equal(conversations.created, 1);
+  assert.equal(started.conversation?.title, "开始使用 Coolto");
+  const skipped = await service.skip();
+  assert.equal(skipped.conversation?.id, started.conversation?.id);
+  assert.equal(skipped.conversation?.title, "新对话");
+});
+
 class MemoryState implements OnboardingStateRepository {
   value: OnboardingStatus | undefined;
   async read(): Promise<OnboardingStatus | undefined> {
@@ -145,6 +157,7 @@ class MemoryConversations implements OnboardingConversationStore {
   created = 0;
   messages: AgentMessage[] = [];
   detail: ConversationDetail | undefined;
+  async list(): Promise<ConversationDetail[]> { return this.detail ? [structuredClone(this.detail)] : []; }
   async create(): Promise<ConversationDetail> {
     this.created += 1;
     this.detail = detail();

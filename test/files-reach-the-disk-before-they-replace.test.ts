@@ -12,7 +12,6 @@ const USER_DATA = [
   "src/desktop/main/resume-drafts/draft-file-io.ts",
   "src/desktop/main/mail-connections/mail-connection-file.ts",
   "src/desktop/main/calendar/electron-calendar-link-store.ts",
-  "src/desktop/main/sync/device-identity-store.ts",
   "src/desktop/main/agent-task/electron-agent-evidence-store.ts",
 ];
 

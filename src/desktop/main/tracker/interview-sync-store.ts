@@ -10,17 +10,14 @@ export class InterviewSyncStore {
   public constructor(
     private readonly store: TrackerStorage,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async list(applicationId?: string): Promise<InterviewRound[]> {
-    await this.initialSync();
     return readEach(liveChildren(this.store, "interview_round", applicationId), toInterview)
       .sort((a, b) => a.roundNumber - b.roundNumber || a.createdAt.localeCompare(b.createdAt));
   }
 
   public async get(id: string): Promise<InterviewRound> {
-    await this.initialSync();
     return toInterview(this.#active(id));
   }
 
@@ -29,7 +26,6 @@ export class InterviewSyncStore {
     input: InterviewInput,
     id = createUuidV7(),
   ): Promise<InterviewRound> {
-    await this.initialSync();
     requireApplication(this.store, applicationId);
     if ((await this.list(applicationId)).some((item) => item.roundNumber === input.roundNumber)) {
       throw new Error(`第 ${input.roundNumber} 轮面试已存在`);
@@ -45,7 +41,6 @@ export class InterviewSyncStore {
   }
 
   public async update(id: string, input: InterviewInput): Promise<InterviewRound> {
-    await this.initialSync();
     const entity = this.#active(id);
     const current = toInterview(entity);
     requireLiveApplication(this.store, current.applicationId);
@@ -64,7 +59,6 @@ export class InterviewSyncStore {
   }
 
   public async delete(id: string): Promise<TrackerChildTombstone> {
-    await this.initialSync();
     const entity = this.#active(id);
     requireLiveApplication(this.store, entity.payload.applicationId);
     const now = new Date().toISOString();

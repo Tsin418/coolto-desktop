@@ -10,7 +10,6 @@ export const TRACKER_CHILD_IPC_CHANNELS = [
   "tracker:detail",
   "tracker:overview",
   "tracker:sync-issues", "tracker:prepare-recovery", "tracker:execute-recovery",
-  "tracker:retry-pending",
   "interviews:prepare-create", "interviews:prepare-update",
   "interviews:prepare-delete", "interviews:execute-proposal",
   "notes:prepare-create", "notes:prepare-update",
@@ -38,7 +37,6 @@ export function registerTrackerChildIpc(
   });
   ipcMain.handle("tracker:execute-recovery", async (_event, id) =>
     (await services()).trackerRecovery.execute(requiredId(id, "proposalId")));
-  ipcMain.handle("tracker:retry-pending", async () => (await services()).trackerRecovery.retryPending());
   registerInterviews(ipcMain, services);
   registerNotes(ipcMain, services);
   registerReminders(ipcMain, services);

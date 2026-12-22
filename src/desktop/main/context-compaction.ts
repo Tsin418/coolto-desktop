@@ -29,7 +29,6 @@ export interface ProfilePreferenceCompactionAuthority {
 export interface CompactionDependencies {
   models?: Models;
   model?: Model<Api>;
-  thresholdTokens?: number;
   profilePreferenceAuthority?: ProfilePreferenceCompactionAuthority;
   /** The message about to be sent; it needs room next to the kept history. */
   incoming?: AgentMessage;
@@ -42,7 +41,6 @@ export interface CompactionDependencies {
 }
 
 export interface ContextCompactionBudget {
-  thresholdTokens: number;
   /** Bound for the whole request: instructions, tools, history and new message. */
   requestTokens: number;
   keepRecentTokens: number;
@@ -52,18 +50,14 @@ export interface ContextCompactionBudget {
 /** `fixedTokens` is what every request carries besides the history. */
 export function contextCompactionBudget(
   model: Model<Api>,
-  serverPromptLimit?: number,
   fixedTokens = 0,
 ): ContextCompactionBudget {
   const requestTokens = Math.floor(modelInputCapacity(model, fixedTokens) * INPUT_HEADROOM_RATIO);
-  const thresholdTokens = serverPromptLimit && serverPromptLimit > 0
-    ? Math.min(requestTokens, Math.max(MIN_INPUT_BUDGET, Math.floor(serverPromptLimit * INPUT_HEADROOM_RATIO)))
-    : requestTokens;
-  const room = Math.max(0, Math.min(thresholdTokens, requestTokens - fixedTokens));
+  const room = Math.max(0, requestTokens - fixedTokens);
   return {
-    thresholdTokens, requestTokens,
+    requestTokens,
     keepRecentTokens: Math.floor(room * RECENT_TAIL_RATIO),
-    summaryTokens: Math.min(SUMMARY_TOKENS, Math.floor(thresholdTokens * 0.1)),
+    summaryTokens: Math.min(SUMMARY_TOKENS, Math.floor(requestTokens * 0.1)),
   };
 }
 
@@ -97,11 +91,11 @@ export async function compactedMessages(
   if (!deps.models || !deps.model) return undefined;
   const instructions = textTokens(agent.instructionText);
   const incoming = deps.incoming ? compactionTokens(deps.incoming) : 0;
-  const budget = contextCompactionBudget(deps.model, deps.thresholdTokens, instructions + incoming);
+  const budget = contextCompactionBudget(deps.model, instructions + incoming);
   const context = compactionContextTokens(messages);
   const tokensBefore = context.tokens + incoming;
   const requestTokens = tokensBefore + (context.includesInstructions ? 0 : instructions);
-  if (tokensBefore < budget.thresholdTokens && requestTokens < budget.requestTokens) return undefined;
+  if (requestTokens < budget.requestTokens) return undefined;
   // Summarising a history hardly longer than its summary frees nothing.
   if (historyTokens(messages) <= 2 * budget.summaryTokens) return undefined;
   const signal = deps.signal ?? agent.runSignal;

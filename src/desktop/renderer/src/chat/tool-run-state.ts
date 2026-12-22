@@ -7,6 +7,9 @@ export interface ToolRun {
   progressLabel?: string;
 }
 
+/** The line that says a chat waits for another one. */
+export const WAITING_RUN = "waiting-for-other-chat";
+
 export interface ToolCompletion {
   callId: string;
   isError: boolean;

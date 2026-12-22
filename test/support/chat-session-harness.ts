@@ -25,6 +25,7 @@ export interface ChatSession {
   createConversation(): Promise<void>;
   selectConversation(id: string): Promise<void>;
   send(text: string): Promise<void>;
+  refreshConversationList(): Promise<void>;
   openDialog(mode: "rename" | "delete", conversation: ConversationSummary): void;
   confirmDialog(value?: string): Promise<void>;
 }
@@ -52,13 +53,8 @@ const methods = () => ({
     resolveApproval: async (input: { conversationId: string }) => conversation(input.conversationId),
     cancel: async () => undefined,
   },
-  auth: { getCurrentUser: async () => undefined },
-  privacy: {
-    onDeletionStateChange: () => () => undefined,
-    onStateChange: () => () => undefined,
-    getState: async () => undefined,
-    getDeletionState: async () => undefined,
-  },
+  // Not open yet: each test loads the conversations it needs itself.
+  data: { recovery: { check: async () => ({ problem: "unknown" }) } },
 });
 // The renderer keeps the first `window.coolto` it sees, so there is only one.
 const api = methods();
@@ -81,5 +77,7 @@ export async function mountChatSession(): Promise<{ chat: ChatSession; unmount()
   };
   const workspace = { loadDrafts: async () => undefined, refreshActive: async () => undefined, clear: () => undefined };
   const view = mountComposable(() => useChatSession(workspace));
+  // The start has settled: when it ends without open data it clears the chat, tests included.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   return { chat: view.result, unmount: view.unmount };
 }

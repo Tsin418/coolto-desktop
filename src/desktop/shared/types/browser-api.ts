@@ -1,6 +1,5 @@
 import type {
   BrowserFillRecordView,
-  BrowserNavigateInput,
   BrowserOpenInput,
   BrowserPageHandoffView,
   BrowserState,
@@ -9,7 +8,6 @@ import type {
 export interface BrowserDesktopApi {
   open(input?: BrowserOpenInput): Promise<BrowserState>;
   close(): Promise<void>;
-  navigate(input: BrowserNavigateInput): Promise<void>;
   goBack(): Promise<void>;
   goForward(): Promise<void>;
   reload(): Promise<void>;

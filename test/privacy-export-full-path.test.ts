@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import type { PrivacyApi } from "../src/api/privacy-api.js";
 import {
   buildExportAad,
   offlineScopeDigest,
@@ -47,7 +46,7 @@ function memorySource(entities: LocalEntity[]) {
   };
 }
 
-function cloudFixture(): CloudExportSnapshotV1 {
+function snapshotFixture(): CloudExportSnapshotV1 {
   const entries = [
     {
       path: "cloud/experiences/exp-1.json", kind: "experience", bytes: 20,
@@ -97,97 +96,7 @@ async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
-test("full export path: DataExportService writes decryptable package with UI asset kinds", async () => {
-  await withTempDir(async (dir) => {
-    const destination = join(dir, "coolto-export-v1-full.coolto-export.json");
-    const api = {
-      exportSnapshot: async () => cloudFixture(),
-    } as Pick<PrivacyApi, "exportSnapshot">;
-    const service = new DataExportService(
-      api as PrivacyApi,
-      {
-        read: async () => ({
-          payload: {
-            conversations: [{ id: "c1", title: "Chat" }],
-            drafts: [{ artifactId: "resume-1", title: "Draft" }],
-            tasks: [{ status: "completed", title: "Task" }],
-          },
-          hasPending: false,
-        }),
-      },
-      { choosePath: async () => destination },
-      () => ({ ownerId: OWNER, apiBaseUrl: API, scopeDigest: DIGEST }),
-      null,
-      () => FIXED_NOW,
-    );
-
-    const result = await service.export({
-      includeCloudAssets: true,
-      includeConversations: true,
-      includeDrafts: true,
-      includeTasks: true, includeFiles: false,
-      passphrase: PASSPHRASE,
-    });
-    assert.equal(result.status, "exported");
-    assert.equal(result.fileName, "coolto-export-v1-full.coolto-export.json");
-    assert.equal(result.mode, "synchronized");
-
-    const envelope = JSON.parse(await readFile(destination, "utf8")) as {
-      format: string;
-      exportId: string;
-      scope: { cloudAssets: boolean };
-      snapshot: { mode: string };
-      manifest: { body: {
-        counts: Record<string, number>;
-        entries: Array<{ kind: string; localOnly: boolean }>;
-        relationshipCount: number;
-      }; rootSha256: string };
-      encryption: {
-        kdf: "scrypt";
-        kdfParams: { N: number; r: number; p: number; keyLength: number; maxMemoryBytes: number };
-        cipher: "aes-256-gcm";
-        salt: string; nonce: string; tag: string; aadSha256: string;
-      };
-      payload: string;
-    };
-    assert.equal(envelope.format, "coolto-data-export");
-    assert.equal(envelope.scope.cloudAssets, true);
-    assert.equal(envelope.snapshot.mode, "synchronized");
-    assert.equal(envelope.manifest.body.counts.experience, 1);
-    assert.equal(envelope.manifest.body.counts.jd, 1);
-    assert.equal(envelope.manifest.body.counts.resume, 1);
-    assert.equal(envelope.manifest.body.counts.application, 1);
-    assert.equal(envelope.manifest.body.counts.local_conversations, 1);
-    assert.equal(envelope.manifest.body.counts.local_drafts, 1);
-    assert.equal(envelope.manifest.body.counts.local_tasks, 1);
-    assert.equal(envelope.manifest.body.relationshipCount, 2);
-
-    const aad = buildExportAad(
-      envelope.format as "coolto-data-export",
-      envelope.exportId,
-      envelope.scope as never,
-      envelope.snapshot as never,
-      envelope.manifest.body as never,
-      envelope.manifest.rootSha256,
-    );
-    const plain = await decryptExportPayload(
-      { ...envelope.encryption, payload: envelope.payload },
-      PASSPHRASE,
-      aad,
-    );
-    const payload = JSON.parse(plain.toString("utf8")) as {
-      cloud: { entries: unknown[]; relationships: unknown[] };
-      local: { conversations: unknown[]; drafts: unknown[]; tasks: unknown[] };
-    };
-    assert.equal(payload.cloud.entries.length, 4);
-    assert.equal(payload.cloud.relationships.length, 2);
-    assert.equal(payload.local.conversations.length, 1);
-    assert.doesNotMatch(JSON.stringify(payload), /api_key|passphrase|access_token|ownerId|owner_id/u);
-    assert.doesNotMatch(JSON.stringify(envelope), /correct horse battery staple/u);
-  });
-});
-
-test("OSS local-only full path: sync business assets + optional locals, written to disk", async () => {
+test("full export path: business records and the optional parts, written to disk", async () => {
   await withTempDir(async (dir) => {
     const destination = join(dir, "coolto-export-oss-local.coolto-export.json");
     const source = memorySource([
@@ -201,14 +110,7 @@ test("OSS local-only full path: sync business assets + optional locals, written 
         id: "app-1", jdId: "jd-1", resumeId: "resume-1", companyName: "Acme",
       }),
     ]);
-    const api = {
-      exportSnapshot: async () => {
-        throw new Error("OSS must not call cloud exportSnapshot");
-      },
-    } as Pick<PrivacyApi, "exportSnapshot">;
-
     const service = new DataExportService(
-      api as PrivacyApi,
       {
         read: async () => ({
           payload: {
@@ -216,7 +118,6 @@ test("OSS local-only full path: sync business assets + optional locals, written 
             drafts: [{ artifactId: "resume-1" }],
             tasks: [{ status: "queued", title: "Scout" }],
           },
-          hasPending: false,
         }),
       },
       { choosePath: async () => destination },
@@ -233,14 +134,12 @@ test("OSS local-only full path: sync business assets + optional locals, written 
     );
 
     const result = await service.export({
-      includeCloudAssets: false,
       includeConversations: true,
       includeDrafts: true,
       includeTasks: true, includeFiles: false,
       passphrase: PASSPHRASE,
     });
     assert.equal(result.status, "exported");
-    assert.equal(result.mode, "offline_stale");
 
     const envelope = JSON.parse(await readFile(destination, "utf8")) as {
       format: string;
@@ -267,6 +166,8 @@ test("OSS local-only full path: sync business assets + optional locals, written 
     assert.equal(envelope.manifest.body.counts.resume, 1);
     assert.equal(envelope.manifest.body.counts.application, 1);
     assert.equal(envelope.manifest.body.counts.local_conversations, 1);
+    assert.equal(envelope.manifest.body.counts.local_drafts, 1);
+    assert.equal(envelope.manifest.body.counts.local_tasks, 1);
     assert.equal(envelope.manifest.body.relationshipCount, 3);
     for (const kind of ["experience", "jd", "resume", "application"]) {
       const found = envelope.manifest.body.entries.filter((item) => item.kind === kind);
@@ -301,21 +202,19 @@ test("OSS local-only full path: sync business assets + optional locals, written 
 
 test("full export path: save dialog cancel returns cancelled without writing", async () => {
   const service = new DataExportService(
-    { exportSnapshot: async () => cloudFixture() } as PrivacyApi,
-    { read: async () => ({ payload: {}, hasPending: false }) },
+    { read: async () => ({ payload: {}}) },
     { choosePath: async () => undefined },
     () => ({ ownerId: OWNER, apiBaseUrl: API, scopeDigest: DIGEST }),
-    null,
+    { read: async () => snapshotFixture() },
     () => FIXED_NOW,
   );
   const result = await service.export({
-    includeCloudAssets: true,
     includeConversations: false,
     includeDrafts: false,
     includeTasks: false, includeFiles: false,
     passphrase: PASSPHRASE,
   });
-  assert.deepEqual(result, { status: "cancelled", fileName: null, mode: null });
+  assert.deepEqual(result, { status: "cancelled", fileName: null });
 });
 
 test("buildLocalBusinessSnapshot strips forbidden keys and skips deletes", () => {
@@ -340,11 +239,12 @@ test("buildLocalBusinessSnapshot strips forbidden keys and skips deletes", () =>
 // An export made shortly after midnight in China carried the date of the day before.
 test("the suggested file name has the date and time of the user", async () => {
   let suggested = "";
-  const service = new DataExportService({} as PrivacyApi,
-    { read: async () => ({ payload: { conversations: [], drafts: [], tasks: [] }, hasPending: false }) },
+  const service = new DataExportService(
+    { read: async () => ({ payload: { conversations: [], drafts: [], tasks: [] }}) },
     { choosePath: async (name: string) => { suggested = name; return undefined; } },
-    () => ({ ownerId: OWNER, apiBaseUrl: API, scopeDigest: DIGEST }), null, () => new Date(2026, 11, 23, 0, 54, 9));
-  const result = await service.export({ includeCloudAssets: false, includeConversations: false,
+    () => ({ ownerId: OWNER, apiBaseUrl: API, scopeDigest: DIGEST }), { read: async () => snapshotFixture() },
+    () => new Date(2026, 11, 23, 0, 54, 9));
+  const result = await service.export({ includeConversations: false,
     includeDrafts: false, includeTasks: false, includeFiles: false, passphrase: PASSPHRASE });
   assert.equal(result.status, "cancelled");
   assert.equal(suggested, "coolto-export-v1-2026-12-23T00-54-09.coolto-export.json");

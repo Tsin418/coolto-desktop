@@ -11,6 +11,4 @@ export const feedbackMessages: Record<string, string> = {
   "不会显示在界面里": "Never shown in the UI",
   "保存 AI 接口": "Save AI provider",
   "已保存，下次对话会使用新配置。": "Saved. The next chat will use the new settings.",
-  "无法初始化本机工作区": "Could not initialize the local workspace",
-  "开源 Desktop 的数据只在本机。你可以查看隐私政策，或清除当前设备上的本地数据。": "Open-source Desktop keeps data on this device. You can review the privacy policy or clear local data on this computer.",
 };

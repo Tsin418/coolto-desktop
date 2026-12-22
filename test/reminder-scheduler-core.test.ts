@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { recentLocalDiagnostics } from "../src/diagnostics/local-event-log.js";
 import type { Reminder } from "../src/tracker/child-types.js";
 import {
   ReminderSchedulerCore,
@@ -101,9 +102,53 @@ test("a notification that outlives its window neither crashes on a click nor on 
   assert.equal(opened, 0);
 });
 
-function record(remindAt: string): Reminder {
+test("many reminders missed while the app was closed come as one notification, a few one by one", async () => {
+  for (const [missed, expected] of [[3, [0, 0, 0, 0]], [30, [0, 29]]] as const) {
+    const receipts = new Set<string>();
+    const delivered: string[] = [];
+    const shown: Array<[title: string, others: number]> = [];
+    const onTime = { ...record("2026-07-29T15:59:50.000Z", "now"), title: "now" };
+    const late = Array.from({ length: missed }, (_, index) => ({
+      ...record(new Date(NOW.getTime() - (missed - index) * 600_000).toISOString(), `late-${index}`), title: `late ${index}`,
+    }));
+    const opened: string[] = [];
+    let last = fakeNotification("show");
+    const core = new ReminderSchedulerCore(
+      { list: async () => [...late, onTime], markDelivered: async (id) => { delivered.push(id); return onTime; } },
+      ledger(receipts), fakeWindow(),
+      (reminder, _missed, others) => { shown.push([reminder.title, others]); return (last = fakeNotification("show")).port; },
+      () => NOW, (reminder) => { opened.push(reminder.id); },
+    );
+    await core.scan();
+    await core.scan();
+    assert.deepEqual(shown.map(([, others]) => others), expected);
+    assert.equal(receipts.size, missed + 1, "every one of them counts as delivered");
+    assert.equal(delivered.length, missed + 1);
+    if (missed === 30) {
+      assert.equal(shown[1]![0], "late 29", "the newest of them is named");
+      last.emit("click");
+      assert.deepEqual(opened, ["late-29"]);
+    }
+  }
+});
+
+test("a summary that could not be shown is tried again with all of its reminders", async () => {
+  const receipts = new Set<string>();
+  const late = Array.from({ length: 5 }, (_, index) => record("2026-07-29T15:00:00.000Z", `late-${index}`));
+  const others: number[] = [];
+  const core = new ReminderSchedulerCore(
+    { list: async () => late, markDelivered: async () => late[0]! }, ledger(receipts), fakeWindow(),
+    (_reminder, _missed, more) => { others.push(more); return fakeNotification("failed").port; }, () => NOW,
+  );
+  await core.scan();
+  await core.scan();
+  assert.deepEqual(others, [4, 4]);
+  assert.equal(receipts.size, 0);
+});
+
+function record(remindAt: string, id = "reminder"): Reminder {
   return {
-    id: "reminder", applicationId: "application", interviewRoundId: null,
+    id, applicationId: "application", interviewRoundId: null,
     title: "Follow up", remindAt, status: "scheduled", deliveredAt: null,
     entityVersion: 1, createdAt: remindAt, updatedAt: remindAt,
     deletedAt: null, syncStatus: "clean",
@@ -147,3 +192,19 @@ function fakeNotification(result: "show" | "failed") {
     emit: (event: "click") => listeners.get(event)?.(),
   };
 }
+
+test("the local log says that a notification was created, and that the system refused one, without its text", async () => {
+  const before = recentLocalDiagnostics(200).length;
+  for (const outcome of ["show", "failed"] as const) {
+    const reminder = record("2026-07-29T15:59:00.000Z");
+    const core = new ReminderSchedulerCore(
+      { list: async () => [reminder], markDelivered: async () => reminder },
+      ledger(new Set()), fakeWindow(), () => fakeNotification(outcome).port, () => NOW,
+    );
+    await core.scan();
+  }
+  const events = recentLocalDiagnostics(200).slice(before).filter((event) => event.action === "reminder");
+  assert.deepEqual(events.map((event) => event.phase), ["started", "success", "started", "failure"]);
+  assert.deepEqual(events[0]?.detail, { count: 1, missed: false });
+  assert(!JSON.stringify(events).includes(record("2026-07-29T15:59:00.000Z").title));
+});

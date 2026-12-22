@@ -101,7 +101,6 @@ function service(local: FakeLocalSyncStore) {
   return new ExperienceProposalService(
     store,
     new ExperienceMutationExecutor(store, () => undefined),
-    async () => undefined,
   );
 }
 

@@ -14,17 +14,14 @@ export class ReminderSyncStore {
   public constructor(
     private readonly store: TrackerStorage,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async list(applicationId?: string): Promise<Reminder[]> {
-    await this.initialSync();
     return readEach(liveChildren(this.store, "reminder", applicationId), toReminder)
       .sort((a, b) => a.remindAt.localeCompare(b.remindAt));
   }
 
   public async get(id: string): Promise<Reminder> {
-    await this.initialSync();
     return toReminder(this.#active(id));
   }
 
@@ -33,7 +30,6 @@ export class ReminderSyncStore {
     input: ReminderInput,
     id = createUuidV7(),
   ): Promise<Reminder> {
-    await this.initialSync();
     requireApplication(this.store, applicationId);
     requireInterviewLink(this.store, applicationId, input.interviewRoundId);
     const now = new Date().toISOString();
@@ -45,7 +41,6 @@ export class ReminderSyncStore {
   }
 
   public async update(id: string, input: ReminderInput): Promise<Reminder> {
-    await this.initialSync();
     const entity = this.#active(id);
     const current = toReminder(entity);
     requireLiveApplication(this.store, current.applicationId);
@@ -69,7 +64,6 @@ export class ReminderSyncStore {
   }
 
   public async delete(id: string): Promise<TrackerChildTombstone> {
-    await this.initialSync();
     const entity = this.#active(id);
     requireLiveApplication(this.store, entity.payload.applicationId);
     const now = new Date().toISOString();

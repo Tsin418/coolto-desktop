@@ -49,14 +49,12 @@ export function newConversationStore(): InstanceType<typeof ConversationStore> {
 export function runtimeWith(
   create: () => object,
   store: InstanceType<typeof ConversationStore>,
-  threshold = async () => undefined as number | undefined,
 ): Runtime {
   AgentContextFactory.prototype.create = () => create() as never;
   const stub = {} as never;
   const args: unknown[] = [
     stub, "owner-a", store, stub, { isDestroyed: () => true, send: () => undefined },
     stub, { list: () => [] }, ...Array.from({ length: 22 }, () => stub),
-    threshold, async () => ({ ok: true, message: "" }), () => undefined,
   ];
   return new (DesktopAgentRuntime as unknown as new (...input: unknown[]) => Runtime)(...args);
 }

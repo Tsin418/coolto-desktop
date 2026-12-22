@@ -18,7 +18,7 @@ const propose = (apply: () => void) => {
 const empty = async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] });
 (globalThis as any).window = {
   coolto: {
-    auth: { onSyncCompleted: () => () => undefined },
+    data: { onChanged: () => () => undefined },
     applications: {
       list: async () => ({ items: [structuredClone(stored)], nextCursor: null }),
       references: async () => ({ jds: [], resumes: [] }),
@@ -28,7 +28,7 @@ const empty = async () => ({ statusEvents: [], interviews: [], notes: [], remind
         propose(() => { stored = { ...stored, status: transition.toStatus }; }),
       executeProposal: async (id: string) => { proposals.get(id)!(); return structuredClone(stored); },
     },
-    tracker: { overview: empty, detail: empty, syncIssues: async () => [], retryPending: async () => undefined },
+    tracker: { overview: empty, detail: empty, syncIssues: async () => [] },
     agentTasks: { submissionReceipt: async () => undefined },
     calendar: { status: async () => ({ supported: false }) },
   },

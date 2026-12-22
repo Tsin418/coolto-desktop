@@ -165,7 +165,6 @@ export const domainMessages: Record<string, string> = {
   "志愿": "Volunteer",
   "专业技能": "Professional skills",
   "待同步": "Pending sync",
-  "同步失败": "Sync failed",
   "个人信息": "Personal information",
   "关闭个人信息": "Close personal information",
   "正在加载个人信息…": "Loading personal information…",

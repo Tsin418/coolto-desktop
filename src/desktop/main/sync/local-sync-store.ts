@@ -4,19 +4,13 @@ import { DatabaseSync } from "node:sqlite";
 
 import { app } from "electron";
 
-import type {
-  LocalSyncState,
-  SyncEntityType,
-  SyncOperationResult,
-  SyncPage,
-} from "../../../sync/types.js";
+import type { SyncEntityType } from "../../../sync/types.js";
 import { syncScopeKey } from "../../../privacy/local-scope.js";
 import { initializeLocalSyncSchema } from "./local-sync-schema.js";
 import type {
   EnqueueMutation,
   LocalEntity,
   LocalPayloadMerger,
-  PendingOperation,
   SyncIssue,
 } from "./local-sync-types.js";
 import { LocalEntityStore, type ReadableEntities } from "./local-entity-store.js";
@@ -27,7 +21,6 @@ import {
   type LocalCreateIdentity,
 } from "./local-create-identity-store.js";
 import { SyncPayloadCodec } from "./payload-codec.js";
-import { RemotePageWriter } from "./remote-page-writer.js";
 import { withImmediateTransaction } from "./sqlite-transaction.js";
 import { SyncKeyStore } from "./sync-key-store.js";
 import { SyncRecoveryStore } from "./sync-recovery-store.js";
@@ -39,15 +32,10 @@ import {
   SYNC_DATABASE_FILE,
 } from "./sync-directory.js";
 
-interface StateRow {
-  mode: LocalSyncState["mode"];
-  cursor: string;
-}
-
+/** Everything the user keeps in Coolto, encrypted record by record in one database on this computer. */
 export class LocalSyncStore {
   public readonly revisions: LocalRevisionStore;
   readonly #outbox: LocalOutboxStore;
-  readonly #remote: RemotePageWriter;
   readonly #createIdentities: LocalCreateIdentityStore;
   readonly #entities: LocalEntityStore;
   readonly #recovery: SyncRecoveryStore;
@@ -60,8 +48,7 @@ export class LocalSyncStore {
     private readonly mergeLocalPayload?: LocalPayloadMerger,
   ) {
     this.revisions = new LocalRevisionStore(database, codec);
-    this.#outbox = new LocalOutboxStore(database, codec, mergeLocalPayload);
-    this.#remote = new RemotePageWriter(database, codec, mergeLocalPayload);
+    this.#outbox = new LocalOutboxStore(database, codec);
     this.#createIdentities = new LocalCreateIdentityStore(database);
     this.#entities = new LocalEntityStore(database, codec);
     this.#recovery = new SyncRecoveryStore(database, codec, mergeLocalPayload);
@@ -101,24 +88,6 @@ export class LocalSyncStore {
     await removeSyncDirectory(this.directory);
   }
 
-  public getState(): LocalSyncState | undefined {
-    return this.database
-      .prepare("SELECT mode, cursor FROM sync_state WHERE singleton = 1")
-      .get() as StateRow | undefined;
-  }
-
-  public resetForBootstrap(): void {
-    this.#remote.resetForBootstrap();
-  }
-
-  public applyBootstrapPage(page: SyncPage): void {
-    this.#remote.apply(page, page.hasMore ? "bootstrap" : "pull");
-  }
-
-  public applyPullPage(page: SyncPage): void {
-    this.#remote.apply(page, "pull");
-  }
-
   public enqueue(mutation: EnqueueMutation): string {
     return this.#outbox.enqueue(mutation);
   }
@@ -135,37 +104,6 @@ export class LocalSyncStore {
     return this.#createIdentities.resolve(entityType, idempotencyKey, request);
   }
 
-  public listReadyOperations(
-    now = new Date().toISOString(),
-    limit = 100,
-  ): PendingOperation[] {
-    return this.#outbox.listReady(now, limit);
-  }
-
-  public applyOperationResult(
-    result: SyncOperationResult,
-    retryAt: string,
-  ): void {
-    this.#outbox.applyResult(result, retryAt);
-  }
-
-  public recordFailure(errorCode: string): void {
-    withImmediateTransaction(this.database, () => {
-      this.database
-        .prepare(`
-          INSERT INTO sync_failures (operation_id, error_code, occurred_at)
-          VALUES (NULL, ?, ?)
-        `)
-        .run(errorCode, new Date().toISOString());
-      this.database.exec(`
-        DELETE FROM sync_failures
-        WHERE id NOT IN (
-          SELECT id FROM sync_failures ORDER BY id DESC LIMIT 1000
-        )
-      `);
-    });
-  }
-
   public getEntity(
     entityType: SyncEntityType,
     entityId: string,
@@ -175,9 +113,6 @@ export class LocalSyncStore {
   public getEntityOrBlank(entityType: SyncEntityType, entityId: string): LocalEntity | undefined {
     return this.#entities.getOrBlank(entityType, entityId);
   }
-  public hasPendingLocalChanges(entityTypes: readonly SyncEntityType[]): boolean {
-    return this.#entities.hasPendingChanges(entityTypes);
-  }
 
   public listEntities(entityType: SyncEntityType): LocalEntity[] {
     return this.#entities.list(entityType);
@@ -186,6 +121,8 @@ export class LocalSyncStore {
   public listReadableEntities(entityType: SyncEntityType): ReadableEntities {
     return this.#entities.listReadable(entityType);
   }
+  public liveEntityIds(entityType: SyncEntityType): ReadonlySet<string> { return this.#entities.liveIds(entityType); }
+  public listSyncIssueIds(entityType: SyncEntityType): string[] { return this.#entities.issueIds(entityType); }
 
   public getSyncIssue(entityType: SyncEntityType, entityId: string): SyncIssue | undefined {
     return this.#recovery.get(entityType, entityId);
@@ -217,10 +154,6 @@ export class LocalSyncStore {
     deliveredAt: string,
   ): void {
     this.#reminderDeliveries.record(reminderId, remindAt, deliveredAt);
-  }
-
-  public retryPendingNow(): void {
-    this.#outbox.retryPendingNow(new Date().toISOString());
   }
 
   public purgeLocal(): void {

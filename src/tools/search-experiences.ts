@@ -19,6 +19,10 @@ const EXPERIENCE_CATEGORIES = [
   "other",
 ] as const satisfies readonly ExperienceCategory[];
 
+/** Without it a library of more than 100 is taken for the 100 changed last. */
+const MORE_EXPERIENCES =
+  "还有符合条件的经历没有列出，这里只有最近更新的一部分。选择素材之前，用 q 按关键词查找其余经历，或传入 nextCursor 继续读取；没有全部看过时，在答复里告诉用户还有经历没有看。";
+
 const parameters = Type.Object({
   q: Type.Optional(
     Type.String({
@@ -73,6 +77,7 @@ export function createSearchExperiencesTool(
       );
       const modelResult = {
         nextCursor: result.nextCursor,
+        ...(result.nextCursor ? { notice: MORE_EXPERIENCES } : {}),
         items: items.map(projectExperienceForModel),
       };
       return {

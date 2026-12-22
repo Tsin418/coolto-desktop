@@ -10,7 +10,7 @@ import {
   toProfileLocalPayload, toProfileServerPushPayload, toUserProfile,
 } from "../../profile/profile-sync-mapping.js";
 import type { EnqueueMutation } from "../../sync/local-sync-types.js";
-import { liveEntities } from "../../sync/readable-records.js";
+import { findReadable, liveEntities } from "../../sync/readable-records.js";
 import { importedEntity, readBusinessRecord, type BusinessRecord } from "./business-records.js";
 import { planExperienceHistory } from "./experience-history-plan.js";
 import { RestoreSelection, type RestoreInput, type RestorePart, type RestorePlan } from "./restore-plan.js";
@@ -29,10 +29,13 @@ const CHILDREN = [
 export const planBusinessRestore: RestorePart = async (input) => {
   const { syncStore, ownerId } = input.targets;
   const mutations: EnqueueMutation[] = [];
+  // One that cannot be read counts as missing: the file has it, and nothing is left of it here.
   const live = (type: SyncEntityType, id: string): boolean => {
-    const entity = syncStore.getEntity(type, id);
+    const entity = findReadable(syncStore, type, id);
     return entity !== undefined && entity.operation !== "delete";
   };
+  const damaged = ({ entityType, id }: BusinessRecord): boolean =>
+    syncStore.getEntityOrBlank(entityType, id) !== undefined && !findReadable(syncStore, entityType, id);
   const select = (
     source: string, kind: RestoreKind,
     exists: (record: BusinessRecord) => boolean = (record) => live(record.entityType, record.id),
@@ -55,7 +58,7 @@ export const planBusinessRestore: RestorePart = async (input) => {
   const ownerOf = (record: BusinessRecord): string => String(record.payload.applicationId);
   // The status history belongs to the status it led to, so it only comes with its application.
   select("application_status_event", "application", undefined, (record) =>
-    added.has(ownerOf(record)) ? record : undefined);
+    added.has(ownerOf(record)) || (damaged(record) && live("application", ownerOf(record))) ? record : undefined);
   const interviews = new Set<string>();
   const children = CHILDREN.map(([source, kind]) => {
     const selection = select(source, kind, undefined, (record) => {

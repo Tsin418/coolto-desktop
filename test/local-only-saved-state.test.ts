@@ -20,7 +20,7 @@ const failing = (channel: string, message: string) => async () => {
 Object.assign(globalThis as any, {
   window: Object.assign(new EventTarget(), {
     coolto: {
-      auth: { onSyncCompleted: () => () => undefined },
+      data: { onChanged: () => () => undefined },
       experiences: {
         search: async () => ({ items: [experience("pending"), { ...experience("pending"), id: "exp-2" }] }),
         get: async () => experience("pending"),

@@ -55,9 +55,9 @@ for (const [contextWindow, maxTokens] of [
 ] as const) {
   test(`a ${contextWindow} window with ${maxTokens} output tokens gets a budget inside it`, () => {
     const budget = contextCompactionBudget({ contextWindow, maxTokens } as Model<Api>);
-    assert.ok(budget.thresholdTokens >= contextWindow * 0.4, `compacts already at ${budget.thresholdTokens}`);
-    assert.ok(budget.thresholdTokens < contextWindow, `compacts only at ${budget.thresholdTokens}`);
-    assert.ok(budget.keepRecentTokens + budget.summaryTokens < budget.thresholdTokens);
+    assert.ok(budget.requestTokens >= contextWindow * 0.4, `compacts already at ${budget.requestTokens}`);
+    assert.ok(budget.requestTokens < contextWindow, `compacts only at ${budget.requestTokens}`);
+    assert.ok(budget.keepRecentTokens + budget.summaryTokens < budget.requestTokens);
   });
 
   test(`a long conversation is compacted to fit a ${contextWindow}/${maxTokens} model`, async () => {
@@ -98,9 +98,9 @@ test("large workspace results are dropped when they alone would fill the window"
 test("the instructions sent with every request count toward the kept history", async () => {
   const { agent, compact, fixed } = setup(128_000, 65_536, turns(20, 16_000), "s".repeat(120_000));
   assert.equal(await compact(), true);
-  const { thresholdTokens } = contextCompactionBudget({ contextWindow: 128_000, maxTokens: 65_536 } as Model<Api>);
+  const { requestTokens } = contextCompactionBudget({ contextWindow: 128_000, maxTokens: 65_536 } as Model<Api>);
   const size = fixed + total(agent.getMessages());
-  assert.ok(size < thresholdTokens, `${size} tokens would be compacted again at ${thresholdTokens}`);
+  assert.ok(size < requestTokens, `${size} tokens would be compacted again at ${requestTokens}`);
 });
 
 test("a compacted conversation is not compacted again before the model answered", async () => {

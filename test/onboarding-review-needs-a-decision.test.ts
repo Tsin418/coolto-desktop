@@ -32,7 +32,7 @@ const { useOnboarding } = (await import(onboardingModule)) as {
 test("the browser step ends only after at least one field was accepted or rejected", async () => {
   const lastOutcome = ref<{ acceptedCount: number; rejectedCount: number; at: string }>();
   const mounted = mountComposable(() => useOnboarding({
-    user: ref({ id: "u1" }), authenticatedReady: ref(true),
+    workspaceOpen: ref(true), workspaceReady: ref(true),
     fillProgress: { lastOutcome, dismissOutcome: () => undefined },
     activeView: ref("chat"), artifactOpen: ref(false), activeArtifactType: ref(""),
     resumeWorkspace: { clear: () => undefined, loadDrafts: async () => undefined, drafts: ref([]) },

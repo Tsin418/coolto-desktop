@@ -11,6 +11,9 @@
   gap: 14px;
 }
 
+.tracker-order { margin-right: auto; color: var(--muted); display: flex; align-items: center; gap: 8px; font-size: 11.5px; white-space: nowrap; }
+.tracker-order .dialog-select-trigger { height: 32px; font-size: 12px; }
+
 .tracker-view-switcher {
   padding: 3px;
   border-radius: 9px;

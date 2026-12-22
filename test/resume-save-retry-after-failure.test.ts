@@ -16,7 +16,7 @@ async function payloadWith(title: string) {
 
 test("a save refused because the library is full works after making room, also under a new title", async () => {
   const store = await openStore();
-  const resumes = new ResumeSyncStore(store, noop, ready, async () => undefined);
+  const resumes = new ResumeSyncStore(store, noop, async () => undefined);
   for (let index = 0; index < MAX_ACTIVE_RESUMES; index += 1) putAsset(store, "resume", `resume-${index}`, { title: `r${index}`, status: "active" });
   await assert.rejects(resumes.publishNew(await payloadWith("第一版"), "same-draft-revision"), /上限|最多|已满/u);
   store.enqueue({
@@ -30,7 +30,7 @@ test("a save refused because the library is full works after making room, also u
 test("a save whose link to the draft failed is finished by the retry, with what the user chose last", async () => {
   const store = await openStore();
   let broken = true;
-  const resumes = new ResumeSyncStore(store, noop, ready, async () => {
+  const resumes = new ResumeSyncStore(store, noop, async () => {
     if (broken) throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
   });
   await assert.rejects(resumes.publishNew(await payloadWith("第一版"), "draft-revision"), /ENOSPC/u);

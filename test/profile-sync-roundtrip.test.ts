@@ -9,7 +9,6 @@ import { createProfileLocalPayloadMerger } from "../src/desktop/main/profile/pro
 import {
   toProfileLocalPayload,
   toProfileServerPushPayload,
-  toProfileWritePayload,
   toUserProfile,
 } from "../src/desktop/main/profile/profile-sync-mapping.js";
 import { LocalEntityStore } from "../src/desktop/main/sync/local-entity-store.js";
@@ -17,12 +16,11 @@ import { LocalOutboxStore } from "../src/desktop/main/sync/local-outbox-store.js
 import { SyncRecoveryStore } from "../src/desktop/main/sync/sync-recovery-store.js";
 import { SyncPayloadCodec } from "../src/desktop/main/sync/payload-codec.js";
 import { initializeLocalSyncSchema } from "../src/desktop/main/sync/local-sync-schema.js";
-import { RemotePageWriter } from "../src/desktop/main/sync/remote-page-writer.js";
+import { markAccepted, markRefused } from "./support/blocked-record.js";
 
 const ownerId = "owner-profile-roundtrip";
-const changedAt = "2026-09-08T00:00:00.000Z";
 
-test("Profile opaque target ID survives push ack, pull, restart, and fresh-device separation", async () => {
+test("the id of a target role survives a save, a restart and an accepted server version", async () => {
   const directory = await mkdtemp(join(tmpdir(), "coolto-profile-target-id-"));
   const path = join(directory, "local-sync.sqlite");
   const codec = new SyncPayloadCodec(Buffer.alloc(32, 13));
@@ -32,11 +30,8 @@ test("Profile opaque target ID survives push ack, pull, restart, and fresh-devic
   try {
     database = new DatabaseSync(path);
     initializeLocalSyncSchema(database);
-    const merger = createProfileLocalPayloadMerger(database, ownerId);
-    const remote = new RemotePageWriter(database, codec, merger);
-    const outbox = new LocalOutboxStore(database, codec, merger);
+    seedAccepted(database, codec);
     const entities = new LocalEntityStore(database, codec);
-    remote.apply(page(1, serverPayload()), "bootstrap");
     const first = toUserProfile(entities.get("user_profile", ownerId)!);
     const opaqueId = first.careerTargets![0]!.id;
     assert.match(opaqueId, /^[0-9a-f-]{36}$/u);
@@ -44,50 +39,34 @@ test("Profile opaque target ID survives push ack, pull, restart, and fresh-devic
     const remotePayload = toProfileServerPushPayload(first);
     assert.equal("careerTargets" in remotePayload, false);
     assert.deepEqual(remotePayload.targetRoles, first.targetRoles);
-    outbox.enqueue({
+    new LocalOutboxStore(database, codec).enqueue({
       operationId: "profile-roundtrip-update", entityType: "user_profile", entityId: ownerId,
       action: "update", expectedVersion: 1, payload: remotePayload, localPayload,
     });
-    outbox.applyResult({
-      operationId: "profile-roundtrip-update", status: "applied", entityId: ownerId,
-      appliedVersion: 2, serverEntity: serverPayload({ fullName: "Server Echo" }),
-    }, changedAt);
     assert.equal(toUserProfile(entities.get("user_profile", ownerId)!).careerTargets![0]!.id, opaqueId);
     database.close();
     database = undefined;
+
     restarted = new DatabaseSync(path);
     initializeLocalSyncSchema(restarted);
     const restartedMerger = createProfileLocalPayloadMerger(restarted, ownerId);
     const restartedEntities = new LocalEntityStore(restarted, codec);
     assert.equal(toUserProfile(restartedEntities.get("user_profile", ownerId)!).careerTargets![0]!.id, opaqueId);
-    new RemotePageWriter(restarted, codec, restartedMerger).apply(
-      page(3, serverPayload({ currentCompany: "New Company" })), "pull",
-    );
-    assert.equal(toUserProfile(restartedEntities.get("user_profile", ownerId)!).careerTargets![0]!.id, opaqueId);
-    const conflictOutbox = new LocalOutboxStore(restarted, codec, restartedMerger);
-    const current = toUserProfile(restartedEntities.get("user_profile", ownerId)!);
-    conflictOutbox.enqueue({
-      operationId: "profile-roundtrip-conflict", entityType: "user_profile", entityId: ownerId,
-      action: "update", expectedVersion: 3, payload: toProfileServerPushPayload(current),
-      localPayload: toProfileLocalPayload(current),
+    markRefused(restarted, codec, "profile-roundtrip-update", {
+      status: "conflict", errorCode: "entity_version_conflict",
+      server: { version: 4, operation: "upsert", payload: serverPayload({ currentCompany: "Conflict Server" }) },
     });
-    conflictOutbox.applyResult({
-      operationId: "profile-roundtrip-conflict", status: "conflict", entityId: ownerId,
-      appliedVersion: 4, serverEntity: serverPayload({ currentCompany: "Conflict Server" }),
-      errorCode: "entity_version_conflict",
-    }, changedAt);
     new SyncRecoveryStore(restarted, codec, restartedMerger)
       .acceptServer("user_profile", ownerId);
-    assert.equal(toUserProfile(restartedEntities.get("user_profile", ownerId)!).careerTargets![0]!.id, opaqueId);
+    const accepted = toUserProfile(restartedEntities.get("user_profile", ownerId)!);
+    assert.equal(accepted.currentCompany, "Conflict Server");
+    assert.equal(accepted.careerTargets![0]!.id, opaqueId);
     restarted.close();
     restarted = undefined;
 
     fresh = new DatabaseSync(join(directory, "fresh.sqlite"));
     initializeLocalSyncSchema(fresh);
-    const freshMerger = createProfileLocalPayloadMerger(fresh, ownerId);
-    new RemotePageWriter(fresh, codec, freshMerger).apply(
-      page(1, serverPayload()), "bootstrap",
-    );
+    seedAccepted(fresh, codec);
     const freshProfile = toUserProfile(
       new LocalEntityStore(fresh, codec).get("user_profile", ownerId)!,
     );
@@ -104,51 +83,41 @@ test("Profile opaque target ID survives push ack, pull, restart, and fresh-devic
   }
 });
 
-test("Profile remote page validates canonical/legacy targets transactionally", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "coolto-profile-page-"));
-  const database = new DatabaseSync(join(directory, "local-sync.sqlite"));
+test("a server version whose targets contradict each other is not accepted, and nothing changes", () => {
+  const database = new DatabaseSync(":memory:");
   const codec = new SyncPayloadCodec(Buffer.alloc(32, 17));
   try {
     initializeLocalSyncSchema(database);
-    const merger = createProfileLocalPayloadMerger(database, ownerId);
-    const remote = new RemotePageWriter(database, codec, merger);
+    seedAccepted(database, codec);
     const entities = new LocalEntityStore(database, codec);
-    remote.apply(page(1, serverPayload()), "bootstrap");
-    const beforeEntity = entities.get("user_profile", ownerId);
-    const beforeState = database.prepare("SELECT mode, cursor FROM sync_state WHERE singleton = 1").get();
-    const transient = page(2, serverPayload({ currentCompany: "Transient" }));
-    const invalid = page(3, serverPayload({ targetRoles: ["工程师"] }));
-    assert.throws(() => remote.apply(
-      { ...transient, changes: [transient.changes[0]!, invalid.changes[0]!], nextCursor: "cursor-invalid" },
-      "pull",
-    ), /不一致/u);
-    assert.deepEqual(entities.get("user_profile", ownerId), beforeEntity);
-    assert.deepEqual(
-      database.prepare("SELECT mode, cursor FROM sync_state WHERE singleton = 1").get(),
-      beforeState,
-    );
-    remote.apply(page(2, serverPayload({ currentCompany: "New Company" })), "pull");
-    assert.equal(entities.get("user_profile", ownerId)?.entityVersion, 2);
-    assert.equal(entities.get("user_profile", ownerId)?.payload.currentCompany, "New Company");
-    const afterState = database.prepare("SELECT mode, cursor FROM sync_state WHERE singleton = 1").get() as {
-      mode: string; cursor: string;
-    };
-    assert.equal(afterState.mode, "pull");
-    assert.equal(afterState.cursor, "cursor-2");
+    const current = toUserProfile(entities.get("user_profile", ownerId)!);
+    new LocalOutboxStore(database, codec).enqueue({
+      operationId: "profile-contradiction", entityType: "user_profile", entityId: ownerId,
+      action: "update", expectedVersion: 1, payload: toProfileServerPushPayload(current),
+      localPayload: toProfileLocalPayload(current),
+    });
+    markRefused(database, codec, "profile-contradiction", {
+      status: "conflict", errorCode: "entity_version_conflict",
+      server: { version: 2, operation: "upsert", payload: serverPayload({ targetRoles: ["工程师"] }) },
+    });
+    const before = entities.get("user_profile", ownerId);
+    const recovery = new SyncRecoveryStore(database, codec, createProfileLocalPayloadMerger(database, ownerId));
+    assert.throws(() => recovery.acceptServer("user_profile", ownerId), /不一致/u);
+    assert.deepEqual(entities.get("user_profile", ownerId), before);
+    assert.equal(recovery.get("user_profile", ownerId)?.status, "conflict", "the user can still decide");
   } finally {
     database.close();
-    await rm(directory, { recursive: true, force: true });
   }
 });
 
-function page(entityVersion: number, payload: Record<string, unknown>) {
-  return {
-    changes: [{
-      entityType: "user_profile" as const, entityId: ownerId, entityVersion,
-      operation: "upsert" as const, changedAt, payload,
-    }],
-    nextCursor: `cursor-${entityVersion}`, hasMore: false, serverTime: changedAt,
-  };
+/** The profile as an older version had it after its server took it. */
+function seedAccepted(database: DatabaseSync, codec: SyncPayloadCodec): void {
+  const merged = createProfileLocalPayloadMerger(database, ownerId)("user_profile", undefined, serverPayload());
+  new LocalOutboxStore(database, codec).enqueue({
+    operationId: "profile-seed", entityType: "user_profile", entityId: ownerId,
+    action: "create", expectedVersion: null, payload: serverPayload(), localPayload: merged,
+  });
+  markAccepted(database, codec, "profile-seed", 1, merged);
 }
 
 function serverPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {

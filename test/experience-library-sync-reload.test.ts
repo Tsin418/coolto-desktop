@@ -15,8 +15,8 @@ const item = (id: string) => ({
 (globalThis as any).window = {
   addEventListener() {}, removeEventListener() {},
   coolto: {
-    auth: {
-      onSyncCompleted: (listener: () => void) => { syncListener = listener; return () => undefined; },
+    data: {
+      onChanged: (listener: () => void) => { syncListener = listener; return () => undefined; },
     },
     window: { onQuitBlocked: () => () => undefined },
     experiences: {

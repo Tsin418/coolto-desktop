@@ -1,10 +1,10 @@
-import { app, type BrowserWindow } from "electron";
+import type { BrowserWindow } from "electron";
 import type { BrowserAgentController } from "../../browser/agent-control-types.js";
 import type { BrowserPageOperator } from "../../browser/types.js";
 import type { BrowserAgentStatusBridge } from "./browser/browser-agent-status-bridge.js";
 import type { ResumePdfCompiler } from "../../resume/export/types.js";
-import { DesktopAuthService } from "./auth-service.js";
 import { clearUserServices } from "./clear-user-services.js";
+import type { LocalWorkspace } from "./local-workspace.js";
 import { quiesceUserAgentWork } from "./quiesce-user-agent-work.js";
 import { resetBrowserSessionScope } from "./browser/browser-session.js";
 import { createUserServices } from "./create-user-services.js";
@@ -20,7 +20,7 @@ export class UserServicesResolver {
   private generation = 0;
 
   public constructor(
-    private readonly auth: DesktopAuthService,
+    private readonly workspace: LocalWorkspace,
     private readonly window: BrowserWindow,
     private readonly resumeCompiler: ResumePdfCompiler,
     private readonly browserAgentController: BrowserAgentController,
@@ -36,22 +36,18 @@ export class UserServicesResolver {
   }
 
   async #build(): Promise<UserServices> {
-    const user = this.auth.requireCurrentUser();
-    const apiBaseUrl = this.auth.apiBaseUrl;
+    const user = this.workspace.requireOwner();
+    const apiBaseUrl = this.workspace.apiBaseUrl;
     const scopeDigest = localScopeDigest(apiBaseUrl, user.id);
     if (this.services?.ownerId === user.id &&
         this.services.apiBaseUrl === apiBaseUrl &&
         this.services.scopeDigest === scopeDigest) {
-      if (!this.auth.privacy.isCloudBusinessAllowed) {
-        await this.#clearNow("account_changed");
-        throw new Error("请先完成当前版本的隐私同意或删除恢复");
-      }
       return this.services;
     }
     if (this.services) await this.#clearNow("account_changed");
     const expectedGeneration = this.generation;
     const built = await createUserServices({
-      auth: this.auth,
+      workspace: this.workspace,
       window: this.window,
       resumeCompiler: this.resumeCompiler,
       browserAgentController: this.browserAgentController,
@@ -60,11 +56,10 @@ export class UserServicesResolver {
       browserWindow: this.browserWindow,
     });
     const current = (() => {
-      try { return this.auth.requireCurrentUser(); } catch { return undefined; }
+      try { return this.workspace.requireOwner(); } catch { return undefined; }
     })();
     const stillCurrent = expectedGeneration === this.generation &&
-      current?.id === built.ownerId && this.auth.apiBaseUrl === built.apiBaseUrl &&
-      this.auth.privacy.isCloudBusinessAllowed;
+      current?.id === built.ownerId;
     if (!stillCurrent) {
       await clearUserServices({
         current: built,
@@ -73,7 +68,7 @@ export class UserServicesResolver {
         status: this.browserAgentStatus,
       });
       resetBrowserSessionScope();
-      throw new Error("账号或 API 来源在初始化期间发生变化");
+      throw new Error("本机工作区在打开期间被关闭，请重试");
     }
     this.services = built;
     return built;

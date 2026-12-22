@@ -57,7 +57,7 @@ export class AgentTaskRunner {
   }
 
   /**
-   * Host teardown (logout, account switch, window close) is about to cancel the
+   * Host teardown (window close, clearing or restoring data) is about to cancel the
    * runtime: a run it cuts short is parked as paused, never failed.
    */
   public interrupt(): void { this.#interrupted = true; }

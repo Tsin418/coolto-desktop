@@ -66,7 +66,6 @@ test("ExperienceSyncStore reuses the local entity for one idempotency key", asyn
   const store = new ExperienceSyncStore(
     local as unknown as LocalSyncStore,
     () => undefined,
-    async () => undefined,
   );
   const input = {
     category: "work" as const,
@@ -90,7 +89,6 @@ test("JdSyncStore reuses requirement ids for one idempotency key", async () => {
   const store = new JdSyncStore(
     local as unknown as LocalSyncStore,
     () => undefined,
-    async () => undefined,
   );
   const input = {
     title: "Backend Engineer",

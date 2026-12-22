@@ -9,7 +9,7 @@ import {
 import type { ExportEnvelopeV1 } from "../../../../privacy/export-types.js";
 import { readRestoreContent, type RestoreContent } from "../../../../privacy/restore-content.js";
 import type {
-  RestoreCount, RestoreFileView, RestorePreview, RestoreResult,
+  RestoreCount, RestoreFileView, RestoreKind, RestorePreview, RestoreResult,
 } from "../../../shared/types/data-restore.js";
 import { planBusinessRestore } from "./business-plan.js";
 import { planConversationRestore } from "./conversation-plan.js";
@@ -22,9 +22,26 @@ import { recordCounts, type RestoreInput, type RestorePart, type RestoreTargets 
  * was cut short is finished by running it again.
  */
 const PARTS: readonly RestorePart[] = [
-  planDeliveryFileRestore, planBusinessRestore, planMaterialRestore,
-  planAnswerRestore, planDraftRestore, planConversationRestore,
+  onItsOwn("delivery_file", planDeliveryFileRestore, (content) => content.deliveryFiles),
+  planBusinessRestore,
+  onItsOwn("material", planMaterialRestore, (content) => content.materials),
+  onItsOwn("answer", planAnswerRestore, (content) => content.answers),
+  planDraftRestore, planConversationRestore,
 ];
+
+/** These are kept in one list each. A damaged list here costs its own records, not the others. */
+function onItsOwn(
+  kind: RestoreKind, part: RestorePart, records: (content: RestoreContent) => readonly unknown[],
+): RestorePart {
+  return (input) => part(input).catch((error: unknown) => {
+    // A file that is locked now can be read in a moment, so that is for the user to try again.
+    if (/^E[A-Z]+$/u.test(String((error as NodeJS.ErrnoException | undefined)?.code))) throw error;
+    return {
+      counts: [{ kind, added: 0, existing: 0, invalid: records(input.content).length, noRoom: 0 }],
+      write: async () => undefined,
+    };
+  });
+}
 
 const PROBLEMS: Record<ExportFileProblem, string> = {
   not_an_export: "这不是 Coolto 的数据导出文件，请重新选择。",

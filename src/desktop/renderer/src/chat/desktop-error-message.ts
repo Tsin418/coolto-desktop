@@ -1,4 +1,4 @@
-/** Friendly message for errors shown in the chat stream / login form. */
+/** Friendly message for errors shown in the chat and the dialogs. */
 export function desktopErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const cleaned = message

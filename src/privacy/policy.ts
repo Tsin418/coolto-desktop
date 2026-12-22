@@ -1,20 +1,14 @@
-import { PRIVACY_POLICY_VERSION, type PrivacyPolicyView } from "./types.js";
+import { PRIVACY_POLICY_VERSION } from "./types.js";
 
 export const PRIVACY_POLICY_CONTENT = [
-  "1. Coolto 仅在用户主动发起任务时，将任务相关的经历、JD、简历内容发送给大语言模型处理。",
-  "2. 业务数据（经历、JD、简历、投递记录）仅加密存储在用户本机；开源 Desktop 不连接 Coolto 云；对话与临时分析仅保存在本机。",
-  "3. API Key 与登录凭证保存在系统凭据库；验证码与密码不会以明文保存在本机。",
-  "4. 用户有权查看数据使用说明、导出自己的内容，并在「设置 → 隐私与数据」中清除本地数据。",
-  "5. 不同意本协议将无法使用 Coolto；已同意后可在设置页随时查看。",
+  "1. 处理你交给它的任务时，Coolto 会把当前对话，以及任务需要的经历、JD、简历、材料或邮件文字，发送给你在设置里选择的模型服务。",
+  "2. 经历、JD、简历、投递、材料和对话只加密保存在这台电脑上。应用不连接 Coolto 云，也没有云端备份。",
+  "3. API Key 和邮箱授权加密保存，密钥由操作系统保护。内置浏览器的登录状态保存在这台电脑上。网站的密码和验证码由你自己输入，Coolto 不保存，也不会交给模型。",
+  "4. 除了模型服务，Coolto 只连接你打开或指定的网站、Greenhouse 和 Lever 的公开岗位、你连接的邮箱，以及你点击「检查更新」时的 GitHub。Coolto 不收集使用数据。",
+  "5. 你可以在「设置 → 隐私与数据」中导出、恢复或清除本机数据。",
 ] as const;
 
-/** Hash of JSON.stringify(PRIVACY_POLICY_CONTENT); bump with major policy edits. */
-export const PRIVACY_POLICY_CONTENT_HASH =
-  "5af1597678b149ff25c46f7cd2900552231db00c8501d59a645b6407f667ca1a";
-
-export const BUNDLED_PRIVACY_POLICY: PrivacyPolicyView = {
+export const BUNDLED_PRIVACY_POLICY = {
   policyVersion: PRIVACY_POLICY_VERSION,
-  contentHash: PRIVACY_POLICY_CONTENT_HASH,
-  effectiveAt: "2026-10-18T00:00:00Z",
-  changeClass: "major",
+  effectiveAt: "2026-12-23T00:00:00Z",
 };

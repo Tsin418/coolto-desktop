@@ -20,17 +20,14 @@ export class ProfileSyncStore implements ProfileReaderV2 {
     private readonly ownerId: string,
     private readonly local: LocalSyncStore,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async getUserProfile(_signal?: AbortSignal): Promise<UserProfileV2> {
-    await this.initialSync();
     this.ensureLocalEmptyProfile();
     return this.readProfile(this.currentEntity());
   }
 
   public async getProfileView(): Promise<ProfileContactView> {
-    await this.initialSync();
     this.ensureLocalEmptyProfile();
     const entity = this.currentEntity();
     const profile = this.readProfile(entity);
@@ -49,7 +46,6 @@ export class ProfileSyncStore implements ProfileReaderV2 {
     entityVersion: number;
     localVersion: number;
   }> {
-    await this.initialSync();
     this.ensureLocalEmptyProfile();
     const entity = this.currentEntity();
     const profile = this.readProfile(entity);
@@ -62,9 +58,8 @@ export class ProfileSyncStore implements ProfileReaderV2 {
   }
 
   /**
-   * OSS / offline local desktop never receives a sync bootstrap page, so the
-   * user_profile row may be missing. Seed an empty local projection once so
-   * chat and resume tools can read a profile without requiring cloud sync.
+   * A new workspace has no user_profile row. Seed an empty one once, so that chat and
+   * resume tools can read a profile before anything was saved.
    */
   public ensureLocalEmptyProfile(): void {
     const existing = this.stored();

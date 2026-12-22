@@ -1,7 +1,10 @@
 import type { ResumeFull } from "../../../resume/types.js";
 import type { ResumeDraftFileRepository } from "../resume-drafts/draft-file-repository.js";
 
-/** Maintains the explicit association between a local draft and cloud Resume. */
+/**
+ * Maintains the link between a draft and the resume saved from it. Both are in the local database;
+ * drafts written by every version call that link `cloudLink`, so the word stays.
+ */
 export class ResumeDraftCloudLinker {
   public constructor(private readonly drafts: ResumeDraftFileRepository) {}
 

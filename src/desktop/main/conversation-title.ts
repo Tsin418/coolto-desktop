@@ -1,6 +1,7 @@
 /** Earlier versions cut a derived title at this many UTF-16 units, also inside a word. */
 export const DERIVED_TITLE_LENGTH = 28;
 export const RENAMED_TITLE_LENGTH = 80;
+export const UNTITLED_CONVERSATION = "新对话";
 
 const visibleCharacters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 

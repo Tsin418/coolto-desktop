@@ -16,11 +16,11 @@ import { ConversationMatchReports } from "./conversation-artifact-reports.js";
 import { applyExperienceImportResult, applyMessages, applyResumeArtifact, applySavedJd } from
   "./conversation-record-changes.js";
 import {
-  UNTITLED_CONVERSATION, assertConversationId, conversationDetail, conversationSummary,
-  type StoredConversation,
+  assertConversationId, conversationDetail, conversationSummary, type StoredConversation,
 } from "./conversation-record.js";
 import { ConversationSearch } from "./conversation-search.js";
-import { RENAMED_TITLE_LENGTH, truncateTitle } from "./conversation-title.js";
+import { isUnusedConversation } from "./conversation-tidy.js";
+import { RENAMED_TITLE_LENGTH, UNTITLED_CONVERSATION, derivedTitle, singleLineTitle, truncateTitle } from "./conversation-title.js";
 import { assertNoAmbiguousLegacyDirectory, scopedDirectories } from "../../privacy/local-scope.js";
 
 export class ConversationStore {
@@ -123,17 +123,11 @@ export class ConversationStore {
     });
   }
 
-  public async addResumeArtifact(
-    conversationId: string,
-    artifact: ResumeDraftArtifactReference,
-  ): Promise<ConversationDetail> {
+  public async addResumeArtifact(conversationId: string, artifact: ResumeDraftArtifactReference): Promise<ConversationDetail> {
     return conversationDetail(await this.#edit(conversationId, (record) => applyResumeArtifact(record, artifact)));
   }
 
-  public async setActiveResumeArtifact(
-    conversationId: string,
-    artifactId: string | undefined,
-  ): Promise<ConversationDetail> {
+  public async setActiveResumeArtifact(conversationId: string, artifactId: string | undefined): Promise<ConversationDetail> {
     return this.#serial(conversationId, async () => {
       const record = await this.getRecord(conversationId);
       if (record.activeResumeArtifactId === artifactId) {
@@ -147,10 +141,7 @@ export class ConversationStore {
     });
   }
 
-  public async addExperienceImportResult(
-    conversationId: string,
-    result: ExperienceImportResultDetails,
-  ): Promise<ConversationDetail> {
+  public async addExperienceImportResult(conversationId: string, result: ExperienceImportResultDetails): Promise<ConversationDetail> {
     return conversationDetail(await this.#edit(conversationId, (record) => applyExperienceImportResult(record, result)));
   }
 
@@ -172,10 +163,18 @@ export class ConversationStore {
     });
   }
 
-  public async rename(
-    conversationId: string,
-    title: string,
-  ): Promise<ConversationSummary> {
+  /** A chat that has no name yet takes this one and keeps its place in the list. */
+  public nameUntitled(conversationId: string, text: string): Promise<void> {
+    return this.#change(conversationId, (record) => {
+      if (record.title === UNTITLED_CONVERSATION) record.title = derivedTitle(singleLineTitle(text)) || UNTITLED_CONVERSATION;
+    });
+  }
+
+  public async removeUnused(conversationId: string): Promise<void> {
+    if (isUnusedConversation(await this.getRecord(conversationId))) await this.delete(conversationId);
+  }
+
+  public async rename(conversationId: string, title: string): Promise<ConversationSummary> {
     return this.#serial(conversationId, async () => {
       const record = await this.getRecord(conversationId);
       record.title = truncateTitle(title.trim(), RENAMED_TITLE_LENGTH) || UNTITLED_CONVERSATION;

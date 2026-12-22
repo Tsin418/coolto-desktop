@@ -46,7 +46,7 @@ test("opening and resetting a local Resume keeps an exact persistent context", a
   const resumeReference = ref<ResumeChatReference>();
   const controller = useResumeConversationContext({
     session: {
-      authenticatedReady: ref(false),
+      workspaceReady: ref(false),
       conversations: ref([...records.values()]),
       current,
       running: ref(false),
@@ -96,7 +96,7 @@ test("a new chat is ready to type in", async () => {
   const steps: string[] = [];
   const controller = useResumeConversationContext({
     session: {
-      authenticatedReady: ref(false), createConversation: async () => { steps.push("create"); },
+      workspaceReady: ref(false), createConversation: async () => { steps.push("create"); },
     },
     workspace: {}, preview: { resetResumePreview: () => undefined },
     activeView: ref("tracker"), artifactOpen: ref(true), closeNarrowSidebar: () => undefined,

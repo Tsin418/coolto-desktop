@@ -42,7 +42,7 @@ async function seeded(active: number) {
     "local://desktop", `user-${Math.random().toString(16).slice(2)}`,
   );
   const proposals = new ExperienceProposalService(
-    store, new ExperienceMutationExecutor(store, () => undefined), async () => undefined,
+    store, new ExperienceMutationExecutor(store, () => undefined),
   );
   const create = async (title: string) => {
     const proposal = await proposals.prepareCreate({ category: "work", title, content: "body" });

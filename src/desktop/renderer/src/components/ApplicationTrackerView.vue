@@ -6,7 +6,6 @@ import type { TrackerNavigationContext } from "../tracker/tracker-navigation";
 import { useApplicationTrackerPage } from "../tracker/use-application-tracker-page";
 import { desktopApi } from "../lib/desktop-api";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
-import { APPLICATION_BOARD_COLUMNS } from "../tracker/application-board";
 import ApplicationCreateDialog from "./ApplicationCreateDialog.vue";
 import ApplicationCorrectionDialog from "./ApplicationCorrectionDialog.vue";
 import ApplicationDeleteDialog from "./ApplicationDeleteDialog.vue";
@@ -14,7 +13,6 @@ import ApplicationDetailShell from "./ApplicationDetailShell.vue";
 import ApplicationStatusDialog from "./ApplicationStatusDialog.vue";
 import ApplicationTransitionDialog from "./ApplicationTransitionDialog.vue";
 import ApplicationTrackerStage from "./ApplicationTrackerStage.vue";
-import ApplicationViewSwitcher from "./ApplicationViewSwitcher.vue";
 import { useTrackerLiveRefresh } from "../tracker/use-tracker-live-refresh";
 import { useTrackerLoop } from "../tracker/use-tracker-loop";
 import { useTrackerOverview } from "../tracker/use-tracker-overview";
@@ -22,6 +20,7 @@ import { useTrackerSyncRecovery } from "../tracker/use-tracker-sync-recovery";
 import { useTrackerDialogEscape } from "../tracker/use-tracker-dialog-escape";
 import TrackerFilterBar from "./TrackerFilterBar.vue";
 import TrackerSyncIssuesDialog from "./TrackerSyncIssuesDialog.vue";
+import TrackerViewToolbar from "./TrackerViewToolbar.vue";
 import ApplicationLoopDialog from "../agent-tasks/ApplicationLoopDialog.vue";
 import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
 
@@ -47,7 +46,7 @@ useTrackerLiveRefresh(() => Promise.all([page.tracker.refresh(), childrenChanged
 const {
   activeView, applicationsFor, asset, clearFilter, confirmDelete, confirmTransition,
   correctionProposal, createInitial, createOpen, createProposal, deleteTarget, dropApplication,
-  executeCorrection, executeCreate, filtered, linkedInterviews, notice, prepareCreate,
+  executeCorrection, executeCreate, filtered, linkedInterviews, notice, order, prepareCreate,
   prepareTransition, query, requestDelete, statusChange, tracker, transitionApplication,
   transitionTarget, updateSelected,
 } = page;
@@ -57,7 +56,6 @@ function openAsset(kind: "jd" | "resume", id: string): void {
   emit("openAsset", kind, id);
 }
 async function refresh(): Promise<void> {
-  await recovery.retryPending();
   await Promise.all([tracker.load(), overview.load(), recovery.load()]);
 }
 async function childrenChanged(): Promise<void> {
@@ -119,14 +117,7 @@ function prepareInterview(): void {
       <button type="button" @click="recovery.open.value = true">{{ $t('查看并处理') }}</button>
     </div>
 
-    <div class="tracker-view-toolbar">
-      <ApplicationViewSwitcher v-model="activeView" />
-      <div class="tracker-stage-legend" :aria-label="$t('阶段颜色说明')">
-        <span v-for="column in APPLICATION_BOARD_COLUMNS" :key="column.key" :class="`stage-${column.key}`">
-          <i aria-hidden="true" />{{ $t(column.title) }}
-        </span>
-      </div>
-    </div>
+    <TrackerViewToolbar v-model:view="activeView" v-model:order="order" />
 
     <ApplicationTrackerStage
       :active-view="activeView"

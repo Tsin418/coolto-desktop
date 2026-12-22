@@ -13,16 +13,16 @@ test("context compaction derives its budget from the selected model", () => {
 
   assert.equal(model.contextWindow, 1_000_000);
   assert.equal(model.maxTokens, 384_000);
-  assert.ok(budget.thresholdTokens > 500_000);
-  assert.ok(budget.thresholdTokens < model.contextWindow - model.maxTokens);
+  assert.ok(budget.requestTokens > 500_000);
+  assert.ok(budget.requestTokens < model.contextWindow - model.maxTokens);
   assert.ok(budget.keepRecentTokens > 400_000);
 });
 
-test("context compaction respects a smaller gateway input capacity", () => {
+test("context compaction respects a smaller input capacity", () => {
   const { model } = createDeepSeekDependencies();
-  const budget = contextCompactionBudget(model, 64_000);
+  const budget = contextCompactionBudget({ ...model, contextWindow: 128_000, maxTokens: 64_000 });
 
-  assert.equal(budget.thresholdTokens, 57_600);
+  assert.equal(budget.requestTokens, 57_600);
   assert.equal(budget.keepRecentTokens, 43_200);
 });
 

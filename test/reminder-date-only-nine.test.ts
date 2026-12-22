@@ -6,7 +6,7 @@ import {
 } from "../src/desktop/main/tracker/reminder-scheduler-core.js";
 import { reminderInstant, reminderNotificationText } from "../src/tracker/reminder-schedule.js";
 import type { Reminder } from "../src/tracker/child-types.js";
-import { noop, openStore, ready } from "./support/tracker-real-store.js";
+import { noop, openStore } from "./support/tracker-real-store.js";
 
 const { ApplicationSyncStore } = await import(
   "../src/desktop/main/application-library/application-sync-store.js"
@@ -27,10 +27,10 @@ async function inZones(run: () => Promise<void> | void): Promise<void> {
 
 async function setup() {
   const store = await openStore();
-  const application = await new ApplicationSyncStore(store, noop, ready).createApplication({
+  const application = await new ApplicationSyncStore(store, noop).createApplication({
     companyName: "Acme", roleName: "Backend", deliveryMethod: "manual",
   });
-  return { store, applicationId: application.id, reminders: new ReminderSyncStore(store, noop, ready) };
+  return { store, applicationId: application.id, reminders: new ReminderSyncStore(store, noop) };
 }
 
 // A day without a time used to be stored as UTC midnight: 08:00 in Shanghai, the evening before in New York.

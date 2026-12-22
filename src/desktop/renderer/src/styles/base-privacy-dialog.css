@@ -15,7 +15,7 @@
     var(--bg);
 }
 
-/* Privacy consent */
+/* What Coolto shows when the saved data does not open. */
 .privacy-card {
   width: min(460px, 100%);
   display: flex;
@@ -59,79 +59,6 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.privacy-policy-version {
-  margin-top: 5px !important;
-  font-size: 11px !important;
-  color: var(--text-soft) !important;
-}
-
-.privacy-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-}
-
-.privacy-summary section {
-  padding-left: 12px;
-  border-left: 2px solid var(--border);
-}
-
-.privacy-summary h2 {
-  margin: 0 0 4px;
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--text-soft);
-}
-
-.privacy-summary p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
-.privacy-full {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.privacy-full summary {
-  color: var(--text-soft);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.privacy-full-text {
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  outline: none;
-}
-
-.privacy-full-text p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
-.privacy-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.privacy-action-group {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 .privacy-link-button {
   display: inline-flex;
@@ -144,9 +71,4 @@
 
 .privacy-link-button:hover {
   color: var(--text);
-}
-
-.privacy-agree {
-  min-width: 130px;
-  margin-left: auto;
 }

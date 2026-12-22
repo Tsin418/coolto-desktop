@@ -4,49 +4,22 @@ import { nextTick, ref } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { BUNDLED_PRIVACY_POLICY, PRIVACY_POLICY_CONTENT } from "../../../../privacy/policy.js";
-import { ipcErrorText } from "../app/ipc-error-text";
+import ClearBrowserData from "./ClearBrowserData.vue";
 import ClearLocalData from "./ClearLocalData.vue";
 import DataExportDialog from "./DataExportDialog.vue";
 import DataRestoreDialog from "./DataRestoreDialog.vue";
 
-const props = defineProps<{ api: DesktopApi }>();
+defineProps<{ api: DesktopApi }>();
 const policyOpen = ref(false);
-const policyLoading = ref(false);
-const policyAvailable = ref(false);
-const policyServerAvailable = ref(false);
-const serverPolicyVersion = ref<string>();
-const serverEffectiveAt = ref<string>();
 const policyDialog = ref<HTMLElement>();
 const policyTrigger = ref<HTMLButtonElement>();
 const exportOpen = ref(false);
 const restoreOpen = ref(false);
-const policyError = ref<string>();
+
 async function openPolicy(): Promise<void> {
-  policyLoading.value = true;
-  policyError.value = undefined;
-  policyAvailable.value = false;
-  policyServerAvailable.value = false;
-  serverPolicyVersion.value = undefined;
-  serverEffectiveAt.value = undefined;
-  try {
-    const state = await props.api.privacy.getState();
-    const policy = state.available ? state.policy : null;
-    serverPolicyVersion.value = policy?.policyVersion;
-    serverEffectiveAt.value = policy?.effectiveAt;
-    policyAvailable.value = Boolean(state.available && policy &&
-      policy.contentHash === BUNDLED_PRIVACY_POLICY.contentHash &&
-      policy.policyVersion === BUNDLED_PRIVACY_POLICY.policyVersion);
-    policyServerAvailable.value = Boolean(policy);
-    policyOpen.value = true;
-    await nextTick();
-    policyDialog.value
-      ?.querySelector<HTMLElement>("[data-privacy-policy-initial-focus]")
-      ?.focus();
-  } catch (error: unknown) {
-    policyError.value = ipcErrorText(error, "无法读取隐私政策");
-  } finally {
-    policyLoading.value = false;
-  }
+  policyOpen.value = true;
+  await nextTick();
+  policyDialog.value?.querySelector<HTMLElement>("[data-privacy-policy-initial-focus]")?.focus();
 }
 
 function closePolicy(): void {
@@ -94,9 +67,9 @@ function policyKeydown(event: KeyboardEvent): void {
       {{ $t('发送给模型前，会使用当前对话、你明确引用或上传的材料，以及完成该任务所需的岗位、经历或简历摘录；不会上传本机绝对路径或登录凭据。') }}
     </p>
     <div class="privacy-data-actions privacy-data-section-actions">
-      <button ref="policyTrigger" class="secondary-button" type="button" :disabled="policyLoading" @click="openPolicy">
+      <button ref="policyTrigger" class="secondary-button" type="button" @click="openPolicy">
         <FileText :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ policyLoading ? $t('正在读取隐私政策…') : $t('查看当前隐私政策') }}</span>
+        <span>{{ $t('查看当前隐私政策') }}</span>
       </button>
       <button
         data-export-trigger
@@ -112,14 +85,9 @@ function policyKeydown(event: KeyboardEvent): void {
         <span>{{ $t('从导出文件恢复') }}</span>
       </button>
     </div>
-    <DataExportDialog
-      v-if="exportOpen"
-      :api="api"
-      :local-only="true"
-      @close="exportOpen = false"
-    />
+    <DataExportDialog v-if="exportOpen" :api="api" @close="exportOpen = false" />
     <DataRestoreDialog v-if="restoreOpen" :api="api" @close="restoreOpen = false" />
-    <p v-if="policyError" class="form-error" role="alert">{{ policyError }}</p>
+    <ClearBrowserData :clear="api.data.clearBrowser" />
     <ClearLocalData :clear="api.data.clearLocal" />
     <div v-if="policyOpen" class="dialog-backdrop privacy-data-backdrop" @mousedown.self="closePolicy">
       <section
@@ -134,9 +102,7 @@ function policyKeydown(event: KeyboardEvent): void {
         <header class="privacy-data-dialog-header">
           <div>
             <h2 id="privacy-policy-title">{{ $t('当前隐私政策') }}</h2>
-            <p id="privacy-policy-description">
-              {{ policyServerAvailable ? $t('随 App 提供的政策信息') : $t('隐私政策当前不可用') }}
-            </p>
+            <p id="privacy-policy-description">{{ $t('随 App 提供的政策信息') }}</p>
           </div>
           <button
             class="icon-button"
@@ -152,23 +118,14 @@ function policyKeydown(event: KeyboardEvent): void {
         <dl class="privacy-policy-metadata">
           <div>
             <dt>{{ $t('政策版本') }}</dt>
-            <dd>{{ serverPolicyVersion || $t('未知') }}</dd>
+            <dd>{{ BUNDLED_PRIVACY_POLICY.policyVersion }}</dd>
           </div>
           <div>
             <dt>{{ $t('生效时间') }}</dt>
-            <dd>{{ serverEffectiveAt ? new Date(serverEffectiveAt).toLocaleDateString($locale(), { timeZone: 'UTC' }) : $t('时间未知') }}</dd>
+            <dd>{{ new Date(BUNDLED_PRIVACY_POLICY.effectiveAt).toLocaleDateString($locale(), { timeZone: 'UTC' }) }}</dd>
           </div>
         </dl>
-        <p v-if="!policyServerAvailable" class="privacy-data-warning" role="alert">
-          {{ $t('当前无法读取隐私政策，未展示未核验正文。') }}
-        </p>
-        <p v-else-if="policyAvailable" class="privacy-data-status" role="status">
-          {{ $t('正文与政策记录一致。') }}
-        </p>
-        <p v-else class="privacy-data-warning" role="alert">
-          {{ $t('政策记录与本地正文不一致，当前不会展示未核验正文。') }}
-        </p>
-        <p v-if="policyAvailable" class="privacy-policy-content">
+        <p class="privacy-policy-content">
           <span v-for="line in PRIVACY_POLICY_CONTENT" :key="line">{{ $t(line) }}</span>
         </p>
         <div class="privacy-data-actions">

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { statusHistoryConsistent } from "../src/tracker/status-history.js";
 import type { ApplicationRecord, ApplicationTransitionInput } from "../src/tracker/types.js";
-import { noop, openStore, putAsset, ready } from "./support/tracker-real-store.js";
+import { noop, openStore, putAsset } from "./support/tracker-real-store.js";
 
 const { ApplicationSyncStore } = await import(
   "../src/desktop/main/application-library/application-sync-store.js"
@@ -20,9 +20,9 @@ async function setup() {
   const store = await openStore();
   putAsset(store, "job_description", "jd-1", { title: "Backend" });
   putAsset(store, "resume", "res-1", { title: "Resume", contentHash: "a".repeat(64) });
-  const applications = new ApplicationSyncStore(store, noop, ready);
+  const applications = new ApplicationSyncStore(store, noop);
   const proposals = new ApplicationProposalService(store, applications);
-  const events = new StatusEventReader(store, ready);
+  const events = new StatusEventReader(store);
   const { id } = await proposals.execute((await proposals.prepareCreate({
     jdId: "jd-1", resumeId: "res-1", companyName: "Acme", roleName: "Backend", deliveryMethod: "manual",
   })).id);

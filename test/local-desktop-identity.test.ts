@@ -29,8 +29,7 @@ test("local desktop identity persists user and device ids", async () => {
     };
     assert.equal(stored.userId, first.userId);
     const user = createLocalDesktopUser(first.userId, first.deviceId);
-    assert.equal(user.email, LOCAL_DESKTOP_EMAIL);
-    assert.equal(user.status, "active");
+    assert.deepEqual(user, { id: first.userId, email: LOCAL_DESKTOP_EMAIL, deviceId: first.deviceId });
   } finally {
     await rm(root, { recursive: true, force: true });
   }

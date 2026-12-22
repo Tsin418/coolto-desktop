@@ -29,14 +29,12 @@ export class ProfileProposalService {
 
   public constructor(
     private readonly profiles: ProfileSyncStore,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async prepareUpdate(
     changes: ProfileChangeSet,
     kind: "manual" | "import" = "manual",
   ): Promise<ProfileWriteProposal> {
-    await this.initialSync();
     const entity = this.#editable();
     const current = toUserProfile(entity);
     const next = mergeProfile(current, changes);
@@ -48,7 +46,6 @@ export class ProfileProposalService {
     changes: ProfileChangeSet,
     expected: readonly ProfileImportField[],
   ): Promise<ProfileWriteProposal> {
-    await this.initialSync();
     const entity = this.#editable();
     const current = toUserProfile(entity);
     for (const field of expected) {
@@ -62,7 +59,6 @@ export class ProfileProposalService {
   }
 
   public async prepareAcceptServer(): Promise<ProfileWriteProposal> {
-    await this.initialSync();
     const entity = this.profiles.currentEntity();
     if (entity.syncStatus !== "conflict" && entity.syncStatus !== "failed") {
       throw new Error("保存问题不存在或已经处理");
@@ -78,7 +74,6 @@ export class ProfileProposalService {
   }
 
   public async prepareReapply(changes: ProfileChangeSet): Promise<ProfileWriteProposal> {
-    await this.initialSync();
     const entity = this.profiles.currentEntity();
     const issue = this.profiles.getSyncIssue();
     if (!issue || issue.serverOperation !== "upsert" || !issue.serverPayload) {

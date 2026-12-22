@@ -91,3 +91,41 @@ test("accepting a restored card leaves the saved job in the chat, as it does wit
     [["assistant-2", "saved"]]);
   mounted.unmount();
 });
+
+// The Agent still waits for the answer: with several jobs in line, the card that vanished here took
+// all of them with it until another chat was opened and this one again.
+test("a question asked while a card waits is answered, and the card is still there", async () => {
+  const { api } = installChatApi();
+  const answered = conversation("A", [message("user", 1, "这个岗位要出差吗？"), message("assistant", 2, "原文没有写。")]);
+  Object.assign(api.agent, { pendingApprovals: async () => [card("waiting-A")], prompt: async () => answered });
+  const mounted = await mountChatSession();
+  const chat = mounted.chat as CardSession;
+  await chat.selectConversation("A");
+  await chat.send("这个岗位要出差吗？");
+  assert.equal(chat.current.value?.messages.length, 2);
+  assert.equal(shownCard(chat), "waiting-A");
+  mounted.unmount();
+});
+
+// "You can press Stop if you do not want to wait", said next to a chat without a Stop button.
+test("an accepted card that waits for another chat can be stopped, and is there again", async () => {
+  const { api, emit } = installChatApi();
+  const wait = Promise.withResolvers<ConversationDetail>();
+  let stopped = 0;
+  Object.assign(api.agent, { pendingApprovals: async () => [card("waiting-A")],
+    resolveApproval: () => wait.promise, cancel: async () => { stopped += 1; wait.resolve(conversation("A")); } });
+  const mounted = await mountChatSession();
+  const chat = mounted.chat as CardSession & { running: { value: boolean }; toolRuns: { value: unknown[] };
+    resolveApproval(decision: unknown): Promise<void> };
+  await chat.selectConversation("A");
+  const accepted = chat.resolveApproval({ type: "accept" });
+  emit("A", { type: "run.waiting" });
+  assert.equal(chat.toolRuns.value.length, 1);
+  assert.equal(chat.running.value, true, "the Stop button shows while the chat runs");
+  await api.agent.cancel();
+  await accepted;
+  assert.equal(stopped, 1);
+  assert.deepEqual([chat.running.value, chat.toolRuns.value.length, shownCard(chat)], [false, 0, "waiting-A"]);
+  assert.equal(chat.runError.value, undefined);
+  mounted.unmount();
+});

@@ -1,8 +1,9 @@
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import type { StoredAuthSession } from "../../auth/session-store.js";
+import { safeStorage } from "electron";
+
 import { LOCAL_DESKTOP_ORIGIN } from "../../local-desktop.js";
 import { syncScopeKey } from "../../privacy/local-scope.js";
 import { createUuidV7 } from "../../sync/uuid-v7.js";
@@ -22,28 +23,35 @@ interface LocalDatabase {
 }
 
 /**
- * The identity store with two sources to recover the user id from: the login saved on every
- * launch, then the local databases. A database directory is named by a hash of its user id,
+ * The identity store with two sources to recover the user id from: the sign-in file of older
+ * versions, then the local databases. A database directory is named by a hash of its user id,
  * so an id found inside one is proven before it is used; an account of another origin is not
  * mistaken for the local workspace.
  */
-export function createLocalDesktopIdentityStore(
-  userData: string,
-  loadSession: () => Promise<StoredAuthSession | undefined>,
-): LocalDesktopIdentityStore {
+export function createLocalDesktopIdentityStore(userData: string): LocalDesktopIdentityStore {
   return new LocalDesktopIdentityStore(localDesktopIdentityPath(userData), {
-    recover: async () =>
-      await sessionIdentity(loadSession) ?? await databaseIdentity(userData),
+    recover: async () => await sessionIdentity(userData) ?? await databaseIdentity(userData),
     holdsUnclaimedData: async () => (await localDatabases(userData))
       .some((database) => database.hasRows && database.profileOwners.length === 0),
   });
 }
 
-async function sessionIdentity(
-  loadSession: () => Promise<StoredAuthSession | undefined>,
-): Promise<LocalDesktopIdentity | undefined> {
-  const user = (await loadSession().catch(() => undefined))?.currentUser;
-  return user?.id && user.deviceId ? { userId: user.id, deviceId: user.deviceId } : undefined;
+/**
+ * 0.1.27 kept no copy of the identity, but it wrote the local user into this file on every
+ * launch. Nothing writes the file any more; an update may still need it.
+ */
+async function sessionIdentity(userData: string): Promise<LocalDesktopIdentity | undefined> {
+  try {
+    const content = await readFile(join(userData, "auth", "session.coolto"));
+    const session = JSON.parse(safeStorage.decryptString(content)) as {
+      apiBaseUrl?: unknown; currentUser?: { id?: unknown; deviceId?: unknown };
+    } | null;
+    const { id, deviceId } = session?.currentUser ?? {};
+    return session?.apiBaseUrl === LOCAL_DESKTOP_ORIGIN && typeof id === "string" && id
+      && typeof deviceId === "string" && deviceId ? { userId: id, deviceId } : undefined;
+  } catch {
+    return undefined; // Missing, damaged, or encrypted with a key that is gone.
+  }
 }
 
 async function databaseIdentity(userData: string): Promise<LocalDesktopIdentity | undefined> {

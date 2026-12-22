@@ -34,10 +34,6 @@ export function createDemoBrowserApi(): DesktopApi["browser"] {
       state = idleBrowserState();
       emit();
     },
-    navigate: async ({ url }) => {
-      state = { ...state, currentUrl: url, isLoading: true };
-      emit();
-    },
     goBack: async () => undefined,
     goForward: async () => undefined,
     reload: async () => undefined,

@@ -33,7 +33,7 @@ test("there the preview opens when asked for, not after an answer or on entering
     const artifactOpen = ref(false);
     const context = useResumeConversationContext({
       session: {
-        authenticatedReady: ref(false), conversations: ref([]), reloadConversation: async () => undefined,
+        workspaceReady: ref(false), conversations: ref([]), reloadConversation: async () => undefined,
         current: ref({ id: "c", activeResumeArtifactId: "draft-1" }), running: ref(false), runError: ref(),
       },
       workspace: { activeDraft: ref(draft), openDraft: async () => draft, refreshActive: async () => undefined },

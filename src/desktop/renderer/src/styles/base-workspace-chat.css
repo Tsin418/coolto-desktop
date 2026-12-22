@@ -30,6 +30,9 @@
   gap: 4px;
 }
 
+/* The title gives way first: at 200% the buttons ran under those of the window. */
+.chat-header-left { min-width: 40px; flex-shrink: 1000; }
+
 .chat-title {
   min-width: 0;
   max-width: min(48vw, 520px);
@@ -184,6 +187,8 @@
 .suggestion-card:active:not(:disabled) {
   transform: scale(var(--press-scale));
 }
+
+.suggestion-card > svg { flex: none; }
 
 .suggestion-arrow {
   margin-left: auto;

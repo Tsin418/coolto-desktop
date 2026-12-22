@@ -8,18 +8,17 @@ import {
   applicationStageIndex,
 } from "../tracker/application-board";
 import { STATUS_LABELS } from "../tracker/application-labels";
-import { localeCode, translate, translateFormat } from "../i18n/locale";
+import { translate, translateFormat } from "../i18n/locale";
+import { shortDate } from "../lib/short-date";
 
 const props = defineProps<{ applications: ApplicationRecord[]; events: ApplicationStatusEvent[]; interviews: InterviewRound[] }>();
 defineEmits<{ open: [application: ApplicationRecord] }>();
 
-const entries = computed(() => [...props.applications]
-  .sort((left, right) => (right.appliedAt ?? right.createdAt).localeCompare(left.appliedAt ?? left.createdAt))
-  .map((application) => ({
-    application,
-    stage: applicationStage(application.status),
-    stageIndex: applicationStageIndex(application.status),
-  })));
+const entries = computed(() => props.applications.map((application) => ({
+  application,
+  stage: applicationStage(application.status),
+  stageIndex: applicationStageIndex(application.status),
+})));
 
 function activity(applicationId: string): string {
   const transitions = props.events.filter((item) => item.applicationId === applicationId).length;
@@ -31,9 +30,7 @@ function activity(applicationId: string): string {
 }
 
 function dateLabel(value: string | null): string {
-  return value
-    ? new Intl.DateTimeFormat(localeCode(), { month: "numeric", day: "numeric" }).format(new Date(value))
-    : translate("待确认");
+  return value ? shortDate(value) : translate("待确认");
 }
 </script>
 

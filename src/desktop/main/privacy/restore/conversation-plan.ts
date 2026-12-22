@@ -25,7 +25,7 @@ const CARRIED: Record<Exclude<keyof StoredConversation, RebuiltField>, (value: u
 /** Conversations with what the Agent remembers of them, their cards and match reports. */
 export const planConversationRestore: RestorePart = async (input) => {
   const records = new ConversationRecords(input.targets.apiBaseUrl, input.targets.ownerId);
-  const present = await records.ids();
+  const present = await records.keptIds();
   const selection = new RestoreSelection<StoredConversation>("conversation");
   for (const value of input.content.conversations) {
     selection.add(

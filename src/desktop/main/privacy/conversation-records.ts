@@ -1,13 +1,14 @@
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { app } from "electron";
+import { app, safeStorage } from "electron";
 
 import { assertNoAmbiguousLegacyDirectory, scopedDirectories } from "../../../privacy/local-scope.js";
 import {
   readConversationFile, readListedConversationFile, serializeConversationChange, writeConversationFile,
 } from "../conversation-file.js";
-import { assertConversationId, type StoredConversation } from "../conversation-record.js";
+import { assertConversationId, decryptConversation, type StoredConversation } from "../conversation-record.js";
+import { idsWithContent, isLostFile } from "../lost-file.js";
 
 const EXTENSION = ".coolto";
 
@@ -36,14 +37,23 @@ export class ConversationRecords {
     return { records, unreadable: ids.length - records.length };
   }
 
+  /** Every id with a file, except the ones whose content is lost: a backup may fill those. */
+  public async keptIds(): Promise<Set<string>> {
+    return idsWithContent(await this.ids(), (id) => this.#isLost(this.#path(id)));
+  }
+
   /** Never replaces a conversation that is already here. */
   public add(record: StoredConversation): Promise<void> {
     assertConversationId(record.id);
     const path = this.#path(record.id);
     return serializeConversationChange(path, async () => {
-      if (await readConversationFile(path, this.apiBaseUrl, this.ownerId)) return;
+      if (!await this.#isLost(path) && await readConversationFile(path, this.apiBaseUrl, this.ownerId)) return;
       await writeConversationFile(path, record, this.apiBaseUrl, this.ownerId);
     });
+  }
+
+  async #isLost(path: string): Promise<boolean> {
+    return safeStorage.isEncryptionAvailable() && isLostFile(path, decryptConversation);
   }
 
   #path(id: string): string {

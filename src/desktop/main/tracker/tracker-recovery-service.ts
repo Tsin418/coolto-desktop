@@ -4,7 +4,6 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { TrackerRecoveryProposal, TrackerSyncIssueSummary } from "../../../tracker/child-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
-import { readableEntities } from "../sync/readable-records.js";
 import type { EnqueueMutation, SyncIssue } from "../sync/local-sync-types.js";
 
 const TRACKER_TYPES = ["application", "interview_round", "application_note", "reminder"] as const;
@@ -18,15 +17,14 @@ export class TrackerRecoveryService {
   public constructor(
     private readonly store: LocalSyncStore,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
-    private readonly syncNow: () => Promise<void>,
   ) {}
 
   public async list(): Promise<TrackerSyncIssueSummary[]> {
-    await this.initialSync();
-    return TRACKER_TYPES.flatMap((type) => readableEntities(this.store, type).flatMap((entity) => {
-      const issue = this.store.getSyncIssue(type, entity.entityId);
-      return issue ? [summary(issue)] : [];
+    return TRACKER_TYPES.flatMap((type) => this.store.listSyncIssueIds(type).flatMap((id) => {
+      try {
+        const issue = this.store.getSyncIssue(type, id);
+        return issue ? [summary(issue)] : [];
+      } catch { return []; } // UnreadableRecordsNotice counts the records that cannot be read.
     }));
   }
 
@@ -35,7 +33,6 @@ export class TrackerRecoveryService {
     entityId: string,
     action: TrackerRecoveryProposal["action"],
   ): Promise<TrackerRecoveryProposal> {
-    await this.initialSync();
     const issue = this.#issue(entityType, entityId);
     if (action === "reapply" && !canReapply(issue)) throw new Error("这项修改不能安全地重新提交");
     const proposal = Object.freeze({
@@ -65,11 +62,6 @@ export class TrackerRecoveryService {
     } finally {
       this.#executing.delete(id);
     }
-  }
-
-  public async retryPending(): Promise<void> {
-    this.store.retryPendingNow();
-    await this.syncNow();
   }
 
   #issue(type: SyncEntityType, id: string): SyncIssue {

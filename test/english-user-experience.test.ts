@@ -16,7 +16,7 @@ import { resumeRequestIntent } from "../src/jd/resume-request-intent.js";
 import { buildJdActionInstruction } from "../src/job-assets/job-action-instruction.js";
 import { createPreferenceApprovalDraft } from "../src/preference/approval-draft.js";
 import type { PreferenceWriteProposalV1 } from "../src/preference/types.js";
-import { noop, openStore, ready } from "./support/tracker-real-store.js";
+import { noop, openStore } from "./support/tracker-real-store.js";
 
 const { ProfileSyncStore } = await import("../src/desktop/main/profile/profile-sync-store.js");
 
@@ -94,7 +94,7 @@ test("a new profile starts in the language of the app", async () => {
   for (const language of ["en-US", "zh-CN"] as const) {
     setHostLanguage(language);
     try {
-      const store = new ProfileSyncStore(`user-${language}`, await openStore(), noop, ready);
+      const store = new ProfileSyncStore(`user-${language}`, await openStore(), noop);
       assert.equal((await store.getUserProfile()).preferredLanguage, language);
     } finally { setHostLanguage("zh-CN"); }
   }

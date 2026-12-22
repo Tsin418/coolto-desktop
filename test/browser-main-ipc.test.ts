@@ -27,7 +27,6 @@ test("main browser IPC validates sender and runtime payloads", async () => {
   const calls: unknown[] = [];
   const manager = {
     open: (input: unknown) => { calls.push(["open", input]); return "opened"; },
-    navigate: (url: string) => calls.push(["navigate", url]),
   } as unknown as BrowserWindowManager;
   registerBrowserMainIpc(ipc as unknown as IpcMain, mainSender, manager);
   const C = BROWSER_IPC_CHANNELS;
@@ -37,19 +36,19 @@ test("main browser IPC validates sender and runtime payloads", async () => {
     /theme/u);
   await assert.rejects(() => ipc.invoke(C.open, mainSender, { extra: true }),
     /Unknown/u);
-  await assert.rejects(() => ipc.invoke(C.navigate, mainSender, {
+  await assert.rejects(() => ipc.invoke(C.open, mainSender, {
     url: "data:text/html,unsafe",
-  }), /navigation URL/u);
+  }), /open URL/u);
   assert.deepEqual(calls, []);
 
   assert.equal(await ipc.invoke(C.open, mainSender, {
     locale: "zh-CN", theme: "dark", url: "https://example.com/path",
   }), "opened");
-  await ipc.invoke(C.navigate, mainSender, { url: "http://127.0.0.1:8080/" });
+  await ipc.invoke(C.open, mainSender, { url: "http://127.0.0.1:8080/" });
   assert.deepEqual(calls, [
     ["open", {
       locale: "zh-CN", theme: "dark", url: "https://example.com/path",
     }],
-    ["navigate", "http://127.0.0.1:8080/"],
+    ["open", { url: "http://127.0.0.1:8080/" }],
   ]);
 });

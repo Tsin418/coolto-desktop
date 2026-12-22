@@ -53,5 +53,4 @@ export interface AgentContextFactoryDependencies {
   resumeDrafts: ResumeDraftService;
   events: AgentRuntimeEvents;
   traces: ResumeGenerationTraceStore;
-  syncNow: () => Promise<{ ok: boolean; message: string }>;
 }

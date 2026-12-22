@@ -30,9 +30,11 @@ export interface ReadableEntities {
 }
 
 const DAMAGED_RECORD =
-  "有已保存的记录损坏，这一页无法读取。请在“设置 → 隐私与数据”导出其余数据，清除本机数据后再从导出文件恢复。";
+  "有已保存的记录损坏，这一页无法读取。如果有以前的导出文件，请在“设置 → 隐私与数据”用“从导出文件恢复”找回。";
 
 export class LocalEntityStore {
+  readonly #live = new Map<SyncEntityType, { state: string; ids: ReadonlySet<string> }>();
+
   public constructor(
     private readonly database: DatabaseSync,
     private readonly codec: SyncPayloadCodec,
@@ -77,16 +79,25 @@ export class LocalEntityStore {
     return { entities, damaged };
   }
 
-  public hasPendingChanges(entityTypes: readonly SyncEntityType[]): boolean {
-    if (entityTypes.length === 0) return false;
-    const placeholders = entityTypes.map(() => "?").join(", ");
-    const row = this.database.prepare(`
-      SELECT EXISTS(
-        SELECT 1 FROM sync_entities
-        WHERE entity_type IN (${placeholders}) AND sync_status <> 'clean'
-      ) AS pending
-    `).get(...entityTypes) as { pending: number };
-    return row.pending === 1;
+  /** The records that can be read and are not deleted, kept until this or another connection writes. */
+  public liveIds(entityType: SyncEntityType): ReadonlySet<string> {
+    const { state } = this.database.prepare(
+      "SELECT total_changes() || '/' || data_version AS state FROM pragma_data_version",
+    ).get() as { state: string };
+    const kept = this.#live.get(entityType);
+    if (kept?.state === state) return kept.ids;
+    const ids = new Set(this.listReadable(entityType).entities
+      .filter(({ operation }) => operation !== "delete").map(({ entityId }) => entityId));
+    this.#live.set(entityType, { state, ids });
+    return ids;
+  }
+
+  /** The records with a save problem, without decrypting any. */
+  public issueIds(entityType: SyncEntityType): string[] {
+    return (this.database.prepare(`
+      SELECT entity_id FROM sync_entities
+      WHERE entity_type = ? AND sync_status IN ('conflict', 'failed') ORDER BY changed_at DESC, entity_id
+    `).all(entityType) as Array<{ entity_id: string }>).map((row) => row.entity_id);
   }
 
   #map(row: EntityRow): LocalEntity {

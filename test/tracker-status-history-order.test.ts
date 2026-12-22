@@ -112,10 +112,9 @@ function world() {
     },
   });
   seed("app-1");
-  const ready = async () => undefined;
-  const events = new StatusEventReader(storage, ready);
+  const events = new StatusEventReader(storage);
   return {
-    store: new ApplicationSyncStore(storage, () => undefined, ready),
+    store: new ApplicationSyncStore(storage, () => undefined),
     storage,
     seed,
     events,

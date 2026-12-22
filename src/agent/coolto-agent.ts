@@ -186,9 +186,9 @@ export class CooltoAgent {
     await recoverFromTurnGovernor(this.#agent, this.#turnGovernor,
       this.#turnGovernorRecovery, this.#promptSequence);
   }
-  public getMessages(): AgentMessage[] {
-    return structuredClone(this.#agent.state.messages);
-  }
+  public getMessages(): AgentMessage[] { return structuredClone(this.#agent.state.messages); }
+  /** The answer that is being written at this moment. */
+  public get replySoFar(): AgentMessage | undefined { return this.#agent.state.streamingMessage; }
   public replaceMessages(messages: AgentMessage[]): void {
     if (this.isRunning) {
       throw new Error("Agent 运行期间不能切换对话");

@@ -23,11 +23,9 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
     public readonly ownerId: string,
     private readonly local: LocalSyncStore,
     private readonly trigger: () => void,
-    private readonly initialSync: () => Promise<void>,
   ) {}
 
   public async listPreferences(filter: PreferenceListFilterV1 = {}): Promise<PreferenceV1[]> {
-    await this.initialSync();
     return this.listLocalEntries(filter)
       .filter((entity) => entity.syncStatus !== "conflict" && entity.syncStatus !== "failed")
       .map((entity) => toPreference(entity, this.ownerId))
@@ -36,7 +34,6 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
   }
 
   public async listAll(filter: PreferenceListFilterV1 = {}): Promise<PreferenceV1[]> {
-    await this.initialSync();
     return this.listLocal(filter);
   }
 
@@ -49,18 +46,9 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
   }
 
   public async getPreference(id: string): Promise<PreferenceV1 | null> {
-    await this.initialSync();
     const entity = this.local.getEntity("user_preference", id);
     if (!entity || entity.operation === "delete") return null;
     return toPreference(entity, this.ownerId);
-  }
-
-  public async getPreferenceView(
-    id: string,
-    usage?: PreferenceSuggestionStore,
-  ): Promise<PreferenceDesktopView | null> {
-    const preference = await this.getPreference(id);
-    return preference ? this.view(preference, usage) : null;
   }
 
   public currentEntity(id: string): LocalEntity {

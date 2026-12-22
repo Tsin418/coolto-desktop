@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 if (process.platform !== "darwin") throw new Error("Mac native packages are installed on macOS only");
 const root = resolve(import.meta.dirname, "..");
 const missing = [];
-for (const name of ["@napi-rs/canvas", "@napi-rs/keyring"]) {
+for (const name of ["@napi-rs/canvas"]) {
   const manifest = JSON.parse(readFileSync(join(root, "node_modules", name, "package.json"), "utf8"));
   for (const arch of ["x64", "arm64"]) {
     const nativeName = `${name}-darwin-${arch}`;

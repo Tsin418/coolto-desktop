@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, readdir, rm, stat } from "node:fs/promises";
+import { copyFile, link, mkdir, open, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { MaterialDamagedError } from "./material-damaged-error.js";
@@ -12,6 +12,14 @@ import { isMaterialDataProperty, isMaterialRecord, isSafeOpaqueId } from "./mate
 
 interface CommitMarker { schema: "material.repository.commit"; version: 1; generation: string; previousGeneration: string | null; }
 const COMMIT_KEYS = ["schema", "version", "generation", "previousGeneration"] as const;
+
+/** The materials one save reads and changes; the files of every other material stay as they are. */
+export interface MaterialChanges {
+  /** Undefined for a material that is not there or cannot be read. */
+  get(materialId: string): Promise<MaterialStoredRecord | undefined>;
+  set(record: MaterialStoredRecord): void;
+  delete(materialId: string): void;
+}
 
 /** COW generations are published only by a marker; a root lock serializes every reader, writer, and cleanup. */
 export class MaterialGenerationStore {
@@ -31,13 +39,23 @@ export class MaterialGenerationStore {
     return entry ? this.#readRecord(entry) : undefined;
   }); }
   public async records(): Promise<Map<string, MaterialStoredRecord>> { return this.#read(() => this.#records()); }
-  public async transaction<T>(operation: (records: Map<string, MaterialStoredRecord>) => T | Promise<T>): Promise<T> {
+  public async transaction<T>(operation: (changes: MaterialChanges) => T | Promise<T>): Promise<T> {
     return this.#withRootLock(async () => {
       await this.#load();
-      const damaged: MaterialCatalogEntry[] = [];
-      const records = await this.#records(damaged);
-      const result = await operation(records);
-      await this.#commit(records, damaged.filter((entry) => !records.has(entry.asset.identity.materialId)));
+      const changed = new Map<string, MaterialStoredRecord | null>();
+      const read = new Map<string, MaterialStoredRecord | undefined>();
+      const result = await operation({
+        get: async (id) => {
+          if (changed.has(id)) return changed.get(id) ?? undefined;
+          if (!read.has(id)) read.set(id, await this.#readable(id));
+          return read.get(id);
+        },
+        set: (record) => { changed.set(record.asset.identity.materialId, record); },
+        delete: (id) => { changed.set(id, null); },
+      });
+      const deleted = [...changed].some(([id, record]) => !record && this.#catalog.has(id));
+      await this.#commit(changed);
+      if (deleted) await this.#dropDeleted();
       return result;
     });
   }
@@ -75,38 +93,44 @@ export class MaterialGenerationStore {
     }
     await this.#cleanupInactive();
     await this.#cleanupLegacy();
+    const started = !this.#interrupted, fallback = marker.previousGeneration;
     this.#recoverProcessing();
+    if (!started || !fallback || fallback === this.#generation) return;
+    const files = await readdir(join(this.root, "generations", fallback, "raw")).catch(() => []);
+    if (files.some((name) => !this.#catalog.has(name.replace(/\.bin$/u, "")))) await this.#dropDeleted();
   }
-  /** With `damaged`, a record that cannot be read is put there instead of failing all of them. */
-  async #records(damaged?: MaterialCatalogEntry[]): Promise<Map<string, MaterialStoredRecord>> {
+  /** Saves the same state once more, so the fallback is without the deleted material too. What fails here is done at the next start. */
+  async #dropDeleted(): Promise<void> { await this.#commit(new Map()).catch(() => undefined); }
+  async #records(): Promise<Map<string, MaterialStoredRecord>> {
     const records = new Map<string, MaterialStoredRecord>();
-    for (const entry of this.#catalog.values()) try {
-      records.set(entry.asset.identity.materialId, await this.#readRecord(entry));
-    } catch (error: unknown) {
-      if (!damaged || !(error instanceof MaterialDamagedError)) throw error;
-      damaged.push(entry);
-    }
+    for (const entry of this.#catalog.values()) records.set(entry.asset.identity.materialId, await this.#readRecord(entry));
     return records;
   }
-  /** `damaged` records move on as the files they are: a save elsewhere neither fails nor drops them. */
-  async #commit(records: ReadonlyMap<string, MaterialStoredRecord>, damaged: readonly MaterialCatalogEntry[] = []): Promise<void> {
+  async #readable(id: string): Promise<MaterialStoredRecord | undefined> {
+    const entry = this.#catalog.get(id);
+    try { return entry && await this.#readRecord(entry); }
+    catch (error: unknown) { if (error instanceof MaterialDamagedError) return undefined; throw error; }
+  }
+  /**
+   * Null drops a material. One that is not named moves on as the files it is: a save writes no
+   * other material again, and a damaged one neither fails the save nor gets lost by it.
+   */
+  async #commit(changed: ReadonlyMap<string, MaterialStoredRecord | null>): Promise<void> {
     const generation = `gen-${randomUUID()}`;
     const staging = join(this.root, "staging", generation);
     const destination = join(this.root, "generations", generation);
     const catalog = new Map<string, MaterialCatalogEntry>();
     try {
-      for (const record of records.values()) {
-        const normalized = normalizeMaterialRecord(record);
-        await this.#writeRecord(staging, normalized);
-        catalog.set(normalized.asset.identity.materialId, toMaterialCatalogEntry(normalized));
-      }
-      for (const entry of damaged) {
-        const id = entry.asset.identity.materialId;
-        for (const file of [["records", `${id}.enc`], ["raw", `${id}.bin`]] as const) {
-          await mkdir(join(staging, file[0]), { recursive: true });
-          await copyFile(join(this.root, "generations", this.#generation!, ...file), join(staging, ...file));
+      for (const id of new Set([...this.#catalog.keys(), ...changed.keys()])) {
+        const record = changed.get(id);
+        if (record) {
+          const normalized = normalizeMaterialRecord(record);
+          await this.#writeRecord(staging, normalized);
+          catalog.set(id, toMaterialCatalogEntry(normalized));
+        } else if (record === undefined) {
+          await this.#keepRecord(staging, id);
+          catalog.set(id, this.#catalog.get(id)!);
         }
-        catalog.set(id, entry);
       }
       await writeMaterialEncrypted(join(staging, "catalog.enc"), [...catalog.values()], this.key, this.aad("catalog"));
       await mkdir(join(this.root, "generations"), { recursive: true });
@@ -116,7 +140,7 @@ export class MaterialGenerationStore {
       } satisfies CommitMarker, this.key, this.aad("commit"));
       this.#generation = generation;
       this.#catalog = catalog;
-      // Every record was rewritten from the recovered view, so the recovery is now on disk.
+      // The new catalog was written from the recovered view, so the recovery is now on disk.
       this.#interrupted?.clear();
       await this.#cleanupInactive();
     } catch (error) {
@@ -161,6 +185,19 @@ export class MaterialGenerationStore {
     const id = record.asset.identity.materialId;
     await writeMaterialEncrypted(join(root, "records", `${id}.enc`), body, this.key, this.aad(id));
     await writeMaterialEncrypted(join(root, "raw", `${id}.bin`), bytes, this.key, this.aad(`${id}:raw`));
+  }
+  /** A stored file is only ever replaced, never changed in place, so two generations can share it. */
+  async #keepRecord(staging: string, id: string): Promise<void> {
+    for (const file of [["records", `${id}.enc`], ["raw", `${id}.bin`]] as const) {
+      const source = join(this.root, "generations", this.#generation!, ...file), target = join(staging, ...file);
+      await mkdir(join(staging, file[0]), { recursive: true });
+      // Not every disk knows links (exFAT, some network drives).
+      await link(source, target).catch(async () => {
+        await copyFile(source, target);
+        const handle = await open(target, "r+");
+        try { await handle.sync(); } finally { await handle.close(); }
+      });
+    }
   }
   async #migrateLegacy(): Promise<void> {
     let value: unknown;
