@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
@@ -14,6 +15,8 @@ export async function readablePicture(picture: Buffer, nodeRequire: NodeJS.Requi
   if (pixels <= MAX_PIXELS) return picture;
   if (pixels > MAX_DECODED_PIXELS) throw new Error("图片像素太多，请缩小或截取需要的部分");
   const reduced = await reducedPicture(picture, nodeRequire);
+  // Until this turn has ended, the finished call still holds the decoded picture.
+  await setImmediate();
   collectGarbage();
   return reduced;
 }

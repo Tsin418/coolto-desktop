@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
@@ -54,6 +55,27 @@ test("the memory of the full-size picture is given back before the text is recog
   const kept = (process.memoryUsage().rss - before) / 1024 / 1024;
   // Decoded it takes 305 MB each time.
   assert.ok(kept < 150, `kept ${Math.round(kept)} MB`);
+});
+
+// The test above starts with one picture already read, so it cannot see a single one that stays.
+test("no decoded full-size picture is left when the smaller one is returned", async () => {
+  let collected = 0;
+  const registry = new FinalizationRegistry(() => { collected += 1; });
+  const canvas = nodeRequire("@napi-rs/canvas") as { loadImage(source: Buffer): Promise<object> };
+  const watched = ((name: string) => name !== "@napi-rs/canvas" ? nodeRequire(name) : {
+    ...canvas,
+    loadImage: async (source: Buffer) => {
+      const image = await canvas.loadImage(source);
+      registry.register(image, undefined);
+      return image;
+    },
+  }) as NodeJS.Require;
+  const large = picture(10_000, 8_000, "image/jpeg");
+  for (let round = 1; round <= 3; round += 1) {
+    await readablePicture(large, watched);
+    for (let turn = 0; turn < 10; turn += 1) await setImmediate();
+    assert.equal(collected, round);
+  }
 });
 
 test("a picture that would not fit in memory is refused by its header", async () => {
