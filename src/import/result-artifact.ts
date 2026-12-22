@@ -16,6 +16,8 @@ export interface ExperienceImportResultDetails {
   saved: ExperienceImportSavedItem[];
   failed: ExperienceImportFailure[];
   skippedDuplicateCount: number;
+  /** Name or contact data of the file went into the profile. */
+  profileSaved?: boolean;
   completedAt: string;
 }
 
@@ -25,6 +27,7 @@ export interface ExperienceImportResultArtifact {
   saved: ExperienceImportSavedItem[];
   failedCount: number;
   skippedDuplicateCount: number;
+  profileSaved?: boolean;
   createdAt: string;
   updatedAt: string;
   anchorMessageId?: string;
@@ -54,6 +57,7 @@ export function parseExperienceImportResult(
     saved: saved as ExperienceImportSavedItem[],
     failed: failed as ExperienceImportFailure[],
     skippedDuplicateCount: Math.max(0, Math.floor(record.skippedDuplicateCount)),
+    ...(record.profileSaved === true ? { profileSaved: true } : {}),
     completedAt: record.completedAt,
   };
 }
@@ -74,6 +78,7 @@ export function mergeExperienceImportResult(
       current?.skippedDuplicateCount ?? 0,
       result.skippedDuplicateCount,
     ),
+    ...(current?.profileSaved || result.profileSaved ? { profileSaved: true } : {}),
     createdAt: current?.createdAt ?? result.completedAt,
     updatedAt: result.completedAt,
     ...(current?.anchorMessageId

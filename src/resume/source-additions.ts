@@ -17,11 +17,23 @@ export function sourceStillSupportsDraft(
     const after = now.get(before.id);
     return after && isExtended(before, after) ? [before.id] : [];
   }));
-  if (!extended.size) return false;
+  // Only the way the text is divided into facts is newer.
+  if (!extended.size && saved.evidenceSplit === current.evidenceSplit) return false;
   // A fact that is gone again was withdrawn by the user.
   if (suppliedFacts.some(({ experienceId, text }) => extended.has(experienceId) &&
     !now.get(experienceId)!.content.includes(text.trim()))) return false;
   return comparable(saved, extended) === comparable(current, extended);
+}
+
+/** The text a draft used is unchanged, or only has the facts the user gave since then below it. */
+export function sourceTextStillSupports(
+  before: Readonly<ResumeSourceExperienceSnapshot>,
+  after: Readonly<ResumeSourceExperienceSnapshot>,
+  suppliedFacts: readonly { experienceId: string; text: string }[],
+): boolean {
+  if (before.content === after.content) return true;
+  return isExtended(before, after) && suppliedFacts.every(({ experienceId, text }) =>
+    experienceId !== before.id || after.content.includes(text.trim()));
 }
 
 /** The old text is still there, whole, followed by something on a line of its own. */
@@ -35,7 +47,9 @@ function isExtended(
 }
 
 function comparable(snapshot: ResumeSourceSnapshot, extended: ReadonlySet<string>): string {
-  const { capturedAt: _capturedAt, sourceFingerprint: _fingerprint, ...rest } = snapshot;
+  const {
+    capturedAt: _capturedAt, sourceFingerprint: _fingerprint, evidenceSplit: _split, ...rest
+  } = snapshot;
   return stableStringify({
     ...rest,
     experiences: rest.experiences.map((experience) => {

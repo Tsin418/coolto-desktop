@@ -30,6 +30,12 @@ export class AgentRunCancellation {
     for (const run of this.#open.keys()) run.abort(new AgentRunCancelledError());
   }
 
+  public cancel(conversationIds: readonly string[]): void {
+    for (const [run, id] of this.#open) {
+      if (conversationIds.includes(id)) run.abort(new AgentRunCancelledError());
+    }
+  }
+
   public waitForIdle(): Promise<void> {
     if (this.#open.size === 0) return Promise.resolve();
     return new Promise((resolve) => this.#idleWaiters.push(resolve));

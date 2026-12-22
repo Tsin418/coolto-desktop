@@ -90,3 +90,22 @@ test("the sidebar names a resume without a title of its own in English", async (
   for (const text of await mounted("通用简历")) assert.match(text, /General resume/u);
   for (const text of await mounted("星河 后端")) assert.match(text, /星河 后端/u);
 });
+
+test("the message box names a general resume saved by an earlier version in English", async () => {
+  registerSfc(["ComposerResumeContext"]);
+  const shown = async (label: string) => {
+    const { root, unmount } = mountSfc(await loadComponent("ComposerResumeContext"), {
+      reference: { artifactId: "a", targetType: "resume", targetId: "a", label, source: "local" }, context: true });
+    const text = (root as FakeNode).byTag("strong")[0]!.text;
+    unmount();
+    return text;
+  };
+  assert.equal(await shown("通用简历"), "General resume");
+  assert.equal(await shown("星河 后端"), "星河 后端");
+});
+
+test("the list of sent resumes says General resume once", async () => {
+  const { resumeOptionLabel } = await import("../src/desktop/renderer/src/job-assets/job-repository-labels.js");
+  const option = { id: "r", title: "通用简历" } as Parameters<typeof resumeOptionLabel>[0];
+  assert.equal(resumeOptionLabel(option), "General resume");
+});

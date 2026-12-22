@@ -6,7 +6,8 @@ import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/ma
 import type { MaterialOcrSegmentRecord } from "../../../material/material-repository.js";
 import { ocrTextFromTsv } from "../../../material/material-ocr-text.js";
 import type { MaterialMediaKind } from "../../../material/material-types.js";
-import { MAX_OCR_PAGE_PIXELS, scannedPdfPages } from "./material-ocr-pdf-pages.js";
+import { scannedPdfPages } from "./material-ocr-pdf-pages.js";
+import { readablePicture } from "./material-ocr-picture.js";
 
 const nodeRequire = createRequire(__filename);
 const MAX_TEXT_CHARS = 180_000;
@@ -58,6 +59,10 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
   const deadline = Date.parse(request.deadlineAt);
   if (!Number.isFinite(deadline) || deadline <= Date.now()) throw new Error("OCR 文档已超过 600 秒时限");
   assertWorkerMemory();
+  // A large picture is made smaller first: decoded, it does not fit beside the language data.
+  const picture = request.mediaKind === "scanned_pdf" ? undefined
+    : await readablePicture(Buffer.from(request.bytes), nodeRequire);
+  assertWorkerMemory();
   const tesseract = nodeRequire("tesseract.js") as TesseractModule;
   const workerPath = nodeRequire.resolve("tesseract.js/src/worker-script/node/index.js");
   const resources = await import("./material-ocr-resources.js").then((module) => module.inspectMaterialOcrResources(workerPath));
@@ -65,8 +70,7 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
     langPath: resources.directory, cacheMethod: "none", gzip: false, workerPath: resources.workerPath,
   });
   try {
-    const pages = request.mediaKind === "scanned_pdf"
-      ? scannedPdfPages(request.bytes, nodeRequire) : [pictureWithinLimit(Buffer.from(request.bytes))];
+    const pages = picture ? [picture] : scannedPdfPages(request.bytes, nodeRequire);
     const texts: string[] = [];
     const segments: MaterialOcrSegmentRecord[] = [];
     let totalChars = 0;
@@ -114,32 +118,6 @@ async function recognizePage(
   } finally {
     if (timer) clearTimeout(timer);
   }
-}
-
-function pictureWithinLimit(picture: Buffer): Buffer {
-  if (imagePixelsFromHeader(picture) > MAX_OCR_PAGE_PIXELS) throw new Error("OCR 像素超过上限");
-  return picture;
-}
-
-function imagePixelsFromHeader(bytes: Buffer): number {
-  if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
-    return bytes.readUInt32BE(16) * bytes.readUInt32BE(20);
-  }
-  if (bytes[0] === 0xFF && bytes[1] === 0xD8) return jpegPixelsFromHeader(bytes);
-  throw new Error("OCR 图片尺寸无法安全解析");
-}
-
-function jpegPixelsFromHeader(bytes: Buffer): number {
-  let offset = 2;
-  while (offset + 9 < bytes.length) {
-    if (bytes[offset] !== 0xFF) { offset += 1; continue; }
-    const marker = bytes[offset + 1]!;
-    const length = bytes.readUInt16BE(offset + 2);
-    if (marker >= 0xC0 && marker <= 0xC3) return bytes.readUInt16BE(offset + 5) * bytes.readUInt16BE(offset + 7);
-    if (length < 2) break;
-    offset += 2 + length;
-  }
-  throw new Error("OCR JPEG 尺寸无法安全解析");
 }
 
 function appendTsvSegments(target: MaterialOcrSegmentRecord[], value: unknown, fallbackPage: number, pageStart: number): void {

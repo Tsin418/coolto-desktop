@@ -78,6 +78,7 @@ import { DATA_RESTORE_IPC_CHANNELS, registerDataRestoreIpc } from "./privacy/dat
 import { registerQuitFlush, setPendingQuitFlush } from "./quit-flush.js";
 import { MATERIAL_IPC_CHANNELS } from "./material/material-ipc.js";
 import { registerAppMaterialIpc } from "./material/register-app-material-ipc.js";
+import { ORIGINAL_FILE_IPC_CHANNELS, registerOriginalFileIpc } from "./original-files/original-file-ipc.js";
 import {
   DESKTOP_SHELL_IPC_CHANNELS,
   registerDesktopShellIpc,
@@ -116,7 +117,7 @@ export function registerDesktopIpc(
     ...CALENDAR_IPC_CHANNELS,
     ...DELIVERY_RESUME_FILE_IPC_CHANNELS,
     ...ONBOARDING_IPC_CHANNELS,
-    ...MATERIAL_IPC_CHANNELS,
+    ...MATERIAL_IPC_CHANNELS, ...ORIGINAL_FILE_IPC_CHANNELS,
     ...DESKTOP_SHELL_IPC_CHANNELS,
     "data:clear-local", ...DATA_RESTORE_IPC_CHANNELS,
   ]) {
@@ -182,7 +183,7 @@ export function registerDesktopIpc(
   registerClearLocalDataIpc(ipcMain, privacyWiring.clearLocal);
   registerDataRestoreIpc(ipcMain, { auth, window, services, clearLocal: privacyWiring.clearLocal });
   registerShellIpc(ipcMain);
-  registerDesktopShellIpc(ipcMain, windowShell, servicesForCurrentUser);
+  registerDesktopShellIpc(ipcMain, windowShell);
   const resumeLibraryForCurrentUser = async () => {
     const user = auth.requireCurrentUser();
     const currentServices = await servicesForCurrentUser();
@@ -236,4 +237,5 @@ export function registerDesktopIpc(
   registerAgentTaskIpc(ipcMain, servicesForCurrentUser, () => browserWindow.open());
   registerOnboardingIpc(ipcMain, servicesForCurrentUser);
   registerAppMaterialIpc(ipcMain, window, servicesForCurrentUser);
+  registerOriginalFileIpc(ipcMain, window, servicesForCurrentUser);
 }

@@ -57,8 +57,9 @@ const summaryCopy = computed(() => props.state.phase === "reviewing" && props.st
       count: props.state.review.total,
     })
   : translate(props.state.summary));
-const tooltip = computed(() => [translate(presentation.value.label), summaryCopy.value]
-  .filter(Boolean).join("："));
+const tooltip = computed(() => summaryCopy.value
+  ? translateFormat("{label}：{value}", { label: translate(presentation.value.label), value: summaryCopy.value })
+  : translate(presentation.value.label));
 </script>
 
 <template>

@@ -79,6 +79,28 @@ test("准点扫描到的提醒不标记为错过，晚于宽限期才标记为�
   assert.deepEqual(titles, [false, true]);
 });
 
+test("a notification that outlives its window neither crashes on a click nor on its late show event", async () => {
+  const reminder = record("2026-07-29T15:59:45.000Z");
+  const listeners = new Map<string, () => void>();
+  const port = {
+    once(event: string, listener: () => void) { listeners.set(event, listener); return port; },
+    show: () => undefined,
+  } as unknown as ReminderNotificationPort;
+  const gone = (): never => { throw new Error("Object has been destroyed"); };
+  let opened = 0;
+  const core = new ReminderSchedulerCore(
+    { list: async () => [reminder], markDelivered: async () => reminder },
+    { ...ledger(new Set()), recordReminderDelivery: () => { throw new Error("database is not open"); } },
+    { isDestroyed: () => true, isMinimized: gone, restore: gone, show: gone, focus: gone },
+    () => port, () => NOW, () => { opened += 1; },
+  );
+  await core.scan();
+  core.dispose();
+  listeners.get("show")!();
+  listeners.get("click")!();
+  assert.equal(opened, 0);
+});
+
 function record(remindAt: string): Reminder {
   return {
     id: "reminder", applicationId: "application", interviewRoundId: null,

@@ -7,6 +7,8 @@ import { MaterialExportService } from "../../../material/material-export.js";
 import { MaterialImportService } from "../../../material/material-import-service.js";
 import { MaterialOcrService } from "../../../material/material-ocr-service.js";
 import { MaterialProposalService } from "../../../material/material-proposal-service.js";
+import { oneOcrAtATime } from "../../../material/ocr-turns.js";
+import { PictureTextReader } from "../../../material/picture-text.js";
 import { MaterialViewService } from "../../../material/material-view.js";
 import { createMaterialHostPort, type MaterialHostPort } from "../../../material/material-host-contract.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
@@ -35,11 +37,11 @@ export async function openMaterialUserHost(input: {
   const registry = new SelectedFileRegistry();
   const files = new RegistryMaterialFileBoundary(registry);
   const importer = new MaterialImportService(files, repository);
-  const worker = new ElectronMaterialOcrWorker(resolveMaterialOcrWorkerEntryPath({
+  const worker = oneOcrAtATime(new ElectronMaterialOcrWorker(resolveMaterialOcrWorkerEntryPath({
     isPackaged: app.isPackaged,
     appPath: app.getAppPath(),
     cwd: process.cwd(),
-  }));
+  })));
   const ocr = new MaterialOcrService(repository, worker);
   // Imports whose OCR had not finished when the app closed would otherwise wait forever.
   void ocr.resumePending().catch(() => undefined);
@@ -70,6 +72,7 @@ export async function openMaterialUserHost(input: {
       files,
       importer,
       ocr,
+      pictures: new PictureTextReader(worker),
       proposals,
       views: new DesktopMaterialViewService(repository),
       deleteImpact: new DesktopMaterialDeleteImpactService(repository),

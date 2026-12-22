@@ -56,7 +56,7 @@ DeepSeek（本地开发/评测），否则走 Coolto credit 网关（生产）�
 
 CLI 完整链路跑通（直连 LLM）：
 
-1. **PDF 导入**：`chen-jiansheng.pdf`（214KB）→ pdfjs-dist 解析 → 7 条经历候选
+1. **PDF 导入**：`sample-resume.pdf`（214KB）→ pdfjs-dist 解析 → 7 条经历候选
    （教育 2 / 实习 2 / 项目 3）→ `--auto-approve` 自动接受 → 写入经历库 ✓
 2. **JD 保存**：腾讯天美 AI 应用开发实习生 JD → `prepare_jd_import` → 自动审批 ✓
 3. **Agent 编排生成**：snapshot → prepare_resume_draft → 并行 write_bullet → inspect

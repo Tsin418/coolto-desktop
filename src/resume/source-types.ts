@@ -68,6 +68,8 @@ export interface ResumeSourceExperienceSnapshot {
 export interface ResumeSourceSnapshot {
   schemaVersion: typeof RESUME_SOURCE_SNAPSHOT_SCHEMA_VERSION;
   generationStrategy?: "tailored" | "general";
+  /** How the experiences are divided into facts; absent on drafts from before whole sentences. */
+  evidenceSplit?: "sentences-v2";
   capturedAt: string;
   sourceFingerprint: string;
   profile: Readonly<ResumeSourceProfileSnapshot>;

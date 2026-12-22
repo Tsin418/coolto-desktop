@@ -5,6 +5,7 @@ import {
   EXPERIENCE_KIND_LABELS,
   experienceKind,
   type ExperienceKind,
+  experienceFieldLabel,
 } from "../../../../experience/experience-kind";
 import {
   cloneExperienceDraft,
@@ -150,7 +151,7 @@ defineExpose({ submit });
       <div v-if="kind !== 'skills'" class="experience-form-grid experience-form-grid-three">
         <label v-for="field in ['organization', 'role', 'location'] as const"
           :key="field" class="experience-form-field">
-          <span>{{ field === "organization" ? $t('组织') : field === "role" ? $t('角色') : $t('地点') }}</span>
+          <span>{{ $t(field === "location" ? '地点' : experienceFieldLabel(kind, field)) }}</span>
           <input
             :data-field="field"
             :value="form[field]"

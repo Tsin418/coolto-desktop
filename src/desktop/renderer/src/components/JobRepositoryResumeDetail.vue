@@ -14,6 +14,7 @@ import {
 } from "../job-assets/job-repository-labels";
 import { belowStandardReasons, belowStandardSummary } from
   "../resume-workspace/resume-quality-mark";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import JobRepositoryApplicationList from "./JobRepositoryApplicationList.vue";
 import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
@@ -65,7 +66,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
       </button>
       <div class="repository-detail-title">
         <div>
-          <h2>{{ resume.entry.displayTitle }}</h2>
+          <h2>{{ resumeHostLabel(resume.entry.displayTitle) }}</h2>
           <p>
             {{ resumeTargetLabel(resume) }}<template v-if="archived"> · {{ $t('已归档') }}</template>
           </p>

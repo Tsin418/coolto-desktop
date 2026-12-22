@@ -28,6 +28,8 @@ test("partial retries merge into one stable import artifact", () => {
     skippedDuplicateCount: 1,
   }));
   assert.ok(first);
+  assert.equal(mergeExperienceImportResult(
+    mergeExperienceImportResult(undefined, { ...first, profileSaved: true }), first).profileSaved, true, "a retry keeps it");
   const partial = mergeExperienceImportResult(undefined, first);
   assert.equal(partial.saved.length, 1);
   assert.equal(partial.failedCount, 1);

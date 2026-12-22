@@ -43,6 +43,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
     },
     conversations: {
       list: unavailable,
+      search: unavailable,
       create: unavailable,
       createForResume: unavailable,
       get: unavailable,
@@ -162,11 +163,13 @@ export function createUnavailableDesktopApi(): DesktopApi {
       prepareReapply: unavailable, executeProposal: unavailable,
       suggestions: { list: unavailable, reject: unavailable, clearSuppressed: unavailable },
     },
+    originalFiles: { saveCopy: unavailable, openCopy: unavailable, showCopy: unavailable },
     material: {
       select: unavailable, selectFile: unavailable,
       list: unavailable,
       get: unavailable,
       import: unavailable,
+      readPicture: unavailable,
       processOcr: unavailable,
       confirmOcr: unavailable,
       prepareRelation: unavailable,
@@ -205,9 +208,6 @@ export function createUnavailableDesktopApi(): DesktopApi {
       desktopPrefs: async () => ({ alwaysOnTop: false, closeToTray: true }),
       setAlwaysOnTop: unavailable, setCloseToTray: unavailable,
       setLanguage: async () => undefined,
-      assetUsage: async () => ({
-        experiences: 0, experienceMax: 200, resumes: 0, resumeMax: 100,
-      }),
     },
     data: {
       clearLocal: unavailable,

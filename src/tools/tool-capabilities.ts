@@ -140,7 +140,7 @@ function capabilityFor(tool: AgentTool): ToolCapabilityMetadataV1 {
   if (tool.name === "get_answer_vault") return metadata({
     scope: "answers.read", read: true, fresh: false,
   });
-  if (tool.name === "prepare_answer_vault_entry") return {
+  if (/^prepare_answer_vault_(?:entry|removal)$/u.test(tool.name)) return {
     sideEffect: "reversible", risk: "R1", requiredScopes: ["answers.prepare"],
     concurrency: "sequential", idempotency: "request_key", evidence: "none",
     requiresFreshObservation: false, unattendedAllowed: true,

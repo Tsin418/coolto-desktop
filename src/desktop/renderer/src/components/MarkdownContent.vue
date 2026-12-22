@@ -16,6 +16,12 @@ const markdown = new MarkdownIt({
   linkify: true,
   typographer: true,
 });
+/**
+ * Only the description of a picture. Its address may come from a web page or a mail, and this window
+ * is a local page: for "//host/share/a.png" Windows would connect to that host and sign in to it.
+ */
+markdown.renderer.rules.image = (tokens, index, options, env, self) =>
+  markdown.utils.escapeHtml(self.renderInlineAsText(tokens[index]!.children ?? [], options, env));
 
 const rendered = computed(() =>
   DOMPurify.sanitize(markdown.render(props.content), {

@@ -31,7 +31,7 @@ export class ElectronAgentEvidenceStore implements AgentEvidenceStore {
         scopeDigest: localScopeDigest(this.apiBaseUrl, this.ownerId),
         ownerId: this.ownerId,
         value: evidence,
-      })), { mode: 0o600 });
+      })), { mode: 0o600, flush: true });
       await renameAgentFile(temporary, destination);
     } catch (error) {
       await unlink(temporary).catch(() => undefined);

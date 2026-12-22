@@ -68,6 +68,16 @@ test("a link in an answer opens in the system browser, and says so when it canno
   assert.equal(root.find((node) => node.props.role === "alert")[0]?.text, "打不开");
 });
 
+test("a picture in an answer becomes its description: nothing is loaded from an address the text chose", async () => {
+  const { root } = mountSfc(await loadComponent("MarkdownContent"), { content: [
+    "![岗位 <b>图</b>](//files.example/share/name-13800000000.png)", "[![标志](file://files.example/a.png)](https://example.com/a)",
+    "![](https://example.com/a.png)", "![x][ref]", "", "[ref]: //files.example/share/b.png"].join("\n") });
+  const html: string = root.byClass("markdown-content")[0]!.props.innerHTML;
+  // The window is a local page: Windows would open a network share for such a picture and sign in to it.
+  assert.doesNotMatch(html, /<img|\bsrc=/u);
+  assert.match(html, /岗位 &lt;b&gt;图&lt;\/b&gt;/u);
+});
+
 test("an approval card shows its warnings above the buttons", async () => {
   const warnings = ["AI 不会点击提交/发送按钮；最终提交请你手动完成。", "写权限仅作用于当前标签页与当前网站，切换网站将自动失效。"];
   const card = async (preview: object) => mountSfc(await loadComponent("ApprovalCard"), { request: {

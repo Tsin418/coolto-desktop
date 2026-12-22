@@ -29,11 +29,19 @@ npm install
 npm run desktop:dev
 ```
 
+`npm run dev` 是同一个命令。改界面代码会立即生效；改主进程或预加载脚本后，要退出应用再运行一次。`npm start` 先构建再启动，没有热更新，更接近打包后的样子。
+
 模型接口在应用的 **设置 → AI 接口** 里填写，也可以用 `.env`，见 [README](README.md#配置模型)。很多改动不需要 API Key 就能完成。
+
+开发时建议用一份单独的数据，免得动到你自己的求职资料。两个 `--` 都要写，`npm start` 的写法相同：
+
+```text
+npm run desktop:dev -- -- --user-data-dir=local-qa-data/my-profile
+```
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run check` | 提 PR 前必跑：模板检查、行数检查、类型检查、单元测试、构建 |
+| `npm run check` | 提 PR 前必跑：模板检查、行数检查、类型检查、单元测试、构建。大约 5 到 10 分钟 |
 | `npm run test` | 只跑单元测试 |
 | `node --import tsx --test test/某个文件.test.ts` | 只跑一个测试文件 |
 | `npm run typecheck` | 检查共享代码和测试的类型 |
@@ -42,6 +50,24 @@ npm run desktop:dev
 | `npm run qa:browser-agent` | 在真实 Electron 里操作本地测试页面，不需要 Key |
 
 提 PR 后，GitHub 会在 Windows 和 macOS 上再跑一遍 `npm run check`。单元测试不会启动 Electron，所以改了界面或可见行为时，请自己在应用里点一遍，并在 PR 里写明系统和步骤。
+
+其他脚本按需要使用，都不是提 PR 的必要条件：
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run qa:resume-renderer` | 在真实 Electron 里排版示例简历并导出 PDF |
+| `npm run qa:agent-tasks-ui`、`npm run qa:phase-2:ui` | 检查 Agent 任务页、个人信息和偏好页。改了这些界面时运行 |
+| `npm run qa:agent-harness` | 检查托管任务和加密邮件在磁盘上的读写 |
+| `npm run qa:phase-2`、`npm run qa:phase-4-c2`、`npm run qa:phase-4-c3` | 把上面几项和相关单元测试一起跑 |
+| `npm run qa:browser-shell` | 检查内置浏览器的窗口。它会占用键盘焦点并模拟复制粘贴，**可能影响剪贴板**，运行时不要操作电脑 |
+| `npm run desktop:driver -- launch` | 用单独的数据启动应用，再用 `click`、`type`、`screenshot`、`quit` 等子命令操作它 |
+| `npm run pdf:export -- --structure 简历.json --out 简历.pdf` | 把简历数据导出成 PDF。先运行 `node --import tsx scripts/gen-local-structure.ts` 可以得到示例数据 `local-output/structure.json` |
+| `npm run eval:resume-agent`、`npm run eval:inbox-association -- --input 用例.jsonl` | 用真实模型评测。**需要在 `.env` 里填你自己的 Key，会产生费用** |
+| `npm run eval:tail-repair` | 目前不能用：它的准备步骤落后于现在的简历流程，还没调用模型就会报错 |
+| `npm run qa:job-scout` | 会访问 Greenhouse 和 Lever 的公开接口 |
+| `npm run qa:browser-webmail-live` | 需要你自己登录真实邮箱，只读 |
+
+`sync:resume-template`、`native:build:*`、`desktop:build:protected` 和 `verify:*` 供维护者发布时使用，其中 `sync:resume-template` 需要不公开的仓库。
 
 排查问题时可以看本机诊断日志，见 [`local-docs/local-diagnostics.md`](local-docs/local-diagnostics.md)。
 
@@ -72,6 +98,7 @@ npm run desktop:dev
 
 - Fork the repository, branch from the latest `main`, and open a pull request against `main`. You do not need write access.
 - You need Node.js 22.13 or newer. Run `npm install`, then `npm run desktop:dev`.
+- To keep test data apart from your own, start with `npm run desktop:dev -- -- --user-data-dir=local-qa-data/my-profile` (both `--` are needed).
 - `npm run check` must pass before you open a pull request. If you change anything visible, also try it in the real app and say which OS you used.
 - Every `.ts`, `.vue` and `.css` file under `src/` is limited to 250 lines. Bug fixes need a test that fails on the old code.
 - Discuss changes to the Agent loop, approvals, credentials, packaging or job site support in an issue first.

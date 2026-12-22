@@ -33,7 +33,7 @@ const emit = defineEmits<{
   selectJd: [id: string];
   selectResume: [id: string];
   selectDeliveryFile: [id: string];
-  agent: [action: "generate" | "match", jdId: string, title: string];
+  agent: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
   record: [initial: Partial<ApplicationCreateInput>, asset: TrackerAssetTarget];
   tracker: [asset: TrackerAssetTarget];
   open: [entry: ResumeLibraryEntry];
@@ -97,8 +97,8 @@ function trackResume(resume: JobRepositoryResume): void {
           :jd="selectedJd"
           :resumes="allResumes"
           @back="emit('back')"
-          @generate="emit('agent', 'generate', selectedJd.id, selectedJd.title)"
-          @match="emit('agent', 'match', selectedJd.id, selectedJd.title)"
+          @generate="emit('agent', 'generate', selectedJd.id, selectedJd.title, selectedJd.company)"
+          @match="emit('agent', 'match', selectedJd.id, selectedJd.title, selectedJd.company)"
           @record="recordJd(selectedJd)"
           @tracker="emit('tracker', jdTrackerTarget(selectedJd))"
           @resume="emit('resumeFromJd', $event)"

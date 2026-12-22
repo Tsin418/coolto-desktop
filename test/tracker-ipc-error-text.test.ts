@@ -12,7 +12,7 @@ const rejecting = (channel: string, message: string) => async () => {
     applications: {
       list: rejecting("applications:list", "日期时间无效"),
       references: async () => ({ jds: [], resumes: [] }),
-      prepareDelete: rejecting("applications:prepare-delete", "Application 402 不存在"),
+      prepareDelete: rejecting("applications:prepare-delete", "这条投递已不存在"),
     },
     tracker: {
       detail: rejecting("tracker:detail", "日期时间无效"),
@@ -32,13 +32,13 @@ test("the tracker shows the reason in the user's language, not Electron's IPC wr
   await tracker.load();
   assert.equal(tracker.error.value, "Invalid date and time");
   await assert.rejects(tracker.remove({ id: "402" }));
-  assert.equal(tracker.error.value, "Application 402 不存在");
+  assert.equal(tracker.error.value, "This application no longer exists");
 
   const detail = (await load("use-application-tracker-detail")).useApplicationTrackerDetail();
   await detail.load("app-a");
   assert.equal(detail.error.value, "Invalid date and time");
   await detail.reviewInterview(undefined, { roundNumber: 1 });
-  assert.equal(detail.error.value, "第 1 轮面试已存在");
+  assert.equal(detail.error.value, "Interview round 1 already exists");
 
   const recovery = (await load("use-tracker-sync-recovery")).useTrackerSyncRecovery(async () => undefined);
   await recovery.retryPending();

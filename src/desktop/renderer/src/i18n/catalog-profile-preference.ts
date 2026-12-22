@@ -130,6 +130,8 @@ export const profilePreferenceMessages: Record<string, string> = {
   "远程": "Remote",
   "都可以": "Any",
   "已经有一条相同的偏好": "You already have this preference",
+  "这条规则已经在用另一个值，请先停用或修改那一条":
+    "This rule is already in use with another value. Turn that one off or change it first",
   "这条偏好已被修改，请重新检查后再确认": "This preference was changed. Check it again before you confirm.",
   "这条偏好已不存在": "This preference no longer exists",
   "这条偏好已删除": "This preference was deleted",

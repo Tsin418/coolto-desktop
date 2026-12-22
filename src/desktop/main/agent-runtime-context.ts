@@ -9,9 +9,10 @@ import { MatchReportStore } from "../../match/report-store.js";
 import type { ResumeCompiler } from "../../resume/workspace/compiler-port.js";
 import type { ResumePublicationGateway } from "../../resume/save/types.js";
 import type { ResumeSourceSnapshotBuilder } from "../../resume/source-snapshot.js";
-import type { ResumeWorkspace } from "../../resume/workspace/types.js";
+import type { ResumeCandidateLanguage, ResumeWorkspace } from "../../resume/workspace/types.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import type { ApprovalManager } from "../../approvals/approval-manager.js";
+import type { ResumeContactField } from "../../resume/contracts/profile-contact.js";
 import type { ResumeExperienceSyncProposalPort } from "../../resume/material/experience-sync-port.js";
 import type { PreferenceReaderV1, PreferenceResolutionV1 } from "../../preference/types.js";
 import type { CurrentUserMessage } from "./user-draft-edit.js";
@@ -51,5 +52,13 @@ export interface ConversationAgentContext {
     artifactId: string;
     base: ResumeWorkspace;
     summary: string;
+  };
+  /** The draft of the last message could not be edited: its facts changed or contact data is missing. */
+  blockedDraft?: {
+    artifactId: string;
+    changes?: string[];
+    language?: ResumeCandidateLanguage;
+    missingContact?: ResumeContactField[];
+    jd?: { jdId: string; title: string };
   };
 }

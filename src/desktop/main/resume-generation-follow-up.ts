@@ -13,6 +13,7 @@ import type { OutputRepetitionReason } from
   "../../agent/output-repetition-guard.js";
 import type { TurnGovernorStopReason } from "../../agent/turn-governor.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
+import { asksSomethingElse } from "./own-request.js";
 
 /** A model that ignores the order twice will not follow it a third time. */
 const MAX_ANSWER_ORDERS = 2;
@@ -30,6 +31,7 @@ export function createResumeGenerationFollowUp(
   currentUserMessageTimestamp: () => number | undefined = () => undefined,
   currentUserMessageText: () => string | undefined = () => undefined,
   userChangeDone: () => boolean = () => false,
+  otherWorkDone: () => boolean = () => false,
 ): (promptSequence: number, message: AgentMessage) =>
   string | { instruction: string; requireToolCall: boolean } | undefined {
   let lastQueuedKey: string | undefined;
@@ -74,6 +76,8 @@ export function createResumeGenerationFollowUp(
         Date.parse(request.requestedAt) <= userTimestamp,
       );
       if (!noMoreMaterial && !requestPredatesUser) return undefined;
+      // The question about the resume stays open; the answer to this message must stay as well.
+      if (!noMoreMaterial && (otherWorkDone() || asksSomethingElse(currentUserMessageText()))) return undefined;
       const key = `${promptSequence}:${resumeContentProgressKey(workspace)}`;
       const count = answerOrders?.key === key ? answerOrders.count + 1 : 1;
       if (count > MAX_ANSWER_ORDERS) return undefined;

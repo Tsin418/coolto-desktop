@@ -89,6 +89,8 @@ export default defineConfig({
   },
   renderer: {
     root: resolve("src/desktop/renderer"),
+    // "localhost" can mean only ::1, which some machines block: the window then stays empty.
+    server: { host: "127.0.0.1" },
     plugins: [vue()],
     build: {
       minify: "esbuild",

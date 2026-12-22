@@ -11,7 +11,7 @@
 前置：Node.js ≥ 22.13。
 
 ```bash
-cd /path/to/coolto-desktop-local
+cd /path/to/coolto-desktop
 cp .env.example .env   # 仅首次；填 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL（变量名见 .env.example）
 npm install
 npm run desktop:dev
@@ -34,7 +34,7 @@ npm run desktop:dev:cdp
 npm run smoke:desktop-chat -- --new-chat --message "回复 OK"
 ```
 
-`smoke:desktop-chat` 要求 CDP `/json` 里出现 `title === "Coolto"` 且 URL 为 renderer/`localhost`；若只有空 title/url 的 page target，说明窗口尚未完成加载或未走到主界面。
+`smoke:desktop-chat` 要求 CDP `/json` 里出现 `title === "Coolto"` 且 URL 是 `http://127.0.0.1:<端口>/` 或打包后的 `renderer/index.html`；若只有空 title/url 的 page target，说明窗口尚未完成加载或未走到主界面。
 
 驱动入口：`scripts/coolto-desktop-driver.mjs`（`npm run desktop:driver`）。
 

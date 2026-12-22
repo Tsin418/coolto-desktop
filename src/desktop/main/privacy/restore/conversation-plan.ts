@@ -7,11 +7,20 @@ import {
 import {
   conversationDetail, isStoredConversation, type StoredConversation,
 } from "../../conversation-record.js";
+import { readUndecidedJobs } from "../../../../jd/undecided-jobs.js";
 import { ConversationRecords } from "../conversation-records.js";
+import { restoredApprovalResults, restoredJdCards } from "./conversation-cards.js";
 import { RestoreSelection, type RestorePart } from "./restore-plan.js";
 
 const ROLES = new Set(["user", "assistant", "toolResult", "compactionSummary", "branchSummary", "custom"]);
 const PARTS = new Set(["text", "thinking", "toolCall", "image"]);
+type RebuiltField = "version" | "id" | "ownerId" | "title" | "createdAt" | "updatedAt" | "agentMessages" | "archivedMessages";
+/** Every other field of a conversation; the compiler asks for one that is added later. */
+const CARRIED: Record<Exclude<keyof StoredConversation, RebuiltField>, (value: unknown) => unknown> = {
+  activeResumeArtifactId: same, resumeArtifacts: same, resumeArtifactAddedAt: same,
+  experienceImportArtifacts: same, matchReports: same, messageAttachments: same, assistantTimings: same,
+  lastRun: same, undecidedJobs: readUndecidedJobs, jdArtifacts: restoredJdCards, approvalResults: restoredApprovalResults,
+};
 
 /** Conversations with what the Agent remembers of them, their cards and match reports. */
 export const planConversationRestore: RestorePart = async (input) => {
@@ -48,14 +57,17 @@ function readConversation(value: PlainRecord, ownerId: string): StoredConversati
     agentMessages: messages(source.agentMessages),
     ...(source.archivedMessages ? { archivedMessages: messages(source.archivedMessages) } : {}),
   };
-  for (const key of ["activeResumeArtifactId", "resumeArtifacts", "resumeArtifactAddedAt",
-    "experienceImportArtifacts", "matchReports", "messageAttachments", "assistantTimings", "lastRun"]) {
-    if (source[key] !== undefined && source[key] !== null) record[key] = source[key];
+  for (const [key, read] of Object.entries(CARRIED)) {
+    if (source[key] !== undefined && source[key] !== null) record[key] = read(source[key]);
   }
   if (!isStoredConversation(record)) throw new Error("对话格式无效");
   // The chat page opens it through this projection.
   conversationDetail(record);
   return record;
+}
+
+function same(value: unknown): unknown {
+  return value;
 }
 
 function messages(value: unknown): AgentMessage[] {

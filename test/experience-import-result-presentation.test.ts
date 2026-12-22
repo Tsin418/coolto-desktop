@@ -25,6 +25,16 @@ test("all-failed results have no navigation and duplicates remain secondary", ()
   );
 });
 
+// The name and phone number the user had ticked were saved without a word about them; with only
+// known experiences in the file the card even said that nothing was imported.
+test("contact data taken from the file is confirmed", () => {
+  const both = presentExperienceImportResult({ ...artifact(4, 0), profileSaved: true });
+  assert.equal(both.title, "经历导入完成");
+  assert.equal(both.summary, "已入库 4 条 · 个人信息已更新");
+  assert.equal(presentExperienceImportResult({ ...artifact(0, 0, 4), profileSaved: true }).title, "个人信息已更新");
+  assert.equal(presentExperienceImportResult({ ...artifact(0, 2), profileSaved: true }).title, "经历暂未导入");
+});
+
 function artifact(
   savedCount: number,
   failedCount: number,

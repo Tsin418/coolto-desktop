@@ -26,6 +26,7 @@ import "./styles/job-repository-layout.css";
 import "./styles/job-repository-list.css";
 import "./styles/job-repository-detail.css";
 import "./styles/delivery-resume-files.css";
+import "./styles/original-file-copy.css";
 import "./styles/job-repository-content.css";
 import "./styles/job-repository-forms.css";
 import "./styles/job-repository-responsive.css";

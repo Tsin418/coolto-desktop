@@ -1,5 +1,5 @@
 import { PREFERENCE_KEY_LABELS, PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels";
-import { appLocale, translate } from "../i18n/locale";
+import { appLocale, localeCode, translate } from "../i18n/locale";
 import { COMPOSED } from "./approval-composed-value";
 
 export { approvalItemTitle } from "./approval-composed-value";
@@ -46,8 +46,14 @@ const WORDED_BY_APP = new Set([
 /** Labels whose value is a count; English needs no measure word after the number. */
 const COUNTS = new Set(["要求数量", "待处理经历", "待写入", "疑似重复", "待确认内容", "待更新经历", "待更新字段"]);
 
+/** A moment as the host stores it. The user reads the time of this computer. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
 /** An approval card's value in plain words of the interface language; user data stays as it is. */
 export function approvalFieldValue(field: { label: string; value: string }): string {
+  if (INSTANT.test(field.value)) {
+    return new Date(field.value).toLocaleString(localeCode(), { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
+  }
   if (COUNTS.has(field.label) && appLocale.value !== "zh-CN") return field.value.replace(/ [条项]$/u, "");
   const composed = COMPOSED[field.label];
   if (composed) return composed(field.value);

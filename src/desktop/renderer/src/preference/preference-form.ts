@@ -8,7 +8,7 @@ import {
 import { isListKey, preferenceAllowsScope, preferenceChoices } from "../../../../preference/key-registry.js";
 import { PREFERENCE_KEY_LABELS, PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels.js";
 import type { PreferenceDesktopView } from "../../../shared/types/preferences.js";
-import { translate } from "../i18n/locale.js";
+import { joinWords, translate } from "../i18n/locale.js";
 
 export interface PreferenceFormDraft {
   key: PreferenceKeyV1;
@@ -31,7 +31,7 @@ export function preferenceScopesForKey(key: PreferenceKeyV1): readonly Preferenc
 export function preferenceDraft(item?: PreferenceDesktopView): PreferenceFormDraft {
   return {
     key: item?.key ?? "resume.tone",
-    value: item ? [item.value].flat().join("、") : "restrained",
+    value: item ? joinWords([item.value].flat()) : "restrained",
     scopeKind: item?.scope.kind ?? "global",
     targetFingerprint: item?.scope.targetFingerprint ?? "",
     domain: item?.scope.domain ?? "",
@@ -75,7 +75,7 @@ export function preferenceInput(draft: PreferenceFormDraft): PreferenceMutationI
 
 /** A value in the words of the interface; the user's own words stay as written. */
 export function valueText(value: PreferenceValueV1): string {
-  return Array.isArray(value) ? value.join("、") : translate(PREFERENCE_VALUE_LABELS[value] ?? value);
+  return Array.isArray(value) ? joinWords(value) : translate(PREFERENCE_VALUE_LABELS[value] ?? value);
 }
 
 export function keyText(key: PreferenceKeyV1): string {

@@ -49,6 +49,13 @@
   white-space: pre-line;
 }
 
+.ai-provider-note .privacy-link-button {
+  color: var(--text);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .ai-provider-note > svg {
   flex: none;
   margin-top: 1.5px;

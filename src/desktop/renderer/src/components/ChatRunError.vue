@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { retryHelps } from "../chat/chat-session-helpers";
-import { translateLines } from "../i18n/locale";
+import { translateSentences } from "../i18n/host-sentences";
 import { openSettings } from "../settings/open-settings";
 import { pointsAtAiSettings } from "../settings/ai-provider-messages";
 
@@ -14,7 +14,7 @@ defineEmits<{ retry: [] }>();
 
 <template>
   <div class="chat-run-error" role="alert">
-    <p class="run-error" data-testid="chat-run-error">{{ translateLines(message) }}</p>
+    <p class="run-error" data-testid="chat-run-error">{{ message.split("\n").map(translateSentences).join("\n") }}</p>
     <div v-if="(canRetry && retryHelps(message)) || pointsAtAiSettings(message)" class="chat-run-terminal-actions">
       <button v-if="pointsAtAiSettings(message)" class="secondary-button" type="button" @click="openSettings('ai')">
         {{ $t('打开 AI 设置') }}

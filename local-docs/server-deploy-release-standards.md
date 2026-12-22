@@ -18,7 +18,7 @@
 | `home.coolto.com.cn` | 静态站 + `api:8080` | 官网；`/v1` 同源反代（Cookie 鉴权免 CORS）；`/downloads/` 托管更新源 |
 | `credit.coolto.com.cn` | `cv-agent-api-service-prod-api-1:8081` | Credit API（额度/支付/网关） |
 | `newapi.coolto.com.cn` | `coolto-new-api:3000` | New API LLM 网关（OpenAI 兼容） |
-| `A1f3J0.coolto.com.cn` | `cv-agent-admin-prod-api-1:8082` | Admin 后台（创始人内部工具） |
+| `<admin-host>` | `cv-agent-admin-prod-api-1:8082` | Admin 后台（创始人内部工具） |
 
 Caddyfile 由 `cv-agent-app-be` 仓库（main 分支）管理并提交到 git；服务器上禁止本地改动
 （见 §7 坑位）。官网静态文件在服务器 `~/cv-agent-app-be/website-dist`，bind mount 进

@@ -31,6 +31,7 @@ export interface ReminderNotificationPort {
 }
 
 export interface ReminderWindowPort {
+  isDestroyed?(): boolean;
   isMinimized(): boolean;
   restore(): void;
   show(): void;
@@ -97,6 +98,8 @@ export class ReminderSchedulerCore {
     });
     notification.once("click", () => {
       release();
+      // It stays in the notification centre after its window was closed (macOS).
+      if (this.window.isDestroyed?.()) return;
       if (this.window.isMinimized()) this.window.restore();
       this.window.show();
       this.window.focus();
@@ -107,7 +110,13 @@ export class ReminderSchedulerCore {
 
   #delivered(reminder: Reminder, key: string): void {
     const deliveredAt = this.now().toISOString();
-    this.ledger.recordReminderDelivery(reminder.id, reminder.remindAt, deliveredAt);
+    try {
+      this.ledger.recordReminderDelivery(reminder.id, reminder.remindAt, deliveredAt);
+    } catch (error: unknown) {
+      // The system reports it later; by then the window and its data may be closed.
+      if (!this.#disposed) throw error;
+      return;
+    }
     this.#active.delete(key);
     void this.reminders.markDelivered(reminder.id, deliveredAt).catch(() => undefined);
   }

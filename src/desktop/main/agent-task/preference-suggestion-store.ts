@@ -70,10 +70,12 @@ export class PreferenceSuggestionStore {
     return this.repository.read((state) => state.preferenceSuggestions.filter((suggestion) => {
       if (suggestion.ownerId !== this.ownerId || suggestion.state !== "pending") return false;
       if (Date.parse(suggestion.expiresAt) <= current) return false;
+      // A rejection is about one habit: with other evidence it still holds, and it says nothing
+      // about any other habit.
+      if (state.preferenceSuppressions.some((entry) => entry.ownerId === this.ownerId &&
+        entry.patternHash === suggestion.patternHash && Date.parse(entry.expiresAt) > current)) return false;
       try {
-        return !isSuggestionSuppressed(
-          suggestion, state.preferenceSuppressions, now, evidenceResolver,
-        );
+        return !isSuggestionSuppressed(suggestion, [], now, evidenceResolver);
       } catch {
         return false;
       }

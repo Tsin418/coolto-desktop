@@ -131,12 +131,18 @@ export class DesktopAgentRuntime {
   public async pendingApprovals(conversationId: string) {
     return (await this.#contextFor(conversationId)).agent.getPendingApprovals();
   }
-  public async prompt(input: AgentPromptInput): Promise<ConversationDetail> {
+  /** One conversation answers at a time; refused while another one does (background tasks try again). */
+  public async prompt(input: AgentPromptInput, onWaiting?: () => void): Promise<ConversationDetail> {
     // Stop token from IPC arrival: a Stop during setup applies to this run.
     const run = this.#runs.open(input.conversationId);
-    try { return await this.#prompt(input, run.signal); } finally { this.#runs.close(run); }
+    try { return await this.#prompt(input, run.signal, onWaiting); } finally { this.#runs.close(run); }
   }
-  async #prompt(input: AgentPromptInput, stop: AbortSignal): Promise<ConversationDetail> {
+  /** What the user sends waits for its turn instead, and the chat says so. */
+  public promptInTurn(input: AgentPromptInput): Promise<ConversationDetail> {
+    if (this.isConversationBusy(input.conversationId)) return Promise.reject(new Error("正在处理上一条消息，请稍候再试"));
+    return this.prompt(input, () => { this.#events.emitWaiting(input.conversationId); });
+  }
+  async #prompt(input: AgentPromptInput, stop: AbortSignal, onWaiting?: () => void): Promise<ConversationDetail> {
     const conversationId = input.conversationId;
     if (!this.#runGate.isAccepting) throw new Error("运行时正在退出，请稍候再试");
     const context = await this.#contextFor(conversationId);
@@ -146,13 +152,19 @@ export class DesktopAgentRuntime {
     await context.scopeTools(input.text);
     if (context.agent.isRunning) throw new Error("正在处理上一条消息，请稍候再试");
     return runAgentPrompt({
-      input, context, stop,
+      input, context, stop, onWaiting,
       attachments: this.#selectedFiles.list(conversationId)
         .map((file) => ({ ...file, fileId: file.id, status: "pending" as const })),
       runGate: this.#runGate, traces: this.#traces, resumeDrafts: this.#resumeDrafts,
       conversations: this.#store, persistence: this.#persistence,
       compactionThreshold: this.compactionThreshold,
     });
+  }
+  /** The user's Stop: ends the waiting of the chat on screen, or else what runs. */
+  public stop(): void {
+    const waiting = this.#runGate.waitingConversationIds;
+    if (waiting.length) this.#runs.cancel(waiting);
+    else this.cancel();
   }
   public cancel(): void {
     this.#runs.cancelAll();

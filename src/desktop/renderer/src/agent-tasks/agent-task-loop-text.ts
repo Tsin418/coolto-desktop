@@ -1,11 +1,11 @@
 import type { AgentTaskLoopSummary } from "@desktop/types";
-import { translate, translateFormat } from "../i18n/locale";
+import { joinWords, translate, translateFormat } from "../i18n/locale";
 
 /** One line about what a loop works on, already translated. */
 export function loopDescription(loop: AgentTaskLoopSummary | null): string {
   switch (loop?.kind) {
     case "resume_job_apply":
-      return `${loop.resumeTitle} · ${loop.sources.join("、") || translate("岗位源未命名")}`;
+      return `${loop.resumeTitle} · ${joinWords(loop.sources) || translate("岗位源未命名")}`;
     case "mail_app_schedule": {
       const directions = loop.directions.map((item) => translate(item === "sent" ? "发件" : "收件"));
       const sources = [
@@ -14,18 +14,25 @@ export function loopDescription(loop: AgentTaskLoopSummary | null): string {
           ? [translateFormat("{count} 个直连邮箱", { count: loop.connections })] : []),
       ];
       const every = translateFormat("每 {minutes} 分钟", { minutes: loop.pollIntervalMinutes });
-      return `${directions.join("、")} · ${every} · ${sources.join("、")}`;
+      return `${joinWords(directions)} · ${every} · ${joinWords(sources)}`;
     }
     case "application_follow_up":
       return translateFormat("每 {hours} 小时检查 · 当前投递", { hours: loop.checkIntervalHours });
     case "interview_briefing":
-      return translateFormat("提前 {minutes} 分钟 · 当前面试", { minutes: loop.wakeBeforeMinutes });
+      return leadTime(loop.wakeBeforeMinutes);
     case "application_strategy":
       return translateFormat("每 {days} 天复盘 · 全部投递", { days: loop.reviewIntervalDays });
     case "risk_deadline_watch":
       return translateFormat("收件监控 · 每 {minutes} 分钟", { minutes: loop.pollIntervalMinutes });
     default: return "";
   }
+}
+
+/** The dialog offers hours and days, so the task says the same. */
+function leadTime(minutes: number): string {
+  if (minutes % 1_440 === 0) return translateFormat("提前 {days} 天 · 当前面试", { days: minutes / 1_440 });
+  if (minutes % 60 === 0) return translateFormat("提前 {hours} 小时 · 当前面试", { hours: minutes / 60 });
+  return translateFormat("提前 {minutes} 分钟 · 当前面试", { minutes });
 }
 
 /** Name of the loop and the rule that always holds for it. */

@@ -34,10 +34,13 @@ const JD = { title: "后端开发工程师", company: "星河科技",
 function launch(responses: Parameters<typeof fauxAgent>[0]) {
   const store = newConversationStore();
   const executors = new ActionExecutorRegistry();
-  executors.register("jd.save", {
-    execute: async () => ({ summary: "已保存", details: { jdId: "jd-1", title: JD.title } }) });
-  const approvals = new ApprovalManager(new ApprovalStore(), executors);
   const jdProposalStore = new JdProposalStore();
+  const decided = () => { jdProposalStore.clear(jdProposalStore.getActive()!.id); };
+  executors.register("jd.save", {
+    execute: async () => { decided(); return { summary: "已保存", details: { jdId: "jd-1", title: JD.title } }; },
+    reject: decided });
+  executors.register("other", { execute: async () => ({ summary: "完成" }) });
+  const approvals = new ApprovalManager(new ApprovalStore(), executors);
   const { agent } = fauxAgent(responses, { approvalManager: approvals, tools: [{
     name: "prepare_jd_import", label: "jd", description: "jd", parameters: { type: "object", properties: {} },
     execute: async () => {
@@ -46,10 +49,17 @@ function launch(responses: Parameters<typeof fauxAgent>[0]) {
         description: "保存", preview: { summary: [] } } as never, {});
       return { content: [{ type: "text", text: "ok" }], details: undefined };
     },
+  }, {
+    name: "prepare_other", label: "other", description: "other", parameters: { type: "object", properties: {} },
+    execute: async () => {
+      await approvals.request({ actionType: "other", scopeKey: "other", risk: "medium", title: "更新画像",
+        description: "更新", preview: { summary: [] } } as never, {});
+      return { content: [{ type: "text", text: "ok" }], details: undefined };
+    },
   }] as never });
   const runtime = conversationRuntime(() => ({}), store);
   AgentContextFactory.prototype.create = function (this: unknown, id: string) {
-    const context = contextFor(agent, { jdProposalStore, matchReportStore: { listAll: () => [] } });
+    const context = contextFor(agent, { jdProposalStore, approvalManager: approvals, matchReportStore: { listAll: () => [] } });
     (this as { dependencies: { events: { subscribe(id: string, context: object): void } } })
       .dependencies.events.subscribe(id, context);
     return context as never;
@@ -85,9 +95,10 @@ test("the card of a saved job is back under its reply after a relaunch", async (
 });
 
 test("a card that waited for the user is announced as expired after a relaunch, not before", async () => {
-  const first = launch([prepareJd(), reply("请在卡片中确认保存。")]);
+  // The card of a job comes back instead: see several-jobs-wait-in-line.test.ts.
+  const first = launch([reply(fauxToolCall("prepare_other", {}), { stopReason: "toolUse" }), reply("请在卡片中确认。")]);
   const { id } = await first.store.create();
-  await first.runtime.prompt({ conversationId: id, text: "保存这个岗位" });
+  await first.runtime.prompt({ conversationId: id, text: "更新我的画像" });
   assert.equal((await first.open(id)).lastRun?.status, "completed", "the card is on screen");
 
   const { lastRun } = await launch([]).open(id);

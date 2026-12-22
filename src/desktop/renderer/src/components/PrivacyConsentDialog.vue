@@ -72,7 +72,7 @@ function keydown(event: KeyboardEvent): void {
         <div>
           <h1 id="privacy-dialog-title">{{ $t('隐私知情同意') }}</h1>
           <p id="privacy-dialog-description">{{ $t('在使用 Coolto 之前，请先了解我们如何处理你的数据。') }}</p>
-          <p class="privacy-policy-version">{{ $t('政策版本') }}：{{ policyVersion }}</p>
+          <p class="privacy-policy-version">{{ $tf('{label}：{value}', { label: $t('政策版本'), value: policyVersion }) }}</p>
         </div>
       </header>
 

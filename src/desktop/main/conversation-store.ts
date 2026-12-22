@@ -5,8 +5,10 @@ import { join } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { app } from "electron";
 
-import type { ApprovalResultArtifact, ConversationDetail, ConversationRunTerminal, ConversationSummary, JdArtifactData, MessageAttachment } from "../shared/types.js";
+import type { ApprovalResultArtifact, ConversationDetail, ConversationRunTerminal, ConversationSearchHit, ConversationSummary, JdArtifactData, MessageAttachment } from "../shared/types.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
+import type { JdProposal } from "../../jd/types.js";
+import { readUndecidedJobs } from "../../jd/undecided-jobs.js";
 import type { ExperienceImportResultDetails } from "../../import/result-artifact.js";
 import { readConversationFile, readListedConversationFile, serializeConversationChange, writeConversationFile } from "./conversation-file.js";
 import { removeConversationFiles } from "./conversation-file-remove.js";
@@ -17,6 +19,7 @@ import {
   UNTITLED_CONVERSATION, assertConversationId, conversationDetail, conversationSummary,
   type StoredConversation,
 } from "./conversation-record.js";
+import { ConversationSearch } from "./conversation-search.js";
 import { RENAMED_TITLE_LENGTH, truncateTitle } from "./conversation-title.js";
 import { assertNoAmbiguousLegacyDirectory, scopedDirectories } from "../../privacy/local-scope.js";
 
@@ -25,6 +28,7 @@ export class ConversationStore {
   readonly #apiBaseUrl: string;
   readonly #directory: string;
   readonly #legacyDirectory: string;
+  readonly #search = new ConversationSearch();
   public readonly matchReports = new ConversationMatchReports((id, change) => this.#change(id, change));
 
   public constructor(apiBaseUrl: string, ownerId: string) {
@@ -47,6 +51,10 @@ export class ConversationStore {
       .filter((record): record is StoredConversation => record !== undefined)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
       .map(conversationSummary);
+  }
+
+  public search(query: string): Promise<ConversationSearchHit[]> {
+    return this.#search.run(this.#directory, query, (path) => readListedConversationFile(path, this.#apiBaseUrl, this.#ownerId));
   }
 
   public async create(): Promise<ConversationDetail> {
@@ -108,12 +116,10 @@ export class ConversationStore {
     messages: AgentMessage[],
     sent: { timestamp: number; attachments: MessageAttachment[] },
   ): Promise<void> {
-    return this.#serial(conversationId, async () => {
-      const record = await this.getRecord(conversationId);
+    return this.#change(conversationId, (record) => {
       applyMessages(record, messages, sent.attachments, sent.timestamp);
       // The saved outcome describes the previous run, not this message.
       delete record.lastRun;
-      await this.#write(record);
     });
   }
 
@@ -121,12 +127,7 @@ export class ConversationStore {
     conversationId: string,
     artifact: ResumeDraftArtifactReference,
   ): Promise<ConversationDetail> {
-    return this.#serial(conversationId, async () => {
-      const record = await this.getRecord(conversationId);
-      applyResumeArtifact(record, artifact);
-      await this.#write(record);
-      return conversationDetail(record);
-    });
+    return conversationDetail(await this.#edit(conversationId, (record) => applyResumeArtifact(record, artifact)));
   }
 
   public async setActiveResumeArtifact(
@@ -150,16 +151,19 @@ export class ConversationStore {
     conversationId: string,
     result: ExperienceImportResultDetails,
   ): Promise<ConversationDetail> {
-    return this.#serial(conversationId, async () => {
-      const record = await this.getRecord(conversationId);
-      applyExperienceImportResult(record, result);
-      await this.#write(record);
-      return conversationDetail(record);
-    });
+    return conversationDetail(await this.#edit(conversationId, (record) => applyExperienceImportResult(record, result)));
   }
 
   public addSavedJd(conversationId: string, artifact: JdArtifactData): Promise<void> {
     return this.#change(conversationId, (record) => applySavedJd(record, artifact));
+  }
+
+  public async undecidedJobs(conversationId: string): Promise<JdProposal[]> {
+    return readUndecidedJobs((await this.getRecord(conversationId)).undecidedJobs);
+  }
+
+  public saveUndecidedJobs(conversationId: string, jobs: JdProposal[]): Promise<void> {
+    return this.#change(conversationId, (record) => { record.undecidedJobs = jobs; });
   }
 
   public addApprovalResult(conversationId: string, result: ApprovalResultArtifact): Promise<void> {
@@ -185,14 +189,11 @@ export class ConversationStore {
     conversationId: string,
     terminal: ConversationRunTerminal,
   ): Promise<ConversationDetail> {
-    return this.#serial(conversationId, async () => {
-      const record = await this.getRecord(conversationId);
+    return conversationDetail(await this.#edit(conversationId, (record) => {
       record.version = 4;
       record.lastRun = structuredClone(terminal);
       record.updatedAt = terminal.updatedAt;
-      await this.#write(record);
-      return conversationDetail(record);
-    });
+    }));
   }
 
   public async delete(conversationId: string): Promise<void> {
@@ -206,7 +207,7 @@ export class ConversationStore {
   }
 
   public async clearAll(): Promise<void> {
-    this.matchReports.forget();
+    this.matchReports.forget(); this.#search.forget();
     await rm(this.#directory, { recursive: true, force: true, maxRetries: 5 });
   }
 
@@ -223,11 +224,16 @@ export class ConversationStore {
     await writeConversationFile(this.#pathFor(record.id), record, this.#apiBaseUrl, this.#ownerId);
   }
 
-  #change(conversationId: string, change: (record: StoredConversation) => void): Promise<void> {
+  async #change(conversationId: string, change: (record: StoredConversation) => void): Promise<void> {
+    await this.#edit(conversationId, change);
+  }
+
+  #edit(conversationId: string, change: (record: StoredConversation) => void): Promise<StoredConversation> {
     return this.#serial(conversationId, async () => {
       const record = await this.getRecord(conversationId);
       change(record);
       await this.#write(record);
+      return record;
     });
   }
 

@@ -7,7 +7,7 @@ import type {
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
-import type { FrozenApplicationAssets } from "./application-assets.js";
+import type { ApplicationAssetLinks, FrozenApplicationAssets } from "./application-assets.js";
 import type { ApplicationSyncStore } from "./application-sync-store.js";
 
 export type ApplicationProposalHandle = { id: string };
@@ -24,7 +24,10 @@ interface ApplicationBaseline {
 }
 
 export type StoredApplicationProposal =
-  | { view: ApplicationWriteProposal; create: ApplicationCreateInput; assets: FrozenApplicationAssets }
+  | {
+    view: ApplicationWriteProposal; create: ApplicationCreateInput; assets: FrozenApplicationAssets;
+    sent?: ApplicationAssetLinks | undefined;
+  }
   | ApplicationBaseline & { view: ApplicationWriteProposal; update: ApplicationUpdateInput }
   | ApplicationBaseline & { view: ApplicationProposalHandle; transition: ApplicationTransitionInput }
   | ApplicationBaseline & { view: ApplicationProposalHandle; delete: true };

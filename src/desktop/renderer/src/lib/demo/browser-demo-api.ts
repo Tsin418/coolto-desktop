@@ -167,6 +167,7 @@ export function createBrowserDemoApi(): DesktopApi {
       resolveSubmission: async () => ({ applicationId: null }),
     },
     library: createDemoLibraryApi(),
+    originalFiles: { saveCopy: async () => null, openCopy: async () => undefined, showCopy: async () => undefined },
     deliveryResumeFiles: {
       list: async () => [],
       importFile: async () => undefined,
@@ -231,9 +232,6 @@ export function createBrowserDemoApi(): DesktopApi {
       setAlwaysOnTop: async (alwaysOnTop) => ({ alwaysOnTop, closeToTray: true }),
       setCloseToTray: async (closeToTray) => ({ alwaysOnTop: false, closeToTray }),
       setLanguage: async () => undefined,
-      assetUsage: async () => ({
-        experiences: 2, experienceMax: 200, resumes: 1, resumeMax: 100,
-      }),
     },
     data: {
       clearLocal: async () => {

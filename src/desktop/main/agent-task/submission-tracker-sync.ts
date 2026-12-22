@@ -62,7 +62,10 @@ async function createApplication(
     jdId: intent.jdId, resumeId: intent.resumeId,
     company: intent.company, role: intent.role, targetUrl: intent.targetUrl,
     ...(intent.startedAt ? { appliedAt: intent.startedAt } : {}),
-  }), { resumeContentHash: intent.resumeContentHash });
+  }), {
+    jdId: intent.jdId, resumeId: intent.resumeId, jdTitleSnapshot: intent.role,
+    resumeTitleSnapshot: intent.resumeTitle, resumeContentHashSnapshot: intent.resumeContentHash,
+  });
   if (proposal.duplicate) {
     throw new Error("同一岗位和简历已有投递记录，请到投递追踪核对后再处理");
   }

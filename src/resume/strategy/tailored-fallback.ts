@@ -14,6 +14,10 @@ export type ResumeStrategyFallbackStopReason =
   | OutputRepetitionReason
   | TurnGovernorStopReason;
 
+/** Said when the model stopped making progress. Nothing was measured about the match, so nothing is claimed. */
+export const STRATEGY_FALLBACK_MESSAGE =
+  "AI 试了多次，仍没有写出一份事实可靠、达到标准的针对性简历。你可以直接使用通用简历继续投递，或者不继续投递这个岗位。";
+
 const EVIDENCE_EXHAUSTION_REASONS = new Set<ResumeStrategyFallbackStopReason>([
   "narrative_limit",
   "repeated_cycle",
@@ -40,6 +44,6 @@ export function tailoredResumeFallbackDecision(
     mode: "choose_resume_strategy",
     options: ["use_general_resume", "stop_application"],
     reason:
-      "现有经历暂时无法支持一份可信、与该岗位足够匹配的针对性简历",
+      "多次尝试后，仍没有得到一份事实可靠、达到标准的针对性简历",
   };
 }

@@ -26,6 +26,10 @@ export type ApplicationAssetChoice = Pick<
   ApplicationCreateInput, "jdId" | "resumeId" | "resumeFileId"
 >;
 
+/** What a stored application, or a submission that already happened, says about its assets. */
+export type ApplicationAssetLinks = Pick<ApplicationRecord,
+  "jdId" | "resumeId" | "resumeFileId" | "jdTitleSnapshot" | "resumeTitleSnapshot" | "resumeContentHashSnapshot">;
+
 interface FrozenAsset extends ApplicationReferenceOption {
   /** 0 for an asset without one: a file, or an asset that is gone. */
   localVersion: number;
@@ -65,7 +69,7 @@ export class ApplicationAssets {
    */
   public async freeze(
     choice: ApplicationAssetChoice,
-    current?: ApplicationRecord,
+    current?: ApplicationAssetLinks,
   ): Promise<FrozenApplicationAssets> {
     const { resumeId, resumeFileId } = resumeChoice(choice, current);
     return {
@@ -79,7 +83,7 @@ export class ApplicationAssets {
   public async assertUnchanged(
     frozen: FrozenApplicationAssets,
     choice: ApplicationAssetChoice,
-    current?: ApplicationRecord,
+    current?: ApplicationAssetLinks,
   ): Promise<void> {
     const live = await this.freeze(choice, current).catch(() => undefined);
     if (!isDeepStrictEqual(live, frozen)) throw new Error(ASSETS_CHANGED);
@@ -89,6 +93,7 @@ export class ApplicationAssets {
   public async snapshots(
     input: ApplicationCreateInput | ApplicationUpdateInput,
     current?: ApplicationRecord,
+    sent?: ApplicationAssetLinks,
   ): Promise<ApplicationSnapshots> {
     const { resumeId, resumeFileId } = resumeChoice(input, current);
     const sameJd = Boolean(current) && (input.jdId ?? null) === current!.jdId;
@@ -98,7 +103,7 @@ export class ApplicationAssets {
       jdId: sameJd ? null : input.jdId ?? null,
       resumeId: sameResume ? null : resumeId,
       resumeFileId: sameResume ? null : resumeFileId,
-    });
+    }, sent);
     const given: Partial<ApplicationCreateInput> = input;
     return {
       resumeFileId,
@@ -123,14 +128,14 @@ export class ApplicationAssets {
     }) : null;
   }
 
-  #freezeJd(id: string, current?: ApplicationRecord): FrozenAsset {
+  #freezeJd(id: string, current?: ApplicationAssetLinks): FrozenAsset {
     const live = this.#entity("job_description", id);
     if (live) return { id, ...live };
     if (current?.jdId !== id) throw new Error(`引用资产 ${id} 不存在`);
     return { id, title: current.jdTitleSnapshot ?? MISSING_TITLE, localVersion: 0 };
   }
 
-  #freezeResume(id: string, current?: ApplicationRecord): FrozenApplicationAssets["resume"] {
+  #freezeResume(id: string, current?: ApplicationAssetLinks): FrozenApplicationAssets["resume"] {
     const live = this.#entity("resume", id);
     const linked = current?.resumeId === id;
     if (!live) {
@@ -143,7 +148,7 @@ export class ApplicationAssets {
     return { id, ...live, file: false, contentHash };
   }
 
-  async #freezeFile(id: string, current?: ApplicationRecord): Promise<FrozenApplicationAssets["resume"]> {
+  async #freezeFile(id: string, current?: ApplicationAssetLinks): Promise<FrozenApplicationAssets["resume"]> {
     const live = (await this.files.list()).find((item) => item.id === id);
     if (live) return { id, title: live.title, localVersion: 0, file: true, contentHash: live.sha256 };
     if (current?.resumeFileId !== id) throw new Error("所选简历文件不存在，请重新选择");
@@ -194,7 +199,7 @@ export class ApplicationAssets {
 /** One resume at most. A writer that does not know about files leaves the current one alone. */
 export function resumeChoice(
   choice: ApplicationAssetChoice,
-  current?: ApplicationRecord,
+  current?: ApplicationAssetLinks,
 ): { resumeId: string | null; resumeFileId: string | null } {
   const resumeId = choice.resumeId || null;
   const resumeFileId = choice.resumeFileId === undefined
@@ -215,7 +220,7 @@ export function previousResume(current: ApplicationRecord): ApplicationResumeRef
 }
 
 function frozenResume(
-  current: ApplicationRecord, id: string, file: boolean,
+  current: ApplicationAssetLinks, id: string, file: boolean,
 ): NonNullable<FrozenApplicationAssets["resume"]> {
   return {
     id, title: current.resumeTitleSnapshot ?? MISSING_TITLE, localVersion: 0, file,

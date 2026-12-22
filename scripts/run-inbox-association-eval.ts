@@ -17,10 +17,6 @@ import { createCooltoAgent } from "../src/agent/create-agent.js";
 import { createConfiguredModelDependencies } from
   "../src/agent/create-configured-dependencies.js";
 import { SYSTEM_PROMPT_VERSION } from "../src/agent/system-prompt.js";
-import { CooltoApiClient } from "../src/api/coolto-api-client.js";
-import { KeychainSessionStore } from "../src/auth/keychain-session-store.js";
-import { ensureAuthenticated } from "../src/auth/session-manager.js";
-import { performEmailOtpLogin } from "../src/cli/login.js";
 import { loadLocalEnv, readConfig } from "../src/config.js";
 import { filterApplications } from
   "../src/desktop/main/application-library/application-sync-mapping.js";
@@ -46,15 +42,12 @@ const inputPath = argument("--input");
 if (!inputPath) throw new Error("用 --input 指定本地 JSONL 评测集");
 const cases = await loadInboxAssociationCases(resolve(inputPath));
 const config = readConfig();
-const apiClient = new CooltoApiClient({ baseUrl: config.apiBaseUrl });
-const sessionStore = new KeychainSessionStore({ apiBaseUrl: config.apiBaseUrl });
-await ensureAuthenticated(
-  apiClient, sessionStore, config.apiBaseUrl, performEmailOtpLogin,
-);
-const modelDependencies = createConfiguredModelDependencies(
-  config,
-  () => apiClient.getSessionToken(),
-);
+if (!config.apiKey?.trim()) {
+  throw new Error(
+    "eval:inbox-association 需要你自己的模型 Key：在 .env 里填写 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL",
+  );
+}
+const modelDependencies = createConfiguredModelDependencies(config);
 const reports = [];
 for (const evalCase of cases) reports.push(await runCase(evalCase));
 const metrics = inboxAssociationMetrics(reports.map((report) => report.decision));

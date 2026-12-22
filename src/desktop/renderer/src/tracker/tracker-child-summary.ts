@@ -18,7 +18,8 @@ export function interviewTimeLabel(item: Pick<InterviewRound, "scheduledAt" | "t
   if (!isIanaTimeZone(item.timezone) || item.timezone === here) return local;
   const there = wallTimeOf(item.scheduledAt, item.timezone);
   return there === wallTimeOf(item.scheduledAt, here)
-    ? local : `${local}（${item.timezone} ${there.replace("T", " ")}）`;
+    ? local : translateFormat("{time}（{timezone} {there}）",
+      { time: local, timezone: item.timezone, there: there.replace("T", " ") });
 }
 
 /** What a confirmation is about to save or delete; of an update only what changes. */

@@ -8,6 +8,7 @@ import { APPLICATION_DRAG_TYPE, applicationStage } from "../tracker/application-
 import { trackerNow } from "../tracker/tracker-clock";
 import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } from "../tracker/upcoming";
 import { localeCode, translate } from "../i18n/locale";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
 
 const props = defineProps<{
@@ -74,7 +75,7 @@ function dateLabel(value: string | null): string {
           <Link2 :size="12" aria-hidden="true" />{{ application.jdTitleSnapshot }}
         </span>
         <span v-if="application.resumeTitleSnapshot">
-          <FileText :size="12" aria-hidden="true" />{{ application.resumeTitleSnapshot }}
+          <FileText :size="12" aria-hidden="true" />{{ resumeHostLabel(application.resumeTitleSnapshot) }}
         </span>
       </div>
     </button>

@@ -48,15 +48,7 @@ export function buildResumeSkeleton(
   );
   return {
     language,
-    contact: {
-      name: snapshot.profile.fullName,
-      email: snapshot.profile.contactEmail,
-      phone: snapshot.profile.phone,
-      location: snapshot.profile.location,
-      linkedin: snapshot.profile.linkedinUrl,
-      github: snapshot.profile.githubUrl,
-      website: snapshot.profile.personalWebsite,
-    },
+    contact: resumeContact(snapshot.profile),
     sections,
     layout_template_id: snapshot.template.templateId,
     layout_profile_version: snapshot.template.profileVersion,
@@ -78,6 +70,18 @@ export function buildResumeSkeleton(
       // an arbitrary 98% comfort band, is the upper gate.
       maximum: 1,
     },
+  };
+}
+
+export function resumeContact(profile: ResumeSourceSnapshot["profile"]): ResumeStructure["contact"] {
+  return {
+    name: profile.fullName,
+    email: profile.contactEmail,
+    phone: profile.phone,
+    location: profile.location,
+    linkedin: profile.linkedinUrl,
+    github: profile.githubUrl,
+    website: profile.personalWebsite,
   };
 }
 

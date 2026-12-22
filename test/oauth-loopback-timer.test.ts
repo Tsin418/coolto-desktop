@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { get } from "node:http";
 import { register } from "node:module";
 import test, { mock } from "node:test";
 
@@ -74,4 +75,24 @@ test("a sign-in nobody finishes still times out after 5 minutes", async () => {
   assert.equal(await outcome, "OAuth authorization timed out");
   await drainRejections();
   assert.deepEqual(unhandled.map(String), []);
+});
+
+test("a request with a broken address is refused and the sign-in goes on", async (t) => {
+  mock.timers.reset();
+  let opened = "";
+  const stop = new AbortController();
+  t.after(() => { stop.abort(); });
+  const outcome = connect({ openExternal: async (url) => { opened = url; }, signal: stop.signal })
+    .then(() => "resolved", (error: Error) => error.message);
+  while (!opened) await new Promise<void>((resolve) => setImmediate(resolve));
+  const redirect = new URL(new URL(opened).searchParams.get("redirect_uri")!);
+  const status = await new Promise((resolve, reject) => {
+    get({ host: "127.0.0.1", port: redirect.port, path: "//", timeout: 3_000 }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on("error", reject).on("timeout", () => { reject(new Error("no answer")); });
+  });
+  assert.equal(status, 400);
+  stop.abort();
+  assert.equal(await outcome, "已取消登录邮箱");
 });

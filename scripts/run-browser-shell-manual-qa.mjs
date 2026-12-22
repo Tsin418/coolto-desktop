@@ -22,7 +22,7 @@ try {
   const exitCode = await runElectron();
   if (exitCode !== 0) throw new Error(`Manual Browser Shell QA exited with ${exitCode}`);
 } finally {
-  await rm(userDataDirectory, { recursive: true, force: true });
+  await rm(userDataDirectory, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
 }
 
 function runElectron() {

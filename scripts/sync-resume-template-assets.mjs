@@ -202,6 +202,13 @@ async function verifyLock() {
 }
 
 if (!checkOnly) {
+  if (!(await exists(webRoot))) {
+    console.error(
+      `sync:resume-template 只供维护者使用：它从不公开的 cv-agent-app 仓库复制文件，这里没有找到 ${webRoot}。\n` +
+      "其他改动只需要 npm run check:resume-template。",
+    );
+    process.exit(1);
+  }
   await synchronize();
 }
 await verifyLock();

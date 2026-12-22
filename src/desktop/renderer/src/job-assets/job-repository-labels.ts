@@ -6,6 +6,7 @@ import type {
   TrackerSyncStatus,
 } from "../../../shared/types.js";
 import { localeCode, translate } from "../i18n/locale.js";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label.js";
 
 export function jobSubtitle(
   jd: Pick<JobRepositoryJd, "title" | "company" | "targetRole"> & { location?: string | null },
@@ -67,9 +68,10 @@ export function resumeKindLabel(resume: Pick<JobRepositoryResume, "kind">): stri
 
 /** A general and a tailored resume often share a title; only the label shows which is which. */
 export function resumeOptionLabel(
-  { title, targetJdTitle: target, targetJdCompany: company, belowStandard }:
+  { title: saved, targetJdTitle: target, targetJdCompany: company, belowStandard }:
     ApplicationReferenceOptions["resumes"][number],
 ): string {
+  const title = resumeHostLabel(saved);
   const kind = resumeKindLabel({
     kind: target === undefined ? "generic" : target === null ? "missing_jd" : "targeted",
   });

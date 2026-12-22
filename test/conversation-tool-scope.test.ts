@@ -121,7 +121,7 @@ test("IPC sanitizes prompt input and runtime never reads renderer context author
     readFile(new URL("../src/desktop/main/conversation-agent-ipc.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/main/agent-runtime.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(ipc, /current\.agent\.prompt\(sanitizeAgentPromptInput\(input\)\)/u);
+  assert.match(ipc, /current\.agent\.promptInTurn\(sanitizeAgentPromptInput\(input\)\)/u);
   assert.doesNotMatch(runtime, /input\.contextHint/u);
 });
 

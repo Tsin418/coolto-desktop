@@ -11,7 +11,7 @@ export interface AtomicPdfFileOperations {
 }
 
 const NODE_FILE_OPERATIONS: AtomicPdfFileOperations = {
-  write: (path, data) => writeFile(path, data, { flag: "wx" }),
+  write: (path, data) => writeFile(path, data, { flag: "wx", flush: true }),
   // Defender/OneDrive/the indexer briefly lock fresh files in Documents.
   rename: renameWithRetry,
   remove: unlink,

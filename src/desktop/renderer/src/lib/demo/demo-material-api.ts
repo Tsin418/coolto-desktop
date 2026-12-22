@@ -11,6 +11,7 @@ export function createDemoMaterialApi(): MaterialApi {
     list: async () => [],
     get: async () => undefined,
     import: unsupported,
+    readPicture: unsupported,
     processOcr: unsupported,
     confirmOcr: unsupported,
     prepareRelation: unsupported,

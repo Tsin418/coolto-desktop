@@ -16,10 +16,11 @@ const {
 
 const services = computed(() => [
   ...AI_PROVIDER_PRESETS.map(({ id, label }) => ({ value: id, label })),
-  { value: CUSTOM_PROVIDER, label: translate("其他服务（自己填写地址）"), disabled: preset.value !== CUSTOM_PROVIDER },
+  { value: CUSTOM_PROVIDER, label: translate("其他服务（自己填写地址）") },
 ]);
 const modelHint = computed(() => translate(preset.value === "deepseek" ? "例如 deepseek-flash"
   : local.value ? "本机已下载的模型名" : "按服务商文档里的写法填写"));
+const keyPage = computed(() => AI_PROVIDER_PRESETS.find(({ id }) => id === preset.value)?.keyPage);
 const keyHint = computed(() => translate(keepsSavedKey.value ? "已保存，留空则保持不变"
   : local.value ? "本机服务一般不需要，可留空" : "不会显示在界面里"));
 
@@ -74,9 +75,18 @@ watch([result, justSaved, error], () => answer.value?.scrollIntoView?.({ block: 
         type="password"
         name="llm-api-key"
         autocomplete="off"
+        :aria-describedby="local ? undefined : 'ai-provider-key-help'"
         :placeholder="keyHint"
       >
     </label>
+    <p v-if="!local" id="ai-provider-key-help" class="ai-provider-note">
+      <span>
+        {{ $t('API Key 是模型服务商发给你的一串密码，Coolto 凭它使用模型。在服务商网站注册后就能创建，用多少由服务商向你收费。') }}
+        <button v-if="keyPage" class="privacy-link-button" type="button" @click="api.shell.openExternal(keyPage)">
+          {{ $t('去服务商网站创建') }}
+        </button>
+      </span>
+    </p>
     <label>
       <span>{{ $t('上下文长度（可选）') }}</span>
       <input

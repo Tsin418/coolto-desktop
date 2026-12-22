@@ -1,4 +1,4 @@
-import { structuralEvidenceCandidates } from "../quality/evidence-candidates.js";
+import { offeredEvidenceCandidates } from "../quality/evidence-candidates.js";
 import { sha256, stableStringify } from "../stable-snapshot.js";
 import type { ResumeWorkspace } from "./types.js";
 import type {
@@ -21,7 +21,7 @@ export function pendingResumeWorkUnitMap(
 export function workUnitGroupingAction(workspace: ResumeWorkspace) {
   if (workspace.workUnitMap?.status !== "pending") return undefined;
   const evidence = [
-    ...structuralEvidenceCandidates(workspace.sourceSnapshot),
+    ...offeredEvidenceCandidates(workspace.sourceSnapshot),
     ...(workspace.supplementalEvidence ?? []).map((entry) => ({
       evidenceId: entry.evidenceId,
       experienceId: entry.experienceId,

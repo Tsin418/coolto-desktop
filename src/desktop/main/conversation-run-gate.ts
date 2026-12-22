@@ -39,6 +39,33 @@ export class ConversationRunGate {
     });
     return deferred.promise;
   }
+
+  /** Conversations with a message that waits until another conversation is done. */
+  public get waitingConversationIds(): string[] { return [...this.#waiting]; }
+  readonly #waiting = new Set<string>();
+
+  public isBusyElsewhere(conversationId: string): boolean {
+    return this.#conversationId !== undefined && this.#conversationId !== conversationId;
+  }
+
+  /** Enters when no conversation runs any more, or throws when `stop` or a shutdown comes first. */
+  public async beginInTurn(conversationId: string, stop: AbortSignal): Promise<void> {
+    this.#waiting.add(conversationId);
+    const stopped = Promise.withResolvers<void>();
+    const onStop = () => { stopped.resolve(); };
+    stop.addEventListener("abort", onStop);
+    try {
+      while (this.#conversationId && !stop.aborted) {
+        await Promise.race([this.waitForIdle(), stopped.promise]);
+      }
+      stop.throwIfAborted();
+      this.begin(conversationId);
+    } finally {
+      stop.removeEventListener("abort", onStop);
+      this.#waiting.delete(conversationId);
+    }
+  }
+
   public quiesce(): void {
     this.#accepting = false;
     const waiters = this.#sameConversationWaiters.splice(0);

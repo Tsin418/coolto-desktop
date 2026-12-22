@@ -1,12 +1,12 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
-import { randomUUID } from "node:crypto";
 
 import type { JdReader } from "../api/types.js";
 import { ApprovalManager } from "../approvals/approval-manager.js";
 import {
   createJdSaveApprovalDraft,
   createJdSaveApprovalPayload,
+  JD_SAVE_ACTION_TYPE,
 } from "../jd/approval-draft.js";
 import { findDuplicateJd } from "../jd/duplicates.js";
 import { JdProposalStore } from "../jd/proposal-store.js";
@@ -119,7 +119,9 @@ export function createPrepareJdImportTool(
       "粘贴内容用 sourceKind=pasted；从当前浏览器页面提取时用 browser 并逐字传入页面 HTTP(S) URL；" +
       "只给公开 HTTPS 链接、经 fetch_public_https_text 抓取时用 imported 并原样传入 sourceUrl；" +
       "文件导入用 imported。没有可靠 URL 时省略 sourceUrl。" +
-      "用户要求修改时，用修正后的完整参数再调用一次本工具。",
+      "用户要求修改时，用修正后的完整参数再调用一次本工具。" +
+      "一段内容里有几个岗位时，逐个岗位调用本工具，rawText 只放该岗位自己的原文；" +
+      "不用等用户确认前一个，宿主会按顺序逐张显示卡片。",
     parameters,
     execute: async (_toolCallId, params, signal) => {
       const requirements: JdProposalRequirement[] =
@@ -139,8 +141,7 @@ export function createPrepareJdImportTool(
       };
       const saved = await jobs?.listJds({ limit: 500, includeArchived: true }, signal);
       const duplicate = findDuplicateJd(candidate, saved?.items ?? []);
-      const unsaved = proposalStore.getActive();
-      const proposal = proposalStore.create(
+      const job: Parameters<JdProposalStore["create"]> = [
         params.rawText,
         params.title,
         params.company ?? null,
@@ -151,16 +152,20 @@ export function createPrepareJdImportTool(
           url: sourceUrl,
         },
         { location: params.location?.trim() || null, duplicate },
+      ];
+      const same = (item: JdProposal) => isSameJob(item, { ...params, requirements });
+      const corrected = proposalStore.getWaiting().find(same);
+      const onCard = approvalManager.listPending().some(({ actionType }) => actionType === JD_SAVE_ACTION_TYPE)
+        ? proposalStore.getActive() : undefined;
+      // One job at a time is on the card. Another one waits; the host shows it afterwards.
+      const waits = onCard !== undefined && !same(onCard);
+      if (!waits && corrected) proposalStore.clear(corrected.id);
+      const proposal = waits ? proposalStore.wait(job, corrected?.id) : proposalStore.create(...job);
+      const approval = waits ? undefined : await approvalManager.request(
+        createJdSaveApprovalDraft(proposal, proposalStore.getWaiting().map(({ title }) => title)),
+        createJdSaveApprovalPayload(proposal),
       );
 
-      const idempotencyKey = randomUUID();
-      const approval = await approvalManager.request(
-        createJdSaveApprovalDraft(proposal),
-        createJdSaveApprovalPayload(proposal, idempotencyKey),
-      );
-
-      // Only one job can wait for confirmation, so a card for another job is gone now.
-      const lost = unsaved && !isSameJob(unsaved, proposal) ? unsaved.title : undefined;
       const summary = {
         proposalId: proposal.id,
         title: proposal.title,
@@ -168,20 +173,18 @@ export function createPrepareJdImportTool(
         sourceKind: proposal.sourceKind,
         sourceUrl: proposal.sourceUrl,
         requirementsCount: proposal.requirements.length,
-        approvalRequestId: approval.id,
-        ...(lost ? { replacedUnsavedTitle: lost } : {}),
+        ...(approval ? { approvalRequestId: approval.id } : { waitingForEarlierCard: true }),
         ...(duplicate ? { existingJob: duplicate } : {}),
         instruction:
-          (lost
-            ? `上一份待确认的岗位「${lost}」已被本卡片取代，尚未保存：请如实告诉用户，` +
-              "并在用户处理完本卡片后再为它调用一次本工具。"
-            : "") +
           (duplicate
             ? "这个岗位看起来已保存过（见 existingJob）：请告诉用户，并说明接受会另存一份，拒绝则继续用已有的那份。"
             : "") +
           (requirements.length ? "" : "原文没有写岗位要求：请如实告诉用户，匹配前最好补充完整的岗位描述。") +
-          "宿主已显示接受、拒绝和自定义回答的待决策卡片。" +
-          "请简要说明提取结果并等待用户通过卡片决定，不要要求用户输入确认短语。",
+          (waits
+            ? `这个岗位已排队，尚未保存：用户决定「${onCard.title}」的卡片后，宿主会自动显示它的卡片，重启后也会。` +
+              "不要为它再次调用本工具。还有别的岗位就继续逐个准备，然后说明共有几个岗位，请用户逐张决定。"
+            : "宿主已显示接受、拒绝和自定义回答的待决策卡片。" +
+              "请简要说明提取结果并等待用户通过卡片决定，不要要求用户输入确认短语。"),
       };
       return {
         content: [{ type: "text", text: JSON.stringify(summary) }],
@@ -191,10 +194,17 @@ export function createPrepareJdImportTool(
   };
 }
 
-/** A corrected proposal keeps the posting text or the title and company of the first one. */
-function isSameJob(left: JdProposal, right: JdProposal): boolean {
+/**
+ * A corrected proposal keeps the posting text or the title and company of the first one. One
+ * text can hold several jobs, so the text alone counts only when a requirement or the title agrees.
+ */
+function isSameJob(
+  left: JdProposal,
+  right: { rawText: string; title: string; company?: string; requirements: JdProposalRequirement[] },
+): boolean {
   const text = (value: string) => value.replace(/\s+/gu, "");
-  const [a, b] = [text(left.rawText), text(right.rawText)];
-  return a.includes(b) || b.includes(a) ||
-    (left.title.trim() === right.title.trim() && left.company === right.company);
+  const alike = (a: string, b: string) => text(a).includes(text(b)) || text(b).includes(text(a));
+  if (left.title.trim() === right.title.trim() && left.company === (right.company ?? null)) return true;
+  return alike(left.rawText, right.rawText) && (alike(left.title, right.title) ||
+    left.requirements.some((mine) => right.requirements.some((other) => text(mine.text) === text(other.text))));
 }

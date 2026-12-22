@@ -18,8 +18,10 @@ const DUPLICATE_LABELS = {
 export const JD_SAVE_ACTION_TYPE = "jd.save";
 export const JD_SAVE_APPROVAL_SCOPE = "jd.save";
 
+/** `after`: the jobs that get their card once this one is decided. */
 export function createJdSaveApprovalDraft(
   proposal: JdProposal,
+  after: string[] = [],
 ): ApprovalDraft {
   return {
     actionType: JD_SAVE_ACTION_TYPE,
@@ -49,6 +51,7 @@ export function createJdSaveApprovalDraft(
           label: "要求数量",
           value: `${proposal.requirements.length} 条`,
         },
+        ...(after.length ? [{ label: "后面还有", value: after.join("、") }] : []),
       ],
       items: proposal.requirements.map((req) => ({
         title: req.text,
@@ -70,9 +73,10 @@ function sourceLabel(proposal: JdProposal): string {
     ? "网页链接" : SOURCE_LABELS[proposal.sourceKind];
 }
 
+/** Saving the same proposal twice, after a failure or a crash, is one save. */
 export function createJdSaveApprovalPayload(
   proposal: JdProposal,
-  idempotencyKey: string,
+  idempotencyKey = proposal.id,
 ): JdSaveApprovalPayload {
   return {
     proposalId: proposal.id,

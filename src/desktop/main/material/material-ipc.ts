@@ -11,6 +11,7 @@ import type { MaterialAssetV1 } from "../../../material/material-types.js";
 import type { MaterialFileBoundary } from "../../../material/material-file-boundary.js";
 import type { MaterialImportService } from "../../../material/material-import-service.js";
 import type { MaterialOcrService } from "../../../material/material-ocr-service.js";
+import type { PictureTextReader } from "../../../material/picture-text.js";
 import type { MaterialProposalService } from "../../../material/material-proposal-service.js";
 import type { MaterialRepository } from "../../../material/material-repository.js";
 import type { MaterialSearchOptions, MaterialView } from "../../../material/material-view.js";
@@ -24,6 +25,8 @@ export interface MaterialIpcCoreDependencies {
   files: MaterialFileBoundary;
   importer: MaterialImportService;
   ocr: MaterialOcrService;
+  /** Absent in the separate material window, which has no chat. */
+  pictures?: PictureTextReader;
   proposals: MaterialProposalService;
   views: DesktopMaterialViewService;
   deleteImpact: DesktopMaterialDeleteImpactService;
@@ -47,7 +50,7 @@ function resolveMaterialIpcDependencies(
 }
 
 export const MATERIAL_IPC_CHANNELS = [
-  "material:select", "material:capture-file", "material:list", "material:get", "material:import", "material:ocr",
+  "material:select", "material:capture-file", "material:list", "material:get", "material:import", "material:ocr", "material:read-picture",
   "material:ocr-confirm", "material:relation:prepare", "material:relation:approve",
   "material:relation:reject", "material:delete:preview", "material:delete:cancel",
   "material:delete:confirm", "material:export", "material:restore",
@@ -79,6 +82,8 @@ export function registerMaterialIpc(ipcMain: IpcMain, source: MaterialIpcDepende
     const dependencies = await resolveMaterialIpcDependencies(source);
     return processOcr(dependencies, materialId);
   });
+  ipcMain.handle("material:read-picture", async (_event, picture: unknown) =>
+    (await resolveMaterialIpcDependencies(source)).pictures?.read(picture));
   ipcMain.handle("material:ocr-confirm", async (_event, materialId: string, correctedText?: string) => {
     const dependencies = await resolveMaterialIpcDependencies(source);
     return confirmOcr(dependencies, materialId, correctedText);

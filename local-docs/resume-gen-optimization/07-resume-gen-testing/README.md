@@ -51,7 +51,7 @@ npx esbuild src/cli/electron-main.ts --bundle --platform=node --format=cjs \
 ./node_modules/.bin/electron out/cli/electron-main.cjs \
   --no-timeout \
   --auto-approve \
-  --attach local-output/chen-jiansheng.pdf \
+  --attach local-output/sample-resume.pdf \
   --prompt-file local-output/generate-prompt.txt \
   --dump-resume local-output/cli-resume.json
 ```
@@ -62,7 +62,7 @@ npx esbuild src/cli/electron-main.ts --bundle --platform=node --format=cjs \
 ./node_modules/.bin/electron out/cli/electron-main.cjs \
   --max-minutes 5 \
   --auto-approve \
-  --attach local-output/chen-jiansheng.pdf \
+  --attach local-output/sample-resume.pdf \
   --prompt-file local-output/generate-prompt.txt \
   --dump-resume local-output/cli-resume.json
 ```
@@ -109,7 +109,7 @@ npx esbuild src/cli/electron-main.ts --bundle --platform=node --format=cjs \
 # 建议重定向日志便于分析
 { time ./node_modules/.bin/electron out/cli/electron-main.cjs \
   --no-timeout --auto-approve \
-  --attach local-output/chen-jiansheng.pdf \
+  --attach local-output/sample-resume.pdf \
   --prompt-file local-output/generate-prompt.txt \
   --dump-resume local-output/cli-resume.json; } > local-output/run.log 2>&1
 ```
@@ -148,7 +148,7 @@ npm run pdf:export -- --structure local-output/cli-resume.json --out local-outpu
 for r in 1 2 3; do
   ./node_modules/.bin/electron out/cli/electron-main.cjs \
     --max-minutes 5 --auto-approve \
-    --attach local-output/chen-jiansheng.pdf \
+    --attach local-output/sample-resume.pdf \
     --prompt-file local-output/generate-prompt.txt \
     --dump-resume "local-output/final-r$r.json" > "local-output/final-r$r.log" 2>&1
 done

@@ -152,7 +152,7 @@ const stageCopy: Record<EmptyStateStage, { title: string; description: string }>
   ai_setup: {
     title: "先连接你的 AI 模型",
     description:
-      "Coolto 用你自己的模型服务来对话、整理经历和写简历。准备好服务商的 API Key，填一次就行，它只保存在这台电脑上。",
+      "Coolto 用你自己的模型服务来对话、整理经历和写简历，需要一个 API Key。还没有也没关系，设置里写了去哪里创建；填一次就行，它只保存在这台电脑上。",
   },
   experience_intake: {
     title: "先建立你的专属经历仓库",

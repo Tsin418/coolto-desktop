@@ -12,7 +12,7 @@ import { ResumeDraftEditingService } from "../src/desktop/main/resume-drafts/dra
 import { ResumeDraftFileRepository } from "../src/desktop/main/resume-drafts/draft-file-repository.js";
 import { ResumeDraftService } from "../src/desktop/main/resume-drafts/resume-draft-service.js";
 import { ResumePdfExportService } from "../src/desktop/main/resume-pdf-export-service.js";
-import { assertResumeWorkspaceCurrent } from "../src/desktop/main/resume-drafts/resume-conversation-restorer.js";
+import { draftWithCurrentSources } from "../src/desktop/main/resume-drafts/draft-source-refresh.js";
 import { AgentRuntimeEvents } from "../src/desktop/main/agent-runtime-events.js";
 import { ResumeDraftCloudLinker } from "../src/desktop/main/resume-library/resume-draft-cloud-linker.js";
 import { ResumeGenerationTraceStore } from "../src/resume/performance/generation-trace-store.js";
@@ -452,11 +452,10 @@ test("restart reads the persisted draft through the repository and restorer", as
     const restored = await restarted.get(ARTIFACT_ID);
     assert.equal(restored.workspace.revision, ready.revision);
     assert.equal(restored.workspace.sourceSnapshot.sourceFingerprint, ready.sourceSnapshot.sourceFingerprint);
-    await assertResumeWorkspaceCurrent(
-      restored.workspace,
-      { get: (artifactId) => restarted.get(artifactId) },
-      { sourceBuilder: createWorkspaceSnapshotBuilder() },
-    );
+    const current = await draftWithCurrentSources(ARTIFACT_ID, new ResumeDraftService(OWNER_ID, restarted), {
+      sourceBuilder: createWorkspaceSnapshotBuilder(),
+    } as never);
+    assert.deepEqual("draft" in current && current.draft.workspace, restored.workspace);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

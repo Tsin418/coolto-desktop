@@ -41,6 +41,7 @@ textarea {
 .repository-search:focus-within,
 .experience-search:focus-within,
 .material-library-search:focus-within,
+.conversation-search:focus-within,
 .approval-custom:focus-within {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent);
 }

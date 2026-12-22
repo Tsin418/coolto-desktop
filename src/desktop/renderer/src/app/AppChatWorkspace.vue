@@ -25,6 +25,7 @@ import ChatComposerHost from "./ChatComposerHost.vue";
 import ChatHeaderHost from "./ChatHeaderHost.vue";
 import MatchReportCards from "./MatchReportCards.vue";
 import { rematch } from "./rematch";
+import { GENERAL_RESUME_PROMPT, regenerateResume } from "./regenerate-resume";
 import { translateSentences } from "../i18n/host-sentences";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { editSentMessage } from "../chat/edit-sent-message";
@@ -84,8 +85,9 @@ const messagesWithLiveStatus = computed<ChatMessage[]>(() => {
 const showRunTerminal = computed(() => {
   const terminal = current.value?.lastRun;
   if (!terminal || terminal.status === "completed" || running.value || runError.value) return false;
-  return terminal.status !== "ready_for_approval" ||
-    resumeWorkspace.activeDraft.value?.generationReady === true;
+  if (terminal.status === "ready_for_approval") return resumeWorkspace.activeDraft.value?.generationReady === true;
+  // A card that waits now is newer than the end of the run before it.
+  return !pendingApproval.value;
 });
 /** The last message got no answer: asking again sends that message, not another one. */
 const unanswered = computed(() => current.value?.messages.at(-1)?.role === "user");
@@ -95,7 +97,6 @@ const editableId = computed(() => running.value || props.composerDisabled || pro
 const editMessage = (message: ChatMessage) => editSentMessage(message, {
   restoreFile: conversationAttachment.restore, reference: props.shell.referenceOf(message) });
 const { elapsed: streamingElapsed } = useStreamingElapsed(props.shell.running);
-const GENERAL_RESUME_PROMPT = "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。";
 function sendRequest(text: string): void { void send(translateSentences(text)); }
 function continueLastRun(): void { sendRequest("请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。"); }
 function restartLastRun(): void {
@@ -109,7 +110,7 @@ function restartLastRun(): void {
           <div ref="scroller" class="message-scroller">
             <div v-if="current" class="message-stream">
               <EmptyState
-                v-if="current.messages.length === 0 && !running"
+                v-if="current.messages.length === 0 && !running && !pendingApproval"
                 :stage="emptyStages.stage.value"
                 @draft-prompt="publishComposerDraft"
                 @use-prompt="send"
@@ -150,9 +151,9 @@ function restartLastRun(): void {
                   @generate-general="sendRequest(GENERAL_RESUME_PROMPT)"
                 />
               </template>
-              <ChatRunTerminal v-if="showRunTerminal" :terminal="current.lastRun!" @continue="continueLastRun" @restart="restartLastRun" @open-draft="openResumeDraft" />
+              <ChatRunTerminal v-if="showRunTerminal" :terminal="current.lastRun!" @continue="continueLastRun" @restart="restartLastRun" @regenerate="regenerateResume(shell, current.lastRun!)" @open-draft="openResumeDraft" />
               <article
-                v-if="toolRuns.length || streamingText"
+                v-if="toolRuns.length || streamingText || (running && !pendingApproval)"
                 class="chat-message role-assistant live-response chrome-enter"
                 data-testid="chat-live-response"
               >
@@ -161,7 +162,7 @@ function restartLastRun(): void {
                   v-if="streamingText"
                   :content="streamingText"
                 />
-                <span v-if="running" class="stream-status"><span class="stream-dot" aria-hidden="true" /><span class="stream-elapsed">{{ streamingElapsed }}</span></span>
+                <span v-if="running" class="stream-status"><span class="stream-dot" aria-hidden="true" /><span v-if="!toolRuns.length && !streamingText" role="status">{{ $t('正在处理') }}</span><span class="stream-elapsed">{{ streamingElapsed }}</span></span>
               </article>
               <ResumeArtifactCard
                 v-for="artifact in current.resumeArtifacts.filter(

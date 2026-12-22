@@ -64,7 +64,7 @@ function runTests(files) {
   });
 }
 
-process.stdout.write("Phase 2 自动化 QA（worktree）\n");
+process.stdout.write("Phase 2 自动化 QA\n");
 process.stdout.write("=".repeat(56) + "\n\n");
 for (const suite of AUTOMATED_SUITES) {
   process.stdout.write(`▶ ${suite.checklist}\n`);
@@ -95,8 +95,6 @@ process.stdout.write("仍需手测（脚本无法替代）：\n");
 for (const row of MANUAL_ONLY) {
   process.stdout.write(`  [${row.id}] ${row.item} — ${row.reason}\n`);
 }
-process.stdout.write("\n手测清单: .cursor-pm/evidence/phase-2-manual-test-checklist.md\n");
-process.stdout.write("（主仓路径；worktree 内文件相同）\n");
 
 function runNodeScript(script) {
   return new Promise((resolveRun, reject) => {

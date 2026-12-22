@@ -22,6 +22,7 @@ import {
   syncLabel,
 } from "../tracker/application-labels";
 import { useApplicationEditForm } from "../tracker/use-application-edit-form";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import ApplicationAssetLinks from "./ApplicationAssetLinks.vue";
 import ApplicationEditorFields from "./ApplicationEditorFields.vue";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
@@ -142,7 +143,7 @@ function save(): void {
         <div><dt>{{ $t('投递时间') }}</dt><dd>{{ application.appliedAt ? new Date(application.appliedAt).toLocaleString($locale()) : $t('待确认') }}</dd></div>
         <div><dt>{{ $t('投递方式') }}</dt><dd>{{ deliveryLabel(application.deliveryMethod) }}</dd></div>
         <div><dt>{{ $t('关联 JD') }}</dt><dd>{{ application.jdTitleSnapshot ?? $t('未关联') }}</dd></div>
-        <div><dt>{{ $t('投递简历') }}</dt><dd>{{ application.resumeTitleSnapshot ?? $t('未关联') }}{{ application.resumeFileId ? ` · ${$t('原始文件')}` : '' }}</dd></div>
+        <div><dt>{{ $t('投递简历') }}</dt><dd>{{ resumeHostLabel(application.resumeTitleSnapshot ?? $t('未关联')) }}{{ application.resumeFileId ? ` · ${$t('原始文件')}` : '' }}</dd></div>
         <div>
           <dt>{{ $t('简历版本') }}</dt>
           <dd>{{ application.resumeContentHashSnapshot

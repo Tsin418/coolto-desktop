@@ -191,7 +191,7 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
     await writeFile(
       temporary,
       this.codec.encodeText(JSON.stringify(manifest)),
-      { mode: 0o600 },
+      { mode: 0o600, flush: true },
     );
     await replaceDeliveryResumeFile(temporary, this.#manifestPath);
   }
@@ -200,7 +200,7 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     const destination = this.#blobPath(fileId);
     const temporary = `${destination}.${randomUUID()}.tmp`;
-    await writeFile(temporary, this.codec.encodeBytes(content), { mode: 0o600 });
+    await writeFile(temporary, this.codec.encodeBytes(content), { mode: 0o600, flush: true });
     await replaceDeliveryResumeFile(temporary, destination);
   }
 

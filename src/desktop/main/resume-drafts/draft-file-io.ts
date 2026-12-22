@@ -21,7 +21,7 @@ export async function writeDraftFileAtomically(
 ): Promise<void> {
   const temporary = `${destination}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temporary, encoded, { mode: 0o600 });
+    await writeFile(temporary, encoded, { mode: 0o600, flush: true });
     await retryRename(temporary, destination);
   } catch (error: unknown) {
     // The temporary file holds the full (encrypted) draft; never leave it behind.

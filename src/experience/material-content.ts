@@ -7,6 +7,8 @@ const MARKERS = [
   /^\{"schema":"material\.citation",.*\}$/u,
 ];
 
+const SOURCE_HEADING = /^【材料沉淀：.+｜\d{4}-\d{2}-\d{2}】$/u;
+
 export function stripMaterialMarkers(content: string): string {
   return splitMaterialMarkers(content).text;
 }
@@ -23,4 +25,16 @@ export function splitMaterialMarkers(content: string): { text: string; markers: 
 
 export function joinMaterialMarkers(text: string, markers: string): string {
   return text && markers ? `${text}\n\n${markers}` : text;
+}
+
+/**
+ * True when `position` lies in a heading the app wrote above added material: its source with the
+ * day, or the name of a section below that. People see where a text came from; it is no fact.
+ */
+export function isMaterialHeading(content: string, position: number): boolean {
+  const start = content.lastIndexOf("\n", position - 1) + 1;
+  const end = content.indexOf("\n", position);
+  const line = content.slice(start, end < 0 ? undefined : end).trim();
+  if (SOURCE_HEADING.test(line)) return true;
+  return /^【[^】]+】$/u.test(line) && content.slice(0, start).split("\n").some((above) => SOURCE_HEADING.test(above.trim()));
 }

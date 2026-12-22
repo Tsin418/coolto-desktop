@@ -20,7 +20,7 @@ const emit = defineEmits<{
   send: [text: string, reference?: ResumeChatReference];
   cancel: [];
   selectAttachment: [];
-  selectAttachmentFile: [file: File];
+  selectAttachmentFile: [file: File, others: number];
   removeAttachment: [];
   clearResumeContext: [];
   requestLocalCopy: [];
@@ -45,7 +45,8 @@ const {
   handleFileInput,
   handlePaste,
 } = useComposerDrop({
-  selectAttachmentFile: (file) => emit("selectAttachmentFile", file),
+  selectAttachmentFile: (file, others) => emit("selectAttachmentFile", file, others),
+  blocked: () => Boolean(props.disabled || props.running || props.guided),
   selectResumeReference: selectReference,
 });
 
@@ -162,6 +163,7 @@ function selectReference(selected: ResumeChatReference): void {
       >
         {{ attachmentError }}
       </p>
+      <slot name="notice" />
       <ComposerResumeContext
         v-if="effectiveReference"
         :reference="effectiveReference"
@@ -176,7 +178,7 @@ function selectReference(selected: ResumeChatReference): void {
         tabindex="-1"
         aria-hidden="true"
         data-testid="chat-composer-file"
-        accept=".pdf,.docx,.txt,.md,.markdown"
+        accept=".pdf,.docx,.txt,.md,.markdown,.png,.jpg,.jpeg"
         @change="handleFileInput"
       />
       <textarea

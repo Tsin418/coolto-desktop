@@ -1,5 +1,6 @@
 import type { BulletEvidenceBinding, ResumeSourceSnapshot } from "../source-types.js";
-import { splitEvidenceRanges } from "../evidence-ranges.js";
+import { isMaterialHeading } from "../../experience/material-content.js";
+import { sourceEvidenceRanges } from "../evidence-ranges.js";
 import { matchedRequirementIdsForText } from "./requirement-coverage.js";
 import type { AvailableEvidenceCandidate } from "./types.js";
 
@@ -51,7 +52,7 @@ export function structuralEvidenceCandidates(
 ): AvailableEvidenceCandidate[] {
   return snapshot.experiences
     .flatMap((experience) =>
-      splitEvidenceRanges(experience.content).map((range) => ({
+      sourceEvidenceRanges(snapshot, experience.content).map((range) => ({
           evidenceId: evidenceId(experience.id, range.start, range.end),
           experienceId: experience.id,
           revisionId: experience.revisionId,
@@ -66,11 +67,20 @@ export function structuralEvidenceCandidates(
     );
 }
 
+/** The facts for a new text: everything but the headings the app wrote into the experience. */
+export function offeredEvidenceCandidates(
+  snapshot: ResumeSourceSnapshot,
+): AvailableEvidenceCandidate[] {
+  const contents = new Map(snapshot.experiences.map((experience) => [experience.id, experience.content]));
+  return structuralEvidenceCandidates(snapshot).filter((candidate) =>
+    !isMaterialHeading(contents.get(candidate.experienceId) ?? "", candidate.sourceStart));
+}
+
 /** Candidates that can support a standalone writer bullet without padding. */
 export function writableEvidenceCandidates(
   snapshot: ResumeSourceSnapshot,
 ): AvailableEvidenceCandidate[] {
-  return structuralEvidenceCandidates(snapshot).filter(
+  return offeredEvidenceCandidates(snapshot).filter(
     (candidate) => !isStandaloneScalarEvidence(candidate.sourceQuote),
   );
 }

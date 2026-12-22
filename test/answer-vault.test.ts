@@ -86,7 +86,7 @@ test("Answer Vault tools expose scoped reads and prepare without direct writes",
   const { store, approvals } = setup();
   const tools = createAnswerVaultTools({ store, approvals });
   assert.deepEqual(tools.map((tool) => tool.name), [
-    "get_answer_vault", "prepare_answer_vault_entry",
+    "get_answer_vault", "prepare_answer_vault_entry", "prepare_answer_vault_removal",
   ]);
 
   const result = await tools[1]!.execute("call-1", payload);

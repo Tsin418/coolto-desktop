@@ -68,7 +68,7 @@ export class MailConnectionFile {
     try {
       await writeFile(temporary, safeStorage.encryptString(JSON.stringify(
         scopedEnvelope(this.apiBaseUrl, this.ownerId, values),
-      )), { mode: 0o600 });
+      )), { mode: 0o600, flush: true });
       await renameAgentFile(temporary, this.#path);
     } catch (error) {
       await unlink(temporary).catch(() => undefined);

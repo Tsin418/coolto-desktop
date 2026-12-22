@@ -291,3 +291,13 @@ test("a failed export is reported, and opening a draft or leaving it takes the r
   workspace.clear();
   assert.equal(workspace.error.value, undefined);
 });
+
+// A button that is switched off loses the keyboard focus: after an export the next Tab started at the
+// top of the window. A second click while it works is ignored by use-resume-delivery anyway.
+test("the save and export buttons keep the focus while they work", async () => {
+  const buttons = await headerButtons(draft(), { exporting: true, savingToLibrary: true });
+  for (const name of ["保存到简历库", "导出到本地文件"]) {
+    const button = buttons.find((entry: any) => String(entry.label).startsWith(name));
+    assert.equal(Boolean(button?.disabled), false, name);
+  }
+});

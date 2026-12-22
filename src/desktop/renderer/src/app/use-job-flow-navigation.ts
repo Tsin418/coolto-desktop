@@ -81,9 +81,10 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
     action: "generate" | "match",
     jdId: string,
     title: string,
+    company?: string | null,
   ): Promise<void> {
     await deps.createChat();
-    await deps.send(translateSentences(buildJdActionInstruction(action, title)), {
+    await deps.send(translateSentences(buildJdActionInstruction(action, title, company)), {
       action,
       jdId,
       title,

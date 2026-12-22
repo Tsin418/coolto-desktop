@@ -84,10 +84,10 @@ test("a skipped critical-skill warning stays visible on an exportable resume", (
 
 test("file-backed update explains natural-language gaps without metrics", () => {
   const messages = appendResumeRunFeedback({
-    messages: turn("这是我的 LongBridge 作品", "add_resume_material", {
+    messages: turn("这是我的 BlueHarbor 作品", "add_resume_material", {
       addedEvidence: [{ text: "verified" }],
     }),
-    userText: "这是我的 LongBridge 作品",
+    userText: "这是我的 BlueHarbor 作品",
     state: incompleteState(["bullet_tail_too_short"]),
   });
 

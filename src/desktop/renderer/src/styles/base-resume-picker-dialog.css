@@ -126,10 +126,35 @@
   gap: 8px;
 }
 
-@media (max-width: 1040px) {
+/* Below this width the chat (430 px) and the panel (480 px) do not fit next to the sidebar. */
+@media (max-width: 1160px) {
+  .workspace-body:has(> .artifact-panel, > .jd-detail-panel, > .match-report-panel) > .chat-pane {
+    min-width: 300px;
+  }
+
   .artifact-panel {
     width: 480px;
-    min-width: 420px;
+    min-width: 0;
+  }
+
+  .artifact-header {
+    height: auto;
+    padding-block: 6px;
+  }
+
+  .artifact-title-wrap {
+    flex-wrap: wrap;
+    gap: 2px 9px;
+  }
+
+  .artifact-title-wrap > .artifact-local-state {
+    white-space: normal;
+  }
+
+  .jd-detail-panel,
+  .match-report-panel {
+    flex-shrink: 1;
+    min-width: 0;
   }
 }
 
@@ -139,18 +164,20 @@
     min-width: 220px;
   }
 
+  /* No room side by side: the open panel takes the place of the chat. */
   .jd-detail-panel,
-  .match-report-panel {
-    display: none;
-  }
-
-  /* No room side by side: the open preview takes the place of the chat. */
+  .match-report-panel,
   .artifact-panel {
     width: 100%;
     min-width: 0;
   }
 
   .workspace-body:has(> .artifact-panel) > .chat-pane {
+    display: none;
+  }
+
+  .workspace-body:has(> .jd-detail-panel) > .chat-pane,
+  .workspace-body:has(> .match-report-panel) > .chat-pane {
     display: none;
   }
 

@@ -183,5 +183,6 @@ async function writeAtomic(
 }
 
 function filenameTimestamp(value: Date): string {
-  return value.toISOString().replace(/[.:]/gu, "-");
+  const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 19).replace(/:/gu, "-");
 }

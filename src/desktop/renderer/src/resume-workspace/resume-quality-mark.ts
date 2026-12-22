@@ -4,7 +4,7 @@ import {
 } from "../../../../resume/workspace/below-standard-delivery.js";
 import { resumeShortfallReason } from "../../../../resume/workspace/blocked-reason.js";
 import type { ResumeLibraryEntry } from "../../../shared/types.js";
-import { localeCode, translate, translateFormat } from "../i18n/locale.js";
+import { joinWords, translate, translateFormat } from "../i18n/locale.js";
 
 type SavedQuality = Pick<NonNullable<ResumeLibraryEntry["cloud"]>, "qualityStatus" | "qualityIssues">;
 
@@ -31,5 +31,5 @@ export function belowStandardSummary(reasons: readonly string[]): string {
 }
 
 export function joinReasons(reasons: readonly string[]): string {
-  return reasons.join(localeCode() === "zh-CN" ? "、" : ", ");
+  return joinWords(reasons);
 }

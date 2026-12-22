@@ -3,6 +3,7 @@ import type {
   AgentTaskProposalView, ApplicationRecord, DesktopApi, InterviewRound,
 } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { translateFormat } from "../i18n/locale.js";
 
 export function useApplicationLoopDialog(input: {
   api: DesktopApi; conversationId: string; application: ApplicationRecord;
@@ -14,10 +15,11 @@ export function useApplicationLoopDialog(input: {
   const busy = shallowRef(false);
   const error = shallowRef<string>();
   const scheduled = input.interviews.filter((item) => item.status === "scheduled");
+  const job = { company: input.application.companyName, role: input.application.roleName };
   const form = reactive({
     goal: input.kind === "follow_up"
-      ? `跟进 ${input.application.companyName} 的 ${input.application.roleName} 投递`
-      : `为 ${input.application.companyName} 的 ${input.application.roleName} 面试准备简报`,
+      ? translateFormat("跟进 {company} 的 {role} 投递", job)
+      : translateFormat("为 {company} 的 {role} 面试准备简报", job),
     domains: "", checkIntervalHours: 24,
     interviewId: scheduled[0]?.id ?? "", wakeBeforeMinutes: 1440,
     expiryDays: 30,

@@ -3,15 +3,9 @@ import { computed, ref, watch } from "vue";
 import type { OnboardingAction, OnboardingResult, OnboardingStatus } from
   "@desktop/types";
 import type { AppShell } from "../app/use-app-shell";
-import {
-  getBaseDesktopApi,
-  setDesktopApiOverride,
-} from "../lib/desktop-api";
-import {
-  createOnboardingSampleRuntime,
-  SAMPLE_DRAFT_ID,
-  type OnboardingSampleRuntime,
-} from "./onboarding-sample-api";
+import { getBaseDesktopApi } from "../lib/desktop-api";
+import { SAMPLE_DRAFT_ID } from "./onboarding-sample-api";
+import { createSampleWorkspace } from "./sample-workspace";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { appLocale, translate } from "../i18n/locale";
 
@@ -21,9 +15,9 @@ export function useOnboarding(shell: AppShell) {
   const active = ref(false);
   const busy = ref(false);
   const error = ref<string>();
-  let runtime: OnboardingSampleRuntime | undefined;
   let initialization = 0;
   const base = getBaseDesktopApi();
+  const samples = createSampleWorkspace(base);
 
   const blocking = computed(() => Boolean(shell.user.value) && (
     checking.value || active.value || Boolean(error.value)
@@ -58,8 +52,7 @@ export function useOnboarding(shell: AppShell) {
 
   watch(appLocale, async (locale) => {
     if (!active.value || status.value?.step !== "welcome") return;
-    runtime = createOnboardingSampleRuntime(base, status.value.step);
-    setDesktopApiOverride(runtime.api);
+    samples.start(status.value.step);
     const { conversation } = await base.onboarding.start(locale);
     if (conversation) await shell.reloadConversation(conversation.id);
   });
@@ -77,8 +70,7 @@ export function useOnboarding(shell: AppShell) {
       const result = await base.onboarding.start(appLocale.value);
       if (run !== initialization) return;
       status.value = result.status;
-      runtime = createOnboardingSampleRuntime(base, result.status.step);
-      setDesktopApiOverride(runtime.api);
+      samples.start(result.status.step);
       active.value = true;
       shell.activeView.value = "chat";
       shell.resumeWorkspace.clear();
@@ -100,7 +92,7 @@ export function useOnboarding(shell: AppShell) {
     try {
       const result = await base.onboarding.advance(action, appLocale.value);
       status.value = result.status;
-      runtime?.setStep(result.status.step);
+      samples.setStep(result.status.step);
       if (result.conversation) {
         await shell.reloadConversation(result.conversation.id);
       }
@@ -200,12 +192,11 @@ export function useOnboarding(shell: AppShell) {
     result: OnboardingResult,
     startExperience: boolean,
   ): Promise<void> {
-    setDesktopApiOverride(undefined);
-    runtime = undefined;
+    const ownName = samples.end();
     // The sample form's review result does not belong in the user's first own chat.
     shell.fillProgress.dismissOutcome();
     shell.resumeWorkspace.clear();
-    await shell.resumeWorkspace.loadDrafts();
+    await Promise.all([ownName, shell.resumeWorkspace.loadDrafts()]);
     if (result.conversation) await shell.reloadConversation(result.conversation.id);
     else await shell.createChat();
     shell.activeView.value = "chat";
@@ -229,8 +220,7 @@ export function useOnboarding(shell: AppShell) {
   }
 
   function deactivate(): void {
-    setDesktopApiOverride(undefined);
-    runtime = undefined;
+    void samples.end();
     active.value = false;
     status.value = undefined;
   }

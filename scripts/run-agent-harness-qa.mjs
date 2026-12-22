@@ -26,5 +26,5 @@ try {
     throw new Error(`Agent Harness QA 未通过：exit=${exitCode}, passed=${report.passed ?? 0}`);
   }
 } finally {
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
 }

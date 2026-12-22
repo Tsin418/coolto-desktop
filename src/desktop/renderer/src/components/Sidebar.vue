@@ -8,14 +8,16 @@ import type {
 } from "@desktop/types";
 import type { ResumeDraftSummary } from "../../../../resume/draft/types";
 import { conversationTitle } from "../chat/conversation-list";
+import { useConversationSearch } from "../chat/use-conversation-search";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { relativeTime } from "../lib/relative-time";
 import type { ResumeChange } from "../job-assets/use-resume-maintenance";
+import SidebarConversationSearch from "./SidebarConversationSearch.vue";
 import SidebarPrimaryNavigation from "./SidebarPrimaryNavigation.vue";
 import SidebarResumeList from "./SidebarResumeList.vue";
 import UserAccountMenu from "./UserAccountMenu.vue";
 
-defineProps<{
+const props = defineProps<{
   conversations: ConversationSummary[];
   currentId: string | undefined;
   dark: boolean;
@@ -48,6 +50,25 @@ const emit = defineEmits<{
 }>();
 
 const openMenuId = ref<string>();
+const search = useConversationSearch(() => props.conversations);
+const { answered, failed, listed, query } = search;
+const searchField = ref<InstanceType<typeof SidebarConversationSearch>>();
+const list = ref<HTMLElement>();
+
+function openFirst(): void {
+  const first = answered.value ? listed.value[0] : undefined;
+  if (first && !props.generating) emit("select", first.conversation.id);
+}
+
+/** Up and down walk through the rows; above the first one is the search field. */
+function moveInList(event: KeyboardEvent | undefined, step: 1 | -1): void {
+  const rows = [...list.value?.querySelectorAll<HTMLElement>(".conversation-row") ?? []];
+  const from = event ? rows.indexOf(event.target as HTMLElement) : -1;
+  if (event && from < 0) return;
+  event?.preventDefault();
+  if (from + step < 0) searchField.value?.focus();
+  else rows[from + step]?.focus();
+}
 
 function toggleConversationMenu(
   event: MouseEvent,
@@ -110,13 +131,26 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
     />
 
     <section class="sidebar-section conversation-section">
-      <p class="section-label">{{ $t('对话历史') }}</p>
-      <div class="conversation-scroll">
+      <SidebarConversationSearch
+        ref="searchField"
+        v-model="query"
+        @open-first="openFirst"
+        @enter-list="moveInList(undefined, 1)"
+      />
+      <div
+        ref="list"
+        class="conversation-scroll"
+        @keydown.down="moveInList($event, 1)"
+        @keydown.up="moveInList($event, -1)"
+      >
         <p v-if="conversations.length === 0" class="sidebar-empty">
           {{ $t('暂无对话') }}
         </p>
+        <p v-else-if="listed.length === 0" class="sidebar-empty conversation-search-empty" role="status">
+          {{ failed ? $t('搜索没有完成，请再试一次') : $tf('没有找到包含“{query}”的对话', { query: query.trim() }) }}
+        </p>
         <div
-          v-for="conversation in conversations"
+          v-for="{ conversation, snippet } in listed"
           :key="conversation.id"
           class="conversation-row"
           :class="{ active: conversation.id === currentId, disabled: generating }"
@@ -128,7 +162,8 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
           @keydown.enter.self="!generating && $emit('select', conversation.id)"
           @keydown.space.self.prevent="!generating && $emit('select', conversation.id)"
         >
-          <span class="conversation-title">{{ conversationTitle(conversation.title) }}</span>
+          <span class="conversation-title">{{ conversationTitle(conversation.title) }}<small
+            v-if="snippet" class="conversation-snippet" :title="snippet">{{ snippet }}</small></span>
           <span class="conversation-slot">
             <span class="conversation-time">
               {{ relativeTime(conversation.updatedAt) }}

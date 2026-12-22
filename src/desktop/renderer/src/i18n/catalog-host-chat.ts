@@ -19,9 +19,15 @@ export const hostChatMessages: Record<string, string> = {
     "Continue the unfinished task from the progress that was kept. If something is missing, ask one specific question.",
   "请重新开始刚才的任务，重新检查当前资料后执行；不要复用失败的中间状态。":
     "Start the last task again. Check the current data first and do not reuse the failed state.",
+  "简历用中文写。": "Write the resume in Chinese.",
+  "简历用英文写。": "Write the resume in English.",
   "请为岗位「{title}」生成针对性简历。": "Create a tailored resume for the job “{title}”.",
   "请为岗位「{title}」匹配经历库，并给出匹配结果。":
-    "Match my experience library with the job “{title}” and show the result.",
+    "Match the job “{title}” with my experience library and show the result.",
+  "请为「{company}」的岗位「{title}」生成针对性简历。":
+    "Resume for “{company}”, “{title}”: create a tailored resume.",
+  "请为「{company}」的岗位「{title}」匹配经历库，并给出匹配结果。":
+    "Match “{company}”, “{title}” with my experience library and show the result.",
   "请基于当前匹配报告，为岗位「{title}」生成针对性一页简历。":
     "Use the current match report to create a tailored one-page resume for the job “{title}”.",
   "请根据我的经历和岗位「{title}」，帮我准备面试问题与作答要点。":
@@ -40,6 +46,8 @@ export const hostChatMessages: Record<string, string> = {
   "个人资料已更新": "Profile updated.",
   "个人资料已按所选字段更新": "The selected profile fields were updated.",
   "已保存到常用回答。": "Added to your saved answers.",
+  "已删除这条常用回答。": "This saved answer was deleted.",
+  "这条常用回答之前已经删除。": "This saved answer had already been deleted.",
   "提醒已添加到 App 日程。": "The reminder was added to the app schedule.",
   "请在浏览器里核对内容并自己点提交，然后到「Agent 任务」页选择「已投递」或「标记为未投递」。":
     "Check the form in the browser and submit it yourself, then choose “Applied” or “Mark as not submitted” on the Agent tasks page.",
@@ -61,6 +69,12 @@ export const hostChatMessages: Record<string, string> = {
     "Switched to the general resume “{title}”. It is below the standard and I will not extend it automatically. You can see why above the preview, then decide whether to save or export it.",
   "好的，我不会继续生成或投递这个岗位。本次会话结束；当前草稿未达标，会保留在本机，不会用于投递。":
     "OK, I will not go on with this job. The draft is below the standard. It stays on this computer and is not used for applications.",
+  "AI 试了多次，仍没有写出一份事实可靠、达到标准的针对性简历。你可以直接使用通用简历继续投递，或者不继续投递这个岗位。":
+    "After several attempts there is still no tailored resume that is true to the facts and meets the standard. You can apply with your general resume, or not apply for this job.",
+  "AI 试了多次仍未达标，继续改写容易产生弱相关或空泛内容。你可以直接使用通用简历继续投递，或者不继续投递这个岗位。":
+    "After several attempts the resume is still below the standard. Further rewriting would risk generic or irrelevant content. You can apply with your general resume, or not apply for this job.",
+  "多次尝试后，仍没有得到一份事实可靠、达到标准的针对性简历":
+    "After several attempts there is still no tailored resume that is true to the facts and meets the standard",
   "现有经历与这个岗位的匹配度太低，无法在不编造事实的前提下生成可信的针对性简历。你可以直接使用通用简历继续投递，或者不继续投递这个岗位。":
     "Your experience is too far from this job to write a credible tailored resume without making things up. You can apply with your general resume, or not apply for this job.",
   "这次没有成功把你提供的文件内容写入简历，当前草稿未修改。":
@@ -87,6 +101,8 @@ export const hostChatMessages: Record<string, string> = {
     "The resume passed the layout and fact checks. Some of it is true but less relevant to fill the page, so evidence for this job is limited. You can preview, save and export it.",
   "当前简历已全部达标，可以预览、保存和导出。": "The resume meets the standard. You can preview, save and export it.",
   "缺口：": "Still missing: ",
+  "可以在聊天中补充真实的做法、范围、交付物或结果。":
+    "You can add real methods, scope, deliverables or results in the chat.",
   "需要现在就用的话，可以在预览上方点保存或导出，确认这些原因后照样能用。":
     "If you need it now, choose save or export above the preview. You can use it after confirming these reasons.",
   "部分经历要点的最后一行仍过短，需要补充更具体的方法、范围、交付物或结果":
@@ -115,6 +131,22 @@ export const hostChatMessages: Record<string, string> = {
     "Edit the bullets or increase the line spacing in the preview. Add new real experience in chat when you remember some.",
   "请补充一个尚未写入的具体事实；如果没有更多事实，也请直接说明。":
     "Add one specific fact that is not in yet. If there are no more facts, just say so.",
+  // An edit of a draft whose facts changed since it was written.
+  "这份简历写好以后，它用到的资料有变化：": "Data this resume uses has changed since it was written: ",
+  "经历「{name}」的标题改过。": "The title of “{name}” changed. ",
+  "经历「{name}」的公司或组织改过。": "The company or organization of “{name}” changed. ",
+  "经历「{name}」的角色改过。": "The role of “{name}” changed. ",
+  "经历「{name}」的地点改过。": "The location of “{name}” changed. ",
+  "经历「{name}」的起止时间改过。": "The dates of “{name}” changed. ",
+  "经历「{name}」的分类改过。": "The category of “{name}” changed. ",
+  "经历「{name}」的正文改过。": "The text of “{name}” changed. ",
+  "经历「{name}」已归档、删除或暂时不可用。": "“{name}” was archived or deleted, or cannot be used right now. ",
+  "新增了教育经历「{name}」。": "Education was added: “{name}”. ",
+  "岗位「{name}」的内容改过。": "The job “{name}” changed. ",
+  "点“用最新资料重新生成”，助手会按现在的资料重写。不想重写，也可以在预览里手动修改。":
+    "Choose “Write it again with the latest data” to have it rewritten. Or edit it by hand in the preview.",
+  "简历里的联系方式已换成最新的个人信息。": "The contact details in the resume now match your profile. ",
+  "其他内容没有改动。": "Nothing else changed. ",
   "【需要补充事实】": "More facts needed: ",
   "【帮你一起回忆】": "Let us remember together. ",
   "【继续补充】": "Anything else? ",

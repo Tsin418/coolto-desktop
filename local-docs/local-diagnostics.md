@@ -5,7 +5,7 @@
 ## 如何打开诊断
 
 1. **开发者工具（推荐）**  
-   `npm run desktop:dev` 启动的未打包窗口启用 DevTools（`webPreferences.devTools: !app.isPackaged`）。在 Electron 菜单或快捷键打开 Console / Network，观察渲染层错误与 IPC 失败。
+   `npm run desktop:dev` 启动的窗口可以打开 DevTools（安装版不可以）：Windows 和 Linux 按 `Ctrl+Shift+I`，macOS 按 `Option+Command+I`。在 Console 和 Network 里看界面报错与 IPC 失败。主进程的报错在启动应用的那个终端里。
 
 2. **CDP 远程调试**  
    ```bash
@@ -18,7 +18,7 @@
    启动后主进程会写入（若已配置 `userData`）：
    - 目录：`<userData>/diagnostics/`
    - 文件：`events.jsonl`
-   - Linux 开发常见路径：`~/.config/Coolto/diagnostics/events.jsonl`（以本机 Electron `app.getPath("userData")` 为准）
+   - `<userData>` 的位置见 [README](../README.md#数据存在哪里)；用 `--user-data-dir` 启动时就是那个文件夹
    - 每行一条 metadata 事件：`action` / `phase` / `detail`（**不含**简历/经历正文、API Key、绝对路径）
 
 4. **简历生成 trace（metadata-only）**  
@@ -43,7 +43,7 @@
 ## 最小数据原则
 
 - 默认日志与诊断 **不得** 含：简历正文、经历正文、API Key、密码、验证码、绝对隐私路径明文。
-- 贡献前自检：见 [`CONTRIBUTING.md`](../CONTRIBUTING.md) 安全审核；单测 `test/local-diagnostics.test.ts`、`test/resume-performance.test.ts`（telemetry-safety）。
+- 贡献前自检：见 [`CONTRIBUTING.md`](../CONTRIBUTING.md#提交前自查) 的「提交前自查」；单测 `test/local-diagnostics.test.ts`、`test/resume-performance.test.ts`（telemetry-safety）。
 - 证据与 Issue 粘贴前打码 Key；`.env` 永不入库。
 
 ## 相关路径

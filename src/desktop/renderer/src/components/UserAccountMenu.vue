@@ -7,7 +7,7 @@ import {
   Settings,
   Sun,
 } from "@lucide/vue";
-import { onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import type { AppUpdateState } from "@desktop/types";
 import { useEscapeLayer } from "../composables/use-escape-layer";
@@ -36,8 +36,15 @@ const emit = defineEmits<{
 const userMenuTrigger = ref<HTMLButtonElement>();
 const identity = ref<HTMLButtonElement>();
 
-// The Agent can change the name too, so it is read again with the menu.
-onMounted(() => void loadProfileName(desktopApi));
+// An accepted resume import fills in the name as well; the row still asked for it afterwards.
+let stopListening: (() => void) | undefined;
+onMounted(() => {
+  void loadProfileName(desktopApi);
+  stopListening = desktopApi.agent.onEvent((_conversationId, event) => {
+    if (event.type === "approval.completed") void loadProfileName(desktopApi);
+  });
+});
+onBeforeUnmount(() => stopListening?.());
 watch(() => props.open, (open) => { if (open) void loadProfileName(desktopApi); });
 
 /** The dialog gives focus back to the button it was opened from. */

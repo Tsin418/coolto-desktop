@@ -63,7 +63,7 @@ let extraSourceFactIndex = 0;
 
 export function createTailEvalFixture() {
   const experiences = [
-    experience("longbridge", "work", "股票研究实习生", "LongBridge Singapore",
+    experience("blueharbor", "work", "股票研究实习生", "BlueHarbor Singapore",
       "投资者关系研究实习生", "2025-02", "2025-07", "main", [
         bullet("围绕新能源与半导体产业链，使用 DCF 和可比公司法分析 10 家上市公司，形成季度估值更新",
           "并按业务分部拆解收入、毛利率与资本开支假设，向研究团队解释估值敏感性"),
@@ -83,7 +83,7 @@ export function createTailEvalFixture() {
         bullet("完成 SiC 行业研究，比较东风日产与头部厂商的技术和商业化路径",
           "拆分晶圆、器件和终端应用环节，归纳成本曲线与渗透率提升条件"),
       ]),
-    experience("analyst", "work", "分析师实习生", "36Kr",
+    experience("analyst", "work", "分析师实习生", "远见传媒",
       "投资分析实习生", "2024-02", "2025-06", "main", [
         bullet("每周跟踪 IPO 管道并识别高潜企业，向研究团队输出行业动态与公司清单",
           "统一公司筛选口径和信息来源，维护 80 家企业的融资及经营数据"),
@@ -94,7 +94,7 @@ export function createTailEvalFixture() {
         bullet("撰写投资备忘录与商业模型，覆盖市场规模、单位经济性和三种增长情景",
           "对关键假设执行敏感性分析，并向项目组说明下行情景和风险触发点"),
       ]),
-    experience("osl", "work", "交易所实习生", "OSL", "产品分析实习生",
+    experience("novax", "work", "交易所实习生", "NovaX", "产品分析实习生",
       "2025-10", "2026-05", "secondary", [
         bullet("分析数字资产平台在 OTC 交易、托管和综合账户中的运营流程与客户路径",
           "梳理 9 个关键节点的转化和中断原因，向产品团队提交流程优化清单"),
@@ -103,7 +103,7 @@ export function createTailEvalFixture() {
         bullet("使用 SQL 监控 8 个账户激活指标并建立周度异常看板",
           "按客户类型和渠道拆分漏斗，定位身份验证环节的主要流失来源，并向产品团队同步异常原因"),
       ]),
-    experience("ai-project", "project", "企业战略研究助理", "浙江大学创新管理研究院",
+    experience("ai-project", "project", "企业战略研究助理", "江南大学（虚构）创新管理研究院",
       "企业战略研究助理", "2023-10", "2024-01", "secondary", [
         bullet("深访 50 家采用生成式 AI 的企业，研究技术应用对组织流程的影响",
           "按行业、企业规模和应用成熟度编码访谈材料，形成结构化案例库"),
@@ -113,9 +113,9 @@ export function createTailEvalFixture() {
           "把结论归纳为治理、技术和变革管理建议，支持课题组后续分析"),
       ]),
     skillsExperience(),
-    education("edu-cuhk", "香港中文大学", "金融学硕士", "2025-09", "2026-07",
+    education("edu-hwu", "海湾大学", "金融学硕士", "2025-09", "2026-07",
       "金融学硕士，主修课程：公司金融、投资学、财务建模、证券分析、计量经济学、固定收益、衍生品定价、风险管理。GPA 3.8/4.0，专业前 10%。"),
-    education("edu-zju", "浙江大学", "英语文学学士", "2021-09", "2025-06",
+    education("edu-jn", "江南大学（虚构）", "英语文学学士", "2021-09", "2025-06",
       "英语文学学士，主修课程：学术写作、跨文化沟通、统计学、微观经济学。GPA 3.89/4.0。"),
     education("edu-lse", "London School of Economics", "暑期交换项目", "2024-07", "2024-08",
       "暑期交换项目，完成资本市场与应用计量课程。"),

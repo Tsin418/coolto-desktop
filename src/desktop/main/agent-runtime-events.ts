@@ -1,4 +1,5 @@
 import type { WebContents } from "electron";
+import { JD_SAVE_ACTION_TYPE } from "../../jd/approval-draft.js";
 import { createMatchEmitter } from "./match-emitter.js";
 import type { DesktopAgentEvent, JdArtifactData } from "../shared/types.js";
 import { pendingJdArtifact } from "./conversation-artifact-jd.js";
@@ -90,11 +91,8 @@ export class AgentRuntimeEvents {
           throw error;
         }
       }
-      if (
-        event.type === "tool.completed" &&
-        event.name === "prepare_jd_import" &&
-        !event.isError
-      ) {
+      // Not every card comes from a tool: the host shows the next job, and one after a restart.
+      if (event.type === "approval.required" && event.request.actionType === JD_SAVE_ACTION_TYPE) {
         this.emitJdProposal(conversationId, context);
       }
       if (
@@ -126,6 +124,9 @@ export class AgentRuntimeEvents {
     const card = this.jdCards.get(approvalRequestId);
     this.jdCards.delete(approvalRequestId);
     if (card) await this.store.addSavedJd(conversationId, { ...card, status: "saved", jdId }).catch(() => undefined);
+  }
+  public emitWaiting(conversationId: string): void {
+    this.emit(conversationId, { type: "run.waiting" });
   }
   public emitAssistantNotice(
     conversationId: string,

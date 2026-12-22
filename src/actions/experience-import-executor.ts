@@ -69,6 +69,7 @@ async function executeImport(
   const details = {
     proposalId: proposal.id, sourceLabel: proposal.sourceLabel ?? null, saved, failed,
     skippedDuplicateCount: proposal.candidates.filter((item) => !item.selected && item.duplicateOf).length,
+    ...(selection.profile ? { profileSaved: true } : {}),
     completedAt: new Date().toISOString(),
   };
   recordProductAction(

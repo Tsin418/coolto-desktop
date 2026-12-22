@@ -33,6 +33,8 @@ interface ChatRunState {
   anchorResponseArtifacts(conversationId: string, previous: ReadonlySet<string>): void;
   clearLiveResponse(): void;
   refreshConversationList(): Promise<void>;
+  /** Shows the card the conversation still waits for, if any. */
+  refreshCard(conversationId: string): Promise<void>;
 }
 
 interface SentMessage {
@@ -182,6 +184,7 @@ export function createChatRunActions(state: ChatRunState) {
     } catch (error: unknown) {
       await showFailure(conversationId, error);
     } finally {
+      await state.refreshCard(conversationId);
       settle(conversationId);
       if (ownsView(conversationId)) state.approvalBusy.value = false;
     }

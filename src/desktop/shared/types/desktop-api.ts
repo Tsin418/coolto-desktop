@@ -53,6 +53,7 @@ import type {
   AttachmentRemoveInput,
   ConversationDetail,
   ConversationsDesktopApi,
+  ChosenPicture,
   DesktopAttachment,
   DesktopUser,
 } from "./conversations.js";
@@ -82,6 +83,7 @@ import type { LocalClearResultView, PrivacyDesktopApi } from "./privacy.js";
 import type { AiProviderDesktopApi } from "./ai-provider.js";
 import type { PreferenceDesktopApi } from "./preferences.js";
 import type { MaterialApi } from "./material.js";
+import type { OriginalFilesDesktopApi } from "./original-files.js";
 import type { JobAssetsDesktopApi } from "./job-assets.js";
 
 export interface DesktopApi {
@@ -102,7 +104,7 @@ export interface DesktopApi {
   conversations: ConversationsDesktopApi;
   attachments: {
     list(conversationId: string): Promise<DesktopAttachment[]>;
-    select(conversationId: string): Promise<DesktopAttachment | undefined>;
+    select(conversationId: string): Promise<DesktopAttachment | ChosenPicture | undefined>;
     selectFile(
       conversationId: string,
       file: File,
@@ -171,6 +173,7 @@ export interface DesktopApi {
   };
   preferences: PreferenceDesktopApi;
   material: MaterialApi;
+  originalFiles: OriginalFilesDesktopApi;
   applications: {
     list(options?: ApplicationListOptions): Promise<ApplicationListResult>;
     references(): Promise<ApplicationReferenceOptions>;
@@ -211,7 +214,6 @@ export interface DesktopApi {
     desktopPrefs(): Promise<DesktopShellPrefs>;
     setAlwaysOnTop(value: boolean): Promise<DesktopShellPrefs>;
     setCloseToTray(value: boolean): Promise<DesktopShellPrefs>;
-    assetUsage(): Promise<DesktopAssetUsage>;
     /** The language of the tray, native dialogs and notifications. */
     setLanguage(language: "zh-CN" | "en-US"): Promise<void>;
   };
@@ -227,10 +229,4 @@ export interface DesktopShellPrefs {
   alwaysOnTop: boolean;
   /** The X hides the window to the tray instead of quitting. Always so on macOS. */
   closeToTray: boolean;
-}
-export interface DesktopAssetUsage {
-  experiences: number;
-  experienceMax: number;
-  resumes: number;
-  resumeMax: number;
 }

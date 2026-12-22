@@ -195,6 +195,19 @@ test("a qualified general resume saves without a JD or target role", async () =>
   assert.equal(payload.targetRole, null);
 });
 
+// An English general resume was saved, attached and exported as "通用简历.pdf": the employer sees that name.
+test("a general resume is named in the language it is written in", async () => {
+  const { workspace } = await createQualifiedDraft();
+  workspace.sourceSnapshot = { ...workspace.sourceSnapshot, generationStrategy: "general", jd: null };
+  const nameOf = (language: string) => createLocalResumeDraft({
+    ownerId: "owner", conversationId: "conversation",
+    workspace: { ...workspace, structure: { ...workspace.structure, language } },
+  }).title;
+  assert.equal(nameOf("zh-CN"), "通用简历");
+  assert.equal(nameOf("en-US"), "General resume");
+  assert.equal(resumePdfFilename(nameOf("en-US")), "General resume.pdf");
+});
+
 test("acknowledged critical-skill warning no longer blocks save or export", async () => {
   const { draft, workspace } = await createQualifiedDraft();
   const requirement = workspace.sourceSnapshot.jd!.requirements[0]!;

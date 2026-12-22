@@ -51,8 +51,8 @@ import { AGENT_TASK_PROVISION_ACTION } from "../desktop/main/agent-task/agent-ta
 import { createAgentTaskApprovalExecutor } from "../desktop/main/agent-task/agent-task-approval-executor.js";
 import { registerApplicationRecordApproval, type ApplicationRecordExecutor } from "../tracker/application-record-approval.js";
 import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
-import { ANSWER_VAULT_UPSERT_ACTION } from "../agent-task/answer-vault-approval.js";
-import { createAnswerVaultApprovalExecutor } from "../agent-task/answer-vault-approval-executor.js";
+import { ANSWER_VAULT_REMOVE_ACTION, ANSWER_VAULT_UPSERT_ACTION } from "../agent-task/answer-vault-approval.js";
+import { createAnswerVaultApprovalExecutor, createAnswerVaultRemovalExecutor } from "../agent-task/answer-vault-approval-executor.js";
 import type { InboxSignalApplicationService } from "../desktop/main/agent-task/inbox-signal-application-service.js";
 import { INBOX_APPLICATION_UPDATE_ACTION } from "../inbox-signals/inbox-action-approval.js";
 import { createInboxApplicationApprovalExecutor } from "../inbox-signals/inbox-action-approval-executor.js";
@@ -198,6 +198,8 @@ export function createActionApprovalManager(
       ANSWER_VAULT_UPSERT_ACTION,
       createAnswerVaultApprovalExecutor(deps.answerVault),
     );
+    executors.register(
+      ANSWER_VAULT_REMOVE_ACTION, createAnswerVaultRemovalExecutor(deps.answerVault));
   }
   if (deps.inboxApplicationProposals) {
     executors.register(

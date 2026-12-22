@@ -71,7 +71,7 @@ test("workspace binding survives local persistence and an unchanged restart rere
     createBuilderFromExperiences([
       createExperience(),
       educationExperience("edu-binding", "rev-edu-binding", {
-        title: "香港中文大学", startDate: "2020-09", endDate: "2024-06",
+        title: "海湾大学", startDate: "2020-09", endDate: "2024-06",
       }),
     ]), new FixtureResumeCompiler(), store,
     undefined, undefined, async () => binding,
@@ -155,12 +155,12 @@ test("general resume source does not read or persist a JD", async () => {
 test("resume source automatically includes every active education and orders it newest first", async () => {
   const work = createExperience();
   const olderEducation = educationExperience("edu-older", "rev-older", {
-    title: "浙江大学",
+    title: "江南大学（虚构）",
     startDate: "2021-09",
     endDate: "2025-06",
   });
   const currentEducation = educationExperience("edu-current", "rev-current", {
-    title: "香港中文大学",
+    title: "海湾大学",
     startDate: "2025-09",
     endDate: "present",
     content: "GPA 3.8/4.0，专业前 10%。主修课程：统计学、公司金融。",
@@ -238,7 +238,7 @@ test("workspace creation skips one selected experience that became inactive", as
   );
   stale.status = "archived";
   const education = educationExperience("edu-current", "rev-edu-current", {
-    title: "香港中文大学",
+    title: "海湾大学",
     startDate: "2025-09",
     endDate: "present",
   });
@@ -269,7 +269,7 @@ test("workspace creation skips one selected experience that became inactive", as
 test("create_resume_workspace starts a JD-free general resume workspace", async () => {
   const work = createExperience();
   const education = educationExperience("edu-current", "rev-edu-current", {
-    title: "香港中文大学",
+    title: "海湾大学",
     startDate: "2025-09",
     endDate: "present",
   });

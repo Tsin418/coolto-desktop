@@ -336,3 +336,16 @@ test("buildLocalBusinessSnapshot strips forbidden keys and skips deletes", () =>
   assert.equal(snapshot.entries.length, 1);
   assert.doesNotMatch(JSON.stringify(snapshot.entries[0]?.value), /owner_id|ownerId/u);
 });
+
+// An export made shortly after midnight in China carried the date of the day before.
+test("the suggested file name has the date and time of the user", async () => {
+  let suggested = "";
+  const service = new DataExportService({} as PrivacyApi,
+    { read: async () => ({ payload: { conversations: [], drafts: [], tasks: [] }, hasPending: false }) },
+    { choosePath: async (name: string) => { suggested = name; return undefined; } },
+    () => ({ ownerId: OWNER, apiBaseUrl: API, scopeDigest: DIGEST }), null, () => new Date(2026, 11, 23, 0, 54, 9));
+  const result = await service.export({ includeCloudAssets: false, includeConversations: false,
+    includeDrafts: false, includeTasks: false, includeFiles: false, passphrase: PASSPHRASE });
+  assert.equal(result.status, "cancelled");
+  assert.equal(suggested, "coolto-export-v1-2026-12-23T00-54-09.coolto-export.json");
+});

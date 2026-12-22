@@ -127,6 +127,13 @@ export const loopMessages: Record<string, string> = {
   "每 {minutes} 分钟": "Every {minutes} {minutes|minute|minutes}",
   "每 {hours} 小时检查 · 当前投递": "Checks every {hours} {hours|hour|hours} · Current application",
   "提前 {minutes} 分钟 · 当前面试": "{minutes} {minutes|minute|minutes} ahead · Current interview",
+  "提前 {hours} 小时 · 当前面试": "{hours} {hours|hour|hours} ahead · Current interview",
+  "提前 {days} 天 · 当前面试": "{days} {days|day|days} ahead · Current interview",
   "每 {days} 天复盘 · 全部投递": "Reviews every {days} {days|day|days} · All applications",
+  "跟进 {company} 的 {role} 投递": "Follow up on the {role} application at {company}",
+  "为 {company} 的 {role} 面试准备简报": "Prepare a brief for the {role} interview at {company}",
+  "使用《{title}》寻找并投递匹配岗位": "Find and apply to matching jobs with “{title}”",
+  "这是基于个人历史的相关性观察，不代表因果关系。":
+    "This is a correlation in your own history, not a cause.",
   "收件监控 · 每 {minutes} 分钟": "Inbox watch · Every {minutes} {minutes|minute|minutes}",
 };

@@ -61,7 +61,7 @@ export class DeviceIdentityStore {
     await mkdir(dirname(this.#path), { recursive: true, mode: 0o700 });
     const temporary = `${this.#path}.${randomUUID()}.tmp`;
     await writeFile(temporary, encrypt(JSON.stringify(identities)), {
-      mode: 0o600,
+      mode: 0o600, flush: true,
     });
     await renameWithRetry(temporary, this.#path);
   }

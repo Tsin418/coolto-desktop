@@ -209,7 +209,7 @@ export function createPrepareMatchAnalysisTool(
         modelId: report.meta.modelId,
         disclaimer: "相对参考，非录用概率",
         instruction:
-          "宿主已收到匹配报告并渲染卡片。请用 1–2 句话概括主要结论，明确说明分数为相对参考、非录用概率；不要重复罗列所有亮点和缺口。信息不足时说明置信度有限。",
+          "宿主已收到匹配报告，卡片显示在你这条回复的下方，不要说成“上方”。请用 1–2 句话概括主要结论，明确说明分数为相对参考、非录用概率；不要重复罗列所有亮点和缺口。信息不足时说明置信度有限。",
       };
 
       return {

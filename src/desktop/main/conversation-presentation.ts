@@ -8,7 +8,7 @@ import { presentAssistantText } from "../../agent/user-visible-text.js";
 import type { ChatMessage, MessageAttachment } from "../shared/types.js";
 import { isConversationMessage } from "./conversation-history.js";
 import type { StoredMessageAttachment } from "./conversation-record.js";
-import { DERIVED_TITLE_LENGTH, singleLineTitle, truncateTitle } from
+import { DERIVED_TITLE_LENGTH, derivedTitle, singleLineTitle } from
   "./conversation-title.js";
 import {
   INITIAL_MATERIAL_MARKER,
@@ -65,6 +65,7 @@ export function projectConversationMessages(
       content,
       createdAt: timestamp,
       ...(completedAt ? { completedAt } : {}),
+      ...(message.role === "assistant" && message.stopReason === "length" ? { cutOff: true as const } : {}),
       ...(attachments && attachments.length > 0 ? { attachments } : {}),
     });
   });
@@ -142,7 +143,7 @@ export function firstMessageTitle(messages: AgentMessage[]): string {
   const firstUser = projectConversationMessages(messages).find(
     (message) => message.role === "user",
   );
-  return truncateTitle(singleLineTitle(firstUser?.content ?? ""), DERIVED_TITLE_LENGTH);
+  return derivedTitle(singleLineTitle(firstUser?.content ?? ""));
 }
 
 /**

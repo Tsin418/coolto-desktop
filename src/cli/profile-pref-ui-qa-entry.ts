@@ -65,8 +65,7 @@ app.whenReady().then(async () => {
 
     await clickText(window, "新增偏好");
     await waitFor(window, ".preference-form .dialog-select-trigger");
-    await openDialogSelect(window, ".preference-form");
-    await clickText(window, "简历避免词");
+    await openDialogSelect(window, ".preference-form", "简历避免词");
     await setInputValue(window, ".preference-form input[placeholder]", "qa-pref-value");
     await clickText(window, "查看变更并确认");
     await waitText(window, "确认偏好变更");

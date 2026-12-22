@@ -26,7 +26,7 @@ const view = computed(() => presentExperienceImportResult(props.artifact, transl
     <header class="approval-heading">
       <div class="approval-icon" aria-hidden="true">
         <CheckCircle2
-          v-if="artifact.saved.length"
+          v-if="artifact.saved.length || artifact.profileSaved"
           :size="18"
           :stroke-width="1.8"
         />

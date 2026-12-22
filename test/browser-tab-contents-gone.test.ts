@@ -100,10 +100,11 @@ const fakeSession = { setPermissionCheckHandler() {}, setPermissionRequestHandle
   session: { fromPartition: () => fakeSession },
   Menu: { buildFromTemplate: () => ({ popup() {} }) },
   clipboard: { writeText() {} },
+  screen: { getPrimaryDisplay: () => ({ workAreaSize: { width: 1920, height: 1040 }, workArea: { width: 1920, height: 1040 } }) },
 };
 (globalThis as Record<string, unknown>).__dirname = "/coolto/out/main";
 Object.defineProperty(process.versions, "chrome", { value: "146.0.0.0", configurable: true });
-const stubSource = "export const { app, BrowserWindow, WebContentsView, session, Menu, clipboard } = globalThis.__cooltoBrowserTabStub;";
+const stubSource = "export const { app, BrowserWindow, WebContentsView, session, Menu, clipboard, screen } = globalThis.__cooltoBrowserTabStub;";
 const stubUrl = `data:text/javascript,${encodeURIComponent(stubSource)}`;
 register(`data:text/javascript,${encodeURIComponent(`export async function resolve(specifier, context, next) {
   if (specifier === "electron") return { url: ${JSON.stringify(stubUrl)}, shortCircuit: true };

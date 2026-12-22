@@ -10,6 +10,7 @@ import {
 import { assetSyncLabel } from "../job-assets/job-repository-labels";
 import { translateDateRange } from "../i18n/locale";
 import ExperienceHistory from "./ExperienceHistory.vue";
+import { experienceFieldLabel } from "../../../../experience/experience-kind";
 import { stripMaterialMarkers } from "../../../../experience/material-content";
 
 const props = defineProps<{ experience: ExperienceDetail; busy?: boolean }>();
@@ -122,11 +123,11 @@ function closeMenu(): void {
           <dd>{{ translateDateRange(dateRange) }}</dd>
         </div>
         <div v-if="experience.organization">
-          <dt>{{ $t('组织') }}</dt>
+          <dt>{{ $t(experienceFieldLabel(experience.category, 'organization')) }}</dt>
           <dd>{{ experience.organization }}</dd>
         </div>
         <div v-if="experience.role">
-          <dt>{{ $t('角色') }}</dt>
+          <dt>{{ $t(experienceFieldLabel(experience.category, 'role')) }}</dt>
           <dd>{{ experience.role }}</dd>
         </div>
         <div v-if="experience.location">

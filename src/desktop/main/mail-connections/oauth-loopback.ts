@@ -55,7 +55,12 @@ async function listenForCallback(
     resolveCode = resolve; rejectCode = reject;
   });
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    const target = request.url ?? "/";
+    // An error thrown in here would end up as a crash message in front of the user.
+    if (!URL.canParse(target, "http://127.0.0.1")) {
+      response.writeHead(400).end(); return;
+    }
+    const url = new URL(target, "http://127.0.0.1");
     if (url.pathname !== (redirect.path || "/")) {
       response.writeHead(404).end(); return;
     }

@@ -10,6 +10,8 @@ export const fileMessages: Record<string, string> = {
   "“{name}”不是有效的 DOCX，或文件已损坏": "“{name}” is not a valid DOCX, or it is damaged",
   "“{name}”设有密码，或是旧版 Word 文件。请在 Word 中另存为不带密码的 .docx，再重新选择":
     "“{name}” has a password or is an old Word file. Save it in Word as a .docx without a password and choose that one",
+  "“{name}”展开后的内容太多，请拆分成几份再添加":
+    "“{name}” holds too much once it is unpacked. Split it into several files and add those",
   "无法识别文本文件编码": "The encoding of this text file is not recognized",
   "未能从 {name} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话":
     "“{name}” is a scan without text. Import it in the material library to recognize the text, then paste it here",
@@ -22,8 +24,16 @@ export const fileMessages: Record<string, string> = {
     "Shortcuts (symbolic links) and files that no longer exist cannot be chosen",
   "不支持的附件类型：{name}；仅支持 PDF、DOCX、TXT、MD、PNG、JPG":
     "This file type is not supported: “{name}”. Use PDF, DOCX, TXT, MD, PNG or JPG",
-  "对话不能读取图片。可以把图片文件导入“材料库”识别文字，再粘贴到对话":
-    "The chat cannot read pictures. Import the picture file into the Material library to recognize its text, then paste that here",
+  "对话只能识别 PNG 和 JPG 图片，请截图后粘贴，或另存为 PNG 再添加":
+    "The chat can only read PNG and JPG pictures. Paste a screenshot instead, or save the picture as PNG",
+  "图片超过 20 MB，请缩小或截取需要的部分": "The picture is larger than 20 MB. Make it smaller, or cut out the part you need",
+  "图片像素太多，请缩小或截取需要的部分": "The picture has too many pixels. Make it smaller, or cut out the part you need",
+  "图片里没有识别出文字，请换一张更清楚的截图": "No text was found in the picture. Try a sharper screenshot",
+  "正在识别图片里的文字…": "Reading the text in the picture…",
+  "已识别图片里的文字。可能有错字，请先核对再发送。": "The text of the picture is in the box. Check it for mistakes before you send it.",
+  "一次只能识别一张图片，这次识别了“{name}”。其余的请再添加一次。":
+    "One picture is read at a time, and this time it was “{name}”. Add the others again.",
+  "取消识别": "Stop reading",
   "这份文件不在电脑上，请先保存再添加": "This file is not on this computer. Save it first, then add it",
   "不支持的附件类型：{name}；仅支持 PDF、DOCX、TXT、MD":
     "This file type is not supported: “{name}”. Use PDF, DOCX, TXT or MD",
@@ -79,6 +89,18 @@ export const fileMessages: Record<string, string> = {
   "OCR 已过期，请重新处理": "The recognized text has expired. Recognize it again",
   "修正后的 OCR 文本超过 180000 字符上限": "The corrected text is longer than 180,000 characters",
   "OCR 结果绑定不完整，请重新处理": "The recognized text is incomplete. Recognize it again",
+  "原件加密保存在 Coolto 里，其他程序不能直接打开。要查看或发送，请另存一份。":
+    "The original is stored encrypted in Coolto, so other programs cannot open it. Save a copy to view or send it.",
+  "打开": "Open",
+  "另存一份…": "Save a copy as…",
+  "已另存为“{name}”": "Saved a copy as “{name}”",
+  "这台电脑上没有能打开它的程序，请在文件夹中查看": "No program on this computer can open it. Look at it in its folder instead.",
+  "另存的那份已经不在原来的位置，请再存一次": "The saved copy is no longer where it was. Save it again.",
+  "那里已经有同名文件，请换一个名字": "A file with this name already exists there. Choose another name.",
+  "磁盘空间不足，没有存成": "The disk is full, so nothing was saved.",
+  "同名文件正被其他程序打开，请先关闭它或换一个名字": "Another program has this file open. Close it there or choose another name.",
+  "没有存成，请换一个文件夹再试": "Nothing was saved. Try another folder.",
+  "材料不存在或已删除": "The material does not exist or was deleted",
   "OCR 已取消": "Text recognition was canceled",
   "材料已删除，OCR 结果已丢弃": "The material was deleted; the recognized text was dropped",
   "OCR 尚未获得用户确认，不能建立经历关系": "Check and confirm the recognized text first",

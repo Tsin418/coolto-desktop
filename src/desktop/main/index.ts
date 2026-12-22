@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 
-import { app, BrowserWindow, ipcMain, Menu, safeStorage, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, safeStorage, screen, shell } from "electron";
 
 import {
   configureLocalDiagnostics,
@@ -12,7 +12,6 @@ import { registerDesktopIpc } from "./ipc.js";
 import { registerBrowserIpc } from "./browser/browser-ipc.js";
 import { denyClientCertificateSelection } from "./browser/browser-client-certificate.js";
 import { ElectronResumeCompilerService } from "./resume-compiler-service.js";
-import { runResumePerformanceQa } from "./resume-performance-qa.js";
 import { runResumeRendererQa } from "./dev-resume-renderer-qa.js";
 import { initializeNativeProtection } from "./native-protection.js";
 import { CalendarDeepLinkRouter } from "./calendar/calendar-deep-link-router.js";
@@ -21,6 +20,7 @@ import { attachRendererCrashRecovery } from "./renderer-crash-recovery.js";
 import { askAfterRepeatedCrash } from "./window-close-dialogs.js";
 import { installMacAppMenu } from "./mac-app-menu.js";
 import { preventDictionaryDownload } from "./spellcheck-offline.js";
+import { windowSizeFor } from "./window-size.js";
 
 let mainWindow: BrowserWindow | undefined;
 if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(APP_USER_MODEL_ID);
@@ -50,10 +50,7 @@ function createWindow(): void {
   const isMac = process.platform === "darwin";
   const resumeCompiler = new ElectronResumeCompilerService(ipcMain);
   const window = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 940,
-    minHeight: 640,
+    ...windowSizeFor({ width: 1280, height: 820, minWidth: 940, minHeight: 640 }, screen.getPrimaryDisplay().workArea),
     show: false,
     backgroundColor: "#fbfbfa",
     title: "Coolto",
@@ -153,22 +150,6 @@ async function bootstrap(): Promise<void> {
     phase: "success",
     detail: { platform: process.platform, packaged: app.isPackaged },
   });
-  if (
-    !app.isPackaged &&
-    process.env.COOLTO_RESUME_PERFORMANCE_QA === "1"
-  ) {
-    try {
-      await runResumePerformanceQa();
-    } catch (error: unknown) {
-      process.stderr.write(
-        `${error instanceof Error ? error.stack ?? error.message : String(error)}\n`,
-      );
-      process.exitCode = 1;
-    } finally {
-      app.quit();
-    }
-    return;
-  }
   if (!app.isPackaged && process.env.COOLTO_RESUME_QA === "1") {
     try {
       await runResumeRendererQa();

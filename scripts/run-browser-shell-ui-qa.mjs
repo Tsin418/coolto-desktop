@@ -104,7 +104,7 @@ try {
     );
   }
 } finally {
-  await rm(userDataDirectory, { recursive: true, force: true });
+  await rm(userDataDirectory, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
 }
 
 function runElectron() {

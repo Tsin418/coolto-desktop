@@ -27,7 +27,7 @@ import type { ConversationAgentContext, ProfilePreferenceAuthority } from "./age
 import type { ProfileProposalExecutor } from "../../profile/types.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import { createResumeGenerationFollowUp, createResumeOutputRepetitionRecovery, createResumeTurnGovernorRecovery } from "./resume-generation-follow-up.js";
-import { userChangeDone, type CurrentUserMessage } from "./user-draft-edit.js";
+import { didOtherWork, userChangeDone, type CurrentUserMessage } from "./user-draft-edit.js";
 import { createResumeInteractionStop } from "./resume-interaction-stop.js";
 import type { AgentTaskProposalService } from "./agent-task/agent-task-proposal-service.js";
 import { JobScoutController } from "../../job-scout/job-scout-controller.js";
@@ -174,7 +174,7 @@ export class AgentContextFactory {
       automaticFollowUp: createResumeGenerationFollowUp(
         workspaceStore,
         () => currentUserMessage.timestamp,
-        () => currentUserMessage.text, () => userChangeDone(currentUserMessage),
+        () => currentUserMessage.text, () => userChangeDone(currentUserMessage), () => didOtherWork(agent.getMessages()),
       ),
       outputRepetitionRecovery:
         createResumeOutputRepetitionRecovery(workspaceStore),

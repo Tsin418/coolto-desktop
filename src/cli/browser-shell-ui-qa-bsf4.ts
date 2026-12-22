@@ -145,7 +145,7 @@ export async function runBrowserShellBsf4Qa(input: {
 
   const beforeDismiss = terminal.rowCount;
   await manager.shellCommands.downloadPopoverWebContents()!.executeJavaScript(
-    "document.querySelector('.download-row .dismiss')?.click()", true,
+    "document.querySelector('.download-actions button[title=\"移除下载记录\"]')?.click()", true,
   );
   await waitForQa(async () => (await downloadInspection(browser, manager)).rowCount < beforeDismiss,
     "dismissed download record");

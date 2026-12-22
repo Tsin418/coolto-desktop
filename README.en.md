@@ -14,6 +14,8 @@ The app interface is available in Chinese and English. It starts in Chinese; to 
 
 ## Quick start
 
+If a version under [Releases](https://github.com/JsChen766/coolto-desktop/releases) comes with an installer, you can download that instead. Versions without one have to be run from source, as described here.
+
 You need [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/) 22.13 or newer. The commands are the same on Windows (cmd or PowerShell), macOS and Linux:
 
 ```text
@@ -94,6 +96,16 @@ Data lives in Electron's user data folder. When running from source that is:
 - Windows: `%APPDATA%\coolto-local-agent`
 - macOS: `~/Library/Application Support/coolto-local-agent`
 - Linux: `~/.config/coolto-local-agent`
+
+The installed app uses a folder named `Coolto`, and a [local trial package](#building-and-packaging) that you build yourself uses `Coolto Local`, both next to the one above. The three do not share data.
+
+To try things with separate data, name a folder when you start the app (both `--` are needed):
+
+```text
+npm run desktop:dev -- -- --user-data-dir=local-qa-data/my-profile
+```
+
+Git ignores `local-qa-data/`. Quit the app and delete the folder, and the trial data is gone.
 
 Business data, chats, drafts, materials and the API key are stored encrypted, with keys protected by the operating system (Windows DPAPI, macOS Keychain, Linux keyring). This stops someone from simply copying the files and reading them. It does not stop malicious software running as your user. On Linux without a keyring, the version run from source falls back to plain text.
 
@@ -184,7 +196,7 @@ Published versions are under [Releases](https://github.com/JsChen766/coolto-desk
 | `native/coolto-core/` | Rust native module, used only for packaging |
 | `test/` | Unit tests, run with `node --test`; Electron is not needed |
 
-`npm run qa:browser-agent` is an end-to-end check that needs no API key. It drives local test pages in a real Electron window.
+`npm run qa:browser-agent` is an end-to-end check that needs no API key. It drives local test pages in a real Electron window. The other scripts are listed in [CONTRIBUTING.md](CONTRIBUTING.md) (Chinese).
 
 ## Contributing
 

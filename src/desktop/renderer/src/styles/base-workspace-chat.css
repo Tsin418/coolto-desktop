@@ -58,6 +58,7 @@
 }
 
 .preview-toggle {
+  white-space: nowrap;
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
@@ -228,6 +229,7 @@
 .role-assistant { display: flex; flex-direction: column; gap: 9px; }
 
 .message-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
+.run-note { margin: 8px 0 6px; color: var(--text-soft); font-size: 12.5px; }
 .copy-button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--muted); background: transparent; transition: color var(--motion-instant) var(--ease-out-quart), background var(--motion-instant) var(--ease-out-quart), transform var(--motion-instant) var(--ease-out-quart); }
 .copy-button:hover { color: var(--text); background: var(--surface-strong); }
 .copy-button:active { transform: scale(var(--press-scale)); }

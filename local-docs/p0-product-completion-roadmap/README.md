@@ -2648,7 +2648,7 @@ must-have 和 quality review 结果不得下降；前端 DOM 结构、可见流�
 > `0123E720B505AB0B86E580115AC01A900D2EDBC31709B51EADC4F60D9EC01956`，预览正文视觉缺失问题仍复现。
 > 本次失败证明 v93 还不具备跨 JD 稳定性；未重跑、修改、commit、push、上传或发版，S4.5.1 仍未完成。
 
-> **R26 bullet 数量补齐无效重试隔离诊断（2026-08-19）：**失败草稿唯一缺条数的是 36Kr
+> **R26 bullet 数量补齐无效重试隔离诊断（2026-08-19）：**失败草稿唯一缺条数的是 远见传媒
 > `secondary` 经历（0/2），原文实际有两条独立成果链，所以宿主继续返回 `repair_bullet_counts/items` 正确，
 > 并非错过 depth/tail 阶段。新增独立生产 prompt/schema/校验 harness；相同原文 3/3 次均先把来源
 > `100K+` 写成“10 万”而 rejected，改回 `100K+` 后 success。确定性根因是数字解析只接受 `10万`，把带
@@ -2668,7 +2668,7 @@ must-have 和 quality review 结果不得下降；前端 DOM 结构、可见流�
 > 缺口、精确 evidence 和完整批次目标，并强制一次 items 覆盖全部目标；可独占事实不足最低条数时直接
 > `request_more_material`，用户回答前禁止继续写。循环 key 按剩余结构化错误集合计数：错误缩小视为进展，
 > 同类失败换措辞仍算无进展，完全相同参数继续由 repetition guard 拦截；prompt 升至 v100，未引入任何
-> 候选/备选协议。36Kr 双 evidence 真实模型隔离 3/3 均一次 apply 成功（5.032–8.250 秒），单 evidence
+> 候选/备选协议。远见传媒 双 evidence 真实模型隔离 3/3 均一次 apply 成功（5.032–8.250 秒），单 evidence
 > 对照为 apply=0 直接停止，报告 `local-builds/bullet-count-retry-eval/report-1787108186894.json`；人为同时
 > 注入标点/缺 evidence/虚构数字三错的聚合收敛测试 3/3 也均一次 apply 全部修正（4.939–7.532 秒），报告
 > `local-builds/resume-retry-convergence-eval/report-1787108289196.json`。完整 `npm run check` 为 612 tests
@@ -2680,7 +2680,7 @@ must-have 和 quality review 结果不得下降；前端 DOM 结构、可见流�
 > 135,033,136 bytes，SHA-256 `F2DC706BB81DCA2E16EA0818DCD85C4B589A5BF26AF456968C21D6FDD2881B23`；
 > unpacked EXE 225,686,528 bytes，SHA-256 `6D88BF983A36E5D469294D4809AC07125C938882456AFAEA6597F606A56D9BCA`，
 > 均 `NotSigned`。v94 新对话只发送“帮我生成一份小米集团投资者关系实习生简历”，308.814 秒后达到
-> revision 19、`ready_for_approval`、单页 92.52%、尾行与 blocker 清零；36Kr 0/2 的历史失败点在首个完整
+> revision 19、`ready_for_approval`、单页 92.52%、尾行与 blocker 清零；远见传媒 0/2 的历史失败点在首个完整
 > items 批次中一次补齐。22 次 apply 全部 completed、toolErrors/schema/repetition guard 均为 0、无连续相同
 > 尾行批次；仍有篇幅/尾行各 1 次整批零 revision，之后正常收敛。生成链路本 case 已通过，但像素预览仍
 > 失败：DOM 含完整正文，右侧截图却只显示联系方式和分隔线。截图 SHA-256
@@ -2757,8 +2757,8 @@ must-have 和 quality review 结果不得下降；前端 DOM 结构、可见流�
 
 - 通过 Windows 桌面真实输入同一自然语言命令：“请重新为当前战略发展部实习生岗位生成一份
   针对性简历，使用经历仓库中合适的经历”；没有注入简历模式或测试专用宿主步骤；
-- Agent 自主定位 JD，并选择 Investment Research、OSL Business Development、Growth &
-  Community Operation、CUHK Master、ZJU Bachelor 共 5 条经历；规划器真实返回
+- Agent 自主定位 JD，并选择 Investment Research、NovaX Business Development、Growth &
+  Community Operation、HWU Master、ZJU Bachelor 共 5 条经历；规划器真实返回
   `requiredBulletLinesAtMinimum=46`、`minimumDistinctBulletsAtMaxLines=16`、
   `charsPerLine=55`；去除短 GPA 标量后可写容量为 `7+3+5+1+1=17`；
 - 最新一轮成功写入 17 条有来源 bullet，`$1.44 trillion` 本地化后的 `1.44 万亿美元`、
@@ -3286,7 +3286,7 @@ V2 三分之二门槛不变；预览/测量/PDF 同源 QA 为单页 96.11%、最
 S4.5.1/S4.5 状态不变。
 
 **S4.5.1 工具执行结果回执（2026-08-26，真实 App 通过）：**内部过程隐藏后，孚腾资本真实对话中的“这些
-都没有”和连续 LongBridge 文件修改请求因 Assistant 工具消息整体隐藏、临时进度结束清空而没有任何反馈。
+都没有”和连续 BlueHarbor 文件修改请求因 Assistant 工具消息整体隐藏、临时进度结束清空而没有任何反馈。
 现宿主在每个用户轮次结束后从工具结果与最终工作区生成持久化 Assistant 回执，并替换模型自拟总结；只有
 `【需要补充事实】` / `【帮你一起回忆】` 权威问题原样保留。达标只显示“已全部达标，可以预览、保存和
 导出”；未达标只说明自然语言缺口，禁止显示页面占比、尾行百分比、事实校验、JD 覆盖、revision、工具名或
@@ -3433,7 +3433,7 @@ readiness、来源 Experience 或布局质量，Job Asset 只能显示“未关�
 - Research Editor 同一草稿随后按用户“没有可以补充的了，你继续完成”复跑约 682.5 秒，复现十分钟无可见
   变化：1 次 `confirm_no_resume_material` 后连续 39 次 `apply_resume_content`，工具行全部显示 completed，
   但授权前后 11 条可见 bullet 完全一致，页面仍为 81.95%、最低尾行 5.69%、JD coverage 0/5；revision
-  3→4 只来自无补材授权，不是正文进展。两个 main item（LongBridge、东吴证券）仍为 0 bullet。
+  3→4 只来自无补材授权，不是正文进展。两个 main item（BlueHarbor、华川证券）仍为 0 bullet。
   诊断确认不同 rejected error 集合持续改变 loop key，令无进展计数不能连续累积，直到 40-turn 上限；
   fact-neutral governor recovery 又强制继续写作，最终可见说明超过 6000 字才被 narrative guard 中止，
   并由后者掩盖前面的拒绝循环。此问题不是网关挂起或 Renderer 漏刷；完整代码边界、时间线和截图哈希已

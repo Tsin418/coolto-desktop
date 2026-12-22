@@ -40,10 +40,10 @@ const ELECTRON_GATES = [
 ];
 
 const MANUAL_C2 = [
-  { id: "C2-mail-oauth", item: "真实 Gmail/Outlook 连接", reason: "需 COOLTO_*_OAUTH_CLIENT_ID" },
-  { id: "C2-mail-loop", item: "设置里创建 mail_app_schedule 并启动", reason: "需登录 + 可选 OAuth" },
+  { id: "C2-mail-oauth", item: "真实 Gmail/Outlook 连接", reason: "需自备 OAuth 客户端 ID，在设置里填写" },
+  { id: "C2-mail-loop", item: "设置里创建 mail_app_schedule 并启动", reason: "可选：自备 OAuth 客户端 ID" },
   { id: "C2-recruiting-live", item: "真站招聘表单", reason: "U — fixture 已由 qa:browser-agent 覆盖" },
-  { id: "phase-2-deferred", item: "A3/A4/B2–B3/C4", reason: "见 phase-2-manual-test-checklist" },
+  { id: "phase-2-deferred", item: "A3/A4/B2–B3/C4", reason: "见 qa:phase-2 结尾的手测列表" },
 ];
 
 function runNodeTests(files) {
@@ -117,6 +117,5 @@ process.stdout.write("仍需手测：\n");
 for (const row of MANUAL_C2) {
   process.stdout.write(`  [${row.id}] ${row.item} — ${row.reason}\n`);
 }
-process.stdout.write("\n清单: .cursor-pm/evidence/phase-4-manual-test-checklist.md\n");
 
 if (process.exitCode) process.exit(process.exitCode);

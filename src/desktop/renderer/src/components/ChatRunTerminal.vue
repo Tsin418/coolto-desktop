@@ -11,12 +11,14 @@ import { openSettings } from "../settings/open-settings";
 import { pointsAtAiSettings } from "../settings/ai-provider-messages";
 import { openProfileDialog } from "../profile/open-profile-dialog";
 import { PROFILE_FORM_FIELDS } from "../profile/profile-form";
+import { translateSentences } from "../i18n/host-sentences";
 import { localeCode, translate, translateFormat } from "../i18n/locale";
 
 const props = defineProps<{ terminal: ConversationRunTerminal }>();
 defineEmits<{
   continue: [];
   restart: [];
+  regenerate: [];
   openDraft: [artifactId: string];
 }>();
 
@@ -24,12 +26,14 @@ function title(): string {
   if (props.terminal.status === "ready_for_approval") return "简历已就绪";
   if (props.terminal.status === "cancelled") return "任务已取消";
   if (props.terminal.status === "stopped") return "已停止追问";
+  if (props.terminal.regenerate) return "资料有变化";
   if (props.terminal.status === "needs_user_decision") return "等待你补充信息";
   return "任务未完成";
 }
 
 function message(): string {
-  const { message: text, missingContact } = props.terminal;
+  const { message: text, missingContact, regenerate } = props.terminal;
+  if (regenerate) return translateSentences(text ?? "");
   // "任务已取消" needs no second line that says it again.
   if (!missingContact) return text === `${title()}。` ? "" : translate(text ?? "最近一次任务未完成。");
   const names = PROFILE_FORM_FIELDS.filter((field) => missingContact.includes(field.key))
@@ -66,6 +70,14 @@ function message(): string {
           @click="openProfileDialog({ field: terminal.missingContact[0] })"
         >
           {{ $t('填写个人信息') }}
+        </button>
+        <button
+          v-if="terminal.regenerate"
+          class="secondary-button"
+          type="button"
+          @click="$emit('regenerate')"
+        >
+          {{ $t('用最新资料重新生成') }}
         </button>
         <button
           v-if="pointsAtAiSettings(terminal.message)"

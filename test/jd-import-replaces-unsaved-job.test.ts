@@ -32,32 +32,35 @@ function setup() {
   const tool = createPrepareJdImportTool(store, approvals);
   const prepare = async (params: typeof jobA) =>
     (await tool.execute("call", params)).details as {
-      instruction: string; replacedUnsavedTitle?: string;
+      instruction: string; waitingForEarlierCard?: boolean;
     };
-  return { approvals, prepare, saved };
+  return { approvals, prepare, saved, store };
 }
 
-// Only one job can wait for confirmation; a second card silently discarded the first one while
-// both tool results told the Agent (and so the user) that a card was waiting.
-test("preparing a second job says that the first one was not saved", async () => {
-  const { approvals, prepare } = setup();
-  assert.equal((await prepare(jobA)).replacedUnsavedTitle, undefined);
+// Only one job can be on the card; a second one silently discarded the first while both tool
+// results told the Agent (and so the user) that a card was waiting. Now it waits its turn.
+test("a second job leaves the first card alone and says that it waits", async () => {
+  const { approvals, prepare, store } = setup();
+  assert.equal((await prepare(jobA)).waitingForEarlierCard, undefined);
+  const card = approvals.listPending();
   const second = await prepare(jobB);
-  assert.equal(approvals.listPending().length, 1);
-  assert.equal(second.replacedUnsavedTitle, "前端工程师");
-  assert.match(second.instruction, /「前端工程师」.*尚未保存/u);
+  assert.deepEqual(approvals.listPending(), card);
+  assert.equal(second.waitingForEarlierCard, true);
+  assert.match(second.instruction, /排队，尚未保存.*「前端工程师」/u);
+  assert.deepEqual(store.getWaiting().map(({ title }) => title), ["后端工程师"]);
 });
 
 test("correcting the same job is not reported as losing one", async () => {
-  const { prepare } = setup();
+  const { prepare, store } = setup();
   await prepare(jobA);
   for (const corrected of [
     { ...jobA, title: "高级前端工程师" },
     { ...jobA, title: "高级前端工程师", rawText: `${jobA.rawText}\n工作地点：北京。` },
   ]) {
     const result = await prepare(corrected);
-    assert.equal(result.replacedUnsavedTitle, undefined);
+    assert.equal(result.waitingForEarlierCard, undefined);
     assert.doesNotMatch(result.instruction, /尚未保存/u);
+    assert.deepEqual(store.getWaiting(), []);
   }
 });
 
@@ -66,12 +69,13 @@ test("a job that was already decided is not reported as lost", async () => {
   await prepare(jobA);
   await approvals.resolve(approvals.listPending()[0]!.id, { type: "accept" });
   assert.deepEqual(saved, ["前端工程师"]);
-  assert.equal((await prepare(jobB)).replacedUnsavedTitle, undefined);
+  assert.equal((await prepare(jobB)).waitingForEarlierCard, undefined);
 });
 
-// A user who pastes two jobs confirms the second one; the first must come back without asking.
-test("after a job is saved the Agent is told to go on with the ones that had to wait", () => {
-  const prompt = buildJdContinuationPrompt({ jdId: "jd-1", title: "后端工程师" });
-  assert.match(prompt, /replacedUnsavedTitle/u);
-  assert.match(prompt, /prepare_jd_import/u);
+// The host shows the jobs that wait; the Agent only prepares the ones it has not prepared yet.
+test("after a job is saved the Agent knows which ones wait and which are still to prepare", () => {
+  const prompt = buildJdContinuationPrompt({ jdId: "jd-1", title: "后端工程师" }, ["前端工程师"]);
+  assert.match(prompt, /「前端工程师」.*不要为它们再次调用 prepare_jd_import/u);
+  assert.match(prompt, /从未准备过的，请接着逐个调用 prepare_jd_import/u);
+  assert.doesNotMatch(buildJdContinuationPrompt({ jdId: "jd-1", title: "后端工程师" }), /等用户确认/u);
 });

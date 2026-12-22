@@ -5,7 +5,7 @@ import type {
   MessageAttachment,
 } from "../shared/types.js";
 import { activateReferencedDraft } from "./agent-prompt-draft-activation.js";
-import { createPromptMessage, messageText } from "./agent-prompt-message.js";
+import { createPromptMessage, keepSentMessage, messageText } from "./agent-prompt-message.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import {
@@ -14,7 +14,7 @@ import {
 } from "./resume-run-feedback.js";
 import { canonicalizeResumeBoundaryResponse } from
   "./resume-boundary-response.js";
-import { tailoredResumeFallbackDecision } from
+import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
   "../../resume/strategy/tailored-fallback.js";
 import { requestResumeStrategyChoice } from
   "../../resume/strategy/choice-approval.js";
@@ -22,9 +22,6 @@ import { replaceFailedResumeRunWithStrategyMessage } from
   "./resume-strategy-messages.js";
 import { userChangeDone } from "./user-draft-edit.js";
 import { resumeContinuationDecision } from "./resume-continuation.js";
-
-const STRATEGY_FALLBACK_MESSAGE =
-  "现有经历与这个岗位的匹配度太低，无法在不编造事实的前提下生成可信的针对性简历。你可以直接使用通用简历继续投递，或者不继续投递这个岗位。";
 
 export interface AgentPromptExecutionInput {
   prompt: AgentPromptInput;
@@ -44,6 +41,7 @@ export async function executeAgentPrompt(
 ): Promise<AgentPromptExecutionResult> {
   const { prompt, context } = input;
   const message = context.sentMessage ?? createPromptMessage(prompt, input.pendingAttachments);
+  delete context.blockedDraft;
   const editBase =
     prompt.resumeReference && prompt.resumeReference.source !== "cloud"
       ? await activateReferencedDraft(
@@ -52,6 +50,11 @@ export async function executeAgentPrompt(
           prompt.resumeReference.artifactId,
         )
       : undefined;
+  if (context.blockedDraft) {
+    // Nothing for the model to do: the card says what changed and offers the way on.
+    keepSentMessage(context);
+    return { messages: context.agent.getMessages() };
+  }
   if (editBase) {
     context.activeEdit = {
       artifactId: editBase.artifactId,
@@ -85,7 +88,7 @@ export async function executeAgentPrompt(
     const messagesWithFeedback = appendResumeRunFeedback({
       messages: terminalMessages,
       userText: prompt.text,
-      state: resumeRunFeedbackState(proposed, editBase?.workspace),
+      state: resumeRunFeedbackState(proposed, editBase?.workspace, editBase?.contactUpdated),
     });
     if (editBase && proposed && proposed.revision !== editBase.workspace.revision) {
       await input.resumeDrafts.proposeChange({
@@ -138,7 +141,7 @@ export async function executeAgentPrompt(
     messages: canonicalMessages,
     userText: prompt.text,
     stopped: context.agent.runSignal?.aborted === true,
-    state: resumeRunFeedbackState(proposed, editBase?.workspace),
+    state: resumeRunFeedbackState(proposed, editBase?.workspace, editBase?.contactUpdated),
   });
   context.agent.replaceMessages(messagesWithFeedback);
   return { messages: messagesWithFeedback };

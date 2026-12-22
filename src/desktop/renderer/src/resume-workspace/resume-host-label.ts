@@ -2,7 +2,7 @@ import { translate, translateFormat } from "../i18n/locale.js";
 
 /** Names the host gives in Chinese: local versions, a pending change, a resume without a title. */
 const HOST_LABELS: ReadonlySet<string> = new Set([
-  "生成的初稿", "完成生成", "手动修改", "调整行间距", "接受 AI 修改", "恢复历史版本",
+  "生成的初稿", "完成生成", "手动修改", "调整行间距", "接受 AI 修改", "恢复历史版本", "更新个人信息",
   "AI 修改简历内容", "简历内容", "通用简历", "未命名简历",
 ]);
 

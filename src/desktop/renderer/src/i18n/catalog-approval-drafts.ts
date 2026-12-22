@@ -28,6 +28,15 @@ export const approvalDraftMessages: Record<string, string> = {
     "This only confirms the submission receipt already on this computer. The job site is not visited or submitted to again.",
   "拒绝不会创建投递记录。": "If you reject, no application is created.",
   "保存到常用回答": "Save to saved answers",
+  "删除常用回答": "Delete saved answer",
+  "工作许可": "Work authorization",
+  "签证": "Visa",
+  "异地工作": "Relocation",
+  "语言能力": "Languages",
+  "到岗时间": "Start date",
+  "期望薪资": "Expected salary",
+  "接受后从这台电脑上删除这条回答，以后填表不再使用。":
+    "Accepting deletes this answer from this computer. It will not be used in forms any more.",
   "仅在你接受后，将这条常用求职事实写入本机加密存储。":
     "Only if you accept, this frequently used fact is written to encrypted storage on this computer.",
   "问题": "Question",

@@ -66,7 +66,8 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
     // Somebody who brings their data along has seen the app: the tour would only hide it.
     if (!result.incomplete) await (await services.get()).onboarding.skip().catch(() => undefined);
     // The page reloads next; fresh services read the restored files and continue queued work.
-    await services.clear("account_changed");
+    // Nobody else moved in: the tasks the user already allowed on this computer stay allowed.
+    await services.clear("window_closed");
     return result;
   });
   ipcMain.handle("data:restore:cancel", (_event, restoreId: unknown) => restore.cancel(restoreIdOf(restoreId)));

@@ -30,6 +30,7 @@ import {
 } from "../job-assets/job-repository-labels";
 import { jdSourceLabel } from "../job-assets/jd-source-label";
 import { desktopApi } from "../lib/desktop-api";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 import JobRepositoryApplicationList from "./JobRepositoryApplicationList.vue";
 import RepositoryActionMenu from "./RepositoryActionMenu.vue";
@@ -144,7 +145,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
           >
             <FileText :size="15" aria-hidden="true" />
             <span>
-              <strong>{{ resume.entry.displayTitle }}</strong>
+              <strong>{{ resumeHostLabel(resume.entry.displayTitle) }}</strong>
               <small>{{ resume.entry.cloud?.targetRole ?? resume.entry.local?.targetRole ?? $t('未填写目标岗位') }}{{ belowStandardReasons(resume.entry.cloud) ? ` · ${$t('未达标')}` : '' }}</small>
             </span>
             <span class="repository-reference-badges">

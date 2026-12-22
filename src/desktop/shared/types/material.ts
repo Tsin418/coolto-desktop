@@ -92,6 +92,8 @@ export interface MaterialApi {
   list(options?: MaterialSearchOptions): Promise<MaterialView[]>;
   get(materialId: string): Promise<MaterialView | undefined>;
   import(input: MaterialImportViewInput): Promise<MaterialImportView>;
+  /** The text of a PNG or JPG put into the chat. Nothing is stored. */
+  readPicture(picture: Uint8Array): Promise<string>;
   processOcr(materialId: string): Promise<MaterialView>;
   confirmOcr(materialId: string, correctedText?: string): Promise<MaterialView>;
   prepareRelation(input: {

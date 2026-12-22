@@ -135,7 +135,7 @@ function idleState(): PrivacyDeletionState {
       </header>
 
       <p id="delete-account-warning" class="privacy-data-warning" role="note">{{ $t('Coolto 只能删除保存在这台电脑上的数据；雇主、招聘网站、邮箱和日历服务、系统备份以及已经提交到外部的数据不会被删除。') }}</p>
-      <p class="privacy-data-status" role="status">{{ $t('当前状态') }}：{{ $t(statusLabel(state.status)) }}</p>
+      <p class="privacy-data-status" role="status">{{ $tf('{label}：{value}', { label: $t('当前状态'), value: $t(statusLabel(state.status)) }) }}</p>
       <p v-if="state.message" class="privacy-data-note">{{ state.message }}</p>
       <p v-if="loading" class="privacy-data-note">{{ $t('正在加载…') }}</p>
 

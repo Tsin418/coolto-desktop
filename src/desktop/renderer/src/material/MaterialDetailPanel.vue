@@ -5,6 +5,7 @@ import type { MaterialApi, MaterialView } from "@desktop/types/material";
 import { computed } from "vue";
 import { translate } from "../i18n/locale";
 import { materialTypeLabel } from "./material-labels";
+import OriginalFileCopy from "../components/OriginalFileCopy.vue";
 import MaterialOcrReview from "./MaterialOcrReview.vue";
 import MaterialRelationComposer from "./MaterialRelationComposer.vue";
 import type { MaterialExperiences } from "./use-material-experiences";
@@ -77,6 +78,7 @@ function sourceLabel(kind: string | undefined): string {
       </dd>
       <dd v-else class="material-muted">{{ $t('尚未关联') }}</dd>
     </dl>
+    <OriginalFileCopy :key="material.materialId" kind="material" :id="material.materialId" />
     <section v-if="!material.needsUserConfirmation" class="material-preview-section">
       <h3>{{ $t('文字内容') }}</h3>
       <!-- Keyboard users scroll it too, and the text can be selected and copied. -->

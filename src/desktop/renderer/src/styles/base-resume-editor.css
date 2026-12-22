@@ -1,6 +1,7 @@
 /* A4 editable resume */
 .artifact-title-wrap {
   min-width: 0;
+  flex: 1;
   display: flex;
   align-items: baseline;
   gap: 9px;
@@ -10,6 +11,24 @@
   color: var(--muted);
   font-size: 10.5px;
   white-space: nowrap;
+}
+
+/* The reasons for a mark can be longer than the panel; the title and the button keep their place. */
+.artifact-title-wrap .artifact-title {
+  flex: 0 1 auto;
+  min-width: 96px;
+}
+
+.artifact-title-wrap .artifact-title span,
+.artifact-title-wrap .artifact-local-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artifact-title-wrap .artifact-local-state {
+  flex: 0 100 auto;
+  min-width: 0;
 }
 
 .artifact-error {

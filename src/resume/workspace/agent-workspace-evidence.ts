@@ -1,5 +1,5 @@
 import { extractEvidenceNumbers } from "../evidence-numbers.js";
-import { splitEvidenceRanges } from "../evidence-ranges.js";
+import { sourceEvidenceRanges } from "../evidence-ranges.js";
 import { reservedRangesFromBindings } from "../evidence-validation.js";
 import { rangesOverlap } from "../excerpt-validation.js";
 import type {
@@ -48,7 +48,7 @@ export function workspaceEvidenceRecords(
   supplemental: readonly ResumeSupplementalEvidence[] = [],
 ): WorkspaceEvidenceRecord[] {
   return [
-    ...snapshot.experiences.flatMap(experienceEvidence),
+    ...snapshot.experiences.flatMap((experience) => experienceEvidence(snapshot, experience)),
     ...supplemental.map((evidence) => ({
       evidenceId: evidence.evidenceId,
       experienceId: evidence.experienceId,
@@ -131,9 +131,10 @@ export function resolveGroundedEvidence(input: {
 }
 
 function experienceEvidence(
+  snapshot: ResumeSourceSnapshot,
   experience: Readonly<ResumeSourceExperienceSnapshot>,
 ): WorkspaceEvidenceRecord[] {
-  return splitEvidenceRanges(experience.content).map((range) => ({
+  return sourceEvidenceRanges(snapshot, experience.content).map((range) => ({
     evidenceId: `${experience.id}:${range.start}:${range.end}`,
     experienceId: experience.id,
     text: range.text,

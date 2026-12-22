@@ -62,6 +62,8 @@ export type DesktopApprovalDecision =
   | { type: "custom"; text: string };
 
 export type DesktopAgentEvent =
+  /** Another conversation is answering; this one goes on when that is done. */
+  | { type: "run.waiting" }
   | { type: "run.started" }
   | { type: "message.delta"; text: string }
   | { type: "assistant.notice"; message: ChatMessage }

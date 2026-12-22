@@ -7,6 +7,7 @@ import { createCooltoAgent } from "../src/agent/create-agent.js";
 import { createOpenAiCompatibleDependencies } from "../src/agent/openai-compatible-runtime.js";
 import { rendererSafeErrorMessage } from "../src/desktop/main/ipc-error-sanitizer.js";
 import { setLocale, translate } from "../src/desktop/renderer/src/i18n/locale.js";
+import { translateSentences } from "../src/desktop/renderer/src/i18n/host-sentences.js";
 import { installChatApi, mountChatSession } from "./support/chat-session-harness.js";
 import {
   contextFor, conversationRuntime, newConversationStore, removeConversationRunFiles,
@@ -64,10 +65,13 @@ test("in English mode every line of these messages is English", () => {
   try {
     for (const text of Object.values(PROVIDER_ERRORS)) {
       assert.doesNotMatch(translate(text), /[一-鿿]/u, text);
+      // As the component shows it: the service's own words follow on a second line.
+      const shown = `${text}\nRate limit reached`.split("\n").map(translateSentences);
+      assert.deepEqual(shown, [translate(text), "Rate limit reached"]);
     }
   } finally { setLocale("zh-CN"); }
   const view = readFileSync(new URL("../src/desktop/renderer/src/components/ChatRunError.vue", import.meta.url), "utf8");
-  assert.match(view, /translateLines\(message\)/u,
+  assert.match(view, /message\.split\("\\n"\)\.map\(translateSentences\)/u,
     "a message with the service's own words on a second line has no translation as a whole");
 });
 

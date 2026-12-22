@@ -8,6 +8,7 @@ import type {
 
 export const conversationPreloadApi: ConversationsDesktopApi = {
   list: () => ipcRenderer.invoke("conversations:list"),
+  search: (query) => ipcRenderer.invoke("conversations:search", query),
   create: () => ipcRenderer.invoke("conversations:create"),
   createForResume: (artifactId) =>
     ipcRenderer.invoke("conversations:create-for-resume", artifactId),

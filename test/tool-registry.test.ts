@@ -54,9 +54,11 @@ test("registry exposes Answer Vault only through scoped read and prepare tools",
   });
   assert.deepEqual(tools.map((tool) => tool.name), [
     "get_runtime_info", "get_answer_vault", "prepare_answer_vault_entry",
+    "prepare_answer_vault_removal",
   ]);
   assert.deepEqual(requireToolCapability(tools[1]!).requiredScopes, ["answers.read"]);
   assert.deepEqual(requireToolCapability(tools[2]!).requiredScopes, ["answers.prepare"]);
+  assert.deepEqual(requireToolCapability(tools[3]!).requiredScopes, ["answers.prepare"]);
 });
 
 test("registry exposes Application candidates as an explicit read scope", () => {

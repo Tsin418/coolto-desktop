@@ -61,7 +61,7 @@
 | 命令 | 覆盖 | 期望证据 / 输出 |
 |------|------|-----------------|
 | `npm run qa:browser-agent` | Browser Shell + SITE + **managed apply**（`browser-managed-apply-qa.ts`，本地 fixture 表单提交与回执/Application 去重） | 终端 JSON report；断言含 `14c SubmissionIntent confirms fixture form`、`14d SubmissionReceipt creates Tracker once` 等；可选把 stdout 保存到 `local-docs/self-test-evidence/qa-browser-agent-*.log`（`.log` 可提交；`.json` 默认被 gitignore） |
-| `npm run qa:browser-shell` | Browser Shell UI QA | exit 0 |
+| `npm run qa:browser-shell` | Browser Shell UI QA。会模拟键盘和 Ctrl+C / Ctrl+V，会占用焦点，**可能影响剪贴板**，运行时不要操作电脑 | exit 0 |
 | `npm run qa:browser-shell:manual` | Shell 手工辅助入口 | 按脚本提示操作 |
 | `npm run qa:agent-harness` | Agent harness + 加密邮件盘 | 临时 `report.json`；exit 0 |
 | `npm run qa:agent-tasks-ui` | Agent 任务 / mail loop UI | exit 0 |
@@ -70,7 +70,6 @@
 | `npm run qa:phase-4-c3` | Phase 4 C3 门禁 | exit 0 |
 | `npm run qa:phase-2:ui` / `qa:job-scout` | 画像偏好 UI / Job Scout QA | 按脚本；Job Scout 不升格为投递 verified |
 | `npm run qa:resume-renderer` | 简历渲染/PDF fixture（构建桌面后跑） | 产物路径由 `COOLTO_RESUME_QA_*` 控制；可复制截图/PDF 到 evidence（png/pdf 已 gitignore） |
-| `npm run smoke:resume-source` | 简历源冒烟 | exit 0 |
 
 说明：
 

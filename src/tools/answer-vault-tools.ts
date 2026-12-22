@@ -2,7 +2,9 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { ApprovalManager } from "../approvals/approval-manager.js";
-import { createAnswerVaultApprovalDraft } from "../agent-task/answer-vault-approval.js";
+import {
+  createAnswerVaultApprovalDraft, createAnswerVaultRemovalDraft,
+} from "../agent-task/answer-vault-approval.js";
 import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
 import { ANSWER_VAULT_CATEGORIES } from "../agent-task/answer-vault-types.js";
 
@@ -24,13 +26,17 @@ const prepareParameters = Type.Object({
     Type.String({ minLength: 1, maxLength: 100 }), Type.Null(),
   ])),
 });
+const removeParameters = Type.Object({ answerId: Type.String({ minLength: 1, maxLength: 100 }) });
 
 export function createAnswerVaultTools(input: {
   store: AnswerVaultStore;
   approvals?: ApprovalManager;
 }): AgentTool[] {
   const tools: AgentTool[] = [createReadTool(input.store)];
-  if (input.approvals) tools.push(createPrepareTool(input.store, input.approvals));
+  if (input.approvals) {
+    tools.push(createPrepareTool(input.store, input.approvals),
+      createRemovalTool(input.store, input.approvals));
+  }
   return tools;
 }
 
@@ -83,6 +89,35 @@ function createPrepareTool(
         content: [{ type: "text", text: JSON.stringify({
           approvalRequestId: approval.id,
           instruction: "审批卡已显示；接受前 Answer Vault 不会写入。",
+        }) }],
+        details: { approvalRequestId: approval.id },
+      };
+    },
+  };
+}
+
+function createRemovalTool(
+  store: AnswerVaultStore,
+  approvals: ApprovalManager,
+): AgentTool<typeof removeParameters> {
+  return {
+    name: "prepare_answer_vault_removal",
+    label: "准备删除常用回答",
+    description:
+      "用户要求删除已保存的常用回答时使用：先用 get_answer_vault 找到那一条，传入它的 id。" +
+      "接受前不会删除。修改答案用 prepare_answer_vault_entry 以相同问题重新保存，不要先删除。",
+    parameters: removeParameters,
+    executionMode: "sequential",
+    execute: async (_id, value) => {
+      const entry = (await store.all()).find(({ id }) => id === value.answerId);
+      if (!entry) throw new Error("没有找到这条常用回答，请先重新读取");
+      const approval = await approvals.request(
+        createAnswerVaultRemovalDraft(entry), { answerId: entry.id },
+      );
+      return {
+        content: [{ type: "text", text: JSON.stringify({
+          approvalRequestId: approval.id,
+          instruction: "审批卡已显示；接受前不会删除。",
         }) }],
         details: { approvalRequestId: approval.id },
       };

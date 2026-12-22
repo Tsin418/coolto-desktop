@@ -81,8 +81,8 @@ export const onboardingMessages: Record<string, string> = {
   "引导用虚构的示例带你走一遍经历、简历和投递，结束后示例会清理，不影响你的数据。":
     "The tour walks you through experience, resumes and applications with made-up samples. They are removed at the end and your data is not touched.",
   "先连接你的 AI 模型": "First connect your AI model",
-  "Coolto 用你自己的模型服务来对话、整理经历和写简历。准备好服务商的 API Key，填一次就行，它只保存在这台电脑上。":
-    "Coolto uses your own model service to chat, organize experience and write resumes. Have an API key from a provider ready. You enter it once, and it stays on this computer.",
+  "Coolto 用你自己的模型服务来对话、整理经历和写简历，需要一个 API Key。还没有也没关系，设置里写了去哪里创建；填一次就行，它只保存在这台电脑上。":
+    "Coolto uses your own model service to chat, organize experience and write resumes, so it needs an API key. If you do not have one yet, the settings show where to create it. You enter it once, and it stays on this computer.",
   "设置 AI 接口": "Set up the AI provider",
   "打开经历仓库": "Open the experience library",
   "首次体验暂时无法启动": "The first-use tour could not start",

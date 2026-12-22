@@ -19,20 +19,13 @@ import { SemanticEvalCompiler } from "./support/semantic-eval-compiler.js";
 
 loadLocalEnv();
 const config = readConfig();
-// Open-source path: BYO OpenAI-compatible API only (LLM_API_KEY / OPENAI_API_KEY /
-// DEEPSEEK_API_KEY). Do not call Coolto OTP / ensureAuthenticated — that blocked
-// non-TTY eval and never reached the model (see commit 03bf676).
 if (!config.apiKey?.trim()) {
   throw new Error(
     "eval:resume-agent requires a user-supplied OpenAI-compatible API key. " +
-      "Set LLM_API_KEY (or OPENAI_API_KEY / DEEPSEEK_API_KEY) in .env. " +
-      "Coolto interactive OTP login is not used for local OSS eval.",
+      "Set LLM_API_KEY (or OPENAI_API_KEY / DEEPSEEK_API_KEY) in .env.",
   );
 }
-const modelDependencies = createConfiguredModelDependencies(
-  config,
-  () => "",
-);
+const modelDependencies = createConfiguredModelDependencies(config);
 const reports = [];
 const selectedCase = process.env.COOLTO_RESUME_AGENT_EVAL_CASE;
 

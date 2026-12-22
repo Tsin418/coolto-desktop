@@ -1,13 +1,8 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const defaultBeHandback = resolve(
-  dirname(root),
-  "prd-admin-analytics-handback-be/scripts/run-analytics-handback-db-acceptance.py",
-);
 
 /** @type {Array<{ id: string; label: string; files: string[]; manual?: string }>} */
 const NODE_TIERS = [
@@ -21,7 +16,6 @@ const NODE_TIERS = [
       "test/preference-resolution.test.ts",
       "test/profile-sync-contract.test.ts",
     ],
-    manual: "D₁ backend replay: COOLTO_C3_ANA_BACKEND=1（需 handback worktree + Docker）",
   },
   {
     id: "RES",
@@ -32,7 +26,7 @@ const NODE_TIERS = [
       "test/resume-quality.test.ts",
       "test/resume-publication-api.test.ts",
     ],
-    manual: "真实模型 ≤600s + 云同 revision：COOLTO_C3_RES_RUNTIME=1 → run-resume-runtime-acceptance.mjs（U）",
+    manual: "真实模型见 npm run eval:resume-agent。COOLTO_C3_RES_RUNTIME=1 的运行时验收目前过不了：它的模拟接口落后于应用",
   },
   {
     id: "DEL",
@@ -76,7 +70,7 @@ const NODE_TIERS = [
       "test/browser-agent-observation.test.ts",
       "test/privacy-ui-contract.test.ts",
     ],
-    manual: "Windows 200% / 真机 IME / 浏览器崩溃恢复：phase-4-manual-test-checklist",
+    manual: "Windows 200% 缩放、真机输入法、浏览器崩溃恢复需手测",
   },
   {
     id: "SIGNOFF",
@@ -114,16 +108,6 @@ function runNodeScript(script, args = []) {
   });
 }
 
-function runPython(script) {
-  return new Promise((resolveRun, reject) => {
-    const child = spawn("py", ["-3", script], {
-      cwd: dirname(script), env: process.env, stdio: "inherit", windowsHide: true,
-    });
-    child.once("error", reject);
-    child.once("exit", (code) => (code === 0 ? resolveRun() : reject(new Error(`py exit ${code}`))));
-  });
-}
-
 function runNpmScript(script) {
   const npmCli = process.env.npm_execpath;
   if (!npmCli) return Promise.reject(new Error("npm_execpath is unavailable"));
@@ -155,25 +139,6 @@ try {
   process.exitCode = 1;
 }
 
-if (!process.exitCode && process.env.COOLTO_C3_ANA_BACKEND === "1") {
-  const script = process.env.COOLTO_BE_HANDACK_SCRIPT ?? defaultBeHandback;
-  process.stdout.write(`▶ [ANA] Backend handback DB acceptance: ${script}\n`);
-  if (!existsSync(script)) {
-    process.stderr.write(`✗ 脚本不存在: ${script}\n`);
-    process.exitCode = 1;
-  } else {
-    try {
-      await runPython(script);
-      process.stdout.write("✓ ANA backend acceptance 通过\n\n");
-    } catch (error) {
-      process.stderr.write(`✗ ANA backend: ${error instanceof Error ? error.message : error}\n\n`);
-      process.exitCode = 1;
-    }
-  }
-} else if (!process.exitCode) {
-  process.stdout.write("⊘ ANA backend 未跑（设 COOLTO_C3_ANA_BACKEND=1 启用）\n\n");
-}
-
 if (!process.exitCode && process.env.COOLTO_C3_RES_RUNTIME === "1") {
   process.stdout.write("▶ [RES] Synthetic runtime acceptance (same-revision delivery)\n");
   try {
@@ -190,7 +155,6 @@ if (!process.exitCode && process.env.COOLTO_C3_RES_RUNTIME === "1") {
 
 if (!process.exitCode) {
   process.stdout.write("建议串联：npm run qa:phase-4-c2（C2 宿主 + Browser）\n");
-  process.stdout.write("证据：.cursor-pm/evidence/phase-4-c3-gates-*.md\n");
 }
 
 if (process.exitCode) process.exit(process.exitCode);

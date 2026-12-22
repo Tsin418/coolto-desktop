@@ -10,6 +10,9 @@ export const aiProviderMessages: Record<string, string> = {
   "本机服务一般不需要，可留空": "Usually not needed for a local service",
   "这个地址没有加密。API Key 和对话内容会以明文经过网络，途中的人可以看到。请改用 https:// 开头的地址。":
     "This address is not encrypted. Your API key and chats would cross the network in plain text, where others can read them. Use an address that starts with https://.",
+  "API Key 是模型服务商发给你的一串密码，Coolto 凭它使用模型。在服务商网站注册后就能创建，用多少由服务商向你收费。":
+    "An API key is a password from the model provider that lets Coolto use the model. Sign up on the provider's website to create one. The provider charges you for what you use.",
+  "去服务商网站创建": "Create one on the provider's website",
   "上下文长度（可选）": "Context length (optional)",
   "例如 128000 或 128k": "For example 128000 or 128k",
   "Ollama、LM Studio 默认只给模型很短的上下文，放不下 Coolto 的说明和工具。请先在那边调到 64K 以上，再在这里填同样的数。":

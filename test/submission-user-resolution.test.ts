@@ -13,7 +13,7 @@ import { ApplicationProposalService } from
 import { ApplicationSyncStore } from
   "../src/desktop/main/application-library/application-sync-store.js";
 import type { ApplicationRecord } from "../src/tracker/types.js";
-import { noop, openStore, putAsset, ready } from "./support/tracker-real-store.js";
+import { deleteAsset, noop, openStore, putAsset, ready } from "./support/tracker-real-store.js";
 import {
   createSubmissionFixture,
   PREPARE_INPUT,
@@ -202,5 +202,28 @@ test("the record keeps the resume version that was sent, even after a later edit
     const { applicationId } = await resolution.resolve(value.intent.id, "submitted");
     const record = await records.getApplication(applicationId!);
     assert.equal(record.resumeContentHashSnapshot, sent);
+  } finally { store.close(); }
+});
+
+test("a real submission is recorded even when its job and resume were deleted meanwhile", async () => {
+  const store = await openStore();
+  try {
+    const sent = "a".repeat(64);
+    putAsset(store, "job_description", "jd-1", { title: "JD" });
+    putAsset(store, "resume", "resume-1", { title: "Resume", contentHash: sent, status: "active" });
+    const records = new ApplicationSyncStore(store, noop, ready);
+    const value = await heldSubmission();
+    deleteAsset(store, "job_description", "jd-1");
+    deleteAsset(store, "resume", "resume-1");
+    const resolution = new SubmissionUserResolution(
+      value.harness, new ApplicationProposalService(store, records), records, async () => undefined,
+    );
+    const { applicationId } = await resolution.resolve(value.intent.id, "submitted");
+    const record = await records.getApplication(applicationId!);
+    assert.deepEqual(
+      [record.companyName, record.roleName, record.jdTitleSnapshot, record.resumeTitleSnapshot, record.resumeContentHashSnapshot],
+      ["Acme", "Backend Engineer", "Backend Engineer", "Resume", sent],
+    );
+    assert.deepEqual(await resolution.list(), []);
   } finally { store.close(); }
 });

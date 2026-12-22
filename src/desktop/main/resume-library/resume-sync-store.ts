@@ -9,7 +9,6 @@ import type { ResumeFull, ResumeStatus } from "../../../resume/types.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import {
   buildLocalResume,
-  publicationIdentityRequest,
   samePublication,
   toLocalPayload,
   toResume,
@@ -60,7 +59,9 @@ export class ResumeSyncStore implements ResumePublicationGateway {
     const identity = this.store.resolveCreateIdentity(
       "resume",
       idempotencyKey,
-      publicationIdentityRequest(payload),
+      // The key names one revision of one draft. Its title or confirmations may differ in a retry
+      // after a save that failed, and that retry has to finish the same resume.
+      { candidateId: payload.candidateId },
     );
     const existing = this.store.getEntity("resume", identity.entityId);
     if (existing?.operation === "delete") {
@@ -72,11 +73,14 @@ export class ResumeSyncStore implements ResumePublicationGateway {
         countLiveAssets(this.store.listEntities("resume")),
       );
     }
-    const full = existing
-      ? toResume(existing)
-      : buildLocalResume(identity.entityId, payload, undefined);
+    let full = buildLocalResume(identity.entityId, payload, undefined);
     if (!existing) {
       this.enqueue(identity.entityId, "create", null, full, identity.operationId);
+    } else {
+      const current = toResume(existing);
+      full = { ...full, status: current.status, createdAt: current.createdAt };
+      if (samePublication(current, full)) full = current;
+      else this.enqueue(current.id, "update", current.entityVersion, full);
     }
     await this.linkDraft(payload.candidateId, full);
     return { ...full, created: true, pageUsageRatio: usageRatio(payload) };

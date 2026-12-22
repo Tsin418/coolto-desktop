@@ -6,6 +6,8 @@ import type {
   JobRepositoryResume,
 } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { translateFormat } from "../i18n/locale.js";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label.js";
 import { jobBoardSource } from "./job-board-link.js";
 
 export function useResumeJobLoopDialog(input: {
@@ -19,7 +21,7 @@ export function useResumeJobLoopDialog(input: {
   const busy = shallowRef(false);
   const error = shallowRef<string>();
   const form = reactive({
-    goal: `使用《${input.resume.entry.displayTitle}》寻找并投递匹配岗位`,
+    goal: translateFormat("使用《{title}》寻找并投递匹配岗位", { title: resumeHostLabel(input.resume.entry.displayTitle) }),
     sources: [{ provider: "greenhouse" as "greenhouse" | "lever", sourceKey: "", company: "" }],
     applicationDomains: "",
     expiryDays: 7,

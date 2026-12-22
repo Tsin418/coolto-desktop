@@ -4,6 +4,7 @@ import type { ConversationStore } from "./conversation-store.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import type { ResumeProfilePreferenceBinding } from "../../resume/workspace/profile-preference-binding.js";
 import { preferenceDecisionHash } from "./profile-preference-context.js";
+import { restoreUndecidedJobs } from "./undecided-jobs-card.js";
 import { restoreLatestInProgressResume } from "./resume-drafts/resume-conversation-restorer.js";
 
 export class AgentRuntimeContextStore {
@@ -83,6 +84,7 @@ export class AgentRuntimeContextStore {
       },
     ).catch(() => false);
     await context.refreshProfilePreferenceContext?.();
+    await restoreUndecidedJobs(context, conversationId, this.#store);
     return context;
   }
 }

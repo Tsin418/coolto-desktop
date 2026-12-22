@@ -10,6 +10,7 @@ export interface PlacedText {
 const MAX_CROSSING_SHARE = 0.15;
 const MIN_ROWS = 3;
 const MIN_GUTTER = 8;
+const LONG_LINE_SHARE = 0.28;
 const BASELINE_TOLERANCE = 1.5;
 
 /**
@@ -37,7 +38,42 @@ export function splitAtGutter<T extends PlacedText>(spans: readonly T[]): T[][] 
       best = { cut, crossing, rows };
     }
   }
-  return best ? bands(spans, best.cut) : undefined;
+  if (best) return bands(spans, best.cut);
+  const level = levelColumns(visible, starts);
+  return level === undefined ? undefined : bands(spans, level, MIN_GUTTER);
+}
+
+/**
+ * Two equal columns that start at the same height have all their lines level, like the cells of a
+ * row. Long lines on both sides tell them from dates and labels; what reaches into the strip, such
+ * as a cell of a table above, keeps its whole row.
+ */
+function levelColumns(visible: readonly PlacedText[], starts: readonly number[]): number | undefined {
+  const pageWidth = extent(visible);
+  const allRows = rowsOf(visible).length;
+  let best: { cut: number; crossing: number } | undefined;
+  for (const start of starts.slice(1)) {
+    const cut = start - 1;
+    const left = visible.filter((span) => span.x + span.width <= start - MIN_GUTTER);
+    const right = visible.filter((span) => span.x >= cut);
+    const crossing = rowsOf(visible.filter((span) => span.x < cut && span.x + span.width > start - MIN_GUTTER)).length;
+    if (crossing > allRows * MAX_CROSSING_SHARE || (best && crossing >= best.crossing)) continue;
+    if (isText(left, pageWidth) && isText(right, pageWidth)) best = { cut, crossing };
+  }
+  return best?.cut;
+}
+
+/** Lines about as long as half a page: running text, never a date or a label. */
+function isText(spans: readonly PlacedText[], pageWidth: number): boolean {
+  const rows = rowsOf(spans);
+  const long = rows.filter((y) =>
+    extent(spans.filter((span) => Math.abs(span.y - y) <= BASELINE_TOLERANCE)) >= pageWidth * LONG_LINE_SHARE);
+  return long.length >= MIN_ROWS;
+}
+
+function extent(spans: readonly PlacedText[]): number {
+  if (!spans.length) return 0;
+  return Math.max(...spans.map((span) => span.x + span.width)) - Math.min(...spans.map((span) => span.x));
 }
 
 /** Both sides hold lines of their own: a good part of each has no line at the same height opposite. */
@@ -69,8 +105,8 @@ function rowsOf(spans: readonly PlacedText[]): number[] {
   return rows;
 }
 
-function bands<T extends PlacedText>(spans: readonly T[], cut: number): T[][] {
-  const crosses = (span: T) => Boolean(span.str.trim()) && span.x < cut && span.x + span.width > cut;
+function bands<T extends PlacedText>(spans: readonly T[], cut: number, gutter = 1): T[][] {
+  const crosses = (span: T) => Boolean(span.str.trim()) && span.x < cut && span.x + span.width > cut + 1 - gutter;
   const separators = rowsOf(spans.filter(crosses));
   const result: T[][] = [];
   let ceiling = Number.POSITIVE_INFINITY;

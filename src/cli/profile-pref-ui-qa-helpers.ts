@@ -62,7 +62,10 @@ export async function clickElement(window: BrowserWindow, selector: string): Pro
   await pause(80);
 }
 
-export async function openDialogSelect(window: BrowserWindow, rootSelector: string): Promise<string> {
+/** Opens the first select inside the root and picks the option with this label, or the first one. */
+export async function openDialogSelect(
+  window: BrowserWindow, rootSelector: string, wanted?: string,
+): Promise<string> {
   const triggerSelector = `${rootSelector} .dialog-select-trigger`;
   await clickElement(window, triggerSelector);
   return window.webContents.executeJavaScript(`(() => {
@@ -70,7 +73,8 @@ export async function openDialogSelect(window: BrowserWindow, rootSelector: stri
     const started = Date.now();
     let option = null;
     while (Date.now() - started < 4_000) {
-      option = document.querySelector(".dialog-select-menu .dialog-select-option:not(:disabled)");
+      option = [...document.querySelectorAll(".dialog-select-menu .dialog-select-option:not(:disabled)")]
+        .find((item) => ${wanted === undefined} || item.textContent?.trim() === ${JSON.stringify(wanted ?? "")});
       if (option instanceof HTMLButtonElement) break;
       option = null;
     }
@@ -83,10 +87,12 @@ export async function openDialogSelect(window: BrowserWindow, rootSelector: stri
         optionCount: document.querySelectorAll(".dialog-select-option").length,
       }));
     }
+    document.querySelectorAll("[data-qa-option]").forEach((item) => item.removeAttribute("data-qa-option"));
+    option.setAttribute("data-qa-option", "");
     const label = option.textContent?.trim() ?? "";
     return label;
   })()`, true).then(async (label: string) => {
-    await clickElement(window, ".dialog-select-menu .dialog-select-option:not(:disabled)");
+    await clickElement(window, "[data-qa-option]");
     return label;
   });
 }

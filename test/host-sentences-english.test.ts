@@ -51,6 +51,9 @@ test("what the host says after a resume run is English in English mode", () => {
       { ready: true, violationCodes: [], blockerCodes: [], warningCodes: ["critical_skill_evidence_missing"] },
       { ready: true, violationCodes: [], blockerCodes: [], targetingQuality: "limited" as const },
       { ready: false, violationCodes: CODES, blockerCodes: [], usableBelowStandard: true },
+      { ready: false, violationCodes: CODES, blockerCodes: [], usableBelowStandard: true,
+        belowStandard: "内容还没写满一页、有的经历写得太少、有要点的最后一行太短" },
+      { ready: true, violationCodes: [], blockerCodes: [], contactUpdated: true, unchanged: true },
     ]) {
       const last = appendResumeRunFeedback({ messages: messages(toolError), userText, state }).at(-1);
       if (last?.role === "assistant" && last.content[0]?.type === "text") said.add(last.content[0].text);

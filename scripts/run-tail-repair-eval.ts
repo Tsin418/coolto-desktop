@@ -49,12 +49,12 @@ export async function runTailRepairEval(compiler: ResumeCompiler) {
     language: "zh-CN",
     experiences: selected,
     educationCoursework: [{
-      experienceId: "edu-cuhk",
+      experienceId: "edu-hwu",
       sourceQuote: "主修课程：公司金融、投资学、财务建模、证券分析、计量经济学、固定收益、衍生品定价、风险管理",
       courses: ["公司金融", "投资学", "财务建模", "证券分析", "计量经济学",
         "固定收益", "衍生品定价", "风险管理"],
     }, {
-      experienceId: "edu-zju",
+      experienceId: "edu-jn",
       sourceQuote: "主修课程：学术写作、跨文化沟通、统计学、微观经济学",
       courses: ["学术写作", "跨文化沟通", "统计学", "微观经济学"],
     }],

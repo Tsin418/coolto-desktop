@@ -96,7 +96,7 @@ const localState = computed(() => {
           <FileText :size="16" :stroke-width="1.8" aria-hidden="true" />
           <span>{{ draft ? resumeHostLabel(draft.title) : $t('简历预览') }}</span>
         </div>
-        <span v-if="draft" class="artifact-local-state">{{ localState }}</span>
+        <span v-if="draft" class="artifact-local-state" :title="localState">{{ localState }}</span>
       </div>
       <IconButton
         :icon="FileClock"

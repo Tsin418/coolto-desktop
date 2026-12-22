@@ -12,6 +12,8 @@ Coolto 是一个求职用的桌面应用。它帮你整理经历、对照岗位�
 
 ## 快速开始
 
+[Releases](https://github.com/JsChen766/coolto-desktop/releases) 里的版本如果附有安装包，可以直接下载安装；没有附安装包的版本要像下面这样从源码运行。
+
 需要 [Git](https://git-scm.com/) 和 [Node.js](https://nodejs.org/) 22.13 或更高版本。下面的命令在 Windows（cmd 或 PowerShell）、macOS 和 Linux 上相同：
 
 ```text
@@ -92,6 +94,16 @@ Coolto 按接口地址决定发送哪些参数：DeepSeek 使用它自己的参�
 - Windows：`%APPDATA%\coolto-local-agent`
 - macOS：`~/Library/Application Support/coolto-local-agent`
 - Linux：`~/.config/coolto-local-agent`
+
+安装版的文件夹叫 `Coolto`，自己打的[本地试用包](#构建与打包)叫 `Coolto Local`，都在同一个上级目录里。三份数据互不相通。
+
+想用一份单独的数据试用，启动时指定一个文件夹（两个 `--` 都要写）：
+
+```text
+npm run desktop:dev -- -- --user-data-dir=local-qa-data/my-profile
+```
+
+`local-qa-data/` 不会被 Git 提交。退出应用后删掉这个文件夹，试用的数据就没有了。
 
 业务数据、对话、草稿、材料和 API Key 都加密保存，密钥由操作系统保护（Windows DPAPI、macOS 钥匙串、Linux 密钥环）。这能防止别人直接拷走文件阅读，但不能防住以你的身份运行的恶意程序。Linux 上没有密钥环时，从源码运行的版本会退回到明文保存。
 
@@ -184,7 +196,7 @@ npm run desktop:build
 | `native/coolto-core/` | Rust 原生模块，仅打包时使用 |
 | `test/` | 单元测试，用 `node --test` 运行，不需要 Electron |
 
-不需要 API Key 就能跑的端到端检查是 `npm run qa:browser-agent`，它在真实 Electron 里操作本地测试页面。
+不需要 API Key 就能跑的端到端检查是 `npm run qa:browser-agent`，它在真实 Electron 里操作本地测试页面。其他脚本见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 参与贡献
 

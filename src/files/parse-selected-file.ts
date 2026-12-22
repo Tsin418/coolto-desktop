@@ -1,6 +1,7 @@
 import mammoth from "mammoth";
 import { createRequire } from "node:module";
 
+import { docxUnpacksTooLarge } from "./docx-size-limit.js";
 import { readableParseError } from "./file-parse-errors.js";
 import { decodeTextBytes } from "./legacy-text-decoding.js";
 import { splitLongParagraph } from "./material-chunk-cut.js";
@@ -166,10 +167,12 @@ async function parsePdfPages(
 }
 
 async function parseDocx(filename: string, content: Buffer): Promise<string> {
-  const result = await mammoth.extractRawText({ buffer: content }).catch((error: unknown) => {
+  try {
+    if (!docxUnpacksTooLarge(content)) return (await mammoth.extractRawText({ buffer: content })).value;
+  } catch (error: unknown) {
     throw readableParseError("docx", filename, content, error);
-  });
-  return result.value;
+  }
+  throw new Error(`“${filename}”展开后的内容太多，请拆分成几份再添加`);
 }
 
 // Windows 记事本 / Git autocrlf 产出 CRLF，统一成 LF 才能按段落分块、匹配多段选区；

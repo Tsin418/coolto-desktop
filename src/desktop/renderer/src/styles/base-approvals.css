@@ -172,7 +172,7 @@
     transform var(--motion-instant) var(--ease-out-quart);
 }
 
-.approval-button:hover:not(:disabled) {
+.approval-button:not(.primary):hover:not(:disabled) {
   border-color: var(--border-strong);
   color: var(--text);
 }

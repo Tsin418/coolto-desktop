@@ -2,7 +2,7 @@ import type {
   ExperienceProposalSnapshot,
   ExperienceWriteProposal,
 } from "../../../../experience/maintenance-types.js";
-import { EXPERIENCE_KIND_LABELS, experienceKind } from "../../../../experience/experience-kind.js";
+import { EXPERIENCE_KIND_LABELS, experienceFieldLabel, experienceKind } from "../../../../experience/experience-kind.js";
 import { stripMaterialMarkers } from "../../../../experience/material-content.js";
 import { localeCode, translate } from "../i18n/locale.js";
 
@@ -82,7 +82,9 @@ export function changedExperienceFields(
   return FIELD_LABELS.flatMap(([key, label]) => {
     const before = proposal.current ? display(key, proposal.current) : "—";
     const after = display(key, proposal.next!);
-    return before === after ? [] : [{ label: translate(label), before, after }];
+    const shown = key === "organization" || key === "role"
+      ? experienceFieldLabel(proposal.next!.category, key) : label;
+    return before === after ? [] : [{ label: translate(shown), before, after }];
   });
 }
 

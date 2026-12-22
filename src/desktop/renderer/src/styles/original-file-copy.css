@@ -1,0 +1,23 @@
+.original-file-copy {
+  margin: 12px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.original-file-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.original-file-copy .original-file-copy-error {
+  color: var(--danger);
+}
+
+.original-file-copy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -52,3 +52,19 @@ test("a disabled rule is not silently replaced", async () => {
   assert.deepEqual((await store.listAll()).map(({ status, value }) => `${status} ${value}`).sort(),
     ["active restrained", "disabled direct"]);
 });
+
+test("a rule cannot be switched on, or changed, into a second value of a rule in use", async () => {
+  const { store, proposals, save } = await world();
+  const first = await save(tone("direct"));
+  await proposals.execute((await proposals.prepareDisable(first!.id)).id);
+  const second = await save(tone("restrained"));
+  await assert.rejects(proposals.prepareEnable(first!.id), /这条规则已经在用另一个值/u);
+
+  const special = await save(tone("direct", { kind: "resume", targetFingerprint: "a".repeat(64) }));
+  await assert.rejects(proposals.prepareUpdate(special!.id, tone("direct")), /这条规则已经在用另一个值/u);
+
+  await proposals.execute((await proposals.prepareDisable(second!.id)).id);
+  await proposals.execute((await proposals.prepareEnable(first!.id)).id);
+  assert.deepEqual((await store.listPreferences()).map(({ value, scope }) => [value, scope.kind]).sort(),
+    [["direct", "global"], ["direct", "resume"]]);
+});

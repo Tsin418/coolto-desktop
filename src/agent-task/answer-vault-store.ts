@@ -61,6 +61,19 @@ export class AnswerVaultStore {
     });
   }
 
+  /** The answer with this id and any older copy of it; undefined when it is already gone. */
+  public remove(id: string): Promise<AnswerVaultEntryV1 | undefined> {
+    return this.repository.update((state) => {
+      const mine = state.answerVault.filter((entry) => entry.ownerId === this.ownerId);
+      const target = mine.find((entry) => entry.id === id);
+      if (!target) return undefined;
+      const slot = answerSlotKey(target);
+      state.answerVault = state.answerVault.filter((entry) =>
+        !mine.includes(entry) || answerSlotKey(entry) !== slot);
+      return target;
+    });
+  }
+
   /** Every answer with its site scope and expiry, for the user's own data export. */
   public all(): Promise<AnswerVaultEntryV1[]> {
     return this.repository.read((state) => newestPerAnswerSlot(

@@ -23,6 +23,14 @@ export function isSkillsExperience(
   return value.category === "other" && value.resumeSectionKey === "skills";
 }
 
+/** Education keeps its major and degree in the fields where a job has organization and role. */
+export function experienceFieldLabel(
+  category: ExperienceKind, field: "organization" | "role",
+): string {
+  if (category === "education") return field === "organization" ? "专业" : "学位";
+  return field === "organization" ? "组织" : "角色";
+}
+
 export function fieldsForExperienceKind(kind: ExperienceKind) {
   return kind === "skills"
     ? { category: "other" as const, resumeSectionKey: "skills", resumeSectionLabel: "专业技能" }

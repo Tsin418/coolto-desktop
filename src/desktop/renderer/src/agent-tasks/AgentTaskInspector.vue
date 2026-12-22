@@ -5,7 +5,7 @@ import {
 import { computed, shallowRef } from "vue";
 
 import type { AgentTaskDetailView } from "@desktop/types";
-import { translate } from "../i18n/locale";
+import { joinWords, translate } from "../i18n/locale";
 import { agentTaskActions } from "./agent-task-actions";
 import {
   actionProblemLabel, actionStatusLabel, activityLabel, scopeLabel, taskStatusLabel, toolLabel,
@@ -42,7 +42,7 @@ const visibleLeads = computed(() => props.detail.leads.slice(0, 12));
 const loop = computed(() => props.detail.grant?.loop ?? null);
 const meta = computed(() => loopMeta(loop.value));
 const actionLabels = computed(() =>
-  [...new Set(props.detail.grant?.allowedActions.map(scopeLabel) ?? [])].map(translate).join("、"));
+  joinWords([...new Set(props.detail.grant?.allowedActions.map(scopeLabel) ?? [])].map(translate)));
 </script>
 
 <template>
@@ -54,7 +54,7 @@ const actionLabels = computed(() =>
       <div class="heading-copy">
         <span class="local-label">{{ $t('仅在 App 打开时运行') }}</span>
         <h1>{{ detail.task.goal }}</h1>
-        <p>{{ $t(taskStatusLabel(detail.task.status)) }}<span v-if="detail.task.waitingReason"> · {{ $t(waitingReasonLabel(detail.task.waitingReason)) }}</span></p>
+        <p>{{ $t(taskStatusLabel(detail.task.status)) }}<span v-if="detail.task.waitingReason"> · {{ $t(waitingReasonLabel(detail.task.waitingReason)) }}</span><span v-if="detail.grant?.revokedAt"> · {{ $t('授权已撤销') }}</span></p>
       </div>
       <div class="header-actions">
         <button v-if="can.start" type="button" class="primary-action" :disabled="Boolean(busy)" @click="emit('action', 'start')">
@@ -140,7 +140,7 @@ const actionLabels = computed(() =>
 
     <section v-else class="content-section grant-section">
       <template v-if="detail.grant">
-        <dl><div><dt>{{ $t('允许站点') }}</dt><dd>{{ detail.grant.allowedDomains.join('、') || $t('无浏览器站点') }}</dd></div>
+        <dl><div><dt>{{ $t('允许站点') }}</dt><dd>{{ joinWords(detail.grant.allowedDomains) || $t('无浏览器站点') }}</dd></div>
           <div><dt>{{ $t('允许动作') }}</dt><dd>{{ actionLabels }}</dd></div>
           <div><dt>{{ $t('无人值守') }}</dt><dd>{{ detail.grant.unattended ? $t('允许') : $t('不允许') }}</dd></div>
           <div><dt>{{ $t('有效期至') }}</dt><dd>{{ new Date(detail.grant.expiresAt).toLocaleString($locale()) }}</dd></div></dl>

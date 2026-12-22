@@ -5,6 +5,7 @@ import type { AgentMessage, BeforeToolCallContext } from
   "@earendil-works/pi-agent-core";
 import { compactResumeGenerationContext } from "../src/agent/context-policy.js";
 import { createRepetitionGuard } from "../src/agent/repetition-guard.js";
+import { createRunTerminalForContext } from "../src/desktop/main/agent-runtime-terminal.js";
 import { executeAgentPrompt } from
   "../src/desktop/main/agent-runtime-prompt.js";
 import type { ConversationAgentContext } from
@@ -22,6 +23,8 @@ import type { ResumeWorkspace } from
 import { ResumeWorkspaceStore } from
   "../src/resume/workspace/workspace-store.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
+
+const withoutLock = (_id: string, task: () => Promise<unknown>) => task();
 
 test("stale workspace recovery requires a fresh reread", async () => {
   const workspace = structuredClone((await createReadySaveFixture()).ready);
@@ -114,6 +117,7 @@ test("referenced draft recovery keeps an un-drifted reference recoverable", asyn
         artifactId: "artifact-current",
         workspace: restored,
       }),
+      withArtifactOperationLock: withoutLock,
     } as never,
     pendingAttachments: [],
   });
@@ -176,6 +180,7 @@ test("referenced draft activation starts from the saved draft, not from an older
           artifactId: `artifact-memory-drift-${scenario.name}`,
           workspace: persisted,
         }),
+        withArtifactOperationLock: withoutLock,
       } as never,
       pendingAttachments: [],
     });
@@ -205,6 +210,8 @@ test("referenced draft activation rejects source drift after restart refusal", a
   context.sourceBuilder = {
     build: async () => ({
       ...persisted.sourceSnapshot,
+      experiences: persisted.sourceSnapshot.experiences.map((experience) =>
+        experience.id === "work-1" ? { ...experience, content: "另一段内容" } : experience),
       sourceFingerprint: "current-source",
     }),
   } as never;
@@ -213,6 +220,7 @@ test("referenced draft activation rejects source drift after restart refusal", a
       artifactId: "artifact-stale-source",
       workspace: persisted,
     }),
+    withArtifactOperationLock: withoutLock,
   };
   const autoRestored = await restoreLatestInProgressResume(
     [{
@@ -228,27 +236,32 @@ test("referenced draft activation rejects source drift after restart refusal", a
   assert.equal(autoRestored, false);
 
 
-  await assert.rejects(
-    executeAgentPrompt({
-      prompt: {
-        text: "继续修改这份简历",
-        resumeReference: {
-          source: "local",
-          artifactId: "artifact-stale-source",
-          label: "旧草稿",
-        },
-      } as never,
-      context,
-      resumeDrafts: draftReader as never,
-      pendingAttachments: [],
-    }),
-    /已有改动/u,
-  );
+  await executeAgentPrompt({
+    prompt: {
+      text: "继续修改这份简历",
+      resumeReference: {
+        source: "local",
+        artifactId: "artifact-stale-source",
+        label: "旧草稿",
+      },
+    } as never,
+    context,
+    resumeDrafts: draftReader as never,
+    pendingAttachments: [],
+  });
+  assert.match(context.blockedDraft?.changes?.join("") ?? "", /^经历「[^」]+」的正文改过。$/u);
+  Object.assign(context.agent, { getPendingApprovals: () => [] });
+  const terminal = createRunTerminalForContext(context, false);
+  assert.equal(terminal.status, "needs_user_decision");
+  assert.match(terminal.message ?? "", /用最新资料重新生成/u);
+  assert.equal(terminal.regenerate?.jd?.jdId, "jd-1");
+  assert.equal(terminal.regenerate?.language, "zh-CN");
   assert.equal(promptCalls, 0);
   assert.equal(context.workspaceStore.latest(), undefined);
 });
 
-test("referenced draft activation rejects reused cloud Resume drift", async () => {
+// The facts come from the experiences, and the draft keeps what it took from the other resume.
+test("a change of the resume a draft was based on does not stop an edit", async () => {
   const persisted = structuredClone((await createReadySaveFixture()).ready);
   persisted.reuseBase = {
     kind: "cloud",
@@ -273,29 +286,27 @@ test("referenced draft activation rejects reused cloud Resume drift", async () =
     getResume: async () => ({ contentHash: "current-resume" }),
   } as never;
 
-  await assert.rejects(
-    executeAgentPrompt({
-      prompt: {
-        text: "继续修改这份简历",
-        resumeReference: {
-          source: "local",
-          artifactId: "artifact-stale-resume",
-          label: "旧草稿",
-        },
-      } as never,
-      context,
-      resumeDrafts: {
-        get: async () => ({
-          artifactId: "artifact-stale-resume",
-          workspace: persisted,
-        }),
-      } as never,
-      pendingAttachments: [],
-    }),
-    /已有改动/u,
-  );
-  assert.equal(promptCalls, 0);
-  assert.equal(context.workspaceStore.latest(), undefined);
+  await executeAgentPrompt({
+    prompt: {
+      text: "继续修改这份简历",
+      resumeReference: {
+        source: "local",
+        artifactId: "artifact-stale-resume",
+        label: "旧草稿",
+      },
+    } as never,
+    context,
+    resumeDrafts: {
+      get: async () => ({
+        artifactId: "artifact-stale-resume",
+        workspace: persisted,
+      }),
+      withArtifactOperationLock: withoutLock,
+    } as never,
+    pendingAttachments: [],
+  });
+  assert.equal(promptCalls, 1);
+  assert.equal(context.workspaceStore.latest()?.revision, persisted.revision);
 });
 
 test("the runtime read guard scopes repeats to one operation and user turn", async () => {

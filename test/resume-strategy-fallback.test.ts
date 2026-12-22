@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { tailoredResumeFallbackDecision } from
+import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
   "../src/resume/strategy/tailored-fallback.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
+import { setLocale, translate } from "../src/desktop/renderer/src/i18n/locale.js";
 import type { ResumeBulletProvenance } from
   "../src/resume/workspace/types.js";
 import { ApprovalManager } from "../src/approvals/approval-manager.js";
@@ -84,7 +85,7 @@ test("a guarded tailored resume failure offers a normal business choice", async 
     "use_general_resume",
     "stop_application",
   ]);
-  assert.match(decision?.reason ?? "", /现有经历/u);
+  assert.match(decision?.reason ?? "", /多次尝试后，仍没有得到/u);
   assert.equal(tailoredResumeFallbackDecision(
     workspace,
     "same_tool_sequence",
@@ -140,6 +141,27 @@ test("the fallback is exposed as a two-action product card", async () => {
   assert.equal(request.title, "这份岗位暂时无法生成可信的针对性简历");
   assert.match(request.description, /通用简历/u);
   assert.equal(approvals.listPending().length, 1);
+});
+
+// The card appears when the model repeats itself or runs out of turns. No match is measured, yet it
+// said "匹配度太低": a senior engineer read that about a job with a match score of 85.
+test("the fallback says what happened and claims nothing about the match", async () => {
+  const { ready } = await createReadySaveFixture();
+  const workspace = structuredClone(ready);
+  workspace.compileResult.qualified = false;
+  workspace.compileResult.violations = [{ code: "page_underfilled", message: "页面不足 92%" }];
+  const decision = tailoredResumeFallbackDecision(workspace, "maximum_turns");
+  assert.ok(decision);
+  const request = await requestResumeStrategyChoice(
+    new ApprovalManager(new ApprovalStore(), new ActionExecutorRegistry()), workspace, decision);
+  const said = [request.title, request.description, request.preview.summary![0]!.value, STRATEGY_FALLBACK_MESSAGE];
+  setLocale("en-US");
+  try {
+    for (const text of said) {
+      assert.doesNotMatch(text, /匹配/u);
+      assert.doesNotMatch(translate(text), /\p{Script=Han}/u, text);
+    }
+  } finally { setLocale("zh-CN"); }
 });
 
 test("using the general resume enters delivery preparation for the current JD", async () => {

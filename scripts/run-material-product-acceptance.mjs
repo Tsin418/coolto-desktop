@@ -21,7 +21,7 @@ async function bootstrap() {
       if (signal) throw new Error(`Material acceptance exited by ${signal}`);
       process.exitCode = code ?? 1;
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
     }
   } else {
     await runAcceptance();
@@ -122,8 +122,7 @@ async function runAcceptance() {
       throw new Error("MAT Electron acceptance assertions failed");
     }
     const marker = { marker: "MAT_PRODUCT_ELECTRON_ACCEPT", pickerMode, mediaKind: processed.mediaKind, classification: current.classification, ocrSegments: current.ocrSegments.length, relationExperienceId: targetExperienceId, outboxExperienceIds, agentToolNames: tools.map((tool) => tool.name), toolReturned: Boolean(toolResult), outboxPending: pending, restartCatalog: (await reopened.list()).length, accountBCatalog: (await accountB.list()).length, restoredCount, ocrResourceProof: { languages: resourceProof.languages, workerPathPresent: resourceProof.workerPath.length > 0 }, uiProof };
-    const markerPath = process.env.MAT_MARKER_PATH ?? "C:/Users/Jiansheng/AppData/Local/Temp/coolto-pm/mat-product-electron-marker.json";
-    await writeFile(markerPath, JSON.stringify(marker, null, 2), "utf8");
+    if (process.env.MAT_MARKER_PATH) await writeFile(process.env.MAT_MARKER_PATH, JSON.stringify(marker, null, 2), "utf8");
     console.log(JSON.stringify(marker));
     await closeHost(); closeHost = async () => undefined;
   } catch (error) {
@@ -133,7 +132,7 @@ async function runAcceptance() {
     if (featureWindow && !featureWindow.isDestroyed()) featureWindow.close();
     await closeHost();
     localSync?.close();
-    if (!suppliedRoot) await rm(root, { recursive: true, force: true });
+    if (!suppliedRoot) await rm(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
     if (app.isReady()) app.quit();
   }
 }

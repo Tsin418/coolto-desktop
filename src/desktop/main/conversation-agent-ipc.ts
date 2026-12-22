@@ -12,6 +12,7 @@ import type {
   ConversationRenameInput,
   ConversationResumeContextInput,
 } from "../shared/types.js";
+import { chosenPicture } from "./attachments/chosen-picture.js";
 import { hostText } from "./host-language.js";
 import type { UserServices } from "./user-services.js";
 import type { WindowCloseGuard } from "./window-close-guard.js";
@@ -29,6 +30,9 @@ export function registerConversationAgentIpc(
   ipcMain.handle("conversations:list", async () =>
     (await servicesForCurrentUser()).conversations.list(),
   );
+  ipcMain.handle("conversations:search", async (_event, query: unknown) =>
+    typeof query === "string" ? (await servicesForCurrentUser()).conversations.search(query.slice(0, 200)) : [],
+  );
   ipcMain.handle("conversations:create", async () =>
     (await servicesForCurrentUser()).conversations.create(),
   );
@@ -37,9 +41,11 @@ export function registerConversationAgentIpc(
   );
   ipcMain.handle("conversations:get", async (_event, conversationId: string) => {
     const { agent, conversations } = await servicesForCurrentUser();
-    return withUnfinishedRun(await conversations.get(conversationId), {
+    const detail = await conversations.get(conversationId);
+    return withUnfinishedRun(detail, {
       busy: agent.isConversationBusy(conversationId),
-      awaitingApproval: agent.hasPendingApproval(conversationId),
+      // The card of an undecided job comes back with "agent:pending-approvals".
+      awaitingApproval: agent.hasPendingApproval(conversationId) || detail.hasUndecidedJobs === true,
     });
   });
   ipcMain.handle(
@@ -92,12 +98,12 @@ export function registerConversationAgentIpc(
       properties: ["openFile"],
       filters: [{
         name: hostText("文档材料"),
-        extensions: ["pdf", "docx", "txt", "md", "markdown"],
+        extensions: ["pdf", "docx", "txt", "md", "markdown", "png", "jpg", "jpeg"],
       }],
     });
     const path = selection.filePaths[0];
     if (selection.canceled || !path) return undefined;
-    return current.selectedFiles.replace(conversationId, path);
+    return await chosenPicture(path) ?? current.selectedFiles.replace(conversationId, path);
   });
   ipcMain.handle(
     ATTACHMENT_CAPTURE_IPC_CHANNEL,
@@ -138,14 +144,16 @@ export function registerConversationAgentIpc(
         input.resumeReference.artifactId,
       );
     }
-    return current.agent.prompt(sanitizeAgentPromptInput(input));
+    return current.agent.promptInTurn(sanitizeAgentPromptInput(input));
   });
   ipcMain.handle("agent:cancel", async () => {
-    (await servicesForCurrentUser()).agent.cancel();
+    (await servicesForCurrentUser()).agent.stop();
   });
   ipcMain.handle("agent:pending-approvals", async (_event, conversationId: string) => {
     const current = await servicesForCurrentUser();
-    await current.conversations.get(conversationId);
+    // Asked for every chat that is opened: only one with a card needs its Agent loaded.
+    if (!current.agent.hasPendingApproval(conversationId) &&
+        !(await current.conversations.get(conversationId)).hasUndecidedJobs) return [];
     return current.agent.pendingApprovals(conversationId);
   });
   ipcMain.handle(
@@ -168,6 +176,7 @@ export function registerConversationAgentIpc(
 
 export const CONVERSATION_AGENT_IPC_CHANNELS = [
   "conversations:list",
+  "conversations:search",
   "conversations:create",
   "conversations:create-for-resume",
   "conversations:get",

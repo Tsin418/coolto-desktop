@@ -22,6 +22,7 @@ const TRANSIENT_TOOL_NAMES = new Set([
   "confirm_submission_receipt",
   "get_answer_vault",
   "prepare_answer_vault_entry",
+  "prepare_answer_vault_removal",
   "fetch_inbox_events",
   "capture_browser_mail_event",
   "read_inbox_event",
@@ -120,7 +121,7 @@ function expirationInstruction(toolName: string): string {
     "confirm_submission_receipt"].includes(toolName)) {
     return "This submission tool payload expired when the transcript was persisted. Re-read the SubmissionReceipt/Tracker state and re-observe the site; never click submit from stale transcript data.";
   }
-  if (toolName === "get_answer_vault" || toolName === "prepare_answer_vault_entry") {
+  if (toolName === "get_answer_vault" || toolName.startsWith("prepare_answer_vault_")) {
     return "This Answer Vault payload expired when the transcript was persisted. Read the encrypted vault again or ask the user; never reuse an answer from stale transcript data.";
   }
   if (["capture_browser_mail_event", "fetch_inbox_events", "read_inbox_event", "record_inbox_signal",

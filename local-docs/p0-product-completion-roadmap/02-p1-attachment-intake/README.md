@@ -167,7 +167,7 @@ CLI --attach
   “经历已保存到云端”；随后使用 Web 共用的公开 API Client 读回同一条 active 经历；
 - 2026-08-26 用户确认附件上限由 10 MB 提升到 20 MB。回归锁定 20 MiB 可注册、20 MiB+1 byte
   原子拒绝；真实 Electron 重新选择并提交 12,188,401 bytes（11.62 MiB）的 SiC PDF，界面依次显示
-  “已选择→解析中→已解析”，`parse_selected_file` 与 `add_resume_material` 成功，东吴证券工作区新增
+  “已选择→解析中→已解析”，`parse_selected_file` 与 `add_resume_material` 成功，华川证券工作区新增
   文件中的市场测算、价值链方法与重点公司证据。旧会话 `exp_10` 短引用失效后 Agent 通过重新检索恢复；
   后续简历尾行在 14→8 时触发模型停滞保护，属于独立生成稳定性问题，不回退附件验收结论。最终
   `npm run check` 全绿：742 个源文件均 ≤250 行、650/650 tests、全部 typecheck/build 通过；

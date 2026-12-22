@@ -98,7 +98,7 @@ function isCooltoPageUrl(value) {
   try {
     const url = new URL(value ?? "");
     return /\/renderer\/index\.html$/u.test(url.pathname) ||
-      (url.hostname === "localhost" && url.pathname === "/");
+      (["127.0.0.1", "localhost"].includes(url.hostname) && url.pathname === "/");
   } catch {
     return false;
   }

@@ -65,7 +65,7 @@ try {
     );
   }
 } finally {
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
 }
 
 async function waitForFinalReport(reportPath, exitCode) {

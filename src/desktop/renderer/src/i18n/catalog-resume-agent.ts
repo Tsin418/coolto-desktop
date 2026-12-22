@@ -97,8 +97,6 @@ export const resumeAgentMessages: Record<string, string> = {
   "在聊天的确认卡中接受或拒绝即可。": "Accept or reject it on the confirmation card in chat.",
   "有一处修改等你决定": "A change needs your decision",
   "请先在预览下方接受或拒绝这处修改。": "Accept or reject it below the preview first.",
-  "这份简历用到的个人信息、经历、岗位或参考简历已有改动，助手不能接着改它。可以直接在预览里手动修改；或点输入框上方的 × 移除引用，再让助手重新生成一份。":
-    "Personal information, an experience, the job or the earlier resume this one is based on has changed, so the assistant cannot go on editing it. Edit it by hand in the preview, or remove the reference with × above the message box and ask the assistant for a new one.",
   "未达标": "Below standard",
   "未达标，已加入简历库": "Below standard, in your library",
   "生成的初稿": "First draft",
@@ -109,6 +107,7 @@ export const resumeAgentMessages: Record<string, string> = {
   "手动修改": "Edited by hand",
   "接受 AI 修改": "AI change accepted",
   "恢复历史版本": "Earlier version restored",
+  "更新个人信息": "Contact details updated",
   "恢复：{label}": "Restored: {label}",
   "AI 修改简历内容": "AI change to the resume",
   "AI 修改：{label}": "AI change: {label}",

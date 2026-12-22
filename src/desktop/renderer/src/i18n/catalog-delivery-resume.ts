@@ -15,6 +15,10 @@ export const deliveryResumeMessages: Record<string, string> = {
   "用户源文件 · 仅本机": "User source file · This device only",
   "原文件": "Original file",
   "用于投递": "Use for application",
+  "请使用我的用户源文件《{file}》进行下一次岗位投递。这份文件可用于任何岗位；不要判断相关性，也不要生成、修改或复用其他简历。":
+    "Use my original file “{file}” for my next application. It can be used for any job: do not judge whether it fits, and do not create, change or reuse another resume.",
+  "请使用我的用户源文件《{file}》进行岗位“{job}”。这份文件可用于任何岗位；不要判断相关性，也不要生成、修改或复用其他简历。":
+    "Use my original file “{file}” to apply for the job “{job}”. It can be used for any job: do not judge whether it fits, and do not create, change or reuse another resume.",
   "默认投递文件": "Default delivery file",
   "更多投递文件操作": "More delivery-file actions",
   "删除本机文件": "Delete local file",

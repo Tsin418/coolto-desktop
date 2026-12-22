@@ -12,6 +12,7 @@ import { createAgentEventHandler } from "./agent-event-handler";
 import { createChatRunActions } from "./chat-run-actions";
 import { createArtifactAnchorer, createRunStateReset } from "./chat-session-helpers";
 import { desktopErrorMessage } from "./desktop-error-message";
+import { refreshPendingApproval } from "./pending-approval-projection";
 import { useChatAuth } from "./use-chat-auth";
 
 type ResumeWorkspace = ReturnType<typeof useResumeWorkspace>;
@@ -61,7 +62,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
   });
   const run = createChatRunActions({
     conversations, current, running, streamingText, runError, toolRuns, pendingApproval, approvalBusy,
-    resumeWorkspace, anchorResponseArtifacts, clearLiveResponse, refreshConversationList,
+    resumeWorkspace, anchorResponseArtifacts, clearLiveResponse, refreshConversationList, refreshCard,
   });
   /** The run's conversation: refused for delete like select/create refuse while running. */
   const busyConversation = (id: string) =>
@@ -122,6 +123,16 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     }
   }
 
+  const readCard = (conversationId: string) => refreshPendingApproval(conversationId,
+    approvalByConversation, (id) => desktopApi.agent.pendingApprovals(id)).catch(() => undefined);
+
+  async function refreshCard(conversationId: string): Promise<void> {
+    await readCard(conversationId);
+    if (current.value?.id === conversationId) {
+      pendingApproval.value = approvalByConversation.get(conversationId);
+    }
+  }
+
   async function selectConversation(
     conversationId: string,
     force = false,
@@ -129,7 +140,11 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     if (running.value) return;
     const request = ++selection;
     if (!force && current.value?.id === conversationId) return;
-    const next = await desktopApi.conversations.get(conversationId);
+    // The main process knows which card waits; this page forgets it when it is loaded again.
+    const [next] = await Promise.all([
+      desktopApi.conversations.get(conversationId),
+      readCard(conversationId),
+    ]);
     if (request !== selection) return;
     current.value = next;
     clearRunState();

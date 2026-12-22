@@ -6,7 +6,7 @@ import { createPromptMessage, keepSentMessage, takeFailedMessage, transcriptWith
 import { compactBeforeAgentPrompt, compactDuringAgentRun } from "./agent-runtime-compaction.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import { executeAgentPrompt } from "./agent-runtime-prompt.js";
-import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
+import { createRunTerminalForContext, withEmptyReply } from "./agent-runtime-terminal.js";
 import type { ConversationRunGate } from "./conversation-run-gate.js";
 import type { ConversationStore } from "./conversation-store.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
@@ -62,10 +62,13 @@ export async function runAgentPrompt(options: {
   conversations: ConversationStore;
   persistence: AgentRunPersistence;
   compactionThreshold: () => Promise<number | undefined>;
+  /** The message waits while another conversation answers, instead of being refused. */
+  onWaiting?: (() => void) | undefined;
 }): Promise<ConversationDetail> {
   const { input, context, attachments, stop, traces, conversations, persistence } = options;
   const { conversationId } = input;
-  options.runGate.begin(conversationId);
+  const waits = options.onWaiting !== undefined && options.runGate.isBusyElsewhere(conversationId);
+  if (!waits) options.runGate.begin(conversationId);
   // Compaction's summary and agent.prompt() (right before the model) honor it.
   const unbindStop = context.agent.bindRunSignal(stop);
   traces.start(conversationId, readConfig().modelId);
@@ -78,6 +81,10 @@ export async function runAgentPrompt(options: {
       || createPromptMessage(input, attachments, undefined, await turnNotices(context, conversationId, conversations));
     const saved = await saveBeforeRun(conversationId, context, attachments, conversations, persistence);
     if (!saved) unsaved = { attachments, timestamp: sent.timestamp };
+    if (waits) {
+      options.onWaiting?.();
+      await options.runGate.beginInTurn(conversationId, stop);
+    }
     stop.throwIfAborted();
     await context.refreshProfilePreferenceContext?.();
     stop.throwIfAborted();
@@ -93,7 +100,7 @@ export async function runAgentPrompt(options: {
       ? { timestamp: lastAssistant.timestamp, completedAt: new Date().toISOString() } : undefined;
     return await persistence.enqueue(() => conversations.saveMessages(
       conversationId, messages, unsaved?.attachments, unsaved?.timestamp, completed,
-      createRunTerminalForContext(context, stop.aborted),
+      withEmptyReply(createRunTerminalForContext(context, stop.aborted), messages),
     ));
   } catch (error) {
     keepSentMessage(context);

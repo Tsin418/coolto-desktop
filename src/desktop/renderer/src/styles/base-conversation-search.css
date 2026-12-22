@@ -1,0 +1,66 @@
+.conversation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.conversation-search-toggle,
+.conversation-search button {
+  width: 24px;
+  height: 24px;
+  margin: -3px 4px 3px 0;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.conversation-search-toggle:hover,
+.conversation-search button:hover {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.conversation-search {
+  height: 30px;
+  margin: 0 2px 6px;
+  padding: 0 9px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.conversation-search button {
+  margin: 0 -6px 0 0;
+}
+
+.conversation-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.conversation-snippet {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.conversation-search-empty {
+  overflow-wrap: anywhere;
+}

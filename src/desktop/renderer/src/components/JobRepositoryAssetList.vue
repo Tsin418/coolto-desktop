@@ -16,6 +16,7 @@ import {
   resumeTargetLabel,
   shortDate,
 } from "../job-assets/job-repository-labels";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 
 defineProps<{
@@ -78,7 +79,7 @@ defineEmits<{
       >
       <FileText :size="17" aria-hidden="true" />
       <span class="repository-asset-copy">
-        <strong>{{ resume.entry.displayTitle }}</strong>
+        <strong>{{ resumeHostLabel(resume.entry.displayTitle) }}</strong>
         <small>{{ resumeTargetLabel(resume) }}</small>
         <span class="repository-row-facts">
           <span><Link :size="11" aria-hidden="true" />{{ resumeKindLabel(resume) }}</span>

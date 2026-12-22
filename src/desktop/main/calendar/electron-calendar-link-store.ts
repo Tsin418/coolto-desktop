@@ -111,7 +111,7 @@ export class ElectronCalendarLinkStore implements CalendarLinkRepository {
         scopeDigest: localScopeDigest(this.apiBaseUrl, this.ownerId),
         ownerId: this.ownerId,
         value: payload,
-      })), { mode: 0o600 });
+      })), { mode: 0o600, flush: true });
       await renameWithRetry(temporary, this.#path);
     } finally {
       await rm(temporary, { force: true });

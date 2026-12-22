@@ -162,7 +162,7 @@ export class ManagedResumeUploadService {
     const path = join(directory, filename);
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const temporary = join(directory, `.${randomUUID()}.tmp`);
-    await writeFile(temporary, compiled.pdf, { mode: 0o600 });
+    await writeFile(temporary, compiled.pdf, { mode: 0o600, flush: true });
     await renameAgentFile(temporary, path);
     return {
       filename, path: browserUploadPath(path), bytes: compiled.pdf.byteLength,

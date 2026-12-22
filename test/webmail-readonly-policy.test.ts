@@ -47,7 +47,7 @@ test("read-only Webmail click guard allows message navigation", () => {
   }), ORIGIN), { allow: true });
   assert.deepEqual(evaluateClickTarget(hint({
     tagName: "div", role: "link", className: "rF0 kw0 nui-txt-flag0",
-    text: "Jiansheng Chen Coolto BE5 163 QA 20260829 00:05",
+    text: "Sample Candidate Coolto BE5 163 QA 20260829 00:05",
   }), "https://hw.mail.163.com"), { allow: true });
 });
 

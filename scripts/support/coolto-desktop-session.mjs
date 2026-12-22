@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, openSync, readFileSync } from "node:fs";
+import { existsSync, openSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
@@ -13,48 +13,6 @@ export const driverRoot = join(repoRoot, "local-qa-data", "desktop-driver");
 export const userDataDir = join(driverRoot, "user-data");
 export const sessionPath = join(driverRoot, "session.json");
 export const screenshotDir = join(driverRoot, "screenshots");
-
-export const defaultDotEnvPath = resolve(repoRoot, "..", "..", "cv-agent-app", ".env");
-
-export function readDotEnvFile(path = process.env.COOLTO_QA_DOTENV ?? defaultDotEnvPath) {
-  if (!existsSync(path)) return {};
-  const out = {};
-  for (const line of readFileSync(path, "utf8").split(/\r?\n/u)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if (
-      (value.startsWith("\"") && value.endsWith("\"")) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (value !== "") out[key] = value;
-  }
-  return out;
-}
-
-export function qaSpawnEnv(extra = {}) {
-  const fromFile = readDotEnvFile();
-  const merged = {
-    ...process.env,
-    ...fromFile,
-    ...extra,
-    ELECTRON_ENABLE_LOGGING: "1",
-  };
-  merged.COOLTO_API_BASE_URL =
-    process.env.COOLTO_QA_API_BASE_URL?.trim() ||
-    "http://127.0.0.1:8080";
-  if (!merged.DEEPSEEK_API_KEY?.trim() && !merged.COOLTO_LLM_GATEWAY_BASE_URL?.trim()) {
-    throw new Error(
-      `QA dotenv missing DEEPSEEK_API_KEY or COOLTO_LLM_GATEWAY_BASE_URL (${defaultDotEnvPath})`,
-    );
-  }
-  return merged;
-}
 
 export async function ensureDriverDirs() {
   await mkdir(userDataDir, { recursive: true });
@@ -157,7 +115,8 @@ function spawnDetached(command, args) {
   const logFd = openSync(logPath, "a");
   const child = spawn(command, args, {
     cwd: repoRoot,
-    env: qaSpawnEnv(),
+    // The app reads the model settings itself: from Settings, or from .env in the repository.
+    env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" },
     detached: true,
     stdio: ["ignore", logFd, logFd],
     windowsHide: false,

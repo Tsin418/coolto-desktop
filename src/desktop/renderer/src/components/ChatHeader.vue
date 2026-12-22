@@ -142,17 +142,13 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
         <IconButton
           :icon="CloudUpload"
           :label="resumeActionLabel('保存到简历库')"
-          :disabled="
-            savingToLibrary || !deliverable(resumeDraft)
-          "
+          :disabled="!deliverable(resumeDraft)"
           @click="$emit('saveResume')"
         />
         <IconButton
           :icon="Download"
           :label="resumeActionLabel('导出到本地文件')"
-          :disabled="
-            exporting || !deliverable(resumeDraft)
-          "
+          :disabled="!deliverable(resumeDraft)"
           @click="$emit('exportResume')"
         />
         <span v-if="exporting" class="resume-export-status">

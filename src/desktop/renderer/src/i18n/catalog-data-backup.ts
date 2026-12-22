@@ -79,6 +79,9 @@ export const dataBackupMessages: Record<string, string> = {
     "The secure storage of your system is not available. Unlock or repair it, then reopen Coolto.",
   "本机数据正被其他程序使用，请关闭那个程序后再试。": "Another program is using the data on this computer. Close it and try again.",
   "磁盘空间不足，请腾出一些空间后再试。": "The disk is full. Free some space and try again.",
+  "磁盘空间不足，这次修改没有保存。请腾出一些空间后再试。": "The disk is full, so this change was not saved. Free some space and try again.",
+  "本机数据正被其他程序使用，这次修改没有保存。请关闭那个程序后再试。":
+    "Another program is using the data on this computer, so this change was not saved. Close it and try again.",
   "Coolto 没有权限读写数据文件夹，请检查该文件夹的权限后再试。":
     "Coolto may not read or write its data folder. Check the permissions of the folder and try again.",
   "这台电脑解不开已保存的数据": "This computer cannot unlock the saved data",

@@ -5,14 +5,6 @@ import type { ResumeSaveApprovalPayload } from "../../../resume/save/types.js";
 import type { ResumeFull } from "../../../resume/types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 
-export function publicationIdentityRequest(
-  payload: ResumeSaveApprovalPayload,
-): Record<string, unknown> {
-  const { proposalId: _proposalId, observation, ...request } = payload;
-  const { idempotency_key: _layoutKey, ...stableObservation } = observation;
-  return { ...request, observation: stableObservation };
-}
-
 export function samePublication(left: ResumeFull, right: ResumeFull): boolean {
   return JSON.stringify(toWritePayload(left)) === JSON.stringify(toWritePayload(right));
 }

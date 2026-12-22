@@ -22,9 +22,9 @@ export const MAX_JD_REQUIREMENT_LINES = 50;
 export const MAX_JD_REQUIREMENT_LENGTH = 500;
 
 const HEADINGS: ReadonlyArray<readonly [Section, RegExp]> = [
-  ["preferred", /^(?:加分项?|加分条件|优先(?:条件|项|考虑)?|有以下.{0,6}(?:优先|加分)|nice[\s-]to[\s-]haves?|preferred(?: qualifications| skills| experience)?|bonus(?: points)?|(?:it'?s )?a plus|desirable)$/iu],
-  ["required", /^(?:(?:岗位|职位|任职|工作|能力|技能|基本|硬性)?(?:要求|资格|条件|职责|内容|描述)|任职(?:要求|资格|条件)|主要职责|工作职责|你(?:需要|将负责|要做的事?)|我们(?:希望|期待)你|(?:key |main |your |job |minimum |basic |required )?(?:requirements|responsibilities|qualifications|skills|duties)|what you(?:'|’)?ll (?:do|bring|need)|what you will (?:do|bring|need)|about you|who you are|must[\s-]haves?)$/iu],
-  ["other", /^(?:公司(?:介绍|简介|福利)|关于我们|团队(?:介绍|简介)|(?:薪资|薪酬)?福利(?:待遇)?|薪资(?:待遇|范围)?|我们提供|工作(?:地点|地址|时间)|联系方式|投递方式|面试流程|about (?:us|the company|the team)|benefits|perks|what we offer|compensation|salary|location|how to apply|equal opportunity.*)$/iu],
+  ["preferred", /^(?:加分项?|加分条件|优先(?:条件|项|考虑)?|有以下.{0,6}(?:优先|加分)|nice[\s-]to[\s-]haves?|preferred(?: qualifications| skills| experience)?|bonus(?: points)?|(?:it'?s )?a plus|desirable|(?:it would be |even )?(?:great|better) if you(?: have)?|extra credit)$/iu],
+  ["required", /^(?:(?:岗位|职位|任职|工作|能力|技能|基本|硬性)?(?:要求|资格|条件|职责|内容|描述)|任职(?:要求|资格|条件)|主要职责|工作职责|你(?:需要|将负责|要做的事?)|我们(?:希望|期待)你|(?:key |main |your |job |minimum |basic |required )?(?:requirements|responsibilities|qualifications|skills|duties)|what you(?:'|’)?ll (?:do|bring|need)|what you will (?:do|bring|need)|(?:what|who) (?:we(?:'|’)?re|we are) (?:looking for|seeking)|(?:what|who) we (?:look for|seek|need|want|expect)|what you have|about you|your (?:profile|background|experience|skills)|who you are|must[\s-]haves?)$/iu],
+  ["other", /^(?:公司(?:介绍|简介|福利)|关于我们|团队(?:介绍|简介)|(?:薪资|薪酬)?福利(?:待遇)?|薪资(?:待遇|范围)?|我们提供|工作(?:地点|地址|时间)|联系方式|投递方式|面试流程|about (?:us|the company|the team)|benefits|perks|what we offer|why (?:join )?(?:us|[\p{L}\p{N}. ]{2,30})\??|(?:pay|salary|compensation)(?: range)?|total rewards|our (?:values|culture|mission|team)|interview process|compensation|salary|location|how to apply|equal opportunity.*)$/iu],
 ];
 const BULLET = /^\s*(?:[-*•·●▪◦‣–—]+|\(?\d{1,2}\s*[.、．)）:：]|[（(]\d{1,2}[)）]|[一二三四五六七八九十]{1,3}[、.．]|[①-⑳])\s*/u;
 const PREFERRED_LINE = /优先|加分|更佳|nice to have|preferred|\ba plus\b|\bbonus\b/iu;

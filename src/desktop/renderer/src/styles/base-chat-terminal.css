@@ -10,6 +10,8 @@
   gap: 10px;
 }
 
+.chat-run-terminal > svg { flex: none; }
+
 .chat-run-terminal > div {
   min-width: 0;
   display: flex;

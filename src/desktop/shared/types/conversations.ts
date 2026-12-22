@@ -18,6 +18,8 @@ export interface ChatMessage {
   createdAt: string;
   /** assistant 消息完成时间（ISO），随聊天记录持久化。 */
   completedAt?: string;
+  /** The model reached its length limit, so the answer stops in the middle. */
+  cutOff?: true;
   /** 该消息携带的附件引用（仅用户消息），重启后随聊天记录持久化。 */
   attachments?: MessageAttachment[];
 }
@@ -55,6 +57,8 @@ export interface ConversationRunTerminal {
   updatedAt: string;
   /** The run ended with a card waiting for the user. The card itself lives only as long as the app runs. */
   awaitingApproval?: true;
+  /** The facts of the resume changed since it was written: write it again in its language, for this job if any. */
+  regenerate?: { language: "zh-CN" | "en-US"; jd?: { jdId: string; title: string } };
   /** A resume could not be started: these contact fields of the profile are empty. */
   missingContact?: ResumeContactField[];
 }
@@ -82,12 +86,21 @@ export interface ConversationSummary {
   activeResumeArtifactId?: string;
 }
 
+/** A conversation that holds every word searched for, in its title or in what was said. */
+export interface ConversationSearchHit {
+  id: string;
+  /** The words around the place it was found; absent when the title shows it. */
+  snippet?: string;
+}
+
 export interface ConversationDetail extends ConversationSummary {
   messages: ChatMessage[];
   resumeArtifacts: ResumeDraftArtifactReference[];
   experienceImportArtifacts: ExperienceImportResultArtifact[];
   matchReports?: MatchReportArtifactData[];
-  /** Jobs saved from this conversation; cards still waiting for the user are not stored. */
+  /** Jobs wait for the user's decision; their card comes with the pending approvals. */
+  hasUndecidedJobs?: true;
+  /** Jobs saved from this conversation. */
   jdArtifacts?: JdArtifactData[];
   approvalResults?: ApprovalResultArtifact[];
 }
@@ -97,6 +110,13 @@ export interface DesktopAttachment {
   filename: string;
   type: "pdf" | "docx" | "text" | "markdown";
   sizeBytes: number;
+}
+
+/** A picture picked for a message: it is not attached, its text is recognized. */
+export interface ChosenPicture {
+  picture: Uint8Array<ArrayBuffer>;
+  filename: string;
+  type: "image/png" | "image/jpeg";
 }
 
 export interface AttachmentRemoveInput {
@@ -116,6 +136,8 @@ export interface ConversationResumeContextInput {
 
 export interface ConversationsDesktopApi {
   list(): Promise<ConversationSummary[]>;
+  /** Newest first. */
+  search(query: string): Promise<ConversationSearchHit[]>;
   create(): Promise<ConversationDetail>;
   createForResume(artifactId: string): Promise<ConversationDetail>;
   get(conversationId: string): Promise<ConversationDetail>;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AgentTaskArtifactView } from "@desktop/types";
+import { joinWords } from "../i18n/locale";
 import FollowUpDraft from "./FollowUpDraft.vue";
 
 defineProps<{ artifact: AgentTaskArtifactView }>();
@@ -17,22 +18,22 @@ function sourceLabel(value: string): string {
   <div class="artifact-detail">
     <template v-if="artifact.kind === 'follow_up_draft'">
       <FollowUpDraft :subject="artifact.title" :body="artifact.detail.body" />
-      <small>{{ $t('建议发送时间') }}：{{ new Date(artifact.detail.scheduledFor).toLocaleString($locale()) }} · {{ artifact.detail.timezone }}</small>
+      <small>{{ $tf('{label}：{value}', { label: $t('建议发送时间'), value: new Date(artifact.detail.scheduledFor).toLocaleString($locale()) }) }} · {{ artifact.detail.timezone }}</small>
     </template>
     <template v-else-if="artifact.kind === 'interview_brief'">
       <section v-for="section in artifact.detail.sections" :key="section.heading">
         <strong>{{ section.heading }}</strong><p>{{ section.content }}</p>
-        <small>{{ $t('来源') }}：{{ section.sourceRefs.map((ref) => $t(sourceLabel(ref))).join('、') }}</small>
+        <small>{{ $tf('{label}：{value}', { label: $t('来源'), value: joinWords(section.sourceRefs.map((ref) => $t(sourceLabel(ref)))) }) }}</small>
       </section>
     </template>
     <template v-else-if="artifact.kind === 'strategy_proposal'">
       <ol><li v-for="item in artifact.detail.recommendations" :key="item">{{ item }}</li></ol>
-      <small>{{ artifact.detail.caveat }}</small>
+      <small>{{ $t(artifact.detail.caveat) }}</small>
     </template>
     <template v-else>
       <p>{{ artifact.detail.rationale }}</p>
       <blockquote v-for="quote in artifact.detail.evidenceQuotes" :key="quote">{{ quote }}</blockquote>
-      <small v-if="artifact.detail.deadlineAt">{{ $t('截止时间') }}：{{ new Date(artifact.detail.deadlineAt).toLocaleString($locale()) }}</small>
+      <small v-if="artifact.detail.deadlineAt">{{ $tf('{label}：{value}', { label: $t('截止时间'), value: new Date(artifact.detail.deadlineAt).toLocaleString($locale()) }) }}</small>
     </template>
   </div>
 </template>

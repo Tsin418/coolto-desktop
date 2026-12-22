@@ -3,7 +3,6 @@ import { scopeKey } from "./normalizer.js";
 import type { PreferenceScopeV1, PreferenceV1, PreferenceWriteProposalV1 } from "./types.js";
 
 export const PREFERENCE_CHANGE_ACTION_TYPE = "preference.change";
-export const PREFERENCE_CHANGE_APPROVAL_SCOPE = "preference.change";
 
 const DESCRIPTIONS: Partial<Record<ApprovalPreviewPreference["action"], string>> = {
   delete: "接受后从这台电脑上删除，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。",
@@ -32,7 +31,7 @@ export function createPreferenceApprovalDraft(
   };
   return {
     actionType: PREFERENCE_CHANGE_ACTION_TYPE,
-    scopeKey: PREFERENCE_CHANGE_APPROVAL_SCOPE,
+    scopeKey: `${PREFERENCE_CHANGE_ACTION_TYPE}:${ruleOf(next ?? current)}`,
     risk: preview.action === "delete" ? "destructive" : "write",
     title: actionTitle(preview.action),
     description: DESCRIPTIONS[action] ?? "接受后保存在这台电脑上，之后的新任务会照做；已生成的简历、投递记录和历史对话不会改变。",
@@ -47,6 +46,11 @@ export function createPreferenceApprovalPayload(
   proposal: PreferenceWriteProposalV1,
 ): PreferenceChangeApprovalPayload {
   return { proposalId: proposal.id };
+}
+
+/** A card replaces the one for the same rule; a different rule waits for its own answer. */
+function ruleOf(rule: PreferenceV1 | null): string {
+  return rule ? `${rule.key}:${scopeKey(rule.scope)}` : "unknown";
 }
 
 function previewAction(

@@ -107,7 +107,8 @@ export function summarizeDraft(draft: LocalResumeDraft): ResumeDraftSummary {
 
 function draftTitle(workspace: ResumeWorkspace): string {
   const jd = resumeSourceJd(workspace.sourceSnapshot);
-  if (!jd) return "通用简历";
+  // The name is also the file name an employer sees.
+  if (!jd) return workspace.structure.language.startsWith("en") ? "General resume" : "通用简历";
   const role = jd.targetRole?.trim();
   const jdTitle = jd.title.trim();
   return role || jdTitle || "未命名简历";

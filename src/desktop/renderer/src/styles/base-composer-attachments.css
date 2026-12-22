@@ -71,6 +71,20 @@
   color: var(--text);
 }
 
+.composer-attachment[role="status"] .composer-attachment-copy {
+  font-size: 11.5px;
+}
+
+.composer-attachment[role="status"] button {
+  opacity: 1;
+}
+
+.composer-picture-notice {
+  margin: 0 5px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
 .composer-attachment-error {
   margin: 0 5px;
   font-size: 10.5px;

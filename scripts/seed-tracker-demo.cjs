@@ -1,9 +1,8 @@
 "use strict";
 
-// 一次性本地 Tracker 看板模拟数据 seed。
-// 直接向当前账号的 local-sync.sqlite 写入 sync_status='clean' 的实体，
-// 不写入 local_outbox，因此不会同步到生产服务器。
-// 运行方式：./node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/seed-tracker-demo.cjs
+// 往投递看板写入一批虚构的投递、面试、笔记和提醒，方便看界面。
+// 只能写进单独的数据文件夹：先用同一个 --user-data-dir 启动一次应用再退出，然后运行
+//   npx electron scripts/seed-tracker-demo.cjs --user-data-dir=<同一个文件夹>
 
 const { app, safeStorage } = require("electron");
 const { createHash } = require("node:crypto");
@@ -526,10 +525,11 @@ const insertNoteItems = [];
 const insertReminderItems = [];
 const insertStatusEventItems = [];
 
-app.setName("coolto-local-agent");
-
 app.whenReady().then(() => {
   try {
+    if (!app.commandLine.getSwitchValue("user-data-dir")) {
+      throw new Error("请加上 --user-data-dir=<文件夹>：这里写入的是虚构数据，不能进你自己的资料");
+    }
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error("系统安全存储不可用");
     }

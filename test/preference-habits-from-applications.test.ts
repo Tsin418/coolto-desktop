@@ -69,3 +69,24 @@ test("nothing is suggested from too little, old, repeated or unknown data, or wh
   assert.deepEqual(await habits([{ location: null }, { location: null }, { location: null }]).list(), []);
   assert.deepEqual(await habits([city, city, city], ["job_search.location_priority"]).list(), []);
 });
+
+test("rejecting one suggestion does not hide the others, and still holds after the next application", async () => {
+  const jobs: Array<{ location: string }> = [
+    { location: "上海 / 远程" }, { location: "上海 / 远程" }, { location: "上海 / 远程" },
+  ];
+  const first = habits(jobs);
+  const both = await first.list();
+  assert.deepEqual(both.map(({ key }) => key).sort(), ["job_search.location_priority", "job_search.work_mode"]);
+  await first.store.reject(both.find(({ key }) => key === "job_search.location_priority")!.id,
+    first.reader.evidenceResolver(), NOW);
+  assert.deepEqual((await first.list()).map(({ key }) => key), ["job_search.work_mode"]);
+
+  // Another job in the same city repeats the habit the user said no to.
+  const later = habits([...jobs, { location: "上海" }]);
+  const again = await first.store.refresh(later.reader, FROM, NOW, NOW);
+  assert.deepEqual(again.map(({ key }) => key), ["job_search.work_mode"]);
+
+  // A different answer is a new suggestion.
+  const moved = habits(Array.from({ length: 3 }, () => ({ location: "杭州" })));
+  assert.deepEqual((await first.store.refresh(moved.reader, FROM, NOW, NOW)).map(({ proposedValue }) => proposedValue), [["杭州"]]);
+});

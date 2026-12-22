@@ -3,6 +3,7 @@ import { FilePlus2, FileText, X } from "@lucide/vue";
 
 import type { ResumeChatReference } from "@desktop/types";
 import { translate } from "../i18n/locale";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 
 const props = defineProps<{
   reference: ResumeChatReference;
@@ -25,7 +26,7 @@ function contextLabel(): string {
     <FileText :size="14" :stroke-width="1.8" aria-hidden="true" />
     <span>
       <small>{{ contextLabel() }}</small>
-      <strong>{{ reference.label }}</strong>
+      <strong>{{ resumeHostLabel(reference.label) }}</strong>
     </span>
     <button
       v-if="context && reference.source === 'cloud' && !copyRequested"

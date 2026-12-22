@@ -36,7 +36,24 @@ test("tampered approved structure fails before opening the save dialog", async (
   assert.deepEqual(calls, []);
 });
 
-function serviceFixture(calls: string[], path: string | undefined) {
+// A folder the user may not write to and a PDF still open in a reader both ended in
+// "操作未完成，请重新打开当前内容后再试": nothing about the place or the file.
+test("an export that cannot be written says what to do about it", async () => {
+  for (const [failure, expected] of [
+    [{ code: "EPERM", syscall: "open" }, /没有存成，请换一个文件夹再试/u],
+    [{ code: "EPERM", syscall: "rename" }, /同名文件正被其他程序打开/u],
+    [{ code: "EBUSY", syscall: "rename" }, /同名文件正被其他程序打开/u],
+    [{ code: "ENOSPC", syscall: "write" }, /磁盘空间不足/u],
+  ] as const) {
+    const cause = Object.assign(new Error("EPERM: operation not permitted"), failure);
+    await assert.rejects(
+      async () => serviceFixture([], "/tmp/CV.pdf", async () => { throw cause; }).exportPdf(await payloadFixture()),
+      (error: unknown) => error instanceof Error && expected.test(error.message) && error.cause === cause,
+    );
+  }
+});
+
+function serviceFixture(calls: string[], path: string | undefined, write?: () => Promise<void>) {
   const compileResultPromise = payloadFixture().then((payload) => payload.compileResult);
   return new ResumePdfExportService(
     {
@@ -52,7 +69,7 @@ function serviceFixture(calls: string[], path: string | undefined) {
         calls.push("verify");
         return postflightFixture();
       },
-      writer: { write: async (filePath) => { calls.push(`write:${filePath}`); } },
+      writer: { write: write ?? (async (filePath) => { calls.push(`write:${filePath}`); }) },
     },
   );
 }

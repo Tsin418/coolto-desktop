@@ -14,6 +14,7 @@ import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import {
   previousResume,
   resumeChoice,
+  type ApplicationAssetLinks,
   type FrozenApplicationAssets,
 } from "./application-assets.js";
 import type { ApplicationSyncStore } from "./application-sync-store.js";
@@ -44,18 +45,19 @@ export class ApplicationProposalService {
     return this.applications.listReferenceOptions();
   }
 
-  /** `frozen`: the Resume version a submission really used, when it was edited since. */
+  /** `sent`: what a submission really used, when the job or resume was edited or deleted since. */
   public async prepareCreate(
     input: ApplicationCreateInput,
-    frozen?: { resumeContentHash: string },
+    sent?: ApplicationAssetLinks,
   ): Promise<ApplicationWriteProposal> {
     await this.applications.listReferenceOptions();
-    const assets = chosen(await this.applications.assets.freeze(input));
+    const assets = chosen(await this.applications.assets.freeze(input, sent));
     const { jd, resume } = assets;
     const view = this.#view("create", input, assets, await this.#duplicate(assets));
     this.#proposals.set(view.id, {
       view,
       assets,
+      sent,
       create: structuredClone({
         ...input,
         jdId: jd.id,
@@ -63,13 +65,13 @@ export class ApplicationProposalService {
         resumeFileId: resume.file ? resume.id : null,
         jdTitleSnapshot: jd.title,
         resumeTitleSnapshot: resume.title,
-        resumeContentHashSnapshot: frozen?.resumeContentHash ?? resume.contentHash,
+        resumeContentHashSnapshot: sent?.resumeContentHashSnapshot ?? resume.contentHash,
         idempotencyKey: view.id,
       }),
     });
     return structuredClone({
       ...view,
-      resumeContentHashSnapshot: frozen?.resumeContentHash ?? view.resumeContentHashSnapshot,
+      resumeContentHashSnapshot: sent?.resumeContentHashSnapshot ?? view.resumeContentHashSnapshot,
     });
   }
 
@@ -148,10 +150,10 @@ export class ApplicationProposalService {
   ): Promise<ApplicationRecord | ApplicationTombstone> {
     const { assets } = this.applications;
     if ("create" in proposal) {
-      await assets.assertUnchanged(proposal.assets, proposal.create);
+      await assets.assertUnchanged(proposal.assets, proposal.create, proposal.sent);
       return this.applications.createApplication({
         ...proposal.create, idempotencyKey: proposal.view.id,
-      });
+      }, proposal.sent);
     }
     const { applicationId, view } = proposal;
     const current = await this.applications.getApplication(applicationId);

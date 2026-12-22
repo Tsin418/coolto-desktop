@@ -3,7 +3,7 @@ import { ShieldCheck } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { AgentTaskProposalView } from "@desktop/types";
-import { translate } from "../i18n/locale";
+import { joinWords, translate } from "../i18n/locale";
 
 const props = defineProps<{ proposal: AgentTaskProposalView }>();
 const kind = computed(() => props.proposal.input.jobCriteria.loopKind);
@@ -21,7 +21,7 @@ const directions = computed(() => {
   const value = props.proposal.input.connectorPolicy?.scheduleMailDirections ??
     props.proposal.input.connectorPolicy?.riskMailDirections;
   if (!Array.isArray(value)) return "";
-  return value.map((item) => translate(item === "sent" ? "发件" : "收件")).join("、");
+  return joinWords(value.map((item) => translate(item === "sent" ? "发件" : "收件")));
 });
 const scopes: Record<string, string> = {
   resume_job_apply: "读取已选简历、查找岗位、保存 JD、填写页面、逐次确认提交",
@@ -55,9 +55,9 @@ const autoStartAfter = computed(() => {
     <dl>
       <div><dt>{{ $t('任务目标') }}</dt><dd>{{ proposal.input.goal }}</dd></div>
       <div v-if="kind === 'resume_job_apply'"><dt>{{ $t('使用简历') }}</dt><dd>{{ resumeTitle }}</dd></div>
-      <div v-if="sources.length"><dt>{{ $t('岗位来源') }}</dt><dd>{{ sources.join('、') }}</dd></div>
+      <div v-if="sources.length"><dt>{{ $t('岗位来源') }}</dt><dd>{{ joinWords(sources) }}</dd></div>
       <div v-if="directions"><dt>{{ $t('邮件方向') }}</dt><dd>{{ directions }}</dd></div>
-      <div><dt>{{ $t('允许站点') }}</dt><dd>{{ proposal.input.allowedDomains.join('、') || $t(directions ? '仅已连接邮箱' : '不打开任何网站') }}</dd></div>
+      <div><dt>{{ $t('允许站点') }}</dt><dd>{{ joinWords(proposal.input.allowedDomains) || $t(directions ? '仅已连接邮箱' : '不打开任何网站') }}</dd></div>
       <div><dt>{{ $t('可执行范围') }}</dt><dd>{{ $t(scopeLabel) }}</dd></div>
       <div><dt>{{ $t('运行条件') }}</dt><dd>{{ $t('仅 App 打开期间') }}</dd></div>
       <div v-if="autoStartAfter"><dt>{{ $t('首次运行') }}</dt><dd>{{ new Date(autoStartAfter).toLocaleString($locale()) }}</dd></div>

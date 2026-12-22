@@ -6,6 +6,7 @@ import type {
   UserProfileV2,
 } from "../../../profile/types.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
+import { hostLanguage } from "../host-language.js";
 import type { LocalEntity, SyncIssue } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import {
@@ -85,7 +86,7 @@ export class ProfileSyncStore implements ProfileReaderV2 {
       targetIndustries: [],
       targetLocations: [],
       careerTargets: [],
-      preferredLanguage: "zh-CN",
+      preferredLanguage: hostLanguage(),
       resumeStyle: "standard",
     };
     this.local.enqueue({

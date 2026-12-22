@@ -58,7 +58,7 @@ export async function compactResumeGenerationContext(
         index === latestWorkspace ||
         index === latestError ||
         (!continuationPhase && retainDiscoveryResult(
-          message.toolName, index, latestUser, latestSource, sourceCount,
+          message.toolName, index, latestUser, sourceCount,
         ))
       ) retainedResultIds.add(message.toolCallId);
     });
@@ -177,11 +177,11 @@ function retainDiscoveryResult(
   toolName: string,
   index: number,
   latestUser: number,
-  latestSource: number,
   sourceCount: number,
 ): boolean {
   if (!DISCOVERY_TOOLS.has(toolName) || index <= latestUser) return false;
-  return latestSource < 0 ||
+  // Only a snapshot of this request replaces its reads; one from an earlier request knows nothing of them.
+  return sourceCount === 0 ||
     (toolName === "search_experiences" && sourceCount < 2);
 }
 

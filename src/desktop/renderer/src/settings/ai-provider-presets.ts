@@ -5,6 +5,8 @@ export interface AiProviderPreset {
   /** Product names; the same in every language. */
   label: string;
   baseUrl: string;
+  /** The page of the provider where the user makes a key. */
+  keyPage?: string;
 }
 
 /**
@@ -12,13 +14,17 @@ export interface AiProviderPreset {
  * 2026. Model names change too often to list: the user copies one from the provider.
  */
 export const AI_PROVIDER_PRESETS: readonly AiProviderPreset[] = [
-  { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com" },
-  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1" },
-  { id: "dashscope", label: "Qwen (DashScope)", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1" },
-  { id: "moonshot", label: "Kimi (Moonshot)", baseUrl: "https://api.moonshot.cn/v1" },
-  { id: "zhipu", label: "GLM (Zhipu)", baseUrl: "https://open.bigmodel.cn/api/paas/v4" },
-  { id: "siliconflow", label: "SiliconFlow", baseUrl: "https://api.siliconflow.cn/v1" },
-  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1" },
+  { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com", keyPage: "https://platform.deepseek.com/api_keys" },
+  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keyPage: "https://platform.openai.com/api-keys" },
+  { id: "dashscope", label: "Qwen (DashScope)", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    keyPage: "https://bailian.console.aliyun.com/" },
+  { id: "moonshot", label: "Kimi (Moonshot)", baseUrl: "https://api.moonshot.cn/v1",
+    keyPage: "https://platform.moonshot.cn/console/api-keys" },
+  { id: "zhipu", label: "GLM (Zhipu)", baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    keyPage: "https://open.bigmodel.cn/usercenter/apikeys" },
+  { id: "siliconflow", label: "SiliconFlow", baseUrl: "https://api.siliconflow.cn/v1",
+    keyPage: "https://cloud.siliconflow.cn/account/ak" },
+  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keyPage: "https://openrouter.ai/keys" },
   { id: "ollama", label: "Ollama", baseUrl: "http://localhost:11434/v1" },
   { id: "lmstudio", label: "LM Studio", baseUrl: "http://localhost:1234/v1" },
 ];

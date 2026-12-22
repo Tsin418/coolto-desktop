@@ -21,6 +21,8 @@ export function createDemoChatApis(draft: ResumeDraftDetail, now: Date) {
   };
   const conversationApi: DesktopApi["conversations"] = {
     list: async () => summaries(conversations),
+    search: async (query) => conversations.filter((item) => [item.title, ...item.messages.map((entry) => entry.content)]
+      .join("\n").toLowerCase().includes(query.trim().toLowerCase())).map(({ id }) => ({ id })),
     create: async () => {
       const timestamp = new Date().toISOString();
       const created: ConversationDetail = {

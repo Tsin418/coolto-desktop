@@ -1,6 +1,12 @@
 import type { DeliveryResumeFile, JobRepositoryJd } from "@desktop/types";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
+import { translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
+
+const USE_ORIGINAL =
+  "请使用我的用户源文件《{file}》进行下一次岗位投递。这份文件可用于任何岗位；不要判断相关性，也不要生成、修改或复用其他简历。";
+const USE_ORIGINAL_FOR_JOB =
+  "请使用我的用户源文件《{file}》进行岗位“{job}”。这份文件可用于任何岗位；不要判断相关性，也不要生成、修改或复用其他简历。";
 
 export function useDeliveryResumeActions(input: {
   openFile(fileId: string): void;
@@ -24,11 +30,9 @@ export function useDeliveryResumeActions(input: {
     try {
       await desktopApi.deliveryResumeFiles.select({ fileId: file.id });
       await input.createChat();
-      const target = jd ? `岗位“${jd.title}”` : "下一次岗位投递";
-      await input.send(
-        `请使用我的用户源文件《${file.title}》进行${target}。这份文件可用于任何岗位；` +
-        "不要判断相关性，也不要生成、修改或复用其他简历。",
-      );
+      await input.send(jd
+        ? translateFormat(USE_ORIGINAL_FOR_JOB, { file: file.title, job: jd.title })
+        : translateFormat(USE_ORIGINAL, { file: file.title }));
     } catch (error: unknown) {
       input.setError(desktopErrorMessage(error));
     }

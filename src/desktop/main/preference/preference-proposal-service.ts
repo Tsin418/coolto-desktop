@@ -1,9 +1,5 @@
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
-import {
-  normalizePreferenceValue,
-  preferenceAllowsScope,
-} from "../../../preference/key-registry.js";
-import { normalizeScope, scopeKey } from "../../../preference/normalizer.js";
+import { scopeKey } from "../../../preference/normalizer.js";
 import type {
   PreferenceMutationInputV1,
   PreferenceV1,
@@ -15,6 +11,7 @@ import {
   toPreference,
   updatePreferenceSnapshot,
 } from "./preference-sync-mapping.js";
+import { normalizeInput, normalizePartialInput } from "./preference-input.js";
 import { PreferenceSyncStore } from "./preference-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { PreferenceSuggestionStore } from "../agent-task/preference-suggestion-store.js";
@@ -44,8 +41,7 @@ export class PreferenceProposalService {
   public async prepareCreate(input: PreferenceMutationInputV1): Promise<PreferenceWriteProposalV1> {
     await this.initialSync();
     const normalized = normalizeInput(input);
-    const inUse = (await this.preferences.listPreferences()).find((item) =>
-      item.key === normalized.key && scopeKey(item.scope) === scopeKey(normalized.scope));
+    const inUse = await this.#inUse(normalized);
     if (inUse && JSON.stringify(inUse.value) === JSON.stringify(normalized.value)) {
       throw new Error("已经有一条相同的偏好");
     }
@@ -86,6 +82,10 @@ export class PreferenceProposalService {
     const current = toPreference(entity, this.ownerId);
     const next = updatePreferenceSnapshot(current, normalizePartialInput(input), new Date().toISOString());
     await this.assertNotDuplicate(next, id);
+    // Two values of one rule would both read as switched on, and only one would ever be used.
+    if (next.status === "active" && await this.#inUse(next, id)) {
+      throw new Error("这条规则已经在用另一个值，请先停用或修改那一条");
+    }
     return this.add("update", current, next, entity, entity.entityVersion, "update", "更新长期偏好");
   }
 
@@ -184,6 +184,11 @@ export class PreferenceProposalService {
     } finally { this.#executing.delete(id); }
   }
 
+  async #inUse(rule: Pick<PreferenceV1, "key" | "scope">, exceptId?: string): Promise<PreferenceV1 | undefined> {
+    return (await this.preferences.listPreferences()).find((item) => item.id !== exceptId &&
+      item.key === rule.key && scopeKey(item.scope) === scopeKey(rule.scope));
+  }
+
   #editable(id: string): LocalEntity {
     const entity = this.preferences.currentEntity(id);
     if (entity.syncStatus === "conflict" || entity.syncStatus === "failed") {
@@ -211,35 +216,4 @@ export class PreferenceProposalService {
     const preferences = await this.preferences.listAll();
     if (preferences.some((item) => item.id !== exceptId && item.deletedAt === null && item.status === "active" && item.contentHash === next.contentHash)) throw new Error("已经有一条相同的偏好");
   }
-}
-
-function normalizeInput(input: PreferenceMutationInputV1): PreferenceMutationInputV1 {
-  const scope = normalizeScope(input.scope);
-  if (!preferenceAllowsScope(input.key, scope.kind)) throw new Error("Preference key 不支持该作用域");
-  if (!Number.isInteger(input.priority) || input.priority < 0 || input.priority > 100) throw new Error("Preference priority 必须是 0 到 100 的整数");
-  return {
-    key: input.key, value: normalizePreferenceValue(input.key, input.value), scope,
-    priority: input.priority, source: input.source ?? "explicit_user",
-    sourceSuggestionHash: input.sourceSuggestionHash ?? null,
-  };
-}
-
-function normalizePartialInput(input: Partial<PreferenceMutationInputV1> & { status?: "active" | "disabled" }): Partial<PreferenceMutationInputV1> & { status?: "active" | "disabled" } {
-  const result = { ...input };
-  if (input.key !== undefined || input.value !== undefined || input.scope !== undefined) {
-    if (!input.key || input.value === undefined || !input.scope) throw new Error("更新 Preference 必须同时提供 key、value、scope");
-    const normalized = normalizeInput({
-      key: input.key, value: input.value, scope: input.scope, priority: input.priority ?? 0,
-      ...(input.source === undefined ? {} : { source: input.source }),
-      ...(input.sourceSuggestionHash === undefined ? {} : { sourceSuggestionHash: input.sourceSuggestionHash }),
-    });
-    if (input.priority === undefined) {
-      const { priority: _priority, ...withoutPriority } = normalized;
-      Object.assign(result, withoutPriority);
-    } else {
-      Object.assign(result, normalized);
-    }
-  }
-  if (input.priority !== undefined && (!Number.isInteger(input.priority) || input.priority < 0 || input.priority > 100)) throw new Error("Preference priority 必须是 0 到 100 的整数");
-  return result;
 }

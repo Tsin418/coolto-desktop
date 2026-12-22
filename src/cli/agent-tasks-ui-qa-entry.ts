@@ -20,7 +20,7 @@ app.whenReady().then(async () => {
     await window.webContents.setZoomFactor(1);
     window.setContentSize(1200, 800);
     await waitFor(window, ".agent-tasks-view");
-    await waitFor(window, ".mail-connection-row");
+    await waitFor(window, "[data-testid=mail-provider-gmail]");
     await waitFor(window, ".loop-dialog");
     const approval = await text(window);
     expect("00d Resume Loop dialog freezes the selected asset and final confirmation",
@@ -43,8 +43,8 @@ app.whenReady().then(async () => {
       approval.includes("投递证据") && approval.includes("已确认提交") &&
       approval.includes("bbbbbbbbbbbb"));
     expect("00b provider-neutral mail settings show read-only consent",
-      approval.includes("qa@example.com") && approval.includes("gmail.readonly") &&
-      approval.includes("发送权限始终为关闭"));
+      approval.includes("qa@example.com") && approval.includes("只申请读取收件箱的权限") &&
+      approval.includes("Coolto 只读取邮件，不会发送、删除或修改"));
     await window.webContents.executeJavaScript(
       "document.querySelector('#resume-loop-qa')?.remove()", true,
     );

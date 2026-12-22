@@ -99,7 +99,7 @@ defineExpose({ focusInitial });
     </header>
 
     <p class="live-status" aria-live="polite" aria-atomic="true">
-      {{ $t(presentation.label) }}。{{ summaryCopy }}
+      {{ $tf('{label}：{value}', { label: $t(presentation.label), value: summaryCopy }) }}
     </p>
 
     <div class="inspector-content app-scrollbar">

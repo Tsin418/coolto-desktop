@@ -19,7 +19,7 @@ try {
     throw new Error(`Browser Webmail live QA 未通过：exit=${exitCode}`);
   }
 } finally {
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
 }
 
 function runElectron(report) {

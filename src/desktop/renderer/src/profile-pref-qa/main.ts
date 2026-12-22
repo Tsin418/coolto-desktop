@@ -64,6 +64,7 @@ const materialApi: MaterialApi = {
   list: async () => [],
   get: async () => undefined,
   import: async () => { throw new Error("qa"); },
+  readPicture: async () => { throw new Error("qa"); },
   processOcr: async () => { throw new Error("qa"); },
   confirmOcr: async () => { throw new Error("qa"); },
   prepareRelation: async () => { throw new Error("qa"); },

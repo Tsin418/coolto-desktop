@@ -80,12 +80,18 @@ export function announceResumeGenerationStart(
   events.emitAssistantNotice(conversationId, RESUME_START_NOTICE, timestamp);
 }
 
-export function buildJdContinuationPrompt(jd: { jdId: string; title: string }): string {
+/** `waiting`: the jobs whose cards the host shows after this run. */
+export function buildJdContinuationPrompt(
+  jd: { jdId: string; title: string }, waiting: string[] = [],
+): string {
   return wrapInternalPrompt(
     `JD「${jd.title}」已保存到本机（jdId: ${jd.jdId}）。` +
     `请根据对话历史中用户当前最新、明确的意图继续下一步操作；若用户已修改或取消原始目标，不得继续旧目标。` +
-    `如果还有岗位因为一次只能确认一个而未保存（工具结果中的 replacedUnsavedTitle），` +
-    `请接着为它调用 prepare_jd_import。` +
+    (waiting.length
+      ? `还有 ${waiting.length} 个岗位等用户确认：${waiting.map((title) => `「${title}」`).join("")}。` +
+        `你说完后宿主会自动显示下一张卡片，不要为它们再次调用 prepare_jd_import。`
+      : "") +
+    `如果用户给出的岗位里还有从未准备过的，请接着逐个调用 prepare_jd_import；用户拒绝过的不要再准备。` +
     `如果用户原本要求根据此 JD 生成简历，请使用 jdId 继续执行；` +
     `否则简要确认 JD 已保存到本机即可。`,
   );

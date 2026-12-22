@@ -18,6 +18,7 @@ import type {
   ResumePdfExportResult,
 } from "../../resume/export/types.js";
 import { atomicWritePdf } from "./atomic-pdf-writer.js";
+import { saveFailure } from "./save-failure.js";
 
 export interface ResumePdfSaveDialog {
   choosePath(suggestedFilename: string): Promise<string | undefined>;
@@ -98,7 +99,11 @@ export class ResumePdfExportService implements ResumePdfExportGateway {
       structure,
     );
     assertNotAborted(signal);
-    await this.writer.write(filePath, compilation.pdf);
+    try {
+      await this.writer.write(filePath, compilation.pdf);
+    } catch (cause: unknown) {
+      throw new Error(saveFailure(cause), { cause });
+    }
     return {
       status: "exported",
       filePath,

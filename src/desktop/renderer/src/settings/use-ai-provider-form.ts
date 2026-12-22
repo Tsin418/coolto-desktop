@@ -4,7 +4,7 @@ import type { AiProviderDesktopApi, AiProviderPublicView, AiProviderSaveInput, A
   "@desktop/types";
 import { isLoopbackAddress, isSameServer } from "../../../../agent/provider-address.js";
 import { ipcErrorText } from "../app/ipc-error-text";
-import { AI_PROVIDER_PRESETS, COMFORTABLE_CONTEXT_WINDOW, parseContextWindow, presetFor, sendsKeyInTheOpen } from
+import { AI_PROVIDER_PRESETS, COMFORTABLE_CONTEXT_WINDOW, CUSTOM_PROVIDER, parseContextWindow, presetFor, sendsKeyInTheOpen } from
   "./ai-provider-presets";
 
 /** What the AI settings form holds, and what it can do with it: save, or try it without saving. */
@@ -51,7 +51,8 @@ export function useAiProviderForm(api: AiProviderDesktopApi) {
 
   /** Fills in the address. Model, key and window belong to the previous service. */
   function choose(id: string): void {
-    const next = AI_PROVIDER_PRESETS.find((candidate) => candidate.id === id);
+    const next = id === CUSTOM_PROVIDER ? { id, baseUrl: "" }
+      : AI_PROVIDER_PRESETS.find((candidate) => candidate.id === id);
     if (!next || next.id === preset.value) return;
     if (saved.value && presetFor(saved.value.baseUrl) === next.id) return show(saved.value);
     baseUrl.value = next.baseUrl;

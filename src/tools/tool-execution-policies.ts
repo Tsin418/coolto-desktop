@@ -22,7 +22,7 @@ const SEQUENTIAL_TOOL_NAMES = new Set([
   "prepare_application_submission", "browser_submit",
   "sync_submission_receipt",
   "confirm_submission_receipt",
-  "prepare_answer_vault_entry",
+  "prepare_answer_vault_entry", "prepare_answer_vault_removal",
   "fetch_inbox_events", "read_inbox_event", "search_application_candidates",
   "record_inbox_signal",
   "capture_browser_mail_event",

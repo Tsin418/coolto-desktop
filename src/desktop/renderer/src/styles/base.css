@@ -5,6 +5,7 @@
 @import "./dialog-select.css";
 @import "./base-privacy-dialog.css";
 @import "./base-sidebar-conversations.css";
+@import "./base-conversation-search.css";
 @import "./base-sidebar-account.css";
 @import "./base-workspace-chat.css";
 @import "./onboarding-empty-state.css";

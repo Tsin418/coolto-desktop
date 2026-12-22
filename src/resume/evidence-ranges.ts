@@ -1,3 +1,6 @@
+import { splitEvidenceSentences } from "./evidence-sentences.js";
+import type { ResumeSourceSnapshot } from "./source-types.js";
+
 const MAX_EVIDENCE_SEGMENT_CHARS = 180;
 const MIN_CLAUSE_SPLIT_CHARS = 60;
 
@@ -8,6 +11,15 @@ export interface EvidenceRange {
 }
 
 /** Structural source segmentation only; no JD relevance is inferred here. */
+export function sourceEvidenceRanges(
+  snapshot: Pick<ResumeSourceSnapshot, "evidenceSplit">,
+  content: string,
+): EvidenceRange[] {
+  return snapshot.evidenceSplit === "sentences-v2"
+    ? splitEvidenceSentences(content) : splitEvidenceRanges(content);
+}
+
+/** The cuts of drafts written before `evidenceSplit`: their evidence ids name these ranges. */
 export function splitEvidenceRanges(content: string): EvidenceRange[] {
   const ranges: EvidenceRange[] = [];
   let segmentStart = 0;

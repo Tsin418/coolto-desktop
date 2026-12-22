@@ -68,6 +68,8 @@ const ENGLISH: Record<string, string> = {
   "导出 Coolto 数据": "Export Coolto data",
   "选择 Coolto 导出文件": "Choose a Coolto export file",
   "打开": "Open",
+  "另存原文件": "Save a copy of the original file",
+  "保存": "Save",
   "选择材料文件": "Choose material files",
   "选择经历材料": "Choose experience material",
   "文档材料": "Documents",

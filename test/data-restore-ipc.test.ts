@@ -19,6 +19,7 @@ const target = await openWorkspace();
 
 const handlers = new Map<string, (event: unknown, value?: unknown) => unknown>();
 const state = { running: false, cleared: 0, skipped: 0, reset: 0, dataOpens: true, picked: undefined as string | undefined };
+const reasons: Array<string | undefined> = [];
 const current = {
   ownerId: target.ownerId, apiBaseUrl: API, agent: { get isRunning() { return state.running; } },
   onboarding: { skip: async () => { state.skipped += 1; } },
@@ -36,7 +37,7 @@ registerDataRestoreIpc({ handle: (name: string, run: never) => handlers.set(name
     resumeAfterPrivacy: async () => undefined, close: async () => undefined, localOwnerId: async () => target.ownerId,
     requireSyncStore: () => { if (!state.dataOpens) throw new Error("file is not a database"); return target.syncStore; },
   } as never,
-  services: { current: () => current, get: async () => current, clear: async () => { state.reset += 1; } } as never,
+  services: { current: () => current, get: async () => current, clear: async (reason?: string) => { state.reset += 1; reasons.push(reason); } } as never,
   clearLocal: {
     services: () => undefined, getCurrentOwner: () => ({ ownerId: target.ownerId }), quiesce: async () => { state.cleared += 1; },
     clearSync: async () => undefined, clearBrowser: async () => undefined, clearRendererStorage: async () => undefined,
@@ -88,6 +89,8 @@ test("a restore ends the tour and starts fresh services; it waits for a running 
   assert.equal(target.syncStore.listEntities("experience").length, 1);
   assert.deepEqual([state.skipped, state.reset], [1, 2]);
   await assert.rejects(call("data:restore:apply", restoreId), /重新选择/u, "one confirmation, one restore");
+  // "account_changed" withdraws what the user allowed the Agent, and would end every task here.
+  assert.deepEqual(reasons, ["window_closed", "window_closed"], "a restore only adds: scheduled tasks go on");
 });
 
 test("the recovery screen can clear data whether it opens or not", async () => {

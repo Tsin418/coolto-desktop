@@ -32,7 +32,7 @@ const emit = defineEmits<{
   open: [entry: ResumeLibraryEntry];
   toggleSidebar: [];
   navigate: [state: JobRepositoryNavigationState];
-  agent: [action: "generate" | "match", jdId: string, title: string];
+  agent: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
   record: [initial: Partial<ApplicationCreateInput>, asset: TrackerAssetTarget];
   tracker: [asset: TrackerAssetTarget];
   applications: [];
@@ -204,7 +204,7 @@ function showJd(jdId: string): void {
       @select-resume="selectResume"
       @select-delivery-file="selectDeliveryFile"
       @back="detailOpen = false"
-      @agent="(action, id, title) => $emit('agent', action, id, title)"
+      @agent="(action, id, title, company) => $emit('agent', action, id, title, company)"
       @record="(initial, asset) => $emit('record', initial, asset)"
       @tracker="(asset) => $emit('tracker', asset)"
       @open="(entry) => $emit('open', entry)"

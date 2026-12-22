@@ -1,6 +1,9 @@
 import type { ResumeCompiler } from "../workspace/compiler-port.js";
 import { RESUME_LAYOUT_TOLERANCE_PX, type ResumeCompileResult } from "../compiler-types.js";
 import { withResumeLineSpacing } from "../layout-line-spacing.js";
+import { withSourceProfile } from "../source-changes.js";
+import { stableStringify } from "../stable-snapshot.js";
+import { resumeContact } from "../workspace/candidate-skeleton.js";
 import { ResumeWorkspaceError } from "../workspace/errors.js";
 import { generationWorkspaceStatus } from "../workspace/generation-readiness.js";
 import { mechanicalCompileHash } from "../workspace/revision-delivery-contract.js";
@@ -44,6 +47,27 @@ export class ResumeManualEditor {
       structure,
       structuredClone(source.bindings),
       true,
+    );
+  }
+
+  /** Takes over the contact data of the profile; without a visible difference no revision is made. */
+  public async setProfile(
+    source: ResumeWorkspace,
+    profile: ResumeWorkspace["sourceSnapshot"]["profile"],
+  ): Promise<ResumeWorkspace> {
+    const sourceSnapshot = stableStringify(profile) === stableStringify(source.sourceSnapshot.profile)
+      ? source.sourceSnapshot : withSourceProfile(source.sourceSnapshot, profile);
+    const updated: ResumeWorkspace = {
+      ...source, sourceSnapshot,
+      ...(source.workUnitMap ? { workUnitMap: {
+        ...source.workUnitMap, sourceFingerprint: sourceSnapshot.sourceFingerprint } } : {}),
+    };
+    const contact = resumeContact(profile);
+    if (stableStringify(contact) === stableStringify(source.structure.contact)) return updated;
+    return this.compileEdit(
+      updated,
+      { ...clearQualityMetadata(source.structure), contact },
+      structuredClone(source.bindings),
     );
   }
 

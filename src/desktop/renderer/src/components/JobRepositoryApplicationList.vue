@@ -4,6 +4,7 @@ import { FileText, Link } from "@lucide/vue";
 import type { JobRepositoryApplication } from "@desktop/types";
 import { STATUS_LABELS, syncLabel } from "../tracker/application-labels";
 import { shortDate } from "../job-assets/job-repository-labels";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 
 defineProps<{
   applications: readonly JobRepositoryApplication[];
@@ -30,7 +31,7 @@ defineProps<{
         <span>
           {{ context === 'resume'
             ? (application.jdTitleSnapshot ?? $t('未关联 JD'))
-          : (application.resumeTitleSnapshot ?? $t('未关联简历')) }}
+          : resumeHostLabel(application.resumeTitleSnapshot ?? $t('未关联简历')) }}
         </span>
         <span
           v-if="application.syncStatus !== 'clean'"

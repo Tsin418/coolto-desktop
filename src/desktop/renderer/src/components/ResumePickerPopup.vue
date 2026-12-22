@@ -21,7 +21,7 @@
           @click="pick(entry)"
           @keydown.enter="pick(entry)"
         >
-          <span class="resume-picker-item-title">{{ entry.displayTitle }}</span>
+          <span class="resume-picker-item-title">{{ resumeHostLabel(entry.displayTitle) }}</span>
           <span class="resume-picker-item-meta">{{ targetLabel(entry) }}{{ statusLabel(entry) }}{{ belowStandardReasons(entry.cloud) ? ` · ${$t('未达标')}` : '' }}</span>
         </li>
       </ul>
@@ -36,6 +36,7 @@ import type { ResumeLibraryEntry } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
 import { translate } from "../i18n/locale";
 import { jobOptionLabel } from "../job-assets/job-repository-labels";
+import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 

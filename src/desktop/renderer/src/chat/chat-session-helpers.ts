@@ -84,6 +84,8 @@ export function createArtifactAnchorer(
     if (!current.value || current.value.id !== conversationId) return;
     const { messages } = current.value;
     const newestReply = latestNewAssistantMessageId(messages, previousMessageIds);
+    // A page loaded after the job was prepared has no card of it to mark as saved.
+    for (const card of current.value.jdArtifacts ?? []) jd.add(conversationId, { ...card });
     jd.anchorPending(conversationId, newestReply, messages);
     match.anchorPending(conversationId, newestReply, messages);
   };

@@ -83,7 +83,7 @@ export interface ExperienceMaterialProposalPort {
 }
 
 function materialBlock(input: ExperienceMaterialCommitInput): string {
-  const date = input.capturedAt.slice(0, 10);
+  const date = localDay(input.capturedAt);
   const sections = input.sections
     .map((section) => `【${section.label}】\n${section.text.trim()}`)
     .join("\n\n");
@@ -92,6 +92,13 @@ function materialBlock(input: ExperienceMaterialCommitInput): string {
     sections,
     materialMarker(input.sourceHash),
   ].join("\n\n");
+}
+
+/** `2026-12-23` where the user is; the time itself is stored in UTC. */
+export function localDay(time: string): string {
+  const day = new Date(time);
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
 }
 
 function materialMarker(hash: string): string {

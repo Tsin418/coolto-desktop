@@ -5,6 +5,7 @@ import { nextTick, ref } from "vue";
 import type { DeliveryResumeFile } from "@desktop/types";
 import { fileSize } from "../attachments/attachment-formatters";
 import { useEscapeLayer } from "../composables/use-escape-layer";
+import OriginalFileCopy from "./OriginalFileCopy.vue";
 import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
 const props = defineProps<{ file: DeliveryResumeFile; busy?: boolean }>();
@@ -98,6 +99,7 @@ function confirmDelete(): void {
           <div><dt>{{ $t('原文件名') }}</dt><dd>{{ file.originalFilename }}</dd></div>
           <div><dt>{{ $t('格式与大小') }}</dt><dd>{{ file.type.toUpperCase() }} · {{ fileSize(file.sizeBytes) }}</dd></div>
         </dl>
+        <OriginalFileCopy kind="delivery_resume" :id="file.id" />
       </section>
     </div>
     <Teleport to="body">

@@ -103,6 +103,7 @@ export const detailMessages: Record<string, string> = {
   "中止并进入审核": "Stop and review",
   "目标角色": "Target role",
   "要求数量": "Requirements",
+  "后面还有": "Up next",
   "暂无投递记录": "No applications yet",
   "全部岗位": "All jobs",
   "有简历": "Has resumes",

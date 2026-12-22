@@ -153,4 +153,5 @@ const OBSERVATION_TOOLS = new Set([
   "get_jd", "search_jds", "get_experience", "search_experiences", "get_resume",
   "list_job_leads", "fetch_inbox_events", "read_inbox_event", "list_inbox_signals",
   "search_application_candidates", "get_application_loop_context", "get_answer_vault",
+  "get_application_strategy_metrics",
 ]);

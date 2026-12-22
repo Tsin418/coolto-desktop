@@ -1,4 +1,5 @@
 import type { ApprovalDraft } from "../approvals/types.js";
+import { experienceFieldLabel } from "../experience/experience-kind.js";
 import type {
   ExperienceImportCandidate,
   ExperienceImportProposal,
@@ -88,9 +89,10 @@ function candidateFields(
   return [
     { label: "类别", value: candidate.category },
     ...(candidate.organization
-      ? [{ label: "组织", value: candidate.organization }]
+      ? [{ label: experienceFieldLabel(candidate.category, "organization"), value: candidate.organization }]
       : []),
-    ...(candidate.role ? [{ label: "角色", value: candidate.role }] : []),
+    ...(candidate.role
+      ? [{ label: experienceFieldLabel(candidate.category, "role"), value: candidate.role }] : []),
     ...(candidate.startDate
       ? [{ label: "开始", value: candidate.startDate }]
       : []),

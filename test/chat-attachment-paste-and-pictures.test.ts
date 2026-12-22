@@ -27,7 +27,7 @@ const { useConversationAttachment } = await import(`${root}/attachments/use-conv
 function paste(files: unknown[], text = "") {
   const picked: unknown[] = [];
   let prevented = false;
-  useComposerDrop({ selectAttachmentFile: (file: unknown) => picked.push(file), selectResumeReference: () => undefined })
+  useComposerDrop({ selectAttachmentFile: (file: unknown) => { picked.push(file); }, selectResumeReference: () => undefined })
     .handlePaste({
       clipboardData: { files, getData: () => text }, preventDefault: () => { prevented = true; },
     });
@@ -51,9 +51,10 @@ test("a file the chat cannot take is answered with what to do instead", async ()
     await attachment.selectFile(file);
     return attachment.error.value as string | undefined;
   };
-  const picture = await select({ name: "image.png", type: "image/png" });
-  assert.match(picture ?? "", /图片.*材料库/u);
-  assert.equal(await select({ name: "证书.png", type: "image/png", path: "C:/证书.png" }), picture);
+  // PNG and JPG are read (see chat-picture-text.test.ts); other pictures say what to do instead.
+  const picture = await select({ name: "image.webp", type: "image/webp" });
+  assert.match(picture ?? "", /PNG 和 JPG.*截图/u);
+  assert.equal(await select({ name: "证书.gif", type: "image/gif", path: "C:/证书.gif" }), picture);
   const unsaved = await select({ name: "未保存.pdf", type: "application/pdf" });
   assert.match(unsaved ?? "", /先保存/u);
   assert.deepEqual(captured, []);

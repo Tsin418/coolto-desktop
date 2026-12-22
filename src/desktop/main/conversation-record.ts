@@ -12,6 +12,7 @@ import type {
 } from "../shared/types.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import type { ExperienceImportResultArtifact } from "../../import/result-artifact.js";
+import type { JdProposal } from "../../jd/types.js";
 import type { MatchReportEntry } from "../../match/report-store.js";
 import { artifactAnchorId, savedAnchorId } from "./conversation-artifact-anchor.js";
 import { approvalResultAnchorId } from "./conversation-artifact-approval-result.js";
@@ -47,6 +48,8 @@ export interface StoredConversation {
   matchReports?: MatchReportEntry[];
   /** Cards of the jobs saved from this conversation. */
   jdArtifacts?: JdArtifactData[];
+  /** Jobs the user has not decided on, the one on the card first. */
+  undecidedJobs?: JdProposal[];
   /** What became of the cards the user accepted. */
   approvalResults?: ApprovalResultArtifact[];
   messageAttachments?: StoredMessageAttachment[];
@@ -83,6 +86,7 @@ export function conversationDetail(
   const messages = visibleMessages(record);
   return {
     ...summaryWithMessages(record, messages),
+    ...(record.undecidedJobs?.length ? { hasUndecidedJobs: true } : {}),
     messages,
     resumeArtifacts: (record.resumeArtifacts ?? []).map((artifact) => {
       const addedAt = record.resumeArtifactAddedAt?.[artifact.artifactId];
@@ -168,6 +172,7 @@ export function isStoredConversation(
       Array.isArray(candidate.experienceImportArtifacts)) &&
     (candidate.matchReports === undefined || Array.isArray(candidate.matchReports)) &&
     (candidate.jdArtifacts === undefined || Array.isArray(candidate.jdArtifacts)) &&
+    (candidate.undecidedJobs === undefined || Array.isArray(candidate.undecidedJobs)) &&
     (candidate.approvalResults === undefined || Array.isArray(candidate.approvalResults)) &&
     (candidate.messageAttachments === undefined ||
       candidate.messageAttachments.every(isStoredMessageAttachment)) &&

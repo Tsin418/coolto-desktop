@@ -12,7 +12,7 @@ import type {
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
-import { ApplicationAssets, type ApplicationFileReader } from "./application-assets.js";
+import { ApplicationAssets, type ApplicationAssetLinks, type ApplicationFileReader } from "./application-assets.js";
 import { applicationDeleteMutations } from "./application-delete-cascade.js";
 import {
   enqueueStatusTransition,
@@ -72,11 +72,13 @@ export class ApplicationSyncStore {
     return this.assets.options();
   }
 
+  /** `sent`: what a submission that already happened used; its job or resume may be gone by now. */
   public async createApplication(
     input: ApplicationCreateInput,
+    sent?: ApplicationAssetLinks,
   ): Promise<ApplicationRecord> {
     await this.initialSync();
-    const snapshots = await this.assets.snapshots(input);
+    const snapshots = await this.assets.snapshots(input, undefined, sent);
     const request = identityRequest(input);
     const identity = input.idempotencyKey
       ? this.store.resolveCreateIdentity("application", input.idempotencyKey, request)
@@ -157,7 +159,7 @@ export class ApplicationSyncStore {
     if (!normalized) throw new Error("applicationId 不能为空");
     const entity = this.store.getEntity("application", normalized);
     if (!entity || entity.operation === "delete") {
-      throw new Error(`Application ${normalized} 不存在`);
+      throw new Error("这条投递已不存在");
     }
     return entity;
   }

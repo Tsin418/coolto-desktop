@@ -7,7 +7,14 @@ import { fakePage, type FakeNode, loadComponent, mountSfc, registerSfc, settle }
 registerSfc(["UserAccountMenu"]);
 /** What the window offers; the menu reads the name of the profile from it. */
 let fullName: string | null = null;
-const bridge = { profile: { get: async () => ({ fullName }) } };
+const listeners = new Set<(conversationId: string, event: { type: string }) => void>();
+const bridge = {
+  profile: { get: async () => ({ fullName }) },
+  agent: { onEvent: (listener: (conversationId: string, event: { type: string }) => void) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  } },
+};
 const nameModule = "../src/desktop/renderer/src/profile/profile-name.js";
 
 test("Escape closes the account menu and gives focus back to its button", async (t) => {
@@ -64,6 +71,11 @@ test("the row at the bottom of the sidebar opens the profile and shows whose it 
   await settle();
   assert.match(row.text, /王小明/u);
   assert.doesNotMatch(row.text, /填写姓名/u);
+  // Accepting a resume import in the chat saves the name too.
+  fullName = "林小禾";
+  for (const listener of listeners) listener("c-1", { type: "approval.completed" });
+  await settle();
+  assert.match(row.text, /林小禾/u);
   row.props.onClick();
   assert.equal(opened.length, 1);
   profileName.value = "";

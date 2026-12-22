@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, screen } from "electron";
 
 import type {
   BrowserLocale,
@@ -12,6 +12,7 @@ import { getBrowserSession } from "./browser-session.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import { BrowserTabManager } from "./browser-tab-manager.js";
 import type { BrowserHomeTaskSnapshot } from "./browser-home-page.js";
+import { windowSizeFor } from "../window-size.js";
 
 /**
  * B1: 抽离 BrowserWindow 创建 + shell 加载 + shell state 派生，
@@ -36,10 +37,7 @@ export function createBrowserWindow(
 ): BrowserWindow {
   const isMac = process.platform === "darwin";
   const window = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 720,
-    minHeight: 520,
+    ...windowSizeFor({ width: 1180, height: 820, minWidth: 720, minHeight: 520 }, screen.getPrimaryDisplay().workArea),
     show: false,
     backgroundColor: deps.theme() === "dark" ? "#1b1b19" : "#fbfbfa",
     title: hostText("Coolto 浏览器"),

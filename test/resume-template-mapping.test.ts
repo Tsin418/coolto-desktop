@@ -131,13 +131,13 @@ test("Section E supports canonical school-major-degree education fields", () => 
   assert.deepEqual(
     presentResumeItem({
       ...educationItem(),
-      title: "香港中文大学",
+      title: "海湾大学",
       organization: "金融学",
       role: "硕士",
     }, "education"),
     {
       primary: {
-        primary: "香港中文大学 · 硕士",
+        primary: "海湾大学 · 硕士",
         side: "Sep 2023 – Jun 2025",
         primaryClass: "resume-document-entry-primary",
       },
@@ -277,7 +277,7 @@ test("Section E PDF integrity expects the rendered company and localized positio
       items: [{
         ...educationItem(),
         title: "股票研究实习生",
-        organization: "LongBridge Singapore",
+        organization: "BlueHarbor Singapore",
         role: "Equity Research Intern",
       }],
     }],
@@ -285,7 +285,7 @@ test("Section E PDF integrity expects the rendered company and localized positio
   assert.deepEqual(
     missingPdfTextFragments(
       // The renderer also prints the item's dates and location; integrity checks them too.
-      "工作经历 LongBridge Singapore Sep 2023 – Jun 2025 股票研究实习生 Hong Kong",
+      "工作经历 BlueHarbor Singapore Sep 2023 – Jun 2025 股票研究实习生 Hong Kong",
       structure,
     ),
     [],

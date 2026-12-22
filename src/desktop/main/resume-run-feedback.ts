@@ -13,6 +13,7 @@ import { ADD_FACTS_HINT, USE_ANYWAY_HINT, resumeGapDescription } from "./resume-
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
 import { workspaceContentChanged } from "./resume-drafts/draft-content.js";
 import { awaitingMaterialApproval } from "./resume-material-boundary.js";
+import { handedOverFileUnused } from "./handed-over-file.js";
 
 const RESUME_RESULT_TOOLS = new Set([
   "create_resume_workspace",
@@ -33,11 +34,14 @@ export interface ResumeRunFeedbackState {
   belowStandard?: string;
   /** The draft the run started from still has the same text. */
   unchanged?: boolean;
+  /** Before the run, new contact data of the profile was taken over. */
+  contactUpdated?: boolean;
 }
 
 export function resumeRunFeedbackState(
   workspace: ResumeWorkspace | undefined,
   base?: ResumeWorkspace,
+  contactUpdated = false,
 ): ResumeRunFeedbackState | undefined {
   if (!workspace) return undefined;
   const readiness = resumeGenerationReadiness(workspace);
@@ -55,6 +59,7 @@ export function resumeRunFeedbackState(
     blockerCodes: readiness.blockers.map((item) => item.code),
     warningCodes: readiness.warnings.map((item) => item.code),
     ...(base && !workspaceContentChanged(base, workspace) ? { unchanged: true } : {}),
+    ...(contactUpdated ? { contactUpdated } : {}),
     ...(shortfalls ? { belowStandard: shortfallReasonText(shortfalls) } : {}),
     ...(workspace.materialRequest?.question
       ? { materialQuestion: workspace.materialRequest.question }
@@ -80,7 +85,8 @@ export function appendResumeRunFeedback(input: {
   if (objectValue(results.at(-1)?.details)?.status === MISSING_PREREQUISITES) return input.messages;
   const noMaterialIntent = hasNoMoreResumeMaterialIntent(input.userText);
   const fileIntent = !noMaterialIntent &&
-    /文件|附件|材料|作品|报告|模型|PPT/iu.test(input.userText);
+    /文件|附件|材料|作品|报告|模型|PPT/iu.test(input.userText) &&
+    (results.length > 0 || handedOverFileUnused(turn, input.userText));
   if (!results.length && !fileIntent && !noMaterialIntent) return input.messages;
   const feedback = buildFeedback({
     state: input.state,
@@ -124,13 +130,14 @@ function buildFeedback(input: {
       : "这次没有从你提供的文件中提取到可安全写入的内容，当前草稿未修改。\n" +
           "缺口：请确认文件已成功附加，并说明文件对应的经历和需要修改的部分。";
   }
-  const prefix = input.unchanged
-    ? `${input.noMaterialIntent ? "收到，我不会补写不存在的经历" : "这次没有改动简历"}，草稿保持原样。`
+  const prefix = (input.state.contactUpdated ? "简历里的联系方式已换成最新的个人信息。" : "") + (input.unchanged
+    ? input.state.contactUpdated ? "其他内容没有改动。"
+      : `${input.noMaterialIntent ? "收到，我不会补写不存在的经历" : "这次没有改动简历"}，草稿保持原样。`
     : input.materialApplied
       ? input.fileIntent ? "已根据你提供的文件完成修改。" : "已按你提供的内容完成修改。"
       : input.noMaterialIntent
         ? "收到，我不会补写不存在的经历。已仅基于现有内容完成修改。"
-        : "本轮修改已完成。";
+        : "本轮修改已完成。");
   if (input.state.ready) {
     if (input.state.warningCodes?.includes("critical_skill_evidence_missing")) {
       return `${prefix}当前简历已通过机械与事实门槛；警告：目标岗位的关键能力仍缺少可核验的经历支持，你已选择跳过该警告。可以预览、保存和导出。`;

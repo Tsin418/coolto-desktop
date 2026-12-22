@@ -1,4 +1,7 @@
 export const formatMessages: Record<string, string> = {
+  "{label}：{value}": "{label}: {value}",
+  "{action}？": "{action}?",
+  "{time}（{timezone} {there}）": "{time} ({timezone} {there})",
   "地点：{value}": "Location: {value}",
   "标签：{value}": "Tag: {value}",
   "同时删除 {interviews} 场面试、{notes} 条笔记和 {reminders} 个提醒；本机将立即停止这些提醒。": "Also delete {interviews} {interviews|interview|interviews}, {notes} {notes|note|notes}, and {reminders} {reminders|reminder|reminders}. This device will stop those reminders immediately.",
@@ -14,6 +17,7 @@ export const formatMessages: Record<string, string> = {
   "经历部分导入完成": "Experiences partly imported",
   "经历暂未导入": "No experiences imported",
   "已入库 {count} 条": "{count} saved",
+  "个人信息已更新": "Personal details updated",
   "{count} 条待重试": "{count} to retry",
   "{count} 条疑似重复已跳过": "{count} skipped (possible duplicates)",
   "错误代码：{code}": "Error code: {code}",

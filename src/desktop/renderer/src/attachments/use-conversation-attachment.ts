@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, ref, shallowRef, watch } from "vue";
 
 import type {
   DesktopAgentEvent,
@@ -19,6 +19,8 @@ export function useConversationAttachment(
   conversationId: () => string | undefined,
 ) {
   const attachment = ref<AttachmentView>();
+  /** Picked instead of a document: its text goes into the message box, it is not attached. */
+  const picture = shallowRef<File>();
   const selecting = ref(false);
   const error = ref<string>();
   const tracker = new AttachmentEventTracker();
@@ -59,7 +61,9 @@ export function useConversationAttachment(
     error.value = undefined;
     try {
       const selected = await desktopApi.attachments.select(id);
-      if (selected && conversationId() === id) {
+      if (selected && "picture" in selected) {
+        picture.value = new File([selected.picture], selected.filename, { type: selected.type });
+      } else if (selected && conversationId() === id) {
         attachment.value = tracker.sync(id, selected);
       }
     } catch (cause: unknown) {
@@ -69,11 +73,11 @@ export function useConversationAttachment(
     }
   }
 
-  async function selectFile(file: File): Promise<void> {
+  async function selectFile(file: File, others = 0): Promise<void> {
     const id = conversationId();
     if (!id || selecting.value) return;
     if (file.type.startsWith("image/")) {
-      error.value = translate("对话不能读取图片。可以把图片文件导入“材料库”识别文字，再粘贴到对话");
+      error.value = translate("对话只能识别 PNG 和 JPG 图片，请截图后粘贴，或另存为 PNG 再添加");
       return;
     }
     selecting.value = true;
@@ -83,6 +87,7 @@ export function useConversationAttachment(
       if (!selected) error.value = translate("这份文件不在电脑上，请先保存再添加");
       else if (conversationId() === id) {
         attachment.value = tracker.sync(id, selected);
+        if (others > 0) error.value = translateFormat("一条消息只能带一个文件，这次只附上了“{name}”。其余的请在发送后再添加。", { name: file.name });
       }
     } catch (cause: unknown) {
       error.value = ipcErrorText(cause);
@@ -137,6 +142,7 @@ export function useConversationAttachment(
 
   return {
     attachment,
+    picture,
     selecting,
     error,
     select,

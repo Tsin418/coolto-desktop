@@ -28,6 +28,7 @@ import { fileMessages } from "./catalog-files.js";
 import { formLabelMessages } from "./catalog-form-labels.js";
 import { hostMessages } from "./catalog-host-messages.js";
 import { hostChatMessages } from "./catalog-host-chat.js";
+import { hostErrorMessages } from "./catalog-host-errors.js";
 import { tourSampleMessages } from "./catalog-tour-samples.js";
 import { aiProviderMessages } from "./catalog-ai-provider.js";
 import { chatMessages } from "./catalog-chat.js";
@@ -92,6 +93,7 @@ const messages: Record<string, string> = {
   ...formLabelMessages,
   ...hostMessages,
   ...hostChatMessages,
+  ...hostErrorMessages,
   ...aiProviderMessages,
   ...chatMessages,
   ...jobMessages,
@@ -127,6 +129,11 @@ export function translateFormat(
     result = result.replaceAll(`{${key}}`, String(value));
   }
   return result;
+}
+
+/** Several short values on one line, with the comma of the language. */
+export function joinWords(words: readonly string[]): string {
+  return words.join(appLocale.value === "zh-CN" ? "、" : ", ");
 }
 
 export function translateDateRange(source: string): string {

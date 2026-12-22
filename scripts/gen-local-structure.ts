@@ -1,8 +1,10 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
-import { qualifiedChinese } from "../src/resume/fixtures/zh-qualified.js";
+import { getResumeFixture } from "../src/resume/fixtures.js";
 
-const structure = qualifiedChinese();
+// A sample that fits on one page, for `npm run pdf:export`.
+const structure = getResumeFixture("additional-content-qualified");
+await mkdir("local-output", { recursive: true });
 await writeFile("local-output/structure.json", JSON.stringify(structure, null, 2));
 const bulletCount = structure.sections
   .flatMap((section) => section.items)

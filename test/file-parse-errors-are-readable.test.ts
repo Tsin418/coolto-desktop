@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { deflateRawSync } from "node:zlib";
 
 import { parseSelectedMaterialDocument } from "../src/files/parse-selected-file.js";
 import { SelectedFileRegistry } from "../src/files/selected-file-registry.js";
@@ -42,6 +43,52 @@ test("a broken PDF or DOCX is named without the parser's own words", async () =>
 test("an old Word file or a protected DOCX points to saving it again", async () => {
   const compound = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(600)]);
   await assert.rejects(parse("旧.docx", "docx", compound), /另存为不带密码的 \.docx/u);
+});
+
+/** A .docx with one paragraph for each text; `statedSize` is what its directory claims for the document. */
+function docx(paragraphs: string, statedSize?: number): Buffer {
+  const relation = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+  const parts: Array<[string, string]> = [
+    ["_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      `<Relationship Id="r1" Type="${relation}" Target="word/document.xml"/></Relationships>`],
+    ["word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      `<w:body>${paragraphs}</w:body></w:document>`],
+  ];
+  const files: Buffer[] = [], directory: Buffer[] = [];
+  let offset = 0;
+  for (const [name, text] of parts) {
+    const packed = deflateRawSync(text);
+    const fields = Buffer.alloc(26);
+    fields.writeUInt16LE(20, 0);
+    fields.writeUInt16LE(8, 4);
+    fields.writeUInt32LE(packed.length, 14);
+    fields.writeUInt32LE(statedSize ?? Buffer.byteLength(text), 18);
+    fields.writeUInt16LE(name.length, 22);
+    const place = Buffer.alloc(14);
+    place.writeUInt32LE(offset, 10);
+    directory.push(Buffer.from("PK\u0001\u0002\u0014\u0000", "latin1"), fields, place, Buffer.from(name));
+    files.push(Buffer.from("PK\u0003\u0004", "latin1"), fields, Buffer.from(name), packed);
+    offset += 30 + name.length + packed.length;
+  }
+  const end = Buffer.alloc(22);
+  end.write("PK\u0005\u0006", "latin1");
+  end.writeUInt16LE(parts.length, 8);
+  end.writeUInt16LE(parts.length, 10);
+  end.writeUInt32LE(Buffer.concat(directory).length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...files, ...directory, end]);
+}
+const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+
+test("a small DOCX that unpacks to far more than it could need is refused before it is read", async () => {
+  assert.equal((await parse("职位.docx", "docx", docx(paragraph("后端工程师")))).text, "后端工程师");
+  // Reading 12 MB of paragraphs took over 2 GB of memory; 100 MB, still a 300 KB file, ended the app.
+  const large = paragraph("a").repeat(400_000);
+  for (const content of [docx(large), docx(large, 100)]) {
+    assert.ok(content.length < 100_000);
+    await assert.rejects(parse("职位.docx", "docx", content),
+      { message: "“职位.docx”展开后的内容太多，请拆分成几份再添加" });
+  }
 });
 
 test("the material library names images among the types it takes; the chat does not", async () => {

@@ -2,6 +2,8 @@ export const runTerminalMessages: Record<string, string> = {
   "任务已取消": "Task cancelled",
   "等待你补充信息": "Waiting for your input",
   "任务未完成": "Task incomplete",
+  "模型这次没有返回回答。可以重试，或在「设置 → AI 接口」里换一个模型。":
+    "The model sent no answer this time. Try again, or choose another model in Settings → AI provider.",
   "最近一次任务未完成。": "The latest task was not completed.",
   "打开已保留草稿": "Open saved draft",
   "继续完成": "Continue",
@@ -22,6 +24,8 @@ export const runTerminalMessages: Record<string, string> = {
     "The task was interrupted because the network or service was unavailable. You can continue later.",
   "任务未完成，可以重试。": "This task is not finished. You can try again.",
   "填写个人信息": "Fill in personal information",
+  "资料有变化": "Your data has changed",
+  "用最新资料重新生成": "Write it again with the latest data",
   "生成简历还缺少个人信息：{fields}。填好后点“继续完成”。":
     "The resume still needs personal information: {fields}. Fill it in, then choose “Continue”.",
   "简历已达标，可以预览、保存和导出。": "The resume meets the standard. You can preview, save and export it.",

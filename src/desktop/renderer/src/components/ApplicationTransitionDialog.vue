@@ -32,7 +32,7 @@ const valid = computed(() => !sameInterviewStage.value || Boolean(reason.value.t
       :aria-label="$t('确认投递状态')"
       @submit.prevent="$emit('confirm', reason.trim() || null)"
     >
-      <h2>{{ transitionLabel(application.status, target) }}？</h2>
+      <h2>{{ $tf('{action}？', { action: transitionLabel(application.status, target) }) }}</h2>
       <p>
         {{ $tf('“{company} · {role}”将从 {from} 更新为 {to}。', {
           company: application.companyName, role: application.roleName,

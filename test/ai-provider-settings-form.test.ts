@@ -13,7 +13,7 @@ const { AI_PROVIDER_PRESETS, parseContextWindow, presetFor, sendsKeyInTheOpen } 
 registerSfc(["AiProviderSettings"]);
 
 const DEEPSEEK = { baseUrl: "https://api.deepseek.com", modelId: "deepseek-flash", hasApiKey: true };
-async function form(over: Record<string, unknown> = {}) {
+async function form(over: Record<string, unknown> = {}, shell: Record<string, unknown> = {}) {
   const sent: Array<[string, Record<string, unknown>]> = [];
   const api = { aiProvider: {
     get: async () => DEEPSEEK,
@@ -26,7 +26,7 @@ async function form(over: Record<string, unknown> = {}) {
       return { status: "ok", message: "连接成功，模型可以使用。" };
     },
     ...over,
-  } };
+  }, shell };
   const { root } = mountSfc(await loadComponent("AiProviderSettings"), { api });
   await settle();
   const input = (name: string) => root.byTag("input").find((node) => node.props.name === name)!;
@@ -52,6 +52,34 @@ test("choosing a service fills in its address and leaves model and key to the us
   await press("测试连接");
   assert.deepEqual(sent[1], ["test", { baseUrl: DEEPSEEK.baseUrl, modelId: DEEPSEEK.modelId }],
     "back at the saved service the saved model returns and its key is used");
+});
+
+// Someone without a key was told to have one ready, and nowhere what it is or where it comes from.
+test("the form says what an API key is and opens the provider's page for it", async () => {
+  const opened: string[] = [];
+  const { root, choose, press } = await form({}, { openExternal: async (url: string) => { opened.push(url); } });
+  assert.match(root.text, /API Key 是模型服务商发给你的一串密码/u);
+  await press("去服务商网站创建");
+  await choose("moonshot");
+  await press("去服务商网站创建");
+  assert.deepEqual(opened, ["https://platform.deepseek.com/api_keys", "https://platform.moonshot.cn/console/api-keys"]);
+  await choose("ollama");
+  assert.doesNotMatch(root.text, /API Key 是模型服务商|去服务商网站创建/u, "a model on this computer needs no key");
+});
+
+// "Other" was greyed out, as if an address of one's own were not possible.
+test("another service can be chosen from the list and leaves the address to the user", async () => {
+  const { sent, choose, type, press } = await form();
+  await choose("custom");
+  assert.equal(stub("DialogSelect").modelValue, "custom");
+  await type("llm-base-url", "https://relay.example/v1");
+  await type("llm-model", "some-model");
+  await press("测试连接");
+  assert.deepEqual(sent, [["test", { baseUrl: "https://relay.example/v1", modelId: "some-model" }]]);
+  await choose("deepseek");
+  await choose("custom");
+  await press("测试连接");
+  assert.equal(sent[1]![1].baseUrl, "", "the address of the previous service does not stay");
 });
 
 test("a test result disappears as soon as the form changes", async () => {

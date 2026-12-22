@@ -79,6 +79,7 @@ async function copyContent(): Promise<void> {
     </div>
     <template v-else>
       <MarkdownContent :content="answer" />
+      <p v-if="message.cutOff" class="run-note" role="note">{{ $t('这条回答达到了模型一次能写的长度上限，没有写完。发送“继续”可以接着写。') }}</p>
       <div v-if="message.completedAt" class="message-meta">
         <button
           type="button"

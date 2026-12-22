@@ -15,6 +15,7 @@ import { focusComposer } from "./focus-composer";
 import { useResumeConversationContext } from
   "./use-resume-conversation-context";
 import { useResumeInstructionActions } from "./use-resume-instruction-actions";
+import { useSidePanelFocus } from "./use-side-panel-focus";
 import { useWindowCloseSave } from "./use-window-close-save";
 import { useWorkspaceFlows } from "./use-workspace-flows";
 export type AppView = "chat" | "agent_tasks" | "experiences" | "library" | "tracker" | "material";
@@ -36,6 +37,7 @@ export function useAppShell() {
   const dark = ref(localStorage.getItem("coolto-theme") === "dark");
   const narrowScreen = window.matchMedia("(max-width: 820px)");
   useWindowCloseSave(resumeWorkspace);
+  useSidePanelFocus(artifactOpen, () => narrowScreen.matches);
   onMounted(() => {
     applyTheme();
     fillProgress.mount();
@@ -48,6 +50,7 @@ export function useAppShell() {
   });
   const scroller = useChatScroll(() => session.current.value, [
     session.streamingText, session.toolRuns, session.jdArtifacts, session.matchReports, fillProgress.records,
+    session.running, () => session.current.value?.lastRun?.updatedAt,
   ], [session.runError, session.pendingApproval, fillProgress.lastOutcome, fillProgress.captcha]);
   const resumePreview = useResumeLibraryPreview({
     activeView,
@@ -87,6 +90,8 @@ export function useAppShell() {
     resumeReference?: ResumeChatReference,
     jdReference?: JdChatReference,
   ): Promise<void> {
+    // A request from a panel is answered in the chat, which the panel covers there.
+    if (narrowScreen.matches) artifactOpen.value = false;
     const attachment = conversationAttachment.attachment.value;
     await session.send(
       text, resumeReference, jdReference,
@@ -136,7 +141,9 @@ export function useAppShell() {
       resumePreview.resetResumePreview();
       return;
     }
-    if (activeArtifactType.value !== "resume") return;
+    if (activeArtifactType.value === "jd" && session.activeJd.value) return;
+    if (activeArtifactType.value === "match" && session.activeMatchReport.value) return;
+    activeArtifactType.value = "resume";
     if (await resumeConversations.restoreCurrentResumeContext()) return;
     const first = resumeWorkspace.drafts.value[0];
     if (!resumeWorkspace.activeDraft.value && first) {
