@@ -68,7 +68,7 @@ jobs:
       # Native module, encrypted main bundle, installers, release checks. On Windows this also
       # installs the app into a folder of the build, starts it and removes it again.
       - name: Build and verify the installers
-        run: ${{ matrix.package }}
+        run: node scripts/run-and-explain.mjs ${{ matrix.package }}
 
       - name: Verify the macOS architectures and signature
         if: runner.os == 'macOS'
@@ -96,7 +96,7 @@ jobs:
 
       - name: Use the packaged app
         timeout-minutes: 10
-        run: node scripts/verify-packaged-features.mjs ${{ matrix.app }} --shots dist-electron/packaged-check
+        run: node scripts/run-and-explain.mjs node scripts/verify-packaged-features.mjs ${{ matrix.app }} --shots dist-electron/packaged-check
 
       - name: Upload screenshots
         if: always()

@@ -44,4 +44,4 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Run project checks
-        run: npm run check
+        run: node scripts/run-and-explain.mjs npm run check

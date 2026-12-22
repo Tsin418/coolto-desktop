@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -41,10 +41,7 @@ const buildEnv = {
 };
 const triples = target.triples ?? [target.triple];
 for (const triple of triples) {
-  run(
-    join(cargoBin, process.platform === "win32" ? "rustup.exe" : "rustup"),
-    ["target", "add", triple],
-  );
+  run(rustTool("rustup"), ["target", "add", triple]);
   const buildArguments = [
     cli,
     "build",
@@ -82,7 +79,7 @@ if (targetName === "mac-universal") {
   }
 }
 const testTriple = target.triples?.[0] ?? target.triple;
-run(join(cargoBin, process.platform === "win32" ? "cargo.exe" : "cargo"), [
+run(rustTool("cargo"), [
   "test",
   "--release",
   "--target",
@@ -91,12 +88,23 @@ run(join(cargoBin, process.platform === "win32" ? "cargo.exe" : "cargo"), [
   "native/coolto-core/Cargo.toml",
 ]);
 
+// Rustup's own installer uses ~/.cargo/bin. Homebrew, and with it the macOS machines of GitHub
+// Actions, keeps the tools elsewhere, where only PATH finds them.
+function rustTool(name) {
+  const file = process.platform === "win32" ? `${name}.exe` : name;
+  const own = join(cargoBin, file);
+  return existsSync(own) ? own : file;
+}
+
 function run(command, args) {
   const result = spawnSync(command, args, {
     cwd: root,
     env: buildEnv,
     stdio: "inherit",
   });
+  if (result.error?.code === "ENOENT") {
+    throw new Error(`${command} was not found. Install Rust from https://rustup.rs, then try again.`);
+  }
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
