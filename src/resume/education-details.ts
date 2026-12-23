@@ -89,7 +89,7 @@ function gpaScope(qualifier: string | undefined): GpaScope {
 
 /** Optional ranking words that may lead "前 N%" ("专业成绩排名前 10%"). */
 const RANKING_LEAD =
-  /(?:(专业|年级|综合|班级)[ \t]*)?(?:成绩[ \t]*)?(?:排名[ \t]*)?(?:位列[ \t]*)?$/u;
+  /(?:(专业|年级|综合|班级)[ \t]*)?(?:成绩[ \t]*)?(?:排名[ \t]*(?:[:：][ \t]*)?)?(?:位列[ \t]*)?$/u;
 
 function extractRanking(text: string): string {
   for (const match of text.matchAll(/前[ \t]*(\d+(?:\.\d+)?)[ \t]*%/gu)) {
@@ -105,7 +105,7 @@ function extractRanking(text: string): string {
   const rank = text.match(/\brank(?:ed)?[ \t]+(\d+)[ \t]*\/[ \t]*(\d+)(?:[ \t]+in[ \t]+(?:my[ \t]+|the[ \t]+)?(major|year|class)\b)?/iu);
   if (rank) return `Rank ${rank[1]}/${rank[2]}${rank[3] ? ` in ${rank[3].toLowerCase()}` : ""}`;
   const fraction = text.match(
-    /(?:(专业|年级|综合|班级)[ \t]*)?(?:成绩[ \t]*)?排名[ \t]*(?:第[ \t]*)?(\d+)[ \t]*\/[ \t]*(\d+)/u,
+    /(?:(专业|年级|综合|班级)[ \t]*)?(?:成绩[ \t]*)?排名[ \t]*(?:[:：][ \t]*)?(?:第[ \t]*)?(\d+)[ \t]*\/[ \t]*(\d+)/u,
   );
   if (fraction?.[2] && fraction[3]) {
     return `${fraction[1] ?? ""}排名 ${fraction[2]}/${fraction[3]}`;

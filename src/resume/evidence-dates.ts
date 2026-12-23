@@ -69,8 +69,11 @@ export function evidenceSupports(source: string): (claim: NumericClaim) => boole
   const text = normalizeNumberText(source);
   const numbers = new Set(extractEvidenceNumbers(source));
   const dates = new Set(readDates(source).mentions.flatMap((mention) => mention.dates));
+  // A date also states its year and month. The year alone never vouches for the year of another month.
+  const years = new Set([...dates].map((date) => date.slice(0, 4)));
+  for (const date of [...dates]) dates.add(date.slice(0, 7));
   return (claim) => {
-    if (claim.date && dates.has(claim.date)) return true;
+    if (claim.date ? dates.has(claim.date) : years.has(claim.number)) return true;
     if (claim.dotted) return hasWhole(text, claim.number);
     if (claim.named && namesMonth(text, Number(claim.number))) return true;
     return numbers.has(claim.number);

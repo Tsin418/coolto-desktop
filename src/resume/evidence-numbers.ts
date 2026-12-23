@@ -3,6 +3,7 @@ import {
   canonicalArabicNumber,
   normalizeNumberText,
 } from "./evidence-number-arabic.js";
+import { separateGluedNumbers } from "./evidence-number-spelling.js";
 
 /**
  * Extracts every number-like token from a value and canonicalizes it so that
@@ -12,7 +13,9 @@ import {
  * Percentages keep their numeric value ("80%" -> "80").
  */
 export function extractEvidenceNumbers(value: string): string[] {
-  const { scaled, text } = takeScaledEnglishNumbers(normalizeNumberText(value));
+  const { scaled, text } = takeScaledEnglishNumbers(
+    separateGluedNumbers(normalizeNumberText(value)),
+  );
   // Compound English numbers ("twenty-one") are matched first and blanked
   // out so the single-word pass cannot double-extract "twenty" + "one".
   const compoundEnglish = [...text.matchAll(ENGLISH_COMPOUND_REGEX)].map(
@@ -155,7 +158,7 @@ const ENGLISH_COMPOUND_REGEX =
   /\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(?:one|two|three|four|five|six|seven|eight|nine)\b/gi;
 
 const ENGLISH_SCALED_REGEX = new RegExp(
-  String.raw`(?<![\p{Script=Latin}\d.,-])(?:\p{Sc}\s*)?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?` +
+  String.raw`(?<![\p{Script=Latin}\d.,]|(?<!\d)-)(?:\p{Sc}\s*)?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?` +
     String.raw`|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(?:one|two|three|four|five|six|seven|eight|nine))?` +
     String.raw`|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen)` +
     String.raw`(?:[\s-]+(?:hundred|thousand|million|billion))+(?![\p{Script=Latin}])`,

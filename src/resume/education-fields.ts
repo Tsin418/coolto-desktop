@@ -45,9 +45,10 @@ const ENGLISH_DEGREE = new RegExp(
 );
 const CHINESE_DEGREE = "(?:博士|硕士)研究生|研究生|博士|硕士|双?学士|(?:大学)?(?:本科|专科)|大专|中专|高职|高中";
 
+/** The lookbehind keeps a subject whole: "心理学硕士" is no "理学硕士", "天文学博士" no "文学博士". */
 function splitDegreeAndMajor(value: string): { degree: string; major: string } {
   const qualifiedChinese = value.match(
-    /^(.*?)(理学|工学|文学|法学|经济学|管理学|教育学|医学|农学|艺术学|哲学)(博士|硕士|学士)([（(].+[）)])?$/u,
+    /^(.*?)(?<![心物地药病生伦护天人言化刑书兽])(理学|工学|文学|法学|经济学|管理学|教育学|医学|农学|艺术学|哲学)(博士|硕士|学士)([（(].+[）)])?$/u,
   );
   if (qualifiedChinese) {
     return {

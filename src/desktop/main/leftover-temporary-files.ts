@@ -4,12 +4,15 @@ import { join } from "node:path";
 /** The folders whose stores save by writing a temporary file and renaming it over the old one. */
 const STORES = [
   "agent-evidence", "agent-harness", "ai-provider", "calendar-links", "conversations",
-  "delivery-resume-files", "local-desktop", "mail-connections", "materials", "onboarding",
-  "resume-drafts", "sync",
+  "delivery-resume-files", "local-desktop", "local-desktop-copy", "mail-connections", "materials",
+  "onboarding", "resume-drafts", "sync",
 ];
-/** Exactly what those stores call it: "<file>.<uuid>.tmp", in the material library "<file>.<16 hex>.tmp". */
+/**
+ * Exactly what those stores call it: "<file>.<uuid>.tmp", in the material library "<file>.<16 hex>.tmp".
+ * A resume draft is "<id>.coolto-resume", the key of the material library "repository.key".
+ */
 const OWN_NAME =
-  /\.(?:coolto|enc|json)\.(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16})\.tmp$/u;
+  /\.(?:coolto(?:-resume)?|enc|json|key)\.(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16})\.tmp$/u;
 
 /**
  * A save that was cut off by a kill or a power cut leaves its temporary file, with the whole
