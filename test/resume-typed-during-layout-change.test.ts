@@ -14,9 +14,9 @@ const detail = () => ({
 (globalThis as any).window = { coolto: { resumeDrafts: {
   list: async () => [],
   get: async () => detail(),
-  // The host handles one change of a draft at a time: an edit sent during the fit waits for it.
+  // As the real host: one change of a draft at a time, a second one is refused, not queued.
   edit: async (input: { text: string }) => {
-    await fitInFlight;
+    if (fitInFlight) throw new Error("当前简历正在执行其他操作，请稍候再试");
     if (refuse) throw new Error("简历内容不能为空");
     host = { ...host, text: input.text, revision: host.revision + 1 };
     return detail();
@@ -71,6 +71,23 @@ test("a line whose autosave was sent during the fit is on the fitted page", asyn
   const { workspace } = await typeWhileFitting(1000);
   assert.equal(workspace.activeDraft.value.text, "typed during fit");
   assert.equal(workspace.activeDraft.value.structure.fitted, true);
+});
+
+test("a line committed with Enter during the fit is saved and shown, without a complaint", async () => {
+  const workspace = useResumeWorkspace();
+  await workspace.openDraft("a");
+  const fitting = workspace.lineSpacing.fit();
+  await pause(20);
+  workspace.autosave(typed);
+  const committed = workspace.edit(typed);
+  await pause(50);
+  finishFit();
+  await Promise.all([fitting, committed]);
+  assert.equal(host.text, "typed during fit");
+  assert.equal(workspace.activeDraft.value.text, "typed during fit");
+  assert.equal(workspace.activeDraft.value.structure.fitted, true);
+  assert.equal(workspace.error.value, undefined);
+  assert.equal(workspace.localSaveState.value, "saved");
 });
 
 test("a typed line the host refuses stays on screen and is reported", async () => {

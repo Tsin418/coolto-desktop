@@ -24,6 +24,7 @@ export function useResumeLineSpacing(input: {
   localSaveState: Ref<LocalSaveState>;
   flushTextEdits: () => Promise<boolean>;
   textEditCount: () => number;
+  holdTextEdits: (until: Promise<unknown>) => void;
   reloadDrafts: () => Promise<void>;
 }) {
   const percent = ref(100);
@@ -132,6 +133,7 @@ export function useResumeLineSpacing(input: {
       const draft = input.activeDraft.value;
       const saved = draft && save(draft);
       if (!saved) return;
+      input.holdTextEdits(saved);
       saving.value = true;
       input.localSaveState.value = "saving";
       input.error.value = undefined;

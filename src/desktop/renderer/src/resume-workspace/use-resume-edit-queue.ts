@@ -23,6 +23,7 @@ export function useResumeEditQueue(input: {
   const editFailures = new Map<string, string>();
   const queuedByArtifact = new Map<string, number>();
   let received = 0;
+  let hostBusy: Promise<void> = Promise.resolve();
 
   async function edit(value: ResumeDraftEditInput): Promise<void> {
     const key = editKey(value);
@@ -72,6 +73,8 @@ export function useResumeEditQueue(input: {
     const artifactId = value.artifactId;
     queuedByArtifact.set(artifactId, (queuedByArtifact.get(artifactId) ?? 0) + 1);
     editQueue = editQueue.then(async () => {
+      // The host refuses a second change of a draft while one is being worked out.
+      await hostBusy;
       input.localSaveState.value = "saving";
       input.error.value = undefined;
       try {
@@ -100,6 +103,11 @@ export function useResumeEditQueue(input: {
 
   function hasPending(): boolean {
     return pendingEdits.size > 0;
+  }
+
+  /** Text edits are sent only after this change of the draft has been answered. */
+  function waitFor(operation: Promise<unknown>): void {
+    hostBusy = operation.then(() => undefined, () => undefined);
   }
 
   /** How many text edits have come in so far: a change in it means something was typed meanwhile. */
@@ -143,7 +151,7 @@ export function useResumeEditQueue(input: {
     autosaveTimers.delete(key);
   }
 
-  return { autosave, count, edit, flush, forgetFailures, hasPending, reset };
+  return { autosave, count, edit, flush, forgetFailures, hasPending, reset, waitFor };
 }
 
 function editKey(input: ResumeDraftEditInput): string {

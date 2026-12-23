@@ -28,6 +28,7 @@ export function useResumeWorkspace() {
     localSaveState,
     flushTextEdits: flushPendingEdits,
     textEditCount: edits.count,
+    holdTextEdits: edits.waitFor,
     reloadDrafts: loadDrafts,
   });
   const { clear: clearDelivery, ...delivery } = useResumeDelivery({
