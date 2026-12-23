@@ -95,16 +95,24 @@ function companyName(value: string): { city: string; core: string } {
 function comparableUrl(value: string | null): string {
   try {
     const url = withoutTracking(new URL(value ?? ""));
-    for (const key of [...url.searchParams.keys()]) {
-      if (/^(?:from|ref|referrer|source|src|channel|share.*)$/iu.test(key)) url.searchParams.delete(key);
-    }
-    url.searchParams.sort();
-    // A page that is one program names its job after the "#": "…/40123#/job/5d1c".
-    const route = /^#!?\/./u.test(url.hash) ? url.hash.replace(/\?.*$/u, "") : "";
-    return `${url.host.replace(/^www\./u, "")}${url.pathname.replace(/\/+$/u, "")}?${url.searchParams.toString()}${route}`;
+    // A page that is one program names its job after the "#": "…/40123#/job/5d1c", "#/detail?id=7".
+    const [, route = "", query = ""] = /^(#!?\/[^?]+)(?:\?(.*))?$/u.exec(url.hash) ?? [];
+    return `${url.host.replace(/^www\./u, "")}${url.pathname.replace(/\/+$/u, "")}?${jobParameters(url.search)}${route}?${jobParameters(query)}`;
   } catch {
     return "";
   }
+}
+
+/** What is left of a query without the words about where the visitor came from. */
+function jobParameters(query: string): string {
+  const url = new URL("https://page.invalid/");
+  url.search = query;
+  const kept = new URLSearchParams(withoutTracking(url).search);
+  for (const key of [...kept.keys()]) {
+    if (/^(?:from|ref|referrer|source|src|channel|share.*)$/iu.test(key)) kept.delete(key);
+  }
+  kept.sort();
+  return kept.toString();
 }
 
 function squeeze(value: string): string {

@@ -31,8 +31,9 @@ function parsed(block: string): unknown {
   return undefined;
 }
 
+/** The closing quote is optional, so that a string that never ends is passed over once, not once per quote. */
 function repaired(text: string): string {
-  return text.replace(/"(?:[^"\\]|\\[\s\S])*"/gu, (string) => string.replace(/\r\n?|\n/gu, "\\n").replace(/[\u0000-\u001f]/gu, " "))
+  return text.replace(/"(?:[^"\\]|\\[\s\S])*"?/gu, (string) => string.replace(/\r\n?|\n/gu, "\\n").replace(/[\u0000-\u001f]/gu, " "))
     .replace(/,\s*(?=[}\]])/gu, "");
 }
 

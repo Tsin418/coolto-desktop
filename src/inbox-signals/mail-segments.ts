@@ -54,6 +54,17 @@ export function hasMailHeader(text: string): boolean {
   return lines.some((_, index) => headerBlock(lines, index) !== null);
 }
 
+/**
+ * Whether a place in one segment is on the lines that say when and by whom it was sent. Those are not
+ * a time the mail names; its subject line is.
+ */
+export function inMailStamp(text: string, bodyStart: number, index: number): boolean {
+  const header = text.slice(0, bodyStart);
+  if (index >= (/\n[\s>]*\n/u.exec(header)?.index ?? header.length)) return false;
+  const from = header.lastIndexOf("\n", index) + 1;
+  return fieldOf(linesOf(header.slice(from, from + 200))[0]!.text) !== "subject";
+}
+
 function linesOf(text: string): Line[] {
   let start = 0;
   return text.split("\n").map((line) => {

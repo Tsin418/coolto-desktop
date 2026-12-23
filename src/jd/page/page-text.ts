@@ -1,23 +1,39 @@
 /** The part of a page that is the posting: from its name to where other jobs or the form begin. */
 import type { HtmlPage } from "../../net/html-page.js";
 import { hasBullet } from "../posting-lines.js";
-import { isPageButton } from "../posting-vocabulary.js";
+import { headingKind, isPageButton } from "../posting-vocabulary.js";
 import { isOtherJobsHeading } from "../several-postings.js";
 import { squeeze } from "./page-names.js";
 
-const FORM_FIELD = /first name|last name|full name|resume\s*\/\s*cv|email|phone|姓名|手机号?|上传简历/iu;
+/** A line that is nothing but the label of a field of a form. A sentence that names a phone is not one. */
+const OWN_FIELD = "(?:your |legal )?(?:first|last|full|preferred) name|resume(?:\\s*\\/\\s*cv)?|(?:您的)?姓名|上传(?:您的)?简历";
+/** A list of share links has these too, so in a list they are not believed. */
+const SHARED_FIELD = "name|(?:your )?e-?mail(?: address)?|(?:mobile )?phone(?: number)?|(?:您的)?(?:手机|联系电话|邮箱)(?:号码?)?";
+const AFTER = "(?:\\s*[（(][^()（）]{0,20}[)）])?[\\s*＊✱:：]*";
+const FIELD = new RegExp(`^(?:## )?(?:- )?(?:${OWN_FIELD})${AFTER}$|^(?:## )?(?:${SHARED_FIELD})${AFTER}$`, "iu");
 const LINES_ABOVE = 3;
 const LINES_OF_FORM = 5;
+/** A page names its job in one of its first headings; comparing every line with thousands takes seconds. */
+const MAX_NAMES = 20;
 
 export function postingText(page: HtmlPage): string {
   const lines = page.text.split("\n");
-  const names = page.headings.filter((heading) => heading.length <= 120).map(squeeze);
-  const at = lines.findIndex((line) => names.some((name) => name && squeeze(line).startsWith(name)));
+  const short = page.headings.filter((heading) => heading.length <= 120).map(squeeze).filter(Boolean);
+  const names = [...new Set(short)].slice(0, MAX_NAMES);
+  const at = lines.findIndex((line) => {
+    const said = squeeze(line);
+    return names.some((name) => said.startsWith(name));
+  });
   // A heading far down is that of a section, and what stands above it belongs to the posting.
-  const start = at > 0 && !lines.slice(0, at).some((line) => line.length > 80) ? at : 0;
+  const start = at > 0 && !lines.slice(0, at).some((line) => line.length > 80 || headingKind(line) === "required") ? at : 0;
   const above = lines.slice(Math.max(0, start - LINES_ABOVE), start).filter((line) => !hasBullet(line) && !isPageButton(line));
   const body = lines.slice(start);
   const end = body.findIndex((line, index) => index > 0 && (isOtherJobsHeading(line)
-    || (isPageButton(line) && FORM_FIELD.test(body.slice(index + 1, index + LINES_OF_FORM).join("\n")))));
+    || (isPageButton(line) && body.slice(index + 1, index + LINES_OF_FORM).some(isFormField))));
   return [...above, ...(end < 0 ? body : body.slice(0, end))].join("\n").trim();
+}
+
+/** Fields set side by side stand in one line. */
+function isFormField(line: string): boolean {
+  return line.split(/\t| {2,}/u).every((part) => FIELD.test(part.trim()));
 }

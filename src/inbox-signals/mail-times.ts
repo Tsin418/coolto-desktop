@@ -1,5 +1,6 @@
 import { readClockWords, type MailClockWords } from "./mail-clock-words.js";
-import { readDateWords, type MailDateWords } from "./mail-date-words.js";
+import { addDays, readDateWords, type MailDateWords } from "./mail-date-words.js";
+import { inMailStamp } from "./mail-segments.js";
 import { readZoneWords, type MailZoneWords } from "./mail-zone-words.js";
 
 /** One time a mail names: its words, the days and clocks they can mean, and the zone next to them. */
@@ -53,8 +54,10 @@ const ENDS_BEFORE = /(?:结束(?:时间)?|\bends?(?: time)?|\bto)\s*:\s*$/iu;
  * One zone named anywhere in the body ("all times are UK time") counts for every time in it.
  */
 export function readMailTimes(text: string, sent: string, bodyStart = 0): MailTime[] {
-  const dates = readDateWords(text, sent);
-  const clocks = readClockWords(text);
+  const named = <T extends { index: number }>(items: T[]): T[] =>
+    items.filter((item) => !inMailStamp(text, bodyStart, item.index));
+  const dates = named(readDateWords(text, sent));
+  const clocks = named(readClockWords(text));
   const zones = readZoneWords(text);
   const inBody = zones.filter((item) => item.index >= bodyStart);
   const only = new Set(inBody.map((item) => JSON.stringify(item.meaning))).size === 1 ? inBody[0]! : null;
@@ -84,10 +87,10 @@ export function readMailTimes(text: string, sent: string, bodyStart = 0): MailTi
   return times.sort((left, right) => left.index - right.index);
 }
 
-/** `YYYY-MM-DDTHH:mm` of every day and clock the words can mean. */
+/** `YYYY-MM-DDTHH:mm` of every day and clock the words can mean; 24:00 is the end of its day. */
 export function wallTimes(time: MailTime): string[] {
   return time.days.flatMap((day) => (time.minutes ?? []).map((value) =>
-    `${day}T${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`));
+    `${addDays(day, Math.floor(value / 1440))}T${String(Math.floor(value / 60) % 24).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`));
 }
 
 function dateFor(

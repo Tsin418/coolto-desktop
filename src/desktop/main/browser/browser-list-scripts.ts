@@ -1,7 +1,7 @@
 import { FIELD_WRITE_SCRIPTS, TYPE_SCRIPT } from "./browser-fill-script.js";
 
 /** One entry of an open list; `column` counts the lists of a cascading select. */
-export interface PageListEntry { id: string; text: string; column: number; disabled: boolean }
+export interface PageListEntry { id: string; text: string; column: number; disabled: boolean; chosen?: boolean }
 export interface PageListView {
   ok: boolean;
   reason?: string;
@@ -62,7 +62,10 @@ export const LAYER_SCRIPT = `
     press(trigger || state.field);
     const layer = await until(() => layerOf(state));
     // The list was open already, so the press closed it.
-    if (layer || !open.some((el) => !el.isConnected || !isSeen(el))) return layer;
+    const closed = open.filter((el) => !el.isConnected || !isSeen(el));
+    if (layer || !closed.length) return layer;
+    // What the press closed counts as new when it comes back.
+    closed.forEach((el) => state.baseline.delete(el));
     press(trigger || state.field);
     return until(() => layerOf(state));
   };
@@ -94,6 +97,16 @@ const LIST_SCRIPT = `
     el.scrollHeight > el.clientHeight + 8 && el.clientHeight > 40 && /auto|scroll/.test(styleOf(el).overflowY));
   const searchBox = (state, layer) => isEditable(state.field) ? state.field
     : layer && deepAll(layer, 'input').find((el) => isEditable(el) && isSeen(el)) || null;
+  /** The texts the field shows, one by one: chips and a written list of choices. */
+  const partsOf = (field) => {
+    let box = field;
+    for (let depth = 0; depth < 3 && up(box) && !otherFields(up(box), field, isOther); depth += 1) box = up(box);
+    return [...[box, ...deepAll(box, '*')].filter((el) => !el.children.length && isSeen(el)).map(textOf),
+      ...shownValue(field).split(/[,，、;；|]/)].map(labelText);
+  };
+  /** Clicking an entry that is marked and already shown would take it out again. */
+  const isChosen = (state, el) => state.parts.includes(textOf(el)) && (el.getAttribute('aria-selected') === 'true' ||
+    el.getAttribute('aria-checked') === 'true' || /(?:^|[-_\\s])(?:selected|checked)(?:$|\\s)/.test(String(el.className || '')));
   const viewList = (state) => {
     const layer = layerOf(state);
     const entries = layer ? entriesOf(layer) : [];
@@ -111,6 +124,7 @@ const LIST_SCRIPT = `
           el.setAttribute('data-fill-id', 'opt-' + Date.now().toString(36) + '-' + window.__coolto_agent_count);
         }
         return { id: el.getAttribute('data-fill-id'), text: textOf(el).slice(0, 200), column: columns.indexOf(left),
+          chosen: isChosen(state, el),
           disabled: el.getAttribute('aria-disabled') === 'true' || /(?:^|[-_\\s])disabled(?:$|\\s)/.test(String(el.className || '')) };
       }),
     };
@@ -146,8 +160,9 @@ export const buildOpenListScript = (fillId: string, triggerId: string): string =
   const field = findEl(${JSON.stringify(fillId)});
   if (!field) return fail('element_not_found');
   if (field.disabled || field.getAttribute('aria-disabled') === 'true') return fail('element_disabled');
-  const state = { field, baseline: new Set(layersNow(field)), before: shownValue(field),
+  const state = { field, baseline: new Set(layersNow(field)), before: shownValue(field), text: field.value,
     label: (fieldLabel(field) || field.getAttribute('placeholder') || textAround(field)).slice(0, 200) };
+  state.parts = partsOf(field);
   window[STATE] = state;
   await openLayer(state, findEl(${JSON.stringify(triggerId)}));
   // A list that is still being loaded shows up empty first.
@@ -159,6 +174,7 @@ export const buildSearchListScript = (query: string): string => listScript(`${RE
   const box = searchBox(state, layerOf(state));
   if (!box) return viewList(state);
   const before = signature(state);
+  if (box === state.field) state.typed = true;
   await typeText(box, ${JSON.stringify(query)});
   let last = null; let steady = 0;
   for (let at = 0; at < 25; at += 1) {
@@ -190,6 +206,7 @@ export const buildPressEntryScript = (entryId: string, text: string): string => 
     [entry, ...entry.querySelectorAll('*')].map((el) => (el.getAttribute('aria-selected') || '') + (el.getAttribute('aria-checked') || '') +
       /selected|checked/.test(String(el.className || '')) + !!el.checked).join()].join('|');
   const before = mark();
+  state.pressed = true;
   press(innermost(entry));
   await until(() => mark() !== before, 10, 60);
   await pause(60);
@@ -201,6 +218,8 @@ export const buildCloseListScript = (): string => listScript(`
   if (!state || !state.field.isConnected) return fail('element_not_found');
   const shut = async () => {
     const box = searchBox(state, layerOf(state));
+    // Searching replaced what the field held; where nothing was clicked it gets its text back.
+    if (state.typed && !state.pressed && state.field.value !== state.text) await typeText(state.field, state.text);
     if (box) finishField(box);
     leaveField(state.field);
     await pause(80);

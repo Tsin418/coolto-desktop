@@ -7,7 +7,7 @@ const MAX_OPEN = 40;
 
 /** Required questions without an answer. A group of choices counts as one question. */
 export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
-  const open = new Map<string, OpenField>();
+  const open = new Map<string, OpenField & { choice: boolean }>();
   const answered = new Set<string>();
   for (const field of fields) {
     const isChoice = field.checked !== undefined;
@@ -16,12 +16,14 @@ export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
     const name = clean(field.section && !question.includes(field.section)
       ? `${field.section} / ${question}` : question);
     const has = isChoice ? field.checked : !!field.currentValue?.trim();
-    if (has) answered.add(name);
+    // One checked choice answers its group. A filled field says nothing about another of the same name.
+    if (has) { if (isChoice) answered.add(name); }
     else if (field.required) {
-      open.set(name, { label: name, personal: isPersonalSummary(field) });
+      open.set(name, { label: name, personal: isPersonalSummary(field), choice: isChoice });
     }
   }
-  return [...open.values()].filter((field) => !answered.has(field.label)).slice(0, MAX_OPEN);
+  return [...open.values()].filter((field) => !field.choice || !answered.has(field.label))
+    .map(({ label, personal }) => ({ label, personal })).slice(0, MAX_OPEN);
 }
 
 function clean(label: string): string {

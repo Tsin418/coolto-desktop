@@ -7,7 +7,8 @@ import type { JobSourceListing } from "../../agent-task/browser-lead-types.js";
 export function boardListings(body: string, url: URL): JobSourceListing[] {
   const value = parsed(body);
   const jobs = Array.isArray(value) ? value : (value as { jobs?: unknown } | null)?.jobs;
-  const board = decodeURIComponent(url.pathname.split("/").at(url.hostname.endsWith("lever.co") ? 3 : 4) ?? "");
+  // "/v1/boards/{board}/jobs" of Greenhouse and "/v0/postings/{board}" of Lever.
+  const board = decodeURIComponent(url.pathname.split("/").at(3) ?? "");
   return (Array.isArray(jobs) ? jobs : [value]).flatMap((job: unknown) => {
     if (!job || typeof job !== "object") return [];
     try {

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { uuidV7 } from "../../../agent-task/uuid-v7.js";
 import { assertNewInterview, mailStatusPath } from "../../../inbox-signals/mail-tracker-rules.js";
-import { namesCompany, rolesNamed } from "../../../inbox-signals/mail-company.js";
+import { comparable, namesCompany, rolesNamed } from "../../../inbox-signals/mail-company.js";
 import { deadlineFromMail } from "../../../inbox-signals/mail-update-deadline.js";
 import { requireQuote } from "../../../inbox-signals/mail-update-evidence.js";
 import { interviewFromMail } from "../../../inbox-signals/mail-update-interview.js";
@@ -141,7 +141,7 @@ export class MailTrackerUpdateService {
     const found = deadlineFromMail(value.deadline, { texts, deviceZone: this.input.deviceZone, now: this.#now(), disputed: this.#dispute });
     const saved = await this.input.reminderProposals.list(application.id);
     const known = found.deadline && saved.some((item) => item.status === "scheduled" &&
-      Date.parse(item.remindAt) === Date.parse(found.deadline!.remindAt));
+      Date.parse(item.remindAt) === Date.parse(found.deadline!.remindAt) && sameTask(item.title, found.deadline!.title));
     return known ? { deadline: null, notes: [] } : found;
   }
 
@@ -189,6 +189,12 @@ export class MailTrackerUpdateService {
 /** The company and its role, then the company, then a role that other companies have too. */
 function rank(value: { namedInMail: boolean; roleInMail: boolean }): number {
   return Number(value.namedInMail) * 2 + Number(value.roleInMail);
+}
+
+/** Two things can be due on one day; the same one is worded alike, before the date in its reminder. */
+function sameTask(savedTitle: string, title: string): boolean {
+  const [saved, found] = [savedTitle.split(" · ")[0]!, title].map(comparable);
+  return saved!.includes(found!) || found!.includes(saved!);
 }
 
 function reminderInput(value: MailDeadline, deviceZone: string): ReminderInput {

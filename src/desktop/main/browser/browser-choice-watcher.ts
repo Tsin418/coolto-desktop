@@ -92,7 +92,9 @@ function readChoiceField(
   const picked = group && Array.from(group.querySelectorAll('button,[role="button"]')).find((item) => isAnswerButton(item) && isPicked(item));
   const answers = group ? { question: captionOf(group).slice(0, 200), groupId: group.getAttribute('data-fill-id'),
     before: picked ? labelText(picked.innerText) : '' } : null;
-  return { answers, value: labelText('value' in el ? el.value : el.innerText).slice(0, 200),
+  // A <button> has a value too, an empty one; what it answers is its text.
+  const typed = ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+  return { answers, value: labelText(typed ? el.value : el.innerText).slice(0, 200),
     label: label.slice(0, 200), isField: !inMenu && opens && !!label };
 })();`);
 }

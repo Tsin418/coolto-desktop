@@ -49,6 +49,13 @@ export function showsDate(text: string, date: PageDate): boolean {
   const parsed = parsePageDate(text) ?? named;
   if (parsed) return parsed.year === date.year && parsed.month === date.month &&
     (parsed.day === undefined || date.day === undefined || parsed.day === date.day);
+  // "15/02/27": a year of two digits stands last, behind day and month in either order.
+  const brief = /(?<!\d)(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{2})(?!\d)/u.exec(text);
+  if (brief && date.day !== undefined) {
+    const [first, second, year] = [Number(brief[1]), Number(brief[2]), Number(brief[3])];
+    return year === date.year % 100 && ((first === date.day && second === date.month) ||
+      (first === date.month && second === date.day));
+  }
   const numbers = (text.match(/\d+/gu) ?? []).map(Number);
   return numbers.includes(date.year) && numbers.includes(date.month) &&
     (date.day === undefined || numbers.includes(date.day));

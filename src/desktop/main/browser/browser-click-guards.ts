@@ -30,6 +30,10 @@ const SUBMIT_TEXT_PATTERN =
 const FINAL_BUTTON_PATTERN =
   /((?<!已|未)完成|报名|交卷|寄出|确认无误|\b(?:finish|finali[sz]e|complete|enrol+|register|sign up|i'?m interested|confirm (?:and|application|my|your|details))\b)/iu;
 
+/** The whole text of something that sends, also where the page calls it an answer. */
+const SEND_COMMAND_PATTERN =
+  /^\s*(?:(?:确认|确定|立即|马上|一键|我要|保存并)?(?:提交|投递|申请|应聘|发送|发布)(?:申请|简历|职位|岗位)?|(?:confirm (?:and )?)?(?:submit|send|apply|post|deliver)(?: (?:now|(?:(?:my|your|the) )?(?:application|resume|cv)))?)\s*[!！。.→>›»]*\s*$/iu;
+
 const SOFT_NEXT_PATTERN = /(下一步|继续|next|continue)/i;
 
 export interface ClickGuardResult {
@@ -69,7 +73,7 @@ export function evaluateClickTarget(
     .join(" | ")
     .trim();
 
-  if (haystack && SUBMIT_TEXT_PATTERN.test(haystack)) {
+  if (haystack && SUBMIT_TEXT_PATTERN.test(haystack) && !isHarmlessAnswer(hint)) {
     return {
       allow: false,
       reason: `目标按钮文案疑似提交/发送（匹配到「${firstMatch(haystack, SUBMIT_TEXT_PATTERN)}」），Agent 禁止点击；请让用户手动点击最终提交按钮`,
@@ -114,7 +118,7 @@ export function isSubmissionTarget(hint: ClickTargetHint): boolean {
     hint.ariaLabel, hint.text, hint.value, hint.name,
     hint.id, hint.testId, hint.title,
   ].join(" | ");
-  if (SUBMIT_TEXT_PATTERN.test(haystack) || finalButtonWord(hint)) return true;
+  if ((SUBMIT_TEXT_PATTERN.test(haystack) && !isHarmlessAnswer(hint)) || finalButtonWord(hint)) return true;
   return hint.inForm && SOFT_NEXT_PATTERN.test(haystack) &&
     (type === "submit" || (tag === "button" && !type));
 }
@@ -132,6 +136,20 @@ function isFormSubmitControl(hint: ClickTargetHint): boolean {
   const tag = hint.tagName.toLowerCase();
   if (tag === "input") return type === "submit" || type === "image";
   return tag === "button" && type !== "button" && type !== "reset";
+}
+
+/**
+ * An entry of a list, a radio button or a checkbox chooses and sends nothing, so words such as
+ * "Post Graduate" or "已提交离职" are only its content. One that reads as a command still counts.
+ */
+function isHarmlessAnswer(hint: ClickTargetHint): boolean {
+  const tag = hint.tagName.toLowerCase();
+  const native = tag === "input" && ["radio", "checkbox"].includes(declaredType(hint));
+  if (!native && (["button", "input", "a"].includes(tag) || !["option", "radio", "checkbox"].includes(hint.role ?? ""))) {
+    return false;
+  }
+  const shown = [hint.ariaLabel, hint.text, hint.title].map((v) => v?.trim()).filter(Boolean) as string[];
+  return shown.length > 0 && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
 }
 
 function finalButtonWord(hint: ClickTargetHint): string {

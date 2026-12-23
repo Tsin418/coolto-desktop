@@ -39,13 +39,16 @@ export function mailFileText(
   ].join("\n").trim();
 }
 
-/** Written late in another part of the world, "tomorrow" counts from the day it was there. */
+/**
+ * Written late in another part of the world, "tomorrow" counts from the day it was there. Many mail
+ * systems stamp everything +0000, so that offset says nothing about where the sender is.
+ */
 function dateText(header: string, time: number, deviceZone: string, localLabel: string): string {
   const here = wallTimeOf(new Date(time).toISOString(), deviceZone).replace("T", " ");
   const offset = /([+-])(\d{2})(\d{2})(?=\s|\(|$)/u.exec(header);
   const minutes = offset ? (Number(offset[2]) * 60 + Number(offset[3])) * (offset[1] === "-" ? -1 : 1) : 0;
   const there = new Date(time + minutes * 60_000).toISOString().slice(0, 16).replace("T", " ");
-  return `${here} (${deviceZone})${offset && there.slice(0, 10) !== here.slice(0, 10) ? localLabel + there : ""}`;
+  return `${here} (${deviceZone})${minutes !== 0 && there.slice(0, 10) !== here.slice(0, 10) ? localLabel + there : ""}`;
 }
 
 function oneLine(value: string): string {

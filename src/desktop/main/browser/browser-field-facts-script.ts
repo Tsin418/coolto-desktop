@@ -144,6 +144,22 @@ export const FIELD_FACTS_SCRIPT = `
     const typed = 'value' in el && String(el.value || '');
     return typed && el.validity && !el.validity.valid ? labelText(el.validationMessage).slice(0, 160) : '';
   };
+  /**
+   * Only a component keeps its answer beside an empty input. Beside an ordinary input the same
+   * place holds the caption, a help text or a character counter.
+   */
+  const isChooser = (el) => {
+    if (['readonly', 'aria-haspopup', 'aria-autocomplete', 'aria-expanded', 'aria-controls', 'aria-owns']
+      .some((name) => el.hasAttribute(name)) || el.getAttribute('role') === 'combobox' || styleOf(el).cursor === 'pointer') return true;
+    for (let box = up(el), depth = 0; box && depth < 3 && !otherFields(box, el, isOther); box = up(box), depth += 1) {
+      if (/select|picker|choice|chosen|cascader|combo|dropdown|autocomplete/i.test(String(box.className || ''))) return true;
+    }
+    return false;
+  };
+  /** What the page says about a field; never its answer. */
+  const isRemark = (item) => ['alert', 'status'].includes(item.getAttribute('role')) ||
+    /(?:^|[-_\\s])(?:error(?:[-_]?(?:message|msg|text))?|feedback|form-text|help(?:[-_]?(?:text|block))?|explain|counter|word-count)(?:$|\\s)/i
+      .test(String(item.className || ''));
   const isPrompt = (text) => /^(?:请选择.*|请输入.*|(?:please )?(?:select|choose)(?: one| an? option)?[.…]*|[-–—\\s]+)$/i.test(text);
   /** The answer a component shows: often text beside an input that itself stays empty. */
   const shownValue = (el) => {
@@ -162,11 +178,12 @@ export const FIELD_FACTS_SCRIPT = `
       const isHint = (item) => /placeholder/i.test(String(item.className || '')) &&
         (!/selected/i.test(String(item.className)) || isPrompt(labelText(item.innerText)));
       const drop = Array.from(box.querySelectorAll('*')).filter((item) =>
-        isHint(item) || item === label || isStarOnly(item) ||
+        isHint(item) || item === label || isStarOnly(item) || (isRemark(item) && !inside(el, item)) ||
         (isFloating(item) && floatingLayer(item) === item && !inside(el, item) && fitsMenu(item)));
       return labelText(drop.reduce((rest, item) => rest.replace(labelText(item.innerText), ''), labelText(box.innerText)));
     };
     if (el.tagName !== 'INPUT') return visibleText(el);
+    if (!isChooser(el)) return '';
     for (let box = up(el), depth = 0; box && depth < 4; box = up(box), depth += 1) {
       if (otherFields(box, el, isOther) || (label && inside(label, box) && !inside(el, label))) return '';
       const text = visibleText(box);

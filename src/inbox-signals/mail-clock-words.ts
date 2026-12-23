@@ -3,7 +3,7 @@ export interface MailClockWords {
   index: number;
   /** End of the words, a range included. */
   end: number;
-  /** Minutes after midnight; two when nothing says morning or afternoon. */
+  /** Minutes after midnight, 1440 for 24:00; two when nothing says morning or afternoon. */
   minutes: number[];
   /** Length of a written range such as 14:00-15:00. */
   duration: number | null;
@@ -64,7 +64,7 @@ function startBefore(start: Clock, half: string, end: number): number[] {
 }
 
 function minutesOf({ hour, minute, half }: Clock): number[] {
-  const at = (value: number): number[] => [(value % 24) * 60 + minute];
+  const at = (value: number): number[] => [value * 60 + minute];
   if (hour > 12 || hour === 0) return at(hour);
   if (/^(?:pm|下午|午后|傍晚)$/u.test(half) || half === "晚上" || /晚$/u.test(half)) {
     return at(hour === 12 ? half === "pm" || !/晚/u.test(half) ? 12 : 24 : hour + 12);

@@ -37,6 +37,8 @@ const MAX_NAMED_LENGTH = 120;
 const MAX_HEADING_LENGTH = 80;
 /** A closing tag further from its opening one than this belongs to nothing. */
 const MAX_MISNESTED = 60;
+/** More lines than this are no heading or name; joining all of them for every tag takes seconds. */
+const MAX_CAPTURED_LINES = 130;
 const NAMES = {
   place: /(?:^|[\s_-])(?:locations?|job-?location|work-?place|joblocation|job-detail-location|city)(?:$|[\s_-])/iu,
   employer: /(?:^|[\s_-])(?:com(?:pany)?-?_?name|cname|employer(?:-?name)?|advertiser(?:-?name)?|org-?name|hiringorganization)(?:$|[\s_-])/iu,
@@ -163,7 +165,8 @@ class PageReader {
   #capture(open: Open): void {
     const target = open.chrome ? this.#chrome : this.#body;
     const rest = target.length === open.from ? this.#line.slice(open.column) : this.#line;
-    const text = [...target.slice(open.from), tidy(rest)].join("\n").trim();
+    const lines = target.slice(open.from, open.from + MAX_CAPTURED_LINES);
+    const text = (lines.length < MAX_CAPTURED_LINES ? [...lines, tidy(rest)] : lines).join("\n").trim();
     if (!text) return;
     const oneLine = text.replace(/^(?:- |## )/gmu, "").replace(/\s+/gu, " ").trim();
     if (open.heading) this.#found.headings.push(oneLine);

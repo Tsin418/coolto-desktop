@@ -25,7 +25,7 @@ export async function readJobPage(link: string, deps?: PublicHttpsDeps): Promise
   if (fetched.kind === "json") return fromBoard(boardListings(fetched.body, fetched.url), fetched.url);
   const asked = new URL(link.trim());
   const page = readHtmlPage(fetched.kind === "text" ? `<pre>${fetched.body.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</pre>` : fetched.body);
-  const job = jobOn(page, fetched.url);
+  const job = jobOn(page, fetched.url, fetched.cut);
   const jobs = jobsOnPage(page, fetched.url);
   const list = jobs.length > 0 && (!job?.title || structuredPostings(page.jsonLd).length > 1);
   if (!list && job && (job.required.length || job.preferred.length)) {
@@ -54,8 +54,11 @@ interface FoundJob extends Omit<JobPage, "sourceUrl"> {
 }
 const EMPTY = { title: "", company: "", location: "", rawText: "", required: [], preferred: [] };
 
-/** What a page shows, or what its structured data describes when that says more. */
-export function jobOn(page: HtmlPage, url: URL): FoundJob | undefined {
+/**
+ * What a page shows, or what its structured data describes when that says more. Of a page that was
+ * `cut`, structured data that says as much is taken, as only it is sure to be whole.
+ */
+export function jobOn(page: HtmlPage, url: URL, cut = false): FoundJob | undefined {
   const postings = structuredPostings(page.jsonLd).filter((item) => believed(page, item));
   // Two postings on one page are a list, whatever the page shows of each.
   const posting = postings.length === 1 ? postings[0] : undefined;
@@ -64,7 +67,8 @@ export function jobOn(page: HtmlPage, url: URL): FoundJob | undefined {
   const shown = hasRequirementSections(text) ? splitRequirementLines(text) : { required: [], preferred: [] };
   const described = posting?.description ? splitRequirementLines(posting.description) : { required: [], preferred: [] };
   const count = (lines: typeof shown) => lines.required.length + lines.preferred.length;
-  const complete = Boolean(posting) && count(described) > count(shown);
+  const complete = Boolean(posting) && count(described) > 0
+    && (cut ? count(described) >= count(shown) : count(described) > count(shown));
   if (!names.title && !count(shown) && !count(described)) return undefined;
   return {
     title: names.title ?? "", company: names.company ?? "", location: names.location ?? "",

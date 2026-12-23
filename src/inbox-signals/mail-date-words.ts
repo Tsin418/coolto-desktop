@@ -21,7 +21,7 @@ const MONTH = MONTHS.map((name) => {
 const WEEKDAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const RELATIVE: Record<string, number> = {
   今天: 0, 今日: 0, 今晚: 0, 今早: 0, 明天: 1, 明日: 1, 明早: 1, 明晚: 1, 后天: 2, 大后天: 3,
-  today: 0, tonight: 0, tomorrow: 1,
+  today: 0, tonight: 0, tomorrow: 1, "day after tomorrow": 2,
 };
 
 const PATTERNS: readonly [RegExp, (match: RegExpExecArray, sent: string) => string[]][] = [
@@ -39,12 +39,16 @@ const PATTERNS: readonly [RegExp, (match: RegExpExecArray, sent: string) => stri
   // 12.29 is a date only before a weekday or a clock time; elsewhere it is a number.
   [/(?<!\d|\d[/.:-])(\d{1,2})\.(\d{1,2})(?=\s*(?:\(?(?:周|星期|礼拜)|凌晨|早|上午|中午|下午|傍晚|晚|\d{1,2}(?::|\s*点)))/gu,
     (match, sent) => yearless(match[1], match[2], sent)],
-  [/大后天|后天|今[天日晚早]|明[天日晚早]|\b(?:today|tonight|tomorrow)\b/giu,
-    (match, sent) => [addDays(sent, RELATIVE[match[0].toLowerCase()]!)]],
-  [/(?<![\d月]|\d[/.:-])(\d{1,2})\s*[号日](?!\d)/gu, (match, sent) => dayOfMonth(Number(match[1]), sent)],
+  [/大后天|后天|今[天日晚早]|明[天日晚早]|\b(?:day\s+after\s+tomorrow|today|tonight|tomorrow)\b/giu,
+    (match, sent) => [addDays(sent, RELATIVE[match[0].toLowerCase().replace(/\s+/gu, " ")]!)]],
+  // "3日内" is a length of time; "5号楼" and "中关村大街27号" are places.
+  [/(?<![\d月路街巷弄]|大道|\d[/.:-])(\d{1,2})\s*(?:日(?!(?:之|以)?内(?!部))|号(?!楼|大楼|办公楼|线(?![上下])|门(?!店)|厅|馆|口|院|栋|室|会议室|面试室))(?!\d)/gu,
+    (match, sent) => dayOfMonth(Number(match[1]), sent)],
 ];
+/** "下周周四", "next week on Thursday" and "Thursday next week" name that week, not the coming Thursday. */
 const WEEKDAYS =
-  /(下下|下|上|本|这)?个?(?:周|星期|礼拜)([一二三四五六日天])|\b(?:(next|this|coming|last)\s+)?(sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|s|r|rs)?\b/giu;
+  /(下下|下|上|本|这)?个?(?:(?:周|星期|礼拜)的?\s*)??(?:周|星期|礼拜)([一二三四五六日天])|\b(?:(next|this|coming|last)\s+(week,?\s+(?:on\s+)?)?)?(sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|s|r|rs)?\b(?:\s+(?:of\s+)?(next|this|last)\s+week\b)?/giu;
+const OF_WEEK: Record<string, string> = { next: "下", coming: "下", this: "本", last: "上" };
 
 /** `sent` is the day the mail was sent, `YYYY-MM-DD`: "tomorrow" and a missing year count from it. */
 export function readDateWords(text: string, sent: string): MailDateWords[] {
@@ -62,11 +66,13 @@ export function readDateWords(text: string, sent: string): MailDateWords[] {
     const index = match.index;
     const end = index + match[0].length;
     const weekday = match[2] ? "日一二三四五六天".indexOf(match[2]) % 7
-      : WEEKDAY_NAMES.indexOf(match[4]!.toLowerCase());
+      : WEEKDAY_NAMES.indexOf(match[5]!.toLowerCase());
+    const week = match[6] ?? (match[4] ? match[3] : undefined);
+    const which = match[1] ?? (week ? OF_WEEK[week.toLowerCase()] : match[3]) ?? "";
     const beside = found.find((item) => isGap(text.slice(end, item.index)) && item.index >= end ||
       isGap(text.slice(item.end, index)) && index >= item.end);
     if (!beside) {
-      found.push({ index, end, days: weekdayDays(weekday, (match[1] ?? match[3] ?? "").toLowerCase(), sent) });
+      found.push({ index, end, days: weekdayDays(weekday, which.toLowerCase(), sent) });
       continue;
     }
     const agreeing = beside.days.filter((item) => weekdayOf(item) === weekday);

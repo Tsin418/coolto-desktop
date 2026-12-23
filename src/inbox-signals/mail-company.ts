@@ -42,7 +42,7 @@ export function sameCompany(left: string, right: string): boolean {
 
 /** "Bolt" is not in "Boltzmann", and "relay" in a sentence is not the company Relay. */
 function namesLatin(text: string, name: string): boolean {
-  const words = name.split(" ").map((word) => word.replace(/[\\^$.*+?()[\]{}|/-]/gu, "\\$&")).join("\\s*");
+  const words = name.split(" ").map((word) => word.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")).join("\\s*");
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, "giu");
   const plainWord = !name.includes(" ") && name !== name.toLowerCase() && !/\d/u.test(name);
   return [...text.matchAll(pattern)].some((match) => !plainWord || match[0] !== match[0].toLowerCase() ||

@@ -71,18 +71,24 @@ export function missingNumbers(source: string[], detailedText: string): string[]
 }
 
 const LIST_MARKER = /(^|\n)[ \t]*(?:[（(][ \t]*\d{1,2}[ \t]*[)）]|\d{1,2}(?:[)）、．]|\.(?!\d)))/gu;
+const DOTTED_DAY = /(?<![\d.])((?:19|20)\d{2})\.(0?[1-9]|1[0-2])\.(0?[1-9]|[12]\d|3[01])(?![\d.])/gu;
 const DOTTED_MONTH = /(?<![\d.])((?:19|20)\d{2})\.(0?[1-9]|1[0-2])(?!\d|\s*[%％万亿倍])/gu;
 
 /**
  * Numbers in the recorded text that the material does not contain. Imports are written without a
  * confirmation card, so a number the Agent added would become evidence nobody confirmed. List
- * numbering and "2024.03" written as "2024年3月" are layout, not new numbers.
+ * numbering and "2024.03" or "2024.03.15" written as "2024年3月…" are layout, not new numbers.
  */
 export function unsupportedNumbers(detailedText: string, sourceText: string): string[] {
   return unsupportedNumericClaims(
-    detailedText.replace(LIST_MARKER, "$1").replace(DOTTED_MONTH, "$1-$2"),
-    `${sourceText}\n${sourceText.replace(DOTTED_MONTH, "$1-$2")}`,
+    dashedDates(detailedText.replace(LIST_MARKER, "$1")),
+    `${sourceText}\n${dashedDates(sourceText)}`,
   );
+}
+
+/** A day is taken before its month, which would otherwise leave "15" behind as a number. */
+function dashedDates(text: string): string {
+  return text.replace(DOTTED_DAY, "$1-$2-$3").replace(DOTTED_MONTH, "$1-$2");
 }
 
 function quantitativeKey(value: string): string {

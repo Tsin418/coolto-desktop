@@ -1,5 +1,6 @@
 import { wallTimeOf } from "../tracker/zoned-instant.js";
 import { mailSegments, type MailSegment } from "./mail-segments.js";
+import { addDays } from "./mail-date-words.js";
 import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-times.js";
 import type { MailUpdateNote } from "./mail-update-types.js";
 import { instantsIn, readZoneWords } from "./mail-zone-words.js";
@@ -117,7 +118,9 @@ function dayChoices(
   if (beside.length > 0) return beside;
   const anywhere = [...new Set(all.filter((item) => !item.deadline).flatMap((item) => item.days))]
     .filter((day) => day >= sent);
-  return anywhere.length === 1 ? anywhere : [wall.slice(0, 10)];
+  if (anywhere.length === 1) return anywhere;
+  // 24:00 of a day is written as 00:00 of the next one.
+  return [time.minutes?.includes(1440) ? addDays(wall.slice(0, 10), -1) : wall.slice(0, 10)];
 }
 
 function fits(time: MailTime, instant: number, wall: string, days: readonly string[]): boolean {

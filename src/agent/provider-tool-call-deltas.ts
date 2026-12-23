@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import { parseJsonWithRepair } from "@earendil-works/pi-ai";
+
 export interface ToolCallDelta {
   index: number;
   id?: string;
@@ -35,6 +37,11 @@ export class ToolCallDeltas {
   }
 
   public get count(): number { return this.#calls.length; }
+
+  /** Whether a call stops before its arguments end. pi-ai would fill in the rest and run it. */
+  public get brokeOff(): boolean {
+    return this.#calls.some((call) => call.quoted !== "" || (call.args !== "" && !isWhole(call.args)));
+  }
 
   /** The id a call goes by here, for details the service sends about it separately. */
   public idFor(sourceId: string): string {
@@ -113,6 +120,16 @@ function isObject(text: string): boolean {
   if (!text.trimEnd().endsWith("}")) return false;
   try {
     return typeof JSON.parse(text) === "object";
+  } catch {
+    return false;
+  }
+}
+
+/** As pi-ai reads finished arguments: it mends what a model wrote carelessly, not a missing end. */
+function isWhole(args: string): boolean {
+  try {
+    parseJsonWithRepair(args);
+    return true;
   } catch {
     return false;
   }

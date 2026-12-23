@@ -115,8 +115,10 @@ export class AnswerStream implements EventRewriter {
       return [...events, ...this.#fail()];
     }
     this.#finished = true;
-    const last = reason === null || reason === "stop" || reason === "tool_calls"
-      ? this.#calls.count > 0 ? "tool_calls" : "stop" : reason;
+    // A stream that just ends does not say why. With a call half written, it was cut off.
+    const last = reason === null && this.#calls.brokeOff ? "length"
+      : reason === null || reason === "stop" || reason === "tool_calls"
+        ? this.#calls.count > 0 ? "tool_calls" : "stop" : reason;
     return [...events, this.#event({}, last)];
   }
 

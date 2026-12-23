@@ -46,10 +46,11 @@ export async function pickListOption(host: ListPickerHost, fillId: string, value
     let found = await find(host, opened, value, seen);
     const path = value.split(/\s*[/>›]\s*/u).filter(Boolean);
     if (found) {
-      await press(host, found, opened, seen);
+      if (!found.chosen) await press(host, found, opened, seen);
     } else {
       if (path.length < 2) throw notFound(value, seen);
-      let current = opened;
+      // Searching may have drawn the entries anew, so those seen on opening can be gone.
+      let current = opened.searchable ? await view(host, buildSearchListScript(""), seen) : opened;
       let above: Level | undefined;
       for (const part of path) {
         found = await find(host, current, part, seen, above);

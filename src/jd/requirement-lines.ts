@@ -72,7 +72,8 @@ function blocksOf(lines: readonly string[]): Block[] {
     const { heading, name, rest } = readHeading(line);
     if (!heading) {
       // A heading of its own words divides a list; with nothing below it, it is an item in bold.
-      const divides = isMarkedHeading(line) && lines[index + 1] !== undefined && !isMarkedHeading(lines[index + 1]!);
+      // One that names what is asked for is a requirement set in bold, not such a heading.
+      const divides = isMarkedHeading(line) && !ASKS.test(line) && lines[index + 1] !== undefined && !isMarkedHeading(lines[index + 1]!);
       if (!divides) blocks.at(-1)?.lines.push(withoutHeadingMark(line));
       continue;
     }

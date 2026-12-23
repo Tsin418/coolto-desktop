@@ -34,7 +34,7 @@ const PLACES: readonly [string, ZoneMeaning][] = [
   ["india(?:n standard)?|印度", zone("Asia/Kolkata")],
 ];
 const OFFSET = /\b(?:GMT|UTC)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?(?!\d)|(?<=:\d{2}\s?)(\+)(\d{2}):?(\d{2})(?![\d:])/gu;
-const ABBREVIATION = new RegExp(`(?<![A-Za-z+/])(?:${Object.keys(ABBREVIATIONS).join("|")})(?![A-Za-z+/-]|\\s*[+-]\\s*\\d)`, "gu");
+const ABBREVIATION = new RegExp(`(?<![A-Za-z+/])(?:${Object.keys(ABBREVIATIONS).join("|")})(?![A-Za-z0-9+/-]|\\s*[+-]\\s*\\d|\\s+\\d{5}(?!\\d))`, "gu");
 const PLACE = new RegExp(PLACES.map(([names]) => `((?<![a-z])(?:${names}))`).join("|"), "giu");
 const PLACE_TAIL = /^\s*(?:标准)?(?:时间|時間|time\b)/iu;
 const IANA = /\b(?:Africa|America|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/[A-Za-z_]+(?:\/[A-Za-z_]+)?/gu;
@@ -58,8 +58,17 @@ export function readZoneWords(text: string): MailZoneWords[] {
       /^\s*\)/u.test(text.slice(match.index + match[0].length));
     if (place && (tail || inBrackets)) add(match.index, `${match[0]}${tail ?? ""}`, place[1]);
   }
-  for (const match of text.matchAll(ABBREVIATION)) add(match.index, match[0], ABBREVIATIONS[match[0]]!);
+  for (const match of text.matchAll(ABBREVIATION)) {
+    if (!isWordOfSentence(text, match.index, match[0])) add(match.index, match[0], ABBREVIATIONS[match[0]]!);
+  }
   return found.sort((left, right) => left.index - right.index);
+}
+
+/** "2027届MT项目": two capitals inside Chinese words, with no clock before them, name something else. */
+function isWordOfSentence(text: string, index: number, word: string): boolean {
+  const after = text.slice(index + word.length, index + word.length + 8).trimStart();
+  return word.length === 2 && /^\p{Script=Han}/u.test(after) && !/^(?:时间|時間)/u.test(after) &&
+    !/(?:[\d点點时時分]|\d\s?[ap]\.?m\.?)\s*$/iu.test(text.slice(Math.max(0, index - 8), index));
 }
 
 /** The instants a wall time can be when the mail names this zone. */
