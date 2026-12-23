@@ -26,6 +26,9 @@ const WORD = String.raw`(?<![a-z])`;
 const ALONE = String.raw`(?<![\d.,a-z\p{Sc}]|\p{Sc}\s)`;
 const NO_UNIT = String.raw`(?!\d|[%万亿倍元kmb]|\s*(?:%|倍|[万亿]?(?:元|美元|人民币)))`;
 
+/** "2021.07-09" in a source also states the second month; "2021.07-12人" states a head count. */
+const SHORT_RANGE = rule(`${ALONE}${YEAR}[./](0[1-9]|1[0-2])[-–—~至到](0[1-9]|1[0-2])(?![\\d./人个名次项家天年%])`);
+
 type Reader = (part: string[]) => string[];
 /** Tried in this order, so a day or a second month is not read as something else first. */
 const SPELLINGS: Array<[RegExp, Reader, Pick<DateMention, "dotted" | "named">?]> = [
@@ -72,10 +75,15 @@ export function evidenceSupports(source: string): (claim: NumericClaim) => boole
   // A date also states its year and month. The year alone never vouches for the year of another month.
   const years = new Set([...dates].map((date) => date.slice(0, 4)));
   for (const date of [...dates]) dates.add(date.slice(0, 7));
+  for (const [, year, from, to] of text.matchAll(SHORT_RANGE)) dates.add(ym(year, from)).add(ym(year, to));
   return (claim) => {
     if (claim.date ? dates.has(claim.date) : years.has(claim.number)) return true;
     if (claim.dotted) return hasWhole(text, claim.number);
     if (claim.named && namesMonth(text, Number(claim.number))) return true;
+    // The month of a date needs a source that states a month: "5 人" does not vouch for May.
+    if (claim.date && claim.number === String(Number(claim.date.slice(5, 7)))) {
+      return dates.has(claim.date.slice(0, 7)) || statesMonth(text, claim.number);
+    }
     return numbers.has(claim.number);
   };
 }
@@ -106,6 +114,12 @@ function ymd(year = "", month = "", day = ""): string { return `${ym(year, month
 
 function monthNumber(value: string): number {
   return Number(value) || NAMES.findIndex((name) => new RegExp(`^${name}$`, "iu").test(value)) + 1;
+}
+
+/** "5 月" or "五月", also as the start of "3-5 月". */
+function statesMonth(text: string, month: string): boolean {
+  const han = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"][Number(month) - 1]!;
+  return new RegExp(String.raw`(?<![\d.十])(?:0?${month}|${han})(?:\s*[-–—~至到、]\s*\d{1,2})?\s*月`, "u").test(text);
 }
 
 /** Capitalized only: "may" and "march" are words as well. */

@@ -22,9 +22,11 @@ export function useResumeEditQueue(input: {
   const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const editFailures = new Map<string, string>();
   const queuedByArtifact = new Map<string, number>();
+  let received = 0;
 
   async function edit(value: ResumeDraftEditInput): Promise<void> {
     const key = editKey(value);
+    received += 1;
     clearEditTimer(key);
     pendingEdits.delete(key);
     await enqueueEdit({ ...value, createCheckpoint: true }, true);
@@ -32,6 +34,7 @@ export function useResumeEditQueue(input: {
 
   function autosave(value: ResumeDraftEditInput): void {
     const key = editKey(value);
+    received += 1;
     pendingEdits.set(key, { ...value, createCheckpoint: false });
     clearEditTimer(key);
     input.localSaveState.value = "dirty";
@@ -99,6 +102,11 @@ export function useResumeEditQueue(input: {
     return pendingEdits.size > 0;
   }
 
+  /** How many text edits have come in so far: a change in it means something was typed meanwhile. */
+  function count(): number {
+    return received;
+  }
+
   function forgetFailures(artifactId: string): void {
     for (const key of [...editFailures.keys()]) {
       if (key.startsWith(`${artifactId}:`)) editFailures.delete(key);
@@ -135,7 +143,7 @@ export function useResumeEditQueue(input: {
     autosaveTimers.delete(key);
   }
 
-  return { autosave, edit, flush, forgetFailures, hasPending, reset };
+  return { autosave, count, edit, flush, forgetFailures, hasPending, reset };
 }
 
 function editKey(input: ResumeDraftEditInput): string {

@@ -121,10 +121,12 @@ export function createChatRunActions(state: ChatRunState) {
   /** Lets the task that was stopped in this chat run on, as on the task page. False: there is none. */
   async function resumeTask(): Promise<boolean> {
     const conversation = idleConversation();
-    const task = conversation && await pausedTaskOf(desktopApi, conversation).catch(() => undefined);
-    if (!task) return false;
+    // A busy chat takes no second start. Held before the lookup, so a second click finds it busy.
+    if (!conversation) return true;
+    hold(conversation.id);
+    const task = await pausedTaskOf(desktopApi, conversation).catch(() => undefined);
+    if (!task) { settle(conversation.id); return false; }
     state.runError.value = undefined;
-    hold(task.conversationId);
     try {
       await desktopApi.agentTasks.resume(task.id);
       const ended = await desktopApi.conversations.get(task.conversationId);

@@ -42,7 +42,8 @@ function numberPhrases(text: string): string[] {
 
 export function materialCriticalTexts(text: string): string[] {
   return [...new Set(text
-    .split(/(?<=[。！？.!?])\s*|\n+/u)
+    // A dot between two digits is part of a date or a decimal, not a full stop.
+    .split(/(?<=[。！？!?]|(?<!\d(?=\.\d))\.)\s*|\n+/u)
     .map((value) => value.trim())
     .filter((value) => value.length >= 8 && CRITICAL_PATTERN.test(value)))];
 }
