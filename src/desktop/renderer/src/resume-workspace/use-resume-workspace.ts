@@ -27,8 +27,7 @@ export function useResumeWorkspace() {
     error,
     localSaveState,
     flushTextEdits: flushPendingEdits,
-    textEditCount: edits.count,
-    holdTextEdits: edits.waitFor,
+    showChanged: edits.showChanged,
     reloadDrafts: loadDrafts,
   });
   const { clear: clearDelivery, ...delivery } = useResumeDelivery({
@@ -38,6 +37,8 @@ export function useResumeWorkspace() {
       await lineSpacing.flush();
       return flushPendingEdits();
     },
+    showChanged: edits.showChanged,
+    holdTextEdits: edits.waitFor,
     reloadDrafts: loadDrafts,
   });
   async function loadDrafts(): Promise<void> {

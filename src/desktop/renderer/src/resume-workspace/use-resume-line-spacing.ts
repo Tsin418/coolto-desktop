@@ -23,8 +23,8 @@ export function useResumeLineSpacing(input: {
   error: Ref<string | undefined>;
   localSaveState: Ref<LocalSaveState>;
   flushTextEdits: () => Promise<boolean>;
-  textEditCount: () => number;
-  holdTextEdits: (until: Promise<unknown>) => void;
+  /** Shows what the host answers, with the text typed meanwhile. False: that text was refused. */
+  showChanged: (answer: Promise<ResumeDraftDetail>) => Promise<boolean>;
   reloadDrafts: () => Promise<void>;
 }) {
   const percent = ref(100);
@@ -133,15 +133,11 @@ export function useResumeLineSpacing(input: {
       const draft = input.activeDraft.value;
       const saved = draft && save(draft);
       if (!saved) return;
-      input.holdTextEdits(saved);
       saving.value = true;
       input.localSaveState.value = "saving";
       input.error.value = undefined;
-      const typedBefore = input.textEditCount();
       try {
-        const changed = await saved;
-        if (input.textEditCount() === typedBefore) input.activeDraft.value = changed;
-        else if (!await showWithTypedText(changed.artifactId)) return;
+        if (!await input.showChanged(saved)) return;
         input.localSaveState.value = "saved";
         await input.reloadDrafts();
       } catch (cause: unknown) {
@@ -153,20 +149,6 @@ export function useResumeLineSpacing(input: {
       }
     });
     return commitQueue;
-  }
-
-  /**
-   * Text typed while the host worked is not in its answer, and the page is redrawn from what is
-   * shown here: save that text first, then show the draft that has both. A refused text stays on
-   * screen with its message, as it does after any other edit.
-   */
-  async function showWithTypedText(artifactId: string): Promise<boolean> {
-    for (let round = 0, typed = -1; round < 3 && typed !== input.textEditCount(); round += 1) {
-      typed = input.textEditCount();
-      if (!await input.flushTextEdits()) return false;
-      input.activeDraft.value = await desktopApi.resumeDrafts.get(artifactId);
-    }
-    return true;
   }
 
   async function flush(): Promise<void> {

@@ -110,9 +110,26 @@ export function useResumeEditQueue(input: {
     hostBusy = operation.then(() => undefined, () => undefined);
   }
 
-  /** How many text edits have come in so far: a change in it means something was typed meanwhile. */
-  function count(): number {
-    return received;
+  /**
+   * Shows the draft that a change of layout or a save to the library returns. The host answers
+   * without the text typed meanwhile, and the page is redrawn from what is shown: that text is
+   * saved first and the draft that has both is shown. False: the host refused a typed text, which
+   * stays on screen with its message, as after any other edit.
+   */
+  async function showChanged(operation: Promise<ResumeDraftDetail>): Promise<boolean> {
+    const typedBefore = received;
+    waitFor(operation);
+    const changed = await operation;
+    if (received === typedBefore) {
+      input.activeDraft.value = changed;
+      return true;
+    }
+    for (let round = 0, typed = -1; round < 3 && typed !== received; round += 1) {
+      typed = received;
+      if (!await flush()) return false;
+      input.activeDraft.value = await desktopApi.resumeDrafts.get(changed.artifactId);
+    }
+    return true;
   }
 
   function forgetFailures(artifactId: string): void {
@@ -151,7 +168,7 @@ export function useResumeEditQueue(input: {
     autosaveTimers.delete(key);
   }
 
-  return { autosave, count, edit, flush, forgetFailures, hasPending, reset, waitFor };
+  return { autosave, edit, flush, forgetFailures, hasPending, reset, showChanged, waitFor };
 }
 
 function editKey(input: ResumeDraftEditInput): string {

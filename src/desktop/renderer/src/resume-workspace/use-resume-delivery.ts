@@ -23,6 +23,10 @@ interface Options {
   error: Ref<string | undefined>;
   /** Writes pending edits first; false when one of them was refused. */
   flush(): Promise<boolean>;
+  /** Shows what a save returns, with the text typed meanwhile. */
+  showChanged(answer: Promise<ResumeDraftDetail>): Promise<boolean>;
+  /** The host takes one change of a draft at a time: text edits are sent after this one. */
+  holdTextEdits(until: Promise<unknown>): void;
   reloadDrafts(): Promise<void>;
 }
 
@@ -62,7 +66,9 @@ export function useResumeDelivery(options: Options) {
     options.error.value = undefined;
     exportMessage.value = "";
     try {
-      const result = await desktopApi.resumeDrafts.exportPdf(deliveryInput(draft));
+      const sent = desktopApi.resumeDrafts.exportPdf(deliveryInput(draft));
+      options.holdTextEdits(sent);
+      const result = await sent;
       if (result.status === "exported") {
         show(exportMessage, "export", translateFormat("已导出到 {file}", { file: result.filename }));
       } else if (result.status === "remeasured") {
@@ -82,7 +88,7 @@ export function useResumeDelivery(options: Options) {
     options.error.value = undefined;
     saveMessage.value = "";
     try {
-      options.activeDraft.value = await desktopApi.resumeDrafts.save(deliveryInput(draft));
+      await options.showChanged(desktopApi.resumeDrafts.save(deliveryInput(draft)));
       await options.reloadDrafts();
       show(saveMessage, "save", translate("已保存到简历库"));
     } catch (cause: unknown) {
