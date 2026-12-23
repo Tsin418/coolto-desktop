@@ -51,14 +51,19 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     if (reading.value) return;
     reading.value = true;
     notice.value = failedLink.value = undefined;
+    // A page can take seconds. What the user puts in the box meanwhile is theirs to keep.
+    const asked = form.value.rawText;
+    const replaced = (): boolean => form.value.rawText !== asked;
     try {
       const page = await desktopApi.jobAssets.readJobPage(url);
+      if (replaced()) return;
       links.value = page.jobs ?? [];
       parts.value = splitPostings(page.rawText).map((part) => ({ ...part, sourceUrl: page.sourceUrl }));
       chosen.value = undefined;
       if (!page.jobs) fill(jdFormOfPage(page));
       if (!parts.value.length) notice.value = translate(page.notice ?? "已从网页读取，请核对后保存。");
     } catch (cause) {
+      if (replaced()) return;
       failedLink.value = url;
       // A refused address or a job that is gone is not there either.
       browserHelps.value = /内置浏览器/u.test(String(cause));

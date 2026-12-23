@@ -9,7 +9,11 @@ const { terminalActions } = await import(
 
 async function chatWith(tasks: object[], messages = [message("user", 1, "Start a task")]) {
   const resumed: string[] = [], sent: string[] = [];
-  Object.assign(api, { agentTasks: { list: async () => tasks, resume: async (id: string) => { resumed.push(id); } } });
+  Object.assign(api, { agentTasks: {
+    list: async () => tasks, resume: async (id: string) => { resumed.push(id); },
+    // Permission that still holds: what the task page needs to offer "继续".
+    get: async (id: string) => ({ task: tasks.find((entry) => (entry as { id: string }).id === id), grant: { expiresAt: "2999-01-01T00:00:00.000Z" } }),
+  } });
   api.conversations.get = async (id: string) => conversation(id, messages);
   const { chat, unmount } = await mountChatSession();
   await chat.selectConversation("A");

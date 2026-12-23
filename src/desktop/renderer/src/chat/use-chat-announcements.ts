@@ -32,7 +32,11 @@ export function useChatAnnouncements(session: {
     if (now) due ??= { conversation: current.value?.id, after: last?.id };
     if (now || !due || last?.role !== "assistant" || last.id === due.after) return;
     if (due.conversation === current.value?.id && !runError.value && !pendingApproval.value) {
-      announce(`${translate("回答完成。")} ${shortAnswer(translateSentences(last.content))}`.trim());
+      const run = current.value?.lastRun;
+      // An answer the user stopped is not a finished one: say what its card says.
+      announce(run?.status === "cancelled"
+        ? translateSentences(run.message ?? "本次运行已停止。")
+        : `${translate("回答完成。")} ${shortAnswer(translateSentences(last.content))}`.trim());
     }
     due = undefined;
   });

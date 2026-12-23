@@ -38,6 +38,12 @@ const controlsOf = (item: Control): Control[] => [
   ...[...item.querySelectorAll(CONTROLS)] as Control[],
 ];
 
+/** A popover or menu opened from a row has keys of its own. A list shown inside a popover has not. */
+function inOwnLayer(list: List, control: Control, layers: string): boolean {
+  const layer = control.closest(layers);
+  return Boolean(layer) && list.contains(layer);
+}
+
 /** One row takes part in the Tab order: the one used last, else the chosen one, else the first. */
 function refresh(list: List, state: State): void {
   const items = itemsOf(list, state);
@@ -48,7 +54,7 @@ function refresh(list: List, state: State): void {
   }
   for (const item of items) {
     for (const control of controlsOf(item)) {
-      if (control.closest(".popover, [role='menu']")) continue;
+      if (inOwnLayer(list, control, ".popover, [role='menu']")) continue;
       const next = item === state.current ? 0 : -1;
       if (control.tabIndex !== next) control.tabIndex = next;
     }
@@ -60,7 +66,7 @@ function move(list: List, state: State, event: ListEvent): void {
   const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[event.key ?? ""];
   const target = event.target as Control;
   if (!step || /^(INPUT|TEXTAREA|SELECT)$/u.test(target.tagName) || target.isContentEditable) return;
-  if (target.closest(".popover, [role='menu'], [role='combobox']")) return;
+  if (inOwnLayer(list, target, ".popover, [role='menu'], [role='combobox']")) return;
   const items = itemsOf(list, state);
   const from = items.findIndex((item) => item.contains(target));
   if (from < 0) return;
