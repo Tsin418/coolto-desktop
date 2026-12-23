@@ -48,11 +48,11 @@ test("internal names in an English answer are replaced by English words", () => 
   assert.match(presentAssistantText(`我用 get_resume 读取了 ${id}`), /内部操作.*内部记录/u);
 });
 
-test("a chat title in English ends at a whole word", () => {
+test("a chat title ends at a whole word and shows that there was more", () => {
   assert.equal(derivedTitle("Save this material to my experience library as completely as possible. Keep all numbers."),
-    "Save this material to my experience library as");
+    "Save this material to my experience library as…");
   assert.equal(derivedTitle("Match my jobs"), "Match my jobs");
-  assert.equal(derivedTitle("帮我改简历".repeat(8)), "帮我改简历".repeat(8).slice(0, 28));
+  assert.equal(derivedTitle("帮我改简历".repeat(8)), `${"帮我改简历".repeat(8).slice(0, 28)}…`);
 });
 
 test("requests for two jobs of the same title at different companies read differently", () => {
@@ -105,7 +105,7 @@ test("reasons the main process gives for a refused action are English, names inc
   for (const text of [
     "另一个对话正在回复，请等待完成或先停止", "Agent 回复期间不能更换附件", "对话暂时无法删除，请稍后重试",
     "经历已达上限 500 条，请先归档或删除后再新增。", "第 2 轮面试已存在", "请先接受或拒绝当前 AI 修改",
-    "投递文件为空：Resume 2026.pdf", "简历已变化到修订 9，请重新调整行间距",
+    "投递文件为空：Resume 2026.pdf", "简历已变化到修订 9，请重新调整版面",
   ]) assert.doesNotMatch(shown(text), /[\p{Script=Han}，。：；（）]/u, text);
   assert.equal(shown("投递文件为空：Resume 2026.pdf"), "The file is empty: Resume 2026.pdf");
   assert.equal(shown("用户原始简历“我的简历”的本地文件已缺失"), "The file of the original resume “我的简历” is missing");

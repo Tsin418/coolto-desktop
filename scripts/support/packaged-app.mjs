@@ -19,8 +19,9 @@ export function packagedPaths(appPath) {
 }
 
 /**
- * Starts the packaged app in `profile` and drives its page. The release fuses switch the Node
- * inspector off, so everything goes through the renderer, like a user's clicks.
+ * Starts the packaged app in `profile`, or with the user's own data without one, and drives its
+ * page. The release fuses switch the Node inspector off, so everything goes through the renderer,
+ * like a user's clicks.
  */
 export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
   const port = await freePort();
@@ -28,7 +29,7 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
   const clean = Object.fromEntries(Object.entries(process.env)
     .filter(([name]) => !/^(?:COOLTO_|LLM_|OPENAI_|ANTHROPIC_|DEEPSEEK_|ELECTRON_)/u.test(name)));
   const child = spawn(executable, [
-    `--user-data-dir=${profile}`,
+    ...(profile ? [`--user-data-dir=${profile}`] : []),
     `--remote-debugging-port=${port}`,
     `--log-net-log=${netLog}`,
     // Whatever the app might ask for on its own fails here instead of leaving this computer.
@@ -45,6 +46,8 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
     env: { ...clean, COOLTO_INSTALLER_SMOKE: "1", ELECTRON_ENABLE_LOGGING: "1", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // Every process of the app names its profile folder, whose random parent folder is ours alone.
+  const mark = profile ? basename(dirname(profile)) : appPath;
   let output = "";
   for (const pipe of [child.stdout, child.stderr]) pipe.on("data", (chunk) => { output += chunk.toString(); });
   let failure;
@@ -105,12 +108,29 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
         }
         const code = await Promise.race([exited, sleep(QUIT_LIMIT_MS).then(() => "timeout")]);
         const seconds = (Date.now() - started) / 1000;
+        if (code === "timeout") {
+          // Afterwards nobody can ask it any more what it was waiting for.
+          const answer = (question) => Promise.race([question, sleep(3_000, "no answer")]).catch((error) => error.message);
+          const open = await answer(windows().then((targets) => targets.map(({ url }) => url).join(", ") || "none"));
+          const text = String(await answer(pageActions(session).text())).slice(0, 1_500);
+          session.close();
+          kill();
+          throw new Error(`The app did not quit within ${QUIT_LIMIT_MS / 1000} seconds. Open windows: ${open}. The page:\n${text}`);
+        }
         session.close();
-        if (code === "timeout") { kill(); throw new Error(`The app did not quit within ${QUIT_LIMIT_MS / 1000} seconds`); }
         if (code !== 0 && code !== "SIGTERM") throw new Error(`The app quit with code ${code}`);
-        await noProcessLeft(profile);
+        await noProcessLeft(mark);
         return `${seconds.toFixed(1)}s, no process left`;
       },
+      /** Waits until the app has ended by itself, for an update or because it was closed from outside. */
+      async ended(timeoutMs) {
+        const code = await Promise.race([exited, sleep(timeoutMs).then(() => "timeout")]);
+        session.close();
+        if (code === "timeout") throw new Error(`The app was still running after ${timeoutMs / 1000}s`);
+        return code;
+      },
+      /** A process that is still ending holds the data folder, and the next start would give up. */
+      gone: () => noProcessLeft(mark),
       kill,
     };
   } catch (error) {
@@ -123,23 +143,21 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
 const actAsFocused = (session) => session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
 
 /** Helpers end just after the app itself; one that stays would hold the profile and the next update. */
-async function noProcessLeft(profile) {
+async function noProcessLeft(mark) {
   const deadline = Date.now() + 5_000;
   for (;;) {
-    const left = processesOf(profile);
+    const left = processesOf(mark);
     if (!left.length) return;
     if (Date.now() > deadline) throw new Error(`Still running after the app quit:\n${left.join("\n")}`);
     await sleep(500);
   }
 }
 
-/** Every process of the app names its profile folder, whose random parent folder is ours alone. */
-function processesOf(profile) {
-  const mark = basename(dirname(profile));
+function processesOf(mark) {
   const listed = MAC
     ? spawnSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 })
     : spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-      "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"],
+      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"],
     { encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
   if (listed.status !== 0) throw new Error(`Cannot list the processes: ${listed.error?.message ?? listed.stderr}`);
   return listed.stdout.split(/\r?\n/u).filter((line) => line.includes(mark)).map((line) => line.trim().slice(0, 300));

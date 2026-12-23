@@ -21,8 +21,8 @@ export function normalizeResumeContact(
 ): ResumeContactFields {
   return {
     fullName: cleanText(value.fullName),
-    phone: cleanText(value.phone),
-    contactEmail: normalizeEmail(value.contactEmail),
+    phone: halfWidthContact(cleanText(value.phone)),
+    contactEmail: normalizeEmail(halfWidthContact(value.contactEmail)),
     location: cleanText(value.location),
     linkedinUrl: normalizeHttpsUrl(value.linkedinUrl),
     githubUrl: normalizeHttpsUrl(value.githubUrl),
@@ -50,6 +50,11 @@ export function normalizedPhoneComparisonValue(value: string | null): string | n
 function cleanText(value: string | null): string | null {
   const cleaned = value?.trim();
   return cleaned ? cleaned : null;
+}
+
+/** "１３８" typed with a Chinese keyboard is not a phone number to a dialler or an applicant tracking system. */
+export function halfWidthContact(value: string | null): string | null {
+  return value?.replace(/[\uff01-\uff5e\u3000]/gu, (character) => character.normalize("NFKC")) ?? null;
 }
 
 function normalizeEmail(value: string | null): string | null {

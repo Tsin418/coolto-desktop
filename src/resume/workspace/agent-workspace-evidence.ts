@@ -1,4 +1,4 @@
-import { extractEvidenceNumbers } from "../evidence-numbers.js";
+import { evidenceSupports, numericClaims, type NumericClaim } from "../evidence-dates.js";
 import { sourceEvidenceRanges } from "../evidence-ranges.js";
 import { reservedRangesFromBindings } from "../evidence-validation.js";
 import { rangesOverlap } from "../excerpt-validation.js";
@@ -158,11 +158,11 @@ function coverGroundedNumbers(
 ): WorkspaceEvidenceRecord[] {
   const records = [...cited];
   let missing = missingNumbers(text, records);
-  for (const value of missing) {
+  for (const claim of missing) {
     const covers = (candidate: WorkspaceEvidenceRecord) =>
       !records.some((record) => record.evidenceId === candidate.evidenceId) &&
       (!experienceId || candidate.experienceId === experienceId) &&
-      extractEvidenceNumbers(candidate.text).includes(value);
+      evidenceSupports(candidate.text)(claim);
     // Prefer evidence no other bullet holds; a reserved match stays only as a
     // fallback so the ledger still reports the reuse explicitly.
     const covering = candidates.find((candidate) =>
@@ -172,7 +172,7 @@ function coverGroundedNumbers(
   }
   missing = missingNumbers(text, records);
   if (missing.length) {
-    throw new Error(`bullet 中的数字缺少来源：${missing.join("、")}`);
+    throw new Error(`bullet 中的数字缺少来源：${[...new Set(missing.map(({ value }) => value))].join("、")}`);
   }
   return records;
 }
@@ -180,13 +180,7 @@ function coverGroundedNumbers(
 function missingNumbers(
   text: string,
   records: readonly WorkspaceEvidenceRecord[],
-): string[] {
-  const supported = extractEvidenceNumbers(
-    records.map((record) => record.text).join("\n"),
-  );
-  return [
-    ...new Set(
-      extractEvidenceNumbers(text).filter((value) => !supported.includes(value)),
-    ),
-  ];
+): NumericClaim[] {
+  const supported = evidenceSupports(records.map((record) => record.text).join("\n"));
+  return numericClaims(text).filter((claim) => !supported(claim));
 }

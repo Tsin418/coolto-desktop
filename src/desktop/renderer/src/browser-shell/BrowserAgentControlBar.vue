@@ -104,7 +104,7 @@ button { display: inline-flex; align-items: center; justify-content: center; gap
 button:hover:not(:disabled) { background: var(--surface-strong); color: var(--text); }
 button:active:not(:disabled) { transform: scale(.98); }
 button:focus-visible { outline: 2px solid var(--browser-accent); outline-offset: 2px; }
-button:disabled { opacity: 0.5; }
+button:disabled { opacity: 0.7; }
 button.primary { background: var(--text); color: var(--bg); }
 button.stop, button.danger { color: var(--danger); font-weight: 600; }
 .open-task { margin-left: auto; }

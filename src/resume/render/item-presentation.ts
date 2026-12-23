@@ -4,6 +4,7 @@ import {
   presentEducationSupplement,
 } from "../education-details.js";
 import { educationFields } from "../education-fields.js";
+import { presentDegree } from "../education-language.js";
 
 /**
  * How one resume item's heading lines read on the page. Shared by the DOM
@@ -92,7 +93,8 @@ function itemPieces(
   if (sectionType === "education") return educationPieces(item, language);
   if (sectionType === "experience") return workPieces(item);
   const { organization, location } = splitOrganizationLocation(item);
-  const named = trimmedPieces(item.title, organization);
+  const title = sectionType === "skills" ? withoutSkillsLabel(item.title) : item.title;
+  const named = trimmedPieces(title, organization);
   const secondary = optionalLine(
     item.role ? [item.role] : [],
     location ? [location] : [],
@@ -106,6 +108,11 @@ function itemPieces(
     ),
     ...(secondary ? { secondary } : {}),
   };
+}
+
+/** The section heading right above already says "专业技能" or "Skills". */
+function withoutSkillsLabel(title: string | null | undefined): string {
+  return (title ?? "").replace(/^\s*(?:专业技能\s*[：:]|Skills\s*:)\s*(?=\S)/iu, "");
 }
 
 function educationPieces(item: ResumeSectionItem, language: string): ItemPieces {
@@ -127,7 +134,7 @@ function educationPieces(item: ResumeSectionItem, language: string): ItemPieces 
   );
   return {
     primary: line(
-      trimmedPieces(fields.school, fields.degree),
+      trimmedPieces(fields.school, presentDegree(fields.degree, language)),
       datePieces(item),
       "resume-document-entry-primary",
     ),
@@ -176,8 +183,12 @@ function joinLine(pieces: LinePieces): ResumePresentedLine {
   };
 }
 
+/** Entries may be stored to the day or to the month; one page shows them all to the month. */
 function datePieces(item: ResumeSectionItem): string[] {
-  return [item.start_date, item.end_date].filter((value): value is string => Boolean(value));
+  const months = [item.start_date, item.end_date]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.replace(/^(\d{4}-\d{2})-\d{2}$/u, "$1"));
+  return [...new Set(months)];
 }
 
 function trimmedPieces(...values: Array<string | null | undefined>): string[] {

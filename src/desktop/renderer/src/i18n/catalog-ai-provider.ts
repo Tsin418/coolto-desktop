@@ -28,6 +28,7 @@ export const aiProviderMessages: Record<string, string> = {
     "Connected, but the model did not call the tool it was asked to call. Importing jobs, generating resumes and similar work may fail. Choose a model that supports tool calling.",
   "模型服务一直没有回应。本机模型第一次加载较慢，可以稍后再试。":
     "The model service did not answer. A local model is slow to load the first time, so you can try again in a moment.",
+  "请填写接口地址，它写在模型服务商的文档里": "Enter the API address. You find it in the provider's documentation.",
   "请填写模型名，它写在模型服务商的文档里": "Enter a model name. You find it in the provider's documentation.",
   "上下文长度无效，请填写 token 数，例如 128000": "The context length is not valid. Enter a number of tokens, for example 128000.",
 };

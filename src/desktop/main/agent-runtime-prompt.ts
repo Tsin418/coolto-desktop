@@ -1,5 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
+import { unfinishedText } from "../../agent/model-output-recovery.js";
 import type {
   AgentPromptInput,
   MessageAttachment,
@@ -14,11 +15,11 @@ import {
 } from "./resume-run-feedback.js";
 import { canonicalizeResumeBoundaryResponse } from
   "./resume-boundary-response.js";
-import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
+import { tailoredResumeFallbackDecision } from
   "../../resume/strategy/tailored-fallback.js";
 import { requestResumeStrategyChoice } from
   "../../resume/strategy/choice-approval.js";
-import { replaceFailedResumeRunWithStrategyMessage } from
+import { replaceFailedResumeRunWithStrategyMessage, strategyFallbackMessage } from
   "./resume-strategy-messages.js";
 import { userChangeDone } from "./user-draft-edit.js";
 import { resumeContinuationDecision } from "./resume-continuation.js";
@@ -113,7 +114,7 @@ export async function executeAgentPrompt(
     );
     const messages = replaceFailedResumeRunWithStrategyMessage(
       context.agent.getMessages(),
-      STRATEGY_FALLBACK_MESSAGE,
+      strategyFallbackMessage(proposed),
     );
     context.agent.replaceMessages(messages);
     return { messages };
@@ -146,12 +147,18 @@ export async function executeAgentPrompt(
   context.agent.replaceMessages(messagesWithFeedback);
   return { messages: messagesWithFeedback };
 }
+/** Only the text of the answer that broke off stays; "error" keeps it out of the next request. */
 function discardFailedRunMessages(
   context: ConversationAgentContext,
 ): void {
   const messages = context.agent.getMessages();
   const lastUserIndex = messages.findLastIndex((message) => message.role === "user");
-  if (lastUserIndex >= 0) context.agent.replaceMessages(messages.slice(0, lastUserIndex + 1));
+  if (lastUserIndex < 0) return;
+  const last = messages.at(-1);
+  const written = last?.role === "assistant" && last.stopReason === "error" ? unfinishedText(last) : [];
+  const { errorMessage: _error, ...answer } = last as Extract<AgentMessage, { role: "assistant" }>;
+  context.agent.replaceMessages([...messages.slice(0, lastUserIndex + 1),
+    ...(written.length > 0 ? [{ ...answer, content: written }] : [])]);
 }
 
 

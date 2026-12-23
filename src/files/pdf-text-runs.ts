@@ -57,12 +57,20 @@ function yearOf(date: string): number { return Number(new RegExp(YEAR, "u").exec
 /** A narrow cell wraps its dates. The rest stands right below, at the same left edge. */
 function wholePeriods(runs: readonly TextRun[]): TextRun[] {
   const rests = new Set<TextRun>();
+  const falling = [...runs].sort((left, right) => right.y - left.y);
+  const places = new Map(falling.map((run, index) => [run, index]));
   for (const run of runs) {
     const rest = OPEN_YEAR.test(run.str) ? MONTH : OPEN_END.test(run.str) ? END : undefined;
     if (!rest) continue;
-    const [below] = runs.filter((other) => Math.abs(other.x - run.x) <= SAME_LINE && other.y < run.y - SAME_LINE)
-      .sort((left, right) => right.y - left.y);
-    if (!below || !rest.test(below.str) || run.y - below.y > run.height * WRAPPED_LINE_HEIGHT) continue;
+    let below: TextRun | undefined;
+    for (let at = places.get(run)! + 1; at < falling.length; at += 1) {
+      const other = falling[at]!;
+      if (run.y - other.y > run.height * WRAPPED_LINE_HEIGHT) break;
+      if (Math.abs(other.x - run.x) > SAME_LINE || other.y >= run.y - SAME_LINE) continue;
+      below = other;
+      break;
+    }
+    if (!below || !rest.test(below.str)) continue;
     // An earlier date is the start of the next job, not the end of this one.
     if (yearOf(below.str) < yearOf(run.str)) continue;
     run.str += ` ${below.str}`;

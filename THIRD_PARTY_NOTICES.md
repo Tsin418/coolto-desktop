@@ -20,7 +20,9 @@ How this list was made: dependency licences were read from `package-lock.json` a
 | --- | --- | --- | --- |
 | `build/material-ocr/eng.traineddata`, `chi_sim.traineddata` | Tesseract OCR data for English and Simplified Chinese | Apache-2.0 according to the upstream Tesseract `tessdata` project | Not confirmed locally. The files contain no licence text, and the repository does not record the download address or upstream version |
 | `src/desktop/renderer/src/resume/template/fonts/NotoSerifSC-Regular.ttf` | Noto Serif SC 2.02, the Chinese resume font. Modified: static Regular weight, one glyph per character, layout tables removed (see `scripts/build-resume-fonts.py`) | SIL OFL 1.1 | Confirmed: [`third_party/noto-serif-sc/OFL.txt`](third_party/noto-serif-sc/OFL.txt) |
+| `src/desktop/renderer/src/resume/template/fonts/NotoSerifSC-Bold.ttf` | Noto Serif SC 2.02, the Chinese resume font for bold text. Modified: static Bold weight, one glyph per character, layout tables removed (see `scripts/build-resume-fonts.py`) | SIL OFL 1.1 | Confirmed: [`third_party/noto-serif-sc/OFL.txt`](third_party/noto-serif-sc/OFL.txt) |
 | `src/desktop/renderer/src/resume/template/fonts/LiberationSerif-Regular.ttf` | Liberation Serif 2.1.5, the Latin resume font, unmodified | SIL OFL 1.1 | Confirmed: [`third_party/liberation-serif/OFL.txt`](third_party/liberation-serif/OFL.txt) |
+| `src/desktop/renderer/src/resume/template/fonts/LiberationSerif-Bold.ttf` | Liberation Serif 2.1.5, the Latin resume font for bold text, unmodified | SIL OFL 1.1 | Confirmed: [`third_party/liberation-serif/OFL.txt`](third_party/liberation-serif/OFL.txt) |
 | `third_party/inter/OFL.txt` | Licence of the Inter font, which is installed from `@fontsource/inter` | SIL OFL 1.1 | Confirmed: [`third_party/inter/OFL.txt`](third_party/inter/OFL.txt) |
 
 SHA-256 of the OCR files, for comparison with an upstream copy:

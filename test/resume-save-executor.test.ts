@@ -58,13 +58,7 @@ function manager(gateway: ResumePublicationGateway) {
 }
 
 async function savePayload(): Promise<ResumeSaveApprovalPayload> {
-  const { proposalBuilder, ready } = await createReadySaveFixture();
-  return proposalBuilder.build({
-    candidateId: ready.candidateId,
-    expectedRevision: ready.revision,
-    title: "产品经理简历",
-    mode: "new_resume",
-  });
+  return (await createReadySaveFixture()).savePayload("产品经理简历");
 }
 
 class RecordingGateway implements ResumePublicationGateway {

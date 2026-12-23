@@ -101,7 +101,7 @@ export class SyncRecoveryStore {
       ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
     `).run(
       mutation.operationId, mutation.entityType, mutation.entityId, mutation.action,
-      mutation.expectedVersion, this.codec.encode(mutation.payload), createdAt, createdAt,
+      mutation.expectedVersion, this.codec.digest(mutation.payload), createdAt, createdAt,
     );
     this.database.prepare(`
       INSERT INTO sync_entities (

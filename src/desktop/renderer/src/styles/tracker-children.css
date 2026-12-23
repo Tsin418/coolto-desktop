@@ -152,10 +152,11 @@
   align-items: center;
   gap: 5px;
   font-size: 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tracker-card-schedule svg { flex: none; }
+/* A long title gives way; the icon and the date beside it stay. */
+.tracker-card-schedule b { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
 .calendar-child-event.interview { background: color-mix(in srgb, #8b68b8 12%, var(--surface)); }
 .calendar-child-event.reminder { background: color-mix(in srgb, #b9852d 12%, var(--surface)); }
 .calendar-child-event.interview i { background: #8b68b8; }

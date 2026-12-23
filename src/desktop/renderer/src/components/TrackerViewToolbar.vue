@@ -21,7 +21,7 @@ const options = computed(() => APPLICATION_ORDERS.map((value) => ({ value, label
       <DialogSelect :model-value="order" :options="options" :aria-label="$t('排序')"
         @update:model-value="order = $event as ApplicationOrder" />
     </div>
-    <div class="tracker-stage-legend" :aria-label="$t('阶段颜色说明')">
+    <div class="tracker-stage-legend" role="group" :aria-label="$t('阶段颜色说明')">
       <span v-for="column in APPLICATION_BOARD_COLUMNS" :key="column.key" :class="`stage-${column.key}`">
         <i aria-hidden="true" />{{ $t(column.title) }}
       </span>

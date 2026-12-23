@@ -30,6 +30,8 @@ import { translateSentences } from "../i18n/host-sentences";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { artifactsWithCurrentNames } from "../resume-workspace/artifacts-with-current-names";
 import { editSentMessage } from "../chat/edit-sent-message";
+import { unansweredMessage } from "../chat/chat-session-helpers";
+import { terminalActions } from "../chat/continue-request";
 import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
 const props = defineProps<{
   shell: AppShell;
@@ -92,7 +94,7 @@ const showRunTerminal = computed(() => {
   return !pendingApproval.value;
 });
 /** The last message got no answer: asking again sends that message, not another one. */
-const unanswered = computed(() => current.value?.messages.at(-1)?.role === "user");
+const unanswered = computed(() => unansweredMessage(current.value) !== undefined);
 /** The last thing the user said, while the message box is theirs to use. */
 const editableId = computed(() => running.value || props.composerDisabled || props.composerGuided
   ? undefined : current.value?.messages.filter((message) => message.role === "user").at(-1)?.id);
@@ -100,10 +102,8 @@ const editMessage = (message: ChatMessage) => editSentMessage(message, {
   restoreFile: conversationAttachment.restore, reference: props.shell.referenceOf(message) });
 const { elapsed: streamingElapsed } = useStreamingElapsed(props.shell.running);
 function sendRequest(text: string): void { void send(translateSentences(text)); }
-function continueLastRun(): void { sendRequest("请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。"); }
-function restartLastRun(): void {
-  void (unanswered.value ? retry() : sendRequest("请重新开始刚才的任务，重新检查当前资料后执行；不要复用失败的中间状态。"));
-}
+const { continueLastRun, restartLastRun } = terminalActions({
+  lastRun: () => current.value?.lastRun, unanswered: () => unanswered.value, resumeTask: props.shell.resumeTask, retry, sendRequest });
 </script>
 <template>
       <ChatHeaderHost :shell="shell" />

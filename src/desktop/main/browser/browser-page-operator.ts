@@ -2,8 +2,11 @@ import type { WebContents } from "electron";
 import type {
   BrowserFieldWriteRecord,
   BrowserPageOperator,
+  FieldWriteOutcome,
   FileUploadOutcome,
   FormElementSummary,
+  OpenField,
+  PageObservationNotes,
   WriteAccessCheck,
 } from "../../../browser/types.js";
 import { evaluateClickTarget } from "./browser-click-guards.js";
@@ -11,41 +14,30 @@ import {
   fillPageField,
   performPageClick,
   readClickTargetHint,
+  readRawSummaries,
   scrollPageToElement,
   selectPageOption,
   setPageChecked,
   tagPageElements,
+  type WriteFieldMeta,
 } from "./browser-content-writer.js";
-import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { readBrowserFrameSummary, type BrowserFrameSummary } from "./browser-frame-summary.js";
 import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 import { readFileFieldLabel, uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
+import {
+  readCheckableState, readExactFieldValue, readLiveFieldValues, type LiveFieldValue,
+} from "./browser-live-values.js";
+import { observationNotes, openFieldsOf } from "./browser-open-fields.js";
 import { BrowserPageAccessState } from "./browser-page-access-state.js";
-export interface ActiveTabContext {
-  tabId: string;
-  origin: string | null;
-  webContents: WebContents;
-}
-export interface ActiveTabResolver {
-  /** 返回当前活跃标签的执行上下文；无活跃标签或浏览器未打开时抛错。 */
-  resolve(): ActiveTabContext;
-  /** 窗口内全部标签页 id，用于发现点击新开的后台标签页。 */
-  openTabIds?(): string[];
-}
-export interface ReviewStarter {
-  /** 由 BrowserWindowManager 提供：给定 fillLog 后注入 Overlay 并开启轮询。 */
-  start(records: BrowserFieldWriteRecord[]): Promise<void>;
-}
-export interface WriteAccessLifecycle {
-  onGranted(): void;
-  onRevoked(): void;
-}
-export interface FilePicker {
-  pick(options: { accept: string; multiple: boolean }): Promise<string[]>;
-}
+import type {
+  ActiveTabContext, ActiveTabResolver, FilePicker, ReviewStarter, WriteAccessLifecycle,
+} from "./browser-page-operator-ports.js";
+
+export type * from "./browser-page-operator-ports.js";
+
 export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #accessState: BrowserPageAccessState;
   readonly #fillLog = new BrowserFillLog();
@@ -109,35 +101,47 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.gate.touch();
     return result;
   }
-  public async fillField(fillId: string, value: string): Promise<void> {
+  public async fillField(fillId: string, value: string): Promise<FieldWriteOutcome> {
     const ctx = await this.#requireWritableField(fillId);
     const valueBefore = await readExactFieldValue(ctx.webContents, fillId);
-    const meta = await fillPageField(ctx.webContents, fillId, value);
-    this.#fillLog.record(fillId, {
-      ...meta, valueBefore: valueBefore ?? meta.valueBefore, valueAfter: value,
-    }, ctx.tabId);
-    this.gate.touch();
+    const meta = await fillPageField(ctx.webContents, fillId, value, this.#entryCheck(ctx));
+    return this.#written(fillId, meta, ctx, valueBefore);
   }
 
-  public async selectOption(fillId: string, value: string): Promise<void> {
+  public async selectOption(fillId: string, value: string): Promise<FieldWriteOutcome> {
     const ctx = await this.#requireWritableField(fillId);
     const valueBefore = await readExactFieldValue(ctx.webContents, fillId);
-    const meta = await selectPageOption(ctx.webContents, fillId, value);
+    const meta = await selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx));
+    return this.#written(fillId, meta, ctx, valueBefore);
+  }
+
+  public async setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
+    const ctx = await this.#requireWritableField(fillId);
+    return this.#written(fillId, await setPageChecked(ctx.webContents, fillId, checked), ctx, null);
+  }
+
+  /** What a list or calendar shows is judged like every click before it is pressed. */
+  #entryCheck(ctx: ActiveTabContext): (entryId: string) => Promise<void> {
+    return async (entryId) => {
+      await assertNotUserOnlyField(ctx.webContents, entryId);
+      await this.#assertClickable(ctx, entryId);
+      this.#requireGranted();
+    };
+  }
+
+  #written(
+    fillId: string, meta: WriteFieldMeta, ctx: ActiveTabContext, exactBefore: string | null,
+  ): FieldWriteOutcome {
+    const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting } = meta;
     this.#fillLog.record(fillId, {
-      ...meta, valueBefore: valueBefore ?? meta.valueBefore,
+      elementType, label, valueAfter,
+      valueBefore: elementType === "choice" ? valueBefore : exactBefore ?? valueBefore,
     }, ctx.tabId);
     this.gate.touch();
+    return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}) };
   }
 
-  public async setChecked(fillId: string, checked: boolean): Promise<void> {
-    const ctx = await this.#requireWritableField(fillId);
-    const meta = await setPageChecked(ctx.webContents, fillId, checked);
-    this.#fillLog.record(fillId, meta, ctx.tabId);
-    this.gate.touch();
-  }
-
-  public async clickElement(fillId: string): Promise<{ openedTabIds: string[] }> {
-    const ctx = await this.#requireWritableField(fillId);
+  async #assertClickable(ctx: ActiveTabContext, fillId: string): Promise<void> {
     const hint = await readClickTargetHint(ctx.webContents, fillId);
     if (!hint) throw new Error("目标元素不存在（element_not_found）");
     const guard = evaluateClickTarget(hint, ctx.origin);
@@ -147,6 +151,11 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
           "该按钮疑似提交/发送控件，Agent 禁止点击；请让用户手动完成提交",
       );
     }
+  }
+
+  public async clickElement(fillId: string): Promise<{ openedTabIds: string[] }> {
+    const ctx = await this.#requireWritableField(fillId);
+    await this.#assertClickable(ctx, fillId);
     const before = new Set(this.activeTab.openTabIds?.() ?? []);
     const picked = await this.#choices.around(ctx.webContents, ctx.tabId, fillId,
       () => performPageClick(ctx.webContents, fillId));
@@ -177,21 +186,17 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async readFrameSummary(): Promise<BrowserFrameSummary> {
     return readBrowserFrameSummary(this.activeTab.resolve());
   }
-  public async readCheckableState(fillId: string): Promise<boolean | null> {
-    const context = this.activeTab.resolve();
-    const executions = await executeInSameOriginFrames<boolean | null>(
-      context.webContents,
-      `(() => { const el = Array.from(document.querySelectorAll('[data-fill-id]')).find((item) => item.getAttribute('data-fill-id') === ${JSON.stringify(fillId)}); return el && (el.type === 'checkbox' || el.type === 'radio') ? !!el.checked : null; })()`,
-    );
-    return executions.find((item) => typeof item.value === "boolean")?.value ?? null;
+  public async readObservationNotes(): Promise<PageObservationNotes> {
+    return observationNotes(this.activeTab.resolve().webContents);
   }
-  public async readLiveFieldValues(): Promise<Array<{ fillId: string; currentValue: string; valueHash: string; name: string }>> {
-    const context = this.activeTab.resolve();
-    const executions = await executeInSameOriginFrames<Array<{ fillId: string; name: string; value: string; valueLength: number }>>(
-      context.webContents, `(() => Array.from(document.querySelectorAll('[data-fill-id]')).map((el) => { const value = (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '选中' : '未选中') : 'value' in el ? String(el.value || '') : el.isContentEditable ? String(el.innerText || '') : ''; return { fillId: el.getAttribute('data-fill-id') || '', name: el.getAttribute('name') || '', value, valueLength: value.length }; }))()`,
-    );
-    const values = executions.flatMap((execution) => Array.isArray(execution.value) ? execution.value : []);
-    return Promise.all(values.map(async (item) => { const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(item.value)); return { fillId: item.fillId, name: item.name, currentValue: item.value.slice(0, 500), valueHash: `${item.valueLength}:${Buffer.from(digest).toString("hex")}` }; }));
+  public async readOpenFields(): Promise<OpenField[]> {
+    return openFieldsOf(await readRawSummaries(this.#requireGranted().webContents));
+  }
+  public readCheckableState(fillId: string): Promise<boolean | null> {
+    return readCheckableState(this.activeTab.resolve().webContents, fillId);
+  }
+  public readLiveFieldValues(): Promise<LiveFieldValue[]> {
+    return readLiveFieldValues(this.activeTab.resolve().webContents);
   }
   public isReviewing(): boolean {
     return this.gate.isReviewing();
@@ -202,7 +207,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     return this.#fillLog.list(this.grantedTabId());
   }
   public grantedTabId(): string | null { return this.gate.snapshot().tabId; }
-  public enterReview(): void {
+  public enterReview(openFields: readonly OpenField[] = []): void {
     const snapshot = this.getFillLog();
     if (snapshot.length === 0) {
       throw new Error("fillLog 为空，无法进入审核阶段");
@@ -210,7 +215,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#reviewedTabId = this.grantedTabId();
     this.gate.setReviewing(true);
     this.#accessState.changed();
-    void this.reviewStarter.start(snapshot).catch(() => {
+    void this.reviewStarter.start(snapshot, openFields).catch(() => {
       // 注入失败时回滚 reviewing 位，让 Agent 有机会重试。
       this.gate.setReviewing(false);
       this.#accessState.changed();
@@ -238,7 +243,4 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     if (current.tabId !== tabId) throw new Error("活跃标签页已变化，请重新观察");
     return current;
   }
-}
-async function readExactFieldValue(contents: WebContents, fillId: string): Promise<string | null> {
-  try { const executions = await executeInSameOriginFrames<string | null>(contents, `(() => { const el = Array.from(document.querySelectorAll('[data-fill-id]')).find((item) => item.getAttribute('data-fill-id') === ${JSON.stringify(fillId)}); return el && 'value' in el ? String(el.value || '') : el?.isContentEditable ? String(el.innerText || '') : null; })()`); return executions.find((item) => typeof item.value === "string")?.value ?? null; } catch { return null; }
 }

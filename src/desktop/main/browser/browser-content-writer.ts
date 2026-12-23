@@ -1,42 +1,36 @@
 import type { WebContents } from "electron";
 
+import { parsePageDate } from "../../../browser/page-date.js";
 import type { FormElementSummary } from "../../../browser/types.js";
-import { buildTagElementsScript } from "./browser-writer-scripts.js";
-import {
-  buildClickScript,
-  buildFillScript,
-  buildScrollScript,
-  buildSelectScript,
-  buildSetCheckedScript,
-} from "./browser-writer-actions.js";
-import type { ClickTargetHint } from "./browser-click-guards.js";
-import { isUserOnlyFieldText } from "../../../browser/user-only-field-policy.js";
 import { browserSitePolicyForOrigin } from "../../../browser/site-policy-registry.js";
 import { tagAccessibleElements } from "./browser-accessibility-tagger.js";
+import { pickCalendarDate } from "./browser-calendar-picker.js";
+import { buildSetCheckedScript } from "./browser-check-script.js";
+import type { ClickTargetHint } from "./browser-click-guards.js";
+import { normalizeSummary, type RawFieldSummary } from "./browser-element-summary.js";
+import { buildFillScript } from "./browser-fill-script.js";
+import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { buildLazySectionsScript } from "./browser-lazy-sections-script.js";
+import { listPickerHost, pickListOption, type ListPickerHost, type PickedOption } from "./browser-list-picker.js";
 import { runPageScript } from "./browser-page-script.js";
 import {
   runWithBrowserClickTargetHighlight,
   runWithBrowserTargetHighlight,
 } from "./browser-target-highlight.js";
+import { buildClickScript, buildScrollScript, buildSelectScript } from "./browser-writer-actions.js";
+import { buildTagElementsScript } from "./browser-writer-scripts.js";
+
+export { normalizeSummary } from "./browser-element-summary.js";
 
 const MAX_TAG_ELEMENTS = 200;
 
-/**
- * B4: 写脚本可选返回的字段级元数据。fill/select/setChecked 成功时携带；
- * BrowserPageOperator 据此写入 fillLog 供 Overlay 审核阶段展示。
- */
-export interface WriteFieldMeta {
-  valueBefore: string;
-  valueAfter: string;
-  label: string;
-  elementType:
-    | "input"
-    | "textarea"
-    | "select"
-    | "checkbox"
-    | "radio"
-    | "contenteditable";
+/** What a write left behind: `valueAfter` is what the page shows, not what was asked for. */
+export interface WriteFieldMeta extends BrowserFieldWriteMeta {
+  /** The page's own complaint about the value; page data. */
+  problem: string;
+  newFields: number;
+  waiting?: boolean;
 }
 
 /**
@@ -49,11 +43,7 @@ export async function tagPageElements(
   origin?: string | null,
   preferredText?: string,
 ): Promise<FormElementSummary[]> {
-  const executions = await executeInSameOriginFrames<FormElementSummary[]>(
-    contents, buildTagElementsScript(MAX_TAG_ELEMENTS),
-  );
-  const dom = executions.flatMap((execution) =>
-    Array.isArray(execution.value) ? execution.value.map(normalizeSummary) : []);
+  const dom = (await readRawSummaries(contents)).map(normalizeSummary);
   if (!origin || !browserSitePolicyForOrigin(origin)) return dom;
   const accessible = (await tagAccessibleElements(
     contents, MAX_TAG_ELEMENTS, preferredText,
@@ -64,28 +54,61 @@ export async function tagPageElements(
   return [...merged.values()].slice(0, MAX_TAG_ELEMENTS);
 }
 
+/** For the host only: still holds answers that the model must not see. */
+export async function readRawSummaries(contents: WebContents): Promise<RawFieldSummary[]> {
+  // Best effort: a page that cannot be scrolled is described as it is.
+  await executeInSameOriginFrames(contents, buildLazySectionsScript(), { timeoutMs: 6000 })
+    .catch(() => undefined);
+  const executions = await executeInSameOriginFrames<RawFieldSummary[]>(
+    contents, buildTagElementsScript(MAX_TAG_ELEMENTS),
+  );
+  return executions.flatMap((execution) => Array.isArray(execution.value) ? execution.value : []);
+}
+
 export async function fillPageField(
   contents: WebContents,
   fillId: string,
   value: string,
+  check: ListPickerHost["check"] = async () => undefined,
 ): Promise<WriteFieldMeta> {
-  const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    runPageScript(contents, buildFillScript(fillId, value)),
-  ) as WriteScriptResult;
-  ensureOk(result, "fillField");
-  return extractMeta(result, "input");
+  return runWithBrowserTargetHighlight(contents, fillId, async () => {
+    const date = parsePageDate(value);
+    const outcome = date
+      ? await pickCalendarDate(listPickerHost(contents, check), fillId, value, date) : null;
+    if (outcome?.kind === "picked") return pickedMeta(outcome.picked);
+    const result = await runPageScript<WriteScriptResult>(
+      contents, buildFillScript(fillId, outcome?.text ?? value),
+    );
+    ensureOk(result, "fillField");
+    if (value.trim() && result.valueAfter !== undefined && !result.valueAfter.trim()) {
+      throw new Error("not_kept：页面没有保留输入的文字，字段仍为空。它可能是可搜索的列表，" +
+        "请改用 browser_select_option；仍不行就留空并告诉用户自己填写");
+    }
+    return extractMeta(result, "input");
+  });
 }
 
+/** Any list: native ones directly, lists and calendars the page draws itself by opening them. */
 export async function selectPageOption(
   contents: WebContents,
   fillId: string,
   value: string,
+  check: ListPickerHost["check"] = async () => undefined,
 ): Promise<WriteFieldMeta> {
-  const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    runPageScript(contents, buildSelectScript(fillId, value)),
-  ) as WriteScriptResult;
-  ensureOk(result, "selectOption");
-  return extractMeta(result, "select");
+  return runWithBrowserTargetHighlight(contents, fillId, async () => {
+    const result = await runPageScript<WriteScriptResult>(contents, buildSelectScript(fillId, value));
+    if (result?.ok) return extractMeta(result, "select");
+    if (result?.reason === "option_not_found") {
+      throw new Error(`option_not_found：没有「${value}」这个选项，字段保持原样。可选项（页面数据）：\n` +
+        `${JSON.stringify(result.options ?? [])}\n只能选意思相同的一项并逐字传入；没有对应项时留空并告诉用户。`);
+    }
+    if (result?.reason !== "not_select") ensureOk(result, "selectOption");
+    const host = listPickerHost(contents, check);
+    const date = parsePageDate(value);
+    const outcome = date ? await pickCalendarDate(host, fillId, value, date) : null;
+    if (outcome?.kind === "picked") return pickedMeta(outcome.picked);
+    return pickedMeta(await pickListOption(host, fillId, value));
+  });
 }
 
 export async function setPageChecked(
@@ -94,8 +117,8 @@ export async function setPageChecked(
   checked: boolean,
 ): Promise<WriteFieldMeta> {
   const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    runPageScript(contents, buildSetCheckedScript(fillId, checked)),
-  ) as WriteScriptResult;
+    runPageScript<WriteScriptResult>(contents, buildSetCheckedScript(fillId, checked)),
+  );
   ensureOk(result, "setChecked");
   return extractMeta(result, "checkbox");
 }
@@ -105,8 +128,8 @@ export async function scrollPageToElement(
   fillId: string,
 ): Promise<void> {
   const result = await runWithBrowserTargetHighlight(contents, fillId, () =>
-    runPageScript(contents, buildScrollScript(fillId)),
-  ) as WriteScriptResult;
+    runPageScript<WriteScriptResult>(contents, buildScrollScript(fillId)),
+  );
   ensureOk(result, "scrollTo");
 }
 
@@ -130,8 +153,8 @@ export async function performPageClick(
   fillId: string,
 ): Promise<void> {
   const result = await runWithBrowserClickTargetHighlight(contents, fillId, () =>
-    runPageScript(contents, buildClickScript(fillId, "click")),
-  ) as WriteScriptResult;
+    runPageScript<WriteScriptResult>(contents, buildClickScript(fillId, "click")),
+  );
   if (result?.clicked === false) {
     throw new PageClickNotPerformedError(result.reason ?? "click 未执行");
   }
@@ -142,80 +165,43 @@ interface WriteScriptResult {
   ok: boolean;
   clicked?: boolean;
   reason?: string;
+  options?: string[];
   valueBefore?: string;
   valueAfter?: string;
   label?: string;
   elementType?: string;
+  problem?: string;
+  newFields?: number;
 }
 
 function ensureOk(result: WriteScriptResult, op: string): void {
   if (!result || result.ok) return;
+  if (result.reason === "opens_a_list") {
+    throw new Error("opens_a_list：该字段不能打字，请用 browser_select_option 从列表或日历中选择");
+  }
   throw new Error(result.reason ?? `${op} 执行失败`);
 }
+
+function pickedMeta(picked: PickedOption): WriteFieldMeta {
+  return {
+    elementType: "choice", label: picked.label, valueBefore: picked.before.slice(0, 500),
+    valueAfter: picked.shown.slice(0, 500), problem: picked.problem, newFields: 0,
+    ...(picked.waiting ? { waiting: true } : {}),
+  };
+}
+
+const ELEMENT_TYPES = ["input", "textarea", "select", "checkbox", "radio", "contenteditable"] as const;
 
 function extractMeta(
   result: WriteScriptResult,
   fallbackType: WriteFieldMeta["elementType"],
 ): WriteFieldMeta {
-  const raw = String(result.elementType ?? fallbackType);
-  const elementType = normalizeMetaType(raw, fallbackType);
   return {
-    valueBefore: String(result.valueBefore ?? "").slice(0, 500),
-    valueAfter: String(result.valueAfter ?? "").slice(0, 500),
-    label: String(result.label ?? "").slice(0, 200),
-    elementType,
+    valueBefore: String(result?.valueBefore ?? "").slice(0, 500),
+    valueAfter: String(result?.valueAfter ?? ""),
+    label: String(result?.label ?? "").slice(0, 200),
+    elementType: ELEMENT_TYPES.find((type) => type === result?.elementType) ?? fallbackType,
+    problem: String(result?.problem ?? "").slice(0, 160),
+    newFields: Number(result?.newFields ?? 0),
   };
-}
-
-function normalizeMetaType(
-  value: string,
-  fallback: WriteFieldMeta["elementType"],
-): WriteFieldMeta["elementType"] {
-  switch (value) {
-    case "input":
-    case "textarea":
-    case "select":
-    case "checkbox":
-    case "radio":
-    case "contenteditable":
-      return value;
-    default:
-      return fallback;
-  }
-}
-
-/** Exported for tests: the only shape of a page element that reaches the model. */
-export function normalizeSummary(raw: FormElementSummary & { fieldName?: string }): FormElementSummary {
-  // What the user typed into a field only they may answer stays on the page.
-  const personal = [raw.label, raw.placeholder, raw.fieldName]
-    .some((name) => !!name && isUserOnlyFieldText(String(name)));
-  return {
-    fillId: String(raw.fillId ?? ""),
-    elementType: normalizeElementType(raw.elementType),
-    ...(raw.inputType ? { inputType: String(raw.inputType) } : {}),
-    ...(raw.role ? { role: String(raw.role).slice(0, 80) } : {}),
-    ...(raw.text ? { text: String(raw.text).slice(0, 300) } : {}),
-    label: String(raw.label ?? "").slice(0, 200),
-    placeholder: String(raw.placeholder ?? "").slice(0, 200),
-    required: Boolean(raw.required),
-    ...(raw.currentValue !== undefined && !personal
-      ? { currentValue: String(raw.currentValue).slice(0, 500) }
-      : {}),
-  };
-}
-
-function normalizeElementType(
-  value: FormElementSummary["elementType"] | string | undefined,
-): FormElementSummary["elementType"] {
-  switch (value) {
-    case "input":
-    case "textarea":
-    case "select":
-    case "button":
-    case "a":
-    case "contenteditable":
-      return value;
-    default:
-      return "other";
-  }
 }

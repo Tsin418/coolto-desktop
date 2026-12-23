@@ -11,6 +11,7 @@ const {
   repositoryResumePreview,
   resumeWorkspace,
   returnToJobRepository,
+  running,
 } = props.shell;
 </script>
 
@@ -33,6 +34,9 @@ const {
     :local-save-state="resumeWorkspace.localSaveState.value"
     :repository-preview="repositoryResumePreview"
     :line-spacing-percent="resumeWorkspace.lineSpacing.percent.value"
+    :text-size-percent="resumeWorkspace.lineSpacing.textPercent.value"
+    :layout-saving="resumeWorkspace.lineSpacing.saving.value"
+    :generating="running"
     @edit="resumeWorkspace.edit"
     @autosave="resumeWorkspace.autosave"
     @restore="resumeWorkspace.restore"
@@ -40,5 +44,8 @@ const {
     @reject="resumeWorkspace.resolvePending('reject')"
     @back="returnToJobRepository"
     @line-spacing-maximum="resumeWorkspace.lineSpacing.updateMaximum"
+    @text-size-maximum="resumeWorkspace.lineSpacing.updateTextMaximum"
+    @fit-page="resumeWorkspace.lineSpacing.fit"
+    @reset-layout="resumeWorkspace.lineSpacing.reset"
   />
 </template>

@@ -7,6 +7,7 @@ import type {
   BrowserFieldWriteRecord,
   CaptchaDetection,
   FieldReviewDecision,
+  OpenField,
   ReviewOutcome,
 } from "../../../browser/types.js";
 import { BrowserCaptchaDetector } from "./browser-captcha-detector.js";
@@ -44,11 +45,13 @@ export class BrowserReviewOrchestrator {
   }
 
   /** BrowserPageOperator.enterReview 触发；此处只做副作用。 */
-  public async startReview(records: BrowserFieldWriteRecord[]): Promise<void> {
+  public async startReview(
+    records: BrowserFieldWriteRecord[], openFields: readonly OpenField[] = [],
+  ): Promise<void> {
     const contents = this.deps.activeWebContents();
     if (!contents) throw new Error("无活跃标签，无法启动审核");
     this.deps.emitFillProgress(records, true);
-    await this.#overlay.start(contents, records, this.deps.presentation(), {
+    await this.#overlay.start(contents, records, { ...this.deps.presentation(), openFields }, {
       onDecision: (fillId, decision) =>
         this.deps.emitReviewDecision(fillId, decision),
       onComplete: (outcome) => this.#finish(outcome),

@@ -1,0 +1,87 @@
+/* For a screen reader only: a heading or a word that the eye gets from the layout. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The browser's own ring is a thin orange line, 2.3:1 on the light theme. :where() leaves every
+   component that draws its own ring as it is. */
+:where(:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* A dialog holds the focus until Tab goes to its first control; it is seen without a ring. */
+:where([aria-modal="true"]):focus-visible {
+  outline: none;
+}
+
+/* Main actions that wait for input, in the look the send button has had all along: a faded
+   dark button had white letters on light grey. */
+.primary-button:disabled,
+.small-primary-button:disabled,
+.secondary-button:disabled,
+.small-secondary-button:disabled,
+.send-button:disabled {
+  background: var(--surface-strong);
+  color: var(--muted);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* High contrast of the system: it drops backgrounds and shadows, and with them the frame of a
+   dialog, the chosen row and the focus ring. */
+@media (forced-colors: active) {
+  .dialog-card,
+  .popover,
+  .sidebar,
+  .composer,
+  .user-bubble,
+  .primary-button,
+  .secondary-button,
+  .small-primary-button,
+  .small-secondary-button,
+  .send-button,
+  .approval-card {
+    border: 1px solid ButtonBorder;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 1px;
+  }
+
+  .active,
+  .selected,
+  [aria-current]:not([aria-current="false"]),
+  [aria-pressed="true"],
+  [aria-selected="true"] {
+    outline: 2px solid ButtonText;
+    outline-offset: -2px;
+  }
+
+  :disabled {
+    color: GrayText;
+    opacity: 1;
+  }
+
+  * {
+    scrollbar-color: auto !important;
+  }
+}

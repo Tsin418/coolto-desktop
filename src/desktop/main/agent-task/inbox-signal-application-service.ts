@@ -8,6 +8,8 @@ import type {
 } from "../../../inbox-signals/inbox-action-types.js";
 import type { ApplicationRecord, ApplicationStatus, ApplicationUpdateInput } from "../../../tracker/types.js";
 import { mailHistoryReason, mailStatusPath } from "../../../inbox-signals/mail-tracker-rules.js";
+import { matchNotes, suspicionNotes } from "../../../inbox-signals/mail-update-notes.js";
+import { signalMailText } from "../../../inbox-signals/signal-interview-check.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 
 interface StoredProposal {
@@ -34,6 +36,8 @@ export class InboxSignalApplicationService {
     if (signal.status === "ignored") throw new Error("忽略的邮件信号不能推进 Tracker");
     const application = await this.applications.getApplication(signal.applicationId);
     const action = actionFor(signal.kind, application);
+    const mail = await signalMailText(this.harness, signal);
+    const saved = mail === null ? [] : (await this.applications.listApplications({ limit: 200 })).items;
     const view: InboxApplicationProposalView = {
       id: uuidV7(), taskId: task.id, signalId: signal.id,
       signalContentHash: signal.contentHash, applicationId: application.id,
@@ -43,6 +47,8 @@ export class InboxSignalApplicationService {
       confidence: signal.confidence, evidenceQuotes: signal.evidenceQuotes,
       currentStatus: application.status, targetStatus: action.targetStatus,
       clearPendingConfirmation: action.clearPendingConfirmation,
+      notes: mail === null ? ["not_compared"]
+        : [...matchNotes([mail], application, saved), ...suspicionNotes([mail])],
       preparedAt: new Date().toISOString(),
     };
     this.#proposals.set(view.id, {

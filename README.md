@@ -18,6 +18,11 @@ Coolto 是一个求职用的桌面应用。它帮你整理经历、对照岗位�
 
 [Releases](https://github.com/JsChen766/coolto-desktop/releases) 里的版本如果附有安装包，可以直接下载安装；没有附安装包的版本要像下面这样从源码运行。
 
+安装包没有开发者签名，第一次打开时系统会显示安全警告：
+
+- Windows：点「更多信息」，再点「仍要运行」。
+- macOS：先双击打开一次并关掉提示，再到「系统设置 → 隐私与安全性」点「仍要打开」，这个按钮大约保留一小时。更新后如果询问钥匙串权限，选「始终允许」。
+
 需要 [Git](https://git-scm.com/) 和 [Node.js](https://nodejs.org/) 22.13 或更高版本。下面的命令在 Windows（cmd 或 PowerShell）、macOS 和 Linux 上相同：
 
 ```text
@@ -104,13 +109,13 @@ Coolto 按接口地址决定发送哪些参数：DeepSeek 使用它自己的参�
 
 ### 数据存在哪里
 
-数据放在 Electron 的用户数据目录。从源码运行时，它是：
+数据放在 Electron 的用户数据目录。安装版和从源码运行用的是同一个文件夹：
 
 - Windows：`%APPDATA%\coolto-local-agent`
 - macOS：`~/Library/Application Support/coolto-local-agent`
 - Linux：`~/.config/coolto-local-agent`
 
-安装版的文件夹叫 `Coolto`，自己打的[本地试用包](#构建与打包)叫 `Coolto Local`，都在同一个上级目录里。三份数据互不相通。
+自己打的[本地试用包](#构建与打包)使用旁边的 `Coolto Local`，两份数据互不相通。卸载应用不会删除数据。
 
 想用一份单独的数据试用，启动时指定一个文件夹（两个 `--` 都要写）：
 

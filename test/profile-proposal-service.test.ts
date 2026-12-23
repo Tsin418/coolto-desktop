@@ -180,7 +180,10 @@ test("a Profile update survives a restart, with the operation that made it", asy
     const [operation] = restarted.prepare("SELECT entity_type, payload FROM local_outbox WHERE status = 'pending'")
       .all() as Array<{ entity_type: string; payload: Uint8Array }>;
     assert.equal(operation?.entity_type, "user_profile");
-    assert.equal(codec.decode<Record<string, unknown>>(operation!.payload).contactEmail, "offline@example.test");
+    // The operation only recognizes a repeated write; the content is in the record.
+    assert.deepEqual(Buffer.from(operation!.payload),
+      codec.digest(entity("user-a", "Offline Alice", "offline@example.test").payload));
+    assert.equal(new LocalEntityStore(restarted, codec).get("user_profile", "user-a")?.payload.contactEmail, "offline@example.test");
     assert.equal(new LocalEntityStore(restarted, codec).get("user_profile", "user-a")?.syncStatus, "pending");
     restarted.close();
   } finally {

@@ -38,6 +38,7 @@ defineEmits<{
     <button
       class="new-chat-button icon-label"
       :class="{ active: activeView === 'agent_tasks' }"
+      :aria-current="activeView === 'agent_tasks' ? 'page' : undefined"
       type="button"
       :disabled="generating"
       :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
@@ -49,6 +50,7 @@ defineEmits<{
     <button
       class="new-chat-button icon-label"
       :class="{ active: activeView === 'experiences' }"
+      :aria-current="activeView === 'experiences' ? 'page' : undefined"
       type="button"
       :disabled="generating"
       :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
@@ -60,6 +62,7 @@ defineEmits<{
     <button
       class="new-chat-button icon-label"
       :class="{ active: activeView === 'library' }"
+      :aria-current="activeView === 'library' ? 'page' : undefined"
       type="button"
       :disabled="generating"
       :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
@@ -71,6 +74,7 @@ defineEmits<{
     <button
       class="new-chat-button icon-label"
       :class="{ active: activeView === 'material' }"
+      :aria-current="activeView === 'material' ? 'page' : undefined"
       type="button"
       :disabled="generating"
       :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
@@ -82,6 +86,7 @@ defineEmits<{
     <button
       class="new-chat-button icon-label"
       :class="{ active: activeView === 'tracker' }"
+      :aria-current="activeView === 'tracker' ? 'page' : undefined"
       type="button"
       :disabled="generating"
       :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"

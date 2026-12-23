@@ -4,11 +4,15 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 import { DEFAULT_LLM_BASE_URL, DEFAULT_LLM_MODEL_ID } from "../local-desktop.js";
 import { AGENT_TEMPERATURE, type AgentDependencies } from "./create-agent.js";
 import { isLoopbackAddress } from "./provider-address.js";
+import { tidyAnswers } from "./provider-answer-fetch.js";
+import { patientFetch } from "./provider-busy-retry.js";
+import { LOCAL_FIRST_WORD_MS, localPatience } from "./provider-local-patience.js";
 import { providerErrorMessage, PROVIDER_ERRORS, type ProviderRequestOutcome } from
   "./provider-error-message.js";
 import { resolveProviderModel } from "./provider-model.js";
 import { parameterTolerantFetch } from "./provider-parameter-retry.js";
-import { assertRoomForReply, observedFetch, withReadableErrors, WITHOUT_KEY } from "./provider-request.js";
+import { withoutUnopenedReasoning } from "./provider-reasoning-tags.js";
+import { assertRoomForReply, observedFetch, withReadableAnswers, WITHOUT_KEY } from "./provider-request.js";
 
 export { OPENAI_COMPAT_MAX_TOKENS_CEILING, resolveOpenAiCompatMaxTokens } from "./provider-model.js";
 
@@ -38,18 +42,26 @@ export function createOpenAiCompatibleDependencies(
   const streamSimple: Models["streamSimple"] = (modelInput, context, options) => {
     const apiKey = getApiKey?.().trim() ?? "";
     const outcome: ProviderRequestOutcome = { sent: false };
+    const provider = `${model.baseUrl}\n${model.id}`;
+    const send = local ? localPatience(options?.fetch) : options?.fetch;
+    const request = patientFetch(parameterTolerantFetch(send, provider), options?.maxRetries);
     // Always overrides a key the caller passes: that one may belong to another address.
     const stream = registry.streamSimple(modelInput, context, {
       ...options,
       ...(apiKey || !local ? { apiKey } : WITHOUT_KEY),
-      fetch: observedFetch(parameterTolerantFetch(options?.fetch, `${model.baseUrl}\n${model.id}`), outcome),
+      ...(local ? { timeoutMs: LOCAL_FIRST_WORD_MS } : {}),
+      maxRetries: 0,
+      fetch: observedFetch(tidyAnswers(request, provider, {
+        refused: (refusal) => { outcome.refusal = refusal; },
+        wroteCall: () => { outcome.wroteCall = true; },
+      }), outcome),
       onPayload: async (payload, payloadModel) => {
         const sent = await options?.onPayload?.(payload, payloadModel) ?? payload;
         assertRoomForReply(sent, options?.maxTokens ?? model.maxTokens);
         return sent;
       },
     });
-    return withReadableErrors(stream, (message) => apiKey || local
+    return withReadableAnswers(stream, withoutUnopenedReasoning, (message) => apiKey || local
       ? providerErrorMessage(message, outcome, { apiKey, local })
       : PROVIDER_ERRORS.notConfigured);
   };

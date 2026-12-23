@@ -16,6 +16,7 @@ import {
   resumeTargetLabel,
   shortDate,
 } from "../job-assets/job-repository-labels";
+import { vRoving } from "../lib/roving-list";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 
@@ -35,13 +36,14 @@ defineEmits<{
 </script>
 
 <template>
-  <div class="repository-asset-list" :aria-label="view === 'jobs' ? $t('岗位列表') : $t('简历列表')">
+  <div v-roving="'.repository-asset-row'" class="repository-asset-list" role="group" :aria-label="view === 'jobs' ? $t('岗位列表') : $t('简历列表')">
     <template v-if="view === 'jobs'">
       <button
         v-for="jd in jds"
         :key="jd.id"
         class="repository-asset-row"
         :class="{ active: selectedId === jd.id, archived: jd.archived }"
+        :aria-current="selectedId === jd.id ? 'true' : undefined"
         type="button"
         @click="$emit('selectJd', jd.id)"
       >
@@ -74,6 +76,7 @@ defineEmits<{
         :key="resume.entry.entryId"
         class="repository-asset-row"
         :class="{ active: selectedId === resume.entry.entryId, archived: resume.entry.cloud?.status === 'archived' }"
+        :aria-current="selectedId === resume.entry.entryId ? 'true' : undefined"
         type="button"
         @click="$emit('selectResume', resume.entry.entryId)"
       >
@@ -104,11 +107,12 @@ defineEmits<{
         :key="`delivery:${file.id}`"
         class="repository-asset-row delivery-resume-file-row"
         :class="{ active: selectedId === `delivery:${file.id}` }"
+        :aria-current="selectedId === `delivery:${file.id}` ? 'true' : undefined"
         type="button"
         @click="$emit('selectDeliveryFile', `delivery:${file.id}`)"
       >
-        <span class="delivery-resume-slot-marker" :aria-label="file.slot ? $tf('原始简历 {slot}', { slot: file.slot }) : $t('历史原始简历')">
-          <Star :size="17" fill="currentColor" aria-hidden="true" />
+        <span class="delivery-resume-slot-marker" aria-hidden="true">
+          <Star :size="17" fill="currentColor" />
           <b>{{ file.slot ?? '·' }}</b>
         </span>
         <span class="repository-asset-copy">

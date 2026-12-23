@@ -15,6 +15,7 @@ import { ref } from "vue";
 import type { ResumeDraftDetail } from "@desktop/types";
 import { translate, translateFormat } from "../i18n/locale";
 import IconButton from "./IconButton.vue";
+import ResumeDetailsPopover from "./ResumeDetailsPopover.vue";
 import ResumeLineSpacingControl from "./ResumeLineSpacingControl.vue";
 import { resumeDraftBlockedReason } from "../resume-workspace/resume-draft-status";
 import { joinReasons, shortfallReasons } from "../resume-workspace/resume-quality-mark";
@@ -38,6 +39,10 @@ const props = defineProps<{
   lineSpacingPercent: number;
   lineSpacingMaximum: number;
   lineSpacingSaving?: boolean;
+  textSizePercent: number;
+  textSizeMaximum: number;
+  textSizeLimit: number;
+  layoutAdjusted?: boolean;
 }>();
 
 defineEmits<{
@@ -50,19 +55,13 @@ defineEmits<{
   rename: [];
   previewLineSpacing: [value: number];
   commitLineSpacing: [value: number];
+  previewTextSize: [value: number];
+  commitTextSize: [value: number];
+  fitPage: [];
+  resetLayout: [];
 }>();
 
 const detailsOpen = ref(false);
-
-function percent(value: number | null): string {
-  return value === null ? translate("暂无") : `${(value * 100).toFixed(1)}%`;
-}
-
-function factLabel(value: ResumeDraftDetail["quality"]["factIntegrity"]): string {
-  if (value === "passed") return translate("已通过");
-  if (value === "failed") return translate("未通过");
-  return translate("待重新验证");
-}
 
 function deliverable(draft: ResumeDraftDetail): boolean {
   if (draft.pendingChange || !draft.deliveryManifest) return false;
@@ -106,7 +105,7 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
         :label="sidebarOpen ? $t('收起侧栏') : $t('展开侧栏')"
         @click="$emit('toggleSidebar')"
       />
-      <button class="chat-title" type="button" @click="$emit('rename')">
+      <button class="chat-title" type="button" :title="$t('重命名对话')" @click="$emit('rename')">
         {{ title }}
       </button>
     </div>
@@ -135,11 +134,19 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
         <ResumeLineSpacingControl
           :value="lineSpacingPercent"
           :maximum="lineSpacingMaximum"
+          :text-value="textSizePercent"
+          :text-maximum="textSizeMaximum"
+          :text-limit="textSizeLimit"
+          :adjusted="Boolean(layoutAdjusted)"
           :saving="lineSpacingSaving"
           :disabled="Boolean(resumeDraft.pendingChange)"
           @opened="detailsOpen = false"
           @preview="$emit('previewLineSpacing', $event)"
           @commit="$emit('commitLineSpacing', $event)"
+          @preview-text="$emit('previewTextSize', $event)"
+          @commit-text="$emit('commitTextSize', $event)"
+          @fit="$emit('fitPage')"
+          @reset="$emit('resetLayout')"
         />
         <IconButton
           :icon="CloudUpload"
@@ -169,35 +176,12 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
             {{ saveMessage }}
           </span>
         </span>
-        <div v-if="detailsOpen" class="resume-details-popover">
-          <div class="resume-detail-row">
-            <span>{{ $t('页面占比') }}</span>
-            <strong>{{ percent(resumeDraft.quality.pageUsageRatio) }}</strong>
-            <small>{{ $t('目标 92%') }}</small>
-          </div>
-          <div class="resume-detail-row">
-            <span>{{ $t('最低尾行') }}</span>
-            <strong>{{ percent(resumeDraft.quality.minimumBulletTailRatio) }}</strong>
-            <small>
-              {{ $t('目标') }} ≥ {{ percent(resumeDraft.quality.minimumBulletTailTargetRatio) }}
-            </small>
-          </div>
-          <div class="resume-detail-row">
-            <span>{{ $t('事实完整性') }}</span>
-            <strong>{{ factLabel(resumeDraft.quality.factIntegrity) }}</strong>
-          </div>
-          <div class="resume-detail-row">
-            <span>{{ $t('JD 覆盖') }}</span>
-            <strong v-if="resumeDraft.quality.jdCoverage">
-              {{ resumeDraft.quality.jdCoverage.covered }}/{{ resumeDraft.quality.jdCoverage.total }}
-            </strong>
-            <strong v-else>{{ $t('未关联 JD') }}</strong>
-          </div>
-        </div>
+        <ResumeDetailsPopover v-if="detailsOpen" :resume-draft="resumeDraft" />
       </div>
       <button
         class="preview-toggle icon-label"
         :class="{ active: artifactOpen }"
+        :aria-pressed="artifactOpen"
         type="button"
         @click="$emit('toggleArtifact')"
       >

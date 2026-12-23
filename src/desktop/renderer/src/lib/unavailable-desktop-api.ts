@@ -48,6 +48,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       get: unavailable,
       edit: unavailable,
       setLineSpacing: unavailable,
+      fitToPage: unavailable,
       restore: unavailable,
       accept: unavailable,
       reject: unavailable,
@@ -105,6 +106,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
     },
     jobAssets: {
       get: unavailable,
+      readJobPage: unavailable,
       prepareJdCreate: unavailable,
       prepareJdUpdate: unavailable,
       prepareJdStatus: unavailable,
@@ -200,7 +202,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       restore: { choose: unavailable, open: unavailable, apply: unavailable, cancel: unavailable },
       recovery: {
         check: unavailable, unreadable: unavailable, openFolder: unavailable, clear: unavailable,
-        unfinished: unavailable, dismissUnfinished: unavailable,
+        unfinished: unavailable, dismissUnfinished: unavailable, setAside: unavailable,
       },
     },
     browser: {

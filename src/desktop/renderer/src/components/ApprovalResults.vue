@@ -22,7 +22,6 @@ const heading = (result: ApprovalResultArtifact) =>
     :key="result.requestId"
     class="approval-result"
     :class="`is-${result.outcome}`"
-    role="status"
     data-testid="approval-result"
   >
     <CircleAlert v-if="result.outcome === 'failed'" :size="15" :stroke-width="1.8" aria-hidden="true" />

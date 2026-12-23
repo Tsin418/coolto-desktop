@@ -1,5 +1,5 @@
 import { EvidenceValidationError } from "../evidence-error.js";
-import { extractEvidenceNumbers } from "../evidence-numbers.js";
+import { unsupportedNumericClaims } from "../evidence-dates.js";
 import { applyCandidatePatch, type PatchedResumeCandidate } from "../workspace/candidate-patch.js";
 import { supplementalNumericEvidenceForBullet } from "../workspace/agent-content-state.js";
 import { ResumeWorkspaceError } from "../workspace/errors.js";
@@ -52,10 +52,7 @@ function editUnboundBullet(
     throw new ResumeWorkspaceError("bullet_not_found", `Bullet ${bulletId} was not found.`);
   }
   const cited = addedFacts(source, bulletId, item.source_experience_id ?? "");
-  const supported = extractEvidenceNumbers(cited);
-  if (extractEvidenceNumbers(text).some((value) => !supported.includes(value))) {
-    throw unsupportedNumbers(text, cited);
-  }
+  if (unsupportedNumericClaims(text, cited).length) throw unsupportedNumbers(text, cited);
   bullet.text = text;
   return { structure, bindings: structuredClone(source.bindings) };
 }
@@ -75,8 +72,6 @@ function addedFacts(source: ResumeWorkspace, bulletId: string, experienceId: str
 }
 
 function unsupportedNumbers(text: string, cited: string): Error {
-  const supported = extractEvidenceNumbers(cited);
-  const missing = [...new Set(extractEvidenceNumbers(text))].filter((value) => !supported.includes(value));
-  return new Error(`“${missing.join("、")}”在你的经历里没有出处，这处修改没有保存。` +
+  return new Error(`“${unsupportedNumericClaims(text, cited).join("、")}”在你的经历里没有出处，这处修改没有保存。` +
     "请先在聊天中补充这条事实，或换成经历里已有的数字。");
 }

@@ -1,10 +1,15 @@
 import {
   createCipheriv,
   createDecipheriv,
+  createHmac,
   randomBytes,
 } from "node:crypto";
 
+import { canonicalJson } from "./canonical-json.js";
+
 const FORMAT_VERSION = 1;
+/** First byte of a digest; `decode` refuses it, because there is no content in it. */
+export const DIGEST_VERSION = 2;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
@@ -28,6 +33,12 @@ export class SyncPayloadCodec {
       cipher.getAuthTag(),
       ciphertext,
     ]);
+  }
+
+  /** Tells whether two contents are the same without keeping either; useless without the key. */
+  public digest(value: unknown): Buffer {
+    const digest = createHmac("sha256", this.key).update("coolto-digest\0").update(canonicalJson(value)).digest();
+    return Buffer.concat([Buffer.from([DIGEST_VERSION]), digest]);
   }
 
   public decode<T>(value: Uint8Array): T {

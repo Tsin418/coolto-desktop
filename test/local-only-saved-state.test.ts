@@ -142,7 +142,8 @@ test("settings show the reason, not Electron's IPC wrapper", async () => {
   });
   const provider = await show("AiProviderSettings", {
     api: { aiProvider: {
-      get: async () => ({ baseUrl: "", modelId: "", hasApiKey: true }),
+      // With an address: a save without one never reaches the host (see ai-provider-settings-form).
+      get: async () => ({ baseUrl: "https://api.example/v1", modelId: "", hasApiKey: true }),
       save: failing("ai-provider:save", "请重新输入 API Key"),
     } },
   });

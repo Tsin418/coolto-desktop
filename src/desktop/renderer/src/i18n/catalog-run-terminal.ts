@@ -11,7 +11,10 @@ export const runTerminalMessages: Record<string, string> = {
   "需要继续完善": "Needs more work",
   "等待内容确认": "Waiting for confirmation",
   "生成未完成": "Generation incomplete",
+  "本次运行已停止": "This run was stopped",
   "任务已取消。": "Task cancelled.",
+  "本次运行已停止。": "This run was stopped.",
+  "本次运行已停止；最近一次有效草稿已保留。": "This run was stopped. Your latest valid draft was kept.",
   "任务已取消；最近一次有效草稿已保留。": "Task cancelled. Your latest valid draft was kept.",
   "任务正在等待你补充信息，请查看对话中的最后一个问题。":
     "This task is waiting for more information from you. See the last question in the chat.",

@@ -5,7 +5,8 @@ import { openTaskStage } from "./task-stage-runtime.js";
 import type { AgentTaskStatus, AgentTaskV1 } from "./task-types.js";
 
 export interface AgentTaskPromptRuntime {
-  prompt(conversationId: string, content: string): Promise<void>;
+  /** `stoppedByUser`: the user pressed Stop in the chat of the task. */
+  prompt(conversationId: string, content: string): Promise<{ stoppedByUser: boolean } | void>;
   cancel(): void;
   revokeBrowserAccess(reason: string): void;
   cleanupTask?(taskId: string): Promise<void>;
@@ -170,7 +171,7 @@ export class AgentTaskRunner {
 
   async #run(task: AgentTaskV1, runId: string, prompt: string): Promise<AgentTaskV1> {
     try {
-      await this.runtime.prompt(task.conversationId, prompt);
+      const ended = await this.runtime.prompt(task.conversationId, prompt);
       this.services.stages.clear(runId);
       this.services.runtimeProjection.clearTask(task.id, runId);
       const found = await this.services.tasks.find(task.id);
@@ -178,11 +179,10 @@ export class AgentTaskRunner {
       let current = found;
       const superseded = current.activeRunId !== null && current.activeRunId !== runId;
       if (!superseded && current.status === "running") {
-        // Ended without a lifecycle tool; host teardown parks it instead of failing it.
+        // Ended without a lifecycle tool; host teardown or the user's Stop parks it, no failure.
+        const parked = this.#interrupted || ended?.stoppedByUser;
         current = await this.services.tasks.setHostStatus(
-          task.id, this.#interrupted ? "paused" : "failed",
-          this.#interrupted ? undefined : ENDED_SILENTLY,
-        );
+          task.id, parked ? "paused" : "failed", parked ? undefined : ENDED_SILENTLY);
       }
       await this.services.ledger.reconcileInvalidatedRun(
         task.id, runId, `task_${current.status}_before_receipt`,

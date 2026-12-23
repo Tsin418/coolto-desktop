@@ -8,13 +8,13 @@ const MIN_CHARS = 4;
 const STATEMENTS_WIDTH = 180;
 const MIN_STATEMENT = 60;
 const STATEMENT = /^\s+(?:and\s+)?(?:\p{Ll}{3,}ed|built|led|wrote|ran|cut|grew|drove|won|held|taught|sold)\b/u;
-const CLOSING = /[)\]"'”’」』）》]/u;
-const ABBREVIATIONS = new Set([
+export const CLOSING = /[)\]"'”’」』）》]/u;
+export const ABBREVIATIONS = new Set([
   "e.g", "i.e", "vs", "approx", "inc", "ltd", "co", "corp", "dept", "univ", "dr", "mr", "mrs", "ms",
   "prof", "st", "jr", "sr", "no", "fig", "ph.d", "m.sc", "b.sc", "u.s", "u.k",
 ]);
 
-/** Facts are whole sentences. Only one that is too long is cut, and then where a clause ends. */
+/** The cuts of "sentences-v2" drafts. Facts are whole sentences. Only one that is too long is cut, and then where a clause ends. */
 export function splitEvidenceSentences(content: string): EvidenceRange[] {
   const ranges: EvidenceRange[] = [];
   let start = 0;
@@ -44,16 +44,16 @@ function endsSentence(content: string, index: number): boolean {
   return !(/^[ \t]+\S/u.test(rest) && (ABBREVIATIONS.has(word) || /^\p{L}$/u.test(word)));
 }
 
-function cutLongSentence(content: string, from: number, to: number): EvidenceRange[] {
+export function cutLongSentence(content: string, from: number, to: number): EvidenceRange[] {
   const ranges: EvidenceRange[] = [];
   let start = from;
-  let left = width(content, from, to);
+  let left = textWidth(content, from, to);
   while (left > STATEMENTS_WIDTH) {
     const cut = statementEnd(content, start, to) ??
       (left > MAX_WIDTH ? clauseEnd(content, start, to, left) : undefined);
     if (cut === undefined) break;
     ranges.push(...trimmed(content, start, cut));
-    left -= width(content, start, cut);
+    left -= textWidth(content, start, cut);
     // "and delivered …" stands alone without its "and".
     start = cut + (STATEMENT.test(content.slice(cut, cut + 40))
       ? /^\s+(?:and\s+)?/u.exec(content.slice(cut))![0].length : 0);
@@ -109,14 +109,14 @@ function endsClause(content: string, index: number): boolean {
     /^\s+(?:which|while|where|whereas|but|so|then|resulting|(?:and\s+)?\p{Ll}{3,}(?:ing|ed)\b)/u.test(rest);
 }
 
-function trimmed(content: string, from: number, to: number): EvidenceRange[] {
+export function trimmed(content: string, from: number, to: number): EvidenceRange[] {
   const raw = content.slice(from, to);
   const start = from + raw.length - raw.trimStart().length;
   const end = to - (raw.length - raw.trimEnd().length);
   return end - start < MIN_CHARS ? [] : [{ start, end, text: content.slice(start, end) }];
 }
 
-function width(content: string, start: number, end: number): number {
+export function textWidth(content: string, start: number, end: number): number {
   let total = 0;
   for (let index = start; index < end; index += 1) total += charWidth(content[index]!);
   return total;

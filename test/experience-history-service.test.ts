@@ -27,6 +27,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
 }`)}`);
 
 const { LocalSyncStore } = await import("../src/desktop/main/sync/local-sync-store.js");
+const { asOlderVersion } = await import("./support/old-version-writes.js");
 const { syncScopeKey } = await import("../src/privacy/local-scope.js");
 const library = "../src/desktop/main/experience-library";
 const { ExperienceHistoryService } = await import(`${library}/experience-history-service.js`) as
@@ -164,13 +165,16 @@ test("clearing local data removes every version; the stored bytes are not readab
 
 test("experiences edited before history existed get their earlier texts back", async () => {
   const first = await workspace();
-  const edited = await first.create("Old 1");
-  await first.update(edited, { title: "Only the title" });
-  await first.update(edited, { content: "Old 2" });
-  await first.update(edited, { content: "Old 3" });
-  const deleted = await first.create("Deleted 1");
-  await first.update(deleted, { content: "Deleted 2" });
-  first.proposals.execute((await first.proposals.prepareDelete(deleted)).id);
+  const { edited, deleted } = await asOlderVersion(async () => {
+    const edited = await first.create("Old 1");
+    await first.update(edited, { title: "Only the title" });
+    await first.update(edited, { content: "Old 2" });
+    await first.update(edited, { content: "Old 3" });
+    const deleted = await first.create("Deleted 1");
+    await first.update(deleted, { content: "Deleted 2" });
+    first.proposals.execute((await first.proposals.prepareDelete(deleted)).id);
+    return { edited, deleted };
+  });
   first.store.close();
   // A database as the version before this one left it.
   const database = rawDatabase(first.userId);
@@ -202,9 +206,12 @@ test("a batch keeps the replaced text of every experience in it", async () => {
 
 test("one unreadable old write or version costs only that version", async () => {
   const first = await workspace();
-  const id = await first.create("第一版");
-  await first.update(id, { content: "第二版" });
-  await first.update(id, { content: "第三版" });
+  const id = await asOlderVersion(async () => {
+    const created = await first.create("第一版");
+    await first.update(created, { content: "第二版" });
+    await first.update(created, { content: "第三版" });
+    return created;
+  });
   first.store.close();
   const database = rawDatabase(first.userId);
   database.exec("DELETE FROM entity_revisions; DELETE FROM entity_revision_seeds");

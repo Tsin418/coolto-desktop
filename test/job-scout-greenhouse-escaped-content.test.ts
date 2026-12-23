@@ -30,7 +30,7 @@ test("Greenhouse escaped content is decoded before tags are stripped", async () 
     }] }),
   );
   const description = result.listings[0]?.description ?? "";
-  assert.equal(description, "About us & you Need <5 years");
+  assert.equal(description, "About us & you\nNeed <5 years");
   assert.doesNotMatch(description, /<[a-z/]/iu);
   assert.doesNotMatch(description, /&nbsp;|&amp;|&lt;|&quot;/iu);
   assert.doesNotMatch(description, /x\(\)|color:red/u);

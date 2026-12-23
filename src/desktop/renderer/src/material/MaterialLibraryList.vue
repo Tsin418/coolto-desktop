@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { MaterialView } from "@desktop/types/material";
 import { translate } from "../i18n/locale";
+import { vRoving } from "../lib/roving-list";
 import { materialTypeLabel } from "./material-labels";
 
 defineProps<{
@@ -23,7 +24,7 @@ function statusLabel(status: MaterialView["status"]): string {
 </script>
 
 <template>
-  <div class="material-list-pane app-scrollbar" :aria-label="$t('材料列表')">
+  <div v-roving="'.material-row'" class="material-list-pane app-scrollbar" role="group" :aria-label="$t('材料列表')">
     <button
       v-for="material in materials"
       :key="material.materialId"

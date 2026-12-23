@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { Component } from "vue";
 
-defineProps<{
+withDefaults(defineProps<{
   icon: Component;
   label: string;
-  active?: boolean;
+  /** Left out: the button has no on and off state. */
+  active?: boolean | undefined;
   disabled?: boolean;
   size?: number;
-}>();
+}>(), { active: undefined });
 
 defineEmits<{
   click: [event: MouseEvent];
@@ -21,6 +22,7 @@ defineEmits<{
     type="button"
     :aria-label="label"
     :title="label"
+    :aria-pressed="active"
     :disabled="disabled"
     @click="$emit('click', $event)"
   >

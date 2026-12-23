@@ -4,10 +4,10 @@ import test from "node:test";
 import { EvidenceValidationError } from "../src/resume/evidence-ledger.js";
 import { allEvidenceCandidates } from "../src/resume/quality/evidence-candidates.js";
 import { STANDARD_RESUME_TEMPLATE_SNAPSHOT } from "../src/resume/template-contract.js";
+import { unwrittenExperienceItemIds } from "../src/resume/workspace/candidate-content.js";
 import { ResumeCandidatePatcher } from "../src/resume/workspace/candidate-patcher.js";
 import { ResumeCandidatePreparer } from "../src/resume/workspace/candidate-preparer.js";
 import { ResumeWorkspaceError } from "../src/resume/workspace/errors.js";
-import { projectResumeWorkspace } from "../src/resume/workspace/workspace-projection.js";
 import { ResumeWorkspaceStore } from "../src/resume/workspace/workspace-store.js";
 import {
   FixtureResumeCompiler,
@@ -22,7 +22,6 @@ test("preparer creates the fixed resume skeleton and returns a real pixel budget
     experienceIds: ["work-1", "edu-1"],
     language: "zh-CN",
   });
-  const projection = projectResumeWorkspace(workspace) as Record<string, any>;
 
   assert.equal(workspace.candidateId, "candidate-test");
   assert.equal(workspace.status, "writing");
@@ -38,26 +37,8 @@ test("preparer creates the fixed resume skeleton and returns a real pixel budget
     10.5 / 9.75,
   );
   assert.equal(compiler.structures.length, 1);
-  assert.equal(projection.budget.pxToMinimum, 200);
-  assert.equal(projection.budget.estimatedBodyLinesRemaining, 14);
-  assert.deepEqual(projection.contentDiagnostics.unwrittenExperienceItemIds, [
-    "item-work-1",
-  ]);
-  assert.match(projection.visibleText, /Alice Chen[\s\S]*教育经历[\s\S]*工作经历/);
-  assert.match(projection.instruction, /item-work-1/);
-});
-
-test("needs_user_decision instruction explains the evidence gap and the relaxed re-selection path", async () => {
-  const { builder, preparer } = createServices();
-  const workspace = await preparer.prepare(prepareInput);
-  const withDecision = structuredClone(workspace);
-  withDecision.status = "needs_user_decision";
-  const projection = projectResumeWorkspace(withDecision) as {
-    instruction: string;
-  };
-  assert.match(projection.instruction, /修饰语改写补齐/);
-  assert.match(projection.instruction, /search_experiences/);
-  assert.match(projection.instruction, /不得降低任何质量门槛/);
+  assert.deepEqual(unwrittenExperienceItemIds(workspace.structure), ["item-work-1"]);
+  assert.equal(workspace.structure.contact?.name, "Alice Chen");
 });
 
 test("underfilled workspace can expand cited facts after source evidence is consumed", async () => {
@@ -91,12 +72,8 @@ test("underfilled workspace can expand cited facts after source evidence is cons
     ...prepareInput,
     initialBindings,
   });
-  const payload = projectResumeWorkspace(workspace) as Record<string, any>;
 
   assert.equal(workspace.status, "writing");
-  assert.equal(payload.writePlan.every((item: any) => item.missing === 0), true);
-  assert.match(payload.instruction, /未消费证据已耗尽/);
-  assert.match(payload.instruction, /扩写/);
 });
 
 test("tail violations remain repairable after source evidence is consumed", async () => {
@@ -141,42 +118,12 @@ test("tail violations remain repairable after source evidence is consumed", asyn
     ...prepareInput,
     initialBindings,
   });
-  const payload = projectResumeWorkspace(workspace) as Record<string, any>;
 
   assert.equal(
     workspace.status,
     "needs_revision",
     "尾行违规应进入确定性的结构成分扩写，而不是因旧 3 行上限直接终止",
   );
-  assert.match(payload.instruction, /扩写/);
-});
-
-test("instruction stops mid-writing as soon as evidence runs out", async () => {
-  const { builder, preparer, patcher } = createServices();
-  const snapshot = await buildSnapshot(builder);
-  const workspace = await preparer.prepare(prepareInput);
-  const candidates = allEvidenceCandidates(snapshot);
-  const applied = candidates.slice(0, candidates.length - 1);
-  const afterPatch = await patcher.patch({
-    candidateId: workspace.candidateId,
-    expectedRevision: 0,
-    operations: applied.map((candidate, index) => ({
-      op: "add_bullet",
-      itemId: "item-work-1",
-      binding: {
-        bulletText: candidate.sourceQuote,
-        evidenceIds: [candidate.evidenceId],
-      },
-      ...(index > 0 ? { afterBulletId: `bl-${index - 1}` } : {}),
-    })),
-  });
-  // 未消费证据 ≤ 阈值但补长天花板仍可达标：指令必须先停"写新 bullet"，
-  // 转而引导用已引用证据补长，而不是继续消耗不存在的素材
-  const forced = { ...afterPatch, status: "needs_revision" as const };
-  const payload = projectResumeWorkspace(forced) as Record<string, any>;
-  assert.match(payload.instruction, /未消费证据已耗尽/);
-  assert.match(payload.instruction, /立即停止写新 bullet/);
-  assert.match(payload.instruction, /补长/);
 });
 
 test("patcher reaches qualification with grounded local patches and rejects stale writes", async () => {
@@ -320,9 +267,6 @@ test("a worse revision does not replace the best qualified candidate", async () 
   assert.equal(worse.status, "needs_revision");
   assert.equal(worse.bestSnapshot.revision, 0);
   assert.equal(worse.bestSnapshot.compileResult.qualified, true);
-  const projection = projectResumeWorkspace(worse) as Record<string, any>;
-  assert.equal(projection.bulletTailDiagnostics[0].bulletId, "bl-1");
-  assert.equal(projection.bulletTailDiagnostics[0].deficitPx, 200);
 });
 
 test("move and remove patches preserve stable IDs and evidence coverage", async () => {

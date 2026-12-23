@@ -20,7 +20,7 @@ import { writeFileDurably } from "./sync/durable-file-write.js";
 
 const UNREADABLE = Symbol("unreadable");
 const DIRECTORY = "ai-provider";
-const UNREADABLE_KEY_MESSAGE = "无法读取已保存的 API Key，请重新输入 API Key 后保存";
+const UNREADABLE_KEY_MESSAGE = "无法读取已保存的 AI 接口设置，请重新填写接口地址、模型名和 API Key 后保存";
 const KEY_FOR_OTHER_SERVER =
   "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key。";
 

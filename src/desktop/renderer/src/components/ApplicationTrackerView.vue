@@ -74,6 +74,7 @@ function prepareInterview(): void {
 
 <template>
   <div class="tracker-view">
+    <h1 class="sr-only">{{ $t('投递追踪') }}</h1>
     <header class="tracker-view-header">
       <button class="tracker-back-button" type="button" @click="$emit('close')">
         <ArrowLeft :size="16" aria-hidden="true" />

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
 
 import {
@@ -71,4 +72,13 @@ test("a change that failed to save is not labelled as synced", async (t) => {
   });
   t.after(() => view.unmount());
   assert.equal(view.root.byClass("tracker-sync-state")[0]!.text.trim(), "写入失败");
+});
+
+// "回传资格证扫描件 · 2026-12-27 18:00 · 12/26" lost its icon and the end of its date on the card.
+test("a long reminder title gives way on the card, not its icon or its date", () => {
+  const file = (path: string) => readFileSync(new URL(`../src/desktop/renderer/src/${path}`, import.meta.url), "utf8");
+  assert.match(file("components/ApplicationCard.vue"), /<Bell[^>]*\/><b>\{\{ nextReminder\.title \}\}<\/b> · \{\{ dateLabel/u);
+  const css = file("styles/tracker-children.css");
+  assert.match(css, /\.tracker-card-schedule svg \{ flex: none; \}/u);
+  assert.match(css, /\.tracker-card-schedule b \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/u);
 });

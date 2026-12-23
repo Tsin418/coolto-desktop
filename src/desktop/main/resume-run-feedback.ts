@@ -9,7 +9,7 @@ import { projectConversationMessages } from "./conversation-presentation.js";
 import { belowStandardShortfalls, shortfallReasonText } from
   "../../resume/workspace/below-standard-delivery.js";
 import { MISSING_PREREQUISITES } from "../../tools/agent-orchestrated/missing-prerequisites-result.js";
-import { ADD_FACTS_HINT, USE_ANYWAY_HINT, resumeGapDescription } from "./resume-gap-description.js";
+import { ADD_FACTS_HINT, FIT_PAGE_HINT, USE_ANYWAY_HINT, resumeGapDescription } from "./resume-gap-description.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
 import { workspaceContentChanged } from "./resume-drafts/draft-content.js";
 import { awaitingMaterialApproval } from "./resume-material-boundary.js";
@@ -151,7 +151,8 @@ function buildFeedback(input: {
   }
   return `${input.unchanged ? prefix : `${prefix.replace(/。$/u, "")}，但`}当前简历尚未达标。\n` +
     (input.state.belowStandard
-      ? `缺口：${input.state.belowStandard}。${ADD_FACTS_HINT}\n${USE_ANYWAY_HINT}`
+      ? `缺口：${input.state.belowStandard}。${ADD_FACTS_HINT}${
+        input.state.violationCodes.includes("page_underfilled") ? FIT_PAGE_HINT : ""}\n${USE_ANYWAY_HINT}`
       : `缺口：${resumeGapDescription(input.state)}`);
 }
 

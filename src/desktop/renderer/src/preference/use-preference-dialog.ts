@@ -8,6 +8,7 @@ import type {
 import type { PreferenceMutationInputV1 } from "../../../../preference/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { translate } from "../i18n/locale";
+import { announceSaved } from "../lib/announce-saved";
 import {
   preferenceDraft,
   preferenceFormErrors,
@@ -102,6 +103,7 @@ export function usePreferenceDialog(api: DesktopApi) {
     await run(async () => {
       await api.preferences.executeProposal(proposal.value!.id);
       notice.value = "已保存";
+      announceSaved();
       cancelEdit();
       await load();
     });

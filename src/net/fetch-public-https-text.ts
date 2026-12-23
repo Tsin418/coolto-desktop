@@ -9,6 +9,7 @@ import { assertPublicHttpsUrl, isPublicDomainName } from "./public-https-policy.
 import { isFakeIpAnswer, isPrivateOrLocalIp } from "./public-ip-ranges.js";
 
 export const PUBLIC_HTTPS_MAX_BYTES = 200_000;
+export const PAGE_TOO_LARGE = "网页过大，这里读不了。请在内置浏览器打开，或直接粘贴正文";
 const TIMEOUT_MS = 12_000;
 const MAX_HOPS = 4;
 
@@ -21,10 +22,34 @@ export interface PublicHttpsFetch {
   (url: string, init: RequestInit, addresses: readonly string[]): Promise<Response>;
 }
 
+export interface PublicHttpsDeps {
+  lookup?: PublicHttpsLookup;
+  fetch?: PublicHttpsFetch;
+  signal?: AbortSignal | undefined;
+}
+
+export interface PublicHttpsPage {
+  /** Where the redirects ended. */
+  url: URL;
+  body: string;
+  kind: "html" | "text" | "json";
+  /** Only the first part was read, because the page is larger than the limit. */
+  cut: boolean;
+}
+
 export async function fetchPublicHttpsText(
   raw: string,
-  deps?: { lookup?: PublicHttpsLookup; fetch?: PublicHttpsFetch; signal?: AbortSignal | undefined },
+  deps?: PublicHttpsDeps,
 ): Promise<{ url: string; title: string; text: string }> {
+  const { url, body, cut } = await fetchPublicHttpsPage(raw, deps);
+  if (cut) throw new Error(PAGE_TOO_LARGE);
+  const text = htmlToVisibleText(body);
+  if (text.length < 10) throw new Error("网页没有足够的可读正文，可能需要登录或在浏览器中加载。请在内置浏览器打开，或直接粘贴正文");
+  return { url: url.toString(), title: titleOf(body, url), text };
+}
+
+/** The page behind a public HTTPS address. Every hop is checked before it is connected to. */
+export async function fetchPublicHttpsPage(raw: string, deps?: PublicHttpsDeps): Promise<PublicHttpsPage> {
   const lookup = deps?.lookup ?? defaultLookup;
   const fetchImpl = deps?.fetch ?? pinnedHttpsFetch;
   const stop = deps?.signal;
@@ -40,7 +65,7 @@ export async function fetchPublicHttpsText(
       credentials: "omit",
       signal: stop ? AbortSignal.any([stop, timeout]) : timeout,
       headers: {
-        Accept: "text/html, text/plain, application/xhtml+xml",
+        Accept: "text/html, text/plain, application/xhtml+xml, application/json;q=0.5",
         "User-Agent": "Coolto-Desktop/1.0",
       },
     }, addresses).catch((error: unknown) => { throw connectionError(error, stop); });
@@ -56,19 +81,10 @@ export async function fetchPublicHttpsText(
       throw new Error(refusal);
     }
     const type = response.headers.get("content-type");
-    const bytes = await readLimited(response).catch((error: unknown) => {
-      throw error instanceof PageTooLargeError ? error : connectionError(error, stop);
-    });
-    const body = decodeHtmlBytes(bytes, type);
-    const text = htmlToVisibleText(body);
-    if (text.length < 10) throw new Error("网页没有足够的可读正文，可能需要登录或在浏览器中加载。请在内置浏览器打开，或直接粘贴正文");
-    return { url: current.toString(), title: titleOf(body, current), text };
+    const { bytes, cut } = await readLimited(response).catch((error: unknown) => { throw connectionError(error, stop); });
+    return { url: current, body: decodeHtmlBytes(bytes, type), kind: /\bjson\b/iu.test(type ?? "") ? "json" : /text\/plain/iu.test(type ?? "") ? "text" : "html", cut };
   }
   throw new Error("链接重定向过多");
-}
-
-class PageTooLargeError extends Error {
-  public constructor() { super("网页过大，无法抓取"); }
 }
 
 /** What to say when the connection fails; stopping is not a failure and keeps its own error. */
@@ -80,13 +96,16 @@ function connectionError(error: unknown, stop: AbortSignal | undefined): unknown
 }
 
 function unreadableReason(response: Response): string | undefined {
-  if (!response.ok) return `网站没有返回这个页面（状态码 ${response.status}）`;
-  const type = response.headers.get("content-type") ?? "text/html";
-  if (!/text\/html|text\/plain|application\/xhtml\+xml/iu.test(type)) {
-    return "该链接不是可读的网页";
+  const { status } = response;
+  if (status === 404 || status === 410) return `这个页面不存在（状态码 ${status}），岗位可能已下线。请核对链接，或直接粘贴正文`;
+  if ([401, 403, 407, 429, 451].includes(status)) {
+    return `网站拒绝了读取（状态码 ${status}），可能需要登录或人机验证。请在内置浏览器打开，或直接粘贴正文`;
   }
-  const length = Number(response.headers.get("content-length"));
-  if (Number.isFinite(length) && length > PUBLIC_HTTPS_MAX_BYTES) return new PageTooLargeError().message;
+  if (!response.ok) return `网站没有返回这个页面（状态码 ${status}），请稍后再试，或直接粘贴正文`;
+  const type = response.headers.get("content-type") ?? "text/html";
+  if (!/text\/html|text\/plain|application\/xhtml\+xml|application\/(?:[\w.+-]+\+)?json/iu.test(type)) {
+    return "这个链接不是网页，可能是文件。请直接粘贴正文，或把文件添加到对话";
+  }
   return undefined;
 }
 
@@ -117,25 +136,23 @@ async function resolvePublicAddresses(
   return records.map((row) => row.address);
 }
 
-async function readLimited(response: Response): Promise<Uint8Array> {
+/** Stops at the limit; what came before it may already hold what is needed. */
+async function readLimited(response: Response): Promise<{ bytes: Uint8Array; cut: boolean }> {
   const reader = response.body?.getReader();
-  if (!reader) {
-    return new Uint8Array(await response.arrayBuffer()).subarray(0, PUBLIC_HTTPS_MAX_BYTES);
-  }
+  if (!reader) return { bytes: new Uint8Array(await response.arrayBuffer()).subarray(0, PUBLIC_HTTPS_MAX_BYTES), cut: false };
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) return { bytes: Buffer.concat(chunks), cut: false };
     if (!value) continue;
     total += value.byteLength;
+    chunks.push(value);
     if (total > PUBLIC_HTTPS_MAX_BYTES) {
       void reader.cancel().catch(() => undefined);
-      throw new PageTooLargeError();
+      return { bytes: Buffer.concat(chunks).subarray(0, PUBLIC_HTTPS_MAX_BYTES), cut: true };
     }
-    chunks.push(value);
   }
-  return Buffer.concat(chunks);
 }
 
 function titleOf(html: string, url: URL): string {

@@ -1,146 +1,46 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
-import { FIELD_LABEL_SCRIPT } from "./browser-field-label-script.js";
+import { FIELD_WRITE_SCRIPTS } from "./browser-fill-script.js";
+import { PRESS_SCRIPT } from "./browser-press-script.js";
 
 /**
- * B3: 写原语注入脚本（fill/select/setChecked/click/scroll）。
+ * B3: 写原语注入脚本（select/click/scroll）；文本与勾选见 browser-fill-script、browser-check-script。
  * 每段脚本严格自包含，参数经 JSON.stringify 转义避免注入。返回 { ok, reason? }。
- * 处理 React/Vue 受控组件：用原生 prototype setter 绕过 value 劫持后派发 input/change。
  */
 
 function q(value: string): string {
   return JSON.stringify(value);
 }
 
-export function buildFillScript(fillId: string, value: string): string {
-  return `(() => {
-  ${ELEMENT_HELPERS_SCRIPT}
-  const el = findEl(${q(fillId)});
-  if (!el) return { ok: false, reason: 'element_not_found' };
-  ${FIELD_LABEL_SCRIPT}
-  const readLabel = () => fieldLabel(el) || el.getAttribute('placeholder') || '';
-  if (el.isContentEditable) {
-    if (el.getAttribute('aria-disabled') === 'true')
-      return { ok: false, reason: 'element_disabled' };
-    try {
-      const valueBefore = typeof el.innerText === 'string' ? el.innerText : '';
-      const label = readLabel();
-      el.focus();
-      // 全选原内容后用 insertText 覆盖：保留纯文本、触发框架监听（beforeinput/input）。
-      const sel = window.getSelection();
-      if (sel) {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-      let inserted = false;
-      try {
-        inserted = document.execCommand('insertText', false, ${q(value)});
-      } catch (e) { inserted = false; }
-      if (!inserted || el.innerText === valueBefore) {
-        // 降级：直接写 textContent 并派发 input 事件。
-        el.textContent = ${q(value)};
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      el.blur();
-      return {
-        ok: true,
-        valueBefore: valueBefore.slice(0, 500),
-        valueAfter: ${q(value)}.slice(0, 500),
-        label: (label || '').slice(0, 200),
-        elementType: 'contenteditable',
-      };
-    } catch (e) {
-      return { ok: false, reason: (e && e.message) || 'fill_failed' };
-    }
-  }
-  const tag = el.tagName;
-  if (tag !== 'INPUT' && tag !== 'TEXTAREA')
-    return { ok: false, reason: 'not_text_input' };
-  const type = (el.getAttribute('type') || '').toLowerCase();
-  if (type === 'password')
-    return { ok: false, reason: 'password_forbidden' };
-  if (type === 'file')
-    return { ok: false, reason: 'file_input_use_upload_tool' };
-  if (el.disabled)
-    return { ok: false, reason: 'element_disabled' };
-  try {
-    const valueBefore = typeof el.value === 'string' ? el.value : '';
-    const label = readLabel();
-    el.focus();
-    setInputValue(el, ${q(value)});
-    el.blur();
-    return {
-      ok: true,
-      valueBefore: valueBefore.slice(0, 500),
-      valueAfter: ${q(value)}.slice(0, 500),
-      label: (label || '').slice(0, 200),
-      elementType: tag === 'TEXTAREA' ? 'textarea' : 'input',
-    };
-  } catch (e) {
-    return { ok: false, reason: (e && e.message) || 'fill_failed' };
-  }
-})();`;
-}
-
+/** Native lists only; a list the page draws itself is picked by browser-list-picker. */
 export function buildSelectScript(fillId: string, value: string): string {
-  return `(() => {
-  ${ELEMENT_HELPERS_SCRIPT}
+  return `(async () => {
+  ${FIELD_WRITE_SCRIPTS}
   const el = findEl(${q(fillId)});
   if (!el) return { ok: false, reason: 'element_not_found' };
   if (el.tagName !== 'SELECT') return { ok: false, reason: 'not_select' };
   if (el.disabled) return { ok: false, reason: 'element_disabled' };
-  const options = Array.from(el.options);
-  const target = options.find((o) => o.value === ${q(value)})
-    || options.find((o) => (o.textContent || '').trim() === ${q(value)});
-  if (!target) return { ok: false, reason: 'option_not_found' };
-  const valueBefore = typeof el.value === 'string' ? el.value : '';
-  const labelBefore = (function () {
-    const opt = options.find((o) => o.value === valueBefore);
-    return opt ? (opt.textContent || valueBefore) : valueBefore;
-  })();
+  const same = (text) => labelText(String(text || '').normalize('NFKC')).toLowerCase();
+  const wanted = ${q(value)};
+  const options = Array.from(el.options).filter((item) => !item.disabled);
+  const target = options.find((item) => item.value === wanted) || options.find((item) => same(item.textContent) === same(wanted));
+  if (!target) return { ok: false, reason: 'option_not_found',
+    options: options.map((item) => labelText(item.textContent)).filter(Boolean).slice(0, 60) };
+  const before = el.selectedOptions[0];
+  const valueBefore = before ? labelText(before.textContent) || before.value : '';
+  const fields = fieldsIn(el.ownerDocument).length;
+  enterField(el);
   const set = nativeSetter(viewOf(el).HTMLSelectElement.prototype, 'value');
   if (set) set.call(el, target.value); else el.value = target.value;
+  if (el.selectedOptions[0] !== target) target.selected = true;
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
-  ${FIELD_LABEL_SCRIPT}
-  const label = fieldLabel(el);
+  leaveField(el);
+  await pause(60);
+  const now = findEl(${q(fillId)}) || el;
   return {
-    ok: true,
-    valueBefore: (labelBefore || '').slice(0, 500),
-    valueAfter: (target.textContent || target.value || '').slice(0, 500),
-    label: (label || '').slice(0, 200),
-    elementType: 'select',
-  };
-})();`;
-}
-
-export function buildSetCheckedScript(fillId: string, checked: boolean): string {
-  return `(() => {
-  ${ELEMENT_HELPERS_SCRIPT}
-  const el = findEl(${q(fillId)});
-  if (!el) return { ok: false, reason: 'element_not_found' };
-  if (el.tagName !== 'INPUT') return { ok: false, reason: 'not_input' };
-  const type = (el.getAttribute('type') || '').toLowerCase();
-  if (type !== 'checkbox' && type !== 'radio')
-    return { ok: false, reason: 'not_checkable' };
-  if (el.disabled) return { ok: false, reason: 'element_disabled' };
-  const wasChecked = !!el.checked;
-  const set = nativeSetter(viewOf(el).HTMLInputElement.prototype, 'checked');
-  if (set) set.call(el, ${checked ? "true" : "false"});
-  else el.checked = ${checked ? "true" : "false"};
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  ${FIELD_LABEL_SCRIPT}
-  const question = choiceQuestion(el);
-  const label = question && !question.startsWith(fieldLabel(el))
-    ? question.slice(0, 120) + '：' + fieldLabel(el) : fieldLabel(el);
-  return {
-    ok: true,
-    valueBefore: wasChecked ? '选中' : '未选中',
-    valueAfter: ${checked ? "'选中'" : "'未选中'"},
-    label: (label || '').slice(0, 200),
-    elementType: type,
+    ok: true, elementType: 'select', label: fieldLabel(now).slice(0, 200), valueBefore: valueBefore.slice(0, 500),
+    valueAfter: shownValue(now).slice(0, 500), problem: problemOf(now),
+    newFields: Math.max(0, fieldsIn(now.ownerDocument).length - fields),
   };
 })();`;
 }
@@ -201,16 +101,18 @@ export function buildClickScript(fillId: string, mode: "read" | "click"): string
   }
   return `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
+  ${PRESS_SCRIPT}
   const el = findEl(${q(fillId)});
   if (!el) return { ok: false, reason: 'element_not_found', clicked: false };
   const ownRole = String(el.getAttribute('role') || '').toLowerCase();
   const ownInteractive = ['button','link','option','row','listitem','treeitem','tab']
     .includes(ownRole) || ['BUTTON','A','INPUT','SELECT','TEXTAREA'].includes(el.tagName);
   const target = ownInteractive ? el : (el.closest && el.closest(
-    '[role="option"],[role="row"],[role="listitem"],[role="treeitem"],[role="tab"]')) || el;
+    '[role="option"],[role="row"],[role="listitem"],[role="treeitem"],[role="tab"]')) || innermost(el);
   if (target.disabled) return { ok: false, reason: 'element_disabled', clicked: false };
   try {
-    target.click();
+    pointAt(target);
+    if (target.isConnected) target.click();
     return { ok: true };
   } catch (e) {
     return { ok: false, reason: (e && e.message) || 'click_failed' };

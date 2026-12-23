@@ -6,6 +6,8 @@ import { selectZipFile } from "./update-downloader.js";
 /** Connection failures as Chromium (electron-updater, net.fetch) and Node report them. */
 const NO_CONNECTION =
   /net::ERR_|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b|request timed out|fetch failed/iu;
+/** GitHub limits the requests of one address, which a whole office or campus may share. */
+const REFUSED = /\bHttpError: (?:403|429)\b|HTTP_ERROR_(?:403|429)\b|HTTP (?:403|429)\b/u;
 const BAD_CHECKSUM = /ERR_CHECKSUM_MISMATCH|SHA-512 不匹配/u;
 const RELEASE_TAG = /\/releases\/download\/([^/\s]+)\//u;
 
@@ -33,6 +35,7 @@ export function checkFailureEvent(
 export function failureEvent(error: unknown, stage: ErrorEvent["stage"]): ErrorEvent {
   const text = errorText(error);
   const problem = BAD_CHECKSUM.test(text) ? "checksum" as const
+    : REFUSED.test(text) ? "refused" as const
     : NO_CONNECTION.test(text) ? "offline" as const : undefined;
   return { type: "error", stage, message: updateErrorMessage(error), ...(problem ? { problem } : {}) };
 }

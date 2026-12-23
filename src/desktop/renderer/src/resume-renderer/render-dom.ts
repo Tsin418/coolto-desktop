@@ -164,6 +164,8 @@ export function renderResume(
   page.dataset.profileVersion = template.profile_version;
   page.dataset.profileHash = template.profile_hash;
   page.dataset.language = structure.language;
+  // On the page itself: preview and PDF window differ in their own language, and lines must break alike.
+  page.lang = structure.language;
   const box = element("div", "resume-document-content-box");
   const content = element("div", "resume-document-content");
   appendHeader(content, structure);

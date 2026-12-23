@@ -6,7 +6,7 @@ import IconButton from "./IconButton.vue";
 import ResumePickerPopup from "./ResumePickerPopup.vue";
 import type { ResumeChatReference } from "@desktop/types";
 import { attachmentStatus, fileSize } from "../attachments/attachment-formatters";
-import { subscribeComposerDraft } from "../chat/composer-draft-channel";
+import { keepUnsentText, subscribeComposerDraft, takeUnsentText } from "../chat/composer-draft-channel";
 import { subscribeResumeReference } from "../resume-workspace/resume-reference-channel";
 import { translate } from "../i18n/locale";
 import { isImeComposing } from "../lib/ime-keyboard";
@@ -29,7 +29,7 @@ const emit = defineEmits<{
 
 /** What a file sent without a word asks for: the two things a file here is for. */
 const ATTACHMENT_ONLY_TEXT = "请看这份附件：如果是我的经历材料，就整理进经历仓库；如果是岗位描述，就帮我保存这个岗位。";
-const text = ref("");
+const text = ref(props.guided ? "" : takeUnsentText());
 const reference = ref<ResumeChatReference>();
 const pickerOpen = ref(false);
 const textarea = useTemplateRef<HTMLTextAreaElement>("textarea");
@@ -53,11 +53,13 @@ const {
 onMounted(() => {
   unsubscribeReference = subscribeResumeReference(selectReference);
   unsubscribeDraft = subscribeComposerDraft(fillDraft);
+  resize();
 });
 
 onBeforeUnmount(() => {
   unsubscribeReference?.();
   unsubscribeDraft?.();
+  if (!props.guided) keepUnsentText(text.value);
 });
 
 function resize(): void {

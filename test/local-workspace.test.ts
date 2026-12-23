@@ -75,6 +75,16 @@ test("a clear removes what older versions kept for their server, and only that",
 // A sync key that no longer decrypts (DPAPI master key changed on Windows, Keychain
 // item replaced on macOS) fails startup. A renderer reload used to get the cached user
 // back and open a workspace whose every service call failed.
+test("two parts of the app that open the data at the same moment both get it", async () => {
+  const workspace = new LocalWorkspace();
+  const lists = await Promise.all([1, 2, 3].map(async () => {
+    await workspace.open();
+    return workspace.requireStore().listReadableEntities("user_profile").entities.length;
+  }));
+  assert.deepEqual(lists, [0, 0, 0]);
+  workspace.close();
+});
+
 test("a database that does not open leaves no owner for a reload to reuse", async () => {
   const syncRoot = join(userData, "sync");
   const [scope] = await readdir(syncRoot);

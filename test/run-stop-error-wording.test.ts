@@ -75,8 +75,8 @@ test("the saved outcome of a run mentions a draft only when there is one", () =>
   const artifactId = "draft-1";
   const stalled = turnGovernorError("maximum_turns");
   const expected: Array<[string | null, string]> = [
-    [message({ cancelled: true }), "任务已取消。"],
-    [message({ cancelled: true, artifactId }), "任务已取消；最近一次有效草稿已保留。"],
+    [message({ cancelled: true }), "本次运行已停止。"],
+    [message({ cancelled: true, artifactId }), "本次运行已停止；最近一次有效草稿已保留。"],
     [message({ error: stalled }), "任务因连续无有效进展而停止。"],
     [message({ error: stalled, artifactId }), "任务因连续无有效进展而停止；最近一次有效草稿已保留。"],
     [message({ error: "402: Insufficient Balance" }), "模型服务账户余额不足，本次任务未完成。充值后可以继续。"],

@@ -21,7 +21,6 @@ const view = computed(() => presentExperienceImportResult(props.artifact, transl
     :id="resultElementId(artifact.proposalId)"
     class="approval-card experience-import-result-card"
     :class="{ partial: artifact.failedCount > 0 }"
-    aria-live="polite"
   >
     <header class="approval-heading">
       <div class="approval-icon" aria-hidden="true">

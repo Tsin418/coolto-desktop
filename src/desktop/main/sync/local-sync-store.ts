@@ -15,6 +15,7 @@ import type {
 } from "./local-sync-types.js";
 import { LocalEntityStore, type ReadableEntities } from "./local-entity-store.js";
 import { LocalOutboxStore } from "./local-outbox-store.js";
+import { LocalStoreTrimmer } from "./local-store-trimmer.js";
 import { LocalRevisionStore } from "./local-revision-store.js";
 import {
   LocalCreateIdentityStore,
@@ -35,6 +36,8 @@ import {
 /** Everything the user keeps in Coolto, encrypted record by record in one database on this computer. */
 export class LocalSyncStore {
   public readonly revisions: LocalRevisionStore;
+  /** Call `schedule` once the experience history has read what older versions left. */
+  public readonly trimmer: LocalStoreTrimmer;
   readonly #outbox: LocalOutboxStore;
   readonly #createIdentities: LocalCreateIdentityStore;
   readonly #entities: LocalEntityStore;
@@ -48,6 +51,7 @@ export class LocalSyncStore {
     private readonly mergeLocalPayload?: LocalPayloadMerger,
   ) {
     this.revisions = new LocalRevisionStore(database, codec);
+    this.trimmer = new LocalStoreTrimmer(database, codec);
     this.#outbox = new LocalOutboxStore(database, codec);
     this.#createIdentities = new LocalCreateIdentityStore(database);
     this.#entities = new LocalEntityStore(database, codec);
@@ -80,6 +84,7 @@ export class LocalSyncStore {
 
   }
   public close(): void {
+    this.trimmer.close();
     this.database.close();
   }
   public async removeLocalDirectory(): Promise<void> {
@@ -89,10 +94,12 @@ export class LocalSyncStore {
   }
 
   public enqueue(mutation: EnqueueMutation): string {
+    if (mutation.action === "delete") this.trimmer.schedule();
     return this.#outbox.enqueue(mutation);
   }
 
   public enqueueMany(mutations: readonly EnqueueMutation[]): string[] {
+    if (mutations.some((mutation) => mutation.action === "delete")) this.trimmer.schedule();
     return this.#outbox.enqueueMany(mutations);
   }
 

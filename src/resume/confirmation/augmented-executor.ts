@@ -1,3 +1,4 @@
+import { compileWithFittingLayout } from "../layout-fit.js";
 import type { ActionExecutor } from "../../approvals/executor-registry.js";
 import type { ResumeCompiler } from "../workspace/compiler-port.js";
 import { generationWorkspaceStatus } from "../workspace/generation-readiness.js";
@@ -92,7 +93,7 @@ export function createAugmentedConfirmationExecutor(
       const augmentedFragments = (workspace.augmentedFragments ?? []).filter(
         (entry) => !selected.has(entry.bulletId),
       );
-      const compileResult = await compiler.compile(structure);
+      const compileResult = await compileWithFittingLayout(compiler, structure);
       const revision = workspace.revision + 1;
       const updated: ResumeWorkspace = {
           ...workspace,

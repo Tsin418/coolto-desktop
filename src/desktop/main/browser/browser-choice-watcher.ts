@@ -1,12 +1,19 @@
 import type { WebContents } from "electron";
 
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { FIELD_FACTS_SCRIPT } from "./browser-field-facts-script.js";
 import { FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT } from "./browser-field-label-script.js";
 import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
 import { runPageScript } from "./browser-page-script.js";
 
 /** What a clicked element shows, and whether it is a field or part of an open menu. */
-export interface ChoiceField { value: string; label: string; isField: boolean }
+export interface ChoiceField {
+  value: string;
+  label: string;
+  isField: boolean;
+  /** Set for a Yes/No or toggle button: the question, and the group of buttons to review. */
+  answers?: { question: string; groupId: string; before: string } | null;
+}
 export type ReadChoiceField = (
   contents: WebContents, fillId: string, openFieldId: string | null,
 ) => Promise<ChoiceField | null>;
@@ -30,6 +37,13 @@ export class BrowserChoiceWatcher {
     if (this.#open?.tabId !== tabId) this.#open = null;
     const clicked = await this.#look(contents, fillId);
     await click();
+    if (clicked?.answers) {
+      const { question, groupId, before } = clicked.answers;
+      this.#open = null;
+      return { fillId: groupId, meta: {
+        elementType: "choice", label: question, valueBefore: before, valueAfter: clicked.value,
+      } };
+    }
     if (clicked?.isField && this.#open?.fillId !== fillId) {
       this.#open = { tabId, fillId, label: clicked.label, before: clicked.value };
       return null;
@@ -62,6 +76,7 @@ function readChoiceField(
   ${ELEMENT_HELPERS_SCRIPT}
   ${FIELD_LABEL_SCRIPT}
   ${PLAIN_CONTROL_SCRIPT}
+  ${FIELD_FACTS_SCRIPT}
   const el = findEl(${JSON.stringify(fillId)});
   if (!el) return null;
   const open = ${JSON.stringify(openFieldId)} && findEl(${JSON.stringify(openFieldId)});
@@ -72,7 +87,12 @@ function readChoiceField(
   const label = fieldLabel(el) || (plain ? '' : textAround(el));
   const opens = role === 'combobox' || el.hasAttribute('aria-haspopup') ||
     (el.tagName === 'INPUT' ? el.readOnly : !plain);
-  return { value: labelText('value' in el ? el.value : el.innerText).slice(0, 200),
+  const group = inMenu ? null : answerGroup(el);
+  if (group && !group.getAttribute('data-fill-id')) group.setAttribute('data-fill-id', 'grp-' + el.getAttribute('data-fill-id'));
+  const picked = group && Array.from(group.querySelectorAll('button,[role="button"]')).find((item) => isAnswerButton(item) && isPicked(item));
+  const answers = group ? { question: captionOf(group).slice(0, 200), groupId: group.getAttribute('data-fill-id'),
+    before: picked ? labelText(picked.innerText) : '' } : null;
+  return { answers, value: labelText('value' in el ? el.value : el.innerText).slice(0, 200),
     label: label.slice(0, 200), isField: !inMenu && opens && !!label };
 })();`);
 }

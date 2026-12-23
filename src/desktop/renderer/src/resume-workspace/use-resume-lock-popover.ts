@@ -24,6 +24,8 @@ export function useResumeLockPopover(
   function makeLocked(element: HTMLElement): void {
     if (element.classList.contains("resume-editable-text")) return;
     element.classList.add("resume-locked-field");
+    // Without a role only the hint was read, never the words it is about.
+    element.role = "button";
     element.tabIndex = 0;
     element.title = translate("此内容来自固定资产");
     const show = () => showLockedExplanation(element);

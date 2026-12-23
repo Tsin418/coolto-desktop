@@ -36,11 +36,13 @@ export function nextUpdateStep(state: AppUpdateState): UpdateStep {
 
 export function updateNote(state: AppUpdateState): UpdateText | undefined {
   if (state.phase === "available") return text("有新版本");
-  if (state.phase === "downloaded") return text("已下载。安装时 Coolto 会退出。");
+  if (state.phase === "downloaded") return text("已下载。Coolto 会退出、安装，然后重新打开。");
   if (state.phase !== "error") return undefined;
   switch (state.problem) {
     case "offline":
       return text("无法连接 GitHub，请检查网络后重试。");
+    case "refused":
+      return text("GitHub 暂时拒绝了请求，请过一小时再试，或到发布页查看。");
     case "no-installer":
       return state.updateVersion
         ? { label: "v{version} 已发布，但没有适合本机系统的安装包。", values: { version: state.updateVersion } }

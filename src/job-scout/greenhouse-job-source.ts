@@ -8,7 +8,7 @@ import {
   type JobSourceResult,
 } from "./job-source-fetch.js";
 
-interface GreenhouseJob {
+export interface GreenhouseJob {
   id?: unknown;
   title?: unknown;
   location?: { name?: unknown };
@@ -32,11 +32,11 @@ export async function fetchGreenhouseJobs(
   if (!Array.isArray(jobs)) throw new Error("Greenhouse jobs 响应格式无效");
   return {
     company: company.trim() || key,
-    listings: jobs.map((job) => normalize(job as GreenhouseJob, company || key)),
+    listings: jobs.map((job) => greenhouseListing(job as GreenhouseJob, company || key)),
   };
 }
 
-function normalize(job: GreenhouseJob, company: string): JobSourceListing {
+export function greenhouseListing(job: GreenhouseJob, company: string): JobSourceListing {
   if ((typeof job.id !== "number" && typeof job.id !== "string") ||
       typeof job.title !== "string" || typeof job.absolute_url !== "string") {
     throw new Error("Greenhouse job 缺少 id/title/absolute_url");

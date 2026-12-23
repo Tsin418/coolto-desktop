@@ -5,13 +5,14 @@ import type {
   OutboxRow,
   EnqueueMutation,
 } from "./local-sync-types.js";
-import { SyncPayloadCodec } from "./payload-codec.js";
+import { DIGEST_VERSION, type SyncPayloadCodec } from "./payload-codec.js";
 import { withImmediateTransaction } from "./sqlite-transaction.js";
 
 /**
  * Writes a change to its record and notes the operation. Nothing sends the operations anywhere:
- * they make a repeated write harmless, and those that a server refused in older versions carry
- * the user's side of a save problem that is still open.
+ * they make a repeated write harmless, and those that a server refused in older versions say what
+ * the user did where a save problem is still open. A digest is enough to recognize a repeated
+ * write, so the content itself is only in the record and is gone when that is deleted.
  */
 export class LocalOutboxStore {
   public constructor(
@@ -48,7 +49,7 @@ export class LocalOutboxStore {
         mutation.entityId,
         mutation.action,
         mutation.expectedVersion,
-        this.codec.encode(mutation.payload),
+        this.codec.digest(mutation.payload),
         createdAt,
         createdAt,
       );
@@ -88,13 +89,16 @@ export class LocalOutboxStore {
   }
 
   #assertSame(row: OutboxRow, mutation: EnqueueMutation): void {
-    const payload = this.codec.decode<Record<string, unknown>>(row.payload);
+    // Older versions kept the content; LocalStoreTrimmer turns what they left into digests.
+    const same = row.payload[0] === DIGEST_VERSION
+      ? this.codec.digest(mutation.payload).equals(row.payload)
+      : canonicalJson(this.codec.decode(row.payload)) === canonicalJson(mutation.payload);
     if (
+      !same ||
       row.entity_type !== mutation.entityType ||
       row.entity_id !== mutation.entityId ||
       row.action !== mutation.action ||
-      row.expected_version !== mutation.expectedVersion ||
-      canonicalJson(payload) !== canonicalJson(mutation.payload)
+      row.expected_version !== mutation.expectedVersion
     ) {
       throw new Error("operationId 已被另一条本地同步操作使用");
     }

@@ -61,3 +61,17 @@ test("a row of labels and values is one line, a page laid out as a table is read
   assert.equal(await read(`<w:tbl><w:tr>${cell(p(t("技能")) + p(t("SQL")))}${cell(p(t("工作经历")) + p(t("青禾科技")))}</w:tr></w:tbl>`),
     "技能\n\nSQL\n\n工作经历\n\n青禾科技");
 });
+
+// 200 blanks between a year and a word took five seconds, 400 took more than a minute.
+test("a header lined up with blanks, or without its closing tags, is read at once", async () => {
+  const started = performance.now();
+  assert.match(await read(p(t("工作经历")), { header1: p(t(`2024${" ".repeat(400)}个人简历`)) }), /^2024 +个人简历\n\n工作经历$/u);
+  await read(p(t("工作经历")), { header1: "<mc:Fallback>".repeat(60_000), footer1: "<w:t ".repeat(60_000) });
+  const took = performance.now() - started;
+  assert.ok(took < 3000, `${took.toFixed(0)} ms`);
+});
+
+test("a text box in the header is read once", async () => {
+  const box = (name: string) => `<mc:${name}><w:p><w:r>${t("沈知夏")}</w:r></w:p></mc:${name}>`;
+  assert.equal(await read(p(t("工作经历")), { header1: `${box("Choice")}${box("Fallback")}${p(t("上海"))}` }), "沈知夏\n\n上海\n\n工作经历");
+});

@@ -1,3 +1,5 @@
+import { presentRanking } from "./education-language.js";
+
 export interface EducationDetails {
   gpa: string;
   /** Set only when the sole stated GPA is a major GPA, so it is labelled as such. */
@@ -49,11 +51,10 @@ export function presentEducationSupplement(
   const gpaLabel = details.gpaScope === "major"
     ? chinese ? "专业 GPA" : "Major GPA"
     : "GPA";
+  const ranking = presentRanking(details.ranking, language);
   const performance = details.gpa
-    ? `${gpaLabel} ${details.gpa}${details.ranking
-      ? chinese ? `（${details.ranking}）` : ` (${details.ranking})`
-      : ""}`
-    : details.ranking;
+    ? `${gpaLabel} ${details.gpa}${ranking ? chinese ? `（${ranking}）` : ` (${ranking})` : ""}`
+    : ranking;
   const coursework = details.courses
     ? `${chinese ? "主修课程：" : "Relevant Coursework: "}${details.courses}`
     : "";
@@ -99,8 +100,10 @@ function extractRanking(text: string): string {
     if (!lead?.[0] && /\p{Script=Han}$/u.test(before)) continue;
     return `${lead?.[1] ?? ""}前 ${match[1]}%`;
   }
-  const top = text.match(/\btop[ \t]+(\d+(?:\.\d+)?)[ \t]*%/iu);
-  if (top?.[1]) return `Top ${top[1]}%`;
+  const top = text.match(/\btop[ \t]+(\d+(?:\.\d+)?)[ \t]*%(?:[ \t]+(?:in|of)[ \t]+(?:my[ \t]+|the[ \t]+)?(major|year|class)\b)?/iu);
+  if (top?.[1]) return `Top ${top[1]}%${top[2] ? ` in ${top[2].toLowerCase()}` : ""}`;
+  const rank = text.match(/\brank(?:ed)?[ \t]+(\d+)[ \t]*\/[ \t]*(\d+)(?:[ \t]+in[ \t]+(?:my[ \t]+|the[ \t]+)?(major|year|class)\b)?/iu);
+  if (rank) return `Rank ${rank[1]}/${rank[2]}${rank[3] ? ` in ${rank[3].toLowerCase()}` : ""}`;
   const fraction = text.match(
     /(?:(专业|年级|综合|班级)[ \t]*)?(?:成绩[ \t]*)?排名[ \t]*(?:第[ \t]*)?(\d+)[ \t]*\/[ \t]*(\d+)/u,
   );

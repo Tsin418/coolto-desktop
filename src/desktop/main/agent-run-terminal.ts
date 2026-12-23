@@ -43,7 +43,7 @@ function terminalMessage(
   if (status === "completed") return null;
   const ending = draftKept ? "；最近一次有效草稿已保留。" : "。";
   if (status === "cancelled") {
-    return `任务已取消${ending}`;
+    return `本次运行已停止${ending}`;
   }
   if (status === "needs_user_decision") {
     return "任务正在等待你补充信息，请查看对话中的最后一个问题。";

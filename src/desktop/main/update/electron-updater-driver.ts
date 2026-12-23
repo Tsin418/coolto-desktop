@@ -52,11 +52,12 @@ export const electronUpdaterDriver: UpdateDriver = {
   // electron-updater starts the installer and quits afterwards, but the installer
   // force-closes a running app within seconds: that would cut off an unsaved-draft
   // prompt and ignore its cancel button. Start it when every window has closed.
+  // Silent, then it starts the new version: the wizard would ask again for whom to install.
   quitAndInstall(onCancelled) {
     const install = (event: { preventDefault(): void }): void => {
       stopListening();
       event.preventDefault();
-      autoUpdater.quitAndInstall();
+      autoUpdater.quitAndInstall(true, true);
       // Also when the installer could not start: no window is left to stay open for.
       setImmediate(() => app.quit());
     };

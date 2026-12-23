@@ -68,6 +68,18 @@ test("every blocker has a reason and a next step without internal words", () => 
   assert.equal(resumeBlockedReason({ blockers: [], violations: [], pendingChange: false }), undefined);
 });
 
+// "The page is not full yet" was shown while the button was disabled by an entry without any bullet:
+// a page that is not full may be exported after a confirmation, so the reason was not the true one.
+test("the reason names what really blocks, not a shortfall the user could confirm", () => {
+  for (const [blocker, reason] of [["item_empty", "有经历还没写出要点"], ["bullet_content_padding", "有要点写得太空泛"],
+    ["grounded_evidence_missing", "有要点缺少可核对的事实"], ["augmented_confirmation_pending", "有 AI 补写的内容等你确认"]]) {
+    const found = resumeBlockedReason({ pendingChange: false,
+      blockers: [{ code: "layout_not_qualified" }, { code: "item_line_budget_shortfall" }, { code: blocker! }],
+      violations: [{ code: "page_underfilled" }, { code: "bullet_tail_too_short" }] });
+    assert.equal(found!.reason, reason);
+  }
+});
+
 test("someone who already said there is nothing more is not told to say it again", () => {
   for (const code of ["critical_skill_evidence_missing", "page_underfilled", "item_empty"]) {
     const input = { blockers: [{ code }], violations: [], pendingChange: false };
@@ -106,7 +118,7 @@ test("the disabled buttons give the reason and the ways forward", async () => {
   assert.equal(labels.length, 2);
   for (const label of labels) {
     assert.match(label, /内容还没写满一页，暂时不能保存或导出/u);
-    assert.match(label, /补充真实经历.*没有更多材料.*修改要点.*调大行间距/u);
+    assert.match(label, /补充真实经历.*没有更多材料.*修改要点.*适应页面/u);
     assert.doesNotMatch(label, /page_underfilled|internal/u);
   }
   for (const label of await buttonLabels(draft({ pendingChange: true }))) assert.match(label, /接受或拒绝/u);

@@ -52,7 +52,7 @@ async function dismiss(): Promise<void> {
 .danger-actions { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); }
 .danger-actions button { display: inline-flex; gap: 7px; align-items: center; padding: 8px 11px; border: 1px solid var(--border);
   border-radius: 8px; background: transparent; color: var(--danger); font: inherit; cursor: pointer; }
-.danger-actions button:disabled { cursor: default; opacity: .55; }
+.danger-actions button:disabled { cursor: default; opacity: .7; }
 .danger-actions .plain { color: var(--text); }
 .danger-actions .delete-now { border-color: transparent; background: var(--danger); color: var(--bg); }
 .delete-confirm span { flex: 1 1 260px; font-size: 13px; }

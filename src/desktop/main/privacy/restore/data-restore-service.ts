@@ -37,7 +37,7 @@ function onItsOwn(
     // A file that is locked now can be read in a moment, so that is for the user to try again.
     if (/^E[A-Z]+$/u.test(String((error as NodeJS.ErrnoException | undefined)?.code))) throw error;
     return {
-      counts: [{ kind, added: 0, existing: 0, invalid: records(input.content).length, noRoom: 0 }],
+      counts: [{ kind, added: 0, existing: 0, invalid: records(input.content).length, noRoom: 0, listUnreadable: true }],
       write: async () => undefined,
     };
   });

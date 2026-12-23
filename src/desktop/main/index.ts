@@ -16,23 +16,28 @@ import { ElectronResumeCompilerService } from "./resume-compiler-service.js";
 import { runResumeRendererQa } from "./dev-resume-renderer-qa.js";
 import { initializeNativeProtection } from "./native-protection.js";
 import { CalendarDeepLinkRouter } from "./calendar/calendar-deep-link-router.js";
-import { APP_USER_MODEL_ID } from "./app-identity.js";
+import { appUserModelId } from "./app-identity.js";
 import { attachRendererCrashRecovery } from "./renderer-crash-recovery.js";
 import { askAfterRepeatedCrash } from "./window-close-dialogs.js";
+import { removeLeftoverTemporaryFiles } from "./leftover-temporary-files.js";
 import { installMacAppMenu } from "./mac-app-menu.js";
 import { preventDictionaryDownload } from "./spellcheck-offline.js";
 import { windowSizeFor } from "./window-size.js";
+import { putStorageKeyOnDisk, runsStorageKeySetup } from "./first-storage-key.js";
 
 let mainWindow: BrowserWindow | undefined;
-if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(APP_USER_MODEL_ID);
+if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(appUserModelId(app));
 const calendarDeepLinks = new CalendarDeepLinkRouter(() => mainWindow);
 calendarDeepLinks.listen();
 calendarDeepLinks.acceptArguments(process.argv);
 // Single instance: two processes writing the same conversation files corrupt
 // each other's atomic saves (EPERM on rename); keep one instance and focus it.
-if (!app.requestSingleInstanceLock()) {
+if (runsStorageKeySetup(app, safeStorage)) {
+  // Only makes the key, and quits by itself.
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  putStorageKeyOnDisk(app);
   app.on("second-instance", (_event, argv) => {
     calendarDeepLinks.acceptArguments(argv);
     if (!mainWindow) return;
@@ -165,6 +170,7 @@ async function bootstrap(): Promise<void> {
     return;
   }
 
+  await removeLeftoverTemporaryFiles(app.getPath("userData"));
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

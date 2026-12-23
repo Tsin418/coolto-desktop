@@ -17,6 +17,12 @@ export function retryHelps(error: string): boolean {
   return !error.includes("移除引用");
 }
 
+/** The last message when no complete answer followed it: what the model had written may stand below. */
+export function unansweredMessage(conversation: ConversationDetail | undefined): ChatMessage | undefined {
+  const last = conversation?.messages.filter((message) => !message.unfinished).at(-1);
+  return last?.role === "user" ? last : undefined;
+}
+
 /** Below the message the card belonged to; the saved conversation brings the same line back later. */
 export function showApprovalResult(
   conversation: ConversationDetail | undefined, result: ApprovalResultArtifact,

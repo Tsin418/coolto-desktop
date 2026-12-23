@@ -1,7 +1,7 @@
 © 2017-2023 Adobe (http://www.adobe.com/).
 Noto is a trademark of Google Inc.
 
-NotoSerifSC-Regular.ttf is a modified version: a static Regular weight in which every character has its own
+NotoSerifSC-Regular.ttf and NotoSerifSC-Bold.ttf are modified versions: static weights in which every character has its own
 glyph and the layout tables are removed. scripts/build-resume-fonts.py makes it from the variable font.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -22,7 +22,7 @@
    - 每行一条 metadata 事件：`action` / `phase` / `detail`（**不含**简历/经历正文、API Key、绝对路径）
 
 4. **简历生成 trace（metadata-only）**  
-   `ResumeGenerationTraceStore` 记录生成阶段/工具成败；`src/resume/performance/telemetry-safety.ts` 断言禁止正文类字段。对话侧可通过主进程 `generationTrace(conversationId)` 读取最近一次摘要。
+   `ResumeGenerationTraceStore` 记录生成阶段/工具成败；`test/resume-performance.test.ts` 断言其中没有正文类字段。对话侧可通过主进程 `generationTrace(conversationId)` 读取最近一次摘要。
 
 5. **Agent 任务与审批时间线**  
    侧栏 **Agent 任务** 与对话内工具/审批卡片可重建「任务阶段 → 等待用户 → 成功/失败」；托管任务的环境事件与 Action Ledger 留在本机 harness 状态中。
@@ -43,11 +43,11 @@
 ## 最小数据原则
 
 - 默认日志与诊断 **不得** 含：简历正文、经历正文、API Key、密码、验证码、绝对隐私路径明文。
-- 贡献前自检：见 [`CONTRIBUTING.md`](../CONTRIBUTING.md#提交前自查) 的「提交前自查」；单测 `test/local-diagnostics.test.ts`、`test/resume-performance.test.ts`（telemetry-safety）。
+- 贡献前自检：见 [`CONTRIBUTING.md`](../CONTRIBUTING.md#提交前自查) 的「提交前自查」；单测 `test/local-diagnostics.test.ts`、`test/resume-performance.test.ts`。
 - 证据与 Issue 粘贴前打码 Key；`.env` 永不入库。
 
 ## 相关路径
 
 - `src/diagnostics/` — 本机事件环与脱敏
-- `src/resume/performance/telemetry-safety.ts` — 简历 trace 安全断言
+- `src/resume/performance/generation-trace-store.ts` — 简历生成 trace
 - `local-docs/oss-gui-self-test.md` — GUI 自测与 CDP

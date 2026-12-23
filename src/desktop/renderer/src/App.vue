@@ -11,6 +11,7 @@ import { useAppLifecycle } from "./app/use-app-lifecycle";
 import { useAppShell } from "./app/use-app-shell";
 import ResumePreviewChoiceDialog from "./components/ResumePreviewChoiceDialog.vue";
 import CloudResumeCopyDialog from "./components/CloudResumeCopyDialog.vue";
+import LiveAnnouncer from "./components/LiveAnnouncer.vue";
 import OpenFormsDialog from "./components/OpenFormsDialog.vue";
 import ProfileDialog from "./components/ProfileDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
@@ -193,6 +194,7 @@ function restartTour(): void {
       </Transition>
     </div>
     <OpenFormsDialog />
+    <LiveAnnouncer />
     <WindowTitleBar v-if="desktopApi.platform !== 'darwin'" />
   </div>
 </template>

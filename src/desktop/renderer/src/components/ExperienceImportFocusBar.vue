@@ -20,12 +20,12 @@ defineEmits<{
 </script>
 
 <template>
-  <div class="experience-import-focus-bar" aria-live="polite">
+  <div class="experience-import-focus-bar">
     <button class="icon-label" type="button" @click="$emit('back')">
       <ArrowLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
       {{ $t('返回导入对话') }}
     </button>
-    <span>
+    <span role="status">
       <template v-if="loading">{{ $t('正在定位本次导入经历…') }}</template>
       <template v-else>
         {{ $tf('本次导入 {count} 条', { count }) }}

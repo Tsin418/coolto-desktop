@@ -13,7 +13,7 @@ import {
 import type { BrowserDownloadView } from "../../shared/types.js";
 import { BrowserDownloadJournal } from "./browser-download-journal.js";
 import { ensureBrowserDownloadRoot } from "./browser-download-root.js";
-import { onBrowserSessionChanged } from "./browser-session.js";
+import { onBrowserSessionChanged, onForgetBrowserDownloads } from "./browser-session.js";
 
 const RECENT_MS = 30_000;
 
@@ -84,6 +84,7 @@ export class BrowserDownloadTracker {
   };
   #session: Session;
   #unsubscribeScope: () => void;
+  readonly #unsubscribeForget = onForgetBrowserDownloads(() => this.#forgetAll());
   public constructor(
     private readonly getSession: () => Session,
     private readonly downloadRoot: string,
@@ -129,6 +130,15 @@ export class BrowserDownloadTracker {
     return dismissed;
   }
 
+  #forgetAll(): void {
+    for (const id of [...this.#live.keys()]) this.cancel(id);
+    this.#journal.clear();
+    this.#records.length = 0;
+    this.#projection.clear();
+    this.#savedPaths.clear();
+    this.#notify();
+  }
+
   public async waitFor(
     filenamePart: string,
     timeoutMs: number,
@@ -152,6 +162,7 @@ export class BrowserDownloadTracker {
     this.#disposed = true;
     this.#session.removeListener("will-download", this.#onDownload);
     this.#unsubscribeScope();
+    this.#unsubscribeForget();
     this.#records.length = 0;
     this.#projection.clear();
     this.#reservedPaths.clear();

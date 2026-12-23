@@ -127,7 +127,7 @@ function handleKeydown(event: KeyboardEvent): void {
   background: transparent; color: var(--text-soft); transition: background-color 140ms ease-out,
   color 140ms ease-out, opacity 140ms ease-out; }
 .find-action:hover:not(:disabled) { background: var(--surface-strong); color: var(--text); }
-.find-action:disabled { opacity: 0.35; }
+.find-action:disabled { opacity: 0.7; }
 .find-action:focus-visible { outline: 2px solid var(--browser-accent); outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) {

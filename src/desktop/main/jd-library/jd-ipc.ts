@@ -1,15 +1,18 @@
 import type { IpcMain } from "electron";
 
+import { readJobPage } from "../../../jd/page/read-job-page.js";
 import {
   parseJdForm,
   parseJdId,
   parseJdProposalId,
   parseJdStatus,
   parseJdUpdate,
+  parseJobLink,
 } from "./jd-ipc-validation.js";
 import type { JdProposalService } from "./jd-proposal-service.js";
 
 export const JD_IPC_CHANNELS = [
+  "job-assets:read-job-page",
   "job-assets:prepare-jd-create",
   "job-assets:prepare-jd-update",
   "job-assets:prepare-jd-status",
@@ -21,6 +24,8 @@ export function registerJdIpc(
   ipcMain: IpcMain,
   getProposals: () => Promise<JdProposalService>,
 ): void {
+  // Reads a public page only; every address is checked in src/net, and nothing is saved here.
+  ipcMain.handle("job-assets:read-job-page", (_event, raw: unknown) => readJobPage(parseJobLink(raw)));
   ipcMain.handle("job-assets:prepare-jd-create", async (_event, raw: unknown) =>
     (await getProposals()).prepareCreate(parseJdForm(raw)));
   ipcMain.handle("job-assets:prepare-jd-update", async (_event, raw: unknown) => {

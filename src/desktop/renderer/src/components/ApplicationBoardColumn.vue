@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
 import { computed, ref } from "vue";
+import { vRoving } from "../lib/roving-list";
 import { APPLICATION_DRAG_TYPE } from "../tracker/application-board";
 import ApplicationCard from "./ApplicationCard.vue";
 
@@ -66,16 +67,16 @@ function drop(event: DragEvent): void {
 </script>
 
 <template>
-  <section class="tracker-column" :class="{ 'drop-target': over }"
+  <section class="tracker-column" :aria-label="title" :class="{ 'drop-target': over }"
     @dragover="dragOver" @dragleave="dragLeave" @drop="drop">
     <header class="tracker-column-header">
       <div>
-        <strong>{{ title }}</strong>
+        <strong role="heading" aria-level="2">{{ title }}</strong>
         <span>{{ description }}</span>
       </div>
       <b>{{ applications.length }}</b>
     </header>
-    <div class="tracker-column-list" @scroll.passive="scrolled">
+    <div v-roving="'.tracker-card'" class="tracker-column-list app-scrollbar" @scroll.passive="scrolled">
       <ApplicationCard
         v-for="application in shown"
         :key="application.id"

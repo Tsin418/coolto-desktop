@@ -68,6 +68,7 @@ export class JdSyncStore implements JdReader, JdWriter {
         )
       : { entityId: createUuidV7(), operationId: createUuidV7() };
     const existing = this.store.getEntity("job_description", identity.entityId);
+    if (existing?.operation === "delete") throw new Error("这张卡片保存过的内容已被删除，请重新添加");
     if (existing) return toJdRecord(existing);
     const id = identity.entityId;
     const now = new Date().toISOString();

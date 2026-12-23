@@ -49,10 +49,11 @@ function refusedField(answer: string, body: Body): Fix | undefined {
   // The conversation is too long: a smaller reply limit learned here would outlive it.
   if (/context (?:length|window|size)|上下文/iu.test(answer)) return undefined;
   if (names(answer, "reasoning_content")) return reasoningContentFix(body);
+  if (names(answer, "thought_signature")) return signatureFix(body);
   if (names(answer, "reasoning_effort")) return effortFix(answer, body);
   const limit = LIMIT_FIELDS.find((field) => field in body && names(answer, field));
   if (limit) return limitFix(answer, limit, Number(body[limit]));
-  const optional = ["temperature", "stream_options"].find((field) => field in body && names(answer, field));
+  const optional = ["temperature", "stream_options", "tool_choice"].find((field) => field in body && names(answer, field));
   return optional ? { field: optional, apply: (current) => without(current, optional) } : undefined;
 }
 
@@ -82,6 +83,16 @@ function reasoningContentFix(body: Body): Fix | undefined {
   return { field: "reasoning_content", apply: (current) => ({ ...current,
     messages: (current.messages as Body[]).map((message) => message.role === "assistant"
       && message.reasoning_content === undefined ? { ...message, reasoning_content: "" } : message) }) };
+}
+
+/** Gemini wants its signature on the first call of a turn; calls of another model have none. */
+function signatureFix(body: Body): Fix | undefined {
+  if (!Array.isArray(body.messages)) return undefined;
+  const signed = (call: Body, index: number) => index > 0 || call.extra_content ? call
+    : { ...call, extra_content: { google: { thought_signature: "skip_thought_signature_validator" } } };
+  return { field: "thought_signature", apply: (current) => ({ ...current,
+    messages: (current.messages as Body[]).map((message) => Array.isArray(message.tool_calls)
+      ? { ...message, tool_calls: message.tool_calls.map(signed) } : message) }) };
 }
 
 function names(answer: string, field: string): boolean {

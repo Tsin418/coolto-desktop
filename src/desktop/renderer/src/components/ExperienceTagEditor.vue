@@ -57,6 +57,8 @@ function remove(tag: string): void {
         :value="input"
         :disabled="disabled || tags.length >= 40"
         :aria-label="$t('添加标签')"
+        :aria-invalid="Boolean(errors.tags)"
+        :aria-describedby="errors.tags && 'experience-error-tags'"
         :placeholder="$t('输入后按 Enter 或逗号')"
         @input="$emit('update', {
           tags,
@@ -66,6 +68,6 @@ function remove(tag: string): void {
         @blur="commit"
       />
     </div>
-    <small v-if="errors.tags" class="experience-field-error">{{ $t(errors.tags) }}</small>
+    <small v-if="errors.tags" id="experience-error-tags" class="experience-field-error" aria-hidden="true">{{ $t(errors.tags) }}</small>
   </label>
 </template>

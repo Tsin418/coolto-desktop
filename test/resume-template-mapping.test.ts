@@ -134,7 +134,7 @@ test("Section E supports canonical school-major-degree education fields", () => 
       title: "海湾大学",
       organization: "金融学",
       role: "硕士",
-    }, "education"),
+    }, "education", "zh-CN"),
     {
       primary: {
         primary: "海湾大学 · 硕士",

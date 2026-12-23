@@ -7,8 +7,8 @@ import { readGmailBody, readGmailHeaders } from "./gmail-mime-body.js";
 export const MAX_MAIL_FILE_BYTES = 20 * 1024 * 1024;
 const MAIL_HEADERS = new Set(["from", "subject", "date", "to", "received", "message-id", "mime-version"]);
 const LABELS = {
-  zh: { from: "发件人：", subject: "主题：", date: "时间：" },
-  en: { from: "From: ", subject: "Subject: ", date: "Date: " },
+  zh: { from: "发件人：", subject: "主题：", date: "时间：", local: "，发件人当地 " },
+  en: { from: "From: ", subject: "Subject: ", date: "Date: ", local: ", sender's time " },
 } as const;
 
 /**
@@ -34,10 +34,18 @@ export function mailFileText(
   return [
     ...headers.from ? [`${label.from}${oneLine(headers.from)}`] : [],
     ...headers.subject ? [`${label.subject}${oneLine(headers.subject)}`] : [],
-    ...time === null ? [] : [`${label.date}${wallTimeOf(new Date(time).toISOString(), options.deviceZone)
-      .replace("T", " ")} (${options.deviceZone})`],
+    ...time === null ? [] : [`${label.date}${dateText(headers.date!, time, options.deviceZone, label.local)}`],
     "", body,
   ].join("\n").trim();
+}
+
+/** Written late in another part of the world, "tomorrow" counts from the day it was there. */
+function dateText(header: string, time: number, deviceZone: string, localLabel: string): string {
+  const here = wallTimeOf(new Date(time).toISOString(), deviceZone).replace("T", " ");
+  const offset = /([+-])(\d{2})(\d{2})(?=\s|\(|$)/u.exec(header);
+  const minutes = offset ? (Number(offset[2]) * 60 + Number(offset[3])) * (offset[1] === "-" ? -1 : 1) : 0;
+  const there = new Date(time + minutes * 60_000).toISOString().slice(0, 16).replace("T", " ");
+  return `${here} (${deviceZone})${offset && there.slice(0, 10) !== here.slice(0, 10) ? localLabel + there : ""}`;
 }
 
 function oneLine(value: string): string {

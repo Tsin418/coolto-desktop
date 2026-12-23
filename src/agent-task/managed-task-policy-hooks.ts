@@ -1,8 +1,7 @@
 import type { AfterToolCallContext, BeforeToolCallContext, BeforeToolCallResult } from "@earendil-works/pi-agent-core";
 
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
-import type { CapabilityAgentTool } from "../tools/tool-capabilities.js";
-import { requireToolCapability } from "../tools/tool-capabilities.js";
+import { requireToolCapability, type CapabilityAgentTool } from "../tools/tool-capabilities.js";
 import { canonicalHash } from "./canonical-hash.js";
 import { evaluateDelegationPolicy } from "./delegation-policy.js";
 import type { AgentHarnessServices } from "./agent-harness-services.js";
@@ -13,6 +12,7 @@ import { constrainManagedReadSurface } from "./managed-task-read-surface.js";
 import {
   managedTaskTargetChanged, managedTaskTargetContext, toManagedTaskJson,
 } from "./managed-task-target-context.js";
+import { runsUnattended } from "./run-attendance.js";
 import {
   advanceTaskStageAfterAction,
   advanceTaskStageAfterObservation,
@@ -105,7 +105,7 @@ export class ManagedTaskPolicyHooks {
       metadata,
       grant,
       revocation,
-      unattended: run.wakeCause !== "user",
+      unattended: await runsUnattended(this.options.services, run),
       freshObservation: !metadata.requiresFreshObservation || Boolean(observationHash),
       sitePolicyAllowed: this.options.sitePolicyAllows(
         target.origin,

@@ -20,6 +20,11 @@ The app interface is available in Chinese and English. It starts in Chinese on a
 
 If a version under [Releases](https://github.com/JsChen766/coolto-desktop/releases) comes with an installer, you can download that instead. Versions without one have to be run from source, as described here.
 
+The installers have no developer signature, so the system shows a security warning the first time:
+
+- Windows: choose "More info", then "Run anyway".
+- macOS: open the app once and close the message, then choose "Open Anyway" under System Settings → Privacy & Security. The button stays there for about an hour. If an update makes macOS ask for keychain access, choose "Always Allow".
+
 You need [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/) 22.13 or newer. The commands are the same on Windows (cmd or PowerShell), macOS and Linux:
 
 ```text
@@ -106,13 +111,13 @@ The program also reads `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `DEEPSEEK_API_KEY
 
 ### Where data is stored
 
-Data lives in Electron's user data folder. When running from source that is:
+Data lives in Electron's user data folder. The installed app and the app run from source use the same one:
 
 - Windows: `%APPDATA%\coolto-local-agent`
 - macOS: `~/Library/Application Support/coolto-local-agent`
 - Linux: `~/.config/coolto-local-agent`
 
-The installed app uses a folder named `Coolto`, and a [local trial package](#building-and-packaging) that you build yourself uses `Coolto Local`, both next to the one above. The three do not share data.
+A [local trial package](#building-and-packaging) that you build yourself uses `Coolto Local` next to it, and the two do not share data. Uninstalling the app does not delete your data.
 
 To try things with separate data, name a folder when you start the app (both `--` are needed):
 

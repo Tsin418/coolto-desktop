@@ -21,9 +21,17 @@ const ACTIONS = new Set<OnboardingAction>([
 export function registerOnboardingIpc(
   ipcMain: IpcMain,
   servicesForCurrentUser: CurrentUserServices,
+  interruptedChange: () => Promise<unknown> | undefined = () => undefined,
 ): void {
-  ipcMain.handle("onboarding:status", async () =>
-    (await servicesForCurrentUser()).onboarding.status());
+  let asked = false;
+  ipcMain.handle("onboarding:status", async () => {
+    const { onboarding } = await servicesForCurrentUser();
+    // The tour would hide what was restored so far, and the notice that it is not everything.
+    // Only when the app starts: who asks for the tour later gets it.
+    if (!asked && await interruptedChange()) await onboarding.skip().catch(() => undefined);
+    asked = true;
+    return onboarding.status();
+  });
   ipcMain.handle("onboarding:start", async (_event, locale: unknown) =>
     (await servicesForCurrentUser()).onboarding.start(readLocale(locale)));
   ipcMain.handle("onboarding:advance", async (_event, action: unknown, locale: unknown) => {

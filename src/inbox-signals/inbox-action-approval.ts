@@ -5,6 +5,7 @@ import type {
   InboxApplicationProposalView,
   InboxInterviewProposalView,
 } from "./inbox-action-types.js";
+import { MAIL_UPDATE_NOTES } from "./mail-update-notes.js";
 
 export const INBOX_APPLICATION_UPDATE_ACTION = "inbox.application_update";
 export const INBOX_INTERVIEW_UPDATE_ACTION = "inbox.interview_update";
@@ -33,6 +34,7 @@ export function createInboxApplicationApprovalDraft(
         title: `证据 ${index + 1}`, description: quote,
       })),
       warnings: [
+        ...(proposal.notes ?? []).map((note) => MAIL_UPDATE_NOTES[note]),
         "投递状态不会自动变更；每一条邮件信号都需要你确认。",
         "接受后更新这台电脑上的投递记录；不会修改或发送邮件。",
       ],
@@ -61,6 +63,7 @@ export function createInboxInterviewApprovalDraft(
         title: `证据 ${index + 1}`, description: quote,
       })),
       warnings: [
+        ...(proposal.notes ?? []).map((note) => MAIL_UPDATE_NOTES[note]),
         "接受后把面试安排保存到这台电脑；不会修改或发送邮件。",
       ],
     },

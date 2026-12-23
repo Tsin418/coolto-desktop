@@ -38,7 +38,8 @@ export async function createAgentTaskRuntime(
   };
   const agentTasks = new AgentTaskRunner(services, {
     prompt: async (conversationId, content) => {
-      await agent.prompt({ conversationId, text: content });
+      const { lastRun } = await agent.prompt({ conversationId, text: content });
+      return { stoppedByUser: lastRun?.status === "cancelled" };
     },
     cancel: () => agent.cancelTaskRun(),
     revokeBrowserAccess: (reason) => browser.revokeWriteAccess(reason),

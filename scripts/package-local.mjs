@@ -33,6 +33,9 @@ const result = spawnSync(process.execPath, [
   "-c.npmRebuild=false",
   // LOCAL_PACKAGE_NAME in src/desktop/main/app-identity.ts: a profile apart from an installed Coolto.
   "-c.extraMetadata.productName=Coolto Local",
+  // The product name of the .exe names the Start menu shortcut Electron makes as soon as it starts:
+  // with "Coolto" there, this package would take over the shortcut of an installed Coolto.
+  ...(system === "win" ? ["-c.productName=Coolto Local", "-c.win.executableName=Coolto"] : []),
   // A native module left from an earlier hardened build does not belong to this package.
   `-c.${system}.extraResources=[]`,
 ], { cwd: root, stdio: "inherit" });

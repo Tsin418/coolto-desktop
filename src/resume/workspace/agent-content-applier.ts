@@ -1,3 +1,4 @@
+import { compileWithFittingLayout } from "../layout-fit.js";
 import type { ResumeCompiler } from "./compiler-port.js";
 import { EvidenceLedger } from "../evidence-ledger.js";
 import type { AgentAugmentedFragmentInput, AgentItemContentInput } from "./agent-content-types.js";
@@ -165,7 +166,7 @@ export async function applyAgentResumeContent(input: {
     return { workspace, operation };
   }
   structure.sections = structure.sections.filter((section) => section.items.length > 0);
-  const compileResult = await input.compiler.compile(structure);
+  const compileResult = await compileWithFittingLayout(input.compiler, structure);
   bulletLinePlans = lockMeasuredBulletLines(
     bulletLinePlans, compileResult, pageFillTargetUsageRatio(source),
   );

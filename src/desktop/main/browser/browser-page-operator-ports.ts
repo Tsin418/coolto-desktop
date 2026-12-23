@@ -1,0 +1,26 @@
+import type { WebContents } from "electron";
+
+import type { BrowserFieldWriteRecord, OpenField } from "../../../browser/types.js";
+
+export interface ActiveTabContext {
+  tabId: string;
+  origin: string | null;
+  webContents: WebContents;
+}
+export interface ActiveTabResolver {
+  /** 返回当前活跃标签的执行上下文；无活跃标签或浏览器未打开时抛错。 */
+  resolve(): ActiveTabContext;
+  /** 窗口内全部标签页 id，用于发现点击新开的后台标签页。 */
+  openTabIds?(): string[];
+}
+export interface ReviewStarter {
+  /** 由 BrowserWindowManager 提供：给定 fillLog 后注入 Overlay 并开启轮询。 */
+  start(records: BrowserFieldWriteRecord[], openFields: readonly OpenField[]): Promise<void>;
+}
+export interface WriteAccessLifecycle {
+  onGranted(): void;
+  onRevoked(): void;
+}
+export interface FilePicker {
+  pick(options: { accept: string; multiple: boolean }): Promise<string[]>;
+}

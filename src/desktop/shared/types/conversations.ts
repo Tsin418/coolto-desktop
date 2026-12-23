@@ -15,6 +15,8 @@ export interface ChatMessage {
   completedAt?: string;
   /** The model reached its length limit, so the answer stops in the middle. */
   cutOff?: true;
+  /** The model service failed while this was written. */
+  unfinished?: true;
   /** 该消息携带的附件引用（仅用户消息），重启后随聊天记录持久化。 */
   attachments?: MessageAttachment[];
 }
@@ -52,6 +54,8 @@ export interface ConversationRunTerminal {
   updatedAt: string;
   /** The run ended with a card waiting for the user. The card itself lives only as long as the app runs. */
   awaitingApproval?: true;
+  /** The user accepted that card, and the app closed before it was noted how the step ended. */
+  acceptedCard?: true;
   /** The facts of the resume changed since it was written: write it again in its language, for this job if any. */
   regenerate?: { language: "zh-CN" | "en-US"; jd?: { jdId: string; title: string } };
   /** A resume could not be started: these contact fields of the profile are empty. */

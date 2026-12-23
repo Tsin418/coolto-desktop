@@ -13,8 +13,8 @@ import { taskHarness } from "./support/task-harness.js";
 
 const APPLY = "https://jobs.example/apply";
 
-async function setup() {
-  const base = await taskHarness();
+async function setup(input: Parameters<typeof taskHarness>[0] = {}) {
+  const base = await taskHarness(input);
   let page = { id: "tab-1", url: APPLY, title: "后端工程师申请" };
   const granted: string[] = [];
   const operator = {
@@ -83,6 +83,29 @@ test("a task asks for the page with the same card, waits, and may write once it 
   value.steps("browser_snapshot", "browser_fill_field", "browser_fill_field", "browser_click_element");
   await value.wake();
   assert.deepEqual(value.seen, [undefined, undefined, undefined, undefined]);
+});
+
+test("a task that may not work alone goes on after its card was accepted, but not when a site wakes it", async () => {
+  const value = await setup({ unattended: false });
+  value.steps("browser_snapshot", "request_write_access");
+  await value.runner.start(value.task.id);
+  await value.approvals.resolve(value.card()!.id, { type: "accept" });
+  value.seen.length = 0;
+  value.steps("browser_snapshot", "browser_fill_field");
+  await value.wake();
+  assert.deepEqual(value.seen, [undefined, undefined], "it asked for the same thing for ever");
+
+  const alone = await setup({ unattended: false });
+  alone.steps("browser_snapshot");
+  await alone.runner.start(alone.task.id);
+  await alone.services.events.enqueue({
+    taskId: alone.task.id, source: "browser", type: "browser.page_changed", trust: "external_untrusted",
+    occurredAt: new Date().toISOString(), dedupeKey: "page-1", payloadRef: null, payloadHash: "0".repeat(64),
+  });
+  alone.seen.length = 0;
+  alone.steps("browser_snapshot");
+  await alone.runner.resumeFromEvents(alone.task.id, "environment_event", ["waiting", "paused", "running"]);
+  assert.match(alone.seen[0] ?? "", /无人值守|unattended/u);
 });
 
 test("the permission is for that tab, that site and one run", async () => {

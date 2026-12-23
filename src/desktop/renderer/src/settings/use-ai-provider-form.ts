@@ -4,6 +4,7 @@ import type { AiProviderDesktopApi, AiProviderPublicView, AiProviderSaveInput, A
   "@desktop/types";
 import { isLoopbackAddress, isSameServer } from "../../../../agent/provider-address.js";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { translate } from "../i18n/locale";
 import { AI_PROVIDER_PRESETS, COMFORTABLE_CONTEXT_WINDOW, CUSTOM_PROVIDER, parseContextWindow, presetFor, sendsKeyInTheOpen } from
   "./ai-provider-presets";
 
@@ -73,10 +74,15 @@ export function useAiProviderForm(api: AiProviderDesktopApi) {
 
   async function run(kind: "save" | "test", action: () => Promise<void>): Promise<void> {
     if (busy.value) return;
-    busy.value = kind;
     error.value = undefined;
     result.value = undefined;
     justSaved.value = false;
+    // The host reads "no address" as the default service, which this key may not be for.
+    if (!baseUrl.value.trim()) {
+      error.value = translate("请填写接口地址，它写在模型服务商的文档里");
+      return;
+    }
+    busy.value = kind;
     try {
       await action();
     } catch (caught: unknown) {

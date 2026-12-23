@@ -1,4 +1,4 @@
-import { extractEvidenceNumbers } from "../evidence-numbers.js";
+import { evidenceSupports, numericClaims } from "../evidence-dates.js";
 import { EvidenceValidationError } from "../evidence-validation.js";
 import {
   allEvidenceCandidates,
@@ -137,24 +137,15 @@ export function assertSupportedNumbers(
       (excerpt) => `${excerpt.experienceId}:${excerpt.sourceStart}:${excerpt.sourceEnd}`,
     ),
   );
-  const sourceNumbers = extractEvidenceNumbers(
-    excerpts.map((excerpt) => excerpt.sourceQuote).join("\n"),
-  );
-  const missing = [
-    ...new Set(
-      extractEvidenceNumbers(bulletText).filter(
-        (value) => !sourceNumbers.includes(value),
-      ),
-    ),
-  ];
+  const cited = evidenceSupports(excerpts.map((excerpt) => excerpt.sourceQuote).join("\n"));
+  const claims = numericClaims(bulletText).filter((claim) => !cited(claim));
+  const missing = [...new Set(claims.map(({ value }) => value))];
   if (!missing.length) return;
   const hints = [...candidates.values()]
     .filter(
       (candidate) =>
         !citedIds.has(candidate.evidenceId) &&
-        extractEvidenceNumbers(candidate.sourceQuote).some((value) =>
-          missing.includes(value),
-        ),
+        claims.some(evidenceSupports(candidate.sourceQuote)),
     )
     .slice(0, 2)
     .map((candidate) => candidate.evidenceId);

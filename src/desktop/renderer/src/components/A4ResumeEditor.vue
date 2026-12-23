@@ -1,31 +1,36 @@
 <script setup lang="ts">
 import { LockKeyhole, MessageSquareText } from "@lucide/vue";
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import type {
   ResumeChatReference,
   ResumeDraftDetail,
   ResumeDraftEditInput,
 } from "@desktop/types";
+import { translate } from "../i18n/locale";
 import { isImeComposing } from "../lib/ime-keyboard";
 import { renderResume } from "../resume-renderer/render-dom";
 import {
   requireResumeTemplate,
   resolveResumeTemplate,
 } from "../resume-renderer/template";
+import { arrowKeysThroughResume } from "../resume-workspace/resume-arrow-keys";
 import { addResumeDragHandle } from "../resume-workspace/resume-drag-source";
+import { markChangedText, rememberPlace } from "../resume-workspace/resume-page-redraw";
 import { useResumeLineSpacingPreview } from "../resume-workspace/use-resume-line-spacing-preview";
 import { useResumeLockPopover } from "../resume-workspace/use-resume-lock-popover";
 
 const props = defineProps<{
   draft: ResumeDraftDetail;
   lineSpacingPercent: number;
+  textSizePercent: number;
 }>();
 
 const emit = defineEmits<{
   edit: [input: ResumeDraftEditInput];
   autosave: [input: ResumeDraftEditInput];
   lineSpacingMaximum: [value: number];
+  textSizeMaximum: [value: number];
 }>();
 
 const viewport = ref<HTMLElement>();
@@ -37,11 +42,14 @@ const { close: closeLocked, leave: leaveLocked, locked, makeLocked, popover, sen
   () => props.draft,
 );
 let resizeObserver: ResizeObserver | undefined;
+let refreshTabStop: (() => void) | undefined;
 const lineSpacing = useResumeLineSpacingPreview({
   root: resumeRoot,
   draft: () => props.draft,
   percent: () => props.lineSpacingPercent,
   onMaximum: (value) => emit("lineSpacingMaximum", value),
+  textPercent: () => props.textSizePercent,
+  onTextMaximum: (value) => emit("textSizeMaximum", value),
 });
 
 watch(
@@ -53,6 +61,7 @@ watch(
 onMounted(() => {
   resizeObserver = new ResizeObserver(updateScale);
   if (viewport.value) resizeObserver.observe(viewport.value);
+  if (resumeRoot.value) refreshTabStop = arrowKeysThroughResume(resumeRoot.value);
   void draw();
 });
 
@@ -67,11 +76,13 @@ async function draw(): Promise<void> {
     resolveResumeTemplate(props.draft.structure) ??
     requireResumeTemplate("resume-standard");
   lineSpacing.setTemplate(template);
+  const returnToPlace = rememberPlace(root);
   renderResume(root, props.draft.structure, template);
-  await nextTick();
+  decorateEditableFields(root);
+  refreshTabStop?.();
+  returnToPlace();
   await document.fonts.ready.catch(() => undefined);
   lineSpacing.refreshMaximum();
-  decorateEditableFields(root);
   updateScale();
 }
 
@@ -141,19 +152,15 @@ function decorateEditableFields(root: HTMLElement): void {
   root.querySelectorAll<HTMLElement>(lockedSelectors).forEach(makeLocked);
 }
 
-function markChangedText(element: HTMLElement): void {
-  const highlight = document.createElement("span");
-  highlight.className = "resume-change-highlight";
-  while (element.firstChild) highlight.append(element.firstChild);
-  element.append(highlight);
-}
-
 function makeEditable(
   element: HTMLElement,
   target: ResumeDraftEditInput["target"],
 ): void {
   element.contentEditable = props.draft.pendingChange ? "false" : "true";
   element.spellcheck = true;
+  element.role = "textbox";
+  element.ariaMultiLine = "true";
+  element.ariaLabel = translate(target.type === "bullet" ? "简历要点" : "简历正文");
   element.dataset.originalText = element.innerText.trim();
   element.dataset.dirty = "false";
   element.classList.add("resume-editable-text");
@@ -204,6 +211,8 @@ function emitChangedText(
       <div
         ref="resumeRoot"
         class="resume-a4-root"
+        role="group"
+        :aria-label="$t('简历内容，用上下方向键逐项移动')"
         :style="{ transform: `scale(${scale})` }"
       />
     </div>

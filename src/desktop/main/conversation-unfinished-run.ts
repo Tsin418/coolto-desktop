@@ -39,6 +39,7 @@ export function withUnfinishedRun(
     message: UNFINISHED_RUN_TEXTS[interrupted ? "interrupted" : cutOff ? "approvalCutOff" : "approvalLost"],
     artifactId: lastRun?.artifactId ?? null,
     canContinue: true,
+    ...(cutOff ? { acceptedCard: true as const } : {}),
     updatedAt: detail.updatedAt,
   } };
 }

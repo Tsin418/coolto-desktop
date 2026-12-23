@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 interface PageReading {
@@ -56,4 +59,19 @@ test("a reminder is set for a full minute that leaves time to save it", () => {
   const date = new Date(2026, 0, 5, 7, 9);
   assert.equal(localMinute(date), "2026-01-05T07:09");
   assert.equal(new Date(localMinute(date)).getTime(), date.getTime());
+});
+
+test("a first start without the key on disk fails the packaged check on Windows", async (context) => {
+  const { firstStartKey } = await import(new URL("../scripts/support/packaged-checks/start.mjs", import.meta.url).href) as {
+    firstStartKey(profile: string, elapsedMs: number, platform: string): Promise<string>;
+  };
+  const profile = await mkdtemp(join(tmpdir(), "coolto-first-key-"));
+  context.after(() => rm(profile, { recursive: true, force: true }));
+  await assert.rejects(firstStartKey(profile, 2_000, "win32"), /not on disk/u);
+  await writeFile(join(profile, "Local State"), "{}");
+  await assert.rejects(firstStartKey(profile, 2_000, "win32"), /not on disk/u);
+  await writeFile(join(profile, "Local State"), JSON.stringify({ os_crypt: { encrypted_key: "abc" } }));
+  assert.equal(await firstStartKey(profile, 2_000, "win32"), "key on disk after 2.0 s");
+  assert.match(await firstStartKey(profile, 12_000, "win32"), /only seen after 12\.0 s/u);
+  assert.match(await firstStartKey(profile, 2_000, "darwin"), /keychain/u);
 });

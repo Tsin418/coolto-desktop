@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
+import { asOlderVersion } from "./support/old-version-writes.js";
 import { openStore } from "./support/tracker-real-store.js";
 
 const library = "../src/desktop/main/experience-library";
@@ -15,7 +16,7 @@ const { ExperienceMutationExecutor } = await import(`${library}/experience-mutat
 /** What linking a material wrote in 0.1.27: an empty text, then the reference. */
 const link = (id: string) => `\n\n【材料引用】mat_${id}\n${JSON.stringify({ schema: "material.citation", version: 1, materialId: `mat_${id}` })}`;
 
-async function oldWorkspace(...texts: string[]) {
+const oldWorkspace = (...texts: string[]) => asOlderVersion(async () => {
   const store = await openStore();
   const proposals = new ExperienceProposalService(
     store, new ExperienceMutationExecutor(store, () => undefined));
@@ -38,7 +39,7 @@ async function oldWorkspace(...texts: string[]) {
   const open = () => ExperienceHistoryService.open(store);
   const text = () => (store.getEntity("experience", id)!.payload.currentRevision as { content: string }).content;
   return { store, id, open, text };
-}
+});
 
 test("a text that linking a material overwrote in 0.1.27 comes back above the reference", async () => {
   const { open, text, id } = await oldWorkspace("Cut the error rate by 40%.", link("one"), link("two"));

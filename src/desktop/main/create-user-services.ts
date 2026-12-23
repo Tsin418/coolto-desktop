@@ -123,6 +123,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       };
     };
     const experienceHistory = ExperienceHistoryService.open(syncStore);
+    syncStore.trimmer.schedule();
     const experienceProposals = new ExperienceProposalService(
       syncStore,
       new ExperienceMutationExecutor(syncStore, triggerSync),
@@ -162,7 +163,8 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       new ElectronResumePdfSaveDialog(input.window),
     );
     const agentTaskProposals = new AgentTaskProposalService(
-      agentHarness, (id, goal) => conversations.nameUntitled(id, goal));
+      agentHarness, (id, goal) => conversations.nameUntitled(id, goal),
+      async () => (await conversations.create()).id);
     const agent = new DesktopAgentRuntime(
       localCurrentUserReader(user), user.id, conversations, resumeDrafts, input.window.webContents,
       input.resumeCompiler, selectedFiles, input.browserAgentController,

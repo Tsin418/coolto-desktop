@@ -13,8 +13,11 @@ export const fileMessages: Record<string, string> = {
   "“{name}”展开后的内容太多，请拆分成几份再添加":
     "“{name}” holds too much once it is unpacked. Split it into several files and add those",
   "无法识别文本文件编码": "The encoding of this text file is not recognized",
-  "未能从 {name} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话":
-    "“{name}” is a scan without text. Import it in the material library to recognize the text, then paste it here",
+  "已删除经历不能修改": "This experience was deleted and cannot be changed",
+  "“{name}”里没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字，再粘贴到对话":
+    "“{name}” has no text that can be read; it may be a photo or a scan. Import it in the material library to recognize the text, then paste it here",
+  "“{name}”第 {pages} 页没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字，再粘贴到对话":
+    "“{name}” has no text that can be read on page {pages}; it may hold a photo or a scan. Import it in the material library to recognize the text, then paste it here",
   "未能从 {name} 提取文本": "No text was found in “{name}”",
   "材料文本超过 {count} 字符，请拆分后上传": "The text is longer than {count} characters. Split the file and add the parts",
   "PDF 页数超过 50 页上限": "The PDF has more than 50 pages",
@@ -48,9 +51,35 @@ export const fileMessages: Record<string, string> = {
     "The page has too little readable text. It may need a sign-in or a browser. Open it in the built-in browser or paste the text",
   "不能抓取内网或本机地址": "Addresses on this computer or in a private network cannot be read",
   "找不到这个网站，请检查链接和网络": "This website was not found. Check the link and your network",
-  "网站没有返回这个页面（状态码 {status}）": "The website did not return this page (status {status})",
+  "这个页面不存在（状态码 {status}），岗位可能已下线。请核对链接，或直接粘贴正文":
+    "This page does not exist (status {status}). The job may be closed. Check the link, or paste the text",
+  "网站拒绝了读取（状态码 {status}），可能需要登录或人机验证。请在内置浏览器打开，或直接粘贴正文":
+    "The website refused (status {status}). It may need a sign-in or a check that you are human. Open it in the built-in browser, or paste the text",
+  "网站没有返回这个页面（状态码 {status}），请稍后再试，或直接粘贴正文":
+    "The website did not return this page (status {status}). Try again later, or paste the text",
+  "这个链接不是网页，可能是文件。请直接粘贴正文，或把文件添加到对话":
+    "This link is not a web page; it may be a file. Paste the text, or add the file in chat",
+  "网页过大，这里读不了。请在内置浏览器打开，或直接粘贴正文":
+    "The page is too large to read here. Open it in the built-in browser, or paste the text",
+  "网站要求先通过人机验证，这里读不到岗位。请在内置浏览器打开并完成验证，或直接粘贴正文":
+    "The website first wants to check that you are human, so the job cannot be read here. Open it in the built-in browser and complete the check, or paste the text",
+  "这个页面要登录后才能看。请在内置浏览器登录后打开，或直接粘贴正文":
+    "This page needs a sign-in. Sign in and open it in the built-in browser, or paste the text",
+  "这个页面的内容要在浏览器里才会显示，这里读不到。请在内置浏览器打开，或直接粘贴正文":
+    "This page shows its content only in a browser, so it cannot be read here. Open it in the built-in browser, or paste the text",
+  "页面显示这个岗位已关闭或下线，没有岗位描述了。如果你有描述，可以直接粘贴正文":
+    "The page says this job is closed, and the description is gone. If you have it, paste the text",
+  "没有在这个页面上认出岗位。请核对链接，或直接粘贴正文": "No job was found on this page. Check the link, or paste the text",
+  "页面显示这个岗位已关闭或下线，请先确认是否还能投递": "The page says this job is closed. Check whether you can still apply",
+  "链接打开的是职位列表，原来的岗位可能已下线。请选择一个岗位，或直接粘贴正文":
+    "The link opens a list of jobs. The job itself may be closed. Choose a job, or paste the text",
+  "这个页面写了多个岗位，请分别保存": "This page describes several jobs. Save each on its own",
+  "这个页面有多个岗位。请选择一个，或直接粘贴正文": "This page has several jobs. Choose one, or paste the text",
+  "网页太久没有响应，请稍后再试，或直接粘贴正文": "The page took too long to answer. Try again later, or paste the text",
+  "无法连接到这个网站，请检查网络和链接，或直接粘贴正文": "This website cannot be reached. Check your network and the link, or paste the text",
   "只接受完整的 HTTPS 链接": "Enter a complete HTTPS link",
-  "链接只允许 HTTPS": "Only HTTPS links are allowed",
+  "这里读取的链接只允许 HTTPS。请在内置浏览器打开，或直接粘贴正文":
+    "Only HTTPS links can be read here. Open it in the built-in browser, or paste the text",
   "链接不能包含用户名或密码": "The link must not contain a user name or password",
   // The material library.
   "Material {id} 不存在": "This material no longer exists: “{id}”",

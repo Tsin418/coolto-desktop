@@ -1,4 +1,4 @@
-import { extractEvidenceNumbers } from "../evidence-numbers.js";
+import { unsupportedNumericClaims } from "../evidence-dates.js";
 import { validateTailCandidateText } from "./tail-content-validation.js";
 import { findMechanicalTailEnding } from "./semantic-tail-ending.js";
 import type { ResumeWorkspace } from "./types.js";
@@ -17,9 +17,7 @@ export function validateSemanticTailRewrite(input: {
   if (normalized(revisedText) === normalized(input.currentText)) {
     throw new Error("完整改写不能原样重交 currentText");
   }
-  const missingNumbers = extractEvidenceNumbers(input.currentText).filter(
-    (value) => !extractEvidenceNumbers(revisedText).includes(value),
-  );
+  const missingNumbers = unsupportedNumericClaims(input.currentText, revisedText);
   if (missingNumbers.length) {
     throw new Error(`完整改写遗漏原有数字：${missingNumbers.join("、")}`);
   }

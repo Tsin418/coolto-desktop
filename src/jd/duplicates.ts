@@ -1,9 +1,14 @@
 import type { JdDuplicate } from "./library-types.js";
-import { LEADING_CITY } from "./posting-vocabulary.js";
+import { LEADING_CITY, TRAILING_CITY } from "./posting-vocabulary.js";
 import { splitRequirementLines } from "./requirement-lines.js";
+import { withoutTracking } from "./source.js";
 
 /** Fewer lines than this are shared by many jobs of one title. */
 const MIN_SHARED_LINES = 3;
+/** Without its city a name this short is any bank ("银行") or university ("大学"). */
+const ANY_COMPANY_LENGTH = 2;
+/** "呼和浩特市" */
+const LONGEST_CITY = 5;
 
 export interface JdIdentity {
   id: string;
@@ -22,13 +27,12 @@ export function findDuplicateJd(
   const others = existing.filter((jd) => jd.id !== excludeId);
   const text = squeeze(candidate.rawText);
   const url = comparableUrl(candidate.sourceUrl);
-  const name = jobName(candidate);
   const match = (reason: JdDuplicate["reason"], jd: JdIdentity | undefined): JdDuplicate | null =>
     jd ? { jdId: jd.id, title: jd.title, company: jd.company, reason } : null;
   return match("same_text", text ? others.find((jd) => squeeze(jd.rawText) === text) : undefined)
     ?? match("same_text", sameDescription(candidate, others))
-    ?? match("same_url", url ? others.find((jd) => comparableUrl(jd.sourceUrl) === url) : undefined)
-    ?? match("same_title_company", name ? others.find((jd) => jobName(jd) === name) : undefined);
+    ?? match("same_url", url ? others.find((jd) => comparableUrl(jd.sourceUrl) === url && !anotherJobOfThePage(candidate, jd)) : undefined)
+    ?? match("same_title_company", others.find((jd) => sameJobName(candidate, jd)));
 }
 
 /** Copied on another day, a page says "active today" elsewhere; what it asks for is unchanged. */
@@ -40,34 +44,64 @@ function sameDescription(candidate: Omit<JdIdentity, "id">, others: readonly JdI
   };
   const lines = title ? asked(candidate) : [];
   if (lines.length < MIN_SHARED_LINES) return undefined;
-  return others.find((jd) => squeeze(jd.title) === title && asked(jd).join("\n") === lines.join("\n"));
+  return others.find((jd) => squeeze(jd.title) === title && !(candidate.company && jd.company && !sameCompany(candidate.company, jd.company))
+    && asked(jd).join("\n") === lines.join("\n"));
+}
+
+/** One page may describe several jobs: another name, and not one requirement in common. */
+function anotherJobOfThePage(candidate: Omit<JdIdentity, "id">, saved: JdIdentity): boolean {
+  const [left, right] = [squeeze(candidate.title), squeeze(saved.title)];
+  if (!left || !right || left.includes(right) || right.includes(left)) return false;
+  const [mine, theirs] = [candidate, saved].map(({ rawText }) => {
+    const { required, preferred } = splitRequirementLines(rawText);
+    return [...required, ...preferred].map(squeeze);
+  }) as [string[], string[]];
+  return mine.length > 0 && theirs.length > 0 && !mine.some((line) => theirs.includes(line));
 }
 
 /** Two companies may use one job title, so a title without its company proves nothing. */
-function jobName(jd: Pick<JdIdentity, "title" | "company">): string {
-  const [title, company] = [squeeze(jd.title), companyCore(jd.company ?? "")];
-  return title && company ? `${company}\n${title}` : "";
+function sameJobName(left: Pick<JdIdentity, "title" | "company">, right: Pick<JdIdentity, "title" | "company">): boolean {
+  const title = squeeze(left.title);
+  return title !== "" && title === squeeze(right.title) && sameCompany(left.company ?? "", right.company ?? "");
+}
+
+/** "上海银行" and "北京银行" are two employers: a city may be missing on one side, never differ. */
+function sameCompany(left: string, right: string): boolean {
+  const [one, other] = [companyName(left), companyName(right)];
+  return one.core !== "" && one.core === other.core && (!one.city || !other.city || one.city === other.city);
 }
 
 /** Whether the posting itself names the company, in its short or registered form. */
 export function namesCompany(rawText: string, company: string): boolean {
-  return squeeze(rawText).includes(companyCore(company));
+  const { city, core } = companyName(company);
+  const text = squeeze(rawText);
+  if (city && core.length <= ANY_COMPANY_LENGTH) return text.includes(`${city}${core}`) || text.includes(`${city}市${core}`);
+  for (let at = text.indexOf(core); at >= 0; at = text.indexOf(core, at + 1)) {
+    const other = TRAILING_CITY.exec(text.slice(Math.max(0, at - LONGEST_CITY), at))?.[0].replace(/市$/u, "");
+    if (!city || !other || other === city) return true;
+  }
+  return false;
 }
 
 /** "深圳青橙数科有限公司" on one page is "青橙数科" on the next, and "Acme Ltd." is "Acme". */
-function companyCore(value: string): string {
+function companyName(value: string): { city: string; core: string } {
   const name = squeeze(value.replace(/[\s,]+(?:inc|ltd|limited|llc|corp|corporation|gmbh|plc)\.?\s*$/iu, ""));
-  const core = name.replace(/\([^()]*\)/gu, "").replace(/(?:股份|有限|责任)*公司$/u, "").replace(LEADING_CITY, "");
-  return core.length >= 2 ? core : name;
+  const short = name.replace(/\([^()]*\)/gu, "").replace(/(?:股份|有限|责任)*公司$/u, "");
+  const city = LEADING_CITY.exec(short)?.[0] ?? "";
+  const core = short.slice(city.length);
+  return core.length >= 2 ? { city: city.replace(/市$/u, ""), core } : { city: "", core: name };
 }
 
 function comparableUrl(value: string | null): string {
   try {
-    const url = new URL(value ?? "");
+    const url = withoutTracking(new URL(value ?? ""));
     for (const key of [...url.searchParams.keys()]) {
-      if (/^(?:utm_.*|spm|from|ref|source|share.*)$/iu.test(key)) url.searchParams.delete(key);
+      if (/^(?:from|ref|referrer|source|src|channel|share.*)$/iu.test(key)) url.searchParams.delete(key);
     }
-    return `${url.host}${url.pathname.replace(/\/+$/u, "")}?${url.searchParams.toString()}`;
+    url.searchParams.sort();
+    // A page that is one program names its job after the "#": "…/40123#/job/5d1c".
+    const route = /^#!?\/./u.test(url.hash) ? url.hash.replace(/\?.*$/u, "") : "";
+    return `${url.host.replace(/^www\./u, "")}${url.pathname.replace(/\/+$/u, "")}?${url.searchParams.toString()}${route}`;
   } catch {
     return "";
   }

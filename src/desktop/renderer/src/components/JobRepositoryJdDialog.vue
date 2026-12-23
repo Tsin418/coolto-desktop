@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from "vue";
 
 import type { JdFormInput, JdWriteProposal, JobRepositoryJd } from "@desktop/types";
 import { MAX_JD_REQUIREMENT_LINES } from "../../../../jd/requirement-lines";
+import type { PostingPart } from "../../../../jd/several-postings";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { translate, translateFormat } from "../i18n/locale";
 import {
@@ -15,9 +16,13 @@ import {
   type JdFormField,
 } from "../job-assets/jd-form";
 import { jobOptionLabel } from "../job-assets/job-repository-labels";
+import { useJdSource } from "../job-assets/use-jd-source";
+import JdSourceHelp from "./JdSourceHelp.vue";
 
 const props = defineProps<{
   jd?: JobRepositoryJd | undefined;
+  /** What is left of a text with several jobs, after one of them was saved. */
+  parts?: PostingPart[] | undefined;
   /** Set when a similar job is already saved and the user has to decide. */
   proposal?: JdWriteProposal | undefined;
   busy?: boolean;
@@ -25,7 +30,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   close: [];
-  save: [input: JdFormInput];
+  save: [input: JdFormInput, rest: PostingPart[]];
   confirm: [];
   back: [];
   existing: [jdId: string];
@@ -35,6 +40,11 @@ const form = ref(props.jd ? jdFormOf(props.jd) : emptyJdForm());
 const untouched = JSON.stringify(form.value);
 const typed = new Set<JdFormField>(props.jd
   ? ["title", "company", "location", "sourceUrl", "required", "preferred"] : []);
+const source = useJdSource(form, typed, !props.jd);
+const { reading, notice, failedLink, browserHelps, link, choices, chosen, rest } = source;
+if (props.parts?.length) source.resume(props.parts);
+/** The next job of a text appears by itself: a second Enter must not save it unread. */
+let unread = Boolean(props.parts?.length);
 useEscapeLayer(() => true, () => emit("close"), { dialog: true });
 // The question holds no input of its own, so Escape always answers it; the text is still in the form.
 useEscapeLayer(() => Boolean(props.proposal), () => emit("back"), { dialog: true });
@@ -46,6 +56,7 @@ watch(form, () => { shownError.value = undefined; }, { deep: true });
 
 const existingButton = ref<HTMLButtonElement>();
 const saveButton = ref<HTMLButtonElement>();
+const textInput = ref<HTMLTextAreaElement>();
 const linkInput = ref<HTMLInputElement>();
 const titleInput = ref<HTMLInputElement>();
 const companyInput = ref<HTMLInputElement>();
@@ -65,7 +76,9 @@ watch(() => props.busy ? "busy" : duplicate.value ? "asked" : props.error ?? "fo
   await nextTick();
   if (now === "busy") return;
   if (now === "asked") existingButton.value?.focus();
+  else if (unread) textInput.value?.focus();
   else (/链接|\blink\b/iu.test(now) ? linkInput : saveButton).value?.focus();
+  unread = false;
 });
 watch(() => form.value.rawText, () => {
   if (!props.jd) form.value = fillFromText(form.value, typed);
@@ -76,11 +89,20 @@ async function onPaste(event: ClipboardEvent): Promise<void> {
   const text = event.target as HTMLTextAreaElement;
   const whole = text.selectionStart === 0 && text.selectionEnd === text.value.length;
   if (props.jd || !whole) return;
+  source.forget();
   await new Promise((resolve) => { setTimeout(resolve); });
   await nextTick();
   if (!form.value.rawText.trim()) return;
   if (!form.value.title.trim()) titleInput.value?.focus();
   else if (!form.value.company.trim()) companyInput.value?.focus();
+}
+
+/** The button that was pressed is gone or disabled afterwards, so the cursor goes on to what is next. */
+async function fillFrom(action: Promise<void>): Promise<void> {
+  await action;
+  await nextTick();
+  if (choices.value.length && chosen.value === undefined) return;
+  if (form.value.rawText.trim()) (form.value.title.trim() ? saveButton : titleInput).value?.focus();
 }
 
 /** A cleared field may be filled from the text again. */
@@ -107,7 +129,7 @@ function closeFromOutside(): void {
       role="dialog"
       aria-modal="true"
       aria-labelledby="jd-dialog-title"
-      @submit.prevent="proposal ? emit('confirm') : emit('save', toJdFormInput(form))"
+      @submit.prevent="proposal ? emit('confirm') : emit('save', toJdFormInput(form), rest)"
     >
       <template v-if="proposal && duplicate">
         <h2 id="jd-dialog-title">{{ $t('仓库里已有相似的岗位') }}</h2>
@@ -116,13 +138,24 @@ function closeFromOutside(): void {
       <template v-else>
         <h2 id="jd-dialog-title">{{ jd ? $t('编辑岗位') : $t('添加岗位') }}</h2>
         <p v-if="jd">{{ $t('修改正文或要求后，用旧内容做的匹配报告会标为已失效，可以重新匹配。') }}</p>
-        <p v-else>{{ $t('粘贴岗位描述，能识别的内容会自动填好；只有描述和岗位名称必填。') }}</p>
+        <p v-else>{{ $t('粘贴岗位描述或岗位链接，能识别的内容会自动填好；只有描述和岗位名称必填。') }}</p>
         <div class="tracker-form-stack">
           <label>
             <span>{{ $t('岗位描述') }} *</span>
-            <textarea v-model="form.rawText" autofocus rows="8" maxlength="50000" required @paste="onPaste" />
+            <textarea ref="textInput" v-model="form.rawText" autofocus rows="8" maxlength="50000" required @paste="onPaste" />
           </label>
         </div>
+        <JdSourceHelp
+          :link="link"
+          :reading="reading"
+          :notice="notice"
+          :failed-link="failedLink"
+          :browser-helps="browserHelps"
+          :choices="choices"
+          :chosen="chosen"
+          @read="fillFrom(source.read($event))"
+          @choose="fillFrom(source.choose($event))"
+        />
         <div class="tracker-form-grid jd-form-grid">
           <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
           <label><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300" @input="onInput('company')" /></label>

@@ -9,6 +9,9 @@ export class ReminderProposalService {
   readonly #registry = new TrackerProposalRegistry<Reminder>();
   public constructor(private readonly store: ReminderSyncStore) {}
 
+  /** The saved reminders, to see whether a new one would repeat one of them. */
+  public list(applicationId: string) { return this.store.list(applicationId); }
+
   public async prepareCreate(applicationId: string, input: ReminderInput) {
     const id = createUuidV7();
     const now = new Date().toISOString();

@@ -195,7 +195,7 @@ export function createBrowserDemoApi(): DesktopApi {
         choose: async () => undefined, open: demoRestore, apply: demoRestore, cancel: async () => undefined,
       },
       recovery: { check: async () => ({ problem: null }), unreadable: async () => ({}), openFolder: async () => undefined, clear: demoRestore,
-        unfinished: async () => null, dismissUnfinished: async () => undefined },
+        unfinished: async () => null, dismissUnfinished: async () => undefined, setAside: async () => undefined },
     },
     browser: createDemoBrowserApi(),
   };

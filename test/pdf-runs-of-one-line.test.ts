@@ -68,6 +68,25 @@ test("a header and a page number on every page do not stand inside a list", () =
   assert.deepEqual(withoutRunningEdges(["一页\n2026"]), ["一页\n2026"]);
 });
 
+// The degree of the second school was taken for a footer and disappeared.
+test("two pages that end with the same fact both keep it, a footer stays once", () => {
+  const pages = ["青禾大学\n本科", "蓝湖大学\n本科"];
+  assert.deepEqual(withoutRunningEdges(pages, [60, 412]), pages);
+  assert.deepEqual(withoutRunningEdges(pages), pages, "without heights nothing is certain");
+  assert.deepEqual(withoutRunningEdges(["青禾大学\n本科\n1", "蓝湖大学\n本科\n2"], [30, 30]), pages, "the height is that of the page number");
+  assert.deepEqual(withoutRunningEdges(["青禾大学\n沈知夏 138-0000-0000", "蓝湖大学\n沈知夏 138-0000-0000"], [30, 30.5]),
+    ["青禾大学\n沈知夏 138-0000-0000", "蓝湖大学"]);
+  assert.deepEqual(withoutRunningEdges(["甲\n保密", "乙\n保密", "丙\n保密"], [30, 31, 300]), ["甲\n保密", "乙", "丙"]);
+});
+
+// Each left edge was tried as a column: a drawing with 6000 labels took 25 seconds.
+test("a page strewn with thousands of labels is read in a moment", () => {
+  const started = performance.now();
+  text(Array.from({ length: 6_000 }, (_, index) => ["p", (index * 7919) % 119_000, (index * 104_729) % 84_000, 5] as Run));
+  const took = performance.now() - started;
+  assert.ok(took < 3000, `${took.toFixed(0)} ms`);
+});
+
 // A narrow date cell wraps: the month of the end date stood alone on a line below the job.
 test("a period that wraps inside its cell is one period", () => {
   const job = (y: number, first: string, rest: string): Run[] => [

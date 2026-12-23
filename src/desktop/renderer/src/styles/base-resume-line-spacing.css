@@ -24,13 +24,28 @@
   font-size: 12px;
 }
 
+.resume-layout-slider + .resume-layout-slider {
+  margin-top: 16px;
+}
+
+.resume-line-spacing-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.resume-line-spacing-steps span {
+  min-width: 34px;
+  text-align: center;
+}
+
 .resume-line-spacing-heading span {
   color: var(--text-soft);
   font-variant-numeric: tabular-nums;
 }
 
 .resume-line-spacing-range-wrap {
-  margin-top: 12px;
+  margin-top: 8px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -70,15 +85,24 @@
 }
 
 .resume-line-spacing-actions {
-  margin-top: 12px;
+  margin-top: 14px;
   display: grid;
-  grid-template-columns: 30px 1fr 30px;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 
+.resume-line-spacing-steps button {
+  width: 28px;
+}
+
 .resume-line-spacing-actions button {
-  min-height: 28px;
   padding: 0 8px;
+}
+
+.resume-line-spacing-actions button,
+.resume-line-spacing-steps button,
+.resume-fit-notice button {
+  min-height: 28px;
   border-radius: 7px;
   background: var(--surface);
   color: var(--text-soft);
@@ -88,15 +112,19 @@
   font-size: 11px;
 }
 
-.resume-line-spacing-actions button:hover:not(:disabled) {
+.resume-line-spacing-actions button:hover:not(:disabled),
+.resume-line-spacing-steps button:hover:not(:disabled),
+.resume-fit-notice button:hover:not(:disabled) {
   background: var(--bg);
   color: var(--text);
 }
 
 .resume-line-spacing-actions button:disabled,
+.resume-line-spacing-steps button:disabled,
+.resume-fit-notice button:disabled,
 .resume-line-spacing-range-wrap input:disabled {
   cursor: default;
-  opacity: 0.45;
+  opacity: 0.7;
 }
 
 .resume-line-spacing-warning,
@@ -108,6 +136,22 @@
   color: var(--danger);
   font-size: 10.5px;
   line-height: 1.45;
+}
+
+.resume-line-spacing-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.resume-fit-notice span {
+  flex: 1;
+}
+
+.resume-fit-notice button {
+  flex: none;
+  padding: 0 10px;
 }
 
 .resume-line-spacing-saving {

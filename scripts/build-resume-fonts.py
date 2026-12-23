@@ -1,6 +1,7 @@
-"""Build the Chinese resume font from the OFL-licensed Noto Serif SC variable font.
+"""Build the Chinese resume fonts from the OFL-licensed Noto Serif SC variable font.
 
-usage: python build-resume-fonts.py <NotoSerifSC-VF.ttf> <output.ttf>     (needs: pip install fonttools)
+usage: python build-resume-fonts.py <NotoSerifSC-VF.ttf> <output.ttf> [weight]     (needs: pip install fonttools)
+The weight is 400 (NotoSerifSC-Regular.ttf) unless given; NotoSerifSC-Bold.ttf is built with 700.
 
 Noto Serif SC draws several characters with one glyph, for example U+7528 and the radical U+2F64.
 A PDF stores glyphs, so text copied from the PDF (or read by an applicant tracking system) can come back
@@ -10,8 +11,8 @@ import collections, copy, sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
-def main(source, target):
-    font = instancer.instantiateVariableFont(TTFont(source), {"wght": 400}, updateFontNames=True)
+def main(source, target, weight=400):
+    font = instancer.instantiateVariableFont(TTFont(source), {"wght": int(weight)}, updateFontNames=True)
     cmap, groups = font.getBestCmap(), collections.defaultdict(list)
     for code, glyph in cmap.items(): groups[glyph].append(code)
     order, glyf = list(font.getGlyphOrder()), font["glyf"]
@@ -37,4 +38,4 @@ def main(source, target):
     assert max(check.values()) == 1, "a glyph is still shared"
     print(f"{len(moved)} characters got their own glyph, {len(order)} glyphs in total")
 
-main(*sys.argv[1:3])
+main(*sys.argv[1:4])

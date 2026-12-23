@@ -2,9 +2,11 @@ import type { WebContents } from "electron";
 
 import type { PageSnapshot } from "../../../browser/types.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { PAGE_TEXT_FUNCTION } from "./browser-page-text-script.js";
 
 const MAX_TEXT_LENGTH = 20_000;
 const MAX_FORM_FIELDS = 80;
+const MAX_JOB_DATA_LENGTH = 60_000;
 
 /**
  * B2: 只读读取浏览器页面内容。
@@ -30,6 +32,8 @@ export async function readPageSnapshot(
       snapshots.some((snapshot) => snapshot.textTruncated),
     formFields: snapshots.flatMap((snapshot) => snapshot.formFields)
       .slice(0, MAX_FORM_FIELDS),
+    headings: snapshots.flatMap((snapshot) => snapshot.headings ?? []).slice(0, 10),
+    jobData: snapshots.flatMap((snapshot) => snapshot.jobData ?? []).slice(0, 5),
   };
 }
 
@@ -60,6 +64,8 @@ function normalizeSnapshot(raw: PageSnapshot): PageSnapshot {
     text: String(raw.text ?? ""),
     textTruncated: Boolean(raw.textTruncated),
     formFields: Array.isArray(raw.formFields) ? raw.formFields : [],
+    headings: Array.isArray(raw.headings) ? raw.headings.map(String) : [],
+    jobData: Array.isArray(raw.jobData) ? raw.jobData.map(String) : [],
   };
 }
 
@@ -70,12 +76,7 @@ function buildReaderScript(maxText: number, maxFields: number): string {
       || document.querySelector('meta[property="' + name + '"]');
     return el ? (el.getAttribute('content') || '') : '';
   };
-  const clone = document.body ? document.body.cloneNode(true) : null;
-  if (clone) {
-    clone.querySelectorAll('script,style,noscript,template,svg').forEach((n) => n.remove());
-  }
-  const rawText = clone ? (clone.innerText || clone.textContent || '') : '';
-  const text = rawText.replace(/[\\t\\f\\r ]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim();
+  const text = ${PAGE_TEXT_FUNCTION};
   const truncated = text.length > ${maxText};
   const labelFor = (el) => {
     if (el.id) {
@@ -111,6 +112,9 @@ function buildReaderScript(maxText: number, maxFields: number): string {
     text: text.slice(0, ${maxText}),
     textTruncated: truncated,
     formFields: fields,
+    headings: Array.from(document.querySelectorAll('h1')).slice(0, 10).map((n) => (n.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 200)),
+    jobData: Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((n) => n.textContent || '')
+      .filter((data) => data.includes('JobPosting') && data.length <= ${MAX_JOB_DATA_LENGTH}).slice(0, 5),
   };
 })();`;
 }

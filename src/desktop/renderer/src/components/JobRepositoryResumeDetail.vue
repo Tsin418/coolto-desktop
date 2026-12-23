@@ -128,7 +128,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
     </header>
 
     <div class="repository-detail-scroll app-scrollbar">
-      <div class="repository-overview" :aria-label="$t('简历概览')">
+      <div class="repository-overview" role="group" :aria-label="$t('简历概览')">
         <span>
           <strong>{{ $t('主要目标') }}</strong>
           {{ resumeTargetLabel(resume) }}

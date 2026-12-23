@@ -12,6 +12,11 @@ export const APP_USER_MODEL_ID = "com.coolto.app";
  */
 export const LOCAL_PACKAGE_NAME = "Coolto Local";
 
+/** The local package has its own id: with the installed app's, its notifications would open that one. */
+export function appUserModelId(app: Pick<Electron.App, "getName">): string {
+  return app.getName() === LOCAL_PACKAGE_NAME ? `${APP_USER_MODEL_ID}.local` : APP_USER_MODEL_ID;
+}
+
 /**
  * Registering coolto:// is a setting of the whole user account. Only the installed app does it;
  * a local package, or a check that runs in a temporary profile, would take the links away from it.

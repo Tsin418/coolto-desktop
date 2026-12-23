@@ -24,7 +24,8 @@ defineEmits<{
 
 function title(): string {
   if (props.terminal.status === "ready_for_approval") return "简历已就绪";
-  if (props.terminal.status === "cancelled") return "任务已取消";
+  // Also what a paused task leaves in its chat, so not "cancelled".
+  if (props.terminal.status === "cancelled") return "本次运行已停止";
   if (props.terminal.status === "stopped") return "已停止追问";
   if (props.terminal.regenerate) return "资料有变化";
   if (props.terminal.status === "needs_user_decision") return "等待你补充信息";
@@ -34,8 +35,8 @@ function title(): string {
 function message(): string {
   const { message: text, missingContact, regenerate } = props.terminal;
   if (regenerate) return translateSentences(text ?? "");
-  // "任务已取消" needs no second line that says it again.
-  if (!missingContact) return text === `${title()}。` ? "" : translate(text ?? "最近一次任务未完成。");
+  // The title needs no second line that says it again; chats of earlier versions hold "任务已取消。".
+  if (!missingContact) return text === `${title()}。` || text === "任务已取消。" ? "" : translate(text ?? "最近一次任务未完成。");
   const names = PROFILE_FORM_FIELDS.filter((field) => missingContact.includes(field.key))
     .map((field) => translate(field.label));
   return translateFormat("生成简历还缺少个人信息：{fields}。填好后点“继续完成”。", {

@@ -1,5 +1,6 @@
 import type { ApplicationRecord, ApplicationStatus } from "../tracker/types.js";
 import type { InterviewInput, InterviewRound } from "../tracker/child-types.js";
+import type { MailUpdateNote } from "./mail-update-types.js";
 
 export interface InboxApplicationProposalView {
   id: string;
@@ -17,6 +18,8 @@ export interface InboxApplicationProposalView {
   currentStatus: ApplicationStatus;
   targetStatus: ApplicationStatus | null;
   clearPendingConfirmation: boolean;
+  /** What the host found when it compared this with the mail. */
+  notes?: MailUpdateNote[];
   preparedAt: string;
 }
 
@@ -42,5 +45,6 @@ export interface InboxInterviewProposalView {
   interviewId: string | null;
   current: InterviewRound | null;
   next: InterviewInput;
+  notes?: MailUpdateNote[];
   preparedAt: string;
 }

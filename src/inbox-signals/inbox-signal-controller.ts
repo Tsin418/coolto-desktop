@@ -10,6 +10,7 @@ import type {
 } from "./inbox-signal-types.js";
 import { explainMailReadError } from "./mail-read-errors.js";
 import { mailSecurityFlags } from "./mail-security.js";
+import { textWithQuote } from "./mail-update-evidence.js";
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
 import { InboxMailEvents, type InboxEventSummary } from "./inbox-mail-events.js";
 import { requireInboxTaskAccess } from "./inbox-task-access.js";
@@ -184,7 +185,7 @@ export class InboxSignalController {
 
 function assertEvidenceQuotes(message: InboxMessagePayloadV1, quotes: string[]): void {
   const source = `${message.sender}\n${message.subject}\n${message.bodyText}`;
-  if (quotes.some((quote) => !quote.trim() || !source.includes(quote.trim()))) {
+  if (quotes.some((quote) => !textWithQuote([source], quote))) {
     throw new Error("ExternalSignal evidence quote 必须逐字来自当前邮件");
   }
 }

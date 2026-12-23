@@ -50,6 +50,7 @@ async function copyContent(): Promise<void> {
     :data-message-id="message.id"
     :data-message-role="message.role"
   >
+    <span class="sr-only">{{ message.role === 'user' ? $t('你说：') : $t('Coolto 回答：') }}</span>
     <div v-if="message.role === 'user'" class="user-message">
       <div
         v-if="message.attachments && message.attachments.length > 0"
@@ -80,6 +81,7 @@ async function copyContent(): Promise<void> {
     <template v-else>
       <MarkdownContent :content="answer" />
       <p v-if="message.cutOff" class="run-note" role="note">{{ $t('这条回答达到了模型一次能写的长度上限，没有写完。发送“继续”可以接着写。') }}</p>
+      <p v-else-if="message.unfinished" class="run-note" role="note">{{ $t('这条回答没有写完，模型服务中途停止了。') }}</p>
       <div v-if="message.completedAt" class="message-meta">
         <button
           type="button"

@@ -170,3 +170,15 @@ test("Profile and Preference assistant calls persist only rebuild markers", () =
   assert.doesNotMatch(serialized, /private@example\.com|香港产品经理|private-preference/u);
   assert.match(serialized, /Profile\/Preference result expired/u);
 });
+
+// Cut off half-way, "continue" sent the model back to an empty page although the draft was still there.
+test("the note left for a resume tool sends the model to the kept draft first", () => {
+  const [saved] = sanitizeAgentMessagesForPersistence([{
+    role: "toolResult", toolCallId: "write", toolName: "apply_resume_content",
+    content: [{ type: "text", text: "{}" }], isError: false, timestamp: 1,
+  } as AgentMessage]);
+  const note = JSON.stringify(saved);
+  assert.ok(note.indexOf("get_resume_workspace") >= 0);
+  assert.ok(note.indexOf("get_resume_workspace") < note.indexOf("create_resume_workspace again"));
+  assert.match(note, /Only when it reports no workspace/u);
+});

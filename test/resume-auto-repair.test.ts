@@ -3,7 +3,6 @@ import test from "node:test";
 
 import { EvidenceValidationError } from "../src/resume/evidence-validation.js";
 import { STANDARD_RESUME_TEMPLATE_SNAPSHOT } from "../src/resume/template-contract.js";
-import { buildModelPayload } from "../src/resume/workspace/model-payload.js";
 import { resolveBindingWithAutoRepair } from "../src/resume/workspace/evidence-auto-repair.js";
 import { ResumeCandidatePatcher } from "../src/resume/workspace/candidate-patcher.js";
 import { ResumeCandidatePreparer } from "../src/resume/workspace/candidate-preparer.js";
@@ -264,23 +263,6 @@ test("fabricated evidence ids still fail when no same-experience candidate remai
       error.code === "invalid_patch_operation" &&
       error.message.includes("copy evidenceId values verbatim"),
   );
-});
-
-test("write plan reports unused evidence counts per item", async () => {
-  const { builder, preparer } = createServices();
-  const workspace = await preparer.prepare({
-    jdId: "jd-1",
-    experienceIds: ["edu-1", "work-1"],
-    language: "zh-CN",
-  });
-  const plan = (
-    buildModelPayload(workspace) as { writePlan: Array<Record<string, unknown>> }
-  ).writePlan;
-  const workItem = plan.find((item) => item.itemId === "item-work-1")!;
-  assert.equal(typeof workItem.unusedEvidenceCount, "number");
-  assert.ok((workItem.unusedEvidenceCount as number) >= 2);
-  assert.equal(workItem.missing, 1);
-  assert.ok((workItem.maxDistinctBullets as number) >= 2);
 });
 
 test("range-conflict repair never maps two excerpts to the same candidate", async () => {

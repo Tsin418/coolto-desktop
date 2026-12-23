@@ -78,5 +78,14 @@ test("an unreadable list of original files does not keep the rest of a backup ou
   const counts: any = await restoreFrom(space, file);
   assert.equal((await space.experiences.getExperience(experience.id)).title, experience.title);
   assert.equal(counts.delivery_file.invalid, 1);
+  // Checked with the renderer project, whose path aliases this one does not know.
+  const view: string = "../src/desktop/renderer/src/privacy/data-restore-view.js";
+  const { restoreRows } = await import(view);
+  const { setLocale } = await import("../src/desktop/renderer/src/i18n/locale.js");
+  const text = () => restoreRows([counts.delivery_file], true)[0]!.text;
+  assert.equal(text(), "1 项无法恢复：这台电脑上的列表读不出来", "the backup is fine, the list here is not");
+  setLocale("en-US");
+  assert.equal(text(), "1 cannot be restored: the list on this computer is unreadable");
+  setLocale("zh-CN");
   assert.deepEqual(await countUnreadableOf(space.syncStore, API, space.ownerId), { originalFile: 1 });
 });

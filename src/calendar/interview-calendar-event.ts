@@ -45,10 +45,10 @@ export function interviewCalendarEvent(input: {
   }
   const start = interview.scheduledAt ? new Date(interview.scheduledAt) : null;
   if (!start || !Number.isFinite(start.getTime())) {
-    throw new CalendarMappingError("missing_schedule", "面试时间尚未确认");
+    throw new CalendarMappingError("missing_schedule", "面试时间尚未确认，请先编辑这场面试并填写时间");
   }
   if (!interview.durationMinutes || interview.durationMinutes < 1) {
-    throw new CalendarMappingError("missing_duration", "面试时长尚未确认");
+    throw new CalendarMappingError("missing_duration", "面试时长尚未确认，请先编辑这场面试并填写时长");
   }
   const timezone = calendarTimezone(interview.timezone);
   if (!timezone) {

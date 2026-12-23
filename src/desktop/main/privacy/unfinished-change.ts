@@ -9,6 +9,7 @@ import type { UnfinishedChangeKind } from "../../shared/types/data-recovery.js";
  */
 export class UnfinishedChange {
   readonly #file: string;
+  #running = 0;
 
   public constructor(userData: string) {
     this.#file = join(userData, "unfinished-change.json");
@@ -16,8 +17,13 @@ export class UnfinishedChange {
 
   /** An `action` that fails reports that itself; only one that never ends keeps the note. */
   public async during<T>(kind: UnfinishedChangeKind, action: () => Promise<T>): Promise<T> {
-    await writeFile(this.#file, JSON.stringify({ kind })).catch(() => undefined);
-    try { return await action(); } finally { await this.dismiss(); }
+    // A second click is refused at once; the note belongs to the first one, which still runs.
+    this.#running += 1;
+    if (this.#running === 1) await writeFile(this.#file, JSON.stringify({ kind })).catch(() => undefined);
+    try { return await action(); } finally {
+      this.#running -= 1;
+      await this.dismiss();
+    }
   }
 
   public async read(): Promise<UnfinishedChangeKind | null> {
@@ -30,6 +36,7 @@ export class UnfinishedChange {
   }
 
   public async dismiss(): Promise<void> {
+    if (this.#running > 0) return;
     await rm(this.#file, { force: true, maxRetries: 3 }).catch(() => undefined);
   }
 }

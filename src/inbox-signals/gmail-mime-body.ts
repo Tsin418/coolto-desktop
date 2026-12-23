@@ -1,7 +1,8 @@
 import { calendarInviteText, parseCalendarInvites, type MailTextLanguage } from "./calendar-invite.js";
 import { charsetParameter, decodeHtmlBytes, decodeWith } from "../net/html-charset.js";
 import { record } from "./mail-http.js";
-import { boundedMailText, htmlToPlainText } from "./mail-text.js";
+import { htmlToPlainText } from "./mail-html.js";
+import { boundedMailText } from "./mail-text.js";
 
 const MAX_DEPTH = 16;
 const MAX_CHARS = 20_000;
@@ -127,10 +128,14 @@ function readPart(part: Record<string, unknown>, depth: number): BodyChunk | nul
   return text ? { kind: mime === "text/html" ? "html" : "plain", text } : null;
 }
 
+/** Some systems put "this mail needs an HTML viewer" where the plain text belongs. */
+const PLACEHOLDER_SHARE = 5;
+
 function pickAlternative(chunks: BodyChunk[]): string {
-  return (chunks.find((chunk) => chunk.kind === "plain")
-    ?? chunks.find((chunk) => chunk.kind === "nested")
-    ?? chunks[0])?.text ?? "";
+  const plain = chunks.find((chunk) => chunk.kind === "plain");
+  const rich = chunks.find((chunk) => chunk.kind === "nested") ?? chunks.find((chunk) => chunk.kind === "html");
+  if (plain && rich && plain.text.length < 200 && plain.text.length * PLACEHOLDER_SHARE < rich.text.length) return rich.text;
+  return (plain ?? rich)?.text ?? "";
 }
 
 function joinInline(chunks: BodyChunk[]): string {

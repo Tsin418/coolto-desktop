@@ -13,6 +13,7 @@ import { sha256, stableStringify } from "../../../resume/stable-snapshot.js";
 import type {
   ResumeDraftDetail,
   ResumeDraftEditInput,
+  ResumeDraftFitInput,
   ResumeDraftLineSpacingInput,
   ResumeDraftRestoreInput,
 } from "../../shared/types.js";
@@ -24,6 +25,7 @@ export const RESUME_DRAFT_IPC_CHANNELS = [
   "resume-drafts:get",
   "resume-drafts:edit",
   "resume-drafts:set-line-spacing",
+  "resume-drafts:fit-page",
   "resume-drafts:restore",
   "resume-drafts:accept",
   "resume-drafts:reject",
@@ -78,6 +80,14 @@ export function registerResumeDraftIpc(
     async (_event, input: ResumeDraftLineSpacingInput) =>
       withDraftOperationLock(input.artifactId, async (current) => {
         await current.resumeDraftEditing.setLineSpacing(input);
+        return previewDetail(current, input.artifactId);
+      }),
+  );
+  ipcMain.handle(
+    "resume-drafts:fit-page",
+    async (_event, input: ResumeDraftFitInput) =>
+      withDraftOperationLock(input.artifactId, async (current) => {
+        await current.resumeDraftEditing.fitToPage(input);
         return previewDetail(current, input.artifactId);
       }),
   );

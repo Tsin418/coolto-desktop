@@ -147,7 +147,7 @@ function findTabButton(tabId: string | null): HTMLButtonElement | null {
 .tab-scroll { width: 24px; }
 .tab-scroll:hover:not(:disabled), .tab-new:hover {
   background: var(--surface-hover); color: var(--text); }
-.tab-scroll:disabled { opacity: 0.35; }
+.tab-scroll:disabled { opacity: 0.7; }
 .tab-scroll:focus-visible, .tab-new:focus-visible {
   outline: 2px solid var(--browser-accent); outline-offset: -2px; }
 .browser-tab-enter-active, .browser-tab-leave-active, .browser-tab-move {

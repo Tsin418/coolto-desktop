@@ -1,11 +1,10 @@
 import { SENSITIVE_NAME } from "./browser-accessibility-reader.js";
+import { FIELD_FACTS_SCRIPT } from "./browser-field-facts-script.js";
 import { FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT } from "./browser-field-label-script.js";
 
 /**
- * B3: tagElements 注入脚本构造。
- * 给可操作元素（input/textarea/select/button/a）注入 data-fill-id，
- * 返回带稳定 id 的元素摘要。跳过隐藏字段与不可见元素。
- * 已有 data-fill-id 的元素保留原 id，保证跨调用稳定。
+ * Tags what a person can operate on the page with a stable data-fill-id and describes it: name,
+ * answer, options, whether it is required, and the page's own complaint. Existing ids are kept.
  * 口令、一次性验证码、支付卡字段不返回当前值（也不回退为正文），避免交给模型或随会话持久化。
  */
 export function buildTagElementsScript(maxElements: number): string {
@@ -15,22 +14,16 @@ export function buildTagElementsScript(maxElements: number): string {
     token === 'current-password' || token === 'new-password' || token.startsWith('cc-');
 ${FIELD_LABEL_SCRIPT}
 ${PLAIN_CONTROL_SCRIPT}
-  const isVisible = (el) => {
-    const view = el.ownerDocument.defaultView;
-    if (!view || !(el instanceof view.HTMLElement)) return false;
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) return false;
-    const cs = el.ownerDocument.defaultView.getComputedStyle(el);
-    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
-    return true;
-  };
+${FIELD_FACTS_SCRIPT}
+  // One field the page builds in an unexpected way must not lose the whole list.
+  const fact = (read, otherwise) => { try { return read(); } catch (e) { return otherwise; } };
   const kindOf = (el) => {
     const tag = el.tagName;
     if (tag === 'INPUT') return 'input';
     if (tag === 'TEXTAREA') return 'textarea';
     if (tag === 'SELECT') return 'select';
     if (tag === 'BUTTON') return 'button';
-    if (tag === 'A') return 'a';
+    if (tag === 'A' && el.getAttribute('href')) return 'a';
     if (el.isContentEditable) return 'contenteditable';
     return 'other';
   };
@@ -40,18 +33,15 @@ ${PLAIN_CONTROL_SCRIPT}
     if (el.tagName === 'SELECT') return 'select';
     return undefined;
   };
-  const readValue = (el) => {
-    if ('value' in el) {
-      const v = el.value;
-      if (typeof v === 'string') return v.slice(0, 500);
+  const isCheck = (el, type) => type === 'checkbox' || type === 'radio' ||
+    ['checkbox', 'radio', 'switch'].includes(el.getAttribute('role'));
+  const readValue = (el, type, isPlain) => {
+    if (el.isContentEditable) return el.innerText;
+    const list = el.getAttribute('role') === 'combobox' || el.hasAttribute('aria-haspopup');
+    if (isPlain || list || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) {
+      return fact(() => shownValue(el), 'value' in el ? el.value : '');
     }
-    if (el.isContentEditable) {
-      const t = el.innerText;
-      if (typeof t === 'string') return t.slice(0, 500);
-    }
-    if (el.getAttribute && el.getAttribute('aria-checked'))
-      return el.getAttribute('aria-checked');
-    return undefined;
+    return '';
   };
   // 按钮类 input 的 value 是可见文案、勾选框的 value 是固定值，二者都不是用户输入。
   const typedValueField = (el, type) => el.isContentEditable ||
@@ -90,39 +80,66 @@ ${PLAIN_CONTROL_SCRIPT}
     '[draggable="true"], [data-drop-target], [role="option"], [role="row"], ' +
     '[role="listitem"], [role="treeitem"], [role="tab"], [role="button"], [role="link"], ' +
     '[role="combobox"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="gridcell"]';
-  const out = [];
+  const describe = (el, isPlain) => {
+    const type = inputTypeOf(el);
+    const name = fact(() => fieldLabel(el), null);
+    const label = name || (isPlain && !floatingLayer(el) ? textAround(el) : '');
+    // A field whose name cannot be read may be a password: its value stays on the page.
+    const masked = typedValueField(el, type) && (name === null || isSensitiveField(el, label));
+    const text = masked ? '' : (el.tagName === 'SELECT' ? '' : el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
+    const group = isPlain ? null : fact(() => answerGroup(el), null);
+    const field = isPlain ? !floatingLayer(el) : typedValueField(el, type) || isCheck(el, type) ||
+      type === 'file' || el.getAttribute('role') === 'combobox' || el.hasAttribute('aria-haspopup');
+    const summary = {
+      fillId: ensureId(el), elementType: kindOf(el),
+      label: (label || text || '').slice(0, 200),
+      role: (el.getAttribute('role') || '').slice(0, 80),
+      text: (group ? captionOf(group) : isCheck(el, type) && fact(() => choiceQuestion(el), '') || text).slice(0, 300),
+      placeholder: (el.getAttribute('placeholder') || '').slice(0, 200),
+      fieldName: ((el.getAttribute('name') || '') + ' ' + el.id).trim().slice(0, 200),
+      required: field ? fact(() => isRequired(el), el.hasAttribute('required')) : false,
+    };
+    if (type) summary.inputType = type;
+    if (group) return { ...summary, checked: isPicked(el), required: fact(() => isRequired(group), false) };
+    if (!field) {
+      if (el.tagName === 'INPUT' && el.value) summary.currentValue = String(el.value).slice(0, 500);
+      return summary;
+    }
+    if (isCheck(el, type)) summary.checked = 'checked' in el ? !!el.checked : el.getAttribute('aria-checked') === 'true';
+    const value = masked || isCheck(el, type) ? '' : String(readValue(el, type, isPlain) || '').slice(0, 500);
+    if (value) summary.currentValue = value;
+    if (el.readOnly) summary.readOnly = true;
+    if (el.tagName === 'SELECT') {
+      const options = Array.from(el.options || []).filter((item) => !item.disabled).map((item) => labelText(item.textContent)).filter(Boolean);
+      summary.options = options.slice(0, 40).map((item) => item.slice(0, 80));
+      if (options.length > 40) summary.optionCount = options.length;
+    }
+    const section = fact(() => sectionOf(el), '');
+    if (section) summary.section = section;
+    const problem = masked ? '' : fact(() => problemOf(el), '');
+    if (problem) summary.problem = problem;
+    return summary;
+  };
+  const found = [];
   const visit = (root) => {
-    // Plain elements come last, so they never push a real field out of the limit.
-    const plain = Array.from(root.querySelectorAll('div,span,li,td')).filter(isPlainControl);
+    const plain = Array.from(root.querySelectorAll('div,span,li,td,p,a')).filter(isPlainControl);
     for (const el of [...root.querySelectorAll(selector), ...plain]) {
-      if (out.length >= ${maxElements}) return;
       const type = inputTypeOf(el);
       // The real file input is almost always hidden behind a styled "Attach" button.
-      if (type === 'hidden' || (!isVisible(el) && type !== 'file')) continue;
+      if (type === 'hidden' || (type !== 'file' && !fact(() => isVisible(el), true))) continue;
       if (el.isContentEditable && !isTopEditable(el)) continue;
-      const label = fieldLabel(el) || (plain.includes(el) && !floatingLayer(el) ? textAround(el) : '');
-      const masked = typedValueField(el, type) && isSensitiveField(el, label);
-      const text = masked ? '' : (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
-      const summary = {
-        fillId: ensureId(el), elementType: kindOf(el),
-        label: (label || text || '').slice(0, 200),
-        role: (el.getAttribute('role') || '').slice(0, 80),
-        text: (text || choiceQuestion(el)).slice(0, 300),
-        placeholder: (el.getAttribute('placeholder') || '').slice(0, 200),
-        fieldName: ((el.getAttribute('name') || '') + ' ' + el.id).trim().slice(0, 200),
-        required: el.hasAttribute('required') || el.getAttribute('aria-required') === 'true',
-      };
-      if (type) summary.inputType = type;
-      const currentValue = masked ? undefined : readValue(el);
-      if (currentValue !== undefined && currentValue !== '') summary.currentValue = currentValue;
-      out.push(summary);
+      const isPlain = plain.includes(el);
+      // Fields before links and plain elements, so the limit never cuts a field off.
+      const rank = isPlain ? 2 : el.tagName === 'A' || ['row', 'listitem', 'gridcell', 'link'].includes(el.getAttribute('role')) ? 1 : 0;
+      found.push({ el, isPlain, rank });
     }
-    for (const el of root.querySelectorAll('*')) {
-      if (out.length >= ${maxElements}) return;
-      if (el.shadowRoot) visit(el.shadowRoot);
-    }
+    for (const el of root.querySelectorAll('*')) if (el.shadowRoot) visit(el.shadowRoot);
   };
   visit(document);
-  return out;
+  // The visible half of a field that is already listed by its keyboard half.
+  const triggers = new Set(found.filter(({ el }) => fact(() => isKeyboardField(el) && isClipped(el), false)).map(({ el }) => visibleTrigger(el)));
+  for (let at = found.length - 1; at >= 0; at -= 1) if (triggers.has(found[at].el)) found.splice(at, 1);
+  const kept = new Set([0, 1, 2].flatMap((rank) => found.filter((item) => item.rank === rank)).slice(0, ${maxElements}));
+  return found.filter((item) => kept.has(item)).map((item) => describe(item.el, item.isPlain));
 })();`;
 }

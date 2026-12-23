@@ -67,6 +67,7 @@ export function projectConversationMessages(
       createdAt: timestamp,
       ...(completedAt ? { completedAt } : {}),
       ...(message.role === "assistant" && message.stopReason === "length" ? { cutOff: true as const } : {}),
+      ...(message.role === "assistant" && message.stopReason === "error" ? { unfinished: true as const } : {}),
       ...(attachments && attachments.length > 0 ? { attachments } : {}),
     });
   });

@@ -58,7 +58,7 @@ function dateLabel(value: string | null): string {
       </div>
       <div v-if="nextInterview || nextReminder" class="tracker-card-schedule">
       <span v-if="nextInterview"><CalendarClock :size="12" />{{ $tf('第 {round} 轮', { round: nextInterview.roundNumber }) }} · {{ dateLabel(nextInterview.scheduledAt) }}</span>
-        <span v-if="nextReminder"><Bell :size="12" />{{ nextReminder.title }} · {{ dateLabel(nextReminder.remindAt) }}</span>
+        <span v-if="nextReminder"><Bell :size="12" /><b>{{ nextReminder.title }}</b> · {{ dateLabel(nextReminder.remindAt) }}</span>
       </div>
       <div class="tracker-card-meta">
         <span>{{ dateLabel(application.appliedAt) }}</span>
@@ -83,6 +83,7 @@ function dateLabel(value: string | null): string {
         :status="application.status"
         :disabled="busy"
         compact
+        :company="application.companyName"
         @select="$emit('transition', $event)"
         @correct="$emit('correct')"
       />

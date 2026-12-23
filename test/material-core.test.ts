@@ -31,10 +31,6 @@ import {
   normalizeOCRConfidence,
   planOCRUserConfirmation,
 } from "../src/material/material-ocr-confidence.js";
-import {
-  materialDedupeKey,
-  planMaterialDedupe,
-} from "../src/material/material-dedupe.js";
 
 const NOW = "2026-09-08T00:00:00.000Z";
 const USER_UPLOAD_AUTH = { sourceKind: "user_upload" as const, materialIntent: false };
@@ -155,9 +151,6 @@ test("requires explicit intent for original delivery resumes", () => {
   expectContractError(() => materialIdentityKey(reference), "not_material_authorized");
   expectContractError(() => materialContentIdentityKey(reference), "not_material_authorized");
   assert.equal(materialIdentityKey(reference, DELIVERY_AUTH), materialIdentityKey(authorized, DELIVERY_AUTH));
-  expectContractError(() => materialDedupeKey(authorized), "not_material_authorized");
-  expectContractError(() => planMaterialDedupe(authorized, [authorized]), "not_material_authorized");
-  assert.equal(planMaterialDedupe(authorized, [authorized], DELIVERY_AUTH).duplicate, true);
   expectContractError(() => planMaterialRelationProposal({
     proposalId: "proposal_delivery",
     preparedAt: NOW,
@@ -354,26 +347,6 @@ test("keeps OCR trust fail-closed for missing engine, low confidence, and expiry
   assert.equal(planOCRUserConfirmation(expired, policy, NOW).allowed, false);
 });
 
-test("dedupes by owner, content hash, and canonical metadata while preserving identity", () => {
-  const first = asset();
-  const same = asset();
-  const renamed = asset({
-    metadata: { ...candidate().metadata as object, title: "Renamed review" },
-  });
-  assert.equal(materialDedupeKey(first), materialDedupeKey(same));
-  assert.notEqual(materialDedupeKey(first), materialDedupeKey(renamed));
-  const otherOwner = asset({
-    identity: { ...candidate().identity as object, ownerId: "owner_02" },
-  });
-  assert.notEqual(materialDedupeKey(first), materialDedupeKey(otherOwner));
-  assert.deepEqual(planMaterialDedupe(first, [otherOwner]).contentIdentityMatches, []);
-
-  const result = planMaterialDedupe(renamed, [first]);
-  assert.equal(result.duplicate, false);
-  assert.deepEqual(result.contentIdentityMatches, [first.identity.materialId]);
-  assert.deepEqual(planMaterialDedupe(first, [same]).matchingMaterialIds, [same.identity.materialId]);
-});
-
 test("rejects malformed strict assets before they can become facts", () => {
   assert.notDeepEqual(validateMaterialAsset({}), []);
   expectContractError(() => normalizeMaterialAsset(candidate({
@@ -488,14 +461,9 @@ test("rejects sparse, prototype, high-index, and oversized arrays", () => {
   const maximumSegments = Array.from({ length: 20_000 }, (_value, index) => ({ segmentId: `segment_${index}`, confidence: 0.9 }));
   assert.equal(normalizeOCRConfidence({ ...ocr, segments: maximumSegments }).segments.length, 20_000);
   expectContractError(() => normalizeOCRConfidence({ ...ocr, segments: new Array(20_001) }), "invalid_processing");
-
-  const highExisting = [value];
-  Object.defineProperty(highExisting, "4294967295", { value: "not-an-index" });
-  expectContractError(() => planMaterialDedupe(value, highExisting), "invalid_processing");
-  expectContractError(() => planMaterialDedupe(value, new Array(10_001)), "invalid_processing");
 });
 
-test("rejects duplicate relation targets and never scans after invalid members", () => {
+test("rejects duplicate relation targets", () => {
   const value = asset();
   const citation = {
     schema: "material.citation",
@@ -517,20 +485,6 @@ test("rejects duplicate relation targets and never scans after invalid members",
     material: value,
     experienceReferences: references,
   }), "invalid_id");
-
-  const malformed = candidate({
-    processing: { status: "unprocessed", ocr: null, extra: true },
-  });
-  const unread = asset();
-  let identityRead = false;
-  Object.defineProperty(unread, "identity", {
-    get() {
-      identityRead = true;
-      throw new Error("unverified member was read");
-    },
-  });
-  expectContractError(() => planMaterialDedupe(value, [value, malformed, unread] as unknown as MaterialAssetV1[]), "unknown_field");
-  assert.equal(identityRead, false);
 });
 
 test("serializes relation provenance and requires it for delivery validation", () => {
@@ -632,57 +586,6 @@ test("rejects hidden and accessor values in canonical JSON", () => {
   });
   assert.throws(() => canonicalMaterialJson(accessorArray));
   assert.equal(getterReads, 0);
-});
-
-test("dedupes mixed sources from plain snapshots without proxy getters", () => {
-  const upload = asset();
-  const text = asset({
-    metadata: { ...candidate().metadata as object, mediaKind: "text", sourceKind: "user_text" },
-  });
-  const delivery = normalizeMaterialAsset(candidate({
-    metadata: { ...candidate().metadata as object, sourceKind: "delivery_resume" },
-  }), DELIVERY_AUTH);
-  assert.equal(planMaterialDedupe(upload, [upload, text]).duplicate, true);
-  assert.equal(planMaterialDedupe(delivery, [upload, text, delivery], DELIVERY_AUTH).duplicate, true);
-
-  let metadataReads = 0;
-  const accessorMember = candidate();
-  Object.defineProperty(accessorMember, "metadata", {
-    enumerable: true,
-    get() {
-      metadataReads += 1;
-      throw new Error("metadata getter must not run");
-    },
-  });
-  expectContractError(() => planMaterialDedupe(upload, [accessorMember] as unknown as MaterialAssetV1[]), "invalid_input");
-  assert.equal(metadataReads, 0);
-
-  let proxyReads = 0;
-  const proxyMember = new Proxy(candidate(), {
-    get() {
-      proxyReads += 1;
-      throw new Error("proxy get must not run");
-    },
-  });
-  assert.equal(planMaterialDedupe(upload, [proxyMember] as unknown as MaterialAssetV1[]).duplicate, true);
-  const proxiedExisting = new Proxy([upload], {
-    get() {
-      throw new Error("existing array getter must not run");
-    },
-  });
-  assert.equal(planMaterialDedupe(upload, proxiedExisting as unknown as MaterialAssetV1[]).duplicate, true);
-  assert.equal(proxyReads, 0);
-  let extraReads = 0;
-  const extraMember = candidate();
-  Object.defineProperty(extraMember, "extra", {
-    enumerable: true,
-    get() {
-      extraReads += 1;
-      return { nested: new Array(10_000) };
-    },
-  });
-  expectContractError(() => planMaterialDedupe(upload, [extraMember] as unknown as MaterialAssetV1[]), "unknown_field");
-  assert.equal(extraReads, 0);
 });
 
 test("rejects Unicode-equivalent network identifiers without rewriting benign metadata", () => {

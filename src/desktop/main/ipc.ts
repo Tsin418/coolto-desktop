@@ -228,7 +228,7 @@ export function registerDesktopIpc(
   );
   registerTrackerChildIpc(ipcMain, servicesForCurrentUser);
   registerAgentTaskIpc(ipcMain, servicesForCurrentUser, () => browserWindow.open());
-  registerOnboardingIpc(ipcMain, servicesForCurrentUser);
+  registerOnboardingIpc(ipcMain, servicesForCurrentUser, () => privacyWiring.clearLocal.unfinished?.read());
   registerAppMaterialIpc(ipcMain, window, servicesForCurrentUser);
   registerOriginalFileIpc(ipcMain, window, servicesForCurrentUser);
 }

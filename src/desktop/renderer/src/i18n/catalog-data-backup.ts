@@ -52,6 +52,7 @@ export const dataBackupMessages: Record<string, string> = {
   "已有 {count}，保持不变": "{count} already here, unchanged",
   "{count} 份放不下，最多保存 3 份": "{count} did not fit: at most 3 are kept",
   "{count} 项无法读取，已跳过": "{count} unreadable, skipped",
+  "{count} 项无法恢复：这台电脑上的列表读不出来": "{count} cannot be restored: the list on this computer is unreadable",
   "这不是 Coolto 的数据导出文件，请重新选择。": "This is not a Coolto data export. Choose another file.",
   "这个文件由更新版本的 Coolto 导出，请先更新 Coolto 再恢复。":
     "This file was exported by a newer version of Coolto. Update Coolto first, then restore it.",
@@ -114,8 +115,12 @@ export const dataBackupMessages: Record<string, string> = {
   "再试一次": "Try again",
   "打开数据文件夹": "Open data folder",
   "无法打开数据文件夹": "The data folder could not be opened.",
-  "没有导出文件，也不需要这些数据时，可以清除它们，从空的工作区开始。":
-    "If you have no export and do not need this data, you can clear it and start with an empty workspace.",
+  "没有导出文件时，可以先重新开始。打不开的数据会移到数据文件夹里的 unreadable-data，不会删除；还能打开的对话和简历草稿会留在应用里。":
+    "Without an export you can start over. The data that does not open is moved to unreadable-data in the data folder and is not deleted. Chats and resume drafts that still open stay in the app.",
+  "保留旧数据，重新开始": "Keep the old data and start over",
+  "正在移开…": "Moving…",
+  "打不开的数据没能移开，没有数据被删除，请重试": "The data that does not open could not be moved. Nothing was deleted. Try again.",
+  "不再需要这些数据时，也可以直接清除。": "If you no longer need this data, you can also clear it.",
   "还有填写的内容没有保存": "Something you typed is not saved",
   "“{forms}”还开着，Coolto 因此没有退出。返回可以先保存；直接退出，刚才填写的内容会丢失。":
     "“{forms}” is still open, so Coolto has not quit. Go back to save it first. If you quit now, what you typed is lost.",

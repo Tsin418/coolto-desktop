@@ -72,5 +72,6 @@ export const trackerMessages: Record<string, string> = {
   "同一岗位和简历已经有投递记录，确认是又投了一次再接受。":
     "This job and resume are already recorded. Accept only if you applied again.",
   "已记录到投递追踪。": "Saved to the tracker.",
+  "推进“{company}”的状态": "Move {company} forward",
   "显示更多（还有 {count} 条）": "Show more ({count} left)",
 };

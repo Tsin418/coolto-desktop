@@ -9,6 +9,7 @@ import { draftSubject, useResumeMaintenance, type ResumeChange } from
   "../job-assets/use-resume-maintenance";
 import { resumeDraftProgressLabel } from "../resume-workspace/resume-draft-status";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
+import { vRoving } from "../lib/roving-list";
 import { translate } from "../i18n/locale";
 import ResumeMaintenanceDialog from "./ResumeMaintenanceDialog.vue";
 
@@ -59,13 +60,14 @@ function tooltip(draft: ResumeDraftSummary): string {
 <template>
   <section ref="root" class="sidebar-section resume-draft-section">
     <p class="section-label">{{ $t('本地简历') }}</p>
-    <div class="resume-draft-list" @scroll="openMenuId?.startsWith('resume:') && emit('menu', undefined)">
+    <div v-roving="'.resume-draft-item'" class="resume-draft-list" @scroll="openMenuId?.startsWith('resume:') && emit('menu', undefined)">
       <p v-if="drafts.length === 0" class="sidebar-empty">{{ $t('暂无本地简历') }}</p>
       <p v-if="maintenance.error.value && !maintenance.dialog.value" class="sidebar-empty" role="alert">{{ maintenance.error.value }}</p>
       <div v-for="draft in drafts" :key="draft.artifactId" class="resume-draft-item">
         <button
           class="resume-draft-row"
           :class="{ active: draft.artifactId === currentId }"
+          :aria-current="draft.artifactId === currentId ? 'true' : undefined"
           type="button"
           :data-resume="draft.artifactId"
           :disabled="generating"

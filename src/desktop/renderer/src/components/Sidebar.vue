@@ -11,6 +11,7 @@ import { conversationTitle } from "../chat/conversation-list";
 import { useConversationSearch } from "../chat/use-conversation-search";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { relativeTime } from "../lib/relative-time";
+import { vRoving } from "../lib/roving-list";
 import type { ResumeChange } from "../job-assets/use-resume-maintenance";
 import SidebarConversationSearch from "./SidebarConversationSearch.vue";
 import SidebarPrimaryNavigation from "./SidebarPrimaryNavigation.vue";
@@ -101,7 +102,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside class="sidebar" :aria-label="$t('侧栏')">
     <header class="sidebar-header window-drag">
       <div class="brand-row">
         <span>Coolto</span>
@@ -138,6 +139,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
       />
       <div
         ref="list"
+        v-roving="'.conversation-item'"
         class="conversation-scroll"
         @keydown.down="moveInList($event, 1)"
         @keydown.up="moveInList($event, -1)"
@@ -148,55 +150,39 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
         <p v-else-if="listed.length === 0" class="sidebar-empty conversation-search-empty" role="status">
           {{ failed ? $t('搜索没有完成，请再试一次') : $tf('没有找到包含“{query}”的对话', { query: query.trim() }) }}
         </p>
-        <div
-          v-for="{ conversation, snippet } in listed"
-          :key="conversation.id"
-          class="conversation-row"
-          :class="{ active: conversation.id === currentId, disabled: generating }"
-          role="button"
-          tabindex="0"
-          :aria-disabled="generating"
-          :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
-          @click="!generating && $emit('select', conversation.id)"
-          @keydown.enter.self="!generating && $emit('select', conversation.id)"
-          @keydown.space.self.prevent="!generating && $emit('select', conversation.id)"
-        >
-          <span class="conversation-title">{{ conversationTitle(conversation.title) }}<small
-            v-if="snippet" class="conversation-snippet" :title="snippet">{{ snippet }}</small></span>
-          <span class="conversation-slot">
-            <span class="conversation-time">
-              {{ relativeTime(conversation.updatedAt) }}
-            </span>
-            <button
-              class="conversation-more"
-              type="button"
-              :aria-label="$t('对话选项')"
-              :title="$t('对话选项')"
-              :aria-expanded="openMenuId === conversation.id"
-              @click="toggleConversationMenu($event, conversation.id)"
-            >
-              <Ellipsis :size="15" :stroke-width="1.9" aria-hidden="true" />
+        <div v-for="{ conversation, snippet } in listed" :key="conversation.id" class="conversation-item">
+          <div
+            class="conversation-row"
+            :class="{ active: conversation.id === currentId, disabled: generating }"
+            role="button"
+            tabindex="0"
+            :aria-disabled="generating"
+            :aria-current="conversation.id === currentId ? 'true' : undefined"
+            :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
+            @click="!generating && $emit('select', conversation.id)"
+            @keydown.enter.self="!generating && $emit('select', conversation.id)"
+            @keydown.space.self.prevent="!generating && $emit('select', conversation.id)"
+          >
+            <span class="conversation-title">{{ conversationTitle(conversation.title) }}<small
+              v-if="snippet" class="conversation-snippet" :title="snippet">{{ snippet }}</small></span>
+            <span class="conversation-time">{{ relativeTime(conversation.updatedAt) }}</span>
+          </div>
+          <button
+            class="conversation-more"
+            type="button"
+            :aria-label="$tf('“{title}”的更多操作', { title: conversationTitle(conversation.title) })"
+            :title="$t('对话选项')"
+            :aria-expanded="openMenuId === conversation.id"
+            @click="toggleConversationMenu($event, conversation.id)"
+          >
+            <Ellipsis :size="15" :stroke-width="1.9" aria-hidden="true" />
+          </button>
+          <div v-if="openMenuId === conversation.id" class="popover conversation-menu" @click.stop>
+            <button type="button" @click="runConversationAction('rename', conversation)">{{ $t('重命名') }}</button>
+            <button class="danger-text" type="button" @click="runConversationAction('delete', conversation)">
+              {{ $t('删除') }}
             </button>
-            <div
-              v-if="openMenuId === conversation.id"
-              class="popover conversation-menu"
-              @click.stop
-            >
-              <button
-                type="button"
-                @click="runConversationAction('rename', conversation)"
-              >
-                {{ $t('重命名') }}
-              </button>
-              <button
-                class="danger-text"
-                type="button"
-                @click="runConversationAction('delete', conversation)"
-              >
-                {{ $t('删除') }}
-              </button>
-            </div>
-          </span>
+          </div>
         </div>
       </div>
     </section>

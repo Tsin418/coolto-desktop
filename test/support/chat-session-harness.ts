@@ -25,6 +25,7 @@ export interface ChatSession {
   createConversation(): Promise<void>;
   selectConversation(id: string): Promise<void>;
   send(text: string): Promise<void>;
+  retry(): Promise<void>;
   refreshConversationList(): Promise<void>;
   openDialog(mode: "rename" | "delete", conversation: ConversationSummary): void;
   confirmDialog(value?: string): Promise<void>;

@@ -25,11 +25,11 @@ class FakeApp extends EventEmitter {
   }
 }
 const fakeApp = new FakeApp();
-const installer = { starts: 0, exitedAtStart: undefined as boolean | undefined };
+const installer = { starts: 0, exitedAtStart: undefined as boolean | undefined, options: [] as unknown[] };
 (globalThis as Record<string, unknown>).__cooltoUpdateQuitStub = {
   app: fakeApp,
   autoUpdater: Object.assign(new EventEmitter(), {
-    quitAndInstall: () => { installer.starts += 1; },
+    quitAndInstall: (...options: unknown[]) => { installer.starts += 1; installer.options = options; },
   }),
 };
 const electronUrl = `data:text/javascript,${encodeURIComponent("export const app = globalThis.__cooltoUpdateQuitStub.app;")}`;
@@ -58,6 +58,7 @@ test("Windows: the installer starts only once every window has agreed to close",
   fakeApp.blocked = false;
   electronUpdaterDriver.quitAndInstall(() => { cancelled += 1; });
   assert.equal(installer.starts, 1);
+  assert.deepEqual(installer.options, [true, true], "without the wizard's questions, and the new version opens by itself");
   await settle();
   assert.equal(fakeApp.exited, true, "the quit still completes");
   assert.equal(installer.starts, 1, "the cancelled attempt never adds a second installer");

@@ -11,10 +11,6 @@ import { resumeTailRepairLoopGuardKey } from
   "../src/resume/workspace/resume-write-loop-key.js";
 import { composeTailExpansion, composeTailGrowth } from
   "../src/resume/workspace/tail-repair-input.js";
-import { tailGrowthInstruction } from
-  "../src/resume/workspace/tail-repair-instruction.js";
-import { processTailRepairBatch } from
-  "../src/resume/workspace/tail-repair-processor.js";
 import {
   MAX_TAIL_GROWTH_REJECTIONS,
   MAX_TAIL_REFLOW_ATTEMPTS,
@@ -62,108 +58,6 @@ test("host inserts one component after a unique anchor", () => {
   );
 });
 
-test("tail growth measures one batch and applies every safe fragment", async () => {
-  const compiler = new TailCompiler();
-  const workspace = await createWorkspace(compiler, ["基底甲", "基底乙"]);
-
-  const result = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "补充具体分析方法NEAR",
-  }, {
-    bulletId: "b",
-    growthText: "覆盖明确执行范围PASS",
-  }], compiler);
-
-  assert.equal(compiler.compileCount, 2, "baseline plus one batch compile");
-  assert.deepEqual(result.updates, [{
-    bulletId: "a",
-    text: "基底甲，补充具体分析方法NEAR",
-  }, {
-    bulletId: "b",
-    text: "基底乙，覆盖明确执行范围PASS",
-  }]);
-  assert.equal(result.diagnostics.appliedTargetCount, 2);
-  assert.equal(result.diagnostics.passedTargetCount, 1);
-  assert.equal(result.diagnostics.progressedTargetCount, 1);
-});
-
-test("a model cannot submit the full bullet as growth text", async () => {
-  const compiler = new TailCompiler();
-  const workspace = await createWorkspace(compiler, ["锁定基底"]);
-  const before = compiler.compileCount;
-
-  const result = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "锁定基底并补充完整事实",
-  }], compiler);
-
-  assert.equal(compiler.compileCount, before);
-  assert.deepEqual(result.updates, []);
-  assert.equal(result.progress.byBulletId.a?.consecutiveRejects, 1);
-  assert.equal(result.progress.byBulletId.a?.lastFailureType, "duplicate");
-  assert.match(result.feedback[0]?.reason ?? "", /只能提交新增片段/u);
-});
-
-test("a too-long growth is rejected and never becomes a hidden baseline", async () => {
-  const compiler = new TailCompiler();
-  const workspace = await createWorkspace(compiler, ["正式基底"]);
-
-  const result = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "补充过长执行细节XXL",
-  }], compiler);
-
-  assert.deepEqual(result.updates, []);
-  assert.equal(result.progress.byBulletId.a?.lastFailureType, "too_long");
-  const retry = tailRepairBatch({
-    ...workspace,
-    tailRepairProgress: result.progress,
-  }).targets[0]!;
-  assert.equal(retry.currentText, "正式基底");
-  assert.deepEqual(retry.rejectedGrowths, ["补充过长执行细节XXL"]);
-});
-
-test("an insufficient fragment is rejected with one simple reason", async () => {
-  const compiler = new TailCompiler();
-  const workspace = await createWorkspace(compiler, ["正式基底"]);
-
-  const result = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "补充TINY",
-  }], compiler);
-
-  assert.deepEqual(result.updates, []);
-  assert.equal(
-    result.progress.byBulletId.a?.lastFailureType,
-    "insufficient_growth",
-  );
-  assert.equal(result.diagnostics.insufficientGainRejectedTargetCount, 1);
-});
-
-test("a rejected growth cannot be replayed", async () => {
-  const compiler = new TailCompiler();
-  const workspace = await createWorkspace(compiler, ["正式基底"]);
-  const first = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "补充TINY",
-  }], compiler);
-  workspace.tailRepairProgress = first.progress;
-  const initialReason = first.progress.byBulletId.a?.lastFailureReason;
-  const before = compiler.compileCount;
-
-  const second = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "补充TINY",
-  }], compiler);
-
-  assert.equal(compiler.compileCount, before);
-  assert.equal(second.progress.byBulletId.a?.consecutiveRejects, 2);
-  assert.equal(second.progress.byBulletId.a?.lastFailureType, "duplicate");
-  assert.ok(initialReason);
-  assert.equal(second.progress.byBulletId.a?.lastFailureReason, initialReason);
-  assert.match(second.feedback[0]?.reason ?? "", /已经被拒绝/u);
-});
-
 test("the second growth outcome advances only that bullet to reflow", () => {
   const failed = new Set(["a", "b"]);
   let progress = updateTailRepairProgress(undefined, [{
@@ -190,26 +84,6 @@ test("the second growth outcome advances only that bullet to reflow", () => {
   assert.equal(progress.byBulletId.b?.consecutiveRejects, 1);
   assert.equal(progress.byBulletId.b?.mode, "growth");
   assert.equal(progress.stalled, false);
-});
-
-test("a second measured growth attempt routes the remaining bullet to reflow", async () => {
-  const compiler = new TailCompiler();
-  const workspace = await createWorkspace(compiler, [
-    "完成行业研究并形成报告",
-    "已通过尾行一PASS",
-    "已通过尾行二PASS",
-  ]);
-  const result = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "采用结构化分析NEAR",
-  }], compiler);
-  workspace.tailRepairProgress = result.progress;
-  const second = await processTailRepairBatch(workspace, [{
-    bulletId: "a",
-    growthText: "补充投资框架NEAR",
-  }], compiler);
-  assert.equal(second.progress.byBulletId.a?.mode, "reflow");
-  assert.equal(result.diagnostics.appliedTargetCount, 1);
 });
 
 test("legacy reflow rejection history remains bounded", () => {
@@ -423,31 +297,6 @@ test("model receipt preserves the exact neutral insertion protocol", () => {
   assert.match(String(result.tailRepairReminder), /contentMode=fact_neutral/u);
   assert.match(String(result.tailRepairReminder), /禁止传 additionalEvidenceIds/u);
   assert.doesNotMatch(String(result.tailRepairReminder), /吸收 availableEvidence/u);
-});
-
-test("failure guidance is finite and directly actionable", () => {
-  assert.match(
-    tailGrowthInstruction("too_long", "补一个具体短语"),
-    /更短/u,
-  );
-  assert.match(
-    tailGrowthInstruction("insufficient_growth", "补一个具体短语"),
-    /更完整/u,
-  );
-  assert.match(
-    tailGrowthInstruction("duplicate", "补一个具体短语"),
-    /更换增长方向/u,
-  );
-  assert.match(
-    tailGrowthInstruction(
-      "duplicate",
-      "补一个具体短语",
-      undefined,
-      undefined,
-      "空泛效果结尾",
-    ),
-    /具体对象、范围、方法或数字/u,
-  );
 });
 
 test("loop key advances with bounded rejection state", async () => {

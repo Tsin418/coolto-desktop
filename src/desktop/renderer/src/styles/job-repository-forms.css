@@ -3,6 +3,45 @@
   margin-top: 13px;
 }
 
+/* Reading a job from a link, or one of several jobs from a text */
+.jd-source-help {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.jd-source-help p { margin: 0; }
+.jd-source-help .jd-source-empty { display: none; }
+.jd-source-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.jd-source-actions .secondary-button { min-height: 32px; }
+
+.jd-source-choices {
+  max-height: 168px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  list-style: none;
+}
+
+.jd-source-choices button {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.jd-source-choices button:hover:not(:disabled) { background: var(--surface-strong); }
+.jd-source-choices button[aria-pressed="true"] { background: var(--surface-strong); font-weight: 600; }
+
 .jd-form-extract {
   min-height: 32px;
   align-self: flex-start;

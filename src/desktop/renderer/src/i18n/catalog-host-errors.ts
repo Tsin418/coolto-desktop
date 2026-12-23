@@ -16,8 +16,8 @@ export const hostErrorMessages: Record<string, string> = {
     "The secure storage of this system is not available, so the chat was not saved unprotected",
   "系统安全存储不可用，无法读取本地对话":
     "The secure storage of this system is not available, so saved chats cannot be read",
-  "无法读取已保存的 API Key，请重新输入 API Key 后保存":
-    "The saved API key cannot be read. Enter the API key again and save",
+  "无法读取已保存的 AI 接口设置，请重新填写接口地址、模型名和 API Key 后保存":
+    "The saved AI settings cannot be read. Enter the API address, the model name and the API key again and save",
   "接口地址不能包含用户名或密码": "The API address cannot contain a user name or password",
   // Profile and experiences
   "个人资料已变化，请重新检查后再确认": "The profile has changed. Check it again before confirming",
@@ -40,10 +40,11 @@ export const hostErrorMessages: Record<string, string> = {
   "请先接受或拒绝当前 AI 修改": "Accept or reject the current AI edit first",
   "简历已变化到修订 {revision}，已拒绝用旧版本覆盖，请重新打开简历后再修改":
     "The resume has changed (revision {revision}), so the older version was not saved over it. Open it again before editing",
-  "简历已变化到修订 {revision}，请重新调整行间距":
-    "The resume has changed (revision {revision}). Adjust the line spacing again",
+  "简历已变化到修订 {revision}，请重新调整版面":
+    "The resume has changed (revision {revision}). Adjust the layout again",
   "本地简历暂时无法删除，请稍后重试": "The local resume cannot be deleted right now. Try again later",
   "当前简历正在执行其他操作，请稍候再试": "This resume is busy with another action. Please try again shortly",
+  "这张卡片保存过的内容已被删除，请重新添加": "What this card saved was deleted since. Add it again",
   "此前保存的简历已删除，请编辑后重新保存": "The saved resume was deleted. Edit the draft and save it again",
   "已保存的简历内容已变化，请重新确认后再覆盖": "The saved resume has changed. Confirm again before replacing it",
   "投递文件名称不能为空": "The file name cannot be empty",

@@ -100,7 +100,7 @@ function toInvite(event: Property[], method: string, offsets: Map<string, string
   const name = organizer?.parameters.CN ?? "";
   return {
     title: plain(find("SUMMARY")?.value), start,
-    end: readTime(find("DTEND"), offsets) ?? addDuration(start, find("DURATION")?.value),
+    end: lastDay(start, readTime(find("DTEND"), offsets)) ?? addDuration(start, find("DURATION")?.value),
     location: plain(find("LOCATION")?.value),
     organizer: plain(name && address && name !== address ? `${name} <${address}>` : name || address),
     canceled: method === "CANCEL" || find("STATUS")?.value.toUpperCase() === "CANCELLED",
@@ -123,6 +123,15 @@ function readTime(item: Property | undefined, offsets: Map<string, string>): Cal
     instant: Number.isFinite(at) ? new Date(at).toISOString() : null, wall,
     zone: zone ?? (name ? plain(name).replace(/[()]/gu, "") : null),
   };
+}
+
+/** The end of whole days is the day after the last one (RFC 5545); one day alone needs no end. */
+export function lastDay(
+  start: CalendarInviteTime, end: CalendarInviteTime | null,
+): CalendarInviteTime | null {
+  if (!end || start.wall.length > 10 || end.wall.length > 10) return end;
+  const last = new Date(Date.parse(`${end.wall}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  return last > start.wall ? { ...end, wall: last } : null;
 }
 
 /** Some programs put a path in front: `/freeassociation.sourceforge.net/Asia/Shanghai`. */

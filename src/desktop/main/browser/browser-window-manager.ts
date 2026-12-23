@@ -56,7 +56,7 @@ export class BrowserWindowManager {
     const resolver: ActiveTabResolver = { resolve: () => this.#resolveActive(),
       openTabIds: () => (this.#host.tabs?.allTabs() ?? []).map((tab) => tab.id) };
     const reviewStarter: ReviewStarter = {
-      start: (records) => this.#review.startReview(records),
+      start: (records, openFields) => this.#review.startReview(records, openFields),
     };
     const lifecycle: WriteAccessLifecycle = {
       onGranted: () => this.#review.startCaptchaProbe(),

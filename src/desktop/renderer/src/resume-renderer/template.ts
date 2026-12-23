@@ -15,6 +15,7 @@ import {
   RESUME_LINE_SPACING_MIN_PERCENT,
   scaledResumeBodyLineHeight,
 } from "../../../../resume/layout-line-spacing";
+import { maximumResumeBodyScale, resumeTextSizePercent } from "../../../../resume/layout-text-size";
 
 export interface ResumeTemplateManifestEntry {
   template_id: ResumeTemplateId;
@@ -159,7 +160,12 @@ export function applyResumeTemplateStyle(
   template: ResumeTemplateManifestEntry,
   tuning?: ResumeLayoutTuning,
 ): void {
-  const bodyScale = clamp(tuning?.body_font_scale, 1, 1.08, 1);
+  const bodyScale = clamp(
+    tuning?.body_font_scale, 1, Math.max(1.08, maximumResumeBodyScale(template.template_id)), 1);
+  // Name, headings and dates grow with the body text.
+  const size = resumeTextSizePercent({
+    layout_template_id: template.template_id, ...(tuning ? { layout_tuning: tuning } : {}),
+  }) / 100;
   const lineHeight = clamp(
     tuning?.body_line_height,
     scaledResumeBodyLineHeight(
@@ -187,19 +193,19 @@ export function applyResumeTemplateStyle(
     "--resume-body-font-size": `${template.styles.body.font_size_pt * bodyScale}pt`,
     "--resume-body-font-weight": String(template.styles.body.font_weight),
     "--resume-body-line-height": String(lineHeight),
-    "--resume-name-font-size": `${template.styles.name.font_size_pt}pt`,
+    "--resume-name-font-size": `${template.styles.name.font_size_pt * size}pt`,
     "--resume-name-font-weight": String(template.styles.name.font_weight),
     "--resume-name-line-height": String(template.styles.name.line_height),
-    "--resume-contact-font-size": `${template.styles.contact.font_size_pt}pt`,
+    "--resume-contact-font-size": `${template.styles.contact.font_size_pt * size}pt`,
     "--resume-contact-font-weight": String(template.styles.contact.font_weight),
     "--resume-contact-line-height": String(template.styles.contact.line_height),
-    "--resume-section-font-size": `${template.styles.section_heading.font_size_pt}pt`,
+    "--resume-section-font-size": `${template.styles.section_heading.font_size_pt * size}pt`,
     "--resume-section-font-weight": String(template.styles.section_heading.font_weight),
     "--resume-section-line-height": String(template.styles.section_heading.line_height),
-    "--resume-item-font-size": `${template.styles.item_heading.font_size_pt}pt`,
+    "--resume-item-font-size": `${template.styles.item_heading.font_size_pt * size}pt`,
     "--resume-item-font-weight": String(template.styles.item_heading.font_weight),
     "--resume-item-line-height": String(template.styles.item_heading.line_height),
-    "--resume-subheading-font-size": `${template.styles.item_subheading.font_size_pt}pt`,
+    "--resume-subheading-font-size": `${template.styles.item_subheading.font_size_pt * size}pt`,
     "--resume-subheading-font-weight": String(
       template.styles.item_subheading.font_weight,
     ),
@@ -209,7 +215,7 @@ export function applyResumeTemplateStyle(
     "--resume-subheading-font-style": template.styles.item_subheading.italic
       ? "italic"
       : "normal",
-    "--resume-date-font-size": `${template.styles.date.font_size_pt}pt`,
+    "--resume-date-font-size": `${template.styles.date.font_size_pt * size}pt`,
     "--resume-date-font-weight": String(template.styles.date.font_weight),
     "--resume-date-line-height": String(template.styles.date.line_height),
     "--resume-header-after": `${template.spacing_mm.header_after_mm}mm`,

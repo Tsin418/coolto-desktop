@@ -52,7 +52,11 @@ Rust 的 `runProtectedMain` 在原生模块内认证、解密并执行 Main。�
 | `scripts/verify-packaged-features.mjs` | 启动打包后的应用，像用户一样走一遍主要功能（见 4.4） |
 | `scripts/install-mac-native-packages.mjs` | 给 Mac 双架构打包补齐另一架构的 `@napi-rs` 原生包 |
 | `scripts/package-local.mjs` | 不需要 Rust 的本地试用包，不是发行包（见 4.5） |
-| `scripts/upload-draft-release.mjs` | 核对更新元数据与文件后，上传到 GitHub Release 草稿 |
+| `scripts/check-release.mjs` | 打包前确认版本号高于已发布版本、tag 一致、`CHANGELOG.md` 有这一版（见 10.3） |
+| `scripts/upload-draft-release.mjs` | 核对更新元数据与文件后，上传到 GitHub Release 草稿，写入说明和 SHA-256 |
+| `scripts/package-next-version.mjs` | 把同一次构建再打包成高一号的版本，只供升级检查使用（见 4.6） |
+| `scripts/verify-upgrade.mjs` | 真实安装、覆盖升级、应用内更新、卸载，并核对数据仍在（见 4.6） |
+| `build/installer.nsh` | 卸载时删除更新缓存和 `coolto://` 注册，保留用户数据 |
 | `electron-builder.yml` | ASAR、Fuses、平台目标、原生 extraResources、签名和更新源 |
 | `.github/workflows/package-check.yml` | PR 门禁：两个系统真实打包、验证、使用打包后的应用，并上传安装包和截图 |
 | `.github/workflows/win-release.yml` / `mac-release.yml` | 手动运行：打包、验证，上传到 GitHub Release 草稿 |
@@ -159,6 +163,26 @@ npm run verify:packaged -- dist-electron/mac-arm64/Coolto.app
 数据放在独立的 “Coolto Local” 目录，也不会接管 `coolto://` 链接。它不是发行包，`verify-release-hardening.mjs`
 会拒绝它。检查功能时加 `--unprotected`。
 
+### 4.6 安装、升级和卸载检查
+
+`Package check` 在 4.4 之后运行，两个系统各一次：
+
+```bash
+node scripts/package-next-version.mjs   # 同一次构建，版本号加一，不重新编译、不压缩
+node scripts/verify-upgrade.mjs
+```
+
+它使用安装版的真实位置和数据目录，依次：安装到自选文件夹（含空格和中文）、像用户一样写入数据、关闭应用后覆盖安装、
+运行中覆盖安装（仅 Windows）、从账户菜单更新、卸载、重新安装。每一步都核对版本号、全部数据、保存的密钥仍可用，
+以及“已安装的应用”、桌面和开始菜单各只有一项。电脑上已有 Coolto 或它的数据时，脚本拒绝运行；
+`verify:installer:win`（`package:win` 的最后一步）同样如此。只在构建机上运行，不要为它卸载自己的 Coolto。
+
+macOS 上脚本把密钥预先授权给两个版本，代替用户点“始终允许”；真实用户更新后会看到一次钥匙串密码提示。最后一步只记录
+Gatekeeper 对带隔离标记的应用的判断，不作为通过条件。安装向导的页面和 Gatekeeper 的对话框仍需人工检查。
+
+卸载保留用户数据（Windows：`%APPDATA%\coolto-local-agent`；macOS：
+`~/Library/Application Support/coolto-local-agent`），重新安装后仍在。想删除数据的用户应先在应用里清除本机数据。
+
 ## 5. 自动门禁必须保留
 
 发布审计至少应持续拒绝以下情况：
@@ -197,7 +221,10 @@ bytecode 作为通用发行壳，也不得把“在构建机可运行”当作�
 ## 7. 签名、分发和更新限制
 
 - Windows 当前 `NotSigned`，SmartScreen/“未知发布者”提示仍可能出现；加密壳不能替代 Authenticode。
-- macOS 当前仅 ad-hoc 签名，Gatekeeper 提示仍可能出现；正式外部分发应使用 Developer ID 并 notarize。
+- macOS 当前仅 ad-hoc 签名，第一次打开会被 Gatekeeper 拦下：先打开一次，再到“系统设置 → 隐私与安全性”点“仍要打开”
+  （尝试打开后约一小时内可见）。macOS 15 起，按住 Control 点击不再能绕过。正式外部分发应使用 Developer ID 并 notarize。
+- ad-hoc 签名每次构建都不同，所以 macOS 更新后会再次询问钥匙串密码；用户应选“始终允许”。
+- 两个 workflow 都不读取签名证书，配置证书 secret 目前没有任何作用。
 - 免费自签名证书不能建立公有系统信任，不能承诺不提示。
 - 更新源是本仓库的 GitHub Releases（见第 10 节）。Release 里没有安装包时，应用会说明并提供发布页入口。
 - 安装包只应从受控网站/GitHub Release 提供，并同时公布版本、平台、架构、文件大小和 SHA-256。
@@ -254,9 +281,10 @@ bytecode 作为通用发行壳，也不得把“在构建机可运行”当作�
 
 应用启动时不联网检查，也不会自己下载或在退出时安装。账户菜单里依次点击三次：
 
-1. “检查更新”：访问 GitHub，得到“已是最新版本”、新版本号、没有适合本机的安装包、无法连接，或这个构建不能自动更新；
+1. “检查更新”：访问 GitHub，得到“已是最新版本”、新版本号、没有适合本机的安装包、无法连接、GitHub 暂时拒绝请求（403/429），
+   或这个构建不能自动更新；
 2. “下载 v…”：Windows 由 electron-updater 下载 `.exe`，macOS 由自有链路下载 zip；都必须通过 SHA-512；
-3. “退出并安装 v…”：有未保存的草稿时先询问。Windows 运行安装器并重启；macOS 解压、替换 `.app` 并重启，失败时恢复旧版。
+3. “退出并安装 v…”：有未保存的草稿时先询问。Windows 静默运行安装器（不再出现向导）并重启；macOS 解压、替换 `.app` 并重启，失败时恢复旧版。
 
 状态机：`idle → checking → available → downloading → downloaded → installing / error`，`error` 带 `problem`
 说明原因。代码在 `src/desktop/main/update/`。
@@ -267,13 +295,25 @@ GitHub 的地址格式应答，说明在文件头部。
 
 ### 10.3 发布流程（GitHub Actions）
 
-1. 提升 `package.json` 和 `package-lock.json` 的版本号，合入 `main`。
-2. Actions → `Build Windows Release` → Run workflow；再从同一提交运行 `Build macOS Release`。
-3. 两个 workflow 各自打包、验证、使用打包后的应用，然后把安装包、`latest*.yml` 和 blockmap 上传到草稿
-   `v<版本号>`。只用内置 `GITHUB_TOKEN`，不需要其他 secret。
-4. 维护者在 Releases 页面检查草稿：两个系统的文件齐全、说明正确，然后手动发布。发布后应用才能找到新版本。
+1. **版本号**：`npm version <新版本号> --no-git-tag-version`。它同时修改 `package.json` 和 `package-lock.json`，
+   新版本号必须高于最后一个已发布的版本。
+2. **更新记录**：把 `CHANGELOG.md` 的 `## [未发布]` 改成 `## [<新版本号>] - <日期>`，上面再加一个空的 `## [未发布]`。
+   这一节会成为 Release 的说明。
+3. **自查并合入**：`git fetch --tags`，提交后运行 `node scripts/check-release.mjs`，它会说明还缺什么。
+   开 PR，等 `Package check` 在两个系统上都通过，合入 `main`。
+4. **打 tag**：在合入后的 `main` 上 `git tag v<新版本号>`，再 `git push origin v<新版本号>`。两个构建 workflow 自动开始。
+   也可以不打 tag：在 Actions 里从 `main` 手动运行 `Build Windows Release` 和 `Build macOS Release`（同一个提交）。
+5. **检查草稿**：两个 workflow 都变绿后，打开 Releases 页面的草稿 `v<新版本号>`。说明里不应再有“还没有上传”；共 12 个文件：
+   Windows 3 个（`.exe`、`.exe.blockmap`、`latest.yml`），macOS 9 个（两个 `.dmg`、两个 `.zip`、各自的 `.blockmap`、
+   `latest-mac.yml`）。下载安装包，在一台电脑上装一次。
+6. **发布**：不勾选 “Set as a pre-release”，点 Publish release。发布后应用才能找到新版本；用旧版的“检查更新”确认一次。
 
-版本号已经发布过，或草稿属于另一个提交时，上传会失败并说明原因。已发布的版本不要替换文件，应提升版本号。
+草稿只有维护者看得到，发布前都可以重来：删除草稿（和 tag），修好后从第 1 步或第 4 步再开始。workflow 只用内置
+`GITHUB_TOKEN`，不需要任何 secret。失败时，运行页面顶部的红色提示写明原因；网络问题可以直接 “Re-run failed jobs”，
+已上传的文件会被替换，手写的说明会保留。
+
+版本号不高于已发布版本、tag 或锁文件不一致、更新记录缺少这一版、草稿属于另一个提交时，workflow 会在打包前停下并说明原因。
+已发布的版本不要替换文件，应提升版本号。
 
 `Deploy Homepage` 与桌面端发布无关：它构建 `HomePage-Web` 分支的官网并部署到旧服务器，只有配置了
 `RELEASE_SERVER_*` 才运行。它默认从服务器的 `latest.yml` 读版本号，而该文件不再更新；运行时请填写

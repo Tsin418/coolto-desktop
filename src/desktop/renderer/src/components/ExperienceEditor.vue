@@ -145,10 +145,12 @@ defineExpose({ submit });
             data-field="title"
             :value="form.title"
             :disabled="busy"
+            :aria-invalid="Boolean(errors.title)"
+            :aria-describedby="errors.title && 'experience-error-title'"
             autocomplete="off"
             @input="patch({ title: ($event.target as HTMLInputElement).value })"
           />
-          <small v-if="errors.title" class="experience-field-error">{{ $t(errors.title) }}</small>
+          <small v-if="errors.title" id="experience-error-title" class="experience-field-error" aria-hidden="true">{{ $t(errors.title) }}</small>
         </label>
       </div>
 
@@ -160,10 +162,12 @@ defineExpose({ submit });
             :data-field="field"
             :value="form[field]"
             :disabled="busy"
+            :aria-invalid="Boolean(errors[field])"
+            :aria-describedby="errors[field] && `experience-error-${field}`"
             autocomplete="off"
             @input="patch({ [field]: ($event.target as HTMLInputElement).value })"
           />
-          <small v-if="errors[field]" class="experience-field-error">{{ $t(errors[field]!) }}</small>
+          <small v-if="errors[field]" :id="`experience-error-${field}`" class="experience-field-error" aria-hidden="true">{{ $t(errors[field]!) }}</small>
         </label>
       </div>
 
@@ -188,10 +192,12 @@ defineExpose({ submit });
           data-field="content"
           :value="form.content"
           :disabled="busy"
+          :aria-invalid="Boolean(errors.content)"
+          :aria-describedby="errors.content && 'experience-error-content'"
           rows="10"
           @input="patch({ content: ($event.target as HTMLTextAreaElement).value })"
         />
-        <small v-if="errors.content" class="experience-field-error">{{ $t(errors.content) }}</small>
+        <small v-if="errors.content" id="experience-error-content" class="experience-field-error" aria-hidden="true">{{ $t(errors.content) }}</small>
       </label>
     </div>
   </form>

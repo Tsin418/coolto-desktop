@@ -42,6 +42,11 @@ export class BrowserDownloadJournal {
     if (this.#entries.delete(id)) this.#write();
   }
 
+  public clear(): void {
+    this.#entries.clear();
+    this.#write();
+  }
+
   /** Reads and drops the note of the last run, and removes the partial files it names. */
   public takeUnfinished(): Array<UnfinishedDownload & { complete: boolean; bytes: number }> {
     const entries = this.#read();

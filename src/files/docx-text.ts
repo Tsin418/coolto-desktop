@@ -27,7 +27,7 @@ export async function docxText(content: Buffer): Promise<string> {
   const text = body.join("\n\n");
   const known = text.replace(/\s+/gu, "");
   const around = (part: "header" | "footer") => [...new Set(docxTextPart(content, part))]
-    .filter((line) => !PAGE_NUMBER.test(line) && !known.includes(line.replace(/\s+/gu, "")));
+    .filter((line) => !PAGE_NUMBER.test(line.replace(/\s+/gu, " ")) && !known.includes(line.replace(/\s+/gu, "")));
   return [...around("header"), text, ...around("footer")].filter(Boolean).join("\n\n");
 }
 

@@ -4,6 +4,9 @@ export const USE_ANYWAY_HINT =
 
 export const ADD_FACTS_HINT = "可以在聊天中补充真实的做法、范围、交付物或结果。";
 
+/** The layout may be enlarged for a short text; the text itself stays below the bar. */
+export const FIT_PAGE_HINT = "内容暂时不多的话，可以点预览里的“适应页面”，让版面更匀称。";
+
 /** What still keeps a draft below the bar, for the summary after a run. */
 export function resumeGapDescription(state: {
   violationCodes: string[];

@@ -8,10 +8,8 @@ import { createReadySaveFixture } from "./support/resume-save-fixture.js";
 const { ResumeSyncStore } = await import("../src/desktop/main/" + "resume-library/resume-sync-store.js");
 
 async function payloadWith(title: string) {
-  const { proposalBuilder, ready: draft } = await createReadySaveFixture();
-  return proposalBuilder.build({
-    candidateId: draft.candidateId, expectedRevision: draft.revision, title, mode: "new_resume",
-  });
+  const { savePayload } = await createReadySaveFixture();
+  return savePayload(title);
 }
 
 test("a save refused because the library is full works after making room, also under a new title", async () => {

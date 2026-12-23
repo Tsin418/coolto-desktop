@@ -11,10 +11,10 @@ test("a derived title keeps or drops an emoji at the cut as a whole", async () =
   const store = newConversationStore();
   const text = "帮我改简历".repeat(5);
   const cases = [
-    [`${text}谢谢👍 后面的内容`, `${text}谢谢`],
+    [`${text}谢谢👍 后面的内容`, `${text}谢谢…`],
     // One visible character made of several code points: never cut to 👩 or 🇨.
-    [`${text}好👩‍💻继续`, `${text}好`],
-    [`${text}好的🇨🇳继续`, `${text}好的`],
+    [`${text}好👩‍💻继续`, `${text}好…`],
+    [`${text}好的🇨🇳继续`, `${text}好的…`],
     ["谢谢👍", "谢谢👍"],
   ] as const;
   for (const [content, expected] of cases) {
@@ -35,5 +35,5 @@ test("a renamed title is never cut inside an emoji", async () => {
 test("a title saved with half an emoji is shown without the broken half", async () => {
   const { presentConversationTitle } = await import("../src/desktop/main/conversation-presentation.js");
   const first = `${"帮我改简历".repeat(5)}谢谢👍 后面的内容`;
-  assert.equal(presentConversationTitle(first.slice(0, 28), user(first)), `${"帮我改简历".repeat(5)}谢谢`);
+  assert.equal(presentConversationTitle(first.slice(0, 28), user(first)), `${"帮我改简历".repeat(5)}谢谢…`);
 });

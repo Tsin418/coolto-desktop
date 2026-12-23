@@ -151,20 +151,6 @@
   font-size: 10.5px;
 }
 .tracker-empty-view { margin: auto; color: var(--muted); font-size: 12px; }
-.tracker-board,
-.tracker-column-list,
-.calendar-days,
-.calendar-events {
-  scrollbar-width: none; -ms-overflow-style: none;
-}
-
-.tracker-board::-webkit-scrollbar,
-.tracker-column-list::-webkit-scrollbar,
-.calendar-days::-webkit-scrollbar,
-.calendar-events::-webkit-scrollbar {
-  display: none; width: 0; height: 0;
-}
-
 .tracker-calendar { display: flex; flex-direction: column; }
 .calendar-toolbar {
   min-height: 52px;

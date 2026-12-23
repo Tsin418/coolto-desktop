@@ -62,6 +62,19 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
     element.dispatchEvent(new view.Event('input', { bubbles: true }));
     element.dispatchEvent(new view.Event('change', { bubbles: true }));
   };
+  /** An edit of its own, so that an editor with its own document follows. */
+  const editText = (target, value) => {
+    const page = target.ownerDocument;
+    if (!page.createRange || !page.execCommand || !page.getSelection) return false;
+    target.focus({ preventScroll: true });
+    const range = page.createRange();
+    range.selectNodeContents(target);
+    page.getSelection().removeAllRanges();
+    page.getSelection().addRange(range);
+    const done = value ? page.execCommand('insertText', false, value) : page.execCommand('delete');
+    target.blur();
+    return done && (target.innerText || '').trim() === value.trim();
+  };
   const writeValue = (record, value) => {
     const element = record.elementType === 'choice' ? null : findField(record.fillId);
     if (!element) return;
@@ -69,11 +82,17 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
     try {
       const view = target.ownerDocument?.defaultView || window;
       if (isCheckable(record)) {
-        const descriptor = Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'checked');
         const checked = value === '选中';
+        const isChecked = () => 'checked' in target ? target.checked : target.getAttribute('aria-checked') === 'true';
+        // React and most components only notice a click.
+        if (isChecked() !== checked && record.elementType !== 'radio') target.click();
+        if (isChecked() === checked) return;
+        const descriptor = Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'checked');
+        if (!('checked' in target)) return;
         if (descriptor && descriptor.set) descriptor.set.call(target, checked);
         else target.checked = checked;
       } else if (record.elementType === 'contenteditable' || target.isContentEditable) {
+        if (editText(target, value)) return;
         target.textContent = value;
       } else {
         const isSelect = target.tagName === 'SELECT' ||
@@ -96,5 +115,5 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
   };
   const restoreValue = (record) => writeValue(record, record.valueBefore || '');
   const rejectValue = (record) => restoreValue(record);
-  const rejectedText = (record) => record.elementType === 'choice' ? COPY.rejectedByHand : COPY.rejected;
+  const rejectedText = (record) => ['choice', 'radio'].includes(record.elementType) ? COPY.rejectedByHand : COPY.rejected;
 `;

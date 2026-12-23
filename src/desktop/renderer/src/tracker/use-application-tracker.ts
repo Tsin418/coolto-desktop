@@ -9,6 +9,7 @@ import type {
   ApplicationUpdateInput,
   ApplicationWriteProposal,
 } from "@desktop/types";
+import { announceSaved } from "../lib/announce-saved";
 import { desktopApi } from "../lib/desktop-api";
 import { mergeApplicationUpdate } from "./application-edit";
 import { ipcErrorText } from "../app/ipc-error-text";
@@ -93,6 +94,7 @@ export function useApplicationTracker() {
     return mutate(async () => {
       const result = await desktopApi.applications.executeProposal(proposalId);
       if (!isApplicationRecord(result)) throw new Error("确认内容不是投递记录");
+      announceSaved();
       return result;
     });
   }
@@ -147,6 +149,7 @@ export function useApplicationTracker() {
       changes += 1;
       applications.value = applications.value.filter((item) => item.id !== application.id);
       if (selected.value?.id === application.id) selected.value = undefined;
+      announceSaved("delete");
     }, "删除投递记录失败");
   }
 

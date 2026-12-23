@@ -39,6 +39,7 @@ function onEnter(event: KeyboardEvent): void {
           v-model="value"
           autofocus
           maxlength="80"
+          :aria-label="$t('对话标题')"
           @keydown.enter="onEnter"
         />
       </template>

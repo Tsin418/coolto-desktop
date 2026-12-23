@@ -32,7 +32,7 @@ export function parseEmlPart(raw: string, depth = 0, budget = { parts: MAX_PARTS
       .map((child) => parseEmlPart(child, depth + 1, budget));
   } else if (mimeType === "message/rfc822") {
     part.parts = [parseEmlPart(transferDecoded(body, header("content-transfer-encoding")).toString("latin1"), depth + 1, budget)];
-  } else if (TEXT_TYPE.test(mimeType)) {
+  } else if (TEXT_TYPE.test(mimeType) || /\.ics$/iu.test(part.filename)) { // often sent as octet-stream
     part.body.data = transferDecoded(body, header("content-transfer-encoding")).toString("base64url");
   }
   return part;

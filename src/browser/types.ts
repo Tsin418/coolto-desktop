@@ -15,6 +15,9 @@ export interface PageSnapshot {
   text: string;
   textTruncated: boolean;
   formFields: PageFormField[];
+  /** Main headings, and what the page says about its job for machines (JSON-LD). Only read, never trusted. */
+  headings?: string[];
+  jobData?: string[];
 }
 
 /**
@@ -45,8 +48,38 @@ export interface FormElementSummary {
   text?: string;
   label: string;
   placeholder: string;
+  /** Also from a star beside the name or in the style sheet, as most forms mark it. */
   required: boolean;
   currentValue?: string;
+  checked?: boolean;
+  /** Typing is not possible: the value comes from a list or a calendar. */
+  readOnly?: boolean;
+  /** Entries of a native list; `optionCount` when there are more than are listed. */
+  options?: string[];
+  optionCount?: number;
+  /** Heading of the block, with its number when the page repeats the block. */
+  section?: string;
+  /** What the page itself says is wrong with the value. */
+  problem?: string;
+}
+
+/** What the page shows after a write. All texts are page data. */
+export interface FieldWriteOutcome {
+  label: string;
+  shown: string;
+  problem: string;
+  /** Fields that appeared because of the answer. */
+  newFields: number;
+  /** The start of a date range: the page keeps it only once the end is chosen too. */
+  waiting?: boolean;
+}
+
+/** A required question without an answer; `personal` ones are for the user alone. */
+export interface OpenField { label: string; personal: boolean }
+
+export interface PageObservationNotes {
+  /** Addresses of forms from another site inside this page; their content cannot be read here. */
+  foreignFrames: string[];
 }
 
 /**
@@ -122,9 +155,11 @@ export interface BrowserPageOperator {
   checkWriteAccess(): WriteAccessCheck;
 
   tagElements(preferredText?: string): Promise<FormElementSummary[]>;
-  fillField(fillId: string, value: string): Promise<void>;
-  selectOption(fillId: string, value: string): Promise<void>;
-  setChecked(fillId: string, checked: boolean): Promise<void>;
+  readObservationNotes?(): Promise<PageObservationNotes>;
+  fillField(fillId: string, value: string): Promise<FieldWriteOutcome | void>;
+  /** Native lists, lists and cascades a page draws itself, and calendars. */
+  selectOption(fillId: string, value: string): Promise<FieldWriteOutcome | void>;
+  setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome | void>;
   /** openedTabIds：点击期间页面新开的后台标签页（弹窗不会抢走当前标签页）。 */
   clickElement(fillId: string): Promise<{ openedTabIds: string[] }>;
   scrollTo(fillId: string): Promise<void>;
@@ -147,6 +182,8 @@ export interface BrowserPageOperator {
    */
   isReviewing(): boolean;
   getFillLog(): BrowserFieldWriteRecord[];
-  enterReview(): void;
+  /** Required questions that are still unanswered, for the user to finish by hand. */
+  readOpenFields?(): Promise<OpenField[]>;
+  enterReview(openFields?: readonly OpenField[]): void;
   exitReview(): void;
 }

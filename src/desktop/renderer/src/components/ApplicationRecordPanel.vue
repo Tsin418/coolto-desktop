@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { FilePlus2, Pencil, Trash2 } from "@lucide/vue";
 import type { ApplicationNote, ApplicationRecord, ApplicationStatusEvent, InterviewRound } from "@desktop/types";
 import { STATUS_LABELS } from "../tracker/application-labels";
@@ -6,8 +7,13 @@ import { NOTE_TYPE_LABELS } from "../tracker/tracker-child-labels";
 import { statusHistoryConsistent } from "../../../../tracker/status-history";
 import { localeCode, translate, translateFormat } from "../i18n/locale";
 
-defineProps<{ application: ApplicationRecord; events: ApplicationStatusEvent[]; notes: ApplicationNote[]; interviews: InterviewRound[]; busy?: boolean }>();
+const props = defineProps<{ application: ApplicationRecord; events: ApplicationStatusEvent[]; notes: ApplicationNote[]; interviews: InterviewRound[]; busy?: boolean }>();
 defineEmits<{ addNote: []; editNote: [value: ApplicationNote]; removeNote: [id: string] }>();
+/** Saved here, but its history entry is missing: shown as an entry of its own. */
+const unrecordedStatus = computed(() => props.application.syncStatus === "pending" &&
+  !statusHistoryConsistent({ ...props.application, syncStatus: "clean" }, props.events));
+/** Every entry in the list, also the first one, which is the application itself. */
+const historyLength = computed(() => 1 + props.events.length + (unrecordedStatus.value ? 1 : 0));
 function time(value: string): string { return new Date(value).toLocaleString(localeCode()); }
 function roundLabel(id: string | null, interviews: InterviewRound[]): string | null {
   if (!id) return null;
@@ -21,11 +27,11 @@ function roundLabel(id: string | null, interviews: InterviewRound[]): string | n
 <template>
   <div class="tracker-child-sections">
     <section class="tracker-child-section tracker-status-history">
-      <header><div><strong>{{ $t('状态历史') }}</strong><span>{{ events.length }}</span></div></header>
+      <header><div><strong>{{ $t('状态历史') }}</strong><span>{{ historyLength }}</span></div></header>
       <ol>
         <li class="baseline"><i /><div><strong>{{ $t('记录投递') }} · {{ STATUS_LABELS.applied }}</strong><time :datetime="application.appliedAt ?? application.createdAt">{{ time(application.appliedAt ?? application.createdAt) }}</time></div></li>
         <li v-for="event in events" :key="event.id"><i /><div><strong>{{ event.fromStatus ? STATUS_LABELS[event.fromStatus] : $t('初始状态') }} → {{ STATUS_LABELS[event.toStatus] }}<template v-if="event.correction"> · {{ $t('更正') }}</template></strong><time :datetime="event.occurredAt">{{ time(event.occurredAt) }}</time><p v-if="event.reason">{{ event.reason }}</p></div></li>
-        <li v-if="application.syncStatus === 'pending' && !statusHistoryConsistent({ ...application, syncStatus: 'clean' }, events)" class="pending"><i /><div><strong>{{ $t('当前状态') }} · {{ STATUS_LABELS[application.status] }}</strong><time :datetime="application.updatedAt">{{ time(application.updatedAt) }}</time></div></li>
+        <li v-if="unrecordedStatus" class="pending"><i /><div><strong>{{ $t('当前状态') }} · {{ STATUS_LABELS[application.status] }}</strong><time :datetime="application.updatedAt">{{ time(application.updatedAt) }}</time></div></li>
       </ol>
       <p v-if="!statusHistoryConsistent(application, events)" class="tracker-history-warning" role="alert">{{ $t('当前状态与状态历史不一致，请刷新后再操作。') }}</p>
     </section>

@@ -14,7 +14,9 @@ defineProps<{
 <template>
   <JobRepositoryJdDialog
     v-if="jobs.editing.value"
+    :key="jobs.editing.value.parts?.length ?? 0"
     :jd="jobs.editing.value.jd"
+    :parts="jobs.editing.value.parts"
     :proposal="jobs.proposal.value"
     :busy="jobs.busy.value"
     :error="jobs.error.value"

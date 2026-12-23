@@ -3,6 +3,7 @@ import { SlidersHorizontal, X } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
 import type { MaterialView } from "@desktop/types/material";
+import { vRoving } from "../lib/roving-list";
 
 const props = defineProps<{ status: MaterialView["status"] | "" }>();
 const emit = defineEmits<{
@@ -78,7 +79,7 @@ onBeforeUnmount(() => {
           <X :size="15" aria-hidden="true" />
         </button>
       </div>
-      <div class="material-status-filter-options" role="listbox">
+      <div v-roving="'[role=option]'" class="material-status-filter-options" role="listbox" :aria-label="$t('按状态筛选')">
         <button
           v-for="option in options"
           :key="option.value || 'all'"

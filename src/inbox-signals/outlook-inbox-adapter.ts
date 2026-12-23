@@ -7,7 +7,8 @@ import type {
 import { outlookInviteText } from "./outlook-event-message.js";
 import { MailAuthorizedClient } from "./mail-authorized-client.js";
 import { MailHttpError, record, string } from "./mail-http.js";
-import { boundedMailText, htmlToPlainText, mailSender, mailSubject } from "./mail-text.js";
+import { htmlToPlainText } from "./mail-html.js";
+import { boundedMailText, mailSender, mailSubject } from "./mail-text.js";
 
 const ORIGIN = "https://graph.microsoft.com";
 const PAGE_LIMIT = 50;
@@ -128,7 +129,9 @@ function toMessage(
 function senderAddress(value: unknown): string {
   const emailAddress = value && typeof value === "object"
     ? (value as Record<string, unknown>).emailAddress : undefined;
-  const address = emailAddress && typeof emailAddress === "object"
-    ? (emailAddress as Record<string, unknown>).address : undefined;
-  return mailSender(address);
+  const { address, name } = (emailAddress && typeof emailAddress === "object" ? emailAddress : {}) as Record<string, unknown>;
+  // As in the header of the mail: the name is often the only place that says who writes.
+  const label = typeof name === "string" ? name.replace(/[<>\s]+/gu, " ").trim() : "";
+  return mailSender(typeof address === "string" && address.trim() && label && label !== address
+    ? `${label} <${address}>` : address);
 }

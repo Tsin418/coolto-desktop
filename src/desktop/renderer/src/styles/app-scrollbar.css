@@ -1,3 +1,5 @@
+/* Everything that scrolls: a list of panes kept leaving new ones with the grey system bar. */
+*,
 .conversation-scroll,
 .message-scroller,
 .artifact-canvas,
@@ -46,6 +48,7 @@
   border-radius: 999px;
 }
 
+*:hover,
 .conversation-scroll:hover,
 .message-scroller:hover,
 .artifact-canvas:hover,

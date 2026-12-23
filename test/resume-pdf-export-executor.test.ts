@@ -3,12 +3,11 @@ import test from "node:test";
 
 import { createActionApprovalManager } from "../src/actions/create-action-approvals.js";
 import { createResumePdfExportApprovalDraft } from "../src/resume/export/approval-draft.js";
-import { ResumePdfExportProposalBuilder } from "../src/resume/export/proposal-builder.js";
-import { ResumePdfExportSourceResolver } from "../src/resume/export/source-resolver.js";
+import type { LocalResumeDraft } from "../src/resume/draft/types.js";
+import { buildDraftPdfExportPayload } from "../src/resume/export/draft-export.js";
 import type { ResumePdfExportGateway } from "../src/resume/export/types.js";
 import { ExperienceImportProposalStore } from "../src/import/proposal-store.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
-import { FixtureResumeCompiler } from "./support/resume-workspace-fixture.js";
 
 test("PDF export has no host side effect before accept or after reject", async () => {
   const payload = await proposal();
@@ -39,13 +38,10 @@ test("accepted PDF approval calls the host exporter exactly once", async () => {
 });
 
 async function proposal() {
-  const { store, ready } = await createReadySaveFixture();
-  return new ResumePdfExportProposalBuilder(
-    new ResumePdfExportSourceResolver(store, {} as never),
-    new FixtureResumeCompiler(),
-  ).build({
-    source: "candidate", candidateId: ready.candidateId,
-    expectedRevision: ready.revision, title: "resume",
+  const { ready } = await createReadySaveFixture();
+  return buildDraftPdfExportPayload({
+    draft: { title: "resume", workspace: ready, cloudLink: null, pendingChange: null } as unknown as LocalResumeDraft,
+    expectedRevision: ready.revision,
   });
 }
 

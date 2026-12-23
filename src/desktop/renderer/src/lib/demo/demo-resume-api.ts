@@ -5,13 +5,28 @@ import {
   draftSummary,
 } from "./demo-resume-data";
 import { getResumeFixture } from "../../../../../resume/fixtures";
-import { withResumeLineSpacing } from "../../../../../resume/layout-line-spacing";
+import { withResumeLayout } from "../../../../../resume/layout-text-size";
 
 export function createDemoResumeDraftApi(
   draft: ResumeDraftDetail,
 ): DesktopApi["resumeDrafts"] {
   const requireDraft = (artifactId: string): void => {
     if (artifactId !== draft.artifactId) throw new Error("本地简历草稿不存在");
+  };
+  const changeLayout = async (
+    artifactId: string, expectedRevision: number, label: string, spacingPercent: number, textSizePercent?: number,
+  ): Promise<ResumeDraftDetail> => {
+    requireDraft(artifactId);
+    if (draft.revision !== expectedRevision) throw new Error("简历修订已变化");
+    draft.structure = withResumeLayout(draft.structure, {
+      spacingPercent, ...(textSizePercent === undefined ? {} : { textSizePercent }) });
+    draft.revision += 1;
+    draft.updatedAt = new Date().toISOString();
+    draft.cloudState = "local_changes";
+    draft.checkpoints.push({
+      id: crypto.randomUUID(), label, reason: "manual_edit", createdAt: draft.updatedAt, revision: draft.revision,
+    });
+    return structuredClone(draft);
   };
   return {
     list: async () => [draftSummary(draft)],
@@ -47,22 +62,10 @@ export function createDemoResumeDraftApi(
       }
       return structuredClone(draft);
     },
-    setLineSpacing: async ({ artifactId, expectedRevision, scalePercent }) => {
-      requireDraft(artifactId);
-      if (draft.revision !== expectedRevision) throw new Error("简历修订已变化");
-      draft.structure = withResumeLineSpacing(draft.structure, scalePercent);
-      draft.revision += 1;
-      draft.updatedAt = new Date().toISOString();
-      draft.cloudState = "local_changes";
-      draft.checkpoints.push({
-        id: crypto.randomUUID(),
-        label: "调整行间距",
-        reason: "manual_edit",
-        createdAt: draft.updatedAt,
-        revision: draft.revision,
-      });
-      return structuredClone(draft);
-    },
+    setLineSpacing: async ({ artifactId, expectedRevision, scalePercent, textSizePercent }) =>
+      changeLayout(artifactId, expectedRevision, "调整行间距", scalePercent, textSizePercent),
+    fitToPage: async ({ artifactId, expectedRevision }) =>
+      changeLayout(artifactId, expectedRevision, "适应页面", 101, 100),
     restore: async ({ artifactId, checkpointId }) => {
       requireDraft(artifactId);
       if (!draft.checkpoints.some((item) => item.id === checkpointId)) {

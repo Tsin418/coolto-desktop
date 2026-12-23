@@ -4,6 +4,8 @@ export type UpdateErrorStage = "check" | "install";
 export type UpdateProblem =
   /** GitHub could not be reached. */
   | "offline"
+  /** GitHub refused to answer, as it does after too many requests from one address. */
+  | "refused"
   /** A newer release exists, but without an installer for this system. */
   | "no-installer"
   /** This build cannot update itself: run from source or packaged for local use. */

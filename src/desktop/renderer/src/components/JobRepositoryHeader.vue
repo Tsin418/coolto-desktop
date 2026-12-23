@@ -24,9 +24,11 @@ const repositoryViews = [
   { key: "resumes", label: "简历资产", icon: FileText },
 ] as const;
 
+/** v-model waits for the end of a composition: the list does not filter by half-typed pinyin. */
+const queryText = defineModel<string>("query", { required: true });
+
 defineProps<{
   view: RepositoryView;
-  query: string;
   jobFilter: JobFilter;
   resumeFilter: ResumeFilter;
   sort: RepositorySort;
@@ -36,7 +38,6 @@ defineProps<{
 }>();
 defineEmits<{
   "update:view": [value: RepositoryView];
-  "update:query": [value: string];
   "update:jobFilter": [value: JobFilter];
   "update:resumeFilter": [value: ResumeFilter];
   "update:sort": [value: RepositorySort];
@@ -87,10 +88,9 @@ defineEmits<{
         <label class="repository-search">
           <Search :size="15" aria-hidden="true" />
           <input
-            :value="query"
+            v-model="queryText"
             :placeholder="view === 'jobs' ? $t('搜索公司、岗位或 JD') : $t('搜索简历或目标岗位')"
             :aria-label="view === 'jobs' ? $t('搜索岗位') : $t('搜索简历')"
-            @input="$emit('update:query', ($event.target as HTMLInputElement).value)"
           />
         </label>
         <JobRepositoryFilter

@@ -1,10 +1,14 @@
 name: Build Windows Release
 
-# Run by hand. Builds the Windows installer, checks it, and puts it on the DRAFT GitHub Release
-# v<version of package.json> with the built-in token; no other secret is needed. Nobody sees a
-# draft, and no app finds it, until a maintainer publishes it by hand.
-# Run "Build macOS Release" from the same commit to add the Mac files to the same draft.
+# Started by a pushed tag like v1.2.3, or by hand. Builds the Windows installer, checks it, and
+# puts it on the DRAFT GitHub Release v<version of package.json> with the built-in token; no other
+# secret is needed. Nobody sees a draft, and no app finds it, until a maintainer publishes it by
+# hand. A tag starts "Build macOS Release" too; by hand, run that one from the same commit.
+# What to do, step by step: local-docs/desktop-release-hardening-runbook.md, 10.3.
 on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
 
 permissions:
@@ -31,6 +35,12 @@ jobs:
           node-version: 24
           cache: npm
 
+      # In a minute instead of after the whole build: is the version new, and does the changelog have it?
+      - name: Check the version, the tag and the changelog
+        run: node scripts/run-and-explain.mjs node scripts/check-release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -40,13 +50,13 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build and verify the installer
-        run: npm run package:win
+        run: node scripts/run-and-explain.mjs npm run package:win
 
       - name: Use the packaged app
         timeout-minutes: 10
-        run: node scripts/verify-packaged-features.mjs dist-electron/win-unpacked --shots dist-electron/packaged-check
+        run: node scripts/run-and-explain.mjs node scripts/verify-packaged-features.mjs dist-electron/win-unpacked --shots dist-electron/packaged-check
 
       - name: Upload to the draft release
-        run: node scripts/upload-draft-release.mjs win
+        run: node scripts/run-and-explain.mjs node scripts/upload-draft-release.mjs win
         env:
           GH_TOKEN: ${{ github.token }}

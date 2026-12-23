@@ -63,7 +63,7 @@ import type {
   LibraryArchiveInput,
   CloudResumePreview,
   ResumeDraftDetail,
-  ResumeDraftEditInput, ResumeDraftLineSpacingInput,
+  ResumeDraftEditInput, ResumeDraftFitInput, ResumeDraftLineSpacingInput,
   ResumeDraftExportPdfInput,
   ResumeDraftExportPdfResult,
   ResumeDraftRestoreInput,
@@ -112,6 +112,7 @@ export interface DesktopApi {
     get(artifactId: string): Promise<ResumeDraftDetail>;
     edit(input: ResumeDraftEditInput): Promise<ResumeDraftDetail>;
     setLineSpacing(input: ResumeDraftLineSpacingInput): Promise<ResumeDraftDetail>;
+    fitToPage(input: ResumeDraftFitInput): Promise<ResumeDraftDetail>;
     restore(input: ResumeDraftRestoreInput): Promise<ResumeDraftDetail>;
     accept(artifactId: string): Promise<ResumeDraftDetail>;
     reject(artifactId: string): Promise<ResumeDraftDetail>;

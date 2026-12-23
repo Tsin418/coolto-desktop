@@ -4,7 +4,7 @@ import type { AiProviderConfig } from "../ai-provider-config.js";
 import { isTransientModelError } from "./agent-errors.js";
 import { createOpenAiCompatibleDependencies } from "./openai-compatible-runtime.js";
 import { isLoopbackAddress } from "./provider-address.js";
-import { PROVIDER_ERRORS } from "./provider-error-message.js";
+import { isProviderError, PROVIDER_ERRORS } from "./provider-error-message.js";
 
 export interface ProviderConnectionResult {
   /** `limited`: the service answers, but the app cannot be sure the model can use its tools. */
@@ -43,7 +43,7 @@ export async function testProviderConnection(
     }],
   };
   const stream = await streamFn(model, context, {
-    maxTokens: Math.min(REPLY_TOKENS, model.maxTokens), signal: AbortSignal.timeout(timeoutMs),
+    maxTokens: Math.min(REPLY_TOKENS, model.maxTokens), signal: AbortSignal.timeout(timeoutMs), maxRetries: 0,
   });
   return describe(await stream.result(), isLoopbackAddress(config.baseUrl));
 }
@@ -52,6 +52,7 @@ function describe(message: AssistantMessage, local: boolean): ProviderConnection
   if (message.stopReason === "aborted") return { status: "failed", message: CONNECTION_TEXTS.timeout };
   if (message.stopReason === "error") {
     const text = message.errorMessage ?? "";
+    if (isProviderError(text, "toolCallAsText")) return { status: "limited", message: CONNECTION_TEXTS.noToolCall };
     // The chat retries a dropped connection by itself; here it is the answer.
     const dropped = !text || isTransientModelError(text);
     return { status: "failed", message: !dropped ? text

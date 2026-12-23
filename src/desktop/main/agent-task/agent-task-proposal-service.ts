@@ -28,16 +28,21 @@ const ALLOWED_ACTIONS = new Set([
 interface StoredProposal {
   view: AgentTaskProposalView;
   executedTaskId: string | null;
+  /** The chat of the card already belonged to another task. */
+  ownChat?: boolean;
   executing?: Promise<string> | undefined;
 }
 
 export class AgentTaskProposalService {
   readonly #proposals = new Map<string, StoredProposal>();
+  #provisioning: Promise<unknown> = Promise.resolve();
 
   public constructor(
     private readonly services: AgentHarnessServices,
     /** Gives the chat of a new task the name of the task. */
     private readonly nameConversation: (conversationId: string, goal: string) => Promise<void> = async () => undefined,
+    /** Opens an empty chat for a task whose chat already belongs to another one. */
+    private readonly createConversation?: () => Promise<string>,
   ) {}
 
   public prepare(input: AgentTaskDelegationInput): AgentTaskProposalView {
@@ -64,8 +69,32 @@ export class AgentTaskProposalService {
     if (!stored) throw new Error("AgentTask Proposal 不存在或已失效");
     if (stored.executedTaskId) return stored.executedTaskId;
     // A double click shares the first run instead of provisioning a second task and grant.
-    stored.executing ??= this.#execute(stored).finally(() => { stored.executing = undefined; });
+    stored.executing ??= this.#inTurn(() => this.#execute(stored))
+      .finally(() => { stored.executing = undefined; });
     return stored.executing;
+  }
+
+  /** Whether the task of an accepted card runs in a chat of its own instead of the one with the card. */
+  public hasOwnChat(proposalId: string): boolean {
+    return this.#proposals.get(proposalId)?.ownChat === true;
+  }
+
+  /** Two cards accepted at once must not both find the same chat free. */
+  #inTurn<T>(provision: () => Promise<T>): Promise<T> {
+    const next = this.#provisioning.then(provision, provision);
+    this.#provisioning = next.catch(() => undefined);
+    return next;
+  }
+
+  /**
+   * One chat per task: a run reads the whole chat and writes its results there, so two tasks in one
+   * chat took over each other's messages. Starting a finished task over goes on in its own chat.
+   */
+  async #conversationFor(input: AgentTaskDelegationInput): Promise<string> {
+    if (!this.createConversation) return input.conversationId;
+    const taken = (await this.services.tasks.list()).some((task) =>
+      task.conversationId === input.conversationId && !(task.terminalAt && task.goal === input.goal));
+    return taken ? this.createConversation() : input.conversationId;
   }
 
   async #execute(stored: StoredProposal): Promise<string> {
@@ -73,9 +102,10 @@ export class AgentTaskProposalService {
     if (canonicalHash(view.input as unknown as JsonValue) !== view.contentHash) {
       throw new Error("AgentTask Proposal contentHash 校验失败");
     }
+    const conversationId = await this.#conversationFor(view.input);
     const now = new Date().toISOString();
     const created = await this.services.tasks.provision({
-      conversationId: view.input.conversationId,
+      conversationId,
       goal: view.input.goal,
       grant: {
         allowedDomains: view.input.allowedDomains,
@@ -95,7 +125,8 @@ export class AgentTaskProposalService {
       confirmedByUserAt: now,
     });
     stored.executedTaskId = created.task.id;
-    await this.nameConversation(view.input.conversationId, view.input.goal).catch(() => undefined);
+    stored.ownChat = conversationId !== view.input.conversationId;
+    await this.nameConversation(conversationId, view.input.goal).catch(() => undefined);
     return created.task.id;
   }
 }

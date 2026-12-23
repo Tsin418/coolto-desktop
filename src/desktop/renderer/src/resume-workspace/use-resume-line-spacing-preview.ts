@@ -3,24 +3,35 @@ import { watch, type Ref } from "vue";
 import type { ResumeDraftDetail } from "@desktop/types";
 import { RESUME_LAYOUT_TOLERANCE_PX } from "../../../../resume/compiler-types";
 import {
+  maximumSafePercent,
   maximumSafeResumeLineSpacingPercent,
   scaledResumeBodyLineHeight,
 } from "../../../../resume/layout-line-spacing";
 import {
+  RESUME_TEXT_SIZE_DEFAULT_PERCENT,
+  maximumResumeTextSizePercent,
+  printedUsageRatio,
+  withResumeTextSize,
+} from "../../../../resume/layout-text-size";
+import {
   measureResumePageGeometry,
   type ResumePageGeometry,
 } from "../resume-renderer/dom-measurement";
-import type { ResumeTemplateManifestEntry } from "../resume-renderer/template";
+import { applyResumeTemplateStyle, type ResumeTemplateManifestEntry } from
+  "../resume-renderer/template";
 
 export function useResumeLineSpacingPreview(input: {
   root: Ref<HTMLElement | undefined>;
   draft: () => ResumeDraftDetail;
   percent: () => number;
   onMaximum: (value: number) => void;
+  /** Left out where only the spacing can be changed. */
+  textPercent?: () => number;
+  onTextMaximum?: (value: number) => void;
 }) {
   let template: ResumeTemplateManifestEntry | undefined;
 
-  watch(input.percent, () => apply());
+  watch(() => [input.percent(), input.textPercent?.()], () => apply());
 
   function setTemplate(value: ResumeTemplateManifestEntry): void {
     template = value;
@@ -31,12 +42,17 @@ export function useResumeLineSpacingPreview(input: {
       ".resume-document-frame",
     );
     if (!frame || !template) return;
+    show(frame, input.percent(), input.textPercent?.());
+  }
+
+  function show(frame: HTMLElement, percent: number, textPercent: number | undefined): void {
+    if (textPercent !== undefined) {
+      const structure = input.draft().structure;
+      applyResumeTemplateStyle(frame, template!, withResumeTextSize(structure, textPercent).layout_tuning);
+    }
     frame.style.setProperty(
       "--resume-body-line-height",
-      String(scaledResumeBodyLineHeight(
-        template.styles.body.line_height,
-        input.percent(),
-      )),
+      String(scaledResumeBodyLineHeight(template!.styles.body.line_height, percent)),
     );
   }
 
@@ -48,27 +64,31 @@ export function useResumeLineSpacingPreview(input: {
     if (!frame || !page || !template) return;
     const scale = layoutScale(frame);
     const compilerGap = compilerUsageGap(
-      input.draft().compileResult.usageRatio,
+      printedUsageRatio(input.draft().compileResult),
       measureResumePageGeometry(page, scale),
     );
-    const maximum = maximumSafeResumeLineSpacingPercent({
+    const measured = (percent: number, textPercent: number | undefined) => {
+      show(frame, percent, textPercent);
+      const visible = measureResumePageGeometry(page, scale);
+      return { ...visible, usageRatio: visible.usageRatio + compilerGap };
+    };
+    const limits = {
       maximumUsageRatio:
         input.draft().compileResult.effectiveTargetBand.maximum,
       layoutTolerancePx: RESUME_LAYOUT_TOLERANCE_PX,
-      measure: (percent) => {
-        frame.style.setProperty(
-          "--resume-body-line-height",
-          String(scaledResumeBodyLineHeight(
-            template!.styles.body.line_height,
-            percent,
-          )),
-        );
-        const visible = measureResumePageGeometry(page, scale);
-        return { ...visible, usageRatio: visible.usageRatio + compilerGap };
-      },
+    };
+    const maximum = maximumSafeResumeLineSpacingPercent({
+      ...limits, measure: (percent) => measured(percent, input.textPercent?.()),
+    });
+    const textMaximum = input.onTextMaximum && maximumSafePercent({
+      ...limits,
+      from: RESUME_TEXT_SIZE_DEFAULT_PERCENT,
+      to: maximumResumeTextSizePercent(input.draft().structure.layout_template_id),
+      measure: (textPercent) => measured(input.percent(), textPercent),
     });
     apply();
     input.onMaximum(maximum);
+    if (textMaximum !== undefined) input.onTextMaximum?.(textMaximum);
   }
 
   return { setTemplate, apply, refreshMaximum };

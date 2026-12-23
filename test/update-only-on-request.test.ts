@@ -136,6 +136,18 @@ test("no connection is told apart from other failures", async () => {
   assert.equal((checkFailureEvent(missing, "0.1.0") as { problem?: string }).problem, undefined);
 });
 
+test("GitHub's limit for one address is no fault of the connection or the app", () => {
+  // As electron-updater reports it: from the release page, from latest.yml, and the app's own download.
+  const wrapped = Object.assign(new Error('Unable to find latest version on GitHub (https://github.com/o/r/releases/latest), '
+    + 'please ensure a production release exists: HttpError: 429 Too Many Requests\n"method: GET"'), { code: "ERR_UPDATER_LATEST_VERSION_NOT_FOUND" });
+  const direct = Object.assign(new Error("403 Forbidden"), { code: "HTTP_ERROR_403" });
+  for (const error of [wrapped, direct, new Error("下载失败：HTTP 429")]) {
+    assert.equal((checkFailureEvent(error, "0.1.0") as { problem?: string }).problem, "refused", error.message);
+  }
+  const broken = Object.assign(new Error("502 Bad Gateway"), { code: "HTTP_ERROR_502" });
+  assert.equal((checkFailureEvent(broken, "0.1.0") as { problem?: string }).problem, undefined);
+});
+
 test("versions compare by number", () => {
   assert.equal(isNewerVersion("v0.1.10", "0.1.9"), true);
   assert.equal(isNewerVersion("0.1.27", "0.1.27"), false);
@@ -166,9 +178,9 @@ test("the menu offers one step at a time and words every outcome", () => {
   assert.equal(nextUpdateStep({ ...failed, errorStage: "check" }).action, "check");
   assert.equal(nextUpdateStep({ ...failed, problem: "checksum" }).action, "check", "the release itself may have been corrected");
   assert.equal(nextUpdateStep({ ...failed, updateVersion: null }).action, "check", "a recovered update must be found again");
-  const notes = (["offline", "no-installer", "unsupported", "checksum", "interrupted", null] as const)
+  const notes = (["offline", "refused", "no-installer", "unsupported", "checksum", "interrupted", null] as const)
     .map((problem) => updateNote({ ...failed, problem })?.label);
-  assert.equal(new Set(notes).size, 6);
+  assert.equal(new Set(notes).size, 7);
   assert.ok(notes.every(Boolean));
 });
 

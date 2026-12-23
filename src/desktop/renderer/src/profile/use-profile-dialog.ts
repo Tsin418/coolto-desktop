@@ -6,6 +6,7 @@ import type {
   ProfileWriteProposal,
 } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { announceSaved } from "../lib/announce-saved.js";
 import type { ProfileTargetDraft, ProfileFormDraft } from "./profile-form.js";
 import { profileName } from "./profile-name.js";
 import { cloneProfileDraft, profileChanges, profileDraft, profileDraftEqual } from "./profile-form.js";
@@ -111,6 +112,7 @@ export function useProfileDialog(api: DesktopApi) {
       baseline.value = cloneProfileDraft(draft.value);
       proposal.value = undefined;
       editing.value = false;
+      announceSaved();
     });
   }
 

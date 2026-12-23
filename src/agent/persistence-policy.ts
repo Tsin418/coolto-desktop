@@ -153,7 +153,8 @@ function expirationInstruction(toolName: string): string {
     .includes(toolName)) {
     return "This local delivery-file result expired when the transcript was persisted. List the user's local delivery resume files again; never reuse a stale file ID or local attachment state.";
   }
-  return "This in-memory resume workspace expired when the task was persisted. Call create_resume_workspace again to lock fresh sources; do not reuse the old candidateId or evidence IDs.";
+  // The draft itself is kept: told to create again, the model wrote the resume a second time.
+  return "This copy of the in-memory resume workspace expired when the task was persisted, but a draft that was already written is kept. To go on with it, call get_resume_workspace once and continue from the revision and nextAction it returns. Only when it reports no workspace, or the user asks for a new resume, call create_resume_workspace again to lock fresh sources; do not reuse the old candidateId or evidence IDs.";
 }
 
 function isTransientToolResult(message: AgentMessage): message is AgentMessage & ToolResultLike {

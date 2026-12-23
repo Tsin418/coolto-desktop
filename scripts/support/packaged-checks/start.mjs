@@ -1,4 +1,4 @@
-import { access } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { READY_MARKER } from "../packaged-app.mjs";
@@ -14,16 +14,32 @@ export async function bundledFiles({ options, paths }) {
   if (missing.length) throw new Error(`Missing in ${paths.resources}: ${missing.join(", ")}`);
 }
 
+/** Chromium writes the key of the encrypted data by itself only after this long. */
+const LATE_KEY_MS = 9_000;
+
 export async function appOpens(run) {
+  const started = Date.now();
   run.app = await run.start(0);
   const { app, options } = run;
   await app.until("the first page", "document.body.innerText.length > 40", 30_000);
+  const key = await firstStartKey(run.profile, Date.now() - started);
   if (!options.unprotected && !app.output().includes(READY_MARKER)) {
     throw new Error("The encrypted main bundle did not report that it started through the native module");
   }
   if (!/[a-z]{4}/u.test(await app.text())) throw new Error("An English system should get English texts");
   await app.useChinese();
-  return options.unprotected ? "unprotected package" : "started through the native module";
+  return `${options.unprotected ? "unprotected package" : "started through the native module"}; ${key}`;
+}
+
+/** A Coolto that is killed right after its first start must not lose the key to what it saved. */
+export async function firstStartKey(profile, elapsedMs, platform = process.platform) {
+  if (platform !== "win32") return "the key is in the keychain";
+  const state = JSON.parse(await readFile(join(profile, "Local State"), "utf8").catch(() => "{}"));
+  if (!state.os_crypt?.encrypted_key) {
+    throw new Error("The key of the encrypted data is not on disk when the first page shows: a crash now would lose the data");
+  }
+  const seconds = (elapsedMs / 1_000).toFixed(1);
+  return elapsedMs < LATE_KEY_MS ? `key on disk after ${seconds} s` : `key on disk, but only seen after ${seconds} s`;
 }
 
 export async function skipTour({ app }) {

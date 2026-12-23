@@ -21,8 +21,8 @@ export const hostMessages: Record<string, string> = {
     "The original Calendar event no longer exists. The interview was added again.",
   "完整日历权限刚刚生效，请重启 Coolto 后再次同步":
     "Full Calendar access has just taken effect. Restart Coolto, then sync again.",
-  "面试时间尚未确认": "The interview time is not confirmed yet",
-  "面试时长尚未确认": "The interview duration is not confirmed yet",
+  "面试时间尚未确认，请先编辑这场面试并填写时间": "The interview has no time yet. Edit it and enter the time first",
+  "面试时长尚未确认，请先编辑这场面试并填写时长": "The interview has no length yet. Edit it and enter the length first",
   "面试时区无效": "The interview time zone is invalid",
   "材料库的密钥文件缺失或已损坏，已保存的材料暂时无法读取。数据没有被改动，请从备份恢复 Coolto 数据文件夹里 materials 中的 repository.key 后重新启动；没有备份时，可把 materials 文件夹移到别处，Coolto 会以空材料库启动。":
     "The key file of the material library is missing or damaged, so saved materials cannot be read for now. Nothing was changed. Restore repository.key in the materials folder of the Coolto data folder from a backup, then restart. Without a backup, move the materials folder elsewhere and Coolto will start with an empty material library.",

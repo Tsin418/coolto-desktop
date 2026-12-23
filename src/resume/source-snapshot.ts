@@ -96,7 +96,7 @@ export class ResumeSourceSnapshotBuilder {
     );
     const fingerprintPayload = {
       schemaVersion: RESUME_SOURCE_SNAPSHOT_SCHEMA_VERSION,
-      evidenceSplit: "sentences-v2" as const,
+      evidenceSplit: "sentences-v3" as const,
       profile: normalizeSourceProfile(
         currentUser.id,
         profile,
@@ -150,7 +150,7 @@ export class ResumeSourceSnapshotBuilder {
     );
     const fingerprintPayload = {
       schemaVersion: RESUME_SOURCE_SNAPSHOT_SCHEMA_VERSION,
-      evidenceSplit: "sentences-v2" as const,
+      evidenceSplit: "sentences-v3" as const,
       generationStrategy: "general" as const,
       profile: normalizeSourceProfile(
         currentUser.id,

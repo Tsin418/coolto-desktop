@@ -65,7 +65,7 @@ test("a draft from before keeps the facts its bullets and work units refer to", 
   const content = "使用 Node.js 重构后台服务。";
   const current = { ...ready.sourceSnapshot, experiences: [{ ...first!, content }, ...rest] };
   const { evidenceSplit, ...before } = current;
-  assert.equal(evidenceSplit, "sentences-v2");
+  assert.equal(evidenceSplit, "sentences-v3");
   for (const read of [
     (snapshot: typeof before) => structuralEvidenceCandidates(snapshot).map((fact) => fact.evidenceId),
     (snapshot: typeof before) => workspaceEvidenceRecords(snapshot).map((fact) => fact.evidenceId),

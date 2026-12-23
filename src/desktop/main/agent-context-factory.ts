@@ -83,8 +83,8 @@ export class AgentContextFactory {
     const inboxInterview = new InboxSignalInterviewService(conversationId, deps.agentHarness, deps.applications, deps.interviews, deps.interviewProposals);
     const mailTrackerUpdates = new MailTrackerUpdateService({
       applications: deps.applications, interviews: deps.interviews, interviewProposals: deps.interviewProposals,
-      userTexts: () => userMessageTexts(agent.getMessages()),
-      deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      reminderProposals: deps.reminderProposals,
+      userTexts: () => userMessageTexts(agent.getMessages()), deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     const applicationSubmission = new ApplicationSubmissionService(conversationId, deps.agentHarness,
       deps.browserAgentController, deps.jds, deps.resumePublications,

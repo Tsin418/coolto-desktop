@@ -46,19 +46,14 @@ test("publishing a general resume keeps jdId null in the local Outbox", async ()
     () => undefined,
     async () => undefined,
   );
-  const { store, proposalBuilder, ready } = await createReadySaveFixture();
+  const { store, savePayload: payloadOf, ready } = await createReadySaveFixture();
   ready.sourceSnapshot = {
     ...ready.sourceSnapshot,
     generationStrategy: "general",
     jd: null,
   };
   store.replace(ready, ready.revision);
-  const payload = proposalBuilder.build({
-    candidateId: ready.candidateId,
-    expectedRevision: ready.revision,
-    title: "通用简历",
-    mode: "new_resume",
-  });
+  const payload = payloadOf("通用简历");
 
   await resumes.publishNew(payload, "general-save");
 
@@ -67,13 +62,7 @@ test("publishing a general resume keeps jdId null in the local Outbox", async ()
 });
 
 async function savePayload(): Promise<ResumeSaveApprovalPayload> {
-  const { proposalBuilder, ready } = await createReadySaveFixture();
-  return proposalBuilder.build({
-    candidateId: ready.candidateId,
-    expectedRevision: ready.revision,
-    title: "产品经理简历",
-    mode: "new_resume",
-  });
+  return (await createReadySaveFixture()).savePayload("产品经理简历");
 }
 
 class ResumeStoreFake {

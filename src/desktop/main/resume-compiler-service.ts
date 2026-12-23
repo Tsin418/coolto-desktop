@@ -71,6 +71,8 @@ export class ElectronResumeCompilerService implements ResumePdfCompiler {
         scale: 1,
         margins: { top: 0, bottom: 0, left: 0, right: 0 },
         preferCSSPageSize: true,
+        // Reading order and language, for screen readers and applicant tracking systems.
+        generateTaggedPDF: true,
       });
       const screenshot = captureScreenshot
         ? (await window.webContents.capturePage()).toPNG()

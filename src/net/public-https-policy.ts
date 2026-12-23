@@ -37,7 +37,7 @@ export function assertPublicHttpsUrl(raw: string): URL {
   } catch {
     throw new Error("只接受完整的 HTTPS 链接");
   }
-  if (url.protocol !== "https:") throw new Error("链接只允许 HTTPS");
+  if (url.protocol !== "https:") throw new Error("这里读取的链接只允许 HTTPS。请在内置浏览器打开，或直接粘贴正文");
   if (url.username || url.password) throw new Error("链接不能包含用户名或密码");
   if (isBlockedHostname(url.hostname)) throw new Error("不能抓取内网或本机地址");
   if (isIP(bareAddress(url.hostname)) && isPrivateOrLocalIp(url.hostname)) {

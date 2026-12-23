@@ -1,3 +1,4 @@
+import { splitEvidenceFacts } from "./evidence-facts.js";
 import { splitEvidenceSentences } from "./evidence-sentences.js";
 import type { ResumeSourceSnapshot } from "./source-types.js";
 
@@ -15,6 +16,7 @@ export function sourceEvidenceRanges(
   snapshot: Pick<ResumeSourceSnapshot, "evidenceSplit">,
   content: string,
 ): EvidenceRange[] {
+  if (snapshot.evidenceSplit === "sentences-v3") return splitEvidenceFacts(content);
   return snapshot.evidenceSplit === "sentences-v2"
     ? splitEvidenceSentences(content) : splitEvidenceRanges(content);
 }

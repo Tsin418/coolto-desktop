@@ -1,0 +1,60 @@
+/*
+ * Real bold files are needed: Chromium writes a thickened regular font into the PDF as Type 3 drawings
+ * with a wrong height, and text readers (applicant tracking systems) then mix neighbouring lines.
+ */
+@font-face {
+  font-family: "Liberation Serif";
+  src: url("../resume/template/fonts/LiberationSerif-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0000-024F, U+0370-052F, U+1E00-1EFF;
+}
+
+@font-face {
+  font-family: "Liberation Serif";
+  src: url("../resume/template/fonts/LiberationSerif-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+0000-024F, U+0370-052F, U+1E00-1EFF;
+}
+
+/* Punctuation, arrows and signs of an English resume. A Chinese one takes them from Noto Serif SC. */
+@font-face {
+  font-family: "Liberation Serif Symbols";
+  src: url("../resume/template/fonts/LiberationSerif-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+2000-2BFF;
+}
+
+@font-face {
+  font-family: "Liberation Serif Symbols";
+  src: url("../resume/template/fonts/LiberationSerif-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+2000-2BFF;
+}
+
+@font-face {
+  font-family: "Noto Serif SC";
+  src: url("../resume/template/fonts/NotoSerifSC-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+2000-2BFF, U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: "Noto Serif SC";
+  src: url("../resume/template/fonts/NotoSerifSC-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+2000-2BFF, U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}

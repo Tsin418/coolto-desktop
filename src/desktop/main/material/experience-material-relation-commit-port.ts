@@ -21,6 +21,8 @@ export function createExperienceMaterialRelationCommitPort(
       if (existing) return existing;
       const entity = entities.getEntity("experience", input.experienceId);
       if (!entity) throw new Error(`target Experience missing: ${input.experienceId}`);
+      // Nothing of a deleted one is left to read.
+      if (entity.operation === "delete") throw new Error("已删除经历不能修改");
       // The body lives on the current revision, not on the payload root.
       const currentContent = toExperienceDetail(entity).currentRevision?.content ?? "";
       const proposal = await experienceProposals.prepareUpdate(input.experienceId, {

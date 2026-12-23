@@ -9,6 +9,7 @@ import {
 } from "../tracker/application-board";
 import { STATUS_LABELS } from "../tracker/application-labels";
 import { translate, translateFormat } from "../i18n/locale";
+import { vRoving } from "../lib/roving-list";
 import { shortDate } from "../lib/short-date";
 
 const props = defineProps<{ applications: ApplicationRecord[]; events: ApplicationStatusEvent[]; interviews: InterviewRound[] }>();
@@ -45,7 +46,7 @@ function dateLabel(value: string | null): string {
         </span>
       </div>
     </header>
-    <div v-if="entries.length" class="timeline-list">
+    <div v-if="entries.length" v-roving="'.timeline-row'" class="timeline-list">
       <button
         v-for="entry in entries"
         :key="entry.application.id"
@@ -61,6 +62,7 @@ function dateLabel(value: string | null): string {
           <strong>{{ entry.application.companyName }}</strong>
           <small>{{ entry.application.roleName }}</small>
           <small>{{ activity(entry.application.id) }}</small>
+          <span class="sr-only">{{ STATUS_LABELS[entry.application.status] }}</span>
         </span>
         <span class="timeline-track" aria-hidden="true">
           <i

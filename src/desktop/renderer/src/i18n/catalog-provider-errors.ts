@@ -23,6 +23,12 @@ export const providerErrorMessages: Record<string, string> = {
     "The model service does not accept the current reply length limit. Set a smaller value in the LLM_MAX_TOKENS environment variable, then restart the app.",
   "模型服务不接受这次请求。请在「设置 → AI 接口」核对接口地址和模型名是否匹配。":
     "The model service did not accept this request. In Settings → AI provider, check that the endpoint URL and the model name match.",
+  "模型把要执行的操作写成了文字，没有真正执行。可以再试一次；如果一直这样，请在「设置 → AI 接口」换一个支持工具调用的模型，或在本机模型服务里打开工具调用。":
+    "The model wrote the action as text, so it was not carried out. Try again. If this keeps happening, choose a model that supports tool calling in Settings → AI provider, or turn on tool calling in your local model server.",
+  "模型服务的内容审核拦下了这次请求或回答。请换一种说法、去掉可能敏感的内容后再试，或换一个模型。":
+    "The content check of the model service blocked this request or its answer. Rephrase it, leave out what may be sensitive and try again, or use another model.",
+  "模型服务在回答途中出错，这次没有写完。请稍后再试。":
+    "The model service failed while answering, so the answer is not complete. Try again later.",
   "模型服务暂时出错，请稍后再试。":
     "The model service has a temporary problem. Try again later.",
   "连接不上本机模型服务。请先启动它，并在「设置 → AI 接口」核对接口地址和端口。":

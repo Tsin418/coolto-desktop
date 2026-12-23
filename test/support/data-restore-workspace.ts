@@ -109,10 +109,8 @@ export async function fillWorkspace(space: Workspace) {
     sourceKind: "browser", sourceUrl: "https://jobs.example.com/1",
     requirements: [{ text: "三年以上经验", category: "experience", importance: "high", keywords: ["增长"], v2Importance: "must_have", v2Category: "qualification" }],
   });
-  const { proposalBuilder, ready } = await createReadySaveFixture();
-  const resume = await space.resumes.publishNew({ ...proposalBuilder.build({
-    candidateId: ready.candidateId, expectedRevision: ready.revision, title: "增长产品经理简历", mode: "new_resume",
-  }), jdId: jd.id }, randomUUID());
+  const { savePayload, ready } = await createReadySaveFixture();
+  const resume = await space.resumes.publishNew({ ...savePayload("增长产品经理简历"), jdId: jd.id }, randomUUID());
   const file = await space.deliveryFiles.importContent("我的简历.pdf", PDF);
   await space.deliveryFiles.rename(file.id, "投递用简历");
   const applied = await space.applications.createApplication({

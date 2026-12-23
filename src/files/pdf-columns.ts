@@ -12,6 +12,8 @@ const MIN_ROWS = 3;
 const MIN_GUTTER = 8;
 const LONG_LINE_SHARE = 0.28;
 const BASELINE_TOLERANCE = 1.5;
+/** Every left edge is tried against all the text: labels strewn over a drawing would take minutes. */
+const MAX_TRIALS = 1_000_000;
 
 /**
  * Blocks in reading order when an empty vertical strip separates two text columns, as in a
@@ -22,6 +24,7 @@ const BASELINE_TOLERANCE = 1.5;
 export function splitAtGutter<T extends PlacedText>(spans: readonly T[]): T[][] | undefined {
   const visible = spans.filter((span) => span.str.trim());
   const starts = [...new Set(visible.map((span) => Math.round(span.x)))].sort((a, b) => a - b);
+  if (starts.length * visible.length > MAX_TRIALS) return undefined;
   let best: { cut: number; crossing: number; rows: number } | undefined;
   for (const start of starts.slice(1)) {
     const cut = start - 1;

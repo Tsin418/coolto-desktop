@@ -1,5 +1,10 @@
 /** The conversation itself: what it says about failed, cut-off and repeated runs. */
 export const chatMessages: Record<string, string> = {
+  "你说：": "You said:",
+  "Coolto 回答：": "Coolto answered:",
+  "对话标题": "Conversation title",
+  "回答完成。": "The answer is ready.",
+  "需要你确认：{title}": "Waiting for your confirmation: {title}",
   "还没有简历。先生成一份，再回来引用。": "No resumes yet. Create one first, then refer to it here.",
   "搜索对话": "Search chats",
   "搜索标题或聊天内容": "Search titles and messages",
@@ -21,6 +26,7 @@ export const chatMessages: Record<string, string> = {
     "Coolto closed right after you accepted that card, so the step may already be done. Check whether the content was saved before you continue.",
   "请看这份附件：如果是我的经历材料，就整理进经历仓库；如果是岗位描述，就帮我保存这个岗位。":
     "Please look at this attachment. If it is about my experience, add it to my experience library. If it is a job description, save the job for me.",
+  "这条回答没有写完，模型服务中途停止了。": "This answer is incomplete. The model service stopped while writing it.",
   "这条回答达到了模型一次能写的长度上限，没有写完。发送“继续”可以接着写。":
     "This answer was cut off because the model reached the most it can write at once. Send “continue” to get the rest.",
   "这里只能打开 https 开头的链接，可以复制后自己到浏览器里打开":

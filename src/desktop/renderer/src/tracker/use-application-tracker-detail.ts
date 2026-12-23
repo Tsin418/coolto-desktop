@@ -8,6 +8,7 @@ import type {
   TrackerChildKind,
   TrackerChildProposal,
 } from "@desktop/types";
+import { announceSaved } from "../lib/announce-saved";
 import { desktopApi } from "../lib/desktop-api";
 import { translate } from "../i18n/locale";
 import { ipcErrorText } from "../app/ipc-error-text";
@@ -77,6 +78,7 @@ export function useApplicationTrackerDetail() {
       await childApi(current.entityKind).executeProposal(current.id);
       proposal.value = undefined;
       await load(required(applicationId));
+      announceSaved(current.mutation);
     });
   }
 

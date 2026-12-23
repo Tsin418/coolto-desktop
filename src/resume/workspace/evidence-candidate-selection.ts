@@ -1,4 +1,4 @@
-import { extractEvidenceNumbers } from "../evidence-numbers.js";
+import { evidenceSupports, type NumericClaim } from "../evidence-dates.js";
 import type { AvailableEvidenceCandidate } from "../quality/types.js";
 import type {
   BulletEvidenceBinding,
@@ -12,7 +12,7 @@ import type {
 export function bestCoverageCandidate(
   candidates: ReadonlyMap<string, AvailableEvidenceCandidate>,
   experienceId: string,
-  missingNumbers: readonly string[],
+  missingNumbers: readonly NumericClaim[],
   work: ReadonlyMap<string, BulletEvidenceBinding>,
   used: readonly SourceEvidenceExcerpt[],
 ): AvailableEvidenceCandidate | undefined {
@@ -21,9 +21,7 @@ export function bestCoverageCandidate(
   for (const candidate of candidates.values()) {
     if (candidate.experienceId !== experienceId) continue;
     if (conflictsWithUsed(work, used, candidate)) continue;
-    const covered = missingNumbers.filter((value) =>
-      extractEvidenceNumbers(candidate.sourceQuote).includes(value),
-    ).length;
+    const covered = missingNumbers.filter(evidenceSupports(candidate.sourceQuote)).length;
     if (covered > bestCovered) {
       best = candidate;
       bestCovered = covered;

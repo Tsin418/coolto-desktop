@@ -42,7 +42,10 @@ export function messageText(message: UserMessage): string {
  * again sends the same message instead of a second one. Undefined when it never got there.
  */
 export function takeFailedMessage(context: ConversationAgentContext, text: string): UserMessage | undefined {
-  const messages = context.agent.getMessages();
+  const transcript = context.agent.getMessages();
+  const answer = transcript.at(-1);
+  // Below it may stand what the model had written when it failed.
+  const messages = answer?.role === "assistant" && answer.stopReason === "error" ? transcript.slice(0, -1) : transcript;
   const last = messages.at(-1);
   if (last?.role !== "user" || !messageText(last).includes(text.trim())) return undefined;
   context.agent.replaceMessages(messages.slice(0, -1));

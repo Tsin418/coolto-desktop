@@ -25,6 +25,7 @@ export function initializeLocalSyncSchema(database: DatabaseSync): void {
     PRAGMA synchronous = NORMAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
+    PRAGMA secure_delete = ON;
 
     ${SYNC_ENTITIES_TABLE_SQL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS")};
 

@@ -4,8 +4,10 @@ import { Menu, Plus, RefreshCw, Search } from "@lucide/vue";
 import type { ExperienceKind } from "../../../../experience/experience-kind";
 import ExperienceFilterPopover from "./ExperienceFilterPopover.vue";
 
+/** v-model waits for the end of a composition: the list does not filter by half-typed pinyin. */
+const queryText = defineModel<string>("query", { required: true });
+
 defineProps<{
-  query: string;
   category: ExperienceKind | "";
   status: "active" | "archived";
   tags: string[];
@@ -14,7 +16,6 @@ defineProps<{
   loading: boolean;
 }>();
 defineEmits<{
-  "update:query": [value: string];
   "update:category": [value: ExperienceKind | ""];
   "update:status": [value: "active" | "archived"];
   toggleTag: [tag: string];
@@ -49,10 +50,9 @@ defineEmits<{
       <label class="experience-search">
         <Search :size="15" aria-hidden="true" />
         <input
-          :value="query"
+          v-model="queryText"
           :placeholder="$t('搜索经历、组织、标签或正文')"
           :aria-label="$t('搜索经历')"
-          @input="$emit('update:query', ($event.target as HTMLInputElement).value)"
         />
       </label>
       <ExperienceFilterPopover

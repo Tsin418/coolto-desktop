@@ -4,6 +4,7 @@ import { computed, onMounted, ref, useId, useTemplateRef } from "vue";
 
 import type { DesktopApi, MailProviderView } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { isImeComposing } from "../lib/ime-keyboard";
 import { MAIL_CLIENT_GUIDES } from "./mail-client-guides";
 
 const props = defineProps<{ api: DesktopApi; provider: MailProviderView }>();
@@ -43,7 +44,7 @@ async function open(url: string): Promise<void> {
 </script>
 
 <template>
-  <form class="ai-provider-form mail-client-form" @submit.prevent="save" @keydown.esc.stop.prevent="emit('close')">
+  <form class="ai-provider-form mail-client-form" @submit.prevent="save" @keydown.esc.stop.prevent="!isImeComposing($event) && emit('close')">
     <ol class="mail-client-steps">
       <li v-for="step in guide.steps" :key="step.text">
         {{ $t(step.text) }}

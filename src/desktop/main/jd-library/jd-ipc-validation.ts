@@ -6,6 +6,7 @@ const FORM_KEYS = new Set([
 /** Above every limit the service checks, so its message with the real limit is what a user sees. */
 const MAX_FIELD_LENGTH = 500_000;
 const MAX_LIST_LENGTH = 2000;
+const MAX_LINK_LENGTH = 4096;
 
 export function parseJdId(value: unknown): string {
   if (typeof value !== "string" || !value.trim()) throw new Error("jdId 不能为空");
@@ -14,6 +15,11 @@ export function parseJdId(value: unknown): string {
 
 export function parseJdProposalId(value: unknown): string {
   if (typeof value !== "string" || !value.trim()) throw new Error("proposalId 不能为空");
+  return value.trim();
+}
+
+export function parseJobLink(value: unknown): string {
+  if (typeof value !== "string" || !value.trim() || value.length > MAX_LINK_LENGTH) throw new Error("只接受完整的 HTTPS 链接");
   return value.trim();
 }
 

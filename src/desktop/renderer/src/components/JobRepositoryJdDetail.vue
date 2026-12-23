@@ -118,7 +118,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
     </header>
 
     <div class="repository-detail-scroll app-scrollbar">
-      <div class="repository-overview" :aria-label="$t('岗位概览')">
+      <div class="repository-overview" role="group" :aria-label="$t('岗位概览')">
         <span>{{ $tf('{count} 份关联简历', { count: relatedResumeCount(jd) }) }}</span>
         <span>{{ $tf('{count} 次投递', { count: jd.applicationSummary.total }) }}</span>
         <span v-if="jd.applicationSummary.latest">

@@ -22,6 +22,7 @@ const { UNFINISHED_RUN_TEXTS, withUnfinishedRun } = await import("../src/desktop
 const renderer = (path: string) => import(new URL(`../src/desktop/renderer/src/${path}`, import.meta.url).href);
 const { setLocale } = await renderer("i18n/locale.ts");
 const { translateSentences } = await renderer("i18n/host-sentences.ts");
+const { continueRequest } = await renderer("chat/continue-request.ts");
 
 const ASKS = "请在卡片中确认。";
 
@@ -104,11 +105,19 @@ test("a crash while an accepted card is carried out says that it may already be 
   });
   const relaunched = { busy: false, awaitingApproval: false };
   const waiting = await newConversationStore().get(chat.id);
-  assert.equal(withUnfinishedRun(waiting, relaunched).lastRun?.message, UNFINISHED_RUN_TEXTS.approvalLost);
+  const lost = withUnfinishedRun(waiting, relaunched).lastRun;
+  assert.equal(lost?.message, UNFINISHED_RUN_TEXTS.approvalLost);
+  assert.doesNotMatch(continueRequest(lost), /已经接受/u);
   await chat.accept();
   assert.equal(onDisk?.id, chat.id);
   assert.equal(withUnfinishedRun(onDisk!, relaunched).lastRun?.message, UNFINISHED_RUN_TEXTS.approvalCutOff);
   assert.notEqual(UNFINISHED_RUN_TEXTS.approvalCutOff, undefined);
+  // The model knows the card only as waiting: without this it offers the same step a second time.
+  const request = continueRequest(withUnfinishedRun(onDisk!, relaunched).lastRun);
+  assert.match(request, /上一张卡片我已经接受[\s\S]*请先查一下[\s\S]*不要再准备一次/u);
+  setLocale("en-US");
+  assert.match(translateSentences(request), /I accepted the last card.*check first whether that step was saved/u);
+  setLocale("zh-CN");
 });
 
 test("the open chat shows the result at once, and a failed save does not leave its job card waiting", async () => {

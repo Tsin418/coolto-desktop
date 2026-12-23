@@ -75,11 +75,8 @@ function serviceFixture(calls: string[], path: string | undefined, write?: () =>
 }
 
 async function payloadFixture(): Promise<ResumePdfExportApprovalPayload> {
-  const { proposalBuilder, ready } = await createReadySaveFixture();
-  const save = proposalBuilder.build({
-    candidateId: ready.candidateId, expectedRevision: ready.revision,
-    title: "resume", mode: "new_resume",
-  });
+  const { savePayload, ready } = await createReadySaveFixture();
+  const save = savePayload("resume");
   return {
     proposalId: "pdf-1", source: "candidate", title: "resume",
     candidateId: ready.candidateId, candidateRevision: ready.revision,

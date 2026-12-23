@@ -9,6 +9,7 @@ const readOnly = async (): Promise<never> => { throw new Error("Demo 不支持�
 
 export function createDemoJobAssetsApi(now: Date): DesktopApi["jobAssets"] {
   return {
+    readJobPage: readOnly,
     prepareJdCreate: readOnly, prepareJdUpdate: readOnly, prepareJdStatus: readOnly,
     prepareJdDelete: readOnly, executeJdProposal: readOnly,
     renameResume: readOnly, copyResume: readOnly,

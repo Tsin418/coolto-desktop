@@ -1,7 +1,9 @@
 import { ref } from "vue";
 
 import type { JdFormInput, JdWriteProposal, JobRepositoryJd } from "@desktop/types";
+import type { PostingPart } from "../../../../jd/several-postings";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { announceSaved } from "../lib/announce-saved";
 import { desktopApi } from "../lib/desktop-api";
 
 /** Adding, editing, archiving and deleting a job from the job library, without the Agent. */
@@ -11,7 +13,9 @@ export function useJdMaintenance(options: {
   show(jdId: string): void;
   setError(message: string | undefined): void;
 }) {
-  const editing = ref<{ jd?: JobRepositoryJd }>();
+  /** `parts`: the jobs of a pasted text that wait for their turn, the next one first. */
+  const editing = ref<{ jd?: JobRepositoryJd; parts?: PostingPart[] }>();
+  let waiting: PostingPart[] = [];
   const deleting = ref<JobRepositoryJd>();
   const proposal = ref<JdWriteProposal>();
   const busy = ref(false);
@@ -24,13 +28,15 @@ export function useJdMaintenance(options: {
   function back(): void { proposal.value = undefined; error.value = undefined; }
 
   function reset(): void {
+    waiting = [];
     editing.value = undefined; deleting.value = undefined;
     proposal.value = undefined; error.value = undefined;
   }
 
   /** The form is the confirmation; a second question only comes when a similar job exists. */
-  async function save(input: JdFormInput): Promise<void> {
+  async function save(input: JdFormInput, rest: PostingPart[] = []): Promise<void> {
     const jd = editing.value?.jd;
+    waiting = rest;
     await run(async () => {
       const prepared = jd
         ? await api.prepareJdUpdate({ jdId: jd.id, changes: input })
@@ -51,6 +57,7 @@ export function useJdMaintenance(options: {
       await api.executeJdProposal((await api.prepareJdDelete(jd.id)).id);
       reset();
       await options.load();
+      announceSaved("delete");
     });
   }
 
@@ -61,6 +68,7 @@ export function useJdMaintenance(options: {
       await api.executeJdProposal((await api.prepareJdStatus({ jdId: jd.id, archived })).id);
       reset();
       await options.load();
+      announceSaved();
       if (!archived) options.show(jd.id);
     });
     if (error.value && !deleting.value) options.setError(error.value);
@@ -73,8 +81,11 @@ export function useJdMaintenance(options: {
 
   async function finish(prepared: JdWriteProposal): Promise<void> {
     const { jdId } = await api.executeJdProposal(prepared.id);
+    const parts = waiting;
     reset();
+    if (parts.length) editing.value = { parts };
     await options.load();
+    announceSaved();
     options.show(jdId);
   }
 

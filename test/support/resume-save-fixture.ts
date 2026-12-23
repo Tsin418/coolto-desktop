@@ -1,6 +1,7 @@
 import { ResumeQualityEvaluator } from "../../src/resume/quality/quality-evaluator.js";
 import { ResumeCandidateReviewer } from "../../src/resume/quality/candidate-reviewer.js";
-import { ResumeSaveProposalBuilder } from "../../src/resume/save/proposal-builder.js";
+import type { LocalResumeDraft } from "../../src/resume/draft/types.js";
+import { buildDraftSavePayload } from "../../src/resume/save/draft-save.js";
 import { ResumeCandidatePreparer } from "../../src/resume/workspace/candidate-preparer.js";
 import { ResumeWorkspaceStore } from "../../src/resume/workspace/workspace-store.js";
 import {
@@ -51,6 +52,10 @@ export async function createReadySaveFixture() {
   return {
     store,
     ready,
-    proposalBuilder: new ResumeSaveProposalBuilder(store),
+    /** What saving this draft under the title sends for approval. */
+    savePayload: (title: string) => buildDraftSavePayload({
+      draft: { title, workspace: ready, cloudLink: null, pendingChange: null } as unknown as LocalResumeDraft,
+      expectedRevision: ready.revision,
+    }),
   };
 }

@@ -1,4 +1,4 @@
-import type { Agent } from "@earendil-works/pi-agent-core";
+import type { Agent, AgentMessage } from "@earendil-works/pi-agent-core";
 import type { StreamFn } from "@earendil-works/pi-agent-core";
 
 import { wrapInternalPrompt } from "./internal-prompt.js";
@@ -24,6 +24,22 @@ export function keepAsCutOff(agent: Agent): void {
   const { errorMessage: _aborted, ...answer } = last;
   agent.state.messages = [...agent.state.messages.slice(0, -1),
     { ...answer, stopReason: "length", content: last.content.filter((part) => part.type !== "toolCall") }];
+}
+
+/** Asks again for an answer that broke off. If nothing comes back, the first attempt is what the user has. */
+export async function askAgain(agent: Agent): Promise<void> {
+  const broken = agent.state.messages.at(-1);
+  agent.state.messages = agent.state.messages.slice(0, -1);
+  await agent.continue();
+  const last = agent.state.messages.at(-1);
+  if (broken?.role !== "assistant" || last?.role !== "assistant" || last.stopReason !== "error" ||
+    unfinishedText(last).length > 0) return;
+  agent.state.messages = [...agent.state.messages.slice(0, -1), { ...last, content: unfinishedText(broken) }];
+}
+
+/** The text a failed answer had reached. */
+export function unfinishedText(message: Extract<AgentMessage, { role: "assistant" }>) {
+  return message.content.filter((part) => part.type === "text" && part.text.trim() !== "");
 }
 
 export function recoveryRequiresToolCall(authority?: string): boolean {

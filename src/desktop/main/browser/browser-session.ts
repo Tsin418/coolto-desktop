@@ -7,6 +7,7 @@ let activePartition = ANONYMOUS_PARTITION;
 const sessions = new Map<string, Session>();
 const permissionListeners = new Set<(event: BrowserPermissionDeniedEvent) => void>();
 const scopeListeners = new Set<(value: Session) => void>();
+const forgetDownloadListeners = new Set<() => void>();
 
 export interface BrowserPermissionDeniedEvent {
   origin: string | null;
@@ -36,6 +37,16 @@ export function getBrowserSession(): Session {
 export function onBrowserSessionChanged(listener: (value: Session) => void): () => void {
   scopeListeners.add(listener);
   return () => scopeListeners.delete(listener);
+}
+
+/** For a clear of the data on this computer: stops running downloads and drops the list of all. */
+export function forgetBrowserDownloads(): void {
+  for (const listener of forgetDownloadListeners) listener();
+}
+
+export function onForgetBrowserDownloads(listener: () => void): () => void {
+  forgetDownloadListeners.add(listener);
+  return () => forgetDownloadListeners.delete(listener);
 }
 
 export function onBrowserPermissionDenied(

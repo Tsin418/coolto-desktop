@@ -11,6 +11,7 @@ import type { ExperienceProposalKind } from "../../../../experience/maintenance-
 import { ipcErrorText } from "../app/ipc-error-text";
 import { desktopApi } from "../lib/desktop-api";
 import { translate } from "../i18n/locale";
+import { announceSaved } from "../lib/announce-saved";
 import {
   draftFromExperience,
   emptyExperienceDraft,
@@ -138,6 +139,7 @@ export function useExperienceMaintenance(
       syncIssue.value = undefined;
       discardEditor();
       await onApplied(result, current.kind);
+      announceSaved(current.kind);
       unsaved.settle(true);
     });
   }

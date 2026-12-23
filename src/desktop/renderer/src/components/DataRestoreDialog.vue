@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { reloadPage } from "../app/reload-page";
+import { isImeComposing } from "../lib/ime-keyboard";
 import { appLocale } from "../i18n/locale";
 import { restoreRows } from "../privacy/data-restore-view";
 import { useDataRestore } from "../privacy/use-data-restore";
@@ -41,7 +42,7 @@ function close(): void {
 }
 
 function keydown(event: KeyboardEvent): void {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || isImeComposing(event)) return;
   event.preventDefault();
   event.stopPropagation();
   close();

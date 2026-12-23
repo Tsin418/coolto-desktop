@@ -100,8 +100,8 @@ export class BrowserTab {
     contents.on("did-navigate", (_event, url) => {
       this.#controls.onNavigation();
       if (!isBrowserErrorUrl(url, this.#internalToken)) return this.#setPhase("committed");
-      // Back and Forward reach an error page again without a new failure.
-      this.#failed ??= this.#errorPages.get(url) ?? null;
+      // Back and Forward reach an error page again without a new failure, also from another one.
+      this.#failed = this.#errorPages.get(url) ?? this.#failed;
       this.#showingErrorPage = this.#failed !== null;
       this.#setPhase("failed");
     });

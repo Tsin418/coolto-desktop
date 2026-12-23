@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DatabaseZap, FileUp, FolderOpen, Hourglass, RotateCw } from "@lucide/vue";
+import { Archive, DatabaseZap, FileUp, FolderOpen, Hourglass, RotateCw } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
@@ -14,6 +14,7 @@ const text = computed(() => startupProblemText(props.problem));
 const primary = ref<HTMLButtonElement>();
 const restoreOpen = ref(false);
 const error = ref<string>();
+const movingAside = ref(false);
 
 onMounted(() => primary.value?.focus());
 
@@ -23,6 +24,20 @@ async function openFolder(): Promise<void> {
     await props.api.data.recovery.openFolder();
   } catch (cause: unknown) {
     error.value = ipcErrorText(cause, "无法打开数据文件夹");
+  }
+}
+
+async function setAside(): Promise<void> {
+  if (movingAside.value) return;
+  error.value = undefined;
+  movingAside.value = true;
+  try {
+    await props.api.data.recovery.setAside();
+    emit("retry");
+  } catch (cause: unknown) {
+    error.value = ipcErrorText(cause, "打不开的数据没能移开，没有数据被删除，请重试");
+  } finally {
+    movingAside.value = false;
   }
 }
 </script>
@@ -58,7 +73,14 @@ async function openFolder(): Promise<void> {
       </div>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <div v-if="text.replaceable" class="startup-recovery-clear">
-        <p class="settings-section-desc">{{ $t('没有导出文件，也不需要这些数据时，可以清除它们，从空的工作区开始。') }}</p>
+        <p class="settings-section-desc">{{ $t('没有导出文件时，可以先重新开始。打不开的数据会移到数据文件夹里的 unreadable-data，不会删除；还能打开的对话和简历草稿会留在应用里。') }}</p>
+        <button class="secondary-button" type="button" :disabled="busy || movingAside" @click="setAside">
+          <Archive :size="14" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ $t(movingAside ? '正在移开…' : '保留旧数据，重新开始') }}</span>
+        </button>
+      </div>
+      <div v-if="text.replaceable" class="startup-recovery-clear">
+        <p class="settings-section-desc">{{ $t('不再需要这些数据时，也可以直接清除。') }}</p>
         <ClearLocalData :clear="api.data.recovery.clear" />
       </div>
     </section>

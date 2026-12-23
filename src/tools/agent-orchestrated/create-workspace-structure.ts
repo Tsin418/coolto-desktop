@@ -42,12 +42,17 @@ export function applyLocalizedPositions(
     const value = input.localizedPosition?.trim();
     return value ? [[input.experienceId, value] as const] : [];
   }));
-  const work = structure.sections.find((section) => section.type === "experience");
-  for (const item of work?.items ?? []) {
-    const translated = item.source_experience_id
-      ? byExperience.get(item.source_experience_id)
-      : undefined;
-    if (translated) item.title = translated;
+  for (const section of structure.sections) {
+    if (section.type === "education" || section.type === "skills") continue;
+    for (const item of section.items) {
+      const translated = item.source_experience_id
+        ? byExperience.get(item.source_experience_id)
+        : undefined;
+      if (!translated) continue;
+      // A job's position is its title. A project or an activity has a name and, beside it, a role.
+      if (section.type === "experience") item.title = translated;
+      else if (item.role?.trim()) item.role = translated;
+    }
   }
 }
 
@@ -62,7 +67,7 @@ export function sameFixedPresentation(
 function fixedPresentation(structure: ResumeStructure) {
   return structure.sections.flatMap((section) => section.items.map((item) => [
     item.id,
-    section.type === "experience" ? item.title : null,
+    section.type === "experience" ? item.title : item.role ?? null,
     section.type === "education" ? item.raw_text : null,
   ]));
 }

@@ -19,6 +19,7 @@ export const dataPreloadApi: DesktopApi["data"] = {
     unfinished: () => ipcRenderer.invoke("data:recovery:unfinished"),
     dismissUnfinished: () => ipcRenderer.invoke("data:recovery:dismiss-unfinished"),
     openFolder: () => ipcRenderer.invoke("data:recovery:open-folder"),
+    setAside: () => ipcRenderer.invoke("data:recovery:set-aside"),
     clear: () => ipcRenderer.invoke("data:recovery:clear"),
   },
 };

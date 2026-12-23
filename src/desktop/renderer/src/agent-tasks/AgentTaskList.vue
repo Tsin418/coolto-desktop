@@ -2,6 +2,7 @@
 import { Bot, CircleAlert, CircleCheck, Pause, Play } from "@lucide/vue";
 
 import type { AgentTaskView } from "@desktop/types";
+import { vRoving } from "../lib/roving-list";
 import { taskStatusLabel } from "./agent-task-labels";
 
 defineProps<{
@@ -20,7 +21,7 @@ function statusIcon(status: AgentTaskView["status"]) {
 </script>
 
 <template>
-  <div class="task-list" role="listbox" :aria-label="$t('Agent 任务列表')">
+  <div v-roving="'.task-row'" class="task-list" role="listbox" :aria-label="$t('Agent 任务列表')">
     <button
       v-for="task in tasks"
       :key="task.id"

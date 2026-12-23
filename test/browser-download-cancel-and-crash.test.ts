@@ -148,3 +148,26 @@ test("finished and cancelled downloads leave no note, and a damaged note is igno
   assert.deepEqual(open().instance.snapshot(), []);
   instance.dispose();
 });
+
+test("clearing the data on this computer forgets every download and stops a running one", async (t) => {
+  const { journal, open } = await folder(t);
+  const { forgetBrowserDownloads } = await import("../src/desktop/main/browser/browser-session.js");
+  const { instance, start } = open();
+  const finished = await start("offer.pdf", "0123456789");
+  finished.emit("done", {}, "completed");
+  const running = await start("handbook.zip", "1234");
+  // Closing the browser window may stop one before, which looks like quitting the app.
+  (await start("notes.zip", "12")).emit("done", {}, "cancelled");
+  const ids = instance.snapshot().map(({ id }) => id);
+  assert.match(await readFile(journal, "utf8"), /handbook\.zip/u);
+  forgetBrowserDownloads();
+  assert.equal(running.cancelled, 1);
+  assert.equal(finished.cancelled, 0);
+  assert.equal(existsSync(finished.savePath), true, "the user's own files stay");
+  assert.equal(existsSync(journal), false, "no name, address or folder of a download is left");
+  assert.deepEqual(instance.snapshot(), []);
+  assert.deepEqual(ids.map((id) => instance.savedPath(id)), [null, null, null]);
+  await assert.rejects(instance.waitFor("offer", 50, undefined, 0), /超时/u);
+  instance.dispose();
+  assert.deepEqual(open().instance.snapshot(), []);
+});

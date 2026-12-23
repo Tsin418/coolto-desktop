@@ -1,3 +1,4 @@
+import { readDates, unsupportedNumericClaims } from "../resume/evidence-dates.js";
 import { extractEvidenceNumbers } from "../resume/evidence-numbers.js";
 
 const CRITICAL_TERMS = [
@@ -19,7 +20,15 @@ const CRITICAL_TERMS = [
 const CRITICAL_PATTERN = new RegExp(CRITICAL_TERMS.join("|"), "iu");
 const QUANTITATIVE_PATTERN = /(?:(?:约|近|超过|超|逾|至少|最多|累计|同比|环比|top|approximately|about|over|more than|at least|up to|usd|cny|rmb|hk\$|us\$|[$¥￥])\s*)?(?:\d+(?:[.,]\d+)?|[一二三四五六七八九十百千万亿两数]+)(?:\s*[-–—~至到]\s*(?:\d+(?:[.,]\d+)?|[一二三四五六七八九十百千万亿两数]+))?\s*(?:%|％|个|家|人|次|页|年|月|天|小时|分钟|秒|元|美元|港元|万元|亿元|万|亿|千|百|k|m|b|条|份|项|组|种|轮|名|倍|百分点|people|users?|clients?|companies|markets?|pages?|years?|months?|days?|hours?|minutes?|seconds?|rmb|cny|usd|dollars?|million|billion|thousand|points?|items?|times?|x)/giu;
 
+/** A date is one entry, so that the same date in another spelling covers it. */
 export function materialNumbers(text: string): string[] {
+  const { mentions, rest } = readDates(text);
+  return mentions.length
+    ? [...new Set([...mentions.map(({ raw }) => raw), ...numberPhrases(rest)])]
+    : numberPhrases(text);
+}
+
+function numberPhrases(text: string): string[] {
   const phrases = [...text.matchAll(QUANTITATIVE_PATTERN)]
     .map((match) => match[0].trim())
     .filter(Boolean);
@@ -46,12 +55,18 @@ export function minimumDetailChars(sourceLength: number): number {
 export function missingNumbers(source: string[], detailedText: string): string[] {
   const normalizedDetail = quantitativeKey(detailedText);
   const recordedCanonical = new Set(extractEvidenceNumbers(detailedText));
-  return source.filter((value) => {
+  const recordedDates = new Set(readDates(detailedText).mentions.flatMap(({ dates }) => dates));
+  const missing = (value: string): boolean => {
     if (includesNumberPhrase(normalizedDetail, quantitativeKey(value))) return false;
     const canonical = extractEvidenceNumbers(value);
     return canonical.length === 1 && !/[\p{L}%％]/u.test(value)
       ? !recordedCanonical.has(canonical[0]!)
       : true;
+  };
+  return source.filter((value) => {
+    const dates = readDates(value).mentions.flatMap((mention) => mention.dates);
+    if (!dates.length) return missing(value);
+    return !dates.every((date) => recordedDates.has(date)) && numberPhrases(value).some(missing);
   });
 }
 
@@ -64,12 +79,10 @@ const DOTTED_MONTH = /(?<![\d.])((?:19|20)\d{2})\.(0?[1-9]|1[0-2])(?!\d|\s*[%％
  * numbering and "2024.03" written as "2024年3月" are layout, not new numbers.
  */
 export function unsupportedNumbers(detailedText: string, sourceText: string): string[] {
-  const supported = new Set([
-    ...extractEvidenceNumbers(sourceText),
-    ...extractEvidenceNumbers(sourceText.replace(DOTTED_MONTH, "$1-$2")),
-  ]);
-  const claims = detailedText.replace(LIST_MARKER, "$1").replace(DOTTED_MONTH, "$1-$2");
-  return [...new Set(extractEvidenceNumbers(claims))].filter((value) => !supported.has(value));
+  return unsupportedNumericClaims(
+    detailedText.replace(LIST_MARKER, "$1").replace(DOTTED_MONTH, "$1-$2"),
+    `${sourceText}\n${sourceText.replace(DOTTED_MONTH, "$1-$2")}`,
+  );
 }
 
 function quantitativeKey(value: string): string {

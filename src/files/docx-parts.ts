@@ -28,12 +28,23 @@ export function* docxParts(content: Buffer): Generator<DocxPart> {
 export function docxTextPart(content: Buffer, kind: "header" | "footer"): string[] {
   const parts = [...docxParts(content)].filter(({ name }) => new RegExp(`^word/${kind}\\d*\\.xml$`, "u").test(name));
   return parts.flatMap(({ packed, deflated }) => {
-    const xml = (deflated ? inflateRawSync(packed) : packed).toString("utf8")
-      // The same text box again, for older versions of Word.
-      .replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/gu, "");
-    return xml.split(/<\/w:p>/u).map((paragraph) => [...paragraph.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)(?:\s[^>]*)?\/>/gu)]
+    const xml = withoutFallback((deflated ? inflateRawSync(packed) : packed).toString("utf8"));
+    return xml.split(/<\/w:p>/u).map((paragraph) => [...paragraph.matchAll(/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)(?:\s[^<>]*)?\/>/gu)]
       .map(([, text, mark]) => mark ? (mark === "tab" ? "\t" : " ") : entities(text ?? "")).join("").trim());
   }).filter(Boolean);
+}
+
+/** Drops the same text box again, meant for older versions of Word. */
+function withoutFallback(xml: string): string {
+  const [open, close] = ["<mc:Fallback>", "</mc:Fallback>"];
+  let kept = "";
+  for (let at = 0; ;) {
+    const start = xml.indexOf(open, at);
+    const end = start < 0 ? -1 : xml.indexOf(close, start);
+    if (end < 0) return kept + xml.slice(at);
+    kept += xml.slice(at, start);
+    at = end + close.length;
+  }
 }
 
 function entities(text: string): string {

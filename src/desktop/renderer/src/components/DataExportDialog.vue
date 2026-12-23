@@ -4,6 +4,7 @@ import { nextTick, onMounted, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { isImeComposing } from "../lib/ime-keyboard";
 import { submitPrivacyExport } from "../privacy/privacy-export-form";
 const props = defineProps<{ api: DesktopApi }>();
 const emit = defineEmits<{ close: [] }>();
@@ -62,6 +63,7 @@ function clearPassphrases(): void {
 }
 
 function keydown(event: KeyboardEvent): void {
+  if (isImeComposing(event)) return;
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();

@@ -12,7 +12,7 @@ import {
  * Percentages keep their numeric value ("80%" -> "80").
  */
 export function extractEvidenceNumbers(value: string): string[] {
-  const text = normalizeNumberText(value);
+  const { scaled, text } = takeScaledEnglishNumbers(normalizeNumberText(value));
   // Compound English numbers ("twenty-one") are matched first and blanked
   // out so the single-word pass cannot double-extract "twenty" + "one".
   const compoundEnglish = [...text.matchAll(ENGLISH_COMPOUND_REGEX)].map(
@@ -29,7 +29,7 @@ export function extractEvidenceNumbers(value: string): string[] {
       (match) => match[0],
     ),
   ];
-  return tokens
+  return [...scaled, ...tokens
     .map((token) => token.toLowerCase())
     // A standalone 一 is overwhelmingly a character-level morpheme
     // ("一级", "第一", "统一"), not a numeric claim; treating it as a
@@ -47,7 +47,27 @@ export function extractEvidenceNumbers(value: string): string[] {
         (/[零一二两三四五六七八九十]/.test(token) ||
           !/^[百千万亿]+$/u.test(token)),
     )
-    .map(canonicalNumber);
+    .map(canonicalNumber)];
+}
+
+/**
+ * "86 million" is one number, not an 86 and a million: only its value equals "8600 万" in the Chinese
+ * source of an English resume. Takes such numbers out of the text, so neither half counts on its own.
+ */
+function takeScaledEnglishNumbers(source: string): { scaled: string[]; text: string } {
+  const scaled: string[] = [];
+  const text = source.replace(ENGLISH_SCALED_REGEX, (match) => {
+    let value = 1;
+    const base = match.toLowerCase().replace(/[\s-]+(hundred|thousand|million|billion)/gu, (_, scale: string) => {
+      value *= Number(ENGLISH_NUMBER_WORDS[scale]);
+      return "";
+    });
+    value *= Number(canonicalNumber(base));
+    // 12 significant digits remove binary residue such as 4.1 * 1000000.
+    scaled.push(String(Number(value.toPrecision(12))));
+    return " ";
+  });
+  return { scaled, text };
 }
 
 function canonicalNumber(token: string): string {
@@ -133,6 +153,14 @@ const ENGLISH_NUMBER_WORDS: Record<string, string> = {
 
 const ENGLISH_COMPOUND_REGEX =
   /\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(?:one|two|three|four|five|six|seven|eight|nine)\b/gi;
+
+const ENGLISH_SCALED_REGEX = new RegExp(
+  String.raw`(?<![\p{Script=Latin}\d.,-])(?:\p{Sc}\s*)?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?` +
+    String.raw`|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(?:one|two|three|four|five|six|seven|eight|nine))?` +
+    String.raw`|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen)` +
+    String.raw`(?:[\s-]+(?:hundred|thousand|million|billion))+(?![\p{Script=Latin}])`,
+  "giu",
+);
 
 const ENGLISH_WORD_REGEX =
   /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b/gi;

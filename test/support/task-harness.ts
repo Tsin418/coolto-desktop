@@ -15,7 +15,7 @@ const ACTIONS = ["resume.read", "browser.read", "browser.control", "browser.writ
 
 /** One granted task in one conversation, run by the real runner; `during` is what the Agent does. */
 export async function taskHarness(input: {
-  allowedActions?: string[]; allowedDomains?: string[]; loopKind?: string;
+  allowedActions?: string[]; allowedDomains?: string[]; loopKind?: string; unattended?: boolean;
 } = {}) {
   const allowedActions = input.allowedActions ?? ACTIONS;
   const services = new AgentHarnessServices("owner", new AgentHarnessStateRepository(
@@ -28,7 +28,7 @@ export async function taskHarness(input: {
     stagePolicy: createDefaultStagePolicy(allowedActions),
     jobCriteria: input.loopKind ? { loopKind: input.loopKind } : {},
     assetPolicy: {}, answerPolicy: {}, submissionBudget: {},
-    unattended: true, validFrom: new Date(now - 1_000).toISOString(),
+    unattended: input.unattended ?? true, validFrom: new Date(now - 1_000).toISOString(),
     expiresAt: new Date(now + 60 * 60_000).toISOString(), policyVersion: "be7",
     confirmedByUserAt: new Date(now).toISOString(),
   });

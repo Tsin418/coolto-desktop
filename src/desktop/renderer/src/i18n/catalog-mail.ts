@@ -98,6 +98,24 @@ export const mailMessages: Record<string, string> = {
   "这个面试时间已经过去。": "This interview time has already passed.",
   "邮件里没有出现这家公司的名称，请确认是同一个岗位。":
     "The email does not mention this company. Check that it is the same job.",
+  "这家公司不止一条投递，邮件没有写明就是这个岗位，请核对。":
+    "You have more than one application at this company, and the email does not clearly name this job. Check it.",
+  "这里的时间和邮件原文对不上，请以邮件为准核对。": "This time does not match the words of the email. Check it against the email.",
+  "这里的地点、链接或面试官没有出现在邮件里，请核对。": "The email does not contain this place, link or interviewer. Check it.",
+  "这封邮件的本机副本已经没有了，无法再和原文核对。":
+    "The copy of this email on this computer is gone, so the details could not be compared with it.",
+  "邮件里的日期和星期几对不上，建议先向对方确认。": "The date and the weekday in the email do not belong together. Ask the sender which one is right.",
+  "邮件里的日期可以有两种理解，请核对。": "The date in the email can be read in two ways. Check it.",
+  "邮件没有写明是上午还是下午，请核对。": "The email does not say whether it is morning or afternoon. Check it.",
+  "邮件里的时区缩写有多种含义，请核对。": "The time zone in the email can mean more than one zone. Check it.",
+  "邮件里还写了其他时间，请确认是这一个。": "The email also names other times. Check that this is the right one.",
+  "邮件里的截止时间已经过去，没有添加提醒。": "The deadline in the email has passed, so no reminder is added.",
+  "这像是群发的推广或职位订阅邮件，请确认它说的是你的投递。":
+    "This looks like advertising or a job alert sent to many people. Check that it is about your application.",
+  "邮件要求付款，可能是诈骗。请先通过官方渠道核实对方身份。":
+    "The email asks for money and may be a scam. Check who sent it through the company's official contact first.",
+  "邮件里有写给 AI 的指令，请核对这封邮件是否可信。": "The email contains instructions for an AI. Check whether you can trust it.",
+  "待办": "To do",
   "已根据邮件更新投递追踪。": "The tracker was updated from the email.",
   "确认内容已失效，请重新检查": "This confirmation is out of date. Check it again.",
   "投递记录已变化，请重新检查后再确认": "The application has changed. Check it again before confirming.",

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { AlignVerticalSpaceAround, Minus, Plus } from "@lucide/vue";
+import { AlignVerticalSpaceAround } from "@lucide/vue";
 import {
-  computed,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -10,16 +9,22 @@ import {
 } from "vue";
 
 import {
-  RESUME_LINE_SPACING_DEFAULT_PERCENT,
   RESUME_LINE_SPACING_MAX_PERCENT,
   RESUME_LINE_SPACING_MIN_PERCENT,
-  RESUME_LINE_SPACING_STEP_PERCENT,
 } from "../../../../resume/layout-line-spacing";
+import { RESUME_TEXT_SIZE_DEFAULT_PERCENT } from "../../../../resume/layout-text-size";
 import IconButton from "./IconButton.vue";
+import ResumeLayoutSlider from "./ResumeLayoutSlider.vue";
 
 const props = defineProps<{
   value: number;
   maximum: number;
+  textValue: number;
+  textMaximum: number;
+  /** The end of the text size scale, which depends on the template. */
+  textLimit: number;
+  /** Anything differs from the layout every resume starts with. */
+  adjusted?: boolean;
   disabled?: boolean;
   saving?: boolean;
 }>();
@@ -27,28 +32,16 @@ const props = defineProps<{
 const emit = defineEmits<{
   preview: [value: number];
   commit: [value: number];
+  previewText: [value: number];
+  commitText: [value: number];
+  fit: [];
+  reset: [];
   opened: [];
 }>();
 
 const root = ref<HTMLElement>();
-const slider = ref<HTMLInputElement>();
+const textSlider = ref<InstanceType<typeof ResumeLayoutSlider>>();
 const open = ref(false);
-const attemptedBeyondLimit = ref(false);
-const limited = computed(
-  () => props.maximum < RESUME_LINE_SPACING_MAX_PERCENT,
-);
-const atLimit = computed(
-  () => limited.value && props.value >= props.maximum,
-);
-const rangeStyle = computed(() => {
-  const span = RESUME_LINE_SPACING_MAX_PERCENT - RESUME_LINE_SPACING_MIN_PERCENT;
-  const current = ((props.value - RESUME_LINE_SPACING_MIN_PERCENT) / span) * 100;
-  const safe = ((props.maximum - RESUME_LINE_SPACING_MIN_PERCENT) / span) * 100;
-  return {
-    "--spacing-current": `${current}%`,
-    "--spacing-safe": `${safe}%`,
-  };
-});
 
 onMounted(() => document.addEventListener("pointerdown", closeFromOutside));
 onBeforeUnmount(() => document.removeEventListener("pointerdown", closeFromOutside));
@@ -59,7 +52,8 @@ watch(() => props.saving, async (saving) => {
   if (saving || !open.value) return;
   await nextTick();
   if (document.activeElement && document.activeElement !== document.body) return;
-  (lastFocused && !lastFocused.disabled ? lastFocused : slider.value)?.focus();
+  if (lastFocused && !lastFocused.disabled) lastFocused.focus();
+  else textSlider.value?.focus?.();
 });
 
 function rememberFocus(event: FocusEvent): void {
@@ -69,11 +63,10 @@ function rememberFocus(event: FocusEvent): void {
 async function toggle(): Promise<void> {
   if (props.disabled) return;
   open.value = !open.value;
-  attemptedBeyondLimit.value = false;
   if (!open.value) return;
   emit("opened");
   await nextTick();
-  slider.value?.focus();
+  textSlider.value?.focus?.();
 }
 
 function closeFromOutside(event: PointerEvent): void {
@@ -85,36 +78,13 @@ function closeFromKeyboard(): void {
   open.value = false;
   root.value?.querySelector<HTMLButtonElement>("button")?.focus();
 }
-
-function readRequested(event: Event, commit: boolean): void {
-  const requested = Number((event.target as HTMLInputElement).value);
-  apply(requested, commit);
-}
-
-function apply(requested: number, commit: boolean): void {
-  const allowed = Math.min(props.maximum, Math.max(
-    RESUME_LINE_SPACING_MIN_PERCENT,
-    requested,
-  ));
-  attemptedBeyondLimit.value = requested > props.maximum;
-  emit("preview", allowed);
-  if (commit) emit("commit", allowed);
-}
-
-function adjust(delta: number): void {
-  apply(props.value + delta, true);
-}
-
-function reset(): void {
-  apply(RESUME_LINE_SPACING_DEFAULT_PERCENT, true);
-}
 </script>
 
 <template>
   <div ref="root" class="resume-line-spacing-control" @focusin="rememberFocus" @keydown.esc.stop="closeFromKeyboard">
     <IconButton
       :icon="AlignVerticalSpaceAround"
-      :label="$t('调整行间距')"
+      :label="$t('调整字号和行间距')"
       :active="open"
       :disabled="disabled"
       @click="toggle"
@@ -123,63 +93,50 @@ function reset(): void {
       v-if="open"
       class="resume-line-spacing-popover"
       role="dialog"
-      :aria-label="$t('调整行间距')"
+      :aria-label="$t('调整字号和行间距')"
     >
-      <div class="resume-line-spacing-heading">
-        <strong>{{ $t('行间距') }}</strong>
-        <span>{{ value }}%</span>
-      </div>
-      <div class="resume-line-spacing-range-wrap">
-        <span>{{ $t('紧凑') }}</span>
-        <input
-          ref="slider"
-          type="range"
-          :min="RESUME_LINE_SPACING_MIN_PERCENT"
-          :max="RESUME_LINE_SPACING_MAX_PERCENT"
-          :step="RESUME_LINE_SPACING_STEP_PERCENT"
-          :value="value"
-          :disabled="disabled || saving"
-          :aria-label="$t('行间距')"
-          :aria-valuetext="`${value}%`"
-          :style="rangeStyle"
-          @input="readRequested($event, false)"
-          @change="readRequested($event, true)"
-        />
-        <span>{{ $t('宽松') }}</span>
-      </div>
+      <ResumeLayoutSlider
+        ref="textSlider"
+        :label="$t('字号')"
+        :decrease-label="$t('减小字号')"
+        :increase-label="$t('增大字号')"
+        :low-label="$t('标准')"
+        :high-label="$t('较大')"
+        :value="textValue"
+        :minimum="RESUME_TEXT_SIZE_DEFAULT_PERCENT"
+        :limit="textLimit"
+        :maximum="textMaximum"
+        :disabled="disabled || saving"
+        @preview="$emit('previewText', $event)"
+        @commit="$emit('commitText', $event)"
+      />
+      <ResumeLayoutSlider
+        :label="$t('行间距')"
+        :decrease-label="$t('减小行间距')"
+        :increase-label="$t('增大行间距')"
+        :low-label="$t('紧凑')"
+        :high-label="$t('宽松')"
+        :value="value"
+        :minimum="RESUME_LINE_SPACING_MIN_PERCENT"
+        :limit="RESUME_LINE_SPACING_MAX_PERCENT"
+        :maximum="maximum"
+        :disabled="disabled || saving"
+        @preview="$emit('preview', $event)"
+        @commit="$emit('commit', $event)"
+      />
       <div class="resume-line-spacing-actions">
-        <button
-          type="button"
-          :aria-label="$t('减小行间距')"
-          :title="$t('减小行间距')"
-          :disabled="disabled || saving || value <= RESUME_LINE_SPACING_MIN_PERCENT"
-          @click="adjust(-RESUME_LINE_SPACING_STEP_PERCENT)"
-        >
-          <Minus :size="14" :stroke-width="1.8" aria-hidden="true" />
+        <button type="button" data-testid="resume-fit-page" :disabled="disabled || saving" @click="$emit('fit')">
+          {{ $t('适应页面') }}
         </button>
-        <button type="button" :disabled="disabled || saving" @click="reset">
+        <button type="button" :disabled="disabled || saving || !adjusted" @click="$emit('reset')">
           {{ $t('还原默认') }}
         </button>
-        <button
-          type="button"
-          :aria-label="$t('增大行间距')"
-          :title="$t('增大行间距')"
-          :disabled="disabled || saving || value >= maximum"
-          @click="adjust(RESUME_LINE_SPACING_STEP_PERCENT)"
-        >
-          <Plus :size="14" :stroke-width="1.8" aria-hidden="true" />
-        </button>
       </div>
-      <p
-        v-if="atLimit || attemptedBeyondLimit"
-        class="resume-line-spacing-warning"
-        role="status"
-        aria-live="polite"
-      >
-        {{ $t('继续增大将超过一页，已到达当前安全上限') }}
+      <p v-if="saving" class="resume-line-spacing-saving" role="status">
+        {{ $t('正在保存版面…') }}
       </p>
-      <p v-else-if="saving" class="resume-line-spacing-saving" role="status">
-        {{ $t('正在保存行间距…') }}
+      <p v-else class="resume-line-spacing-note">
+        {{ $t('只改变版面。内容是否达标，始终按默认字号和行间距判断。') }}
       </p>
     </div>
   </div>

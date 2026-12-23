@@ -39,6 +39,21 @@ test("only a change that never ended is reported at the next start, until the us
   assert.equal(await nextStart().read(), null, "an unknown note is ignored");
 });
 
+// The second click was refused, and took the note of the restore that was still writing.
+test("a second attempt that is refused does not take the note of the first", async (t) => {
+  const { root, nextStart } = await folder(t);
+  const change = nextStart();
+  let end = (): void => undefined;
+  const running = change.during("restore", () => new Promise<void>((resolve) => { end = resolve; }));
+  while (!(await readdir(root)).length) await new Promise((resolve) => setTimeout(resolve, 5));
+  await assert.rejects(change.during("restore", async () => { throw new Error("busy"); }), /busy/u);
+  await change.dismiss();
+  assert.equal(await nextStart().read(), "restore");
+  end();
+  await running;
+  assert.deepEqual(await readdir(root), []);
+});
+
 test("clearing local data keeps the note until the last step", async (t) => {
   const { root, nextStart } = await folder(t);
   const seen: unknown[] = [];

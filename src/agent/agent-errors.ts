@@ -12,6 +12,9 @@ export const TURN_GOVERNOR_ERROR =
 export const MODEL_TRANSIENT_ERROR =
   "模型连接暂时中断，自动重试后仍未恢复。请检查网络，并在「设置 → AI 接口」核对接口地址，然后重试。";
 
+/** The service reported an error in the middle of its answer; its own words may follow on a second line. */
+export const MODEL_BROKE_OFF_ERROR = "模型服务在回答途中出错，这次没有写完。请稍后再试。";
+
 const TURN_LIMIT_ERROR = "自动处理已达到轮次上限；本次任务未完成。";
 const GOVERNOR_ERRORS: Record<TurnGovernorStopReason, string> = {
   same_tool_outcome: "连续操作返回了相同结果，自动处理已停止；本次任务未完成。",
@@ -29,19 +32,24 @@ export function turnGovernorError(reason: TurnGovernorStopReason): string {
 
 const INTERRUPTED_RUN_ERRORS = new Set([
   OUTPUT_REPETITION_ERROR, OUTPUT_REPEATED_CYCLE_ERROR, OUTPUT_NARRATIVE_LIMIT_ERROR,
-  TURN_GOVERNOR_ERROR, MODEL_TRANSIENT_ERROR, ...Object.values(GOVERNOR_ERRORS),
+  TURN_GOVERNOR_ERROR, MODEL_TRANSIENT_ERROR, MODEL_BROKE_OFF_ERROR, ...Object.values(GOVERNOR_ERRORS),
 ]);
 
 /** A run that was cut off midway, so work it had already saved is worth mentioning. */
 export function isInterruptedRunError(message: string): boolean {
-  return INTERRUPTED_RUN_ERRORS.has(message);
+  return INTERRUPTED_RUN_ERRORS.has(message.split("\n")[0]!);
 }
 
 export function isTransientModelError(message: string | undefined): boolean {
   return Boolean(
     message &&
-    /terminated|connection (?:lost|error)|socket hang up|timed? out|timeout/iu.test(message),
+    /terminated|connection (?:lost|error)|socket hang up|timed? out|timeout|ended without finish_reason/iu.test(message),
   );
+}
+
+/** What the user reads when a model call failed: never the network layer's own "terminated". */
+export function modelCallError(message: string | undefined): string {
+  return isTransientModelError(message) ? MODEL_TRANSIENT_ERROR : message ?? "模型调用失败";
 }
 
 export function outputRepetitionError(

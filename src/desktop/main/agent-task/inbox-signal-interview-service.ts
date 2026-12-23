@@ -2,6 +2,8 @@ import type { AgentHarnessServices } from "../../../agent-task/agent-harness-ser
 import { uuidV7 } from "../../../agent-task/uuid-v7.js";
 import type { InboxInterviewProposalView } from "../../../inbox-signals/inbox-action-types.js";
 import { assertNewInterview } from "../../../inbox-signals/mail-tracker-rules.js";
+import { matchNotes, suspicionNotes } from "../../../inbox-signals/mail-update-notes.js";
+import { signalInterviewNotes, signalMailText } from "../../../inbox-signals/signal-interview-check.js";
 import type { InterviewInput, InterviewRound } from "../../../tracker/child-types.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import type { InterviewProposalService } from "../tracker/interview-proposal-service.js";
@@ -16,6 +18,7 @@ interface StoredProposal {
 
 export class InboxSignalInterviewService {
   readonly #proposals = new Map<string, StoredProposal>();
+  readonly #disputed = new Set<string>();
   public constructor(
     private readonly conversationId: string,
     private readonly harness: AgentHarnessServices,
@@ -55,6 +58,11 @@ export class InboxSignalInterviewService {
     if (input.mutation === "create") {
       assertNewInterview(await this.interviews.list(application.id), next);
     }
+    const mail = await signalMailText(this.harness, signal);
+    const notes = mail === null ? ["not_compared" as const] : [...new Set([
+      ...matchNotes([mail], application, (await this.applications.listApplications({ limit: 200 })).items),
+      ...signalInterviewNotes({ mail, current, next, disputed: this.#disputed }), ...suspicionNotes([mail]),
+    ])];
     const view: InboxInterviewProposalView = {
       id: uuidV7(), taskId: task.id, signalId: signal.id,
       signalContentHash: signal.contentHash, applicationId: application.id,
@@ -62,7 +70,7 @@ export class InboxSignalInterviewService {
       subject: signal.subject, sender: signal.sender,
       confidence: signal.confidence, evidenceQuotes: signal.evidenceQuotes,
       mutation: input.mutation, interviewId: current?.id ?? null,
-      current, next: structuredClone(next), preparedAt: new Date().toISOString(),
+      current, next: structuredClone(next), notes, preparedAt: new Date().toISOString(),
     };
     this.#proposals.set(view.id, { view: structuredClone(view), result: null });
     await this.harness.signals.markStatus(task.id, signal.id, signal.contentHash, "proposed");

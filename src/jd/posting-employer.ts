@@ -13,6 +13,10 @@ const NOBODY = /^(?:.*(?:某|知名|头部|朋友|我们?|公司|客户|团队|�
 const RANK = /^(?:专员|经理|主管|总监|顾问|助理|负责人|专家|实习生|组长|会)$/u;
 const NAME = "\\p{Lu}[\\p{L}\\p{N}&.'’-]*(?: (?:\\p{Lu}[\\p{L}\\p{N}&.'’-]*|&|of|and)){0,3}";
 const DEPARTMENT = /^(?:sales|marketing|engineering|design|product|operations|finance|people|legal|support|data|research|it|hr|customer success|human resources|研发|技术|产品|运营|市场|销售|财务|人事|行政|设计|职能)(?:部|中心)?$/iu;
+/** A copied page speaks of its own site as well ("Join LinkedIn", "BOSS直聘是…"). As employers these need a label. */
+const JOB_SITE = /^(?:linkedin|领英|indeed|glassdoor|ziprecruiter|monster|wellfound|greenhouse|lever|workday|jobsdb|boss ?直聘|猎聘网?|拉勾(?:招聘|网)?|智联(?:招聘)?|前程无忧|51job|脉脉|牛客网?|实习僧|看准网?|58同城|赶集(?:直招|网)?|应届生(?:求职网)?|国聘)$/iu;
+/** A page with more names than this lists employers; it is not the posting of one. */
+const MAX_NAMES = 40;
 const NOT_A_NAME = /^(?:we|this|that|the|our|it|you|your|there|what|who|if|as|in|at|my|all|both|here|how|a|an)\b|\b(?:team|role|job|position|department|group|company|you|us|work|home|night|scale)$/iu;
 
 /** "山岚文化招新媒体编辑", "Northwind hiring Data Engineer in Singapore", "Engineer at Larkfield". */
@@ -50,7 +54,7 @@ export function employerNamedTwice(lines: readonly string[], title: string | und
   const placed = new Map<string, number>();
   const add = (value: string | undefined, line: number) => {
     const name = value?.trim() ?? "";
-    if (name.length >= 2 && !NOT_A_NAME.test(name) && !DEPARTMENT.test(name) && !NOBODY.test(name) && !isRoleName(name)
+    if (name.length >= 2 && !NOT_A_NAME.test(name) && !JOB_SITE.test(name) && !DEPARTMENT.test(name) && !NOBODY.test(name) && !isRoleName(name)
       && !headingKind(name) && !isPageButton(name) && ZH_PLACES.exec(name)?.[0] !== name) placed.set(name, line);
   };
   const at = title ? lines.findIndex((line) => line.includes(title)) : -1;
@@ -61,6 +65,7 @@ export function employerNamedTwice(lines: readonly string[], title: string | und
     add(new RegExp(`(?:^|[.!?] )(${NAME}) is an equal opportunity`, "u").exec(line)?.[1], index);
     if (at >= 0 && Math.abs(index - at) <= 4 && line.length <= 60 && index !== at) add(line.split(/[·•|｜]/u)[0], index);
   }
+  if (placed.size > MAX_NAMES) return undefined;
   const sure = [...placed].filter(([name, own]) => lines.some((line, index) => index !== own && speaksOf(line, name)));
   return sure.length === 1 ? sure[0]![0] : undefined;
 }

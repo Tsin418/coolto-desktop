@@ -1,5 +1,6 @@
 import type { AgentEvent } from "@earendil-works/pi-agent-core";
 import type { ApprovalEvent } from "../approvals/types.js";
+import { modelCallError } from "./agent-errors.js";
 import { projectToolProgress, type ResumeToolProgress } from "./tool-progress.js";
 import type { TurnGovernorStopReason } from "./turn-governor.js";
 
@@ -74,7 +75,7 @@ export function mapPiEvent(event: AgentEvent): CooltoAgentEvent | undefined {
       ) {
         return {
           type: "run.failed",
-          message: event.message.errorMessage ?? "模型调用失败",
+          message: modelCallError(event.message.errorMessage),
         };
       }
       return event.message.role === "assistant"

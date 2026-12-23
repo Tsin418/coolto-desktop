@@ -56,12 +56,12 @@ test("a page whose content is an image or outlined text still needs OCR", async 
     const parsed = await parseSelectedMaterialDocument(pdf([text(TEXT), page]), { allowOcr: true });
     assert.equal(parsed.requiresOcr, true);
     assert.deepEqual(parsed.ocrPages, [2]);
-    await assert.rejects(parseSelectedMaterialDocument(pdf([text(TEXT), page])), /不支持 OCR/u);
+    await assert.rejects(parseSelectedMaterialDocument(pdf([text(TEXT), page])), /没有可读取的文字，可能是照片或扫描件/u);
   }
 });
 
 test("a PDF without text on any page is still treated as a scan", async () => {
   const parsed = await parseSelectedMaterialDocument(pdf(["", SCAN]), { allowOcr: true });
   assert.deepEqual(parsed.ocrPages, [1, 2]);
-  await assert.rejects(parseSelectedMaterialDocument(pdf(["", ""])), /不支持 OCR/u);
+  await assert.rejects(parseSelectedMaterialDocument(pdf(["", ""])), /没有可读取的文字，可能是照片或扫描件/u);
 });

@@ -77,7 +77,8 @@ const actionLabels = computed(() =>
 
     <nav class="section-tabs" :aria-label="$t('任务详情分区')">
       <button v-for="item in sections" :key="item.id"
-        type="button" :class="{ active: section === item.id }" @click="section = item.id">
+        type="button" :class="{ active: section === item.id }"
+        :aria-current="section === item.id ? 'true' : undefined" @click="section = item.id">
         {{ $t(item.label) }}
       </button>
     </nav>

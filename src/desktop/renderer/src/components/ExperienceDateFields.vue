@@ -51,6 +51,8 @@ function setEndMode(value: string): void {
           :options="startModeOptions"
           :disabled="disabled"
           :aria-label="$t('开始时间精度')"
+          :invalid="Boolean(errors.startDate)"
+          :described-by="errors.startDate && 'experience-error-startDate'"
           @update:model-value="setStartMode"
         />
         <input
@@ -59,6 +61,8 @@ function setEndMode(value: string): void {
           :value="draft.startValue"
           :disabled="disabled"
           :aria-label="$t('开始月份')"
+          :aria-invalid="Boolean(errors.startDate)"
+          :aria-describedby="errors.startDate && 'experience-error-startDate'"
           @input="$emit('update', { startValue: ($event.target as HTMLInputElement).value })"
         />
         <input
@@ -67,10 +71,12 @@ function setEndMode(value: string): void {
           :value="draft.startValue"
           :disabled="disabled"
           :aria-label="$t('开始日期')"
+          :aria-invalid="Boolean(errors.startDate)"
+          :aria-describedby="errors.startDate && 'experience-error-startDate'"
           @input="$emit('update', { startValue: ($event.target as HTMLInputElement).value })"
         />
       </div>
-      <small v-if="errors.startDate" class="experience-field-error">
+      <small v-if="errors.startDate" id="experience-error-startDate" class="experience-field-error" aria-hidden="true">
         {{ $t(errors.startDate) }}
       </small>
     </label>
@@ -84,6 +90,8 @@ function setEndMode(value: string): void {
           :options="endModeOptions"
           :disabled="disabled"
           :aria-label="$t('结束时间类型')"
+          :invalid="Boolean(errors.endDate)"
+          :described-by="errors.endDate && 'experience-error-endDate'"
           @update:model-value="setEndMode"
         />
         <input
@@ -92,6 +100,8 @@ function setEndMode(value: string): void {
           :value="draft.endValue"
           :disabled="disabled"
           :aria-label="$t('结束月份')"
+          :aria-invalid="Boolean(errors.endDate)"
+          :aria-describedby="errors.endDate && 'experience-error-endDate'"
           @input="$emit('update', { endValue: ($event.target as HTMLInputElement).value })"
         />
         <input
@@ -100,10 +110,12 @@ function setEndMode(value: string): void {
           :value="draft.endValue"
           :disabled="disabled"
           :aria-label="$t('结束日期')"
+          :aria-invalid="Boolean(errors.endDate)"
+          :aria-describedby="errors.endDate && 'experience-error-endDate'"
           @input="$emit('update', { endValue: ($event.target as HTMLInputElement).value })"
         />
       </div>
-      <small v-if="errors.endDate" class="experience-field-error">
+      <small v-if="errors.endDate" id="experience-error-endDate" class="experience-field-error" aria-hidden="true">
         {{ $t(errors.endDate) }}
       </small>
     </label>

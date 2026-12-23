@@ -69,7 +69,7 @@ test("the form says what an API key is and opens the provider's page for it", as
 
 // "Other" was greyed out, as if an address of one's own were not possible.
 test("another service can be chosen from the list and leaves the address to the user", async () => {
-  const { sent, choose, type, press } = await form();
+  const { root, sent, choose, type, press } = await form();
   await choose("custom");
   assert.equal(stub("DialogSelect").modelValue, "custom");
   await type("llm-base-url", "https://relay.example/v1");
@@ -79,7 +79,8 @@ test("another service can be chosen from the list and leaves the address to the 
   await choose("deepseek");
   await choose("custom");
   await press("测试连接");
-  assert.equal(sent[1]![1].baseUrl, "", "the address of the previous service does not stay");
+  assert.match(root.text, /请填写接口地址/u, "the address of the previous service does not stay");
+  assert.equal(sent.length, 1);
 });
 
 test("a test result disappears as soon as the form changes", async () => {
@@ -135,4 +136,22 @@ test("every ready choice is recognised again, over https or on this computer", (
     assert.match(baseUrl, /^https:\/\/|^http:\/\/localhost:/u);
   }
   assert.equal(presetFor("https://relay.example/v1"), "custom");
+});
+
+// An empty address meant DeepSeek: the key of another service was tested against, and saved for, DeepSeek.
+test("a key is never sent or saved without an address", async () => {
+  const unreadable = async () => { throw new Error("Error invoking remote method 'ai-provider:get': Error: unreadable"); };
+  for (const get of [async () => DEEPSEEK, unreadable]) {
+    const { root, sent, choose, type, press } = await form({ get });
+    await choose("custom");
+    await type("llm-api-key", "sk-of-another-service");
+    for (const action of ["测试连接", "保存 AI 接口"]) {
+      if (action === "测试连接") await press(action);
+      else { root.byTag("form")[0]!.props.onSubmit({ preventDefault() {} }); await settle(); }
+      assert.match(root.text, /请填写接口地址/u, action);
+    }
+    assert.deepEqual(sent, []);
+    await type("llm-base-url", "https://relay.example/v1");
+    assert.doesNotMatch(root.text, /请填写接口地址/u);
+  }
 });

@@ -20,6 +20,7 @@ import { packagedPaths, startPackagedApp } from "./support/packaged-app.mjs";
 import { EDUCATION_LINE, PROJECT_LINES, startFormSite, WORK_LINES, writeFixtures } from "./support/packaged-fixtures.mjs";
 import { ASK, REPLY } from "./support/packaged-mock-answers.mjs";
 import { MOCK_KEY, startMockModel } from "./support/packaged-mock-model.mjs";
+import { keepStartMenuShortcut } from "./support/start-menu-shortcut.mjs";
 import { mainPages } from "./support/packaged-checks/appearance.mjs";
 import { calendarFile, interviewFromMail, recordApplication, reminderDue, setReminder } from "./support/packaged-checks/applications.mjs";
 import { cardAfterReload, cardAfterRestart } from "./support/packaged-checks/approvals.mjs";
@@ -58,6 +59,7 @@ const run = {
   shotPath: (name) => join(shots, `${name}.png`),
   shot: (name) => run.app.shot(run.shotPath(name)),
 };
+const restoreShortcut = await keepStartMenuShortcut();
 const passed = [];
 let current = "start";
 
@@ -119,6 +121,7 @@ try {
   console.error(`\n--- output of the app ---\n${app?.output().slice(-6000) ?? "(not started)"}`);
 } finally {
   run.app?.kill();
+  await restoreShortcut();
   await run.model.close();
   await run.site.close();
   await writeFile(join(shots, "app-output.txt"), run.app?.output() ?? "");

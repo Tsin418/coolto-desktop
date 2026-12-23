@@ -14,6 +14,7 @@ type Listener = (event: { sender: unknown }, response: unknown) => void;
 
 test("a resume is compiled at one fixed scale, whatever the monitor uses", async (t) => {
   const created: WindowOptions[] = [];
+  const printed: Array<Record<string, unknown>> = [];
   let respond: Listener | undefined;
   const ipcMain = {
     on: (_channel: string, listener: Listener) => { respond = listener; },
@@ -22,6 +23,7 @@ test("a resume is compiled at one fixed scale, whatever the monitor uses", async
   browserElectronStub().BrowserWindow = class {
     readonly webContents = {
       setWindowOpenHandler() {}, on() {}, getURL: () => "",
+      printToPDF: async (options: Record<string, unknown>) => { printed.push(options); return new Uint8Array(); },
       session: { webRequest: { onBeforeRequest() {} } },
       send: (_channel: string, request: { requestId: string }) => {
         respond?.({ sender: this.webContents }, { requestId: request.requestId, result: { qualified: true } });
@@ -42,6 +44,9 @@ test("a resume is compiled at one fixed scale, whatever the monitor uses", async
   const { ElectronResumeCompilerService } = await import("../src/desktop/main/resume-compiler-service.js");
   const service = new ElectronResumeCompilerService(ipcMain as never);
   assert.deepEqual(await service.compile({} as never), { qualified: true });
+  // Without tags a PDF has neither a language nor a reading order.
+  await service.compileForPdf({} as never);
+  assert.equal(printed[0]!.generateTaggedPDF, true);
   service.dispose();
 
   assert.equal(created.length, 1);

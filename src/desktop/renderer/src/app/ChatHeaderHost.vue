@@ -5,6 +5,7 @@ import ResumeContextResetDialog from
 import ResumeBelowStandardDialog from
   "../components/ResumeBelowStandardDialog.vue";
 import { conversationTitle } from "../chat/conversation-list";
+import { useChatAnnouncements } from "../chat/use-chat-announcements";
 import type { AppShell } from "./use-app-shell";
 
 const props = defineProps<{ shell: AppShell }>();
@@ -14,6 +15,7 @@ const {
   resumeOperationContext, resumeWorkspace, running, saveResumeToCloud,
   sidebarOpen, toggleArtifact, toggleBrowser,
 } = props.shell;
+useChatAnnouncements(props.shell);
 const { deliveryConfirmation } = props.shell.resumeWorkspace;
 
 function rename(): void {
@@ -47,6 +49,10 @@ function rename(): void {
     :line-spacing-percent="resumeWorkspace.lineSpacing.percent.value"
     :line-spacing-maximum="resumeWorkspace.lineSpacing.maximumPercent.value"
     :line-spacing-saving="resumeWorkspace.lineSpacing.saving.value"
+    :text-size-percent="resumeWorkspace.lineSpacing.textPercent.value"
+    :text-size-maximum="resumeWorkspace.lineSpacing.textMaximumPercent.value"
+    :text-size-limit="resumeWorkspace.lineSpacing.textLimitPercent.value"
+    :layout-adjusted="resumeWorkspace.lineSpacing.adjusted.value"
     @toggle-sidebar="sidebarOpen = !sidebarOpen"
     @toggle-artifact="toggleArtifact"
     @toggle-browser="toggleBrowser"
@@ -55,6 +61,10 @@ function rename(): void {
     @export-resume="exportResume"
     @preview-line-spacing="resumeWorkspace.lineSpacing.preview"
     @commit-line-spacing="resumeWorkspace.lineSpacing.commit"
+    @preview-text-size="resumeWorkspace.lineSpacing.previewText"
+    @commit-text-size="resumeWorkspace.lineSpacing.commitText"
+    @fit-page="resumeWorkspace.lineSpacing.fit"
+    @reset-layout="resumeWorkspace.lineSpacing.reset"
     @rename="rename"
   />
   <ResumeContextResetDialog

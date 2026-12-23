@@ -7,7 +7,7 @@ import {
   type JobSourceResult,
 } from "./job-source-fetch.js";
 
-interface LeverJob {
+export interface LeverJob {
   id?: unknown;
   text?: unknown;
   hostedUrl?: unknown;
@@ -37,11 +37,11 @@ export async function fetchLeverJobs(
   if (!Array.isArray(value)) throw new Error("Lever postings 响应格式无效");
   return {
     company: company.trim() || key,
-    listings: value.map((job) => normalize(job as LeverJob, company || key)),
+    listings: value.map((job) => leverListing(job as LeverJob, company || key)),
   };
 }
 
-function normalize(job: LeverJob, company: string): JobSourceListing {
+export function leverListing(job: LeverJob, company: string): JobSourceListing {
   if (typeof job.id !== "string" || typeof job.text !== "string" ||
       typeof job.hostedUrl !== "string") {
     throw new Error("Lever posting 缺少 id/text/hostedUrl");
@@ -74,9 +74,7 @@ function postingText(job: LeverJob): string {
 
 function listText(value: unknown): string {
   const list = (value ?? {}) as { text?: unknown; content?: unknown };
-  const items = String(list.content ?? "").split(/<\/li>/iu)
-    .map(plainText).filter(Boolean).map((item) => `- ${item}`);
-  return [plainText(list.text), ...items].filter(Boolean).join("\n");
+  return [plainText(list.text), plainText(list.content)].filter(Boolean).join("\n");
 }
 
 function plainOrHtml(plain: unknown, html: unknown): string {

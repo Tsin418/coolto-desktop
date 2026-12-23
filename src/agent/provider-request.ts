@@ -49,9 +49,10 @@ export function observedFetch(
   };
 }
 
-/** The same stream, with the error text of a failed (not stopped) request replaced. */
-export function withReadableErrors(
+/** The same stream, with the finished answer tidied and the error text of a failed (not stopped) request replaced. */
+export function withReadableAnswers(
   source: AssistantMessageEventStream,
+  tidy: (message: AssistantMessage) => AssistantMessage,
   describe: (message: AssistantMessage) => string,
 ): AssistantMessageEventStream {
   const readable = createAssistantMessageEventStream();
@@ -59,7 +60,7 @@ export function withReadableErrors(
     for await (const event of source) {
       readable.push(event.type === "error" && event.reason === "error"
         ? { ...event, error: { ...event.error, errorMessage: describe(event.error) } }
-        : event);
+        : event.type === "done" ? { ...event, message: tidy(event.message) } : event);
     }
     readable.end();
   })();

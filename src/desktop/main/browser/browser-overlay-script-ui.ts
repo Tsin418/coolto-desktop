@@ -13,6 +13,7 @@ export const OVERLAY_UI_RUNTIME_SCRIPT = `
     class: '__coolto-review-progress', 'aria-live': 'polite', 'aria-atomic': 'true',
   });
   copy.append(progress);
+  if (OPEN_TEXT) copy.append(make('span', { class: '__coolto-review-open' }, OPEN_TEXT));
   const acceptAll = make('button', {
     type: 'button', class: 'primary', 'data-action': 'accept-all', 'aria-label': COPY.acceptAll,
   }, COPY.acceptAll);

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { GmailInboxAdapter } from "../src/inbox-signals/gmail-inbox-adapter.js";
 import type { MailConnection } from "../src/inbox-signals/inbox-signal-types.js";
-import { htmlToPlainText } from "../src/inbox-signals/mail-text.js";
+import { htmlToPlainText } from "../src/inbox-signals/mail-html.js";
 
 // HTML-only mail is converted on the Electron main process before the 20,000-character cap.
 const BOUND_MS = 1_000;

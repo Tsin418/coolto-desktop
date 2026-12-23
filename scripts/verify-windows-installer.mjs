@@ -4,6 +4,8 @@ import { access, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
+import { installedProblem, windowsState } from "./support/upgrade/windows-state.mjs";
+
 if (process.platform !== "win32") {
   throw new Error("The Windows installer smoke test requires Windows");
 }
@@ -23,6 +25,8 @@ const bootstrapTimeoutMs = 30_000;
 let application;
 
 await access(installer);
+const installed = installedProblem(windowsState());
+if (installed) throw new Error(`${installed}\nThe installer itself is built: ${installer}`);
 await rm(installDirectory, { recursive: true, force: true });
 try {
   await run(installer, ["/S", `/D=${installDirectory}`]);

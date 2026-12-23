@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { parseSelectedFile } from "../src/files/parse-selected-file.js";
+import { parseSelectedFile, parseSelectedMaterialDocument } from "../src/files/parse-selected-file.js";
 import { SelectedFileRegistry } from "../src/files/selected-file-registry.js";
 import { ConversationSelectedFiles } from "../src/desktop/main/conversation-selected-files.js";
 
@@ -169,7 +169,7 @@ test("PDF parser extracts selectable resume text", async () => {
   assert.match(parsed.text, /Alice Chen resume@example\.test/u);
 });
 
-test("textless PDF reports that OCR is unavailable", async () => {
+test("textless PDF says that it may be a photo or a scan, and where its text can be recognized", async () => {
   const content = createTextlessPdf();
   await assert.rejects(
     parseSelectedFile({
@@ -181,8 +181,20 @@ test("textless PDF reports that OCR is unavailable", async () => {
       },
       content,
     }),
-    /扫描版 PDF 暂不支持 OCR/u,
+    /“scanned-resume\.pdf”里没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字/u,
   );
+});
+
+// It used to be called a "scanned PDF" whatever it was.
+test("a photo or a screenshot is not called a PDF", async () => {
+  const content = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+  for (const [filename, type] of [["screenshot.png", "png"], ["photo.jpg", "jpg"]] as const) {
+    await assert.rejects(
+      parseSelectedMaterialDocument({ metadata: { id: "attachment-1", filename, type, sizeBytes: 4 }, content }),
+      (error: Error) => error.message.startsWith(`“${filename}”里没有可读取的文字，可能是照片或扫描件`) &&
+        !error.message.includes("PDF"),
+    );
+  }
 });
 
 function createTextlessPdf(): Buffer {

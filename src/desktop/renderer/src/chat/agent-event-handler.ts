@@ -119,6 +119,8 @@ function handleCurrentConversationEvent(
       state.toolRuns.value = state.toolRuns.value.filter(({ callId }) => callId !== WAITING_RUN);
       state.running.value = true;
       state.runError.value = undefined;
+      // Also a second try after a dropped connection, which writes the answer from the start.
+      state.streamingText.value = "";
       return;
     case "message.delta":
       state.streamingText.value = appendVisibleAssistantDelta(

@@ -1,3 +1,4 @@
+import { compileWithFittingLayout } from "../../resume/layout-fit.js";
 import { randomUUID } from "node:crypto";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { applyEducationCoursework } from "../../resume/education-coursework-input.js";
@@ -155,7 +156,7 @@ export function createResumeWorkspaceTool(
             augmentedFragments: [],
             awaitingUserConfirmation: null,
           };
-      const compileResult = await compiler.compile(retained.structure);
+      const compileResult = await compileWithFittingLayout(compiler, retained.structure);
       const revision = continuingSameWorkspace ? existing!.revision + 1 : 0;
       const selectedIds = new Set(
         snapshot.experiences.map((experience) => experience.id),

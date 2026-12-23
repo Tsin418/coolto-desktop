@@ -1,7 +1,9 @@
-import { isContextOverflow, type AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 
 import { redactDiagnosticText } from "../diagnostics/sanitize.js";
-import { isTransientModelError } from "./agent-errors.js";
+import { isTransientModelError, MODEL_BROKE_OFF_ERROR } from "./agent-errors.js";
+import type { ProviderRefusal } from "./provider-refusal.js";
+import { refusalReason, type ProviderErrorReason } from "./provider-refusal-reason.js";
 
 /**
  * What the user reads when the model service refuses a request: which setting to fix.
@@ -22,7 +24,10 @@ export const PROVIDER_ERRORS = {
   contextTooLong: "这次对话超过了模型能处理的长度。请新建对话、减少材料，或换用上下文更长的模型；如果服务能处理更长的内容，请在「设置 → AI 接口」填写它的上下文长度。",
   outputLimit: "模型服务不接受当前的回复长度上限。请用环境变量 LLM_MAX_TOKENS 设置一个更小的值，然后重启应用。",
   badRequest: "模型服务不接受这次请求。请在「设置 → AI 接口」核对接口地址和模型名是否匹配。",
+  toolCallAsText: "模型把要执行的操作写成了文字，没有真正执行。可以再试一次；如果一直这样，请在「设置 → AI 接口」换一个支持工具调用的模型，或在本机模型服务里打开工具调用。",
+  contentBlocked: "模型服务的内容审核拦下了这次请求或回答。请换一种说法、去掉可能敏感的内容后再试，或换一个模型。",
   serverError: "模型服务暂时出错，请稍后再试。",
+  interrupted: MODEL_BROKE_OFF_ERROR,
   localUnreachable: "连接不上本机模型服务。请先启动它，并在「设置 → AI 接口」核对接口地址和端口。",
   unreachable: "连接不上模型服务。请在「设置 → AI 接口」核对接口地址，并检查网络或代理。",
   insecure: "无法与模型服务建立安全连接。请核对接口地址开头是 http 还是 https，并检查代理或证书。",
@@ -35,17 +40,16 @@ export interface ProviderRequestOutcome {
   contentType?: string;
   /** Node's error code when no answer arrived, e.g. ECONNREFUSED. */
   failure?: string;
+  /** What the service said, in a refused request or inside an answer that had begun. */
+  refusal?: ProviderRefusal;
+  /** The model wrote a tool call into its text. */
+  wroteCall?: boolean;
 }
 
-const UNSUPPORTED = "not support|unsupported|not enabled";
-const PARAMETER_UNSUPPORTED = new RegExp(UNSUPPORTED, "iu");
-const TOOLS_UNSUPPORTED = new RegExp(
-  `(?:tool|function)[^.]{0,60}(?:${UNSUPPORTED})|(?:${UNSUPPORTED})[^.]{0,60}(?:tool|function)`, "iu");
-const MODEL_MISSING =
-  /model[^.]{0,120}not (?:exist|found|available)|(?:unknown|invalid|no such) model|model_not_found|模型不存在/iu;
-const OUTPUT_LIMIT = /max_(?:completion_|output_|new_)?tokens/iu;
-const QUOTA = /insufficient_quota|insufficient[_ ]?(?:balance|credit|funds)|exceeded your current quota|billing|arrear|欠费|余额/iu;
 const MAX_DETAIL = 300;
+/** Quoting the service adds nothing here, and a rejected key is often quoted back. */
+const SELF_EXPLANATORY = new Set<ProviderErrorReason>(["keyRequired", "keyRejected", "quota", "addressNotFound",
+  "localUnreachable", "unreachable", "insecure", "toolCallAsText"]);
 
 export function providerErrorMessage(
   message: AssistantMessage,
@@ -56,52 +60,26 @@ export function providerErrorMessage(
   if (!outcome.sent) {
     return /invalid url/iu.test(raw) ? PROVIDER_ERRORS.addressInvalid : redact(raw, provider.apiKey);
   }
-  const reason = reasonFor(message, raw, outcome, provider);
+  const reason = refusalReason(message, outcome, provider);
   if (!reason) return redact(raw, provider.apiKey);
-  const detail = SELF_EXPLANATORY.has(reason) ? "" : redact(serviceText(raw), provider.apiKey);
+  const detail = SELF_EXPLANATORY.has(reason) ? "" : redact(detailOf(outcome.refusal?.message ?? ""), provider.apiKey);
   return detail ? `${PROVIDER_ERRORS[reason]}\n${detail}` : PROVIDER_ERRORS[reason];
 }
 
-type Reason = keyof typeof PROVIDER_ERRORS;
-/** Quoting the service adds nothing here, and a rejected key is often quoted back. */
-const SELF_EXPLANATORY = new Set<Reason>(
-  ["keyRequired", "keyRejected", "quota", "addressNotFound", "localUnreachable", "unreachable", "insecure"]);
-
-function reasonFor(
-  message: AssistantMessage,
-  raw: string,
-  { status = 0, contentType, failure }: ProviderRequestOutcome,
-  provider: { apiKey: string; local: boolean },
-): Reason | undefined {
-  if (failure) return unreachableReason(failure, provider.local);
-  if (status === 401) return provider.apiKey ? "keyRejected" : "keyRequired";
-  if (status === 402 || ((status === 429 || status === 403 || status === 400) && QUOTA.test(raw))) return "quota";
-  if (status === 403) return "forbidden";
-  if (status === 429) return "rateLimited";
-  if (status === 404) return MODEL_MISSING.test(raw) ? "modelNotFound" : "addressNotFound";
-  if (status === 405) return "addressNotFound";
-  // A web page instead of a reply: the address is the service's site, not its API.
-  if (status < 400) return contentType?.includes("html") ? "addressNotFound" : undefined;
-  // Leaves gateway timeouts to the agent's own retry, which recognises the original text.
-  if (status >= 500) return isTransientModelError(raw) ? undefined : "serverError";
-  if (serviceText(raw) && isContextOverflow(message)) return "contextTooLong";
-  if (TOOLS_UNSUPPORTED.test(raw)) return "toolsUnsupported";
-  if (MODEL_MISSING.test(raw)) return "modelNotFound";
-  return OUTPUT_LIMIT.test(raw) && !PARAMETER_UNSUPPORTED.test(raw) ? "outputLimit" : "badRequest";
+/** Begins with the sentence of `reason`; what the service said may follow on its own line. */
+export function isProviderError(text: string | undefined, reason: ProviderErrorReason): boolean {
+  return text?.split("\n")[0] === PROVIDER_ERRORS[reason];
 }
 
-/** Failures a retry cannot fix. The rest keep pi-ai's text and the agent retries once. */
-function unreachableReason(failure: string, local: boolean): Reason | undefined {
-  if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_/u.test(failure)) return "insecure";
-  if (!/^(?:ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ENETUNREACH|EADDRNOTAVAIL)$/u.test(failure)) return undefined;
-  return local ? "localUnreachable" : "unreachable";
+/** Another try often ends well: the answer broke off, or the model missed the form of a tool call. */
+export function isWorthAnotherTry(message: string | undefined): boolean {
+  return isTransientModelError(message) || isProviderError(message, "interrupted") ||
+    isProviderError(message, "toolCallAsText");
 }
 
-/** The sentence inside the usual `400: {"message": …}` wrapping, or the text itself. */
-function serviceText(raw: string): string {
-  const quoted = /"message"\s*:\s*("(?:[^"\\]|\\.)*")/u.exec(raw)?.[1];
-  const text = quoted ? JSON.parse(quoted) as string : raw.replace(/^\d{3}:?\s*/u, "");
-  if (/^(?:status code )?\(no body\)$|^\s*</iu.test(text)) return "";
+/** One readable line of what the service said, without a status it repeats in front. */
+function detailOf(said: string): string {
+  const text = said.replace(/^\s*<?\d{3}>?[:\s]\s*/u, "").trim();
   return text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL)}…` : text;
 }
 

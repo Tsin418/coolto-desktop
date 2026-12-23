@@ -13,10 +13,6 @@ import {
   proposeResumeContactImport,
 } from "../src/resume/contracts/profile-import-contract.js";
 import {
-  initialCustomSectionOrder,
-  reorderCustomSections,
-} from "../src/resume/contracts/custom-section-order.js";
-import {
   dedupeResumeSkills,
   normalizeResumeSection,
   RESUME_SECTION_ORDER,
@@ -25,10 +21,6 @@ import {
   ResumeGenerationTraceStore,
   summarizeTrace,
 } from "../src/resume/performance/generation-trace-store.js";
-import {
-  assertTraceExcludesValues,
-  assertTraceIsMetadataOnly,
-} from "../src/resume/performance/telemetry-safety.js";
 import { mapPiEvent } from "../src/agent/events.js";
 import { traceStopReason } from "../src/desktop/main/agent-runtime-trace.js";
 
@@ -85,20 +77,6 @@ test("Section A import proposal preserves existing values until explicitly selec
   assert.throws(() => mergeSelectedResumeContactImport(current, proposal, ["githubUrl"]));
 });
 
-test("Section A keeps imported custom section order until one shared user reorder", () => {
-  const initial = initialCustomSectionOrder([
-    { sectionKey: "certificates", firstSeenOrder: 4 },
-    { sectionKey: "research", firstSeenOrder: 1 },
-    { sectionKey: "certificates", firstSeenOrder: 2 },
-  ]);
-  assert.deepEqual(initial.orderedSectionKeys, ["research", "certificates"]);
-  assert.deepEqual(
-    reorderCustomSections(initial, ["certificates", "research"]).orderedSectionKeys,
-    ["certificates", "research"],
-  );
-  assert.throws(() => reorderCustomSections(initial, ["research"]));
-});
-
 test("trace records only metadata and captures complete generation timing", () => {
   let monotonic = 0;
   const traces = new ResumeGenerationTraceStore({
@@ -139,8 +117,13 @@ test("trace records only metadata and captures complete generation timing", () =
     failed: false,
   });
   assert.ok(trace);
-  assertTraceIsMetadataOnly(trace);
-  assertTraceExcludesValues(trace, ["匿名候选人", "+852 1234 5678", "candidate@example.test", "证据原文"]);
+  const serialized = JSON.stringify(trace);
+  for (const name of ["arguments", "content", "email", "fullName", "message", "phone", "prompt", "sourceQuote", "text"]) {
+    assert.equal(serialized.includes(`"${name}"`), false, `a trace must not contain ${name}`);
+  }
+  for (const value of ["匿名候选人", "+852 1234 5678", "candidate@example.test", "证据原文"]) {
+    assert.equal(serialized.includes(value), false);
+  }
   const summary = summarizeTrace(trace);
   assert.equal(summary.elapsedMs, 40);
   assert.equal(summary.modelCallCount, 1);

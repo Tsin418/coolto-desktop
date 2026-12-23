@@ -46,7 +46,7 @@ export const createWorkspaceParameters = Type.Object({
     localizedPosition: Type.Optional(Type.String({
       minLength: 1,
       maxLength: 100,
-      description: "工作经历按 language 翻译出的单一目标语言职位名",
+      description: "按 language 翻译出的单一目标语言职位名；项目、志愿等经历填角色（role）的译名，没有角色时省略",
     })),
   }), { description: "经历库里没有可用的非教育经历时传空数组，宿主会说明用户还需要补充什么" }),
   educationCoursework: Type.Optional(Type.Array(Type.Object({

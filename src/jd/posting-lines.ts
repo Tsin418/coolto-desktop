@@ -12,10 +12,13 @@ export function withoutBullet(line: string): string {
   return line.replace(BULLET, "").replace(/[；;，,]+$/u, "").trim();
 }
 
+/** Longer gaps mean nothing more, and the rules that look for words around them would take seconds. */
+const LONGEST_GAP = /[^\S\n]{40,}/gu;
+
 /** The lines of a posting: one item each, however the text was wrapped or run together. */
-export function postingLines(rawText: string): string[] {
+export function postingLines(rawText: string, keepHeadingMarks = false): string[] {
   const text = rawText.replace(/\r\n?/gu, "\n").replace(/[\u00a0\u3000]/gu, " ").replace(/[\u200b-\u200d\ufeff]/gu, "")
-    .replace(/^#{1,6} +/gmu, "").replace(/\*\*([^*\n]+)\*\*/gu, "$1");
+    .replace(LONGEST_GAP, (gap) => gap.slice(0, 40)).replace(/^#{1,6} +/gmu, keepHeadingMarks ? "## " : "").replace(/\*\*([^*\n]+)\*\*/gu, "$1");
   return numbered(unwrapped(text.split("\n")).flatMap(atHeadings).flatMap(atNumbers)
     .map((line) => line.replace(/^ +| +$/gu, "").replace(/^\t+|\t+$/gu, "")).filter((line) => line.trim()));
 }

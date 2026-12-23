@@ -4,6 +4,7 @@ import {
   FileClock,
   FileText,
   GripVertical,
+  Languages,
   LoaderCircle,
 } from "@lucide/vue";
 import { computed, ref } from "vue";
@@ -14,11 +15,13 @@ import type {
   ResumeDraftRestoreInput,
 } from "@desktop/types";
 import { translateSentences } from "../i18n/host-sentences";
-import { translate } from "../i18n/locale";
+import { translate, translateFormat } from "../i18n/locale";
 import A4ResumeEditor from "./A4ResumeEditor.vue";
 import IconButton from "./IconButton.vue";
+import ResumeFitNotice from "./ResumeFitNotice.vue";
 import { resumeDraftBlockedReason, resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
+import { chineseInEnglishResume } from "../../../../resume/render/chinese-in-english-resume";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardSummary, shortfallReasons } from
   "../resume-workspace/resume-quality-mark";
@@ -30,6 +33,10 @@ const props = defineProps<{
   localSaveState: "idle" | "dirty" | "saving" | "saved" | "error";
   repositoryPreview?: boolean;
   lineSpacingPercent: number;
+  textSizePercent: number;
+  layoutSaving?: boolean;
+  /** The assistant is still writing, so the page is not judged yet. */
+  generating?: boolean;
 }>();
 
 defineEmits<{
@@ -40,9 +47,21 @@ defineEmits<{
   reject: [];
   back: [];
   lineSpacingMaximum: [value: number];
+  textSizeMaximum: [value: number];
+  fitPage: [];
+  resetLayout: [];
 }>();
 
 const historyOpen = ref(false);
+
+/** Schools, employers and places are printed as the user wrote them, never translated by guess. */
+const chineseNames = computed(() => {
+  const names = props.draft ? chineseInEnglishResume(props.draft.structure) : [];
+  if (!names.length) return "";
+  return translateFormat("这份英文简历里还有 {count} 处中文，例如“{name}”。在个人资料和经历库里改成英文后，再让助手重新生成。", {
+    count: names.length, name: names[0]!,
+  });
+});
 
 const localState = computed(() => {
   if (props.localSaveState === "saving") return translate("正在保存到本地…");
@@ -148,12 +167,27 @@ const localState = computed(() => {
         <span>{{ $t('悬停要点或经历，拖动左侧手柄到聊天；点击手柄也可直接引用') }}</span>
       </div>
 
+      <div v-if="chineseNames" class="resume-drag-instruction" data-testid="resume-chinese-names">
+        <Languages :size="14" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ chineseNames }}</span>
+      </div>
+
+      <ResumeFitNotice
+        v-if="!generating"
+        :draft="draft"
+        :busy="Boolean(layoutSaving)"
+        @fit="$emit('fitPage')"
+        @reset="$emit('resetLayout')"
+      />
+
       <A4ResumeEditor
         :draft="draft"
         :line-spacing-percent="lineSpacingPercent"
+        :text-size-percent="textSizePercent"
         @edit="$emit('edit', $event)"
         @autosave="$emit('autosave', $event)"
         @line-spacing-maximum="$emit('lineSpacingMaximum', $event)"
+        @text-size-maximum="$emit('textSizeMaximum', $event)"
       />
 
       <footer v-if="draft.pendingChange" class="resume-change-actions">

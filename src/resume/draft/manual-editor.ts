@@ -1,6 +1,7 @@
 import type { ResumeCompiler } from "../workspace/compiler-port.js";
-import { RESUME_LAYOUT_TOLERANCE_PX, type ResumeCompileResult } from "../compiler-types.js";
-import { withResumeLineSpacing } from "../layout-line-spacing.js";
+import type { ResumeCompileResult } from "../compiler-types.js";
+import { fitResumeLayout } from "../layout-fit.js";
+import { printsOnOnePage, withResumeLayout } from "../layout-text-size.js";
 import { withSourceProfile } from "../source-changes.js";
 import { stableStringify } from "../stable-snapshot.js";
 import { resumeContact } from "../workspace/candidate-skeleton.js";
@@ -38,16 +39,31 @@ export class ResumeManualEditor {
   public async setLineSpacing(
     source: ResumeWorkspace,
     scalePercent: number,
+    textSizePercent?: number,
   ): Promise<ResumeWorkspace> {
-    const structure = clearQualityMetadata(
-      withResumeLineSpacing(source.structure, scalePercent),
-    );
+    const structure = clearQualityMetadata(withResumeLayout(source.structure, {
+      spacingPercent: scalePercent, ...(textSizePercent === undefined ? {} : { textSizePercent }),
+    }));
     return this.compileEdit(
       source,
       structure,
       structuredClone(source.bindings),
       true,
     );
+  }
+
+  /** Text size, line spacing and gaps that fill the page best; no word and no standard changes. */
+  public async fitToPage(source: ResumeWorkspace): Promise<ResumeWorkspace> {
+    const fitted = await fitResumeLayout(this.compiler, clearQualityMetadata(source.structure));
+    if (!fitted) {
+      throw new ResumeWorkspaceError(
+        "layout_line_spacing_overflow",
+        "内容太多，缩小行间距后仍超出一页。请先精简要点，或在聊天中让助手删减",
+      );
+    }
+    if (stableStringify(fitted.structure.layout_tuning) === stableStringify(source.structure.layout_tuning)) return source;
+    return this.compileEdit(
+      source, fitted.structure, structuredClone(source.bindings), true, fitted.compileResult);
   }
 
   /** Takes over the contact data of the profile; without a visible difference no revision is made. */
@@ -87,17 +103,10 @@ export class ResumeManualEditor {
     measured?: ResumeCompileResult,
   ): Promise<ResumeWorkspace> {
     const compileResult = measured ?? await this.compiler.compile(structure);
-    if (
-      rejectPageOverflow &&
-      (
-        compileResult.pageCount > 1 ||
-        compileResult.overflowPx > RESUME_LAYOUT_TOLERANCE_PX ||
-        compileResult.usageRatio > compileResult.effectiveTargetBand.maximum
-      )
-    ) {
+    if (rejectPageOverflow && !printsOnOnePage(compileResult)) {
       throw new ResumeWorkspaceError(
         "layout_line_spacing_overflow",
-        "继续增大行间距将超过一页，已保持原行间距",
+        "继续增大字号或行间距将超过一页，已保持原来的版面",
       );
     }
     const revision = source.revision + 1;

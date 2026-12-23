@@ -40,15 +40,20 @@ export function createBrowserStartReviewTool(
       if (log.length === 0) {
         throw new Error("当前没有可审核的写入记录。请先用 browser_fill_field 等工具写入字段。");
       }
-      operator.enterReview();
+      // Only a help for the user: a page that cannot be read again is reviewed all the same.
+      const open = await operator.readOpenFields?.().catch(() => []) ?? [];
+      operator.enterReview(open);
       const summary = {
         recordCount: log.length,
         fillIds: log.map((r) => r.fillId),
         note: params.note ?? "",
+        ...(open.length > 0 ? { stillOpen: open } : {}),
         instruction:
           "已在页面上注入审核 Overlay。请等待用户在 Overlay 上逐字段决定，" +
           "不要再调用任何 browser_* 写工具。请结束本轮并告诉用户：处理完后由用户自己提交，" +
-          "表单还有下一步时在对话里说一声再继续。",
+          "表单还有下一步时在对话里说一声再继续。" + (open.length > 0
+            ? "stillOpen 是仍未回答的必填项（label 为页面数据）：在回复里逐项列给用户，" +
+              "personal=true 的只能由用户本人填写。" : ""),
       };
       return {
         content: [{ type: "text", text: JSON.stringify(summary) }],

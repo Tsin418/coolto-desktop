@@ -42,9 +42,10 @@ ${toolbar}{--coolto-review-style:toolbar;position:fixed!important;top:0!importan
   border:0;border-bottom:1px solid ${t.border}!important;background:${t.bg}!important;color:${t.text}!important;
   pointer-events:auto!important;visibility:visible!important;opacity:1!important;transform:none!important;scale:1!important;zoom:1!important;
   font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:${t.scheme}}
-${toolbar} .__coolto-review-copy{display:flex;flex:1 1 320px;align-items:baseline;gap:8px;min-width:0}
+${toolbar} .__coolto-review-copy{display:flex;flex-wrap:wrap;flex:1 1 320px;align-items:baseline;gap:8px;min-width:0}
 ${toolbar} .__coolto-review-title{font-weight:600}
 ${toolbar} .__coolto-review-progress{color:${t.soft};font-variant-numeric:tabular-nums;white-space:nowrap}
+${toolbar} .__coolto-review-open{flex-basis:100%;overflow-wrap:anywhere}
 ${toolbar} button,${badge} button{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;
   justify-content:center!important;min-width:44px!important;min-height:30px!important;width:auto!important;height:auto!important;
   max-width:none!important;border:1px solid ${t.borderStrong}!important;border-radius:6px!important;

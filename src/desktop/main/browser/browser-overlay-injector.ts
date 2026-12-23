@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 
-import type { BrowserFieldWriteRecord } from "../../../browser/types.js";
+import type { BrowserFieldWriteRecord, OpenField } from "../../../browser/types.js";
 import type { BrowserLocale } from "../../shared/types.js";
 import {
   buildOverlayCss,
@@ -15,6 +15,8 @@ export const BROWSER_OVERLAY_WORLD_ID = 1001;
 export interface BrowserOverlayPresentation {
   locale: BrowserLocale;
   theme: BrowserOverlayTheme;
+  /** Required questions the user still has to answer. */
+  openFields?: readonly OpenField[];
 }
 
 export interface OverlayPollSnapshot {
@@ -40,7 +42,7 @@ export async function injectOverlay(
     });
     const result = (await executeOverlayScript(
       contents,
-      buildOverlayInjectScript(records, presentation.locale),
+      buildOverlayInjectScript(records, presentation.locale, presentation.openFields),
     )) as {
       ok?: boolean;
       reason?: string;

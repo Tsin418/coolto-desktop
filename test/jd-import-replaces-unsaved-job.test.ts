@@ -79,3 +79,17 @@ test("after a job is saved the Agent knows which ones wait and which are still t
   assert.match(prompt, /从未准备过的，请接着逐个调用 prepare_jd_import/u);
   assert.doesNotMatch(buildJdContinuationPrompt({ jdId: "jd-1", title: "后端工程师" }), /等用户确认/u);
 });
+
+// "产品经理" twice, no company given and one requirement every job has: the second took the place of the first.
+test("two jobs that share a title and a common requirement are both kept", async () => {
+  const { prepare, store } = setup();
+  const asks = (...texts: string[]) => texts.map((text) => ({ text, category: "skill", importance: "high" as const, keywords: [] }));
+  const job = (rawText: string, requirements: ReturnType<typeof asks>) =>
+    ({ rawText, title: "产品经理", requirements }) as unknown as typeof jobA;
+  await prepare(job("增长方向：本科及以上学历，做过用户增长，会 SQL", asks("本科及以上学历", "做过用户增长", "会 SQL")));
+  const second = await prepare(job("支付方向：本科及以上学历，懂清结算，有银行经验", asks("本科及以上学历", "懂清结算", "有银行经验")));
+  assert.equal(second.waitingForEarlierCard, true);
+  assert.equal(store.getActive()?.rawText.startsWith("增长方向"), true);
+  await prepare(job("招产品经理，急", asks()));
+  assert.equal(store.getWaiting().length, 2);
+});

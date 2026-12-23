@@ -57,7 +57,7 @@
 }
 
 .profile-sync-banner-link:disabled {
-  opacity: 0.5;
+  opacity: 0.7;
   cursor: not-allowed;
 }
 

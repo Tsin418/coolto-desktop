@@ -10,6 +10,8 @@ import { transitionLabel } from "../tracker/application-labels";
 const props = defineProps<{
   status: ApplicationStatus;
   compact?: boolean;
+  /** Whose status it is, where the button stands on one of many cards. */
+  company?: string;
   disabled?: boolean;
 }>();
 
@@ -50,6 +52,7 @@ function correct(): void {
       type="button"
       :disabled="disabled"
       :aria-expanded="open"
+      :aria-label="company ? $tf('推进“{company}”的状态', { company }) : undefined"
       @click="open = !open"
     >
       <span>{{ $t('推进状态') }}</span>

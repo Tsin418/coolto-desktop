@@ -1,3 +1,4 @@
+import { compileWithFittingLayout } from "../layout-fit.js";
 import { applyCandidatePatch } from "./candidate-patch.js";
 import { EvidenceValidationError } from "../evidence-validation.js";
 import type { ResumeCompiler } from "./compiler-port.js";
@@ -89,7 +90,7 @@ export class ResumeCandidatePatcher {
     // the agent trims it back itself. The host never removes sections: a
     // deleted section (e.g. skills) would disappear permanently even after
     // the page shrinks again.
-    const compileResult = await this.compiler.compile(patched.structure);
+    const compileResult = await compileWithFittingLayout(this.compiler, patched.structure);
     const revision = current.revision + 1;
     const candidateSnapshot: ResumeCandidateSnapshot = {
       revision,

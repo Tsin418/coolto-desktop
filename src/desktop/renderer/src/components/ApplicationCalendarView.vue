@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 
 import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types";
 import { localeCode } from "../i18n/locale";
+import { vRoving } from "../lib/roving-list";
 import { applicationStage } from "../tracker/application-board";
 import {
   buildApplicationCalendar,
@@ -50,6 +51,10 @@ function subject(applicationId: string): string[] {
   const found = application(applicationId);
   return found ? [found.companyName, found.roleName] : [];
 }
+/** "12月8日星期二": the weekday stands in a row of its own, far from the day. */
+function dayName(key: string): string {
+  return new Date(`${key}T00:00:00`).toLocaleDateString(localeCode(), { month: "long", day: "numeric", weekday: "long" });
+}
 function timeOf(value: string): string {
   return new Date(value).toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
 }
@@ -59,7 +64,7 @@ function timeOf(value: string): string {
   <section class="tracker-calendar" :aria-label="$t('投递日历')">
     <header class="calendar-toolbar">
       <div>
-        <strong>{{ calendar.label }}</strong>
+        <strong role="heading" aria-level="2" aria-live="polite">{{ calendar.label }}</strong>
         <span>{{ $t('投递、面试与单次提醒') }}</span>
       </div>
       <nav :aria-label="$t('切换月份')">
@@ -75,13 +80,15 @@ function timeOf(value: string): string {
     <div class="calendar-grid calendar-weekdays" aria-hidden="true">
       <span v-for="weekday in CALENDAR_WEEKDAYS" :key="weekday">{{ $t(weekday) }}</span>
     </div>
-    <div class="calendar-grid calendar-days">
-      <section
+    <div v-roving="'.calendar-events > button'" class="calendar-grid calendar-days app-scrollbar">
+      <div
         v-for="day in calendar.days"
         :key="day.dateKey"
         class="calendar-day"
         :class="{ outside: !day.inMonth, today: day.isToday }"
-        :aria-label="day.dateKey"
+        role="group"
+        :aria-label="dayName(day.dateKey)"
+        :aria-current="day.isToday ? 'date' : undefined"
       >
         <time :datetime="day.dateKey">{{ day.dayNumber }}</time>
         <div class="calendar-events">
@@ -114,7 +121,7 @@ function timeOf(value: string): string {
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
           ><i aria-hidden="true" /><span>{{ item.title }}</span><small>{{ timeOf(item.remindAt) }}</small></button>
         </div>
-      </section>
+      </div>
     </div>
   </section>
 </template>

@@ -42,7 +42,7 @@ jobs:
             package: npm run package:mac:dmg
             app: dist-electron/mac-arm64/Coolto.app
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
       # electron-builder does not sign in pull requests, to protect certificates. There is none
@@ -91,6 +91,17 @@ jobs:
       - name: Use the packaged app
         timeout-minutes: 10
         run: node scripts/run-and-explain.mjs node scripts/verify-packaged-features.mjs ${{ matrix.app }} --shots dist-electron/packaged-check
+
+      # The same build once more with a higher version. Nothing is compiled or compressed again.
+      - name: Pack the next version for the upgrade check
+        timeout-minutes: 8
+        run: node scripts/run-and-explain.mjs node scripts/package-next-version.mjs
+
+      # Installs the installer from above for real, updates it three ways, removes it again. The
+      # user's data has to survive all of it.
+      - name: Install, update and uninstall
+        timeout-minutes: 15
+        run: node scripts/run-and-explain.mjs node scripts/verify-upgrade.mjs --shots dist-electron/packaged-check/upgrade --keychain coolto-check.keychain
 
       - name: Upload screenshots
         if: always()

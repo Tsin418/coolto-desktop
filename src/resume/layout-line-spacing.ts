@@ -58,7 +58,7 @@ export function scaledResumeBodyLineHeight(
 }
 
 export function resumeLineSpacingPercent(
-  structure: ResumeStructure,
+  structure: Pick<ResumeStructure, "layout_template_id" | "layout_tuning">,
 ): number {
   const baseline = defaultResumeBodyLineHeight(structure.layout_template_id);
   const current = structure.layout_tuning?.body_line_height ?? baseline;
@@ -88,12 +88,21 @@ export function maximumSafeResumeLineSpacingPercent(input: {
   maximumUsageRatio: number;
   layoutTolerancePx: number;
 }): number {
-  let maximum = RESUME_LINE_SPACING_MIN_PERCENT;
-  for (
-    let percent = RESUME_LINE_SPACING_MIN_PERCENT;
-    percent <= RESUME_LINE_SPACING_MAX_PERCENT;
-    percent += RESUME_LINE_SPACING_STEP_PERCENT
-  ) {
+  return maximumSafePercent({
+    ...input, from: RESUME_LINE_SPACING_MIN_PERCENT, to: RESUME_LINE_SPACING_MAX_PERCENT,
+  });
+}
+
+/** The last step, counted from the smallest, that still prints on one page. */
+export function maximumSafePercent(input: {
+  from: number;
+  to: number;
+  measure: (percent: number) => ResumeLineSpacingMeasurement;
+  maximumUsageRatio: number;
+  layoutTolerancePx: number;
+}): number {
+  let maximum = input.from;
+  for (let percent = input.from; percent <= input.to; percent += RESUME_LINE_SPACING_STEP_PERCENT) {
     const result = input.measure(percent);
     const safe =
       result.pageCount === 1 &&

@@ -54,6 +54,7 @@ const api: DesktopApi = {
     edit: (input) => ipcRenderer.invoke("resume-drafts:edit", input),
     setLineSpacing: (input) =>
       ipcRenderer.invoke("resume-drafts:set-line-spacing", input),
+    fitToPage: (input) => ipcRenderer.invoke("resume-drafts:fit-page", input),
     restore: (input) => ipcRenderer.invoke("resume-drafts:restore", input),
     accept: (artifactId) =>
       ipcRenderer.invoke("resume-drafts:accept", artifactId),

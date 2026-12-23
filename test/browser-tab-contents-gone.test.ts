@@ -247,3 +247,32 @@ test("going back to a page that failed shows its address again, and reload retri
   tab.reload();
   assert.equal(contents.loads.at(-1), "https://jobs.example/gone");
 });
+
+// Two failures in a row: Back drew the first error page, but the address bar and Reload kept the second address.
+test("going back from one failed page to an earlier one takes its address along", () => {
+  const { tabs } = manager();
+  const tab = tabs.newTab("https://jobs.example/first");
+  const contents = contentsOf(tab);
+  const arrive = (url: string) => {
+    contents.url = url;
+    contents.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
+    contents.emit("did-navigate", {}, url);
+    contents.emit("did-stop-loading");
+  };
+  const fail = (url: string) => {
+    contents.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
+    contents.emit("did-fail-load", {}, -105, "ERR_NAME_NOT_RESOLVED", url, true);
+    const page = contents.url;
+    arrive(page);
+    return page;
+  };
+  const first = fail("https://jobs.example/first");
+  const second = fail("https://jobs.example/second");
+  assert.equal(tab.getState().url, "https://jobs.example/second");
+  arrive(first);
+  assert.equal(tab.getState().url, "https://jobs.example/first");
+  tab.reload();
+  assert.equal(contents.loads.at(-1), "https://jobs.example/first");
+  arrive(second);
+  assert.equal(tab.getState().url, "https://jobs.example/second");
+});

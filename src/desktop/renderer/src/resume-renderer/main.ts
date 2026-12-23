@@ -18,6 +18,8 @@ if (!root) {
 window.resumeRendererHost.onCompile(async (request) => {
   try {
     document.title = resumeDocumentTitle(request.structure);
+    // Becomes the language of the PDF.
+    document.documentElement.lang = request.structure.language;
     const result = await compileResume(
       root,
       request.structure,

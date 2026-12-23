@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { RESUME_GLOBAL_MINIMUM_USAGE_RATIO } from "../src/resume/compiler-types.js";
-import { buildLayoutContext } from "../src/resume/planning/layout-context.js";
-import { MINIMUM_USAGE_RATIO } from "../src/resume/planning/planner.js";
 import {
   allEvidenceCandidates,
   rankAvailableEvidence,
@@ -70,28 +67,6 @@ test("too-short evidence does not inflate model-facing writable capacity", async
   assert.equal(all.length, 2);
   assert.equal(writable.length, 1);
   assert.match(writable[0]?.sourceQuote ?? "", /^Studied economics/);
-});
-
-test("layout ceiling respects candidate count, line cap, and the 92% gate", async () => {
-  const snapshot = await snapshotWithContent("One long evidence paragraph without a boundary");
-  const context = buildLayoutContext(
-    snapshot,
-    ["work-1"],
-    { availableHeightPx: 1_000, lineHeightPx: 20, fixedLines: 10, charsPerLine: 50 },
-    "zh-CN",
-    3,
-  );
-
-  assert.equal(MINIMUM_USAGE_RATIO, RESUME_GLOBAL_MINIMUM_USAGE_RATIO);
-  assert.equal(context.requiredBulletLinesAtMinimum, 36);
-  assert.equal(context.fixedLinesAlreadyExcluded, true);
-  assert.equal(context.minimumDistinctBulletsAtMaxLines, 12);
-  assert.equal(context.experiences[0]?.availableEvidenceCount, 1);
-  assert.equal(context.experiences[0]?.maxWritableBulletLines, 3);
-  // 物理上限按"每条可写证据至多支撑一条 ≤maxBulletLines 行的 bullet"估算：
-  // (10 固定行 + 1×3 bullet 行) × 20px / 1000px = 0.26
-  assert.equal(context.estimatedMaxUsageRatio, 0.26);
-  assert.equal(context.insufficient, true);
 });
 
 test("source projection exposes evidence capacity without a fixed bullet plan", async () => {

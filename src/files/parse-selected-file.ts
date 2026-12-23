@@ -7,7 +7,7 @@ import { decodeTextBytes } from "./legacy-text-decoding.js";
 import { splitLongParagraph } from "./material-chunk-cut.js";
 import { extractLayoutText } from "./pdf-layout.js";
 import { pageHasUnreadableContent } from "./pdf-page-content.js";
-import { withoutRunningEdges } from "./pdf-page-edges.js";
+import { lowestText, withoutRunningEdges } from "./pdf-page-edges.js";
 import { pdfUnpacksTooLarge } from "./pdf-size-limit.js";
 import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
 import { ensurePdfEnvironment, loadPdfjs } from "./pdfjs-environment.js";
@@ -53,11 +53,7 @@ export async function parseSelectedFile(
   selectedFile: SelectedFileContent,
 ): Promise<ParsedSelectedFile> {
   const document = await parseSelectedMaterialDocument(selectedFile);
-  if (document.requiresOcr) {
-    throw new Error(
-      `未能从 ${selectedFile.metadata.filename} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话`,
-    );
-  }
+  if (document.requiresOcr) throw picturesOnly(selectedFile.metadata.filename, document.ocrPages, document.text);
   const { chunks: _chunks, requiresOcr: _requiresOcr, ocrPages: _ocrPages, ...parsed } = document;
   return parsed;
 }
@@ -104,11 +100,7 @@ export async function parseSelectedMaterialDocument(
   if (!normalized && !requiresOcr) {
     throw new Error(`未能从 ${selectedFile.metadata.filename} 提取文本`);
   }
-  if (requiresOcr && !options.allowOcr) {
-    throw new Error(
-      `未能从 ${selectedFile.metadata.filename} 提取文本；扫描版 PDF 暂不支持 OCR。可以把它导入“材料库”识别文字，再粘贴到对话`,
-    );
-  }
+  if (requiresOcr && !options.allowOcr) throw picturesOnly(selectedFile.metadata.filename, ocrPages, normalized);
   if (normalized.length > MAX_MATERIAL_CHARS) throw tooMuchText();
   const chunks = normalizedParts.flatMap((part) => splitPart(part.label, part.text));
   return {
@@ -125,6 +117,14 @@ export async function parseSelectedMaterialDocument(
     requiresOcr,
     ocrPages,
   };
+}
+
+/** A photo, a screenshot, a scan or a PDF made of them: the user knows which, the host does not. */
+function picturesOnly(filename: string, pages: readonly number[], text: string): Error {
+  const numbers = pages.join("、");
+  return text
+    ? new Error(`“${filename}”第 ${numbers} 页没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字，再粘贴到对话`)
+    : new Error(`“${filename}”里没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字，再粘贴到对话`);
 }
 
 export function chunkMaterialText(label: string, text: string): ParsedMaterialChunk[] {
@@ -149,7 +149,7 @@ async function parsePdfPages(
   const document = await loadingTask.promise.catch((error: unknown) => {
     throw readableParseError("pdf", filename, content, error);
   });
-  const pages: Array<{ text: string; unreadable: boolean }> = [];
+  const pages: Array<{ text: string; lowest: number; unreadable: boolean }> = [];
   let charCount = 0;
 
   try {
@@ -161,13 +161,13 @@ async function parsePdfPages(
       charCount += text.trim().length;
       if (charCount > MAX_MATERIAL_CHARS) throw tooMuchText();
       // 空白页（分页符、封底）没有可识别的内容，不能因此把整份文本 PDF 当成扫描件。
-      pages.push({ text, unreadable: !text.trim() && await pageHasUnreadableContent(page, OPS) });
+      pages.push({ text, lowest: lowestText(textContent.items), unreadable: !text.trim() && await pageHasUnreadableContent(page, OPS) });
     }
   } finally {
     await loadingTask.destroy();
   }
 
-  const texts = withoutRunningEdges(pages.map(({ text }) => text));
+  const texts = withoutRunningEdges(pages.map(({ text }) => text), pages.map(({ lowest }) => lowest));
   return pages.map(({ unreadable }, index) => ({ text: texts[index]!, unreadable }));
 }
 

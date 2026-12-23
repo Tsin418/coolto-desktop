@@ -17,6 +17,10 @@ export const hostChatMessages: Record<string, string> = {
     "I want to add responsibilities, methods, deliverables or results to an experience. Guide me and save it to my experience library.",
   "请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。":
     "Continue the unfinished task from the progress that was kept. If something is missing, ask one specific question.",
+  "请继续完成刚才未完成的任务。上一张卡片我已经接受，但 Coolto 随后就关闭了：请先查一下那一步的内容是否已经保存，已经保存的不要再准备一次。如果缺少信息只问一个具体问题。":
+    "Continue the unfinished task. I accepted the last card, but Coolto closed right after: check first whether that step was saved, and do not prepare it again if it was. If something is missing, ask one specific question.",
+  "这个任务在单独的对话里运行，过程和结果可以在左侧的对话历史中打开。":
+    "This task runs in a chat of its own. Open it from the chat history on the left to see the progress and the result.",
   "请重新开始刚才的任务，重新检查当前资料后执行；不要复用失败的中间状态。":
     "Start the last task again. Check the current data first and do not reuse the failed state.",
   "简历用中文写。": "Write the resume in Chinese.",
@@ -129,8 +133,8 @@ export const hostChatMessages: Record<string, string> = {
   "目前": "For now: ",
   "，暂时不能保存或导出。": "; it cannot be saved or exported yet. ",
   "可以在聊天中让助手按现有材料继续完成。": "Ask the assistant in chat to finish it with what is there.",
-  "可以在预览中修改要点，或调大行间距；想起新的真实经历时，再在聊天中补充。":
-    "Edit the bullets or increase the line spacing in the preview. Add new real experience in chat when you remember some.",
+  "可以在预览中修改要点，或点预览里的“适应页面”让版面更匀称；想起新的真实经历时，再在聊天中补充。":
+    "Edit the bullets in the preview, or use “Fit to page” there for a more balanced page. Add new real experience in chat when you remember some.",
   "请补充一个尚未写入的具体事实；如果没有更多事实，也请直接说明。":
     "Add one specific fact that is not in yet. If there are no more facts, just say so.",
   // An edit of a draft whose facts changed since it was written.

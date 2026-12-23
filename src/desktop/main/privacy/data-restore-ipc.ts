@@ -17,7 +17,7 @@ import { UnfinishedChange } from "./unfinished-change.js";
 
 export const DATA_RESTORE_IPC_CHANNELS = [
   "data:restore:choose", "data:restore:open", "data:restore:apply", "data:restore:cancel",
-  "data:recovery:check", "data:recovery:unreadable", "data:recovery:open-folder", "data:recovery:clear",
+  "data:recovery:check", "data:recovery:unreadable", "data:recovery:open-folder", "data:recovery:set-aside", "data:recovery:clear",
   "data:recovery:unfinished", "data:recovery:dismiss-unfinished",
 ] as const;
 
@@ -86,6 +86,7 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
     const failure = await shell.openPath(app.getPath("userData"));
     if (failure) throw new Error("无法打开数据文件夹");
   });
+  ipcMain.handle("data:recovery:set-aside", () => recovery.makeRoom());
   ipcMain.handle("data:recovery:clear", async () => {
     // Data that opens after all is cleared the usual way, with every service there to help.
     return (await recovery.check()).problem === null ? clearCurrentOwner(clearLocal) : unfinished.during("clear", () => recovery.clear());

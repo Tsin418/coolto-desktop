@@ -28,7 +28,7 @@
 
 .dialog-card select:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.7;
 }
 
 .dialog-card input[type="checkbox"],

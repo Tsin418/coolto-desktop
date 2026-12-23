@@ -60,10 +60,7 @@ function confirmDelete(): void {
             <p>{{ $t('用户源文件 · 仅本机') }}</p>
           </template>
         </div>
-        <span
-          class="delivery-resume-source-badge"
-          :aria-label="file.slot ? $tf('原始简历 {slot}', { slot: file.slot }) : $t('历史原始简历')"
-        >
+        <span class="delivery-resume-source-badge">
           <Star :size="12" fill="currentColor" aria-hidden="true" />
           {{ file.slot ? $tf('原始简历 {slot}', { slot: file.slot }) : $t('历史原始简历') }}
         </span>

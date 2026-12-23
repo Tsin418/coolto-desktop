@@ -1,4 +1,7 @@
 export const resumeAgentMessages: Record<string, string> = {
+  "简历内容，用上下方向键逐项移动": "Resume content. Move through it with the up and down arrow keys",
+  "简历要点": "Resume bullet",
+  "简历正文": "Resume text",
   "活跃": "Active",
   "选择简历": "Choose a resume",
   "简历预览": "Resume preview",
@@ -75,12 +78,27 @@ export const resumeAgentMessages: Record<string, string> = {
   "简历还没有写完": "The resume is unfinished",
   "可以在聊天中让助手继续完善。": "Ask the assistant in chat to keep working on it.",
   "内容还没写满一页": "The page is not full yet",
-  "可以在聊天中补充真实经历；没有更多材料时，直接告诉助手。也可以在预览中修改要点，或调大行间距。": "Add real experience in chat, or tell the assistant you have nothing more to add. You can also edit bullets in the preview or increase the line spacing.",
+  "可以在聊天中补充真实经历；没有更多材料时，直接告诉助手。也可以在预览中修改要点；想让版面更匀称，可以点预览里的“适应页面”。":
+    "Add real experience in chat, or tell the assistant you have nothing more. You can also edit the bullets in the preview, or use “Fit to page” there for a more balanced page.",
   "缺少岗位看重的技能经历": "A skill this job values is not covered",
   "可以在聊天中补充相关经历；没有的话，直接告诉助手没有更多材料。": "Add related experience in chat. If you have none, tell the assistant you have nothing more to add.",
   "你补充的内容还没写进简历": "Your added details are not in yet",
   "内容超出一页": "The content exceeds one page",
-  "可以在聊天中让助手删减，或在预览中精简要点、调小行间距。": "Ask the assistant in chat to trim it, or shorten bullets or reduce the line spacing in the preview.",
+  "可以在聊天中让助手删减，或在预览中精简要点、调小字号或行间距。":
+    "Ask the assistant in chat to trim it, or shorten bullets or reduce the text size or line spacing in the preview.",
+  "这份英文简历里还有 {count} 处中文，例如“{name}”。在个人资料和经历库里改成英文后，再让助手重新生成。":
+    "This English resume still contains Chinese (places: {count}), for example “{name}”. Change them to English in your profile and experience library, then ask the assistant to generate it again.",
+  "AI 试了多次，这份针对性简历仍未达标，草稿已保留。":
+    "After several attempts this tailored resume is still below the standard. Your draft was kept.",
+  "也可以使用通用简历继续投递，或者不继续投递这个岗位。":
+    "You can also apply with your general resume, or not apply for this job.",
+  "这份针对性简历仍未达标": "This tailored resume is still below the standard",
+  "草稿已保留，在预览上方确认原因后可以保存或导出。你也可以直接使用通用简历继续投递，或者不继续投递这个岗位。":
+    "Your draft was kept. You can save or export it above the preview after confirming the reasons. You can also apply with your general resume, or not apply for this job.",
+  "草稿已保留，仍未达标": "Draft kept, still below the standard",
+  "有经历还没写出要点": "An experience has no bullets yet",
+  "可以在聊天中让助手写这段经历，或让助手换一组经历重新生成；没有更多材料时，直接告诉助手。": "Ask the assistant in chat to write it, or to start again with other experiences. If you have nothing more to add, say so.",
+  "可以在聊天中让助手写这段经历，或让助手换一组经历重新生成。": "Ask the assistant in chat to write it, or to start again with other experiences.",
   "有的经历写得太少": "Some experiences are too short",
   "可以在聊天中补充这段经历；没有更多材料时，直接告诉助手。": "Add more about them in chat, or tell the assistant you have nothing more to add.",
   "有要点的最后一行太短": "A bullet has a very short last line",
@@ -102,7 +120,18 @@ export const resumeAgentMessages: Record<string, string> = {
   "生成的初稿": "First draft",
   "应用更新后排版有细微变化，已重新测量这份简历，内容没有改动。请看一下预览，再导出一次。":
     "The app update changed the layout slightly, so this resume was measured again. The text is unchanged. Check the preview and export it again.",
-  "继续增大行间距将超过一页，已保持原行间距": "More line spacing would go over one page, so the spacing stays as it was",
+  "继续增大字号或行间距将超过一页，已保持原来的版面": "Larger text or spacing would go over one page, so the layout stays as it was",
+  "内容太多，缩小行间距后仍超出一页。请先精简要点，或在聊天中让助手删减":
+    "There is too much content for one page, even with less line spacing. Shorten bullets first, or ask the assistant in chat to trim it",
+  "简历字号必须是 {minimum}%–{maximum}% 之间的整数": "The text size must be a whole number from {minimum}% to {maximum}%",
+  "内容约占一页的 {percent}%。最好补充真实经历；也可以放大字号和间距，让版面更匀称。":
+    "The content takes about {percent}% of a page. Adding real experience is best. You can also enlarge text and spacing for a more balanced page.",
+  "内容仍偏少，只是调整了版面：按默认字号约占一页的 {percent}%。补充真实经历后，简历会更有说服力。":
+    "The content is still short, only the layout was adjusted: at the default size it takes about {percent}% of a page. Real experience would make the resume stronger.",
+  "放大后的版面放不下现在的内容，可以重新适应页面。":
+    "The enlarged layout has no room for the current content. You can fit it to the page again.",
+  "内容暂时不多的话，可以点预览里的“适应页面”，让版面更匀称。":
+    "If there is not much more to add for now, use “Fit to page” in the preview for a more balanced page.",
   "完成生成": "Generated",
   "手动修改": "Edited by hand",
   "接受 AI 修改": "AI change accepted",

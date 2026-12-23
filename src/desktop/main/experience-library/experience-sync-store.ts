@@ -69,6 +69,7 @@ export class ExperienceSyncStore implements ExperienceReader, ExperienceWriter {
         )
       : { entityId: createUuidV7(), operationId: createUuidV7() };
     const existing = this.store.getEntity("experience", identity.entityId);
+    if (existing?.operation === "delete") throw new Error("这张卡片保存过的内容已被删除，请重新添加");
     if (existing) return toExperienceDetail(existing);
     assertAssetCapacity(
       "experience",

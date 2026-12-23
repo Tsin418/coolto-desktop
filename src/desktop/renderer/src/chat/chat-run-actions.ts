@@ -15,8 +15,9 @@ import { desktopApi } from "../lib/desktop-api";
 import type { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { plainJdChatReference, plainResumeChatReference } from
   "./chat-reference-payload";
-import { optimisticUserMessage } from "./chat-session-helpers";
+import { optimisticUserMessage, unansweredMessage } from "./chat-session-helpers";
 import { desktopErrorMessage } from "./desktop-error-message";
+import { pausedTaskOf } from "./paused-task-of-chat";
 import { startApprovedAgentTask } from "./start-approved-agent-task";
 import { WAITING_RUN, type ToolRun } from "./tool-run-state";
 
@@ -72,11 +73,22 @@ export function createChatRunActions(state: ChatRunState) {
     const reason = desktopErrorMessage(error);
     if (shown(conversationId)) state.runError.value = reason;
     await state.refreshConversationList().catch(() => undefined);
+    if (shown(conversationId)) void showWritten(conversationId);
     const draftKept = state.conversations.value.some((item) =>
       item.id === conversationId && item.activeResumeArtifactId);
     if (draftKept && isInterruptedRunError(reason) &&
       shown(conversationId) && state.runError.value === reason) {
       state.runError.value = `${reason}\n已保留最近一次有效草稿。`;
+    }
+  }
+
+  /** What the model had written when it failed is saved below the message. Nothing waits for it. */
+  async function showWritten(conversationId: string): Promise<void> {
+    const saved = await desktopApi.conversations.get(conversationId).catch(() => undefined);
+    const written = saved?.messages.at(-1);
+    const conversation = shown(conversationId) ? state.current.value : undefined;
+    if (written?.unfinished && state.runError.value && conversation?.messages.at(-1)?.role === "user") {
+      conversation.messages.push(written);
     }
   }
 
@@ -97,12 +109,35 @@ export function createChatRunActions(state: ChatRunState) {
   /** Sends the last message again when its run failed. The conversation keeps one copy of it. */
   async function retry(): Promise<void> {
     const conversation = idleConversation();
-    const last = conversation?.messages.at(-1);
-    if (!conversation || last?.role !== "user") return;
+    const last = unansweredMessage(conversation);
+    if (!conversation || !last) return;
+    conversation.messages = conversation.messages.slice(0, conversation.messages.indexOf(last) + 1);
     const same = lastSent?.conversationId === conversation.id && lastSent.text === last.content;
     await ask(conversation.id, new Set(conversation.messages.map((message) => message.id)), {
       ...(same ? lastSent : {}), text: last.content, retry: true,
     });
+  }
+
+  /** Lets the task that was stopped in this chat run on, as on the task page. False: there is none. */
+  async function resumeTask(): Promise<boolean> {
+    const conversation = idleConversation();
+    const task = conversation && await pausedTaskOf(desktopApi, conversation).catch(() => undefined);
+    if (!task) return false;
+    state.runError.value = undefined;
+    hold(task.conversationId);
+    try {
+      await desktopApi.agentTasks.resume(task.id);
+      const ended = await desktopApi.conversations.get(task.conversationId);
+      if (shown(task.conversationId)) {
+        state.current.value = ended;
+        state.clearLiveResponse();
+      }
+    } catch (error: unknown) {
+      await showFailure(task.conversationId, error);
+    } finally {
+      settle(task.conversationId);
+    }
+    return true;
   }
 
   /** The resume part a sent message was about; known until the app closes. */
@@ -185,7 +220,8 @@ export function createChatRunActions(state: ChatRunState) {
       }
       await state.refreshConversationList();
       if (decision.type === "accept" && approval.actionType === "agent_task.provision") {
-        const started = await startApprovedAgentTask(desktopApi, conversationId);
+        const started = await startApprovedAgentTask(desktopApi, conversationId, approval,
+          (error) => showFailure(conversationId, error));
         if (shown(conversationId)) {
           state.current.value = started;
           state.clearLiveResponse();
@@ -203,6 +239,7 @@ export function createChatRunActions(state: ChatRunState) {
   return {
     send,
     retry,
+    resumeTask,
     referenceOf,
     resolveApproval,
     /** True while a prompt or approval IPC for the conversation has not settled. */

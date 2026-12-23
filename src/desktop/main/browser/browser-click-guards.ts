@@ -23,6 +23,13 @@ export type ClickTargetHint = ReadOnlyWebmailClickTarget & { typeAttribute?: str
 const SUBMIT_TEXT_PATTERN =
   /(提交|投递|申请|应聘|发送|发布|保存并提交|一键投递|立即投递|立即申请|\b(?:submit|send|apply|post|deliver)\b)/i;
 
+/**
+ * Last steps that never say "submit". Judged only on what a button shows: a list entry such as
+ * "已完成学业" is an answer and sends nothing.
+ */
+const FINAL_BUTTON_PATTERN =
+  /((?<!已|未)完成|报名|交卷|寄出|确认无误|\b(?:finish|finali[sz]e|complete|enrol+|register|sign up|i'?m interested|confirm (?:and|application|my|your|details))\b)/iu;
+
 const SOFT_NEXT_PATTERN = /(下一步|继续|next|continue)/i;
 
 export interface ClickGuardResult {
@@ -69,6 +76,14 @@ export function evaluateClickTarget(
     };
   }
 
+  const final = finalButtonWord(hint);
+  if (final) {
+    return {
+      allow: false,
+      reason: `目标按钮疑似最后一步（匹配到「${final}」），点击可能直接送出申请，Agent 禁止点击；请让用户手动点击`,
+    };
+  }
+
   if (
     hint.inForm &&
     haystack &&
@@ -99,7 +114,7 @@ export function isSubmissionTarget(hint: ClickTargetHint): boolean {
     hint.ariaLabel, hint.text, hint.value, hint.name,
     hint.id, hint.testId, hint.title,
   ].join(" | ");
-  if (SUBMIT_TEXT_PATTERN.test(haystack)) return true;
+  if (SUBMIT_TEXT_PATTERN.test(haystack) || finalButtonWord(hint)) return true;
   return hint.inForm && SOFT_NEXT_PATTERN.test(haystack) &&
     (type === "submit" || (tag === "button" && !type));
 }
@@ -117,6 +132,14 @@ function isFormSubmitControl(hint: ClickTargetHint): boolean {
   const tag = hint.tagName.toLowerCase();
   if (tag === "input") return type === "submit" || type === "image";
   return tag === "button" && type !== "button" && type !== "reset";
+}
+
+function finalButtonWord(hint: ClickTargetHint): string {
+  const isButton = ["button", "a", "input"].includes(hint.tagName.toLowerCase()) || hint.role === "button";
+  const isAnswer = ["option", "radio", "checkbox", "switch", "menuitem", "combobox"].includes(hint.role ?? "");
+  if (!isButton || isAnswer) return "";
+  const shown = [hint.ariaLabel, hint.text, hint.tagName === "INPUT" ? hint.value : "", hint.title].join(" | ");
+  return firstMatch(shown, FINAL_BUTTON_PATTERN);
 }
 
 function firstMatch(input: string, pattern: RegExp): string {

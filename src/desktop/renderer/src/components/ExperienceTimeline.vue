@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ExperienceTimelineGroup } from "../../../../experience/timeline-model";
+import { vRoving } from "../lib/roving-list";
 import ExperienceTimelineItem from "./ExperienceTimelineItem.vue";
 
 defineProps<{
@@ -13,7 +14,7 @@ defineEmits<{ select: [experienceId: string] }>();
 </script>
 
 <template>
-  <div class="experience-timeline" :aria-label="$t('经历时间线')">
+  <div v-roving="'.experience-timeline-item'" class="experience-timeline" role="group" :aria-label="$t('经历时间线')">
     <section v-for="group in groups" :key="group.key" class="experience-year-group">
       <h2>{{ $t(group.label) }}</h2>
       <div class="experience-year-items">

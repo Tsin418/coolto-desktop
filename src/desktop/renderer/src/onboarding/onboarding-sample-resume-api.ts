@@ -28,6 +28,7 @@ export function createOnboardingSampleResumeApi(
     },
     edit: blocked,
     setLineSpacing: blocked,
+    fitToPage: blocked,
     restore: blocked,
     accept: async (artifactId) => {
       requireDraft(artifactId);

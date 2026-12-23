@@ -1,3 +1,4 @@
+import type { JobPage } from "../../../jd/page/job-page-types.js";
 import type { JobRepositorySnapshot } from "../../../job-assets/repository-types.js";
 import type {
   JdFormInput,
@@ -13,6 +14,8 @@ export type {
   JdWriteProposal,
 } from "../../../jd/library-types.js";
 
+export type { JobPage, JobPageLink } from "../../../jd/page/job-page-types.js";
+
 /** A resume as a person sees it: the saved one, its local draft, or both. */
 export interface ResumeTarget {
   resumeId?: string | null | undefined;
@@ -24,6 +27,8 @@ export interface ResumeDeleteProposal { id: string; applications: number }
 
 export interface JobAssetsDesktopApi {
   get(): Promise<JobRepositorySnapshot>;
+  /** Reads the job behind a public link into the form; nothing is saved. */
+  readJobPage(url: string): Promise<JobPage>;
   prepareJdCreate(input: JdFormInput): Promise<JdWriteProposal>;
   prepareJdUpdate(input: { jdId: string; changes: JdFormInput }): Promise<JdWriteProposal>;
   prepareJdStatus(input: { jdId: string; archived: boolean }): Promise<JdWriteProposal>;

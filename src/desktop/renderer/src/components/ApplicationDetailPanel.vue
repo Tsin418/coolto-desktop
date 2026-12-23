@@ -99,7 +99,7 @@ function save(): void {
     <header class="tracker-detail-header">
       <div>
         <span>{{ $t('投递详情') }}</span>
-        <strong>{{ application.companyName }}</strong>
+        <strong role="heading" aria-level="2">{{ application.companyName }}</strong>
         <small>{{ application.roleName }}</small>
       </div>
       <IconButton :icon="X" :label="$t('关闭详情')" @click="$emit('close')" />
@@ -122,7 +122,7 @@ function save(): void {
     <div v-if="error" class="tracker-detail-error" role="alert">{{ error }}</div>
 
     <nav class="tracker-detail-tabs" :aria-label="$t('投递详情分区')">
-      <button v-for="tab in DETAIL_TABS" :key="tab.id" type="button" :class="{ active: activeTab === tab.id }" @click="activeTab = tab.id">{{ $t(tab.label) }}</button>
+      <button v-for="tab in DETAIL_TABS" :key="tab.id" type="button" :class="{ active: activeTab === tab.id }" :aria-current="activeTab === tab.id ? 'true' : undefined" @click="activeTab = tab.id">{{ $t(tab.label) }}</button>
     </nav>
 
     <form v-if="activeTab === 'overview' && editing" class="tracker-detail-edit app-scrollbar" @submit.prevent="save">

@@ -1,10 +1,13 @@
 import type {
   ResumeDraftDetail,
   ResumeDraftEditInput,
+  ResumeDraftFitInput,
   ResumeDraftLineSpacingInput,
   ResumeDraftRestoreInput,
 } from "../../shared/types.js";
 import { updateDraftWorkspace, withFirstVersion } from "../../../resume/draft/projection.js";
+import { resumeTextSizePercent } from "../../../resume/layout-text-size.js";
+import type { ResumeWorkspace } from "../../../resume/workspace/types.js";
 import { ResumeManualEditor } from "../../../resume/draft/manual-editor.js";
 import { ResumeDraftService } from "./resume-draft-service.js";
 import { restoreDraftCheckpoint } from "./draft-restore.js";
@@ -51,19 +54,33 @@ export class ResumeDraftEditingService {
   public async setLineSpacing(
     input: ResumeDraftLineSpacingInput,
   ): Promise<ResumeDraftDetail> {
+    const size = input.textSizePercent;
+    return this.changeLayout(input, (workspace) => size === 100 && input.scalePercent === 100
+      ? "还原默认" : size !== undefined && size !== resumeTextSizePercent(workspace.structure) ? "调整字号" : "调整行间距",
+    (workspace) => this.editor.setLineSpacing(workspace, input.scalePercent, size));
+  }
+
+  public async fitToPage(input: ResumeDraftFitInput): Promise<ResumeDraftDetail> {
+    return this.changeLayout(input, () => "适应页面", (workspace) => this.editor.fitToPage(workspace));
+  }
+
+  /** Every layout change: only for the revision on screen, never over an open AI change, one checkpoint. */
+  private async changeLayout(
+    input: ResumeDraftFitInput,
+    label: (workspace: ResumeWorkspace) => string,
+    change: (workspace: ResumeWorkspace) => Promise<ResumeWorkspace>,
+  ): Promise<ResumeDraftDetail> {
     const current = await this.drafts.get(input.artifactId);
     if (current.workspace.revision !== input.expectedRevision) {
       throw new Error(
-        `简历已变化到修订 ${current.workspace.revision}，请重新调整行间距`,
+        `简历已变化到修订 ${current.workspace.revision}，请重新调整版面`,
       );
     }
     if (current.pendingChange) {
       throw new Error("请先接受或拒绝当前 AI 修改");
     }
-    const workspace = await this.editor.setLineSpacing(
-      current.workspace,
-      input.scalePercent,
-    );
+    const workspace = await change(current.workspace);
+    if (workspace === current.workspace) return toResumeDraftDetail(current);
     const updated = updateDraftWorkspace(
       withFirstVersion(current),
       requireConversationId(current.conversationIds),
@@ -74,7 +91,7 @@ export class ResumeDraftEditingService {
       await this.drafts.checkpoint(
         updated.artifactId,
         "manual_edit",
-        "调整行间距",
+        label(current.workspace),
       ),
     );
   }

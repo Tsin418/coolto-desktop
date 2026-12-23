@@ -6,15 +6,16 @@ import type { MaterialView } from "@desktop/types/material";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import MaterialLibraryStatusFilter from "./MaterialLibraryStatusFilter.vue";
 
+/** v-model waits for the end of a composition: the list does not filter by half-typed pinyin. */
+const queryText = defineModel<string>("query", { required: true });
+
 defineProps<{
-  query: string;
   status: MaterialView["status"] | "";
   loading: boolean;
   busy: boolean;
   apiReady: boolean;
 }>();
 const emit = defineEmits<{
-  "update:query": [value: string];
   "update:status": [value: MaterialView["status"] | ""];
   toggleSidebar: [];
   importFiles: [];
@@ -92,10 +93,9 @@ onBeforeUnmount(() => window.removeEventListener("click", closeOutside, true));
       <label class="material-library-search">
         <Search :size="15" aria-hidden="true" />
         <input
-          :value="query"
+          v-model="queryText"
           :placeholder="$t('搜索材料')"
           :aria-label="$t('搜索材料')"
-          @input="$emit('update:query', ($event.target as HTMLInputElement).value)"
         />
       </label>
       <MaterialLibraryStatusFilter

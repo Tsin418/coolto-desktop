@@ -3,6 +3,7 @@
  * still be matched. Every line is copied from the text as it stands; nothing is reworded.
  */
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
+import { isMarkedHeading, markedHeadingKind, withoutHeadingMark } from "./posting-marked-heading.js";
 import { factsOf, headingKind, isPageButton, namesPay, withoutFacts, type PostingHeading, type PostingSection } from "./posting-vocabulary.js";
 
 export { readJdTextHints, type JdTextHints } from "./posting-identity.js";
@@ -26,7 +27,7 @@ const DUTIES = /职责|内容|负责|做|responsib|duties|\bdo(?:ing)?$|\bown$|\
 const LABEL_LENGTH = 14;
 
 export function splitRequirementLines(rawText: string): JdRequirementLines {
-  const lines = postingLines(rawText);
+  const lines = postingLines(rawText, true);
   const sectioned = readSections(lines);
   // Without any heading, only what the posting itself lists is certain to be a requirement.
   const found = sectioned ?? lines.filter((line) => hasBullet(line) && !isAside(line))
@@ -41,6 +42,11 @@ export function splitRequirementLines(rawText: string): JdRequirementLines {
     result[target].push(text.slice(0, MAX_JD_REQUIREMENT_LENGTH));
   }
   return result;
+}
+
+/** Whether a text describes one job under headings, or only mentions jobs. */
+export function hasRequirementSections(rawText: string): boolean {
+  return blocksOf(postingLines(rawText, true)).some(({ kind }) => kind === "required" || kind === "container");
 }
 
 function readSections(lines: readonly string[]): Item[] | undefined {
@@ -64,7 +70,12 @@ function blocksOf(lines: readonly string[]): Block[] {
   const blocks: Block[] = [];
   for (const [index, line] of lines.entries()) {
     const { heading, name, rest } = readHeading(line);
-    if (!heading) { blocks.at(-1)?.lines.push(line); continue; }
+    if (!heading) {
+      // A heading of its own words divides a list; with nothing below it, it is an item in bold.
+      const divides = isMarkedHeading(line) && lines[index + 1] !== undefined && !isMarkedHeading(lines[index + 1]!);
+      if (!divides) blocks.at(-1)?.lines.push(withoutHeadingMark(line));
+      continue;
+    }
     if (heading === "field" && rest.trim() && hasBullet(lines[index + 1] ?? "")) continue;
     blocks.push({ kind: heading, name, lines: rest.trim() ? [rest.trim()] : [] });
   }
@@ -100,9 +111,10 @@ function isAside(line: string): boolean {
     || /^(?:\p{Script=Han}{1,3}(?:女士|先生|小姐)(?:\s|$)|HR(?:\s|[\p{Script=Han}]{0,4}$))/u.test(text);
 }
 
-function readHeading(line: string): { heading?: PostingHeading; name: string; rest: string } {
+function readHeading(marked: string): { heading?: PostingHeading; name: string; rest: string } {
+  const line = withoutHeadingMark(marked);
   const mark = /[:：\t]/u.exec(line);
   const name = withoutBullet(mark ? line.slice(0, mark.index) : line);
-  const heading = headingKind(name);
+  const heading = isMarkedHeading(marked) ? markedHeadingKind(name) : headingKind(name);
   return heading ? { heading, name, rest: mark ? line.slice(mark.index + 1) : "" } : { name, rest: line };
 }

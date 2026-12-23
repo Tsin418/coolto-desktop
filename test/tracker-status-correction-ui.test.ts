@@ -152,3 +152,24 @@ test("the status history marks a correction", async (t) => {
   assert.doesNotMatch(rows[1]!, /更正/u);
   assert.match(rows[2]!, /更正/u);
 });
+
+// The first entry, "application recorded", is in the list too: the heading said 0 above one entry.
+test("the number beside the status history is the number of entries below it", async (t) => {
+  const event = {
+    id: "e1", applicationId: "app", fromStatus: "applied", toStatus: "screening", reason: null,
+    occurredAt: "2026-12-02T02:00:00.000Z", operationId: "e1", createdAt: "2026-12-02T02:00:00.000Z",
+  };
+  for (const [application, events, expected] of [
+    [applicationRecord("app", { status: "applied" }), [], 1],
+    [applicationRecord("app", { status: "screening" }), [event], 2],
+    // The status was saved without its history entry; the page adds one for it.
+    [applicationRecord("app", { status: "screening", syncStatus: "pending" }), [], 2],
+  ] as const) {
+    const view = mountSfc(await loadComponent("ApplicationRecordPanel"),
+      { application, events, notes: [], interviews: [] });
+    t.after(view.unmount);
+    const history = view.root.byClass("tracker-status-history")[0]!;
+    assert.equal(history.byTag("li").length, expected);
+    assert.equal(history.byTag("header")[0]!.byTag("span")[0]!.text, String(expected));
+  }
+});

@@ -19,13 +19,19 @@ export interface JdTextHints {
 const HEAD_LINES = 24;
 const TITLE = "(?:招聘|应聘)?(?:职位|岗位)(?:名称)?|job title|position|role|title";
 const COMPANY = "(?:公司|企业)(?:名称|全称)?|招聘(?:单位|公司)|用人单位|company(?: name)?|employer";
-const PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|地点|城市|地址|(?:work |job )?location";
+const PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|地点|城市|地址|(?:work |job |office )?location|place of work|workplace";
 /** These name their value even without a colon: beside them, or on the next line. */
 const FULL_TITLE = "(?:职位|岗位)名称|job title";
 const FULL_COMPANY = "(?:公司|企业)(?:名称|全称)|company name";
 const FULL_PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|(?:work |job )?location";
 const RECRUITING = /^(?:[【\[（(]?(?:急招|急聘|诚聘|诚招|招聘|直招|热招|内推|社招|校招|高薪(?:诚)?聘|re|fwd?|subject|主题|转发)[】\]）)]?[|｜:：\s!！]*)+/iu;
 const HEADCOUNT = /\s*(?:[一二两三四五六七八九十\d]+|若干)\s*[名人]$/u;
+
+/** The employer a text names under a label, as the company box beside a posting does. */
+export function labelledCompany(text: string): string | undefined {
+  const named = labelled(postingLines(text), COMPANY, FULL_COMPANY).filter((value) => value.length <= 60 && !isPageButton(value));
+  return named.length === 1 ? named[0] : undefined;
+}
 
 export function readJdTextHints(rawText: string): JdTextHints {
   const lines = postingLines(rawText);
@@ -66,6 +72,17 @@ function titlesOf(lines: readonly string[], head: readonly string[]): string[] {
 
 function listsRoles(lines: readonly string[]): boolean {
   return lines.filter((line) => hasBullet(line) && rolesIn(line).length > 0).length > 1;
+}
+
+/** The job a line names, by a label or by nothing but its title. */
+export function titleOnLine(line: string): string | undefined {
+  if (!line.trim() || line.length > 120) return undefined;
+  const text = line.replace(/^\s*#{1,6} +/u, "").replace(/\*\*/gu, "")
+    .replace(/^\s*[【\[（(]?(?:岗位|职位|job|position|role) ?[一二三四五六七八九十\d]{1,3}[】\]）)]?\s*[、.．:：]?\s*/iu, "").trim();
+  const [named] = labelled([text], TITLE, undefined);
+  if (named) return named.length <= 60 && !/[。！？!?，,]/u.test(named) ? named.replace(HEADCOUNT, "").trim() : undefined;
+  const roles = rolesIn(text);
+  return roles.length === 1 ? roles[0] : undefined;
 }
 
 function rolesIn(line: string): string[] {
@@ -126,11 +143,18 @@ function labelled(lines: readonly string[], names: string, full: string | undefi
   return [...new Set(values)];
 }
 
-/** A table with its headings in the first row and one job below it. */
+const TABLE_LABEL = /(?:名称|岗位|职位|公司|单位|地点|城市|日期|人数|部门|学历|性质|类别|薪[资酬]|待遇|经验|时间|对象|编号|年限)$/u;
+
+/** A table with its headings in the first row and one job below it, or with label and value side by side. */
 function tableValue(line: string, next: string | undefined, names: string): string | undefined {
   const cells = line.split("\t").map((cell) => cell.trim());
   const values = next?.split("\t").map((cell) => cell.trim()) ?? [];
-  if (cells.length < 3 || cells.length !== values.length) return undefined;
+  if (cells.length < 3) return undefined;
   const at = cells.findIndex((cell) => new RegExp(`^(?:${names})$`, "iu").test(cell));
-  return at < 0 ? undefined : values[at];
+  if (at < 0) return undefined;
+  const isLabel = (cell: string | undefined) => cell !== undefined && cell.length <= 10 && TABLE_LABEL.test(cell);
+  const pairs = cells.length % 2 === 0 && at % 2 === 0 && !isLabel(cells[at + 1])
+    && (cells.length !== values.length || isLabel(values[at]));
+  if (pairs) return cells[at + 1];
+  return cells.length === values.length ? values[at] : undefined;
 }

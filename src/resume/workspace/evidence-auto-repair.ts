@@ -1,4 +1,4 @@
-import { extractEvidenceNumbers } from "../evidence-numbers.js";
+import { evidenceSupports, numericClaims } from "../evidence-dates.js";
 import { EvidenceValidationError } from "../evidence-validation.js";
 import { parseEvidenceId } from "../quality/evidence-candidates.js";
 import type { AvailableEvidenceCandidate } from "../quality/types.js";
@@ -178,14 +178,8 @@ function addNumberCoverage(
   const citedText = excerpts
     .map((excerpt) => excerpt.sourceQuote)
     .join("\n");
-  const sourceNumbers = extractEvidenceNumbers(citedText);
-  let remaining = [
-    ...new Set(
-      extractEvidenceNumbers(bulletText).filter(
-        (value) => !sourceNumbers.includes(value),
-      ),
-    ),
-  ];
+  const cited = evidenceSupports(citedText);
+  let remaining = numericClaims(bulletText).filter((claim) => !cited(claim));
   const added: SourceEvidenceExcerpt[] = [];
   const capacity = Math.max(0, MAX_EXCERPTS_PER_BULLET - excerpts.length);
   for (let guard = 0; guard < capacity && remaining.length; guard += 1) {
@@ -204,9 +198,8 @@ function addNumberCoverage(
       bulletId,
       evidenceIds: [candidate.evidenceId],
     });
-    remaining = remaining.filter(
-      (value) => !extractEvidenceNumbers(candidate.sourceQuote).includes(value),
-    );
+    const covered = evidenceSupports(candidate.sourceQuote);
+    remaining = remaining.filter((claim) => !covered(claim));
   }
-  return { excerpts: [...excerpts, ...added], unmatched: remaining };
+  return { excerpts: [...excerpts, ...added], unmatched: [...new Set(remaining.map(({ value }) => value))] };
 }

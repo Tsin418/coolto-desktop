@@ -104,6 +104,7 @@ export function createOnboardingSampleRuntime(
       rename: blocked, select: blocked, delete: async () => undefined,
     },
     jobAssets: {
+      readJobPage: blocked,
       prepareJdCreate: blocked, prepareJdUpdate: blocked, prepareJdStatus: blocked,
       prepareJdDelete: blocked, executeJdProposal: blocked,
       renameResume: blocked, copyResume: blocked, prepareResumeDelete: blocked, executeResumeDelete: blocked,

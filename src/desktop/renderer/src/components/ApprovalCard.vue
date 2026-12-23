@@ -80,7 +80,6 @@ function accept(): void {
     role="region"
     :aria-labelledby="titleId"
     :aria-describedby="descriptionId"
-    aria-live="polite"
     :data-approval-action-type="request.actionType"
   >
     <header class="approval-heading">

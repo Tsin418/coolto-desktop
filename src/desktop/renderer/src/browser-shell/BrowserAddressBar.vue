@@ -159,7 +159,7 @@ function toNavigableUrl(raw: string): string {
 .nav-button:hover:not(:disabled), .nav-button:focus-visible { background: var(--surface-hover); }
 .nav-button:active:not(:disabled) { transform: scale(.98); }
 .nav-button:focus-visible { outline: 2px solid var(--browser-accent); outline-offset: 2px; }
-.nav-button:disabled { opacity: .34; cursor: default; }
+.nav-button:disabled { opacity: .7; cursor: default; }
 .omnibox { flex: 1; min-width: 0; height: 34px; display: flex; align-items: center;
   gap: 8px; padding-inline: 11px 14px; border: 0; border-radius: 18px;
   background: var(--browser-surface); transition: background-color var(--motion-fast)

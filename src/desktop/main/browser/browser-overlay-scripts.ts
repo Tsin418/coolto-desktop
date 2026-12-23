@@ -1,4 +1,4 @@
-import type { BrowserFieldWriteRecord } from "../../../browser/types.js";
+import type { BrowserFieldWriteRecord, OpenField } from "../../../browser/types.js";
 import type { BrowserLocale } from "../../shared/types.js";
 import { OVERLAY_FIELD_RUNTIME_SCRIPT } from "./browser-overlay-script-fields.js";
 import { OVERLAY_STYLE_READINESS_SCRIPT } from "./browser-overlay-script-readiness.js";
@@ -25,6 +25,7 @@ const COPY = {
     field: "审核字段：", accept: "✓ 接受", reject: "× 拒绝",
     pending: "待审核", accepted: "已接受", rejected: "已拒绝",
     rejectedByHand: "请在网页上重选",
+    open: "还有 {total} 项必填要你自己完成：{names}", more: " 等", separator: "、",
   },
   "en-US": {
     region: "Fill review", title: "Coolto filled these fields. Review each change.",
@@ -32,6 +33,7 @@ const COPY = {
     field: "Review field: ", accept: "✓ Accept", reject: "× Reject",
     pending: "Pending", accepted: "Accepted", rejected: "Rejected",
     rejectedByHand: "Choose again on the page",
+    open: "{total} required left for you: {names}", more: " …", separator: ", ",
   },
 } as const;
 
@@ -44,9 +46,11 @@ export function buildOverlayCss(theme: BrowserOverlayTheme): string {
 export function buildOverlayInjectScript(
   records: BrowserFieldWriteRecord[],
   locale: BrowserLocale,
+  openFields: readonly OpenField[] = [],
 ): string {
   return `(async () => {
   const RECORDS = ${JSON.stringify(records)};
+  const OPEN_TEXT = ${JSON.stringify(openFieldsText(openFields, locale))};
   const COPY = ${JSON.stringify(COPY[locale])};
   const MASK_ID = ${JSON.stringify(MASK_ID)};
   const TOOLBAR_ID = ${JSON.stringify(TOOLBAR_ID)};
@@ -70,6 +74,14 @@ ${OVERLAY_FIELD_RUNTIME_SCRIPT}
 ${OVERLAY_STYLE_READINESS_SCRIPT}
 ${OVERLAY_UI_RUNTIME_SCRIPT}
 })();`;
+}
+
+function openFieldsText(fields: readonly OpenField[], locale: BrowserLocale): string {
+  if (fields.length === 0) return "";
+  const copy = COPY[locale];
+  const names = fields.slice(0, 6).map((field) => field.label.slice(0, 40)).join(copy.separator);
+  return copy.open.replace("{total}", String(fields.length))
+    .replace("{names}", () => names + (fields.length > 6 ? copy.more : ""));
 }
 
 export function buildOverlayPollScript(): string {
@@ -141,7 +153,7 @@ ${OVERLAY_VIEWPORT_RUNTIME_SCRIPT}
       || entry.reject.getAttribute('aria-pressed') !== String(fieldDecision === 'rejected')
       || entry.decision.textContent !== (fieldDecision === 'accepted'
         ? copy.accepted : fieldDecision !== 'rejected' ? copy.pending
-        : entry.record.elementType === 'choice' ? copy.rejectedByHand : copy.rejected)) return null;
+        : ['choice', 'radio'].includes(entry.record.elementType) ? copy.rejectedByHand : copy.rejected)) return null;
     if (!offscreen) {
       const badgeStyle = getComputedStyle(entry.badge);
       if (badgeStyle.position !== 'absolute' || badgeStyle.pointerEvents !== 'auto'

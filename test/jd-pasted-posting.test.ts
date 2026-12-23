@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findDuplicateJd } from "../src/jd/duplicates.js";
+import { findDuplicateJd, namesCompany } from "../src/jd/duplicates.js";
 import { readJdTextHints, splitRequirementLines } from "../src/jd/requirement-lines.js";
 
 const lines = (text: string) => {
@@ -105,4 +105,53 @@ test("a hostile posting does not hold up the window", () => {
     readJdTextHints(text.replaceAll(/(.{80})/gu, "$1\n"));
     assert.ok(Date.now() - started < 1500, `${unit}: ${Date.now() - started} ms`);
   }
+});
+
+// The city was cut off both names, so every "…银行" and every "…大学" was one employer.
+test("employers that differ in their city are two employers", () => {
+  const jd = (company: string, rawText = company) => ({ id: company, title: "客户经理", company, rawText, sourceUrl: null });
+  for (const [one, other] of [["上海银行", "北京银行"], ["南京大学", "北京大学"], ["广州农商银行", "成都农商银行"], ["西安交通大学", "上海交通大学"]] as const) {
+    assert.equal(findDuplicateJd(jd(one), [jd(other)]), null, `${one} / ${other}`);
+  }
+  for (const [one, other] of [["深圳青橙数科有限公司", "青橙数科"], ["深圳市青橙数科", "深圳青橙数科有限公司"], ["上海银行", "上海银行股份有限公司"]] as const) {
+    assert.equal(findDuplicateJd(jd(one), [jd(other)])?.reason, "same_title_company", `${one} / ${other}`);
+  }
+  const asks = "任职要求：\n1、熟悉信贷\n2、本科以上\n3、有客户资源";
+  assert.equal(findDuplicateJd(jd("上海银行", `上海银行\n${asks}`), [jd("北京银行", `北京银行\n${asks}`)]), null);
+});
+
+test("a posting names the employer only when it names that one", () => {
+  assert.equal(namesCompany("上海银行诚聘客户经理", "北京银行"), false);
+  assert.equal(namesCompany("公司近地铁，大学英语四级", "南京大学"), false);
+  assert.equal(namesCompany("公司近地铁", "上海地铁"), false);
+  assert.equal(namesCompany("上海银行诚聘客户经理", "上海银行股份有限公司"), true);
+  assert.equal(namesCompany("青橙数科诚聘", "深圳青橙数科有限公司"), true);
+  assert.equal(namesCompany("来自上海的青橙数科", "深圳青橙数科有限公司"), true);
+});
+
+// Read in the window the user types in, so a second here is a second without any answer.
+test("a strange page is read at once", () => {
+  const pages = [
+    Array.from({ length: 5000 }, (_, index) => `关于甲乙${index}`).join("\n"),
+    `1${" ".repeat(49_000)}x`, `公司${"\t".repeat(49_000)}x`, `任职要求：\n1、a${" \t".repeat(24_000)}b`,
+  ];
+  for (const page of pages) {
+    const started = performance.now();
+    readJdTextHints(page);
+    splitRequirementLines(page);
+    const took = performance.now() - started;
+    assert.ok(took < 700, `${took.toFixed(0)} ms for ${JSON.stringify(page.slice(0, 12))}`);
+  }
+});
+
+test("the site a posting was copied from is not the employer, and a role is not a place", () => {
+  for (const [text, title] of [
+    ["后端工程师\nBOSS直聘\n来自BOSS直聘\n职位要求：\n1、Go", "后端工程师"],
+    ["数据分析师\n拉勾招聘\n拉勾招聘是互联网招聘平台\n任职要求\n1、SQL", "数据分析师"],
+    ["Backend Engineer\nLinkedIn\nJoin LinkedIn to apply\nRequirements:\n- Go", "Backend Engineer"],
+    ["Physician Assistant, PA\nNight shift\nRequirements:\n- License", "Physician Assistant, PA"],
+    ["Sales Manager, IN\nRequirements:\n- CRM", "Sales Manager, IN"],
+  ] as const) assert.deepEqual(readJdTextHints(text), { title });
+  assert.equal(readJdTextHints("公司：BOSS直聘\n岗位：后端工程师").company, "BOSS直聘");
+  assert.equal(readJdTextHints("Backend Engineer\nPittsburgh, PA\nRequirements:\n- Go").location, "Pittsburgh, PA");
 });

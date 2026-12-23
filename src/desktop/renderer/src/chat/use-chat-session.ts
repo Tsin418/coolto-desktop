@@ -213,6 +213,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     confirmDialog,
     send: run.send,
     retry: run.retry,
+    resumeTask: run.resumeTask,
     referenceOf: run.referenceOf,
     resolveApproval: run.resolveApproval,
     openJdDetail: jd.openDetail,

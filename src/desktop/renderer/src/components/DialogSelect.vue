@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<{
   options: DialogSelectOption[];
   disabled?: boolean;
   invalid?: boolean;
-  describedBy?: string;
+  describedBy?: string | undefined;
   ariaLabel?: string;
   placeholder?: string;
 }>(), {
@@ -209,6 +209,7 @@ function onListKeydown(event: KeyboardEvent): void {
         >
           <button
             type="button"
+            tabindex="-1"
             class="dialog-select-option"
             :class="{ selected: option.value === modelValue, focused: index === focusedIndex }"
             :disabled="option.disabled"

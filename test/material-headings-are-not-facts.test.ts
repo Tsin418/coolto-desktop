@@ -14,7 +14,7 @@ const CONTENT = [
   "每周和投放同学开 1 次复盘会，说明 5 个渠道的差异", "【获奖】投放周报被采纳 3 次", "", "【第 2 页】", "写了 12 份周报",
 ].join("\n");
 
-async function source(evidenceSplit?: "sentences-v2") {
+async function source(evidenceSplit?: "sentences-v2" | "sentences-v3") {
   const { ready } = await createReadySaveFixture();
   const first = ready.sourceSnapshot.experiences[0]!;
   const snapshot = { ...ready.sourceSnapshot, evidenceSplit, experiences: [{ ...first, content: CONTENT }] };
@@ -25,7 +25,7 @@ async function source(evidenceSplit?: "sentences-v2") {
 // got these headings as facts: they had to be grouped, and were printed as bullets, such as
 // "【材料沉淀：对话补充材料｜2026-12-22】".
 test("the headings the app puts above added material are not offered as facts for a resume", async () => {
-  for (const split of ["sentences-v2", undefined] as const) {
+  for (const split of ["sentences-v3", "sentences-v2", undefined] as const) {
     const { snapshot } = await source(split);
     const expected = ["【亮点】搭建 1 个投放看板，覆盖 5 个渠道", "【我自己的小标题】",
       "每周和投放同学开 1 次复盘会，说明 5 个渠道的差异", "【获奖】投放周报被采纳 3 次", "写了 12 份周报"];

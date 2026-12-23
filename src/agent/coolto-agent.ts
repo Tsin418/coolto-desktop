@@ -2,14 +2,15 @@ import { Agent, convertToLlm, type AgentMessage, type AgentTool } from
   "@earendil-works/pi-agent-core";
 import { ApprovalManager } from "../approvals/approval-manager.js";
 import type { ApprovalDecision, ApprovalRequest } from "../approvals/types.js";
-import { isTransientModelError, MODEL_TRANSIENT_ERROR, OUTPUT_REPETITION_ERROR,
+import { modelCallError, OUTPUT_REPETITION_ERROR,
   outputRepetitionError, turnGovernorError } from "./agent-errors.js";
 import { AgentRunSignal } from "./agent-run-signal.js";
 import type { CooltoAgentListener, CooltoAgentOptions } from "./coolto-agent-types.js";
 import { subscribeCooltoAgent } from "./coolto-agent-subscription.js";
-import { isLongAnswer, keepAsCutOff, recoverFromOutputRepetition, recoverFromTurnGovernor,
+import { askAgain, isLongAnswer, keepAsCutOff, recoverFromOutputRepetition, recoverFromTurnGovernor,
   recoveryRequiresToolCall, recoveryStreamOptions } from "./model-output-recovery.js";
 import { wrapResumeGenerationFollowUp } from "./internal-prompt.js";
+import { isWorthAnotherTry } from "./provider-error-message.js";
 import { StreamingOutputRepetitionGuard, type OutputRepetitionReason } from "./output-repetition-guard.js";
 import { RunCompaction } from "./run-compaction.js";
 import type { TurnGovernor } from "./turn-governor.js";
@@ -114,9 +115,7 @@ export class CooltoAgent {
     const guardError = this.#guardStopError;
     if (guardError) return guardError;
     if (!this.#modelErrorMessage) return undefined;
-    return isTransientModelError(this.#modelErrorMessage)
-      ? MODEL_TRANSIENT_ERROR
-      : this.#modelErrorMessage;
+    return modelCallError(this.#modelErrorMessage);
   }
   public get toolNames(): string[] {
     return this.#agent.state.tools.map((tool) => tool.name);
@@ -178,13 +177,13 @@ export class CooltoAgent {
     }
     if (this.#outputRepetitionReason && !this.#stoppedForOutputRepetition) keepAsCutOff(this.#agent);
     if (
-      isTransientModelError(this.#modelErrorMessage) &&
+      isWorthAnotherTry(this.#modelErrorMessage) &&
       this.#transientRecoveryRemaining > 0 &&
-      this.#discardAbortedAssistantMessage()
+      this.#agent.state.messages.at(-1)?.role === "assistant"
     ) {
       this.#transientRecoveryRemaining -= 1;
       this.#modelErrorMessage = undefined;
-      await this.#agent.continue();
+      await askAgain(this.#agent);
     }
     await recoverFromTurnGovernor(this.#agent, this.#turnGovernor,
       this.#turnGovernorRecovery, this.#promptSequence);
@@ -219,7 +218,7 @@ export class CooltoAgent {
   public subscribe(listener: CooltoAgentListener): () => void {
     return subscribeCooltoAgent(this.#agent, this.#approvalManager, {
       transientRecoveryPending: () =>
-        isTransientModelError(this.#modelErrorMessage) && this.#transientRecoveryRemaining > 0,
+        isWorthAnotherTry(this.#modelErrorMessage) && this.#transientRecoveryRemaining > 0,
       guardStopError: () => this.#guardStopError,
       stoppedForOutputRepetition: () => this.#stoppedForOutputRepetition,
       turnGovernorStopReason: () => this.#turnGovernor?.stopReason,

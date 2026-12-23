@@ -15,6 +15,8 @@ export interface RestoreCount {
   invalid: number;
   /** New, but there is no free place for it here: skipped. */
   noRoom: number;
+  /** The list on this computer cannot be read: `invalid` then says nothing about the export. */
+  listUnreadable?: true;
 }
 
 export interface RestoreFileView {

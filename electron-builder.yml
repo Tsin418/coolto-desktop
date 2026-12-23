@@ -90,6 +90,10 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
+  # An uninstall never deletes the user's data (%APPDATA%\coolto-local-agent): a new installation
+  # finds it again. Whoever wants it gone uses "clear local data" in the app first.
+  # build/installer.nsh, which electron-builder adds by its name, removes the rest.
+  deleteAppDataOnUninstall: false
 linux:
   target:
     - AppImage

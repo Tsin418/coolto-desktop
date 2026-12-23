@@ -94,10 +94,15 @@ export interface ResumeDraftEditInput {
   createCheckpoint?: boolean;
 }
 
-export interface ResumeDraftLineSpacingInput {
+export interface ResumeDraftFitInput {
   artifactId: string;
   expectedRevision: number;
+}
+
+export interface ResumeDraftLineSpacingInput extends ResumeDraftFitInput {
   scalePercent: number;
+  /** Left out, the text keeps its size. */
+  textSizePercent?: number;
 }
 
 export interface ResumeDraftRestoreInput {

@@ -93,7 +93,10 @@ export interface ResumeCompileResult {
   availableHeightPx: number;
   bodyLineHeightPx: number;
   bodyFontSizePx: number;
+  /** Share of the page the content takes at the default text size and spacing: what the standard judges. */
   usageRatio: number;
+  /** Only when the user enlarged text or spacing: the share of the page as it is printed. */
+  printedUsageRatio?: number;
   effectiveTargetBand: ResumeLayoutTargetBand;
   bullets: ResumeBulletMeasurement[];
   violations: ResumeCompileViolation[];

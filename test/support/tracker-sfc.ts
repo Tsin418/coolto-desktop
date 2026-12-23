@@ -14,7 +14,7 @@ export function registerSfc(real: string[]): void {
 
 export async function loadComponent(name: string): Promise<any> {
   // desktop-api.ts reads the host bridge when it is first imported.
-  (globalThis as any).window ??= { coolto: {} };
+  ((globalThis as any).window ??= {}).coolto ??= {};
   const url = pathToFileURL(
     `${process.cwd()}/src/desktop/renderer/src/components/${name}.vue`,
   ).href;

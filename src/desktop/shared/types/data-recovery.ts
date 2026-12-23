@@ -28,6 +28,8 @@ export interface DataRecoveryDesktopApi {
   unfinished(): Promise<UnfinishedChangeKind | null>;
   dismissUnfinished(): Promise<void>;
   openFolder(): Promise<void>;
+  /** Keeps what does not open in a dated folder and starts with an empty workspace. */
+  setAside(): Promise<void>;
   /** Clears local data without opening it first. */
   clear(): Promise<LocalClearResultView>;
 }

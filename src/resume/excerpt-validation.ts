@@ -3,7 +3,7 @@ import type {
   BulletEvidenceBinding,
   SourceEvidenceExcerpt,
 } from "./source-types.js";
-import { extractEvidenceNumbers } from "./evidence-numbers.js";
+import { unsupportedNumericClaims } from "./evidence-dates.js";
 import { EvidenceValidationError } from "./evidence-error.js";
 import type {
   EvidenceValidationContext,
@@ -100,14 +100,11 @@ export function validateNumbers(
     binding.excerpts.map((excerpt) => excerpt.sourceQuote).join("\n"),
     additionalEvidence,
   ].filter(Boolean).join("\n");
-  const sourceNumbers = extractEvidenceNumbers(citedText);
-  const unsupported = extractEvidenceNumbers(binding.bulletText).filter(
-    (value) => !sourceNumbers.includes(value),
-  );
+  const unsupported = unsupportedNumericClaims(binding.bulletText, citedText);
   if (unsupported.length) {
     throw new EvidenceValidationError(
       "unsupported_numeric_claim",
-      `Bullet ${binding.bulletId} contains numbers absent from its cited source: ${Array.from(new Set(unsupported)).join(", ")}.`,
+      `Bullet ${binding.bulletId} contains numbers absent from its cited source: ${unsupported.join(", ")}.`,
       binding.bulletId,
     );
   }

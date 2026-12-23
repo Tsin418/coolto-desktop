@@ -132,3 +132,13 @@ test("no message is mistaken for a Coolto Credit or a stalled run further on", (
     assert.doesNotMatch(terminal, /Credit|连续无有效进展/u, text);
   }
 });
+
+// The error box, read aloud as an alert, showed "terminated" until the final answer replaced it.
+test("a connection that drops in the middle of the answer is never shown in the network's words", async () => {
+  const text = await shown((_request, response) => {
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "Half an ans" } }] })}\n\n`);
+    setTimeout(() => response.destroy(), 20);
+  });
+  assert.match(text, /^模型连接暂时中断/u);
+});

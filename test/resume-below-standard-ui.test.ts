@@ -249,8 +249,8 @@ test("a refused change is explained in the user's language, never with an intern
   const wrapped = (text: string) => new Error(`Error invoking remote method 'resume-drafts:edit': ${text}`);
   assert.equal(resumeErrorMessage(wrapped("ResumeWorkspaceError: Every candidate bullet must have exactly one evidence binding.")),
     "操作未完成，请重新打开当前内容后再试。");
-  assert.equal(resumeErrorMessage(wrapped("ResumeWorkspaceError: 继续增大行间距将超过一页，已保持原行间距")),
-    "继续增大行间距将超过一页，已保持原行间距");
+  assert.equal(resumeErrorMessage(wrapped("ResumeWorkspaceError: 继续增大字号或行间距将超过一页，已保持原来的版面")),
+    "继续增大字号或行间距将超过一页，已保持原来的版面");
   const error = "“97”在你的经历里没有出处，这处修改没有保存。请先在聊天中补充这条事实，或换成经历里已有的数字。";
   setLocale("en-US");
   const { root, unmount } = mountSfc(await loadComponent("ArtifactPanel"), {

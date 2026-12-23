@@ -31,7 +31,7 @@ export function derivedTitle(value: string): string {
     if (width > DERIVED_TITLE_WIDTH) {
       const word = /^(.+)\s\S*$/u.exec(title)?.[1];
       const insideWord = LATIN.test(segment) && LATIN.test(title.at(-1) ?? "");
-      return (insideWord && word ? word : title).trimEnd();
+      return `${(insideWord && word ? word : title).trimEnd()}…`;
     }
     title += segment;
   }

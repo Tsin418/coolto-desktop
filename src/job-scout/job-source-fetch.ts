@@ -1,6 +1,6 @@
 import type { JobSourceListing } from "../agent-task/browser-lead-types.js";
 import { decodeHtmlEntities } from "../net/html-entities.js";
-import { htmlToVisibleText } from "../net/html-visible-text.js";
+import { htmlToLines } from "../net/html-page.js";
 
 /** BrowserLeadStore keeps at most this much of a description. */
 const MAX_DESCRIPTION_CHARS = 100_000;
@@ -47,7 +47,7 @@ export function decodeHtmlEntitiesOnce(value: unknown): string {
   return decodeHtmlEntities(String(value ?? ""));
 }
 
-/** Uses the same linear tag scan and entity table as fetched pages (see src/net). */
+/** One line per paragraph and list item, read the same way as a job page (see src/net). */
 export function plainText(value: unknown): string {
-  return htmlToVisibleText(String(value ?? ""), MAX_DESCRIPTION_CHARS);
+  return htmlToLines(String(value ?? ""), MAX_DESCRIPTION_CHARS);
 }

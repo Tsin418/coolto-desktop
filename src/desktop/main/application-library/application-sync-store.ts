@@ -77,7 +77,8 @@ export class ApplicationSyncStore {
       ? this.store.resolveCreateIdentity("application", input.idempotencyKey, request)
       : { entityId: createUuidV7(), operationId: createUuidV7() };
     const existing = this.store.getEntity("application", identity.entityId);
-    if (existing && existing.operation !== "delete") return toApplicationRecord(existing);
+    if (existing?.operation === "delete") throw new Error("这张卡片保存过的内容已被删除，请重新添加");
+    if (existing) return toApplicationRecord(existing);
     const now = new Date().toISOString();
     this.store.enqueue({
       operationId: identity.operationId,

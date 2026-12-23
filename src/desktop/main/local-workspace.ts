@@ -3,6 +3,7 @@ import { app } from "electron";
 import type { CurrentUser } from "../../api/types.js";
 import { loadLocalEnv } from "../../config.js";
 import { LOCAL_DESKTOP_ORIGIN, createLocalDesktopUser } from "../../local-desktop.js";
+import { storageKeyOnDisk } from "./first-storage-key.js";
 import { createLocalDesktopIdentityStore } from "./local-desktop-identity-evidence.js";
 import type { LocalDesktopIdentity } from "./local-desktop-identity-store.js";
 import { createProfileLocalPayloadMerger } from "./profile/profile-local-sync-adapter.js";
@@ -16,14 +17,24 @@ export class LocalWorkspace {
   readonly #stores = new LocalStoreSession((ownerId) =>
     LocalSyncStore.open(LOCAL_DESKTOP_ORIGIN, ownerId, createProfileLocalPayloadMerger));
   #owner: CurrentUser | undefined;
+  #opening: Promise<CurrentUser> | undefined;
 
   public constructor() {
     loadLocalEnv();
   }
 
-  /** Opens the database of the person who uses this computer; repeated calls keep it open. */
-  public async open(): Promise<CurrentUser> {
+  /**
+   * Opens the database of the person who uses this computer; repeated calls keep it open. Calls at
+   * the same moment share one opening: a second one would close the database under the first.
+   */
+  public open(): Promise<CurrentUser> {
+    this.#opening ??= this.#open().finally(() => { this.#opening = undefined; });
+    return this.#opening;
+  }
+
+  async #open(): Promise<CurrentUser> {
     if (this.#owner && this.#stores.isOpen) return this.#owner;
+    await storageKeyOnDisk();
     const { userId, deviceId } = await this.#identity();
     await this.#stores.open(userId);
     // Set last: a reload must retry a database that did not open, not find an owner without data.

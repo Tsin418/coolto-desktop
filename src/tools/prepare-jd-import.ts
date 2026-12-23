@@ -210,7 +210,7 @@ function isSameJob(
   const fewer = Math.min(left.requirements.length, right.requirements.length);
   const sameText = alike(left.rawText, right.rawText);
   if (left.title.trim() === right.title.trim() && left.company === (right.company ?? null)) {
-    return sameText || fewer === 0 || shared > 0;
+    return sameText || shared * 2 > fewer || (fewer === 0 && left.company !== null);
   }
   return sameText && (fewer === 0 ? alike(left.title, right.title) : shared * 2 > fewer);
 }
