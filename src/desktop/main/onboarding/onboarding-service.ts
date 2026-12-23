@@ -51,7 +51,32 @@ export class OnboardingService {
     return (await this.state.read()) ?? initialStatus();
   }
 
-  public async start(locale: OnboardingLocale): Promise<OnboardingResult> {
+  /**
+   * One change of the tour at a time. A page that reloads during its first start asks again while
+   * the first answer is still being worked out: side by side they made two conversations of the
+   * tour, and skipping emptied only one.
+   */
+  #last: Promise<unknown> = Promise.resolve();
+  #inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const done = this.#last.then(change, change);
+    this.#last = done.catch(() => undefined);
+    return done;
+  }
+
+  public start(locale: OnboardingLocale): Promise<OnboardingResult> {
+    return this.#inTurn(() => this.#start(locale));
+  }
+  public advance(action: OnboardingAction, locale: OnboardingLocale): Promise<OnboardingResult> {
+    return this.#inTurn(() => this.#advance(action, locale));
+  }
+  public complete(locale: OnboardingLocale): Promise<OnboardingResult> {
+    return this.#inTurn(() => this.#complete(locale));
+  }
+  public skip(): Promise<OnboardingResult> {
+    return this.#inTurn(() => this.#skip());
+  }
+
+  async #start(locale: OnboardingLocale): Promise<OnboardingResult> {
     const current = await this.status();
     if (current.state === "completed") return { status: current, conversation: null };
     if (current.conversationId) {
@@ -82,7 +107,7 @@ export class OnboardingService {
     return { status, conversation };
   }
 
-  public async advance(
+  async #advance(
     action: OnboardingAction,
     locale: OnboardingLocale,
   ): Promise<OnboardingResult> {
@@ -100,7 +125,7 @@ export class OnboardingService {
     return { status, conversation };
   }
 
-  public async complete(locale: OnboardingLocale): Promise<OnboardingResult> {
+  async #complete(locale: OnboardingLocale): Promise<OnboardingResult> {
     const current = await this.#requireActive();
     if (current.step !== "complete") throw new Error("引导尚未完成全部真实流程");
     const conversation = await this.#append(
@@ -118,15 +143,17 @@ export class OnboardingService {
   }
 
   /** From the settings: forgets the finished tour, so the next start begins again. */
-  public async restart(): Promise<void> {
-    if ((await this.status()).state === "completed") await this.state.write(initialStatus());
+  public restart(): Promise<void> {
+    return this.#inTurn(async () => {
+      if ((await this.status()).state === "completed") await this.state.write(initialStatus());
+    });
   }
 
   public async clearLocal(): Promise<void> {
     await this.state.clear?.();
   }
 
-  public async skip(): Promise<OnboardingResult> {
+  async #skip(): Promise<OnboardingResult> {
     // Onboarding covers the workspace, so a state that cannot be read must not hold the user
     // there: skipping replaces it.
     const current = await this.status().catch(initialStatus);
