@@ -1,4 +1,6 @@
-import { ref } from "vue";
+import { ref, watch } from "vue";
+
+import { appLocale } from "../i18n/locale.js";
 
 /**
  * What a screen reader should say about something that changed on its own: an answer that is
@@ -25,6 +27,15 @@ export function announce(text: string): void {
     later(() => { announcement.value = ""; }, 8_000);
   }, 60);
 }
+
+/** Takes back what is said or about to be said. */
+export function silence(): void {
+  if (timer) clearTimeout(timer);
+  announcement.value = "";
+}
+
+// A sentence in the language just left would stay on the page, and be read, in the wrong one.
+watch(appLocale, silence, { flush: "sync" });
 
 const LONGEST_READ_ALOUD = 240;
 

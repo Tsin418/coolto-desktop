@@ -37,7 +37,9 @@ test("strategy fallback removes the failed turn narration", () => {
 
   assert.equal(result.length, 2);
   assert.equal(text(result.at(-1)), "现有经历与岗位匹配度太低，请选择下一步。");
-  assert.doesNotMatch(JSON.stringify(result), /WorkUnit|8000/u);
+  // Without the clock: the new message is stamped with the time, whose digits can hold "8000".
+  const said = JSON.stringify(result.map((message) => ({ ...message, timestamp: 0 })));
+  assert.doesNotMatch(said, /WorkUnit|8000/u);
 });
 
 test("file-backed update reports only the successful user outcome", () => {
