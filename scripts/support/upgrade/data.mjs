@@ -50,8 +50,12 @@ export async function sameData(run, version) {
     throw new Error(`Not the same as before: ${changed.map((kind) =>
       `${kind}\n  before ${JSON.stringify(run.before[kind]).slice(0, 600)}\n  now    ${JSON.stringify(now[kind]).slice(0, 600)}`).join("\n")}`);
   }
+  // Earlier answers with the same words are still on the page: wait for one more of them, or the
+  // check looks at the model before the app has reached it.
+  const answers = `document.body.innerText.split(${JSON.stringify(REPLY.again)}).length`;
+  const before = await app.js(answers);
   model.seen.keys.clear();
-  await ask(run, ASK.again, says(REPLY.again));
+  await ask(run, ASK.again, `${answers} > ${before}`);
   if (!model.seen.keys.has(MOCK_KEY)) throw new Error("The saved API key was not used");
   run.before = await app.js(contents);
   return describe(now.counts);
