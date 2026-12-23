@@ -11,6 +11,8 @@ export interface NumericClaim {
   dotted?: boolean;
   /** The month is a name ("Mar"), so the same name elsewhere in the source supports it too. */
   named?: boolean;
+  /** The day of a full date: without that date, only a source that writes it as a day supports it. */
+  day?: boolean;
 }
 interface DateMention { raw: string; dates: string[]; dotted?: boolean; named?: boolean }
 
@@ -57,7 +59,7 @@ export function numericClaims(text: string): NumericClaim[] {
       return [
         { value: year!, number: year!, date },
         { value: named ? raw : month!, number: month!, date, ...(named ? { named } : {}) },
-        ...(day ? [{ value: day, number: day, date }] : []),
+        ...(day ? [{ value: day, number: day, date, day: true }] : []),
       ];
     }));
   return [...claims, ...extractEvidenceNumbers(rest).map((value) => ({ value, number: value }))];
@@ -80,10 +82,14 @@ export function evidenceSupports(source: string): (claim: NumericClaim) => boole
     if (claim.date ? dates.has(claim.date) : years.has(claim.number)) return true;
     if (claim.dotted) return hasWhole(text, claim.number);
     if (claim.named && namesMonth(text, Number(claim.number))) return true;
+    // Neither does "12 人" vouch for the 12th.
+    if (claim.day) return statesDay(text, claim.number);
     // The month of a date needs a source that states a month: "5 人" does not vouch for May.
     if (claim.date && claim.number === String(Number(claim.date.slice(5, 7)))) {
       return dates.has(claim.date.slice(0, 7)) || statesMonth(text, claim.number);
     }
+    // The year of a full date is also held by another day of that month: "2021.05.10-12".
+    if (claim.date?.startsWith(`${claim.number}-`) && dates.has(claim.date.slice(0, 7))) return true;
     return numbers.has(claim.number);
   };
 }
@@ -120,6 +126,20 @@ function monthNumber(value: string): number {
 function statesMonth(text: string, month: string): boolean {
   const han = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"][Number(month) - 1]!;
   return new RegExp(String.raw`(?<![\d.十])(?:0?${month}|${han})(?:\s*[-–—~至到、]\s*\d{1,2})?\s*月`, "u").test(text);
+}
+
+/** "12 日", "12号", "12th", "May 12" or "12 May"; also inside "1-3 日", "May 12-14" and "2021.05.10-12". */
+function statesDay(text: string, day: string): boolean {
+  const d = `0?${day}`;
+  const name = `(?:${NAMES.map((item) => item[0]!.toUpperCase() + item.slice(1)).join("|")})`;
+  const range = String.raw`\s*[-–—~至到、]\s*`;
+  return [
+    String.raw`(?<![\d.])${d}(?:${range}\d{1,2})?\s*[日号]`,
+    String.raw`(?<![\d.])${d}(?:st|nd|rd|th)(?![a-z])`,
+    String.raw`(?<![A-Za-z])${name}\.?\s*(?:\d{1,2}${range})?${d}(?!\d)`,
+    String.raw`(?<![\d.])${d}\s+${name}(?![a-z])`,
+    String.raw`(?:19|20)\d{2}[-./]\d{1,2}[-./]\d{1,2}${range}${d}(?![\d./])`,
+  ].some((pattern) => new RegExp(pattern, "u").test(text));
 }
 
 /** Capitalized only: "may" and "march" are words as well. */
