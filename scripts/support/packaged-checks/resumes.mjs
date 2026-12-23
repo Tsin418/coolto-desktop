@@ -14,9 +14,10 @@ export async function generateResume(run) {
   const { app } = run;
   await ask(run, ASK.resume, "window.coolto.resumeDrafts.list().then((items) => items.length > 0)", 120_000);
   await app.until("the end of the generation", "!document.querySelector('[data-testid=chat-composer-stop]')", 120_000);
-  const draft = await app.js(`window.coolto.resumeDrafts.list().then(([item]) => window.coolto.resumeDrafts.get(item.artifactId))
+  const draft = await app.until("the stored resume", `window.coolto.resumeDrafts.list()
+    .then(([item]) => window.coolto.resumeDrafts.get(item.artifactId))
     .then((item) => ({ pages: item.compileResult.pageCount, usage: item.compileResult.usageRatio,
-      ready: item.generationReadiness.ready, text: JSON.stringify(item.structure) }))`);
+      ready: item.generationReadiness.ready, text: JSON.stringify(item.structure) }))`, 60_000);
   if (draft.pages !== 1) throw new Error(`The résumé has ${draft.pages} pages`);
   if (FACTS.some((fact) => !draft.text.includes(fact))) throw new Error("The résumé lacks facts from the imported files");
   if (!draft.ready) throw new Error("The résumé does not reach the standard, though the model wrote it from good evidence");

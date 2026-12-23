@@ -13,7 +13,13 @@ export function pageActions(session) {
     async until(what, expression, timeoutMs = 20_000) {
       const deadline = Date.now() + timeoutMs;
       for (;;) {
-        const value = await js(expression);
+        const value = await js(expression).catch((error) => {
+          // A page too busy to answer one request in time is slow, not gone: the time of this wait
+          // decides, and the line in the log keeps the slowness in sight.
+          if (!/^CDP request timed out/u.test(error?.message ?? "")) throw error;
+          console.warn(`slow page: one request got no answer in time while waiting for ${what}`);
+          return undefined;
+        });
         if (value) return value;
         if (Date.now() > deadline) throw new Error(`Waited ${timeoutMs / 1000}s for: ${what}`);
         await sleep(200);

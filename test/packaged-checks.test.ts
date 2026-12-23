@@ -14,6 +14,30 @@ interface PageReading {
 const { countDifferences, foreignChinese, localMinute, nextMinute, pageProblem } =
   await import(new URL("../scripts/support/packaged-checks/page-reading.mjs", import.meta.url).href) as PageReading;
 
+test("a wait of the packaged check outlasts a page that is slow to answer, and nothing else", async (context) => {
+  const { pageActions } = await import(new URL("../scripts/support/packaged-page.mjs", import.meta.url).href) as {
+    pageActions(session: { send(method: string): Promise<unknown> }): {
+      until(what: string, expression: string, timeoutMs?: number): Promise<unknown>;
+    };
+  };
+  const warnings = context.mock.method(console, "warn", () => undefined);
+  const slow = new Error("CDP request timed out: Runtime.evaluate");
+  let asked = 0;
+  const page = (answer: (count: number) => unknown) => pageActions({ send: async () => {
+    asked += 1;
+    const value = answer(asked);
+    if (value instanceof Error) throw value;
+    return { result: { value } };
+  } });
+
+  assert.equal(await page((count) => count === 1 ? slow : "ready").until("the resume", "x"), "ready");
+  assert.equal(asked, 2);
+  assert.match(String(warnings.mock.calls[0]?.arguments[0]), /slow page.*the resume/u);
+
+  await assert.rejects(page(() => slow).until("the resume", "x", 300), /Waited 0\.3s for: the resume/u);
+  await assert.rejects(page(() => new Error("TypeError: x is undefined")).until("the resume", "x"), /TypeError/u);
+});
+
 test("errors in the page are kept, and ordinary messages are not", () => {
   const log = (type: string, ...values: unknown[]) =>
     pageProblem({ method: "Runtime.consoleAPICalled", params: { type, args: values.map((value) => ({ value })) } });
