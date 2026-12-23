@@ -73,7 +73,9 @@ export function numericClaims(text: string): NumericClaim[] {
 export function evidenceSupports(source: string): (claim: NumericClaim) => boolean {
   const text = normalizeNumberText(source);
   const numbers = new Set(extractEvidenceNumbers(source));
-  const dates = new Set(readDates(source).mentions.flatMap((mention) => mention.dates));
+  // What the source says outside its dates: a month or a day inside a date belongs to that date.
+  const { mentions, rest } = readDates(source);
+  const dates = new Set(mentions.flatMap((mention) => mention.dates));
   // A date also states its year and month. The year alone never vouches for the year of another month.
   const years = new Set([...dates].map((date) => date.slice(0, 4)));
   for (const date of [...dates]) dates.add(date.slice(0, 7));
@@ -81,12 +83,12 @@ export function evidenceSupports(source: string): (claim: NumericClaim) => boole
   return (claim) => {
     if (claim.date ? dates.has(claim.date) : years.has(claim.number)) return true;
     if (claim.dotted) return hasWhole(text, claim.number);
-    if (claim.named && namesMonth(text, Number(claim.number))) return true;
+    if (claim.named && namesMonth(rest, Number(claim.number))) return true;
     // Neither does "12 人" vouch for the 12th.
-    if (claim.day) return statesDay(text, claim.number);
+    if (claim.day) return statesDay(rest, claim.number) || endsRange(text, claim.date!, claim.number);
     // The month of a date needs a source that states a month: "5 人" does not vouch for May.
     if (claim.date && claim.number === String(Number(claim.date.slice(5, 7)))) {
-      return dates.has(claim.date.slice(0, 7)) || statesMonth(text, claim.number);
+      return dates.has(claim.date.slice(0, 7)) || statesMonth(rest, claim.number);
     }
     // The year of a full date is also held by another day of that month: "2021.05.10-12".
     if (claim.date?.startsWith(`${claim.number}-`) && dates.has(claim.date.slice(0, 7))) return true;
@@ -128,7 +130,7 @@ function statesMonth(text: string, month: string): boolean {
   return new RegExp(String.raw`(?<![\d.十])(?:0?${month}|${han})(?:\s*[-–—~至到、]\s*\d{1,2})?\s*月`, "u").test(text);
 }
 
-/** "12 日", "12号", "12th", "May 12" or "12 May"; also inside "1-3 日", "May 12-14" and "2021.05.10-12". */
+/** "12 日", "12号", "12th", "May 12" or "12 May"; also inside "1-3 日" and "May 12-14". */
 function statesDay(text: string, day: string): boolean {
   const d = `0?${day}`;
   const name = `(?:${NAMES.map((item) => item[0]!.toUpperCase() + item.slice(1)).join("|")})`;
@@ -138,8 +140,14 @@ function statesDay(text: string, day: string): boolean {
     String.raw`(?<![\d.])${d}(?:st|nd|rd|th)(?![a-z])`,
     String.raw`(?<![A-Za-z])${name}\.?\s*(?:\d{1,2}${range})?${d}(?!\d)`,
     String.raw`(?<![\d.])${d}\s+${name}(?![a-z])`,
-    String.raw`(?:19|20)\d{2}[-./]\d{1,2}[-./]\d{1,2}${range}${d}(?![\d./])`,
   ].some((pattern) => new RegExp(pattern, "u").test(text));
+}
+
+/** "2021.05.10-12" also states the 12th of that month. */
+function endsRange(text: string, date: string, day: string): boolean {
+  const [year, month] = date.split("-");
+  return new RegExp(String.raw`(?<!\d)${year}[-./]0?${Number(month)}[-./]\d{1,2}\s*[-–—~至到、]\s*0?${day}(?![\d./])`, "u")
+    .test(text);
 }
 
 /** Capitalized only: "may" and "march" are words as well. */
