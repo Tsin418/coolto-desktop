@@ -58,6 +58,8 @@ export async function exportBelowStandard(run) {
   await app.until("the shortfalls of the shortened resume", `window.coolto.resumeDrafts.list()
     .then(([item]) => window.coolto.resumeDrafts.get(item.artifactId))
     .then((item) => Boolean(item.deliveryManifest?.shortfalls?.length))`, 30_000);
+  // The page hears of it a moment after the host, and its longer status line then moves the buttons.
+  await app.until("the page to say that the resume is below the standard", says("未达标"));
   await app.click(EXPORT);
   await app.until("the question about the standard", "Boolean(document.querySelector('[data-testid=resume-below-standard-dialog]'))");
   await run.shot("below-standard-question");
