@@ -66,6 +66,51 @@ test("an invitation confirmed in a chat is saved whole or not at all, and a seco
   }
 });
 
+test("the same notice confirmed in several places at the same moment is saved once", async () => {
+  for (const known of [false, true]) {
+    const value = await noticeDialog();
+    if (known) await value.apply("星河科技", "数据分析师");
+    const target = known ? {} : { target: { companyName: "星河科技", roleName: "数据分析师" } };
+    const cards = await Promise.all([1, 2, 3].map(async () => {
+      const notices = value.open(value.applications);
+      const view = await notices.check({ text: OFFER, ...target });
+      assert.ok(view.recognized && view.update && view.offer, JSON.stringify(view));
+      return () => notices.save(view.update!.id, view.offer!.values);
+    }));
+    const results = await Promise.allSettled(cards.map((save) => save()));
+    assert.deepEqual(results.map((item) => item.status), ["fulfilled", "rejected", "rejected"]);
+    const [saved, ...others] = (await value.applications.listApplications()).items;
+    assert.deepEqual([others.length, saved!.offer?.salary, (await value.reminders.list(saved!.id)).length], [0, 25_000, 1]);
+  }
+});
+
+test("two cards that only add a reminder for the same task add one", async () => {
+  const mail = "【星河科技】感谢您投递后端开发工程师岗位，请在12月28日18:00前完成在线测评。";
+  const input: MailUpdateInput = {
+    applicationRef: "app_1", change: "deadline_only", evidenceQuotes: ["请在12月28日18:00前完成在线测评"],
+    deadline: { title: "完成在线测评", dueAt: "2026-12-28T18:00", timeQuote: "12月28日18:00前" },
+  };
+  const value = await noticeTracker([mail]);
+  const saved = await value.apply("星河科技");
+  await value.applications.transitionApplication(saved.id, { toStatus: "screening" });
+  await value.service.search({ query: "星河" });
+  const cards = [await value.service.prepare(input), await value.service.prepare(input)];
+  await Promise.allSettled(cards.map((card) => value.service.execute(card.id)));
+  assert.equal((await value.reminders.list(saved.id)).length, 1);
+});
+
+test("after a save that failed with another last day, the day of the notice still gets its reminder", async () => {
+  const value = await noticeDialog();
+  const view = await value.notices.check({ text: OFFER, target: { companyName: "星河科技", roleName: "数据分析师" } });
+  assert.ok(view.recognized && view.update && view.offer);
+  const mend = failAt(value.store, 1);
+  await assert.rejects(value.notices.save(view.update.id, { ...view.offer.values, replyBy: "2027-01-05" }), /disk full/u);
+  mend();
+  const { applicationId } = await value.notices.save(view.update.id, view.offer.values);
+  assert.equal((await value.applications.getApplication(applicationId)).offer?.replyBy, "2026-12-30");
+  assert.equal((await value.reminders.list(applicationId)).length, 1);
+});
+
 test("a record changed by somebody else while the notice was being written is not overwritten", async () => {
   const value = await noticeTracker([]);
   const saved = await value.apply("星河科技");

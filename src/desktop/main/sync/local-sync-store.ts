@@ -46,6 +46,7 @@ export class LocalSyncStore {
   readonly #recovery: SyncRecoveryStore;
   readonly #reminderDeliveries: ReminderDeliveryStore;
   readonly #staging = new AsyncLocalStorage<StagedWrites>();
+  #turn: Promise<unknown> = Promise.resolve();
 
   private constructor(
     private readonly database: DatabaseSync,
@@ -110,9 +111,18 @@ export class LocalSyncStore {
     return this.#outbox.enqueueMany(mutations);
   }
 
-  /** Everything `work` writes is saved in one transaction when it is done, or nothing of it. */
-  public async atomically<T>(work: () => Promise<T>): Promise<T> {
+  /**
+   * Everything `work` writes is saved in one transaction when it is done, or nothing of it. Two such
+   * works take turns: what the second one checks before it writes includes all of the first.
+   */
+  public atomically<T>(work: () => Promise<T>): Promise<T> {
     if (this.#staged()) return work();
+    const run = this.#turn.then(() => this.#inOneGo(work));
+    this.#turn = run.catch(() => undefined);
+    return run;
+  }
+
+  async #inOneGo<T>(work: () => Promise<T>): Promise<T> {
     const staged = new StagedWrites((type, id) => this.#entities.get(type, id));
     let result: T;
     try { result = await this.#staging.run(staged, work); } finally { staged.open = false; }

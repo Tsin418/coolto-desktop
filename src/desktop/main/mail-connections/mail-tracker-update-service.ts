@@ -112,29 +112,29 @@ export class MailTrackerUpdateService {
   public async execute(id: string, replyBy?: string | null, offer?: ApplicationOffer): Promise<MailUpdateView> {
     const update = this.#updates.get(id);
     if (!update) throw new Error("确认内容已失效，请重新检查");
-    const { deadline } = update.view;
-    if (!update.done && replyBy !== undefined && deadline && localDay(deadline.dueAt) !== replyBy) {
-      update.view.deadline = null;
-    }
+    const due = update.view.deadline;
+    // Only this try leaves it out: after a failed one the user may put the day of the notice back.
+    const deadline = due && (replyBy === undefined || localDay(due.dueAt) === replyBy) ? due : null;
     // Two presses at once write one time.
-    if (!update.done) await (update.running ??= this.#save(update, offer).finally(() => { update.running = undefined; }));
+    if (!update.done) await (update.running ??= this.#save(update, deadline, offer).finally(() => { update.running = undefined; }));
     return structuredClone(update.view);
   }
 
-  /** All of it in one transaction: a kill or a full disk must not leave half of a notice. */
+  /** The message a saved update came from, for the reply to it. */
   public noticeOf(id: string): string | undefined { return this.#updates.get(id)?.notice; }
 
-  async #save(update: StoredUpdate, offer: ApplicationOffer | undefined): Promise<void> {
-    const work = (): Promise<ApplicationRecord> => this.#write(update, offer);
+  /** All of it in one transaction: a kill or a full disk must not leave half of a notice. */
+  async #save(update: StoredUpdate, deadline: MailDeadline | null, offer: ApplicationOffer | undefined): Promise<void> {
+    const work = (): Promise<ApplicationRecord> => this.#write(update, deadline, offer);
     const { applications } = this.input;
     const application = await (applications.atomically ? applications.atomically(work) : work());
     // Only now is a new application there.
-    Object.assign(update.view, { applicationId: application.id });
+    Object.assign(update.view, { applicationId: application.id, deadline });
     update.application = application;
     update.done = true;
   }
 
-  async #write(update: StoredUpdate, offer: ApplicationOffer | undefined): Promise<ApplicationRecord> {
+  async #write(update: StoredUpdate, deadline: MailDeadline | null, offer: ApplicationOffer | undefined): Promise<ApplicationRecord> {
     const { view } = update;
     const { applications, interviews, interviewProposals, reminderProposals } = this.input;
     for (const round of [view.interview?.current, view.finished]) {
@@ -167,9 +167,10 @@ export class MailTrackerUpdateService {
       await interviewProposals.execute((current ? await interviewProposals.prepareUpdate(current.id, next)
         : await interviewProposals.prepareCreate(application.id, next)).id);
     }
-    if (view.deadline) {
+    // The same notice may have been confirmed somewhere else while this card waited.
+    if (deadline && !await this.#reminded(application.id, deadline)) {
       await reminderProposals.execute((await reminderProposals.prepareCreate(application.id,
-        reminderInput(view.deadline, this.input.deviceZone))).id);
+        reminderInput(deadline, this.input.deviceZone))).id);
     }
     if (offer) {
       const current = await applications.getApplication(application.id);
@@ -183,10 +184,15 @@ export class MailTrackerUpdateService {
     reading: Parameters<typeof deadlineFromMail>[1],
   ): Promise<{ deadline: MailDeadline | null; notes: MailUpdateNote[] }> {
     const found = deadlineFromMail(value, reading);
-    const saved = applicationId ? await this.input.reminderProposals.list(applicationId) : [];
-    const known = found.deadline && saved.some((item) => item.status === "scheduled" &&
-      Date.parse(item.remindAt) === Date.parse(found.deadline!.remindAt) && sameTask(item.title, found.deadline!.title));
+    const known = applicationId && found.deadline && await this.#reminded(applicationId, found.deadline);
     return known ? { deadline: null, notes: [] } : found;
+  }
+
+  /** By what is due: the hour of the reminder depends on when the notice was read. */
+  async #reminded(applicationId: string, { dueAt, remindAt, title }: MailDeadline): Promise<boolean> {
+    return (await this.input.reminderProposals.list(applicationId)).some((item) => sameTask(item.title, title) &&
+      (item.dueAt ? Date.parse(item.dueAt) === Date.parse(dueAt)
+        : item.status === "scheduled" && Date.parse(item.remindAt) === Date.parse(remindAt)));
   }
 
   #sourceOf(text: string): NoticeSource {
