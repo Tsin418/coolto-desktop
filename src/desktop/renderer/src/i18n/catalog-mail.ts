@@ -2,11 +2,6 @@
 export const mailMessages: Record<string, string> = {
   "求职邮件": "Job emails",
   "读取求职邮件的方式，以及系统日历的权限。": "How your job emails are read, and access to your calendar.",
-  "把面试邀请和申请结果写进投递追踪，有三种方式。Coolto 只读取邮件，不会发送、删除或修改；每次写入前都先请你确认。":
-    "There are three ways to bring interview invitations and results into your application tracker. Coolto only reads emails. It never sends, deletes or changes them, and asks you before every update.",
-  "粘贴或拖入一封邮件": "Paste or drop an email",
-  "不需要设置。在投递追踪里点“从邮件更新”，或把邮件正文、.eml 文件放进对话输入框。":
-    "No setup. Choose “Update from email” in the tracker, or put the email text or an .eml file into the chat box.",
   "读取内置浏览器里打开的邮件": "Read the email open in the built-in browser",
   "不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让 Agent 检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。":
     "No setup. Sign in to Outlook.com, 163 or QQ Mail yourself in the built-in browser, open an email, then let the Agent check it. It reads only the email that is open and does not go through your inbox. Google usually blocks Gmail sign-in in the built-in browser.",
@@ -14,8 +9,8 @@ export const mailMessages: Record<string, string> = {
   "需要先在 Google 或 Microsoft 创建你自己的客户端 ID，之后检查新邮件不用打开网页。只申请读取收件箱的权限。":
     "You first create your own client ID at Google or Microsoft. After that, new emails are checked without opening a web page. Only read access is requested.",
   "定期检查收件箱": "Check inbox regularly",
-  "已连接的邮箱会按间隔检查新邮件。只在 Coolto 打开时进行。":
-    "Connected mailboxes are checked for new emails at an interval, only while Coolto is open.",
+  "已连接的邮箱会按间隔检查新邮件，没有新邮件时不使用 AI 接口。只在 Coolto 打开时进行。":
+    "Connected mailboxes are checked for new emails at an interval, only while Coolto is open. Without new emails the AI provider is not used.",
   "一次只能放入一封邮件，这次只放入了“{name}”。其余的请再添加一次。":
     "One email is added at a time, and this time it was “{name}”. Add the others again.",
   "未连接": "Not connected",
@@ -58,16 +53,7 @@ export const mailMessages: Record<string, string> = {
     "Registering an app needs an Azure account. Work or school mailboxes may also need an administrator's approval.",
   "连续 90 天没有使用时，Microsoft 会让授权失效，需要重新连接。":
     "After 90 days without use, Microsoft ends the access and you need to reconnect.",
-  "从邮件更新": "Update from email",
-  "Agent 会找到对应的投递，列出状态和面试时间的改动，由你确认后才写入。":
-    "The Agent finds the matching application and lists the changes to its status and interview times. Nothing is saved before you confirm.",
-  "邮件内容": "Email",
-  "粘贴邮件，最好带上发件人、主题和时间；也可以把 .eml 文件拖到这里":
-    "Paste the email, ideally with sender, subject and date. You can also drop an .eml file here.",
-  "选择 .eml 文件": "Choose .eml file",
   "正在读取…": "Reading…",
-  "邮件内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。":
-    "The email is sent to the AI provider you set up. You can delete parts you do not want to send.",
   "交给 Agent 识别": "Let the Agent read it",
   "只读取邮件，不会发送或修改。投递状态和面试日程始终逐条确认。":
     "Emails are only read, never sent or changed. You confirm every status change and interview.",

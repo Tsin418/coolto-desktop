@@ -75,6 +75,7 @@ export function createMailTrackerTools(input: {
       "根据用户给出的通知（邮件、短信、微信消息），或用户自己说的进展（“字节约我周四下午三点一面”“某某没下文了”“一面过了”），" +
       "准备一次投递更新：状态变化，面试的新增、改期、取消或完成，以及截止提醒，合并在一张确认卡里。" +
       "change=interview_completed：一场面试已经结束；no_response：很久没有回音；deadline_only：状态不变，只有截止事项。" +
+      "状态没有变化、只是补充情况时用 prepare_application_note。" +
       "宿主会逐字核对引用、时间、地点和面试官，用户接受前不写入。",
     parameters: updateParameters,
     executionMode: "sequential",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Mail, Plus, RefreshCw, Search } from "@lucide/vue";
+import { ArrowLeft, ClipboardPaste, Plus, RefreshCw, Search } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 
 import type { TrackerNavigationContext } from "../tracker/tracker-navigation";
@@ -95,7 +95,7 @@ function prepareInterview(): void {
         <RefreshCw :size="16" :class="{ spin: tracker.loading.value }" aria-hidden="true" />
       </button>
       <button class="secondary-button tracker-create-button" type="button" @click="mailOpen = true">
-        <Mail :size="15" aria-hidden="true" />{{ $t('从邮件更新') }}
+        <ClipboardPaste :size="15" aria-hidden="true" />{{ $t('粘贴通知') }}
       </button>
       <button class="primary-button tracker-create-button" type="button" @click="createOpen = true">
         <Plus :size="15" aria-hidden="true" />{{ $t('记录投递') }}

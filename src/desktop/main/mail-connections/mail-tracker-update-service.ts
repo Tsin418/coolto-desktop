@@ -78,8 +78,7 @@ export class MailTrackerUpdateService {
     const clearPendingConfirmation = value.change === "application_confirmed" && subject.pendingConfirmation;
     if (application && statusPath.length === 0 && !interview && !finished && !deadline && !clearPendingConfirmation) {
       throw new Error(deadlineNotes.includes("deadline_passed")
-        ? "原文里的截止时间已经过去，没有需要更新的内容"
-        : "投递追踪里已经是这个状态，没有需要更新的内容；用户还说了别的情况时，可以用 prepare_application_note 记下来");
+        ? "原文里的截止时间已经过去，没有需要更新的内容" : "投递追踪里已经是这个状态，没有需要更新的内容");
     }
     const clashes = interview ? interviewClashes({ applications: saved, interviews: await this.input.interviews.list() },
       { ...interview.next, scheduledAt: interview.next.scheduledAt ?? null, durationMinutes: interview.next.durationMinutes ?? null },

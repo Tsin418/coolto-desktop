@@ -3,13 +3,15 @@ import type { IpcMain } from "electron";
 import type { ConnectedInboxProvider } from "../../../inbox-signals/inbox-signal-types.js";
 import { MAX_MAIL_FILE_BYTES, mailFileText } from "../../../inbox-signals/mail-file-text.js";
 import { hostLanguage } from "../host-language.js";
+import { requiredId, strictRecord } from "../tracker/tracker-ipc-validation.js";
 import type { UserServices } from "../user-services.js";
+import type { NoticeCheckRequest } from "../../shared/types/notices.js";
 
 export const MAIL_CONNECTION_IPC_CHANNELS = [
   "mail-connections:providers", "mail-connections:list",
   "mail-connections:connect", "mail-connections:disconnect",
   "mail-connections:cancel-connect", "mail-connections:save-client", "mail-connections:remove-client",
-  "mail-connections:read-mail-file",
+  "mail-connections:read-mail-file", "mail-connections:check-notice", "mail-connections:save-notice",
 ] as const;
 
 export function registerMailConnectionIpc(
@@ -50,6 +52,26 @@ export function registerMailConnectionIpc(
       deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
   });
+  ipcMain.handle("mail-connections:check-notice", async (_event, value: unknown) =>
+    (await services()).notices.check(noticeRequest(value)));
+  ipcMain.handle("mail-connections:save-notice", async (_event, value: unknown) =>
+    (await services()).notices.save(requiredId(value, "updateId")));
+}
+
+const MAX_NOTICE_LENGTH = 200_000;
+
+function noticeRequest(value: unknown): NoticeCheckRequest {
+  const { text, target } = strictRecord(value, ["text", "target"], "通知");
+  if (typeof text !== "string" || text.length > MAX_NOTICE_LENGTH) throw new Error("通知内容无效");
+  if (target === undefined) return { text };
+  const fields = strictRecord(target, ["applicationId", "companyName", "roleName"], "投递");
+  if (fields.applicationId !== undefined) return { text, target: { applicationId: requiredId(fields.applicationId, "applicationId") } };
+  return { text, target: { companyName: shortText(fields.companyName), roleName: shortText(fields.roleName) } };
+}
+
+function shortText(value: unknown): string {
+  if (typeof value !== "string" || value.length > 200) throw new Error("公司或岗位名称无效");
+  return value;
 }
 
 function provider(value: unknown): ConnectedInboxProvider {

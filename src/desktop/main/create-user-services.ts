@@ -38,6 +38,7 @@ import { InterviewSyncStore } from "./tracker/interview-sync-store.js";
 import { NoteProposalService } from "./tracker/note-proposal-service.js";
 import { NoteSyncStore } from "./tracker/note-sync-store.js";
 import { ReminderProposalService } from "./tracker/reminder-proposal-service.js";
+import { noticeCheckService } from "./mail-connections/notice-check-service.js";
 import { ReminderSyncStore } from "./tracker/reminder-sync-store.js";
 import { StatusEventReader } from "./tracker/status-event-reader.js";
 import { ReminderNotificationScheduler } from "./tracker/reminder-notification-scheduler.js";
@@ -222,6 +223,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       reminderScheduler,
       trackerRecovery: new TrackerRecoveryService(syncStore, triggerSync),
       mailConnections,
+      notices: noticeCheckService({ applications, interviews, interviewProposals, reminderProposals, jds }),
       calendar,
       onboarding,
       onboardingBrowser,

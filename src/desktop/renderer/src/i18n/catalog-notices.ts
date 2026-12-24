@@ -3,6 +3,37 @@ export const noticesMessages: Record<string, string> = {
   "群面": "Group interview",
   "AI 面试": "AI interview",
   "笔试/测评": "Assessment",
+  // The dialog for a pasted notice
+  "粘贴通知": "Paste a message",
+  "面试邀请、笔试、录用通知和拒信都可以，邮件、短信、微信消息不限。":
+    "Interview invitations, tests, offers and rejections, from an email, a text message or a chat.",
+  "通知内容": "Message",
+  "例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…":
+    "For example: Hi, this is Example Ltd. We would like to invite you to a video interview for the Data Analyst role on December 28 at 2:00 PM. Link: https://…",
+  "选择 .eml 邮件文件，也可以拖进来": "Choose an .eml email file, or drop it here",
+  "交给 Agent 时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。":
+    "If the Agent reads it, the text is sent to the AI provider you set up. You can delete parts you do not want to send.",
+  "没有认出这是哪种通知，请交给 Agent 来读。": "The kind of message is not clear. Let the Agent read it.",
+  "时间没有写清楚，或者不止一个，请交给 Agent 来读。":
+    "The time is not clear, or there is more than one. Let the Agent read it.",
+  "内容太长，请交给 Agent 来读，或只留下通知本身。": "The text is too long. Let the Agent read it, or keep only the message itself.",
+  "这条投递有不止一场面试，请交给 Agent 确认是哪一场。":
+    "This application has more than one interview. Let the Agent find out which one is meant.",
+  "认出的内容": "What was recognized",
+  "哪一条投递": "Which application",
+  "选一条投递": "Choose an application",
+  "还没有记录，添加一条投递": "Not recorded yet, add an application",
+  "已更新“{company} · {role}”": "Updated “{company} · {role}”",
+  "再贴一条": "Paste another",
+  // Settings
+  "把面试邀请、笔试和申请结果写进投递追踪。每次写入前都先请你确认。":
+    "Bring interview invitations, tests and results into your application tracker. You are asked before every update.",
+  "粘贴通知，或拖入邮件文件": "Paste a message, or drop an email file",
+  "不需要设置。在投递追踪里点“粘贴通知”，邮件、短信、微信消息都可以；也可以把内容或 .eml 文件放进对话输入框。":
+    "No setup. Choose “Paste a message” in the tracker. Emails, text messages and chats all work. You can also put the text or an .eml file into the chat box.",
+  "高级：让 Coolto 读取邮箱": "Advanced: let Coolto read a mailbox",
+  "不想一封封粘贴时再用。Coolto 只读取邮件，不会发送、删除或修改。":
+    "For when you do not want to paste each email. Coolto only reads emails. It never sends, deletes or changes them.",
   // Card of an update
   "根据通知更新投递追踪": "Update the tracker from a message",
   "按你说的更新投递追踪": "Update the tracker as you said",

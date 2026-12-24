@@ -74,6 +74,7 @@ export interface UserServices extends UserFileServices {
   reminderScheduler: ReminderNotificationScheduler;
   trackerRecovery: TrackerRecoveryService;
   mailConnections: ElectronMailConnectionService;
+  notices: import("./mail-connections/notice-check-service.js").NoticeCheckService;
   calendar: DesktopCalendar;
   onboarding: OnboardingService;
   onboardingBrowser: OnboardingBrowserDemo;
