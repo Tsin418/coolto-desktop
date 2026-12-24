@@ -42,6 +42,7 @@ export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, libr
     if (typeof jdId === "string" && jdId && jdId.length <= 200) manager.requestInApp({ kind: "open-job", jdId });
   });
   on(C.fillForm, () => manager.forms.fill());
+  on(C.openFrame, () => manager.forms.openEmbedded());
   on(C.record, () => { void recordApplication(manager); });
   on(C.dismissNotice, () => manager.forms.guide.dismiss());
 }

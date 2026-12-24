@@ -71,7 +71,11 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
     range.selectNodeContents(target);
     page.getSelection().removeAllRanges();
     page.getSelection().addRange(range);
-    const done = value ? page.execCommand('insertText', false, value) : page.execCommand('delete');
+    // An editor that keeps its own document listens for this, which execCommand does not send.
+    const Input = page.defaultView?.InputEvent;
+    const taken = !!Input && !target.dispatchEvent(new Input('beforeinput', { bubbles: true, cancelable: true, composed: true,
+      inputType: value ? 'insertText' : 'deleteContentBackward', data: value || null }));
+    const done = taken || (value ? page.execCommand('insertText', false, value) : page.execCommand('delete'));
     target.blur();
     return done && (target.innerText || '').trim() === value.trim();
   };
@@ -113,7 +117,8 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
       dispatchValueChange(target);
     } catch { /* the page may have replaced the controlled field */ }
   };
-  const restoreValue = (record) => writeValue(record, record.valueBefore || '');
+  // An empty editor reads as a line break; writing that back would leave a new line behind.
+  const restoreValue = (record) => writeValue(record, String(record.valueBefore || '').trim() ? record.valueBefore : '');
   const rejectValue = (record) => restoreValue(record);
   const rejectedText = (record) => ['choice', 'radio'].includes(record.elementType) ? COPY.rejectedByHand : COPY.rejected;
 `;

@@ -7,6 +7,7 @@ export const BROWSER_RULES = `
 - 浏览器多标签任务先用 browser_list_tabs/browser_get_active_tab 观察；新建、切换、关闭标签或导航、前进、后退、刷新前必须调用 request_write_access，授权失效后重新请求。只使用完整 HTTP(S) URL，禁止 javascript/file/data URL 与 URL 内嵌凭证。
 - 页面变化后使用 browser_wait_for，再用 browser_snapshot 或 browser_query_elements 重新观察；同源 iframe/open shadow root 可操作，跨域 frame 必须让用户接管。browser_keypress 永远不能发送 Enter/Space，hover/drag 只能使用当前 browser_tag_elements 返回的 fillId。
 - 下载使用 browser_download 并先请求权限；Agent 只能看到文件名、来源和字节数，不能获得本地路径。后续上传必须通过 browser_upload_file 让用户在系统选择器中亲自选取；只有用户指定的原始投递文件（browser_upload_delivery_resume）和简历库简历（browser_upload_library_resume）由宿主在用户确认后直接放入。
+- 表单里能填的字段用一次 browser_fill_form 填完，不要一个字段一次调用；它返回没填上的字段和原因，只补这些。页面多出字段（添加经历、级联的下一级）后重新 browser_tag_elements。
 - 立即沟通、打招呼、发简历、交换联系方式、提交申请只能由用户自己点，不要尝试。你没有提交工具。
 - 登录、注册、验证码、人机验证、电子签名，以及“已阅读并同意”“信息真实”这类勾选和声明也只能由用户自己完成：说明在哪里，继续填其余内容。
 - 同站的 Easy Apply、申请职位链接只是进入申请表，可以用 browser_click_element 打开，打开后重新观察页面。

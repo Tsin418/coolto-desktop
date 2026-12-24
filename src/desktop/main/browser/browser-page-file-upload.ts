@@ -1,19 +1,13 @@
+import { readFileFieldLabel } from "./browser-file-label.js";
 import type { WebContents } from "electron";
 
 import type { BrowserFieldWriteRecord, FileUploadOutcome } from "../../../browser/types.js";
-import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
-import { FIELD_LABEL_SCRIPT } from "./browser-field-label-script.js";
 import { uploadFileInput } from "./browser-file-uploader.js";
 import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
-import { runPageScript } from "./browser-page-script.js";
 
-const FALLBACK_LABEL = "文件附件";
 
-/** What the page calls a file field; its input is usually hidden behind a styled button. */
-export async function readFileFieldLabel(contents: WebContents, fillId: string): Promise<string> {
-  const label = await runPageScript<unknown>(contents, buildFileLabelScript(fillId)).catch(() => "");
-  return typeof label === "string" && label ? label.slice(0, 200) : FALLBACK_LABEL;
-}
+/** Some sites send the application as soon as a file is chosen, and say so on the button. */
+const UPLOAD_SENDS = /(?:上传|选择|附件|简历)[^，。,]{0,8}(?:并|即|后|直接|就)[^，。,]{0,6}(?:投递|提交|申请|发送|应聘)|(?:一键|直接|立即|快速)(?:投递|申请)|\b(?:upload|attach)\b.{0,30}(?:\band|&) ?(?:apply|submit|send)\b|\b(?:quick|easy|one-click) apply\b/iu;
 
 /** Uploads and reports the change like any other filled field, so the review shows the file. */
 export async function uploadPageFile(
@@ -23,6 +17,9 @@ export async function uploadPageFile(
   registeredPaths?: readonly string[],
 ): Promise<{ outcome: FileUploadOutcome; record?: BrowserFieldWriteMeta }> {
   const label = await readFileFieldLabel(target.webContents, fillId);
+  if (UPLOAD_SENDS.test(label)) {
+    throw new Error(`「${label.slice(0, 60)}」选好文件就会直接投递，Agent 禁止代选；请让用户自己在网页上选择文件`);
+  }
   const outcome = await uploadFileInput(
     target.webContents, fillId, target.origin, picker, registeredPaths,
   );
@@ -31,13 +28,4 @@ export async function uploadPageFile(
   return { outcome, record: {
     elementType, label, valueBefore: "", valueAfter: outcome.filenames.join("、"),
   } };
-}
-
-function buildFileLabelScript(fillId: string): string {
-  return `(() => {
-  ${ELEMENT_HELPERS_SCRIPT}
-  ${FIELD_LABEL_SCRIPT}
-  const el = findEl(${JSON.stringify(fillId)});
-  return el ? fieldLabel(el) || labelText(el.getAttribute('name')) : '';
-})();`;
 }

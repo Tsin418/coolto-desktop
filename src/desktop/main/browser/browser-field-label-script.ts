@@ -71,7 +71,8 @@ export const FIELD_LABEL_SCRIPT = `
   };
   /** What a component shows as chosen stands beside its input, but does not name it. */
   const isAnswer = (node) => ['listbox', 'list'].includes(node.getAttribute('role')) ||
-    /(?:^|[-_\\s])(?:single|multi)[-_]?value|placeholder|chip|pill|selection-item/i.test(String(node.className || ''));
+    /(?:^|[-_\\s])(?:single|multi)[-_]?value|placeholder|chip|pill|selection-item|selected-item/i.test(String(node.className || '')) ||
+    !!node.querySelector('[class*="selection-item"],[class*="selected-item"],[class*="multi-value"],.el-tag');
   const CHOICES = '[role="radio"],[role="checkbox"],[role="switch"]';
   /** The node that captions a field: the nearest text before it, also of a group such as "from - to". */
   const captionNode = (el, isOwn, skip = () => false) => {

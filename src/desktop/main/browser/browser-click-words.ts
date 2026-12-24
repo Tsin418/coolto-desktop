@@ -57,6 +57,11 @@ const ASKS_TO_SEND = new RegExp([
   `\\b${DOES_EN}\\b[^.?]{0,40}\\?`, "\\bsubmit (?:your |this |my |the )?application\\b",
 ].join("|"), "iu");
 
+/** Whether the words of a window ask to confirm that something is sent. */
+export function confirmsSending(question: string): string {
+  return question.length <= 160 ? /(?:确认|确定|即将|ready to|sure)[^。.?？]{0,24}(?:投递|提交|发送|申请|送出|\b(?:submit|apply|send)\b)/iu.exec(question)?.[0] ?? "" : "";
+}
+
 /** "OK" in a window that asks whether to send: the question a click would answer, else "". */
 export function questionToSend(hint: ClickTargetHint): string {
   return shownBy(hint).some((text) => JUST_YES.test(withoutMarks(text)))

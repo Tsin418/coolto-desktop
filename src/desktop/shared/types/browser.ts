@@ -1,6 +1,14 @@
 import type { BrowserAgentChromeView } from "./browser-agent.js";
 import type { BrowserJobsShellApi, BrowserPageFormView } from "./browser-jobs.js";
 
+/** A question of the form that the user still has to look at. */
+export interface BrowserFillLeftView {
+  label: string;
+  personal: boolean;
+  fillId?: string;
+  reason?: "yours" | "missed" | "changed";
+}
+
 export interface BrowserFillRecordView {
   fillId: string;
   label: string;
@@ -13,6 +21,8 @@ export interface BrowserFillRecordView {
     | "contenteditable"
     | "choice";
   writtenValue: string;
+  /** What the page says against the value. */
+  problem?: string;
   decision: "pending" | "accepted" | "rejected";
 }
 

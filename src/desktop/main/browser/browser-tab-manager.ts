@@ -68,6 +68,9 @@ export class BrowserTabManager {
     return tab;
   }
 
+  /** A new tab the user asked for from this one: the job it came from stays known. */
+  public openFrom(tabId: string, url: string): void { this.#openFromPage(tabId, url); }
+
   /** 页面发起的新标签：有新鲜用户手势才前台打开；纯脚本弹窗进后台且受窗口级配额限制。 */
   #openFromPage(from: string, url: string, popup?: BrowserPagePopup): void {
     const trail = this.trail(from);

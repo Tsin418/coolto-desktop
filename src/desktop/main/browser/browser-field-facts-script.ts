@@ -3,7 +3,7 @@ export const FIELD_FACTS_SCRIPT = `
   const styleOf = (el, part) => el.ownerDocument.defaultView.getComputedStyle(el, part);
   /** Screen-reader copies of a list and trap fields have a size, but nobody can see them. */
   const isCut = (style) => /rect\\(([01])(?:px)?,? \\1(?:px)?,? \\1(?:px)?,? \\1/.test(style.clip || '') ||
-    /inset\\((?:50|100)%/.test(style.clipPath || '');
+    /inset\\((?:50|100)%|circle\\(0(?:px|%)?[\\s)]/.test(style.clipPath || '');
   const isClipped = (el) => {
     const view = el.ownerDocument.defaultView;
     const rect = el.getBoundingClientRect();
@@ -96,11 +96,16 @@ export const FIELD_FACTS_SCRIPT = `
   /** Yes/No and toggle buttons answer a question, like radio buttons without the role. */
   const isAnswerButton = (el) => (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') &&
     (el.hasAttribute('aria-pressed') && !!labelText(el.innerText) || /^(?:yes|no|是|否|有|无)$/i.test(labelText(el.innerText)));
+  /** What a group of answer buttons asks; the legend stands inside its group. */
+  const askedBy = (box) => {
+    const legend = box.tagName === 'FIELDSET' && box.querySelector('legend');
+    return legend && labelText(legend.innerText) || captionOf(box);
+  };
   const answerGroup = (el) => {
     let box = isAnswerButton(el) ? up(el) : null;
     for (let depth = 0; box && depth < 3; depth += 1, box = up(box)) {
       if ((up(box) || box).querySelector('[contenteditable="true"]')) return null;
-      if (Array.from(box.querySelectorAll('button,[role="button"]')).filter(isAnswerButton).length > 1) return captionOf(box) ? box : null;
+      if (Array.from(box.querySelectorAll('button,[role="button"]')).filter(isAnswerButton).length > 1) return askedBy(box) ? box : null;
     }
     return null;
   };
@@ -108,13 +113,23 @@ export const FIELD_FACTS_SCRIPT = `
     /(?:^|[-_\\s])(?:active|selected|checked|pressed)(?:$|[-_\\s])/i.test(String(el.className || ''));
   const isHeading = (el) => el.tagName !== 'H1' && /^(?:H[2-6]|LEGEND)$/.test(el.tagName) || el.tagName !== 'H1' && el.getAttribute('role') === 'heading' ||
     el.tagName !== 'H1' && /(?:^|[-_\\s])(?:title|heading|header)(?:$|[-_\\s])/i.test(String(el.className || ''));
+  const asks = (box) => fieldsIn(box).slice(0, 2)
+    .map((item) => labelText(fieldLabel(item)).replace(/\\d+/g, '')).join('|');
+  /** A repeated block of one question: counted only when no block of several says more. */
+  const loneAt = (at) => {
+    const parent = at && up(at);
+    if (!parent || at.tagName === 'LABEL' || fieldsIn(at).length !== 1 || !at.querySelector('label')) return 0;
+    const same = Array.from(parent.children || []).filter((item) => item.tagName === at.tagName &&
+      String(item.className) === String(at.className) && fieldsIn(item).length === 1 && asks(item) === asks(at));
+    return same.length > 1 ? same.indexOf(at) + 1 : 0;
+  };
   /** Repeated blocks ask the same questions: the heading and the number of the block tell them apart. */
   const sectionOf = (el) => {
     let title = '';
     let index = 0;
-    const asks = (box) => fieldsIn(box).slice(0, 2)
-      .map((item) => labelText(fieldLabel(item)).replace(/\\d+/g, '')).join('|');
-    for (let at = el, depth = 0; at && at.tagName !== 'BODY' && depth < 14 && !title; at = up(at), depth += 1) {
+    let lone = 0;
+    let at = el;
+    for (let depth = 0; at && at.tagName !== 'BODY' && depth < 14 && !title; at = up(at), depth += 1) {
       const parent = up(at);
       if (!index && parent && depth > 0 && fieldsIn(at).length > 1) {
         const twins = Array.from(parent.children || []).filter((item) => item.tagName === at.tagName &&
@@ -123,11 +138,14 @@ export const FIELD_FACTS_SCRIPT = `
         const same = mine ? twins.filter((item) => asks(item) === mine) : [];
         if (same.length > 1) index = same.indexOf(at) + 1;
       }
+      lone = lone || (depth > 0 ? loneAt(at) : 0);
       for (let near = at.previousElementSibling; near && !title; near = near.previousElementSibling) {
         const text = labelText(near.innerText);
         if (text && text.length <= 60 && isHeading(near) && !fieldsIn(near).length) title = text;
       }
     }
+    // A heading inside the block ends the walk one step short of the block itself.
+    index = index || (title ? lone || loneAt(at) : 0);
     return [title, index && !new RegExp('(?:^|\\\\D)' + index + '$').test(title) ? '#' + index : '']
       .filter(Boolean).join(' ').slice(0, 80);
   };

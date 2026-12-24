@@ -1,4 +1,18 @@
 export const browserJobsMessages: Record<string, string> = {
+  "填写表单": "Fill the form",
+  "只能你自己填": "Only you can answer",
+  "没填上": "Not filled",
+  "网页改过，请核对": "Changed by the page, please check",
+  "必填，还空着": "Required, still empty",
+  "留给你的": "Left for you",
+  "留给你的 {count} 项": "{count} left for you",
+  "填了 {count} 项": "{count} filled",
+  "在网页上找到这一项": "Find this on the page",
+  "页面提示：{problem}": "The page says: {problem}",
+  "这一项已经不在打开的页面上。": "This one is no longer on the open page.",
+  "提交、投递和勾选声明由你自己点。": "Submitting, applying and ticking declarations are yours to do.",
+  "打开这张表": "Open this form",
+  "这张申请表属于 {site}，单独打开后才能帮你填": "This application form belongs to {site}. Open it on its own to have it filled.",
   "这个页面的岗位很多，这里只列出前面的一部分。请选择要保存的；没有想要的，就粘贴那个岗位自己的链接":
     "This page has many jobs, and only the first of them are listed here. Choose the ones to save, or paste the link of the job you want",
   "全选": "Select all",

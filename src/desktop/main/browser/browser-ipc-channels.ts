@@ -14,6 +14,7 @@ export const BROWSER_IPC_CHANNELS = {
   openPageInApp: "browser:open-page-in-app",
   appRequest: "browser:app-request",
   abortFill: "browser:abort-fill",
+  revealField: "browser:reveal-field",
 } as const;
 
 /** 浏览器窗口内 chrome（标签栏 UI）与主进程之间的通道。 */
@@ -60,6 +61,7 @@ export const BROWSER_JOBS_CHANNELS = {
   saveList: "browser-jobs:save-list",
   openInApp: "browser-jobs:open-in-app",
   fillForm: "browser-jobs:fill-form",
+  openFrame: "browser-jobs:open-frame",
   record: "browser-jobs:record",
   dismissNotice: "browser-jobs:dismiss-notice",
 } as const;
@@ -94,4 +96,5 @@ export const BROWSER_INVOKE_CHANNELS: BrowserIpcChannel[] = [
   BROWSER_IPC_CHANNELS.reload,
   BROWSER_IPC_CHANNELS.getState,
   BROWSER_IPC_CHANNELS.abortFill,
+  BROWSER_IPC_CHANNELS.revealField,
 ];

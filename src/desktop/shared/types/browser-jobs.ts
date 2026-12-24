@@ -14,7 +14,12 @@ export type BrowserAppRequest =
  * and it is the user's. `sent`: the page says that the application arrived; nothing is recorded by itself.
  */
 export type BrowserFormNotice = "continuing" | "next_by_hand" | "ready" | "limit" | "sent";
-export interface BrowserPageFormView { form: boolean; notice: BrowserFormNotice | null }
+export interface BrowserPageFormView {
+  form: boolean;
+  notice: BrowserFormNotice | null;
+  /** The other site whose frame holds the application form; it can only be filled on its own. */
+  embedded?: string;
+}
 
 /** What the browser window's toolbar shows about the page that is open in it. */
 export interface BrowserPageJobView {
@@ -54,6 +59,8 @@ export interface BrowserJobsShellApi {
   openJobInApp(jdId: string): void;
   /** Hands the form on the page to the chat, which asks for permission before it writes. */
   fillPageForm(): void;
+  /** Opens the address of that frame in its own tab; the address is read by the app, not sent from here. */
+  openEmbeddedForm(): void;
   /** Opens the record form of the main window, filled in with what is known. */
   recordApplication(): void;
   dismissFormNotice(): void;

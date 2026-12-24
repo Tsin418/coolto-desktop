@@ -77,17 +77,19 @@ ${OVERLAY_UI_RUNTIME_SCRIPT}
 }
 
 function openFieldsText(fields: readonly OpenField[], locale: BrowserLocale): string {
-  if (fields.length === 0) return "";
+  const required = fields.filter(({ reason }) => reason !== "yours" && reason !== "changed");
+  if (required.length === 0) return "";
   const copy = COPY[locale];
-  const names = fields.slice(0, 6).map((field) => field.label.slice(0, 40)).join(copy.separator);
-  return copy.open.replace("{total}", String(fields.length))
-    .replace("{names}", () => names + (fields.length > 6 ? copy.more : ""));
+  const names = required.slice(0, 6).map((field) => field.label.slice(0, 40)).join(copy.separator);
+  return copy.open.replace("{total}", String(required.length))
+    .replace("{names}", () => names + (required.length > 6 ? copy.more : ""));
 }
 
 export function buildOverlayPollScript(): string {
   return `(() => {
 ${OVERLAY_VIEWPORT_RUNTIME_SCRIPT}
   const state = window[${JSON.stringify(STATE_KEY)}];
+  if (state && typeof state.relayout === 'function') state.relayout();
   const mask = state && state.mask;
   const toolbar = state && state.toolbar;
   const entries = state && Array.isArray(state.entries) ? state.entries : [];

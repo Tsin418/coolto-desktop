@@ -18,7 +18,7 @@ const BROWSER_CONTROL = new Set([
   "browser_navigate", "browser_go_back", "browser_go_forward", "browser_reload",
 ]);
 const BROWSER_WRITE = new Set([
-  "browser_tag_elements", "browser_fill_field", "browser_select_option",
+  "browser_tag_elements", "browser_fill_form", "browser_fill_field", "browser_select_option",
   "browser_set_checked", "browser_click_element", "browser_scroll_to",
   "browser_upload_file", "browser_keypress", "browser_hover", "browser_drag",
   "browser_upload_delivery_resume", "browser_upload_library_resume",

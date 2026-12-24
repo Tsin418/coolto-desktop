@@ -1,6 +1,6 @@
 import { computed, ref, watch } from "vue";
 
-import type { BrowserFillRecordView } from "@desktop/types";
+import type { BrowserFillLeftView, BrowserFillRecordView } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
 
 /**
@@ -13,6 +13,9 @@ import { desktopApi } from "../lib/desktop-api";
 export function useFillProgress(conversationId: () => string | undefined = () => undefined) {
   const records = ref<BrowserFillRecordView[]>([]);
   const reviewing = ref(false);
+  /** What the form still asks of the user, and what was filled in the review that just ended. */
+  const left = ref<BrowserFillLeftView[]>([]);
+  const reviewed = ref<BrowserFillRecordView[]>([]);
   const lastOutcome = ref<{
     action: "accepted" | "rejected" | "mixed";
     acceptedCount: number;
@@ -35,7 +38,7 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
   );
 
   // Both belong to the chat that filled the page, not to the one opened next.
-  watch(conversationId, () => { lastOutcome.value = undefined; captcha.value = undefined; });
+  watch(conversationId, () => { dismissOutcome(); captcha.value = undefined; });
 
   const unsubs: Array<() => void> = [];
 
@@ -44,6 +47,9 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
       desktopApi.browser.onFillProgress((payload) => {
         records.value = payload.records;
         reviewing.value = payload.reviewing;
+        if (payload.left) left.value = payload.left;
+        // Another round of filling replaces the list of the last one.
+        else if (payload.records.length) { left.value = []; reviewed.value = []; lastOutcome.value = undefined; }
         if (payload.records.length) filledIn.value = conversationId();
         if (!payload.reviewing && payload.records.length === 0) {
           // 完成 or 收回：清空当前视图，保留 lastOutcome 供卡片展示
@@ -59,6 +65,7 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
     );
     unsubs.push(
       desktopApi.browser.onReviewComplete((payload) => {
+        reviewed.value = records.value.map((record) => ({ ...record }));
         lastOutcome.value = {
           action: payload.action,
           acceptedCount: payload.acceptedCount,
@@ -92,11 +99,20 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
 
   function dismissOutcome(): void {
     lastOutcome.value = undefined;
+    left.value = [];
+    reviewed.value = [];
+  }
+
+  function revealField(fillId: string): Promise<boolean> {
+    return desktopApi.browser.revealField(fillId).catch(() => false);
   }
 
   return {
     records,
     reviewing,
+    left,
+    reviewed,
+    revealField,
     lastOutcome,
     captcha,
     filledIn,

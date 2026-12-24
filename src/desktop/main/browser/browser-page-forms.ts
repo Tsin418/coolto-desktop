@@ -39,6 +39,12 @@ export class BrowserPageForms {
     void this.#handOver("fill_form");
   }
 
+  /** Asked for by the user: the frame's own address in its own tab, under the usual address rules. */
+  public openEmbedded(): void {
+    const form = this.guide.embeddedForm();
+    if (form) this.ports.tabs()?.openFrom(form.tabId, form.url);
+  }
+
   /** The saved job of the open page, or of the form filled in before, found by the pages that led to it. */
   public async jobOfPage(filledAt?: string): Promise<{ page: BrowserPageHandoffView; job: SavedJobOfPage | undefined } | undefined> {
     const tabs = this.ports.tabs();

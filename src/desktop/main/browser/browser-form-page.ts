@@ -12,6 +12,10 @@ export interface FormPageFacts {
   /** Headings, messages and the text of short pages. */
   lines: string[];
   hasPassword: boolean;
+  /** Addresses of the large frames of the page. */
+  frames?: string[];
+  /** A frame of another site that holds an application form. */
+  embedded?: string;
 }
 /** `next`: the assistant may press it. `next_by_hand`: only the user may, as it sends the form. */
 export type FormStep = "next" | "next_by_hand" | "submit" | "none";

@@ -105,6 +105,7 @@ export class MiniElement {
     const [w, h, x, y] = [width, height, left, top].map(Number) as [number, number, number, number];
     return { width: w, height: h, left: x, top: y, right: x + w, bottom: y + h };
   }
+  getClientRects() { return this.getBoundingClientRect().width > 0 ? [this.getBoundingClientRect()] : []; }
   getRootNode(): MiniDocument | MiniShadowRoot { return this.root ?? this.parentElement?.getRootNode() ?? this.ownerDocument; }
   get parentNode(): MiniElement | MiniShadowRoot | null { return this.root ?? this.parentElement; }
   adopt(page: MiniDocument): void {
@@ -171,9 +172,9 @@ function matches(element: MiniElement, selector: string): boolean {
     const plain = part.replace(/:not\([^)]*\)/u, "");
     const tag = /^[\w-]+/u.exec(plain)?.[0];
     if (tag && tag.toUpperCase() !== element.tagName) return false;
-    return [...plain.matchAll(/\[([\w-]+)(?:([*^]?)="([^"]*)")?\]/gu)].every(([, name, kind, value]) => {
+    return [...plain.matchAll(/\[([\w-]+)(?:([*^]?)="([^"]*)"(?: (i))?)?\]/gu)].every(([, name, kind, value, anyCase]) => {
       if (value === undefined) return element.hasAttribute(name!);
-      const actual = element.getAttribute(name!);
+      const actual = anyCase ? element.getAttribute(name!)?.toLowerCase() ?? null : element.getAttribute(name!);
       if (kind === "*") return !!actual?.includes(value);
       return kind === "^" ? !!actual?.startsWith(value) : actual === value;
     });

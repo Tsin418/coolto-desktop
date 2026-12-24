@@ -17,6 +17,8 @@ const item = (id: string, name: string, below: MiniNode): MiniNode => el("div", 
   el("label", { for: id }, name),
   el("div", { class: "control" }, el("div", { class: "control-input" }, el("input", { id, required: "" })), below));
 
+const named = (open: ReturnType<typeof openFieldsOf>) => open.map(({ label, personal }) => ({ label, personal }));
+
 test("the help text below an empty text input is not its value", () => {
   const [field] = raw(item("phone", "Phone", el("div", { class: "form-text" }, "Include the country code")));
   assert.equal(field?.label, "Phone");
@@ -32,7 +34,7 @@ test("a character counter beside an empty text input is not its value", () => {
 
 test("an empty required field with the page's own message below it is still listed as open", () => {
   const fields = raw(item("name", "Name", el("div", { class: "invalid-feedback" }, "This field is required")));
-  assert.deepEqual(openFieldsOf(fields), [{ label: "Name", personal: false }]);
+  assert.deepEqual(named(openFieldsOf(fields)), [{ label: "Name", personal: false }]);
 });
 
 test("an empty input inside its own <label> has no value", () => {
@@ -46,7 +48,7 @@ test("an empty input in a Lever-style question (label around caption and field) 
     el("div", { class: "application-label" }, "Email", el("span", { class: "required" }, "\u2731")),
     el("div", { class: "application-field" }, el("input", { type: "email", name: "email", required: "" })))));
   assert.equal(fields[0]?.currentValue, undefined);
-  assert.deepEqual(openFieldsOf(fields), [{ label: "Email", personal: false }]);
+  assert.deepEqual(named(openFieldsOf(fields)), [{ label: "Email", personal: false }]);
 });
 
 // The same reading is the list picker's proof that a pick arrived.

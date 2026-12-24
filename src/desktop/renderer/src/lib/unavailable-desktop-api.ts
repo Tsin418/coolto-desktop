@@ -212,6 +212,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       reload: unavailable,
       getState: unavailable,
       abortFill: unavailable,
+      revealField: unavailable,
       onStateChanged: () => () => undefined,
       onFillProgress: () => () => undefined,
       onReviewDecision: () => () => undefined,

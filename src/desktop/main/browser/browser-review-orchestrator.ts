@@ -22,6 +22,7 @@ export interface ReviewOrchestratorDeps {
   emitFillProgress: (
     records: BrowserFieldWriteRecord[],
     reviewing: boolean,
+    left?: readonly OpenField[],
   ) => void;
   emitReviewDecision: (fillId: string, decision: FieldReviewDecision) => void;
   emitReviewComplete: (outcome: ReviewOutcome) => void;
@@ -56,7 +57,7 @@ export class BrowserReviewOrchestrator {
     this.#stopping = false;
     const contents = this.deps.activeWebContents();
     if (!contents) throw new Error("无活跃标签，无法启动审核");
-    this.deps.emitFillProgress(records, true);
+    this.deps.emitFillProgress(records, true, openFields);
     await this.#overlay.start(contents, records, { ...this.deps.presentation(), openFields }, {
       onDecision: (fillId, decision) =>
         this.deps.emitReviewDecision(fillId, decision),

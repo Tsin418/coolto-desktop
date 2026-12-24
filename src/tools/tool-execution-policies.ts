@@ -7,7 +7,7 @@ const SEQUENTIAL_TOOL_NAMES = new Set([
   "prepare_jd_import", "prepare_match_analysis", "create_resume_workspace",
   "pause_resume_for_material", "apply_resume_content", "add_resume_material",
   "decline_resume_material", "prepare_experience_sync", "prepare_agent_task",
-  "browser_click_element", "browser_fill_field", "browser_select_option",
+  "browser_click_element", "browser_fill_form", "browser_fill_field", "browser_select_option",
   "browser_set_checked", "browser_upload_file", "browser_start_review",
   "browser_upload_delivery_resume", "browser_upload_library_resume", "select_delivery_resume_file",
   "save_selected_file_as_delivery_resume",

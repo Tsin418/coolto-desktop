@@ -6,6 +6,7 @@ import {
 import { addressActs } from "../../../browser/acting-address.js";
 import { iconWord, loginWord, questionToSend, readableHint, shownBy } from "./browser-click-words.js";
 import { contactWord } from "./browser-contact-guard.js";
+import { whyNotGoOn } from "./browser-next-step.js";
 
 /**
  * B3: 提交/发送按钮判定。用于 browser_click_element 拒绝点击提交/发送。
@@ -33,6 +34,9 @@ export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   icon?: string;
   /** The words of the small window it stands in. */
   question?: string;
+  /** What the page shows about its steps, and says beside the button. */
+  steps?: string[];
+  beside?: string;
   /** Buttons and links around it, or behind its label, that the same click sets off. */
   reaches?: ClickTargetHint[];
 };
@@ -57,6 +61,11 @@ const CHOICE_ROLES = ["option", "radio", "checkbox", "switch", "menuitemcheckbox
 /** The whole text of something that sends, also where the page calls it an answer. */
 const SEND_COMMAND_PATTERN =
   /^\s*(?:(?:确认|确定|立即|马上|一键|我要|保存并)?(?:提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交)(?:申请|简历|职位|岗位)?|(?:confirm (?:and )?)?(?:submit|send|apply|post|deliver)(?: (?:now|(?:(?:my|your|the) )?(?:application|resume|cv)))?)\s*[!！。.→>›»]*\s*$/iu;
+
+/** The whole text of a control that only looks like a field: pressing it would send something. */
+export function isSendCommand(text: string): boolean {
+  return SEND_COMMAND_PATTERN.test(text) || contactWord({ tagName: "BUTTON", role: null, ariaLabel: "", text } as ClickTargetHint) !== "";
+}
 
 const SOFT_NEXT_PATTERN = /(下一步|继续|next|continue)/i;
 
@@ -144,6 +153,9 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
       reason: `点「${contact}」会直接联系招聘方或发出简历，Agent 禁止点击；不要换别的方式去点，请告诉用户自己点`,
     };
   }
+
+  const further = whyNotGoOn(hint);
+  if (further) return { allow: false, reason: further };
 
   if (
     hint.inForm &&
