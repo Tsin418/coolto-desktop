@@ -38,10 +38,10 @@ test("every reply can be sent as it is when nothing but the job is known", () =>
 test("a confirmation and new times name the zone", () => {
   const interview = { round: 1, type: "video" as const, start: at("2026-12-28T14:00"), timeZone: ZONE };
   const zh = writeReply("confirm", "zh", "short", { ...bare, name: "李敏", contact: "王女士", interview }).body;
-  assert.match(zh, /^王女士，您好！我是李敏。收到星河科技的后端开发工程师岗位的视频面试通知，我会准时参加12月28日（周一） 14:00（北京时间）的视频面试。/u);
+  assert.match(zh, /^王女士，您好！我是李敏。收到星河科技的后端开发工程师岗位的面试通知，我会准时参加12月28日（周一）14:00（北京时间）的视频面试。/u);
   const slots = [{ start: at("2026-12-29T10:00"), end: at("2026-12-29T10:45") }];
   const moved = writeReply("times", "zh", "mail", { ...bare, interview, slots }).body;
-  assert.match(moved, /临时无法参加。能否改到以下任一时间（北京时间）？\n1\. 12月29日（周二） 10:00–10:45/u);
+  assert.match(moved, /临时无法参加。能否改到以下任一时间（北京时间）？\n1\. 12月29日（周二）10:00–10:45/u);
   const english = writeReply("times", "en", "mail", { ...bare, company: "Acme", role: "Engineer", interview, slots }).body;
   assert.match(english, /Beijing time, UTC\+8/u);
   assert.match(english, /- Tue, Dec 29, 10:00–10:45/u);

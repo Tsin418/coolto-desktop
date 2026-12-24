@@ -4,7 +4,7 @@ import type { ReplyLang, ReplyTime } from "./reply-types.js";
 
 export function timeText(start: number, zone: string, lang: ReplyLang): string {
   const wall = wallTimeOf(new Date(start).toISOString(), zone);
-  return `${dayText(wall.slice(0, 10), lang)}${lang === "zh" ? " " : " at "}${wall.slice(11)}`;
+  return `${dayText(wall.slice(0, 10), lang)}${lang === "zh" ? "" : " at "}${wall.slice(11)}`;
 }
 
 export function rangeText({ start, end }: ReplyTime, zone: string, lang: ReplyLang): string {

@@ -41,7 +41,7 @@ function round({ interview }: ReplyFacts): string {
   return named[interview.type] ?? "面试";
 }
 
-/** "原定12月28日（周一） 14:00（北京时间）的视频面试" */
+/** "12月28日（周一）14:00（北京时间）的视频面试" */
 function planned(facts: ReplyFacts): string {
   const { interview } = facts;
   if (interview?.start === undefined) return round(facts);
@@ -52,7 +52,7 @@ type Body = (facts: ReplyFacts, mail: boolean) => string[];
 
 const BODIES: Readonly<Record<ReplyKind, Body>> = {
   confirm: (facts) => [
-    `收到${job(facts)}的${round(facts)}通知，我会准时参加${facts.interview?.start === undefined ? "" : planned(facts)}。`,
+    `收到${job(facts)}的${round(facts) === "笔试" ? "笔试" : "面试"}通知，我会准时参加${planned(facts)}。`,
     "期待交流，谢谢！",
   ],
   times: (facts, mail) => {
@@ -71,7 +71,7 @@ const BODIES: Readonly<Record<ReplyKind, Body>> = {
   ask: (facts) => {
     const items = facts.missing.map((item) => ASKED[item]);
     const what = items.length > 1 ? `${items.slice(0, -1).join("、")}和${items.at(-1)}` : items[0] ?? "具体安排";
-    return [`关于${job(facts)}的${planned(facts)}，想向您确认一下${what}。`, "谢谢！"];
+    return [`关于${job(facts)}：${planned(facts)}，想向您确认一下${what}。`, "谢谢！"];
   },
   thanks: (facts, mail) => [
     `感谢您抽时间进行${job(facts)}的${round(facts)}。`,
