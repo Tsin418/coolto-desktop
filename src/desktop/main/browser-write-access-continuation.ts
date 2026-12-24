@@ -73,7 +73,7 @@ export function buildBrowserWriteAccessContinuationPrompt(
   return wrapInternalPrompt(
     `浏览器写权限已授予（意图：${reason}）。` +
     `先检查对话中是否有更新的取消、暂停或目标变更指令；只有此前写入目标仍与用户当前最新指令一致时，才继续操作页面：` +
-    `先用 browser_tag_elements 打标可操作元素，再按需调用 browser_fill_field/` +
+    `先用 browser_tag_elements 打标可操作元素，再用 browser_fill_form 一次填完能填的字段，个别字段按需调用 browser_fill_field/` +
     `browser_select_option/browser_set_checked/browser_click_element/browser_scroll_to。` +
     `完成本轮写入后，必须调用 browser_start_review 进入用户逐字段审核阶段——` +
     `不要跳过这一步，也永远不要点击提交/发送按钮。需要上传简历时，先填完其他字段再发起上传确认。审核期间不要再调用任何 browser_* 写工具，` +

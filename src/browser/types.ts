@@ -75,7 +75,14 @@ export interface FieldWriteOutcome {
 }
 
 /** A required question without an answer; `personal` ones are for the user alone. */
-export interface OpenField { label: string; personal: boolean }
+export interface OpenField {
+  label: string;
+  personal: boolean;
+  /** Where it stands on the page, so the user can be taken there. */
+  fillId?: string;
+  /** Without one: required and still empty. `yours`: only the user answers it. `missed`: could not be filled. */
+  reason?: "yours" | "missed";
+}
 
 export interface PageObservationNotes {
   /** Addresses of forms from another site inside this page; their content cannot be read here. */
@@ -108,6 +115,8 @@ export interface BrowserFieldWriteRecord {
   valueBefore: string;
   valueAfter: string;
   writtenAt: string;
+  /** What the page says against the value. */
+  problem?: string;
 }
 
 /**
@@ -139,6 +148,8 @@ export interface CaptchaDetection {
  * 写原语受主进程写权限闸门约束，未授予时以 isError 文本形式告知 Agent。
  * 页面 DOM 内容（label/文本）视为不可信数据。
  */
+export type BrowserFieldKind = "text" | "list" | "check" | "button" | "file" | "missing";
+
 export interface BrowserPageOperator {
   /** 主进程 write-enable 标志位查询；工具执行前均检查此位。 */
   isWriteAccessGranted(): boolean;
@@ -156,6 +167,7 @@ export interface BrowserPageOperator {
 
   tagElements(preferredText?: string): Promise<FormElementSummary[]>;
   readObservationNotes?(): Promise<PageObservationNotes>;
+  fieldKind?(fillId: string): Promise<BrowserFieldKind>;
   fillField(fillId: string, value: string): Promise<FieldWriteOutcome | void>;
   /** Native lists, lists and cascades a page draws itself, and calendars. */
   selectOption(fillId: string, value: string): Promise<FieldWriteOutcome | void>;

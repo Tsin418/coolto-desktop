@@ -135,7 +135,7 @@ export function matching(entries: readonly PageListEntry[], value: string, above
 
 /** Two spellings of one text: width, case and spaces do not matter, words and digits do. */
 export function same(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").replace(/\s*[*✱]$/u, "").trim();
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").replace(/\s*[*✱›»▸▶>]$/u, "").trim();
 }
 
 function took(closed: PageListView, value: string, last: string): boolean {

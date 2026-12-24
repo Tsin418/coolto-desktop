@@ -15,6 +15,8 @@ export interface FormGuidePorts {
 
 interface FormOfTab {
   form: boolean;
+  /** The application form of another site inside this page. */
+  embedded?: string | undefined;
   origin: string;
   /** Pages the user has gone through after the assistant filled them. */
   pages: number;
@@ -60,7 +62,14 @@ export class BrowserFormGuide {
   public view(): BrowserPageFormView | null {
     const page = this.ports.page();
     const tab = page && this.#tabs.get(page.tabId);
-    return tab ? { form: tab.form, notice: tab.notice ?? null } : null;
+    return tab ? { form: tab.form, notice: tab.notice ?? null, ...(tab.embedded ? { embedded: true } : {}) } : null;
+  }
+
+  /** The tab and address of the form that is inside the open page. */
+  public embeddedForm(): { tabId: string; url: string } | undefined {
+    const page = this.ports.page();
+    const url = page && this.#tabs.get(page.tabId)?.embedded;
+    return page && url ? { tabId: page.tabId, url } : undefined;
   }
 
   /** The user asked for this form to be filled: the count starts again. */
@@ -130,6 +139,7 @@ export class BrowserFormGuide {
     const tab = this.#tab(tabId, facts);
     const known = tab.form || tab.pages > 0;
     tab.form = looksLikeApplicationForm(facts);
+    tab.embedded = facts.embedded;
     const sent = saysSent(facts.lines);
     // On a site without a form, one click of the user sends the resume and only a message says so.
     const appeared = sent && tab.last?.url === facts.url && !tab.last.sent;

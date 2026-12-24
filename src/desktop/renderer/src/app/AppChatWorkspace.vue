@@ -146,6 +146,9 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
               <FillProgressCard
                 :records="fillProgress.records.value"
                 :reviewing="fillProgress.reviewing.value"
+                :reviewed="fillProgress.reviewed.value"
+                :left="fillProgress.left.value"
+                :reveal="fillProgress.revealField"
                 :pending-count="fillProgress.pendingCount.value"
                 :accepted-count="fillProgress.acceptedCount.value"
                 :rejected-count="fillProgress.rejectedCount.value"

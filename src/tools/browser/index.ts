@@ -11,6 +11,7 @@ import { createBrowserTabTools } from "./browser-tab-tools.js";
 import { createRequestWriteAccessTool, type TaskPageAccessPort } from "./request-write-access.js";
 import { createBrowserTagElementsTool } from "./browser-tag-elements.js";
 import { createBrowserFillFieldTool } from "./browser-fill-field.js";
+import { createBrowserFillFormTool } from "./browser-fill-form.js";
 import { createBrowserSelectOptionTool } from "./browser-select-option.js";
 import { createBrowserSetCheckedTool } from "./browser-set-checked.js";
 import { createBrowserClickElementTool } from "./browser-click-element.js";
@@ -44,6 +45,7 @@ export function createBrowserWriteTools(
   return [
     createRequestWriteAccessTool(operator, approvalManager, tasks),
     createBrowserTagElementsTool(operator),
+    createBrowserFillFormTool(operator),
     createBrowserFillFieldTool(operator),
     createBrowserSelectOptionTool(operator),
     createBrowserSetCheckedTool(operator),

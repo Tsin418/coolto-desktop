@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { CheckCircle, CircleAlert, ShieldAlert, XCircle } from "@lucide/vue";
-import type { BrowserFillRecordView } from "@desktop/types";
+import { ShieldAlert } from "@lucide/vue";
+import type { BrowserFillLeftView, BrowserFillRecordView } from "@desktop/types";
 import { translate } from "../i18n/locale";
+import FillChecklist from "./FillChecklist.vue";
 const props = defineProps<{
   records: BrowserFillRecordView[];
   reviewing: boolean;
+  reviewed: BrowserFillRecordView[];
+  left: BrowserFillLeftView[];
+  reveal: (fillId: string) => Promise<boolean>;
   pendingCount: number;
   acceptedCount: number;
   rejectedCount: number;
@@ -46,12 +50,6 @@ const captchaLabel = computed(() => {
       return translate("验证码");
   }
 });
-
-function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
-  if (decision === "accepted") return translate("已接受");
-  if (decision === "rejected") return translate("已拒绝");
-  return translate(props.reviewing ? "待审核" : "已写入");
-}
 </script>
 
 <template>
@@ -71,33 +69,9 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
       </button>
     </header>
 
-    <ul v-if="hasRecords" class="fp-list">
-      <li
-        v-for="record in records"
-        :key="record.fillId"
-        class="fp-item"
-        :data-decision="record.decision"
-      >
-        <span class="fp-label">
-          {{ record.label || $t('未命名字段') }}
-        </span>
-        <span class="fp-value">{{ record.writtenValue }}</span>
-        <span class="fp-badge" :data-decision="record.decision">
-          <CheckCircle
-            v-if="record.decision === 'accepted'"
-            :size="14"
-            :stroke-width="1.8"
-          />
-          <XCircle
-            v-else-if="record.decision === 'rejected'"
-            :size="14"
-            :stroke-width="1.8"
-          />
-          <CircleAlert v-else :size="14" :stroke-width="1.8" />
-          {{ decisionLabel(record.decision) }}
-        </span>
-      </li>
-    </ul>
+    <FillChecklist
+      v-if="hasRecords" :records="records" :left="reviewing ? left : []" :reviewing="reviewing" :reveal="reveal"
+    />
 
     <p v-if="hasRecords" class="fp-summary">
       {{ $tf('共 {total} 项 · 待处理 {pending} · 已接受 {accepted} · 已拒绝 {rejected}', {
@@ -113,6 +87,10 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
       </span>
       <button type="button" @click="emit('dismissOutcome')">{{ $t('好的') }}</button>
     </div>
+
+    <template v-if="showOutcome">
+      <FillChecklist :records="reviewed" :left="left" :reviewing="false" :reveal="reveal" done />
+    </template>
 
     <div v-if="captcha" class="fp-captcha">
       <span>
@@ -147,40 +125,6 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
   gap: 6px;
   font-weight: 600;
 }
-.fp-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.fp-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 6px 8px;
-  background: var(--bg);
-  border-radius: 8px;
-}
-.fp-label,
-.fp-value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fp-value { color: var(--text-soft); }
-.fp-item[data-decision="rejected"] .fp-value { text-decoration: line-through; }
-.fp-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.fp-badge[data-decision="accepted"] { color: var(--success); }
-.fp-badge[data-decision="rejected"] { color: var(--danger); }
 .fp-summary {
   margin: 0;
   color: var(--muted);

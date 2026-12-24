@@ -4,6 +4,7 @@ import type {
   BrowserFieldWriteRecord,
   CaptchaDetection,
   FieldReviewDecision,
+  OpenField,
   ReviewOutcome,
 } from "../../../browser/types.js";
 import type {
@@ -59,10 +60,11 @@ export function registerBrowserIpc(
       sendMain(BROWSER_IPC_CHANNELS.stateChanged, state),
     emitShellState: (state: BrowserShellState) =>
       broadcastShellState(manager, state),
-    emitFillProgress: (records: BrowserFieldWriteRecord[], reviewing: boolean) =>
+    emitFillProgress: (records: BrowserFieldWriteRecord[], reviewing: boolean, left?: readonly OpenField[]) =>
       sendMain(BROWSER_IPC_CHANNELS.fillProgress, {
         records: records.map(toRecordView),
         reviewing,
+        ...(left ? { left } : {}),
       }),
     emitReviewDecision: (fillId: string, decision: FieldReviewDecision) =>
       sendMain(BROWSER_IPC_CHANNELS.reviewDecision, { fillId, decision }),
@@ -106,6 +108,7 @@ function toRecordView(record: BrowserFieldWriteRecord): BrowserFillRecordView {
     label: record.label,
     elementType: record.elementType,
     writtenValue: record.valueAfter,
+    ...(record.problem ? { problem: record.problem } : {}),
     decision: "pending",
   };
 }

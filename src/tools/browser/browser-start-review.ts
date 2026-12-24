@@ -41,8 +41,9 @@ export function createBrowserStartReviewTool(
         throw new Error("当前没有可审核的写入记录。请先用 browser_fill_field 等工具写入字段。");
       }
       // Only a help for the user: a page that cannot be read again is reviewed all the same.
-      const open = await operator.readOpenFields?.().catch(() => []) ?? [];
-      operator.enterReview(open);
+      const all = await operator.readOpenFields?.().catch(() => []) ?? [];
+      operator.enterReview(all);
+      const open = all.filter((field) => field.reason !== "yours").map(({ label, personal }) => ({ label, personal }));
       const summary = {
         recordCount: log.length,
         fillIds: log.map((r) => r.fillId),

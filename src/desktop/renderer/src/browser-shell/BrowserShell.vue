@@ -145,6 +145,7 @@ function reportHeight(): void {
       <template #toolbar-end>
         <BrowserPageTools v-if="canHandOffPage" :jobs-open="jobsOpen"
           :form="!state.pageForm?.form ? null : state.pageForm.notice ? 'quiet' : 'main'" @fill="shell.fillPageForm()"
+          :embedded="Boolean(state.pageForm?.embedded)" @open-form="shell.openEmbeddedForm()"
           @jobs="pageJobs.toggle()" @menu="shell.openPageMenu()" />
         <BrowserDownloadTrigger ref="downloadTriggerRef" :downloads="state.downloads"
           :open="state.downloadPopoverOpen"

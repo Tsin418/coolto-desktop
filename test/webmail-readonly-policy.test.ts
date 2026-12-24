@@ -20,7 +20,7 @@ test("managed Webmail exposes only read/navigation browser tools", () => {
   for (const origin of [
     ORIGIN, "https://outlook.office.com", "https://outlook.cloud.microsoft",
   ]) for (const tool of [
-    "browser_fill_field", "browser_select_option", "browser_set_checked",
+    "browser_fill_form", "browser_fill_field", "browser_select_option", "browser_set_checked",
     "browser_upload_file", "browser_keypress", "browser_drag",
     "browser_download", "browser_start_review", "prepare_application_submission",
     "prepare_application_submission",

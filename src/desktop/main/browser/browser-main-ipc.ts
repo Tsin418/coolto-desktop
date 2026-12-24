@@ -44,6 +44,11 @@ export function registerBrowserMainIpc(
     requireMainSender(event, mainContents);
     return manager.abortFill();
   });
+  ipcMain.handle(C.revealField, (event, fillId: unknown) => {
+    requireMainSender(event, mainContents);
+    if (typeof fillId !== "string" || !/^[\w-]{1,200}$/u.test(fillId)) throw new Error("Invalid field");
+    return manager.revealField(fillId);
+  });
 }
 
 function requireMainSender(

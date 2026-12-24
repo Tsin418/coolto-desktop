@@ -19,7 +19,7 @@ test("a required text field stays open although another field of the same name i
     field({ fillId: "a", label: "开始时间 *", currentValue: "2020-09" }),
     field({ fillId: "b", label: "开始时间 *" }),
   ]);
-  assert.deepEqual(open, [{ label: "开始时间", personal: false }]);
+  assert.deepEqual(open, [{ label: "开始时间", personal: false, fillId: "b" }]);
 });
 
 test("the same through the page script: two cards without a heading, only the first is filled", () => {
@@ -30,5 +30,5 @@ test("the same through the page script: two cards without a heading, only the fi
   const fields = miniPage(card("job", "2020-09"), card("school", "")).run<RawFieldSummary[]>(buildTagElementsScript(200));
   assert.deepEqual(fields.map((item) => [item.label, item.currentValue ?? ""]),
     [["Start date", "2020-09"], ["Company", "x"], ["Start date", ""], ["School", "x"]]);
-  assert.deepEqual(openFieldsOf(fields), [{ label: "Start date", personal: false }]);
+  assert.deepEqual(openFieldsOf(fields).map(({ label }) => label), ["Start date"]);
 });

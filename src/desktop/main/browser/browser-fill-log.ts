@@ -2,7 +2,7 @@ import type { BrowserFieldWriteRecord } from "../../../browser/types.js";
 
 export type BrowserFieldWriteMeta = Pick<
   BrowserFieldWriteRecord,
-  "elementType" | "label" | "valueAfter" | "valueBefore"
+  "elementType" | "label" | "valueAfter" | "valueBefore" | "problem"
 >;
 
 interface LogEntry { tabId: string | null; record: BrowserFieldWriteRecord }
@@ -28,6 +28,8 @@ export class BrowserFillLog {
       entry.tabId === tabId && entry.record.fillId === fillId)?.record;
     if (existing) {
       existing.valueAfter = meta.valueAfter;
+      if (meta.problem) existing.problem = meta.problem;
+      else delete existing.problem;
       existing.label = meta.label || existing.label;
       existing.elementType = meta.elementType;
       existing.writtenAt = new Date().toISOString();

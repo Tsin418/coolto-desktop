@@ -53,7 +53,7 @@ const TOOL_LABELS: Record<string, string> = {
   browser_wait_for: "等待页面", browser_navigate: "打开网页", browser_new_tab: "新建标签页",
   browser_select_tab: "切换标签页", browser_close_tab: "关闭标签页", browser_go_back: "后退",
   browser_go_forward: "前进", browser_reload: "刷新页面", browser_download: "下载文件",
-  browser_tag_elements: "识别表单字段", browser_fill_field: "填写字段",
+  browser_tag_elements: "识别表单字段", browser_fill_field: "填写字段", browser_fill_form: "填写表单",
   browser_select_option: "选择选项", browser_set_checked: "勾选选项",
   browser_click_element: "点击页面元素", browser_scroll_to: "滚动页面",
   browser_hover: "悬停页面元素", browser_keypress: "按键", browser_drag: "拖动页面元素",

@@ -5,6 +5,7 @@ import type { PageLink } from "../../../jd/page/open-page.js";
 import type { BrowserAgentController } from "../../../browser/agent-control-types.js";
 import { readPageSnapshot } from "./browser-content-reader.js";
 import { BrowserPageForms } from "./browser-page-forms.js";
+import { revealPageField } from "./browser-field-reveal.js";
 import { openPageMenu } from "./browser-page-menu.js";
 import { readPageLinks } from "./browser-page-links.js";
 import { createPageOperation, type BrowserPageOperation } from "./browser-page-operation.js";
@@ -180,6 +181,16 @@ export class BrowserWindowManager {
    * 已写入字段不能绕过审核直接生效。
    */
   public abortFill(): void { this.#page.review.abortFill(); }
+
+  /** A click on a line of the list in the chat: bring the page forward and point at the field. */
+  public async revealField(fillId: string): Promise<boolean> {
+    const tabId = this.#page.operator.filledTabId();
+    const tab = tabId ? this.#host.tabs?.tab(tabId) : undefined;
+    if (!tab || tab.view.webContents.isDestroyed()) return false;
+    this.#host.focus();
+    this.#host.tabs!.select(tab.id);
+    return revealPageField(tab.view.webContents, fillId);
+  }
 
   public dispose(): void {
     this.#permissionStatus.dispose();

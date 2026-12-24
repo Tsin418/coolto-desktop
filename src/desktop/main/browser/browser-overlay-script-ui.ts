@@ -125,6 +125,8 @@ ${OVERLAY_PLACEMENT_RUNTIME_SCRIPT}
     const placed = [];
     for (const entry of entries) positionEntry(entry, occupied, placed);
   };
+  // The poll lays out too: a window behind another one draws no frame, so none of this would run.
+  state.relayout = relayout;
   const scheduleRelayout = () => {
     if (!animationFrame) animationFrame = requestAnimationFrame(relayout);
   };

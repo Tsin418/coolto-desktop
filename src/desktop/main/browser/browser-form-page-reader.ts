@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { applicationFrame } from "./browser-embedded-form.js";
 import type { FormPageFacts } from "./browser-form-page.js";
 
 const TIMEOUT_MS = 2_000;
@@ -11,7 +12,9 @@ export async function readFormPage(contents: WebContents): Promise<FormPageFacts
   const [main, ...others] = frames.map(({ value }) => pageOf(value));
   if (!main) throw new Error("The page is not there yet");
   const pages = [main, ...others.filter((page) => page !== undefined)];
+  const embedded = applicationFrame(contents, main.frames ?? []);
   return {
+    ...(embedded ? { embedded } : {}),
     url: main.url, title: main.title, fields: pages.flatMap(({ fields }) => fields).slice(0, 200),
     buttons: pages.flatMap(({ buttons }) => buttons).slice(0, 120), lines: pages.flatMap(({ lines }) => lines).slice(0, 80),
     hasPassword: pages.some(({ hasPassword }) => hasPassword),
@@ -23,6 +26,7 @@ function pageOf(value: unknown): FormPageFacts | undefined {
   const page = recordOf(value);
   if (typeof page.url !== "string" || !Array.isArray(page.fields) || !Array.isArray(page.buttons) || !Array.isArray(page.lines)) return undefined;
   return {
+    frames: Array.isArray(page.frames) ? page.frames.slice(0, 20).map((src) => textOf(src, 4_096)) : [],
     url: page.url.slice(0, 16_384), title: textOf(page.title, 500), hasPassword: page.hasPassword === true,
     fields: page.fields.slice(0, 400).map(recordOf).map(({ name, type }) => ({ name: textOf(name), type: textOf(type) })),
     buttons: page.buttons.slice(0, 120).map(recordOf).map((button) => ({
@@ -73,5 +77,10 @@ const FORM_PAGE_SCRIPT = `(() => {
   // Laying out the text of a long page every time would slow the page down.
   const body = document.body && document.getElementsByTagName('*').length < 3000 ? document.body.innerText : '';
   if (body.length < 1200) say(body);
-  return { url: location.href, title: document.title || '', fields, buttons, lines, hasPassword };
+  // Only the frames a person can see and read; advertisements and trackers are small or hidden.
+  const frames = Array.from(document.querySelectorAll('iframe')).filter((el) => {
+    const box = el.getBoundingClientRect();
+    return box.width >= 300 && box.height >= 200 && getComputedStyle(el).visibility !== 'hidden';
+  }).slice(0, 20).map((el) => el.src);
+  return { url: location.href, title: document.title || '', fields, buttons, lines, hasPassword, frames };
 })();`;

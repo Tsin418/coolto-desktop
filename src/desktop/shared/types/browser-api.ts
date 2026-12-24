@@ -1,4 +1,5 @@
 import type {
+  BrowserFillLeftView,
   BrowserFillRecordView,
   BrowserOpenInput,
   BrowserPageHandoffView,
@@ -14,10 +15,13 @@ export interface BrowserDesktopApi {
   reload(): Promise<void>;
   getState(): Promise<BrowserState>;
   abortFill(): Promise<void>;
+  /** Shows the field on the page that was filled; false when it is not there any more. */
+  revealField(fillId: string): Promise<boolean>;
   onStateChanged(listener: (state: BrowserState) => void): () => void;
   onFillProgress(listener: (payload: {
     records: BrowserFillRecordView[];
     reviewing: boolean;
+    left?: BrowserFillLeftView[];
   }) => void): () => void;
   onReviewDecision(listener: (payload: {
     fillId: string;

@@ -18,7 +18,9 @@ test("the user is told which required questions are still open and which only th
     radio("Yes", "Authorized to work?", true), radio("No", "Authorized to work?", false),
     field({ label: "身份证号 *" }), field({ label: "性别 *", elementType: "other", currentValue: "女" }),
   ]);
-  assert.deepEqual(open, [
+  // Every line carries the field it stands for, so the chat can take the user there.
+  assert.equal(open.every((item) => item.fillId === "f"), true);
+  assert.deepEqual(open.map(({ label, personal }) => ({ label, personal })), [
     { label: "教育经历 #2 / 学校", personal: false }, { label: "是否服从调剂", personal: false },
     { label: "身份证号", personal: true },
   ]);

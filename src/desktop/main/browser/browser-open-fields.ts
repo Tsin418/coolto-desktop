@@ -1,11 +1,12 @@
 import type { WebContents } from "electron";
 
 import type { OpenField, PageObservationNotes } from "../../../browser/types.js";
+import { isUserOnlyStatement } from "../../../browser/user-only-statement.js";
 import { isPersonalSummary, type RawFieldSummary } from "./browser-element-summary.js";
 
 const MAX_OPEN = 40;
 
-/** Required questions without an answer. A group of choices counts as one question. */
+/** Required and personal questions without an answer. A group of choices counts as one question. */
 export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
   const open = new Map<string, OpenField & { choice: boolean }>();
   const answered = new Set<string>();
@@ -18,12 +19,19 @@ export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
     const has = isChoice ? field.checked : !!field.currentValue?.trim();
     // One checked choice answers its group. A filled field says nothing about another of the same name.
     if (has) { if (isChoice) answered.add(name); }
-    else if (field.required) {
-      open.set(name, { label: name, personal: isPersonalSummary(field), choice: isChoice });
+    else {
+      // A declaration to tick is the user's, like a personal question.
+      const personal = isPersonalSummary(field) || isChoice && isUserOnlyStatement(question);
+      if (!field.required && !personal) continue;
+      const known = open.get(name);
+      if (known && !known.reason) continue;
+      open.set(name, { label: name, personal, choice: isChoice, fillId: known?.fillId ?? field.fillId,
+        // A personal question the page does not require is listed too: it is still the user's to decide.
+        ...(field.required ? {} : { reason: "yours" as const }) });
     }
   }
   return [...open.values()].filter((field) => !field.choice || !answered.has(field.label))
-    .map(({ label, personal }) => ({ label, personal })).slice(0, MAX_OPEN);
+    .map(({ choice: _choice, ...field }) => field).slice(0, MAX_OPEN);
 }
 
 function clean(label: string): string {
