@@ -12,8 +12,8 @@ export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
   const answered = new Set<string>();
   const sections = new Map<string, Set<string>>();
   for (const field of fields) {
-    const asked = sections.get(questionOf(field)) ?? new Set<string>();
-    sections.set(questionOf(field), asked.add(field.section ?? ""));
+    const asked = sections.get(clean(questionOf(field))) ?? new Set<string>();
+    sections.set(clean(questionOf(field)), asked.add(field.section ?? ""));
   }
   for (const field of fields) {
     const isChoice = field.checked !== undefined;
@@ -21,9 +21,9 @@ export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
     // A link about equal opportunity, or a button such as "Clear", asks nothing.
     if (!question || !isChoice && !field.required && (field.elementType === "a" || field.elementType === "button" &&
       field.label === field.text)) continue;
-    // A long heading is named only where it tells two like questions apart: it would hide the question.
+    // A heading is named only where it tells blocks or like questions apart: it would hide the question.
     const section = field.section ?? "";
-    const name = clean(section && !question.includes(section) && (section.length <= 24 || sections.get(question)!.size > 1)
+    const name = clean(section && !question.includes(section) && (/#\d/u.test(section) || sections.get(clean(question))!.size > 1)
       ? `${section.slice(0, 30)} / ${question}` : question);
     const has = isChoice ? field.checked : !!field.currentValue?.trim();
     // One checked choice answers its group. A filled field says nothing about another of the same name.
