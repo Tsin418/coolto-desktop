@@ -109,3 +109,8 @@ test("pay by the day or the hour is read as pay, an allowance for meals is not",
   assert.equal(payInPosting("餐补 30元/天"), null);
   assert.equal(payInPosting("接口调用 500/天"), null);
 });
+
+test("an allowance for meals is not taken for the pay of an intern", () => {
+  assert.equal(payInPosting("福利：餐费补贴：50元/天"), null);
+  assert.match(payInPosting("薪资：200元/天") ?? "", /200元\/天/u);
+});

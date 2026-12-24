@@ -18,7 +18,7 @@ const PAGE_BUTTON = /^(?:(?:取消|已|立即|继续|一键|我要|点击|微信
 
 const PAY = "(?:月薪|年薪|薪资|薪酬)?\\s*(?:\\d+(?:\\.\\d+)?\\s*(?:k|w|千|万|元)?\\s*[-–—~至]\\s*\\d+(?:\\.\\d+)?\\s*(?:k|w|千|万|元)(?:\\s*[/每]\\s*[月年天时])?(?:以上)?(?:\\s*[·•・*x×]?\\s*\\d{2}\\s*薪)?|(?:薪资)?面议)";
 /** Interns are paid by the day or the hour; an allowance for meals or travel is not the pay. */
-const NO_ALLOWANCE = "(?<!(?:餐|房|车|话|交通|住宿|通勤|通讯)(?:补|费|贴|补贴|补助)\\s*[:：]?\\s*)";
+const NO_ALLOWANCE = "(?<!(?:餐|餐费|餐饮|饭|房|租房|车|话|交通|住宿|通勤|通讯|加班)(?:补|费|贴|补贴|补助)\\s*[:：]?\\s*)";
 const FIGURE = "\\d+(?:\\.\\d+)?(?:\\s*[-–—~至]\\s*\\d+(?:\\.\\d+)?)?";
 /** A figure without a word for pay needs its currency: "500/天" may count anything. */
 const MONEY = `(?:[¥￥]\\s?${FIGURE}\\s*元?|${FIGURE}\\s*元)`;

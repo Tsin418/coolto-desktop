@@ -72,3 +72,11 @@ test("job numbers are read from the query, the path and behind the hash", () => 
   assert.equal(namesAnotherJob("https://a.example/apply?step=1", "https://a.example/apply?step=2"), false);
   assert.equal(namesAnotherJob("https://a.example/jobs/1/apply", "https://a.example/apply/confirm"), false);
 });
+
+test("a typed page that only may follow the form is asked about too", async () => {
+  const { guide, asked, state } = await filled("https://hr.example/apply/first");
+  guide.userWentElsewhere();
+  state.facts = { ...form("https://hr.example/second", ["推荐理由"]), buttons: [], title: "补充信息" };
+  await guide.look();
+  assert.deepEqual(asked, []);
+});

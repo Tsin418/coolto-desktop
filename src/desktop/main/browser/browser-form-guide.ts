@@ -207,14 +207,15 @@ export class BrowserFormGuide {
     // The form of another job is not the next page of this one.
     if (awaits.left >= LOOKS_UNTIL_LEFT) return;
     // When in doubt, ask: nothing is filled into what may be another application.
-    const other = facts.url !== tab.filledAt && tab.form && (awaits.typed === true ||
+    const fillable = tab.form || (awaits.anyForm && mayFollow(facts));
+    const other = fillable && facts.url !== tab.filledAt && (awaits.typed === true ||
       namesAnotherJob(tab.filledAt ?? "", facts.url) || (isAnotherPage(awaits.fields, facts) &&
         startsOver(tab.first ?? [], facts.fields.map(({ name }) => name))));
     if (other) {
       Object.assign(tab, { notice: "other_form", next: undefined, awaits: undefined, filledAt: undefined, pages: 0 });
       return;
     }
-    if (!(tab.form || (awaits.anyForm && mayFollow(facts))) || !isAnotherPage(awaits.fields, facts)) return;
+    if (!fillable || !isAnotherPage(awaits.fields, facts)) return;
     tab.awaits = undefined;
     tab.form = true;
     if (tab.pages >= MAX_FORM_PAGES) { tab.notice = "limit"; return; }

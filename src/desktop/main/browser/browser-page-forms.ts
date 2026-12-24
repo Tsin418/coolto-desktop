@@ -42,7 +42,9 @@ export class BrowserPageForms {
 
   public view(): BrowserPageFormView | null {
     const view = this.guide.view();
-    return view?.notice && this.#unnamed === this.#webPage()?.tabId ? { ...view, askCompany: true } : view;
+    // Only beside the question it came from: a later notice is about another page, maybe another job.
+    const asked = view?.notice === "ready" || view?.notice === "sent";
+    return asked && this.#unnamed === this.#webPage()?.tabId ? { ...view, askCompany: true } : view;
   }
 
   /** "I submitted it" about a job without a company: the bar asks for the name where it stands. */

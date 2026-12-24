@@ -33,3 +33,13 @@ test("nothing is filled on a page without a form, in an embedded one, or while t
     assert.equal(made.filled(), 0);
   }
 });
+
+test("the question for a company name does not stay beside a later notice", () => {
+  const { forms } = setup({ form: true });
+  let notice: "ready" | "continuing" = "ready";
+  forms.guide.view = () => ({ notice, form: true });
+  forms.askCompany();
+  assert.equal(forms.view()?.askCompany, true);
+  notice = "continuing";
+  assert.equal(forms.view()?.askCompany, undefined);
+});
