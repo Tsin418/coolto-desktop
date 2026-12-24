@@ -25,10 +25,25 @@ export function tidyAnswers(base: FetchFunction, provider: string, observer: Ans
     const type = response.headers.get("content-type") ?? "";
     // A web page: the address is wrong, and the error text says so.
     if (!response.body || type.includes("html")) return response;
-    const body = type.includes("json") ? eventsOf(await response.text()) : response.body;
+    const body = type.includes("json") ? eventsOf(await response.text()) : await eventsFrom(response.body);
     return new Response(rewriteEvents(body, new AnswerStream(provider, request, observer)),
       { status: response.status, headers: { "content-type": "text/event-stream" } });
   };
+}
+
+/** A relay may label a whole JSON answer as an event stream: no event line starts with a brace. */
+async function eventsFrom(stream: ReadableStream<Uint8Array>): Promise<ReadableStream<Uint8Array>> {
+  const [look, body] = stream.tee();
+  const reader = look.getReader();
+  const decoder = new TextDecoder();
+  let start = "";
+  while (!start) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    start = decoder.decode(value, { stream: true }).trimStart();
+  }
+  void reader.cancel();
+  return start.startsWith("{") ? eventsOf(await new Response(body).text()) : body;
 }
 
 /** The whole answer, or an error, as one JSON document although a stream was asked for. */

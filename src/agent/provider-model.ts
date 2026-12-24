@@ -69,14 +69,18 @@ export function resolveProviderModel(
   const listedCompat = entry && isChatModel(entry) ? entry.compat : hostCompat(baseUrl, listed, relayed);
   // Aliyun streams no tool call of a GLM model unless it is asked to.
   const compat = isAliyunAddress(baseUrl) && /glm/iu.test(id) ? { ...listedCompat, zaiToolStream: true } : listedCompat;
-  const reasoningOff = !entry && isOpenAiAddress(baseUrl) && TOOLS_WITH_REASONING_OFF.test(id);
+  // A relay with exactly this name passes it to OpenAI. One that refuses the field names it, and it is left out.
+  const relayedOff = !entry && listed.length === 0 && !isOpenAiAddress(baseUrl) && TOOLS_WITH_REASONING_OFF.test(id);
+  const reasoningOff = relayedOff || (!entry && isOpenAiAddress(baseUrl) && TOOLS_WITH_REASONING_OFF.test(id));
   return {
     model: withLimits({
       ...known, id, baseUrl, api: "openai-completions", ...(compat ? { compat } : {}),
+      ...(relayedOff ? { compat: { ...PORTABLE_COMPAT, supportsReasoningEffort: true,
+        maxTokensField: "max_completion_tokens" as const } } : {}),
       ...(reasoningOff ? { reasoning: true, thinkingLevelMap: ALWAYS_OFF } : {}),
     }),
     // MiniMax's docs: its models keep temperature at 1, and it refuses inside a 200 answer.
-    acceptsTemperature: isMiniMaxAddress(baseUrl) ? false : entry || relayed
+    acceptsTemperature: isMiniMaxAddress(baseUrl) || relayedOff ? false : entry || relayed
       ? !isReasoningModel((entry ?? relayed)!)
       // An id missing from OpenAI's or Anthropic's own list is most likely newer, and those refuse one.
       : !isOpenAiAddress(baseUrl) && !isAnthropicAddress(baseUrl),
