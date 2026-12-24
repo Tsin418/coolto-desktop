@@ -1,6 +1,6 @@
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import { isDeliveryMethod } from "../../../tracker/delivery-method.js";
-import { parseOffer } from "../../../tracker/offer.js";
+import { parseOffer, type ApplicationOffer } from "../../../tracker/offer.js";
 import {
   APPLICATION_STATUSES,
   type ApplicationDeliveryMethod,
@@ -43,13 +43,18 @@ export function toApplicationRecord(entity: LocalEntity): ApplicationRecord {
     // Missing in applications saved before these could be noted.
     contact: nullableString(value.contact ?? null, "application.contact"),
     referralCode: nullableString(value.referralCode ?? null, "application.referralCode"),
-    offer: value.offer == null ? null : parseOffer(value.offer),
+    offer: value.offer == null ? null : offerOf(value.offer, value.offerDecidedAt),
     entityVersion: Math.max(1, entity.entityVersion),
     createdAt: date(value.createdAt, "application.createdAt"),
     updatedAt: date(value.updatedAt, "application.updatedAt"),
     deletedAt: entity.operation === "delete" ? entity.changedAt : null,
     syncStatus: entity.syncStatus,
   };
+}
+
+/** `decidedAt` is stored beside the offer; see `storedOffer`. */
+function offerOf(offer: unknown, decidedAt: unknown): ApplicationOffer {
+  return parseOffer(decidedAt ? { ...offer as object, decidedAt } : offer);
 }
 
 export function toApplicationTombstone(entity: LocalEntity): ApplicationTombstone {

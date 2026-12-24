@@ -1,4 +1,4 @@
-import { datedOffer } from "../../../tracker/offer.js";
+import { datedOffer, type ApplicationOffer } from "../../../tracker/offer.js";
 import {
   type ApplicationCreateInput,
   type ApplicationListOptions,
@@ -110,7 +110,7 @@ export function buildUpdatedApplication(
     jdTitleSnapshot: snapshots.jdTitle,
     resumeTitleSnapshot: snapshots.resumeTitle,
     resumeContentHashSnapshot: snapshots.resumeContentHash,
-    offer: datedOffer(current, input.offer, now),
+    ...storedOffer(datedOffer(current, input.offer, now)),
     updatedAt: now,
   };
 }
@@ -120,7 +120,7 @@ export function buildTransitionedApplication(
   toStatus: ApplicationStatus,
   now: string,
 ): Record<string, unknown> {
-  return { ...toProjectionPayload(current), status: toStatus, offer: datedOffer(current, undefined, now), updatedAt: now };
+  return { ...toProjectionPayload(current), status: toStatus, ...storedOffer(datedOffer(current, undefined, now)), updatedAt: now };
 }
 
 export function filterApplications(
@@ -153,6 +153,16 @@ function givenFields(
     ...(input.referralCode === undefined ? {} : { referralCode: input.referralCode?.trim() || null }),
     ...(input.offer === undefined ? {} : { offer: input.offer }),
   };
+}
+
+/**
+ * The time of the answer is kept beside the offer, not in it: earlier builds refuse an offer with a
+ * field they do not know, and would no longer show the application after a step back to them.
+ */
+function storedOffer(offer: ApplicationOffer | null): Record<string, unknown> {
+  if (!offer?.decidedAt) return { offer, offerDecidedAt: undefined };
+  const { decidedAt, ...rest } = offer;
+  return { offer: rest, offerDecidedAt: decidedAt };
 }
 
 /** Only an application that used an uploaded file names one. */

@@ -367,6 +367,8 @@ test("answering an offer from today keeps the referral, the code, the daily pay 
   assert.deepEqual(kept(declined), kept(before));
   assert.deepEqual([declined.offer.salary, declined.offer.salaryPeriod, declined.offer.replyBy], [400, "day", "2027-01-05"]);
   assert.ok(declined.offer.decidedAt);
+  // Kept beside the offer: a build without the field refuses an offer that has it, and hides the application.
+  assert.equal((world.store.getEntity("application", id)!.payload.offer as Record<string, unknown>).decidedAt, undefined);
   await writes.restoreOffer(id, offer);
   const back = await world.applications.getApplication(id);
   assert.deepEqual([kept(back), back.offer], [kept(before), before.offer]);
