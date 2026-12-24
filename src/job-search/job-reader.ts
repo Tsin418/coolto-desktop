@@ -108,7 +108,7 @@ export class PoliteJobFetcher {
   }
 }
 
-function refusal(status: number): string {
+export function refusal(status: number): string {
   if (status === 404 || status === 410) return "没有找到公开的招聘页，请核对网址";
   if (status === 429) return "请求太频繁，请过几分钟再试";
   if (status === 401 || status === 403) return "网站没有开放读取，请在内置浏览器里打开";

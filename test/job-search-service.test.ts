@@ -4,6 +4,7 @@ import test from "node:test";
 import type { JdFormInput, JdWriteProposal } from "../src/jd/library-types.js";
 import { findDuplicateJd } from "../src/jd/duplicates.js";
 import { CompanyBoards } from "../src/job-search/board-reader.js";
+import { PoliteJobFetcher } from "../src/job-search/job-reader.js";
 import { JobSearch } from "../src/job-search/search.js";
 import type { SavedSearchState } from "../src/job-search/search-state.js";
 import { dismissInput, idsInput, searchInput } from "../src/desktop/main/job-search/job-search-input.js";
@@ -134,6 +135,9 @@ test("a company's own page leads to its system; one without a known system says 
   assert.equal((await service.follow("www.acme.com/careers")).companies[0]!.id, "greenhouse/acme");
   await assert.rejects(setup([]).service.follow("https://www.acme.com/careers"), /内置浏览器/u);
   await assert.rejects(setup([]).service.follow("https://jobs.lever.co/nobody"), /没有找到公开的招聘页/u);
+  // Pasting the text helps with the page of one job, not with the careers page of a company.
+  const gone = new CompanyBoards(new PoliteJobFetcher(fetch), async () => { throw new Error("这个页面不存在（状态码 404），岗位可能已下线。请核对链接，或直接粘贴正文"); });
+  await assert.rejects(gone.locate("https://www.acme.com/careers"), { message: "没有找到公开的招聘页，请核对网址" });
 });
 
 test("a failed check keeps the jobs known so far", async () => {

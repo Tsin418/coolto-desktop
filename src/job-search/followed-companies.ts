@@ -1,6 +1,7 @@
 /** Companies the user follows: what a new reading of their board changes. Nothing is fetched here. */
 import type { BoardPage } from "./boards/types.js";
 import type { BoardProvider } from "./boards/board-address.js";
+import { namesRole, ONLY_IN_TEXT } from "./keywords.js";
 import { matchJobs } from "./match.js";
 import type { FoundJob } from "./types.js";
 
@@ -44,7 +45,8 @@ export function withReading(company: FollowedCompany, page: BoardPage, filter: C
   // The first reading, or a board asked for other words, shows old jobs for the first time.
   const firstLook = company.checkedAt === null || askedFor !== company.askedFor;
   const known = new Set(company.knownIds);
-  const jobs = matchJobs(page.jobs, filter, now.getTime()).slice(0, MAX_JOBS).map(({ job }) => shortened(job));
+  const byTitle = namesRole(filter.keyword);
+  const jobs = matchJobs(page.jobs, filter, now.getTime()).filter(({ score }) => !byTitle || score > ONLY_IN_TEXT).slice(0, MAX_JOBS).map(({ job }) => shortened(job));
   const stillNew = new Set(company.newIds);
   return {
     ...company, checkedAt: now.toISOString(), problem: null, open: page.total ?? company.open, jobs, askedFor,

@@ -86,8 +86,10 @@ export function useFoundJobActions(input: {
     if (selected.value && ids.includes(selected.value.id)) selected.value = { ...selected.value, ...value };
   }
 
+  function clear(): void { picked.value = new Set(); notice.value = undefined; }
+
   const count = computed(() => picked.value.size);
-  return { selected, text, picked, count, busy, notice, open, save, apply, dismiss, openPage, pick, clear: () => { picked.value = new Set(); } };
+  return { selected, text, picked, count, busy, notice, open, save, apply, dismiss, openPage, pick, clear };
 }
 
 function outcome(result: Awaited<ReturnType<DesktopApi["jobSearch"]["save"]>>): { text: string; failed: boolean } {

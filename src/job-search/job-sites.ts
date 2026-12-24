@@ -15,9 +15,9 @@ interface JobSite {
 }
 
 /**
- * Opened on 2026-12-24: BOSS, Zhaopin, 51job, Nowcoder, Shixiseng and LinkedIn showed the keyword or the
- * city that was asked for. JobsDB answered with its own address for the search. Liepin and Indeed
- * showed nothing to a check like that, so their addresses follow what their own pages link to.
+ * Opened on 2026-12-24: BOSS, Zhaopin, 51job, Liepin, Nowcoder, Shixiseng and LinkedIn showed the keyword or the
+ * city that was asked for. JobsDB answered with its own address for the search. Indeed showed
+ * nothing to a check like that, so its address follows what its own pages link to.
  */
 const JOB_SITES: readonly JobSite[] = [
   { id: "boss", name: "BOSS 直聘", kinds: ["social", "campus"], regions: ["mainland", "hongkong"], link: (query) => {

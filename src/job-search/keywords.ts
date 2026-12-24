@@ -3,6 +3,7 @@ import { simplified } from "../jd/posting-traditional.js";
 import { ROLE_WORDS } from "./role-words.js";
 
 const HAN = /\p{Script=Han}/u;
+export const ONLY_IN_TEXT = 25;
 const ANY_ROLE = new Set(["经理", "工程", "工程师", "专员", "主管", "总监", "助理", "实习", "实习生", "高级", "资深", "顾问",
   "manager", "engineer", "specialist", "director", "assistant", "associate", "senior", "junior", "lead", "intern", "consultant"]);
 
@@ -37,6 +38,12 @@ export function keywordForms(keyword: string): string[] {
   return [...new Set(forms.filter((form): form is string => Boolean(form)).map((form) => form.toLowerCase()))];
 }
 
+/** A role that only the text names is a colleague of this job; a skill there is part of it. */
+export function namesRole(keyword: string): boolean {
+  return keywordForms(keyword).some((form) =>
+    /(?:manager|engineer|developer|designer|analyst|scientist|researcher|recruiter|accountant|consultant|director|operations|sales|marketing)$/u.test(form));
+}
+
 /**
  * 0–100: the whole keyword in the name of the job, then its words in the name, then in the text.
  * Zero means that the job says nothing about it.
@@ -57,7 +64,7 @@ function score(form: string, title: string, text: string): number {
   if (inTitle === 1) return 90;
   const inText = has(text, form);
   if (inTitle > 0) return (inText ? 35 : 20) + Math.round(inTitle * 40);
-  return inText ? 25 : 0;
+  return inText ? ONLY_IN_TEXT : 0;
 }
 
 /** Words, and pairs of characters of a Chinese phrase: "产品经理" is 产品 and 经理. */

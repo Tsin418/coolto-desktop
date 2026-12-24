@@ -1,7 +1,7 @@
 /** Reads the jobs of one company from its own recruiting system. */
 import { boardAddress, boardInPage, isSourceKey, type BoardAddress, type BoardProvider } from "./boards/board-address.js";
 import { JOB_BOARDS, type BoardPage, type BoardQuery } from "./boards/index.js";
-import { JobSourceError, type PoliteJobFetcher } from "./job-reader.js";
+import { JobSourceError, refusal, type PoliteJobFetcher } from "./job-reader.js";
 import type { FoundJob, JobReader } from "./types.js";
 
 /** Reads a page of any public address, with every hop checked; see src/net. */
@@ -29,7 +29,8 @@ export class CompanyBoards {
     if (direct) return direct;
     const text = address.trim();
     if (!text) throw new Error("请填写公司招聘页的网址");
-    const page = await this.readPage(/^https?:\/\//iu.test(text) ? text.replace(/^http:/iu, "https:") : `https://${text}`);
+    const page = await this.readPage(/^https?:\/\//iu.test(text) ? text.replace(/^http:/iu, "https:") : `https://${text}`)
+      .catch((cause: unknown) => { throw careersPageProblem(cause); });
     const found = boardAddress(page.url.toString()) ?? boardInPage(page.body);
     if (found) return found;
     const host = page.url.hostname.toLowerCase();
@@ -79,4 +80,13 @@ export class CompanyBoards {
       }
     } };
   }
+}
+
+/** The reader words its refusals for the page of one job, whose text can be pasted instead. */
+function careersPageProblem(cause: unknown): unknown {
+  const message = cause instanceof Error ? cause.message : "";
+  if (!message.includes("粘贴正文")) return cause;
+  const status = Number(/状态码 (\d{3})/u.exec(message)?.[1]);
+  return new JobSourceError(status ? refusal(status) : /太久/u.test(message) ? "太久没有回应，请稍后再试"
+    : /无法连接/u.test(message) ? "连接不上，请检查网络后重试" : "没有找到公开的招聘页，请核对网址", status || undefined, { cause });
 }

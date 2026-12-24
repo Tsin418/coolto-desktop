@@ -98,3 +98,14 @@ test("two openings of one company with the same title and city are two jobs", ()
   const elsewhere = job("产品经理", { source: "ncss", sourceName: "国家大学生就业服务平台" });
   assert.equal(matchJobs([...own, elsewhere], { keyword: "产品经理", city: "上海" }, NOW).length, 2, "but another site repeats one of them");
 });
+
+test("a followed company shows a role by the name of the job, and a skill wherever it is named", () => {
+  const page = { company: "青禾", total: 2, partial: false,
+    jobs: [job("解决方案工程师", { text: "与产品经理一起工作，会写 Rust。" }), job("产品经理", { text: "负责规划。" })] };
+  const start = followed({ id: "greenhouse/x", provider: "greenhouse", sourceKey: "x", company: "青禾" }, "2026-12-24T00:00:00.000Z");
+  const titles = (keyword: string) => withReading(start, page, { keyword, city: "" }, new Date(NOW)).jobs.map(({ title }) => title);
+  assert.deepEqual(titles("产品经理"), ["产品经理"]);
+  assert.deepEqual(titles("Product Manager"), ["产品经理"]);
+  assert.deepEqual(titles("Rust"), ["解决方案工程师"]);
+  assert.equal(titles("").length, 2);
+});
