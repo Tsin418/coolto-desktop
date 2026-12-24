@@ -13,6 +13,7 @@ const MAX_PARTS = 30;
 /** What stands above the first job, such as the company, belongs to all of them unless it is long. */
 const MAX_SHARED_LENGTH = 600;
 const MAX_HEADING_LENGTH = 200;
+const MAX_TITLE_LENGTH = 60;
 const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
 
 const BULLET = /^\s*[-•·●*]\s/u;
@@ -45,11 +46,21 @@ export function splitPostings(rawText: string): PostingPart[] {
     return true;
   }).reverse();
   if (new Set(jobs.map(({ title }) => title)).size < 2) return [];
-  const shared = lines.slice(0, jobs[0]!.at).join("\n").trim();
-  return jobs.slice(0, MAX_PARTS).map(({ title, at }, index) => {
+  const start = jobs[0]!.at;
+  const above = lines.slice(0, start).join("\n").trim();
+  // Duties and requirements above the first name are a job whose name was not recognized. It must
+  // neither get lost nor lend its requirements to the others.
+  const unnamed = new Set(described.slice(0, start).filter((at) => at < start)).size > 1;
+  const shared = !unnamed && above.length <= MAX_SHARED_LENGTH ? above : "";
+  const parts = jobs.map(({ title, at }, index) => {
     const own = lines.slice(at, jobs[index + 1]?.at).join("\n").trim();
-    return { title, text: shared && shared.length <= MAX_SHARED_LENGTH ? `${shared}\n\n${own}` : own };
+    return { title, text: shared ? `${shared}\n\n${own}` : own };
   });
+  return [...(unnamed ? [{ title: firstLine(above), text: above }] : []), ...parts].slice(0, MAX_PARTS);
+}
+
+function firstLine(text: string): string {
+  return text.split("\n", 1)[0]!.replace(/^#{1,6} +|\*\*/gu, "").trim().slice(0, MAX_TITLE_LENGTH);
 }
 
 function besideABullet(lines: readonly string[], at: number): boolean {

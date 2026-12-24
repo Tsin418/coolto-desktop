@@ -89,6 +89,9 @@ function rolesIn(line: string): string[] {
   const text = withoutBullet(line).replace(RECRUITING, "");
   const hiring = splitHiring(text);
   if (hiring) return isRoleName(hiring.role) ? [hiring.role] : [];
+  // "【后端开发工程师】星河科技" names the job first and the company behind it.
+  const marked = /^【([^】]{2,60})】/u.exec(text)?.[1]?.trim();
+  if (marked && isRoleName(marked)) return [marked];
   if (/女士|先生|\bHR\b|·\s*招聘/u.test(text)) return [];
   return text.split(/[|｜]/u).map((part) => {
     const role = withoutFacts(part);

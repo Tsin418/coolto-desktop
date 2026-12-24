@@ -99,10 +99,12 @@ function jobsIn(text: HostJobText, title: string | undefined): HostJobText[] {
     throw new Error(`这段文字里有几个岗位：${parts.map((part) => `「${part.title}」`).join("")}。` +
       "title 请照抄其中一个，或不传 title 一次准备全部");
   }
-  const { notice, title: _title, company, location, ...rest } = text;
+  // A page belongs to one employer. What a message says beside one job is not true of the next.
+  const company = text.kind === "pasted" ? undefined : text.company;
+  const { notice, title: _title, company: _company, location: _location, ...rest } = text;
   return wanted.map((part) => {
     const { sourceUrl: _link, ...own } = readJdTextHints(part.text);
-    return { ...rest, ...(notice && notice !== DESCRIBES_SEVERAL ? { notice } : {}), ...(company ? { company } : {}), ...(location ? { location } : {}), ...own,
+    return { ...rest, ...(notice && notice !== DESCRIBES_SEVERAL ? { notice } : {}), ...(company ? { company } : {}), ...own,
       title: part.title, rawText: part.text };
   });
 }

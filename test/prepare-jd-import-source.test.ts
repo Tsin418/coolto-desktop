@@ -81,6 +81,17 @@ test("several jobs in one message are prepared at once, each with its own text",
   await assert.rejects(setup({ messages: () => ["保存一下这个岗位"] }).run({ title: "产品经理" }), /没有找到这个岗位的正文/u);
 });
 
+// The first job had no name the host knew: it was lost, and its requirements went into all the others.
+test("no job of a message is lost, and none gets the requirements of another", async () => {
+  const known = setup({ messages: () => [`帮我保存这几个岗位：\n【后端开发工程师】星河科技\n${ONE.split("\n").slice(2).join("\n")}\n\n${OTHER}\n\n${OTHER.replace("测试工程师", "产品经理").replace("Playwright", "写需求文档")}`] });
+  assert.deepEqual((await known.run({})).jobs.map((job: { title: string }) => job.title), ["后端开发工程师", "测试工程师", "产品经理"]);
+
+  const odd = setup({ messages: () => [`星河科技的神奇伙伴\n${ONE.split("\n").slice(2).join("\n")}\n\n${OTHER}\n\n${OTHER.replace("测试工程师", "产品经理")}`] });
+  assert.deepEqual((await odd.run({})).jobs.map((job: { title: string }) => job.title), ["星河科技的神奇伙伴", "测试工程师", "产品经理"]);
+  const [, second] = odd.store.undecided();
+  assert.deepEqual([second!.location, second!.requirements.map(({ text }) => text)], [null, ["编写自动化用例", "熟悉 Playwright"]]);
+});
+
 test("the open page gives its text, names and address", async () => {
   const { run, store } = setup({ page: { readActivePage: async () => page() }, mayUse: () => true });
   await run({ source: "page" });
