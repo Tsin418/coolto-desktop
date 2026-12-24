@@ -2,13 +2,13 @@
 import { Copy } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 
+import type { CommonAnswer } from "../../../shared/types/answers";
 import { desktopApi } from "../lib/desktop-api";
 
-interface SavedAnswer { id: string; question: string; answer: string; expired?: boolean; siteScope?: readonly string[] }
 const props = defineProps<{ url: string | null }>();
 defineEmits<{ copy: [text: string] }>();
 
-const saved = ref<readonly SavedAnswer[]>([]);
+const saved = ref<readonly CommonAnswer[]>([]);
 /** "Why us?" for one company must not be pasted into the form of another. */
 const answers = computed(() => {
   const host = URL.canParse(props.url ?? "") ? new URL(props.url!).hostname : "";
@@ -17,9 +17,8 @@ const answers = computed(() => {
 });
 
 onMounted(async () => {
-  // The page with the saved answers is made elsewhere; without it there is nothing to show here.
-  const api = (desktopApi as unknown as { answers?: { list(): Promise<SavedAnswer[]> } }).answers;
-  saved.value = await api?.list().catch(() => []) ?? [];
+  // Without them the panel is still usable, so a failed read shows nothing.
+  saved.value = await desktopApi.answers.list().catch(() => []);
 });
 </script>
 
