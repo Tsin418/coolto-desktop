@@ -11,7 +11,7 @@ export function createApplicationRecordApprovalDraft(
   view: ApplicationWriteProposal,
   sent: {
     appliedAt: string; deliveryMethod: ApplicationDeliveryMethod;
-    contact?: string | undefined; referralCode?: string | undefined;
+    contact?: string | undefined; referralCode?: string | undefined; targetUrl?: string | null | undefined;
   },
 ): ApprovalDraft {
   const { jd, resume } = view;
@@ -33,10 +33,9 @@ export function createApplicationRecordApprovalDraft(
         { label: "投递方式", value: sent.deliveryMethod },
         ...sent.contact ? [{ label: "联系人", value: sent.contact }] : [],
         ...sent.referralCode ? [{ label: "内推码", value: sent.referralCode }] : [],
+        ...sent.targetUrl ? [{ label: "岗位链接", value: sent.targetUrl }] : [],
       ],
-      ...view.duplicate ? { warnings: [resume
-        ? "同一岗位和简历已经有投递记录，确认是又投了一次再接受。"
-        : "这个岗位已经有投递记录，确认是又投了一次再接受。"] } : {},
+      ...view.duplicate ? { warnings: ["这个岗位已经有投递记录，确认是又投了一次再接受。"] } : {},
     },
   };
 }

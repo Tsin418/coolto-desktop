@@ -1,4 +1,5 @@
 import type { JdCreateInput } from "../../../api/types.js";
+import { sameJobName } from "../../../jd/duplicates.js";
 import { normalizeJdSourceUrl } from "../../../jd/source.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { ApplicationCreateInput } from "../../../tracker/types.js";
@@ -34,16 +35,26 @@ export function newJobMutation({ id, operationId, input }: NewApplicationJob, no
   };
 }
 
-/** The saved job of the same company and title; one that was put away only when there is no other. */
+/**
+ * The saved job of the same title and company, in its short or registered name. The name as
+ * typed comes first; a job that was put away is used only when there is no other.
+ */
 export function savedJobOf(store: Pick<LocalSyncStore, "listEntities">, value: JobFacts): string | undefined {
-  const [company, title] = [value.companyName, value.roleName].map(plain);
-  const same = liveEntities(store, "job_description")
-    .filter(({ payload }) => plain(payload.title) === title && plain(payload.company) === company);
-  return (same.find(({ payload }) => payload.status !== "archived") ?? same[0])?.entityId;
+  const wanted = { title: value.roleName, company: value.companyName };
+  const same = liveEntities(store, "job_description").filter(({ payload }) =>
+    sameJobName(wanted, { title: textOf(payload.title), company: textOf(payload.company) }));
+  const company = plain(value.companyName);
+  const rank = (payload: Record<string, unknown>) =>
+    Number(payload.status === "archived") * 2 + Number(plain(payload.company) !== company);
+  return same.sort((left, right) => rank(left.payload) - rank(right.payload))[0]?.entityId;
 }
 
 function plain(value: unknown): string {
-  return typeof value === "string" ? value.normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase() : "";
+  return textOf(value).normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase();
+}
+
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
 function webLink(value: string | null | undefined): string | null {

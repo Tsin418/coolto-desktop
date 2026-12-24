@@ -69,15 +69,15 @@ function createTool(proposals: Proposals, approvals: ApprovalManager): Capabilit
       const deliveryMethod = value.deliveryMethod ?? "manual";
       const contact = value.contact?.trim() || undefined;
       const referralCode = value.referralCode?.trim() || undefined;
+      const targetUrl = normalizeJdSourceUrl(value.targetUrl);
       const view = await proposals.prepareCreate({
         jdId: job?.id ?? null, resumeId: value.resumeId ?? null, resumeFileId: value.resumeFileId ?? null,
-        companyName, roleName, deliveryMethod, appliedAt, source: "manual",
-        targetUrl: normalizeJdSourceUrl(value.targetUrl),
+        companyName, roleName, deliveryMethod, appliedAt, source: "manual", targetUrl,
         ...contact ? { contact } : {}, ...referralCode ? { referralCode } : {},
       });
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const approval = await approvals.request(createApplicationRecordApprovalDraft(view, {
-        appliedAt: wallTimeOf(appliedAt, zone).replace("T", " "), deliveryMethod, contact, referralCode,
+        appliedAt: wallTimeOf(appliedAt, zone).replace("T", " "), deliveryMethod, contact, referralCode, targetUrl,
       }), { proposalId: view.id });
       const details = {
         approvalRequestId: approval.id, alreadyRecorded: view.duplicate?.count ?? 0,

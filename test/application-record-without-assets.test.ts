@@ -117,3 +117,25 @@ test("an arranged interview can move the application on in the same save", async
   await interviewProposals.execute((await interviewProposals.prepareCreate(id, { ...value, roundNumber: 3 }, true)).id);
   assert.equal(store.listEntities("application_status_event").length, 1, "already there: no second step");
 });
+
+test("the short name of a company finds the job saved under its registered name", async () => {
+  const { store, proposals, jobs } = await setup();
+  putAsset(store, "job_description", "jd-1", { title: "后端开发工程师", company: "深圳青橙数科有限公司" });
+  const view = await proposals.prepareCreate(input({ companyName: "青橙数科" }));
+  assert.deepEqual([view.jd?.id, view.jd?.created], ["jd-1", undefined]);
+  await proposals.execute(view.id);
+  assert.equal(jobs().length, 1);
+  assert.equal((await proposals.prepareCreate(input({ companyName: "蓝橙数科" }))).jd?.created, true);
+});
+
+test("an application whose resume is not known may be this one; two known resumes are two applications", async () => {
+  const { store, proposals } = await setup();
+  putAsset(store, "job_description", "jd-1", { title: "后端开发工程师", company: "星河科技" });
+  for (const id of ["r-1", "r-2"]) putAsset(store, "resume", id, { title: id, contentHash: "a".repeat(64) });
+  await proposals.execute((await proposals.prepareCreate(input())).id);
+  assert.equal((await proposals.prepareCreate(input({ resumeId: "r-1" }))).duplicate?.count, 1);
+
+  putAsset(store, "job_description", "jd-2", { title: "测试", company: "星河科技" });
+  await proposals.execute((await proposals.prepareCreate(input({ jdId: "jd-2", resumeId: "r-1" }))).id);
+  assert.equal((await proposals.prepareCreate(input({ jdId: "jd-2", resumeId: "r-2" }))).duplicate, null);
+});

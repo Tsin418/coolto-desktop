@@ -41,7 +41,7 @@ export function applicationProposalView(
   };
 }
 
-/** Earlier applications for this job: with the same resume, or with any when none is named now. */
+/** Earlier applications for this job, unless it is known that another resume was sent with them. */
 export async function applicationDuplicate(
   store: Pick<ApplicationSyncStore, "listApplications">,
   { jd, resume }: FrozenApplicationAssets,
@@ -50,12 +50,17 @@ export async function applicationDuplicate(
   if (!jd) return null;
   const page = await store.listApplications({ jdId: jd.id, limit: 500 });
   const matches = page.items.filter((item) => item.id !== excludeId &&
-    (!resume || (resume.file ? item.resumeFileId : item.resumeId) === resume.id));
+    (!resume || !hasResume(item) || (resume.file ? item.resumeFileId : item.resumeId) === resume.id));
   const latest = [...matches].sort((left, right) =>
     applicationTime(right).localeCompare(applicationTime(left)))[0];
   return latest
     ? { count: matches.length, latestStatus: latest.status, latestAppliedAt: latest.appliedAt }
     : null;
+}
+
+/** Recording an application does not ask for the resume, so one without may be the same. */
+export function hasResume(item: Pick<ApplicationRecord, "resumeId" | "resumeFileId">): boolean {
+  return Boolean(item.resumeId || item.resumeFileId);
 }
 
 function applicationTime(value: ApplicationRecord): string {

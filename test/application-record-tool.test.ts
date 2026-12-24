@@ -135,3 +135,19 @@ test("the tool is there in a normal chat, not while a mail is read and not in a 
   assert.equal(has({ capabilityProfile: "browser_enhance",
     allowedActions: ["tracker.application.read", "tracker.application.create"] }), false);
 });
+
+test("the card shows the link that will be saved, without what tracks the visitor", async () => {
+  const { applications, approvals, run, card } = await setup();
+  await run({ companyName: "远山网络", roleName: "测试工程师", targetUrl: "https://jobs.example.com/1" });
+  assert.equal(fields(card())["岗位链接"], "https://jobs.example.com/1");
+  await approvals.resolve(card().id, { type: "accept" });
+  assert.equal((await applications.listApplications({})).items[0]!.targetUrl, "https://jobs.example.com/1");
+});
+
+test("a second record that names the resume is pointed out when the first one named none", async () => {
+  const { approvals, run, card } = await setup();
+  await run({ jdId: "jd-1" });
+  await approvals.resolve(card().id, { type: "accept" });
+  await run({ jdId: "jd-1", resumeId: "res-1" });
+  assert.deepEqual(card().preview.warnings, ["这个岗位已经有投递记录，确认是又投了一次再接受。"]);
+});
