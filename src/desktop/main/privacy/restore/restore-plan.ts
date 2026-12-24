@@ -5,6 +5,7 @@ import type { MaterialRepository } from "../../../../material/material-repositor
 import type { RestoreContent } from "../../../../privacy/restore-content.js";
 import type { RestoreCount, RestoreKind } from "../../../shared/types/data-restore.js";
 import type { ApplyDraftStore } from "../../apply/apply-draft-store.js";
+import type { FollowedCompanyRecords } from "../../job-search/followed-company-records.js";
 import type { ResumeDraftFileRepository } from "../../resume-drafts/draft-file-repository.js";
 import type { LocalSyncStore } from "../../sync/local-sync-store.js";
 
@@ -18,6 +19,7 @@ export interface RestoreTargets {
   material: Pick<MaterialHostPort, "restorePackage"> & Pick<MaterialRepository, "list">;
   answers: AnswerVaultStore;
   applyDrafts: Pick<ApplyDraftStore, "all" | "putAll">;
+  followedCompanies: Pick<FollowedCompanyRecords, "all" | "addAll">;
 }
 
 export interface RestoreInput {
@@ -88,6 +90,7 @@ export function recordCounts(content: RestoreContent): RestoreCount[] {
     ["draft", content.drafts.length], ["conversation", content.conversations.length],
     ["material", content.materials.length], ["delivery_file", content.deliveryFiles.length],
     ["answer", content.answers.length], ["apply_draft", content.applyDrafts.length],
+    ["followed_company", content.followedCompanies.length],
   ];
   return sizes.filter(([, added]) => added > 0)
     .map(([kind, added]) => ({ kind, added, existing: 0, invalid: 0, noRoom: 0 }));

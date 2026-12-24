@@ -105,6 +105,7 @@ function selectLocal(local: ExportLocalPayload, input: ExportPackageInput): Expo
     ...(local.experienceHistory?.length ? { experienceHistory: local.experienceHistory } : {}),
     ...(local.answers?.length ? { answers: local.answers } : {}),
     ...(local.applyDrafts?.length ? { applyDrafts: local.applyDrafts } : {}),
+    ...(local.followedCompanies?.length ? { followedCompanies: local.followedCompanies } : {}),
     ...(input.includeFiles && local.materials ? { materials: local.materials } : {}),
     ...(input.includeFiles && local.deliveryFiles ? { deliveryFiles: local.deliveryFiles } : {}),
   };

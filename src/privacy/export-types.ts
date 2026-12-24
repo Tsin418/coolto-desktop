@@ -69,6 +69,8 @@ export interface ExportLocalPayload {
   answers?: unknown[];
   /** What the user wrote and chose for applying to each job. */
   applyDrafts?: unknown[];
+  /** The companies whose careers pages the user follows. */
+  followedCompanies?: unknown[];
   /** Uploaded materials; the bytes are base64 inside the encrypted body. */
   materials?: unknown[];
   /** Original resumes kept for applications, with their bytes. */

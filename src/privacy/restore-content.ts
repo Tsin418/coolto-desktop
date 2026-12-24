@@ -10,6 +10,7 @@ export interface RestoreContent {
   deliveryFiles: readonly unknown[];
   answers: readonly unknown[];
   applyDrafts: readonly unknown[];
+  followedCompanies: readonly unknown[];
   /** Earlier texts by experience, oldest first. */
   experienceHistory: readonly unknown[];
 }
@@ -28,7 +29,7 @@ function restoreContent(value: unknown): RestoreContent {
   const business = new Map<string, PlainRecord[]>();
   const entries = plainList(cloud.entries);
   const lists = [local.drafts, local.conversations, local.materials, local.deliveryFiles, local.answers,
-    local.experienceHistory, local.applyDrafts].map(plainList);
+    local.experienceHistory, local.applyDrafts, local.followedCompanies].map(plainList);
   if (lists.reduce((total, list) => total + list.length, entries.length) > MAX_RECORDS) {
     throw new Error("导出内容的记录数超出限制");
   }
@@ -39,10 +40,10 @@ function restoreContent(value: unknown): RestoreContent {
     values.push(isPlainRecord(entry.value) ? entry.value : {});
     business.set(entry.kind, values);
   }
-  const [drafts, conversations, materials, deliveryFiles, answers, experienceHistory, applyDrafts] = lists as [
-    unknown[], unknown[], unknown[], unknown[], unknown[], unknown[], unknown[],
+  const [drafts, conversations, materials, deliveryFiles, answers, experienceHistory, applyDrafts, followedCompanies] = lists as [
+    unknown[], unknown[], unknown[], unknown[], unknown[], unknown[], unknown[], unknown[],
   ];
-  return { business, drafts, conversations, materials, deliveryFiles, answers, experienceHistory, applyDrafts };
+  return { business, drafts, conversations, materials, deliveryFiles, answers, experienceHistory, applyDrafts, followedCompanies };
 }
 
 /** The material library once wrote backups of its own, without a password. They still restore. */

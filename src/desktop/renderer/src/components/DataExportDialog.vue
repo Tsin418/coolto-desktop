@@ -101,7 +101,7 @@ function keydown(event: KeyboardEvent): void {
       <header class="privacy-data-dialog-header">
         <div>
           <h2 id="privacy-export-title">{{ $t('导出本机数据') }}</h2>
-          <p id="privacy-export-description">{{ $t('导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、JD、简历、投递及面试、笔记、提醒和投递常用答案。') }}</p>
+          <p id="privacy-export-description">{{ $t('导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、JD、简历、投递及面试、笔记、提醒、投递常用答案和关注的公司。') }}</p>
         </div>
         <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
           <X :size="17" :stroke-width="1.8" aria-hidden="true" />

@@ -16,6 +16,7 @@ import { planBusinessRestore } from "./business-plan.js";
 import { planConversationRestore } from "./conversation-plan.js";
 import { planDraftRestore } from "./draft-plan.js";
 import { planAnswerRestore, planDeliveryFileRestore, planMaterialRestore } from "./file-plan.js";
+import { planFollowedCompanyRestore } from "./followed-company-plan.js";
 import { recordCounts, type RestoreInput, type RestorePart, type RestoreTargets } from "./restore-plan.js";
 
 /**
@@ -29,6 +30,7 @@ const PARTS: readonly RestorePart[] = [
   onItsOwn("answer", planAnswerRestore, (content) => content.answers),
   onItsOwn("apply_draft", planApplyDraftRestore, (content) => content.applyDrafts),
   planDraftRestore, planConversationRestore,
+  onItsOwn("followed_company", planFollowedCompanyRestore, (content) => content.followedCompanies),
 ];
 
 /** These are kept in one list each. A damaged list here costs its own records, not the others. */

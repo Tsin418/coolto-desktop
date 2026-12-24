@@ -16,6 +16,7 @@ export type { UserServices } from "./user-services-contract.js";
 
 export class UserServicesResolver {
   private services: UserServices | undefined;
+  private closing: UserServices | undefined;
   private creation: Promise<void> = Promise.resolve();
   private generation = 0;
 
@@ -75,10 +76,13 @@ export class UserServicesResolver {
   }
 
   public current(): UserServices | undefined { return this.services; }
+  /** False as soon as a clear begins: what still runs must not write the data back. */
+  public isOpen(services: object): boolean { return this.services === services && this.closing !== services; }
   public quiesce(): Promise<void> {
     return this.creation.then(async () => {
       const current = this.services;
       if (!current) return;
+      this.closing = current;
       await quiesceUserAgentWork(current);
     });
   }

@@ -2,6 +2,7 @@ import { createElectronApplyDrafts } from "../apply/electron-apply-drafts.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { createElectronAgentHarness } from "../agent-task/create-electron-agent-harness.js";
 import { createElectronDeliveryResumeFiles } from "../delivery-resume-files/electron-delivery-resume-files.js";
+import { FollowedCompanyRecords } from "../job-search/followed-company-records.js";
 import { MaterialFileRepository } from "../material/material-file-repository.js";
 import { createElectronResumeDraftRepository } from "../resume-drafts/electron-draft-repository.js";
 import type { UserServices } from "../user-services-contract.js";
@@ -39,6 +40,7 @@ function sourcesOf(services: UserServices): Omit<LocalExportSources, "syncStore"
     tasks: () => services.agentHarness.tasks.list(),
     answers: () => services.agentHarness.answers.all(),
     applyDrafts: () => services.applyDrafts.all(),
+    followedCompanies: () => new FollowedCompanyRecords(services.apiBaseUrl, services.ownerId).all(),
     deliveryFiles: services.deliveryResumeFiles,
     materials: async () => services.material.ipc.repository,
   };
@@ -52,6 +54,7 @@ function ownerSources(apiBaseUrl: string, ownerId: string): Omit<LocalExportSour
     tasks: async () => (await harness()).tasks.list(),
     answers: async () => (await harness()).answers.all(),
     applyDrafts: () => createElectronApplyDrafts(apiBaseUrl, ownerId).all(),
+    followedCompanies: () => new FollowedCompanyRecords(apiBaseUrl, ownerId).all(),
     deliveryFiles: createElectronDeliveryResumeFiles(apiBaseUrl, ownerId),
     materials: () => MaterialFileRepository.openForOwner(ownerId, apiBaseUrl),
   };
