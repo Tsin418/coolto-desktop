@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue"
 
 import { ANSWER_CATEGORY_LABELS, ANSWER_TEXT_LIMIT, type AnswerVaultCategory } from "../../../../agent-task/answer-vault-types";
 import DialogSelect from "../components/DialogSelect.vue";
+import WritingError from "../components/WritingError.vue";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { translate } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
@@ -92,7 +93,8 @@ function onKeydown(event: KeyboardEvent): void {
       <input v-model="form.sites" name="sites" autocomplete="off" spellcheck="false" :disabled="busy" :placeholder="$t('例如：careers.example.com，多个用逗号隔开')" :aria-invalid="problem?.field === 'sites'" :aria-describedby="problem?.field === 'sites' ? `${id}-problem` : undefined">
     </label>
     <p v-if="problem" :id="`${id}-problem`" class="form-error" role="alert">{{ problem.text }}</p>
-    <p v-else-if="error || draftError" class="form-error" role="alert">{{ $t(error || draftError!) }}</p>
+    <p v-else-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
+    <WritingError v-else-if="draftError" :message="draftError" @retry="writeDraft" />
     <div class="answer-editor-actions">
       <button class="secondary-button" type="button" :disabled="busy" @click="emit('cancel')">{{ $t('取消') }}</button>
       <button class="primary-button" type="submit" :disabled="busy || drafting">{{ $t(busy ? '正在保存…' : '保存') }}</button>

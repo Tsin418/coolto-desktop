@@ -10,6 +10,7 @@ const props = defineProps<{
   message: string;
   /** The last message was not answered, so it can be sent again. */
   canRetry?: boolean;
+  noChat?: boolean;
 }>();
 const emit = defineEmits<{ retry: []; newChat: [] }>();
 
@@ -30,7 +31,7 @@ function connect(): void {
       <button v-if="canRetry && retryHelps(message)" class="secondary-button" type="button" @click="$emit('retry')">
         {{ $t('重试') }}
       </button>
-      <ModelErrorActions :message="message" :can-go-on="canRetry" @go-on="$emit('retry')" @new-chat="$emit('newChat')" />
+      <ModelErrorActions :message="message" :can-go-on="canRetry" :no-chat="noChat" @go-on="$emit('retry')" @new-chat="$emit('newChat')" />
     </div>
   </div>
 </template>
