@@ -24,16 +24,20 @@ async function twoChats() {
   AgentRuntimeEvents.prototype.emitWaiting = (id: string) => { waiting.push(id); };
   const running = runtime.prompt({ conversationId: a, text: "第一个问题" });
   await entered.promise;
-  return { store, runtime, a, b, running, answer, waiting, second };
+  // A busy machine needs more than a fixed pause before the message has joined the queue.
+  const queuedUp = async () => {
+    for (let tries = 0; !waiting.includes(b) && tries < 500; tries += 1) await pause(10);
+    assert.deepEqual(waiting, [b]);
+  };
+  return { store, runtime, a, b, running, answer, waiting, queuedUp, second };
 }
 
 test("a message for another chat is saved, says that it waits, and is answered in turn", async () => {
-  const { store, runtime, a, b, running, answer, waiting } = await twoChats();
+  const { store, runtime, a, b, running, answer, queuedUp } = await twoChats();
   let done = false;
   const queued = runtime.promptInTurn({ conversationId: b, text: "第二个问题" }).then((detail) => { done = true; return detail; });
-  await pause(80);
+  await queuedUp();
   assert.equal(done, false);
-  assert.deepEqual(waiting, [b]);
   assert.deepEqual((await store.get(b)).messages.map(({ content }) => content), ["第二个问题"], "a crash does not lose it");
   await assert.rejects(runtime.promptInTurn({ conversationId: b, text: "noch einmal" }), /正在处理上一条消息/u);
   answer.resolve();
@@ -44,9 +48,9 @@ test("a message for another chat is saved, says that it waits, and is answered i
 });
 
 test("Stop ends the waiting only; the other chat goes on", async () => {
-  const { runtime, b, running, answer, second } = await twoChats();
+  const { runtime, b, running, answer, queuedUp, second } = await twoChats();
   const queued = runtime.promptInTurn({ conversationId: b, text: "第二个问题" });
-  await pause(40);
+  await queuedUp();
   runtime.stop();
   const detail = await queued;
   assert.deepEqual(detail.messages.map(({ content }) => content), ["第二个问题"]);
@@ -58,10 +62,10 @@ test("Stop ends the waiting only; the other chat goes on", async () => {
 });
 
 test("quitting ends what waits, and a background task is still told to come back later", async () => {
-  const { runtime, b, running, answer } = await twoChats();
+  const { runtime, b, running, answer, queuedUp } = await twoChats();
   await assert.rejects(runtime.prompt({ conversationId: b, text: "后台任务" }), /另一个对话正在回复/u);
   const queued = runtime.promptInTurn({ conversationId: b, text: "第二个问题" });
-  await pause(40);
+  await queuedUp();
   const quitting = runtime.quiesce();
   answer.resolve();
   await Promise.all([running, queued, quitting]);
@@ -71,9 +75,9 @@ test("quitting ends what waits, and a background task is still told to come back
 
 // Pausing the Agent task is the other way to get rid of the waiting. It took the message along.
 test("stopping the task that runs lets the message that waits for it go on", async () => {
-  const { runtime, b, running, answer } = await twoChats();
+  const { runtime, b, running, answer, queuedUp } = await twoChats();
   const queued = runtime.promptInTurn({ conversationId: b, text: "第二个问题" });
-  await pause(40);
+  await queuedUp();
   runtime.cancelTaskRun();
   answer.resolve();
   assert.equal((await running).lastRun?.status, "cancelled");
@@ -85,13 +89,12 @@ test("stopping the task that runs lets the message that waits for it go on", asy
 
 // The chat showed "AgentRunCancelledError: 任务已取消" to a user who had pressed Stop.
 test("an accepted card whose waiting is stopped is not an error, and still waits for the user", async () => {
-  const { runtime, b, running, answer, waiting, second } = await twoChats();
+  const { runtime, b, running, answer, queuedUp, second } = await twoChats();
   let pending = 1;
   Object.assign(second.agent, { getPendingApprovals: () => Array.from({ length: pending }, () => ({ id: "card" })),
     resolveApproval: async () => { pending = 0; } });
   const accepted = runtime.resolveApproval(b, "card", { type: "accept" });
-  await pause(40);
-  assert.deepEqual(waiting, [b]);
+  await queuedUp();
   runtime.stop();
   assert.equal((await accepted).id, b);
   assert.equal(pending, 1);
