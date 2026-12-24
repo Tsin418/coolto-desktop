@@ -1,3 +1,9 @@
+import type { ApplicationDeliveryMethod } from "./delivery-method.js";
+import type { ApplicationOffer } from "./offer.js";
+
+export type { ApplicationDeliveryMethod } from "./delivery-method.js";
+export type { ApplicationOffer } from "./offer.js";
+
 export const APPLICATION_STATUSES = [
   "applied",
   "screening",
@@ -8,11 +14,6 @@ export const APPLICATION_STATUSES = [
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
-export type ApplicationDeliveryMethod =
-  | "form_fill"
-  | "email_fill"
-  | "manual"
-  | "other";
 export type ApplicationSource = "manual" | "browser" | "email" | "other";
 export type TrackerSyncStatus = "clean" | "pending" | "conflict" | "failed";
 
@@ -38,6 +39,10 @@ export interface ApplicationRecord {
   roleSummary: string | null;
   companyCulture: string | null;
   rejectionReason: string | null;
+  /** Who the user is in touch with there: a recruiter, a headhunter or who referred them. */
+  contact?: string | null;
+  referralCode?: string | null;
+  offer?: ApplicationOffer | null;
   entityVersion: number;
   createdAt: string;
   updatedAt: string;
@@ -63,6 +68,8 @@ export interface ApplicationCreateInput {
   companyBusiness?: string | null;
   roleSummary?: string | null;
   companyCulture?: string | null;
+  contact?: string | null;
+  referralCode?: string | null;
   idempotencyKey?: string;
 }
 
@@ -82,6 +89,10 @@ export interface ApplicationUpdateInput {
   roleSummary: string | null;
   companyCulture: string | null;
   rejectionReason: string | null;
+  /** Left out, each of these keeps what is stored. */
+  contact?: string | null;
+  referralCode?: string | null;
+  offer?: ApplicationOffer | null;
 }
 
 export interface ApplicationTransitionInput {
@@ -116,10 +127,17 @@ export interface ApplicationJdOption extends ApplicationReferenceOption {
   archived?: true;
   /** Tells the same role at two companies apart; absent when the job names no company. */
   company?: string;
+  savedAt?: string;
+  url?: string;
+  /** Only its company and title are known so far. */
+  withoutText?: true;
 }
 
 /** The job of a review. */
-export type ApplicationJdReference = Omit<ApplicationJdOption, "archived">;
+export interface ApplicationJdReference extends Pick<ApplicationJdOption, "id" | "title" | "company"> {
+  /** Not saved yet: it is created together with the application. */
+  created?: true;
+}
 
 export interface ApplicationResumeOption extends ApplicationReferenceOption {
   /** The job a tailored resume was written for: null once deleted, absent for a general resume. */
@@ -157,10 +175,12 @@ export interface ApplicationWriteProposal {
   applicationId: string | null;
   companyName: string;
   roleName: string;
-  jd: ApplicationJdReference;
-  resume: ApplicationResumeReference;
+  jd: ApplicationJdReference | null;
+  /** Null: the user sent no resume, or did not say which. */
+  resume: ApplicationResumeReference | null;
   previousJd: ApplicationJdReference | null;
   previousResume: ApplicationResumeReference | null;
+  /** Empty without a resume. */
   resumeContentHashSnapshot: string;
   duplicate: ApplicationDuplicateWarning | null;
   preparedAt: string;

@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { DeliveryResumeFile } from "../../../delivery-resume-files/types.js";
 import type {
   ApplicationCreateInput,
   ApplicationRecord,
@@ -11,17 +10,17 @@ import type {
   ApplicationUpdateInput,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
-import type { LocalEntity } from "../sync/local-sync-types.js";
-import { findReadable, liveEntities } from "../sync/readable-records.js";
+import { findReadable } from "../sync/readable-records.js";
+import { savedJobOf } from "./application-new-job.js";
+import {
+  applicationReferenceOptions, company, textOf, type ApplicationFileReader,
+} from "./application-reference-options.js";
 import type { ApplicationSnapshots } from "./application-sync-mapping.js";
 
 type AssetStorage = Pick<LocalSyncStore, "getEntity" | "listEntities">;
 type AssetType = "job_description" | "resume";
 
-/** The user's uploaded original resume files, which live outside the synced entities. */
-export interface ApplicationFileReader {
-  list(): Promise<Array<Pick<DeliveryResumeFile, "id" | "title" | "type" | "sha256">>>;
-}
+export type { ApplicationFileReader } from "./application-reference-options.js";
 
 /** The job and the one resume an application names: a library Resume or an uploaded file. */
 export type ApplicationAssetChoice = Pick<
@@ -41,8 +40,8 @@ export interface FrozenApplicationAssets {
   resume: (FrozenAsset & { file: boolean; contentHash: string | null }) | null;
 }
 
-export const ASSETS_CHANGED = "投递 JD 或 Resume 已变化，请重新检查后再确认";
-const MISSING_TITLE = "引用资产已缺失";
+export const ASSETS_CHANGED = "这个岗位或简历刚刚变化了，请重新检查后再确认";
+const MISSING_TITLE = "已删除";
 const NO_FILES: ApplicationFileReader = { list: async () => [] };
 
 /** Reads the jobs, library Resumes and original resume files an application refers to. */
@@ -52,21 +51,13 @@ export class ApplicationAssets {
     private readonly files: ApplicationFileReader = NO_FILES,
   ) {}
 
-  /** Reads every job and resume once: each read decrypts the whole text, for a few words of it. */
-  public async options(): Promise<ApplicationReferenceOptions> {
-    const files = await this.files.list();
-    const jds = titled(liveEntities(this.store, "job_description"));
-    const jobs = new Map(jds.map((jd) => [jd.id, jd]));
-    return {
-      jds: jds.map(({ id, title, payload }) => ({
-        // An archived job is put away; an archived Resume may well be the one that was sent.
-        id, title, ...company(payload), ...(payload.status === "archived" ? { archived: true as const } : {}),
-      })),
-      resumes: titled(liveEntities(this.store, "resume")).map(({ id, title, payload }) => ({
-        id, title, ...targetJd(payload.jdId, jobs), ...belowStandard(payload.qualityStatus),
-      })),
-      files: files.map(({ id, title, type }) => ({ id, title, type })),
-    };
+  public options(): Promise<ApplicationReferenceOptions> {
+    return applicationReferenceOptions(this.store, this.files);
+  }
+
+  /** The saved job with this company and title. */
+  public savedJob(value: Pick<ApplicationCreateInput, "companyName" | "roleName">): string | undefined {
+    return savedJobOf(this.store, value);
   }
 
   /**
@@ -137,7 +128,7 @@ export class ApplicationAssets {
   #freezeJd(id: string, current?: ApplicationAssetLinks): FrozenAsset {
     const live = this.#entity("job_description", id);
     if (live) return { id, ...live };
-    if (current?.jdId !== id) throw new Error(`引用资产 ${id} 不存在`);
+    if (current?.jdId !== id) throw new Error("所选的岗位不存在，请重新选择");
     return { id, title: current.jdTitleSnapshot ?? MISSING_TITLE, localVersion: 0 };
   }
 
@@ -145,7 +136,7 @@ export class ApplicationAssets {
     const live = this.#entity("resume", id);
     const linked = current?.resumeId === id;
     if (!live) {
-      if (!linked) throw new Error(`引用资产 ${id} 不存在`);
+      if (!linked) throw new Error("所选的简历不存在，请重新选择");
       return frozenResume(current, id, false);
     }
     const hash = findReadable(this.store, "resume", id)?.payload.contentHash;
@@ -163,41 +154,10 @@ export class ApplicationAssets {
 
   #entity(type: AssetType, id: string): { title: string; localVersion: number } | undefined {
     const entity = findReadable(this.store, type, id);
-    const title = text(entity?.payload.title);
+    const title = textOf(entity?.payload.title);
     return entity && entity.operation !== "delete" && title
       ? { title, localVersion: entity.localVersion } : undefined;
   }
-}
-
-interface TitledAsset extends ApplicationReferenceOption { payload: LocalEntity["payload"] }
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function titled(entities: readonly LocalEntity[]): TitledAsset[] {
-  return entities.flatMap(({ entityId, payload }) => {
-    const title = text(payload.title);
-    return title ? [{ id: entityId, title, payload }] : [];
-  }).sort((left, right) => left.title.localeCompare(right.title, "zh-CN"));
-}
-
-function company(payload: LocalEntity["payload"] | undefined): { company?: string } {
-  const name = text(payload?.company);
-  return name ? { company: name } : {};
-}
-
-function belowStandard(quality: unknown): { belowStandard?: boolean } {
-  return quality === "needs_revision" || quality === "failed" ? { belowStandard: true } : {};
-}
-
-function targetJd(
-  jdId: unknown, jobs: ReadonlyMap<string, TitledAsset>,
-): { targetJdTitle?: string | null; targetJdCompany?: string } {
-  if (typeof jdId !== "string" || !jdId) return {};
-  const jd = jobs.get(jdId);
-  const name = company(jd?.payload).company;
-  return { targetJdTitle: jd?.title ?? null, ...(name ? { targetJdCompany: name } : {}) };
 }
 
 /** One resume at most. A writer that does not know about files leaves the current one alone. */

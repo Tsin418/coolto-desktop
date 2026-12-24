@@ -1,8 +1,8 @@
-import type { InterviewInput, NoteInput, ReminderInput } from "../../../tracker/child-types.js";
+import {
+  INTERVIEW_TYPES, type InterviewInput, type NoteInput, type ReminderInput,
+} from "../../../tracker/child-types.js";
 
-const INTERVIEW_TYPES = new Set([
-  "phone", "video", "onsite", "hr", "technical", "case", "other",
-]);
+const KNOWN_INTERVIEW_TYPES = new Set<string>(INTERVIEW_TYPES);
 const INTERVIEW_STATUSES = new Set(["scheduled", "completed", "canceled"]);
 const NOTE_TYPES = new Set(["general", "interview", "follow_up", "company"]);
 const REMINDER_STATUSES = new Set(["scheduled", "delivered", "dismissed", "canceled"]);
@@ -29,14 +29,16 @@ export function requiredId(value: unknown, label: string): string {
 export function childRequest(value: unknown, valueFields: readonly string[]): {
   applicationId?: string | undefined;
   id?: string | undefined;
+  advance?: true | undefined;
   value: Record<string, unknown>;
 } {
-  const outer = strictRecord(value, ["applicationId", "id", "value"], "Tracker 请求");
+  const outer = strictRecord(value, ["applicationId", "id", "value", "advance"], "Tracker 请求");
   const inner = strictRecord(outer.value, valueFields, "Tracker 内容");
   return {
     applicationId: outer.applicationId === undefined
       ? undefined : requiredId(outer.applicationId, "applicationId"),
     id: outer.id === undefined ? undefined : requiredId(outer.id, "id"),
+    ...(outer.advance === true ? { advance: true as const } : {}),
     value: inner,
   };
 }
@@ -44,7 +46,7 @@ export function childRequest(value: unknown, valueFields: readonly string[]): {
 export function validateInterviewInput(raw: Record<string, unknown>): InterviewInput {
   const result: InterviewInput = {
     roundNumber: requiredPositiveInt(raw.roundNumber, "roundNumber"),
-    interviewType: enumValue(raw.interviewType, INTERVIEW_TYPES, "interviewType"),
+    interviewType: enumValue(raw.interviewType, KNOWN_INTERVIEW_TYPES, "interviewType"),
     timezone: requiredString(raw.timezone, "timezone"),
     status: enumValue(raw.status, INTERVIEW_STATUSES, "status"),
   };

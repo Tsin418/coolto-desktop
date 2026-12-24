@@ -185,8 +185,6 @@ export const commonMessages: Record<string, string> = {
   "公司信息": "Company note",
   "日期时间无效": "Invalid date and time",
   "加载投递追踪失败": "Failed to load application tracker",
-  "检查投递信息失败": "Failed to review application details",
-  "检查关联纠正失败": "Failed to review link correction",
   "删除投递记录失败": "Failed to delete application",
   "保存投递记录失败": "Failed to save application",
   "读取投递日程失败": "Failed to load application schedule",

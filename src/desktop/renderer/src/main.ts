@@ -22,6 +22,8 @@ import "./styles/tracker-forms.css";
 import "./styles/tracker-views.css";
 import "./styles/tracker-context.css";
 import "./styles/tracker-children.css";
+import "./styles/tracker-actions.css";
+import "./styles/tracker-insights.css";
 import "./styles/job-repository-filter.css";
 import "./styles/job-repository-layout.css";
 import "./styles/job-repository-list.css";

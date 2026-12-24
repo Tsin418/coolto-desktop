@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays, ChartGantt, LayoutGrid } from "@lucide/vue";
+import { CalendarDays, LayoutGrid } from "@lucide/vue";
 
 import type { TrackerViewMode } from "../tracker/application-board";
 import SegmentPillNav from "./SegmentPillNav.vue";
@@ -9,7 +9,6 @@ defineEmits<{ "update:modelValue": [value: TrackerViewMode] }>();
 
 const items = [
   { key: "board", label: "看板", icon: LayoutGrid },
-  { key: "timeline", label: "时间轴", icon: ChartGantt },
   { key: "calendar", label: "日历", icon: CalendarDays },
 ] as const;
 </script>

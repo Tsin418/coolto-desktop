@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { ChevronDown } from "@lucide/vue";
+import { computed, ref } from "vue";
+
+import type { ApplicationRecord, ApplicationStatusEvent, InterviewRound } from "@desktop/types";
+import {
+  applicationStats, MIN_FOR_RATE, rate, type ApplicationGroup,
+} from "../../../../tracker/application-stats";
+import { translate } from "../i18n/locale";
+import { deliveryLabel } from "../tracker/application-labels";
+import { trackerNow } from "../tracker/tracker-clock";
+
+const props = defineProps<{
+  applications: ApplicationRecord[];
+  events: ApplicationStatusEvent[];
+  interviews: InterviewRound[];
+}>();
+
+const open = ref(false);
+const stats = computed(() =>
+  applicationStats(props.applications, props.events, props.interviews, trackerNow.value));
+const summary = computed(() => {
+  const { total, thisWeek, replied, interviewed, offers } = stats.value;
+  return [
+    { label: "本周投递", value: String(thisWeek) },
+    { label: "累计", value: String(total) },
+    share("回复", "回复率", replied, total),
+    share("面试", "面试率", interviewed, total),
+    { label: "Offer", value: String(offers) },
+  ];
+});
+const tables = computed(() => [
+  { title: "按渠道", rows: stats.value.channels, name: channelName },
+  { title: "按简历", rows: stats.value.resumes, name: resumeName },
+]);
+
+/** Few applications make a share meaningless, so they give the plain number. */
+function share(count: string, percent: string, part: number, total: number) {
+  const value = rate(part, total);
+  return value === null ? { label: count, value: String(part) } : { label: percent, value: `${value}%` };
+}
+function cell(part: number, total: number): string {
+  const value = rate(part, total);
+  return value === null ? String(part) : `${part}（${value}%）`;
+}
+function channelName(group: ApplicationGroup): string {
+  return group.site ?? deliveryLabel(group.method ?? "other");
+}
+function resumeName(group: ApplicationGroup): string {
+  return group.resume === null ? translate("没有用到简历") : group.resume || translate("未命名简历");
+}
+</script>
+
+<template>
+  <section v-if="stats.total" class="tracker-stats" :aria-label="$t('投递统计')">
+    <button class="tracker-stats-summary" type="button" :aria-expanded="open" @click="open = !open">
+      <span v-for="item in summary" :key="item.label">{{ $t(item.label) }} <b>{{ item.value }}</b></span>
+      <ChevronDown :size="14" :class="{ open }" aria-hidden="true" />
+    </button>
+    <div v-if="open" class="tracker-stats-tables app-scrollbar">
+      <table v-for="table in tables" :key="table.title">
+        <thead>
+          <tr>
+            <th scope="col">{{ $t(table.title) }}</th>
+            <th scope="col">{{ $t('投递') }}</th><th scope="col">{{ $t('回复') }}</th>
+            <th scope="col">{{ $t('面试') }}</th><th scope="col">Offer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in table.rows" :key="row.key">
+            <th scope="row" :title="table.name(row)">{{ table.name(row) }}</th>
+            <td>{{ row.total }}</td><td>{{ cell(row.replied, row.total) }}</td>
+            <td>{{ cell(row.interviewed, row.total) }}</td><td>{{ row.offers }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>{{ $tf('回复包含被拒绝；少于 {count} 条时只给数量。只在这台电脑上计算。', { count: MIN_FOR_RATE }) }}</p>
+    </div>
+  </section>
+</template>

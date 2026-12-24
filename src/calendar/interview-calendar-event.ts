@@ -119,11 +119,13 @@ function alarmOffsets(
 const ENGLISH_TYPES: Record<CalendarInterview["interviewType"], string> = {
   phone: "phone interview", video: "video interview", onsite: "on-site interview",
   hr: "HR interview", technical: "technical interview", case: "case interview", other: "interview",
+  group: "group interview", ai: "AI interview", assessment: "assessment",
 };
 
 function typeLabel(type: CalendarInterview["interviewType"]): string {
   return ({
     phone: "电话面试", video: "视频面试", onsite: "现场面试", hr: "HR 面试",
     technical: "技术面试", case: "案例面试", other: "面试",
+    group: "群面", ai: "AI 面试", assessment: "笔试/测评",
   })[type];
 }

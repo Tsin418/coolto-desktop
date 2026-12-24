@@ -6,6 +6,7 @@ import type { ApprovalManager } from "../approvals/approval-manager.js";
 import type { MailTrackerUpdateService } from "../desktop/main/mail-connections/mail-tracker-update-service.js";
 import { createMailUpdateApprovalDraft } from "../inbox-signals/mail-update-approval.js";
 import { MAIL_CHANGES } from "../inbox-signals/mail-update-types.js";
+import { INTERVIEW_TYPES } from "../tracker/child-types.js";
 import type { CapabilityAgentTool } from "./tool-capabilities.js";
 
 /** No task can be granted this scope: these tools serve a mail the user hands over in a chat. */
@@ -24,10 +25,7 @@ const updateParameters = Type.Object({
   evidenceQuotes: Type.Array(text(1_000), { minItems: 1, maxItems: 5, description: "逐字摘自邮件，能证明这次变化" }),
   interview: Type.Optional(Type.Object({
     interviewRef: Type.Optional(text(40, "改期或取消时必填")),
-    interviewType: Type.Optional(Type.Union([
-      Type.Literal("phone"), Type.Literal("video"), Type.Literal("onsite"),
-      Type.Literal("hr"), Type.Literal("technical"), Type.Literal("case"), Type.Literal("other"),
-    ])),
+    interviewType: Type.Optional(Type.Union(INTERVIEW_TYPES.map((value) => Type.Literal(value)))),
     roundNumber: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, description: "只在邮件写明第几轮时填写" })),
     startsAt: Type.Optional(text(40, "面试开始时间，如 2026-12-28T14:00，不带时差")),
     timeQuote: Type.Optional(text(300, "邮件里写日期和时间的原文，逐字")),

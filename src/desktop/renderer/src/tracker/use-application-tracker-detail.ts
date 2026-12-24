@@ -1,9 +1,12 @@
 import { ref } from "vue";
 
 import type {
+  ApplicationNote,
   ApplicationTrackerDetail,
   InterviewInput,
+  InterviewRound,
   NoteInput,
+  Reminder,
   ReminderInput,
   TrackerChildKind,
   TrackerChildProposal,
@@ -43,47 +46,62 @@ export function useApplicationTrackerDetail() {
   }
 
   // `owner` is the application the editor was opened for: the one on screen may have
-  // changed since, and the text must not be filed under it.
-  async function reviewInterview(
-    id: string | undefined, value: InterviewInput, owner = applicationId,
+  // changed since, and the text must not be filed under it. True once it is saved.
+  function saveInterview(
+    shown: InterviewRound | undefined, value: InterviewInput, owner = applicationId, advance = false,
   ) {
-    await review(() => id
-      ? desktopApi.interviews.prepareUpdate({ id, value })
-      : desktopApi.interviews.prepareCreate({ applicationId: required(owner), value }));
+    return save(shown, () => shown
+      ? desktopApi.interviews.prepareUpdate({ id: shown.id, value })
+      : desktopApi.interviews.prepareCreate({
+        applicationId: required(owner), value, ...advance ? { advance } : {},
+      }));
   }
 
-  async function reviewNote(id: string | undefined, value: NoteInput, owner = applicationId) {
-    await review(() => id
-      ? desktopApi.notes.prepareUpdate({ id, value })
+  function saveNote(shown: ApplicationNote | undefined, value: NoteInput, owner = applicationId) {
+    return save(shown, () => shown
+      ? desktopApi.notes.prepareUpdate({ id: shown.id, value })
       : desktopApi.notes.prepareCreate({ applicationId: required(owner), value }));
   }
 
-  async function reviewReminder(
-    id: string | undefined, value: ReminderInput, owner = applicationId,
+  async function saveReminder(
+    shown: Reminder | undefined, value: ReminderInput, owner = applicationId,
   ) {
     if (value.status === "scheduled") await requestNotificationPermission();
-    await review(() => id
-      ? desktopApi.reminders.prepareUpdate({ id, value })
+    return save(shown, () => shown
+      ? desktopApi.reminders.prepareUpdate({ id: shown.id, value })
       : desktopApi.reminders.prepareCreate({ applicationId: required(owner), value }));
   }
 
   async function reviewDelete(kind: TrackerChildKind, id: string): Promise<void> {
-    await review(() => childApi(kind).prepareDelete(id));
+    await run(async () => { proposal.value = await childApi(kind).prepareDelete(id); });
   }
 
   async function execute(): Promise<void> {
     const current = proposal.value;
-    if (!current) return;
-    await run(async () => {
-      await childApi(current.entityKind).executeProposal(current.id);
-      proposal.value = undefined;
-      await load(required(applicationId));
-      announceSaved(current.mutation);
-    });
+    if (current) await run(() => write(current));
   }
 
-  async function review(task: () => Promise<TrackerChildProposal>): Promise<void> {
-    await run(async () => { proposal.value = await task(); });
+  /**
+   * The save button of a form the user filled in is the confirmation. It is asked again only
+   * when the stored record is no longer the one the form was opened with.
+   */
+  async function save(
+    shown: { updatedAt: string } | undefined, prepare: () => Promise<TrackerChildProposal>,
+  ): Promise<boolean> {
+    let saved = false;
+    await run(async () => {
+      const next = await prepare();
+      if (shown && next.current && next.current.updatedAt !== shown.updatedAt) proposal.value = next;
+      else { await write(next); saved = true; }
+    });
+    return saved;
+  }
+
+  async function write(value: TrackerChildProposal): Promise<void> {
+    await childApi(value.entityKind).executeProposal(value.id);
+    proposal.value = undefined;
+    await load(required(applicationId));
+    announceSaved(value.mutation);
   }
 
   async function run(task: () => Promise<void>): Promise<void> {
@@ -100,7 +118,7 @@ export function useApplicationTrackerDetail() {
 
   return {
     busy, detail, error, execute, load, loading, proposal,
-    reviewDelete, reviewInterview, reviewNote, reviewReminder,
+    reviewDelete, saveInterview, saveNote, saveReminder,
   };
 }
 

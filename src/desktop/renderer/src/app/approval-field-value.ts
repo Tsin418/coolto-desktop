@@ -1,4 +1,5 @@
 import { PREFERENCE_KEY_LABELS, PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels";
+import { DELIVERY_METHOD_LABELS } from "../../../../tracker/delivery-method";
 import { appLocale, localeCode, translate } from "../i18n/locale";
 import { COMPOSED } from "./approval-composed-value";
 
@@ -27,14 +28,14 @@ const CODES: Record<string, Record<string, string>> = {
   "来源": { text: "粘贴内容", file: "文件导入" },
   "类型": {
     phone: "电话面试", video: "视频面试", onsite: "现场面试", hr: "HR 面试",
-    technical: "技术面试", case: "案例面试", other: "其他",
+    technical: "技术面试", case: "案例面试", group: "群面", ai: "AI 面试", assessment: "笔试/测评", other: "其他",
   },
   "规则": PREFERENCE_KEY_LABELS,
   "偏好": PREFERENCE_VALUE_LABELS,
   "作用域": { global: "全局", "resume:*": "简历", "job_search:*": "岗位搜索", "interview:*": "面试",
     "resume:target": "只用于主要求职目标", "job_search:target": "只用于主要求职目标" },
   "投递状态": APPLICATION_STATUS,
-  "投递方式": { form_fill: "网页表单", email_fill: "邮件投递", manual: "手动记录", other: "其他方式" },
+  "投递方式": DELIVERY_METHOD_LABELS,
   "状态": { scheduled: "已安排", completed: "已完成", canceled: "已取消" },
 };
 

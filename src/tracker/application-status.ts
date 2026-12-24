@@ -4,13 +4,14 @@ import {
   type ApplicationTransitionInput,
 } from "./types.js";
 
+/** Employers skip steps, and some answer long after the user gave up on them. */
 const TRANSITIONS: Readonly<Record<ApplicationStatus, readonly ApplicationStatus[]>> = {
-  applied: ["screening", "rejected", "no_response"],
-  screening: ["interviewing", "rejected", "no_response"],
+  applied: ["screening", "interviewing", "offer", "rejected", "no_response"],
+  screening: ["interviewing", "offer", "rejected", "no_response"],
   interviewing: ["interviewing", "offer", "rejected", "no_response"],
   offer: [],
   rejected: [],
-  no_response: [],
+  no_response: ["screening", "interviewing", "offer", "rejected"],
 };
 
 export function allowedApplicationTransitions(
@@ -48,4 +49,9 @@ export function isTerminalApplicationStatus(
   status: ApplicationStatus,
 ): boolean {
   return TRANSITIONS[status].length === 0;
+}
+
+/** Whether an interview that was arranged moves the application on. */
+export function interviewAdvances(status: ApplicationStatus): boolean {
+  return status !== "interviewing" && canTransitionApplication(status, "interviewing");
 }

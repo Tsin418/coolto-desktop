@@ -18,7 +18,7 @@ defineEmits<{
   prepareInterview: [];
 }>();
 
-// A file can be deleted later; the application keeps its title and content hash.
+// A file can be deleted later; the application keeps its title.
 const fileMissing = computed(() => Boolean(props.application.resumeFileId)
   && !props.references.files?.some((file) => file.id === props.application.resumeFileId));
 </script>
@@ -33,7 +33,7 @@ const fileMissing = computed(() => Boolean(props.application.resumeFileId)
     <ExternalLink :size="14" aria-hidden="true" />{{ $t('查看岗位链接') }}
   </button>
   <p v-if="fileMissing" class="tracker-child-hint">
-    {{ $t('这份原始简历已从这台电脑删除，投递记录仍保留它的名称和内容指纹。') }}
+    {{ $t('这份原始简历已从这台电脑删除，这里只保留它的名称。') }}
   </p>
   <div class="tracker-asset-links app-scrollbar">
     <button
@@ -42,7 +42,7 @@ const fileMissing = computed(() => Boolean(props.application.resumeFileId)
       type="button"
       @click="$emit('openAsset', 'jd', application.jdId)"
     >
-      <BriefcaseBusiness :size="14" aria-hidden="true" />{{ $t('查看 JD') }}
+      <BriefcaseBusiness :size="14" aria-hidden="true" />{{ $t('查看岗位') }}
     </button>
     <button
       v-if="application.resumeId"

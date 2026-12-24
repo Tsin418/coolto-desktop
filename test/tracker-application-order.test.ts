@@ -31,7 +31,7 @@ test("each view remembers the order that was chosen for it", () => {
   const order = useApplicationOrder(view);
   assert.equal(order.value, "updated");
   order.value = "company";
-  view.value = "timeline";
+  view.value = "calendar";
   assert.equal(order.value, "applied");
   view.value = "board";
   assert.equal(order.value, "company");

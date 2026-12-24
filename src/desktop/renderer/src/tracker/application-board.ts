@@ -11,7 +11,7 @@ export interface ApplicationBoardColumn {
 }
 
 export type ApplicationStageKey = "applied" | "screening" | "interviewing" | "result";
-export type TrackerViewMode = "board" | "timeline" | "calendar";
+export type TrackerViewMode = "board" | "calendar";
 
 /** Marks a card being dragged, so that text or files dropped on a column do nothing. */
 export const APPLICATION_DRAG_TYPE = "application/x-coolto-application";

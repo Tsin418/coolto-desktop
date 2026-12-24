@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Bell, CalendarClock, FileText, Link2 } from "@lucide/vue";
+import { Bell, CalendarClock, FileText, Link2, Square, SquareCheck } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
-import { STATUS_LABELS, syncLabel } from "../tracker/application-labels";
+import { STATUS_LABELS, syncProblem } from "../tracker/application-labels";
 import { APPLICATION_DRAG_TYPE, applicationStage } from "../tracker/application-board";
+import { dayTime } from "../tracker/schedule-time";
 import { trackerNow } from "../tracker/tracker-clock";
 import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } from "../tracker/upcoming";
 import { translate } from "../i18n/locale";
@@ -17,7 +18,16 @@ const props = defineProps<{
   interviews: InterviewRound[];
   reminders: Reminder[];
   busy?: boolean;
+  /** Cards are being chosen for a change together; `chosen` is undefined for one that cannot be. */
+  selecting?: boolean;
+  chosen?: boolean | undefined;
 }>();
+const problem = computed(() => syncProblem(props.application.syncStatus));
+/** The job a card is about, when it is saved under another name than the role. */
+const otherJob = computed(() => {
+  const { jdTitleSnapshot, roleName } = props.application;
+  return jdTitleSnapshot && jdTitleSnapshot !== roleName ? jdTitleSnapshot : undefined;
+});
 const nextInterview = computed(() => upcomingInterview(props.interviews, trackerNow.value));
 const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value));
 
@@ -42,12 +52,14 @@ function dateLabel(value: string | null): string {
 <template>
   <article
     class="tracker-card"
-    :class="`stage-${applicationStage(application.status)}`"
-    :draggable="!busy"
+    :class="[`stage-${applicationStage(application.status)}`, { chosen, unavailable: selecting && chosen === undefined }]"
+    :draggable="!busy && !selecting"
     @dragstart="dragStart"
   >
-    <button class="tracker-card-open" type="button" @click="$emit('open')">
+    <button class="tracker-card-open" type="button" :aria-pressed="selecting ? Boolean(chosen) : undefined"
+      :disabled="selecting && chosen === undefined" @click="$emit('open')">
       <div class="tracker-card-heading">
+        <component :is="chosen ? SquareCheck : Square" v-if="chosen !== undefined" class="tracker-card-check" :size="15" aria-hidden="true" />
         <div>
           <strong>{{ application.companyName }}</strong>
           <span>{{ application.roleName }}</span>
@@ -57,28 +69,26 @@ function dateLabel(value: string | null): string {
         </span>
       </div>
       <div v-if="nextInterview || nextReminder" class="tracker-card-schedule">
-      <span v-if="nextInterview"><CalendarClock :size="12" />{{ $tf('第 {round} 轮', { round: nextInterview.roundNumber }) }} · {{ dateLabel(nextInterview.scheduledAt) }}</span>
-        <span v-if="nextReminder"><Bell :size="12" /><b>{{ nextReminder.title }}</b> · {{ dateLabel(nextReminder.remindAt) }}</span>
+      <span v-if="nextInterview"><CalendarClock :size="12" />{{ $tf('第 {round} 轮', { round: nextInterview.roundNumber }) }} · {{ nextInterview.scheduledAt ? dayTime(nextInterview.scheduledAt, trackerNow) : $t('待确认') }}</span>
+        <span v-if="nextReminder"><Bell :size="12" /><b>{{ nextReminder.title }}</b> · {{ dayTime(nextReminder.remindAt, trackerNow) }}</span>
       </div>
       <div class="tracker-card-meta">
         <span>{{ dateLabel(application.appliedAt) }}</span>
-        <span class="tracker-sync-state" :class="application.syncStatus">
-          {{ syncLabel(application.syncStatus) }}
-        </span>
+        <span v-if="problem" class="tracker-sync-state" :class="application.syncStatus">{{ problem }}</span>
       </div>
       <div
-        v-if="application.jdTitleSnapshot || application.resumeTitleSnapshot"
+        v-if="otherJob || application.resumeTitleSnapshot"
         class="tracker-card-refs"
       >
-        <span v-if="application.jdTitleSnapshot">
-          <Link2 :size="12" aria-hidden="true" />{{ application.jdTitleSnapshot }}
+        <span v-if="otherJob">
+          <Link2 :size="12" aria-hidden="true" />{{ otherJob }}
         </span>
         <span v-if="application.resumeTitleSnapshot">
           <FileText :size="12" aria-hidden="true" />{{ resumeHostLabel(application.resumeTitleSnapshot) }}
         </span>
       </div>
     </button>
-    <footer class="tracker-card-actions">
+    <footer v-if="!selecting" class="tracker-card-actions">
       <ApplicationStatusMenu
         :status="application.status"
         :disabled="busy"

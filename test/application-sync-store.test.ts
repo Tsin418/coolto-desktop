@@ -65,7 +65,7 @@ test("Application proposal rejects Resume hash drift before Outbox execution", a
   });
   await assert.rejects(
     () => proposals.execute(proposal.id),
-    /投递 JD 或 Resume 已变化/u,
+    /这个岗位或简历刚刚变化了/u,
   );
   assert.equal(storage.operations.length, 0);
 });
@@ -138,7 +138,7 @@ test("ApplicationSyncStore updates metadata, transitions, then tombstones", asyn
   });
 
   await assert.rejects(
-    store.transitionApplication("app-1", { toStatus: "offer" }),
+    store.transitionApplication("app-1", { toStatus: "applied" as never }),
     /非法投递状态迁移/,
   );
   const deleted = await store.deleteApplication("app-1");

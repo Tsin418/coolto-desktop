@@ -74,7 +74,6 @@ test("a list read before the user's own change does not bring the old status bac
   await writtenElsewhere();
   stub("ApplicationTrackerStage").onTransition(applications[0], "screening");
   await settle();
-  await stub("ApplicationTransitionDialog").onConfirm(null);
   await settle();
   release();
   await settle();
@@ -86,7 +85,6 @@ test("a refresh from elsewhere keeps the message of a failed save", async (t) =>
   transitionError = new Error("磁盘已满");
   stub("ApplicationTrackerStage").onTransition(applications[0], "screening");
   await settle();
-  await stub("ApplicationTransitionDialog").onConfirm(null);
   await writtenElsewhere();
   assert.match(view.root.text, /磁盘已满/u);
 });

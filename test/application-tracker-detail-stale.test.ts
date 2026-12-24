@@ -38,7 +38,7 @@ interface TrackerDetail {
   loading: Ref<boolean>;
   error: Ref<string | undefined>;
   load(applicationId: string): Promise<void>;
-  reviewInterview(id: string | undefined, value: unknown): Promise<void>;
+  saveInterview(shown: undefined, value: unknown): Promise<boolean>;
 }
 // Renderer modules use bundler resolution; a non-literal specifier keeps them
 // out of the Node tsc program while tsx still loads the real composable.
@@ -95,6 +95,6 @@ test("new children are proposed for the application now on screen", async () => 
   responses.get("B")!.resolve(detailFor("B"));
   responses.get("A")!.resolve(detailFor("A"));
   await Promise.all([loadA, loadB]);
-  await tracker.reviewInterview(undefined, { roundNumber: 1 });
+  await tracker.saveInterview(undefined, { roundNumber: 1 });
   assert.equal(prepared.at(-1)?.applicationId, "B");
 });

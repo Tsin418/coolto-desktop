@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { createUuidV7 } from "../../../sync/uuid-v7.js";
+import { interviewAdvances } from "../../../tracker/application-status.js";
 import type {
   ApplicationRecord,
   ApplicationTransitionInput,
@@ -10,6 +12,7 @@ import {
   buildTransitionedApplication,
   toApplicationTransitionPayload,
 } from "./application-sync-mapping.js";
+import { toApplicationRecord } from "./application-sync-normalizer.js";
 
 /** The status and its history event must land in one transaction. */
 export type StatusTransitionStorage = Pick<LocalSyncStore, "getEntity" | "enqueue" | "enqueueMany">;
@@ -50,6 +53,25 @@ export function enqueueStatusTransition(
   input: ApplicationTransitionInput,
   operationId: string,
 ): void {
+  store.enqueueMany(statusTransitionMutations(entity, current, input, operationId));
+}
+
+/**
+ * The step to 面试 that belongs to an interview the user arranges, to be written with it;
+ * empty when the application is already there or is over.
+ */
+export function interviewAdvanceMutations(entity: LocalEntity): EnqueueMutation[] {
+  const current = toApplicationRecord(entity);
+  return interviewAdvances(current.status)
+    ? statusTransitionMutations(entity, current, { toStatus: "interviewing" }, createUuidV7()) : [];
+}
+
+function statusTransitionMutations(
+  entity: LocalEntity,
+  current: ApplicationRecord,
+  input: ApplicationTransitionInput,
+  operationId: string,
+): EnqueueMutation[] {
   const now = new Date().toISOString();
   const reason = normalizeReason(input.reason);
   const occurredAt = input.occurredAt == null ? now : normalizeOccurredAt(input.occurredAt);
@@ -67,7 +89,7 @@ export function enqueueStatusTransition(
     operationId,
     ...(input.correction ? { correction: true } : {}),
   };
-  writeTogether(store, [
+  return [
     {
       operationId: derivedUuid("application-status-event-operation", operationId),
       entityType: "application_status_event",
@@ -91,14 +113,7 @@ export function enqueueStatusTransition(
       },
       createdAt: now,
     },
-  ]);
-}
-
-function writeTogether(
-  store: StatusTransitionStorage,
-  mutations: readonly EnqueueMutation[],
-): void {
-  store.enqueueMany(mutations);
+  ];
 }
 
 function statusEventId(operationId: string): string {

@@ -8,6 +8,7 @@ import {
 registerSfc([
   "ApplicationTrackerView", "ApplicationTrackerStage", "ApplicationBoardColumn", "ApplicationCard",
   "ApplicationStatusMenu", "ApplicationStatusDialog", "ApplicationRecordPanel",
+  "ApplicationTrackerDialogs", "ApplicationActionBar",
 ]);
 
 let applications: any[] = [];
@@ -16,6 +17,7 @@ const transitions: any[] = [];
   coolto: {
     data: { onChanged: () => () => undefined },
     applications: {
+      get: async (id: string) => applications.find((item) => item.id === id),
       list: async () => ({ items: [...applications], nextCursor: null }),
       references: async () => ({ jds: [], resumes: [], files: [] }),
       prepareTransition: async (input: any) => {
@@ -45,6 +47,7 @@ async function board(t: TestContext, ...statuses: string[]) {
   t.after(() => view.unmount());
   await settle();
   const button = (text: string) => view.root.byTag("button").find((node) => node.text === text);
+  // The column of saved jobs before them takes no cards and is a stub here.
   const column = (index: number) => view.root.byClass("tracker-column")[index]!;
   const drag = async (id: string, index: number) => {
     const data = new Map<string, string>();
@@ -102,12 +105,55 @@ test("the menu of an open application offers the next steps and the correction",
     ["", "applied", "screening"]);
 });
 
-test("a card dropped on the next column asks for the ordinary confirmation", async (t) => {
+test("a card dropped on a later column is saved at once and can be taken back", async (t) => {
   const view = await board(t, "applied");
-  await view.drag("app-0", 1);
-  assert.equal(stub("ApplicationTransitionDialog").target, "screening");
-  await view.drag("app-0", 0);
-  assert.equal(transitions.length, 0, "nothing is written by the drop itself");
+  await view.drag("app-0", 2);
+  assert.deepEqual(transitions.map((item) => item.transition), [{ toStatus: "interviewing", reason: null }],
+    "employers skip steps");
+  assert.equal(stubs("ApplicationTransitionDialog").length, 0);
+  assert.match(view.root.text, /app-0：已投递 → 面试/u);
+  await view.button("撤销")!.props.onClick();
+  await settle();
+  assert.equal(applications[0].status, "applied");
+  assert.equal(transitions[1].transition.correction, true, "the history says it was taken back");
+  assert.equal(view.button("撤销"), undefined);
+});
+
+test("a refusal and a further round still ask for their note", async (t) => {
+  const view = await board(t, "applied", "interviewing");
+  const choose = async (index: number, label: string) => {
+    await view.root.byClass("tracker-status-trigger")[index]!.props.onClick();
+    await settle();
+    await view.button(label)!.props.onClick();
+    await settle();
+  };
+  await choose(0, "转为已拒绝");
+  assert.equal(stub("ApplicationTransitionDialog").target, "rejected");
+  stub("ApplicationTransitionDialog").onClose();
+  await settle();
+  await choose(1, "记录下一轮面试");
+  assert.equal(stub("ApplicationTransitionDialog").target, "interviewing");
+  assert.equal(transitions.length, 0, "nothing is written before the note");
+});
+
+test("several applications are marked as no response together, and taken back together", async (t) => {
+  const view = await board(t, "applied", "screening", "offer");
+  stub("TrackerViewToolbar").onSelect();
+  await settle();
+  const card = (id: string) => view.root.byClass("tracker-card")
+    .find((node) => node.byTag("strong")[0]!.text === id)!;
+  assert.equal(card("app-2").byClass("tracker-card-open")[0]!.props.disabled, true, "an offer is no silence");
+  for (const id of ["app-0", "app-1"]) await card(id).byClass("tracker-card-open")[0]!.props.onClick();
+  await settle();
+  assert.equal(stubs("ApplicationDetailShell").length, 0, "a chosen card does not open");
+  assert.match(view.root.text, /已选 2 条/u);
+  await view.button("标为无回应")!.props.onClick();
+  await settle();
+  assert.deepEqual(applications.map((item) => item.status), ["no_response", "no_response", "offer"]);
+  assert.match(view.root.text, /2 条投递已标为「无回应」/u);
+  await view.button("撤销")!.props.onClick();
+  await settle();
+  assert.deepEqual(applications.map((item) => item.status), ["applied", "screening", "offer"]);
 });
 
 test("a card dropped on the results asks which result it was", async (t) => {

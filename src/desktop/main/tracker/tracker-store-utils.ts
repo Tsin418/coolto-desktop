@@ -6,7 +6,7 @@ import type { LocalSyncStore } from "../sync/local-sync-store.js";
 export type TrackerStorage = Pick<
   LocalSyncStore,
   "getEntity" | "listEntities" | "enqueue"
->;
+> & Partial<Pick<LocalSyncStore, "enqueueMany">>;
 
 export function requireActive(
   store: TrackerStorage,
@@ -23,8 +23,8 @@ export function requireActive(
   return entity;
 }
 
-export function requireApplication(store: TrackerStorage, applicationId: string): void {
-  requireActive(store, "application", applicationId, "投递记录");
+export function requireApplication(store: TrackerStorage, applicationId: string): LocalEntity {
+  return requireActive(store, "application", applicationId, "投递记录");
 }
 
 export function requireInterviewLink(

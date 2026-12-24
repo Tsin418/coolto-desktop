@@ -4,10 +4,7 @@ export const trackerMessages: Record<string, string> = {
   "原始简历（Word）": "Original resume (Word)",
   "添加 PDF 或 Word 文件": "Add a PDF or Word file",
   "添加文件失败": "The file could not be added",
-  "还没有保存的岗位，请先在下面添加岗位。": "No jobs are saved yet. Add the job below first.",
   "查看原始简历": "View original resume",
-  "这份原始简历已从这台电脑删除，投递记录仍保留它的名称和内容指纹。":
-    "This original resume was deleted from this computer. The application keeps its name and content fingerprint.",
   "更正状态": "Correct status",
   "更正状态…": "Correct status…",
   "更正": "Correction",
@@ -67,8 +64,6 @@ export const trackerMessages: Record<string, string> = {
   "提醒时间无效": "The reminder time is not valid.",
   "实际投递的原始简历": "Original resume sent",
   "记录这次投递？": "Record this application?",
-  "请核对岗位、简历和时间。接受后存进投递追踪，不会向招聘方发送任何内容。":
-    "Check the job, the resume and the time. Accepting saves it to the tracker. Nothing is sent to the employer.",
   "同一岗位和简历已经有投递记录，确认是又投了一次再接受。":
     "This job and resume are already recorded. Accept only if you applied again.",
   "已记录到投递追踪。": "Saved to the tracker.",

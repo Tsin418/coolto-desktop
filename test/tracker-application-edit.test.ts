@@ -91,8 +91,6 @@ test("unsaved edits survive a status change and a refresh of the same record", a
   editor.form().companyCulture = "Remote first";
   stub("ApplicationStatusMenu").onSelect("interviewing");
   await settle();
-  await stub("ApplicationTransitionDialog").onConfirm(null);
-  await settle();
   assert.equal(stub("ApplicationStatusMenu").status, "interviewing");
   assert.equal(editor.editing(), true, "the half-filled form was closed");
   await editor.root.byClass("tracker-refresh-button")[0]!.props.onClick();

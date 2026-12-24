@@ -1,4 +1,5 @@
 import type { ApplicationRecord, ApplicationStatus } from "@desktop/types";
+import { DELIVERY_METHOD_LABELS } from "../../../../tracker/delivery-method.js";
 import { localeCode, localizedRecord, translate } from "../i18n/locale";
 
 export const STATUS_LABELS = localizedRecord<ApplicationStatus>({
@@ -27,11 +28,11 @@ export function syncLabel(value: ApplicationRecord["syncStatus"]): string {
   return translate("已保存");
 }
 
+/** Saved is what everything here is; only trouble deserves a label. */
+export function syncProblem(value: ApplicationRecord["syncStatus"]): string | undefined {
+  return value === "conflict" || value === "failed" ? syncLabel(value) : undefined;
+}
+
 export function deliveryLabel(value: ApplicationRecord["deliveryMethod"]): string {
-  return translate({
-    form_fill: "网页表单",
-    email_fill: "邮件投递",
-    manual: "手动记录",
-    other: "其他方式",
-  }[value]);
+  return translate(DELIVERY_METHOD_LABELS[value]);
 }

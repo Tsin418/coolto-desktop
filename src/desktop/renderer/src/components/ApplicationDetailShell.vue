@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from "vue";
-import type { ApplicationNote, ApplicationRecord, ApplicationReferenceOptions, ApplicationStatus, ApplicationUpdateInput, InterviewRound, Reminder, SubmissionReceiptView, TrackerChildKind } from "@desktop/types";
+import type { ApplicationNote, ApplicationRecord, ApplicationReferenceOptions, ApplicationStatus, ApplicationUpdateInput, InterviewInput, InterviewRound, NoteInput, Reminder, ReminderInput, SubmissionReceiptView, TrackerChildKind } from "@desktop/types";
+import { interviewAdvances } from "../../../../tracker/application-status";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { linkedCalendarInterviews, releaseCalendarEvents } from "../tracker/calendar-release";
@@ -13,7 +14,7 @@ import TrackerChildProposalDialog from "./TrackerChildProposalDialog.vue";
 import { desktopApi } from "../lib/desktop-api";
 
 const props = defineProps<{ application: ApplicationRecord; references: ApplicationReferenceOptions; busy?: boolean; error?: string | undefined; focusInterviewId?: string | undefined; loopsEnabled?: boolean }>();
-const emit = defineEmits<{ close: []; update: [changes: ApplicationUpdateInput]; transition: [status: ApplicationStatus]; delete: []; openUrl: [url: string]; openAsset: [kind: "jd" | "resume", id: string]; childrenChanged: []; startLoop: [kind: "follow_up" | "briefing", interviews: InterviewRound[]]; prepareInterview: []; correctStatus: []; referencesChanged: [] }>();
+const emit = defineEmits<{ close: []; update: [changes: ApplicationUpdateInput]; transition: [status: ApplicationStatus]; delete: []; openUrl: [url: string]; openAsset: [kind: "jd" | "resume", id: string]; childrenChanged: []; startLoop: [kind: "follow_up" | "briefing", interviews: InterviewRound[]]; prepareInterview: []; correctStatus: []; referencesChanged: []; editOffer: [] }>();
 const tracker = useApplicationTrackerDetail();
 const editor = ref<"interview" | "note" | "reminder">();
 /** What the open editor was opened for; the panel may move on to another application. */
@@ -28,6 +29,9 @@ const calendarMessage = shallowRef<string>();
 /** Interviews of this application with an event in the system calendar; read before a delete. */
 const linkedInterviews = shallowRef<string[]>([]);
 const subject = computed(() => `${props.application.companyName} · ${props.application.roleName}`);
+/** A new interview says the application got that far; one save records both. */
+const advanceFrom = computed(() => !interview.value && editorOwner.value?.applicationId === props.application.id
+  && interviewAdvances(props.application.status) ? props.application.status : undefined);
 const nextRound = computed(() => Math.max(0, ...tracker.detail.value.interviews.map((item) => item.roundNumber)) + 1);
 
 watch(() => props.application.id, (id) => {
@@ -63,20 +67,25 @@ async function remove(kind: TrackerChildKind, id: string): Promise<void> {
     ? await linkedCalendarInterviews(props.application.id) : [];
   await tracker.reviewDelete(kind, id);
 }
-async function reviewInterview(value: Parameters<typeof tracker.reviewInterview>[1]): Promise<void> {
-  await tracker.reviewInterview(interview.value?.id, value, editorOwner.value?.applicationId);
+async function saved(done: Promise<boolean>): Promise<void> {
+  if (!await done) return;
+  closeEditor();
+  emit("childrenChanged");
 }
-async function reviewNote(value: Parameters<typeof tracker.reviewNote>[1]): Promise<void> {
-  await tracker.reviewNote(note.value?.id, value, editorOwner.value?.applicationId);
+function saveInterview(value: InterviewInput, advance: boolean): Promise<void> {
+  return saved(tracker.saveInterview(interview.value, value, editorOwner.value?.applicationId, advance));
 }
-async function reviewReminder(value: Parameters<typeof tracker.reviewReminder>[1]): Promise<void> {
-  await tracker.reviewReminder(reminder.value?.id, value, editorOwner.value?.applicationId);
+function saveNote(value: NoteInput): Promise<void> {
+  return saved(tracker.saveNote(note.value, value, editorOwner.value?.applicationId));
+}
+function saveReminder(value: ReminderInput): Promise<void> {
+  return saved(tracker.saveReminder(reminder.value, value, editorOwner.value?.applicationId));
 }
 async function execute(removeEvents = true): Promise<void> {
   const deleted = tracker.proposal.value?.mutation === "delete" ? tracker.proposal.value : undefined;
   const linked = Boolean(deleted?.current && linkedInterviews.value.includes(deleted.current.id));
   await tracker.execute();
-  // The editor waits hidden behind the confirmation, so going back or a refused save
+  // The editor waits hidden behind the question, so going back or a refused save
   // returns to what was typed.
   if (!tracker.proposal.value) {
     closeEditor();
@@ -123,15 +132,15 @@ async function calendarAction(interviewId: string, action: () => Promise<string 
 </script>
 
 <template>
-  <ApplicationDetailPanel :application="application" :references="references" :detail="tracker.detail.value" :detail-loading="tracker.loading.value" :submission-receipt="submissionReceipt" :focus-interview-id="focusInterviewId" :calendar-supported="calendarSupported" :calendar-busy-id="calendarBusyId" :calendar-message="calendarMessage" :loops-enabled="loopsEnabled" :busy="busy || tracker.busy.value" :error="error || tracker.error.value" @close="$emit('close')" @update="$emit('update', $event)" @transition="$emit('transition', $event)" @delete="$emit('delete')" @open-url="$emit('openUrl', $event)" @open-asset="(kind, id) => $emit('openAsset', kind, id)" @start-loop="$emit('startLoop', $event, tracker.detail.value.interviews)" @prepare-interview="$emit('prepareInterview')" @correct-status="$emit('correctStatus')" @references-changed="$emit('referencesChanged')" @add-interview="open('interview')" @edit-interview="open('interview', $event)" @sync-interview="syncInterview" @calendar-file="calendarFile" @add-note="open('note')" @edit-note="open('note', $event)" @add-reminder="open('reminder')" @edit-reminder="open('reminder', $event)" @remove-child="remove" />
+  <ApplicationDetailPanel :application="application" :references="references" :detail="tracker.detail.value" :detail-loading="tracker.loading.value" :submission-receipt="submissionReceipt" :focus-interview-id="focusInterviewId" :calendar-supported="calendarSupported" :calendar-busy-id="calendarBusyId" :calendar-message="calendarMessage" :loops-enabled="loopsEnabled" :busy="busy || tracker.busy.value" :error="error || tracker.error.value" @close="$emit('close')" @update="$emit('update', $event)" @transition="$emit('transition', $event)" @delete="$emit('delete')" @open-url="$emit('openUrl', $event)" @open-asset="(kind, id) => $emit('openAsset', kind, id)" @start-loop="$emit('startLoop', $event, tracker.detail.value.interviews)" @prepare-interview="$emit('prepareInterview')" @correct-status="$emit('correctStatus')" @references-changed="$emit('referencesChanged')" @edit-offer="$emit('editOffer')" @add-interview="open('interview')" @edit-interview="open('interview', $event)" @sync-interview="syncInterview" @calendar-file="calendarFile" @add-note="open('note')" @edit-note="open('note', $event)" @add-reminder="open('reminder')" @edit-reminder="open('reminder', $event)" @remove-child="remove" />
   <Transition name="overlay-fade">
-    <InterviewEditorDialog v-if="editor === 'interview'" v-show="!tracker.proposal.value" :interview="interview" :subject="editorOwner?.subject" :next-round="nextRound" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewInterview" />
+    <InterviewEditorDialog v-if="editor === 'interview'" v-show="!tracker.proposal.value" :interview="interview" :subject="editorOwner?.subject" :application-id="editorOwner?.applicationId" :next-round="nextRound" :advance-from="advanceFrom" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @save="saveInterview" />
   </Transition>
   <Transition name="overlay-fade">
-    <NoteEditorDialog v-if="editor === 'note'" v-show="!tracker.proposal.value" :note="note" :subject="editorOwner?.subject" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewNote" />
+    <NoteEditorDialog v-if="editor === 'note'" v-show="!tracker.proposal.value" :note="note" :subject="editorOwner?.subject" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @save="saveNote" />
   </Transition>
   <Transition name="overlay-fade">
-    <ReminderEditorDialog v-if="editor === 'reminder'" v-show="!tracker.proposal.value" :reminder="reminder" :subject="editorOwner?.subject" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @review="reviewReminder" />
+    <ReminderEditorDialog v-if="editor === 'reminder'" v-show="!tracker.proposal.value" :reminder="reminder" :subject="editorOwner?.subject" :interviews="editorOwner?.interviews ?? []" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @save="saveReminder" />
   </Transition>
   <Transition name="overlay-fade">
     <TrackerChildProposalDialog v-if="tracker.proposal.value" :proposal="tracker.proposal.value" :subject="editorOwner?.subject ?? subject" :linked-event="linkedInterviews.includes(tracker.proposal.value.current?.id ?? '')" :busy="tracker.busy.value" :error="tracker.error.value" @close="tracker.proposal.value = undefined" @confirm="execute" />

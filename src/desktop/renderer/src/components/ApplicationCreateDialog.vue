@@ -16,6 +16,7 @@ import ApplicationProposalSummary from "./ApplicationProposalSummary.vue";
 const props = defineProps<{
   references: ApplicationReferenceOptions;
   initial?: Partial<ApplicationCreateInput> | undefined;
+  /** Set only when this job already has an application: the user decides about a second one. */
   proposal?: ApplicationWriteProposal | undefined;
   busy?: boolean;
   error?: string | undefined;
@@ -23,7 +24,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  review: [input: ApplicationCreateInput];
+  save: [input: ApplicationCreateInput];
   confirm: [proposalId: string];
   back: [];
   referencesChanged: [];
@@ -45,15 +46,9 @@ function closeFromOutside(): void {
   emit("close");
 }
 
-const valid = computed(
-  () => Boolean(
-    form.value.companyName.trim()
-    && form.value.roleName.trim()
-    && form.value.appliedAt
-    && form.value.jdId
-    && (form.value.resumeId || form.value.resumeFileId),
-  ),
-);
+const valid = computed(() => Boolean(
+  form.value.companyName.trim() && form.value.roleName.trim() && form.value.appliedAt,
+));
 </script>
 
 <template>
@@ -65,18 +60,16 @@ const valid = computed(
       :aria-label="$t('记录一次投递')"
       @submit.prevent="proposal
         ? emit('confirm', proposal.id)
-        : emit('review', toCreateInput(form))"
+        : emit('save', toCreateInput(form))"
     >
       <h2>{{ $t('记录一次投递') }}</h2>
-      <p v-if="proposal">{{ $t('请核对关联的岗位和简历，再确认。') }}</p>
-      <p v-else>{{ $t('投递完成后记录；岗位和实际投递的简历都要选。') }}</p>
-      <p v-if="!proposal && !references.jds.length">{{ $t('还没有保存的岗位，请先在下面添加岗位。') }}</p>
+      <p v-if="proposal">{{ $t('这个岗位已经有投递记录，确认是又投了一次再保存。') }}</p>
+      <p v-else>{{ $t('公司和岗位必填，其他可以之后再补。') }}</p>
       <ApplicationProposalSummary v-if="proposal" :proposal="proposal" />
       <ApplicationEditorFields
         v-else
         v-model="form"
         :references="references"
-        require-references
         @references-changed="$emit('referencesChanged')"
       />
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
@@ -90,7 +83,7 @@ const valid = computed(
           {{ proposal ? $t('返回修改') : $t('取消') }}
         </button>
         <button class="primary-button" type="submit" :disabled="busy || !valid">
-          {{ busy ? $t('正在处理…') : proposal ? $t('确认并保存') : $t('检查投递信息') }}
+          {{ busy ? $t('正在保存…') : proposal ? $t('仍要保存') : $t('保存') }}
         </button>
       </div>
     </form>

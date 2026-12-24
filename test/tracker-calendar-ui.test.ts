@@ -6,6 +6,7 @@ import {
 } from "./support/tracker-sfc.js";
 
 registerSfc([
+  "InterviewItem", "ApplicationTrackerDialogs",
   "ApplicationTrackerView", "ApplicationDeleteDialog", "ApplicationDetailShell",
   "ApplicationSchedulePanel", "InterviewCalendarMenu", "TrackerChildProposalDialog", "CalendarSettings",
   "CalendarEventRemovalField",

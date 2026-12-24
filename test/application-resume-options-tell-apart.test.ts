@@ -42,7 +42,7 @@ const store = () => library([
 test("resumes of the same title can be told apart in the application form", async () => {
   const references = await store().listReferenceOptions();
   mountSfc(await loadComponent("ApplicationEditorFields"), {
-    references, requireReferences: true, form: {}, modelValue: {},
+    references, form: {}, modelValue: {},
   });
   const options = stubs("DialogSelect").flatMap((select) => select.options as Array<{ value: string; label: string }>);
   const label = (id: string) => options.find((option) => option.value === id)?.label;

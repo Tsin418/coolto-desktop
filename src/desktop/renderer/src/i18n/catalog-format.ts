@@ -5,7 +5,6 @@ export const formatMessages: Record<string, string> = {
   "地点：{value}": "Location: {value}",
   "标签：{value}": "Tag: {value}",
   "同时删除 {interviews} 场面试、{notes} 条笔记和 {reminders} 个提醒；本机将立即停止这些提醒。": "Also delete {interviews} {interviews|interview|interviews}, {notes} {notes|note|notes}, and {reminders} {reminders|reminder|reminders}. This device will stop those reminders immediately.",
-  "同一岗位和简历已有 {count} 次投递；最近状态为 {status}。仍可继续记录。": "This JD and resume already have {count} {count|application|applications}. The latest status is {status}. You can still add another.",
   "仅显示与 {title} 精确关联的投递": "Showing only applications linked exactly to {title}",
   "{count} 项投递修改需要处理": "{count} {count|change|changes} to your applications {count|needs|need} attention",
   "“{company} · {role}”将从 {from} 更新为 {to}。": "“{company} · {role}” will move from {from} to {to}.",
@@ -22,7 +21,6 @@ export const formatMessages: Record<string, string> = {
   "{count} 条疑似重复已跳过": "{count} skipped (possible duplicates)",
   "错误代码：{code}": "Error code: {code}",
   "移除标签 {tag}": "Remove tag {tag}",
-  "时间（{timezone}）": "Time ({timezone})",
   "{count} 条": "{count}",
   "{count} 份针对性简历": "{count} targeted {count|resume|resumes}",
   "{count} 次投递": "{count} {count|application|applications}",
@@ -46,7 +44,6 @@ export const formatMessages: Record<string, string> = {
   "共 {total} 项 · 待处理 {pending} · 已接受 {accepted} · 已拒绝 {rejected}": "{total} {total|item|items} · {pending} pending · {accepted} accepted · {rejected} rejected",
   "本轮审核完成：接受 {accepted} 项，拒绝 {rejected} 项。最终提交请你手动完成。": "Review complete: {accepted} accepted and {rejected} rejected. Complete the final submission manually.",
   "页面上有 {captcha}，Agent 不会处理它，请你在浏览器里完成。": "This page has {captcha}. The agent leaves it alone; please complete it in the browser.",
-  "{transitions} 次状态变化 · {interviews} 场面试": "{transitions} status {transitions|change|changes} · {interviews} {interviews|interview|interviews}",
   "工具调用 {count} 项": "{count} tool {count|call|calls}",
   "{failed} 条经历写入失败，可继续重试": "{failed} {failed|experience|experiences} failed to save. You can retry",
 };

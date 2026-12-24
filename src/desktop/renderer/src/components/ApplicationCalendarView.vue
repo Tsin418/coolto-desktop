@@ -14,6 +14,7 @@ import {
   shiftCalendarMonth,
 } from "../tracker/application-calendar";
 import { STATUS_LABELS } from "../tracker/application-labels";
+import ApplicationWeekAgenda from "./ApplicationWeekAgenda.vue";
 
 const props = defineProps<{ applications: ApplicationRecord[]; interviews: InterviewRound[]; reminders: Reminder[] }>();
 defineEmits<{ open: [application: ApplicationRecord] }>();
@@ -61,6 +62,7 @@ function timeOf(value: string): string {
 </script>
 
 <template>
+  <div class="tracker-schedule-view">
   <section class="tracker-calendar" :aria-label="$t('投递日历')">
     <header class="calendar-toolbar">
       <div>
@@ -124,4 +126,6 @@ function timeOf(value: string): string {
       </div>
     </div>
   </section>
+  <ApplicationWeekAgenda :applications="applications" :interviews="interviews" :reminders="reminders" @open="$emit('open', $event)" />
+  </div>
 </template>

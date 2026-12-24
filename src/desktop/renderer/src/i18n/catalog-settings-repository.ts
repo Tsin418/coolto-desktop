@@ -31,8 +31,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "没有符合当前搜索或筛选条件的简历": "No resumes match the current search or filters",
   "用此简历启动自动找岗": "Start an auto job search with this resume",
   "自动找岗": "Auto job search",
-  "检查状态迁移失败": "Failed to review the status change",
-  "检查删除投递失败": "Failed to review the application deletion",
   "确认内容不是投递记录": "The confirmed content is not an application record",
   "确认内容不是删除结果": "The confirmed content is not a deletion result",
   "简历已就绪": "Resume ready",

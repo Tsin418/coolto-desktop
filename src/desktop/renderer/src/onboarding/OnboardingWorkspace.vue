@@ -88,7 +88,7 @@ const guide = computed(() => {
     case "tracker": return {
       title: "在投递追踪里查看刚才的记录",
       description: applicationSeen.value
-        ? "以后可以在这里用看板、时间轴和日历跟进进度。"
+        ? "以后可以在这里用看板和日历跟进进度。"
         : "点击 Nova Labs 示例投递卡片查看详情。",
       action: applicationSeen.value ? "继续下一步" : undefined,
     };

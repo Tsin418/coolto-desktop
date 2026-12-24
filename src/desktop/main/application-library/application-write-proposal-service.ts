@@ -8,6 +8,7 @@ import type {
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { ApplicationAssetLinks, FrozenApplicationAssets } from "./application-assets.js";
+import type { NewApplicationJob } from "./application-new-job.js";
 import type { ApplicationSyncStore } from "./application-sync-store.js";
 
 export type ApplicationProposalHandle = { id: string };
@@ -27,6 +28,7 @@ export type StoredApplicationProposal =
   | {
     view: ApplicationWriteProposal; create: ApplicationCreateInput; assets: FrozenApplicationAssets;
     sent?: ApplicationAssetLinks | undefined;
+    job?: NewApplicationJob | undefined;
   }
   | ApplicationBaseline & { view: ApplicationWriteProposal; update: ApplicationUpdateInput }
   | ApplicationBaseline & { view: ApplicationProposalHandle; transition: ApplicationTransitionInput }

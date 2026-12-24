@@ -1,7 +1,7 @@
 import type { ApplicationStatusEvent } from "./child-types.js";
 import type { ApplicationRecord, ApplicationStatus } from "./types.js";
 
-/** How far along the flow a status is; a transition never goes back (application-status.ts). */
+/** How far along the flow a status is; only an answer after 无回应 goes back (application-status.ts). */
 const STAGE: Readonly<Record<ApplicationStatus, number>> = {
   applied: 0, screening: 1, interviewing: 2, offer: 3, rejected: 3, no_response: 3,
 };

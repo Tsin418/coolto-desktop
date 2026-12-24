@@ -6,7 +6,7 @@ import {
   settle, stub, stubs,
 } from "./support/tracker-sfc.js";
 
-registerSfc(["ApplicationTrackerView", "ApplicationTrackerStage", "ApplicationCalendarView", "TrackerViewToolbar"]);
+registerSfc(["ApplicationTrackerView", "ApplicationTrackerDialogs", "ApplicationTrackerStage", "ApplicationCalendarView", "TrackerViewToolbar"]);
 
 const DAY = 86_400_000;
 const host = { applications: [] as any[], interviews: [] as any[], reminders: [] as any[], events: [] as any[] };
@@ -145,15 +145,12 @@ test("deleting an application takes its reminders off the calendar", async (t) =
   assert.deepEqual(calendarReminders(view.root), ["Beta salary call"]);
 });
 
-test("a status change is counted by the timeline at once", async (t) => {
+test("a status change is counted by the statistics at once", async (t) => {
   const view = await open(t, { applicationId: "app-b" });
   stub("ApplicationDetailShell").onTransition("offer");
   await settle();
-  await stub("ApplicationTransitionDialog").onConfirm(null);
-  await settle();
-  stub("ApplicationViewSwitcher")["onUpdate:modelValue"]("timeline");
-  await settle();
-  assert.deepEqual(stub("ApplicationTimelineView").events.map((item: any) => item.applicationId), ["app-b"]);
+  assert.deepEqual(stub("ApplicationStatsBar").events.map((item: any) => item.applicationId), ["app-b"]);
+  assert.equal(stub("ApplicationOfferDialog").application.id, "app-b", "the terms can be noted right away");
 });
 
 test("a slow read of the schedule does not undo a newer one", async (t) => {

@@ -1,3 +1,6 @@
+import { APPLICATION_DELIVERY_METHODS } from "../../../tracker/delivery-method.js";
+import { parseOffer } from "../../../tracker/offer.js";
+import { APPLICATION_STATUSES } from "../../../tracker/types.js";
 import type {
   ApplicationCreateInput,
   ApplicationUpdateInput,
@@ -5,23 +8,23 @@ import type {
   ApplicationListOptions,
 } from "../../../tracker/types.js";
 
-const DELIVERY_METHODS = new Set(["form_fill", "email_fill", "manual", "other"]);
+const DELIVERY_METHODS = new Set<string>(APPLICATION_DELIVERY_METHODS);
 const SOURCES = new Set(["manual", "browser", "email", "other"]);
-const STATUSES = new Set([
-  "applied", "screening", "interviewing", "offer", "rejected", "no_response",
-]);
+const STATUSES = new Set<string>(APPLICATION_STATUSES);
 
 const CREATE_KEYS = new Set([
   "jdId", "resumeId", "resumeFileId", "companyName", "roleName", "jdTitleSnapshot",
   "resumeTitleSnapshot", "resumeContentHashSnapshot", "deliveryMethod",
   "targetUrl", "appliedAt", "pendingConfirmation", "source", "dedupeKey",
   "companyBusiness", "roleSummary", "companyCulture", "idempotencyKey",
+  "contact", "referralCode",
 ]);
 
 const UPDATE_KEYS = new Set([
   "jdId", "resumeId", "resumeFileId", "resumeContentHashSnapshot", "companyName", "roleName",
   "deliveryMethod", "targetUrl", "appliedAt", "pendingConfirmation",
   "companyBusiness", "roleSummary", "companyCulture", "rejectionReason",
+  "contact", "referralCode", "offer",
 ]);
 
 const TRANSITION_KEYS = new Set(["toStatus", "occurredAt", "reason", "correction"]);
@@ -53,7 +56,7 @@ export function parseApplicationCreate(value: unknown): ApplicationCreateInput {
   for (const key of [
     "jdId", "resumeId", "resumeFileId", "jdTitleSnapshot", "resumeTitleSnapshot",
     "resumeContentHashSnapshot", "targetUrl", "appliedAt", "dedupeKey",
-    "companyBusiness", "roleSummary", "companyCulture",
+    "companyBusiness", "roleSummary", "companyCulture", "contact", "referralCode",
   ] as const) {
     if (record[key] !== undefined) result[key] = nullableString(record[key], key);
   }
@@ -99,6 +102,10 @@ export function parseApplicationUpdate(value: unknown): {
       changes.resumeContentHashSnapshot, "resumeContentHashSnapshot",
     );
   }
+  for (const key of ["contact", "referralCode"] as const) {
+    if (changes[key] !== undefined) result[key] = nullableString(changes[key], key);
+  }
+  if (changes.offer !== undefined) result.offer = changes.offer === null ? null : parseOffer(changes.offer);
   return { applicationId: parseApplicationId(record.applicationId), changes: result };
 }
 

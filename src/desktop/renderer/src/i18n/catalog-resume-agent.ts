@@ -14,7 +14,6 @@ export const resumeAgentMessages: Record<string, string> = {
   "本地版本": "Local version",
   "简历概览": "Resume overview",
   "内容指纹": "Content fingerprint",
-  "历史记录未锁定版本": "Version was not locked for this historical record",
   "技能": "Skills",
   "经验": "Experience",
   "学历": "Education",

@@ -62,10 +62,10 @@ test("an interview invitation reaches a tracked application that is still 已投
   assert.equal(proposal.targetStatus, "interviewing");
   await value.service.execute(proposal.id);
   assert.equal(value.application.status, "interviewing");
-  assert.deepEqual(value.transitions.map((item) => item.toStatus), ["screening", "interviewing"],
-    "each step is one the tracker allows");
-  assert.match(value.transitions[1]!.reason, /interview_invite/u, "the history names the mail");
-  assert.doesNotMatch(value.transitions[1]!.reason, /Inbox signal|[0-9a-f]{8}-/u);
+  assert.deepEqual(value.transitions.map((item) => item.toStatus), ["interviewing"],
+    "the tracker allows the step without 筛选中 in between");
+  assert.match(value.transitions[0]!.reason, /interview_invite/u, "the history names the mail");
+  assert.doesNotMatch(value.transitions[0]!.reason, /Inbox signal|[0-9a-f]{8}-/u);
 });
 
 test("a mail cannot reopen an application that has ended", async () => {

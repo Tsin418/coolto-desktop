@@ -23,8 +23,9 @@ export function mergeApplicationUpdate(
   const shown = toUpdateInput(applicationFormOf(base));
   const merged = { ...changes } as Record<UpdateField, unknown>;
   for (const field of Object.keys(shown) as UpdateField[]) {
-    if (changes[field] === shown[field]) merged[field] = live[field];
-    else if (live[field] !== base[field] && live[field] !== changes[field]) return undefined;
+    const [now, before] = [live[field] ?? null, base[field] ?? null];
+    if (changes[field] === shown[field]) merged[field] = now;
+    else if (now !== before && now !== changes[field]) return undefined;
   }
   if (!sameResume(changes, shown)) {
     if (!sameResume(live, base) && !sameResume(live, changes)) return undefined;

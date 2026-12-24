@@ -11,7 +11,7 @@ registerSfc(["ReminderEditorDialog"]);
 async function open(props: Record<string, unknown> = {}) {
   const reviews: any[] = [];
   const view = mountSfc(await loadComponent("ReminderEditorDialog"), {
-    interviews: [], subject: "星河科技 · 后端开发", onReview: (value: unknown) => reviews.push(value), ...props,
+    interviews: [], subject: "星河科技 · 后端开发", onSave: (value: unknown) => reviews.push(value), ...props,
   });
   const field = (type: string) => view.root.byTag("input").find((node) => node.props.type === type);
   return {

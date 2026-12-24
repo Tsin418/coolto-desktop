@@ -9,6 +9,8 @@ import DialogSelect from "./DialogSelect.vue";
 
 const view = defineModel<TrackerViewMode>("view", { required: true });
 const order = defineModel<ApplicationOrder>("order", { required: true });
+defineProps<{ selecting?: boolean }>();
+defineEmits<{ select: [] }>();
 const LABELS: Record<ApplicationOrder, string> = { updated: "最近更新", applied: "按投递日期", company: "按公司" };
 const options = computed(() => APPLICATION_ORDERS.map((value) => ({ value, label: translate(LABELS[value]) })));
 </script>
@@ -21,6 +23,8 @@ const options = computed(() => APPLICATION_ORDERS.map((value) => ({ value, label
       <DialogSelect :model-value="order" :options="options" :aria-label="$t('排序')"
         @update:model-value="order = $event as ApplicationOrder" />
     </div>
+    <button v-if="view === 'board'" class="tracker-select-button" type="button" :aria-pressed="Boolean(selecting)"
+      :title="$t('选择多条投递一起标为无回应')" @click="$emit('select')">{{ $t('多选') }}</button>
     <div class="tracker-stage-legend" role="group" :aria-label="$t('阶段颜色说明')">
       <span v-for="column in APPLICATION_BOARD_COLUMNS" :key="column.key" :class="`stage-${column.key}`">
         <i aria-hidden="true" />{{ $t(column.title) }}

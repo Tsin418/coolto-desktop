@@ -72,7 +72,7 @@ for (const [kind, dialog, open] of [
       assert.deepEqual(editor.interviews.map((item: any) => item.id), ["iv-app-a"],
         "the other application's interviews were offered");
     }
-    await editor.onReview({ title: "Ask about on-call", status: "scheduled" });
+    await editor.onSave({ title: "Ask about on-call", status: "scheduled" });
     await settle();
     assert.deepEqual(prepared.map((item) => item.applicationId), ["app-a"]);
   });
@@ -85,7 +85,7 @@ test("an editor opened after the panel moved on belongs to the application on sc
   stub("ApplicationDetailPanel").onAddNote();
   await settle();
   assert.deepEqual(stub("NoteEditorDialog").interviews.map((item: any) => item.id), ["iv-app-b"]);
-  await stub("NoteEditorDialog").onReview({ noteType: "general", content: "x" });
+  await stub("NoteEditorDialog").onSave({ noteType: "general", content: "x" });
   assert.deepEqual(prepared.map((item) => item.applicationId), ["app-b"]);
 });
 
@@ -103,36 +103,72 @@ test("a status change shows in the open panel's history without a reopen", async
   assert.deepEqual(loading, [false], "the schedule is not blanked while it is read again");
 });
 
-test("going back from the confirmation, or a refused save, returns to what was typed", async (t) => {
+test("one press saves what was typed; a refused save keeps it on screen", async (t) => {
   await openShell(t);
   stub("ApplicationDetailPanel").onAddInterview();
   await settle();
   const editor = stub("InterviewEditorDialog");
-  await editor.onReview({ roundNumber: 1 });
-  await settle();
-  stub("TrackerChildProposalDialog").onClose();
-  await settle();
-  assert.deepEqual(stubs("InterviewEditorDialog"), [editor], "the same, still filled editor");
-  assert.equal(stubs("TrackerChildProposalDialog").length, 0);
-
   // The host refuses a round number that is already taken only when it saves.
   executeError = new Error("第 1 轮面试已存在");
-  await editor.onReview({ roundNumber: 1 });
+  await editor.onSave({ roundNumber: 1 }, false);
   await settle();
-  await stub("TrackerChildProposalDialog").onConfirm();
-  await settle();
-  assert.equal(stub("TrackerChildProposalDialog").error, "第 1 轮面试已存在");
-  stub("TrackerChildProposalDialog").onClose();
-  await settle();
-  assert.deepEqual(stubs("InterviewEditorDialog"), [editor]);
+  assert.equal(stubs("TrackerChildProposalDialog").length, 0, "no second question");
+  assert.deepEqual(stubs("InterviewEditorDialog"), [editor], "the same, still filled editor");
+  assert.equal(stub("InterviewEditorDialog").error, "第 1 轮面试已存在");
 
   executeError = undefined;
-  await editor.onReview({ roundNumber: 2 });
+  await editor.onSave({ roundNumber: 2 }, true);
+  await settle();
+  assert.equal(stubs("InterviewEditorDialog").length, 0, "a saved editor closes");
+  assert.deepEqual(prepared.map((item) => item.advance), [undefined, true]);
+});
+
+test("only a first step to an interview is offered, not for one that is already there", async (t) => {
+  const application = await openShell(t);
+  application.value = applicationRecord("app-a", { status: "applied" });
+  await settle();
+  stub("ApplicationDetailPanel").onAddInterview();
+  await settle();
+  assert.equal(stub("InterviewEditorDialog").advanceFrom, "applied");
+  application.value = applicationRecord("app-a", { status: "interviewing" });
+  await settle();
+  assert.equal(stub("InterviewEditorDialog").advanceFrom, undefined);
+});
+
+test("a record changed since its editor was opened is shown before it is overwritten", async (t) => {
+  await openShell(t);
+  const shown = interviewRecord("iv-app-a", { updatedAt: "2026-12-01T00:00:00.000Z" });
+  let updatedAt = "2026-12-02T00:00:00.000Z";
+  let executed = 0;
+  const api = (globalThis as any).window.coolto.interviews;
+  api.prepareUpdate = async () => ({ id: "p-2", entityKind: "interview", mutation: "update",
+    applicationId: "app-a", current: { ...shown, updatedAt } });
+  const { executeProposal } = api;
+  api.executeProposal = async () => { executed += 1; };
+  t.after(() => { api.executeProposal = executeProposal; });
+  stub("ApplicationDetailPanel").onEditInterview(shown);
+  await settle();
+  const editor = stub("InterviewEditorDialog");
+  await editor.onSave({ roundNumber: 1 }, false);
+  await settle();
+  assert.equal(executed, 0);
+  stub("TrackerChildProposalDialog").onClose();
+  await settle();
+  assert.deepEqual(stubs("InterviewEditorDialog"), [editor], "going back returns to what was typed");
+
+  await editor.onSave({ roundNumber: 1 }, false);
   await settle();
   await stub("TrackerChildProposalDialog").onConfirm();
   await settle();
-  assert.equal(stubs("InterviewEditorDialog").length, 0, "a saved editor closes");
-  assert.equal(stubs("TrackerChildProposalDialog").length, 0);
+  assert.equal(executed, 1);
+  assert.equal(stubs("InterviewEditorDialog").length, 0);
+
+  updatedAt = shown.updatedAt;
+  stub("ApplicationDetailPanel").onEditInterview(shown);
+  await settle();
+  await stub("InterviewEditorDialog").onSave({ roundNumber: 1 }, false);
+  await settle();
+  assert.equal(executed, 2, "an unchanged record is saved at once");
 });
 
 test("a late calendar sync answer is not shown under another application", async (t) => {

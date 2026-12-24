@@ -54,8 +54,8 @@ test("Application proposal preparation does not write before approval", async ()
 test("Application create rejects missing references and asset drift", async () => {
   const missing = harness();
   await assert.rejects(
-    () => missing.proposals.prepareCreate({ ...createInput(), resumeId: null }),
-    /请选择实际投递的 Resume/u,
+    () => missing.proposals.prepareCreate({ ...createInput(), resumeId: "gone" }),
+    /简历不存在/u,
   );
   assert.equal(missing.storage.operations.length, 0);
 
@@ -67,7 +67,7 @@ test("Application create rejects missing references and asset drift", async () =
   });
   await assert.rejects(
     () => drift.proposals.execute(proposal.id),
-    /投递 JD 或 Resume 已变化/u,
+    /这个岗位或简历刚刚变化了/u,
   );
   assert.equal(drift.storage.operations.length, 0);
 });
@@ -92,7 +92,7 @@ test("Application proposals reject local-version drift before writing", async ()
   });
   await assert.rejects(
     () => createHarness.proposals.execute(create.id),
-    /投递 JD 或 Resume 已变化/u,
+    /这个岗位或简历刚刚变化了/u,
   );
   assert.equal(createHarness.storage.operations.length, 0);
 });

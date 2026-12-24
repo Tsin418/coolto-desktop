@@ -7,10 +7,8 @@ import type { TrackerViewMode } from "./application-board.js";
 export const APPLICATION_ORDERS = ["updated", "applied", "company"] as const;
 export type ApplicationOrder = (typeof APPLICATION_ORDERS)[number];
 
-/** Each view keeps its own order: the timeline starts with the date its first column shows. */
-const DEFAULTS: Record<TrackerViewMode, ApplicationOrder> = {
-  board: "updated", timeline: "applied", calendar: "applied",
-};
+/** Each view keeps its own order. */
+const DEFAULTS: Record<TrackerViewMode, ApplicationOrder> = { board: "updated", calendar: "applied" };
 
 export function sortApplications(
   applications: readonly ApplicationRecord[],

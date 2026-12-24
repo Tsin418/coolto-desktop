@@ -36,7 +36,7 @@ async function createForm(props: Record<string, unknown> = {}) {
   const reviews: any[] = [];
   let refreshed = 0;
   const view = mountSfc(await loadComponent("ApplicationCreateDialog"), {
-    references, onReview: (value: unknown) => reviews.push(value),
+    references, onSave: (value: unknown) => reviews.push(value),
     onReferencesChanged: () => { refreshed += 1; },
     initial: { companyName: "星河科技", roleName: ROLE, jdId: "jd-1" }, ...props,
   });
@@ -54,7 +54,8 @@ test("an application can be recorded with an uploaded original resume", async (t
   const form = await createForm();
   t.after(form.unmount);
   assert.equal(labels(RESUME)["file:f-1"], "张三-后端 · 原始简历（PDF）");
-  assert.equal(form.canSubmit(), false);
+  assert.equal(labels(RESUME)[""], "没有用到简历");
+  assert.equal(form.canSubmit(), true, "a resume is not required");
   choose(RESUME, "file:f-1");
   await settle();
   assert.equal(form.canSubmit(), true);
@@ -82,7 +83,7 @@ test("a file can be added from the form and is then the chosen resume", async (t
   await add.props.onClick();
   await settle();
   assert.doesNotMatch(form.root.text, /最多保存/u, "a canceled choice is not an error");
-  assert.equal(form.canSubmit(), false);
+  assert.equal(form.review().resumeFileId, null);
 
   importFile = async () => ({ id: "f-new", title: "李四简历", type: "docx" });
   await add.props.onClick();
@@ -112,17 +113,45 @@ test("an archived job or a deleted asset is offered only where they are already 
   const current = applicationRecord("app", { jdId: "jd-old", resumeId: "r-gone",
     resumeTitleSnapshot: "去年的简历" });
   const editor = mountSfc(await loadComponent("ApplicationEditorFields"), {
-    references, current, requireReferences: true, modelValue: applicationFormOf(current),
+    references, current, modelValue: applicationFormOf(current),
   });
   t.after(editor.unmount);
   assert.equal(labels(JD)["jd-old"], "旧岗位 · 已归档");
   assert.equal(labels(RESUME)["r-gone"], "去年的简历 · 已删除");
 });
 
-test("without a saved job or resume the form says what to do first", async (t) => {
+test("company and role are enough to save, without any saved job or resume", async (t) => {
   const form = await createForm({ references: { jds: [], resumes: [], files: [] }, initial: undefined });
   t.after(form.unmount);
-  assert.match(form.root.text, /还没有保存的岗位/u);
+  assert.equal(form.canSubmit(), false);
+  const [company, role] = form.root.byTag("input");
+  company!.type("远山网络");
+  role!.type("测试工程师");
+  await settle();
+  assert.equal(form.canSubmit(), true);
+  const { jdId, resumeId, companyName, roleName } = form.review();
+  assert.deepEqual([jdId, resumeId, companyName, roleName], [null, null, "远山网络", "测试工程师"]);
+});
+
+test("a referral asks for its code, and who the contact is can always be noted", async (t) => {
+  const form = await createForm();
+  t.after(form.unmount);
+  assert.match(form.root.text, /联系人/u);
+  assert.doesNotMatch(form.root.text, /内推码/u);
+  choose(0, "referral");
+  await settle();
+  assert.match(form.root.text, /内推码/u);
+});
+
+test("a job linked to an application cannot be taken away, only replaced", async (t) => {
+  const { applicationFormOf } = await import(
+    "../src/desktop/renderer/src/tracker/application-form.js");
+  const current = applicationRecord("app", { jdId: "jd-1" });
+  const editor = mountSfc(await loadComponent("ApplicationEditorFields"), {
+    references, current, modelValue: applicationFormOf(current),
+  });
+  t.after(editor.unmount);
+  assert.equal("" in labels(JD), false);
 });
 
 test("the review names an uploaded file as a file", async (t) => {

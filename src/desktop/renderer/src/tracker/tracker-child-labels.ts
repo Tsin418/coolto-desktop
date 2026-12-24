@@ -11,7 +11,8 @@ import { localizedRecord, translate } from "../i18n/locale";
 
 export const INTERVIEW_TYPE_LABELS = localizedRecord<InterviewType>({
   phone: "电话面试", video: "视频面试", onsite: "现场面试", hr: "HR 面试",
-  technical: "技术面试", case: "案例面试", other: "其他",
+  technical: "技术面试", case: "案例面试", group: "群面", ai: "AI 面试", assessment: "笔试/测评",
+  other: "其他",
 });
 export const INTERVIEW_STATUS_LABELS = localizedRecord<InterviewStatus>({
   scheduled: "已安排", completed: "已完成", canceled: "已取消",

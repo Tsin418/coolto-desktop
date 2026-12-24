@@ -57,9 +57,6 @@ export const hostErrorMessages: Record<string, string> = {
   "投递文件格式与扩展名不一致：{name}": "The content of the file does not match its extension: {name}",
   // Jobs, applications and what belongs to them
   "这个岗位已经归档": "This job is already archived",
-  "请选择投递 JD": "Choose the job you applied for",
-  "请选择实际投递的 Resume": "Choose the resume you sent",
-  "投递 JD 或 Resume 已变化，请重新检查后再确认": "The job or resume has changed. Check again before confirming",
   "第 {round} 轮面试已存在": "Interview round {round} already exists",
   // Agent tasks
   "只有 active 且质量通过的已保存简历可以启动自动找岗":

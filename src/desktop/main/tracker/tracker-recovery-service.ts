@@ -113,7 +113,7 @@ function writePayload(type: SyncEntityType, value: Record<string, unknown>): Rec
   const keys = type === "application"
     ? ["jdId", "resumeId", "resumeFileId", "companyName", "roleName", "deliveryMethod", "targetUrl", "appliedAt",
         "pendingConfirmation", "companyBusiness", "roleSummary", "companyCulture", "rejectionReason",
-        "resumeContentHashSnapshot"]
+        "resumeContentHashSnapshot", "contact", "referralCode", "offer"]
     : type === "interview_round"
       ? ["applicationId", "roundNumber", "interviewType", "scheduledAt", "timezone", "durationMinutes",
           "locationOrLink", "interviewer", "status"]
