@@ -4,6 +4,9 @@ import test from "node:test";
 import { sanitizeAgentPromptInput } from "../src/desktop/main/agent-prompt-input.js";
 import { createPromptMessage, messageText, takeFailedMessage } from "../src/desktop/main/agent-prompt-message.js";
 import { nameFor, projectConversationMessages, requestedName } from "../src/desktop/main/conversation-presentation.js";
+import {
+  contextFor, conversationRuntime, fauxAgent, newConversationStore, removeConversationRunFiles, reply,
+} from "./support/conversation-run-harness.js";
 import { jobRequest } from "../src/desktop/renderer/src/chat/job-steps.js";
 import { chatName, shownFor, wholeRequest } from "../src/desktop/renderer/src/chat/request-label.js";
 
@@ -56,4 +59,20 @@ test("editing or asking again after a restart sends the whole request, not its s
   const [typed] = projectConversationMessages([createPromptMessage({ conversationId: "c", text: "你好" }, [])]);
   assert.equal(typed!.original, undefined);
   assert.equal(wholeRequest(typed!), "你好");
+});
+
+test("after the run the chat still shows the short line and keeps the name", async (context) => {
+  context.after(removeConversationRunFiles);
+  const store = newConversationStore();
+  const { agent } = fauxAgent([reply("匹配好了。")]);
+  const runtime = conversationRuntime(() => contextFor(agent), store);
+  const { id } = await store.create();
+  const text = jobRequest("match", "算法工程师", "字节");
+
+  const detail = await runtime.prompt({ conversationId: id, text, shown: shownFor(text)! });
+
+  assert.deepEqual([detail.messages[0]!.content, detail.messages[0]!.original], ["匹配经历：字节 · 算法工程师", text]);
+  const reopened = await newConversationStore().get(id);
+  assert.equal(reopened.messages[0]!.content, "匹配经历：字节 · 算法工程师");
+  assert.equal(reopened.title, "字节 · 算法工程师 · 匹配经历");
 });
