@@ -48,7 +48,7 @@ function save(): void {
       <div class="tracker-child-grid">
         <label class="wide"><span>{{ $t('提醒内容') }}</span><input v-model="form.title" maxlength="240" required /></label>
         <label v-if="dayOnly" class="wide"><span>{{ $t('提醒日期') }}</span><input v-model="day" type="date" required /></label>
-        <label v-else class="wide"><span>{{ $t('提醒时间（本机时区）') }}</span><input v-model="form.remindAt" type="datetime-local" required /></label>
+        <label v-else class="wide"><span>{{ $t('提醒时间（本机时区）') }}</span><input v-model="form.remindAt" type="datetime-local" max="9999-12-31T23:59" required /></label>
         <label class="wide tracker-check-field">
           <input type="checkbox" :checked="dayOnly" @change="dayOnly = ($event.target as HTMLInputElement).checked" />
           <span>{{ $t('只选日期，当天 09:00 提醒') }}</span>

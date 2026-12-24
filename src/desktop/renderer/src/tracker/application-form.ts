@@ -54,6 +54,10 @@ export function prefilledApplicationForm(
     resumeFileId: input?.resumeFileId ?? empty.resumeFileId,
     deliveryMethod: input?.deliveryMethod ?? empty.deliveryMethod,
     targetUrl: input?.targetUrl ?? empty.targetUrl,
+    // A page that knows when and through whom it was sent says so.
+    appliedAt: input?.appliedAt ? localDateTime(input.appliedAt) : empty.appliedAt,
+    contact: input?.contact ?? empty.contact,
+    referralCode: input?.referralCode ?? empty.referralCode,
   };
 }
 

@@ -8,6 +8,7 @@ import {
   parseApplicationList,
   parseApplicationId,
 } from "../src/desktop/main/application-library/application-ipc-validation.js";
+import { emptyOffer } from "../src/tracker/offer.js";
 
 test("Application IPC create 接受合法字段、拒绝未知字段", () => {
   const valid = parseApplicationCreate({
@@ -117,4 +118,27 @@ test("Application IPC ID 校验", () => {
   assert.throws(() => parseApplicationId(""), /不能为空/);
   assert.throws(() => parseApplicationId(123), /不能为空/);
   assert.throws(() => parseApplicationId(null), /不能为空/);
+});
+
+test("every way to apply, a contact and an offer pass; anything else in them is refused", () => {
+  const base = { companyName: "Acme", roleName: "Engineer" };
+  for (const deliveryMethod of ["form_fill", "email_fill", "platform_chat", "referral", "headhunter", "offline", "manual", "other"]) {
+    assert.equal(parseApplicationCreate({ ...base, deliveryMethod }).deliveryMethod, deliveryMethod);
+  }
+  const created = parseApplicationCreate({ ...base, deliveryMethod: "referral", contact: " 王女士 ", referralCode: "A1" });
+  assert.deepEqual([created.contact?.trim(), created.referralCode], ["王女士", "A1"]);
+  assert.throws(() => parseApplicationCreate({ ...base, deliveryMethod: "referral", contact: 5 }), /字符串/);
+
+  const update = (offer: unknown) => parseApplicationUpdate({
+    applicationId: "app-1",
+    changes: { ...base, deliveryMethod: "manual", jdId: "jd-1", resumeId: null, targetUrl: null, appliedAt: null,
+      pendingConfirmation: false, companyBusiness: null, roleSummary: null, companyCulture: null,
+      rejectionReason: null, ...(offer === undefined ? {} : { offer }) },
+  }).changes;
+  assert.equal("offer" in update(undefined), false, "a form that does not know the offer does not clear it");
+  assert.equal(update(null).offer, null);
+  const offer = { ...emptyOffer(), salary: 30_000, salaryMonths: 15 };
+  assert.deepEqual(update(offer).offer, offer);
+  assert.throws(() => update({ ...offer, salary: -1 }));
+  assert.throws(() => update({ ...offer, script: "x" }));
 });

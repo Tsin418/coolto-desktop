@@ -44,16 +44,19 @@ const form = reactive({
 const advance = ref(true);
 
 /** An untouched field keeps its exact instant (seconds, a repeated hour at a DST change). */
-const instant = computed(() => form.scheduledAt === shownTime && form.timezone === shownZone
-  ? props.interview?.scheduledAt ?? null : isoFromLocal(form.scheduledAt, form.timezone));
-const zones = computed(() => timeZoneOptions([localZone, shownZone], instant.value));
+const instant = computed(() => {
+  if (form.scheduledAt === shownTime && form.timezone === shownZone) return props.interview?.scheduledAt ?? null;
+  try { return isoFromLocal(form.scheduledAt, form.timezone); } catch { return undefined; }
+});
+const zones = computed(() => timeZoneOptions([localZone, shownZone], instant.value ?? null));
 const clashesOf = useInterviewClashes();
 const clashes = computed(() => form.status !== "scheduled" ? [] : clashesOf({
   id: props.interview?.id ?? "", applicationId: props.applicationId ?? "",
-  scheduledAt: instant.value, durationMinutes: Number(form.durationMinutes) || null,
+  scheduledAt: instant.value ?? null, durationMinutes: Number(form.durationMinutes) || null,
 }));
 
 function save(): void {
+  if (instant.value === undefined) return;
   emit("save", {
     roundNumber: Number(form.roundNumber), interviewType: form.interviewType,
     scheduledAt: instant.value,
@@ -73,7 +76,7 @@ function save(): void {
       <div class="tracker-child-grid">
         <label><span>{{ $t('轮次') }}</span><input v-model.number="form.roundNumber" type="number" min="1" required /></label>
         <label><span>{{ $t('类型') }}</span><DialogSelect v-model="form.interviewType" :options="interviewTypeOptions" /></label>
-        <label><span>{{ $t('时间') }}</span><input v-model="form.scheduledAt" type="datetime-local" /></label>
+        <label><span>{{ $t('时间') }}</span><input v-model="form.scheduledAt" type="datetime-local" max="9999-12-31T23:59" /></label>
         <label><span>{{ $t('时区') }}</span><DialogSelect v-model="form.timezone" :options="zones" /></label>
         <p v-if="instant && form.timezone !== localZone" class="wide tracker-child-hint">{{ $tf('你这里是 {time}', { time: dayTime(instant) }) }}</p>
         <label><span>{{ $t('时长（分钟）') }}</span><input v-model="form.durationMinutes" type="number" min="1" max="1440" /></label>
@@ -87,7 +90,7 @@ function save(): void {
         <span>{{ $tf('同时把状态从「{from}」改为「面试」', { from: STATUS_LABELS[advanceFrom] }) }}</span>
       </label>
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
-      <div class="dialog-actions"><button class="secondary-button" type="button" @click="$emit('close')">{{ $t('取消') }}</button><button class="primary-button" :disabled="busy">{{ $t(busy ? '正在保存…' : '保存') }}</button></div>
+      <div class="dialog-actions"><button class="secondary-button" type="button" @click="$emit('close')">{{ $t('取消') }}</button><button class="primary-button" :disabled="busy || instant === undefined">{{ $t(busy ? '正在保存…' : '保存') }}</button></div>
     </form>
   </div>
 </template>

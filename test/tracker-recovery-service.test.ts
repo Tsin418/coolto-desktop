@@ -54,6 +54,17 @@ test("没有服务端 baseline 的 create 失败不能盲目重新提交", async
   );
 });
 
+test("an application sent again keeps its contact, referral code and offer", async () => {
+  const typed = { contact: "HR 王女士", referralCode: "A1", offer: { salary: 30_000, city: "杭州" } };
+  const issue: SyncIssue = { ...noteIssue(), entityType: "application", entityId: "app",
+    localPayload: { id: "app", companyName: "星河科技", roleName: "后端", ...typed } };
+  const store = fakeStore(issue);
+  const service = new TrackerRecoveryService(store.value, () => undefined);
+  await service.execute((await service.prepare("application", "app", "reapply")).id);
+  const { contact, referralCode, offer } = store.replacements[0]!.payload;
+  assert.deepEqual({ contact, referralCode, offer }, typed);
+});
+
 function noteIssue(): SyncIssue {
   return {
     entityType: "application_note", entityId: "note", status: "conflict",

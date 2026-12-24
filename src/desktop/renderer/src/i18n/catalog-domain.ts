@@ -8,7 +8,6 @@ export const domainMessages: Record<string, string> = {
   "投递追踪视图": "Application tracker views",
   "投递日历": "Application calendar",
   "看板": "Board",
-  "时间轴": "Timeline",
   "日历": "Calendar",
   "概览": "Overview",
   "日程": "Schedule",

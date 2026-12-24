@@ -69,3 +69,15 @@ test("Reminder IPC 校验类型和枚举", () => {
     title: 123, remindAt: "2026-08-01T10:00:00Z", status: "scheduled",
   }), /字符串/);
 });
+
+test("only a plain true moves the application on with its interview", () => {
+  assert.equal(childRequest({ applicationId: "app", value: {}, advance: true }, []).advance, true);
+  for (const advance of [undefined, false, "yes", 1]) {
+    assert.equal("advance" in childRequest({ applicationId: "app", value: {}, advance }, []), false);
+  }
+  for (const interviewType of ["phone", "video", "onsite", "group", "ai", "assessment"]) {
+    assert.equal(validateInterviewInput({
+      roundNumber: 1, interviewType, timezone: "Asia/Shanghai", status: "scheduled",
+    }).interviewType, interviewType);
+  }
+});
