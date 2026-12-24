@@ -89,6 +89,7 @@ test("the replies on offer follow the state of the application", () => {
   assert.equal(offered.suggested, undefined, "no answer to an offer is presumed");
   assert.equal(of("screening", [], { answering: true }).suggested, "times");
   assert.equal(of("applied", []).suggested, "follow_up");
+  assert.deepEqual(of("applied", []).kinds, ["follow_up", "withdraw"]);
   const held = round({ status: "completed", scheduledAt: new Date(at("2026-12-24T14:00")).toISOString() });
   assert.equal(of("interviewing", [held]).suggested, "thanks");
   assert.deepEqual(of("rejected", []).kinds, []);

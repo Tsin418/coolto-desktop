@@ -32,7 +32,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
     const context = data.value?.context;
     if (!context) return undefined;
     return kind.value === "thanks" ? context.past
-      : context.upcoming ?? (kind.value === "follow_up" || kind.value === "ask" ? context.past : undefined);
+      : context.upcoming ?? (kind.value === "follow_up" ? context.past : undefined);
   });
   const zone = computed(() => interview.value?.timezone || deviceZone);
 
