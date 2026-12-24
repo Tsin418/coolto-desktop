@@ -159,7 +159,9 @@ function resultOf({ notice, ...job }: JdProposal & { notice?: string | undefined
 }
 
 function instructionFor(jobs: Array<JdProposal & { notice?: string | undefined }>, onCard: number): string {
-  return (jobs.some(({ duplicate }) => duplicate)
+  return (jobs.some(({ duplicate }) => duplicate?.withoutText)
+    ? "已有的那份（existingJob.withoutText）是记投递时建的，还没有岗位描述：请用户在「找岗位 → 我的岗位」打开它，点「编辑岗位」把描述贴进去，这样投递记录才会用上；接受会另存一份，投递记录仍然连着空的那份。" : "") +
+    (jobs.some(({ duplicate }) => duplicate && !duplicate.withoutText)
     ? "有岗位看起来已保存过（见 existingJob）：请告诉用户，接受会另存一份，不需要就继续用已有的那份。" : "") +
     (jobs.some(({ requirements }) => !requirements.length)
       ? "原文没有写岗位要求的，请如实告诉用户，匹配前最好补充完整的岗位描述。" : "") +

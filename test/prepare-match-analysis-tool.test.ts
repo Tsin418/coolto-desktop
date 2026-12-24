@@ -226,6 +226,13 @@ test("host clamps inflated coverage and evidence completeness claims", async () 
   assert.equal(entry?.report.evidenceCompleteness, 1);
 });
 
+test("a job that was only recorded has nothing to score against", async () => {
+  const store = new MatchReportStore();
+  const tool = makeTool(makeJdReader(makeJdRecord({ rawText: " ", requirements: [] })), store);
+  await assert.rejects(tool.execute("call-1", { ...validParams, highlights: [], gaps: [] }), /还没有岗位描述.*编辑岗位.*不要自己推测/u);
+  assert.equal(store.getLatest(), undefined);
+});
+
 test("host records local model id and scorer version 1.1", async () => {
   const store = new MatchReportStore();
   const tool = createPrepareMatchAnalysisTool(

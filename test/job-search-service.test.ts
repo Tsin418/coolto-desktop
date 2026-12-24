@@ -54,6 +54,25 @@ test("saving reads the whole posting, splits its requirements and knows it after
   assert.equal(again.jobs.find(({ id }) => id === first!.id)?.jdId, "jd-1", "marked as saved");
 });
 
+test("a found job completes the one that was only recorded with an application", async () => {
+  const { service, jobs } = setup(ALL_SOCIAL);
+  const { jobs: found } = await service.search(QUERY, false, () => undefined);
+  const [byName, byAddress] = found.filter(({ sourceId }) => sourceId === "tencent");
+  const recorded = (id: string, title: string, company: string, sourceUrl: string | null) => jobs.items.push({
+    id, title, company, location: null, sourceUrl, rawText: "", required: [], preferred: [],
+  });
+  recorded("jd-name", byName!.title, "腾讯", null);
+  recorded("jd-address", "我投的那个岗位", "腾讯科技", byAddress!.url);
+  const shown = await service.last();
+  assert.equal(shown!.jobs.find(({ id }) => id === byAddress!.id)!.jdId, null, "an empty one does not count as saved");
+  assert.deepEqual((await service.save([byName!.id, byAddress!.id])).saved,
+    [{ id: byName!.id, jdId: "jd-name" }, { id: byAddress!.id, jdId: "jd-address" }]);
+  assert.equal(jobs.items.length, 2, "the application keeps its job");
+  assert.deepEqual(jobs.items.map(({ title, company }) => [title, company]), [[byName!.title, "腾讯"], ["我投的那个岗位", "腾讯科技"]]);
+  for (const { rawText, required, sourceUrl } of jobs.items) assert.ok(/任职要求/u.test(rawText) && required.length && sourceUrl);
+  assert.deepEqual((await service.save([byName!.id])).existing, [{ id: byName!.id, jdId: "jd-name" }]);
+});
+
 test("one title in two cities is two jobs, and a job that cannot be read does not stop the others", async () => {
   const list = JSON.parse(fixture("didi-list.json")) as { data: { items: Array<Record<string, unknown>> } };
   const [one] = list.data.items;

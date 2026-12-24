@@ -11,7 +11,7 @@ type Library = ConstructorParameters<typeof JobSearchService>[0]["library"];
 
 function jobLibrary() {
   const items: Array<JdFormInput & { id: string }> = [];
-  const prepared = new Map<string, JdFormInput>();
+  const prepared = new Map<string, JdFormInput & { id?: string }>();
   const library = {
     listJds: async () => ({ items }),
     proposals: {
@@ -20,7 +20,14 @@ function jobLibrary() {
         prepared.set(id, input);
         return { id, duplicate: findDuplicateJd(input, items) } as JdWriteProposal;
       },
+      prepareUpdate: async (jdId: string, input: JdFormInput) => {
+        const id = `proposal-${prepared.size}`;
+        prepared.set(id, { ...input, id: jdId });
+        return { id, duplicate: null } as JdWriteProposal;
+      },
       execute: async (id: string) => {
+        const changed = items.find((item) => item.id === prepared.get(id)!.id);
+        if (changed) return { jdId: Object.assign(changed, prepared.get(id)).id, title: changed.title, kind: "update" as const };
         const jd = { ...prepared.get(id)!, id: `jd-${items.length + 1}` };
         items.push(jd);
         return { jdId: jd.id, title: jd.title, kind: "create" as const };

@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { ExperienceReader, JdReader } from "../api/types.js";
+import { JOB_WITHOUT_TEXT } from "../jd/job-without-text.js";
 import type { MatchReportExperienceReference } from "../match/types.js";
 import { buildMatchReport } from "../match/report-builder.js";
 import { jdRequirementsHash } from "../match/report-freshness.js";
@@ -140,6 +141,7 @@ export function createPrepareMatchAnalysisTool(
     parameters,
     execute: async (_toolCallId, params, signal) => {
       const jd = await jdReader.getJd(params.jdId, signal);
+      if (!jd.requirements.length && !jd.rawText.trim()) throw new Error(JOB_WITHOUT_TEXT);
 
       const jdRef = {
         jdId: jd.id,

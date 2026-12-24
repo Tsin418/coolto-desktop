@@ -30,7 +30,7 @@ export function findDuplicateJd(
     if (!jd) return null;
     const there = pageOf(jd.sourceUrl);
     const page = here.key && here.key === there.key ? "same" as const : isAnotherPosting(here, there) ? "another" as const : undefined;
-    return { jdId: jd.id, title: jd.title, company: jd.company, reason, ...(page ? { page } : {}) };
+    return { jdId: jd.id, title: jd.title, company: jd.company, reason, ...(page ? { page } : {}), ...(jd.rawText.trim() ? {} : { withoutText: true as const }) };
   };
   const others = existing.filter((jd) => jd.id !== excludeId);
   const elsewhere = new Set(others.filter((jd) => isAnotherPosting(here, pageOf(jd.sourceUrl))));

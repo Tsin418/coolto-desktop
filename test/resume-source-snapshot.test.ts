@@ -10,6 +10,7 @@ import {
   EvidenceLedger,
   EvidenceValidationError,
 } from "../src/resume/evidence-ledger.js";
+import { normalizeSourceJd } from "../src/resume/source-normalization.js";
 import { projectResumeSourceSnapshot } from "../src/resume/source-projection.js";
 import {
   ResumeSourceSnapshotBuilder,
@@ -312,6 +313,12 @@ test("snapshot builder fails closed on duplicate IDs and revision drift", async 
       error instanceof ResumeSourceSnapshotError &&
       error.code === "current_revision_mismatch",
   );
+});
+
+test("a job without a description says how to add one", () => {
+  const jd = { ...createJd(), rawText: "", requirements: [] };
+  assert.throws(() => normalizeSourceJd(jd, jd.id), /还没有岗位描述.*编辑岗位/u);
+  assert.throws(() => normalizeSourceJd(jd, "another"), /does not match/u);
 });
 
 test("resume generation names every missing required confirmed Profile field", async () => {
