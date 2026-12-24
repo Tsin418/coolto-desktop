@@ -101,11 +101,8 @@ export function createJdSaveApprovalDraft(proposal: JdProposal): ApprovalDraft {
       items: proposal.requirements.map((req) => ({
         title: req.text,
         fields: [
-          { label: "分类", value: req.category },
+          ...(req.category === "other" ? [] : [{ label: "分类", value: req.category }]),
           { label: "重要性", value: req.importance },
-          ...(req.v2Importance
-            ? [{ label: "要求程度", value: req.v2Importance }]
-            : []),
         ],
       })),
     },

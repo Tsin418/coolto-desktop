@@ -38,14 +38,12 @@
   justify-content: flex-end;
 }
 
-/* Always one line: what does not fit is scrolled to, by touch, wheel or Tab. */
 .composer-quick-row {
   min-width: 0;
   padding: 2px;
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .composer-quick-action {
@@ -59,6 +57,7 @@
   white-space: nowrap;
 }
 
+/* Without the icons they fit on one line, or on two beside an open resume. */
 @container (max-width: 520px) {
   .composer-quick-action {
     padding: 0 8px;
