@@ -30,7 +30,7 @@ export function buildSetCheckedScript(fillId: string, checked: boolean, seen?: s
     await pause(60);
     const label = native && labelNode(el);
     // Some components react only to a click on their label.
-    if (read() !== wanted && label) { label.click(); await pause(60); }
+    if (read() !== wanted && label && (seen === null || seenOf(el) === seen)) { label.click(); await pause(60); }
     if (read() !== wanted) return { ok: false, reason: 'not_kept' };
   }
   const answer = fieldLabel(el);

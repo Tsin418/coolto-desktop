@@ -31,7 +31,7 @@ export function loginWord(hint: ClickTargetHint): string {
 }
 
 const ICON_THAT_SENDS =
-  /(?:^|[^a-z])(?:send|submit|apply|paper-?plane|telegram-?plane|deliver|toudi|shenqing|start-?chat|greeting)(?:$|[^a-z])/iu;
+  /(?:^|[^a-z])(?:send|submit|apply|paper-?plane|telegram-?plane|deliver|toudi|tijiao|fasong|shenqing|goutong|liaotian|(?:da-?)?zhaohu|start-?chat|greeting)(?:$|[^a-z])/iu;
 
 /** For a button without any word: what its icon is called. */
 export function iconWord(hint: ClickTargetHint): string {
@@ -39,12 +39,24 @@ export function iconWord(hint: ClickTargetHint): string {
   return ICON_THAT_SENDS.exec(icon)?.[0].replace(/^[^a-z]+|[^a-z]+$/giu, "") ?? "";
 }
 
+const CALLS = /([\w$]*(?:submit|toudi|tijiao|fasong|deliver|apply|send_?(?:resume|cv|message|msg|application)|start_?chat|greet)[\w$]*)\s*\(/giu;
+const CALLS_OTHERWISE = /filter|search|query|draft|save|valid|check|theme|coupon|sort|style|change|preview/iu;
+
+/** What the code of a button calls, such as "submitApply". A bare `submit()` may only start a search. */
+export function calledWord(hint: ClickTargetHint): string {
+  const names = [...(hint.code ?? "").matchAll(CALLS)].map((call) => call[1]!).filter((name) => !CALLS_OTHERWISE.test(name));
+  const saysNothing = shownBy(hint).every((text) => SAYS_NOTHING.test(withoutMarks(text)));
+  return names.find((name) => saysNothing || !/^submit$/iu.test(name)) ?? "";
+}
+const SAYS_NOTHING = /^(?:|确[定认]|好[的了]?|是的?|完成|去吧|继续|ok(?:ay)?|yes|done|go|sure|confirm)$/iu;
+
 const JUST_YES = /^(?:确定|确认|是的?|好的?|继续|没问题|ok(?:ay)?|yes|sure|confirm|continue|proceed|go ahead)(?:[,，] ?.{1,12})?$/iu;
 const DOES = "(?:投递|提交|发送|申请|应聘|应征|报名|送出|递交|沟通|打招呼|交换)";
 const DOES_EN = "(?:submit|apply|send|share your|message)";
 const ASKS_TO_SEND = new RegExp([
   `(?:确认|确定|是否|即将|将会?|是要|想要)[^。?？]{0,16}${DOES}`, `${DOES}[^。?？]{0,16}(?:吗|[?？])`,
   `${DOES}后[^。]{0,10}(?:不能|不可|无法)`, `(?:sure|ready to|want to|about to|confirm)[^.?]{0,40}\\b${DOES_EN}\\b`,
+  "选择[^。?？]{0,6}(?:投递|发送)的?(?:附件|在线)?简历", "选择(?:一份)?简历[^。?？]{0,6}(?:投递|发送)", "(?:投递|申请)确认",
   `\\b${DOES_EN}\\b[^.?]{0,40}\\?`, "\\bsubmit (?:your |this |my |the )?application\\b",
 ].join("|"), "iu");
 

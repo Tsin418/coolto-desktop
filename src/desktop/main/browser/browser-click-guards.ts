@@ -1,8 +1,9 @@
 import { browserSitePolicyForOrigin } from "../../../browser/site-policy-registry.js";
 import { evaluateReadOnlyWebmailClick } from "../../../browser/webmail-readonly-policy.js";
 import { addressActs } from "../../../browser/acting-address.js";
-import { iconWord, loginWord, plainWords, questionToGiveUp, questionToSend, readableHint, shownBy } from "./browser-click-words.js";
+import { calledWord, iconWord, loginWord, plainWords, questionToGiveUp, questionToSend, readableHint, shownBy } from "./browser-click-words.js";
 import type { ClickTargetHint, QuestionsAround } from "./browser-click-target.js";
+import { commitWord, showsToOthers } from "./browser-commit-words.js";
 import { contactWord } from "./browser-contact-guard.js";
 import { whyNotGoOn } from "./browser-next-step.js";
 import {
@@ -37,7 +38,7 @@ export function isSendCommand(text: string): boolean {
 /** An entry of a list that does something: "提交申请", "删除简历", "立即沟通". Answers such as "主动投递" and "沟通" are none. */
 export function isActionEntry(text: string): boolean {
   const said = plainWords(text);
-  return isCommandEntry(said) || contactWord({ tagName: "LI", role: "option", ariaLabel: "", text: said } as ClickTargetHint) !== "";
+  return isCommandEntry(said) || showsToOthers([said]) !== "" || contactWord({ tagName: "LI", role: "option", ariaLabel: "", text: said } as ClickTargetHint) !== "";
 }
 
 const NO_FORM: QuestionsAround = { typed: 0, chosen: 0, gone: false, turns: "" };
@@ -102,6 +103,10 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
 
   const command = isAnswerRole(hint) ? "" : shortCommand(shownBy(hint));
   if (command) return { allow: false, reason: `「${command.slice(0, 40)}」会送出或放弃申请，Agent 禁止点击；请让用户自己点` };
+  const commits = isAnswerRole(hint) ? showsToOthers(shownBy(hint)) : commitWord(shownBy(hint));
+  if (commits) {
+    return { allow: false, reason: `「${commits.slice(0, 40)}」是付款、授权、答复邀请或让别人看到资料，要由用户自己决定，Agent 禁止点击；请让用户自己点` };
+  }
   const final = finalButtonWord(hint);
   if (final) {
     return {
@@ -111,7 +116,7 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
   }
 
   const hidden = SUBMIT_NAME_PATTERN.exec([hint.name, hint.id, hint.testId].join(" "))?.[0] ||
-    SUBMIT_CLASS_PATTERN.exec(hint.className ?? "")?.[0].trim() || iconWord(hint) ||
+    SUBMIT_CLASS_PATTERN.exec(hint.className ?? "")?.[0].trim() || iconWord(hint) || calledWord(hint) ||
     (hint.tagName.toLowerCase() === "a" && addressActs(hint.href) ? new URL(hint.href).pathname.slice(0, 60) : "");
   if (hidden && !isHarmlessAnswer(hint)) {
     return { allow: false, reason: `目标的名称、图标或地址表明它会提交或发送（「${hidden}」），Agent 禁止点击；请让用户自己点` };

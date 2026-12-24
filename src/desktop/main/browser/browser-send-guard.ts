@@ -1,6 +1,7 @@
-import type { Session, WebContents } from "electron";
+import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
 
-import { addressActs, requestSends } from "../../../browser/acting-address.js";
+import { addressActs, addressOnlyKeeps, requestSends } from "../../../browser/acting-address.js";
+import { bodySends } from "../../../browser/request-body.js";
 import { runPageScript } from "./browser-page-script.js";
 import {
   buildArmedScript, buildArmScript, buildStoppedScript, buildTypingScript, USERS_MS, type SendGuardMode,
@@ -85,13 +86,21 @@ export class BrowserSendGuard {
   }
 }
 
+const BODY_READ = 65_536;
+
+/** The start of what a request carries, unless its address only keeps, checks or counts something. */
+function sentBody({ method, url, uploadData }: OnBeforeRequestListenerDetails): string {
+  if (/^(?:GET|HEAD|OPTIONS)$/iu.test(method) || !uploadData || addressOnlyKeeps(url)) return "";
+  return uploadData.map(({ bytes }) => bytes?.subarray(0, BODY_READ).toString("utf8") ?? "").join("");
+}
+
 function watchRequests(session: Session): void {
   if (watched.has(session)) return;
   watched.add(session);
   session.webRequest.onBeforeRequest({ urls: ["<all_urls>"], types: ["xhr", "ping", "subFrame"] }, (details, callback) => {
     const guard = details.webContents && guards.get(details.webContents);
     const sends = requestSends(details.method, details.url) || details.resourceType === "subFrame" && addressActs(details.url);
-    if (!guard || !sends) return callback({});
+    if (!guard || !sends && !bodySends(sentBody(details))) return callback({});
     void guard.mustStop().then((stop) => callback(stop ? { cancel: true } : {}));
   });
 }

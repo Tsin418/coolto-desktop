@@ -18,6 +18,7 @@ const ZH_COMMAND = new RegExp(
   `^(?:${NOW}|${WHO})*(?:${CHAT}|${GREET}|${RESUME}|${SWAP}|[要求]${NUMBER})(?:${WHO})?(?:一下)?(?:吧)?$`, "iu");
 /** Too short to be sure about on a link: "沟通" is also the name of a page. */
 const ZH_ONE_WORD = /^(?:沟通|聊天|聊|联系|私信|私聊)$/u;
+const ZH_A_WAY = /^(?:在线|电话|视频|语音|微信|邮件)(?:沟通|联系|聊天)$/u;
 const ZH_INTEREST = /^(?:我)?(?:很|非常)?(?:对?(?:此|该|这个)(?:职位|岗位)?)?(?:感兴趣|有兴趣)$/u;
 /** Commands on a button; as a link or an answer they only name a page or a way to be reached. */
 const ZH_ON_A_BUTTON = /^(?:(?:电话|微信|语音|视频|邀请)(?:沟通|联系|聊一?聊)|拨?打(?:他|她|ta|hr|对方)?(?:的)?电话|(?:在线|立即|马上|我要|免费)咨询|咨询(?:一下|hr|顾问|职位)|(?:求|找|要)(?:人|他|她|ta)?内推|接受(?:面试)?邀请)$/iu;
@@ -62,6 +63,8 @@ export function contactWord(hint: ClickTargetHint): string {
     const maybe = (!link && (ZH_INTEREST.test(squeezed) || ZH_ON_A_BUTTON.test(squeezed) || EN_ON_A_BUTTON.test(text) ||
       (!hint.inForm && ZH_AGREES.test(squeezed)))) || MAY_BE_AN_ANSWER.test(text);
     if (maybe && !answer) return text;
+    // A way to be reached or interviewed: "在线沟通 / 电话沟通 / 现场面试".
+    if (answer && ZH_A_WAY.test(squeezed)) continue;
     if (!maybe && isCommand(text, squeezed) && !((link || answer) && ZH_ONE_WORD.test(squeezed))) return text.slice(0, MAX_BUTTON_TEXT);
     const inside = button && !answer && squeezed.length <= MAX_BUTTON_TEXT ? ZH_INSIDE.exec(squeezed)?.[0] : undefined;
     if (inside) return inside;

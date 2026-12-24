@@ -25,13 +25,19 @@ export const ADDRESS_RULES = {
   acts: ACTS, actionQuery: ACTION_QUERY, onlyKeeps: ONLY_KEEPS, andSends: AND_SENDS, posts: POSTS, postsLast: POSTS_LAST, postsQuery: POSTS_QUERY,
 } as const;
 
+const spelledOut = (text: string): string => text.replace(/([a-z0-9])([A-Z])/gu, "$1-$2").toLowerCase();
+
+/** Whether the address keeps, checks or counts something, so that the body need not be read. */
+export function addressOnlyKeeps(address: string): boolean {
+  try { return ONLY_KEEPS.test(spelledOut(new URL(address).pathname)); } catch { return false; }
+}
+
 /** Whether a request a page makes on its own hands in the application, judged by its address. */
 export function requestSends(method: string, address: string): boolean {
   if (/^(?:GET|HEAD|OPTIONS)$/iu.test(method)) return false;
   let url: URL;
   try { url = new URL(address); } catch { return false; }
-  const plain = (text: string) => text.replace(/([a-z0-9])([A-Z])/gu, "$1-$2").toLowerCase();
-  const [path, query] = [plain(url.pathname), plain(url.search)];
+  const [path, query] = [spelledOut(url.pathname), spelledOut(url.search)];
   if (AND_SENDS.test(path + query)) return true;
   if (ONLY_KEEPS.test(path)) return false;
   return addressActs(url) || POSTS.test(path) || POSTS_LAST.test(path) || POSTS_QUERY.test(query);

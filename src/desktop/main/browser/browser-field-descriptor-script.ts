@@ -2,6 +2,21 @@ import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
 import { FIELD_FACTS_SCRIPT } from "./browser-field-facts-script.js";
 import { FIELD_LABEL_SCRIPT } from "./browser-field-label-script.js";
 
+const DRAWN_NAME_SCRIPT = `
+  const columnOf = (el) => {
+    const cell = el.closest('td,[role="cell"],[role="gridcell"]');
+    const table = cell && cell.closest('table,[role="table"],[role="grid"]');
+    const head = table && table.querySelector('tr,[role="row"]');
+    const heads = head && !head.contains(cell) ? Array.from(head.children) : [];
+    const named = heads[Array.from(cell && cell.parentElement.children || []).indexOf(cell)];
+    return named && !fieldsIn(named).length ? labelText(named.innerText) : '';
+  };
+  const picturesBeside = (el) => {
+    const box = up(el);
+    return !box || otherFields(box, el, matesOf(el)) ? [] : Array.from(box.querySelectorAll('img[alt]')).slice(0, 3).map((item) => item.getAttribute('alt'));
+  };
+`;
+
 /** What the page writes around a field: its hints, the heading of its block, and what happens once it is answered. */
 export const REMARK_SCRIPT = `
   const said = (el) => {
@@ -41,6 +56,7 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
   ${FIELD_LABEL_SCRIPT}
   ${FIELD_FACTS_SCRIPT}
   ${REMARK_SCRIPT}
+  ${DRAWN_NAME_SCRIPT}
   const focused = () => {
     let el = document.activeElement;
     for (let depth = 0; el && depth < 20; depth += 1) {
@@ -87,8 +103,10 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
   }
   const namesOf = (item) => [
     ...(item.labels ? Array.from(item.labels).map(textOf) : []), ...labelledBy(item),
-    ...['aria-label', 'placeholder', 'title', 'name', 'id'].map((name) => attr(item, name)),
+    ...['aria-label', 'placeholder', 'data-placeholder', 'aria-placeholder', 'title', 'name', 'id'].map((name) => attr(item, name)),
   ];
+  /** The head of its column, and a picture that stands for its name. */
+  const drawnNames = () => { try { return [columnOf(el), ...picturesBeside(el)].map(clean); } catch (e) { return []; } };
   const asked = () => { try { return clean(captionOf(el)); } catch (e) { return ''; } };
   // Toggle and Yes/No buttons answer a question; any other button counts only as a short
   // answer such as "Female", so "Next" beside a personal question stays clickable.
@@ -99,7 +117,7 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
   // The question can stand under the caption of a whole block, and the words of a tick on the box drawn around it.
   const askedAt = (item) => { try { return clean((nearCaption(item) || {}).text); } catch (e) { return ''; } };
   const drawn = drawnBox(el);
-  const names = [...namesOf(el), fieldCaption(el), choiceQuestion(el), button ? asked() : '', askedAt(el),
+  const names = [...namesOf(el), ...drawnNames(), fieldCaption(el), choiceQuestion(el), button ? asked() : '', askedAt(el),
     ...(drawn ? [...namesOf(drawn), textOf(drawn)] : [])];
   if (!typed || type === 'checkbox' || type === 'radio') names.push(caption);
   const list = role === 'option' && el.closest('[role="listbox"]');

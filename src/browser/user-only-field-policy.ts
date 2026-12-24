@@ -1,5 +1,5 @@
 import { remarkAsksPersonal } from "./field-remark.js";
-import { asksAboutOthers, asksMorePersonal, isFemale, isMale } from "./personal-question-words.js";
+import { answersTellPersonal, asksAboutId, asksAboutOthers, asksMorePersonal, isFemale, isMale } from "./personal-question-words.js";
 import { plainWords } from "./plain-words.js";
 import { asksForSignature, isUserOnlyButton, isUserOnlyStatement } from "./user-only-statement.js";
 import {
@@ -52,7 +52,7 @@ export function isUserOnlyField(field: PageFieldDescriptor): boolean {
   if (remarkAsksPersonal(field.remark ?? "")) return true;
   if ([field.heading ?? "", field.group].some((heading) => isAboutOthers(heading, field.names))) return true;
   const choices = field.choices.map(plainWords);
-  if (choices.some((choice) => SURVEY_ANSWER.test(choice))) return true;
+  if (choices.some((choice) => SURVEY_ANSWER.test(choice)) || answersTellPersonal(choices)) return true;
   return choices.some(isMale) && choices.some(isFemale);
 }
 
@@ -62,10 +62,11 @@ export function isUserOnlyFieldText(text: string): boolean {
     CREDENTIAL.test(words) || SURVEY_QUESTION.test(words) || asksMorePersonal(words);
 }
 
-/** Whether a field stands in the block of an emergency contact, a relative or a referee. */
+/** Whether a field stands in the block of an emergency contact, a relative or a referee, or is part of an identity card. */
 export function isAboutOthers(heading: string, names: readonly string[]): boolean {
   const title = plainWords(heading);
-  return !!title && asksAboutOthers(title, names.map(readableWords).join(" "));
+  const name = names.map(readableWords).join(" ");
+  return !!title && (asksAboutOthers(title, name) || asksAboutId(title, name));
 }
 
 function isGenderChoice(text: string): boolean {

@@ -2,6 +2,7 @@ import type { WebContents } from "electron";
 
 import { sendsWhenAnswered } from "../../../browser/field-remark.js";
 import { privateNumberIn } from "../../../browser/private-number.js";
+import { personalFactIn } from "../../../browser/stated-facts.js";
 import { isUserOnlyField, type PageFieldDescriptor } from "../../../browser/user-only-field-policy.js";
 import { buildFieldDescriptorScript } from "./browser-field-descriptor-script.js";
 import { runPageScript } from "./browser-page-script.js";
@@ -37,10 +38,12 @@ export async function assertUploadSendsNothing(contents: WebContents, fillId: st
   assertNotSentByAnswering([label, field?.remark, field?.notices].join("\n"));
 }
 
-/** An ID or card number does not belong into any field, whatever the field is called. */
-export function assertNoPrivateNumber(value: string): void {
+/** What only the user tells does not belong into any field, whatever the field is called. */
+export function assertNothingPrivate(value: string): void {
   const kind = privateNumberIn(value);
   if (kind) throw new Error(`sensitive_value：要写的内容里有${kind}，只能由用户本人填写，没有填写。请告诉用户自己处理这一项`);
+  const fact = personalFactIn(value);
+  if (fact) throw new Error(`sensitive_value：要写的内容里有「${fact}」，这类个人信息只能由用户本人填写，没有填写。请去掉这一句再填，并告诉用户`);
 }
 
 /**

@@ -11,7 +11,7 @@ const ELSEWHERE = "(?<!\\p{L})(?:abschicken|absenden|versenden|übermitteln|einr
 export const SUBMIT_TEXT_PATTERN =
   new RegExp(`(提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交|\\b(?:submit|send|apply|post|deliver)\\b|${ELSEWHERE})`, "iu");
 /** The names a developer gave a button that sends, such as "btnSubmit" or "submit_form". */
-export const SUBMIT_NAME_PATTERN = /(?:^|[^a-zA-Z])[sS]ubmit(?![a-z])|[a-z0-9]Submit(?![a-z])/u;
+export const SUBMIT_NAME_PATTERN = /(?:^|[^a-zA-Z])(?:[sS]ubmit|[tT]ijiao|[tT]oudi|[fF]asong|[dD]a[zZ]haohu)(?![a-z])|[a-z0-9](?:Submit|Tijiao|Toudi|Fasong)(?![a-z])/u;
 export const SUBMIT_CLASS_PATTERN = /(?:^|\s)(?:js-)?(?:(?:btn|button)-(?:submit|apply|send|deliver|start-?chat)|(?:submit|apply|send|deliver|start-?chat)-(?:btn|button))(?=\s|$)/iu;
 
 const APPLICATION = "(?: (?:an?|my|your|the|this))?(?: job)? application";

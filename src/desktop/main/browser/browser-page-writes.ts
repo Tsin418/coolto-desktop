@@ -7,7 +7,7 @@ import type { BrowserMissedFields } from "./browser-missed-fields.js";
 import { urlOf, type BrowserPageClick } from "./browser-page-click.js";
 import type { ActiveTabContext } from "./browser-page-operator-ports.js";
 import { sendGuardOf } from "./browser-send-guard.js";
-import { assertNoPrivateNumber, assertNotUserOnlyField } from "./browser-user-only-fields.js";
+import { assertNothingPrivate, assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { actOnWhatWasSeen } from "./browser-write-result.js";
 
 export interface PageWriteDeps {
@@ -29,12 +29,12 @@ export class BrowserPageWrites {
   public constructor(private readonly deps: PageWriteDeps) {}
 
   public fill(fillId: string, value: string): Promise<FieldWriteOutcome> {
-    assertNoPrivateNumber(value);
+    assertNothingPrivate(value);
     return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, value, this.#entryCheck(ctx), label));
   }
 
   public select(fillId: string, value: string): Promise<FieldWriteOutcome> {
-    assertNoPrivateNumber(value);
+    assertNothingPrivate(value);
     return this.#answer(fillId, (ctx, label) => selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx), label));
   }
 
