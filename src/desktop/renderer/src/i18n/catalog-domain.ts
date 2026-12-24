@@ -138,7 +138,7 @@ export const domainMessages: Record<string, string> = {
   "关联简历": "Linked resumes",
   "最近投递": "Recent applications",
   "岗位要求": "Job requirements",
-  "JD 原始内容": "Original JD",
+  "岗位描述原文": "Original JD",
   "生成针对性简历": "Generate targeted resume",
   "准备岗位简历": "Prepare role resume",
   "基于此报告生成简历": "Generate resume from this report",

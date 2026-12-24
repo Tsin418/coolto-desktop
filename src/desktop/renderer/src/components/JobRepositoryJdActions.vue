@@ -5,7 +5,7 @@ import {
 
 import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
-/** `noApply`: the tour, where writing the resume is the next step. */
+/** `noApply`: the tour, where writing the resume is the next step and nothing else would answer. */
 defineProps<{ archived: boolean; noApply?: boolean }>();
 defineEmits<{
   apply: [];
@@ -27,10 +27,10 @@ defineEmits<{
     <button :class="[noApply ? 'primary-button' : 'secondary-button', 'icon-label']" type="button" @click="$emit('generate')">
       <Sparkles :size="14" aria-hidden="true" />{{ $t('准备岗位简历') }}
     </button>
-    <button class="secondary-button icon-label" type="button" @click="$emit('match')">
+    <button v-if="!noApply" class="secondary-button icon-label" type="button" @click="$emit('match')">
       <FileSearch :size="14" aria-hidden="true" />{{ $t('匹配经历') }}
     </button>
-    <RepositoryActionMenu :label="$t('更多岗位操作')">
+    <RepositoryActionMenu v-if="!noApply" :label="$t('更多岗位操作')">
       <button class="icon-label" type="button" @click="$emit('record')">
         <ClipboardPlus :size="14" aria-hidden="true" />{{ $t('记录投递') }}
       </button>

@@ -52,7 +52,7 @@ test("without a model the page offers what works without one", async () => {
 });
 
 test("someone with a resume can go on with the file as it is", async () => {
-  assert.equal(STAGE_SUGGESTIONS.experience_intake[0].action, "saveDeliveryResume");
+  assert.equal(STAGE_SUGGESTIONS.experience_intake[1].action, "saveDeliveryResume", "beside the upload that also sorts it");
   const { run, calls, current, notice } = home();
   await run("saveDeliveryResume");
   assert.deepEqual(notice.value, { text: "文件打不开", failed: true });

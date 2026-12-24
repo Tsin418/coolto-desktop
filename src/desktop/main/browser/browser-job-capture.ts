@@ -73,7 +73,7 @@ export class BrowserJobCapture {
     const { proposals } = await this.ports.library();
     const twin = savedJob(job, await this.#saved());
     if (twin && !saysMore(job, twin)) return { jdId: twin.id, title: twin.title, state: "known" };
-    const prepared = twin ? await proposals.prepareUpdate(twin.id, form) : await proposals.prepareCreate(form);
+    const prepared = twin ? await proposals.prepareUpdate(twin.id, form) : await proposals.prepareCreate(form, "browser");
     const { jdId, title } = await proposals.execute(prepared.id);
     return { jdId, title, state: twin ? "updated" : "saved" };
   }
@@ -94,7 +94,7 @@ export class BrowserJobCapture {
           throw error;
         });
       },
-      prepare: (form) => proposals.prepareCreate(form),
+      prepare: (form) => proposals.prepareCreate(form, "browser"),
       execute: (id) => proposals.execute(id),
       alone: this.#alone,
       instead: (link, error) => {

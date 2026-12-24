@@ -48,7 +48,7 @@ test("writing it again leaves the old draft and keeps the job and the language",
   await regenerateResume(shell, { ...terminal, regenerate: { language: "en-US" } } as never);
   await regenerateResume(shell, { ...terminal, regenerate: { language: "zh-CN", jd: { jdId: "jd-1", title: "后端" } } } as never);
   assert.deepEqual(steps, [
-    "clear", ["请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。简历用英文写。"],
+    "clear", ["请基于我的全部经历生成一份不针对任何岗位的高质量一页通用简历。简历用英文写。"],
     "clear", ["请为岗位「后端」生成针对性简历。简历用中文写。", undefined, { jdId: "jd-1", title: "后端", action: "generate" }],
   ]);
   // The app may be English while the resume is Chinese.

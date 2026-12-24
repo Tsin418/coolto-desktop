@@ -30,7 +30,7 @@ defineProps<{
         <FileText v-else :size="12" aria-hidden="true" />
         <span>
           {{ context === 'resume'
-            ? (application.jdTitleSnapshot ?? $t('未关联 JD'))
+            ? (application.jdTitleSnapshot ?? $t('未关联岗位'))
           : resumeHostLabel(application.resumeTitleSnapshot ?? $t('未关联简历')) }}
         </span>
         <span

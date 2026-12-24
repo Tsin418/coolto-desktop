@@ -31,7 +31,7 @@ async function clearBrowser(press: MouseEvent): Promise<void> {
 <template>
   <div class="clear-local-data">
     <p v-if="!confirming" class="settings-section-desc">
-      {{ $t('只清除内置浏览器的登录状态、Cookie 和缓存，之后要在招聘网站和网页邮箱重新登录。经历、JD、简历、投递、对话和已下载的文件都会保留。') }}
+      {{ $t('只清除内置浏览器的登录状态、Cookie 和缓存，之后要在招聘网站和网页邮箱重新登录。经历、岗位、简历、投递、对话和已下载的文件都会保留。') }}
     </p>
     <p v-else class="settings-clear-warning" role="alert">
       {{ $t('确认清除浏览器数据？内置浏览器会关闭，网页里还没提交的内容会丢失，招聘网站需要重新登录。') }}

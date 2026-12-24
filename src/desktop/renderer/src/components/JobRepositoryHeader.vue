@@ -55,7 +55,7 @@ defineEmits<{
         <Search :size="15" aria-hidden="true" />
         <input
           v-model="queryText"
-          :placeholder="view === 'jobs' ? $t('搜索公司、岗位或 JD') : $t('搜索简历或目标岗位')"
+          :placeholder="view === 'jobs' ? $t('搜索公司、岗位或岗位描述') : $t('搜索简历或目标岗位')"
           :aria-label="view === 'jobs' ? $t('搜索岗位') : $t('搜索简历')"
         />
       </label>

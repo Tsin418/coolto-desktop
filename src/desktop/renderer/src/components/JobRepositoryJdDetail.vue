@@ -194,7 +194,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
           </div>
           <p v-else class="repository-section-empty">{{ $t('暂无结构化岗位要求') }}</p>
           <div v-if="jd.rawText" class="repository-raw-text">
-            <h4>{{ $t('JD 原始内容') }}</h4>
+            <h4>{{ $t('岗位描述原文') }}</h4>
             <p>{{ jd.rawText }}</p>
           </div>
         </div>

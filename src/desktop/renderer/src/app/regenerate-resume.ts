@@ -4,7 +4,7 @@ import { translateSentences } from "../i18n/host-sentences";
 import type { AppShell } from "./use-app-shell";
 
 export const GENERAL_RESUME_PROMPT =
-  "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。";
+  "请基于我的全部经历生成一份不针对任何岗位的高质量一页通用简历。";
 
 /** Writes the resume of an outdated draft again, in its language: the draft itself is no longer the subject. */
 export async function regenerateResume(

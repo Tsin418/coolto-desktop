@@ -41,6 +41,15 @@ export function appliedRecord(
   };
 }
 
+/** A record started in the browser takes the resume the apply panel was set to for that job. */
+export function withChosenResume(
+  initial: Partial<ApplicationCreateInput>, chosen: ApplyResumeChoice | null,
+): Partial<ApplicationCreateInput> {
+  if (!chosen) return initial;
+  const { resumeId: _library, resumeFileId: _file, ...rest } = initial;
+  return { ...rest, ...(chosen.kind === "library" ? { resumeId: chosen.id } : { resumeFileId: chosen.id }) };
+}
+
 /** Days until the last day to apply; negative once it has passed. */
 export function daysLeft(deadline: string, now: Date): number {
   const [year, month, day] = deadline.split("-").map(Number) as [number, number, number];

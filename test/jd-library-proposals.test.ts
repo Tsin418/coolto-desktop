@@ -180,3 +180,13 @@ test("the renderer's input is checked before it reaches the store", () => {
   assert.throws(() => parseJdStatus({ jdId: "a", archived: "yes" }), /布尔/u);
   assert.deepEqual(parseJdForm(form), form);
 });
+
+test("a job taken from a page in the browser is not called typed by hand", async () => {
+  const { jds, add } = await setup();
+  const typed = await add();
+  const taken = (await jds.proposals.execute((await jds.proposals.prepareCreate({
+    ...form, title: "测试开发工程师", rawText: "任职要求：\n熟悉 Python", sourceUrl: "jobs.example.test/43",
+    required: ["熟悉 Python"], preferred: [],
+  }, "browser")).id)).jdId;
+  assert.deepEqual([(await jds.getJd(typed)).sourceKind, (await jds.getJd(taken)).sourceKind], ["manual", "browser"]);
+});

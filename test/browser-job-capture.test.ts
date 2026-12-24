@@ -19,11 +19,12 @@ const LIST = [card(1001, "数据分析师", "青橙数科"), card(1002, "产品�
 
 function setup(page: { snapshot: any; links: PageLink[] }, readLink: (url: string) => Promise<any> = async () => { throw new Error("not asked"); }) {
   const saved: any[] = [];
+  const sources: Array<string | undefined> = [];
   const waiting = new Map<string, { id?: string; form: JdFormInput }>();
   const library: JobLibrary = {
     listJds: async () => ({ items: saved, nextCursor: null }) as any,
     proposals: {
-      prepareCreate: async (form: JdFormInput) => { waiting.set(`p${waiting.size}`, { form }); return { id: `p${waiting.size - 1}`, duplicate: null } as any; },
+      prepareCreate: async (form: JdFormInput, from?: string) => { sources.push(from); waiting.set(`p${waiting.size}`, { form }); return { id: `p${waiting.size - 1}`, duplicate: null } as any; },
       prepareUpdate: async (id: string, form: JdFormInput) => { waiting.set(`p${waiting.size}`, { id, form }); return { id: `p${waiting.size - 1}` } as any; },
       execute: async (proposalId: string) => {
         const { id, form } = waiting.get(proposalId)!;
@@ -34,15 +35,16 @@ function setup(page: { snapshot: any; links: PageLink[] }, readLink: (url: strin
     },
   };
   const ports = { readPage: async () => page, readLink, library: async () => library };
-  return { saved, page, library, capture: new BrowserJobCapture(ports) };
+  return { saved, sources, page, library, capture: new BrowserJobCapture(ports) };
 }
 
 test("the job of the open page is saved under the names the user corrected, without a model", async () => {
-  const { capture, saved } = setup({ snapshot: snapshot(), links: [] });
+  const { capture, saved, sources } = setup({ snapshot: snapshot(), links: [] });
   const view = await capture.read();
   assert.deepEqual([view.job?.title, view.job?.company, view.job?.requirementLines, view.jobs], ["数据分析师", "青橙数科", 4, []]);
   assert.deepEqual(await capture.saveJob({ readId: view.readId, title: "数据分析师（指标）", company: "青橙数科", location: "杭州" }),
     { jdId: "jd0", title: "数据分析师（指标）", state: "saved" });
+  assert.deepEqual(sources, ["browser"], "the job library says the job came from a page, not that it was typed");
   assert.deepEqual([saved[0].sourceUrl, saved[0].location, saved[0].required.length], [`${SITE}/job/1001.html`, "杭州", 4]);
   assert.match(saved[0].rawText, /熟悉 SQL/u);
   const again = await capture.read();

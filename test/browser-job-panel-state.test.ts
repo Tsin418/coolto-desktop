@@ -13,7 +13,8 @@ const { usePageJobs } = (await import(panelModule)) as {
   };
 };
 
-const viewOf = (title: string): BrowserPageJobsView => ({ readId: title, job: { title, company: "Acme", location: "", requirementLines: 3 }, jobs: [] });
+// Without a company the job waits for the user; with one it is kept at once.
+const viewOf = (title: string, company = ""): BrowserPageJobsView => ({ readId: title, job: { title, company, location: "", requirementLines: 3 }, jobs: [] });
 
 function setup() {
   const tab = ref({ id: "t", url: "https://jobs.example/1", title: "Job" } as BrowserTabState);
@@ -61,4 +62,25 @@ test("a save that ends after the user moved on says nothing about the next page"
   answers[0]!({ jdId: "jd-1", title: "Job 1", state: "saved" });
   await saving;
   assert.deepEqual([jobs.savedJob.value, jobs.message.value, jobs.form.value.title], [undefined, undefined, "https://jobs.example/2"]);
+});
+
+test("one click keeps a job that was read whole, and only such a job", async () => {
+  const saved: string[] = [];
+  const keep = async (view: BrowserPageJobsView) => {
+    const jobs = usePageJobs({
+      readPageJobs: async () => view,
+      savePageJob: async ({ readId }: { readId: string }) => { saved.push(readId); return { jdId: "jd-1", title: readId, state: "saved" }; },
+    } as unknown as BrowserJobsShellApi, () => undefined);
+    await jobs.toggle();
+    await nextTick();
+    return jobs;
+  };
+  const whole = await keep(viewOf("whole", "Acme"));
+  assert.deepEqual([saved, whole.savedJob.value], [["whole"], "jd-1"]);
+  const { job } = viewOf("x", "Acme");
+  await keep(viewOf("no company"));
+  await keep({ readId: "noted", job: { ...job!, notice: "请核对" }, jobs: [] });
+  await keep({ readId: "beside a list", job: job!, jobs: [{ url: "https://jobs.example/2", title: "Other", facts: "", saved: false }] });
+  await keep({ readId: "kept before", job: { ...job!, saved: { jdId: "jd-0", completes: true } }, jobs: [] });
+  assert.deepEqual(saved, ["whole"], "anything unsure waits for the button");
 });

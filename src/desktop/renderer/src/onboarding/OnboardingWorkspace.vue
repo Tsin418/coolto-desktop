@@ -123,7 +123,7 @@ async function sendGuidedPrompt(): Promise<void> {
 }
 
 const guidedPrompt = computed(() => composerFocused.value
-  ? translate("请使用准备好的示例资料，带我体验如何保存经历、根据 JD 生成简历并追踪投递。")
+  ? translate("请使用准备好的示例资料，带我体验如何保存经历、根据岗位生成简历并追踪投递。")
   : undefined);
 
 async function generateResume(
@@ -165,7 +165,7 @@ async function generateResume(
     </div>
     <template v-else>
       <WorkspacePageHeader v-if="step === 'experience' || step === 'resume'"
-        :title="step === 'experience' ? $t('经历') : $t('我的岗位')" @toggle-sidebar="shell.showSidebar" />
+        :title="step === 'experience' ? $t('我的资料') : $t('找岗位')" @toggle-sidebar="shell.showSidebar" />
       <ExperienceLibraryView
         v-if="step === 'experience'"
         :import-focus="undefined"
@@ -216,6 +216,8 @@ async function generateResume(
 
 <style scoped>
 .onboarding-workspace { position: relative; min-width: 0; overflow: hidden; }
+/* The tour has nowhere to go from these; a button that answers nothing is not shown. */
+.onboarding-workspace :deep(.tracker-asset-links) { display: none; }
 .onboarding-page-state {
   display: grid;
   height: 100%;

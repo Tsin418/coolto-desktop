@@ -94,6 +94,8 @@ export function useApplyActions(input: ApplyActionsInput) {
     if (!jd) return;
     warnOfUnfilled();
     await text.flush();
+    // The default resume counts as chosen once the user acts on it: a record made in the browser uses it.
+    if (resume.value) void desktopApi.apply.saveChoice({ jdId: jd.id, resume: { ...resume.value.choice } }).catch(() => undefined);
     if (way.value === "web") {
       await openPage();
       say(translate("已在内置浏览器里打开。填好后由你检查并提交。"));

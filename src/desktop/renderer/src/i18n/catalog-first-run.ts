@@ -104,9 +104,9 @@ export const firstRunMessages: Record<string, string> = {
   "记录一次投递": "Record an application",
   "逛招聘网站": "Browse job sites",
   "先放一份你的简历": "Start with your resume",
-  "可以直接用原件投递；也可以整理成经历，之后为每个岗位各写一份简历。":
-    "Apply with the original file, or turn it into experience entries and get a resume written for each job.",
-  "我已有简历，直接用它投": "I have a resume; apply with it",
+  "上传一次，原件能直接投递，个人信息和经历一起整理好。":
+    "Upload once: the file is ready to send, and your details and experiences are filled in from it.",
+  "只存原件，直接用它投": "Only keep the file and apply with it",
   "上传简历，整理成经历": "Upload a resume and sort it into experience",
   "粘贴岗位描述或链接": "Paste a job description or link",
   "经历有了，接下来写简历": "You have experience entries; next, a resume",

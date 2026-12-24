@@ -12,6 +12,7 @@ import {
 } from "../tracker/application-form";
 import ApplicationEditorFields from "./ApplicationEditorFields.vue";
 import ApplicationProposalSummary from "./ApplicationProposalSummary.vue";
+import DialogMissing from "./DialogMissing.vue";
 
 const props = defineProps<{
   references: ApplicationReferenceOptions;
@@ -50,9 +51,11 @@ function closeFromOutside(): void {
   emit("close");
 }
 
-const valid = computed(() => Boolean(
-  form.value.companyName.trim() && form.value.roleName.trim() && form.value.appliedAt,
-));
+const missing = computed(() => [
+  ...form.value.companyName.trim() ? [] : ["公司"], ...form.value.roleName.trim() ? [] : ["岗位"],
+  ...form.value.appliedAt ? [] : ["投递时间"],
+]);
+const valid = computed(() => !missing.value.length);
 </script>
 
 <template>
@@ -78,6 +81,7 @@ const valid = computed(() => Boolean(
       />
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
       <div class="dialog-actions">
+        <DialogMissing v-if="!proposal" :missing="missing" />
         <button
           class="secondary-button"
           type="button"

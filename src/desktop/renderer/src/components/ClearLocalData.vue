@@ -34,7 +34,7 @@ async function clearDevice(press: MouseEvent): Promise<void> {
 <template>
   <div class="clear-local-data">
     <p v-if="!confirming" class="settings-section-desc">
-      {{ $t('清除本机数据会删除这台电脑上的经历、JD、简历、投递、材料、对话、草稿、任务、连接和浏览器状态，以及已保存的 API Key。“下载”文件夹中的文件不受影响。') }}
+      {{ $t('清除本机数据会删除这台电脑上的经历、岗位、简历、投递、材料、对话、草稿、任务、连接和浏览器状态，以及已保存的 API Key。“下载”文件夹中的文件不受影响。') }}
     </p>
     <p v-else class="settings-clear-warning" role="alert">
       {{ $t('确认清除本机数据？这台电脑上的求职数据、对话、连接和已保存的 API Key 都会被删除，且无法撤销。') }}

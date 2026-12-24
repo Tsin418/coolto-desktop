@@ -204,7 +204,7 @@ export const commonMessages: Record<string, string> = {
   "正在保存到本地…": "Saving locally…",
   "正在删除…": "Deleting…",
   "正在处理": "Processing",
-  "目标 JD 已缺失": "Target JD is missing",
+  "目标岗位已缺失": "Target JD is missing",
   "确认恢复": "Confirm restore",
   "确认归档": "Archive",
   "记录下一轮面试": "Record next interview round",

@@ -23,7 +23,7 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
   coolto: {
     apply: {
       saveMessage: note("saveMessage"), write: note("write"), cancelWrite: note("cancelWrite"),
-      exportResume: note("exportResume", { filename: "林溪-产品经理.pdf" }), showExport: note("showExport"), openMail: note("openMail", { withBody: true }),
+      saveChoice: note("saveChoice", undefined), exportResume: note("exportResume", { filename: "林溪-产品经理.pdf" }), showExport: note("showExport"), openMail: note("openMail", { withBody: true }),
     },
     browser: { open: note("browser") },
     shell: { openExternal: note("openExternal") },
@@ -159,7 +159,7 @@ test("a mail gets the named file first, and a text too long for the link goes to
   const page = panel("email");
   page.text.edit({ subject: "应聘-林溪", body: "字".repeat(600) });
   await page.actions.start();
-  assert.deepEqual(calls.map(([name]) => name).filter((name) => name !== "saveMessage"), ["exportResume", "showExport", "openMail"]);
+  assert.deepEqual(calls.map(([name]) => name).filter((name) => !name.startsWith("save")), ["exportResume", "showExport", "openMail"]);
   assert.equal(named("exportResume")[0].name, "林溪-产品经理");
   assert.equal(named("openMail")[0].to, "hr@example.com");
   assert.equal(clipboard[0]!.length, 600);

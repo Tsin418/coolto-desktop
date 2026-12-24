@@ -8,7 +8,7 @@ export const hostMessages: Record<string, string> = {
     "Onboarding progress cannot be read. Choose “Skip” to start using Coolto.",
   "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key。":
     "The address points to a different server, and the saved API key is only for the old one. Enter the API key for the new address.",
-  "无法读取本机保存的经历、JD、简历和投递，导出没有完成。数据没有被改动，请重新启动 Coolto 后再试。":
+  "无法读取本机保存的经历、岗位、简历和投递，导出没有完成。数据没有被改动，请重新启动 Coolto 后再试。":
     "Saved experiences, JDs, resumes and applications could not be read, so the export was not completed. Nothing was changed. Restart Coolto and try again.",
   "无法读取已保存的邮箱连接，请在设置中重新连接邮箱":
     "Saved mailbox connections cannot be read. Reconnect the mailbox in Settings.",
