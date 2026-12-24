@@ -55,7 +55,15 @@ export class JobSearchService {
 
   public async state(): Promise<JobSearchState> {
     const state = await this.#state.load();
-    return stateView(state, await this.#look(state), this.#companies.checking);
+    const context = await this.#look(state);
+    // One saved another way, such as from the built-in browser, is off the list for good.
+    await this.#forget((state.unsaved ?? []).filter((job) => context.jdIdOf(job)).map(({ id }) => id)).catch(() => undefined);
+    return stateView(await this.#state.load(), context, this.#companies.checking);
+  }
+
+  /** A job was saved somewhere else; a list that waits to be finished may name it. */
+  public async librarySaved(): Promise<void> {
+    if ((await this.#state.load()).unsaved?.length) await this.#announce();
   }
 
   public async search(

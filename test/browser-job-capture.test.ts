@@ -126,12 +126,13 @@ test("only the toolbar of the browser window may ask, and only for what a person
   const requests: unknown[] = [];
   const shell = {};
   let shown = 0;
+  let told = 0;
   const { page, library, saved } = setup({ snapshot: snapshot(), links: [] });
   registerBrowserJobsIpc({
     handle: (channel: string, run: any) => handlers.set(channel, run), on: (channel: string, run: any) => handlers.set(channel, run),
     removeHandler: () => undefined, removeAllListeners: () => undefined,
   } as any, { shellWebContents: () => shell, readOpenPage: async () => page, requestInApp: (request: unknown) => requests.push(request),
-    forms: { showNextButton: () => { shown += 1; } } } as any, async () => library);
+    forms: { showNextButton: () => { shown += 1; } } } as any, async () => library, () => { told += 1; });
   const call = (channel: string, input?: unknown, sender: object = shell) => handlers.get(channel)!({ sender }, input);
   assert.throws(() => call("browser-jobs:read", undefined, {}), /Unauthorized/u);
   const { readId } = await call("browser-jobs:read");
@@ -146,6 +147,9 @@ test("only the toolbar of the browser window may ask, and only for what a person
   assert.equal(shown, 0);
   call("browser-jobs:show-next");
   assert.equal(shown, 1);
+  assert.equal(told, 0);
+  await call("browser-jobs:save", { readId, title: "数据分析师", company: "青橙数科", location: "" });
+  assert.equal(told, 1, "the job search hears that a job was saved");
 });
 
 test("a card on one line does not repeat the name and the place", async () => {

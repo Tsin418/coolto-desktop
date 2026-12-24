@@ -206,12 +206,12 @@ export function registerDesktopIpc(
   };
   registerJobAssetIpc(ipcMain, jobAssets);
   connectJobLibrary(browserWindow, servicesForCurrentUser);
-  registerBrowserJobsIpc(ipcMain, browserWindow, async () => (await servicesForCurrentUser()).jds);
   registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
   registerPastedSourceIpc(ipcMain, window);
   const apply = registerApplyIpc(ipcMain, servicesForCurrentUser, resumeCompiler, fillPadDataChanged);
   registerFillPad(ipcMain, window, { services: servicesForCurrentUser, snapshot: async () => (await jobAssets()).get(), apply });
-  registerJobSearchIpc(ipcMain, window, services);
+  const jobSearch = registerJobSearchIpc(ipcMain, window, services);
+  registerBrowserJobsIpc(ipcMain, browserWindow, async () => (await servicesForCurrentUser()).jds, jobSearch.librarySaved);
   registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(
     (await servicesForCurrentUser()).resumes,
     () => createElectronResumeDraftRepository(workspace.apiBaseUrl, workspace.requireOwner().id),

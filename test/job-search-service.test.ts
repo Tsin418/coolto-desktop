@@ -210,6 +210,20 @@ test("a batch the user stopped or gave up is not offered again, and the list is 
   assert.throws(() => keepInput({ jobIds: Array.from({ length: 501 }, (_, index) => `x/${index}`), keep: true }), /岗位无效/u);
 });
 
+test("a job of the cut off batch that was saved from the built-in browser is off the list on this computer", async () => {
+  const { service, jobs, stored, changes } = setup(ALL_SOCIAL);
+  const { jobs: found } = await service.search(QUERY, false, () => undefined);
+  const [first, second] = found.filter(({ sourceId }) => sourceId === "tencent");
+  await service.keep([first!.id, second!.id], true);
+  jobs.items.push({ id: "jd-web", title: first!.title, company: "腾讯", location: null, sourceUrl: first!.url, rawText: "岗位描述", required: [], preferred: [] });
+  await service.librarySaved();
+  assert.deepEqual(stored.value!.unsaved!.map(({ id }) => id), [second!.id]);
+  assert.deepEqual(changes.at(-1)!.unsaved.map(({ id }) => id), [second!.id]);
+  // Deleting the saved job later does not bring the reminder back.
+  jobs.items.length = 0;
+  assert.deepEqual((await service.state()).unsaved.map(({ id }) => id), [second!.id]);
+});
+
 test("a job kept from a company that was unfollowed since is not saved with half its description", async () => {
   const { service, jobs, make } = setup([["/postings?", fixture("smartrecruiters-list.json")]]);
   const [company] = (await service.follow("https://careers.smartrecruiters.com/BoschGroup")).companies;
