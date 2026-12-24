@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { AgentHarnessStateRepository, MemoryAgentHarnessStatePersistence } from
   "../src/agent-task/agent-harness-state-repository.js";
+import { isCopyOnlyAnswer } from "../src/agent-task/answer-vault-copy-only.js";
 import { createAnswerVaultApprovalExecutor } from "../src/agent-task/answer-vault-approval-executor.js";
 import { ANSWER_VAULT_UPSERT_ACTION } from "../src/agent-task/answer-vault-approval.js";
 import { AnswerVaultStore } from "../src/agent-task/answer-vault-store.js";
@@ -79,4 +80,15 @@ test("no model is asked to draft an answer to such a question", async () => {
   const drafts = new AnswerDraftService({} as never, async () => ({}) as never, async () => { throw new Error("asked"); });
   await assert.rejects(drafts.draft({ category: "other", question: "你的政治面貌" }), /只能由你自己/u);
   await assert.rejects(drafts.draft({ category: "other", question: "你的健康状况" }), /不会保存/u);
+});
+
+test("a fact about the users of a product is not a fact about the applicant", async () => {
+  const { store } = setup();
+  for (const answer of ["我负责的产品目标用户年龄在 20 到 30 岁之间。", "做过户籍为核心字段的政务系统。", "做过患病风险预测模型。"]) {
+    await saveAnswer(store, { category: "other", question: `项目经历 ${answer.length}`, answer });
+  }
+  assert.equal((await store.list()).length, 3);
+  for (const answer of ["我的籍贯是山东。", "本科毕业，政治面貌：中共党员", "现户籍在北京"]) {
+    assert.equal(isCopyOnlyAnswer({ question: "自我介绍", answer }), true, answer);
+  }
 });

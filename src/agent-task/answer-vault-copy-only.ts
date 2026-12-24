@@ -4,9 +4,9 @@
  */
 const ASKED = /籍贯|生源地|户口|户籍|政治面貌|政治身份|年龄|周岁|紧急联系(?:人|电话|方式)|\bage\b|how old|home ?town|native place|place of origin|household registration|hukou|political (?:status|affiliation)|emergency contact/iu;
 
-/** The same facts stated inside a longer answer. */
+/** The same facts stated inside a longer answer. "目标用户年龄为 20 岁" is about somebody else. */
 const STATED = new RegExp([
-  "(?:籍贯|生源地|户口(?:所在地)?|户籍(?:所在地)?|政治面貌|年龄|紧急联系(?:人|电话))\\s*(?:[:：=]|是|为|在)",
+  "(?:^|[\\s，,。.；;（(|/]|我的?|本人的?|现|目前)(?:籍贯|生源地|户口(?:所在地)?|户籍(?:所在地)?|政治面貌|年龄|紧急联系(?:人|电话))\\s*(?:[:：=]|是|为|在)",
   "(?:今年|现年)\\s*\\d{2}\\s*(?:周)?岁", "(?:我|本人)(?:是|为)(?:一[名位个])?(?:中共|预备)党?党员",
   "\\bi(?: am|'m) \\d{2} years old\\b", "\\bmy (?:age|hometown|emergency contact)\\b",
 ].join("|"), "iu");

@@ -10,7 +10,7 @@ export const ANSWER_REFUSED =
   "证件号码、性别、生日、婚育、民族、宗教、残障、健康状况和疾病、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写";
 
 /** Asked about health; "疾病预测" as a subject of work is not. */
-const HEALTH_QUESTION = /健康状况|身体状况|身体健康状况|病史|患病|患有|(?:重大|慢性|遗传|传染|精神)(?:性)?疾病|(?:有无|是否有|有没有)[^，,。；;？?]{0,6}疾病|^疾病$|疾病(?:情况|史)|\bhealth (?:condition|status|history|issue|problem)|\bmedical (?:condition|history)|\billness|\bchronic disease|\bpregnan/iu;
+const HEALTH_QUESTION = /健康状况|身体状况|身体健康状况|病史|患病(?!率|风险)|患有|(?:重大|慢性|遗传|传染|精神)(?:性)?疾病|(?:有无|是否有|有没有)[^，,。；;？?]{0,6}疾病|^疾病$|疾病(?:情况|史)|\bhealth (?:condition|status|history|issue|problem)|\bmedical (?:condition|history)|\billness|\bchronic disease|\bpregnan/iu;
 
 /** Asked for by a question, so the whole answer would be one of these. */
 const VAULT_ONLY_QUESTION =
