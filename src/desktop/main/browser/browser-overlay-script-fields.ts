@@ -9,10 +9,19 @@ export const OVERLAY_FIELD_RUNTIME_SCRIPT = `
     if (text) element.textContent = text;
     return element;
   };
+  /** The box around drawn answers often spans the page: point at the answers in it. */
+  const answersRect = (group) => {
+    const parts = Array.from(group.querySelectorAll('*')).filter((item) => !item.children.length)
+      .map((item) => item.getBoundingClientRect()).filter((part) => part.width > 0 && part.height > 0);
+    if (!parts.length) return group.getBoundingClientRect();
+    const edge = (side, pick) => pick(...parts.map((part) => part[side]));
+    const [left, top, right, bottom] = [edge('left', Math.min), edge('top', Math.min), edge('right', Math.max), edge('bottom', Math.max)];
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
   const absoluteRect = (element) => {
     // A file input is usually hidden behind a styled button: point at what the user sees.
     let shown = element;
-    let rect = shown.getBoundingClientRect();
+    let rect = /^grp-/.test(element.getAttribute('data-fill-id') || '') ? answersRect(element) : shown.getBoundingClientRect();
     const least = element.type === 'file' ? 24 : 4;
     while (rect.width < least || rect.height < 4) {
       shown = shown.parentElement || (shown.getRootNode && shown.getRootNode().host);
