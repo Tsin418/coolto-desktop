@@ -23,6 +23,12 @@ export class BrowserFillLog {
       .map((entry) => structuredClone(entry.record));
   }
 
+  /** The review shows what the page holds. */
+  public nowShows(fillId: string, shown: string, tabId: string | null): void {
+    const entry = this.#entries.find((item) => item.tabId === tabId && item.record.fillId === fillId);
+    if (entry) entry.record.valueAfter = shown;
+  }
+
   public record(fillId: string, meta: BrowserFieldWriteMeta, tabId: string | null = null): void {
     const existing = this.#entries.find((entry) =>
       entry.tabId === tabId && entry.record.fillId === fillId)?.record;

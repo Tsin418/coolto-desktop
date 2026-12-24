@@ -23,6 +23,8 @@ export interface PageFieldDescriptor {
 
 const USER_ONLY_AUTOCOMPLETE = /(?:^|\s)(?:bday(?:-day|-month|-year)?|sex|one-time-code|(?:current|new)-password|cc-[a-z-]+)(?=\s|$)/iu;
 const CREDENTIAL = /password|passcode|密码|口令|\botp\b|one.?time (?:pass)?code|verification code|captcha|验证码|安全码/iu;
+/** Paid out or charged by whoever holds it. */
+const BANK_ACCOUNT = /银行(?:卡|账|帐)(?:号|户)|(?:储蓄|信用|工资)卡(?:号|账)|\bbank account\b|\b(?:routing|iban|sort code)\b/iu;
 const MALE = /^(?:male|man|男|男性|男士)$/iu;
 const FEMALE = /^(?:female|woman|女|女性|女士)$/iu;
 
@@ -44,7 +46,7 @@ export function isUserOnlyField(field: PageFieldDescriptor): boolean {
 export function isUserOnlyFieldText(text: string): boolean {
   const words = readableWords(text);
   return matchesSensitiveIdentityField(words) || matchesPersonalHistoryField(words) ||
-    CREDENTIAL.test(words);
+    CREDENTIAL.test(words) || BANK_ACCOUNT.test(words);
 }
 
 function isGenderChoice(text: string): boolean {

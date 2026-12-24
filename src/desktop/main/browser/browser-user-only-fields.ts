@@ -87,13 +87,14 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
     ...(item.labels ? Array.from(item.labels).map(textOf) : []), ...labelledBy(item),
     ...['aria-label', 'placeholder', 'title', 'name', 'id'].map((name) => attr(item, name)),
   ];
+  const asked = () => { try { return clean(captionOf(el)); } catch (e) { return ''; } };
   // Toggle and Yes/No buttons answer a question; any other button counts only as a short
   // answer such as "Female", so "Next" beside a personal question stays clickable.
   if (!typed && !widget && !attr(el, 'aria-pressed') && !/^(?:yes|no|是|否|有|无)$/i.test(caption)) {
     return { names: caption.length <= 6 ? [caption] : [], group: '', autocomplete: '',
       choices: [], password: false, caption };
   }
-  const names = [...namesOf(el), fieldCaption(el), choiceQuestion(el)];
+  const names = [...namesOf(el), fieldCaption(el), choiceQuestion(el), button ? asked() : ''];
   if (!typed || type === 'checkbox' || type === 'radio') names.push(caption);
   const list = role === 'option' && el.closest('[role="listbox"]');
   if (list) {

@@ -6,6 +6,9 @@ import { uploadFileInput } from "./browser-file-uploader.js";
 import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
 
 
+/** Some sites send the application as soon as a file is chosen, and say so on the button. */
+const UPLOAD_SENDS = /(?:上传|选择|附件|简历)[^，。,]{0,8}(?:并|即|后|直接|就)[^，。,]{0,6}(?:投递|提交|申请|发送|应聘)|(?:一键|直接|立即|快速)(?:投递|申请)|\b(?:upload|attach)\b.{0,30}(?:\band|&) ?(?:apply|submit|send)\b|\b(?:quick|easy|one-click) apply\b/iu;
+
 /** Uploads and reports the change like any other filled field, so the review shows the file. */
 export async function uploadPageFile(
   target: { webContents: WebContents; origin: string | null },
@@ -14,6 +17,9 @@ export async function uploadPageFile(
   registeredPaths?: readonly string[],
 ): Promise<{ outcome: FileUploadOutcome; record?: BrowserFieldWriteMeta }> {
   const label = await readFileFieldLabel(target.webContents, fillId);
+  if (UPLOAD_SENDS.test(label)) {
+    throw new Error(`「${label.slice(0, 60)}」选好文件就会直接投递，Agent 禁止代选；请让用户自己在网页上选择文件`);
+  }
   const outcome = await uploadFileInput(
     target.webContents, fillId, target.origin, picker, registeredPaths,
   );

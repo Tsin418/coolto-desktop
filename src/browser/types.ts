@@ -80,8 +80,13 @@ export interface OpenField {
   personal: boolean;
   /** Where it stands on the page, so the user can be taken there. */
   fillId?: string;
-  /** Without one: required and still empty. `yours`: only the user answers it. `missed`: could not be filled. */
-  reason?: "yours" | "missed";
+  /**
+   * Without one: required and still empty. `yours`: only the user answers it. `missed`: could not be
+   * filled. `changed`: the page changed the answer after it was written.
+   */
+  reason?: "yours" | "missed" | "changed";
+  /** What the page shows now in a `changed` field; page data. */
+  shown?: string;
 }
 
 export interface PageObservationNotes {
@@ -148,7 +153,7 @@ export interface CaptchaDetection {
  * 写原语受主进程写权限闸门约束，未授予时以 isError 文本形式告知 Agent。
  * 页面 DOM 内容（label/文本）视为不可信数据。
  */
-export type BrowserFieldKind = "text" | "list" | "check" | "button" | "file" | "missing";
+export type BrowserFieldKind = "text" | "list" | "check" | "button" | "action" | "file" | "missing";
 
 export interface BrowserPageOperator {
   /** 主进程 write-enable 标志位查询；工具执行前均检查此位。 */

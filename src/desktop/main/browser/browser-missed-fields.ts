@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 
 import type { OpenField } from "../../../browser/types.js";
+import type { RawFieldSummary } from "./browser-element-summary.js";
 import { readFileFieldLabel } from "./browser-file-label.js";
 
 interface Missed { tabId: string; fillId: string; label: string }
@@ -22,6 +23,16 @@ export class BrowserMissedFields {
       this.#missed.push({ tabId: target.tabId, fillId, label });
       throw error;
     }
+  }
+
+  /** A field the page drew anew, or took away, is not missing any more when its question is answered or gone. */
+  public compare(tabId: string, fields: readonly RawFieldSummary[]): void {
+    this.#missed = this.#missed.flatMap((item) => {
+      if (item.tabId !== tabId || fields.some(({ fillId }) => fillId === item.fillId)) return [item];
+      const same = fields.filter((field) => field.label === item.label || field.text === item.label);
+      const open = same.find((field) => !field.currentValue?.trim());
+      return same.length === 0 || same.some(({ checked }) => checked) || !open ? [] : [{ ...item, fillId: open.fillId }];
+    });
   }
 
   /** The unanswered questions, with the ones that could not be filled among them. */

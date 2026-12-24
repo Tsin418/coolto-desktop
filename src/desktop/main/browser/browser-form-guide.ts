@@ -62,14 +62,15 @@ export class BrowserFormGuide {
   public view(): BrowserPageFormView | null {
     const page = this.ports.page();
     const tab = page && this.#tabs.get(page.tabId);
-    return tab ? { form: tab.form, notice: tab.notice ?? null, ...(tab.embedded ? { embedded: true } : {}) } : null;
+    return tab ? { form: tab.form, notice: tab.notice ?? null, ...(tab.embedded ? { embedded: new URL(tab.embedded).hostname } : {}) } : null;
   }
 
   /** The tab and address of the form that is inside the open page. */
   public embeddedForm(): { tabId: string; url: string } | undefined {
     const page = this.ports.page();
-    const url = page && this.#tabs.get(page.tabId)?.embedded;
-    return page && url ? { tabId: page.tabId, url } : undefined;
+    const tab = page && this.#tabs.get(page.tabId);
+    // Seen a moment ago; the tab may show another page by now.
+    return page && tab?.embedded && tab.last?.url === page.contents.getURL() ? { tabId: page.tabId, url: tab.embedded } : undefined;
   }
 
   /** The user asked for this form to be filled: the count starts again. */

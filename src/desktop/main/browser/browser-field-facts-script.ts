@@ -3,7 +3,7 @@ export const FIELD_FACTS_SCRIPT = `
   const styleOf = (el, part) => el.ownerDocument.defaultView.getComputedStyle(el, part);
   /** Screen-reader copies of a list and trap fields have a size, but nobody can see them. */
   const isCut = (style) => /rect\\(([01])(?:px)?,? \\1(?:px)?,? \\1(?:px)?,? \\1/.test(style.clip || '') ||
-    /inset\\((?:50|100)%/.test(style.clipPath || '');
+    /inset\\((?:50|100)%|circle\\(0(?:px|%)?[\\s)]/.test(style.clipPath || '');
   const isClipped = (el) => {
     const view = el.ownerDocument.defaultView;
     const rect = el.getBoundingClientRect();
@@ -96,11 +96,16 @@ export const FIELD_FACTS_SCRIPT = `
   /** Yes/No and toggle buttons answer a question, like radio buttons without the role. */
   const isAnswerButton = (el) => (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') &&
     (el.hasAttribute('aria-pressed') && !!labelText(el.innerText) || /^(?:yes|no|是|否|有|无)$/i.test(labelText(el.innerText)));
+  /** What a group of answer buttons asks; the legend stands inside its group. */
+  const askedBy = (box) => {
+    const legend = box.tagName === 'FIELDSET' && box.querySelector('legend');
+    return legend && labelText(legend.innerText) || captionOf(box);
+  };
   const answerGroup = (el) => {
     let box = isAnswerButton(el) ? up(el) : null;
     for (let depth = 0; box && depth < 3; depth += 1, box = up(box)) {
       if ((up(box) || box).querySelector('[contenteditable="true"]')) return null;
-      if (Array.from(box.querySelectorAll('button,[role="button"]')).filter(isAnswerButton).length > 1) return captionOf(box) ? box : null;
+      if (Array.from(box.querySelectorAll('button,[role="button"]')).filter(isAnswerButton).length > 1) return askedBy(box) ? box : null;
     }
     return null;
   };

@@ -6,7 +6,7 @@ export interface BrowserFillLeftView {
   label: string;
   personal: boolean;
   fillId?: string;
-  reason?: "yours" | "missed";
+  reason?: "yours" | "missed" | "changed";
 }
 
 export interface BrowserFillRecordView {

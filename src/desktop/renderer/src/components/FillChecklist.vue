@@ -23,6 +23,7 @@ async function show(fillId: string | undefined): Promise<void> {
 
 function why(item: BrowserFillLeftView): string {
   if (item.personal) return translate("只能你自己填");
+  if (item.reason === "changed") return translate("网页改过，请核对");
   return translate(item.reason === "missed" ? "没填上" : "必填，还空着");
 }
 

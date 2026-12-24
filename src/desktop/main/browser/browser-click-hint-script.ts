@@ -1,4 +1,5 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { STEP_SCRIPT } from "./browser-next-step.js";
 
 /** One of several alike elements of a form, or anything inside a label or a group of choices. */
 const ANSWER_SCRIPT = `
@@ -127,6 +128,7 @@ export function buildClickHintScript(fillId: string): string {
   ${ANSWER_SCRIPT}
   ${NAMES_SCRIPT}
   ${DESCRIBE_SCRIPT}
+  ${STEP_SCRIPT}
   const el = findEl(${JSON.stringify(fillId)});
   if (!el) return null;
   const ownRole = String(el.getAttribute('role') || '').toLowerCase();
@@ -140,6 +142,8 @@ export function buildClickHintScript(fillId: string): string {
       .filter((item) => !['hidden', 'checkbox', 'radio', 'button', 'submit', 'search'].includes(item.type) &&
         item.value && item.value !== item.defaultValue).length,
     question: questionOf(target),
+    steps: stepsOfPage(target.ownerDocument, () => target.ownerDocument.body.innerText),
+    beside: wordsBeside(target),
     reaches: reachedFrom(target),
   };
 })();`;

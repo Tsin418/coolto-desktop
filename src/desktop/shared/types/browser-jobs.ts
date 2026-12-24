@@ -17,8 +17,8 @@ export type BrowserFormNotice = "continuing" | "next_by_hand" | "ready" | "limit
 export interface BrowserPageFormView {
   form: boolean;
   notice: BrowserFormNotice | null;
-  /** The application form sits in a frame of another site, which can only be filled on its own. */
-  embedded?: boolean;
+  /** The other site whose frame holds the application form; it can only be filled on its own. */
+  embedded?: string;
 }
 
 /** What the browser window's toolbar shows about the page that is open in it. */

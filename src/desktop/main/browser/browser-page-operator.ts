@@ -28,9 +28,11 @@ import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
 import { BrowserMissedFields } from "./browser-missed-fields.js";
 import { readFieldKind } from "./browser-field-kind.js";
+import { BrowserFieldNames } from "./browser-field-state.js";
 import { readExactFieldValue } from "./browser-live-values.js";
 import { observationNotes, openFieldsOf } from "./browser-open-fields.js";
 import { BrowserPageAccessState } from "./browser-page-access-state.js";
+import { changedAnswers } from "./browser-written-check.js";
 import type {
   ActiveTabContext, ActiveTabResolver, FilePicker, ReviewStarter, WriteAccessLifecycle,
 } from "./browser-page-operator-ports.js";
@@ -42,6 +44,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #fillLog = new BrowserFillLog();
   readonly #clicks: BrowserPageClick;
   readonly #missed = new BrowserMissedFields();
+  readonly #names = new BrowserFieldNames();
   /** The grant can move to another tab while the user is still reviewing this one. */
   #reviewedTabId: string | null = null;
   /** The tab that was written last: its fields can still be shown after the review. */
@@ -102,6 +105,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async tagElements(preferredText?: string): Promise<FormElementSummary[]> {
     const ctx = this.#requireGranted();
     const result = await tagPageElements(ctx.webContents, ctx.origin, preferredText);
+    this.#names.note(result);
     this.gate.touch();
     return result;
   }
@@ -144,6 +148,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   ): FieldWriteOutcome {
     const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting } = meta;
     this.#filledTabId = ctx.tabId;
+    this.#names.written(fillId);
     this.#fillLog.record(fillId, {
       elementType, label, valueAfter, ...(problem ? { problem } : {}),
       valueBefore: elementType === "choice" ? valueBefore : exactBefore ?? valueBefore,
@@ -154,7 +159,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   }
 
   public async clickElement(fillId: string): Promise<PageClickOutcome> {
-    const ctx = await this.#requireWritableField(fillId);
+    const ctx = await this.#requireWritableField(fillId, "click");
     const outcome = await this.#clicks.click(ctx, fillId);
     this.gate.touch();
     return outcome;
@@ -184,7 +189,12 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     return observationNotes(this.activeTab.resolve().webContents);
   }
   public async readOpenFields(): Promise<OpenField[]> {
-    return openFieldsOf(await readRawSummaries(this.#requireGranted().webContents));
+    const { tabId, webContents } = this.#requireGranted();
+    const fields = await readRawSummaries(webContents);
+    this.#missed.compare(tabId, fields);
+    const changed = changedAnswers(this.#fillLog.list(tabId), fields);
+    for (const { fillId, shown } of changed) this.#fillLog.nowShows(fillId, shown, tabId);
+    return [...changed, ...openFieldsOf(fields)];
   }
   public isReviewing(): boolean {
     return this.gate.isReviewing();
@@ -226,9 +236,10 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   }
 
   /** Also refuses fields only the user may answer; re-checks access after reading the page. */
-  async #requireWritableField(fillId: string): Promise<ActiveTabContext> {
-    const { tabId, webContents } = this.#requireGranted();
+  async #requireWritableField(fillId: string, use: "write" | "click" = "write"): Promise<ActiveTabContext> {
+    const { tabId, origin, webContents } = this.#requireGranted();
     await assertNotUserOnlyField(webContents, fillId);
+    await this.#names.assertUnchanged(webContents, fillId, { origin, use });
     const current = this.#requireGranted();
     if (current.tabId !== tabId) throw new Error("活跃标签页已变化，请重新观察");
     return current;

@@ -14,6 +14,8 @@ const LEGAL = new RegExp([
 ].join("|"), "iu");
 const AGREE_BUTTON =
   /^(?:我)?(?:已阅读并)?(?:同意|接受)(?:并继续|并提交|并.{1,6}|以上.{0,8}|协议|条款|授权)$|^(?:i )?(?:agree|accept)(?: (?:and|&) \w+.{0,20}| to .{1,60}| terms.{0,30})?$|^i (?:agree|accept|consent|acknowledge)\b/iu;
+/** A button that only opens the text to read it agrees to nothing. */
+const AGREES = /同意|接受|承诺|授权|已.{0,4}阅读|\b(?:agree|accept|certify|consent|authori[sz]e)\b/iu;
 const HUMAN_CHECK = /人机(?:验证|校验)|(?:我)?不是机器人|(?:点击|按住|拖动|滑动)[^。]{0,12}(?:验证|拼图|滑块)|完成(?:安全|人机|拼图|滑块|滑动)?(?:验证|拼图)|not a (?:ro)?bot|(?:verify|prove|confirm) (?:that )?(?:you|i)(?:'re| are| am) (?:a )?human|human verification|\bi am human\b|(?:slide|drag|hold|press)[^.]{0,30}to verify/iu;
 const SIGNATURE = /签名|签字|签署|\b(?:e-?|electronic |digital )signature\b|\bsignature\b|\btype your (?:full |legal )?name\b[^.]{0,40}\b(?:sign|agree|confirm|certify)|\bsign (?:here|your name)\b/iu;
 /** Words about signatures as a subject, in a question the user may well want help with. */
@@ -27,7 +29,16 @@ export function isUserOnlyStatement(said: string): boolean {
 
 export function isUserOnlyButton(caption: string): boolean {
   const text = caption.normalize("NFKC").replace(/\s+/gu, " ").trim().replace(/^[^\p{L}]+|[^\p{L}\p{N}]+$/gu, "");
-  return AGREE_BUTTON.test(text) || HUMAN_CHECK.test(text);
+  return AGREE_BUTTON.test(text) || HUMAN_CHECK.test(text) || (AGREES.test(text) && LEGAL.test(text));
+}
+
+const JUST_AGREE = /^(?:我)?(?:同意|接受|授权|允许|知悉|知晓|agree|accept|allow|consent)$/iu;
+const AGREEMENT = new RegExp(`${DOCUMENT}|用户协议|\\b(?:privacy|terms|agreement|consent|disclaimer)\\b`, "iu");
+
+/** "同意" alone may answer a question about the job; under the title or the words of an agreement it binds. */
+export function agreesHere(caption: string, windowTitle: string, beside: readonly string[]): boolean {
+  const text = caption.normalize("NFKC").trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+  return JUST_AGREE.test(text) && (AGREEMENT.test(windowTitle) || beside.some(isUserOnlyStatement));
 }
 
 /** The name of a text field that takes the user's signature. */

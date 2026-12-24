@@ -38,9 +38,9 @@ export function createBrowserFillFormTool(operator: BrowserPageOperator): AgentT
         // Taking the access back, or a review that started, ends the whole call.
         preflightWriteAccess(operator);
         try {
-          const notes = await fillOne(operator, item);
+          const { label, notes } = await fillOne(operator, item);
           filled += 1;
-          lines.push(`${item.fillId}：已填。${notes}`);
+          lines.push(`${item.fillId}${label ? `「${label.replace(/\s+/gu, " ").slice(0, 40)}」` : ""}：已填。${notes}`);
         } catch (error) {
           lines.push(`${item.fillId}：没填上。${error instanceof Error ? error.message : String(error)}`);
         }
@@ -54,24 +54,49 @@ export function createBrowserFillFormTool(operator: BrowserPageOperator): AgentT
   };
 }
 
-async function fillOne(operator: BrowserPageOperator, { fillId, value, values, checked }: Item): Promise<string> {
+interface Filled { label: string; notes: string }
+
+async function fillOne(operator: BrowserPageOperator, { fillId, value, values, checked }: Item): Promise<Filled> {
   const kind = await operator.fieldKind?.(fillId) ?? "text";
   if (kind === "missing") throw new Error("element_not_found：请重新调用 browser_tag_elements");
   if (kind === "file") throw new Error("文件字段请用 browser_upload_file");
-  if (values?.length) {
-    let notes = "";
-    for (const option of values) notes = describeWrite(await operator.selectOption(fillId, option));
-    return notes;
+  if (kind === "action") {
+    throw new Error("这是按钮或链接，不是要回答的字段，没有点。它会打开列表时用 browser_select_option，" +
+      "只是展开或添加时用 browser_click_element");
   }
-  if (kind === "check") return describeWrite(await operator.setChecked(fillId, checked ?? true));
-  if (kind === "button") {
-    // Only an answer such as "是/否"; the click is judged like every other one.
-    if (checked !== true) throw new Error("按钮字段请传 checked: true，选中要回答的那一个");
+  if (kind === "check" || kind === "button") {
+    // Which one is right is never guessed: "否" given to the box "是" must not tick it.
+    if (checked === undefined || (kind === "button" && !checked)) {
+      throw new Error("勾选框、单选和是/否按钮只能传 checked；请对要选的那一项传 checked: true");
+    }
+    if (kind === "check") return outcomeOf(await operator.setChecked(fillId, checked));
+    // The click is judged like every other one.
     await operator.clickElement(fillId);
-    return "";
+    return { label: "", notes: "" };
+  }
+  if (values?.length) {
+    if (kind !== "list") throw new Error("values 只用于多选下拉；这个字段请传 value");
+    return chooseAll(operator, fillId, values);
   }
   if (value === undefined) throw new Error("缺少 value");
-  const outcome: FieldWriteOutcome | void = kind === "list"
-    ? await operator.selectOption(fillId, value) : await operator.fillField(fillId, value);
-  return describeWrite(outcome, value);
+  return outcomeOf(kind === "list"
+    ? await operator.selectOption(fillId, value) : await operator.fillField(fillId, value), value);
+}
+
+async function chooseAll(operator: BrowserPageOperator, fillId: string, values: readonly string[]): Promise<Filled> {
+  let last: Filled = { label: "", notes: "" };
+  const chosen: string[] = [];
+  for (const option of values) {
+    try { last = outcomeOf(await operator.selectOption(fillId, option)); } catch (error) {
+      if (chosen.length === 0) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`已选上 ${chosen.join("、")}，从「${option}」起没有选上，不要重复选已选的。${reason}`);
+    }
+    chosen.push(option);
+  }
+  return last;
+}
+
+function outcomeOf(outcome: FieldWriteOutcome | void, wanted?: string): Filled {
+  return { label: outcome?.label ?? "", notes: describeWrite(outcome, wanted) };
 }

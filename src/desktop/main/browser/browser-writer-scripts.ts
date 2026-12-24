@@ -1,6 +1,7 @@
 import { SENSITIVE_NAME } from "./browser-accessibility-reader.js";
 import { FIELD_FACTS_SCRIPT } from "./browser-field-facts-script.js";
 import { FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT } from "./browser-field-label-script.js";
+import { FIELD_SEEN_SCRIPT } from "./browser-field-seen-script.js";
 
 /**
  * Tags what a person can operate on the page with a stable data-fill-id and describes it: name,
@@ -15,6 +16,8 @@ export function buildTagElementsScript(maxElements: number): string {
 ${FIELD_LABEL_SCRIPT}
 ${PLAIN_CONTROL_SCRIPT}
 ${FIELD_FACTS_SCRIPT}
+${FIELD_SEEN_SCRIPT}
+  if (!areFramesSeen(document.defaultView)) return [];
   // One field the page builds in an unexpected way must not lose the whole list.
   const fact = (read, otherwise) => { try { return read(); } catch (e) { return otherwise; } };
   const kindOf = (el) => {
@@ -66,9 +69,11 @@ ${FIELD_FACTS_SCRIPT}
 
   let counter = 0;
   const seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const taken = new Set();
   const ensureId = (el) => {
     const existing = el.getAttribute('data-fill-id');
-    if (existing) return existing;
+    // A block the page copied for one more entry carries the ids of the block it was made from.
+    if (existing && !taken.has(existing)) { taken.add(existing); return existing; }
     counter += 1;
     const id = 'fid-' + seed + '-' + counter;
     el.setAttribute('data-fill-id', id);
@@ -94,7 +99,7 @@ ${FIELD_FACTS_SCRIPT}
       fillId: ensureId(el), elementType: kindOf(el),
       label: (label || text || '').slice(0, 200),
       role: (el.getAttribute('role') || '').slice(0, 80),
-      text: (group ? captionOf(group) : isCheck(el, type) && fact(() => choiceQuestion(el), '') || text).slice(0, 300),
+      text: (group ? askedBy(group) : isCheck(el, type) && fact(() => choiceQuestion(el), '') || text).slice(0, 300),
       placeholder: (el.getAttribute('placeholder') || '').slice(0, 200),
       fieldName: ((el.getAttribute('name') || '') + ' ' + el.id).trim().slice(0, 200),
       required: field ? fact(() => isRequired(el), el.hasAttribute('required')) : false,
@@ -126,7 +131,7 @@ ${FIELD_FACTS_SCRIPT}
     for (const el of [...root.querySelectorAll(selector), ...plain]) {
       const type = inputTypeOf(el);
       // The real file input is almost always hidden behind a styled "Attach" button.
-      if (type === 'hidden' || (type !== 'file' && !fact(() => isVisible(el), true))) continue;
+      if (type === 'hidden' || (type !== 'file' && !fact(() => isVisible(el) && !isUnseen(el), true))) continue;
       if (el.isContentEditable && !isTopEditable(el)) continue;
       const isPlain = plain.includes(el);
       // Fields before links and plain elements, so the limit never cuts a field off.

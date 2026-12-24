@@ -2,12 +2,17 @@ import type { WebContents } from "electron";
 
 import type { BrowserFieldKind } from "../../../browser/types.js";
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { FIELD_FACTS_SCRIPT } from "./browser-field-facts-script.js";
+import { FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT } from "./browser-field-label-script.js";
 import { runPageScript } from "./browser-page-script.js";
 
 /** How a field is answered, so that one call can fill fields of different kinds. */
 export async function readFieldKind(contents: WebContents, fillId: string): Promise<BrowserFieldKind> {
   const kind = await runPageScript<unknown>(contents, `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
+  ${FIELD_LABEL_SCRIPT}
+  ${PLAIN_CONTROL_SCRIPT}
+  ${FIELD_FACTS_SCRIPT}
   const el = findEl(${JSON.stringify(fillId)});
   if (!el) return 'missing';
   const role = String(el.getAttribute('role') || '').toLowerCase();
@@ -19,8 +24,12 @@ export async function readFieldKind(contents: WebContents, fillId: string): Prom
     el.hasAttribute('aria-autocomplete')) return 'list';
   if (el.isContentEditable || el.tagName === 'TEXTAREA') return 'text';
   if (el.tagName === 'INPUT' && !['button', 'submit', 'image', 'reset'].includes(type)) return el.readOnly ? 'list' : 'text';
-  if (el.tagName === 'BUTTON' || type || role === 'button') return 'button';
+  const answersHere = () => { try { return !!answerGroup(el); } catch (e) { return false; } };
+  // "Next" and "Add" are buttons too, but answer nothing.
+  if (el.tagName === 'BUTTON' || type || role === 'button') return answersHere() ? 'button' : 'action';
+  const leads = el.tagName === 'A' && !/^(?:javascript:.*|#?)$/i.test(el.getAttribute('href') || '');
+  if (leads || ['link', 'menuitem', 'tab'].includes(role)) return 'action';
   return 'list';
 })()`);
-  return ["text", "list", "check", "button", "file"].find((item) => item === kind) as BrowserFieldKind | undefined ?? "missing";
+  return ["text", "list", "check", "button", "action", "file"].find((item) => item === kind) as BrowserFieldKind | undefined ?? "missing";
 }
