@@ -73,6 +73,7 @@ import type {
 import type { AppUpdateState } from "./updates.js";
 import type { AgentTaskDesktopApi } from "./agent-tasks.js";
 import type { MailConnectionsDesktopApi } from "./mail-connections.js";
+import type { MailboxesDesktopApi } from "./mailboxes.js";
 import type { TrackerChildDesktopApi } from "./tracker-child-api.js";
 import type { DeliveryResumeFilesDesktopApi } from "./delivery-resume-files.js";
 import type { OnboardingDesktopApi } from "./onboarding.js";
@@ -94,6 +95,7 @@ export interface DesktopApi {
     openExternal(url: string): Promise<void>;
   };
   mailConnections: MailConnectionsDesktopApi;
+  mailboxes: MailboxesDesktopApi;
   calendar: CalendarDesktopApi;
   jobSearch: JobSearchDesktopApi;
   onboarding: OnboardingDesktopApi;

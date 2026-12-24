@@ -13,6 +13,7 @@ import { dataPreloadApi } from "./data-api.js";
 import { onboardingPreloadApi } from "./onboarding-api.js";
 import { agentTasksPreloadApi } from "./agent-tasks-api.js";
 import { calendarPreloadApi } from "./calendar-api.js";
+import { mailboxesPreloadApi } from "./mailboxes-api.js";
 import { jobSearchPreloadApi } from "./job-search-api.js";
 import { childApi, subscribeIpc } from "./ipc-helpers.js";
 import { conversationPreloadApi } from "./conversation-api.js";
@@ -178,6 +179,7 @@ const api: DesktopApi = {
     checkNotice: (request) => ipcRenderer.invoke("mail-connections:check-notice", request),
     saveNotice: (updateId, offer) => ipcRenderer.invoke("mail-connections:save-notice", updateId, offer),
   },
+  mailboxes: mailboxesPreloadApi,
   calendar: calendarPreloadApi,
   jobSearch: jobSearchPreloadApi,
   onboarding: onboardingPreloadApi,

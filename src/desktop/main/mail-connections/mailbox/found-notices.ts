@@ -1,0 +1,75 @@
+import {
+  mailKey, newsKey, noticeText, readMailNotice, replaces, type MailNotice, type NoticeClock,
+} from "../../../../inbox-signals/mailbox/mailbox-notice.js";
+import type { InboxMessagePayloadV1 } from "../../../../inbox-signals/inbox-signal-types.js";
+import type { FoundNoticeView } from "../../../shared/types/mailboxes.js";
+import type { NoticeCheckView } from "../../../shared/types/notices.js";
+import type { SavedMailboxes, SavedNotice } from "./mailbox-state.js";
+
+/** The tracker has it already, or never had what the mail takes back. */
+const NOTHING_TO_SAVE = /不需要再次创建|不需要更新|没有需要更新的内容|不需要取消/u;
+const OVER = /^这条投递已结束/u;
+const HAS_OFFER = /^这条投递已经拿到 Offer/u;
+
+/** How a found mail looks next to what is saved now; null when there is nothing left to do about it. */
+export async function presentNotice(
+  notice: SavedNotice, clock: NoticeClock, check: (text: string) => Promise<NoticeCheckView>,
+): Promise<FoundNoticeView | null> {
+  const read = readMailNotice(notice.text, clock);
+  if (!read) return null;
+  const view = await check(notice.text);
+  const problem = view.recognized ? view.problem ?? "" : "";
+  const target = view.recognized ? view.target : null;
+  if (read.kind === "canceled") {
+    // Of an interview nobody recorded, the user only has to know when it stood in this list.
+    if (!notice.replaces && (NOTHING_TO_SAVE.test(problem) || target && !("applicationId" in target))) return null;
+  } else if (NOTHING_TO_SAVE.test(problem) || read.kind === "rejected" && OVER.test(problem) || read.kind === "offer" && HAS_OFFER.test(problem)) return null;
+  const saved = target && "applicationId" in target && view.recognized
+    ? view.applications.find((item) => item.id === target.applicationId) : undefined;
+  return {
+    id: notice.id, subject: notice.subject, receivedAt: notice.receivedAt,
+    kind: read.kind, at: read.at, due: read.due, unclear: read.unclear || !view.recognized,
+    companyName: saved?.companyName ?? read.companyName, roleName: saved?.roleName ?? read.roleName,
+  };
+}
+
+/** Puts a mail among the found ones when it tells something new. Returns what was added. */
+export function addNotice(state: SavedMailboxes, mail: InboxMessagePayloadV1, input: {
+  companies: readonly string[]; clock: NoticeClock; id: string;
+}): SavedNotice | null {
+  const { clock } = input;
+  const key = mailKey(mail);
+  const settled = new Set(state.settled.map((item) => item.key));
+  if (settled.has(key) || state.found.some((item) => item.mail === key)) return null;
+  const text = noticeText(mail, input.companies, clock);
+  const read = text === null ? null : readMailNotice(text, clock);
+  if (text === null || !read) return null;
+  const news = newsKey(read);
+  if (news && (settled.has(news) || state.found.some((item) => item.news === news))) return null;
+  const outdated = outdatedBy(state, read, mail.receivedAt, clock);
+  settle(state, outdated, clock.now);
+  const notice = {
+    id: input.id, mailboxId: mail.connectionId, mail: key, news, subject: mail.subject.slice(0, 300), text,
+    receivedAt: mail.receivedAt, ...outdated.length > 0 ? { replaces: true } : {},
+  };
+  state.found.push(notice);
+  return notice;
+}
+
+/** Takes notices off the list for good: the same mail or the same news does not come back. */
+export function settle(state: SavedMailboxes, notices: readonly SavedNotice[], now: number): void {
+  const at = new Date(now).toISOString();
+  for (const { id, mailboxId, mail, news } of notices) {
+    state.found = state.found.filter((item) => item.id !== id);
+    state.settled.push(...[mail, ...news ? [news] : []].map((key) => ({ key, mailboxId, at })));
+  }
+}
+
+/** The one earlier interview a change or a cancellation is about. With several, the user has to say. */
+function outdatedBy(state: SavedMailboxes, later: MailNotice, receivedAt: string, clock: NoticeClock): SavedNotice[] {
+  const earlier = state.found.filter((item) => {
+    const read = item.receivedAt < receivedAt ? readMailNotice(item.text, clock) : null;
+    return read && replaces(later, read, clock);
+  });
+  return earlier.length === 1 ? earlier : [];
+}

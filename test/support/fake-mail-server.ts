@@ -107,7 +107,7 @@ function reply(
   if (command === "LOGOUT") return ok(["* BYE bye"]);
   if (command.startsWith("LOGIN ")) {
     const [user, code] = [...command.matchAll(/"((?:[^"\\]|\\.)*)"/gu)].map((match) => match[1]!.replace(/\\(.)/gu, "$1"));
-    session.signedIn = user === state.user && code === state.code;
+    session.signedIn = user?.toLowerCase() === state.user && code === state.code;
     return session.signedIn ? ok([], "Success login ok") : `${tag} ${style.refused}\r\n`;
   }
   if (!session.signedIn) return `${tag} BAD sign in first\r\n`;

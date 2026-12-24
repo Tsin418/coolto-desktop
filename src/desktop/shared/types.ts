@@ -71,6 +71,7 @@ export type * from "./types/updates.js";
 export type * from "./types/agent-tasks.js";
 export type * from "./types/agent-submissions.js";
 export type * from "./types/mail-connections.js";
+export type * from "./types/mailboxes.js";
 export type * from "./types/notices.js";
 export { ONBOARDING_VERSION } from "./types/onboarding.js";
 export type * from "./types/onboarding.js";
