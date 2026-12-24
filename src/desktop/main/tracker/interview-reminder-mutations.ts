@@ -10,8 +10,9 @@ import type { TrackerStorage } from "./tracker-store-utils.js";
 export function followedReminders(
   store: TrackerStorage, current: InterviewRound, input: InterviewInput, now: string,
 ): FollowedReminder[] {
+  const closed = closedBy(store, current.id);
   const own = readEach(liveChildren(store, "reminder", current.applicationId), toReminder);
-  return followInterview(current, input, own, Date.parse(now));
+  return followInterview(current, input, own, Date.parse(now), closed);
 }
 
 /** The writes of those reminders, to be saved together with the interview's own. */
@@ -24,4 +25,19 @@ export function reminderMutations(
     payload: reminderWritePayload(current.applicationId, next, reminder),
     localPayload: localReminder(reminder.id, current.applicationId, next, now, reminder), createdAt: now,
   }));
+}
+
+/** Noted on the interview itself, to reopen exactly these when it takes place after all. */
+export function closedReminders(
+  store: TrackerStorage, current: InterviewRound, input: InterviewInput, now: string,
+): { closedReminders?: string[] } {
+  if (input.status !== "canceled") return {};
+  const known = current.status === "canceled" ? closedBy(store, current.id)
+    : followedReminders(store, current, input, now).map(({ reminder }) => reminder.id);
+  return known ? { closedReminders: known } : {};
+}
+
+function closedBy(store: TrackerStorage, interviewId: string): string[] | undefined {
+  const value = store.getEntity("interview_round", interviewId)?.payload.closedReminders;
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : undefined;
 }
