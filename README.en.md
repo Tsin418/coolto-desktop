@@ -36,7 +36,7 @@ npm run desktop:dev
 
 When the window opens:
 
-1. Paste your API key on the first page and select "Connect". You can also look around without a key and connect one later in **Settings → AI provider** (设置 → AI 接口). See [Configuring a model](#configuring-a-model).
+1. Paste your API key on the first page and select "Connect"; for Ollama, LM Studio and the like on your computer, let the app detect them and pick a model. You can also look around without a key and connect one later in **Settings → AI provider** (设置 → AI 接口). See [Configuring a model](#configuring-a-model).
 2. Go back to the chat and drop in the resume you already have (PDF, DOCX, TXT or MD): one card saves the original file, your personal information and your experiences. You can also just say what you want, or paste a JD and ask how well you match.
 3. When the Agent has something to save, an approval card appears. Nothing on the card is written until you accept it.
 
@@ -53,7 +53,7 @@ If it does not start, check these first:
 The sidebar follows the order of a job search, with the chat history below:
 
 - **New chat**: give the Agent a task in plain language. Supports attachments, pasted screenshots, streaming replies, visible tool steps and approval cards. Earlier chats can be searched.
-- **Today**: what the app opens with: the next step, upcoming interviews, applications without an answer, reminders that are due, and jobs you have not applied to yet. Until a model is connected and something is saved, the app opens at the chat, which helps you get started.
+- **Today**: what the app opens with: the next step, upcoming interviews, applications without an answer, reminders that are due, deadlines for answering an offer or taking a test, and jobs you have not applied to yet. Until a model is connected and something is saved, the app opens at the chat, which helps you get started.
 
   ![The Today page: the next step at the top, then upcoming interviews, due reminders, applications to follow up and jobs not yet applied to](docs/images/today-en.png)
 
@@ -61,12 +61,12 @@ The sidebar follows the order of a job search, with the chat history below:
 
   ![A match report: a total of 89.6, the scores for skills, experience, education and overall impression, and for each strength the sentence from your experiences it is based on](docs/images/match-report-en.png)
 
-- **Apply**: one panel shows what the posting asks for, lets you choose how to apply and which resume to use, and drafts a greeting or an email, then opens the application page or your mail program. Sending and submitting are your own clicks; afterwards choose "I applied" to keep a record.
-- **Built-in browser**: on an application form, choose "Fill in this form" and accept or reject each value it filled. The submit button is always yours to click.
+- **Apply**: one panel shows what the posting asks for, lets you choose how to apply and which resume to use, and drafts a greeting or an email, then opens the application page or your mail program. Sending and submitting are your own clicks; afterwards choose "I applied" to keep a record. With several saved jobs you can apply in a row: once one is recorded the next one opens, and you can close the panel and continue later.
+- **Built-in browser**: on an application form, choose "Fill in this form" and accept or reject each value it filled; it also lists what is left for you. A form embedded from another site can be opened on its own to be filled. Submitting and agreeing to terms are your own clicks.
 
   ![The built-in browser: an application form on a careers page has been filled in, each field has accept and reject buttons, and the form is not submitted](docs/images/agent-browser-en.png)
 
-- **Applications**: view applications as a board or calendar; a record needs only the company and the role. Record interviews, notes, reminders and offers, and see reply and interview rates. Interviews remind you 1 day and 1 hour ahead by default. When an email, text or chat message arrives, choose "Paste a message" to recognise a status change or an interview time.
+- **Applications**: view applications as a board or calendar; a record needs only the company and the role. Record interviews, notes, reminders and offers, see reply and interview rates, and undo a deleted application within 12 seconds. Interviews remind you 1 day and 1 hour ahead by default. When an email, text or chat message arrives, choose "Paste a message" to recognise a status change or an interview time; the salary, city and reply deadline found in an offer message are saved together after you check them. Text in a screenshot of a message can be read on your computer.
 
   ![The application board in the dark theme: columns for to apply, applied, screening, interviews and outcome, with the company, role, interview date and reminder on each card](docs/images/application-board-en.png)
 
@@ -179,7 +179,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a 
 - **There is no interview training or mock interview.** An "interview" under Applications is only a schedule entry with notes.
 - **It does not remember the form fields of each job site.** The app can store common answers you have confirmed, but it has no per-site memory of form structure.
 - **Job site support is limited.** BOSS Zhipin, JobsDB Hong Kong and LinkedIn are only "candidates": the Agent can read and match there, but cannot fill in, upload or submit. The public sources used to find jobs are not verified places to apply. See the [site support boundary](local-docs/site-support-boundary.md) (Chinese).
-- **Form filling has been accepted only on the local test pages in this repository.** Check the form yourself before you submit it.
+- **Form filling has been accepted only on the local test pages in this repository.** Check the form yourself before you submit it. If the last page of a multi-page form shows no step count or explanation and its button only says "Next", the app cannot tell that it sends the application, and the Agent may still click it.
 - **Connecting a mailbox needs your own client ID.** Google's testing mode asks you to sign in again every 7 days, and Outlook needs an Azure account. The simplest way needs no setup: paste the email into the chat or use “Paste a message”, or drop an `.eml` file there. Mailboxes are checked only while the app is open.
 - A chat attachment can be at most 20 MB. Text in a scanned PDF is read on your computer and may contain mistakes, so check it.
 - A data export can be at most 256 MB and includes the files kept under Files. A separate `coolto-materials-backup.json` from an older version can be opened with "Restore from an export file" too; it is **not encrypted**, so keep it somewhere safe.
