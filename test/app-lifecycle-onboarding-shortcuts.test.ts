@@ -43,7 +43,7 @@ function shell(platform: string, calls: string[]) {
     activeView: ref("chat"),
     agentTaskFocusRequest: ref(),
     browserPageHandoff: ref(),
-    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, calendar: { onOpenInterview: () => () => undefined }, mailboxes: {
+    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, fillPad: { onRecorded: () => () => undefined, onShowPage: () => () => undefined, close: async () => undefined }, calendar: { onOpenInterview: () => () => undefined }, mailboxes: {
       onOpen: (listener: () => void) => { mailNotice = listener; return () => undefined; },
     }, agentTasks: {
       onOpenConversation: (listener: (id: string) => void) => { taskNotice = listener; return () => undefined; },

@@ -6,6 +6,7 @@ const entries = new Set([
   "browser-agent-inspector.cjs",
   "browser-download-popover.cjs",
   "browser-shell.cjs",
+  "fill-pad.cjs",
   "index.cjs",
   "material-feature.cjs",
   "resume.cjs",

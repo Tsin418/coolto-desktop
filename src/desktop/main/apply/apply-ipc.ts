@@ -26,7 +26,7 @@ type Services = Pick<UserServices, "applyDrafts" | "jds" | "profiles" | "experie
 
 export function registerApplyIpc(
   ipcMain: IpcMain, servicesForCurrentUser: () => Promise<Services>, compiler: ResumePdfCompiler,
-): void {
+): { service(): Promise<ApplyService>; exports: ApplyResumeExports } {
   const services = new WeakMap<Services["applyDrafts"], ApplyService>();
   const service = async (): Promise<ApplyService> => {
     const current = await servicesForCurrentUser();
@@ -72,6 +72,7 @@ export function registerApplyIpc(
     await openMailProgram(url);
     return { withBody };
   });
+  return { service, exports };
 }
 
 function createService(current: Services): ApplyService {

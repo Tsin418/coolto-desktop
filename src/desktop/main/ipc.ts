@@ -47,6 +47,9 @@ import {
 import { PROFILE_IPC_CHANNELS, registerProfileIpc } from "./profile/profile-ipc.js";
 import { ANSWERS_IPC_CHANNELS, registerAnswersIpc } from "./answers/answers-ipc.js";
 import { AnswerDraftService } from "./answers/answer-draft-service.js";
+import { registerFillPad } from "./fill-pad/register-fill-pad.js";
+import { FILL_PAD_IPC_CHANNELS } from "./fill-pad/fill-pad-ipc.js";
+import { fillPadDataChanged } from "./fill-pad/fill-pad-signal.js";
 import { registerAppUpdates } from "./update/register-app-updates.js";
 import { UPDATE_IPC_CHANNELS } from "./update/update-ipc.js";
 import {
@@ -121,7 +124,7 @@ export function registerDesktopIpc(
     ...ONBOARDING_IPC_CHANNELS,
     ...MATERIAL_IPC_CHANNELS, ...ORIGINAL_FILE_IPC_CHANNELS,
     ...DESKTOP_SHELL_IPC_CHANNELS,
-    ...CLEAR_LOCAL_DATA_IPC_CHANNELS, ...DATA_RESTORE_IPC_CHANNELS,
+    ...CLEAR_LOCAL_DATA_IPC_CHANNELS, ...DATA_RESTORE_IPC_CHANNELS, ...FILL_PAD_IPC_CHANNELS,
   ]) {
     ipcMain.removeHandler(channel);
   }
@@ -191,7 +194,7 @@ export function registerDesktopIpc(
   };
   registerResumeLibraryIpc(ipcMain, resumeLibraryForCurrentUser,
     async (entries) => withTargetJob(entries, (await servicesForCurrentUser()).jds));
-  registerJobAssetIpc(ipcMain, async () => {
+  const jobAssets = async () => {
     const current = await servicesForCurrentUser();
     return new JobAssetReadService(
       current.jds,
@@ -199,11 +202,13 @@ export function registerDesktopIpc(
       current.applications,
       current.deliveryResumeFiles,
     );
-  });
+  };
+  registerJobAssetIpc(ipcMain, jobAssets);
   connectJobLibrary(browserWindow, servicesForCurrentUser);
   registerBrowserJobsIpc(ipcMain, browserWindow, async () => (await servicesForCurrentUser()).jds);
   registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
-  registerApplyIpc(ipcMain, servicesForCurrentUser, resumeCompiler);
+  const apply = registerApplyIpc(ipcMain, servicesForCurrentUser, resumeCompiler);
+  registerFillPad(ipcMain, window, { services: servicesForCurrentUser, snapshot: async () => (await jobAssets()).get(), apply });
   registerJobSearchIpc(ipcMain, window, services);
   registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(
     (await servicesForCurrentUser()).resumes,
@@ -230,7 +235,7 @@ export function registerDesktopIpc(
   registerAnswersIpc(ipcMain, async () => {
     const { agentHarness, experiences, profiles } = await servicesForCurrentUser();
     return { answers: agentHarness.answers, drafts: new AnswerDraftService(experiences, () => profiles.getUserProfile()) };
-  });
+  }, fillPadDataChanged);
   registerTrackerChildIpc(ipcMain, servicesForCurrentUser);
   registerAgentTaskIpc(ipcMain, servicesForCurrentUser, () => browserWindow.open());
   registerOnboardingIpc(ipcMain, servicesForCurrentUser, () => privacyWiring.clearLocal.unfinished?.read());

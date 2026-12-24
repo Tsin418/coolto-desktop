@@ -86,3 +86,4 @@ export type * from "./types/ai-provider.js";
 export type * from "./types/answers.js";
 export type * from "./types/job-assets.js";
 export type * from "./types/apply.js";
+export type * from "./types/fill-pad.js";

@@ -66,6 +66,22 @@ export function useApplyPanel(deps: ApplyPanelDependencies) {
       closeApply();
       recordedApplication.value = { applicationId, name };
     },
+    /**
+     * Recorded in the fill window, which lies outside this one: a queue goes on as with the panel's
+     * own button. Answers the job the queue is at now.
+     */
+    async recordedElsewhere(jdId: string, applicationId: string, name: string): Promise<string | undefined> {
+      const open = applyingJobId.value === jdId;
+      if (queue.current() === jdId) {
+        queue.remember({ applicationId, name });
+        const next = await queue.advance();
+        if (open) applyingJobId.value = next;
+        return next;
+      }
+      if (open) closeApply();
+      recordedApplication.value = { applicationId, name };
+      return undefined;
+    },
     showRecorded(applicationId?: string): void {
       closeApply();
       recordedApplication.value = undefined;

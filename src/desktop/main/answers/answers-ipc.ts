@@ -16,12 +16,17 @@ export const ANSWERS_IPC_CHANNELS = [
 export function registerAnswersIpc(
   ipc: IpcMain,
   services: () => Promise<{ answers: AnswerVaultStore; drafts: AnswerDraftService }>,
+  changed: () => void = () => undefined,
 ): void {
   ipc.handle("answers:list", async () => listAnswers((await services()).answers));
-  ipc.handle("answers:save", async (_event, input) =>
-    saveAnswer((await services()).answers, answerInput(input)));
+  ipc.handle("answers:save", async (_event, input) => {
+    const saved = await saveAnswer((await services()).answers, answerInput(input));
+    changed();
+    return saved;
+  });
   ipc.handle("answers:remove", async (_event, id) => {
     await (await services()).answers.remove(answerId(id));
+    changed();
   });
   ipc.handle("answers:draft", async (_event, input) => {
     const record = object(input);

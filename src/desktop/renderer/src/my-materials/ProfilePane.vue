@@ -25,6 +25,7 @@ onBeforeUnmount(() => stop?.());
   <section class="profile-pane" data-testid="profile-pane">
     <ProfileForm class="profile-page" :data-unsaved="String(dirty)" :api="desktopApi" :state="state" :open-experiences="openExperiences">
       <template #footer>
+        <button class="secondary-button" type="button" data-testid="open-fill-pad" :title="$t('把要填的内容放在一个置顶的小窗里，点一下就复制')" @click="desktopApi.fillPad.open()">{{ $t('填表小窗') }}</button>
         <p role="status">
           {{ $t(dirty ? '有修改还没保存' : replaced ? '已保存' : '个人信息只保存在这台电脑上') }}
         </p>

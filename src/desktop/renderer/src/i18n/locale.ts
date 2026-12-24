@@ -36,6 +36,7 @@ import { jobMessages } from "./catalog-jobs.js";
 import { mailMessages } from "./catalog-mail.js";
 import { trackerMessages } from "./catalog-tracker.js";
 import { mainlineMessages } from "./catalog-mainline.js";
+import { fillPadMessages } from "./catalog-fill-pad.js";
 import { oldPageNameMessages } from "./catalog-old-page-names.js";
 
 export type AppLocale = "zh-CN" | "en-US";
@@ -103,6 +104,7 @@ const messages: Record<string, string> = {
   ...mailMessages,
   ...trackerMessages,
   ...mainlineMessages,
+  ...fillPadMessages,
 };
 let storageListening = false;
 
