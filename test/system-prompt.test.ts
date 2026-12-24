@@ -7,7 +7,7 @@ import {
 } from "../src/agent/system-prompt.js";
 
 test("system prompt plans dynamic bullet lines and uses component expansion", () => {
-  assert.equal(SYSTEM_PROMPT_VERSION, "coolto-local-agent/v163");
+  assert.equal(SYSTEM_PROMPT_VERSION, "coolto-local-agent/v164");
   assert.match(COOLTO_SYSTEM_PROMPT, /fetch_public_https_text/);
   assert.match(COOLTO_SYSTEM_PROMPT, /用户当前最新、明确的指令具有最高执行优先级/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /信息不足但仍可安全、可逆执行/u);
@@ -128,17 +128,6 @@ test("system prompt plans dynamic bullet lines and uses component expansion", ()
   assert.match(COOLTO_SYSTEM_PROMPT, /生成新的确认 Approval/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /不得复用.*approvalRequestId/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /不得再次点击站点/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /prepare_follow_up_loop/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /record_interview_brief/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /少于 5 条投递时使用.*task_wait/su);
-  assert.match(COOLTO_SYSTEM_PROMPT, /相关性写成因果/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /prepare_risk_deadline_loop/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /逐字保留 evidenceQuotes/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /prepare_loop_reminder/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /autoStartAfter/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /web:<完整 HTTPS URL>/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /riskMailDirections/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /nextReviewAt/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /空字段保持空，禁止臆造/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /临时指令.*只对本轮生效/su);
   assert.match(COOLTO_SYSTEM_PROMPT, /prepare_profile_update.*不得调用该工具/su);

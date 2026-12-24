@@ -33,6 +33,7 @@ import { createApplicationSubmissionTools } from "./application-submission-tools
 import { createAnswerVaultTools } from "./answer-vault-tools.js";
 import { createInboxTools } from "./inbox-tool-registry.js";
 import { createLocalFileTools } from "./local-file-tools.js";
+import { createLoadToolsTool } from "./load-tools.js";
 import { createPreferenceTools } from "./preference-tool-registry.js";
 
 export type { ToolRegistryDependencies } from "./tool-registry-dependencies.js";
@@ -189,6 +190,8 @@ export function createToolRegistry(
       ...(dependencies.inboxSignals ? { inboxSignals: dependencies.inboxSignals } : {}),
     }));
   }
+
+  if (dependencies.toolGroups) businessTools.push(createLoadToolsTool(dependencies.toolGroups));
 
   return applyToolCapabilities(
     applyExecutionPolicies([

@@ -52,8 +52,24 @@ export interface CooltoAgentOptions {
     reason: TurnGovernorStopReason,
   ) => string | undefined;
   turnGovernor?: TurnGovernor;
+  describeRequest?: DescribeRequest;
   approvalManager?: ApprovalManager;
 }
+
+/** What a request carries besides the messages. */
+export interface RequestInstructions {
+  systemPrompt: string;
+  tools: AgentTool[];
+}
+
+/**
+ * Picks the rules and tools of the next model call from what the chat may use. A tool that is
+ * left out can still be run: the model may know it from earlier in the conversation.
+ */
+export type DescribeRequest = (
+  tools: AgentTool[],
+  messages: readonly AgentMessage[],
+) => RequestInstructions;
 
 export interface AutomaticFollowUpInstruction {
   instruction: string;

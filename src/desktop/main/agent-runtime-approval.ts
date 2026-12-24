@@ -5,6 +5,7 @@ import { announceResumeGenerationStart, buildJdContinuationPrompt, prepareJdCont
 import { compactDuringAgentRun } from "./agent-runtime-compaction.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
 import { keepSentMessage, textMessage } from "./agent-prompt-message.js";
+import { continuationScope } from "./agent-turn-signals.js";
 import { runContinuationPrompt } from "./agent-runtime-prompt.js";
 import { persistEveryTurn, saveBeforeRun, type AgentRunPersistence } from "./agent-runtime-run.js";
 import { continueAfterResumeAugmentation } from "./resume-augmentation-resolution.js";
@@ -57,6 +58,9 @@ export async function resolveAgentApproval(options: {
   try {
     const approval = context.agent.getPendingApprovals()
       .find((request) => request.id === options.requestId);
+    if (!context.agent.isRunning) {
+      await context.scopeTools(...continuationScope(context.agent, options.decision, approval?.actionType));
+    }
     const jdContinuation = prepareJdContinuation(
       context.agent, options.requestId, options.decision,
     );

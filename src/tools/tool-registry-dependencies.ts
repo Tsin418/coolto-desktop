@@ -23,6 +23,7 @@ import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
 import type { InboxToolRegistryDependencies } from "./inbox-tool-registry.js";
 import type { LocalFileToolDependencies } from "./local-file-tools.js";
 import type { ApplicationRecordToolDependencies } from "./application-record-tool.js";
+import type { ToolGroupLoader } from "./load-tools.js";
 import type { PreferenceToolDependencies } from "./preference-tool-registry.js";
 
 /** Host capabilities the tool registry may assemble tools from. */
@@ -56,4 +57,5 @@ export interface ToolRegistryDependencies extends
   applicationSubmission?: ApplicationSubmissionService;
   answerVault?: AnswerVaultStore;
   agentOrchestrated?: AgentOrchestratedDependencies;
+  toolGroups?: ToolGroupLoader;
 }

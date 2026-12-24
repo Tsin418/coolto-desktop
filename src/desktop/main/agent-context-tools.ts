@@ -18,6 +18,7 @@ import type { AiNativeLoopService } from "./agent-task/ai-native-loop-service.js
 import { chosenResumeSources } from "./agent-task/chosen-resume-sources.js";
 import type { TaskLifecycleController } from "../../agent-task/task-lifecycle-controller.js";
 import type { JobScoutController } from "../../job-scout/job-scout-controller.js";
+import type { ToolGroupLoader } from "../../tools/load-tools.js";
 import { createToolRegistry } from "../../tools/registry.js";
 import type { AgentContextFactoryDependencies } from "./agent-context-factory.js";
 import type { ResumeSourceSnapshotBuilder } from "../../resume/source-snapshot.js";
@@ -47,6 +48,7 @@ export interface AgentToolAssemblyInput {
   applicationSubmission: ApplicationSubmissionService;
   aiNativeLoops: AiNativeLoopService;
   sourceBuilder: ResumeSourceSnapshotBuilder;
+  toolGroups: ToolGroupLoader;
   /** The model of the current turn; Settings may change it while the conversation is open. */
   modelId: () => string;
 }
@@ -81,6 +83,7 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
     inboxApplicationCandidates: input.inboxApplicationCandidates,
     inboxApplicationProposals: input.inboxApplication,
     inboxInterviewProposals: input.inboxInterview, mailTrackerUpdates: input.mailTrackerUpdates,
+    toolGroups: input.toolGroups,
     agentOrchestrated: {
       snapshotBuilder: input.sourceBuilder, compiler: input.resumeCompiler,
       store: input.workspaceStore, resumeReader: deps.resumePublications,

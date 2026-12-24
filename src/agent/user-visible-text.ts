@@ -20,7 +20,7 @@ const INTERNAL_TOOL_NAMES = new Set([
   "prepare_agent_task", "prepare_jd_import", "fetch_public_https_text", "prepare_match_analysis",
   "prepare_profile_update", "get_preferences", "resolve_preferences",
   "prepare_preference_change", "get_resume", "list_resumes", "get_runtime_info",
-  "search_experiences", "list_selected_files", "parse_selected_file", "sync_now",
+  "load_tools", "search_experiences", "list_selected_files", "parse_selected_file", "sync_now",
 ]);
 
 const TOOL_PATTERN = new RegExp(

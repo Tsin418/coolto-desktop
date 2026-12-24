@@ -103,6 +103,7 @@ test("approval continuation persists authoritative ready, needs, and stopped ter
         compaction: { bind: () => () => undefined },
       },
       workspaceStore: { latest: () => entry.workspace },
+      scopeTools: async () => undefined,
       artifactIdByCandidate: new Map([[entry.workspace.candidateId, ARTIFACT_ID]]),
       currentUserMessage: { timestamp: undefined },
     };

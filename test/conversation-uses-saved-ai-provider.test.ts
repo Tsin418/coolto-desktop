@@ -1,59 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test, { after } from "node:test";
 
-import { newConversationStore, removeHarnessUserData, runtimeWith } from "./support/desktop-agent-runtime-harness.js";
-import { answerText, answerToolCall, clearProviderEnv, startProviderMock,
-  type ProviderMock } from "./support/provider-mock-server.js";
+import { removeHarnessUserData } from "./support/desktop-agent-runtime-harness.js";
+import { answerText, answerToolCall, type ProviderMock } from "./support/provider-mock-server.js";
+import { withConversation } from "./support/real-conversation.js";
 
 // The conversation context is cached. It kept the address, model and key of the moment it
 // was built, so a conversation opened before the key was saved failed for good, and later
 // changes in Settings never reached an open conversation.
-clearProviderEnv();
-const { AgentContextFactory } = await import("../src/desktop/main/agent-context-factory.js");
-const { ElectronAiProviderStore, clearStoredAiProvider } = await import("../src/desktop/main/ai-provider-store.js");
 const { setAiProviderOverride } = await import("../src/ai-provider-runtime.js");
-const realCreate = AgentContextFactory.prototype.create;
 const NOT_CONFIGURED = "尚未配置 AI 模型接口，请在「设置 → AI 接口」填写接口地址、模型名和 API Key。";
 
-/** Stands in for every host service the factory only hands on. */
-const anything: never = new Proxy(function noop() {} as never, {
-  get: (_target, key) => key === Symbol.toPrimitive ? () => "" : key === "then" ? undefined : anything,
-  apply: () => anything, construct: () => anything,
-} as ProxyHandler<never>);
-
-function openContext(id: string) {
-  const deps = new Proxy({}, { get: (_target, key) =>
-    key === "agentHarness" ? { tasks: { findRunningByConversation: async () => undefined } } : anything });
-  const context = realCreate.call(new AgentContextFactory(deps as never), id);
-  context.refreshProfilePreferenceContext = async () => undefined as never;
-  return context;
-}
-
-async function withConversation(run: (input: {
-  say: (text: string) => Promise<unknown>;
-  save: (provider: { baseUrl: string; modelId: string; apiKey?: string; contextWindow?: number }) => Promise<unknown>;
-  context: () => ReturnType<typeof openContext>;
-  mocks: [ProviderMock, ProviderMock];
-}) => Promise<void>): Promise<void> {
-  const userData = await mkdtemp(join(tmpdir(), "coolto-saved-provider-"));
-  const mocks: [ProviderMock, ProviderMock] = [await startProviderMock(), await startProviderMock()];
-  const conversations = newConversationStore();
-  const { id } = await conversations.create();
-  let context: ReturnType<typeof openContext> | undefined;
-  const runtime = runtimeWith(() => context = openContext(id), conversations);
-  const settings = new ElectronAiProviderStore(userData);
-  try {
-    await run({ say: (text) => runtime.prompt({ conversationId: id, text }),
-      save: (provider) => settings.save(provider), context: () => context!, mocks });
-  } finally {
-    await clearStoredAiProvider(userData);
-    await Promise.all(mocks.map((mock) => mock.close()));
-    await rm(userData, { recursive: true, force: true, maxRetries: 5 });
-  }
-}
 const sent = (mock: ProviderMock) => mock.requests.map((request) =>
   [request.body.model, request.headers.authorization]);
 
@@ -104,7 +61,7 @@ test("compaction uses the turn's address, model, key and window, also when Setti
     await say("建立上下文").catch(() => undefined);
     const windowBefore = context().compaction!.model!.contextWindow;
     // Small enough that the 20,000 tokens below do not fit next to the instructions.
-    await save({ baseUrl: first.baseUrl, modelId: "model-one", apiKey: "key-one", contextWindow: 44_000 });
+    await save({ baseUrl: first.baseUrl, modelId: "model-one", apiKey: "key-one", contextWindow: 32_000 });
     context().agent.replaceMessages([
       { role: "user", content: [{ type: "text", text: "x".repeat(80_000) }], timestamp: 1 }]);
     first.answer(async (request, response) => {

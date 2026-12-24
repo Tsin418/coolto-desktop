@@ -27,7 +27,7 @@ const DISCOVERY_BLOCKED = new Set([
   "request_write_access", "browser_submit", "prepare_application_submission",
   "sync_submission_receipt", "confirm_submission_receipt", "record_inbox_signal",
   "prepare_inbox_application_update", "prepare_inbox_interview_update",
-  "search_application_candidates", "fetch_job_source",
+  "search_application_candidates", "fetch_job_source", "list_job_leads", "record_job_lead_evaluation",
   "recognize_recruiting_page", "get_application_loop_context", "get_application_strategy_metrics",
   "record_follow_up_draft", "record_interview_brief", "record_strategy_proposal",
   "record_risk_notice", "prepare_loop_reminder",

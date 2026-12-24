@@ -21,6 +21,7 @@ import { deepseekProvider } from "@earendil-works/pi-ai/providers/deepseek";
 import { ApprovalManager } from "../approvals/approval-manager.js";
 import { createToolRegistry } from "../tools/registry.js";
 import { CooltoAgent } from "./coolto-agent.js";
+import type { DescribeRequest } from "./coolto-agent-types.js";
 import { compactResumeGenerationContext, stripThinkingParts } from "./context-policy.js";
 import { COOLTO_SYSTEM_PROMPT } from "./system-prompt.js";
 import { createTurnGovernor } from "./turn-governor.js";
@@ -73,6 +74,7 @@ export interface CreateAgentOptions {
     reason: TurnGovernorStopReason,
   ) => string | undefined;
   approvalManager?: ApprovalManager;
+  describeRequest?: DescribeRequest;
 }
 export interface AgentDependencies {
   model: Model<Api>;
@@ -174,6 +176,7 @@ export function createCooltoAgent(
     ...(options.approvalManager
       ? { approvalManager: options.approvalManager }
       : {}),
+    ...(options.describeRequest ? { describeRequest: options.describeRequest } : {}),
   };
 
   return new CooltoAgent(agentOptions);
