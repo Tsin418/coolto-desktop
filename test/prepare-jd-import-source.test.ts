@@ -139,8 +139,11 @@ test("one role in two cities is two jobs, and asking again does not double them"
   const all = ["前端工程师 北京", "前端工程师 上海", "测试工程师 上海"];
   assert.equal((await run({})).jobsOnCard, 3);
   assert.deepEqual(cities(), all);
+  // The ticks of the user belong to these ids.
+  const ids = store.undecided().map(({ id }) => id);
   await run({});
   assert.deepEqual(cities(), all);
+  assert.deepEqual(store.undecided().map(({ id }) => id), ids);
 
   const oneByOne = setup({ messages: () => [post("前端工程师", "北京", "Vue")] });
   await oneByOne.run({});

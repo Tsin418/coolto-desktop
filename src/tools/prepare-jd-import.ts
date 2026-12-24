@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
@@ -129,6 +131,7 @@ function draftOf(
 function keep(
   store: JdProposalStore, draft: Draft, duplicate: JdProposal["duplicate"], corrected: JdProposal | undefined,
 ): JdProposal {
+  if (corrected && isUnchanged(corrected, draft, duplicate)) return corrected;
   const undecided = store.undecided();
   const job: Parameters<JdProposalStore["create"]> = [
     draft.rawText, draft.title, draft.company, null, draft.requirements,
@@ -136,6 +139,15 @@ function keep(
   ];
   const first = undecided.length === 0 || corrected?.id === undecided[0]!.id;
   return first ? store.create(...job) : store.wait(job, corrected?.id);
+}
+
+/** Prepared once more as it is: it stays the same job, and unticked if the user has unticked it. */
+function isUnchanged(job: JdProposal, draft: Draft, duplicate: JdProposal["duplicate"]): boolean {
+  const { rawText, title, company, location, requirements } = draft;
+  return isDeepStrictEqual(
+    [job.rawText, job.title, job.company, job.location, job.requirements, job.sourceKind, job.sourceUrl, job.duplicate],
+    [rawText, title, company, location, requirements, draft.kind, draft.sourceUrl ?? null, duplicate ?? null],
+  );
 }
 
 function resultOf({ notice, ...job }: JdProposal & { notice?: string | undefined }) {

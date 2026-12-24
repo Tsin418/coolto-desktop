@@ -15,12 +15,9 @@ const trigger = useTemplateRef<HTMLButtonElement>("trigger");
 const open = ref(false);
 const pickingResume = ref(false);
 
-function closeOutside(event: MouseEvent): void {
+/** On `focusin`, not `focusout`: a menu that is gone before the focus has moved pulls it back. */
+function closeOutside(event: Event): void {
   if (!root.value?.contains(event.target as Node)) open.value = false;
-}
-/** The Tab key leaves the menu behind; a dialog on top of it takes the focus as well. */
-function leave(event: FocusEvent): void {
-  if (event.relatedTarget && !root.value?.contains(event.relatedTarget as Node)) open.value = false;
 }
 /** The focus goes back first, so that the dialog returns it to a button that still exists. */
 function choose(what: "resume" | "job"): void {
@@ -35,12 +32,13 @@ function picked(reference: ResumeChatReference): void {
 }
 
 useEscapeLayer(() => open.value, () => { open.value = false; trigger.value?.focus(); });
-onMounted(() => window.addEventListener("click", closeOutside));
-onBeforeUnmount(() => window.removeEventListener("click", closeOutside));
+const LEAVING = ["click", "focusin"] as const;
+onMounted(() => LEAVING.forEach((type) => window.addEventListener(type, closeOutside)));
+onBeforeUnmount(() => LEAVING.forEach((type) => window.removeEventListener(type, closeOutside)));
 </script>
 
 <template>
-  <div ref="root" class="composer-reference-menu" @focusout="leave">
+  <div ref="root" class="composer-reference-menu">
     <button
       ref="trigger"
       class="icon-button"

@@ -111,13 +111,18 @@ test("the open job shows its kinds of requirement in words, and none where there
   for (const word of ["任职资格", "职责", "业务领域", "技术"]) assert.match(list, new RegExp(word, "u"));
 });
 
-test("the reference menu closes when the Tab key leaves it", async () => {
+test("the reference menu closes when the Tab key leaves it", async (t) => {
+  const page = globalThis as any;
+  const { addEventListener } = page.window;
+  t.after(() => { page.window.addEventListener = addEventListener; });
+  const listeners = new Map<string, (event: unknown) => void>();
+  page.window.addEventListener = (type: string, listener: (event: unknown) => void) => listeners.set(type, listener);
   const { root } = mountSfc(await loadComponent("ComposerReferenceMenu"));
-  const menu = root.byClass("composer-reference-menu")[0]!;
+  const options = () => root.byClass("composer-reference-options").length;
   root.byTag("button")[0]!.props.onClick();
   await settle();
-  assert.equal(root.byClass("composer-reference-options").length, 1);
-  menu.props.onFocusout({ relatedTarget: {} });
+  assert.equal(options(), 1);
+  listeners.get("focusin")!({ target: {} });
   await settle();
-  assert.equal(root.byClass("composer-reference-options").length, 0);
+  assert.equal(options(), 0);
 });
