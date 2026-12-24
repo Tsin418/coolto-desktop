@@ -5,6 +5,17 @@ import test from "node:test";
 // Layout needs a real window; this keeps what was checked there from being lost.
 const css = async (path: string) => (await readFile(new URL(`../src/desktop/renderer/src/${path}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
+test("the settings open above whatever dialog their shortcut was pressed in, and below their own menus", async () => {
+  const level = async (path: string, rule: RegExp) => Number(rule.exec(await css(path))![1]);
+  const settings = await level("styles/base-settings-dialog.css", /^body:has\(.*\) \.settings-dialog-backdrop \{\s*z-index: (\d+);/m);
+  for (const [path, rule] of [
+    ["styles/base-resume-picker-dialog.css", /^\.dialog-backdrop \{[^}]*z-index: (\d+);/m], ["styles/page-header.css", /\.apply-sheet-backdrop \{[^}]*z-index: (\d+);/],
+    ["styles/ai-native-loops.css", /\.loop-dialog-backdrop \{ z-index: (\d+); \}/], ["styles/base-resume-picker-dialog.css", /^\.resume-picker-backdrop \{[^}]*z-index: (\d+);/m],
+  ] as const) assert.ok(await level(path, rule) < settings, path);
+  assert.ok(await level("composables/use-anchored-popover-position.ts", /zIndex: (\d+)/) > settings);
+  assert.ok(await level("styles/base-foundations.css", /\.dialog-backdrop--topmost \{ z-index: (\d+); \}/) > settings);
+});
+
 test("a job just saved and a refused click stand above the waiting queue and the undo, not over their buttons", async () => {
   const stack = await css("styles/bottom-notices.css");
   assert.match(stack, /\.job-collected \{ bottom: calc\([^)]*\) \+ var\(--undo-bar\)\); \}/);
