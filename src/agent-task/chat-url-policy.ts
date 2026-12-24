@@ -1,7 +1,7 @@
 import type { BeforeToolCallContext, BeforeToolCallResult } from "@earendil-works/pi-agent-core";
 
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
-import type { BrowserPageOperator } from "../browser/types.js";
+import type { BrowserAccessOwner, BrowserPageOperator } from "../browser/types.js";
 import { carriesMail } from "../inbox-signals/mail-in-message.js";
 import type { AgentTaskStore } from "./agent-task-store.js";
 
@@ -69,8 +69,19 @@ const READ_TOOLS = new Set([
   "browser_snapshot",
 ]);
 type WriteAccess = Pick<BrowserPageOperator, "checkWriteAccess" | "getFillLog" | "revokeWriteAccess">;
-/** Which chat asked for the browser's one permission to change the page. */
+/** Which chat the user gave the browser's one permission to change the page. */
 const accessOwners = new WeakMap<WriteAccess, string>();
+
+/**
+ * For the cards of one chat. The owner is set when a card is accepted, not when a chat asks:
+ * two chats can wait with a card each, and the one answered first must get the permission.
+ */
+export function chatBrowserAccess(operator: WriteAccess, conversationId: string): BrowserAccessOwner {
+  return {
+    holds: () => accessOwners.get(operator) === conversationId,
+    claim: () => { accessOwners.set(operator, conversationId); },
+  };
+}
 
 /** The user allowed one chat to work on the page; another chat has to ask again. */
 function chatAccessBlockReason(
@@ -84,7 +95,6 @@ function chatAccessBlockReason(
     return "另一个对话刚在网页上填写了内容，用户还没有审核。请告诉用户先点「中止并进入审核」处理完，再继续。";
   }
   if (foreign) operator.revokeWriteAccess("other_conversation");
-  if (asks) accessOwners.set(operator, conversationId);
   return undefined;
 }
 

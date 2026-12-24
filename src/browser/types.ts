@@ -187,3 +187,9 @@ export interface BrowserPageOperator {
   enterReview(openFields?: readonly OpenField[]): void;
   exitReview(): void;
 }
+
+/** Whether the write access of the page belongs to the chat whose card is being answered. */
+export interface BrowserAccessOwner {
+  holds(): boolean;
+  claim(): void;
+}

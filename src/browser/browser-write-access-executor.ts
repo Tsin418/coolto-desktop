@@ -1,4 +1,4 @@
-import type { BrowserPageOperator } from "../browser/types.js";
+import type { BrowserAccessOwner, BrowserPageOperator } from "../browser/types.js";
 import type {
   ActionExecutionContext,
   ActionExecutor,
@@ -15,6 +15,7 @@ import {
  */
 export function createBrowserWriteAccessExecutor(
   operator: BrowserPageOperator,
+  owner?: BrowserAccessOwner,
 ): ActionExecutor {
   return {
     execute: async (context: ActionExecutionContext) => {
@@ -25,6 +26,7 @@ export function createBrowserWriteAccessExecutor(
       );
       if (mismatch) throw new Error(mismatch);
       operator.grantWriteAccess(payload.reason);
+      owner?.claim();
       return {
         summary: "已授予当前浏览器页面写权限（5 分钟无操作自动收回）",
         details: {

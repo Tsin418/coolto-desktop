@@ -1,11 +1,12 @@
 import type { ActionExecutor } from "../approvals/executor-registry.js";
 import { readResumeUploadPayload, type ChosenResumeSources } from "./resume-upload-approval.js";
-import type { BrowserPageOperator } from "./types.js";
+import type { BrowserAccessOwner, BrowserPageOperator } from "./types.js";
 
 /** Runs only after the user accepted the card that named the file and the site. */
 export function createResumeUploadExecutor(
   operator: BrowserPageOperator,
   sources: ChosenResumeSources,
+  owner?: BrowserAccessOwner,
 ): ActionExecutor {
   return {
     execute: async (context) => {
@@ -22,6 +23,13 @@ export function createResumeUploadExecutor(
       const target = operator.activeWriteTarget?.() ?? null;
       if (target?.tabId !== payload.tabId || target.origin !== payload.origin) {
         throw new Error(`当前网页已不是 ${payload.origin}，没有上传；请切回原页面后重新发起上传`);
+      }
+      // Access of another chat is not moved by this card; its unreviewed writes are not thrown away.
+      if (owner && !owner.holds() && operator.isWriteAccessGranted() && !operator.checkWriteAccess().ok) {
+        if (operator.getFillLog().length > 0) {
+          throw new Error("另一个对话在网页上填写的内容还没有审核，没有上传；请先处理完再试");
+        }
+        operator.revokeWriteAccess("other_conversation");
       }
       // The write access may have run out while the card waited; this card names the page itself.
       const opened = !operator.checkWriteAccess().ok && !operator.isReviewing();

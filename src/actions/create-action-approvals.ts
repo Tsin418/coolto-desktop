@@ -2,7 +2,7 @@ import type { ExperienceWriter, JdWriter } from "../api/types.js";
 import { ApprovalManager } from "../approvals/approval-manager.js";
 import { ApprovalStore } from "../approvals/approval-store.js";
 import { ActionExecutorRegistry } from "../approvals/executor-registry.js";
-import type { BrowserPageOperator } from "../browser/types.js";
+import type { BrowserAccessOwner, BrowserPageOperator } from "../browser/types.js";
 import { createBrowserWriteAccessExecutor } from "../browser/browser-write-access-executor.js";
 import { BROWSER_WRITE_ACCESS_ACTION_TYPE } from "../browser/write-access-approval.js";
 import { BROWSER_RESUME_UPLOAD_ACTION, type ChosenResumeSources } from
@@ -92,6 +92,7 @@ export interface ActionApprovalDependencies {
   resumePublications?: ResumePublicationGateway;
   resumePdfExports?: ResumePdfExportGateway;
   browserPageOperator?: BrowserPageOperator;
+  browserAccessOwner?: BrowserAccessOwner;
   chosenResumes?: ChosenResumeSources;
   resumeWorkspaceStore?: ResumeWorkspaceStore;
   resumeCompiler?: ResumeCompiler;
@@ -157,11 +158,11 @@ export function createActionApprovalManager(
   if (deps.browserPageOperator) {
     executors.register(
       BROWSER_WRITE_ACCESS_ACTION_TYPE,
-      createBrowserWriteAccessExecutor(deps.browserPageOperator),
+      createBrowserWriteAccessExecutor(deps.browserPageOperator, deps.browserAccessOwner),
     );
     executors.register(
       BROWSER_RESUME_UPLOAD_ACTION,
-      createResumeUploadExecutor(deps.browserPageOperator, deps.chosenResumes ?? {}),
+      createResumeUploadExecutor(deps.browserPageOperator, deps.chosenResumes ?? {}, deps.browserAccessOwner),
     );
   }
   if (deps.resumeWorkspaceStore && deps.resumeCompiler) {
