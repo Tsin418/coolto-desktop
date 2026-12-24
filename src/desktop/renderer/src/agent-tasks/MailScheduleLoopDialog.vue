@@ -28,7 +28,7 @@ const focus = useLoopDialogFocus(dismiss);
       aria-labelledby="mail-loop-title" @keydown="focus.keydown">
       <header class="loop-dialog-header">
         <div><span class="loop-dialog-icon"><CalendarClock :size="17" aria-hidden="true" /></span>
-          <div><h2 id="mail-loop-title">{{ $t('定时检查收件箱') }}</h2>
+          <div><h2 id="mail-loop-title">{{ $t('定期检查收件箱') }}</h2>
             <p>{{ $t('按间隔看一次新邮件，找到面试邀请和结果就请你确认。') }}</p></div></div>
         <button class="icon-button" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button>
       </header>

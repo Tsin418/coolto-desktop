@@ -94,7 +94,7 @@ test("the two places that start a task say it in plain words", async () => {
   ]);
   assert.match(resume, /自动找岗/u);
   assert.match(resume, /qualityStatus === "passed"/u);
-  assert.match(mail, /定时检查收件箱/u);
+  assert.match(mail, /定期检查收件箱/u);
   assert.match(artifact, /evidenceQuotes/u, "results of the kinds that are gone can still be read");
   assert.match(artifact, /recommendations/u);
   assert.match(artifact, /sourceLabel/u);

@@ -45,7 +45,7 @@ const scheduleOpen = ref(false);
     </div>
     <div class="settings-section-actions">
       <button class="secondary-button" type="button" @click="scheduleOpen = true">
-        <CalendarClock :size="14" aria-hidden="true" />{{ $t('定时检查收件箱') }}
+        <CalendarClock :size="14" aria-hidden="true" />{{ $t('定期检查收件箱') }}
       </button>
     </div>
     <p class="settings-section-desc">{{ $t('按间隔看一次新邮件，找到面试邀请和结果就请你确认。只在 Coolto 打开时进行。') }}</p>

@@ -59,7 +59,7 @@ export class AgentTaskRunner {
 
   /**
    * Host teardown (window close, clearing or restoring data) is about to cancel the
-   * runtime: a run it cuts short is parked as paused, never failed.
+   * runtime: a run it cuts short is parked, never failed.
    */
   public interrupt(): void { this.#interrupted = true; }
 
@@ -180,9 +180,9 @@ export class AgentTaskRunner {
       const superseded = current.activeRunId !== null && current.activeRunId !== runId;
       if (!superseded && current.status === "running") {
         // Ended without a lifecycle tool; host teardown or the user's Stop parks it, no failure.
-        const parked = this.#interrupted || ended?.stoppedByUser;
-        current = await this.services.tasks.setHostStatus(
-          task.id, parked ? "paused" : "failed", parked ? undefined : ENDED_SILENTLY);
+        current = this.#interrupted ? await this.#park(current) : ended?.stoppedByUser
+          ? await this.services.tasks.setHostStatus(task.id, "paused")
+          : await this.services.tasks.setHostStatus(task.id, "failed", ENDED_SILENTLY);
       }
       await this.services.ledger.reconcileInvalidatedRun(
         task.id, runId, `task_${current.status}_before_receipt`,
@@ -200,7 +200,8 @@ export class AgentTaskRunner {
       if (current && (current.status !== "running" || current.activeRunId !== runId)) {
         return current;
       }
-      if (error instanceof Error && RUNTIME_BUSY.test(error.message)) {
+      const busy = error instanceof Error && RUNTIME_BUSY.test(error.message);
+      if (busy && (task.status === "waiting" || !this.#interrupted)) {
         // Nothing ran: hand the task back resumable (the store can only restore
         // waiting; others park as paused) and leave the other run's browser access.
         const released = task.status === "waiting"
@@ -213,15 +214,17 @@ export class AgentTaskRunner {
       const status = this.#interrupted ? "paused" : "failed";
       this.runtime.revokeBrowserAccess(`task_${status}`);
       try {
-        const next = await this.services.tasks.setHostStatus(task.id, status,
-          !this.#interrupted && error instanceof Error ? error.message : undefined);
-        await this.services.ledger.reconcileInvalidatedRun(
-          task.id, runId, `task_${status}_before_receipt`,
-        );
+        const next = this.#interrupted ? await this.#park(task) : await this.services.tasks
+          .setHostStatus(task.id, "failed", error instanceof Error ? error.message : undefined);
+        await this.#reconcile({ ...task, activeRunId: runId }, `task_${status}_before_receipt`);
         await this.changed(next);
       } catch { /* Preserve the original runtime error. */ }
       throw error;
     }
+  }
+
+  async #park(task: AgentTaskV1): Promise<AgentTaskV1> {
+    return (await this.services.tasks.recoverInterruptedRuns(task.id))[0] ?? task;
   }
 
   #stopRuntime(task: AgentTaskV1, reason: string): void {

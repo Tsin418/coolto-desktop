@@ -40,7 +40,8 @@ export function agentTaskReview(input: TaskReviewInput): AgentTaskReview {
     stops: [
       { text: part.ends },
       { text: "最晚到 {time}，到时自动停止", values: { time: input.expiresAt } },
-      { text: "关掉 Coolto 就暂停，下次打开接着做" },
+      { text: kind === "mail_app_schedule" ? "关掉 Coolto 就暂停，下次打开接着做"
+        : "关掉 Coolto 就停下；做到一半的，下次打开后点「继续」" },
       { text: "你随时可以在任务页停掉它" },
     ],
     details: [
@@ -90,7 +91,7 @@ function inboxCheck(input: TaskReviewInput): TaskPart {
         ? { text: "每 {hours} 小时看一次新邮件", values: { hours: minutes / 60 } }
         : { text: "每 {minutes} 分钟看一次新邮件", values: { minutes } },
       ...(connected ? [{ text: "读取你连接的邮箱里的求职邮件" }] : []),
-      ...(webmail ? [{ text: "在内置浏览器里读取你网页邮箱的求职邮件" }] : []),
+      ...(webmail ? [{ text: "在内置浏览器里读你打开的那封求职邮件，不会自己翻看收件箱" }] : []),
       ...(sent ? [{ text: "也看你发出的求职邮件" }] : []),
       { text: "认出面试、笔试、录用和拒信，整理好等你确认" },
     ],
@@ -99,7 +100,7 @@ function inboxCheck(input: TaskReviewInput): TaskPart {
       { text: "不直接改你的投递和面试安排：每一条都先问你" },
       ...(webmail ? [NO_SIGN_IN, OTHER_SITES] : []),
     ],
-    ends: "会一直定时检查，直到你停掉它",
+    ends: "会一直定期检查，直到你停掉它",
   };
 }
 
@@ -111,6 +112,7 @@ function anyTask(input: TaskReviewInput): TaskPart {
     ...(web ? [{ text: "打开并查看这些网站：{sites}", values: { sites: input.allowedDomains } }] : []),
     ...(web && can("browser.write") ? [{ text: "在这些网站上帮你填写" }] : []),
     ...(web && can("browser.download") ? [{ text: "下载需要的文件" }] : []),
+    ...(can("browser.submit") ? [{ text: "把申请准备好，交给你检查和提交" }] : []),
     ...(can("jobs.search", "jobs.evaluate") ? [{ text: "找公开岗位，和你的经历比对" }] : []),
     ...(can("resume.read", "experience.read", "answers.read")
       ? [{ text: "读取你的简历、经历和常用回答" }] : []),

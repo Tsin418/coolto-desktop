@@ -78,9 +78,9 @@ export function createPrepareAiNativeLoopTools(input: {
     },
     {
       name: "prepare_mail_schedule_loop",
-      label: "准备收件箱定时检查",
+      label: "准备收件箱定期检查",
       description:
-        "定时检查求职邮件，认出面试、笔试、录用和拒信，逐条请用户确认后更新投递和面试。" +
+        "定期检查求职邮件，认出面试、笔试、录用和拒信，逐条请用户确认后更新投递和面试。" +
         "只显示确认卡，用户点开始后才读取邮件。",
       parameters: mailScheduleParameters,
       executionMode: "sequential",

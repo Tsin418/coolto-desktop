@@ -48,7 +48,7 @@ app.whenReady().then(async () => {
     await window.webContents.executeJavaScript(
       "document.querySelector('#resume-loop-qa')?.remove()", true,
     );
-    await clickText(window, "定时检查收件箱");
+    await clickText(window, "定期检查收件箱");
     await waitFor(window, ".loop-dialog");
     expect("00e inbox check dialog exposes source, direction and interval",
       (await text(window)).includes("看哪些邮件") && (await text(window)).includes("检查间隔"));

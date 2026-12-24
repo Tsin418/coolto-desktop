@@ -12,7 +12,7 @@ export function useMailScheduleLoopDialog(input: {
 }) {
   const { prepare, fail, ...task } = useTaskProposal(input.api, input.started);
   const form = reactive({
-    goal: translate("定时检查求职邮件，把面试安排和结果整理给我确认"),
+    goal: translate("定期检查求职邮件，把面试安排和结果整理给我确认"),
     ...initialMailSource(input.connections),
     received: true,
     sent: false,

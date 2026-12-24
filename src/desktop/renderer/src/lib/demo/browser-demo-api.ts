@@ -100,7 +100,7 @@ export function createBrowserDemoApi(): DesktopApi {
       list: async () => [],
       get: async () => { throw new Error("Demo 中没有 Agent 任务"); },
       prepareResumeJobLoop: async () => { throw new Error("Demo 不支持自动找岗"); },
-      prepareMailScheduleLoop: async () => { throw new Error("Demo 不支持收件箱定时检查"); },
+      prepareMailScheduleLoop: async () => { throw new Error("Demo 不支持收件箱定期检查"); },
       executeProposal: async () => { throw new Error("Demo 不支持 Agent 任务"); },
       start: async () => { throw new Error("Demo 不支持 Agent 任务"); },
       resume: async () => { throw new Error("Demo 不支持 Agent 任务"); },

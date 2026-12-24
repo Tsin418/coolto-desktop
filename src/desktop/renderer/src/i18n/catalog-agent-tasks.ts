@@ -44,7 +44,7 @@ export const agentTaskMessages: Record<string, string> = {
   "停止": "Stop",
   "只在 Coolto 打开时进行": "Runs only while Coolto is open",
   "还没有后台任务": "No background tasks yet",
-  "可以在简历里点「自动找岗」，在邮箱设置里开启定时检查，或在对话里交代一件要慢慢做的事。":
+  "可以在简历里点「自动找岗」，在邮箱设置里开启定期检查，或在对话里交代一件要慢慢做的事。":
     "Use “Auto job search” on a resume, turn on regular inbox checks in the mail settings, or give the chat something that takes a while.",
   "后台任务打不开": "The background tasks cannot be opened",
   "清空后重新开始": "Start with an empty list",

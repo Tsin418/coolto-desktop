@@ -98,7 +98,9 @@ for (const reason of ["account_changed", "window_closed"] as const) {
     assert.equal(settled, true, "teardown is stuck behind the autonomous run");
 
     const after = await value.services.tasks.get(value.task.id);
-    assert.equal(after.status, "paused", "a run cut short by teardown is parked, not failed");
+    // An inbox check goes on by itself the next time the app opens; without its grant it cannot.
+    assert.equal(after.status, reason === "window_closed" ? "waiting" : "paused",
+      "a run cut short by teardown is parked, not failed");
     assert.equal(after.activeRunId, null);
     const runs = await value.services.tasks["repository"].read((state) => state.runs);
     assert.deepEqual(runs.map((run) => run.status), ["canceled"]);

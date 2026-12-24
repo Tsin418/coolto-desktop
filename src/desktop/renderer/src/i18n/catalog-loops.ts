@@ -32,7 +32,7 @@ export const loopMessages: Record<string, string> = {
   "要做什么": "What to do",
   "最多运行多久": "Runs for at most",
   "下一步": "Next",
-  "定时检查收件箱": "Check the inbox regularly",
+  "定期检查收件箱": "Check the inbox regularly",
   "按间隔看一次新邮件，找到面试邀请和结果就请你确认。":
     "Looks at new mail at an interval and asks you to confirm invitations and results it finds.",
   "按间隔看一次新邮件，找到面试邀请和结果就请你确认。只在 Coolto 打开时进行。":
@@ -40,7 +40,7 @@ export const loopMessages: Record<string, string> = {
   "看哪些邮件": "Which mail",
   "收到的": "Received",
   "发出的（只能用网页邮箱）": "Sent (webmail only)",
-  "定时检查求职邮件，把面试安排和结果整理给我确认": "Check my job mail regularly and show me interviews and results to confirm",
+  "定期检查求职邮件，把面试安排和结果整理给我确认": "Check my job mail regularly and show me interviews and results to confirm",
   "在后台找岗位、比对并填好申请，提交由你自己点。":
     "Finds and compares jobs in the background and fills in applications. You click submit.",
   "任务会一直用这一版简历": "The task keeps using this version",
@@ -72,13 +72,15 @@ export const loopMessages: Record<string, string> = {
   "每 {hours} 小时看一次新邮件": "Looks at new mail every {hours} {hours|hour|hours}",
   "每 {minutes} 分钟看一次新邮件": "Looks at new mail every {minutes} {minutes|minute|minutes}",
   "读取你连接的邮箱里的求职邮件": "Reads job mail in the mailbox you connected",
-  "在内置浏览器里读取你网页邮箱的求职邮件": "Reads job mail of your webmail in the built-in browser",
+  "在内置浏览器里读你打开的那封求职邮件，不会自己翻看收件箱":
+    "Reads the job email you have open in the built-in browser; it does not go through your inbox",
   "也看你发出的求职邮件": "Also looks at the job mail you sent",
   "认出面试、笔试、录用和拒信，整理好等你确认":
     "Recognizes interviews, tests, offers and rejections and prepares them for you to confirm",
   "打开并查看这些网站：{sites}": "Opens and reads these sites: {sites}",
   "在这些网站上帮你填写": "Fills in forms on these sites",
   "下载需要的文件": "Downloads files it needs",
+  "把申请准备好，交给你检查和提交": "Prepares applications for you to check and submit",
   "找公开岗位，和你的经历比对": "Finds public jobs and compares them with your experience",
   "读取你的简历、经历和常用回答": "Reads your resumes, experiences and saved answers",
   "读取你的求职邮件": "Reads your job mail",
@@ -92,10 +94,12 @@ export const loopMessages: Record<string, string> = {
   "不直接改你的投递和面试安排：每一条都先问你":
     "It never changes your applications or interviews by itself: it asks about each one",
   "岗位都看完、你也处理完之后就结束": "It ends when all jobs are checked and you are done with them",
-  "会一直定时检查，直到你停掉它": "It keeps checking until you stop it",
+  "会一直定期检查，直到你停掉它": "It keeps checking until you stop it",
   "做完就结束": "It ends when the work is done",
   "最晚到 {time}，到时自动停止": "It stops by itself on {time} at the latest",
   "关掉 Coolto 就暂停，下次打开接着做": "It pauses when you close Coolto and goes on when you open it again",
+  "关掉 Coolto 就停下；做到一半的，下次打开后点「继续」":
+    "It stops when you close Coolto. If it was in the middle of something, press Resume next time",
   "你随时可以在任务页停掉它": "You can stop it at any time on the task page",
   "合适的标准": "Good match",
   "匹配分 80 以上": "Score of 80 or more",

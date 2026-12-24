@@ -17,6 +17,10 @@ export function isRetiredLoop(grant: LoopGrant): boolean {
   return RETIRED_LOOPS.has(loopKindOf(grant));
 }
 
+export function isInboxCheck(grant: LoopGrant): boolean {
+  return loopKindOf(grant) === "mail_app_schedule";
+}
+
 /** Ends what an older version left queued or waiting, before anything could wake it. */
 export async function stopRetiredTasks(services: AgentHarnessServices): Promise<void> {
   const retired = await services.grants.retiredTaskIds();
