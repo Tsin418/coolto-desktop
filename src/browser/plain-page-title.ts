@@ -1,6 +1,6 @@
 /** Addresses in somebody else's text are broken up, so that they do not count as named by the user. */
 export function withoutAddresses(text: string): string {
-  return text.replace(/[\p{L}\p{N}_-]+(?:[.。．｡][\p{L}\p{N}_-]+)+/gu, (name) =>
+  return text.replace(/(?<![\p{L}\p{N}_-])[\p{L}\p{N}_-]+(?:[.。．｡][\p{L}\p{N}_-]+)+/gu, (name) =>
     /^\d+\.\d+\p{Script=Han}*$/u.test(name) ? name : name.replace(/[.。．｡]/gu, " "));
 }
 

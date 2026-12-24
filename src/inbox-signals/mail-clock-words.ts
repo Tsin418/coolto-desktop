@@ -12,7 +12,7 @@ interface Clock { index: number; end: number; hour: number; minute: number; half
 
 const MARK = "凌晨|清晨|早上|早晨|上午|中午|午间|下午|午后|傍晚|晚上|今晚|明晚|今早|明早|晚|早";
 const CLOCKS = new RegExp(
-  `(${MARK})?\\s*(?<![\\d+]|\\d[.:/])(\\d{1,2})(?:` +
+  `(?:(${MARK})\\s*)?(?<![\\d+]|\\d[.:/])(\\d{1,2})(?:` +
   "\\s*:\\s*(\\d{2})(?::\\d{2})?(?![\\d:])(?:\\s*([ap])\\.?\\s?m\\b\\.?)?" +
   "|\\s*[点时](?![间长候区刻])(?:\\s*(半|[一1三3]刻|\\d{1,2}(?!\\d)))?(?:\\s*分(?!钟))?" +
   "|(?:\\.(\\d{2}))?\\s*([ap])\\.?\\s?m\\b\\.?)|\\b(noon|midday)\\b", "giu",
@@ -27,7 +27,7 @@ export function readClockWords(text: string): MailClockWords[] {
     const minute = match[3] ?? match[6] ?? quarter(match[5]);
     clocks.push(match[8]
       ? { index: match.index, end: match.index + match[0].length, hour: 12, minute: 0, half: "pm" }
-      : { index: match.index + (/^\s*/u.exec(match[0])?.[0].length ?? 0), end: match.index + match[0].length,
+      : { index: match.index, end: match.index + match[0].length,
         hour: Number(match[2]), minute: Number(minute ?? 0),
         half: match[1] ?? (match[4] ?? match[7] ? `${(match[4] ?? match[7])!.toLowerCase()}m` : "") });
   }

@@ -9,7 +9,8 @@ const WRAPPED_LINE = 50;
 export function hasBullet(line: string): boolean { return BULLET.test(line); }
 
 export function withoutBullet(line: string): string {
-  return line.replace(BULLET, "").replace(/[；;，,]+$/u, "").trim();
+  // Starts only where a run of marks starts; trying it at each of 50,000 commas took seconds.
+  return line.replace(BULLET, "").replace(/(?<![；;，,])[；;，,]+$/u, "").trim();
 }
 
 /** Longer gaps mean nothing more, and the rules that look for words around them would take seconds. */

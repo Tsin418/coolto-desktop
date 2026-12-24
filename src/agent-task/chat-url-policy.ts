@@ -33,7 +33,7 @@ export function chatUrlBlockReason(input: {
 
 /** Without what the app added to a message, and without 「…」, which quotes the title of a page, job or resume. */
 function ownWords(text: string): string {
-  return text.replace(/<(jd_reference|resume_reference|attachment_notice)>[\s\S]*?<\/\1>/gu, " ").replace(/「[^」]*」/gu, " ");
+  return text.replace(/<(jd_reference|resume_reference|attachment_notice)>[\s\S]*?<\/\1>/gu, " ").replace(/「[^」]*(?:」|$)/gu, " ");
 }
 
 /** A job is read from its link only when the call says so; otherwise the link is just kept with it. */
