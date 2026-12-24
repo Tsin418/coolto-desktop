@@ -168,6 +168,11 @@ test("a note tells similar files apart, and stays until the user removes it", as
     await assert.rejects(files.rename(id, title, "长".repeat(61)), /备注不能超过 60 个字符/u);
     assert.equal((await files.list())[0]!.note, "产品方向 英文版");
     assert.equal("note" in await files.rename(id, title, ""), false);
+    // The window sends these: a missing title was once stored as the word "undefined".
+    for (const wrong of [[undefined], [{}], [title, null], [title, 5]]) {
+      await assert.rejects(files.rename(id, ...wrong as [string]), /名称不能为空/u);
+    }
+    assert.equal((await files.list())[0]!.title, title);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

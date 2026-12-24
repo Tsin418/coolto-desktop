@@ -1,6 +1,8 @@
 import { createRequire } from "node:module";
 
 import { readableParseError } from "./file-parse-errors.js";
+import { unpacksTooLarge } from "./material-limits.js";
+import { pdfUnpacksTooLarge } from "./pdf-size-limit.js";
 import { pdfjsDataOptions } from "./pdfjs-data-paths.js";
 import { ensurePdfEnvironment, loadPdfjs } from "./pdfjs-environment.js";
 
@@ -12,6 +14,7 @@ const MAX_PREVIEW_HEIGHT = 2_200;
 
 /** The first page as a picture, drawn on this computer. */
 export async function pdfFirstPage(filename: string, content: Uint8Array): Promise<{ png: Uint8Array; pageCount: number }> {
+  if (pdfUnpacksTooLarge(Buffer.from(content))) throw unpacksTooLarge(filename);
   await ensurePdfEnvironment();
   const { createCanvas } = nodeRequire("@napi-rs/canvas") as typeof import("@napi-rs/canvas");
   const { getDocument } = loadPdfjs(nodeRequire);

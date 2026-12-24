@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { deflateSync } from "node:zlib";
 
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
@@ -40,4 +41,13 @@ test("the window gets a picture of a PDF, nothing for a Word file, and never a p
   type = "docx";
   assert.equal(await originalResumePreview(repository, { fileId: ID }), undefined);
   await assert.rejects(originalResumePreview(repository, { fileId: "../x" }), /无效的投递文件/u);
+});
+
+test("a file that unpacks to far more than a page holds is not drawn", async () => {
+  const drawing = deflateSync(Buffer.alloc(40 * 1024 * 1024, " "));
+  const pdf = Buffer.concat([
+    Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Length ${drawing.length} /Filter /FlateDecode >>\nstream\n`), drawing,
+    Buffer.from("\nendstream\nendobj\n"),
+  ]);
+  await assert.rejects(pdfFirstPage("resume.pdf", pdf), /“resume\.pdf”展开后的内容太多/u);
 });

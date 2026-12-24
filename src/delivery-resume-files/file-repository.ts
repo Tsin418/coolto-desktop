@@ -83,6 +83,9 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
 
   /** Without a note the one the file has stays; an empty one removes it. */
   public async rename(fileId: string, title: string, note?: string): Promise<DeliveryResumeFile> {
+    if (typeof title !== "string" || (note !== undefined && typeof note !== "string")) {
+      throw new Error("投递文件名称不能为空");
+    }
     const nextTitle = title.trim();
     const nextNote = note?.replace(/\s+/gu, " ").trim();
     if (nextNote && nextNote.length > MAX_DELIVERY_RESUME_NOTE_CHARS) {

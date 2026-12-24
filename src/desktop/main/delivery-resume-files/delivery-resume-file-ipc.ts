@@ -33,8 +33,7 @@ export function registerDeliveryResumeFileIpc(
   ipcMain.handle(
     "delivery-resume-files:rename",
     async (_event, input: DeliveryResumeFileRenameInput) =>
-      (await getRepository()).rename(
-        input.fileId, String(input.title), input.note === undefined ? undefined : String(input.note)),
+      (await getRepository()).rename(input.fileId, input.title, input.note),
   );
   ipcMain.handle(
     "delivery-resume-files:preview",
