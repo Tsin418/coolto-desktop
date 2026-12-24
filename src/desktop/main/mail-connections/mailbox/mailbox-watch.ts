@@ -4,7 +4,8 @@ import { setImmediate } from "node:timers/promises";
 import { connectionError, ImapError, needsTheUser, type ImapProblem } from "../../../../inbox-signals/imap/imap-error.js";
 import type { ImapInboxAdapter } from "../../../../inbox-signals/imap/imap-inbox-adapter.js";
 import type { ImapAccount } from "../../../../inbox-signals/imap/imap-session.js";
-import { looksLikePassword, mailboxAccount, type MailboxAccount } from "../../../../inbox-signals/mailbox/mail-services.js";
+import type { InboxMessagePayloadV1 } from "../../../../inbox-signals/inbox-signal-types.js";
+import { looksLikePassword, mailboxAccount, signIn } from "../../../../inbox-signals/mailbox/mail-services.js";
 import { worthReading, type NoticeClock } from "../../../../inbox-signals/mailbox/mailbox-notice.js";
 import type { FoundNoticeView, MailboxConnectResult, MailboxInput, MailboxState } from "../../../shared/types/mailboxes.js";
 import type { NoticeCheckView } from "../../../shared/types/notices.js";
@@ -39,6 +40,7 @@ export class MailboxWatch {
   #running: Promise<void> | undefined;
   #stop = new AbortController();
   #connecting: AbortController | undefined;
+  readonly #asked = new Map<string | undefined, Promise<MailboxState>>();
   readonly #nextLook = new Map<string, number>();
 
   public constructor(private readonly input: MailboxWatchInput) {}
@@ -75,7 +77,16 @@ export class MailboxWatch {
   }
 
   /** A stopped mailbox is only tried again when the user asks for exactly this one. */
-  public async check(id?: string): Promise<MailboxState> {
+  public check(id?: string): Promise<MailboxState> {
+    const asked = this.#asked.get(id);
+    // Pressed twice, it is one look: mail services count how often somebody signs in.
+    if (asked) return asked;
+    const look = this.#checkNow(id).finally(() => this.#asked.delete(id));
+    this.#asked.set(id, look);
+    return look;
+  }
+
+  async #checkNow(id: string | undefined): Promise<MailboxState> {
     // A look on its way may have begun before the mail the user is waiting for came in.
     await this.#running?.catch(() => undefined);
     await this.#look((item) => id === undefined ? !item.stopped : item.id === id);
@@ -175,14 +186,16 @@ export class MailboxWatch {
           connection: { id, provider: "imap", ...signIn(mailbox) }, cursor: mailbox.cursor, maxResults: MAILS_AT_ONCE,
           wants: (head) => worthReading(head, companies), signal,
         });
-        if (await current() !== mailbox) return [];
-        const state = await this.#state();
         for (const mail of messages) {
-          const notice = addNotice(state, mail, { companies, clock: this.input.clock(), id: randomUUID() });
+          // Reading hundreds of mails at once would hold up the window.
+          await setImmediate();
+          if (await current() !== mailbox) return [];
+          const notice = this.#add(await this.#state(), mail, companies);
           if (notice) added.push(notice);
         }
+        if (await current() !== mailbox) return [];
         mailbox.cursor = cursor;
-        await this.#save(state, messages.length > 0);
+        await this.#save(await this.#state(), messages.length > 0);
         if (!this.input.adapter.hasMore(cursor)) break;
       }
     } catch (cause) {
@@ -195,6 +208,12 @@ export class MailboxWatch {
     Object.assign(mailbox, { problem, stopped: problem !== null && needsTheUser(problem) }, problem ? {} : { lastCheckedAt: new Date(now).toISOString() });
     await this.#save(await this.#state(), false);
     return first ? [] : added;
+  }
+
+  /** A mail the rules cannot take must not hold up the ones after it. */
+  #add(state: SavedMailboxes, mail: InboxMessagePayloadV1, companies: readonly string[]): SavedNotice | null {
+    try { return addNotice(state, mail, { companies, clock: this.input.clock(), id: randomUUID() }); }
+    catch { return null; }
   }
 
   async #present(notices: readonly SavedNotice[]): Promise<{ notice: SavedNotice; view: FoundNoticeView | null }[]> {
@@ -219,9 +238,4 @@ export class MailboxWatch {
     await this.input.store.write(state);
     if (tell) this.input.changed();
   }
-}
-
-/** iCloud wants the part before the @, every other service the whole address. */
-function signIn({ service, address, host, code }: MailboxAccount): ImapAccount {
-  return { host, code, user: service === "icloud" ? address.slice(0, address.lastIndexOf("@")) : address };
 }

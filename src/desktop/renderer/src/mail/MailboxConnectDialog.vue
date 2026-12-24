@@ -18,7 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const address = ref(props.mailbox?.address ?? "");
 const service = ref<MailServiceId | "">(props.mailbox?.service ?? "");
-const host = ref("");
+const host = ref(props.mailbox?.service === "other" ? props.mailbox.host : "");
 const code = ref("");
 const busy = ref(false);
 const done = ref(false);
@@ -34,8 +34,12 @@ const outlook = computed(() => isOutlookAddress(address.value));
 const ready = computed(() => Boolean(address.value.trim() && service.value && code.value.trim() &&
   (service.value !== "other" || host.value.trim())) && !outlook.value);
 
-// The end of the address tells which service it is, except for a company's own domain.
-watch(address, (value) => { service.value = serviceOfAddress(value) ?? service.value; });
+// The end of the address tells which service it is, except for a company's own domain. What another
+// address told before does not count for that one: its code would go to the wrong service.
+watch(address, (value, before) => {
+  const told = serviceOfAddress(value);
+  if (told || service.value === serviceOfAddress(before)) service.value = told ?? "";
+});
 watch([address, service, host, code], () => { error.value = undefined; });
 
 /** Escape and a click beside the dialog never throw away a code that is shown only once. */

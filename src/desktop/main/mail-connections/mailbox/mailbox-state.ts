@@ -1,5 +1,5 @@
 import type { ImapProblem } from "../../../../inbox-signals/imap/imap-error.js";
-import type { MailboxAccount } from "../../../../inbox-signals/mailbox/mail-services.js";
+import { MAIL_SERVICES, type MailboxAccount } from "../../../../inbox-signals/mailbox/mail-services.js";
 import type { MailboxState } from "../../../shared/types/mailboxes.js";
 
 export interface SavedMailbox extends MailboxAccount {
@@ -15,6 +15,8 @@ export interface SavedNotice {
   mailboxId: string;
   mail: string;
   news: string | null;
+  /** The address it came from. */
+  sender?: string;
   subject: string;
   text: string;
   receivedAt: string;
@@ -48,7 +50,9 @@ export function savedMailboxes(value: unknown): SavedMailboxes {
   if (!value || typeof value !== "object") return structuredClone(NO_MAILBOXES);
   const saved = value as Partial<SavedMailboxes>;
   const mailboxes = list(saved.mailboxes).filter((item): item is SavedMailbox =>
-    texts(item, ["id", "service", "address", "host", "code"]));
+    texts(item, ["id", "service", "address", "host", "code"]))
+    // The page has a name for each service; the server to ask is saved on its own.
+    .map((item) => MAIL_SERVICES.some(({ id }) => id === item.service) ? item : { ...item, service: "other" as const });
   const known = new Set(mailboxes.map((item) => item.id));
   const own = <T extends { mailboxId: string }>(items: T[]): T[] => items.filter((item) => known.has(item.mailboxId));
   return {
@@ -69,8 +73,8 @@ export function trimmed(state: SavedMailboxes, now: number): SavedMailboxes {
 
 export function mailboxState({ mailboxes, notify }: SavedMailboxes, checking: boolean): MailboxState {
   return {
-    checking, notify, mailboxes: mailboxes.map(({ id, service, address, lastCheckedAt, problem, stopped }) =>
-      ({ id, service, address, lastCheckedAt: lastCheckedAt ?? null, problem: problem ?? null, stopped: Boolean(stopped) })),
+    checking, notify, mailboxes: mailboxes.map(({ id, service, address, host, lastCheckedAt, problem, stopped }) =>
+      ({ id, service, address, host, lastCheckedAt: lastCheckedAt ?? null, problem: problem ?? null, stopped: Boolean(stopped) })),
   };
 }
 

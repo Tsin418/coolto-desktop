@@ -62,6 +62,11 @@ async function another(): Promise<void> {
   done.value = undefined;
   await focusInitial();
 }
+/** The button that opened the other dialog went away with this one. */
+async function connected(): Promise<void> {
+  connecting.value = false;
+  await focusInitial();
+}
 async function focusInitial(): Promise<void> {
   await nextTick();
   focus.dialog.value?.querySelector<HTMLElement>("[data-loop-initial-focus]")?.focus();
@@ -108,7 +113,7 @@ function pick(event: Event): void {
 </script>
 
 <template>
-  <MailboxConnectDialog v-if="connecting" :api="api" @close="connecting = false" />
+  <MailboxConnectDialog v-if="connecting" :api="api" @close="connected" />
   <div v-else class="dialog-backdrop loop-dialog-backdrop" @mousedown.self="leave">
     <form ref="dialog" class="dialog-card loop-dialog app-scrollbar" role="dialog" aria-modal="true" aria-labelledby="mail-update-title"
       @submit.prevent="done ? emit('close') : recognized ? save() : emit('submit', notice.trim())" @keydown="focus.keydown"

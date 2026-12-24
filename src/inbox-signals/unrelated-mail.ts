@@ -1,5 +1,5 @@
 import type { InboxMessagePayloadV1 } from "./inbox-signal-types.js";
-import { namesCompany } from "./mail-company.js";
+import { companyFinder } from "./mail-company.js";
 import { looksLikeBulkMail } from "./mail-security.js";
 import { savedApplications, type ApplicationPages } from "./saved-applications.js";
 
@@ -18,7 +18,7 @@ export function clearlyUnrelated(
 ): boolean {
   const text = `${mail.sender}\n${mail.subject}\n${mail.bodyText}`;
   if (mail.direction !== "received" || !looksLikeBulkMail(text)) return false;
-  if (companies.some((name) => namesCompany([text], name))) return false;
+  if (companies.some(companyFinder([text]))) return false;
   const words = `${mail.subject}\n${mail.bodyText}`;
   return OPENINGS.test(mail.subject) ? !APPLICATION.test(words) : !JOB.test(words);
 }

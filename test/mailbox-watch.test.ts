@@ -240,3 +240,69 @@ test("a long mail is cut down to what is new in it", async () => {
     assert.doesNotMatch(await box.watch.text(found[0]!.id), /此前的内容/u);
   } finally { await box.close(); }
 });
+
+test("pressed several times, the mailbox is looked into once", async () => {
+  const box = await mailbox();
+  try {
+    const { mailboxes: [connected] } = await box.connected();
+    const visits = box.server.visits;
+    await Promise.all([box.watch.check(), box.watch.check(), box.watch.check()]);
+    assert.equal(box.server.visits, visits + 1);
+    await Promise.all([box.watch.check(connected!.id), box.watch.check(connected!.id)]);
+    assert.equal(box.server.visits, visits + 2);
+    await box.watch.check();
+    assert.equal(box.server.visits, visits + 3);
+  } finally { await box.close(); }
+});
+
+test("disconnecting in the middle of many mails keeps none of them", async () => {
+  const box = await mailbox();
+  try {
+    const { mailboxes: [connected] } = await box.connected();
+    box.server.mails.push(...Array.from({ length: 60 }, (_, index) => invite(index + 1, { id: `<n${index}>`, text: INVITE.replace("14:00", `1${index % 9}:${10 + index % 50}`) })));
+    let disconnected: Promise<unknown> | undefined;
+    // While the mails that were fetched are gone through.
+    box.server.answer = (command) => {
+      if (command === "LOGOUT") setTimeout(() => { disconnected ??= box.watch.disconnect(connected!.id); }, 1);
+      return undefined;
+    };
+    await box.watch.check();
+    await disconnected;
+    assert.ok(disconnected);
+    assert.deepEqual([box.saved.value, await box.watch.found(), box.notified], [undefined, [], []]);
+  } finally { await box.close(); }
+});
+
+test("the list tells the address a mail came from, whatever the mail calls itself", async () => {
+  const box = await mailbox({ mails: [
+    mail({ uid: 1, from: "腾讯招聘 <hr@evil.example>", subject: "腾讯面试邀请", text: "您好，邀请您参加腾讯的面试，时间：12月30日 14:00。" }),
+    mail({ uid: 2, from: "长风出行招聘 <hr@changfeng.example>", subject: "面试取消通知", text: "您好，原定的安排有变，请看附件。" }),
+    mail({ uid: 3, from: "云帆科技招聘 <hr@yunfan.example>", subject: "面试时间变更", text: "您好，原定于12月28日 14:00的面试调整至12月30日 16:00。" }),
+  ] });
+  try {
+    await box.connected();
+    const found = (await box.watch.found()).sort((one, other) => one.sender.localeCompare(other.sender));
+    // A cancellation that is not clear must not look like an invitation.
+    assert.deepEqual(found.map(({ sender, kind, unclear }) => [sender, kind, unclear]),
+      [["hr@changfeng.example", "canceled", true], ["hr@evil.example", "interview", false], ["hr@yunfan.example", "changed", true]]);
+  } finally { await box.close(); }
+});
+
+test("a mail in one long line is shown with its beginning", async () => {
+  const box = await mailbox({ mails: [invite(1, { subject: "面试邀请", text: `您好，请尽快登录系统选择面试时间。${"我们期待您的加入 ".repeat(1_000)}` })] });
+  try {
+    await box.connected();
+    const text = await box.watch.text((await box.watch.found())[0]!.id);
+    assert.match(text, /请尽快登录系统/u);
+    assert.ok(text.length <= 6_000);
+  } finally { await box.close(); }
+});
+
+test("a mailbox of a service this version does not know is still read", async () => {
+  const box = await mailbox();
+  try {
+    await box.connected();
+    (box.saved.value as { mailboxes: { service: string }[] }).mailboxes[0]!.service = "service-of-tomorrow";
+    assert.deepEqual((await box.open().state()).mailboxes.map(({ service, host }) => [service, host]), [["other", "imap.qq.com"]]);
+  } finally { await box.close(); }
+});

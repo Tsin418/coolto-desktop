@@ -1,6 +1,7 @@
 import {
   mailKey, newsKey, noticeText, readMailNotice, replaces, type MailNotice, type NoticeClock,
 } from "../../../../inbox-signals/mailbox/mailbox-notice.js";
+import { senderAddress } from "../../../../inbox-signals/imap/visible-text.js";
 import type { InboxMessagePayloadV1 } from "../../../../inbox-signals/inbox-signal-types.js";
 import type { FoundNoticeView } from "../../../shared/types/mailboxes.js";
 import type { NoticeCheckView } from "../../../shared/types/notices.js";
@@ -27,7 +28,7 @@ export async function presentNotice(
   const saved = target && "applicationId" in target && view.recognized
     ? view.applications.find((item) => item.id === target.applicationId) : undefined;
   return {
-    id: notice.id, subject: notice.subject, receivedAt: notice.receivedAt,
+    id: notice.id, subject: notice.subject, sender: notice.sender ?? "", receivedAt: notice.receivedAt,
     kind: read.kind, at: read.at, due: read.due, unclear: read.unclear || !view.recognized,
     companyName: saved?.companyName ?? read.companyName, roleName: saved?.roleName ?? read.roleName,
   };
@@ -49,7 +50,8 @@ export function addNotice(state: SavedMailboxes, mail: InboxMessagePayloadV1, in
   const outdated = outdatedBy(state, read, mail.receivedAt, clock);
   settle(state, outdated, clock.now);
   const notice = {
-    id: input.id, mailboxId: mail.connectionId, mail: key, news, subject: mail.subject.slice(0, 300), text,
+    id: input.id, mailboxId: mail.connectionId, mail: key, news, sender: senderAddress(mail.sender),
+    subject: mail.subject.slice(0, 300), text,
     receivedAt: mail.receivedAt, ...outdated.length > 0 ? { replaces: true } : {},
   };
   state.found.push(notice);

@@ -25,7 +25,10 @@ const { state, found, error } = mail;
 const connecting = ref(false);
 const hintClosed = ref(localStorage.getItem(HINT) === "closed");
 const opening = ref<string>();
-const stopped = computed(() => state.value?.mailboxes.find((item) => item.stopped));
+/** One the user has to do something about, or that nothing could be read from for a day. */
+const unread = computed(() => state.value?.mailboxes.find((item) => item.stopped) ??
+  (state.value?.checking ? undefined : state.value?.mailboxes.find((item) =>
+    item.problem && !(Date.parse(item.lastCheckedAt ?? "") > props.now - 86_400_000))));
 const lastLook = computed(() => state.value?.mailboxes.map((item) => item.lastCheckedAt ?? "").sort().at(-1));
 
 function closeHint(): void {
@@ -51,6 +54,7 @@ async function open(id: string): Promise<void> {
         <div class="today-copy">
           <strong>{{ foundNoticeTitle(item, now) }}</strong>
           <p><span v-if="item.unclear">{{ $t('有些内容没读懂，请看原文') }}</span><span v-if="item.companyName && item.roleName">{{ item.roleName }}</span>
+            <span v-if="item.sender">{{ item.sender }}</span>
             <span>{{ $tf('{time} 收到', { time: timeLabel(Date.parse(item.receivedAt), now) }) }}</span></p>
         </div>
         <div class="today-actions">
@@ -61,9 +65,9 @@ async function open(id: string): Promise<void> {
       </li>
     </TodaySection>
 
-    <p v-if="stopped" class="mail-found-line attention" role="status">
+    <p v-if="unread" class="mail-found-line attention" role="status">
       <TriangleAlert :size="14" aria-hidden="true" />
-      <span>{{ $tf('{address} 读不了：{reason}', { address: stopped.address, reason: $t(LOOK_PROBLEMS[stopped.problem ?? 'rejected']) }) }}</span>
+      <span>{{ $tf('{address} 读不了：{reason}', { address: unread.address, reason: $t(LOOK_PROBLEMS[unread.problem ?? 'rejected']) }) }}</span>
       <button class="today-text-button" type="button" @click="openSettings('connections')">{{ $t('去处理') }}</button>
     </p>
     <p v-else-if="state.mailboxes.length && !found.length" class="mail-found-line">

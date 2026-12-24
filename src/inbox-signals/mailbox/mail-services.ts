@@ -1,4 +1,5 @@
 import { canBeSent } from "../imap/imap-commands.js";
+import type { ImapAccount } from "../imap/imap-session.js";
 
 export type MailServiceId = "qq" | "netease163" | "netease126" | "sina" | "exmail" | "aliyun" | "gmail" | "icloud" | "other";
 
@@ -72,6 +73,11 @@ export function mailboxAccount(input: MailboxInput): MailboxAccount | { problem:
   if (OUTLOOK_HOST.test(host)) return { problem: "outlook" };
   if (!service || !HOST.test(host) || OWN_NETWORK.test(host)) return { problem: "host" };
   return { service: service.id, address, host, code };
+}
+
+/** iCloud wants the part before the @, every other service the whole address. */
+export function signIn({ service, address, host, code }: MailboxAccount): ImapAccount {
+  return { host, code, user: service === "icloud" ? address.slice(0, address.lastIndexOf("@")) : address };
 }
 
 /** Whether a refused code has another length than those the service gives out. */

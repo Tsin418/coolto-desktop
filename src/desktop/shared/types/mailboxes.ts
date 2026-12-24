@@ -10,6 +10,7 @@ export interface MailboxView {
   id: string;
   service: MailServiceId;
   address: string;
+  host: string;
   lastCheckedAt: string | null;
   /** Why the last look did not work. */
   problem: MailboxProblem | null;
@@ -37,6 +38,8 @@ export interface FoundNoticeView {
   /** `at` is the last moment, not the beginning. */
   due: boolean;
   subject: string;
+  /** The address it came from: a mail can call itself what it likes. Empty when it has none. */
+  sender: string;
   receivedAt: string;
 }
 

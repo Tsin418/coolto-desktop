@@ -12,10 +12,10 @@ const stored = new Map<string, string>();
 (FakeNode.prototype as any).querySelector = () => null;
 
 const box = (over: Partial<MailboxView> = {}): MailboxView =>
-  ({ id: "m1", service: "qq", address: "me@qq.com", lastCheckedAt: new Date().toISOString(), problem: null, stopped: false, ...over });
+  ({ id: "m1", service: "qq", address: "me@qq.com", host: "imap.qq.com", lastCheckedAt: new Date().toISOString(), problem: null, stopped: false, ...over });
 const notice = (over: Partial<FoundNoticeView> = {}): FoundNoticeView => ({
   id: "n1", kind: "interview", unclear: false, companyName: "星河科技", roleName: "后端开发工程师", at: "2027-01-06T06:00:00.000Z", due: false,
-  subject: "面试邀请", receivedAt: "2026-12-25T01:00:00.000Z", ...over,
+  subject: "面试邀请", sender: "hr@xinghe.example", receivedAt: "2026-12-25T01:00:00.000Z", ...over,
 });
 
 function host(input: { state?: Partial<MailboxState>; found?: FoundNoticeView[]; answer?: MailboxConnectResult } = {}) {
@@ -99,6 +99,7 @@ test("what was found is one line each, opened with its text or taken off the lis
   const page = await show("MailFoundNotices", { api, now: Date.parse("2026-12-25T02:00:00.000Z"), offer: true, onOpen: (value: unknown) => opened.push(value) });
   const rows = page.root.byClass("today-row").map((node) => node.text);
   assert.match(rows[0]!, /可能是面试通知：星河科技，1月6日/u);
+  assert.match(rows[0]!, /hr@xinghe\.example/u);
   assert.match(rows[1]!, /可能是笔试通知：在线测评邀请，1月8日.* 前/u);
   await page.press("核对");
   assert.deepEqual(opened, [{ id: "n1", text: "发件人：星河科技\n邀请您参加面试" }]);
@@ -142,4 +143,45 @@ test("a found mail opens the check already filled in, and is dealt with once it 
   assert.deepEqual(calls, ["dismiss n1"]);
   assert.equal(page.button("再贴一条"), undefined);
   page.unmount();
+});
+
+test("a code never goes to the service of an address that was typed before", async () => {
+  const { api, calls } = host();
+  const page = await show("MailboxConnectDialog", { api });
+  await page.fill("mailbox-address", "me@qq.com");
+  await page.fill("mailbox-code", "abcdefghijklmnop");
+  await page.fill("mailbox-address", "me@company.example");
+  assert.equal(page.button("连接")!.props.disabled, true, "the service has to be chosen again");
+  await page.submit();
+  assert.deepEqual(calls, []);
+  page.unmount();
+});
+
+test("a new code for a mailbox with a server of its own does not ask for the server again", async () => {
+  const { api, calls } = host();
+  const page = await show("MailboxConnectDialog", { api, mailbox: box({ service: "other", address: "me@company.example", host: "imap.company.example" }) });
+  await page.fill("mailbox-code", "secret");
+  await page.submit();
+  assert.deepEqual(calls, [`connect ${JSON.stringify({ service: "other", address: "me@company.example", code: "secret", host: "imap.company.example" })}`]);
+  page.unmount();
+});
+
+test("a very long subject leaves room for the time and the other mails", async () => {
+  const { api } = host({ state: { mailboxes: [box()] }, found: [notice({ companyName: "", subject: `Interview ${"W".repeat(290)}` })] });
+  const page = await show("MailFoundNotices", { api, now: Date.parse("2026-12-25T02:00:00.000Z"), offer: true });
+  const title = page.root.byTag("strong")[0]!.text;
+  assert.match(title, /Interview W+…，1月6日/u);
+  assert.doesNotMatch(page.root.text, /W{70}/u);
+  page.unmount();
+});
+
+test("Today says when a mailbox could not be read for a day, or not once", async () => {
+  const now = Date.parse("2026-12-25T02:00:00.000Z");
+  for (const [lastCheckedAt, told] of [[null, true], ["2026-12-23T02:00:00.000Z", true], ["2026-12-25T01:00:00.000Z", false]] as const) {
+    const { api } = host({ state: { mailboxes: [box({ problem: "network", lastCheckedAt })] } });
+    const page = await show("MailFoundNotices", { api, now, offer: true });
+    assert.equal(/me@qq\.com 读不了：没连上邮箱/u.test(page.root.text), told, String(lastCheckedAt));
+    assert.doesNotMatch(page.root.text, /正在看新邮件/u);
+    page.unmount();
+  }
 });

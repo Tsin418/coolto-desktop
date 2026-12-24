@@ -4,7 +4,7 @@ import { resolveInstant, wallTimeOf } from "../../tracker/zoned-instant.js";
 import type { MailTextLanguage } from "../calendar-invite.js";
 import type { MailHead } from "../imap/imap-inbox-adapter.js";
 import type { InboxMessagePayloadV1 } from "../inbox-signal-types.js";
-import { comparable, companyNames, namesCompany } from "../mail-company.js";
+import { companyFinder, comparable, companyNames } from "../mail-company.js";
 import { mailAsText } from "../mail-file-text.js";
 import { mailSegments } from "../mail-segments.js";
 import { looksLikeBulkMail } from "../mail-security.js";
@@ -51,7 +51,7 @@ export function noticeText(mail: InboxMessagePayloadV1, companies: readonly stri
   const tells = SUBJECT.test(mail.subject) && !ADVICE.test(mail.subject);
   const bulk = looksLikeBulkMail(mail.bodyText);
   const about = `${mail.sender}\n${mail.subject}\n${mail.bodyText}`;
-  const known = companies.some((name) => namesCompany([about], name));
+  const known = companies.some(companyFinder([about]));
   if (bulk && !tells && !known || !known && !WORK.test(about)) return null;
   // The way to unsubscribe under an invitation does not make it an advertisement.
   const body = bulk ? mail.bodyText.split("\n").filter((line) => !looksLikeBulkMail(line)).join("\n") : mail.bodyText;
@@ -73,8 +73,7 @@ export function readMailNotice(text: string, clock: NoticeClock): MailNotice | n
   if (!update || update.change === "screening" && !update.deadline) {
     const subject = /^(?:主题|Subject)[:：] ?(.*)$/mu.exec(text)?.[1] ?? "";
     if (!SUBJECT.test(subject)) return null;
-    const kind = /面试|interview/iu.test(subject) ? "interview" : /笔试|测评|assessment|coding/iu.test(subject) ? "test" : "offer";
-    return { ...base, kind, unclear: true };
+    return { ...base, kind: kindOfSubject(subject), unclear: true };
   }
   const instant = (value: string, zone?: string): number =>
     resolveInstant(/T/u.test(value) ? value : `${value}T23:59`, zone ?? clock.deviceZone);
@@ -96,6 +95,13 @@ export function readMailNotice(text: string, clock: NoticeClock): MailNotice | n
   }
 }
 
+/** "面试取消" must not look like an invitation only because its text was not clear. */
+function kindOfSubject(subject: string): MailNoticeKind {
+  if (!/面试|interview/iu.test(subject)) return /笔试|测评|assessment|coding/iu.test(subject) ? "test" : "offer";
+  if (/取消|cancel/iu.test(subject)) return "canceled";
+  return /改期|变更|更改|调整|改到|resched|\bchange/iu.test(subject) ? "changed" : "interview";
+}
+
 /** Without the mails it answers, which make a text too long to be read. */
 function newestPart(text: string, tells: boolean, clock: NoticeClock): string {
   if (text.length <= LONGEST) return text;
@@ -104,7 +110,10 @@ function newestPart(text: string, tells: boolean, clock: NoticeClock): string {
   const lines = plain.slice(0, mailSegments(plain, today)[0]?.end).trimEnd().split("\n").length;
   const newest = text.split("\n").slice(0, lines).join("\n");
   // The news stands above the small print of the employer.
-  return newest.length <= LONGEST || !tells ? newest : newest.slice(0, newest.lastIndexOf("\n", LONGEST) + 1 || LONGEST).trimEnd();
+  if (newest.length <= LONGEST || !tells) return newest;
+  const end = newest.lastIndexOf("\n", LONGEST);
+  // Some systems write the whole mail in one line.
+  return newest.slice(0, end > LONGEST / 2 ? end : LONGEST).trimEnd();
 }
 
 /** The same mail in two mailboxes, or listed again under another number. */
