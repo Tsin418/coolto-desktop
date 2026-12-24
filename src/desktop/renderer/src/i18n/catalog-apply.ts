@@ -88,7 +88,7 @@ export const applyMessages: Record<string, string> = {
   "附件名要求": "File name format",
   "例如：姓名-学校-岗位": "For example: name-school-job",
   "不用邮箱投": "Not by mail",
-  "岗位描述里没有写邮箱和命名要求。": "The posting names no address and no naming rules.",
+  "没有读到特别的投递要求。": "No special rules were found.",
   "修改投递要求": "Edit these",
   "补充截止日期等要求": "Add a closing date or rules",
   "投递时写的文字": "Application texts",
@@ -109,5 +109,6 @@ export const applyMessages: Record<string, string> = {
   "要求太长，请缩短到 500 个字符以内": "Shorten the wish to 500 characters",
   "文件名太长": "The file name is too long",
   "收件邮箱无效": "The recipient is not valid",
-  "模型没有回应，请稍后重试": "The model did not answer. Try again later",
+  "模型没有写完就停了，请重试，或在「设置」里换一个模型": "The model stopped before it was finished. Try again, or choose another model in Settings",
+  "没能打开邮件程序。可以把收件人、标题和正文复制到网页邮箱里发送": "The mail program did not open. Copy the recipient, subject and text into your webmail instead",
 };

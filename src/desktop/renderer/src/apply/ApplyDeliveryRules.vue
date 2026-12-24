@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Pencil } from "@lucide/vue";
-import { computed, reactive, ref } from "vue";
+import { computed, nextTick, reactive, ref, useTemplateRef } from "vue";
 
 import type { JobRepositoryJd, PostingDelivery } from "@desktop/types";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
@@ -21,7 +21,10 @@ const saving = ref(false);
 const error = ref("");
 const form = reactive({ email: "", mailSubject: "", attachmentName: "", deadline: "" });
 
-function edit(): void {
+const firstField = useTemplateRef<HTMLInputElement>("firstField");
+const editButton = useTemplateRef<HTMLButtonElement>("editButton");
+
+async function edit(): Promise<void> {
   const { delivery } = props.job;
   Object.assign(form, {
     email: delivery.email ?? "", mailSubject: delivery.mailSubject ?? "",
@@ -29,6 +32,15 @@ function edit(): void {
   });
   error.value = "";
   editing.value = true;
+  await nextTick();
+  firstField.value?.focus();
+}
+
+/** The button that was pressed is gone, so whoever uses the keyboard would start at the top again. */
+async function close(): Promise<void> {
+  editing.value = false;
+  await nextTick();
+  editButton.value?.focus();
 }
 
 async function save(): Promise<void> {
@@ -42,7 +54,7 @@ async function save(): Promise<void> {
         attachmentName: form.attachmentName.trim() || null, deadline: form.deadline || null,
       },
     });
-    editing.value = false;
+    await close();
     announceSaved();
     emit("saved");
   } catch (cause) { error.value = desktopErrorMessage(cause); } finally { saving.value = false; }
@@ -55,7 +67,7 @@ const emailChoices = computed(() => [
 <template>
   <section class="apply-section apply-rules" :aria-label="$t('岗位的投递要求')">
     <form v-if="editing" class="apply-fields" @submit.prevent="save">
-      <label class="apply-field"><span>{{ $t('截止日期') }}</span><input v-model="form.deadline" type="date"></label>
+      <label class="apply-field"><span>{{ $t('截止日期') }}</span><input ref="firstField" v-model="form.deadline" type="date"></label>
       <div v-if="emails.length" class="apply-field">
         <span>{{ $t('投递邮箱') }}</span>
         <DialogSelect v-model="form.email" :options="emailChoices" :aria-label="$t('投递邮箱')" />
@@ -64,7 +76,7 @@ const emailChoices = computed(() => [
       <label class="apply-field"><span>{{ $t('附件名要求') }}</span><input v-model="form.attachmentName" maxlength="200" :placeholder="$t('例如：姓名-学校-岗位')"></label>
       <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
       <div class="apply-row">
-        <button class="secondary-button" type="button" :disabled="saving" @click="editing = false">{{ $t('取消') }}</button>
+        <button class="secondary-button" type="button" :disabled="saving" @click="close">{{ $t('取消') }}</button>
         <button class="primary-button" type="submit" :disabled="saving">{{ $t('保存') }}</button>
       </div>
     </form>
@@ -72,8 +84,8 @@ const emailChoices = computed(() => [
       <dl v-if="known.length">
         <template v-for="item in known" :key="item.label"><dt>{{ $t(item.label) }}</dt><dd>{{ item.value }}</dd></template>
       </dl>
-      <p v-else class="apply-note">{{ $t('岗位描述里没有写邮箱和命名要求。') }}</p>
-      <button class="repository-link-action icon-label" type="button" @click="edit">
+      <p v-else class="apply-note">{{ $t('没有读到特别的投递要求。') }}</p>
+      <button ref="editButton" class="repository-link-action icon-label" type="button" @click="edit">
         <Pencil :size="12" aria-hidden="true" />{{ $t(known.length || job.delivery.deadline ? '修改投递要求' : '补充截止日期等要求') }}
       </button>
     </template>

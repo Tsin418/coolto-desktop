@@ -50,7 +50,7 @@ async function ask(): Promise<void> {
       :readonly="Boolean(writing)" @input="edit({ body: ($event.target as HTMLTextAreaElement).value })"
     />
     <p v-if="tooLong" class="apply-note">{{ $tf('打招呼的话最好在 100 字以内，现在有 {count} 字。', { count: Array.from(value.body).length }) }}</p>
-    <p v-if="missing.length && way !== 'email'" class="apply-warning" role="status">{{ $tf('还有要补上的内容：{parts}', { parts: missing.join('、') }) }}</p>
+    <p v-if="missing.length" class="apply-warning" role="status">{{ $tf('还有要补上的内容：{parts}', { parts: missing.join('、') }) }}</p>
     <p v-if="value.doubts.length" class="apply-warning" role="status">
       {{ $tf('这些内容在你的资料里没找到，发送前请核对：{items}', { items: value.doubts.join('、') }) }}
     </p>

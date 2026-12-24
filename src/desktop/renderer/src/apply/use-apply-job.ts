@@ -25,10 +25,14 @@ export function useApplyJob(jdId: string) {
   async function load(): Promise<void> {
     const mine = ++turn;
     try {
-      const [assets, prepared] = await Promise.all([desktopApi.jobAssets.get(), desktopApi.apply.get(jdId)]);
+      const [assets, prepared] = await Promise.all([
+        desktopApi.jobAssets.get(), desktopApi.apply.get(jdId).catch((cause: unknown) => ({ cause })),
+      ]);
       if (mine !== turn) return;
+      const gone = !assets.jds.some((jd) => jd.id === jdId);
+      if ("cause" in prepared && !gone) throw prepared.cause;
       snapshot.value = assets;
-      ready.value = prepared;
+      ready.value = "cause" in prepared ? undefined : prepared;
       error.value = "";
     } catch (cause) {
       if (mine === turn) error.value = desktopErrorMessage(cause);
@@ -44,7 +48,9 @@ export function useApplyJob(jdId: string) {
   }
   function pickResume(value: string): void {
     const choice = resumes.value.find((option) => option.value === value)?.choice;
-    if (!choice) return;
+    if (choice) useResume(choice);
+  }
+  function useResume(choice: ApplyResumeChoice): void {
     pickedResume.value = { ...choice };
     void desktopApi.apply.saveChoice({ jdId, resume: { ...choice } }).catch(() => undefined);
   }
@@ -54,8 +60,9 @@ export function useApplyJob(jdId: string) {
     try {
       const file = await desktopApi.deliveryResumeFiles.importFile();
       if (!file) return;
+      // Chosen before the list is read again: another change may read it at the same time.
+      useResume({ kind: "file", id: file.id });
       await load();
-      pickResume(`file:${file.id}`);
     } catch (cause) { error.value = desktopErrorMessage(cause); }
   }
 

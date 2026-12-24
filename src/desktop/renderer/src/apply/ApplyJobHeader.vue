@@ -5,11 +5,10 @@ import { computed } from "vue";
 import type { JobRepositoryJd } from "@desktop/types";
 import RepositoryActionMenu from "../components/RepositoryActionMenu.vue";
 import { translate, translateFormat } from "../i18n/locale";
-import { desktopApi } from "../lib/desktop-api";
 import { daysLeft } from "./apply-ways";
 
 const props = defineProps<{ job: JobRepositoryJd | undefined }>();
-defineEmits<{ close: []; open: []; copyLink: [] }>();
+defineEmits<{ close: []; open: []; openOutside: []; copyLink: [] }>();
 
 const facts = computed(() => [props.job?.company, props.job?.location, props.job?.salary].filter(Boolean).join(" · "));
 const deadline = computed(() => {
@@ -40,7 +39,7 @@ const deadline = computed(() => {
           <Globe :size="14" aria-hidden="true" />{{ $t('打开岗位页') }}
         </button>
         <RepositoryActionMenu :label="$t('更多打开方式')">
-          <button class="icon-label" type="button" @click="desktopApi.shell.openExternal(job.sourceUrl)">
+          <button class="icon-label" type="button" @click="$emit('openOutside')">
             <ExternalLink :size="14" aria-hidden="true" />{{ $t('用系统浏览器打开') }}
           </button>
           <button class="icon-label" type="button" @click="$emit('copyLink')">

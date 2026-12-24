@@ -30,7 +30,8 @@ const emit = defineEmits<{
 
 const panel = useApplyJob(props.jdId);
 const { error, job, load, loading, ready, resume, resumes, way } = panel;
-const text = useApplyText({ jdId: props.jdId, way, ready, resume: computed(() => resume.value?.choice) });
+const jobName = computed(() => `${job.value?.title ?? ""}\n${job.value?.company ?? ""}`);
+const text = useApplyText({ jdId: props.jdId, way, ready, jobName, resume: computed(() => resume.value?.choice) });
 
 const typedName = ref<string>();
 const attachmentName = computed({
@@ -43,7 +44,7 @@ const recipient = computed({
   set: (value: string | null) => { pickedRecipient.value = value ?? undefined; },
 });
 const actions = useApplyActions({
-  job, way, resume, text, attachmentName, recipient,
+  job, way, resume, text, jobName, attachmentName, recipient,
   recorded: (id) => emit("recorded", id), record: (initial) => emit("record", initial),
 });
 watch(way, () => { actions.done.value = ""; actions.error.value = ""; });
@@ -55,7 +56,7 @@ function writeResume(): void {
 
 <template>
   <section class="apply-job-panel" data-testid="apply-job-panel" :aria-busy="loading">
-    <ApplyJobHeader :job="job" @close="emit('close')" @open="actions.openJobPage" @copy-link="job?.sourceUrl && actions.copy(job.sourceUrl)" />
+    <ApplyJobHeader :job="job" @close="emit('close')" @open="actions.openJobPage" @open-outside="actions.openOutside" @copy-link="job?.sourceUrl && actions.copy(job.sourceUrl)" />
     <div class="apply-scroll app-scrollbar">
       <p v-if="loading && !job" class="apply-note">{{ $t('正在读取…') }}</p>
       <div v-else-if="error || !job || !ready" class="apply-problem" role="alert">
@@ -72,11 +73,11 @@ function writeResume(): void {
         />
         <ApplyMailFields
           v-if="way === 'email'" v-model:recipient="recipient" v-model:attachment-name="attachmentName"
-          :subject="text.text.value.subject" :emails="ready.emails"
+          :subject="text.text.value.subject" :emails="ready.emails" :job-name="jobName"
           @update:subject="text.edit({ subject: $event })" @copy="actions.copy"
         />
         <ApplyTextEditor :key="way" :way="way" :text="text" @copy="actions.copy" />
-        <ApplyAnswers v-if="way === 'web'" @copy="actions.copy" />
+        <ApplyAnswers v-if="way === 'web'" :url="job.sourceUrl" @copy="actions.copy" />
       </template>
     </div>
     <ApplyFooter v-if="job && ready" :job="job" :way="way" :resume="resume" :actions="actions" />

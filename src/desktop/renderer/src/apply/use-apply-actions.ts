@@ -1,4 +1,4 @@
-import { ref, type Ref } from "vue";
+import { ref, watch, type Ref } from "vue";
 
 import type { ApplicationCreateInput, ApplyWay, JobRepositoryJd } from "@desktop/types";
 import { unfilledParts } from "../../../../apply/unfilled-parts";
@@ -17,6 +17,7 @@ interface ApplyActionsInput {
   way: Ref<ApplyWay>;
   resume: Ref<ApplyResumeOption | undefined>;
   text: ApplyText;
+  jobName: Ref<string>;
   /** The name of the file and the address a mail goes to. */
   attachmentName: Ref<string>;
   recipient: Ref<string | null>;
@@ -81,7 +82,7 @@ export function useApplyActions(input: ApplyActionsInput) {
     const { subject, body } = text.text.value;
     const used = way.value === "email" ? [subject, input.attachmentName.value, body]
       : way.value === "chat" || way.value === "referral" ? [body] : [];
-    const parts = unfilledParts(used.join("\n")).join(translate("、"));
+    const parts = unfilledParts(used.join("\n"), input.jobName.value).join(translate("、"));
     if (!parts || parts === warnedOf) return;
     warnedOf = parts;
     throw new Error(translateFormat("还没填好：{parts}。填好后再继续；要原样使用就再点一次。", { parts }));
@@ -148,11 +149,32 @@ export function useApplyActions(input: ApplyActionsInput) {
     input.recorded(id);
   });
 
-  const copy = (value: string) => run("start", async () => { await copyText(value); say(translate("已复制")); });
-  const openJobPage = () => run("start", openPage);
+  /** These do not wait: an export takes seconds, and the page is filled in meanwhile. */
+  async function atOnce(action: () => Promise<unknown>, message = ""): Promise<void> {
+    error.value = "";
+    try {
+      await action();
+      if (message) say(message);
+    } catch (cause) { error.value = desktopErrorMessage(cause); }
+  }
+  const copy = (value: string) => atOnce(() => copyText(value), translate("已复制"));
+  let opening = false;
+  async function openJobPage(): Promise<void> {
+    // A double click is meant to open one page.
+    if (opening) return;
+    opening = true;
+    await atOnce(openPage);
+    opening = false;
+  }
+  const openOutside = () => atOnce(async () => {
+    if (job.value?.sourceUrl) await desktopApi.shell.openExternal(job.value.sourceUrl);
+  });
+
+  // The copy that was made is of the resume, or has the name, chosen before.
+  watch(() => [resume.value?.choice.kind, resume.value?.choice.id, input.attachmentName.value].join(), () => { exported.value = ""; done.value = ""; });
 
   return {
-    busy, copy, done, error, exported, exportResume, openJobPage, recordApplied, repeated, showExport, start, started,
+    busy, copy, done, error, exported, exportResume, openJobPage, openOutside, recordApplied, repeated, showExport, start, started,
   };
 }
 

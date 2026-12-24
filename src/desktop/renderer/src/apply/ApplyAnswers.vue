@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { Copy } from "@lucide/vue";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 
 import { desktopApi } from "../lib/desktop-api";
 
-interface SavedAnswer { id: string; question: string; answer: string }
+interface SavedAnswer { id: string; question: string; answer: string; expired?: boolean; siteScope?: readonly string[] }
+const props = defineProps<{ url: string | null }>();
 defineEmits<{ copy: [text: string] }>();
 
-const answers = ref<readonly SavedAnswer[]>([]);
+const saved = ref<readonly SavedAnswer[]>([]);
+/** "Why us?" for one company must not be pasted into the form of another. */
+const answers = computed(() => {
+  const host = URL.canParse(props.url ?? "") ? new URL(props.url!).hostname : "";
+  return saved.value.filter(({ expired, siteScope }) => !expired &&
+    (!siteScope?.length || siteScope.some((site) => host === site || host.endsWith(`.${site}`))));
+});
 
 onMounted(async () => {
   // The page with the saved answers is made elsewhere; without it there is nothing to show here.
   const api = (desktopApi as unknown as { answers?: { list(): Promise<SavedAnswer[]> } }).answers;
-  answers.value = await api?.list().catch(() => []) ?? [];
+  saved.value = await api?.list().catch(() => []) ?? [];
 });
 </script>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, Download, Globe, Mail } from "@lucide/vue";
-import { computed } from "vue";
+import { computed, nextTick, useTemplateRef, watch } from "vue";
 
 import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
 import { translate, translateFormat } from "../i18n/locale";
@@ -20,6 +20,13 @@ const main = computed(() => ({
 })[props.way]);
 const blocked = computed(() => main.value.ready ? "" : translate(props.way === "web"
   ? "这个岗位没有保存链接。编辑岗位补上链接，或换一种投递方式。" : "先选一份简历。"));
+const cancel = useTemplateRef<HTMLButtonElement>("cancel");
+const record = useTemplateRef<HTMLButtonElement>("record");
+// Each of these takes the place of the button that was just pressed.
+watch(repeated, async (value) => {
+  await nextTick();
+  (value === undefined ? record : cancel).value?.focus();
+});
 const last = computed(() => props.job.applications[0]);
 const already = computed(() => last.value
   ? translateFormat("{date} 已经记录过一次投递。", { date: shortDate(last.value.appliedAt ?? last.value.createdAt) }) : "");
@@ -37,10 +44,10 @@ const already = computed(() => last.value
         <component :is="main.icon" :size="15" aria-hidden="true" />{{ $t(busy === 'start' ? '正在准备…' : main.label) }}
       </button>
       <template v-if="repeated !== undefined">
-        <button class="secondary-button" type="button" @click="repeated = undefined">{{ $t('取消') }}</button>
+        <button ref="cancel" class="secondary-button" type="button" @click="repeated = undefined">{{ $t('取消') }}</button>
         <button class="primary-button" type="button" :disabled="Boolean(busy)" @click="recordApplied(true)">{{ $t('再记一次') }}</button>
       </template>
-      <button v-else :class="started ? 'primary-button' : 'secondary-button'" class="icon-label" type="button" :disabled="Boolean(busy)" @click="recordApplied(false)">
+      <button v-else ref="record" :class="started ? 'primary-button' : 'secondary-button'" class="icon-label" type="button" :disabled="Boolean(busy)" @click="recordApplied(false)">
         <Check :size="15" aria-hidden="true" />{{ $t('我投了') }}
       </button>
     </div>

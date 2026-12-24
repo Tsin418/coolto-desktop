@@ -11,6 +11,8 @@ const props = defineProps<{
   attachmentName: string;
   subject: string;
   emails: readonly string[];
+  /** Brackets in the name of the job are not gaps. */
+  jobName: string;
 }>();
 defineEmits<{
   "update:recipient": [value: string];
@@ -19,7 +21,7 @@ defineEmits<{
   copy: [text: string];
 }>();
 
-const open = computed(() => unfilledParts(`${props.subject}\n${props.attachmentName}`));
+const open = computed(() => unfilledParts(`${props.subject}\n${props.attachmentName}`, props.jobName));
 const hint = computed(() => open.value.length
   ? translateFormat("还有要补上的内容：{parts}", { parts: open.value.map((part) => part.replace(/[[\]]/gu, "")).join("、") }) : "");
 </script>
@@ -29,7 +31,7 @@ const hint = computed(() => open.value.length
     <div class="apply-field">
       <span id="apply-to">{{ $t('收件人') }}</span>
       <DialogSelect
-        v-if="emails.length > 1" :model-value="recipient ?? ''" :options="emails.map((email) => ({ value: email, label: email }))"
+        v-if="emails.length > 1 || (emails.length && !recipient)" :model-value="recipient ?? ''" :options="emails.map((email) => ({ value: email, label: email }))"
         :aria-label="$t('收件人')" :placeholder="$t('选一个邮箱')" @update:model-value="$emit('update:recipient', $event)"
       />
       <p v-else-if="recipient" class="apply-value">
@@ -43,7 +45,7 @@ const hint = computed(() => open.value.length
     <label class="apply-field">
       <span>{{ $t('邮件标题') }}</span>
       <span class="apply-with-copy">
-        <input :value="subject" maxlength="300" @input="$emit('update:subject', ($event.target as HTMLInputElement).value)">
+        <input :value="subject" maxlength="150" @input="$emit('update:subject', ($event.target as HTMLInputElement).value)">
         <button class="apply-icon" type="button" :aria-label="$t('复制邮件标题')" :title="$t('复制邮件标题')" @click.prevent="$emit('copy', subject)">
           <Copy :size="14" aria-hidden="true" />
         </button>
