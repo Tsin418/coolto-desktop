@@ -100,6 +100,7 @@ onBeforeUnmount(() => {
           :value="sort"
           @change="$emit('update:sort', ($event.target as HTMLSelectElement).value as RepositorySort)"
         >
+          <option v-if="view === 'jobs'" value="priority">{{ $t('先投哪个') }}</option>
           <option value="recent">{{ $t('最近更新') }}</option>
           <option v-if="view === 'jobs'" value="added">{{ $t('最近添加') }}</option>
           <option value="company">{{ $t('按公司') }}</option>

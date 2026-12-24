@@ -11,7 +11,7 @@ import JobSearchPane from "./JobSearchPane.vue";
 
 const props = defineProps<{ shell: AppShell }>();
 const {
-  findJobsTab, jobsSaved, openApply, openAsset, openRepositoryTracker, repositoryNavigation, repositoryVisit,
+  findJobsTab, jobsSaved, openApply, openApplyQueue, openAsset, openRepositoryTracker, repositoryNavigation, repositoryVisit,
   showChat, showFindJobs, showSidebar, startJdAction, updateRepositoryNavigation,
 } = props.shell;
 
@@ -54,6 +54,7 @@ watch(findJobsTab, (tab) => { if (tab === "search") adding = false; });
         :navigation="repositoryNavigation.jobs"
         @navigate="updateRepositoryNavigation"
         @apply="openApply"
+        @apply-many="openApplyQueue"
         @show-asset="openAsset"
         @agent="startJdAction"
         @record="(initial, asset) => openRepositoryTracker('jobs', asset, initial)"

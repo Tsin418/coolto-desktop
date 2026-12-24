@@ -5,6 +5,8 @@ import type {
 } from "@desktop/types";
 import { isLoopbackAddress } from "../../../../agent/provider-address.js";
 import { todayAgenda, type TodayJob } from "../../../../tracker/today-agenda.js";
+import { rankJobs } from "../apply/apply-priority";
+import { readDirection } from "../apply/read-direction";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { desktopApi } from "../lib/desktop-api";
 import { onSettingsClosed } from "../settings/open-settings";
@@ -17,6 +19,8 @@ interface TodayData {
   applications: ApplicationRecord[];
   detail: ApplicationTrackerDetail;
   jobs: TodayJob[];
+  /** The order to apply in, and why, by job. */
+  reasons: ReadonlyMap<string, string>;
   hasJobs: boolean;
   hasResume: boolean;
   aiReady: boolean;
@@ -45,10 +49,15 @@ export function useToday() {
     return newest = turn;
   }
 
-  const agenda = computed(() => data.value && todayAgenda({
-    applications: data.value.applications, detail: data.value.detail, jobs: data.value.jobs,
-    days: followUpDays.value, now: trackerNow.value,
-  }));
+  const agenda = computed(() => {
+    if (!data.value) return undefined;
+    const found = todayAgenda({
+      applications: data.value.applications, detail: data.value.detail, jobs: data.value.jobs,
+      days: followUpDays.value, now: trackerNow.value,
+    });
+    const order = [...data.value.reasons.keys()];
+    return { ...found, jobs: found.jobs.sort((left, right) => order.indexOf(left.id) - order.indexOf(right.id)) };
+  });
 
   let unsubscribe = (): void => undefined;
   useTrackerClock();
@@ -63,7 +72,7 @@ export function useToday() {
 }
 
 async function read(): Promise<TodayData> {
-  const [applications, detail, repository, provider, held, muted, experiences] = await Promise.all([
+  const [applications, detail, repository, provider, held, muted, experiences, direction] = await Promise.all([
     listAllApplications(),
     desktopApi.tracker.overview(),
     desktopApi.jobAssets.get(),
@@ -71,12 +80,15 @@ async function read(): Promise<TodayData> {
     desktopApi.agentTasks.heldSubmissions().catch(() => []),
     desktopApi.tracker.mutedInterviews().catch(() => []),
     desktopApi.experiences.search({ status: "active", limit: 1 }).catch(() => ({ items: [] })),
+    readDirection(),
   ]);
   const active = repository.jds.filter((jd) => !jd.archived);
+  const open = active.filter((jd) => jd.applicationSummary.total === 0 && !held.some((item) => item.jdId === jd.id));
   return {
     applications, detail, held, muted: new Set(muted),
     // One that may already be sent is asked about above; offering it again would send it twice.
-    jobs: active.filter((jd) => jd.applicationSummary.total === 0 && !held.some((item) => item.jdId === jd.id)).map(toJob),
+    jobs: open.map(toJob),
+    reasons: new Map(rankJobs(open, direction).map(({ id, reason }) => [id, reason])),
     hasJobs: active.length > 0,
     // A resume read in the chat leaves experiences, from which one is written for each job.
     hasResume: repository.resumes.length + repository.deliveryResumeFiles.length + experiences.items.length > 0,

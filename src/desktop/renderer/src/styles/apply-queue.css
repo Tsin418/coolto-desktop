@@ -1,0 +1,115 @@
+/* Applying for one job after another: the line above the panel, the sum, and the notices on a page. */
+.apply-queue {
+  margin: 0 24px 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+}
+
+.apply-queue-row,
+.apply-queue-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.apply-queue-copy {
+  min-width: 0;
+  flex: 1 1 200px;
+  display: grid;
+}
+
+.apply-queue-copy span,
+.apply-queue-last {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.apply-link {
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.apply-summary {
+  margin: auto;
+  padding: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.apply-summary h2,
+.apply-summary p {
+  margin: 0;
+}
+
+.apply-summary h2 { font-size: 18px; }
+
+/* Above the pages, below the panel and every dialog. */
+.apply-notices {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 35;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+}
+
+.apply-notices.in-chat {
+  top: 60px;
+  bottom: auto;
+}
+
+.apply-notice {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-float);
+  box-shadow: var(--shadow-menu);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+@media (forced-colors: active) {
+  .apply-queue,
+  .apply-notice { border: 1px solid; }
+}
+
+.today-section-actions,
+.to-apply-queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.job-pick-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 8px 0;
+  background: var(--bg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.repository-asset-copy .repository-row-reason { color: var(--text); }
+.repository-asset-row:disabled { opacity: 0.7; cursor: default; }
+
+.to-apply-queue { padding: 0 3px 8px; }

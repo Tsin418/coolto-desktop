@@ -39,6 +39,7 @@ defineEmits<{
   correct: [application: ApplicationRecord];
   dropped: [applicationId: string, statuses: readonly ApplicationStatus[]];
   apply: [jdId: string];
+  applyMany: [jdIds: string[]];
   record: [job: ApplicationJdOption];
   openJob: [jdId: string];
   compareOffers: [];
@@ -57,7 +58,7 @@ const offers = computed(() => props.filtered.filter((item) => item.status === "o
     :order="TRACKER_VIEW_ORDER"
   >
     <div v-if="activeView === 'board'" class="tracker-board">
-      <ApplicationToApplyColumn :jobs="toApply" @apply="$emit('apply', $event)"
+      <ApplicationToApplyColumn :jobs="toApply" @apply="$emit('apply', $event)" @apply-many="$emit('applyMany', $event)"
         @record="$emit('record', $event)" @open-job="$emit('openJob', $event)" />
       <ApplicationBoardColumn
         v-for="(column, index) in APPLICATION_BOARD_COLUMNS"

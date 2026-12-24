@@ -4,10 +4,12 @@ import type { ApplyPackage, ApplyResumeChoice, ApplyWay, JobRepositorySnapshot }
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { desktopApi } from "../lib/desktop-api";
 import { applyResumeOptions, chosenResume } from "./apply-resume-options";
-import { suggestedWay } from "./apply-ways";
+import { carriedResume, nextWay, type ApplyCarried } from "./apply-carry";
 
 /** The job, everything that can be sent to it, and what was chosen for it before. */
-export function useApplyJob(jdId: string) {
+export function useApplyJob(
+  jdId: string, carried: ApplyCarried = {}, picked: (used: ApplyCarried) => void = () => undefined,
+) {
   const snapshot = shallowRef<JobRepositorySnapshot>();
   const ready = shallowRef<ApplyPackage>();
   const loading = ref(true);
@@ -18,9 +20,9 @@ export function useApplyJob(jdId: string) {
 
   const job = computed(() => snapshot.value?.jds.find((jd) => jd.id === jdId));
   const way = computed<ApplyWay>(() =>
-    pickedWay.value ?? ready.value?.draft.way ?? (job.value ? suggestedWay(job.value) : "web"));
+    pickedWay.value ?? ready.value?.draft.way ?? (job.value ? nextWay(job.value, carried.way) : "web"));
   const resumes = computed(() => snapshot.value ? applyResumeOptions(snapshot.value, jdId) : []);
-  const resume = computed(() => chosenResume(resumes.value, pickedResume.value ?? ready.value?.draft.resume ?? null));
+  const resume = computed(() => chosenResume(resumes.value, pickedResume.value ?? ready.value?.draft.resume ?? null, carried.resume));
 
   async function load(): Promise<void> {
     const mine = ++turn;
@@ -44,11 +46,15 @@ export function useApplyJob(jdId: string) {
   /** Not being able to remember a choice does not stop anybody from applying. */
   function pickWay(value: ApplyWay): void {
     pickedWay.value = value;
+    picked({ way: value });
     void desktopApi.apply.saveChoice({ jdId, way: value }).catch(() => undefined);
   }
   function pickResume(value: string): void {
-    const choice = resumes.value.find((option) => option.value === value)?.choice;
-    if (choice) useResume(choice);
+    const option = resumes.value.find((item) => item.value === value);
+    if (!option) return;
+    const own = carriedResume(option);
+    if (own) picked({ resume: own });
+    useResume(option.choice);
   }
   function useResume(choice: ApplyResumeChoice): void {
     pickedResume.value = { ...choice };
@@ -62,6 +68,7 @@ export function useApplyJob(jdId: string) {
       if (!file) return;
       // Chosen before the list is read again: another change may read it at the same time.
       useResume({ kind: "file", id: file.id });
+      picked({ resume: { kind: "file", id: file.id } });
       await load();
     } catch (cause) { error.value = desktopErrorMessage(cause); }
   }

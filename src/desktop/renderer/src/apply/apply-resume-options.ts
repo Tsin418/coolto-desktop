@@ -40,10 +40,16 @@ function fileOption(file: DeliveryResumeFile): ApplyResumeOption {
   };
 }
 
-/** What the user chose for this job before, while it is still there; otherwise the best one, never one for another job. */
+/**
+ * What the user chose for this job before, while it is still there; then one written for this job, then the
+ * one used for the job before; otherwise the best one. Never one written for another job.
+ */
 export function chosenResume(
-  options: readonly ApplyResumeOption[], saved: ApplyResumeChoice | null,
+  options: readonly ApplyResumeOption[], saved: ApplyResumeChoice | null, carried?: ApplyResumeChoice,
 ): ApplyResumeOption | undefined {
-  return options.find(({ choice }) => choice.kind === saved?.kind && choice.id === saved.id) ??
-    options.find(({ kind }) => kind !== "other");
+  const same = (wanted: ApplyResumeChoice | null | undefined) =>
+    options.find(({ choice }) => choice.kind === wanted?.kind && choice.id === wanted.id);
+  const before = same(carried);
+  return same(saved) ?? options.find(({ kind }) => kind === "targeted") ??
+    (before && before.kind !== "other" ? before : options.find(({ kind }) => kind !== "other"));
 }

@@ -16,7 +16,7 @@ import type { AppShell } from "./use-app-shell";
 const props = defineProps<{ shell: AppShell }>();
 const {
   activeView, agentTaskFocusRequest, closeTracker, current, desktopApi, importResume,
-  openAgentTask, openApply, openAsset, selectChat, showChat, showFindJobs, showSidebar, showTracker,
+  openAgentTask, openApply, openApplyQueue, openAsset, selectChat, showChat, showFindJobs, showSidebar, showTracker,
   startFollowUpFor, startInterviewPrepFor, startMailUpdate, trackerContext,
 } = props.shell;
 
@@ -43,6 +43,7 @@ defineExpose({ confirmLeave });
       @toggle-sidebar="showSidebar"
       @open-application="openApplication"
       @apply="openApply"
+      @apply-many="openApplyQueue"
       @find-jobs="showFindJobs('search')"
       @my-jobs="showFindJobs('mine')"
       @import-resume="importResume"
@@ -59,6 +60,7 @@ defineExpose({ confirmLeave });
       @toggle-sidebar="showSidebar"
       @close="closeTracker"
       @apply="openApply"
+      @apply-many="openApplyQueue"
       @open-asset="openAsset"
       @prepare-interview="startInterviewPrepFor"
       @update-from-mail="startMailUpdate"

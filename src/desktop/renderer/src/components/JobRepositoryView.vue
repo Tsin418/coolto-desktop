@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, onMounted, shallowRef, watch } from "vue";
 
 import type {
   ApplicationCreateInput,
@@ -11,6 +11,9 @@ import { useJobRepository } from "../job-assets/use-job-repository";
 import { useRepositoryNavigation } from "../job-assets/use-repository-navigation";
 import { takeAddJobRequest } from "../job-assets/add-job-request";
 import { useJdMaintenance } from "../job-assets/use-jd-maintenance";
+import { useJobPicking } from "../job-assets/use-job-picking";
+import { NO_DIRECTION } from "../apply/apply-priority";
+import { readDirection } from "../apply/read-direction";
 import { useResumeMaintenance, type ResumeChange } from "../job-assets/use-resume-maintenance";
 import type { JobRepositoryNavigationState } from "../job-assets/job-repository-navigation";
 import type { TrackerAssetTarget } from "../tracker/tracker-navigation";
@@ -27,6 +30,8 @@ const emit = defineEmits<{
   navigate: [state: JobRepositoryNavigationState];
   /** Opens the panel that gets this job applied for. */
   apply: [jdId: string];
+  /** Applies for several jobs one after another. */
+  applyMany: [jdIds: string[]];
   /** A job names a resume, or a resume its job; the other list is on another page. */
   showAsset: [kind: "jd" | "resume", id: string];
   agent: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
@@ -40,10 +45,18 @@ const emit = defineEmits<{
 
 const repository = useJobRepository();
 const { snapshot } = repository;
+const direction = shallowRef(NO_DIRECTION);
+onMounted(async () => { if (props.navigation.view === "jobs") direction.value = await readDirection(); });
 const {
   clearFilters, detailOpen, jds, jobFilter, query, resumeFilter, resumes, selectJd, selectResume,
-  selectedJdId, selectedResumeId, showJd, showResume, sort, view,
-} = useRepositoryNavigation(props.navigation, snapshot, (state) => emit("navigate", state));
+  selectedJdId, selectedResumeId, showJd, showResume, sort, view, reasons,
+} = useRepositoryNavigation(props.navigation, snapshot, (state) => emit("navigate", state), direction);
+const picking = useJobPicking(computed(() => snapshot.value.jds), jds);
+function applyPicked(): void {
+  const ids = picking.chosen.value;
+  picking.stop();
+  emit("applyMany", ids);
+}
 
 const setError = (value: string | undefined): void => { repository.error.value = value; };
 const deliveryFiles = useDeliveryResumeFiles({
@@ -147,6 +160,9 @@ defineExpose({ addJob: jobs.openCreate });
       :selected-delivery="deliveryFiles.selected.value"
       :selected-list-id="selectedListId"
       :delivery-busy="deliveryFiles.busy.value"
+      :picking="view === 'jobs' && !noApply ? picking : undefined"
+      :reasons="reasons"
+      @apply-picked="applyPicked"
       @select-jd="selectJd"
       @select-resume="selectResume"
       @select-delivery-file="selectDeliveryFile"

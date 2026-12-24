@@ -26,6 +26,8 @@ const emit = defineEmits<{
   openApplication: [applicationId: string, interviewId?: string];
   /** Opens the panel that gets one saved job applied for. */
   apply: [jdId: string];
+  /** Applies for several saved jobs one after another. */
+  applyMany: [jdIds: string[]];
   findJobs: [];
   myJobs: [];
   importResume: [];
@@ -107,7 +109,7 @@ function go(): void {
         <TodayFollowUps :items="agenda.followUps" :busy="busy" @open="emit('openApplication', $event)"
           @write="emit('writeFollowUp', $event)" @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
         <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow"
-          @apply="emit('apply', $event)" @open="emit('openApplication', $event)" @all="emit('myJobs')" />
+          :reasons="data!.reasons" @apply="emit('apply', $event)" @apply-many="emit('applyMany', $event)" @open="emit('openApplication', $event)" @all="emit('myJobs')" />
       </template>
     </div>
 
