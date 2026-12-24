@@ -52,7 +52,7 @@ export function applyFacts(input: ApplyFactsInput): ApplyFacts {
     school: education ? educationFields({
       title: education.title, organization: education.organization ?? "", role: education.role ?? "",
     } as ResumeSectionItem) : null,
-    sources, shared: sharedKeywords(jd.requirements.flatMap((item) => item.keywords), sources),
+    sources, shared: sharedKeywords(skillWords(jd), sources),
     job: {
       title: jobTitle(jd.title, jd.company), company: line(jd.company), location: line(jd.location),
       url: line(jd.sourceUrl), text: jd.rawText, english: !/\p{Script=Han}{2}/u.test(jd.rawText.slice(0, 4_000)),
@@ -89,11 +89,18 @@ function experienceText(item: ExperienceSummary): string {
   return `${[...new Set(head)].join(" | ")}\n${isSkillsExperience(item) ? "" : item.tags.join("、")}\n${item.currentRevision?.content ?? ""}`.trim();
 }
 
+/** Some postings come without keywords. A Latin word in a Chinese requirement is a skill or a tool. */
+function skillWords({ requirements }: Pick<JdRecord, "requirements">): string[] {
+  const keywords = requirements.flatMap((item) => item.keywords);
+  const chinese = requirements.filter((item) => /\p{Script=Han}/u.test(item.text));
+  return [...keywords, ...chinese.flatMap((item) => item.text.match(/[a-z][a-z0-9+#.]*[a-z0-9+#]/giu) ?? [])];
+}
+
 function sharedKeywords(keywords: readonly string[], sources: readonly ApplyFactSource[]): string[] {
   const own = sources.map((source) => source.text).join("\n").toLowerCase();
   const found = keywords.map((word) => word.trim()).filter((word) => word.length >= 2 && word.length <= 20)
     .filter((word) => containsWord(own, word.toLowerCase()));
-  return [...new Set(found)].slice(0, 3);
+  return [...new Map(found.map((word) => [word.toLowerCase(), word])).values()].slice(0, 3);
 }
 
 /** "Go" does not stand in "Google". */

@@ -38,10 +38,19 @@ function facts(over: Partial<ApplyFactsInput> = {}) {
 
 test("a greeting without a model says only what is saved, in at most 100 characters", () => {
   const text = applyTemplates(facts()).words.chat.body;
-  assert.equal(text, "您好，我是林溪，对星河科技的产品经理很感兴趣。目前在远山科技担任产品经理。我的经历里有与岗位相关的SQL、增长。期待和您进一步沟通，谢谢！");
+  assert.equal(text, "您好，我是林溪，对星河科技的产品经理很感兴趣。目前在远山科技担任产品经理。岗位提到的 SQL、增长，我的经历里都有。期待和您进一步沟通，谢谢！");
   assert.ok(text.length <= 100);
   const long = facts({ profile: { fullName: "林".repeat(30) } });
   assert.ok(applyTemplates(long).words.chat.body.length <= 100);
+});
+
+test("a requirement written as a sentence still names the skills in it", () => {
+  const text = applyTemplates(facts({
+    jd: { title: "前端", company: "星河", location: null, sourceUrl: null, rawText: "熟悉 TypeScript 与 Vue",
+      requirements: [{ id: "1", text: "熟悉TypeScript与Vue，了解 Rust", category: "", importance: "high", keywords: [], weight: null, v2Importance: null, v2Category: null }] },
+    experiences: [experience("e", { organization: "云帆", role: "前端", endDate: "present", content: "用 typescript 与 Vue 重构页面" })],
+  })).words.chat.body;
+  assert.match(text, /岗位提到的 TypeScript、Vue，我的经历里都有。/u);
 });
 
 test("with nothing saved the texts have no holes and make nothing up", () => {

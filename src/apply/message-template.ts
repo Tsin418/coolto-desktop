@@ -88,7 +88,7 @@ function background({ latest, school }: ApplyFacts): string {
 }
 
 function overlap({ shared }: ApplyFacts): string {
-  return shared.length ? `我的经历里有与岗位相关的${shared.join("、")}。` : "";
+  return shared.length ? `岗位提到的${/^[a-z]/iu.test(shared[0]!) ? " " : ""}${shared.join("、")}，我的经历里都有。` : "";
 }
 
 function iAm({ name }: ApplyFacts, starts = false): string {

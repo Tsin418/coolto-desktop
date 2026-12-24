@@ -9,31 +9,45 @@
 }
 
 .apply-header {
-  padding: 20px 20px 14px 24px;
+  padding: 14px 24px 14px;
+}
+
+/* The buttons of the window lie above the top right corner of the panel. */
+.apply-header-title {
+  min-height: 34px;
+  padding-right: var(--window-controls-width, 0px);
   display: flex;
   align-items: flex-start;
   gap: 8px;
 }
 
-.apply-title {
+.apply-header-title h2 {
   min-width: 0;
   flex: 1;
-}
-
-.apply-title h2 {
-  margin: 0;
+  margin: 2px 0 0;
   font-size: 18px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.apply-title p {
-  margin: 4px 0 0;
+.apply-header-facts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.apply-header-facts > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.apply-header-facts p {
+  margin: 2px 0 0;
   color: var(--muted);
   font-size: 12px;
 }
 
-.apply-title .apply-deadline.urgent {
+.apply-header-facts .apply-deadline.urgent {
   color: var(--danger);
 }
 

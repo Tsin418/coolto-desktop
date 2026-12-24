@@ -24,26 +24,30 @@ const deadline = computed(() => {
 
 <template>
   <header class="apply-header">
-    <div class="apply-title">
+    <div class="apply-header-title">
       <h2>{{ job?.title ?? $t('去投递') }}</h2>
-      <p v-if="facts">{{ facts }}</p>
-      <p v-if="deadline" class="apply-deadline" :class="{ urgent: deadline.urgent }">{{ deadline.text }}</p>
-    </div>
-    <template v-if="job?.sourceUrl">
-      <button class="small-secondary-button icon-label" type="button" @click="$emit('open')">
-        <Globe :size="14" aria-hidden="true" />{{ $t('打开岗位页') }}
+      <button class="apply-close" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="$emit('close')">
+        <X :size="17" aria-hidden="true" />
       </button>
-      <RepositoryActionMenu :label="$t('更多打开方式')">
-        <button class="icon-label" type="button" @click="desktopApi.shell.openExternal(job.sourceUrl)">
-          <ExternalLink :size="14" aria-hidden="true" />{{ $t('用系统浏览器打开') }}
+    </div>
+    <div class="apply-header-facts">
+      <div>
+        <p v-if="facts">{{ facts }}</p>
+        <p v-if="deadline" class="apply-deadline" :class="{ urgent: deadline.urgent }">{{ deadline.text }}</p>
+      </div>
+      <template v-if="job?.sourceUrl">
+        <button class="small-secondary-button icon-label" type="button" @click="$emit('open')">
+          <Globe :size="14" aria-hidden="true" />{{ $t('打开岗位页') }}
         </button>
-        <button class="icon-label" type="button" @click="$emit('copyLink')">
-          <Copy :size="14" aria-hidden="true" />{{ $t('复制岗位链接') }}
-        </button>
-      </RepositoryActionMenu>
-    </template>
-    <button class="apply-close" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="$emit('close')">
-      <X :size="17" aria-hidden="true" />
-    </button>
+        <RepositoryActionMenu :label="$t('更多打开方式')">
+          <button class="icon-label" type="button" @click="desktopApi.shell.openExternal(job.sourceUrl)">
+            <ExternalLink :size="14" aria-hidden="true" />{{ $t('用系统浏览器打开') }}
+          </button>
+          <button class="icon-label" type="button" @click="$emit('copyLink')">
+            <Copy :size="14" aria-hidden="true" />{{ $t('复制岗位链接') }}
+          </button>
+        </RepositoryActionMenu>
+      </template>
+    </div>
   </header>
 </template>
