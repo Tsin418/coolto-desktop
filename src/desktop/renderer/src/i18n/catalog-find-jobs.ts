@@ -74,7 +74,6 @@ export const findJobsMessages: Record<string, string> = {
   "检查 {company}": "Check {company}",
   "现在检查": "Check now",
   "打开 {company} 的招聘页": "Open the careers page of {company}",
-  "打开招聘页": "Open careers page",
   "取消关注 {company}": "Stop following {company}",
   "取消关注": "Stop following",
   "这次没读到：{reason}": "Could not read it this time: {reason}",

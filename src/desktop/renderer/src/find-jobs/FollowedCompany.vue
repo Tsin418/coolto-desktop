@@ -31,7 +31,7 @@ const facts = computed(() => [
       <button v-if="company.newCount" class="repository-link-action" type="button" @click="$emit('seen')">{{ $t('标为看过') }}</button>
       <button class="icon-button" type="button" :disabled="busy" :aria-label="$tf('检查 {company}', { company: company.company })" :title="$t('现在检查')" @click="$emit('check')">
         <RefreshCw :size="14" :class="{ spin: busy }" aria-hidden="true" /></button>
-      <button class="icon-button" type="button" :aria-label="$tf('打开 {company} 的招聘页', { company: company.company })" :title="$t('打开招聘页')" @click="$emit('openPage')">
+      <button class="icon-button" type="button" :aria-label="$tf('打开 {company} 的招聘页', { company: company.company })" :title="$tf('打开 {company} 的招聘页', { company: company.company })" @click="$emit('openPage')">
         <ExternalLink :size="14" aria-hidden="true" /></button>
       <button class="icon-button" type="button" :disabled="busy" :aria-label="$tf('取消关注 {company}', { company: company.company })" :title="$t('取消关注')" @click="$emit('unfollow')">
         <X :size="14" aria-hidden="true" /></button>
