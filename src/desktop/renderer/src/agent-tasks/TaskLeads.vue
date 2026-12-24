@@ -19,6 +19,9 @@ watch(() => props.taskId, () => { limit.value = FIRST; actions.clear(); });
 
 const wanted = computed(() => props.leads.filter((lead) => !lead.dismissed));
 const dismissed = computed(() => props.leads.filter((lead) => lead.dismissed));
+/** "None fits" is only true once somebody looked. */
+const scored = computed(() => wanted.value.some((lead) => lead.score !== null));
+const matched = computed(() => wanted.value.filter((lead) => lead.shortlisted).length);
 const shown = computed(() => wanted.value.slice(0, limit.value));
 const more = computed(() => Math.min(STEP, wanted.value.length - shown.value.length));
 
@@ -39,7 +42,7 @@ async function openJob(lead: AgentTaskLeadView): Promise<void> {
   <section class="task-leads" :aria-label="$t('找到的岗位')">
     <header>
       <h2>{{ $t('找到的岗位') }}</h2>
-      <span>{{ $tf('{count} 个，{matched} 个合适', { count: wanted.length, matched: wanted.filter((lead) => lead.shortlisted).length }) }}</span>
+      <span>{{ scored ? $tf('{count} 个，{matched} 个合适', { count: wanted.length, matched }) : $tf('{count} 个岗位', { count: wanted.length }) }}</span>
     </header>
     <p v-if="actions.error.value" class="form-error" role="alert">{{ actions.error.value }}</p>
     <p v-else-if="actions.notice.value" class="lead-notice" role="status">{{ $t(actions.notice.value) }}</p>

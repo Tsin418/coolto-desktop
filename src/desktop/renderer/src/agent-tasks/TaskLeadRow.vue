@@ -20,7 +20,7 @@ defineEmits<{ openPage: []; save: []; openJob: []; apply: []; dismiss: []; resto
     <div class="lead-actions">
       <button v-if="lead.dismissed" class="small-secondary-button" type="button" :disabled="busy" @click="$emit('restore')">{{ $t('恢复') }}</button>
       <template v-else>
-        <button v-if="lead.state !== 'closed'" class="small-primary-button" type="button" :disabled="busy" @click="$emit('apply')">{{ $t('去投递') }}</button>
+        <button v-if="lead.state !== 'closed'" :class="lead.shortlisted ? 'small-primary-button' : 'small-secondary-button'" type="button" :disabled="busy" @click="$emit('apply')">{{ $t('去投递') }}</button>
         <button v-if="lead.savedJdId" class="small-secondary-button" type="button" :disabled="busy" @click="$emit('openJob')">{{ $t('查看岗位') }}</button>
         <button v-else class="small-secondary-button" type="button" :disabled="busy" @click="$emit('save')">{{ $t('存为岗位') }}</button>
         <button class="small-secondary-button" type="button" :disabled="busy" @click="$emit('dismiss')">{{ $t('不感兴趣') }}</button>

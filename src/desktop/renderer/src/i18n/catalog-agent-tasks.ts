@@ -59,6 +59,7 @@ export const agentTaskMessages: Record<string, string> = {
   "你的经历": "Your experience",
   // Jobs a task found.
   "找到的岗位": "Jobs found",
+  "{count} 个岗位": "{count} {count|job|jobs}",
   "{count} 个，{matched} 个合适": "{count} {count|job|jobs}, {matched} good {matched|match|matches}",
   "再显示 {count} 个": "Show {count} more",
   "不感兴趣的 {count} 个": "Not interested: {count}",
