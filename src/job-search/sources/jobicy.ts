@@ -8,7 +8,7 @@ const NAME = "Jobicy";
 
 /** Remote jobs of the last seven days. Its terms: name the source and link to the address it gives. */
 export const jobicySource: JobSearchSource = {
-  id: "jobicy", name: NAME, home: "https://jobicy.com/",
+  id: "jobicy", words: "en", name: NAME, home: "https://jobicy.com/",
   hosts: ["jobicy.com"], kinds: ["remote"],
   skip: ({ keyword }) => englishKeyword(keyword) ? undefined : "这里要用英文关键词搜索",
   search: async ({ keyword, city }, read) => {

@@ -11,7 +11,7 @@ const PAGE = "500";
 
 /** The career site for experienced hires; the list has the duties, only the job itself the requirements. */
 export const tencentSource: JobSearchSource = {
-  id: "tencent", name: NAME, home: "https://careers.tencent.com/",
+  id: "tencent", words: "zh", name: NAME, home: "https://careers.tencent.com/",
   hosts: ["careers.tencent.com"], kinds: ["social"],
   skip: ({ city }) => regionOf(city) === "overseas" ? ELSEWHERE : undefined,
   moreUrl: ({ keyword }) => `https://careers.tencent.com/search.html?${new URLSearchParams({ keyword: chineseKeyword(keyword) })}`,

@@ -9,12 +9,13 @@ const SITE = "https://talent.baidu.com/jobs";
 
 /** The page itself carries its first ten results; more of them need a call that was never tested. */
 export const baiduSource: JobSearchSource = {
-  id: "baidu", name: NAME, home: `${SITE}/social-list`,
+  id: "baidu", words: "zh", name: NAME, home: `${SITE}/social-list`,
   hosts: ["talent.baidu.com"], kinds: ["social", "campus"],
   skip: ({ city }) => regionOf(city) === "overseas" ? ELSEWHERE : undefined,
   moreUrl: (query) => addresses(query)[0]!,
-  search: async (query, read) => {
-    const pages = await Promise.all(addresses(query).map((url) => pageOf(url, read)));
+  search: async (query, read, options) => {
+    const asked = options?.once ? addresses(query).slice(0, 1) : addresses(query);
+    const pages = await Promise.all(asked.map((url) => pageOf(url, read)));
     const totals = pages.map(({ total }) => typeof total === "number" ? total : 0);
     return foundJobs(pages.flatMap(({ recruitType, listDetailData }) => rows(listDetailData).map((job) =>
       foundJob("baidu", NAME, {

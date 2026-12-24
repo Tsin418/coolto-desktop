@@ -56,7 +56,10 @@ export interface JobSearchSource {
   kinds: readonly JobKind[];
   /** Why this source has nothing to say about the query; undefined when it can be asked. */
   skip?(query: JobSearchQuery): string | undefined;
-  search(query: JobSearchQuery, read: JobReader): Promise<FoundJobs>;
+  /** The language of the keyword it is asked with; left out when it is not asked with one. */
+  words?: "zh" | "en";
+  /** `once`: a second wording of the same search, which may cost one request only. */
+  search(query: JobSearchQuery, read: JobReader, options?: { once?: boolean }): Promise<FoundJobs>;
   /** The full text of a job whose search result is only a summary. */
   detail?(job: FoundJob, read: JobReader): Promise<FoundJob>;
   /** Where a person sees all results of the same search. */

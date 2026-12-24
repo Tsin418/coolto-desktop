@@ -8,7 +8,7 @@ const NAME = "Workable";
 
 /** One search over the companies that hire with Workable: Hong Kong, foreign firms in China, abroad. */
 export const workableSource: JobSearchSource = {
-  id: "workable", name: NAME, home: "https://jobs.workable.com/",
+  id: "workable", words: "en", name: NAME, home: "https://jobs.workable.com/",
   hosts: ["jobs.workable.com"], kinds: ["social", "campus", "remote"],
   skip: ({ keyword }) => englishKeyword(keyword) ? undefined : "这里要用英文关键词搜索",
   moreUrl: (query) => `https://jobs.workable.com/search?${new URLSearchParams({ query: words(query.keyword, query.kind), location: place(query.city) })}`,
