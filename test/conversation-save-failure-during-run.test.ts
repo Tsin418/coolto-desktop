@@ -10,7 +10,7 @@ import { ActionExecutorRegistry } from "../src/approvals/executor-registry.js";
 import { BROWSER_WRITE_ACCESS_ACTION_TYPE } from "../src/browser/write-access-approval.js";
 import {
   attachFile, contextFor, ConversationSelectedFiles, conversationRuntime, fauxAgent,
-  fauxAssistantMessage, newConversationStore, pause, removeConversationRunFiles, reply,
+  fauxAssistantMessage, newConversationStore, removeConversationRunFiles, reply,
 } from "./support/conversation-run-harness.js";
 
 // Saving during a run protects against crashes. A full disk or a virus scanner
@@ -66,16 +66,21 @@ test("failing saves between turns do not fail the run", async () => {
 
 test("slow saves between turns do not pile up in front of the answer", async () => {
   const { agent, faux } = fauxAgent([...toolTurns(TURNS), reply("完成")], { tools: [noteTool] });
+  const answered = Promise.withResolvers<void>();
+  let turns = 0;
+  agent.subscribe((event) => {
+    if (event.type === "turn.completed" && (turns += 1) > TURNS) setImmediate(answered.resolve);
+  });
   const store = newConversationStore();
   const { id } = await store.create();
   const locked = Promise.withResolvers<void>();
   let snapshots = 0;
   interceptSnapshots(store, async (save) => { snapshots += 1; await locked.promise; return save(); });
   const run = conversationRuntime(() => contextFor(agent), store).prompt({ conversationId: id, text: "开始" });
-  // The model keeps working while the first save waits for the locked file.
-  for (let waited = 0; faux.state.callCount <= TURNS && waited < 200; waited += 1) await pause(10);
-  assert.equal(faux.state.callCount, TURNS + 1, "the run waited for the disk");
-  await pause(50);
+  // The last turn ends while the first save still waits for the locked file.
+  // A run that waited for the disk never gets there, and the test ends unfinished.
+  await answered.promise;
+  assert.equal(faux.state.callCount, TURNS + 1);
   locked.resolve();
   const detail = await run;
   assert.ok(snapshots <= 2, `${snapshots} saves ran before the answer could be saved`);
@@ -108,10 +113,18 @@ test("quitting while an answer is written keeps what arrived and offers to conti
   const { agent } = fauxAgent([reply(text)], {}, { tokensPerSecond: 200 });
   const store = newConversationStore();
   const { id } = await store.create();
+  // The answer's own save waits, so a slow disk cannot put it over the part saved while quitting.
+  const quitChecked = Promise.withResolvers<void>();
+  const save = store.saveMessages.bind(store);
+  store.saveMessages = async (...args: Parameters<Save>) => {
+    if (args[5]?.status === "completed") await quitChecked.promise;
+    return save(...args);
+  };
+  const writing = Promise.withResolvers<void>();
+  agent.subscribe((event) => { if (event.type === "message.delta") writing.resolve(); });
   const runtime = conversationRuntime(() => contextFor(agent), store);
   const run = runtime.prompt({ conversationId: id, text: "这个岗位适合我吗" });
-  for (let waited = 0; !agent.replySoFar && waited < 200; waited += 1) await pause(10);
-  await pause(100);
+  await writing.promise;
   await runtime.flushPending();
   const saved = await newConversationStore().get(id);
   const partial = saved.messages.at(-1)!;
@@ -121,6 +134,7 @@ test("quitting while an answer is written keeps what arrived and offers to conti
   assert.equal(saved.lastRun?.canContinue, true);
   assert.match(saved.lastRun?.message ?? "", /上次的回答没有完成/u);
   // The quit was called off: the whole answer replaces the part, once.
+  quitChecked.resolve();
   const detail = await run;
   assert.deepEqual(detail.messages.map(({ content }) => content), ["这个岗位适合我吗", text]);
   assert.equal(detail.lastRun?.status, "completed");
@@ -142,15 +156,20 @@ test("a run started by an approval is saved after every turn", async () => {
   }, {});
   const store = newConversationStore();
   const { id } = await store.create();
+  const turnSaved = Promise.withResolvers<void>();
+  interceptSnapshots(store, (save) => {
+    const saving = save();
+    void saving.then(() => turnSaved.resolve(), turnSaved.reject);
+    return saving;
+  });
   const run = conversationRuntime(() => contextFor(agent), store)
     .resolveApproval(id, request.id, { type: "custom", text: "先记录" });
   await entered.promise;
-  const rolesOnDisk = async () => (await newConversationStore().loadMessages(id)).map((message) => message.role);
-  // A busy machine needs more than a fixed pause; the answer stays held back all the while.
-  for (let waited = 0; (await rolesOnDisk()).length < 3 && waited < 200; waited += 1) await pause(20);
+  // The answer stays held back, so only the save after the finished turn can be on disk.
+  await turnSaved.promise;
+  const roles = (await newConversationStore().loadMessages(id)).map((message) => message.role);
   // The interim turn is part of what the model resumes from, not of the visible chat.
-  assert.deepEqual(await rolesOnDisk(),
-    ["user", "assistant", "toolResult"], "a crash here would lose the finished turn");
+  assert.deepEqual(roles, ["user", "assistant", "toolResult"], "a crash here would lose the finished turn");
   gate.resolve();
   await run;
 });
