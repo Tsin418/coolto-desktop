@@ -1,12 +1,14 @@
 import { FIELD_WRITE_SCRIPTS } from "./browser-fill-script.js";
+import { SEEN_SCRIPT } from "./browser-seen-script.js";
 
 /**
  * Answers a checkbox, a radio button or one of a row of answer buttons with a real click: React
  * listens to click here, so a changed property alone would look right and never reach the form.
  */
-export function buildSetCheckedScript(fillId: string, checked: boolean): string {
+export function buildSetCheckedScript(fillId: string, checked: boolean, seen?: string): string {
   return `(async () => {
   ${FIELD_WRITE_SCRIPTS}
+  ${SEEN_SCRIPT}
   const el = findEl(${JSON.stringify(fillId)});
   const wanted = ${checked};
   if (!el) return { ok: false, reason: 'element_not_found' };
@@ -20,13 +22,15 @@ export function buildSetCheckedScript(fillId: string, checked: boolean): string 
   const read = () => native ? !!el.checked : el.getAttribute('aria-checked') === 'true';
   const before = read();
   const fields = fieldsIn(el.ownerDocument).length;
+  const seen = ${JSON.stringify(seen ?? null)};
+  if (seen !== null && seenOf(el) !== seen) return { ok: false, reason: 'changed' };
   if (before !== wanted) {
     if (!wanted && (type === 'radio' || role === 'radio')) return { ok: false, reason: 'radio_cannot_be_cleared' };
     if (native) el.click(); else press(el);
     await pause(60);
     const label = native && labelNode(el);
     // Some components react only to a click on their label.
-    if (read() !== wanted && label) { label.click(); await pause(60); }
+    if (read() !== wanted && label && (seen === null || seenOf(el) === seen)) { label.click(); await pause(60); }
     if (read() !== wanted) return { ok: false, reason: 'not_kept' };
   }
   const answer = fieldLabel(el);

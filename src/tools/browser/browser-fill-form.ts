@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { BrowserPageOperator, FieldWriteOutcome } from "../../browser/types.js";
-import { describeWrite, preflightWriteAccess } from "./write-tool-helpers.js";
+import { describeWrite, preflightWriteAccess, STOPPED_NOTE } from "./write-tool-helpers.js";
 
 const parameters = Type.Object({
   fields: Type.Array(Type.Object({
@@ -64,15 +64,17 @@ async function fillOne(operator: BrowserPageOperator, { fillId, value, values, c
     throw new Error("这是按钮或链接，不是要回答的字段，没有点。它会打开列表时用 browser_select_option，" +
       "只是展开或添加时用 browser_click_element");
   }
-  if (kind === "check" || kind === "button") {
+  if (kind === "check" || kind === "button" || kind === "picked") {
     // Which one is right is never guessed: "否" given to the box "是" must not tick it.
-    if (checked === undefined || (kind === "button" && !checked)) {
+    if (checked === undefined || (kind !== "check" && !checked)) {
       throw new Error("勾选框、单选和是/否按钮只能传 checked；请对要选的那一项传 checked: true");
     }
     if (kind === "check") return outcomeOf(await operator.setChecked(fillId, checked));
+    // A second press would take the answer back.
+    if (kind === "picked") return { label: "", notes: "页面上本来就选中了它，没有再点。" };
     // The click is judged like every other one.
-    await operator.clickElement(fillId);
-    return { label: "", notes: "" };
+    const { stopped } = await operator.clickElement(fillId);
+    return { label: "", notes: stopped ? `${STOPPED_NOTE}。` : "" };
   }
   if (values?.length) {
     if (kind !== "list") throw new Error("values 只用于多选下拉；这个字段请传 value");

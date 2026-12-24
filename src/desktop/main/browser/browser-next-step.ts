@@ -81,12 +81,20 @@ const MEANS = new RegExp([
 ].join("|"), "iu");
 const THIS_BUTTON = /下一步|继续(?:操作|填写|使用|即|表示|将)|[此该本](?:按钮|操作)|下方按钮|\bby (?:continuing|proceeding|clicking (?:below|here|this))|\b(?:this|the) button\b/iu;
 
+/** A Latin name counts as a word of its own, also as "proceeding": the "on" of a ticked box is inside "application". */
+function mentions(said: string, name: string): boolean {
+  if (!/^[\x20-\x7e]+$/u.test(name)) return said.includes(name);
+  const word = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const forms = /^[a-z]{4,}$/u.test(name) ? `${word.replace(/e$/u, "")}(?:e|es|ed|s|ing)?` : word;
+  return new RegExp(`(?<![a-z0-9])${forms}(?![a-z0-9])`, "u").test(said);
+}
+
 /** What the page says a click on this button means: that the user agrees, or that something is sent. */
 export function meaningOf(hint: ClickTargetHint): string {
   const names = shownBy(hint).map((text) => plainWords(text).toLowerCase()).filter((text) => text.length > 1 && text.length <= 40);
   const next = goOnWord(hint) !== "";
   return (hint.beside ?? "").split(/[。；;！!？?\n]|\.(?=\s|$)/u).map((part) => plainWords(part)).find((said) =>
-    MEANS.test(said) && (names.some((name) => said.toLowerCase().includes(name) && said.toLowerCase() !== name) ||
+    MEANS.test(said) && (names.some((name) => mentions(said.toLowerCase(), name) && said.toLowerCase() !== name) ||
       (next && THIS_BUTTON.test(said)))) ?? "";
 }
 

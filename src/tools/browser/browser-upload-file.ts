@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { BrowserPageOperator } from "../../browser/types.js";
-import { runWriteOperation } from "./write-tool-helpers.js";
+import { runWriteOperation, STOPPED_NOTE } from "./write-tool-helpers.js";
 
 const parameters = Type.Object({
   fillId: Type.String({
@@ -51,7 +51,7 @@ export function createBrowserUploadFileTool(
                     type: "text",
                     text:
                       `已上传 ${outcome.fileCount} 个文件到字段 ${params.fillId}：` +
-                      outcome.filenames.join("、"),
+                      outcome.filenames.join("、") + (outcome.stopped ? `。${STOPPED_NOTE}。` : ""),
                   },
                 ],
                 details: {

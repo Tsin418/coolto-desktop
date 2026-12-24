@@ -1,5 +1,6 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
 import { DRAWING_SCRIPT } from "./browser-arrow-icon.js";
+import { SEEN_SCRIPT } from "./browser-seen-script.js";
 import { STEP_SCRIPT } from "./browser-step-script.js";
 
 /** One of several alike elements of a form, or anything inside a label or a group of choices. */
@@ -10,6 +11,8 @@ const ANSWER_SCRIPT = `
     if (!parent || ['BUTTON', 'A'].includes(el.tagName) || el.getAttribute('role') === 'button') return false;
     const alike = Array.from(parent.children || []).filter((item) => item.tagName === el.tagName &&
       String(item.className || '') === String(el.className || ''));
+    // Beside "Back" it is a step of the page.
+    if (alike.some((item) => /^(?:返回|上一步|取消|关闭|稍后(?:再说)?|back|previous|cancel|close|not now)$/i.test(String(item.innerText || '').trim()))) return false;
     return alike.length > 1 && !!el.closest('form');
   };`;
 
@@ -48,16 +51,26 @@ const NAMES_SCRIPT = `
       item.tagName.toLowerCase() === 'title' ? item.textContent : '', ...drawnBy(item),
     ]);
     return [
-      ...labelled.map((item) => item ? wordsOf(item) : ''), ...drawnBy(el), attr(el, 'alt'), attr(el, 'aria-description'),
+      ...labelled.map((item) => item ? wordsOf(item) : ''), turned(el, words), ...drawnBy(el), attr(el, 'alt'), attr(el, 'aria-description'),
       ...['data-tooltip', 'data-title', 'data-original-title', 'data-tip', 'tooltip'].map((name) => attr(el, name)),
       ...(host ? ['label', 'aria-label', 'title', 'text', 'value'].map((name) => attr(host, name)) : []), ...parts,
     ].map((item) => String(item || '').trim().slice(0, 200)).filter(hasWords);
   }, []);
+  const fileOf = (address) => /^data:/i.test(address) ? '' : address.split(/[?#]/)[0].split('/').pop() || '';
+  const pictureOf = (item) => fact(() => {
+    const drawn = /url\\("?([^")]+)"?\\)/.exec(item.ownerDocument.defaultView.getComputedStyle(item).backgroundImage);
+    return drawn ? drawn[1] : '';
+  }, '');
+  /** Text the page shows from right to left although it is not written that way. */
+  const turned = (el, words) => fact(() => {
+    const style = el.ownerDocument.defaultView.getComputedStyle(el);
+    return style.direction === 'rtl' && /override/.test(style.unicodeBidi) ? Array.from(words.trim()).reverse().join('') : '';
+  }, '');
   /** For a button that shows only an icon, the name of the icon. */
   const iconOf = (el, words) => hasWords(words) ? '' : fact(() => [el, ...all(el)].flatMap((item) => [
     attr(item, 'class'), attr(item, 'href') || attr(item, 'xlink:href'), attr(item, 'data-icon'), attr(item, 'data-test-icon'),
-    item === el ? '' : attr(item, 'data-testid'),
-  ].slice(0, item === el ? 1 : 5)).filter(Boolean).join(' ').slice(0, 600), '');
+    item === el ? '' : attr(item, 'data-testid'), item.tagName === 'IMG' ? fileOf(attr(item, 'src')) : '', fileOf(pictureOf(item)),
+  ].filter((name, at) => item !== el || at === 0 || at > 4)).filter(Boolean).join(' ').slice(0, 600), '');
   /** A small window that asks before something is done; its "OK" alone says nothing. */
   const DIALOG = '[role="dialog"],[role="alertdialog"],dialog,[aria-modal="true"],' +
     '[class*="dialog" i],[class*="modal" i],[class*="popup" i],[class*="popconfirm" i],[class*="confirm" i]';
@@ -70,6 +83,22 @@ const NAMES_SCRIPT = `
     }
     return text.slice(0, 500);
   }, '');`;
+
+/** The question right above a pair of buttons, where the page asks without a window. */
+const ASKS_SCRIPT = `
+  const asksOf = (el) => fact(() => {
+    const own = wordsOf(el).trim();
+    for (let at = up(el), depth = 0; at && depth < 4 && at.tagName !== 'BODY'; at = up(at), depth += 1) {
+      const words = wordsOf(at).replace(/\\s+/g, ' ').trim();
+      if (words.length > 160) return '';
+      if (own.length <= 12 && /[?？吗]/.test(words)) return words;
+    }
+    return '';
+  }, '');`;
+
+const DESCRIBED_SCRIPT = `
+  const describedOf = (el) => fact(() => attr(el, 'aria-describedby').split(/\\s+/).filter(Boolean)
+    .map((id) => el.ownerDocument.getElementById(id)).map((node) => node ? String(node.textContent) : '').join(' ').trim().slice(0, 200), '');`;
 
 const DESCRIBE_SCRIPT = `
   const describe = (target, keepWords) => {
@@ -93,12 +122,17 @@ const DESCRIBE_SCRIPT = `
       testId: target.getAttribute('data-testid') || '',
       title: target.getAttribute('title') || '',
       href: target.href || '',
+      leaves: target.tagName === 'A' && /^https?:/.test(target.href || '') &&
+        String(target.href).split('#')[0] !== String(target.ownerDocument.URL).split('#')[0],
       className: String(target.className || ''),
       download: target.hasAttribute('download'),
       inForm: !!((typed && target.form) || (target.closest && target.closest('form'))),
       isAnswer: isAnswer(target),
       says: keepWords ? saysOf(target, words) : [],
       icon: keepWords && ['BUTTON', 'A'].includes(target.tagName) || attr(target, 'role') === 'button' ? iconOf(target, words + value) : '',
+      painted: keepWords && !hasWords(words + value) && (target.tagName === 'CANVAS' || !!target.querySelector('canvas')),
+      opensList: attr(target, 'role') === 'combobox' || attr(target, 'aria-haspopup') === 'listbox',
+      code: [attr(target, 'onclick'), /^\\s*javascript:/i.test(attr(target, 'href')) ? attr(target, 'href') : ''].join(' ').trim().slice(0, 400),
       drawing: keepWords && !hasWords(words + value) ? drawingOf(target) : [],
     };
   };
@@ -130,9 +164,12 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
   ${ELEMENT_HELPERS_SCRIPT}
   ${ANSWER_SCRIPT}
   ${NAMES_SCRIPT}
+  ${ASKS_SCRIPT}
+  ${DESCRIBED_SCRIPT}
   ${DESCRIBE_SCRIPT}
   ${STEP_SCRIPT}
   ${DRAWING_SCRIPT}
+  ${SEEN_SCRIPT}
   const el = findEl(${JSON.stringify(fillId)});
   if (!el) return null;
   const ownRole = String(el.getAttribute('role') || '').toLowerCase();
@@ -142,10 +179,12 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
     '[role="option"],[role="row"],[role="listitem"],[role="treeitem"],[role="tab"]')) || el;
   return {
     ...describe(target, true),
+    seen: seenOf(target),
     editedFields: Array.from(target.ownerDocument ? target.ownerDocument.querySelectorAll('input,textarea') : [])
       .filter((item) => !['hidden', 'checkbox', 'radio', 'button', 'submit', 'search'].includes(item.type) &&
         item.value && item.value !== item.defaultValue).length,
     question: questionOf(target),
+    asks: [asksOf(target), describedOf(target)].filter(Boolean).join(' '),
     steps: around.steps(target, () => target.ownerDocument.body.innerText),
     beside: around.beside(target),
     place: around.place(target),

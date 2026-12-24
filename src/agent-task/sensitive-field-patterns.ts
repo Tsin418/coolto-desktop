@@ -1,7 +1,9 @@
+import { readableText } from "../browser/plain-words.js";
+
 /**
  * EEO / protected-class, government-ID and criminal-history question terms.
- * Answer Vault never stores these. Text is NFKC-normalized first so full-width
- * or compatibility forms (e.g. "ＳＳＮ") cannot slip past. Recruiting-page
+ * Answer Vault never stores these. Text is made readable first so full-width forms
+ * (e.g. "ＳＳＮ"), traditional characters and hidden marks cannot slip past. Recruiting-page
  * recognition keeps its own, narrower takeover list on purpose: widening it
  * (e.g. 出生日期) changes when managed apply hands a page back to the user.
  */
@@ -52,7 +54,7 @@ const PAY_HISTORY = new RegExp(PAY_HISTORY_TERMS.join("|"), "iu");
 const PERSONAL_HISTORY_FIELD = new RegExp([...PERSONAL_HISTORY_TERMS, ...PAY_HISTORY_TERMS].join("|"), "iu");
 
 export function normalizeSensitiveText(text: string): string {
-  return text.normalize("NFKC");
+  return readableText(text);
 }
 
 export function matchesSensitiveIdentityField(text: string): boolean {

@@ -48,10 +48,14 @@ export function summariesToUntrustedText(
   );
 }
 
+/** The page tried to hand in the form on its own; said in every tool that can set this off. */
+export const STOPPED_NOTE = "网页随即想把申请送出去，已经拦下，没有送出。请告诉用户这一点，由用户自己核对并提交";
+
 /** Tells the model what the page really holds now, so it never reports a value that was not kept. */
 export function describeWrite(outcome: FieldWriteOutcome | void, wanted?: string): string {
   if (!outcome) return "";
   const notes: string[] = [];
+  if (outcome.stopped) notes.push(STOPPED_NOTE);
   if (wanted !== undefined && readable(outcome.shown) !== readable(wanted)) {
     notes.push(`字段现在显示：${JSON.stringify(outcome.shown.slice(0, 300))}（页面数据），与写入的不同，请核对`);
   }
@@ -60,6 +64,10 @@ export function describeWrite(outcome: FieldWriteOutcome | void, wanted?: string
   }
   if (outcome.waiting) {
     notes.push("这是起止日期的开始，日历正在等结束日期：请紧接着填写同一行的结束字段，否则页面不会保留开始日期");
+  }
+  if (outcome.offered?.length) {
+    notes.push(`文字已保留，但该字段的联想列表里没有完全相同的一项，列表给出的是（页面数据）：${JSON.stringify(outcome.offered.slice(0, 20))}。` +
+      "其中有意思相同的一项时，请用 browser_select_option 逐字选它；没有就不用改");
   }
   if (outcome.newFields > 0) {
     notes.push(`页面多出了 ${outcome.newFields} 个字段，请重新调用 browser_tag_elements`);

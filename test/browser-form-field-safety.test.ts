@@ -160,7 +160,28 @@ test("agreements, bank accounts and uploads that send at once stay with the user
   const label = (text: string) => ({ origin: null, webContents: { executeJavaScript: async () => text, isDestroyed: () => false } as never });
   let picked = 0;
   const picker = { pick: async () => { picked += 1; return []; } };
-  await assert.rejects(uploadPageFile(label("上传简历并投递"), "f", picker), /自己在网页上选择/u);
-  await assert.rejects(uploadPageFile(label("Upload and apply"), "f", picker), /自己在网页上选择/u);
+  const after = { onUploaded: () => { picked += 1; }, mayWait: () => true };
+  await assert.rejects(uploadPageFile(label("上传简历并投递"), "f", picker, undefined, after), /自己在网页上选择/u);
+  await assert.rejects(uploadPageFile(label("Upload and apply"), "f", picker, undefined, after), /自己在网页上选择/u);
   assert.equal(picked, 0);
+});
+
+test("an uploaded file is noted before the wait, which ends when the access is taken back", async () => {
+  const events: string[] = [];
+  let granted = true;
+  const file = { nodeId: 2, nodeName: "INPUT", attributes: ["type", "file", "data-fill-id", "f"] };
+  const contents = {
+    isDestroyed: () => false, mainFrame: { origin: "https://hr.example", isDestroyed: () => false, detached: false, framesInSubtree: [],
+      executeJavaScript: async () => { events.push("look"); return "busy|"; } },
+    executeJavaScript: async () => { events.push("look"); return "busy|"; },
+    debugger: { isAttached: () => false, attach: () => undefined, detach: () => undefined, sendCommand: async (method: string) =>
+      method === "DOM.getDocument" ? { root: { nodeId: 1, documentURL: "https://hr.example/apply", children: [file] } }
+        : method === "DOM.resolveNode" ? { object: { objectId: "o" } } : { result: { value: { ok: true, fileCount: 1 } } } },
+  };
+  const outcome = await uploadPageFile({ origin: "https://hr.example", webContents: contents as never }, "f",
+    { pick: async () => [import.meta.filename] }, undefined, {
+      onUploaded: () => { events.length = 0; events.push("noted"); granted = false; }, mayWait: () => granted,
+    });
+  assert.equal(outcome.cancelled, false);
+  assert.deepEqual(events, ["noted"]);
 });

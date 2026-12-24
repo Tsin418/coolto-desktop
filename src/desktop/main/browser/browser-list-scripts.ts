@@ -27,7 +27,9 @@ export const LAYER_SCRIPT = `
     for (const nested of roots(root)) found.push(...deepAll(nested, selector));
     return found;
   };
-  const isLayer = (el) => isFloating(el) || ['listbox', 'menu', 'grid', 'tree'].includes(el.getAttribute('role'));
+  const isLayer = (el) => isFloating(el) || ['listbox', 'menu', 'grid', 'tree'].includes(el.getAttribute('role')) ||
+    // Suggestions that push the page down instead of floating over it say so in their class.
+    /(?:^|[-_\\s])(?:dropdown|suggest(?:ions?)?|autocomplete|typeahead|results)(?:$|[-_\\s])/i.test(String(el.getAttribute('class') || ''));
   const layersNow = (field) => deepAll(document, '*').filter((el) => el.tagName !== 'INPUT' && isLayer(el) &&
     isSeen(el) && !inside(field, el) && !el.hasAttribute('data-coolto-agent-target'));
   const outermost = (layer, field) => {
@@ -76,8 +78,10 @@ const LIST_SCRIPT = `
   const textOf = (el) => labelText(el.innerText) || labelText(el.getAttribute('aria-label')) || labelText(el.getAttribute('title'));
   const topOf = (el) => Math.round(el.getBoundingClientRect().top);
   /** Entries by role; without roles, the rows the layer is made of. */
+  // "Loading" and "nothing found" are not answers: waiting goes on past them.
+  const NOTICE = /^(?:(?:loading|searching)(?: (?:more|for )?(?:results?|options?))?|please wait|(?:start typing|type to|type at least)\\b.*|no (?:results?|options?|locations?|match(?:es)?|data)(?: (?:found|available|for .*))?|(?:正在)?(?:加载|搜索)中?|暂无(?:数据|结果|内容|选项|记录|匹配.*)|(?:无|没有)(?:找到)?(?:匹配|结果|数据|选项|相关).*)[\\s.…。!！]*$/i;
   const entriesOf = (layer) => {
-    const usable = (items) => items.filter((el) => isSeen(el) && textOf(el));
+    const usable = (items) => items.filter((el) => isSeen(el) && textOf(el) && !NOTICE.test(textOf(el)));
     const byRole = usable(deepAll(layer, '[role="option"],[role^="menuitem"],[role="treeitem"]'));
     if (byRole.length) return byRole;
     const items = usable(deepAll(layer, 'li')).filter((el) => !el.querySelector('li'));
@@ -86,9 +90,9 @@ const LIST_SCRIPT = `
       const parts = usable(Array.from(box.children)).filter((el) => !fieldsIn(el).length && el.tagName !== 'INPUT');
       if (!parts.length) return box === layer ? [] : [box];
       if (parts.length === 1) return rows(parts[0]);
-      return new Set(parts.map(topOf)).size < 2 && box !== layer ? [box] : parts.flatMap((part) => {
+      return new Set(parts.map(topOf)).size < 2 && box !== layer ? (parts.every(isAnswerCard) ? parts : [box]) : parts.flatMap((part) => {
         const inner = usable(Array.from(part.children));
-        return inner.length > 1 && new Set(inner.map(topOf)).size > 1 ? rows(part) : [part];
+        return inner.length > 1 && (new Set(inner.map(topOf)).size > 1 || inner.every(isAnswerCard)) ? rows(part) : [part];
       });
     };
     return rows(layer);
@@ -161,7 +165,7 @@ export const buildOpenListScript = (fillId: string, triggerId: string): string =
   if (!field) return fail('element_not_found');
   if (field.disabled || field.getAttribute('aria-disabled') === 'true') return fail('element_disabled');
   const state = { field, baseline: new Set(layersNow(field)), before: shownValue(field), text: field.value,
-    label: (fieldLabel(field) || field.getAttribute('placeholder') || textAround(field)).slice(0, 200) };
+    label: (fieldLabel(field) || field.getAttribute('placeholder') || plainName(field)).slice(0, 200) };
   state.parts = partsOf(field);
   window[STATE] = state;
   await openLayer(state, findEl(${JSON.stringify(triggerId)}));

@@ -5,10 +5,14 @@ import type { WebContents } from "electron";
 import { applicationEntryUrl } from "./browser-application-entry.js";
 import type { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { evaluateClickTarget, type ClickTargetHint } from "./browser-click-guards.js";
-import { performPageClick, readClickTargetHint } from "./browser-content-writer.js";
+import { performPageClick, readClickTargetHint } from "./browser-press-writer.js";
+import { sendGuardOf } from "./browser-send-guard.js";
+import { actOnWhatWasSeen } from "./browser-write-result.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
 import { goOnWord } from "./browser-go-on-words.js";
 import { whereItLeads } from "./browser-next-step.js";
+import { readableHint, shownBy } from "./browser-click-words.js";
+import { hidesFromOthers } from "./browser-commit-words.js";
 import type { ActiveTabContext, ActiveTabResolver } from "./browser-page-operator-ports.js";
 
 export interface PageClickOutcome {
@@ -16,6 +20,8 @@ export interface PageClickOutcome {
   openedTabIds: string[];
   /** The link was opened as an address in this tab; nothing was pressed. */
   openedUrl?: string;
+  /** The page wanted to send the application after the click and was held back. */
+  stopped?: boolean;
 }
 
 /** Presses one element for the Agent, or opens the link that leads to the application form. */
@@ -27,8 +33,16 @@ export class BrowserPageClick {
     private readonly onNextLeft?: () => void,
   ) {}
 
-  public async assertAllowed(ctx: ActiveTabContext, fillId: string): Promise<void> {
-    this.#judge(await this.#hintOf(ctx, fillId), ctx);
+  /** For an answer, such as an entry of a list. What opens another page is none, and would lose what is filled in. */
+  public async assertAllowed(ctx: ActiveTabContext, fillId: string, unticks = false): Promise<string | undefined> {
+    const hint = await this.#hintOf(ctx, fillId);
+    this.#judge(hint, ctx);
+    const hides = unticks ? hidesFromOthers(shownBy(readableHint(hint))) : "";
+    if (hides) throw new Error(`取消「${hides.slice(0, 40)}」会让别人看到用户的资料，要由用户自己决定，没有取消`);
+    if ([hint, ...hint.reaches ?? []].some(({ leaves }) => leaves)) {
+      throw new Error("leaves_page：这一项是打开另一个网页的链接，不是答案，没有点；点了会丢掉已经填好的内容");
+    }
+    return hint.seen;
   }
 
   public async click(ctx: ActiveTabContext, fillId: string): Promise<PageClickOutcome> {
@@ -40,11 +54,20 @@ export class BrowserPageClick {
     }
     this.#judge(hint, ctx);
     const before = new Set(this.tabs.openTabIds?.() ?? []);
+    const guard = sendGuardOf(ctx.webContents);
+    await guard.arm("click");
+    const look = async () => {
+      const now = await this.#hintOf(ctx, fillId);
+      this.#judge(now, ctx);
+      return now;
+    };
     const picked = await this.choices.around(ctx.webContents, ctx.tabId, fillId,
-      () => performPageClick(ctx.webContents, fillId));
+      () => actOnWhatWasSeen(hint, look, ({ seen }) => performPageClick(ctx.webContents, fillId, seen)));
     if (goOnWord(hint)) await nextPageShown(ctx.webContents);
     if (picked) this.fillLog.record(picked.fillId, picked.meta, ctx.tabId, urlOf(ctx.webContents));
-    return { openedTabIds: (this.tabs.openTabIds?.() ?? []).filter((id) => !before.has(id)) };
+    return {
+      openedTabIds: (this.tabs.openTabIds?.() ?? []).filter((id) => !before.has(id)), ...(await guard.takeStopped() ? { stopped: true } : {}),
+    };
   }
 
   async #hintOf(ctx: ActiveTabContext, fillId: string): Promise<ClickTargetHint> {

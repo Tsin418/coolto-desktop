@@ -1,3 +1,5 @@
+import { CHOICE_QUESTION_SCRIPT } from "./browser-choice-question-script.js";
+
 /**
  * How the page names a field, executed in the page. Many application forms (Moka, Beisen and
  * other component libraries) have no label element: the name is only text beside the field.
@@ -126,51 +128,7 @@ export const FIELD_LABEL_SCRIPT = `
     return (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean)
       .map(byId).filter((node) => node && !inside(node, el)).map((node) => labelText(node.innerText)).filter(Boolean).join(' ');
   };
-  const isChoice = (el) => (el.tagName === 'INPUT' && ['checkbox', 'radio'].includes(el.type)) ||
-    el.getAttribute('role') === 'radio';
-  /** The other answers of the same question; components often leave out the shared name. */
-  const matesOf = (el) => {
-    const kind = (item) => item.type || item.getAttribute('role');
-    if (el.name) return (item) => item !== el && item.name === el.name;
-    let box = up(el);
-    for (let depth = 0; box && depth < 6; depth += 1, box = up(box)) {
-      const same = Array.from(box.querySelectorAll('input,[role="radio"]')).filter((item) =>
-        item !== el && !inside(item, el) && !inside(el, item));
-      if (same.length > 0) {
-        const fits = same.every((item) => isChoice(item) &&
-          (kind(item) === kind(el) || item.querySelector && item.querySelector('input')));
-        return fits && !otherFields(box, el, (item) => same.includes(item))
-          ? (item) => same.includes(item) : () => false;
-      }
-    }
-    return () => false;
-  };
-  /** A radio or checkbox has two names: its own answer and the question above the group. */
-  const choiceParts = (el) => {
-    if (!isChoice(el)) return {};
-    const mate = matesOf(el);
-    const hasMate = (box) => Array.from(box.querySelectorAll('input,[role="radio"]')).some(mate);
-    let option = '';
-    let box = up(el);
-    for (let depth = 0; box && depth < 5 && !hasMate(box); depth += 1, box = up(box)) {
-      option = option || labelText(box.innerText);
-    }
-    const set = el.closest('fieldset');
-    const legend = set && set.querySelector('legend');
-    if (legend && labelText(legend.innerText)) return { option, question: labelText(legend.innerText), node: legend };
-    const group = el.closest('[role="radiogroup"]');
-    const groupName = group && (labelText(group.getAttribute('aria-label')) || namedBy(group));
-    if (groupName) return { option, question: groupName, node: group };
-    const own = (item) => mate(item) || item === el;
-    if (!box || !hasMate(box)) {
-      return { option: '', question: el.type === 'checkbox' ? '' : textsAround(el, mate, '')[0] || '' };
-    }
-    const named = captionNode(box, own) || captionNode(el, own);
-    if (named && !named.bare) return { option, question: named.text, node: named.node };
-    const options = labelText(box.innerText);
-    return { option, question: textsAround(box, mate, options)[0] || options.slice(0, 120) };
-  };
-  const choiceQuestion = (el) => choiceParts(el).question || '';
+  ${CHOICE_QUESTION_SCRIPT}
   /** What a label says without the answers of a list or menu that stands inside it. */
   const labelWithout = (label, el) => {
     const text = seenText(label);
@@ -197,7 +155,7 @@ export const FIELD_LABEL_SCRIPT = `
     // Some components repeat the value as the tooltip.
     const title = el.tagName === 'BODY' || ownName(el, ['title']) === labelText(el.value) ? '' : ownName(el, ['title']);
     const aria = ownName(el, ['aria-label']);
-    return namedBy(el) || (el.type === 'file' && isFileHint(aria) ? '' : aria) || title ||
+    return namedBy(el) || (el.type === 'file' && isFileHint(aria) ? '' : aria) || drawnName(el) || title ||
       (host && !isChoice(el) && ownName(host, ['label', 'aria-label', 'title'])) ||
       fieldCaption(el) || choiceParts(el).option || hint || aria || '';
   };

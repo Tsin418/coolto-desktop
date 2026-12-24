@@ -4,18 +4,23 @@ import test from "node:test";
 import { createSubmissionApprovalDraft } from "../src/agent-task/submission-approval.js";
 import { BrowserChoiceWatcher } from "../src/desktop/main/browser/browser-choice-watcher.js";
 import { buildClickScript } from "../src/desktop/main/browser/browser-writer-actions.js";
-import { miniPage, type MiniNode } from "./support/mini-dom.js";
+import { miniPage, type MiniElement, type MiniNode } from "./support/mini-dom.js";
 
 // An answer button is recorded, and shown for approval, as the text it carries.
 
 const el = (tag: string, attrs: Record<string, string> = {}, ...children: (MiniNode | string)[]): MiniNode => (
   { tag, attrs, children });
 
+/** The page marks what is pressed and takes the mark off the other one. */
+const picks = (_event: unknown, pressed: MiniElement) => {
+  for (const item of pressed.parentElement!.children) item.setAttribute("class", item === pressed ? "_active" : "");
+};
+
 /** Yes/No answers; the chosen one is marked by its class. `tag` is what the page builds them from. */
 function yesNo(tag: "button" | "div") {
   const attrs = tag === "button" ? { type: "button" } : { role: "button" };
   const page = miniPage(el("div", {}, el("div", {}, "Do you require visa sponsorship?"),
-    el("div", {}, el(tag, { ...attrs, "data-fill-id": "yes" }, "Yes"),
+    el("div", {}, { ...el(tag, { ...attrs, "data-fill-id": "yes" }, "Yes"), on: { click: picks } },
       el(tag, { ...attrs, "data-fill-id": "no", class: "_active" }, "No"))));
   // mini-dom gives every element a `value`. A browser does not: a <div> has none, and a <button>
   // has one that is "" unless the page sets the attribute (HTMLButtonElement.value).

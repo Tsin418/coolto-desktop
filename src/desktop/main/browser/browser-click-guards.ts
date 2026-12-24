@@ -1,10 +1,15 @@
 import { browserSitePolicyForOrigin } from "../../../browser/site-policy-registry.js";
 import { evaluateReadOnlyWebmailClick } from "../../../browser/webmail-readonly-policy.js";
 import { addressActs } from "../../../browser/acting-address.js";
-import { iconWord, loginWord, questionToSend, readableHint, shownBy } from "./browser-click-words.js";
+import { calledWord, iconWord, loginWord, plainWords, questionToGiveUp, questionToSend, readableHint, shownBy } from "./browser-click-words.js";
 import type { ClickTargetHint, QuestionsAround } from "./browser-click-target.js";
+import { commitWord, showsToOthers } from "./browser-commit-words.js";
 import { contactWord } from "./browser-contact-guard.js";
 import { whyNotGoOn } from "./browser-next-step.js";
+import {
+  FINAL_BUTTON_PATTERN, FINAL_COMMAND_PATTERN, isCommandEntry, SEND_COMMAND_PATTERN, shortCommand, SUBMIT_CLASS_PATTERN,
+  SUBMIT_NAME_PATTERN, SUBMIT_TEXT_PATTERN,
+} from "./browser-send-words.js";
 
 export type { ClickTargetHint } from "./browser-click-target.js";
 
@@ -21,30 +26,19 @@ export type { ClickTargetHint } from "./browser-click-target.js";
  * 页面文本视为不可信数据；判定只用于「拒绝」，永远不当作「许可」凭据。
  */
 
-const SUBMIT_TEXT_PATTERN =
-  /(提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交|応募|送信|지원하기|제출|\b(?:submit|send|apply|post|deliver|bewerben|absenden|postuler|postular|enviar)\b)/i;
-/** The names a developer gave a button that sends, such as "btnSubmit" or "submit_form". */
-const SUBMIT_NAME_PATTERN = /(?:^|[^a-zA-Z])[sS]ubmit(?![a-z])|[a-z0-9]Submit(?![a-z])/u;
-const SUBMIT_CLASS_PATTERN = /(?:^|\s)(?:js-)?(?:(?:btn|button)-(?:submit|apply|send|deliver|start-?chat)|(?:submit|apply|send|deliver|start-?chat)-(?:btn|button))(?=\s|$)/iu;
-
-/**
- * Last steps that never say "submit". Judged only on what a button shows: a list entry such as
- * "已完成学业" is an answer and sends nothing.
- */
-const FINAL_BUTTON_PATTERN =
-  /((?<!已|未)完成|报名|交卷|寄出|确认无误|\b(?:finish|finali[sz]e|complete|enrol+|register|sign up|i'?m interested|confirm (?:and|application|my|your|details))\b)/iu;
-
-const FINAL_COMMAND_PATTERN =
-  /^(?:(?:我要|立即|马上|确认|确定|去)?(?:完成|报名|交卷|寄出)|确认无误|finish|complete|finali[sz]e|enrol+|register|sign up|i'?m interested)[!！。.→>›»\s]*$/iu;
 const CHOICE_ROLES = ["option", "radio", "checkbox", "switch", "menuitemcheckbox", "menuitemradio"];
-
-/** The whole text of something that sends, also where the page calls it an answer. */
-const SEND_COMMAND_PATTERN =
-  /^\s*(?:(?:确认|确定|立即|马上|一键|我要|保存并)?(?:提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交)(?:申请|简历|职位|岗位)?|(?:confirm (?:and )?)?(?:submit|send|apply|post|deliver)(?: (?:now|(?:(?:my|your|the) )?(?:application|resume|cv)))?)\s*[!！。.→>›»]*\s*$/iu;
 
 /** The whole text of a control that only looks like a field: pressing it would send something. */
 export function isSendCommand(text: string): boolean {
-  return SEND_COMMAND_PATTERN.test(text) || contactWord({ tagName: "BUTTON", role: null, ariaLabel: "", text } as ClickTargetHint) !== "";
+  const said = plainWords(text);
+  return SEND_COMMAND_PATTERN.test(said) || shortCommand([said]) !== "" ||
+    contactWord({ tagName: "BUTTON", role: null, ariaLabel: "", text: said } as ClickTargetHint) !== "";
+}
+
+/** An entry of a list that does something: "提交申请", "删除简历", "立即沟通". Answers such as "主动投递" and "沟通" are none. */
+export function isActionEntry(text: string): boolean {
+  const said = plainWords(text);
+  return isCommandEntry(said) || showsToOthers([said]) !== "" || contactWord({ tagName: "LI", role: "option", ariaLabel: "", text: said } as ClickTargetHint) !== "";
 }
 
 const NO_FORM: QuestionsAround = { typed: 0, chosen: 0, gone: false, turns: "" };
@@ -100,13 +94,22 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
     .join(" | ")
     .trim();
 
-  if (haystack && SUBMIT_TEXT_PATTERN.test(haystack) && !isHarmlessAnswer(hint)) {
+  if (hint.painted && shownBy(hint).length === 0) {
+    return { allow: false, reason: "这个按钮的字是画上去的，看不出它做什么，Agent 禁止点击；请让用户自己看清后再点" };
+  }
+  if (haystack && SUBMIT_TEXT_PATTERN.test(haystack) && !isHarmlessAnswer(hint) && !isRecordTitle(hint)) {
     return {
       allow: false,
       reason: `目标按钮文案疑似提交/发送（匹配到「${firstMatch(haystack, SUBMIT_TEXT_PATTERN)}」），Agent 禁止点击；请让用户手动点击最终提交按钮`,
     };
   }
 
+  const command = isAnswerRole(hint) ? "" : shortCommand(shownBy(hint));
+  if (command) return { allow: false, reason: `「${command.slice(0, 40)}」会送出或放弃申请，Agent 禁止点击；请让用户自己点` };
+  const commits = isAnswerRole(hint) ? showsToOthers(shownBy(hint)) : commitWord(shownBy(hint));
+  if (commits) {
+    return { allow: false, reason: `「${commits.slice(0, 40)}」一点就生效（付款、签约、开考、授权、答复邀请、让别人看到资料等），要由用户自己决定，Agent 禁止点击；请让用户自己点` };
+  }
   const final = finalButtonWord(hint);
   if (final) {
     return {
@@ -116,7 +119,7 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
   }
 
   const hidden = SUBMIT_NAME_PATTERN.exec([hint.name, hint.id, hint.testId].join(" "))?.[0] ||
-    SUBMIT_CLASS_PATTERN.exec(hint.className ?? "")?.[0].trim() || iconWord(hint) ||
+    SUBMIT_CLASS_PATTERN.exec(hint.className ?? "")?.[0].trim() || iconWord(hint) || calledWord(hint) ||
     (hint.tagName.toLowerCase() === "a" && addressActs(hint.href) ? new URL(hint.href).pathname.slice(0, 60) : "");
   if (hidden && !isHarmlessAnswer(hint)) {
     return { allow: false, reason: `目标的名称、图标或地址表明它会提交或发送（「${hidden}」），Agent 禁止点击；请让用户自己点` };
@@ -124,6 +127,10 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
   const question = questionToSend(hint);
   if (question) {
     return { allow: false, reason: `这个按钮回答的是「${question}」，点了就会送出，Agent 禁止点击；请让用户自己点` };
+  }
+  const lost = questionToGiveUp(hint);
+  if (lost) {
+    return { allow: false, reason: `这个按钮回答的是「${lost}」，点了会丢掉已有内容，Agent 禁止点击；请让用户自己决定` };
   }
   const login = loginWord(hint);
   if (login) {
@@ -198,18 +205,28 @@ function isFormSubmitControl(hint: ClickTargetHint): boolean {
 function isHarmlessAnswer(hint: ClickTargetHint): boolean {
   const tag = hint.tagName.toLowerCase();
   const native = isNativeChoice(hint);
-  if (!native && (["button", "input", "a"].includes(tag) || !CHOICE_ROLES.includes(hint.role ?? ""))) return false;
+  if (!native && !hint.opensList && (["button", "input", "a"].includes(tag) || !CHOICE_ROLES.includes(hint.role ?? ""))) return false;
   const shown = [hint.ariaLabel, hint.text, hint.title, ...(hint.says ?? [])].map((v) => v?.trim()).filter(Boolean) as string[];
   return (native || shown.length > 0) && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
 }
 
+/** "投递记录" opens a list. */
+function isRecordTitle(hint: ClickTargetHint): boolean {
+  const shown = shownBy(hint);
+  return shown.length > 0 && shown.every((text) => /^(?:查看)?(?:我的)?(?:投递|申请|应聘)(?:记录|历史|进度|须知|指南|说明)$/u.test(text)) &&
+    !SUBMIT_TEXT_PATTERN.test([hint.name, hint.id, hint.testId].join(" "));
+}
+
 function finalButtonWord(hint: ClickTargetHint): string {
   const isButton = ["button", "a", "input"].includes(hint.tagName.toLowerCase()) || hint.role === "button";
-  const isAnswer = [...CHOICE_ROLES, "menuitem", "combobox"].includes(hint.role ?? "") || isNativeChoice(hint);
-  if (isAnswer) return "";
+  if (isAnswerRole(hint)) return "";
   if (isButton) return firstMatch(shownBy(hint).join(" | "), FINAL_BUTTON_PATTERN);
   // A page also draws buttons from plain elements; there only the whole text tells them from content.
   return hint.isAnswer ? "" : shownBy(hint).find((text) => FINAL_COMMAND_PATTERN.test(text)) ?? "";
+}
+
+function isAnswerRole(hint: ClickTargetHint): boolean {
+  return [...CHOICE_ROLES, "menuitem", "combobox"].includes(hint.role ?? "") || isNativeChoice(hint);
 }
 
 function isNativeChoice(hint: ClickTargetHint): boolean {

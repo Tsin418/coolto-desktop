@@ -12,10 +12,19 @@ export interface ChoiceField {
   label: string;
   isField: boolean;
   /** Set for a Yes/No or toggle button: the question, and the group of buttons to review. */
-  answers?: { question: string; groupId: string; before: string } | null;
+  answers?: ChoiceAnswers | null;
 }
+interface ChoiceAnswers {
+  question: string; groupId: string; before: string; picked?: boolean;
+  /** Everything that can show which one is picked. */
+  looks?: string;
+  /** The answer that is picked in the group. */
+  shows?: string;
+}
+/** An answer the page may have drawn anew, without the mark that named its element. */
+interface DrawnAnew { question: string; groupId: string; value: string }
 export type ReadChoiceField = (
-  contents: WebContents, fillId: string, openFieldId: string | null,
+  contents: WebContents, fillId: string, openFieldId: string | null, drawnAnew?: DrawnAnew,
 ) => Promise<ChoiceField | null>;
 
 const SETTLE_CHECKS = 6;
@@ -40,9 +49,8 @@ export class BrowserChoiceWatcher {
     if (clicked?.answers) {
       const { question, groupId, before } = clicked.answers;
       this.#open = null;
-      return { fillId: groupId, meta: {
-        elementType: "choice", label: question, valueBefore: before, valueAfter: clicked.value,
-      } };
+      const valueAfter = await this.#answered(contents, fillId, clicked.value, clicked.answers);
+      return { fillId: groupId, meta: { elementType: "choice", label: question, valueBefore: before, valueAfter } };
     }
     if (clicked?.isField && this.#open?.fillId !== fillId) {
       this.#open = { tabId, fillId, label: clicked.label, before: clicked.value };
@@ -64,34 +72,83 @@ export class BrowserChoiceWatcher {
     return null;
   }
 
-  #look(contents: WebContents, fillId: string): Promise<ChoiceField | null> {
-    return this.read(contents, fillId, this.#open?.fillId ?? null).catch(() => null);
+  /** What the group answers once it has settled. A page can ignore a press, or take its mark back a moment later. */
+  async #answered(
+    contents: WebContents, fillId: string, value: string, { picked, looks, shows, question, groupId }: ChoiceAnswers,
+  ): Promise<string> {
+    let now: ChoiceAnswers | null = null;
+    let missed = 0;
+    for (let check = 0; check < SETTLE_CHECKS; check += 1) {
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+      const next = (await this.#look(contents, fillId, { question, groupId, value }))?.answers;
+      if (looks === undefined) return value;
+      if (!next) {
+        // A page that draws its answers anew has none for a moment. After that, it moved on.
+        missed += 1;
+        if (missed > 1) return value;
+        continue;
+      }
+      const isSteady = now?.looks === next.looks;
+      now = next;
+      if (isSteady && now.looks !== looks) break;
+    }
+    // Nothing moved, or the page picked another one than the one that was pressed.
+    if (!now?.picked && (now?.looks === looks || !picked && now?.shows && now.shows !== shows)) {
+      throw new Error(`not_selected：点击「${value.slice(0, 40)}」后页面没有选中它。请用户在网页上自己选择`);
+    }
+    return picked && !now?.picked ? "" : value;
+  }
+
+  #look(contents: WebContents, fillId: string, drawnAnew?: DrawnAnew): Promise<ChoiceField | null> {
+    return this.read(contents, fillId, this.#open?.fillId ?? null, drawnAnew).catch(() => null);
   }
 }
 
 function readChoiceField(
-  contents: WebContents, fillId: string, openFieldId: string | null,
+  contents: WebContents, fillId: string, openFieldId: string | null, drawnAnew?: DrawnAnew,
 ): Promise<ChoiceField | null> {
   return runPageScript<ChoiceField | null>(contents, `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
   ${FIELD_LABEL_SCRIPT}
   ${PLAIN_CONTROL_SCRIPT}
   ${FIELD_FACTS_SCRIPT}
-  const el = findEl(${JSON.stringify(fillId)});
+  const drawnAnew = ${JSON.stringify(drawnAnew ?? null)};
+  /** The same answer to the same question, when the page has put new elements in the place of the old ones. */
+  const redrawn = () => {
+    const docs = [document, ...Array.from(document.querySelectorAll('iframe')).map((frame) => { try { return frame.contentDocument; } catch (e) { return null; } })];
+    for (const doc of docs.filter(Boolean)) {
+      const alike = Array.from(doc.querySelectorAll('button,[role],label,div,span,li,a')).filter((item) =>
+        String(item.textContent || '').length <= 400 && labelText(item.innerText).slice(0, 200) === drawnAnew.value);
+      for (const item of alike) {
+        const group = answerGroup(item);
+        if (!group || askedBy(group).slice(0, 200) !== drawnAnew.question) continue;
+        item.setAttribute('data-fill-id', ${JSON.stringify(fillId)});
+        group.setAttribute('data-fill-id', drawnAnew.groupId);
+        return item;
+      }
+    }
+    return null;
+  };
+  const el = findEl(${JSON.stringify(fillId)}) || (drawnAnew && drawnAnew.value ? redrawn() : null);
   if (!el) return null;
   const open = ${JSON.stringify(openFieldId)} && findEl(${JSON.stringify(openFieldId)});
   const layer = floatingLayer(el);
   const inMenu = !!open && open !== el && !!layer && layer !== floatingLayer(open);
   const role = el.getAttribute('role') || '';
   const plain = ['A', 'BUTTON', 'OPTION'].includes(el.tagName) && role !== 'combobox';
-  const label = fieldLabel(el) || (plain ? '' : textAround(el));
+  const label = fieldLabel(el) || (plain ? '' : plainName(el));
   const opens = role === 'combobox' || el.hasAttribute('aria-haspopup') ||
     (el.tagName === 'INPUT' ? el.readOnly : !plain);
   const group = inMenu ? null : answerGroup(el);
   if (group && !group.getAttribute('data-fill-id')) group.setAttribute('data-fill-id', 'grp-' + el.getAttribute('data-fill-id'));
-  const picked = group && Array.from(group.querySelectorAll('button,[role="button"]')).find((item) => isAnswerButton(item) && isPicked(item));
+  const picked = group && answersIn(group).find(isPicked);
+  // Focus and ripples also change a page, but choose nothing.
+  const looksOf = (box) => [box, ...Array.from(box.querySelectorAll('*')).slice(0, 80)].map((item) => [item.tagName,
+    ...['class', 'style', 'aria-pressed', 'aria-checked', 'aria-selected', 'data-state', 'data-selected', 'data-checked']
+      .map((name) => item.getAttribute(name) || '')].join(' ')).join('|')
+    .replace(/[\\w-]*(?:focus|hover|ripple|wave|animat)[\\w-]*/gi, '').replace(/\\s+/g, ' ');
   const answers = group ? { question: askedBy(group).slice(0, 200), groupId: group.getAttribute('data-fill-id'),
-    before: picked ? labelText(picked.innerText) : '' } : null;
+    before: picked ? labelText(picked.innerText) : '', picked: isPicked(el), looks: looksOf(group), shows: picked ? labelText(picked.innerText) : '' } : null;
   // A <button> has a value too, an empty one; what it answers is its text.
   const typed = ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
   return { answers, value: labelText(typed ? el.value : el.innerText).slice(0, 200),

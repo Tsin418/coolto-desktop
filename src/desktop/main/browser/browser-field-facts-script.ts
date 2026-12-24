@@ -1,3 +1,5 @@
+import { DRAWN_ANSWER_SCRIPT } from "./browser-drawn-answer-script.js";
+
 /** What a person sees about a field besides its name. Needs FIELD_LABEL_SCRIPT, runs in the page. */
 export const FIELD_FACTS_SCRIPT = `
   const styleOf = (el, part) => el.ownerDocument.defaultView.getComputedStyle(el, part);
@@ -93,24 +95,7 @@ export const FIELD_FACTS_SCRIPT = `
       Array.from(box.querySelectorAll('*')).some((item) =>
         !(item.children || []).length && /^[*\\uFF0A\\u2731]$/.test(labelText(item.innerText))));
   };
-  /** Yes/No and toggle buttons answer a question, like radio buttons without the role. */
-  const isAnswerButton = (el) => (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') &&
-    (el.hasAttribute('aria-pressed') && !!labelText(el.innerText) || /^(?:yes|no|是|否|有|无)$/i.test(labelText(el.innerText)));
-  /** What a group of answer buttons asks; the legend stands inside its group. */
-  const askedBy = (box) => {
-    const legend = box.tagName === 'FIELDSET' && box.querySelector('legend');
-    return legend && labelText(legend.innerText) || captionOf(box);
-  };
-  const answerGroup = (el) => {
-    let box = isAnswerButton(el) ? up(el) : null;
-    for (let depth = 0; box && depth < 3; depth += 1, box = up(box)) {
-      if ((up(box) || box).querySelector('[contenteditable="true"]')) return null;
-      if (Array.from(box.querySelectorAll('button,[role="button"]')).filter(isAnswerButton).length > 1) return askedBy(box) ? box : null;
-    }
-    return null;
-  };
-  const isPicked = (el) => el.getAttribute('aria-pressed') === 'true' ||
-    /(?:^|[-_\\s])(?:active|selected|checked|pressed)(?:$|[-_\\s])/i.test(String(el.className || ''));
+  ${DRAWN_ANSWER_SCRIPT}
   const isHeading = (el) => el.tagName !== 'H1' && /^(?:H[2-6]|LEGEND)$/.test(el.tagName) || el.tagName !== 'H1' && el.getAttribute('role') === 'heading' ||
     el.tagName !== 'H1' && /(?:^|[-_\\s])(?:title|heading|header)(?:$|[-_\\s])/i.test(String(el.className || ''));
   const asks = (box) => fieldsIn(box).slice(0, 2)
@@ -118,7 +103,9 @@ export const FIELD_FACTS_SCRIPT = `
   /** A repeated block of one question: counted only when no block of several says more. */
   const loneAt = (at) => {
     const parent = at && up(at);
-    if (!parent || at.tagName === 'LABEL' || fieldsIn(at).length !== 1 || !at.querySelector('label')) return 0;
+    // One answer of a question is no block of its own.
+    if (!parent || at.tagName === 'LABEL' || fieldsIn(at).length !== 1 || !at.querySelector('label') ||
+      ['radio', 'checkbox'].includes(fieldsIn(at)[0].type)) return 0;
     const same = Array.from(parent.children || []).filter((item) => item.tagName === at.tagName &&
       String(item.className) === String(at.className) && fieldsIn(item).length === 1 && asks(item) === asks(at));
     return same.length > 1 ? same.indexOf(at) + 1 : 0;
@@ -178,7 +165,7 @@ export const FIELD_FACTS_SCRIPT = `
   const isRemark = (item) => ['alert', 'status'].includes(item.getAttribute('role')) ||
     /(?:^|[-_\\s])(?:error(?:[-_]?(?:message|msg|text))?|feedback|form-text|help(?:[-_]?(?:text|block))?|explain|counter|word-count)(?:$|\\s)/i
       .test(String(item.className || ''));
-  const isPrompt = (text) => /^(?:请选择.*|请输入.*|(?:please )?(?:select|choose)(?: one| an? option)?[.…]*|[-–—\\s]+)$/i.test(text);
+  const isPrompt = (text) => /^(?:请选择.*|请输入.*|(?:please )?(?:select|choose)(?: (?:one|an?|your|the)\\b.{0,40})?[.…]*|[-–—\\s]+)$/i.test(text);
   /** The answer a component shows: often text beside an input that itself stays empty. */
   const shownValue = (el) => {
     const text = readShown(el);

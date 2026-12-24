@@ -42,7 +42,9 @@ export function createResumeUploadExecutor(
       });
       if (outcome.cancelled) throw new Error("没有上传这份简历");
       return {
-        summary: `已把《${payload.filename}》放进「${payload.fieldLabel}」`,
+        summary: outcome.stopped
+          ? `已把《${payload.filename}》放进「${payload.fieldLabel}」。网页接着想直接送出申请，已经拦下。请核对后自己提交。`
+          : `已把《${payload.filename}》放进「${payload.fieldLabel}」`,
         details: { filename: payload.filename, fieldLabel: payload.fieldLabel, origin: payload.origin },
       };
     },

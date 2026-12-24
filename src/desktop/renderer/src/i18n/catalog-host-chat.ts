@@ -58,6 +58,8 @@ export const hostChatMessages: Record<string, string> = {
   "已授予当前浏览器页面写权限（5 分钟无操作自动收回）":
     "The assistant may now operate this page. Access ends after 5 minutes without activity.",
   "已把《{file}》放进「{field}」": "“{file}” was added to “{field}”.",
+  "网页接着想直接送出申请，已经拦下。": "The page then tried to send the application by itself and was stopped.",
+  "请核对后自己提交。": "Please check it and submit it yourself.",
   "已根据邮件保存面试安排。": "The interview was saved from the email.",
   "已确认 {count} 条 AI 补写内容": "AI additions confirmed: {count}",
   "已取消 PDF 导出，没有创建文件。": "PDF export canceled. No file was created.",
