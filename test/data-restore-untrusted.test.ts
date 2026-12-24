@@ -71,13 +71,13 @@ test("files are checked by content, and a file name never carries a folder", asy
       pdf({ contentBase64: Buffer.from("MZ not a pdf").toString("base64") }),
       pdf({ contentBase64: "not base64!" }),
       pdf({ originalFilename: "C:\\Windows\\..\\..\\one.pdf", contentBase64: unique("1") }),
-      pdf({ contentBase64: unique("2") }), pdf({ contentBase64: unique("3") }), pdf({ contentBase64: unique("4") }),
+      ...Array.from({ length: 10 }, (_, index) => pdf({ contentBase64: unique(`${index + 2}`) })),
     ];
     content.local.materials[0].bytesBase64 = Buffer.from("something else").toString("base64");
   });
   const space = await openWorkspace();
   const counts = await restoreFrom(space, path);
-  assert.deepEqual(counts.delivery_file, { added: 3, existing: 0, invalid: 3, noRoom: 1 });
+  assert.deepEqual(counts.delivery_file, { added: 10, existing: 0, invalid: 3, noRoom: 1 });
   assert.ok((await space.deliveryFiles.list()).every((file: any) => !/[\\/:]/u.test(file.originalFilename)));
   assert.deepEqual([counts.material.added, counts.material.invalid], [0, 1]);
 });

@@ -50,7 +50,7 @@ export const dataBackupMessages: Record<string, string> = {
   "新增 {count}": "{count} to add",
   "已恢复 {count}": "{count} restored",
   "已有 {count}，保持不变": "{count} already here, unchanged",
-  "{count} 份放不下，最多保存 3 份": "{count} did not fit: at most 3 are kept",
+  "{count} 份放不下，最多保存 {max} 份": "{count} did not fit: at most {max} are kept",
   "{count} 项无法读取，已跳过": "{count} unreadable, skipped",
   "{count} 项无法恢复：这台电脑上的列表读不出来": "{count} cannot be restored: the list on this computer is unreadable",
   "这不是 Coolto 的数据导出文件，请重新选择。": "This is not a Coolto data export. Choose another file.",

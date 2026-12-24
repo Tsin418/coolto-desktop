@@ -48,11 +48,11 @@ export function useDeliveryResumeFiles(input: {
     });
   }
 
-  async function rename(title: string): Promise<void> {
+  async function rename(title: string, note: string): Promise<void> {
     const file = selected.value;
     if (!file) return;
     await run(async () => {
-      await desktopApi.deliveryResumeFiles.rename({ fileId: file.id, title });
+      await desktopApi.deliveryResumeFiles.rename({ fileId: file.id, title, note });
       await input.load();
     });
   }

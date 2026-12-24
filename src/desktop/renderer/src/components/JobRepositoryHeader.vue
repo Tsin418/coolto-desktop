@@ -10,6 +10,7 @@ import {
   Search,
 } from "@lucide/vue";
 
+import { MAX_DELIVERY_RESUME_FILES } from "../../../../delivery-resume-files/limits";
 import type {
   JobFilter,
   RepositorySort,
@@ -119,9 +120,11 @@ defineEmits<{
           v-if="view === 'resumes'"
           class="primary-button icon-label"
           type="button"
-          :disabled="deliveryFileCount >= 3"
-          :title="deliveryFileCount >= 3 ? $t('最多保存 3 份原始简历') : $tf('添加原始简历（{count}/3）', { count: deliveryFileCount })"
-          :aria-label="$tf('添加原始简历（{count}/3）', { count: deliveryFileCount })"
+          :disabled="deliveryFileCount >= MAX_DELIVERY_RESUME_FILES"
+          :title="deliveryFileCount >= MAX_DELIVERY_RESUME_FILES
+            ? $tf('最多保存 {max} 份原始简历', { max: MAX_DELIVERY_RESUME_FILES })
+            : $tf('添加原始简历（{count}/{max}）', { count: deliveryFileCount, max: MAX_DELIVERY_RESUME_FILES })"
+          :aria-label="$tf('添加原始简历（{count}/{max}）', { count: deliveryFileCount, max: MAX_DELIVERY_RESUME_FILES })"
           @click="$emit('importDelivery')"
         >
           <FileUp :size="14" aria-hidden="true" />

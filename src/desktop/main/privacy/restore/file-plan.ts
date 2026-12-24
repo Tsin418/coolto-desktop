@@ -4,7 +4,9 @@ import { createHash } from "node:crypto";
 import { answerSlotKey } from "../../../../agent-task/answer-vault-key.js";
 import { isAnswerVaultCategory, type AnswerVaultWriteInputV1 } from "../../../../agent-task/answer-vault-types.js";
 import { validateDeliveryResumeContent } from "../../../../delivery-resume-files/file-validation.js";
-import { DELIVERY_RESUME_SLOTS } from "../../../../delivery-resume-files/manifest.js";
+import {
+  MAX_DELIVERY_RESUME_FILES, MAX_DELIVERY_RESUME_NOTE_CHARS,
+} from "../../../../delivery-resume-files/limits.js";
 import {
   parseMaterialExportPackage, type MaterialExportPackageV1, type MaterialExportRecordV1,
 } from "../../../../material/material-export-restore-validation.js";
@@ -20,8 +22,8 @@ export const planDeliveryFileRestore: RestorePart = async (input) => {
   const stored = await deliveryFiles.list();
   const byHash = new Map(stored.map((file) => [file.sha256, file.id]));
   const selection = new RestoreSelection<{
-    id: string; filename: string; title: string; preferred: boolean; content: Buffer;
-  }>("delivery_file", DELIVERY_RESUME_SLOTS.length - stored.length);
+    id: string; filename: string; title: string; note: string; preferred: boolean; content: Buffer;
+  }>("delivery_file", MAX_DELIVERY_RESUME_FILES - stored.length);
   for (const value of input.content.deliveryFiles) {
     selection.add(() => {
       const file = plainRecord(value, "原始简历");
@@ -32,6 +34,7 @@ export const planDeliveryFileRestore: RestorePart = async (input) => {
       return {
         id: recordId(file.id), filename, content, preferred: file.preferred === true,
         title: boundedText(file.title, "文件名称", 240),
+        note: file.note === undefined ? "" : boundedText(file.note, "备注", MAX_DELIVERY_RESUME_NOTE_CHARS),
       };
     }, (file) => {
       const known = byHash.get(createHash("sha256").update(file.content).digest("hex"));
@@ -45,7 +48,9 @@ export const planDeliveryFileRestore: RestorePart = async (input) => {
       for (const file of selection.added) {
         const saved = await deliveryFiles.importContent(file.filename, file.content);
         input.deliveryFileIds.set(file.id, saved.id);
-        if (saved.title !== file.title) await deliveryFiles.rename(saved.id, file.title);
+        if (saved.title !== file.title || file.note) {
+          await deliveryFiles.rename(saved.id, file.title, file.note);
+        }
         if (file.preferred && stored.length === 0) await deliveryFiles.setPreferred(saved.id);
       }
     },

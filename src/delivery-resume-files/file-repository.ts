@@ -5,6 +5,8 @@ import { basename, join, resolve } from "node:path";
 import {
   validateDeliveryResumeContent, validateDeliveryResumeFile, type ValidatedDeliveryResumeFile,
 } from "./file-validation.js";
+import { MAX_DELIVERY_RESUME_FILES, MAX_DELIVERY_RESUME_NOTE_CHARS } from "./limits.js";
+import { serializeManifestChange } from "./manifest-queue.js";
 import { replaceDeliveryResumeFile } from "./atomic-file.js";
 import { removeDeliveryResumeBlob } from "./blob-remove.js";
 import { writeUploadStagingCopy } from "./upload-staging-path.js";
@@ -13,20 +15,6 @@ import {
   type DeliveryResumeManifest,
 } from "./manifest.js";
 import type { DeliveryResumeFile, DeliveryResumeFileCodec, DeliveryResumeFileSource } from "./types.js";
-
-// 清单读-改-写按目录串行：Agent 保存原始简历与用户重命名/设首选/删除并发时，后写者不得用旧快照
-// 覆盖前者，已删除的文件也不得带着缺失数据复活；同一目录的多个仓库实例共享同一队列。
-const pendingManifestChanges = new Map<string, Promise<void>>();
-
-function serializeManifestChange<T>(key: string, task: () => Promise<T>): Promise<T> {
-  const previous = pendingManifestChanges.get(key) ?? Promise.resolve();
-  const next = previous.then(task, task);
-  const marker = next.then(() => undefined, () => undefined);
-  pendingManifestChanges.set(key, marker);
-  return next.finally(() => {
-    if (pendingManifestChanges.get(key) === marker) pendingManifestChanges.delete(key);
-  });
-}
 
 export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
   readonly #manifestPath: string;
@@ -79,7 +67,7 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
       if (duplicate) return structuredClone(duplicate);
       const slot = DELIVERY_RESUME_SLOTS.find((candidate) =>
         !manifest.files.some((file) => file.slot === candidate));
-      if (!slot) throw new Error("最多保存 3 份原始简历，请先删除一份后重试");
+      if (!slot) throw new Error(`最多保存 ${MAX_DELIVERY_RESUME_FILES} 份原始简历，请先删除一份后重试`);
       const metadata = { ...validated.metadata, preferred: manifest.files.length === 0, slot };
       await this.#writeBlob(metadata.id, validated.content);
       try {
@@ -93,15 +81,19 @@ export class DeliveryResumeFileRepository implements DeliveryResumeFileSource {
     });
   }
 
-  public async rename(fileId: string, title: string): Promise<DeliveryResumeFile> {
+  /** Without a note the one the file has stays; an empty one removes it. */
+  public async rename(fileId: string, title: string, note?: string): Promise<DeliveryResumeFile> {
     const nextTitle = title.trim();
+    const nextNote = note?.replace(/\s+/gu, " ").trim();
+    if (nextNote && nextNote.length > MAX_DELIVERY_RESUME_NOTE_CHARS) {
+      throw new Error(`备注不能超过 ${MAX_DELIVERY_RESUME_NOTE_CHARS} 个字符`);
+    }
     if (!nextTitle) throw new Error("投递文件名称不能为空");
     if (nextTitle.length > 240) throw new Error("投递文件名称不能超过 240 个字符");
-    return this.#update(fileId, (file) => ({
-      ...file,
-      title: nextTitle,
-      updatedAt: new Date().toISOString(),
-    }));
+    return this.#update(fileId, ({ note: current, ...file }) => {
+      const kept = nextNote ?? current;
+      return { ...file, title: nextTitle, ...(kept ? { note: kept } : {}), updatedAt: new Date().toISOString() };
+    });
   }
 
   public async setPreferred(fileId: string): Promise<DeliveryResumeFile> {

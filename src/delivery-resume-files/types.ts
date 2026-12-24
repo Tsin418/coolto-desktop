@@ -1,5 +1,6 @@
 export type DeliveryResumeFileType = "pdf" | "docx";
-export type DeliveryResumeSlot = 1 | 2 | 3;
+/** The number the user knows a file by, from 1 to MAX_DELIVERY_RESUME_FILES. */
+export type DeliveryResumeSlot = number;
 
 /**
  * A user-owned delivery file is intentionally not a Resume or ResumeDraft.
@@ -8,6 +9,8 @@ export type DeliveryResumeSlot = 1 | 2 | 3;
 export interface DeliveryResumeFile {
   id: string;
   title: string;
+  /** What the user wrote to tell it from the others, such as a direction or a language. */
+  note?: string;
   originalFilename: string;
   type: DeliveryResumeFileType;
   mimeType: string;

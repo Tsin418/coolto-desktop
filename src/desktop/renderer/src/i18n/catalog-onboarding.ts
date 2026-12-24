@@ -26,7 +26,6 @@ export const onboardingMessages: Record<string, string> = {
   "生成通用简历": "Generate general resume",
   "继续补充经历成果": "Add more achievements",
   "继续上传经历材料": "Upload more experience material",
-  "查看并补充经历": "Review and add experience details",
   "添加你的目标岗位": "Add your target role",
   "粘贴目标岗位 JD，或先浏览求职网站，我会继续帮你准备针对性材料。":
     "Paste a target JD or browse job sites, and I’ll help prepare tailored materials.",

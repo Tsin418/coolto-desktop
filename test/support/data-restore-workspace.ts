@@ -112,7 +112,7 @@ export async function fillWorkspace(space: Workspace) {
   const { savePayload, ready } = await createReadySaveFixture();
   const resume = await space.resumes.publishNew({ ...savePayload("增长产品经理简历"), jdId: jd.id }, randomUUID());
   const file = await space.deliveryFiles.importContent("我的简历.pdf", PDF);
-  await space.deliveryFiles.rename(file.id, "投递用简历");
+  await space.deliveryFiles.rename(file.id, "投递用简历", "产品方向");
   const applied = await space.applications.createApplication({
     jdId: jd.id, resumeId: resume.id, companyName: "云帆", roleName: "产品经理", deliveryMethod: "manual",
     targetUrl: "https://jobs.example.com/1", appliedAt: NOW,

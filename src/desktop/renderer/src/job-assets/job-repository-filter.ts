@@ -35,7 +35,7 @@ export function filterDeliveryResumeFiles(
 ): DeliveryResumeFile[] {
   if (filter && filter !== "user_original" && filter !== "local_only") return [];
   return files.filter((file) => matches(query, [
-    file.title, file.originalFilename, "原始简历", file.slot,
+    file.title, file.note, file.originalFilename, "原始简历", file.slot,
   ])).sort((left, right) =>
     (left.slot ?? 99) - (right.slot ?? 99) || left.id.localeCompare(right.id));
 }

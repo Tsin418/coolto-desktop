@@ -1,9 +1,11 @@
+import { MAX_DELIVERY_RESUME_FILES } from "./limits.js";
 import type {
   DeliveryResumeFile,
   DeliveryResumeSlot,
 } from "./types.js";
 
-export const DELIVERY_RESUME_SLOTS: readonly DeliveryResumeSlot[] = [1, 2, 3];
+export const DELIVERY_RESUME_SLOTS: readonly DeliveryResumeSlot[] =
+  Array.from({ length: MAX_DELIVERY_RESUME_FILES }, (_, index) => index + 1);
 
 export interface DeliveryResumeManifest {
   schemaVersion: "delivery-resume-files-v2";
@@ -37,6 +39,8 @@ export function normalizeDeliveryResumeManifest(
     assignLegacySlots(files);
   } else if (!hasValidSlots(files)) {
     return undefined;
+  } else {
+    fillFreeSlots(files);
   }
   return {
     schemaVersion: "delivery-resume-files-v2",
@@ -55,6 +59,7 @@ function isDeliveryResumeFile(
     (file.type === "pdf" || file.type === "docx") &&
     typeof file.mimeType === "string" && typeof file.sizeBytes === "number" &&
     typeof file.sha256 === "string" && typeof file.preferred === "boolean" &&
+    (file.note === undefined || typeof file.note === "string") &&
     typeof file.createdAt === "string" && typeof file.updatedAt === "string" &&
     (file.slot === undefined || file.slot === null || isSlot(file.slot));
 }
@@ -67,11 +72,18 @@ function assignLegacySlots(
   ordered.forEach((file, index) => { file.slot = DELIVERY_RESUME_SLOTS[index] ?? null; });
 }
 
+/** Files that were over the smaller limit of earlier versions get a number now. */
+function fillFreeSlots(files: Array<DeliveryResumeFile & { slot?: DeliveryResumeSlot | null }>): void {
+  const taken = new Set(files.map((file) => file.slot));
+  const free = DELIVERY_RESUME_SLOTS.filter((slot) => !taken.has(slot));
+  for (const file of files) if (file.slot === null) file.slot = free.shift() ?? null;
+}
+
 function hasValidSlots(files: readonly DeliveryResumeFile[]): boolean {
   const slots = files.flatMap((file) => file.slot === null ? [] : [file.slot]);
   return slots.every(isSlot) && new Set(slots).size === slots.length;
 }
 
 function isSlot(value: unknown): value is DeliveryResumeSlot {
-  return value === 1 || value === 2 || value === 3;
+  return DELIVERY_RESUME_SLOTS.includes(value as DeliveryResumeSlot);
 }

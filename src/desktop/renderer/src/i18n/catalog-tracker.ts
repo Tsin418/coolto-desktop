@@ -55,8 +55,6 @@ export const trackerMessages: Record<string, string> = {
     "No app on this computer opens calendar files. Save the file instead.",
   "这场面试已取消或已完成，不需要加入日历":
     "This interview was canceled or is over. It does not need a calendar entry.",
-  "最多保存 3 份原始简历，请先删除一份后重试":
-    "You can keep up to 3 original resumes. Delete one, then try again.",
   "用户原始简历仅支持 PDF 或 DOCX": "Original resumes must be PDF or DOCX files.",
   "用户原始简历不存在": "The original resume no longer exists.",
   "所选简历文件不存在，请重新选择": "The chosen resume file no longer exists. Please choose again.",

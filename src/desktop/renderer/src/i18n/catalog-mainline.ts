@@ -8,6 +8,7 @@ import { applicationsMessages } from "./catalog-applications.js";
 import { noticesMessages } from "./catalog-notices.js";
 import { quickActionsMessages } from "./catalog-quick-actions.js";
 import { browserJobsMessages } from "./catalog-browser-jobs.js";
+import { intakeMessages } from "./catalog-intake.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -21,4 +22,5 @@ export const mainlineMessages: Record<string, string> = {
   ...noticesMessages,
   ...quickActionsMessages,
   ...browserJobsMessages,
+  ...intakeMessages,
 };

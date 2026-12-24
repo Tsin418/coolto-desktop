@@ -98,7 +98,7 @@ test("two clicks restore once", async () => {
 test("every outcome of a kind is named, and nothing else", () => {
   assert.deepEqual(restoreRows([count(2, { existing: 1, invalid: 3 }), { ...count(0, { noRoom: 1 }), kind: "delivery_file" }], false), [
     { kind: "experience", label: "经历", text: "新增 2；已有 1，保持不变；3 项无法读取，已跳过" },
-    { kind: "delivery_file", label: "原始简历文件", text: "1 份放不下，最多保存 3 份" },
+    { kind: "delivery_file", label: "原始简历文件", text: "1 份放不下，最多保存 10 份" },
   ]);
   assert.equal(restoreRows([count(2)], true)[0].text, "已恢复 2");
 });

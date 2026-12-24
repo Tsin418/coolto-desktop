@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { BriefcaseBusiness, FileText } from "@lucide/vue";
 
+import { MAX_DELIVERY_RESUME_FILES } from "../../../../delivery-resume-files/limits";
 import type { RepositoryView } from "../job-assets/job-repository-filter";
 
 defineProps<{
@@ -43,7 +44,7 @@ defineEmits<{
     <template v-else-if="variant === 'resumes'">
       <FileText :size="23" aria-hidden="true" />
       <strong>{{ $t('还没有简历') }}</strong>
-      <p>{{ $t('可从对话生成简历，或先添加最多 3 份本机原始简历。') }}</p>
+      <p>{{ $tf('可从对话生成简历，或先添加最多 {max} 份本机原始简历。', { max: MAX_DELIVERY_RESUME_FILES }) }}</p>
       <div class="repository-empty-actions">
         <button class="primary-button" type="button" @click="$emit('importDelivery')">
           {{ $t('添加原始简历') }}

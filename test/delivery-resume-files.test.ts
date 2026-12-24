@@ -74,13 +74,13 @@ test("content hash deduplicates imports and preference is independent metadata",
   }
 });
 
-test("three stable slots reject a fourth new file and reuse a deleted slot", async () => {
+test("ten stable slots reject one more new file and reuse a deleted slot", async () => {
   const root = await mkdtemp(join(tmpdir(), "coolto-delivery-slots-"));
   try {
     const files = new DeliveryResumeFileRepository(
       "owner-1", join(root, "storage"), codec,
     );
-    const paths = await Promise.all([1, 2, 3, 4].map(async (index) => {
+    const paths = await Promise.all(Array.from({ length: 11 }, async (_, index) => {
       const path = join(root, `resume-${index}.pdf`);
       await writeFile(path, `%PDF-1.7\nresume ${index}\n%%EOF`);
       return path;
@@ -89,15 +89,16 @@ test("three stable slots reject a fourth new file and reuse a deleted slot", asy
     const second = await files.importFile(paths[1]!);
     const third = await files.importFile(paths[2]!);
     assert.deepEqual([first.slot, second.slot, third.slot], [1, 2, 3]);
+    for (const path of paths.slice(3, 10)) await files.importFile(path);
     assert.equal((await files.importFile(paths[0]!)).id, first.id);
-    await assert.rejects(files.importFile(paths[3]!), /最多保存 3 份/u);
+    await assert.rejects(files.importFile(paths[10]!), /最多保存 10 份原始简历/u);
 
     await files.delete(second.id);
-    const replacement = await files.importFile(paths[3]!);
+    const replacement = await files.importFile(paths[10]!);
     assert.equal(replacement.slot, 2);
     assert.deepEqual(
-      (await files.list()).map((item) => item.slot).sort(),
-      [1, 2, 3],
+      (await files.list()).map((item) => item.slot!).sort((left, right) => left - right),
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     );
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -109,17 +110,17 @@ test("v1 manifests migrate slots without deleting historical overflow", async ()
   try {
     const storage = join(root, "storage");
     await mkdir(storage);
-    const files = [1, 2, 3, 4].map((index) => ({
-      id: `00000000-0000-4000-8000-00000000000${index}`,
+    const files = Array.from({ length: 11 }, (_, index) => index + 1).map((index) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
       title: `Legacy ${index}`,
       originalFilename: `legacy-${index}.pdf`,
       type: "pdf",
       mimeType: "application/pdf",
       sizeBytes: 10,
-      sha256: String(index).repeat(64),
+      sha256: index.toString(16).repeat(64),
       preferred: index === 1,
-      createdAt: `2026-08-0${index}T00:00:00.000Z`,
-      updatedAt: `2026-08-0${index}T00:00:00.000Z`,
+      createdAt: `2026-08-${String(index).padStart(2, "0")}T00:00:00.000Z`,
+      updatedAt: `2026-08-${String(index).padStart(2, "0")}T00:00:00.000Z`,
     }));
     await writeFile(join(storage, "manifest.coolto"), codec.encodeText(JSON.stringify({
       schemaVersion: "delivery-resume-files-v1",
@@ -128,14 +129,45 @@ test("v1 manifests migrate slots without deleting historical overflow", async ()
     })));
     const repository = new DeliveryResumeFileRepository("owner-1", storage, codec);
     const slots = new Map((await repository.list()).map((item) => [item.title, item.slot]));
-    assert.deepEqual([...slots.entries()].sort(), [
-      ["Legacy 1", 1], ["Legacy 2", 2], ["Legacy 3", 3], ["Legacy 4", null],
-    ]);
+    assert.equal(slots.size, 11);
+    assert.deepEqual(["Legacy 1", "Legacy 3", "Legacy 10", "Legacy 11"].map((title) => slots.get(title)), [1, 3, 10, null]);
     await repository.rename(files[0]!.id, "Legacy One");
     const manifest = JSON.parse(codec.decodeText(
       await readFile(join(storage, "manifest.coolto")),
     )) as { schemaVersion: string };
     assert.equal(manifest.schemaVersion, "delivery-resume-files-v2");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a file over the limit of an earlier version gets a free number", async () => {
+  const root = await mkdtemp(join(tmpdir(), "coolto-delivery-v2-"));
+  try {
+    const storage = join(root, "storage");
+    const files = new DeliveryResumeFileRepository("owner-1", storage, codec);
+    for (const index of [1, 2]) await files.importContent(`r${index}.pdf`, Buffer.from(`%PDF-1.7\n${index}\n%%EOF`));
+    const path = join(storage, "manifest.coolto");
+    const manifest = JSON.parse(codec.decodeText(await readFile(path))) as { files: Array<{ slot: number | null }> };
+    manifest.files[1]!.slot = null;
+    await writeFile(path, codec.encodeText(JSON.stringify(manifest)));
+    const reopened = new DeliveryResumeFileRepository("owner-1", storage, codec);
+    assert.deepEqual((await reopened.list()).map((file) => file.slot).sort(), [1, 2]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a note tells similar files apart, and stays until the user removes it", async () => {
+  const root = await mkdtemp(join(tmpdir(), "coolto-delivery-note-"));
+  try {
+    const files = new DeliveryResumeFileRepository("owner-1", join(root, "storage"), codec);
+    const { id, title } = await files.importContent("resume.pdf", Buffer.from("%PDF-1.7\na\n%%EOF"));
+    assert.equal((await files.rename(id, title, "  产品方向\n英文版 ")).note, "产品方向 英文版");
+    assert.equal((await files.rename(id, "改名")).note, "产品方向 英文版");
+    await assert.rejects(files.rename(id, title, "长".repeat(61)), /备注不能超过 60 个字符/u);
+    assert.equal((await files.list())[0]!.note, "产品方向 英文版");
+    assert.equal("note" in await files.rename(id, title, ""), false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
