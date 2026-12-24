@@ -106,7 +106,7 @@ test("the failure is written although the repository is busy for a moment", asyn
   assert.equal((await repository.get("mat_busy"))?.lifecycleStatus, "failed");
 });
 
-test("a cancel that arrives while the material is still being read is not lost", async () => {
+test("a cancel that arrives while the material is still being read is not lost", { timeout: 10_000 }, async () => {
   const repository = new MemoryMaterialRepository("owner-a");
   // A retry: the record says "failed", so nothing in it tells a cancel that a job is about to start.
   await repository.save(record("mat_one", "failed"));
