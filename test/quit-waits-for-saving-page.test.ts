@@ -14,7 +14,7 @@ async function asked(listen: (window: EventTarget) => void): Promise<boolean> {
   listen(window);
   return pageBlocksUnload({
     isDestroyed: () => false,
-    webContents: { executeJavaScript: (code: string) => runInNewContext(code, { window, Event, Promise, Object }) as Promise<unknown> },
+    webContents: { executeJavaScript: (code: string) => runInNewContext(code, { window, Event, Promise, Object, setTimeout }) as Promise<unknown> },
   } as never);
 }
 
@@ -31,6 +31,21 @@ test("words that cannot be saved at the last moment hold the quit back", async (
   assert.equal(await asked((window) => {
     window.addEventListener("beforeunload", (event) => { if (lost) event.preventDefault(); });
     saveBeforeLeaving(async () => { lost = true; });
+  }), true);
+});
+
+test("words that could not be saved before, and can now, no longer hold the quit back", async () => {
+  let lost = true;
+  assert.equal(await asked((window) => {
+    window.addEventListener("beforeunload", (event) => { if (lost) event.preventDefault(); });
+    saveBeforeLeaving(async () => { await Promise.resolve(); lost = false; });
+  }), false);
+});
+
+test("words that are still being saved when the time is up are asked about", async () => {
+  assert.equal(await asked((window) => {
+    window.addEventListener("beforeunload", (event) => event.preventDefault());
+    saveBeforeLeaving(() => new Promise(() => undefined));
   }), true);
 });
 

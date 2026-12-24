@@ -80,6 +80,7 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
     // Field by field: a text that was read back also carries the time it was saved, which is refused.
     const message = value ? { subject: value.subject, body: value.body, by: value.by,
       sources: value.sources.map(({ id, title }) => ({ id, title })), doubts: [...value.doubts] } : null;
+    unsavedApplyWork.set(keyOf(of), value);
     try {
       await desktopApi.apply.saveMessage({ jdId, way: of, message });
       if (changed[of] === value) unsavedApplyWork.delete(keyOf(of));

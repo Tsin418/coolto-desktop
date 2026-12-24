@@ -1,7 +1,10 @@
 import type { BrowserWindow } from "electron";
 
-const ANSWER_MS = 2_000;
-/** What is saved as it is typed may still be on its way; when that fails, the page has to be asked again. */
+const ANSWER_MS = 2_500;
+/**
+ * What is saved as it is typed may still be on its way, and what failed before may go through now,
+ * so the page is asked again after that. A page knows what is still not saved when the time is up.
+ */
 const ASK = `(async () => {
   const ask = () => {
     const event = Object.assign(new Event("beforeunload", { cancelable: true }), { saving: [] });
@@ -9,8 +12,8 @@ const ASK = `(async () => {
     return event;
   };
   const { defaultPrevented, saving } = ask();
-  if (defaultPrevented || saving.length === 0) return defaultPrevented;
-  await Promise.all(saving);
+  if (saving.length === 0) return defaultPrevented;
+  await Promise.race([Promise.all(saving), new Promise((resolve) => setTimeout(resolve, 2_000))]);
   return ask().defaultPrevented;
 })()`;
 

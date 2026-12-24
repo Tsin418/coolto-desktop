@@ -42,8 +42,9 @@ export function useApplyJob(
   async function saveReferral(): Promise<void> {
     const typed = typedReferral.value;
     if (!typed) return;
+    unsavedApplyWork.set(referralKey, typed);
     await desktopApi.apply.saveChoice({ jdId, referral: { ...typed } }).then(
-      () => { unsavedApplyWork.delete(referralKey); }, () => { unsavedApplyWork.set(referralKey, { ...typed }); });
+      () => { if (typedReferral.value === typed) unsavedApplyWork.delete(referralKey); }, () => undefined);
   }
 
   async function load(): Promise<void> {

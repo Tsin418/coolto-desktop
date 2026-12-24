@@ -110,7 +110,9 @@ test("words that could not be saved are asked about before quitting and are ther
   const page = panel();
   page.text.edit({ body: "写了很久的自荐信" });
   assert.deepEqual(forms.titles(), [], "still on its way");
-  await page.text.flush();
+  const sent = page.text.flush();
+  assert.deepEqual(forms.titles(), ["去投递"], "a slow disk may keep it from being saved in time");
+  await sent;
   assert.deepEqual(forms.titles(), ["去投递"]);
   page.unmount();
   await settle();
@@ -167,6 +169,7 @@ test("a subject or a text nobody changed follows the corrected posting", async (
   page.ready.value = { ...page.ready.value, templates: { ...page.ready.value.templates, email: corrected } };
   assert.deepEqual([page.text.text.value.subject, page.text.text.value.body], ["林溪-产品经理", "我自己写的"]);
   page.unmount();
+  await settle(); // saved by now, so the other panel does not pick it up
   const other = panel("email");
   other.text.edit({ subject: "应聘-林溪" });
   other.ready.value = { ...other.ready.value, templates: { ...other.ready.value.templates, email: corrected } };
