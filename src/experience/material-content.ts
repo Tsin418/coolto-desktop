@@ -28,7 +28,7 @@ export function materialSources(content: string): ExperienceTextSource[] {
 }
 
 export function materialSourceHeading({ name, date }: ExperienceTextSource): string {
-  return `【材料沉淀：${name}｜${date}】`;
+  return `【材料沉淀：${name.replace(/\s+/gu, " ").trim()}｜${date}】`;
 }
 
 /** The part with its name above it, when the name tells the reader something. */

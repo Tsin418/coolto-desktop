@@ -5,8 +5,9 @@ import type { ExperienceDetail } from "../src/api/types.js";
 import type * as FormModule from "../src/desktop/renderer/src/experiences/experience-form.js";
 import type * as SourcesModule from "../src/desktop/renderer/src/experiences/experience-sources.js";
 import { LocalExperienceMaterialCommitter } from "../src/desktop/main/experience-library/experience-material-committer.js";
+import { buildExperienceUpdate } from "../src/desktop/main/experience-library/experience-write-mapping.js";
 import { setLocale } from "../src/desktop/renderer/src/i18n/locale.js";
-import { resumeSourceText, splitMaterialMarkers, stripMaterialMarkers } from "../src/experience/material-content.js";
+import { materialSourceHeading, resumeSourceText, splitMaterialMarkers, stripMaterialMarkers } from "../src/experience/material-content.js";
 
 const load = async <T>(path: string): Promise<T> => await import(path) as T;
 const form = await load<typeof FormModule>("../src/desktop/renderer/src/experiences/experience-form.js");
@@ -45,6 +46,25 @@ test("an edit keeps the sources and the fingerprints", () => {
   assert.equal(stripMaterialMarkers(saved), "负责增长和留存。");
   assert.deepEqual(experienceSourceLines(saved), experienceSourceLines(IMPORTED));
   assert.ok(saved.includes(print("a")) && saved.includes(print("b")));
+});
+
+// The assistant sends the text it read back with a new title; moving the headings is no new text.
+test("a new title from the assistant makes no new version of an imported text", () => {
+  const current = { id: "e", title: "增长", category: "work", tags: [], status: "active", organization: null, role: null,
+    location: null, startDate: null, endDate: null, currentRevision: { id: "r", content: IMPORTED } } as unknown as ExperienceDetail;
+  const entity = { payload: { currentRevisionId: "r", currentRevision: { revisionNumber: 1 } } } as never;
+  const change = (content: string) => buildExperienceUpdate(
+    entity, current, { title: "用户增长", content, revisionSource: "app_generated" }, "r-2", "now").localPayload;
+  assert.equal(change(TEXT).currentRevisionId, "r");
+  assert.equal(change(TEXT).title, "用户增长");
+  const rewritten = change("负责增长和留存。");
+  assert.equal(rewritten.currentRevisionId, "r-2");
+  assert.equal(experienceSourceLines((rewritten.currentRevision as { content: string }).content).length, 2);
+});
+
+test("a source whose name has a line break is still one heading", () => {
+  const heading = materialSourceHeading({ name: "作品集\n第二版.pdf", date: "2026-12-24" });
+  assert.equal(stripMaterialMarkers(`正文。\n\n${heading}\n\n补充。`), "正文。\n\n补充。");
 });
 
 // The evidence of a saved resume names places in this text; moving them would lose its bullets.

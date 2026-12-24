@@ -122,5 +122,8 @@ function hash(content: string): string {
 function contentAfter(changes: ExperienceUpdateInput, before: string): string {
   if (changes.content === undefined) return before;
   if (changes.revisionSource !== "app_generated") return changes.content;
-  return joinMaterialMarkers(splitMaterialMarkers(changes.content).text, splitMaterialMarkers(before).markers);
+  const { text } = splitMaterialMarkers(changes.content);
+  const { text: textBefore, markers } = splitMaterialMarkers(before);
+  // The headings of its sources stand between the paragraphs: putting them last is no new version.
+  return text === textBefore ? before : joinMaterialMarkers(text, markers);
 }
