@@ -73,11 +73,20 @@ const formPageScript = (closely: boolean): string => `(() => {
   ${DRAWING_SCRIPT}
   const seen = (el) => { const box = el.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
   const clean = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
+  // Many component libraries write the name beside the field, in no label element.
+  const captionOf = (el) => {
+    for (let box = el.parentElement, depth = 0; box && box.tagName !== 'BODY' && depth < 3; box = box.parentElement, depth += 1) {
+      if (box.querySelectorAll('input:not([type=hidden]),textarea,select').length > 1) break;
+      const text = clean(box.innerText, 80);
+      if (/\\p{L}/u.test(text)) return text.length <= 30 ? text : '';
+    }
+    return '';
+  };
   const nameOf = (el) => {
     const by = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).map((id) => (document.getElementById(id) || {}).textContent).join(' ');
     const label = el.labels && el.labels[0] ? el.labels[0].textContent : '';
     const group = el.type === 'radio' || el.type === 'checkbox' ? ((el.closest('fieldset') || document.createElement('i')).querySelector('legend') || {}).textContent : '';
-    return clean(group || label || el.getAttribute('aria-label') || by || el.placeholder || el.name || el.id, 80).toLowerCase();
+    return clean(group || label || el.getAttribute('aria-label') || by || captionOf(el) || el.placeholder || el.name || el.id, 80).toLowerCase();
   };
   const fields = [];
   const groups = new Set();

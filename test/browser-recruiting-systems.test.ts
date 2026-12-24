@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { WebContents } from "electron";
+import { readFormPage } from "../src/desktop/main/browser/browser-form-page-reader.js";
 import type { RawFieldSummary } from "../src/desktop/main/browser/browser-element-summary.js";
 import { buildFillScript } from "../src/desktop/main/browser/browser-fill-script.js";
 import { openFieldsOf } from "../src/desktop/main/browser/browser-open-fields.js";
@@ -47,4 +49,14 @@ test("a field that says it offers suggestions is not just typed into", async () 
   const page = miniPage(el("input", { "data-fill-id": "a", class: "location-input" }));
   const result = await page.run<Promise<{ reason?: string }>>(buildFillScript("a", "Shanghai", true));
   assert.equal(result.reason, "offers_suggestions");
+});
+
+test("a name written beside its field still tells that the page is an application form", async () => {
+  const item = (label: string) => el("div", {}, el("div", {}, label), el("div", {}, el("input", { type: "text", placeholder: "请输入" })));
+  const page = miniPage(item("姓名"), item("邮箱"), item("手机号码"));
+  const contents = { isDestroyed: () => false, isCrashed: () => false, once: () => undefined, on: () => undefined, off: () => undefined,
+    removeListener: () => undefined, // mini-dom has no tag lookup, which the reader only uses to skip very long pages.
+    removeAllListeners: () => undefined, executeJavaScript: async (script: string) => page.run(`document.getElementsByTagName = () => []; var location = { href: "https://hr.example/apply" }; ${script}`) } as unknown as WebContents;
+  const facts = await readFormPage(contents);
+  assert.deepEqual(facts.fields.map(({ name }) => name), ["姓名", "邮箱", "手机号码"]);
 });
