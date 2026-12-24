@@ -118,3 +118,12 @@ test("what is no appointment, or takes one back, is left to the Agent", () => {
     { companyName: "青岚网络", roleName: "前端开发" });
   assert.deepEqual(read("【智联招聘】张三，星河科技有限公司邀请您参加面试，时间：12月29日 10:00").names, { companyName: "星河科技有限公司" });
 });
+
+test("an appointment line under the greeting is not the header of the mail", () => {
+  const text = ["主题：【腾讯】后端开发工程师面试邀请", "发件人：hr@tencent.example.com", "", "陈晓岚，您好！",
+    "您的简历已通过筛选，诚邀您参加第一轮视频面试。", "时间：2030年1月8日 15:00", "面试官：周老师"].join("\n");
+  const reading = readNotice(text, { now: Date.parse("2030-01-02T10:00:00Z"), deviceZone: "Asia/Shanghai" });
+  assert.equal(reading.update?.change, "interview_invited");
+  assert.equal(reading.update?.change === "interview_invited" && reading.update.interview?.interviewType, "video");
+  assert.equal(reading.about.roundNumber, 1);
+});

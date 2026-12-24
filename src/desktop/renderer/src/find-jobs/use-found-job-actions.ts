@@ -25,7 +25,7 @@ export function useFoundJobActions(input: {
   const selected = shallowRef<FoundJobView>();
   const text = shallowRef<FoundJobText>();
   const run = input.run ?? createSaveRun();
-  const { picked, busy, notice, progress, failures } = run;
+  const { picked, busy, notice, progress, failures, batch } = run;
   run.page = { change, saved: input.saved };
 
   async function open(job: FoundJobView | undefined): Promise<void> {
@@ -49,6 +49,7 @@ export function useFoundJobActions(input: {
     const known = new Map(jobs.flatMap((job) => job.jdId ? [[job.id, job.jdId] as const] : []));
     const missing = jobs.filter((job) => !job.jdId);
     if (!missing.length || busy.value) return known;
+    batch.value = [];
     busy.value = true; notice.value = undefined; failures.value = [];
     const total = { done: 0, failed: 0, total: missing.length, stopping: false };
     if (missing.length > 1) progress.value = total;
@@ -77,6 +78,7 @@ export function useFoundJobActions(input: {
       for (const { id } of [...left, ...lost.map(({ job }) => job)]) pick(id, true);
       failures.value = lost;
       notice.value = outcome({ saved: added.length, existing, failed: lost, left: left.length });
+      if (jobs.length > 1) batch.value = [...known.values()];
       if (added.length) run.page!.saved(added);
     } finally { busy.value = false; progress.value = undefined; }
     return known;
@@ -87,7 +89,14 @@ export function useFoundJobActions(input: {
     if (progress.value) progress.value = { ...progress.value, stopping: true };
   }
 
-  function retry(): Promise<Map<string, string>> { return save(failures.value.map(({ job }) => job)); }
+  /** A retry adds to the batch it belongs to; alone it would take the offer to apply to all of them away. */
+  async function retry(): Promise<Map<string, string>> {
+    const before = batch.value;
+    const known = await save(failures.value.map(({ job }) => job));
+    const all = [...new Set([...before, ...known.values()])];
+    if (all.length > 1) batch.value = all;
+    return known;
+  }
 
   async function apply(job: FoundJobView): Promise<void> {
     const jdId = (await save([job])).get(job.id);
@@ -120,10 +129,10 @@ export function useFoundJobActions(input: {
     if (selected.value && ids.includes(selected.value.id)) selected.value = { ...selected.value, ...value };
   }
 
-  function clear(): void { picked.value = new Set(); notice.value = undefined; failures.value = []; }
+  function clear(): void { picked.value = new Set(); notice.value = undefined; failures.value = []; batch.value = []; }
 
   const count = computed(() => picked.value.size);
-  return { selected, text, picked, count, busy, notice, progress, failures, stop, retry, open, save, apply, dismiss, openPage, pick, clear };
+  return { selected, text, picked, count, busy, notice, progress, failures, batch, stop, retry, open, save, apply, dismiss, openPage, pick, clear };
 }
 
 function outcome(result: { saved: number; existing: number; failed: readonly SaveFailure[]; left: number }): { text: string; failed: boolean } {

@@ -2,6 +2,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue"
 
 import { claimBrowserPageHandoff } from "../../../../browser/browser-agent-task-navigation.js";
 import { withChosenResume } from "../apply/apply-ways";
+import { recordAtOnce } from "../browser/record-at-once";
 import { useBrowserAppRequests } from "../browser/use-browser-app-requests";
 import {
   onOpenProfileDialog,
@@ -100,8 +101,11 @@ export function useAppLifecycle(
     openJob: (jdId) => { shell.closeApply(); shell.openAsset("jd", jdId); },
     recordApplication: async (initial) => {
       const chosen = initial.jdId ? await shell.desktopApi.apply.get(initial.jdId).then((found) => found.draft.resume, () => null) : null;
+      const record = withChosenResume(initial, chosen);
       shell.closeApply();
-      shell.showTracker({ create: withChosenResume(initial, chosen) });
+      const saved = await recordAtOnce(shell.desktopApi.applications, record);
+      if (saved) await shell.applicationRecorded(saved.applicationId, saved.name);
+      else shell.showTracker({ create: record });
     },
   });
 

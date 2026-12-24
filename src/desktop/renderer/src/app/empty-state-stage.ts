@@ -64,3 +64,8 @@ export function isAvailableGeneralResume(
   );
   return cloudGeneral || localGeneral;
 }
+
+/** Where to choose a job to apply to. With nothing saved yet, the own list would be a dead end. */
+export function tabToPickAJob(jobs: readonly { archived?: boolean | undefined }[]): "mine" | "search" {
+  return jobs.some((job) => !job.archived) ? "mine" : "search";
+}

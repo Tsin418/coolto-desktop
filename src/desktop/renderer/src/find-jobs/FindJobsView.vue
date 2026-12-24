@@ -45,6 +45,7 @@ watch(findJobsTab, (tab) => { if (tab === "search") adding = false; });
         @saved="jobsSaved"
         @open-job="openAsset('jd', $event)"
         @apply="openApply"
+        @apply-many="openApplyQueue"
         @add-job="addJob"
       />
       <JobRepositoryView

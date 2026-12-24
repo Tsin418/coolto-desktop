@@ -53,3 +53,11 @@ test("a request during the page review waits for the user instead of raising ano
   await assert.rejects(h.request(), /审核/u);
   assert.deepEqual(h.payloads, []);
 });
+
+test("showing the card ends the run: another model request would only repeat what the card says", async () => {
+  const h = harness();
+  const tool = createRequestWriteAccessTool(h.operator, { request: async () => ({ id: "approval" }) } as never);
+  assert.equal((await tool.execute("call", { reason: "填写投递表单" } as never) as { terminate?: boolean }).terminate, true);
+  h.operator.grantWriteAccess("approved");
+  assert.equal((await tool.execute("call", { reason: "填写投递表单" } as never) as { terminate?: boolean }).terminate, undefined);
+});

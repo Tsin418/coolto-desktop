@@ -8,6 +8,8 @@ const FIELDS: readonly [MailField, RegExp][] = [
   ["date", /^(?:date|sent|发送时间|发件时间|传送时间|傳送時間|寄件日期|[时時]\s*间|時\s*間|日\s*期)\s*[:：]/iu],
 ];
 type MailField = "from" | "to" | "subject" | "date";
+/** Words that also head the line of an appointment in the body of an invitation. */
+const APPOINTMENT_LABEL = /^(?:[时時]\s*[间間]|日\s*期)\s*[:：]/u;
 /** Header lines stand together; a long list of receivers can come in between. */
 const NEAR = 8;
 /** Copied out of a mail site: a line with only `Name <address>`, then when and to whom. */
@@ -79,8 +81,11 @@ function headerBlock(lines: readonly Line[], from: number): { date: string; leng
   if (!field) return siteHeader(lines, from);
   const seen = new Map([[field, lines[from]!.text]]);
   let last = from;
+  let gap = false;
   for (let index = from + 1; index < lines.length && index - last <= NEAR; index += 1) {
-    const next = fieldOf(lines[index]!.text);
+    // Below a blank line, "时间：" is when to come, not when the mail was sent.
+    gap ||= !lines[index]!.text;
+    const next = gap && APPOINTMENT_LABEL.test(lines[index]!.text) ? null : fieldOf(lines[index]!.text);
     if (!next || seen.has(next)) { if (next === "from") break; continue; }
     seen.set(next, lines[index]!.text);
     last = index;

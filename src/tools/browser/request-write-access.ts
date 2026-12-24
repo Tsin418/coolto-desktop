@@ -90,12 +90,14 @@ export function createRequestWriteAccessTool(
         instruction: task
           ? "确认卡已显示。请立即调用 task_need_user(reason=approval) 等待；收到 approval.accepted 后，" +
             "重新 browser_snapshot 和 browser_tag_elements 再填写。approval.rejected 时不得再次申请。"
-          : "已弹出用户审批卡片。请简要说明将做什么并等待用户决定，不要要求用户输入确认短语；" +
-          "用户接受后你才可以调用其他 browser_* 写工具。",
+          : "已弹出用户审批卡片，本轮到此结束。用户接受后你才可以调用其他 browser_* 写工具。",
       };
       return {
         content: [{ type: "text", text: JSON.stringify(summary) }],
         details: summary,
+        // The card says what is about to happen; one more model request would only repeat it.
+        // A task still has to call task_need_user.
+        ...(task ? {} : { terminate: true }),
       };
     },
   };

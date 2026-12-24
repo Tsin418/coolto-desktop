@@ -5,6 +5,7 @@ import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { translate } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
 import { aiReady } from "../settings/ai-ready";
+import { tabToPickAJob } from "./empty-state-stage";
 import type { Pages } from "./use-pages";
 import { useApplyPanel } from "./use-apply-panel";
 import { useApplyQueue } from "./use-apply-queue";
@@ -26,7 +27,8 @@ export function useWorkspaceFlows(input: {
   const requests = useChatRequests(input);
   const deliveryResume = useDeliveryResumeActions({
     openFile: jobFlow.openDeliveryResumeFile,
-    openJobs: () => input.pages.showFindJobs("mine"),
+    // With nothing saved yet the own list is empty: go where jobs come from.
+    openJobs: async () => input.pages.showFindJobs(tabToPickAJob((await desktopApi.applications.references()).jds)),
     createChat: input.createChat,
     send: (text) => input.send(text),
     setError: input.setError,

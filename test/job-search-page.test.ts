@@ -84,6 +84,44 @@ function actionsWith(jobSearch: Partial<DesktopApi["jobSearch"]>) {
   return { actions, events };
 }
 
+test("jobs saved together can be applied to one after another; one job alone cannot", async () => {
+  const { actions } = actionsWith({ save: async ([id]) => ({ saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] }) });
+  await actions.save([job("a"), job("b"), job("d", { jdId: "jd-d" })]);
+  assert.deepEqual([...actions.batch.value].sort(), ["jd-a", "jd-b", "jd-d"]);
+  await actions.save([job("c")]);
+  assert.deepEqual(actions.batch.value, []);
+  await actions.save([job("e"), job("f")]);
+  actions.clear();
+  assert.deepEqual(actions.batch.value, []);
+});
+
+test("retrying the one job of a batch that failed keeps the whole batch to apply to", async () => {
+  let fail = true;
+  const { actions } = actionsWith({ save: async ([id]) => {
+    if (id === "c" && fail) { fail = false; throw new Error("读取失败"); }
+    return { saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] };
+  } });
+  await actions.save([job("a"), job("b"), job("c")]);
+  await actions.retry();
+  assert.deepEqual([...actions.batch.value].sort(), ["jd-a", "jd-b", "jd-c"]);
+});
+
+test("the offer to apply to a batch is still there for the page that is opened again, and the pages are told of the save", async () => {
+  const run = createSaveRun();
+  const waiting: Array<() => void> = [];
+  const jobSearch = { save: ([id]: string[]) => new Promise<{ saved: Array<{ id: string; jdId: string }>; existing: []; failed: [] }>((resolve) =>
+    waiting.push(() => resolve({ saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] }))) };
+  const told: string[][] = [];
+  const page = () => useFoundJobActions({ api: api(jobSearch), patch: () => undefined, saved: (ids) => told.push(ids), apply: () => undefined,
+    openInBrowser: async () => undefined, run });
+  const saving = page().save([job("a"), job("b")]);
+  const again = page();
+  for (let next = 0; next < 2; next += 1) { while (waiting.length <= next) await Promise.resolve(); waiting[next]!(); }
+  await saving;
+  assert.deepEqual([...again.batch.value].sort(), ["jd-a", "jd-b"]);
+  assert.deepEqual(told, [["jd-a", "jd-b"]]);
+});
+
 test("several jobs are saved one after another; one that fails stays selected and can be tried again", async () => {
   const asked: string[] = [];
   const seen: unknown[] = [];

@@ -16,6 +16,8 @@ export function createSaveRun() {
     notice: shallowRef<{ text: string; failed: boolean }>(),
     progress: shallowRef<SaveProgress>(),
     failures: shallowRef<readonly SaveFailure[]>([]),
+    /** The saved jobs of the last batch, offered to be applied to one after another. */
+    batch: shallowRef<readonly string[]>([]),
     /** The page that shows the jobs now; a run that began on an earlier one tells this one. */
     page: undefined as undefined | { change(ids: readonly string[], value: Partial<FoundJobView>): void; saved(jdIds: string[]): void },
   };
