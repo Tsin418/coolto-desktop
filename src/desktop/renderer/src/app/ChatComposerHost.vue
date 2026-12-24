@@ -11,6 +11,7 @@ import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { focusComposer } from "./focus-composer";
 import { ipcErrorText } from "./ipc-error-text";
 import { droppedMail, isMailFile } from "../mail/mail-file";
+import { labelled } from "../chat/request-label";
 import { useComposerPageHandoff } from "../chat/use-composer-page-handoff";
 import { isPictureFile, usePictureText } from "../chat/use-picture-text";
 import type { AppShell } from "./use-app-shell";
@@ -92,6 +93,8 @@ function send(text: string, reference?: ResumeChatReference): void {
   const about = job.value;
   job.value = undefined;
   if (about && !reference) {
+    // The bubble keeps what was typed; only the chat is named after the job.
+    labelled(text, { doing: "聊岗位", company: about.company, role: about.title });
     void props.shell.send(text, undefined, { action: "discuss", jdId: about.jdId, title: about.title });
   } else void props.shell.send(text, reference);
 }

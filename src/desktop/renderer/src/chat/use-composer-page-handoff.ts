@@ -10,6 +10,7 @@ import { publishBrowserPageHandoff, subscribeBrowserPageHandoff } from
   "../browser/browser-page-handoff-channel";
 import { translateSentences } from "../i18n/host-sentences";
 import { translateFormat } from "../i18n/locale";
+import { labelled } from "./request-label";
 
 /**
  * What the browser hands to the chat. While an answer is being written it waits for its turn: the
@@ -29,11 +30,17 @@ export function useComposerPageHandoff(input: {
   function deliver({ page }: BrowserPageHandoffNavigationRequest): void {
     const title = plainPageTitle(page.title);
     if (isFormIntent(page.intent)) {
-      const text = formInstruction(page, page.intent, title, translateFormat);
+      const text = labelled(formInstruction(page, page.intent, title, translateFormat), {
+        line: page.intent === "fill_form" ? "填写申请表：{what}" : page.intent === "press_next" ? "核对完了，接着填下一页" : "接着填下一页：{what}",
+        doing: "填申请表", company: page.job?.company, role: page.job?.title, what: page.job ? undefined : title,
+      });
       // Another chat knows nothing of the form; there the user decides whether to send it.
       if (page.intent === "fill_form" || input.filledHere?.() !== false) input.analyze(text);
       else input.draft(text);
-    } else if (page.intent === "analyze_jd") input.analyze(translateSentences(buildAnalyzeJdPageInstruction(title, page.url)));
+    } else if (page.intent === "analyze_jd") {
+      input.analyze(labelled(translateSentences(buildAnalyzeJdPageInstruction(title, page.url)),
+        { line: "存下这个岗位：{what}", doing: "看岗位", what: title }));
+    }
     else input.draft(translateFormat("请使用这个页面作为上下文：{title}\n{url}", { title, url: page.url }));
   }
 

@@ -135,6 +135,11 @@ export function translateFormat(
   return result;
 }
 
+/** Whole sentences one after another: Chinese needs nothing between them, English a space. */
+export function joinSentences(...sentences: readonly string[]): string {
+  return sentences.filter(Boolean).join(appLocale.value === "zh-CN" ? "" : " ");
+}
+
 /** Several short values on one line, with the comma of the language. */
 export function joinWords(words: readonly string[]): string {
   return words.join(appLocale.value === "zh-CN" ? "、" : ", ");

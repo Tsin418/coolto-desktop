@@ -2,9 +2,8 @@
 import { computed } from "vue";
 
 import type { MatchReportArtifactData } from "@desktop/types";
-import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
+import { reportResumeRequest } from "../chat/job-steps";
 import type { JobStep } from "../chat/job-steps";
-import { translateSentences } from "../i18n/host-sentences";
 import { MatchReportCard } from "./app-components";
 import { rematch } from "./rematch";
 import type { AppShell } from "./use-app-shell";
@@ -23,10 +22,10 @@ const reports = computed(() => props.shell.matchReports.value.filter(
 ));
 
 /** A resume asked for here follows the report, not the job alone. */
-function next(step: JobStep, { jdId, jdTitle: title }: MatchReportArtifactData): void {
+function next(step: JobStep, { jdId, jdTitle: title, jdCompany: company }: MatchReportArtifactData): void {
   if (step === "generate") {
     void props.shell.send(
-      translateSentences(buildMatchReportResumeInstruction(title)), undefined, { action: step, jdId, title });
+      reportResumeRequest(title, company), undefined, { action: step, jdId, title });
   } else props.jobs.step(step, { jdId, title });
 }
 </script>

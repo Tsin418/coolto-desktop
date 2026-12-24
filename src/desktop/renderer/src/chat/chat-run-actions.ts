@@ -14,6 +14,7 @@ import { plainJdChatReference, plainResumeChatReference } from
 import { createChatRunContext, type ChatRunState } from "./chat-run-context";
 import { optimisticUserMessage, unansweredMessage } from "./chat-session-helpers";
 import { pausedTaskOf } from "./paused-task-of-chat";
+import { shownFor } from "./request-label";
 
 interface SentMessage {
   text: string;
@@ -21,6 +22,9 @@ interface SentMessage {
   jdReference?: JdChatReference | undefined;
   retry?: boolean;
 }
+
+/** What the chat shows for a sent text. */
+const lineOf = (text: string): string => shownFor(text)?.text ?? text;
 
 /**
  * Prompt and approval IPC. `running` is cleared by run.completed before the
@@ -44,7 +48,7 @@ export function createChatRunActions(state: ChatRunState) {
     if (!conversation) return;
     lastSent = { conversationId: conversation.id, text, resumeReference, jdReference };
     const previousMessageIds = new Set(conversation.messages.map((message) => message.id));
-    conversation.messages.push(optimisticUserMessage(text, attachments));
+    conversation.messages.push(optimisticUserMessage(shownFor(text)?.text ?? text, attachments));
     await ask(conversation.id, previousMessageIds, lastSent);
   }
 
@@ -54,9 +58,9 @@ export function createChatRunActions(state: ChatRunState) {
     const last = unansweredMessage(conversation);
     if (!conversation || !last) return;
     conversation.messages = conversation.messages.slice(0, conversation.messages.indexOf(last) + 1);
-    const same = lastSent?.conversationId === conversation.id && lastSent.text === last.content;
+    const same = lastSent?.conversationId === conversation.id && lineOf(lastSent.text) === last.content;
     await ask(conversation.id, new Set(conversation.messages.map((message) => message.id)), {
-      ...(same ? lastSent : {}), text: last.content, retry: true,
+      text: last.content, ...(same ? lastSent : {}), retry: true,
     });
   }
 
@@ -86,7 +90,7 @@ export function createChatRunActions(state: ChatRunState) {
 
   /** The resume part a sent message was about; known until the app closes. */
   function referenceOf(message: ChatMessage): ResumeChatReference | undefined {
-    const same = lastSent?.conversationId === state.current.value?.id && lastSent?.text === message.content;
+    const same = lastSent?.conversationId === state.current.value?.id && lineOf(lastSent?.text ?? "") === message.content;
     return same ? lastSent?.resumeReference : undefined;
   }
 
@@ -107,6 +111,7 @@ export function createChatRunActions(state: ChatRunState) {
     state.pendingApproval.value = undefined;
     hold(conversationId);
     try {
+      const label = shownFor(text);
       const answer = await desktopApi.agent.prompt({
         conversationId,
         text,
@@ -115,6 +120,7 @@ export function createChatRunActions(state: ChatRunState) {
         } : {}),
         ...(jdReference ? { jdReference: plainJdChatReference(jdReference) } : {}),
         ...(retry ? { retry } : {}),
+        ...(label ? { shown: { ...label } } : {}),
       });
       if (shown(conversationId)) {
         state.current.value = answer;

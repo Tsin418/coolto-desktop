@@ -31,6 +31,8 @@ export function hostText(source: string): string {
 
 const ENGLISH: Record<string, string> = {
   "显示主窗口": "Show main window",
+  "看岗位": "Job",
+  "匹配经历": "Match experiences",
   "退出 Coolto": "Quit Coolto",
   "关于 Coolto": "About Coolto",
   "隐藏 Coolto": "Hide Coolto",

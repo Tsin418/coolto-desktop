@@ -2,6 +2,7 @@ import { ref, watch } from "vue";
 
 import type { ApplicationReferenceOptions } from "@desktop/types";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
+import { labelled } from "../chat/request-label";
 import { translateSentences } from "../i18n/host-sentences";
 import { translateFormat } from "../i18n/locale";
 import { requestAddJob } from "../job-assets/add-job-request";
@@ -51,6 +52,8 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
       const request = translateSentences(IMPORT_REQUEST);
       const chosen = await shell.conversationAttachment.select();
       // Choosing the file was the decision. Text read from a picture is checked by the user first.
+      const file = shell.conversationAttachment.attachment.value?.filename;
+      if (chosen) labelled(request, { line: file ? "整理这份简历：{what}" : "整理这份简历", doing: "整理简历", what: file });
       if (chosen === "file") await shell.send(request);
       else if (chosen === "picture") publishComposerDraft(request);
     },

@@ -17,7 +17,7 @@ test("match report panel exposes a single generate CTA", async () => {
   ]);
   assert.match(panel, /基于此报告生成简历/u);
   assert.match(panel, /data\.expired/u);
-  assert.match(workspace, /buildMatchReportResumeInstruction/u);
+  assert.match(workspace, /reportResumeRequest/u);
   assert.doesNotMatch(workspace, /MatchReportCard[\s\S]*基于此报告生成简历/u);
 });
 

@@ -29,7 +29,7 @@ import { editSentMessage } from "../chat/edit-sent-message";
 import { unansweredMessage } from "../chat/chat-session-helpers";
 import { terminalActions } from "../chat/continue-request";
 import { polishUnanswered } from "../resume-workspace/polish-resume";
-import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
+import { reportResumeRequest } from "../chat/job-steps";
 const props = defineProps<{
   shell: AppShell;
   composerDisabled?: boolean;
@@ -187,7 +187,7 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
           @rematch="rematch(shell, activeMatchReport)"
           @apply="$emit('apply', activeMatchReport.jdId)"
           @generate="send(
-            translateSentences(buildMatchReportResumeInstruction(activeMatchReport.jdTitle)),
+            reportResumeRequest(activeMatchReport.jdTitle, activeMatchReport.jdCompany),
             undefined,
             { action: 'generate', jdId: activeMatchReport.jdId, title: activeMatchReport.jdTitle },
           )"

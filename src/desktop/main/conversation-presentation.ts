@@ -7,9 +7,10 @@ import {
 } from "../../agent/internal-prompt.js";
 import { presentAssistantText } from "../../agent/user-visible-text.js";
 import type { ChatMessage, MessageAttachment } from "../shared/types.js";
+import type { ShownUserMessage } from "./agent-prompt-message.js";
 import { isConversationMessage } from "./conversation-history.js";
 import type { StoredMessageAttachment } from "./conversation-record.js";
-import { DERIVED_TITLE_LENGTH, derivedTitle, singleLineTitle } from
+import { DERIVED_TITLE_LENGTH, derivedTitle, RENAMED_TITLE_LENGTH, singleLineTitle, truncateTitle, UNTITLED_CONVERSATION } from
   "./conversation-title.js";
 import {
   INITIAL_MATERIAL_MARKER,
@@ -46,7 +47,8 @@ export function projectConversationMessages(
     const raw = extractText(message.content);
     if (isHiddenInternalPrompt(raw)) return;
     if (message.role === "assistant" && isInternalResumeNarration(raw)) return;
-    const content = presentConversationContent(raw, message.role);
+    const content = (message.role === "user" ? (message as ShownUserMessage).shownAs : undefined)
+      ?? presentConversationContent(raw, message.role);
     if (!content.trim()) return;
     const timestamp =
       typeof message.timestamp === "number"
@@ -133,6 +135,20 @@ export function firstMessageTitle(messages: AgentMessage[]): string {
     (message) => message.role === "user",
   );
   return derivedTitle(singleLineTitle(firstUser?.content ?? ""));
+}
+
+/**
+ * The name the chat gets from the app's newest request or saved job, or undefined: a chat keeps the
+ * name it has unless that is still only the start of the first message (the user did not rename it).
+ */
+export function nameFor(storedTitle: string, messages: AgentMessage[], name: string | undefined): string | undefined {
+  if (!name) return undefined;
+  return storedTitle === UNTITLED_CONVERSATION || storedTitle === firstMessageTitle(messages)
+    ? truncateTitle(singleLineTitle(name), RENAMED_TITLE_LENGTH) : undefined;
+}
+
+export function requestedName(messages: AgentMessage[]): string | undefined {
+  return (messages.filter((message) => message.role === "user").at(-1) as ShownUserMessage | undefined)?.chatName;
 }
 
 /**

@@ -156,11 +156,18 @@ export interface AgentPromptInput {
   jdReference?: JdChatReference;
   /** Asks again about the last message, whose run failed, instead of adding another one. */
   retry?: boolean;
+  /** For the app's own requests: the short line the chat shows and the name it gets. The model reads `text`. */
+  shown?: ShownRequest;
   usageContext?: {
     operationType?: string;
     scenarioRunId?: string;
     operationRunId?: string;
   };
+}
+
+export interface ShownRequest {
+  text?: string;
+  title?: string;
 }
 
 export interface JdChatReference {
