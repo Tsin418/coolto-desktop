@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Plus, X } from "@lucide/vue";
 
+import { freeSlots } from "../../../../reply/reply-slots.js";
 import { zoneText } from "../../../../reply/reply-time.js";
 import type { AskItem, ReplyTime } from "../../../../reply/reply-types.js";
 import { resolveInstant, wallTimeOf } from "../../../../tracker/zoned-instant.js";
@@ -22,9 +23,14 @@ function move(index: number, event: Event): void {
   slots.value = slots.value.map((slot, at): ReplyTime => at === index ? { start, end: start + slot.end - slot.start } : slot);
 }
 function add(): void {
-  const last = slots.value.at(-1)?.start ?? Date.now();
+  const last = Math.max(Date.now(), ...slots.value.map((slot) => slot.start));
+  // The next free one; where no hour suits both zones, a day later for the user to change.
+  const [free] = freeSlots({
+    now: last, zone: zone.value, deviceZone: props.reply.deviceZone, minutes: minutes() / 60_000,
+    interviews: data.value?.interviews ?? [],
+  });
   const start = last + 86_400_000;
-  slots.value = [...slots.value, { start, end: start + minutes() }];
+  slots.value = [...slots.value, free ?? { start, end: start + minutes() }];
 }
 const remove = (index: number) => { slots.value = slots.value.filter((_, at) => at !== index); };
 function toggle(item: AskItem): void {

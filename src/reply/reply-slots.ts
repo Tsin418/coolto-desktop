@@ -10,6 +10,8 @@ const STARTS = ["10:00", "14:00", "16:00"];
 const HOLIDAYS = new Set(["01-01"]);
 const HOLIDAYS_CN = new Set(["05-01", "10-01", "10-02", "10-03", "10-04", "10-05", "10-06", "10-07"]);
 const WANTED = 3;
+/** A time proposed by the app is over by this minute of the employer's day. */
+const DAY_END = 19 * 60;
 
 export interface SlotRequest {
   now: number;
@@ -33,6 +35,7 @@ export function freeSlots({ now, zone, deviceZone, minutes, interviews }: SlotRe
     // Each day tries another hour first, so the three differ.
     const order = STARTS.map((_, index) => STARTS[(index + found.length) % STARTS.length]!);
     for (const clock of order) {
+      if (Number(clock.slice(0, 2)) * 60 + minutes > DAY_END) continue;
       const start = resolveInstant(`${day}T${clock}`, zone);
       const own = Number(wallTimeOf(new Date(start).toISOString(), deviceZone).slice(11, 13));
       if (own < 8 || own > 21) continue;

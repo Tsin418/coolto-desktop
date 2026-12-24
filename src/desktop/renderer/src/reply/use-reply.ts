@@ -27,12 +27,11 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
   const bodies = reactive<Record<string, { text: string; from: string }>>({});
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  /** The one a new time replaces, or the one a thank-you is about. */
+  /** The one a new time replaces, or the past one that a thank-you or a follow-up is about. */
   const interview = computed(() => {
     const context = data.value?.context;
     if (!context) return undefined;
-    return kind.value === "thanks" ? context.past
-      : context.upcoming ?? (kind.value === "follow_up" ? context.past : undefined);
+    return kind.value === "thanks" || kind.value === "follow_up" ? context.past : context.upcoming;
   });
   const zone = computed(() => interview.value?.timezone || deviceZone);
 
@@ -101,7 +100,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
   const edited = computed(() => Object.keys(bodies).length > 0 || Object.keys(subjects).length > 0);
 
   return {
-    data, error, kind, lang, length, slots, asked, extendTo, terms, to, interview, zone, body, subject,
+    data, error, kind, lang, length, slots, asked, extendTo, terms, to, interview, zone, deviceZone, body, subject,
     outdated, edited, rewrite, load,
   };
 }

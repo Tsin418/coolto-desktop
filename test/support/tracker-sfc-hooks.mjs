@@ -18,6 +18,8 @@ export function initialize(data) {
 }
 
 export async function load(url, context, next) {
+  // Styles have no meaning without a browser.
+  if (url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
   if (!url.endsWith(".vue")) return next(url, context);
   const path = fileURLToPath(url);
   const name = basename(path, ".vue");

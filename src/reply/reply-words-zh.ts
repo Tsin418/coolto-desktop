@@ -1,5 +1,5 @@
 /** Replies in Chinese. They promise nothing the user has not written down. */
-import { dayText, rangeText, timeText, zoneText } from "./reply-time.js";
+import { dayText, rangeText, sharedZoneText, timeText, zoneText } from "./reply-time.js";
 import type { AskItem, ReplyFacts, ReplyKind, ReplyLength, ReplyText } from "./reply-types.js";
 
 const ASKED: Readonly<Record<AskItem, string>> = {
@@ -18,7 +18,7 @@ export function writeChinese(kind: ReplyKind, length: ReplyLength, facts: ReplyF
   const [first, ...rest] = parts;
   const sign = ["祝好", facts.name, facts.phone].filter(Boolean).join("\n");
   return {
-    subject: [SUBJECTS[kind], facts.role, facts.name].filter(Boolean).join("-"),
+    subject: [named(facts, SUBJECTS[kind]), facts.role, facts.name].filter(Boolean).join("-"),
     body: [hello, `${who}${first ?? ""}`, ...rest.map((line) => line.trim()), sign].filter(Boolean).join("\n\n"),
   };
 }
@@ -30,8 +30,15 @@ const SUBJECTS: Readonly<Record<ReplyKind, string>> = {
 
 function job({ company, role }: ReplyFacts): string {
   const where = company || "贵司";
-  return role ? `${where}的${role}岗位` : `${where}的岗位`;
+  if (!role) return `${where}的岗位`;
+  // Between two Chinese names a 的 only piles up; after other letters it keeps them apart.
+  const joint = /[\p{Script=Han}）]$/u.test(where) ? "" : "的";
+  return `${where}${joint}${role}${/(?:岗|岗位|职位)$/u.test(role) ? "" : "岗位"}`;
 }
+
+/** A written test is not called an interview. */
+const named = (facts: ReplyFacts, words: string) =>
+  facts.interview?.type === "assessment" ? words.replace(/面试(?!官)/u, "笔试") : words;
 
 function round({ interview }: ReplyFacts): string {
   if (!interview) return "面试";
@@ -59,17 +66,17 @@ const BODIES: Readonly<Record<ReplyKind, Body>> = {
     const moving = facts.interview?.start !== undefined;
     const lead = moving ? `很抱歉，${planned(facts)}我临时无法参加。` : `关于${job(facts)}的${round(facts)}时间，`;
     if (!facts.slots.length) return [`${lead}${moving ? "能否另约一个时间？" : "想和您约一个时间。"}`, "麻烦您了，谢谢！"];
-    const zone = zoneText(facts.zone, facts.slots[0]!.start, "zh");
+    const zone = sharedZoneText(facts.zone, facts.slots, "zh");
     const times = facts.slots.map((slot) => rangeText(slot, facts.zone, "zh"));
     const offer = moving ? "能否改到以下任一时间" : "以下时间我都可以";
     return [
       mail ? `${lead}${offer}（${zone}）${moving ? "？" : "："}\n${times.map((time, index) => `${index + 1}. ${time}`).join("\n")}`
-        : `${lead}${offer}（${zone}）：${times.join("；")}。`,
+        : `${lead}${offer}（${zone}）：${times.join("；")}${moving ? "？" : "。"}`,
       "如都不合适，您说个时间我来配合。麻烦您了，谢谢！",
     ];
   },
   ask: (facts) => {
-    const items = facts.missing.map((item) => ASKED[item]);
+    const items = facts.missing.map((item) => named(facts, ASKED[item]));
     const what = items.length > 1 ? `${items.slice(0, -1).join("、")}和${items.at(-1)}` : items[0] ?? "具体安排";
     return [`关于${job(facts)}：${planned(facts)}，想向您确认一下${what}。`, "谢谢！"];
   },
@@ -98,7 +105,8 @@ const BODIES: Readonly<Record<ReplyKind, Body>> = {
   extend: (facts) => [
     `非常感谢${job(facts)}的 Offer。`,
     `我需要一点时间认真考虑${facts.replyBy ? `，目前的答复期限是${dayText(facts.replyBy, "zh")}` : ""}，` +
-      (facts.extendTo ? `能否将答复期限延长到${dayText(facts.extendTo, "zh")}？` : "能否将答复期限宽限几天？"),
+      (facts.extendTo ? `能否${facts.replyBy ? "" : "将答复期限"}延长到${dayText(facts.extendTo, "zh")}？`
+        : `能否${facts.replyBy ? "" : "将答复期限"}宽限几天？`),
     "感谢理解，期待您的回复。",
   ],
   decline: (facts) => [

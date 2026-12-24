@@ -7,6 +7,7 @@ import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { announce } from "../lib/announce";
+import type { ReplyKind } from "../../../../reply/reply-types.js";
 import type { ReplyRequest } from "./open-reply";
 import { KIND_LABELS } from "./reply-labels";
 import { recordReply } from "./reply-record";
@@ -29,8 +30,13 @@ const step = ref<"write" | "asked" | "recorded">("write");
 const saving = ref(false);
 const notice = ref<string>();
 const failure = ref<string>();
-let undo: (() => Promise<void>) | undefined;
-watch([kind, lang, length], () => { step.value = "write"; notice.value = undefined; failure.value = undefined; });
+/** One note for each kind of reply, however often it is copied again or reworded. */
+const undos = new Map<ReplyKind, () => Promise<void>>();
+watch([kind, lang, length], () => {
+  step.value = undos.has(kind.value!) ? "recorded" : "write";
+  notice.value = undefined;
+  failure.value = undefined;
+});
 
 async function act(work: () => Promise<void>, fallback: string): Promise<void> {
   if (saving.value) return;
@@ -41,8 +47,9 @@ async function act(work: () => Promise<void>, fallback: string): Promise<void> {
 }
 function ask(text: string): void {
   notice.value = text;
-  step.value = "asked";
-  announce(`${text} ${translate("已经发出去了吗？")}`);
+  const noted = undos.has(kind.value!);
+  step.value = noted ? "recorded" : "asked";
+  announce(`${text} ${translate(noted ? "已记到这条投递" : "已经发出去了吗？")}`);
 }
 const copy = () => act(async () => {
   await navigator.clipboard.writeText(body.value);
@@ -54,15 +61,17 @@ const draft = () => act(async () => {
   ask(translate(withBody ? "已打开邮件草稿。" : "已打开邮件草稿。正文太长放不进去，已经复制好，粘贴进去就行。"));
 }, "没能打开邮件程序");
 const record = () => act(async () => {
-  const about = reply.interview.value;
-  undo = await recordReply(props.api, {
-    applicationId: props.request.applicationId, interviewId: about?.id ?? null, kind: kind.value!, body: body.value,
-  });
-  step.value = "recorded";
+  const sent = kind.value!;
+  undos.set(sent, await recordReply(props.api, {
+    applicationId: props.request.applicationId, interviewId: reply.interview.value?.id ?? null, kind: sent, body: body.value,
+  }));
+  if (kind.value === sent) step.value = "recorded";
   announce(translate("已记到这条投递"));
 }, "没有保存，请重试");
 const takeBack = () => act(async () => {
-  await undo!();
+  const sent = kind.value!;
+  await undos.get(sent)!();
+  undos.delete(sent);
   step.value = "write";
   notice.value = undefined;
   announce(translate("已撤销"));
@@ -112,6 +121,8 @@ function leave(): void {
           <template v-if="length === 'mail'">
             <label class="reply-field"><span>{{ $t('收件人') }}</span>
               <input v-model="to" type="email" maxlength="254" :placeholder="$t('可以到邮件里再填')"></label>
+            <p v-if="to && to === data.source.to" class="reply-note" data-testid="reply-to-source">
+              {{ $t('收件人是通知里的发件地址，发之前核对一下是不是这家公司的人。') }}</p>
             <p v-if="data.source.noReply && !to" class="reply-note">{{ $t('这封通知来自不收回信的地址，看看信里有没有别的联系方式。') }}</p>
             <label class="reply-field"><span>{{ $t('邮件标题') }}</span>
               <input v-model="subject" maxlength="150"></label>
@@ -131,7 +142,7 @@ function leave(): void {
           <button type="button" class="loop-inline-action" @click="step = 'write'">{{ $t('还没') }}</button>
         </template>
         <template v-else>
-          <CircleCheck :size="16" aria-hidden="true" /><span role="status">{{ $t('已记到这条投递') }}</span>
+          <CircleCheck :size="16" aria-hidden="true" /><span role="status">{{ notice }} {{ $t('已记到这条投递') }}</span>
           <button type="button" class="loop-inline-action" data-testid="reply-undo" :disabled="saving" @click="takeBack">{{ $t('撤销') }}</button>
           <button type="button" class="small-secondary-button" @click="emit('close')">{{ $t('完成') }}</button>
         </template>

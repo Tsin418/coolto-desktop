@@ -28,6 +28,8 @@ export const replyMessages: Record<string, string> = {
   "短消息": "Short message",
   "可以到邮件里再填": "You can fill it in your mail program",
   "这封通知来自不收回信的地址，看看信里有没有别的联系方式。": "The message came from an address that takes no replies. Look in it for another contact.",
+  "收件人是通知里的发件地址，发之前核对一下是不是这家公司的人。":
+    "This is the address the message came from. Check that it belongs to this company before you send.",
   "回复内容": "Reply text",
   "你改过这段文字，新的选择还没写进去。": "You changed this text, so your new choices are not in it yet.",
   "重新写一遍": "Write it again",

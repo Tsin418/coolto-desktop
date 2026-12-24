@@ -38,7 +38,7 @@ test("every reply can be sent as it is when nothing but the job is known", () =>
 test("a confirmation and new times name the zone", () => {
   const interview = { round: 1, type: "video" as const, start: at("2026-12-28T14:00"), timeZone: ZONE };
   const zh = writeReply("confirm", "zh", "short", { ...bare, name: "李敏", contact: "王女士", interview }).body;
-  assert.match(zh, /^王女士，您好！我是李敏。收到星河科技的后端开发工程师岗位的面试通知，我会准时参加12月28日（周一）14:00（北京时间）的视频面试。/u);
+  assert.match(zh, /^王女士，您好！我是李敏。收到星河科技后端开发工程师岗位的面试通知，我会准时参加12月28日（周一）14:00（北京时间）的视频面试。/u);
   const slots = [{ start: at("2026-12-29T10:00"), end: at("2026-12-29T10:45") }];
   const moved = writeReply("times", "zh", "mail", { ...bare, interview, slots }).body;
   assert.match(moved, /临时无法参加。能否改到以下任一时间（北京时间）？\n1\. 12月29日（周二）10:00–10:45/u);
@@ -107,4 +107,31 @@ test("who to answer comes from the message, and a sender that takes no mail is n
   assert.equal(personName("张伟（后端负责人）"), "张伟");
   assert.equal(personName("内推人小李"), "");
   assert.equal(personName("hr@xinghe.example"), "");
+});
+
+test("a written test is not called an interview, and Chinese names are joined as people write them", () => {
+  const interview = { round: 1, type: "assessment" as const, start: at("2026-12-28T14:00"), timeZone: ZONE };
+  const asked = writeReply("ask", "zh", "mail", { ...bare, interview, missing: ["time", "format"] });
+  assert.equal(asked.subject, "咨询笔试安排-后端开发工程师");
+  assert.match(asked.body, /笔试的具体时间和笔试形式/u);
+  assert.equal(writeReply("confirm", "en", "mail", { ...bare, interview }).subject, "Confirming the assessment: 后端开发工程师");
+  assert.match(writeReply("decline", "zh", "short", { ...bare, role: "后端开发岗" }).body, /非常感谢星河科技后端开发岗的 Offer/u);
+  assert.match(writeReply("decline", "zh", "short", { ...bare, company: "Acme" }).body, /Acme的后端开发工程师岗位/u);
+  assert.match(writeReply("confirm", "en", "short", { ...bare, contact: "王女士" }).body, /^Hello, /u);
+  for (const field of ["腾讯校招", "星河科技HR", "暂无", "校招组", "招聘部"]) assert.equal(personName(field), "", field);
+});
+
+test("a reply about changed times asks a question, and a clock change is not given one offset", () => {
+  const zone = "America/New_York";
+  const interview = { round: 1, type: "video" as const, start: at("2027-03-10T14:00", zone), timeZone: zone };
+  const slots = ["2027-03-12T10:00", "2027-03-15T10:00"].map((wall) => ({ start: at(wall, zone), end: at(wall, zone) + 3_600_000 }));
+  const body = writeReply("times", "en", "short", { ...bare, interview, slots, zone }).body;
+  assert.match(body, /\(America\/New_York local time\): .*11:00\?/u);
+});
+
+test("no long interview is proposed into the evening, and a name that looks like an address is not answered", () => {
+  const long = freeSlots({ now: at("2026-12-25T09:00"), zone: ZONE, deviceZone: ZONE, minutes: 240, interviews: [] });
+  for (const slot of long) assert.ok(wallTimeOf(new Date(slot.end).toISOString(), ZONE).slice(11) <= "19:00");
+  assert.equal(long.length, 3);
+  assert.equal(replySource('From: "hr@xinghe.example" <other@evil.example>\n').to, "other@evil.example");
 });

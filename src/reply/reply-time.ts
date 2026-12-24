@@ -31,3 +31,9 @@ export function zoneText(zone: string, at: number, lang: ReplyLang): string {
   const utc = offset.replace("GMT", "UTC");
   return lang === "zh" ? `${utc === "UTC" ? "UTC+0" : utc} 时间` : utc;
 }
+
+/** One name for several times; a clock change between them leaves no single offset to give. */
+export function sharedZoneText(zone: string, times: readonly ReplyTime[], lang: ReplyLang): string {
+  const named = new Set(times.map(({ start }) => zoneText(zone, start, lang)));
+  return named.size === 1 ? [...named][0]! : `${zone} ${lang === "zh" ? "当地时间" : "local time"}`;
+}

@@ -1,5 +1,5 @@
 /** Replies in English. They promise nothing the user has not written down. */
-import { dayText, rangeText, timeText, zoneText } from "./reply-time.js";
+import { dayText, rangeText, sharedZoneText, timeText, zoneText } from "./reply-time.js";
 import type { AskItem, ReplyFacts, ReplyKind, ReplyLength, ReplyText } from "./reply-types.js";
 
 const ASKED: Readonly<Record<AskItem, string>> = {
@@ -9,13 +9,16 @@ const ASKED: Readonly<Record<AskItem, string>> = {
 
 export function writeEnglish(kind: ReplyKind, length: ReplyLength, facts: ReplyFacts): ReplyText {
   const parts = BODIES[kind](facts, length === "mail").filter(Boolean);
-  const hello = facts.contact ? `Hi ${facts.contact},` : "Hello,";
+  // A Chinese title after "Hi" reads as a mistake.
+  const hello = facts.contact && !/(?:女士|先生|老师|工)$/u.test(facts.contact) ? `Hi ${facts.contact},` : "Hello,";
+  const about = facts.interview?.type === "assessment" ? SUBJECTS[kind].replace(/\b([Ii])nterview\b/u,
+    (_, first: string) => first === "I" ? "Assessment" : "assessment") : SUBJECTS[kind];
   if (length === "short") {
     const sign = facts.name ? ` — ${facts.name}` : "";
     return { subject: "", body: `${hello} ${parts.join(" ")}${sign}` };
   }
   return {
-    subject: [`${SUBJECTS[kind]}${facts.role ? `: ${facts.role}` : ""}`, facts.name].filter(Boolean).join(" - "),
+    subject: [`${about}${facts.role ? `: ${facts.role}` : ""}`, facts.name].filter(Boolean).join(" - "),
     body: [hello, ...parts, ["Best regards,", facts.name, facts.phone].filter(Boolean).join("\n")].join("\n\n"),
   };
 }
@@ -63,12 +66,12 @@ const BODIES: Readonly<Record<ReplyKind, Body>> = {
     if (!facts.slots.length) {
       return [`${lead} ${moving ? "Could we find another time?" : "could we find a time that works?"}`, "Thank you!"];
     }
-    const zone = zoneText(facts.zone, facts.slots[0]!.start, "en");
+    const zone = sharedZoneText(facts.zone, facts.slots, "en");
     const times = facts.slots.map((slot) => rangeText(slot, facts.zone, "en"));
     const offer = moving ? "Would one of these times work instead" : "I am available at these times";
     return [
       mail ? `${lead} ${offer} (${zone})${moving ? "?" : ":"}\n${times.map((time) => `- ${time}`).join("\n")}`
-        : `${lead} ${offer} (${zone}): ${times.join("; ")}.`,
+        : `${lead} ${offer} (${zone}): ${times.join("; ")}${moving ? "?" : "."}`,
       "If none of them suits you, please suggest another time. Thank you!",
     ];
   },
