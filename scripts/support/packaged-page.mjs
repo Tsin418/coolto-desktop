@@ -32,13 +32,7 @@ export function pageActions(session) {
     async click(target, timeoutMs = 10_000) {
       const name = typeof target === "string" ? target : `${target.css} with ${target.text}`;
       const place = () => actions.until(`a clickable "${name}"`, `(${locate})(${JSON.stringify(target)})`, timeoutMs);
-      let point = await place();
-      // Lists scroll and cards slide in: click where the control has come to rest.
-      for (let before; before?.x !== point.x || before?.y !== point.y;) {
-        before = point;
-        await sleep(100);
-        point = await place();
-      }
+      const point = await atRest(place);
       for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
         await session.send("Input.dispatchMouseEvent", {
           type, x: point.x, y: point.y, clickCount: 1,
@@ -95,7 +89,8 @@ export function pageActions(session) {
       await session.send("DOM.setFileInputFiles", { nodeId, files: [path] });
     },
     async dropFile(selector, path) {
-      const point = await actions.until(`a place to drop on: ${selector}`, `(${locate})(${JSON.stringify(selector)})`);
+      const place = () => actions.until(`a place to drop on: ${selector}`, `(${locate})(${JSON.stringify(selector)})`);
+      const point = await atRest(place);
       const data = { items: [], files: [path], dragOperationsMask: 1 };
       for (const type of ["dragEnter", "dragOver", "drop"]) {
         await session.send("Input.dispatchDragEvent", { type, x: point.x, y: point.y, data });
@@ -103,6 +98,17 @@ export function pageActions(session) {
     },
   };
   return actions;
+}
+
+/** Lists scroll, cards slide in and pages fade over: the point where the control has come to rest. */
+async function atRest(place) {
+  let point = await place();
+  for (let before; before?.x !== point.x || before?.y !== point.y;) {
+    before = point;
+    await sleep(100);
+    point = await place();
+  }
+  return point;
 }
 
 /** Runs in the page. */

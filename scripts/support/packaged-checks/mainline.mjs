@@ -38,7 +38,7 @@ export async function acceptOffer(run) {
   const { app } = run;
   await openPage(run, "tracker");
   await app.click({ css: ".tracker-card-open", text: FOUND_JOB.title });
-  await app.click(".offer-section header button");
+  await app.click({ css: ".offer-section header button", text: "修改" });
   await app.click({ css: ".tracker-child-editor .dialog-select-trigger", text: "还在考虑" });
   await app.click({ css: ".dialog-select-option", text: "已接受" });
   await app.click({ css: ".tracker-child-editor button", text: "保存" });
