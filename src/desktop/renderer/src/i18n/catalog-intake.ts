@@ -39,7 +39,7 @@ export const intakeMessages: Record<string, string> = {
   "共 {count} 页，内容保持原样": "Pages: {count}. The file is kept as it is",
   "Word 文件不能在这里预览。另存一份后可以用 Word 打开查看。":
     "Word files have no preview here. Save a copy and open it in Word.",
-  "备注": "Note",
+  "备注": "Notes",
   "修改名称和备注": "Edit name and note",
   "备注，例如：产品方向、英文版": "Note, for example: product roles, English version",
   // The result and what to do next.
