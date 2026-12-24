@@ -32,6 +32,7 @@ import { artifactsWithCurrentNames } from "../resume-workspace/artifacts-with-cu
 import { editSentMessage } from "../chat/edit-sent-message";
 import { unansweredMessage } from "../chat/chat-session-helpers";
 import { terminalActions } from "../chat/continue-request";
+import { polishUnanswered } from "../resume-workspace/polish-resume";
 import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
 const props = defineProps<{
   shell: AppShell;
@@ -104,7 +105,7 @@ const editMessage = (message: ChatMessage) => editSentMessage(message, {
   restoreFile: conversationAttachment.restore, reference: props.shell.referenceOf(message) });
 const { elapsed: streamingElapsed } = useStreamingElapsed(props.shell.running);
 function sendRequest(text: string): void { void send(translateSentences(text)); }
-const { continueLastRun, restartLastRun } = terminalActions({
+const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => polishUnanswered(current.value, props.shell.referenceOf),
   lastRun: () => current.value?.lastRun, unanswered: () => unanswered.value, resumeTask: props.shell.resumeTask, retry, sendRequest });
 </script>
 <template>

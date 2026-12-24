@@ -16,8 +16,9 @@ export function sameDraftHead(left: ResumeDraftHead, right: ResumeDraftHead): bo
 }
 
 /** Same wording as the other stale-revision refusals; the caller must re-read and retry. */
-export function draftChangedError(revision: number): Error {
-  return new Error(`简历已变化到修订 ${revision}，已拒绝用旧版本覆盖，请重新打开简历后再修改`);
+/** The assistant worked on a version the user has changed since; its write is refused. */
+export function draftChangedError(): Error {
+  return new Error("你刚才改过这份简历，助手这次的修改没有写进去，你的改动都在。想让助手接着改，再发一次就行。");
 }
 
 export function workspaceContentChanged(

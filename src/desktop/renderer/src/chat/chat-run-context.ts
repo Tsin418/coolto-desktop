@@ -9,7 +9,7 @@ import { isInterruptedRunError } from "../../../../agent/agent-errors.js";
 import { desktopApi } from "../lib/desktop-api";
 import type { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { desktopErrorMessage } from "./desktop-error-message";
-import type { ToolRun } from "./tool-run-state";
+import { endOpenToolRuns, type ToolRun } from "./tool-run-state";
 
 export interface ChatRunState {
   conversations: Ref<ConversationSummary[]>;
@@ -49,7 +49,10 @@ export function createChatRunContext(state: ChatRunState) {
    */
   async function showFailure(conversationId: string, error: unknown): Promise<void> {
     const reason = desktopErrorMessage(error);
-    if (shown(conversationId)) state.runError.value = reason;
+    if (shown(conversationId)) {
+      endOpenToolRuns(state.toolRuns.value);
+      state.runError.value = reason;
+    }
     await state.refreshConversationList().catch(() => undefined);
     if (shown(conversationId)) void showWritten(conversationId);
     const draftKept = state.conversations.value.some((item) =>

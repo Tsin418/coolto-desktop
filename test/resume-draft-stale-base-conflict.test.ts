@@ -22,7 +22,7 @@ const codec: ResumeDraftCodec = {
 };
 const USER_TEXT = "基于已有访谈记录整理需求，并保留原始事实引用";
 const AI_TEXT = "使用 Python 清洗运营数据产品并输出周度报表。";
-const CONFLICT = /简历已变化到修订/u;
+const CONFLICT = /你刚才改过这份简历，助手这次的修改没有写进去/u;
 
 function bulletTexts(workspace: ResumeWorkspace): string[] {
   return workspace.structure.sections.flatMap((section) => section.items)

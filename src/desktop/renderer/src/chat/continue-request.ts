@@ -19,12 +19,16 @@ export function terminalActions(run: {
   /** The user's last message got no answer at all. */
   unanswered(): boolean;
   resumeTask(): Promise<boolean>;
+  /** That message was "继续排版", which only works with the request it carried. */
+  polishing?(): boolean;
   retry(): Promise<void>;
   sendRequest(text: string): void;
 }) {
   return {
     async continueLastRun(): Promise<void> {
-      if (!await run.resumeTask()) run.sendRequest(continueRequest(run.lastRun()));
+      if (await run.resumeTask()) return;
+      if (run.polishing?.()) await run.retry();
+      else run.sendRequest(continueRequest(run.lastRun()));
     },
     async restartLastRun(): Promise<void> {
       if (await run.resumeTask()) return;

@@ -66,6 +66,7 @@ interface ChatSession {
   current: { value: ConversationDetail | undefined };
   running: { value: boolean };
   runError: { value: string | undefined };
+  toolRuns: { value: Array<{ status: string }> };
   pendingApproval: { value: { id: string } | undefined };
   dialog: { value: unknown };
   selectConversation(id: string): Promise<void>;
@@ -226,3 +227,20 @@ test("an answer takes back the failure that was shown while the run was still go
   await sending;
   assert.equal(chat.runError.value, undefined);
 });
+
+// The host refused what a step wrote, so that step never reported its end and its line kept turning.
+for (const reported of [true, false]) {
+  test(`a step ends with its failed run (${reported ? "event" : "answer"})`, async () => {
+    const chat = await sessionOn("A");
+    const sending = chat.send("继续排版");
+    emit("A", { type: "tool.started", callId: "c1", name: "apply_resume_content", arguments: {} });
+    assert.equal(chat.toolRuns.value[0]?.status, "running");
+    if (reported) emit("A", { type: "run.failed", message: "你刚才改过这份简历" });
+    else release("prompt:A", new Error("你刚才改过这份简历"));
+    await settle();
+    assert.equal(chat.toolRuns.value[0]?.status, "error");
+    if (reported) release("prompt:A", new Error("你刚才改过这份简历"));
+    await sending;
+    assert.match(chat.runError.value ?? "", /你刚才改过这份简历/u);
+  });
+}

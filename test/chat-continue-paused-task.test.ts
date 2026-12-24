@@ -43,3 +43,32 @@ test("a chat without a stopped task, or with a newer message, goes on with a mes
     unmount();
   }
 });
+
+// "继续完成" below a stopped "继续排版" sent a plain message: the resume was usable, so nothing happened.
+test("a stopped layout run goes on as a layout run; one copy of the message stays", async () => {
+  const { polishResume, polishUnanswered } = await import(
+    new URL("../src/desktop/renderer/src/resume-workspace/polish-resume.ts", import.meta.url).href);
+  const asked: any[] = [], sent: string[] = [];
+  Object.assign(api, { agentTasks: { list: async () => [] } });
+  api.conversations.get = async (id: string) => conversation(id);
+  api.agent.prompt = async (input: any) => {
+    asked.push(input);
+    return conversation(input.conversationId, [message("user", asked.length, input.text)]);
+  };
+  const mounted = await mountChatSession();
+  const chat = mounted.chat as any;
+  await chat.selectConversation("A");
+  await polishResume({ running: chat.running, send: chat.send, resumeWorkspace: {
+    activeDraft: { value: { artifactId: "draft-1" } }, flushPendingEdits: async () => true } });
+  assert.equal(polishUnanswered(chat.current.value, chat.referenceOf), true);
+  await terminalActions({ lastRun: () => null, unanswered: () => true, resumeTask: chat.resumeTask, retry: chat.retry,
+    polishing: () => polishUnanswered(chat.current.value, chat.referenceOf), sendRequest: (text: string) => { sent.push(text); },
+  }).continueLastRun();
+  assert.deepEqual(sent, []);
+  assert.deepEqual(asked.map(({ retry, resumeReference }) => [retry, resumeReference.request, resumeReference.artifactId]),
+    [[undefined, "polish_layout", "draft-1"], [true, "polish_layout", "draft-1"]]);
+  assert.equal(chat.current.value.messages.length, 1);
+  chat.current.value.messages.push(message("assistant", 9, "版面已重新排过。"));
+  assert.equal(polishUnanswered(chat.current.value, chat.referenceOf), false);
+  mounted.unmount();
+});

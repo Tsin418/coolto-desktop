@@ -1,4 +1,5 @@
-import type { ResumeChatReference, ResumeDraftDetail } from "@desktop/types";
+import type { ChatMessage, ConversationDetail, ResumeChatReference, ResumeDraftDetail } from "@desktop/types";
+import { unansweredMessage } from "../chat/chat-session-helpers";
 import { translate } from "../i18n/locale";
 
 interface PolishShell {
@@ -20,4 +21,13 @@ export async function polishResume(shell: PolishShell): Promise<void> {
     artifactId: draft.artifactId, targetType: "resume", targetId: draft.artifactId,
     label: "继续排版", source: "local", request: "polish_layout",
   });
+}
+
+/** The last message asked for this and was stopped before an answer. */
+export function polishUnanswered(
+  conversation: ConversationDetail | undefined,
+  referenceOf: (message: ChatMessage) => ResumeChatReference | undefined,
+): boolean {
+  const last = unansweredMessage(conversation);
+  return Boolean(last && referenceOf(last)?.request === "polish_layout");
 }

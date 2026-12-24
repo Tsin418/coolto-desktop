@@ -6,7 +6,7 @@ import type {
   DesktopApprovalRequest,
 } from "@desktop/types";
 import { appendVisibleAssistantDelta } from "../../../../agent/user-visible-text.js";
-import { completeToolRun, WAITING_RUN, type ToolRun } from "./tool-run-state";
+import { completeToolRun, endOpenToolRuns, WAITING_RUN, type ToolRun } from "./tool-run-state";
 import { showApprovalResult } from "./chat-session-helpers";
 import { translate } from "../i18n/locale";
 import { desktopErrorMessage } from "./desktop-error-message";
@@ -165,6 +165,7 @@ function handleCurrentConversationEvent(
       showApprovalResult(state.current.value, event.data);
       return;
     case "run.failed":
+      endOpenToolRuns(state.toolRuns.value);
       state.approvalBusy.value = false;
       state.streamingText.value = "";
       state.runError.value = desktopErrorMessage(event.message);
