@@ -57,6 +57,12 @@ const ASKS_TO_SEND = new RegExp([
   `\\b${DOES_EN}\\b[^.?]{0,40}\\?`, "\\bsubmit (?:your |this |my |the )?application\\b",
 ].join("|"), "iu");
 
+/** Asked on the page itself, where "是否提交过申请" and "have you applied before?" are ordinary questions. */
+const ASKS_TO_SEND_NOW = new RegExp([
+  "(?:确认|确定|现在|立即|马上|直接)(?:要|就|将)?(?:投递|提交|发送|送出|递交|申请)(?!过|了|人|的)", "是否(?:要)?(?:投递|提交|发送|送出|递交)(?!过|了|的)",
+  "\\bready to (?:submit|send|apply)\\b", "\\bsure\\b[^.?]{0,24}\\b(?:submit|send|apply)\\b", "\\b(?:submit|send|apply)(?: (?:it|this|the|your|my|for|job|role|resume|cv|application))* (?:right )?now\\b",
+].join("|"), "iu");
+
 /** Whether the words of a window ask to confirm that something is sent. */
 export function confirmsSending(question: string): string {
   return question.length <= 160 ? /(?:确认|确定|即将|ready to|sure)[^。.?？]{0,24}(?:投递|提交|发送|申请|送出|\b(?:submit|apply|send)\b)/iu.exec(question)?.[0] ?? "" : "";
@@ -65,7 +71,7 @@ export function confirmsSending(question: string): string {
 /** "OK" in a window that asks whether to send: the question a click would answer, else "". */
 export function questionToSend(hint: ClickTargetHint): string {
   return shownBy(hint).some((text) => JUST_YES.test(withoutMarks(text)))
-    ? ASKS_TO_SEND.exec(hint.question ?? "")?.[0].slice(0, 60) ?? "" : "";
+    ? (ASKS_TO_SEND.exec(hint.question ?? "") ?? ASKS_TO_SEND_NOW.exec(hint.asks ?? ""))?.[0].slice(0, 60) ?? "" : "";
 }
 
 /** Everything the page shows or reads out as the name of this element. */

@@ -12,7 +12,7 @@ export interface ChoiceField {
   label: string;
   isField: boolean;
   /** Set for a Yes/No or toggle button: the question, and the group of buttons to review. */
-  answers?: { question: string; groupId: string; before: string } | null;
+  answers?: { question: string; groupId: string; before: string; picked?: boolean; /** Everything that can show which one is picked. */ looks?: string } | null;
 }
 export type ReadChoiceField = (
   contents: WebContents, fillId: string, openFieldId: string | null,
@@ -40,9 +40,8 @@ export class BrowserChoiceWatcher {
     if (clicked?.answers) {
       const { question, groupId, before } = clicked.answers;
       this.#open = null;
-      return { fillId: groupId, meta: {
-        elementType: "choice", label: question, valueBefore: before, valueAfter: clicked.value,
-      } };
+      const valueAfter = await this.#answered(contents, fillId, clicked.value, clicked.answers);
+      return { fillId: groupId, meta: { elementType: "choice", label: question, valueBefore: before, valueAfter } };
     }
     if (clicked?.isField && this.#open?.fillId !== fillId) {
       this.#open = { tabId, fillId, label: clicked.label, before: clicked.value };
@@ -62,6 +61,26 @@ export class BrowserChoiceWatcher {
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
     }
     return null;
+  }
+
+  /** What the group answers once it has settled. A page can ignore a press, or take its mark back a moment later. */
+  async #answered(
+    contents: WebContents, fillId: string, value: string, { picked, looks }: NonNullable<ChoiceField["answers"]>,
+  ): Promise<string> {
+    let now: ChoiceField["answers"] = null;
+    for (let check = 0; check < SETTLE_CHECKS; check += 1) {
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+      const next = (await this.#look(contents, fillId))?.answers;
+      // The page drew its answers anew or moved on: nothing more can be read.
+      if (!next || looks === undefined) return value;
+      const isSteady = now?.looks === next.looks;
+      now = next;
+      if (isSteady && now.looks !== looks) break;
+    }
+    if (!now?.picked && now?.looks === looks) {
+      throw new Error(`not_selected：点击「${value.slice(0, 40)}」后页面没有选中它。请用户在网页上自己选择`);
+    }
+    return picked && !now?.picked ? "" : value;
   }
 
   #look(contents: WebContents, fillId: string): Promise<ChoiceField | null> {
@@ -84,14 +103,19 @@ function readChoiceField(
   const inMenu = !!open && open !== el && !!layer && layer !== floatingLayer(open);
   const role = el.getAttribute('role') || '';
   const plain = ['A', 'BUTTON', 'OPTION'].includes(el.tagName) && role !== 'combobox';
-  const label = fieldLabel(el) || (plain ? '' : textAround(el));
+  const label = fieldLabel(el) || (plain ? '' : plainName(el));
   const opens = role === 'combobox' || el.hasAttribute('aria-haspopup') ||
     (el.tagName === 'INPUT' ? el.readOnly : !plain);
   const group = inMenu ? null : answerGroup(el);
   if (group && !group.getAttribute('data-fill-id')) group.setAttribute('data-fill-id', 'grp-' + el.getAttribute('data-fill-id'));
   const picked = group && answersIn(group).find(isPicked);
+  // Focus and ripples also change a page, but choose nothing.
+  const looksOf = (box) => [box, ...Array.from(box.querySelectorAll('*')).slice(0, 80)].map((item) => [item.tagName,
+    ...['class', 'style', 'aria-pressed', 'aria-checked', 'aria-selected', 'data-state', 'data-selected', 'data-checked']
+      .map((name) => item.getAttribute(name) || '')].join(' ')).join('|')
+    .replace(/[\\w-]*(?:focus|hover|ripple|wave|animat)[\\w-]*/gi, '').replace(/\\s+/g, ' ');
   const answers = group ? { question: askedBy(group).slice(0, 200), groupId: group.getAttribute('data-fill-id'),
-    before: picked ? labelText(picked.innerText) : '' } : null;
+    before: picked ? labelText(picked.innerText) : '', picked: isPicked(el), looks: looksOf(group) } : null;
   // A <button> has a value too, an empty one; what it answers is its text.
   const typed = ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
   return { answers, value: labelText(typed ? el.value : el.innerText).slice(0, 200),

@@ -5,6 +5,7 @@ import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
 import { FIELD_FACTS_SCRIPT } from "./browser-field-facts-script.js";
 import { FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT } from "./browser-field-label-script.js";
 import { runPageScript } from "./browser-page-script.js";
+import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 
 /** How a field is answered, so that one call can fill fields of different kinds. */
 export async function readFieldKind(contents: WebContents, fillId: string): Promise<BrowserFieldKind> {
@@ -25,11 +26,15 @@ export async function readFieldKind(contents: WebContents, fillId: string): Prom
   if (el.isContentEditable || el.tagName === 'TEXTAREA') return 'text';
   if (el.tagName === 'INPUT' && !['button', 'submit', 'image', 'reset'].includes(type)) return el.readOnly ? 'list' : 'text';
   const answersHere = () => { try { return !!answerGroup(el); } catch (e) { return false; } };
+  // Where all of them look picked, that says nothing: neither press nor claim it.
+  const answer = () => !isPicked(el) ? 'button' : answersIn(answerGroup(el)).every(isPicked) ? 'action' : 'picked';
   // "Next" and "Add" are buttons too, but answer nothing.
-  if (el.tagName === 'BUTTON' || type || role === 'button') return answersHere() ? 'button' : 'action';
+  if (el.tagName === 'BUTTON' || type || role === 'button') return answersHere() ? answer() : 'action';
   const leads = el.tagName === 'A' && !/^(?:javascript:.*|#?)$/i.test(el.getAttribute('href') || '');
   if (leads || ['link', 'menuitem', 'tab'].includes(role)) return 'action';
-  return answersHere() ? 'button' : 'list';
+  return answersHere() ? answer() : 'list';
 })()`);
-  return ["text", "list", "check", "button", "action", "file"].find((item) => item === kind) as BrowserFieldKind | undefined ?? "missing";
+  // That it is picked already is an answer too: of a personal question it is not told.
+  if (kind === "picked") await assertNotUserOnlyField(contents, fillId);
+  return ["text", "list", "check", "button", "picked", "action", "file"].find((item) => item === kind) as BrowserFieldKind | undefined ?? "missing";
 }

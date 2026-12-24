@@ -12,7 +12,7 @@ import { buildFillScript } from "./browser-fill-script.js";
 import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { buildLazySectionsScript } from "./browser-lazy-sections-script.js";
-import { listPickerHost, pickListOption, type ListPickerHost, type PickedOption } from "./browser-list-picker.js";
+import { listPickerHost, NoSuchEntryError, pickListOption, type ListPickerHost, type PickedOption } from "./browser-list-picker.js";
 import { runPageScript } from "./browser-page-script.js";
 import {
   runWithBrowserClickTargetHighlight,
@@ -31,6 +31,7 @@ export interface WriteFieldMeta extends BrowserFieldWriteMeta {
   problem: string;
   newFields: number;
   waiting?: boolean;
+  offered?: string[];
 }
 
 /**
@@ -76,7 +77,14 @@ export async function fillPageField(
     const outcome = date
       ? await pickCalendarDate(listPickerHost(contents, check), fillId, value, date) : null;
     if (outcome?.kind === "picked") return pickedMeta(outcome.picked);
-    const pick = () => pickSuggestion(listPickerHost(contents, check), fillId, value);
+    let missing: NoSuchEntryError | undefined;
+    const pick = async (): Promise<PickedOption | null> => {
+      try { return await pickListOption(listPickerHost(contents, check), fillId, value); } catch (error) {
+        if (error instanceof NoSuchEntryError) missing = error;
+        else if (!offersNothing(error)) throw error;
+        return null;
+      }
+    };
     const type = (offer: boolean) => runPageScript<WriteScriptResult>(
       contents, buildFillScript(fillId, outcome?.text ?? value, offer),
     );
@@ -92,20 +100,18 @@ export async function fillPageField(
       // A field that drops text which was not picked from its suggestions: pick it.
       const picked = !date && !suggests ? await pick() : null;
       if (picked) return pickedMeta(picked);
+      if (missing?.offered.length) throw missing;
       throw new Error("not_kept：页面没有保留输入的文字，字段仍为空。它可能是可搜索的列表，" +
         "请改用 browser_select_option；仍不行就留空并告诉用户自己填写");
     }
-    return extractMeta(result, "input");
+    // Many such fields also take a text of one's own: a school or a company is often not listed.
+    return { ...extractMeta(result, "input"), ...(missing?.offered.length ? { offered: [...missing.offered] } : {}) };
   });
 }
 
-/** The suggestion that says exactly `value`; null where the field turns out to offer no list at all. */
-async function pickSuggestion(host: ListPickerHost, fillId: string, value: string): Promise<PickedOption | null> {
-  try { return await pickListOption(host, fillId, value); } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    if (/^not_a_list|列表没有给出任何选项|^element_not_found/u.test(reason)) return null;
-    throw error;
-  }
+/** The field turns out to have no list, or one whose entries choose nothing: the text is typed then. */
+function offersNothing(error: unknown): boolean {
+  return /^(?:not_a_list|not_selected|element_not_found|leaves_page)/u.test(error instanceof Error ? error.message : "");
 }
 
 /** Any list: native ones directly, lists and calendars the page draws itself by opening them. */

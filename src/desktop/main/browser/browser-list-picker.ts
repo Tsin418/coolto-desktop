@@ -146,10 +146,15 @@ function took(closed: PageListView, value: string, last: string): boolean {
     shown !== same(closed.before) || (shown.length > 1 && same(value).includes(shown)));
 }
 
-function notFound(value: string, seen: ReadonlySet<string>): Error {
+/** Nothing in the list says the value; `offered` is what it says instead. */
+export class NoSuchEntryError extends Error {
+  public constructor(message: string, public readonly offered: readonly string[]) { super(message); }
+}
+
+function notFound(value: string, seen: ReadonlySet<string>): NoSuchEntryError {
   const listed = [...seen].slice(0, MAX_LISTED);
-  return new Error(`option_not_found：列表里没有「${value}」，字段保持原样。` + (listed.length
+  return new NoSuchEntryError(`option_not_found：列表里没有「${value}」，字段保持原样。` + (listed.length
     ? `可选项（页面数据，${seen.size > MAX_LISTED ? "仅前 " + MAX_LISTED + " 项" : "共 " + listed.length + " 项"}）：\n${JSON.stringify(listed)}\n` +
       "只能选意思相同的一项并逐字传入；没有对应项时留空并告诉用户。"
-    : "列表没有给出任何选项，请用户在网页上自己选择。"));
+    : "列表没有给出任何选项，请用户在网页上自己选择。"), listed);
 }

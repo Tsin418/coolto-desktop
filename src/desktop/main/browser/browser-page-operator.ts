@@ -146,7 +146,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   #written(
     fillId: string, meta: WriteFieldMeta, ctx: ActiveTabContext, exactBefore: string | null,
   ): FieldWriteOutcome {
-    const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting } = meta;
+    const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting, offered } = meta;
     this.#filledTabId = ctx.tabId;
     this.#names.written(fillId);
     this.#fillLog.record(fillId, {
@@ -155,7 +155,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     }, ctx.tabId, urlOf(ctx.webContents));
     this.gate.touch();
     this.lifecycle.onWritten?.();
-    return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}) };
+    return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}), ...(offered ? { offered } : {}) };
   }
 
   public async clickElement(fillId: string): Promise<PageClickOutcome> {
@@ -174,13 +174,14 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async uploadFile(fillId: string, registeredPaths?: readonly string[]):
   Promise<FileUploadOutcome> {
     const ctx = this.#requireGranted();
-    const { outcome, record } = await uploadPageFile(ctx, fillId, this.filePicker, registeredPaths);
-    if (record) {
-      this.#fillLog.record(fillId, record, ctx.tabId, urlOf(ctx.webContents));
-      this.gate.touch();
-      this.lifecycle.onWritten?.();
-    }
-    return outcome;
+    return uploadPageFile(ctx, fillId, this.filePicker, registeredPaths, {
+      mayWait: () => this.isWriteAccessGranted(),
+      onUploaded: (record) => {
+        this.#fillLog.record(fillId, record, ctx.tabId, urlOf(ctx.webContents));
+        this.gate.touch();
+        this.lifecycle.onWritten?.();
+      },
+    });
   }
   public readFileFieldLabel(fillId: string): Promise<string> {
     return readFileFieldLabel(this.activeTab.resolve().webContents, fillId);

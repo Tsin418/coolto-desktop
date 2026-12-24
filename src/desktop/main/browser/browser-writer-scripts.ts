@@ -88,7 +88,7 @@ ${FIELD_SEEN_SCRIPT}
   const describe = (el, isPlain) => {
     const type = inputTypeOf(el);
     const name = fact(() => fieldLabel(el), null);
-    const label = name || (isPlain && !floatingLayer(el) ? textAround(el) : '');
+    const label = name || (isPlain && !floatingLayer(el) ? plainName(el) : '');
     // A field whose name cannot be read may be a password: its value stays on the page.
     const masked = typedValueField(el, type) && (name === null || isSensitiveField(el, label));
     const text = masked ? '' : (el.tagName === 'SELECT' ? '' : el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();

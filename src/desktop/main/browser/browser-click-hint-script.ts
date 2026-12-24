@@ -10,6 +10,8 @@ const ANSWER_SCRIPT = `
     if (!parent || ['BUTTON', 'A'].includes(el.tagName) || el.getAttribute('role') === 'button') return false;
     const alike = Array.from(parent.children || []).filter((item) => item.tagName === el.tagName &&
       String(item.className || '') === String(el.className || ''));
+    // Beside "Back" it is a step of the page.
+    if (alike.some((item) => /^(?:返回|上一步|取消|关闭|稍后(?:再说)?|back|previous|cancel|close|not now)$/i.test(String(item.innerText || '').trim()))) return false;
     return alike.length > 1 && !!el.closest('form');
   };`;
 
@@ -71,6 +73,18 @@ const NAMES_SCRIPT = `
     return text.slice(0, 500);
   }, '');`;
 
+/** The question right above a pair of buttons, where the page asks without a window. */
+const ASKS_SCRIPT = `
+  const asksOf = (el) => fact(() => {
+    const own = wordsOf(el).trim();
+    for (let at = up(el), depth = 0; at && depth < 4 && at.tagName !== 'BODY'; at = up(at), depth += 1) {
+      const words = wordsOf(at).replace(/\\s+/g, ' ').trim();
+      if (words.length > 160) return '';
+      if (own.length <= 12 && /[?？吗]/.test(words)) return words;
+    }
+    return '';
+  }, '');`;
+
 const DESCRIBE_SCRIPT = `
   const describe = (target, keepWords) => {
     const words = keepWords ? wordsOf(target).trim() : '';
@@ -93,6 +107,8 @@ const DESCRIBE_SCRIPT = `
       testId: target.getAttribute('data-testid') || '',
       title: target.getAttribute('title') || '',
       href: target.href || '',
+      leaves: target.tagName === 'A' && /^https?:/.test(target.href || '') &&
+        String(target.href).split('#')[0] !== String(target.ownerDocument.URL).split('#')[0],
       className: String(target.className || ''),
       download: target.hasAttribute('download'),
       inForm: !!((typed && target.form) || (target.closest && target.closest('form'))),
@@ -130,6 +146,7 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
   ${ELEMENT_HELPERS_SCRIPT}
   ${ANSWER_SCRIPT}
   ${NAMES_SCRIPT}
+  ${ASKS_SCRIPT}
   ${DESCRIBE_SCRIPT}
   ${STEP_SCRIPT}
   ${DRAWING_SCRIPT}
@@ -146,6 +163,7 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
       .filter((item) => !['hidden', 'checkbox', 'radio', 'button', 'submit', 'search'].includes(item.type) &&
         item.value && item.value !== item.defaultValue).length,
     question: questionOf(target),
+    asks: asksOf(target),
     steps: around.steps(target, () => target.ownerDocument.body.innerText),
     beside: around.beside(target),
     place: around.place(target),

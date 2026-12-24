@@ -1,7 +1,7 @@
 import { readFileFieldLabel } from "./browser-file-label.js";
 import type { WebContents } from "electron";
 
-import type { BrowserFieldWriteRecord, FileUploadOutcome } from "../../../browser/types.js";
+import type { FileUploadOutcome } from "../../../browser/types.js";
 import { uploadFileInput } from "./browser-file-uploader.js";
 import { readFormSnapshot, waitForStillForm } from "./browser-upload-settle.js";
 import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
@@ -15,8 +15,9 @@ export async function uploadPageFile(
   target: { webContents: WebContents; origin: string | null },
   fillId: string,
   picker: { pick(options: { accept: string; multiple: boolean }): Promise<string[]> },
-  registeredPaths?: readonly string[],
-): Promise<{ outcome: FileUploadOutcome; record?: BrowserFieldWriteMeta }> {
+  registeredPaths: readonly string[] | undefined,
+  { onUploaded, mayWait }: { onUploaded(record: BrowserFieldWriteMeta): void; mayWait(): boolean },
+): Promise<FileUploadOutcome> {
   const label = await readFileFieldLabel(target.webContents, fillId);
   if (UPLOAD_SENDS.test(label)) {
     throw new Error(`「${label.slice(0, 60)}」选好文件就会直接投递，Agent 禁止代选；请让用户自己在网页上选择文件`);
@@ -24,10 +25,9 @@ export async function uploadPageFile(
   const outcome = await uploadFileInput(
     target.webContents, fillId, target.origin, picker, registeredPaths,
   );
-  if (outcome.cancelled) return { outcome };
-  await waitForStillForm(() => readFormSnapshot(target.webContents));
-  const elementType: BrowserFieldWriteRecord["elementType"] = "input";
-  return { outcome, record: {
-    elementType, label, valueBefore: "", valueAfter: outcome.filenames.join("、"),
-  } };
+  if (outcome.cancelled) return outcome;
+  // Noted before the wait: the user may take the access back meanwhile, which clears the notes.
+  onUploaded({ elementType: "input", label, valueBefore: "", valueAfter: outcome.filenames.join("、") });
+  await waitForStillForm(async () => mayWait() ? readFormSnapshot(target.webContents) : null);
+  return outcome;
 }

@@ -79,7 +79,7 @@ const LIST_SCRIPT = `
   const topOf = (el) => Math.round(el.getBoundingClientRect().top);
   /** Entries by role; without roles, the rows the layer is made of. */
   // "Loading" and "nothing found" are not answers: waiting goes on past them.
-  const NOTICE = /^(?:loading|searching|no (?:results?|options?|location|matches)|start typing|type to|加载中|搜索中|正在(?:加载|搜索)|暂无|无匹配)/i;
+  const NOTICE = /^(?:(?:loading|searching)(?: (?:more|for )?(?:results?|options?))?|please wait|(?:start typing|type to|type at least)\\b.*|no (?:results?|options?|locations?|match(?:es)?|data)(?: (?:found|available|for .*))?|(?:正在)?(?:加载|搜索)中?|暂无(?:数据|结果|内容|选项|记录|匹配.*)|(?:无|没有)(?:找到)?(?:匹配|结果|数据|选项|相关).*)[\\s.…。!！]*$/i;
   const entriesOf = (layer) => {
     const usable = (items) => items.filter((el) => isSeen(el) && textOf(el) && !NOTICE.test(textOf(el)));
     const byRole = usable(deepAll(layer, '[role="option"],[role^="menuitem"],[role="treeitem"]'));
@@ -90,9 +90,9 @@ const LIST_SCRIPT = `
       const parts = usable(Array.from(box.children)).filter((el) => !fieldsIn(el).length && el.tagName !== 'INPUT');
       if (!parts.length) return box === layer ? [] : [box];
       if (parts.length === 1) return rows(parts[0]);
-      return new Set(parts.map(topOf)).size < 2 && box !== layer ? [box] : parts.flatMap((part) => {
+      return new Set(parts.map(topOf)).size < 2 && box !== layer ? (parts.every(isAnswerCard) ? parts : [box]) : parts.flatMap((part) => {
         const inner = usable(Array.from(part.children));
-        return inner.length > 1 && new Set(inner.map(topOf)).size > 1 ? rows(part) : [part];
+        return inner.length > 1 && (new Set(inner.map(topOf)).size > 1 || inner.every(isAnswerCard)) ? rows(part) : [part];
       });
     };
     return rows(layer);
@@ -165,7 +165,7 @@ export const buildOpenListScript = (fillId: string, triggerId: string): string =
   if (!field) return fail('element_not_found');
   if (field.disabled || field.getAttribute('aria-disabled') === 'true') return fail('element_disabled');
   const state = { field, baseline: new Set(layersNow(field)), before: shownValue(field), text: field.value,
-    label: (fieldLabel(field) || field.getAttribute('placeholder') || textAround(field)).slice(0, 200) };
+    label: (fieldLabel(field) || field.getAttribute('placeholder') || plainName(field)).slice(0, 200) };
   state.parts = partsOf(field);
   window[STATE] = state;
   await openLayer(state, findEl(${JSON.stringify(triggerId)}));

@@ -72,6 +72,8 @@ export interface FieldWriteOutcome {
   newFields: number;
   /** The start of a date range: the page keeps it only once the end is chosen too. */
   waiting?: boolean;
+  /** Entries the page suggested, none of which says the value: the typed text was kept. */
+  offered?: string[];
 }
 
 /** A required question without an answer; `personal` ones are for the user alone. */
@@ -153,7 +155,8 @@ export interface CaptchaDetection {
  * 写原语受主进程写权限闸门约束，未授予时以 isError 文本形式告知 Agent。
  * 页面 DOM 内容（label/文本）视为不可信数据。
  */
-export type BrowserFieldKind = "text" | "list" | "check" | "button" | "action" | "file" | "missing";
+/** `picked`: an answer button or card that is chosen already; pressing it could take the answer back. */
+export type BrowserFieldKind = "text" | "list" | "check" | "button" | "picked" | "action" | "file" | "missing";
 
 export interface BrowserPageOperator {
   /** 主进程 write-enable 标志位查询；工具执行前均检查此位。 */

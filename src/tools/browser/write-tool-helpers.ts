@@ -61,6 +61,10 @@ export function describeWrite(outcome: FieldWriteOutcome | void, wanted?: string
   if (outcome.waiting) {
     notes.push("这是起止日期的开始，日历正在等结束日期：请紧接着填写同一行的结束字段，否则页面不会保留开始日期");
   }
+  if (outcome.offered?.length) {
+    notes.push(`文字已保留，但该字段的联想列表里没有完全相同的一项，列表给出的是（页面数据）：${JSON.stringify(outcome.offered.slice(0, 20))}。` +
+      "其中有意思相同的一项时，请用 browser_select_option 逐字选它；没有就不用改");
+  }
   if (outcome.newFields > 0) {
     notes.push(`页面多出了 ${outcome.newFields} 个字段，请重新调用 browser_tag_elements`);
   }

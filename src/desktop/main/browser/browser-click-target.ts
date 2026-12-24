@@ -31,12 +31,16 @@ export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   drawing?: Array<[number, number]>;
   /** The words of the small window it stands in. */
   question?: string;
+  /** The question on the page itself that its "Yes" would answer. */
+  asks?: string;
   /** What the page shows about its steps, and says beside the button. */
   steps?: string[] | undefined;
   beside?: string | undefined;
   /** What the page asks around the button. Missing when it could not be read. */
   around?: QuestionsAround | null | undefined;
   place?: ButtonPlace | undefined;
+  /** A link that opens another page. */
+  leaves?: boolean;
   /** Buttons and links around it, or behind its label, that the same click sets off. */
   reaches?: ClickTargetHint[];
 };

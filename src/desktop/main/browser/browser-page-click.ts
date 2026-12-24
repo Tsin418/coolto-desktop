@@ -27,8 +27,13 @@ export class BrowserPageClick {
     private readonly onNextLeft?: () => void,
   ) {}
 
+  /** For an answer, such as an entry of a list. What opens another page is none, and would lose what is filled in. */
   public async assertAllowed(ctx: ActiveTabContext, fillId: string): Promise<void> {
-    this.#judge(await this.#hintOf(ctx, fillId), ctx);
+    const hint = await this.#hintOf(ctx, fillId);
+    this.#judge(hint, ctx);
+    if ([hint, ...hint.reaches ?? []].some(({ leaves }) => leaves)) {
+      throw new Error("leaves_page：这一项是打开另一个网页的链接，不是答案，没有点；点了会丢掉已经填好的内容");
+    }
   }
 
   public async click(ctx: ActiveTabContext, fillId: string): Promise<PageClickOutcome> {
