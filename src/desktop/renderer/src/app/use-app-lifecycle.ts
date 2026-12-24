@@ -24,8 +24,6 @@ export function useAppLifecycle(
   const profileDialogOpen = ref(false);
   const profileTrigger = ref<HTMLElement>();
   const profileRequest = ref<ProfileDialogRequest>({});
-  const preferenceDialogOpen = ref(false);
-  const preferenceTrigger = ref<HTMLElement>();
   const settingsDialogOpen = ref(false);
   const settingsSection = ref<SettingsSection>();
   function guardNavigation(action: () => void | Promise<void>): void {
@@ -49,14 +47,21 @@ export function useAppLifecycle(
     shell.openAgentTask(taskId);
   }
 
+  function openTasksFromSettings(): void {
+    closeSettings();
+    guardNavigation(() => shell.showPage("agent_tasks"));
+  }
+
   function requestPage(view: "today" | "find_jobs" | "tracker" | "materials"): void {
     // Opening the applications once more shows all of them again, not those of one job.
     if (view === "tracker") guardNavigation(() => shell.showTracker({}));
     else if (shell.activeView.value !== view) guardNavigation(() => shell.showPage(view));
   }
 
-  function requestChat(open: () => Promise<unknown>): void {
-    if (shell.chatFree()) guardNavigation(async () => { await open(); });
+  /** The chat that is being answered opens at any time, another one only when the answer is done. */
+  function requestChat(open: () => Promise<unknown>, conversationId?: string): void {
+    const same = conversationId !== undefined && conversationId === shell.current.value?.id;
+    if (same || shell.chatFree()) guardNavigation(async () => { await open(); });
   }
 
   function openProfile(trigger: HTMLElement, request: ProfileDialogRequest = {}): void {
@@ -65,41 +70,9 @@ export function useAppLifecycle(
     profileDialogOpen.value = true;
   }
 
-  function openProfileFromSettings(): void {
-    const trigger = document.querySelector("[data-settings-shell]") as HTMLElement | null;
-    openProfile(trigger ?? document.body);
-  }
-
   function closeProfile(): void {
     profileDialogOpen.value = false;
-    void nextTick(() => {
-      if (settingsDialogOpen.value) {
-        document.querySelector<HTMLElement>("[data-settings-initial-focus]")?.focus();
-        return;
-      }
-      profileTrigger.value?.focus();
-    });
-  }
-
-  function openPreferences(trigger?: HTMLElement): void {
-    preferenceTrigger.value = trigger ?? document.body;
-    preferenceDialogOpen.value = true;
-  }
-
-  function openPreferencesFromSettings(): void {
-    const trigger = document.querySelector("[data-settings-shell]") as HTMLElement | undefined;
-    openPreferences(trigger);
-  }
-
-  function closePreferences(): void {
-    preferenceDialogOpen.value = false;
-    void nextTick(() => {
-      if (settingsDialogOpen.value) {
-        document.querySelector<HTMLElement>("[data-settings-initial-focus]")?.focus();
-        return;
-      }
-      if (preferenceTrigger.value?.isConnected) preferenceTrigger.value.focus();
-    });
+    void nextTick(() => profileTrigger.value?.focus());
   }
 
   watch(shell.workspaceOpen, (next, previous) => {
@@ -157,16 +130,12 @@ export function useAppLifecycle(
 
   return {
     closeProfile,
-    closePreferences,
     closeSettings,
     guardNavigation,
     openProfile,
-    openProfileFromSettings,
-    openPreferences,
-    openPreferencesFromSettings,
     openSettingsAt,
     openTaskFromSettings,
-    preferenceDialogOpen,
+    openTasksFromSettings,
     profileDialogOpen,
     profileRequest,
     requestChat,

@@ -41,19 +41,19 @@ export function resumeTargetLabel(resume: Pick<JobRepositoryResume, "kind" | "pr
     ? resumeKindLabel(resume) : jobOptionLabel(resume.primaryJd);
 }
 
-/** Nothing leaves this computer in the open-source build, so "pending" is a saved record. */
-export function assetSyncLabel(status: TrackerSyncStatus): string {
+/** What is wrong with a saved record. Empty when nothing is: that it is saved goes without saying. */
+export function assetSyncLabel(status: TrackerSyncStatus | undefined): string {
   if (status === "conflict") return translate("版本冲突");
   if (status === "failed") return translate("写入失败");
-  return translate("已保存");
+  return "";
 }
 
+/** Empty for a resume that is saved as it is. */
 export function resumeSyncLabel(status: ResumeLibrarySyncStatus): string {
+  if (status === "synced" || status === "cloud_only") return "";
   return translate({
-    cloud_only: "已保存",
     local_only: "本地草稿",
-    synced: "已保存",
-    local_changes: "有本地修改",
+    local_changes: "有未保存的修改",
     cloud_changes: "已保存版本较新",
     conflict: "版本冲突",
   }[status]);

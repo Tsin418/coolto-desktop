@@ -71,7 +71,7 @@ function statusLabel(entry: ResumeLibraryEntry): string {
   if (s === "synced") return translate("已保存");
   if (s === "cloud_only") return translate("已保存");
   if (s === "local_only") return translate("本地草稿");
-  if (s === "local_changes") return translate("有本地修改");
+  if (s === "local_changes") return translate("有未保存的修改");
   if (s === "cloud_changes") return translate("已保存版本较新");
   if (s === "conflict") return translate("冲突");
   return "";

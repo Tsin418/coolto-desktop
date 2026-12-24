@@ -24,8 +24,6 @@ test("[A2-ui] Preference list footer spacing and DialogSelect on form", async ()
   await assertNoNativeSelect("PreferenceDialog", "components/PreferenceDialog.vue");
   const css = await renderer("styles/preference-dialog.css");
   assert.match(css, /\.preference-dialog > \.dialog-actions/u);
-  const lifecycle = await renderer("app/use-app-lifecycle.ts");
-  assert.match(lifecycle, /preferenceTrigger/u);
 });
 
 test("[C1] Settings shell layout and focus trap markers", async () => {
@@ -65,11 +63,4 @@ test("[C4-known] material uses custom status filter", async () => {
   assert.equal(/<select\b/u.test(material), false, "MaterialLibraryView should not use native <select>");
   assert.equal(/<select\b/u.test(materialFilter), false, "MaterialLibraryStatusFilter should not use native <select>");
   assert.match(materialFilter, /material-status-filter/u);
-});
-
-test("[C1] Settings keeps Profile/Preference open without closing on nested open", async () => {
-  const lifecycle = await renderer("app/use-app-lifecycle.ts");
-  assert.match(lifecycle, /openProfileFromSettings/u);
-  assert.match(lifecycle, /openPreferencesFromSettings/u);
-  assert.match(lifecycle, /if \(settingsDialogOpen\.value\)/u);
 });

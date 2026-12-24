@@ -91,11 +91,10 @@ test("remaining four Loop dialogs use dedicated proposal paths", async () => {
 });
 
 test("visible Loop surfaces keep one-row actions, review copy and reduced motion", async () => {
-  const [resume, mail, application, automation, inspector, artifact, focus, styles] = await Promise.all([
+  const [resume, mail, application, inspector, artifact, focus, styles] = await Promise.all([
     source("../src/desktop/renderer/src/components/JobRepositoryResumeDetail.vue"),
     source("../src/desktop/renderer/src/components/MailConnectionsSettings.vue"),
     source("../src/desktop/renderer/src/components/ApplicationAssetLinks.vue"),
-    source("../src/desktop/renderer/src/components/AiNativeAutomationSettings.vue"),
     source("../src/desktop/renderer/src/agent-tasks/AgentTaskInspector.vue"),
     source("../src/desktop/renderer/src/agent-tasks/AgentTaskArtifactDetail.vue"),
     source("../src/desktop/renderer/src/agent-tasks/use-loop-dialog-focus.ts"),
@@ -106,8 +105,6 @@ test("visible Loop surfaces keep one-row actions, review copy and reduced motion
   assert.match(mail, /定期检查收件箱/u);
   assert.match(application, /安排跟进/u);
   assert.match(application, /准备面试/u);
-  assert.match(automation, /策略复盘/u);
-  assert.match(automation, /风险与截止监控/u);
   assert.match(inspector, /任务结果/u);
   assert.match(artifact, /evidenceQuotes/u);
   assert.match(artifact, /recommendations/u);

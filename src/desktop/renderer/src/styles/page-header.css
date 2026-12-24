@@ -134,6 +134,12 @@
   box-shadow: var(--shadow-menu);
 }
 
+/* The message box lies at the bottom of a chat. */
+.shell-notice.in-chat {
+  top: 60px;
+  bottom: auto;
+}
+
 /* The panel that gets one job applied for, over whatever page it was opened from. */
 .apply-sheet-backdrop {
   position: fixed;

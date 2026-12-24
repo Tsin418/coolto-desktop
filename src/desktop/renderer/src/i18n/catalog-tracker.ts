@@ -38,8 +38,6 @@ export const trackerMessages: Record<string, string> = {
   "面试与日历": "Interviews and calendar",
   "在投递的“日程”里，可以把面试存成日历文件（.ics），或直接用默认的日历应用打开。改期后重新打开同一场面试即可更新；有些日历会另存一份，需要删掉旧的。":
     "In an application's schedule you can save an interview as a calendar file (.ics) or open it with your default calendar app. After a change, open the same interview again to update it. Some calendars add a second copy; delete the old one there.",
-  "这台电脑上没有直接写入系统日历的功能，请使用日历文件。":
-    "Coolto cannot write to the system calendar on this computer. Please use calendar files.",
   "提醒日期": "Reminder date",
   "只选日期，当天 09:00 提醒": "Date only: remind at 09:00 that day",
   "这个时间已经过去，保存后会马上提醒。": "This time has passed. You will be reminded right after saving.",

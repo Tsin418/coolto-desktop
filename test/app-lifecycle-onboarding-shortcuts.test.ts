@@ -101,3 +101,24 @@ test("the settings shortcut stays available during onboarding, like the account 
     assert.equal(mounted.result.settingsDialogOpen.value, true);
   } finally { mounted.unmount(); }
 });
+
+test("while an answer is written only the chat it belongs to opens, and the user is told", async () => {
+  const calls: string[] = [];
+  const app = {
+    ...shell("win32", calls), activeView: ref("materials"),
+    chatFree: () => { calls.push("told why"); return false; },
+  };
+  const leave = { confirmLeave: () => { calls.push("asked to leave"); return true; } };
+  const { result, unmount } = mountComposable(() => useAppLifecycle(app, ref(leave), ref(false))) as unknown as {
+    result: { requestChat(open: () => Promise<unknown>, id?: string): void }; unmount(): void;
+  };
+  try {
+    press("n", { ctrlKey: true });
+    result.requestChat(async () => calls.push("c2"), "c2");
+    await settle();
+    assert.deepEqual(calls.splice(0), ["told why", "told why"], "nothing was opened or left");
+    result.requestChat(async () => calls.push("c1"), "c1");
+    await settle();
+    assert.deepEqual(calls, ["asked to leave", "c1"]);
+  } finally { unmount(); }
+});

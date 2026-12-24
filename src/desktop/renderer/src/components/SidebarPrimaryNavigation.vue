@@ -28,8 +28,9 @@ const pages: Array<{ view: PrimaryView; label: string; icon: typeof FolderOpen }
       class="new-chat-button icon-label"
       data-testid="sidebar-new-chat"
       type="button"
-      :disabled="generating || locked"
-      :title="generating ? $t('上一个回答还没写完，等它完成或停止后再开始新的') : undefined"
+      :disabled="locked"
+      :aria-disabled="generating || undefined"
+      :title="generating ? $t('上一个回答还没写完，等它完成或停止后再换对话') : undefined"
       @click="$emit('create')"
     >
       <SquarePen :size="16" :stroke-width="1.8" aria-hidden="true" />

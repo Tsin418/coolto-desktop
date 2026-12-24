@@ -5,7 +5,6 @@ import ResumeContextResetDialog from
 import ResumeBelowStandardDialog from
   "../components/ResumeBelowStandardDialog.vue";
 import { conversationTitle } from "../chat/conversation-list";
-import { useChatAnnouncements } from "../chat/use-chat-announcements";
 import type { AppShell } from "./use-app-shell";
 
 const props = defineProps<{ shell: AppShell }>();
@@ -15,7 +14,6 @@ const {
   resumeOperationContext, resumeWorkspace, running, saveResumeToCloud,
   sidebarOpen, toggleArtifact, toggleBrowser,
 } = props.shell;
-useChatAnnouncements(props.shell);
 const { deliveryConfirmation } = props.shell.resumeWorkspace;
 
 function rename(): void {

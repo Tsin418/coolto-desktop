@@ -12,11 +12,11 @@ useEscapeLayer(() => true, () => emit("close"), { dialog: true });
       class="dialog-card"
       role="dialog"
       aria-modal="true"
-      :aria-label="$t('创建本地简历工作副本')"
+      :aria-label="$t('创建可以修改的草稿？')"
     >
-      <h2>{{ $t('创建本地工作副本？') }}</h2>
+      <h2>{{ $t('创建可以修改的草稿？') }}</h2>
       <p>
-        {{ $tf('“{title}”是简历库中已保存的只读版本。确认后，Coolto 会基于它关联的真实 JD 与来源经历重建可编辑的工作副本；不会覆盖已保存的简历。缺少必要来源时会继续向你确认。', { title }) }}
+        {{ $tf('“{title}”是已保存的简历，不能直接改。确认后，Coolto 会用它关联的岗位和经历写一份可以修改的草稿，已保存的那份不变。缺少岗位或经历时会先问你。', { title }) }}
       </p>
       <div class="dialog-actions">
         <button class="secondary-button" type="button" @click="$emit('close')">

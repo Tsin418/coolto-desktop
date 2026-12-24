@@ -1,7 +1,6 @@
 /** Reading job emails: Settings, the client ID form, the tracker's dialog, and what the host answers. */
 export const mailMessages: Record<string, string> = {
   "求职邮件": "Job emails",
-  "读取求职邮件的方式，以及系统日历的权限。": "How your job emails are read, and access to your calendar.",
   "把面试邀请和申请结果写进投递追踪，有三种方式。Coolto 只读取邮件，不会发送、删除或修改；每次写入前都先请你确认。":
     "There are three ways to bring interview invitations and results into your application tracker. Coolto only reads emails. It never sends, deletes or changes them, and asks you before every update.",
   "粘贴或拖入一封邮件": "Paste or drop an email",

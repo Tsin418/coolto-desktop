@@ -54,11 +54,12 @@
   background: var(--surface);
 }
 
-.new-chat-button:active:not(:disabled) {
+.new-chat-button:active:not(:disabled):not([aria-disabled="true"]) {
   transform: scale(var(--press-scale));
 }
 
-.new-chat-button:disabled {
+.new-chat-button:disabled,
+.new-chat-button[aria-disabled="true"] {
   opacity: 0.7;
   cursor: default;
   background: transparent;

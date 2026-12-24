@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   ChartNoAxesCombined,
-  CloudUpload,
   Download,
   FileText,
   Globe,
@@ -9,6 +8,7 @@ import {
   MessageSquarePlus,
   PanelLeftClose,
   PanelLeftOpen,
+  Save,
 } from "@lucide/vue";
 import { ref } from "vue";
 
@@ -149,7 +149,7 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
           @reset="$emit('resetLayout')"
         />
         <IconButton
-          :icon="CloudUpload"
+          :icon="Save"
           :label="resumeActionLabel('保存到简历库')"
           :disabled="!deliverable(resumeDraft)"
           @click="$emit('saveResume')"

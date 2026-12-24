@@ -20,7 +20,7 @@ export async function askFirstClose(window: BrowserWindow): Promise<TrayAnswer> 
     type: "info",
     title: "Coolto",
     message: hostText("关闭窗口后，Coolto 会留在系统托盘"),
-    detail: hostText("提醒和正在运行的任务会继续，点击托盘图标可以重新打开。这个选择会记住，可以在“设置 → 个人信息”里更改。"),
+    detail: hostText("提醒和正在运行的任务会继续，点击托盘图标可以重新打开。这个选择会记住，可以在“设置 → 通用”里更改。"),
     buttons: ["留在托盘", "退出 Coolto", "取消"].map(hostText),
     defaultId: 0, cancelId: 2, noLink: true,
   });

@@ -6,6 +6,7 @@ import {
   Sidebar,
 } from "./app/app-components";
 import { conversationTitle } from "./chat/conversation-list";
+import { useChatAnnouncements } from "./chat/use-chat-announcements";
 import AppMainWorkspace from "./app/AppMainWorkspace.vue";
 import ApplySheet from "./app/ApplySheet.vue";
 import ShellNotice from "./app/ShellNotice.vue";
@@ -18,25 +19,22 @@ import OpenFormsDialog from "./components/OpenFormsDialog.vue";
 import ProfileDialog from "./components/ProfileDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import StartupRecoveryScreen from "./components/StartupRecoveryScreen.vue";
-import PreferenceDialog from "./components/PreferenceDialog.vue";
 import WindowTitleBar from "./components/WindowTitleBar.vue";
 import OnboardingWorkspace from "./onboarding/OnboardingWorkspace.vue";
 import { useOnboarding } from "./onboarding/use-onboarding";
 
 const shell = useAppShell();
+// Also while another page is open, where nothing else tells that the answer is there.
+useChatAnnouncements(shell);
 const mainWorkspace = ref<InstanceType<typeof AppMainWorkspace>>();
 const firstVisit = ref(localStorage.getItem("coolto-visited") === null);
 const {
-  closePreferences,
   closeProfile,
   closeSettings,
   guardNavigation,
-  openPreferences,
-  openPreferencesFromSettings,
-  openProfileFromSettings,
   openSettingsAt,
   openTaskFromSettings,
-  preferenceDialogOpen,
+  openTasksFromSettings,
   profileDialogOpen,
   profileRequest,
   requestChat,
@@ -113,7 +111,7 @@ function restartTour(): void {
         :locked="onboarding.blocking.value"
         :update-state="updateState"
         @create="requestChat(createChat)"
-        @select="guardNavigation(async () => { await selectChat($event) })"
+        @select="requestChat(() => selectChat($event), $event)"
         @open="requestPage"
         @open-task="guardNavigation(() => openAgentTask($event))"
         @rename="openDialog('rename', $event)"
@@ -177,20 +175,18 @@ function restartTour(): void {
         />
       </Transition>
       <Transition name="overlay-fade">
-        <PreferenceDialog v-if="preferenceDialogOpen" :api="desktopApi" @close="closePreferences" />
-      </Transition>
-      <Transition name="overlay-fade">
         <SettingsDialog
           v-if="settingsDialogOpen"
           :api="desktopApi"
           :conversation-id="current?.id ?? ''"
+          :dark="dark"
           :section="settingsSection"
           :tour-unavailable="running || onboarding.blocking.value"
           @restart-tour="restartTour"
           @close="closeSettings"
-          @open-profile="openProfileFromSettings"
-          @open-preferences="openPreferencesFromSettings"
+          @toggle-theme="toggleTheme"
           @open-agent-task="openTaskFromSettings"
+          @open-agent-tasks="openTasksFromSettings"
         />
       </Transition>
     </div>

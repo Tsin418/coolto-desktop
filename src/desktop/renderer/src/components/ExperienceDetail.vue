@@ -97,19 +97,17 @@ function closeMenu(): void {
 
     <div class="experience-detail-scroll app-scrollbar">
       <div
-        v-if="experience.syncStatus && experience.syncStatus !== 'clean'"
+        v-if="assetSyncLabel(experience.syncStatus)"
         class="experience-sync-notice"
         :class="experience.syncStatus"
         role="status"
       >
         <strong>{{ assetSyncLabel(experience.syncStatus) }}</strong>
-        <span v-if="experience.syncStatus === 'pending'">{{ $t('这条经历已保存在这台电脑上。') }}</span>
-        <span v-else-if="experience.syncStatus === 'conflict'">
+        <span v-if="experience.syncStatus === 'conflict'">
           {{ $t('这条经历有两个内容不同的版本，需要先处理后才能继续编辑。') }}
         </span>
         <span v-else>{{ $t('最近一次修改未能保存，需要先处理后才能继续编辑。') }}</span>
         <button
-          v-if="experience.syncStatus === 'conflict' || experience.syncStatus === 'failed'"
           type="button"
           :disabled="busy"
           @click="$emit('resolveSync')"

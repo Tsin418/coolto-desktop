@@ -1,0 +1,35 @@
+.settings-choice {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  max-width: 36em;
+  font-size: 13px;
+}
+
+.settings-dialog-pane .settings-update,
+.settings-dialog-pane .settings-tasks {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-dialog-pane .settings-section h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The rows of the account menu, in line with the texts here. */
+.settings-update > div {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: -9px;
+}
+
+.settings-tasks > button {
+  justify-self: start;
+  align-self: flex-start;
+}

@@ -57,8 +57,8 @@ const ENGLISH: Record<string, string> = {
   "保存本地草稿并退出": "Save draft and quit",
   "保留上次本地草稿并退出": "Keep last saved draft and quit",
   "关闭窗口后，Coolto 会留在系统托盘": "Coolto stays in the system tray after you close the window",
-  "提醒和正在运行的任务会继续，点击托盘图标可以重新打开。这个选择会记住，可以在“设置 → 个人信息”里更改。":
-    "Reminders and running tasks continue. Click the tray icon to open Coolto again. Your choice is remembered; change it under Settings → Personal information.",
+  "提醒和正在运行的任务会继续，点击托盘图标可以重新打开。这个选择会记住，可以在“设置 → 通用”里更改。":
+    "Reminders and running tasks continue. Click the tray icon to open Coolto again. Your choice is remembered; change it under Settings → General.",
   "留在托盘": "Keep in tray",
   "Coolto 的界面连续停止工作": "The Coolto window stopped working again",
   "已保存的数据不受影响。可以重新载入界面；如果再次出现，请退出后重新打开 Coolto。":

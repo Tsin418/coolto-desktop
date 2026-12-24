@@ -4,7 +4,7 @@ import type { JdChatReference } from "@desktop/types";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { translate } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
-import { aiReady } from "./ai-ready";
+import { aiReady } from "../settings/ai-ready";
 import type { Pages } from "./use-pages";
 import { useApplyPanel } from "./use-apply-panel";
 import { useChatRequests } from "./use-chat-requests";

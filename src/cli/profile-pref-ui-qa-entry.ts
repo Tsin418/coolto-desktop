@@ -53,7 +53,6 @@ app.whenReady().then(async () => {
     expect("[A4] profile save persists to QA session store", storedName === "自动化验收名");
 
     await clickText(window, "关闭");
-    await clickNav(window, "preferences");
     await clickText(window, "管理偏好");
     await waitFor(window, ".preference-dialog");
     const margin = await window.webContents.executeJavaScript(`(() => {
@@ -76,7 +75,6 @@ app.whenReady().then(async () => {
     expect("[A2] preference create persists in QA store", prefCount >= 1);
 
     await clickText(window, "关闭");
-    await clickNav(window, "preferences");
     await clickText(window, "管理偏好");
     await waitText(window, "行为建议");
     expect("[A5] seeded behavior suggestion renders", (await bodyText(window)).includes("最近 30 天出现过 2 次"));

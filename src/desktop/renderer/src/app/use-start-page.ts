@@ -1,7 +1,7 @@
 import { ref, watch, type Ref } from "vue";
 
 import type { DesktopApi } from "../../../shared/types.js";
-import { aiReady } from "./ai-ready.js";
+import { aiReady } from "../settings/ai-ready.js";
 import type { AppView } from "./use-pages.js";
 
 type StartApi = Pick<DesktopApi,

@@ -25,7 +25,7 @@ test("the sidebar speaks of a task only while it works or waits for the user", (
   ]), { kind: "waiting", count: 4, taskId: "b" });
 });
 
-test("while an answer is written every page opens, and only other chats wait", async () => {
+test("while an answer is written every page opens, and another chat asks the shell first", async () => {
   const emitted: string[] = [];
   const conversations = ["open", "other"].map((id) => ({
     id, title: id, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z", messageCount: 1,
@@ -41,17 +41,19 @@ test("while an answer is written every page opens, and only other chats wait", a
   assert.equal(running!.props["aria-disabled"], false);
   running!.props.onClick();
   other!.props.onClick();
-  assert.deepEqual(emitted, ["open"]);
+  // The shell answers with the reason; a click without any answer looked like a broken row.
+  assert.deepEqual(emitted, ["open", "other"]);
+  assert.equal(other!.props["aria-disabled"], true);
   assert.match(String(other!.props.title), /完成或停止后再切换/u);
 
   const pages = mountSfc(await loadComponent("SidebarPrimaryNavigation"), {
-    activeView: "today", generating: true, onOpen: (view: string) => emitted.push(view),
+    activeView: "today", generating: true, onCreate: () => emitted.push("new"), onOpen: (view: string) => emitted.push(view),
   });
   const buttons = pages.root.byTag("button");
-  assert.deepEqual(buttons.map((button) => Boolean(button.props.disabled)), [true, false, false, false, false]);
+  assert.deepEqual(buttons.map((button) => Boolean(button.props["aria-disabled"])), [true, false, false, false, false]);
   assert.match(String(buttons[0]!.props.title), /回答还没写完/u);
-  for (const button of buttons.slice(1)) button.props.onClick();
-  assert.deepEqual(emitted.slice(1), ["today", "find_jobs", "tracker", "materials"]);
+  for (const button of buttons) button.props.onClick();
+  assert.deepEqual(emitted.slice(2), ["new", "today", "find_jobs", "tracker", "materials"]);
   assert.equal(buttons.filter((button) => button.props["aria-current"] === "page").length, 1);
   pages.unmount();
   unmount();

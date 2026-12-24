@@ -193,7 +193,7 @@ const localState = computed(() => {
       <footer v-if="draft.pendingChange" class="resume-change-actions">
         <div>
           <strong>{{ resumeHostLabel(draft.pendingChange.summary) }}</strong>
-          <span>{{ $t('修改尚未合并到本地工作稿') }}</span>
+          <span>{{ $t('修改还没有写进草稿') }}</span>
         </div>
         <div class="resume-change-buttons">
           <button type="button" @click="$emit('reject')">{{ $t('拒绝') }}</button>

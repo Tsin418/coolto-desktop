@@ -72,7 +72,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
           </p>
         </div>
         <span
-          v-if="!['synced', 'cloud_only'].includes(resume.entry.syncStatus)"
+          v-if="resumeSyncLabel(resume.entry.syncStatus)"
           class="library-sync-badge"
           :class="resume.entry.syncStatus"
         >

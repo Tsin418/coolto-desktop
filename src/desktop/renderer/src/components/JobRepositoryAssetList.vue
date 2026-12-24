@@ -62,7 +62,7 @@ defineEmits<{
         </span>
       </span>
       <span
-        v-if="jd.syncStatus !== 'clean'"
+        v-if="assetSyncLabel(jd.syncStatus)"
         class="tracker-sync-state"
         :class="jd.syncStatus"
       >
@@ -95,7 +95,7 @@ defineEmits<{
         </span>
       </span>
       <span
-        v-if="!['synced', 'cloud_only'].includes(resume.entry.syncStatus)"
+        v-if="resumeSyncLabel(resume.entry.syncStatus)"
         class="library-sync-badge"
         :class="resume.entry.syncStatus"
       >

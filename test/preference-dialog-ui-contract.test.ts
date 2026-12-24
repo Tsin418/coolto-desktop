@@ -32,12 +32,6 @@ test("Preference validation exposes invalid focus and live descriptions", async 
   assert.match(dialog, /focusFirstInvalid/u);
 });
 
-test("Preference close restores only a still-connected opener", async () => {
-  const lifecycle = await source("app/use-app-lifecycle.ts");
-  assert.match(lifecycle, /preferenceTrigger\.value\?\.isConnected/u);
-  assert.match(lifecycle, /preferenceTrigger\.value\.focus\(\)/u);
-});
-
 test("Preference proposal copy is local-only and previews before save", async () => {
   const dialog = await source("components/PreferenceDialog.vue");
   assert.match(dialog, /确认偏好变更/u);

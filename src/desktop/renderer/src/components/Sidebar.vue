@@ -54,7 +54,12 @@ const list = ref<HTMLElement>();
 
 function openFirst(): void {
   const first = answered.value ? listed.value[0] : undefined;
-  if (first && !blocked(first.conversation.id)) emit("select", first.conversation.id);
+  if (first) select(first.conversation.id);
+}
+
+/** Another chat than the one being answered is asked for as well: the shell tells what to wait for. */
+function select(conversationId: string): void {
+  if (!props.locked) emit("select", conversationId);
 }
 
 /** The chat being answered can always be opened again. */
@@ -148,9 +153,9 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
             :aria-disabled="blocked(conversation.id)"
             :aria-current="conversation.id === currentId && activeView === 'chat' ? 'true' : undefined"
             :title="generating && blocked(conversation.id) ? $t('正在生成中，完成或停止后再切换') : undefined"
-            @click="!blocked(conversation.id) && $emit('select', conversation.id)"
-            @keydown.enter.self="!blocked(conversation.id) && $emit('select', conversation.id)"
-            @keydown.space.self.prevent="!blocked(conversation.id) && $emit('select', conversation.id)"
+            @click="select(conversation.id)"
+            @keydown.enter.self="select(conversation.id)"
+            @keydown.space.self.prevent="select(conversation.id)"
           >
             <span class="conversation-title">{{ conversationTitle(conversation.title) }}<small
               v-if="snippet" class="conversation-snippet" :title="snippet">{{ snippet }}</small></span>

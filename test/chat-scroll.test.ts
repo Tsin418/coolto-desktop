@@ -32,7 +32,7 @@ function chat() {
   const user = (top: number) => { element.scrollTop = top; onScroll({ currentTarget: element }); };
   const grow = async (value: string) => { element.scrollHeight += 100; text.value = value; await settle(); };
   const taken = async (change: () => void) => { change(); await settle(); return jumps.splice(0); };
-  return { current, error, grow, jumps, taken, unmount, user };
+  return { current, element, error, grow, jumps, scroller, taken, unmount, user };
 }
 
 test("an answer is followed while it grows, until the user scrolls up", async () => {
@@ -63,5 +63,25 @@ test("a sent message, an error and another conversation are always shown", async
   // Three messages again: only the id tells them apart.
   assert.deepEqual(await taken(() => { current.value = conversation("B", [
     message("user", 1, "甲"), message("assistant", 2, "乙"), message("assistant", 3, "丙")]); }), ["auto"]);
+  unmount();
+});
+
+test("the chat is where it was left after another page was open", async () => {
+  const { element, scroller, unmount, user, grow } = chat();
+  await settle();
+  await grow("第一句");
+  user(200);
+  const leaveAndReturn = async (meanwhile: string) => {
+    scroller.value = undefined;
+    await settle();
+    await grow(meanwhile);
+    element.scrollTop = 0;
+    scroller.value = element;
+    await settle();
+    return element.scrollTop;
+  };
+  assert.equal(await leaveAndReturn("写到一半"), 200, "what the user was reading is on screen again");
+  user(element.scrollHeight - 400);
+  assert.equal(await leaveAndReturn("写完了"), element.scrollHeight, "who read along sees the end");
   unmount();
 });

@@ -26,7 +26,7 @@ const emit = defineEmits<{
   toggle: [];
   close: [];
   toggleTheme: [];
-  openProfile: [trigger: HTMLElement];
+  openProfile: [];
   openSettings: [];
   checkUpdate: [];
   downloadUpdate: [];
@@ -34,7 +34,6 @@ const emit = defineEmits<{
 }>();
 
 const userMenuTrigger = ref<HTMLButtonElement>();
-const identity = ref<HTMLButtonElement>();
 
 // An accepted resume import fills in the name as well; the row still asked for it afterwards.
 let stopListening: (() => void) | undefined;
@@ -47,11 +46,9 @@ onMounted(() => {
 onBeforeUnmount(() => stopListening?.());
 watch(() => props.open, (open) => { if (open) void loadProfileName(desktopApi); });
 
-/** The dialog gives focus back to the button it was opened from. */
-function openProfile(trigger: HTMLElement | undefined): void {
-  if (!trigger) return;
+function openProfile(): void {
   emitClose();
-  emit("openProfile", trigger);
+  emit("openProfile");
 }
 
 function emitClose(): void {
@@ -66,7 +63,7 @@ useEscapeLayer(() => props.open, () => {
 
 <template>
   <div class="user-row">
-    <button ref="identity" class="user-identity" type="button" :title="$t('个人信息')" @click="openProfile(identity)">
+    <button class="user-identity" type="button" :title="$t('个人信息')" @click="openProfile">
       <span class="user-avatar" aria-hidden="true">
         <template v-if="profileName">{{ [...profileName][0]!.toUpperCase() }}</template>
         <IdCard v-else :size="15" :stroke-width="1.8" />
@@ -101,10 +98,6 @@ useEscapeLayer(() => props.open, () => {
       <button class="menu-row icon-label" type="button" @click="toggleLocale(); emitClose()">
         <Languages :size="16" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ appLocale === "zh-CN" ? $t('切换到英文') : 'Switch to Chinese' }}</span>
-      </button>
-      <button class="menu-row icon-label" type="button" @click="openProfile(userMenuTrigger)">
-        <IdCard :size="16" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ $t('个人信息') }}</span>
       </button>
       <button class="menu-row icon-label" type="button" @click="emitClose(); $emit('openSettings')">
         <Settings :size="16" :stroke-width="1.8" aria-hidden="true" />

@@ -21,8 +21,8 @@ export const savedLocallyMessages: Record<string, string> = {
   "投递日期与状态变化来自保存在这台电脑上的投递记录。":
     "Application dates and status changes come from the records saved on this computer.",
   "恢复不会改动简历库中已保存的简历": "Restoring does not change the resume saved in the library",
-  "“{title}”是简历库中已保存的只读版本。确认后，Coolto 会基于它关联的真实 JD 与来源经历重建可编辑的工作副本；不会覆盖已保存的简历。缺少必要来源时会继续向你确认。":
-    "“{title}” is a saved, read-only version in the resume library. Coolto will rebuild an editable working copy from its linked JD and source experiences without overwriting the saved resume, and will ask you if a required source is missing.",
+  "“{title}”是已保存的简历，不能直接改。确认后，Coolto 会用它关联的岗位和经历写一份可以修改的草稿，已保存的那份不变。缺少岗位或经历时会先问你。":
+    "“{title}” is a saved resume and cannot be edited directly. Coolto will write a draft you can edit from its linked job and experiences; the saved resume stays as it is. If the job or the experiences are missing, Coolto asks you first.",
   "只读预览": "Read-only preview",
   "正在读取已保存的简历…": "Loading the saved resume…",
   "正在操作 · 已保存版本（只读）": "Working · Saved version (read-only)",
@@ -36,7 +36,6 @@ export const savedLocallyMessages: Record<string, string> = {
   "另一版本已删除这条经历。": "The other version deleted this experience.",
   "接受删除": "Accept deletion",
   "采用另一版本": "Use the other version",
-  "这条经历已保存在这台电脑上。": "This experience is saved on this computer.",
   "这条经历有两个内容不同的版本，需要先处理后才能继续编辑。":
     "This experience has two versions with different content. Resolve this before editing.",
   "最近一次修改未能保存，需要先处理后才能继续编辑。": "The latest change could not be saved. Resolve this before editing.",

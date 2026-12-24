@@ -106,7 +106,7 @@ export function useResumeLibraryPreview(options: ResumeLibraryPreviewOptions) {
     resumeOperationContext.value = copyReference;
     await options.sendInstruction(
       localeCode() === "zh-CN"
-        ? `请为已保存的简历“${reference.label}”创建可编辑的工作副本。`
+        ? `请为已保存的简历“${reference.label}”创建一份可以修改的草稿。`
         : `Create an editable working copy of the saved resume “${reference.label}”.`,
       copyReference,
     );
