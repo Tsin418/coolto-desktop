@@ -23,7 +23,7 @@ export interface MailboxWatchInput {
   adapter: Pick<ImapInboxAdapter, "fetch" | "hasMore">;
   /** Signs in and opens the inbox, to see whether the address and the code work. */
   probe(account: ImapAccount, signal: AbortSignal): Promise<void>;
-  check(text: string): Promise<NoticeCheckView>;
+  check(text: string, receivedAt: string): Promise<NoticeCheckView>;
   /** Names of the companies in the tracker. */
   companies(): Promise<string[]>;
   clock(): NoticeClock;
@@ -219,7 +219,7 @@ export class MailboxWatch {
   async #present(notices: readonly SavedNotice[]): Promise<{ notice: SavedNotice; view: FoundNoticeView | null }[]> {
     const result = [];
     for (const notice of notices) {
-      result.push({ notice, view: await presentNotice(notice, this.input.clock(), (text) => this.input.check(text)) });
+      result.push({ notice, view: await presentNotice(notice, this.input.clock(), (text) => this.input.check(text, notice.receivedAt)) });
       // With a thousand applications each one takes a while; the window must not wait for all of them.
       await setImmediate();
     }

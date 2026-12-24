@@ -17,6 +17,7 @@ import type { JdReader, JdWriter } from "../../../api/types.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import { hostLanguage } from "../host-language.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
+import { alreadyRecorded } from "./notice-known.js";
 import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-tracker-update-service.js";
 import { asNewInterview, updateForRounds } from "./notice-round.js";
 
@@ -35,7 +36,8 @@ export class NoticeCheckService {
 
   public constructor(private readonly source: Omit<MailTrackerUpdateSource, "userTexts">) {}
 
-  public async check({ text, target: chosen }: NoticeCheckRequest): Promise<NoticeCheckView> {
+  /** `receivedAt`: the text is a mail found in a mailbox, which may be one that was checked before. */
+  public async check({ text, target: chosen }: NoticeCheckRequest, receivedAt?: string): Promise<NoticeCheckView> {
     this.#latest = undefined;
     const run = ++this.#checks;
     const reading = readNotice(text, {
@@ -52,6 +54,11 @@ export class NoticeCheckService {
     if (!target || !("applicationId" in target) && !(target.companyName.trim() && target.roleName.trim())) {
       return { ...base, update: null, problem: null };
     }
+    const application = target && "applicationId" in target ? saved.find((item) => item.id === target.applicationId) : undefined;
+    if (receivedAt && application && await alreadyRecorded({
+      application, receivedAt, reading, text, now: (this.source.now ?? Date.now)(),
+      reminders: (id) => this.source.reminderProposals.list(id),
+    })) return { ...base, update: null, problem: null, known: true };
     const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
     try {
       const input = await this.#inputFor(reading, target, service.references);

@@ -7,6 +7,7 @@ import { isTerminalApplicationStatus } from "../../../tracker/application-status
 import type { InterviewInput, InterviewRound, InterviewStatus } from "../../../tracker/child-types.js";
 import type { ApplicationStatus } from "../../../tracker/types.js";
 import { validateInterview } from "../tracker/interview-sync-mapping.js";
+import { resolveInstant } from "../tracker/zoned-instant.js";
 
 const TARGET_STATUS: Partial<Record<MailChange, ApplicationStatus>> = {
   screening: "screening", interview_invited: "interviewing", interview_completed: "interviewing",
@@ -41,6 +42,8 @@ export function interviewChange(
   const interview = interviewFromMail({ value: value.interview ?? {}, current, status, rounds, ...source });
   const next = validateInterview(interview.next, current?.timezone);
   if (!current) assertNewInterview(rounds, next);
+  // The same notice again, for a round that already is as it says.
+  else if (samePlan(current, next)) return null;
   return { ...interview, current, next };
 }
 
@@ -76,4 +79,14 @@ function roundOf(reference: string, rounds: readonly InterviewRound[], reference
   const round = rounds.find((item) => item.id === id);
   if (!round) throw new Error("这场面试不属于所选的投递，请重新查找");
   return round;
+}
+
+function samePlan(round: InterviewRound, next: InterviewInput): boolean {
+  const at = next.scheduledAt ? resolveInstant(next.scheduledAt, next.timezone) : null;
+  return next.status === round.status && next.roundNumber === round.roundNumber &&
+    next.interviewType === round.interviewType &&
+    at === (round.scheduledAt ? Date.parse(round.scheduledAt) : null) &&
+    (next.durationMinutes ?? null) === (round.durationMinutes ?? null) &&
+    (next.locationOrLink?.trim() || null) === (round.locationOrLink ?? null) &&
+    (next.interviewer?.trim() || null) === (round.interviewer ?? null);
 }

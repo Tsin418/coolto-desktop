@@ -19,6 +19,7 @@ export async function presentNotice(
   const read = readMailNotice(notice.text, clock);
   if (!read) return null;
   const view = await check(notice.text);
+  if (view.recognized && view.known) return null;
   const problem = view.recognized ? view.problem ?? "" : "";
   const target = view.recognized ? view.target : null;
   if (read.kind === "canceled") {

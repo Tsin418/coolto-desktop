@@ -36,6 +36,8 @@ export type NoticeCheckView = {
   offer?: { values: ApplicationOffer; periodUnknown: boolean };
   /** Why nothing can be saved for this application. */
   problem: string | null;
+  /** Of a mail found in a mailbox: the application has all it says. */
+  known?: boolean;
 };
 
 export interface NoticeSaveResult extends NewApplicationNames { applicationId: string }
