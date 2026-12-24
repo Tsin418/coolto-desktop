@@ -12,11 +12,11 @@ export function registerSfc(real: string[]): void {
   register(new URL("./tracker-sfc-hooks.mjs", import.meta.url), { data: { real } });
 }
 
-export async function loadComponent(name: string): Promise<any> {
+export async function loadComponent(name: string, folder = "components"): Promise<any> {
   // desktop-api.ts reads the host bridge when it is first imported.
   ((globalThis as any).window ??= {}).coolto ??= {};
   const url = pathToFileURL(
-    `${process.cwd()}/src/desktop/renderer/src/components/${name}.vue`,
+    `${process.cwd()}/src/desktop/renderer/src/${folder}/${name}.vue`,
   ).href;
   return (await import(url)).default;
 }
@@ -78,12 +78,14 @@ export class FakeNode {
   public scrollIntoView(): void { this.scrolled += 1; }
   public contains(other: unknown): boolean { return this.find((node) => node === other).length > 0; }
   public get textContent(): string { return this.text; }
-  /** A comma list of `tag`, `.class` and `[attribute="value"]`, in document order. */
+  public scrollTo(): void { /* nothing to see here */ }
+  public querySelector(selector: string): FakeNode | null { return this.querySelectorAll(selector)[0] ?? null; }
+  /** A comma list of `tag`, `.class`, `[attribute="value"]` and `tag[attribute=value]`, in document order. */
   public querySelectorAll(selector: string): FakeNode[] {
     const parts = selector.split(",").map((part) => part.trim());
     return this.children.flatMap((child) => child.find((node) => parts.some((part) => {
-      const attribute = /^\[([\w-]+)="(\w+)"\]$/u.exec(part);
-      if (attribute) return String(node.props[attribute[1]!]) === attribute[2];
+      const attribute = /^(\w*)\[([\w-]+)="?([\w-]+)"?\]$/u.exec(part);
+      if (attribute) return (!attribute[1] || node.tag === attribute[1]) && String(node.props[attribute[2]!]) === attribute[3];
       return part.startsWith(".")
         ? String(node.props.class ?? "").split(" ").includes(part.slice(1)) : node.tag === part;
     })));

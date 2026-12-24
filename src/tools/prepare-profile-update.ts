@@ -12,6 +12,9 @@ import {
   normalizeCareerProfileChangeSet,
   type CareerTargetInputV1,
 } from "../profile/career-targets.js";
+import {
+  normalizeProfileExtras, PROFILE_BULLET_STYLES, PROFILE_JOB_TYPES, PROFILE_WORK_MODES,
+} from "../profile/profile-extras.js";
 import type {
   ProfileChangeSet,
   ProfileProposalExecutor,
@@ -38,6 +41,7 @@ const targetSchema = Type.Object({
   locations: Type.Optional(Type.Array(fieldSchema, { maxItems: 20 })),
   isPrimary: Type.Optional(Type.Boolean()),
 });
+const listSchema = Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 120 }), { maxItems: 20 }));
 const parameters = Type.Object({
   fullName: nullableFieldSchema, phone: nullableFieldSchema,
   contactEmail: nullableFieldSchema, location: nullableFieldSchema,
@@ -48,6 +52,12 @@ const parameters = Type.Object({
   careerStage: nullableFieldSchema,
   careerTargets: Type.Optional(Type.Array(targetSchema, { maxItems: 20 })),
   preferredLanguage: Type.Optional(fieldSchema), resumeStyle: Type.Optional(fieldSchema),
+  jobTypes: Type.Optional(Type.Array(Type.String({ enum: [...PROFILE_JOB_TYPES] }), { maxItems: 4 })),
+  workMode: Type.Optional(Type.String({ enum: ["", ...PROFILE_WORK_MODES] })),
+  expectedSalary: nullableFieldSchema, availability: nullableFieldSchema,
+  certificates: listSchema, languages: listSchema,
+  resumeBulletStyle: Type.Optional(Type.String({ enum: ["", ...PROFILE_BULLET_STYLES] })),
+  resumeAvoidTerms: listSchema,
 });
 
 type ProfileToolParams = Record<string, unknown>;
@@ -61,7 +71,8 @@ export function createPrepareProfileUpdateTool(
     name: "prepare_profile_update",
     label: "准备更新个人资料",
     description:
-      "仅在用户明确要求更新长期 Profile 时调用。Profile 是长期职业背景与简历默认值，不是 Experience 事实，也不是 Preference 习惯，也不是本轮临时指令。一次只传入用户明确提供的字段或目标；禁止猜测、从经历推断、臆造空字段或直接写入。本轮临时称呼/城市/目标不得调用本工具。工具只创建审批，用户接受后才写入本机。",
+      "用户明确要求长期记住个人信息、求职条件或简历写法时调用：联系方式、职业背景、目标岗位与城市（写在前面的优先）、求职类型、工作方式、期望薪资、到岗时间、证书、语言，以及简历语言、风格、要点写法、避用词。" +
+      "一次只传用户明确说出的字段；列表传完整的新列表，空列表或空字符串表示清除。禁止猜测、从经历推断。只针对这一次的称呼、城市或目标不得调用。证件、性别、生日、婚育和现薪资不能保存。工具只创建审批，用户接受后才保存。",
     parameters,
     execute: async (_toolCallId, params) => {
       const profile = await profileReader.getUserProfile();
@@ -105,6 +116,7 @@ function readChanges(params: ProfileToolParams, profile: Awaited<ReturnType<User
       .map((field) => [field, field === "careerTargets" ? addTargetIds(params[field]) : params[field]]),
   );
   if (Object.keys(careerInput).length) Object.assign(changes, normalizeCareerProfileChangeSet(careerInput));
+  Object.assign(changes, normalizeProfileExtras(params));
   if (!Object.keys(changes).length) throw new Error("提供的信息与当前 Profile 一致，无需更新");
   return changes;
 }

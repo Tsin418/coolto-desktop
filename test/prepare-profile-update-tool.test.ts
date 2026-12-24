@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { UserProfile } from "../src/api/types.js";
 import { createActionApprovalManager } from "../src/actions/create-action-approvals.js";
 import type { ProfileProposalExecutor } from "../src/profile/types.js";
 import { createPrepareProfileUpdateTool } from "../src/tools/prepare-profile-update.js";
@@ -17,7 +18,7 @@ test("profile update is prepared for approval and writes only after acceptance",
         id: "profile-proposal-1", kind: "manual",
         current: structuredClone(profile), next: {
           ...structuredClone(profile), ...changes,
-        },
+        } as UserProfile,
         syncStatus: "clean", preparedAt: "2026-08-13T00:00:00Z",
       };
     },
@@ -102,7 +103,7 @@ test("profile update only includes explicitly provided fields and never invents 
       prepared.push(changes);
       return {
         id: "profile-proposal-partial", kind: "manual",
-        current: structuredClone(profile), next: { ...structuredClone(profile), ...changes },
+        current: structuredClone(profile), next: { ...structuredClone(profile), ...changes } as UserProfile,
         syncStatus: "clean", preparedAt: "2026-10-18T00:00:00Z",
       };
     },

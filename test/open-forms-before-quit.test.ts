@@ -39,7 +39,7 @@ test("checkboxes, page fields and settings hold no work that quitting could lose
   assert.deepEqual(forms.titles(), []);
 });
 
-// The profile and the preferences go back to a list or a view without closing.
+// The page of the personal information stays open after saving.
 test("a dialog that stays open after saving or cancelling says that nothing is unsaved", () => {
   const forms = new OpenForms();
   const profile = form("个人信息");
@@ -51,8 +51,6 @@ test("a dialog that stays open after saving or cancelling says that nothing is u
 });
 
 test("the question before quitting is not hidden behind the dialog it asks about", async () => {
-  for (const name of ["profile-dialog", "preference-dialog"]) {
-    const css = await readFile(`src/desktop/renderer/src/styles/${name}.css`, "utf8");
-    assert.doesNotMatch(css.match(new RegExp(`\\.${name}-backdrop \\{[^}]*\\}`, "u"))?.[0] ?? "", /z-index/u);
-  }
+  const css = await readFile("src/desktop/renderer/src/styles/profile-dialog.css", "utf8");
+  assert.doesNotMatch(css.match(/\.profile-dialog-backdrop \{[^}]*\}/u)?.[0] ?? "", /z-index/u);
 });

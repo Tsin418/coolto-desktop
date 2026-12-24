@@ -80,6 +80,7 @@ export function createOnboardingSampleRuntime(
       prepareAcceptServer: blocked, prepareReapply: blocked,
       prepareSaveAsNew: blocked, executeProposal: blocked,
     },
+    answers: { list: async () => [], save: blocked, remove: blocked, draft: blocked },
     resumeDrafts: {
       ...draftApi,
       list: async () => resumeReady() ? draftApi.list() : [],

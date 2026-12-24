@@ -15,7 +15,8 @@ import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/profile-dialog.css";
 import "../styles/profile-sync-banner.css";
-import "../styles/preference-dialog.css";
+import "../styles/profile-form.css";
+import "../styles/page-fields.css";
 import "../styles/tracker-forms.css";
 
 const now = new Date().toISOString();

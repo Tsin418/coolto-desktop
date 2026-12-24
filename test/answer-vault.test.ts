@@ -59,6 +59,24 @@ test("Answer Vault approval is immutable and writes only after acceptance", asyn
   assert.deepEqual(await store.list({ domain: "other.example" }), []);
 });
 
+test("the card shows the answer that a new one takes the place of", async () => {
+  const { store, approvals } = setup();
+  const prepare = createAnswerVaultTools({ store, approvals }).find(({ name }) => name === "prepare_answer_vault_entry")!;
+  const shown: Awaited<ReturnType<typeof approvals.request>>[] = [];
+  const request = approvals.request.bind(approvals);
+  approvals.request = async (...input) => { shown.push(await request(...input)); return shown.at(-1)!; };
+  const card = async (value: string) => {
+    await prepare.execute("call", { category: "self_introduction", questionKey: "自我介绍：", value, scopeDomains: ["Jobs.example.com"] });
+    return new Map(shown.at(-1)!.preview.summary!.map(({ label, value: text }) => [label, text]));
+  };
+  assert.equal((await card("第一版")).has("现在保存的"), false);
+  await approvals.resolve(shown.at(-1)!.id, { type: "accept" });
+  const second = await card("第二版");
+  assert.equal(second.get("现在保存的"), "第一版");
+  assert.equal(second.get("答案"), "第二版");
+  assert.equal((await card("第一版")).has("现在保存的"), false, "the same text replaces nothing");
+});
+
 test("Answer Vault reject and forbidden fields never write", async () => {
   const { store, approvals } = setup();
   const request = await approvals.request(
@@ -72,13 +90,13 @@ test("Answer Vault reject and forbidden fields never write", async () => {
     questionKey: "Disability and veteran status",
     value: "Prefer not to say",
     scopeDomains: [],
-  }), /禁存范围/u);
+  }), /不会保存/u);
   await assert.rejects(store.validate({
     category: "languages",
     questionKey: "Account password",
     value: "secret",
     scopeDomains: [],
-  }), /禁存范围/u);
+  }), /不会保存/u);
   assert.deepEqual(await store.list(), []);
 });
 

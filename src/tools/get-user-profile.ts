@@ -10,7 +10,8 @@ export function createGetUserProfileTool(
     name: "get_user_profile",
     label: "读取求职资料",
     description:
-      "读取本机用户的姓名、联系方式、所在地、求职偏好等 profile。生成简历固定 header 或确认目标语言时使用；不读取经历、JD 或简历。",
+      "读取用户自己填写的个人信息：姓名、联系方式、目标岗位与城市、求职类型、工作方式、期望薪资、到岗时间、证书、语言能力和简历写法。" +
+      "填写网页表单、找岗位和生成简历前使用；没有的字段就是用户没填，不要猜。不含经历、岗位或简历；教育经历在经历库里。",
     parameters: Type.Object({}),
     execute: async (_toolCallId, _params, signal) => {
       const profile = await profileReader.getUserProfile(signal);

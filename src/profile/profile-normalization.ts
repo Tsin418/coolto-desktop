@@ -1,6 +1,6 @@
 import type { CareerTargetV1 } from "./career-targets.js";
 
-export function normalizedList(value: unknown, path: string): string[] {
+export function normalizedList(value: unknown, path: string, order: "sorted" | "as_written" = "sorted"): string[] {
   if (!Array.isArray(value)) throw new Error(`${path} 必须是字符串数组`);
   if (value.length > 20) throw new Error(`${path} 最多只能有 20 项`);
   const values = value.map((item) => {
@@ -11,7 +11,7 @@ export function normalizedList(value: unknown, path: string): string[] {
     return normalized;
   });
   if (new Set(values).size !== values.length) throw new Error(`${path} 不能包含重复值`);
-  return values.sort();
+  return order === "sorted" ? values.sort() : values;
 }
 
 export function optionalText(value: unknown, path: string): string | null {

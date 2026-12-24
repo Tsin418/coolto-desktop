@@ -43,11 +43,8 @@ import {
   TRACKER_CHILD_IPC_CHANNELS,
 } from "./tracker/tracker-ipc.js";
 import { PROFILE_IPC_CHANNELS, registerProfileIpc } from "./profile/profile-ipc.js";
-import { applicationSignals } from "./preference/application-signal-reader.js";
-import {
-  PREFERENCE_IPC_CHANNELS,
-  registerPreferenceIpc,
-} from "./preference/preference-ipc.js";
+import { ANSWERS_IPC_CHANNELS, registerAnswersIpc } from "./answers/answers-ipc.js";
+import { AnswerDraftService } from "./answers/answer-draft-service.js";
 import { registerAppUpdates } from "./update/register-app-updates.js";
 import { UPDATE_IPC_CHANNELS } from "./update/update-ipc.js";
 import {
@@ -110,7 +107,7 @@ export function registerDesktopIpc(
     ...EXPERIENCE_IPC_CHANNELS,
     ...TRACKER_CHILD_IPC_CHANNELS,
     ...PROFILE_IPC_CHANNELS,
-    ...PREFERENCE_IPC_CHANNELS,
+    ...ANSWERS_IPC_CHANNELS,
     ...UPDATE_IPC_CHANNELS,
     ...WINDOW_CLOSE_IPC_CHANNELS,
     ...AGENT_TASK_IPC_CHANNELS,
@@ -221,13 +218,10 @@ export function registerDesktopIpc(
     async () => (await servicesForCurrentUser()).profiles,
     async () => (await servicesForCurrentUser()).profileProposals,
   );
-  registerPreferenceIpc(
-    ipcMain,
-    async () => (await servicesForCurrentUser()).preferences,
-    async () => (await servicesForCurrentUser()).preferenceProposals,
-    async () => (await servicesForCurrentUser()).agentHarness.preferenceSuggestions,
-    async () => applicationSignals(await servicesForCurrentUser()),
-  );
+  registerAnswersIpc(ipcMain, async () => {
+    const { agentHarness, experiences, profiles } = await servicesForCurrentUser();
+    return { answers: agentHarness.answers, drafts: new AnswerDraftService(experiences, () => profiles.getUserProfile()) };
+  });
   registerTrackerChildIpc(ipcMain, servicesForCurrentUser);
   registerAgentTaskIpc(ipcMain, servicesForCurrentUser, () => browserWindow.open());
   registerOnboardingIpc(ipcMain, servicesForCurrentUser, () => privacyWiring.clearLocal.unfinished?.read());

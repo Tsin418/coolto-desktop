@@ -8,7 +8,9 @@ import {
   type ProfileResumeStyle,
 } from "../../../../profile/profile-defaults.js";
 import { missingResumeContactFields } from "../../../../resume/contracts/profile-contact.js";
-import { translate, translateFormat } from "../i18n/locale.js";
+import { PROFILE_EXTRA_LABELS, profileExtraText } from "../../../../profile/profile-extra-labels.js";
+import { changedProfileExtras, type ProfileExtras } from "../../../../profile/profile-extras.js";
+import { joinWords, translate, translateFormat } from "../i18n/locale.js";
 import { PROFILE_FORM_FIELDS, type ProfileFormField } from "./profile-form.js";
 
 const CAREER_STAGE_LABELS: Record<ProfileCareerStage, string> = {
@@ -56,6 +58,10 @@ export function targetsText(targets: UserProfile["careerTargets"] | null): strin
 
 export interface ProfileDiffRow { key: string; before: string; after: string }
 
+function extraText(key: keyof ProfileExtras, profile: ProfileExtras): string {
+  return joinWords(profileExtraText(key, profile[key]).map(translate)) || translate("未设置");
+}
+
 /** Career, target and default changes of a pending edit, in the words the form uses. */
 export function profileCareerDiffs(current: UserProfile, next: UserProfile): ProfileDiffRow[] {
   const rows: ProfileDiffRow[] = [
@@ -67,7 +73,9 @@ export function profileCareerDiffs(current: UserProfile, next: UserProfile): Pro
     { key: "默认风格", before: resumeStyleText(current.resumeStyle), after: resumeStyleText(next.resumeStyle) },
     { key: "求职目标", before: targetsText(current.careerTargets), after: targetsText(next.careerTargets) },
   ];
-  return rows.filter((row) => row.before !== row.after);
+  return [...rows.filter((row) => row.before !== row.after), ...changedProfileExtras(current, next).map((key) => ({
+    key: PROFILE_EXTRA_LABELS[key], before: extraText(key, current), after: extraText(key, next),
+  }))];
 }
 
 /** The contact fields a resume cannot be written without and that are still empty. */

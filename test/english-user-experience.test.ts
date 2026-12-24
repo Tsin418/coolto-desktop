@@ -9,7 +9,6 @@ import { useApplicationLoopDialog } from "../src/desktop/renderer/src/agent-task
 import { changedExperienceFields } from "../src/desktop/renderer/src/experiences/experience-proposal-view.js";
 import { translateSentences } from "../src/desktop/renderer/src/i18n/host-sentences.js";
 import { joinWords, setLocale, translate, translateFormat } from "../src/desktop/renderer/src/i18n/locale.js";
-import { valueText } from "../src/desktop/renderer/src/preference/preference-form.js";
 import type { ExperienceWriteProposal } from "../src/experience/maintenance-types.js";
 import { splitRequirementLines } from "../src/jd/requirement-lines.js";
 import { resumeRequestIntent } from "../src/jd/resume-request-intent.js";
@@ -115,7 +114,7 @@ test("reasons the main process gives for a refused action are English, names inc
 test("short values, labels and proposed task goals use the punctuation of the language", () => {
   assert.equal(english(() => joinWords(["Sent", "Received"])), "Sent, Received");
   assert.equal(joinWords(["发件", "收件"]), "发件、收件");
-  assert.equal(english(() => valueText(["Openfield Health", "Acme"])), "Openfield Health, Acme");
+  assert.equal(english(() => joinWords(["Openfield Health", "Acme"])), "Openfield Health, Acme");
   assert.equal(english(() => translateFormat("{action}？", { action: "Move to Rejected" })), "Move to Rejected?");
   const api = {} as never;
   const goal = (kind: "follow_up" | "briefing") => english(() => useApplicationLoopDialog({

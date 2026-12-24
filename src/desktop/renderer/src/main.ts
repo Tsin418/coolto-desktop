@@ -50,7 +50,10 @@ import "./styles/material-library-layout.css";
 import "./styles/material-library-list.css";
 import "./styles/material-library-detail.css";
 import "./styles/material-library-responsive.css";
+import "./styles/page-fields.css";
+import "./styles/common-answers.css";
 import "./styles/profile-dialog.css";
+import "./styles/profile-form.css";
 import "./styles/profile-sync-banner.css";
 
 initializeLocale();

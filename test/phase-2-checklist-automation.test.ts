@@ -13,19 +13,16 @@ async function assertNoNativeSelect(label: string, path: string): Promise<void> 
 }
 
 test("[A1-ui] Profile edit form uses DialogSelect for career and resume defaults", async () => {
-  await assertNoNativeSelect("ProfileDialog", "components/ProfileDialog.vue");
-  const profile = await renderer("components/ProfileDialog.vue");
+  await assertNoNativeSelect("ProfileForm", "profile/ProfileForm.vue");
+  const profile = await renderer("profile/ProfileForm.vue");
   assert.match(profile, /useProfileSelectOptions/u);
   assert.match(profile, /ProfileSyncBanner/u);
-  assert.match(profile, /profile-dialog-footer/u);
+  assert.match(profile, /profile-form-footer/u);
 });
 
-test("[A2-ui] Preference list footer spacing and DialogSelect on form", async () => {
-  await assertNoNativeSelect("PreferenceDialog", "components/PreferenceDialog.vue");
-  const css = await renderer("styles/preference-dialog.css");
-  assert.match(css, /\.preference-dialog > \.dialog-actions/u);
-  const lifecycle = await renderer("app/use-app-lifecycle.ts");
-  assert.match(lifecycle, /preferenceTrigger/u);
+test("[A2-ui] Preferences are a part of the profile form", async () => {
+  const dialog = await renderer("components/PreferenceDialog.vue");
+  assert.match(dialog, /<ProfileDialog [^>]*section: 'writing'/u);
 });
 
 test("[C1] Settings shell layout and focus trap markers", async () => {

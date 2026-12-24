@@ -27,10 +27,9 @@ test("isImeComposing treats an IME-cancelling Escape as composition", () => {
   assert.equal(isImeComposing({ isComposing: false, keyCode: 27 }), false);
 });
 
-test("Profile, Preference and Settings dialogs ignore Escape during IME composition", async () => {
+test("Profile and Settings dialogs ignore Escape during IME composition", async () => {
   for (const name of [
     "components/ProfileDialog.vue",
-    "components/PreferenceDialog.vue",
     "components/SettingsDialog.vue",
   ]) {
     const text = await source(name);

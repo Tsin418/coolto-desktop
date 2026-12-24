@@ -20,7 +20,7 @@ test("a birthday, ID number or past salary is refused in every common wording", 
   for (const questionKey of [
     "Birthday", "Birth date", "出生年月", "生日", "National ID", "ID number", "Nationality",
     "Current salary", "Previous annual compensation", "Salary history", "目前薪资", "上一份工作年薪",
-  ]) await assert.rejects(save(questionKey, "x"), /禁存范围/u, questionKey);
+  ]) await assert.rejects(save(questionKey, "x"), /不会保存/u, questionKey);
 });
 
 test("what the user wants to earn and other job facts stay storable", async () => {

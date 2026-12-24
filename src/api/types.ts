@@ -1,3 +1,4 @@
+import type { ProfileExtras } from "../profile/profile-extras.js";
 import type { CareerTargetV1 } from "../profile/career-target-types.js";
 
 export interface CurrentUser {
@@ -10,7 +11,7 @@ export interface CurrentUserReader {
   getCurrentUser(signal?: AbortSignal): Promise<CurrentUser>;
 }
 
-export interface UserProfile {
+export interface UserProfile extends ProfileExtras {
   fullName: string | null;
   contactEmail: string | null;
   email: string | null;

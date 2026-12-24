@@ -139,7 +139,7 @@ const answerApproval: DesktopApprovalRequest = {
   actionType: "answer_vault.upsert",
   risk: "sensitive",
   title: "保存到常用回答",
-  description: "仅在你接受后，将这条常用求职事实写入本机加密存储。",
+  description: "接受后加密保存在这台电脑上，以后填表时可以直接用。可以在「常用回答」里修改或删除。",
   preview: {
     summary: [
       { label: "问题", value: "Are you authorized to work in Canada?" },

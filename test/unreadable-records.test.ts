@@ -115,8 +115,7 @@ test("an unreadable list of original files or of Agent tasks leaves jobs and pre
   assert.equal(page.jds.length, 1);
   assert.deepEqual(page.deliveryResumeFiles, []);
   const preferences = new PreferenceSyncStore(ownerId, syncStore, quiet);
-  const [view] = await preferences.listViews({ includeDisabled: true }, { usage: broken } as never);
-  assert.equal(view!.localUsage, null);
+  assert.equal((await preferences.listAll()).length, 1);
   const counts = await countUnreadable(syncStore, ownerId, { ...none, originals: async () => 2 });
   assert.deepEqual(counts, { originalFile: 2 });
 });

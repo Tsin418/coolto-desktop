@@ -6,11 +6,6 @@ import type {
   PreferenceReaderV1,
   PreferenceV1,
 } from "../../../preference/types.js";
-import type {
-  PreferenceDesktopView,
-  PreferenceSyncIssueView,
-} from "../../shared/types/preferences.js";
-import type { PreferenceSuggestionStore } from "../agent-task/preference-suggestion-store.js";
 import {
   toPreference,
   toPreferenceDeletePayload,
@@ -23,9 +18,17 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
     public readonly ownerId: string,
     private readonly local: LocalSyncStore,
     private readonly trigger: () => void,
+    private readonly fromProfile?: () => Promise<PreferenceV1[]>,
   ) {}
 
+  /** The rules in use: those of the profile and the ones saved on their own. */
   public async listPreferences(filter: PreferenceListFilterV1 = {}): Promise<PreferenceV1[]> {
+    const derived = await this.fromProfile?.().catch(() => []) ?? [];
+    return [...derived.filter((rule) => matchesFilter(rule, filter)), ...await this.listStored(filter)];
+  }
+
+  /** Without what the profile says: these can be changed one by one. */
+  public async listStored(filter: PreferenceListFilterV1 = {}): Promise<PreferenceV1[]> {
     return this.listLocalEntries(filter)
       .filter((entity) => entity.syncStatus !== "conflict" && entity.syncStatus !== "failed")
       .map((entity) => toPreference(entity, this.ownerId))
@@ -35,14 +38,6 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
 
   public async listAll(filter: PreferenceListFilterV1 = {}): Promise<PreferenceV1[]> {
     return this.listLocal(filter);
-  }
-
-  public async listViews(
-    filter: PreferenceListFilterV1 = {},
-    usage?: PreferenceSuggestionStore,
-  ): Promise<PreferenceDesktopView[]> {
-    const preferences = await this.listAll(filter);
-    return Promise.all(preferences.map((preference) => this.view(preference, usage)));
   }
 
   public async getPreference(id: string): Promise<PreferenceV1 | null> {
@@ -100,23 +95,6 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
     this.trigger();
   }
 
-  private async view(
-    preference: PreferenceV1,
-    usage?: PreferenceSuggestionStore,
-  ): Promise<PreferenceDesktopView> {
-    const entity = this.local.getEntity("user_preference", preference.id);
-    const issue = entity ? this.getSyncIssue(preference.id) : undefined;
-    const result: PreferenceDesktopView = {
-      ...preference,
-      syncStatus: entity?.syncStatus ?? "clean",
-      localUsage: await usage?.usage(preference.id)
-        // How often a rule was used is kept with the Agent tasks; without them the rule still counts.
-        .catch(() => null) ?? null,
-    };
-    if (issue) result.syncIssue = issueView(entity!, preference, issue, this.ownerId);
-    return result;
-  }
-
   private enqueue(input: Omit<EnqueueMutation, "entityType">): void {
     this.local.enqueue({ ...input, entityType: "user_preference" });
     this.trigger();
@@ -132,22 +110,6 @@ export class PreferenceSyncStore implements PreferenceReaderV1 {
       ({ entity, matches: matchesFilter(toPreference(entity, this.ownerId), filter) }))
       .flatMap(({ entity, matches }) => matches ? [entity] : []);
   }
-}
-
-function issueView(
-  entity: LocalEntity,
-  localPreference: PreferenceV1,
-  issue: SyncIssue,
-  ownerId: string,
-): PreferenceSyncIssueView {
-  const serverPreference = issue.serverOperation === "upsert" && issue.serverPayload
-    ? toPreference({ ...entity, entityVersion: issue.serverVersion, payload: issue.serverPayload }, ownerId)
-    : null;
-  return {
-    status: issue.status, errorCode: issue.errorCode, serverVersion: issue.serverVersion,
-    serverOperation: issue.serverOperation,
-    serverPreference, localPreference,
-  };
 }
 
 function matchesFilter(preference: PreferenceV1, filter: PreferenceListFilterV1): boolean {

@@ -3,6 +3,7 @@ import {
   profileUpdateContactFields,
   type ProfileUpdateApprovalPayload,
 } from "../profile/approval-draft.js";
+import { changedProfileExtras } from "../profile/profile-extras.js";
 import type { ProfileChangeSet } from "../profile/types.js";
 import {
   normalizeResumeContact,
@@ -109,5 +110,6 @@ function careerChanges(current: UserProfile, next: UserProfile): ProfileChangeSe
     const after = key === "careerTargets" ? next[key] ?? [] : next[key];
     if (JSON.stringify(before) !== JSON.stringify(after)) changes[key] = after;
   }
+  for (const key of changedProfileExtras(current, next)) changes[key] = next[key] ?? null;
   return changes as ProfileChangeSet;
 }

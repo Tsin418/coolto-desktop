@@ -1,5 +1,6 @@
 import type { ProfileChangeSet } from "../../../profile/types.js";
 import { normalizeCareerProfileChangeSet } from "../../../profile/career-targets.js";
+import { normalizeProfileExtras, PROFILE_EXTRA_KEYS } from "../../../profile/profile-extras.js";
 
 const CONTACT_FIELDS = [
   "fullName", "contactEmail", "phone", "location",
@@ -15,7 +16,7 @@ export function profileChanges(value: unknown): ProfileChangeSet {
     throw new Error("个人资料修改无效");
   }
   const record = value as Record<string, unknown>;
-  const allowed = new Set<string>([...CONTACT_FIELDS, ...CAREER_FIELDS]);
+  const allowed = new Set<string>([...CONTACT_FIELDS, ...CAREER_FIELDS, ...PROFILE_EXTRA_KEYS]);
   for (const key of Object.keys(record)) {
     if (!allowed.has(key)) throw new Error(`个人资料包含未知字段：${key}`);
   }
@@ -35,6 +36,7 @@ export function profileChanges(value: unknown): ProfileChangeSet {
   if (Object.keys(careerInput).length) {
     Object.assign(changes, normalizeCareerProfileChangeSet(careerInput));
   }
+  Object.assign(changes, normalizeProfileExtras(record));
   if (!Object.keys(changes).length) throw new Error("至少修改一个个人资料字段");
   return changes;
 }

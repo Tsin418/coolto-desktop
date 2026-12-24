@@ -5,7 +5,7 @@ import { createDemoApplyApi } from "./demo-apply-api";
 import { createDemoJobAssetsApi } from "./demo-job-assets-api";
 import { createDemoBrowserApi } from "./demo-browser-api";
 import { createDemoChatApis } from "./demo-chat-api";
-import { createDemoPreferenceApi } from "./demo-preference-api.js";
+import { createDemoAnswersApi } from "./demo-answers-api.js";
 import { createDemoMaterialApi } from "./demo-material-api.js";
 import {
   createDemoLibraryApi,
@@ -163,7 +163,7 @@ export function createBrowserDemoApi(): DesktopApi {
       prepareAcceptServer: async () => { throw new Error("Demo 不支持个人资料维护"); },
       executeProposal: async () => { throw new Error("Demo 不支持个人资料维护"); },
     },
-    preferences: createDemoPreferenceApi(),
+    answers: createDemoAnswersApi(),
     material: createDemoMaterialApi(),
     applications: createDemoApplicationApi(now),
     tracker: {

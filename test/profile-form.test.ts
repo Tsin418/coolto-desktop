@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import type { UserProfile } from "../src/api/types.js";
 import {
   profileContactChanges,
   profileContactFields,
@@ -20,6 +21,8 @@ const complete = {
   githubUrl: "https://github.com/alice", personalWebsite: "https://alice.example.test",
   currentTitle: "", currentCompany: "", yearsOfExperience: "", careerStage: "",
   preferredLanguage: "zh-CN", resumeStyle: "standard", careerTargets: [],
+  jobTypes: [], workMode: "", expectedSalary: "", availability: "", certificates: "", languages: "",
+  resumeBulletStyle: "", resumeAvoidTerms: "",
 };
 
 test("Profile form requires resume contact fields and validates contact URL formats", () => {
@@ -86,13 +89,15 @@ test("a link without https:// is completed, and the browser's own check does not
   const draft = { ...profileDraft(profile()), linkedinUrl: "linkedin.com/in/alice" };
   assert.deepEqual(profileFormErrors(draft), {});
   assert.equal(profileContactFields(draft).linkedinUrl, "https://linkedin.com/in/alice");
-  const dialog = await readFile("src/desktop/renderer/src/components/ProfileDialog.vue", "utf8");
-  assert.match(dialog, /<form [^>]*novalidate/u);
+  const form = await readFile("src/desktop/renderer/src/profile/ProfileForm.vue", "utf8");
+  assert.match(form, /<form [^>]*novalidate/u);
 });
 
-function profile() {
+function profile(): UserProfile {
+  const { workMode: _mode, resumeBulletStyle: _bullets, jobTypes: _types, certificates: _certificates,
+    languages: _languages, resumeAvoidTerms: _avoid, ...filled } = complete;
   return {
-    ...complete, email: "sign-in@example.test", currentTitle: null, currentCompany: null,
+    ...filled, email: "sign-in@example.test", currentTitle: null, currentCompany: null,
     yearsOfExperience: null, careerStage: null, targetRoles: [], targetIndustries: [],
     targetLocations: [], careerTargets: [], preferredLanguage: "zh-CN", resumeStyle: null,
   };

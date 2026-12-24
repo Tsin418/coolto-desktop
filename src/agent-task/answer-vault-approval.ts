@@ -1,21 +1,19 @@
 import type { ApprovalDraft } from "../approvals/types.js";
 import { normalizeAnswerQuestionKey } from "./answer-vault-key.js";
+import { ANSWER_REFUSED } from "./answer-vault-rules.js";
 import { canonicalHash } from "./canonical-hash.js";
-import type {
-  AnswerVaultCategory, AnswerVaultEntryV1, AnswerVaultWriteInputV1,
+import {
+  ANSWER_CATEGORY_LABELS, type AnswerVaultEntryV1, type AnswerVaultWriteInputV1,
 } from "./answer-vault-types.js";
 import type { JsonValue } from "./json-types.js";
 
 export const ANSWER_VAULT_UPSERT_ACTION = "answer_vault.upsert";
 export const ANSWER_VAULT_REMOVE_ACTION = "answer_vault.remove";
 
-const CATEGORY_LABELS: Record<AnswerVaultCategory, string> = {
-  work_authorization: "工作许可", visa: "签证", relocation: "异地工作",
-  languages: "语言能力", availability: "到岗时间", salary_range: "期望薪资",
-};
-
+/** `replaced` is the answer to the same question so far; the user may have written it by hand. */
 export function createAnswerVaultApprovalDraft(
   input: AnswerVaultWriteInputV1,
+  replaced?: Pick<AnswerVaultEntryV1, "value">,
 ): ApprovalDraft {
   const scope = {
     category: input.category,
@@ -27,14 +25,15 @@ export function createAnswerVaultApprovalDraft(
     scopeKey: `answer-vault:${canonicalHash(scope as unknown as JsonValue)}`,
     risk: "sensitive",
     title: "保存到常用回答",
-    description: "仅在你接受后，将这条常用求职事实写入本机加密存储。",
+    description: "接受后加密保存在这台电脑上，以后填表时可以直接用。可以在「常用回答」里修改或删除。",
     preview: {
       summary: [
         ...answerSummary(input),
+        ...(replaced && replaced.value !== input.value.trim() ? [{ label: "现在保存的", value: replaced.value }] : []),
         { label: "到期时间", value: input.expiresAt ?? "不过期" },
       ],
       warnings: [
-        "EEO、残障、退伍军人、种族、宗教、性别、身份、法律声明、密码和 OTP 不会保存。",
+        ANSWER_REFUSED,
       ],
     },
   };
@@ -56,12 +55,12 @@ function answerSummary(
   input: Pick<AnswerVaultEntryV1, "category" | "questionKey" | "value" | "scopeDomains">,
 ): Array<{ label: string; value: string }> {
   return [
-    { label: "类别", value: CATEGORY_LABELS[input.category] },
+    { label: "类别", value: ANSWER_CATEGORY_LABELS[input.category] },
     { label: "问题", value: input.questionKey.trim() },
     { label: "答案", value: input.value.trim() },
     {
       label: "适用站点",
-      value: input.scopeDomains.length ? input.scopeDomains.join("、") : "所有已授权站点",
+      value: input.scopeDomains.length ? input.scopeDomains.join("、") : "所有网站",
     },
   ];
 }

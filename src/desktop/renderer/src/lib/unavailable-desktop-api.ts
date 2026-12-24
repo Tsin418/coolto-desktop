@@ -141,19 +141,11 @@ export function createUnavailableDesktopApi(): DesktopApi {
       prepareAcceptServer: unavailable,
       executeProposal: unavailable,
     },
-    preferences: {
-      list: unavailable,
-      prepareCreate: unavailable, prepareUpdate: unavailable,
-      prepareCreateFromSuggestion: unavailable,
-      prepareDisable: unavailable, prepareEnable: unavailable,
-      prepareDelete: unavailable, prepareAcceptServer: unavailable,
-      prepareReapply: unavailable, executeProposal: unavailable,
-      suggestions: { list: unavailable, reject: unavailable, clearSuppressed: unavailable },
-    },
     apply: {
       get: unavailable, saveMessage: unavailable, saveChoice: unavailable, saveDelivery: unavailable, write: unavailable,
       cancelWrite: unavailable, exportResume: unavailable, showExport: unavailable, openMail: unavailable,
     },
+    answers: { list: unavailable, save: unavailable, remove: unavailable, draft: unavailable },
     originalFiles: { saveCopy: unavailable, openCopy: unavailable, showCopy: unavailable },
     material: {
       select: unavailable, selectFile: unavailable,

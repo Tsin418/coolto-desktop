@@ -76,7 +76,8 @@ export function normalizeCareerTarget(
   const idKind = normalizeIdKind(record.idKind, path);
   const role = optionalText(record.role, `${path}.role`);
   const industries = normalizedList(record.industries ?? [], `${path}.industries`);
-  const locations = normalizedList(record.locations ?? [], `${path}.locations`);
+  // The user names the place they like best first.
+  const locations = normalizedList(record.locations ?? [], `${path}.locations`, "as_written");
   if (!role && industries.length === 0 && locations.length === 0) {
     throw new Error(`${path} 至少需要岗位、行业或城市之一`);
   }

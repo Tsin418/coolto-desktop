@@ -15,7 +15,7 @@ import { agentTasksPreloadApi } from "./agent-tasks-api.js";
 import { calendarPreloadApi } from "./calendar-api.js";
 import { childApi, subscribeIpc } from "./ipc-helpers.js";
 import { conversationPreloadApi } from "./conversation-api.js";
-import { preferencePreloadApi } from "./preference-api.js";
+import { answersPreloadApi } from "./answers-api.js";
 import { materialPreloadApi } from "./material-api.js";
 import { applyPreloadApi } from "./apply-api.js";
 import { originalFilesPreloadApi } from "./original-files-api.js";
@@ -114,7 +114,7 @@ const api: DesktopApi = {
     prepareAcceptServer: () => ipcRenderer.invoke("profile:prepare-accept-server"),
     executeProposal: (id) => ipcRenderer.invoke("profile:execute-proposal", id),
   },
-  preferences: preferencePreloadApi,
+  answers: answersPreloadApi,
   material: materialPreloadApi,
   originalFiles: originalFilesPreloadApi,
   applications: {

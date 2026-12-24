@@ -1,9 +1,12 @@
 import type { ResumeContactField } from "../../../../resume/contracts/profile-contact.js";
 
-/** `field` opens the dialog ready to type, with the cursor in that field. */
+/** `field` opens the dialog with the cursor in that field, `section` at that part of the form. */
 export interface ProfileDialogRequest {
+  section?: ProfileFormSection | undefined;
   field?: ResumeContactField | undefined;
 }
+
+export type ProfileFormSection = "contact" | "job" | "application" | "writing";
 
 type ProfileDialogListener = (request: ProfileDialogRequest) => void;
 

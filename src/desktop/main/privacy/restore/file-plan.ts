@@ -2,7 +2,9 @@ import { win32 } from "node:path";
 import { createHash } from "node:crypto";
 
 import { answerSlotKey } from "../../../../agent-task/answer-vault-key.js";
-import { isAnswerVaultCategory, type AnswerVaultWriteInputV1 } from "../../../../agent-task/answer-vault-types.js";
+import {
+  ANSWER_QUESTION_LIMIT, ANSWER_TEXT_LIMIT, isAnswerVaultCategory, type AnswerVaultWriteInputV1,
+} from "../../../../agent-task/answer-vault-types.js";
 import { validateDeliveryResumeContent } from "../../../../delivery-resume-files/file-validation.js";
 import { DELIVERY_RESUME_SLOTS } from "../../../../delivery-resume-files/manifest.js";
 import {
@@ -90,8 +92,9 @@ export const planAnswerRestore: RestorePart = async (input) => {
       const expiresAt = entry.expiresAt == null ? null : timestampText(entry.expiresAt);
       if (expiresAt && Date.parse(expiresAt) <= now) return undefined;
       const answer = {
-        category: entry.category, questionKey: boundedText(entry.questionKey, "投递答案", 500),
-        value: boundedText(entry.value, "投递答案", 2_000), confirmedAt: timestampText(entry.confirmedAt), expiresAt,
+        category: entry.category, questionKey: boundedText(entry.questionKey, "投递答案", ANSWER_QUESTION_LIMIT),
+        value: boundedText(entry.value, "投递答案", ANSWER_TEXT_LIMIT),
+        confirmedAt: timestampText(entry.confirmedAt), expiresAt,
         scopeDomains: plainList(entry.scopeDomains).map((domain) => boundedText(domain, "投递答案", 253)),
       };
       return { id: answerSlotKey(answer), answer };
