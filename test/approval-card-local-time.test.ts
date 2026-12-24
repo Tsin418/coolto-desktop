@@ -11,7 +11,9 @@ test("a card shows a stored instant as the local time of this computer", () => {
   const shown = approvalFieldValue({ label: "时间", value: remindAt }) as string;
   assert.doesNotMatch(shown, /T\d|Z$/u);
   const at = new Date(remindAt);
-  assert.ok(shown.includes(String(at.getHours()).padStart(2, "0") + ":00"), shown);
+  // Some places are half an hour off the full one.
+  const clock = [at.getHours(), at.getMinutes()].map((part) => String(part).padStart(2, "0")).join(":");
+  assert.ok(shown.includes(clock), shown);
   assert.ok(shown.includes(String(at.getDate())), shown);
   for (const label of ["有效期至", "首次运行", "到期时间"]) {
     assert.equal(approvalFieldValue({ label, value: remindAt }), shown, label);
