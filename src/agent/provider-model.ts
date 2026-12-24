@@ -1,6 +1,6 @@
 import type { Api, Model, OpenAICompletionsCompat } from "@earendil-works/pi-ai";
 
-import { isAliyunAddress, isAnthropicAddress, isDeepSeekAddress, isOpenAiAddress } from "./provider-address.js";
+import { isAliyunAddress, isAnthropicAddress, isDeepSeekAddress, isMiniMaxAddress, isOpenAiAddress } from "./provider-address.js";
 import { catalogueModelsAt, DEEPSEEK_TEMPLATE, findModel, findOpenAiModel } from "./provider-catalogue.js";
 
 type ChatModel = Model<"openai-completions">;
@@ -29,6 +29,14 @@ const PORTABLE_COMPAT: OpenAICompletionsCompat = {
   supportsStrictMode: false,
   maxTokensField: "max_tokens",
 };
+
+/**
+ * OpenAI's model pages: these take tools through Chat Completions only with reasoning off
+ * (developers.openai.com/api/docs/models/gpt-6-luna and gpt-6-sol, 2026-12-25). pi-ai does not
+ * list them yet, so without this the field is left out and every tool request is refused.
+ */
+const TOOLS_WITH_REASONING_OFF = /^gpt-6-(?:luna|sol)(?:-\d{4}-\d{2}-\d{2})?$/iu;
+const ALWAYS_OFF = { off: "none", minimal: "none", low: "none", medium: "none", high: "none", xhigh: "none" };
 
 export interface ProviderModel {
   model: ChatModel;
@@ -61,11 +69,14 @@ export function resolveProviderModel(
   const listedCompat = entry && isChatModel(entry) ? entry.compat : hostCompat(baseUrl, listed, relayed);
   // Aliyun streams no tool call of a GLM model unless it is asked to.
   const compat = isAliyunAddress(baseUrl) && /glm/iu.test(id) ? { ...listedCompat, zaiToolStream: true } : listedCompat;
+  const reasoningOff = !entry && isOpenAiAddress(baseUrl) && TOOLS_WITH_REASONING_OFF.test(id);
   return {
     model: withLimits({
       ...known, id, baseUrl, api: "openai-completions", ...(compat ? { compat } : {}),
+      ...(reasoningOff ? { reasoning: true, thinkingLevelMap: ALWAYS_OFF } : {}),
     }),
-    acceptsTemperature: entry || relayed
+    // MiniMax's docs: its models keep temperature at 1, and it refuses inside a 200 answer.
+    acceptsTemperature: isMiniMaxAddress(baseUrl) ? false : entry || relayed
       ? !isReasoningModel((entry ?? relayed)!)
       // An id missing from OpenAI's or Anthropic's own list is most likely newer, and those refuse one.
       : !isOpenAiAddress(baseUrl) && !isAnthropicAddress(baseUrl),

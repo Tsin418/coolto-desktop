@@ -41,14 +41,37 @@ test("Aliyun is asked to stream the tool calls of its GLM models, on a workspace
     ["qwen3.8-flash", "qwen3.7-plus"]), ["qwen3.7-plus", "qwen3.8-flash"]);
 });
 
+test("GPT-6 Luna and Sol are asked with reasoning off, the only way their tools work here", async () => {
+  for (const model of ["gpt-6-luna", "gpt-6-sol"]) {
+    mock.requests.length = 0;
+    const chat = replayChat(mock, { address: "https://api.openai.com/v1", model });
+    await chat.ask("你好", replay("openai", { text: "好。" }));
+    assert.equal(mock.requests[0]!.body.reasoning_effort, "none", model);
+  }
+});
+
+test("a model OpenAI keeps tools from is not suggested", () => {
+  assert.deepEqual(suggestedModels("https://api.openai.com/v1", ["gpt-6-luna", "gpt-6.1-terra", "gpt-5.6-terra"]),
+    ["gpt-6-luna", "gpt-5.6-terra"]);
+});
+
+test("MiniMax is sent no temperature, as it sets its own", () => {
+  for (const host of ["api.minimax.cn", "api.minimaxi.com", "api.minimax.io"]) {
+    for (const id of ["MiniMax-M3", "MiniMax-M4"]) {
+      assert.equal(resolveProviderModel(id, `https://${host}/v1`, {}).acceptsTemperature, false);
+    }
+  }
+});
+
 test("a model that will not do is named, and the others are not", () => {
   const openai = "https://api.openai.com/v1";
   assert.equal(modelConcern("https://relay.example/v1", "text-embedding-3-small"), "notChat");
   assert.equal(modelConcern(openai, "gpt-image-2.6-flare"), "notChat");
   assert.equal(modelConcern(openai, "gpt-6.3-astra"), "noTools");
   assert.equal(modelConcern(openai, "gpt-6.2-sol"), "noTools");
+  assert.equal(modelConcern(openai, "gpt-6.1-terra"), "noTools");
   assert.equal(modelConcern("https://api.moonshot.cn/v1", "moonshot-v1-8k"), "smallWindow");
-  for (const id of ["gpt-6-luna", "gpt-6.1-terra", "deepseek-flash", "qwen3.7-plus", "claude-haiku-5-5", "kimi-k3",
+  for (const id of ["gpt-6-luna", "gpt-6-sol", "gpt-5.6-terra", "deepseek-flash", "qwen3.7-plus", "claude-haiku-5-5", "kimi-k3",
     "glm-5.3-flash", "ernie-speed-128k", "moonshot-v1-128k", "gemini-3.8-flash", "hy4-flash", ""]) {
     assert.equal(modelConcern(openai, id), undefined, id);
   }

@@ -14,10 +14,11 @@ export type ModelConcern = "notChat" | "noTools" | "smallWindow";
 /** `moonshot-v1-8k`, `ernie-speed-128k` is fine: only windows too small for the instructions and tools. */
 const SMALL_WINDOW = /(?:^|[-_])(?:[1248]|16|32)k(?:$|[-_])/iu;
 /**
- * OpenAI's own docs: these take no tools through Chat Completions, as their reasoning cannot be
- * turned off (developers.openai.com/api/docs/guides/function-calling, 2026-12-25).
+ * OpenAI's own docs: "Tool calling requires the Responses API" for GPT-6 Astra and the 6.1 Sol and
+ * Terra; 6.2 Sol and later Astra refuse reasoning "none", which Chat Completions needs for tools
+ * (developers.openai.com/api/docs/models, 2026-12-25).
  */
-const OPENAI_WITHOUT_TOOLS = /^gpt-6(?:\.\d+)?-(?:astra|sol)(?:-\d{4}-\d{2}-\d{2})?$/iu;
+const OPENAI_WITHOUT_TOOLS = /^gpt-6(?:(?:\.\d+)?-astra|\.\d+-(?:sol|terra))(?:-\d{4}-\d{2}-\d{2})?$/iu;
 
 /** Why a model the user names is unlikely to do what the app needs. A hint: they may still use it. */
 export function modelConcern(baseUrl: string, modelId: string): ModelConcern | undefined {

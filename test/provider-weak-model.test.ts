@@ -35,6 +35,14 @@ for (const [habit, answers, most] of HABITS) {
   });
 }
 
+test("going back to the same place between steps that get somewhere is not going in circles", async () => {
+  const chat = replayChat(mock, { still: true });
+  const back = call(LOOKUP, '{"query":"back"}');
+  const steps = Array.from({ length: 10 }, (_, index) => [call(LOOKUP, `{"query":"job ${index}"}`), back]).flat();
+  const { error, answer } = await chat.ask("看十个岗位", ...steps, answerText("看完了。"));
+  assert.deepEqual([error, answer, chat.executed.length], ["", "看完了。", 20]);
+});
+
 test("the sentence says what to do when it happens again", () => {
   assert.match(turnGovernorError("same_tool_outcome"), /换一个模型/u);
   assert.match(turnGovernorError("repeated_tool_errors"), /换一个模型/u);

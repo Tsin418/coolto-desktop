@@ -1,4 +1,5 @@
 import { addressHost } from "../../../../agent/provider-address.js";
+import { modelConcern } from "../../../../agent/provider-model-names.js";
 import { presetFor } from "./ai-provider-presets.js";
 
 /**
@@ -38,7 +39,9 @@ function patternsFor(baseUrl: string): readonly RegExp[] {
 export function suggestedModels(baseUrl: string, listed: readonly string[]): string[] {
   const picks: string[] = [];
   for (const pattern of patternsFor(baseUrl)) {
-    for (const id of listed.filter((item) => pattern.test(item)).sort(newestFirst)) {
+    // A newer version is not suggested when it is known to take no tools at this address.
+    const usable = listed.filter((item) => pattern.test(item) && modelConcern(baseUrl, item) !== "noTools");
+    for (const id of usable.sort(newestFirst)) {
       if (!picks.includes(id)) { picks.push(id); break; }
     }
   }
