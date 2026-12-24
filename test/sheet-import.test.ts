@@ -38,22 +38,8 @@ async function world() {
     applications: {
       get: (id) => applications.getApplication(id),
       prepareCreate: (input) => proposals.prepareCreate(validation.parseApplicationCreate(input)),
-      prepareTransition: (input) => {
-        const parsed = validation.parseApplicationTransition(input);
-        return proposals.prepareTransition(parsed.applicationId, parsed.transition);
-      },
       prepareDelete: (id) => proposals.prepareDelete(id),
       executeProposal: (id) => proposals.execute(id),
-    },
-    interviews: {
-      prepareCreate: ({ applicationId, value }) => interviewProposals.prepareCreate(
-        applicationId, childValidation.validateInterviewInput({ ...value })),
-      executeProposal: (id) => interviewProposals.execute(id),
-    },
-    notes: {
-      prepareCreate: ({ applicationId, value }) => noteProposals.prepareCreate(
-        applicationId, childValidation.validateNoteInput({ ...value })),
-      executeProposal: (id) => noteProposals.execute(id),
     },
     detail: (id) => details.get(id),
   };
@@ -168,5 +154,25 @@ test("an exported file comes back into an empty library as it was, and repeats n
     const back = await importRecords(chosen(plan(file)), to.ports, {}, undefined, NOW.getTime());
     assert.equal(back.created.length, 2);
     assert.equal(await exportOf(to, english), file);
+  }
+});
+
+test("however a row is cut off, nothing of it is saved without the rest", async () => {
+  // A kill, a full disk or a locked file between two writes: a later import leaves the company out as saved already.
+  for (let writes = 0; writes < 5; writes += 1) {
+    const { store, ports, all, details } = await world();
+    let left = writes;
+    for (const name of ["enqueue", "enqueueMany"] as const) {
+      const write = store[name].bind(store) as (value: never) => never;
+      store[name] = ((value: never) => {
+        if (left-- <= 0) throw new Error("killed");
+        return write(value);
+      }) as never;
+    }
+    await importRecords(chosen(plan(`${HEAD}\n甲\t后端\t2026-12-01\t挂了\t\t\t\t\t\t2026-12-08 14:00\t聊得不错`)), ports, {}, undefined, NOW.getTime());
+    for (const saved of await all()) {
+      const detail = await details.get(saved.id);
+      assert.deepEqual([saved.status, detail.interviews.length, detail.notes.length], ["rejected", 1, 1], `${writes} writes`);
+    }
   }
 });

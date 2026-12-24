@@ -1,4 +1,5 @@
 import type { ApplicationDeliveryMethod } from "./delivery-method.js";
+import type { InterviewInput } from "./child-types.js";
 import type { ApplicationOffer } from "./offer.js";
 
 export type { ApplicationDeliveryMethod } from "./delivery-method.js";
@@ -71,6 +72,15 @@ export interface ApplicationCreateInput {
   contact?: string | null;
   referralCode?: string | null;
   idempotencyKey?: string;
+  /** What had already happened; saved in the same transaction, so a record never lacks a part of it. */
+  history?: ApplicationHistory;
+}
+
+/** An application brought in from a table: where it stands, one interview and a note. */
+export interface ApplicationHistory {
+  status: ApplicationStatus;
+  interview: Pick<InterviewInput, "roundNumber" | "interviewType" | "scheduledAt" | "timezone" | "status"> | null;
+  note: string;
 }
 
 export interface ApplicationUpdateInput {

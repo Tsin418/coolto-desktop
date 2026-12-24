@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
-import { interviewAdvances } from "../../../tracker/application-status.js";
+import { assertApplicationTransition, interviewAdvances } from "../../../tracker/application-status.js";
 import type {
   ApplicationRecord,
   ApplicationTransitionInput,
@@ -64,6 +64,13 @@ export function interviewAdvanceMutations(entity: LocalEntity): EnqueueMutation[
   const current = toApplicationRecord(entity);
   return interviewAdvances(current.status)
     ? statusTransitionMutations(entity, current, { toStatus: "interviewing" }, createUuidV7()) : [];
+}
+
+/** The writes of one status change, checked like any other; for an application written in the same go. */
+export function statusTransitionTo(entity: LocalEntity, input: ApplicationTransitionInput): EnqueueMutation[] {
+  const current = toApplicationRecord(entity);
+  assertApplicationTransition(current.status, input);
+  return statusTransitionMutations(entity, current, input, createUuidV7());
 }
 
 function statusTransitionMutations(

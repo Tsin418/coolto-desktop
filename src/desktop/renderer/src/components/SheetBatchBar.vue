@@ -16,12 +16,12 @@ const ended = computed(() => {
   const batch = sheetBatch.value;
   if (batch?.phase === "saved") {
     const { created, failed } = batch.outcome;
-    const skipped = batch.total - created.length - failed.filter((item) => !item.partly).length;
+    const skipped = batch.total - created.length - failed.length;
     const parts = [translateFormat("已导入 {count} 条", { count: created.length })];
     if (skipped) parts.push(translateFormat("停下了，还有 {count} 条没有导入", { count: skipped }));
     const [first] = failed;
     if (first) {
-      parts.push(translateFormat("{count} 条没存全：{label}（{reason}）", {
+      parts.push(translateFormat("{count} 条没存成：{label}（{reason}）", {
         count: failed.length, label: first.label, reason: ipcErrorText(first.reason, translate("保存投递记录失败")),
       }));
     }

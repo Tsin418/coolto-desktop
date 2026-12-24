@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 /** The folders whose stores save by writing a temporary file and renaming it over the old one. */
 const STORES = [
-  "agent-evidence", "agent-harness", "ai-provider", "calendar-links", "conversations",
-  "delivery-resume-files", "local-desktop", "local-desktop-copy", "mail-connections", "materials",
+  "agent-evidence", "agent-harness", "ai-provider", "ai-usage", "apply-drafts", "calendar-links", "conversations",
+  "delivery-resume-files", "job-search", "local-desktop", "local-desktop-copy", "mail-connections", "materials",
   "onboarding", "resume-drafts", "sync",
 ];
 /**

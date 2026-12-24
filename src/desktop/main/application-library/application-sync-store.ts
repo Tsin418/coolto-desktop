@@ -14,6 +14,7 @@ import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { liveEntities, readEach } from "../sync/readable-records.js";
 import type { EnqueueMutation, LocalEntity } from "../sync/local-sync-types.js";
 import { ApplicationAssets, type ApplicationAssetLinks, type ApplicationFileReader } from "./application-assets.js";
+import { historyMutations } from "./application-history.js";
 import { newJobMutation, type NewApplicationJob } from "./application-new-job.js";
 import { applicationDeleteMutations } from "./application-delete-cascade.js";
 import { companionJob, restoreMutations } from "./application-delete-undo.js";
@@ -98,7 +99,14 @@ export class ApplicationSyncStore {
       localPayload: assertReadable(buildLocalApplication(identity.entityId, input, snapshots, now)),
       createdAt: now,
     };
-    if (job) this.store.enqueueMany([newJobMutation(job, now), creation]);
+    const writes = [...job ? [newJobMutation(job, now)] : [], creation];
+    if (input.history) {
+      const created = { entityType: creation.entityType, entityId: identity.entityId, entityVersion: 0,
+        localVersion: 1, syncStatus: "pending" as const, operation: "upsert" as const, changedAt: now,
+        payload: creation.localPayload! };
+      writes.push(...historyMutations(created, input.history, input.appliedAt ?? null, now));
+    }
+    if (writes.length > 1) this.store.enqueueMany(writes);
     else this.store.enqueue(creation);
     return this.#finish(identity.entityId);
   }
