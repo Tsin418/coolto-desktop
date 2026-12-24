@@ -136,7 +136,7 @@
   white-space: nowrap;
 }
 
-.composer-resume-reference button {
+.composer-resume-reference > button {
   width: 24px;
   height: 24px;
   border-radius: 6px;
@@ -146,12 +146,12 @@
   place-items: center;
 }
 
-.composer-resume-reference button:hover {
+.composer-resume-reference > button:hover {
   background: var(--surface);
   color: var(--text);
 }
 
-.composer-resume-reference .resume-context-copy {
+.composer-resume-reference > .resume-context-copy {
   width: auto;
   padding: 0 8px;
   gap: 5px;

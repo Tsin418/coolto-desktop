@@ -17,7 +17,12 @@
   padding: 10px 16px 0;
 }
 
-/* Quick entries above the message box */
+/* Quick entries above the message box; messages fade out above them, not behind them. */
+.composer-dock:has(> .composer-quick-actions) {
+  padding-top: 12px;
+  background: linear-gradient(to top, var(--bg) calc(100% - 12px), transparent);
+}
+
 .composer-quick-actions {
   width: min(760px, 100%);
   margin: 0 auto 7px;
@@ -25,6 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  container-type: inline-size;
 }
 
 .composer-quick-actions.folded {
@@ -32,11 +38,14 @@
   justify-content: flex-end;
 }
 
+/* Always one line: what does not fit is scrolled to, by touch, wheel or Tab. */
 .composer-quick-row {
   min-width: 0;
+  padding: 2px;
   display: flex;
-  flex-wrap: wrap;
   gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .composer-quick-action {
@@ -45,8 +54,19 @@
   border-radius: 14px;
   background: var(--surface);
   color: var(--text-soft);
+  flex: 0 0 auto;
   font-size: 12px;
   white-space: nowrap;
+}
+
+@container (max-width: 520px) {
+  .composer-quick-action {
+    padding: 0 8px;
+  }
+
+  .composer-quick-action > svg {
+    display: none;
+  }
 }
 
 .composer-quick-action:hover:not(:disabled) {
@@ -82,10 +102,24 @@
 /* The job a message is about */
 .composer-job-reference {
   flex-wrap: wrap;
+  container-type: inline-size;
 }
 
 .composer-job-reference > .job-next-steps {
-  margin-left: auto;
+  flex-wrap: nowrap;
+}
+
+/* A narrow box keeps the whole name of the job: the steps get a line of their own. */
+@container (max-width: 560px) {
+  .composer-job-reference > .job-next-steps {
+    width: 100%;
+    gap: 2px;
+    order: 1;
+  }
+
+  .composer-job-reference > .job-next-steps svg {
+    display: none;
+  }
 }
 
 /* What the plus button offers */
@@ -124,7 +158,7 @@
 }
 
 /* Choosing a saved job */
-.jd-picker {
+.resume-picker.jd-picker {
   width: min(440px, 90vw);
   max-height: min(480px, 80vh);
 }
