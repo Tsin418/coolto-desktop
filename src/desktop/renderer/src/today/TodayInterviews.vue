@@ -12,7 +12,11 @@ import { interviewTimeLabel } from "../tracker/tracker-child-summary";
 import TodaySection from "./TodaySection.vue";
 import { clockLabel, dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
 
-const props = defineProps<{ items: TodayInterview[]; muted: ReadonlySet<string>; busy: ReadonlySet<string>; now: number }>();
+const props = defineProps<{
+  items: TodayInterview[]; muted: ReadonlySet<string>; busy: ReadonlySet<string>; now: number;
+  /** No model is connected: there is nobody to prepare with. */
+  byHand?: boolean;
+}>();
 defineEmits<{
   open: [applicationId: string, interviewId: string];
   prepare: [applicationId: string, interviewId: string];
@@ -64,7 +68,7 @@ const clash = (item: TodayInterview, now: number) => item.clash &&
           <Copy :size="14" aria-hidden="true" />{{ $tf('复制会议号 {code}', { code: item.code }) }}</button>
         <button v-else-if="item.address" type="button" class="small-secondary-button" @click="$emit('copy', item.address)">
           <Copy :size="14" aria-hidden="true" />{{ $t('复制地址') }}</button>
-        <button type="button" class="small-secondary-button"
+        <button v-if="!byHand" type="button" class="small-secondary-button"
           @click="$emit('prepare', item.application.id, item.interview.id)">
           {{ item.interview.interviewType === 'assessment' ? $t('准备笔试') : $t('准备面试') }}</button>
         <button type="button" class="small-secondary-button" data-testid="today-reply"

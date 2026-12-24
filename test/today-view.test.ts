@@ -152,6 +152,12 @@ test("the button on top follows what is most pressing", async () => {
   const live = await start({ applications: [application], interviews: [over(0, link)], hasApiKey: false });
   assert.match(live.text, /云帆的面试：还有 30 分钟/u);
   assert.deepEqual(live.events, ["open https://meeting.tencent.com/dm/abc"]);
+  // Without a model there is nobody to prepare with, so the row does not offer it.
+  for (const [hasApiKey, offered] of [[false, false], [true, true]] as const) {
+    const page = await open({ applications: [application], interviews: [over(0, link)], hasApiKey });
+    assert.equal(page.root.byTag("button").some((node) => node.text.trim() === "准备面试"), offered);
+    page.unmount();
+  }
 
   const tomorrow = [over(0, { scheduledAt: ahead(24) })];
   assert.deepEqual((await start({ applications: [application], interviews: tomorrow, jds: [jd("前端")] })).events, ["prepareInterview 云帆 round"]);
