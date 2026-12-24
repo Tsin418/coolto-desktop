@@ -51,8 +51,9 @@ export class NoticeCheckService {
       const view = await service.prepare(input, true);
       this.#latest = service;
       const { summary, warnings } = mailUpdatePreview(view);
-      // The dialog shows the application above and the whole text beside it.
-      const facts = summary.slice(1, -1).filter(({ value }) => value !== "—");
+      // The dialog shows the application and the whole text itself.
+      const facts = summary.slice(1, -1).filter(({ value }) =>
+        value !== view.interview?.timeQuote && value !== "scheduled");
       return { ...base, update: { id: view.id, facts, warnings: warnings ?? [] }, problem: null };
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : "";

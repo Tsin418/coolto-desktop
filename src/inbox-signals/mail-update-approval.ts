@@ -39,7 +39,7 @@ export function mailUpdatePreview(view: MailUpdateView): ApprovalPreview {
       ...status ? [{ label: "投递状态", value: status }] : [],
       ...view.finished ? [{ label: "已完成的轮次", value: String(view.finished.roundNumber) }] : [],
       ...view.interview?.timeQuote ? [{ label: TIME_LABELS[view.source], value: view.interview.timeQuote }] : [],
-      ...view.interview ? interviewFields(view.interview) : [],
+      ...view.interview ? interviewFields(view.interview).filter(({ value }) => value !== "—") : [],
       ...view.clashes.length > 0 ? [{ label: "时间相近的面试", value: view.clashes.join("\n") }] : [],
       ...view.deadline ? [
         { label: "待办", value: view.deadline.title },

@@ -37,8 +37,7 @@ test("a notice about a saved application is shown and saved without a model", as
   const { 投递状态: status, ...rest } = facts(view);
   assert.match(status!, /^applied → .*interviewing$/u);
   assert.deepEqual(rest, {
-    轮次: "1", 类型: "video", 时间: "2026-12-28 14:00", 时区: "Asia/Shanghai", 状态: "scheduled",
-    原文中的时间: "【星河科技】您应聘的数据分析师岗位一面安排在12月28日14:00",
+    轮次: "1", 类型: "video", 时间: "2026-12-28 14:00", 时区: "Asia/Shanghai",
     待办: "确认是否参加面试", 截止时间: "2026-12-26 18:00 (Asia/Shanghai)", 提醒时间: "2026-12-25 09:00 (Asia/Shanghai)",
   });
   assert.equal((await interviews.list(saved.id)).length, 0, "nothing is written before Save");
@@ -129,7 +128,7 @@ test("a chat message with a day counted from today asks the user to check it", a
   const { notices, apply } = await dialog();
   const saved = await apply("星河科技", "数据分析师");
   const view = seen(await notices.check({ text: "你好，周五下午3点来公司面试", target: { applicationId: saved.id } }));
-  assert.equal(facts(view)["原文中的时间"], "周五下午3点来公司面试", "it is somebody else's message");
+  assert.equal(facts(view)["时间"], "2026-12-25 15:00");
   assert.ok(view.update!.warnings.some((item) => /按今天推算/u.test(item)));
 });
 

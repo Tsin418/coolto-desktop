@@ -86,7 +86,7 @@ function pick(event: Event): void {
       <template v-else>
       <div class="loop-form">
         <label><span>{{ $t('通知内容') }}</span>
-          <textarea v-model="notice" class="app-scrollbar mail-update-text" :class="{ dragging }" :rows="recognized ? 5 : 9"
+          <textarea v-model="notice" class="app-scrollbar mail-update-text" :class="{ dragging }" :rows="recognized ? 4 : 9"
             data-loop-initial-focus data-testid="mail-update-text" :disabled="saving"
             :placeholder="$t('例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…')"
             @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop="drop" /></label>

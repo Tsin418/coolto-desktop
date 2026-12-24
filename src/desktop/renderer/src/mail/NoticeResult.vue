@@ -33,6 +33,10 @@ const options = computed(() => props.view.recognized ? [
   </p>
   <section v-else class="notice-result">
     <p role="status">{{ $t('认出了下面的内容，请对照原文核对。') }}</p>
+    <ul v-if="view.update?.warnings.length" class="approval-notes">
+      <li v-for="warning in view.update.warnings" :key="warning">
+        <TriangleAlert :size="14" aria-hidden="true" /><span>{{ $t(warning) }}</span></li>
+    </ul>
     <label><span>{{ $t('哪一条投递') }}</span>
       <DialogSelect :model-value="choice" :options="options" :disabled="disabled" :aria-label="$t('哪一条投递')"
         :placeholder="$t('选一条投递')" @update:model-value="$emit('choose', $event)" /></label>
@@ -49,10 +53,6 @@ const options = computed(() => props.view.recognized ? [
         <dt>{{ $t(field.label) }}</dt><dd>{{ approvalFieldValue(field) }}</dd>
       </template>
     </dl>
-    <ul v-if="view.update?.warnings.length" class="approval-notes">
-      <li v-for="warning in view.update.warnings" :key="warning">
-        <TriangleAlert :size="14" aria-hidden="true" /><span>{{ $t(warning) }}</span></li>
-    </ul>
     <p v-if="view.problem">{{ translateSentences(view.problem) }}</p>
   </section>
 </template>

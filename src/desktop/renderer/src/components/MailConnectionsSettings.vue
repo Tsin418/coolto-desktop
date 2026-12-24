@@ -64,7 +64,7 @@ watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
 
 <style scoped>
 .mail-way { display: grid; gap: 3px; margin-top: 6px; }
-.mail-advanced { margin-top: 12px; }
+.mail-advanced { margin: 12px 0 8px; }
 .mail-advanced summary { width: fit-content; cursor: pointer; font-size: 12.5px; font-weight: 600; }
 .mail-advanced > .settings-section-desc { margin-top: 6px; }
 .mail-way h4 { margin: 0; font-size: 12.5px; font-weight: 600; }
