@@ -1,6 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 
 import { claimBrowserPageHandoff } from "../../../../browser/browser-agent-task-navigation.js";
+import { withChosenResume } from "../apply/apply-ways";
 import { useBrowserAppRequests } from "../browser/use-browser-app-requests";
 import {
   onOpenProfileDialog,
@@ -97,7 +98,11 @@ export function useAppLifecycle(
   useBrowserAppRequests(shell.desktopApi.browser, {
     mayLeave: async () => (await mainWorkspace.value?.confirmLeave?.()) !== false,
     openJob: (jdId) => { shell.closeApply(); shell.openAsset("jd", jdId); },
-    recordApplication: (initial) => { shell.closeApply(); shell.showTracker({ create: initial }); },
+    recordApplication: async (initial) => {
+      const chosen = initial.jdId ? await shell.desktopApi.apply.get(initial.jdId).then((found) => found.draft.resume, () => null) : null;
+      shell.closeApply();
+      shell.showTracker({ create: withChosenResume(initial, chosen) });
+    },
   });
 
   let unsubscribeCalendar: () => void = () => undefined;

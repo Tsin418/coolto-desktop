@@ -47,6 +47,13 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
       savedJob.value = next.job?.saved && !next.job.saved.completes ? next.job.saved.jdId : undefined;
       listing.value = !next.job;
     });
+    // One click keeps a job that was read whole; anything unsure waits for the user to check it.
+    if (mine === attempt && sure(view.value)) void save();
+  }
+
+  function sure(read: BrowserPageJobsView | undefined): boolean {
+    const job = read?.job;
+    return Boolean(job && !job.saved && !job.notice && job.title && job.company && !read!.jobs.length);
   }
 
   async function save(): Promise<void> {

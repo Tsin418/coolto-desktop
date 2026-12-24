@@ -13,7 +13,7 @@ const panel = useTemplateRef<HTMLElement>("panel");
 const titleInput = useTemplateRef<HTMLInputElement>("titleInput");
 // The button that opened the panel keeps the focus until there is something to do here.
 watch(busy, async (now, before) => {
-  if (now || before !== "reading") return;
+  if (now || !before) return;
   await nextTick();
   (titleInput.value ?? panel.value)?.focus();
 }, { immediate: true });

@@ -17,6 +17,7 @@ import {
 } from "../job-assets/jd-form";
 import { jobOptionLabel } from "../job-assets/job-repository-labels";
 import { useJdSource } from "../job-assets/use-jd-source";
+import DialogMissing from "./DialogMissing.vue";
 import JdSourceHelp from "./JdSourceHelp.vue";
 
 const props = defineProps<{
@@ -70,7 +71,11 @@ const requirementText = computed(() => count.value
 const duplicateReason = computed(() => translate({
   same_text: "正文相同", same_url: "链接相同", same_title_company: "公司和岗位名称相同",
 }[duplicate.value?.reason ?? "same_text"]));
-const valid = computed(() => Boolean(form.value.title.trim() && form.value.rawText.trim()));
+const missing = computed(() => [
+  ...form.value.rawText.trim() ? [] : ["岗位描述"], ...form.value.title.trim() ? [] : ["岗位名称"],
+]);
+const valid = computed(() => !missing.value.length);
+const companyNote = computed(() => form.value.company.trim() ? undefined : "没有认出公司，建议填上，记录投递时要用。");
 
 // The pressed button is disabled while saving and loses the focus, so each answer places it anew.
 // A duplicate is asked about in the same dialog: a second Enter must not save it.
@@ -117,6 +122,11 @@ function extractAgain(): void {
   form.value = fillFromText(form.value, new Set(["title", "company", "location", "sourceUrl"]));
 }
 
+/** The job is taken over in the browser now; a dialog holding nothing but the link would be left behind. */
+function leaveForBrowser(): void {
+  if (!props.jd && !form.value.title.trim() && !form.value.company.trim()) emit("close");
+}
+
 /** A click beside the dialog is easily made by accident; it must not throw away input. */
 function closeFromOutside(): void {
   if (props.busy || props.proposal || JSON.stringify(form.value) !== untouched) return;
@@ -158,6 +168,7 @@ function closeFromOutside(): void {
           @read="fillFrom(source.read($event))"
           @choose="fillFrom(source.choose($event))"
           @saved="emit('listed')"
+          @opened="leaveForBrowser"
         />
         <div class="tracker-form-grid jd-form-grid">
           <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
@@ -184,6 +195,7 @@ function closeFromOutside(): void {
       </template>
       <p v-if="shownError" class="tracker-dialog-error" role="alert">{{ shownError }}</p>
       <div class="dialog-actions">
+        <DialogMissing v-if="!proposal" :missing="missing" :note="companyNote" />
         <button class="secondary-button" type="button" :disabled="busy" @click="proposal ? emit('back') : emit('close')">
           {{ proposal ? $t('返回修改') : $t('取消') }}
         </button>

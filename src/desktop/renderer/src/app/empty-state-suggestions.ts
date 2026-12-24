@@ -22,7 +22,7 @@ export interface Suggestion {
 
 const pasteJob: Suggestion = { icon: ClipboardPaste, title: "粘贴岗位描述或链接", draft: "请帮我保存一个新的岗位目标：" };
 const browse: Suggestion = { icon: Globe, title: "逛招聘网站", action: "openBrowser" };
-const useOwnResume: Suggestion = { icon: FileText, title: "我已有简历，直接用它投", action: "saveDeliveryResume" };
+const useOwnResume: Suggestion = { icon: FileText, title: "只存原件，直接用它投", action: "saveDeliveryResume" };
 const importExperience: Suggestion = { icon: FileUp, title: "上传简历，整理成经历", action: "importExperience" };
 const record: Suggestion = { icon: PenLine, title: "记录一次投递", action: "recordApplication" };
 
@@ -34,8 +34,8 @@ export const STAGE_SUGGESTIONS: Record<EmptyStateStage, Suggestion[]> = {
     browse,
   ],
   experience_intake: [
-    { ...useOwnResume, primary: true },
-    importExperience,
+    { ...importExperience, primary: true },
+    useOwnResume,
     {
       icon: MessageSquareText,
       title: "直接告诉我一段经历",
@@ -47,7 +47,7 @@ export const STAGE_SUGGESTIONS: Record<EmptyStateStage, Suggestion[]> = {
     {
       icon: Sparkles,
       title: "生成通用简历",
-      prompt: "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。",
+      prompt: "请基于我的全部经历生成一份不针对任何岗位的高质量一页通用简历。",
       primary: true,
     },
     pasteJob,
@@ -89,7 +89,7 @@ export const STAGE_COPY: Record<EmptyStateStage, { title: string; description: s
   },
   experience_intake: {
     title: "先放一份你的简历",
-    description: "可以直接用原件投递；也可以整理成经历，之后为每个岗位各写一份简历。",
+    description: "上传一次，原件能直接投递，个人信息和经历一起整理好。",
   },
   general_resume: {
     title: "经历有了，接下来写简历",

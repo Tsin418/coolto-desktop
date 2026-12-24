@@ -18,7 +18,11 @@ const props = defineProps<{
   choices: ReadonlyArray<{ title: string } | JobPageLink>;
   chosen?: number | undefined;
 }>();
-const emit = defineEmits<{ read: [url: string]; choose: [index: number]; saved: [] }>();
+const emit = defineEmits<{ read: [url: string]; choose: [index: number]; saved: []; opened: [] }>();
+async function openInBrowser(url: string): Promise<void> {
+  await openPresentedBrowser(desktopApi, { url });
+  emit("opened");
+}
 const links = computed(() => props.choices.filter((choice): choice is JobPageLink => "url" in choice));
 </script>
 
@@ -29,7 +33,7 @@ const links = computed(() => props.choices.filter((choice): choice is JobPageLin
       <button v-if="link" class="secondary-button icon-label" type="button" :disabled="reading" @click="emit('read', link)">
         <Link2 :size="14" aria-hidden="true" />{{ reading ? $t('正在读取…') : failedLink ? $t('再试一次') : $t('读取这个链接') }}
       </button>
-      <button v-if="failedLink && browserHelps" class="secondary-button icon-label" type="button" @click="openPresentedBrowser(desktopApi, { url: failedLink })">
+      <button v-if="failedLink && browserHelps" class="secondary-button icon-label" type="button" @click="openInBrowser(failedLink)">
         <Globe :size="14" aria-hidden="true" />{{ $t('在内置浏览器打开') }}
       </button>
     </div>
