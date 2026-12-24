@@ -100,12 +100,13 @@
   place-items: center;
   font-size: 10.5px;
 }
-.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); }
+/* All seven days stay in sight; a narrow one cuts its names short. */
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .calendar-weekdays { padding: 0 1px; color: var(--muted); text-align: center; font-size: 10px; }
 .calendar-weekdays span { padding: 6px 0; }
 .calendar-days { min-height: 0; flex: 1; grid-template-rows: repeat(6, minmax(max-content, auto)); gap: 1px; overflow: auto; }
 .calendar-day {
-  min-width: 110px; min-height: 78px;
+  min-width: 0; min-height: 78px;
   padding: 6px;
   background: var(--bg);
   display: flex; flex-direction: column;

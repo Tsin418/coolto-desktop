@@ -7,7 +7,7 @@ export const oldPageNameMessages: Record<string, string> = {
   "已投递，但还没有写入投递追踪。": "Submitted, but not in your application tracker yet.",
   "写入投递追踪": "Add to tracker",
   "这次投递已写入投递追踪，请到投递追踪里修改或删除": "This submission is already in your application tracker. Change or delete it there",
-  "Agent 任务": "Agent tasks",
+  "Agent 任务": "Assistant tasks",
   "接受后保存到这台电脑上的求职仓库。": "Accepting saves it to the job library on this computer.",
   "确认后存进投递追踪，到时间由这台电脑发出通知。": "After confirmation, this is added to the application tracker and delivered as a notification on this computer.",
   "接受后才会把以下新建或修改保存到本机经历库；拒绝不会改变经历仓库。": "Only if you accept are the following additions or changes saved to the experience library on this computer. If you reject, the library does not change.",
@@ -34,7 +34,7 @@ export const oldPageNameMessages: Record<string, string> = {
   "我想先告诉你一段经历，请引导我补充职责、方法、成果和可核验事实，并帮我写进经历仓库。": "I want to tell you about an experience. Guide me through responsibilities, methods, results and verifiable facts, then save it to my experience library.",
   "我想继续补充一段经历中的职责、方法、交付物或成果，请引导我并帮我保存到经历仓库。": "I want to add responsibilities, methods, deliverables or results to an experience. Guide me and save it to my experience library.",
   "已保存到经历仓库：{count} 条经历。": "Experiences saved to the library: {count}.",
-  "请在浏览器里核对内容并自己点提交，然后到「Agent 任务」页选择「已投递」或「标记为未投递」。": "Check the form in the browser and submit it yourself, then choose “Applied” or “Mark as not submitted” on the Agent tasks page.",
+  "请在浏览器里核对内容并自己点提交，然后到「Agent 任务」页选择「已投递」或「标记为未投递」。": "Check the form in the browser and submit it yourself, then choose “Applied” or “Mark as not submitted” on the Assistant tasks page.",
   "投递追踪里已有同一时间的面试（第 {round} 轮），不需要再次创建": "Your tracker already has this interview (round {round}).",
   "投递追踪里已经有「{name}」，请选择那条投递": "Your tracker already has “{name}”. Choose that application.",
   "可见浏览器未能打开，Agent 任务尚未启动": "The browser could not be opened, so the task has not started",
@@ -73,9 +73,9 @@ export const oldPageNameMessages: Record<string, string> = {
   "另一版本已经删除这条经历；接受后当前内容也会从经历仓库移除。": "The other version deleted this experience. Accepting also removes the current content from the experience library.",
   "已记录到投递追踪。": "Saved to the tracker.",
   "Agent 没有说明结果就结束了。可在任务对话里查看做到哪一步，或重新开始。":
-    "The agent ended without saying what it achieved. Look at the task chat to see how far it got, or start again.",
+    "The assistant ended without saying what it achieved. Look at the task chat to see how far it got, or start again.",
   "邮箱授权已过期或被撤销，请在设置中重新连接该邮箱":
     "Mailbox access expired or was revoked. Reconnect it in Settings.",
   "检测到 Agent 连续重复调用同一工具且没有完成任务，本次生成未完成。":
-    "The agent kept calling the same tool without completing the task, so this generation did not finish.",
+    "The assistant kept calling the same tool without completing the task, so this generation did not finish.",
 };

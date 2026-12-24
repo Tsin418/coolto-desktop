@@ -1,6 +1,6 @@
 import { ref, watch, type Ref } from "vue";
 
-import type { ApplicationCreateInput, ApplyWay, JobRepositoryJd } from "@desktop/types";
+import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
 import { unfilledParts } from "../../../../apply/unfilled-parts";
 import { mailDraftLink } from "../../../shared/mail-draft-link";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
@@ -21,9 +21,7 @@ interface ApplyActionsInput {
   /** The name of the file and the address a mail goes to. */
   attachmentName: Ref<string>;
   recipient: Ref<string | null>;
-  recorded(applicationId: string): void;
-  /** The form with everything known, for what cannot be recorded in one click. */
-  record(initial: Partial<ApplicationCreateInput>): void;
+  recorded(applicationId: string, companyName: string): void;
 }
 
 export function useApplyActions(input: ApplyActionsInput) {
@@ -38,6 +36,8 @@ export function useApplyActions(input: ApplyActionsInput) {
   /** The job was applied to before: when, and the record waits for a second click. */
   const repeated = ref<string | null>();
   let warnedOf = "";
+  /** A record needs a company. For a job without one it is asked for here, once the user says they applied. */
+  const company = ref<string>();
 
   async function run(kind: NonNullable<typeof busy.value>, action: () => Promise<void>): Promise<void> {
     if (busy.value) return;
@@ -138,7 +138,11 @@ export function useApplyActions(input: ApplyActionsInput) {
     if (!jd) return;
     await text.flush();
     const initial = appliedRecord(jd, way.value, resume.value?.choice, new Date());
-    if (!initial.companyName) { input.record(initial); return; }
+    if (!initial.companyName) {
+      const named = company.value?.trim();
+      if (!named) { company.value = ""; return; }
+      initial.companyName = named;
+    }
     const proposal = await desktopApi.applications.prepareCreate(initial);
     const last = jd.applications[0];
     if (!again && (proposal.duplicate || last)) {
@@ -148,7 +152,7 @@ export function useApplyActions(input: ApplyActionsInput) {
     repeated.value = undefined;
     const { id } = await desktopApi.applications.executeProposal(proposal.id);
     announce(translate("已记录投递"));
-    input.recorded(id);
+    input.recorded(id, initial.companyName);
   });
 
   /** These do not wait: an export takes seconds, and the page is filled in meanwhile. */
@@ -176,7 +180,7 @@ export function useApplyActions(input: ApplyActionsInput) {
   watch(() => [resume.value?.choice.kind, resume.value?.choice.id, input.attachmentName.value].join(), () => { exported.value = ""; done.value = ""; });
 
   return {
-    busy, copy, done, error, exported, exportResume, openJobPage, openOutside, recordApplied, repeated, showExport, start, started,
+    busy, company, copy, done, error, exported, exportResume, openJobPage, openOutside, recordApplied, repeated, showExport, start, started,
   };
 }
 

@@ -20,6 +20,7 @@ import JobSearchResults from "./JobSearchResults.vue";
 import JobSearchSites from "./JobSearchSites.vue";
 import "./job-search.css";
 import "./followed-companies.css";
+import { searchSaveRun } from "./save-run";
 import { useFollowedCompanies } from "./use-followed-companies";
 import { useFoundJobActions } from "./use-found-job-actions";
 import { useJobSearch } from "./use-job-search";
@@ -41,6 +42,7 @@ const actions = useFoundJobActions({
   saved: (jdIds) => emit("saved", jdIds),
   apply: (jdId) => emit("apply", jdId),
   openInBrowser: (url) => openPresentedBrowser(desktopApi, { url }),
+  run: searchSaveRun,
 });
 const { form, filter, result, sites, searching, error, jobs, hidden } = search;
 const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, removed, newCount } = companies;

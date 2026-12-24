@@ -59,6 +59,10 @@
   user-select: text;
 }
 
+.apply-company { display: grid; gap: 6px; }
+.apply-company label { color: var(--muted); font-size: 12px; }
+.apply-company input { flex: 1 1 180px; }
+
 .apply-row .apply-wish {
   flex: 1 1 200px;
   width: auto;

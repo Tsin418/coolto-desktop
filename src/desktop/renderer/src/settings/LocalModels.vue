@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Cpu, LoaderCircle } from "@lucide/vue";
-import { ref } from "vue";
+import { nextTick, ref, useTemplateRef } from "vue";
 
 import type { AiProviderDesktopApi } from "@desktop/types";
+import { translate } from "../i18n/locale";
+import { announce } from "../lib/announce";
 
 /** Looks for model servers on this computer when asked, and connects one with a click. */
 const props = defineProps<{ api: AiProviderDesktopApi; disabled?: boolean }>();
@@ -12,17 +14,22 @@ const SHOWN = 8;
 const looking = ref(false);
 const found = ref<Awaited<ReturnType<AiProviderDesktopApi["localServers"]>>>();
 const all = ref(false);
+const button = useTemplateRef<HTMLButtonElement>("button");
 
 async function look(): Promise<void> {
   looking.value = true;
+  announce(translate("正在检测本机模型…"));
   found.value = await props.api.localServers().catch(() => []);
   looking.value = false;
+  await nextTick();
+  // The button was disabled while looking, which lets go of the focus.
+  if (document.activeElement === document.body) button.value?.focus();
 }
 </script>
 
 <template>
   <div class="local-models">
-    <button class="secondary-button" type="button" :disabled="disabled || looking" @click="look">
+    <button ref="button" class="secondary-button" type="button" :disabled="disabled || looking" @click="look">
       <LoaderCircle v-if="looking" class="spin" :size="15" aria-hidden="true" />
       <Cpu v-else :size="15" aria-hidden="true" />
       {{ looking ? $t('正在检测本机模型…') : $t('检测本机模型') }}

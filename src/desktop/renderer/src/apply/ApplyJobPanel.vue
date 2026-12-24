@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import type { ApplicationCreateInput } from "@desktop/types";
 import ApplyAnswers from "./ApplyAnswers.vue";
 import ApplyDeliveryRules from "./ApplyDeliveryRules.vue";
 import ApplyFooter from "./ApplyFooter.vue";
@@ -25,8 +24,6 @@ const emit = defineEmits<{
   recorded: [applicationId: string, jobName: string];
   /** The resume or way the user picked or applied with, which the next job of a queue starts from. */
   used: [used: ApplyCarried];
-  /** Opens the full record form, filled in as far as it is known. */
-  record: [initial: Partial<ApplicationCreateInput>];
   /** Starts a chat about this job, for example to write a resume for it. */
   startChat: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
 }>();
@@ -48,12 +45,12 @@ const recipient = computed({
 });
 const actions = useApplyActions({
   job, way, resume, text, jobName, attachmentName, recipient,
-  recorded, record: (initial) => emit("record", initial),
+  recorded,
 });
-function recorded(applicationId: string): void {
+function recorded(applicationId: string, companyName: string): void {
   const own = carriedResume(resume.value);
   emit("used", { way: way.value, ...(own ? { resume: own } : {}) });
-  emit("recorded", applicationId, job.value?.company || job.value?.title || "");
+  emit("recorded", applicationId, companyName);
 }
 watch(way, () => { actions.done.value = ""; actions.error.value = ""; });
 

@@ -6,9 +6,9 @@ import type { usePageJobs } from "./use-page-jobs";
 const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
 const { busy, view, ticked, waiting, chosen, listing, progress, failures } = props.jobs;
 
-/** After a save the failed jobs stay ticked: one button then says it, not two. */
-const onlyFailed = computed(() => failures.value.length > 0 && chosen.value.length === failures.value.length &&
-  failures.value.every(({ url }) => ticked.value.includes(url)));
+/** After a save the failed jobs have their own button; this one comes back when something else is ticked. */
+const onlyFailed = computed(() => failures.value.length > 0 && (!chosen.value.length || chosen.value.length === failures.value.length &&
+  failures.value.every(({ url }) => ticked.value.includes(url))));
 const about = ({ company, location, facts }: BrowserListedJobView): string => [company, location, facts].filter(Boolean).join(" · ");
 </script>
 
@@ -29,15 +29,10 @@ const about = ({ company, location, facts }: BrowserListedJobView): string => [c
       </li>
     </ul>
     <div v-if="!progress" class="job-panel-actions">
-      <button v-if="failures.length" class="job-panel-primary" type="button" :disabled="Boolean(busy)" @click="jobs.retry()">
-        {{ $tf('重试没存成的 {count} 个', { count: failures.length }) }}</button>
       <button v-if="!onlyFailed" class="job-panel-primary" type="button" :disabled="Boolean(busy) || !chosen.length" @click="jobs.saveChosen()">
         {{ busy ? $t('正在保存…') : chosen.length ? $tf('保存选中的 {count} 个', { count: chosen.length }) : $t('保存选中的岗位') }}
       </button>
       <button v-if="view!.job" type="button" :disabled="Boolean(busy)" @click="listing = false">{{ $t('返回当前岗位') }}</button>
     </div>
-    <ul v-if="failures.length" class="job-panel-failures app-scrollbar" data-testid="save-failures">
-      <li v-for="{ url, title, message } in failures" :key="url"><strong>{{ title }}</strong> {{ message }}</li>
-    </ul>
   </div>
 </template>

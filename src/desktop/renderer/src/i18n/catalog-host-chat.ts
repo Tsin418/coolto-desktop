@@ -54,9 +54,9 @@ export const hostChatMessages: Record<string, string> = {
   "这条常用回答之前已经删除。": "This saved answer had already been deleted.",
   "提醒已添加到 App 日程。": "The reminder was added to the app schedule.",
   "本次岗位投递已确认，Agent 将在页面未变化时继续提交。":
-    "Application confirmed. The agent submits it if the page has not changed.",
+    "Application confirmed. The assistant submits it if the page has not changed.",
   "已授予当前浏览器页面写权限（5 分钟无操作自动收回）":
-    "The agent may now operate this page. Access ends after 5 minutes without activity.",
+    "The assistant may now operate this page. Access ends after 5 minutes without activity.",
   "已把《{file}》放进「{field}」": "“{file}” was added to “{field}”.",
   "已根据邮件保存面试安排。": "The interview was saved from the email.",
   "已确认 {count} 条 AI 补写内容": "AI additions confirmed: {count}",

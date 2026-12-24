@@ -80,8 +80,9 @@ export class BrowserJobCapture {
     return { jdId, title, state: twin ? "updated" : "saved" };
   }
 
-  public async saveJobs({ readId, urls, fresh = true }: {
-    readId: string; urls: readonly string[]; fresh?: boolean;
+  public async saveJobs({ readId, urls, fresh = true, again = false }: {
+    /** `again`: the user asked for a retry, also after the page was read once more. */
+    readId: string; urls: readonly string[]; fresh?: boolean; again?: boolean;
   }): Promise<BrowserSaveJobsResult> {
     if (fresh) {
       if (this.#reading?.id !== readId) throw new Error(PAGE_CHANGED);
@@ -89,6 +90,8 @@ export class BrowserJobCapture {
     }
     if (this.#batch?.id !== readId) throw new Error(PAGE_CHANGED);
     const { jobs, mine, closed } = this.#batch;
+    // The user may have signed in by now.
+    if (again) closed.clear();
     const links = jobs.filter(({ url }) => urls.includes(url));
     const { proposals } = await this.ports.library();
     const onlyCard = new Set<string>();

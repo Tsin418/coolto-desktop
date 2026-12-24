@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { CircleCheck, ClipboardPaste, FileText, X } from "@lucide/vue";
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 
 import type { DesktopApi, NoticeSaveResult } from "@desktop/types";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { translate, translateFormat } from "../i18n/locale";
+import { announce } from "../lib/announce";
 import { mailFileText } from "./mail-file";
 import NoticePicture from "./NoticePicture.vue";
 import NoticeResult from "./NoticeResult.vue";
@@ -27,6 +29,14 @@ const pictures = useNoticePicture(props.api, notice);
 // A closed dialog waits for nothing; the recognition must not hold up the next one.
 onBeforeUnmount(pictures.clear);
 
+// These appear together with their text, which a screen reader often does not read by itself.
+watch(recognized, (now) => { if (now) announce(translate("认出了下面的内容，请对照原文核对。")); });
+watch(done, (now) => {
+  if (now) announce(translateFormat("已更新“{company} · {role}”", { company: now.companyName, role: now.roleName }));
+});
+watch(pictures.reading, (now) => { if (now) announce(translate("正在识别图片里的文字…")); });
+watch(pictures.read, (now) => { if (now) announce(translate("已识别图片里的文字。可能有错字，请先对照图片改一改。")); });
+
 /** Escape and a click beside the dialog never throw away a pasted notice; its buttons do. */
 function leave(): void {
   if (done.value || !notice.value.trim()) emit("close");
@@ -45,6 +55,17 @@ async function another(): Promise<void> {
 async function focusInitial(): Promise<void> {
   await nextTick();
   focus.dialog.value?.querySelector<HTMLElement>("[data-loop-initial-focus]")?.focus();
+}
+
+/** The buttons beside a picture go away with it, so the focus goes to the text they were about. */
+async function recognizePicture(): Promise<void> {
+  await pictures.recognize();
+  // Not when it was taken out meanwhile: the focus may be elsewhere by then.
+  if (pictures.read.value) await focusInitial();
+}
+async function removePicture(): Promise<void> {
+  pictures.clear();
+  await focusInitial();
 }
 
 async function read(file: File | undefined): Promise<void> {
@@ -104,7 +125,7 @@ function pick(event: Event): void {
             :placeholder="$t('例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…')"
             @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop="drop" /></label>
         <NoticePicture :name="pictures.picture.value?.name" :reading="pictures.reading.value" :read="pictures.read.value"
-          :error="pictures.error.value" @recognize="pictures.recognize" @clear="pictures.clear" />
+          :error="pictures.error.value" @recognize="recognizePicture" @clear="removePicture" />
         <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
           :role-name="check.roleName.value" :disabled="saving" v-model:offer="check.offer.value" @choose="check.choose" @rename="check.rename" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">

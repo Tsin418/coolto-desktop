@@ -101,8 +101,7 @@ test("the apply panel closes once the application is recorded or a chat about it
   assert.deepEqual(panel.recordedApplication.value, { applicationId: "app-1", name: "星河" });
   panel.showRecorded("app-1");
   assert.equal(panel.recordedApplication.value, undefined);
-  panel.recordFromApply({ jdId: "jd-2" });
-  assert.deepEqual(shown, [{ applicationId: "app-1" }, { create: { jdId: "jd-2" } }]);
+  assert.deepEqual(shown, [{ applicationId: "app-1" }]);
 });
 
 test("a refused chat says why until the answer is done or another page is opened", async () => {

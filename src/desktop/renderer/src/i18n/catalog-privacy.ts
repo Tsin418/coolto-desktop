@@ -16,7 +16,7 @@ export const privacyMessages: Record<string, string> = {
   "已完成": "Completed",
   "处理失败": "Failed",
   "本机部分数据未能清除，请重试。": "Some data on this computer could not be cleared. Try again.",
-  "助手或浏览器操作正在运行，请完成或停止后再清除。": "An Agent or Browser operation is running. Finish or stop it before clearing.",
+  "助手或浏览器操作正在运行，请完成或停止后再清除。": "An assistant or browser operation is running. Finish or stop it before clearing.",
   "发送给模型前，会使用当前对话、你明确引用或上传的材料，以及完成该任务所需的岗位、经历或简历摘录；不会上传本机绝对路径或登录凭据。": "Before a model call, Coolto uses the current chat, materials you cited or uploaded, and the job, experience or resume excerpts needed for that task. Local absolute paths and login credentials are never uploaded.",
   "清除本机数据会删除这台电脑上的经历、岗位、简历、投递、材料、对话、草稿、任务、连接和浏览器状态，以及已保存的 API Key。“下载”文件夹中的文件不受影响。": "Clearing local data deletes the experiences, jobs, resumes, applications, materials, conversations, drafts, tasks, connections and browser state on this computer, and the saved API key. Files in the system Downloads folder are not affected.",
   "确认清除本机数据？这台电脑上的求职数据、对话、连接和已保存的 API Key 都会被删除，且无法撤销。": "Clear local data? The job search data, conversations, connections and saved API key on this computer will be deleted. This cannot be undone.",

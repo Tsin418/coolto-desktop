@@ -117,6 +117,8 @@
 .tracker-note-list article time { color: var(--muted); font-size: 9.5px; }
 .tracker-note-list article > p { margin: 9px 0 0; color: var(--text-soft); font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tracker-child-editor { width: min(560px, 100%); }
+/* In a low window the fields scroll and the buttons stay whole. */
+.tracker-child-editor .dialog-actions { position: sticky; bottom: -20px; z-index: 1; margin: 6px -20px -20px; padding: 11px 20px 20px; background: var(--surface-float); }
 .tracker-child-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .tracker-child-grid label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 11px; }
 .tracker-child-grid > .wide { grid-column: 1 / -1; }
@@ -156,8 +158,10 @@
   white-space: nowrap;
 }
 .tracker-card-schedule svg { flex: none; }
-/* A long title gives way; the icon and the date beside it stay. */
-.tracker-card-schedule b { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
+/* A title has two lines of the card to be read in; its date goes below it. */
+.tracker-card-schedule .tracker-card-reminder { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 1px; white-space: normal; }
+.tracker-card-schedule b { min-width: 0; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: inherit; overflow-wrap: anywhere; }
+.tracker-card-reminder time { grid-column: 2; }
 .calendar-child-event.interview { background: color-mix(in srgb, #8b68b8 12%, var(--surface)); }
 .calendar-child-event.reminder { background: color-mix(in srgb, #b9852d 12%, var(--surface)); }
 .calendar-child-event.interview i { background: #8b68b8; }

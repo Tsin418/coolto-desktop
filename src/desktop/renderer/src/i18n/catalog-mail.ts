@@ -3,7 +3,7 @@ export const mailMessages: Record<string, string> = {
   "求职邮件": "Job emails",
   "读取内置浏览器里打开的邮件": "Read the email open in the built-in browser",
   "不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让助手检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。":
-    "No setup. Sign in to Outlook.com, 163 or QQ Mail yourself in the built-in browser, open an email, then let the Agent check it. It reads only the email that is open and does not go through your inbox. Google usually blocks Gmail sign-in in the built-in browser.",
+    "No setup. Sign in to Outlook.com, 163 or QQ Mail yourself in the built-in browser, open an email, then let the assistant check it. It reads only the email that is open and does not go through your inbox. Google usually blocks Gmail sign-in in the built-in browser.",
   "直接连接 Gmail 或 Outlook": "Connect Gmail or Outlook directly",
   "需要先在 Google 或 Microsoft 创建你自己的客户端 ID，之后检查新邮件不用打开网页。只申请读取收件箱的权限。":
     "You first create your own client ID at Google or Microsoft. After that, new emails are checked without opening a web page. Only read access is requested.",
@@ -53,7 +53,7 @@ export const mailMessages: Record<string, string> = {
   "连续 90 天没有使用时，Microsoft 会让连接失效，需要重新连接。":
     "After 90 days without use, Microsoft ends the access and you need to reconnect.",
   "正在读取…": "Reading…",
-  "交给助手识别": "Let the Agent read it",
+  "交给助手识别": "Let the assistant read it",
   "先自己登录并打开邮件，再启动。每次只读当前打开的那一封。":
     "Sign in and open the email yourself, then start. Each check reads only the email that is open.",
   "邮箱网站": "Mail site",

@@ -22,7 +22,7 @@ export const detailMessages: Record<string, string> = {
   "接受并执行": "Accept and run",
   "拒绝": "Reject",
   "自定义回答": "Custom response",
-  "告诉助手应该怎么调整…": "Tell the Agent what to change…",
+  "告诉助手应该怎么调整…": "Tell the assistant what to change…",
   "提交": "Submit",
   "正在打开本地简历…": "Opening local resume…",
   "暂无本地版本": "No local versions",

@@ -86,10 +86,10 @@ function parseJob(value: unknown): BrowserSaveJobInput {
   return { readId: text(input.readId), title: text(input.title), company: text(input.company), location: text(input.location) };
 }
 
-function parseList(value: unknown): { readId: string; urls: string[]; fresh: boolean } {
-  const { readId, urls, fresh } = record(value);
+function parseList(value: unknown): { readId: string; urls: string[]; fresh: boolean; again: boolean } {
+  const { readId, urls, fresh, again } = record(value);
   if (!Array.isArray(urls) || !urls.length || urls.length > MAX_SELECTED) throw new Error("请选择要保存的岗位");
-  return { readId: text(readId), urls: urls.map((url) => text(url, 4_096)), fresh: fresh !== false };
+  return { readId: text(readId), urls: urls.map((url) => text(url, 4_096)), fresh: fresh !== false, again: again === true };
 }
 
 function record(value: unknown): Record<string, unknown> {

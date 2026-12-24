@@ -10,7 +10,7 @@ import type { AppShell } from "./use-app-shell";
 /** Everything one application needs, beside whatever page it was opened from. */
 const props = defineProps<{ shell: AppShell; jdId: string | undefined }>();
 const {
-  applicationRecorded, applyQueue, closeApply, endApplyQueue, nextApply, recordFromApply, showRecorded, startChatFromApply,
+  applicationRecorded, applyQueue, closeApply, endApplyQueue, nextApply, showRecorded, startChatFromApply,
 } = props.shell;
 const { moving, state, summary } = applyQueue;
 /** The open job is the one the queue stands at; a single job opened meanwhile is not. */
@@ -24,7 +24,8 @@ watch(() => summary.value ? "summary" : props.jdId, async () => {
   armed.value = false;
   await nextTick();
   armed.value = true;
-  sheet.value?.focus({ preventScroll: true });
+  // In a queue the place in it is what changed, so that is where the focus, and a screen reader, goes.
+  (sheet.value?.querySelector<HTMLElement>(".apply-queue-position") ?? sheet.value)?.focus({ preventScroll: true });
 });
 
 useEscapeLayer(() => armed.value, closeApply, { dialog: true });
@@ -43,7 +44,6 @@ useEscapeLayer(() => armed.value, closeApply, { dialog: true });
         @close="closeApply"
         @used="applyQueue.carry"
         @recorded="applicationRecorded"
-        @record="recordFromApply"
         @start-chat="startChatFromApply"
       >
         <template #queue="{ applied }">

@@ -76,3 +76,29 @@ test("after the run the chat still shows the short line and keeps the name", asy
   assert.equal(reopened.messages[0]!.content, "匹配经历：字节 · 算法工程师");
   assert.equal(reopened.title, "字节 · 算法工程师 · 匹配经历");
 });
+
+test("what a chat is doing moves on in the name the app gave it, and a name of the user stays", async (context) => {
+  context.after(removeConversationRunFiles);
+  const store = newConversationStore();
+  const savedJob = { proposalId: "p", status: "saved", company: "腾讯", title: "后端开发" } as never;
+  const resume = (artifactId: string) => ({ artifactId, checkpointId: null, title: "简历", createdAt: new Date().toISOString() });
+  const { agent } = fauxAgent([reply("好的。"), reply("好的。")]);
+  const runtime = conversationRuntime(() => contextFor(agent), store);
+  const { id } = await store.create();
+  await store.addSavedJd(id, savedJob);
+  assert.equal((await store.get(id)).title, "腾讯 · 后端开发 · 看岗位");
+
+  // Asked for with the app's button.
+  const prep = { text: "准备面试：腾讯 · 后端开发", title: "腾讯 · 后端开发 · 面试准备" };
+  assert.equal((await runtime.prompt({ conversationId: id, text: "请帮我准备面试", shown: prep })).title, prep.title);
+  // Written after it was asked for in the user's own words.
+  await store.addResumeArtifact(id, resume("a1"));
+  assert.equal((await store.get(id)).title, "腾讯 · 后端开发 · 写简历");
+  // Saving the run again does not bring the older step back, nor does another job take the name.
+  const other = { text: "匹配经历：字节 · 前端", title: "字节 · 前端 · 匹配经历" };
+  assert.equal((await runtime.prompt({ conversationId: id, text: "看看另一个岗位", shown: other })).title, "腾讯 · 后端开发 · 写简历");
+
+  await store.rename(id, "腾讯 · 后端开发 · 我的笔记");
+  await store.addResumeArtifact(id, resume("a2"));
+  assert.equal((await store.get(id)).title, "腾讯 · 后端开发 · 我的笔记");
+});

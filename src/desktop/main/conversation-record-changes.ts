@@ -11,7 +11,7 @@ import { conversationTranscript, replaceConversationMessages } from "./conversat
 import { nameFor, requestedName } from "./conversation-presentation.js";
 import { hostText } from "./host-language.js";
 import { deriveConversationTitle, type StoredConversation } from "./conversation-record.js";
-import { UNTITLED_CONVERSATION } from "./conversation-title.js";
+import { RENAMED_TITLE_LENGTH, singleLineTitle, truncateTitle, UNTITLED_CONVERSATION } from "./conversation-title.js";
 
 /** In-place edits of one stored conversation; the store serializes and writes them. */
 export function applyMessages(
@@ -26,15 +26,33 @@ export function applyMessages(
     record.messageAttachments ?? [], attachments, messages, attachTimestamp,
   );
   const asked = requestedName(messages);
-  record.title = nameFor(record.title, conversationTranscript(record), asked)
-    ?? (record.title === UNTITLED_CONVERSATION ? deriveConversationTitle(record) : record.title);
+  if (asked && asked !== record.askedTitle) {
+    record.askedTitle = asked;
+    name(record, asked, true);
+  }
+  if (record.title === UNTITLED_CONVERSATION) record.title = deriveConversationTitle(record);
+}
+
+/** `公司 · 岗位` of a name that also says what is being done, else "". */
+function jobOf(title: string): string {
+  const parts = title.split(" · ");
+  return parts.length > 2 ? parts.slice(0, -1).join(" · ") : "";
+}
+
+/** Gives the chat a name, or with `newer` moves on the last part of one the app gave for the same job. */
+function name(record: StoredConversation, wanted: string, newer: boolean): void {
+  const given = nameFor(record.title, conversationTranscript(record), wanted)
+    ?? (newer && record.title === record.appTitle && jobOf(wanted) !== "" && jobOf(wanted) === jobOf(record.title)
+      ? truncateTitle(singleLineTitle(wanted), RENAMED_TITLE_LENGTH) : undefined);
+  if (given) record.title = record.appTitle = given;
 }
 
 /** Names a chat the user typed into after the job it turned out to be about. */
-function nameAfterJob(record: StoredConversation, company: string | null | undefined, role: string, doing: string): void {
+function nameAfterJob(
+  record: StoredConversation, company: string | null | undefined, role: string, doing: string, newer: boolean,
+): void {
   if (!company?.trim() || !role.trim()) return;
-  const name = [company, role, hostText(doing)].map((part) => part.trim()).join(" · ");
-  record.title = nameFor(record.title, conversationTranscript(record), name) ?? record.title;
+  name(record, [company, role, hostText(doing)].map((part) => part.trim()).join(" · "), newer);
 }
 
 export function applyResumeArtifact(
@@ -57,6 +75,9 @@ export function applyResumeArtifact(
     record.resumeArtifactAddedAt = {
       ...record.resumeArtifactAddedAt, [artifact.artifactId]: record.updatedAt,
     };
+    // Also when the resume was asked for in the user's own words.
+    const job = jobOf(record.title);
+    if (job) name(record, `${job} · ${hostText("写简历")}`, true);
   }
   record.resumeArtifacts = artifacts;
   record.activeResumeArtifactId = artifact.artifactId;
@@ -83,19 +104,20 @@ export function applySavedJd(record: StoredConversation, artifact: JdArtifactDat
     ...(record.jdArtifacts ?? []).filter(({ proposalId }) => proposalId !== artifact.proposalId),
     structuredClone(artifact),
   ];
-  if (artifact.status === "saved") nameAfterJob(record, artifact.company, artifact.targetRole || artifact.title, "看岗位");
+  if (artifact.status === "saved") nameAfterJob(record, artifact.company, artifact.targetRole || artifact.title, "看岗位", false);
 }
 
 export function applyMatchReports(
   record: StoredConversation,
   reports: readonly MatchReportEntry[],
 ): void {
+  const latest = reports.at(-1);
+  const fresh = !record.matchReports?.some(({ report }) => report.id === latest?.report.id);
   touch(record);
   replaceMatchReports(record, reports);
-  const latest = reports.at(-1);
   if (!latest) return;
   const { jdCompany, jdTitle } = matchReportArtifact(latest);
-  nameAfterJob(record, jdCompany, jdTitle, "匹配经历");
+  nameAfterJob(record, jdCompany, jdTitle, "匹配经历", fresh);
 }
 
 /** Not activity in the conversation, so it keeps its place in the list. */
