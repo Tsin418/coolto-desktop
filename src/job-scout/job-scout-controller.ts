@@ -6,8 +6,8 @@ import type {
   RecruitingPageSourceResult,
 } from "./recruiting-page-source.js";
 import { observeRecruitingPage } from "./recruiting-page-source.js";
-import { fetchGreenhouseJobs } from "./greenhouse-job-source.js";
-import { fetchLeverJobs } from "./lever-job-source.js";
+import { JOB_BOARDS } from "../job-search/boards/index.js";
+import { chooseJobListings, type JobSourceBoards } from "./job-source-choice.js";
 
 export interface JobScoutLeadView {
   id: string;
@@ -29,6 +29,7 @@ export class JobScoutController {
   public constructor(
     private readonly conversationId: string,
     private readonly services: AgentHarnessServices,
+    private readonly boards?: JobSourceBoards,
   ) {}
   public recognizeRecruitingPage(
     input: RecruitingPageSourceInput,
@@ -40,8 +41,10 @@ export class JobScoutController {
     provider: JobScoutApiProvider;
     sourceKey: string;
     company: string;
+    keyword?: string;
+    city?: string;
     signal?: AbortSignal;
-  }): Promise<JobScoutLeadView[]> {
+  }): Promise<{ leads: JobScoutLeadView[]; note: string }> {
     const task = await this.#runningTask();
     const active = await this.services.grants.getActive(task.id);
     if (!active.grant || active.revocation) throw new Error("Job Scout grant 不可用");
@@ -50,23 +53,22 @@ export class JobScoutController {
       input.provider,
       input.sourceKey,
     );
-    const apiDomain = input.provider === "greenhouse"
-      ? "boards-api.greenhouse.io" : "api.lever.co";
-    if (!active.grant.allowedDomains.some((domain) => matchesDomain(apiDomain, domain))) {
-      throw new Error(`Job Scout API domain 未授权：${apiDomain}`);
+    for (const host of JOB_BOARDS[input.provider].hosts(input.sourceKey)) {
+      if (!active.grant.allowedDomains.some((domain) => matchesDomain(host, domain))) {
+        throw new Error(`Job Scout API domain 未授权：${host}`);
+      }
     }
-    const result = input.provider === "greenhouse"
-      ? await fetchGreenhouseJobs(
-          input.sourceKey, source.company, fetch, input.signal,
-        )
-      : await fetchLeverJobs(
-          input.sourceKey, source.company, fetch, input.signal,
-        );
+    if (!this.boards) throw new Error("现在读不了招聘页，请稍后再试");
+    const { listings, openIds, note } = await chooseJobListings(this.boards, {
+      provider: input.provider, sourceKey: input.sourceKey, company: source.company,
+      keyword: input.keyword ?? "", city: input.city ?? "",
+    });
+    input.signal?.throwIfAborted();
     await this.services.leads.ingest({
       taskId: task.id, source: input.provider, sourceKey: input.sourceKey,
-      company: result.company, listings: result.listings,
+      company: source.company, listings, openIds: openIds ?? "unknown",
     });
-    return this.list(false);
+    return { leads: await this.list(false), note };
   }
 
   public async list(includeClosed: boolean): Promise<JobScoutLeadView[]> {

@@ -99,9 +99,6 @@ export const agentTaskControlMessages: Record<string, string> = {
   "文件栏": "File field",
   "文件附件": "File attachment",
   "只会放入这一个文件，不会提交申请。": "Only this one file is added. The application is not submitted.",
-  "招聘页网址，如 jobs.lever.co/公司": "Job page address, e.g. jobs.lever.co/company",
-  "认不出这个招聘页网址。目前支持 Greenhouse 和 Lever 的公开招聘页":
-    "This job page address is not recognized. Public Greenhouse and Lever job pages are supported",
   "Agent 没有说明结果就结束了。可在任务对话里查看做到哪一步，或重新开始。":
     "The agent ended without saying what it achieved. Look at the task chat to see how far it got, or start again.",
 };

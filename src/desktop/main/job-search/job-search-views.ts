@@ -1,9 +1,13 @@
-import { JOB_BOARDS } from "../../../job-search/boards/index.js";
+import type { BoardAddress } from "../../../job-search/boards/board-address.js";
+import { boardDomains, type BoardPage, JOB_BOARDS } from "../../../job-search/boards/index.js";
 import { COMPANIES_CHECKED_ON, KNOWN_COMPANIES } from "../../../job-search/company-list.js";
 import type { FollowedCompany } from "../../../job-search/followed-companies.js";
 import type { SavedSearchState } from "../../../job-search/search-state.js";
 import type { FoundJob } from "../../../job-search/types.js";
-import type { FollowedCompanyView, FoundJobView, JobSearchState } from "../../shared/types.js";
+import type { FollowedCompanyView, FoundJobView, JobBoardView, JobSearchState } from "../../shared/types.js";
+
+/** A company applies on one site of its own, sometimes one per region. */
+const MAX_APPLY_HOSTS = 3;
 
 export interface ViewContext {
   jdIdOf(url: string): string | null;
@@ -41,5 +45,14 @@ function companyView(company: FollowedCompany, context: ViewContext): FollowedCo
     id: company.id, company: company.company, system: board.name, pageUrl: board.pageUrl(company.sourceKey),
     checkedAt: company.checkedAt, problem: company.problem, open: company.open, jobs,
     newCount: jobs.filter((job) => job.isNew && !job.dismissed && !job.jdId).length,
+  };
+}
+
+export function boardView({ provider, sourceKey }: BoardAddress, company: string, page: BoardPage): JobBoardView {
+  const known = new Set(boardDomains(provider, sourceKey));
+  const own = page.jobs.map((job) => new URL(job.url).hostname).filter((host) => !known.has(host));
+  return {
+    provider, sourceKey, company, pageUrl: JOB_BOARDS[provider].pageUrl(sourceKey), open: page.total,
+    applyHosts: [...new Set(own)].slice(0, MAX_APPLY_HOSTS),
   };
 }

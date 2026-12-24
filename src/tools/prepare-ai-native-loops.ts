@@ -1,6 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
+import { BOARD_PROVIDERS, MAX_SOURCE_KEY_CHARS } from "../job-search/boards/board-address.js";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
 import { createAgentTaskApprovalDraft } from
   "../desktop/main/agent-task/agent-task-approval.js";
@@ -17,8 +18,8 @@ import {
 } from "./ai-native-loop-templates.js";
 
 const source = Type.Object({
-  provider: Type.Union([Type.Literal("greenhouse"), Type.Literal("lever")]),
-  sourceKey: Type.String({ minLength: 1, maxLength: 100 }),
+  provider: Type.Union(BOARD_PROVIDERS.map((name) => Type.Literal(name))),
+  sourceKey: Type.String({ minLength: 1, maxLength: MAX_SOURCE_KEY_CHARS }),
   company: Type.String({ minLength: 1, maxLength: 300 }),
 });
 const resumeJobParameters = Type.Object({

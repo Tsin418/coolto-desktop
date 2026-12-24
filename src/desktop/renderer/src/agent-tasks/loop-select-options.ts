@@ -2,11 +2,6 @@ import { numberSelectOptions } from "../components/dialog-select-options";
 import type { DialogSelectOption } from "../components/dialog-select-types";
 import { localeCode, translate, translateFormat } from "../i18n/locale";
 
-export const jobProviderOptions: DialogSelectOption[] = [
-  { value: "greenhouse", label: "Greenhouse" },
-  { value: "lever", label: "Lever" },
-];
-
 export function loopExpiry7And30Options(): DialogSelectOption[] {
   return numberSelectOptions([
     { value: 7, label: translate("7 天") },

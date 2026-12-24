@@ -91,3 +91,10 @@ test("job sites open with the keyword, and with the city when its code is known"
   assert.deepEqual(Object.keys(links("designer", "", "remote")), ["linkedin", "indeed"]);
   for (const link of Object.values({ ...shenzhen, ...unknown })) assert.match(link.url, /^https:\/\//u);
 });
+
+test("two openings of one company with the same title and city are two jobs", () => {
+  const own = [job("产品经理"), job("产品经理")];
+  assert.equal(matchJobs(own, { keyword: "产品经理", city: "上海" }, NOW).length, 2);
+  const elsewhere = job("产品经理", { source: "ncss", sourceName: "国家大学生就业服务平台" });
+  assert.equal(matchJobs([...own, elsewhere], { keyword: "产品经理", city: "上海" }, NOW).length, 2, "but another site repeats one of them");
+});

@@ -6,8 +6,10 @@ import { nextTick } from "vue";
 import type {
   AgentTaskProposalView,
   DesktopApi,
+  JobBoardView,
   JobRepositoryResume,
   MailConnectionView,
+  ResumeJobLoopPrepareInput,
 } from "../src/desktop/shared/types.js";
 import { useMailScheduleLoopDialog } from
   "../src/desktop/renderer/src/agent-tasks/use-mail-schedule-loop-dialog.js";
@@ -26,12 +28,15 @@ test("Resume loop dialog prepares, reviews and starts one product task", async (
     api, conversationId: "conversation", resume: resumeFixture(),
     started: (taskId) => { started = taskId; },
   });
-  state.form.sources[0]!.company = "Acme";
-  state.form.sources[0]!.sourceKey = "acme";
+  state.sources.address.value = "https://job-boards.greenhouse.io/acme";
   state.form.applicationDomains = "careers.acme.example";
   await state.review();
   assert.equal(state.stage.value, "review");
   assert.deepEqual(calls, ["prepare-resume"]);
+  assert.deepEqual(prepared.at(-1), {
+    sources: [{ provider: "greenhouse", sourceKey: "acme", company: "Acme" }],
+    applicationDomains: ["careers.acme.example", "jobs.acme.example"],
+  }, "the page itself says which company it is and where its jobs are applied for");
   await state.start();
   assert.equal(started, "task-created");
   assert.deepEqual(calls, ["prepare-resume", "execute"]);
@@ -121,6 +126,8 @@ test("visible Loop surfaces keep one-row actions, review copy and reduced motion
   assert.doesNotMatch(styles, /from\s*\{[^}]*opacity:\s*0/su);
 });
 
+const prepared: unknown[] = [];
+
 function loopApi(calls: string[]): DesktopApi {
   const proposal = (kind: string): AgentTaskProposalView => ({
     id: `proposal-${kind}`, contentHash: "hash", minimumMatch: 80,
@@ -134,8 +141,12 @@ function loopApi(calls: string[]): DesktopApi {
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
     },
   });
-  return { agentTasks: {
-    prepareResumeJobLoop: async () => { calls.push("prepare-resume"); return proposal("resume_job_apply"); },
+  return { jobSearch: {
+    board: async (): Promise<JobBoardView> => ({ provider: "greenhouse", sourceKey: "acme", company: "Acme",
+      pageUrl: "https://job-boards.greenhouse.io/acme", open: 3, applyHosts: ["jobs.acme.example"] }),
+  }, agentTasks: {
+    prepareResumeJobLoop: async ({ sources, applicationDomains }: ResumeJobLoopPrepareInput) => {
+      prepared.push({ sources, applicationDomains }); calls.push("prepare-resume"); return proposal("resume_job_apply"); },
     // What Electron does with the arguments; a reactive array cannot be cloned.
     prepareMailScheduleLoop: async (value: unknown) => { structuredClone(value); calls.push("prepare-mail"); return proposal("mail_app_schedule"); },
     prepareFollowUpLoop: async () => { calls.push("prepare-follow"); return proposal("application_follow_up"); },

@@ -45,15 +45,18 @@ function merged(matches: MatchedJob[]): MatchedJob[] {
   const kept: MatchedJob[] = [];
   const byKey = new Map<string, MatchedJob>();
   for (const candidate of [...matches].sort((left, right) => Number(right.job.complete) - Number(left.job.complete))) {
-    const keys = [candidate.job.url, sameJob(candidate.job)];
-    const known = keys.map((key) => byKey.get(key)).find(Boolean);
+    const name = sameJob(candidate.job);
+    const named = byKey.get(name);
+    // One company can have two openings with the same title in one city; its own list keeps them apart.
+    const known = byKey.get(candidate.job.url) ?? (named?.job.source === candidate.job.source ? undefined : named);
     if (known) {
-      const name = candidate.job.sourceName;
-      if (name !== known.job.sourceName && !known.alsoOn.includes(name)) known.alsoOn.push(name);
+      const { sourceName } = candidate.job;
+      if (sourceName !== known.job.sourceName && !known.alsoOn.includes(sourceName)) known.alsoOn.push(sourceName);
       continue;
     }
     kept.push(candidate);
-    for (const key of keys) byKey.set(key, candidate);
+    byKey.set(candidate.job.url, candidate);
+    if (!named) byKey.set(name, candidate);
   }
   return kept;
 }

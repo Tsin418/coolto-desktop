@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fetchGreenhouseJobs } from "../src/job-scout/greenhouse-job-source.js";
-import { plainText } from "../src/job-scout/job-source-fetch.js";
-import { fetchLeverJobs } from "../src/job-scout/lever-job-source.js";
+import { plainText } from "../src/job-scout/job-source-text.js";
 import { decodeHtmlEntities } from "../src/net/html-entities.js";
 import { htmlToVisibleText } from "../src/net/html-visible-text.js";
+import { readGreenhouse, readLever } from "./support/job-board-listings.js";
 
 const response = (value: unknown) => new Response(JSON.stringify(value), {
   status: 200, headers: { "content-type": "application/json" },
 });
 
 async function greenhouseDescription(content: string): Promise<string> {
-  const result = await fetchGreenhouseJobs("acme", "Acme", async () => response({ jobs: [{
+  const result = await readGreenhouse("acme", async () => response({ jobs: [{
     id: 1, title: "Engineer", content, absolute_url: "https://boards.greenhouse.io/acme/jobs/1",
   }] }));
   return result.listings[0]!.description;
@@ -63,7 +62,7 @@ for (const unit of ["<", "<script>", "<style ", "&lt;"]) {
 // Lever Postings API: `descriptionPlain` holds only the opening and body. The requirement
 // bullets are in `lists` and the closing text in `additional(Plain)`.
 test("Lever posting text includes requirement lists, pay and closing text", async () => {
-  const result = await fetchLeverJobs("acme", "Acme", async () => response([{
+  const result = await readLever("acme", async () => response([{
     id: "p-1", text: "Backend Engineer", hostedUrl: "https://jobs.lever.co/acme/p-1",
     descriptionPlain: "Join our platform team.\n",
     lists: [
@@ -86,7 +85,7 @@ test("Lever posting text includes requirement lists, pay and closing text", asyn
 });
 
 test("a Lever posting without lists keeps its plain description", async () => {
-  const result = await fetchLeverJobs("acme", "Acme", async () => response([{
+  const result = await readLever("acme", async () => response([{
     id: "p-2", text: "Designer", hostedUrl: "https://jobs.lever.co/acme/p-2",
     description: "<div>Design &amp; ship</div>", lists: "unexpected",
   }]));

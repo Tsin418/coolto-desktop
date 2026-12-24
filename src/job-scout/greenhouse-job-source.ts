@@ -1,12 +1,5 @@
 import type { JobSourceListing } from "../agent-task/browser-lead-types.js";
-import {
-  assertSourceKey,
-  decodeHtmlEntitiesOnce,
-  plainText,
-  readJson,
-  type JobSourceFetch,
-  type JobSourceResult,
-} from "./job-source-fetch.js";
+import { decodeHtmlEntitiesOnce, plainText } from "./job-source-text.js";
 
 export interface GreenhouseJob {
   id?: unknown;
@@ -15,25 +8,6 @@ export interface GreenhouseJob {
   content?: unknown;
   absolute_url?: unknown;
   updated_at?: unknown;
-}
-
-export async function fetchGreenhouseJobs(
-  boardToken: string,
-  company: string,
-  fetcher: JobSourceFetch = fetch,
-  signal?: AbortSignal,
-): Promise<JobSourceResult> {
-  const key = assertSourceKey(boardToken, "Greenhouse board token");
-  const value = await readJson(fetcher(
-    `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(key)}/jobs?content=true`,
-    signal ? { signal } : {},
-  ), "Greenhouse");
-  const jobs = (value as { jobs?: unknown })?.jobs;
-  if (!Array.isArray(jobs)) throw new Error("Greenhouse jobs 响应格式无效");
-  return {
-    company: company.trim() || key,
-    listings: jobs.map((job) => greenhouseListing(job as GreenhouseJob, company || key)),
-  };
 }
 
 export function greenhouseListing(job: GreenhouseJob, company: string): JobSourceListing {

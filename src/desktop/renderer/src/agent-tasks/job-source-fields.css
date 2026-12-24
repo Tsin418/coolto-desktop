@@ -1,0 +1,9 @@
+.job-source-fields ul { margin: 0; padding: 0; display: grid; gap: 6px; list-style: none; }
+.job-source-fields li { padding: 7px 6px 7px 12px; border-radius: 9px; background: var(--surface); display: flex; align-items: center; gap: 8px; }
+.job-source-fields li > div { min-width: 0; margin-right: auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; }
+.job-source-fields li strong { font-size: .8125rem; font-weight: 600; }
+.job-source-fields li small { color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
+.job-source-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.job-source-offered { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: .75rem; }
+.job-source-offered button { min-height: 26px; padding: 0 9px; border-radius: 7px; background: var(--surface); color: var(--text); display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; }
+.job-source-offered button:hover:not(:disabled) { background: var(--surface-strong); }

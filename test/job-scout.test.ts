@@ -7,10 +7,10 @@ import {
   MemoryAgentHarnessStatePersistence,
 } from "../src/agent-task/agent-harness-state-repository.js";
 import type { JobSourceListing } from "../src/agent-task/browser-lead-types.js";
-import { fetchGreenhouseJobs } from "../src/job-scout/greenhouse-job-source.js";
-import { fetchLeverJobs } from "../src/job-scout/lever-job-source.js";
+import { leverListing } from "../src/job-scout/lever-job-source.js";
 import { JobScoutController } from "../src/job-scout/job-scout-controller.js";
 import { TaskLifecycleController } from "../src/agent-task/task-lifecycle-controller.js";
+import { readGreenhouse, readLever } from "./support/job-board-listings.js";
 
 const response = (value: unknown) => new Response(JSON.stringify(value), {
   status: 200,
@@ -18,7 +18,7 @@ const response = (value: unknown) => new Response(JSON.stringify(value), {
 });
 
 test("Greenhouse and Lever public adapters normalize published jobs", async () => {
-  const greenhouse = await fetchGreenhouseJobs("example", "Acme", async () =>
+  const greenhouse = await readGreenhouse("example", async () =>
     response({ jobs: [{
       id: 42, title: "Backend Engineer", location: { name: "Hong Kong" },
       content: "<p>Build &amp; scale APIs</p>",
@@ -28,13 +28,12 @@ test("Greenhouse and Lever public adapters normalize published jobs", async () =
   );
   assert.equal(greenhouse.listings[0]?.description, "Build & scale APIs");
 
-  const lever = await fetchLeverJobs("example", "Beta", async () =>
-    response([{ id: "job-1", text: "Platform Engineer",
-      hostedUrl: "https://jobs.lever.co/beta/job-1",
-      descriptionPlain: "Build platforms", workplaceType: "hybrid",
-      categories: { location: "Hong Kong" }, createdAt: 1_787_472_000_000 }]),
-  );
-  assert.equal(lever.listings[0]?.workplaceType, "hybrid");
+  const posting = { id: "job-1", text: "Platform Engineer",
+    hostedUrl: "https://jobs.lever.co/beta/job-1",
+    descriptionPlain: "Build platforms", workplaceType: "hybrid",
+    categories: { location: "Hong Kong" }, createdAt: 1_787_472_000_000 };
+  assert.equal(leverListing(posting, "Beta").workplaceType, "hybrid");
+  const lever = await readLever("example", async () => response([posting]));
   assert.equal(lever.listings[0]?.location, "Hong Kong");
 });
 
@@ -141,9 +140,9 @@ async function setup() {
 
 test("a company page that is not there is named, not only an HTTP code", async () => {
   const answer = (status: number) => async () => new Response("{}", { status });
-  await assert.rejects(fetchGreenhouseJobs("acme", "Acme", answer(404)), /没有找到.*招聘页.*404/u);
-  await assert.rejects(fetchLeverJobs("acme", "Acme", answer(404)), /没有找到.*招聘页.*404/u);
-  await assert.rejects(fetchLeverJobs("acme", "Acme", answer(503)), /暂时无法读取.*503/u);
-  await assert.rejects(fetchLeverJobs("acme", "Acme", async () => { throw new TypeError("fetch failed"); }),
-    /连接不上 Lever/u);
+  await assert.rejects(readGreenhouse("acme", answer(404)), /没有找到公开的招聘页/u);
+  await assert.rejects(readLever("acme", answer(404)), /没有找到公开的招聘页/u);
+  await assert.rejects(readLever("acme", answer(503)), /暂时读不了/u);
+  await assert.rejects(readLever("acme", async () => { throw new TypeError("fetch failed"); }),
+    /连接不上，请检查网络/u);
 });

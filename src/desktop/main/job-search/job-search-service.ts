@@ -1,7 +1,6 @@
 /** The job search of one user: asks public sources, keeps followed companies, saves what is picked. */
 import type { CompanyBoards } from "../../../job-search/board-reader.js";
 import { type FollowedCompany, followed, MAX_FOLLOWED, withReading } from "../../../job-search/followed-companies.js";
-import { JOB_BOARDS } from "../../../job-search/boards/index.js";
 import type { BoardAddress } from "../../../job-search/boards/board-address.js";
 import { nameFromKey } from "../../../job-search/boards/types.js";
 import { KNOWN_COMPANIES } from "../../../job-search/company-list.js";
@@ -11,7 +10,7 @@ import { MAX_DISMISSED, type SavedSearchState, savedSearchState, type SearchStat
 import { jobSearchSource } from "../../../job-search/sources/index.js";
 import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FoundJobView, JobBoardView, JobSearchResult, JobSearchState, SaveFoundJobsResult } from "../../shared/types.js";
-import { jobView, stateView, type ViewContext } from "./job-search-views.js";
+import { boardView, jobView, stateView, type ViewContext } from "./job-search-views.js";
 import { savedJobsByUrl, saveFoundJobs, type JobLibrary } from "./saved-jobs.js";
 
 export interface JobSearchDeps {
@@ -147,8 +146,8 @@ export class JobSearchService {
 
   public async board(address: string): Promise<JobBoardView> {
     const found = await this.deps.boards.locate(address);
-    const { company, total } = await this.deps.boards.read(found.provider, found.sourceKey, { keyword: "", city: "" });
-    return { ...found, company: companyName(found, company), pageUrl: JOB_BOARDS[found.provider].pageUrl(found.sourceKey), open: total };
+    const page = await this.deps.boards.read(found.provider, found.sourceKey, { keyword: "", city: "" });
+    return boardView(found, companyName(found, page.company), page);
   }
 
   async #checked(company: FollowedCompany, mustRead = false): Promise<FollowedCompany> {

@@ -16,7 +16,7 @@ function lead(index: number, overrides: Partial<JobScoutLeadView> = {}): JobScou
 
 function tools(leads: JobScoutLeadView[]) {
   const controller = {
-    fetch: async () => structuredClone(leads),
+    fetch: async () => ({ leads: structuredClone(leads), note: "读到 1 家公司" }),
     list: async () => structuredClone(leads),
   } as unknown as JobScoutController;
   const byName = new Map(createJobScoutTools(controller).map((tool) => [tool.name, tool]));

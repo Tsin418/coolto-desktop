@@ -16,7 +16,7 @@ const userData = await mkdtemp(join(tmpdir(), "coolto-runtime-harness-"));
   },
 };
 const electronNames = ["BrowserWindow", "IpcMain", "Notification", "Session", "WebContents",
-  "WebContentsView", "contextBridge", "dialog", "ipcMain", "ipcRenderer", "session", "shell", "webUtils"];
+  "WebContentsView", "contextBridge", "dialog", "ipcMain", "ipcRenderer", "net", "session", "shell", "webUtils"];
 const stubSource = [
   "const stub = globalThis.__cooltoRuntimeHarnessStub;",
   "export const app = stub.app; export const safeStorage = stub.safeStorage;",

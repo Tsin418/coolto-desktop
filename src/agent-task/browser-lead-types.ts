@@ -1,10 +1,13 @@
-export type JobScoutApiProvider = "greenhouse" | "lever";
+import type { BoardProvider } from "../job-search/boards/board-address.js";
+
+/** The recruiting systems whose published jobs can be read. */
+export type JobScoutApiProvider = BoardProvider;
 export interface BrowserLeadV1 {
   version: 1;
   id: string;
   ownerId: string;
   taskId: string;
-  source: "greenhouse" | "lever";
+  source: JobScoutApiProvider;
   sourceKey: string;
   externalId: string;
   dedupeKey: string;

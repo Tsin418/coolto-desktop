@@ -6,6 +6,7 @@ import type {
   MailScheduleLoopPrepareInput,
   ResumeJobLoopPrepareInput,
 } from "../../shared/types.js";
+import { isBoardProvider, MAX_SOURCE_KEY_CHARS } from "../../../job-search/boards/board-address.js";
 import type { UserServices } from "../user-services.js";
 import {
   listAgentTaskViews,
@@ -158,12 +159,12 @@ export function parseResumeJobLoopInput(value: unknown): ResumeJobLoopPrepareInp
     resumeId: text(input.resumeId, "resumeId", 200),
     sources: input.sources.map((source, index) => {
       const item = object(source, ["provider", "sourceKey", "company"]);
-      if (item.provider !== "greenhouse" && item.provider !== "lever") {
+      if (!isBoardProvider(item.provider)) {
         throw new Error(`sources[${index}].provider 无效`);
       }
       return {
         provider: item.provider,
-        sourceKey: text(item.sourceKey, `sources[${index}].sourceKey`, 100),
+        sourceKey: text(item.sourceKey, `sources[${index}].sourceKey`, MAX_SOURCE_KEY_CHARS),
         company: text(item.company, `sources[${index}].company`, 300),
       };
     }),

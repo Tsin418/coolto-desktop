@@ -64,7 +64,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
     setWatch: (watch) => changed({ watch }),
     seen: (id) => changed({ companies: state.companies.map((company) => company.id === id
       ? { ...company, newCount: 0, jobs: company.jobs.map((item) => ({ ...item, isNew: false })) } : company) }),
-    board: async () => ({ provider: "greenhouse", sourceKey: "harborlabs", company: "Harbor Labs", pageUrl: "https://job-boards.greenhouse.io/harborlabs", open: 42 }),
+    board: async () => ({ provider: "greenhouse", sourceKey: "harborlabs", company: "Harbor Labs", pageUrl: "https://job-boards.greenhouse.io/harborlabs", open: 42, applyHosts: [] }),
     onChanged: () => () => undefined,
   };
 }

@@ -72,7 +72,15 @@ export interface SaveFoundJobsResult {
 }
 
 /** The careers page behind an address, for a task that reads it. */
-export interface JobBoardView { provider: BoardProvider; sourceKey: string; company: string; pageUrl: string; open: number | null }
+export interface JobBoardView {
+  provider: BoardProvider;
+  sourceKey: string;
+  company: string;
+  pageUrl: string;
+  open: number | null;
+  /** Sites of the company itself where its jobs are applied for; empty when the system does it. */
+  applyHosts: string[];
+}
 
 export interface JobSearchDesktopApi {
   state(): Promise<JobSearchState>;

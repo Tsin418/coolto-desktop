@@ -30,7 +30,7 @@ import { createResumeGenerationFollowUp, createResumeOutputRepetitionRecovery, c
 import { didOtherWork, userChangeDone, type CurrentUserMessage } from "./user-draft-edit.js";
 import { createResumeInteractionStop } from "./resume-interaction-stop.js";
 import type { AgentTaskProposalService } from "./agent-task/agent-task-proposal-service.js";
-import { JobScoutController } from "../../job-scout/job-scout-controller.js";
+import { createJobScout } from "./job-search/job-boards.js";
 import type { ApplicationProposalService } from "./application-library/application-proposal-service.js";
 import { ApplicationSubmissionService } from "./agent-task/application-submission-service.js";
 import type { ApplicationSyncStore } from "./application-library/application-sync-store.js";
@@ -129,7 +129,7 @@ export class AgentContextFactory {
       deps.agentHarness,
       (reason) => deps.browserPageOperator.revokeWriteAccess(reason),
     );
-    const jobScout = new JobScoutController(conversationId, deps.agentHarness);
+    const jobScout = createJobScout(conversationId, deps.agentHarness);
     const inboxSignals = new InboxSignalController(
       conversationId, deps.agentHarness, deps.mailConnections,
       [new GmailInboxAdapter(), new OutlookInboxAdapter()], deps.applications,

@@ -46,6 +46,7 @@
     "qa:phase-4-c3": "node scripts/run-phase-4-c3-gates.mjs",
     "qa:phase-2:ui": "node scripts/run-profile-pref-ui-qa.mjs",
     "qa:job-scout": "node --import tsx scripts/run-job-scout-qa.ts",
+    "qa:job-sources": "node --import tsx scripts/check-job-sources.ts",
     "smoke:desktop-chat": "node scripts/run-desktop-chat-smoke.mjs",
     "desktop:driver": "node scripts/coolto-desktop-driver.mjs",
     "pdf:export": "npm run desktop:build && esbuild src/cli/pdf-export-entry.ts --bundle --platform=node --format=cjs --external:electron --outfile=out/cli/pdf-export-entry.cjs && electron out/cli/pdf-export-entry.cjs",
