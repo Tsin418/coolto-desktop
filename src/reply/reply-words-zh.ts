@@ -97,7 +97,7 @@ const BODIES: Readonly<Record<ReplyKind, Body>> = {
   ],
   extend: (facts) => [
     `非常感谢${job(facts)}的 Offer。`,
-    `我需要一点时间认真考虑${facts.replyBy ? `（目前的答复期限是${dayText(facts.replyBy, "zh")}）` : ""}，` +
+    `我需要一点时间认真考虑${facts.replyBy ? `，目前的答复期限是${dayText(facts.replyBy, "zh")}` : ""}，` +
       (facts.extendTo ? `能否将答复期限延长到${dayText(facts.extendTo, "zh")}？` : "能否将答复期限宽限几天？"),
     "感谢理解，期待您的回复。",
   ],
