@@ -15,7 +15,7 @@ import "./paste-job.css";
 const SHOWN_MS = 6_000;
 
 const props = defineProps<{ shell: AppShell }>();
-const { jobsSaved, openAsset } = props.shell;
+const { activeView, jobsSaved, openAsset } = props.shell;
 const seed = shallowRef<JdSeed>();
 const collected = ref<{ jdId: string; name: string }>();
 let saving = "";
@@ -73,7 +73,7 @@ onBeforeUnmount(forget);
     @back="adding.back"
     @existing="openExisting"
   />
-  <div v-if="collected" class="job-collected" role="status" data-testid="job-collected">
+  <div v-if="collected" class="job-collected" :class="{ 'in-chat': activeView === 'chat' }" role="status" data-testid="job-collected">
     <CircleCheck :size="16" aria-hidden="true" />
     <span>{{ $tf('已收下：{job}', { job: collected.name }) }}</span>
     <button type="button" class="small-secondary-button" @click="openAsset('jd', collected.jdId); forget()">{{ $t('查看') }}</button>

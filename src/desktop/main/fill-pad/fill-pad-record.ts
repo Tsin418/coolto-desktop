@@ -44,7 +44,7 @@ export async function undoFromPad(sources: PadRecordSources, record: PadRecorded
   // Deleted on the applications page meanwhile, there is nothing left to take back.
   if (!await sources.exists(record.applicationId)) return;
   if (await recordStamp(record.applicationId, sources) !== record.stamp) {
-    throw new Error("这条投递记录之后改过了，要删除请到「投递」里处理");
+    throw new Error("这条投递记录之后改过了，要删除请到「投递与面试」里处理");
   }
   await sources.execute((await sources.prepareDelete(record.applicationId)).id);
 }

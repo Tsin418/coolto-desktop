@@ -11,6 +11,7 @@ import AppMainWorkspace from "./app/AppMainWorkspace.vue";
 import ApplyNotices from "./app/ApplyNotices.vue";
 import ApplySheet from "./app/ApplySheet.vue";
 import ShellNotice from "./app/ShellNotice.vue";
+import { pageTurn } from "./app/leave-dialogs";
 import ReplyHost from "./reply/ReplyHost.vue";
 import { useAppLifecycle } from "./app/use-app-lifecycle";
 import { useAppShell } from "./app/use-app-shell";
@@ -150,7 +151,7 @@ function restartTour(): void {
         :shell="shell"
         :controller="onboarding"
       />
-      <AppMainWorkspace v-else ref="mainWorkspace" :shell="shell" />
+      <AppMainWorkspace v-else :key="pageTurn" ref="mainWorkspace" :shell="shell" />
       <Transition name="overlay-fade">
         <ApplySheet v-if="applyingJobId || applySummary" :shell="shell" :jd-id="applyingJobId" />
       </Transition>

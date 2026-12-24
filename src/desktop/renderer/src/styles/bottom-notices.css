@@ -1,0 +1,14 @@
+/* Notices of different features may be up at the same moment. They stand on top of each other, so that none
+   covers the button of another: the waiting queue, the undo of the page, the job just saved, and last why a
+   button did nothing. In a chat they hang from the top, as the message box is at the bottom. */
+body { --queue-notices: 0px; --undo-bar: 0px; --job-notice: 0px; }
+body:has(.apply-notice) { --queue-notices: 54px; }
+body:has(.apply-notice + .apply-notice) { --queue-notices: 108px; }
+body:has(.tracker-action-bar, .today-view .today-done) { --undo-bar: 54px; }
+body:has(.job-collected) { --job-notice: 58px; }
+
+.job-collected { bottom: calc(24px + var(--queue-notices) + var(--undo-bar)); }
+.job-collected.in-chat { top: calc(60px + var(--queue-notices)); bottom: auto; }
+.shell-notice { bottom: calc(22px + var(--queue-notices) + var(--undo-bar) + var(--job-notice)); }
+.shell-notice.in-chat { top: calc(60px + var(--queue-notices) + var(--job-notice)); bottom: auto; }
+.shell-notice + .shell-notice { margin-block: 54px; }

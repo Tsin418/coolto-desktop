@@ -27,6 +27,10 @@ const STAYS = ".reply-dialog, .profile-dialog";
 const goesWithPage = (form: FormNode): boolean =>
   form.matches('[aria-modal="true"]') ? !form.matches(STAYS) : form.closest(".apply-sheet") !== null;
 
+/** A dialog of the page that is shown, typed into or not. */
+export const pageDialogOpen = (): boolean => [...document.querySelectorAll('[aria-modal="true"]')]
+  .some((dialog) => !dialog.matches(`${STAYS}, ${NOT_WORK}, .apply-sheet, [data-testid="open-forms"]`));
+
 /** Dialogs and page forms somebody has typed into. Saving or cancelling closes one, and it is forgotten. */
 export class OpenForms {
   #edited = new Set<FormNode>();
