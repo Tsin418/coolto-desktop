@@ -1,4 +1,4 @@
-export const PRIVACY_POLICY_VERSION = "privacy-2026-12-23-v1" as const;
+export const PRIVACY_POLICY_VERSION = "privacy-2026-12-24-v1" as const;
 
 export type ExportSnapshotMode =
   | "synchronized"

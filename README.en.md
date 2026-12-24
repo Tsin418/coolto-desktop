@@ -149,7 +149,8 @@ It asks for the passphrase without showing it. The output is **unencrypted** JSO
 | --- | --- |
 | The Agent works on a task | Your configured model endpoint. This includes the current chat and any experience, JD, resume or material text the task needs |
 | You give it a job or web page link | That website |
-| Reading public job listings | The public Greenhouse or Lever API |
+| Searching for jobs | The public listings of Tencent, DiDi and Baidu, the NCSS graduate job service, Workable, Himalayas, Jobicy and the Hong Kong government. Only the keyword and city are sent; no model is involved |
+| Looking at companies you follow, or a background task reading jobs | The public careers page of that company (Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Workable, Recruitee, Personio, Teamtailor or Moka). Followed companies are read every 6 hours while the app is open; you can turn this off |
 | Using the built-in browser | Sites you or the Agent open. Text that is not a URL typed into the address bar is searched on Bing |
 | Connecting Gmail or Outlook (optional) | Google or Microsoft, with read permission only. You enter your own OAuth client ID in Settings |
 | You click "Check for updates" (installed builds only) | GitHub Releases. Nothing is checked at startup, and downloading and installing each need their own click |
@@ -170,7 +171,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a 
 
 - **There is no interview training or mock interview.** An "interview" in the tracker is only a schedule entry with notes.
 - **It does not remember the form fields of each job site.** The app can store common answers you have confirmed, but it has no per-site memory of form structure.
-- **Job site support is limited.** BOSS Zhipin, JobsDB Hong Kong and LinkedIn are only "candidates": the Agent can read and match there, but cannot fill in, upload or submit. Greenhouse and Lever are used only to find jobs and are not verified places to apply. See the [site support boundary](local-docs/site-support-boundary.md) (Chinese).
+- **Job site support is limited.** BOSS Zhipin, JobsDB Hong Kong and LinkedIn are only "candidates": the Agent can read and match there, but cannot fill in, upload or submit. The public sources used to find jobs are not verified places to apply. See the [site support boundary](local-docs/site-support-boundary.md) (Chinese).
 - **Controlled form filling and submission has been accepted only on the local test pages in this repository.** Do not treat it as reliable automatic applying.
 - **Connecting a mailbox needs your own client ID.** Google's testing mode asks you to sign in again every 7 days, and Outlook needs an Azure account. The simplest way needs no setup: paste the email into the chat or the tracker, or drop an `.eml` file there. Mailboxes are checked only while the app is open.
 - A chat attachment can be at most 20 MB. A scanned PDF has no text layer: add it to the material library, which reads the text from the picture, and check the result.

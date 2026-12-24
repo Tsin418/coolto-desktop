@@ -35,7 +35,7 @@ export class PoliteJobFetcher {
     this.#concurrent = limits.concurrent ?? 4;
     this.#spacingMs = limits.spacingMs ?? 400;
     this.#timeoutMs = limits.timeoutMs ?? 15_000;
-    this.#maxBytes = limits.maxBytes ?? 12_000_000;
+    this.#maxBytes = limits.maxBytes ?? 30_000_000;
   }
 
   /** A reader for one source: it can ask only the hosts of that source. */
