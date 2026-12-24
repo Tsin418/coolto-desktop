@@ -8,6 +8,7 @@ import {
   type RepositorySort,
   type ResumeFilter,
 } from "./job-repository-filter.js";
+import { NO_DIRECTION, rankJobs, type JobDirection } from "../apply/apply-priority.js";
 import type { JobRepositoryNavigationState } from "./job-repository-navigation.js";
 
 /** What is searched for, filtered and selected in the list of jobs or of resumes. */
@@ -15,6 +16,8 @@ export function useRepositoryNavigation(
   start: JobRepositoryNavigationState,
   snapshot: Ref<JobRepositorySnapshot>,
   changed: (state: JobRepositoryNavigationState) => void,
+  /** The roles and cities the user wants, for the order to apply in. */
+  direction: Ref<JobDirection> = ref(NO_DIRECTION),
 ) {
   const { view } = start;
   const query = ref(start.query);
@@ -25,7 +28,17 @@ export function useRepositoryNavigation(
   const selectedResumeId = ref<string | null>(start.selectedResumeId);
   const detailOpen = ref(start.detailOpen);
 
-  const jds = computed(() => filterJds(snapshot.value.jds, query.value, jobFilter.value, sort.value));
+  const listed = computed(() => filterJds(snapshot.value.jds, query.value, jobFilter.value, sort.value));
+  /** Why a job stands where it does; only jobs still to apply for have an answer. */
+  const ranked = computed(() => sort.value === "priority" && view === "jobs"
+    ? rankJobs(listed.value.filter((jd) => !jd.applications.length), direction.value) : []);
+  const reasons = computed(() => new Map(ranked.value.map(({ id, reason }) => [id, reason])));
+  const jds = computed(() => {
+    if (!ranked.value.length) return listed.value;
+    const at = new Map(ranked.value.map(({ id }, index) => [id, index]));
+    // Those applied for already follow, in the order they had.
+    return [...listed.value].sort((left, right) => (at.get(left.id) ?? at.size) - (at.get(right.id) ?? at.size));
+  });
   const resumes = computed(() =>
     filterResumes(snapshot.value.resumes, query.value, resumeFilter.value, sort.value));
 
@@ -70,7 +83,7 @@ export function useRepositoryNavigation(
   }));
 
   return {
-    clearFilters, detailOpen, jds, jobFilter, query, resumeFilter, resumes, selectJd, selectResume,
+    clearFilters, detailOpen, jds, jobFilter, query, reasons, resumeFilter, resumes, selectJd, selectResume,
     selectedJdId, selectedResumeId, showJd, showResume, sort, view,
   };
 }

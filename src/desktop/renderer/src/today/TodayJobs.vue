@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Bell, BellOff } from "@lucide/vue";
+import { computed } from "vue";
 
 import type { Reminder } from "@desktop/types";
 import { taskName } from "../../../../tracker/deadlines.js";
@@ -8,18 +9,30 @@ import TodaySection from "./TodaySection.vue";
 import { clockLabel, dayLabel, jobName } from "./today-text";
 
 const SHOWN = 5;
-defineProps<{
-  deadlines: TodayDeadline[]; jobs: TodayJob[]; now: number;
-  muted: ReadonlySet<string>; busy: ReadonlySet<string>;
+const props = defineProps<{
+  deadlines: TodayDeadline[];
+  jobs: TodayJob[];
+  now: number;
+  muted: ReadonlySet<string>;
+  busy: ReadonlySet<string>;
+  /** Why each job stands where it does. */
+  reasons?: ReadonlyMap<string, string> | undefined;
 }>();
 defineEmits<{
-  apply: [jdId: string]; open: [applicationId: string]; all: [];
+  apply: [jdId: string]; applyMany: [jdIds: string[]]; open: [applicationId: string]; all: [];
   finish: [reminder: Reminder]; mute: [key: string, muted: boolean];
 }>();
+
+/** Those about to close are not applied for either, and are the first to go. */
+const due = computed(() => props.deadlines.flatMap((item) => "job" in item ? [item.job.id] : []));
+const queue = computed(() => [...due.value, ...props.jobs.map(({ id }) => id)]);
 </script>
 
 <template>
   <TodaySection v-if="deadlines.length" :title="$t('快到截止日期')" :count="deadlines.length">
+    <template v-if="!jobs.length && due.length > 1" #action>
+      <button type="button" class="small-secondary-button" @click="$emit('applyMany', queue)">{{ $tf('连续投递 {count} 个', { count: queue.length }) }}</button>
+    </template>
     <li v-for="item in deadlines" :key="'job' in item ? item.job.id : item.deadline.key" class="today-row">
       <template v-if="'job' in item">
         <div class="today-copy"><strong>{{ item.job.title }}</strong>
@@ -49,10 +62,15 @@ defineEmits<{
     </li>
   </TodaySection>
   <TodaySection v-if="jobs.length" :title="$t('还没投的岗位')" :count="jobs.length">
+    <template v-if="queue.length > 1" #action>
+      <button type="button" class="small-secondary-button" @click="$emit('applyMany', queue)">
+        {{ $tf(due.length ? '连续投递 {count} 个（含快截止的）' : '连续投递 {count} 个', { count: queue.length }) }}
+      </button>
+    </template>
     <li v-for="job in jobs.slice(0, SHOWN)" :key="job.id" class="today-row">
       <div class="today-copy"><strong>{{ job.title }}</strong>
         <p><span v-if="job.company">{{ job.company }}</span>
-          <span>{{ $tf('{day}存下', { day: dayLabel(Date.parse(job.createdAt), now) }) }}</span></p></div>
+          <span>{{ reasons?.get(job.id) ?? $tf('{day}存下', { day: dayLabel(Date.parse(job.createdAt), now) }) }}</span></p></div>
       <div class="today-actions">
         <button type="button" class="small-secondary-button" @click="$emit('apply', job.id)">{{ $t('去投递') }}</button></div>
     </li>

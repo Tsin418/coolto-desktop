@@ -7,7 +7,8 @@ export type RepositoryView = "jobs" | "resumes";
 export type JobFilter = "" | "with_resumes" | "without_resumes" | "applied" | "archived" | "conflict";
 export type ResumeFilter = "" | "targeted" | "generic" | "archived" |
   "local_only" | "user_original" | "conflict";
-export type RepositorySort = "recent" | "added" | "company" | "title";
+/** "priority" is the order to apply in; the list itself orders jobs that way, see `use-repository-navigation`. */
+export type RepositorySort = "recent" | "added" | "company" | "title" | "priority";
 
 /** Every word of the query has to occur, so "蓝鲸 后端" finds the job of that company. */
 export function filterJds(

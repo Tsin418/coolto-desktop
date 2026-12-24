@@ -8,6 +8,7 @@ import {
 import { conversationTitle } from "./chat/conversation-list";
 import { useChatAnnouncements } from "./chat/use-chat-announcements";
 import AppMainWorkspace from "./app/AppMainWorkspace.vue";
+import ApplyNotices from "./app/ApplyNotices.vue";
 import ApplySheet from "./app/ApplySheet.vue";
 import ShellNotice from "./app/ShellNotice.vue";
 import { useAppLifecycle } from "./app/use-app-lifecycle";
@@ -45,6 +46,7 @@ const {
 const {
   activeView,
   applyingJobId,
+  applyQueue,
   booting,
   chooseResumePreview,
   choosingStartPage,
@@ -77,6 +79,8 @@ const {
   showMaterials,
 } = shell;
 const onboarding = useOnboarding(shell);
+
+const applySummary = applyQueue.summary;
 
 function restartTour(): void {
   closeSettings();
@@ -139,8 +143,9 @@ function restartTour(): void {
       />
       <AppMainWorkspace v-else ref="mainWorkspace" :shell="shell" />
       <Transition name="overlay-fade">
-        <ApplySheet v-if="applyingJobId" :shell="shell" :jd-id="applyingJobId" />
+        <ApplySheet v-if="applyingJobId || applySummary" :shell="shell" :jd-id="applyingJobId" />
       </Transition>
+      <ApplyNotices :shell="shell" />
       <ShellNotice :shell="shell" @back="guardNavigation(showChat)" />
       <Transition name="overlay-fade">
         <ConversationDialog

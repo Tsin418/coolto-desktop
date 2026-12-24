@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BriefcaseBusiness, FileText, Link, Star } from "@lucide/vue";
+import { BriefcaseBusiness, FileText, Link, Square, SquareCheck, Star } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 
 import type {
@@ -31,6 +31,10 @@ const props = defineProps<{
   selectedId: string | undefined;
   /** What is searched for, filtered and sorted by: another one starts the list at its top again. */
   listKey?: string | undefined;
+  /** Ticked jobs while several are being chosen; then a click ticks instead of opening. */
+  picked?: ReadonlySet<string> | undefined;
+  /** Why a job stands where it does, when the list is in the order to apply in. */
+  reasons?: ReadonlyMap<string, string> | undefined;
 }>();
 
 /** Hundreds of saved jobs at once take most of a second to draw; more come as the user scrolls. */
@@ -51,6 +55,7 @@ defineExpose({ scrolled });
 
 defineEmits<{
   selectJd: [id: string];
+  pick: [id: string];
   selectResume: [entryId: string];
   selectDeliveryFile: [entryId: string];
 }>();
@@ -66,12 +71,17 @@ defineEmits<{
         :class="{ active: selectedId === jd.id, archived: jd.archived }"
         :aria-current="selectedId === jd.id ? 'true' : undefined"
         type="button"
-        @click="$emit('selectJd', jd.id)"
+        :role="picked ? 'checkbox' : undefined"
+        :aria-checked="picked ? picked.has(jd.id) : undefined"
+        :disabled="picked ? jd.archived || jd.applications.length > 0 : false"
+        :title="picked && jd.applications.length ? $t('已经投过') : undefined"
+        @click="picked ? $emit('pick', jd.id) : $emit('selectJd', jd.id)"
       >
-      <BriefcaseBusiness :size="17" aria-hidden="true" />
+      <component :is="!picked ? BriefcaseBusiness : picked.has(jd.id) ? SquareCheck : Square" :size="17" aria-hidden="true" />
       <span class="repository-asset-copy">
         <strong>{{ jd.title }}</strong>
         <small v-if="jobSubtitle(jd)">{{ jobSubtitle(jd) }}</small>
+        <small v-if="reasons?.has(jd.id)" class="repository-row-reason">{{ reasons.get(jd.id) }}</small>
         <span class="repository-row-facts">
           <span>{{ $tf('{count} 份关联简历', { count: relatedResumeCount(jd) }) }}</span>
           <span>{{ $tf('{count} 次投递', { count: jd.applicationSummary.total }) }}</span>

@@ -5,6 +5,7 @@ import { computed, nextTick, useTemplateRef, watch } from "vue";
 import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
 import { joinSentences, translate, translateFormat } from "../i18n/locale";
 import { shortDate } from "../job-assets/job-repository-labels";
+import { firstClick } from "./first-click";
 import type { ApplyResumeOption } from "./apply-resume-options";
 import type { ApplyActions } from "./use-apply-actions";
 
@@ -47,7 +48,7 @@ const already = computed(() => last.value
         <button ref="cancel" class="secondary-button" type="button" @click="repeated = undefined">{{ $t('取消') }}</button>
         <button class="primary-button" type="button" :disabled="Boolean(busy)" @click="recordApplied(true)">{{ $t('再记一次') }}</button>
       </template>
-      <button v-else ref="record" :class="started ? 'primary-button' : 'secondary-button'" class="icon-label" type="button" :disabled="Boolean(busy)" @click="recordApplied(false)">
+      <button v-else ref="record" :class="started ? 'primary-button' : 'secondary-button'" class="icon-label" type="button" :disabled="Boolean(busy)" @click="firstClick($event, () => recordApplied(false))">
         <Check :size="15" aria-hidden="true" />{{ $t('我投了') }}
       </button>
     </div>

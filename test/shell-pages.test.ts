@@ -84,6 +84,7 @@ test("the apply panel closes once the application is recorded or a chat about it
   const panel = useApplyPanel({
     showTracker: (context: unknown) => { shown.push(context); },
     startJdAction: async () => free,
+    queue: { current: () => undefined, dismissSummary: () => undefined },
   });
   panel.openApply("jd-1");
   await panel.startChatFromApply("generate", "jd-1", "后端工程师");
@@ -92,9 +93,14 @@ test("the apply panel closes once the application is recorded or a chat about it
   await panel.startChatFromApply("generate", "jd-1", "后端工程师");
   assert.equal(panel.applyingJobId.value, undefined);
 
+  // Recording no longer leaves the page: the user was working there. The record is offered instead.
   panel.openApply("jd-2");
-  panel.applicationRecorded("app-1");
+  await panel.applicationRecorded("app-1", "星河");
   assert.equal(panel.applyingJobId.value, undefined);
+  assert.deepEqual(shown, []);
+  assert.deepEqual(panel.recordedApplication.value, { applicationId: "app-1", name: "星河" });
+  panel.showRecorded("app-1");
+  assert.equal(panel.recordedApplication.value, undefined);
   panel.recordFromApply({ jdId: "jd-2" });
   assert.deepEqual(shown, [{ applicationId: "app-1" }, { create: { jdId: "jd-2" } }]);
 });

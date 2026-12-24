@@ -10,6 +10,7 @@ import ApplyMailFields from "./ApplyMailFields.vue";
 import ApplyResumePicker from "./ApplyResumePicker.vue";
 import ApplyTextEditor from "./ApplyTextEditor.vue";
 import ApplyWayPicker from "./ApplyWayPicker.vue";
+import { carriedResume, type ApplyCarried } from "./apply-carry";
 import { useApplyActions } from "./use-apply-actions";
 import { useApplyJob } from "./use-apply-job";
 import { useApplyText } from "./use-apply-text";
@@ -17,18 +18,20 @@ import "../styles/apply-job.css";
 import "../styles/apply-job-fields.css";
 
 /** Everything one application needs in one place: resume, message, common answers, where to apply, and the record. */
-const props = defineProps<{ jdId: string }>();
+const props = defineProps<{ jdId: string; carried?: ApplyCarried | undefined }>();
 const emit = defineEmits<{
   close: [];
   /** The application is recorded; the shell shows it. */
-  recorded: [applicationId: string];
+  recorded: [applicationId: string, jobName: string];
+  /** The resume or way the user picked or applied with, which the next job of a queue starts from. */
+  used: [used: ApplyCarried];
   /** Opens the full record form, filled in as far as it is known. */
   record: [initial: Partial<ApplicationCreateInput>];
   /** Starts a chat about this job, for example to write a resume for it. */
   startChat: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
 }>();
 
-const panel = useApplyJob(props.jdId);
+const panel = useApplyJob(props.jdId, props.carried, (used) => emit("used", used));
 const { error, job, load, loading, ready, resume, resumes, way } = panel;
 const jobName = computed(() => `${job.value?.title ?? ""}\n${job.value?.company ?? ""}`);
 const text = useApplyText({ jdId: props.jdId, way, ready, jobName, resume: computed(() => resume.value?.choice) });
@@ -45,8 +48,13 @@ const recipient = computed({
 });
 const actions = useApplyActions({
   job, way, resume, text, jobName, attachmentName, recipient,
-  recorded: (id) => emit("recorded", id), record: (initial) => emit("record", initial),
+  recorded, record: (initial) => emit("record", initial),
 });
+function recorded(applicationId: string): void {
+  const own = carriedResume(resume.value);
+  emit("used", { way: way.value, ...(own ? { resume: own } : {}) });
+  emit("recorded", applicationId, job.value?.company || job.value?.title || "");
+}
 watch(way, () => { actions.done.value = ""; actions.error.value = ""; });
 
 function writeResume(): void {
@@ -57,6 +65,7 @@ function writeResume(): void {
 <template>
   <section class="apply-job-panel" data-testid="apply-job-panel" :aria-busy="loading">
     <ApplyJobHeader :job="job" @close="emit('close')" @open="actions.openJobPage" @open-outside="actions.openOutside" @copy-link="job?.sourceUrl && actions.copy(job.sourceUrl)" />
+    <slot name="queue" :applied="Boolean(job?.applications.length)" />
     <div class="apply-scroll app-scrollbar">
       <p v-if="loading && !job" class="apply-note">{{ $t('正在读取…') }}</p>
       <div v-else-if="error || !job || !ready" class="apply-problem" role="alert">

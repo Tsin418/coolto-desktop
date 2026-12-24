@@ -8,6 +8,8 @@ const props = defineProps<{ jobs: ApplicationJdOption[] }>();
 defineEmits<{
   /** Opens everything needed to apply for this job. */
   apply: [jdId: string];
+  /** Applies for all the jobs of this column one after another. */
+  applyMany: [jdIds: string[]];
   /** The user already applied; only the record is missing. */
   record: [job: ApplicationJdOption];
   openJob: [jdId: string];
@@ -28,6 +30,11 @@ const left = computed(() => props.jobs.length - shown.value.length);
       </div>
       <b>{{ jobs.length }}</b>
     </header>
+    <div v-if="jobs.length > 1" class="to-apply-queue">
+      <button class="small-secondary-button" type="button" @click="$emit('applyMany', jobs.map(({ id }) => id))">
+        {{ $tf('连续投递 {count} 个', { count: jobs.length }) }}
+      </button>
+    </div>
     <div class="tracker-column-list app-scrollbar">
       <article v-for="job in shown" :key="job.id" class="tracker-card to-apply-card">
         <button class="tracker-card-open" type="button" :title="$t('查看岗位')" @click="$emit('openJob', job.id)">

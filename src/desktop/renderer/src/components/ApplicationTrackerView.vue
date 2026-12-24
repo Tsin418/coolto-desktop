@@ -30,6 +30,7 @@ const emit = defineEmits<{
   openAsset: [kind: "jd" | "resume", id: string];
   /** The user wants to apply for this saved job: opens the materials for it. */
   apply: [jdId: string];
+  applyMany: [jdIds: string[]];
   applicationOpened: [applicationId: string];
   prepareInterview: [applicationId: string];
   updateFromMail: [mail: string];
@@ -159,6 +160,7 @@ function prepareInterview(): void {
       @correct="statusChange.correct"
       @dropped="dropApplication"
       @apply="$emit('apply', $event)"
+      @apply-many="$emit('applyMany', $event)"
       @record="record"
       @open-job="openAsset('jd', $event)"
       @compare-offers="comparing = true"

@@ -7,6 +7,7 @@ import { desktopApi } from "../lib/desktop-api";
 import { aiReady } from "../settings/ai-ready";
 import type { Pages } from "./use-pages";
 import { useApplyPanel } from "./use-apply-panel";
+import { useApplyQueue } from "./use-apply-queue";
 import { useChatRequests } from "./use-chat-requests";
 import { useDeliveryResumeActions } from "./use-delivery-resume-actions";
 import { useExperienceImportNavigation } from "./use-experience-import-navigation";
@@ -37,6 +38,7 @@ export function useWorkspaceFlows(input: {
   const apply = useApplyPanel({
     showTracker: jobFlow.showTracker,
     startJdAction: requests.startJdAction,
+    queue: useApplyQueue(input.setError),
   });
 
   /** An old resume: the assistant reads it in a chat. Without one the file itself is kept to send. */

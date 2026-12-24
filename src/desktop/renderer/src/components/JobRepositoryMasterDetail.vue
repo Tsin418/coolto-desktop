@@ -11,6 +11,8 @@ import { jdTrackerTarget, resumeTrackerTarget } from "../job-assets/job-reposito
 import type { RepositoryView } from "../job-assets/job-repository-filter";
 import { resumeSubject, type ResumeSubject } from "../job-assets/use-resume-maintenance";
 import type { TrackerAssetTarget } from "../tracker/tracker-navigation";
+import type { JobPicking } from "../job-assets/use-job-picking";
+import JobPickBar from "./JobPickBar.vue";
 import JobRepositoryAssetList from "./JobRepositoryAssetList.vue";
 import JobRepositoryJdDetail from "./JobRepositoryJdDetail.vue";
 import JobRepositoryResumeDetail from "./JobRepositoryResumeDetail.vue";
@@ -29,6 +31,9 @@ defineProps<{
   deliveryBusy: boolean;
   noApply?: boolean | undefined;
   listKey?: string | undefined;
+  /** Given where jobs can be ticked to apply for them one after another. */
+  picking?: JobPicking | undefined;
+  reasons?: ReadonlyMap<string, string> | undefined;
 }>();
 const list = ref<InstanceType<typeof JobRepositoryAssetList>>();
 const emit = defineEmits<{
@@ -36,6 +41,7 @@ const emit = defineEmits<{
   selectResume: [id: string];
   selectDeliveryFile: [id: string];
   apply: [jdId: string];
+  applyPicked: [];
   agent: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
   record: [initial: Partial<ApplicationCreateInput>, asset: TrackerAssetTarget];
   tracker: [asset: TrackerAssetTarget];
@@ -82,9 +88,14 @@ function trackResume(resume: JobRepositoryResume): void {
 <template>
   <div class="repository-layout">
     <aside class="repository-list-pane app-scrollbar" @scroll.passive="list?.scrolled($event)">
+      <JobPickBar v-if="picking" :picking="picking.on.value" :count="picking.chosen.value.length"
+        @start="picking.start" @stop="picking.stop" @select-all="picking.selectAll" @apply="emit('applyPicked')" />
       <JobRepositoryAssetList
         ref="list"
         :list-key="listKey"
+        :picked="picking?.picked.value"
+        :reasons="reasons"
+        @pick="picking?.toggle($event)"
         :view="view"
         :jds="jds"
         :resumes="resumes"

@@ -67,10 +67,11 @@ function sameJob({ company, title, location }: FoundJob): string {
 
 /** Good matches first; among equals the certain place and then the latest. */
 function compare(left: MatchedJob, right: MatchedJob): number {
-  return level(right.score) - level(left.score) || Number(left.unsureOfPlace) - Number(right.unsureOfPlace) ||
+  return scoreLevel(right.score) - scoreLevel(left.score) || Number(left.unsureOfPlace) - Number(right.unsureOfPlace) ||
     (right.job.updatedAt ?? "").localeCompare(left.job.updatedAt ?? "") || left.job.id.localeCompare(right.job.id);
 }
 
-function level(score: number): number {
+/** How well a keyword was met: 3 names it, 0 says nothing of it. */
+export function scoreLevel(score: number): number {
   return score >= 90 ? 3 : score >= 55 ? 2 : score >= 40 ? 1 : 0;
 }

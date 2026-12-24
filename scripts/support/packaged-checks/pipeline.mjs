@@ -41,8 +41,6 @@ export async function interviewFromNotice(run) {
   const asked = model.seen.requests;
   const now = new Date();
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3, 14, 0);
-  // The panel left the new application open over the page.
-  await app.press("Escape");
   await openPage(run, "tracker");
   await app.click(".tracker-view-header .secondary-button:has(.lucide-clipboard-paste)");
   await app.fill("[data-testid=mail-update-text]", `【${FOUND_JOB.company}】您好，邀请您 ${day.getMonth() + 1} 月 ${day.getDate()} 日 14:00 参加`
