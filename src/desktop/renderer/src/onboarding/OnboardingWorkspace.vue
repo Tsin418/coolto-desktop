@@ -165,7 +165,7 @@ async function generateResume(
     </div>
     <template v-else>
       <WorkspacePageHeader v-if="step === 'experience' || step === 'resume'"
-        :title="step === 'experience' ? $t('经历') : $t('我的岗位')" @toggle-sidebar="shell.showSidebar" />
+        :title="step === 'experience' ? $t('我的资料') : $t('找岗位')" @toggle-sidebar="shell.showSidebar" />
       <ExperienceLibraryView
         v-if="step === 'experience'"
         :import-focus="undefined"
@@ -216,6 +216,8 @@ async function generateResume(
 
 <style scoped>
 .onboarding-workspace { position: relative; min-width: 0; overflow: hidden; }
+/* The tour has nowhere to go from these; a button that answers nothing is not shown. */
+.onboarding-workspace :deep(.tracker-asset-links) { display: none; }
 .onboarding-page-state {
   display: grid;
   height: 100%;
