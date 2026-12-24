@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 
 import { requestedHosts } from "../packaged-app.mjs";
 import { DOCX_MARK, PDF_MARK, PERSON, PHONE } from "../packaged-fixtures.mjs";
+import { JOB_SITE_HOSTS } from "../packaged-job-sites.mjs";
 import { MOCK_KEY } from "../packaged-mock-model.mjs";
 
 export async function noPlainText({ profile }) {
@@ -32,8 +33,9 @@ export function noPageErrors({ app, problems }) {
 export async function nothingLeft({ options, netLogs, model }) {
   const [first, second] = (await Promise.all(netLogs.map(requestedHosts)))
     .map((hosts) => hosts.filter((host) => !/^127\.0\.0\.1(?::\d+)?$/u.test(host)));
-  // The one click on "check for updates" was made in the first run.
-  const asked = options.unprotected ? [] : ["github.com"];
+  // The one search for jobs and the one click on "check for updates" were made in the first run.
+  // The job sites are answered on this computer: see packaged-job-sites.mjs.
+  const asked = [...JOB_SITE_HOSTS, ...(options.unprotected ? [] : ["github.com"])].sort();
   if (first.join() !== asked.join() || second.length) {
     throw new Error(`Hosts asked for: ${first.join(", ") || "none"}; after the restart: ${second.join(", ") || "none"}. `
       + `Expected: ${asked.join(", ") || "none"}; after the restart: none`);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 
 import type { DesktopApi, FoundJobView, JobSearchQuery, JobSearchResult, JobSearchState } from "../src/desktop/shared/types.js";
 import { shownJobs } from "../src/desktop/renderer/src/find-jobs/job-list-filter.js";
@@ -182,4 +183,10 @@ test("opening a job corrects what the list did not know about its place", async 
   await actions.open(job("a", { unsureOfPlace: true }));
   assert.deepEqual(events, [["patch", ["a"], { location: "上海市浦东新区", unsureOfPlace: false }]]);
   assert.equal(actions.selected.value?.unsureOfPlace, false);
+});
+
+test("the name of a job site is translated wherever it is said, also in the tooltip", async () => {
+  const source = await readFile(new URL("../src/desktop/renderer/src/find-jobs/JobSearchSites.vue", import.meta.url), "utf8");
+  const said = source.match(/\{ site: [^}]+\}/gu) ?? [];
+  assert.deepEqual(said, ["{ site: $t(site.name) }", "{ site: $t(site.name) }"]);
 });

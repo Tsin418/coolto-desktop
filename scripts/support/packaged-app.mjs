@@ -23,7 +23,7 @@ export function packagedPaths(appPath) {
  * page. The release fuses switch the Node inspector off, so everything goes through the renderer,
  * like a user's clicks.
  */
-export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
+export async function startPackagedApp({ appPath, profile, netLog, env = {}, hostRules = [], args = [] }) {
   const port = await freePort();
   const { executable } = packagedPaths(appPath);
   const clean = Object.fromEntries(Object.entries(process.env)
@@ -34,7 +34,9 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {} }) {
     `--log-net-log=${netLog}`,
     // Whatever the app might ask for on its own fails here instead of leaving this computer.
     // Without a proxy, which would look the names up itself.
-    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+    // `hostRules` come first: they send named hosts to a stand-in on this computer.
+    `--host-resolver-rules=${[...hostRules, "MAP * ~NOTFOUND", "EXCLUDE 127.0.0.1"].join(", ")}`,
+    ...args,
     "--no-proxy-server",
     // A window behind others, as on a build machine, must keep painting.
     "--disable-features=CalculateNativeWinOcclusion",

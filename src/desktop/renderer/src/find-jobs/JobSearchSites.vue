@@ -11,7 +11,7 @@ defineEmits<{ open: [siteId: string] }>();
   <div v-if="sites.length" class="job-search-sites" role="group" :aria-label="$t('去招聘网站搜')">
     <span class="job-search-sites-label">{{ $t('去招聘网站搜') }}</span>
     <button v-for="site in sites" :key="site.id" type="button" :disabled="!keyword.trim()"
-      :title="site.cityFilled ? $tf('在内置浏览器里打开 {site}，已带上关键词和城市', { site: site.name }) : $tf('在内置浏览器里打开 {site}，已带上关键词，城市要在页面上选', { site: site.name })"
+      :title="site.cityFilled ? $tf('在内置浏览器里打开 {site}，已带上关键词和城市', { site: $t(site.name) }) : $tf('在内置浏览器里打开 {site}，已带上关键词，城市要在页面上选', { site: $t(site.name) })"
       :data-testid="`job-site-${site.id}`" @click="$emit('open', site.id)">
       {{ $t(site.name) }}<ExternalLink :size="11" aria-hidden="true" />
     </button>
