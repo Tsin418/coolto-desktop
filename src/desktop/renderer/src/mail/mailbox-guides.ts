@@ -48,7 +48,7 @@ export const MAILBOX_GUIDES: Record<MailServiceId, MailboxGuide> = {
   exmail: {
     name: "腾讯企业邮箱", codeName: "客户端专用密码",
     steps: [
-      "登录网页版，在「设置」的「收发信设置」里开启 IMAP/SMTP 服务。选不了时，请找公司管理员。",
+      "登录网页版邮箱，在「设置」的「收发信设置」里开启 IMAP/SMTP 服务。选不了时，请找公司管理员。",
       "在「设置」的「客户端设置」或「邮箱绑定」里生成客户端专用密码，填到下面。",
     ],
   },
@@ -56,7 +56,7 @@ export const MAILBOX_GUIDES: Record<MailServiceId, MailboxGuide> = {
     name: "阿里邮箱", codeName: "三方客户端安全密码",
     steps: [
       "公司邮箱需要管理员先允许使用第三方客户端。",
-      "登录网页版，从右上角「设置」进入「查看更多设置」「账户与安全」「账户安全」，打开「三方客户端安全密码」。",
+      "登录网页版邮箱，从右上角「设置」进入「查看更多设置」「账户与安全」「账户安全」，打开「三方客户端安全密码」。",
       "点「生成新密码」，用手机验证后填到下面，它只显示一次。",
     ],
   },
@@ -72,10 +72,10 @@ export const MAILBOX_GUIDES: Record<MailServiceId, MailboxGuide> = {
   icloud: {
     name: "iCloud 邮箱", codeName: "App 专用密码",
     steps: [
-      "Apple 账户需要先开启双重认证。",
-      "登录 Apple 账户网页，在「登录与安全」里新建一个「App 专用密码」，填到下面。",
+      "使用 iCloud 邮箱，要先给 Apple 账户开启双重认证。",
+      "打开 Apple 账户的网页，在「登录与安全」里给邮箱新建一个「App 专用密码」，填到下面。",
     ],
-    link: { label: "打开 Apple 账户网页", url: "https://account.apple.com" },
+    link: { label: "打开 Apple 网页", url: "https://account.apple.com" },
   },
   other: {
     name: "其他邮箱", codeName: "授权码或密码",
@@ -89,7 +89,7 @@ export const MAILBOX_GUIDES: Record<MailServiceId, MailboxGuide> = {
 
 export const MAILBOX_SERVICES = Object.keys(MAILBOX_GUIDES) as MailServiceId[];
 
-export const OUTLOOK_NOTE = "Outlook、Hotmail 已经不支持用密码连接，Coolto 连不上。收到通知后请用「粘贴通知」：在「今天」或「投递与面试」里点它，把邮件内容贴进去。";
+export const OUTLOOK_NOTE = "Outlook、Hotmail 等微软邮箱已经不支持用密码连接，Coolto 连不上。收到通知后请用「粘贴通知」：在「今天」或「投递与面试」里点它，把邮件内容贴进去。";
 
 /** Why connecting did not work, and what to do about it. */
 export const CONNECT_PROBLEMS: Record<MailboxProblem | "address" | "outlook" | "code" | "host", string> = {
@@ -117,10 +117,10 @@ export const LOOK_PROBLEMS: Record<MailboxProblem, string> = {
   code_needed: "邮箱要求换成授权码",
   imap_off: "邮箱的 IMAP 被关掉了",
   unsafe: "邮箱认为登录不安全，没有放行",
-  limited: "登录太频繁，过一会儿自动再试",
+  limited: "邮箱说登录太频繁，过一会儿自动再试",
   busy: "邮箱服务器忙，过一会儿自动再试",
   network: "没连上邮箱，过一会儿自动再试",
-  certificate: "服务器证书核对不上，过一会儿自动再试",
+  certificate: "邮箱服务器的证书核对不上，过一会儿自动再试",
   not_read_only: "邮箱不能以只读方式打开",
   too_large: "邮箱回应不正常，过一会儿自动再试",
   unexpected: "邮箱回应不正常，过一会儿自动再试",

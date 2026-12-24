@@ -102,10 +102,12 @@ test("a mail whose subject tells more than its text is shown without a time", as
   const box = await mailbox({ mails: [
     invite(2, { subject: "【星河科技】面试邀请", text: "您好，请在下面的链接里选择方便的时间。\nhttps://xinghe.example/pick" }),
     mail({ uid: 3, from: "招聘速递 <news@jobs.example>", subject: "10 家公司邀请你面试", text: "本周热招岗位推荐\n取消订阅" }),
+    mail({ uid: 4, from: "长风出行招聘 <hr@changfeng.example>", subject: "【长风出行】面试邀请", text: "您好，恭喜您通过简历筛选。请在下面的链接里选择方便的面试时间。\nhttps://pick.example/x" }),
+    mail({ uid: 5, from: "长风出行招聘 <hr@changfeng.example>", subject: "【长风出行】简历筛选结果", text: "您好，您的简历已通过筛选，后续会有同事联系您。" }),
   ] });
   try {
     await box.connected();
-    assert.deepEqual(lines(await box.watch.found()), ["interview ? 星河科技"]);
+    assert.deepEqual(lines(await box.watch.found()), ["interview ? 星河科技", "interview ? 长风出行"]);
   } finally { await box.close(); }
 });
 
@@ -174,7 +176,7 @@ test("says what is wrong with the fields before asking any server", async () => 
     for (const [input, problem] of [
       [{ address: "me" }, "address"], [{ address: "me@outlook.com" }, "outlook"], [{ address: "me@hotmail.co.uk" }, "outlook"],
       [{ code: " " }, "code"], [{ code: "密码" }, "code"], [{ service: "other" }, "host"], [{ service: "other", host: "192.168.1.1" }, "host"],
-      [{ service: "other", host: "nas.local" }, "host"], [{ service: "other", host: "mail.example.com:143" }, "host"], [{ service: "other", host: "localhost" }, "host"],
+      [{ service: "other", host: "nas.local" }, "host"], [{ service: "other", host: "mail.example.com:143" }, "host"], [{ service: "other", host: "localhost" }, "host"], [{ service: "other", host: "outlook.office365.com" }, "outlook"],
     ] as const) {
       assert.deepEqual(await box.watch.connect({ ...ACCOUNT, ...input }), { ok: false, problem, oddCode: false }, JSON.stringify(input));
     }

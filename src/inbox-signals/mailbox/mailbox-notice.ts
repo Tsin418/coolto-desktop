@@ -60,7 +60,7 @@ export function noticeText(mail: InboxMessagePayloadV1, companies: readonly stri
   }, clock), tells, clock);
   const notice = readMailNotice(text, clock);
   if (!notice) return null;
-  return notice.unclear && (bulk || !tells) ? null : text;
+  return notice.unclear && (!tells || bulk && !known) ? null : text;
 }
 
 /** Reads a text `noticeText` returned. Null for news that asks for nothing, and for what is over. */
@@ -69,7 +69,8 @@ export function readMailNotice(text: string, clock: NoticeClock): MailNotice | n
   const base = {
     unclear: false, companyName: names.companyName ?? "", roleName: names.roleName ?? "", at: null, due: false, days: about.days,
   };
-  if (!update) {
+  // "You passed the screening, pick a time for the interview" is an invitation without a time.
+  if (!update || update.change === "screening" && !update.deadline) {
     const subject = /^(?:主题|Subject)[:：] ?(.*)$/mu.exec(text)?.[1] ?? "";
     if (!SUBJECT.test(subject)) return null;
     const kind = /面试|interview/iu.test(subject) ? "interview" : /笔试|测评|assessment|coding/iu.test(subject) ? "test" : "offer";
@@ -88,7 +89,7 @@ export function readMailNotice(text: string, clock: NoticeClock): MailNotice | n
     case "interview_invited": return { ...base, kind: interview?.interviewType === "assessment" ? "test" : "interview", at };
     case "interview_changed": return { ...base, kind: "changed", at };
     case "interview_canceled": return { ...base, kind: "canceled" };
-    case "screening": return deadline ? { ...base, kind: AI_INTERVIEW.test(text) ? "interview" : "test", at, due: true } : null;
+    case "screening": return { ...base, kind: AI_INTERVIEW.test(text) ? "interview" : "test", at, due: true };
     case "offer": return { ...base, kind: "offer", at, due: at !== null };
     case "rejected": return { ...base, kind: "rejected" };
     default: return null;

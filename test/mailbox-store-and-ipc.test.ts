@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { register } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+const userData = await mkdtemp(join(tmpdir(), "coolto-mailboxes-"));
+let available = true;
+(globalThis as Record<string, unknown>).__cooltoMailboxStub = {
+  app: { getPath: () => userData, getVersion: () => "0.2.0" },
+  Notification: { isSupported: () => false },
+  safeStorage: {
+    isEncryptionAvailable: () => available,
+    encryptString: (value: string) => Buffer.from(`key:${Buffer.from(value).toString("hex")}`),
+    decryptString: (value: Buffer) => {
+      if (!value.toString().startsWith("key:")) throw new Error("cannot decrypt");
+      return Buffer.from(value.toString().slice(4), "hex").toString();
+    },
+  },
+};
+const names = ["app", "safeStorage", "Notification", "shell", "ipcMain", "BrowserWindow", "powerMonitor", "net", "session", "dialog"];
+const stubUrl = `data:text/javascript,${encodeURIComponent(
+  `const s = globalThis.__cooltoMailboxStub; ${names.map((name) => `export const ${name} = s.${name};`).join(" ")} export default s;`)}`;
+register(`data:text/javascript,${encodeURIComponent(`export async function resolve(specifier, context, next) {
+  if (specifier === "electron") return { url: ${JSON.stringify(stubUrl)}, shortCircuit: true };
+  return next(specifier, context);
+}`)}`);
+
+const { ElectronMailboxStore, mailboxesWritten } = await import("../src/desktop/main/mail-connections/mailbox/electron-mailbox-store.js");
+const { MAILBOX_IPC_CHANNELS, mailboxInput, registerMailboxIpc } = await import("../src/desktop/main/mail-connections/mailbox/mailbox-ipc.js");
+const { NO_MAILBOXES } = await import("../src/desktop/main/mail-connections/mailbox/mailbox-state.js");
+test.after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
+
+const CODE = "abcdefghijklmnop";
+const connected = () => ({
+  ...NO_MAILBOXES,
+  mailboxes: [{ id: "m1", service: "qq", address: "me@qq.com", host: "imap.qq.com", code: CODE, cursor: null, lastCheckedAt: null, problem: null, connectedAt: "2026-12-25T00:00:00.000Z" }],
+}) as never;
+const files = async () => (await readdir(userData, { recursive: true, withFileTypes: true })).filter((item) => item.isFile()).map((item) => join(item.parentPath, item.name));
+
+test("the codes are written encrypted, for one owner, and go away with the last mailbox", async () => {
+  let open = true;
+  const store = new ElectronMailboxStore("https://api.example", "local", () => open);
+  assert.equal(await store.read(), undefined);
+  await store.write(connected());
+  const [file, ...more] = await files();
+  assert.deepEqual(more, []);
+  assert.match(file!, /mail-connections[\\/][^\\/]+[\\/]mailboxes\.coolto$/u, "a clear removes this folder");
+  const raw = await readFile(file!, "utf8");
+  assert.ok(!raw.includes(CODE) && !raw.includes("me@qq.com"));
+  assert.equal(((await store.read()) as any).mailboxes[0].code, CODE);
+  assert.equal(await new ElectronMailboxStore("https://api.example", "another", () => true).read(), undefined);
+
+  await store.write(NO_MAILBOXES);
+  assert.deepEqual(await files(), [], "nothing is left of a mailbox that was disconnected");
+
+  // A look that ends while everything is being cleared must not bring the data back.
+  open = false;
+  await store.write(connected());
+  await mailboxesWritten();
+  assert.deepEqual(await files(), []);
+});
+
+test("without the key store of the system nothing is saved", async () => {
+  available = false;
+  try {
+    const store = new ElectronMailboxStore("https://api.example", "local", () => true);
+    assert.throws(() => store.write(connected()), /系统安全存储不可用/u);
+    assert.deepEqual(await files(), []);
+  } finally { available = true; }
+});
+
+test("the page can pass on only what the fields hold, and never gets a code back", async () => {
+  const input = { service: "qq", address: "me@qq.com", code: CODE };
+  assert.deepEqual(mailboxInput(input), input);
+  for (const value of [
+    undefined, "me@qq.com", { ...input, service: "nas" }, { ...input, code: 1 }, { ...input, address: "a".repeat(501) },
+    { ...input, host: 993 }, { ...input, port: 143 }, { service: "qq", address: "me@qq.com" },
+  ]) assert.throws(() => mailboxInput(value), Error, JSON.stringify(value));
+
+  await new ElectronMailboxStore("https://api.example", "local", () => true).write(connected());
+  const handlers = new Map<string, (event: unknown, value?: unknown) => Promise<unknown>>();
+  const window = { once: () => undefined, on: () => undefined, isDestroyed: () => false, webContents: { isDestroyed: () => false, send: () => undefined } };
+  const owner = { apiBaseUrl: "https://api.example", ownerId: "local", applications: { list: async () => ({ items: [] }) } };
+  registerMailboxIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as never, window as never,
+    { get: async () => owner, isOpen: () => true } as never);
+  assert.deepEqual([...handlers.keys()].sort(), [...MAILBOX_IPC_CHANNELS].sort());
+  const state = await handlers.get("mailboxes:state")!({});
+  assert.deepEqual((state as any).mailboxes.map((item: any) => item.address), ["me@qq.com"]);
+  assert.ok(!JSON.stringify(state).includes(CODE));
+  await assert.rejects(handlers.get("mailboxes:set-notify")!({}, "yes"), /邮箱设置无效/u);
+  await assert.rejects(handlers.get("mailboxes:text")!({}, { id: "m1" }));
+  await handlers.get("mailboxes:disconnect")!({}, "m1");
+  assert.deepEqual(await files(), []);
+});

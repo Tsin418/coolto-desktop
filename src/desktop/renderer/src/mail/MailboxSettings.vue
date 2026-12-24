@@ -17,7 +17,7 @@ const connecting = ref<MailboxView | true>();
 <template>
   <div class="mailbox-settings">
     <h4>{{ $t('连接邮箱，自动发现通知') }}</h4>
-    <p class="settings-section-desc">{{ $t('支持用授权码连接 QQ、163、126、企业邮箱、Gmail 等。Coolto 大约每 20 分钟看一次新邮件，只读取，不改动也不发送；内容留在这台电脑，不发给 AI 模型。发现的通知放在「今天」，你核对后才写入。') }}</p>
+    <p class="settings-section-desc">{{ $t('支持用授权码连接 QQ、163、126、企业邮箱、Gmail 等。Coolto 大约每 20 分钟看一次新邮件，只读取，不改动也不发送；内容留在这台电脑，不会自动发给 AI 模型。发现的通知放在「今天」，你核对后才写入。') }}</p>
     <MailboxRow v-for="mailbox in state?.mailboxes" :key="mailbox.id" :mailbox="mailbox" :checking="state!.checking"
       @check="mail.check(mailbox.id)" @renew="connecting = mailbox" @disconnect="mail.disconnect(mailbox.id)" />
     <label v-if="state?.mailboxes.length" class="settings-toggle">
@@ -35,7 +35,7 @@ const connecting = ref<MailboxView | true>();
 </template>
 
 <style scoped>
-.mailbox-settings { display: grid; gap: 6px; margin-top: 6px; }
+.mailbox-settings { display: grid; gap: 6px; margin: 6px 0 14px; }
 .mailbox-settings h4 { margin: 0; font-size: 12.5px; font-weight: 600; }
 .mailbox-settings .settings-section-actions { margin-top: 4px; }
 .mailbox-settings .settings-toggle { margin-top: 4px; }

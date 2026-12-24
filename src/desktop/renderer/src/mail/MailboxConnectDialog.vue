@@ -100,16 +100,16 @@ async function connect(): Promise<void> {
                 <button v-if="guide.link" class="mailbox-link" type="button" @click="api.shell.openExternal(guide.link.url)">
                   {{ $t(guide.link.label) }}<ExternalLink :size="12" aria-hidden="true" /></button>
               </section>
-              <label v-if="service === 'other'"><span>{{ $t('IMAP 服务器') }}</span>
+              <label v-if="service === 'other'"><span>{{ $t('邮箱的 IMAP 服务器') }}</span>
                 <input v-model="host" type="text" inputmode="url" name="mailbox-host" autocomplete="off" spellcheck="false"
                   placeholder="imap.example.com" :readonly="busy" data-testid="mailbox-host"></label>
-              <label><span>{{ $t(guide.codeName) }}</span>
+              <label><span class="mailbox-code-name">{{ $t(guide.codeName) }}</span>
                 <input v-model="code" type="password" name="mailbox-code" autocomplete="off" spellcheck="false" :readonly="busy"
                   :data-loop-initial-focus="mailbox ? '' : undefined" :aria-describedby="error ? errorId : undefined"
-                  :placeholder="$t(service === 'other' ? '粘贴到这里' : '粘贴到这里，不是登录密码')" data-testid="mailbox-code"></label>
+                  :placeholder="$t(service === 'other' ? '粘贴到这里' : '粘贴到这里，不是邮箱的登录密码')" data-testid="mailbox-code"></label>
             </template>
           </template>
-          <p class="mailbox-note">{{ $t('Coolto 只读取，不会改动、标记或发送邮件。邮件内容留在这台电脑，不发给 AI 模型；授权码加密保存在本机。') }}</p>
+          <p class="mailbox-note">{{ $t('Coolto 只读取，不会改动、标记或发送邮件。邮件内容留在这台电脑，不会自动发给 AI 模型；授权码加密保存在本机。') }}</p>
         </div>
         <p v-if="error" :id="errorId" class="form-error" role="alert">{{ error }}</p>
         <footer class="dialog-actions loop-dialog-actions">
@@ -127,6 +127,9 @@ async function connect(): Promise<void> {
 .mailbox-steps { display: grid; gap: 7px; padding: 12px 14px; border-radius: 10px; background: var(--surface); }
 .mailbox-steps h3 { margin: 0; font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; }
 .mailbox-steps ol { display: grid; gap: 5px; margin: 0; padding-left: 18px; color: var(--text-soft); font-size: 12.5px; line-height: 1.55; }
+/* The English names stand in sentences too. */
+.mailbox-code-name { display: block; }
+.mailbox-code-name::first-letter { text-transform: uppercase; }
 .mailbox-link { display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 0; background: transparent;
   color: var(--text); font-size: 12.5px; text-decoration: underline; text-underline-offset: 2px; }
 .dialog-card .mailbox-done { display: flex; align-items: flex-start; gap: 8px; margin: 22px 0; color: var(--text); font-size: 13px; }

@@ -32,6 +32,7 @@ export const MAIL_SERVICES: readonly MailService[] = [
 ];
 
 /** Microsoft ended the sign-in with a password for these in 2024. */
+const OUTLOOK_HOST = /(?:^|\.)(?:outlook|office365|office|hotmail|live)\.com$/u;
 const OUTLOOK = /^(?:outlook|hotmail|live|msn|passport)\.(?:[a-z]{2,3}|com?\.[a-z]{2})$/u;
 
 export function domainOf(address: string): string {
@@ -68,6 +69,7 @@ export function mailboxAccount(input: MailboxInput): MailboxAccount | { problem:
   const code = input.service === "other" ? input.code.trim() : input.code.replace(/\s+/gu, "");
   if (!canBeSent(code)) return { problem: "code" };
   const host = service?.host?.(address) ?? input.host?.trim().toLowerCase() ?? "";
+  if (OUTLOOK_HOST.test(host)) return { problem: "outlook" };
   if (!service || !HOST.test(host) || OWN_NETWORK.test(host)) return { problem: "host" };
   return { service: service.id, address, host, code };
 }
