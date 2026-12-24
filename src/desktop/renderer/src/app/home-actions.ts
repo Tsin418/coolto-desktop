@@ -9,6 +9,7 @@ import { requestAddJob } from "../job-assets/add-job-request";
 import { desktopApi } from "../lib/desktop-api";
 import { connectModel } from "../settings/open-settings";
 import type { HomeAction } from "./empty-state-suggestions";
+import { dropKind } from "./first-resume";
 import { ipcErrorText } from "./ipc-error-text";
 import type { AppShell } from "./use-app-shell";
 
@@ -22,6 +23,36 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
   /** What just happened, or why it did not, above the cards. */
   const notice = ref<{ text: string; failed: boolean }>();
   watch(() => shell.current.value?.id, () => { notice.value = undefined; });
+
+  /** Choosing the file was the decision: it is sent with the one request a resume is for. */
+  async function organise(picture: boolean): Promise<void> {
+    const request = translateSentences(IMPORT_REQUEST);
+    // Text read from a picture is checked by the user first.
+    const file = picture ? undefined : shell.conversationAttachment.attachment.value?.filename;
+    labelled(request, { line: file ? "整理这份简历：{what}" : "整理这份简历", doing: "整理简历", what: file });
+    if (picture) publishComposerDraft(request);
+    else await shell.send(request);
+  }
+
+  /** A resume handed over before there is any: there is nothing else it can be for. */
+  async function takeDropped(): Promise<void> {
+    notice.value = undefined;
+    try {
+      const chat = shell.current.value?.id;
+      const attached = shell.conversationAttachment.attachment.value;
+      if (!chat || !attached) return;
+      const next = await dropKind(desktopApi, { conversationId: chat, fileId: attached.id });
+      // The user moved on while it was being read.
+      if (!next || shell.current.value?.id !== chat || shell.conversationAttachment.attachment.value?.id !== attached.id) return;
+      if (next === "organise") return await organise(false);
+      const kept = await desktopApi.attachments.keepOriginal({ conversationId: chat, fileId: attached.id });
+      await shell.conversationAttachment.takeOff(chat, attached.id);
+      await home.refresh();
+      notice.value = { text: translateFormat("已保存《{file}》，投递时可以直接用它。", { file: kept.title }), failed: false };
+    } catch (cause: unknown) {
+      notice.value = { text: ipcErrorText(cause), failed: true };
+    }
+  }
 
   const actions: Record<HomeAction, () => void | Promise<void>> = {
     connectModel: () => connectModel(),
@@ -49,13 +80,8 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
       notice.value = { text: translateFormat("已保存《{file}》，投递时可以直接用它。", { file: file.title }), failed: false };
     },
     async importExperience() {
-      const request = translateSentences(IMPORT_REQUEST);
       const chosen = await shell.conversationAttachment.select();
-      // Choosing the file was the decision. Text read from a picture is checked by the user first.
-      const file = shell.conversationAttachment.attachment.value?.filename;
-      if (chosen) labelled(request, { line: file ? "整理这份简历：{what}" : "整理这份简历", doing: "整理简历", what: file });
-      if (chosen === "file") await shell.send(request);
-      else if (chosen === "picture") publishComposerDraft(request);
+      if (chosen) await organise(chosen === "picture");
     },
     openLibrary: () => shell.showFindJobs("mine"),
     openTracker: () => shell.showTracker({}),
@@ -71,5 +97,5 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
     }
   }
 
-  return { notice, run };
+  return { notice, run, takeDropped };
 }

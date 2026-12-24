@@ -173,6 +173,7 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
           <ChatComposerHost
             :shell="shell"
             :jobs="jobs"
+            :dropped-file="home.takeDropped"
             :model-missing="emptyStages.stage.value === 'ai_setup'"
             :disabled="composerDisabled || !current"
             :guided="composerGuided"

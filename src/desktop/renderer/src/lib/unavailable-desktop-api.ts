@@ -54,6 +54,8 @@ export function createUnavailableDesktopApi(): DesktopApi {
       selectFile: unavailable,
       remove: unavailable,
       restore: unavailable,
+      resumeKind: unavailable,
+      keepOriginal: unavailable,
     },
     resumeDrafts: {
       list: unavailable,

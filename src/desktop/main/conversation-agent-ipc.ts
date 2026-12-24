@@ -12,6 +12,7 @@ import type {
   ConversationRenameInput,
   ConversationResumeContextInput,
 } from "../shared/types.js";
+import { registerFirstResumeIpc } from "./attachments/first-resume-ipc.js";
 import { chosenPicture } from "./attachments/chosen-picture.js";
 import { hostText } from "./host-language.js";
 import type { UserServices } from "./user-services.js";
@@ -142,6 +143,8 @@ export function registerConversationAgentIpc(
     if (current.agent.isConversationBusy(input.conversationId)) throw new Error("回答生成期间不能更换附件");
     return current.selectedFiles.restore(input.conversationId, input.fileId);
   });
+
+  registerFirstResumeIpc(ipcMain, servicesForCurrentUser);
 
   ipcMain.handle("agent:prompt", async (_event, input: AgentPromptInput) => {
     const current = await servicesForCurrentUser();

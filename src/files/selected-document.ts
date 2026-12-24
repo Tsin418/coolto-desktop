@@ -1,5 +1,5 @@
 import { documentFromParts, notReadable, readFileParts, type ParsedMaterialDocument, type SelectedFileParts } from "./parse-selected-file.js";
-import { looksLikeResume } from "./resume-recognition.js";
+import { looksLikeJobPosting, looksLikeResume } from "./resume-recognition.js";
 import type { SelectedFileContent } from "./types.js";
 
 /** Recognizes pages that are only pictures, on this computer. A page without text gets "". */
@@ -39,6 +39,11 @@ export class SelectedDocumentReading {
   public async kind(): Promise<SelectedDocumentKind | "scan"> {
     const read = await this.#readParts();
     return read.ocrPages.length ? "scan" : kindOf(documentFromParts(this.file, read).text);
+  }
+
+  /** For a file handed over without a word: is it somebody's job posting? Pages that are pictures are not read for this. */
+  public async isJobPosting(): Promise<boolean> {
+    return looksLikeJobPosting(documentFromParts(this.file, await this.#readParts()).text);
   }
 
   #readParts(): Promise<SelectedFileParts> {
