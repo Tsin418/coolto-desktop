@@ -1,0 +1,24 @@
+import { firstRunMessages } from "./catalog-first-run.js";
+import { findJobsMessages } from "./catalog-find-jobs.js";
+import { applyMessages } from "./catalog-apply.js";
+import { todayMessages } from "./catalog-today.js";
+import { myMaterialsMessages } from "./catalog-my-materials.js";
+import { answersMessages } from "./catalog-answers.js";
+import { applicationsMessages } from "./catalog-applications.js";
+import { noticesMessages } from "./catalog-notices.js";
+import { quickActionsMessages } from "./catalog-quick-actions.js";
+import { browserJobsMessages } from "./catalog-browser-jobs.js";
+
+/** The words of the pages along the main line, one file per page. */
+export const mainlineMessages: Record<string, string> = {
+  ...firstRunMessages,
+  ...findJobsMessages,
+  ...applyMessages,
+  ...todayMessages,
+  ...myMaterialsMessages,
+  ...answersMessages,
+  ...applicationsMessages,
+  ...noticesMessages,
+  ...quickActionsMessages,
+  ...browserJobsMessages,
+};

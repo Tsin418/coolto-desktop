@@ -35,6 +35,7 @@ import { chatMessages } from "./catalog-chat.js";
 import { jobMessages } from "./catalog-jobs.js";
 import { mailMessages } from "./catalog-mail.js";
 import { trackerMessages } from "./catalog-tracker.js";
+import { mainlineMessages } from "./catalog-mainline.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -99,6 +100,7 @@ const messages: Record<string, string> = {
   ...jobMessages,
   ...mailMessages,
   ...trackerMessages,
+  ...mainlineMessages,
 };
 let storageListening = false;
 
