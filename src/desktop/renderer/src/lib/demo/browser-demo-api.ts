@@ -52,6 +52,8 @@ export function createBrowserDemoApi(): DesktopApi {
       saveClient: async () => { throw new Error("Demo 模式未配置邮箱 OAuth"); },
       removeClient: async () => undefined,
       readMailFile: async () => { throw new Error("邮件文件无法读取"); },
+      checkNotice: async () => ({ recognized: false, doubt: "kind" }),
+      saveNotice: async () => { throw new Error("确认内容已失效，请重新检查"); },
     },
     calendar: {
       status: async () => ({ supported: true, authorization: "write_only",

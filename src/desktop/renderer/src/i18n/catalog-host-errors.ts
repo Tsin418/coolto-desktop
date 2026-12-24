@@ -61,6 +61,9 @@ export const hostErrorMessages: Record<string, string> = {
   "请选择实际投递的 Resume": "Choose the resume you sent",
   "投递 JD 或 Resume 已变化，请重新检查后再确认": "The job or resume has changed. Check again before confirming",
   "第 {round} 轮面试已存在": "Interview round {round} already exists",
+  "投递追踪里已有同一时间的面试（第 {round} 轮），不需要再次创建":
+    "Your tracker already has this interview (round {round}).",
+  "投递追踪里已经有「{name}」，请选择那条投递": "Your tracker already has “{name}”. Choose that application.",
   // Agent tasks
   "只有 active 且质量通过的已保存简历可以启动自动找岗":
     "Automatic job search needs a saved resume that is active and meets the standard",

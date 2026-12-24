@@ -8,6 +8,7 @@ import { AgentTaskScheduler } from "../../../agent-task/agent-task-scheduler.js"
 import { BrowserAgentProjectionCoordinator } from "./browser-agent-projection-coordinator.js";
 import type { BrowserState } from "../../shared/types.js";
 import { recordManagedTaskStatus } from "../../../diagnostics/record-product-action.js";
+import type { QuietInboxCheck } from "../../../inbox-signals/quiet-inbox-check.js";
 import { reviveLostApprovals } from "../../../agent-task/revive-lost-approvals.js";
 import { isAgentHarnessStateUnreadable } from "../../../agent-task/agent-harness-state-unreadable.js";
 
@@ -19,6 +20,7 @@ export async function createAgentTaskRuntime(
   browserController: BrowserAgentController,
   openVisibleBrowser: () => BrowserState | Promise<BrowserState>,
   cleanupTask: (taskId: string) => Promise<void>,
+  quietInbox?: QuietInboxCheck,
 ): Promise<{ agentTasks: AgentTaskRunner; agentTaskScheduler: AgentTaskScheduler }> {
   const projection = new BrowserAgentProjectionCoordinator(
     services, status, browserController, browser,
@@ -58,6 +60,7 @@ export async function createAgentTaskRuntime(
         throw new Error("可见浏览器未能打开，Agent 任务保持等待");
       }
     },
+    async (task, now) => await quietInbox?.nextWake(task, now) ?? null,
   );
   try {
     await agentTasks.recoverInterrupted();

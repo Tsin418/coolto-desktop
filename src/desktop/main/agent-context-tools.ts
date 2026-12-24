@@ -11,6 +11,7 @@ import type { ConversationSelectedFiles } from "./conversation-selected-files.js
 import type { InboxSignalApplicationService } from "./agent-task/inbox-signal-application-service.js";
 import type { InboxSignalInterviewService } from "./agent-task/inbox-signal-interview-service.js";
 import type { MailTrackerUpdateService } from "./mail-connections/mail-tracker-update-service.js";
+import type { TrackerChatRecords } from "./mail-connections/tracker-chat-records.js";
 import type { InboxSignalController } from "../../inbox-signals/inbox-signal-controller.js";
 import type { InboxApplicationCandidateReader } from "../../inbox-signals/inbox-application-candidate-reader.js";
 import type { ApplicationSubmissionService } from "./agent-task/application-submission-service.js";
@@ -44,6 +45,7 @@ export interface AgentToolAssemblyInput {
   inboxApplication: InboxSignalApplicationService;
   inboxInterview: InboxSignalInterviewService;
   mailTrackerUpdates: MailTrackerUpdateService;
+  trackerRecords: TrackerChatRecords | undefined;
   applicationSubmission: ApplicationSubmissionService;
   aiNativeLoops: AiNativeLoopService;
   sourceBuilder: ResumeSourceSnapshotBuilder;
@@ -81,6 +83,7 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
     inboxApplicationCandidates: input.inboxApplicationCandidates,
     inboxApplicationProposals: input.inboxApplication,
     inboxInterviewProposals: input.inboxInterview, mailTrackerUpdates: input.mailTrackerUpdates,
+    trackerRecords: input.trackerRecords,
     agentOrchestrated: {
       snapshotBuilder: input.sourceBuilder, compiler: input.resumeCompiler,
       store: input.workspaceStore, resumeReader: deps.resumePublications,

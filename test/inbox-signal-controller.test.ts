@@ -69,6 +69,15 @@ test("Inbox controller rejects unselected connections and fabricated evidence", 
   }), /逐字来自当前邮件/u);
 });
 
+test("advertising is left out before the model sees the list; news of a tracked company is not", async () => {
+  const advert = { ...message, sourceMessageId: "ad", subject: "Winter sale", bodyText: "30% off. Unsubscribe here." };
+  const news = { ...advert, sourceMessageId: "news", subject: "Northwind in winter" };
+  const value = await setup([advert, news, message]);
+  const found = await value.controller.fetch({ connectionId: "gmail-1" });
+  assert.deepEqual(found.map((item) => item.subject), ["Northwind in winter", "Application received"]);
+  assert.equal((await value.harness.events.all(value.taskId)).length, 2);
+});
+
 test("the next check comes soon while the mailbox still has pages to read", async () => {
   const value = await setup();
   const now = Date.now();
@@ -167,7 +176,7 @@ test("Browser Webmail requires visible direction evidence for sent schedule mail
   }), /必须逐字来自当前页面/u);
 });
 
-async function setup() {
+async function setup(messages?: InboxMessagePayloadV1[]) {
   const evidence = new MemoryEvidenceStore("owner");
   const harness = new AgentHarnessServices(
     "owner",
@@ -196,7 +205,7 @@ async function setup() {
     provider: "gmail",
     hasMore: (cursor) => new GmailInboxAdapter().hasMore(cursor),
     fetch: async ({ connection: selected }) => ({
-      messages: [{ ...message, connectionId: selected.id }], cursor: "101",
+      messages: messages ?? [{ ...message, connectionId: selected.id }], cursor: "101",
     }),
   };
   let browserText = [
@@ -215,7 +224,7 @@ async function setup() {
     { getApplication: async (id) => {
       if (id !== "application-1") throw new Error("application missing");
       return { id };
-    } },
+    }, listApplications: async () => ({ items: [{ companyName: "Northwind" }] }) },
     {
       snapshot: async () => ({
         tab: {

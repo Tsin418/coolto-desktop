@@ -1,7 +1,9 @@
 import type { TrackerSyncStatus } from "./types.js";
 
-export type InterviewType =
-  | "phone" | "video" | "onsite" | "hr" | "technical" | "case" | "other";
+export const INTERVIEW_TYPES = [
+  "phone", "video", "onsite", "hr", "technical", "case", "group", "ai", "assessment", "other",
+] as const;
+export type InterviewType = (typeof INTERVIEW_TYPES)[number];
 export type InterviewStatus = "scheduled" | "completed" | "canceled";
 export type NoteType = "general" | "interview" | "follow_up" | "company";
 export type ReminderStatus = "scheduled" | "delivered" | "dismissed" | "canceled";

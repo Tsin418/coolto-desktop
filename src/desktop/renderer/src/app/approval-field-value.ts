@@ -27,7 +27,7 @@ const CODES: Record<string, Record<string, string>> = {
   "来源": { text: "粘贴内容", file: "文件导入" },
   "类型": {
     phone: "电话面试", video: "视频面试", onsite: "现场面试", hr: "HR 面试",
-    technical: "技术面试", case: "案例面试", other: "其他",
+    technical: "技术面试", case: "案例面试", group: "群面", ai: "AI 面试", assessment: "笔试/测评", other: "其他",
   },
   "规则": PREFERENCE_KEY_LABELS,
   "偏好": PREFERENCE_VALUE_LABELS,

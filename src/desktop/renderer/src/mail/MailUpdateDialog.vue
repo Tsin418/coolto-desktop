@@ -1,32 +1,52 @@
 <script setup lang="ts">
-import { FileText, Mail, X } from "@lucide/vue";
-import { ref, useTemplateRef } from "vue";
+import { CircleCheck, ClipboardPaste, FileText, X } from "@lucide/vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 
-import type { DesktopApi } from "@desktop/types";
+import type { DesktopApi, NoticeSaveResult } from "@desktop/types";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { mailFileText } from "./mail-file";
+import NoticeResult from "./NoticeResult.vue";
+import { useNoticeCheck } from "./use-notice-check";
 
 const props = defineProps<{ api: DesktopApi }>();
-const emit = defineEmits<{ close: []; submit: [mail: string] }>();
-const mail = ref("");
+const emit = defineEmits<{ close: []; submit: [notice: string] }>();
+const notice = ref("");
 const dragging = ref(false);
 const reading = ref(false);
-const error = ref<string>();
+const fileError = ref<string>();
+const done = ref<NoticeSaveResult>();
 const picker = useTemplateRef<HTMLInputElement>("picker");
 const focus = useLoopDialogFocus(leave);
+const check = useNoticeCheck(props.api, notice);
+const { view, error, ready, saving } = check;
+const recognized = computed(() => view.value?.recognized === true);
 
-/** Escape and a click beside the dialog never throw away a pasted mail; its buttons do. */
+/** Escape and a click beside the dialog never throw away a pasted notice; its buttons do. */
 function leave(): void {
-  if (!mail.value.trim()) emit("close");
+  if (done.value || !notice.value.trim()) emit("close");
+}
+
+async function save(): Promise<void> {
+  done.value = await check.save();
+  if (done.value) await focusInitial();
+}
+async function another(): Promise<void> {
+  notice.value = "";
+  done.value = undefined;
+  await focusInitial();
+}
+async function focusInitial(): Promise<void> {
+  await nextTick();
+  focus.dialog.value?.querySelector<HTMLElement>("[data-loop-initial-focus]")?.focus();
 }
 
 async function read(file: File | undefined): Promise<void> {
   if (!file || reading.value) return;
   reading.value = true;
-  error.value = undefined;
-  try { mail.value = await mailFileText(props.api, file); }
-  catch (cause) { error.value = ipcErrorText(cause); }
+  fileError.value = undefined;
+  try { notice.value = await mailFileText(props.api, file); }
+  catch (cause) { fileError.value = ipcErrorText(cause); }
   finally { reading.value = false; }
 }
 function drop(event: DragEvent): void {
@@ -47,34 +67,53 @@ function pick(event: Event): void {
 <template>
   <div class="dialog-backdrop loop-dialog-backdrop" @mousedown.self="leave">
     <form ref="dialog" class="dialog-card loop-dialog app-scrollbar" role="dialog" aria-modal="true" aria-labelledby="mail-update-title"
-      @submit.prevent="emit('submit', mail.trim())" @keydown="focus.keydown">
+      @submit.prevent="done ? emit('close') : recognized ? save() : emit('submit', notice.trim())" @keydown="focus.keydown">
       <header class="loop-dialog-header">
-        <div><span class="loop-dialog-icon"><Mail :size="17" aria-hidden="true" /></span>
-          <div><h2 id="mail-update-title">{{ $t('从邮件更新') }}</h2>
-            <p>{{ $t('Agent 会找到对应的投递，列出状态和面试时间的改动，由你确认后才写入。') }}</p></div></div>
+        <div><span class="loop-dialog-icon"><ClipboardPaste :size="17" aria-hidden="true" /></span>
+          <div><h2 id="mail-update-title">{{ $t('粘贴通知') }}</h2>
+            <p>{{ $t('面试邀请、笔试、录用通知和拒信都可以，邮件、短信、微信消息不限。') }}</p></div></div>
         <button class="icon-button" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
           <X :size="17" aria-hidden="true" /></button>
       </header>
+      <template v-if="done">
+        <p class="notice-done" role="status"><CircleCheck :size="18" aria-hidden="true" />
+          <span>{{ $tf('已更新“{company} · {role}”', { company: done.companyName, role: done.roleName }) }}</span></p>
+        <footer class="dialog-actions loop-dialog-actions">
+          <button class="secondary-button" type="button" @click="another">{{ $t('再贴一条') }}</button>
+          <button class="primary-button" type="submit" data-loop-initial-focus>{{ $t('完成') }}</button>
+        </footer>
+      </template>
+      <template v-else>
       <div class="loop-form">
-        <label><span>{{ $t('邮件内容') }}</span>
-          <textarea v-model="mail" class="app-scrollbar mail-update-text" :class="{ dragging }" rows="12" data-loop-initial-focus
-            data-testid="mail-update-text" :placeholder="$t('粘贴邮件，最好带上发件人、主题和时间；也可以把 .eml 文件拖到这里')"
+        <label><span>{{ $t('通知内容') }}</span>
+          <textarea v-model="notice" class="app-scrollbar mail-update-text" :class="{ dragging }" :rows="recognized ? 4 : 9"
+            data-loop-initial-focus data-testid="mail-update-text" :disabled="saving"
+            :placeholder="$t('例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…')"
             @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop="drop" /></label>
-        <button class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
-          <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择 .eml 文件') }}</button>
+        <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
+          :role-name="check.roleName.value" :disabled="saving" @choose="check.choose" @rename="check.rename" />
+        <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
+          <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择 .eml 邮件文件，也可以拖进来') }}</button>
         <input ref="picker" hidden type="file" tabindex="-1" accept=".eml,message/rfc822" data-testid="mail-update-file" @change="pick" />
-        <p class="loop-rule">{{ $t('邮件内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
+        <p v-if="notice.trim()" class="loop-field-note">{{ $t('交给 Agent 时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
       </div>
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      <p v-if="fileError || error" class="form-error" role="alert">{{ fileError || error }}</p>
       <footer class="dialog-actions loop-dialog-actions">
         <button class="secondary-button" type="button" @click="emit('close')">{{ $t('取消') }}</button>
-        <button class="primary-button" type="submit" :disabled="reading || !mail.trim()">{{ $t('交给 Agent 识别') }}</button>
+        <button v-if="recognized" class="secondary-button" type="button" :disabled="saving" @click="emit('submit', notice.trim())">
+          {{ $t('交给 Agent 识别') }}</button>
+        <button v-if="recognized" class="primary-button" type="submit" :disabled="!ready" data-testid="notice-save">
+          {{ $t(saving ? '正在保存…' : '保存') }}</button>
+        <button v-else class="primary-button" type="submit" :disabled="reading || !notice.trim()">{{ $t('交给 Agent 识别') }}</button>
       </footer>
+      </template>
     </form>
   </div>
 </template>
 
 <style scoped>
 .mail-update-text { padding: 10px 11px; line-height: 1.5; resize: vertical; }
+.notice-done { display: flex; align-items: center; gap: 8px; margin: 22px 0; }
+.notice-done svg { flex: none; color: var(--success); }
 .mail-update-text.dragging { border-color: var(--border-strong); background: var(--surface); }
 </style>

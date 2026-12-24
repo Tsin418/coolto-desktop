@@ -40,6 +40,7 @@ export interface AgentContextFactoryDependencies {
   interviews: InterviewSyncStore;
   interviewProposals: InterviewProposalService;
   reminderProposals: ReminderProposalService;
+  noteProposals?: import("./tracker/note-proposal-service.js").NoteProposalService | undefined;
   resumePublications: ResumePublicationGateway;
   experiences: ExperienceReader & ExperienceWriter;
   jds: JdReader & JdWriter;

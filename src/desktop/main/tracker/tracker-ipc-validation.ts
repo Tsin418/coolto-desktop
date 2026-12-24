@@ -1,8 +1,8 @@
-import type { InterviewInput, NoteInput, ReminderInput } from "../../../tracker/child-types.js";
+import {
+  INTERVIEW_TYPES, type InterviewInput, type NoteInput, type ReminderInput,
+} from "../../../tracker/child-types.js";
 
-const INTERVIEW_TYPES = new Set([
-  "phone", "video", "onsite", "hr", "technical", "case", "other",
-]);
+const KNOWN_INTERVIEW_TYPES = new Set<string>(INTERVIEW_TYPES);
 const INTERVIEW_STATUSES = new Set(["scheduled", "completed", "canceled"]);
 const NOTE_TYPES = new Set(["general", "interview", "follow_up", "company"]);
 const REMINDER_STATUSES = new Set(["scheduled", "delivered", "dismissed", "canceled"]);
@@ -44,7 +44,7 @@ export function childRequest(value: unknown, valueFields: readonly string[]): {
 export function validateInterviewInput(raw: Record<string, unknown>): InterviewInput {
   const result: InterviewInput = {
     roundNumber: requiredPositiveInt(raw.roundNumber, "roundNumber"),
-    interviewType: enumValue(raw.interviewType, INTERVIEW_TYPES, "interviewType"),
+    interviewType: enumValue(raw.interviewType, KNOWN_INTERVIEW_TYPES, "interviewType"),
     timezone: requiredString(raw.timezone, "timezone"),
     status: enumValue(raw.status, INTERVIEW_STATUSES, "status"),
   };

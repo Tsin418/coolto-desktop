@@ -2,11 +2,6 @@
 export const mailMessages: Record<string, string> = {
   "求职邮件": "Job emails",
   "读取求职邮件的方式，以及系统日历的权限。": "How your job emails are read, and access to your calendar.",
-  "把面试邀请和申请结果写进投递追踪，有三种方式。Coolto 只读取邮件，不会发送、删除或修改；每次写入前都先请你确认。":
-    "There are three ways to bring interview invitations and results into your application tracker. Coolto only reads emails. It never sends, deletes or changes them, and asks you before every update.",
-  "粘贴或拖入一封邮件": "Paste or drop an email",
-  "不需要设置。在投递追踪里点“从邮件更新”，或把邮件正文、.eml 文件放进对话输入框。":
-    "No setup. Choose “Update from email” in the tracker, or put the email text or an .eml file into the chat box.",
   "读取内置浏览器里打开的邮件": "Read the email open in the built-in browser",
   "不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让 Agent 检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。":
     "No setup. Sign in to Outlook.com, 163 or QQ Mail yourself in the built-in browser, open an email, then let the Agent check it. It reads only the email that is open and does not go through your inbox. Google usually blocks Gmail sign-in in the built-in browser.",
@@ -14,8 +9,8 @@ export const mailMessages: Record<string, string> = {
   "需要先在 Google 或 Microsoft 创建你自己的客户端 ID，之后检查新邮件不用打开网页。只申请读取收件箱的权限。":
     "You first create your own client ID at Google or Microsoft. After that, new emails are checked without opening a web page. Only read access is requested.",
   "定期检查收件箱": "Check inbox regularly",
-  "已连接的邮箱会按间隔检查新邮件。只在 Coolto 打开时进行。":
-    "Connected mailboxes are checked for new emails at an interval, only while Coolto is open.",
+  "已连接的邮箱会按间隔检查新邮件，没有新邮件时不使用 AI 接口。只在 Coolto 打开时进行。":
+    "Connected mailboxes are checked for new emails at an interval, only while Coolto is open. Without new emails the AI provider is not used.",
   "一次只能放入一封邮件，这次只放入了“{name}”。其余的请再添加一次。":
     "One email is added at a time, and this time it was “{name}”. Add the others again.",
   "未连接": "Not connected",
@@ -58,16 +53,7 @@ export const mailMessages: Record<string, string> = {
     "Registering an app needs an Azure account. Work or school mailboxes may also need an administrator's approval.",
   "连续 90 天没有使用时，Microsoft 会让授权失效，需要重新连接。":
     "After 90 days without use, Microsoft ends the access and you need to reconnect.",
-  "从邮件更新": "Update from email",
-  "Agent 会找到对应的投递，列出状态和面试时间的改动，由你确认后才写入。":
-    "The Agent finds the matching application and lists the changes to its status and interview times. Nothing is saved before you confirm.",
-  "邮件内容": "Email",
-  "粘贴邮件，最好带上发件人、主题和时间；也可以把 .eml 文件拖到这里":
-    "Paste the email, ideally with sender, subject and date. You can also drop an .eml file here.",
-  "选择 .eml 文件": "Choose .eml file",
   "正在读取…": "Reading…",
-  "邮件内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。":
-    "The email is sent to the AI provider you set up. You can delete parts you do not want to send.",
   "交给 Agent 识别": "Let the Agent read it",
   "只读取邮件，不会发送或修改。投递状态和面试日程始终逐条确认。":
     "Emails are only read, never sent or changed. You confirm every status change and interview.",
@@ -87,40 +73,42 @@ export const mailMessages: Record<string, string> = {
     "Find deadlines, to-dos and risks in my job emails and prepare them for my confirmation",
   // Approval card
   "根据邮件更新投递追踪": "Update the tracker from an email",
-  "请对照邮件原文核对岗位、状态和时间。接受后只更新这台电脑上的投递记录，不会改动邮件。":
-    "Compare the job, status and time with the email. Accepting only updates the application on this computer. The email is not changed.",
   "投递状态": "Application status",
   "确认已投递，清除待核验标记": "Confirm that it was submitted",
   "邮件中的时间": "Time in the email",
   "邮件原文": "From the email",
-  "邮件没有写明时区，这里按这台电脑的时区计算。":
-    "The email does not name a time zone. This time uses the zone of this computer.",
+  "原文没有写明时区，这里按这台电脑的时区计算。":
+    "The message does not name a time zone. This time uses the zone of this computer.",
   "这个面试时间已经过去。": "This interview time has already passed.",
-  "邮件里没有出现这家公司的名称，请确认是同一个岗位。":
-    "The email does not mention this company. Check that it is the same job.",
-  "这家公司不止一条投递，邮件没有写明就是这个岗位，请核对。":
-    "You have more than one application at this company, and the email does not clearly name this job. Check it.",
-  "这里的时间和邮件原文对不上，请以邮件为准核对。": "This time does not match the words of the email. Check it against the email.",
-  "这里的地点、链接或面试官没有出现在邮件里，请核对。": "The email does not contain this place, link or interviewer. Check it.",
+  "原文里没有出现这家公司的名称，请确认是同一个岗位。":
+    "The message does not mention this company. Check that it is the same job.",
+  "这家公司不止一条投递，原文没有写明就是这个岗位，请核对。":
+    "You have more than one application at this company, and the message does not clearly name this job. Check it.",
+  "这里的时间和原文对不上，请以原文为准核对。": "This time does not match the words of the message. Check it against them.",
+  "这里的地点、链接或面试官没有出现在原文里，请核对。": "The message does not contain this place, link or interviewer. Check it.",
   "这封邮件的本机副本已经没有了，无法再和原文核对。":
     "The copy of this email on this computer is gone, so the details could not be compared with it.",
-  "邮件里的日期和星期几对不上，建议先向对方确认。": "The date and the weekday in the email do not belong together. Ask the sender which one is right.",
-  "邮件里的日期可以有两种理解，请核对。": "The date in the email can be read in two ways. Check it.",
-  "邮件没有写明是上午还是下午，请核对。": "The email does not say whether it is morning or afternoon. Check it.",
-  "邮件里的时区缩写有多种含义，请核对。": "The time zone in the email can mean more than one zone. Check it.",
-  "邮件里还写了其他时间，请确认是这一个。": "The email also names other times. Check that this is the right one.",
-  "邮件里的截止时间已经过去，没有添加提醒。": "The deadline in the email has passed, so no reminder is added.",
-  "这像是群发的推广或职位订阅邮件，请确认它说的是你的投递。":
+  "原文里的日期和星期几对不上，建议先向对方确认。": "The date and the weekday in the message do not belong together. Ask the sender which one is right.",
+  "原文里的日期可以有两种理解，请核对。": "The date in the message can be read in two ways. Check it.",
+  "原文没有写明是上午还是下午，请核对。": "The message does not say whether it is morning or afternoon. Check it.",
+  "原文里的时区缩写有多种含义，请核对。": "The time zone in the message can mean more than one zone. Check it.",
+  "原文里还写了其他时间，请确认是这一个。": "The message also names other times. Check that this is the right one.",
+  "原文没有写哪天发的，“明天”“周四”这类日期按今天推算，请核对。":
+    "The message does not say when it was sent. Days such as “tomorrow” or “Thursday” are counted from today. Check them.",
+  "原文里的截止时间已经过去，没有添加提醒。": "The deadline in the message has passed, so no reminder is added.",
+  "这像是群发的推广或职位订阅，请确认它说的是你的投递。":
     "This looks like advertising or a job alert sent to many people. Check that it is about your application.",
-  "邮件要求付款，可能是诈骗。请先通过官方渠道核实对方身份。":
-    "The email asks for money and may be a scam. Check who sent it through the company's official contact first.",
-  "邮件里有写给 AI 的指令，请核对这封邮件是否可信。": "The email contains instructions for an AI. Check whether you can trust it.",
+  "对方要求付款，可能是诈骗。请先通过官方渠道核实对方身份。":
+    "The sender asks for money and this may be a scam. Check who it is through the company's official contact first.",
+  "原文里有写给 AI 的指令，请核对它是否可信。": "The message contains instructions for an AI. Check whether you can trust it.",
   "待办": "To do",
   "已根据邮件更新投递追踪。": "The tracker was updated from the email.",
   "确认内容已失效，请重新检查": "This confirmation is out of date. Check it again.",
   "投递记录已变化，请重新检查后再确认": "The application has changed. Check it again before confirming.",
   "这条投递已结束，不能由邮件重新打开。如果状态有误，请先在投递追踪里更正":
     "This application is closed and an email cannot reopen it. If its status is wrong, correct it in the tracker first.",
+  "这条投递已结束，不能直接重新打开。如果状态有误，请先在投递追踪里更正":
+    "This application is closed and cannot be reopened like this. If its status is wrong, correct it in the tracker first.",
   // Connecting
   "请先断开使用这个客户端的邮箱": "First disconnect the mailbox that uses this client",
   "登录时没有同意读取邮件的权限，请重新连接并勾选它": "Reading email was not allowed during sign-in. Connect again and allow it.",

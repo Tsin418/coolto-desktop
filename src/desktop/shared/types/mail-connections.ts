@@ -1,3 +1,5 @@
+import type { NoticeCheckRequest, NoticeCheckView, NoticeSaveResult } from "./notices.js";
+
 export type MailConnectionProvider = "gmail" | "outlook";
 
 export interface MailConnectionView {
@@ -45,4 +47,8 @@ export interface MailConnectionsDesktopApi {
   removeClient(provider: MailConnectionProvider): Promise<void>;
   /** The text of an .eml file the user picked or dropped; the file is not kept. */
   readMailFile(bytes: Uint8Array): Promise<string>;
+  /** Reads a pasted notice on this computer; no model is asked and nothing is written. */
+  checkNotice(request: NoticeCheckRequest): Promise<NoticeCheckView>;
+  /** Writes what the last check showed, after the user pressed Save. */
+  saveNotice(updateId: string): Promise<NoticeSaveResult>;
 }

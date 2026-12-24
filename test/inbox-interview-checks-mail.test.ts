@@ -54,7 +54,7 @@ async function classified(bodyText: string, options: { status?: ApplicationStatu
   };
 }
 const INVITATION = "Hello, Acme Labs would like to meet you on December 29, 2026 at 14:00.\nLink: https://meet.example/1\nYou will talk to Dana Reyes.";
-const DIFFERS = "这里的时间和邮件原文对不上，请以邮件为准核对。";
+const DIFFERS = "这里的时间和原文对不上，请以原文为准核对。";
 
 test("an interview from a connected mailbox is compared with that mail", async () => {
   const { card } = await classified(INVITATION);
@@ -62,7 +62,7 @@ test("an interview from a connected mailbox is compared with that mail", async (
   await assert.rejects(card({ locationOrLink: "https://evil.example/1" }), /没有逐字出现在邮件里/u);
   await assert.rejects(card({ interviewer: "Someone Else" }), /没有逐字出现在邮件里/u);
   const right = await card({ locationOrLink: "https://meet.example/1", interviewer: "Dana Reyes" });
-  assert.ok(right.includes("邮件没有写明时区，这里按这台电脑的时区计算。"));
+  assert.ok(right.includes("原文没有写明时区，这里按这台电脑的时区计算。"));
   assert.ok(!right.includes(DIFFERS));
 });
 

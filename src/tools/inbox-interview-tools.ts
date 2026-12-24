@@ -4,6 +4,7 @@ import { Type } from "@earendil-works/pi-ai";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
 import type { InboxSignalInterviewService } from "../desktop/main/agent-task/inbox-signal-interview-service.js";
 import { createInboxInterviewApprovalDraft } from "../inbox-signals/inbox-action-approval.js";
+import { INTERVIEW_TYPES } from "../tracker/child-types.js";
 
 const parameters = Type.Object({
   signalId: Type.String({ minLength: 1, maxLength: 200 }),
@@ -13,11 +14,7 @@ const parameters = Type.Object({
   ])),
   value: Type.Object({
     roundNumber: Type.Integer({ minimum: 1, maximum: 100 }),
-    interviewType: Type.Union([
-      Type.Literal("phone"), Type.Literal("video"), Type.Literal("onsite"),
-      Type.Literal("hr"), Type.Literal("technical"), Type.Literal("case"),
-      Type.Literal("other"),
-    ]),
+    interviewType: Type.Union(INTERVIEW_TYPES.map((value) => Type.Literal(value))),
     scheduledAt: Type.Optional(Type.Union([Type.String({ maxLength: 100 }), Type.Null()])),
     timezone: Type.String({ minLength: 1, maxLength: 64 }),
     durationMinutes: Type.Optional(Type.Union([

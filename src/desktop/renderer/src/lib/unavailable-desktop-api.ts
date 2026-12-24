@@ -14,6 +14,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       providers: unavailable, list: unavailable,
       connect: unavailable, disconnect: unavailable, cancelConnect: unavailable,
       saveClient: unavailable, removeClient: unavailable, readMailFile: unavailable,
+      checkNotice: unavailable, saveNotice: unavailable,
     },
     calendar: {
       status: unavailable, requestAccess: unavailable, syncInterview: unavailable,

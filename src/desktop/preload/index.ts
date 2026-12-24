@@ -168,6 +168,8 @@ const api: DesktopApi = {
     saveClient: (provider, input) => ipcRenderer.invoke("mail-connections:save-client", provider, input),
     removeClient: (provider) => ipcRenderer.invoke("mail-connections:remove-client", provider),
     readMailFile: (bytes) => ipcRenderer.invoke("mail-connections:read-mail-file", bytes),
+    checkNotice: (request) => ipcRenderer.invoke("mail-connections:check-notice", request),
+    saveNotice: (updateId) => ipcRenderer.invoke("mail-connections:save-notice", updateId),
   },
   calendar: calendarPreloadApi,
   onboarding: onboardingPreloadApi,

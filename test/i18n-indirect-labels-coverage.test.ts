@@ -50,6 +50,7 @@ const APPROVAL_CARDS = [
   "src/import/approval-draft.ts",
   "src/inbox-signals/inbox-action-approval.ts",
   "src/inbox-signals/mail-update-approval.ts",
+  "src/inbox-signals/tracker-chat-approval.ts",
   "src/jd/approval-draft.ts",
   "src/preference/approval-draft.ts",
   "src/profile/approval-draft.ts",

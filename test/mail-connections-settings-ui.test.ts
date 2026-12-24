@@ -123,3 +123,18 @@ test("an expired connection offers to reconnect and is not offered for the inbox
   await press("定期检查收件箱");
   assert.equal(stub("MailScheduleLoopDialog").connections[0].needsReconnect, true);
 });
+
+test("pasting a notice comes first; reading a mailbox is the advanced way", async () => {
+  const advanced = (root: { byTag(tag: string): { props: Record<string, unknown>; text: string }[] }) => root.byTag("details")[0]!;
+  const { root } = await show(setup({ providers: [gmail("none"), outlook()] }));
+  assert.match(root.text, /邮件、短信、微信消息都可以/u);
+  assert.equal(advanced(root).props.open, false);
+  assert.match(advanced(root).text, /直接连接 Gmail 或 Outlook/u);
+  assert.doesNotMatch(advanced(root).text, /粘贴通知，或拖入邮件文件/u);
+
+  const connected = await show(setup({ providers: [gmail("saved"), outlook()], connections: [connection()] }));
+  assert.equal(advanced(connected.root).props.open, true, "a connected mailbox stays in view");
+  await connected.press("断开");
+  await connected.press("再次确认断开");
+  assert.equal(advanced(connected.root).props.open, true, "and so does the answer to disconnecting it");
+});

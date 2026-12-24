@@ -41,7 +41,7 @@ import { InboxSignalController } from "../../inbox-signals/inbox-signal-controll
 import { InboxApplicationCandidateReader } from "../../inbox-signals/inbox-application-candidate-reader.js";
 import { InboxSignalApplicationService } from "./agent-task/inbox-signal-application-service.js";
 import { InboxSignalInterviewService } from "./agent-task/inbox-signal-interview-service.js";
-import { MailTrackerUpdateService } from "./mail-connections/mail-tracker-update-service.js";
+import { conversationTracker } from "./mail-connections/conversation-tracker.js";
 import { userMessageTexts } from "./mail-connections/user-message-texts.js";
 import type { InterviewSyncStore } from "./tracker/interview-sync-store.js";
 import type { InterviewProposalService } from "./tracker/interview-proposal-service.js";
@@ -81,11 +81,7 @@ export class AgentContextFactory {
     const resumeCompiler = new TracedResumeCompiler(deps.resumeCompiler, deps.traces, conversationId);
     const inboxApplication = new InboxSignalApplicationService(conversationId, deps.agentHarness, deps.applications);
     const inboxInterview = new InboxSignalInterviewService(conversationId, deps.agentHarness, deps.applications, deps.interviews, deps.interviewProposals);
-    const mailTrackerUpdates = new MailTrackerUpdateService({
-      applications: deps.applications, interviews: deps.interviews, interviewProposals: deps.interviewProposals,
-      reminderProposals: deps.reminderProposals,
-      userTexts: () => userMessageTexts(agent.getMessages()), deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    });
+    const { updates: mailTrackerUpdates, records: trackerRecords } = conversationTracker(deps, () => agent.getMessages());
     const applicationSubmission = new ApplicationSubmissionService(conversationId, deps.agentHarness,
       deps.browserAgentController, deps.jds, deps.resumePublications,
       deps.applicationProposals, deps.managedResumeUploads, { records: deps.applications });
@@ -107,7 +103,7 @@ export class AgentContextFactory {
       agentTaskProposals: deps.agentTaskProposals,
       answerVault: deps.agentHarness.answers,
       inboxApplicationProposals: inboxApplication,
-      inboxInterviewProposals: inboxInterview, mailTrackerUpdates,
+      inboxInterviewProposals: inboxInterview, mailTrackerUpdates, trackerRecords,
       applicationSubmissions: applicationSubmission, applicationProposals: deps.applicationProposals,
       aiNativeLoops,
     });
@@ -144,7 +140,7 @@ export class AgentContextFactory {
       proposalStore, jdProposalStore, matchReportStore, workspaceStore,
       resumeCompiler, approvalManager, materialIngestion, taskLifecycle,
       jobScout, inboxSignals, inboxApplicationCandidates, inboxApplication,
-      inboxInterview, mailTrackerUpdates, applicationSubmission, aiNativeLoops, sourceBuilder,
+      inboxInterview, mailTrackerUpdates, trackerRecords, applicationSubmission, aiNativeLoops, sourceBuilder,
       modelId: () => modelDependencies.model.id,
     });
     const taskPolicy = new ManagedTaskPolicyHooks({
