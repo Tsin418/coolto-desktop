@@ -49,16 +49,21 @@ export function useApplicationTrackerPage(
       (!asset.value || job.id === asset.value.id) && found(job.company, job.title)));
   const recording = useRecordApplication(tracker, () => context()?.create, () => asset.value);
 
-  onMounted(async () => { await tracker.load(); focusApplication(context()?.applicationId); });
+  onMounted(async () => { await tracker.load(); await focusApplication(context()?.applicationId); });
   // Watches the request, not the id: the same application can be asked for twice.
   watch(context, (request) => {
     filterCleared.value = false;
-    focusApplication(request?.applicationId);
+    if (request?.create) recording.openCreate(request.create);
+    void focusApplication(request?.applicationId);
   });
 
-  function focusApplication(applicationId?: string): void {
+  async function focusApplication(applicationId?: string): Promise<void> {
     if (!applicationId) return;
-    const target = tracker.applications.value.find((item) => item.id === applicationId);
+    const find = () => tracker.applications.value.find((item) => item.id === applicationId);
+    // One recorded a moment ago on another page may not be listed yet.
+    if (!find()) await tracker.refresh();
+    const target = find();
+    if (context()?.applicationId !== applicationId) return;
     // A link to a deleted application must not close what is open.
     if (!target) return;
     tracker.selected.value = target;
@@ -73,6 +78,7 @@ export function useApplicationTrackerPage(
     if (!transitionApplication.value || !transitionTarget.value) return;
     try {
       await tracker.transition(transitionApplication.value, transitionTarget.value, reason);
+      statusChange.superseded(transitionApplication.value.id);
       transitionApplication.value = undefined;
       transitionTarget.value = undefined;
       await reloadChildren();

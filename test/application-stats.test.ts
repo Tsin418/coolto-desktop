@@ -97,3 +97,21 @@ test("jobs to apply for are the saved ones without an application, the newest fi
     job("away", "2026-12-22", true),
   ], [{ jdId: "applied" }, { jdId: null }]).map((item) => item.id), ["new", "old"]);
 });
+
+test("a step that was taken back is as if it never happened", () => {
+  const undone = applicationStats([application("a", { status: "no_response" })],
+    steps("a", "no_response", "screening", ["no_response", "correction"]), [], NOW);
+  assert.equal(undone.replied, 0);
+  const reset = applicationStats([application("a")],
+    steps("a", "screening", "interviewing", ["applied", "correction"]), [], NOW);
+  assert.deepEqual([reset.replied, reset.interviewed], [0, 0], "it was still at the start all along");
+  const kept = applicationStats([application("a", { status: "interviewing" })],
+    steps("a", "interviewing", "interviewing", "offer", ["interviewing", "correction"]), [], NOW);
+  assert.deepEqual([kept.interviewed, kept.offers], [1, 0]);
+});
+
+test("a test sent to every applicant is an answer, not an interview", () => {
+  const test = { applicationId: "a", status: "scheduled", interviewType: "assessment" } as InterviewRound;
+  const stats = applicationStats([application("a")], [], [test], NOW);
+  assert.deepEqual([stats.replied, stats.interviewed], [1, 0]);
+});

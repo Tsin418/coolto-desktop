@@ -41,13 +41,13 @@ test("a step is saved at once; a refusal and a further round ask for their note 
   assert.equal(page.saves.length, 1);
 });
 
-test("taking a step back writes a correction only where no normal step leads back", async () => {
+test("a step taken back is a correction in the history, also where a normal step leads back", async () => {
   const page = statusChanges(app("a", "applied"), app("b", "interviewing"));
   await page.changeMany([page.stored.get("a")!, page.stored.get("b")!], "no_response");
   assert.match(page.done.value!.label, /2 条投递/u);
   await page.undo();
   assert.deepEqual([...page.stored.values()].map((item) => item.status), ["applied", "interviewing"]);
-  assert.deepEqual(page.saves.slice(2).map(([id, , correction]: [string, string, boolean]) => [id, correction]), [["a", true], ["b", false]]);
+  assert.deepEqual(page.saves.slice(2).map(([id, , correction]: [string, string, boolean]) => [id, correction]), [["a", true], ["b", true]]);
   assert.equal(page.done.value, undefined);
 });
 
@@ -116,4 +116,20 @@ test("a page that knows when and through whom it was sent fills that in", () => 
   const form = prefilledApplicationForm({ appliedAt: "2026-12-20T02:00:00.000Z", contact: "王女士", referralCode: "A1" });
   const { appliedAt, contact, referralCode } = toCreateInput(form);
   assert.deepEqual([appliedAt, contact, referralCode], ["2026-12-20T02:00:00.000Z", "王女士", "A1"]);
+});
+
+test("taking back leaves alone what was changed again in the meantime", async () => {
+  const page = statusChanges(app("a", "applied"), app("b", "applied"));
+  await page.changeMany([...page.stored.values()], "no_response");
+  page.stored.set("a", app("a", "rejected"));
+  await page.undo();
+  assert.deepEqual([...page.stored.values()].map((item) => item.status), ["rejected", "applied"]);
+});
+
+test("a request to record is used once: the next application starts empty", async () => {
+  const { tracker } = recording(null);
+  const page = useRecordApplication(tracker as never, () => ({ jdId: "jd-1", contact: "HR 王女士" }), () => undefined);
+  assert.deepEqual([page.createOpen.value, page.createInitial.value?.contact], [true, "HR 王女士"]);
+  page.openCreate();
+  assert.equal(page.createInitial.value, undefined);
 });

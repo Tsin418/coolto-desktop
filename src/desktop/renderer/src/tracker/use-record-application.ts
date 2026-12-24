@@ -23,15 +23,14 @@ export function useRecordApplication(
   asset: () => TrackerAssetTarget | undefined,
 ) {
   const createOpen = ref(Boolean(requested()));
-  /** What the button that opened the form already knows, such as the job on a card. */
-  const prefill = shallowRef<Initial>();
+  /** What the page or button that opened the form already knows, such as the job on a card. */
+  const prefill = shallowRef<Initial | undefined>(requested());
   const createProposal = ref<ApplicationWriteProposal>();
   const correctionProposal = ref<ApplicationWriteProposal>();
   const offerTarget = shallowRef<ApplicationRecord>();
 
   const createInitial = computed<Initial | undefined>(() => {
     if (prefill.value) return prefill.value;
-    if (requested()) return requested();
     const only = asset();
     if (!only) return undefined;
     return only.kind === "jd" ? { jdId: only.id } : { resumeId: only.id };

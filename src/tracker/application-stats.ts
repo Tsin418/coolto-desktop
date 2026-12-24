@@ -1,6 +1,6 @@
 import type { ApplicationStatusEvent, InterviewRound } from "./child-types.js";
 import type { ApplicationDeliveryMethod } from "./delivery-method.js";
-import { compareStatusEvents } from "./status-history.js";
+import { standingStatusEvents } from "./status-history.js";
 import type { ApplicationRecord, ApplicationStatus } from "./types.js";
 
 /** A share of fewer applications than this says nothing; only the numbers are given. */
@@ -40,16 +40,19 @@ export function applicationStats(
   now = Date.now(),
 ): ApplicationStats {
   const history = grouped(events, (event) => event.applicationId);
-  const rounds = new Set(interviews.filter((item) => item.status !== "canceled")
+  const rounds = interviews.filter((item) => item.status !== "canceled");
+  const answered = new Set(rounds.map((item) => item.applicationId));
+  // Many employers send the same test to everybody who applies.
+  const met = new Set(rounds.filter((item) => item.interviewType !== "assessment")
     .map((item) => item.applicationId));
   const counted = applications.map((application): Counted => {
     const reached = reachedStatuses(application, history.get(application.id) ?? []);
     const offers = Number(reached.has("offer"));
-    const interviewed = Number(offers || reached.has("interviewing") || rounds.has(application.id));
+    const interviewed = Number(offers || reached.has("interviewing") || met.has(application.id));
     const rejected = Number(reached.has("rejected"));
     return { application, outcome: {
       offers, interviewed, rejected,
-      replied: Number(interviewed || rejected || reached.has("screening")),
+      replied: Number(interviewed || rejected || reached.has("screening") || answered.has(application.id)),
     } };
   });
   const [from, to] = weekOf(now);
@@ -75,12 +78,7 @@ export function rate(part: number, total: number): number | null {
 export function reachedStatuses(
   application: ApplicationRecord, events: readonly ApplicationStatusEvent[],
 ): Set<ApplicationStatus> {
-  const path: ApplicationStatus[] = ["applied"];
-  for (const event of [...events].sort(compareStatusEvents)) {
-    if (event.correction) path.pop();
-    path.push(event.toStatus);
-  }
-  return new Set([...path, application.status]);
+  return new Set(["applied", ...standingStatusEvents(events).map((event) => event.toStatus), application.status]);
 }
 
 function groups(

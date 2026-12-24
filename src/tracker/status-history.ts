@@ -22,6 +22,21 @@ export function compareStatusEvents(
     left.id.localeCompare(right.id);
 }
 
+/**
+ * The steps that still stand, oldest first. A correction replaces the step it corrects; one that
+ * goes back to an earlier status takes back everything since, as if none of it had happened.
+ */
+export function standingStatusEvents(events: readonly ApplicationStatusEvent[]): ApplicationStatusEvent[] {
+  const steps: ApplicationStatusEvent[] = [];
+  for (const event of [...events].sort(compareStatusEvents)) {
+    const left = event.correction ? steps.map((step) => step.fromStatus).lastIndexOf(event.toStatus) : -1;
+    if (left >= 0) { steps.length = left; continue; }
+    if (event.correction) steps.pop();
+    steps.push(event);
+  }
+  return steps;
+}
+
 export function statusHistoryConsistent(
   application: ApplicationRecord,
   events: ApplicationStatusEvent[],

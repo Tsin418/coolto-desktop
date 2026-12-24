@@ -46,3 +46,15 @@ test("only applications without any step for 30 days count as silent", () => {
       round("3", "canceled", "2026-12-15T00:00:00.000Z", { status: "canceled" })], now);
   assert.deepEqual(quiet.map((item) => item.id), ["silent", "canceled"]);
 });
+
+test("marking silent applications and taking it back leaves them silent", () => {
+  const now = Date.parse("2026-12-24T00:00:00.000Z");
+  const step = (id: string, fromStatus: string, toStatus: string, correction = false) => ({
+    id, applicationId: "silent", fromStatus, toStatus, createdAt: `2026-12-23T00:00:0${id}.000Z`,
+    occurredAt: `2026-12-23T00:00:0${id}.000Z`, ...correction ? { correction: true } : {},
+  });
+  const undone = [step("1", "applied", "no_response"), step("2", "no_response", "applied", true)];
+  assert.equal(quietApplications([app("silent")], undone as never, [], now).length, 1);
+  const corrected = [step("1", "applied", "interviewing"), step("2", "interviewing", "screening", true)];
+  assert.equal(quietApplications([app("silent", { status: "screening" })], corrected as never, [], now).length, 0);
+});

@@ -1,5 +1,6 @@
 import { canTransitionApplication } from "./application-status.js";
 import type { ApplicationStatusEvent, InterviewRound } from "./child-types.js";
+import { standingStatusEvents } from "./status-history.js";
 import type { ApplicationRecord } from "./types.js";
 
 export const QUIET_DAYS = 30;
@@ -17,7 +18,11 @@ export function quietApplications(
     if (Number.isFinite(time)) latest.set(id, Math.max(latest.get(id) ?? 0, time));
   };
   for (const item of applications) seen(item.id, item.appliedAt ?? item.createdAt);
-  for (const event of events) seen(event.applicationId, event.occurredAt);
+  // A status set by mistake and taken back is no news from the employer.
+  for (const { id } of applications) {
+    const own = events.filter((event) => event.applicationId === id);
+    for (const event of standingStatusEvents(own)) seen(id, event.occurredAt);
+  }
   for (const round of interviews) {
     // One without a time yet is still being arranged.
     if (round.status !== "canceled") seen(round.applicationId, round.scheduledAt ?? new Date(now).toISOString());

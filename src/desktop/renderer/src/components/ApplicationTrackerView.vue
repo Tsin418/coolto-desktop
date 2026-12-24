@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Mail, Plus, RefreshCw, Search } from "@lucide/vue";
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 
 import type { ApplicationJdOption, ApplicationRecord } from "@desktop/types";
 import { useEscapeLayer } from "../composables/use-escape-layer";
@@ -57,6 +57,8 @@ const selection = useBatchSelection({
 });
 provideInterviewClashes(() => overview.snapshot.value.interviews, () => tracker.applications.value);
 useEscapeLayer(() => Boolean(selection.ids.value), selection.stop);
+// Only the board shows what is chosen; a click elsewhere opens the application.
+watch(activeView, selection.stop);
 const comparing = ref(false);
 const { loop, startLoop } = useTrackerLoop(tracker.selected);
 

@@ -16,6 +16,7 @@ export interface StatusChangeRequest {
 /** The last change, with what it takes to go back. */
 export interface StatusChangeDone {
   label: string;
+  target: ApplicationStatus;
   previous: ReadonlyArray<{ id: string; status: ApplicationStatus }>;
 }
 
@@ -59,23 +60,31 @@ export function useStatusChange(options: {
       }
     } catch { /* the tracker shows the error; what was saved before it can still be taken back */ }
     if (!changed.length) return;
-    done.value = { label: labelOf(changed, target), previous: changed.map(({ id, status }) => ({ id, status })) };
+    done.value = { label: labelOf(changed, target), target, previous: changed.map(({ id, status }) => ({ id, status })) };
     await options.saved(changed, target);
   }
 
   async function undo(): Promise<void> {
-    const previous = done.value?.previous ?? [];
+    const { previous = [], target } = done.value ?? {};
     done.value = undefined;
     const restored: ApplicationRecord[] = [];
     try {
       for (const { id, status } of previous) {
         const application = options.find(id);
-        if (!application || application.status === status) continue;
-        await options.save(application, status, null, !canTransitionApplication(application.status, status));
+        // Changed again since, by the user or by mail: the newer status stays.
+        if (!application || application.status !== target) continue;
+        // Never a normal step: the employer did not answer because a slip was taken back.
+        await options.save(application, status, null, true);
         restored.push(application);
       }
     } catch { /* the tracker shows the error */ }
     if (restored.length) await options.saved(restored);
+  }
+
+  /** The application got another status in another way, so there is nothing left to take back. */
+  function superseded(id: string): void {
+    const previous = done.value?.previous.filter((item) => item.id !== id) ?? [];
+    done.value = done.value && previous.length ? { ...done.value, previous } : undefined;
   }
 
   function drop(application: ApplicationRecord, statuses: readonly ApplicationStatus[]): void {
@@ -95,11 +104,12 @@ export function useStatusChange(options: {
       await options.save(application, target, reason,
         !canTransitionApplication(application.status, target));
       request.value = undefined;
+      superseded(application.id);
       await options.saved([application], target);
     } catch { /* the tracker shows the error in the dialog */ }
   }
 
-  return { change, changeMany, confirm, correct, done, drop, request, undo };
+  return { change, changeMany, confirm, correct, done, drop, request, superseded, undo };
 }
 
 function labelOf(changed: readonly ApplicationRecord[], target: ApplicationStatus): string {
