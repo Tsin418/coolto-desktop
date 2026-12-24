@@ -12,6 +12,7 @@ import ApplyTextEditor from "./ApplyTextEditor.vue";
 import ApplyWayPicker from "./ApplyWayPicker.vue";
 import { carriedResume, type ApplyCarried } from "./apply-carry";
 import { useApplyActions } from "./use-apply-actions";
+import { useFillPadLink } from "./use-fill-pad-link";
 import { useApplyJob } from "./use-apply-job";
 import { useApplyText } from "./use-apply-text";
 import "../styles/apply-job.css";
@@ -55,6 +56,8 @@ function recorded(applicationId: string, companyName: string): void {
 }
 watch(way, () => { actions.done.value = ""; actions.error.value = ""; });
 
+const openFillPad = useFillPadLink(panel, text, actions.error);
+
 function writeResume(): void {
   if (job.value) emit("startChat", "generate", job.value.id, job.value.title, job.value.company);
 }
@@ -62,7 +65,7 @@ function writeResume(): void {
 
 <template>
   <section class="apply-job-panel" data-testid="apply-job-panel" :aria-busy="loading">
-    <ApplyJobHeader :job="job" @close="emit('close')" @open="actions.openJobPage" @open-outside="actions.openOutside" @copy-link="job?.sourceUrl && actions.copy(job.sourceUrl)" />
+    <ApplyJobHeader :job="job" @close="emit('close')" @fill-pad="openFillPad" @open="actions.openJobPage" @open-outside="actions.openOutside" @copy-link="job?.sourceUrl && actions.copy(job.sourceUrl)" />
     <slot name="queue" :applied="Boolean(job?.applications.length)" />
     <div class="apply-scroll app-scrollbar">
       <p v-if="loading && !job" class="apply-note">{{ $t('正在读取…') }}</p>

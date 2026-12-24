@@ -31,6 +31,7 @@ import { noPageErrors, noPlainText, nothingLeft } from "./support/packaged-check
 import { ask, openLastChat, says } from "./support/packaged-checks/common.mjs";
 import { importFile, recognizeImage } from "./support/packaged-checks/imports.mjs";
 import { jobByHand, jobFromText, matchReport } from "./support/packaged-checks/jobs.mjs";
+import { fillWindow } from "./support/packaged-checks/fill-pad.mjs";
 import { acceptOffer, applicationsFromSheet, mailboxDialog, modelUsage } from "./support/packaged-checks/mainline.mjs";
 import { applyFromPanel, interviewFromNotice, interviewOnToday, saveCommonAnswer, searchAndSaveJob } from "./support/packaged-checks/pipeline.mjs";
 import { applyOneAfterAnother, offerFromNotice } from "./support/packaged-checks/queue-offer.mjs";
@@ -96,6 +97,7 @@ try {
   await check("interview from a pasted notice", interviewFromNotice);
   await check("interview on today's page", interviewOnToday);
   await check("common answer saved", saveCommonAnswer);
+  await check("fill window", fillWindow);
   await check("jobs applied for one after another", applyOneAfterAnother);
   await check("offer from a pasted notice", offerFromNotice);
   await check("applications from a pasted table", applicationsFromSheet);

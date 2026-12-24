@@ -108,9 +108,14 @@ export function useApplyQueue(reportError: (message: string) => void = () => und
   function remember(last: NonNullable<QueueState["last"]>): void {
     if (state.value) state.value = { ...state.value, last };
   }
+  function forget(applicationId: string): void {
+    if (state.value?.last?.applicationId !== applicationId) return;
+    const { last: _gone, ...rest } = state.value;
+    state.value = rest;
+  }
   function dismissSummary(): void { summary.value = undefined; }
 
-  return { advance, carry, current, dismissSummary, finish, moving, remember, start, state, summary };
+  return { advance, carry, current, dismissSummary, finish, forget, moving, remember, start, state, summary };
 }
 
 export type ApplyQueue = ReturnType<typeof useApplyQueue>;

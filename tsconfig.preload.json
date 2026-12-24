@@ -10,6 +10,7 @@
     "src/desktop/browser-agent-inspector-preload/**/*.ts",
     "src/desktop/browser-download-popover-preload/**/*.ts",
     "src/desktop/browser-shell-preload/**/*.ts",
+    "src/desktop/fill-pad-preload/**/*.ts",
     "src/desktop/shared/**/*.ts"
   ]
 }

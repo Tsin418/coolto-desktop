@@ -2,6 +2,7 @@
 import { Copy } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 
+import { answersForPage } from "../../../../apply/answers-for-page";
 import type { CommonAnswer } from "../../../shared/types/answers";
 import { desktopApi } from "../lib/desktop-api";
 
@@ -9,12 +10,7 @@ const props = defineProps<{ url: string | null }>();
 defineEmits<{ copy: [text: string] }>();
 
 const saved = ref<readonly CommonAnswer[]>([]);
-/** "Why us?" for one company must not be pasted into the form of another. */
-const answers = computed(() => {
-  const host = URL.canParse(props.url ?? "") ? new URL(props.url!).hostname : "";
-  return saved.value.filter(({ expired, siteScope }) => !expired &&
-    (!siteScope?.length || siteScope.some((site) => host === site || host.endsWith(`.${site}`))));
-});
+const answers = computed(() => answersForPage(saved.value, props.url));
 
 onMounted(async () => {
   // Without them the panel is still usable, so a failed read shows nothing.

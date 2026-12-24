@@ -12,6 +12,7 @@ import {
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { onOpenSettings, settingsClosed, type SettingsSection } from "../settings/open-settings";
 import { focusComposer } from "./focus-composer";
+import { useFillPadBridge } from "./use-fill-pad-bridge";
 import type { AppShell } from "./use-app-shell";
 
 type MainWorkspaceHandle = {
@@ -110,6 +111,8 @@ export function useAppLifecycle(
       else shell.showTracker({ create: record });
     },
   });
+
+  useFillPadBridge(shell, guardNavigation, onboardingBlocking);
 
   let unsubscribeCalendar: () => void = () => undefined;
   let unsubscribeTasks: () => void = () => undefined;

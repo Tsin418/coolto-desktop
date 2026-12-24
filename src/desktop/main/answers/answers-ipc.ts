@@ -16,15 +16,20 @@ export const ANSWERS_IPC_CHANNELS = [
 export function registerAnswersIpc(
   ipc: IpcMain,
   services: () => Promise<{ answers: AnswerVaultStore; drafts: AnswerDraftService }>,
+  changed: () => void = () => undefined,
 ): void {
   /** What was deleted in this run, so that taking it back brings it back as it was. */
   const removed = new Map<string, AnswerVaultEntryV1>();
   ipc.handle("answers:list", async () => listAnswers((await services()).answers));
-  ipc.handle("answers:save", async (_event, input) =>
-    saveAnswer((await services()).answers, answerInput(input), new Date(), removed));
+  ipc.handle("answers:save", async (_event, input) => {
+    const saved = await saveAnswer((await services()).answers, answerInput(input), new Date(), removed);
+    changed();
+    return saved;
+  });
   ipc.handle("answers:remove", async (_event, id) => {
     const gone = await (await services()).answers.remove(answerId(id));
     if (gone) removed.set(gone.id, gone);
+    changed();
   });
   ipc.handle("answers:draft", async (_event, input) => {
     const record = object(input);

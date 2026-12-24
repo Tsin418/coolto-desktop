@@ -68,6 +68,7 @@ export default defineConfig({
           index: resolve("src/desktop/preload/index.ts"),
           "material-feature": resolve("src/desktop/preload/material-feature-index.ts"),
           resume: resolve("src/desktop/resume-preload/index.ts"),
+          "fill-pad": resolve("src/desktop/fill-pad-preload/index.ts"),
           "browser-shell": resolve(
             "src/desktop/browser-shell-preload/index.ts",
           ),
@@ -100,6 +101,7 @@ export default defineConfig({
           index: resolve("src/desktop/renderer/index.html"),
           "material-feature": resolve("src/desktop/renderer/material-feature.html"),
           resume: resolve("src/desktop/renderer/resume.html"),
+          "fill-pad": resolve("src/desktop/renderer/fill-pad.html"),
           "browser-shell": resolve(
             "src/desktop/renderer/browser-shell.html",
           ),

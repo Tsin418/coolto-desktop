@@ -20,6 +20,7 @@ import { conversationPreloadApi } from "./conversation-api.js";
 import { answersPreloadApi } from "./answers-api.js";
 import { materialPreloadApi } from "./material-api.js";
 import { applyPreloadApi } from "./apply-api.js";
+import { fillPadPreloadApi } from "./fill-pad-api.js";
 import { originalFilesPreloadApi } from "./original-files-api.js";
 import { jobAssetsPreloadApi } from "./job-assets-api.js";
 import { aiProviderPreloadApi } from "./ai-provider-api.js";
@@ -91,6 +92,7 @@ const api: DesktopApi = {
   },
   jobAssets: jobAssetsPreloadApi,
   apply: applyPreloadApi,
+  fillPad: fillPadPreloadApi,
   experiences: {
     search: (options) => ipcRenderer.invoke("experiences:search", options),
     get: (experienceId) => ipcRenderer.invoke("experiences:get", experienceId),

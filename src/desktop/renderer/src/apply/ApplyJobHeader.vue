@@ -3,12 +3,13 @@ import { Copy, ExternalLink, Globe, X } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { JobRepositoryJd } from "@desktop/types";
+import OpenFillPadButton from "../components/OpenFillPadButton.vue";
 import RepositoryActionMenu from "../components/RepositoryActionMenu.vue";
 import { translate, translateFormat } from "../i18n/locale";
 import { daysLeft } from "./apply-ways";
 
 const props = defineProps<{ job: JobRepositoryJd | undefined }>();
-defineEmits<{ close: []; open: []; openOutside: []; copyLink: [] }>();
+defineEmits<{ close: []; open: []; openOutside: []; copyLink: []; fillPad: [] }>();
 
 const facts = computed(() => [props.job?.company, props.job?.location, props.job?.salary].filter(Boolean).join(" · "));
 const deadline = computed(() => {
@@ -34,6 +35,7 @@ const deadline = computed(() => {
         <p v-if="facts">{{ facts }}</p>
         <p v-if="deadline" class="apply-deadline" :class="{ urgent: deadline.urgent }">{{ deadline.text }}</p>
       </div>
+      <OpenFillPadButton v-if="job" @open="$emit('fillPad')" />
       <template v-if="job?.sourceUrl">
         <button class="small-secondary-button icon-label" type="button" @click="$emit('open')">
           <Globe :size="14" aria-hidden="true" />{{ $t('打开岗位页') }}

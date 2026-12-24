@@ -55,6 +55,7 @@ async function begin(suggestion: AnswerSuggestion): Promise<void> {
           <input v-model="search" type="search" :placeholder="$t('搜索问题或回答')" :aria-label="$t('搜索常用回答')">
         </label>
         <p v-else-if="loaded" class="answers-lead">{{ $t('网申里反复要写的问题，写一次就够。填表时会直接用你保存的原话，你也可以在这里复制。') }}</p>
+        <button class="secondary-button answers-pad" type="button" data-testid="open-fill-pad" :title="$t('把要填的内容放在一个置顶的小窗里，点一下就复制')" @click="desktopApi.fillPad.open()">{{ $t('填表小窗') }}</button>
         <button class="primary-button icon-label answers-new" type="button" :disabled="busy || !loaded" @click="edit()">
           <Plus :size="16" :stroke-width="1.8" aria-hidden="true" />{{ $t('新增回答') }}
         </button>

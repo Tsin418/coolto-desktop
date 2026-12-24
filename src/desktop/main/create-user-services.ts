@@ -51,6 +51,7 @@ import type { UserServices } from "./user-services-contract.js";
 import { setBrowserSessionScope } from "./browser/browser-session.js";
 import { openMaterialUserHost } from "./material/open-material-user-host.js";
 import { refreshMatchReports } from "./match-emitter.js";
+import { fillPadDataChanged } from "./fill-pad/fill-pad-signal.js";
 
 export interface UserServicesFactoryInput {
   workspace: LocalWorkspace;
@@ -87,6 +88,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     // Runs after every local write: open pages read again, and match reports made from the old data expire.
     const triggerSync = () => {
       if (!input.window.isDestroyed()) input.window.webContents.send("data:changed");
+      fillPadDataChanged();
       void refreshMatchReports(input.window.webContents, conversations).catch(() => undefined);
     };
     const resumes = new ResumeSyncStore(

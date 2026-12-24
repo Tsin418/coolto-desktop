@@ -1,0 +1,14 @@
+/* One row per thing to copy: the whole row is the button. */
+.pad-list { margin: 0; padding: 0; list-style: none; }
+.pad-item { display: flex; align-items: center; gap: 2px; }
+.pad-copy { flex: 1; min-width: 0; padding: 5px 6px; display: grid; grid-template-columns: minmax(0, 1fr) 16px; column-gap: 8px; align-items: center; border-radius: 8px; background: transparent; text-align: left; }
+.pad-copy:hover { background: var(--surface-hover); }
+.pad-copy:focus-visible { outline-offset: -2px; }
+.pad-label { grid-column: 1; color: var(--muted); font-size: 11px; line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pad-done { margin-left: 6px; color: var(--success); }
+.pad-value { grid-column: 1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.pad-value.covered { color: var(--muted); letter-spacing: 1px; }
+.pad-mark { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+.pad-item.copied .pad-mark { color: var(--success); }
+.pad-item.copied .pad-value { color: var(--text-soft); }
+.pad-eye { width: 28px; height: 28px; }

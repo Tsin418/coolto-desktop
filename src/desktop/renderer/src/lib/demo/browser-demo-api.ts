@@ -172,6 +172,7 @@ export function createBrowserDemoApi(): DesktopApi {
       executeProposal: async () => { throw new Error("Demo 不支持个人资料维护"); },
     },
     answers: createDemoAnswersApi(),
+    fillPad: { open: async () => undefined, follow: async () => undefined, close: async () => undefined, onRecorded: () => () => undefined, onShowPage: () => () => undefined },
     material: createDemoMaterialApi(),
     applications: createDemoApplicationApi(now),
     tracker: {
