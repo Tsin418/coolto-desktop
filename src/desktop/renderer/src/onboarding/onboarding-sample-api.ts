@@ -107,6 +107,7 @@ export function createOnboardingSampleRuntime(
     },
     jobAssets: {
       readJobPage: blocked,
+      pastedSource: blocked,
       prepareJdCreate: blocked, prepareJdUpdate: blocked, prepareJdStatus: blocked,
       prepareJdDelete: blocked, executeJdProposal: blocked,
       renameResume: blocked, copyResume: blocked, prepareResumeDelete: blocked, executeResumeDelete: blocked,

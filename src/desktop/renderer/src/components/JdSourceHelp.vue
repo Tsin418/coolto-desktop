@@ -6,6 +6,7 @@ import type { JobPageLink } from "@desktop/types";
 import type { PostingPart } from "../../../../jd/several-postings";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
+import BrowserCopyTip from "../paste-job/BrowserCopyTip.vue";
 import JdBatchChoices from "./JdBatchChoices.vue";
 import JdPartChoices from "./JdPartChoices.vue";
 
@@ -19,6 +20,8 @@ const props = defineProps<{
   /** The jobs to choose from: links on a page, or parts of the text. */
   choices: ReadonlyArray<PostingPart | JobPageLink>;
   chosen?: number | undefined;
+  /** A new job with nothing in it yet: say how to take one over from the user's own browser. */
+  tip?: boolean;
 }>();
 const emit = defineEmits<{ read: [url: string]; choose: [index: number]; saved: []; done: []; opened: [] }>();
 async function openInBrowser(url: string): Promise<void> {
@@ -44,4 +47,5 @@ const parts = computed(() => props.choices.filter((choice): choice is PostingPar
     <JdPartChoices v-else-if="parts.length" :parts="parts" :chosen="chosen" :reading="reading"
       @choose="emit('choose', $event)" @saved="emit('saved')" @done="emit('done')" />
   </div>
+  <BrowserCopyTip v-else-if="tip" />
 </template>

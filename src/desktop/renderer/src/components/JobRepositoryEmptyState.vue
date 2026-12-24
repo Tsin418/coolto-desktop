@@ -3,6 +3,7 @@ import { BriefcaseBusiness, FileText } from "@lucide/vue";
 
 import { MAX_DELIVERY_RESUME_FILES } from "../../../../delivery-resume-files/limits";
 import type { RepositoryView } from "../job-assets/job-repository-filter";
+import BrowserCopyTip from "../paste-job/BrowserCopyTip.vue";
 
 defineProps<{
   variant: RepositoryView | "filter" | "archived";
@@ -23,6 +24,7 @@ defineEmits<{
       <BriefcaseBusiness :size="23" aria-hidden="true" />
       <strong>{{ $t('还没有岗位') }}</strong>
       <p>{{ $t('可以在这里添加，也可以在对话里粘贴岗位描述。') }}</p>
+      <BrowserCopyTip />
       <div class="repository-empty-actions">
         <button class="primary-button" type="button" @click="$emit('addJob')">{{ $t('添加岗位') }}</button>
         <button class="secondary-button" type="button" @click="$emit('openChat')">{{ $t('回到对话') }}</button>

@@ -6,6 +6,7 @@ import ApplicationTrackerView from "../components/ApplicationTrackerView.vue";
 import FindJobsView from "../find-jobs/FindJobsView.vue";
 import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
 import MyMaterialsView from "../my-materials/MyMaterialsView.vue";
+import PasteJobHost from "../paste-job/PasteJobHost.vue";
 import { openSettings } from "../settings/open-settings";
 import TodayView from "../today/TodayView.vue";
 import AppChatWorkspace from "./AppChatWorkspace.vue";
@@ -76,6 +77,7 @@ defineExpose({ confirmLeave });
       @apply="openApply"
     />
     <AppChatWorkspace v-else :shell="shell" @apply="openApply" />
+    <PasteJobHost v-if="activeView === 'today' || activeView === 'find_jobs'" :shell="shell" />
     <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
     <MailUpdateDialog v-if="notice" :api="desktopApi" :found="notice.found" @close="notice = undefined" @submit="startMailUpdate" />

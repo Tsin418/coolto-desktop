@@ -5,6 +5,7 @@ import type { JobAssetsDesktopApi } from "../shared/types/job-assets.js";
 export const jobAssetsPreloadApi: JobAssetsDesktopApi = {
   get: () => ipcRenderer.invoke("job-assets:get"),
   readJobPage: (url) => ipcRenderer.invoke("job-assets:read-job-page", url),
+  pastedSource: (text) => ipcRenderer.invoke("job-assets:pasted-source", text),
   prepareJdCreate: (input) => ipcRenderer.invoke("job-assets:prepare-jd-create", input),
   prepareJdUpdate: (input) => ipcRenderer.invoke("job-assets:prepare-jd-update", input),
   prepareJdStatus: (input) => ipcRenderer.invoke("job-assets:prepare-jd-status", input),

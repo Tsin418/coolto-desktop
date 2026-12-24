@@ -25,7 +25,7 @@ const MONEY = `(?:[¥￥]\\s?${FIGURE}\\s*元?|${FIGURE}\\s*元)`;
 const PAY_NAME = "(?:日薪|时薪|实习薪资|实习薪酬|实习工资|实习补贴|薪资|薪酬)\\s*[:：]?\\s*";
 const A_TIME = "\\s*(?:[/／]\\s*(?:人[/／])?(?:天|日|小时|时)|每(?:天|日|小时))";
 const PAY_BY_TIME = `${NO_ALLOWANCE}(?:${PAY_NAME}(?:${MONEY}|${FIGURE})${A_TIME}|${MONEY}${A_TIME}|(?:日薪|时薪)\\s*[:：]?\\s*(?:${MONEY}|${FIGURE}))`;
-const PAY_EN = "[$£€]\\s?[\\d,.]+\\s?k?(?:\\s*(?:[-–—]|to)\\s*[$£€]?\\s?[\\d,.]+\\s?k?)?(?:\\s*(?:/|an?|per)\\s*(?:hour|hr|year|yr|month|week|day|annum))?";
+const PAY_EN = "[$£€]\\s?\\d(?:[\\d,.]*\\d)?\\s?k?(?:\\s*(?:[-–—]|to)\\s*[$£€]?\\s?\\d(?:[\\d,.]*\\d)?\\s?k?)?(?:\\s*(?:/|an?|per)\\s*(?:hour|hr|year|yr|month|week|day|annum))?";
 const SPAN = "(?:经验)?\\s*(?:\\d{1,2}\\s*[-–—~至]\\s*\\d{1,2}\\s*年(?:经验)?|\\d{1,2}\\s*年(?:及)?以[上内下]?(?:经验)?|经验不限|不限经验|应届生?|在校[/／]应届)";
 const DEGREE = "(?:学历不限|初中|高中|中专|大专|专科|本科|硕士|研究生|博士|mba)(?:及?以上)?(?:学历)?";
 const TERMS = "全职|兼职|实习|正式|社招|校招|远程|双休|单休|full[- ]time|part[- ]time|contract|internship|temporary|permanent|hybrid|on[- ]?site|in person";
@@ -74,11 +74,14 @@ export function withoutFacts(line: string): string {
     .replace(/[【\[（(]\s*[)）\]】]/gu, " ").replace(/^[\s|｜/·•,，\-–—]+|[\s|｜/·•,，\-–—]+$/gu, "").trim();
 }
 
+/** "Improve developer tooling" is a duty: titles do not go on in small letters after such a verb. */
+const EN_DUTY = /^(?:Improve|Operate|Build|Maintain|Support|Mentor|Partner|Help|Work|Drive|Own|Manage|Create|Develop|Write|Run|Ship|Collaborate|Coordinate|Assist) [a-z]/u;
+
 export function isRoleName(value: string): boolean {
   if (value.length < 2 || value.length > 80 || /[。！？；!?;]/u.test(value)) return false;
   if (/\p{Script=Han}/u.test(value)) {
     const han = simplified(value).replace(/\s+[A-Za-z][A-Za-z /&-]*$/u, "");
     return han.length <= 30 && !/[，,：:]/u.test(han) && ZH_ROLE.test(han);
   }
-  return /^[A-Z]/u.test(value) && value.split(/\s+/u).length <= 10 && EN_ROLE.test(value) && !EN_SENTENCE.test(value);
+  return /^[A-Z]/u.test(value) && value.split(/\s+/u).length <= 10 && EN_ROLE.test(value) && !EN_SENTENCE.test(value) && !EN_DUTY.test(value);
 }
