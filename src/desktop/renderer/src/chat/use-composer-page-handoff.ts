@@ -10,6 +10,7 @@ import { publishBrowserPageHandoff, subscribeBrowserPageHandoff } from
   "../browser/browser-page-handoff-channel";
 import { translateSentences } from "../i18n/host-sentences";
 import { translateFormat } from "../i18n/locale";
+import type { FillChatOpened } from "./fill-chat";
 import { keepTicket, labelled } from "./request-label";
 
 /**
@@ -23,7 +24,9 @@ export function useComposerPageHandoff(input: {
   /** Whether this chat is the one that filled the page before. */
   filledHere?(): boolean;
   /** Opens the chat of this form, so that filling stays out of the one that is open. */
-  openFillChat?(page: BrowserPageHandoffNavigationRequest["page"]): Promise<unknown>;
+  openFillChat?(page: BrowserPageHandoffNavigationRequest["page"]): Promise<FillChatOpened>;
+  /** That chat could not be opened, and nothing was sent. */
+  notOpened?(): void;
 }) {
   const held = ref<BrowserPageHandoffNavigationRequest>();
   let lastSequence = 0;
@@ -36,13 +39,15 @@ export function useComposerPageHandoff(input: {
         line: page.intent === "fill_form" ? "填写申请表：{what}" : page.intent === "press_next" ? "核对完了，接着填下一页" : "接着填下一页：{what}",
         doing: "填申请表", company: page.job?.company, role: page.job?.title, what: page.job ? undefined : title,
       });
-      keepTicket(text, page.ticket);
-      const send = () => {
+      const send = (chat: FillChatOpened = "unknown") => {
+        // Never into the chat that happens to be open: it is about something else.
+        if (chat === "failed") return input.notOpened?.();
+        keepTicket(text, page.ticket);
         // Another chat knows nothing of the form; there the user decides whether to send it.
-        if (page.intent === "fill_form" || input.filledHere?.() !== false) input.analyze(text);
+        if (page.intent === "fill_form" || chat === "opened" || input.filledHere?.() !== false) input.analyze(text);
         else input.draft(text);
       };
-      if (input.openFillChat) void input.openFillChat(page).then(send, send);
+      if (input.openFillChat) void input.openFillChat(page).then(send, () => send("failed"));
       else send();
     } else if (page.intent === "analyze_jd") {
       input.analyze(labelled(translateSentences(buildAnalyzeJdPageInstruction(title, page.url)),

@@ -19,6 +19,8 @@ export interface OverlayCallbacks {
   onDecision(fillId: string, decision: FieldReviewDecision): void;
   onComplete(outcome: ReviewOutcome): void;
   onError(message: string): void;
+  /** The tab has left the form: without one of its fields, the review would only cover up another page. */
+  formLeft?(): boolean;
   /** Overlay 被叫停（标签/窗口关闭、写权限收回、宿主清理），用户未给出审核结果。 */
   onCancel?(): void;
 }
@@ -64,6 +66,7 @@ export class BrowserOverlayPoller {
         result = await injectOverlay(contents, records, presentation);
         cssKey = result.cssKey;
       }
+      if (!result.injectedCount && callbacks.formLeft?.()) throw new Error("form_left");
     } catch (error: unknown) {
       if (session !== this.#session) return;
       if (!contents.isDestroyed()) await safeRemove(contents, cssKey);

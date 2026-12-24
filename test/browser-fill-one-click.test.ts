@@ -95,17 +95,26 @@ test("one fill does not include an upload, and ends once the user has checked it
 
 test("a fill asked for on the page is handed over with a ticket, and the main window stays where it is", async () => {
   const sent: Array<{ ticket?: string | undefined; show: boolean }> = [];
+  const { consent } = harness();
   const forms = new BrowserPageForms({
     tabs: () => ({ activeTab: () => ({ id: "t", view: { webContents: {
       isDestroyed: () => false, getURL: () => FORM, getTitle: () => "投递申请表", isLoading: () => false } },
       getState: () => ({ title: "投递申请表", url: FORM }) }), trail: () => [] }) as never,
     taken: () => false, mayWrite: () => false, changed: () => undefined,
     handOver: (page, show) => { sent.push({ ticket: page.ticket, show }); },
-    consent: () => ({ offer: () => "ticket-1", offerNext: () => undefined, forget: () => undefined }),
+    consent: () => consent,
   });
   forms.fill();
+  forms.fill();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(sent, [{ ticket: "ticket-1", show: false }]);
+  assert.equal(sent.length, 1, "a double click asks once");
+  assert.ok(sent[0]!.ticket);
+  assert.equal(sent[0]!.show, false);
+  // A request of the window that no press of the user stands behind gets the card, as before.
+  consent.forget();
+  forms.fill(false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(sent[1], { ticket: undefined, show: true });
 });
 
 test("the ticket survives the check of a prompt, and nothing else passes for one", () => {
@@ -127,12 +136,14 @@ test("closing the browser ends the wait for a form", async () => {
   let looked = 0;
   const forms = new BrowserPageForms({
     tabs: () => ({ activeTab: () => ({ id: "t", view: { webContents: {
-      isDestroyed: () => false, getURL: () => FORM, isLoading: () => false } } }), trail: () => [] }) as never,
+      isDestroyed: () => false, getURL: () => FORM, isLoading: () => false } } }), trail: () => [], allTabs: () => [] }) as never,
     taken: () => false, mayWrite: () => false, handOver: () => undefined, changed: () => undefined,
   });
+  forms.setJobLookup(async () => ({ jdId: "jd-1", title: "", company: "", url: FORM }));
   forms.guide.look = async () => { looked += 1; };
   forms.guide.view = () => ({ notice: null, form: false });
-  assert.equal(await forms.fillForJob("jd-1"), "no_form");
+  await forms.showFormTab({ jdId: "jd-1", url: FORM });
+  assert.equal(await forms.fillForJob("jd-1", 20, 5), "no_form");
   forms.closed();
   const before = looked;
   await new Promise((resolve) => setTimeout(resolve, 1_200));

@@ -264,6 +264,21 @@ test("the onboarding demo keeps its display address and host-internal flag", () 
   }
 });
 
+test("closing the browser window also ends the wait for a form, which another window must not take up", () => {
+  const h = createManager();
+  try {
+    let ended = 0;
+    const { closed } = h.manager.forms;
+    h.manager.forms.closed = () => { ended += 1; closed.call(h.manager.forms); };
+    h.manager.open({ url: "https://jobs.example/apply" });
+    h.manager.onShellReady("zh-CN");
+    h.manager.close();
+    assert.equal(ended, 1);
+  } finally {
+    h.manager.dispose();
+  }
+});
+
 async function waitFor(predicate: () => boolean): Promise<void> {
   const deadline = Date.now() + 2_000;
   while (!predicate()) {

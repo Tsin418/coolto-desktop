@@ -17,6 +17,7 @@ export const BROWSER_IPC_CHANNELS = {
   revealField: "browser:reveal-field",
   fillOpenForm: "browser:fill-open-form",
   showFormTab: "browser:show-form-tab",
+  stopFormWait: "browser:stop-form-wait",
 } as const;
 
 /** 浏览器窗口内 chrome（标签栏 UI）与主进程之间的通道。 */
@@ -65,6 +66,7 @@ export const BROWSER_JOBS_CHANNELS = {
   fillForm: "browser-jobs:fill-form",
   openFrame: "browser-jobs:open-frame",
   record: "browser-jobs:record",
+  stopFill: "browser-jobs:stop-fill",
   dismissNotice: "browser-jobs:dismiss-notice",
   showNext: "browser-jobs:show-next",
 } as const;
@@ -102,4 +104,5 @@ export const BROWSER_INVOKE_CHANNELS: BrowserIpcChannel[] = [
   BROWSER_IPC_CHANNELS.revealField,
   BROWSER_IPC_CHANNELS.fillOpenForm,
   BROWSER_IPC_CHANNELS.showFormTab,
+  BROWSER_IPC_CHANNELS.stopFormWait,
 ];

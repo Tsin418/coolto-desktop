@@ -51,9 +51,17 @@ export class BrowserWriteAccessGate {
     this.#ended = false;
   }
 
-  /** No more writing. The tab stays known, so what was written can still be checked. */
-  public end(): void {
-    if (this.#oneFill) this.#ended = true;
+  /** No more writing. The tab stays known, so what was written can still be checked. `any`: also what a card allowed. */
+  public end(any = false): void {
+    if (this.#oneFill || (any && this.#granted)) this.#ended = true;
+  }
+
+  /** The user accepted a card of the fill that had ended. False when it is not that one any more. */
+  public reopen(tabId: string): boolean {
+    if (!this.#granted || !this.#oneFill || !this.#ended || this.#tabId !== tabId) return false;
+    this.#ended = false;
+    this.touch();
+    return true;
   }
 
   public isEnded(): boolean { return this.#ended; }
@@ -111,7 +119,7 @@ export class BrowserWriteAccessGate {
       };
     }
     if (this.#ended) {
-      return { ok: false, message: "这次填写已经结束。要继续在网页上写入，请调用 request_write_access。" };
+      return { ok: false, message: "这次填写已经结束，或者网页已经不是那张表。要继续在网页上写入，请调用 request_write_access。" };
     }
     if (Date.now() > this.#expiresAt) {
       this.revoke("timeout");

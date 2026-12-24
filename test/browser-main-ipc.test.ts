@@ -3,7 +3,10 @@ import test from "node:test";
 
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from "electron";
 
-import { BROWSER_IPC_CHANNELS } from "../src/desktop/main/browser/browser-ipc-channels.js";
+import "./support/browser-electron-stub.js";
+import { BROWSER_IPC_CHANNELS, BROWSER_JOBS_CHANNELS } from "../src/desktop/main/browser/browser-ipc-channels.js";
+import { registerBrowserJobsIpc } from "../src/desktop/main/browser/browser-jobs-ipc.js";
+import { noteUserInput } from "../src/desktop/main/browser/browser-user-input.js";
 import { registerBrowserMainIpc } from "../src/desktop/main/browser/browser-main-ipc.js";
 import type { BrowserWindowManager } from "../src/desktop/main/browser/browser-window-manager.js";
 
@@ -51,4 +54,51 @@ test("main browser IPC validates sender and runtime payloads", async () => {
     }],
     ["open", { url: "http://127.0.0.1:8080/" }],
   ]);
+});
+
+test("the panel's request counts as a click only when the user pressed something in that window just now", async () => {
+  const ipc = new FakeIpcMain();
+  let press = (_event: object, _input: { type: string }): void => undefined;
+  const mainSender = { on: (name: string, heard: typeof press) => { if (name === "input-event") press = heard; } } as unknown as WebContents;
+  const calls: unknown[] = [];
+  const manager = { forms: {
+    showFormTab: (job: unknown, clicked: boolean) => { calls.push(clicked); return "none"; },
+    fillForJob: (jdId: string) => { calls.push(jdId); return "no_form"; },
+    stopWaiting: (jdId: string) => { calls.push(`stop ${jdId}`); },
+  } } as unknown as BrowserWindowManager;
+  registerBrowserMainIpc(ipc as unknown as IpcMain, mainSender, manager);
+  const C = BROWSER_IPC_CHANNELS;
+  const job = { jdId: "jd-1", url: "https://hr.example/jobs/88" };
+  await ipc.invoke(C.showFormTab, mainSender, job);
+  press({}, { type: "mouseMove" });
+  await ipc.invoke(C.showFormTab, mainSender, job);
+  press({}, { type: "mouseDown" });
+  await ipc.invoke(C.showFormTab, mainSender, job);
+  assert.deepEqual(calls.splice(0), [false, false, true]);
+
+  await assert.rejects(() => ipc.invoke(C.fillOpenForm, mainSender, undefined), /Invalid job/u);
+  await assert.rejects(() => ipc.invoke(C.stopFormWait, mainSender, { id: 1 }), /Invalid job/u);
+  await assert.rejects(() => ipc.invoke(C.stopFormWait, {}, "jd-1"), /Unauthorized/u);
+  await ipc.invoke(C.stopFormWait, mainSender, "jd-1");
+  assert.deepEqual(calls, ["stop jd-1"]);
+});
+
+test("the button of the browser window gives a permission only at a press in that window", () => {
+  const listeners = new Map<string, (event: object, input?: unknown) => void>();
+  let press = (_event: object, _input: { type: string }): void => undefined;
+  const shell = { on: (_name: string, heard: typeof press) => { press = heard; } } as unknown as WebContents;
+  const calls: string[] = [];
+  noteUserInput(shell);
+  registerBrowserJobsIpc({ removeHandler() {}, handle() {}, removeAllListeners() {},
+    on: (channel: string, run: (event: object, input?: unknown) => void) => { listeners.set(channel, run); } } as unknown as IpcMain,
+  { shellWebContents: () => shell, abortFill: () => { calls.push("stop"); },
+    forms: { fill: (clicked: boolean) => { calls.push(`fill ${clicked}`); } } } as never, async () => ({}) as never);
+  const send = (channel: string, sender: object) => listeners.get(channel)!({ sender });
+  send(BROWSER_JOBS_CHANNELS.fillForm, {});
+  send(BROWSER_JOBS_CHANNELS.fillForm, shell);
+  press({}, { type: "rawKeyDown" });
+  send(BROWSER_JOBS_CHANNELS.fillForm, shell);
+  send(BROWSER_JOBS_CHANNELS.stopFill, {});
+  send(BROWSER_JOBS_CHANNELS.stopFill, shell);
+  assert.deepEqual(calls, ["fill false", "fill true", "stop"]);
 });

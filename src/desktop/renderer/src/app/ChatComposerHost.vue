@@ -11,6 +11,7 @@ import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { focusComposer } from "./focus-composer";
 import { ipcErrorText } from "./ipc-error-text";
 import { droppedMail, isMailFile } from "../mail/mail-file";
+import { translate } from "../i18n/locale";
 import { labelled } from "../chat/request-label";
 import { openFillChat } from "../chat/fill-chat";
 import { useComposerPageHandoff } from "../chat/use-composer-page-handoff";
@@ -54,9 +55,11 @@ const { held: heldPage, drop: dropHeldPage } = useComposerPageHandoff({
   openFillChat: (page) => openFillChat({
     list: () => props.shell.conversations.value,
     currentId: () => props.shell.current.value?.id,
+    isEmpty: () => !props.shell.current.value?.messages.length,
     open: (id) => props.shell.selectChat(id),
     create: () => props.shell.createChat(),
   }, page),
+  notOpened: () => props.shell.reportError(translate("没能打开填表的对话，什么都没有填。请再点一次「帮我填这张表」。")),
 });
 
 const pictures = usePictureText(() => props.shell.current.value?.id);

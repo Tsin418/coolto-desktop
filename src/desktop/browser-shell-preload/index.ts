@@ -42,6 +42,7 @@ const api: BrowserShellApi = {
   fillPageForm: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.fillForm),
   openEmbeddedForm: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.openFrame),
   recordApplication: (company) => ipcRenderer.send(BROWSER_JOBS_CHANNELS.record, company),
+  stopFill: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.stopFill),
   dismissFormNotice: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.dismissNotice),
   showNextButton: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.showNext),
   openJobInApp: (jdId) => ipcRenderer.send(BROWSER_JOBS_CHANNELS.openInApp, jdId),

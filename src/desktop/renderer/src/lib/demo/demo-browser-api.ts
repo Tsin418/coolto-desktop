@@ -42,6 +42,7 @@ export function createDemoBrowserApi(): DesktopApi["browser"] {
     revealField: async () => false,
     fillOpenForm: async () => "no_form",
     showFormTab: async () => "none",
+    stopFormWait: async () => undefined,
     onStateChanged: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -1,7 +1,8 @@
 import type { WebContents } from "electron";
 
+import { postingParams } from "../../../browser/posting-params.js";
 import type { SavedJobOfPage } from "./browser-current-job.js";
-import { jobIdsOf, namesAnotherJob } from "./browser-form-other.js";
+import { hasOtherIds, isSameSite, jobIdsOf, namesAnotherJob } from "./browser-form-other.js";
 import { looksLikeApplicationForm, type FormPageFacts } from "./browser-form-page.js";
 
 export interface FormTabSearch {
@@ -26,7 +27,7 @@ export async function findFormTab(search: FormTabSearch): Promise<{ tabId: strin
     if (!facts || !looksLikeApplicationForm(facts)) continue;
     const job = await search.jobOfPage(search.trail(tabId)).catch(() => undefined);
     if (job?.jdId === search.job.jdId) return { tabId, sure: true };
-    if (job || !sameSite(search.job.url, facts.url) || namesAnotherJob(search.job.url, facts.url)) continue;
+    if (job || !isSameSite(search.job.url, facts.url) || namesAnotherJob(search.job.url, facts.url)) continue;
     if (namesTheJob(search.job.url, facts.url)) named ??= tabId;
     else unsure ??= tabId;
   }
@@ -34,15 +35,14 @@ export async function findFormTab(search: FormTabSearch): Promise<{ tabId: strin
   return unsure ? { tabId: unsure, sure: false } : undefined;
 }
 
-function sameSite(job: string, form: string): boolean {
-  const host = (url: string) => { try { return new URL(url).host.replace(/^www\./u, ""); } catch { return ""; } };
-  return host(job) !== "" && host(job) === host(form);
-}
-
 /** The form's address goes on from the job's, or carries the same number of the posting. */
 function namesTheJob(job: string, form: string): boolean {
   const path = (url: string) => new URL(url).pathname.replace(/\/+$/u, "");
-  if (path(job).split("/").length > 2 && path(form).startsWith(`${path(job)}/`)) return true;
+  if (hasOtherIds(job, form)) return false;
+  const named = postingParams(form);
+  // `/detail?id=5` is the page of every job: only the number says which one the form is for.
+  const whole = [...postingParams(job).keys()].every((key) => named.has(key));
+  if (whole && path(job).split("/").length > 2 && path(form).startsWith(`${path(job)}/`)) return true;
   const known = jobIdsOf(job);
   return [...jobIdsOf(form)].some(([key, value]) => known.get(key) === value);
 }

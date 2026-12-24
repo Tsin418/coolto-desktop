@@ -123,7 +123,9 @@ export interface BrowserPageHandoffView {
   /** The last two go on with a form of several pages, after the user went through one of them. */
   intent?: "context" | "analyze_jd" | "fill_form" | "press_next" | "next_page";
   /** The saved job the page belongs to, when it is known. */
-  job?: { title: string; company: string; resumeTitle?: string; referral?: { contact: string; code: string } };
+  job?: { jdId?: string; title: string; company: string; resumeTitle?: string; referral?: { contact: string; code: string } };
+  /** The tab with the form: its next pages go to the same chat. */
+  tabId?: string;
   /** Lets the request that follows from the user's click write on this page, once. */
   ticket?: string;
 }
@@ -131,7 +133,8 @@ export interface BrowserPageHandoffView {
 /** `no_form`: the page shows none yet. `embedded`: the form is another site's, inside the page. */
 /** `unsure`: a form of the same site is shown, and the user says whether it is this job's. */
 export type BrowserFormShown = "shown" | "unsure" | "none";
-export type BrowserFillStart = "filling" | "no_form" | "embedded" | "busy";
+/** `other_site`: the form is on another site than the job, so the user looks at it and clicks there. */
+export type BrowserFillStart = "filling" | "no_form" | "embedded" | "other_site" | "busy";
 
 export interface BrowserTabState {
   id: string;

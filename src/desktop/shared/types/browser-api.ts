@@ -19,10 +19,12 @@ export interface BrowserDesktopApi {
   abortFill(): Promise<void>;
   /** Shows the field on the page that was filled; false when it is not there any more. */
   revealField(fillId: string): Promise<boolean>;
-  /** Fills the form of the page just opened, through the chat, as the button of the browser window does. */
-  /** `jdId`: when no form shows yet, it is filled once the user gets to it. */
-  fillOpenForm(jdId?: string): Promise<BrowserFillStart>;
+  /** Asked first: brings a form of this job that is open already to the front. */
   showFormTab(job: { jdId: string; url: string }): Promise<BrowserFormShown>;
+  /** Then fills the form of this job through the chat; when none shows yet, once the user gets to it. */
+  fillOpenForm(jdId: string): Promise<BrowserFillStart>;
+  /** The panel of this job is gone: nothing starts by itself for it any more. */
+  stopFormWait(jdId: string): Promise<void>;
   onStateChanged(listener: (state: BrowserState) => void): () => void;
   onFillProgress(listener: (payload: {
     records: BrowserFillRecordView[];

@@ -31,7 +31,7 @@ export interface WriteAccessLifecycle {
   /** A fill has something for the user in the main window. */
   onAttention?(): void;
   /** The answer that was filling is over. */
-  onFillEnded?(): void;
+  onFillEnded?(more: boolean): void;
 }
 export interface FilePicker {
   pick(options: { accept: string; multiple: boolean }): Promise<string[]>;

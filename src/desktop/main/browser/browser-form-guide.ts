@@ -4,8 +4,9 @@ import type { ReviewOutcome } from "../../../browser/types.js";
 import type { BrowserFormNotice, BrowserPageFormView } from "../../shared/types/browser-jobs.js";
 import {
   formStep, isAnotherPage, isLastLook, leadsOn, looksLikeApplicationForm, mayFollow, nextButton, saysSent, wordsOn,
-  type FormPageButton, type FormPageFacts,
+  type FormPageFacts,
 } from "./browser-form-page.js";
+import { asOfForm, originOf, type FormOfTab } from "./browser-form-of-tab.js";
 import { namesAnotherJob, startsOver } from "./browser-form-other.js";
 
 export interface FormGuidePorts {
@@ -15,29 +16,6 @@ export interface FormGuidePorts {
   /** Asks the chat to go on. `press_next`: the assistant presses it. `next_page`: the user did. */
   goOn(intent: "press_next" | "next_page", page: { title: string; url: string }): void;
   changed(): void;
-}
-
-interface FormOfTab {
-  form: boolean;
-  /** The application form of another site inside this page. */
-  embedded?: string | undefined;
-  origin: string;
-  /** Pages the user has gone through after the assistant filled them. */
-  pages: number;
-  notice?: BrowserFormNotice | undefined;
-  /** The button to go on with that is left to the user; on the last page it sends the form. */
-  next?: BrowserPageFormView["next"] | undefined;
-  last?: { url: string; sent: boolean } | undefined;
-  sentAt?: string | undefined;
-  /** Closed by the user, or answered, at this address. */
-  quietAt?: string | undefined;
-  /** The fields of the page that was gone through last, while its next page is awaited. `typed`: the user
-   * gave an address meanwhile, which does not say that the next page is meant. */
-  awaits?: { fields: string[]; anyForm: boolean; left: number; typed?: boolean } | undefined;
-  /** What the first page of this form asked. */
-  first?: string[] | undefined;
-  /** Where the form that waits to be sent was filled in. The user may look at other jobs before recording it. */
-  filledAt?: string | undefined;
 }
 
 const LOOK_EVERY_MS = 2_000;
@@ -73,7 +51,8 @@ export class BrowserFormGuide {
     if (!tab) return null;
     const asksForNext = tab.notice === "next_by_hand" || tab.notice === "maybe_last";
     // The user went elsewhere on the site. Back at the form the button is there to press again.
-    const notice = asksForNext && (tab.awaits?.left ?? 0) >= LOOKS_UNTIL_LEFT ? null : tab.notice ?? null;
+    const gone = (asksForNext && (tab.awaits?.left ?? 0) >= LOOKS_UNTIL_LEFT) || (tab.notice === "other_site" && !tab.form);
+    const notice = gone ? null : tab.notice ?? null;
     return { form: tab.form, notice, ...((notice && asksForNext) || notice === "ready" ? tab.next && { next: tab.next } : {}),
       ...(tab.embedded ? { embedded: new URL(tab.embedded).hostname } : {}) };
   }
@@ -107,9 +86,17 @@ export class BrowserFormGuide {
     if (tab) Object.assign(tab, { pages: 0, notice: writing ? "filling" : undefined, awaits: undefined, filledAt: undefined });
   }
 
-  /** Nothing is being written any more; `check`: it waits to be checked on the page. */
-  public settled(check: boolean): void {
-    for (const tab of this.#tabs.values()) if (tab.notice === "filling" || (check && tab.notice === "continuing")) tab.notice = undefined;
+  /** The form on screen needs a click of the user before anything is written on it. */
+  public ask(notice: "other_site"): void {
+    const page = this.ports.page();
+    const tab = page && this.#tabs.get(page.tabId);
+    if (tab) tab.notice = notice;
+    this.ports.changed();
+  }
+
+  /** Nothing is being written any more. `more`: the next page is about to be filled, and the bar goes on saying so. */
+  public settled(more: boolean): void {
+    for (const tab of this.#tabs.values()) if (tab.notice === "filling" || (!more && tab.notice === "continuing")) tab.notice = undefined;
     this.ports.changed();
   }
 
@@ -239,12 +226,4 @@ export class BrowserFormGuide {
     this.#tabs.set(tabId, next);
     return next;
   }
-}
-
-function originOf(url: string): string {
-  try { return new URL(url).origin; } catch { return ""; }
-}
-
-function asOfForm(button: FormPageButton): FormPageButton {
-  return button.around ? { ...button, around: { ...button.around, gone: true } } : button;
 }

@@ -1,5 +1,6 @@
 import type { JdRecord } from "../../../api/types.js";
 import { jobUrlKey } from "../../../jd/duplicates.js";
+import { hasOtherIds } from "./browser-form-other.js";
 import { HOME_MARKER } from "./browser-home-page.js";
 
 /** Numbers and ids long enough to name one posting, on its own page as on the page of its form. */
@@ -30,14 +31,16 @@ export function jobOfTrail(trail: readonly string[], saved: readonly JdRecord[])
     if (job) {
       const own = placeOf(job.sourceUrl ?? "");
       // The open page is the form or the thanks for it, whatever its address looks like.
-      return since.some((later, index) => (index > 0 && later.list) || isAnotherJob(own?.host === later.host ? own : page, later)) ? undefined : job;
+      const landing = since.at(-1);
+      return since.some((later, index) => (index > 0 && later.list) || isAnotherJob(own?.host === later.host ? own : page, later) ||
+        (landing!.host !== page.host && hasLeft(landing!, later))) ? undefined : job;
     }
     since.push(page);
   }
   return undefined;
 }
 
-interface Place { host: string; route: string; ids: string[]; id: string | undefined; parameterId: string | undefined; list: boolean }
+interface Place { url: string; host: string; route: string; ids: string[]; id: string | undefined; parameterId: string | undefined; list: boolean }
 
 function placeOf(address: string): Place | undefined {
   let url: URL;
@@ -49,7 +52,7 @@ function placeOf(address: string): Place | undefined {
   const parameterId = query.filter(([key]) => JOB_PARAMETER.test(key)).flatMap(([, value]) => value.match(POSTING_ID) ?? [])[0]?.toLowerCase();
   const ids = (address.match(POSTING_ID) ?? []).map((id) => id.toLowerCase());
   return {
-    host: url.hostname.replace(/^www\./u, ""), route, ids, parameterId,
+    url: address, host: url.hostname.replace(/^www\./u, ""), route, ids, parameterId,
     // The last part with a number names the job; a number before it is the company.
     id: parameterId ?? (hash || url.pathname).split("/").findLast((part) => /\d/u.test(part))?.match(POSTING_ID)?.at(-1)?.toLowerCase(),
     list: !parameterId && (LIST_PAGE.test(route) || query.some(([key]) => LIST_PARAMETER.test(key))),
@@ -60,7 +63,28 @@ function placeOf(address: string): Place | undefined {
 function isAnotherJob(job: Place, later: Place): boolean {
   if (job.host !== later.host) return false;
   if (later.parameterId) return later.parameterId !== job.id;
-  return !later.route.startsWith(job.route) && shapeOf(later.route).startsWith(shapeOf(job.route));
+  if (later.route === job.route) return hasOtherIds(job.url, later.url);
+  return isBeside(job.route, later.route) || !later.route.startsWith(job.route) && shapeOf(later.route).startsWith(shapeOf(job.route));
+}
+
+/** The link led to another site: from there on, the page it opened stands for the job. */
+function hasLeft(landing: Place, later: Place): boolean {
+  if (later === landing || later.host !== landing.host) return false;
+  if (hasOtherIds(landing.url, later.url)) return true;
+  const shape = shapeOf(landing.route);
+  return shape.includes("*") && !ON_THE_WAY.test(landing.route.split("/").at(-1)!) &&
+    !later.route.startsWith(landing.route) && shapeOf(later.route).startsWith(shape);
+}
+
+/** Pages of a job on the way to its form, by the words in their address. */
+const ON_THE_WAY = /(?:^|[-_.])(?:appl|form|deliver|resume|cv(?![a-z])|log-?in|sign-?(?:in|up|on)|regist|account|auth|success|thank|done|submi|complet|confirm|step|profile|user|upload|toudi|shenqing|jianli)/iu;
+
+/** `/careers/designer` beside `/careers/tester`: jobs that are named and have no number. */
+function isBeside(job: string, later: string): boolean {
+  const end = job.lastIndexOf("/");
+  if (end <= 0 || !later.startsWith(job.slice(0, end + 1))) return false;
+  const name = later.slice(end + 1).split("/")[0]!;
+  return name !== "" && name !== job.slice(end + 1) && !ON_THE_WAY.test(name);
 }
 
 function shapeOf(route: string): string {

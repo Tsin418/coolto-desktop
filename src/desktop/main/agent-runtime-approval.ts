@@ -70,6 +70,7 @@ export async function resolveAgentApproval(options: {
     const resumeUploadContinuation = prepareResumeUploadContinuation(
       context.agent, options.requestId, options.decision,
     );
+    if (resumeUploadContinuation) context.fill?.goOn(options.stop);
     const resumeStrategyChoice = pendingResumeStrategyChoice(
       context.agent, options.requestId, options.decision,
     );
@@ -145,6 +146,7 @@ export async function resolveAgentApproval(options: {
     unsubscribePersist();
     unbindCompaction();
     unbindStop();
+    context.fill?.ended(options.stop.aborted);
     if (failed) await options.persistence.snapshot(options.conversationId, context).catch(() => {});
     delete context.sentMessage;
     options.runGate.finish(options.conversationId);

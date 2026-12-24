@@ -32,7 +32,8 @@ import {
 export interface BrowserAgentControllerDeps {
   tabs: () => BrowserTabManager | undefined;
   activeContext: () => ActiveTabContext;
-  requireControlAccess: () => void;
+  /** `leaves`: it opens, leaves or downloads a page instead of working on the open one. */
+  requireControlAccess: (leaves: boolean) => void;
   readPage: (context: ActiveTabContext) => Promise<PageSnapshot>;
   onDownloadsChanged?: () => void;
 }
@@ -73,14 +74,14 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
   }
 
   public newTab(url?: string): BrowserAgentTab {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const target = url ? normalizeAgentNavigationUrl(url) : undefined;
     const tab = this.#tabs().newTab(target);
     return this.#view(tab, true);
   }
 
   public selectTab(tabId: string): BrowserAgentTab {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const tabs = this.#tabs();
     const tab = tabs.tab(tabId);
     if (!tab) throw new Error("指定的浏览器标签页不存在");
@@ -89,7 +90,7 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
   }
 
   public closeTab(tabId: string): BrowserAgentTab | null {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const tabs = this.#tabs();
     if (!tabs.tab(tabId)) throw new Error("指定的浏览器标签页不存在");
     tabs.closeTab(tabId);
@@ -97,28 +98,28 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
   }
 
   public navigate(url: string): BrowserAgentTab {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const tab = this.#activeTab();
     tab.navigate(normalizeAgentNavigationUrl(url));
     return this.#view(tab, true);
   }
 
   public goBack(): BrowserAgentTab {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const tab = this.#activeTab();
     tab.goBack();
     return this.#view(tab, true);
   }
 
   public goForward(): BrowserAgentTab {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const tab = this.#activeTab();
     tab.goForward();
     return this.#view(tab, true);
   }
 
   public reload(): BrowserAgentTab {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const tab = this.#activeTab();
     tab.reload();
     return this.#view(tab, true);
@@ -180,17 +181,17 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
   }
 
   public keypress(request: BrowserKeypressRequest): Promise<void> {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(false);
     return performAgentKeypress(this.deps.activeContext().webContents, request);
   }
 
   public hover(fillId: string): Promise<void> {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(false);
     return hoverAgentElement(this.deps.activeContext().webContents, fillId);
   }
 
   public drag(sourceFillId: string, targetFillId: string): Promise<void> {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(false);
     return dragAgentElement(
       this.deps.activeContext().webContents,
       sourceFillId,
@@ -204,7 +205,7 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
     timeoutMs = 10_000,
     signal?: AbortSignal,
   ) {
-    this.deps.requireControlAccess();
+    this.deps.requireControlAccess(true);
     const context = this.deps.activeContext();
     const started = Date.now();
     context.webContents.downloadURL(normalizeAgentNavigationUrl(url));

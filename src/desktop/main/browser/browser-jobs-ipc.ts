@@ -9,9 +9,11 @@ import { jobsToApplyTo } from "./browser-home-jobs.js";
 import { BROWSER_JOBS_CHANNELS } from "./browser-ipc-channels.js";
 import { BrowserJobCapture, type JobLibrary } from "./browser-job-capture.js";
 import { jobOfTrail } from "./browser-job-trail.js";
+import { userPressed } from "./browser-user-input.js";
 import type { BrowserWindowManager } from "./browser-window-manager.js";
 
 const MAX_NAME = 300;
+const CLICK_MS = 3_000;
 const MAX_SELECTED = 100;
 
 interface LibrarySources {
@@ -20,7 +22,7 @@ interface LibrarySources {
   applications: { listApplications(options: { limit: number }): Promise<{ items: Array<{ jdId: string | null } & ReferredRecord> }> };
   applyDrafts: { get(jdId: string): Promise<ApplyDraft> };
 }
-type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "forms">;
+type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "forms" | "abortFill">;
 
 export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, library: () => Promise<JobLibrary>): void {
   const C = BROWSER_JOBS_CHANNELS;
@@ -44,7 +46,8 @@ export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, libr
   on(C.openInApp, (jdId) => {
     if (typeof jdId === "string" && jdId && jdId.length <= 200) manager.requestInApp({ kind: "open-job", jdId });
   });
-  on(C.fillForm, () => manager.forms.fill());
+  on(C.fillForm, () => manager.forms.fill(userPressed(manager.shellWebContents(), CLICK_MS)));
+  on(C.stopFill, () => manager.abortFill());
   on(C.openFrame, () => manager.forms.openEmbedded());
   on(C.record, (company) => { void recordApplication(manager, company); });
   on(C.dismissNotice, () => manager.forms.dismiss());

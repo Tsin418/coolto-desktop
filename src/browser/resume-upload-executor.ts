@@ -35,10 +35,13 @@ export function createResumeUploadExecutor(
       const opened = !operator.checkWriteAccess().ok && !operator.isReviewing();
       // Access that is still valid for another tab was allowed by the user, and only moves.
       const lent = opened && !operator.isWriteAccessGranted();
+      // What was filled in before the card and not checked yet stays on the list for the user.
+      const unchecked = lent && operator.getFillLog?.().length > 0;
       if (opened) operator.grantWriteAccess(`上传《${payload.filename}》`);
       const outcome = await operator.uploadFile(payload.fillId, [path]).finally(() => {
         // The card allowed one file, not to go on writing.
-        if (lent) operator.revokeWriteAccess("single-upload-done");
+        if (unchecked && operator.endWriteAccess) operator.endWriteAccess();
+        else if (lent) operator.revokeWriteAccess("single-upload-done");
       });
       if (outcome.cancelled) throw new Error("没有上传这份简历");
       return {
