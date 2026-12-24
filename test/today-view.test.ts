@@ -5,7 +5,8 @@ import test from "node:test";
 import { applicationRecord, interviewRecord, mountSfc, registerSfc, reminderRecord, settle, stub, type FakeNode } from "./support/tracker-sfc.js";
 
 registerSfc(["TodayView", "TodaySection", "TodayNextStep", "TodayInterviews", "TodayResults", "TodayReminders",
-  "TodayFollowUps", "TodayJobs"]);
+  "TodayFollowUps", "TodayJobs", "TodayDeadlines", "TodayWrapUp",
+  "TodayDoneBar", "InterviewOutcomeButtons"]);
 
 const HOUR = 3_600_000;
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -76,6 +77,10 @@ const transitions = new Map<string, any>();
         await reading;
         return records;
       },
+      detail: async (applicationId: string) => ({
+        statusEvents: [], notes: [], reminders: [],
+        interviews: structuredClone((data.interviews ?? []).filter((item) => item.applicationId === applicationId)),
+      }),
       mutedInterviews: async () => [], muteInterview: async ({ interviewId, muted }: any) => { calls.push(`mute ${interviewId} ${muted}`); },
     },
     interviews: records("interviews"), notes: records("notes"), reminders: records("reminders"),
@@ -327,4 +332,60 @@ test("the page shows what changed elsewhere, and submissions to check", async ()
   assert.ok(page.has("今天截止投递"));
   page.unmount();
   assert.equal(listeners.size, 0);
+});
+
+test("an interview later today is the headline, above old results and the setup steps", async () => {
+  const later = new Date();
+  later.setHours(23, 59, 0, 0);
+  // Too close to midnight there is no "later today" to speak of.
+  if (later.getTime() - Date.now() < 2 * HOUR) return;
+  const page = await open({
+    hasApiKey: false,
+    applications: [applicationRecord("云帆", { companyName: "云帆网络", status: "interviewing" })],
+    interviews: [over(30), interviewRecord("tonight", { applicationId: "云帆", roundNumber: 2,
+      scheduledAt: later.toISOString(), updatedAt: ago(200) })],
+  });
+  assert.match(page.next().text, /云帆网络的面试/u);
+  page.unmount();
+});
+
+test("an offer to answer by tomorrow stands above the results and the follow-ups", async () => {
+  const tomorrow = new Date(Date.now() + 24 * HOUR).toLocaleDateString("sv-SE");
+  const page = await open({
+    applications: [
+      applicationRecord("云帆", { companyName: "云帆网络", status: "interviewing" }),
+      applicationRecord("星河", { companyName: "星河科技", status: "offer",
+        offer: { decision: "pending", replyBy: tomorrow } }),
+    ],
+    interviews: [over(30)],
+  });
+  assert.match(page.next().text, /星河科技的 Offer/u);
+  const text = page.root.text;
+  assert.ok(text.indexOf("快到截止日期") < text.indexOf("面试结束，还没记结果"));
+  page.unmount();
+});
+
+test("after a round is passed, the next one can be written down from there", async () => {
+  const page = await open({
+    applications: [applicationRecord("云帆", { companyName: "云帆网络", status: "interviewing" })],
+    interviews: [over(30)],
+  });
+  await page.click("进入下一轮");
+  await page.click("记下一轮");
+  assert.ok(page.events.includes("openApplication 云帆"));
+  page.unmount();
+});
+
+test("an unprepared interview of tomorrow stands above old results, and a test is named as a test", async () => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(12, 0, 0, 0);
+  const page = await open({
+    applications: [applicationRecord("云帆", { companyName: "云帆网络", status: "interviewing" })],
+    interviews: [over(30), interviewRecord("test", { applicationId: "云帆", roundNumber: 2, interviewType: "assessment",
+      scheduledAt: tomorrow.toISOString(), updatedAt: ago(200) })],
+  });
+  assert.match(page.next().text, /准备云帆网络的笔试/u);
+  assert.ok(page.has("准备笔试"));
+  page.unmount();
 });

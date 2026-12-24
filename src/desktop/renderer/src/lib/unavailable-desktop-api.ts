@@ -112,6 +112,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       select: unavailable,
       delete: unavailable,
       preview: unavailable,
+      text: unavailable,
     },
     jobAssets: {
       get: unavailable,

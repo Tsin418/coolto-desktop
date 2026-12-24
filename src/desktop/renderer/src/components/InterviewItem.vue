@@ -6,11 +6,14 @@ import type { InterviewRound } from "@desktop/types";
 import { meetingAccess } from "../../../../tracker/meeting-link";
 import { resolveInstant } from "../../../../tracker/zoned-instant";
 import { desktopApi } from "../lib/desktop-api";
+import InterviewOutcomeButtons from "../today/InterviewOutcomeButtons.vue";
 import { useInterviewClashes } from "../tracker/interview-clash-warnings";
+import { useInterviewOutcomes } from "../tracker/interview-outcomes";
 import { useInterviewReminderSwitch } from "../tracker/interview-reminder-switch";
 import { INTERVIEW_STATUS_LABELS, INTERVIEW_TYPE_LABELS, linksToMeeting } from "../tracker/tracker-child-labels";
 import { interviewTimeLabel } from "../tracker/tracker-child-summary";
 import { trackerNow } from "../tracker/tracker-clock";
+import CalendarStaleHint from "./CalendarStaleHint.vue";
 import InterviewCalendarMenu from "./InterviewCalendarMenu.vue";
 
 const props = defineProps<{
@@ -26,6 +29,7 @@ const upcoming = computed(() => props.item.status === "scheduled");
 const access = computed(() => upcoming.value ? meetingAccess(props.item.locationOrLink) : {});
 const clashesOf = useInterviewClashes();
 const reminder = useInterviewReminderSwitch();
+const outcomes = useInterviewOutcomes();
 const silent = computed(() => reminder.muted.value.has(props.item.id));
 /** Often left as 已安排 after it took place; two interviews in the past no longer clash. */
 const over = computed(() => props.item.scheduledAt !== null
@@ -52,6 +56,11 @@ async function copyCode(): Promise<void> {
         <TriangleAlert :size="12" aria-hidden="true" />{{ clash }}
       </p>
       <p v-if="reminder.failure.value" class="interview-clash" role="alert">{{ $t(reminder.failure.value) }}</p>
+      <CalendarStaleHint :item="item" @again="$emit('file', 'open')" />
+      <div v-if="outcomes?.asks(item)" class="interview-outcome" role="group" :aria-label="$t('这场面试结果如何')">
+        <InterviewOutcomeButtons :busy="busy || outcomes.busy.value.has(item.id)"
+          @finish="outcomes.finish(item, $event)" @missed="outcomes.missed(item, $event)" />
+      </div>
       <div v-if="access.url || access.code" class="interview-access">
         <button v-if="access.url" type="button" @click="desktopApi.shell.openExternal(access.url)">
           <component :is="linksToMeeting(item.interviewType) ? Video : ExternalLink" :size="13" aria-hidden="true" />

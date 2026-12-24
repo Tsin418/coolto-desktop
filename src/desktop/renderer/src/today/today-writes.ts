@@ -1,0 +1,76 @@
+import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
+import { canTransitionApplication } from "../../../../tracker/application-status.js";
+import { emptyOffer, type ApplicationOffer, type OfferDecision } from "../../../../tracker/offer.js";
+import { desktopApi } from "../lib/desktop-api";
+
+/** The saved changes behind the buttons of the page of today. */
+
+/**
+ * Changes the answer to an offer and nothing else; answers with the offer as it was (null: nothing
+ * was written down), so that it can be put back.
+ */
+export async function saveOfferDecision(applicationId: string, decision: OfferDecision): Promise<ApplicationOffer | null> {
+  const current = await desktopApi.applications.get(applicationId);
+  const before = current.offer ?? null;
+  await writeOffer(current, { ...before ?? emptyOffer(), decision });
+  return before;
+}
+
+export async function restoreOffer(applicationId: string, offer: ApplicationOffer | null): Promise<void> {
+  await writeOffer(await desktopApi.applications.get(applicationId), offer);
+}
+
+/** Every other field goes back exactly as stored; the form's clock would cut the seconds off. */
+async function writeOffer(current: ApplicationRecord, offer: ApplicationOffer | null): Promise<void> {
+  const proposal = await desktopApi.applications.prepareUpdate({ applicationId: current.id, changes: {
+    jdId: current.jdId, resumeId: current.resumeId, companyName: current.companyName, roleName: current.roleName,
+    deliveryMethod: current.deliveryMethod, targetUrl: current.targetUrl, appliedAt: current.appliedAt,
+    pendingConfirmation: current.pendingConfirmation, companyBusiness: current.companyBusiness,
+    roleSummary: current.roleSummary, companyCulture: current.companyCulture,
+    rejectionReason: current.rejectionReason, offer,
+  } });
+  await desktopApi.applications.executeProposal(proposal.id);
+}
+
+/** Some versions of the flow need the step between 已投递 and 面试中. */
+export async function moveTo(application: ApplicationRecord, target: ApplicationStatus): Promise<void> {
+  if (!canTransitionApplication(application.status, target)) await transition(application.id, "screening");
+  await transition(application.id, target);
+}
+
+export async function transition(applicationId: string, toStatus: ApplicationStatus, correction = false): Promise<void> {
+  const proposal = await desktopApi.applications.prepareTransition({
+    applicationId, transition: { toStatus, reason: null, ...(correction ? { correction: true } : {}) },
+  });
+  await desktopApi.applications.executeProposal(proposal.id);
+}
+
+/**
+ * Changes the status of the interview as it is stored now, not as the row showed it: a time written
+ * down since stays. Answers with how many reminders were closed along with it.
+ */
+export async function saveInterview(shown: InterviewRound, status: InterviewRound["status"]): Promise<number> {
+  const stored = (await desktopApi.tracker.detail(shown.applicationId)).interviews
+    .find((item) => item.id === shown.id) ?? shown;
+  const { roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = stored;
+  const proposal = await desktopApi.interviews.prepareUpdate({ id: shown.id, value: {
+    roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status,
+  } });
+  await desktopApi.interviews.executeProposal(proposal.id);
+  return proposal.reminders?.closed ?? 0;
+}
+
+export async function saveReminder(
+  { interviewRoundId, title, remindAt, status, deliveredAt, id }: Reminder,
+  change: Partial<Pick<Reminder, "status" | "remindAt" | "deliveredAt">>,
+): Promise<void> {
+  const value = { interviewRoundId, title, remindAt, status, deliveredAt, ...change };
+  await desktopApi.reminders.executeProposal((await desktopApi.reminders.prepareUpdate({ id, value })).id);
+}
+
+export async function saveNote(
+  applicationId: string, value: Parameters<typeof desktopApi.notes.prepareCreate>[0]["value"],
+): Promise<string> {
+  const proposal = await desktopApi.notes.prepareCreate({ applicationId, value });
+  return (await desktopApi.notes.executeProposal(proposal.id)).id;
+}

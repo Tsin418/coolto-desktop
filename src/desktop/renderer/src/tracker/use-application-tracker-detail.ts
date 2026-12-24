@@ -13,8 +13,9 @@ import type {
 } from "@desktop/types";
 import { announceSaved } from "../lib/announce-saved";
 import { desktopApi } from "../lib/desktop-api";
-import { translate } from "../i18n/locale";
+import { translate, translateFormat } from "../i18n/locale";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { cancelNote, type CancelReason } from "./cancel-reasons";
 
 export function useApplicationTrackerDetail() {
   const detail = ref<ApplicationTrackerDetail>(emptyDetail());
@@ -22,6 +23,10 @@ export function useApplicationTrackerDetail() {
   const busy = ref(false);
   const error = ref<string>();
   const proposal = ref<TrackerChildProposal>();
+  /** What the last saved change did to the user's reminders. */
+  const notice = ref<string>();
+  /** Why an interview was called off, to be written down once that is saved. */
+  let reason: { proposalId: string; applicationId: string; note: NoteInput } | undefined;
   let applicationId: string | undefined;
   let loadVersion = 0;
 
@@ -32,6 +37,7 @@ export function useApplicationTrackerDetail() {
     if (id !== applicationId) {
       detail.value = emptyDetail();
       loading.value = true;
+      notice.value = undefined;
     }
     applicationId = id;
     error.value = undefined;
@@ -49,12 +55,18 @@ export function useApplicationTrackerDetail() {
   // changed since, and the text must not be filed under it. True once it is saved.
   function saveInterview(
     shown: InterviewRound | undefined, value: InterviewInput, owner = applicationId, advance = false,
+    calledOff?: CancelReason,
   ) {
-    return save(shown, () => shown
-      ? desktopApi.interviews.prepareUpdate({ id: shown.id, value })
-      : desktopApi.interviews.prepareCreate({
-        applicationId: required(owner), value, ...advance ? { advance } : {},
-      }));
+    return save(shown, async () => {
+      const next = shown
+        ? await desktopApi.interviews.prepareUpdate({ id: shown.id, value })
+        : await desktopApi.interviews.prepareCreate({
+          applicationId: required(owner), value, ...advance ? { advance } : {},
+        });
+      reason = shown && calledOff
+        ? { proposalId: next.id, applicationId: next.applicationId, note: cancelNote(shown.id, calledOff) } : undefined;
+      return next;
+    });
   }
 
   function saveNote(shown: ApplicationNote | undefined, value: NoteInput, owner = applicationId) {
@@ -98,8 +110,18 @@ export function useApplicationTrackerDetail() {
   }
 
   async function write(value: TrackerChildProposal): Promise<void> {
+    notice.value = undefined;
     await childApi(value.entityKind).executeProposal(value.id);
     proposal.value = undefined;
+    notice.value = reminderNotice(value);
+    if (reason?.proposalId === value.id) {
+      const { applicationId: owner, note } = reason;
+      reason = undefined;
+      // The interview is saved by now; a reason that is not must not look like nothing was.
+      try {
+        await desktopApi.notes.executeProposal((await desktopApi.notes.prepareCreate({ applicationId: owner, value: note })).id);
+      } catch { notice.value = [notice.value, translate("面试已取消，但原因没有记上，可以在「记录」里补一条笔记。")].filter(Boolean).join(" "); }
+    }
     await load(required(applicationId));
     announceSaved(value.mutation);
   }
@@ -117,9 +139,18 @@ export function useApplicationTrackerDetail() {
   }
 
   return {
-    busy, detail, error, execute, load, loading, proposal,
+    busy, detail, error, execute, load, loading, notice, proposal,
     reviewDelete, saveInterview, saveNote, saveReminder,
   };
+}
+
+/** Said where the interview is, so that nobody wonders why a reminder moved. */
+function reminderNotice({ reminders }: TrackerChildProposal): string | undefined {
+  if (!reminders) return undefined;
+  return [
+    ...reminders.moved ? [translateFormat("你给这场面试设的 {count} 条提醒也跟着改了时间。", { count: reminders.moved })] : [],
+    ...reminders.closed ? [translateFormat("这场面试的 {count} 条提醒已关掉。", { count: reminders.closed })] : [],
+  ].join(" ");
 }
 
 async function requestNotificationPermission(): Promise<void> {

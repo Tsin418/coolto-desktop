@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import type { JdChatReference } from "@desktop/types";
+import type { JdChatReference, ResumeChatReference } from "@desktop/types";
 
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { translate } from "../i18n/locale";
@@ -19,7 +19,7 @@ export function useWorkspaceFlows(input: {
   /** Both answer false while an answer is being written; the user was told so. */
   createChat(): Promise<boolean>;
   selectConversation(conversationId: string): Promise<boolean>;
-  send(text: string, reference?: JdChatReference): Promise<unknown>;
+  send(text: string, reference?: JdChatReference, resume?: ResumeChatReference): Promise<unknown>;
   attachment: { attachment: Ref<unknown>; select(): Promise<unknown> };
   setError(message: string): void;
 }) {

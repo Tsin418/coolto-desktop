@@ -20,9 +20,10 @@ const open = ref(false);
 const stats = computed(() =>
   applicationStats(props.applications, props.events, props.interviews, trackerNow.value));
 const summary = computed(() => {
-  const { total, thisWeek, replied, interviewed, offers } = stats.value;
+  const { total, thisWeek, heardThisWeek, replied, interviewed, offers } = stats.value;
   return [
     { label: "本周投递", value: String(thisWeek) },
+    { label: "本周回音", value: String(heardThisWeek) },
     { label: "累计", value: String(total) },
     share("回复", "回复率", replied, total),
     share("面试", "面试率", interviewed, total),

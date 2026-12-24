@@ -34,7 +34,7 @@ export class InterviewProposalService {
     return this.#add("update", current.applicationId, current, next, async () => {
       assertUnchanged(current, await this.store.get(id));
       return this.store.update(id, input);
-    });
+    }, this.store.reminderEffect?.(current, input));
   }
 
   public async prepareDelete(id: string): Promise<TrackerChildProposal<InterviewRound>> {
@@ -51,9 +51,11 @@ export class InterviewProposalService {
     mutation: TrackerChildProposal<InterviewRound>["mutation"], applicationId: string,
     current: InterviewRound | null, next: InterviewRound | null,
     execute: () => ReturnType<InterviewSyncStore["create"]> | ReturnType<InterviewSyncStore["delete"]>,
+    reminders?: TrackerChildProposal["reminders"],
   ) {
     return this.#registry.add({ id: createUuidV7(), entityKind: "interview", mutation,
-      applicationId, current, next, preparedAt: new Date().toISOString() }, execute);
+      applicationId, current, next, preparedAt: new Date().toISOString(),
+      ...reminders?.moved || reminders?.closed ? { reminders } : {} }, execute);
   }
 }
 

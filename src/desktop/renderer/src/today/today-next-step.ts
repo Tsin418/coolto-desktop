@@ -1,6 +1,6 @@
 import { meetingAccess } from "../../../../tracker/meeting-link.js";
 import { taskName } from "../../../../tracker/deadlines.js";
-import type { TodayAgenda } from "../../../../tracker/today-agenda.js";
+import { endOfDay, type TodayAgenda, type TodayDeadline, type TodayInterview } from "../../../../tracker/today-agenda.js";
 import { translate, translateFormat } from "../i18n/locale";
 import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
 
@@ -28,7 +28,8 @@ export interface TodaySetup {
 /** The one thing worth doing first, by where the user stands. */
 export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: number, now: number): TodayStep {
   const soon = agenda.interviews[0];
-  if (soon && soon.start - now < HOUR) {
+  // Whatever else waits, an interview of today is what the day is about.
+  if (soon && (soon.start - now < HOUR || soon.start < endOfDay(now))) {
     const { url } = meetingAccess(soon.interview.locationOrLink);
     const target = { applicationId: soon.application.id, interviewId: soon.interview.id };
     return {
@@ -42,9 +43,20 @@ export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: numb
   }
   if (!setup.aiReady) return step("先连接你的 AI 模型", "填好自己的 API，就能找岗位、改简历、写沟通消息。", "连接模型", { kind: "connect" });
   if (!setup.hasResume) return step("放进你的简历", "有了简历，才能挑岗位和投递。", "导入简历", { kind: "resume" });
-  return waitingForUser(agenda, heldCount) ?? ahead(agenda, now) ?? (setup.hasApplications || setup.hasJobs
+  // Then what cannot be caught up on after today or tomorrow; old results and reminders can wait a day.
+  return (heldCount ? waitingForUser(agenda, heldCount) : undefined) ?? closingSoon(agenda, now) ??
+    waitingForUser(agenda, heldCount) ?? ahead(agenda, now) ?? (setup.hasApplications || setup.hasJobs
     ? step("今天没有要处理的事", "可以再找几个合适的岗位。", "找岗位", { kind: "jobs" })
     : step("去找第一个岗位", "说说想找什么，或者粘贴一个岗位链接。", "找岗位", { kind: "jobs" }));
+}
+
+/** What is over after tomorrow: a last day, or an interview of tomorrow nothing was prepared for. */
+function closingSoon(agenda: TodayAgenda, now: number): TodayStep | undefined {
+  const until = endOfDay(now, 1);
+  const closing = agenda.deadlines[0];
+  const interview = agenda.interviews.find((item) => !item.prepared && item.start < until);
+  if (interview && !(closing && closing.at < interview.start)) return prepareStep(interview, now);
+  return closing && closing.at < until ? deadlineStep(closing, now) : undefined;
 }
 
 /** What already happened and only the user knows how it went. */
@@ -60,32 +72,9 @@ function waitingForUser(agenda: TodayAgenda, heldCount: number): TodayStep | und
 /** What is worth starting now. */
 function ahead(agenda: TodayAgenda, now: number): TodayStep | undefined {
   const interview = agenda.interviews.find((item) => !item.prepared && item.start - now < PREPARE_WITHIN);
-  if (interview) {
-    return {
-      title: translateFormat("准备{company}的面试", { company: interview.application.companyName }),
-      detail: `${timeLabel(interview.start, now)} · ${roundLabel(interview.interview)}`,
-      button: translate("准备面试"),
-      action: { kind: "prepare", applicationId: interview.application.id, interviewId: interview.interview.id },
-    };
-  }
+  if (interview) return prepareStep(interview, now);
   const deadline = agenda.deadlines[0];
-  if (deadline) {
-    const day = { day: dayLabel(deadline.at, now) };
-    if ("job" in deadline) {
-      return {
-        title: translateFormat("「{job}」{day}截止投递", { job: deadline.job.title, ...day }),
-        detail: deadline.job.company ?? "", button: translate("去投递"), action: { kind: "apply", jdId: deadline.job.id },
-      };
-    }
-    const { application } = deadline;
-    const offer = deadline.deadline.kind === "offer";
-    return {
-      title: offer ? translateFormat("{company}的 Offer {day}前要答复", { company: application.companyName, ...day })
-        : translateFormat("{day}截止：{task}", { ...day, task: taskName(deadline.deadline.reminder!) }),
-      detail: jobName(application), button: offer ? translate("查看 Offer") : translate("查看投递"),
-      action: { kind: "open", applicationId: application.id, interviewId: "" },
-    };
-  }
+  if (deadline) return deadlineStep(deadline, now);
   const job = agenda.jobs[0];
   if (job) {
     return {
@@ -97,6 +86,34 @@ function ahead(agenda: TodayAgenda, now: number): TodayStep | undefined {
   return agenda.followUps.length
     ? counted("有 {count} 个投递该跟进了", agenda.followUps.length, "很久没动静，问一句或者放下它。", "看看", "followUps")
     : undefined;
+}
+
+function prepareStep({ application, interview, start }: TodayInterview, now: number): TodayStep {
+  const test = interview.interviewType === "assessment";
+  return {
+    title: translateFormat(test ? "准备{company}的笔试" : "准备{company}的面试", { company: application.companyName }),
+    detail: `${timeLabel(start, now)} · ${roundLabel(interview)}`,
+    button: translate(test ? "准备笔试" : "准备面试"),
+    action: { kind: "prepare", applicationId: application.id, interviewId: interview.id },
+  };
+}
+
+function deadlineStep(deadline: TodayDeadline, now: number): TodayStep {
+  const day = { day: dayLabel(deadline.at, now) };
+  if ("job" in deadline) {
+    return {
+      title: translateFormat("「{job}」{day}截止投递", { job: deadline.job.title, ...day }),
+      detail: deadline.job.company ?? "", button: translate("去投递"), action: { kind: "apply", jdId: deadline.job.id },
+    };
+  }
+  const { application } = deadline;
+  const offer = deadline.deadline.kind === "offer";
+  return {
+    title: offer ? translateFormat("{company}的 Offer {day}前要答复", { company: application.companyName, ...day })
+      : translateFormat("{day}截止：{task}", { ...day, task: taskName(deadline.deadline.reminder!) }),
+    detail: jobName(application), button: offer ? translate("查看 Offer") : translate("查看投递"),
+    action: { kind: "open", applicationId: application.id, interviewId: "" },
+  };
 }
 
 function step(title: string, detail: string, button: string, action: TodayStepAction): TodayStep {

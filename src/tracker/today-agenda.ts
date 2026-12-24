@@ -4,6 +4,7 @@ import type {
 import { answeredOffer, deadlines, type Deadline } from "./deadlines.js";
 import { interviewClashes } from "./interview-clash.js";
 import { interviewEnd, needsResult } from "./interview-reminders.js";
+import { acceptedOffer, beforeAcceptance, offerWrapUp, type OfferWrapUp } from "./offer-wrap-up.js";
 import { quietFollowUp, type FollowUpDays, type TodayFollowUp } from "./today-follow-up.js";
 import type { ApplicationRecord } from "./types.js";
 
@@ -59,6 +60,8 @@ export interface TodayAgenda {
   /** Those within a week, the first one first. */
   deadlines: TodayDeadline[];
   jobs: TodayJob[];
+  /** Set while something is still running beside an offer the user accepted. */
+  wrapUp?: OfferWrapUp;
 }
 
 /** What to do today, from the records of this computer alone. */
@@ -75,7 +78,10 @@ export function todayAgenda(input: {
   const due = deadlines(input.applications, detail.reminders).filter((item) => soon(item.at));
   // A task listed with its deadline is not listed a second time as a reminder.
   const listed = new Set(due.map((item) => item.reminder?.id));
+  const accepted = acceptedOffer(input.applications);
+  const wrapUp = offerWrapUp(input.applications, detail.interviews, now);
   return {
+    ...(wrapUp ? { wrapUp } : {}),
     interviews: upcoming(byId, detail, now),
     results: detail.interviews.flatMap((interview) => {
       const application = byId.get(interview.applicationId);
@@ -84,8 +90,9 @@ export function todayAgenda(input: {
         .some((note) => Date.parse(note.createdAt) >= Date.parse(interview.scheduledAt!)) }];
     }).sort((left, right) => interviewEnd(right.interview) - interviewEnd(left.interview)),
     reminders: dueReminders(byId, detail.reminders.filter((item) => !listed.has(item.id)), now),
-    followUps: input.applications.flatMap((application) =>
-      quietFollowUp(application, detail, input.days, now) ?? [])
+    // Nobody chases an answer once an offer is accepted; what was sent after that is a new search.
+    followUps: input.applications.flatMap((application) => accepted && beforeAcceptance(application, accepted)
+      ? [] : quietFollowUp(application, detail, input.days, now) ?? [])
       .sort((left, right) => right.stage - left.stage || left.days - right.days),
     deadlines: [
       ...jobs.map((job) => ({ at: lastMoment(job.deadline), job })).filter((item) => soon(item.at)),

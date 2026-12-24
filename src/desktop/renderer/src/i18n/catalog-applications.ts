@@ -94,6 +94,7 @@ export const applicationsMessages: Record<string, string> = {
   // Statistics
   "投递统计": "Application statistics",
   "本周投递": "This week",
+  "本周回音": "Heard back this week",
   "累计": "Total",
   "回复": "Replies",
   "回复率": "Reply rate",

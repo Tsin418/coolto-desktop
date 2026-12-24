@@ -6,6 +6,8 @@ import DialogSelect from "./DialogSelect.vue";
 import { recordToSelectOptions } from "./dialog-select-options";
 import { isIanaTimeZone } from "../../../../tracker/zoned-instant";
 import { STATUS_LABELS } from "../tracker/application-labels";
+import { CANCEL_REASONS, type CancelReason } from "../tracker/cancel-reasons";
+import { translate } from "../i18n/locale";
 import { closeWhenUntouched } from "../tracker/close-when-untouched";
 import { useInterviewClashes } from "../tracker/interview-clash-warnings";
 import { timeZoneOptions } from "../tracker/interview-time-zones";
@@ -23,7 +25,7 @@ const props = defineProps<{
   busy?: boolean;
   error?: string | undefined;
 }>();
-const emit = defineEmits<{ close: []; save: [value: InterviewInput, advance: boolean] }>();
+const emit = defineEmits<{ close: []; save: [value: InterviewInput, advance: boolean, reason?: CancelReason] }>();
 const interviewTypeOptions = recordToSelectOptions(INTERVIEW_TYPE_LABELS);
 const interviewStatusOptions = recordToSelectOptions(INTERVIEW_STATUS_LABELS);
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -43,6 +45,10 @@ const form = reactive({
   status: props.interview?.status ?? "scheduled",
 });
 const closeFromOutside = closeWhenUntouched(form, () => props.busy, () => emit("close"));
+/** Asked only when this save is the one that calls the interview off. */
+const callingOff = computed(() => form.status === "canceled" && Boolean(props.interview) && props.interview!.status !== "canceled");
+const reason = ref<CancelReason | "">("");
+const reasonOptions = [{ value: "", label: translate("不记原因") }, ...recordToSelectOptions(CANCEL_REASONS)];
 /** Undefined until the user decides: a test sent to every applicant is no interview yet. */
 const chosenAdvance = ref<boolean>();
 const advance = computed({
@@ -71,7 +77,7 @@ function save(): void {
     durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : null,
     locationOrLink: form.locationOrLink || null, interviewer: form.interviewer || null,
     status: form.status,
-  }, Boolean(props.advanceFrom) && advance.value);
+  }, Boolean(props.advanceFrom) && advance.value, callingOff.value && reason.value ? reason.value : undefined);
 }
 </script>
 
@@ -88,6 +94,7 @@ function save(): void {
         <p v-if="instant && form.timezone !== localZone" class="wide tracker-child-hint">{{ $tf('你这里是 {time}', { time: dayTime(instant) }) }}</p>
         <label><span>{{ $t('时长（分钟）') }}</span><input v-model="form.durationMinutes" type="number" min="1" max="1440" /></label>
         <label><span>{{ $t('状态') }}</span><DialogSelect v-model="form.status" :options="interviewStatusOptions" /></label>
+        <label v-if="callingOff" class="wide"><span>{{ $t('没面成的原因') }}</span><DialogSelect v-model="reason" :options="reasonOptions" /></label>
         <label class="wide"><span>{{ $t('地点或链接') }}</span><input v-model="form.locationOrLink" maxlength="4096" :placeholder="$t('可以直接粘贴会议邀请')" /></label>
         <label class="wide"><span>{{ $t('面试官') }}</span><input v-model="form.interviewer" maxlength="240" /></label>
       </div>

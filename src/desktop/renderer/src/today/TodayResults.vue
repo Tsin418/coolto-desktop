@@ -9,6 +9,8 @@ const drafts = reactive(new Map<string, string>());
 import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 
 import type { TodayResult } from "../../../../tracker/today-agenda.js";
+import type { CancelReason } from "../tracker/cancel-reasons";
+import InterviewOutcomeButtons from "./InterviewOutcomeButtons.vue";
 import TodaySection from "./TodaySection.vue";
 import { jobName, roundLabel, timeLabel } from "./today-text";
 import type { InterviewOutcome } from "./use-today-actions";
@@ -18,7 +20,11 @@ const props = defineProps<{
   /** Answers whether the text was saved; the field stays open with it otherwise. */
   save: (item: TodayResult, content: string) => Promise<boolean>;
 }>();
-defineEmits<{ open: [applicationId: string, interviewId: string]; finish: [item: TodayResult, outcome: InterviewOutcome] }>();
+defineEmits<{
+  open: [applicationId: string, interviewId: string];
+  finish: [item: TodayResult, outcome: InterviewOutcome];
+  missed: [item: TodayResult, reason: CancelReason];
+}>();
 
 const writing = shallowRef<string>();
 const content = computed({
@@ -51,12 +57,8 @@ async function save(item: TodayResult): Promise<void> {
           <span v-if="item.reviewed">{{ $t('已写复盘') }}</span></p>
       </div>
       <div class="today-actions">
-        <button type="button" class="small-secondary-button" :disabled="busy.has(item.interview.id)"
-          @click="$emit('finish', item, 'advanced')">{{ $t('进入下一轮') }}</button>
-        <button type="button" class="small-secondary-button" :disabled="busy.has(item.interview.id)"
-          @click="$emit('finish', item, 'rejected')">{{ $t('没通过') }}</button>
-        <button type="button" class="small-secondary-button" :disabled="busy.has(item.interview.id)"
-          @click="$emit('finish', item, 'waiting')">{{ $t('还在等') }}</button>
+        <InterviewOutcomeButtons :busy="busy.has(item.interview.id)" @finish="$emit('finish', item, $event)"
+          @missed="$emit('missed', item, $event)" />
         <button type="button" class="today-text-button" :aria-expanded="writing === item.interview.id"
           @click="write(item)">{{ $t(item.reviewed ? '再写一条复盘' : '写复盘') }}</button>
       </div>

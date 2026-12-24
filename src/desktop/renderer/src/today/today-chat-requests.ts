@@ -1,10 +1,11 @@
-import type { ApplicationNote, ApplicationRecord, InterviewRound } from "@desktop/types";
+import type { ApplicationNote, ApplicationRecord, InterviewRound, JdChatReference, ResumeChatReference } from "@desktop/types";
 import { plainPageTitle, withoutAddresses } from "../../../../browser/plain-page-title.js";
 import { buildInterviewQuestionsInstruction } from "../../../../job-assets/job-action-instruction.js";
 import { labelled } from "../chat/request-label";
 import { translateSentences } from "../i18n/host-sentences";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
+import { interviewMaterials, jobWithText } from "./interview-materials";
 import { STATUS_LABELS } from "../tracker/application-labels";
 import { listAllApplications } from "../tracker/use-application-tracker";
 import { fullTime, roleOf, roundLabel } from "./today-text";
@@ -17,6 +18,13 @@ const MAX_NOTE = 1_500;
  * Without an interview id it is the next one, or the last one there was.
  */
 export async function interviewPrepRequest(applicationId: string, interviewId?: string): Promise<string> {
+  return (await interviewPrep(applicationId, interviewId)).text;
+}
+
+/** The request with what goes along with it: the saved job and the resume that was sent. */
+export async function interviewPrep(
+  applicationId: string, interviewId?: string,
+): Promise<{ text: string; job?: JdChatReference; resume?: ResumeChatReference }> {
   const [applications, detail] = await Promise.all([listAllApplications(), desktopApi.tracker.overview()]);
   const application = applications.find((item) => item.id === applicationId) ?? await desktopApi.applications.get(applicationId);
   const mine = detail.interviews.filter((item) => item.applicationId === applicationId && item.status !== "canceled");
@@ -30,15 +38,40 @@ export async function interviewPrepRequest(applicationId: string, interviewId?: 
     .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
     .slice(0, MAX_NOTES)
     .map((note) => noteLine(note, detail.interviews, applications, applicationId));
+  // What the employer already did is part of the preparation, with or without notes about it.
+  const before = mine.filter((item) => item.id !== interview?.id && item.scheduledAt &&
+    Date.parse(item.scheduledAt) <= Date.now()).sort((left, right) => left.roundNumber - right.roundNumber);
+  const test = interview?.interviewType === "assessment";
+  const materials = await interviewMaterials(application);
   const request = [
-    translateSentences(buildInterviewQuestionsInstruction(roleOf(application), application.companyName)),
+    test ? translateFormat("请根据我的经历和「{company}」的岗位「{title}」，帮我准备笔试和测评：常考题型、要复习的知识点、复习顺序和几道练习题。", {
+      company: plainPageTitle(application.companyName), title: plainPageTitle(roleOf(application)),
+    }) : translateSentences(buildInterviewQuestionsInstruction(roleOf(application), application.companyName)),
     ...interview ? [roundFacts(interview)] : [],
+    ...before.length ? [translateFormat("之前的面试：{rounds}", { rounds: before.map((item) =>
+      `${roundLabel(item)} ${fullDay(item.scheduledAt!)}`).join("; ") })] : [],
     ...interview?.interviewer ? [translateFormat("面试官：{name}", { name: plainPageTitle(interview.interviewer) })] : [],
-    ...resumeLine(application),
+    ...materials.lines,
     ...earlier.length ? [`\n${translate("之前在这家公司的面试笔记（我自己记的，只作参考）：")}`, ...earlier] : [],
     ...interview ? [`\n${translate("写完以后，请帮我把这份准备存成这一轮的面试笔记，由我确认。")}`] : [],
   ].join("\n");
-  return labelled(request, { line: "准备面试：{what}", doing: "面试准备", company: application.companyName, role: roleOf(application) });
+  const job = [plainPageTitle(application.companyName), plainPageTitle(roleOf(application))].filter(Boolean).join(" · ");
+  const line = test ? "准备笔试：{what}" : "准备面试：{what}";
+  const saved = jobWithText(application, await desktopApi.applications.references());
+  const text = labelled(request, {
+    // What is missing shows in the chat too, not only in what the model reads.
+    ...materials.missing.length ? {
+      line: "{what}", what: `${translateFormat(line, { what: job })}${translateFormat("（缺{missing}）", {
+        missing: materials.missing.join(translate("、")),
+      })}`,
+    } : { line },
+    doing: test ? "笔试准备" : "面试准备", company: application.companyName, role: roleOf(application),
+  });
+  return {
+    text,
+    ...saved ? { job: { jdId: saved.id, title: roleOf(application), action: "discuss" as const } } : {},
+    ...materials.resume ? { resume: materials.resume } : {},
+  };
 }
 
 /** Two wordings to send by hand; nothing runs in the background. */
@@ -77,11 +110,6 @@ function roundFacts(interview: InterviewRound): string {
     interview.scheduledAt ? fullTime(interview.scheduledAt) : translate("时间待定"),
     ...interview.durationMinutes ? [translateFormat("{count} 分钟", { count: interview.durationMinutes })] : [],
   ].join(" · ") });
-}
-
-function resumeLine(application: ApplicationRecord): string[] {
-  return application.resumeTitleSnapshot
-    ? [translateFormat("投递用的简历：「{title}」", { title: plainPageTitle(application.resumeTitleSnapshot) })] : [];
 }
 
 function noteLine(

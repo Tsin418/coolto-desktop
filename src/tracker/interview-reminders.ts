@@ -36,9 +36,11 @@ export function interviewEnd(interview: Pick<InterviewRound, "scheduledAt" | "du
 /** Over, nobody wrote down how it went, and neither the status nor a later round tells it. */
 export function needsResult(
   interview: Interview, all: readonly Interview[], status: ApplicationStatus | undefined, now: number,
+  /** How long it stays a question of today's page; the details of an application go on offering it. */
+  window: number = RESULT_WINDOW_MS,
 ): boolean {
   const end = interviewEnd(interview);
-  return interview.status === "scheduled" && end <= now && now - end <= RESULT_WINDOW_MS && !SETTLED.includes(status) &&
+  return interview.status === "scheduled" && end <= now && now - end <= window && !SETTLED.includes(status) &&
     !all.some((item) => item.applicationId === interview.applicationId &&
       item.status !== "canceled" && item.roundNumber > interview.roundNumber);
 }

@@ -71,6 +71,10 @@
   background: var(--surface-float); box-shadow: var(--shadow-menu); font-size: 13px; }
 .today-done p { margin: 0; overflow-wrap: anywhere; }
 .today-done .today-failed { color: var(--danger); }
+.today-tick { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--text); cursor: pointer; }
+/* In the application details it stands under the interviews instead of floating. */
+.tracker-child-sections .today-done { position: static; max-width: 100%; margin: 8px 0 0; flex-wrap: wrap; }
+.interview-outcome { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
 
 @media (max-width: 820px) { .today-view .today-sidebar-button { display: grid; }
   .today-header { padding-left: 14px; } .today-body { padding-inline: 14px; } }
