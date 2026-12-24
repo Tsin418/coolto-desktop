@@ -15,7 +15,7 @@ const titleInput = useTemplateRef<HTMLInputElement>("titleInput");
 watch(busy, async (now, before) => {
   if (now || !before) return;
   await nextTick();
-  (titleInput.value ?? panel.value)?.focus();
+  ((savedJob.value ? undefined : titleInput.value) ?? panel.value)?.focus();
 }, { immediate: true });
 </script>
 
