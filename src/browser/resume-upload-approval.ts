@@ -9,6 +9,9 @@ export interface ChosenResumeFile {
   filename: string;
   /** The version the card was shown for. */
   hash: string;
+  pageCount?: number;
+  /** Why a resume made here is below standard; the user decides on the card. */
+  shortfalls?: string[];
 }
 
 export interface ChosenResumeSource {
@@ -41,10 +44,15 @@ export function createResumeUploadApprovalDraft(payload: ResumeUploadPayload): A
       summary: [
         { label: "文件", value: payload.filename },
         { label: "简历", value: payload.title },
+        ...(payload.pageCount ? [{ label: "页数", value: String(payload.pageCount) }] : []),
+        ...(payload.shortfalls?.length ? [{ label: "未达标原因", value: payload.shortfalls.join("、") }] : []),
         { label: "上传到", value: payload.origin },
         { label: "文件栏", value: payload.fieldLabel },
       ],
-      warnings: ["只会放入这一个文件，不会提交申请。"],
+      warnings: [
+        ...(payload.shortfalls?.length ? ["这份简历未达标。接受后，网站收到的就是它现在的样子。"] : []),
+        "只会放入这一个文件，不会提交申请。",
+      ],
     },
   };
 }

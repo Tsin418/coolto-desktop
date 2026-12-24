@@ -17,6 +17,18 @@ import {
 import type { ResumeStructure } from "../../resume/types.js";
 import type { ResumePdfCompiler, ResumePdfCompilation } from "../../resume/export/types.js";
 
+/**
+ * The page cuts off what does not fit; a longer resume goes on, with the same margins on each page.
+ * Inserted styles come before those of the document: the longer selectors win over its print rules.
+ */
+const MORE_PAGES_CSS = `
+  html:root, html:root body, html:root #resume-renderer-root, html:root .resume-document-frame,
+  html:root .resume-document-page, html:root .resume-document-content-box {
+    height: auto !important; overflow: visible !important;
+  }
+  html:root .resume-document-page { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+`;
+
 interface PendingCompile {
   resolve(result: ResumeCompileResult): void;
   reject(error: Error): void;
@@ -63,6 +75,7 @@ export class ElectronResumeCompilerService implements ResumePdfCompiler {
         throw new Error("Refusing to print an unqualified resume candidate");
       }
       const window = await this.#ensureWindow();
+      const flowing = result.pageCount > 1 ? await window.webContents.insertCSS(MORE_PAGES_CSS) : undefined;
       const pdf = await window.webContents.printToPDF({
         pageSize: "A4",
         landscape: false,
@@ -73,7 +86,7 @@ export class ElectronResumeCompilerService implements ResumePdfCompiler {
         preferCSSPageSize: true,
         // Reading order and language, for screen readers and applicant tracking systems.
         generateTaggedPDF: true,
-      });
+      }).finally(async () => { if (flowing) await window.webContents.removeInsertedCSS(flowing); });
       const screenshot = captureScreenshot
         ? (await window.webContents.capturePage()).toPNG()
         : undefined;

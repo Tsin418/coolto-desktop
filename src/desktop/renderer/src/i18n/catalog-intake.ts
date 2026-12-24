@@ -14,6 +14,15 @@ export const intakeMessages: Record<string, string> = {
     "The text of this file was recognized on this computer and may have mistakes. Check names, phone numbers, dates and figures.",
   "有的页面是图片，没有识别出文字，内容可能不全。":
     "Some pages are pictures without readable text, so something may be missing.",
+  // Where the text of an experience came from.
+  "来源：{name}，{date}": "Source: {name}, {date}",
+  "对话里的补充": "added in a chat",
+  "（本机识别，请核对）": " (recognized on this computer, please check)",
+  // Sending a resume to a web page.
+  "未达标原因": "Below standard",
+  "没有通过质量检查": "It did not pass the quality check",
+  "这份简历未达标。接受后，网站收到的就是它现在的样子。":
+    "This resume is below standard. If you accept, the site gets it exactly as it is now.",
   // One original resume.
   "首页预览": "First page",
   "正在打开预览…": "Opening the preview…",

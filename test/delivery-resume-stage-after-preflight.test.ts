@@ -153,8 +153,8 @@ test("a card does not upload to another page, or a resume that changed after it 
     await app.answer("accept");
     assert.match(app.failures.join(), /确认前已被修改/u);
     assert.equal(app.uploads.length, 0);
-    app.library.qualityStatus = "failed";
-    await assert.rejects(ask(), /未通过质量检查/u);
+    app.library.status = "archived";
+    await assert.rejects(ask(), /已归档，不能上传/u);
   });
 });
 

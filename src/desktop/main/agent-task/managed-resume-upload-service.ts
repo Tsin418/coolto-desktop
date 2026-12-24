@@ -13,17 +13,19 @@ import type { BrowserPageOperator } from "../../../browser/types.js";
 import { resumePdfFilename } from "../../../resume/export/filename.js";
 import { verifyResumePdfIntegrity } from "../../../resume/export/pdf-integrity.js";
 import type { ResumePdfCompiler } from "../../../resume/export/types.js";
-import type { ResumePdfPostflightResult } from "../../../resume/pdf-postflight.js";
 import type { ResumePublicationGateway } from "../../../resume/save/types.js";
-import type { ResumeStructure } from "../../../resume/types.js";
 import { renameAgentFile } from "./atomic-agent-file.js";
+import { LibraryResumePrints, type VerifyResumePdf } from "./library-resume-prints.js";
 
 export interface ManagedResumeUploadOptions {
   /** Same check the manual PDF export runs; injectable for tests. */
-  verifyIntegrity?: (
-    pdf: Uint8Array,
-    structure: ResumeStructure,
-  ) => Promise<ResumePdfPostflightResult>;
+  verifyIntegrity?: VerifyResumePdf;
+}
+
+interface ResumePrint {
+  title: string;
+  pdf: Uint8Array;
+  pageCount: number;
 }
 
 interface StagedResume {
@@ -37,7 +39,8 @@ interface StagedResume {
 export class ManagedResumeUploadService {
   readonly #pending = new Map<string, Promise<StagedResume>>();
   readonly #ownerDirectory: string;
-  readonly #verifyIntegrity: NonNullable<ManagedResumeUploadOptions["verifyIntegrity"]>;
+  readonly #verifyIntegrity: VerifyResumePdf;
+  readonly #prints: LibraryResumePrints;
 
   public constructor(
     root: string,
@@ -51,6 +54,7 @@ export class ManagedResumeUploadService {
   ) {
     this.#ownerDirectory = join(root, localScopeKey(apiBaseUrl, ownerKey));
     this.#verifyIntegrity = options.verifyIntegrity ?? verifyResumePdfIntegrity;
+    this.#prints = new LibraryResumePrints(resumes, compiler, this.#verifyIntegrity);
   }
 
   public async upload(conversationId: string, fillId: string) {
@@ -64,11 +68,8 @@ export class ManagedResumeUploadService {
         typeof policy.resumeContentHash !== "string") {
       throw new Error("当前 DelegationGrant 没有冻结可上传的 Resume");
     }
-    const staged = await this.#stage(task.id, {
-      id: policy.resumeId,
-      title: policy.resumeTitle,
-      contentHash: policy.resumeContentHash,
-    });
+    const frozen = { id: policy.resumeId, title: policy.resumeTitle, contentHash: policy.resumeContentHash };
+    const staged = await this.#stage(task.id, () => this.#frozenPdf(frozen));
     const outcome = await this.browser.uploadFile(fillId, [staged.path]);
     return {
       uploaded: !outcome.cancelled,
@@ -82,17 +83,15 @@ export class ManagedResumeUploadService {
   /** The same PDF for a chat: the user picks the resume and accepts a card that names it. */
   public chosenResumes(): ChosenResumeSource {
     return {
-      describe: async (id) => {
-        const resume = await this.resumes.getResume(id);
-        if (resume.status !== "active" || resume.qualityStatus !== "passed") {
-          throw new Error("这份简历已归档或未通过质量检查，不能上传；请换一份或先完善它");
-        }
-        return { title: resume.title, filename: resumePdfFilename(resume.title), hash: resume.contentHash };
-      },
+      describe: (id) => this.#prints.describe(id),
       // Keyed by content, so an edited resume never reuses the older file.
       stage: async (id, expected) => (await this.#stage(
         `chat-${createHash("sha256").update(`${id}:${expected.hash}`).digest("hex")}`,
-        { id, title: expected.title, contentHash: expected.hash },
+        async () => {
+          const { resume, printed } = await this.#prints.print(id);
+          if (resume.contentHash !== expected.hash) throw new Error("选定的简历版本已变化，没有上传");
+          return { title: expected.title, pdf: printed.pdf, pageCount: printed.pageCount };
+        },
       )).path,
     };
   }
@@ -126,13 +125,10 @@ export class ManagedResumeUploadService {
     await rm(this.#ownerDirectory, { recursive: true, force: true, maxRetries: 5 });
   }
 
-  async #stage(
-    taskId: string,
-    frozen: { id: string; title: string; contentHash: string },
-  ): Promise<StagedResume> {
+  async #stage(taskId: string, print: () => Promise<ResumePrint>): Promise<StagedResume> {
     const existing = this.#pending.get(taskId);
     if (existing) return existing;
-    const operation = this.#compileAndWrite(taskId, frozen).catch((error) => {
+    const operation = print().then((printed) => this.#write(taskId, printed)).catch((error) => {
       this.#pending.delete(taskId);
       throw error;
     });
@@ -140,10 +136,8 @@ export class ManagedResumeUploadService {
     return operation;
   }
 
-  async #compileAndWrite(
-    taskId: string,
-    frozen: { id: string; title: string; contentHash: string },
-  ): Promise<StagedResume> {
+  /** Nobody looks before this one is uploaded, so only a qualified page goes out. */
+  async #frozenPdf(frozen: { id: string; title: string; contentHash: string }): Promise<ResumePrint> {
     const resume = await this.resumes.getResume(frozen.id);
     if (resume.status !== "active" || resume.qualityStatus !== "passed" ||
         resume.title !== frozen.title || resume.contentHash !== frozen.contentHash) {
@@ -157,17 +151,20 @@ export class ManagedResumeUploadService {
     await this.#verifyIntegrity(compiled.pdf, resume.structured).catch((cause: unknown) => {
       throw new Error("选定的简历生成的 PDF 未通过完整性校验（文字缺失或版式不合格），已停止上传", { cause });
     });
+    return { title: resume.title, pdf: compiled.pdf, pageCount: compiled.result.pageCount };
+  }
+
+  async #write(taskId: string, { title, pdf, pageCount }: ResumePrint): Promise<StagedResume> {
     const directory = this.#taskDirectory(taskId);
-    const filename = resumePdfFilename(resume.title);
+    const filename = resumePdfFilename(title);
     const path = join(directory, filename);
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const temporary = join(directory, `.${randomUUID()}.tmp`);
-    await writeFile(temporary, compiled.pdf, { mode: 0o600, flush: true });
+    await writeFile(temporary, pdf, { mode: 0o600, flush: true });
     await renameAgentFile(temporary, path);
     return {
-      filename, path: browserUploadPath(path), bytes: compiled.pdf.byteLength,
-      sha256: createHash("sha256").update(compiled.pdf).digest("hex"),
-      pageCount: compiled.result.pageCount,
+      filename, path: browserUploadPath(path), bytes: pdf.byteLength,
+      sha256: createHash("sha256").update(pdf).digest("hex"), pageCount,
     };
   }
 
