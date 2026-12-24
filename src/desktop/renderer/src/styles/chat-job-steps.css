@@ -68,6 +68,12 @@
   }
 }
 
+@container (max-width: 300px) {
+  .composer-quick-action {
+    padding: 0 6px;
+  }
+}
+
 .composer-quick-action:hover:not(:disabled) {
   background: var(--surface-strong);
   color: var(--text);
