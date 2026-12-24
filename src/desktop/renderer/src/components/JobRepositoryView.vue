@@ -48,8 +48,8 @@ const { snapshot } = repository;
 const direction = shallowRef(NO_DIRECTION);
 onMounted(async () => { if (props.navigation.view === "jobs") direction.value = await readDirection(); });
 const {
-  clearFilters, detailOpen, jds, jobFilter, query, resumeFilter, resumes, selectJd, selectResume,
-  selectedJdId, selectedResumeId, showJd, showResume, sort, tucked, view, reasons,
+  clearFilters, detailOpen, filterJobs, jds, jobFilter, query, resumeFilter, resumes, selectJd, selectResume,
+  selectedJdId, selectedResumeId, showJd, showResume, sort, tuckedNote, view, reasons,
 } = useRepositoryNavigation(props.navigation, snapshot, (state) => emit("navigate", state), direction);
 const picking = useJobPicking(computed(() => snapshot.value.jds), jds);
 function applyPicked(): void {
@@ -115,7 +115,8 @@ defineExpose({ addJob: jobs.openCreate });
     <JobRepositoryHeader
       :view="view"
       v-model:query="query"
-      v-model:job-filter="jobFilter"
+      :job-filter="jobFilter"
+      @update:job-filter="filterJobs"
       v-model:resume-filter="resumeFilter"
       v-model:sort="sort"
       :has-conflicts="hasConflicts"
@@ -163,9 +164,9 @@ defineExpose({ addJob: jobs.openCreate });
       :delivery-busy="deliveryFiles.busy.value"
       :picking="view === 'jobs' && !noApply ? picking : undefined"
       :reasons="reasons"
-      :tucked="view === 'jobs' && !query.trim() ? tucked : 0"
-      :tucked-open="jobFilter === 'applied_without_text'"
-      @show-tucked="jobFilter = $event ? 'applied_without_text' : ''"
+      :tucked="tuckedNote.count"
+      :tucked-open="tuckedNote.open"
+      @show-tucked="filterJobs($event ? 'applied_without_text' : '')"
       @apply-picked="applyPicked"
       @select-jd="selectJd"
       @select-resume="selectResume"

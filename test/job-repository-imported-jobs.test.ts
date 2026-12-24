@@ -48,11 +48,34 @@ test("a job opened from the board is shown although the list keeps it apart", ()
   const data = ref(snapshot());
   const start = { ...defaultJobRepositoryNavigation("jobs"), selectedJdId: "bare2", detailOpen: true };
   const list = useRepositoryNavigation(start, ref({ jds: [], resumes: [], deliveryResumeFiles: [] } as ReturnType<typeof snapshot>), () => undefined);
-  assert.equal(list.tucked.value, 0);
+  assert.equal(list.tuckedNote.value.count, 0);
   const opened = useRepositoryNavigation(start, data, () => undefined);
   opened.showJd("bare2");
   assert.equal(opened.jobFilter.value, "applied_without_text");
   assert.ok(opened.jds.value.some((item: { id: string }) => item.id === opened.selectedJdId.value));
   opened.showJd("sent");
   assert.equal(opened.jobFilter.value, "");
+});
+
+test("going back to all jobs forgets a selected job of the group, so the next visit does not return to it", () => {
+  const data = ref(snapshot());
+  const list = useRepositoryNavigation(defaultJobRepositoryNavigation("jobs"), data, () => undefined);
+  list.showJd("bare2");
+  list.filterJobs("");
+  assert.deepEqual([list.jobFilter.value, list.selectedJdId.value, list.detailOpen.value], ["", null, false]);
+  list.selectJd("sent");
+  list.filterJobs("applied");
+  assert.equal(list.selectedJdId.value, "sent", "a job the new list still has stays selected");
+});
+
+test("the note about the group shows only over the list of all jobs and over the group", () => {
+  const data = ref(snapshot());
+  const list = useRepositoryNavigation(defaultJobRepositoryNavigation("jobs"), data, () => undefined);
+  assert.deepEqual(list.tuckedNote.value, { count: 2, open: false });
+  list.filterJobs("applied");
+  assert.deepEqual(list.tuckedNote.value, { count: 0, open: false }, "that list has them, so there are no others");
+  list.filterJobs("applied_without_text");
+  assert.equal(list.tuckedNote.value.open, true);
+  list.query.value = "open";
+  assert.deepEqual(list.tuckedNote.value, { count: 0, open: false }, "a search lists every job");
 });

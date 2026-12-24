@@ -44,11 +44,27 @@ export function useRepositoryNavigation(
   const resumes = computed(() =>
     filterResumes(snapshot.value.resumes, query.value, resumeFilter.value, sort.value));
 
-  const tucked = computed(() => tuckedAway(snapshot.value.jds));
+  /** The line about the group: over the list of all jobs and over the group, not over a search. */
+  const tuckedNote = computed(() => {
+    const here = view === "jobs" && !query.value.trim();
+    return {
+      count: here && !jobFilter.value ? tuckedAway(snapshot.value.jds) : 0,
+      open: here && jobFilter.value === "applied_without_text",
+    };
+  });
+
+  function filterJobs(value: JobFilter): void {
+    jobFilter.value = value;
+    // A job the new list does not have is not remembered: the next visit would go back to it.
+    if (selectedJdId.value && !jds.value.some(({ id }) => id === selectedJdId.value)) {
+      selectedJdId.value = null;
+      detailOpen.value = false;
+    }
+  }
 
   function clearFilters(): void {
     query.value = "";
-    if (view === "jobs") jobFilter.value = "";
+    if (view === "jobs") filterJobs("");
     else resumeFilter.value = "";
   }
 
@@ -60,7 +76,7 @@ export function useRepositoryNavigation(
     query.value = "";
     const jd = snapshot.value.jds.find((item) => item.id === id);
     jobFilter.value = jd?.archived ? "archived"
-      : jd && tucked.value && appliedWithoutText(jd) ? "applied_without_text" : "";
+      : jd && tuckedAway(snapshot.value.jds) && appliedWithoutText(jd) ? "applied_without_text" : "";
     selectJd(id);
   }
 
@@ -89,7 +105,7 @@ export function useRepositoryNavigation(
   }));
 
   return {
-    clearFilters, detailOpen, jds, jobFilter, query, reasons, resumeFilter, resumes, selectJd, selectResume,
-    selectedJdId, selectedResumeId, showJd, showResume, sort, tucked, view,
+    clearFilters, detailOpen, filterJobs, jds, jobFilter, query, reasons, resumeFilter, resumes, selectJd, selectResume,
+    selectedJdId, selectedResumeId, showJd, showResume, sort, tuckedNote, view,
   };
 }
