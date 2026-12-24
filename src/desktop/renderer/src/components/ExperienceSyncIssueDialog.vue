@@ -2,6 +2,7 @@
 import type { ExperienceDetail, ExperienceSyncIssueView } from "@desktop/types";
 
 import { experienceDateRange } from "../../../../experience/timeline-labels";
+import { stripMaterialMarkers } from "../../../../experience/material-content";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { translateDateRange } from "../i18n/locale";
 
@@ -47,14 +48,14 @@ function subtitle(experience: ExperienceDetail): string {
           <h3>{{ $t('本地内容') }}</h3>
           <strong>{{ issue.local.title }}</strong>
           <small>{{ subtitle(issue.local) }}</small>
-          <p>{{ issue.local.currentRevision?.content || $t('当前正文不可用') }}</p>
+          <p>{{ stripMaterialMarkers(issue.local.currentRevision?.content ?? '') || $t('当前正文不可用') }}</p>
         </section>
         <section>
           <h3>{{ $t('另一版本的内容') }}</h3>
           <template v-if="issue.server">
             <strong>{{ issue.server.title }}</strong>
             <small>{{ subtitle(issue.server) }}</small>
-            <p>{{ issue.server.currentRevision?.content || $t('当前正文不可用') }}</p>
+            <p>{{ stripMaterialMarkers(issue.server.currentRevision?.content ?? '') || $t('当前正文不可用') }}</p>
           </template>
           <p v-else class="experience-server-deleted">{{ $t('另一版本已删除这条经历。') }}</p>
         </section>

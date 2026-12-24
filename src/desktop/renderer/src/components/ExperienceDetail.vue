@@ -12,6 +12,7 @@ import { translateDateRange } from "../i18n/locale";
 import ExperienceHistory from "./ExperienceHistory.vue";
 import { experienceFieldLabel } from "../../../../experience/experience-kind";
 import { stripMaterialMarkers } from "../../../../experience/material-content";
+import { experienceSourceLines } from "../experiences/experience-sources";
 
 const props = defineProps<{ experience: ExperienceDetail; busy?: boolean }>();
 const emit = defineEmits<{
@@ -150,6 +151,11 @@ function closeMenu(): void {
           {{ stripMaterialMarkers(experience.currentRevision.content) }}
         </p>
         <p v-else class="experience-content-missing">{{ $t('当前内容不可用。') }}</p>
+        <small
+          v-for="line in experienceSourceLines(experience.currentRevision?.content ?? '')"
+          :key="line"
+          class="experience-content-source"
+        >{{ line }}</small>
       </section>
 
       <ExperienceHistory

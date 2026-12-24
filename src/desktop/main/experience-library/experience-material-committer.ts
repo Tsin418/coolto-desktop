@@ -12,6 +12,7 @@ import type {
   ExperienceExecutionResult,
   ExperienceWriteProposal,
 } from "../../../experience/maintenance-types.js";
+import { materialPart, materialSourceHeading } from "../../../experience/material-content.js";
 import { recordProductAction } from "../../../diagnostics/record-product-action.js";
 
 export class LocalExperienceMaterialCommitter
@@ -83,13 +84,9 @@ export interface ExperienceMaterialProposalPort {
 }
 
 function materialBlock(input: ExperienceMaterialCommitInput): string {
-  const date = localDay(input.capturedAt);
-  const sections = input.sections
-    .map((section) => `【${section.label}】\n${section.text.trim()}`)
-    .join("\n\n");
   return [
-    `【材料沉淀：${input.sourceLabel}｜${date}】`,
-    sections,
+    materialSourceHeading({ name: input.sourceLabel, date: localDay(input.capturedAt) }),
+    ...input.sections.map((section) => materialPart(section.label, section.text.trim())),
     materialMarker(input.sourceHash),
   ].join("\n\n");
 }
