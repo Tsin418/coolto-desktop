@@ -179,3 +179,13 @@ test("a tab inside a cell of an exported file does not turn it into a tab separa
   const rows = [["公司", "岗位", "备注"], ["星河", "后端", "面试官\t王工"]];
   assert.deepEqual(parseDelimited(toCsv(rows)), rows);
 });
+
+test("a cell that is too long is not cut in the middle of an emoji", () => {
+  const long = (length: number) => `${"长".repeat(length - 1)}🚀尾`;
+  const text = `公司\t岗位\t联系人\t备注\n${long(200)}\t${long(200)}\t${long(200)}\t${long(4_000)}`;
+  const table = readTable(parseDelimited(text), NOW);
+  const [{ record }] = planRows(table.rows, table.columns, [], NOW) as [ReturnType<typeof planRows>[number]];
+  for (const value of [record.companyName, record.roleName, record.contact!, record.note]) {
+    assert.equal(value.isWellFormed(), true, value.slice(-4));
+  }
+});
