@@ -128,7 +128,7 @@ ${HOME_JOBS_CSS}
       var value = document.getElementById("q").value.trim();
       if (!value) return;
       window.location.href = /^https?:\\/\\//i.test(value) ? value
-        : /^[^\\s]+\\.[^\\s]+$/.test(value) ? "https://" + value
+        : /^(?![\\w-]+\\.js$)[^\\s]+\\.[^\\s]+$/i.test(value) ? "https://" + value
           : "https://www.bing.com/search?q=" + encodeURIComponent(value);
     });
   </script>

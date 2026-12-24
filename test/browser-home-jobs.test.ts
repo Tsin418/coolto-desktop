@@ -46,6 +46,8 @@ test("an address typed on the home page is opened, words are searched for", () =
   };
   assert.equal(go(" https://a.example/x "), "https://a.example/x");
   assert.equal(go("jobs.example/42"), "https://jobs.example/42");
+  assert.equal(go("Node.js"), "https://www.bing.com/search?q=Node.js");
+  assert.equal(go("nextjs.example/x.js"), "https://nextjs.example/x.js");
   assert.equal(go("前端 实习"), `https://www.bing.com/search?q=${encodeURIComponent("前端 实习")}`);
 });
 
