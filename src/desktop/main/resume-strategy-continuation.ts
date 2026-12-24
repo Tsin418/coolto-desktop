@@ -46,7 +46,7 @@ export async function continueAfterResumeStrategyChoice(input: {
     const timestamp = Date.now();
     const notice = !selected ? NO_GENERAL_RESUME_NOTICE : selected.generationReady
       ? `已切换到通用简历《${selected.title}》，现在可以用它继续准备这个岗位的投递。`
-      : `已切换到通用简历《${selected.title}》。这份简历未达标，我不会继续自动扩写；需要的话，可以在预览上方查看原因，再决定是否保存或导出。`;
+      : `已切换到通用简历《${selected.title}》。它还可以完善，需要的话，可以打开预览看看还差什么。`;
     input.agent.replaceMessages(appendControlledAssistantMessage(
       input.agent.getMessages(), notice, timestamp,
     ));

@@ -25,6 +25,8 @@ export const resumeUsableMessages: Record<string, string> = {
   "缺少姓名、电话或邮箱": "Your name, phone or email is missing",
   "请先在个人信息里补全，再让助手更新这份简历。":
     "Fill it in under Personal information first, then ask the assistant to update this resume.",
+  "这份简历刚刚有变化。请重新打开预览，看过之后再保存或导出。":
+    "This resume has just changed. Open the preview again and look at it before you save or export.",
   // Sentences of the answer after a run.
   "简历可以使用，可以在预览上方保存或导出。": "The resume is ready to use. You can save or export it above the preview.",
   "提示：": "Note: ",
