@@ -48,6 +48,7 @@ const options = computed(() => props.view.recognized ? [
         <input :value="roleName" maxlength="200" :disabled="disabled" data-testid="notice-role"
           @input="$emit('rename', 'roleName', ($event.target as HTMLInputElement).value)"></label>
     </div>
+    <p v-if="choice === NEW_APPLICATION && !(companyName.trim() && roleName.trim())">{{ $t('填上公司和岗位名就能保存') }}</p>
     <dl v-if="view.update" class="approval-summary">
       <template v-for="field in view.update.facts" :key="field.label">
         <dt>{{ $t(field.label) }}</dt><dd>{{ approvalFieldValue(field) }}</dd>

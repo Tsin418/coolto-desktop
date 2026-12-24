@@ -70,4 +70,5 @@ export const noticesMessages: Record<string, string> = {
   "笔记内容": "Note",
   "提醒已保存到「投递与面试」。": "The reminder is saved in Applications.",
   "笔记已保存到「投递与面试」。": "The note is saved in Applications.",
+  "填上公司和岗位名就能保存": "Add the company and the role to save.",
 };
