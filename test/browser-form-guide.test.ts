@@ -13,7 +13,9 @@ const form = (fields: string[], buttons: FormPageFacts["buttons"], more: Partial
   url: "https://hr.example/apply", title: "网申", lines: [], hasPassword: false, buttons,
   fields: fields.map((name) => ({ name, type: "text" })), ...more,
 });
-const FIRST = form(["姓名", "手机", "邮箱"], [press("下一步")]);
+const STEP = { steps: ["第 1 步，共 3 步"] };
+const FIRST = form(["姓名", "手机", "邮箱"], [{ ...press("下一步"), ...STEP }]);
+const SENDS = [{ ...press("下一步", "submit"), ...STEP }];
 const LAST = form(["毕业院校", "专业"], [press("提交申请", "submit")]);
 
 function setup(facts: FormPageFacts) {
@@ -43,7 +45,7 @@ test("goes on by itself page after page, and leaves the last button to the user"
 });
 
 test("waits for the user where pressing next would send the form, then fills the page that follows", async () => {
-  const { guide, asked, state } = setup(form(["姓名", "手机", "邮箱"], [press("下一步", "submit")]));
+  const { guide, asked, state } = setup(form(["姓名", "手机", "邮箱"], SENDS));
   await guide.reviewFinished(REVIEWED);
   assert.equal(guide.view()?.notice, "next_by_hand");
   await guide.look();
@@ -123,7 +125,7 @@ test("after a finished form, the form of another job is not filled without being
 });
 
 test("a search for jobs is not the next page of the form", async () => {
-  const { guide, asked, state } = setup(form(["姓名", "手机", "邮箱"], [press("下一步", "submit")]));
+  const { guide, asked, state } = setup(form(["姓名", "手机", "邮箱"], SENDS));
   await guide.reviewFinished(REVIEWED);
   state.facts = form(["搜索职位、公司", "城市"], [press("搜索", "submit")], { url: "https://hr.example/", title: "首页" });
   await guide.look();
@@ -150,5 +152,93 @@ test("on the last step a button named next is the sending one, so no further pag
   const { guide, asked } = setup(form(["姓名", "手机", "邮箱"], [{ ...press("下一步"), steps: ["第 2 步，共 2 步"] }]));
   await guide.reviewFinished(REVIEWED);
   assert.deepEqual(asked, []);
+  assert.deepEqual([guide.view()?.notice, guide.view()?.next?.text], ["ready", "下一步"], "the notice names the button that sends");
+});
+
+const UNSURE = form(["姓名", "手机", "邮箱"], [{ ...press("下一步"), place: "bottom" }]);
+
+test("where the page does not say that a step follows, the user presses next and the chat goes on by itself", async () => {
+  const { guide, asked, state } = setup(UNSURE);
+  await guide.reviewFinished(REVIEWED);
+  assert.deepEqual(guide.view(), { form: false, notice: "maybe_last", next: { text: "下一步", place: "bottom" } });
+  assert.equal(guide.nextButton()?.text, "下一步");
+  await guide.look();
+  assert.deepEqual(asked, [], "the assistant is not asked to press it");
+  state.facts = form(["毕业院校", "专业"], [press("保存并继续")]);
+  await guide.look();
+  await guide.look();
+  assert.deepEqual(asked, ["next_page"], "asked once, without a word of the user");
+  await guide.reviewFinished(REVIEWED);
+  assert.equal(guide.view()?.next?.text, "保存并继续");
+});
+
+test("a next button that did send the form ends in the question to record it, also on another site", async () => {
+  for (const url of ["https://hr.example/done", "https://thanks.example/done"]) {
+    const { guide, asked, state } = setup(UNSURE);
+    await guide.look();
+    await guide.reviewFinished(REVIEWED);
+    state.facts = form([], [], { url, lines: ["感谢您的投递"] });
+    await guide.look();
+    assert.equal(guide.view()?.notice, "sent", url);
+    assert.deepEqual(asked, []);
+  }
+});
+
+test("asking for next stops on another page of the site and comes back with the form", async () => {
+  for (const start of [UNSURE, form(["姓名", "手机", "邮箱"], SENDS)]) {
+    const { guide, asked, state } = setup(start);
+    await guide.reviewFinished(REVIEWED);
+    const notice = guide.view()?.notice;
+    assert.ok(notice);
+    state.facts = form([], [], { url: "https://hr.example/about", title: "关于我们" });
+    for (let look = 0; look < 3; look += 1) await guide.look();
+    assert.equal(guide.view()?.notice, null);
+    assert.equal(guide.nextButton(), undefined);
+    for (const other of [form(["旧密码提示", "昵称"], [], { url: "https://hr.example/settings", title: "账号设置" }),
+      form(["城市", "经验"], [], { url: "https://hr.example/jobs", title: "职位", listsJobs: true })]) {
+      state.facts = other;
+      await guide.look();
+    }
+    assert.deepEqual(asked, [], "settings and filters are not the next page");
+    // The form of another job on the same site is not the next page either.
+    state.facts = form(["毕业院校", "专业"], [press("提交申请")], { url: "https://hr.example/jobs/2/apply" });
+    await guide.look();
+    assert.deepEqual(asked, []);
+    state.facts = start;
+    await guide.look();
+    assert.equal(guide.view()?.notice, notice);
+  }
+});
+
+test("a page to read between two pages of the form does not end the waiting", async () => {
+  const { guide, asked, state } = setup(UNSURE);
+  await guide.reviewFinished(REVIEWED);
+  state.facts = form([], [{ ...press("继续"), around: { typed: 0, chosen: 0, gone: false, turns: "" } }], { url: "https://hr.example/notice", title: "填写须知" });
+  for (let look = 0; look < 5; look += 1) await guide.look();
+  state.facts = form(["毕业院校", "专业"], [press("提交申请")], { url: "https://hr.example/education" });
+  await guide.look();
+  assert.deepEqual(asked, ["next_page"]);
+});
+
+test("a page that only shows the answers once more is the last one", async () => {
+  const { guide, asked, state } = setup(UNSURE);
+  await guide.reviewFinished(REVIEWED);
+  state.facts = form([], [press("提交申请")], { url: "https://hr.example/check", lines: ["请核对你的申请信息"] });
+  await guide.look();
   assert.equal(guide.view()?.notice, "ready");
+  assert.equal(guide.filledAt(), "https://hr.example/check");
+  assert.deepEqual(asked, []);
+});
+
+test("a page with nothing to fill in is waited on as well when next is refused there", async () => {
+  const { guide, asked, state } = setup(UNSURE);
+  await guide.nextLeftToUser();
+  await guide.nextLeftToUser();
+  assert.equal(guide.view()?.notice, "maybe_last");
+  state.facts = form(["毕业院校", "专业"], [press("提交申请", "submit")]);
+  await guide.look();
+  assert.deepEqual(asked, ["next_page"]);
+  const sure = setup(FIRST);
+  await sure.guide.nextLeftToUser();
+  assert.equal(sure.guide.view()?.notice, null, "the assistant may press this one");
 });

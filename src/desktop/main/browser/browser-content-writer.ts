@@ -141,8 +141,9 @@ export async function scrollPageToElement(
 export async function readClickTargetHint(
   contents: WebContents,
   fillId: string,
+  written: readonly string[] = [],
 ): Promise<ClickTargetHint | null> {
-  return runPageScript<ClickTargetHint | null>(contents, buildClickScript(fillId, "read"));
+  return runPageScript<ClickTargetHint | null>(contents, buildClickScript(fillId, "read", written));
 }
 
 export async function performPageClick(

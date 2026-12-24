@@ -4,7 +4,7 @@ import { plainPageTitle } from "./plain-page-title.js";
 /** What the chat is asked for by the buttons of the browser window. `{…}` is filled in by the window. */
 export const FORM_INSTRUCTIONS = {
   fill_form: "请帮我填写浏览器里打开的这张申请表：{title}\n{url}\n先看清页面要填什么，再用我的资料、经历和常用问答填写；没有依据的和涉及敏感身份信息的留空，列给我自己填。填完这一页让我逐项核对。提交由我自己点。",
-  press_next: "这一页我核对完了。请点「下一步」，接着填写下一页，填完让我逐项核对。只剩提交时停下来，由我自己点。\n{url}",
+  press_next: "这一页我核对完了。请点「下一步」，接着填写下一页，填完让我逐项核对。只剩提交，或者看不出后面还有没有下一页时停下来，由我自己点。\n{url}",
   next_page: "已经到了申请表的下一页：{title}\n{url}\n请接着填写这一页，填完让我逐项核对。提交由我自己点。",
   for_job: "投递的是岗位“{job}”。",
   with_resume: "需要上传简历时，用“{resume}”。",

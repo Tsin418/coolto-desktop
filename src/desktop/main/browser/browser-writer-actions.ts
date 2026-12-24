@@ -66,8 +66,8 @@ export function buildScrollScript(fillId: string): string {
  *  - mode === 'click' 执行点击
  * 拆开保证「是否为提交按钮」的策略在主进程（可测），不埋在注入脚本里。
  */
-export function buildClickScript(fillId: string, mode: "read" | "click"): string {
-  if (mode === "read") return buildClickHintScript(fillId);
+export function buildClickScript(fillId: string, mode: "read" | "click", written: readonly string[] = []): string {
+  if (mode === "read") return buildClickHintScript(fillId, written);
   return `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
   ${PRESS_SCRIPT}

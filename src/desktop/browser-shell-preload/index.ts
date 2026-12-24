@@ -43,6 +43,7 @@ const api: BrowserShellApi = {
   openEmbeddedForm: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.openFrame),
   recordApplication: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.record),
   dismissFormNotice: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.dismissNotice),
+  showNextButton: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.showNext),
   openJobInApp: (jdId) => ipcRenderer.send(BROWSER_JOBS_CHANNELS.openInApp, jdId),
   dismissPermissionNotice: () =>
     ipcRenderer.send(BROWSER_SHELL_CHANNELS.dismissPermissionNotice),

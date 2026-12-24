@@ -1,4 +1,4 @@
-import type { ClickTargetHint } from "./browser-click-guards.js";
+import type { ClickTargetHint } from "./browser-click-target.js";
 
 /** Traditional characters of the words the click rules look for, so that one list serves both. */
 const SIMPLE = new Map([..."應应徵征遞递發发傳传請请報报溝沟聯联繫系歷历簡简職职崗岗開开電电話话號号碼码換换對对興兴內内確确認认無无誤误馬马繼继續续業业與与訊讯詢询顧顾問问獵猎頭头驗验證证閱阅讀读協协議议條条隱隐權权聲声規规則则個个資资處处簽签諾诺實实訂订後后點点擊击塊块動动錄录註注獲获視视頻频聘聘佈布給给這这邀邀機机貼贴"]

@@ -11,12 +11,15 @@ export type BrowserAppRequest =
 
 /**
  * What the bar below the toolbar says about an application form. `ready`: only the last button is left,
- * and it is the user's. `sent`: the page says that the application arrived; nothing is recorded by itself.
+ * and it is the user's. `maybe_last`: the page does not say whether another one follows, so "next" may send
+ * the form and is the user's too. `sent`: the page says that the application arrived; nothing is recorded by itself.
  */
-export type BrowserFormNotice = "continuing" | "next_by_hand" | "ready" | "limit" | "sent";
+export type BrowserFormNotice = "continuing" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent";
 export interface BrowserPageFormView {
   form: boolean;
   notice: BrowserFormNotice | null;
+  /** The button the notice asks the user to press: what the page calls it, and where it stands. */
+  next?: { text: string; place?: "top" | "middle" | "bottom" | "window" };
   /** The other site whose frame holds the application form; it can only be filled on its own. */
   embedded?: string;
 }
@@ -64,4 +67,6 @@ export interface BrowserJobsShellApi {
   /** Opens the record form of the main window, filled in with what is known. */
   recordApplication(): void;
   dismissFormNotice(): void;
+  /** Scrolls to the button that the notice asks for and frames it for a moment. Presses nothing. */
+  showNextButton(): void;
 }

@@ -41,7 +41,7 @@ test("a button is the user's when the page says that pressing it agrees or sends
   for (const [text, beside] of [
     ["下一步", "点击下一步填写教育经历，提交前可以随时返回修改"], ["下一步", "点击提交即表示您已阅读并同意《隐私政策》"],
     ["Next", "By submitting this application, you certify that your answers are true."],
-  ] as const) assert.equal(allowed(text, { beside }), true, beside);
+  ] as const) assert.equal(allowed(text, { beside, steps: ["第 1 步，共 3 步"] }), true, beside);
   assert.equal(allowed("下一步", { question: "确认投递该职位？ 下一步" }), false);
 });
 
@@ -63,5 +63,5 @@ test("the step of the page is read from its list of steps", () => {
 
 test("the form guide hands the last step to the user instead of asking the chat to press it", () => {
   assert.equal(formStep([hint("下一步", { steps: ["第 1 步，共 3 步"] })]), "next");
-  assert.equal(formStep([hint("下一步", { steps: ["第 3 步，共 3 步"] })]), "next_by_hand");
+  assert.equal(formStep([hint("下一步", { steps: ["第 3 步，共 3 步"] })]), "submit");
 });

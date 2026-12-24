@@ -64,6 +64,7 @@ export const BROWSER_JOBS_CHANNELS = {
   openFrame: "browser-jobs:open-frame",
   record: "browser-jobs:record",
   dismissNotice: "browser-jobs:dismiss-notice",
+  showNext: "browser-jobs:show-next",
 } as const;
 
 export const BROWSER_AGENT_INSPECTOR_CHANNELS = {

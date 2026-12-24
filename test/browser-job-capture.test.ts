@@ -122,11 +122,13 @@ test("only the toolbar of the browser window may ask, and only for what a person
   const handlers = new Map<string, (event: unknown, input?: unknown) => any>();
   const requests: unknown[] = [];
   const shell = {};
+  let shown = 0;
   const { page, library, saved } = setup({ snapshot: snapshot(), links: [] });
   registerBrowserJobsIpc({
     handle: (channel: string, run: any) => handlers.set(channel, run), on: (channel: string, run: any) => handlers.set(channel, run),
     removeHandler: () => undefined, removeAllListeners: () => undefined,
-  } as any, { shellWebContents: () => shell, readOpenPage: async () => page, requestInApp: (request: unknown) => requests.push(request) } as any, async () => library);
+  } as any, { shellWebContents: () => shell, readOpenPage: async () => page, requestInApp: (request: unknown) => requests.push(request),
+    forms: { showNextButton: () => { shown += 1; } } } as any, async () => library);
   const call = (channel: string, input?: unknown, sender: object = shell) => handlers.get(channel)!({ sender }, input);
   assert.throws(() => call("browser-jobs:read", undefined, {}), /Unauthorized/u);
   const { readId } = await call("browser-jobs:read");
@@ -137,6 +139,10 @@ test("only the toolbar of the browser window may ask, and only for what a person
   call("browser-jobs:open-in-app", "x".repeat(201));
   call("browser-jobs:open-in-app", "jd0");
   assert.deepEqual(requests, [{ kind: "open-job", jdId: "jd0" }]);
+  call("browser-jobs:show-next", undefined, {});
+  assert.equal(shown, 0);
+  call("browser-jobs:show-next");
+  assert.equal(shown, 1);
 });
 
 test("a card on one line does not repeat the name and the place", async () => {

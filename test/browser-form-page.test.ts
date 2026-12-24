@@ -35,12 +35,15 @@ test("application forms are told from the other forms of the web", () => {
 });
 
 test("the next step is pressed for the user only when it cannot send the form", () => {
-  assert.equal(formStep([button("上一步"), button("下一步")]), "next");
-  assert.equal(formStep([button("Save and continue →")]), "next");
-  assert.equal(formStep([button("下一步", { type: "submit", typeAttribute: "submit" })]), "next_by_hand");
+  const steps = ["第 1 步，共 3 步"];
+  assert.equal(formStep([button("上一步"), button("下一步", { steps })]), "next");
+  assert.equal(formStep([button("Save and continue →", { steps })]), "next");
+  assert.equal(formStep([button("下一步", { steps, type: "submit", typeAttribute: "submit" })]), "next_by_hand");
+  assert.equal(formStep([button("上一步"), button("下一步")]), "maybe_last", "the page does not say that a step follows");
+  assert.equal(formStep([button("下一步", { type: "submit", typeAttribute: "submit" })]), "maybe_last");
   assert.equal(formStep([button("Submit application", { type: "submit", typeAttribute: "submit" })]), "submit");
   assert.equal(formStep([button("提交申请")]), "submit");
-  assert.equal(formStep([{ ...button("下一步"), disabled: true }, button("保存草稿")]), "next_by_hand", "shown, but waiting for an answer");
+  assert.equal(formStep([{ ...button("下一步", { steps }), disabled: true }, button("保存草稿")]), "next_by_hand", "shown, but waiting for an answer");
   assert.equal(formStep([button("添加经历")]), "none");
   assert.equal(formStep([button("继续浏览其他岗位")]), "none");
 });

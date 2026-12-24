@@ -17,7 +17,7 @@ test("a last step that never says submit is left to the user", () => {
 
 test("steps inside a form and answers that contain such words stay usable", () => {
   for (const text of ["Next", "Save and Continue", "Add experience", "确定", "下一步", "展开", "未完成的项目"]) {
-    assert.equal(evaluateClickTarget(hint(text)).allow, true, text);
+    assert.equal(evaluateClickTarget(hint(text, { steps: ["第 1 步，共 3 步"] })).allow, true, text);
   }
   for (const role of ["option", "radio"]) {
     assert.equal(evaluateClickTarget(hint("已经完成学业", { tagName: "DIV", type: null, typeAttribute: null, role })).allow, true);

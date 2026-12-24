@@ -24,6 +24,8 @@ export interface WriteAccessLifecycle {
   onRevoked(): void;
   /** Something was filled in: the user can see it in the chat, and stop there. */
   onWritten?(): void;
+  /** The button to the next page is left to the user, and nothing on this page waits for a review. */
+  onNextLeft?: (() => void) | undefined;
 }
 export interface FilePicker {
   pick(options: { accept: string; multiple: boolean }): Promise<string[]>;
