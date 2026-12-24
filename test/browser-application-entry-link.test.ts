@@ -30,8 +30,17 @@ test("anything that may send at once, or leads elsewhere, is left to the user", 
     ["申请职位", { role: "button" }], ["Apply", { href: "https://other.example/apply" }], ["Apply", { inForm: true }],
     ["Apply", { editedFields: 3 }], ["Apply", { href: `${ORIGIN}/jobs/7/submit-application` }], ["Apply", { href: `${ORIGIN}/deliver?job=7` }],
     ["投递简历"], ["一键投递"], ["立即投递"], ["提交申请"], ["Submit application"], ["Send application"], ["Apply filters and save"], ["申请记录"],
+    ["Apply", { href: `${ORIGIN}/jobs/7/apply?resumeId=33` }], ["申请职位", { href: `${ORIGIN}/api/apply?job=7` }], ["申请职位", { href: `${ORIGIN}/job/apply.do?id=7` }],
   ];
   for (const [text, change] of refused) assert.equal(applicationEntryUrl(entry(text, change), ORIGIN), null, `${text} ${JSON.stringify(change ?? {})}`);
+});
+
+test("a link that stays on the page is a button in disguise", () => {
+  const here = () => `${ORIGIN}/jobs/7?from=list`;
+  assert.equal(applicationEntryUrl(entry("立即申请", { href: `${ORIGIN}/jobs/7?from=list#` }), ORIGIN, here), null);
+  assert.equal(applicationEntryUrl(entry("立即申请", { href: `${ORIGIN}/jobs/7?from=list` }), ORIGIN, here), null);
+  const route = `${ORIGIN}/jobs/7?from=list#/apply`;
+  assert.equal(applicationEntryUrl(entry("立即申请", { href: route }), ORIGIN, here), route, "a page that is one program");
 });
 
 function operator(hint: ClickTargetHint) {

@@ -18,6 +18,8 @@ test("a button that contacts a recruiter is left to the user, whatever element i
     "立即沟通", "继续沟通", "打招呼", "打个招呼", "聊一聊", "和TA聊", "和他聊聊", "跟HR聊一聊", "继续聊", "感兴趣", "我感兴趣", "发简历", "投个简历", "投简历",
     "发附件简历", "交换微信", "交换电话", "换微信", "换电话", "同意交换联系方式", "加微信", "加好友", "联系HR", "立即联系", "立即沟通 (3)", "💬 立即沟通",
     "Connect", "InMail", "Message", "Message Priya Shah", "Invite Priya Shah to connect", "Send InMail", "Chat now", "Contact recruiter", "Connect with the recruiter",
+    "追聊", "约聊", "与HR直聊", "微信沟通", "电话沟通", "电话联系", "邀请沟通", "要电话", "求微信", "拨打电话", "在线咨询", "咨询一下", "求内推", "接受面试邀请", "同意",
+    "Contact", "Say hi to Priya", "Message the job poster", "Reach out to Priya", "Let's chat", "Chat with us", "Request a call", "Ask for a referral",
   ]) {
     assert.equal(allowed(text), false, `button ${text}`);
     assert.equal(allowed(text, plain), false, `div ${text}`);
@@ -45,6 +47,8 @@ test("ordinary links and buttons with similar words stay usable", () => {
   }
   assert.equal(allowed("前端工程师 20-35K 深圳 立即沟通", plain), true, "a whole card is not the button inside it");
   assert.equal(allowed("聊天", { role: "tab", ...plain }), true);
+  assert.equal(allowed("Contact", link("https://jobs.example/contact")), true);
+  for (const text of ["不需要电话通知", "电话面试安排", "咨询行业", "管理咨询", "不同意", "需要微信号码"]) assert.equal(allowed(text), true, text);
   assert.equal(allowed("", { tagName: "TEXTAREA", ariaLabel: "Message", type: null, typeAttribute: null }), true);
   assert.equal(allowed("", { tagName: "INPUT", ariaLabel: "Message", type: "text", typeAttribute: "text" }), true);
 });
@@ -55,6 +59,8 @@ test("answers of a questionnaire that use the same words can be chosen", () => {
   assert.equal(allowed("感兴趣", { tagName: "LABEL", type: null, typeAttribute: null, inForm: true }), true);
   assert.equal(allowed("Message", { ...plain, isAnswer: true, inForm: true }), true);
   assert.equal(allowed("立即沟通", { ...plain, role: "option" }), false, "a command stays a command");
+  assert.equal(allowed("电话联系", { ...plain, isAnswer: true, inForm: true }), true, "how to be reached");
+  assert.equal(allowed("同意", { inForm: true }), true, "to a question of the form");
 });
 
 /** The hint the page gives for one element of a small page. */

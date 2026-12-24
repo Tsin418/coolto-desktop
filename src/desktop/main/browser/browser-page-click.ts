@@ -26,7 +26,7 @@ export class BrowserPageClick {
 
   public async click(ctx: ActiveTabContext, fillId: string): Promise<PageClickOutcome> {
     const hint = await hintOf(ctx, fillId);
-    const entry = this.fillLog.list(ctx.tabId).length === 0 ? applicationEntryUrl(hint, ctx.origin) : null;
+    const entry = this.fillLog.list(ctx.tabId).length === 0 ? applicationEntryUrl(hint, ctx.origin, () => ctx.webContents.getURL()) : null;
     if (entry && this.tabs.navigate) {
       this.tabs.navigate(entry);
       return { openedTabIds: [], openedUrl: entry };

@@ -10,9 +10,10 @@ const ENTRY = new RegExp(`^(?:${[
   "(?:start|begin|continue) (?:your |my |an |the )?application",
 ].join("|")})$`, "iu");
 /** An address with such a word may already do what the button says. */
-const DOES_IT = /submit|confirm|deliver|toudi|one-?click|(?:^|[/_-])send(?:$|[/_-])|(?:^|[/_-])do_?(?:apply|post)/iu;
+const DOES_IT = /submit|confirm|deliver|toudi|one-?click|(?:^|[/_-])send(?:$|[/_-])|(?:^|[/_-])do_?(?:apply|post)|\/(?:api|ajax)\/|\.(?:do|action|json|ashx)(?:$|[?;])|[?&](?:resume|cv|attachment)[^=&]*=/iu;
 
-export function applicationEntryUrl(hint: ClickTargetHint, origin: string | null | undefined): string | null {
+/** `here`: the open page. A link that stays on it is a button in disguise, as its script does the work. */
+export function applicationEntryUrl(hint: ClickTargetHint, origin: string | null | undefined, here: () => string = () => ""): string | null {
   if (hint.tagName.toLowerCase() !== "a" || !origin || hint.inForm || hint.download) return null;
   if ((hint.role ?? "").toLowerCase() === "button" || (hint.editedFields ?? 0) > 1) return null;
   const shown = [hint.ariaLabel, hint.text, hint.title].map(plain).filter(Boolean);
@@ -20,6 +21,7 @@ export function applicationEntryUrl(hint: ClickTargetHint, origin: string | null
   let url: URL;
   try { url = new URL(hint.href); } catch { return null; }
   if (!/^https?:$/u.test(url.protocol) || url.origin !== origin || url.username || url.password) return null;
+  if (/^(?:#(?![!/]).*)?$/u.test(url.hash) && url.href.split("#")[0] === here().split("#")[0]) return null;
   return DOES_IT.test(`${url.pathname}${url.search}`) ? null : url.toString();
 }
 
