@@ -137,6 +137,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
       valueBefore: elementType === "choice" ? valueBefore : exactBefore ?? valueBefore,
     }, ctx.tabId);
     this.gate.touch();
+    this.lifecycle.onWritten?.();
     return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}) };
   }
 
@@ -160,6 +161,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     if (record) {
       this.#fillLog.record(fillId, record, ctx.tabId);
       this.gate.touch();
+      this.lifecycle.onWritten?.();
     }
     return outcome;
   }

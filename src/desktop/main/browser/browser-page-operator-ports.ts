@@ -22,6 +22,8 @@ export interface ReviewStarter {
 export interface WriteAccessLifecycle {
   onGranted(): void;
   onRevoked(): void;
+  /** Something was filled in: the user can see it in the chat, and stop there. */
+  onWritten?(): void;
 }
 export interface FilePicker {
   pick(options: { accept: string; multiple: boolean }): Promise<string[]>;

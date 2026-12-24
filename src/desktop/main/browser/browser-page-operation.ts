@@ -32,9 +32,11 @@ export function createPageOperation(
     onRevoked: () => {
       review.stopCaptchaProbe();
       review.stopOverlay();
+      emitters.emitFillProgress([], false);
     },
+    onWritten: () => emitters.emitFillProgress(operator.getFillLog(), false),
   };
-  const operator = new BrowserPageOperatorImpl(gate, {
+  const operator: BrowserPageOperatorImpl = new BrowserPageOperatorImpl(gate, {
     resolve: resolveActive,
     openTabIds: () => (host.tabs?.allTabs() ?? []).map((tab) => tab.id),
     navigate: (url) => host.tabs?.activeTab()?.navigate(url),
