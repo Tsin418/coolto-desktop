@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -109,6 +109,16 @@ test("texts that do not open are kept beside the new ones", async () => {
   const names = await readdir(join(folder, "broken"));
   assert.ok(names.some((name) => name.endsWith(".unreadable")));
   assert.equal((await new ApplyDraftStore(path, CODEC).get("job")).way, "web");
+});
+
+test("texts kept by a later version in another shape are not written over", async () => {
+  const path = join(folder, "later", "drafts.coolto");
+  await mkdir(join(folder, "later"));
+  const later = CODEC.encode(JSON.stringify({ version: 2, drafts: [] }));
+  await writeFile(path, later);
+  await new ApplyDraftStore(path, CODEC).change("job", (draft) => { draft.way = "web"; });
+  const kept = (await readdir(join(folder, "later"))).find((name) => name.endsWith(".unreadable"));
+  assert.deepEqual(await readFile(join(folder, "later", kept!)), Buffer.from(later));
 });
 
 test("cleared texts do not come back with the next one", async () => {

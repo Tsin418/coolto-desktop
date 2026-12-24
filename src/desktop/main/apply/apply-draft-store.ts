@@ -79,11 +79,13 @@ export class ApplyDraftStore {
     });
     if (!bytes) return this.#drafts = new Map();
     let values: unknown;
-    try { values = JSON.parse(this.codec.decode(bytes)); } catch {
+    try { values = JSON.parse(this.codec.decode(bytes)); } catch { /* kept, see below */ }
+    // A later Coolto may keep something else than a list here; that file is kept as well.
+    if (!Array.isArray(values)) {
       this.#unreadable = true;
       return new Map();
     }
-    const drafts = (Array.isArray(values) ? values : []).map(savedApplyDraft).filter((draft) => draft !== null);
+    const drafts = values.map(savedApplyDraft).filter((draft) => draft !== null);
     return this.#drafts = new Map(drafts.map((draft) => [draft.jdId, draft]));
   }
 

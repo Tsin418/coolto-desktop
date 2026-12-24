@@ -64,3 +64,11 @@ test("when the owner is unknown, every folder an account can have is moved away 
   await removeEveryOwnersData(userData);
   assert.deepEqual(await readdir(userData), []);
 });
+
+test("a file of a later version is kept, not overwritten", async () => {
+  const later = { ...emptySearchState(), version: 2 as unknown as 1 };
+  await new ElectronSearchStateStore(API, "later-owner").write(later);
+  const store = new ElectronSearchStateStore(API, "later-owner");
+  assert.equal(await store.read(), undefined);
+  assert.equal(store.unreadable, true);
+});
