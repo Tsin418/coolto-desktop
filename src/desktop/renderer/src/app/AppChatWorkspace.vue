@@ -7,7 +7,6 @@ import {
   ChatRunTerminal,
   ChatMessageView,
   EmptyState,
-  ExperienceImportResultCard,
   FillProgressCard,
   JdArtifactCard,
   JdDetailPanel,
@@ -24,8 +23,9 @@ import ChatPendingAction from "./ChatPendingAction.vue";
 import ChatComposerHost from "./ChatComposerHost.vue";
 import ChatHeaderHost from "./ChatHeaderHost.vue";
 import MatchReportCards from "./MatchReportCards.vue";
+import ExperienceImportResults from "./ExperienceImportResults.vue";
 import { rematch } from "./rematch";
-import { GENERAL_RESUME_PROMPT, regenerateResume } from "./regenerate-resume";
+import { regenerateResume } from "./regenerate-resume";
 import { translateSentences } from "../i18n/host-sentences";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { artifactsWithCurrentNames } from "../resume-workspace/artifacts-with-current-names";
@@ -56,7 +56,6 @@ const {
   draftCloudState,
   fillProgress,
   jdArtifacts,
-  openExperienceImportResult,
   openJdPanel,
   openPrimaryView,
   openResumeDraft,
@@ -143,15 +142,7 @@ const { continueLastRun, restartLastRun } = terminalActions({
                 />
                 <MatchReportCards :shell="shell" :message-id="message.id" />
                 <ApprovalResults :results="current.approvalResults?.filter((item) => item.anchorMessageId === message.id) ?? []" />
-                <ExperienceImportResultCard
-                  v-for="artifact in current.experienceImportArtifacts.filter(
-                    (item) => item.anchorMessageId === message.id,
-                  )"
-                  :key="artifact.proposalId"
-                  :artifact="artifact"
-                  @open="openExperienceImportResult(current.id, $event)"
-                  @generate-general="sendRequest(GENERAL_RESUME_PROMPT)"
-                />
+                <ExperienceImportResults :shell="shell" :message-id="message.id" />
               </template>
               <ChatRunTerminal v-if="showRunTerminal" :terminal="current.lastRun!" @continue="continueLastRun" @restart="restartLastRun" @regenerate="regenerateResume(shell, current.lastRun!)" @open-draft="openResumeDraft" />
               <article
@@ -184,15 +175,7 @@ const { continueLastRun, restartLastRun } = terminalActions({
                 @open="openJdPanel"
               />
               <MatchReportCards :shell="shell" />
-              <ExperienceImportResultCard
-                v-for="artifact in current.experienceImportArtifacts.filter(
-                  (item) => !item.anchorMessageId,
-                )"
-                :key="artifact.proposalId"
-                :artifact="artifact"
-                @open="openExperienceImportResult(current.id, $event)"
-                @generate-general="sendRequest(GENERAL_RESUME_PROMPT)"
-              />
+              <ExperienceImportResults :shell="shell" />
               <ChatRunError v-if="runError" :message="runError" :can-retry="unanswered && !running" @retry="retry" />
               <ChatPendingAction
                 v-if="pendingApproval"

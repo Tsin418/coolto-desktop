@@ -3,6 +3,7 @@ import type { ToolRegistryDependencies } from "./tool-registry-dependencies.js";
 import { createGetCurrentUserTool } from "./get-current-user.js";
 import { createGetUserProfileTool } from "./get-user-profile.js";
 import { createPrepareProfileUpdateTool } from "./prepare-profile-update.js";
+import { ImportSources } from "../import/import-source.js";
 import { createPrepareExperienceImportTool } from "./import-experiences/prepare-import.js";
 import { createExtractPageTool } from "./extract-page.js";
 import {
@@ -86,6 +87,7 @@ export function createToolRegistry(
         dependencies.userProfileReader,
         dependencies.importProposalStore,
         dependencies.approvalManager,
+        new ImportSources(dependencies.selectedFileRegistry, dependencies.deliveryResumeFiles),
       ),
     );
   }

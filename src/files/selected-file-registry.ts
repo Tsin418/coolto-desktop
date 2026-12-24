@@ -3,6 +3,7 @@ import type { Stats } from "node:fs";
 import { lstat, open, realpath, type FileHandle } from "node:fs/promises";
 import { basename, extname } from "node:path";
 
+import { SelectedDocumentReading, type ScannedPageReader } from "./selected-document.js";
 import type {
   MaterialSelectedFileContent,
   MaterialSelectedFileMetadata,
@@ -34,6 +35,7 @@ type AnyMetadata = SelectedFileMetadata | MaterialSelectedFileMetadata;
 interface RegisteredFile {
   metadata: MaterialSelectedFileMetadata;
   content: Uint8Array;
+  reading?: SelectedDocumentReading;
 }
 
 interface FileIdentity {
@@ -46,6 +48,8 @@ interface FileIdentity {
 
 export class SelectedFileRegistry {
   readonly #files = new Map<string, RegisteredFile>();
+
+  public constructor(private readonly scans?: ScannedPageReader) {}
 
   public async registerPaths(paths: string[]): Promise<SelectedFileMetadata[]> {
     const prepared = await Promise.all(paths.map((path) => this.#inspect(path, false)));
@@ -87,6 +91,12 @@ export class SelectedFileRegistry {
     const metadata = toSelectedMetadata(file.metadata);
     if (!metadata) throw new Error("图片材料不能进入对话附件通道");
     return { metadata, content: Buffer.from(file.content) };
+  }
+
+  /** The text of a file, read once however often it is asked for. */
+  public async reading(fileId: string): Promise<SelectedDocumentReading> {
+    const selected = await this.read(fileId);
+    return this.#required(fileId).reading ??= new SelectedDocumentReading(selected, this.scans);
   }
 
   public async readMaterial(fileId: string): Promise<MaterialSelectedFileContent> {

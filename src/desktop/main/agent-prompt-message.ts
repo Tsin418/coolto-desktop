@@ -4,7 +4,7 @@ import type { UserMessage } from "@earendil-works/pi-ai";
 import type { AgentPromptInput, MessageAttachment } from "../shared/types.js";
 import { promptWithJdReference, promptWithResumeReference } from "./agent-prompt-reference.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
-import { buildAttachmentNotice } from "./conversation-attachments.js";
+import { buildAttachmentNotice, type AttachmentKinds } from "./attachment-notice.js";
 
 /**
  * The transcript message for one send. Its timestamp is fixed here, before the
@@ -15,6 +15,7 @@ export function createPromptMessage(
   attachments: MessageAttachment[],
   timestamp = Date.now(),
   hostNotice = "",
+  kinds?: AttachmentKinds,
 ): UserMessage {
   if (prompt.resumeReference && prompt.jdReference) {
     throw new Error("一次消息不能同时引用 JD 和 Resume");
@@ -24,7 +25,7 @@ export function createPromptMessage(
     : prompt.resumeReference
       ? promptWithResumeReference(prompt.text, prompt.resumeReference)
       : prompt.text;
-  const notice = attachments.length > 0 ? buildAttachmentNotice(attachments) : "";
+  const notice = attachments.length > 0 ? buildAttachmentNotice(attachments, kinds) : "";
   return textMessage(text + notice + hostNotice, timestamp);
 }
 

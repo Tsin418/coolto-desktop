@@ -2,6 +2,7 @@ import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
 import { readConfig } from "../../config.js";
 import type { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
 import type { AgentPromptInput, ConversationDetail, MessageAttachment } from "../shared/types.js";
+import type { AttachmentKinds } from "./attachment-notice.js";
 import { createPromptMessage, keepSentMessage, takeFailedMessage, transcriptWithSentMessage } from "./agent-prompt-message.js";
 import { compactBeforeAgentPrompt, compactDuringAgentRun } from "./agent-runtime-compaction.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
@@ -55,6 +56,8 @@ export async function runAgentPrompt(options: {
   input: AgentPromptInput;
   context: ConversationAgentContext;
   attachments: MessageAttachment[];
+  /** What the attached files are, read just before the message is made. */
+  attachmentKinds?: () => Promise<AttachmentKinds>;
   stop: AbortSignal;
   runGate: ConversationRunGate;
   traces: ResumeGenerationTraceStore;
@@ -77,7 +80,8 @@ export async function runAgentPrompt(options: {
   let unbindCompaction = () => {};
   try {
     const sent = context.sentMessage = (input.retry && takeFailedMessage(context, input.text))
-      || createPromptMessage(input, attachments, undefined, await turnNotices(context, conversationId, conversations));
+      || createPromptMessage(input, attachments, undefined, await turnNotices(context, conversationId, conversations),
+        attachments.length ? await options.attachmentKinds?.() : undefined);
     const saved = await saveBeforeRun(conversationId, context, attachments, conversations, persistence);
     if (!saved) unsaved = { attachments, timestamp: sent.timestamp };
     if (waits) {

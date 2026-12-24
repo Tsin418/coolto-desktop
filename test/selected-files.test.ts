@@ -169,7 +169,7 @@ test("PDF parser extracts selectable resume text", async () => {
   assert.match(parsed.text, /Alice Chen resume@example\.test/u);
 });
 
-test("textless PDF says that it may be a photo or a scan, and where its text can be recognized", async () => {
+test("textless PDF says that it may be a photo or a scan, and what to do instead", async () => {
   const content = createTextlessPdf();
   await assert.rejects(
     parseSelectedFile({
@@ -181,7 +181,7 @@ test("textless PDF says that it may be a photo or a scan, and where its text can
       },
       content,
     }),
-    /“scanned-resume\.pdf”里没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字/u,
+    /“scanned-resume\.pdf”里没有可读取的文字，可能是照片或扫描件。请换一份能选中文字的文件，或把文字直接粘贴到对话/u,
   );
 });
 

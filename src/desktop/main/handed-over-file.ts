@@ -25,5 +25,5 @@ export function handedOverFileUnused(turn: readonly AgentMessage[], userText: st
 /** The file went into the experience library, and the answer says so. */
 function storedInLibrary(turn: readonly AgentMessage[]): boolean {
   return turn.some((message) => message.role === "toolResult" && !message.isError &&
-    message.toolName === "record_experience_material_chunk");
+    (message.toolName === "record_experience_material_chunk" || message.toolName === "prepare_experience_import"));
 }

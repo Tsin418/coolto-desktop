@@ -17,6 +17,7 @@ export function useWorkspaceFlows(input: {
   const jobFlow = useJobFlowNavigation(input);
   const deliveryResume = useDeliveryResumeActions({
     openFile: jobFlow.openDeliveryResumeFile,
+    openJobs: jobFlow.openSavedJobs,
     createChat: input.createChat,
     send: (text) => input.send(text),
     setError: input.setError,

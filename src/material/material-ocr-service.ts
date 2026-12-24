@@ -30,10 +30,14 @@ export interface MaterialOcrRequest {
   generation: number;
   bytes: Uint8Array;
   deadlineAt: string;
+  /** Only these pages of a scanned PDF; without it, all of them. */
+  pages?: number[];
 }
 
 export interface MaterialOcrResult {
   text: string;
+  /** The text of each page that was read, in their order. */
+  pageTexts?: string[];
   overallConfidence: number;
   segments: MaterialOcrSegmentRecord[];
   engine: { name: string; version: string };

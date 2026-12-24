@@ -1,19 +1,26 @@
 <script setup lang="ts">
-import { ArrowRight, CheckCircle2, Sparkles, TriangleAlert } from "@lucide/vue";
+import { ArrowRight, CheckCircle2, FilePenLine, Send, Sparkles, TriangleAlert } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ExperienceImportResultArtifact } from "../../../../import/result-artifact";
 import { presentExperienceImportResult } from "../../../../import/result-presentation";
 import { resultElementId } from "../app/use-experience-import-navigation";
+import { translateSentences } from "../i18n/host-sentences";
 import { translateFormat } from "../i18n/locale";
 
 const props = defineProps<{ artifact: ExperienceImportResultArtifact }>();
 defineEmits<{
   open: [artifact: ExperienceImportResultArtifact];
   generateGeneral: [];
+  /** Apply with the file as it is. */
+  useOriginal: [fileId: string];
+  /** Write a version of it for one job. */
+  tailor: [];
 }>();
 
 const view = computed(() => presentExperienceImportResult(props.artifact, translateFormat));
+const done = computed(() => Boolean(
+  props.artifact.saved.length || props.artifact.profileSaved || props.artifact.originalFile));
 </script>
 
 <template>
@@ -24,11 +31,7 @@ const view = computed(() => presentExperienceImportResult(props.artifact, transl
   >
     <header class="approval-heading">
       <div class="approval-icon" aria-hidden="true">
-        <CheckCircle2
-          v-if="artifact.saved.length || artifact.profileSaved"
-          :size="18"
-          :stroke-width="1.8"
-        />
+        <CheckCircle2 v-if="done" :size="18" :stroke-width="1.8" />
         <TriangleAlert v-else :size="18" :stroke-width="1.8" />
       </div>
       <div>
@@ -37,8 +40,27 @@ const view = computed(() => presentExperienceImportResult(props.artifact, transl
       </div>
     </header>
     <p class="experience-import-result-summary">{{ view.summary }}</p>
-    <div v-if="artifact.saved.length" class="approval-actions">
+    <p v-if="artifact.originalFileError" class="approval-warning icon-label">
+      <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
+      <span>{{ $tf('原件没有保存：{reason}', { reason: translateSentences(artifact.originalFileError) }) }}</span>
+    </p>
+    <div v-if="artifact.originalFile || artifact.saved.length" class="approval-actions">
+      <template v-if="artifact.originalFile">
+        <button
+          class="approval-button primary icon-label"
+          type="button"
+          @click="$emit('useOriginal', artifact.originalFile.fileId)"
+        >
+          <Send :size="15" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ $t('用原简历投') }}</span>
+        </button>
+        <button class="approval-button icon-label" type="button" @click="$emit('tailor')">
+          <FilePenLine :size="15" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ $t('针对岗位改写') }}</span>
+        </button>
+      </template>
       <button
+        v-else
         class="approval-button primary icon-label"
         type="button"
         @click="$emit('generateGeneral')"
@@ -48,11 +70,12 @@ const view = computed(() => presentExperienceImportResult(props.artifact, transl
         <ArrowRight :size="15" :stroke-width="1.8" aria-hidden="true" />
       </button>
       <button
+        v-if="artifact.saved.length"
         class="approval-button icon-label"
         type="button"
         @click="$emit('open', artifact)"
       >
-        <span>{{ $t('查看并补充经历') }}</span>
+        <span>{{ $t('查看经历') }}</span>
       </button>
     </div>
   </section>

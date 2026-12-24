@@ -41,7 +41,7 @@ const CODES: Record<string, Record<string, string>> = {
 /** Labels whose values the app words itself; every other value is the user's own data. */
 const WORDED_BY_APP = new Set([
   "简历版本", "适用站点", "到期时间", "关联", "允许站点", "允许动作", "提交规则", "投递数量",
-  "邮箱连接", "投递范围", "分析范围", "运行条件", "来源", "保存方式", "保存范围", "类别", "时间",
+  "邮箱连接", "投递范围", "分析范围", "运行条件", "来源", "原件", "保存方式", "保存范围", "类别", "时间",
 ]);
 
 /** Labels whose value is a count; English needs no measure word after the number. */

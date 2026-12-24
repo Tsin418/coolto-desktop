@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import type { SelectedFileRegistry } from "../files/selected-file-registry.js";
-import { parseSelectedMaterialDocument } from "../files/parse-selected-file.js";
 import { chunkMaterialText, MAX_MATERIAL_CHARS } from "../files/parse-selected-file.js";
 import type { BrowserPageReader } from "../browser/types.js";
 import {
@@ -102,10 +101,10 @@ export class ExperienceMaterialIngestionStore {
   ) {
     if (source.kind === "file") {
       const selected = await this.files.read(source.fileId);
-      const document = await parseSelectedMaterialDocument(selected);
+      const document = await (await this.files.reading(source.fileId)).document();
       return selectedMaterial({
         rawHash: createHash("sha256").update(selected.content).digest("hex"),
-        sourceLabel: document.filename, fullText: document.text,
+        sourceLabel: `${document.filename}${document.recognizedPages.length ? "（本机识别，请核对）" : ""}`, fullText: document.text,
         fullChunks: document.chunks, selectedTexts: source.selectedTexts,
       });
     }

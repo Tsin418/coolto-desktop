@@ -150,6 +150,7 @@ export class DesktopAgentRuntime {
       input, context, stop, onWaiting,
       attachments: this.#selectedFiles.list(conversationId)
         .map((file) => ({ ...file, fileId: file.id, status: "pending" as const })),
+      attachmentKinds: () => this.#selectedFiles.kinds(conversationId),
       runGate: this.#runGate, traces: this.#traces, resumeDrafts: this.#resumeDrafts,
       conversations: this.#store, persistence: this.#persistence,
     });

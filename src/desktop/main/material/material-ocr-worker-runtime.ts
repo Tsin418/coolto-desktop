@@ -6,7 +6,7 @@ import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/ma
 import type { MaterialOcrSegmentRecord } from "../../../material/material-repository.js";
 import { ocrTextFromTsv } from "../../../material/material-ocr-text.js";
 import type { MaterialMediaKind } from "../../../material/material-types.js";
-import { scannedPdfPages } from "./material-ocr-pdf-pages.js";
+import { MAX_OCR_PAGES, scannedPdfPages } from "./material-ocr-pdf-pages.js";
 import { readablePicture } from "./material-ocr-picture.js";
 
 const nodeRequire = createRequire(__filename);
@@ -70,8 +70,8 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
     langPath: resources.directory, cacheMethod: "none", gzip: false, workerPath: resources.workerPath,
   });
   try {
-    const pages = picture ? [picture] : scannedPdfPages(request.bytes, nodeRequire);
-    const texts: string[] = [];
+    const pages = picture ? [picture] : scannedPdfPages(request.bytes, nodeRequire, request.pages);
+    const pageTexts: string[] = [];
     const segments: MaterialOcrSegmentRecord[] = [];
     let totalChars = 0;
     let pageNumber = 0;
@@ -83,7 +83,7 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
       const result = await recognizePage(worker, page, Math.min(MAX_PAGE_TIME_MS, remaining));
       assertWorkerMemory();
       const text = ocrTextFromTsv(result.data.tsv);
-      if (text) texts.push(text);
+      pageTexts.push(text);
       totalChars += text.length;
       if (totalChars > MAX_TEXT_CHARS) throw new Error("OCR 文本超过 180000 字符上限");
       const pageStart = segments.length;
@@ -94,7 +94,7 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
     }
     const overallConfidence = segments.length
       ? segments.reduce((sum, segment) => sum + segment.confidence, 0) / segments.length : 0;
-    return { text: texts.join("\n\n"), overallConfidence, segments,
+    return { text: pageTexts.filter(Boolean).join("\n\n"), pageTexts, overallConfidence, segments,
       engine: { name: "tesseract-js-wasm", version: "7.0.0" } };
   } finally {
     await worker.terminate();
@@ -151,7 +151,8 @@ function isCancelMessage(value: unknown): value is { jobId: string; cancel: true
 function isOcrRequest(value: unknown): value is MaterialOcrRequest {
   if (!isPlainObject(value)) return false;
   const keys = ["jobId", "materialId", "contentHash", "contentVersion", "mediaKind", "generation", "bytes", "deadlineAt"];
-  if (Object.keys(value).length !== keys.length || Object.keys(value).some((key) => !keys.includes(key))) return false;
+  if (Object.keys(value).some((key) => key !== "pages" && !keys.includes(key))) return false;
+  if (value.pages !== undefined && !arePages(value.pages)) return false;
   if (keys.some((key) => !Object.hasOwn(value, key))) return false;
   const deadline = Date.parse(value.deadlineAt as string);
   return typeof value.jobId === "string" && value.jobId.length > 0 && typeof value.materialId === "string"
@@ -163,6 +164,11 @@ function isOcrRequest(value: unknown): value is MaterialOcrRequest {
     && value.bytes instanceof Uint8Array && value.bytes.byteLength > 0 && value.bytes.byteLength <= 20 * 1024 * 1024
     && typeof value.deadlineAt === "string" && Number.isFinite(deadline)
     && deadline > Date.now() && deadline <= Date.now() + 600_000;
+}
+
+function arePages(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= MAX_OCR_PAGES
+    && value.every((page) => Number.isSafeInteger(page) && page > 0 && page <= MAX_OCR_PAGES);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
