@@ -5,7 +5,7 @@ import { sanitizeAgentPromptInput } from "../src/desktop/main/agent-prompt-input
 import { createPromptMessage, messageText, takeFailedMessage } from "../src/desktop/main/agent-prompt-message.js";
 import { nameFor, projectConversationMessages, requestedName } from "../src/desktop/main/conversation-presentation.js";
 import { jobRequest } from "../src/desktop/renderer/src/chat/job-steps.js";
-import { chatName, shownFor } from "../src/desktop/renderer/src/chat/request-label.js";
+import { chatName, shownFor, wholeRequest } from "../src/desktop/renderer/src/chat/request-label.js";
 
 test("a request of the app shows as one short line, and the model still reads all of it", () => {
   const text = jobRequest("match", "后端开发", "腾讯");
@@ -42,4 +42,18 @@ test("what the window says to show is cut to one short line", () => {
     shown: { text: `a\n${"b".repeat(400)}`, title: 7 as never } });
   assert.equal(shown!.text!.length, 300);
   assert.equal(shown!.title, undefined);
+});
+
+test("editing or asking again after a restart sends the whole request, not its short line", () => {
+  const text = "请为「字节」的岗位「前端」匹配经历库，并给出匹配结果。（重启前发出）";
+  const stored = createPromptMessage({ conversationId: "c", text, shown: { text: "匹配经历：字节 · 前端" } }, []);
+  const [message] = projectConversationMessages([stored]);
+  assert.equal(message!.original, text);
+  assert.equal(shownFor(text), undefined, "a new process knows nothing of the request");
+  assert.equal(wholeRequest(message!), text);
+  assert.equal(shownFor(text)!.text, "匹配经历：字节 · 前端");
+
+  const [typed] = projectConversationMessages([createPromptMessage({ conversationId: "c", text: "你好" }, [])]);
+  assert.equal(typed!.original, undefined);
+  assert.equal(wholeRequest(typed!), "你好");
 });

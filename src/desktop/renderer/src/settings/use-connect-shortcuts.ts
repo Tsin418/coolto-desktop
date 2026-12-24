@@ -1,5 +1,6 @@
 import type { AiProviderDesktopApi } from "@desktop/types";
-import { tidyAddress } from "../../../../agent/provider-address.js";
+import { watch } from "vue";
+import { isSameServer, tidyAddress } from "../../../../agent/provider-address.js";
 import { connectingMessage } from "./ai-provider-messages";
 import { CUSTOM_PROVIDER, presetFor } from "./ai-provider-presets";
 import { orderedModels, suggestedModels } from "./model-choice";
@@ -12,6 +13,9 @@ export const NO_MODEL_LIST = "这个服务没有给出模型列表。直接填�
 /** The short ways into the form: a pasted block of settings, a server on this computer, a list read by itself. */
 export function useConnectShortcuts(api: AiProviderDesktopApi, form: AiProviderForm) {
   const { apiKey, askModel, baseUrl, contextWindow, error, models, modelId, step } = form;
+  /** The address the key in the box was entered for; "" while it has none. */
+  let keyFor = "";
+  watch(apiKey, () => { keyFor = baseUrl.value; }, { flush: "sync" });
 
   /** Returns true when the text was a block of settings and has been taken apart. */
   function paste(event: ClipboardEvent): boolean {
@@ -37,6 +41,8 @@ export function useConnectShortcuts(api: AiProviderDesktopApi, form: AiProviderF
     if (!/^(?:https?:\/\/)?(?:[\w-]+\.[\w.-]+|localhost)(?::\d+)?(?:\/|$)/iu.test(baseUrl.value.trim())) return;
     const fields = { baseUrl: baseUrl.value, modelId: "", apiKey: apiKey.value, contextWindow: "" };
     if (missingField(fields, form.keepsSavedKey.value, true)) return;
+    // Changed to another server, the address gets the old key only when the user says to connect.
+    if (apiKey.value && keyFor && !isSameServer(completeAddress(keyFor), completeAddress(baseUrl.value))) return;
     const { baseUrl: server, apiKey: key } = toSaveInput(fields);
     const list = await api.models({ baseUrl: server, ...(key ? { apiKey: key } : {}) }).catch(() => undefined);
     // An answer about values that are gone, or one that came after connecting started, is dropped.

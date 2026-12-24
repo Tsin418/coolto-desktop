@@ -47,8 +47,8 @@ export function projectConversationMessages(
     const raw = extractText(message.content);
     if (isHiddenInternalPrompt(raw)) return;
     if (message.role === "assistant" && isInternalResumeNarration(raw)) return;
-    const content = (message.role === "user" ? (message as ShownUserMessage).shownAs : undefined)
-      ?? presentConversationContent(raw, message.role);
+    const shownAs = message.role === "user" ? (message as ShownUserMessage).shownAs : undefined;
+    const content = shownAs ?? presentConversationContent(raw, message.role);
     if (!content.trim()) return;
     const timestamp =
       typeof message.timestamp === "number"
@@ -66,6 +66,8 @@ export function projectConversationMessages(
       id: stableMessageId(`${message.role}-${message.timestamp ?? index}`, usedIds),
       role: message.role,
       content,
+      // Editing or asking again needs the request itself, not its short line.
+      ...(shownAs ? { original: presentConversationContent(raw, "user") } : {}),
       createdAt: timestamp,
       ...(completedAt ? { completedAt } : {}),
       ...(message.role === "assistant" && message.stopReason === "length" ? { cutOff: true as const } : {}),

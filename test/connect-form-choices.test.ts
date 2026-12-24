@@ -214,3 +214,19 @@ test("an own address without a list asks for the model name before anything is p
   await form.connect();
   assert.equal(form.calls.at(-1)![0], "save");
 });
+
+test("a key already in the box is not sent by itself to an address changed afterwards", async () => {
+  const asked: string[] = [];
+  const form = await open(firstPage, NOTHING, {
+    models: async (input: { baseUrl: string }) => { asked.push(input.baseUrl); return { status: "ok", baseUrl: input.baseUrl, models: ["m-1"] }; },
+  });
+  await form.press("自己填接口地址");
+  await form.type("llm-base-url", "https://relay.example/v1");
+  await form.type("llm-api-key", "sk-relay-0123456789abcdef");
+  form.field("llm-api-key")!.props.onChange();
+  await settle();
+  await form.type("llm-base-url", "https://elsewhere.example/v1");
+  form.field("llm-base-url")!.props.onChange();
+  await settle();
+  assert.deepEqual(asked, ["https://relay.example/v1"]);
+});

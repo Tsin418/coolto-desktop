@@ -14,7 +14,7 @@ import { plainJdChatReference, plainResumeChatReference } from
 import { createChatRunContext, type ChatRunState } from "./chat-run-context";
 import { optimisticUserMessage, unansweredMessage } from "./chat-session-helpers";
 import { pausedTaskOf } from "./paused-task-of-chat";
-import { shownFor } from "./request-label";
+import { shownFor, wholeRequest } from "./request-label";
 
 interface SentMessage {
   text: string;
@@ -60,7 +60,7 @@ export function createChatRunActions(state: ChatRunState) {
     conversation.messages = conversation.messages.slice(0, conversation.messages.indexOf(last) + 1);
     const same = lastSent?.conversationId === conversation.id && lineOf(lastSent.text) === last.content;
     await ask(conversation.id, new Set(conversation.messages.map((message) => message.id)), {
-      text: last.content, ...(same ? lastSent : {}), retry: true,
+      ...(same ? lastSent! : { text: wholeRequest(last) }), retry: true,
     });
   }
 

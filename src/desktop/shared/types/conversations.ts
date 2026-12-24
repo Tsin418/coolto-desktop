@@ -10,6 +10,8 @@ export interface ChatMessage {
   id: string;
   role: ChatRole;
   content: string;
+  /** The whole request, when `content` is only the short line shown for it. */
+  original?: string;
   createdAt: string;
   /** assistant 消息完成时间（ISO），随聊天记录持久化。 */
   completedAt?: string;

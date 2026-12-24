@@ -34,13 +34,25 @@ export function chatName({ company, role, doing }: Pick<RequestLabel, "company" 
 /** Returns the text unchanged, so that a request can be wrapped where it is built. */
 export function labelled(text: string, label: RequestLabel): string {
   const what = label.what?.replace(/\s+/gu, " ").trim() || [plain(label.company), plain(label.role)].filter(Boolean).join(" · ");
-  labels.delete(text);
-  labels.set(text, {
+  remember(text, {
     ...(label.line ? { text: translateFormat(label.line, { what }).slice(0, 300) } : {}),
     title: chatName(label),
   });
-  if (labels.size > KEPT) labels.delete(labels.keys().next().value!);
   return text;
+}
+
+function remember(text: string, shown: ShownRequest): void {
+  labels.delete(text);
+  labels.set(text, shown);
+  if (labels.size > KEPT) labels.delete(labels.keys().next().value!);
+}
+
+/** The text to send or edit again for a sent message; unchanged, it shows as the same line. */
+export function wholeRequest(message: { content: string; original?: string }): string {
+  const { content, original } = message;
+  if (!original) return content;
+  if (!labels.has(original)) remember(original, { text: content });
+  return original;
 }
 
 export function shownFor(text: string): ShownRequest | undefined {
