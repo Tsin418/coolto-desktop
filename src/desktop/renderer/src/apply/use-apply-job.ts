@@ -91,11 +91,19 @@ export function useApplyJob(
   }
 
   let unsubscribe: (() => void) | undefined;
+  // The referral is saved when its field is left; quitting from inside the field must save it too.
+  const leaving = (): void => { void saveReferral(); };
   onMounted(() => {
+    window.addEventListener("beforeunload", leaving);
     unsubscribe = desktopApi.data.onChanged(() => void load());
     void load();
   });
-  onBeforeUnmount(() => { turn += 1; unsubscribe?.(); });
+  onBeforeUnmount(() => {
+    window.removeEventListener("beforeunload", leaving);
+    leaving();
+    turn += 1;
+    unsubscribe?.();
+  });
 
   return {
     error, job, load, loading, pickResume, pickWay, ready, resume, resumes, uploadResume, way,

@@ -33,7 +33,8 @@ useEscapeLayer(() => armed.value, closeApply, { dialog: true });
 
 <template>
   <div class="apply-sheet-backdrop" @mousedown.self="closeApply">
-    <section ref="sheet" class="apply-sheet" role="dialog" aria-modal="true" tabindex="-1" :aria-label="$t('去投递')" data-testid="apply-sheet">
+    <!-- What is typed here is saved as it is typed; a form in it that is not says so itself. -->
+    <section ref="sheet" class="apply-sheet" role="dialog" aria-modal="true" data-unsaved="false" tabindex="-1" :aria-label="$t('去投递')" data-testid="apply-sheet">
       <ApplyQueueSummary v-if="summary" :summary="summary" @view="showRecorded()" @close="closeApply" />
       <ApplyJobPanel
         v-else-if="jdId"
