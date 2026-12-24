@@ -37,6 +37,8 @@
 | 对话、简历草稿、原始投递文件 | `conversations/`、`resume-drafts/` 等 | Electron `safeStorage` |
 | 材料库文件 | `materials/` | AES-256-GCM |
 | Agent 任务和邮箱令牌 | `agent-harness/`、`agent-evidence/`、`mail-connections/` | Electron `safeStorage` |
+| 邮箱授权码和发现的通知邮件文字 | `mail-connections/` | Electron `safeStorage` |
+| 模型用量（次数和 token，不含内容） | `ai-usage/` | 明文 |
 | 内置浏览器的 Cookie 和缓存 | Chromium 分区目录 | 打包版本加密 Cookie；从源码运行时不加密 |
 | 诊断日志 | `diagnostics/` | 明文，只有动作和结果 |
 
@@ -49,6 +51,7 @@
 主要防范：
 
 - **不可信的内容**。网页、JD、邮件和附件都可能藏有给模型的指令。对策是把写入放在模型之外：模型只能准备提案，由宿主程序在用户批准后执行；浏览器工具不能点提交按钮，也不能按回车或空格键。
+- **不可信的邮件服务器和邮件**。用授权码连接邮箱时，只连 993 端口并校验证书，命令在发出前按白名单检查，只以只读方式打开收件箱；读取的大小、数量和时间有上限。邮件文字只用来认通知，写入前由用户核对。
 - **不可信的网页**。界面和内置浏览器分开运行，开启沙箱和上下文隔离。内置浏览器默认拒绝网页的权限请求。抓取公开链接时只允许 HTTPS，并拒绝内网地址。
 - **磁盘上的文件被拷走**。对策是上表中的加密。
 
@@ -96,6 +99,8 @@ Everything is in Electron's user data folder; see the [README](README.en.md#wher
 | Chats, resume drafts, original resume files | `conversations/`, `resume-drafts/` and others | Electron `safeStorage` |
 | Material library files | `materials/` | AES-256-GCM |
 | Agent tasks and mailbox tokens | `agent-harness/`, `agent-evidence/`, `mail-connections/` | Electron `safeStorage` |
+| Mailbox authorization codes and the text of notices found in mail | `mail-connections/` | Electron `safeStorage` |
+| Model usage (counts of requests and tokens, no content) | `ai-usage/` | Plain text |
 | Cookies and cache of the built-in browser | Chromium partition folders | Cookies encrypted in packaged builds, not when running from source |
 | Diagnostics log | `diagnostics/` | Plain text, actions and outcomes only |
 
@@ -108,6 +113,7 @@ Files you export are outside the app's protection. The data export is encrypted 
 Mainly defended against:
 
 - **Untrusted content.** Web pages, JDs, emails and attachments may hide instructions for the model. Writes are therefore kept outside the model: it can only prepare a proposal, and the host program carries it out after the user approves. Browser tools cannot click submit buttons or press Enter or Space.
+- **Untrusted mail servers and mail.** A mailbox connected with an authorization code is reached on port 993 only, with the certificate checked; every command is checked against an allow list before it is sent, and the inbox is opened read only. What is read is limited in size, number and time. Mail text is only used to recognise notices, and the user checks them before anything is written.
 - **Untrusted web pages.** The interface and the built-in browser run separately with sandboxing and context isolation. The built-in browser refuses permission requests from pages by default. Fetching a public link allows HTTPS only and refuses private network addresses.
 - **Files copied from the disk.** The encryption in the table above covers this.
 
