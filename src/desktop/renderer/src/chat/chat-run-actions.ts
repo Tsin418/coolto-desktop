@@ -38,30 +38,33 @@ export function createChatRunActions(state: ChatRunState) {
   const { shown, ownsView, hold, settle, showFailure, inFlight } = context;
   let lastSent: SentMessage & { conversationId: string } | undefined;
 
+  /** False: the chat takes no message now, and nothing was sent. */
   async function send(
     text: string,
     resumeReference?: ResumeChatReference,
     jdReference?: JdChatReference,
     attachments?: MessageAttachment[],
-  ): Promise<void> {
+  ): Promise<boolean> {
     const conversation = idleConversation();
-    if (!conversation) return;
+    if (!conversation) return false;
     lastSent = { conversationId: conversation.id, text, resumeReference, jdReference };
     const previousMessageIds = new Set(conversation.messages.map((message) => message.id));
     conversation.messages.push(optimisticUserMessage(shownFor(text)?.text ?? text, attachments));
     await ask(conversation.id, previousMessageIds, lastSent);
+    return true;
   }
 
   /** Sends the last message again when its run failed. The conversation keeps one copy of it. */
-  async function retry(): Promise<void> {
+  async function retry(): Promise<boolean> {
     const conversation = idleConversation();
     const last = unansweredMessage(conversation);
-    if (!conversation || !last) return;
+    if (!conversation || !last) return false;
     conversation.messages = conversation.messages.slice(0, conversation.messages.indexOf(last) + 1);
     const same = lastSent?.conversationId === conversation.id && lineOf(lastSent.text) === last.content;
     await ask(conversation.id, new Set(conversation.messages.map((message) => message.id)), {
       ...(same ? lastSent! : { text: wholeRequest(last) }), retry: true,
     });
+    return true;
   }
 
   /** Lets the task that was stopped in this chat run on, as on the task page. False: there is none. */

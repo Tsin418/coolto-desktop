@@ -17,6 +17,8 @@ export type { AttachmentView } from "./attachment-event-tracker";
 
 export function useConversationAttachment(
   conversationId: () => string | undefined,
+  /** The file of the message before is taken off first. */
+  answerSaved: () => Promise<void> = async () => undefined,
 ) {
   const attachment = ref<AttachmentView>();
   /** Picked instead of a document: its text goes into the message box, it is not attached. */
@@ -60,6 +62,7 @@ export function useConversationAttachment(
     selecting.value = true;
     error.value = undefined;
     try {
+      await answerSaved();
       const selected = await desktopApi.attachments.select(id);
       if (selected && "picture" in selected) {
         picture.value = new File([selected.picture], selected.filename, { type: selected.type });
@@ -76,7 +79,14 @@ export function useConversationAttachment(
     return undefined;
   }
 
-  async function selectFile(file: File, others = 0): Promise<void> {
+  let choosing: Promise<void> = Promise.resolve();
+  /** A message sent right after a file was dropped still takes the file along. */
+  const chosen = () => choosing;
+  function selectFile(file: File, others = 0): Promise<void> {
+    return choosing = takeFile(file, others);
+  }
+
+  async function takeFile(file: File, others: number): Promise<void> {
     const id = conversationId();
     if (!id || selecting.value) return;
     if (file.type.startsWith("image/")) {
@@ -86,6 +96,7 @@ export function useConversationAttachment(
     selecting.value = true;
     error.value = undefined;
     try {
+      await answerSaved();
       const selected = await desktopApi.attachments.selectFile(id, file);
       if (!selected) error.value = translate("这份文件不在电脑上，请先保存再添加");
       else if (conversationId() === id) {
@@ -106,6 +117,8 @@ export function useConversationAttachment(
     selecting.value = true;
     error.value = undefined;
     try {
+      await answerSaved();
+      if (attachment.value) return;
       const selected = await desktopApi.attachments.restore({ conversationId: id, fileId });
       if (conversationId() !== id) return;
       if (selected) attachment.value = tracker.sync(id, selected);
@@ -117,7 +130,15 @@ export function useConversationAttachment(
     }
   }
 
+  /** Takes off the file that went out with a message; one the user added since then stays. */
+  async function takeOff(id: string, fileId: string): Promise<void> {
+    await desktopApi.attachments.remove({ conversationId: id, fileId }).catch(() => undefined);
+    if (tracker.get(id)?.id === fileId) tracker.remove(id);
+    if (attachment.value?.id === fileId) attachment.value = undefined;
+  }
+
   async function remove(): Promise<void> {
+    await answerSaved();
     const id = conversationId();
     const selected = attachment.value;
     if (!id || !selected) return;
@@ -150,9 +171,11 @@ export function useConversationAttachment(
     error,
     select,
     remove,
+    takeOff,
     restore,
     liveStatusFor,
     selectFile,
+    chosen,
     liveVersion,
   };
 }

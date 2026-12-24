@@ -97,7 +97,7 @@ export function registerConversationAgentIpc(
   ipcMain.handle("attachments:select", async (_event, conversationId: string) => {
     const current = await servicesForCurrentUser();
     await current.conversations.get(conversationId);
-    if (current.agent.isRunning) {
+    if (current.agent.isConversationBusy(conversationId)) {
       throw new Error("回答生成期间不能更换附件");
     }
     const selection = await dialog.showOpenDialog(window, {
@@ -117,7 +117,7 @@ export function registerConversationAgentIpc(
     async (_event, conversationId: string, inputPath: string) => {
       const current = await servicesForCurrentUser();
       await current.conversations.get(conversationId);
-      if (current.agent.isRunning) {
+      if (current.agent.isConversationBusy(conversationId)) {
         throw new Error("回答生成期间不能更换附件");
       }
       if (typeof inputPath !== "string" || !inputPath.trim()) return undefined;
@@ -129,7 +129,7 @@ export function registerConversationAgentIpc(
     async (_event, input: AttachmentRemoveInput) => {
       const current = await servicesForCurrentUser();
       await current.conversations.get(input.conversationId);
-      if (current.agent.isRunning) {
+      if (current.agent.isConversationBusy(input.conversationId)) {
         throw new Error("回答生成期间不能移除附件");
       }
       current.selectedFiles.remove(input.conversationId, input.fileId);
@@ -139,7 +139,7 @@ export function registerConversationAgentIpc(
   ipcMain.handle("attachments:restore", async (_event, input: AttachmentRemoveInput) => {
     const current = await servicesForCurrentUser();
     await current.conversations.get(input.conversationId);
-    if (current.agent.isRunning) throw new Error("回答生成期间不能更换附件");
+    if (current.agent.isConversationBusy(input.conversationId)) throw new Error("回答生成期间不能更换附件");
     return current.selectedFiles.restore(input.conversationId, input.fileId);
   });
 

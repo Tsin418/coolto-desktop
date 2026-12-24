@@ -1,9 +1,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import type { JdChatReference, ResumeChatReference } from "@desktop/types";
-import { toMessageAttachment } from "../attachments/attachment-formatters";
 import { useConversationAttachment } from "../attachments/use-conversation-attachment";
 import { useBrowserState } from "../browser/use-browser-state";
 import { useFillProgress } from "../browser/use-fill-progress";
+import { createAnswerEnd } from "../chat/answer-end";
 import { useChatScroll } from "../chat/use-chat-scroll";
 import { useChatSession } from "../chat/use-chat-session";
 import { useStreamingElapsed } from "../chat/use-streaming-elapsed";
@@ -12,6 +11,7 @@ import { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { useAppUpdates } from "../updates/use-app-updates";
 import { useBrowserAgentTaskNavigation } from "./use-browser-agent-task-navigation";
 import { useChatGate } from "./use-chat-gate";
+import { useChatSending } from "./use-chat-sending";
 import { usePages } from "./use-pages";
 import { useResumeLibraryPreview } from "./use-resume-library-preview";
 import { focusComposer } from "./focus-composer";
@@ -39,8 +39,9 @@ export function useAppShell() {
   const choosingStartPage = useStartPage(session.workspaceReady, activeView, getBaseDesktopApi(),
     () => Boolean(session.pendingApproval.value));
   const updates = useAppUpdates();
+  const answerEnd = createAnswerEnd(session);
   const conversationAttachment = useConversationAttachment(
-    () => session.current.value?.id,
+    () => session.current.value?.id, answerEnd.saved,
   );
   const browser = useBrowserState();
   const fillProgress = useFillProgress(() => session.current.value?.id);
@@ -92,31 +93,12 @@ export function useAppShell() {
       if (activeView.value === "chat") closeNarrowSidebar();
     },
   );
-  async function send(
-    text: string,
-    resumeReference?: ResumeChatReference,
-    jdReference?: JdChatReference,
-    fromBrowser = false,
-  ): Promise<void> {
+  const { send, retry } = useChatSending({
+    session, attachment: conversationAttachment, answerEnd,
     // A request from a panel is answered in the chat, which the panel covers there.
-    if (narrowScreen.matches) artifactOpen.value = false;
-    // A file the user has just added is for their own next message.
-    const attachment = fromBrowser ? undefined : conversationAttachment.attachment.value;
-    await session.send(
-      text, resumeReference, jdReference,
-      attachment ? [toMessageAttachment(attachment)] : undefined,
-    );
-    await afterRun(fromBrowser);
-  }
-  async function retry(): Promise<void> {
-    await session.retry();
-    await afterRun();
-  }
-  async function afterRun(keepFile = false): Promise<void> {
-    await resumeConversations.restoreCurrentResumeContext();
-    // A message that failed can be sent again, and needs its file for that.
-    if (!keepFile && !session.runError.value) await conversationAttachment.remove().catch(() => undefined);
-  }
+    beforeSending: () => { if (narrowScreen.matches) artifactOpen.value = false; },
+    restoreContext: () => resumeConversations.restoreCurrentResumeContext(),
+  });
   /** An answer being written goes on behind the other page, with the resume it is about. */
   function leaveChat(): void {
     if (!session.running.value) resumePreview.resetResumePreview();

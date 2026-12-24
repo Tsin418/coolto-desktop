@@ -2,9 +2,13 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+export async function freeComposer({ app }) {
+  await app.until("a free composer", "!document.querySelector('[data-testid=chat-composer-stop]')", 30_000);
+}
+
 /** Sends a message and waits for `answered`, an expression that is true in the page once it is there. */
 export async function ask({ app }, text, answered, timeoutMs = 60_000) {
-  await app.until("a free composer", "!document.querySelector('[data-testid=chat-composer-stop]')", 30_000);
+  await freeComposer({ app });
   await app.fill("[data-testid=chat-composer-input]", text);
   await app.click("[data-testid=chat-composer-send]");
   await app.until(`an answer to: ${text.split("\n")[0]}`, answered, timeoutMs);

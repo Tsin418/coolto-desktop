@@ -11,7 +11,7 @@ interface PolishShell {
     flushPendingEdits(): Promise<boolean>;
   };
   running: { value: boolean };
-  send(text: string, reference: ResumeChatReference): Promise<void>;
+  send(text: string, reference: ResumeChatReference): Promise<unknown>;
 }
 
 /** Asks the assistant to fill the page and mend short last lines. The user may stop it at any time. */

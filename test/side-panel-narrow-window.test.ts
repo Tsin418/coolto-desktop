@@ -24,9 +24,8 @@ test("a narrow window shows the JD and the match report in place of the chat", (
 });
 
 test("a request sent from a panel goes back to the chat that answers it", () => {
-  const shell = read("app/use-app-shell.ts");
-  const send = shell.slice(shell.indexOf("async function send("), shell.indexOf("async function retry("));
-  assert.match(send, /if \(narrowScreen\.matches\) artifactOpen\.value = false;[\s\S]+session\.send\(/u);
+  assert.match(read("app/use-app-shell.ts"), /beforeSending: \(\) => \{ if \(narrowScreen\.matches\) artifactOpen\.value = false; \}/u);
+  // That it runs before the message goes out: chat-answer-end.test.ts.
 });
 
 // Non-literal specifiers keep renderer modules out of the Node type check.

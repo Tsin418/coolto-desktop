@@ -16,7 +16,7 @@ export interface ChatJob {
 }
 
 interface Chat {
-  send(text: string, resume: undefined, job: JdChatReference): Promise<void>;
+  send(text: string, resume: undefined, job: JdChatReference): Promise<unknown>;
 }
 
 /** The request for one job, with what the chat shows for it. */

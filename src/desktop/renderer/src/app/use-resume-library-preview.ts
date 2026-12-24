@@ -21,7 +21,7 @@ interface ResumeLibraryPreviewOptions {
   clearLocalError(): void;
   openLocalDraft(artifactId: string): Promise<void>;
   draftIds(): string[];
-  sendInstruction(text: string, reference: ResumeChatReference): Promise<void>;
+  sendInstruction(text: string, reference: ResumeChatReference): Promise<unknown>;
   running: Ref<boolean>;
   /** A resume opens beside its own chat, which has to wait while an answer is being written. */
   chatFree(): boolean;

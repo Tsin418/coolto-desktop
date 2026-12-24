@@ -14,7 +14,7 @@ export function useDeliveryResumeActions(input: {
   openFile(fileId: string): void;
   openJobs(): void | Promise<void>;
   createChat(): Promise<boolean>;
-  send(text: string): Promise<void>;
+  send(text: string): Promise<unknown>;
   setError(message: string): void;
 }) {
   async function importDeliveryResumeFile(): Promise<void> {

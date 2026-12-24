@@ -84,7 +84,7 @@ async function chooseAttachment(): Promise<void> {
   await focusComposer();
 }
 
-function send(text: string, reference?: ResumeChatReference): void {
+async function send(text: string, reference?: ResumeChatReference): Promise<void> {
   pictures.moveOn();
   if (props.guided) {
     emit("guidedSend", text);
@@ -95,8 +95,14 @@ function send(text: string, reference?: ResumeChatReference): void {
   if (about && !reference) {
     // The bubble keeps what was typed; only the chat is named after the job.
     labelled(text, { doing: "聊岗位", company: about.company, role: about.title });
-    void props.shell.send(text, undefined, { action: "discuss", jdId: about.jdId, title: about.title });
-  } else void props.shell.send(text, reference);
+  }
+  const sent = await (about && !reference
+    ? props.shell.send(text, undefined, { action: "discuss", jdId: about.jdId, title: about.title })
+    : props.shell.send(text, reference));
+  if (sent) return;
+  // The message box was emptied already.
+  publishComposerDraft(text, { append: true });
+  job.value ??= about;
 }
 </script>
 

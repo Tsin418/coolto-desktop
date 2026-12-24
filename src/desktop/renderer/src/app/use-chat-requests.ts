@@ -11,7 +11,7 @@ import { followUpRequest, interviewPrepRequest } from "../today/today-chat-reque
 interface ChatRequestDependencies {
   /** False while an answer is being written; the user was told so. */
   createChat(): Promise<boolean>;
-  send(text: string, reference?: JdChatReference): Promise<void>;
+  send(text: string, reference?: JdChatReference): Promise<unknown>;
   setError(message: string): void;
 }
 

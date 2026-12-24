@@ -1,10 +1,12 @@
 import { ASK } from "../packaged-mock-answers.mjs";
 import { DOCX_MARK, OCR_WORDS, PDF_MARK, PERSON } from "../packaged-fixtures.mjs";
-import { approve, ask, CARD, openPage, plain } from "./common.mjs";
+import { approve, ask, CARD, freeComposer, openPage, plain } from "./common.mjs";
 
 /** An old resume dropped into the chat becomes experiences after one confirmation. */
 export async function importFile(run, kind, path, lines) {
   const { app, model } = run;
+  // The words of an answer are there before it ends, and a file cannot be added until then.
+  await freeComposer(run);
   await app.dropFile("[data-testid=chat-composer-surface]", path);
   await app.until("the attachment", "Boolean(document.querySelector('[data-testid=chat-composer-attachment]'))");
   await ask(run, ASK[kind], CARD);
