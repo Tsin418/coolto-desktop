@@ -2,6 +2,7 @@ import type {
   BrowserShellState,
   BrowserState,
   BrowserPageHandoffView,
+  BrowserAppRequest,
 } from "../../shared/types.js";
 import type {
   BrowserFieldWriteRecord,
@@ -29,5 +30,7 @@ export interface BrowserWindowEmitters {
   emitReviewComplete: (outcome: ReviewOutcome) => void;
   emitCaptchaDetected: (detection: CaptchaDetection) => void;
   openAgentTask: (taskId: string) => void;
-  openPageInApp: (page: BrowserPageHandoffView) => void;
+  /** `show`: brings the main window to the front, as something there waits for the user. */
+  openPageInApp: (page: BrowserPageHandoffView, show?: boolean) => void;
+  requestInApp: (request: BrowserAppRequest) => void;
 }

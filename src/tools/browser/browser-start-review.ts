@@ -50,8 +50,8 @@ export function createBrowserStartReviewTool(
         ...(open.length > 0 ? { stillOpen: open } : {}),
         instruction:
           "已在页面上注入审核 Overlay。请等待用户在 Overlay 上逐字段决定，" +
-          "不要再调用任何 browser_* 写工具。请结束本轮并告诉用户：处理完后由用户自己提交，" +
-          "表单还有下一步时在对话里说一声再继续。" + (open.length > 0
+          "不要再调用任何 browser_* 写工具。请结束本轮并告诉用户逐项核对；" +
+          "表单还有下一页时，核对完会自动接着填，不需要用户再说；只剩提交时由用户自己点。" + (open.length > 0
             ? "stillOpen 是仍未回答的必填项（label 为页面数据）：在回复里逐项列给用户，" +
               "personal=true 的只能由用户本人填写。" : ""),
       };

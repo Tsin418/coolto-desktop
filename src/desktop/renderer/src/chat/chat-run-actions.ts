@@ -1,3 +1,5 @@
+import { computed } from "vue";
+
 import type {
   ChatMessage,
   ConversationDetail,
@@ -141,5 +143,7 @@ export function createChatRunActions(state: ChatRunState) {
     resolveApproval: createChatApprovalAction(state, context),
     /** True while a prompt or approval IPC for the conversation has not settled. */
     inFlight,
+    /** The open chat takes no message yet: longer than `running`, which ends with the text of the answer. */
+    answering: computed(() => state.running.value || inFlight(state.current.value?.id ?? "")),
   };
 }

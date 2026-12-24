@@ -1,6 +1,6 @@
 import { withoutHostBlocks } from "../agent/internal-prompt.js";
 import type { BrowserPageReader } from "../browser/types.js";
-import { postingInOpenPage } from "../jd/page/open-page-job.js";
+import { postingInOpenPage } from "../jd/page/open-page.js";
 import { DESCRIBES_SEVERAL } from "../jd/page/page-problem.js";
 import { readJobPage } from "../jd/page/read-job-page.js";
 import { alike, messageWithJob, squeeze } from "../jd/pasted-posting.js";

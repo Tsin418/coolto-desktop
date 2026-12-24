@@ -15,13 +15,19 @@ export type JobPageProblem = keyof typeof JOB_PAGE_PROBLEMS;
 export const CLOSED_BUT_READABLE = "页面显示这个岗位已关闭或下线，请先确认是否还能投递";
 export const LEADS_TO_LIST = "链接打开的是职位列表，原来的岗位可能已下线。请选择一个岗位，或直接粘贴正文";
 export const DESCRIBES_SEVERAL = "这个页面写了多个岗位，请分别保存";
-export const IS_A_LIST = "这个页面有多个岗位。请选择一个，或直接粘贴正文";
+export const IS_A_LIST = "这个页面有多个岗位。请选择要保存的，或直接粘贴正文";
+export const IS_A_LONG_LIST = "这个页面的岗位很多，这里只列出前面的一部分。请选择要保存的；没有想要的，就粘贴那个岗位自己的链接";
 
 /** The page was read but shows no job. `page` keeps its text for uses other than saving a job. */
 export class NoJobOnPageError extends Error {
   public constructor(public readonly problem: JobPageProblem, public readonly page: { url: string; title: string; text: string }) {
     super(JOB_PAGE_PROBLEMS[problem]);
   }
+}
+
+/** The page wants a sign-in, a check or a real browser: only the user can open it. */
+export function needsAPerson(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("内置浏览器");
 }
 
 const CAPTCHA = /安全验证|人机验证|滑动验证|拖动滑块|(?:完成|通过|点击.{0,4})验证|访问(?:过于频繁|存在异常|异常)|异常访问|just a moment|checking (?:if the site connection|your browser)|verif(?:y|ying) (?:that )?you(?:'re| are) (?:a )?human|are you a robot|unusual traffic|attention required|access denied|complete the (?:security check|captcha)|enable (?:javascript and )?cookies to continue/iu;

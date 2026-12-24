@@ -3,6 +3,7 @@ import { watch } from "vue";
 
 import type { ResumeChatReference } from "@desktop/types";
 import Composer from "../components/Composer.vue";
+import ComposerPageNotice from "../components/ComposerPageNotice.vue";
 import ComposerPictureNotice from "../components/ComposerPictureNotice.vue";
 import ComposerQuickActions from "../components/ComposerQuickActions.vue";
 import { openSettings } from "../settings/open-settings";
@@ -43,10 +44,11 @@ const {
 
 const { job } = props.jobs;
 
-useComposerPageHandoff({
+const { held: heldPage, drop: dropHeldPage } = useComposerPageHandoff({
   draft: publishComposerDraft,
-  analyze: (text) => { void props.shell.send(text); },
-  blocked: () => Boolean(props.disabled || props.guided || running.value),
+  analyze: (text) => { void props.shell.send(text, undefined, undefined, true); },
+  blocked: () => Boolean(props.disabled || props.guided || props.shell.answering.value),
+  filledHere: () => props.shell.fillProgress.filledIn.value === props.shell.current.value?.id,
 });
 
 const pictures = usePictureText(() => props.shell.current.value?.id);
@@ -129,6 +131,7 @@ function send(text: string, reference?: ResumeChatReference): void {
       />
     </template>
     <template #notice>
+      <ComposerPageNotice :title="heldPage?.page.title" @cancel="dropHeldPage" />
       <ComposerPictureNotice
         :reading="readingPicture"
         :notice="pictureNotice"

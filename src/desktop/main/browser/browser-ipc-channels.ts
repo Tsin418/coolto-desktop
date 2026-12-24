@@ -12,6 +12,7 @@ export const BROWSER_IPC_CHANNELS = {
   captchaDetected: "browser:captcha-detected",
   openAgentTask: "browser:open-agent-task",
   openPageInApp: "browser:open-page-in-app",
+  appRequest: "browser:app-request",
   abortFill: "browser:abort-fill",
 } as const;
 
@@ -39,8 +40,8 @@ export const BROWSER_SHELL_CHANNELS = {
   dismissPermissionNotice: "browser-shell:dismiss-permission-notice",
   dismissDownload: "browser-shell:dismiss-download",
   toggleDownloadPopover: "browser-shell:toggle-download-popover",
-  openPageInApp: "browser-shell:open-page-in-app",
-  analyzeJdInApp: "browser-shell:analyze-jd-in-app",
+  openPageMenu: "browser-shell:open-page-menu",
+  analyzePageInApp: "browser-shell:analyze-page-in-app",
   toggleAgentInspector: "browser-shell:toggle-agent-inspector",
   searchFind: "browser-shell:search-find",
   findNext: "browser-shell:find-next",
@@ -50,6 +51,17 @@ export const BROWSER_SHELL_CHANNELS = {
   focusFind: "browser-shell:focus-find",
   focusAgentCapsule: "browser-shell:focus-agent-capsule",
   focusDownloads: "browser-shell:focus-downloads",
+} as const;
+
+/** Asked by the toolbar and answered: the jobs of the open page. */
+export const BROWSER_JOBS_CHANNELS = {
+  read: "browser-jobs:read",
+  save: "browser-jobs:save",
+  saveList: "browser-jobs:save-list",
+  openInApp: "browser-jobs:open-in-app",
+  fillForm: "browser-jobs:fill-form",
+  record: "browser-jobs:record",
+  dismissNotice: "browser-jobs:dismiss-notice",
 } as const;
 
 export const BROWSER_AGENT_INSPECTOR_CHANNELS = {

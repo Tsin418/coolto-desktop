@@ -29,7 +29,7 @@ test("browser shell IPC rejects foreign senders and invalid payloads", () => {
     navigate: (url: string) => calls.push(`navigate:${url}`),
     dismissDownload: (id: string) => calls.push(`dismiss-download:${id}`),
     toggleDownloadPopover: () => calls.push("toggle-downloads"),
-    openPageInApp: () => calls.push("open-page-in-app"),
+    openPageInApp: (intent: string) => calls.push(`open-page-in-app:${intent}`),
     shellCommands: {
       newTab: () => calls.push("new-tab"),
       searchFind: (query: string) => calls.push(`search:${query}`),
@@ -71,7 +71,7 @@ test("browser shell IPC rejects foreign senders and invalid payloads", () => {
   ipc.emit(S.resetZoom, shellSender);
   ipc.emit(S.toggleDownloadPopover, shellSender);
   ipc.emit(S.dismissDownload, shellSender, "download-1");
-  ipc.emit(S.openPageInApp, shellSender);
+  ipc.emit(S.analyzePageInApp, shellSender);
   assert.deepEqual(calls, [
     "new-tab",
     "close:tab-1",
@@ -84,6 +84,6 @@ test("browser shell IPC rejects foreign senders and invalid payloads", () => {
     "reset-zoom",
     "toggle-downloads",
     "dismiss-download:download-1",
-    "open-page-in-app",
+    "open-page-in-app:analyze_jd",
   ]);
 });

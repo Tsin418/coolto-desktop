@@ -42,7 +42,7 @@ function shell(platform: string, calls: string[]) {
     activeView: ref("chat"),
     agentTaskFocusRequest: ref(),
     browserPageHandoff: ref(),
-    desktopApi: { platform, calendar: { onOpenInterview: () => () => undefined }, agentTasks: {
+    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, calendar: { onOpenInterview: () => () => undefined }, agentTasks: {
       onOpenConversation: (listener: (id: string) => void) => { taskNotice = listener; return () => undefined; },
     } },
     createChat: async () => { calls.push("createChat"); },

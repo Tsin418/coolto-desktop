@@ -1,6 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 
 import { claimBrowserPageHandoff } from "../../../../browser/browser-agent-task-navigation.js";
+import { useBrowserAppRequests } from "../browser/use-browser-app-requests";
 import {
   onOpenProfileDialog,
   type ProfileDialogRequest,
@@ -120,6 +121,12 @@ export function useAppLifecycle(
     if (claimed === null || !conversation) return;
     handledPageHandoff = claimed;
     if (shell.activeView.value !== "chat") guardNavigation(() => shell.selectChat(conversation.id));
+  });
+
+  useBrowserAppRequests(shell.desktopApi.browser, {
+    mayLeave: async () => shell.activeView.value !== "experiences" || (await mainWorkspace.value?.confirmExperienceLeave?.()) !== false,
+    openJob: (jdId) => shell.openTrackerAsset("jd", jdId),
+    recordApplication: (initial) => shell.openRepositoryTracker(undefined, initial),
   });
 
   let unsubscribeCalendar: () => void = () => undefined;

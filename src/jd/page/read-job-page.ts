@@ -2,18 +2,19 @@
  * The job behind a link. The page is only a source: its text is brought into lines and then read by
  * the same rules as a pasted posting. A page without a job says why, and what the user can do.
  */
-import type { JobSourceListing } from "../../agent-task/browser-lead-types.js";
 import { fetchPublicHttpsPage, type PublicHttpsDeps, type PublicHttpsPage } from "../../net/fetch-public-https-text.js";
 import { readHtmlPage, withoutHeadingMarks, type HtmlPage } from "../../net/html-page.js";
-import { hasRequirementSections, readJdTextHints, splitRequirementLines } from "../requirement-lines.js";
+import { assertPublicHttpsUrl } from "../../net/public-https-policy.js";
+import { hasRequirementSections, splitRequirementLines } from "../requirement-lines.js";
 import { splitPostings } from "../several-postings.js";
 import { namesCompany } from "../duplicates.js";
 import { normalizeJdSourceUrl } from "../source.js";
-import { boardListings } from "./board-json.js";
+import { boardLinkOf } from "./board-link.js";
+import { boardAnswer, readBoardPage } from "./board-page.js";
 import type { JobPage } from "./job-page-types.js";
 import { jobsOnPage } from "./page-jobs.js";
 import { believed, pageNames } from "./page-names.js";
-import { CLOSED_BUT_READABLE, DESCRIBES_SEVERAL, IS_A_LIST, JOB_PAGE_PROBLEMS, LEADS_TO_LIST, NoJobOnPageError, saysClosed, whyNoJob } from "./page-problem.js";
+import { CLOSED_BUT_READABLE, DESCRIBES_SEVERAL, IS_A_LIST, IS_A_LONG_LIST, JOB_PAGE_PROBLEMS, LEADS_TO_LIST, NoJobOnPageError, saysClosed, whyNoJob } from "./page-problem.js";
 import { postingText } from "./page-text.js";
 import { structuredPostings, type StructuredPosting } from "./page-structured.js";
 
@@ -21,17 +22,30 @@ import { structuredPostings, type StructuredPosting } from "./page-structured.js
 const JOB_FRAME = /job|career|posting|position|recruit|embed|vacanc|zhaopin/iu;
 
 export async function readJobPage(link: string, deps?: PublicHttpsDeps): Promise<JobPage> {
-  const fetched = await fetchPublicHttpsPage(link.trim(), deps);
-  if (fetched.kind === "json") return fromBoard(boardListings(fetched.body, fetched.url), fetched.url);
-  const asked = new URL(link.trim());
+  const asked = assertPublicHttpsUrl(link);
+  const board = boardLinkOf(asked);
+  const fromBoard = () => board ? readBoardPage(board, normalizeJdSourceUrl(asked.toString())!, deps) : Promise.resolve(undefined);
+  if (!board?.pageFirst) return await fromBoard() ?? readPage(asked, deps);
+  return readPage(asked, deps).catch(async (error: unknown) => {
+    const page = deps?.signal?.aborted ? undefined : await fromBoard();
+    if (page) return page;
+    throw error;
+  });
+}
+
+async function readPage(asked: URL, deps?: PublicHttpsDeps): Promise<JobPage> {
+  const fetched = await fetchPublicHttpsPage(asked.toString(), deps);
+  if (fetched.kind === "json") return boardAnswer(fetched.body, fetched.url);
   const page = readHtmlPage(fetched.kind === "text" ? `<pre>${fetched.body.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</pre>` : fetched.body);
   const job = jobOn(page, fetched.url, fetched.cut);
   const jobs = jobsOnPage(page, fetched.url);
   const list = jobs.length > 0 && (!job?.title || structuredPostings(page.jsonLd).length > 1);
   if (!list && job && (job.required.length || job.preferred.length)) {
     if (fetched.cut && !job.complete) throw new Error(JOB_PAGE_PROBLEMS.size);
-    return answer(job, page, linkOf(asked, fetched.url));
+    return answerOf(job, page, linkOf(asked, fetched.url));
   }
+  // What was read of a long list is still a list of jobs.
+  if (fetched.cut && jobs.length) return { ...EMPTY, sourceUrl: "", notice: IS_A_LONG_LIST, jobs };
   if (fetched.cut) throw new Error(JOB_PAGE_PROBLEMS.size);
   const framed = await framedJob(page, fetched.url, deps);
   if (framed) return { ...framed, sourceUrl: linkOf(asked, fetched.url) };
@@ -42,7 +56,7 @@ export async function readJobPage(link: string, deps?: PublicHttpsDeps): Promise
   }
   // Prose without any heading is still a posting when the page names its job.
   const prose = job && !closed && !page.hasPassword && job.rawText.length >= 200 && describesItself(page, job);
-  if (prose) return answer(job, page, linkOf(asked, fetched.url));
+  if (prose) return answerOf(job, page, linkOf(asked, fetched.url));
   throw new NoJobOnPageError(whyNoJob(page, fetched.url), {
     url: fetched.url.toString(), title: page.title || fetched.url.hostname, text: withoutHeadingMarks(page.text),
   });
@@ -89,7 +103,7 @@ function structuredText(posting: StructuredPosting, names: ReturnType<typeof pag
     .filter((line) => line !== undefined).join("\n").trim();
 }
 
-function answer({ complete: _complete, ...job }: FoundJob, page: HtmlPage, sourceUrl: string): JobPage {
+export function answerOf({ complete: _complete, ...job }: FoundJob, page: HtmlPage, sourceUrl: string): JobPage {
   // The requirements of several jobs are not one job; each is taken from the text on its own.
   if (splitPostings(job.rawText).length) {
     return { ...job, title: "", required: [], preferred: [], sourceUrl, notice: DESCRIBES_SEVERAL };
@@ -112,7 +126,7 @@ async function framedJob(page: HtmlPage, base: URL, deps: PublicHttpsDeps | unde
   }
   const inner = readHtmlPage(fetched.body);
   const job = fetched.kind !== "html" || fetched.cut ? undefined : jobOn(inner, fetched.url);
-  return job && (job.required.length || job.preferred.length) ? answer(job, inner, "") : undefined;
+  return job && (job.required.length || job.preferred.length) ? answerOf(job, inner, "") : undefined;
 }
 
 /** The address the user gave, unless it was only a short form of another site's address. */
@@ -121,19 +135,4 @@ function linkOf(asked: URL, final: URL): string {
   const kept = new URL(same && asked.pathname.length > 1 ? asked : final);
   if (!same && asked.hash && !kept.hash) kept.hash = asked.hash;
   return normalizeJdSourceUrl(kept.toString())!;
-}
-
-function fromBoard(listings: readonly JobSourceListing[], url: URL): JobPage {
-  const [only, ...others] = listings;
-  if (!only) throw new Error(JOB_PAGE_PROBLEMS.none);
-  if (others.length) {
-    return { ...EMPTY, sourceUrl: "", notice: IS_A_LIST,
-      jobs: listings.slice(0, 100).map((job) => ({ title: job.role, url: normalizeJdSourceUrl(job.targetUrl)! })) };
-  }
-  const company = readJdTextHints(`${only.role}\n${only.description}`).company ?? only.company;
-  const rawText = [only.role, company, only.location, "", only.description].filter((line, index) => line || index === 3).join("\n");
-  return {
-    title: only.role, company, location: only.location, rawText,
-    sourceUrl: normalizeJdSourceUrl(only.targetUrl || url.toString())!, ...splitRequirementLines(only.description),
-  };
 }

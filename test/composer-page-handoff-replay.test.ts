@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { nextTick, ref } from "vue";
+
 import type { BrowserPageHandoffNavigationRequest } from
   "../src/browser/browser-agent-task-navigation.js";
 import { mountComposable } from "./support/renderer-mount.js";
@@ -17,16 +19,16 @@ const { useComposerPageHandoff } = (await import(handoffModule)) as {
     draft(text: string): void;
     analyze(text: string): void;
     blocked(): boolean;
-  }): void;
+  }): { drop(): void };
 };
 
 // ChatComposerHost lives inside the chat view: it unmounts whenever the user
 // opens Experiences / Library / Tracker and mounts again on the way back.
-function mountComposerHost(calls: { analyze: string[]; draft: string[] }, blocked = false) {
+function mountComposerHost(calls: { analyze: string[]; draft: string[] }, blocked = () => false) {
   return mountComposable(() => useComposerPageHandoff({
     draft: (text: string) => { calls.draft.push(text); },
     analyze: (text: string) => { calls.analyze.push(text); },
-    blocked: () => blocked,
+    blocked,
   }));
 }
 
@@ -77,11 +79,38 @@ test("a newer handoff is still delivered after an older one was consumed", () =>
   assert.equal(calls.draft.length, 2, "a handoff published while chat was closed was lost");
 });
 
-test("a handoff dropped while the composer is blocked is not replayed later", () => {
+test("a page handed over while an answer is written is sent once when the answer ends", async () => {
   const calls = { analyze: [] as string[], draft: [] as string[] };
-  const busy = mountComposerHost(calls, true);
+  const blocked = ref(true);
+  const host = mountComposerHost(calls, () => blocked.value);
   publish("analyze_jd");
-  busy.unmount();
-  mountComposerHost(calls).unmount();
-  assert.equal(calls.analyze.length, 0, "a stale handoff was sent after the run finished");
+  publish("analyze_jd");
+  assert.equal(calls.analyze.length, 0);
+  blocked.value = false;
+  await nextTick();
+  assert.deepEqual(calls.analyze.map((text) => text.includes(`Role ${sequence}`)), [true], "only the page clicked last");
+  blocked.value = true;
+  await nextTick();
+  blocked.value = false;
+  await nextTick();
+  assert.equal(calls.analyze.length, 1);
+  host.unmount();
 });
+
+test("a page that waits survives a look at another page of the app, and can be dropped", async () => {
+  const calls = { analyze: [] as string[], draft: [] as string[] };
+  mountAndHand(calls).unmount();
+  mountComposerHost(calls).unmount();
+  assert.equal(calls.analyze.length, 1);
+  const host = mountAndHand(calls);
+  host.result.drop();
+  host.unmount();
+  mountComposerHost(calls).unmount();
+  assert.equal(calls.analyze.length, 1);
+});
+
+function mountAndHand(calls: { analyze: string[]; draft: string[] }) {
+  const host = mountComposerHost(calls, () => true);
+  publish("analyze_jd");
+  return host;
+}

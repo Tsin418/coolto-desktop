@@ -115,6 +115,7 @@ const { BrowserTabManager } = await import("../src/desktop/main/browser/browser-
 const { BrowserWindowHost } = await import("../src/desktop/main/browser/browser-window-host.js");
 const { BrowserShortcutRouter } = await import("../src/desktop/main/browser/browser-shortcut-router.js");
 const { browserErrorTitle } = await import("../src/desktop/main/browser/browser-error-page.js");
+const { BrowserHomeJobs } = await import("../src/desktop/main/browser/browser-home-jobs.js");
 type Tab = ReturnType<InstanceType<typeof BrowserTabManager>["newTab"]>;
 
 const presentation = { locale: () => "en-US" as const, theme: () => "light" as const, homeTask: () => null };
@@ -161,7 +162,7 @@ test("closing the window after a tab closed itself reports idle and destroys the
   let idle = 0;
   const host = new BrowserWindowHost(
     { theme: "light", locale: "en-US" } as never, () => undefined, () => { idle += 1; },
-    () => null, () => undefined,
+    { homeTask: () => null, openTask: () => undefined, homeJobs: new BrowserHomeJobs() },
   );
   host.open();
   const tabs = host.requireTabs();

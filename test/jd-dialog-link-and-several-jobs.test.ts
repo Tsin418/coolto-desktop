@@ -4,7 +4,7 @@ import test from "node:test";
 import { splitPostings } from "../src/jd/several-postings.js";
 import { fakePage, type FakeNode, loadComponent, mountSfc, registerSfc, settle } from "./support/tracker-sfc.js";
 
-registerSfc(["JobRepositoryJdDialog", "JdSourceHelp"]);
+registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdBatchChoices"]);
 
 const PAGE = {
   sourceUrl: "https://careers.fieldmoss.io/jobs/7", title: "Data Engineer", company: "Fieldmoss", location: "Utrecht",
@@ -30,7 +30,7 @@ let root!: FakeNode;
 
 async function open(t: { after(run: () => void): void }, props: Record<string, unknown> = {}) {
   (globalThis as any).window = Object.assign((globalThis as any).window ?? {}, fakePage(() => root).window);
-  (globalThis as any).window.coolto ??= { jobAssets: { readJobPage: (url: string) => { asked.push(url); return answer(url); } } };
+  (globalThis as any).window.coolto ??= { jobAssets: { get: async () => ({ jds: [] }), readJobPage: (url: string) => { asked.push(url); return answer(url); } } };
   const Dialog = await loadComponent("JobRepositoryJdDialog");
   const saved: any[][] = [];
   const view = mountSfc(Dialog, { ...props, onSave: (...input: any[]) => { saved.push(input); } });
@@ -94,7 +94,7 @@ test("a page that cannot be read says so and can be opened in the built-in brows
 
 test("a page with a list of jobs offers them, and the chosen one is read", async (t) => {
   answer = async (url) => url.endsWith("/2") ? { ...PAGE, sourceUrl: url, title: "Planner" }
-    : { ...PAGE, title: "", rawText: "", required: [], sourceUrl: "", notice: "这个页面有多个岗位。请选择一个，或直接粘贴正文",
+    : { ...PAGE, title: "", rawText: "", required: [], sourceUrl: "", notice: "这个页面有多个岗位。请选择要保存的，或直接粘贴正文",
       jobs: ["Fitter", "Planner"].map((title, index) => ({ title, url: `https://careers.fieldmoss.io/jobs/${index + 1}` })) };
   const dialog = await open(t);
   await dialog.paste("https://careers.fieldmoss.io/jobs");

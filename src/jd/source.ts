@@ -28,6 +28,11 @@ export function normalizeJdSourceUrl(
   return withoutTracking(url).toString();
 }
 
+/** For the addresses a page gives: one that is of no use must not cost the others. */
+export function usableJdSourceUrl(value: string): string | null {
+  try { return normalizeJdSourceUrl(value); } catch { return null; }
+}
+
 /** Parameters that only tell a site where a visitor came from. The page is the same without them. */
 const TRACKING = /^(?:utm_.+|gclid|gclsrc|dclid|gbraid|wbraid|fbclid|msclkid|yclid|ttclid|twclid|igshid|bd_vid|qhclickid|_hs(?:enc|mi)|hsa_.+|mc_[ce]id|mkt_tok|_ga|_gl|spm|scm|gh_src|lever-(?:source|origin).*|trk|trkinfo|trackingid|refid|share_(?:source|medium|from))$/iu;
 

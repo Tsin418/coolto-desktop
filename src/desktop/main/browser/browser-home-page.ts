@@ -2,18 +2,10 @@ import type {
   BrowserAgentChromeView,
   BrowserLocale,
 } from "../../shared/types.js";
+import { homeActionLabel, homeCopy, type HomeCopy } from "./browser-home-copy.js";
+import { HOME_JOBS_CSS, homeJobsMarkup, type HomeJob } from "./browser-home-jobs.js";
 
-const HOME_MARKER = "#coolto-browser-home";
-
-interface HomeCopy {
-  brand: string;
-  continueTask: string;
-  pageTitle: string;
-  taskActive: string;
-  taskWaiting: string;
-  placeholder: string;
-  updatedAt: string;
-}
+export const HOME_MARKER = "#coolto-browser-home";
 
 export interface BrowserHomeTaskSnapshot {
   goal: string;
@@ -27,6 +19,7 @@ export function browserHomeUrl(
   locale: BrowserLocale,
   internalToken: string,
   task: BrowserHomeTaskSnapshot | null = null,
+  jobs: readonly HomeJob[] = [],
 ): string {
   const copy = homeCopy(locale);
   const dark = theme === "dark";
@@ -38,14 +31,16 @@ export function browserHomeUrl(
 <meta name="color-scheme" content="${theme}" />
 <title>${copy.pageTitle}</title>
 <style>
-  :root { color-scheme: ${theme}; }
+  :root { color-scheme: ${theme}; --quiet: ${dark ? "#b9b9b5" : "#626260"};
+    --soft: ${dark ? "rgb(251 251 250 / 8%)" : "rgb(27 27 25 / 5%)"};
+    --soft-hover: ${dark ? "rgb(251 251 250 / 12%)" : "rgb(27 27 25 / 8%)"}; }
   * { box-sizing: border-box; }
   body { display: flow-root; margin: 0; min-height: 100vh;
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
       "Microsoft YaHei", sans-serif; background: ${dark ? "#1b1b19" : "#fbfbfa"};
     color: ${dark ? "#fbfbfa" : "#1b1b19"}; }
   main { width: min(680px, calc(100vw - 32px)); display: grid; gap: 28px;
-    margin: clamp(72px, 24vh, 220px) auto 40px; }
+    margin: clamp(40px, 13vh, 130px) auto 40px; }
   .brand { display: flex; align-items: center; gap: 11px; font-size: 24px;
     font-weight: 650; letter-spacing: -.02em; }
   .brand-mark { display: grid; place-items: center; width: 32px; height: 32px;
@@ -94,6 +89,7 @@ export function browserHomeUrl(
     color: ${dark ? "#b9b9b5" : "#626260"}; font-size: 12px; }
   .waiting li::before { content: ""; width: 4px; height: 4px;
     background: ${dark ? "#fbfbfa" : "#1b1b19"}; }
+${HOME_JOBS_CSS}
   @keyframes task-turn { to { transform: rotate(360deg); } }
   @media (max-width: 600px) {
     .task-main { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px 10px; }
@@ -124,12 +120,16 @@ export function browserHomeUrl(
       </div>
     </form>
     ${taskMarkup(task, copy, locale, internalToken)}
+    ${homeJobsMarkup(jobs, locale, escapeHtml)}
   </main>
   <script>
     document.getElementById("search-form").addEventListener("submit", function (event) {
       event.preventDefault();
       var value = document.getElementById("q").value.trim();
-      if (value) window.location.href = "https://www.bing.com/search?q=" + encodeURIComponent(value);
+      if (!value) return;
+      window.location.href = /^https?:\\/\\//i.test(value) ? value
+        : /^(?![\\w-]+\\.js$)[^\\s]+\\.[^\\s]+$/i.test(value) ? "https://" + value
+          : "https://www.bing.com/search?q=" + encodeURIComponent(value);
     });
   </script>
 </body>
@@ -159,12 +159,12 @@ export function browserHomeTaskSnapshot(
   };
 }
 
-export function browserHomeTaskKey(task: BrowserHomeTaskSnapshot | null): string {
-  return JSON.stringify(task ? {
+export function browserHomeTaskKey(task: BrowserHomeTaskSnapshot | null, jobs: readonly HomeJob[] = []): string {
+  return JSON.stringify([task ? {
     goal: task.goal,
     state: task.state,
     waitingItems: task.waitingItems,
-  } : null);
+  } : null, jobs]);
 }
 
 function homeMarker(internalToken: string): string {
@@ -208,42 +208,8 @@ function formatUpdatedAt(value: string, locale: BrowserLocale): string {
   return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function homeActionLabel(value: string, locale: BrowserLocale): string {
-  if (locale === "zh-CN") return value;
-  return ({
-    "等待你审核页面修改": "Review page changes",
-    "等待你确认": "Complete the pending approval",
-    "完成待确认操作": "Complete the pending approval",
-    "等待你回答": "Answer Agent",
-    "等待你交还控制": "Return control to Agent",
-    "继续任务": "Resume task",
-  } as Record<string, string>)[value] ?? value;
-}
-
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/gu, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character]!);
-}
-
-function homeCopy(locale: BrowserLocale): HomeCopy {
-  return locale === "en-US"
-    ? {
-        brand: "Coolto",
-        continueTask: "Continue task",
-        pageTitle: "Coolto Browser",
-        taskActive: "Current task",
-        taskWaiting: "Needs your attention",
-        placeholder: "Search or enter a web address",
-        updatedAt: "Updated",
-      }
-    : {
-        brand: "Coolto",
-        continueTask: "继续任务",
-        pageTitle: "Coolto 浏览器",
-        taskActive: "当前任务",
-        taskWaiting: "等待你处理",
-        placeholder: "搜索或输入网址",
-        updatedAt: "更新于",
-      };
 }

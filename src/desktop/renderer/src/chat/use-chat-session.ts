@@ -198,7 +198,7 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
 
   return {
     ...start,
-    conversations, current, running,
+    conversations, current, running, answering: run.answering,
     streamingText, runError, toolRuns,
     pendingApproval, approvalBusy, workspaceReady,
     dialog, refreshConversationList,

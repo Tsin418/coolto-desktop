@@ -87,6 +87,8 @@ const ENGLISH: Record<string, string> = {
   "允许的文件": "Allowed files",
   "所有文件": "All files",
   "Coolto 浏览器": "Coolto Browser",
+  "分析这个岗位": "Analyze this job",
+  "在对话里使用这个页面": "Use this page in the chat",
   // The test page of the guided tour.
   "Coolto 示例申请": "Coolto sample application",
   "Coolto-示例岗位简历": "Coolto-sample-resume",

@@ -91,24 +91,26 @@ export function useAppShell() {
     text: string,
     resumeReference?: ResumeChatReference,
     jdReference?: JdChatReference,
+    fromBrowser = false,
   ): Promise<void> {
     // A request from a panel is answered in the chat, which the panel covers there.
     if (narrowScreen.matches) artifactOpen.value = false;
-    const attachment = conversationAttachment.attachment.value;
+    // A file the user has just added is for their own next message.
+    const attachment = fromBrowser ? undefined : conversationAttachment.attachment.value;
     await session.send(
       text, resumeReference, jdReference,
       attachment ? [toMessageAttachment(attachment)] : undefined,
     );
-    await afterRun();
+    await afterRun(fromBrowser);
   }
   async function retry(): Promise<void> {
     await session.retry();
     await afterRun();
   }
-  async function afterRun(): Promise<void> {
+  async function afterRun(keepFile = false): Promise<void> {
     await resumeConversations.restoreCurrentResumeContext();
     // A message that failed can be sent again, and needs its file for that.
-    if (!session.runError.value) await conversationAttachment.remove().catch(() => undefined);
+    if (!keepFile && !session.runError.value) await conversationAttachment.remove().catch(() => undefined);
   }
   function openPrimaryView(view: "agent_tasks" | "experiences" | "library" | "material"): void {
     resumePreview.resetResumePreview();

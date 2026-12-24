@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { X } from "@lucide/vue";
+import { nextTick, useTemplateRef, watch } from "vue";
+
+import type { usePageJobs } from "./use-page-jobs";
+import BrowserJobPanelList from "./BrowserJobPanelList.vue";
+
+const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
+const emit = defineEmits<{ openJob: [jdId: string]; analyze: []; close: [] }>();
+const { busy, view, form, message, savedJob, listing } = props.jobs;
+
+const panel = useTemplateRef<HTMLElement>("panel");
+const titleInput = useTemplateRef<HTMLInputElement>("titleInput");
+// The button that opened the panel keeps the focus until there is something to do here.
+watch(busy, async (now, before) => {
+  if (now || before !== "reading") return;
+  await nextTick();
+  (titleInput.value ?? panel.value)?.focus();
+}, { immediate: true });
+</script>
+
+<template>
+  <section ref="panel" class="job-panel no-drag app-scrollbar" tabindex="-1" :aria-label="$t('收下岗位')" :aria-busy="Boolean(busy)" @keydown.esc.stop="emit('close')">
+    <button class="job-panel-close" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
+      <X :size="16" :stroke-width="1.9" aria-hidden="true" />
+    </button>
+    <p v-if="busy === 'reading'" role="status">{{ $t('正在读取这个页面…') }}</p>
+    <template v-else-if="view">
+      <form v-if="view.job && !listing" class="job-panel-form" @submit.prevent="jobs.save()">
+        <div class="job-panel-fields">
+          <label><span>{{ $t('岗位名称') }}</span><input ref="titleInput" v-model="form.title" maxlength="300" required :readonly="Boolean(savedJob)" /></label>
+          <label><span>{{ $t('公司') }}</span><input v-model="form.company" maxlength="300" :readonly="Boolean(savedJob)" /></label>
+          <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" :readonly="Boolean(savedJob)" /></label>
+        </div>
+        <p class="job-panel-facts">
+          {{ view.job.requirementLines ? $tf('认出 {count} 条职责和要求，会和岗位描述一起保存。', { count: view.job.requirementLines }) : $t('没有认出单独的岗位要求，岗位描述会原样保存。') }}
+          <template v-if="view.job.notice">{{ $t(view.job.notice) }}</template>
+        </p>
+        <div class="job-panel-actions">
+          <button v-if="!savedJob" class="job-panel-primary" type="submit" :disabled="Boolean(busy) || !form.title.trim()">
+            {{ busy ? $t('正在保存…') : view.job.saved ? $t('补全已保存的岗位') : $t('保存岗位') }}
+          </button>
+          <button v-else type="button" @click="emit('openJob', savedJob)">{{ $t('在岗位库中查看') }}</button>
+          <button v-if="view.jobs.length" type="button" :disabled="Boolean(busy)" @click="listing = true">{{ $tf('选择页面上的其他岗位（{count}）', { count: view.jobs.length }) }}</button>
+          <span v-if="savedJob && !message" role="status">{{ $t('这个岗位已经保存过') }}</span>
+        </div>
+      </form>
+      <BrowserJobPanelList v-else-if="view.jobs.length" :jobs="jobs" />
+      <div v-else class="job-panel-actions">
+        <p role="status">{{ $t('没有在这个页面上认出岗位。请打开某个岗位的详情页，再点一次「收下岗位」。') }}</p>
+        <button type="button" @click="emit('analyze')">{{ $t('让助手看看这个页面') }}</button>
+      </div>
+    </template>
+    <p v-if="message" class="job-panel-message" :class="{ failed: message.failed }" :role="message.failed ? 'alert' : 'status'">{{ message.text }}</p>
+  </section>
+</template>
+
+<style src="./browser-job-panel.css"></style>

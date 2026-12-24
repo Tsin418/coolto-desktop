@@ -46,7 +46,7 @@ ${toolbar} .__coolto-review-copy{display:flex;flex-wrap:wrap;flex:1 1 320px;alig
 ${toolbar} .__coolto-review-title{font-weight:600}
 ${toolbar} .__coolto-review-progress{color:${t.soft};font-variant-numeric:tabular-nums;white-space:nowrap}
 ${toolbar} .__coolto-review-open{flex-basis:100%;overflow-wrap:anywhere}
-${toolbar} button,${badge} button{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;
+${toolbar} button,${badge} button{box-sizing:border-box!important;margin:0!important;display:inline-flex!important;align-items:center!important;
   justify-content:center!important;min-width:44px!important;min-height:30px!important;width:auto!important;height:auto!important;
   max-width:none!important;border:1px solid ${t.borderStrong}!important;border-radius:6px!important;
   background:${t.raised}!important;color:${t.text}!important;cursor:pointer!important;pointer-events:auto!important;

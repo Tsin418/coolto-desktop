@@ -5,12 +5,14 @@ export class BrowserWindowTabCommands {
   public constructor(
     private readonly tabs: () => BrowserTabManager | undefined,
     private readonly focusShell: (channel: string) => boolean,
+    private readonly onNewTab: () => void = () => undefined,
   ) {}
 
   public newTab(): boolean {
     const tabs = this.tabs();
     if (!tabs) return false;
     tabs.newTab();
+    this.onNewTab();
     return this.focusShell(BROWSER_SHELL_CHANNELS.focusAddress);
   }
 

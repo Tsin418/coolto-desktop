@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { Globe, Link2 } from "@lucide/vue";
+import { computed } from "vue";
 
+import type { JobPageLink } from "@desktop/types";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
+import JdBatchChoices from "./JdBatchChoices.vue";
 
-defineProps<{
+const props = defineProps<{
   /** The link that can be read, when the form holds nothing else. */
   link?: string | undefined;
   reading: boolean;
@@ -12,10 +15,11 @@ defineProps<{
   failedLink?: string | undefined;
   browserHelps?: boolean;
   /** The jobs to choose from: links on a page, or parts of the text. */
-  choices: ReadonlyArray<{ title: string }>;
+  choices: ReadonlyArray<{ title: string } | JobPageLink>;
   chosen?: number | undefined;
 }>();
-const emit = defineEmits<{ read: [url: string]; choose: [index: number] }>();
+const emit = defineEmits<{ read: [url: string]; choose: [index: number]; saved: [] }>();
+const links = computed(() => props.choices.filter((choice): choice is JobPageLink => "url" in choice));
 </script>
 
 <template>
@@ -29,7 +33,8 @@ const emit = defineEmits<{ read: [url: string]; choose: [index: number] }>();
         <Globe :size="14" aria-hidden="true" />{{ $t('在内置浏览器打开') }}
       </button>
     </div>
-    <ul v-if="choices.length" class="jd-source-choices app-scrollbar" :aria-label="$t('选择岗位')">
+    <JdBatchChoices v-if="links.length" :links="links" :reading="reading" @choose="emit('choose', $event)" @saved="emit('saved')" />
+    <ul v-else-if="choices.length" class="jd-source-choices app-scrollbar" :aria-label="$t('选择岗位')">
       <li v-for="(choice, index) in choices" :key="index">
         <button type="button" :aria-pressed="index === chosen" :disabled="reading" @click="emit('choose', index)">{{ choice.title }}</button>
       </li>

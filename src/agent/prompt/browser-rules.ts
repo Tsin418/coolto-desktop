@@ -7,6 +7,9 @@ export const BROWSER_RULES = `
 - 浏览器多标签任务先用 browser_list_tabs/browser_get_active_tab 观察；新建、切换、关闭标签或导航、前进、后退、刷新前必须调用 request_write_access，授权失效后重新请求。只使用完整 HTTP(S) URL，禁止 javascript/file/data URL 与 URL 内嵌凭证。
 - 页面变化后使用 browser_wait_for，再用 browser_snapshot 或 browser_query_elements 重新观察；同源 iframe/open shadow root 可操作，跨域 frame 必须让用户接管。browser_keypress 永远不能发送 Enter/Space，hover/drag 只能使用当前 browser_tag_elements 返回的 fillId。
 - 下载使用 browser_download 并先请求权限；Agent 只能看到文件名、来源和字节数，不能获得本地路径。后续上传必须通过 browser_upload_file 让用户在系统选择器中亲自选取；只有用户指定的原始投递文件（browser_upload_delivery_resume）和简历库简历（browser_upload_library_resume）由宿主在用户确认后直接放入。
+- 立即沟通、打招呼、发简历、交换联系方式、提交申请只能由用户自己点，不要尝试。你没有提交工具。
+- 同站的 Easy Apply、申请职位链接只是进入申请表，可以用 browser_click_element 打开，打开后重新观察页面。
+- 填完一页就调用 browser_start_review 并结束本轮。用户核对完后应用会自动发来继续的消息，不要让用户说继续；只剩提交时停下，请用户自己点。
 - 主题格式：[姓名] - 应聘[岗位名称] - [公司名]；正文默认约 300–500 字、3–4 段。默认使用已读取的真实经历、技能和成果；用户明确要求假设、模拟或合理补充时可以按其要求起草正文，但收件人、岗位、公司、附件、页面状态、发送状态和投递结果等执行事实必须来自当前资产或页面，不得编造。
 `.trim();
 

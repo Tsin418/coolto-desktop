@@ -96,7 +96,8 @@ function toNavigableUrl(raw: string): string {
   if (/^https?:\/\//i.test(value)) {
     return value;
   }
-  const domain = /^[^\s]+\.[^\s]+$/.test(value) && !value.includes(" ");
+  // "Node.js" is something to look for, not a site.
+  const domain = /^(?![\w-]+\.js$)[^\s]+\.[^\s]+$/i.test(value);
   return domain
     ? `https://${value}`
     : `https://www.bing.com/search?q=${encodeURIComponent(value)}`;

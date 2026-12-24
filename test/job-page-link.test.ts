@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { readJobPage } from "../src/jd/page/read-job-page.js";
-import { jobInOpenPage } from "../src/jd/page/open-page-job.js";
+import { jobInOpenPage } from "../src/jd/page/open-page.js";
 import { normalizeJdSourceUrl } from "../src/jd/source.js";
 import { findDuplicateJd } from "../src/jd/duplicates.js";
 import { readHtmlPage } from "../src/net/html-page.js";

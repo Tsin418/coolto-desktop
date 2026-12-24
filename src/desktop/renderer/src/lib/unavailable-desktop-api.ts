@@ -219,6 +219,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       onCaptchaDetected: () => () => undefined,
       onOpenAgentTask: () => () => undefined,
       onOpenPageInApp: () => () => undefined,
+      onAppRequest: () => () => undefined,
     },
   };
 }

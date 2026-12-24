@@ -12,6 +12,8 @@ export interface ActiveTabResolver {
   resolve(): ActiveTabContext;
   /** 窗口内全部标签页 id，用于发现点击新开的后台标签页。 */
   openTabIds?(): string[];
+  /** Opens an address in the active tab, as typing it would. */
+  navigate?(url: string): void;
 }
 export interface ReviewStarter {
   /** 由 BrowserWindowManager 提供：给定 fillLog 后注入 Overlay 并开启轮询。 */
@@ -20,6 +22,8 @@ export interface ReviewStarter {
 export interface WriteAccessLifecycle {
   onGranted(): void;
   onRevoked(): void;
+  /** Something was filled in: the user can see it in the chat, and stop there. */
+  onWritten?(): void;
 }
 export interface FilePicker {
   pick(options: { accept: string; multiple: boolean }): Promise<string[]>;

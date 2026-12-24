@@ -27,19 +27,22 @@ export function createBrowserClickElementTool(
     label: "点击元素",
     description:
       "点击页面元素（button、a、可点击 div 等）。硬约束：Agent 永远不得点击提交、投递、" +
-      "申请、发送、submit、send、apply 等提交/发送类按钮——主进程会通过类型 + 文案正则拒绝" +
-      "这类元素，返回 isError；最终提交由用户手动完成。允许的用途包括：展开更多、切换 Tab、" +
-      "打开自定义下拉、勾选自定义选项等非提交交互。需已授予写权限。",
+      "申请、发送、submit、send、apply 等提交/发送类按钮，也不得点击立即沟通、打招呼、发简历、交换微信、" +
+      "Connect、Message 等会联系对方的按钮——主进程会拒绝并返回 isError，这些由用户自己点。" +
+      "只是进入申请表的同站链接（如 Easy Apply）会按跳转打开，不触发点击。允许的用途包括：展开更多、" +
+      "切换 Tab、打开自定义下拉、勾选自定义选项等。需已授予写权限。",
     parameters,
     execute: async (_toolCallId, params) =>
       runWriteOperation(
         operator,
         () => operator.clickElement(params.fillId),
-        ({ openedTabIds }) => ({
-          content: [
-            { type: "text", text: `已点击元素 ${params.fillId}。${openedTabsNote(openedTabIds)}` },
-          ],
-          details: { fillId: params.fillId, openedTabIds },
+        ({ openedTabIds, openedUrl }) => ({
+          content: [{
+            type: "text", text: openedUrl
+              ? `这是进入申请表的链接，已在当前标签页打开：${openedUrl}。请重新观察页面再填写。`
+              : `已点击元素 ${params.fillId}。${openedTabsNote(openedTabIds)}`,
+          }],
+          details: { fillId: params.fillId, openedTabIds, ...(openedUrl ? { openedUrl } : {}) },
         }),
       ),
   };

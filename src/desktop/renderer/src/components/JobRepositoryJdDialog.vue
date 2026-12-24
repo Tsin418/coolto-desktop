@@ -34,6 +34,8 @@ const emit = defineEmits<{
   confirm: [];
   back: [];
   existing: [jdId: string];
+  /** Jobs of a list were saved from inside the dialog, which stays open. */
+  listed: [];
 }>();
 
 const form = ref(props.jd ? jdFormOf(props.jd) : emptyJdForm());
@@ -155,6 +157,7 @@ function closeFromOutside(): void {
           :chosen="chosen"
           @read="fillFrom(source.read($event))"
           @choose="fillFrom(source.choose($event))"
+          @saved="emit('listed')"
         />
         <div class="tracker-form-grid jd-form-grid">
           <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>

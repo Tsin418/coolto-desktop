@@ -49,5 +49,6 @@ export function createDemoBrowserApi(): DesktopApi["browser"] {
   onCaptchaDetected: () => () => undefined,
   onOpenAgentTask: () => () => undefined,
   onOpenPageInApp: () => () => undefined,
+  onAppRequest: () => () => undefined,
 };
 }

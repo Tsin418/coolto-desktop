@@ -1,0 +1,51 @@
+/* Several jobs of one list, ticked and saved together */
+.jd-batch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jd-batch-all {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 28px;
+  padding-left: 11px;
+}
+
+.jd-batch-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+}
+
+.jd-batch-row button {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.jd-batch-row small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.jd-batch-state {
+  flex: none;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.jd-batch-state.failed { color: var(--danger); }
+
+.jd-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}

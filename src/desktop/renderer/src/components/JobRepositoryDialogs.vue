@@ -25,6 +25,7 @@ defineProps<{
     @confirm="jobs.confirm"
     @back="jobs.back"
     @existing="jobs.openExisting"
+    @listed="jobs.reload"
   />
   <JobRepositoryJdDeleteDialog
     v-if="jobs.deleting.value"

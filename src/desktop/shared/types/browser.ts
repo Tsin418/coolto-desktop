@@ -1,4 +1,5 @@
 import type { BrowserAgentChromeView } from "./browser-agent.js";
+import type { BrowserJobsShellApi, BrowserPageFormView } from "./browser-jobs.js";
 
 export interface BrowserFillRecordView {
   fillId: string;
@@ -109,7 +110,10 @@ export interface BrowserOpenInput {
 export interface BrowserPageHandoffView {
   title: string;
   url: string;
-  intent?: "context" | "analyze_jd";
+  /** The last two go on with a form of several pages, after the user went through one of them. */
+  intent?: "context" | "analyze_jd" | "fill_form" | "press_next" | "next_page";
+  /** The saved job the page belongs to, when it is known. */
+  job?: { title: string; company: string; resumeTitle?: string };
 }
 
 export interface BrowserTabState {
@@ -138,9 +142,11 @@ export interface BrowserShellState {
   downloadPopoverOpen: boolean;
   downloads: BrowserDownloadView[];
   permissionNotice: BrowserPermissionNotice | null;
+  /** The application form on the open page, when there is one. */
+  pageForm: BrowserPageFormView | null;
 }
 
-export interface BrowserShellApi {
+export interface BrowserShellApi extends BrowserJobsShellApi {
   platform: DesktopPlatform;
   ready(locale?: BrowserLocale): void;
   requestState(): void;
@@ -162,8 +168,10 @@ export interface BrowserShellApi {
   stopAgent(): void;
   dismissDownload(downloadId: string): void;
   toggleDownloadPopover(): void;
-  openPageInApp(): void;
-  analyzeJdInApp(): void;
+  /** The native menu with what the chat can do with this page. */
+  openPageMenu(): void;
+  /** Hands the page to the chat at once, without the menu. */
+  analyzePageInApp(): void;
   dismissPermissionNotice(): void;
   toggleAgentInspector(): void;
   searchFind(query: string): void;

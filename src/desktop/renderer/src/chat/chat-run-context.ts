@@ -1,4 +1,4 @@
-import type { Ref } from "vue";
+import { reactive, type Ref } from "vue";
 
 import type {
   ConversationDetail,
@@ -32,7 +32,7 @@ export type ChatRunContext = ReturnType<typeof createChatRunContext>;
 
 /** What prompts and approvals share: which conversation is shown, which are in flight, how a failure shows. */
 export function createChatRunContext(state: ChatRunState) {
-  const inFlight = new Map<string, number>();
+  const inFlight = reactive(new Map<string, number>());
   const shown = (id: string) => state.current.value?.id === id;
   // With no conversation shown (the saved data is closed), the view's run state is reset too.
   const ownsView = (id: string) => !state.current.value || shown(id);

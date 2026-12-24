@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { BrowserPageReader } from "../browser/types.js";
-import { jobInOpenPage } from "../jd/page/open-page-job.js";
+import { jobInOpenPage } from "../jd/page/open-page.js";
 
 const parameters = Type.Object({});
 

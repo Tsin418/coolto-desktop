@@ -10,7 +10,7 @@ import type { BrowserTabManager } from "./browser-tab-manager.js";
 import type { BrowserWindowPresentation } from "./browser-window-presentation.js";
 import { BrowserWindowTabCommands } from "./browser-window-tab-commands.js";
 import { IDLE_BROWSER_STATE } from "./browser-window-state.js";
-import type { BrowserHomeTaskSnapshot } from "./browser-home-page.js";
+import type { BrowserHomeSources } from "./browser-home-jobs.js";
 import { BrowserDownloadPopoverHost } from "./browser-download-popover-host.js";
 
 export class BrowserWindowHost {
@@ -26,12 +26,12 @@ export class BrowserWindowHost {
     private readonly presentation: BrowserWindowPresentation,
     private readonly onLayoutChange: () => void,
     private readonly onClosed: () => void,
-    private readonly homeTask: () => BrowserHomeTaskSnapshot | null,
-    private readonly openTask: () => void,
+    private readonly home: BrowserHomeSources,
   ) {
     this.#tabCommands = new BrowserWindowTabCommands(
       () => this.#tabs,
       (channel) => this.#focusShell(channel),
+      () => { void this.home.homeJobs.refresh(); },
     );
     this.#shortcutRouter = new BrowserShortcutRouter({
       getContext: () => {
@@ -75,8 +75,7 @@ export class BrowserWindowHost {
     const window = createBrowserWindow({
       theme: () => this.presentation.theme,
       locale: () => this.presentation.locale,
-      homeTask: this.homeTask,
-      openTask: this.openTask,
+      ...this.home,
       shortcutRouter: this.#shortcutRouter,
       shouldFocusPage: () => !this.#inspector?.webContents?.isFocused() &&
         !this.#downloads?.webContents?.isFocused(),

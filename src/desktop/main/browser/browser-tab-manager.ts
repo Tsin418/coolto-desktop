@@ -1,16 +1,15 @@
 import type { BrowserWindow } from "electron";
 
 import type {
-  BrowserLocale,
   BrowserShellState,
   BrowserState,
 } from "../../shared/types.js";
 import { browserChromeHeightDip } from
   "../../../browser/browser-agent-inspector-layout.js";
-import { BrowserTab } from "./browser-tab.js";
+import { BrowserTab, type BrowserTabPresentationContext } from "./browser-tab.js";
 import { BrowserScriptPopupBudget, type BrowserPagePopup } from "./browser-popup-policy.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
-import type { BrowserHomeTaskSnapshot } from "./browser-home-page.js";
+import { pageTrail } from "./browser-current-job.js";
 
 const IDLE_STATE: BrowserState = {
   isOpen: false,
@@ -30,6 +29,7 @@ const IDLE_STATE: BrowserState = {
  */
 export class BrowserTabManager {
   readonly #tabs: BrowserTab[] = [];
+  readonly #cameFrom = new Map<string, string[]>();
   #activeId: string | null = null;
   readonly #scriptPopups = new BrowserScriptPopupBudget();
   #chromeHeightCss = 84;
@@ -38,11 +38,7 @@ export class BrowserTabManager {
   public constructor(
     private readonly window: BrowserWindow,
     private readonly onChange: () => void,
-    private readonly presentation: {
-      locale: () => BrowserLocale;
-      theme: () => "light" | "dark";
-      homeTask: () => BrowserHomeTaskSnapshot | null;
-    },
+    private readonly presentation: BrowserTabPresentationContext,
     private readonly shortcutRouter: BrowserShortcutRouter,
     private readonly shouldFocusPage: () => boolean = () => true,
     private readonly openTask: () => void = () => undefined,
@@ -51,9 +47,9 @@ export class BrowserTabManager {
   public newTab(
     url?: string, displayUrl?: string, hostInternal = false, background = false,
   ): BrowserTab {
-    const tab = new BrowserTab(
+    const tab: BrowserTab = new BrowserTab(
       () => this.onChange(),
-      (openUrl, popup) => this.#openFromPage(openUrl, popup),
+      (openUrl, popup) => this.#openFromPage(tab.id, openUrl, popup),
       this.presentation,
       this.shortcutRouter,
       () => this.window.isDestroyed() ? undefined : this.window,
@@ -73,15 +69,23 @@ export class BrowserTabManager {
   }
 
   /** 页面发起的新标签：有新鲜用户手势才前台打开；纯脚本弹窗进后台且受窗口级配额限制。 */
-  #openFromPage(url: string, popup?: BrowserPagePopup): void {
-    if (!popup || popup.gesture) this.newTab(url);
-    else if (this.#scriptPopups.tryTake()) this.newTab(url, undefined, false, true);
+  #openFromPage(from: string, url: string, popup?: BrowserPagePopup): void {
+    const trail = this.trail(from);
+    const opened = !popup || popup.gesture ? this.newTab(url)
+      : this.#scriptPopups.tryTake() ? this.newTab(url, undefined, false, true) : undefined;
+    if (opened) this.#cameFrom.set(opened.id, trail);
+  }
+
+  /** The addresses that led to this page, the latest first, also through the tab it was opened from. */
+  public trail(tabId: string): string[] {
+    return pageTrail(this.tab(tabId)?.view.webContents, this.#cameFrom.get(tabId));
   }
 
   public closeTab(tabId: string): void {
     const index = this.#tabs.findIndex((tab) => tab.id === tabId);
     if (index === -1) return;
     const [removed] = this.#tabs.splice(index, 1);
+    this.#cameFrom.delete(tabId);
     const windowAlive = !this.window.isDestroyed();
     if (removed) {
       if (windowAlive) this.window.contentView.removeChildView(removed.view);

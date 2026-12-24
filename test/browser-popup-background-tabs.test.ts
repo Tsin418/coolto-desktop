@@ -12,7 +12,8 @@ type OpenHandler = (details: { url: string; disposition: string }) => { action: 
 class FakeContents extends EventEmitter {
   url = "";
   openHandler: OpenHandler | undefined;
-  readonly navigationHistory = { canGoBack: () => false, canGoForward: () => false, length: () => 1 };
+  readonly navigationHistory = { canGoBack: () => false, canGoForward: () => false, length: () => 1,
+    getAllEntries: () => [{ url: this.url }], getActiveIndex: () => 0 };
   isDestroyed(): boolean { return false; }
   getURL(): string { return this.url; }
   getTitle(): string { return ""; }

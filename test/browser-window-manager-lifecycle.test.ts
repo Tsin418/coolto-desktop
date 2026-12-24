@@ -137,6 +137,7 @@ function createManager() {
     emitCaptchaDetected: noop,
     openAgentTask: noop,
     openPageInApp: noop,
+    requestInApp: noop,
   });
   const tabs = () => manager.tabs as unknown as FakeTabs;
   return { manager, progress, outcomes, states, tabs };

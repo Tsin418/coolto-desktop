@@ -1,26 +1,20 @@
 import type { WebContents } from "electron";
-import type { BrowserLocale, BrowserOpenInput, BrowserState } from "../../shared/types.js";
-import type { BrowserPageOperator } from "../../../browser/types.js";
+import type { BrowserAppRequest, BrowserLocale, BrowserOpenInput, BrowserState } from "../../shared/types.js";
+import type { BrowserPageOperator, PageSnapshot } from "../../../browser/types.js";
+import type { PageLink } from "../../../jd/page/open-page.js";
 import type { BrowserAgentController } from "../../../browser/agent-control-types.js";
-import { BrowserActiveOriginTracker, activeTabContext } from "./browser-active-tab.js";
 import { readPageSnapshot } from "./browser-content-reader.js";
-import { pickLocalFiles } from "./browser-file-uploader.js";
-import {
-  BrowserPageOperatorImpl,
-  type ActiveTabContext,
-  type ActiveTabResolver,
-  type FilePicker,
-  type ReviewStarter,
-  type WriteAccessLifecycle,
-} from "./browser-page-operator.js";
-import { BrowserReviewOrchestrator } from "./browser-review-orchestrator.js";
-import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
+import { BrowserPageForms } from "./browser-page-forms.js";
+import { openPageMenu } from "./browser-page-menu.js";
+import { readPageLinks } from "./browser-page-links.js";
+import { createPageOperation, type BrowserPageOperation } from "./browser-page-operation.js";
 import { BrowserTabManager } from "./browser-tab-manager.js";
 import { BrowserAgentControllerImpl } from "./browser-agent-controller.js";
 import { BrowserAgentStatusBridge } from "./browser-agent-status-bridge.js";
 import { BrowserPermissionStatusBridge } from "./browser-permission-status-bridge.js";
 import { BrowserWindowPresentation } from "./browser-window-presentation.js";
 import { BrowserWindowHost } from "./browser-window-host.js";
+import { BrowserHomeJobs } from "./browser-home-jobs.js";
 import { browserHomeTaskSnapshot } from "./browser-home-page.js";
 import { browserPageHandoff } from "../../../browser/browser-page-handoff.js";
 import { IDLE_BROWSER_STATE, type BrowserWindowEmitters } from "./browser-window-state.js";
@@ -32,17 +26,17 @@ export class BrowserWindowManager {
   #pendingDisplayUrl: string | undefined;
   #shellReady = false;
   readonly #emitters: BrowserWindowEmitters;
-  readonly #writeAccess = new BrowserWriteAccessGate();
-  readonly #operator: BrowserPageOperatorImpl;
+  readonly #page: BrowserPageOperation;
   readonly #agentController: BrowserAgentControllerImpl;
   readonly #agentStatus = new BrowserAgentStatusBridge(() =>
     this.#agentProjectionChanged());
   readonly #permissionStatus: BrowserPermissionStatusBridge;
   readonly #presentation = new BrowserWindowPresentation(() => {
     this.#host.tabs?.refreshInternalPresentation(); this.pushState(); });
-  readonly #originTracker: BrowserActiveOriginTracker;
-  readonly #review: BrowserReviewOrchestrator;
   readonly #host: BrowserWindowHost;
+  readonly #forms: BrowserPageForms;
+  /** Saved jobs without an application, on the page of a new tab. */
+  public readonly homeJobs = new BrowserHomeJobs(() => this.#host.tabs?.refreshHomeTask());
   public constructor(emitters: BrowserWindowEmitters) {
     this.#emitters = emitters;
     this.#permissionStatus = new BrowserPermissionStatusBridge(() => this.pushState());
@@ -50,53 +44,27 @@ export class BrowserWindowManager {
       this.#presentation,
       () => this.pushState(),
       () => this.#windowClosed(),
-      () => browserHomeTaskSnapshot(this.#agentStatus.get()),
-      () => this.openAgentTask(),
+      { homeTask: () => browserHomeTaskSnapshot(this.#agentStatus.get()), openTask: () => this.openAgentTask(), homeJobs: this.homeJobs },
     );
-    const resolver: ActiveTabResolver = { resolve: () => this.#resolveActive(),
-      openTabIds: () => (this.#host.tabs?.allTabs() ?? []).map((tab) => tab.id) };
-    const reviewStarter: ReviewStarter = {
-      start: (records, openFields) => this.#review.startReview(records, openFields),
-    };
-    const lifecycle: WriteAccessLifecycle = {
-      onGranted: () => this.#review.startCaptchaProbe(),
-      onRevoked: () => {
-        this.#review.stopCaptchaProbe();
-        this.#review.stopOverlay();
-      },
-    };
-    const filePicker: FilePicker = {
-      pick: (options) => pickLocalFiles(this.#host.window, options),
-    };
-    this.#operator = new BrowserPageOperatorImpl(
-      this.#writeAccess,
-      resolver,
-      reviewStarter,
-      lifecycle,
-      filePicker,
-    );
-    this.#originTracker = new BrowserActiveOriginTracker(this.#writeAccess, lifecycle.onRevoked);
+    this.#forms = new BrowserPageForms({
+      tabs: () => this.#host.tabs,
+      taken: () => this.#agentStatus.taskId() !== null,
+      mayWrite: () => this.#page.operator.checkWriteAccess().ok,
+      handOver: (page, show) => emitters.openPageInApp(page, show),
+      changed: () => this.pushState(),
+    });
+    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => { void this.#forms.guide.reviewFinished(outcome); });
     this.#agentController = new BrowserAgentControllerImpl({
       tabs: () => this.#host.tabs,
-      activeContext: () => this.#resolveActive(),
+      activeContext: () => this.#page.resolveActive(),
       requireControlAccess: () => this.#requireControlAccess(),
       readPage: (context) => readPageSnapshot(context.webContents),
       onDownloadsChanged: () => this.pushState(),
     });
-    this.#review = new BrowserReviewOrchestrator({
-      operator: this.#operator,
-      activeWebContents: () => activeTabContext(this.#host.tabs)?.webContents,
-      showTab: (tabId) => this.#host.tabs?.select(tabId),
-      presentation: () => ({ locale: this.#presentation.locale, theme: this.#presentation.theme }),
-      emitFillProgress: emitters.emitFillProgress,
-      emitReviewDecision: emitters.emitReviewDecision,
-      emitReviewComplete: emitters.emitReviewComplete,
-      emitCaptchaDetected: emitters.emitCaptchaDetected,
-    });
   }
   /** B3: 暴露操作接口给 Agent 工具链（经 IPC 桥接注入 runtime）。 */
   public get pageOperator(): BrowserPageOperator {
-    return this.#operator;
+    return this.#page.operator;
   }
   public get agentController(): BrowserAgentController {
     return this.#agentController;
@@ -111,6 +79,15 @@ export class BrowserWindowManager {
     const page = tab ? browserPageHandoff(tab) : null;
     if (page) this.#emitters.openPageInApp({ ...page, intent });
   }
+  /** The application form on the open page, and the saved job it belongs to. */
+  public get forms(): BrowserPageForms { return this.#forms; }
+  public openPageMenu(): void { openPageMenu(this); }
+  /** The page as the user sees it now, for keeping its jobs. Nothing on it is changed. */
+  public async readOpenPage(): Promise<{ snapshot: PageSnapshot; links: PageLink[] }> {
+    const { webContents } = this.#page.resolveActive();
+    return { snapshot: await readPageSnapshot(webContents), links: await readPageLinks(webContents) };
+  }
+  public requestInApp(request: BrowserAppRequest): void { this.#emitters.requestInApp(request); }
   public open(input?: BrowserOpenInput, hostInternal = false): BrowserState {
     const presentationChanged = this.#presentation.apply(input);
     const url = input?.url?.trim();
@@ -183,40 +160,31 @@ export class BrowserWindowManager {
     return this.#host.getState();
   }
 
-  // ---------- 内部：活跃标签解析 + 导航联动 ----------
-
-  #resolveActive(): ActiveTabContext {
-    const ctx = activeTabContext(this.#host.tabs);
-    if (!ctx) {
-      throw new Error("浏览器尚未打开或无活跃标签页，请先让用户打开要操作的页面");
-    }
-    return ctx;
-  }
-
   #requireControlAccess(): void {
-    const check = this.#operator.checkWriteAccess();
+    const check = this.#page.operator.checkWriteAccess();
     if (!check.ok) throw new Error(check.message);
   }
 
   public pushState(): void {
-    if (this.#originTracker.sync(this.#host.tabs)) this.#operator.contextChanged();
+    if (this.#page.originTracker.sync(this.#host.tabs)) this.#page.operator.contextChanged();
     const state = this.getState();
     this.#emitters.emitState(state);
-    if (this.#host.tabs) this.#emitters.emitShellState(this.#host.shellState(
+    if (this.#host.tabs) this.#emitters.emitShellState({ ...this.#host.shellState(
       this.#agentStatus.get(), this.#agentController.downloadSnapshot(),
       this.#permissionStatus.get(state.currentUrl),
-    ));
+    ), pageForm: this.#forms.guide.view() });
   }
 
   /**
    * B4: 用户点「中止填写」→ 转入 Overlay 让用户逐字段决定，
    * 已写入字段不能绕过审核直接生效。
    */
-  public abortFill(): void { this.#review.abortFill(); }
+  public abortFill(): void { this.#page.review.abortFill(); }
 
   public dispose(): void {
     this.#permissionStatus.dispose();
-    this.#review.dispose();
+    this.#forms.guide.stop();
+    this.#page.review.dispose();
     this.#agentController.dispose();
     this.#host.dispose();
   }
@@ -233,6 +201,8 @@ export class BrowserWindowManager {
       }
       for (const next of queued) tabs.newTab(next.url, next.displayUrl, next.hostInternal);
       this.#shellReady = true;
+      this.#forms.guide.start();
+      void this.homeJobs.refresh();
     }
     this.pushState();
   }
@@ -240,7 +210,8 @@ export class BrowserWindowManager {
   #windowClosed(): void {
     this.#pending = [];
     this.#shellReady = false;
-    this.#operator.revokeWriteAccess("browser-closed");
+    this.#forms.guide.stop();
+    this.#page.operator.revokeWriteAccess("browser-closed");
     this.#emitters.emitState({ ...IDLE_BROWSER_STATE });
   }
   #agentProjectionChanged(): void {
