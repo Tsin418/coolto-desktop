@@ -134,6 +134,12 @@ test("the role of an offer is read from the words that say what somebody is hire
     ["【星河科技】张同学，恭喜您被录用为 数据运营 岗位，请留意后续邮件。", "数据运营"],
     ["【星河科技】恭喜您被录用为XX岗位。", "XX"],
     ["【星河科技】拟录用您为基础架构部的后端开发工程师，欢迎加入。", "后端开发工程师"],
+    ["【星河科技】恭喜您获得星河科技的 Offer！岗位：Java开发工程师，薪资：18K*14薪。", "Java开发工程师"],
+    ["【星河科技】录用通知 岗位：插画师 薪资：每日300元", "插画师"],
+    ["【星河科技】我们决定录用您为C++开发工程师，薪资20000元/月。", "C++开发工程师"],
+    ["【星河科技】我们决定聘用您为高级UI/UX设计师。", "高级UI/UX设计师"],
+    ["We are delighted to offer you the role of Marketing Associate. Welcome!", "Marketing Associate"],
+    ["【星河科技】恭喜您被录用为我们的一员！", undefined],
   ]) {
     const found = read(text!);
     assert.deepEqual([found.update?.change, found.names.roleName], ["offer", role], text);

@@ -68,6 +68,7 @@ export function readOfferTerms(text: string, today: string): OfferTerms {
       if (rate !== "range") {
         const currency = currencyOf(clause);
         salaries.set(rate.salary, { salaryPeriod: rate.salaryPeriod, ...currency ? { currency } : {} });
+        if (rate.extra) bonus.push(rate.extra.replace(/^[\s(（]+/u, "").replace(/[)）]$/u, ""));
       }
       continue;
     }
