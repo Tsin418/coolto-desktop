@@ -19,6 +19,8 @@ const MAX_TITLE_LENGTH = 60;
 const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
 
 const BULLET = /^\s*[-•·●*]\s/u;
+/** A line that says how to send the application, not what a job asks for. */
+const HOW_TO_APPLY = /[a-z0-9._%+-]@[a-z0-9-]+\.[a-z]|简历.{0,12}(?:发送|发至|发到|投递|投至)|投递(?:邮箱|方式|链接|地址)|邮件(?:标题|主题)|网申(?:链接|地址|截止)|(?:投递|报名|申请)截止|send (?:us )?(?:your )?(?:cv|resume)|apply (?:via|at|to|by)\b/iu;
 /** The heading above jobs that only stand beside the one that is described. */
 export function isOtherJobsHeading(line: string): boolean {
   return line.length <= 80 && OTHER_JOBS.test(line.replace(/^#{1,6} +/u, "").trim());
@@ -57,11 +59,20 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
   // neither get lost nor lend its requirements to the others.
   const unnamed = new Set(described.slice(0, start).filter((at) => at < start)).size > 1;
   const shared = !unnamed && above.length <= MAX_SHARED_LENGTH ? above : "";
-  const parts = jobs.map(({ title, at }, index) => {
-    const own = lines.slice(at, jobs[index + 1]?.at).join("\n").trim();
-    return { title, text: shared ? `${shared}\n\n${own}` : own };
-  });
+  const owns = jobs.map(({ at }, index) => lines.slice(at, jobs[index + 1]?.at).join("\n").trim());
+  const below = saidBelowAll(owns);
+  const parts = jobs.map(({ title }, index) => ({ title,
+    text: [shared, owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
   return [...(unnamed ? [{ title: firstLine(above), text: above }] : []), ...parts].slice(0, MAX_PARTS);
+}
+
+/** How to apply, written once under the last job: it holds for all of them unless a job says its own. */
+function saidBelowAll(owns: readonly string[]): string {
+  if (owns.slice(0, -1).some((own) => HOW_TO_APPLY.test(own))) return "";
+  const last = owns.at(-1)!.split("\n");
+  let from = last.length;
+  while (from > 1 && (!last[from - 1]!.trim() || HOW_TO_APPLY.test(last[from - 1]!))) from -= 1;
+  return last.slice(from).join("\n").trim();
 }
 
 function firstLine(text: string): string {

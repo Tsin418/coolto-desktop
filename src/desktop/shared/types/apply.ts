@@ -8,6 +8,8 @@ export type {
 
 /** What the app has ready for applying to one job. */
 export interface ApplyPackage {
+  /** No name is saved, so neither the mail nor the file carries one. */
+  unnamed?: true;
   draft: ApplyDraft;
   /** Plain texts from what is saved, for the ways nobody has written anything for. */
   templates: Record<ApplyWay, ApplyWords>;

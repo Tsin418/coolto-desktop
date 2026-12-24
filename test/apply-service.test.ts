@@ -168,3 +168,11 @@ test("what the page sends is checked", () => {
   assert.throws(() => parseWrite({ requestId: "r", jdId: "job", way: "chat", resume: { kind: "path", id: "C:/x" } }), /选一份简历/u);
   assert.throws(() => parseDelivery({ jdId: "job", delivery: { email: null, mailSubject: null, attachmentName: null, deadline: "2027-02-31" } }), /日期无效/u);
 });
+
+// A kept resume file with no personal details gave a mail and a file without the sender's name, unsaid.
+test("the panel is told when no name is saved", async () => {
+  const { service: named } = service();
+  assert.equal((await named.get("job")).unnamed, undefined);
+  const { service: apply } = service({ profile: async () => ({ fullName: null }) as never });
+  assert.equal((await apply.get("job")).unnamed, true);
+});

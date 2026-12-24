@@ -15,6 +15,8 @@ const props = defineProps<{
   /** Brackets in the name of the job are not gaps. */
   jobName: string;
   hasResume: boolean;
+  /** No name is saved to put into the title and the file name. */
+  unnamed?: boolean | undefined;
   // The resume row above already offers to show an exported file.
   exported: boolean;
   busy: boolean;
@@ -73,5 +75,6 @@ const hint = computed(() => open.value.length
       </button>
     </div>
     <p v-if="hint" class="apply-warning" role="status">{{ hint }}</p>
+    <p v-if="unnamed" class="apply-warning" role="status">{{ $t('还没填姓名，邮件标题和附件名里没有你的名字。在左下角「个人信息」里填上。') }}</p>
   </section>
 </template>

@@ -394,3 +394,27 @@ test("an unprepared interview of tomorrow stands above old results, and a test i
   assert.ok(page.has("准备笔试"));
   page.unmount();
 });
+
+// After an offer was accepted the top of the page said there was nothing to do, above the list of what was left.
+test("what an accepted offer leaves open is the next step, not looking for more jobs", async () => {
+  const { nextStep } = await import("../src/desktop/renderer/src/today/today-next-step.js" as string);
+  const agenda = { interviews: [], results: [], reminders: [], deadlines: [], jobs: [{ id: "j", title: "BE" }], followUps: [],
+    wrapUp: { accepted: { companyName: "蓝湖" }, offers: [{ id: "a" }], interviews: [] } };
+  const step = nextStep(agenda, { aiReady: true, hasResume: true, hasJobs: true, hasApplications: true }, 0, Date.now());
+  assert.equal(step.title, "已接受 蓝湖 的 Offer");
+  assert.equal(step.detail, "还有 1 项没收尾。");
+  assert.deepEqual(step.action, { kind: "section", section: "wrapUp" });
+});
+
+// Without a model the top of the page kept asking to connect one, over an interview two days away.
+test("somebody tracking applications without a model is told about the interview, not about setup", async () => {
+  const page = await open({
+    hasApiKey: false, resumes: [],
+    applications: [applicationRecord("云帆", { companyName: "云帆网络", status: "interviewing" })],
+    interviews: [over(0, { scheduledAt: ahead(46) })],
+  });
+  assert.match(page.next().text, /云帆网络的面试：[^：]*(天|周|月)/u);
+  await page.click("查看面试");
+  assert.deepEqual(page.events, ["openApplication 云帆 round"]);
+  page.unmount();
+});

@@ -7,7 +7,7 @@ import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-te
 const HOUR = 3_600_000;
 const PREPARE_WITHIN = 48 * HOUR;
 
-export type TodaySectionId = "results" | "held" | "reminders" | "followUps";
+export type TodaySectionId = "results" | "held" | "reminders" | "followUps" | "wrapUp";
 export type TodayStepAction =
   | { kind: "join"; url: string }
   | { kind: "open"; applicationId: string; interviewId: string }
@@ -41,21 +41,23 @@ export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: numb
         : { button: translate("查看面试"), action: { kind: "open", ...target } },
     };
   }
-  if (!setup.aiReady) return step("先连接你的 AI 模型", "填好自己的 API，就能找岗位、改简历、写沟通消息。", "连接模型", { kind: "connect" });
-  if (!setup.hasResume) return step("放进你的简历", "有了简历，才能挑岗位和投递。", "导入简历", { kind: "resume" });
+  // Somebody who keeps track without a model chose that: what is due leads, not the setup.
+  const byHand = !setup.aiReady && setup.hasApplications;
+  if (!setup.aiReady && !byHand) return step("先连接你的 AI 模型", "填好自己的 API，就能找岗位、改简历、写沟通消息。", "连接模型", { kind: "connect" });
+  if (!setup.hasResume && !byHand) return step("放进你的简历", "有了简历，才能挑岗位和投递。", "导入简历", { kind: "resume" });
   // Then what cannot be caught up on after today or tomorrow; old results and reminders can wait a day.
-  return (heldCount ? waitingForUser(agenda, heldCount) : undefined) ?? closingSoon(agenda, now) ??
-    waitingForUser(agenda, heldCount) ?? ahead(agenda, now) ?? (setup.hasApplications || setup.hasJobs
+  return (heldCount ? waitingForUser(agenda, heldCount) : undefined) ?? closingSoon(agenda, now, byHand) ??
+    waitingForUser(agenda, heldCount) ?? leftOpen(agenda) ?? ahead(agenda, now, byHand) ?? (setup.hasApplications || setup.hasJobs
     ? step("今天没有要处理的事", "可以再找几个合适的岗位。", "找岗位", { kind: "jobs" })
     : step("去找第一个岗位", "说说想找什么，或者粘贴一个岗位链接。", "找岗位", { kind: "jobs" }));
 }
 
 /** What is over after tomorrow: a last day, or an interview of tomorrow nothing was prepared for. */
-function closingSoon(agenda: TodayAgenda, now: number): TodayStep | undefined {
+function closingSoon(agenda: TodayAgenda, now: number, byHand: boolean): TodayStep | undefined {
   const until = endOfDay(now, 1);
   const closing = agenda.deadlines[0];
   const interview = agenda.interviews.find((item) => !item.prepared && item.start < until);
-  if (interview && !(closing && closing.at < interview.start)) return prepareStep(interview, now);
+  if (interview && !(closing && closing.at < interview.start)) return prepareStep(interview, now, byHand);
   return closing && closing.at < until ? deadlineStep(closing, now) : undefined;
 }
 
@@ -69,10 +71,20 @@ function waitingForUser(agenda: TodayAgenda, heldCount: number): TodayStep | und
   return late ? counted("有 {count} 条提醒到期了", late, "做完就勾掉，来不及就推迟。", "看提醒", "reminders") : undefined;
 }
 
+/** After an accepted offer, closing what is left comes before looking for more. */
+function leftOpen({ wrapUp }: TodayAgenda): TodayStep | undefined {
+  if (!wrapUp) return undefined;
+  return {
+    title: translateFormat("已接受 {company} 的 Offer", { company: wrapUp.accepted.companyName }),
+    detail: translateFormat("还有 {count} 项没收尾。", { count: wrapUp.offers.length + wrapUp.interviews.length }),
+    button: translate("去收尾"), action: { kind: "section", section: "wrapUp" },
+  };
+}
+
 /** What is worth starting now. */
-function ahead(agenda: TodayAgenda, now: number): TodayStep | undefined {
+function ahead(agenda: TodayAgenda, now: number, byHand: boolean): TodayStep | undefined {
   const interview = agenda.interviews.find((item) => !item.prepared && item.start - now < PREPARE_WITHIN);
-  if (interview) return prepareStep(interview, now);
+  if (interview) return prepareStep(interview, now, byHand);
   const deadline = agenda.deadlines[0];
   if (deadline) return deadlineStep(deadline, now);
   const job = agenda.jobs[0];
@@ -88,8 +100,16 @@ function ahead(agenda: TodayAgenda, now: number): TodayStep | undefined {
     : undefined;
 }
 
-function prepareStep({ application, interview, start }: TodayInterview, now: number): TodayStep {
+function prepareStep({ application, interview, start }: TodayInterview, now: number, byHand: boolean): TodayStep {
   const test = interview.interviewType === "assessment";
+  // Preparing is the model's work; without one the interview itself is what to look at.
+  if (byHand) {
+    return {
+      title: translateFormat("{company}的面试：{when}", { company: application.companyName, when: dayLabel(start, now) }),
+      detail: `${timeLabel(start, now)} · ${roundLabel(interview)}`,
+      button: translate("查看面试"), action: { kind: "open", applicationId: application.id, interviewId: interview.id },
+    };
+  }
   return {
     title: translateFormat(test ? "准备{company}的笔试" : "准备{company}的面试", { company: application.companyName }),
     detail: `${timeLabel(start, now)} · ${roundLabel(interview)}`,
