@@ -60,7 +60,7 @@ test("tests, group and AI interviews are told apart", () => {
     assert.equal(update?.change, "screening", text);
     assert.deepEqual([update?.deadline?.title, update?.deadline?.dueAt], [title, dueAt]);
   }
-  assert.deepEqual(read("【牛客网】青岚网络邀请您参加在线笔试，请于12月27日20:00前完成").names, {},
+  assert.deepEqual(read("【牛客网】青岚网络邀请您参加在线笔试，请于12月27日20:00前完成").names, { companyName: "青岚网络" },
     "the platform that sends the test is not the company");
 });
 
@@ -99,4 +99,17 @@ test("what can be read in two ways is left to the Agent", () => {
   ] as const) {
     assert.deepEqual([read(text).update, read(text).doubt], [null, doubt], text.slice(0, 40));
   }
+});
+
+test("what is no appointment, or takes one back, is left to the Agent", () => {
+  for (const text of [
+    "张三，今天下午4点有空来面试吗",
+    "宣讲会邀请：星河科技2027校园招聘宣讲会，12月28日19:00，清华大学主楼，现场可投递简历、安排面试",
+    "【星河科技】您好，因系统故障，请忽略刚才发送的面试取消通知，面试照常进行。",
+    "【星河科技】12月28日的面试请您带上作品集，另外入职体检安排在12月30日9:00。",
+    "您好，您投递的岗位已关闭，简历已转至人才库",
+  ]) assert.equal(read(text).update, null, text);
+  assert.deepEqual(read("面试邀请\n公司：青岚网络\n职位：前端开发\n时间：2026-12-28 14:00\n地点：北京市朝阳区望京SOHO T1").names,
+    { companyName: "青岚网络", roleName: "前端开发" });
+  assert.deepEqual(read("【智联招聘】张三，星河科技有限公司邀请您参加面试，时间：12月29日 10:00").names, { companyName: "星河科技有限公司" });
 });

@@ -54,7 +54,7 @@ test("a notice about an unrecorded application adds it, with the names the user 
   const { notices, applications, jobs } = await dialog();
   const text = "【牛客网】您好，青岚网络邀请您参加在线笔试，请于12月27日20:00前完成";
   const first = seen(await notices.check({ text }));
-  assert.deepEqual(first.target, { companyName: "", roleName: "" }, "the test platform is not taken for the company");
+  assert.deepEqual(first.target, { companyName: "青岚网络", roleName: "" }, "the test platform is not taken for the company");
   assert.equal(first.update, null);
   const second = seen(await notices.check({ text, target: { companyName: "青岚网络", roleName: "测试工程师" } }));
   assert.deepEqual([facts(second)["待办"], facts(second)["截止时间"]], ["完成笔试", "2026-12-27 20:00 (Asia/Shanghai)"]);

@@ -18,7 +18,7 @@ export function noticePlace(text: string): string | undefined {
   }
   if (urls.size > 0) return undefined;
   const address = /(?:面试地[点址]|笔试地[点址]|公司地址|地\s*[点址]|\b(?:location|address))\s*[:：]\s*([^\n。；;]{4,120})/iu.exec(text)?.[1]
-    ?.split(/[，,]\s*(?=联系|电话|请|携带|到|届时|如|并|期待|收到|找)/u)[0];
+    ?.split(/[，,]\s*(?=联系|电话|请|需|务必|携带|到|届时|如|并|期待|收到|找)/u)[0];
   const number = /(?:腾讯会议|会议号|会议\s*ID|meeting id)[^\d\n]{0,8}\d(?:[\d -]{7,13})\d/iu.exec(text)?.[0];
   return address?.trim() ?? number?.trim();
 }

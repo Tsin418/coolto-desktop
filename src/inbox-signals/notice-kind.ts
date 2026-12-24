@@ -4,8 +4,12 @@ import type { InterviewType } from "../tracker/child-types.js";
 export type NoticeKind =
   | "rejected" | "offer" | "canceled" | "changed" | "invited" | "assessment" | "confirmed" | "screening";
 
-/** "如需改期请联系我们" is an offer of help, no news. */
-const CONDITION = /如果|如需|如有|如您|如无|如未|如不|如遇|如因|假如|倘若|若您?|万一|否则|是否|\b(?:if|should you|in case|unless|whether)\b/iu;
+/** "如需改期请联系我们" is an offer of help, no news; "周五下午有空来面试吗" is no appointment yet. */
+const CONDITION = /[吗嘛么]$|有空|方便(?:的话|时|吗|面试|参加|过来)|哪天|什么时候|\bare you (?:available|free)\b|如果|如需|如有|如您|如无|如未|如不|如遇|如因|假如|倘若|若您?|万一|否则|是否|\b(?:if|should you|in case|unless|whether)\b/iu;
+/** Events an applicant can visit; "现场面试" in their text is no invitation of the user. */
+const EVENT = /宣讲会|双选会|招聘会|直播|开放日|\b(?:career fair|info(?:rmation)? session|webinar|open day)\b/iu;
+/** Takes back something said before, which nobody can tell from this text alone. */
+const TAKEN_BACK = /照常|误发|发错|更正|作废|忽略(?!.{0,2}[本此该])|\b(?:disregard|ignore)\b/iu;
 /** What is over already: "您已通过笔试" invites to no test. */
 const PAST = /已(?:经)?(?:通过|完成|结束)|通过了|顺利通过|恭喜您?通过|(?:have|has) (?:passed|completed)/iu;
 
@@ -13,7 +17,7 @@ const INTERVIEW = /面试|初试|复试|面谈|[一二三四终群初]面(?!试|
 const TEST = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:online|coding|skills?) (?:assessment|test|challenge)\b|\bassessment\b/iu;
 export const AI_INTERVIEW = /AI\s*(?:视频)?(?:面试|初面|面)|智能面试|\bAI(?:-based)? interview\b/iu;
 const REJECTED = new RegExp([
-  "很遗憾|遗憾(?:地|的是)|未能(?:进入|通过|入选)|(?:未|没有|没)通过(?:本次|此次|我司|我们的|简历|初|面试|笔试|测评|筛选|评估|审核|，|$)|(?:经历|背景|岗位|职位|需求|要求).{0,12}(?:暂不|不太?)(?:匹配|合适|符合)|不予录用|(?:简历|资料)(?:将|已).{0,6}人才库",
+  "很遗憾|遗憾(?:地|的是)|未能(?:进入|通过|入选)|(?:未|没有|没)通过(?:本次|此次|我司|我们的|简历|初|面试|笔试|测评|筛选|评估|审核|，|$)|(?:经历|背景|岗位|职位|需求|要求).{0,12}(?:暂不|不太?)(?:匹配|合适|符合)|不予录用",
   "\\bunfortunately\\b|\\bregret to inform\\b|\\bnot (?:be )?(?:mov(?:e|ing)|proceed(?:ing)?) (?:forward|ahead|with)\\b|\\bdecided (?:not to|to (?:move|go) (?:forward|ahead) with other)\\b|\\bother candidates\\b",
 ].join("|"), "iu");
 const OFFER = new RegExp([
@@ -40,6 +44,7 @@ export function noticeSentences(text: string): NoticeSentence[] {
 export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean): NoticeKind | null {
   const facts = sentences.filter((item) => !item.condition).map((item) => item.text);
   const says = (pattern: RegExp): boolean => facts.some((item) => pattern.test(item));
+  if (says(EVENT) || says(TAKEN_BACK)) return null;
   // "笔试已通过，邀请您参加面试": only what lies ahead tells which of the two it is.
   const ahead = sentences.filter((item) => !item.condition).flatMap((item) =>
     item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");

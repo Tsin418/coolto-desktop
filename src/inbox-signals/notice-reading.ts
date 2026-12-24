@@ -62,7 +62,10 @@ export function readNotice(text: string, input: { now: number; deviceZone: strin
   }
   const event = onlyTime(events);
   const timeQuote = event && quoteOf(event);
-  if (!event || !timeQuote) return unsure("time");
+  // "12月28日的面试，入职体检 12月30日 9:00": the hour belongs to something else.
+  const otherDay = times.some((item) => !item.minutes && !item.deadline &&
+    item.days.some((day) => day >= today && !event?.days.includes(day)));
+  if (!event || !timeQuote || otherDay || /体检|入职|报到/u.test(timeQuote)) return unsure("time");
   const zone = event.zone ? zoneFields(event) : {};
   if (!zone) return unsure("time");
   const roundNumber = noticeRound(sentences);
