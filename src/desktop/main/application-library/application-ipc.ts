@@ -20,14 +20,17 @@ export const APPLICATION_IPC_CHANNELS = [
   "applications:prepare-transition",
   "applications:prepare-delete",
   "applications:execute-proposal",
+  "applications:restore-deleted",
 ] as const;
 
 export function registerApplicationIpc(
   ipcMain: IpcMain,
   getStore: () => Promise<ApplicationSyncStore>,
   getProposals: () => Promise<ApplicationProposalService>,
-  onDeleted?: (applicationId: string) => Promise<void>,
+  /** Drops what else belongs to a deleted application; the result puts it back. */
+  onDeleted?: (applicationId: string) => Promise<(() => Promise<void>) | void>,
 ): void {
+  const restores = new Map<string, () => Promise<void>>();
   ipcMain.handle(
     "applications:list",
     async (_event, raw?: unknown) =>
@@ -70,8 +73,18 @@ export function registerApplicationIpc(
     "applications:execute-proposal",
     async (_event, raw: unknown) => {
       const result = await (await getProposals()).execute(parseProposalId(raw));
-      if (!("companyName" in result)) await onDeleted?.(result.id);
+      if (!("companyName" in result)) {
+        const restore = await onDeleted?.(result.id);
+        if (restore) restores.set(result.id, restore);
+      }
       return result;
     },
   );
+  ipcMain.handle("applications:restore-deleted", async (_event, raw: unknown) => {
+    const id = parseApplicationId(raw);
+    const restored = await (await getStore()).restoreApplication(id);
+    await restores.get(id)?.();
+    restores.delete(id);
+    return restored;
+  });
 }

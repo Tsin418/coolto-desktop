@@ -16,6 +16,7 @@ import type { ResumeLibraryEntry } from "../../../resume/library/types.js";
 import type { ResumeFull } from "../../../resume/types.js";
 import type {
   ApplicationCreateInput,
+  ApplicationDeleteHandle,
   ApplicationListOptions,
   ApplicationListResult,
   ApplicationRecord,
@@ -180,10 +181,12 @@ export interface DesktopApi {
     prepareCreate(input: ApplicationCreateInput): Promise<ApplicationWriteProposal>;
     prepareUpdate(input: ApplicationPrepareUpdateRequest): Promise<ApplicationWriteProposal>;
     prepareTransition(input: ApplicationTransitionRequest): Promise<{ id: string }>;
-    prepareDelete(applicationId: string): Promise<{ id: string }>;
+    prepareDelete(applicationId: string): Promise<ApplicationDeleteHandle>;
     executeProposal(
       proposalId: string,
     ): Promise<ApplicationRecord | ApplicationTombstone>;
+    /** Takes back a delete made since the app was started. */
+    restoreDeleted(applicationId: string): Promise<ApplicationRecord>;
   };
   tracker: {
     detail(applicationId: string): Promise<ApplicationTrackerDetail>;

@@ -150,6 +150,8 @@ export interface ApplicationResumeOption extends ApplicationReferenceOption {
 /** An original resume file the user uploaded, as the form offers it. */
 export interface ApplicationFileOption extends ApplicationReferenceOption {
   type: "pdf" | "docx";
+  /** The one the user marked as their first choice. */
+  preferred?: true;
 }
 
 export interface ApplicationReferenceOptions {
@@ -184,6 +186,12 @@ export interface ApplicationWriteProposal {
   resumeContentHashSnapshot: string;
   duplicate: ApplicationDuplicateWarning | null;
   preparedAt: string;
+}
+
+/** A prepared delete; `job` names the bare job that would be deleted with it. */
+export interface ApplicationDeleteHandle {
+  id: string;
+  job?: { title: string; company: string };
 }
 
 export interface ApplicationTombstone {

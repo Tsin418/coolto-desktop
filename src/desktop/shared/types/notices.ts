@@ -1,3 +1,4 @@
+import type { ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationStatus } from "../../../tracker/types.js";
 import type { NewApplicationNames } from "../../../inbox-signals/mail-update-types.js";
 
@@ -31,6 +32,8 @@ export type NoticeCheckView = {
   target: NoticeTarget | null;
   /** What saving writes, in the words of the confirmation card. */
   update: { id: string; facts: { label: string; value: string }[]; warnings: string[] } | null;
+  /** Of an offer notice: the terms to check and correct before saving, on top of what is stored. */
+  offer?: { values: ApplicationOffer; periodUnknown: boolean };
   /** Why nothing can be saved for this application. */
   problem: string | null;
 };

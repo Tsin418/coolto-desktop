@@ -14,10 +14,11 @@ export function toReminder(entity: LocalEntity): Reminder {
     remindAt: reminderInstant(dateString(entity.payload.remindAt, "reminder.remindAt")),
     status: enumValue(entity.payload.status, STATUSES, "reminder.status"),
     deliveredAt: nullableDate(entity.payload.deliveredAt, "reminder.deliveredAt"),
+    ...entity.payload.dueAt ? { dueAt: dateString(entity.payload.dueAt, "reminder.dueAt") } : {},
   };
 }
 
-export function reminderWritePayload(applicationId: string, input: ReminderInput) {
+export function reminderWritePayload(applicationId: string, input: ReminderInput, previous?: Reminder) {
   const title = input.title.trim();
   if (!title || [...title].length > 240) throw new Error("提醒标题应为 1–240 字");
   const remindAt = reminderInstant(input.remindAt);
@@ -25,7 +26,10 @@ export function reminderWritePayload(applicationId: string, input: ReminderInput
   if (input.deliveredAt && !Number.isFinite(Date.parse(input.deliveredAt))) {
     throw new Error("提醒送达时间无效");
   }
+  const dueAt = input.dueAt === undefined ? previous?.dueAt : input.dueAt;
+  if (dueAt && !Number.isFinite(Date.parse(dueAt))) throw new Error("截止时间无效");
   return {
+    ...dueAt ? { dueAt } : {},
     applicationId, interviewRoundId: input.interviewRoundId?.trim() || null,
     title, remindAt, status: input.status,
     deliveredAt: input.deliveredAt ?? null,
@@ -37,7 +41,7 @@ export function localReminder(
   previous?: Reminder,
 ): Record<string, unknown> {
   return {
-    id, ...reminderWritePayload(applicationId, input), entityVersion: previous?.entityVersion ?? 1,
+    id, ...reminderWritePayload(applicationId, input, previous), entityVersion: previous?.entityVersion ?? 1,
     createdAt: previous?.createdAt ?? now, updatedAt: now,
   };
 }

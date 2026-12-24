@@ -5,7 +5,7 @@ import { computed } from "vue";
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
 import { STATUS_LABELS, syncProblem } from "../tracker/application-labels";
 import { APPLICATION_DRAG_TYPE, applicationStage } from "../tracker/application-board";
-import { OFFER_DECISION_LABELS, replyByLabel, salaryLabel } from "../tracker/offer-labels";
+import { OFFER_DECISION_LABELS, replyByLabel, salaryLabel, totalLabel } from "../tracker/offer-labels";
 import { dayTime } from "../tracker/schedule-time";
 import { trackerNow } from "../tracker/tracker-clock";
 import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } from "../tracker/upcoming";
@@ -34,7 +34,7 @@ const offerFacts = computed(() => {
   const { offer, status } = props.application;
   if (!offer || status !== "offer") return [];
   const open = offer.decision === "pending";
-  return [salaryLabel(offer), open ? replyByLabel(offer, trackerNow.value) : OFFER_DECISION_LABELS[offer.decision]].filter(Boolean);
+  return [salaryLabel(offer) || totalLabel(offer), open ? replyByLabel(offer, trackerNow.value) : OFFER_DECISION_LABELS[offer.decision]].filter(Boolean);
 });
 const nextInterview = computed(() => upcomingInterview(props.interviews, trackerNow.value));
 const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value));

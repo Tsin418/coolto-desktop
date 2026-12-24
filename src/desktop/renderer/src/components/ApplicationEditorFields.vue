@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Plus } from "@lucide/vue";
+import { Plus, Star } from "@lucide/vue";
 import { computed } from "vue";
 import type { ApplicationRecord, ApplicationReferenceOptions } from "@desktop/types";
 import {
@@ -43,6 +43,12 @@ const resumeOptions = computed<DialogSelectOption[]>(() => [
 ]);
 const withReferral = computed(() =>
   model.value.deliveryMethod === "referral" || Boolean(model.value.referralCode));
+/** Offered, never chosen on its own: what was sent is for the user to say. */
+const preferred = computed(() => props.current ? undefined
+  : assets.available.value.files?.find((file) => file.preferred && file.id !== model.value.resumeFileId));
+const usePreferred = (): void => {
+  Object.assign(model.value, { resumeId: "", resumeFileId: preferred.value!.id });
+};
 const resumeChoice = computed({
   get: () => resumeChoiceOf(model.value),
   set: (choice) => { Object.assign(model.value, resumeFieldsOf(choice)); },
@@ -81,6 +87,10 @@ const resumeChoice = computed({
         <span>{{ $t('投递简历') }}</span>
         <DialogSelect v-model="resumeChoice" :options="resumeOptions" />
       </label>
+      <button v-if="preferred" class="tracker-form-add tracker-form-use-preferred" type="button"
+        :title="preferred.title" @click="usePreferred">
+        <Star :size="13" aria-hidden="true" />{{ $t('用首选简历') }}
+      </button>
       <button class="tracker-form-add tracker-form-add-file" type="button"
         :disabled="assets.adding.value" @click="assets.addFile">
         <Plus :size="13" aria-hidden="true" />{{ $t('添加 PDF 或 Word 文件') }}

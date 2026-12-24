@@ -1,6 +1,8 @@
 import { Notification, type BrowserWindow } from "electron";
 
 import type { InterviewRound, Reminder } from "../../../tracker/child-types.js";
+import { deadlineNoticeText } from "../../../tracker/deadline-notice-text.js";
+import { deadlineNotice } from "../../../tracker/deadline-reminders.js";
 import { interviewNoticeText } from "../../../tracker/interview-notice-text.js";
 import { interviewNotice } from "../../../tracker/interview-reminders.js";
 import { reminderNotificationText } from "../../../tracker/reminder-schedule.js";
@@ -71,6 +73,17 @@ function noticeText(
   ledger: LocalSyncStore, reminder: Reminder, missed: boolean,
 ): { title: string; body: string } {
   const application = ledger.getEntity("application", reminder.applicationId)?.payload;
+  const deadline = deadlineNotice(reminder.id);
+  if (deadline) {
+    const task = deadline.kind === "due" ? ledger.getEntity("reminder", deadline.sourceId)?.payload : undefined;
+    const due = task?.dueAt ?? (application?.offer as { replyBy?: string } | undefined)?.replyBy;
+    if (typeof due === "string") {
+      return deadlineNoticeText({
+        notice: deadline, due, task: task as { title: string } | undefined, application,
+        now: Date.now(), language: hostLanguage(),
+      });
+    }
+  }
   const notice = interviewNotice(reminder.id);
   const interview = notice && ledger.getEntity("interview_round", notice.interviewId)?.payload;
   return notice && interview

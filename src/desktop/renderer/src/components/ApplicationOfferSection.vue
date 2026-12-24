@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { Pencil } from "@lucide/vue";
+import { Bell, BellOff, Pencil } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ApplicationOffer } from "@desktop/types";
+import { offerKey } from "../../../../tracker/deadlines";
+import { useInterviewReminderSwitch } from "../tracker/interview-reminder-switch";
 import { trackerNow } from "../tracker/tracker-clock";
-import { OFFER_DECISION_LABELS, replyByLabel, salaryLabel, yearlyLabel } from "../tracker/offer-labels";
+import { dayText, OFFER_DECISION_LABELS, replyByLabel, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
 
-const props = defineProps<{ offer: ApplicationOffer | null | undefined }>();
+const props = defineProps<{
+  offer: ApplicationOffer | null | undefined;
+  applicationId: string;
+  /** The status still waits for the answer, so there is something to remind of. */
+  open?: boolean;
+}>();
 defineEmits<{ edit: [] }>();
+
+const reminder = useInterviewReminderSwitch();
+const key = computed(() => offerKey(props.applicationId));
+const silent = computed(() => reminder.muted.value.has(key.value));
+const reminds = computed(() => props.open && props.offer?.decision === "pending" && Boolean(props.offer.replyBy) &&
+  props.offer.replyBy! >= new Date(trackerNow.value).toLocaleDateString("sv-SE"));
 
 const rows = computed(() => {
   const { offer } = props;
@@ -15,8 +28,11 @@ const rows = computed(() => {
   return [
     { label: "税前薪资", value: salaryLabel(offer) },
     { label: "一年税前合计", value: offer.salaryPeriod === "month" ? yearlyLabel(offer) : "" },
+    { label: "总包（一年）", value: totalLabel(offer) },
+    { label: "签字费和奖金", value: offer.bonus ?? "" },
     { label: "城市", value: offer.city ?? "" },
     { label: "最晚答复", value: replyByLabel(offer, trackerNow.value) },
+    { label: "入职日期", value: dayText(offer.startDate) },
     { label: "决定", value: OFFER_DECISION_LABELS[offer.decision] },
     { label: "备注", value: offer.note ?? "" },
   ].filter((row) => row.value);
@@ -32,6 +48,11 @@ const rows = computed(() => {
     <dl v-if="rows.length" class="tracker-detail-list">
       <div v-for="row in rows" :key="row.label"><dt>{{ $t(row.label) }}</dt><dd>{{ row.value }}</dd></div>
     </dl>
-    <p v-else class="tracker-child-hint">{{ $t('记下薪资、城市和答复期限，有两个以上时可以并排对比。') }}</p>
+    <button v-if="reminds" type="button" class="offer-remind" :aria-pressed="!silent" :disabled="reminder.saving.value"
+      @click="reminder.toggle(key)">
+      <component :is="silent ? BellOff : Bell" :size="13" aria-hidden="true" />
+      {{ silent ? $t('答复提醒已关，点一下打开') : $t('截止前 1 天和当天早上提醒') }}</button>
+    <p v-if="reminder.failure.value" class="tracker-dialog-error" role="alert">{{ reminder.failure.value }}</p>
+    <p v-if="!rows.length" class="tracker-child-hint">{{ $t('记下薪资、城市和答复期限，有两个以上时可以并排对比。') }}</p>
   </section>
 </template>

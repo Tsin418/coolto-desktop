@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Bell, CalendarClock, ChevronLeft, ChevronRight, ExternalLink, TriangleAlert, Video } from "@lucide/vue";
+import { Bell, CalendarClock, Flag, ChevronLeft, ChevronRight, ExternalLink, TriangleAlert, Video } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types";
+import { taskName } from "../../../../tracker/deadlines";
 import { meetingAccess } from "../../../../tracker/meeting-link";
 import { desktopApi } from "../lib/desktop-api";
 import { shortDate } from "../lib/short-date";
@@ -45,10 +46,12 @@ const range = computed(() => {
         <h3>{{ dayName(day.items[0]!.at, trackerNow) }}</h3>
         <article v-for="item in day.items" :key="item.id" :class="{ past: item.end < trackerNow }">
           <button class="tracker-week-open" type="button" @click="$emit('open', item.application)">
-            <time :datetime="item.at">{{ clockTime(item.at) }}</time>
-            <component :is="item.interview ? CalendarClock : Bell" :size="14" aria-hidden="true" />
+            <time :datetime="item.at">{{ item.deadline?.kind === 'offer' ? $t('当天') : clockTime(item.at) }}</time>
+            <component :is="item.interview ? CalendarClock : item.deadline ? Flag : Bell" :size="14" aria-hidden="true" />
             <span>
-              <strong>{{ item.reminder ? item.reminder.title : item.application.companyName }}</strong>
+              <strong>{{ item.reminder ? item.reminder.title : item.deadline ? item.deadline.reminder
+                ? $tf('截止：{task}', { task: taskName(item.deadline.reminder) }) : $t('Offer 最晚答复')
+                : item.application.companyName }}</strong>
               <small>{{ item.interview
                 ? `${$tf('第 {round} 轮', { round: item.interview.roundNumber })} · ${INTERVIEW_TYPE_LABELS[item.interview.interviewType]} · ${item.application.roleName}`
                 : `${item.application.companyName} · ${item.application.roleName}` }}</small>

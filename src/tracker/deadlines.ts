@@ -1,0 +1,73 @@
+import type { Reminder } from "./child-types.js";
+import type { ApplicationStatus } from "./types.js";
+
+/** What an offer or a test has to be answered or handed in by. Nothing here is stored. */
+export interface DeadlineApplication {
+  id: string;
+  status: ApplicationStatus;
+  updatedAt: string;
+  offer?: { replyBy: string | null; decision: string } | null | undefined;
+}
+
+export interface Deadline {
+  /** What the switch for its automatic reminders is kept under. */
+  key: string;
+  applicationId: string;
+  /** The instant it is over; an offer names a day only, so that day's end. */
+  at: number;
+  kind: "offer" | "task";
+  /** The stored reminder that carries a task's deadline. */
+  reminder?: Reminder;
+}
+
+export const offerKey = (applicationId: string): string => `offer:${applicationId}`;
+export const taskKey = (reminderId: string): string => `due:${reminderId}`;
+
+/** A day of this computer's calendar, `YYYY-MM-DD`. */
+export function localDay(at: number | string): string {
+  return new Date(at).toLocaleDateString("sv-SE");
+}
+
+/** The day an offer still waits for its answer; undefined once it was accepted or declined. */
+export function offerDeadline(application: DeadlineApplication): string | undefined {
+  const { offer, status } = application;
+  return status === "offer" && offer?.decision === "pending" ? offer.replyBy ?? undefined : undefined;
+}
+
+/** A stored deadline reminder that has nothing left to say: the offer of that day is answered. */
+export function answeredOffer(reminder: Reminder, application: DeadlineApplication | undefined): boolean {
+  const offer = application?.offer;
+  return Boolean(reminder.dueAt && offer?.replyBy && offer.decision !== "pending" &&
+    localDay(reminder.dueAt) === offer.replyBy);
+}
+
+const open = (reminder: Reminder): boolean => reminder.status === "scheduled" || reminder.status === "delivered";
+
+/** Offers to answer and tasks to hand in, the first one first. One day of one offer is named once. */
+export function deadlines(
+  applications: readonly DeadlineApplication[], reminders: readonly Reminder[],
+): Deadline[] {
+  const byId = new Map(applications.map((item) => [item.id, item]));
+  const offers: Deadline[] = applications.flatMap((application) => {
+    const day = offerDeadline(application);
+    return day ? [{
+      key: offerKey(application.id), applicationId: application.id,
+      at: Date.parse(`${day}T23:59:59.999`), kind: "offer" as const,
+    }] : [];
+  });
+  const tasks: Deadline[] = reminders.flatMap((reminder) => {
+    const application = byId.get(reminder.applicationId);
+    if (!reminder.dueAt || !open(reminder) || !application || application.status === "rejected" ||
+      answeredOffer(reminder, application) || offerDeadline(application) === localDay(reminder.dueAt)) return [];
+    return [{
+      key: taskKey(reminder.id), applicationId: reminder.applicationId,
+      at: Date.parse(reminder.dueAt), kind: "task" as const, reminder,
+    }];
+  });
+  return [...offers, ...tasks].sort((left, right) => left.at - right.at);
+}
+
+/** "完成笔试 · 2026-12-30" says the date again; what has to be done is the part before it. */
+export function taskName(reminder: Pick<Reminder, "title">): string {
+  return reminder.title.split(" · ")[0]!;
+}

@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types";
-import { localeCode } from "../i18n/locale";
+import { deadlines, localDay, taskName, type Deadline } from "../../../../tracker/deadlines";
+import { localeCode, translate, translateFormat } from "../i18n/locale";
 import { vRoving } from "../lib/roving-list";
 import { applicationStage } from "../tracker/application-board";
 import {
@@ -25,9 +26,13 @@ const shownInterviews = computed(() => calendarChildren(props.applications, prop
   .sort((left, right) => Date.parse(left.scheduledAt ?? NO_TIME) - Date.parse(right.scheduledAt ?? NO_TIME)));
 const shownReminders = computed(() => calendarChildren(props.applications, props.reminders)
   .sort((left, right) => Date.parse(left.remindAt) - Date.parse(right.remindAt)));
+const shownDeadlines = computed(() => deadlines(props.applications, props.reminders));
+const deadlineLabel = (item: Deadline): string => item.reminder
+  ? translateFormat("截止：{task}", { task: taskName(item.reminder) }) : translate("Offer 最晚答复");
 const anchor = ref(initialCalendarAnchor(props.applications, new Date(), [
   ...shownInterviews.value.map((item) => item.scheduledAt),
   ...shownReminders.value.map((item) => item.remindAt),
+  ...shownDeadlines.value.map((item) => new Date(item.at).toISOString()),
 ]));
 const calendar = computed(() => buildApplicationCalendar(anchor.value, props.applications));
 
@@ -122,6 +127,14 @@ function timeOf(value: string): string {
             :title="[item.title, ...subject(item.applicationId), timeOf(item.remindAt)].join(' · ')"
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
           ><i aria-hidden="true" /><span>{{ item.title }}</span><small>{{ timeOf(item.remindAt) }}</small></button>
+          <button
+            v-for="item in shownDeadlines.filter(value => localDay(value.at) === day.dateKey)"
+            :key="item.key"
+            type="button"
+            class="calendar-child-event reminder"
+            :title="[deadlineLabel(item), ...subject(item.applicationId)].join(' · ')"
+            @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
+          ><i aria-hidden="true" /><span>{{ deadlineLabel(item) }}</span><small>{{ subject(item.applicationId)[0] }}</small></button>
         </div>
       </div>
     </div>

@@ -122,6 +122,11 @@ export function useTodayActions(reload: () => Promise<void>) {
     return { text: translate(muted ? "这场面试不再提醒" : "会在面试前 1 天和 1 小时提醒") };
   });
 
+  const muteDeadline = (key: string, muted: boolean) => run([key], async () => {
+    await desktopApi.tracker.muteInterview({ interviewId: key, muted });
+    return { text: translate(muted ? "这个截止时间不再提醒" : "会在截止前 1 天和当天早上提醒") };
+  });
+
   /** Opens a link or copies a number; nothing is saved. */
   async function use(work: () => Promise<unknown>, fallback: string): Promise<void> {
     error.value = undefined;
@@ -137,7 +142,7 @@ export function useTodayActions(reload: () => Promise<void>) {
     busy: shallowReadonly(busy), done: shallowReadonly(done), error: shallowReadonly(error),
     /** What was done, and its 撤销, may be waiting behind an error. */
     dismiss: () => { if (error.value) error.value = undefined; else done.value = undefined; },
-    finishInterview, finishReminder, giveUp, markFollowedUp, mute, snooze, undo, use, writeReview,
+    finishInterview, finishReminder, giveUp, markFollowedUp, mute, muteDeadline, snooze, undo, use, writeReview,
   };
 }
 

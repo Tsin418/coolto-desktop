@@ -15,6 +15,12 @@ export interface ApplicationOffer {
   city: string | null;
   /** The last day to answer, `YYYY-MM-DD` on the user's calendar. */
   replyBy: string | null;
+  /** The year's package as the employer put it; it is not a salary and is never turned into one. */
+  totalPackage: number | null;
+  /** Signing fee and bonuses, in the employer's words. */
+  bonus: string | null;
+  /** The first day of work, `YYYY-MM-DD`. */
+  startDate: string | null;
   note: string | null;
   decision: OfferDecision;
 }
@@ -22,14 +28,16 @@ export interface ApplicationOffer {
 const MAX_SALARY = 1_000_000_000;
 const MAX_CITY = 200;
 const MAX_NOTE = 20_000;
+const MAX_BONUS = 500;
 const KEYS = new Set([
-  "salary", "salaryPeriod", "currency", "salaryMonths", "city", "replyBy", "note", "decision",
+  "salary", "salaryPeriod", "currency", "salaryMonths", "city", "replyBy", "totalPackage", "bonus", "startDate",
+  "note", "decision",
 ]);
 
 export function emptyOffer(): ApplicationOffer {
   return {
     salary: null, salaryPeriod: "month", currency: "CNY", salaryMonths: null,
-    city: null, replyBy: null, note: null, decision: "pending",
+    city: null, replyBy: null, totalPackage: null, bonus: null, startDate: null, note: null, decision: "pending",
   };
 }
 
@@ -46,7 +54,10 @@ export function parseOffer(value: unknown): ApplicationOffer {
     currency: oneOf(offer.currency, OFFER_CURRENCIES, "币种无效"),
     salaryMonths: numberIn(offer.salaryMonths, 0, 60, "薪数必须在 0 到 60 之间"),
     city: text(offer.city, MAX_CITY, "城市"),
-    replyBy: day(offer.replyBy),
+    replyBy: day(offer.replyBy, "答复期限"),
+    totalPackage: numberIn(offer.totalPackage, 0, MAX_SALARY, "总包必须是大于 0 的数字"),
+    bonus: text(offer.bonus, MAX_BONUS, "奖金"),
+    startDate: day(offer.startDate, "入职日期"),
     note: text(offer.note, MAX_NOTE, "备注"),
     decision: oneOf(offer.decision, OFFER_DECISIONS, "Offer 决定无效"),
   };
@@ -77,12 +88,12 @@ function text(value: unknown, most: number, label: string): string | null {
   return value.trim() || null;
 }
 
-function day(value: unknown): string | null {
+function day(value: unknown, label: string): string | null {
   if (value === null || value === undefined || value === "") return null;
   const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value)
     ? new Date(`${value}T00:00:00Z`) : undefined;
   if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw new Error("答复期限无效");
+    throw new Error(`${label}无效`);
   }
   return value as string;
 }

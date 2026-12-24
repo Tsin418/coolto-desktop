@@ -137,16 +137,22 @@ export class SubmissionStore {
       value.ownerId === this.ownerId && value.applicationId === applicationId));
   }
 
-  public deleteByApplication(applicationId: string): Promise<void> {
-    return this.repository.update((state) => {
-      const receiptIds = new Set(state.submissionReceipts
-        .filter((value) => value.applicationId === applicationId)
-        .map((value) => value.id));
+  /** Resolves to what puts the removed receipts back, for a delete that is taken back. */
+  public async deleteByApplication(applicationId: string): Promise<() => Promise<void>> {
+    const removed = await this.repository.update((state) => {
+      const receipts = state.submissionReceipts.filter((value) => value.applicationId === applicationId);
+      const receiptIds = new Set(receipts.map((value) => value.id));
+      const belongs = (id: string | null | undefined) => Boolean(id && receiptIds.has(id));
+      const intents = state.submissionIntents.filter((value) => belongs(value.submissionReceiptId));
       state.submissionReceipts = state.submissionReceipts
         .filter((value) => !receiptIds.has(value.id));
       state.submissionIntents = state.submissionIntents
-        .filter((value) => !value.submissionReceiptId ||
-          !receiptIds.has(value.submissionReceiptId));
+        .filter((value) => !belongs(value.submissionReceiptId));
+      return { receipts, intents };
+    });
+    return () => this.repository.update((state) => {
+      state.submissionReceipts.push(...removed.receipts);
+      state.submissionIntents.push(...removed.intents);
     });
   }
 

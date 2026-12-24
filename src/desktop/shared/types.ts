@@ -19,6 +19,7 @@ export type {
   ApplicationReferenceOptions,
   ApplicationStatus,
   ApplicationTombstone,
+  ApplicationDeleteHandle,
   ApplicationTransitionInput,
   ApplicationUpdateInput,
   ApplicationWriteProposal,

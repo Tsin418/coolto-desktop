@@ -16,6 +16,7 @@ import type { EnqueueMutation, LocalEntity } from "../sync/local-sync-types.js";
 import { ApplicationAssets, type ApplicationAssetLinks, type ApplicationFileReader } from "./application-assets.js";
 import { newJobMutation, type NewApplicationJob } from "./application-new-job.js";
 import { applicationDeleteMutations } from "./application-delete-cascade.js";
+import { companionJob, restoreMutations } from "./application-delete-undo.js";
 import {
   enqueueStatusTransition,
   isRecordedTransition,
@@ -42,6 +43,8 @@ type ApplicationStorage = StatusTransitionStorage & Pick<
 /** Local-first Application aggregate store. Child Tracker entities stay separate, but go with its delete. */
 export class ApplicationSyncStore {
   public readonly assets: ApplicationAssets;
+  /** What the deletes of this run took away, so each can be taken back until the app closes. */
+  readonly #removed = new Map<string, LocalEntity[]>();
 
   public constructor(
     private readonly store: ApplicationStorage,
@@ -138,18 +141,40 @@ export class ApplicationSyncStore {
     return this.#finish(entity.entityId);
   }
 
+  /** The job a delete would take along; only one that was created with the application and is still bare. */
+  public jobGoingWith(id: string): { id: string; title: string; company: string } | undefined {
+    const job = companionJob(this.store, this.#active(id));
+    return job && { id: job.entityId, title: String(job.payload.title), company: String(job.payload.company ?? "") };
+  }
+
+  /** `withJob`: the job the user was told about; it stays when it is no longer bare. */
   public async deleteApplication(
     id: string,
     operationId = createUuidV7(),
+    withJob?: string,
   ): Promise<ApplicationTombstone> {
     const entity = this.#active(id);
     const now = new Date().toISOString();
+    const found = withJob ? companionJob(this.store, entity) : undefined;
+    const job = found?.entityId === withJob ? found : undefined;
     // Its interviews, notes, reminders and status history are deleted in the same transaction.
-    this.store.enqueueMany(applicationDeleteMutations(this.store, entity, operationId, now));
+    const mutations = applicationDeleteMutations(this.store, entity, operationId, now, job);
+    const before = mutations.map((item) => this.store.getEntity(item.entityType, item.entityId)!);
+    this.store.enqueueMany(mutations);
+    this.#removed.set(entity.entityId, before);
     this.trigger();
     const tombstone = this.store.getEntity("application", entity.entityId);
     if (!tombstone) throw new Error("Application 本地删除失败");
     return toApplicationTombstone(tombstone);
+  }
+
+  /** Takes back a delete of this run: the application, its records and the job that went with it. */
+  public async restoreApplication(id: string): Promise<ApplicationRecord> {
+    const removed = this.#removed.get(id);
+    if (!removed) throw new Error("这次删除已经不能撤销了");
+    this.store.enqueueMany(restoreMutations(this.store, removed, new Date().toISOString()));
+    this.#removed.delete(id);
+    return this.#finish(id);
   }
 
   #active(id: string): LocalEntity {

@@ -33,7 +33,10 @@ export class ApplicationTrackerDetailService {
   public mutedInterviews(): string[] { return this.receipts.mutedInterviews(); }
 
   public muteInterview(interviewId: string, muted: boolean): void {
-    if (!this.interviews.exists(interviewId)) throw new Error("这场面试已不存在");
+    // An offer's or a task's deadline keeps its switch in the same place, under a key of its own.
+    if (!/^(?:offer|due):./u.test(interviewId) && !this.interviews.exists(interviewId)) {
+      throw new Error("这场面试已不存在");
+    }
     this.receipts.muteInterview(interviewId, muted);
   }
 }

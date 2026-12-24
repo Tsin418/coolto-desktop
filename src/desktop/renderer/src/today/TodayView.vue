@@ -106,7 +106,8 @@ function go(): void {
           <HeldSubmissions :api="desktopApi" @open-page="openPage" @count="$event !== data!.held.length && load()" /></div>
         <TodayFollowUps :items="agenda.followUps" :busy="busy" @open="emit('openApplication', $event)"
           @write="emit('writeFollowUp', $event)" @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
-        <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow"
+        <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :muted="data!.muted" :busy="busy"
+          @finish="actions.finishReminder" @mute="actions.muteDeadline"
           @apply="emit('apply', $event)" @open="emit('openApplication', $event)" @all="emit('myJobs')" />
       </template>
     </div>

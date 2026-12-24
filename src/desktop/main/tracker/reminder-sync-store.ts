@@ -50,7 +50,7 @@ export class ReminderSyncStore {
     const now = new Date().toISOString();
     this.store.enqueue({ operationId: createUuidV7(), entityType: "reminder", entityId: id,
       action: "update", expectedVersion: entity.entityVersion,
-      payload: reminderWritePayload(current.applicationId, input),
+      payload: reminderWritePayload(current.applicationId, input, current),
       localPayload: localReminder(id, current.applicationId, input, now, current), createdAt: now });
     return this.#finish(id);
   }

@@ -27,6 +27,8 @@ export function applicationDeleteMutations(
   application: LocalEntity,
   operationId: string,
   now: string,
+  /** The job that goes with it; see `companionJob`. */
+  job?: LocalEntity,
 ): EnqueueMutation[] {
   const children = CHILD_TYPES.flatMap(([entityType, label]) =>
     activeChildren(liveEntities(store, entityType), application.entityId).map((child) => {
@@ -36,7 +38,8 @@ export function applicationDeleteMutations(
       }
       return deleteMutation(child, childOperationId(operationId, child), now);
     }));
-  return [...children, deleteMutation(application, operationId, now)];
+  const alone = job ? [deleteMutation(job, childOperationId(operationId, job), now)] : [];
+  return [...children, ...alone, deleteMutation(application, operationId, now)];
 }
 
 function deleteMutation(entity: LocalEntity, operationId: string, now: string): EnqueueMutation {

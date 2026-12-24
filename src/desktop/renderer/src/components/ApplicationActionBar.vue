@@ -10,7 +10,10 @@ const props = defineProps<{
   selection: ReturnType<typeof useBatchSelection>;
   change: ReturnType<typeof useStatusChange>;
   busy?: boolean;
+  /** A delete made just before. */
+  removed?: { id: string; label: string } | undefined;
 }>();
+const emit = defineEmits<{ undoDelete: []; dismissRemoved: [] }>();
 
 const VISIBLE_MS = 12_000;
 const selecting = computed(() => Boolean(props.selection.ids.value));
@@ -24,7 +27,12 @@ watch(done, (value) => {
   clearTimeout(timer);
   if (value) timer = setTimeout(() => { props.change.done.value = undefined; }, VISIBLE_MS);
 });
-onBeforeUnmount(() => clearTimeout(timer));
+let removedTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => props.removed, (value) => {
+  clearTimeout(removedTimer);
+  if (value) removedTimer = setTimeout(() => emit("dismissRemoved"), VISIBLE_MS);
+});
+onBeforeUnmount(() => { clearTimeout(timer); clearTimeout(removedTimer); });
 
 async function giveUp(): Promise<void> {
   await props.change.changeMany(props.selection.chosen.value, "no_response");
@@ -42,6 +50,12 @@ async function giveUp(): Promise<void> {
       {{ busy ? $t('正在保存…') : $t('标为无回应') }}
     </button>
     <button class="secondary-button" type="button" :disabled="busy" @click="selection.stop">{{ $t('取消') }}</button>
+  </div>
+  <div v-else-if="removed" class="tracker-action-bar">
+    <span role="status">{{ removed.label }}</span>
+    <button class="secondary-button" type="button" :disabled="busy" @click="$emit('undoDelete')">{{ $t('撤销') }}</button>
+    <button class="tracker-action-close" type="button" :aria-label="$t('关闭')" :title="$t('关闭')"
+      @click="$emit('dismissRemoved')"><X :size="14" aria-hidden="true" /></button>
   </div>
   <div v-else-if="done" class="tracker-action-bar">
     <span role="status">{{ done.label }}</span>

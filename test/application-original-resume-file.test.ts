@@ -53,7 +53,7 @@ function changes(record: ApplicationRecord, value: Partial<ApplicationUpdateInpu
 test("an application can use an original resume file, frozen by its title and file hash", async () => {
   const { applications, proposals } = await setup();
   assert.deepEqual((await applications.listReferenceOptions()).files,
-    [{ id: "file-1", title: "My own CV", type: "pdf" }]);
+    [{ id: "file-1", title: "My own CV", type: "pdf", preferred: true }]);
 
   const proposal = await proposals.prepareCreate(create({ resumeFileId: "file-1" }));
   assert.equal(proposal.resume?.title, "My own CV");

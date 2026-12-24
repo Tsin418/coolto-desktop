@@ -1,6 +1,8 @@
 import type { DesktopApi, NoticeCheckView, NoticeSaveResult, NoticeTarget } from "@desktop/types";
 import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 
+import { offerForm, offerOf, type OfferForm } from "../tracker/offer-form";
+
 import { ipcErrorText } from "../app/ipc-error-text";
 
 /** Long enough that typing does not check every letter; a pasted text shows its result at once. */
@@ -17,6 +19,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   const choice = ref("");
   const companyName = ref("");
   const roleName = ref("");
+  /** The terms of an offer as the user left them; typing a name must not undo a correction. */
+  const offer = ref<OfferForm>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let latest = 0;
 
@@ -24,6 +28,7 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     // Another notice is about another application.
     choice.value = "";
     view.value = undefined;
+    offer.value = undefined;
     schedule(Math.abs(value.length - before.length) > 1 ? 0 : TYPING_PAUSE_MS, true);
   });
   onScopeDispose(() => { clearTimeout(timer); latest += 1; });
@@ -45,6 +50,7 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
       if (run !== latest) return;
       view.value = result;
       if (first) take(result);
+      if (result.recognized && result.offer) offer.value ??= offerForm(result.offer.values, result.offer.periodUnknown);
     } catch (cause) {
       if (run === latest) error.value = ipcErrorText(cause);
     } finally {
@@ -66,7 +72,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     choice.value = !result.target ? "" : "applicationId" in result.target ? result.target.applicationId : NEW_APPLICATION;
   }
 
-  function choose(value: string): void { choice.value = value; schedule(0); }
+  /** Another application has terms of its own stored. */
+  function choose(value: string): void { choice.value = value; offer.value = undefined; schedule(0); }
   function rename(field: "companyName" | "roleName", value: string): void {
     (field === "companyName" ? companyName : roleName).value = value;
     schedule(TYPING_PAUSE_MS);
@@ -74,10 +81,14 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
 
   async function save(): Promise<NoticeSaveResult | undefined> {
     const update = view.value?.recognized ? view.value.update : null;
-    if (!update || checking.value || saving.value) return undefined;
+    if (!update || checking.value || saving.value || offerMissing()) return undefined;
     saving.value = true;
     error.value = undefined;
-    try { return await api.mailConnections.saveNotice(update.id); }
+    try {
+      const terms = withTerms() ? offerOf(offer.value!) : undefined;
+      return terms ? await api.mailConnections.saveNotice(update.id, terms)
+        : await api.mailConnections.saveNotice(update.id);
+    }
     catch (cause) {
       const reason = ipcErrorText(cause);
       // What can be saved now may be something else, so it is read again; the reason stays.
@@ -88,6 +99,10 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     } finally { saving.value = false; }
   }
 
-  const ready = computed(() => Boolean(view.value?.recognized && view.value.update) && !checking.value && !saving.value);
-  return { view, checking, saving, error, choice, companyName, roleName, ready, choose, rename, save };
+  const withTerms = (): boolean => Boolean(view.value?.recognized && view.value.offer && offer.value);
+  /** A salary without its month or year cannot be saved. */
+  const offerMissing = (): boolean => withTerms() && !offerOf(offer.value!);
+  const ready = computed(() => Boolean(view.value?.recognized && view.value.update) && !checking.value &&
+    !saving.value && !offerMissing());
+  return { view, checking, saving, error, choice, companyName, roleName, offer, ready, choose, rename, save };
 }

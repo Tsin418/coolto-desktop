@@ -32,7 +32,7 @@ export type StoredApplicationProposal =
   }
   | ApplicationBaseline & { view: ApplicationWriteProposal; update: ApplicationUpdateInput }
   | ApplicationBaseline & { view: ApplicationProposalHandle; transition: ApplicationTransitionInput }
-  | ApplicationBaseline & { view: ApplicationProposalHandle; delete: true };
+  | ApplicationBaseline & { view: ApplicationProposalHandle; delete: true; withJob?: string | undefined };
 
 export function applicationVersion(
   storage: ApplicationStorage,

@@ -1,3 +1,4 @@
+import { parseOffer } from "../../../tracker/offer.js";
 import type { IpcMain } from "electron";
 
 import type { ConnectedInboxProvider } from "../../../inbox-signals/inbox-signal-types.js";
@@ -54,8 +55,9 @@ export function registerMailConnectionIpc(
   });
   ipcMain.handle("mail-connections:check-notice", async (_event, value: unknown) =>
     (await services()).notices.check(noticeRequest(value)));
-  ipcMain.handle("mail-connections:save-notice", async (_event, value: unknown) =>
-    (await services()).notices.save(requiredId(value, "updateId")));
+  ipcMain.handle("mail-connections:save-notice", async (_event, value: unknown, offer: unknown) =>
+    (await services()).notices.save(requiredId(value, "updateId"),
+      offer === undefined || offer === null ? undefined : parseOffer(offer)));
 }
 
 const MAX_NOTICE_LENGTH = 200_000;

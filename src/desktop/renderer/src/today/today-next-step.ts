@@ -1,4 +1,5 @@
 import { meetingAccess } from "../../../../tracker/meeting-link.js";
+import { taskName } from "../../../../tracker/deadlines.js";
 import type { TodayAgenda } from "../../../../tracker/today-agenda.js";
 import { translate, translateFormat } from "../i18n/locale";
 import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
@@ -70,13 +71,19 @@ function ahead(agenda: TodayAgenda, now: number): TodayStep | undefined {
   const deadline = agenda.deadlines[0];
   if (deadline) {
     const day = { day: dayLabel(deadline.at, now) };
-    return "job" in deadline ? {
-      title: translateFormat("「{job}」{day}截止投递", { job: deadline.job.title, ...day }),
-      detail: deadline.job.company ?? "", button: translate("去投递"), action: { kind: "apply", jdId: deadline.job.id },
-    } : {
-      title: translateFormat("{company}的 Offer {day}前要答复", { company: deadline.application.companyName, ...day }),
-      detail: jobName(deadline.application), button: translate("查看 Offer"),
-      action: { kind: "open", applicationId: deadline.application.id, interviewId: "" },
+    if ("job" in deadline) {
+      return {
+        title: translateFormat("「{job}」{day}截止投递", { job: deadline.job.title, ...day }),
+        detail: deadline.job.company ?? "", button: translate("去投递"), action: { kind: "apply", jdId: deadline.job.id },
+      };
+    }
+    const { application } = deadline;
+    const offer = deadline.deadline.kind === "offer";
+    return {
+      title: offer ? translateFormat("{company}的 Offer {day}前要答复", { company: application.companyName, ...day })
+        : translateFormat("{day}截止：{task}", { ...day, task: taskName(deadline.deadline.reminder!) }),
+      detail: jobName(application), button: offer ? translate("查看 Offer") : translate("查看投递"),
+      action: { kind: "open", applicationId: application.id, interviewId: "" },
     };
   }
   const job = agenda.jobs[0];

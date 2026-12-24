@@ -4,7 +4,7 @@ import { computed } from "vue";
 import type { ApplicationOffer, ApplicationRecord } from "@desktop/types";
 import { emptyOffer } from "../../../../tracker/offer";
 import { useEscapeLayer } from "../composables/use-escape-layer";
-import { OFFER_DECISION_LABELS, replyByLabel, salaryLabel, yearlyLabel } from "../tracker/offer-labels";
+import { dayText, OFFER_DECISION_LABELS, replyByLabel, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
 
 const props = defineProps<{ applications: ApplicationRecord[] }>();
 const emit = defineEmits<{ close: []; edit: [application: ApplicationRecord] }>();
@@ -12,14 +12,17 @@ const emit = defineEmits<{ close: []; edit: [application: ApplicationRecord] }>(
 const ROWS: ReadonlyArray<{ label: string; of: (offer: ApplicationOffer) => string }> = [
   { label: "税前薪资", of: salaryLabel },
   { label: "一年税前合计", of: yearlyLabel },
+  { label: "总包（一年）", of: (offer) => totalLabel(offer) },
+  { label: "签字费和奖金", of: (offer) => offer.bonus ?? "" },
   { label: "城市", of: (offer) => offer.city ?? "" },
   { label: "最晚答复", of: (offer) => replyByLabel(offer) },
+  { label: "入职日期", of: (offer) => dayText(offer.startDate) },
   { label: "决定", of: (offer) => OFFER_DECISION_LABELS[offer.decision] },
   { label: "备注", of: (offer) => offer.note ?? "" },
 ];
 const offers = computed(() => props.applications.map((application) =>
   ({ application, offer: application.offer ?? emptyOffer() })));
-const mixed = computed(() => new Set(offers.value.filter(({ offer }) => offer.salary !== null)
+const mixed = computed(() => new Set(offers.value.filter(({ offer }) => offer.salary !== null || offer.totalPackage !== null)
   .map(({ offer }) => offer.currency)).size > 1);
 
 useEscapeLayer(() => true, () => emit("close"), { dialog: true });
