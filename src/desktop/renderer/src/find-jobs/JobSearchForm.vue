@@ -20,7 +20,7 @@ const kinds = Object.keys(jobKindLabels) as JobKind[];
     </label>
     <label class="job-search-field city">
       <MapPin :size="15" aria-hidden="true" />
-      <input v-model="form.city" maxlength="100" :placeholder="$t('城市，可留空')" :aria-label="$t('城市')"
+      <input v-model="form.city" maxlength="100" :placeholder="$t('城市，可留空')" :aria-label="$t('城市，可留空')"
         data-testid="job-search-city" @change="$emit('changed')" />
     </label>
     <div class="job-search-kinds" role="radiogroup" :aria-label="$t('岗位类型')">

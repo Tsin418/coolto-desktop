@@ -12,7 +12,6 @@ export const findJobsMessages: Record<string, string> = {
   "没有搜": "not searched",
   "岗位或关键词": "Role or keyword",
   "岗位或关键词，如 产品经理": "Role or keyword, such as product manager",
-  "城市": "City",
   "城市，可留空": "City (optional)",
   "岗位类型": "Kind of job",
   "搜索": "Search",
@@ -111,7 +110,7 @@ export const findJobsMessages: Record<string, string> = {
   "请先加一家公司的招聘页": "Add the careers page of a company first",
   "请先填写岗位或关键词": "Enter a role or keyword first",
   "已存 {count} 个岗位": "Saved {count} {count|job|jobs}",
-  "{count} 个之前存过": "{count} saved before",
+  "{count} 个之前存过": "{count} already saved",
   "{count} 个没存成：{reason}": "{count} not saved: {reason}",
 };
 
