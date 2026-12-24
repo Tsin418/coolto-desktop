@@ -23,7 +23,9 @@ const NOT_A_NAME = /^(?:we|this|that|the|our|it|you|your|there|what|who|if|as|in
 export function splitHiring(line: string): { employer: string; role: string } | undefined {
   const zh = /^(.{0,24}?)(?:诚聘|急聘|招聘|招募|诚招|急招|招(?![商标投募待租行采聘]|生(?!产)))([^，,。；;！!]{2,30})/u.exec(line);
   if (zh && !RANK.test(zh[2]!) && !/[，,。：:]/u.test(zh[1]!)) {
-    const role = zh[2]!.replace(/\s*(?:[一二两三四五六七八九十\d]+|若干)\s*[名人]$/u, "").trim();
+    // A chat message goes on with the facts: "招 后端开发工程师 base上海 3-5年".
+    const role = zh[2]!.split(/\s+(?=base\b|坐标|\d|(?:北京|上海|深圳|广州|杭州|成都|南京|武汉|香港)(?![\p{Script=Han}]{3}))/iu)[0]!
+      .replace(/\s*(?:[一二两三四五六七八九十\d]+|若干)\s*[名人]$/u, "").trim();
     if (isRoleName(role)) return { employer: zh[1]!.replace(/(?:正在|现|公开)$/u, "").trim(), role };
   }
   const en = new RegExp(`^(${NAME}) (?:is )?hiring (?:an? )?(\\p{Lu}.{2,80}?)(?: in \\p{Lu}[^|]*)?(?: \\|.*)?$`, "u").exec(line)
@@ -31,6 +33,12 @@ export function splitHiring(line: string): { employer: string; role: string } | 
   if (en && isRoleName(en[2]!)) return { employer: en[1]!, role: en[2]! };
   const at = new RegExp(`^(?:opportunity: |re: )?(\\p{Lu}[^.!?]{2,80}?) at (${NAME})$`, "iu").exec(line);
   return at && isRoleName(at[1]!) ? { employer: at[2]!, role: at[1]! } : undefined;
+}
+
+/** "云帆科技2027届校园招聘正式启动": the headline of a recruiting article names the employer. */
+export function headlineEmployer(line: string): string | undefined {
+  const name = /^[【\[]?([\p{Script=Han}A-Za-z]{2,16}?)[】\]]?\s*(?:(?:20)?\d{2}\s*[年届])?\s*(?:春季|秋季|暑期|寒假|校园|社会|日常)*(?:实习生?)?(?:校园招聘|校招|招聘|招募)(?:正式|公告|启事|简章|启动|开启|开始|来啦|啦|了|！|!|\s)*$/u.exec(line.trim())?.[1];
+  return name && !NOBODY.test(name) && !JOB_SITE.test(name) && !DEPARTMENT.test(name) && !isRoleName(name) ? name : undefined;
 }
 
 /** What an employer's own name ends in, beside its registered form. */

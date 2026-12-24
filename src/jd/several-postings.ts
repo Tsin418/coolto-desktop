@@ -1,4 +1,5 @@
 /** A text that holds several jobs, each with its own name and its own requirements. */
+import { listedPostings } from "./listed-postings.js";
 import { titleOnLine } from "./posting-identity.js";
 import { hasRequirementSections, splitRequirementLines } from "./requirement-lines.js";
 
@@ -30,6 +31,12 @@ export function splitPostings(rawText: string): PostingPart[] {
   const all = rawText.replace(/\r\n?/gu, "\n").split("\n");
   const end = all.findIndex(isOtherJobsHeading);
   const lines = (end < 0 ? all : all.slice(0, end)).filter((line, at, kept) => line.trim() || kept[at - 1]?.trim());
+  const described = describedPostings(lines);
+  return described.length ? described : listedPostings(lines);
+}
+
+/** Jobs that each come with requirements of their own. */
+function describedPostings(lines: readonly string[]): PostingPart[] {
   const { described, saidBefore } = sectionsOf(lines);
   const names = lines.flatMap((line, at) => {
     // An entry of a list is a job only when it has the headings that the job above it had.
