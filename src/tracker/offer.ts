@@ -23,6 +23,8 @@ export interface ApplicationOffer {
   startDate: string | null;
   note: string | null;
   decision: OfferDecision;
+  /** When an accepted or declined answer was given; offers saved by earlier versions have none. */
+  decidedAt?: string;
 }
 
 export const OFFER_PERIODS: readonly ApplicationOffer["salaryPeriod"][] = ["month", "year", "day", "hour"];
@@ -36,7 +38,7 @@ const MAX_NOTE = 20_000;
 const MAX_BONUS = 500;
 const KEYS = new Set([
   "salary", "salaryPeriod", "currency", "salaryMonths", "city", "replyBy", "totalPackage", "bonus", "startDate",
-  "note", "decision",
+  "note", "decision", "decidedAt",
 ]);
 
 export function emptyOffer(): ApplicationOffer {
@@ -65,7 +67,26 @@ export function parseOffer(value: unknown): ApplicationOffer {
     startDate: day(offer.startDate, "入职日期"),
     note: text(offer.note, MAX_NOTE, "备注"),
     decision: oneOf(offer.decision, OFFER_DECISIONS, "Offer 决定无效"),
+    ...(offer.decidedAt === null || offer.decidedAt === undefined ? {} : { decidedAt: instant(offer.decidedAt) }),
   };
+}
+
+/**
+ * The offer as a save at `now` stores it, with the time of its answer. An answer that stays keeps
+ * its time, whatever else is edited; a time given with a changed answer is one being put back.
+ */
+export function datedOffer(
+  before: { offer?: ApplicationOffer | null; updatedAt: string }, next: ApplicationOffer | null | undefined, now: string,
+): ApplicationOffer | null {
+  const offer = next === undefined ? before.offer : next;
+  if (!offer) return null;
+  const { decidedAt: given, ...rest } = offer;
+  if (rest.decision === "pending") return rest;
+  const earlier = before.offer?.decidedAt;
+  // With no time noted, the last save is the best there is; a later one would move it.
+  const decidedAt = rest.decision === before.offer?.decision ? earlier ?? before.updatedAt
+    : given && given !== earlier ? given : now;
+  return { ...rest, decidedAt };
 }
 
 /** What one year pays before tax and without a bonus; undefined while the salary is unknown. */
@@ -87,6 +108,13 @@ function numberIn(value: unknown, above: number, most: number, message: string):
   if (value === null || value === undefined) return null;
   if (typeof value !== "number" || !Number.isFinite(value) || value <= above || value > most) {
     throw new Error(message);
+  }
+  return value;
+}
+
+function instant(value: unknown): string {
+  if (typeof value !== "string" || value.length > 40 || !Number.isFinite(Date.parse(value))) {
+    throw new Error("Offer 决定时间无效");
   }
   return value;
 }

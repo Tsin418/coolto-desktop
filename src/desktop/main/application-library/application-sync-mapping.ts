@@ -1,3 +1,4 @@
+import { datedOffer } from "../../../tracker/offer.js";
 import {
   type ApplicationCreateInput,
   type ApplicationListOptions,
@@ -109,6 +110,7 @@ export function buildUpdatedApplication(
     jdTitleSnapshot: snapshots.jdTitle,
     resumeTitleSnapshot: snapshots.resumeTitle,
     resumeContentHashSnapshot: snapshots.resumeContentHash,
+    offer: datedOffer(current, input.offer, now),
     updatedAt: now,
   };
 }
@@ -118,7 +120,7 @@ export function buildTransitionedApplication(
   toStatus: ApplicationStatus,
   now: string,
 ): Record<string, unknown> {
-  return { ...toProjectionPayload(current), status: toStatus, updatedAt: now };
+  return { ...toProjectionPayload(current), status: toStatus, offer: datedOffer(current, undefined, now), updatedAt: now };
 }
 
 export function filterApplications(

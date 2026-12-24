@@ -129,6 +129,24 @@ test("undo leaves a record that was changed afterwards, and takes the shared job
   assert.equal(count("job_description"), 1);
 });
 
+test("a batch is still taken back whole, and a moved interview with its reminder keeps its application", async () => {
+  const { store, ports, details, count } = await world();
+  const reminders = new ReminderSyncStore(store, noop);
+  const interviews = new InterviewSyncStore(store, noop);
+  const rows = plan(`${HEAD}\n甲\t后端\t2026-12-01\t一面\t\t\t\t\t\t2027-01-05 14:00\n乙\t测试\t2026-12-02\t一面\t\t\t\t\t\t2027-01-06 14:00`);
+  const outcome = await importRecords(chosen(rows), ports, {}, undefined, NOW.getTime());
+  const moved = outcome.created.find((item) => item.label.startsWith("甲"))!;
+  const [round] = (await details.get(moved.id)).interviews;
+  await reminders.create(moved.id, { interviewRoundId: round!.id, title: "带简历", remindAt: "2027-01-04T06:00:00.000Z", status: "scheduled" });
+  const { roundNumber, interviewType, scheduledAt, timezone, durationMinutes, status } = round!;
+  await interviews.update(round!.id, { roundNumber, interviewType, scheduledAt: new Date(Date.parse(scheduledAt!) + 86_400_000).toISOString(), timezone, durationMinutes, status });
+  assert.equal((await details.get(moved.id)).reminders[0]!.remindAt, "2027-01-05T06:00:00.000Z");
+  const undone = await undoImport(outcome.created, ports, {});
+  assert.deepEqual([undone.removed, undone.kept.map((item) => item.label)], [1, ["甲 · 后端"]]);
+  assert.deepEqual([count("application"), count("interview_round"), count("job_description")], [1, 1, 1]);
+  assert.equal((await details.get(moved.id)).reminders.length, 1);
+});
+
 test("an exported file comes back into an empty library as it was, and repeats nothing where it came from", async () => {
   const from = await world();
   const rows = plan(`${HEAD}\n=星河\t@后端\t2026-12-01\t一面\t内推\thttps://a.example/1\t上海\t+86 138\t-AB\t2027-01-05 14:00\t"=SUM(A1)\n带,逗号和""引号"""\n云帆\t产品\t\t挂了`);

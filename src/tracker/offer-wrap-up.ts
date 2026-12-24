@@ -11,15 +11,18 @@ export interface OfferWrapUp {
   interviews: { application: ApplicationRecord; interview: InterviewRound; start: number }[];
 }
 
+/** Offers answered before the time was noted only have the record's last save. */
+const acceptedAt = (item: ApplicationRecord): number => Date.parse(item.offer?.decidedAt ?? item.updatedAt);
+
 /** The accepted offer, if the user accepted one. The newest one counts. */
 export function acceptedOffer(applications: readonly ApplicationRecord[]): ApplicationRecord | undefined {
   return applications.filter((item) => item.status === "offer" && item.offer?.decision === "accepted")
-    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+    .sort((left, right) => acceptedAt(right) - acceptedAt(left))[0];
 }
 
 /** Sent before the offer was accepted: part of the search that ended with it, not of a new one. */
 export function beforeAcceptance(application: ApplicationRecord, accepted: ApplicationRecord): boolean {
-  return Date.parse(application.appliedAt ?? application.createdAt) <= Date.parse(accepted.updatedAt);
+  return Date.parse(application.appliedAt ?? application.createdAt) <= acceptedAt(accepted);
 }
 
 export function offerWrapUp(
