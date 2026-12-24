@@ -6,10 +6,10 @@ import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto"
 import { createServer } from "node:https";
 
 /**
- * The sources asked for a Chinese keyword; the others want English words. Named here, not learned
- * from the app: a request for any other host fails and is reported.
+ * The sources asked for the keyword below; the last one is asked in English words. Named here, not
+ * learned from the app: a request for any other host fails and is reported.
  */
-export const JOB_SITE_HOSTS = ["careers.tencent.com", "talent.didiglobal.com", "talent.baidu.com"];
+export const JOB_SITE_HOSTS = ["careers.tencent.com", "talent.didiglobal.com", "talent.baidu.com", "jobs.workable.com"];
 
 export const FOUND_JOB = {
   keyword: "服务端", company: "腾讯", title: "打包检查服务端开发工程师", location: "深圳",
@@ -22,7 +22,8 @@ export async function startJobSites() {
   const server = createServer({ key, cert }, (request, response) => {
     const host = (request.headers.host ?? "").split(":")[0];
     seen.hosts.add(host);
-    const data = host === "careers.tencent.com" ? tencent(request.url ?? "") : undefined;
+    const data = host === "careers.tencent.com" ? tencent(request.url ?? "")
+      : host === "jobs.workable.com" ? { jobs: [], totalSize: 0 } : undefined;
     response.writeHead(data ? 200 : 503, { "content-type": "application/json; charset=utf-8" });
     response.end(data ? JSON.stringify(data) : "{}");
   });

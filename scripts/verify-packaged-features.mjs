@@ -2,7 +2,7 @@
 /**
  * Uses a packaged Coolto the way a person would and fails when something does not work: from the
  * first start over an imported resume, jobs, a tailored PDF, an application with its interview and
- * reminder, and the built-in browser, to a backup that is restored after everything was cleared.
+ * reminder, the built-in browser, a table of applications and an accepted offer, to a backup that is restored after everything was cleared.
  * Also that data is encrypted and survives a restart, and that no request leaves this computer.
  *
  *   node scripts/verify-packaged-features.mjs <app> [--unprotected] [--shots <folder>] [--keep]
@@ -31,6 +31,7 @@ import { noPageErrors, noPlainText, nothingLeft } from "./support/packaged-check
 import { ask, openLastChat, says } from "./support/packaged-checks/common.mjs";
 import { importFile, recognizeImage } from "./support/packaged-checks/imports.mjs";
 import { jobByHand, jobFromText, matchReport } from "./support/packaged-checks/jobs.mjs";
+import { acceptOffer, applicationsFromSheet, mailboxDialog, modelUsage } from "./support/packaged-checks/mainline.mjs";
 import { applyFromPanel, interviewFromNotice, interviewOnToday, saveCommonAnswer, searchAndSaveJob } from "./support/packaged-checks/pipeline.mjs";
 import { applyOneAfterAnother, offerFromNotice } from "./support/packaged-checks/queue-offer.mjs";
 import { exportBelowStandard, exportResume, generateResume, resumeFonts, saveResume } from "./support/packaged-checks/resumes.mjs";
@@ -97,6 +98,10 @@ try {
   await check("common answer saved", saveCommonAnswer);
   await check("jobs applied for one after another", applyOneAfterAnother);
   await check("offer from a pasted notice", offerFromNotice);
+  await check("applications from a pasted table", applicationsFromSheet);
+  await check("wrap-up after an accepted offer", acceptOffer);
+  await check("mailbox dialog", mailboxDialog);
+  await check("model usage", modelUsage);
   await check("native module", nativeModule);
   await check("update check", updateCheck);
   // These come while the reminder is still ahead.
