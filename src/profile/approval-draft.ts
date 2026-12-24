@@ -1,5 +1,7 @@
 import type { ApprovalDraft, ApprovalPreviewItem } from "../approvals/types.js";
 import type { UserProfile } from "../api/types.js";
+import { changedProfileExtras, type ProfileExtras } from "./profile-extras.js";
+import { PROFILE_EXTRA_LABELS, profileExtraText } from "./profile-extra-labels.js";
 import type { ProfileWriteProposal } from "./types.js";
 
 export const PROFILE_UPDATE_ACTION_TYPE = "profile.update";
@@ -111,7 +113,18 @@ function profileItems(current: UserProfile, next: UserProfile): ApprovalPreviewI
       ],
     });
   }
+  items.push(...changedProfileExtras(current, next).map((key) => ({
+    title: PROFILE_EXTRA_LABELS[key],
+    fields: [
+      { label: "当前值", value: extraText(key, current) },
+      { label: "新值", value: extraText(key, next) },
+    ],
+  })));
   return items;
+}
+
+function extraText(key: keyof ProfileExtras, profile: ProfileExtras): string {
+  return profileExtraText(key, profile[key]).join(" · ") || "未设置";
 }
 
 function formatTargets(targets: readonly {

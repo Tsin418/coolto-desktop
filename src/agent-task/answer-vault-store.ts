@@ -1,21 +1,16 @@
 import type { AgentHarnessStateRepository } from "./agent-harness-state-repository.js";
 import { answerSlotKey, isNewer, newestPerAnswerSlot } from "./answer-vault-key.js";
-import type {
-  AnswerVaultCategory,
-  AnswerVaultEntryV1,
-  AnswerVaultWriteInputV1,
+import { ANSWER_REFUSED, refusedAnswerWords } from "./answer-vault-rules.js";
+import {
+  ANSWER_QUESTION_LIMIT,
+  ANSWER_TEXT_LIMIT,
+  type AnswerVaultCategory,
+  type AnswerVaultEntryV1,
+  type AnswerVaultWriteInputV1,
 } from "./answer-vault-types.js";
 import { canonicalHash } from "./canonical-hash.js";
 import type { JsonValue } from "./json-types.js";
-import {
-  matchesPersonalHistoryField,
-  normalizeSensitiveText,
-  SENSITIVE_IDENTITY_FIELD,
-} from "./sensitive-field-patterns.js";
 import { uuidV7 } from "./uuid-v7.js";
-
-/** Vault-only extras on top of the shared EEO/identity/criminal-history list. */
-const VAULT_ONLY_FORBIDDEN = /(sex|password|passcode|otp|one.?time|验证码|密码|legal attestation|background check|signature)/iu;
 
 export class AnswerVaultStore {
   public constructor(
@@ -28,16 +23,7 @@ export class AnswerVaultStore {
   }): Promise<AnswerVaultEntryV1> {
     validate(input);
     return this.repository.update((state) => {
-      const content = {
-        category: input.category,
-        questionKey: input.questionKey.trim(),
-        value: input.value.trim(),
-        scopeDomains: normalizeDomains(input.scopeDomains),
-        source: "user_confirmed" as const,
-        confirmedAt: input.confirmedAt,
-        expiresAt: input.expiresAt ?? null,
-      };
-      const contentHash = canonicalHash(content as unknown as JsonValue);
+      const { content, contentHash } = storedContent(input);
       const slot = answerSlotKey(content);
       const matches = state.answerVault.filter((entry) =>
         entry.ownerId === this.ownerId && answerSlotKey(entry) === slot);
@@ -57,6 +43,40 @@ export class AnswerVaultStore {
         ...content, contentHash,
       };
       state.answerVault.push(entry);
+      return entry;
+    });
+  }
+
+  /**
+   * What the user writes on the page. Unlike upsert it never replaces another answer to the
+   * same question unasked: with an id it changes that one, without an id the question is new.
+   */
+  public save(input: AnswerVaultWriteInputV1 & {
+    confirmedAt: string; id?: string; expectedConfirmedAt?: string;
+  }): Promise<AnswerVaultEntryV1> {
+    validate(input);
+    return this.repository.update((state) => {
+      const mine = state.answerVault.filter((entry) => entry.ownerId === this.ownerId);
+      const current = input.id === undefined
+        ? undefined : mine.find((entry) => entry.id === input.id);
+      if (input.id !== undefined && !current) throw new Error("这条回答已经不在了，请重新打开这一页");
+      if (current && input.expectedConfirmedAt !== undefined &&
+          current.confirmedAt !== input.expectedConfirmedAt) {
+        throw new Error("这条回答刚刚在别处改过，请重新打开后再改");
+      }
+      const { content, contentHash } = storedContent(input);
+      const slot = answerSlotKey(content);
+      const before = current && answerSlotKey(current);
+      if (slot !== before && mine.some((entry) => answerSlotKey(entry) === slot)) {
+        throw new Error("这个问题已经保存过回答，请直接修改那一条");
+      }
+      const entry: AnswerVaultEntryV1 = {
+        version: 1, id: current?.id ?? uuidV7(), ownerId: this.ownerId, ...content, contentHash,
+      };
+      state.answerVault = [
+        ...state.answerVault.filter((item) => !mine.includes(item) || answerSlotKey(item) !== before),
+        entry,
+      ];
       return entry;
     });
   }
@@ -110,34 +130,43 @@ export class AnswerVaultStore {
   }
 }
 
+function storedContent(input: AnswerVaultWriteInputV1 & { confirmedAt: string }) {
+  const content = {
+    category: input.category,
+    questionKey: input.questionKey.trim(),
+    value: input.value.trim(),
+    scopeDomains: normalizeDomains(input.scopeDomains),
+    source: "user_confirmed" as const,
+    confirmedAt: input.confirmedAt,
+    expiresAt: input.expiresAt ?? null,
+  };
+  return { content, contentHash: canonicalHash(content as unknown as JsonValue) };
+}
+
 function validate(input: AnswerVaultWriteInputV1 & { confirmedAt: string }): void {
-  const questionKey = input.questionKey.trim();
-  const value = input.value.trim();
-  if (!questionKey || !value) throw new Error("Answer Vault 问题和值不能为空");
-  if (questionKey.length > 500 || value.length > 2_000) {
-    throw new Error("Answer Vault 问题或答案超出长度限制");
+  const question = input.questionKey.trim();
+  const answer = input.value.trim();
+  if (!question || !answer) throw new Error("请填写问题和回答");
+  if (question.length > ANSWER_QUESTION_LIMIT || answer.length > ANSWER_TEXT_LIMIT) {
+    throw new Error(`问题最多 ${ANSWER_QUESTION_LIMIT} 字，回答最多 ${ANSWER_TEXT_LIMIT} 字`);
   }
   const confirmedAt = Date.parse(input.confirmedAt);
-  if (!Number.isFinite(confirmedAt)) throw new Error("Answer Vault 确认时间无效");
+  if (!Number.isFinite(confirmedAt)) throw new Error("常用回答的确认时间无效");
   if (input.expiresAt) {
     const expiresAt = Date.parse(input.expiresAt);
     if (!Number.isFinite(expiresAt) || expiresAt <= confirmedAt) {
-      throw new Error("Answer Vault 到期时间必须晚于确认时间");
+      throw new Error("常用回答的到期时间必须晚于现在");
     }
   }
-  const text = normalizeSensitiveText(`${questionKey}\n${value}`);
-  if (SENSITIVE_IDENTITY_FIELD.test(text) || matchesPersonalHistoryField(text) ||
-      VAULT_ONLY_FORBIDDEN.test(text)) {
-    throw new Error("该字段属于 EEO/身份/法律/密码/OTP 禁存范围");
+  if (refusedAnswerWords({ category: input.category, question, answer }) !== undefined) {
+    throw new Error(ANSWER_REFUSED);
   }
 }
 
 function normalizeDomains(values: string[]): string[] {
   return [...new Set(values.map((value) => {
     const domain = value.trim().toLowerCase();
-    if (!domain || domain.includes("/") || domain.includes(":")) {
-      throw new Error(`无效 Answer Vault domain：${value}`);
-    }
+    if (!domain || /[/:\s]/u.test(domain)) throw new Error(`网站地址无效：${value}`);
     return domain;
   }))].sort();
 }

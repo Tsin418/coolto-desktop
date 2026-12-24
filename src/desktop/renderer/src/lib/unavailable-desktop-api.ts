@@ -149,6 +149,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       prepareReapply: unavailable, executeProposal: unavailable,
       suggestions: { list: unavailable, reject: unavailable, clearSuppressed: unavailable },
     },
+    answers: { list: unavailable, save: unavailable, remove: unavailable, draft: unavailable },
     originalFiles: { saveCopy: unavailable, openCopy: unavailable, showCopy: unavailable },
     material: {
       select: unavailable, selectFile: unavailable,

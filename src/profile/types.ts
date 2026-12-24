@@ -1,10 +1,11 @@
 import type { ResumeContactFields } from "../resume/contracts/profile-contact.js";
 import type { UserProfile } from "../api/types.js";
 import type { CareerTargetV1 } from "./career-target-types.js";
+import type { ProfileExtrasChange } from "./profile-extras.js";
 
 export type ProfileContactUpdate = Partial<ResumeContactFields>;
 
-export interface ProfileChangeSet extends ProfileContactUpdate {
+export interface ProfileChangeSet extends ProfileContactUpdate, ProfileExtrasChange {
   currentTitle?: string | null;
   currentCompany?: string | null;
   yearsOfExperience?: number | null;

@@ -36,7 +36,7 @@ for (const [questionKey, value] of FORBIDDEN_QUESTIONS) {
   test(`Answer Vault refuses forbidden field: ${questionKey}`, async () => {
     await assert.rejects(
       store().validate({ category: "visa", questionKey, value, scopeDomains: [] }),
-      /禁存范围/u,
+      /不会保存/u,
     );
   });
 }
@@ -50,7 +50,7 @@ test("Answer Vault still refuses the previously listed terms", async () => {
   ]) {
     await assert.rejects(
       store().validate({ category: "visa", questionKey, value: "x", scopeDomains: [] }),
-      /禁存范围/u, questionKey,
+      /不会保存/u, questionKey,
     );
   }
 });

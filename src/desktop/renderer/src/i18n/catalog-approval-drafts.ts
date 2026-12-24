@@ -37,14 +37,14 @@ export const approvalDraftMessages: Record<string, string> = {
   "期望薪资": "Expected salary",
   "接受后从这台电脑上删除这条回答，以后填表不再使用。":
     "Accepting deletes this answer from this computer. It will not be used in forms any more.",
-  "仅在你接受后，将这条常用求职事实写入本机加密存储。":
-    "Only if you accept, this frequently used fact is written to encrypted storage on this computer.",
+  "接受后加密保存在这台电脑上，以后填表时可以直接用。可以在「常用回答」里修改或删除。":
+    "Accepting saves this encrypted on this computer, ready for later forms. You can change or delete it under \"Saved answers\".",
   "问题": "Question",
   "答案": "Answer",
   "适用站点": "Sites",
   "到期时间": "Expires",
-  "EEO、残障、退伍军人、种族、宗教、性别、身份、法律声明、密码和 OTP 不会保存。":
-    "EEO, disability, veteran, race, religion, gender, identity, legal statements, passwords and one-time codes are never saved.",
+  "证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写":
+    "ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, current or past pay, passwords and one-time codes are never saved. Please fill them in on the page yourself each time.",
   "添加求职提醒": "Add a job search reminder",
   "确认后存进投递追踪，到时间由这台电脑发出通知。":
     "After confirmation, this is added to the application tracker and delivered as a notification on this computer.",
@@ -161,7 +161,7 @@ export const approvalDraftMessages: Record<string, string> = {
   "未确认": "Not confirmed",
   "已冻结当前确认版本": "Fixed to the version you confirmed",
   "无效地址": "Invalid address",
-  "所有已授权站点": "All sites you have allowed",
+  "所有网站": "All sites",
   "不过期": "Never",
   "面试日程": "Interview",
   "无浏览器站点": "No browser sites",

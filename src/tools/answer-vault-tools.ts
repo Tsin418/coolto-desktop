@@ -6,7 +6,12 @@ import {
   createAnswerVaultApprovalDraft, createAnswerVaultRemovalDraft,
 } from "../agent-task/answer-vault-approval.js";
 import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
-import { ANSWER_VAULT_CATEGORIES } from "../agent-task/answer-vault-types.js";
+import {
+  ANSWER_QUESTION_LIMIT, ANSWER_TEXT_LIMIT, ANSWER_VAULT_CATEGORIES, type AnswerVaultEntryV1,
+} from "../agent-task/answer-vault-types.js";
+
+/** Without a category every answer is listed, and long ones only begin there. */
+const LISTED_ANSWER_CHARS = 300;
 
 const category = Type.Union(
   ANSWER_VAULT_CATEGORIES.map((value) => Type.Literal(value)),
@@ -17,8 +22,8 @@ const readParameters = Type.Object({
 });
 const prepareParameters = Type.Object({
   category,
-  questionKey: Type.String({ minLength: 1, maxLength: 500 }),
-  value: Type.String({ minLength: 1, maxLength: 2_000 }),
+  questionKey: Type.String({ minLength: 1, maxLength: ANSWER_QUESTION_LIMIT }),
+  value: Type.String({ minLength: 1, maxLength: ANSWER_TEXT_LIMIT }),
   scopeDomains: Type.Array(Type.String({ minLength: 1, maxLength: 253 }), {
     maxItems: 100,
   }),
@@ -43,21 +48,33 @@ export function createAnswerVaultTools(input: {
 function createReadTool(store: AnswerVaultStore): AgentTool<typeof readParameters> {
   return {
     name: "get_answer_vault",
-    label: "读取 Answer Vault",
+    label: "读取常用回答",
     description:
-      "读取用户已确认、未过期且适用于指定站点的常用求职答案。" +
-      "不传 domain 只返回未限定站点的答案；站点专属答案必须传入当前页面域名。",
+      "读取用户已确认的常用网申回答：自我介绍、为什么加入、优势、职业规划、作品链接、到岗时间、期望薪资等。填表前先读，" +
+      "有对应回答就用用户的原话。传入当前页面域名才会返回只用于该站点的回答；不传 category 时长回答只返回开头，传 category 读全文。",
     parameters: readParameters,
     execute: async (_id, value) => {
       const entries = await store.list({
         ...(value.category ? { category: value.category } : {}),
         ...(value.domain ? { domain: value.domain } : {}),
       });
+      const answers = entries.map((entry) => modelView(entry, value.category !== undefined));
       return {
-        content: [{ type: "text", text: JSON.stringify({ entries }) }],
+        content: [{ type: "text", text: JSON.stringify({ answers }) }],
         details: { entries },
       };
     },
+  };
+}
+
+/** What the model needs to fill in a form; the bookkeeping of the record only costs tokens. */
+function modelView(entry: AnswerVaultEntryV1, whole: boolean) {
+  const cut = !whole && entry.value.length > LISTED_ANSWER_CHARS;
+  return {
+    id: entry.id, category: entry.category, question: entry.questionKey,
+    answer: cut ? entry.value.slice(0, LISTED_ANSWER_CHARS) : entry.value,
+    ...(cut ? { answerCut: true } : {}),
+    ...(entry.scopeDomains.length ? { onlyFor: entry.scopeDomains } : {}),
   };
 }
 
@@ -67,10 +84,11 @@ function createPrepareTool(
 ): AgentTool<typeof prepareParameters> {
   return {
     name: "prepare_answer_vault_entry",
-    label: "准备保存 Answer Vault",
+    label: "准备保存常用回答",
     description:
-      "仅在用户明确提供并要求复用常用求职事实时，准备不可变审批。" +
-      "接受前不会写入；禁止保存 EEO、身份/法律声明、密码或 OTP。",
+      "请用户把一条网申回答存为常用。用户要求以后复用时使用；填表后用户改写了你填的开放题、或亲自给出了常见问题的答案时，" +
+      "也可以准备一次。questionKey 写题目，value 写用户的最终原文。同一问题会替换旧回答，接受前不会写入。" +
+      "证件、性别、生日、婚育、民族、宗教、残障、现薪资、法律声明、密码和验证码不能保存。",
     parameters: prepareParameters,
     executionMode: "sequential",
     execute: async (_id, value) => {
@@ -88,7 +106,7 @@ function createPrepareTool(
       return {
         content: [{ type: "text", text: JSON.stringify({
           approvalRequestId: approval.id,
-          instruction: "审批卡已显示；接受前 Answer Vault 不会写入。",
+          instruction: "审批卡已显示；接受前不会保存。",
         }) }],
         details: { approvalRequestId: approval.id },
       };

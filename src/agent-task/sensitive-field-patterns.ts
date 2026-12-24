@@ -37,7 +37,8 @@ const PERSONAL_HISTORY_TERMS = [
   "(?<!\\b(?:job|requisition|posting|reference|employee|student) )\\bid (?:number|no\\b|card)",
   "identification number", "driver'?s? licen[cs]e (?:number|no\\b)", "tax(?:payer)? id", "aadhaar",
   "\\bnric\\b", "身份号码", "通行证号", "社保号", "社会保障号",
-  // Salary history
+];
+const PAY_HISTORY_TERMS = [
   `\\b${PAY} history`,
   "\\b(?:current|present|previous|prior|past|last|latest|former|most recent) (?:drawn |annual |yearly |monthly " +
     `|base |total |gross |net |fixed )*${PAY}\\b(?! (?:\\w+ )?(?:expect|require))`,
@@ -47,7 +48,8 @@ const PERSONAL_HISTORY_TERMS = [
   `${PAY_ZH}(?:历史|流水|证明)`,
 ];
 
-const PERSONAL_HISTORY_FIELD = new RegExp(PERSONAL_HISTORY_TERMS.join("|"), "iu");
+const PAY_HISTORY = new RegExp(PAY_HISTORY_TERMS.join("|"), "iu");
+const PERSONAL_HISTORY_FIELD = new RegExp([...PERSONAL_HISTORY_TERMS, ...PAY_HISTORY_TERMS].join("|"), "iu");
 
 export function normalizeSensitiveText(text: string): string {
   return text.normalize("NFKC");
@@ -59,5 +61,14 @@ export function matchesSensitiveIdentityField(text: string): boolean {
 
 /** Date of birth, identity number or salary history, however the question is worded. */
 export function matchesPersonalHistoryField(text: string): boolean {
-  return PERSONAL_HISTORY_FIELD.test(normalizeSensitiveText(text));
+  return findPersonalHistoryField(text) !== undefined;
+}
+
+/** The words of the text that ask for one, for a message that says what is in the way. */
+export function findPersonalHistoryField(text: string): string | undefined {
+  return PERSONAL_HISTORY_FIELD.exec(normalizeSensitiveText(text))?.[0];
+}
+
+export function findPayHistory(text: string): string | undefined {
+  return PAY_HISTORY.exec(normalizeSensitiveText(text))?.[0];
 }

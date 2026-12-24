@@ -1,15 +1,18 @@
 import {
   isProfileCareerStage, isProfileLanguage, isProfileResumeStyle,
 } from "../../../../profile/profile-defaults";
+import { PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels";
+import { JOB_TYPE_LABELS } from "../../../../profile/profile-extra-labels";
 import { localeCode, translate, translateFormat } from "../i18n/locale";
 import { careerStageText, languageText, profileYearsText, resumeStyleText } from "../profile/profile-text";
 
 const PRIMARY = "主要：";
+const CHOICES = new Set(Object.values({ ...PREFERENCE_VALUE_LABELS, ...JOB_TYPE_LABELS }));
 
 function profilePart(part: string): string {
   const years = /^(\d+) 年$/u.exec(part);
   if (years) return profileYearsText(Number(years[1])) ?? part;
-  if (part === "未设置" || part === "未填写") return translate(part);
+  if (part === "未设置" || part === "未填写" || CHOICES.has(part)) return translate(part);
   if (isProfileCareerStage(part)) return careerStageText(part);
   if (isProfileLanguage(part)) return languageText(part);
   if (isProfileResumeStyle(part)) return resumeStyleText(part);

@@ -12,13 +12,13 @@ const TYPED = "textarea, input:not([type]), input[type=text], input[type=email],
 /** Settings save as you go or hold a one-time passphrase; neither is work that can be lost. */
 const NOT_WORK = ".settings-dialog, .privacy-data-dialog";
 
-/** Dialogs somebody has typed into. Saving or cancelling one closes it, and it is forgotten. */
+/** Dialogs and page forms somebody has typed into. Saving or cancelling closes one, and it is forgotten. */
 export class OpenForms {
   #edited = new Set<FormNode>();
 
   public note(field: FormNode): void {
     if (!field.matches(TYPED)) return;
-    const form = field.closest('[role="dialog"][aria-modal="true"]');
+    const form = field.closest('[role="dialog"][aria-modal="true"], form[data-unsaved]');
     if (form && !form.matches(NOT_WORK)) this.#edited.add(form);
   }
 

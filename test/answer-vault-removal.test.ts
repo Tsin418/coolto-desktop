@@ -35,7 +35,7 @@ test("an answer is deleted only after the user accepts, and only that one", asyn
   await tool.execute("call-1", { answerId: salary.id });
   const [card] = approvals.listPending();
   assert.deepEqual(card!.preview.summary.map(({ value }) => value),
-    ["期望薪资", "期望薪资", "40K", "所有已授权站点"]);
+    ["期望薪资", "期望薪资", "40K", "所有网站"]);
   assert.equal((await store.all()).length, 2);
 
   await approvals.resolve(card!.id, { type: "accept" });

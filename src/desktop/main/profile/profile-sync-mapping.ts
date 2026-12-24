@@ -17,6 +17,7 @@ import {
   isProfileLanguage,
   isProfileResumeStyle,
 } from "../../../profile/profile-defaults.js";
+import { applyProfileExtras, normalizeProfileExtras, readProfileExtras } from "../../../profile/profile-extras.js";
 import type { ProfileChangeSet, ProfileContactUpdate } from "../../../profile/types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 const CONTACT_KEYS = [
@@ -38,7 +39,7 @@ export function toUserProfile(entity: LocalEntity): UserProfile {
     currentCompany: nullable(payload.currentCompany), yearsOfExperience: nullableNumber(payload.yearsOfExperience),
     careerStage: normalizeCareerStage(payload.careerStage), ...legacy, careerTargets,
     preferredLanguage: nullable(payload.preferredLanguage), resumeStyle: nullable(payload.resumeStyle),
-    entityVersion: entity.entityVersion, updatedAt: entity.changedAt,
+    ...readProfileExtras(payload), entityVersion: entity.entityVersion, updatedAt: entity.changedAt,
   };
 }
 
@@ -86,6 +87,7 @@ export function mergeProfile(current: UserProfile, changes: ProfileChangeSet): U
   if (Object.prototype.hasOwnProperty.call(normalizedCareer, "resumeStyle")) {
     next.resumeStyle = normalizedCareer.resumeStyle ?? null;
   }
+  applyProfileExtras(next, normalizeProfileExtras(changes));
   return next;
 }
 
@@ -142,7 +144,7 @@ export function toProfileLocalPayload(profile: UserProfile): Record<string, unkn
   if (!Object.prototype.hasOwnProperty.call(payload, "careerStage")) {
     payload.careerStage = profile.careerStage ?? null;
   }
-  return payload;
+  return Object.assign(payload, readProfileExtras(profile));
 }
 
 function normalizeCareerChanges(changes: ProfileChangeSet): ProfileChangeSet {

@@ -72,13 +72,13 @@ test("Answer Vault reject and forbidden fields never write", async () => {
     questionKey: "Disability and veteran status",
     value: "Prefer not to say",
     scopeDomains: [],
-  }), /禁存范围/u);
+  }), /不会保存/u);
   await assert.rejects(store.validate({
     category: "languages",
     questionKey: "Account password",
     value: "secret",
     scopeDomains: [],
-  }), /禁存范围/u);
+  }), /不会保存/u);
   assert.deepEqual(await store.list(), []);
 });
 

@@ -10,6 +10,7 @@ import type {
   PreferenceMutationInputV1,
   PreferenceV1,
 } from "../../../../preference/types.js";
+import { applyProfileExtras } from "../../../../profile/profile-extras.js";
 import type { PreferenceSuggestionV1 } from "@desktop/types";
 import { loadQaState, preferenceView, saveQaState, type QaPersistedState } from "./qa-store.js";
 
@@ -24,10 +25,12 @@ export function createPhase2QaApi(): DesktopApi {
   function persist(): void { saveQaState(state); }
 
   function mergeProfile(changes: ProfileChangeSet): ProfileContactView {
-    return {
+    const next = {
       ...state.profile, ...changes, updatedAt: now(),
       entityVersion: (state.profile.entityVersion ?? 1) + 1,
-    };
+    } as ProfileContactView;
+    applyProfileExtras(next, changes);
+    return next;
   }
 
   function addPreferenceProposal(
