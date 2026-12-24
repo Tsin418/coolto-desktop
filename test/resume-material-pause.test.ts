@@ -14,6 +14,7 @@ import { evidenceForModel } from "../src/resume/workspace/agent-workspace-eviden
 import { createAddResumeMaterialTool } from "../src/tools/agent-orchestrated/add-material.js";
 import { createApplyResumeContentTool } from "../src/tools/agent-orchestrated/apply-content.js";
 import { createResumeWorkspaceTool } from "../src/tools/agent-orchestrated/create-workspace.js";
+import { createDeclineResumeMaterialTool } from "../src/tools/agent-orchestrated/decline-material.js";
 import { createPauseResumeForMaterialTool } from "../src/tools/agent-orchestrated/pause-for-material.js";
 import {
   createWorkspaceSnapshotBuilder,
@@ -402,6 +403,21 @@ test("a resume asks once: after a partial answer no second question follows", as
     }));
   assert.equal(requested.nextAction.mode, "request_more_material");
   assert.match(requested.nextAction.question, /具体方法/u);
+  await assert.rejects(createAddResumeMaterialTool(store, () => 1_999, () => "这条事实不应写入").execute("stale-request-answer", {
+    candidateId: requested.candidateId, expectedRevision: requested.revision, requestId: "older-request",
+    experienceId: "tiny-work-1", facts: ["这条事实不应写入"],
+  }), /requestId 与当前材料请求不一致/u);
+  const refusing = new ResumeWorkspaceStore();
+  refusing.restore(store.latest()!);
+  const declined = payload(await createDeclineResumeMaterialTool(refusing, () => 2_001).execute("no-more-facts", {
+    candidateId: requested.candidateId, expectedRevision: requested.revision, requestId: requested.nextAction.requestId,
+  }));
+  assert.equal(declined.nextAction.mode, "stop_insufficient_material");
+  const reopened = payload(await createAddResumeMaterialTool(refusing, () => 2_002, () => "维护周度指标报表并向业务负责人同步数据偏差")
+    .execute("answer-after-all", { candidateId: declined.candidateId, expectedRevision: declined.revision,
+      requestId: declined.nextAction.requestId, experienceId: "tiny-work-1", facts: ["维护周度指标报表并向业务负责人同步数据偏差"] }));
+  assert.equal(reopened.status, "writing", "a fact that comes after a no is still taken");
+  assert.equal("materialRequest" in reopened, false);
 
   const add = createAddResumeMaterialTool(
     store,

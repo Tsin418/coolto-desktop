@@ -45,4 +45,12 @@ export const resumeUsableMessages: Record<string, string> = {
     "I stopped asking and kept the draft. There are not enough facts, so this resume cannot be used yet.",
   "自动写作已停止并保留当前最好草稿。这份简历还不能使用。":
     "Automatic writing stopped and the best draft was kept. This resume cannot be used yet.",
+  "已切换到通用简历《{title}》。它可以使用，也还可以完善：打开预览能看到还差什么。":
+    "Switched to the general resume “{title}”. It is ready to use and could still be better: the preview shows what is missing.",
+  "已切换到通用简历《{title}》，但它还不能使用。打开预览能看到还差什么，补好后再用它投递。":
+    "Switched to the general resume “{title}”, but it cannot be used yet. The preview shows what is missing. Fix that before you apply with it.",
+  "好的，我不会继续生成或投递这个岗位。本次会话结束；当前草稿还不能使用，会保留在本机，不会用于投递。":
+    "OK, I will not go on with this job. The draft cannot be used yet. It stays on this computer and is not used for applications.",
+  "你刚才改过这份简历，助手这次的修改没有写进去，你的改动都在。想让助手接着改，再发一次就行。":
+    "You just changed this resume, so the assistant's edit was not applied. Your changes are all there. Send the message again if you want the assistant to go on.",
 };

@@ -48,11 +48,25 @@ export function tailoredResumeFallbackDecision(
   };
 }
 
+/**
+ * The model ran out of ideas while it wrote, and the draft can be used: the draft is the answer.
+ * A refused request (no credit, text too long) or a stop in other work stays a failure to show.
+ */
+export function usableDraftAnswersStop(
+  workspace: ResumeWorkspace | undefined,
+  reason: ResumeStrategyFallbackStopReason | undefined,
+  workedOnResume: boolean,
+): boolean {
+  return Boolean(workedOnResume && reason && reason !== "terminal_model_failure" &&
+    workspace && isDeliverable(workspace));
+}
+
 /** The user gets an answer to this stop, a usable draft or a choice, so it is not shown as a failure. */
 export function guardStopHandled(
   workspace: ResumeWorkspace | undefined,
   reason: ResumeStrategyFallbackStopReason | undefined,
+  workedOnResume: boolean,
 ): boolean {
-  return Boolean(reason && workspace && isDeliverable(workspace)) ||
+  return usableDraftAnswersStop(workspace, reason, workedOnResume) ||
     Boolean(tailoredResumeFallbackDecision(workspace, reason));
 }

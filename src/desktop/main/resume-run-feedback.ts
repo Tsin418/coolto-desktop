@@ -6,6 +6,7 @@ import { projectConversationMessages } from "./conversation-presentation.js";
 import { MISSING_PREREQUISITES } from "../../tools/agent-orchestrated/missing-prerequisites-result.js";
 import { resumeGapDescription } from "./resume-gap-description.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
+import { asksForMore, asksSomethingElse } from "./own-request.js";
 import type { ResumeRunFeedbackState } from "./resume-run-feedback-state.js";
 import { DECIDE, invitedBefore, usableResumeText } from "./resume-usable-feedback.js";
 import { awaitingMaterialApproval } from "./resume-material-boundary.js";
@@ -55,11 +56,20 @@ export function appendResumeRunFeedback(input: {
     invitedBefore: invitedBefore(input.messages.slice(0, turnStart)
       .flatMap((message) => message.role === "assistant" ? [messageText(message)] : [])),
   });
+  // What the user asked for besides the resume was written after it, and stays.
+  const askedForMore = asksForMore(input.userText) || asksSomethingElse(input.userText);
+  const keepFrom = askedForMore && results.length ? input.messages.indexOf(results.at(-1)!) : undefined;
   return appendAssistant(
-    withoutTextOnlyAssistants(input.messages, turnStart),
+    withoutTextOnlyAssistants(input.messages, turnStart, keepFrom),
     feedback,
     input.messages,
   );
+}
+
+/** What the tools of this run were used for. */
+export function runToolWork(messages: readonly AgentMessage[]): "resume" | "other" | "none" {
+  const results = messages.slice(Math.max(0, latestUserIndex(messages))).filter(({ role }) => role === "toolResult");
+  return results.some(isResumeToolResult) ? "resume" : results.length ? "other" : "none";
 }
 
 export function appendControlledAssistantMessage(
@@ -118,7 +128,7 @@ function buildFeedback(input: {
     `缺口：${resumeGapDescription(input.state)}`;
 }
 
-function latestUserIndex(messages: AgentMessage[]): number {
+function latestUserIndex(messages: readonly AgentMessage[]): number {
   return messages.findLastIndex((message) =>
     message.role === "user" && !isWrappedInternalPrompt(messageText(message))
   );
@@ -134,9 +144,10 @@ function hasAuthoritativeQuestion(messages: AgentMessage[]): boolean {
 function withoutTextOnlyAssistants(
   messages: AgentMessage[],
   turnStart: number,
+  keepFrom = Number.POSITIVE_INFINITY,
 ): AgentMessage[] {
   return messages.filter((message, index) =>
-    index <= turnStart || message.role !== "assistant" || hasToolCall(message)
+    index <= turnStart || index > keepFrom || message.role !== "assistant" || hasToolCall(message)
   );
 }
 

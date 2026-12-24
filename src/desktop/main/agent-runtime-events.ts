@@ -15,6 +15,7 @@ import { rendererSafeErrorMessage, rendererSafeEventText } from "./ipc-error-san
 import { syncDraftSupplementalMaterial } from
   "./resume-drafts/resume-experience-sync-service.js";
 import { versionToPublish } from "./resume-polish-run.js";
+import { runToolWork } from "./resume-run-feedback.js";
 import { guardStopHandled } from
   "../../resume/strategy/tailored-fallback.js";
 import type { ExperienceMaterialCommitter } from
@@ -51,7 +52,9 @@ export class AgentRuntimeEvents {
         return;
       }
       if (event.type === "run.failed") {
-        if (guardStopHandled(context.workspaceStore.latest(), context.agent.runGuardStopReason)) return;
+        const stopReason = context.agent.runGuardStopReason;
+        if (stopReason && guardStopHandled(context.workspaceStore.latest(), stopReason,
+          runToolWork(context.agent.getMessages()) === "resume")) return;
         this.traces.recordModelCompleted(conversationId, "error");
         this.traces.recordStopReason(
           conversationId,

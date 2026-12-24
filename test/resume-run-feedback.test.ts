@@ -294,3 +294,14 @@ test("the answer fits a new resume, a change that waits and a page that was laid
     for (const answer of [created, changed, polished, same]) assert.doesNotMatch(translateSentences(answer), /\p{Script=Han}/u);
   } finally { setLocale("zh-CN"); }
 });
+
+// The letter was written after the resume in the same run, and then thrown away with the narration.
+test("a letter asked for in the same message is still there after the resume", () => {
+  const usable = { hint: "", canPolish: false, missingSkills: [] };
+  const answers = (userText: string) => appendResumeRunFeedback({
+    userText, state: { ...incompleteState([]), usable },
+    messages: [...turn(userText, "apply_resume_content", {}), assistantText("尊敬的招聘负责人：", 4)],
+  }).map(text).join("\n");
+  assert.match(answers("生成一份简历和一封求职信"), /尊敬的招聘负责人：[\s\S]*简历可以使用/u);
+  assert.doesNotMatch(answers("生成一份简历"), /尊敬的招聘负责人/u);
+});

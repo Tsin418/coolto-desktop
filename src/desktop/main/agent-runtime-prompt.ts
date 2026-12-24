@@ -9,11 +9,12 @@ import { activateReferencedDraft } from "./agent-prompt-draft-activation.js";
 import { createPromptMessage, keepSentMessage, messageText } from "./agent-prompt-message.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
-import { appendResumeRunFeedback } from "./resume-run-feedback.js";
+import { appendResumeRunFeedback, runToolWork } from "./resume-run-feedback.js";
 import { resumeRunFeedbackState } from "./resume-run-feedback-state.js";
 import { canonicalizeResumeBoundaryResponse } from
   "./resume-boundary-response.js";
-import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
+import { isDeliverable } from "../../resume/workspace/usable-delivery.js";
+import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision, usableDraftAnswersStop } from
   "../../resume/strategy/tailored-fallback.js";
 import { requestResumeStrategyChoice } from
   "../../resume/strategy/choice-approval.js";
@@ -83,8 +84,10 @@ export async function executeAgentPrompt(
   const continuationDecision = proposed
     ? resumeContinuationDecision({ workspace: proposed })
     : undefined;
-  if (runStopError && context.agent.runGuardStopReason && proposed &&
-    continuationDecision?.action === "stop") {
+  const stopReason = context.agent.runGuardStopReason;
+  if (runStopError && stopReason && proposed && continuationDecision?.action === "stop" &&
+    (!isDeliverable(proposed) ||
+      usableDraftAnswersStop(proposed, stopReason, runToolWork(context.agent.getMessages()) !== "other"))) {
     const terminalMessages = canonicalizeResumeBoundaryResponse(
       context.agent.getMessages(),
       proposed,
