@@ -29,14 +29,16 @@ export interface Outcome {
 export const LOOKUP = "lookup";
 export const SAVE = "save_note";
 
-export function replayChat(mock: ProviderMock, options: { address?: string; model?: string; key?: string } = {}): Chat {
+export function replayChat(mock: ProviderMock, options: { address?: string; model?: string; key?: string;
+  /** The tools answer the same every time, as real ones do when nothing changed. */
+  still?: boolean } = {}): Chat {
   const address = options.address ?? mock.baseUrl;
   const executed: Chat["executed"] = [];
   const tool = (name: string, properties: object, required: string[]) => ({
     name, label: name, description: name, parameters: { type: "object", properties, required },
     execute: async (_id: string, args: unknown) => {
       executed.push({ name, args });
-      return { content: [{ type: "text", text: `result ${executed.length}` }], details: undefined };
+      return { content: [{ type: "text", text: options.still ? "result" : `result ${executed.length}` }], details: undefined };
     },
   });
   const agent = createCooltoAgent({ systemPrompt: "SYSTEM", tools: [

@@ -10,6 +10,8 @@ const DEFAULT_ERROR_OUTCOME_LIMIT = 5;
 // Opted-in tools provide a progress key. Four consecutive results with the
 // same key indicate state churn; productive writes change the key and reset it.
 const DEFAULT_SAME_TOOL_SEQUENCE_LIMIT = 4;
+// The same calls answered the same way, however far apart: a weak model going in circles.
+const DEFAULT_REPEATED_ROUND_LIMIT = 5;
 
 export type TurnGovernorStopReason =
   | "maximum_turns"
@@ -62,6 +64,7 @@ export function createTurnGovernor(
   let errorOutcomeRounds = 0;
   let lastToolSequence: string | undefined;
   let sameToolSequenceRounds = 0;
+  const seenRounds = new Map<string, number>();
   let stopReason: TurnGovernorStopReason | undefined;
 
   const reset = (): void => {
@@ -79,6 +82,7 @@ export function createTurnGovernor(
     errorOutcomeRounds = 0;
     lastToolSequence = undefined;
     sameToolSequenceRounds = 0;
+    seenRounds.clear();
   };
   const evaluate = (context: ShouldStopAfterTurnContext): boolean => {
     const currentRunMarker = signature(context.newMessages[0]);
@@ -123,6 +127,9 @@ export function createTurnGovernor(
       ? sameToolSequenceRounds + 1
       : toolSequence ? 1 : 0;
     lastToolSequence = toolSequence;
+    const round = signature([outcome, calledWith(context.message)]);
+    seenRounds.set(round, (seenRounds.get(round) ?? 0) + 1);
+    if (seenRounds.get(round)! >= DEFAULT_REPEATED_ROUND_LIMIT) return stop("same_tool_outcome");
     if (sameOutcomeRounds >= sameOutcomeLimit) return stop("same_tool_outcome");
     if (errorOutcomeRounds >= errorOutcomeLimit) return stop("repeated_tool_errors");
     if (sameToolSequenceRounds >= sameToolSequenceLimit) {
@@ -180,6 +187,12 @@ function outcomeSignature(
     content: result.content,
   }));
   return signature(value);
+}
+
+/** The names and arguments of a turn's calls, without the ids that are new every time. */
+function calledWith(message: ShouldStopAfterTurnContext["message"]): unknown {
+  return message.role === "assistant"
+    ? message.content.flatMap((part) => part.type === "toolCall" ? [[part.name, part.arguments]] : []) : [];
 }
 
 function signature(value: unknown): string {
