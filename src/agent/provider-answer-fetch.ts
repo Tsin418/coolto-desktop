@@ -3,6 +3,7 @@ import type { SimpleStreamOptions } from "@earendil-works/pi-ai";
 import { AnswerStream, CARRIED_EXTRA, type AnswerObserver, type Fields } from "./provider-answer-stream.js";
 import { rewriteEvents } from "./provider-event-stream.js";
 import { refusalFrom } from "./provider-refusal.js";
+import { CARRIED_ENCRYPTED } from "./provider-thinking-replay.js";
 
 type FetchFunction = NonNullable<SimpleStreamOptions["fetch"]>;
 type RequestBody = NonNullable<Parameters<FetchFunction>[1]>["body"];
@@ -40,19 +41,23 @@ function eventsOf(text: string): ReadableStream<Uint8Array> {
 }
 
 /**
- * Gemini signs its tool calls and refuses a history without the signature. pi-ai keeps such
- * data with the call when it comes as `reasoning_details`; here it returns to its own field.
+ * Gemini signs its tool calls and Ark encrypts its reasoning; both refuse or answer worse
+ * without it. pi-ai keeps such data with the call when it comes as `reasoning_details`; here
+ * it returns to its own field.
  */
 function withCarriedExtras(request: Fields): Fields | undefined {
   let changed = false;
+  const carried = ({ format }: Fields) => format === CARRIED_EXTRA || format === CARRIED_ENCRYPTED;
   const messages = (Array.isArray(request.messages) ? request.messages as Fields[] : []).map((message) => {
     const { reasoning_details: details, ...rest } = message;
-    if (!Array.isArray(details) || !details.some((detail: Fields) => detail.format === CARRIED_EXTRA)) return message;
+    if (!Array.isArray(details) || !(details as Fields[]).some(carried)) return message;
     changed = true;
     const extras = new Map((details as Fields[]).filter(({ format }) => format === CARRIED_EXTRA)
       .map(({ id, data }) => [id, JSON.parse(String(data)) as unknown]));
-    const others = (details as Fields[]).filter(({ format }) => format !== CARRIED_EXTRA);
+    const encrypted = (details as Fields[]).find(({ format }) => format === CARRIED_ENCRYPTED)?.data;
+    const others = (details as Fields[]).filter((detail) => !carried(detail));
     return { ...rest, ...(others.length > 0 ? { reasoning_details: others } : {}),
+      ...(encrypted ? { encrypted_content: encrypted } : {}),
       tool_calls: (rest.tool_calls as Fields[] | undefined)?.map((call) =>
         extras.has(call.id) ? { ...call, extra_content: extras.get(call.id) } : call) };
   });

@@ -81,6 +81,8 @@ export interface AgentDependencies {
   streamFn: StreamFn;
   /** Models registry; exposed for context compaction (summary generation). */
   models?: Models;
+  /** The stream decides itself which earlier reasoning a request carries. */
+  handlesThinking?: boolean;
 }
 
 export function createDeepSeekDependencies(
@@ -154,8 +156,10 @@ export function createCooltoAgent(
     },
     transformContext:
       options.transformContext ??
-      (async (messages: AgentMessage[]) =>
-        stripThinkingParts(await compactResumeGenerationContext(messages))),
+      (async (messages: AgentMessage[]) => {
+        const kept = await compactResumeGenerationContext(messages);
+        return runtime.handlesThinking ? kept : stripThinkingParts(kept);
+      }),
     shouldStopAfterTurn: async (
       context: ShouldStopAfterTurnContext,
       signal?: AbortSignal,

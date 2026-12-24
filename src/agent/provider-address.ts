@@ -76,6 +76,11 @@ export function isAliyunAddress(address: string): boolean {
   return /^dashscope[\w-]*\.aliyuncs\.com$|\.maas\.aliyuncs\.com$/u.test(addressHost(address));
 }
 
+/** Volcengine Ark, which serves Doubao. */
+export function isArkAddress(address: string): boolean {
+  return /^ark\.[\w-]+\.volces\.com$/u.test(addressHost(address));
+}
+
 export function isAnthropicAddress(address: string): boolean {
   return addressHost(address) === "api.anthropic.com";
 }

@@ -1,6 +1,8 @@
 import type { EventRewriter } from "./provider-event-stream.js";
 import { endsUnopenedReasoning, ReasoningTags, type SplitText } from "./provider-reasoning-tags.js";
 import { refusalIn, type ProviderRefusal } from "./provider-refusal.js";
+import { isArkAddress } from "./provider-address.js";
+import { CARRIED_ENCRYPTED } from "./provider-thinking-replay.js";
 import { ToolCallDeltas } from "./provider-tool-call-deltas.js";
 import { WrittenCalls } from "./provider-written-calls.js";
 
@@ -37,6 +39,7 @@ export class AnswerStream implements EventRewriter {
   #text = "";
   #envelope: Fields = {};
   #finished = false;
+  #encrypted = "";
   closed = false;
 
   public constructor(
@@ -81,7 +84,9 @@ export class AnswerStream implements EventRewriter {
     // `message` instead of `delta`: the whole answer at once, or once more at the end.
     const delta = (choice?.delta ?? (this.#untouched ? choice?.message : undefined) ?? {}) as Fields;
     const reason = this.#finished ? undefined : canonicalReason(choice?.finish_reason);
-    const { content, tool_calls: calls, reasoning_details: details, ...rest } = delta;
+    const { content, tool_calls: calls, reasoning_details: details, encrypted_content: encrypted, ...rest } = delta;
+    // Ark sends it whole, once, between the reasoning and the answer.
+    if (typeof encrypted === "string" && encrypted && isArkAddress(this.provider.split("\n")[0]!)) this.#encrypted = encrypted;
     const events = [
       ...(hasReasoning(rest) ? [this.#event(rest)] : []),
       ...this.#deltas(this.#split(content)),
@@ -128,9 +133,12 @@ export class AnswerStream implements EventRewriter {
       const call = piece && typeof piece === "object" ? this.#calls.take(piece as Fields) : undefined;
       if (!call) continue;
       const { extra_content: extra, ...delta } = call;
-      events.push(this.#event({ tool_calls: [delta], ...(extra ? { reasoning_details: [{
-        type: "reasoning.encrypted", format: CARRIED_EXTRA, data: JSON.stringify(extra),
-        id: delta.id ?? this.#calls.idFor(String((piece as Fields).id ?? "")) }] } : {}) }));
+      const id = delta.id ?? this.#calls.idFor(String((piece as Fields).id ?? ""));
+      const carried = extra ? { format: CARRIED_EXTRA, data: JSON.stringify(extra) }
+        : this.#encrypted && delta.id ? { format: CARRIED_ENCRYPTED, data: this.#encrypted } : undefined;
+      if (carried?.format === CARRIED_ENCRYPTED) this.#encrypted = "";
+      events.push(this.#event({ tool_calls: [delta],
+        ...(carried ? { reasoning_details: [{ type: "reasoning.encrypted", ...carried, id }] } : {}) }));
     }
     if (Array.isArray(details) && details.length > 0) {
       events.push(this.#event({ reasoning_details: details.map((detail: Fields) =>

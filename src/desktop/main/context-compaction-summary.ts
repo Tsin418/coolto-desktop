@@ -3,6 +3,7 @@ import {
 } from "@earendil-works/pi-agent-core";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 
+import { stripThinkingParts } from "../../agent/context-policy.js";
 import { textTokens } from "./context-compaction-tail.js";
 
 /** pi shrinks the answer to what the window leaves after the input and this margin. */
@@ -22,7 +23,8 @@ export async function summarizeWithinWindow(
   summaryTokens: number,
   signal?: AbortSignal,
 ): Promise<string | undefined> {
-  const { passes, omitted } = summaryPasses(messages, passBudget(model, summaryTokens));
+  // Reasoning stays out: it may be another service's, and a summary needs what was said and done.
+  const { passes, omitted } = summaryPasses(stripThinkingParts(messages), passBudget(model, summaryTokens));
   let summary: string | undefined;
   for (const pass of passes) {
     const next = await generateSummary(pass, models, model, summaryTokens, signal, undefined, summary);
