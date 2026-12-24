@@ -28,7 +28,7 @@ export async function mainPages(run) {
       await app.until(`${name} in ${language}`, "document.body.innerText.trim().length > 40");
       if (await app.js(dark) !== (theme === "dark")) throw new Error(`${name} is not ${theme}`);
       if (language !== "en-US") return;
-      const runs = foreignChinese(await app.js(shown), own);
+      const runs = foreignChinese(await app.js(shown), own + await app.js(languageNames));
       if (runs.length) foreign.push(`${name}: ${runs.join(", ")}`);
       await run.shot(`${language}-${theme}-${name}`);
     };
@@ -84,6 +84,9 @@ const dark = `(() => {
 const shown = `[document.body.innerText, ...[...document.querySelectorAll("[aria-label],[title],[placeholder]")]
   .filter((item) => item.getClientRects().length)
   .flatMap((item) => ["aria-label", "title", "placeholder"].map((name) => item.getAttribute(name) ?? ""))].join("\\n")`;
+
+/** Runs in the page: the language switch calls each language what its speakers call it. */
+const languageNames = "[...document.querySelectorAll('.settings-choice button[lang]')].map((item) => item.innerText).join()";
 
 /** Everything the user wrote or imported stays in the user's language. */
 async function ownTexts({ app }) {

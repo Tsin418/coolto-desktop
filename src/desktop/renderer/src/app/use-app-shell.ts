@@ -18,14 +18,14 @@ import { useResumeConversationContext } from
   "./use-resume-conversation-context";
 import { useResumeInstructionActions } from "./use-resume-instruction-actions";
 import { useSidePanelFocus } from "./use-side-panel-focus";
-import { useSidebarFocus } from "./use-sidebar-focus";
+import { useSidebar } from "./use-sidebar";
 import { useStartPage } from "./use-start-page";
 import { useTheme } from "./use-theme";
 import { useWindowCloseSave } from "./use-window-close-save";
 import { useWorkspaceFlows } from "./use-workspace-flows";
 
 export function useAppShell() {
-  const sidebarOpen = ref(true);
+  const { closeNarrowSidebar, narrowScreen, showSidebar, sidebarOpen } = useSidebar();
   const artifactOpen = ref(false);
   const activeArtifactType = ref<"resume" | "jd" | "match">("resume");
   const pages = usePages(leaveChat);
@@ -44,19 +44,10 @@ export function useAppShell() {
   const { page: browserPageHandoff, task: agentTaskFocusRequest, focusTask } =
     useBrowserAgentTaskNavigation();
   const { dark, toggleTheme } = useTheme();
-  const narrowScreen = window.matchMedia("(max-width: 820px)");
   useWindowCloseSave(resumeWorkspace);
   useSidePanelFocus(artifactOpen, () => narrowScreen.matches);
-  useSidebarFocus(sidebarOpen, () => narrowScreen.matches);
-  onMounted(() => {
-    fillProgress.mount();
-    if (narrowScreen.matches) sidebarOpen.value = false;
-    narrowScreen.addEventListener("change", handleNarrowScreen);
-  });
-  onBeforeUnmount(() => {
-    fillProgress.unmount();
-    narrowScreen.removeEventListener("change", handleNarrowScreen);
-  });
+  onMounted(fillProgress.mount);
+  onBeforeUnmount(fillProgress.unmount);
   const scroller = useChatScroll(() => session.current.value, [
     session.streamingText, session.toolRuns, session.jdArtifacts, session.matchReports, fillProgress.records,
     session.running, () => session.current.value?.lastRun?.updatedAt,
@@ -167,17 +158,6 @@ export function useAppShell() {
     return resumeWorkspace.drafts.value.find(
       (draft) => draft.artifactId === artifactId,
     )?.cloudState;
-  }
-  function showSidebar(): void {
-    sidebarOpen.value = true;
-  }
-
-  function closeNarrowSidebar(): void {
-    if (narrowScreen.matches) sidebarOpen.value = false;
-  }
-
-  function handleNarrowScreen(event: MediaQueryListEvent): void {
-    if (event.matches) sidebarOpen.value = false;
   }
 
   const flows = useWorkspaceFlows({

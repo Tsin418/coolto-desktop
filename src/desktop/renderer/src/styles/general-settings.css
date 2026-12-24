@@ -9,6 +9,15 @@
   font-size: 13px;
 }
 
+.settings-dialog-pane > h3 + .settings-choice {
+  margin-top: 12px;
+}
+
+/* Two texts of one section, each with its own button. */
+.settings-dialog-pane > .settings-section-actions + .settings-pane-lead {
+  margin-top: 24px;
+}
+
 .settings-dialog-pane .settings-update,
 .settings-dialog-pane .settings-tasks {
   margin-top: 20px;

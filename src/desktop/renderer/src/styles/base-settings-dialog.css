@@ -92,7 +92,7 @@
 }
 
 .settings-dialog-nav-item.active {
-  background: var(--surface);
+  background: var(--surface-strong);
   color: var(--text);
   font-weight: 600;
 }
