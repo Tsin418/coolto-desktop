@@ -21,7 +21,7 @@ test("match report panel exposes a single generate CTA", async () => {
   assert.doesNotMatch(workspace, /MatchReportCard[\s\S]*基于此报告生成简历/u);
 });
 
-test("settings profile pane shows always-on-top and an AI provider pane", async () => {
+test("the general settings hold always-on-top and an AI provider pane", async () => {
   const source = await readFile(
     new URL("../src/desktop/renderer/src/components/SettingsDialog.vue", import.meta.url),
     "utf8",
@@ -29,7 +29,11 @@ test("settings profile pane shows always-on-top and an AI provider pane", async 
   const windowSettings = await readFile(
     new URL("../src/desktop/renderer/src/components/WindowSettings.vue", import.meta.url), "utf8",
   );
-  assert.match(source, /<WindowSettings :api="api"/u);
+  const general = await readFile(
+    new URL("../src/desktop/renderer/src/components/GeneralSettings.vue", import.meta.url), "utf8",
+  );
+  assert.match(source, /<GeneralSettings/u);
+  assert.match(general, /<WindowSettings :api="api"/u);
   assert.match(windowSettings, /窗口置顶/u);
   assert.match(windowSettings, /setAlwaysOnTop/u);
   assert.match(source, /AiProviderSettings/u);

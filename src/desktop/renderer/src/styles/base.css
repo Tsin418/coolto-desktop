@@ -7,6 +7,7 @@
 @import "./base-sidebar-conversations.css";
 @import "./base-conversation-search.css";
 @import "./base-sidebar-account.css";
+@import "./page-header.css";
 @import "./base-workspace-chat.css";
 @import "./onboarding-empty-state.css";
 @import "./base-tools-composer.css";
@@ -26,6 +27,7 @@
 @import "./base-resume-picker-dialog.css";
 @import "./resume-toolbar.css";
 @import "./base-settings-dialog.css";
+@import "./general-settings.css";
 @import "./ai-provider-settings.css";
 @import "./connect-model.css";
 @import "./base-privacy-data.css";

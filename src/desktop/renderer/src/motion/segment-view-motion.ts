@@ -5,7 +5,6 @@ export const segmentViewTween = {
 };
 
 export const TRACKER_VIEW_ORDER = ["board", "calendar"] as const;
-export const REPOSITORY_VIEW_ORDER = ["jobs", "resumes"] as const;
 
 export function prefersReducedMotion(): boolean {
   return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;

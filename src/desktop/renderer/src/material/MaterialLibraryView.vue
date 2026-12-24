@@ -14,7 +14,7 @@ import { useMaterialExperiences, type ExperienceCatalogApi } from "./use-materia
 import { useMaterialProgress } from "./use-material-progress";
 
 const props = defineProps<{ api?: MaterialApi; experienceApi?: ExperienceCatalogApi }>();
-const emit = defineEmits<{ toggleSidebar: []; openChat: [] }>();
+const emit = defineEmits<{ openChat: [] }>();
 const api = computed(() => props.api ?? resolveMaterialApi());
 const materials = ref<MaterialView[]>([]);
 /** The selected material with its text; the list carries none. */
@@ -140,7 +140,6 @@ function resolveMaterialApi(): MaterialApi | undefined {
       :api-ready="Boolean(api)"
       @update:query="query = $event"
       @update:status="status = $event"
-      @toggle-sidebar="emit('toggleSidebar')"
       @import-files="actions.chooseFiles"
       @refresh="load()"
       @clear-filters="clearFilters"

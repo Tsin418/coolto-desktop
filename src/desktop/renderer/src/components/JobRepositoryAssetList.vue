@@ -18,6 +18,7 @@ import {
   shortDate,
 } from "../job-assets/job-repository-labels";
 import { vRoving } from "../lib/roving-list";
+import { resumeDraftProgressLabel } from "../resume-workspace/resume-draft-status";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 
@@ -62,7 +63,7 @@ defineEmits<{
         </span>
       </span>
       <span
-        v-if="jd.syncStatus !== 'clean'"
+        v-if="assetSyncLabel(jd.syncStatus)"
         class="tracker-sync-state"
         :class="jd.syncStatus"
       >
@@ -89,11 +90,13 @@ defineEmits<{
           <span><Link :size="11" aria-hidden="true" />{{ resumeKindLabel(resume) }}</span>
           <span>{{ $tf('{count} 次投递', { count: resume.applicationSummary.total }) }}</span>
           <span v-if="belowStandardReasons(resume.entry.cloud)">{{ $t('还可以完善') }}</span>
+          <span v-else-if="!resume.entry.cloud && resume.entry.local && resumeDraftProgressLabel(resume.entry.local)">{{
+            resumeDraftProgressLabel(resume.entry.local) }}</span>
           <span v-if="resume.entry.cloud?.status === 'archived'">{{ $t('已归档') }}</span>
         </span>
       </span>
       <span
-        v-if="!['synced', 'cloud_only'].includes(resume.entry.syncStatus)"
+        v-if="resumeSyncLabel(resume.entry.syncStatus)"
         class="library-sync-badge"
         :class="resume.entry.syncStatus"
       >

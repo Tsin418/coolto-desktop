@@ -4,38 +4,38 @@ import { onMounted, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
-import { aiReady } from "../settings/ai-ready";
 import MailConnectionsSettings from "./MailConnectionsSettings.vue";
 import CalendarSettings from "./CalendarSettings.vue";
 import AiProviderSettings from "./AiProviderSettings.vue";
 import PrivacyDataSection from "./PrivacyDataSection.vue";
-import WindowSettings from "./WindowSettings.vue";
+import GeneralSettings from "./GeneralSettings.vue";
 import SettingsDialogNav, { type SettingsNavId } from "./SettingsDialogNav.vue";
 import { isImeComposing } from "../lib/ime-keyboard";
 
 const props = defineProps<{
   api: DesktopApi;
+  dark: boolean;
   section?: SettingsNavId | undefined;
   /** The AI is replying, or the tour is already on screen. */
   tourUnavailable?: boolean;
+  /** The guide owns the window: no other page opens. */
+  guided?: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
-  openProfile: [];
-  openPreferences: [];
+  toggleTheme: [];
   openAgentTask: [taskId: string];
+  openAgentTasks: [];
   restartTour: [];
 }>();
 const dialog = ref<HTMLElement>();
-const activeNav = ref<SettingsNavId>(props.section ?? "profile");
+const activeNav = ref<SettingsNavId>(props.section ?? "ai");
 const feedbackError = ref<string>();
 
 const FEEDBACK_URL = "https://github.com/JsChen766/coolto-desktop/issues";
 
 // The page behind can ask for a section while the dialog is open, for example from a chat that failed.
 watch(() => props.section, (section) => { if (section) activeNav.value = section; });
-// Without a model it is what most people open the settings for.
-if (!props.section) void aiReady(props.api).then((ready) => { if (!ready && activeNav.value === "profile") activeNav.value = "ai"; });
 onMounted(() => {
   dialog.value?.focus();
   dialog.value?.querySelector<HTMLElement>("[data-settings-initial-focus]")?.focus();
@@ -131,25 +131,7 @@ function keydown(event: KeyboardEvent): void {
       <div class="settings-dialog-body">
         <SettingsDialogNav :active="activeNav" @select="selectNav" />
         <div class="settings-dialog-pane app-scrollbar" role="region" :aria-label="$t('设置内容')">
-          <template v-if="activeNav === 'profile'">
-            <h3>{{ $t('个人信息') }}</h3>
-            <p class="settings-pane-lead">
-              {{ $t('查看和编辑你的联系方式与职业画像，Agent 会使用这些信息生成简历。') }}
-            </p>
-            <div class="settings-section-actions">
-              <button
-                class="secondary-button"
-                type="button"
-                data-settings-initial-focus
-                @click="emit('openProfile')"
-              >
-                {{ $t('编辑个人信息') }}
-              </button>
-            </div>
-            <WindowSettings :api="api" />
-          </template>
-
-          <template v-else-if="activeNav === 'ai'">
+          <template v-if="activeNav === 'ai'">
             <h3>{{ $t('AI 接口') }}</h3>
             <p class="settings-pane-lead">
               {{ $t('选一家模型服务，粘贴它的 API Key。设置只保存在这台电脑，请求直接发给那家服务。') }}
@@ -158,9 +140,9 @@ function keydown(event: KeyboardEvent): void {
           </template>
 
           <template v-else-if="activeNav === 'connections'">
-            <h3>{{ $t('连接与日程') }}</h3>
+            <h3>{{ $t('邮箱与日历') }}</h3>
             <p class="settings-pane-lead">
-              {{ $t('读取求职邮件的方式，以及系统日历的权限。') }}
+              {{ $t('从哪里读取求职邮件，以及怎样把面试放进日历。') }}
             </p>
             <div class="settings-pane-block">
               <MailConnectionsSettings
@@ -171,22 +153,23 @@ function keydown(event: KeyboardEvent): void {
             </div>
           </template>
 
+          <template v-else-if="activeNav === 'general'">
+            <h3>{{ $t('通用') }}</h3>
+            <GeneralSettings
+              :api="api"
+              :dark="dark"
+              :guided="guided"
+              @toggle-theme="emit('toggleTheme')"
+              @open-tasks="emit('openAgentTasks')"
+            />
+          </template>
+
           <template v-else-if="activeNav === 'privacy'">
             <h3>{{ $t('隐私与数据') }}</h3>
             <p class="settings-pane-lead">
               {{ $t('查看隐私政策、导出或清除本机数据；清除前会再次确认。') }}
             </p>
             <PrivacyDataSection :api="api" />
-          </template>
-
-          <template v-else-if="activeNav === 'preferences'">
-            <h3>{{ $t('偏好') }}</h3>
-            <p class="settings-pane-lead">
-              {{ $t('管理长期的表达和求职决策习惯；不会改动个人信息和常用回答。') }}
-            </p>
-            <button class="secondary-button settings-section-action" type="button" @click="emit('openPreferences')">
-              {{ $t('管理偏好') }}
-            </button>
           </template>
 
           <template v-else>

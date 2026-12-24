@@ -1,4 +1,4 @@
-import { presetFor } from "./ai-provider-presets";
+import { presetFor } from "./ai-provider-presets.js";
 
 /**
  * Which model of a service to suggest, best first. Only names the service itself lists are ever

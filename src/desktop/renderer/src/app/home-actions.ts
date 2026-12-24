@@ -13,8 +13,8 @@ import type { AppShell } from "./use-app-shell";
 
 const IMPORT_REQUEST = "请把这份材料尽可能完整地沉淀到经历仓库，保留全部数字、关键产出和逻辑链。";
 
-type Shell = Pick<AppShell, "conversationAttachment" | "current" | "openPrimaryView" | "openTracker" | "openTrackerAsset"
-  | "send" | "startJdAction" | "toggleBrowser" | "trackerContext">;
+type Shell = Pick<AppShell, "conversationAttachment" | "current" | "openApply" | "showFindJobs" | "showTracker"
+  | "send" | "startJdAction" | "toggleBrowser">;
 
 /** What the cards of the empty chat do. Each one ends where the next step of an application is. */
 export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationReferenceOptions["jds"][number] | undefined; refresh(): Promise<void> }) {
@@ -26,20 +26,19 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
     connectModel: () => connectModel(),
     addJob() {
       requestAddJob();
-      shell.openPrimaryView("library");
+      shell.showFindJobs("mine");
     },
     applyJob() {
       const job = home.nextJob();
-      if (job) shell.openTrackerAsset("jd", job.id);
-      else shell.openPrimaryView("library");
+      if (job) shell.openApply(job.id);
+      else shell.showFindJobs("mine");
     },
     async writeResume() {
       const job = home.nextJob();
       if (job) await shell.startJdAction("generate", job.id, job.title, job.company);
     },
     recordApplication() {
-      shell.openTracker();
-      shell.trackerContext.value = { create: {} };
+      shell.showTracker({ create: {} });
     },
     /** The file is kept as it is; the page moves on to choosing a job. */
     async saveDeliveryResume() {
@@ -55,8 +54,8 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
       if (chosen === "file") await shell.send(request);
       else if (chosen === "picture") publishComposerDraft(request);
     },
-    openLibrary: () => shell.openPrimaryView("library"),
-    openTracker: shell.openTracker,
+    openLibrary: () => shell.showFindJobs("mine"),
+    openTracker: () => shell.showTracker({}),
     openBrowser: () => shell.toggleBrowser(),
   };
 

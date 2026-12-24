@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import {
-  Archive,
-  BriefcaseBusiness,
-  Bot,
-  FolderOpen,
-  Library,
-  SquarePen,
-} from "@lucide/vue";
+import { BriefcaseBusiness, CalendarCheck, FolderOpen, SearchCheck, SquarePen } from "@lucide/vue";
+
+import type { AppView } from "../app/use-pages";
+
+export type PrimaryView = Extract<AppView, "today" | "find_jobs" | "tracker" | "materials">;
 
 defineProps<{
-  activeView: "chat" | "agent_tasks" | "experiences" | "library" | "tracker" | "material";
+  activeView: AppView;
+  /** Another chat has to wait for the answer being written; every other page stays open. */
   generating: boolean;
+  /** The guide owns the window. */
+  locked?: boolean;
 }>();
-defineEmits<{
-  create: [];
-  openAgentTasks: [];
-  openExperiences: [];
-  openLibrary: [];
-  openMaterial: [];
-  openTracker: [];
-}>();
+defineEmits<{ create: []; open: [view: PrimaryView] }>();
+
+const pages: Array<{ view: PrimaryView; label: string; icon: typeof FolderOpen }> = [
+  { view: "today", label: "今天", icon: CalendarCheck },
+  { view: "find_jobs", label: "找岗位", icon: SearchCheck },
+  { view: "tracker", label: "投递与面试", icon: BriefcaseBusiness },
+  { view: "materials", label: "我的资料", icon: FolderOpen },
+];
 </script>
 
 <template>
@@ -28,72 +28,28 @@ defineEmits<{
       class="new-chat-button icon-label"
       data-testid="sidebar-new-chat"
       type="button"
-      :disabled="generating"
-      :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
+      :disabled="locked"
+      :aria-disabled="generating || undefined"
+      :title="generating ? $t('上一个回答还没写完，等它完成或停止后再换对话') : undefined"
       @click="$emit('create')"
     >
       <SquarePen :size="16" :stroke-width="1.8" aria-hidden="true" />
       <span>{{ $t('新对话') }}</span>
     </button>
     <button
+      v-for="page in pages"
+      :key="page.view"
       class="new-chat-button icon-label"
-      :class="{ active: activeView === 'agent_tasks' }"
-      :aria-current="activeView === 'agent_tasks' ? 'page' : undefined"
+      :class="{ active: activeView === page.view }"
+      :aria-current="activeView === page.view ? 'page' : undefined"
+      :data-nav="page.view"
       type="button"
-      :disabled="generating"
-      :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
-      @click="$emit('openAgentTasks')"
+      :disabled="locked"
+      :title="locked ? $t('完成或跳过引导后就能打开') : undefined"
+      @click="$emit('open', page.view)"
     >
-      <Bot :size="16" :stroke-width="1.8" aria-hidden="true" />
-      <span>{{ $t('Agent 任务') }}</span>
-    </button>
-    <button
-      class="new-chat-button icon-label"
-      :class="{ active: activeView === 'experiences' }"
-      :aria-current="activeView === 'experiences' ? 'page' : undefined"
-      type="button"
-      :disabled="generating"
-      :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
-      @click="$emit('openExperiences')"
-    >
-      <Library :size="16" :stroke-width="1.8" aria-hidden="true" />
-      <span>{{ $t('经历仓库') }}</span>
-    </button>
-    <button
-      class="new-chat-button icon-label"
-      :class="{ active: activeView === 'library' }"
-      :aria-current="activeView === 'library' ? 'page' : undefined"
-      type="button"
-      :disabled="generating"
-      :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
-      @click="$emit('openLibrary')"
-    >
-      <FolderOpen :size="16" :stroke-width="1.8" aria-hidden="true" />
-      <span>{{ $t('求职仓库') }}</span>
-    </button>
-    <button
-      class="new-chat-button icon-label"
-      :class="{ active: activeView === 'material' }"
-      :aria-current="activeView === 'material' ? 'page' : undefined"
-      type="button"
-      :disabled="generating"
-      :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
-      @click="$emit('openMaterial')"
-    >
-      <Archive :size="16" :stroke-width="1.8" aria-hidden="true" />
-      <span>{{ $t('材料库') }}</span>
-    </button>
-    <button
-      class="new-chat-button icon-label"
-      :class="{ active: activeView === 'tracker' }"
-      :aria-current="activeView === 'tracker' ? 'page' : undefined"
-      type="button"
-      :disabled="generating"
-      :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
-      @click="$emit('openTracker')"
-    >
-      <BriefcaseBusiness :size="16" :stroke-width="1.8" aria-hidden="true" />
-      <span>{{ $t('投递追踪') }}</span>
+      <component :is="page.icon" :size="16" :stroke-width="1.8" aria-hidden="true" />
+      <span>{{ $t(page.label) }}</span>
     </button>
   </nav>
 </template>

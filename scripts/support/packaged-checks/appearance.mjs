@@ -2,9 +2,17 @@ import { ASK, MAIL, REPLY } from "../packaged-mock-answers.mjs";
 import * as fixtures from "../packaged-fixtures.mjs";
 import { foreignChinese } from "./page-reading.mjs";
 
-/** In the order of the sidebar; labels depend on the language, places do not. */
-const PAGES = ["chat", "agent-tasks", "experiences", "jobs", "materials", "applications"];
-const MENU = { theme: 1, language: 2, settings: 4 };
+/** Every page and its tabs; labels depend on the language, places do not. */
+const tab = (index) => `.page-tabs button:nth-of-type(${index})`;
+const PAGES = [
+  ["chat", "[data-testid=sidebar-new-chat]"], ["today", "[data-nav=today]"],
+  ["job-search", "[data-nav=find_jobs]", tab(1)], ["jobs", "[data-nav=find_jobs]", tab(2)],
+  ["applications", "[data-nav=tracker]"],
+  ["resumes", "[data-nav=materials]", tab(1)], ["experiences", "[data-nav=materials]", tab(2)],
+  ["profile", "[data-nav=materials]", tab(3)], ["answers", "[data-nav=materials]", tab(4)],
+  ["files", "[data-nav=materials]", tab(5)],
+];
+const MENU = { theme: 1, language: 2, settings: 3 };
 const LOOKS = [["en-US", "dark"], ["en-US", "light"], ["zh-CN", "dark"], ["zh-CN", "light"]];
 
 /** Opens every main page and the settings in both languages and both themes. */
@@ -20,14 +28,18 @@ export async function mainPages(run) {
       await app.until(`${name} in ${language}`, "document.body.innerText.trim().length > 40");
       if (await app.js(dark) !== (theme === "dark")) throw new Error(`${name} is not ${theme}`);
       if (language !== "en-US") return;
-      const runs = foreignChinese(await app.js(shown), own);
+      const runs = foreignChinese(await app.js(shown), own + await app.js(languageNames));
       if (runs.length) foreign.push(`${name}: ${runs.join(", ")}`);
       await run.shot(`${language}-${theme}-${name}`);
     };
-    for (const [index, name] of PAGES.entries()) {
-      await app.click(`.sidebar-primary-navigation button:nth-of-type(${index + 1})`);
+    for (const [name, ...clicks] of PAGES) {
+      for (const target of clicks) await app.click(target);
       await look(name);
     }
+    await menu(app, "settings");
+    await app.click("[data-settings-nav=general]");
+    await app.click("[data-testid=settings-open-tasks]");
+    await look("background-tasks");
     await menu(app, "settings");
     for (const section of await app.js("[...document.querySelectorAll('[data-settings-nav]')].map((item) => item.dataset.settingsNav)")) {
       await app.click(`[data-settings-nav=${section}]`);
@@ -72,6 +84,9 @@ const dark = `(() => {
 const shown = `[document.body.innerText, ...[...document.querySelectorAll("[aria-label],[title],[placeholder]")]
   .filter((item) => item.getClientRects().length)
   .flatMap((item) => ["aria-label", "title", "placeholder"].map((name) => item.getAttribute(name) ?? ""))].join("\\n")`;
+
+/** Runs in the page: the language switch calls each language what its speakers call it. */
+const languageNames = "[...document.querySelectorAll('.settings-choice button[lang]')].map((item) => item.innerText).join()";
 
 /** Everything the user wrote or imported stays in the user's language. */
 async function ownTexts({ app }) {

@@ -46,9 +46,6 @@ async function openSettings(): Promise<void> {
     <p v-if="systemCalendar" class="settings-section-desc">
       {{ $t('先申请仅写入权限，把你确认的面试添加到系统日历；改期或取消已有事件时才会请求完整权限。') }}
     </p>
-    <p v-else class="settings-section-desc">
-      {{ $t('这台电脑上没有直接写入系统日历的功能，请使用日历文件。') }}
-    </p>
     <p v-if="systemCalendar && status" class="settings-section-desc" role="status">
       {{ $t(status.message) }}
     </p>

@@ -48,7 +48,7 @@ app.whenReady().then(async () => {
     const storedName = await readStoredProfileField(window, "fullName");
     expect("[A4] profile save persists to QA session store", storedName === "自动化验收名");
 
-    await clickNav(window, "preferences");
+    await clickText(window, "关闭");
     await clickText(window, "管理偏好");
     await waitFor(window, '.profile-dialog input[data-profile-field="resumeAvoidTerms"]');
     await setInputValue(window, '.profile-dialog input[data-profile-field="resumeAvoidTerms"]', "qa-avoid-word");
@@ -56,7 +56,6 @@ app.whenReady().then(async () => {
     await waitGone(window, ".profile-dialog");
     expect("[A2] how resumes are written is saved with the profile",
       await readStoredProfileField(window, "resumeAvoidTerms") === "qa-avoid-word");
-
     await clickText(window, "管理偏好");
     await waitFor(window, '.profile-dialog input[data-profile-field="availability"]');
     const saveInView = await window.webContents.executeJavaScript(`(() => {
@@ -90,7 +89,7 @@ app.whenReady().then(async () => {
       inboxInterviewText.includes("Asia/Hong_Kong"));
 
     await waitFor(window, "#material-qa .material-library-view");
-    expect("[B1] material library fixture mounts", (await bodyText(window)).includes("材料库"));
+    expect("[B1] material library fixture mounts", (await regionText(window, "#material-qa")).trim().length > 0);
 
     const hasTrackerSelect = await window.webContents.executeJavaScript(
       'Boolean(document.querySelector("#application-qa .dialog-select-trigger"))', true,

@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import type { JobRepositorySnapshot } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { useTrackerLiveRefresh } from "../tracker/use-tracker-live-refresh";
 
 export function useJobRepository() {
   const snapshot = ref<JobRepositorySnapshot>({
@@ -23,6 +24,13 @@ export function useJobRepository() {
     }
   }
 
+  /** The assistant, a task or a site may add something while the list is open. */
+  async function refresh(): Promise<void> {
+    const latest = await desktopApi.jobAssets.get().catch(() => undefined);
+    if (latest) snapshot.value = latest;
+  }
+
   onMounted(load);
+  useTrackerLiveRefresh(refresh);
   return { snapshot, loading, error, load };
 }

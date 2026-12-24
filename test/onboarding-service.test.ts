@@ -93,7 +93,7 @@ test("out-of-order actions fail closed and English script is deterministic", asy
     /不能执行 generate_sample_resume/u,
   );
   await service.advance("accept_sample_profile", "en-US");
-  assert.match(textOf(conversations.messages.at(-1)!), /open the experience library/u);
+  assert.match(textOf(conversations.messages.at(-1)!), /under My materials/u);
 });
 
 test("skip completes every active step and resets the guide conversation", async () => {

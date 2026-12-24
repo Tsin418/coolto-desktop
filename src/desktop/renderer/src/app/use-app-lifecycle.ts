@@ -6,12 +6,14 @@ import {
   onOpenProfileDialog,
   type ProfileDialogRequest,
 } from "../profile/open-profile-dialog";
+import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { onOpenSettings, settingsClosed, type SettingsSection } from "../settings/open-settings";
 import { focusComposer } from "./focus-composer";
 import type { AppShell } from "./use-app-shell";
 
 type MainWorkspaceHandle = {
-  confirmExperienceLeave?: () => Promise<boolean> | boolean;
+  /** False when the user stays, because something there is not saved. */
+  confirmLeave?: () => Promise<boolean> | boolean;
 };
 
 export function useAppLifecycle(
@@ -24,19 +26,15 @@ export function useAppLifecycle(
   const profileDialogOpen = ref(false);
   const profileTrigger = ref<HTMLElement>();
   const profileRequest = ref<ProfileDialogRequest>({});
-  const preferenceDialogOpen = ref(false);
-  const preferenceTrigger = ref<HTMLElement>();
   const settingsDialogOpen = ref(false);
   const settingsSection = ref<SettingsSection>();
-  function guardNavigation(action: () => void | Promise<void>): void {
+  /** `action` answers false when it opened nothing. */
+  function guardNavigation(action: () => unknown): void {
     void (async () => {
-      if (shell.running.value) return;
-      if (
-        shell.activeView.value === "experiences" &&
-        (await mainWorkspace.value?.confirmExperienceLeave?.()) === false
-      ) return;
-      await action();
-    })();
+      if (await mainWorkspace.value?.confirmLeave?.() === false) return;
+      // The panel lies over every page, and what opens behind it is not seen.
+      if (await action() !== false) shell.closeApply();
+    })().catch((error: unknown) => shell.reportError(desktopErrorMessage(error)));
   }
 
   function openSettingsAt(section?: SettingsSection): void {
@@ -51,19 +49,24 @@ export function useAppLifecycle(
 
   function openTaskFromSettings(taskId: string): void {
     closeSettings();
-    shell.openAgentTask(taskId);
+    guardNavigation(() => shell.openAgentTask(taskId));
   }
 
-  function requestPrimaryView(view: "agent_tasks" | "experiences" | "library"): void {
-    if (shell.activeView.value !== view) guardNavigation(() => shell.openPrimaryView(view));
+  function openTasksFromSettings(): void {
+    closeSettings();
+    guardNavigation(() => shell.showPage("agent_tasks"));
   }
 
-  async function openAgentTaskFromBrowser(): Promise<void> {
-    if (
-      shell.activeView.value === "experiences" &&
-      (await mainWorkspace.value?.confirmExperienceLeave?.()) === false
-    ) return;
-    shell.openPrimaryView("agent_tasks");
+  function requestPage(view: "today" | "find_jobs" | "tracker" | "materials"): void {
+    // Opening the applications once more shows all of them again, not those of one job.
+    if (view === "tracker") guardNavigation(() => shell.showTracker({}));
+    else if (shell.activeView.value !== view) guardNavigation(() => shell.showPage(view));
+  }
+
+  /** The chat that is being answered opens at any time, another one only when the answer is done. */
+  function requestChat(open: () => Promise<unknown>, conversationId?: string): void {
+    const same = conversationId !== undefined && conversationId === shell.current.value?.id;
+    if (same || shell.chatFree()) guardNavigation(open);
   }
 
   function openProfile(trigger: HTMLElement, request: ProfileDialogRequest = {}): void {
@@ -72,48 +75,16 @@ export function useAppLifecycle(
     profileDialogOpen.value = true;
   }
 
-  function openProfileFromSettings(): void {
-    const trigger = document.querySelector("[data-settings-shell]") as HTMLElement | null;
-    openProfile(trigger ?? document.body);
-  }
-
   function closeProfile(): void {
     profileDialogOpen.value = false;
-    void nextTick(() => {
-      if (settingsDialogOpen.value) {
-        document.querySelector<HTMLElement>("[data-settings-initial-focus]")?.focus();
-        return;
-      }
-      profileTrigger.value?.focus();
-    });
-  }
-
-  function openPreferences(trigger?: HTMLElement): void {
-    preferenceTrigger.value = trigger ?? document.body;
-    preferenceDialogOpen.value = true;
-  }
-
-  function openPreferencesFromSettings(): void {
-    const trigger = document.querySelector("[data-settings-shell]") as HTMLElement | undefined;
-    openPreferences(trigger);
-  }
-
-  function closePreferences(): void {
-    preferenceDialogOpen.value = false;
-    void nextTick(() => {
-      if (settingsDialogOpen.value) {
-        document.querySelector<HTMLElement>("[data-settings-initial-focus]")?.focus();
-        return;
-      }
-      if (preferenceTrigger.value?.isConnected) preferenceTrigger.value.focus();
-    });
+    void nextTick(() => profileTrigger.value?.focus());
   }
 
   watch(shell.workspaceOpen, (next, previous) => {
     if (previous && !next) firstVisit.value = false;
   });
   watch(shell.agentTaskFocusRequest, (request) => {
-    if (request) void openAgentTaskFromBrowser();
+    if (request) guardNavigation(() => shell.showPage("agent_tasks"));
   });
   let handledPageHandoff = 0;
   watch([shell.browserPageHandoff, shell.current, shell.workspaceOpen], ([request, conversation, open]) => {
@@ -124,9 +95,9 @@ export function useAppLifecycle(
   });
 
   useBrowserAppRequests(shell.desktopApi.browser, {
-    mayLeave: async () => shell.activeView.value !== "experiences" || (await mainWorkspace.value?.confirmExperienceLeave?.()) !== false,
-    openJob: (jdId) => shell.openTrackerAsset("jd", jdId),
-    recordApplication: (initial) => shell.openRepositoryTracker(undefined, initial),
+    mayLeave: async () => (await mainWorkspace.value?.confirmLeave?.()) !== false,
+    openJob: (jdId) => { shell.closeApply(); shell.openAsset("jd", jdId); },
+    recordApplication: (initial) => { shell.closeApply(); shell.showTracker({ create: initial }); },
   });
 
   let unsubscribeCalendar: () => void = () => undefined;
@@ -139,7 +110,7 @@ export function useAppLifecycle(
     const key = event.key.toLowerCase();
     if (key === "n") {
       event.preventDefault();
-      if (!onboardingBlocking()) guardNavigation(() => shell.createChat());
+      if (!onboardingBlocking()) requestChat(shell.createChat);
       return;
     }
     if (key === ",") {
@@ -157,10 +128,12 @@ export function useAppLifecycle(
     unsubscribeProfile = onOpenProfileDialog((request) =>
       openProfile(document.activeElement as HTMLElement | null ?? document.body, request));
     unsubscribeCalendar = shell.desktopApi.calendar.onOpenInterview((target) => {
-      guardNavigation(() => shell.openTrackerApplication(target.applicationId, target.interviewId));
+      guardNavigation(() => shell.showTracker({
+        applicationId: target.applicationId, interviewId: target.interviewId,
+      }));
     });
     unsubscribeTasks = shell.desktopApi.agentTasks.onOpenConversation((id) =>
-      guardNavigation(() => shell.selectChat(id)));
+      requestChat(() => shell.selectChat(id), id));
   });
   onBeforeUnmount(() => {
     window.removeEventListener("keydown", onShortcut);
@@ -172,19 +145,16 @@ export function useAppLifecycle(
 
   return {
     closeProfile,
-    closePreferences,
     closeSettings,
     guardNavigation,
     openProfile,
-    openProfileFromSettings,
-    openPreferences,
-    openPreferencesFromSettings,
     openSettingsAt,
     openTaskFromSettings,
-    preferenceDialogOpen,
+    openTasksFromSettings,
     profileDialogOpen,
     profileRequest,
-    requestPrimaryView,
+    requestChat,
+    requestPage,
     settingsDialogOpen,
     settingsSection,
   };

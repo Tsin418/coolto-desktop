@@ -10,8 +10,7 @@ import type {
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 import { latestLinkedConversation } from
   "../chat/resume-conversation-navigation.js";
-
-type AppView = "chat" | "agent_tasks" | "experiences" | "library" | "tracker" | "material";
+import type { AppView } from "./use-pages.js";
 
 interface SessionPort {
   workspaceReady: Ref<boolean>;
@@ -47,6 +46,8 @@ interface Options {
   closeNarrowSidebar(): void;
   /** The window is too narrow for both: only a click on the resume opens it. */
   previewReplacesChat?(): boolean;
+  /** False while an answer is being written: no other chat opens, and the user is told so. */
+  chatFree(): boolean;
   /** Puts the cursor into the message field. */
   focusComposer(): Promise<void>;
   conversationsApi: ConversationsDesktopApi;
@@ -64,9 +65,13 @@ export function useResumeConversationContext(options: Options) {
     artifactId: string,
     resetPreview = true,
   ): Promise<void> {
+    const beside = options.session.running.value && ofOpenChat(artifactId);
+    if (!beside && !options.chatFree()) return;
     if (resetPreview) options.preview.resetResumePreview();
     prepareResumeView(true);
     const initial = await options.workspace.openDraft(artifactId);
+    if (initial && beside) options.preview.activateLocalResumeContext(initial);
+    if (beside) return;
     if (!initial) return;
     const linked = latestLinkedConversation(
       initial,
@@ -75,6 +80,12 @@ export function useResumeConversationContext(options: Options) {
     await linkAndSelect(artifactId, linked?.id);
     const current = await options.workspace.openDraft(artifactId) ?? initial;
     options.preview.activateLocalResumeContext(current);
+  }
+
+  function ofOpenChat(artifactId: string): boolean {
+    const chat = options.session.current.value;
+    return chat?.activeResumeArtifactId === artifactId ||
+      Boolean(chat?.resumeArtifacts.some((artifact) => artifact.artifactId === artifactId));
   }
 
   async function restoreCurrentResumeContext(): Promise<boolean> {
@@ -87,22 +98,42 @@ export function useResumeConversationContext(options: Options) {
     return true;
   }
 
-  async function selectChat(conversationId: string): Promise<void> {
+  function openChatPage(): void {
+    options.closeNarrowSidebar();
+    options.activeView.value = "chat";
+  }
+
+  /** Back to the open chat, with the resume it is about: leaving the chat has put that away. */
+  async function showChat(): Promise<void> {
+    const open = options.session.current.value;
+    if (open) await selectChat(open.id);
+    else openChatPage();
+  }
+
+  async function selectChat(conversationId: string): Promise<boolean> {
+    if (options.session.running.value && options.session.current.value?.id === conversationId) {
+      openChatPage();
+      return true;
+    }
+    if (!options.chatFree()) return false;
     options.preview.resetResumePreview();
     options.activeView.value = "chat";
     options.artifactOpen.value = false;
     options.closeNarrowSidebar();
     await options.session.selectConversation(conversationId);
     await restoreCurrentResumeContext();
+    return true;
   }
 
-  async function createChat(): Promise<void> {
+  async function createChat(): Promise<boolean> {
+    if (!options.chatFree()) return false;
     options.preview.resetResumePreview();
     options.activeView.value = "chat";
     options.artifactOpen.value = false;
     options.closeNarrowSidebar();
     await options.session.createConversation();
     await options.focusComposer();
+    return true;
   }
 
   function requestContextReset(): void {
@@ -160,8 +191,9 @@ export function useResumeConversationContext(options: Options) {
   }
 
   function prepareResumeView(asked = false): void {
-    options.closeNarrowSidebar();
-    options.activeView.value = "chat";
+    // The end of an answer opens the resume beside the chat, and leaves another page alone.
+    if (asked) openChatPage();
+    else if (options.activeView.value === "chat") options.closeNarrowSidebar();
     options.activeArtifactType.value = "resume";
     if (asked || !options.previewReplacesChat?.()) options.artifactOpen.value = true;
   }
@@ -176,5 +208,6 @@ export function useResumeConversationContext(options: Options) {
     resettingContext,
     restoreCurrentResumeContext,
     selectChat,
+    showChat,
   };
 }

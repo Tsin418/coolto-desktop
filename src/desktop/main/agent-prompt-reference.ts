@@ -57,7 +57,7 @@ function cloudResumePrompt(
     "Call get_resume with the exact resume_id before answering about its content.",
     createCopy
       ? "The user explicitly confirmed creating a local working copy. Never overwrite the cloud Resume. Rebuild a grounded local candidate from its exact JD and source experience IDs; if either is unavailable, ask only for the missing choice."
-      : "This cloud Resume is read-only. Analyze or explain it, but do not create a candidate, prepare a save, or modify any asset. Tell the user to choose 创建本地工作副本 before editing.",
+      : "This cloud Resume is read-only. Analyze or explain it, but do not create a candidate, prepare a save, or modify any asset. Tell the user to choose 创建可以修改的草稿 before editing.",
     "</resume_reference>",
   ].join("\n");
 }

@@ -1,0 +1,163 @@
+/* A page with tabs: its name and tabs above, then the tools of the open tab. */
+.workspace-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.page-header {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 58px;
+  padding: 12px calc(20px + var(--window-controls-width, 0px)) 10px 20px;
+  display: flex;
+  align-items: center;
+  /* The tabs move to a second row rather than under the window controls. */
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.platform-darwin .page-header {
+  padding-top: 24px;
+}
+
+.page-header h1,
+.tracker-page-title {
+  min-width: max-content;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.page-sidebar-toggle {
+  display: none;
+}
+
+/* The only way back to a collapsed sidebar from here. */
+.sidebar-hidden .page-sidebar-toggle {
+  display: inline-flex;
+}
+
+.tracker-view-header.window-drag > :not(h1) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.page-tabs {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.pane-toolbar {
+  position: relative;
+  box-sizing: border-box;
+  padding: 0 20px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.pane-toolbar .primary-button,
+.pane-toolbar .secondary-button {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .page-sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .page-header {
+    padding-left: 14px;
+    padding-right: calc(14px + var(--window-controls-width, 0px));
+  }
+
+  .pane-toolbar {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* One quiet line above the account row: a task that works or waits while the user is elsewhere. */
+.sidebar-task-status {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  text-align: start;
+  line-height: 1.35;
+}
+
+.sidebar-task-status:hover {
+  background: var(--surface);
+}
+
+.sidebar-task-status.active {
+  background: var(--surface-strong);
+}
+
+.sidebar-task-status.waiting {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sidebar-task-status.waiting > svg {
+  color: var(--warning, var(--info));
+}
+
+/* Why a button did nothing; it lies above dialogs, which may hold that button. */
+.shell-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 150;
+  max-width: min(560px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 14px;
+  gap: 4px 10px;
+  transform: translateX(-50%);
+  background: var(--surface-float);
+  box-shadow: var(--shadow-menu);
+}
+
+/* The message box lies at the bottom of a chat. */
+.shell-notice.in-chat {
+  top: 60px;
+  bottom: auto;
+}
+
+/* The panel that gets one job applied for, over whatever page it was opened from. */
+.apply-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-end;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.apply-sheet {
+  position: relative;
+  width: min(560px, 100%);
+  height: 100%;
+  background: var(--bg);
+  box-shadow: var(--shadow-menu);
+  outline-offset: -2px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

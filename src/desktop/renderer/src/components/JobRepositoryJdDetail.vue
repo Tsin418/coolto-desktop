@@ -26,6 +26,7 @@ import JobRepositoryJdActions from "./JobRepositoryJdActions.vue";
 const props = defineProps<{
   jd: JobRepositoryJd;
   resumes: readonly JobRepositoryResume[];
+  noApply?: boolean;
 }>();
 
 defineEmits<{
@@ -72,7 +73,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
           <p v-if="jobSubtitle(jd) || jd.archived">{{ [jobSubtitle(jd), jd.archived ? $t('已归档') : ''].filter(Boolean).join(' · ') }}</p>
         </div>
         <span
-          v-if="jd.syncStatus !== 'clean'"
+          v-if="assetSyncLabel(jd.syncStatus)"
           class="tracker-sync-state"
           :class="jd.syncStatus"
         >
@@ -81,6 +82,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
       </div>
       <JobRepositoryJdActions
         :archived="jd.archived"
+        :no-apply="noApply"
         @apply="$emit('apply')"
         @generate="$emit('generate')"
         @match="$emit('match')"
@@ -128,7 +130,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
             <span class="repository-reference-badges">
               <span class="repository-relation-badge">{{ $t('针对本岗位') }}</span>
               <span
-                v-if="!['synced', 'cloud_only'].includes(resume.entry.syncStatus)"
+                v-if="resumeSyncLabel(resume.entry.syncStatus)"
                 class="library-sync-badge"
                 :class="resume.entry.syncStatus"
               >

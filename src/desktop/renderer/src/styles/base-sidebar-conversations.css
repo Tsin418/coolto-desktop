@@ -54,11 +54,12 @@
   background: var(--surface);
 }
 
-.new-chat-button:active:not(:disabled) {
+.new-chat-button:active:not(:disabled):not([aria-disabled="true"]) {
   transform: scale(var(--press-scale));
 }
 
-.new-chat-button:disabled {
+.new-chat-button:disabled,
+.new-chat-button[aria-disabled="true"] {
   opacity: 0.7;
   cursor: default;
   background: transparent;
@@ -193,6 +194,11 @@
 .conversation-item > .conversation-menu {
   top: 29px;
   right: 7px;
+}
+
+.conversation-running {
+  flex-basis: auto;
+  color: var(--info);
 }
 
 .conversation-item:hover .conversation-time,

@@ -1,8 +1,6 @@
 export const settingsRepositoryMessages: Record<string, string> = {
   "设置内容": "Settings content",
   "设置分类": "Settings categories",
-  "连接与日程": "Connections & schedule",
-  "自动化": "Automation",
   "清除本机数据失败": "Failed to clear local data",
   "个人资料": "Profile details",
   "低置信度，请核对": "Low confidence — please verify",

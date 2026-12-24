@@ -1,0 +1,53 @@
+import type { JdChatReference } from "@desktop/types";
+import { buildInterviewQuestionsInstruction, buildJdActionInstruction } from
+  "../../../../job-assets/job-action-instruction.js";
+import { NOTICE_UPDATE_REQUESTS } from "../../../../inbox-signals/mail-in-message.js";
+import { desktopErrorMessage } from "../chat/desktop-error-message";
+import { translateSentences } from "../i18n/host-sentences";
+import { appLocale } from "../i18n/locale";
+import { followUpRequest, interviewPrepRequest } from "../today/today-chat-requests";
+
+interface ChatRequestDependencies {
+  /** False while an answer is being written; the user was told so. */
+  createChat(): Promise<boolean>;
+  send(text: string, reference?: JdChatReference): Promise<void>;
+  setError(message: string): void;
+}
+
+/** What a button on another page asks for, in a chat of its own. Each answers whether that chat opened. */
+export function useChatRequests(deps: ChatRequestDependencies) {
+  async function ask(text: string, reference?: JdChatReference): Promise<boolean> {
+    if (!await deps.createChat()) return false;
+    void deps.send(text, reference);
+    return true;
+  }
+
+  const startInterviewPrep = (title: string, company?: string) =>
+    ask(translateSentences(buildInterviewQuestionsInstruction(title, company)));
+
+  /** The page names the application only; the request says which interview and job it is. */
+  async function askAbout(request: () => Promise<string>): Promise<boolean> {
+    try {
+      return await ask(await request());
+    } catch (error: unknown) {
+      deps.setError(desktopErrorMessage(error));
+      return false;
+    }
+  }
+
+  return {
+    startJdAction: (
+      action: "generate" | "match",
+      jdId: string,
+      title: string,
+      company?: string | null,
+    ) => ask(translateSentences(buildJdActionInstruction(action, title, company)), { action, jdId, title }),
+    startInterviewPrep,
+    startInterviewPrepFor: (applicationId: string, interviewId?: string) =>
+      askAbout(() => interviewPrepRequest(applicationId, interviewId)),
+    startFollowUpFor: (applicationId: string) => askAbout(() => followUpRequest(applicationId)),
+    /** The first line also tells the host that the rest of the message is a mail. */
+    startMailUpdate: (mail: string) =>
+      ask(`${NOTICE_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`),
+  };
+}

@@ -33,6 +33,8 @@ export function useChatScroll(
   watch(scroller, (element, previous) => {
     previous?.removeEventListener("scroll", onScroll);
     element?.addEventListener("scroll", onScroll, { passive: true });
+    // Another page was open: the chat is there again as it was left, or at its new end.
+    if (element) void nextTick(() => { element.scrollTop = following ? element.scrollHeight : lastTop; });
   });
   watch(() => current()?.id, () => showEnd("auto"));
   watch(() => current()?.messages.length, () => {

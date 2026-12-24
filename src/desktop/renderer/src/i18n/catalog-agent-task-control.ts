@@ -57,7 +57,7 @@ export const agentTaskControlMessages: Record<string, string> = {
   "接受后，这份简历会放进当前网页的文件栏。很多网站会立即开始上传。":
     "If you accept, this resume goes into the file field of the current page. Many sites start the upload right away.",
   "文件": "File",
-  "简历": "Resume",
+  "简历": "Resumes",
   "上传到": "Upload to",
   "文件栏": "File field",
   "文件附件": "File attachment",

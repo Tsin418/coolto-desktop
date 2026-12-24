@@ -162,7 +162,7 @@ test("picking a job for a purpose goes straight on; a picked reference waits for
   let opened = 0;
   const shell = {
     desktopApi: { jobAssets: { get: async () => ({ jds: [{ id: "jd-9", title: "刚保存", company: "云海" }] }) } },
-    current: ref({ id: "chat" }), trackerContext: context, openTracker: () => { opened += 1; },
+    current: ref({ id: "chat" }), showTracker: (next: unknown) => { opened += 1; context.value = next; },
     send: async (...args: unknown[]) => { sent.push(args); },
   };
   (globalThis as any).document = { querySelector: () => null };

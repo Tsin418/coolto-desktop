@@ -5,14 +5,12 @@ import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { desktopApi } from "../lib/desktop-api";
 import {
   filterDeliveryResumeFiles,
-  type RepositoryView,
   type ResumeFilter,
 } from "./job-repository-filter";
 
 export function useDeliveryResumeFiles(input: {
   snapshot: Ref<JobRepositorySnapshot>;
   selectedEntryId: Ref<string | null>;
-  view: Ref<RepositoryView>;
   query: Ref<string>;
   resumeFilter: Ref<ResumeFilter>;
   hasRegularResumeResults(): boolean;
@@ -40,7 +38,6 @@ export function useDeliveryResumeFiles(input: {
       const imported = await desktopApi.deliveryResumeFiles.importFile();
       if (!imported) return;
       await input.load();
-      input.view.value = "resumes";
       input.resumeFilter.value = "";
       input.query.value = "";
       select(entryId(imported.id));

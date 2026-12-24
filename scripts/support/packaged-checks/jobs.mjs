@@ -1,12 +1,13 @@
 import { ASK } from "../packaged-mock-answers.mjs";
 import { COMPANY, HAND_JOB } from "../packaged-fixtures.mjs";
-import { approve, ask, CARD } from "./common.mjs";
+import { approve, ask, CARD, openPage } from "./common.mjs";
 
 const savedJob = (company) => `window.coolto.jobAssets.get().then((assets) =>
   assets.jds.find((job) => job.company === ${JSON.stringify(company)}))`;
 
-export async function jobByHand({ app }) {
-  await app.click("求职仓库");
+export async function jobByHand(run) {
+  const { app } = run;
+  await openPage(run, "find_jobs", "我的岗位");
   await app.click("添加岗位");
   await app.fill(".tracker-create-dialog textarea", HAND_JOB.text);
   await app.fill(".jd-form-grid label:nth-child(1) input", HAND_JOB.title);

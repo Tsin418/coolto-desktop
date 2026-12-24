@@ -56,7 +56,7 @@ const context = computed(() => {
       <span class="experience-timeline-meta">
         {{ $t(experienceCategoryLabel(experience)) }}
         <span
-          v-if="experience.syncStatus && experience.syncStatus !== 'clean'"
+          v-if="assetSyncLabel(experience.syncStatus)"
           class="experience-sync-label"
           :class="experience.syncStatus"
         >

@@ -62,10 +62,9 @@ export function useChatJobs(shell: AppShell, apply: (jdId: string) => void) {
 
   function record(): void {
     const about = job.value;
-    shell.openTracker();
-    shell.trackerContext.value = {
+    shell.showTracker({
       create: about ? { jdId: about.jdId, companyName: about.company ?? "", roleName: about.title } : {},
-    };
+    });
   }
 
   return { job, picking, noticeOpen, adding, step, picked, add, run };

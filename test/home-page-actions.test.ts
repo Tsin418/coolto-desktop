@@ -22,12 +22,12 @@ function home(chosen?: "file" | "picture") {
   const actions = useHomeActions({
     current,
     conversationAttachment: { select: async () => chosen },
-    openPrimaryView: (view: string) => calls.push(`view ${view}`),
-    openTracker: () => { trackerContext.value = {}; calls.push("tracker"); },
-    openTrackerAsset: (kind: string, id: string) => calls.push(`${kind} ${id}`),
+    showFindJobs: (tab: string) => calls.push(`jobs ${tab}`),
+    showTracker: (context: Record<string, unknown>) => { trackerContext.value = context; calls.push("tracker"); },
+    openApply: (id: string) => calls.push(`apply ${id}`),
     send: async (text: string) => { calls.push(`send ${text.slice(0, 8)}`); },
     startJdAction: async (...request: unknown[]) => { calls.push(request.join(" ")); },
-    toggleBrowser: () => calls.push("browser"), trackerContext,
+    toggleBrowser: () => calls.push("browser"),
   }, { nextJob: () => ({ id: "jd-1", title: "前端工程师" }), refresh: async () => { calls.push("refresh"); } });
   return { ...actions, calls, current, trackerContext };
 }
@@ -47,7 +47,7 @@ test("without a model the page offers what works without one", async () => {
   await run("recordApplication");
   assert.deepEqual(trackerContext.value, { create: {} }, "the form is open, not only the page");
   await run("openBrowser");
-  assert.deepEqual(calls, ["view library", "tracker", "browser"]);
+  assert.deepEqual(calls, ["jobs mine", "tracker", "browser"]);
   stop();
 });
 
@@ -88,7 +88,7 @@ test("the button to apply names the job and leads to it", async () => {
   assert.deepEqual(actions, ["applyJob"]);
   const { run, calls } = home();
   await run("applyJob");
-  assert.deepEqual(calls, ["jd jd-1"]);
+  assert.deepEqual(calls, ["apply jd-1"], "the panel with everything for one application");
 });
 
 test("a job without a resume gets one with one press", async () => {

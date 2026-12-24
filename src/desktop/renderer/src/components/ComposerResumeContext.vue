@@ -14,9 +14,9 @@ defineEmits<{ clear: []; createLocalCopy: [] }>();
 
 function contextLabel(): string {
   if (!props.context) return translate("简历引用");
-  if (props.reference.source !== "cloud") return translate("正在操作 · 本地工作稿");
+  if (props.reference.source !== "cloud") return translate("正在修改 · 草稿");
   return props.copyRequested
-    ? translate("正在操作 · 本地副本待创建")
+    ? translate("正在修改 · 草稿待创建")
     : translate("正在操作 · 已保存版本（只读）");
 }
 </script>
@@ -35,7 +35,7 @@ function contextLabel(): string {
       @click="$emit('createLocalCopy')"
     >
       <FilePlus2 :size="13" :stroke-width="1.8" aria-hidden="true" />
-      {{ $t('创建本地工作副本') }}
+      {{ $t('创建可以修改的草稿') }}
     </button>
     <button
       type="button"

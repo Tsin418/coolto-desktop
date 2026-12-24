@@ -21,7 +21,7 @@ test("every text that sends the user to a settings section names one that exists
 });
 
 test("the close question names the section in English as the settings do", () => {
-  const catalog = files.map((text) => /"个人信息": "([^"]+)"/u.exec(text)?.[1]).find(Boolean);
+  const catalog = files.map((text) => /"通用": "([^"]+)"/u.exec(text)?.[1]).find(Boolean);
   const host = readFileSync("src/desktop/main/host-language.ts", "utf8");
   assert.ok(host.includes(`change it under Settings → ${catalog}.`));
 });

@@ -22,7 +22,7 @@ defineEmits<{ back: [] }>();
           @click="$emit('back')"
         >
           <ArrowLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
-          {{ $t('返回求职仓库') }}
+          {{ $t('返回我的简历') }}
         </button>
         <div class="artifact-title icon-label">
           <FileText :size="16" :stroke-width="1.8" aria-hidden="true" />

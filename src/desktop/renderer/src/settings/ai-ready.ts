@@ -1,5 +1,5 @@
-import type { DesktopApi } from "@desktop/types";
-import { isConnected } from "./connect-provider";
+import type { DesktopApi } from "../../../shared/types.js";
+import { isConnected } from "./connect-provider.js";
 
 /** Unknown is not "missing": a setting that cannot be read must not send the user to the settings. */
 export async function aiReady(api: Pick<DesktopApi, "aiProvider">): Promise<boolean> {

@@ -50,25 +50,25 @@ If it does not start, check these first:
 
 ## Main features
 
-The sidebar has six entries:
+The sidebar follows the order of a job search, with the chat history below:
 
 - **New chat**: give the Agent a task in plain language. Supports attachments, pasted screenshots, streaming replies, visible tool steps and approval cards. Earlier chats can be searched.
-- **Experience library**: keep your experience as reusable material, with search, filters, archive and restore. Earlier versions can be compared and brought back. One experience can be used in many resumes.
+- **Today**: what the app opens with: the next step, upcoming interviews, applications without an answer, reminders that are due, and jobs you have not applied to yet. Until a model is connected and something is saved, the app opens at the chat, which helps you get started.
+- **Find jobs**: "Search jobs" looks for public postings, "My jobs" holds the jobs you saved (fill them in by hand, paste the text or give a public link). Each job can get a match analysis that lists matches, gaps and the evidence for them, and a resume written for it; then choose "Apply".
 
-  ![The experience library: work, projects and education in order of time on the left, and the dates, organization, tags and text of the selected experience on the right](docs/images/experience-library-en.png)
+  ![A match report: a total of 89.6, the scores for skills, experience, education and overall impression, and for each strength the sentence from your experiences it is based on](docs/images/match-report-en.png)
 
-- **Job repository**: store JDs (fill them in by hand, paste the text or give a public link), resumes, and your own original resume files. It can produce a match analysis from a JD and your experiences, listing matches, gaps and the evidence for them.
-
-  ![A match report: a total of 89.6, the scores for skills, experience, education and overall impression, and for each strength the sentence from the experience library it is based on](docs/images/match-report-en.png)
-
-- **Material library**: keep PDF, DOCX, TXT, MD, PNG and JPG files on your computer. Text in images is read by local Chinese and English OCR.
-- **Application tracker**: view applications as a board, timeline or calendar, sort them, and record interviews, notes and reminders. Paste a recruiting email to recognise a status change or an interview time.
+- **Applications**: view applications as a board or calendar; a record needs only the company and the role. Record interviews, notes, reminders and offers, and see reply and interview rates. Paste a recruiting email to recognise a status change or an interview time.
 
   ![The application board in the dark theme: columns for applied, screening, interviews and outcome, with the company, role, interview date and reminder on each card](docs/images/application-board-en.png)
 
-- **Background tasks**: let the Agent work on something by itself, such as finding one company's public jobs on Greenhouse or Lever that fit what you want, or checking your inbox for interview invitations. Before it starts, you read what it will do, what it will not do and when it stops. Each job it finds can be saved, applied to or dismissed. A task asks before it changes a web page, and submitting or sending is always your own click. You can pause, take over or stop a task at any time. Tasks run only while the app is open.
+- **My materials**: resumes, experiences, personal information, saved answers and files are the tabs of one page. Experiences are reusable material, with search, filters, archive and restore; earlier versions can be compared and brought back, and one experience can be used in many resumes. Files keeps PDF, DOCX, TXT, MD, PNG and JPG files on your computer, and text in images is read by local Chinese and English OCR.
 
-  ![The built-in browser: an application form on a careers page is filled in but not submitted, and the panel on the right shows that the task is waiting for the user's approval, what it may do and its recent activity](docs/images/agent-browser-en.png)
+  ![My experiences: work, projects and education in order of time on the left, and the dates, organization, tags and text of the selected experience on the right](docs/images/experience-library-en.png)
+
+- **Background tasks**: let the Agent work on something by itself, such as finding one company's public jobs on Greenhouse or Lever that fit what you want, or checking your inbox for interview invitations. Before it starts, you read what it will do, what it will not do and when it stops. Each job it finds can be saved, applied to or dismissed. A task asks before it changes a web page, and submitting or sending is always your own click. You can pause, take over or stop a task at any time. Tasks run only while the app is open. While one is running or needs you, a line appears at the bottom of the sidebar; otherwise they are under **Settings → General**.
+
+![The built-in browser: an application form on a careers page is filled in but not submitted, and the panel on the right shows that the task is waiting for the user's approval, what it may do and its recent activity](docs/images/agent-browser-en.png)
 
 **Resumes** can be general or aimed at one JD. The content must be traceable to your experiences and numbers need a source; a complete resume on one page can be saved and exported at once. The preview says what could still be better, such as a page that is not full, and “Improve layout” works on that when you ask for it. Preview, saving and PDF export use the same version, laid out as one A4 page.
 
@@ -170,13 +170,13 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a 
 
 ## Known limits
 
-- **There is no interview training or mock interview.** An "interview" in the tracker is only a schedule entry with notes.
+- **There is no interview training or mock interview.** An "interview" under Applications is only a schedule entry with notes.
 - **It does not remember the form fields of each job site.** The app can store common answers you have confirmed, but it has no per-site memory of form structure.
 - **Job site support is limited.** BOSS Zhipin, JobsDB Hong Kong and LinkedIn are only "candidates": the Agent can read and match there, but cannot fill in, upload or submit. The public sources used to find jobs are not verified places to apply. See the [site support boundary](local-docs/site-support-boundary.md) (Chinese).
 - **Form filling has been accepted only on the local test pages in this repository.** Check the form yourself before you submit it.
-- **Connecting a mailbox needs your own client ID.** Google's testing mode asks you to sign in again every 7 days, and Outlook needs an Azure account. The simplest way needs no setup: paste the email into the chat or the tracker, or drop an `.eml` file there. Mailboxes are checked only while the app is open.
-- A chat attachment can be at most 20 MB. A scanned PDF has no text layer: add it to the material library, which reads the text from the picture, and check the result.
-- A data export can be at most 256 MB and includes the files of the material library. A separate `coolto-materials-backup.json` from an older version can be opened with "Restore from an export file" too; it is **not encrypted**, so keep it somewhere safe.
+- **Connecting a mailbox needs your own client ID.** Google's testing mode asks you to sign in again every 7 days, and Outlook needs an Azure account. The simplest way needs no setup: paste the email into the chat or under Applications, or drop an `.eml` file there. Mailboxes are checked only while the app is open.
+- A chat attachment can be at most 20 MB. A scanned PDF has no text layer: add it under **My materials → Files**, which reads the text from the picture, and check the result.
+- A data export can be at most 256 MB and includes the files kept under Files. A separate `coolto-materials-backup.json` from an older version can be opened with "Restore from an export file" too; it is **not encrypted**, so keep it somewhere safe.
 - Only one chat generates an answer at a time; messages to other chats wait in line. At most 200 experiences and 100 resumes can be active; archived ones do not count.
 - Writing straight to the system calendar works only in the installed macOS app. Otherwise you can save an interview as an `.ics` file and open it in your calendar app; to remove it later, delete it there yourself.
 - On Linux, only running from source and an AppImage smoke test have been done, not full acceptance.

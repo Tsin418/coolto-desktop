@@ -1,13 +1,13 @@
-import { nextTick, ref, watch, type Ref } from "vue";
+import { nextTick, ref, watch } from "vue";
 
 import type { ExperienceImportResultArtifact } from "../../../../import/result-artifact.js";
 import type { ExperienceImportFocus } from "../experiences/experience-import-focus";
-import type { AppView } from "./use-app-shell";
+import type { Pages } from "./use-pages";
 
 interface ExperienceImportNavigationOptions {
-  activeView: Ref<AppView>;
-  closeNarrowSidebar: () => void;
-  selectConversation: (conversationId: string) => Promise<void>;
+  pages: Pick<Pages, "activeView" | "materialsTab" | "showMaterials">;
+  /** False when that conversation cannot be shown now; the user was told why. */
+  selectConversation: (conversationId: string) => Promise<boolean>;
 }
 
 export function useExperienceImportNavigation(
@@ -25,17 +25,13 @@ export function useExperienceImportNavigation(
       proposalId: artifact.proposalId,
       experienceIds: artifact.saved.map((item) => item.experienceId),
     };
-    options.closeNarrowSidebar();
-    options.activeView.value = "experiences";
+    options.pages.showMaterials("experiences");
   }
 
   async function returnToConversation(): Promise<void> {
     const origin = focus.value;
     if (!origin) return;
-    focus.value = undefined;
-    options.closeNarrowSidebar();
-    options.activeView.value = "chat";
-    await options.selectConversation(origin.conversationId);
+    if (!await options.selectConversation(origin.conversationId)) return;
     await nextTick();
     document.getElementById(resultElementId(origin.proposalId))
       ?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -45,9 +41,9 @@ export function useExperienceImportNavigation(
     focus.value = undefined;
   }
 
-  watch(options.activeView, (view, previous) => {
-    if (previous === "experiences" && view !== "experiences") clear();
-  });
+  const onScreen = () => options.pages.activeView.value === "materials" &&
+    options.pages.materialsTab.value === "experiences";
+  watch(onScreen, (shown) => { if (!shown) clear(); });
 
   return { clear, focus, open, returnToConversation };
 }

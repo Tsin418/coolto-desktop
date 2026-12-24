@@ -1,7 +1,7 @@
-import type { AiProviderDesktopApi, AiProviderPublicView, AiProviderSaveInput, AiProviderTestResult } from "@desktop/types";
+import type { AiProviderDesktopApi, AiProviderPublicView, AiProviderSaveInput, AiProviderTestResult } from "../../../shared/types.js";
 import { isLoopbackAddress, isPrivateAddress } from "../../../../agent/provider-address.js";
 import { DEFAULT_LLM_BASE_URL } from "../../../../local-desktop.js";
-import { orderedModels, suggestedModels } from "./model-choice";
+import { orderedModels, suggestedModels } from "./model-choice.js";
 
 export type ConnectStep = { step: "models" } | { step: "test"; modelId: string } | { step: "save" };
 

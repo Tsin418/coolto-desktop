@@ -13,7 +13,6 @@ import {
   TaskChatNote, ToolActivity,
 } from "./app-components";
 import type { AppShell } from "./use-app-shell";
-import { useStreamingElapsed } from "../chat/use-streaming-elapsed";
 import { useEmptyStateStages } from "./use-empty-state-stages";
 import { useHomeActions } from "./home-actions";
 import ResumePreviewOutlet from "./ResumePreviewOutlet.vue";
@@ -97,7 +96,7 @@ const editableId = computed(() => running.value || props.composerDisabled || pro
   ? undefined : current.value?.messages.filter((message) => message.role === "user").at(-1)?.id);
 const editMessage = (message: ChatMessage) => editSentMessage(message, {
   restoreFile: conversationAttachment.restore, reference: props.shell.referenceOf(message) });
-const { elapsed: streamingElapsed } = useStreamingElapsed(props.shell.running);
+const { streamingElapsed } = props.shell;
 function sendRequest(text: string): void { void send(translateSentences(text)); }
 const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => polishUnanswered(current.value, props.shell.referenceOf),
   lastRun: () => current.value?.lastRun, unanswered: () => unanswered.value, resumeTask: props.shell.resumeTask, retry, sendRequest });
@@ -139,7 +138,7 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
               <MessageCards :shell="shell" :jobs="jobs" :locked="locked" />
               <ChatRunError v-if="runError" :message="runError" :can-retry="unanswered && !running" @retry="retry" />
               <ChatPendingAction
-                v-if="pendingApproval"
+                v-if="pendingApproval" :key="current.id"
                 :request="pendingApproval"
                 :busy="approvalBusy"
                 :running="running"

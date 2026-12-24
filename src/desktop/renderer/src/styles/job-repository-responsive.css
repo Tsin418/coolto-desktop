@@ -54,44 +54,9 @@
     display: block;
     background: color-mix(in srgb, var(--text) 18%, transparent);
   }
-
-  .repository-sidebar-toggle {
-    display: inline-flex;
-  }
-
-  .repository-header {
-    padding-left: 14px;
-    padding-right: calc(14px + var(--window-controls-width, 0px));
-  }
 }
 
 @media (max-width: 700px) {
-  .repository-header-primary {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  /* Only the first line has to leave room for the window buttons. */
-  .repository-header {
-    padding-right: 14px;
-  }
-
-  .repository-heading {
-    flex: 1;
-    padding-right: var(--window-controls-width, 0px);
-  }
-
-  .repository-header-primary .repository-view-switcher {
-    width: 100%;
-    order: 3;
-  }
-
-  .repository-header-primary .repository-view-switcher button {
-    flex: 1;
-    justify-content: center;
-  }
-
   .repository-toolbar-leading {
     flex: 1;
     gap: 8px;

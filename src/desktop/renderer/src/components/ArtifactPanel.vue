@@ -105,7 +105,7 @@ const localState = computed(() => {
           @click="$emit('back')"
         >
           <ArrowLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
-          {{ $t('返回求职仓库') }}
+          {{ $t('返回我的简历') }}
         </button>
         <div class="artifact-title icon-label">
           <FileText :size="16" :stroke-width="1.8" aria-hidden="true" />
@@ -189,7 +189,7 @@ const localState = computed(() => {
       <footer v-if="draft.pendingChange" class="resume-change-actions">
         <div>
           <strong>{{ resumeHostLabel(draft.pendingChange.summary) }}</strong>
-          <span>{{ $t('修改尚未合并到本地工作稿') }}</span>
+          <span>{{ $t('修改还没有写进草稿') }}</span>
         </div>
         <div class="resume-change-buttons">
           <button type="button" @click="$emit('reject')">{{ $t('拒绝') }}</button>

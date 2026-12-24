@@ -7,72 +7,12 @@
   overflow: hidden;
 }
 
-.repository-header {
-  position: relative;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 12px calc(20px + var(--window-controls-width, 0px)) 10px 20px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-}
-
-.platform-darwin .repository-header {
-  padding-top: 24px;
-}
-
-.repository-header-primary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.repository-header-toolbar {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
 .repository-toolbar-leading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
-}
-
-.repository-header-primary {
-  position: relative;
-}
-
-.repository-sidebar-toggle {
-  display: none;
-}
-
-/* The only way back to a collapsed sidebar from here. */
-.sidebar-hidden .repository-sidebar-toggle {
-  display: inline-flex;
-}
-
-.repository-heading {
-  min-width: max-content;
-}
-
-.repository-heading h1 {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.repository-view-switcher {
-  flex-shrink: 0;
 }
 
 .repository-search {

@@ -40,7 +40,7 @@ test("the host's follow-up after saving a job stays out of the conversation", ()
 test("a job whose write failed is not labelled as synced", () => {
   assert.equal(assetSyncLabel("failed"), "写入失败");
   assert.equal(assetSyncLabel("conflict"), "版本冲突");
-  assert.equal(assetSyncLabel("clean"), "已保存");
+  assert.equal(assetSyncLabel("clean"), "");
 });
 
 test("a job read from a public link is not labelled as an imported file", () => {

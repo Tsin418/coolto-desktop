@@ -61,10 +61,3 @@ test("[C4-known] material uses custom status filter", async () => {
   assert.equal(/<select\b/u.test(materialFilter), false, "MaterialLibraryStatusFilter should not use native <select>");
   assert.match(materialFilter, /material-status-filter/u);
 });
-
-test("[C1] Settings keeps Profile/Preference open without closing on nested open", async () => {
-  const lifecycle = await renderer("app/use-app-lifecycle.ts");
-  assert.match(lifecycle, /openProfileFromSettings/u);
-  assert.match(lifecycle, /openPreferencesFromSettings/u);
-  assert.match(lifecycle, /if \(settingsDialogOpen\.value\)/u);
-});

@@ -6,7 +6,10 @@ import {
   Sidebar,
 } from "./app/app-components";
 import { conversationTitle } from "./chat/conversation-list";
+import { useChatAnnouncements } from "./chat/use-chat-announcements";
 import AppMainWorkspace from "./app/AppMainWorkspace.vue";
+import ApplySheet from "./app/ApplySheet.vue";
+import ShellNotice from "./app/ShellNotice.vue";
 import { useAppLifecycle } from "./app/use-app-lifecycle";
 import { useAppShell } from "./app/use-app-shell";
 import ResumePreviewChoiceDialog from "./components/ResumePreviewChoiceDialog.vue";
@@ -16,37 +19,35 @@ import OpenFormsDialog from "./components/OpenFormsDialog.vue";
 import ProfileDialog from "./components/ProfileDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import StartupRecoveryScreen from "./components/StartupRecoveryScreen.vue";
-import PreferenceDialog from "./components/PreferenceDialog.vue";
 import WindowTitleBar from "./components/WindowTitleBar.vue";
-import { applyResumeChange } from "./job-assets/use-resume-maintenance";
 import OnboardingWorkspace from "./onboarding/OnboardingWorkspace.vue";
 import { useOnboarding } from "./onboarding/use-onboarding";
 
 const shell = useAppShell();
+// Also while another page is open, where nothing else tells that the answer is there.
+useChatAnnouncements(shell);
 const mainWorkspace = ref<InstanceType<typeof AppMainWorkspace>>();
 const firstVisit = ref(localStorage.getItem("coolto-visited") === null);
 const {
-  closePreferences,
   closeProfile,
   closeSettings,
   guardNavigation,
-  openPreferences,
-  openPreferencesFromSettings,
-  openProfile,
-  openProfileFromSettings,
   openSettingsAt,
   openTaskFromSettings,
-  preferenceDialogOpen,
+  openTasksFromSettings,
   profileDialogOpen,
   profileRequest,
-  requestPrimaryView,
+  requestChat,
+  requestPage,
   settingsDialogOpen,
   settingsSection,
 } = useAppLifecycle(shell, mainWorkspace, firstVisit, () => onboarding.blocking.value);
 const {
   activeView,
+  applyingJobId,
   booting,
   chooseResumePreview,
+  choosingStartPage,
   cloudCopyConfirmation,
   confirmCloudResumeCopy,
   confirmDialog,
@@ -58,11 +59,9 @@ const {
   dialog,
   installUpdate,
   openDialog,
-  openResumeDraft,
   resumeOperationContext,
   resumePreviewChoice,
   restore,
-  resumeWorkspace,
   running,
   startupProblem,
   selectChat,
@@ -72,8 +71,10 @@ const {
   checkUpdate,
   downloadUpdate,
   workspaceOpen,
-  openTracker,
-  openPrimaryView,
+  openAgentTask,
+  pendingApproval,
+  showChat,
+  showMaterials,
 } = shell;
 const onboarding = useOnboarding(shell);
 
@@ -92,7 +93,7 @@ function restartTour(): void {
       :busy="booting"
       @retry="restore"
     />
-    <div v-else-if="booting" class="boot-screen">
+    <div v-else-if="booting || choosingStartPage" class="boot-screen">
       <div class="boot-pulse" />
     </div>
     <div
@@ -105,24 +106,19 @@ function restartTour(): void {
         :conversations="conversations"
         :current-id="current?.id"
         :dark="dark"
-        :resume-drafts="resumeWorkspace.drafts.value"
-        :current-draft-id="resumeWorkspace.activeDraft.value?.artifactId"
         :active-view="activeView"
-        :generating="running || onboarding.blocking.value"
+        :generating="running"
+        :awaiting-user="Boolean(pendingApproval)"
+        :locked="onboarding.blocking.value"
         :update-state="updateState"
-        @create="guardNavigation(createChat)"
-        @select="guardNavigation(() => selectChat($event))"
-        @select-draft="guardNavigation(() => openResumeDraft($event))"
-        @resumes-changed="applyResumeChange(resumeWorkspace, $event)"
-        @open-experiences="requestPrimaryView('experiences')"
-        @open-agent-tasks="requestPrimaryView('agent_tasks')"
-        @open-library="requestPrimaryView('library')"
-        @open-material="guardNavigation(() => openPrimaryView('material'))"
-        @open-tracker="guardNavigation(openTracker)"
+        @create="requestChat(createChat)"
+        @select="requestChat(() => selectChat($event), $event)"
+        @open="requestPage"
+        @open-task="guardNavigation(() => openAgentTask($event))"
         @rename="openDialog('rename', $event)"
         @delete="openDialog('delete', $event)"
         @toggle-theme="toggleTheme"
-        @open-profile="openProfile"
+        @open-profile="guardNavigation(() => showMaterials('profile'))"
         @open-settings="openSettingsAt()"
         @check-update="checkUpdate"
         @download-update="downloadUpdate"
@@ -141,6 +137,10 @@ function restartTour(): void {
         :controller="onboarding"
       />
       <AppMainWorkspace v-else ref="mainWorkspace" :shell="shell" />
+      <Transition name="overlay-fade">
+        <ApplySheet v-if="applyingJobId" :shell="shell" :jd-id="applyingJobId" />
+      </Transition>
+      <ShellNotice :shell="shell" @back="guardNavigation(showChat)" />
       <Transition name="overlay-fade">
         <ConversationDialog
           v-if="dialog"
@@ -176,19 +176,18 @@ function restartTour(): void {
         />
       </Transition>
       <Transition name="overlay-fade">
-        <PreferenceDialog v-if="preferenceDialogOpen" :api="desktopApi" @close="closePreferences" />
-      </Transition>
-      <Transition name="overlay-fade">
         <SettingsDialog
           v-if="settingsDialogOpen"
           :api="desktopApi"
+          :dark="dark"
           :section="settingsSection"
           :tour-unavailable="running || onboarding.blocking.value"
+          :guided="onboarding.blocking.value"
           @restart-tour="restartTour"
           @close="closeSettings"
-          @open-profile="openProfileFromSettings"
-          @open-preferences="openPreferencesFromSettings"
+          @toggle-theme="toggleTheme"
           @open-agent-task="openTaskFromSettings"
+          @open-agent-tasks="openTasksFromSettings"
         />
       </Transition>
     </div>

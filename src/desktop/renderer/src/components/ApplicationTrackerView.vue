@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ClipboardPaste, Plus, RefreshCw, Search } from "@lucide/vue";
+import { ArrowLeft, ClipboardPaste, Menu, Plus, RefreshCw, Search } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 
 import type { ApplicationJdOption, ApplicationRecord } from "@desktop/types";
@@ -25,12 +25,13 @@ import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
 
 const props = defineProps<{ context?: TrackerNavigationContext }>();
 const emit = defineEmits<{
+  toggleSidebar: [];
   close: [];
   openAsset: [kind: "jd" | "resume", id: string];
   /** The user wants to apply for this saved job: opens the materials for it. */
   apply: [jdId: string];
   applicationOpened: [applicationId: string];
-  prepareInterview: [title: string, company: string];
+  prepareInterview: [applicationId: string];
   updateFromMail: [mail: string];
 }>();
 const mailOpen = ref(false);
@@ -83,18 +84,22 @@ function record(job: ApplicationJdOption): void {
 function prepareInterview(): void {
   const selected = tracker.selected.value;
   if (!selected) return;
-  emit("prepareInterview", selected.jdTitleSnapshot ?? selected.roleName, selected.companyName);
+  emit("prepareInterview", selected.id);
 }
 </script>
 
 <template>
   <div class="tracker-view">
-    <h1 class="sr-only">{{ $t('投递追踪') }}</h1>
-    <header class="tracker-view-header">
-      <button class="tracker-back-button" type="button" @click="$emit('close')">
-        <ArrowLeft :size="16" aria-hidden="true" />
-        {{ context?.returnToRepository ? $t('返回求职仓库') : $t('返回对话') }}
+    <header class="tracker-view-header window-drag">
+      <button class="page-sidebar-toggle icon-button no-drag" type="button" :aria-label="$t('打开侧栏')" :title="$t('打开侧栏')"
+        @click="$emit('toggleSidebar')">
+        <Menu :size="17" aria-hidden="true" />
       </button>
+      <button v-if="context?.returnToRepository" class="tracker-back-button no-drag" type="button" @click="$emit('close')">
+        <ArrowLeft :size="16" aria-hidden="true" />
+        {{ context.returnToRepository.view === 'jobs' ? $t('返回我的岗位') : $t('返回我的简历') }}
+      </button>
+      <h1 class="tracker-page-title" :class="{ 'sr-only': context?.returnToRepository }">{{ $t('投递与面试') }}</h1>
       <label class="tracker-search">
         <Search :size="15" aria-hidden="true" />
         <input v-model="query" :placeholder="$t('搜索公司或岗位')" :aria-label="$t('搜索投递记录')" />
@@ -182,6 +187,6 @@ function prepareInterview(): void {
     <ApplicationActionBar :selection="selection" :change="statusChange" :busy="tracker.busy.value" />
     <ApplicationTrackerDialogs v-model:comparing="comparing" :page="page" :overview="overview" :recovery="recovery" />
     <MailUpdateDialog v-if="mailOpen" :api="desktopApi" @close="mailOpen = false"
-      @submit="mailOpen = false; $emit('updateFromMail', $event)" />
+      @submit="$emit('updateFromMail', $event)" />
   </div>
 </template>

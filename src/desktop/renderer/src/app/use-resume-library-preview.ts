@@ -9,7 +9,7 @@ import type {
 import { desktopApi } from "../lib/desktop-api";
 import { localeCode } from "../i18n/locale";
 import { ipcErrorText } from "./ipc-error-text";
-import type { AppView } from "./use-app-shell";
+import type { AppView } from "./use-pages";
 
 type PreviewSource = "local" | "cloud";
 
@@ -22,6 +22,11 @@ interface ResumeLibraryPreviewOptions {
   openLocalDraft(artifactId: string): Promise<void>;
   draftIds(): string[];
   sendInstruction(text: string, reference: ResumeChatReference): Promise<void>;
+  running: Ref<boolean>;
+  /** A resume opens beside its own chat, which has to wait while an answer is being written. */
+  chatFree(): boolean;
+  /** The list of resumes, where the preview was opened from. */
+  showResumes(): void;
 }
 
 export function useResumeLibraryPreview(options: ResumeLibraryPreviewOptions) {
@@ -36,6 +41,7 @@ export function useResumeLibraryPreview(options: ResumeLibraryPreviewOptions) {
   let copyBaselineIds = new Set<string>();
 
   function requestResumePreview(entry: ResumeLibraryEntry): void {
+    if (!options.chatFree()) return;
     if (entry.syncStatus === "conflict" && entry.local && entry.cloud) {
       resumePreviewChoice.value = entry;
       return;
@@ -100,8 +106,8 @@ export function useResumeLibraryPreview(options: ResumeLibraryPreviewOptions) {
     resumeOperationContext.value = copyReference;
     await options.sendInstruction(
       localeCode() === "zh-CN"
-        ? `请为已保存的简历“${reference.label}”创建可编辑的工作副本。`
-        : `Create an editable working copy of the saved resume “${reference.label}”.`,
+        ? `请为已保存的简历“${reference.label}”创建一份可以修改的草稿。`
+        : `Create a draft I can edit from the saved resume “${reference.label}”.`,
       copyReference,
     );
   }
@@ -143,7 +149,9 @@ export function useResumeLibraryPreview(options: ResumeLibraryPreviewOptions) {
   }
 
   function returnToJobRepository(): void {
-    options.activeView.value = "library";
+    options.showResumes();
+    // The answer being written still belongs to this resume.
+    if (options.running.value) return;
     options.artifactOpen.value = false;
     resetResumePreview();
   }

@@ -5,7 +5,8 @@ import {
 
 import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
-defineProps<{ archived: boolean }>();
+/** `noApply`: the tour, where writing the resume is the next step. */
+defineProps<{ archived: boolean; noApply?: boolean }>();
 defineEmits<{
   apply: [];
   generate: [];
@@ -20,10 +21,10 @@ defineEmits<{
 
 <template>
   <div class="repository-detail-actions">
-    <button class="primary-button icon-label" type="button" @click="$emit('apply')">
+    <button v-if="!noApply" class="primary-button icon-label" type="button" @click="$emit('apply')">
       <Send :size="14" aria-hidden="true" />{{ $t('去投递') }}
     </button>
-    <button class="secondary-button icon-label" type="button" @click="$emit('generate')">
+    <button :class="[noApply ? 'primary-button' : 'secondary-button', 'icon-label']" type="button" @click="$emit('generate')">
       <Sparkles :size="14" aria-hidden="true" />{{ $t('准备岗位简历') }}
     </button>
     <button class="secondary-button icon-label" type="button" @click="$emit('match')">

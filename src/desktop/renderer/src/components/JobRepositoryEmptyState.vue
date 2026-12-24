@@ -5,7 +5,7 @@ import { MAX_DELIVERY_RESUME_FILES } from "../../../../delivery-resume-files/lim
 import type { RepositoryView } from "../job-assets/job-repository-filter";
 
 defineProps<{
-  variant: "global" | RepositoryView | "filter" | "archived";
+  variant: RepositoryView | "filter" | "archived";
   view?: RepositoryView;
 }>();
 defineEmits<{
@@ -19,16 +19,7 @@ defineEmits<{
 
 <template>
   <div class="repository-page-state repository-empty-state">
-    <template v-if="variant === 'global'">
-      <BriefcaseBusiness :size="23" aria-hidden="true" />
-      <strong>{{ $t('还没有岗位和简历') }}</strong>
-      <p>{{ $t('可以在这里添加岗位，也可以在对话里粘贴岗位描述或生成简历。') }}</p>
-      <div class="repository-empty-actions">
-        <button class="primary-button" type="button" @click="$emit('addJob')">{{ $t('添加岗位') }}</button>
-        <button class="secondary-button" type="button" @click="$emit('openChat')">{{ $t('回到对话') }}</button>
-      </div>
-    </template>
-    <template v-else-if="variant === 'jobs'">
+    <template v-if="variant === 'jobs'">
       <BriefcaseBusiness :size="23" aria-hidden="true" />
       <strong>{{ $t('还没有岗位') }}</strong>
       <p>{{ $t('可以在这里添加，也可以在对话里粘贴岗位描述。') }}</p>

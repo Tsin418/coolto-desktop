@@ -17,7 +17,11 @@ import { useWorkspaceStart } from "../app/use-workspace-start";
 
 type ResumeWorkspace = ReturnType<typeof useResumeWorkspace>;
 
-export function useChatSession(resumeWorkspace: ResumeWorkspace) {
+export function useChatSession(
+  resumeWorkspace: ResumeWorkspace,
+  /** Tells what went wrong on the page that is open; a chat is renamed and deleted from any of them. */
+  report?: (message: string) => void,
+) {
   const conversations = ref<ConversationSummary[]>([]);
   const current = ref<ConversationDetail>();
   const running = ref(false);
@@ -184,7 +188,9 @@ export function useChatSession(resumeWorkspace: ResumeWorkspace) {
     } catch (error: unknown) {
       // The main process refuses it while a scheduled task runs there.
       dialog.value = undefined;
-      runError.value = desktopErrorMessage(error);
+      const reason = desktopErrorMessage(error);
+      if (report) report(reason);
+      else runError.value = reason;
       return;
     }
     dialog.value = undefined;

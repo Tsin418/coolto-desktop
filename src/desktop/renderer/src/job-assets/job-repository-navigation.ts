@@ -16,9 +16,9 @@ export interface JobRepositoryNavigationState {
   detailOpen: boolean;
 }
 
-export function defaultJobRepositoryNavigation(): JobRepositoryNavigationState {
+export function defaultJobRepositoryNavigation(view: RepositoryView): JobRepositoryNavigationState {
   return {
-    view: "jobs",
+    view,
     query: "",
     jobFilter: "",
     resumeFilter: "",

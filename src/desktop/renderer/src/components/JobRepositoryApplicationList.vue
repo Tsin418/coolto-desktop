@@ -34,7 +34,7 @@ defineProps<{
           : resumeHostLabel(application.resumeTitleSnapshot ?? $t('未关联简历')) }}
         </span>
         <span
-          v-if="application.syncStatus !== 'clean'"
+          v-if="['conflict', 'failed'].includes(application.syncStatus)"
           class="tracker-sync-state"
           :class="application.syncStatus"
         >

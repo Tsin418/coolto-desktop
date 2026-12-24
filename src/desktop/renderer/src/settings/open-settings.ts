@@ -1,9 +1,8 @@
 export type SettingsSection =
-  | "profile"
   | "ai"
   | "connections"
+  | "general"
   | "privacy"
-  | "preferences"
   | "help";
 
 const openers = new Set<(section: SettingsSection) => void>();

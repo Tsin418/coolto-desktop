@@ -44,18 +44,18 @@ const { syncLabel } = await import(labelsModule) as { syncLabel(status: string):
 const resumeLabelsModule = "../src/desktop/renderer/src/job-assets/job-repository-labels.js";
 const { resumeSyncLabel } = await import(resumeLabelsModule) as { resumeSyncLabel(status: string): string };
 
-test("an experience saved on this computer reads as saved, a problem still as a problem", async () => {
+test("a saved experience carries no label, a problem still does", async () => {
   const notice = async (status: string) =>
-    (await show("ExperienceDetail", { experience: experience(status) })).byClass("experience-sync-notice")[0]!.text;
-  assert.match(await notice("pending"), /已保存/u);
+    (await show("ExperienceDetail", { experience: experience(status) })).byClass("experience-sync-notice")[0]?.text ?? "";
+  for (const status of ["pending", "clean"]) assert.equal(await notice(status), "");
   assert.match(await notice("conflict"), /版本冲突.*两个.*版本/su);
   assert.match(await notice("failed"), /写入失败.*未能保存/su);
   for (const status of ["conflict", "failed"]) assert.doesNotMatch(await notice(status), /已保存/u);
 
   const badge = async (status: string) => (await show("ExperienceTimelineItem", {
     experience: experience(status), selected: false, highlighted: false, query: "",
-  })).byClass("experience-sync-label")[0]!.text.trim();
-  assert.equal(await badge("pending"), "已保存");
+  })).byClass("experience-sync-label")[0]?.text.trim() ?? "";
+  for (const status of ["pending", "clean"]) assert.equal(await badge(status), "");
   assert.equal(await badge("conflict"), "版本冲突");
   assert.equal(await badge("failed"), "写入失败");
 });
@@ -108,11 +108,10 @@ test("personal details saved on this computer show no spinner and no queue", asy
   assert.doesNotMatch((await show("ProfileSyncBanner", { status: "failed" })).text, /已保存/u);
 });
 
-test("a resume in the library reads as saved, with or without a working draft", () => {
-  assert.equal(resumeSyncLabel("synced"), "已保存");
-  assert.equal(resumeSyncLabel("cloud_only"), "已保存");
+test("a resume in the library has a label only when it differs from what is saved", () => {
+  for (const status of ["synced", "cloud_only"]) assert.equal(resumeSyncLabel(status), "");
   for (const status of ["local_only", "local_changes", "cloud_changes", "conflict"]) {
-    assert.notEqual(resumeSyncLabel(status), "已保存");
+    assert.ok(resumeSyncLabel(status));
   }
 });
 

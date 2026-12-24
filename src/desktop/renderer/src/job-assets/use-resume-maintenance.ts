@@ -1,7 +1,6 @@
 import { ref } from "vue";
 
 import type { JobRepositoryResume, ResumeTarget } from "@desktop/types";
-import type { ResumeDraftSummary } from "../../../../resume/draft/types.js";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
@@ -27,14 +26,7 @@ export function resumeSubject(resume: JobRepositoryResume): ResumeSubject {
   };
 }
 
-export function draftSubject(draft: ResumeDraftSummary): ResumeSubject {
-  return {
-    title: draft.title, archived: false,
-    resumeId: draft.cloudResumeId ?? null, artifactId: draft.artifactId,
-  };
-}
-
-/** Renaming, copying, archiving and deleting a resume, from the library and from the sidebar. */
+/** Renaming, copying, archiving and deleting a resume from the list of resumes. */
 export function useResumeMaintenance(changed: (change: ResumeChange) => Promise<void> | void) {
   const dialog = ref<{ mode: "rename" | "delete"; subject: ResumeSubject; applications: number; proposalId?: string }>();
   const busy = ref(false);
@@ -113,7 +105,7 @@ function changeOf(kind: ResumeChange["kind"], { resumeId, artifactId }: ResumeSu
   return { kind, artifactId: artifactId ?? null, entryId: resumeId ? `cloud:${resumeId}` : `local:${artifactId}` };
 }
 
-/** Brings the open resume and the sidebar list in line with a change made elsewhere. */
+/** Brings the open resume and the list of drafts in line with a change made elsewhere. */
 export async function applyResumeChange(
   workspace: Pick<ReturnType<typeof useResumeWorkspace>, "activeDraft" | "clear" | "loadDrafts">,
   change: ResumeChange,

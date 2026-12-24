@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Menu, Plus, RefreshCw, Search } from "@lucide/vue";
+import { Plus, RefreshCw, Search } from "@lucide/vue";
 
 import type { ExperienceKind } from "../../../../experience/experience-kind";
 import ExperienceFilterPopover from "./ExperienceFilterPopover.vue";
@@ -22,61 +22,47 @@ defineEmits<{
   clearFilters: [];
   newExperience: [];
   refresh: [];
-  toggleSidebar: [];
 }>();
 </script>
 
 <template>
-  <header class="experience-header window-drag">
+  <div class="pane-toolbar experience-toolbar">
     <button
-      class="experience-sidebar-toggle icon-button no-drag"
+      class="primary-button icon-label experience-new-button"
       type="button"
-      :aria-label="$t('打开侧栏')"
-      :title="$t('打开侧栏')"
-      @click="$emit('toggleSidebar')"
+      @click="$emit('newExperience')"
     >
-      <Menu :size="17" aria-hidden="true" />
+      <Plus :size="16" :stroke-width="1.8" aria-hidden="true" />
+      {{ $t('新建经历') }}
     </button>
-    <h1>{{ $t('经历仓库') }}</h1>
-    <div class="experience-header-tools no-drag">
-      <button
-        class="primary-button icon-label experience-new-button"
-        type="button"
-        @click="$emit('newExperience')"
-      >
-        <Plus :size="16" :stroke-width="1.8" aria-hidden="true" />
-        {{ $t('新建经历') }}
-      </button>
-      <label class="experience-search">
-        <Search :size="15" aria-hidden="true" />
-        <input
-          v-model="queryText"
-          :placeholder="$t('搜索经历、组织、标签或正文')"
-          :aria-label="$t('搜索经历')"
-        />
-      </label>
-      <ExperienceFilterPopover
-        :category="category"
-        :status="status"
-        :tags="tags"
-        :available-tags="availableTags"
-        :count="filterCount"
-        @update:category="$emit('update:category', $event)"
-        @update:status="$emit('update:status', $event)"
-        @toggle-tag="$emit('toggleTag', $event)"
-        @clear="$emit('clearFilters')"
+    <label class="experience-search">
+      <Search :size="15" aria-hidden="true" />
+      <input
+        v-model="queryText"
+        :placeholder="$t('搜索经历、组织、标签或正文')"
+        :aria-label="$t('搜索经历')"
       />
-      <button
-        class="experience-refresh icon-button"
-        type="button"
-        :disabled="loading"
-        :aria-label="$t('刷新经历仓库')"
-        :title="$t('刷新经历仓库')"
-        @click="$emit('refresh')"
-      >
-        <RefreshCw :size="16" :class="{ spin: loading }" aria-hidden="true" />
-      </button>
-    </div>
-    <div class="window-controls-slot no-drag" aria-hidden="true" />
-  </header>
+    </label>
+    <ExperienceFilterPopover
+      :category="category"
+      :status="status"
+      :tags="tags"
+      :available-tags="availableTags"
+      :count="filterCount"
+      @update:category="$emit('update:category', $event)"
+      @update:status="$emit('update:status', $event)"
+      @toggle-tag="$emit('toggleTag', $event)"
+      @clear="$emit('clearFilters')"
+    />
+    <button
+      class="experience-refresh icon-button"
+      type="button"
+      :disabled="loading"
+      :aria-label="$t('刷新列表')"
+      :title="$t('刷新列表')"
+      @click="$emit('refresh')"
+    >
+      <RefreshCw :size="16" :class="{ spin: loading }" aria-hidden="true" />
+    </button>
+  </div>
 </template>

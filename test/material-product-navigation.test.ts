@@ -15,8 +15,10 @@ async function compileTemplateFile(path: string): Promise<string> {
 test("material library component and workspace branch compile as reachable views", async () => {
   const library = await compileTemplateFile("src/desktop/renderer/src/material/MaterialLibraryView.vue");
   const workspace = await compileTemplateFile("src/desktop/renderer/src/app/AppMainWorkspace.vue");
+  const materials = await compileTemplateFile("src/desktop/renderer/src/my-materials/MyMaterialsView.vue");
   assert.match(library, /material-library-view/u);
-  assert.match(workspace, /activeView === 'material'/u);
+  assert.match(workspace, /activeView === 'materials'/u);
+  assert.match(materials, /_component_MaterialLibraryView/u);
 });
 
 test("material library submits its query to the host rather than filtering catalog metadata locally", async () => {

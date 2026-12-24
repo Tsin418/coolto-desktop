@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { ASK, MAIL } from "../packaged-mock-answers.mjs";
 import { COMPANY } from "../packaged-fixtures.mjs";
-import { approve, ask, CARD, savedFile } from "./common.mjs";
+import { approve, ask, CARD, openPage, savedFile } from "./common.mjs";
 import { localMinute, nextMinute } from "./page-reading.mjs";
 
 const detail = "window.coolto.applications.list().then(({ items: [item] }) => window.coolto.tracker.detail(item.id))";
@@ -13,8 +13,9 @@ const CARD_ON_BOARD = ".tracker-card[draggable]";
 const REMINDER = "打包检查：准备面试";
 
 /** The application names the job and the resume that were really used, and freezes the resume. */
-export async function recordApplication({ app }) {
-  await app.click("投递追踪");
+export async function recordApplication(run) {
+  const { app } = run;
+  await openPage(run, "tracker");
   // The card of a saved job has a button with the same words.
   await app.click(".tracker-view-header .primary-button");
   for (const [button, text] of [["jd", COMPANY], ["file", "后端开发工程师"]]) {
@@ -48,7 +49,7 @@ export async function interviewFromMail(run) {
 /** Set for the next minute, so that the app has to notice by itself that it is due. */
 export async function setReminder(run) {
   const { app } = run;
-  await app.click("投递追踪");
+  await openPage(run, "tracker");
   await app.click(`${CARD_ON_BOARD} .tracker-card-open`);
   await app.click("日程");
   await app.click("添加提醒");

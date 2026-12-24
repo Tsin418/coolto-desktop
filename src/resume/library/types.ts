@@ -9,6 +9,7 @@
 
 import type { ResumeQualityIssue, ResumeStatus } from "../types.js";
 import type { ResumeGenerationStrategy } from "../source-strategy.js";
+import type { ResumeWorkspaceStatus } from "../workspace/types.js";
 
 // ---------------------------------------------------------------------------
 // Sync status between local draft and cloud current content.
@@ -71,6 +72,8 @@ export interface ResumeLibraryLocalSummary {
   hasPendingChange: boolean;
   generationStrategy: ResumeGenerationStrategy;
   generationReady: boolean;
+  /** How far an unfinished draft is. */
+  workspaceStatus?: ResumeWorkspaceStatus;
 }
 
 // ---------------------------------------------------------------------------

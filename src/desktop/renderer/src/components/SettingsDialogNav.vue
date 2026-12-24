@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  IdCard,
   Sparkles,
   Link2,
   MessageSquareText,
@@ -14,12 +13,11 @@ export type SettingsNavId = SettingsSection;
 const props = defineProps<{ active: SettingsNavId }>();
 const emit = defineEmits<{ select: [id: SettingsNavId] }>();
 
-const items: { id: SettingsNavId; label: string; icon: typeof IdCard }[] = [
-  { id: "profile", label: "个人信息", icon: IdCard },
+const items: { id: SettingsNavId; label: string; icon: typeof Sparkles }[] = [
   { id: "ai", label: "AI 接口", icon: Sparkles },
-  { id: "connections", label: "连接与日程", icon: Link2 },
+  { id: "connections", label: "邮箱与日历", icon: Link2 },
+  { id: "general", label: "通用", icon: SlidersHorizontal },
   { id: "privacy", label: "隐私与数据", icon: ShieldCheck },
-  { id: "preferences", label: "偏好", icon: SlidersHorizontal },
   { id: "help", label: "帮助与反馈", icon: MessageSquareText },
 ];
 </script>

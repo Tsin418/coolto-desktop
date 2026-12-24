@@ -10,7 +10,6 @@ const api = createPhase2QaApi();
 const settingsOpen = ref(true);
 const profileOpen = ref(false);
 const preferenceOpen = ref(false);
-const conversationId = "conversation-phase2-qa";
 
 function closeProfile(): void {
   profileOpen.value = false;
@@ -35,11 +34,11 @@ function closePreferences(): void {
   <SettingsDialog
     v-if="settingsOpen"
     :api="api"
-    :conversation-id="conversationId"
+    :dark="false"
     @close="settingsOpen = false"
-    @open-profile="profileOpen = true"
-    @open-preferences="preferenceOpen = true"
   />
+  <button type="button" @click="profileOpen = true">编辑个人信息</button>
+  <button type="button" @click="preferenceOpen = true">管理偏好</button>
   <ProfileDialog v-if="profileOpen" :api="api" @close="closeProfile" />
   <PreferenceDialog v-if="preferenceOpen" :api="api" @close="closePreferences" />
 </template>
