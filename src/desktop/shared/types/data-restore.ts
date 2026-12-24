@@ -1,7 +1,7 @@
 export const RESTORE_KINDS = [
   "profile", "preference", "experience", "jd", "resume", "draft", "application",
   "interview", "note", "reminder", "conversation", "material", "delivery_file", "answer",
-  "apply_draft", "followed_company",
+  "apply_draft", "followed_company", "job_search", "reminder_off",
 ] as const;
 export type RestoreKind = typeof RESTORE_KINDS[number];
 

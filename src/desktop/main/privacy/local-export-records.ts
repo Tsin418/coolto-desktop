@@ -10,6 +10,7 @@ import {
   toMaterialExportRecord, type MaterialExportRecordV1,
 } from "../../../material/material-export-restore-validation.js";
 import type { MaterialRepository } from "../../../material/material-repository.js";
+import { hasSearchSettings, type SearchSettings } from "../../../job-search/search-state.js";
 import { withoutForbiddenExportFields } from "../../../privacy/export-package.js";
 import type { ExportLocalPayload } from "../../../privacy/export-types.js";
 import { scopedDirectories } from "../../../privacy/local-scope.js";
@@ -28,6 +29,7 @@ export interface LocalExportSources {
   answers(): Promise<AnswerVaultEntryV1[]>;
   applyDrafts(): Promise<ApplyDraft[]>;
   followedCompanies(): Promise<FollowedCompanyRecord[]>;
+  jobSearch(): Promise<SearchSettings>;
   /** The open database; without it an export has no experiences either. */
   syncStore(): LocalSyncStore | undefined;
   deliveryFiles: Pick<DeliveryResumeFileRepository, "list" | "content">;
@@ -58,10 +60,14 @@ export async function readLocalExportRecords(
   );
   await sources.applyDrafts().then((drafts) => { payload.applyDrafts = drafts; }, () => { unreadable += 1; });
   await sources.followedCompanies().then((companies) => { payload.followedCompanies = companies; }, () => { unreadable += 1; });
+  // Unreadable settings are in the same file as the companies, which already counts it.
+  await sources.jobSearch().then(
+    (settings) => { payload.jobSearch = hasSearchSettings(settings) ? [settings] : []; }, () => undefined);
   const store = sources.syncStore();
   if (store) {
     // The experiences themselves are read, and a failure explained, with the business snapshot.
     try { payload.experienceHistory = experienceHistory(store); } catch { unreadable += 1; }
+    try { payload.mutedInterviews = mutedInterviews(store); } catch { unreadable += 1; }
   }
   if (options.includeFiles) {
     const files = await readFiles(sources);
@@ -97,6 +103,14 @@ async function readFiles(sources: LocalExportSources): Promise<{
     }
   } catch { unreadable += 1; }
   return { materials, deliveryFiles, unreadable };
+}
+
+/** Switches of interviews that are gone are left out. */
+function mutedInterviews(store: LocalSyncStore): string[] {
+  const muted = new Set(store.mutedInterviews());
+  return store.listReadableEntities("interview_round").entities
+    .filter((entity) => entity.operation !== "delete" && muted.has(entity.entityId))
+    .map((entity) => entity.entityId);
 }
 
 function experienceHistory(store: LocalSyncStore): unknown[] {

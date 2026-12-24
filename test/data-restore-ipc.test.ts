@@ -18,7 +18,7 @@ await exportWorkspace(source, file);
 const target = await openWorkspace();
 
 const handlers = new Map<string, (event: unknown, value?: unknown) => unknown>();
-const state = { running: false, cleared: 0, skipped: 0, reset: 0, dataOpens: true, picked: undefined as string | undefined };
+const state = { running: false, cleared: 0, skipped: 0, reset: 0, quiesced: 0, dataOpens: true, picked: undefined as string | undefined };
 const reasons: Array<string | undefined> = [];
 const current = {
   ownerId: target.ownerId, apiBaseUrl: API, agent: { get isRunning() { return state.running; } },
@@ -36,7 +36,7 @@ registerDataRestoreIpc({ handle: (name: string, run: never) => handlers.set(name
     apiBaseUrl: API, open: async () => undefined, close: () => undefined, ownerId: async () => target.ownerId,
     requireStore: () => { if (!state.dataOpens) throw new Error("file is not a database"); return target.syncStore; },
   } as never,
-  services: { current: () => current, get: async () => current, clear: async (reason?: string) => { state.reset += 1; reasons.push(reason); } } as never,
+  services: { current: () => current, get: async () => current, quiesce: async () => { state.quiesced += 1; }, clear: async (reason?: string) => { state.reset += 1; reasons.push(reason); } } as never,
   clearLocal: {
     services: () => undefined, getCurrentOwner: () => ({ ownerId: target.ownerId }), quiesce: async () => { state.cleared += 1; },
     clearSync: async () => undefined, clearBrowser: async () => undefined, clearRendererStorage: async () => undefined,

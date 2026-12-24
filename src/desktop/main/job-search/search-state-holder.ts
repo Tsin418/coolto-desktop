@@ -21,6 +21,8 @@ export class SearchStateHolder {
     const next = this.#writing.then(async () => {
       if (!this.isOpen()) return;
       const state = change(await this.load());
+      // Reading the file takes a moment in which a clear may have begun.
+      if (!this.isOpen()) return;
       await this.store.write(state);
       this.#state = Promise.resolve(state);
     });

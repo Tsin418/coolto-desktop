@@ -34,6 +34,8 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
   const { clearLocal, services, window, workspace } = input;
   const recovery = createRecovery(input);
   const unfinished = clearLocal.unfinished ?? new UnfinishedChange(app.getPath("userData"));
+  // True once the work of the open services was stopped: they are then replaced, whatever happens next.
+  let stopped = false;
   const restore = new DataRestoreService({
     chooseFile: async () => {
       const result = await dialog.showOpenDialog(window, {
@@ -50,6 +52,10 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
       return restoreTargets(workspace, services);
     },
     makeRoom: () => recovery.makeRoom(),
+    quiesce: () => {
+      stopped = true;
+      return services.quiesce();
+    },
     assertIdle: () => {
       if (services.current()?.agent.isRunning) throw new Error("Agent 正在运行，请等它完成或停止后再恢复。");
     },
@@ -64,10 +70,13 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
   });
   ipcMain.handle("data:restore:apply", async (_event, restoreId: unknown) => {
     const id = restoreIdOf(restoreId);
-    const result = await unfinished.during("restore", () => restore.apply(id)).catch((error: unknown): RestoreResult => {
+    const result = await unfinished.during("restore", () => restore.apply(id)).catch(async (error: unknown): Promise<RestoreResult> => {
       if (error instanceof RestoreIncompleteError) return { counts: [], incomplete: error.message };
+      // Nothing was written, but the work may be stopped already: fresh services take it up.
+      if (stopped) await services.clear("window_closed");
       throw error;
     });
+    stopped = false;
     // Somebody who brings their data along has seen the app: the tour would only hide it.
     if (!result.incomplete) await (await services.get()).onboarding.skip().catch(() => undefined);
     // The page reloads next; fresh services read the restored files and continue queued work.

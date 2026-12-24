@@ -8,6 +8,11 @@ import { localScopeDigest, localScopeKey, requireScopedEnvelope } from "../../..
 import { renameWithRetry } from "../atomic-rename.js";
 import { writeFileDurably } from "../sync/durable-file-write.js";
 
+let writes: Promise<unknown> = Promise.resolve();
+
+/** Settles when what was being written is on the disk. A clear or a restore waits for it. */
+export function searchStateWritten(): Promise<unknown> { return writes; }
+
 /** Followed companies and the last search say what someone is looking for, so the file is encrypted. */
 export class ElectronSearchStateStore implements SearchStateStore {
   readonly #path: string;
@@ -36,7 +41,13 @@ export class ElectronSearchStateStore implements SearchStateStore {
     }
   }
 
-  public async write(state: SavedSearchState): Promise<void> {
+  public write(state: SavedSearchState): Promise<void> {
+    const written = writes.then(() => this.#write(state));
+    writes = written.catch(() => undefined);
+    return written;
+  }
+
+  async #write(state: SavedSearchState): Promise<void> {
     if (!safeStorage.isEncryptionAvailable()) throw new Error("系统安全存储不可用，存不下关注的公司");
     if (this.#unreadable) await renameWithRetry(this.#path, join(dirname(this.#path), `state.unreadable-${Date.now()}.coolto`));
     this.#unreadable = false;

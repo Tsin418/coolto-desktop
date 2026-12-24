@@ -106,6 +106,8 @@ function selectLocal(local: ExportLocalPayload, input: ExportPackageInput): Expo
     ...(local.answers?.length ? { answers: local.answers } : {}),
     ...(local.applyDrafts?.length ? { applyDrafts: local.applyDrafts } : {}),
     ...(local.followedCompanies?.length ? { followedCompanies: local.followedCompanies } : {}),
+    ...(local.jobSearch?.length ? { jobSearch: local.jobSearch } : {}),
+    ...(local.mutedInterviews?.length ? { mutedInterviews: local.mutedInterviews } : {}),
     ...(input.includeFiles && local.materials ? { materials: local.materials } : {}),
     ...(input.includeFiles && local.deliveryFiles ? { deliveryFiles: local.deliveryFiles } : {}),
   };

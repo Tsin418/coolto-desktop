@@ -17,7 +17,9 @@ import { planConversationRestore } from "./conversation-plan.js";
 import { planDraftRestore } from "./draft-plan.js";
 import { planAnswerRestore, planDeliveryFileRestore, planMaterialRestore } from "./file-plan.js";
 import { planFollowedCompanyRestore } from "./followed-company-plan.js";
+import { planMutedInterviewRestore } from "./muted-interview-plan.js";
 import { recordCounts, type RestoreInput, type RestorePart, type RestoreTargets } from "./restore-plan.js";
+import { planSearchSettingsRestore } from "./search-settings-plan.js";
 
 /**
  * Files first, then what points at them. Each part skips what is already here, so a restore that
@@ -25,12 +27,15 @@ import { recordCounts, type RestoreInput, type RestorePart, type RestoreTargets 
  */
 const PARTS: readonly RestorePart[] = [
   onItsOwn("delivery_file", planDeliveryFileRestore, (content) => content.deliveryFiles),
+  // Before the interviews: only one that is not here yet takes its switch from the file.
+  onItsOwn("reminder_off", planMutedInterviewRestore, (content) => content.mutedInterviews),
   planBusinessRestore,
   onItsOwn("material", planMaterialRestore, (content) => content.materials),
   onItsOwn("answer", planAnswerRestore, (content) => content.answers),
   onItsOwn("apply_draft", planApplyDraftRestore, (content) => content.applyDrafts),
   planDraftRestore, planConversationRestore,
   onItsOwn("followed_company", planFollowedCompanyRestore, (content) => content.followedCompanies),
+  onItsOwn("job_search", planSearchSettingsRestore, (content) => content.jobSearch),
 ];
 
 /** These are kept in one list each. A damaged list here costs its own records, not the others. */
@@ -72,6 +77,8 @@ export interface DataRestoreOptions {
   /** Moves data that does not open aside and starts an empty workspace. */
   makeRoom(): Promise<void>;
   assertIdle(): void;
+  /** Stops the work that goes on by itself, which would write back what it read before the restore. */
+  quiesce(): Promise<void>;
 }
 
 /** Reads one export at a time. The page only ever gets an id, the file name and counts. */
@@ -122,7 +129,9 @@ export class DataRestoreService {
     if (this.#busy) throw new Error("正在恢复，请稍候");
     this.#busy = true;
     try {
-      const counts = await this.#run(file, await this.#openTargets(file), true);
+      const targets = await this.#openTargets(file);
+      await this.options.quiesce();
+      const counts = await this.#run(file, targets, true);
       this.#file = undefined;
       recordLocalDiagnostic({
         action: "data_restore", phase: "success",

@@ -1,5 +1,7 @@
 export const answersMessages: Record<string, string> = {
   "常用回答": "Saved answers",
+  "找岗位的设置": "Job search settings",
+  "面试提醒开关": "Interview reminder switches",
   "新增回答": "New answer",
   "修改回答": "Edit answer",
   "搜索问题或回答": "Search questions or answers",

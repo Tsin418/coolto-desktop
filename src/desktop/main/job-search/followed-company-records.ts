@@ -1,6 +1,8 @@
 import type { BoardProvider } from "../../../job-search/boards/board-address.js";
 import { followed, MAX_FOLLOWED } from "../../../job-search/followed-companies.js";
-import { savedSearchState, type SavedSearchState } from "../../../job-search/search-state.js";
+import {
+  savedSearchState, withSearchSettings, type SavedSearchState, type SearchSettings,
+} from "../../../job-search/search-state.js";
 import { ElectronSearchStateStore } from "./electron-search-state-store.js";
 
 export interface FollowedCompanyRecord {
@@ -11,7 +13,7 @@ export interface FollowedCompanyRecord {
   followedAt: string;
 }
 
-/** The followed companies as a backup keeps them; their open jobs are read again by the next check. */
+/** The job search as a backup keeps it; open jobs of the companies are read again by the next check. */
 export class FollowedCompanyRecords {
   readonly #store: ElectronSearchStateStore;
 
@@ -29,6 +31,15 @@ export class FollowedCompanyRecords {
     const known = new Set(state.companies.map(({ id }) => id));
     const added = records.filter(({ id }) => !known.has(id)).map((record) => followed(record, record.followedAt));
     await this.#store.write({ ...state, companies: [...state.companies, ...added].slice(0, MAX_FOLLOWED) });
+  }
+
+  public async settings(): Promise<SearchSettings> {
+    const { lastQuery, companyFilter, watch, dismissed } = await this.#state();
+    return { lastQuery, companyFilter, watch, dismissed };
+  }
+
+  public async addSettings(kept: SearchSettings): Promise<void> {
+    await this.#store.write(withSearchSettings(await this.#state(), kept));
   }
 
   /** Fails while the file does not open: a backup must not take that for "follows no company". */

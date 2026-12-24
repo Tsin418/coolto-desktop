@@ -7,6 +7,7 @@ import { clearUserServices } from "./clear-user-services.js";
 import type { LocalWorkspace } from "./local-workspace.js";
 import { quiesceUserAgentWork } from "./quiesce-user-agent-work.js";
 import { resetBrowserSessionScope } from "./browser/browser-session.js";
+import { searchStateWritten } from "./job-search/electron-search-state-store.js";
 import { createUserServices } from "./create-user-services.js";
 import type { UserServices } from "./user-services-contract.js";
 import { localScopeDigest } from "../../privacy/local-scope.js";
@@ -84,6 +85,8 @@ export class UserServicesResolver {
       if (!current) return;
       this.closing = current;
       await quiesceUserAgentWork(current);
+      // A check of the followed companies may be writing its result right now.
+      await searchStateWritten();
     });
   }
 

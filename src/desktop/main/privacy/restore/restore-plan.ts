@@ -19,7 +19,7 @@ export interface RestoreTargets {
   material: Pick<MaterialHostPort, "restorePackage"> & Pick<MaterialRepository, "list">;
   answers: AnswerVaultStore;
   applyDrafts: Pick<ApplyDraftStore, "all" | "putAll">;
-  followedCompanies: Pick<FollowedCompanyRecords, "all" | "addAll">;
+  followedCompanies: Pick<FollowedCompanyRecords, "all" | "addAll" | "settings" | "addSettings">;
 }
 
 export interface RestoreInput {
@@ -90,7 +90,8 @@ export function recordCounts(content: RestoreContent): RestoreCount[] {
     ["draft", content.drafts.length], ["conversation", content.conversations.length],
     ["material", content.materials.length], ["delivery_file", content.deliveryFiles.length],
     ["answer", content.answers.length], ["apply_draft", content.applyDrafts.length],
-    ["followed_company", content.followedCompanies.length],
+    ["followed_company", content.followedCompanies.length], ["job_search", content.jobSearch.length],
+    ["reminder_off", content.mutedInterviews.length],
   ];
   return sizes.filter(([, added]) => added > 0)
     .map(([kind, added]) => ({ kind, added, existing: 0, invalid: 0, noRoom: 0 }));
