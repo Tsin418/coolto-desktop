@@ -19,7 +19,7 @@ export interface BrowserPageOperation {
 /** Everything that writes to a page, bound to the tabs of one browser window. */
 export function createPageOperation(
   host: BrowserWindowHost, presentation: BrowserWindowPresentation, emitters: BrowserWindowEmitters,
-  onReviewed: (outcome: ReviewOutcome) => void, onNextLeft?: () => void,
+  forms: { onReviewed(outcome: ReviewOutcome): void } & Pick<WriteAccessLifecycle, "onNextLeft" | "onLeftToUser">,
 ): BrowserPageOperation {
   const gate = new BrowserWriteAccessGate();
   const resolveActive = (): ActiveTabContext => {
@@ -35,7 +35,13 @@ export function createPageOperation(
       emitters.emitFillProgress([], false);
     },
     onWritten: () => emitters.emitFillProgress(operator.getFillLog(), false),
-    onNextLeft,
+    onNextLeft: () => forms.onNextLeft?.(),
+    onLeftToUser: (context, button) => {
+      const marked = forms.onLeftToUser?.(context, button) ?? false;
+      // The chat that is at work here is the one to go on after the press.
+      if (marked) emitters.emitFillProgress(operator.getFillLog(), false, undefined, true);
+      return marked;
+    },
   };
   const operator: BrowserPageOperatorImpl = new BrowserPageOperatorImpl(gate, {
     resolve: resolveActive,
@@ -52,7 +58,7 @@ export function createPageOperation(
     emitReviewDecision: emitters.emitReviewDecision,
     emitReviewComplete: emitters.emitReviewComplete,
     emitCaptchaDetected: emitters.emitCaptchaDetected,
-    onReviewed,
+    onReviewed: forms.onReviewed,
   });
   return { operator, review, resolveActive, originTracker: new BrowserActiveOriginTracker(gate, lifecycle.onRevoked) };
 }

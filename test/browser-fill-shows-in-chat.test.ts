@@ -20,7 +20,7 @@ test("what the assistant fills in is reported while it is filled in, and gone wi
     { locale: "zh-CN", theme: "light" } as never,
     { emitFillProgress: (records: Array<{ label: string }>, reviewing: boolean) => { progress.push([records.map(({ label }) => label), reviewing]); },
       emitReviewDecision() {}, emitReviewComplete() {}, emitCaptchaDetected() {} } as never,
-    () => undefined,
+    { onReviewed: () => undefined },
   );
   operator.grantWriteAccess("approved");
   await operator.fillField("name", "Ada");

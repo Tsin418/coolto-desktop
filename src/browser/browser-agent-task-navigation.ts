@@ -31,13 +31,14 @@ export function nextBrowserPageHandoffNavigation(
       !/^https?:\/\//u.test(value.url)) return null;
   const intent = INTENTS.find((known) => known === value.intent);
   const job = jobOf(value.job);
+  const button = intent === "pressed" ? short(value.button) : "";
   return {
-    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(job ? { job } : {}) },
+    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(button ? { button } : {}), ...(job ? { job } : {}) },
     sequence: (previous?.sequence ?? 0) + 1,
   };
 }
 
-const INTENTS = ["analyze_jd", "fill_form", "press_next", "next_page"] as const;
+const INTENTS = ["analyze_jd", "fill_form", "press_next", "next_page", "pressed"] as const;
 
 function jobOf(value: unknown): BrowserPageHandoffView["job"] {
   const { title, company, resumeTitle } = (value ?? {}) as Record<string, unknown>;

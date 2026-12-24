@@ -44,6 +44,7 @@ const api: BrowserShellApi = {
   recordApplication: (company) => ipcRenderer.send(BROWSER_JOBS_CHANNELS.record, company),
   dismissFormNotice: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.dismissNotice),
   showNextButton: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.showNext),
+  goOnAfterPress: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.goOnAfterPress),
   openJobInApp: (jdId) => ipcRenderer.send(BROWSER_JOBS_CHANNELS.openInApp, jdId),
   dismissPermissionNotice: () =>
     ipcRenderer.send(BROWSER_SHELL_CHANNELS.dismissPermissionNotice),

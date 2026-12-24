@@ -22,7 +22,7 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
     rejectedCount: number;
     at: string;
   }>();
-  /** The chat whose answer filled the page last; a chat cannot be left while it answers. */
+  /** The chat whose answer filled the page last, or left a button of it to the user; a chat cannot be left while it answers. */
   const filledIn = ref<string>();
   const captcha = ref<{ kind: string; detail?: string; at: string }>();
 
@@ -50,7 +50,7 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
         if (payload.left) left.value = payload.left;
         // Another round of filling replaces the list of the last one.
         else if (payload.records.length) { left.value = []; reviewed.value = []; lastOutcome.value = undefined; }
-        if (payload.records.length) filledIn.value = conversationId();
+        if (payload.records.length || payload.waits) filledIn.value = conversationId();
         if (!payload.reviewing && payload.records.length === 0) {
           // 完成 or 收回：清空当前视图，保留 lastOutcome 供卡片展示
           records.value = [];

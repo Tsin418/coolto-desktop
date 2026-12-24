@@ -6,9 +6,9 @@ import type { BrowserFormNotice, BrowserPageFormView } from "@desktop/types";
 import { translate, translateFormat } from "../i18n/locale";
 
 const props = defineProps<{
-  notice: BrowserFormNotice; next?: BrowserPageFormView["next"] | undefined; askCompany?: boolean | undefined;
+  notice: BrowserFormNotice; next?: BrowserPageFormView["next"] | undefined; askCompany?: boolean | undefined; more?: number | undefined;
 }>();
-const emit = defineEmits<{ record: [company?: string]; find: []; fill: []; close: [] }>();
+const emit = defineEmits<{ record: [company?: string]; find: []; fill: []; pressed: []; close: [] }>();
 const company = ref("");
 const companyInput = useTemplateRef<HTMLInputElement>("companyInput");
 // The field takes the place of the button that was just pressed.
@@ -21,14 +21,19 @@ const TEXT: Record<BrowserFormNotice, string> = {
   ready: "填写完成。请检查整张表，再点网页上的提交；提交后记录这次投递。",
   limit: "已经连续填了很多页，先停在这里。需要继续时，再点一次「帮我填这张表」。",
   sent: "页面显示已经投递成功。要记录这次投递吗？",
+  press_by_hand: "助手没有替你点「{button}」。你在网页上点一下，它会接着做。",
   other_form: "这像是另一份申请，没有接着填。要填这一份，请点「帮我填这张表」。",
 };
 const PLACES = {
   top: "按钮在页面顶部。", middle: "按钮在页面中间。", bottom: "按钮在页面底部。", window: "按钮在弹出的窗口里。",
 } as const;
 const LAST_BUTTON = "填写完成。请检查整张表，再点网页上的「{button}」送出；之后记录这次投递。";
-const text = computed(() => translateFormat(props.notice === "ready" && props.next?.text ? LAST_BUTTON : TEXT[props.notice],
-  { button: props.next?.text || translate("下一步") }));
+const NAMELESS_BUTTON = "网页上标出来的按钮，助手没有替你点。你点一下，它会接着做。";
+const byHand = computed(() => props.notice === "press_by_hand");
+const source = computed(() => props.notice === "ready" && props.next?.text ? LAST_BUTTON
+  : byHand.value && !props.next?.text ? NAMELESS_BUTTON : TEXT[props.notice]);
+const text = computed(() => translateFormat(source.value, { button: props.next?.text || translate("下一步") }));
+const others = computed(() => byHand.value && props.more ? translateFormat("另外还有 {count} 个按钮也等你点。", { count: props.more }) : "");
 const place = computed(() => props.next?.place ? translate(PLACES[props.next.place]) : "");
 const records = computed(() => props.notice === "ready" || props.notice === "sent");
 </script>
@@ -40,10 +45,11 @@ const records = computed(() => props.notice === "ready" || props.notice === "sen
       <input id="form-bar-company" ref="companyInput" v-model="company" maxlength="300" required autocomplete="off" :placeholder="$t('公司名')">
       <button class="form-bar-record" type="submit" :disabled="!company.trim()">{{ $t('记录投递') }}</button>
     </form>
-    <span v-else>{{ text }}<span v-if="place" class="form-bar-place">{{ place }}</span></span>
+    <span v-else>{{ text }}<span v-if="place" class="form-bar-place">{{ place }}</span><span v-if="others" class="form-bar-place">{{ others }}</span></span>
     <button v-if="records && !askCompany" class="form-bar-record" type="button" @click="emit('record')">{{ $t('我已提交，记录投递') }}</button>
     <button v-if="notice === 'other_form'" class="form-bar-record" type="button" @click="emit('fill')">{{ $t('帮我填这张表') }}</button>
-    <button v-if="next?.text" class="form-bar-find" type="button" @click="emit('find')">{{ $t('找到按钮') }}</button>
+    <button v-if="next?.text || byHand" :class="byHand ? 'form-bar-record' : 'form-bar-find'" type="button" @click="emit('find')">{{ $t('找到按钮') }}</button>
+    <button v-if="byHand" class="form-bar-find" type="button" @click="emit('pressed')">{{ $t('点好了，继续') }}</button>
     <button class="form-bar-close" type="button" :aria-label="$t('关闭提示')" :title="$t('关闭提示')" @click="emit('close')">
       <X :size="16" :stroke-width="1.9" aria-hidden="true" />
     </button>

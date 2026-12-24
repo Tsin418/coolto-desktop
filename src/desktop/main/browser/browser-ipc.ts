@@ -60,11 +60,12 @@ export function registerBrowserIpc(
       sendMain(BROWSER_IPC_CHANNELS.stateChanged, state),
     emitShellState: (state: BrowserShellState) =>
       broadcastShellState(manager, state),
-    emitFillProgress: (records: BrowserFieldWriteRecord[], reviewing: boolean, left?: readonly OpenField[]) =>
+    emitFillProgress: (records: BrowserFieldWriteRecord[], reviewing: boolean, left?: readonly OpenField[], waits?: boolean) =>
       sendMain(BROWSER_IPC_CHANNELS.fillProgress, {
         records: records.map(toRecordView),
         reviewing,
         ...(left ? { left } : {}),
+        ...(waits ? { waits } : {}),
       }),
     emitReviewDecision: (fillId: string, decision: FieldReviewDecision) =>
       sendMain(BROWSER_IPC_CHANNELS.reviewDecision, { fillId, decision }),

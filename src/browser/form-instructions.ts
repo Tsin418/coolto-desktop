@@ -6,6 +6,8 @@ export const FORM_INSTRUCTIONS = {
   fill_form: "请帮我填写浏览器里打开的这张申请表：{title}\n{url}\n先看清页面要填什么，再用我的资料、经历和常用问答填写；没有依据的和涉及敏感身份信息的留空，列给我自己填。填完这一页让我逐项核对。提交由我自己点。",
   press_next: "这一页我核对完了。请点「下一步」，接着填写下一页，填完让我逐项核对。只剩提交，或者看不出后面还有没有下一页时停下来，由我自己点。\n{url}",
   next_page: "已经到了申请表的下一页：{title}\n{url}\n请接着填写这一页，填完让我逐项核对。提交由我自己点。",
+  pressed: "网页上的「{button}」我已经处理好了：{title}\n{url}\n请重新看一下现在的页面，接着做刚才没做完的。填了内容就让我逐项核对；提交由我自己点。",
+  pressed_unnamed: "网页上标出来的按钮我已经处理好了：{title}\n{url}\n请重新看一下现在的页面，接着做刚才没做完的。填了内容就让我逐项核对；提交由我自己点。",
   for_job: "投递的是岗位“{job}”。",
   referral_code: "内推码是“{code}”，表里有内推码一栏时填上。",
   referrer: "内推人是“{name}”，表里问到时填上。",
@@ -13,10 +15,10 @@ export const FORM_INSTRUCTIONS = {
   any_resume: "需要上传简历时，先告诉我打算用哪一份。",
 } as const;
 
-export type FormIntent = "fill_form" | "press_next" | "next_page";
+export type FormIntent = "fill_form" | "press_next" | "next_page" | "pressed";
 
 export function isFormIntent(intent: BrowserPageHandoffView["intent"]): intent is FormIntent {
-  return intent === "fill_form" || intent === "press_next" || intent === "next_page";
+  return intent === "fill_form" || intent === "press_next" || intent === "next_page" || intent === "pressed";
 }
 
 export function formInstruction(
@@ -24,11 +26,13 @@ export function formInstruction(
   format: (text: string, values: Record<string, string>) => string,
 ): string {
   const { job } = page;
+  const button = plainPageTitle(page.button ?? "").slice(0, 40);
   const about = intent !== "fill_form" ? [] : [
     ...(job ? [format(FORM_INSTRUCTIONS.for_job, { job: plainPageTitle([job.title, job.company].filter(Boolean).join(" · ")) })] : []),
     ...(job?.referral?.code ? [format(FORM_INSTRUCTIONS.referral_code, { code: plainPageTitle(job.referral.code) })] : []),
     ...(job?.referral?.contact ? [format(FORM_INSTRUCTIONS.referrer, { name: plainPageTitle(job.referral.contact) })] : []),
     format(job?.resumeTitle ? FORM_INSTRUCTIONS.with_resume : FORM_INSTRUCTIONS.any_resume, { resume: plainPageTitle(job?.resumeTitle ?? "") }),
   ];
-  return [format(FORM_INSTRUCTIONS[intent], { title, url: page.url }), ...about].join("\n");
+  const text = FORM_INSTRUCTIONS[intent === "pressed" && !button ? "pressed_unnamed" : intent];
+  return [format(text, { title, url: page.url, button }), ...about].join("\n");
 }

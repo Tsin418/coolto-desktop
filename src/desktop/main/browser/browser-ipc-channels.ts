@@ -66,6 +66,7 @@ export const BROWSER_JOBS_CHANNELS = {
   record: "browser-jobs:record",
   dismissNotice: "browser-jobs:dismiss-notice",
   showNext: "browser-jobs:show-next",
+  goOnAfterPress: "browser-jobs:go-on-after-press",
 } as const;
 
 export const BROWSER_AGENT_INSPECTOR_CHANNELS = {

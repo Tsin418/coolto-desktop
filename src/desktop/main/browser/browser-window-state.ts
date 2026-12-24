@@ -26,7 +26,8 @@ export const IDLE_BROWSER_STATE: BrowserState = {
 export interface BrowserWindowEmitters {
   emitState: (state: BrowserState) => void;
   emitShellState: (state: BrowserShellState) => void;
-  emitFillProgress: (records: BrowserFieldWriteRecord[], reviewing: boolean, left?: readonly OpenField[]) => void;
+  /** `waits`: a button on the page is left to the user, also when nothing was filled in. */
+  emitFillProgress: (records: BrowserFieldWriteRecord[], reviewing: boolean, left?: readonly OpenField[], waits?: boolean) => void;
   emitReviewDecision: (fillId: string, decision: FieldReviewDecision) => void;
   emitReviewComplete: (outcome: ReviewOutcome) => void;
   emitCaptchaDetected: (detection: CaptchaDetection) => void;
