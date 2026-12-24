@@ -7,7 +7,7 @@ export const applyMessages: Record<string, string> = {
   "{day} 截止": "Apply by {day}",
   "{day} 已截止": "Closed on {day}",
   "今天截止": "Closes today",
-  "{day} 截止，还有 {count} 天": "Apply by {day}, {count} days left",
+  "{day} 截止，还有 {count} 天": "Apply by {day}, {count} {count|day|days} left",
   "这个岗位已经不在了，可能刚被删除。": "This job is no longer here. It may just have been deleted.",
   "怎么投": "How to apply",
   "网页申请": "Website",

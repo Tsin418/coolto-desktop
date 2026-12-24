@@ -17,7 +17,8 @@
   font-size: 12px;
 }
 
-.apply-job-panel :is(input:not([type="radio"]), textarea) {
+.apply-job-panel input:not([type="radio"]),
+.apply-job-panel textarea {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border);
@@ -39,7 +40,8 @@
   resize: vertical;
 }
 
-.apply-job-panel :is(input:not([type="radio"]), textarea):focus {
+.apply-job-panel input:not([type="radio"]):focus,
+.apply-job-panel textarea:focus {
   border-color: var(--muted);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--border) 58%, transparent);
 }

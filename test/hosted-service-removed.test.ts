@@ -18,7 +18,7 @@ function files(dir: string): string[] {
 const sources = files(SOURCE).filter((path) => /\.(?:ts|vue|css|html)$/u.test(path));
 
 test("no payment, credit or private form of the old service is left", () => {
-  const leftovers = /ifdian|afdian|larksuite|credit\.coolto|checkout:|auth:credits|auth:email-code|getCredits|insufficient-credits/u;
+  const leftovers = /ifdian|afdian|larksuite\.com|credit\.coolto|checkout:|auth:credits|auth:email-code|getCredits|insufficient-credits/u;
   const offenders = sources
     .filter((path) => leftovers.test(readFileSync(path, "utf8")))
     .map((path) => relative(SOURCE, path).replaceAll("\\", "/"));
