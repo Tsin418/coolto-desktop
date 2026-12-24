@@ -148,6 +148,7 @@ export class AgentContextFactory {
       resumeCompiler, approvalManager, materialIngestion, taskLifecycle,
       jobScout, inboxSignals, inboxApplicationCandidates, inboxApplication,
       inboxInterview, mailTrackerUpdates, applicationSubmission, aiNativeLoops, sourceBuilder, toolGroups: toolbox,
+      userTexts: () => userMessageTexts(agent.getMessages()),
       modelId: () => modelDependencies.model.id,
     });
     const taskPolicy = new ManagedTaskPolicyHooks({

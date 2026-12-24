@@ -23,6 +23,7 @@ import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
 import type { InboxToolRegistryDependencies } from "./inbox-tool-registry.js";
 import type { LocalFileToolDependencies } from "./local-file-tools.js";
 import type { ApplicationRecordToolDependencies } from "./application-record-tool.js";
+import type { JobTextSources } from "./jd-import-source.js";
 import type { ToolGroupLoader } from "./load-tools.js";
 import type { PreferenceToolDependencies } from "./preference-tool-registry.js";
 
@@ -58,4 +59,5 @@ export interface ToolRegistryDependencies extends
   answerVault?: AnswerVaultStore;
   agentOrchestrated?: AgentOrchestratedDependencies;
   toolGroups?: ToolGroupLoader;
+  jobTextSources?: JobTextSources;
 }

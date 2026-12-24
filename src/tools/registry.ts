@@ -96,6 +96,7 @@ export function createToolRegistry(
         dependencies.jdProposalStore,
         dependencies.approvalManager,
         dependencies.jdReader,
+        dependencies.jobTextSources,
       ),
       createFetchPublicHttpsTextTool(),
     );

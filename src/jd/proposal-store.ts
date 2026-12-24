@@ -17,7 +17,7 @@ type NewJob = [
   more?: { location?: string | null; duplicate?: JdDuplicate | null },
 ];
 
-/** The jobs of a chat the user has not decided on: one is on the card, the others wait behind it. */
+/** The jobs of a chat the user has not decided on. They share one card; the first one names it. */
 export class JdProposalStore {
   #active: JdProposal | undefined;
   #waiting: JdProposal[] = [];
@@ -30,7 +30,7 @@ export class JdProposalStore {
     return this.#changed(this.#active);
   }
 
-  /** A job for the card after the present ones, or in the place of the waiting job it corrects. */
+  /** One more job, or one in the place of the job it corrects. */
   public wait(job: NewJob, corrects?: string): JdProposal {
     const proposal = newProposal(job);
     const place = this.#waiting.findIndex((item) => item.id === corrects);
@@ -41,10 +41,10 @@ export class JdProposalStore {
     return this.#changed(proposal);
   }
 
-  /** The job to put on the card now: the one that could not be saved, or the next in line. */
-  public next(): JdProposal | undefined {
+  /** Everything for the card, in the order it was prepared. */
+  public undecided(): JdProposal[] {
     this.#active ??= this.#waiting.shift();
-    return this.getActive();
+    return structuredClone([...(this.#active ? [this.#active] : []), ...this.#waiting]);
   }
 
   public get(proposalId: string): JdProposal {

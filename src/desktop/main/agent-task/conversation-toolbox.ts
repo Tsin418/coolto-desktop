@@ -76,6 +76,10 @@ export class ConversationToolbox implements ToolGroupLoader {
     return this.#carrying(tools, this.#fitting(tools));
   };
 
+  /** For tools that read a page or a link themselves. A background task has its own rules for that. */
+  public readonly mayUse = (tool: string): boolean =>
+    !this.#runningTask && this.#allowed.some(({ name }) => name === tool);
+
   public load(groups: readonly ToolGroup[]): ToolGroupLoad {
     const tools = this.#allowed;
     const available = new Set(groupsAmong(tools.map(({ name }) => name)));

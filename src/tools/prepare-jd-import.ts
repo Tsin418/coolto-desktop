@@ -3,214 +3,140 @@ import { Type } from "@earendil-works/pi-ai";
 
 import type { JdReader } from "../api/types.js";
 import { ApprovalManager } from "../approvals/approval-manager.js";
-import {
-  createJdSaveApprovalDraft,
-  createJdSaveApprovalPayload,
-  JD_SAVE_ACTION_TYPE,
-} from "../jd/approval-draft.js";
+import { jdSaveCard } from "../jd/approval-draft.js";
 import { findDuplicateJd } from "../jd/duplicates.js";
+import { jobRequirements, type ClassifiedRequirement } from "../jd/job-requirements.js";
 import { JdProposalStore } from "../jd/proposal-store.js";
-import type { JdProposal, JdProposalRequirement } from "../jd/types.js";
+import { isSameJob } from "../jd/same-job.js";
 import { normalizeJdSourceUrl } from "../jd/source.js";
-
-const importanceSchema = Type.Union([
-  Type.Literal("low"),
-  Type.Literal("medium"),
-  Type.Literal("high"),
-]);
-
-const v2ImportanceSchema = Type.Union([
-  Type.Literal("must_have"),
-  Type.Literal("preferred"),
-  Type.Literal("optional"),
-]);
-
-const v2CategorySchema = Type.Union(
-  [
-    Type.Literal("qualification"),
-    Type.Literal("responsibility"),
-    Type.Literal("technology"),
-    Type.Literal("domain"),
-    Type.Literal("soft_skill"),
-  ],
-  {
-    description:
-      "要求的 v2 分类，只能取以下之一：qualification（资质门槛）、" +
-      "responsibility（职责）、technology（技术栈）、domain（业务领域）、" +
-      "soft_skill（软技能）。无法归类时省略本字段。",
-  },
-);
+import type { JdProposal } from "../jd/types.js";
+import { hostJobTexts, type HostJobText, type JobTextSources } from "./jd-import-source.js";
 
 const requirementSchema = Type.Object({
-  text: Type.String({
-    minLength: 1,
-    maxLength: 2000,
-    description: "必须从原文提取或归纳，禁止编造原文不存在的要求。",
-  }),
-  category: Type.String({
-    minLength: 1,
+  text: Type.String({ minLength: 1, maxLength: 2000, description: "原文里的那一条。写开头十来个字即可，宿主补全整条" }),
+  category: Type.Optional(Type.String({
     maxLength: 100,
-    description: "要求分类，如 skill、experience、education、language 等。",
-  }),
-  importance: importanceSchema,
-  keywords: Type.Array(Type.String({ minLength: 1, maxLength: 100 }), {
-    maxItems: 20,
-  }),
-  v2Importance: Type.Optional(v2ImportanceSchema),
-  v2Category: Type.Optional(v2CategorySchema),
+    description: "qualification 资质门槛 / responsibility 职责 / technology 技术 / domain 业务领域 / soft_skill 软技能",
+  })),
+  importance: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("medium"), Type.Literal("high")])),
+  keywords: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 100 }), { maxItems: 20 })),
 });
 
-const sourceKindSchema = Type.Union([
-  Type.Literal("manual"),
-  Type.Literal("pasted"),
-  Type.Literal("browser"),
-  Type.Literal("imported"),
-]);
-
 const parameters = Type.Object({
-  rawText: Type.String({
-    minLength: 1,
-    maxLength: 50_000,
-    description: "用户粘贴的 JD 原文，不要修改或截断。",
-  }),
-  title: Type.String({
-    minLength: 1,
-    maxLength: 300,
-    description: "岗位名称。从原文提取；不确定时使用最接近的描述。",
-  }),
-  company: Type.Optional(
-    Type.String({
-      maxLength: 300,
-      description: "公司名称。原文中没有时省略，不要猜测。",
-    }),
-  ),
-  targetRole: Type.Optional(
-    Type.String({
-      maxLength: 300,
-      description: "目标角色。原文中没有时省略。",
-    }),
-  ),
-  location: Type.Optional(
-    Type.String({
-      maxLength: 300,
-      description: "工作地点。原文中没有时省略。",
-    }),
-  ),
-  sourceKind: Type.Optional(sourceKindSchema),
-  sourceUrl: Type.Optional(Type.String({ maxLength: 4096 })),
-  requirements: Type.Array(requirementSchema, {
-    maxItems: 50,
-    description: "从原文提取的全部岗位要求。原文没有写任何要求时传空数组，不要自己补。",
-  }),
+  source: Type.Optional(Type.Union([Type.Literal("message"), Type.Literal("page"), Type.Literal("link")], {
+    description: "正文在哪里，由宿主原样取出：message 用户发来的文字，page 内置浏览器当前网页，link 用户给的公开 HTTPS 链接",
+  })),
+  sourceUrl: Type.Optional(Type.String({ maxLength: 4096, description: "source=link 时的链接" })),
+  title: Type.Optional(Type.String({
+    minLength: 1, maxLength: 300,
+    description: "岗位名称，照抄原文。一段文字里有几个岗位时，不传就准备全部",
+  })),
+  company: Type.Optional(Type.String({ maxLength: 300, description: "原文没有写就省略" })),
+  location: Type.Optional(Type.String({ maxLength: 300, description: "原文没有写就省略" })),
+  requirements: Type.Optional(Type.Array(requirementSchema, {
+    maxItems: 50, description: "对原文要求的分类，可以省略；不要写原文没有的要求",
+  })),
+  rawText: Type.Optional(Type.String({
+    maxLength: 50_000, description: "只在正文来自附件或图片时传，逐字照抄；其他情况用 source",
+  })),
+  sourceKind: Type.Optional(Type.Union(
+    [Type.Literal("manual"), Type.Literal("pasted"), Type.Literal("browser"), Type.Literal("imported")],
+    { description: "只和 rawText 一起用；附件用 imported" },
+  )),
 });
 
 export function createPrepareJdImportTool(
   proposalStore: JdProposalStore,
   approvalManager: ApprovalManager,
   jobs?: Pick<JdReader, "listJds">,
+  sources: JobTextSources = {},
 ): AgentTool<typeof parameters> {
   return {
     name: "prepare_jd_import",
     label: "准备保存岗位描述",
     description:
-      "用户粘贴 JD 或要求保存岗位描述时，提取结构化信息后必须调用本工具。" +
-      "本工具创建预览卡片供用户确认，用户接受前不会写入本机 JD 库。" +
-      "所有 requirements 必须来自原文，禁止编造。company 和 targetRole 不确定时省略。" +
-      "粘贴内容用 sourceKind=pasted；从当前浏览器页面提取时用 browser 并逐字传入页面 HTTP(S) URL；" +
-      "只给公开 HTTPS 链接、经 fetch_public_https_text 抓取时用 imported 并原样传入 sourceUrl；" +
-      "文件导入用 imported。没有可靠 URL 时省略 sourceUrl。" +
-      "用户要求修改时，用修正后的完整参数再调用一次本工具。" +
-      "一段内容里有几个岗位时，逐个岗位调用本工具，rawText 只放该岗位自己的原文；" +
-      "不用等用户确认前一个，宿主会按顺序逐张显示卡片。",
+      "用户给出岗位描述或链接，要保存、匹配或据此写简历时调用。" +
+      "正文由宿主从 source 指明的地方取，不要抄进参数；你只补充名称、公司和分类，没把握就省略，宿主会从原文识别。" +
+      "宿主显示一张确认卡片，用户接受前不会写入本机 JD 库；几个岗位在同一张卡片上，由用户勾选。" +
+      "要修改时用改好的 title、company 等再调用一次，会替换原来那条。",
     parameters,
     execute: async (_toolCallId, params, signal) => {
-      const requirements: JdProposalRequirement[] =
-        params.requirements.map((r, i) => ({
-          clientId: `req-${i + 1}`,
-          text: r.text,
-          category: r.category,
-          importance: r.importance,
-          keywords: r.keywords,
-          v2Importance: r.v2Importance ?? null,
-          v2Category: r.v2Category ?? null,
-        }));
-
-      const sourceUrl = normalizeJdSourceUrl(params.sourceUrl);
-      const candidate = {
-        title: params.title, company: params.company ?? null, rawText: params.rawText, sourceUrl,
-      };
-      const saved = await jobs?.listJds({ limit: 500, includeArchived: true }, signal);
-      const duplicate = findDuplicateJd(candidate, saved?.items ?? []);
-      const job: Parameters<JdProposalStore["create"]> = [
-        params.rawText,
-        params.title,
-        params.company ?? null,
-        params.targetRole ?? null,
-        requirements,
-        {
-          kind: params.sourceKind ?? "pasted",
-          url: sourceUrl,
-        },
-        { location: params.location?.trim() || null, duplicate },
-      ];
-      const same = (item: JdProposal) => isSameJob(item, { ...params, requirements });
-      const corrected = proposalStore.getWaiting().find(same);
-      const onCard = approvalManager.listPending().some(({ actionType }) => actionType === JD_SAVE_ACTION_TYPE)
-        ? proposalStore.getActive() : undefined;
-      // One job at a time is on the card. Another one waits; the host shows it afterwards.
-      const waits = onCard !== undefined && !same(onCard);
-      if (!waits && corrected) proposalStore.clear(corrected.id);
-      const proposal = waits ? proposalStore.wait(job, corrected?.id) : proposalStore.create(...job);
-      const approval = waits ? undefined : await approvalManager.request(
-        createJdSaveApprovalDraft(proposal, proposalStore.getWaiting().map(({ title }) => title)),
-        createJdSaveApprovalPayload(proposal),
-      );
-
+      const texts = params.rawText?.trim()
+        ? [givenText(params.rawText, params.sourceKind, params.sourceUrl)]
+        : await hostJobTexts({
+          source: params.source ?? "message", title: params.title, sourceUrl: params.sourceUrl,
+        }, sources, signal);
+      const saved = (await jobs?.listJds({ limit: 500, includeArchived: true }, signal))?.items ?? [];
+      // Names and classes the model gave belong to one job, not to each of several.
+      const own = texts.length === 1 ? params : {};
+      const drafts = texts.map((text) => draftOf(text, own));
+      const prepared = drafts.map((draft) => {
+        const duplicate = findDuplicateJd(draft, saved);
+        return { ...keep(proposalStore, draft, duplicate), notice: draft.notice };
+      });
+      const onCard = proposalStore.undecided();
+      const approval = await approvalManager.request(...jdSaveCard(onCard));
+      const results = prepared.map(resultOf);
       const summary = {
-        proposalId: proposal.id,
-        title: proposal.title,
-        company: proposal.company,
-        sourceKind: proposal.sourceKind,
-        sourceUrl: proposal.sourceUrl,
-        requirementsCount: proposal.requirements.length,
-        ...(approval ? { approvalRequestId: approval.id } : { waitingForEarlierCard: true }),
-        ...(duplicate ? { existingJob: duplicate } : {}),
-        instruction:
-          (duplicate
-            ? "这个岗位看起来已保存过（见 existingJob）：请告诉用户，并说明接受会另存一份，拒绝则继续用已有的那份。"
-            : "") +
-          (requirements.length ? "" : "原文没有写岗位要求：请如实告诉用户，匹配前最好补充完整的岗位描述。") +
-          (waits
-            ? `这个岗位已排队，尚未保存：用户决定「${onCard.title}」的卡片后，宿主会自动显示它的卡片，重启后也会。` +
-              "不要为它再次调用本工具。还有别的岗位就继续逐个准备，然后说明共有几个岗位，请用户逐张决定。"
-            : "宿主已显示接受、拒绝和自定义回答的待决策卡片。" +
-              "请简要说明提取结果并等待用户通过卡片决定，不要要求用户输入确认短语。"),
+        ...(results.length === 1 ? results[0] : { jobs: results }),
+        approvalRequestId: approval.id,
+        jobsOnCard: onCard.length,
+        instruction: instructionFor(prepared, onCard.length),
       };
-      return {
-        content: [{ type: "text", text: JSON.stringify(summary) }],
-        details: summary,
-      };
+      return { content: [{ type: "text", text: JSON.stringify(summary) }], details: summary };
     },
   };
 }
 
-/**
- * A correction takes the place of its first version, and what is replaced is gone. So one needs more
- * than a common title ("产品经理", twice, without a company) or one requirement every job has: the
- * posting text is the same, or most requirements are. One text can hold several jobs.
- */
-function isSameJob(
-  left: JdProposal,
-  right: { rawText: string; title: string; company?: string; requirements: JdProposalRequirement[] },
-): boolean {
-  const text = (value: string) => value.replace(/\s+/gu, "");
-  const alike = (a: string, b: string) => text(a).includes(text(b)) || text(b).includes(text(a));
-  const shared = left.requirements.filter((mine) =>
-    right.requirements.some((other) => text(mine.text) === text(other.text))).length;
-  const fewer = Math.min(left.requirements.length, right.requirements.length);
-  const sameText = alike(left.rawText, right.rawText);
-  if (left.title.trim() === right.title.trim() && left.company === (right.company ?? null)) {
-    return sameText || shared * 2 > fewer || (fewer === 0 && left.company !== null);
-  }
-  return sameText && (fewer === 0 ? alike(left.title, right.title) : shared * 2 > fewer);
+type Draft = Omit<HostJobText, "kind" | "title" | "company" | "location"> & Pick<HostJobText, "kind"> & {
+  title: string; company: string | null; location: string | null; requirements: JdProposal["requirements"];
+};
+
+function givenText(rawText: string, kind: HostJobText["kind"] | undefined, sourceUrl: string | undefined): HostJobText {
+  return { rawText, kind: kind ?? "pasted", sourceUrl: normalizeJdSourceUrl(sourceUrl) };
+}
+
+function draftOf(
+  text: HostJobText,
+  given: { title?: string; company?: string; location?: string; requirements?: ClassifiedRequirement[] },
+): Draft {
+  const title = given.title?.trim() || text.title;
+  if (!title) throw new Error("没有认出岗位名称。请照抄原文里的名称传入 title；原文没有写就问用户");
+  return {
+    ...text, title, company: given.company?.trim() || text.company || null,
+    location: given.location?.trim() || text.location || null,
+    requirements: jobRequirements(text.rawText, given.requirements),
+  };
+}
+
+/** A correction takes the place of the job it corrects; everything else joins the card. */
+function keep(store: JdProposalStore, draft: Draft, duplicate: JdProposal["duplicate"]): JdProposal {
+  const undecided = store.undecided();
+  const corrected = undecided.find((item) => isSameJob(item, draft));
+  const job: Parameters<JdProposalStore["create"]> = [
+    draft.rawText, draft.title, draft.company, null, draft.requirements,
+    { kind: draft.kind, url: draft.sourceUrl }, { location: draft.location, duplicate: duplicate ?? null },
+  ];
+  const first = undecided.length === 0 || corrected?.id === undecided[0]!.id;
+  return first ? store.create(...job) : store.wait(job, corrected?.id);
+}
+
+function resultOf({ notice, ...job }: JdProposal & { notice?: string | undefined }) {
+  return {
+    proposalId: job.id, title: job.title, company: job.company, location: job.location,
+    sourceKind: job.sourceKind, sourceUrl: job.sourceUrl, requirementsCount: job.requirements.length,
+    ...(job.duplicate ? { existingJob: job.duplicate } : {}), ...(notice ? { notice } : {}),
+  };
+}
+
+function instructionFor(jobs: Array<JdProposal & { notice?: string | undefined }>, onCard: number): string {
+  return (jobs.some(({ duplicate }) => duplicate)
+    ? "有岗位看起来已保存过（见 existingJob）：请告诉用户，接受会另存一份，不需要就继续用已有的那份。" : "") +
+    (jobs.some(({ requirements }) => !requirements.length)
+      ? "原文没有写岗位要求的，请如实告诉用户，匹配前最好补充完整的岗位描述。" : "") +
+    (jobs.some(({ notice }) => notice) ? "notice 里的话要如实告诉用户。" : "") +
+    (onCard > 1
+      ? `卡片上现在有 ${onCard} 个岗位，用户勾选后一次保存，尚未保存。还有别的岗位就继续准备，会加到同一张卡片。`
+      : "宿主已显示确认卡片，尚未保存。") +
+    "请用一两句话说明识别到的岗位，等用户在卡片上决定，不要要求用户输入确认短语。";
 }

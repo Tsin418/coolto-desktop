@@ -79,10 +79,8 @@ function importFile(kind, results, seen) {
 
 function importJob(job, requirements) {
   return call("prepare_jd_import", {
-    rawText: job.text, title: job.title, company: job.company, targetRole: job.title, sourceKind: "pasted",
-    requirements: requirements.map(([text, keywords]) => ({
-      text, keywords, category: "skill", importance: "high", v2Importance: "must_have", v2Category: "technology",
-    })),
+    source: "message", title: job.title, company: job.company,
+    requirements: requirements.map(([text, keywords]) => ({ text, keywords, category: "technology", importance: "high" })),
   });
 }
 

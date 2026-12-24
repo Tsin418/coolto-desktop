@@ -15,6 +15,8 @@ export interface ApprovalPreviewItem {
   title: string;
   description?: string;
   fields?: ApprovalPreviewField[];
+  /** An item with a warning cannot be ticked; this one can, but starts unticked. */
+  selectedByDefault?: false;
   warning?: string;
 }
 

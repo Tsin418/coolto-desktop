@@ -141,6 +141,7 @@ const { continueLastRun, restartLastRun } = terminalActions({
                 v-if="pendingApproval"
                 :request="pendingApproval"
                 :busy="approvalBusy"
+                :running="running"
                 @decide="resolveApproval"
               />
               <FillProgressCard

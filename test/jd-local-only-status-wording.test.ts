@@ -26,14 +26,14 @@ test("a saved job is never described as waiting to sync", async () => {
     payload: { ...proposal, proposalId: proposal.id, idempotencyKey: "k" },
   } as never);
   const texts = [
-    result.summary, assetSyncLabel("pending"), buildJdContinuationPrompt({ jdId: "jd-1", title: "前端工程师" }),
+    result.summary, assetSyncLabel("pending"), buildJdContinuationPrompt([{ jdId: "jd-1", title: "前端工程师" }]),
   ];
   for (const text of texts) assert.doesNotMatch(text, /等待同步|同步队列/u, text);
   assert.match(result.summary, /前端工程师.*本机/u);
 });
 
 test("the host's follow-up after saving a job stays out of the conversation", () => {
-  const content = buildJdContinuationPrompt({ jdId: "jd-1", title: "前端工程师" });
+  const content = buildJdContinuationPrompt([{ jdId: "jd-1", title: "前端工程师" }]);
   assert.deepEqual(projectConversationMessages([{ role: "user", content, timestamp: 1 }] as never), []);
 });
 

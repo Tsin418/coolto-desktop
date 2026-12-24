@@ -41,7 +41,7 @@ test("a neutral confirmation keeps the preceding resume intent", () => {
 });
 
 test("JD continuation follows the latest intent instead of reviving an old goal", () => {
-  const prompt = buildJdContinuationPrompt({ jdId: "jd-1", title: "测试岗位" });
+  const prompt = buildJdContinuationPrompt([{ jdId: "jd-1", title: "测试岗位" }]);
   assert.match(prompt, /当前最新、明确的意图/u);
   assert.match(prompt, /不得继续旧目标/u);
 });

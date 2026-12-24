@@ -1,4 +1,4 @@
-import { createJdSaveApprovalDraft, createJdSaveApprovalPayload } from "../../jd/approval-draft.js";
+import { jdSaveCard } from "../../jd/approval-draft.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import type { ConversationStore } from "./conversation-store.js";
 
@@ -17,16 +17,12 @@ export async function restoreUndecidedJobs(
   jobs.onChange = (undecided) => {
     void store.saveUndecidedJobs(conversationId, undecided).catch(() => undefined);
   };
-  await showNextJob(context);
+  await showUndecidedJobs(context);
 }
 
-/** Puts the next job on the card, unless the user has a card to decide on already. */
-export async function showNextJob(context: JobContext): Promise<void> {
+/** Offers what is still undecided, such as a job that could not be saved, unless another card waits. */
+export async function showUndecidedJobs(context: JobContext): Promise<void> {
   if (context.agent.getPendingApprovals().length > 0) return;
-  const job = context.jdProposalStore?.next();
-  if (!job) return;
-  await context.approvalManager.request(
-    createJdSaveApprovalDraft(job, context.jdProposalStore.getWaiting().map(({ title }) => title)),
-    createJdSaveApprovalPayload(job),
-  );
+  const jobs = context.jdProposalStore?.undecided() ?? [];
+  if (jobs.length) await context.approvalManager.request(...jdSaveCard(jobs));
 }

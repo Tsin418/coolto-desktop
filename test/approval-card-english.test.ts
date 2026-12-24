@@ -99,5 +99,5 @@ test("both cards show their texts through the same translation", () => {
   assert.match(panel, /<dd>\{\{ approvalFieldValue\(field\) \}\}<\/dd>/u);
   const card = source("components/ApprovalCard.vue");
   assert.match(card, /\{\{ translateSentences\(request\.title\) \}\}/u);
-  assert.match(card, /<strong v-else>\{\{ approvalItemTitle\(item\.title\) \}\}<\/strong>/u);
+  assert.match(source("components/ApprovalItems.vue"), /<strong v-else>\{\{ approvalItemTitle\(item\.title\) \}\}<\/strong>/u);
 });

@@ -5,7 +5,7 @@ import DelegationPanel from "../agent-tasks/DelegationPanel.vue";
 import ResumeStrategyChoiceCard from
   "../components/ResumeStrategyChoiceCard.vue";
 
-defineProps<{ request: DesktopApprovalRequest; busy: boolean }>();
+defineProps<{ request: DesktopApprovalRequest; busy: boolean; running?: boolean }>();
 defineEmits<{ decide: [decision: DesktopApprovalDecision] }>();
 </script>
 
@@ -27,6 +27,7 @@ defineEmits<{ decide: [decision: DesktopApprovalDecision] }>();
       v-else
       :request="request"
       :busy="busy"
+      :growing="running && request.actionType === 'jd.save'"
       @decide="$emit('decide', $event)"
     />
   </div>

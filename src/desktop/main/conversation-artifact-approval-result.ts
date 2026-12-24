@@ -31,7 +31,7 @@ export class ApprovalResultRecorder {
     const card = this.#cards.get(event.requestId);
     this.#cards.delete(event.requestId);
     const failed = event.type === "approval.failed";
-    if (!card || !failed && SHOWN_ELSEWHERE.has(card.actionType) && !runsInAnotherChat(event)) return undefined;
+    if (!card || !failed && SHOWN_ELSEWHERE.has(card.actionType) && !needsWords(event)) return undefined;
     const result: ApprovalResultArtifact = {
       requestId: event.requestId,
       title: card.title,
@@ -44,9 +44,12 @@ export class ApprovalResultRecorder {
   }
 }
 
-function runsInAnotherChat(event: DesktopAgentEvent): boolean {
+/** Work that goes on in another chat, and jobs of which some could not be saved. */
+function needsWords(event: DesktopAgentEvent): boolean {
   const details = event.type === "approval.completed" ? event.details : undefined;
-  return typeof details === "object" && details !== null && Reflect.get(details, "ownChat") === true;
+  if (typeof details !== "object" || details === null) return false;
+  const notSaved: unknown = Reflect.get(details, "notSaved");
+  return Reflect.get(details, "ownChat") === true || Array.isArray(notSaved) && notSaved.length > 0;
 }
 
 /** The last message there was when the user decided: a reply that came later is about the result. */

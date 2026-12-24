@@ -71,3 +71,8 @@ export interface JdSaveApprovalPayload {
   location?: string | null;
   idempotencyKey: string;
 }
+
+/** A card with several jobs; the user ticks which of them are saved. */
+export interface JdSaveSeveralPayload {
+  jobs: JdSaveApprovalPayload[];
+}

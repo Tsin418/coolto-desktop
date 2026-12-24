@@ -2,7 +2,8 @@ import type { WebContents } from "electron";
 import { JD_SAVE_ACTION_TYPE } from "../../jd/approval-draft.js";
 import { createMatchEmitter } from "./match-emitter.js";
 import type { DesktopAgentEvent, JdArtifactData } from "../shared/types.js";
-import { pendingJdArtifact } from "./conversation-artifact-jd.js";
+import { pendingJdArtifacts } from "./conversation-artifact-jd.js";
+import type { SavedJob } from "./jd-continuation.js";
 import { ApprovalResultRecorder } from "./conversation-artifact-approval-result.js";
 import { ConversationStore } from "./conversation-store.js";
 import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
@@ -19,7 +20,7 @@ import { tailoredResumeFallbackDecision } from
 import type { ExperienceMaterialCommitter } from
   "../../experience/material-ingestion-types.js";
 export class AgentRuntimeEvents {
-  private readonly jdCards = new Map<string, JdArtifactData>();
+  private readonly jdCards = new Map<string, JdArtifactData[]>();
   private readonly approvalResults = new ApprovalResultRecorder(
     (conversationId, result) => this.store.addApprovalResult(conversationId, result),
     (conversationId) => this.store.noteAcceptedCard(conversationId));
@@ -120,11 +121,16 @@ export class AgentRuntimeEvents {
     });
   }
   /** The job is saved already, so a refused write only costs its card after a relaunch. */
-  public async emitJdSaved(conversationId: string, approvalRequestId: string, jdId: string): Promise<void> {
-    this.emit(conversationId, { type: "jd.saved", approvalRequestId, jdId });
-    const card = this.jdCards.get(approvalRequestId);
+  public async emitJdSaved(conversationId: string, approvalRequestId: string, saved: readonly SavedJob[]): Promise<void> {
+    const cards = this.jdCards.get(approvalRequestId) ?? [];
     this.jdCards.delete(approvalRequestId);
-    if (card) await this.store.addSavedJd(conversationId, { ...card, status: "saved", jdId }).catch(() => undefined);
+    for (const { jdId, proposalId } of saved) {
+      const card = cards.find((item) => !proposalId || item.proposalId === proposalId);
+      // Several jobs share the card with the ticks, so each gets its own card only now.
+      if (card && proposalId) this.emit(conversationId, { type: "jd.proposal.created", data: { ...card, status: "saved", jdId } });
+      else this.emit(conversationId, { type: "jd.saved", approvalRequestId, jdId });
+      if (card) await this.store.addSavedJd(conversationId, { ...card, status: "saved", jdId }).catch(() => undefined);
+    }
   }
   public emitWaiting(conversationId: string): void {
     this.emit(conversationId, { type: "run.waiting" });
@@ -182,10 +188,10 @@ export class AgentRuntimeEvents {
     });
   }
   private emitJdProposal(conversationId: string, context: ConversationAgentContext): void {
-    const data = pendingJdArtifact(context);
+    const [data, ...others] = pendingJdArtifacts(context);
     if (!data) return;
-    this.jdCards.set(data.approvalRequestId, data);
-    this.emit(conversationId, { type: "jd.proposal.created", data });
+    this.jdCards.set(data.approvalRequestId, [data, ...others]);
+    if (!others.length) this.emit(conversationId, { type: "jd.proposal.created", data });
   }
 
   public showDraft(conversationId: string, artifactId: string): void {

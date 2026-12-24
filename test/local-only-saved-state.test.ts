@@ -34,7 +34,7 @@ Object.assign(globalThis as any, {
 registerSfc([
   "ExperienceDetail", "ExperienceTimelineItem", "ExperienceHistory", "ExperienceRevisionItem", "ExperienceLibraryView",
   "ApplicationRecordPanel", "ApplicationCard", "ProfileSyncBanner", "JdArtifactCard",
-  "ApprovalCard", "MailConnectionsSettings", "MailProviderRow", "CalendarSettings", "AiProviderSettings",
+  "ApprovalCard", "ApprovalItems", "MailConnectionsSettings", "MailProviderRow", "CalendarSettings", "AiProviderSettings",
 ]);
 const show = async (name: string, props: Record<string, unknown>) =>
   mountSfc(await loadComponent(name), props).root;

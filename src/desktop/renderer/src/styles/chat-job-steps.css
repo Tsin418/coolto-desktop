@@ -122,6 +122,22 @@
   }
 }
 
+/* A card with several things to tick */
+.approval-select-all {
+  margin-top: 13px;
+  padding: 0 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.approval-select-all small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
 /* What the plus button offers */
 .composer-reference-menu {
   position: relative;
