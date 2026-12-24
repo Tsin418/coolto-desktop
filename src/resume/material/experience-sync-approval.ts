@@ -19,7 +19,7 @@ export function createExperienceSyncApprovalDraft(
     risk: "write",
     title: "将补充事实保存到我的经历",
     description:
-      "我的经历会保留本轮材料中全部可核验事实，当前简历只选择与岗位和版面最相关的部分。接受后会把以下事实追加到对应经历并保存在这台电脑上；拒绝则只保留在当前简历草稿中。",
+      "我的经历会保留本轮材料中全部可核验事实，当前简历只选择与岗位和版面最相关的部分。确认后会把以下事实追加到对应经历并保存在这台电脑上；拒绝则只保留在当前简历草稿中。",
     preview: {
       summary: [
         { label: "待更新经历", value: `${proposals.length} 条` },

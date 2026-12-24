@@ -57,7 +57,7 @@ export function experienceProposalImpact(
     return translate("删除后无法恢复，这条经历的版本记录也会一起删除。已生成的简历和投递不受影响。");
   }
   if (proposal.kind === "accept_server" && !proposal.next) {
-    return translate("另一版本已经删除这条经历；接受后当前内容也会从我的经历移除。");
+    return translate("另一版本已经删除这条经历；确认后当前内容也会从我的经历移除。");
   }
   if (proposal.kind === "reapply") {
     return translate("本地修改将基于另一版本重新保存。");

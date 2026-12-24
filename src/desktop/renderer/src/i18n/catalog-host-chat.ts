@@ -17,7 +17,7 @@ export const hostChatMessages: Record<string, string> = {
     "I want to add responsibilities, methods, deliverables or results to an experience. Guide me and save it to my experiences.",
   "请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。":
     "Continue the unfinished task from the progress that was kept. If something is missing, ask one specific question.",
-  "请继续完成刚才未完成的任务。上一张卡片我已经接受，但 Coolto 随后就关闭了：请先查一下那一步的内容是否已经保存，已经保存的不要再准备一次。如果缺少信息只问一个具体问题。":
+  "请继续完成刚才未完成的任务。上一张卡片我已经确认，但 Coolto 随后就关闭了：请先查一下那一步的内容是否已经保存，已经保存的不要再准备一次。如果缺少信息只问一个具体问题。":
     "Continue the unfinished task. I accepted the last card, but Coolto closed right after: check first whether that step was saved, and do not prepare it again if it was. If something is missing, ask one specific question.",
   "这个任务在单独的对话里运行，过程和结果可以在左侧的对话历史中打开。":
     "This task runs in a chat of its own. Open it from the chat history on the left to see the progress and the result.",

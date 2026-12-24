@@ -22,7 +22,7 @@ export const chatMessages: Record<string, string> = {
     "The last answer was not finished. Coolto may have been closed in the middle of it. You can continue, or start over.",
   "Coolto 重新启动后，等你确认的那张卡片已经失效，没有执行任何操作。选择“继续完成”，助手会重新准备一份给你确认。":
     "The card that was waiting for you expired when Coolto restarted, and nothing was done. Choose “Continue” and the assistant prepares a new one for you to confirm.",
-  "你接受那张卡片之后 Coolto 就关闭了，这一步可能已经完成。请先看看内容是否已经保存，再决定要不要继续。":
+  "你确认那张卡片之后 Coolto 就关闭了，这一步可能已经完成。请先看看内容是否已经保存，再决定要不要继续。":
     "Coolto closed right after you accepted that card, so the step may already be done. Check whether the content was saved before you continue.",
   "请看这份附件：如果是我的经历材料，就整理进我的经历；如果是岗位描述，就帮我保存这个岗位。":
     "Please look at this attachment. If it is about my experience, add it to my experiences. If it is a job description, save the job for me.",

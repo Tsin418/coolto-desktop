@@ -9,7 +9,7 @@ import { conversation, installChatApi, message, mountChatSession } from "./suppo
 import { loadComponent, mountSfc, registerSfc } from "./support/tracker-sfc.js";
 import { hostTexts } from "./support/renderer-text.js";
 
-// After "接受并执行" the card went away and the chat said nothing: not that the write was done,
+// After "保存" the card went away and the chat said nothing: not that the write was done,
 // and a failure only until the next click.
 test.after(removeConversationRunFiles);
 registerSfc(["ApprovalResults"]);
@@ -107,14 +107,14 @@ test("a crash while an accepted card is carried out says that it may already be 
   const waiting = await newConversationStore().get(chat.id);
   const lost = withUnfinishedRun(waiting, relaunched).lastRun;
   assert.equal(lost?.message, UNFINISHED_RUN_TEXTS.approvalLost);
-  assert.doesNotMatch(continueRequest(lost), /已经接受/u);
+  assert.doesNotMatch(continueRequest(lost), /已经确认/u);
   await chat.accept();
   assert.equal(onDisk?.id, chat.id);
   assert.equal(withUnfinishedRun(onDisk!, relaunched).lastRun?.message, UNFINISHED_RUN_TEXTS.approvalCutOff);
   assert.notEqual(UNFINISHED_RUN_TEXTS.approvalCutOff, undefined);
   // The model knows the card only as waiting: without this it offers the same step a second time.
   const request = continueRequest(withUnfinishedRun(onDisk!, relaunched).lastRun);
-  assert.match(request, /上一张卡片我已经接受[\s\S]*请先查一下[\s\S]*不要再准备一次/u);
+  assert.match(request, /上一张卡片我已经确认[\s\S]*请先查一下[\s\S]*不要再准备一次/u);
   setLocale("en-US");
   assert.match(translateSentences(request), /I accepted the last card.*check first whether that step was saved/u);
   setLocale("zh-CN");

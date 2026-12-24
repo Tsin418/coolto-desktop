@@ -35,7 +35,7 @@ const preferenceApproval: DesktopApprovalRequest = {
   actionType: "preference.upsert",
   risk: "write",
   title: "确认偏好变更",
-  description: "接受后写入本机 Outbox，由同步链路提交。",
+  description: "确认后写入本机 Outbox，由同步链路提交。",
   preview: {
     summary: [],
     preference: {

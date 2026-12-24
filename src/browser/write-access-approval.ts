@@ -14,9 +14,9 @@ export function createBrowserWriteAccessApprovalDraft(
   shown: { tabTitle?: string; taskId?: string } = {},
 ): ApprovalDraft {
   const summary = [
-    { label: "操作意图", value: payload.reason },
+    { label: "要做什么", value: payload.reason },
     ...(payload.origin
-      ? [{ label: "作用站点", value: payload.origin }]
+      ? [{ label: "哪个网站", value: payload.origin }]
       : []),
     ...(shown.tabTitle ? [{ label: "页面标题", value: shown.tabTitle.slice(0, 80) }] : []),
   ];
@@ -25,14 +25,10 @@ export function createBrowserWriteAccessApprovalDraft(
     scopeKey: `${BROWSER_WRITE_ACCESS_APPROVAL_SCOPE}:task:${shown.taskId}`,
     risk: "write",
     title: "允许后台任务操作当前浏览器页面",
-    description: "接受后，这个任务会继续运行，并在这个标签页填写、勾选、点击非提交按钮。" +
-      "提交申请会另外请你确认。",
+    description: "确认后，任务会继续在这个标签页填写和勾选。提交仍由你自己点。",
     preview: {
       summary,
-      warnings: [
-        "只对这个标签页和这个网站有效；这次运行结束、离开网站或 5 分钟没有操作时自动失效。",
-        "拒绝后任务会停下，不会再次询问，除非你让它继续。",
-      ],
+      warnings: ["离开这个网站、这次运行结束或 5 分钟不操作就停。拒绝的话任务会停下。"],
     },
   };
   return {
@@ -40,16 +36,10 @@ export function createBrowserWriteAccessApprovalDraft(
     scopeKey: BROWSER_WRITE_ACCESS_APPROVAL_SCOPE,
     risk: "write",
     title: "允许 AI 操作当前浏览器页面",
-    description:
-      "接受后 AI 可在当前活跃标签页填写、勾选、点击非提交按钮。" +
-      "AI 永远不会点击提交/发送按钮，最终提交仍由你手动完成。" +
-      "5 分钟无操作、切换到其他网站或你主动结束时权限自动收回。",
+    description: "确认后，AI 会在这个标签页填写和勾选。提交和发送只能你自己点。",
     preview: {
       summary,
-      warnings: [
-        "AI 不会点击提交/发送按钮；最终提交请你手动完成。",
-        "写权限仅作用于当前标签页与当前网站，切换网站将自动失效。",
-      ],
+      warnings: ["换网站、换标签页或 5 分钟不操作就停。"],
     },
   };
 }

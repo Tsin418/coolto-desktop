@@ -16,7 +16,7 @@ export function createResumeSaveApprovalDraft(
     risk: "write",
     title: payload.mode === "new_resume" ? "保存新简历" : "覆盖本机简历",
     description:
-      "来源和排版都已通过检查；接受后存入本机简历库。",
+      "来源和排版都已通过检查；确认后存入本机简历库。",
     preview: {
       summary: [
         { label: "简历标题", value: payload.title },

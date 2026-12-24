@@ -80,7 +80,7 @@ export function createJdSaveApprovalDraft(proposal: JdProposal): ApprovalDraft {
     risk: "write",
     title: "保存岗位描述",
     description:
-      "接受后保存到这台电脑上的「我的岗位」。",
+      "确认后保存到这台电脑上的「我的岗位」。",
     preview: {
       summary: [
         { label: "岗位", value: proposal.title },

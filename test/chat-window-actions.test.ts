@@ -106,7 +106,7 @@ test("an approval card shows its warnings above the buttons", async () => {
     preview: { summary: [], ...preview } } }).root;
   const root = await card({ warnings });
   assert.deepEqual(root.byClass("approval-notes")[0]!.byTag("li").map((node) => node.text.trim()), warnings);
-  assert.ok(root.text.indexOf(warnings[1]!) < root.text.indexOf("接受并执行"));
+  assert.ok(root.text.indexOf(warnings[1]!) < root.text.lastIndexOf("允许填写"));
   assert.deepEqual((await card({})).byClass("approval-notes"), []);
 });
 

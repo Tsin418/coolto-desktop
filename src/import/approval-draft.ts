@@ -39,10 +39,10 @@ export function createExperienceImportApprovalDraft(
     description: onlyOriginal ? "这些经历已在我的经历里，这次只保存原件，内容不改动。" : nothingNew
       ? "没有新的经历要保存。要更新已有的经历，请在我的经历里修改，或直接告诉我。"
       : proposal.original === "new"
-        ? !pending.length ? "接受后会保存到本机：原件和个人信息。原件不改动，可以直接拿去投。"
-          : !proposal.profileFields.length ? "接受后会保存到本机：原件和经历。原件不改动，可以直接拿去投。"
-          : "接受后会保存到本机：原件、个人信息和经历。原件不改动，可以直接拿去投。"
-        : "接受后会保存到本机经历库。",
+        ? !pending.length ? "确认后会保存到本机：原件和个人信息。原件不改动，可以直接拿去投。"
+          : !proposal.profileFields.length ? "确认后会保存到本机：原件和经历。原件不改动，可以直接拿去投。"
+          : "确认后会保存到本机：原件、个人信息和经历。原件不改动，可以直接拿去投。"
+        : "确认后会保存到本机经历库。",
     preview: {
       summary: [
         { label: "待写入", value: `${pending.length} 条` },

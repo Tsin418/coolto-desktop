@@ -54,7 +54,7 @@ test("what was typed on a card that waits is still there after a look at another
   const first = mount("card-1");
   await settle();
   first.root.byTag("input")[1]!.type("张改名");
-  press(first, "自定义回答");
+  press(first, "我想改一下");
   await settle();
   first.root.byTag("textarea")[0]!.type("只要最近三年的");
   await settle();
@@ -63,8 +63,8 @@ test("what was typed on a card that waits is still there after a look at another
   const again = mount("card-1");
   await settle();
   assert.equal(again.root.byTag("textarea").length, 1, "the open answer field was closed");
-  press(again, "提交");
-  press(again, "接受并执行");
+  press(again, "发给助手");
+  press(again, "保存");
   assert.deepEqual(decided[0], { type: "custom", text: "只要最近三年的" });
   assert.equal(decided[1].selection.profileFields[0].value, "张改名");
   again.unmount();
@@ -72,7 +72,7 @@ test("what was typed on a card that waits is still there after a look at another
   const other = mount("card-2");
   await settle();
   assert.equal(other.root.byTag("textarea").length, 0, "another card starts fresh");
-  press(other, "接受并执行");
+  press(other, "保存");
   assert.equal(decided[2].selection.profileFields[0].value, "陈晓岚");
   other.unmount();
 });

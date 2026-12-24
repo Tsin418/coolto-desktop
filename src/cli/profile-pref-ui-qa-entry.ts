@@ -75,7 +75,7 @@ app.whenReady().then(async () => {
 
     await waitFor(window, "#approval-pref-qa .approval-card");
     expect("[A3] preference approval card renders", (await bodyText(window)).includes("确认偏好变更"));
-    await clickIn(window, "#approval-pref-qa", "接受并执行");
+    await clickIn(window, "#approval-pref-qa", "保存");
 
     await waitFor(window, "#approval-inbox-app-qa .approval-card");
     const inboxAppText = await regionText(window, "#approval-inbox-app-qa");

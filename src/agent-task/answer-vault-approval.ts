@@ -25,7 +25,7 @@ export function createAnswerVaultApprovalDraft(
     scopeKey: `answer-vault:${canonicalHash(scope as unknown as JsonValue)}`,
     risk: "sensitive",
     title: "保存到常用回答",
-    description: "接受后加密保存在这台电脑上，以后填表时可以直接用。可以在「常用回答」里修改或删除。",
+    description: "确认后加密保存在这台电脑上，以后填表时可以直接用。可以在「常用回答」里修改或删除。",
     preview: {
       summary: [
         ...answerSummary(input),
@@ -46,7 +46,7 @@ export function createAnswerVaultRemovalDraft(entry: AnswerVaultEntryV1): Approv
     scopeKey: `answer-vault:remove:${entry.id}`,
     risk: "sensitive",
     title: "删除常用回答",
-    description: "接受后从这台电脑上删除这条回答，以后填表不再使用。",
+    description: "确认后从这台电脑上删除这条回答，以后填表不再使用。",
     preview: { summary: answerSummary(entry) },
   };
 }

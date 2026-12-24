@@ -40,7 +40,7 @@ const AUTOMATED_SUITES = [
 ];
 
 const MANUAL_ONLY = [
-  { id: "A3-chat", item: "聊天区真实 Agent 审批流", reason: "UI QA 已点 fixture「接受并执行」" },
+  { id: "A3-chat", item: "聊天区真实 Agent 审批流", reason: "UI QA 已点 fixture「保存」" },
   { id: "A4-cold", item: "完全退出 App 冷启动", reason: "UI QA 用 sessionStorage + reload" },
   { id: "B2-B3", item: "材料导入/OCR 审阅", reason: "需真实文件与 OCR worker" },
   { id: "C4", item: "顶栏原生筛选下拉", reason: "未纳入 UI QA" },

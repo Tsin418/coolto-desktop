@@ -99,7 +99,7 @@ export function createPrepareExperienceImportTool(
               ...(params.fileId && !source ? { fileNotKept: FILE_GONE } : {}),
               ...(proposal.notInFile ? { check: CHECK } : {}),
               instruction:
-                "宿主已显示接受、拒绝和自定义回答的待决策卡片，卡片列出了全部内容。用一两句话请用户核对，不要重复列出内容，也不要要求用户输入确认短语。",
+                "宿主已显示带保存、拒绝和“我想改一下”按钮的待决策卡片，卡片列出了全部内容。用一两句话请用户核对，不要重复列出内容，也不要要求用户输入确认短语。",
             }),
           },
         ],

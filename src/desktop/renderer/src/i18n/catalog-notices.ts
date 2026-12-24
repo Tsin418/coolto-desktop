@@ -41,10 +41,10 @@ export const noticesMessages: Record<string, string> = {
   "根据通知更新「投递与面试」": "Update Applications from a message",
   "按你说的更新「投递与面试」": "Update Applications as you said",
   "添加投递并记录进展": "Add an application and its progress",
-  "请对照原文核对岗位、状态和时间。接受后只更新这台电脑上的投递记录。":
-    "Compare the job, status and time with the message. Accepting only updates the application on this computer.",
-  "「投递与面试」里还没有这个岗位。接受后先添加一条投递，岗位描述可以以后再补。":
-    "This job is not in Applications yet. Accepting adds the application first. You can add the job description later.",
+  "请对照原文核对岗位、状态和时间。确认后只更新这台电脑上的投递记录。":
+    "Compare the job, status and time with the message. Confirming only updates the application on this computer.",
+  "「投递与面试」里还没有这个岗位。确认后先添加一条投递，岗位描述可以以后再补。":
+    "This job is not in Applications yet. Confirming adds the application first. You can add the job description later.",
   "新的投递": "New application",
   "已完成的轮次": "Finished round",
   "原文中的时间": "Time in the message",

@@ -21,7 +21,7 @@ export function createAugmentedApprovalDraft(
     risk: "sensitive",
     title: "确认 AI 补写内容",
     description:
-      "这些内容并非直接来自我的经历。接受后标记为已确认；拒绝后会移除补写的整条要点，或只撤回补写的片段。",
+      "这些内容并非直接来自我的经历。确认后标记为已确认；拒绝后会移除补写的整条要点，或只撤回补写的片段。",
     preview: {
       summary: [
         { label: "待确认内容", value: `${pending.length} 条` },

@@ -43,7 +43,7 @@ test("the approval payload and card record the requesting tab and site", async (
     reason: "填写投递表单的联系方式", tabId: "tab-jobs", origin: "https://jobs.example",
   });
   assert.ok(h.captured().draft.preview.summary.some((row) =>
-    row.label === "作用站点" && row.value === "https://jobs.example"));
+    row.label === "哪个网站" && row.value === "https://jobs.example"));
 });
 
 test("accepting after the active tab changed refuses without granting", async () => {

@@ -16,13 +16,13 @@ export function createSubmissionApprovalDraft(
     scopeKey: `submission:${intent.id}`,
     risk: "external",
     title: "申请已准备好，请你来提交",
-    description: "提交按钮由你自己点。接受后，请在浏览器里核对内容再点提交。",
+    description: "提交按钮由你自己点。确认后，请在浏览器里核对内容再点提交。",
     preview: {
       summary: submissionSummary(intent),
       ...filledItems(filled),
       warnings: [
         filledNote(filled),
-        "接受后，这次投递会列在「后台任务」页顶部，提交完请在那里选择「已投递」或「标记为未投递」。",
+        "确认后，这次投递会列在「后台任务」页顶部，提交完请在那里选择「已投递」或「标记为未投递」。",
         "拒绝不会创建投递记录。",
       ],
     },
@@ -63,7 +63,7 @@ export function createSubmissionReceiptConfirmationDraft(
     risk: "write",
     title: "这次投递已经提交了吗？",
     description:
-      "请先到网站上看看结果，再接受。接受后会记下一条投递记录，不会再次点击提交。",
+      "请先到网站上看看结果，再确认。确认后会记下一条投递记录，不会再次点击提交。",
     preview: {
       summary: submissionSummary(submission),
       warnings: ["拒绝不会创建投递记录。"],

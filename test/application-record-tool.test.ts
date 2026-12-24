@@ -149,5 +149,5 @@ test("a second record that names the resume is pointed out when the first one na
   await run({ jdId: "jd-1" });
   await approvals.resolve(card().id, { type: "accept" });
   await run({ jdId: "jd-1", resumeId: "res-1" });
-  assert.deepEqual(card().preview.warnings, ["这个岗位已经有投递记录，确认是又投了一次再接受。"]);
+  assert.deepEqual(card().preview.warnings, ["这个岗位已经有投递记录，确认是又投了一次再确认。"]);
 });

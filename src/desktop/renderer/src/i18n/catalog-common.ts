@@ -129,8 +129,6 @@ export const commonMessages: Record<string, string> = {
   "停止生成": "Stop generating",
   "另一个对话正在回复，完成后会接着处理这里。不想等可以点停止。":
     "Another chat is being answered; this one goes on afterwards. Press Stop if you do not want to wait.",
-  "正在执行…": "Executing…",
-  "正在执行，请稍候…": "Executing, please wait…",
   "欢迎使用 Coolto": "Welcome to Coolto",
   "查看投递进度": "Check application progress",
   "准备面试问题": "Prepare interview questions",

@@ -6,7 +6,7 @@ import type { ConversationRunTerminal } from "@desktop/types";
  */
 export function continueRequest(terminal: Pick<ConversationRunTerminal, "acceptedCard"> | null | undefined): string {
   return terminal?.acceptedCard
-    ? "请继续完成刚才未完成的任务。上一张卡片我已经接受，但 Coolto 随后就关闭了：请先查一下那一步的内容是否已经保存，已经保存的不要再准备一次。如果缺少信息只问一个具体问题。"
+    ? "请继续完成刚才未完成的任务。上一张卡片我已经确认，但 Coolto 随后就关闭了：请先查一下那一步的内容是否已经保存，已经保存的不要再准备一次。如果缺少信息只问一个具体问题。"
     : "请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。";
 }
 
