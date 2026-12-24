@@ -31,20 +31,11 @@ import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import { ResumeConversationLinkService } from
   "./resume-drafts/resume-conversation-link-service.js";
 import { ResumePdfExportService } from "./resume-pdf-export-service.js";
-import { ApplicationTrackerDetailService } from "./tracker/application-tracker-detail-service.js";
-import { InterviewProposalService } from "./tracker/interview-proposal-service.js";
-import { InterviewSyncStore } from "./tracker/interview-sync-store.js";
-import { NoteProposalService } from "./tracker/note-proposal-service.js";
-import { NoteSyncStore } from "./tracker/note-sync-store.js";
-import { ReminderProposalService } from "./tracker/reminder-proposal-service.js";
 import { GmailInboxAdapter } from "../../inbox-signals/gmail-inbox-adapter.js";
 import { OutlookInboxAdapter } from "../../inbox-signals/outlook-inbox-adapter.js";
 import { QuietInboxCheck } from "../../inbox-signals/quiet-inbox-check.js";
 import { noticeCheckService } from "./mail-connections/notice-check-service.js";
-import { ReminderSyncStore } from "./tracker/reminder-sync-store.js";
-import { StatusEventReader } from "./tracker/status-event-reader.js";
-import { ReminderNotificationScheduler } from "./tracker/reminder-notification-scheduler.js";
-import { TrackerRecoveryService } from "./tracker/tracker-recovery-service.js";
+import { createTrackerServices } from "./tracker/create-tracker-services.js";
 import { createElectronAgentHarness } from "./agent-task/create-electron-agent-harness.js";
 import { createAgentTaskRuntime } from "./agent-task/create-agent-task-runner.js";
 import { TaskNotices } from "./agent-task/task-notices.js";
@@ -58,7 +49,6 @@ import { createOnboardingServices } from
   "./onboarding/create-onboarding-services.js";
 import type { UserServices } from "./user-services-contract.js";
 import { setBrowserSessionScope } from "./browser/browser-session.js";
-import { createCalendarService } from "./calendar/create-calendar-service.js";
 import { openMaterialUserHost } from "./material/open-material-user-host.js";
 import { refreshMatchReports } from "./match-emitter.js";
 
@@ -151,19 +141,10 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       apiBaseUrl, user.id, agentHarness, resumes, input.resumeCompiler, input.browserPageOperator,
     );
     void managedResumeUploads.cleanupExpired().catch(() => undefined);
-    const interviews = new InterviewSyncStore(syncStore, triggerSync);
-    const interviewProposals = new InterviewProposalService(interviews);
-    const notes = new NoteSyncStore(syncStore, triggerSync);
-    const reminders = new ReminderSyncStore(syncStore, triggerSync);
-    const reminderProposals = new ReminderProposalService(reminders);
-    const noteProposals = new NoteProposalService(notes);
-    const calendar = createCalendarService(apiBaseUrl, user.id, applications, interviews, reminders);
-    const trackerDetail = new ApplicationTrackerDetailService(
-      new StatusEventReader(syncStore), interviews, notes, reminders, syncStore,
-    );
-    const reminderScheduler = new ReminderNotificationScheduler(
-      reminders, interviews, syncStore, input.window,
-    );
+    const tracker = createTrackerServices({
+      apiBaseUrl, ownerId: user.id, syncStore, changed: triggerSync, applications, window: input.window,
+    });
+    const { interviews, interviewProposals, reminderProposals, noteProposals } = tracker;
     const resumePdfExports = new ResumePdfExportService(
       input.resumeCompiler,
       new ElectronResumePdfSaveDialog(input.window),
@@ -221,18 +202,9 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       experienceProposals,
       preferences,
       preferenceProposals,
-      trackerDetail,
-      interviews,
-      interviewProposals,
-      notes,
-      noteProposals,
-      reminders,
-      reminderProposals,
-      reminderScheduler,
-      trackerRecovery: new TrackerRecoveryService(syncStore, triggerSync),
+      ...tracker,
       mailConnections,
       notices: noticeCheckService({ applications, interviews, interviewProposals, reminderProposals, jds }),
-      calendar,
       onboarding,
       onboardingBrowser,
       material,
