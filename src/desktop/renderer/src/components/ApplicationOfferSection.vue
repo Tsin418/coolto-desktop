@@ -6,7 +6,7 @@ import type { ApplicationOffer } from "@desktop/types";
 import { offerKey } from "../../../../tracker/deadlines";
 import { useInterviewReminderSwitch } from "../tracker/interview-reminder-switch";
 import { trackerNow } from "../tracker/tracker-clock";
-import { dayText, OFFER_DECISION_LABELS, replyByLabel, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
+import { dayText, OFFER_DECISION_LABELS, replyByLabel, monthlyLabel, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
 
 const props = defineProps<{
   offer: ApplicationOffer | null | undefined;
@@ -27,7 +27,8 @@ const rows = computed(() => {
   if (!offer) return [];
   return [
     { label: "税前薪资", value: salaryLabel(offer) },
-    { label: "一年税前合计", value: offer.salaryPeriod === "month" ? yearlyLabel(offer) : "" },
+    { label: "折合每月", value: offer.salaryPeriod === "day" || offer.salaryPeriod === "hour" ? monthlyLabel(offer) : "" },
+    { label: "一年税前合计", value: offer.salaryPeriod === "year" ? "" : yearlyLabel(offer) },
     { label: "总包（一年）", value: totalLabel(offer) },
     { label: "签字费和奖金", value: offer.bonus ?? "" },
     { label: "城市", value: offer.city ?? "" },

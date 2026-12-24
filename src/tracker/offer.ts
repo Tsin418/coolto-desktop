@@ -8,7 +8,7 @@ export type OfferCurrency = (typeof OFFER_CURRENCIES)[number];
 export interface ApplicationOffer {
   /** Before tax, for one `salaryPeriod`, in `currency`. */
   salary: number | null;
-  salaryPeriod: "month" | "year";
+  salaryPeriod: "month" | "year" | "day" | "hour";
   currency: OfferCurrency;
   /** Monthly salaries paid in one year, such as 13 or 14.5; without it a year has 12. */
   salaryMonths: number | null;
@@ -24,6 +24,11 @@ export interface ApplicationOffer {
   note: string | null;
   decision: OfferDecision;
 }
+
+export const OFFER_PERIODS: readonly ApplicationOffer["salaryPeriod"][] = ["month", "year", "day", "hour"];
+/** The legal average of paid days in a month, and the hours of one of them; how daily and hourly pay compare. */
+export const PAID_DAYS_A_MONTH = 21.75;
+export const HOURS_A_DAY = 8;
 
 const MAX_SALARY = 1_000_000_000;
 const MAX_CITY = 200;
@@ -47,10 +52,10 @@ export function parseOffer(value: unknown): ApplicationOffer {
   const offer = value as Record<string, unknown>;
   const unknown = Object.keys(offer).find((key) => !KEYS.has(key));
   if (unknown) throw new Error(`不支持字段 ${unknown}`);
-  if (offer.salaryPeriod !== "month" && offer.salaryPeriod !== "year") throw new Error("薪资周期无效");
+  const salaryPeriod = oneOf(offer.salaryPeriod, OFFER_PERIODS, "薪资周期无效");
   return {
     salary: numberIn(offer.salary, 0, MAX_SALARY, "薪资必须是大于 0 的数字"),
-    salaryPeriod: offer.salaryPeriod,
+    salaryPeriod,
     currency: oneOf(offer.currency, OFFER_CURRENCIES, "币种无效"),
     salaryMonths: numberIn(offer.salaryMonths, 0, 60, "薪数必须在 0 到 60 之间"),
     city: text(offer.city, MAX_CITY, "城市"),
@@ -66,7 +71,16 @@ export function parseOffer(value: unknown): ApplicationOffer {
 /** What one year pays before tax and without a bonus; undefined while the salary is unknown. */
 export function yearlySalary(offer: ApplicationOffer): number | undefined {
   if (offer.salary === null) return undefined;
-  return offer.salaryPeriod === "year" ? offer.salary : offer.salary * (offer.salaryMonths ?? 12);
+  if (offer.salaryPeriod === "year") return offer.salary;
+  if (offer.salaryPeriod === "month") return offer.salary * (offer.salaryMonths ?? 12);
+  return monthlySalary(offer)! * 12;
+}
+
+/** What one month pays before tax, to compare offers quoted by the day, the hour, the month or the year. */
+export function monthlySalary(offer: ApplicationOffer): number | undefined {
+  if (offer.salary === null) return undefined;
+  const times = { month: 1, year: 1 / 12, day: PAID_DAYS_A_MONTH, hour: PAID_DAYS_A_MONTH * HOURS_A_DAY };
+  return offer.salary * times[offer.salaryPeriod];
 }
 
 function numberIn(value: unknown, above: number, most: number, message: string): number | null {

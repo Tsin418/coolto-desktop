@@ -100,3 +100,12 @@ test("a long posting is read without holding the app up", () => {
     assert.ok(performance.now() - start < 700, JSON.stringify(text.slice(0, 12)));
   }
 });
+
+test("pay by the day or the hour is read as pay, an allowance for meals is not", () => {
+  for (const [line, pay] of [
+    ["薪资：200-300元/天", "200-300元/天"], ["实习薪资 150/天", "实习薪资 150/天"], ["日薪200元", "日薪200元"],
+    ["200元/天，每周4天", "200元/天"], ["25-30 元/小时", "25-30 元/小时"], ["岗位：测试 | 300元/天 | 本科", "300元/天"],
+  ]) assert.equal(payInPosting(line!), pay, line);
+  assert.equal(payInPosting("餐补 30元/天"), null);
+  assert.equal(payInPosting("接口调用 500/天"), null);
+});

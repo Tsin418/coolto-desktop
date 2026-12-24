@@ -119,7 +119,6 @@ export const applicationsMessages: Record<string, string> = {
   "币种不同，没有换算。": "The currencies differ and are not converted.",
   "人民币": "Chinese yuan", "港币": "Hong Kong dollar", "美元": "US dollar", "新加坡元": "Singapore dollar",
   "欧元": "Euro", "英镑": "British pound", "日元": "Japanese yen",
-  "按月还是按年": "Per month or year",
   "每年": "Yearly",
   "一年发几个月": "Monthly salaries a year",
   "{amount} 每年": "{amount} a year",

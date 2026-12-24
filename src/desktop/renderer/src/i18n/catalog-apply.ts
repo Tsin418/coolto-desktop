@@ -157,4 +157,13 @@ export const applyMessages: Record<string, string> = {
   "没能复制文件，请在文件夹里把它拖进邮件": "The file could not be copied. Drag it into the mail from its folder.",
   "页面换了或关掉了，审核提前结束：接受 {accepted} 项，拒绝 {rejected} 项，{pending} 项没确认。请在网页上核对。":
     "The page changed or closed, so the review ended early: {accepted} accepted, {rejected} rejected, {pending} not confirmed. Check them on the page.",
+  "薪资怎么算": "Salary is per",
+  "每天（日薪）": "Day",
+  "每小时（时薪）": "Hour",
+  "{amount} 每天": "{amount} a day",
+  "{amount} 每小时": "{amount} an hour",
+  "约合每月 {amount}。": "About {amount} a month.",
+  "折合每月": "Per month",
+  "日薪按每月 21.75 个工作日折算，时薪再按每天 8 小时；年薪除以 12。":
+    "Daily pay counts 21.75 working days a month, hourly pay also 8 hours a day; a yearly salary is divided by 12.",
 };
