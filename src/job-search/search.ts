@@ -38,7 +38,7 @@ export class JobSearch {
       const reason = source.skip?.(query) ?? null;
       return {
         id: source.id, name: source.name, home: source.home, moreUrl: source.moreUrl?.(query) ?? null,
-        state: reason ? "skipped" : "waiting", kept: 0, total: null, message: reason, readAt: null,
+        state: reason ? "skipped" : "waiting", kept: 0, read: 0, total: null, message: reason, readAt: null,
       };
     });
     const snapshot = (): SearchSnapshot => {
@@ -56,7 +56,7 @@ export class JobSearch {
         const answer = this.#ask(source, query, options.refresh ?? false);
         const result = await answer.found;
         found.set(source.id, result);
-        Object.assign(report, { state: "done", total: result.total, readAt: new Date(answer.at).toISOString() });
+        Object.assign(report, { state: "done", read: result.jobs.length, total: result.total, readAt: new Date(answer.at).toISOString() });
       } catch (error) {
         Object.assign(report, { state: "failed", message: sourceFailure(error) });
       }

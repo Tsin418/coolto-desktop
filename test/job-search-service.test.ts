@@ -25,6 +25,8 @@ test("a search shows each source as it answers, and one that fails is only noted
   const states = Object.fromEntries(result.sources.map((source) => [source.id, source.state]));
   assert.deepEqual(states, { tencent: "done", didi: "done", baidu: "failed", workable: "done", "hk-government": "skipped" });
   assert.match(result.sources.find(({ id }) => id === "baidu")!.message!, /稍后再试/u);
+  const tencent = result.sources.find(({ id }) => id === "tencent")!;
+  assert.ok(tencent.read === 3 && tencent.total! > 3, "says that it read only the first ones");
   assert.equal("text" in result.jobs[0]!, false, "the list stays small");
   assert.deepEqual(stored.value?.lastQuery, QUERY);
   const asked = sites.asked.length;

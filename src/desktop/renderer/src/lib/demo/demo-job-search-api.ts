@@ -36,7 +36,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
     sources: ([["tencent", "腾讯招聘", 2], ["didi", "滴滴招聘", 1], ["workable", "Workable", 1],
       ["baidu", "百度招聘", 0, "太久没有回应，请稍后再试"]] as const).map(([id, name, kept, problem]) => ({
       id, name, home: "https://example.com/", moreUrl: "https://example.com/search", state: problem ? "failed" as const : "done" as const,
-      kept, total: problem ? null : kept * 12, message: problem ?? null, readAt: now.toISOString(),
+      kept, read: kept * 12, total: problem ? null : kept * 12, message: problem ?? null, readAt: now.toISOString(),
     })),
   });
   const changed = (next: Partial<JobSearchState>) => { state = { ...state, ...next }; return Promise.resolve(state); };

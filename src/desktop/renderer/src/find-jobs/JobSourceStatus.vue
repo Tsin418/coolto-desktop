@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 import type { JobSearchResult, JobSourceReport } from "@desktop/types";
-import { joinWords, translate } from "../i18n/locale";
+import { joinWords, translate, translateFormat } from "../i18n/locale";
 import { sourceStateLabel } from "./found-job-labels";
 
 const props = defineProps<{ result: JobSearchResult }>();
@@ -19,8 +19,15 @@ const troubled = computed(() => {
   return [...byReason].map(([reason, names]) => ({ reason, names: joinWords(names) }));
 });
 const chosen = computed(() => props.result.sources.find(({ id }) => id === source.value));
-/** Also one without a fitting job, when its own site has more to look at. */
-function canPick({ kept, total, moreUrl }: JobSourceReport): boolean { return Boolean(kept || (total && moreUrl)); }
+/** Its own site has more to look at, or does not say how much it has. */
+const hasMore = ({ state, kept, total, moreUrl }: JobSourceReport) => state === "done" && Boolean(moreUrl) && (total === null || total > kept);
+const canPick = (item: JobSourceReport) => item.kept > 0 || hasMore(item);
+/** Some sites hand out only their first results, and a fitting job may be among the others. */
+function extent({ name, read, total }: JobSourceReport): string {
+  const [source, count] = [translate(name), total ?? 0];
+  return count > read ? translateFormat("{source} 上共 {count} 个结果，这次只看了前 {read} 个", { source, count, read })
+    : translateFormat("{source} 的结果里，这里只列出符合条件的", { source });
+}
 function pick({ id }: JobSourceReport): void { source.value = source.value === id ? "" : id; }
 </script>
 
@@ -35,9 +42,9 @@ function pick({ id }: JobSourceReport): void { source.value = source.value === i
     <p v-for="{ reason, names } in troubled" :key="reason" class="job-search-source-note">
       {{ $tf('{sources}：{reason}', { sources: names, reason: $t(reason) }) }}
     </p>
-    <p v-if="chosen?.total && chosen.total > chosen.kept" class="job-search-source-note">
-      {{ $tf('{source} 上共 {count} 个结果，这里只列出符合条件的', { source: $t(chosen.name), count: chosen.total }) }}
-      <button v-if="chosen.moreUrl" type="button" class="repository-link-action" @click="$emit('open', chosen.moreUrl)">{{ $t('去网站看全部') }}</button>
+    <p v-if="chosen && hasMore(chosen)" class="job-search-source-note">
+      {{ extent(chosen) }}
+      <button type="button" class="repository-link-action" @click="$emit('open', chosen!.moreUrl!)">{{ $t('去网站看全部') }}</button>
     </p>
   </div>
 </template>

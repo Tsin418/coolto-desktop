@@ -72,6 +72,8 @@ export interface SourceReport {
   state: "waiting" | "done" | "failed" | "skipped";
   /** Jobs of this source that answer the query. */
   kept: number;
+  /** How many of its results were read; often fewer than it has. */
+  read: number;
   /** As many as the site says it has for the keyword; null when it does not say. */
   total: number | null;
   /** Why it failed or was not asked. */

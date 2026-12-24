@@ -33,7 +33,7 @@ test("when a job was updated and what its source did are said in words", () => {
   assert.equal(updatedLabel(null, NOW), "没写更新时间");
   assert.equal(placeLabel(job("1", { location: "", remote: true })), "没写地点 · 远程");
   assert.equal(placeLabel(job("1", { location: "Remote - Asia", remote: true })), "Remote - Asia");
-  const source = { id: "didi", name: "滴滴招聘", home: "", moreUrl: null, kept: 3, total: 9, message: null, readAt: null };
+  const source = { id: "didi", name: "滴滴招聘", home: "", moreUrl: null, kept: 3, read: 9, total: 9, message: null, readAt: null };
   assert.deepEqual((["done", "waiting", "failed", "skipped"] as const).map((state) => sourceStateLabel({ ...source, state })),
     ["3", "正在找…", "没读到", "没有搜"]);
 });

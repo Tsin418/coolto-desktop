@@ -46,7 +46,7 @@ function toggleWatch(event: Event): void {
       <p class="form-error">{{ $t(error) }}</p>
       <button v-if="page" class="repository-link-action" type="button" @click="$emit('openPage', page)">{{ $t('在内置浏览器打开') }}</button>
     </div>
-    <p v-if="removed" class="followed-removed" role="status">{{ $tf('已取消关注 {company}', { company: removed.company }) }}
+    <p v-if="removed" class="followed-removed" role="status">{{ $tf('已取消关注 {company}', { company: $t(removed.company) }) }}
       <button class="repository-link-action" type="button" :disabled="Boolean(busy)" @click="$emit('restore')">{{ $t('重新关注') }}</button></p>
 
     <template v-if="companies.length">
