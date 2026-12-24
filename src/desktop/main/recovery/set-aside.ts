@@ -4,10 +4,9 @@ import { dirname, join, relative } from "node:path";
 import { renameWithRetry } from "../atomic-rename.js";
 import { accountLocalPaths, SET_ASIDE_FOLDER } from "../privacy/local-account-cleanup.js";
 
+/** Every folder that holds a user's data, whoever the user is. */
 const EVERY_OWNER = [
-  "conversations", "resume-drafts", "agent-harness", "agent-evidence", "calendar-links", "calendar-files",
-  "mail-connections", "delivery-resume-files", "managed-resume-uploads", "onboarding", "onboarding-demo",
-  "materials", "local-desktop", "local-desktop-copy", "sync",
+  ...accountLocalPaths("https://any.invalid", "any", "any").map(({ rootName }) => rootName), "local-desktop", "local-desktop-copy",
 ];
 
 export interface SetAsideInput {
