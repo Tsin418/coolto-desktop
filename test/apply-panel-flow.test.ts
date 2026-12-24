@@ -3,6 +3,7 @@ import test, { beforeEach } from "node:test";
 
 import { ref } from "vue";
 
+import { parseMessage } from "../src/desktop/main/apply/apply-ipc-validation.js";
 import { mountComposable, settle } from "./support/renderer-mount.js";
 
 const calls: Array<[string, any]> = [];
@@ -18,8 +19,10 @@ let clipboard: string[] = [];
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
   language: "zh-CN", clipboard: { writeText: async (text: string) => { clipboard.push(text); } },
 } });
+const leaving = new Set<() => void>();
 (globalThis as any).window = {
-  addEventListener: () => undefined, removeEventListener: () => undefined,
+  addEventListener: (name: string, listener: () => void) => { if (name === "beforeunload") leaving.add(listener); },
+  removeEventListener: (name: string, listener: () => void) => { if (name === "beforeunload") leaving.delete(listener); },
   coolto: {
     apply: {
       saveMessage: note("saveMessage"), write: note("write"), cancelWrite: note("cancelWrite"),
@@ -76,6 +79,27 @@ test("what the user types is saved before the page goes away, and nothing else i
   assert.deepEqual(named("saveMessage"), [
     { jdId: "job", way: "chat", message: { subject: null, body: "我自己写的", by: "user", sources: [], doubts: [] } },
   ]);
+});
+
+test("a text saved before can be edited again: what is sent is what the app accepts", async () => {
+  const page = panel();
+  page.ready.value = { ...page.ready.value, draft: { messages: { chat: {
+    subject: null, body: "上次写的", by: "user", sources: [{ id: "e", title: "远山" }], doubts: [], updatedAt: "2026-12-01T00:00:00.000Z",
+  } } } };
+  page.text.edit({ body: "这次改过" });
+  await page.text.flush();
+  assert.equal(parseMessage(named("saveMessage").at(-1)).message!.body, "这次改过");
+  page.unmount();
+});
+
+test("quitting right after typing sends the words first", async () => {
+  const page = panel();
+  page.text.edit({ body: "刚打完" });
+  for (const listener of leaving) listener();
+  await settle();
+  assert.equal(named("saveMessage").at(-1).message.body, "刚打完");
+  page.unmount();
+  assert.equal(leaving.size, 0);
 });
 
 test("a text the model wrote can be taken back, and a doubt goes when its words go", async () => {

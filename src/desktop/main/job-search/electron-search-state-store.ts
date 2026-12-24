@@ -33,7 +33,10 @@ export class ElectronSearchStateStore implements SearchStateStore {
     if (!encrypted) return undefined;
     if (!safeStorage.isEncryptionAvailable()) throw new Error("系统安全存储不可用，读不出关注的公司");
     try {
-      return requireScopedEnvelope(JSON.parse(safeStorage.decryptString(encrypted)), this.apiBaseUrl, this.ownerId);
+      const state = requireScopedEnvelope(JSON.parse(safeStorage.decryptString(encrypted)), this.apiBaseUrl, this.ownerId);
+      // One written by a later Coolto reads as empty, so it is kept like a damaged one.
+      if ((state as { version?: unknown } | null)?.version !== 1) throw new Error("unknown version");
+      return state;
     } catch {
       // Searching has to work without it. The file itself is kept, see `write`.
       this.#unreadable = true;

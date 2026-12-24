@@ -51,7 +51,9 @@ export class InterviewSyncStore {
     const entity = this.#active(id);
     const current = toInterview(entity);
     requireLiveApplication(this.store, current.applicationId);
-    const duplicate = (await this.list(current.applicationId)).find(
+    // Only a change of number is refused: a restored backup can bring back a round whose number was
+    // used again, and both must stay editable.
+    const duplicate = input.roundNumber !== current.roundNumber && (await this.list(current.applicationId)).find(
       (item) => item.id !== id && item.roundNumber === input.roundNumber,
     );
     if (duplicate) throw new Error(`第 ${input.roundNumber} 轮面试已存在`);

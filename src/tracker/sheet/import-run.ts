@@ -1,8 +1,6 @@
 /** Saves chosen rows one after the other through the usual writes, and takes a whole batch back. */
-import type { ApplicationTrackerDetail, InterviewInput, NoteInput } from "../child-types.js";
-import type {
-  ApplicationCreateInput, ApplicationRecord, ApplicationTransitionInput,
-} from "../types.js";
+import type { ApplicationTrackerDetail } from "../child-types.js";
+import type { ApplicationCreateInput, ApplicationRecord } from "../types.js";
 import type { SheetRecord } from "./plan.js";
 
 type Handle = Promise<{ id: string }>;
@@ -12,12 +10,9 @@ export interface SheetImportPorts {
   applications: {
     get(id: string): Promise<ApplicationRecord>;
     prepareCreate(input: ApplicationCreateInput): Handle;
-    prepareTransition(input: { applicationId: string; transition: ApplicationTransitionInput }): Handle;
     prepareDelete(applicationId: string): Handle;
     executeProposal: Run;
   };
-  interviews: { prepareCreate(input: { applicationId: string; value: InterviewInput }): Handle; executeProposal: Run };
-  notes: { prepareCreate(input: { applicationId: string; value: NoteInput }): Handle; executeProposal: Run };
   detail(applicationId: string): Promise<ApplicationTrackerDetail>;
 }
 
@@ -30,8 +25,8 @@ export interface ImportedApplication {
 
 export interface ImportOutcome {
   created: ImportedApplication[];
-  /** Saved, or not saved at all, with what went wrong. */
-  failed: Array<{ label: string; reason: unknown; partly: boolean }>;
+  /** Not saved at all, with what went wrong: a row is saved in one step. */
+  failed: Array<{ label: string; reason: unknown }>;
 }
 
 export interface RunControl {
@@ -48,49 +43,28 @@ export async function importRecords(
   for (const record of records) {
     if (control.stopped?.()) break;
     const label = `${record.companyName} · ${record.roleName}`;
-    let id: string | undefined;
     try {
-      id = await create(record, ports);
-      await complete(id, record, ports, timezone, now);
+      const id = await create(record, ports, timezone, now);
+      into.created.push({ id, label, stamp: await stampOf(id, ports).catch(() => "") });
     } catch (reason) {
-      into.failed.push({ label, reason, partly: Boolean(id) });
+      into.failed.push({ label, reason });
     }
-    if (id) into.created.push({ id, label, stamp: await stampOf(id, ports).catch(() => "") });
     control.onProgress?.(++done);
   }
   return into;
 }
 
-async function create(record: SheetRecord, ports: SheetImportPorts): Promise<string> {
-  const { companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode } = record;
+async function create(record: SheetRecord, ports: SheetImportPorts, timezone: string, now: number): Promise<string> {
+  const { companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode, status, interview, note } = record;
   const proposal = await ports.applications.prepareCreate({
     companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode,
     source: "other", pendingConfirmation: false,
+    history: { status, note, interview: interview && {
+      roundNumber: interview.round, interviewType: interview.type, scheduledAt: interview.at, timezone,
+      status: Date.parse(interview.at) >= now ? (status === "rejected" ? "canceled" : "scheduled") : "completed",
+    } },
   });
   return (await ports.applications.executeProposal(proposal.id) as ApplicationRecord).id;
-}
-
-async function complete(
-  applicationId: string, record: SheetRecord, ports: SheetImportPorts, timezone: string, now: number,
-): Promise<void> {
-  if (record.status !== "applied") {
-    const proposal = await ports.applications.prepareTransition({
-      applicationId, transition: { toStatus: record.status, occurredAt: record.appliedAt, reason: null },
-    });
-    await ports.applications.executeProposal(proposal.id);
-  }
-  if (record.interview) {
-    const { at, type, round } = record.interview;
-    const proposal = await ports.interviews.prepareCreate({ applicationId, value: {
-      roundNumber: round, interviewType: type, scheduledAt: at, timezone,
-      status: Date.parse(at) >= now ? (record.status === "rejected" ? "canceled" : "scheduled") : "completed",
-    } });
-    await ports.interviews.executeProposal(proposal.id);
-  }
-  if (record.note) {
-    const proposal = await ports.notes.prepareCreate({ applicationId, value: { noteType: "general", content: record.note } });
-    await ports.notes.executeProposal(proposal.id);
-  }
 }
 
 /** Changes when the user, mail or the chat touched the record or something on it. */

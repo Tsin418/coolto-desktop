@@ -21,8 +21,6 @@ export const sheetChanges = ref(0);
 
 const ports = (): SheetImportPorts => ({
   applications: desktopApi.applications,
-  interviews: desktopApi.interviews,
-  notes: desktopApi.notes,
   detail: (id) => desktopApi.tracker.detail(id),
 });
 

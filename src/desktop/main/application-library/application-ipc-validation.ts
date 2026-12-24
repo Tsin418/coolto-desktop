@@ -1,8 +1,10 @@
 import { APPLICATION_DELIVERY_METHODS } from "../../../tracker/delivery-method.js";
 import { parseOffer } from "../../../tracker/offer.js";
+import { validateInterviewInput } from "../tracker/tracker-ipc-validation.js";
 import { APPLICATION_STATUSES } from "../../../tracker/types.js";
 import type {
   ApplicationCreateInput,
+  ApplicationHistory,
   ApplicationUpdateInput,
   ApplicationTransitionInput,
   ApplicationListOptions,
@@ -17,7 +19,7 @@ const CREATE_KEYS = new Set([
   "resumeTitleSnapshot", "resumeContentHashSnapshot", "deliveryMethod",
   "targetUrl", "appliedAt", "pendingConfirmation", "source", "dedupeKey",
   "companyBusiness", "roleSummary", "companyCulture", "idempotencyKey",
-  "contact", "referralCode",
+  "contact", "referralCode", "history",
 ]);
 
 const UPDATE_KEYS = new Set([
@@ -60,6 +62,7 @@ export function parseApplicationCreate(value: unknown): ApplicationCreateInput {
   ] as const) {
     if (record[key] !== undefined) result[key] = nullableString(record[key], key);
   }
+  if (record.history !== undefined) result.history = history(record.history);
   if (record.idempotencyKey !== undefined) {
     result.idempotencyKey = string(record.idempotencyKey, "idempotencyKey");
   }
@@ -70,6 +73,18 @@ export function parseApplicationCreate(value: unknown): ApplicationCreateInput {
     result.source = enumValue(record.source, SOURCES, "source");
   }
   return result;
+}
+
+/** The interview and the note are checked again where they are turned into records. */
+function history(value: unknown): ApplicationHistory {
+  const record = object(value, "history");
+  exactKeys(record, new Set(["status", "interview", "note"]));
+  return {
+    status: enumValue(record.status, STATUSES, "history.status"),
+    interview: record.interview === null ? null
+      : validateInterviewInput(object(record.interview, "history.interview")),
+    note: string(record.note, "history.note"),
+  };
 }
 
 export function parseApplicationUpdate(value: unknown): {

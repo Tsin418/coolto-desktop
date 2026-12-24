@@ -68,7 +68,9 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
     clearTimeout(waiting.get(of));
     if (!waiting.delete(of)) return;
     const value = changed[of];
-    const message = value ? { ...value, sources: value.sources.map((item) => ({ ...item })), doubts: [...value.doubts] } : null;
+    // Field by field: a text that was read back also carries the time it was saved, which is refused.
+    const message = value ? { subject: value.subject, body: value.body, by: value.by,
+      sources: value.sources.map(({ id, title }) => ({ id, title })), doubts: [...value.doubts] } : null;
     try { await desktopApi.apply.saveMessage({ jdId, way: of, message }); }
     catch (cause) {
       error.value = desktopErrorMessage(cause);
@@ -111,7 +113,10 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
   function usePlain(): void { replace(way.value, UNTOUCHED); }
 
   watch(way, () => { stop(); error.value = ""; });
-  onBeforeUnmount(() => { stop(); void flush(); });
+  // Quitting asks the page with this event first, so the last words are sent before the app goes.
+  const leaving = (): void => { void flush(); };
+  window.addEventListener("beforeunload", leaving);
+  onBeforeUnmount(() => { window.removeEventListener("beforeunload", leaving); stop(); void flush(); });
 
   return { canUndo, edit, error, flush, missing, own, stop, text, undo, usePlain, write, writing };
 }

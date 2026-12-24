@@ -125,7 +125,7 @@ export function useCommonAnswers(api: DesktopApi) {
     const item = removed.value;
     if (!item) return;
     await run(async () => {
-      await api.answers.save(answerInput(answerDraft({ ...item, id: "", updatedAt: "" })));
+      await api.answers.save({ ...answerInput(answerDraft({ ...item, id: "", updatedAt: "" })), restore: item.id });
       await refresh();
       removed.value = undefined;
       announceSaved();

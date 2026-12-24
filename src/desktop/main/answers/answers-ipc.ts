@@ -17,11 +17,14 @@ export function registerAnswersIpc(
   ipc: IpcMain,
   services: () => Promise<{ answers: AnswerVaultStore; drafts: AnswerDraftService }>,
 ): void {
+  /** What was deleted in this run, so that taking it back brings it back as it was. */
+  const removed = new Map<string, AnswerVaultEntryV1>();
   ipc.handle("answers:list", async () => listAnswers((await services()).answers));
   ipc.handle("answers:save", async (_event, input) =>
-    saveAnswer((await services()).answers, answerInput(input)));
+    saveAnswer((await services()).answers, answerInput(input), new Date(), removed));
   ipc.handle("answers:remove", async (_event, id) => {
-    await (await services()).answers.remove(answerId(id));
+    const gone = await (await services()).answers.remove(answerId(id));
+    if (gone) removed.set(gone.id, gone);
   });
   ipc.handle("answers:draft", async (_event, input) => {
     const record = object(input);
@@ -40,7 +43,14 @@ export async function listAnswers(store: AnswerVaultStore, now = Date.now()): Pr
 
 export async function saveAnswer(
   store: AnswerVaultStore, input: CommonAnswerInput, now = new Date(),
+  removed: ReadonlyMap<string, AnswerVaultEntryV1> = new Map(),
 ): Promise<CommonAnswer> {
+  const gone = input.restore === undefined ? undefined : removed.get(input.restore);
+  if (gone) {
+    // Its sites, day and last day stay: an expired answer does not come back as a current one.
+    const { id: _id, ...kept } = gone;
+    return view(await store.save(kept), now.getTime());
+  }
   const before = input.id ? (await store.all()).find(({ id }) => id === input.id) : undefined;
   const lastDay = before?.expiresAt && Date.parse(before.expiresAt) > now.getTime() ? before.expiresAt : null;
   const entry = await store.save({
@@ -74,6 +84,7 @@ export function answerInput(value: unknown): CommonAnswerInput {
     siteScope: siteScope as string[],
     ...(record.id === undefined ? {} : { id: answerId(record.id) }),
     ...(typeof record.updatedAt === "string" ? { updatedAt: record.updatedAt.slice(0, 40) } : {}),
+    ...(record.restore === undefined ? {} : { restore: answerId(record.restore) }),
   };
 }
 

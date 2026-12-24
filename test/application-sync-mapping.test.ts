@@ -169,3 +169,13 @@ function entity(
     payload,
   };
 }
+
+test("a way of applying that release 0.1.27 does not know is stored so that its list still opens", () => {
+  for (const method of ["form_fill", "platform_chat", "email_fill", "referral", "headhunter", "offline", "manual", "other"] as const) {
+    const input = { companyName: "甲", roleName: "后端", deliveryMethod: method };
+    const stored = toApplicationCreatePayload(input, { jdTitle: null, resumeTitle: null, resumeContentHash: null });
+    // Its reader throws for any other value, and one such record fails the whole list.
+    assert.ok(["form_fill", "email_fill", "manual", "other"].includes(String(stored.deliveryMethod)), method);
+    assert.equal(stored.deliveryChannel ?? stored.deliveryMethod, method);
+  }
+});

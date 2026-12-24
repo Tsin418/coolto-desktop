@@ -79,7 +79,7 @@ function cellsByField(cells: readonly string[], columns: readonly SheetColumn[])
 
 function planRow(cells: Record<SheetField, string>, now: Date): { record: SheetRecord; problems: SheetProblem[] } {
   const problems: SheetProblem[] = [];
-  const line = (value: string, most = 200) => value.replace(/\s+/gu, " ").trim().slice(0, most);
+  const line = (value: string, most = 200) => cut(value.replace(/\s+/gu, " ").trim(), most);
   const companyName = line(cells.company);
   const roleName = line(cells.role);
   if (!companyName) problems.push("missing_company");
@@ -126,9 +126,14 @@ function planRow(cells: Record<SheetField, string>, now: Date): { record: SheetR
       contact: line(cells.contact) || null,
       referralCode: line(cells.referralCode) || null,
       interview,
-      note: kept.join("\n").slice(0, 4_000),
+      note: cut(kept.join("\n"), 4_000),
     },
   };
+}
+
+/** Half an emoji is left out rather than stored as a broken character. */
+function cut(value: string, most: number): string {
+  return value.slice(0, most).replace(/[\uD800-\uDBFF]$/u, "");
 }
 
 function webAddress(value: string): string | null {

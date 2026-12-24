@@ -48,7 +48,7 @@ export const sheetMessages: Record<string, string> = {
   "正在撤销 {done} / {total}": "Undoing {done} of {total}",
   "已导入 {count} 条": "Imported: {count}",
   "停下了，还有 {count} 条没有导入": "Stopped; not imported: {count}",
-  "{count} 条没存全：{label}（{reason}）": "Not fully saved: {count}, such as {label} ({reason})",
+  "{count} 条没存成：{label}（{reason}）": "Not saved: {count}, such as {label} ({reason})",
   "撤销这批": "Undo this import",
   "已撤销 {count} 条": "Undone: {count}",
   "{count} 条导入后改过，留着没删：{label}": "Changed since the import and kept: {count}, such as {label}",

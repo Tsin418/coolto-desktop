@@ -24,6 +24,9 @@ for (const [what, path] of [
   ["a resume draft, \"<id>.coolto-resume\"", `resume-drafts/scope/${randomUUID()}.coolto-resume.${randomUUID()}.tmp`],
   ["the copy of the identity file", `local-desktop-copy/identity.json.${randomUUID()}.tmp`],
   ["the key of the material library", `materials/repository.key.${randomUUID()}.tmp`],
+  ["the followed companies", `job-search/scope/state.coolto.${randomUUID()}.tmp`],
+  ["what was written for the jobs", `apply-drafts/scope/drafts.coolto.${randomUUID()}.tmp`],
+  ["the counts of model requests", `ai-usage/usage.json.${randomUUID()}.tmp`],
 ] as const) {
   test(`the temporary file of ${what} left by a kill is removed at the next start`, async (t) => {
     const { root, folder } = await leftBehind(t, path);
