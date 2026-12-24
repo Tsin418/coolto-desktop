@@ -6,7 +6,7 @@ import type { useChatSession } from "../chat/use-chat-session";
 
 /** Sends what the user wrote together with the file beside it, and takes that file off afterwards. */
 export function useChatSending(input: {
-  session: Pick<ReturnType<typeof useChatSession>, "current" | "runError" | "send" | "retry">;
+  session: Pick<ReturnType<typeof useChatSession>, "current" | "runError" | "send" | "retry" | "resumeTask">;
   attachment: Pick<ReturnType<typeof useConversationAttachment>, "attachment" | "chosen" | "takeOff">;
   answerEnd: ReturnType<typeof createAnswerEnd>;
   beforeSending(): void;
@@ -33,6 +33,16 @@ export function useChatSending(input: {
     await whenSaved((file) => ({ sent: file, run: session.retry() }));
   }
 
+  /**
+   * The buttons of an ended run ask this first. A chat that is still saving its answer would
+   * call the click handled and do nothing. True: nothing else is to be sent.
+   */
+  async function resumeTask(): Promise<boolean> {
+    const chat = session.current.value?.id;
+    await answerEnd.saved();
+    return session.current.value?.id !== chat || session.resumeTask();
+  }
+
   type File = typeof attachment.attachment.value;
   async function whenSaved(start: (file: File) => { sent: File; run: Promise<boolean> }): Promise<boolean> {
     const chat = session.current.value?.id;
@@ -54,5 +64,5 @@ export function useChatSending(input: {
     if (fileId && !session.runError.value) await attachment.takeOff(chat, fileId);
   }
 
-  return { send, retry };
+  return { send, retry, resumeTask };
 }

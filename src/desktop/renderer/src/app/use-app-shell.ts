@@ -93,7 +93,7 @@ export function useAppShell() {
       if (activeView.value === "chat") closeNarrowSidebar();
     },
   );
-  const { send, retry } = useChatSending({
+  const { send, retry, resumeTask } = useChatSending({
     session, attachment: conversationAttachment, answerEnd,
     // A request from a panel is answered in the chat, which the panel covers there.
     beforeSending: () => { if (narrowScreen.matches) artifactOpen.value = false; },
@@ -190,6 +190,7 @@ export function useAppShell() {
     openExperienceImportResult: flows.experienceImport.open,
     returnToImportConversation: flows.experienceImport.returnToConversation,
     resumeWorkspace,
+    resumeTask,
     retry,
     saveResumeToCloud: resumeInstructions.saveToCloud,
     scroller,

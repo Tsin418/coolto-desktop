@@ -33,7 +33,7 @@ async function openChat() {
   };
   const answers: Array<ReturnType<typeof deferred<void>>> = [];
   const prompts: Array<{ text: string; file: string | undefined }> = [];
-  Object.assign(api, { attachments });
+  Object.assign(api, { attachments, agentTasks: { list: async () => [] } });
   api.agent.prompt = async (input: { conversationId: string; text?: string }) => {
     prompts.push({ text: input.text!, file: files.get(input.conversationId)?.filename });
     steps.push("sent");
@@ -61,6 +61,7 @@ async function openChat() {
     chat, prompts, files, refusals, steps, file, ...view.result as {
       attachment: { attachment: { value: Attached | undefined }; selectFile(file: File): Promise<void>; error: { value?: string } };
       send(text: string): Promise<boolean>;
+      resumeTask(): Promise<boolean>;
     },
     endOfAnswer: () => { emit("A", { type: "run.completed" }); },
     saved: async (index: number) => { answers[index]!.resolve(); await settle(); await settle(); await settle(); },
@@ -130,5 +131,22 @@ test("while an answer is being written a message is refused and given back at on
   assert.equal(await chat.send("第二条"), false);
   await chat.saved(0);
   assert.equal(await first, true);
+  chat.close();
+});
+
+// The buttons that go on after a model service error ask for a stopped task before they send.
+test("a button of an ended run pressed while the last answer is being saved is not swallowed", async () => {
+  const chat = await openChat();
+  const first = chat.send("第一条");
+  await settle();
+  chat.endOfAnswer();
+  let handled: boolean | undefined;
+  const pressed = chat.resumeTask().then((done) => { handled = done; });
+  await settle();
+  assert.equal(handled, undefined);
+  await chat.saved(0);
+  await Promise.all([first, pressed]);
+  // No task was stopped here, so the button goes on to send its request.
+  assert.equal(handled, false);
   chat.close();
 });
