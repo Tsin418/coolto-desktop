@@ -12,11 +12,11 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
   });
   const jobs = [
     job("demo:1", "AI 产品经理", "云杉智能", "上海", 1),
-    job("demo:2", "高级产品经理（企业服务）", "星海科技", "上海、北京", 2, { sourceId: "baidu", sourceName: "百度招聘" }),
+    job("demo:2", "高级产品经理（企业服务）", "星海科技", "上海、北京", 2, { alsoOn: ["国家大学生就业服务平台"] }),
     job("demo:3", "数据产品经理", "青禾出行", "上海", 4, { sourceId: "didi", sourceName: "滴滴招聘", jdId: "demo-jd-1" }),
     job("demo:4", "Product Manager, Payments", "Harbor Labs", "Shanghai, China", 6,
       { sourceId: "workable", sourceName: "Workable", pay: "USD 60,000–90,000 / year", closesAt: ago(-20) }),
-    job("demo:5", "产品运营", "云杉智能", "", 9, { unsureOfPlace: true }),
+    job("demo:5", "产品运营经理（跨境电商与本地生活服务方向，负责东南亚市场）", "云杉智能", "", 9, { sourceId: "didi", sourceName: "滴滴招聘", unsureOfPlace: true }),
   ];
   let state: JobSearchState = {
     lastQuery: null, companyFilter: { keyword: "产品经理", city: "上海" }, knownCompaniesCheckedOn: "2026-12-24", watch: true, checking: false,
@@ -33,9 +33,10 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
   const all = () => [...jobs, ...state.companies.flatMap((company) => company.jobs)];
   const result = (query: JobSearchQuery): JobSearchResult => ({
     query, jobs: jobs.map((item) => ({ ...item })), done: true,
-    sources: [["tencent", "腾讯招聘", 2], ["didi", "滴滴招聘", 1], ["baidu", "百度招聘", 1], ["workable", "Workable", 1]].map(([id, name, kept]) => ({
-      id: String(id), name: String(name), home: "https://example.com/", moreUrl: null, state: "done" as const,
-      kept: Number(kept), total: Number(kept) * 12, message: null, readAt: now.toISOString(),
+    sources: ([["tencent", "腾讯招聘", 2], ["didi", "滴滴招聘", 1], ["workable", "Workable", 1],
+      ["baidu", "百度招聘", 0, "太久没有回应，请稍后再试"]] as const).map(([id, name, kept, problem]) => ({
+      id, name, home: "https://example.com/", moreUrl: "https://example.com/search", state: problem ? "failed" as const : "done" as const,
+      kept, total: problem ? null : kept * 12, message: problem ?? null, readAt: now.toISOString(),
     })),
   });
   const changed = (next: Partial<JobSearchState>) => { state = { ...state, ...next }; return Promise.resolve(state); };

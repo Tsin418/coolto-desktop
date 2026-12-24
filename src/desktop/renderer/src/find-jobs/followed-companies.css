@@ -1,8 +1,10 @@
-.followed-companies { margin-top: 12px; display: grid; gap: 14px; }
+.followed-companies { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .followed-add, .followed-filter { display: flex; align-items: center; gap: 8px; }
 .followed-companies input:not([type="checkbox"]) { min-width: 0; height: 36px; padding: 0 11px; border: 0; border-radius: 9px; background: var(--surface); color: var(--text); flex: 1; font-size: 12.5px; }
 .followed-companies input:not([type="checkbox"]):focus-visible { outline: 2px solid var(--text); outline-offset: -1px; }
-.followed-add .primary-button { min-height: 36px; font-size: 12px; white-space: nowrap; }
+.followed-add .primary-button, .followed-filter button { flex: none; white-space: nowrap; }
+.followed-add .primary-button { min-height: 36px; font-size: 12px; }
+.followed-problem { margin: -6px 4px 0; font-size: 12px; }
 .followed-filter { color: var(--muted); font-size: 12px; }
 .followed-filter input:not([type="checkbox"]) { height: 28px; font-size: 12px; }
 .followed-empty { margin: 0 4px; color: var(--muted); font-size: 12px; line-height: 1.7; }
@@ -11,11 +13,12 @@
 .followed-company > header { padding: 0 4px; display: flex; align-items: center; gap: 4px; }
 .followed-company > header > div { min-width: 0; margin-right: auto; }
 .followed-company h3 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.followed-company > header > button { flex: none; white-space: nowrap; }
 .followed-company small { color: var(--muted); font-size: 11px; }
 .followed-company .job-search-source-note { padding: 6px 4px 0; }
 
 .followed-watch { padding: 12px 4px 0; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-soft); font-size: 12px; }
-.followed-watch label { display: inline-flex; align-items: center; gap: 7px; }
+.followed-watch label { min-width: 0; display: inline-flex; align-items: center; gap: 7px; }
 .followed-watch input { width: 15px; height: 15px; margin: 0; accent-color: var(--text); }
 
 .known-companies { padding: 0 4px; font-size: 12px; }

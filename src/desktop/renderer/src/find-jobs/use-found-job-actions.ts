@@ -1,7 +1,6 @@
 import { computed, shallowRef } from "vue";
 
 import type { DesktopApi, FoundJobView } from "../../../shared/types.js";
-import { openPresentedBrowser } from "../browser/open-presented-browser.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 import { translate, translateFormat } from "../i18n/locale.js";
 
@@ -13,6 +12,8 @@ export function useFoundJobActions(input: {
   patch(ids: readonly string[], change: Partial<FoundJobView>): void;
   saved(jdIds: string[]): void;
   apply(jdId: string): void;
+  /** Shows a web address in the built-in browser. */
+  openInBrowser(url: string): Promise<unknown>;
 }) {
   const { api } = input;
   const selected = shallowRef<FoundJobView>();
@@ -70,7 +71,7 @@ export function useFoundJobActions(input: {
   }
 
   async function openPage(url: string): Promise<void> {
-    try { await openPresentedBrowser(api, { url }); }
+    try { await input.openInBrowser(url); }
     catch (cause) { notice.value = { text: desktopErrorMessage(cause), failed: true }; }
   }
 

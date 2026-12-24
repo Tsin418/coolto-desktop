@@ -37,7 +37,7 @@ const facts = computed(() => [
         <X :size="14" aria-hidden="true" /></button>
     </header>
     <p v-if="company.problem" class="job-search-source-note" role="alert">{{ $tf('这次没读到：{reason}', { reason: $t(company.problem) }) }}</p>
-    <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" :show-company="false"
+    <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" hide-company
       :label="$tf('{company} 的岗位', { company: company.company })" @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
     <p v-else-if="!company.problem" class="job-search-source-note">{{ $t('没有符合「只看」条件的岗位') }}</p>
   </section>

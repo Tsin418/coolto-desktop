@@ -4,9 +4,9 @@ import { computed } from "vue";
 import type { JobSearchResult, JobSourceReport } from "@desktop/types";
 import { sourceStateLabel } from "./found-job-labels";
 
-const props = defineProps<{ result: JobSearchResult; searching: boolean }>();
+const props = defineProps<{ result: JobSearchResult }>();
 const source = defineModel<string>("source", { required: true });
-defineEmits<{ open: [url: string]; again: [] }>();
+defineEmits<{ open: [url: string] }>();
 
 const troubled = computed(() => props.result.sources.filter(({ state }) => state === "failed" || state === "skipped"));
 const chosen = computed(() => props.result.sources.find(({ id }) => id === source.value));
@@ -30,6 +30,5 @@ function pick({ id, kept }: JobSourceReport): void {
       {{ $tf('{source} 上共 {count} 个结果，这里只列出符合条件的', { source: $t(chosen.name), count: chosen.total }) }}
       <button v-if="chosen.moreUrl" type="button" class="repository-link-action" @click="$emit('open', chosen.moreUrl)">{{ $t('去网站看全部') }}</button>
     </p>
-    <button v-if="!searching && result.done" type="button" class="repository-link-action" @click="$emit('again')">{{ $t('重新搜索') }}</button>
   </div>
 </template>

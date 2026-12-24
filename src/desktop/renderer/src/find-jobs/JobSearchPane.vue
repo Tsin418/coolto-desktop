@@ -4,6 +4,7 @@ import { Building2, Search } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 
 import type { FoundJobView } from "@desktop/types";
+import { openPresentedBrowser } from "../browser/open-presented-browser";
 import SegmentPillNav from "../components/SegmentPillNav.vue";
 import { translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
@@ -34,6 +35,7 @@ const actions = useFoundJobActions({
   patch: (ids, change) => { search.patch(ids, change); companies.patch(ids, change); },
   saved: (jdIds) => emit("saved", jdIds),
   apply: (jdId) => emit("apply", jdId),
+  openInBrowser: (url) => openPresentedBrowser(desktopApi, { url }),
 });
 const { form, filter, result, sites, searching, error, jobs, hidden } = search;
 const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, newCount } = companies;
@@ -55,6 +57,12 @@ function start(refresh = false): void {
   void actions.open(undefined);
   void search.search(refresh);
 }
+/** The click itself can end the typing, so the address is made again from what the form says now. */
+async function openSite(id: string): Promise<void> {
+  await search.loadSites();
+  const site = sites.value.find((item) => item.id === id);
+  if (site) await actions.openPage(site.url);
+}
 function pickedJobs(): FoundJobView[] {
   const all = view.value === "results" ? result.value?.jobs ?? [] : state.value?.companies.flatMap((company) => company.jobs) ?? [];
   return all.filter(({ id }) => picked.value.has(id));
@@ -65,7 +73,7 @@ function pickedJobs(): FoundJobView[] {
   <section class="job-search-pane" :class="{ 'detail-open': selected }" data-testid="job-search-pane">
     <div class="job-search-top">
       <JobSearchForm :model-value="form" :searching="searching" @search="start()" @changed="search.loadSites" @add-job="$emit('addJob')" />
-      <JobSearchSites :sites="sites" :keyword="form.keyword" @open="actions.openPage" />
+      <JobSearchSites :sites="sites" :keyword="form.keyword" @open="openSite" />
     </div>
     <div class="job-search-body">
       <div class="job-search-list-pane app-scrollbar">

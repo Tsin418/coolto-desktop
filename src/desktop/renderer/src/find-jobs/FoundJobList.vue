@@ -10,7 +10,8 @@ const props = defineProps<{
   selectedId: string | undefined;
   picked: ReadonlySet<string>;
   label: string;
-  showCompany?: boolean;
+  /** Under the heading of the company its name would only repeat. */
+  hideCompany?: boolean;
 }>();
 defineEmits<{ open: [job: FoundJobView]; pick: [id: string, on: boolean] }>();
 
@@ -23,7 +24,7 @@ const rows = computed(() => props.jobs.slice(0, shown.value));
 <template>
   <ul v-roving="'.found-job-open'" class="found-job-list" :aria-label="label">
     <FoundJobRow v-for="job in rows" :key="job.id" :job="job" :active="job.id === selectedId" :picked="picked.has(job.id)"
-      :show-company="showCompany ?? true" @open="$emit('open', job)" @pick="$emit('pick', job.id, $event)" />
+      :hide-company="hideCompany" @open="$emit('open', job)" @pick="$emit('pick', job.id, $event)" />
   </ul>
   <button v-if="jobs.length > shown" class="secondary-button found-job-more" type="button" @click="shown += STEP">
     {{ $tf('再显示 {count} 个', { count: Math.min(STEP, jobs.length - shown) }) }}

@@ -20,6 +20,9 @@ defineEmits<{
 }>();
 
 const companies = computed(() => [...props.state?.companies ?? []].sort((left, right) => right.newCount - left.newCount));
+/** A page whose jobs cannot be read here can still be read by the user. */
+const page = computed(() => /^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/iu.test(address.value.trim())
+  ? address.value.trim().replace(/^(?:https?:\/\/)?/iu, "https://") : "");
 const filterChanged = computed(() => filter.value.keyword.trim() !== props.state?.companyFilter.keyword ||
   filter.value.city.trim() !== props.state?.companyFilter.city);
 </script>
@@ -31,7 +34,10 @@ const filterChanged = computed(() => filter.value.keyword.trim() !== props.state
       <button class="primary-button" type="submit" :disabled="Boolean(busy) || !address.trim()" data-testid="follow-submit">
         {{ busy === 'add' ? $t('正在读取…') : $t('关注') }}</button>
     </form>
-    <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
+    <div v-if="error" class="followed-problem" role="alert">
+      <p class="form-error">{{ $t(error) }}</p>
+      <button v-if="page" class="repository-link-action" type="button" @click="$emit('openPage', page)">{{ $t('在内置浏览器打开') }}</button>
+    </div>
 
     <template v-if="companies.length">
       <form class="followed-filter" @submit.prevent="$emit('applyFilter')">

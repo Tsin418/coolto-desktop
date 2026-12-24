@@ -4,7 +4,7 @@ import { Check, EyeOff } from "@lucide/vue";
 import type { FoundJobView } from "@desktop/types";
 import { placeLabel, sourceLabel, updatedLabel } from "./found-job-labels";
 
-defineProps<{ job: FoundJobView; active: boolean; picked: boolean; showCompany?: boolean }>();
+defineProps<{ job: FoundJobView; active: boolean; picked: boolean; hideCompany?: boolean }>();
 defineEmits<{ open: []; pick: [on: boolean] }>();
 </script>
 
@@ -14,7 +14,7 @@ defineEmits<{ open: []; pick: [on: boolean] }>();
       @change="$emit('pick', ($event.target as HTMLInputElement).checked)" />
     <button class="found-job-open" type="button" :aria-current="active ? 'true' : undefined" @click="$emit('open')">
       <span class="found-job-title"><strong>{{ job.title }}</strong><span v-if="job.isNew && !job.jdId" class="found-job-new">{{ $t('新') }}</span></span>
-      <small>{{ [showCompany === false ? '' : job.company, placeLabel(job)].filter(Boolean).join(' · ') }}</small>
+      <small>{{ [hideCompany ? '' : job.company, placeLabel(job)].filter(Boolean).join(' · ') }}</small>
       <span class="found-job-facts">
         <span v-if="job.pay" class="found-job-pay">{{ job.pay }}</span>
         <span>{{ updatedLabel(job.updatedAt) }}</span>

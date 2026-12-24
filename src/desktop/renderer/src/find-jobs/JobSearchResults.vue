@@ -31,9 +31,10 @@ const updatedOptions = computed(() => [
   <div class="job-search-results" :aria-busy="searching">
     <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
     <template v-if="result">
-      <JobSourceStatus v-model:source="filter.source" :result="result" :searching="searching" @open="$emit('openPage', $event)" @again="$emit('again')" />
+      <JobSourceStatus v-model:source="filter.source" :result="result" @open="$emit('openPage', $event)" />
       <div class="job-search-tools">
         <span role="status">{{ searching ? $tf('已找到 {count} 个，还在找…', { count: jobs.length }) : $tf('{count} 个岗位', { count: jobs.length }) }}</span>
+        <button v-if="!searching" type="button" class="repository-link-action" @click="$emit('again')">{{ $t('重新搜索') }}</button>
         <DialogSelect :model-value="filter.updated" :options="updatedOptions" :aria-label="$t('更新时间')"
           @update:model-value="filter.updated = $event as UpdatedWithin" />
         <label v-if="hidden"><input v-model="filter.dismissed" type="checkbox" />{{ $tf('显示不感兴趣的 {count} 个', { count: hidden }) }}</label>
