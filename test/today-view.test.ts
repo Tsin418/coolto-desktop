@@ -227,7 +227,11 @@ test("the user decides how many quiet days are worth asking about", async () => 
   applied!.props.onChange({ target: { value: "20" } });
   await settle();
   assert.ok(!page.has("云帆"));
-  applied!.props.onChange({ target: { value: "0" } });
+  await page.click("多久算没动静");
+  assert.equal(page.root.byTag("input").length, 0);
+  await page.click("多久算没动静");
+  assert.equal(page.root.byTag("input").length, 3, "without a row left the days can still be changed");
+  page.root.byTag("input")[0]!.props.onChange({ target: { value: "0" } });
   await settle();
   assert.ok(page.has("云帆"), "a number that makes no sense brings the usual ten days back");
   page.unmount();

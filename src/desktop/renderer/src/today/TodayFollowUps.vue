@@ -3,7 +3,7 @@ import { SlidersHorizontal } from "@lucide/vue";
 import { computed, shallowRef } from "vue";
 
 import type { ApplicationRecord } from "@desktop/types";
-import { STALE_DAYS, type FollowUpDays, type TodayFollowUp } from "../../../../tracker/today-follow-up.js";
+import { DEFAULT_FOLLOW_UP_DAYS, STALE_DAYS, type FollowUpDays, type TodayFollowUp } from "../../../../tracker/today-follow-up.js";
 import { followUpDays, setFollowUpDays } from "./follow-up-days";
 import TodaySection from "./TodaySection.vue";
 import { jobName } from "./today-text";
@@ -15,6 +15,8 @@ defineEmits<{ open: [applicationId: string]; write: [applicationId: string]; fol
 const all = shallowRef(false);
 const adjusting = shallowRef(false);
 const shown = computed(() => all.value ? props.items : props.items.slice(0, SHOWN));
+/** A limit that hides every row must not hide the way to change it back. */
+const changed = computed(() => LIMITS.some(([key]) => followUpDays.value[key] !== DEFAULT_FOLLOW_UP_DAYS[key]));
 const stale = computed(() => props.items.filter((item) => item.stale).map((item) => item.application));
 
 const QUIET = ["投递 {count} 天，没有动静", "联系后 {count} 天，没有动静", "面试后 {count} 天，没有消息"] as const;
@@ -63,4 +65,6 @@ function change(key: keyof FollowUpDays, event: Event): void {
       </div>
     </template>
   </TodaySection>
+  <button v-else-if="changed" type="button" class="today-text-button today-limits-link" @click="adjusting = true">
+    <SlidersHorizontal :size="13" aria-hidden="true" />{{ $t('多久算没动静') }}</button>
 </template>

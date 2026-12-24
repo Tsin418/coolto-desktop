@@ -59,6 +59,7 @@
 .today-review textarea { width: 100%; resize: vertical; padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: 9px;
   background: var(--bg); color: var(--text); font: inherit; font-size: 13px; line-height: 1.6; }
 .today-limits { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 8px; color: var(--text-soft); font-size: 12.5px; }
+.today-limits-link { margin-top: 20px; }
 .today-limits label { display: inline-flex; align-items: center; gap: 6px; }
 .today-limits input { width: 58px; height: 28px; padding: 0 7px; border: 1px solid var(--border-strong); border-radius: 7px;
   background: var(--bg); color: var(--text); font: inherit; }
