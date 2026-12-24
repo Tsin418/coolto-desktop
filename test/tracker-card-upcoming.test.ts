@@ -82,3 +82,12 @@ test("a long reminder title gives way on the card, not its icon or its date", ()
   assert.match(css, /\.tracker-card-schedule svg \{ flex: none; \}/u);
   assert.match(css, /\.tracker-card-schedule b \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/u);
 });
+
+test("a card without an application date says which thing is missing", async (t) => {
+  const Card = await loadComponent("ApplicationCard");
+  const view = mountSfc(Card, {
+    application: applicationRecord("app-a", { appliedAt: null }), interviews: [], reminders: [],
+  });
+  t.after(() => view.unmount());
+  assert.match(view.root.text, /投递时间未填/u);
+});

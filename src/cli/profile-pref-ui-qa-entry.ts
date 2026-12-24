@@ -49,14 +49,14 @@ app.whenReady().then(async () => {
     expect("[A4] profile save persists to QA session store", storedName === "自动化验收名");
 
     await clickText(window, "关闭");
-    await clickText(window, "管理偏好");
+    await clickText(window, "简历写法");
     await waitFor(window, '.profile-dialog input[data-profile-field="resumeAvoidTerms"]');
     await setInputValue(window, '.profile-dialog input[data-profile-field="resumeAvoidTerms"]', "qa-avoid-word");
     await clickIn(window, ".profile-dialog", "保存");
     await waitGone(window, ".profile-dialog");
     expect("[A2] how resumes are written is saved with the profile",
       await readStoredProfileField(window, "resumeAvoidTerms") === "qa-avoid-word");
-    await clickText(window, "管理偏好");
+    await clickText(window, "简历写法");
     await waitFor(window, '.profile-dialog input[data-profile-field="availability"]');
     const saveInView = await window.webContents.executeJavaScript(`(() => {
       const dialog = document.querySelector('.profile-dialog').getBoundingClientRect();

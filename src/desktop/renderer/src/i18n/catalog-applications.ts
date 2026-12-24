@@ -134,4 +134,5 @@ export const applicationsMessages: Record<string, string> = {
   "已婉拒": "Declined",
   "备注": "Notes",
   "奖金、股票、试用期、团队等": "Bonus, stock, probation, team and so on",
+  "投递时间未填": "No application date",
 };

@@ -20,7 +20,7 @@ const removeEvents = ref(true);
     <section class="dialog-card" role="dialog" aria-modal="true" :aria-label="$t('删除投递记录')">
       <h2>{{ $t('删除这条投递记录？') }}</h2>
       <p>
-        {{ $tf('“{company} · {role}”会从这台电脑上删除；关联的岗位和简历不会被删除。', {
+        {{ $tf('“{company} · {role}”会从这台电脑上删除；保存的岗位和简历不会被删除。', {
           company: application.companyName, role: application.roleName,
         }) }}
       </p>

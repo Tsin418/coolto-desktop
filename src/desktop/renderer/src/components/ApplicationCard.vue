@@ -53,7 +53,7 @@ function dragStart(event: DragEvent): void {
 }
 
 function dateLabel(value: string | null): string {
-  return value ? shortDate(value) : translate("待确认");
+  return value ? shortDate(value) : translate("投递时间未填");
 }
 </script>
 

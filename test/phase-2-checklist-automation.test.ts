@@ -20,11 +20,6 @@ test("[A1-ui] Profile edit form uses DialogSelect for career and resume defaults
   assert.match(profile, /profile-form-footer/u);
 });
 
-test("[A2-ui] Preferences are a part of the profile form", async () => {
-  const dialog = await renderer("components/PreferenceDialog.vue");
-  assert.match(dialog, /<ProfileDialog [^>]*section: 'writing'/u);
-});
-
 test("[C1] Settings shell layout and focus trap markers", async () => {
   const settings = await renderer("components/SettingsDialog.vue");
   assert.match(settings, /data-settings-shell/u);

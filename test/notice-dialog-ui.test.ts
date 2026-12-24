@@ -86,6 +86,7 @@ test("the user picks the application, and an unrecorded one needs its names", as
   const [company, role] = dialog.root.byTag("input");
   assert.equal(company!.props.value, "星河科技", "starts with the name in the notice");
   assert.equal(dialog.button("保存").props.disabled, true, "the role is missing");
+  assert.match(dialog.root.text, /填上公司和岗位名就能保存/u);
   role!.props.onInput({ target: { value: "算法工程师" } });
   await new Promise((resolve) => setTimeout(resolve, 400));
   assert.deepEqual(dialog.requests.at(-1)!.target, { companyName: "星河科技", roleName: "算法工程师" });
