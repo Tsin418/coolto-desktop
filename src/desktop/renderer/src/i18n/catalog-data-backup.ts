@@ -2,7 +2,7 @@
 export const dataBackupMessages: Record<string, string> = {
   "开源 Desktop 的数据只在本机。换电脑时，可以在这里导出，再到新电脑上恢复。":
     "The open-source Desktop keeps its data on this computer only. To move to another computer, export it here and restore it there.",
-  "导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、JD、简历、投递及面试、笔记、提醒和投递常用答案。":
+  "导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、岗位、简历、投递及面试、笔记、提醒和投递常用答案。":
     "Exports to one encrypted file that can be restored on another computer. It always contains your profile, preferences, experiences with earlier versions, JDs, resumes, applications with interviews, notes and reminders, and saved application answers.",
   "还要包含": "Also include",
   "对话和匹配报告": "Conversations and match reports",
@@ -89,7 +89,7 @@ export const dataBackupMessages: Record<string, string> = {
   "数据用另一个系统账户或另一台电脑的密钥加密，或者密钥文件丢失了。如果你移动过数据文件夹，请放回原来的电脑和账户里打开。":
     "The data was encrypted with the key of another system account or computer, or its key file is lost. If you moved the data folder, put it back where it came from and open it there.",
   "本机数据库已损坏": "The local database is damaged",
-  "Coolto 读不出保存的经历、JD、简历和投递。文件还在，没有被改动。":
+  "Coolto 读不出保存的经历、岗位、简历和投递。文件还在，没有被改动。":
     "Coolto cannot read the saved experiences, JDs, resumes and applications. The files are still there and were not changed.",
   "无法确认已保存的数据属于谁": "Coolto cannot tell whose data this is",
   "数据文件夹里的身份文件已损坏。数据没有被改动；如果你有备份，把 local-desktop 文件夹里的 identity.json 放回去就能打开。":

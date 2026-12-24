@@ -11,7 +11,7 @@ export const hostChatMessages: Record<string, string> = {
     "This webpage is about one of my experiences. Save its content to my experiences as completely as possible, with all numbers, key outputs and the reasoning: ",
   "我想先告诉你一段经历，请引导我补充职责、方法、成果和可核验事实，并帮我写进我的经历。":
     "I want to tell you about an experience. Guide me through responsibilities, methods, results and verifiable facts, then save it to my experiences.",
-  "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。":
+  "请基于我的全部经历生成一份不针对任何岗位的高质量一页通用简历。":
     "Create a high-quality one-page general resume from all my experience, not tied to any job description.",
   "我想继续补充一段经历中的职责、方法、交付物或成果，请引导我并帮我保存到我的经历。":
     "I want to add responsibilities, methods, deliverables or results to an experience. Guide me and save it to my experiences.",

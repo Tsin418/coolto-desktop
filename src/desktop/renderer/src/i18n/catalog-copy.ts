@@ -1,5 +1,5 @@
 export const copyMessages: Record<string, string> = {
-  "关联的 JD 和简历不会被删除。": "The linked JD and resume will not be deleted.",
+  "关联的岗位和简历不会被删除。": "The linked JD and resume will not be deleted.",
   "恢复后将重新参与经历发现、匹配和简历生成。": "After restoration, this experience will again be used for discovery, matching, and resume generation.",
   "归档后仍可查看和恢复，但恢复前不会参与经历发现、匹配或简历生成。": "Archived experiences remain viewable and restorable, but are excluded from discovery, matching, and resume generation until restored.",
   "删除后无法恢复，这条经历的版本记录也会一起删除。已生成的简历和投递不受影响。": "This cannot be undone, and the version history of this experience is deleted with it. Existing resumes and applications are not affected.",

@@ -62,7 +62,7 @@ export function sampleJd(now = new Date()): JdRecord {
     title: "数据分析师 · Nova Labs（示例）",
     company: "Nova Labs（示例）",
     targetRole: "数据分析师",
-    rawText: "负责 SQL 数据建模、指标体系、实验分析和跨团队业务沟通。本 JD 完全虚构。",
+    rawText: "负责 SQL 数据建模、指标体系、实验分析和跨团队业务沟通。本岗位描述完全虚构。",
     requirements: [
       requirement(1, "熟练使用 SQL 并理解数据建模", "technology"),
       requirement(2, "能够设计指标体系和分析实验结果", "responsibility"),

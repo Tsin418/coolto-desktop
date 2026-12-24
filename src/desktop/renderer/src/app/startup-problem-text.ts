@@ -17,7 +17,7 @@ const TEXT: Record<StartupProblem, StartupProblemText> = {
     replaceable: true,
   },
   database: {
-    title: "本机数据库已损坏", detail: "Coolto 读不出保存的经历、JD、简历和投递。文件还在，没有被改动。", replaceable: true,
+    title: "本机数据库已损坏", detail: "Coolto 读不出保存的经历、岗位、简历和投递。文件还在，没有被改动。", replaceable: true,
   },
   identity: {
     title: "无法确认已保存的数据属于谁",

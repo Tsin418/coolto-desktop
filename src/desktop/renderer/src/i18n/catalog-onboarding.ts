@@ -54,6 +54,6 @@ export const onboardingMessages: Record<string, string> = {
   "示例指令正在填入聊天框": "A sample instruction is being entered",
   "文字填好后，点输入框右下角的发送按钮。":
     "When the text is ready, select Send in the lower-right corner.",
-  "请使用准备好的示例资料，带我体验如何保存经历、根据 JD 生成简历并追踪投递。":
+  "请使用准备好的示例资料，带我体验如何保存经历、根据岗位生成简历并追踪投递。":
     "Use the prepared sample data to show me how to save experience, create a resume from a JD, and track an application.",
 };

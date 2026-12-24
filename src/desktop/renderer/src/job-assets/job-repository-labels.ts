@@ -62,7 +62,7 @@ export function resumeSyncLabel(status: ResumeLibrarySyncStatus): string {
 export function resumeKindLabel(resume: Pick<JobRepositoryResume, "kind">): string {
   if (resume.kind === "local_only") return translate("本地草稿");
   if (resume.kind === "generic") return translate("通用简历");
-  if (resume.kind === "missing_jd") return translate("目标 JD 已缺失");
+  if (resume.kind === "missing_jd") return translate("目标岗位已缺失");
   return translate("针对性简历");
 }
 

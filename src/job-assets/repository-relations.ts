@@ -8,7 +8,7 @@ export function jdReference(
   snapshot: string | null,
   jds: ReadonlyMap<string, JdRecord>,
 ): JobRepositoryReference {
-  if (!id) return { id: null, title: snapshot?.trim() || "未关联 JD", state: "empty" };
+  if (!id) return { id: null, title: snapshot?.trim() || "未关联岗位", state: "empty" };
   const jd = jds.get(id);
   return {
     id,

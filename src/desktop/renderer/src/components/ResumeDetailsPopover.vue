@@ -39,11 +39,11 @@ function factLabel(value: ResumeDraftDetail["quality"]["factIntegrity"]): string
       <strong>{{ factLabel(resumeDraft.quality.factIntegrity) }}</strong>
     </div>
     <div class="resume-detail-row">
-      <span>{{ $t('JD 覆盖') }}</span>
+      <span>{{ $t('岗位覆盖') }}</span>
       <strong v-if="resumeDraft.quality.jdCoverage">
         {{ resumeDraft.quality.jdCoverage.covered }}/{{ resumeDraft.quality.jdCoverage.total }}
       </strong>
-      <strong v-else>{{ $t('未关联 JD') }}</strong>
+      <strong v-else>{{ $t('未关联岗位') }}</strong>
     </div>
   </div>
 </template>

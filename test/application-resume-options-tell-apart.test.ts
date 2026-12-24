@@ -49,7 +49,7 @@ test("resumes of the same title can be told apart in the application form", asyn
   assert.equal(label("general"), `${TITLE} · 通用简历`);
   assert.equal(label("tailored"), `${TITLE} · 针对性简历`);
   assert.equal(label("tailored-go"), `${TITLE} · 针对性简历 · Go 开发工程师`);
-  assert.equal(label("orphan"), `${TITLE} · 目标 JD 已缺失`);
+  assert.equal(label("orphan"), `${TITLE} · 目标岗位已缺失`);
   assert.equal(label("jd-same"), TITLE, "job options are unchanged");
 });
 

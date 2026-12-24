@@ -123,7 +123,7 @@ async function sendGuidedPrompt(): Promise<void> {
 }
 
 const guidedPrompt = computed(() => composerFocused.value
-  ? translate("请使用准备好的示例资料，带我体验如何保存经历、根据 JD 生成简历并追踪投递。")
+  ? translate("请使用准备好的示例资料，带我体验如何保存经历、根据岗位生成简历并追踪投递。")
   : undefined);
 
 async function generateResume(

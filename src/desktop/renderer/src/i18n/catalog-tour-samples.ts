@@ -25,7 +25,7 @@ export const tourSampleMessages: Record<string, string> = {
   "教育": "Education",
   "数据分析师 · Nova Labs（示例）": "Data Analyst · Nova Labs (sample)",
   "Nova Labs（示例）": "Nova Labs (sample)",
-  "负责 SQL 数据建模、指标体系、实验分析和跨团队业务沟通。本 JD 完全虚构。":
+  "负责 SQL 数据建模、指标体系、实验分析和跨团队业务沟通。本岗位描述完全虚构。":
     "Responsible for SQL data modeling, metrics, experiment analysis and communication across teams. This job is made up.",
   "熟练使用 SQL 并理解数据建模": "Strong SQL and an understanding of data modeling",
   "能够设计指标体系和分析实验结果": "Able to design metrics and analyze experiment results",
