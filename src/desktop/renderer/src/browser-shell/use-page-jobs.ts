@@ -74,7 +74,7 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
       const kept = new Set(items.filter(({ state }) => state !== "failed").map(({ url }) => url));
       view.value = { ...current, jobs: current.jobs.map((job) => kept.has(job.url) ? { ...job, saved: true } : job) };
       say([
-        translateFormat("已保存 {count} 个。", { count: count("saved", "card") }),
+        ...(count("saved", "card") ? [translateFormat("已保存 {count} 个。", { count: count("saved", "card") })] : []),
         ...(count("known") ? [translateFormat("{count} 个之前存过。", { count: count("known") })] : []),
         ...(count("card") ? [translateFormat("其中 {count} 个只存了列表上的内容，打开岗位页再点一次「收下岗位」可以补全描述。", { count: count("card") })] : []),
         ...(count("failed") ? [translateFormat("{count} 个没有存上：{reason}", { count: count("failed"), reason: ipcErrorText(new Error(reason ?? ""), "读取失败，请稍后再试，或直接粘贴正文") })] : []),

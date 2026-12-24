@@ -62,7 +62,7 @@ function summaryOf(results: ReadonlyArray<{ state: JobLinkState; reason?: unknow
   const count = (state: JobLinkState) => results.filter((item) => item.state === state).length;
   const failed = results.find(({ state }) => state === "failed");
   return [
-    translateFormat("已保存 {count} 个", { count: count("saved") }),
+    ...(count("saved") ? [translateFormat("已保存 {count} 个", { count: count("saved") })] : []),
     ...(count("known") ? [translateFormat("{count} 个之前存过", { count: count("known") })] : []),
     ...(failed ? [translateFormat("{count} 个没有存上：{reason}", { count: count("failed"), reason: ipcErrorText(failed.reason, "读取失败，请稍后再试，或直接粘贴正文") })] : []),
   ].join(appLocale.value === "zh-CN" ? "，" : ", ");

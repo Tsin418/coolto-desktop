@@ -28,9 +28,9 @@ watch(busy, async (now, before) => {
     <template v-else-if="view">
       <form v-if="view.job && !listing" class="job-panel-form" @submit.prevent="jobs.save()">
         <div class="job-panel-fields">
-          <label><span>{{ $t('岗位名称') }}</span><input ref="titleInput" v-model="form.title" maxlength="300" required /></label>
-          <label><span>{{ $t('公司') }}</span><input v-model="form.company" maxlength="300" /></label>
-          <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" /></label>
+          <label><span>{{ $t('岗位名称') }}</span><input ref="titleInput" v-model="form.title" maxlength="300" required :readonly="Boolean(savedJob)" /></label>
+          <label><span>{{ $t('公司') }}</span><input v-model="form.company" maxlength="300" :readonly="Boolean(savedJob)" /></label>
+          <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" :readonly="Boolean(savedJob)" /></label>
         </div>
         <p class="job-panel-facts">
           {{ view.job.requirementLines ? $tf('认出 {count} 条职责和要求，会和岗位描述一起保存。', { count: view.job.requirementLines }) : $t('没有认出单独的岗位要求，岗位描述会原样保存。') }}

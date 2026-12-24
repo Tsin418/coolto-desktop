@@ -9,7 +9,7 @@ const panelModule = "../src/desktop/renderer/src/browser-shell/use-page-jobs.js"
 const { usePageJobs } = (await import(panelModule)) as {
   usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabState | undefined): {
     open: Ref<boolean>; form: Ref<{ title: string }>; savedJob: Ref<string | undefined>; message: Ref<unknown>;
-    toggle(): Promise<void>; save(): Promise<void>;
+    ticked: Ref<string[]>; toggle(): Promise<void>; save(): Promise<void>; saveChosen(): Promise<void>;
   };
 };
 
@@ -37,6 +37,18 @@ test("news about the same page neither closes the panel nor loses what was typed
   tab.value = { ...tab.value, url: "https://jobs.example/2" };
   await nextTick();
   assert.equal(jobs.open.value, false, "another page is another job");
+});
+
+test("what came of a list is told without counting what did not happen", async () => {
+  const url = "https://jobs.example/7";
+  const jobs = usePageJobs({
+    readPageJobs: async () => ({ readId: "r", jobs: [{ url, title: "Job", facts: "", saved: false }] }),
+    savePageJobs: async () => ({ items: [{ url, state: "failed" }], reason: "网页已不存在" }),
+  } as unknown as BrowserJobsShellApi, () => undefined);
+  await jobs.toggle();
+  jobs.ticked.value = [url];
+  await jobs.saveChosen();
+  assert.deepEqual(jobs.message.value, { text: "1 个没有存上：网页已不存在", failed: true });
 });
 
 test("a save that ends after the user moved on says nothing about the next page", async () => {
