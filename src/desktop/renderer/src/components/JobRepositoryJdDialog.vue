@@ -55,6 +55,13 @@ const { reading, notice, failedLink, browserHelps, link, choices, chosen, rest }
 if (props.parts?.length) source.resume(props.parts);
 /** The next job of a text appears by itself: a second Enter must not save it unread. */
 let unread = Boolean(props.parts?.length);
+/** Text that was handed over rather than typed; the saved job says so. */
+let pasted = Boolean(props.seed || props.parts?.length);
+function submit(): void {
+  if (props.proposal) return emit("confirm");
+  const sourceKind = source.kind(pasted);
+  emit("save", { ...toJdFormInput(form.value), ...sourceKind ? { sourceKind } : {} }, rest.value);
+}
 useEscapeLayer(() => true, () => emit("close"), { dialog: true });
 // The question holds no input of its own, so Escape always answers it; the text is still in the form.
 useEscapeLayer(() => Boolean(props.proposal), () => emit("back"), { dialog: true });
@@ -136,7 +143,7 @@ function closeFromOutside(): void {
       aria-modal="true"
       aria-labelledby="jd-dialog-title"
       @paste="onRepeat"
-      @submit.prevent="proposal ? emit('confirm') : emit('save', toJdFormInput(form), rest)"
+      @submit.prevent="submit"
     >
       <template v-if="proposal && duplicate">
         <h2 id="jd-dialog-title">{{ $t('仓库里已有相似的岗位') }}</h2>
@@ -149,7 +156,7 @@ function closeFromOutside(): void {
         <div class="tracker-form-stack">
           <label>
             <span>{{ $t('岗位描述') }} *</span>
-            <textarea ref="textInput" v-model="form.rawText" :autofocus="!seed" :rows="links.length ? 5 : 8" maxlength="50000" required @paste="onPaste" @drop="onDrop" />
+            <textarea ref="textInput" v-model="form.rawText" :autofocus="!seed" :rows="links.length ? 5 : 8" maxlength="50000" required @paste="pasted = true; onPaste($event)" @drop="pasted = true; onDrop($event)" />
           </label>
           <p v-if="closed" class="jd-page-note" role="status">{{ $tf('页面上写着“{notice}”，请确认还要不要收下。', { notice: closed }) }}</p>
           <p v-if="original" class="jd-page-note" role="status">

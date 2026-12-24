@@ -78,6 +78,7 @@ async function formOf(link: JobPageLink, ports: JobLinkPorts): Promise<JdFormInp
     return {
       title: page.title || link.title, company: page.company || link.company || null, location: page.location || link.location || null,
       rawText: page.rawText, sourceUrl: page.sourceUrl || link.url, required: page.required, preferred: page.preferred,
+      sourceKind: "imported",
     };
   } catch (error) {
     const kept = ports.instead?.(link, error);

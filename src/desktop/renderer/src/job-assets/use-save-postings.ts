@@ -24,7 +24,7 @@ export function useSavePostings() {
     for (const part of parts) {
       try {
         const input = toJdFormInput(jdFormOfPart(part, part.sourceUrl ?? ""));
-        const proposal = await desktopApi.jobAssets.prepareJdCreate(input);
+        const proposal = await desktopApi.jobAssets.prepareJdCreate({ ...input, sourceKind: "pasted" });
         if (proposal.duplicate && !mine.has(proposal.duplicate.jdId)) { known += 1; continue; }
         mine.add((await desktopApi.jobAssets.executeJdProposal(proposal.id)).jdId);
         saved += 1;

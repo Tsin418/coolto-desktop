@@ -19,6 +19,8 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   const chosen = ref<number>();
   /** What a page or a part filled in, as opposed to what the user typed. */
   const filled = new Set<JdFormField>();
+  /** The address of the page whose text is in the form. */
+  let readFrom: string | undefined;
 
   const link = computed(() => enabled && !links.value.length ? linkToRead(form.value) : undefined);
   // What was read from one page, or said about it, is not true of the next link.
@@ -60,7 +62,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
       links.value = page.jobs ?? [];
       parts.value = splitPostings(page.rawText).map((part) => ({ ...part, sourceUrl: page.sourceUrl }));
       chosen.value = undefined;
-      if (!page.jobs) fill(jdFormOfPage(page));
+      if (!page.jobs) { fill(jdFormOfPage(page)); readFrom = page.sourceUrl; }
       if (!parts.value.length) notice.value = translate(page.notice ?? "已从网页读取，请核对后保存。");
     } catch (cause) {
       if (replaced()) return;
@@ -93,6 +95,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   function forget(): void {
     for (const field of filled) typed.delete(field);
     filled.clear();
+    readFrom = undefined;
     notice.value = failedLink.value = chosen.value = undefined;
     links.value = [];
     parts.value = [];
@@ -100,5 +103,9 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
 
   const rest = computed(() => chosen.value === undefined ? [] : parts.value.filter((_part, index) => index !== chosen.value));
 
-  return { reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, choose, resume, forget };
+  /** Where the text in the form came from; nothing for a job the user typed. */
+  const kind = (pasted: boolean): "imported" | "pasted" | undefined =>
+    readFrom && form.value.sourceUrl === readFrom ? "imported" : pasted ? "pasted" : undefined;
+
+  return { kind, reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, choose, resume, forget };
 }

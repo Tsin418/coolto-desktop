@@ -7,6 +7,8 @@ const SOURCE_LABELS = {
   pasted: "粘贴内容",
   browser: "浏览器页面",
   imported: "文件导入",
+  search: "搜索",
+  sheet: "表格导入",
 } as const;
 
 /** The label says why, so the value holds nothing but the user's own words. */

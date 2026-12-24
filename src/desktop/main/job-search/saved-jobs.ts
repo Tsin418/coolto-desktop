@@ -25,7 +25,7 @@ export async function saveFoundJobs(
       const known = savedFrom(job.url, items);
       if (known && !lacksText(known, items)) { result.existing.push({ id: job.id, jdId: known }); continue; }
       const form = jobForm(await complete(job));
-      const proposal = await library.proposals.prepareCreate(form);
+      const proposal = await library.proposals.prepareCreate(form, "search");
       const same = known ?? (proposal.duplicate && isSameJob(job, proposal.duplicate, items) ? proposal.duplicate.jdId : undefined);
       const recorded = same && lacksText(same, items);
       if (same && !recorded) { result.existing.push({ id: job.id, jdId: same }); continue; }

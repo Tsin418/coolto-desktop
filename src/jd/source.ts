@@ -3,6 +3,8 @@ export const JD_SOURCE_KINDS = [
   "pasted",
   "browser",
   "imported",
+  "search",
+  "sheet",
 ] as const;
 
 export type JdSourceKind = typeof JD_SOURCE_KINDS[number];

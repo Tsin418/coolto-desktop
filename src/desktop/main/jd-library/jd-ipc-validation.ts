@@ -1,7 +1,7 @@
 import type { JdFormInput } from "../../../jd/library-types.js";
 
 const FORM_KEYS = new Set([
-  "title", "rawText", "company", "location", "sourceUrl", "required", "preferred",
+  "title", "rawText", "company", "location", "sourceUrl", "required", "preferred", "sourceKind",
 ]);
 /** Above every limit the service checks, so its message with the real limit is what a user sees. */
 const MAX_FIELD_LENGTH = 500_000;
@@ -32,6 +32,7 @@ export function parseJdForm(value: unknown): JdFormInput {
     sourceUrl: nullableText(record.sourceUrl, "sourceUrl"),
     required: textList(record.required, "required"),
     preferred: textList(record.preferred, "preferred"),
+    ...record.sourceKind === "pasted" || record.sourceKind === "imported" ? { sourceKind: record.sourceKind } : {},
   };
 }
 

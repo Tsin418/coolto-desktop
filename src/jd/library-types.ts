@@ -7,6 +7,8 @@ export interface JdFormInput extends JdRequirementLines {
   company: string | null;
   location: string | null;
   sourceUrl: string | null;
+  /** Where a new job's text came from; a job typed into the form has none. */
+  sourceKind?: "pasted" | "imported";
 }
 
 export type JdProposalKind = "create" | "update" | "archive" | "restore" | "delete";
