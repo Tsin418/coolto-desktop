@@ -1,5 +1,6 @@
 import type { ApplicationRecord, InterviewRound } from "@desktop/types";
 import { localeCode, translate, translateFormat } from "../i18n/locale";
+import { clockTime } from "../tracker/schedule-time";
 import { INTERVIEW_TYPE_LABELS } from "../tracker/tracker-child-labels";
 
 const MINUTE = 60_000;
@@ -32,7 +33,7 @@ export function dayLabel(at: number, now: number): string {
 }
 
 export function clockLabel(at: number): string {
-  return new Date(at).toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
+  return clockTime(new Date(at).toISOString());
 }
 
 export function timeLabel(at: number, now: number): string {
