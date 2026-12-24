@@ -1,5 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 
+/** Stands where the time is: the user wants no automatic reminders for this interview. */
+const MUTED = "muted";
+
 export class ReminderDeliveryStore {
   public constructor(private readonly database: DatabaseSync) {}
 
@@ -21,5 +24,15 @@ export class ReminderDeliveryStore {
       WHERE reminder_id = ? AND remind_at <> ?
     `).run(reminderId, remindAt);
   }
-}
+  public muted(): string[] {
+    return this.database.prepare(
+      "SELECT reminder_id AS id FROM reminder_delivery_receipts WHERE remind_at = ?",
+    ).all(MUTED).map((row) => String(row.id));
+  }
 
+  public setMuted(interviewId: string, muted: boolean, now: string): void {
+    if (muted) return this.record(interviewId, MUTED, now);
+    this.database.prepare("DELETE FROM reminder_delivery_receipts WHERE reminder_id = ? AND remind_at = ?")
+      .run(interviewId, MUTED);
+  }
+}

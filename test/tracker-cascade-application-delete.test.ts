@@ -61,7 +61,7 @@ async function world(wrap = (store: Store): AppStorage => store) {
   const notes = new NoteSyncStore(store, noop);
   const reminders = new ReminderSyncStore(store, noop);
   const detail = new ApplicationTrackerDetailService(
-    new StatusEventReader(store), interviews, notes, reminders,
+    new StatusEventReader(store), interviews, notes, reminders, store,
   );
   async function seed(companyName: string) {
     const application = await applications.createApplication({

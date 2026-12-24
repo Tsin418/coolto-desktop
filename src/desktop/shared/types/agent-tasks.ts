@@ -232,4 +232,6 @@ export interface AgentTaskDesktopApi {
   resolveSubmission(
     submissionId: string, decision: HeldSubmissionDecision,
   ): Promise<HeldSubmissionResult>;
+  /** The user clicked a notification of a task that waits for them in this chat. */
+  onOpenConversation(listener: (conversationId: string) => void): () => void;
 }

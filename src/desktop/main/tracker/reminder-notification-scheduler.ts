@@ -1,10 +1,15 @@
 import { Notification, type BrowserWindow } from "electron";
 
+import type { InterviewRound, Reminder } from "../../../tracker/child-types.js";
+import { interviewNoticeText } from "../../../tracker/interview-notice-text.js";
+import { interviewNotice } from "../../../tracker/interview-reminders.js";
 import { reminderNotificationText } from "../../../tracker/reminder-schedule.js";
-import { hostText } from "../host-language.js";
+import { hostLanguage, hostText } from "../host-language.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
-import { ReminderSyncStore } from "./reminder-sync-store.js";
+import type { InterviewSyncStore } from "./interview-sync-store.js";
+import type { ReminderSyncStore } from "./reminder-sync-store.js";
 import { ReminderSchedulerCore } from "./reminder-scheduler-core.js";
+import { ScheduledReminders } from "./scheduled-reminders.js";
 
 const SCAN_INTERVAL_MS = 15_000;
 
@@ -15,19 +20,18 @@ export class ReminderNotificationScheduler {
   #scanChain: Promise<void> = Promise.resolve();
   public constructor(
     reminders: ReminderSyncStore,
+    interviews: InterviewSyncStore,
     ledger: LocalSyncStore,
     window: BrowserWindow,
   ) {
     this.#core = new ReminderSchedulerCore(
-      reminders,
+      new ScheduledReminders(reminders, interviews, ledger),
       ledger,
       window,
       (reminder, missed, others) => {
-        const text = reminderNotificationText(
-          reminder, missed, ledger.getEntity("application", reminder.applicationId)?.payload,
-        );
+        const text = noticeText(ledger, reminder, missed);
         const more = others
-          ? `\n${hostText("另有 {count} 条提醒也已到期，可以在投递追踪的日历里查看").replace("{count}", String(others))}` : "";
+          ? `\n${hostText("另有 {count} 条提醒也已到期，可以在「今天」里查看").replace("{count}", String(others))}` : "";
         return new Notification({ title: hostText(text.title), body: text.body + more, silent: false });
       },
       () => new Date(),
@@ -39,7 +43,6 @@ export class ReminderNotificationScheduler {
     this.#timer.unref();
     void this.scan();
   }
-
 
   public async scan(): Promise<void> {
     const next = this.#scanChain.then(async () => {
@@ -62,4 +65,18 @@ export class ReminderNotificationScheduler {
     clearInterval(this.#timer);
     this.#core.dispose();
   }
+}
+
+function noticeText(
+  ledger: LocalSyncStore, reminder: Reminder, missed: boolean,
+): { title: string; body: string } {
+  const application = ledger.getEntity("application", reminder.applicationId)?.payload;
+  const notice = interviewNotice(reminder.id);
+  const interview = notice && ledger.getEntity("interview_round", notice.interviewId)?.payload;
+  return notice && interview
+    ? interviewNoticeText({
+        kind: notice.kind, interview: interview as unknown as InterviewRound, application,
+        now: Date.now(), language: hostLanguage(),
+      })
+    : reminderNotificationText(reminder, missed, application);
 }

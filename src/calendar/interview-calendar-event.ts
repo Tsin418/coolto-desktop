@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { InterviewRound } from "../tracker/child-types.js";
 import type { Reminder } from "../tracker/child-types.js";
 import type { ApplicationRecord } from "../tracker/types.js";
+import { automaticAlarmMinutes } from "../tracker/interview-reminders.js";
 import { calendarTimezone } from "./calendar-timezone.js";
 import type { CalendarEventDraft } from "./calendar-types.js";
 
@@ -103,17 +104,26 @@ function safeDeepLink(value: string): string {
   }
 }
 
+/** Minutes relative to the start: the reminders the user set and the automatic ones. */
 function alarmOffsets(
   reminders: CalendarReminder[],
   interviewId: string,
   start: Date,
 ): number[] {
-  return [...new Set(reminders.flatMap((reminder) => {
+  const own = [...new Set(reminders.flatMap((reminder) => {
     if (reminder.interviewRoundId !== interviewId || reminder.status !== "scheduled") return [];
     const remindAt = Date.parse(reminder.remindAt);
     if (!Number.isFinite(remindAt) || remindAt >= start.getTime()) return [];
     return [Math.round((remindAt - start.getTime()) / 60_000)];
-  }))].sort((a, b) => a - b);
+  }))];
+  const automatic = automaticAlarmMinutes(own.map((offset) => -offset)).map((minutes) => -minutes);
+  return [...own, ...automatic].sort((a, b) => a - b);
+}
+
+export function interviewTypeName(
+  type: InterviewRound["interviewType"], language: "zh-CN" | "en-US",
+): string {
+  return language === "en-US" ? ENGLISH_TYPES[type] : typeLabel(type);
 }
 
 const ENGLISH_TYPES: Record<CalendarInterview["interviewType"], string> = {

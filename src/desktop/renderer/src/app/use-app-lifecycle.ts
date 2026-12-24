@@ -123,6 +123,7 @@ export function useAppLifecycle(
   });
 
   let unsubscribeCalendar: () => void = () => undefined;
+  let unsubscribeTasks: () => void = () => undefined;
   let unsubscribeProfile: () => void = () => undefined;
   let unsubscribeSettings: () => void = () => undefined;
   function onShortcut(event: KeyboardEvent): void {
@@ -151,10 +152,13 @@ export function useAppLifecycle(
     unsubscribeCalendar = shell.desktopApi.calendar.onOpenInterview((target) => {
       guardNavigation(() => shell.openTrackerApplication(target.applicationId, target.interviewId));
     });
+    unsubscribeTasks = shell.desktopApi.agentTasks.onOpenConversation((id) =>
+      guardNavigation(() => shell.selectChat(id)));
   });
   onBeforeUnmount(() => {
     window.removeEventListener("keydown", onShortcut);
     unsubscribeCalendar();
+    unsubscribeTasks();
     unsubscribeProfile();
     unsubscribeSettings();
   });

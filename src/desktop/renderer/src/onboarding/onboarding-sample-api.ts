@@ -140,6 +140,7 @@ export function createOnboardingSampleRuntime(
     tracker: {
       detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
       overview: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
+      mutedInterviews: async () => [], muteInterview: blocked,
       syncIssues: async () => [], prepareRecovery: blocked,
       executeRecovery: async () => undefined,
     },

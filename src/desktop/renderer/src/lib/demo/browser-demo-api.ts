@@ -118,6 +118,7 @@ export function createBrowserDemoApi(): DesktopApi {
       startOver: async () => undefined,
       heldSubmissions: async () => [],
       resolveSubmission: async () => ({ applicationId: null }),
+      onOpenConversation: () => () => undefined,
     },
     library: createDemoLibraryApi(),
     originalFiles: { saveCopy: async () => null, openCopy: async () => undefined, showCopy: async () => undefined },
@@ -164,6 +165,7 @@ export function createBrowserDemoApi(): DesktopApi {
     tracker: {
       detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
       overview: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
+      mutedInterviews: async () => [], muteInterview: async () => undefined,
       syncIssues: async () => [],
       prepareRecovery: async () => { throw new Error("Demo 中没有同步问题"); },
       executeRecovery: async () => undefined,

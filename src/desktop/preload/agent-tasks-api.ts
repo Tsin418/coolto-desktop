@@ -1,5 +1,6 @@
 import { ipcRenderer } from "electron";
 import type { DesktopApi } from "../shared/types.js";
+import { subscribeIpc } from "./ipc-helpers.js";
 
 export const agentTasksPreloadApi: DesktopApi["agentTasks"] = {
   list: () => ipcRenderer.invoke("agent-tasks:list"),
@@ -31,4 +32,5 @@ export const agentTasksPreloadApi: DesktopApi["agentTasks"] = {
   heldSubmissions: () => ipcRenderer.invoke("agent-tasks:held-submissions"),
   resolveSubmission: (id, decision) =>
     ipcRenderer.invoke("agent-tasks:resolve-submission", id, decision),
+  onOpenConversation: (listener) => subscribeIpc("agent-tasks:open-conversation", listener),
 };

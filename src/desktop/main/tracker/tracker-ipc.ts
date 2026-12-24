@@ -2,13 +2,14 @@ import type { IpcMain } from "electron";
 
 import type { UserServices } from "../user-services.js";
 import {
-  childRequest, recoveryRequest, requiredId,
+  childRequest, muteInterviewRequest, recoveryRequest, requiredId,
   validateInterviewInput, validateNoteInput, validateReminderInput,
 } from "./tracker-ipc-validation.js";
 
 export const TRACKER_CHILD_IPC_CHANNELS = [
   "tracker:detail",
   "tracker:overview",
+  "tracker:muted-interviews", "tracker:mute-interview",
   "tracker:sync-issues", "tracker:prepare-recovery", "tracker:execute-recovery",
   "interviews:prepare-create", "interviews:prepare-update",
   "interviews:prepare-delete", "interviews:execute-proposal",
@@ -30,6 +31,12 @@ export function registerTrackerChildIpc(
   ipcMain.handle("tracker:detail", async (_event, id: unknown) =>
     (await services()).trackerDetail.get(requiredId(id, "applicationId")));
   ipcMain.handle("tracker:overview", async () => (await services()).trackerDetail.overview());
+  ipcMain.handle("tracker:muted-interviews", async () =>
+    (await services()).trackerDetail.mutedInterviews());
+  ipcMain.handle("tracker:mute-interview", async (_event, raw) => {
+    const input = muteInterviewRequest(raw);
+    (await services()).trackerDetail.muteInterview(input.interviewId, input.muted);
+  });
   ipcMain.handle("tracker:sync-issues", async () => (await services()).trackerRecovery.list());
   ipcMain.handle("tracker:prepare-recovery", async (_event, raw) => {
     const input = recoveryRequest(raw);

@@ -93,6 +93,12 @@ export function recoveryRequest(value: unknown): {
   };
 }
 
+export function muteInterviewRequest(value: unknown): { interviewId: string; muted: boolean } {
+  const input = strictRecord(value, ["interviewId", "muted"], "面试提醒请求");
+  if (typeof input.muted !== "boolean") throw new Error("面试提醒开关无效");
+  return { interviewId: requiredId(input.interviewId, "interviewId"), muted: input.muted };
+}
+
 function requiredString(value: unknown, label: string): string {
   if (typeof value !== "string") throw new Error(`${label} 必须是字符串`);
   if (!value.trim()) throw new Error(`${label} 不能为空`);

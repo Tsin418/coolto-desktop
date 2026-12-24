@@ -184,6 +184,9 @@ export interface DesktopApi {
   tracker: {
     detail(applicationId: string): Promise<ApplicationTrackerDetail>;
     overview(): Promise<ApplicationTrackerDetail>;
+    /** Interviews that get no automatic reminders. */
+    mutedInterviews(): Promise<string[]>;
+    muteInterview(input: { interviewId: string; muted: boolean }): Promise<void>;
     syncIssues(): Promise<TrackerSyncIssueSummary[]>;
     prepareRecovery(input: {
       entityType: TrackerSyncIssueSummary["entityType"];

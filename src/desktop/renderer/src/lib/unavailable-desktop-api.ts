@@ -90,7 +90,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       prepareRetry: unavailable,
       startOver: unavailable,
       heldSubmissions: unavailable,
-      resolveSubmission: unavailable,
+      resolveSubmission: unavailable, onOpenConversation: () => () => undefined,
     },
     library: {
       list: unavailable,
@@ -178,6 +178,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       executeProposal: unavailable,
     },
     tracker: { detail: unavailable, overview: unavailable, syncIssues: unavailable,
+      mutedInterviews: unavailable, muteInterview: unavailable,
       prepareRecovery: unavailable, executeRecovery: unavailable },
     interviews: childUnavailable(unavailable),
     notes: childUnavailable(unavailable),
