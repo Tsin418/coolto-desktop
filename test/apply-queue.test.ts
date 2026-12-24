@@ -147,3 +147,10 @@ test("jobs that are all applied for start nothing and say so", async () => {
   assert.equal(apply.applyingJobId.value, undefined);
   assert.equal(errors.length, 1);
 });
+
+test("the second click of a double click does not record or skip the next job", async () => {
+  const { firstClick } = await import("../src/desktop/renderer/src/apply/first-click.js");
+  let done = 0;
+  for (const detail of [0, 1, 2, 3]) firstClick({ detail }, () => { done += 1; });
+  assert.equal(done, 2);
+});

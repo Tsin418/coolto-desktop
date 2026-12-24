@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { QueueState } from "../app/use-apply-queue";
+import { firstClick } from "./first-click";
 
 /** Where a queue of jobs stands, above the job that is open. */
 defineProps<{
@@ -8,7 +9,7 @@ defineProps<{
   applied: boolean;
   moving: boolean;
 }>();
-defineEmits<{ next: []; end: []; view: [applicationId: string] }>();
+const emit = defineEmits<{ next: []; end: []; view: [applicationId: string] }>();
 </script>
 
 <template>
@@ -18,7 +19,7 @@ defineEmits<{ next: []; end: []; view: [applicationId: string] }>();
         <strong class="apply-queue-position" tabindex="-1">{{ $tf('第 {index} 个，共 {count} 个', { index: queue.index + 1, count: queue.ids.length }) }}</strong>
         <span>{{ queue.reasons.get(queue.ids[queue.index]!) }}</span>
       </div>
-      <button class="small-secondary-button" type="button" :disabled="moving" @click="$emit('next')">
+      <button class="small-secondary-button" type="button" :disabled="moving" @click="firstClick($event, () => emit('next'))">
         {{ $t(applied ? '下一个' : '先跳过') }}
       </button>
       <button class="small-secondary-button" type="button" :disabled="moving" @click="$emit('end')">{{ $t('结束') }}</button>
