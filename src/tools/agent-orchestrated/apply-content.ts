@@ -4,7 +4,7 @@ import { applyAgentResumeContent } from "../../resume/workspace/agent-content-ap
 import { buildAgentWorkspaceReceipt } from "../../resume/workspace/agent-workspace-view.js";
 import { resumeAgentNextAction } from "../../resume/workspace/agent-next-action.js";
 import { resumeWriteRejection } from "../../resume/workspace/agent-write-rejection.js";
-import { finishUserEdit, isUserDirectedEdit, USER_EDIT_ACTION, USER_EDIT_DONE, type UserDraftEdit } from "../../resume/workspace/user-directed-edit.js";
+import { finishUserEdit, isUserDirectedEdit, USER_EDIT_ACTION, userEditReceipt, type UserDraftEdit } from "../../resume/workspace/user-directed-edit.js";
 import { selectLineRewrites } from "../../resume/workspace/line-rewrite-selector.js";
 import { pageFillExpansionRewrites } from "../../resume/workspace/page-fill-expansion-input.js";
 import { formalLineRewriteOutcome } from "../../resume/workspace/line-rewrite-formal-outcome.js";
@@ -192,7 +192,7 @@ export function createApplyResumeContentTool(compiler: ResumeCompiler, store: Re
           : { pageFillProgressMade }),
         ...(factNeutralFragments.length
           ? { factNeutralFragments } : {}),
-        allowPartialItemProgress: isFirstResumeGeneration(workspace) && (action.mode === "write_item_lines" || action.mode === "integrate_supplemental_evidence"),
+        allowPartialItemProgress: Boolean(params.bulletAdditions) || (isFirstResumeGeneration(workspace) && (action.mode === "write_item_lines" || action.mode === "integrate_supplemental_evidence")),
       });
       const applied = userEdit ? finishUserEdit(store, workspace, written, draftEdit) : written;
       if ((params.lineExpansions || params.lineRewrites) &&
@@ -203,7 +203,7 @@ export function createApplyResumeContentTool(compiler: ResumeCompiler, store: Re
         lineRewriteDiagnostics = formal.diagnostics;
         rewriteWarning = formal.warning;
       }
-      const payload = { ...buildAgentWorkspaceReceipt(applied.workspace, applied.operation), ...(userEdit ? USER_EDIT_DONE : {}) };
+      const payload = { ...buildAgentWorkspaceReceipt(applied.workspace, applied.operation), ...(userEdit ? userEditReceipt(applied) : {}) };
       const approvalRequestId = await syncAugmentedApproval(
         applied.workspace,
         approvalManager,

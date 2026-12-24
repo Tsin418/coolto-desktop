@@ -8,7 +8,7 @@ import { resumeAgentNextAction } from "../src/resume/workspace/agent-next-action
 import type { ResumeWorkspace } from "../src/resume/workspace/types.js";
 import { isDeliverable } from "../src/resume/workspace/usable-delivery.js";
 import { LITTLE, MUCH, SOME } from "./support/scripted-resume-materials.js";
-import { runScriptedGeneration } from "./support/scripted-resume-run.js";
+import { LengthCompiler, runScriptedGeneration } from "./support/scripted-resume-run.js";
 
 // The same scripted model needed 10, 11 and 15 calls and one question with the old host, which
 // went on filling the page and lengthening last lines before it handed the resume over.
@@ -31,6 +31,52 @@ for (const [name, material] of Object.entries({ LITTLE, SOME, MUCH })) {
   });
 }
 
+// The host offered open facts in the order of the experiences: with the most relevant one last, the
+// page was full before half of its facts were on it.
+test("when not everything fits, the facts of the most relevant experience are written first", async () => {
+  const [other, less, main, more] = MUCH.work;
+  const run = await runScriptedGeneration({ ...MUCH, firstBullets: 2,
+    work: [less!, more!, { ...main!, facts: [...other!.facts, ...main!.facts], main: true }] }, new LengthCompiler(38));
+  const open = unwritten(run.workspace);
+  assert.ok(open.length > 0, "more facts than one page holds");
+  assert.deepEqual(open.filter(({ experienceId }) => experienceId === "work-3"), []);
+  assert.ok(isDeliverable(run.workspace));
+  assert.equal(run.questions, 0);
+  assert.ok(run.calls <= 8, String(run.steps));
+});
+
+test("a full page on which the main experience is too short takes one more of its facts", async () => {
+  const { store, workspace } = await runScriptedGeneration({ ...MUCH, firstBullets: 2 });
+  const main = workspace.structure.sections.flatMap(({ items }) => items).find(({ id }) => id === "item-work-1")!;
+  const [kept, ...gone] = main.bullets;
+  main.bullets = [kept!];
+  workspace.bulletProvenance = workspace.bulletProvenance!.filter(({ bulletId }) => !gone.some(({ id }) => id === bulletId));
+  workspace.compileResult = { ...workspace.compileResult, usedHeightPx: 935, usageRatio: 0.935,
+    bullets: workspace.compileResult.bullets.filter(({ bulletId }) => !gone.some(({ id }) => id === bulletId)) };
+  store.restore(workspace);
+  const action: any = resumeAgentNextAction(workspace);
+  assert.equal(action.mode, "increase_usage");
+  assert.equal(action.maximumAddedBullets, 1);
+  assert.ok(action.groundedAdditionTargets.every(({ itemId }: any) => itemId === "item-work-1"));
+  workspace.compileResult.usedHeightPx = 975;
+  assert.equal(resumeAgentNextAction(workspace).mode, "stop", "no room for another line pair");
+});
+
+test("a fuller page that lost a fact is not a better one", async () => {
+  const { workspace } = await runScriptedGeneration(SOME);
+  const revision = workspace.revision + 1;
+  const fuller = { ...structuredClone(workspace), revision, compileObservedRevision: revision };
+  fuller.compileResult.usageRatio += 0.2;
+  assert.equal(isBetterPage(fuller, workspace), true);
+  const item = fuller.structure.sections.flatMap(({ items }) => items).find(({ id }) => id === "item-work-2")!;
+  const { id } = item.bullets.pop()!;
+  fuller.bulletProvenance = fuller.bulletProvenance!.filter(({ bulletId }) => bulletId !== id);
+  fuller.bindings = fuller.bindings.filter(({ bulletId }) => bulletId !== id);
+  fuller.compileResult.bullets = fuller.compileResult.bullets.filter(({ bulletId }) => bulletId !== id);
+  assert.ok(isDeliverable(fuller), "usable, but one fact shorter");
+  assert.equal(isBetterPage(fuller, workspace), false);
+});
+
 test("the run goes on after the resume when the message asks for something more", () => {
   const written = { toolResults: [{ details: { draftFinished: true } }] } as any;
   const store = { latest: () => ({}) } as any;
@@ -38,6 +84,9 @@ test("the run goes on after the resume when the message asks for something more"
   assert.equal(ends("为数据分析师这个岗位生成一份简历"), true);
   assert.equal(ends("为这个岗位生成一份简历，然后帮我准备面试问题"), false);
   assert.equal(ends("你觉得我适合这个岗位吗？"), false);
+  for (const text of ["生成一份简历和一封求职信", "给这三个岗位各生成一份简历", "写一份中英文简历", "帮这个岗位准备简历，外加一段打招呼的话",
+    "Write a resume and a cover letter", "Create two resumes, one for each job"]) assert.equal(ends(text), false, text);
+  for (const text of ["生成一份通用简历", "用这段经历生成一份简历", "Create a general resume"]) assert.equal(ends(text), true, text);
 });
 
 test("a graduate with three facts gets a page that can be used", async () => {

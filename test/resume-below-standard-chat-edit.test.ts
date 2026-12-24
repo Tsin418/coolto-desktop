@@ -54,7 +54,14 @@ async function usableDraft(message: { text: string; draftEdit?: "requested" | "a
     candidateId: store.latest()!.candidateId, expectedRevision: store.latest()!.revision,
     bulletUpdates: [{ bulletId: first.id, text }],
   } as never));
-  return { store, change, first, current };
+  const keep = async (count: number) => payload(await edit.execute("edit", {
+    candidateId: store.latest()!.candidateId, expectedRevision: store.latest()!.revision,
+    items: [{ itemId: "item-work-1", bullets: store.latest()!.bulletProvenance!
+      .filter(({ itemId }) => itemId === "item-work-1").slice(0, count).map(({ bulletId, evidenceIds, workUnitIds }) => ({
+        bulletId, evidenceIds, workUnitIds, origin: "grounded" as const, plannedLines: 2,
+        text: JSON.stringify(store.latest()!.structure).split(`"id":"${bulletId}","text":"`)[1]!.split('"')[0]! })) }],
+  } as never));
+  return { store, change, keep, first, current };
 }
 const answer = { role: "assistant", content: [{ type: "text", text: "已改好" }], timestamp: 1 } as never;
 
@@ -73,6 +80,15 @@ test("a usable draft can be edited by chat", async () => {
   const messages = [{ role: "user", content: current.text, timestamp: 1 },
     { role: "toolResult", toolName: "apply_resume_content", isError: false, content: [], details: {}, timestamp: 2 }, answer] as never[];
   assert.equal(canonicalizeResumeBoundaryResponse(messages, store.latest(), 0, true), messages, "the answer stays as it is");
+});
+
+// With room on the page, the host's next order was to write the fact the user had just taken out.
+test("a fact the user takes out is not ordered back", async () => {
+  const { store, keep } = await usableDraft({ text: "把第二条删掉", draftEdit: "requested" });
+  const result = await keep(1);
+  assert.equal(result.operation.status, "success");
+  assert.equal(store.latest()!.bulletProvenance!.length, 1);
+  assert.deepEqual(result.nextAction, { mode: "stop" });
 });
 
 test("a change to a usable draft is held to the facts like every other", async () => {

@@ -20,7 +20,10 @@ import { createToolRegistry } from "../../src/tools/registry.js";
  */
 export interface ScriptedMaterial {
   education: string;
-  work: Array<{ title: string; facts: string[] }>;
+  /** The first experience is the main one unless one is marked. */
+  work: Array<{ title: string; facts: string[]; main?: boolean }>;
+  /** How many bullets an experience gets in the first draft; as many as fit when left out. */
+  firstBullets?: number;
 }
 
 const CHARS_PER_LINE = 46;
@@ -29,6 +32,8 @@ const LINE_PX = 20;
 
 /** Lays text out by its length, 46 characters a line and 50 lines a page. */
 export class LengthCompiler {
+  public constructor(private readonly linesPerPage = LINES_PER_PAGE) {}
+
   public async compile(structure: ResumeStructure): Promise<ResumeCompileResult> {
     let used = 4;
     const bullets: ResumeCompileResult["bullets"] = [];
@@ -51,7 +56,7 @@ export class LengthCompiler {
         }
       }
     }
-    const usageRatio = used / LINES_PER_PAGE;
+    const usageRatio = used / this.linesPerPage;
     const violations: ResumeCompileViolation[] = bullets.filter(({ passed }) => !passed).map(({ bulletId }) =>
       ({ code: "bullet_tail_too_short", message: "Bullet tail is too short.", bulletId }));
     if (usageRatio < 0.92) violations.push({ code: "page_underfilled", message: "Page is underfilled." });
@@ -60,8 +65,8 @@ export class LengthCompiler {
       templateId: "resume-standard", profileVersion: "resume-standard/v1", profileHash: "sha256:length",
       qualified: !violations.length, fontsReady: true, loadedFontFamilies: ["Noto Serif SC", "Liberation Serif"],
       observedAt: "2026-12-24T00:00:00.000Z", viewport: { widthPx: 1280, heightPx: 900, devicePixelRatio: 1 },
-      pageCount: usageRatio > 1 ? 2 : 1, overflowPx: Math.max(0, used - LINES_PER_PAGE) * LINE_PX,
-      usedHeightPx: used * LINE_PX, availableHeightPx: LINES_PER_PAGE * LINE_PX, bodyLineHeightPx: LINE_PX,
+      pageCount: usageRatio > 1 ? 2 : 1, overflowPx: Math.max(0, used - this.linesPerPage) * LINE_PX,
+      usedHeightPx: used * LINE_PX, availableHeightPx: this.linesPerPage * LINE_PX, bodyLineHeightPx: LINE_PX,
       bodyFontSizePx: 13, usageRatio, effectiveTargetBand: { minimum: 0.92, target: 0.95, maximum: 0.98 },
       bullets, violations,
     };
@@ -135,7 +140,7 @@ function itemBullets(target: any): object[] {
   });
 }
 
-function writeAction(workspace: ResumeWorkspace, action: any): [string, Record<string, unknown>] | undefined {
+function writeAction(workspace: ResumeWorkspace, action: any, firstBullets?: number): [string, Record<string, unknown>] | undefined {
   switch (action.mode) {
     case "group_work_units":
       return ["apply_resume_content", { workUnits: action.itemTargets.map((target: any) => ({ itemId: target.itemId,
@@ -144,7 +149,8 @@ function writeAction(workspace: ResumeWorkspace, action: any): [string, Record<s
     case "write_item_lines":
     case "integrate_supplemental_evidence":
       return ["apply_resume_content", { items: action.itemTargets.map((target: any) =>
-        ({ itemId: target.itemId, bullets: itemBullets(target) })) }];
+        ({ itemId: target.itemId, bullets: itemBullets(target)
+          .slice(0, target.currentBullets.length ? undefined : firstBullets) })) }];
     case "increase_usage":
       if (action.requiredInput !== "lineExpansions") {
         return ["apply_resume_content", { bulletAdditions: action.groundedAdditionTargets.slice(0, action.maximumAddedBullets)
@@ -206,8 +212,8 @@ export async function runScriptedGeneration(
     if (!workspace) {
       steps.push("create");
       return fauxAssistantMessage(fauxToolCall("create_resume_workspace", { jdId: "jd-1", language: "zh-CN",
-        experiences: [{ experienceId: "edu-1" }, ...material.work.map((_, index) => ({ experienceId: `work-${index + 1}`,
-          tier: index ? "secondary" : "main" }))] }), { stopReason: "toolUse" });
+        experiences: [{ experienceId: "edu-1" }, ...material.work.map(({ main }, index) => ({ experienceId: `work-${index + 1}`,
+          tier: (material.work.some((job) => job.main) ? main : index === 0) ? "main" : "secondary" }))] }), { stopReason: "toolUse" });
     }
     const action: any = resumeAgentNextAction(workspace);
     steps.push(action.mode);
@@ -221,7 +227,7 @@ export async function runScriptedGeneration(
       return fauxAssistantMessage(fauxToolCall("decline_resume_material", { ...target, resolution: "best_effort_stalled" }),
         { stopReason: "toolUse" });
     }
-    const write = writeAction(workspace, action);
+    const write = writeAction(workspace, action, material.firstBullets);
     const text = [...bulletTexts(workspace).values()].join("\n");
     idleWrites = write && text && text === lastText ? idleWrites + 1 : 0;
     lastText = text;

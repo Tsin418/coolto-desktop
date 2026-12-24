@@ -1,5 +1,6 @@
 import { RESUME_GLOBAL_MINIMUM_USAGE_RATIO } from "../../resume/compiler-types.js";
 import { belowStandardShortfalls } from "../../resume/workspace/below-standard-delivery.js";
+import { usedEvidenceIds } from "../../resume/workspace/evidence-assessment-candidates.js";
 import type { ResumeWorkspace } from "../../resume/workspace/types.js";
 import { isDeliverable } from "../../resume/workspace/usable-delivery.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
@@ -44,9 +45,15 @@ const SAME_HEIGHT = 0.005;
 export function isBetterPage(next: ResumeWorkspace, best: ResumeWorkspace): boolean {
   if (next.revision === best.revision || !isDeliverable(next)) return false;
   const [after, before] = [page(next), page(best)];
-  if (after.other.some((code) => !before.other.includes(code))) return false;
+  if (after.other.some((code) => !before.other.includes(code)) || losesFacts(next, best)) return false;
   return after.empty < before.empty - SAME_HEIGHT ||
     (after.empty <= before.empty + SAME_HEIGHT && after.shortTails < before.shortTails);
+}
+
+/** A fuller page is not better when something true about the user is gone from it. */
+function losesFacts(next: ResumeWorkspace, best: ResumeWorkspace): boolean {
+  const kept = usedEvidenceIds(next);
+  return [...usedEvidenceIds(best)].some((id) => !kept.has(id));
 }
 
 function page(workspace: ResumeWorkspace) {

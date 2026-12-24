@@ -3,6 +3,7 @@ import type { ResumeWriteParams } from "./agent-write-rejection.js";
 import { usableBelowStandard } from "./below-standard-delivery.js";
 import { resumeGenerationReadiness } from "./generation-readiness.js";
 import type { ResumeWorkspace } from "./types.js";
+import { isDeliverable } from "./usable-delivery.js";
 import type { ResumeWorkspaceStore } from "./workspace-store.js";
 
 /** What the host knows about the user's current message and a draft that already exists. */
@@ -33,9 +34,16 @@ export function isUserDirectedEdit(
     usableBelowStandard(workspace);
 }
 
-export const USER_EDIT_DONE = {
-  note: "用户要求的改动写入后本轮即结束；不要继续改写其他内容，也不要重复之前的补充邀约",
-} as const;
+/** A fact the user has just taken out must not come back as the next thing to write. */
+export function userEditReceipt({ workspace, operation }: {
+  workspace: ResumeWorkspace;
+  operation: { appliedItemIds: readonly string[] };
+}) {
+  return {
+    ...(operation.appliedItemIds.length && isDeliverable(workspace) ? { nextAction: USER_EDIT_ACTION } : {}),
+    note: "用户要求的改动写入后本轮即结束；不要继续改写其他内容，也不要重复之前的补充邀约",
+  };
+}
 
 /** The change does not answer an open question, so the question stays for a later message. */
 export function finishUserEdit<Written extends {
