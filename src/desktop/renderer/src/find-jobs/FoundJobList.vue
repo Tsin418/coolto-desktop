@@ -22,7 +22,7 @@ const rows = computed(() => props.jobs.slice(0, shown.value));
 </script>
 
 <template>
-  <ul v-roving="'.found-job-open'" class="found-job-list" :aria-label="label">
+  <ul v-roving="'.found-job-row'" class="found-job-list" :aria-label="label">
     <FoundJobRow v-for="job in rows" :key="job.id" :job="job" :active="job.id === selectedId" :picked="picked.has(job.id)"
       :hide-company="hideCompany" @open="$emit('open', job)" @pick="$emit('pick', job.id, $event)" />
   </ul>

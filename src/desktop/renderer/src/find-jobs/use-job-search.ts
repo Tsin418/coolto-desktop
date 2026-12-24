@@ -15,7 +15,7 @@ export function useJobSearch(api: DesktopApi) {
   let current = "";
   let sitesFor = "";
 
-  const query = (): JobSearchQuery => ({ keyword: form.keyword.trim(), city: form.city.trim(), kind: form.kind });
+  const query = (): JobSearchQuery => ({ keyword: words(form.keyword), city: words(form.city), kind: form.kind });
   const stop = api.jobSearch.onProgress((next) => {
     if (!searching.value || JSON.stringify(next.query) !== current) return;
     result.value = next;
@@ -38,6 +38,8 @@ export function useJobSearch(api: DesktopApi) {
   async function search(refresh = false): Promise<void> {
     const asked = query();
     if (!asked.keyword) { error.value = "请先填写岗位或关键词"; return; }
+    // Other words replace a search that is still running; the same ones only wait for it.
+    if (searching.value && JSON.stringify(asked) === current) return;
     const mine = current = JSON.stringify(asked);
     searching.value = true; error.value = undefined; filter.source = "";
     if (result.value && JSON.stringify(result.value.query) !== mine) result.value = undefined;
@@ -66,7 +68,8 @@ export function useJobSearch(api: DesktopApi) {
     result.value = { ...result.value, jobs: result.value.jobs.map((job) => ids.includes(job.id) ? { ...job, ...change } : job) };
   }
 
-  const jobs = computed(() => shownJobs(result.value?.jobs ?? [], filter));
+  const jobs = computed(() => shownJobs(result.value?.jobs ?? [], filter,
+    result.value?.sources.find(({ id }) => id === filter.source)?.name));
   const hidden = computed(() => (result.value?.jobs ?? []).filter((job) => job.dismissed).length);
   return { form, filter, result, sites, searching, error, jobs, hidden, prepare, search, loadSites, patch };
 }
@@ -78,3 +81,6 @@ async function wishes(api: DesktopApi): Promise<JobSearchQuery> {
     kind: profile?.careerStage === "student" ? "campus" : "social",
   };
 }
+
+/** As the main process hands them back, so an answer is recognised as the one to this search. */
+function words(typed: string): string { return typed.trim().replace(/\s+/gu, " "); }

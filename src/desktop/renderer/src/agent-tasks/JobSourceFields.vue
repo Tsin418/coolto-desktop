@@ -4,6 +4,7 @@ import { onMounted } from "vue";
 
 import type { JobBoardView } from "@desktop/types";
 import { joinWords, translateFormat } from "../i18n/locale";
+import { isImeComposing } from "../lib/ime-keyboard";
 import "./job-source-fields.css";
 import type { useJobSources } from "./use-job-sources";
 
@@ -31,7 +32,7 @@ function facts(company: JobBoardView): string {
     </ul>
     <div v-if="!full" class="job-source-add">
       <input v-model="address" maxlength="2000" :placeholder="$t('粘贴公司招聘页的网址')" :aria-label="$t('公司招聘页的网址')"
-        data-testid="job-source-address" @keydown.enter.prevent="add()" />
+        data-testid="job-source-address" @keydown.enter.prevent="isImeComposing($event) || add()" />
       <button class="secondary-button" type="button" :disabled="busy || !address.trim()" @click="add()">{{ busy ? $t('正在读取…') : $t('加上') }}</button>
     </div>
     <div v-if="!full && offered.length" class="job-source-offered" role="group" :aria-label="$t('关注的公司')">

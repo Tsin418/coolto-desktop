@@ -31,7 +31,8 @@ export function useFoundJobActions(input: {
       const detail = await api.jobSearch.detail(job.id);
       if (selected.value?.id !== job.id) return;
       text.value = { id: job.id, text: detail.text, error: undefined };
-      if (detail.job.location !== job.location) change([job.id], { location: detail.job.location });
+      const { location, unsureOfPlace } = detail.job;
+      if (location !== job.location || unsureOfPlace !== job.unsureOfPlace) change([job.id], { location, unsureOfPlace });
     } catch (cause) {
       if (selected.value?.id === job.id) text.value = { id: job.id, text: undefined, error: desktopErrorMessage(cause) };
     }

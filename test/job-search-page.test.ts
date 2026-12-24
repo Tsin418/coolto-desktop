@@ -41,7 +41,7 @@ test("when a job was updated and what its source did are said in words", () => {
 test("the list is narrowed on this computer; a job without a date is not hidden by the date", () => {
   const jobs = [job("new"), job("old", { updatedAt: "2026-10-01T00:00:00Z" }), job("undated", { updatedAt: null }),
     job("away", { dismissed: true }), job("didi", { sourceId: "didi" })];
-  const ids = (filter: Parameters<typeof shownJobs>[1]) => shownJobs(jobs, filter, NOW).map(({ id }) => id);
+  const ids = (filter: Parameters<typeof shownJobs>[1]) => shownJobs(jobs, filter, "", NOW).map(({ id }) => id);
   assert.deepEqual(ids({ updated: "any", source: "", dismissed: false }), ["new", "old", "undated", "didi"]);
   assert.deepEqual(ids({ updated: "7", source: "", dismissed: false }), ["new", "undated", "didi"]);
   assert.deepEqual(ids({ updated: "any", source: "didi", dismissed: true }), ["didi"]);
@@ -139,4 +139,47 @@ test("coming back to the page shows the last search again and asks no site", asy
   assert.deepEqual([{ ...page.form }, page.jobs.value.length, page.searching.value], [query, 1, true], "it was still running");
   progress(result(query, [job("a"), job("b")]));
   assert.deepEqual([page.jobs.value.length, page.searching.value], [2, false]);
+});
+
+test("a job found on two sites is in the list of either, as the numbers of the sites say", () => {
+  const jobs = [job("a"), job("b", { alsoOn: ["滴滴招聘"] }), job("c", { sourceId: "didi", sourceName: "滴滴招聘" })];
+  const filter = { updated: "any", source: "didi", dismissed: false } as const;
+  assert.deepEqual(shownJobs(jobs, filter, "滴滴招聘", NOW).map(({ id }) => id), ["b", "c"]);
+});
+
+test("another search can start while one is running; the same one is not started twice", async () => {
+  const asked: string[] = [];
+  const page = useJobSearch(api({ search: ({ query }) => { asked.push(query.keyword); return new Promise(() => undefined); } }));
+  page.form.keyword = "产品  经理"; void page.search(); void page.search();
+  page.form.keyword = "前端"; void page.search();
+  assert.deepEqual(asked, ["产品 经理", "前端"]);
+});
+
+test("what needs no reading works while a company is being read, and unfollowing can be taken back", async () => {
+  const calls: string[] = [];
+  const company = { id: "lever/acme", company: "Acme", pageUrl: "https://jobs.lever.co/acme", jobs: [], newCount: 0 };
+  const page = useFollowedCompanies(api({
+    state: async () => ({ ...STATE, companies: [company] }) as unknown as JobSearchState,
+    check: () => new Promise(() => undefined),
+    seen: async () => { calls.push("seen"); return page.state.value!; },
+    setWatch: async (watch) => { calls.push(`watch ${watch}`); return { ...page.state.value!, watch }; },
+    unfollow: async (id) => { calls.push(`unfollow ${id}`); return STATE; },
+    follow: async (address) => { calls.push(`follow ${address}`); return STATE; },
+  }));
+  await page.load();
+  void page.check();
+  await page.seen("lever/acme"); await page.setWatch(false); await page.unfollow("lever/acme");
+  assert.deepEqual(calls, ["seen", "watch false", "unfollow lever/acme"]);
+  assert.equal(page.removed.value?.company, "Acme");
+  page.busy.value = "";
+  await page.restore();
+  assert.equal(calls.at(-1), "follow https://jobs.lever.co/acme");
+  assert.equal(page.removed.value, undefined);
+});
+
+test("opening a job corrects what the list did not know about its place", async () => {
+  const { actions, events } = actionsWith({ detail: async (id) => ({ job: job(id, { location: "上海市浦东新区" }), text: "内容" }) });
+  await actions.open(job("a", { unsureOfPlace: true }));
+  assert.deepEqual(events, [["patch", ["a"], { location: "上海市浦东新区", unsureOfPlace: false }]]);
+  assert.equal(actions.selected.value?.unsureOfPlace, false);
 });

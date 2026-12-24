@@ -43,7 +43,7 @@ const actions = useFoundJobActions({
   openInBrowser: (url) => openPresentedBrowser(desktopApi, { url }),
 });
 const { form, filter, result, sites, searching, error, jobs, hidden } = search;
-const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, newCount } = companies;
+const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, removed, newCount } = companies;
 const { selected, text, picked, count, busy, notice } = actions;
 
 const view = ref(place.view);
@@ -77,6 +77,15 @@ async function openSite(id: string): Promise<void> {
   const site = sites.value.find((item) => item.id === id);
   if (site) await actions.openPage(site.url);
 }
+/** A narrow window shows either the list or the job, so the focus goes where the user is looking. */
+async function openJob(job: FoundJobView | undefined): Promise<void> {
+  const from = selected.value;
+  void actions.open(job);
+  await nextTick();
+  const pane = list.value;
+  if (job && pane && !pane.getClientRects().length) pane.parentElement?.querySelector<HTMLElement>(".found-job-back")?.focus();
+  if (!job && from) pane?.querySelector<HTMLElement>(`[data-job="${CSS.escape(from.id)}"]`)?.focus();
+}
 function listed(): FoundJobView[] {
   return view.value === "results" ? result.value?.jobs ?? [] : state.value?.companies.flatMap((company) => company.jobs) ?? [];
 }
@@ -102,14 +111,14 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
         </div>
         <p v-if="notice" class="job-search-notice" :class="{ failed: notice.failed }" role="status">{{ $t(notice.text) }}</p>
         <JobSearchResults v-if="view === 'results'" :result="result" :jobs="jobs" :hidden="hidden" :filter="filter" :searching="searching"
-          :error="error" :selected-id="selected?.id" :picked="picked" @open="actions.open" @pick="actions.pick" @again="start(true)" @open-page="actions.openPage" />
+          :error="error" :selected-id="selected?.id" :picked="picked" @open="openJob" @pick="actions.pick" @again="start(true)" @open-page="actions.openPage" />
         <FollowedCompanies v-else v-model:address="address" :filter="companyFilter" :state="state" :busy="companyBusy" :error="companyError"
-          :selected-id="selected?.id" :picked="picked" @follow="companies.follow($event, form)" @unfollow="companies.unfollow"
+          :removed="removed" :selected-id="selected?.id" :picked="picked" @follow="companies.follow($event, form)" @unfollow="companies.unfollow" @restore="companies.restore"
           @check="companies.check" @seen="companies.seen" @watch="companies.setWatch" @apply-filter="companies.applyFilter"
-          @open="actions.open" @pick="actions.pick" @open-page="actions.openPage" />
+          @open="openJob" @pick="actions.pick" @open-page="actions.openPage" />
       </div>
       <div class="job-search-detail-pane">
-        <FoundJobDetail v-if="selected" :key="selected.id" :job="selected" :text="text" :busy="busy" @back="actions.open(undefined)"
+        <FoundJobDetail v-if="selected" :key="selected.id" :job="selected" :text="text" :busy="busy" @back="openJob(undefined)"
           @save="actions.save([selected!])" @apply="actions.apply(selected!)" @open-saved="$emit('openJob', $event)"
           @open-page="actions.openPage" @dismiss="actions.dismiss([selected!], $event)" @again="actions.open(selected)" />
         <p v-else class="job-search-detail-empty">{{ $t('选一个岗位，在这里看内容。') }}</p>

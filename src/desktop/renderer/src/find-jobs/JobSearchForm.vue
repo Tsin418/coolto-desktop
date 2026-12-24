@@ -28,7 +28,7 @@ const kinds = Object.keys(jobKindLabels) as JobKind[];
         <input v-model="form.kind" type="radio" name="job-search-kind" :value="kind" @change="$emit('changed')" />{{ $t(jobKindLabels[kind]) }}
       </label>
     </div>
-    <button class="primary-button" type="submit" :disabled="searching" data-testid="job-search-submit">
+    <button class="primary-button" type="submit" :aria-busy="searching" data-testid="job-search-submit">
       {{ searching ? $t('正在搜索…') : $t('搜索') }}
     </button>
     <button class="secondary-button icon-label job-search-add" type="button" @click="$emit('addJob')">

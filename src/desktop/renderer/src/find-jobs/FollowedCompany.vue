@@ -6,7 +6,7 @@ import type { FollowedCompanyView, FoundJobView } from "@desktop/types";
 import { localeCode, translateFormat } from "../i18n/locale";
 import FoundJobList from "./FoundJobList.vue";
 
-const props = defineProps<{ company: FollowedCompanyView; busy: boolean; selectedId: string | undefined; picked: ReadonlySet<string> }>();
+const props = defineProps<{ company: FollowedCompanyView; busy: boolean; locked: boolean; selectedId: string | undefined; picked: ReadonlySet<string> }>();
 defineEmits<{ check: []; unfollow: []; seen: []; openPage: []; open: [job: FoundJobView]; pick: [id: string, on: boolean] }>();
 
 const FIRST = 5;
@@ -15,7 +15,9 @@ const jobs = computed(() => props.company.jobs.filter((job) => !job.dismissed)
   .sort((left, right) => Number(right.isNew) - Number(left.isNew)));
 const facts = computed(() => [
   props.company.open === null ? "" : translateFormat("在招 {count} 个", { count: props.company.open }),
-  translateFormat("符合 {count} 个", { count: jobs.value.length }),
+  props.company.fitting > props.company.jobs.length
+    ? translateFormat("符合 {count} 个，列出 {shown} 个", { count: props.company.fitting, shown: jobs.value.length })
+    : translateFormat("符合 {count} 个", { count: jobs.value.length }),
   props.company.checkedAt ? translateFormat("{time} 看过", { time: new Date(props.company.checkedAt)
     .toLocaleString(localeCode(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) }) : "",
 ].filter(Boolean).join(" · "));
@@ -29,11 +31,11 @@ const facts = computed(() => [
         <small>{{ facts }}</small>
       </div>
       <button v-if="company.newCount" class="repository-link-action" type="button" @click="$emit('seen')">{{ $t('标为看过') }}</button>
-      <button class="icon-button" type="button" :disabled="busy" :aria-label="$tf('检查 {company}', { company: company.company })" :title="$t('现在检查')" @click="$emit('check')">
+      <button class="icon-button" type="button" :disabled="locked" :aria-label="$tf('检查 {company}', { company: company.company })" :title="$t('现在检查')" @click="$emit('check')">
         <RefreshCw :size="14" :class="{ spin: busy }" aria-hidden="true" /></button>
       <button class="icon-button" type="button" :aria-label="$tf('打开 {company} 的招聘页', { company: company.company })" :title="$tf('打开 {company} 的招聘页', { company: company.company })" @click="$emit('openPage')">
         <ExternalLink :size="14" aria-hidden="true" /></button>
-      <button class="icon-button" type="button" :disabled="busy" :aria-label="$tf('取消关注 {company}', { company: company.company })" :title="$t('取消关注')" @click="$emit('unfollow')">
+      <button class="icon-button" type="button" :aria-label="$tf('取消关注 {company}', { company: company.company })" :title="$t('取消关注')" @click="$emit('unfollow')">
         <X :size="14" aria-hidden="true" /></button>
     </header>
     <p v-if="company.problem" class="job-search-source-note" role="alert">{{ $tf('这次没读到：{reason}', { reason: $t(company.problem) }) }}</p>

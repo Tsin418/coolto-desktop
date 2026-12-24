@@ -11,11 +11,12 @@ const props = defineProps<{
   state: JobSearchState | undefined;
   busy: string;
   error: string | undefined;
+  removed: { company: string } | undefined;
   selectedId: string | undefined;
   picked: ReadonlySet<string>;
 }>();
-defineEmits<{
-  follow: [address: string]; unfollow: [id: string]; check: [id?: string]; seen: [id: string]; applyFilter: []; watch: [on: boolean];
+const emit = defineEmits<{
+  follow: [address: string]; unfollow: [id: string]; restore: []; check: [id?: string]; seen: [id: string]; applyFilter: []; watch: [on: boolean];
   open: [job: FoundJobView]; pick: [id: string, on: boolean]; openPage: [url: string];
 }>();
 
@@ -25,6 +26,13 @@ const page = computed(() => /^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/iu.
   ? address.value.trim().replace(/^(?:https?:\/\/)?/iu, "https://") : "");
 const filterChanged = computed(() => filter.value.keyword.trim() !== props.state?.companyFilter.keyword ||
   filter.value.city.trim() !== props.state?.companyFilter.city);
+/** The box shows what is stored, so it moves only once that has changed. */
+function toggleWatch(event: Event): void {
+  const box = event.target as HTMLInputElement;
+  const on = box.checked;
+  box.checked = Boolean(props.state?.watch);
+  emit("watch", on);
+}
 </script>
 
 <template>
@@ -38,6 +46,8 @@ const filterChanged = computed(() => filter.value.keyword.trim() !== props.state
       <p class="form-error">{{ $t(error) }}</p>
       <button v-if="page" class="repository-link-action" type="button" @click="$emit('openPage', page)">{{ $t('在内置浏览器打开') }}</button>
     </div>
+    <p v-if="removed" class="followed-removed" role="status">{{ $tf('已取消关注 {company}', { company: removed.company }) }}
+      <button class="repository-link-action" type="button" :disabled="Boolean(busy)" @click="$emit('restore')">{{ $t('重新关注') }}</button></p>
 
     <template v-if="companies.length">
       <form class="followed-filter" @submit.prevent="$emit('applyFilter')">
@@ -46,11 +56,11 @@ const filterChanged = computed(() => filter.value.keyword.trim() !== props.state
         <input v-model="filter.city" maxlength="100" :placeholder="$t('城市，可留空')" :aria-label="$t('只看的城市')" />
         <button class="small-secondary-button" type="submit" :disabled="!filterChanged || Boolean(busy)">{{ busy === 'filter' ? $t('正在读取…') : $t('应用') }}</button>
       </form>
-      <FollowedCompany v-for="company in companies" :key="company.id" :company="company" :busy="busy === company.id || busy === 'all'"
+      <FollowedCompany v-for="company in companies" :key="company.id" :company="company" :busy="busy === company.id || busy === 'all'" :locked="Boolean(busy)"
         :selected-id="selectedId" :picked="picked" @check="$emit('check', company.id)" @unfollow="$emit('unfollow', company.id)"
         @seen="$emit('seen', company.id)" @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" @open-page="$emit('openPage', company.pageUrl)" />
       <div class="followed-watch">
-        <label><input type="checkbox" :checked="state?.watch" @change="$emit('watch', ($event.target as HTMLInputElement).checked)" />
+        <label><input type="checkbox" :checked="state?.watch" @change="toggleWatch" />
           {{ $t('打开 Coolto 后每 6 小时看一次有没有新岗位') }}</label>
         <button class="small-secondary-button" type="button" :disabled="Boolean(busy)" @click="$emit('check')">
           {{ busy === 'all' || state?.checking ? $t('正在检查…') : $t('全部检查一次') }}</button>

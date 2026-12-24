@@ -5,6 +5,7 @@
 .followed-add .primary-button, .followed-filter button { flex: none; white-space: nowrap; }
 .followed-add .primary-button { min-height: 36px; font-size: 12px; }
 .followed-problem { margin: -6px 4px 0; font-size: 12px; }
+.followed-removed { margin: 0 4px; color: var(--muted); font-size: 12px; }
 .followed-filter { color: var(--muted); font-size: 12px; }
 .followed-filter input:not([type="checkbox"]) { height: 28px; font-size: 12px; }
 .followed-empty { margin: 0 4px; color: var(--muted); font-size: 12px; line-height: 1.7; }

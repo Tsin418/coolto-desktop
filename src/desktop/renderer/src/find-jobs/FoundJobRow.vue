@@ -10,9 +10,9 @@ defineEmits<{ open: []; pick: [on: boolean] }>();
 
 <template>
   <li class="found-job-row" :class="{ active, dismissed: job.dismissed }">
-    <input type="checkbox" :checked="picked" :disabled="Boolean(job.jdId)" :aria-label="$tf('选择 {title}', { title: job.title })"
+    <input type="checkbox" tabindex="0" :checked="picked" :disabled="Boolean(job.jdId)" :aria-label="$tf('选择 {title}', { title: job.title })"
       @change="$emit('pick', ($event.target as HTMLInputElement).checked)" />
-    <button class="found-job-open" type="button" :aria-current="active ? 'true' : undefined" @click="$emit('open')">
+    <button class="found-job-open" type="button" :data-job="job.id" :aria-current="active ? 'true' : undefined" @click="$emit('open')">
       <span class="found-job-title"><strong>{{ job.title }}</strong><span v-if="job.isNew && !job.jdId" class="found-job-new">{{ $t('新') }}</span></span>
       <small>{{ [hideCompany ? '' : job.company, placeLabel(job)].filter(Boolean).join(' · ') }}</small>
       <span class="found-job-facts">
