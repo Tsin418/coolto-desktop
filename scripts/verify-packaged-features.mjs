@@ -32,6 +32,7 @@ import { ask, openLastChat, says } from "./support/packaged-checks/common.mjs";
 import { importFile, recognizeImage } from "./support/packaged-checks/imports.mjs";
 import { jobByHand, jobFromText, matchReport } from "./support/packaged-checks/jobs.mjs";
 import { applyFromPanel, interviewFromNotice, interviewOnToday, saveCommonAnswer, searchAndSaveJob } from "./support/packaged-checks/pipeline.mjs";
+import { applyOneAfterAnother, offerFromNotice } from "./support/packaged-checks/queue-offer.mjs";
 import { exportBelowStandard, exportResume, generateResume, resumeFonts, saveResume } from "./support/packaged-checks/resumes.mjs";
 import { appOpens, bundledFiles, nativeModule, saveProvider, skipTour, updateCheck } from "./support/packaged-checks/start.mjs";
 
@@ -94,6 +95,8 @@ try {
   await check("interview from a pasted notice", interviewFromNotice);
   await check("interview on today's page", interviewOnToday);
   await check("common answer saved", saveCommonAnswer);
+  await check("jobs applied for one after another", applyOneAfterAnother);
+  await check("offer from a pasted notice", offerFromNotice);
   await check("native module", nativeModule);
   await check("update check", updateCheck);
   // These come while the reminder is still ahead.
