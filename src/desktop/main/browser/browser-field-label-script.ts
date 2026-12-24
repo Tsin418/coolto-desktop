@@ -145,6 +145,13 @@ export const FIELD_LABEL_SCRIPT = `
     }
     return () => false;
   };
+  /** Some forms caption a group of choices with a label or a line instead of a legend. */
+  const headingOf = (set) => {
+    const first = set.children[0];
+    return first && /^(?:LABEL|H[1-6]|P|DIV|SPAN)$/.test(first.tagName) && !first.control &&
+      !first.querySelector('input,textarea,select,[role="radio"],[role="checkbox"]') &&
+      set.querySelectorAll('input[type="radio"],input[type="checkbox"]').length > 1 ? first : null;
+  };
   /** A radio or checkbox has two names: its own answer and the question above the group. */
   const choiceParts = (el) => {
     if (!isChoice(el)) return {};
@@ -156,7 +163,7 @@ export const FIELD_LABEL_SCRIPT = `
       option = option || labelText(box.innerText);
     }
     const set = el.closest('fieldset');
-    const legend = set && set.querySelector('legend');
+    const legend = set && (set.querySelector('legend') || headingOf(set));
     if (legend && labelText(legend.innerText)) return { option, question: labelText(legend.innerText), node: legend };
     const group = el.closest('[role="radiogroup"]');
     const groupName = group && (labelText(group.getAttribute('aria-label')) || namedBy(group));

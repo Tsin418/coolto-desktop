@@ -27,6 +27,13 @@ const CREDENTIAL = /password|passcode|密码|口令|\botp\b|one.?time (?:pass)?c
 const BANK_ACCOUNT = /银行(?:卡|账|帐)(?:号|户)|(?:储蓄|信用|工资)卡(?:号|账)|\bbank account\b|\b(?:routing|iban|sort code)\b/iu;
 const MALE = /^(?:male|man|男|男性|男士)$/iu;
 const FEMALE = /^(?:female|woman|女|女性|女士)$/iu;
+/**
+ * Age and the other questions of a diversity survey. Only form fields are judged by these: an age
+ * the user saved in "common answers" may still be kept there for copying.
+ */
+const SURVEY_QUESTION = /^age\b|\bage (?:group|range|bracket)\b|\b(?:your|current|candidate) age\b|how old are you|years of age|\byears old\b|年龄|周岁|transgender|\blgbt|neurodiver|do you (?:self )?identify\b|communit(?:y|ies) do you (?:belong|identify)/iu;
+/** Answers that only a diversity survey offers; the question above them may say nothing of it. */
+const SURVEY_ANSWER = /^(?:(?:a )?person with (?:a )?disabilit(?:y|ies)|neurodivergent|veteran|transgender|non-?binary|残疾人|退役军人)$/iu;
 
 /**
  * Date of birth, identity numbers, gender, ethnicity, disability, salary history, one-time codes,
@@ -40,13 +47,14 @@ export function isUserOnlyField(field: PageFieldDescriptor): boolean {
   // "身份信息" captions the block that also holds the name and phone number.
   if (isUserOnlyFieldText(field.group.replace(/身份信息/gu, " "))) return true;
   const choices = field.choices.map((choice) => choice.trim());
+  if (choices.some((choice) => SURVEY_ANSWER.test(choice))) return true;
   return choices.some((choice) => MALE.test(choice)) && choices.some((choice) => FEMALE.test(choice));
 }
 
 export function isUserOnlyFieldText(text: string): boolean {
   const words = readableWords(text);
   return matchesSensitiveIdentityField(words) || matchesPersonalHistoryField(words) ||
-    CREDENTIAL.test(words) || BANK_ACCOUNT.test(words);
+    CREDENTIAL.test(words) || BANK_ACCOUNT.test(words) || SURVEY_QUESTION.test(words);
 }
 
 function isGenderChoice(text: string): boolean {

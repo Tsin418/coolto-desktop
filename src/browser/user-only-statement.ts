@@ -11,6 +11,7 @@ const LEGAL = new RegExp([
   "\\bI (?:have|'ve) read\\b", "\\bconsent(?:s|ing)? to\\b", "\\bby (?:checking|ticking|clicking|selecting)\\b[^.]{0,60}\\b(?:you|i)\\b",
   "\\b(?:agree|accept|acknowledge|read)\\b[^.]{0,80}\\b(?:terms|privacy|polic(?:y|ies)|conditions|agreement|notice|disclaimer|statement)\\b",
   "\\b(?:true|accurate)(?:,| and| &) (?:complete|correct|accurate)\\b",
+  "\\b(?:confirm|certify|declare) that\\b[^.?]{0,80}\\b(?:true|truthful|accurate|correct)\\b",
 ].join("|"), "iu");
 const AGREE_BUTTON =
   /^(?:我)?(?:已阅读并)?(?:同意|接受)(?:并继续|并提交|并.{1,6}|以上.{0,8}|协议|条款|授权)$|^(?:i )?(?:agree|accept)(?: (?:and|&) \w+.{0,20}| to .{1,60}| terms.{0,30})?$|^i (?:agree|accept|consent|acknowledge)\b/iu;

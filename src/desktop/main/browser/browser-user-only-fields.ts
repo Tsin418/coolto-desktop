@@ -115,6 +115,8 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
     choices = Array.from(rootOf(el).querySelectorAll('input[type="radio"]'))
       .filter((item) => item.name === el.name)
       .map((item) => namesOf(item)[0] || String(item.value || ''));
+  } else if (type === 'checkbox' && box) {
+    choices = Array.from(box.querySelectorAll('input[type="checkbox"]')).map((item) => namesOf(item)[0] || '');
   } else if (list) choices = Array.from(list.querySelectorAll('[role="option"]')).map(textOf);
   // Many drawn checkboxes have no label, only the sentence beside them.
   const beside = () => { try { return fieldLabel(el) || textsAround(el, isOther, caption)[0] || ''; } catch (e) { return ''; } };
