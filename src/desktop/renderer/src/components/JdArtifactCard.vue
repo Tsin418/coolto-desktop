@@ -2,15 +2,21 @@
 import { ArrowUpRight, Briefcase, CheckCircle, XCircle } from "@lucide/vue";
 
 import type { JdArtifactData } from "../../../../desktop/shared/types";
+import type { JobStep } from "../chat/job-steps";
 import { translate } from "../i18n/locale";
 import { jdSourceLabel } from "../job-assets/jd-source-label";
+import JobNextSteps from "./JobNextSteps.vue";
 
 defineProps<{
   artifact: JdArtifactData;
+  busy?: boolean;
+  /** The tour shows the card only. */
+  locked?: boolean | undefined;
 }>();
 
 defineEmits<{
   open: [proposalId: string];
+  step: [step: JobStep];
 }>();
 
 function statusLabel(status: JdArtifactData["status"]): string {
@@ -21,6 +27,7 @@ function statusLabel(status: JdArtifactData["status"]): string {
 </script>
 
 <template>
+  <div class="card-with-steps">
   <button
     class="jd-artifact-card"
     :class="{ 'jd-rejected': artifact.status === 'rejected' }"
@@ -58,4 +65,11 @@ function statusLabel(status: JdArtifactData["status"]): string {
       aria-hidden="true"
     />
   </button>
+  <JobNextSteps
+    v-if="artifact.status === 'saved' && artifact.jdId && !locked"
+    :steps="['match', 'generate', 'apply']"
+    :busy="busy"
+    @step="$emit('step', $event)"
+  />
+  </div>
 </template>

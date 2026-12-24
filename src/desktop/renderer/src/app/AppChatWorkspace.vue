@@ -2,17 +2,14 @@
 import { computed } from "vue";
 import type { ChatMessage } from "@desktop/types";
 import {
-  ApprovalResults,
   ChatRunError,
   ChatRunTerminal,
   ChatMessageView,
   EmptyState,
   FillProgressCard,
-  JdArtifactCard,
   JdDetailPanel,
   MarkdownContent,
   MatchReportPanel,
-  ResumeArtifactCard,
   ToolActivity,
 } from "./app-components";
 import type { AppShell } from "./use-app-shell";
@@ -23,13 +20,12 @@ import ResumePreviewOutlet from "./ResumePreviewOutlet.vue";
 import ChatPendingAction from "./ChatPendingAction.vue";
 import ChatComposerHost from "./ChatComposerHost.vue";
 import ChatHeaderHost from "./ChatHeaderHost.vue";
-import MatchReportCards from "./MatchReportCards.vue";
-import ExperienceImportResults from "./ExperienceImportResults.vue";
+import MessageCards from "./MessageCards.vue";
+import { useChatJobs } from "./use-chat-jobs";
 import { rematch } from "./rematch";
 import { regenerateResume } from "./regenerate-resume";
 import { translateSentences } from "../i18n/host-sentences";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
-import { artifactsWithCurrentNames } from "../resume-workspace/artifacts-with-current-names";
 import { editSentMessage } from "../chat/edit-sent-message";
 import { unansweredMessage } from "../chat/chat-session-helpers";
 import { terminalActions } from "../chat/continue-request";
@@ -42,13 +38,17 @@ const props = defineProps<{
   composerGuidedText?: string | undefined;
   composerGuidedHighlight?: boolean;
 }>();
-defineEmits<{
-  apply: [jdId: string];
+const emit = defineEmits<{
   composerFocus: [];
   composerSend: [text: string];
+  /** Everything for one application in one place: the shell opens it. */
+  apply: [jdId: string];
 }>();
 const emptyStages = useEmptyStateStages(() => props.shell.current.value?.messages.length === 0);
 const home = useHomeActions(props.shell, { nextJob: () => emptyStages.nextJob.value, refresh: emptyStages.refresh });
+const jobs = useChatJobs(props.shell, (jdId) => emit("apply", jdId));
+/** The tour shows this page without letting anything start from it. */
+const locked = computed(() => Boolean(props.composerDisabled || props.composerGuided));
 const {
   activeArtifactType,
   activeJd,
@@ -57,10 +57,7 @@ const {
   artifactOpen,
   conversationAttachment,
   current,
-  draftCloudState,
   fillProgress,
-  jdArtifacts,
-  openJdPanel,
   openResumeDraft,
   pendingApproval,
   resolveApproval,
@@ -73,7 +70,6 @@ const {
   streamingText,
   toolRuns,
 } = props.shell;
-const resumeCards = computed(() => artifactsWithCurrentNames(current.value?.resumeArtifacts ?? [], resumeWorkspace.drafts.value));
 /** 合并附件实时状态到消息卡片；liveVersion 保证事件到来时重渲染。 */
 const messagesWithLiveStatus = computed<ChatMessage[]>(() => {
   void conversationAttachment.liveVersion.value;
@@ -123,26 +119,7 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
               />
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
                 <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />
-                <ResumeArtifactCard
-                  v-for="artifact in resumeCards.filter(
-                    (item) => item.anchorMessageId === message.id,
-                  )"
-                  :key="artifact.artifactId"
-                  :artifact="artifact"
-                  :cloud-state="draftCloudState(artifact.artifactId)"
-                  @open="openResumeDraft"
-                />
-                <JdArtifactCard
-                  v-for="jdArtifact in jdArtifacts.filter(
-                    (item) => item.anchorMessageId === message.id,
-                  )"
-                  :key="jdArtifact.proposalId"
-                  :artifact="jdArtifact"
-                  @open="openJdPanel"
-                />
-                <MatchReportCards :shell="shell" :message-id="message.id" />
-                <ApprovalResults :results="current.approvalResults?.filter((item) => item.anchorMessageId === message.id) ?? []" />
-                <ExperienceImportResults :shell="shell" :message-id="message.id" />
+                <MessageCards :shell="shell" :jobs="jobs" :message-id="message.id" :locked="locked" />
               </template>
               <ChatRunTerminal v-if="showRunTerminal" :terminal="current.lastRun!" @continue="continueLastRun" @restart="restartLastRun" @regenerate="regenerateResume(shell, current.lastRun!)" @open-draft="openResumeDraft" />
               <article
@@ -157,30 +134,13 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
                 />
                 <span v-if="running" class="stream-status"><span class="stream-dot" aria-hidden="true" /><span v-if="!toolRuns.length && !streamingText" role="status">{{ $t('正在处理') }}</span><span class="stream-elapsed">{{ streamingElapsed }}</span></span>
               </article>
-              <ResumeArtifactCard
-                v-for="artifact in resumeCards.filter(
-                  (item) => !item.anchorMessageId,
-                )"
-                :key="artifact.artifactId"
-                :artifact="artifact"
-                :cloud-state="draftCloudState(artifact.artifactId)"
-                @open="openResumeDraft"
-              />
-              <JdArtifactCard
-                v-for="jdArtifact in jdArtifacts.filter(
-                  (item) => !item.anchorMessageId,
-                )"
-                :key="jdArtifact.proposalId"
-                :artifact="jdArtifact"
-                @open="openJdPanel"
-              />
-              <MatchReportCards :shell="shell" />
-              <ExperienceImportResults :shell="shell" />
+              <MessageCards :shell="shell" :jobs="jobs" :locked="locked" />
               <ChatRunError v-if="runError" :message="runError" :can-retry="unanswered && !running" @retry="retry" />
               <ChatPendingAction
                 v-if="pendingApproval"
                 :request="pendingApproval"
                 :busy="approvalBusy"
+                :running="running"
                 @decide="resolveApproval"
               />
               <FillProgressCard
@@ -199,6 +159,8 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
           </div>
           <ChatComposerHost
             :shell="shell"
+            :jobs="jobs"
+            :model-missing="emptyStages.stage.value === 'ai_setup'"
             :disabled="composerDisabled || !current"
             :guided="composerGuided"
             :guided-text="composerGuidedText"
@@ -214,12 +176,16 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
         <JdDetailPanel
           v-else-if="artifactOpen && activeArtifactType === 'jd' && activeJd"
           :data="activeJd"
+          :busy="running"
+          :locked="locked"
+          @step="jobs.step($event, { jdId: activeJd.jdId!, title: activeJd.title, company: activeJd.company })"
         />
         <MatchReportPanel
           v-else-if="artifactOpen && activeArtifactType === 'match' && activeMatchReport"
           :data="activeMatchReport"
           :busy="running"
           @rematch="rematch(shell, activeMatchReport)"
+          @apply="$emit('apply', activeMatchReport.jdId)"
           @generate="send(
             translateSentences(buildMatchReportResumeInstruction(activeMatchReport.jdTitle)),
             undefined,

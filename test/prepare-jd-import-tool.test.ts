@@ -103,7 +103,7 @@ test("requirements are mapped with sequential clientIds", async () => {
   assert.equal(reqs[1]?.clientId, "req-2");
 });
 
-test("optional v2Importance and company are set correctly", async () => {
+test("how much a requirement matters is worked out from its importance", async () => {
   const store = new JdProposalStore();
   const approvals = makeApprovalManager(store);
   const tool = createPrepareJdImportTool(store, approvals);
@@ -112,7 +112,8 @@ test("optional v2Importance and company are set correctly", async () => {
 
   const reqs = store.getActive()?.requirements ?? [];
   assert.equal(reqs[0]?.v2Importance, "must_have");
-  assert.equal(reqs[1]?.v2Importance, null);
+  assert.equal(reqs[1]?.v2Importance, "must_have");
+  assert.deepEqual(reqs.map(({ v2Category }) => v2Category), ["qualification", "technology"]);
 });
 
 test("second tool call replaces first proposal", async () => {

@@ -18,6 +18,7 @@ import { AgentRuntimeContextStore } from "./agent-runtime-context-loader.js";
 import { resolveAgentApproval } from "./agent-runtime-approval.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
 import { runAgentPrompt, type AgentRunPersistence } from "./agent-runtime-run.js";
+import { promptSignals } from "./agent-turn-signals.js";
 import { transcriptSoFar, transcriptWithSentMessage } from "./agent-prompt-message.js";
 import { createInterruptedTerminal } from "./agent-runtime-terminal.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
@@ -145,12 +146,12 @@ export class DesktopAgentRuntime {
     // Ordinary prompts always start from host-safe discovery.  A managed task
     // may narrow/expand within its capability grant in the context factory;
     // renderer input has no authority to choose a domain.
-    await context.scopeTools(input.text);
+    const attachments = this.#selectedFiles.list(conversationId)
+      .map((file) => ({ ...file, fileId: file.id, status: "pending" as const }));
+    await context.scopeTools(input.text, promptSignals(input, attachments.length));
     if (context.agent.isRunning) throw new Error("正在处理上一条消息，请稍候再试");
     return runAgentPrompt({
-      input, context, stop, onWaiting,
-      attachments: this.#selectedFiles.list(conversationId)
-        .map((file) => ({ ...file, fileId: file.id, status: "pending" as const })),
+      input, context, stop, onWaiting, attachments,
       attachmentKinds: () => this.#selectedFiles.kinds(conversationId),
       runGate: this.#runGate, traces: this.#traces, resumeDrafts: this.#resumeDrafts,
       conversations: this.#store, persistence: this.#persistence,

@@ -19,6 +19,7 @@ import { ResumeSourceSnapshotBuilder } from "../../resume/source-snapshot.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import { TracedResumeCompiler } from "../../resume/performance/traced-compiler.js";
 import { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
+import type { CapabilityAgentTool } from "../../tools/tool-capabilities.js";
 import { createAgentContextTools } from "./agent-context-tools.js";
 import { ConversationSelectedFiles } from "./conversation-selected-files.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
@@ -45,12 +46,8 @@ import { conversationTracker } from "./mail-connections/conversation-tracker.js"
 import { userMessageTexts } from "./mail-connections/user-message-texts.js";
 import type { InterviewSyncStore } from "./tracker/interview-sync-store.js";
 import type { InterviewProposalService } from "./tracker/interview-proposal-service.js";
-import {
-  contextForChat,
-  contextForManagedTask,
-  toolsForConversationRun,
-  type ManagedConversationToolScope,
-} from "./agent-task/conversation-tool-scope.js";
+import { toolsForConversationRun } from "./agent-task/conversation-tool-scope.js";
+import { ConversationToolbox } from "./agent-task/conversation-toolbox.js";
 import type { DeliveryResumeFileStore } from "../../delivery-resume-files/types.js";
 import type { ExperienceProposalService } from "./experience-library/experience-proposal-service.js";
 import { LocalExperienceMaterialCommitter } from "./experience-library/experience-material-committer.js";
@@ -135,12 +132,19 @@ export class AgentContextFactory {
     const inboxApplicationCandidates = new InboxApplicationCandidateReader(
       conversationId, deps.agentHarness, deps.applications, deps.interviews,
     );
-    const tools = createAgentContextTools({
+    const toolbox = new ConversationToolbox({
+      conversationId, harness: deps.agentHarness, agent: () => agent,
+      activeUrl: () => deps.browserAgentController.getActiveTab()?.url,
+      hasWorkspace: () => workspaceStore.latest() !== undefined,
+      contextWindow: () => modelDependencies.model.contextWindow,
+    }, () => tools);
+    const tools: CapabilityAgentTool[] = createAgentContextTools({
       deps, conversationId, currentUserMessage, selectedFiles,
       proposalStore, jdProposalStore, matchReportStore, workspaceStore,
       resumeCompiler, approvalManager, materialIngestion, taskLifecycle,
       jobScout, inboxSignals, inboxApplicationCandidates, inboxApplication,
-      inboxInterview, mailTrackerUpdates, trackerRecords, applicationSubmission, aiNativeLoops, sourceBuilder,
+      inboxInterview, mailTrackerUpdates, trackerRecords, applicationSubmission, aiNativeLoops, sourceBuilder, toolGroups: toolbox,
+      userTexts: () => userMessageTexts(agent.getMessages()),
       modelId: () => modelDependencies.model.id,
     });
     const taskPolicy = new ManagedTaskPolicyHooks({
@@ -159,7 +163,8 @@ export class AgentContextFactory {
     const agent = createCooltoAgent({
       thinkingLevel: config.thinkingLevel,
       approvalManager,
-      tools,
+      tools: toolsForConversationRun(tools, false),
+      describeRequest: toolbox.describe,
       beforeToolCall: async (call) => await chatUrlGuard(call) ?? taskPolicy.beforeToolCall(call),
       afterToolCall: taskPolicy.afterToolCall,
       shouldStopAfterTurn: createResumeInteractionStop(
@@ -202,23 +207,7 @@ export class AgentContextFactory {
       resumeCompiler,
       jdProposalStore,
       matchReportStore,
-      scopeTools: async (text) => {
-        const task = await deps.agentHarness.tasks.findRunningByConversation(conversationId);
-        const active = task ? await deps.agentHarness.grants.getActive(task.id) : undefined;
-        const managedScope: ManagedConversationToolScope | false = task
-          ? {
-              capabilityProfile: task.capabilityProfile,
-              allowedActions: active?.grant && !active.revocation
-                ? active.grant.allowedActions : [],
-            }
-          : false;
-        // A managed task's capability profile is the authority.  The prompt hint is
-        // renderer input and must not be able to widen a task into another domain.
-        const resolvedContext = task
-          ? contextForManagedTask(task.capabilityProfile)
-          : contextForChat(text, deps.browserAgentController.getActiveTab()?.url, userMessageTexts(agent.getMessages()));
-        agent.setTools(toolsForConversationRun(tools, managedScope, resolvedContext));
-      },
+      scopeTools: toolbox.scope,
       approvalManager,
       experienceSyncProposals: deps.experienceProposals,
       preferences: deps.preferences,

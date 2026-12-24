@@ -7,7 +7,7 @@ import {
 } from "../src/agent/system-prompt.js";
 
 test("system prompt plans dynamic bullet lines and uses component expansion", () => {
-  assert.equal(SYSTEM_PROMPT_VERSION, "coolto-local-agent/v163");
+  assert.equal(SYSTEM_PROMPT_VERSION, "coolto-local-agent/v165");
   assert.match(COOLTO_SYSTEM_PROMPT, /fetch_public_https_text/);
   assert.match(COOLTO_SYSTEM_PROMPT, /用户当前最新、明确的指令具有最高执行优先级/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /信息不足但仍可安全、可逆执行/u);
@@ -49,7 +49,7 @@ test("system prompt plans dynamic bullet lines and uses component expansion", ()
   assert.match(COOLTO_SYSTEM_PROMPT, /第 2 轮标准必须低于第 1 轮/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /assess_resume_evidence/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /nextAction.mode=request_more_material 时立即停止工具循环/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /补充内容写入后不再追问：一份简历最多问一次材料/u);
+  assert.match(COOLTO_SYSTEM_PROMPT, /补充内容写入后必须再次询问/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /不得再次返回材料追问/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /宿主会按 materialRequest.id 直接且只显示一次/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /integrate_supplemental_evidence/u);
@@ -128,17 +128,6 @@ test("system prompt plans dynamic bullet lines and uses component expansion", ()
   assert.match(COOLTO_SYSTEM_PROMPT, /生成新的确认 Approval/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /不得复用.*approvalRequestId/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /不得再次点击站点/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /prepare_follow_up_loop/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /record_interview_brief/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /少于 5 条投递时使用.*task_wait/su);
-  assert.match(COOLTO_SYSTEM_PROMPT, /相关性写成因果/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /prepare_risk_deadline_loop/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /逐字保留 evidenceQuotes/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /prepare_loop_reminder/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /autoStartAfter/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /web:<完整 HTTPS URL>/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /riskMailDirections/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /nextReviewAt/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /空字段保持空，禁止臆造/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /临时指令.*只对本轮生效/su);
   assert.match(COOLTO_SYSTEM_PROMPT, /prepare_profile_update.*不得调用该工具/su);

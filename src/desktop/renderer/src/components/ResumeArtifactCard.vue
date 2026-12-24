@@ -6,14 +6,18 @@ import { translate } from "../i18n/locale";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
+import JobNextSteps from "./JobNextSteps.vue";
 
 defineProps<{
   artifact: ResumeCard;
   cloudState: "local_only" | "synced" | "local_changes" | undefined;
+  /** Saved or exported, and written for a job: it can be sent. */
+  canApply?: boolean | undefined;
 }>();
 
 defineEmits<{
   open: [artifactId: string];
+  apply: [];
 }>();
 
 function stateLabel(
@@ -29,6 +33,7 @@ function stateLabel(
 </script>
 
 <template>
+  <div class="card-with-steps">
   <button
     class="resume-artifact-card"
     type="button"
@@ -65,4 +70,6 @@ function stateLabel(
       aria-hidden="true"
     />
   </button>
+  <JobNextSteps v-if="canApply" :steps="['apply']" @step="$emit('apply')" />
+  </div>
 </template>

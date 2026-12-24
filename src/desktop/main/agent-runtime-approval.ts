@@ -5,6 +5,7 @@ import { announceResumeGenerationStart, buildJdContinuationPrompt, prepareJdCont
 import { compactDuringAgentRun } from "./agent-runtime-compaction.js";
 import { AgentRuntimeEvents } from "./agent-runtime-events.js";
 import { keepSentMessage, textMessage } from "./agent-prompt-message.js";
+import { continuationScope } from "./agent-turn-signals.js";
 import { runContinuationPrompt } from "./agent-runtime-prompt.js";
 import { persistEveryTurn, saveBeforeRun, type AgentRunPersistence } from "./agent-runtime-run.js";
 import { continueAfterResumeAugmentation } from "./resume-augmentation-resolution.js";
@@ -13,7 +14,7 @@ import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
 import { continueAfterResumeStrategyChoice, pendingResumeStrategyChoice } from "./resume-strategy-continuation.js";
 import { activateBestAvailableGeneralResume } from "./resume-strategy-general-selection.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
-import { showNextJob } from "./undecided-jobs-card.js";
+import { showUndecidedJobs } from "./undecided-jobs-card.js";
 import type { ConversationRunGate } from "./conversation-run-gate.js";
 import type { ConversationStore } from "./conversation-store.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
@@ -48,7 +49,7 @@ export async function resolveAgentApproval(options: {
   const unsubscribePersist = persistEveryTurn(options.conversationId, context, options.persistence);
   const unbindCompaction = compactDuringAgentRun(context);
   const saveTranscript = async (cancelled: boolean) => {
-    await showNextJob(context);
+    await showUndecidedJobs(context);
     return options.persistence.enqueue(() =>
       options.conversations.saveMessages(options.conversationId, context.agent.getMessages(),
         undefined, undefined, undefined, createRunTerminalForContext(context, cancelled)));
@@ -57,6 +58,9 @@ export async function resolveAgentApproval(options: {
   try {
     const approval = context.agent.getPendingApprovals()
       .find((request) => request.id === options.requestId);
+    if (!context.agent.isRunning) {
+      await context.scopeTools(...continuationScope(context.agent, options.decision, approval?.actionType));
+    }
     const jdContinuation = prepareJdContinuation(
       context.agent, options.requestId, options.decision,
     );
@@ -91,14 +95,14 @@ export async function resolveAgentApproval(options: {
     });
     // A task is woken by the card itself (bindApprovalTaskWake): prompting the chat too would do the work twice.
     const forTask = approval?.taskId !== undefined;
-    const savedJd = jdContinuation?.getSavedJd();
-    if (savedJd && !isCancelRequested()) {
-      await options.events.emitJdSaved(options.conversationId, options.requestId, savedJd.jdId);
-      if (savedJd.resumeRequested) {
+    const savedJobs = jdContinuation?.getSavedJobs() ?? [];
+    if (savedJobs.length) await options.events.emitJdSaved(options.conversationId, options.requestId, savedJobs);
+    if (savedJobs.length && !isCancelRequested()) {
+      if (jdContinuation?.resumeRequested && savedJobs.length === 1) {
         announceResumeGenerationStart(context.agent, options.events, options.conversationId);
       }
       if (!forTask) await runContinuationPrompt(() => context.agent.prompt(buildJdContinuationPrompt(
-        savedJd, context.jdProposalStore.getWaiting().map(({ title }) => title))));
+        savedJobs, context.jdProposalStore.undecided().map(({ title }) => title))));
     }
     const grantedReason = writeAccessContinuation?.getGrantedReason();
     if (grantedReason && !forTask && !isCancelRequested()) {
@@ -131,7 +135,7 @@ export async function resolveAgentApproval(options: {
     // A model run (custom answer, continuation) refused because Stop fired.
     if (isAgentRunCancelled(error)) return await saveTranscript(true);
     failed = true;
-    await showNextJob(context).catch(() => undefined);
+    await showUndecidedJobs(context).catch(() => undefined);
     await options.persistence.enqueue(() => options.conversations.saveRunTerminal(
       options.conversationId,
       createRunTerminalForContext(context, isCancelRequested(), error),

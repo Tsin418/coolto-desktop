@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { ArrowUp, FileText, Paperclip, Plus, Square, X } from "@lucide/vue";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
+import { ArrowUp, FileText, Paperclip, Square } from "@lucide/vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
+import ComposerAttachment from "./ComposerAttachment.vue";
+import ComposerJobContext from "./ComposerJobContext.vue";
+import ComposerReferenceMenu from "./ComposerReferenceMenu.vue";
 import ComposerResumeContext from "./ComposerResumeContext.vue";
 import IconButton from "./IconButton.vue";
-import ResumePickerPopup from "./ResumePickerPopup.vue";
 import type { ResumeChatReference } from "@desktop/types";
-import { attachmentStatus, fileSize } from "../attachments/attachment-formatters";
 import { keepUnsentText, subscribeComposerDraft, takeUnsentText } from "../chat/composer-draft-channel";
 import { subscribeResumeReference } from "../resume-workspace/resume-reference-channel";
 import { translate } from "../i18n/locale";
 import { isImeComposing } from "../lib/ime-keyboard";
 import { useComposerDrop } from "../chat/use-composer-drop";
 import { useGuidedComposer } from "../chat/use-guided-composer";
+import type { JobStep } from "../chat/job-steps";
 import type { ComposerProps } from "./composer-props";
 
 const props = defineProps<ComposerProps>();
@@ -25,15 +27,20 @@ const emit = defineEmits<{
   clearResumeContext: [];
   requestLocalCopy: [];
   focus: [];
+  /** The user wants to point at a saved job. */
+  pickJob: [];
+  clearJob: [];
+  jobStep: [step: JobStep];
 }>();
 
 /** What a file sent without a word asks for: the two things a file here is for. */
 const ATTACHMENT_ONLY_TEXT = "请看这份附件：如果是我的经历材料，就整理进经历仓库；如果是岗位描述，就帮我保存这个岗位。";
 const text = ref(props.guided ? "" : takeUnsentText());
 const reference = ref<ResumeChatReference>();
-const pickerOpen = ref(false);
 const textarea = useTemplateRef<HTMLTextAreaElement>("textarea");
-const effectiveReference = computed(() => reference.value ?? props.resumeContext);
+/** A message is about one thing: a job that was picked comes before the resume on screen. */
+const effectiveReference = computed(() => props.job ? undefined : reference.value ?? props.resumeContext);
+watch(() => props.job, (job) => { if (job) reference.value = undefined; });
 let unsubscribeReference: (() => void) | undefined;
 let unsubscribeDraft: (() => void) | undefined;
 
@@ -47,11 +54,11 @@ const {
 } = useComposerDrop({
   selectAttachmentFile: (file, others) => emit("selectAttachmentFile", file, others),
   blocked: () => Boolean(props.disabled || props.running || props.guided),
-  selectResumeReference: selectReference,
+  selectResumeReference: pickResume,
 });
 
 onMounted(() => {
-  unsubscribeReference = subscribeResumeReference(selectReference);
+  unsubscribeReference = subscribeResumeReference(pickResume);
   unsubscribeDraft = subscribeComposerDraft(fillDraft);
   resize();
 });
@@ -99,8 +106,8 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 }
 
-function handlePick(selected: ResumeChatReference): void {
-  pickerOpen.value = false;
+function pickResume(selected: ResumeChatReference): void {
+  emit("clearJob");
   selectReference(selected);
 }
 
@@ -117,6 +124,7 @@ function selectReference(selected: ResumeChatReference): void {
 
 <template>
   <footer class="composer-dock" data-testid="chat-composer">
+    <slot name="above" />
     <div
       class="composer"
       data-testid="chat-composer-surface"
@@ -130,34 +138,12 @@ function selectReference(selected: ResumeChatReference): void {
         <FileText :size="14" :stroke-width="1.8" aria-hidden="true" />
         {{ $t('松开后引用到聊天') }}
       </div>
-      <div
+      <ComposerAttachment
         v-if="attachment"
-        class="composer-attachment chrome-enter"
-        data-testid="chat-composer-attachment"
-      >
-        <FileText :size="16" :stroke-width="1.8" aria-hidden="true" />
-        <span class="composer-attachment-copy">
-          <span class="composer-attachment-name">{{ attachment.filename }}</span>
-          <small>
-            {{ $t('仅本机') }} · {{ fileSize(attachment.sizeBytes) }} ·
-            <span :class="`attachment-status-${attachment.status}`">
-              {{ attachmentStatus(attachment) }}
-            </span>
-          </small>
-          <small v-if="attachment.message" class="composer-attachment-message">
-            {{ attachment.message }}
-          </small>
-        </span>
-        <button
-          type="button"
-          :aria-label="$t('移除附件')"
-          :title="$t('移除附件')"
-          :disabled="running"
-          @click="$emit('removeAttachment')"
-        >
-          <X :size="14" :stroke-width="1.8" aria-hidden="true" />
-        </button>
-      </div>
+        :attachment="attachment"
+        :running="running"
+        @remove="$emit('removeAttachment')"
+      />
       <p
         v-if="attachmentError"
         class="composer-attachment-error"
@@ -166,8 +152,15 @@ function selectReference(selected: ResumeChatReference): void {
         {{ attachmentError }}
       </p>
       <slot name="notice" />
+      <ComposerJobContext
+        v-if="job"
+        :job="job"
+        :busy="disabled || running"
+        @clear="$emit('clearJob')"
+        @step="$emit('jobStep', $event)"
+      />
       <ComposerResumeContext
-        v-if="effectiveReference"
+        v-else-if="effectiveReference"
         :reference="effectiveReference"
         :context="!reference && Boolean(resumeContext)"
         :copy-requested="cloudCopyRequested"
@@ -199,12 +192,10 @@ function selectReference(selected: ResumeChatReference): void {
       />
       <div class="composer-actions">
         <div class="composer-left">
-          <IconButton
-            :icon="Plus"
-            :label="$t('选择已有简历')"
+          <ComposerReferenceMenu
             :disabled="disabled || running || guided"
-            :size="17"
-            @click="pickerOpen = true"
+            @resume="pickResume"
+            @job="$emit('pickJob')"
           />
           <IconButton
             :icon="Paperclip"
@@ -239,12 +230,5 @@ function selectReference(selected: ResumeChatReference): void {
         </button>
       </div>
     </div>
-    <Transition name="overlay-fade">
-      <ResumePickerPopup
-        v-if="pickerOpen"
-        @select="handlePick"
-        @close="pickerOpen = false"
-      />
-    </Transition>
   </footer>
 </template>

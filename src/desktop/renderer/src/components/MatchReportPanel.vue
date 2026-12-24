@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircle, BookOpen, CheckCircle, RefreshCw, Sparkles } from "@lucide/vue";
+import { AlertCircle, BookOpen, CheckCircle, RefreshCw, Send, Sparkles } from "@lucide/vue";
 
 import type { MatchReportArtifactData, MatchDimensionScore } from "../../../../desktop/shared/types";
 import { translate } from "../i18n/locale";
@@ -16,6 +16,7 @@ defineProps<{
 defineEmits<{
   generate: [];
   rematch: [];
+  apply: [];
 }>();
 
 function dimensionLabel(key: string): string {
@@ -181,6 +182,9 @@ function confidenceLabel(confidence: MatchReportArtifactData["scoreConfidence"] 
       >
         <Sparkles :size="14" aria-hidden="true" />
         {{ $t('基于此报告生成简历') }}
+      </button>
+      <button v-if="!data.expired" class="secondary-button icon-label" type="button" @click="$emit('apply')">
+        <Send :size="14" aria-hidden="true" />{{ $t('去投递') }}
       </button>
     </footer>
   </aside>

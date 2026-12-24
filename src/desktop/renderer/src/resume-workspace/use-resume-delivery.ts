@@ -22,6 +22,8 @@ interface Options {
 export function useResumeDelivery(options: Options) {
   const exporting = ref(false);
   const exportMessage = ref("");
+  /** Drafts that were written to a file since the app started. */
+  const exportedDrafts = ref<string[]>([]);
   const savingToLibrary = ref(false);
   const saveMessage = ref("");
   const timers: Partial<Record<"save" | "export", ReturnType<typeof setTimeout>>> = {};
@@ -42,6 +44,7 @@ export function useResumeDelivery(options: Options) {
       options.holdTextEdits(sent);
       const result = await sent;
       if (result.status === "exported") {
+        exportedDrafts.value = [...exportedDrafts.value, draft.artifactId];
         show(exportMessage, "export", translateFormat("已导出到 {file}", { file: result.filename }));
       } else if (result.status === "remeasured") {
         options.activeDraft.value = await desktopApi.resumeDrafts.get(draft.artifactId);
@@ -84,7 +87,7 @@ export function useResumeDelivery(options: Options) {
   }
 
   return {
-    exporting, exportMessage, savingToLibrary, saveMessage,
+    exporting, exportMessage, exportedDrafts, savingToLibrary, saveMessage,
     clear,
     exportActiveDraft: () => deliver("export"),
     saveActiveDraft: () => deliver("save"),

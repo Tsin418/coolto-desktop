@@ -27,9 +27,10 @@ function sse(response: ServerResponse, chunks: object[]): void {
   response.end(`${chunks.map((item) => `data: ${JSON.stringify(item)}\n\n`).join("")}data: [DONE]\n\n`);
 }
 
-export const answerText = (text: string): MockAnswer => (_request, response) => sse(response, [
+export const answerText = (text: string, promptTokens = 10): MockAnswer => (_request, response) => sse(response, [
   chunk({ role: "assistant", content: text }),
-  { ...chunk({}, "stop"), usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } },
+  { ...chunk({}, "stop"), usage: {
+    prompt_tokens: promptTokens, completion_tokens: 2, total_tokens: promptTokens + 2 } },
 ]);
 
 /** The call's arguments arrive split over several chunks, as real services send them. */

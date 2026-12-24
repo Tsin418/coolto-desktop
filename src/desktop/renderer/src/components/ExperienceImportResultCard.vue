@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, CheckCircle2, FilePenLine, Send, Sparkles, TriangleAlert } from "@lucide/vue";
+import { ArrowRight, Briefcase, CheckCircle2, FilePenLine, Send, Sparkles, TriangleAlert } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ExperienceImportResultArtifact } from "../../../../import/result-artifact";
@@ -8,13 +8,13 @@ import { resultElementId } from "../app/use-experience-import-navigation";
 import { translateSentences } from "../i18n/host-sentences";
 import { translateFormat } from "../i18n/locale";
 
-const props = defineProps<{ artifact: ExperienceImportResultArtifact }>();
+const props = defineProps<{ artifact: ExperienceImportResultArtifact; busy?: boolean }>();
 defineEmits<{
   open: [artifact: ExperienceImportResultArtifact];
   generateGeneral: [];
   /** Apply with the file as it is. */
   useOriginal: [fileId: string];
-  /** Write a version of it for one job. */
+  /** Write the resume for a job; which one is asked next. */
   tailor: [];
 }>();
 
@@ -54,7 +54,7 @@ const done = computed(() => Boolean(
           <Send :size="15" :stroke-width="1.8" aria-hidden="true" />
           <span>{{ $t('用原简历投') }}</span>
         </button>
-        <button class="approval-button icon-label" type="button" @click="$emit('tailor')">
+        <button class="approval-button icon-label" type="button" data-testid="import-tailor" :disabled="busy" @click="$emit('tailor')">
           <FilePenLine :size="15" :stroke-width="1.8" aria-hidden="true" />
           <span>{{ $t('针对岗位改写') }}</span>
         </button>
@@ -63,11 +63,22 @@ const done = computed(() => Boolean(
         v-else
         class="approval-button primary icon-label"
         type="button"
+        data-testid="import-tailor"
+        :disabled="busy"
+        @click="$emit('tailor')"
+      >
+        <Briefcase :size="15" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ $t('针对岗位改写') }}</span>
+        <ArrowRight :size="15" :stroke-width="1.8" aria-hidden="true" />
+      </button>
+      <button
+        class="approval-button icon-label"
+        type="button"
+        :disabled="busy"
         @click="$emit('generateGeneral')"
       >
         <Sparkles :size="15" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ $t('生成通用简历') }}</span>
-        <ArrowRight :size="15" :stroke-width="1.8" aria-hidden="true" />
       </button>
       <button
         v-if="artifact.saved.length"

@@ -1,12 +1,14 @@
+import type { JdProposal } from "../../jd/types.js";
 import type { JdArtifactData } from "../shared/types.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 
-/** The card of the job the agent just prepared, while its save approval waits for the user. */
-export function pendingJdArtifact(context: ConversationAgentContext): JdArtifactData | undefined {
-  const proposal = context.jdProposalStore.getActive();
-  const approval = proposal && context.agent.getPendingApprovals()
-    .find((item) => item.actionType === "jd.save");
-  if (!approval) return undefined;
+/** The jobs on the card that waits for the user. */
+export function pendingJdArtifacts(context: ConversationAgentContext): JdArtifactData[] {
+  const approval = context.agent.getPendingApprovals().find((item) => item.actionType === "jd.save");
+  return approval ? context.jdProposalStore.undecided().map((proposal) => artifact(proposal, approval)) : [];
+}
+
+function artifact(proposal: JdProposal, approval: { id: string; createdAt: string }): JdArtifactData {
   return {
     proposalId: proposal.id,
     approvalRequestId: approval.id,

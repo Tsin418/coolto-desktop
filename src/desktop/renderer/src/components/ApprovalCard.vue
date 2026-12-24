@@ -8,20 +8,25 @@ import {
   TriangleAlert,
   X,
 } from "@lucide/vue";
-import { nextTick, ref, useId, watch } from "vue";
+import { computed, nextTick, ref, useId } from "vue";
 
 import type {
   DesktopApprovalDecision,
   DesktopApprovalRequest,
 } from "@desktop/types";
 import { isImeComposing } from "../lib/ime-keyboard";
-import { approvalFieldValue, approvalItemTitle } from "../app/approval-field-value";
+import { approvalFieldValue } from "../app/approval-field-value";
+import { translate, translateFormat } from "../i18n/locale";
 import { translateSentences } from "../i18n/host-sentences";
 import { approvalAcceptSelection } from "./approval-selection";
+import { useApprovalChoices } from "./use-approval-choices";
+import ApprovalItems from "./ApprovalItems.vue";
 
 const props = defineProps<{
   request: DesktopApprovalRequest;
   busy?: boolean;
+  /** The Agent may still add to this card. */
+  growing?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -33,18 +38,22 @@ const titleId = useId();
 const descriptionId = useId();
 const customText = ref("");
 const customInput = ref<HTMLTextAreaElement>();
-const selectedCandidates = ref<string[]>([]);
-const profileValues = ref<Record<string, string>>({});
-const selectedProfileFields = ref<string[]>([]);
+const { selectedCandidates, selectedProfileFields, profileValues } = useApprovalChoices(() => props.request);
 
-watch(() => props.request, (request) => {
-  selectedCandidates.value = (request.preview.items ?? [])
-    .filter((item) => item.id && !item.warning).map((item) => item.id!);
-  selectedProfileFields.value = (request.preview.profileFields ?? [])
-    .filter((field) => field.selectedByDefault).map((field) => field.field);
-  profileValues.value = Object.fromEntries((request.preview.profileFields ?? [])
-    .map((field) => [field.field, field.proposedValue]));
-}, { immediate: true });
+/** Several jobs on one card; saving none of them is what "reject" is for. */
+const severalJobs = computed(() =>
+  props.request.actionType === "jd.save" && Boolean(props.request.preview.items?.some((item) => item.id)));
+const acceptLabel = computed(() => {
+  if (props.busy) return translate("正在执行…");
+  return severalJobs.value
+    ? translateFormat("保存 {count} 个岗位", { count: selectedCandidates.value.length }) : translate("接受并执行");
+});
+const status = computed(() => {
+  if (props.busy) return translate("正在执行，请稍候…");
+  if (props.growing) return translate("还在整理，马上就能确认");
+  if (severalJobs.value && !selectedCandidates.value.length) return translate("请至少勾选一个要保存的岗位");
+  return translate("Agent 正在等待你的确认");
+});
 
 async function openCustom(): Promise<void> {
   customOpen.value = true;
@@ -88,7 +97,7 @@ function accept(): void {
       </div>
       <div>
         <h3 :id="titleId">{{ translateSentences(request.title) }}</h3>
-        <p>{{ busy ? $t('正在执行，请稍候…') : $t('Agent 正在等待你的确认') }}</p>
+        <p>{{ status }}</p>
       </div>
     </header>
 
@@ -126,28 +135,7 @@ function accept(): void {
       <p class="approval-preference-explanation">{{ $t(request.preview.preference.explanation) }}</p>
     </section>
 
-    <div
-      v-for="item in request.preview.items ?? []"
-      :key="item.id ?? item.title"
-      class="approval-item"
-    >
-      <label v-if="item.id" class="approval-item-title">
-        <input v-model="selectedCandidates" type="checkbox" :value="item.id" :disabled="Boolean(item.warning)">
-        <strong>{{ item.title }}</strong>
-      </label>
-      <strong v-else>{{ approvalItemTitle(item.title) }}</strong>
-      <p v-if="item.description">{{ $t(item.description) }}</p>
-      <div v-if="item.fields?.length" class="approval-item-fields">
-        <span v-for="field in item.fields" :key="field.label">
-          <small>{{ $t(field.label) }}</small>
-          {{ approvalFieldValue(field) }}
-        </span>
-      </div>
-      <p v-if="item.warning" class="approval-warning icon-label">
-        <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ translateSentences(item.warning) }}</span>
-      </p>
-    </div>
+    <ApprovalItems v-model="selectedCandidates" :items="request.preview.items ?? []" />
 
     <ul v-if="request.preview.warnings?.length" class="approval-notes" :aria-label="$t('确认前请注意')">
       <li v-for="warning in request.preview.warnings" :key="warning">
@@ -161,7 +149,7 @@ function accept(): void {
         class="approval-button primary icon-label"
         data-testid="approval-accept"
         type="button"
-        :disabled="busy"
+        :disabled="busy || growing || (severalJobs && !selectedCandidates.length)"
         @click="accept"
       >
         <LoaderCircle
@@ -172,7 +160,7 @@ function accept(): void {
           aria-hidden="true"
         />
         <Check v-else :size="16" :stroke-width="2" aria-hidden="true" />
-        <span>{{ busy ? $t('正在执行…') : $t('接受并执行') }}</span>
+        <span>{{ acceptLabel }}</span>
         <ArrowRight
           class="action-arrow"
           :size="15"

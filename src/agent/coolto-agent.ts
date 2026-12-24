@@ -5,7 +5,7 @@ import type { ApprovalDecision, ApprovalRequest } from "../approvals/types.js";
 import { modelCallError, OUTPUT_REPETITION_ERROR,
   outputRepetitionError, turnGovernorError } from "./agent-errors.js";
 import { AgentRunSignal } from "./agent-run-signal.js";
-import type { CooltoAgentListener, CooltoAgentOptions } from "./coolto-agent-types.js";
+import type { CooltoAgentListener, CooltoAgentOptions, RequestInstructions } from "./coolto-agent-types.js";
 import { subscribeCooltoAgent } from "./coolto-agent-subscription.js";
 import { askAgain, isLongAnswer, keepAsCutOff, recoverFromOutputRepetition, recoverFromTurnGovernor,
   recoveryRequiresToolCall, recoveryStreamOptions } from "./model-output-recovery.js";
@@ -21,6 +21,8 @@ export class CooltoAgent {
   readonly #turnGovernor: TurnGovernor | undefined;
   readonly #outputRepetitionRecovery: CooltoAgentOptions["outputRepetitionRecovery"];
   readonly #turnGovernorRecovery: CooltoAgentOptions["turnGovernorRecovery"];
+  /** What the next model call carries besides the messages. */
+  readonly #carried: () => RequestInstructions;
   #modelCallCount = 0;
   #stoppedForOutputRepetition = false;
   #outputRepetitionReason: OutputRepetitionReason | undefined;
@@ -35,6 +37,10 @@ export class CooltoAgent {
     this.#turnGovernor = options.turnGovernor;
     this.#outputRepetitionRecovery = options.outputRepetitionRecovery;
     this.#turnGovernorRecovery = options.turnGovernorRecovery;
+    this.#carried = () => {
+      const { systemPrompt, tools, messages } = this.#agent.state;
+      return options.describeRequest?.(tools, messages) ?? { systemPrompt, tools };
+    };
     this.#agent = new Agent({
       initialState: {
         systemPrompt: options.systemPrompt,
@@ -46,7 +52,7 @@ export class CooltoAgent {
       // bare Agent default would silently drop it.
       convertToLlm,
       streamFn: (model, context, streamOptions) => options.streamFn(
-        model, context,
+        model, { ...context, ...this.#carried() },
         recoveryStreamOptions(streamOptions, this.#requireToolCall),
       ),
       // Read-only tools may run together. Tools that mutate a workspace or
@@ -120,9 +126,9 @@ export class CooltoAgent {
   public get toolNames(): string[] {
     return this.#agent.state.tools.map((tool) => tool.name);
   }
-  /** What every request carries besides the messages, for context-size estimates. */
+  /** For context-size estimates. */
   public get instructionText(): string {
-    const { systemPrompt, tools } = this.#agent.state;
+    const { systemPrompt, tools } = this.#carried();
     return systemPrompt + JSON.stringify(tools.map(({ name, description, parameters }) => ({ name, description, parameters })));
   }
   public setTools(tools: AgentTool[]): void {
@@ -192,9 +198,7 @@ export class CooltoAgent {
   /** The answer that is being written at this moment. */
   public get replySoFar(): AgentMessage | undefined { return this.#agent.state.streamingMessage; }
   public replaceMessages(messages: AgentMessage[]): void {
-    if (this.isRunning) {
-      throw new Error("Agent 运行期间不能切换对话");
-    }
+    if (this.isRunning) throw new Error("Agent 运行期间不能切换对话");
     this.#agent.state.messages = structuredClone(messages);
   }
   public getPendingApprovals(): ApprovalRequest[] {

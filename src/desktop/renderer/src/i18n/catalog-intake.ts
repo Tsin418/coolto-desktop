@@ -47,8 +47,6 @@ export const intakeMessages: Record<string, string> = {
   "原始简历已保存": "Original resume saved",
   "原件没有保存：{reason}": "The file was not kept: {reason}",
   "用原简历投": "Apply with this resume",
-  "针对岗位改写": "Rewrite for a job",
+  "针对岗位改写": "Tailor to a job",
   "查看经历": "View experiences",
-  "请根据我的经历，针对下面这个岗位改写我的简历。岗位链接或描述：":
-    "Rewrite my resume for the job below, based on my experiences. Job link or description: ",
 };

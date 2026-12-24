@@ -2,19 +2,24 @@
 import { ArrowUpRight, CheckCircle, AlertCircle, RefreshCw } from "@lucide/vue";
 
 import type { MatchReportArtifactData } from "../../../../desktop/shared/types";
+import type { JobStep } from "../chat/job-steps";
 import {
   canMatchAgain, gapLabel, displayScore, staleReasonText, tierColor, tierLabel,
 } from "../job-assets/match-report-labels";
+import JobNextSteps from "./JobNextSteps.vue";
 
 defineProps<{
   report: MatchReportArtifactData;
   /** A run is going on: no new request can be sent. */
   busy?: boolean;
+  /** The tour shows the card only. */
+  locked?: boolean | undefined;
 }>();
 
 defineEmits<{
   open: [reportId: string];
   rematch: [];
+  step: [step: JobStep];
 }>();
 </script>
 
@@ -78,5 +83,11 @@ defineEmits<{
       <RefreshCw :size="13" aria-hidden="true" />{{ $t('重新匹配') }}
     </button>
   </div>
+  <JobNextSteps
+    v-else-if="!locked"
+    :steps="['generate', 'apply']"
+    :busy="busy"
+    @step="$emit('step', $event)"
+  />
   </div>
 </template>

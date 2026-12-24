@@ -1,5 +1,6 @@
 import type { UserMessage } from "@earendil-works/pi-ai";
 import type { CooltoAgent } from "../../agent/coolto-agent.js";
+import type { TurnSignals } from "../../agent/tool-group-intent.js";
 import type {
   CompactionDependencies,
   ProfilePreferenceCompactionAuthority,
@@ -34,8 +35,8 @@ export interface ConversationAgentContext {
   resumeCompiler: ResumeCompiler;
   jdProposalStore: JdProposalStore;
   matchReportStore: MatchReportStore;
-  /** `text` is what the user sent: a message that carries a mail gets fewer tools. */
-  scopeTools: (text?: string) => Promise<void>;
+  /** Before every run: which tools the chat may use, and which of them a request describes. */
+  scopeTools: (text?: string, signals?: TurnSignals) => Promise<void>;
   approvalManager: ApprovalManager;
   experienceSyncProposals: ResumeExperienceSyncProposalPort;
   preferences: PreferenceReaderV1;
