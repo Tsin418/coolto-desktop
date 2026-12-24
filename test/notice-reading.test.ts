@@ -69,6 +69,7 @@ test("only a job is taken for the role", () => {
     assert.equal(read(`【星河科技】邀请您12月28日14:00参加${kind}面试`).names.roleName, undefined, kind);
   }
   assert.equal(read("【星河科技】邀请您12月28日14:00参加数据分析师的面试").names.roleName, "数据分析师");
+  assert.equal(read("青木游戏的HR小王邀请你参加游戏客户端开发岗位的二面，1月6日14:00").names.roleName, "游戏客户端开发");
   for (const [open, close] of [["“", "”"], ["「", "」"], ["《", "》"]]) {
     assert.equal(read(`青禾生物邀请您参加${open}软件测试工程师${close}岗位的面试，时间：1月5日 10:30`).names.roleName,
       "软件测试工程师", open);
