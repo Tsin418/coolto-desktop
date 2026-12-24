@@ -24,7 +24,8 @@ watch(() => summary.value ? "summary" : props.jdId, async () => {
   armed.value = false;
   await nextTick();
   armed.value = true;
-  sheet.value?.focus({ preventScroll: true });
+  // In a queue the place in it is what changed, so that is where the focus, and a screen reader, goes.
+  (sheet.value?.querySelector<HTMLElement>(".apply-queue-position") ?? sheet.value)?.focus({ preventScroll: true });
 });
 
 useEscapeLayer(() => armed.value, closeApply, { dialog: true });

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { ShieldAlert } from "@lucide/vue";
 import type { BrowserFillLeftView, BrowserFillRecordView } from "@desktop/types";
-import { translate } from "../i18n/locale";
+import { focusComposer } from "../app/focus-composer";
+import { translate, translateFormat } from "../i18n/locale";
+import { announce } from "../lib/announce";
 import FillChecklist from "./FillChecklist.vue";
 const props = defineProps<{
   records: BrowserFillRecordView[];
@@ -50,6 +52,18 @@ const captchaLabel = computed(() => {
       return translate("验证码");
   }
 });
+
+// The card changes while the user is in the browser or the message field.
+watch(() => props.reviewing, (now) => { if (now) announce(translate("请在浏览器页面上逐项审核")); });
+watch(showOutcome, (now) => {
+  if (now && props.left.length) announce(translateFormat("留给你的 {count} 项", { count: props.left.length }));
+});
+
+/** The button goes away with what it dismisses. */
+function dismiss(event: "dismissOutcome" | "dismissCaptcha"): void {
+  if (event === "dismissOutcome") emit("dismissOutcome"); else emit("dismissCaptcha");
+  void focusComposer();
+}
 </script>
 
 <template>
@@ -85,7 +99,7 @@ const captchaLabel = computed(() => {
           accepted: lastOutcome.acceptedCount, rejected: lastOutcome.rejectedCount,
         }) }}
       </span>
-      <button type="button" @click="emit('dismissOutcome')">{{ $t('好的') }}</button>
+      <button type="button" @click="dismiss('dismissOutcome')">{{ $t('好的') }}</button>
     </div>
 
     <template v-if="showOutcome">
@@ -96,7 +110,7 @@ const captchaLabel = computed(() => {
       <span>
         {{ $tf('页面上有 {captcha}，助手不会处理它，请你在浏览器里完成。', { captcha: captchaLabel }) }}
       </span>
-      <button type="button" @click="emit('dismissCaptcha')">{{ $t('好的') }}</button>
+      <button type="button" @click="dismiss('dismissCaptcha')">{{ $t('好的') }}</button>
     </div>
   </div>
 </template>

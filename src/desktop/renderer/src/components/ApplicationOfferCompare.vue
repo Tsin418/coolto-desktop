@@ -39,6 +39,8 @@ useEscapeLayer(() => true, () => emit("close"), { dialog: true });
               <td />
               <th v-for="{ application } in offers" :key="application.id" scope="col">
                 {{ application.companyName }}<span>{{ application.roleName }}</span>
+                <button class="secondary-button" type="button" :aria-label="`${application.offer ? $t('修改') : $t('填写')} · ${application.companyName}`"
+                  @click="emit('edit', application)">{{ application.offer ? $t('修改') : $t('填写') }}</button>
               </th>
             </tr>
           </thead>
@@ -46,12 +48,6 @@ useEscapeLayer(() => true, () => emit("close"), { dialog: true });
             <tr v-for="row in ROWS" :key="row.label">
               <th scope="row">{{ $t(row.label) }}</th>
               <td v-for="{ application, offer } in offers" :key="application.id">{{ row.of(offer) || '—' }}</td>
-            </tr>
-            <tr>
-              <td />
-              <td v-for="{ application } in offers" :key="application.id">
-                <button class="secondary-button" type="button" @click="emit('edit', application)">{{ application.offer ? $t('修改') : $t('填写') }}</button>
-              </td>
             </tr>
           </tbody>
         </table>

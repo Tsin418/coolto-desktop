@@ -117,6 +117,8 @@
 .tracker-note-list article time { color: var(--muted); font-size: 9.5px; }
 .tracker-note-list article > p { margin: 9px 0 0; color: var(--text-soft); font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tracker-child-editor { width: min(560px, 100%); }
+/* In a low window the fields scroll and the buttons stay whole. */
+.tracker-child-editor .dialog-actions { position: sticky; bottom: -20px; z-index: 1; margin: 6px -20px -20px; padding: 11px 20px 20px; background: var(--surface-float); }
 .tracker-child-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .tracker-child-grid label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 11px; }
 .tracker-child-grid > .wide { grid-column: 1 / -1; }

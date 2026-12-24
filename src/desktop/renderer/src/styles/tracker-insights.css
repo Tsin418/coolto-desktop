@@ -62,8 +62,12 @@
 .offer-section .offer-remind:hover { background: var(--surface-strong); color: var(--text); }
 .tracker-child-editor .offer-clear { margin-right: auto; }
 
-.offer-compare { width: min(860px, 100%); }
-.offer-compare-table { max-height: 56vh; margin: 12px 0; overflow: auto; }
+/* The dialog never grows past the window: the rows scroll, the names with their buttons and "close" stay. */
+.offer-compare { width: min(860px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.offer-compare-table { flex: 1 1 auto; min-height: 90px; margin: 12px 0; overflow: auto; }
+.offer-compare .dialog-actions { margin-top: 0; }
+.offer-compare-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-float); }
+.offer-compare-table thead button { margin-top: 6px; min-height: 26px; padding: 0 10px; display: block; font-size: 11.5px; font-weight: 500; }
 .offer-compare-table table { min-width: 100%; border-collapse: collapse; font-size: 12px; }
 .offer-compare-table th,
 .offer-compare-table td { min-width: 150px; max-width: 280px; padding: 9px 12px 9px 0; text-align: left; vertical-align: top; }

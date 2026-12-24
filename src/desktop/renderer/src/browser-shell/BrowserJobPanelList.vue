@@ -6,9 +6,9 @@ import type { usePageJobs } from "./use-page-jobs";
 const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
 const { busy, view, ticked, waiting, chosen, listing, progress, failures } = props.jobs;
 
-/** After a save the failed jobs stay ticked: one button then says it, not two. */
-const onlyFailed = computed(() => failures.value.length > 0 && chosen.value.length === failures.value.length &&
-  failures.value.every(({ url }) => ticked.value.includes(url)));
+/** After a save the failed jobs have their own button; this one comes back when something else is ticked. */
+const onlyFailed = computed(() => failures.value.length > 0 && (!chosen.value.length || chosen.value.length === failures.value.length &&
+  failures.value.every(({ url }) => ticked.value.includes(url))));
 const about = ({ company, location, facts }: BrowserListedJobView): string => [company, location, facts].filter(Boolean).join(" · ");
 </script>
 
