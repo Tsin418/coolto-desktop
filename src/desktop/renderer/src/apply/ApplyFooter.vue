@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Check, Copy, Download, Globe, Mail } from "@lucide/vue";
+import { Check, Copy, Download, Globe, Mail, SquarePen } from "@lucide/vue";
 import { computed, nextTick, useId, useTemplateRef, watch } from "vue";
 
 import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
 import { joinSentences, translate, translateFormat } from "../i18n/locale";
 import { shortDate } from "../job-assets/job-repository-labels";
+import { connectModel } from "../settings/open-settings";
 import { firstClick } from "./first-click";
 import type { ApplyResumeOption } from "./apply-resume-options";
 import type { ApplyActions } from "./use-apply-actions";
@@ -47,6 +48,10 @@ const already = computed(() => last.value
     <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
     <p v-else-if="done" class="apply-done">{{ done }}</p>
     <p v-else-if="blocked" class="apply-note">{{ blocked }}</p>
+    <p v-if="actions.noModel.value" class="apply-warning" role="alert">
+      {{ $t('还没有连接模型，没法帮你填。连接后再点一次，也可以自己填。') }}
+      <button class="repository-link-action" type="button" @click="connectModel()">{{ $t('去连接') }}</button>
+    </p>
     <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ joinSentences(already || $t('同一份简历已经投过这个岗位。'), $t('仍要再记一次吗？')) }}</p>
     <p v-else-if="already" class="apply-note">{{ already }}</p>
     <form v-if="naming" class="apply-company" @submit.prevent="submitName">
@@ -60,6 +65,10 @@ const already = computed(() => last.value
     <div v-else class="apply-row">
       <button :class="started || repeated !== undefined ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
         <component :is="main.icon" :size="15" aria-hidden="true" />{{ $t(busy === 'start' ? '正在准备…' : main.label) }}
+      </button>
+      <button v-if="(way === 'web' || way === 'referral') && job.sourceUrl && repeated === undefined" class="secondary-button icon-label" type="button"
+        :disabled="Boolean(busy)" :title="$t('打开申请页面，用你的资料填写；每一项由你核对，提交由你自己点')" @click="actions.fillForm">
+        <SquarePen :size="15" aria-hidden="true" />{{ $t('帮我填这张表') }}
       </button>
       <template v-if="repeated !== undefined">
         <button ref="cancel" class="secondary-button" type="button" @click="repeated = undefined">{{ $t('取消') }}</button>

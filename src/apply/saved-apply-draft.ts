@@ -1,5 +1,5 @@
 import {
-  APPLY_WAYS, isApplyWay, type ApplyDraft, type ApplyMessage, type ApplyResumeChoice, type ApplySource,
+  APPLY_WAYS, isApplyWay, type ApplyDraft, type ApplyMessage, type ApplyReferral, type ApplyResumeChoice, type ApplySource,
 } from "./apply-types.js";
 
 export const MAX_SUBJECT = 300;
@@ -17,6 +17,7 @@ export function savedApplyDraft(value: unknown): ApplyDraft | null {
   }
   return {
     jdId: record.jdId, way: isApplyWay(record.way) ? record.way : null, resume: savedChoice(record.resume), messages,
+    ...(savedReferral(record.referral) ? { referral: savedReferral(record.referral)! } : {}),
     updatedAt: time(record.updatedAt),
   };
 }
@@ -35,6 +36,12 @@ export function savedMessage(value: unknown): ApplyMessage | null {
     doubts: list(record.doubts).filter((item): item is string => typeof item === "string" && item.length <= 100),
     updatedAt: time(record.updatedAt),
   };
+}
+
+export function savedReferral(value: unknown): ApplyReferral | null {
+  const record = plain(value);
+  return record && typeof record.contact === "string" && typeof record.code === "string" &&
+    record.contact.length <= 240 && record.code.length <= 240 ? { contact: record.contact, code: record.code } : null;
 }
 
 export function savedChoice(value: unknown): ApplyResumeChoice | null {

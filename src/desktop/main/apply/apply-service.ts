@@ -1,7 +1,7 @@
 import type { AgentDependencies } from "../../../agent/create-agent.js";
 import type { ExperienceSearchOptions, ExperienceSearchResult, ExperienceSummary, JdRecord, UserProfile } from "../../../api/types.js";
 import { applyFacts, type ApplyFacts, type ApplyFactSource } from "../../../apply/apply-facts.js";
-import type { ApplyMessage, ApplyResumeChoice, ApplyWay, PostingDelivery } from "../../../apply/apply-types.js";
+import type { ApplyMessage, ApplyReferral, ApplyResumeChoice, ApplyWay, PostingDelivery } from "../../../apply/apply-types.js";
 import { applyTemplates } from "../../../apply/message-template.js";
 import { writeApplyText } from "../../../apply/message-writer.js";
 import { emailsInPosting } from "../../../apply/posting-delivery.js";
@@ -20,6 +20,8 @@ export interface ApplyServiceSources {
   drafts: ApplyDraftStore;
   model(): Pick<AgentDependencies, "model" | "streamFn">;
   openMail(url: string): Promise<void>;
+  /** Who referred the user to this company before, from the records. */
+  referralBefore?(company: string): Promise<ApplyReferral | undefined>;
 }
 
 const PAGE = 100;
@@ -33,7 +35,9 @@ export class ApplyService {
   public async get(jdId: string): Promise<ApplyPackage> {
     const [jd, draft] = await Promise.all([this.sources.jd(jdId), this.sources.drafts.get(jdId)]);
     const { words, attachmentName } = applyTemplates(await this.#facts(jd));
-    return { draft, templates: words, attachmentName, emails: emailsInPosting(jd.rawText) };
+    // Not knowing it does not stop anybody from applying.
+    const referral = draft.referral ?? await this.sources.referralBefore?.(jd.company ?? "").catch(() => undefined);
+    return { draft, templates: words, attachmentName, emails: emailsInPosting(jd.rawText), ...(referral ? { referral } : {}) };
   }
 
   public async saveMessage(jdId: string, way: ApplyWay, message: Omit<ApplyMessage, "updatedAt"> | null): Promise<void> {
@@ -44,7 +48,7 @@ export class ApplyService {
     });
   }
 
-  public async saveChoice(jdId: string, choice: { way?: ApplyWay; resume?: ApplyResumeChoice }): Promise<void> {
+  public async saveChoice(jdId: string, choice: { way?: ApplyWay; resume?: ApplyResumeChoice; referral?: ApplyReferral }): Promise<void> {
     await this.sources.jd(jdId);
     await this.sources.drafts.change(jdId, (draft) => { Object.assign(draft, choice); });
   }

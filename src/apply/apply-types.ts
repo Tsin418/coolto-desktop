@@ -46,11 +46,19 @@ export interface ApplyResumeChoice {
   id: string;
 }
 
+/** Who referred the user and the code they gave, both as typed. */
+export interface ApplyReferral {
+  contact: string;
+  code: string;
+}
+
 /** What the user has decided for one job so far. */
 export interface ApplyDraft {
   jdId: string;
   way: ApplyWay | null;
   resume: ApplyResumeChoice | null;
+  /** Missing while the user has not typed any; empty when they removed what was offered. */
+  referral?: ApplyReferral;
   messages: Partial<Record<ApplyWay, ApplyMessage>>;
   updatedAt: string;
 }

@@ -49,6 +49,10 @@ export function registerBrowserMainIpc(
     if (typeof fillId !== "string" || !/^[\w-]{1,200}$/u.test(fillId)) throw new Error("Invalid field");
     return manager.revealField(fillId);
   });
+  ipcMain.handle(C.fillOpenForm, (event) => {
+    requireMainSender(event, mainContents);
+    return manager.forms.fillWhenShown();
+  });
 }
 
 function requireMainSender(

@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { DRAWING_SCRIPT } from "./browser-arrow-icon.js";
 import { applicationFrame } from "./browser-embedded-form.js";
 import type { ButtonPlace, QuestionsAround } from "./browser-click-target.js";
 import type { FormPageFacts } from "./browser-form-page.js";
@@ -39,6 +40,7 @@ function pageOf(value: unknown): FormPageFacts | undefined {
       tagName: textOf(button.tagName), type: optional(button.type), typeAttribute: optional(button.typeAttribute), role: optional(button.role),
       ariaLabel: textOf(button.ariaLabel), text: textOf(button.text), value: textOf(button.value), name: textOf(button.name),
       id: textOf(button.id), testId: textOf(button.testId), title: textOf(button.title), href: "", className: "", download: false,
+      icon: textOf(button.icon, 600), drawing: pointsOf(button.drawing),
       inForm: button.inForm === true, disabled: button.disabled === true, beside: textOf(button.beside, 1_500),
       steps: Array.isArray(button.steps) ? button.steps.slice(0, 60).map((step) => textOf(step)) : [],
       around: questionsOf(button.around), ...(PLACES.includes(button.place as ButtonPlace) ? { place: button.place as ButtonPlace } : {}),
@@ -56,6 +58,11 @@ function questionsOf(value: unknown): QuestionsAround | null {
   return typeof typed === "number" && typeof chosen === "number" && known !== undefined ? { typed, chosen, gone: gone === true, turns: known } : null;
 }
 
+function pointsOf(value: unknown): Array<[number, number]> {
+  return Array.isArray(value) ? value.slice(0, 400).flatMap((point): Array<[number, number]> =>
+    Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]) ? [[point[0] as number, point[1] as number]] : []) : [];
+}
+
 function recordOf(value: unknown): Record<string, unknown> { return value && typeof value === "object" ? value as Record<string, unknown> : {}; }
 function textOf(value: unknown, limit = 200): string { return typeof value === "string" ? value.slice(0, limit) : ""; }
 function optional(value: unknown): string | null { return typeof value === "string" ? value.slice(0, 200) : null; }
@@ -63,6 +70,7 @@ function optional(value: unknown): string | null { return typeof value === "stri
 const formPageScript = (closely: boolean): string => `(() => {
   if (document.readyState === 'loading') return null;
   ${closely ? STEP_SCRIPT : ""}
+  ${DRAWING_SCRIPT}
   const seen = (el) => { const box = el.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
   const clean = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
   const nameOf = (el) => {
@@ -84,10 +92,15 @@ const formPageScript = (closely: boolean): string => `(() => {
   const buttons = Array.from(document.querySelectorAll('${PAGE_BUTTONS}'))
     .filter(seen).slice(0, 120).map((el) => {
       const typed = (el.tagName === 'BUTTON' || el.tagName === 'INPUT') && typeof el.type === 'string';
-      const goesOn = ${closely} && /下一|下页|继续|繼續|next|continue|proceed|weiter|suivant|siguiente|avanti|volgende|próximo|次|続|다음|계속/i
-        .test([el.innerText, el.value, el.getAttribute('aria-label'), el.title].join(' '));
+      const words = [el.innerText, el.value, el.getAttribute('aria-label'), el.title].join(' ');
+      // A button that may carry nothing but an arrow: its icon is looked at too.
+      const bare = !/[\\p{L}\\p{N}]/u.test(words);
+      const icon = bare ? [el, ...el.querySelectorAll('*')].slice(0, 12).map((item) => String(item.getAttribute('class') || '')).join(' ').slice(0, 600) : '';
+      const drawing = bare ? drawingOf(el) : [];
+      const goesOn = ${closely} && ((bare && (icon.trim() !== '' || drawing.length > 0)) ||
+        /下一|下页|继续|繼續|next|continue|proceed|weiter|suivant|siguiente|avanti|volgende|próximo|次|続|다음|계속/i.test(words));
       return { ...(goesOn ? { beside: around.beside(el), steps: around.steps(el, () => document.body.innerText),
-        around: around.questions(el, false), place: around.place(el) } : {}), tagName: el.tagName, type: typed ? el.type : null, typeAttribute: el.getAttribute('type'), role: el.getAttribute('role'),
+        around: around.questions(el, false), place: around.place(el) } : {}), icon, drawing, tagName: el.tagName, type: typed ? el.type : null, typeAttribute: el.getAttribute('type'), role: el.getAttribute('role'),
         ariaLabel: clean(el.getAttribute('aria-label'), 100), text: clean(el.innerText, 100), value: clean(el.tagName === 'INPUT' ? el.value : '', 100),
         name: clean(el.getAttribute('name'), 100), id: clean(el.id, 100), testId: clean(el.getAttribute('data-testid'), 100), title: clean(el.title, 100),
         disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', inForm: !!((typed && el.form) || el.closest('form')) };

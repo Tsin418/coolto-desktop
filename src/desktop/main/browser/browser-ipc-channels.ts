@@ -15,6 +15,7 @@ export const BROWSER_IPC_CHANNELS = {
   appRequest: "browser:app-request",
   abortFill: "browser:abort-fill",
   revealField: "browser:reveal-field",
+  fillOpenForm: "browser:fill-open-form",
 } as const;
 
 /** 浏览器窗口内 chrome（标签栏 UI）与主进程之间的通道。 */
@@ -98,4 +99,5 @@ export const BROWSER_INVOKE_CHANNELS: BrowserIpcChannel[] = [
   BROWSER_IPC_CHANNELS.getState,
   BROWSER_IPC_CHANNELS.abortFill,
   BROWSER_IPC_CHANNELS.revealField,
+  BROWSER_IPC_CHANNELS.fillOpenForm,
 ];

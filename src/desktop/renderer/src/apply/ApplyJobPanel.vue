@@ -6,6 +6,7 @@ import ApplyDeliveryRules from "./ApplyDeliveryRules.vue";
 import ApplyFooter from "./ApplyFooter.vue";
 import ApplyJobHeader from "./ApplyJobHeader.vue";
 import ApplyMailFields from "./ApplyMailFields.vue";
+import ApplyReferralFields from "./ApplyReferralFields.vue";
 import ApplyResumePicker from "./ApplyResumePicker.vue";
 import ApplyTextEditor from "./ApplyTextEditor.vue";
 import ApplyWayPicker from "./ApplyWayPicker.vue";
@@ -45,7 +46,7 @@ const recipient = computed({
 });
 const actions = useApplyActions({
   job, way, resume, text, jobName, attachmentName, recipient,
-  recorded,
+  recorded, referral: panel.sentReferral, saveReferral: panel.saveReferral, filling: () => emit("close"),
 });
 function recorded(applicationId: string, companyName: string): void {
   const own = carriedResume(resume.value);
@@ -72,6 +73,8 @@ function writeResume(): void {
       <template v-if="job && ready">
         <ApplyDeliveryRules :job="job" :emails="ready.emails" @saved="load" />
         <ApplyWayPicker :model-value="way" @update:model-value="panel.pickWay" />
+        <ApplyReferralFields v-if="panel.showReferral.value" :model-value="panel.referral.value"
+          @update:model-value="panel.typeReferral" @save="panel.saveReferral" />
         <ApplyResumePicker
           :options="resumes" :chosen="resume" :busy="actions.busy.value === 'export'" :exported="actions.exported.value"
           :describe="job.rawText.trim() ? undefined : job.id"
@@ -82,6 +85,7 @@ function writeResume(): void {
           v-if="way === 'email'" v-model:recipient="recipient" v-model:attachment-name="attachmentName"
           :subject="text.text.value.subject" :emails="ready.emails" :job-name="jobName"
           @update:subject="text.edit({ subject: $event })" @copy="actions.copy"
+          :has-resume="Boolean(resume)" :exported="Boolean(actions.exported.value)" :busy="Boolean(actions.busy.value)" @copy-file="actions.copyResumeFile" @show-file="actions.showResumeFile"
         />
         <ApplyTextEditor :key="way" :way="way" :text="text" @copy="actions.copy" />
         <ApplyAnswers v-if="way === 'web'" :url="job.sourceUrl" @copy="actions.copy" />

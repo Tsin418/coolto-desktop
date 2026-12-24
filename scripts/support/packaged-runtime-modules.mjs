@@ -76,6 +76,9 @@ const runtimeNames = (modules) => [...new Set(runtimeSpecifiers(modules).map(pac
 export async function missingFromTree(tree, { root = ROOT, modules, canvas }) {
   const inApp = await closure(tree, runtimeNames(modules), canvas);
   const missing = [...inApp.missing];
+  // The package folder alone is not enough, and the file cannot be tried out for another processor.
+  const native = canvas && `@napi-rs/canvas-${canvas}/skia.${canvas}.node`;
+  if (native && !existsSync(join(tree, "node_modules", native))) missing.push(native);
   const from = createRequire(join(tree, "out", "main", "index.cjs"));
   for (const specifier of runtimeSpecifiers(modules)) {
     try {

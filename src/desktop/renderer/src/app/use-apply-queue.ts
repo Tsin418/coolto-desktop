@@ -4,6 +4,7 @@ import type { JobRepositoryJd } from "@desktop/types";
 import { keptCarried, type ApplyCarried } from "../apply/apply-carry";
 import { rankJobs } from "../apply/apply-priority";
 import { readDirection } from "../apply/read-direction";
+import { searchSaveRun } from "../find-jobs/save-run";
 import { ipcErrorText } from "./ipc-error-text";
 import { desktopApi } from "../lib/desktop-api";
 
@@ -92,6 +93,8 @@ export function useApplyQueue(reportError: (message: string) => void = () => und
     const done = queue.ids.filter(applied).length;
     const skipped = queue.ids.filter((id, at) => at < queue.index && !applied(id)).length;
     summary.value = { applied: done, skipped, left: queue.ids.length - done - skipped };
+    // The search page offered this batch; once its queue is over the offer is too.
+    if (searchSaveRun.batch.value.some((id) => queue.ids.includes(id))) searchSaveRun.batch.value = [];
     state.value = undefined;
   }
 

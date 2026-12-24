@@ -1,5 +1,6 @@
 import type {
   BrowserFillLeftView,
+  BrowserFillStart,
   BrowserFillRecordView,
   BrowserOpenInput,
   BrowserPageHandoffView,
@@ -17,6 +18,8 @@ export interface BrowserDesktopApi {
   abortFill(): Promise<void>;
   /** Shows the field on the page that was filled; false when it is not there any more. */
   revealField(fillId: string): Promise<boolean>;
+  /** Fills the form of the page just opened, through the chat, as the button of the browser window does. */
+  fillOpenForm(): Promise<BrowserFillStart>;
   onStateChanged(listener: (state: BrowserState) => void): () => void;
   onFillProgress(listener: (payload: {
     records: BrowserFillRecordView[];

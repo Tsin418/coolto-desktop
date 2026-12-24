@@ -30,6 +30,7 @@ test("browser shell IPC rejects foreign senders and invalid payloads", () => {
     dismissDownload: (id: string) => calls.push(`dismiss-download:${id}`),
     toggleDownloadPopover: () => calls.push("toggle-downloads"),
     openPageInApp: (intent: string) => calls.push(`open-page-in-app:${intent}`),
+    forms: { guide: { userWentElsewhere: () => calls.push("typed-address") } },
     shellCommands: {
       newTab: () => calls.push("new-tab"),
       searchFind: (query: string) => calls.push(`search:${query}`),
@@ -76,6 +77,7 @@ test("browser shell IPC rejects foreign senders and invalid payloads", () => {
     "new-tab",
     "close:tab-1",
     "select:tab-2",
+    "typed-address",
     "navigate:https://example.com/",
     "height:84.4",
     "search:needle",

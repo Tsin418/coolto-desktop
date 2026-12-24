@@ -1,6 +1,6 @@
 import { savedDelivery } from "../../../apply/saved-delivery.js";
-import { isApplyWay, type ApplyMessage, type ApplyResumeChoice, type ApplyWay, type PostingDelivery } from "../../../apply/apply-types.js";
-import { MAX_BODY, MAX_SUBJECT, savedChoice, savedMessage } from "../../../apply/saved-apply-draft.js";
+import { isApplyWay, type ApplyMessage, type ApplyReferral, type ApplyResumeChoice, type ApplyWay, type PostingDelivery } from "../../../apply/apply-types.js";
+import { MAX_BODY, MAX_SUBJECT, savedChoice, savedMessage, savedReferral } from "../../../apply/saved-apply-draft.js";
 import type { ApplyWriteInput } from "../../shared/types/apply.js";
 
 const MAX_WISH = 500;
@@ -24,13 +24,14 @@ export function parseMessage(value: unknown): { jdId: string; way: ApplyWay; mes
   return { jdId, way: way(record.way), message: rest };
 }
 
-export function parseChoice(value: unknown): { jdId: string; choice: { way?: ApplyWay; resume?: ApplyResumeChoice } } {
-  const record = object(value, ["jdId", "way", "resume"]);
+export function parseChoice(value: unknown): { jdId: string; choice: { way?: ApplyWay; resume?: ApplyResumeChoice; referral?: ApplyReferral } } {
+  const record = object(value, ["jdId", "way", "resume", "referral"]);
   return {
     jdId: parseId(record.jdId),
     choice: {
       ...(record.way === undefined ? {} : { way: way(record.way) }),
       ...(record.resume === undefined ? {} : { resume: resume(record.resume) }),
+      ...(record.referral === undefined ? {} : { referral: referral(record.referral) }),
     },
   };
 }
@@ -87,6 +88,12 @@ function resume(value: unknown): ApplyResumeChoice {
   const choice = savedChoice(value);
   if (!choice) throw new Error("请先选一份简历");
   return choice;
+}
+
+function referral(value: unknown): ApplyReferral {
+  const found = savedReferral(value);
+  if (!found) throw new Error("内推人和内推码都不能超过 240 个字符");
+  return found;
 }
 
 function text(value: unknown, maximum: number, message: string): string {

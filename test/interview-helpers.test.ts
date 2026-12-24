@@ -43,7 +43,7 @@ test("offers: the yearly amount, and what cannot be one is refused", () => {
   assert.equal(yearlySalary({ ...offer, salary: 500_000, salaryPeriod: "year", salaryMonths: 13 }), 500_000);
   assert.equal(yearlySalary(emptyOffer()), undefined);
   assert.deepEqual(parseOffer({ ...offer, city: " 杭州 ", note: " " }), { ...offer, city: "杭州" });
-  for (const wrong of [{ salary: -1 }, { salary: "3w" }, { currency: "BTC" }, { salaryPeriod: "day" }, { replyBy: "2027-02-30" },
+  for (const wrong of [{ salary: -1 }, { salary: "3w" }, { currency: "BTC" }, { salaryPeriod: "week" }, { replyBy: "2027-02-30" },
     { decision: "maybe" }, { salaryMonths: 100 }, { extra: 1 }]) {
     assert.throws(() => parseOffer({ ...offer, ...wrong }), /./u, JSON.stringify(wrong));
   }

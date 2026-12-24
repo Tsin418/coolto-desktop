@@ -150,7 +150,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       executeProposal: unavailable,
     },
     apply: {
-      get: unavailable, saveMessage: unavailable, saveChoice: unavailable, saveDelivery: unavailable, write: unavailable,
+      get: unavailable, saveMessage: unavailable, saveChoice: unavailable, saveDelivery: unavailable, write: unavailable, copyExport: unavailable,
       cancelWrite: unavailable, exportResume: unavailable, showExport: unavailable, openMail: unavailable,
     },
     answers: { list: unavailable, save: unavailable, remove: unavailable, draft: unavailable },
@@ -220,6 +220,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       getState: unavailable,
       abortFill: unavailable,
       revealField: unavailable,
+      fillOpenForm: unavailable,
       onStateChanged: () => () => undefined,
       onFillProgress: () => () => undefined,
       onReviewDecision: () => () => undefined,

@@ -123,8 +123,11 @@ export interface BrowserPageHandoffView {
   /** The last two go on with a form of several pages, after the user went through one of them. */
   intent?: "context" | "analyze_jd" | "fill_form" | "press_next" | "next_page";
   /** The saved job the page belongs to, when it is known. */
-  job?: { title: string; company: string; resumeTitle?: string };
+  job?: { title: string; company: string; resumeTitle?: string; referral?: { contact: string; code: string } };
 }
+
+/** `no_form`: the page shows none yet. `embedded`: the form is another site's, inside the page. */
+export type BrowserFillStart = "filling" | "no_form" | "embedded" | "busy";
 
 export interface BrowserTabState {
   id: string;

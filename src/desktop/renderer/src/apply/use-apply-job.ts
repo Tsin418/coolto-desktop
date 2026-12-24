@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 
-import type { ApplyPackage, ApplyResumeChoice, ApplyWay, JobRepositorySnapshot } from "@desktop/types";
+import type { ApplyPackage, ApplyReferral, ApplyResumeChoice, ApplyWay, JobRepositorySnapshot } from "@desktop/types";
+import { referralFor } from "../../../../apply/referral";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { desktopApi } from "../lib/desktop-api";
 import { applyResumeOptions, chosenResume } from "./apply-resume-options";
@@ -23,6 +24,22 @@ export function useApplyJob(
     pickedWay.value ?? ready.value?.draft.way ?? (job.value ? nextWay(job.value, carried.way) : "web"));
   const resumes = computed(() => snapshot.value ? applyResumeOptions(snapshot.value, jdId) : []);
   const resume = computed(() => chosenResume(resumes.value, pickedResume.value ?? ready.value?.draft.resume ?? null, carried.resume));
+
+  /** Typed here or before; else who referred the user to this company before. */
+  const typedReferral = ref<ApplyReferral>();
+  const ownReferral = computed(() => typedReferral.value ?? ready.value?.draft.referral);
+  const referral = computed<ApplyReferral>(() => typedReferral.value ?? ready.value?.referral ?? { contact: "", code: "" });
+  /** What goes into the record; see `referralFor`. */
+  const sentReferral = computed(() => referralFor(
+    { way: way.value, ...(ownReferral.value ? { referral: ownReferral.value } : {}) }, ready.value?.referral,
+  ));
+  /** The fields also show for another way once something was typed, so nothing goes along unseen. */
+  const showReferral = computed(() => way.value === "referral" || Boolean(ownReferral.value?.contact || ownReferral.value?.code));
+  function typeReferral(value: ApplyReferral): void { typedReferral.value = { ...value }; }
+  async function saveReferral(): Promise<void> {
+    const typed = typedReferral.value;
+    if (typed) await desktopApi.apply.saveChoice({ jdId, referral: { ...typed } }).catch(() => undefined);
+  }
 
   async function load(): Promise<void> {
     const mine = ++turn;
@@ -80,7 +97,10 @@ export function useApplyJob(
   });
   onBeforeUnmount(() => { turn += 1; unsubscribe?.(); });
 
-  return { error, job, load, loading, pickResume, pickWay, ready, resume, resumes, uploadResume, way };
+  return {
+    error, job, load, loading, pickResume, pickWay, ready, resume, resumes, uploadResume, way,
+    referral, saveReferral, sentReferral, showReferral, typeReferral,
+  };
 }
 
 export type ApplyJob = ReturnType<typeof useApplyJob>;

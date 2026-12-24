@@ -7,6 +7,8 @@ export const FORM_INSTRUCTIONS = {
   press_next: "这一页我核对完了。请点「下一步」，接着填写下一页，填完让我逐项核对。只剩提交，或者看不出后面还有没有下一页时停下来，由我自己点。\n{url}",
   next_page: "已经到了申请表的下一页：{title}\n{url}\n请接着填写这一页，填完让我逐项核对。提交由我自己点。",
   for_job: "投递的是岗位“{job}”。",
+  referral_code: "内推码是“{code}”，表里有内推码一栏时填上。",
+  referrer: "内推人是“{name}”，表里问到时填上。",
   with_resume: "需要上传简历时，用“{resume}”。",
   any_resume: "需要上传简历时，先告诉我打算用哪一份。",
 } as const;
@@ -24,6 +26,8 @@ export function formInstruction(
   const { job } = page;
   const about = intent !== "fill_form" ? [] : [
     ...(job ? [format(FORM_INSTRUCTIONS.for_job, { job: plainPageTitle([job.title, job.company].filter(Boolean).join(" · ")) })] : []),
+    ...(job?.referral?.code ? [format(FORM_INSTRUCTIONS.referral_code, { code: plainPageTitle(job.referral.code) })] : []),
+    ...(job?.referral?.contact ? [format(FORM_INSTRUCTIONS.referrer, { name: plainPageTitle(job.referral.contact) })] : []),
     format(job?.resumeTitle ? FORM_INSTRUCTIONS.with_resume : FORM_INSTRUCTIONS.any_resume, { resume: plainPageTitle(job?.resumeTitle ?? "") }),
   ];
   return [format(FORM_INSTRUCTIONS[intent], { title, url: page.url }), ...about].join("\n");

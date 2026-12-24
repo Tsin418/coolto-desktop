@@ -31,6 +31,14 @@ const emit = defineEmits<{
   dismissCaptcha: [];
 }>();
 
+/** A review that ended with the page, not by the user: what was decided until then still counts. */
+const cutShort = computed(() => {
+  const count = (decision: string) => props.reviewed.filter((record) => record.decision === decision).length;
+  const outcome = props.lastOutcome;
+  return outcome && !outcome.acceptedCount && !outcome.rejectedCount && count("pending")
+    ? { accepted: count("accepted"), rejected: count("rejected"), pending: count("pending") } : undefined;
+});
+
 const hasRecords = computed(() => props.records.length > 0);
 const showOutcome = computed(
   () => !hasRecords.value && !props.reviewing && props.lastOutcome !== undefined,
@@ -93,8 +101,11 @@ function dismiss(event: "dismissOutcome" | "dismissCaptcha"): void {
       }) }}
     </p>
 
-    <div v-if="showOutcome && lastOutcome" class="fp-outcome">
-      <span>
+    <div v-if="showOutcome && lastOutcome" class="fp-outcome" :class="{ 'cut-short': cutShort }">
+      <span v-if="cutShort">
+        {{ $tf('页面换了或关掉了，审核提前结束：接受 {accepted} 项，拒绝 {rejected} 项，{pending} 项没确认。请在网页上核对。', cutShort) }}
+      </span>
+      <span v-else>
         {{ $tf('本轮审核完成：接受 {accepted} 项，拒绝 {rejected} 项。最终提交请你手动完成。', {
           accepted: lastOutcome.acceptedCount, rejected: lastOutcome.rejectedCount,
         }) }}
@@ -155,6 +166,7 @@ function dismiss(event: "dismissOutcome" | "dismissCaptcha"): void {
   background: var(--bg);
 }
 .fp-outcome { color: var(--success); }
+.fp-outcome.cut-short { color: var(--warning); }
 .fp-captcha { color: var(--warning); }
 .fp-abort,
 .fp-outcome button,

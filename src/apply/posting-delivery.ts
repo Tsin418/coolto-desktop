@@ -33,7 +33,7 @@ export function payInPosting(rawText: string): string | null {
   for (const line of rawText.normalize("NFKC").replace(/[^\S\n]{2,}/gu, " ").split("\n").slice(0, 400)) {
     const labelled = /薪|待遇|工资|\b(?:pay|salary|compensation)\b/iu.test(line);
     if (!namesPay(line) || (!labelled && line.length > 60)) continue;
-    const pay = factsOf(line).find(namesPay)?.replace(/^(?:月薪|年薪|薪资|薪酬)\s*/u, "").trim();
+    const pay = factsOf(line).find(namesPay)?.replace(/^(?:月薪|年薪|薪资|薪酬)\s*[:：]?\s*/u, "").trim();
     if (pay && (labelled || /k|薪|面议|月|年|天|时|[$£€]/iu.test(pay))) return pay;
   }
   return null;

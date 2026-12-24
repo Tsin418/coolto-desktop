@@ -1,3 +1,4 @@
+import { isArrowOnly } from "./browser-arrow-icon.js";
 import type { ClickTargetHint } from "./browser-click-target.js";
 import { plainWords, shownBy } from "./browser-click-words.js";
 
@@ -23,6 +24,7 @@ export function goOnWord(hint: ClickTargetHint): string {
   const isButton = (["button", "a"].includes(tag) || (tag === "input" && !["radio", "checkbox"].includes(hint.type ?? "")) ||
     ["button", "link"].includes(role)) && !ANSWERS.includes(role) && !hint.isAnswer;
   // Nothing else is written on it. A calendar and pictures have such buttons too.
+  if (isArrowOnly(hint) && !ANSWERS.includes(role) && !hint.isAnswer) return "→";
   if (hint.tagName.toLowerCase() === "button" && shownBy(hint).every((text) => ARROW.test(text)) && shownBy(hint).length) return "→";
   return shownBy(hint).map((text) => plainWords(text).replace(/^[^\p{L}]+|[^\p{L}\p{N}]+$/gu, ""))
     .find((text) => text.length <= 40 && (isButton ? GO_ON : GO_ON_COMMAND).test(text)) ?? "";

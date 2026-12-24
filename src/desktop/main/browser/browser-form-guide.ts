@@ -6,6 +6,7 @@ import {
   formStep, isAnotherPage, isLastLook, leadsOn, looksLikeApplicationForm, mayFollow, nextButton, saysSent, wordsOn,
   type FormPageButton, type FormPageFacts,
 } from "./browser-form-page.js";
+import { namesAnotherJob, startsOver } from "./browser-form-other.js";
 
 export interface FormGuidePorts {
   /** The open web page; nothing for pages of the app itself, and while a task of the assistant fills pages. */
@@ -30,8 +31,11 @@ interface FormOfTab {
   sentAt?: string | undefined;
   /** Closed by the user, or answered, at this address. */
   quietAt?: string | undefined;
-  /** The fields of the page that was gone through last, while its next page is awaited. */
-  awaits?: { fields: string[]; anyForm: boolean; left: number } | undefined;
+  /** The fields of the page that was gone through last, while its next page is awaited. `typed`: the user
+   * gave an address meanwhile, which does not say that the next page is meant. */
+  awaits?: { fields: string[]; anyForm: boolean; left: number; typed?: boolean } | undefined;
+  /** What the first page of this form asked. */
+  first?: string[] | undefined;
   /** Where the form that waits to be sent was filled in. The user may look at other jobs before recording it. */
   filledAt?: string | undefined;
 }
@@ -88,6 +92,13 @@ export class BrowserFormGuide {
     const page = this.ports.page();
     const text = this.view()?.next?.text;
     return page && text ? { contents: page.contents, text } : undefined;
+  }
+
+  /** The user typed an address: what opens now may be anything, also the form of another job. */
+  public userWentElsewhere(): void {
+    const page = this.ports.page();
+    const awaits = page && this.#tabs.get(page.tabId)?.awaits;
+    if (awaits) awaits.typed = true;
   }
 
   /** The user asked for this form to be filled: the count starts again. */
@@ -155,12 +166,15 @@ export class BrowserFormGuide {
     if (goesOn && tab.pages >= MAX_FORM_PAGES) tab.notice = "limit";
     else if (step === "next") {
       tab.notice = "continuing";
+      if (tab.pages === 1) tab.first = facts.fields.map(({ name }) => name);
+      tab.filledAt = facts.url;
       this.ports.goOn("press_next", facts);
     } else {
       // The last button sends the form: do not promise a page that follows.
       tab.notice = step === "next_by_hand" || step === "maybe_last" ? step : "ready";
       tab.next = button && { text: wordsOn(button), ...(button.place ? { place: button.place } : {}) };
       tab.awaits = { fields: facts.fields.map(({ name }) => name), anyForm: goesOn, left: 0 };
+      if (tab.pages === 1) tab.first = tab.awaits.fields;
       tab.filledAt = facts.url;
     }
     this.ports.changed();
@@ -192,7 +206,16 @@ export class BrowserFormGuide {
     }
     // The form of another job is not the next page of this one.
     if (awaits.left >= LOOKS_UNTIL_LEFT) return;
-    if (!(tab.form || (awaits.anyForm && mayFollow(facts))) || !isAnotherPage(awaits.fields, facts)) return;
+    // When in doubt, ask: nothing is filled into what may be another application.
+    const fillable = tab.form || (awaits.anyForm && mayFollow(facts));
+    const other = fillable && facts.url !== tab.filledAt && (awaits.typed === true ||
+      namesAnotherJob(tab.filledAt ?? "", facts.url) || (isAnotherPage(awaits.fields, facts) &&
+        startsOver(tab.first ?? [], facts.fields.map(({ name }) => name))));
+    if (other) {
+      Object.assign(tab, { notice: "other_form", next: undefined, awaits: undefined, filledAt: undefined, pages: 0 });
+      return;
+    }
+    if (!fillable || !isAnotherPage(awaits.fields, facts)) return;
     tab.awaits = undefined;
     tab.form = true;
     if (tab.pages >= MAX_FORM_PAGES) { tab.notice = "limit"; return; }

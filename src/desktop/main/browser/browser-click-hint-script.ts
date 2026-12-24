@@ -1,4 +1,5 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { DRAWING_SCRIPT } from "./browser-arrow-icon.js";
 import { STEP_SCRIPT } from "./browser-step-script.js";
 
 /** One of several alike elements of a form, or anything inside a label or a group of choices. */
@@ -55,7 +56,8 @@ const NAMES_SCRIPT = `
   /** For a button that shows only an icon, the name of the icon. */
   const iconOf = (el, words) => hasWords(words) ? '' : fact(() => [el, ...all(el)].flatMap((item) => [
     attr(item, 'class'), attr(item, 'href') || attr(item, 'xlink:href'), attr(item, 'data-icon'), attr(item, 'data-test-icon'),
-  ].slice(0, item === el ? 1 : 4)).filter(Boolean).join(' ').slice(0, 600), '');
+    item === el ? '' : attr(item, 'data-testid'),
+  ].slice(0, item === el ? 1 : 5)).filter(Boolean).join(' ').slice(0, 600), '');
   /** A small window that asks before something is done; its "OK" alone says nothing. */
   const DIALOG = '[role="dialog"],[role="alertdialog"],dialog,[aria-modal="true"],' +
     '[class*="dialog" i],[class*="modal" i],[class*="popup" i],[class*="popconfirm" i],[class*="confirm" i]';
@@ -97,6 +99,7 @@ const DESCRIBE_SCRIPT = `
       isAnswer: isAnswer(target),
       says: keepWords ? saysOf(target, words) : [],
       icon: keepWords && ['BUTTON', 'A'].includes(target.tagName) || attr(target, 'role') === 'button' ? iconOf(target, words + value) : '',
+      drawing: keepWords && !hasWords(words + value) ? drawingOf(target) : [],
     };
   };
   const isPressed = (el) => ['BUTTON', 'A', 'SUMMARY'].includes(el.tagName) ||
@@ -129,6 +132,7 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
   ${NAMES_SCRIPT}
   ${DESCRIBE_SCRIPT}
   ${STEP_SCRIPT}
+  ${DRAWING_SCRIPT}
   const el = findEl(${JSON.stringify(fillId)});
   if (!el) return null;
   const ownRole = String(el.getAttribute('role') || '').toLowerCase();

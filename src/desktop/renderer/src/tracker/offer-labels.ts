@@ -1,5 +1,5 @@
 import type { ApplicationOffer } from "@desktop/types";
-import { yearlySalary, type OfferCurrency, type OfferDecision } from "../../../../tracker/offer.js";
+import { monthlySalary, yearlySalary, type OfferCurrency, type OfferDecision } from "../../../../tracker/offer.js";
 import { localeCode, localizedRecord, translate, translateFormat } from "../i18n/locale.js";
 
 export const OFFER_DECISION_LABELS = localizedRecord<OfferDecision>({
@@ -11,7 +11,8 @@ export const OFFER_CURRENCY_LABELS = localizedRecord<OfferCurrency>({
 
 export function money(amount: number, currency: OfferCurrency): string {
   return new Intl.NumberFormat(localeCode(), {
-    style: "currency", currency, maximumFractionDigits: 0,
+    // An hourly rate may have cents; a whole figure shows none.
+    style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: amount < 1_000 ? 2 : 0,
   }).format(amount);
 }
 
@@ -20,6 +21,8 @@ export function salaryLabel(offer: ApplicationOffer): string {
   if (offer.salary === null) return "";
   const amount = money(offer.salary, offer.currency);
   if (offer.salaryPeriod === "year") return translateFormat("{amount} 每年", { amount });
+  if (offer.salaryPeriod === "day") return translateFormat("{amount} 每天", { amount });
+  if (offer.salaryPeriod === "hour") return translateFormat("{amount} 每小时", { amount });
   return offer.salaryMonths === null ? translateFormat("{amount} 每月", { amount })
     : translateFormat("{amount} 每月 × {months}", { amount, months: offer.salaryMonths });
 }
@@ -28,6 +31,14 @@ export function yearlyLabel(offer: ApplicationOffer): string {
   const amount = yearlySalary(offer);
   return amount === undefined ? "" : money(amount, offer.currency);
 }
+
+export function monthlyLabel(offer: ApplicationOffer): string {
+  const amount = monthlySalary(offer);
+  return amount === undefined ? "" : money(Math.round(amount), offer.currency);
+}
+
+/** Said wherever a daily or hourly pay is turned into another figure. */
+export const PAY_RULE = "日薪按每月 21.75 个工作日折算，时薪再按每天 8 小时；年薪除以 12。";
 
 /** The package as the employer said it; no figure is worked out from another. */
 export function totalLabel(offer: ApplicationOffer): string {

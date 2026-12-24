@@ -1,6 +1,8 @@
 import type { WebContents } from "electron";
 
-export interface SavedJobOfPage { jdId: string; title: string; company: string; url: string | null; resume?: { id: string; title: string } }
+import type { ApplyReferral } from "../../../apply/apply-types.js";
+
+export interface SavedJobOfPage { jdId: string; title: string; company: string; url: string | null; resume?: { id: string; title: string }; referral?: ApplyReferral }
 export type JobOfPages = (trail: readonly string[]) => Promise<SavedJobOfPage | undefined>;
 
 export function pageTrail(contents: WebContents | undefined, before: readonly string[] = []): string[] {

@@ -4,7 +4,7 @@ import { computed } from "vue";
 import type { ApplicationOffer, ApplicationRecord } from "@desktop/types";
 import { emptyOffer } from "../../../../tracker/offer";
 import { useEscapeLayer } from "../composables/use-escape-layer";
-import { dayText, OFFER_DECISION_LABELS, replyByLabel, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
+import { dayText, OFFER_DECISION_LABELS, replyByLabel, monthlyLabel, PAY_RULE, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
 
 const props = defineProps<{ applications: ApplicationRecord[] }>();
 const emit = defineEmits<{ close: []; edit: [application: ApplicationRecord] }>();
@@ -24,6 +24,12 @@ const offers = computed(() => props.applications.map((application) =>
   ({ application, offer: application.offer ?? emptyOffer() })));
 const mixed = computed(() => new Set(offers.value.filter(({ offer }) => offer.salary !== null || offer.totalPackage !== null)
   .map(({ offer }) => offer.currency)).size > 1);
+
+/** Only worth its row when an offer is quoted by the day or the hour. */
+const byTime = computed(() => offers.value.some(({ offer }) =>
+  offer.salary !== null && (offer.salaryPeriod === "day" || offer.salaryPeriod === "hour")));
+const rows = computed(() => byTime.value
+  ? [ROWS[0]!, { label: "折合每月", of: monthlyLabel }, ...ROWS.slice(1)] : ROWS);
 
 useEscapeLayer(() => true, () => emit("close"), { dialog: true });
 </script>
@@ -45,13 +51,14 @@ useEscapeLayer(() => true, () => emit("close"), { dialog: true });
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in ROWS" :key="row.label">
+            <tr v-for="row in rows" :key="row.label">
               <th scope="row">{{ $t(row.label) }}</th>
               <td v-for="{ application, offer } in offers" :key="application.id">{{ row.of(offer) || '—' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <p v-if="byTime" class="tracker-child-hint">{{ $t(PAY_RULE) }}</p>
       <p v-if="mixed" class="tracker-child-hint">{{ $t('币种不同，没有换算。') }}</p>
       <div class="dialog-actions"><button class="secondary-button" type="button" @click="emit('close')">{{ $t('关闭') }}</button></div>
     </section>

@@ -1,4 +1,4 @@
-import type { ApplicationCreateInput, ApplyResumeChoice, ApplyWay, JobRepositoryJd } from "../../../shared/types.js";
+import type { ApplicationCreateInput, ApplyReferral, ApplyResumeChoice, ApplyWay, JobRepositoryJd } from "../../../shared/types.js";
 
 export const WAY_ORDER: readonly ApplyWay[] = ["web", "chat", "email", "referral", "offline"];
 
@@ -32,12 +32,19 @@ export const DELIVERY_METHODS: Record<ApplyWay, ApplicationCreateInput["delivery
 
 export function appliedRecord(
   jd: Pick<JobRepositoryJd, "id" | "title" | "company" | "targetRole" | "sourceUrl">,
-  way: ApplyWay, resume: ApplyResumeChoice | undefined, now: Date,
+  way: ApplyWay, resume: ApplyResumeChoice | undefined, now: Date, referral?: ApplyReferral,
 ): ApplicationCreateInput {
   return {
     jdId: jd.id, companyName: jd.company?.trim() ?? "", roleName: jd.targetRole?.trim() || jd.title,
     ...(resume ? resume.kind === "library" ? { resumeId: resume.id } : { resumeFileId: resume.id } : {}),
     deliveryMethod: DELIVERY_METHODS[way], targetUrl: jd.sourceUrl, appliedAt: now.toISOString(), source: "manual",
+    ...referralFields(referral),
+  };
+}
+
+export function referralFields(referral: ApplyReferral | undefined): Partial<ApplicationCreateInput> {
+  return {
+    ...(referral?.contact ? { contact: referral.contact } : {}), ...(referral?.code ? { referralCode: referral.code } : {}),
   };
 }
 

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createConfiguredModelDependencies } from "../../../agent/create-configured-dependencies.js";
 import type { ApplyFactSource } from "../../../apply/apply-facts.js";
 import type { ApplyResumeChoice } from "../../../apply/apply-types.js";
+import { companyReferral } from "../../../apply/referral.js";
 import { parseSelectedFile } from "../../../files/parse-selected-file.js";
 import { verifyResumePdfIntegrity } from "../../../resume/export/pdf-integrity.js";
 import type { ResumePdfCompiler } from "../../../resume/export/types.js";
@@ -13,13 +14,14 @@ import {
 } from "./apply-ipc-validation.js";
 import { ApplyResumeExports } from "./apply-resume-exports.js";
 import { ApplyService } from "./apply-service.js";
+import { copyFileToClipboard } from "./copy-file-to-clipboard.js";
 
 export const APPLY_IPC_CHANNELS = [
   "apply:get", "apply:save-message", "apply:save-choice", "apply:save-delivery", "apply:write", "apply:cancel-write",
-  "apply:export-resume", "apply:show-export", "apply:open-mail",
+  "apply:export-resume", "apply:show-export", "apply:copy-export", "apply:open-mail",
 ] as const;
 
-type Services = Pick<UserServices, "applyDrafts" | "jds" | "profiles" | "experiences" | "resumes" | "deliveryResumeFiles">;
+type Services = Pick<UserServices, "applyDrafts" | "jds" | "profiles" | "experiences" | "resumes" | "deliveryResumeFiles" | "applications">;
 
 export function registerApplyIpc(
   ipcMain: IpcMain, servicesForCurrentUser: () => Promise<Services>, compiler: ResumePdfCompiler,
@@ -36,6 +38,7 @@ export function registerApplyIpc(
     version: async (resume) => versionOf(await servicesForCurrentUser(), resume),
     read: async (resume) => readResume(await servicesForCurrentUser(), resume, compiler),
     showInFolder: (path) => shell.showItemInFolder(path),
+    copyFile: copyFileToClipboard,
   });
   ipcMain.handle("apply:get", async (_event, raw: unknown) => (await service()).get(parseId(raw)));
   ipcMain.handle("apply:save-message", async (_event, raw: unknown) => {
@@ -57,6 +60,7 @@ export function registerApplyIpc(
     return exports.save(jdId, resume, name);
   });
   ipcMain.handle("apply:show-export", (_event, raw: unknown) => exports.show(parseId(raw)));
+  ipcMain.handle("apply:copy-export", (_event, raw: unknown) => exports.copy(parseId(raw)));
   ipcMain.handle("apply:open-mail", async (_event, raw: unknown) => {
     const { jdId, to, subject, body } = parseMail(raw);
     return (await service()).openMail(jdId, to, subject, body);
@@ -74,6 +78,8 @@ function createService(current: Services): ApplyService {
     experiences: (options) => current.experiences.searchExperiences(options),
     resumeText: (resume) => resumeText(current, resume),
     drafts: current.applyDrafts,
+    referralBefore: async (company) =>
+      companyReferral((await current.applications.listApplications({ limit: 500 })).items, company),
     model: () => createConfiguredModelDependencies({ modelId: "" }),
     openMail: (url) => shell.openExternal(url).catch(() => {
       throw new Error("没能打开邮件程序。可以把收件人、标题和正文复制到网页邮箱里发送");

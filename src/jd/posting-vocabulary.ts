@@ -17,13 +17,21 @@ const HEADINGS: ReadonlyArray<readonly [PostingHeading, RegExp]> = [
 const PAGE_BUTTON = /^(?:(?:取消|已|立即|继续|一键|我要|点击|微信|扫码|在线|查看|返回|完善|不)*(?:收藏|举报|分享|沟通|聊一聊|感兴趣|投递|投个?简历|投递简历|申请|申请职位|地图|全部|更多|详情|所有职位|列表|在线简历|登录|注册|展开|收起|在看|点赞|首页)|(?:刚刚|今日|昨日|本周|近期|\d+\s*[日天周月]内)(?:活跃|在线)|招聘中|职位|公司|校园|消息|简历|(?:社会|校园|实习生)招聘|(?:easy )?apply(?: now| for this job| on company (?:web)?site| today)?|saved?|share|print|follow|(?:sign|log) (?:in|up)|(?:report|save|share)(?: this)? job|(?:show|see|view|read) (?:more|less|all)(?: jobs| options)?|back to (?:all )?(?:jobs|search|results)|set (?:job )?alert.*|home)$/iu;
 
 const PAY = "(?:月薪|年薪|薪资|薪酬)?\\s*(?:\\d+(?:\\.\\d+)?\\s*(?:k|w|千|万|元)?\\s*[-–—~至]\\s*\\d+(?:\\.\\d+)?\\s*(?:k|w|千|万|元)(?:\\s*[/每]\\s*[月年天时])?(?:以上)?(?:\\s*[·•・*x×]?\\s*\\d{2}\\s*薪)?|(?:薪资)?面议)";
+/** Interns are paid by the day or the hour; an allowance for meals or travel is not the pay. */
+const NO_ALLOWANCE = "(?<!(?:餐|餐费|餐饮|饭|房|租房|车|话|交通|住宿|通勤|通讯|加班)(?:补|费|贴|补贴|补助)\\s*[:：]?\\s*)";
+const FIGURE = "\\d+(?:\\.\\d+)?(?:\\s*[-–—~至]\\s*\\d+(?:\\.\\d+)?)?";
+/** A figure without a word for pay needs its currency: "500/天" may count anything. */
+const MONEY = `(?:[¥￥]\\s?${FIGURE}\\s*元?|${FIGURE}\\s*元)`;
+const PAY_NAME = "(?:日薪|时薪|实习薪资|实习薪酬|实习工资|实习补贴|薪资|薪酬)\\s*[:：]?\\s*";
+const A_TIME = "\\s*(?:[/／]\\s*(?:人[/／])?(?:天|日|小时|时)|每(?:天|日|小时))";
+const PAY_BY_TIME = `${NO_ALLOWANCE}(?:${PAY_NAME}(?:${MONEY}|${FIGURE})${A_TIME}|${MONEY}${A_TIME}|(?:日薪|时薪)\\s*[:：]?\\s*(?:${MONEY}|${FIGURE}))`;
 const PAY_EN = "[$£€]\\s?[\\d,.]+\\s?k?(?:\\s*(?:[-–—]|to)\\s*[$£€]?\\s?[\\d,.]+\\s?k?)?(?:\\s*(?:/|an?|per)\\s*(?:hour|hr|year|yr|month|week|day|annum))?";
 const SPAN = "(?:经验)?\\s*(?:\\d{1,2}\\s*[-–—~至]\\s*\\d{1,2}\\s*年(?:经验)?|\\d{1,2}\\s*年(?:及)?以[上内下]?(?:经验)?|经验不限|不限经验|应届生?|在校[/／]应届)";
 const DEGREE = "(?:学历不限|初中|高中|中专|大专|专科|本科|硕士|研究生|博士|mba)(?:及?以上)?(?:学历)?";
 const TERMS = "全职|兼职|实习|正式|社招|校招|远程|双休|单休|full[- ]time|part[- ]time|contract|internship|temporary|permanent|hybrid|on[- ]?site|in person";
 const COUNT = "招\\s*(?:\\d+|若干)\\s*人|\\d+\\s*[-–]\\s*\\d+\\s*(?:人|岁)|\\d+\\s*人以上|\\d{1,2}[-/.]\\d{1,2}\\s*发布|\\d{1,2}:\\d{2}\\s*发布|(?:刚刚|今日|昨日|本周|\\d+\\s*[日天周月]内)(?:活跃|在线|发布)";
-const FACT = new RegExp(`(?<![\\p{L}\\p{N}])(?:${PAY}|${PAY_EN}|${SPAN}|${DEGREE}|${TERMS}|${COUNT})(?![\\p{L}\\p{N}])`, "giu");
-const PAY_FACT = new RegExp(`(?<![\\p{L}\\p{N}])(?:${PAY}|${PAY_EN})(?![\\p{L}\\p{N}])`, "iu");
+const FACT = new RegExp(`(?<![\\p{L}\\p{N}])(?:${PAY_BY_TIME}|${PAY}|${PAY_EN}|${SPAN}|${DEGREE}|${TERMS}|${COUNT})(?![\\p{L}\\p{N}])`, "giu");
+const PAY_FACT = new RegExp(`(?<![\\p{L}\\p{N}])(?:${PAY_BY_TIME}|${PAY}|${PAY_EN})(?![\\p{L}\\p{N}])`, "iu");
 
 const CITY = "(?:北京|上海|天津|重庆|石家庄|太原|呼和浩特|沈阳|长春|哈尔滨|南京|杭州|合肥|福州|南昌|济南|郑州|武汉|长沙|广州|南宁|海口|成都|贵阳|昆明|拉萨|西安|兰州|西宁|银川|乌鲁木齐|香港|澳门|台北|深圳|苏州|无锡|常州|南通|徐州|扬州|宁波|温州|嘉兴|绍兴|金华|厦门|泉州|青岛|烟台|潍坊|大连|珠海|佛山|东莞|惠州|中山|洛阳|唐山|芜湖|赣州|襄阳|宜昌|株洲|桂林|三亚|绵阳)市?";
 const DISTRICT = "\\p{Script=Han}{2,6}?(?:新区|开发区|高新区|园区|区|县|镇)";
