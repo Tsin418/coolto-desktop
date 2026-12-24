@@ -1,5 +1,6 @@
 /** Saves chosen rows one after the other through the usual writes, and takes a whole batch back. */
 import type { ApplicationTrackerDetail } from "../child-types.js";
+import { recordStamp } from "../record-stamp.js";
 import type { ApplicationCreateInput, ApplicationRecord } from "../types.js";
 import type { SheetRecord } from "./plan.js";
 
@@ -19,7 +20,7 @@ export interface SheetImportPorts {
 export interface ImportedApplication {
   id: string;
   label: string;
-  /** What it looked like when the import was done with it; see `stampOf`. "" if unread: never deleted. */
+  /** What it looked like when the import was done with it; see `recordStamp`. "" if unread: never deleted. */
   stamp: string;
 }
 
@@ -67,13 +68,8 @@ async function create(record: SheetRecord, ports: SheetImportPorts, timezone: st
   return (await ports.applications.executeProposal(proposal.id) as ApplicationRecord).id;
 }
 
-/** Changes when the user, mail or the chat touched the record or something on it. */
-async function stampOf(id: string, ports: SheetImportPorts): Promise<string> {
-  const [application, detail] = await Promise.all([ports.applications.get(id), ports.detail(id)]);
-  const children = [...detail.interviews, ...detail.notes, ...detail.reminders]
-    .map((item) => `${item.id}@${item.updatedAt}`).sort();
-  return [application.updatedAt, application.status, ...children].join("|");
-}
+const stampOf = (id: string, ports: SheetImportPorts): Promise<string> =>
+  recordStamp(id, { get: ports.applications.get, detail: ports.detail });
 
 export interface UndoOutcome {
   removed: number;

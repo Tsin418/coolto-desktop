@@ -36,7 +36,7 @@ export function padSetup(options: { jobs?: Job[]; resumes?: string[] } = {}) {
     answers: async () => structuredClone(answers) as never,
     snapshot: async () => ({
       jds: jobs.map((job) => ({ ...job, applications: applications.filter(({ jdId }) => jdId === job.id).reverse() })),
-      resumes: [], applications: [],
+      resumes: [], applications: [...applications],
       deliveryResumeFiles: (options.resumes ?? []).map((id, index) => ({ id, title: id, slot: index, preferred: index === 0 })),
     }) as never,
     ready: async (jdId) => {
@@ -55,7 +55,8 @@ export function padSetup(options: { jobs?: Job[]; resumes?: string[] } = {}) {
         applications.push({ id: `app-${created.length}`, jdId: String(pending.jdId), updatedAt: "t1", createdAt: "t1", appliedAt: "t1" });
         return { id: `app-${created.length}` };
       },
-      get: async (id) => applications.find((item) => item.id === id)!,
+      get: async (id) => ({ status: "applied", ...applications.find((item) => item.id === id)! }),
+      detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
     },
     copyResume: async (...given) => { copies.push(given); return { filename: "r.pdf", shown: false }; },
     writeText: (value) => { written.push(value); },
