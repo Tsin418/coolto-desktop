@@ -34,6 +34,8 @@ export interface MailTrackerUpdateSource {
   newApplications?: NoticeApplicationWriter;
   /** What the user sent in this conversation, oldest first: the only source of facts. */
   userTexts(): string[];
+  /** The text was pasted as a notice, also when it reads like the user's own words. */
+  pasted?: boolean;
   deviceZone: string;
   now?: () => number;
 }
@@ -62,7 +64,7 @@ export class MailTrackerUpdateService {
     const texts = this.input.userTexts();
     const sources = value.evidenceQuotes.map((quote) => requireQuote(texts, quote, "evidenceQuotes "));
     if (sources.length === 0) throw new Error("evidenceQuotes 至少需要一段原文");
-    const source = strongest(sources.map(noticeSource));
+    const source = strongest(sources.map((text) => this.#sourceOf(text)));
     const saved = (await this.input.applications.listApplications({ limit: 200 })).items;
     const application = value.applicationRef
       ? await this.input.applications.getApplication(this.references.applicationId(value.applicationRef)) : null;
@@ -154,11 +156,16 @@ export class MailTrackerUpdateService {
     return known ? { deadline: null, notes: [] } : found;
   }
 
+  #sourceOf(text: string): NoticeSource {
+    const source = noticeSource(text);
+    return source === "user" && this.input.pasted ? "message" : source;
+  }
+
   /** "明天" in a message that does not say when it was sent. */
   #undated(source: NoticeSource, texts: string[], value: MailUpdateInput): MailUpdateNote[] {
     const today = wallTimeOf(new Date(this.#now()).toISOString(), this.input.deviceZone).slice(0, 10);
     return source === "message" && [value.interview?.timeQuote, value.deadline?.timeQuote].some((quote) =>
-      quote && noticeSource(requireQuote(texts, quote, "timeQuote ")) === "message" && countsFromToday(quote, today))
+      quote && this.#sourceOf(requireQuote(texts, quote, "timeQuote ")) === "message" && countsFromToday(quote, today))
       ? ["day_from_today"] : [];
   }
 

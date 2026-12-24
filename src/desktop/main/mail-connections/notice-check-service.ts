@@ -40,7 +40,7 @@ export class NoticeCheckService {
     if (!target || !("applicationId" in target) && !(target.companyName.trim() && target.roleName.trim())) {
       return { ...base, update: null, problem: null };
     }
-    const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text] });
+    const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
     try {
       const input = await this.#inputFor(reading.update, target, service.references);
       if (!input) return { recognized: false, doubt: "round" };

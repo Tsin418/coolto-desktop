@@ -97,6 +97,14 @@ test("a changed or canceled interview needs exactly one saved round", async () =
     "round two is saved at another time");
 });
 
+test("a chat message with a day counted from today asks the user to check it", async () => {
+  const { notices, apply } = await dialog();
+  const saved = await apply("星河科技", "数据分析师");
+  const view = seen(await notices.check({ text: "你好，周五下午3点来公司面试", target: { applicationId: saved.id } }));
+  assert.equal(facts(view)["原文中的时间"], "周五下午3点来公司面试", "it is somebody else's message");
+  assert.ok(view.update!.warnings.some((item) => /按今天推算/u.test(item)));
+});
+
 test("a time for a round saved without one completes that round", async () => {
   const { notices, apply, interview, interviews } = await dialog();
   const saved = await apply("星河科技", "数据分析师", "interviewing");
