@@ -26,9 +26,9 @@ import { regenerateResume } from "./regenerate-resume";
 import { translateSentences } from "../i18n/host-sentences";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { editSentMessage } from "../chat/edit-sent-message";
-import { unansweredMessage } from "../chat/chat-session-helpers";
+import { saidUsable, unansweredMessage } from "../chat/chat-session-helpers";
 import { terminalActions } from "../chat/continue-request";
-import { polishUnanswered } from "../resume-workspace/polish-resume";
+import { polishAgain, polishUnanswered } from "../resume-workspace/polish-resume";
 import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
 const props = defineProps<{
   shell: AppShell;
@@ -85,7 +85,9 @@ const showRunTerminal = computed(() => {
   const terminal = current.value?.lastRun;
   if (!terminal || terminal.status === "completed" || running.value || runError.value) return false;
   if (terminal.status === "ready_for_approval") return resumeWorkspace.activeDraft.value?.generationReady === true;
-  if (terminal.status === "usable") return Boolean(resumeWorkspace.activeDraft.value?.deliveryManifest);
+  if (terminal.status === "usable") {
+    return Boolean(resumeWorkspace.activeDraft.value?.deliveryManifest) && !saidUsable(current.value!.messages);
+  }
   // A card that waits now is newer than the end of the run before it.
   return !pendingApproval.value;
 });
@@ -99,7 +101,8 @@ const editMessage = (message: ChatMessage) => editSentMessage(message, {
 const { streamingElapsed } = props.shell;
 function sendRequest(text: string): void { void send(translateSentences(text)); }
 const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => polishUnanswered(current.value, props.shell.referenceOf),
-  lastRun: () => current.value?.lastRun, unanswered: () => unanswered.value, resumeTask: props.shell.resumeTask, retry, sendRequest });
+  lastRun: () => current.value?.lastRun, unanswered: () => unanswered.value, resumeTask: props.shell.resumeTask,
+  retry: () => polishAgain({ shell: props.shell, conversation: current.value, referenceOf: props.shell.referenceOf, retry, openDraft: openResumeDraft }), sendRequest });
 </script>
 <template>
       <ChatHeaderHost :shell="shell" @apply="$emit('apply', $event)" />

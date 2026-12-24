@@ -23,6 +23,12 @@ export function unansweredMessage(conversation: ConversationDetail | undefined):
   return last?.role === "user" ? last : undefined;
 }
 
+/** The answer to the last request already says the resume can be used, so the card below need not repeat it. */
+export function saidUsable(messages: readonly Pick<ChatMessage, "role" | "content">[]): boolean {
+  const asked = messages.findLastIndex((message) => message.role === "user");
+  return messages.slice(asked + 1).some((message) => message.role === "assistant" && message.content.includes("简历可以使用"));
+}
+
 /** Below the message the card belonged to; the saved conversation brings the same line back later. */
 export function showApprovalResult(
   conversation: ConversationDetail | undefined, result: ApprovalResultArtifact,
