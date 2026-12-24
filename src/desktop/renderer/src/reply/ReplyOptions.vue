@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Plus, X } from "@lucide/vue";
 
-import { freeSlots } from "../../../../reply/reply-slots.js";
-import { zoneText } from "../../../../reply/reply-time.js";
+import { freeSlots, slotClash } from "../../../../reply/reply-slots.js";
+import { timeText, zoneText } from "../../../../reply/reply-time.js";
 import type { AskItem, ReplyTime } from "../../../../reply/reply-types.js";
 import { resolveInstant, wallTimeOf } from "../../../../tracker/zoned-instant.js";
-import { appLocale } from "../i18n/locale";
+import { appLocale, translate, translateFormat } from "../i18n/locale";
 import { ASK_LABELS } from "./reply-labels";
 import type { Reply } from "./use-reply";
 
@@ -17,6 +17,18 @@ const wall = (at: number) => wallTimeOf(new Date(at).toISOString(), zone.value);
 const zoneName = () => zoneText(zone.value, slots.value[0]?.start ?? Date.now(), appLocale.value === "zh-CN" ? "zh" : "en");
 const minutes = () => (props.reply.interview.value?.durationMinutes ?? 60) * 60_000;
 
+/** A warning only: the user may know better than what is written down. */
+function clash(slot: ReplyTime): string {
+  const found = slotClash(slot, zone.value, data.value?.interviews ?? [], props.reply.interview.value?.id);
+  if (!found) return "";
+  const { scheduledAt, applicationId } = found.interview;
+  const what = {
+    name: data.value?.names.get(applicationId) ?? translate("另一场"),
+    time: timeText(Date.parse(scheduledAt!), zone.value, appLocale.value === "zh-CN" ? "zh" : "en"),
+  };
+  return found.overlaps ? translateFormat("和已记下的面试撞了：{name}，{time}", what)
+    : translateFormat("离已记下的面试不到 30 分钟：{name}，{time}", what);
+}
 function move(index: number, event: Event): void {
   const start = resolveInstant((event.target as HTMLInputElement).value, zone.value);
   if (!Number.isFinite(start)) return;
@@ -41,12 +53,15 @@ function toggle(item: AskItem): void {
 <template>
   <fieldset v-if="kind === 'times'" class="reply-times">
     <legend>{{ $tf('你有空的时间（{zone}）', { zone: zoneName() }) }}</legend>
-    <div v-for="(slot, index) in slots" :key="index" class="reply-time">
-      <input type="datetime-local" :value="wall(slot.start)" :aria-label="$tf('第 {count} 个时间', { count: index + 1 })"
-        @change="move(index, $event)">
-      <button type="button" class="icon-button" :aria-label="$t('去掉这个时间')" :title="$t('去掉这个时间')" @click="remove(index)">
-        <X :size="15" aria-hidden="true" /></button>
-    </div>
+    <template v-for="(slot, index) in slots" :key="index">
+      <div class="reply-time">
+        <input type="datetime-local" :value="wall(slot.start)" :aria-label="$tf('第 {count} 个时间', { count: index + 1 })"
+          @change="move(index, $event)">
+        <button type="button" class="icon-button" :aria-label="$t('去掉这个时间')" :title="$t('去掉这个时间')" @click="remove(index)">
+          <X :size="15" aria-hidden="true" /></button>
+      </div>
+      <p v-if="clash(slot)" class="reply-clash" role="status">{{ clash(slot) }}</p>
+    </template>
     <button v-if="slots.length < 5" type="button" class="loop-inline-action" @click="add">
       <Plus :size="14" aria-hidden="true" />{{ $t('加一个时间') }}</button>
     <p class="reply-note">{{ $t('先按工作日、避开已记下的面试排的；节假日和别的安排请自己看一下。') }}</p>

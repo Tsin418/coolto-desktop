@@ -60,20 +60,24 @@ export function applicationStats(
   const [from, to] = weekOf(now);
   const inWeek = (at: string) => Date.parse(at) >= from && Date.parse(at) < to;
   const heard = new Set([
-    ...[...history.values()].flatMap((own) => standingStatusEvents(own))
+    ...applications.flatMap((item) => standingStatusEvents(history.get(item.id) ?? []).filter((event) => !ofUnknownDay(event, item)))
       .filter((event) => event.toStatus !== "applied" && event.toStatus !== "no_response" && inWeek(event.occurredAt)),
-    ...rounds.filter((item) => inWeek(item.createdAt)),
+    // One that was over before this week was arranged before it, whenever it was written down.
+    ...rounds.filter((item) => inWeek(item.createdAt) && !(item.scheduledAt && Date.parse(item.scheduledAt) < from)),
   ].map((item) => item.applicationId));
   return {
     ...sum(counted),
     heardThisWeek: applications.filter((item) => heard.has(item.id)).length,
-    thisWeek: applications.filter((item) => {
-      const time = Date.parse(item.appliedAt ?? item.createdAt);
-      return time >= from && time < to;
-    }).length,
+    // One whose date nobody knows belongs to no week; the day it was noted down says nothing about it.
+    thisWeek: applications.filter((item) => item.appliedAt !== null && inWeek(item.appliedAt)).length,
     channels: groups(counted, channelOf),
     resumes: groups(counted, resumeOf),
   };
+}
+
+/** Read from a table without a date, together with the application: it bears the time of the import. */
+function ofUnknownDay(event: ApplicationStatusEvent, { appliedAt, createdAt }: ApplicationRecord): boolean {
+  return appliedAt === null && !event.reason && event.occurredAt === createdAt;
 }
 
 export function rate(part: number, total: number): number | null {

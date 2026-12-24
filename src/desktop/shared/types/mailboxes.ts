@@ -23,6 +23,8 @@ export interface MailboxState {
   checking: boolean;
   /** Show a notification of the system when a notice was found. */
   notify: boolean;
+  /** Mailboxes connected before can no longer be read and have to be connected again. */
+  lost?: boolean;
 }
 
 /** A mail that seems to be about an application. Nothing is written before the user has checked it. */

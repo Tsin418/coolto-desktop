@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,7 +29,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
 
 const { ElectronMailboxStore, mailboxesWritten } = await import("../src/desktop/main/mail-connections/mailbox/electron-mailbox-store.js");
 const { MAILBOX_IPC_CHANNELS, mailboxInput, registerMailboxIpc } = await import("../src/desktop/main/mail-connections/mailbox/mailbox-ipc.js");
-const { NO_MAILBOXES } = await import("../src/desktop/main/mail-connections/mailbox/mailbox-state.js");
+const { mailboxState, NO_MAILBOXES, savedMailboxes } = await import("../src/desktop/main/mail-connections/mailbox/mailbox-state.js");
 test.after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
 
 const CODE = "abcdefghijklmnop";
@@ -93,4 +93,20 @@ test("the page can pass on only what the fields hold, and never gets a code back
   await assert.rejects(handlers.get("mailboxes:text")!({}, { id: "m1" }));
   await handlers.get("mailboxes:disconnect")!({}, "m1");
   assert.deepEqual(await files(), []);
+});
+
+test("mailboxes this system can no longer open are reported and kept beside the new file", async () => {
+  const store = new ElectronMailboxStore("https://api.example", "lost", () => true);
+  await store.write(connected());
+  const file = (await files()).find((path) => path.endsWith("mailboxes.coolto"))!;
+  await writeFile(file, "written with another key");
+  const restarted = new ElectronMailboxStore("https://api.example", "lost", () => true);
+  assert.deepEqual(mailboxState(savedMailboxes(await restarted.read()), false).lost, true);
+  await restarted.write(NO_MAILBOXES);
+  assert.equal(await readFile(file, "utf8"), "written with another key", "an empty state must not remove it");
+  await restarted.write(connected());
+  await mailboxesWritten();
+  const kept = (await files()).filter((path) => /mailboxes\.unreadable-\d+\.coolto$/u.test(path));
+  assert.equal(await readFile(kept[0]!, "utf8"), "written with another key");
+  assert.equal(((await restarted.read()) as any).mailboxes.length, 1);
 });

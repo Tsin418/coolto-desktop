@@ -23,7 +23,7 @@ export interface MailboxWatchInput {
   adapter: Pick<ImapInboxAdapter, "fetch" | "hasMore">;
   /** Signs in and opens the inbox, to see whether the address and the code work. */
   probe(account: ImapAccount, signal: AbortSignal): Promise<void>;
-  check(text: string): Promise<NoticeCheckView>;
+  check(text: string, receivedAt: string): Promise<NoticeCheckView>;
   /** Names of the companies in the tracker. */
   companies(): Promise<string[]>;
   clock(): NoticeClock;
@@ -66,6 +66,7 @@ export class MailboxWatch {
     const known = state.mailboxes.find((item) => item.address.toLowerCase() === account.address.toLowerCase());
     if (known) Object.assign(known, account, { problem: null, stopped: false }, known.host === account.host ? {} : { cursor: null });
     else state.mailboxes.push({ ...account, id: randomUUID(), cursor: null, lastCheckedAt: null, problem: null, stopped: false });
+    delete state.lost;
     await this.#save(state);
     const id = (known ?? state.mailboxes.at(-1)!).id;
     void this.#look((item) => item.id === id).catch(() => undefined);
@@ -219,7 +220,7 @@ export class MailboxWatch {
   async #present(notices: readonly SavedNotice[]): Promise<{ notice: SavedNotice; view: FoundNoticeView | null }[]> {
     const result = [];
     for (const notice of notices) {
-      result.push({ notice, view: await presentNotice(notice, this.input.clock(), (text) => this.input.check(text)) });
+      result.push({ notice, view: await presentNotice(notice, this.input.clock(), (text) => this.input.check(text, notice.receivedAt)) });
       // With a thousand applications each one takes a while; the window must not wait for all of them.
       await setImmediate();
     }

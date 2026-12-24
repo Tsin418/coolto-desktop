@@ -65,6 +65,18 @@ test("a reminder of the user moves with its interview, keeps its distance, and c
   assert.equal(hours("前一天准备"), 72);
 });
 
+test("taking a cancel back leaves the reminders the user had canceled before", async () => {
+  const value = await setup();
+  await value.remind("自己取消的", 48, { status: "canceled" });
+  await value.remind("前一天准备", 40);
+  await value.save({ status: "canceled" });
+  // Editing the canceled round must not forget what calling it off closed.
+  await value.save({ status: "canceled", locationOrLink: "张江" });
+  await value.save({ status: "scheduled" });
+  const found = await value.read();
+  assert.deepEqual([found.get("前一天准备")!.status, found.get("自己取消的")!.status], ["scheduled", "canceled"]);
+});
+
 test("nothing is said or written when a save touches neither time nor whether it takes place", async () => {
   const value = await setup();
   await value.remind("前一天准备", 48);

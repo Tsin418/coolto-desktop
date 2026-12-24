@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { chmod, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -22,6 +23,7 @@ import {
   type LocalCreateIdentity,
 } from "./local-create-identity-store.js";
 import { SyncPayloadCodec } from "./payload-codec.js";
+import { StagedWrites } from "./staged-writes.js";
 import { withImmediateTransaction } from "./sqlite-transaction.js";
 import { SyncKeyStore } from "./sync-key-store.js";
 import { SyncRecoveryStore } from "./sync-recovery-store.js";
@@ -43,6 +45,8 @@ export class LocalSyncStore {
   readonly #entities: LocalEntityStore;
   readonly #recovery: SyncRecoveryStore;
   readonly #reminderDeliveries: ReminderDeliveryStore;
+  readonly #staging = new AsyncLocalStorage<StagedWrites>();
+  #turn: Promise<unknown> = Promise.resolve();
 
   private constructor(
     private readonly database: DatabaseSync,
@@ -94,13 +98,37 @@ export class LocalSyncStore {
   }
 
   public enqueue(mutation: EnqueueMutation): string {
+    const staged = this.#staged();
+    if (staged) return staged.add(mutation);
     if (mutation.action === "delete") this.trimmer.schedule();
     return this.#outbox.enqueue(mutation);
   }
 
   public enqueueMany(mutations: readonly EnqueueMutation[]): string[] {
+    const staged = this.#staged();
+    if (staged) return mutations.map((mutation) => staged.add(mutation));
     if (mutations.some((mutation) => mutation.action === "delete")) this.trimmer.schedule();
     return this.#outbox.enqueueMany(mutations);
+  }
+
+  /**
+   * Everything `work` writes is saved in one transaction when it is done, or nothing of it. Two such
+   * works take turns: what the second one checks before it writes includes all of the first.
+   */
+  public atomically<T>(work: () => Promise<T>): Promise<T> {
+    if (this.#staged()) return work();
+    const run = this.#turn.then(() => this.#inOneGo(work));
+    this.#turn = run.catch(() => undefined);
+    return run;
+  }
+
+  async #inOneGo<T>(work: () => Promise<T>): Promise<T> {
+    const staged = new StagedWrites((type, id) => this.#entities.get(type, id));
+    let result: T;
+    try { result = await this.#staging.run(staged, work); } finally { staged.open = false; }
+    staged.assertUntouched();
+    if (staged.mutations.length > 0) this.enqueueMany(staged.mutations);
+    return result;
   }
 
   public resolveCreateIdentity(
@@ -115,20 +143,26 @@ export class LocalSyncStore {
     entityType: SyncEntityType,
     entityId: string,
   ): LocalEntity | undefined {
-    return this.#entities.get(entityType, entityId);
+    return this.#staged()?.get(entityType, entityId) ?? this.#entities.get(entityType, entityId);
   }
   public getEntityOrBlank(entityType: SyncEntityType, entityId: string): LocalEntity | undefined {
-    return this.#entities.getOrBlank(entityType, entityId);
+    return this.#staged()?.get(entityType, entityId) ?? this.#entities.getOrBlank(entityType, entityId);
   }
 
   public listEntities(entityType: SyncEntityType): LocalEntity[] {
-    return this.#entities.list(entityType);
+    const saved = this.#entities.list(entityType);
+    return this.#staged()?.over(entityType, saved) ?? saved;
   }
 
   public listReadableEntities(entityType: SyncEntityType): ReadableEntities {
-    return this.#entities.listReadable(entityType);
+    const { entities, damaged } = this.#entities.listReadable(entityType);
+    return { entities: this.#staged()?.over(entityType, entities) ?? entities, damaged };
   }
-  public liveEntityIds(entityType: SyncEntityType): ReadonlySet<string> { return this.#entities.liveIds(entityType); }
+  public liveEntityIds(entityType: SyncEntityType): ReadonlySet<string> {
+    if (!this.#staged()) return this.#entities.liveIds(entityType);
+    return new Set(this.listReadableEntities(entityType).entities
+      .filter(({ operation }) => operation !== "delete").map(({ entityId }) => entityId));
+  }
   public listSyncIssueIds(entityType: SyncEntityType): string[] { return this.#entities.issueIds(entityType); }
 
   public getSyncIssue(entityType: SyncEntityType, entityId: string): SyncIssue | undefined {
@@ -168,6 +202,11 @@ export class LocalSyncStore {
 
   public muteInterview(interviewId: string, muted: boolean): void {
     this.#reminderDeliveries.setMuted(interviewId, muted, new Date().toISOString());
+  }
+
+  #staged(): StagedWrites | undefined {
+    const staged = this.#staging.getStore();
+    return staged?.open ? staged : undefined;
   }
 
   public purgeLocal(): void {

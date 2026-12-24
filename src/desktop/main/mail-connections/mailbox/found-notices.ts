@@ -1,5 +1,5 @@
 import {
-  mailKey, newsKey, noticeText, readMailNotice, replaces, type MailNotice, type NoticeClock,
+  mailKey, newsKeys, noticeText, readMailNotice, replaces, type MailNotice, type NoticeClock,
 } from "../../../../inbox-signals/mailbox/mailbox-notice.js";
 import { senderAddress } from "../../../../inbox-signals/imap/visible-text.js";
 import type { InboxMessagePayloadV1 } from "../../../../inbox-signals/inbox-signal-types.js";
@@ -19,6 +19,7 @@ export async function presentNotice(
   const read = readMailNotice(notice.text, clock);
   if (!read) return null;
   const view = await check(notice.text);
+  if (view.recognized && view.known) return null;
   const problem = view.recognized ? view.problem ?? "" : "";
   const target = view.recognized ? view.target : null;
   if (read.kind === "canceled") {
@@ -40,17 +41,19 @@ export function addNotice(state: SavedMailboxes, mail: InboxMessagePayloadV1, in
 }): SavedNotice | null {
   const { clock } = input;
   const key = mailKey(mail);
-  const settled = new Set(state.settled.map((item) => item.key));
-  if (settled.has(key) || state.found.some((item) => item.mail === key)) return null;
+  if ([...state.settled, ...state.found.map((item) => ({ key: item.mail }))].some((item) => item.key === key)) return null;
   const text = noticeText(mail, input.companies, clock);
   const read = text === null ? null : readMailNotice(text, clock);
   if (text === null || !read) return null;
-  const news = newsKey(read);
-  if (news && (settled.has(news) || state.found.some((item) => item.news === news))) return null;
+  const news = newsKeys(read);
+  // An interview can be moved back, or arranged again after it was called off. Then what was dealt with
+  // before this mail came says nothing about it; the tracker is asked whether it has it.
+  if (news && (state.settled.some((item) => news.same.includes(item.key) && mail.receivedAt <= item.at) ||
+      state.found.some((item) => keysOf(item).some((own) => news.same.includes(own))))) return null;
   const outdated = outdatedBy(state, read, mail.receivedAt, clock);
-  settle(state, outdated, clock.now);
+  settle(state, outdated, Date.parse(mail.receivedAt));
   const notice = {
-    id: input.id, mailboxId: mail.connectionId, mail: key, news, sender: senderAddress(mail.sender),
+    id: input.id, mailboxId: mail.connectionId, mail: key, news: news?.own.join(" ") ?? null, sender: senderAddress(mail.sender),
     subject: mail.subject.slice(0, 300), text,
     receivedAt: mail.receivedAt, ...outdated.length > 0 ? { replaces: true } : {},
   };
@@ -61,11 +64,13 @@ export function addNotice(state: SavedMailboxes, mail: InboxMessagePayloadV1, in
 /** Takes notices off the list for good: the same mail or the same news does not come back. */
 export function settle(state: SavedMailboxes, notices: readonly SavedNotice[], now: number): void {
   const at = new Date(now).toISOString();
-  for (const { id, mailboxId, mail, news } of notices) {
-    state.found = state.found.filter((item) => item.id !== id);
-    state.settled.push(...[mail, ...news ? [news] : []].map((key) => ({ key, mailboxId, at })));
+  for (const notice of notices) {
+    state.found = state.found.filter((item) => item.id !== notice.id);
+    state.settled.push(...[notice.mail, ...keysOf(notice)].map((key) => ({ key, mailboxId: notice.mailboxId, at })));
   }
 }
+
+function keysOf({ news }: Pick<SavedNotice, "news">): string[] { return news?.split(" ") ?? []; }
 
 /** The one earlier interview a change or a cancellation is about. With several, the user has to say. */
 function outdatedBy(state: SavedMailboxes, later: MailNotice, receivedAt: string, clock: NoticeClock): SavedNotice[] {

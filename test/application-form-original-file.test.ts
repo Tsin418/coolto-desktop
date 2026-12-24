@@ -213,3 +213,17 @@ test("a resume and its kind move together when an edit meets a newer record", as
   const untouched = mergeApplicationUpdate(base, toUpdateInput(applicationFormOf(base)), other);
   assert.deepEqual([untouched?.resumeId, untouched?.resumeFileId], [null, "f-2"]);
 });
+
+test("an application of unknown date can be corrected without inventing one", async (t) => {
+  const { applicationFormOf, toUpdateInput } = await import("../src/desktop/renderer/src/tracker/application-form.js");
+  for (const appliedAt of [null, "2026-12-01T04:00:00.000Z"]) {
+    const current = applicationRecord("app", { appliedAt });
+    const editor = mountSfc(await loadComponent("ApplicationEditorFields"), {
+      references, current, modelValue: applicationFormOf(current),
+    });
+    t.after(editor.unmount);
+    const field = editor.root.byTag("input").find((node) => node.props.type === "datetime-local")!;
+    assert.equal(field.props.required, appliedAt !== null);
+    assert.equal(toUpdateInput(applicationFormOf(current)).appliedAt === null, appliedAt === null);
+  }
+});

@@ -13,6 +13,7 @@ import { savedApplications } from "../../../inbox-signals/saved-applications.js"
 import { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { clashLines } from "../../../inbox-signals/tracker-schedule.js";
 import { localDay } from "../../../tracker/deadlines.js";
+import type { ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import { wallTimeOf } from "../../../tracker/zoned-instant.js";
 import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
@@ -28,7 +29,9 @@ import { searchTracker, type TrackerSearchResult } from "./tracker-search.js";
 export type { MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
 
 export interface MailTrackerUpdateSource {
-  applications: Pick<ApplicationSyncStore, "listApplications" | "getApplication" | "transitionApplication" | "updateApplication">;
+  /** Without `atomically` each change is saved on its own. */
+  applications: Pick<ApplicationSyncStore, "listApplications" | "getApplication" | "transitionApplication" | "updateApplication">
+    & Partial<Pick<ApplicationSyncStore, "atomically">>;
   interviews: Pick<InterviewSyncStore, "list" | "get">;
   interviewProposals: InterviewProposalService;
   reminderProposals: ReminderProposalService;
@@ -41,7 +44,8 @@ export interface MailTrackerUpdateSource {
   now?: () => number;
 }
 
-interface StoredUpdate { view: MailUpdateView; application: ApplicationRecord | null; done: boolean; running?: Promise<void> | undefined }
+/** `notice`: the message somebody sent that the update is read from, which may wait for an answer. */
+interface StoredUpdate { notice?: string | undefined; view: MailUpdateView; application: ApplicationRecord | null; done: boolean; running?: Promise<void> | undefined }
 
 /** Turns news about an application into one Tracker change that waits for the user's approval. */
 export class MailTrackerUpdateService {
@@ -99,24 +103,38 @@ export class MailTrackerUpdateService {
         ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes,
       ]),
     };
-    this.#updates.set(view.id, { view: structuredClone(view), application, done: false });
+    const notice = sources.find((text) => this.#sourceOf(text) !== "user");
+    this.#updates.set(view.id, { view: structuredClone(view), application, done: false, notice });
     return view;
   }
 
   /** `replyBy`: the last day to answer as the user left it; a reminder for another day is not saved. */
-  public async execute(id: string, replyBy?: string | null): Promise<MailUpdateView> {
+  public async execute(id: string, replyBy?: string | null, offer?: ApplicationOffer): Promise<MailUpdateView> {
     const update = this.#updates.get(id);
     if (!update) throw new Error("确认内容已失效，请重新检查");
-    const { deadline } = update.view;
-    if (!update.done && replyBy !== undefined && deadline && localDay(deadline.dueAt) !== replyBy) {
-      update.view.deadline = null;
-    }
+    const due = update.view.deadline;
+    // Only this try leaves it out: after a failed one the user may put the day of the notice back.
+    const deadline = due && (replyBy === undefined || localDay(due.dueAt) === replyBy) ? due : null;
     // Two presses at once write one time.
-    if (!update.done) await (update.running ??= this.#write(update).finally(() => { update.running = undefined; }));
+    if (!update.done) await (update.running ??= this.#save(update, deadline, offer).finally(() => { update.running = undefined; }));
     return structuredClone(update.view);
   }
 
-  async #write(update: StoredUpdate): Promise<void> {
+  /** The message a saved update came from, for the reply to it. */
+  public noticeOf(id: string): string | undefined { return this.#updates.get(id)?.notice; }
+
+  /** All of it in one transaction: a kill or a full disk must not leave half of a notice. */
+  async #save(update: StoredUpdate, deadline: MailDeadline | null, offer: ApplicationOffer | undefined): Promise<void> {
+    const work = (): Promise<ApplicationRecord> => this.#write(update, deadline, offer);
+    const { applications } = this.input;
+    const application = await (applications.atomically ? applications.atomically(work) : work());
+    // Only now is a new application there.
+    Object.assign(update.view, { applicationId: application.id, deadline });
+    update.application = application;
+    update.done = true;
+  }
+
+  async #write(update: StoredUpdate, deadline: MailDeadline | null, offer: ApplicationOffer | undefined): Promise<ApplicationRecord> {
     const { view } = update;
     const { applications, interviews, interviewProposals, reminderProposals } = this.input;
     for (const round of [view.interview?.current, view.finished]) {
@@ -132,9 +150,6 @@ export class MailTrackerUpdateService {
     if (!update.application) assertNotRecorded(view, await savedApplications(applications));
     const application = update.application ?? await this.input.newApplications?.create(view, view.source === "mail");
     if (!application) throw new Error("这里不能新建投递，请先在「投递与面试」里记录");
-    // A second attempt after a failure below goes on with the application that is saved now.
-    Object.assign(view, { applicationId: application.id });
-    update.application = application;
     if (view.clearPendingConfirmation) {
       await applications.updateApplication(application.id, confirmedApplicationUpdate(application));
     }
@@ -152,11 +167,16 @@ export class MailTrackerUpdateService {
       await interviewProposals.execute((current ? await interviewProposals.prepareUpdate(current.id, next)
         : await interviewProposals.prepareCreate(application.id, next)).id);
     }
-    if (view.deadline) {
+    // The same notice may have been confirmed somewhere else while this card waited.
+    if (deadline && !await this.#reminded(application.id, deadline)) {
       await reminderProposals.execute((await reminderProposals.prepareCreate(application.id,
-        reminderInput(view.deadline, this.input.deviceZone))).id);
+        reminderInput(deadline, this.input.deviceZone))).id);
     }
-    update.done = true;
+    if (offer) {
+      const current = await applications.getApplication(application.id);
+      await applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
+    }
+    return application;
   }
 
   async #deadline(
@@ -164,10 +184,15 @@ export class MailTrackerUpdateService {
     reading: Parameters<typeof deadlineFromMail>[1],
   ): Promise<{ deadline: MailDeadline | null; notes: MailUpdateNote[] }> {
     const found = deadlineFromMail(value, reading);
-    const saved = applicationId ? await this.input.reminderProposals.list(applicationId) : [];
-    const known = found.deadline && saved.some((item) => item.status === "scheduled" &&
-      Date.parse(item.remindAt) === Date.parse(found.deadline!.remindAt) && sameTask(item.title, found.deadline!.title));
+    const known = applicationId && found.deadline && await this.#reminded(applicationId, found.deadline);
     return known ? { deadline: null, notes: [] } : found;
+  }
+
+  /** By what is due: the hour of the reminder depends on when the notice was read. */
+  async #reminded(applicationId: string, { dueAt, remindAt, title }: MailDeadline): Promise<boolean> {
+    return (await this.input.reminderProposals.list(applicationId)).some((item) => sameTask(item.title, title) &&
+      (item.dueAt ? Date.parse(item.dueAt) === Date.parse(dueAt)
+        : item.status === "scheduled" && Date.parse(item.remindAt) === Date.parse(remindAt)));
   }
 
   #sourceOf(text: string): NoticeSource {

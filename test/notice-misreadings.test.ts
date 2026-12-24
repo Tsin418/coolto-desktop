@@ -84,3 +84,28 @@ test("what is due is told by the words around its time, in the language of the u
   assert.equal(due("【云海科技】一面时间12月28日14:00，请于12月26日18:00前回复确认"), "确认是否参加面试");
   assert.equal(due("Please complete the coding assessment by December 27, 2026 8:00 PM", "en"), "Complete the assessment");
 });
+
+test("somebody who is not hired is never told of an offer", () => {
+  for (const text of [
+    "【星河科技】您好，经评估暂不考虑录用您为后端开发工程师，祝您求职顺利。", "【星河科技】您好，我们无法录用您担任产品经理一职。",
+    "【星河科技】您好，经综合考虑，您未被录用为产品经理。", "【星河科技】很遗憾，我们最终没有录用您为后端开发工程师。",
+    "【星河科技】感谢您参加面试，但经过评估，公司不考虑录用。", "【星河科技】因名额已满，暂未录用您，已将您列入候补。",
+  ]) assert.equal(change(text), "rejected", text);
+  for (const text of [
+    "【星河科技】您好，此岗位暂不录用应届生，您的简历已进入人才库。", "【星河科技】您的录用流程仍在审批，尚未正式录用，请耐心等待。",
+    // Taken back: the user says what becomes of the application.
+    "【星河科技】录用通知书\n因业务调整，我司决定撤回对您的录用，深表歉意。", "【星河科技】我们取消录用您为产品经理的决定。",
+    "Subject: Your offer letter\n\nWe are sorry to tell you that we have to withdraw the offer.",
+  ]) assert.equal(read(text).update, null, text);
+});
+
+test("the rules of the house in an offer or an invitation change nothing about it", () => {
+  for (const text of [
+    "【星河科技】我们决定录用您为数据分析师，逾期未回复视为放弃录用。", "【星河科技】录用通知书：录用您为数据分析师。未按时报到者，公司将取消录用。",
+    "【星河科技】恭喜您被录用为数据分析师。背景调查发现信息不实的，公司有权撤销录用。", "【星河科技】我们没有录用其他候选人，决定录用您为数据分析师。",
+    "We are pleased to offer you the role of Data Analyst. We reserve the right to withdraw this offer after a failed background check.",
+  ]) assert.equal(change(text), "offer", text);
+  for (const rule of ["未录用者恕不另行通知", "未被录用的同学不再另行通知", "3日内未通知者视为未录用"]) {
+    assert.equal(change(`【星河科技】邀请您12月28日14:00参加视频面试，${rule}。`), "interview_invited", rule);
+  }
+});

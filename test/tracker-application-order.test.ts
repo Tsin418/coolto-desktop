@@ -41,7 +41,9 @@ test("each view remembers the order that was chosen for it", () => {
 });
 
 test("a date of another year names the year", () => {
-  const now = Date.parse("2026-12-23T04:00:00.000Z");
-  assert.equal(shortDate("2026-03-05T04:00:00.000Z", now), "3/5");
-  assert.equal(shortDate("2025-03-05T04:00:00.000Z", now), "2025/3/5");
+  // The day of this computer, wherever it is.
+  const noon = (year: number) => new Date(year, 2, 5, 12).toISOString();
+  const now = new Date(2026, 11, 23, 12).getTime();
+  assert.equal(shortDate(noon(2026), now), "3/5");
+  assert.equal(shortDate(noon(2025), now), "2025/3/5");
 });

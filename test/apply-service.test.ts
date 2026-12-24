@@ -176,3 +176,15 @@ test("the panel is told when no name is saved", async () => {
   const { service: apply } = service({ profile: async () => ({ fullName: null }) as never });
   assert.equal((await apply.get("job")).unnamed, true);
 });
+
+test("a text that could not be written says so in plain words, and is saved with the next change", async () => {
+  const path = join(folder, "blocked.coolto");
+  const store = new ApplyDraftStore(path, CODEC);
+  await store.get("job");
+  await mkdir(join(path, "in the way"), { recursive: true });
+  const write = (body: string) => store.change("job", (draft) => { draft.messages.chat = { ...MESSAGE, body, updatedAt: "2026-12-01T00:00:00.000Z" }; });
+  await assert.rejects(write("您好"), /^Error: 写的内容没有保存。/u);
+  await rm(path, { recursive: true });
+  await write("您好，我来应聘");
+  assert.equal((await new ApplyDraftStore(path, CODEC).get("job")).messages.chat?.body, "您好，我来应聘");
+});

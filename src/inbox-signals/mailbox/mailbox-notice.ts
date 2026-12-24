@@ -121,13 +121,23 @@ export function mailKey(mail: Pick<InboxMessagePayloadV1, "internetMessageId" | 
   return digest(mail.internetMessageId ?? `${mail.sender}\n${mail.subject}\n${mail.receivedAt}`);
 }
 
-/** The same news in two mails; null when a mail does not tell enough to know. */
-export function newsKey(notice: MailNotice): string | null {
+/**
+ * What tells the same news in two mails: `own` is remembered, and any of `same` means it was there
+ * before. Null when a mail does not tell enough to know.
+ */
+export function newsKeys(notice: MailNotice): { own: string[]; same: string[] } | null {
+  const { at, due, unclear } = notice;
   const company = shortName(notice.companyName);
-  if (notice.unclear || !company || !notice.at && ["interview", "changed", "test"].includes(notice.kind)) return null;
+  const role = comparable(notice.roleName);
+  if (unclear || !company || !at && (!role || ["interview", "changed", "test"].includes(notice.kind))) return null;
   const kind = notice.kind === "changed" ? "interview" : notice.kind;
+  const key = (...parts: string[]): string => digest([kind, company, ...parts].join("\n"));
+  if (!at) return { own: [key(role)], same: [key(role)] };
   // Of a talk its time tells enough; the role is often left out in one of the mails.
-  return digest([kind, company, notice.at ?? comparable(notice.roleName)].join("\n"));
+  if (!due) return { own: [key(at)], same: [key(at)] };
+  // An employer gives all who applied the same last day, also somebody who applied for two jobs.
+  return role ? { own: [key(at, role), key(at, "*")], same: [key(at, role), key(at)] }
+    : { own: [key(at)], same: [key(at), key(at, "*")] };
 }
 
 /** Whether a later mail makes an earlier one pointless: the interview was moved, or will not take place. */

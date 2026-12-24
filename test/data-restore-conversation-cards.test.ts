@@ -25,6 +25,7 @@ const JOB_CARD = {
 };
 const RESULT = {
   requestId: "approval-2", title: "更新投递状态", outcome: "done" as const, text: "已改为面试中", createdAt: NOW,
+  reply: { applicationId: "app-1", notice: "【星河科技】邀请您参加面试" },
 };
 
 const old = await openWorkspace();
@@ -55,7 +56,7 @@ test("a card nobody could show is left out, and a card cannot bring a link that 
   record.jdArtifacts = [
     { ...JOB_CARD, sourceUrl: "javascript:alert(1)" }, { ...JOB_CARD, requirements: undefined }, null,
   ];
-  record.approvalResults = [RESULT, { ...RESULT, outcome: "maybe" }, "text"];
+  record.approvalResults = [RESULT, { ...RESULT, outcome: "maybe" }, "text", { ...RESULT, reply: { applicationId: "../x", notice: 1 } }];
   const { exportId, scope, snapshot, manifest } = envelope;
   const aad = buildExportAad("coolto-data-export", exportId, scope, snapshot, manifest.body, manifest.rootSha256);
   const sealed = await encryptExportPayload(Buffer.from(canonicalExportJson(content), "utf8"), PASSPHRASE, aad);
@@ -70,5 +71,6 @@ test("a card nobody could show is left out, and a card cannot bring a link that 
   assert.deepEqual([counts.conversation!.added, counts.conversation!.invalid], [1, 0]);
   const restored = await fresh.conversations.get(chat.id);
   assert.deepEqual(restored.jdArtifacts!.map(({ title, sourceUrl }: any) => [title, sourceUrl]), [["后端工程师", null]]);
-  assert.deepEqual(restored.approvalResults!.map(({ text }: any) => text), ["已改为面试中"]);
+  assert.deepEqual(restored.approvalResults!.map(({ text }: any) => text), ["已改为面试中", "已改为面试中"]);
+  assert.deepEqual(restored.approvalResults!.map(({ reply }: any) => reply), [RESULT.reply, undefined]);
 });

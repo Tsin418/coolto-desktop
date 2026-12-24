@@ -100,6 +100,8 @@ export const applyMessages: Record<string, string> = {
   "已停止": "Stopped",
   "导出的简历已经不在原来的位置，请再导出一次": "The exported resume is no longer there. Export it again",
   "这份简历现在排不成一页，请先在「资料」里打开它检查版面": "This resume no longer fits one page. Open it and check the layout first",
+  "写的内容没有保存。磁盘可能满了，或文件正被其他程序占用；再改一下会重试。":
+    "The text was not saved. The disk may be full, or another program is using the file. Change the text to try again.",
   "系统安全存储不可用，写的内容没有保存": "The system's secure storage is not available, so the text was not saved",
   "请先选一份简历": "Choose a resume first",
   "投递方式无效": "This way of applying is not valid",

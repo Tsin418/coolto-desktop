@@ -25,7 +25,7 @@ defineProps<{
         </span>
       </div>
       <div class="repository-application-meta">
-        <span>{{ shortDate(application.appliedAt ?? application.createdAt) }}</span>
+        <span>{{ application.appliedAt ? shortDate(application.appliedAt) : $t('投递时间未填') }}</span>
         <Link v-if="context === 'resume'" :size="12" aria-hidden="true" />
         <FileText v-else :size="12" aria-hidden="true" />
         <span>

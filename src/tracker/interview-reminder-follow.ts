@@ -16,6 +16,8 @@ export function followInterview(
   next: Pick<InterviewInput, "scheduledAt" | "status">,
   reminders: readonly Reminder[],
   now: number,
+  /** The reminders that calling the interview off closed; unknown for one called off by an older version. */
+  closed?: readonly string[],
 ): FollowedReminder[] {
   const own = reminders.filter((item) => item.interviewRoundId === current.id);
   if (next.status === "canceled") {
@@ -27,7 +29,8 @@ export function followInterview(
   const delta = next.status === "scheduled" && current.scheduledAt && next.scheduledAt
     ? Date.parse(next.scheduledAt) - Date.parse(current.scheduledAt) : 0;
   return own.flatMap((item): FollowedReminder[] => {
-    const reopened = back && item.status === "canceled";
+    // One the user canceled before the interview was called off stays canceled.
+    const reopened = back && item.status === "canceled" && (!closed || closed.includes(item.id));
     const status = reopened ? item.deliveredAt ? "delivered" : "scheduled" : item.status;
     const moves = Boolean(delta) && !item.dueAt && (status === "scheduled" || status === "delivered");
     if (!moves && !reopened) return [];

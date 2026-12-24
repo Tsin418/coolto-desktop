@@ -10,6 +10,7 @@ import { NoteProposalService } from "../../src/desktop/main/tracker/note-proposa
 import { NoteSyncStore } from "../../src/desktop/main/tracker/note-sync-store.js";
 import { ReminderProposalService } from "../../src/desktop/main/tracker/reminder-proposal-service.js";
 import { ReminderSyncStore } from "../../src/desktop/main/tracker/reminder-sync-store.js";
+import { StatusEventReader } from "../../src/desktop/main/tracker/status-event-reader.js";
 import { createMailUpdateApprovalDraft } from "../../src/inbox-signals/mail-update-approval.js";
 import type { MailUpdateView } from "../../src/inbox-signals/mail-update-types.js";
 import type { ApplicationStatus } from "../../src/tracker/types.js";
@@ -65,10 +66,11 @@ export async function noticeTracker(texts: string[], options: { now?: number; la
 export async function noticeDialog(texts: string[] = []) {
   const tracker = await noticeTracker(texts);
   const { interviews, reminders, jobs } = tracker;
-  const open = (applications: ApplicationSyncStore) => new NoticeCheckService({
-    applications, interviews, deviceZone: ZONE, now: () => NOW,
+  const open = (applications: ApplicationSyncStore, now = () => NOW) => new NoticeCheckService({
+    applications, interviews, deviceZone: ZONE, now,
     interviewProposals: new InterviewProposalService(interviews), reminderProposals: new ReminderProposalService(reminders),
     newApplications: noticeApplicationWriter({ jobs, applications }),
+    statusEvents: (id) => new StatusEventReader(tracker.store).list(id),
   });
   return { ...tracker, notices: open(tracker.applications), open };
 }

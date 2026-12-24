@@ -8,16 +8,18 @@ import { savedApplications } from "../../../inbox-signals/saved-applications.js"
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { isTerminalApplicationStatus } from "../../../tracker/application-status.js";
 import { localDay } from "../../../tracker/deadlines.js";
+import type { ApplicationStatusEvent } from "../../../tracker/child-types.js";
 import { emptyOffer, type ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import type {
   NoticeApplicationView, NoticeCheckRequest, NoticeCheckView, NoticeSaveResult, NoticeTarget,
 } from "../../shared/types/notices.js";
 import type { JdReader, JdWriter } from "../../../api/types.js";
-import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import { hostLanguage } from "../host-language.js";
+import type { ApplicationTrackerDetailService } from "../tracker/application-tracker-detail-service.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
+import { alreadyRecorded } from "./notice-known.js";
 import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-tracker-update-service.js";
 import { asNewInterview, updateForRounds } from "./notice-round.js";
 
@@ -34,9 +36,12 @@ export class NoticeCheckService {
   #latest: MailTrackerUpdateService | undefined;
   #checks = 0;
 
-  public constructor(private readonly source: Omit<MailTrackerUpdateSource, "userTexts">) {}
+  public constructor(private readonly source: Omit<MailTrackerUpdateSource, "userTexts"> & {
+    statusEvents?(applicationId: string): Promise<ApplicationStatusEvent[]>;
+  }) {}
 
-  public async check({ text, target: chosen }: NoticeCheckRequest): Promise<NoticeCheckView> {
+  /** `receivedAt`: the text is a mail found in a mailbox, which may be one that was checked before. */
+  public async check({ text, target: chosen }: NoticeCheckRequest, receivedAt?: string): Promise<NoticeCheckView> {
     this.#latest = undefined;
     const run = ++this.#checks;
     const reading = readNotice(text, {
@@ -53,6 +58,12 @@ export class NoticeCheckService {
     if (!target || !("applicationId" in target) && !(target.companyName.trim() && target.roleName.trim())) {
       return { ...base, update: null, problem: null };
     }
+    const application = target && "applicationId" in target ? saved.find((item) => item.id === target.applicationId) : undefined;
+    if (receivedAt && application && await alreadyRecorded({
+      application, receivedAt, reading, text, now: (this.source.now ?? Date.now)(), deviceZone: this.source.deviceZone,
+      reminders: (id) => this.source.reminderProposals.list(id), interviews: (id) => this.source.interviews.list(id),
+      events: async (id) => await this.source.statusEvents?.(id) ?? [],
+    })) return { ...base, update: null, problem: null, known: true };
     const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
     try {
       const input = await this.#inputFor(reading, target, service.references);
@@ -81,11 +92,7 @@ export class NoticeCheckService {
 
   public async save(updateId: string, offer?: ApplicationOffer): Promise<NoticeSaveResult> {
     if (!this.#latest) throw new Error("确认内容已失效，请重新检查");
-    const { applicationId, companyName, roleName } = await this.#latest.execute(updateId, offer?.replyBy);
-    if (offer) {
-      const current = await this.source.applications.getApplication(applicationId!);
-      await this.source.applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
-    }
+    const { applicationId, companyName, roleName } = await this.#latest.execute(updateId, offer?.replyBy, offer);
     return { applicationId: applicationId!, companyName, roleName };
   }
 
@@ -106,10 +113,12 @@ export class NoticeCheckService {
 }
 
 export function noticeCheckService(stores: Omit<MailTrackerUpdateSource, "userTexts" | "newApplications" | "deviceZone" | "applications"> & {
-  applications: ApplicationSyncStore; jds: JdReader & JdWriter;
+  applications: ApplicationSyncStore; jds: JdReader & JdWriter; trackerDetail?: Pick<ApplicationTrackerDetailService, "get">;
 }): NoticeCheckService {
+  const { trackerDetail } = stores;
   return new NoticeCheckService({
-    ...stores, newApplications: noticeApplicationWriter({ jobs: stores.jds, applications: stores.applications }),
+    ...stores, ...trackerDetail ? { statusEvents: async (id) => (await trackerDetail.get(id)).statusEvents } : {},
+    newApplications: noticeApplicationWriter({ jobs: stores.jds, applications: stores.applications }),
     deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
 }

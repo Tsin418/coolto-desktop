@@ -5,6 +5,8 @@ import type { ApprovalResultArtifact } from "@desktop/types";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { translateSentences } from "../i18n/host-sentences";
 import { translate } from "../i18n/locale";
+import { desktopApi } from "../lib/desktop-api";
+import NoticeReplyButton from "../mail/NoticeReplyButton.vue";
 
 /** What the cards accepted at this point of the conversation did. */
 defineProps<{ results: ApprovalResultArtifact[] }>();
@@ -30,5 +32,9 @@ const heading = (result: ApprovalResultArtifact) =>
       <strong v-if="result.outcome === 'failed'">{{ heading(result) }}</strong>
       {{ text(result) }}
     </span>
+    <NoticeReplyButton
+      v-if="result.reply && result.outcome === 'done'"
+      :api="desktopApi" :application-id="result.reply.applicationId" :notice="result.reply.notice"
+    />
   </p>
 </template>

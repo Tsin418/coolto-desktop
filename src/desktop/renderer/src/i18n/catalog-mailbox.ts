@@ -139,4 +139,9 @@ export const mailboxMessages: Record<string, string> = {
   "这封邮件来自你连接的邮箱。请对照原文核对，保存后才会写入。": "This mail is from your connected mailbox. Compare it with the text below. Nothing is saved until you press Save.",
   "通知多从邮件来？连接邮箱，自动发现": "Mostly get these by email? Connect your mailbox",
   "这条通知已经处理过了": "This message has already been dealt with",
+  "以前连接的邮箱读不出来了（换了系统账户或密钥丢失时会这样），请重新连接。原来的设置文件会留底，不会被覆盖。":
+    "The mailboxes you connected before can no longer be read (this happens after a change of system account or a lost key). Connect them again. The old settings file is kept and is not overwritten.",
+  "以前连接的邮箱读不出来了，请重新连接。": "The mailboxes you connected before can no longer be read. Connect them again.",
+  "以前直接连接的 Gmail 或 Outlook 读不出来了，请重新连接。原来的设置文件会留底，不会被覆盖。":
+    "The Gmail or Outlook connection made before can no longer be read. Connect it again. The old settings file is kept and is not overwritten.",
 };

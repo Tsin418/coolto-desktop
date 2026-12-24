@@ -28,14 +28,25 @@ const REJECTED = new RegExp([
   "遗憾.{0,40}(?:[未没无]|不[能再予合匹符]|差距|[招已]满|停止|关闭|其他(?:候选|人选))|[未没]能(?:够)?(?:进入|通过|入选)|(?:未|没有|没)通过(?:本次|此次|我司|我们的|简历|初|面试|笔试|测评|筛选|评估|审核|，|$)|(?:经历|背景|岗位|职位|需求|要求).{0,12}(?:暂不|不太?)(?:匹配|合适|符合)|不予录用",
   "\\bunfortunately\\b.{0,120}\\b(?:not|unable|cannot|other candidates|closed|filled)\\b|\\bregret to inform\\b|\\bnot (?:be )?(?:mov(?:e|ing)|proceed(?:ing)?) (?:forward|ahead|with)\\b|\\bdecided (?:not to|to (?:move|go) (?:forward|ahead) with other)\\b|\\b(?:with|pursue|selected|chosen) other candidates\\b",
 ].join("|"), "iu");
+/** "暂不考虑录用您", but not "未录用者不另行通知", a rule for everybody. */
+const NOT_HIRED = /(?<!视为|视作|即|即为|表示|代表)(?:未|没有?|无法|不能|不予|不会|不再|不拟|暂不|不考虑|难以)(?:能够?|被|予以?|以|获得?|得到|考虑|打算|继续|最终|正式|再|给予|我司|我们|公司|对[您你])*(?:录用|录取|聘用)(?=[您你为了，,。！!；;\s]|担任|$)/u;
+/** Nothing is decided yet. */
+const UNDECIDED = /[尚还仍](?:未|没)/u;
 /** "很遗憾没能联系上您" is about a call. */
 const MISSED_CALL = /联系[不]?[上到]|接通|致电|回电|打电话|\b(?:reach you|call|voicemail)\b/iu;
 const OFFER = new RegExp([
-  "录用通知|录用意向|录取通知|决定录用|正式录用|被(?:我司|我们|公司)?(?:录用|录取)|录用为|恭喜[您你].{0,10}获得.{0,8}offer|(?:发放|发出|发送).{0,10}(?:offer|录用)",
+  "录用通知|录用意向|录取通知|决定[录聘]用|正式录用|(?<!未|没|没有|不)被(?:我司|我们|公司)?(?:录用|录取)|录用为|[录聘]用[您你](?:为|担任)|恭喜[您你]?录用|恭喜[您你].{0,10}获得.{0,8}offer|(?:发放|发出|发送).{0,10}(?:offer|录用)",
   "\\b(?:pleased|delighted|happy|excited|thrilled) to (?:offer you|extend)\\b|\\boffer letter\\b",
 ].join("|"), "iu");
 /** An offer that is still to come, or a warning about offers. */
 const NO_OFFER_YET = /将|会在|会于|预计|统一|陆续|之后|过后|[请切]?勿|谨防|警惕|不要|审批|流程|直通|\b(?:will|once|after|before|pending|upon|next (?:week|month))\b/iu;
+/** An offer that is taken back: what becomes of the application is for the user to say. */
+const WITHDRAWN = new RegExp([
+  "(?:取消|撤销|撤回|收回|终止).{0,16}(?:录用|录取|聘用|offer)|(?:录用|录取|聘用|offer).{0,24}(?:取消|撤销|撤回|收回)",
+  "\\b(?:withdraw(?:ing)?|rescind(?:ed|ing)?|revok(?:e|ed|ing))\\b.{0,40}\\boffer\\b|\\boffer\\b.{0,40}\\b(?:withdrawn|rescinded|revoked)\\b",
+].join("|"), "iu");
+/** "逾期将取消录用" is a rule of the house. */
+const WITHDRAW_RULE = /有权|保留|可能|可以|视为|自动|资格|逾期|过期|超时|未(?:按|在|能|及时|回复|确认|提供|通过|如实)|不实|虚假|造假|情形|\b(?:may|reserve|right|expire\w*)\b/iu;
 const CANCELED = new RegExp([
   "(?:面试|笔试|测评|初试|复试|[一二三四终群]面).{0,16}取消|取消.{0,16}(?:面试|笔试|测评|初试|复试|[一二三四终群]面)",
   "\\binterview\\b.{0,60}\\bcancell?ed\\b|\\bcancel(?:l?ed|ling)?\\b.{0,40}\\binterview\\b",
@@ -69,7 +80,7 @@ export function noticeSentences(text: string): NoticeSentence[] {
 export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean): NoticeKind | null {
   const facts = sentences.filter((item) => !item.condition).map((item) => item.text);
   const says = (pattern: RegExp): boolean => facts.some((item) => pattern.test(item));
-  if (says(EVENT) || says(TAKEN_BACK) || says(NOT_THE_USER)) return null;
+  if (says(EVENT) || says(TAKEN_BACK) || says(NOT_THE_USER) || facts.some(withdraws)) return null;
   // "笔试已通过，邀请您参加面试": only what lies ahead tells which of the two it is.
   const ahead = sentences.filter((item) => !item.condition).flatMap((item) =>
     item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
@@ -94,11 +105,15 @@ export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean)
 const clauses = (sentence: string): string[] => sentence.split(/[，,]/u);
 
 function refuses(sentence: string): boolean {
-  return REJECTED.test(sentence) && !MISSED_CALL.test(sentence);
+  return NOT_HIRED.test(sentence) && !UNDECIDED.test(sentence) || REJECTED.test(sentence) && !MISSED_CALL.test(sentence);
+}
+
+function withdraws(sentence: string): boolean {
+  return WITHDRAWN.test(sentence) && !WITHDRAW_RULE.test(sentence);
 }
 
 function offers(sentence: string): boolean {
-  return OFFER.test(sentence) && (!NO_OFFER_YET.test(sentence) ||
+  return OFFER.test(sentence) && !NOT_HIRED.test(sentence) && (!NO_OFFER_YET.test(sentence) ||
     clauses(sentence).some((item) => OFFER.test(item) && !NO_OFFER_YET.test(item)));
 }
 

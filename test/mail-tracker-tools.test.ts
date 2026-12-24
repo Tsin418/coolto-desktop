@@ -22,6 +22,7 @@ test("the tool shows one card and writes only when it is accepted", async () => 
   const updates = {
     prepare: async () => view,
     execute: async (id: string) => { executed.push(id); return view; },
+    noticeOf: () => undefined,
   } as never;
   const tool = createMailTrackerTools({ updates, approvals: {
     request: async (draft: ApprovalDraft, payload: unknown) => { cards.push({ draft, payload }); return { id: "approval-1" }; },

@@ -29,7 +29,7 @@ export function createMailboxWatch(
       const session = await ImapSession.open(account, { version, signal });
       try { await session.examine(); } finally { await session.close(); }
     },
-    check: (text) => checks.check({ text }),
+    check: (text, receivedAt) => checks.check({ text }, receivedAt),
     companies: () => trackedCompanies(services.applications),
     clock,
     changed: () => input.send("mailboxes:changed"),

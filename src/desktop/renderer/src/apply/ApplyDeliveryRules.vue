@@ -66,7 +66,7 @@ const emailChoices = computed(() => [
 
 <template>
   <section class="apply-section apply-rules" :aria-label="$t('岗位的投递要求')">
-    <form v-if="editing" class="apply-fields" @submit.prevent="save">
+    <form v-if="editing" class="apply-fields" data-unsaved="true" :aria-label="$t('岗位的投递要求')" @submit.prevent="save">
       <label class="apply-field"><span>{{ $t('截止日期') }}</span><input ref="firstField" v-model="form.deadline" type="date"></label>
       <div v-if="emails.length" class="apply-field">
         <span>{{ $t('投递邮箱') }}</span>

@@ -14,6 +14,7 @@ export interface SavedNotice {
   id: string;
   mailboxId: string;
   mail: string;
+  /** What it is known by when another mail tells the same; several are parted by a space. */
   news: string | null;
   /** The address it came from. */
   sender?: string;
@@ -31,6 +32,8 @@ export interface SavedMailboxes {
   mailboxes: SavedMailbox[];
   found: SavedNotice[];
   settled: SettledNews[];
+  /** Saved mailboxes could not be opened; said until one is connected again. */
+  lost?: boolean;
 }
 
 export interface MailboxStore {
@@ -48,6 +51,7 @@ export const NO_MAILBOXES: SavedMailboxes = { notify: true, mailboxes: [], found
 /** What an older or newer version wrote is taken as far as it is understood. */
 export function savedMailboxes(value: unknown): SavedMailboxes {
   if (!value || typeof value !== "object") return structuredClone(NO_MAILBOXES);
+  if ((value as { unreadable?: unknown }).unreadable === true) return { ...structuredClone(NO_MAILBOXES), lost: true };
   const saved = value as Partial<SavedMailboxes>;
   const mailboxes = list(saved.mailboxes).filter((item): item is SavedMailbox =>
     texts(item, ["id", "service", "address", "host", "code"]))
@@ -71,9 +75,9 @@ export function trimmed(state: SavedMailboxes, now: number): SavedMailboxes {
   };
 }
 
-export function mailboxState({ mailboxes, notify }: SavedMailboxes, checking: boolean): MailboxState {
+export function mailboxState({ mailboxes, notify, lost }: SavedMailboxes, checking: boolean): MailboxState {
   return {
-    checking, notify, mailboxes: mailboxes.map(({ id, service, address, host, lastCheckedAt, problem, stopped }) =>
+    ...lost ? { lost } : {}, checking, notify, mailboxes: mailboxes.map(({ id, service, address, host, lastCheckedAt, problem, stopped }) =>
       ({ id, service, address, host, lastCheckedAt: lastCheckedAt ?? null, problem: problem ?? null, stopped: Boolean(stopped) })),
   };
 }

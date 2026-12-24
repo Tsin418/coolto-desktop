@@ -47,7 +47,7 @@ test("numbers that are no pay are not read", () => {
   for (const text of [
     "岗位编号 J25000", "岗位编号：250001", "联系电话 13800138000", "薪资问题请致电 13800138000",
     "公司成立于 2015 年，规模 10000 人", "公司刚完成 2 亿元融资，服务 5000万 用户",
-    "违约金 20000 元", "实习薪资 200 元/天", "薪资 20k-30k", "试用期 3 个月，2026 年 12 月发放",
+    "违约金 20000 元", "实习薪资 200-300 元/天", "薪资 20k-30k", "试用期 3 个月，2026 年 12 月发放",
     "薪资 12 月调整", "面试地点：北京市海淀区 8 号楼 1205",
   ]) assert.deepEqual(read(text), {}, text);
 });
@@ -63,4 +63,34 @@ test("bases for insurance, allowances and a bonus in brackets do not hide or rep
   assert.equal(total.totalPackage, 450000);
   assert.equal(total.bonus, "签字费 5 万");
   assert.equal(total.salary, undefined);
+});
+
+test("pay by the day or the hour is read as such", () => {
+  assert.deepEqual(read("实习薪资 300 元/天"), { salary: 300, salaryPeriod: "day", currency: "CNY" });
+  assert.deepEqual(read("薪资：200/天"), { salary: 200, salaryPeriod: "day" });
+  assert.deepEqual(read("时薪 60 元"), { salary: 60, salaryPeriod: "hour", currency: "CNY" });
+  assert.deepEqual(read("日薪 250 元，房补 50 元/天，餐补 30 元/天"),
+    { salary: 250, salaryPeriod: "day", currency: "CNY", bonus: "房补 50 元/天；餐补 30 元/天" });
+  assert.deepEqual(read("实习工资每天 180 元"), { salary: 180, salaryPeriod: "day", currency: "CNY" });
+  assert.deepEqual(read("The pay is $35 per hour"), { salary: 35, salaryPeriod: "hour", currency: "USD" });
+});
+
+test("probation days, allowances and fines by the day are no pay", () => {
+  for (const text of [
+    "试用期 90 天", "试用期3个月，每周到岗4天", "每天工作 8 小时", "房补 1500 元/月", "餐补 30 元/天", "提供住宿补贴 100 元/天",
+    "另有餐补，50 元/天", "每天 40 元的午餐", "迟到每次扣 50 元/天", "时薪 60-80 元", "周末加班 300 元/天", "5天/周，8小时/天",
+    "竞业补偿 300 元/天", "项目奖金 200 元/天", "全勤奖 50 元/天", "体检 200 元/天", "房租 60 元/天", "差旅报销 400 元/天", "服装押金 100 元/天",
+    "Parking costs $40 per day", "a signing bonus of $500 per day of training",
+  ]) assert.equal(read(text).salary, undefined, text);
+});
+
+test("the pay stays when something else by the day stands beside it", () => {
+  const day = { salary: 200, salaryPeriod: "day", currency: "CNY" };
+  assert.deepEqual(read("实习工资 200 元/天（含餐补 20 元/天）"), { ...day, bonus: "含餐补 20 元/天" });
+  assert.deepEqual(read("实习工资 200 元/天，全勤奖 50 元/天"), day);
+  assert.deepEqual(read("公司不提供住宿，日薪 200 元"), day);
+  assert.deepEqual(read("月薪 20000 元，离职后竞业补偿 300 元/天"), { salary: 20_000, salaryPeriod: "month", currency: "CNY" });
+  assert.deepEqual(read("薪资 200 元一天"), day);
+  assert.deepEqual(read("Your daily rate is HK$900 a day with a meal allowance of HK$100 per day."),
+    { salary: 900, salaryPeriod: "day", currency: "HKD", bonus: "with a meal allowance of HK$100 per day." });
 });

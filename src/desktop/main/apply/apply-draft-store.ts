@@ -41,7 +41,11 @@ export class ApplyDraftStore {
       const drafts = await this.#load();
       const draft = structuredClone(drafts.get(jdId) ?? emptyApplyDraft(jdId));
       change(draft);
-      await this.#save(new Map(drafts).set(jdId, { ...draft, updatedAt: new Date().toISOString() }));
+      await this.#save(new Map(drafts).set(jdId, { ...draft, updatedAt: new Date().toISOString() })).catch((error: unknown) => {
+        // The panel shows this below the text.
+        throw typeof (error as NodeJS.ErrnoException | null)?.code !== "string" ? error
+          : new Error("写的内容没有保存。磁盘可能满了，或文件正被其他程序占用；再改一下会重试。", { cause: error });
+      });
     });
   }
 

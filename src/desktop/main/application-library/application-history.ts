@@ -14,7 +14,7 @@ export function historyMutations(
   created: LocalEntity, { status, interview, note }: ApplicationHistory, occurredAt: string | null, now: string,
 ): EnqueueMutation[] {
   const applicationId = created.entityId;
-  const mutations = status === "applied" ? [] : statusTransitionTo(created, { toStatus: status, occurredAt, reason: null });
+  const mutations = status === "applied" ? [] : statusTransitionTo(created, { toStatus: status, occurredAt: occurredAt ?? now, reason: null });
   const child = (entityType: "interview_round" | "application_note",
     make: (id: string) => Pick<EnqueueMutation, "payload" | "localPayload">) => {
     const id = createUuidV7();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { missingDetails, replyContext } from "../src/reply/reply-context.js";
-import { freeSlots } from "../src/reply/reply-slots.js";
+import { freeSlots, slotClash } from "../src/reply/reply-slots.js";
 import { personName, replyLanguage, replySource, replySubject } from "../src/reply/reply-source.js";
 import { salaryText } from "../src/reply/reply-terms.js";
 import type { ReplyFacts, ReplyKind } from "../src/reply/reply-types.js";
@@ -134,4 +134,19 @@ test("no long interview is proposed into the evening, and a name that looks like
   for (const slot of long) assert.ok(wallTimeOf(new Date(slot.end).toISOString(), ZONE).slice(11) <= "19:00");
   assert.equal(long.length, 3);
   assert.equal(replySource('From: "hr@xinghe.example" <other@evil.example>\n').to, "other@evil.example");
+});
+
+test("a time typed into a reply is checked against the interviews that are written down", () => {
+  const round = (id: string, scheduledAt: string, status = "scheduled") =>
+    ({ id, applicationId: id, scheduledAt, timezone: "Asia/Shanghai", durationMinutes: 60, status }) as never;
+  const interviews = [round("other", "2026-12-28T06:00:00.000Z"), round("moved", "2026-12-29T02:00:00.000Z"),
+    round("off", "2026-12-30T02:00:00.000Z", "canceled")];
+  const at = (start: string) => {
+    const found = slotClash({ start: Date.parse(start), end: Date.parse(start) + 3_600_000 }, "Asia/Shanghai", interviews, "moved");
+    return found && [(found.interview as { id: string }).id, found.overlaps];
+  };
+  assert.deepEqual(at("2026-12-28T06:30:00.000Z"), ["other", true]);
+  assert.deepEqual(at("2026-12-28T07:10:00.000Z"), ["other", false], "too close");
+  assert.deepEqual([at("2026-12-28T08:00:00.000Z"), at("2026-12-29T02:00:00.000Z"), at("2026-12-30T02:00:00.000Z")],
+    [undefined, undefined, undefined]);
 });

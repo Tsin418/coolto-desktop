@@ -18,6 +18,8 @@ export interface MailProviderView {
   configured: boolean;
   requiredReadScope: "gmail.readonly" | "Mail.Read";
   sendPermissionRequested: false;
+  /** A connection saved before can no longer be read. */
+  lost?: boolean;
   /** Where the OAuth client comes from: entered in Settings, or a developer's environment. */
   source: "saved" | "environment" | "none";
   clientId: string | null;

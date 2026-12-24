@@ -38,10 +38,22 @@ export class ApprovalResultRecorder {
       outcome: failed ? "failed" : "done",
       text: failed ? sanitizeRendererText(event.message) : event.summary,
       createdAt: new Date().toISOString(),
+      ...replyTo(event),
     };
     await this.save(conversationId, result).catch(() => undefined);
     return result;
   }
+}
+
+/** A saved notice that may wait for an answer. */
+function replyTo(event: DesktopAgentEvent): Pick<ApprovalResultArtifact, "reply"> {
+  const details = event.type === "approval.completed" ? event.details : undefined;
+  const reply: unknown = typeof details === "object" && details !== null ? Reflect.get(details, "reply") : undefined;
+  if (typeof reply !== "object" || reply === null) return {};
+  const applicationId: unknown = Reflect.get(reply, "applicationId");
+  const notice: unknown = Reflect.get(reply, "notice");
+  return typeof applicationId === "string" && typeof notice === "string"
+    ? { reply: { applicationId, notice: notice.slice(0, 20_000) } } : {};
 }
 
 /** Work that goes on in another chat, and jobs of which some could not be saved. */

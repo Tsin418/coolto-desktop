@@ -1,11 +1,12 @@
-import type { OfferCurrency } from "../tracker/offer.js";
+import type { ApplicationOffer, OfferCurrency } from "../tracker/offer.js";
 import { plainTimeText, readMailTimes } from "./mail-times.js";
+import { payRate } from "./notice-rate.js";
 
 /** The terms an offer notice states. What it does not say clearly stays out; nothing is computed. */
 export interface OfferTerms {
   salary?: number;
-  /** Missing beside a salary when the notice does not say whether it is paid by month or by year. */
-  salaryPeriod?: "month" | "year";
+  /** Missing beside a salary when the notice does not say what it is paid for. */
+  salaryPeriod?: ApplicationOffer["salaryPeriod"];
   currency?: OfferCurrency;
   salaryMonths?: number;
   /** The year's package as stated; never turned into a salary or worked out from one. */
@@ -34,7 +35,7 @@ const BONUS = /签字费|签约费|签约奖|入职奖|奖金|年终|绩效|补�
 const OTHER_MONEY = /违约|赔偿|押金|保证金|缴纳|缴存|缴费基数|公积金基数|社保基数|培训费|体检费|报销|注册资本|融资|营收|营业额|估值|市值|用户|产值|募资|学费|\b(?:deposit|penalty|fee|fund(?:ing|ed)?|revenue|valuation|raised)\b/iu;
 const BY_MONTH = /月薪|月工资|月基本|每月|税前月|\bmonthly\b|\bper month\b|\/\s*(?:月|month|mo\b)/iu;
 const BY_YEAR = /年薪|年收入|每年|\bannual(?:ly)?\b|\bper (?:year|annum)\b|\/\s*(?:年|year|yr\b)|\bp\.?a\.?(?![a-z])/iu;
-const PAY_WORD = /薪资|薪酬|薪水|工资|定薪|待遇|底薪|基本薪|月薪|年薪|月工资|\b(?:base(?: salary| pay)?|salary|pay|compensation|package)\b/iu;
+const PAY_WORD = /薪资|薪酬|薪水|工资|日薪|时薪|定薪|待遇|底薪|基本薪|月薪|年薪|月工资|\b(?:base(?: salary| pay)?|salary|pay|compensation|package)\b/iu;
 const MONTHS_TIMES = /((?<![\d.])(?:\d+(?:\.\d+)?\s?[kKwW千万]|\d{4,}))\s?(?:元)?\s?(?:[*×]|(?<=[kKwW万千元\s])x(?=\s?\d))\s?(1[2-9](?:\.\d)?|2[0-4])(?![\d.])/u;
 const MONTHS_PAY = /(?<![\d.])(1[2-9](?:\.\d)?|2[0-4])\s?薪/u;
 
@@ -60,8 +61,17 @@ export function readOfferTerms(text: string, today: string): OfferTerms {
   const salaries = new Map<number, Pick<OfferTerms, "salaryPeriod" | "currency">>();
   const totals = new Set<number>();
   const months = MONTHS_PAY.exec(plain)?.[1] ?? MONTHS_TIMES.exec(plain)?.[2];
-  for (const clause of clauses) {
+  for (const [index, clause] of clauses.entries()) {
     if (OTHER_MONEY.test(clause)) continue;
+    const rate = payRate(clause, clauses[index - 1] ?? "");
+    if (rate) {
+      if (rate !== "range") {
+        const currency = currencyOf(clause);
+        salaries.set(rate.salary, { salaryPeriod: rate.salaryPeriod, ...currency ? { currency } : {} });
+        if (rate.extra) bonus.push(rate.extra.replace(/^[\s(（]+/u, "").replace(/[)）]$/u, ""));
+      }
+      continue;
+    }
     const extra = BONUS.exec(clause);
     if (extra && /\d/u.test(clause) && !MONTHS_TIMES.test(clause)) {
       const pay = clause.slice(0, extra.index);
@@ -77,7 +87,7 @@ export function readOfferTerms(text: string, today: string): OfferTerms {
   if (salaries.size === 1) {
     const [[amount, about]] = [...salaries] as [[number, Pick<OfferTerms, "salaryPeriod" | "currency">]];
     Object.assign(terms, { salary: amount }, about);
-    if (months && terms.salaryPeriod !== "year") {
+    if (months && (terms.salaryPeriod ?? "month") === "month") {
       terms.salaryPeriod = "month";
       terms.salaryMonths = Number(months);
     }

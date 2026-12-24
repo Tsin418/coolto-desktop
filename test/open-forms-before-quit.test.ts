@@ -54,3 +54,16 @@ test("the question before quitting is not hidden behind the dialog it asks about
   const css = await readFile("src/desktop/renderer/src/styles/profile-dialog.css", "utf8");
   assert.doesNotMatch(css.match(/\.profile-dialog-backdrop \{[^}]*\}/u)?.[0] ?? "", /z-index/u);
 });
+
+// The words in the apply sheet are saved as they are typed; only its form of requirements is not.
+test("the apply sheet is not asked about, the form of a job's requirements in it is", async () => {
+  const forms = new OpenForms();
+  const sheet = form("去投递");
+  sheet.dialog.unsaved = "false";
+  forms.note(sheet.field());
+  assert.deepEqual(forms.titles(), []);
+
+  const read = (path: string) => readFile(`src/desktop/renderer/src/${path}`, "utf8");
+  assert.match(await read("app/ApplySheet.vue"), /class="apply-sheet" role="dialog" aria-modal="true" data-unsaved="false"/u);
+  assert.match(await read("apply/ApplyDeliveryRules.vue"), /<form v-if="editing"[^>]* data-unsaved="true" :aria-label=/u);
+});
