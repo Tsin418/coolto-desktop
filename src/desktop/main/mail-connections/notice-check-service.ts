@@ -53,7 +53,7 @@ export class NoticeCheckService {
     try {
       const input = await this.#inputFor(reading, target, service.references);
       // The user may have to choose another application, so the list stays.
-      if (!input) return { ...base, update: null, problem: "通知和已经保存的面试对不上，请交给 Agent 确认是哪一场" };
+      if (!input) return { ...base, update: null, problem: "通知和已经保存的面试对不上，请交给助手确认是哪一场" };
       const view = await service.prepare(input, true);
       // The answer to an earlier text can come last; what the user sees stays the one to save.
       if (run === this.#checks) this.#latest = service;

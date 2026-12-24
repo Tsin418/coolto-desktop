@@ -23,7 +23,7 @@ function toggle(id: string, checked: boolean): void {
       <input type="checkbox" :checked="mailConnectionIds.includes(connection.id)" :disabled="connection.needsReconnect"
         @change="toggle(connection.id, ($event.target as HTMLInputElement).checked)" />
       <span><strong>{{ MAIL_CLIENT_GUIDES[connection.provider].name }}</strong>
-        <small>{{ connection.accountEmail }}{{ connection.needsReconnect ? ` · ${$t('授权已失效')}` : '' }}</small></span>
+        <small>{{ connection.accountEmail }}{{ connection.needsReconnect ? ` · ${$t('连接已失效')}` : '' }}</small></span>
     </label>
     <label class="loop-check-row"><input v-model="browserWebmail" type="checkbox" />
       <span><strong>{{ $t('读取内置浏览器里打开的邮件') }}</strong><small>{{ $t('先自己登录并打开邮件，再启动。每次只读当前打开的那一封。') }}</small></span></label>

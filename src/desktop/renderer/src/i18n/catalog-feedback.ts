@@ -8,7 +8,5 @@ export const feedbackMessages: Record<string, string> = {
   "模型名": "Model",
   "例如 https://api.deepseek.com": "For example https://api.deepseek.com",
   "已保存，留空则保持不变": "Saved. Leave blank to keep it",
-  "不会显示在界面里": "Never shown in the UI",
   "保存 AI 接口": "Save AI provider",
-  "已保存，下次对话会使用新配置。": "Saved. The next chat will use the new settings.",
 };

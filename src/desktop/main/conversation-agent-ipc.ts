@@ -98,7 +98,7 @@ export function registerConversationAgentIpc(
     const current = await servicesForCurrentUser();
     await current.conversations.get(conversationId);
     if (current.agent.isRunning) {
-      throw new Error("Agent 回复期间不能更换附件");
+      throw new Error("回答生成期间不能更换附件");
     }
     const selection = await dialog.showOpenDialog(window, {
       title: hostText("选择经历材料"),
@@ -118,7 +118,7 @@ export function registerConversationAgentIpc(
       const current = await servicesForCurrentUser();
       await current.conversations.get(conversationId);
       if (current.agent.isRunning) {
-        throw new Error("Agent 回复期间不能更换附件");
+        throw new Error("回答生成期间不能更换附件");
       }
       if (typeof inputPath !== "string" || !inputPath.trim()) return undefined;
       return current.selectedFiles.replace(conversationId, inputPath);
@@ -130,7 +130,7 @@ export function registerConversationAgentIpc(
       const current = await servicesForCurrentUser();
       await current.conversations.get(input.conversationId);
       if (current.agent.isRunning) {
-        throw new Error("Agent 回复期间不能移除附件");
+        throw new Error("回答生成期间不能移除附件");
       }
       current.selectedFiles.remove(input.conversationId, input.fileId);
     },
@@ -139,7 +139,7 @@ export function registerConversationAgentIpc(
   ipcMain.handle("attachments:restore", async (_event, input: AttachmentRemoveInput) => {
     const current = await servicesForCurrentUser();
     await current.conversations.get(input.conversationId);
-    if (current.agent.isRunning) throw new Error("Agent 回复期间不能更换附件");
+    if (current.agent.isRunning) throw new Error("回答生成期间不能更换附件");
     return current.selectedFiles.restore(input.conversationId, input.fileId);
   });
 

@@ -16,8 +16,6 @@ export const profilePreferenceMessages: Record<string, string> = {
   "填写姓名和联系方式": "Add your name and contact data",
   "请填写有效的电话号码": "Enter a valid phone number",
   "重新应用本地修改": "Reapply local changes",
-  "管理长期的表达和求职决策习惯；不会改动个人信息和常用回答。": "Manage long-term writing and job search habits. Your profile and saved answers are not changed.",
-  "管理偏好": "Manage preferences",
   "联系方式": "Contact details",
   "当前职业": "Current career",
   "当前职位": "Current title",

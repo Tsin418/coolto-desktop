@@ -50,14 +50,14 @@ test("a pasted notice shows what was recognized, and Save writes exactly that", 
   const dialog = await open(() => recognized({ applicationId: "a1" }));
   assert.match(dialog.root.text, /邮件、短信、微信消息不限/u);
   assert.match(String(dialog.root.byTag("textarea")[0]!.props.placeholder), /例如：/u);
-  assert.equal(dialog.button("交给 Agent 识别").props.disabled, true, "nothing to read yet");
+  assert.equal(dialog.button("交给助手识别").props.disabled, true, "nothing to read yet");
 
   await dialog.paste(NOTICE);
   assert.deepEqual(dialog.requests, [{ text: NOTICE }]);
   assert.match(dialog.root.text, /2026-12-28 14:00/u);
   assert.match(dialog.root.text, /这个面试时间已经过去。/u);
   assert.equal(stub("DialogSelect").modelValue, "a1");
-  assert.deepEqual(dialog.buttons().slice(-3), ["取消", "交给 Agent 识别", "保存"]);
+  assert.deepEqual(dialog.buttons().slice(-3), ["取消", "交给助手识别", "保存"]);
 
   await dialog.submit();
   assert.deepEqual([dialog.saved, dialog.sent], [["u1"], []]);
@@ -97,7 +97,7 @@ test("what is not recognized goes to the Agent, with the reason", async () => {
   const dialog = await open(() => ({ recognized: false, doubt: "time" }));
   await dialog.paste("一面 12月28日14:00，二面 12月29日 10:00");
   assert.match(dialog.root.text, /时间没有写清楚，或者不止一个/u);
-  assert.deepEqual(dialog.buttons().slice(-2), ["取消", "交给 Agent 识别"]);
+  assert.deepEqual(dialog.buttons().slice(-2), ["取消", "交给助手识别"]);
   await dialog.submit();
   assert.deepEqual(dialog.sent, ["一面 12月28日14:00，二面 12月29日 10:00"]);
   assert.equal(dialog.saved.length, 0);

@@ -22,7 +22,6 @@ export const formatMessages: Record<string, string> = {
   "错误代码：{code}": "Error code: {code}",
   "移除标签 {tag}": "Remove tag {tag}",
   "{count} 条": "{count}",
-  "{count} 份针对性简历": "{count} targeted {count|resume|resumes}",
   "{count} 次投递": "{count} {count|application|applications}",
   "{count} 份关联简历": "{count} linked {count|resume|resumes}",
   "最近 {status}": "Latest: {status}",
@@ -43,7 +42,7 @@ export const formatMessages: Record<string, string> = {
   "对象：{kind}；错误：{error}": "Object: {kind}; Error: {error}",
   "共 {total} 项 · 待处理 {pending} · 已接受 {accepted} · 已拒绝 {rejected}": "{total} {total|item|items} · {pending} pending · {accepted} accepted · {rejected} rejected",
   "本轮审核完成：接受 {accepted} 项，拒绝 {rejected} 项。最终提交请你手动完成。": "Review complete: {accepted} accepted and {rejected} rejected. Complete the final submission manually.",
-  "页面上有 {captcha}，Agent 不会处理它，请你在浏览器里完成。": "This page has {captcha}. The agent leaves it alone; please complete it in the browser.",
+  "页面上有 {captcha}，助手不会处理它，请你在浏览器里完成。": "This page has {captcha}. The agent leaves it alone; please complete it in the browser.",
   "工具调用 {count} 项": "{count} tool {count|call|calls}",
   "{failed} 条经历写入失败，可继续重试": "{failed} {failed|experience|experiences} failed to save. You can retry",
 };

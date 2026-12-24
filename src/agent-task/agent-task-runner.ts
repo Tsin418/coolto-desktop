@@ -13,7 +13,7 @@ export interface AgentTaskPromptRuntime {
 }
 /** Refusals the desktop runtime raises before a prompt begins, so the run never started. */
 const RUNTIME_BUSY = /另一个对话正在回复|正在处理上一条消息|Agent 运行期间不能切换工具|运行时正在退出/u;
-const ENDED_SILENTLY = "Agent 没有说明结果就结束了。可在任务对话里查看做到哪一步，或重新开始。";
+const ENDED_SILENTLY = "助手没有说明结果就结束了。可在任务对话里查看做到哪一步，或重新开始。";
 /**
  * 启动 starts only a queued task and a scheduler wake only a waiting one; 继续 also
  * picks up a queued task (with its pending events). `running` is never startable.

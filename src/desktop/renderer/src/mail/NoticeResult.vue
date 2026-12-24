@@ -15,10 +15,10 @@ const props = defineProps<{
 defineEmits<{ choose: [value: string]; rename: [field: "companyName" | "roleName", value: string] }>();
 
 const DOUBTS = {
-  kind: "没有认出这是哪种通知，请交给 Agent 来读。",
-  time: "时间没有写清楚，或者不止一个，请交给 Agent 来读。",
-  length: "内容太长，请交给 Agent 来读，或只留下通知本身。",
-  round: "通知里不止一轮面试，请交给 Agent 确认是哪一场。",
+  kind: "没有认出这是哪种通知，请交给助手来读。",
+  time: "时间没有写清楚，或者不止一个，请交给助手来读。",
+  length: "内容太长，请交给助手来读，或只留下通知本身。",
+  round: "通知里不止一轮面试，请交给助手确认是哪一场。",
 } as const;
 
 const options = computed(() => props.view.recognized ? [

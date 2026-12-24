@@ -1,5 +1,6 @@
 export const answersMessages: Record<string, string> = {
   "常用回答": "Saved answers",
+  "助手": "Assistant",
   "已存 {done} / {total}": "Saved {done} of {total}",
   "停下": "Stop",
   "正在停下…": "Stopping…",

@@ -12,7 +12,7 @@ export const hostMessages: Record<string, string> = {
     "Saved experiences, JDs, resumes and applications could not be read, so the export was not completed. Nothing was changed. Restart Coolto and try again.",
   "无法读取已保存的邮箱连接，请在设置中重新连接邮箱":
     "Saved mailbox connections cannot be read. Reconnect the mailbox in Settings.",
-  "邮箱授权已过期或被撤销，请在设置中重新连接该邮箱": "Mailbox access expired or was revoked. Reconnect it in Settings.",
+  "邮箱许可已过期或被撤销，请在设置中重新连接该邮箱": "Mailbox access expired or was revoked. Reconnect it in Settings.",
   "尚未配置 AI 模型接口，请在「设置 → AI 接口」填写接口地址、模型名和 API Key。":
     "No AI model is set up yet. Enter the address, model name and API key in Settings → AI provider.",
   "有补充内容没有在你本轮消息中逐字出现，已放进确认卡。你确认后才会写入经历并用于简历；拒绝则不会使用。":

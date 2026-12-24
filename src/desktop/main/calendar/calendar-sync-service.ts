@@ -165,7 +165,7 @@ function statusView(authorization: CalendarAuthorizationStatus): CalendarStatusV
     canCreate: authorization === "write_only" || authorization === "full_access",
     canModify: authorization === "full_access",
     message: ({
-      not_determined: "尚未授权系统日历",
+      not_determined: "尚未允许使用系统日历",
       write_only: "可添加事件；改期或取消需要完整权限",
       full_access: "可添加、改期和取消 Coolto 关联事件",
       denied: "系统日历权限已拒绝",

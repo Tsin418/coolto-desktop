@@ -227,16 +227,16 @@ test("the final card lists every value the Agent filled in, so each one can be c
   const long = "很".repeat(400);
   const some = await card([record("姓名", "陈晓岚"), record("", "是"), record("自我介绍", long)]);
   assert.equal(some.items?.length, 1);
-  assert.equal(some.items![0]!.title, "Agent 填写的内容");
+  assert.equal(some.items![0]!.title, "助手填写的内容");
   assert.deepEqual(some.items![0]!.fields!.slice(0, 2), [
     { label: "姓名", value: "陈晓岚" }, { label: "未命名的字段", value: "是" },
   ]);
   assert.ok(some.items![0]!.fields![2]!.value.length < 210, "a long answer is shortened");
-  assert.match(some.warnings!.join(""), /只列出 Agent 填写的内容/u);
+  assert.match(some.warnings!.join(""), /只列出 助手填写的内容/u);
 
   const none = await card([]);
   assert.equal(none.items, undefined);
-  assert.match(none.warnings!.join(""), /没有 Agent 填写的记录/u, "an empty list is said, not hidden");
+  assert.match(none.warnings!.join(""), /没有助手填写的记录/u, "an empty list is said, not hidden");
 });
 
 test("deleting an Application removes its retained submission intent and receipt", async () => {

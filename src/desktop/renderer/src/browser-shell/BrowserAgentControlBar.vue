@@ -42,7 +42,7 @@ async function cancelStopConfirmation(): Promise<void> {
     <div v-if="confirmingStop" class="stop-confirm" role="alert">
       <div>
         <strong>{{ $t('停止任务？') }}</strong>
-        <span>{{ $t('任务将停止运行，已有授权仍可在完整任务中管理。') }}</span>
+        <span>{{ $t('任务将停止运行，给过的许可仍可在完整任务中管理。') }}</span>
       </div>
       <button ref="cancelStop" type="button" @click="cancelStopConfirmation">
         <X :size="14" aria-hidden="true" />
@@ -58,7 +58,7 @@ async function cancelStopConfirmation(): Promise<void> {
         <button v-if="state.commands.resume" type="button" class="primary"
           :disabled="state.commandPending" @click="emit('command', 'resume')">
           <Play :size="14" aria-hidden="true" />
-          {{ $t(state.phase === 'user_control' ? '交还 Agent' : '继续任务') }}
+          {{ $t(state.phase === 'user_control' ? '交还助手' : '继续任务') }}
         </button>
         <button v-if="state.commands.pause" type="button" :disabled="state.commandPending"
           :aria-label="$t('暂停任务')" :title="$t('暂停任务')"

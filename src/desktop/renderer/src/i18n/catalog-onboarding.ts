@@ -2,8 +2,6 @@ export const onboardingMessages: Record<string, string> = {
   "上传简历或成果文件": "Upload a resume or supporting document",
   "选择经历材料": "Choose experience material",
   "直接告诉我一段经历": "Tell me about an experience",
-  "粘贴网页链接": "Paste a webpage link",
-  "稍后再说": "Maybe later",
   "跳过引导": "Skip tour",
   "生成通用简历": "Generate general resume",
   "继续上传经历材料": "Upload more experience material",
@@ -14,7 +12,6 @@ export const onboardingMessages: Record<string, string> = {
     "Your experience is too weakly matched to this role. Further rewriting would risk generic or irrelevant content. You can continue with your general resume or stop this application.",
   "使用通用简历": "Use general resume",
   "不继续投递": "Stop this application",
-  "先用完全虚构的资料体验": "Start with fully fictional sample data",
   "在“我的资料”里查看你的经历": "See your experience under My materials",
   "请先点击任意一条示例经历，查看职责、方法和成果。":
     "Select a sample experience to view its responsibilities, methods and outcomes.",
@@ -55,5 +52,5 @@ export const onboardingMessages: Record<string, string> = {
   "文字填好后，点输入框右下角的发送按钮。":
     "When the text is ready, select Send in the lower-right corner.",
   "请使用准备好的示例资料，带我体验如何保存经历、根据岗位生成简历并追踪投递。":
-    "Use the prepared sample data to show me how to save experience, create a resume from a JD, and track an application.",
+    "Use the prepared sample data to show me how to save experience, create a resume from a job description, and track an application.",
 };

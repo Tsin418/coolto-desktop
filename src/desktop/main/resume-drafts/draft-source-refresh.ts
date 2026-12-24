@@ -90,5 +90,5 @@ async function currentSources(
 
 function isUnavailable(error: unknown, id: string): boolean {
   return error instanceof Error && error.message.includes(id) &&
-    (error instanceof ResumeSourceSnapshotError || /^(经历|JD) \S+ 不存在$/u.test(error.message));
+    (error instanceof ResumeSourceSnapshotError || /^(经历|岗位) \S+ 不存在$/u.test(error.message));
 }

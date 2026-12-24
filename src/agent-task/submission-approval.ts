@@ -32,17 +32,17 @@ export function createSubmissionApprovalDraft(
 function filledItems(filled: readonly FilledValue[]): Pick<ApprovalPreview, "items"> {
   if (filled.length === 0) return {};
   return { items: [{
-    title: "Agent 填写的内容",
+    title: "助手填写的内容",
     fields: filled.slice(0, MAX_SHOWN_FIELDS).map(({ label, valueAfter }) => ({
       label: shorten(label, 80) || "未命名的字段", value: shorten(valueAfter, MAX_SHOWN_VALUE) || "空",
     })),
   }] };
 }
 function filledNote(filled: readonly FilledValue[]): string {
-  if (filled.length === 0) return "这次没有 Agent 填写的记录，请在浏览器里核对整张表。";
+  if (filled.length === 0) return "这次没有助手填写的记录，请在浏览器里核对整张表。";
   return filled.length > MAX_SHOWN_FIELDS
     ? "字段较多，这里只列出一部分，其余请在浏览器里核对。"
-    : "这里只列出 Agent 填写的内容；你自己填的部分请在浏览器里核对。";
+    : "这里只列出 助手填写的内容；你自己填的部分请在浏览器里核对。";
 }
 function shorten(value: string, max: number): string {
   const text = value.replace(/\s+/gu, " ").trim();

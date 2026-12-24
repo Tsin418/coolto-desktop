@@ -31,6 +31,6 @@ test("a problem only the user can solve names the step", () => {
 });
 
 test("other errors stay as they are", () => {
-  const known = new Error("邮箱授权已过期或被撤销，请在设置中重新连接该邮箱");
+  const known = new Error("邮箱许可已过期或被撤销，请在设置中重新连接该邮箱");
   assert.equal(explainMailReadError("gmail", known, NEXT), known);
 });

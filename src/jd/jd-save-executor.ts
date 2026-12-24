@@ -128,7 +128,7 @@ function readJob(payload: unknown): JdSaveApprovalPayload {
     typeof (payload as { rawText?: unknown }).rawText !== "string" ||
     typeof (payload as { title?: unknown }).title !== "string"
   ) {
-    throw new Error("JD 保存审批 Payload 无效");
+    throw new Error("这张岗位确认卡的内容无效");
   }
   return structuredClone(payload as JdSaveApprovalPayload);
 }

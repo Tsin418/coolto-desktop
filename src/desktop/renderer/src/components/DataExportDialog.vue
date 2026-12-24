@@ -117,7 +117,7 @@ function keydown(event: KeyboardEvent): void {
           <label><input v-model="includeTasks" type="checkbox" /> {{ $t('后台任务摘要（只供查看，不会恢复）') }}</label>
         </fieldset>
 
-        <p class="privacy-data-note">{{ $t('不包含 AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联，换电脑后需要重新设置。') }}</p>
+        <p class="privacy-data-note">{{ $t('不包含 AI 接口的 API Key、邮箱连接、浏览器登录状态和日历关联，换电脑后需要重新设置。') }}</p>
         <label class="privacy-data-field">
           <span>{{ $t('导出密码') }}</span>
           <input name="passphrase" type="password" autocomplete="new-password" :disabled="busy" />

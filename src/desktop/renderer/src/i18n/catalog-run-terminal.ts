@@ -56,7 +56,7 @@ export const runTerminalMessages: Record<string, string> = {
     "The model kept repeating the same text, so this generation did not finish. Try again.",
   "检测到模型输出停滞或重复（可见说明超过 8000 字），本次生成未完成，请重试。":
     "The model's explanation ran past 8,000 characters, so this generation did not finish. Try again.",
-  "检测到 Agent 连续重复调用同一工具且没有完成任务，本次生成未完成。":
+  "检测到助手连续重复做同一步且没有完成任务，本次生成未完成。":
     "The agent kept calling the same tool without completing the task, so this generation did not finish.",
   "模型连接暂时中断，自动重试后仍未恢复。请检查网络，并在「设置 → AI 接口」核对接口地址，然后重试。":
     "The connection to the model was interrupted and did not recover after an automatic retry. Check your network and the endpoint URL in Settings → AI provider, then try again.",

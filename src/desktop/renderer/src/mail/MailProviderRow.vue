@@ -43,7 +43,7 @@ function close(changed: boolean): void {
         <strong>{{ guide.name }}</strong>
         <small v-if="busy === 'connect'" role="status">{{ $t('请在浏览器中登录邮箱') }}</small>
         <small v-else-if="connection?.needsReconnect" class="attention">
-          <TriangleAlert :size="13" aria-hidden="true" />{{ connection.accountEmail }} · {{ $t('授权已失效') }}
+          <TriangleAlert :size="13" aria-hidden="true" />{{ connection.accountEmail }} · {{ $t('连接已失效') }}
         </small>
         <small v-else-if="connection"><CircleCheck :size="13" aria-hidden="true" />{{ connection.accountEmail }}</small>
         <small v-else>{{ $t(provider.configured ? '未连接' : '需要先填写客户端 ID') }}</small>
@@ -69,10 +69,10 @@ function close(changed: boolean): void {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="mail-provider-notice" role="status">
       <template v-if="notice.kind === 'connected'">{{ $t('已连接。Coolto 只能读取这个邮箱。') }}</template>
-      <template v-else-if="notice.accessRevoked">{{ $tf('邮箱已断开，{owner} 那边的授权也已撤销。', { owner: guide.owner }) }}</template>
-      <template v-else>{{ $tf('邮箱已断开，本机保存的授权已删除。{owner} 那边的记录请在授权页面移除。', { owner: guide.owner }) }}</template>
+      <template v-else-if="notice.accessRevoked">{{ $tf('邮箱已断开，{owner} 那边的访问许可也已撤销。', { owner: guide.owner }) }}</template>
+      <template v-else>{{ $tf('邮箱已断开，本机保存的登录凭据已删除。{owner} 那边的记录请在应用权限页面移除。', { owner: guide.owner }) }}</template>
       <button v-if="leftBehind" class="mail-link" type="button" @click="api.shell.openExternal(guide.permissionsUrl)">
-        {{ $tf('打开 {owner} 授权页面', { owner: guide.owner }) }}<ExternalLink :size="12" aria-hidden="true" />
+        {{ $tf('打开 {owner} 应用权限页面', { owner: guide.owner }) }}<ExternalLink :size="12" aria-hidden="true" />
       </button>
     </p>
     <MailClientForm v-if="editing && !connection" :api="api" :provider="provider" @close="close(false)" @saved="close(true)" />

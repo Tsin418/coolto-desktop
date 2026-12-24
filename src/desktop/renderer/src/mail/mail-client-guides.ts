@@ -31,7 +31,7 @@ export const MAIL_CLIENT_GUIDES: Record<MailConnectionProvider, MailClientGuide>
       { text: "把客户端 ID 和客户端密钥填到下面。完整的密钥只在创建时显示一次。" },
     ],
     limits: [
-      "选了 External 并停留在测试状态时，Google 会让授权在 7 天后失效，需要重新连接。",
+      "选了 External 并停留在测试状态时，Google 会让连接在 7 天后失效，需要重新连接。",
       "公司或学校的 Google 账号可能需要管理员允许。",
     ],
     idExample: "xxxx.apps.googleusercontent.com",
@@ -50,7 +50,7 @@ export const MAIL_CLIENT_GUIDES: Record<MailConnectionProvider, MailClientGuide>
     ],
     limits: [
       "注册应用需要有 Azure 账号；公司或学校邮箱可能还要管理员批准。",
-      "连续 90 天没有使用时，Microsoft 会让授权失效，需要重新连接。",
+      "连续 90 天没有使用时，Microsoft 会让连接失效，需要重新连接。",
     ],
     idExample: "00000000-0000-0000-0000-000000000000",
     permissionsUrl: "https://account.live.com/consent/Manage",

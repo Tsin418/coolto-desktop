@@ -9,7 +9,7 @@ export const dataBackupMessages: Record<string, string> = {
   "简历草稿与检查点": "Resume drafts and checkpoints",
   "上传的材料和原始简历文件": "Uploaded materials and original resume files",
   "后台任务摘要（只供查看，不会恢复）": "Background task summaries (to read only, not restored)",
-  "不包含 AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联，换电脑后需要重新设置。":
+  "不包含 AI 接口的 API Key、邮箱连接、浏览器登录状态和日历关联，换电脑后需要重新设置。":
     "Not included: the API key of your AI service, mailbox authorization, browser sign-ins and calendar links. Set these up again on a new computer.",
   "打开文件需要这个密码。Coolto 不保存它，忘记后无法找回。":
     "The file opens only with this passphrase. Coolto does not store it, and it cannot be recovered.",
@@ -29,7 +29,7 @@ export const dataBackupMessages: Record<string, string> = {
     "The data on this computer that does not open is first moved to “unreadable-data” in the data folder. It is not deleted.",
   "没有可以新增的内容。": "There is nothing new to add.",
   "这个文件里没有可以恢复的数据。": "This file contains no data to restore.",
-  "AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联不在导出文件里，需要重新设置。后台任务摘要只供查看，不会恢复。":
+  "AI 接口的 API Key、邮箱连接、浏览器登录状态和日历关联不在导出文件里，需要重新设置。后台任务摘要只供查看，不会恢复。":
     "The API key of your AI service, mailbox authorization, browser sign-ins and calendar links are not in an export; set them up again. Background task summaries are to read only and are not restored.",
   "完成": "Done",
   "正在恢复…": "Restoring…",
@@ -65,7 +65,7 @@ export const dataBackupMessages: Record<string, string> = {
   "请重新选择导出文件": "Choose the export file again.",
   "请先输入导出密码": "Enter the export passphrase first.",
   "正在恢复，请稍候": "A restore is running. Please wait.",
-  "Agent 正在运行，请等它完成或停止后再恢复。": "The Agent is running. Wait for it to finish or stop it, then restore.",
+  "助手正在运行，请等它完成或停止后再恢复。": "The Agent is running. Wait for it to finish or stop it, then restore.",
   "恢复没有全部完成。已恢复的内容会保留，原有数据没有改动，可以用同一个文件再试一次。":
     "The restore did not finish. What was restored stays, your existing data is unchanged, and you can try again with the same file.",
   "恢复没有全部完成。磁盘空间不足。已恢复的内容会保留，原有数据没有改动，可以用同一个文件再试一次。":

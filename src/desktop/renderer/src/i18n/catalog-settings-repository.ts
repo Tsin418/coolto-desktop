@@ -5,7 +5,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "个人资料": "Profile details",
   "低置信度，请核对": "Low confidence — please verify",
   "长期偏好变更": "Long-term preference change",
-  "直接用户设置": "Set directly by you",
   "来源": "Source",
   "来源 URL": "Source URL",
   "打开来源页面": "Open source page",
@@ -14,11 +13,7 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "粘贴内容": "Pasted content",
   "手动录入": "Manual entry",
   "回到对话": "Back to chat",
-  "在对话里粘贴 JD 或生成简历后，会出现在这里。":
-    "JDs you paste in chat and resumes you generate will appear here.",
   "还没有岗位": "No jobs yet",
-  "在对话里粘贴 JD，确认保存后再回到这里查看。":
-    "Paste a JD in chat and confirm saving it, then come back here.",
   "还没有简历": "No resumes yet",
   "可从对话生成简历，或先添加最多 {max} 份本机原始简历。":
     "Generate a resume from chat, or add up to {max} original resumes on this device.",

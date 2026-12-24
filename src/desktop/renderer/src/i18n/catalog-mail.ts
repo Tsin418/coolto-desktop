@@ -1,9 +1,8 @@
 /** Reading job emails: Settings, the client ID form, the tracker's dialog, and what the host answers. */
 export const mailMessages: Record<string, string> = {
   "求职邮件": "Job emails",
-  "读取求职邮件的方式，以及系统日历的权限。": "How your job emails are read, and access to your calendar.",
   "读取内置浏览器里打开的邮件": "Read the email open in the built-in browser",
-  "不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让 Agent 检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。":
+  "不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让助手检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。":
     "No setup. Sign in to Outlook.com, 163 or QQ Mail yourself in the built-in browser, open an email, then let the Agent check it. It reads only the email that is open and does not go through your inbox. Google usually blocks Gmail sign-in in the built-in browser.",
   "直接连接 Gmail 或 Outlook": "Connect Gmail or Outlook directly",
   "需要先在 Google 或 Microsoft 创建你自己的客户端 ID，之后检查新邮件不用打开网页。只申请读取收件箱的权限。":
@@ -16,16 +15,16 @@ export const mailMessages: Record<string, string> = {
   "未连接": "Not connected",
   "需要先填写客户端 ID": "Needs a client ID first",
   "请在浏览器中登录邮箱": "Sign in to your mailbox in the browser",
-  "授权已失效": "Access expired",
+  "连接已失效": "Access expired",
   "连接 {provider}": "Connect {provider}",
   "重新连接 {provider}": "Reconnect {provider}",
   "填写客户端 ID": "Enter client ID",
   "更改客户端": "Change client",
   "已连接。Coolto 只能读取这个邮箱。": "Connected. Coolto can only read this mailbox.",
-  "邮箱已断开，{owner} 那边的授权也已撤销。": "Disconnected. The access at {owner} was revoked too.",
-  "邮箱已断开，本机保存的授权已删除。{owner} 那边的记录请在授权页面移除。":
+  "邮箱已断开，{owner} 那边的访问许可也已撤销。": "Disconnected. The access at {owner} was revoked too.",
+  "邮箱已断开，本机保存的登录凭据已删除。{owner} 那边的记录请在应用权限页面移除。":
     "Disconnected. The access saved on this computer was deleted. To remove the entry at {owner} too, open its permissions page.",
-  "打开 {owner} 授权页面": "Open {owner} permissions",
+  "打开 {owner} 应用权限页面": "Open {owner} permissions",
   "客户端 ID": "Client ID",
   "客户端密钥": "Client secret",
   "保存后不再显示": "Not shown again after saving",
@@ -40,7 +39,7 @@ export const mailMessages: Record<string, string> = {
   "打开客户端列表": "Open clients",
   "把客户端 ID 和客户端密钥填到下面。完整的密钥只在创建时显示一次。":
     "Enter the client ID and client secret below. The full secret is shown only once, when you create it.",
-  "选了 External 并停留在测试状态时，Google 会让授权在 7 天后失效，需要重新连接。":
+  "选了 External 并停留在测试状态时，Google 会让连接在 7 天后失效，需要重新连接。":
     "With External in testing status, Google ends the access after 7 days and you need to reconnect.",
   "公司或学校的 Google 账号可能需要管理员允许。": "Work or school Google accounts may need an administrator's permission.",
   "登录 Microsoft Entra，进入“应用注册（App registrations）”，新建注册。受支持的账户类型选“任何 Entra ID 租户 + 个人 Microsoft 账户”。":
@@ -51,10 +50,10 @@ export const mailMessages: Record<string, string> = {
   "把“应用程序（客户端）ID”填到下面。不需要密钥。": "Enter the “Application (client) ID” below. No secret is needed.",
   "注册应用需要有 Azure 账号；公司或学校邮箱可能还要管理员批准。":
     "Registering an app needs an Azure account. Work or school mailboxes may also need an administrator's approval.",
-  "连续 90 天没有使用时，Microsoft 会让授权失效，需要重新连接。":
+  "连续 90 天没有使用时，Microsoft 会让连接失效，需要重新连接。":
     "After 90 days without use, Microsoft ends the access and you need to reconnect.",
   "正在读取…": "Reading…",
-  "交给 Agent 识别": "Let the Agent read it",
+  "交给助手识别": "Let the Agent read it",
   "先自己登录并打开邮件，再启动。每次只读当前打开的那一封。":
     "Sign in and open the email yourself, then start. Each check reads only the email that is open.",
   "邮箱网站": "Mail site",

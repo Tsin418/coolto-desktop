@@ -33,18 +33,18 @@ const presentation = computed((): {
   }
   switch (props.state.phase) {
     case "queued": return { icon: Clock3, label: "任务已排队", tone: "neutral" };
-    case "planning": return { icon: Bot, label: "Agent 正在规划", tone: "active" };
+    case "planning": return { icon: Bot, label: "助手正在想下一步", tone: "active" };
     case "waiting":
     case "reviewing": return { icon: CircleAlert, label: "等待你处理", tone: "attention" };
     case "paused": return { icon: Pause, label: "任务已暂停", tone: "neutral" };
-    case "revoked": return { icon: ShieldOff, label: "授权已撤销", tone: "danger" };
-    case "expired": return { icon: ShieldOff, label: "授权已过期", tone: "danger" };
+    case "revoked": return { icon: ShieldOff, label: "许可已撤销", tone: "danger" };
+    case "expired": return { icon: ShieldOff, label: "许可已过期", tone: "danger" };
     case "failed": return { icon: CircleX, label: "任务失败", tone: "danger" };
     case "completed": return { icon: CircleCheck, label: "任务已完成", tone: "success" };
     case "partial": return { icon: CircleAlert, label: "任务部分完成", tone: "attention" };
     case "stopped": return { icon: Square, label: "任务已停止", tone: "neutral" };
-    case "acting": return { icon: Bot, label: "Agent 操作中", tone: "active" };
-    default: return { icon: Bot, label: "Agent 状态已更新", tone: "neutral" };
+    case "acting": return { icon: Bot, label: "助手操作中", tone: "active" };
+    default: return { icon: Bot, label: "助手状态已更新", tone: "neutral" };
   }
 });
 const summaryCopy = computed(() => props.state.phase === "reviewing" && props.state.review

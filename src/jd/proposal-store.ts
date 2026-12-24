@@ -49,7 +49,7 @@ export class JdProposalStore {
 
   public get(proposalId: string): JdProposal {
     if (!this.#active || this.#active.id !== proposalId) {
-      throw new Error("JD Proposal 不存在或已经失效");
+      throw new Error("这张岗位确认卡已经失效");
     }
     return structuredClone(this.#active);
   }

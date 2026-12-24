@@ -57,7 +57,7 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
       return services.quiesce();
     },
     assertIdle: () => {
-      if (services.current()?.agent.isRunning) throw new Error("Agent 正在运行，请等它完成或停止后再恢复。");
+      if (services.current()?.agent.isRunning) throw new Error("助手正在运行，请等它完成或停止后再恢复。");
     },
   });
   ipcMain.handle("data:restore:choose", () => restore.choose());

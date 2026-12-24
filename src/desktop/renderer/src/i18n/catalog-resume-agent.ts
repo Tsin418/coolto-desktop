@@ -62,7 +62,7 @@ export const resumeAgentMessages: Record<string, string> = {
   "图形验证码": "Visual CAPTCHA",
   "滑块验证": "Slider verification",
   "极验": "GeeTest",
-  "AI 正在按你的授权填写页面": "AI is filling the page with your permission",
+  "AI 正在按你的允许填写页面": "AI is filling the page with your permission",
   "请在浏览器页面上逐项审核": "Review each item on the page in the browser",
   "正在修改 · 草稿待创建": "Editing · Draft not created yet",
   "正在修改 · 草稿": "Editing · Draft",

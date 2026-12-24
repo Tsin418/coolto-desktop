@@ -112,13 +112,13 @@ function deriveRequiredAction(
     count: boundedReview(facts.review ?? { total: 0, decided: 0 }).pending,
     label: "审核页面修改" };
   if (phase === "user_control") return { kind: "return_control", count: null,
-    label: "交还 Agent" };
+    label: "交还助手" };
   if (facts.task.waitingReason === "approval") return { kind: "approval", count: null,
     label: "完成待确认操作" };
   if (facts.task.waitingReason === "answer") return { kind: "answer", count: null,
-    label: "回答 Agent" };
+    label: "回答助手" };
   if (facts.task.waitingReason === "takeover") return { kind: "return_control", count: null,
-    label: "交还 Agent" };
+    label: "交还助手" };
   if (phase === "paused" && grant === "active") return { kind: "resume", count: null,
     label: "继续任务" };
   return null;
@@ -128,15 +128,15 @@ function phaseSummary(
   facts: BrowserAgentProjectionFacts,
   action: string | null,
 ): string {
-  if (phase === "acting") return action ?? "Agent 正在执行一项操作";
+  if (phase === "acting") return action ?? "助手正在做一步操作";
   if (phase === "planning") return facts.modelActive
-    ? "Agent 正在判断下一步" : "Agent 正在处理任务";
+    ? "助手正在判断下一步" : "助手正在处理任务";
   if (phase === "reviewing") return "等待你审核页面修改";
-  if (phase === "user_control") return "你正在操作，Agent 已停止页面动作";
+  if (phase === "user_control") return "你正在操作，助手已停止页面动作";
   if (phase === "waiting") return waitingSummary(facts.task.waitingReason);
   return ({
-    queued: "任务等待启动", paused: "Agent 已暂停", revoked: "任务授权已撤销",
-    expired: "任务或授权已过期", completed: "任务已完成", partial: "任务已部分完成",
+    queued: "任务等待启动", paused: "助手已暂停", revoked: "任务许可已撤销",
+    expired: "任务或许可已过期", completed: "任务已完成", partial: "任务已部分完成",
     failed: "任务执行失败", stopped: "任务已停止",
   } as Partial<Record<BrowserAgentPhase, string>>)[phase] ?? "后台任务";
 }
@@ -149,11 +149,11 @@ function waitingSummary(reason: BrowserAgentProjectionFacts["task"]["waitingReas
 function actionLabel(kind: BrowserAgentActionKind): string {
   return ({ observe: "读取页面信息", navigate: "打开或切换页面", tab: "管理浏览器标签",
     fill: "填写页面内容", review: "启动页面审核", download: "下载文件",
-    submit: "提交申请", other: "Agent 正在执行一项操作" } as const)[knownActionKind(kind)];
+    submit: "提交申请", other: "助手正在做一步操作" } as const)[knownActionKind(kind)];
 }
 function activityLabel(code: BrowserAgentActivityCode): string {
   if (code === "takeover") return "你已接管页面操作";
-  if (code === "return_control") return "页面操作已交还 Agent";
+  if (code === "return_control") return "页面操作已交还助手";
   if (code === "policy_blocked") return "一项操作已被安全策略阻止";
   if (code === "policy_requires_user") return "一项操作需要你确认";
   if (code === "action_succeeded") return "页面操作已完成";

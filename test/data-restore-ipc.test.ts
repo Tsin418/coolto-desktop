@@ -75,7 +75,7 @@ test("a restore ends the tour and starts fresh services; it waits for a running 
   const preview = await call("data:restore:open", { restoreId, passphrase: PASSPHRASE });
   assert.equal(preview.setAside, false);
   state.running = true;
-  await assert.rejects(call("data:restore:apply", restoreId), /Agent 正在运行/u);
+  await assert.rejects(call("data:restore:apply", restoreId), /助手正在运行/u);
   state.running = false;
   assert.equal(target.syncStore.listEntities("experience").length, 0);
   const { restorePackage } = current.material.host;

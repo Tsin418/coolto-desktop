@@ -59,7 +59,7 @@ export class JdSyncStore implements JdReader, JdWriter {
     if (!normalizedId) throw new Error("jdId 不能为空");
     const entity = this.store.getEntity("job_description", normalizedId);
     if (!entity || entity.operation === "delete") {
-      throw new Error(`JD ${normalizedId} 不存在`);
+      throw new Error(`岗位 ${normalizedId} 不存在`);
     }
     return toJdRecord(entity);
   }
@@ -93,7 +93,7 @@ export class JdSyncStore implements JdReader, JdWriter {
     });
     this.trigger();
     const entity = this.store.getEntity("job_description", id);
-    if (!entity) throw new Error("JD 本地写入失败");
+    if (!entity) throw new Error("岗位没有保存到本机");
     return toJdRecord(entity);
   }
 
@@ -136,7 +136,7 @@ export class JdSyncStore implements JdReader, JdWriter {
 
   #required(jdId: string): LocalEntity {
     const entity = this.store.getEntity("job_description", jdId);
-    if (!entity || entity.operation === "delete") throw new Error(`JD ${jdId} 不存在`);
+    if (!entity || entity.operation === "delete") throw new Error(`岗位 ${jdId} 不存在`);
     return entity;
   }
 

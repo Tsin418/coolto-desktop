@@ -27,7 +27,7 @@ export function createInboxApplicationApprovalDraft(
         { label: "岗位", value: `${proposal.companyName} · ${proposal.roleName}` },
         { label: "邮件来源", value: proposal.sender },
         { label: "邮件主题", value: proposal.subject },
-        { label: "Agent 置信度", value: `${proposal.confidence}%` },
+        { label: "判断把握", value: `${proposal.confidence}%` },
         { label: "投递状态", value: target },
       ],
       items: proposal.evidenceQuotes.map((quote, index) => ({
@@ -56,7 +56,7 @@ export function createInboxInterviewApprovalDraft(
         { label: "岗位", value: `${proposal.companyName} · ${proposal.roleName}` },
         { label: "邮件来源", value: proposal.sender },
         { label: "邮件主题", value: proposal.subject },
-        { label: "Agent 置信度", value: `${proposal.confidence}%` },
+        { label: "判断把握", value: `${proposal.confidence}%` },
         ...interviewFields(proposal),
       ],
       items: proposal.evidenceQuotes.map((quote, index) => ({

@@ -10,13 +10,13 @@ const attention = computed(() => ["waiting", "reviewing", "partial"]
 const userControl = computed(() => props.state.control === "user");
 const label = computed(() => {
   if (userControl.value) return "你正在操作此标签";
-  if (attention.value) return "Agent 正在此标签等待你处理";
-  if (props.state.phase === "paused") return "Agent 已在此标签暂停";
+  if (attention.value) return "助手正在这个标签页等你处理";
+  if (props.state.phase === "paused") return "助手已在这个标签页暂停";
   if (["revoked", "expired", "completed", "failed", "stopped"]
     .includes(props.state.phase)) {
     return "任务最近在此标签结束";
   }
-  return "Agent 正在此标签工作";
+  return "助手正在这个标签页工作";
 });
 </script>
 
@@ -27,7 +27,7 @@ const label = computed(() => {
     <Hand v-if="userControl" :size="12" :stroke-width="2" aria-hidden="true" />
     <CircleAlert v-else-if="attention" :size="12" :stroke-width="2" aria-hidden="true" />
     <Bot v-else :size="12" :stroke-width="2" aria-hidden="true" />
-    <span class="marker-label">{{ userControl ? $t('你') : $t('Agent') }}</span>
+    <span class="marker-label">{{ userControl ? $t('你') : $t('助手') }}</span>
   </span>
 </template>
 

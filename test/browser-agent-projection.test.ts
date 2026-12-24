@@ -135,7 +135,7 @@ test("unknown actions are generalized and extra internal runtime fields never en
   const view = projectBrowserAgentChrome(input, NOW)!;
   const serialized = JSON.stringify(view);
 
-  assert.equal(view.currentAction?.label, "Agent 正在执行一项操作");
+  assert.equal(view.currentAction?.label, "助手正在做一步操作");
   assert.equal(view.currentAction?.targetOrigin, null);
   assert.equal(view.commandError, "任务操作失败，请重试");
   for (const forbidden of [
