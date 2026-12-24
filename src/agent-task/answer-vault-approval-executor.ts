@@ -1,4 +1,5 @@
 import type { ActionExecutor } from "../approvals/executor-registry.js";
+import { COPY_ONLY_REFUSED, isCopyOnlyAnswer } from "./answer-vault-copy-only.js";
 import type { AnswerVaultStore } from "./answer-vault-store.js";
 import {
   isAnswerVaultCategory,
@@ -11,6 +12,7 @@ export function createAnswerVaultApprovalExecutor(
   return {
     execute: async ({ payload }) => {
       const input = readPayload(payload);
+      if (isCopyOnlyAnswer({ question: input.questionKey, answer: input.value })) throw new Error(COPY_ONLY_REFUSED);
       const entry = await store.upsert({
         ...input,
         confirmedAt: new Date().toISOString(),

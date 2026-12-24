@@ -27,8 +27,8 @@ export const approvalDraftMessages: Record<string, string> = {
   "答案": "Answer",
   "适用站点": "Sites",
   "到期时间": "Expires",
-  "证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写":
-    "ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, current or past pay, passwords and one-time codes are never saved. Please fill them in on the page yourself each time.",
+  "证件号码、性别、生日、婚育、民族、宗教、残障、健康状况和疾病、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写":
+    "ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, health and illness, current or past pay, passwords and one-time codes are never saved. Please fill them in on the page yourself each time.",
   "添加求职提醒": "Add a job search reminder",
   "确认后存进「投递与面试」，到时间由这台电脑发出通知。":
     "After confirmation, this is added to Applications and delivered as a notification on this computer.",

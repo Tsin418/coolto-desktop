@@ -46,6 +46,7 @@ async function copy(): Promise<void> {
     <p class="answer-card-text" :class="{ clamped: isLong && !open }">{{ item.answer }}</p>
     <button v-if="isLong" class="answer-more" type="button" :aria-expanded="open" @click="open = !open">{{ $t(open ? '收起' : '展开全文') }}</button>
     <p class="answer-card-meta">
+      <span v-if="item.copyOnly" class="answer-copy-only">{{ $t('只供你自己复制') }}</span>
       <span v-if="item.expired" class="answer-expired">{{ $t('已过期，填表时不再使用；保存一次即可继续使用') }}</span>
       <span v-if="item.siteScope?.length">{{ $tf('只用于 {sites}', { sites: item.siteScope.join(' · ') }) }}</span>
       <span>{{ $tf('{date} 更新', { date: shortDate(item.updatedAt) }) }}</span>

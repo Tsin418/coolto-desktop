@@ -5,7 +5,8 @@ import type { ApprovalManager } from "../approvals/approval-manager.js";
 import {
   createAnswerVaultApprovalDraft, createAnswerVaultRemovalDraft,
 } from "../agent-task/answer-vault-approval.js";
-import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
+import { COPY_ONLY_REFUSED, isCopyOnlyAnswer } from "../agent-task/answer-vault-copy-only.js";
+import { forAssistant, type AnswerVaultStore } from "../agent-task/answer-vault-store.js";
 import {
   ANSWER_QUESTION_LIMIT, ANSWER_TEXT_LIMIT, ANSWER_VAULT_CATEGORIES, type AnswerVaultEntryV1,
 } from "../agent-task/answer-vault-types.js";
@@ -88,7 +89,8 @@ function createPrepareTool(
     description:
       "请用户把一条网申回答存为常用。用户要求以后复用时使用；填表后用户改写了你填的开放题、或亲自给出了常见问题的答案时，" +
       "也可以准备一次。questionKey 写题目，value 写用户的最终原文。同一问题会替换旧回答，接受前不会写入。" +
-      "证件、性别、生日、婚育、民族、宗教、残障、现薪资、法律声明、密码和验证码不能保存。",
+      "证件、性别、生日、婚育、民族、宗教、残障、健康和疾病、现薪资、法律声明、密码和验证码不能保存。" +
+      "籍贯、户口、政治面貌、年龄、紧急联系人只能由用户自己在常用回答页填写，不要代为保存。",
     parameters: prepareParameters,
     executionMode: "sequential",
     execute: async (_id, value) => {
@@ -99,6 +101,7 @@ function createPrepareTool(
         scopeDomains: value.scopeDomains,
         ...(value.expiresAt === undefined ? {} : { expiresAt: value.expiresAt }),
       };
+      if (isCopyOnlyAnswer({ question: value.questionKey, answer: value.value })) throw new Error(COPY_ONLY_REFUSED);
       const replaced = await store.validate(payload);
       const approval = await approvals.request(
         createAnswerVaultApprovalDraft(payload, replaced), payload,
@@ -127,7 +130,7 @@ function createRemovalTool(
     parameters: removeParameters,
     executionMode: "sequential",
     execute: async (_id, value) => {
-      const entry = (await store.all()).find(({ id }) => id === value.answerId);
+      const entry = (await store.all()).filter(forAssistant).find(({ id }) => id === value.answerId);
       if (!entry) throw new Error("没有找到这条常用回答，请先重新读取");
       const approval = await approvals.request(
         createAnswerVaultRemovalDraft(entry), { answerId: entry.id },

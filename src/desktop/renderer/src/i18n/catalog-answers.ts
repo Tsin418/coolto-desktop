@@ -21,8 +21,11 @@ export const answersMessages: Record<string, string> = {
   "网申常见问题": "Common application questions",
   "还没写的常见问题": "Common questions you have not answered yet",
   "点一条就能开始写。": "Choose one to start writing.",
-  "只保存在这台电脑上。证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，这些每次由你在网页上填写。":
-    "Saved on this computer only. ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, current or past pay, passwords and one-time codes are never saved; you fill them in on the page yourself each time.",
+  "只保存在这台电脑上。证件号码、性别、生日、婚育、民族、宗教、残障、健康状况和疾病、现在或过去的薪资、密码和验证码不会保存，这些每次由你在网页上填写。籍贯、户口所在地、政治面貌、年龄和紧急联系人可以保存，只供你自己复制。":
+    "Kept on this computer only. ID numbers, gender, date of birth, marital status, ethnicity, religion, disability, health and illness, current or past pay, passwords and codes are never saved; you fill those in on the page each time. Hometown, household registration, political status, age and emergency contacts can be saved for you to copy only.",
+  "只供你自己复制": "For you to copy only",
+  "籍贯、户口所在地、政治面貌、年龄和紧急联系人只能由你自己在「常用回答」页填写，只供你自己复制，助手不代为保存，也不会拿去填表":
+    "Only you can enter hometown, household registration, political status, age and emergency contacts, on the Saved answers page, for you to copy. The assistant neither saves them nor fills forms with them.",
   "已删除「{question}」": "Deleted \"{question}\"",
   "撤销": "Undo",
   "自我介绍": "About me",

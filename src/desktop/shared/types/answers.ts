@@ -11,6 +11,8 @@ export interface CommonAnswer {
   /** Host names it is for, such as `careers.example.com`; absent means every site. */
   siteScope?: string[];
   updatedAt: string;
+  /** Only for the user to copy: the assistant never sees it and no form is filled with it. */
+  copyOnly?: true;
   /** Only the assistant sets a last day; after it the answer is no longer filled in. */
   expired?: true;
 }
