@@ -90,7 +90,7 @@ export const answersMessages: Record<string, string> = {
   "再加一个方向": "Add another direction",
   "例如：产品经理": "For example: Product manager",
   "城市": "Cities",
-  "先写最想去的，用逗号隔开": "Your favorite first, separated by commas",
+  "先写最想去的，用逗号隔开": "Favorite first, with commas",
   "行业": "Industries",
   "可不填，用逗号隔开": "Optional, separated by commas",
   "例如：25-30K × 14 薪": "For example: 60-70k a year",
