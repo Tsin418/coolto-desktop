@@ -21,13 +21,13 @@ const job = (id: string, more: Partial<FoundJobView> = {}): FoundJobView => ({
 const result = (query: JobSearchQuery, jobs: FoundJobView[], done = true): JobSearchResult => ({ query, sources: [], jobs, done, elsewhere: 0 });
 const STATE: JobSearchState = {
   lastQuery: null, companies: [], companyFilter: { keyword: "", city: "" }, knownCompanies: [], knownCompaniesCheckedOn: "2026-12-24",
-  watch: true, checking: false,
+  watch: true, checking: false, unsaved: [],
 };
 
 function api(jobSearch: Partial<DesktopApi["jobSearch"]>, profile: object | null = null): DesktopApi {
   return {
     profile: { get: async () => profile },
-    jobSearch: { state: async () => STATE, last: async () => null, sites: async () => [], onProgress: () => () => undefined, onChanged: () => () => undefined, ...jobSearch },
+    jobSearch: { state: async () => STATE, keep: async () => undefined, last: async () => null, sites: async () => [], onProgress: () => () => undefined, onChanged: () => () => undefined, ...jobSearch },
   } as unknown as DesktopApi;
 }
 
@@ -283,6 +283,8 @@ test("saving goes on when the page is left, and coming back finds the count, the
   const back = page();
   assert.deepEqual(back.progress.value, { done: 0, failed: 0, total: 3, stopping: false });
   await back.save([job("1")]);
+  // The batch is written down first; the job is asked for right after.
+  await new Promise((done) => setImmediate(done));
   assert.deepEqual(asked, ["1"], "nothing is begun twice");
   back.stop();
   waiting[0]!();
@@ -290,6 +292,8 @@ test("saving goes on when the page is left, and coming back finds the count, the
   assert.deepEqual(back.failures.value.map((item) => item.job.id), ["1"]);
   assert.deepEqual([...back.picked.value].sort(), ["1", "2", "3"], "what was not saved stays picked");
   const again = back.retry();
+  // The batch is written down first; the job is asked for right after.
+  await new Promise((done) => setImmediate(done));
   assert.deepEqual(asked, ["1", "1"]);
   waiting[1]!();
   await again;
@@ -302,4 +306,17 @@ test("sources that brought nothing add up to one line", () => {
   assert.deepEqual([some.failed, some.skipped, some.allFailed, some.shown.length, some.reasons.length], [2, 1, false, 1, 2]);
   assert.equal(sourceTrouble([source("a", "failed"), source("b", "skipped")]).allFailed, true);
   assert.equal(sourceTrouble([source("a", "done"), source("b", "done")]).reasons.length, 0);
+});
+
+test("a batch is written down before its first job is saved and forgotten when the run ends; one job is not", async () => {
+  const calls: unknown[] = [];
+  const { actions } = actionsWith({
+    keep: async (input) => { calls.push([input.keep, input.jobIds]); },
+    save: async ([id]) => { calls.push(id); return { saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] }; },
+  });
+  await actions.save([job("a"), job("b")]);
+  assert.deepEqual(calls, [[true, ["a", "b"]], "a", "b", [false, ["a", "b"]]]);
+  calls.length = 0;
+  await actions.save([job("c")]);
+  assert.deepEqual(calls, ["c"]);
 });

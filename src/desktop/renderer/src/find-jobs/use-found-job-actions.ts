@@ -56,7 +56,9 @@ export function useFoundJobActions(input: {
     batch.value = [];
     busy.value = true; report.value = undefined; failures.value = [];
     const total = { done: 0, failed: 0, total: missing.length, stopping: false };
-    if (missing.length > 1) progress.value = total;
+    // A batch is written down on this computer first: a quit in the middle must not lose the rest.
+    const batchIds = missing.length > 1 ? missing.map(({ id }) => id) : [];
+    if (batchIds.length) progress.value = total;
     const added: string[] = [];
     let existing = 0;
     const lost: SaveFailure[] = [];
@@ -64,6 +66,7 @@ export function useFoundJobActions(input: {
       if (progress.value) progress.value = { ...progress.value, ...change };
     };
     try {
+      if (batchIds.length) await api.jobSearch.keep({ jobIds: batchIds, keep: true }).catch(() => undefined);
       const left = await inTurns(missing, 1, () => Boolean(progress.value?.stopping), async (job) => {
         try {
           const result = await api.jobSearch.save([job.id]);
@@ -84,6 +87,8 @@ export function useFoundJobActions(input: {
       report.value = outcome({ saved: added.length, existing, failed: lost, left: left.length });
       if (jobs.length > 1) batch.value = [...known.values()];
       if (added.length) run.page!.saved(added);
+      // The run came to its end, finished or stopped by the user: what is left is on the page.
+      if (batchIds.length) await api.jobSearch.keep({ jobIds: batchIds, keep: false }).catch(() => undefined);
     } finally { busy.value = false; progress.value = undefined; }
     return known;
   }

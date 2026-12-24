@@ -4,11 +4,14 @@ import { ref } from "vue";
 
 import { projectJobRepository } from "../src/job-assets/repository-projection.js";
 import { filterJds, tuckedAway } from "../src/desktop/renderer/src/job-assets/job-repository-filter.js";
-import { defaultJobRepositoryNavigation } from "../src/desktop/renderer/src/job-assets/job-repository-navigation.js";
-import { useRepositoryNavigation } from "../src/desktop/renderer/src/job-assets/use-repository-navigation.js";
 import { repositoryApplication, repositoryJd } from "./support/job-repository-fixture.js";
 
 const jd = (id: string, value: Record<string, unknown>) => ({ ...repositoryJd(id), ...value });
+// Bundler paths of the renderer keep these out of the Node program.
+const assets = "../src/desktop/renderer/src/job-assets/";
+const { defaultJobRepositoryNavigation } = await import(`${assets}job-repository-navigation.js`);
+const { useRepositoryNavigation } = await import(`${assets}use-repository-navigation.js`);
+
 /** "open" was saved to apply for, "sent" was applied for with its text, the others came from a table. */
 const snapshot = (ids = ["open", "sent", "bare1", "bare2"]) => projectJobRepository({
   jds: ids.map((id, index) => jd(id, {
@@ -44,12 +47,12 @@ test("nothing is kept apart while there is nothing else to show", () => {
 test("a job opened from the board is shown although the list keeps it apart", () => {
   const data = ref(snapshot());
   const start = { ...defaultJobRepositoryNavigation("jobs"), selectedJdId: "bare2", detailOpen: true };
-  const list = useRepositoryNavigation(start, ref({ jds: [], resumes: [], deliveryResumeFiles: [] }) as typeof data, () => undefined);
+  const list = useRepositoryNavigation(start, ref({ jds: [], resumes: [], deliveryResumeFiles: [] } as ReturnType<typeof snapshot>), () => undefined);
   assert.equal(list.tucked.value, 0);
   const opened = useRepositoryNavigation(start, data, () => undefined);
   opened.showJd("bare2");
   assert.equal(opened.jobFilter.value, "applied_without_text");
-  assert.ok(opened.jds.value.some((item) => item.id === opened.selectedJdId.value));
+  assert.ok(opened.jds.value.some((item: { id: string }) => item.id === opened.selectedJdId.value));
   opened.showJd("sent");
   assert.equal(opened.jobFilter.value, "");
 });

@@ -46,6 +46,8 @@ export function stateView(state: SavedSearchState, context: ViewContext, checkin
   return {
     lastQuery: state.lastQuery, companyFilter: { ...state.companyFilter }, watch: state.watch, checking,
     companies: state.companies.map((company) => companyView(company, context)),
+    // One that was saved another way meanwhile is not offered again.
+    unsaved: (state.unsaved ?? []).map((job) => jobView(job, context)).filter((job) => !job.jdId),
     knownCompaniesCheckedOn: COMPANIES_CHECKED_ON,
     knownCompanies: KNOWN_COMPANIES.map(({ name, provider, sourceKey, hiresIn }) => ({
       name, hiresIn, pageUrl: JOB_BOARDS[provider].pageUrl(sourceKey), followed: followed.has(`${provider}/${sourceKey}`),

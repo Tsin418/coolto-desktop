@@ -14,6 +14,7 @@ import FoundJobDetail from "./FoundJobDetail.vue";
 import JobSearchForm from "./JobSearchForm.vue";
 import JobSearchResults from "./JobSearchResults.vue";
 import JobSearchSites from "./JobSearchSites.vue";
+import UnsavedJobsNote from "./UnsavedJobsNote.vue";
 import "./job-search.css";
 import "./followed-companies.css";
 import { searchSaveRun } from "./save-run";
@@ -109,6 +110,11 @@ async function openJob(job: FoundJobView | undefined): Promise<void> {
 function listed(): FoundJobView[] {
   return view.value === "results" ? result.value?.jobs ?? [] : state.value?.companies.flatMap((company) => company.jobs) ?? [];
 }
+/** Jobs a batch was cut off from, before this start of the app. */
+const unsaved = computed(() => state.value?.unsaved ?? []);
+function forgetUnsaved(): void {
+  void desktopApi.jobSearch.keep({ jobIds: unsaved.value.map(({ id }) => id), keep: false });
+}
 function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picked.value.has(id)); }
 </script>
 
@@ -122,6 +128,8 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
       <div ref="list" class="job-search-list-pane app-scrollbar">
         <SegmentPillNav class="job-search-views" :model-value="view" :items="views" layout-id="job-search-view-pill"
           :aria-label="$t('岗位列表')" @update:model-value="show" />
+        <UnsavedJobsNote v-if="unsaved.length && !busy" :count="unsaved.length" :busy="busy"
+          @resume="actions.save(unsaved)" @forget="forgetUnsaved" />
         <div v-if="progress" class="job-search-picked" role="group" :aria-label="$t('处理选中的岗位')">
           <span role="status" data-testid="save-progress">{{ $tf('已存 {done} / {total}', { done: progress.done, total: progress.total }) }}<template
             v-if="progress.failed"> · {{ $tf('{count} 个没存成', { count: progress.failed }) }}</template></span>

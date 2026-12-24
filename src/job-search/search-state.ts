@@ -1,7 +1,7 @@
 /** What the job search remembers on this computer between two starts. */
 import { isBoardProvider, isSourceKey } from "./boards/board-address.js";
 import { MAX_FOLLOWED, type CompanyFilter, type FollowedCompany } from "./followed-companies.js";
-import { JOB_KINDS, type JobSearchQuery } from "./types.js";
+import { type FoundJob, JOB_KINDS, type JobSearchQuery } from "./types.js";
 
 export interface SavedSearchState {
   version: 1;
@@ -13,6 +13,8 @@ export interface SavedSearchState {
   dismissed: string[];
   /** Jobs whose text the user has opened. */
   viewed: string[];
+  /** Picked jobs of a batch that is not saved yet, kept whole: after a quit no search knows them. */
+  unsaved?: FoundJob[];
 }
 
 /** Everything the file keeps apart from the companies: what a backup carries of it. */
@@ -46,6 +48,7 @@ export interface SearchStateStore {
 }
 
 export const MAX_DISMISSED = 2_000;
+export const MAX_UNSAVED = 500;
 
 export function emptySearchState(): SavedSearchState {
   return { version: 1, lastQuery: null, companyFilter: { keyword: "", city: "" }, watch: true, companies: [], dismissed: [], viewed: [] };
@@ -64,7 +67,13 @@ export function savedSearchState(value: unknown): SavedSearchState {
     companies: (Array.isArray(state.companies) ? state.companies : []).filter(isCompany).slice(0, MAX_FOLLOWED),
     dismissed: texts(state.dismissed).slice(-MAX_DISMISSED),
     viewed: texts(state.viewed).slice(-MAX_DISMISSED),
+    unsaved: (Array.isArray(state.unsaved) ? state.unsaved : []).filter(isJob).slice(0, MAX_UNSAVED),
   };
+}
+
+function isJob(value: unknown): value is FoundJob {
+  const job = value as Partial<FoundJob> | null;
+  return Boolean(job && typeof job === "object" && [job.id, job.source, job.sourceName, job.title, job.company, job.location, job.url, job.text].every(isText));
 }
 
 function isCompany(value: unknown): value is FollowedCompany {

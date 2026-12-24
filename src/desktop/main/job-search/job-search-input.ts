@@ -1,4 +1,5 @@
 /** Checks what the renderer sends before anything is asked or written. */
+import { MAX_UNSAVED } from "../../../job-search/search-state.js";
 import { JOB_KINDS, type JobSearchQuery } from "../../../job-search/types.js";
 
 const MAX_WORDS = 100;
@@ -34,6 +35,15 @@ export function idsInput(value: unknown): string[] {
   if (!Array.isArray(value) || value.length === 0) throw new Error("请先选择岗位");
   if (value.length > MAX_IDS) throw new Error("一次最多处理 50 个岗位");
   return [...new Set(value.map(idInput))];
+}
+
+/** A whole batch is named at once, which can be longer than the lists of the other requests. */
+export function keepInput(value: unknown): { jobIds: string[]; keep: boolean } {
+  const input = value as { jobIds?: unknown; keep?: unknown } | null;
+  if (typeof input?.keep !== "boolean" || !Array.isArray(input.jobIds) || input.jobIds.length === 0 || input.jobIds.length > MAX_UNSAVED) {
+    throw new Error("岗位无效");
+  }
+  return { jobIds: [...new Set(input.jobIds.map(idInput))], keep: input.keep };
 }
 
 export function idInput(value: unknown): string {

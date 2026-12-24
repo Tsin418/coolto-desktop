@@ -6,7 +6,7 @@ import { keywordScore } from "../../../job-search/keywords.js";
 import { JobSourceError, type PoliteJobFetcher } from "../../../job-search/job-reader.js";
 import { JOB_GONE } from "../../../job-search/job-text.js";
 import { failureText, type JobSearch, type SearchSnapshot } from "../../../job-search/search.js";
-import { MAX_DISMISSED, type SavedSearchState, type SearchStateStore } from "../../../job-search/search-state.js";
+import { MAX_DISMISSED, MAX_UNSAVED, type SavedSearchState, type SearchStateStore } from "../../../job-search/search-state.js";
 import { jobSearchSource } from "../../../job-search/sources/index.js";
 import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FoundJobView, JobBoardView, JobSearchResult, JobSearchState, SaveFoundJobsResult } from "../../shared/types.js";
@@ -102,11 +102,31 @@ export class JobSearchService {
       const jobs = await Promise.all(jobIds.map((id) => this.#job(id)));
       const result = await saveFoundJobs(jobs, this.deps.library, (job) => this.#complete(job), failureText);
       for (const { id, jdId } of result.existing) this.#sameAsSaved.set(id, jdId);
+      const done = [...result.saved, ...result.existing].map(({ id }) => id);
+      // Only bookkeeping: the jobs are saved whether or not this can be written down.
+      await this.#forget(done).catch(() => undefined);
       await this.#announce();
       return result;
     });
     this.#saving = next.catch(() => undefined);
     return next;
+  }
+
+  /** Writes down which jobs a batch still has to save, so that quitting does not lose them; `false` forgets them. */
+  public async keep(jobIds: readonly string[], keep: boolean): Promise<void> {
+    if (keep) {
+      const jobs = await Promise.all(jobIds.map((id) => this.#job(id)));
+      await this.#state.change((state) => ({
+        ...state, unsaved: [...(state.unsaved ?? []).filter(({ id }) => !jobIds.includes(id)), ...jobs].slice(-MAX_UNSAVED),
+      }));
+    } else await this.#forget(jobIds);
+    await this.#announce();
+  }
+
+  async #forget(jobIds: readonly string[]): Promise<void> {
+    const gone = new Set(jobIds);
+    if (!(await this.#state.load()).unsaved?.some(({ id }) => gone.has(id))) return;
+    await this.#state.change((state) => ({ ...state, unsaved: (state.unsaved ?? []).filter(({ id }) => !gone.has(id)) }));
   }
 
   public async dismiss(jobIds: readonly string[], dismissed: boolean): Promise<void> {
@@ -158,7 +178,11 @@ export class JobSearchService {
   }
 
   async #job(id: string): Promise<FoundJob> {
-    const job = this.#jobs.get(id) ?? (await this.#state.load()).companies.flatMap(({ jobs }) => jobs).find((known) => known.id === id);
+    const kept = async () => {
+      const { companies, unsaved = [] } = await this.#state.load();
+      return [...companies.flatMap(({ jobs }) => jobs), ...unsaved].find((known) => known.id === id);
+    };
+    const job = this.#jobs.get(id) ?? await kept();
     if (!job) throw new Error("这个岗位的内容已经不在了，请重新搜索");
     return job;
   }
