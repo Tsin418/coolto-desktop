@@ -69,6 +69,9 @@ protocols:
       - coolto
 mac:
   category: public.app-category.productivity
+  # The build machine has the canvas package of both processors; each app takes its own.
+  files:
+    - "!node_modules/@napi-rs/canvas-darwin-!(${arch})/**/*"
   identity: "-"
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
