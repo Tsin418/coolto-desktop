@@ -4,7 +4,7 @@ import { AlertCircle, BookOpen, CheckCircle, RefreshCw, Sparkles } from "@lucide
 import type { MatchReportArtifactData, MatchDimensionScore } from "../../../../desktop/shared/types";
 import { translate } from "../i18n/locale";
 import {
-  canMatchAgain, displayScore, reportTime, severityLabel, staleReasonText, tierColor, tierLabel,
+  canMatchAgain, displayScore, reportTime, gapLabel, staleReasonText, tierColor, tierLabel,
 } from "../job-assets/match-report-labels";
 
 defineProps<{
@@ -126,7 +126,7 @@ function confidenceLabel(confidence: MatchReportArtifactData["scoreConfidence"] 
         <li v-for="g in data.gaps" :key="g.requirementId" class="match-gap-full-item">
           <div class="match-gap-header-row">
             <span class="match-gap-sev-badge" :style="{ color: severityColor(g.severity) }">
-              {{ severityLabel(g.severity) }}
+              {{ gapLabel(g) }}
             </span>
             <span class="match-gap-req-text">{{ g.requirementText }}</span>
           </div>

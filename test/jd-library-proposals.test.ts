@@ -51,6 +51,16 @@ async function setup() {
   return { store, jds, add, link, writes: () => writes };
 }
 
+test("duties of a job added or edited by hand are saved as duties", async () => {
+  const { jds, add } = await setup();
+  const rawText = "岗位职责：\n- 设计订单系统\n- 处理故障\n任职要求：\n- 熟悉 Go";
+  const id = await add({ ...form, rawText, required: ["设计订单系统", "熟悉 Go"], preferred: [] });
+  const categories = async () => (await jds.getJd(id)).requirements.map((item) => [item.text, item.v2Category]);
+  assert.deepEqual(await categories(), [["设计订单系统", "responsibility"], ["熟悉 Go", null]]);
+  jds.updateJd(id, { ...form, rawText, required: ["设计订单系统", "处理故障", "熟悉 Go"], preferred: [] }, crypto.randomUUID());
+  assert.deepEqual(await categories(), [["设计订单系统", "responsibility"], ["处理故障", "responsibility"], ["熟悉 Go", null]]);
+});
+
 test("a job is added by hand with only a title and its text, and nothing is written before the confirmation", async () => {
   const { jds, writes } = await setup();
   const proposal = await jds.proposals.prepareCreate({

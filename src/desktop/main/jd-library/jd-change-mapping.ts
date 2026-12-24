@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { JdRecord, JdRequirement, JdRequirementV2Importance } from "../../../api/types.js";
 import type { JdFormInput } from "../../../jd/library-types.js";
-import { MAX_JD_REQUIREMENT_LINES } from "../../../jd/requirement-lines.js";
+import { dutyLines, MAX_JD_REQUIREMENT_LINES } from "../../../jd/requirement-lines.js";
 import { normalizeJdSourceUrl } from "../../../jd/source.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { AssignedRequirement } from "./jd-sync-mapping.js";
@@ -47,15 +47,16 @@ export function normalizeJdForm(input: JdFormInput): JdFormInput {
  */
 export function mergeJdRequirements(
   current: readonly JdRequirement[],
-  input: Pick<JdFormInput, "required" | "preferred">,
+  input: Pick<JdFormInput, "required" | "preferred"> & { rawText?: string },
 ): AssignedRequirement[] {
   const kept = new Map(current.map((item) => [oneLine(item.text), item]));
+  const duties = dutyLines(input.rawText ?? "");
   const take = (text: string, required: boolean): AssignedRequirement => {
     const previous = kept.get(text);
     kept.delete(text);
     return {
       id: previous?.id ?? createUuidV7(), text: previous?.text ?? text,
-      category: previous?.category ?? "other",
+      category: previous?.category ?? (duties.has(text) ? "responsibility" : "other"),
       importance: importance(previous, required),
       keywords: previous?.keywords ?? [], weight: previous?.weight ?? null, sortOrder: 0,
     };

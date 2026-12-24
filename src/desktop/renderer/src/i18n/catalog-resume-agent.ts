@@ -39,6 +39,7 @@ export const resumeAgentMessages: Record<string, string> = {
   "规则版本": "Scorer version",
   "模型": "Model",
   "必须": "Required",
+  "岗位职责": "Duty",
   "优先": "Preferred",
   "可选": "Optional",
   "要求": "Requirement",

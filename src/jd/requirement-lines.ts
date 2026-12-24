@@ -24,6 +24,8 @@ export const MAX_JD_REQUIREMENT_LENGTH = 500;
 const PREFERRED_LINE = /优先|加分|更佳|nice to have|preferred|\ba plus\b|\bbonus\b/iu;
 const ASKS = /经验|能力|学历|专业|熟悉|熟练|掌握|了解|精通|具备|负责|参与|优先|本科|大专|硕士|experience|degree|knowledge|\bability|\bskill|\byears\b|familiar|fluent|preferred|\ba plus\b/iu;
 const DUTIES = /职责|内容|负责|做|responsib|duties|\bdo(?:ing)?$|\bown$|\bwill$/iu;
+/** "岗位职责及要求" holds both, so nothing under it is certain to be a duty. */
+const ASKS_FOR = /要求|资格|条件|技能|requirement|qualification|skill/iu;
 const LABEL_LENGTH = 14;
 
 export function splitRequirementLines(rawText: string): JdRequirementLines {
@@ -42,6 +44,13 @@ export function splitRequirementLines(rawText: string): JdRequirementLines {
     result[target].push(text.slice(0, MAX_JD_REQUIREMENT_LENGTH));
   }
   return result;
+}
+
+/** The lines that stand under a heading of duties: what the job does, not what it asks for. */
+export function dutyLines(rawText: string): ReadonlySet<string> {
+  const lines = blocksOf(postingLines(rawText, true)).filter(({ kind, name }) => kind === "required" && DUTIES.test(name) && !ASKS_FOR.test(name))
+    .flatMap((block) => itemsOf(block.lines));
+  return new Set(lines.map((line) => line.slice(0, MAX_JD_REQUIREMENT_LENGTH)));
 }
 
 /** Whether a text describes one job under headings, or only mentions jobs. */

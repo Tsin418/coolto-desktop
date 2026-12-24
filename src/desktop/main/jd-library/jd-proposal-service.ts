@@ -7,6 +7,7 @@ import type {
   JdProposalResult,
   JdWriteProposal,
 } from "../../../jd/library-types.js";
+import { dutyLines } from "../../../jd/requirement-lines.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
@@ -121,8 +122,9 @@ function normalizedCurrent(jd: JdRecord): JdFormInput {
 }
 
 function createInput(next: JdFormInput) {
+  const duties = dutyLines(next.rawText);
   const requirement = (required: boolean) => (text: string) => ({
-    text, category: "other", keywords: [],
+    text, category: "other", keywords: [], ...(duties.has(text) ? { v2Category: "responsibility" as const } : {}),
     importance: required ? "high" as const : "medium" as const,
     v2Importance: required ? "must_have" as const : "preferred" as const,
   });

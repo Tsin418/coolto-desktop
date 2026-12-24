@@ -3,7 +3,7 @@ import { ArrowUpRight, CheckCircle, AlertCircle, RefreshCw } from "@lucide/vue";
 
 import type { MatchReportArtifactData } from "../../../../desktop/shared/types";
 import {
-  canMatchAgain, severityLabel, displayScore, staleReasonText, tierColor, tierLabel,
+  canMatchAgain, gapLabel, displayScore, staleReasonText, tierColor, tierLabel,
 } from "../job-assets/match-report-labels";
 
 defineProps<{
@@ -62,7 +62,7 @@ defineEmits<{
 
     <div v-if="report.gaps.length > 0" class="match-top-gap">
       <AlertCircle :size="12" :stroke-width="2" class="match-gap-icon" aria-hidden="true" />
-      <span class="match-gap-severity">{{ severityLabel(report.gaps[0]!.severity) }}</span>
+      <span class="match-gap-severity">{{ gapLabel(report.gaps[0]!) }}</span>
       <span class="match-gap-text">{{ report.gaps[0]!.requirementText }}</span>
     </div>
   </button>

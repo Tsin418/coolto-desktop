@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { findDuplicateJd } from "../src/jd/duplicates.js";
-import { readJdTextHints, splitRequirementLines } from "../src/jd/requirement-lines.js";
+import { dutyLines, readJdTextHints, splitRequirementLines } from "../src/jd/requirement-lines.js";
 
 test("a Chinese posting is split at its own headings, word for word", () => {
   const text = `公司：蓝鲸科技
@@ -50,6 +50,13 @@ About us
   const hints = readJdTextHints(text);
   assert.equal(hints.title, "Senior Backend Engineer");
   assert.equal(hints.sourceUrl, "https://jobs.example.test/42?utm_source=x");
+});
+
+test("duties are told apart from what the posting asks for, unless one heading holds both", () => {
+  assert.deepEqual([...dutyLines("岗位职责：\n- 设计订单系统\n- 处理故障\n任职要求：\n- 3 年 Go 经验")], ["设计订单系统", "处理故障"]);
+  assert.deepEqual([...dutyLines("What you'll do\n- Own the billing service\nRequirements\n- Go")], ["Own the billing service"]);
+  assert.deepEqual([...dutyLines("岗位职责及要求：\n- 设计订单系统\n- 3 年 Go 经验")], []);
+  assert.deepEqual([...dutyLines("招前端，15k，深圳")], []);
 });
 
 test("a list inside one paragraph is taken apart, decimals and versions are not", () => {

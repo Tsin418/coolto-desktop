@@ -45,13 +45,20 @@ export function bindMatchToRequirements(
       requirementId: item.requirementId,
       requirementText: byId.get(item.requirementId)!.text,
       severity: requirementSeverity(byId.get(item.requirementId)!),
+      ...(isDuty(byId.get(item.requirementId)!) ? { duty: true } : {}),
       explanation: item.explanation,
       suggestion: item.suggestion,
     })),
   };
 }
 
+function isDuty(requirement: JdRequirement): boolean {
+  return requirement.v2Category === "responsibility";
+}
+
+/** Nobody is turned down for a duty they have not done yet, so a duty weighs like an advantage. */
 function requirementSeverity(requirement: JdRequirement): MatchGapSeverity {
+  if (isDuty(requirement) && requirement.v2Importance !== "optional") return "preferred";
   if (requirement.v2Importance) return requirement.v2Importance;
   if (requirement.importance === "high") return "must_have";
   return requirement.importance === "medium" ? "preferred" : "optional";
