@@ -12,9 +12,9 @@ test("one thing is not counted as many", () => {
     assert.equal(translateFormat("{count} 次投递", { count: 1 }), "1 application");
     assert.equal(translateFormat("{count} 次投递", { count: 0 }), "0 applications");
     assert.equal(translateFormat("{count} 份关联简历", { count: "1" }), "1 linked resume");
-    assert.equal(translateFormat("{transitions} 次状态变化 · {interviews} 场面试", {
-      transitions: 1, interviews: 2,
-    }), "1 status change · 2 interviews");
+    assert.equal(translateFormat("把 {days} 天以上没动静的 {count} 个都标为无回应", {
+      days: 2, count: 1,
+    }), "Mark 1 application quiet for 2 days as no response");
   } finally {
     setLocale("zh-CN");
   }

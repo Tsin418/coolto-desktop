@@ -89,7 +89,7 @@ export const answersMessages: Record<string, string> = {
   "简历写法": "How resumes are written",
   "再加一个方向": "Add another direction",
   "例如：产品经理": "For example: Product manager",
-  "城市": "Cities",
+  "城市": "City",
   "先写最想去的，用逗号隔开": "Favorite first, with commas",
   "行业": "Industries",
   "可不填，用逗号隔开": "Optional, separated by commas",
