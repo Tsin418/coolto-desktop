@@ -1,6 +1,7 @@
 /** A submission that may have reached the site and is not in the tracker yet. */
 export interface HeldSubmissionView {
   id: string;
+  jdId: string;
   company: string;
   role: string;
   resumeTitle: string;

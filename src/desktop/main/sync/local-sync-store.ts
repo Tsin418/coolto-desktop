@@ -163,6 +163,13 @@ export class LocalSyncStore {
     this.#reminderDeliveries.record(reminderId, remindAt, deliveredAt);
   }
 
+  /** Interviews the user wants no automatic reminders for. */
+  public mutedInterviews(): string[] { return this.#reminderDeliveries.muted(); }
+
+  public muteInterview(interviewId: string, muted: boolean): void {
+    this.#reminderDeliveries.setMuted(interviewId, muted, new Date().toISOString());
+  }
+
   public purgeLocal(): void {
     withImmediateTransaction(this.database, () => {
       this.database.exec(`

@@ -48,6 +48,8 @@ import { ReminderNotificationScheduler } from "./tracker/reminder-notification-s
 import { TrackerRecoveryService } from "./tracker/tracker-recovery-service.js";
 import { createElectronAgentHarness } from "./agent-task/create-electron-agent-harness.js";
 import { createAgentTaskRuntime } from "./agent-task/create-agent-task-runner.js";
+import { TaskNotices } from "./agent-task/task-notices.js";
+import { electronSystemNotices } from "./system-notices.js";
 import { AgentTaskProposalService } from "./agent-task/agent-task-proposal-service.js";
 import { ManagedResumeUploadService } from "./agent-task/managed-resume-upload-service.js";
 import { ElectronMailConnectionService } from "./mail-connections/electron-mail-connection-service.js";
@@ -158,10 +160,10 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const noteProposals = new NoteProposalService(notes);
     const calendar = createCalendarService(apiBaseUrl, user.id, applications, interviews, reminders);
     const trackerDetail = new ApplicationTrackerDetailService(
-      new StatusEventReader(syncStore), interviews, notes, reminders,
+      new StatusEventReader(syncStore), interviews, notes, reminders, syncStore,
     );
     const reminderScheduler = new ReminderNotificationScheduler(
-      reminders, syncStore, input.window,
+      reminders, interviews, syncStore, input.window,
     );
     const resumePdfExports = new ResumePdfExportService(
       input.resumeCompiler,
@@ -185,6 +187,8 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       agentHarness, agent, input.browserAgentStatus, input.browserPageOperator,
       input.browserAgentController, () => input.browserWindow.open(),
       (taskId) => managedResumeUploads.cleanupTask(taskId),
+      new TaskNotices(electronSystemNotices(input.window), (target, id) => input.window.webContents.send(
+        target === "task" ? "browser:open-agent-task" : "agent-tasks:open-conversation", id)),
       new QuietInboxCheck(agentHarness, mailConnections, [new GmailInboxAdapter(), new OutlookInboxAdapter()], applications));
     return {
       ownerId: user.id,

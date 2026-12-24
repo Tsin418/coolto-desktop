@@ -106,11 +106,22 @@ test("an interview across a clock change keeps its real start and end", () => {
   assert.equal(value(text, "DTEND:"), "20261101T063000Z");
 });
 
-test("reminders of the interview become alarms", () => {
+test("reminders of the interview become alarms next to the usual ones", () => {
   const text = ics({}, "2026-06-02T00:00:00.000Z", [
     { interviewRoundId: "round-1", remindAt: "2026-07-01T13:00:00.000Z", status: "scheduled" },
     { interviewRoundId: "other", remindAt: "2026-07-01T12:00:00.000Z", status: "scheduled" },
   ] as never);
-  assert.equal(text.split("BEGIN:VALARM").length - 1, 1);
-  assert.equal(value(text, "TRIGGER:"), "-PT30M");
+  assert.deepEqual(alarms(text), ["-PT1440M", "-PT60M", "-PT30M"]);
 });
+
+test("a file has the alarms a day and an hour ahead without any reminder, once each", () => {
+  assert.deepEqual(alarms(ics()), ["-PT1440M", "-PT60M"]);
+  const own = ics({}, "2026-06-02T00:00:00.000Z", [
+    { interviewRoundId: "round-1", remindAt: "2026-07-01T12:35:00.000Z", status: "scheduled" },
+  ] as never);
+  assert.deepEqual(alarms(own), ["-PT1440M", "-PT55M"], "the user's own reminder replaces the one next to it");
+});
+
+function alarms(text: string): string[] {
+  return lines(text).filter((line) => line.startsWith("TRIGGER:")).map((line) => line.slice("TRIGGER:".length));
+}

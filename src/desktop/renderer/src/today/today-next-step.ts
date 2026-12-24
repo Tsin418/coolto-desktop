@@ -1,0 +1,104 @@
+import { meetingAccess } from "../../../../tracker/meeting-link.js";
+import type { TodayAgenda } from "../../../../tracker/today-agenda.js";
+import { translate, translateFormat } from "../i18n/locale";
+import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
+
+const HOUR = 3_600_000;
+const PREPARE_WITHIN = 48 * HOUR;
+
+export type TodaySectionId = "results" | "held" | "reminders" | "followUps";
+export type TodayStepAction =
+  | { kind: "join"; url: string }
+  | { kind: "open"; applicationId: string; interviewId: string }
+  | { kind: "prepare"; applicationId: string; interviewId: string }
+  | { kind: "section"; section: TodaySectionId }
+  | { kind: "apply"; jdId: string }
+  | { kind: "connect" | "resume" | "jobs" };
+
+export interface TodayStep { title: string; detail: string; button: string; action: TodayStepAction }
+
+export interface TodaySetup {
+  aiReady: boolean;
+  hasResume: boolean;
+  hasJobs: boolean;
+  hasApplications: boolean;
+}
+
+/** The one thing worth doing first, by where the user stands. */
+export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: number, now: number): TodayStep {
+  const soon = agenda.interviews[0];
+  if (soon && soon.start - now < HOUR) {
+    const { url } = meetingAccess(soon.interview.locationOrLink);
+    const target = { applicationId: soon.application.id, interviewId: soon.interview.id };
+    return {
+      title: translateFormat("{company}的面试：{when}", {
+        company: soon.application.companyName, when: untilLabel(soon.start, soon.end, now),
+      }),
+      detail: `${timeLabel(soon.start, now)} · ${roundLabel(soon.interview)}`,
+      ...url ? { button: translate("进入会议"), action: { kind: "join", url } }
+        : { button: translate("查看面试"), action: { kind: "open", ...target } },
+    };
+  }
+  if (!setup.aiReady) return step("先连接你的 AI 模型", "填好自己的 API，就能找岗位、改简历、写沟通消息。", "连接模型", { kind: "connect" });
+  if (!setup.hasResume) return step("放进你的简历", "有了简历，才能挑岗位和投递。", "导入简历", { kind: "resume" });
+  return waitingForUser(agenda, heldCount) ?? ahead(agenda, now) ?? (setup.hasApplications || setup.hasJobs
+    ? step("今天没有要处理的事", "可以再找几个合适的岗位。", "找岗位", { kind: "jobs" })
+    : step("去找第一个岗位", "说说想找什么，或者粘贴一个岗位链接。", "找岗位", { kind: "jobs" }));
+}
+
+/** What already happened and only the user knows how it went. */
+function waitingForUser(agenda: TodayAgenda, heldCount: number): TodayStep | undefined {
+  const late = agenda.reminders.filter((item) => item.late).length;
+  if (heldCount) return counted("有 {count} 个投递要你核对", heldCount, "在网站上到底投出去了没有，只有你能确认。", "去核对", "held");
+  if (agenda.results.length) {
+    return counted("有 {count} 场面试还没记结果", agenda.results.length, "记一下结果，后面该做什么就清楚了。", "记结果", "results");
+  }
+  return late ? counted("有 {count} 条提醒到期了", late, "做完就勾掉，来不及就推迟。", "看提醒", "reminders") : undefined;
+}
+
+/** What is worth starting now. */
+function ahead(agenda: TodayAgenda, now: number): TodayStep | undefined {
+  const interview = agenda.interviews.find((item) => !item.prepared && item.start - now < PREPARE_WITHIN);
+  if (interview) {
+    return {
+      title: translateFormat("准备{company}的面试", { company: interview.application.companyName }),
+      detail: `${timeLabel(interview.start, now)} · ${roundLabel(interview.interview)}`,
+      button: translate("准备面试"),
+      action: { kind: "prepare", applicationId: interview.application.id, interviewId: interview.interview.id },
+    };
+  }
+  const deadline = agenda.deadlines[0];
+  if (deadline) {
+    const day = { day: dayLabel(deadline.at, now) };
+    return "job" in deadline ? {
+      title: translateFormat("「{job}」{day}截止投递", { job: deadline.job.title, ...day }),
+      detail: deadline.job.company ?? "", button: translate("去投递"), action: { kind: "apply", jdId: deadline.job.id },
+    } : {
+      title: translateFormat("{company}的 Offer {day}前要答复", { company: deadline.application.companyName, ...day }),
+      detail: jobName(deadline.application), button: translate("查看 Offer"),
+      action: { kind: "open", applicationId: deadline.application.id, interviewId: "" },
+    };
+  }
+  const job = agenda.jobs[0];
+  if (job) {
+    return {
+      title: translateFormat("有 {count} 个岗位还没投", { count: agenda.jobs.length }),
+      detail: translateFormat("先投「{job}」", { job: job.company ? `${job.company} · ${job.title}` : job.title }),
+      button: translate("去投递"), action: { kind: "apply", jdId: job.id },
+    };
+  }
+  return agenda.followUps.length
+    ? counted("有 {count} 个投递该跟进了", agenda.followUps.length, "很久没动静，问一句或者放下它。", "看看", "followUps")
+    : undefined;
+}
+
+function step(title: string, detail: string, button: string, action: TodayStepAction): TodayStep {
+  return { title: translate(title), detail: translate(detail), button: translate(button), action };
+}
+
+function counted(title: string, count: number, detail: string, button: string, section: TodaySectionId): TodayStep {
+  return {
+    title: translateFormat(title, { count }), detail: translate(detail), button: translate(button),
+    action: { kind: "section", section },
+  };
+}

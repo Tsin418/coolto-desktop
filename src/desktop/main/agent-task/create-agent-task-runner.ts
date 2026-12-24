@@ -10,6 +10,7 @@ import type { BrowserState } from "../../shared/types.js";
 import { recordManagedTaskStatus } from "../../../diagnostics/record-product-action.js";
 import type { QuietInboxCheck } from "../../../inbox-signals/quiet-inbox-check.js";
 import { reviveLostApprovals } from "../../../agent-task/revive-lost-approvals.js";
+import type { TaskNotices } from "./task-notices.js";
 import { isAgentHarnessStateUnreadable } from "../../../agent-task/agent-harness-state-unreadable.js";
 
 export async function createAgentTaskRuntime(
@@ -20,6 +21,7 @@ export async function createAgentTaskRuntime(
   browserController: BrowserAgentController,
   openVisibleBrowser: () => BrowserState | Promise<BrowserState>,
   cleanupTask: (taskId: string) => Promise<void>,
+  notices?: Pick<TaskNotices, "taskChanged">,
   quietInbox?: QuietInboxCheck,
 ): Promise<{ agentTasks: AgentTaskRunner; agentTaskScheduler: AgentTaskScheduler }> {
   const projection = new BrowserAgentProjectionCoordinator(
@@ -34,6 +36,7 @@ export async function createAgentTaskRuntime(
   };
   const changed = async (task: import("../../../agent-task/task-types.js").AgentTaskV1) => {
     recordManagedTaskStatus(task.status, { taskId: task.id });
+    notices?.taskChanged(task);
     await projection.taskChanged(task);
     if (["completed", "partially_completed", "failed", "canceled", "expired"]
       .includes(task.status)) await cleanupUnlessHeld(task.id).catch(() => undefined);

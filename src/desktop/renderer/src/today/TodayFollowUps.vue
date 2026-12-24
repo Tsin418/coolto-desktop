@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { SlidersHorizontal } from "@lucide/vue";
+import { computed, shallowRef } from "vue";
+
+import type { ApplicationRecord } from "@desktop/types";
+import { DEFAULT_FOLLOW_UP_DAYS, STALE_DAYS, type FollowUpDays, type TodayFollowUp } from "../../../../tracker/today-follow-up.js";
+import { followUpDays, setFollowUpDays } from "./follow-up-days";
+import TodaySection from "./TodaySection.vue";
+import { jobName } from "./today-text";
+
+const SHOWN = 5;
+const props = defineProps<{ items: TodayFollowUp[]; busy: ReadonlySet<string> }>();
+defineEmits<{ open: [applicationId: string]; write: [applicationId: string]; followed: [application: ApplicationRecord]; giveUp: [applications: ApplicationRecord[]] }>();
+
+const all = shallowRef(false);
+const adjusting = shallowRef(false);
+const shown = computed(() => all.value ? props.items : props.items.slice(0, SHOWN));
+/** A limit that hides every row must not hide the way to change it back. */
+const changed = computed(() => LIMITS.some(([key]) => followUpDays.value[key] !== DEFAULT_FOLLOW_UP_DAYS[key]));
+const stale = computed(() => props.items.filter((item) => item.stale).map((item) => item.application));
+
+/** The days since the last news or the last follow-up, which need not be those since it was sent. */
+const QUIET = ["已投递，{count} 天没有动静", "已联系，{count} 天没有动静", "面试过，{count} 天没有消息"] as const;
+const LIMITS: ReadonlyArray<readonly [keyof FollowUpDays, string]> =
+  [["applied", "投递后"], ["screening", "联系后"], ["interviewed", "面试后"]];
+
+function change(key: keyof FollowUpDays, event: Event): void {
+  const input = event.target as HTMLInputElement;
+  setFollowUpDays({ [key]: Number(input.value) });
+  input.value = String(followUpDays.value[key]);
+}
+</script>
+
+<template>
+  <TodaySection v-if="items.length || adjusting" :title="$t('该跟进的投递')" :count="items.length" anchor="today-followUps">
+    <template #action>
+      <button type="button" class="today-text-button" :aria-expanded="adjusting" @click="adjusting = !adjusting">
+        <SlidersHorizontal :size="13" aria-hidden="true" />{{ $t('多久算没动静') }}</button>
+    </template>
+    <template v-if="adjusting" #top>
+      <div class="today-limits">
+        <label v-for="[key, text] in LIMITS" :key="key">{{ $t(text) }}
+          <input type="number" min="1" max="90" :value="followUpDays[key]" @change="change(key, $event)">{{ $t('天没动静') }}</label>
+      </div>
+    </template>
+    <li v-for="item in shown" :key="item.application.id" class="today-row">
+      <div class="today-copy">
+        <button type="button" class="today-name" @click="$emit('open', item.application.id)">{{ jobName(item.application) }}</button>
+        <p><span>{{ $tf(QUIET[item.stage], { count: item.days }) }}</span></p>
+      </div>
+      <div class="today-actions">
+        <button type="button" class="small-secondary-button" @click="$emit('write', item.application.id)">{{ $t('写一句跟进') }}</button>
+        <button type="button" class="small-secondary-button" :disabled="busy.has(item.application.id)"
+          @click="$emit('followed', item.application)">{{ $t('已跟进') }}</button>
+        <button type="button" class="small-secondary-button" :disabled="busy.has(item.application.id)"
+          @click="$emit('giveUp', [item.application])">{{ $t('标为无回应') }}</button>
+      </div>
+    </li>
+    <template #more>
+      <div v-if="items.length > SHOWN || stale.length > 1" class="today-more">
+        <button v-if="items.length > SHOWN" type="button" class="today-text-button" @click="all = !all">
+          {{ all ? $t('收起') : $tf('再看 {count} 个', { count: items.length - SHOWN }) }}</button>
+        <button v-if="stale.length > 1" type="button" class="today-text-button" :disabled="busy.size > 0"
+          @click="$emit('giveUp', stale)">
+          {{ $tf('把 {days} 天以上没动静的 {count} 个都标为无回应', { days: STALE_DAYS, count: stale.length }) }}</button>
+      </div>
+    </template>
+  </TodaySection>
+  <button v-else-if="changed" type="button" class="today-text-button today-limits-link" @click="adjusting = true">
+    <SlidersHorizontal :size="13" aria-hidden="true" />{{ $t('多久算没动静') }}</button>
+</template>

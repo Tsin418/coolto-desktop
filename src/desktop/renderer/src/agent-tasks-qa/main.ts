@@ -111,7 +111,7 @@ const agentTasks: DesktopApi["agentTasks"] = {
   prepareRetry: async () => { throw new Error("not used"); },
   startOver: async () => undefined,
   heldSubmissions: async () => [],
-  resolveSubmission: async () => ({ applicationId: null }),
+  resolveSubmission: async () => ({ applicationId: null }), onOpenConversation: () => () => undefined,
 };
 const api = {
   agentTasks,

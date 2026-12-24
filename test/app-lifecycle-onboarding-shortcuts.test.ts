@@ -32,6 +32,8 @@ const { useAppLifecycle } = (await import(lifecycleModule)) as {
   ): { settingsDialogOpen: { value: boolean } };
 };
 
+let taskNotice: (conversationId: string) => void = () => undefined;
+
 function shell(platform: string, calls: string[]) {
   return {
     user: ref({ id: "u1" }),
@@ -40,9 +42,11 @@ function shell(platform: string, calls: string[]) {
     activeView: ref("chat"),
     agentTaskFocusRequest: ref(),
     browserPageHandoff: ref(),
-    desktopApi: { platform, calendar: { onOpenInterview: () => () => undefined } },
+    desktopApi: { platform, calendar: { onOpenInterview: () => () => undefined }, agentTasks: {
+      onOpenConversation: (listener: (id: string) => void) => { taskNotice = listener; return () => undefined; },
+    } },
     createChat: async () => { calls.push("createChat"); },
-    selectChat: async () => undefined,
+    selectChat: async (id: string) => { calls.push(`selectChat ${id}`); },
     openPrimaryView: () => undefined,
     openAgentTask: () => undefined,
     openTrackerApplication: () => undefined,
@@ -98,5 +102,15 @@ test("the settings shortcut stays available during onboarding, like the account 
   try {
     press(",", { ctrlKey: true });
     assert.equal(mounted.result.settingsDialogOpen.value, true);
+  } finally { mounted.unmount(); }
+});
+
+test("the notification of a waiting task opens the chat it waits in", async () => {
+  const calls: string[] = [];
+  const mounted = mount("win32", { blocking: false }, calls);
+  try {
+    taskNotice("chat-7");
+    await settle();
+    assert.deepEqual(calls, ["selectChat chat-7"]);
   } finally { mounted.unmount(); }
 });

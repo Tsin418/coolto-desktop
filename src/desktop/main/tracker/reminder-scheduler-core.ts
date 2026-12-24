@@ -17,7 +17,7 @@ const MAX_SEPARATE_MISSED = 3;
 
 export interface ReminderSchedulerStore {
   list(): Promise<Reminder[]>;
-  markDelivered(id: string, deliveredAt: string): Promise<Reminder>;
+  markDelivered(id: string, deliveredAt: string): Promise<unknown>;
 }
 
 export interface ReminderDeliveryLedger {

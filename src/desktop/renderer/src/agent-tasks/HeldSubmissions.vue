@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { ExternalLink } from "@lucide/vue";
-import { nextTick, shallowRef, useTemplateRef } from "vue";
+import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
 
 import type { DesktopApi, HeldSubmissionDecision, HeldSubmissionView } from "@desktop/types";
 import { useHeldSubmissions } from "./use-held-submissions";
 
 const props = defineProps<{ api: DesktopApi }>();
-const emit = defineEmits<{ openPage: [url: string, tabId: string] }>();
+const emit = defineEmits<{
+  openPage: [url: string, tabId: string];
+  /** How many there are, after every read. */
+  count: [value: number];
+}>();
 const held = useHeldSubmissions(props.api);
+watch(held.items, (items) => emit("count", items.length));
 const asking = shallowRef<{ id: string; decision: HeldSubmissionDecision }>();
 const confirmButton = useTemplateRef<HTMLButtonElement[]>("confirmButton");
 

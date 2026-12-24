@@ -131,6 +131,8 @@ const api: DesktopApi = {
   tracker: {
     detail: (applicationId) => ipcRenderer.invoke("tracker:detail", applicationId),
     overview: () => ipcRenderer.invoke("tracker:overview"),
+    mutedInterviews: () => ipcRenderer.invoke("tracker:muted-interviews"),
+    muteInterview: (input) => ipcRenderer.invoke("tracker:mute-interview", input),
     syncIssues: () => ipcRenderer.invoke("tracker:sync-issues"),
     prepareRecovery: (input) => ipcRenderer.invoke("tracker:prepare-recovery", input),
     executeRecovery: (id) => ipcRenderer.invoke("tracker:execute-recovery", id),
