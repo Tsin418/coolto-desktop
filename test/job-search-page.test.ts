@@ -46,9 +46,9 @@ test("the list is narrowed on this computer; a job without a date is not hidden 
   const jobs = [job("new"), job("old", { updatedAt: "2026-10-01T00:00:00Z" }), job("undated", { updatedAt: null }),
     job("away", { dismissed: true }), job("didi", { sourceId: "didi" })];
   const ids = (filter: Parameters<typeof shownJobs>[1]) => shownJobs(jobs, filter, "", NOW).map(({ id }) => id);
-  assert.deepEqual(ids({ updated: "any", years: "any", source: "", dismissed: false }), ["new", "old", "undated", "didi"]);
-  assert.deepEqual(ids({ updated: "7", years: "any", source: "", dismissed: false }), ["new", "undated", "didi"]);
-  assert.deepEqual(ids({ updated: "any", years: "any", source: "didi", dismissed: true }), ["didi"]);
+  assert.deepEqual(ids({ updated: "any", years: "any", pay: "any", source: "", dismissed: false }), ["new", "old", "undated", "didi"]);
+  assert.deepEqual(ids({ updated: "7", years: "any", pay: "any", source: "", dismissed: false }), ["new", "undated", "didi"]);
+  assert.deepEqual(ids({ updated: "any", years: "any", pay: "any", source: "didi", dismissed: true }), ["didi"]);
 });
 
 test("the first visit starts from the wanted job in the profile and asks no site", async () => {
@@ -219,7 +219,7 @@ test("coming back to the page shows the last search again and asks no site", asy
 
 test("a job found on two sites is in the list of either, as the numbers of the sites say", () => {
   const jobs = [job("a"), job("b", { alsoOn: ["滴滴招聘"] }), job("c", { sourceId: "didi", sourceName: "滴滴招聘" })];
-  const filter = { updated: "any", years: "any", source: "didi", dismissed: false } as const;
+  const filter = { updated: "any", years: "any", pay: "any", source: "didi", dismissed: false } as const;
   assert.deepEqual(shownJobs(jobs, filter, "滴滴招聘", NOW).map(({ id }) => id), ["b", "c"]);
 });
 

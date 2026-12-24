@@ -7,7 +7,7 @@ import { type JobListFilter, shownJobs } from "./job-list-filter.js";
 /** The search form, its results and what the user narrows them to. */
 export function useJobSearch(api: DesktopApi) {
   const form = reactive<JobSearchQuery>({ keyword: "", city: "", kind: "social" });
-  const filter = reactive<JobListFilter>({ updated: "any", years: "any", source: "", dismissed: false });
+  const filter = reactive<JobListFilter>({ updated: "any", years: "any", pay: "any", source: "", dismissed: false });
   /** From the profile; null when it says nothing. */
   const myYears = shallowRef<number | null>(null);
   const result = shallowRef<JobSearchResult>();
@@ -45,6 +45,8 @@ export function useJobSearch(api: DesktopApi) {
     if (searching.value && JSON.stringify(asked) === current) return;
     const mine = current = JSON.stringify(asked);
     searching.value = true; error.value = undefined; filter.source = "";
+    // The next results may name their pay in another currency.
+    filter.pay = "any";
     if (result.value && JSON.stringify(result.value.query) !== mine) result.value = undefined;
     void loadSites();
     try {

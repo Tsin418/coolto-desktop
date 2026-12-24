@@ -172,5 +172,10 @@ Object.assign(findJobsMessages, {
   "改搜{kind}": "Search {kind}",
   "从截图识别，也可以直接粘贴图片": "Read from a screenshot, or paste the picture",
   "全部存下（{count} 个）": "Save all {count}",
+  "不限薪资": "Any pay",
+  "月薪 {amount} 元以上": "CNY {amount}+ a month",
+  "月薪港币 {amount} 以上": "HKD {amount}+ a month",
+  "最低薪资": "Minimum pay",
+  "没写薪资或币种不同的岗位照样保留。": "Jobs that state no pay, or another currency, stay in the list.",
   "你关注的公司有 {count} 个新岗位": "{count} new jobs at companies you follow",
 });

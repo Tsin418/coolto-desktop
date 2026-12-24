@@ -3,8 +3,9 @@ import { computed, ref, watch } from "vue";
 
 import type { FoundJobView, JobSearchQuery, JobSearchResult } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
-import { translate } from "../i18n/locale";
+import { translate, translateFormat } from "../i18n/locale";
 import FoundJobList from "./FoundJobList.vue";
+import { PAY_STEPS, payCurrency } from "./found-job-pay";
 import type { JobListFilter, UpdatedWithin, YearsAsked } from "./job-list-filter";
 import SearchHelp from "./SearchHelp.vue";
 import JobSourceStatus from "./JobSourceStatus.vue";
@@ -31,6 +32,15 @@ const yearsOptions = computed(() => [
 ]);
 const statesYears = computed(() => filter.value.years !== "any" || (props.result?.jobs ?? []).some((job) => job.years !== null));
 
+const payOptions = computed(() => {
+  const currency = filter.value.pay.split(":")[1] ? filter.value.pay.split(":")[0] as "CNY" | "HKD" : payCurrency(props.result?.jobs ?? []);
+  if (!currency) return [];
+  const label = currency === "HKD" ? "月薪港币 {amount} 以上" : "月薪 {amount} 元以上";
+  return [{ value: "any", label: translate("不限薪资") }, ...PAY_STEPS[currency].map((amount) => ({
+    value: `${currency}:${amount}`, label: translateFormat(label, { amount: amount.toLocaleString("en-US") }),
+  }))];
+});
+
 const shown = ref(60);
 watch(() => JSON.stringify(props.result?.query), () => { shown.value = 60; });
 /** With no source read, "no job fits" would be untrue; the status above says what happened. */
@@ -52,8 +62,11 @@ const updatedOptions = computed(() => [
           @update:model-value="filter.updated = $event as UpdatedWithin" />
         <DialogSelect v-if="statesYears" class="job-search-years" :model-value="filter.years" :options="yearsOptions" :aria-label="$t('经验要求')"
           @update:model-value="filter.years = $event as YearsAsked" />
+        <DialogSelect v-if="payOptions.length" class="job-search-pay" :model-value="filter.pay" :options="payOptions" :aria-label="$t('最低薪资')"
+          @update:model-value="filter.pay = $event" />
         <label v-if="hidden"><input v-model="filter.dismissed" type="checkbox" />{{ $tf('显示不感兴趣的 {count} 个', { count: hidden }) }}</label>
       </div>
+      <p v-if="!unread && filter.pay !== 'any'" class="job-search-pay-note">{{ $t('没写薪资或币种不同的岗位照样保留。') }}</p>
       <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" :label="$t('搜索结果')"
         @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
       <div v-else-if="!searching && !unread" class="job-search-empty">
