@@ -11,7 +11,6 @@ const props = defineProps<{
   attachmentName: string;
   subject: string;
   emails: readonly string[];
-  missing: readonly string[];
 }>();
 defineEmits<{
   "update:recipient": [value: string];
@@ -22,7 +21,7 @@ defineEmits<{
 
 const open = computed(() => unfilledParts(`${props.subject}\n${props.attachmentName}`));
 const hint = computed(() => open.value.length
-  ? translateFormat("岗位要求写明 {parts}，请补上。", { parts: open.value.map((part) => part.replace(/[[\]]/gu, "")).join("、") }) : "");
+  ? translateFormat("还有要补上的内容：{parts}", { parts: open.value.map((part) => part.replace(/[[\]]/gu, "")).join("、") }) : "");
 </script>
 
 <template>

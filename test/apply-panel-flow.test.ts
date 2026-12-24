@@ -124,7 +124,7 @@ test("chat copies the text and opens the job; the form opens the page only", asy
 
 test("a mail gets the named file first, and a text too long for the link goes to the clipboard", async () => {
   const page = panel("email");
-  page.text.edit({ body: "字".repeat(600) });
+  page.text.edit({ subject: "应聘-林溪", body: "字".repeat(600) });
   await page.actions.start();
   assert.deepEqual(calls.map(([name]) => name).filter((name) => name !== "saveMessage"), ["exportResume", "showExport", "openMail"]);
   assert.equal(named("exportResume")[0].name, "林溪-产品经理");
@@ -134,9 +134,21 @@ test("a mail gets the named file first, and a text too long for the link goes to
   page.unmount();
 });
 
+test("a mail with a part that is not filled in waits for a second click", async () => {
+  const page = panel("email");
+  await page.actions.start();
+  assert.match(page.actions.error.value, /还没填好：\[到岗时间\]/u);
+  assert.equal(named("openMail").length, 0);
+  assert.equal(named("exportResume").length, 0);
+  await page.actions.start();
+  assert.equal(named("openMail").length, 1, "brackets may be meant");
+  page.unmount();
+});
+
 test("a failed step says why and is not taken for applying", async () => {
   answers.exportResume = new Error("Error invoking remote method 'apply:export-resume': Error: 磁盘空间不足，没有存成");
   const page = panel("email");
+  page.text.edit({ subject: "应聘-林溪" });
   await page.actions.start();
   assert.equal(page.actions.error.value, "磁盘空间不足，没有存成");
   assert.equal(named("openMail").length, 0);

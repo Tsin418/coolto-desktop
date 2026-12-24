@@ -72,7 +72,7 @@ function writeResume(): void {
         />
         <ApplyMailFields
           v-if="way === 'email'" v-model:recipient="recipient" v-model:attachment-name="attachmentName"
-          :subject="text.text.value.subject" :emails="ready.emails" :missing="ready.missing"
+          :subject="text.text.value.subject" :emails="ready.emails"
           @update:subject="text.edit({ subject: $event })" @copy="actions.copy"
         />
         <ApplyTextEditor :key="way" :way="way" :text="text" @copy="actions.copy" />

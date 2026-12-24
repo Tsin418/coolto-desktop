@@ -1,4 +1,9 @@
 /* Fields, saved answers and the actions of the panel for applying */
+.apply-fields {
+  display: grid;
+  gap: 8px;
+}
+
 .apply-field {
   min-width: 0;
   display: grid;

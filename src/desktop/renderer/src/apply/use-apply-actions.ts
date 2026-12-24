@@ -1,6 +1,7 @@
 import { ref, type Ref } from "vue";
 
 import type { ApplicationCreateInput, ApplyWay, JobRepositoryJd } from "@desktop/types";
+import { unfilledParts } from "../../../../apply/unfilled-parts";
 import { mailDraftLink } from "../../../shared/mail-draft-link";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
@@ -35,6 +36,7 @@ export function useApplyActions(input: ApplyActionsInput) {
   const started = ref(false);
   /** The job was applied to before: when, and the record waits for a second click. */
   const repeated = ref<string | null>();
+  let warnedOf = "";
 
   async function run(kind: NonNullable<typeof busy.value>, action: () => Promise<void>): Promise<void> {
     if (busy.value) return;
@@ -74,10 +76,22 @@ export function useApplyActions(input: ApplyActionsInput) {
     if (job.value?.sourceUrl) await openPresentedBrowser(desktopApi, { url: job.value.sourceUrl });
   }
 
+  /** "[到岗时间]" must not reach an employer by accident. Brackets may be meant, so a second click goes on. */
+  function warnOfUnfilled(): void {
+    const { subject, body } = text.text.value;
+    const used = way.value === "email" ? [subject, input.attachmentName.value, body]
+      : way.value === "chat" || way.value === "referral" ? [body] : [];
+    const parts = unfilledParts(used.join("\n")).join(translate("、"));
+    if (!parts || parts === warnedOf) return;
+    warnedOf = parts;
+    throw new Error(translateFormat("还没填好：{parts}。填好后再继续；要原样使用就再点一次。", { parts }));
+  }
+
   /** The step of each way. Sending and submitting stay with the user. */
   const start = () => run("start", async () => {
     const jd = job.value;
     if (!jd) return;
+    warnOfUnfilled();
     await text.flush();
     if (way.value === "web") {
       await openPage();

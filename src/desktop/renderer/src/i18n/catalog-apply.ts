@@ -39,7 +39,7 @@ export const applyMessages: Record<string, string> = {
   "岗位描述里没有写邮箱，收件人由你在邮件里填写。": "The posting names no address. Fill in the recipient in the mail yourself.",
   "复制邮件标题": "Copy subject",
   "附件名": "Attachment name",
-  "岗位要求写明 {parts}，请补上。": "The posting asks for {parts}. Please add it.",
+  "还没填好：{parts}。填好后再继续；要原样使用就再点一次。": "Not filled in yet: {parts}. Fill it in to go on, or click again to use it as it is.",
   "表里有这一栏时再用": "For forms that ask for one",
   "打招呼的话最好在 100 字以内，现在有 {count} 字。": "Keep a greeting within 100 characters. It has {count} now.",
   "还有要补上的内容：{parts}": "Still to fill in: {parts}",

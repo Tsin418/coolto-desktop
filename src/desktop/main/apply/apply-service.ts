@@ -32,8 +32,8 @@ export class ApplyService {
 
   public async get(jdId: string): Promise<ApplyPackage> {
     const [jd, draft] = await Promise.all([this.sources.jd(jdId), this.sources.drafts.get(jdId)]);
-    const { words, attachmentName, missing } = applyTemplates(await this.#facts(jd));
-    return { draft, templates: words, attachmentName, missing, emails: emailsInPosting(jd.rawText) };
+    const { words, attachmentName } = applyTemplates(await this.#facts(jd));
+    return { draft, templates: words, attachmentName, emails: emailsInPosting(jd.rawText) };
   }
 
   public async saveMessage(jdId: string, way: ApplyWay, message: Omit<ApplyMessage, "updatedAt"> | null): Promise<void> {

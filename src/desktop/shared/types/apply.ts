@@ -13,8 +13,6 @@ export interface ApplyPackage {
   templates: Record<ApplyWay, ApplyWords>;
   /** The name the attached file should have, without its ending. */
   attachmentName: string;
-  /** Facts the posting asks for in the subject or the file name that the app does not know. */
-  missing: string[];
   /** The addresses that stand in the posting: a mail can go to one of them only. */
   emails: string[];
 }

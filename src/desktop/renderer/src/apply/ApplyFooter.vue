@@ -33,7 +33,7 @@ const already = computed(() => last.value
     <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ already || $t('同一份简历已经投过这个岗位。') }}{{ $t('仍要再记一次吗？') }}</p>
     <p v-else-if="already" class="apply-note">{{ already }}</p>
     <div class="apply-row">
-      <button :class="started ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
+      <button :class="started || repeated !== undefined ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
         <component :is="main.icon" :size="15" aria-hidden="true" />{{ $t(busy === 'start' ? '正在准备…' : main.label) }}
       </button>
       <template v-if="repeated !== undefined">

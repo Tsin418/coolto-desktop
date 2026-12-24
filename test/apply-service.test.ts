@@ -48,7 +48,7 @@ test("a job opens with plain texts, and what the user wrote comes back", async (
   const { service: apply, drafts } = service();
   const first = await apply.get("job");
   assert.equal(first.templates.email.subject, "林溪-产品经理-[到岗时间]");
-  assert.deepEqual([first.emails, first.missing, first.draft.way], [["hr@example.com"], ["到岗时间"], null]);
+  assert.deepEqual([first.emails, first.draft.way], [["hr@example.com"], null]);
   await apply.saveMessage("job", "email", MESSAGE);
   await apply.saveChoice("job", { way: "email", resume: { kind: "file", id: "f" } });
   const again = (await apply.get("job")).draft;
