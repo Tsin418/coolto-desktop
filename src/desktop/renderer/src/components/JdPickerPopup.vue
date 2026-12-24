@@ -40,8 +40,8 @@ onMounted(async () => {
   }
 });
 
-function pick({ id, title, company }: JobRepositoryJd): void {
-  emit("select", { jdId: id, title, company });
+function pick({ id, title, company, rawText }: JobRepositoryJd): void {
+  emit("select", { jdId: id, title, company, ...(rawText?.trim() === "" ? { lacksText: true } : {}) });
 }
 </script>
 

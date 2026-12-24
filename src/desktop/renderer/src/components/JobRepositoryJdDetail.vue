@@ -83,6 +83,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
       <JobRepositoryJdActions
         :archived="jd.archived"
         :no-apply="noApply"
+        :describe="jd.rawText.trim() ? undefined : jd.id"
         @apply="$emit('apply')"
         @generate="$emit('generate')"
         @match="$emit('match')"

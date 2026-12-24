@@ -9,6 +9,8 @@ export interface ChatJob {
   jdId: string;
   title: string;
   company?: string | null | undefined;
+  /** No description yet: nothing to match against or to write for. */
+  lacksText?: boolean | undefined;
 }
 
 interface Chat {

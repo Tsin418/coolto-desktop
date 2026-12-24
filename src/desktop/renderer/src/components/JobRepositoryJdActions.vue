@@ -3,10 +3,11 @@ import {
   Archive, ArchiveRestore, ClipboardList, ClipboardPlus, FileSearch, Pencil, Send, Sparkles, Trash2,
 } from "@lucide/vue";
 
+import JobDescriptionMissing from "./JobDescriptionMissing.vue";
 import RepositoryActionMenu from "./RepositoryActionMenu.vue";
 
 /** `noApply`: the tour, where writing the resume is the next step and nothing else would answer. */
-defineProps<{ archived: boolean; noApply?: boolean }>();
+defineProps<{ archived: boolean; noApply?: boolean; describe?: string | undefined }>();
 defineEmits<{
   apply: [];
   generate: [];
@@ -24,10 +25,11 @@ defineEmits<{
     <button v-if="!noApply" class="primary-button icon-label" type="button" @click="$emit('apply')">
       <Send :size="14" aria-hidden="true" />{{ $t('去投递') }}
     </button>
-    <button :class="[noApply ? 'primary-button' : 'secondary-button', 'icon-label']" type="button" @click="$emit('generate')">
+    <JobDescriptionMissing v-if="describe" :jd-id="describe" />
+    <button v-if="!describe" :class="[noApply ? 'primary-button' : 'secondary-button', 'icon-label']" type="button" @click="$emit('generate')">
       <Sparkles :size="14" aria-hidden="true" />{{ $t('准备岗位简历') }}
     </button>
-    <button v-if="!noApply" class="secondary-button icon-label" type="button" @click="$emit('match')">
+    <button v-if="!noApply && !describe" class="secondary-button icon-label" type="button" @click="$emit('match')">
       <FileSearch :size="14" aria-hidden="true" />{{ $t('匹配经历') }}
     </button>
     <RepositoryActionMenu v-if="!noApply" :label="$t('更多岗位操作')">

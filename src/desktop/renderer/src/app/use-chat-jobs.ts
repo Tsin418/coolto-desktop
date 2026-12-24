@@ -1,4 +1,4 @@
-import { ref, watch } from "vue";
+import { getCurrentScope, onScopeDispose, ref, watch } from "vue";
 
 import { askAboutJob, type ChatJob, type JobStep } from "../chat/job-steps";
 import type { QuickAction } from "../chat/quick-actions";
@@ -24,17 +24,35 @@ export function useChatJobs(shell: AppShell, apply: (jdId: string) => void) {
 
   watch(() => shell.current.value?.id, () => { job.value = undefined; });
 
+  // The description of the referenced job may be added from the message box or on its page.
+  const changes = shell.desktopApi.data?.onChanged(() => { if (job.value?.lacksText) void refresh(job.value.jdId); });
+  if (getCurrentScope()) onScopeDispose(() => changes?.());
+
+  async function saved(jdId: string): Promise<ChatJob | undefined> {
+    const found = (await jobAssets.get().catch(() => undefined))?.jds.find(({ id }) => id === jdId);
+    return found && {
+      jdId, title: found.title, company: found.company, ...(found.rawText?.trim() === "" ? { lacksText: true } : {}),
+    };
+  }
+
+  async function refresh(jdId: string): Promise<void> {
+    const now = await saved(jdId);
+    if (now && job.value?.jdId === jdId) job.value = now;
+  }
+
   /** A job that was just added is the next thing to talk about. */
   async function take(jdId: string): Promise<void> {
-    const saved = (await jobAssets.get().catch(() => undefined))?.jds.find(({ id }) => id === jdId);
-    if (!saved) return;
-    job.value = { jdId, title: saved.title, company: saved.company };
+    const found = await saved(jdId);
+    if (!found) return;
+    job.value = found;
     // The rest of a text with several jobs keeps the cursor in its own dialog.
     if (!adding.editing.value) await focusComposer();
   }
 
   function step(action: JobStep, target: ChatJob): void {
     if (action === "apply") { apply(target.jdId); return; }
+    // Said at the message box, with the button that adds it, before anything is asked.
+    if (target.lacksText) { job.value = target; return; }
     if (job.value?.jdId === target.jdId) job.value = undefined;
     askAboutJob(shell, action, target);
   }
