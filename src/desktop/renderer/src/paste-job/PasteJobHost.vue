@@ -15,7 +15,7 @@ import "./paste-job.css";
 const SHOWN_MS = 6_000;
 
 const props = defineProps<{ shell: AppShell }>();
-const { activeView, findJobsTab, jobsSaved, openAsset } = props.shell;
+const { jobsSaved, openAsset } = props.shell;
 const seed = shallowRef<JdSeed>();
 const collected = ref<{ jdId: string; name: string }>();
 let saving = "";
@@ -33,8 +33,8 @@ const adding = useJdMaintenance({
     collected.value = { jdId, name: saving };
     clearTimeout(timer);
     timer = setTimeout(forget, SHOWN_MS);
-    // The list on screen reads itself again; one that is not on screen opens with this job chosen.
-    if (!(activeView.value === "find_jobs" && findJobsTab.value === "mine")) jobsSaved([jdId]);
+    // The list, on screen or not, chooses this job: applying from it must not go to another one.
+    jobsSaved([jdId]);
   },
   setError: () => undefined,
 });
