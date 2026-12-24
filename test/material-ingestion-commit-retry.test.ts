@@ -63,7 +63,7 @@ test("begin rejects a new target the experience validator would reject", async (
     { kind: "text", selectedTexts: [TEXT] },
     newTarget({ startDate: "2024-02-29", endDate: "present" }),
   );
-  assert.equal(begun.chunk.total, 1);
+  assert.equal(begun.chunks.length, 1);
   assert.equal(committer.inputs.length, 0);
 });
 
@@ -71,12 +71,9 @@ test("a failed final commit keeps the session so the same chunk can be retried",
   const committer = new FlakyCommitter();
   const store = ingestion(committer);
   const begun = await store.begin({ kind: "text", selectedTexts: [TEXT] }, newTarget());
-  const record = {
-    sessionId: begun.sessionId,
-    chunkId: begun.chunk.chunkId,
-    detailedText: [TEXT, TEXT, ...begun.chunk.numbers, ...begun.chunk.criticalTexts].join(" "),
-    coveredCriticalTexts: begun.chunk.criticalTexts,
-  };
+  const chunk = begun.chunks[0]!;
+  const detailedText = [TEXT, TEXT, ...chunk.numbers, ...chunk.criticalTexts].join(" ");
+  const record = { sessionId: begun.sessionId, chunks: [{ chunkId: chunk.chunkId, detailedText }] };
   await assert.rejects(store.record(record), /经历正文已变化/u);
 
   const [retried, concurrent] = await Promise.allSettled([
@@ -89,6 +86,6 @@ test("a failed final commit keeps the session so the same chunk can be retried",
   assert.ok(retried.value.accepted && retried.value.done);
   assert.equal(concurrent.status, "rejected");
   assert.equal(committer.inputs.length, 2);
-  assert.equal(committer.inputs[1]?.sections[0]?.text, record.detailedText);
+  assert.equal(committer.inputs[1]?.sections[0]?.text, detailedText);
   await assert.rejects(store.record(record), /材料沉淀会话不存在或已结束/u);
 });

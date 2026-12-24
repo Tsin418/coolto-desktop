@@ -31,11 +31,11 @@ async function withSession(
     const [selected] = await files.registerPaths([path]);
     const committer = new MemoryCommitter();
     const store = new ExperienceMaterialIngestionStore(files, committer);
-    const { sessionId, chunk } = await store.begin(
+    const { sessionId, chunks } = await store.begin(
       { kind: "file", fileId: selected!.id }, { kind: "existing", experienceId: "experience-1" },
     );
     await run((detailedText) => store.record({
-      sessionId, chunkId: chunk.chunkId, detailedText, coveredCriticalTexts: chunk.criticalTexts,
+      sessionId, chunks: [{ chunkId: chunks[0]!.chunkId, detailedText }],
     }), committer);
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5 });
@@ -48,7 +48,7 @@ test("a number the material never contained is refused and named, then the fixed
   await withSession(SOURCE, async (record, committer) => {
     const refused = await record(`${SOURCE}节省成本 200 万元，服务十二家客户。`);
     assert.equal(refused.accepted, false);
-    assert.deepEqual(!refused.accepted && refused.unsupportedNumbers, ["2000000", "12"]);
+    assert.deepEqual(!refused.done && refused.rejected[0]!.unsupportedNumbers, ["2000000", "12"]);
     assert.equal(committer.inputs.length, 0);
     assert.equal((await record(`${SOURCE}并沉淀了复盘结论。`)).accepted, true);
     assert.equal(committer.inputs.length, 1);
@@ -58,7 +58,7 @@ test("a number the material never contained is refused and named, then the fixed
 test("an inflated copy next to the original number is refused", async () => {
   await withSession(SOURCE, async (record) => {
     const refused = await record(`${SOURCE}毛利率最终提升 15%。`);
-    assert.deepEqual(!refused.accepted && refused.unsupportedNumbers, ["15"]);
+    assert.deepEqual(!refused.done && refused.rejected[0]!.unsupportedNumbers, ["15"]);
   });
 });
 

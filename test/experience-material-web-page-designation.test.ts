@@ -46,9 +46,9 @@ test("a page the user did not hand over is not written without approval", async 
 
 test("a page the user hands over is still written without a card", async () => {
   const value = harness("把当前网页整理进我的项目经历");
-  const begun = (await value.start()).details as { sessionId: string; chunk: { chunkId: string; text: string; criticalTexts: string[] } };
-  const done = (await value.record.execute("record", { sessionId: begun.sessionId, chunkId: begun.chunk.chunkId,
-    detailedText: begun.chunk.text, coveredCriticalTexts: begun.chunk.criticalTexts })).details as { done?: boolean };
+  const begun = (await value.start()).details as { sessionId: string; chunks: Array<{ chunkId: string; text: string }> };
+  const done = (await value.record.execute("record", { sessionId: begun.sessionId,
+    chunks: begun.chunks.map(({ chunkId, text }) => ({ chunkId, detailedText: text })) })).details as { done?: boolean };
   assert.equal(done.done, true);
   assert.equal(value.commits.length, 1);
 });

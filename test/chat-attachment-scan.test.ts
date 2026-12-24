@@ -104,9 +104,9 @@ test("recognized material goes into an experience under a name that says so", as
     labels.push(input.sourceLabel);
     return { experienceId: "e-1", experienceTitle: "t", revisionId: "r-1", deduplicated: false, sectionCount: 1 } as never;
   } });
-  const { sessionId, chunk } = await store.begin({ kind: "file", fileId, selectedTexts: [] } as never,
+  const { sessionId, chunks } = await store.begin({ kind: "file", fileId, selectedTexts: [] } as never,
     { kind: "existing", experienceId: "e-1" } as never);
-  await store.record({ sessionId, chunkId: chunk.chunkId, detailedText: "Built a crawler.", coveredCriticalTexts: [] });
+  await store.record({ sessionId, chunks: [{ chunkId: chunks[0]!.chunkId, detailedText: "Built a crawler." }] });
   assert.deepEqual(labels, ["resume.pdf（本机识别，请核对）"]);
 });
 

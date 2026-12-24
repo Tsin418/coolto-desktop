@@ -42,8 +42,8 @@ test("a material with a day written with dots can be recorded in its own words",
     const [selected] = await files.registerPaths([path]);
     const committer = new MemoryCommitter();
     const store = new ExperienceMaterialIngestionStore(files, committer);
-    const { sessionId, chunk } = await store.begin({ kind: "file", fileId: selected!.id }, { kind: "existing", experienceId: "experience-1" });
-    const record = (detailedText: string) => store.record({ sessionId, chunkId: chunk.chunkId, detailedText, coveredCriticalTexts: chunk.criticalTexts });
+    const { sessionId, chunks } = await store.begin({ kind: "file", fileId: selected!.id }, { kind: "existing", experienceId: "experience-1" });
+    const record = (detailedText: string) => store.record({ sessionId, chunks: [{ chunkId: chunks[0]!.chunkId, detailedText }] });
     // The other way out the tool names ("delete the listed numbers") is closed as well:
     const withoutDays = await record("2021.03-2023.06 在青禾科技担任运营经理，搭建了 3 个看板。");
     assert.equal(withoutDays.accepted, false, "dropping the days loses numbers of the material");

@@ -124,15 +124,10 @@ function extendsNumber(detail: string, index: number, step: 1 | -1): boolean {
 
 export function missingCriticalTexts(
   source: string[],
-  covered: readonly string[],
   detailedText: string,
 ): string[] {
-  const values = new Set(covered.map((value) => value.trim()));
   const normalizedDetail = contentKey(detailedText);
-  return source.filter((value) => {
-    if (!values.has(value)) return true;
-    return !normalizedDetail.includes(contentKey(value));
-  });
+  return source.filter((value) => !normalizedDetail.includes(contentKey(value)));
 }
 
 function contentKey(value: string): string {

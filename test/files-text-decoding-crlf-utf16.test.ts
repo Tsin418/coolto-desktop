@@ -108,16 +108,16 @@ test("CRLF file accepts a multi-paragraph selection quoted with LF", async () =>
       { kind: "file", fileId: file!.id, selectedTexts: [selection] },
       { kind: "existing", experienceId: "experience-1" },
     );
-    assert.equal(started.chunk.text, selection);
-    assert.equal(started.chunk.total, 1);
+    assert.deepEqual(started.chunks.map(({ text }) => text), [selection]);
 
     const whole = await store.begin(
       { kind: "file", fileId: file!.id },
       { kind: "existing", experienceId: "experience-1" },
     );
-    assert.ok(whole.chunk.total > 1);
-    assert.equal(whole.chunk.text.includes("\r"), false);
-    for (const piece of whole.chunk.text.split("\n\n")) assert.ok(paragraphs.includes(piece));
+    const [first] = whole.chunks;
+    assert.ok(first!.total > 1);
+    assert.equal(first!.text.includes("\r"), false);
+    for (const piece of first!.text.split("\n\n")) assert.ok(paragraphs.includes(piece));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
