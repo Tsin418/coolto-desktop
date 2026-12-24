@@ -8,7 +8,7 @@ import { jobName, roundLabel, timeLabel } from "./today-text";
 
 /** After one offer is accepted: what else still expects an answer or a visit. */
 const props = defineProps<{ wrapUp: OfferWrapUp; busy: ReadonlySet<string>; now: number }>();
-defineEmits<{ open: [applicationId: string]; close: [offers: ApplicationRecord[], interviews: OfferWrapUp["interviews"]] }>();
+const emit = defineEmits<{ open: [applicationId: string]; close: [offers: ApplicationRecord[], interviews: OfferWrapUp["interviews"]] }>();
 
 /** A busy search leaves a dozen of these; they must not push today's interviews off the page. */
 const SHOWN = 3;
@@ -17,13 +17,35 @@ const count = computed(() => props.wrapUp.offers.length + props.wrapUp.interview
 const offers = computed(() => all.value ? props.wrapUp.offers : props.wrapUp.offers.slice(0, SHOWN));
 const interviews = computed(() => all.value ? props.wrapUp.interviews
   : props.wrapUp.interviews.slice(0, SHOWN - offers.value.length));
+
+/** Rows that were folded away are shown first and confirmed, never closed unseen. */
+const asked = shallowRef(false);
+function toggle(): void {
+  all.value = !all.value;
+  asked.value = false;
+}
+function closeAll(event: MouseEvent): void {
+  if (count.value > SHOWN && !all.value) {
+    all.value = true;
+    asked.value = true;
+    return;
+  }
+  // The second click of a double click comes before anyone has read the list.
+  if (asked.value && event.detail > 1) return;
+  asked.value = false;
+  emit("close", props.wrapUp.offers, props.wrapUp.interviews);
+}
 </script>
 
 <template>
   <TodaySection :title="$tf('已接受 {company} 的 Offer，这些还没收尾', { company: wrapUp.accepted.companyName })" :count="count">
     <template v-if="count > 1" #action>
-      <button type="button" class="small-secondary-button" :disabled="busy.size > 0"
-        @click="$emit('close', wrapUp.offers, wrapUp.interviews)">{{ $t('全部收尾') }}</button>
+      <button type="button" class="small-secondary-button" :disabled="busy.size > 0" @click="closeAll"
+        @keydown.enter="$event.repeat && $event.preventDefault()">{{
+          asked ? $tf('确认收尾 {count} 项', { count }) : $tf('全部收尾 {count} 项', { count }) }}</button>
+    </template>
+    <template #top>
+      <p class="sr-only" role="status">{{ asked ? $tf('名单已全部列出，共 {count} 项，再按一次按钮才会收尾', { count }) : '' }}</p>
     </template>
     <li v-for="item in offers" :key="item.id" class="today-row">
       <div class="today-copy">
@@ -47,7 +69,7 @@ const interviews = computed(() => all.value ? props.wrapUp.interviews
     </li>
     <template #more>
       <div v-if="count > SHOWN" class="today-more">
-        <button type="button" class="today-text-button" :aria-expanded="all" @click="all = !all">
+        <button type="button" class="today-text-button" :aria-expanded="all" @click="toggle">
           {{ all ? $t('收起') : $tf('再看 {count} 个', { count: count - SHOWN }) }}</button>
       </div>
     </template>

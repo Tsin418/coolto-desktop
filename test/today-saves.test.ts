@@ -242,7 +242,7 @@ test("wrapping up after an accepted offer says what was not changed, and 撤销 
   let left = 2;
   world.app.fails = (channel) => channel === "interviews:execute-proposal" && --left === 0;
 
-  await page.click("全部收尾");
+  await page.click("全部收尾 3 项");
   assert.match(page.root.text, /已处理 2 项；这些没有改成：(乙|丙) · 前端。原因：没有写入/u);
   const canceled = async () => (await Promise.all(rounds.map((id) => world.interviews.get(id))))
     .filter((item: { status: string }) => item.status === "canceled").length;
@@ -331,5 +331,116 @@ test("the details of an application answer for a round with the same code", asyn
   await outcomes.undo();
   assert.deepEqual([await world.statuses(), (await world.interviews.get(interview.id)).status], [["云帆 interviewing"], "scheduled"]);
   view.unmount();
+  world.store.close();
+});
+
+const offerOf = (over: Record<string, unknown> = {}) => ({
+  salary: null, salaryPeriod: "month", currency: "CNY", salaryMonths: null, city: null, replyBy: null,
+  totalPackage: null, bonus: null, startDate: null, note: null, decision: "pending", ...over,
+});
+
+/** The offer as the offer dialog saves it: its fields only, and no time of the answer. */
+async function saveTerms(applications: any, id: string, offer: Record<string, unknown>): Promise<void> {
+  const now = await applications.getApplication(id);
+  const proposal = await invoke("applications:prepare-update", { applicationId: id, changes: {
+    jdId: now.jdId, resumeId: now.resumeId, companyName: now.companyName, roleName: now.roleName,
+    deliveryMethod: now.deliveryMethod, targetUrl: now.targetUrl, appliedAt: now.appliedAt,
+    pendingConfirmation: now.pendingConfirmation, companyBusiness: now.companyBusiness, roleSummary: now.roleSummary,
+    companyCulture: now.companyCulture, rejectionReason: now.rejectionReason, offer,
+  } });
+  await invoke("applications:execute-proposal", proposal.id);
+}
+
+const writes = await import(pathToFileURL(`${process.cwd()}/src/desktop/renderer/src/today/today-writes.ts`).href);
+
+test("answering an offer from today keeps the referral, the code, the daily pay and the rest of the record", async () => {
+  const world = await setup();
+  const { id } = await world.applications.createApplication({
+    companyName: "丁", roleName: "前端", deliveryMethod: "referral", appliedAt: at(-DAY), contact: "王工",
+    referralCode: "NT-7", targetUrl: "https://jobs.example/1", companyBusiness: "地图", dedupeKey: "k", source: "browser",
+  });
+  await saveTerms(world.applications, id, offerOf({ salary: 400, salaryPeriod: "day", replyBy: "2027-01-05" }));
+  const kept = ({ updatedAt: _u, entityVersion: _e, offer: _o, ...rest }: any) => rest;
+  const before = await world.applications.getApplication(id);
+  const offer = await writes.saveOfferDecision(id, "declined");
+  const declined = await world.applications.getApplication(id);
+  assert.deepEqual(kept(declined), kept(before));
+  assert.deepEqual([declined.offer.salary, declined.offer.salaryPeriod, declined.offer.replyBy], [400, "day", "2027-01-05"]);
+  assert.ok(declined.offer.decidedAt);
+  await writes.restoreOffer(id, offer);
+  const back = await world.applications.getApplication(id);
+  assert.deepEqual([kept(back), back.offer], [kept(before), before.offer]);
+  world.store.close();
+});
+
+test("the time an offer was accepted stays when pay is added later, so a newer application is not wrapped up", async () => {
+  const world = await setup();
+  const accepted = await world.apply("甲", 25 * DAY, "screening", "interviewing", "offer");
+  await saveTerms(world.applications, accepted, offerOf({ decision: "accepted" }));
+  const decidedAt = (await world.applications.getApplication(accepted)).offer.decidedAt;
+  assert.ok(decidedAt);
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  const newer = await world.apply("新公司", 0, "screening", "interviewing");
+  await world.interview(newer, 3 * DAY);
+  await saveTerms(world.applications, accepted, offerOf({ decision: "accepted", salary: 20_000 }));
+  const later = await world.applications.getApplication(accepted);
+  assert.equal(later.offer.decidedAt, decidedAt);
+  assert.ok(later.updatedAt > decidedAt);
+  const page = await open();
+  assert.ok(!page.has("这些还没收尾"), page.root.text);
+  page.unmount();
+  world.store.close();
+});
+
+test("an offer accepted before times were noted takes its last save, and keeps it from then on", async () => {
+  const world = await setup();
+  const id = await world.apply("甲", 25 * DAY, "screening", "interviewing", "offer");
+  const entity = world.store.getEntity("application", id)!;
+  const old = { ...entity.payload, offer: offerOf({ decision: "accepted" }) };
+  world.store.enqueue({
+    operationId: crypto.randomUUID(), entityType: "application", entityId: id, action: "update",
+    expectedVersion: entity.entityVersion, payload: old, localPayload: old, createdAt: at(0),
+  });
+  const before = await world.applications.getApplication(id);
+  assert.equal(before.offer.decidedAt, undefined);
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  await saveTerms(world.applications, id, offerOf({ decision: "accepted", salary: 18_000 }));
+  assert.equal((await world.applications.getApplication(id)).offer.decidedAt, before.updatedAt);
+  world.store.close();
+});
+
+test("a folded list of what to wrap up is shown first and only then closed", async () => {
+  const world = await setup();
+  await saveTerms(world.applications,
+    await world.apply("甲", 25 * DAY, "screening", "interviewing", "offer"), offerOf({ decision: "accepted" }));
+  const rounds: string[] = [];
+  for (const [index, name] of ["b", "c", "d", "e", "f"].entries()) {
+    const id = await world.apply(name, 20 * DAY, "screening", "interviewing");
+    // Applied before the offer was accepted, whatever the clock of this run says.
+    rounds.push((await world.interview(id, (index + 2) * DAY)).id);
+  }
+  const page = await open();
+  const canceled = async () => (await Promise.all(rounds.map((id) => world.interviews.get(id))))
+    .filter((item: { status: string }) => item.status === "canceled").length;
+  const rows = () => page.buttons("取消这场面试").length;
+  assert.equal(rows(), 3);
+  page.buttons("全部收尾 5 项")[0]!.props.onClick({ detail: 1 });
+  await settle();
+  assert.deepEqual([rows(), await canceled()], [5, 0]);
+  assert.ok(page.has("名单已全部列出，共 5 项"));
+  // The rest of a double click closes nothing.
+  page.buttons("确认收尾 5 项")[0]!.props.onClick({ detail: 2 });
+  await settle();
+  assert.equal(await canceled(), 0);
+  // Folding the list again takes the question back.
+  page.buttons("收起")[0]!.props.onClick({});
+  await settle();
+  assert.equal(page.buttons("确认收尾 5 项").length, 0);
+  page.buttons("全部收尾 5 项")[0]!.props.onClick({ detail: 1 });
+  await settle();
+  page.buttons("确认收尾 5 项")[0]!.props.onClick({ detail: 0 });
+  await until(() => page.has("记得告诉对方你的决定"));
+  assert.equal(await canceled(), 5);
+  page.unmount();
   world.store.close();
 });
