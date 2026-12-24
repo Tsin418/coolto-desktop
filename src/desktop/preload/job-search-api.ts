@@ -16,6 +16,7 @@ export const jobSearchPreloadApi: DesktopApi["jobSearch"] = {
   check: (companyId) => ipcRenderer.invoke("job-search:check", companyId),
   setCompanyFilter: (filter) => ipcRenderer.invoke("job-search:set-company-filter", filter),
   setWatch: (watch) => ipcRenderer.invoke("job-search:set-watch", watch),
+  last: () => ipcRenderer.invoke("job-search:last"),
   seen: (companyId) => ipcRenderer.invoke("job-search:seen", companyId),
   board: (address) => ipcRenderer.invoke("job-search:board", address),
   onChanged: (listener) => subscribeIpc("job-search:changed", listener),

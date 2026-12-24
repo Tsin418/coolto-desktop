@@ -23,7 +23,7 @@ const STATE: JobSearchState = {
 function api(jobSearch: Partial<DesktopApi["jobSearch"]>, profile: object | null = null): DesktopApi {
   return {
     profile: { get: async () => profile },
-    jobSearch: { state: async () => STATE, sites: async () => [], onProgress: () => () => undefined, onChanged: () => () => undefined, ...jobSearch },
+    jobSearch: { state: async () => STATE, last: async () => null, sites: async () => [], onProgress: () => () => undefined, onChanged: () => () => undefined, ...jobSearch },
   } as unknown as DesktopApi;
 }
 
@@ -125,4 +125,18 @@ test("the first followed company is narrowed to what was searched for", async ()
   await page.follow(page.address.value, { keyword: "产品经理 ", city: "上海" });
   assert.deepEqual(calls, [{ keyword: "产品经理", city: "上海" }, "https://jobs.lever.co/acme"]);
   assert.equal(page.address.value, "");
+});
+
+test("coming back to the page shows the last search again and asks no site", async () => {
+  const query: JobSearchQuery = { keyword: "前端", city: "上海", kind: "social" };
+  let progress: (next: JobSearchResult) => void = () => undefined;
+  const page = useJobSearch(api({
+    last: async () => result(query, [job("a")], false),
+    search: async () => assert.fail("not asked"),
+    onProgress: (listener) => { progress = listener; return () => undefined; },
+  }));
+  await page.prepare();
+  assert.deepEqual([{ ...page.form }, page.jobs.value.length, page.searching.value], [query, 1, true], "it was still running");
+  progress(result(query, [job("a"), job("b")]));
+  assert.deepEqual([page.jobs.value.length, page.searching.value], [2, false]);
 });

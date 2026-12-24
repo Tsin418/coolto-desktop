@@ -10,7 +10,7 @@ import { MAX_DISMISSED, type SavedSearchState, savedSearchState, type SearchStat
 import { jobSearchSource } from "../../../job-search/sources/index.js";
 import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FoundJobView, JobBoardView, JobSearchResult, JobSearchState, SaveFoundJobsResult } from "../../shared/types.js";
-import { boardView, jobView, stateView, type ViewContext } from "./job-search-views.js";
+import { boardView, jobView, resultView, stateView, type ViewContext } from "./job-search-views.js";
 import { savedJobsByUrl, saveFoundJobs, type JobLibrary } from "./saved-jobs.js";
 
 export interface JobSearchDeps {
@@ -36,6 +36,8 @@ export class JobSearchService {
   #writing: Promise<void> = Promise.resolve();
   #running: AbortController | undefined;
   #checking = 0;
+  /** The latest search, for a page that is opened again. */
+  #last: { query: JobSearchQuery; snapshot: SearchSnapshot } | undefined;
 
   public constructor(private readonly deps: JobSearchDeps) {}
 
@@ -51,16 +53,18 @@ export class JobSearchService {
     const run = this.#running = new AbortController();
     await this.#change((state) => ({ ...state, lastQuery: query }));
     const context = await this.#context(await this.#load());
-    const result = (snapshot: SearchSnapshot): JobSearchResult => ({
-      query, sources: snapshot.sources, done: snapshot.done,
-      jobs: snapshot.matches.map(({ job, alsoOn, unsureOfPlace }) => {
-        this.#remember(job);
-        return jobView(job, context, { alsoOn, unsureOfPlace });
-      }),
-    });
+    const result = (snapshot: SearchSnapshot): JobSearchResult => {
+      if (this.#running === run) this.#last = { query, snapshot };
+      for (const { job } of snapshot.matches) this.#remember(job);
+      return resultView(query, snapshot, context);
+    };
     return result(await this.deps.search.run(query, {
       refresh, signal: run.signal, onProgress: (snapshot) => onProgress(result(snapshot)),
     }));
+  }
+
+  public async last(): Promise<JobSearchResult | null> {
+    return this.#last ? resultView(this.#last.query, this.#last.snapshot, await this.#context(await this.#load())) : null;
   }
 
   public async detail(jobId: string): Promise<{ job: FoundJobView; text: string }> {

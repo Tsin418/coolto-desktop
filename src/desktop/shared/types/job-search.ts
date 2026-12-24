@@ -86,6 +86,8 @@ export interface JobSearchDesktopApi {
   state(): Promise<JobSearchState>;
   /** Resolves when every source has answered; `onProgress` hears about each one before. */
   search(input: { query: JobSearchQuery; refresh?: boolean }): Promise<JobSearchResult>;
+  /** The latest search since the app was opened, as it stands now. No site is asked. */
+  last(): Promise<JobSearchResult | null>;
   onProgress(listener: (result: JobSearchResult) => void): () => void;
   sites(query: JobSearchQuery): Promise<JobSiteLink[]>;
   detail(jobId: string): Promise<{ job: FoundJobView; text: string }>;

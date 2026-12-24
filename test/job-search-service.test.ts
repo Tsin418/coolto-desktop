@@ -76,7 +76,8 @@ test("a search shows each source as it answers, and one that fails is only noted
 });
 
 test("saving reads the whole posting, splits its requirements and knows it afterwards", async () => {
-  const { service, jobs } = setup(ALL_SOCIAL);
+  const { service, jobs, sites } = setup(ALL_SOCIAL);
+  assert.equal(await service.last(), null);
   const { jobs: found } = await service.search(QUERY, false, () => undefined);
   const [first] = found.filter(({ sourceId }) => sourceId === "tencent");
   assert.deepEqual(await service.save([first!.id]), { saved: [{ id: first!.id, jdId: "jd-1" }], existing: [], failed: [] });
@@ -86,6 +87,10 @@ test("saving reads the whole posting, splits its requirements and knows it after
   assert.match(jd!.rawText, /任职要求/u);
   assert.ok(jd!.required.length > 2);
   assert.deepEqual((await service.save([first!.id])).existing, [{ id: first!.id, jdId: "jd-1" }]);
+  const asked = sites.asked.length;
+  const last = await service.last();
+  assert.deepEqual([last!.query, last!.done, last!.jobs.length, last!.jobs.find(({ id }) => id === first!.id)?.jdId], [QUERY, true, found.length, "jd-1"]);
+  assert.equal(sites.asked.length, asked, "coming back to the page asks no site");
   const again = await service.search(QUERY, false, () => undefined);
   assert.equal(again.jobs.find(({ id }) => id === first!.id)?.jdId, "jd-1", "marked as saved");
 });

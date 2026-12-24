@@ -1,7 +1,12 @@
+<script lang="ts">
+/** Applying to a job leaves this page; coming back continues at that job. */
+const place: { view: "results" | "companies"; jobId: string | undefined } = { view: "results", jobId: undefined };
+</script>
+
 <script setup lang="ts">
 /** Searches open jobs and opens the searches of job sites. Saving and applying need no model. */
 import { Building2, Search } from "@lucide/vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 
 import type { FoundJobView } from "@desktop/types";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
@@ -41,12 +46,21 @@ const { form, filter, result, sites, searching, error, jobs, hidden } = search;
 const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, newCount } = companies;
 const { selected, text, picked, count, busy, notice } = actions;
 
-const view = ref<"results" | "companies">("results");
+const view = ref(place.view);
+const list = useTemplateRef<HTMLElement>("list");
 const views = computed(() => [
   { key: "results", label: "搜索结果", icon: Search },
   { key: "companies", label: newCount.value ? translateFormat("关注的公司 · {count} 个新", { count: newCount.value }) : "关注的公司", icon: Building2 },
 ]);
-onMounted(() => { void search.prepare().catch(() => undefined); void companies.load().catch(() => undefined); });
+onMounted(async () => {
+  await Promise.allSettled([search.prepare(), companies.load()]);
+  const job = listed().find(({ id }) => id === place.jobId);
+  if (!job || selected.value) return;
+  void actions.open(job);
+  await nextTick();
+  list.value?.querySelector(".found-job-row.active")?.scrollIntoView({ block: "center" });
+});
+onBeforeUnmount(() => Object.assign(place, { view: view.value, jobId: selected.value?.id }));
 
 function show(next: string): void {
   view.value = next === "companies" ? "companies" : "results";
@@ -63,10 +77,10 @@ async function openSite(id: string): Promise<void> {
   const site = sites.value.find((item) => item.id === id);
   if (site) await actions.openPage(site.url);
 }
-function pickedJobs(): FoundJobView[] {
-  const all = view.value === "results" ? result.value?.jobs ?? [] : state.value?.companies.flatMap((company) => company.jobs) ?? [];
-  return all.filter(({ id }) => picked.value.has(id));
+function listed(): FoundJobView[] {
+  return view.value === "results" ? result.value?.jobs ?? [] : state.value?.companies.flatMap((company) => company.jobs) ?? [];
 }
+function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picked.value.has(id)); }
 </script>
 
 <template>
@@ -76,7 +90,7 @@ function pickedJobs(): FoundJobView[] {
       <JobSearchSites :sites="sites" :keyword="form.keyword" @open="openSite" />
     </div>
     <div class="job-search-body">
-      <div class="job-search-list-pane app-scrollbar">
+      <div ref="list" class="job-search-list-pane app-scrollbar">
         <SegmentPillNav class="job-search-views" :model-value="view" :items="views" layout-id="job-search-view-pill"
           :aria-label="$t('岗位列表')" @update:model-value="show" />
         <div v-if="count" class="job-search-picked" role="group" :aria-label="$t('处理选中的岗位')">

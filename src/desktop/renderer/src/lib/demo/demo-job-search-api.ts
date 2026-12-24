@@ -43,6 +43,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
   return {
     state: async () => state,
     search: async ({ query }) => { state = { ...state, lastQuery: query }; return result(query); },
+    last: async () => state.lastQuery ? result(state.lastQuery) : null,
     onProgress: () => () => undefined,
     sites: async () => [
       { id: "boss", name: "BOSS 直聘", url: "https://www.zhipin.com/web/geek/jobs", cityFilled: true },

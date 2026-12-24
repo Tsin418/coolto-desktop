@@ -17,14 +17,20 @@ export function useJobSearch(api: DesktopApi) {
 
   const query = (): JobSearchQuery => ({ keyword: form.keyword.trim(), city: form.city.trim(), kind: form.kind });
   const stop = api.jobSearch.onProgress((next) => {
-    if (searching.value && JSON.stringify(next.query) === current) result.value = next;
+    if (!searching.value || JSON.stringify(next.query) !== current) return;
+    result.value = next;
+    if (next.done) searching.value = false;
   });
   onBeforeUnmount(stop);
 
-  /** The last search, or on the first visit what the profile says about the wanted job. */
+  /** The last search with its jobs, or on the first visit what the profile says about the wanted job. */
   async function prepare(): Promise<void> {
-    const { lastQuery } = await api.jobSearch.state();
-    if (!touched()) Object.assign(form, lastQuery ?? await wishes(api));
+    const last = await api.jobSearch.last();
+    const wanted = last?.query ?? (await api.jobSearch.state()).lastQuery ?? await wishes(api);
+    if (!touched()) {
+      Object.assign(form, wanted);
+      if (last) { current = JSON.stringify(query()); result.value = last; searching.value = !last.done; }
+    }
     await loadSites();
   }
   const touched = () => Boolean(form.keyword || form.city);

@@ -3,8 +3,9 @@ import { boardDomains, type BoardPage, JOB_BOARDS } from "../../../job-search/bo
 import { COMPANIES_CHECKED_ON, KNOWN_COMPANIES } from "../../../job-search/company-list.js";
 import type { FollowedCompany } from "../../../job-search/followed-companies.js";
 import type { SavedSearchState } from "../../../job-search/search-state.js";
-import type { FoundJob } from "../../../job-search/types.js";
-import type { FollowedCompanyView, FoundJobView, JobBoardView, JobSearchState } from "../../shared/types.js";
+import type { SearchSnapshot } from "../../../job-search/search.js";
+import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
+import type { FollowedCompanyView, FoundJobView, JobBoardView, JobSearchResult, JobSearchState } from "../../shared/types.js";
 
 /** A company applies on one site of its own, sometimes one per region. */
 const MAX_APPLY_HOSTS = 3;
@@ -23,6 +24,10 @@ export function jobView(
     url: job.url, notice: job.notice, unsureOfPlace: extra.unsureOfPlace ?? false, isNew: extra.isNew ?? false,
     dismissed: context.dismissed.has(job.id), jdId: context.jdIdOf(job.url),
   };
+}
+
+export function resultView(query: JobSearchQuery, { sources, matches, done }: SearchSnapshot, context: ViewContext): JobSearchResult {
+  return { query, sources, done, jobs: matches.map(({ job, alsoOn, unsureOfPlace }) => jobView(job, context, { alsoOn, unsureOfPlace })) };
 }
 
 export function stateView(state: SavedSearchState, context: ViewContext, checking: boolean): JobSearchState {
