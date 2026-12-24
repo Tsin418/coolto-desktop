@@ -79,8 +79,8 @@ function jobTitle(title: string, company: string | null): string {
 }
 
 function experienceTitle(item: ExperienceSummary): string {
-  return [line(item.organization), line(item.role)].filter(Boolean).join(" · ") && item.category === "work"
-    ? [line(item.organization), line(item.role)].filter(Boolean).join(" · ") : line(item.title);
+  const place = [line(item.organization), line(item.role)].filter(Boolean).join(" · ");
+  return item.category === "work" && place ? place : line(item.title);
 }
 
 function experienceText(item: ExperienceSummary): string {

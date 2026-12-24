@@ -62,11 +62,11 @@ const english: Writer = {
   chat: (facts) => ["Hello,", `${iAm(facts)}I'm interested in the ${facts.job.title} role${at(facts)}.`, past(facts),
     common(facts), "I'd be glad to tell you more. Thank you!"].filter(Boolean).join(" "),
   email: (facts) => paragraphs(["Hello,",
-    [`${iAm(facts)}I would like to apply for the ${facts.job.title} role${at(facts)}.`, past(facts), common(facts)].filter(Boolean).join(" "),
+    [`${iAm(facts, true)}I would like to apply for the ${facts.job.title} role${at(facts)}.`, past(facts), common(facts)].filter(Boolean).join(" "),
     "My resume is attached. I look forward to hearing from you.",
     ["Best regards,", facts.name, contact(facts)].filter(Boolean).join("\n")]),
   web: (facts) => paragraphs(["Dear Hiring Team,",
-    [`${iAm(facts)}I would like to apply for the ${facts.job.title} role${at(facts)}.`, past(facts), common(facts)].filter(Boolean).join(" "),
+    [`${iAm(facts, true)}I would like to apply for the ${facts.job.title} role${at(facts)}.`, past(facts), common(facts)].filter(Boolean).join(" "),
     "My resume has the details. Thank you for your time.", ["Best regards,", facts.name].filter(Boolean).join("\n")]),
   referral: (facts) => paragraphs([
     `Hi, I'd like to apply for the ${facts.job.title} role${at(facts)}. Would you be willing to refer me?`,
@@ -91,7 +91,9 @@ function overlap({ shared }: ApplyFacts): string {
   return shared.length ? `我的经历里有与岗位相关的${shared.join("、")}。` : "";
 }
 
-function iAm({ name }: ApplyFacts): string { return name ? `my name is ${name} and ` : ""; }
+function iAm({ name }: ApplyFacts, starts = false): string {
+  return name ? `${starts ? "My" : "my"} name is ${name} and ` : "";
+}
 function at({ job }: ApplyFacts): string { return job.company ? ` at ${job.company}` : ""; }
 
 function past({ latest, school }: ApplyFacts): string {

@@ -43,6 +43,7 @@ function runtime(answers: Array<Record<string, unknown> | string>) {
 test("figures and names that stand in no source are found; figures of the posting are not the user's", () => {
   assert.deepEqual(unsupportedClaims("我用 SQL 把注册转化提升 18%", facts), []);
   assert.deepEqual(unsupportedClaims("我有 5 年经验，转化提升 30%，熟悉 Tableau", facts), ["5", "30", "Tableau"]);
+  assert.deepEqual(unsupportedClaims("熟悉SQL，也用过Redis和Kafka做实验", facts), ["Redis", "Kafka"]);
   assert.deepEqual(unsupportedClaims("你们在用 Kubernetes，想聊聊", facts), []);
   assert.deepEqual(unfilledParts("我是[姓名]，来自XX公司"), ["[姓名]", "XX"]);
 });

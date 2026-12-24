@@ -3,7 +3,8 @@ import { extractEvidenceNumbers } from "../resume/evidence-numbers.js";
 import type { ApplyFacts } from "./apply-facts.js";
 import type { ApplySource } from "./apply-types.js";
 
-const LATIN = /(?<![\p{L}\p{N}@./_-])[A-Za-z][A-Za-z0-9+#.]*[A-Za-z0-9+#](?![\p{L}\p{N}@_-])/gu;
+/** Chinese is written without spaces, so a name may touch it: "熟悉Redis和Kafka". */
+const LATIN = /(?<![\p{Script=Latin}\p{N}@./_-])[A-Za-z][A-Za-z0-9+#.]*[A-Za-z0-9+#](?![\p{Script=Latin}\p{N}@_-])/gu;
 /** Words of any letter, so not a name that has to stand in the sources. */
 const LETTER_WORDS = new Set([
   "hr", "hi", "hello", "dear", "hiring", "team", "manager", "sir", "madam", "best", "kind", "regards", "sincerely", "thank", "thanks",

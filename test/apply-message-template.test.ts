@@ -65,6 +65,6 @@ test("an English posting gets English texts", () => {
     jd: { title: "Data Analyst", company: "Acme", location: null, sourceUrl: null, rawText: "Work with SQL and dashboards.", requirements: [] },
     profile: { fullName: "Lin Xi" },
   }));
-  assert.match(words.email.body, /I would like to apply for the Data Analyst role at Acme\./u);
+  assert.match(words.email.body, /^Hello,\n\nMy name is Lin Xi and I would like to apply for the Data Analyst role at Acme\./u);
   assert.equal(words.email.subject, "Application for Data Analyst - Lin Xi");
 });
