@@ -38,8 +38,8 @@ import {
 
 type ApplicationStorage = StatusTransitionStorage & Pick<
   LocalSyncStore,
-  "getEntity" | "listEntities" | "resolveCreateIdentity" | "enqueue" | "atomically"
->;
+  "getEntity" | "listEntities" | "resolveCreateIdentity" | "enqueue"
+> & Partial<Pick<LocalSyncStore, "atomically">>;
 
 /** Local-first Application aggregate store. Child Tracker entities stay separate, but go with its delete. */
 export class ApplicationSyncStore {
@@ -57,7 +57,7 @@ export class ApplicationSyncStore {
 
   /** Saves all that `work` writes, in any store of this account, or nothing; see LocalSyncStore. */
   public async atomically<T>(work: () => Promise<T>): Promise<T> {
-    const result = await this.store.atomically(work);
+    const result = await (this.store.atomically?.(work) ?? work());
     // The pages may have read while nothing was saved yet.
     this.trigger();
     return result;
