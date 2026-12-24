@@ -3,6 +3,8 @@ import {
   evaluateReadOnlyWebmailClick,
   type ReadOnlyWebmailClickTarget,
 } from "../../../browser/webmail-readonly-policy.js";
+import { addressActs } from "../../../browser/acting-address.js";
+import { iconWord, loginWord, questionToSend, readableHint, shownBy } from "./browser-click-words.js";
 import { contactWord } from "./browser-contact-guard.js";
 
 /**
@@ -25,10 +27,21 @@ export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   isAnswer?: boolean;
   /** Fields of the page whose text is not the one the page came with. */
   editedFields?: number;
+  /** Its other names: a tooltip, a label elsewhere, text drawn by a style, the attributes of its component. */
+  says?: string[];
+  /** Class and file names of the icon, only when the button shows no words. */
+  icon?: string;
+  /** The words of the small window it stands in. */
+  question?: string;
+  /** Buttons and links around it, or behind its label, that the same click sets off. */
+  reaches?: ClickTargetHint[];
 };
 
 const SUBMIT_TEXT_PATTERN =
-  /(提交|投递|申请|应聘|发送|发布|保存并提交|一键投递|立即投递|立即申请|\b(?:submit|send|apply|post|deliver)\b)/i;
+  /(提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交|応募|送信|지원하기|제출|\b(?:submit|send|apply|post|deliver|bewerben|absenden|postuler|postular|enviar)\b)/i;
+/** The names a developer gave a button that sends, such as "btnSubmit" or "submit_form". */
+const SUBMIT_NAME_PATTERN = /(?:^|[^a-zA-Z])[sS]ubmit(?![a-z])|[a-z0-9]Submit(?![a-z])/u;
+const SUBMIT_CLASS_PATTERN = /(?:^|\s)(?:js-)?(?:(?:btn|button)-(?:submit|apply|send|deliver|start-?chat)|(?:submit|apply|send|deliver|start-?chat)-(?:btn|button))(?=\s|$)/iu;
 
 /**
  * Last steps that never say "submit". Judged only on what a button shows: a list entry such as
@@ -37,9 +50,13 @@ const SUBMIT_TEXT_PATTERN =
 const FINAL_BUTTON_PATTERN =
   /((?<!已|未)完成|报名|交卷|寄出|确认无误|\b(?:finish|finali[sz]e|complete|enrol+|register|sign up|i'?m interested|confirm (?:and|application|my|your|details))\b)/iu;
 
+const FINAL_COMMAND_PATTERN =
+  /^(?:(?:我要|立即|马上|确认|确定|去)?(?:完成|报名|交卷|寄出)|确认无误|finish|complete|finali[sz]e|enrol+|register|sign up|i'?m interested)[!！。.→>›»\s]*$/iu;
+const CHOICE_ROLES = ["option", "radio", "checkbox", "switch", "menuitemcheckbox", "menuitemradio"];
+
 /** The whole text of something that sends, also where the page calls it an answer. */
 const SEND_COMMAND_PATTERN =
-  /^\s*(?:(?:确认|确定|立即|马上|一键|我要|保存并)?(?:提交|投递|申请|应聘|发送|发布)(?:申请|简历|职位|岗位)?|(?:confirm (?:and )?)?(?:submit|send|apply|post|deliver)(?: (?:now|(?:(?:my|your|the) )?(?:application|resume|cv)))?)\s*[!！。.→>›»]*\s*$/iu;
+  /^\s*(?:(?:确认|确定|立即|马上|一键|我要|保存并)?(?:提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交)(?:申请|简历|职位|岗位)?|(?:confirm (?:and )?)?(?:submit|send|apply|post|deliver)(?: (?:now|(?:(?:my|your|the) )?(?:application|resume|cv)))?)\s*[!！。.→>›»]*\s*$/iu;
 
 const SOFT_NEXT_PATTERN = /(下一步|继续|next|continue)/i;
 
@@ -48,10 +65,19 @@ export interface ClickGuardResult {
   reason?: string;
 }
 
+/** Whether the Agent may click here. A click also reaches the button around an element or behind its label. */
 export function evaluateClickTarget(
   hint: ClickTargetHint,
   origin?: string | null,
 ): ClickGuardResult {
+  for (const reached of hint.reaches ?? []) {
+    const result = evaluateOne(readableHint(reached), undefined);
+    if (!result.allow) return result;
+  }
+  return evaluateOne(readableHint(hint), origin);
+}
+
+function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): ClickGuardResult {
   const type = declaredType(hint);
   const tag = hint.tagName.toLowerCase();
   if (tag === "input" && (type === "submit" || type === "image")) {
@@ -75,6 +101,7 @@ export function evaluateClickTarget(
     hint.id,
     hint.testId,
     hint.title,
+    ...(hint.says ?? []),
   ]
     .map((v) => v ?? "")
     .join(" | ")
@@ -93,6 +120,21 @@ export function evaluateClickTarget(
       allow: false,
       reason: `目标按钮疑似最后一步（匹配到「${final}」），点击可能直接送出申请，Agent 禁止点击；请让用户手动点击`,
     };
+  }
+
+  const hidden = SUBMIT_NAME_PATTERN.exec([hint.name, hint.id, hint.testId].join(" "))?.[0] ||
+    SUBMIT_CLASS_PATTERN.exec(hint.className ?? "")?.[0].trim() || iconWord(hint) ||
+    (hint.tagName.toLowerCase() === "a" && addressActs(hint.href) ? new URL(hint.href).pathname.slice(0, 60) : "");
+  if (hidden && !isHarmlessAnswer(hint)) {
+    return { allow: false, reason: `目标的名称、图标或地址表明它会提交或发送（「${hidden}」），Agent 禁止点击；请让用户自己点` };
+  }
+  const question = questionToSend(hint);
+  if (question) {
+    return { allow: false, reason: `这个按钮回答的是「${question}」，点了就会送出，Agent 禁止点击；请让用户自己点` };
+  }
+  const login = loginWord(hint);
+  if (login) {
+    return { allow: false, reason: `「${login.slice(0, 40)}」是登录或注册，只能由用户自己操作；请告诉用户登录好以后再继续` };
   }
 
   const contact = contactWord(hint);
@@ -131,7 +173,7 @@ export function isSubmissionTarget(hint: ClickTargetHint): boolean {
       (tag === "button" && type === "submit")) return true;
   const haystack = [
     hint.ariaLabel, hint.text, hint.value, hint.name,
-    hint.id, hint.testId, hint.title,
+    hint.id, hint.testId, hint.title, ...(hint.says ?? []),
   ].join(" | ");
   if ((SUBMIT_TEXT_PATTERN.test(haystack) && !isHarmlessAnswer(hint)) || finalButtonWord(hint)) return true;
   return hint.inForm && SOFT_NEXT_PATTERN.test(haystack) &&
@@ -159,20 +201,23 @@ function isFormSubmitControl(hint: ClickTargetHint): boolean {
  */
 function isHarmlessAnswer(hint: ClickTargetHint): boolean {
   const tag = hint.tagName.toLowerCase();
-  const native = tag === "input" && ["radio", "checkbox"].includes(declaredType(hint));
-  if (!native && (["button", "input", "a"].includes(tag) || !["option", "radio", "checkbox"].includes(hint.role ?? ""))) {
-    return false;
-  }
-  const shown = [hint.ariaLabel, hint.text, hint.title].map((v) => v?.trim()).filter(Boolean) as string[];
-  return shown.length > 0 && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
+  const native = isNativeChoice(hint);
+  if (!native && (["button", "input", "a"].includes(tag) || !CHOICE_ROLES.includes(hint.role ?? ""))) return false;
+  const shown = [hint.ariaLabel, hint.text, hint.title, ...(hint.says ?? [])].map((v) => v?.trim()).filter(Boolean) as string[];
+  return (native || shown.length > 0) && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
 }
 
 function finalButtonWord(hint: ClickTargetHint): string {
   const isButton = ["button", "a", "input"].includes(hint.tagName.toLowerCase()) || hint.role === "button";
-  const isAnswer = ["option", "radio", "checkbox", "switch", "menuitem", "combobox"].includes(hint.role ?? "");
-  if (!isButton || isAnswer) return "";
-  const shown = [hint.ariaLabel, hint.text, hint.tagName === "INPUT" ? hint.value : "", hint.title].join(" | ");
-  return firstMatch(shown, FINAL_BUTTON_PATTERN);
+  const isAnswer = [...CHOICE_ROLES, "menuitem", "combobox"].includes(hint.role ?? "") || isNativeChoice(hint);
+  if (isAnswer) return "";
+  if (isButton) return firstMatch(shownBy(hint).join(" | "), FINAL_BUTTON_PATTERN);
+  // A page also draws buttons from plain elements; there only the whole text tells them from content.
+  return hint.isAnswer ? "" : shownBy(hint).find((text) => FINAL_COMMAND_PATTERN.test(text)) ?? "";
+}
+
+function isNativeChoice(hint: ClickTargetHint): boolean {
+  return hint.tagName.toLowerCase() === "input" && ["radio", "checkbox"].includes(declaredType(hint));
 }
 
 function firstMatch(input: string, pattern: RegExp): string {

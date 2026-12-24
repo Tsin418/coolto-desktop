@@ -1,3 +1,4 @@
+import { asksForSignature, isUserOnlyButton, isUserOnlyStatement } from "./user-only-statement.js";
 import {
   matchesPersonalHistoryField,
   matchesSensitiveIdentityField,
@@ -14,6 +15,10 @@ export interface PageFieldDescriptor {
   /** Labels of the other choices of the same question. */
   choices: string[];
   password: boolean;
+  /** What a choice or a plain element says, with its question; empty for text fields. */
+  statement?: string;
+  /** The words of a button. */
+  caption?: string;
 }
 
 const USER_ONLY_AUTOCOMPLETE = /(?:^|\s)(?:bday(?:-day|-month|-year)?|sex|one-time-code|(?:current|new)-password|cc-[a-z-]+)(?=\s|$)/iu;
@@ -22,11 +27,13 @@ const MALE = /^(?:male|man|男|男性|男士)$/iu;
 const FEMALE = /^(?:female|woman|女|女性|女士)$/iu;
 
 /**
- * Date of birth, identity numbers, gender, ethnicity, disability, salary history and one-time
- * codes are the user's to enter. The host decides this, whatever the model or the page says.
+ * Date of birth, identity numbers, gender, ethnicity, disability, salary history, one-time codes,
+ * declarations and signatures are the user's to enter. The host decides this, whatever the model or the page says.
  */
 export function isUserOnlyField(field: PageFieldDescriptor): boolean {
   if (field.password || USER_ONLY_AUTOCOMPLETE.test(field.autocomplete)) return true;
+  if (field.statement ? isUserOnlyStatement(field.statement) : field.names.some(asksForSignature)) return true;
+  if (field.caption && isUserOnlyButton(field.caption)) return true;
   if (field.names.some((name) => isUserOnlyFieldText(name) || isGenderChoice(name))) return true;
   // "身份信息" captions the block that also holds the name and phone number.
   if (isUserOnlyFieldText(field.group.replace(/身份信息/gu, " "))) return true;

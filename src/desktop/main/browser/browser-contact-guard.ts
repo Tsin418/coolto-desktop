@@ -54,7 +54,7 @@ export function contactWord(hint: ClickTargetHint): string {
   const button = tag === "button" || tag === "input" || role === "button" || (tag === "a" && !link);
   const answer = Boolean(hint.isAnswer) || tag === "label" || ["option", "radio", "checkbox", "switch"].includes(role) ||
     ["radio", "checkbox"].includes(tag === "input" ? typed : "");
-  for (const shown of [hint.ariaLabel, hint.text, tag === "input" ? hint.value : "", hint.title]) {
+  for (const shown of [hint.ariaLabel, hint.text, tag === "input" ? hint.value : "", hint.title, ...(hint.says ?? [])]) {
     const text = plain(shown);
     if (!text) continue;
     const squeezed = text.replace(/\s+/gu, "");

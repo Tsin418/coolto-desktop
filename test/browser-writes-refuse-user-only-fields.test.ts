@@ -90,7 +90,7 @@ function page() {
   ));
 }
 
-function harness() {
+function harness(clicked: { role?: string; text?: string } = {}) {
   const document = page();
   const writes: string[] = [];
   const keys: string[] = [];
@@ -110,7 +110,7 @@ function harness() {
         return true;
       }
       if (script.includes("inForm:")) {
-        return { tagName: "DIV", type: null, typeAttribute: null, role: null, ariaLabel: "", text: "",
+        return { tagName: "DIV", type: null, typeAttribute: null, role: clicked.role ?? null, ariaLabel: "", text: clicked.text ?? "",
           value: "", name: "", id: "", testId: "", title: "", href: "", className: "", download: false, inForm: false };
       }
       if (/valueBefore|target\.click\(\)/u.test(script)) {
@@ -159,6 +159,23 @@ test("typing into a personal field is refused, leaving it is not", async () => {
   assert.deepEqual(keys, []);
   await performAgentKeypress(contents, { key: "Tab" });
   assert.deepEqual(keys, ["Tab"]);
+});
+
+test("a letter goes into a text field and is never a shortcut of the page", async () => {
+  const { contents, document, keys } = harness();
+  // On a mail site "e" archives and "#" deletes when no field is active.
+  await assert.rejects(performAgentKeypress(contents, { key: "e" }), /快捷键/u);
+  await assert.rejects(performAgentKeypress(contents, { fillId: "link", key: "#" }), /快捷键/u);
+  assert.deepEqual(keys, []);
+  document.activeElement = document.querySelectorAll('[data-fill-id="email"]')[0]!;
+  await performAgentKeypress(contents, { key: "e" });
+  assert.deepEqual(keys, ["e"]);
+});
+
+test("a tick is judged like a click: a page can call its send button a checkbox", async () => {
+  const { operator, writes } = harness({ role: "checkbox", text: "立即投递" });
+  await assert.rejects(operator.setChecked("next", true), /禁止点击/u);
+  assert.deepEqual(writes, []);
 });
 
 test("ordinary fields, links and buttons keep working", async () => {

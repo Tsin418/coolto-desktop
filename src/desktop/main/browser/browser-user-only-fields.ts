@@ -7,7 +7,7 @@ import { runPageScript } from "./browser-page-script.js";
 
 const USER_ONLY_FIELD_MESSAGE =
   "sensitive_field：出生日期、证件号码、性别、民族/种族、残障、薪资历史和验证码等字段只能由用户本人填写，" +
-  "Agent 不能填写、选择或点击。请告诉用户在浏览器中完成该字段，再继续其余内容。";
+  "同意条款、声明、签名和人机验证也只能由用户本人完成，Agent 不能填写、选择或点击。请告诉用户在浏览器中处理这一项，再继续其余内容。";
 
 /** Refuses to touch a field that only the user may answer; runs before every field write. */
 export async function assertNotUserOnlyField(
@@ -20,12 +20,16 @@ export async function assertNotUserOnlyField(
   if (field && isUserOnlyField(field)) throw new Error(USER_ONLY_FIELD_MESSAGE);
 }
 
-/** The same check for the field the next key press would reach. */
-export async function assertFocusNotUserOnlyField(contents: WebContents): Promise<void> {
-  const field = await runPageScript<PageFieldDescriptor | null>(
+/**
+ * The same check for the field the next key press would reach. `types`: outside a text field a
+ * letter is a shortcut of the page, and shortcuts archive, delete or send.
+ */
+export async function assertFocusNotUserOnlyField(contents: WebContents, types = false): Promise<void> {
+  const field = await runPageScript<PageFieldDescriptor & { editable?: boolean } | null>(
     contents, buildFieldDescriptorScript(null),
   );
   if (field && isUserOnlyField(field)) throw new Error(USER_ONLY_FIELD_MESSAGE);
+  if (types && !field?.editable) throw new Error("当前焦点不是可以打字的字段；字母键在这里是网页的快捷键，Agent 不能按");
 }
 
 /**
@@ -77,7 +81,7 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
     // A plain element can be a home-made select or one of its answers; links cannot.
     return el.tagName === 'A' || role ? null : { names: [caption.length <= 6 ? caption : '',
       ...textsAround(el, isOther, caption)].filter(Boolean),
-    group: '', autocomplete: '', choices: [], password: false };
+    group: '', autocomplete: '', choices: [], password: false, statement: /\\p{L}/u.test(caption) ? caption : textsAround(el, isOther, caption)[0] || '' };
   }
   const namesOf = (item) => [
     ...(item.labels ? Array.from(item.labels).map(textOf) : []), ...labelledBy(item),
@@ -87,7 +91,7 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
   // answer such as "Female", so "Next" beside a personal question stays clickable.
   if (!typed && !widget && !attr(el, 'aria-pressed') && !/^(?:yes|no|是|否|有|无)$/i.test(caption)) {
     return { names: caption.length <= 6 ? [caption] : [], group: '', autocomplete: '',
-      choices: [], password: false };
+      choices: [], password: false, caption };
   }
   const names = [...namesOf(el), fieldCaption(el), choiceQuestion(el)];
   if (!typed || type === 'checkbox' || type === 'radio') names.push(caption);
@@ -111,7 +115,11 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
       .filter((item) => item.name === el.name)
       .map((item) => namesOf(item)[0] || String(item.value || ''));
   } else if (list) choices = Array.from(list.querySelectorAll('[role="option"]')).map(textOf);
+  // Many drawn checkboxes have no label, only the sentence beside them.
+  const beside = () => { try { return fieldLabel(el) || textsAround(el, isOther, caption)[0] || ''; } catch (e) { return ''; } };
+  const chosen = !typed || type === 'checkbox' || type === 'radio' || el.tagName === 'SELECT';
   return {
+    statement: chosen ? [...names, beside()].filter(Boolean).join(' ') : '', editable: typed && !chosen,
     names: names.filter(Boolean), group: clean(group), autocomplete: attr(el, 'autocomplete'),
     choices: choices.slice(0, 30).map(clean), password: type === 'password',
   };
