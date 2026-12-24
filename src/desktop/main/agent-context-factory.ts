@@ -1,3 +1,4 @@
+import { fillPermissionOfChat } from "./fill-permission.js";
 import { createActionApprovalManager } from "../../actions/create-action-approvals.js";
 import { createCooltoAgent } from "../../agent/create-agent.js";
 import { TurnModelDependencies } from "../../agent/create-configured-dependencies.js";
@@ -207,6 +208,7 @@ export class AgentContextFactory {
       matchReportStore,
       scopeTools: toolbox.scope,
       approvalManager,
+      fill: fillPermissionOfChat(deps.browserPageOperator, conversationId),
       experienceSyncProposals: deps.experienceProposals,
       preferences: deps.preferences,
       preferenceSuggestions: deps.preferenceSuggestions,

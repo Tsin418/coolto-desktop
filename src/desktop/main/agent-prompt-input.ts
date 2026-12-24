@@ -17,6 +17,7 @@ export function sanitizeAgentPromptInput(input: AgentPromptInput): AgentPromptIn
     ...(input.retry === true ? { retry: true } : {}),
     ...(input.usageContext ? { usageContext: input.usageContext } : {}),
     ...(input.shown ? { shown: shownRequest(input.shown) } : {}),
+    ...(typeof input.fillTicket === "string" && JD_ID.test(input.fillTicket) ? { fillTicket: input.fillTicket } : {}),
   };
 }
 

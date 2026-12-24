@@ -124,9 +124,13 @@ export interface BrowserPageHandoffView {
   intent?: "context" | "analyze_jd" | "fill_form" | "press_next" | "next_page";
   /** The saved job the page belongs to, when it is known. */
   job?: { title: string; company: string; resumeTitle?: string; referral?: { contact: string; code: string } };
+  /** Lets the request that follows from the user's click write on this page, once. */
+  ticket?: string;
 }
 
 /** `no_form`: the page shows none yet. `embedded`: the form is another site's, inside the page. */
+/** `unsure`: a form of the same site is shown, and the user says whether it is this job's. */
+export type BrowserFormShown = "shown" | "unsure" | "none";
 export type BrowserFillStart = "filling" | "no_form" | "embedded" | "busy";
 
 export interface BrowserTabState {

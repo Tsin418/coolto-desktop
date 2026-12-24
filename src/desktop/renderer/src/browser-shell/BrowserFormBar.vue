@@ -15,6 +15,7 @@ const companyInput = useTemplateRef<HTMLInputElement>("companyInput");
 watch(() => props.askCompany, async (ask) => { if (ask) { await nextTick(); companyInput.value?.focus(); } }, { immediate: true });
 
 const TEXT: Record<BrowserFormNotice, string> = {
+  filling: "正在填这张表。填好后在网页上逐项核对。",
   continuing: "接着填写下一页：进度在对话里看，填好后请你核对。",
   next_by_hand: "这一页已核对。请点网页上的「{button}」，到了下一页会接着填。",
   maybe_last: "看不出后面还有没有下一页，点「{button}」可能直接送出申请，所以请你自己点。有下一页会接着填。",

@@ -160,7 +160,15 @@ export interface CaptchaDetection {
 /** `picked`: an answer button or card that is chosen already; pressing it could take the answer back. */
 export type BrowserFieldKind = "text" | "list" | "check" | "button" | "picked" | "action" | "file" | "missing";
 
+/** The write access that comes with the user's own click on "fill in this form". */
+export interface BrowserFillConsentPort {
+  /** Once per click: true when the ticket was good for the page as it is now. */
+  redeem(ticket: string, conversationId: string): boolean;
+  runEnded(conversationId: string, stopped: boolean): void;
+}
+
 export interface BrowserPageOperator {
+  fillConsent?: BrowserFillConsentPort;
   /** 主进程 write-enable 标志位查询；工具执行前均检查此位。 */
   isWriteAccessGranted(): boolean;
   subscribeState(listener: () => void): () => void;

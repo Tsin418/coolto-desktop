@@ -15,7 +15,7 @@ export type BrowserAppRequest =
  * the form and is the user's too. `sent`: the page says that the application arrived; nothing is recorded by itself.
  * `other_form`: the open form may belong to another application, so nothing is filled until the user asks.
  */
-export type BrowserFormNotice = "continuing" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent" | "other_form";
+export type BrowserFormNotice = "filling" | "continuing" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent" | "other_form";
 export interface BrowserPageFormView {
   form: boolean;
   notice: BrowserFormNotice | null;

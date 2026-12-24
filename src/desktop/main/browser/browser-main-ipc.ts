@@ -49,10 +49,22 @@ export function registerBrowserMainIpc(
     if (typeof fillId !== "string" || !/^[\w-]{1,200}$/u.test(fillId)) throw new Error("Invalid field");
     return manager.revealField(fillId);
   });
-  ipcMain.handle(C.fillOpenForm, (event) => {
+  ipcMain.handle(C.fillOpenForm, (event, jdId: unknown) => {
     requireMainSender(event, mainContents);
-    return manager.forms.fillWhenShown();
+    if (jdId !== undefined && !isId(jdId)) throw new Error("Invalid job");
+    return manager.forms.fillForJob(jdId);
   });
+  ipcMain.handle(C.showFormTab, (event, input: unknown) => {
+    requireMainSender(event, mainContents);
+    const { jdId, url } = requireRecord(input, "job");
+    const address = normalizeBrowserNavigationUrl(url);
+    if (!isId(jdId) || !address) throw new Error("Invalid job");
+    return manager.forms.showFormTab({ jdId, url: address });
+  });
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && /^[\w-]{1,200}$/u.test(value);
 }
 
 function requireMainSender(

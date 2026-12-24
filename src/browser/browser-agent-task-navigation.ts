@@ -31,8 +31,9 @@ export function nextBrowserPageHandoffNavigation(
       !/^https?:\/\//u.test(value.url)) return null;
   const intent = INTENTS.find((known) => known === value.intent);
   const job = jobOf(value.job);
+  const ticket = typeof value.ticket === "string" && /^[\w-]{1,100}$/u.test(value.ticket) ? value.ticket : undefined;
   return {
-    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(job ? { job } : {}) },
+    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(job ? { job } : {}), ...(ticket ? { ticket } : {}) },
     sequence: (previous?.sequence ?? 0) + 1,
   };
 }

@@ -58,3 +58,16 @@ export function wholeRequest(message: { content: string; original?: string }): s
 export function shownFor(text: string): ShownRequest | undefined {
   return labels.get(text);
 }
+
+/** The host's one-time permission for a request the browser handed over, kept until it is sent. */
+const tickets = new Map<string, string>();
+
+export function keepTicket(text: string, ticket: string | undefined): void {
+  if (ticket) tickets.set(text, ticket);
+}
+
+export function takeTicket(text: string): string | undefined {
+  const ticket = tickets.get(text);
+  tickets.delete(text);
+  return ticket;
+}

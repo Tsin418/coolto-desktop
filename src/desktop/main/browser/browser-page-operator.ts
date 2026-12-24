@@ -19,6 +19,7 @@ import { sendGuardOf } from "./browser-send-guard.js";
 import { uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
+import { BrowserFillConsent } from "./browser-fill-consent.js";
 import { BrowserMissedFields } from "./browser-missed-fields.js";
 import { readFieldKind } from "./browser-field-kind.js";
 import { BrowserFieldNames } from "./browser-field-state.js";
@@ -39,6 +40,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #missed = new BrowserMissedFields();
   readonly #names = new BrowserFieldNames();
   readonly #writes: BrowserPageWrites;
+  /** The permission that comes with the user's click on "fill in this form". */
+  public readonly fillConsent: BrowserFillConsent;
   /** The grant can move to another tab while the user is still reviewing this one. */
   #reviewedTabId: string | null = null;
   /** The tab that was written last: its fields can still be shown after the review. */
@@ -63,9 +66,24 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#accessState = new BrowserPageAccessState(
       gate, () => { this.#fillLog.clear(); this.#missed.clear(); }, lifecycle.onRevoked,
     );
+    this.fillConsent = new BrowserFillConsent({
+      gate, target: () => this.activeWriteTarget(), unchecked: () => this.getFillLog().length > 0,
+      open: ({ tabId, origin }) => {
+        gate.grant("帮我填这张表", tabId, origin, true);
+        this.lifecycle.onGranted();
+        this.#accessState.changed();
+      },
+      attention: () => this.lifecycle.onAttention?.(),
+      // With nothing written there is nothing left to keep the tab for.
+      ended: () => {
+        if (this.gate.isEnded() && !this.gate.isReviewing() && !this.getFillLog().length) this.#end("one-fill-done");
+        else this.#accessState.changed();
+        this.lifecycle.onFillEnded?.();
+      },
+    });
   }
   public isWriteAccessGranted(): boolean {
-    return this.#accessState.isGranted();
+    return this.#accessState.isGranted() && !this.gate.isEnded();
   }
   public subscribeState(listener: () => void): () => void {
     return this.#accessState.subscribe(listener);
@@ -84,6 +102,14 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#accessState.changed();
   }
   public revokeWriteAccess(cause: string): void {
+    this.fillConsent.forget();
+    this.#end(cause);
+  }
+  /** After the user checked what one fill wrote: nothing is left to write to. */
+  public endOneFill(): void {
+    if (this.gate.snapshot().oneFill) this.#end("one-fill-done");
+  }
+  #end(cause: string): void {
     this.gate.revoke(cause);
     this.#fillLog.clear();
     this.#missed.clear();
@@ -143,6 +169,9 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async uploadFile(fillId: string, registeredPaths?: readonly string[]):
   Promise<FileUploadOutcome> {
     const ctx = this.#requireGranted();
+    if (!registeredPaths && this.gate.snapshot().oneFill) {
+      throw new Error("点「帮我填这张表」不包含上传。简历请用 browser_upload_library_resume（会另外请用户确认）；其他文件请用户自己在网页上选。");
+    }
     return uploadPageFile(ctx, fillId, this.filePicker, registeredPaths, {
       mayWait: () => this.isWriteAccessGranted(),
       onUploaded: (record) => {
@@ -181,6 +210,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     if (this.getFillLog().length === 0) throw new Error("fillLog 为空，无法进入审核阶段");
     const tabId = this.#reviewedTabId = this.grantedTabId();
     this.gate.setReviewing(true);
+    this.fillConsent.reviewStarted();
+    this.lifecycle.onReview?.(tabId);
     this.#accessState.changed();
     const start = async (open: readonly OpenField[]): Promise<void> => {
       if (this.gate.isReviewing()) await this.reviewStarter.start(this.#fillLog.list(tabId), this.#missed.addTo(open, tabId));

@@ -162,6 +162,8 @@ export interface AgentPromptInput {
   retry?: boolean;
   /** For the app's own requests: the short line the chat shows and the name it gets. The model reads `text`. */
   shown?: ShownRequest;
+  /** Made by the host at the user's click on "fill in this form"; the model never sees it. */
+  fillTicket?: string;
   usageContext?: {
     operationType?: string;
     scenarioRunId?: string;

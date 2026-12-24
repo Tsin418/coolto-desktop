@@ -26,6 +26,12 @@ export interface WriteAccessLifecycle {
   onWritten?(): void;
   /** The button to the next page is left to the user, and nothing on this page waits for a review. */
   onNextLeft?: (() => void) | undefined;
+  /** What was written is about to be checked on the page of this tab. */
+  onReview?(tabId: string | null): void;
+  /** A fill has something for the user in the main window. */
+  onAttention?(): void;
+  /** The answer that was filling is over. */
+  onFillEnded?(): void;
 }
 export interface FilePicker {
   pick(options: { accept: string; multiple: boolean }): Promise<string[]>;

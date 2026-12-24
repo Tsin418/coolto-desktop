@@ -38,6 +38,8 @@ export interface ConversationAgentContext {
   /** Before every run: which tools the chat may use, and which of them a request describes. */
   scopeTools: (text?: string, signals?: TurnSignals) => Promise<void>;
   approvalManager: ApprovalManager;
+  /** The write access that came with a click on "fill in this form". */
+  fill?: { take(ticket: string): void; ended(stopped: boolean): void };
   experienceSyncProposals: ResumeExperienceSyncProposalPort;
   preferences: PreferenceReaderV1;
   preferenceSuggestions: PreferenceSuggestionStore;

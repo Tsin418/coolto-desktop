@@ -82,6 +82,7 @@ export class BrowserReviewOrchestrator {
     this.deps.operator.exitReview();
     this.deps.emitReviewComplete(outcome);
     this.deps.emitFillProgress([], false);
+    this.deps.operator.endOneFill?.();
   }
 
   /**
@@ -97,6 +98,7 @@ export class BrowserReviewOrchestrator {
     const tabId = operator.grantedTabId();
     if (tabId) this.deps.showTab?.(tabId);
     this.#stopping = true;
+    operator.fillConsent?.forget();
     try {
       // The list of what is still open only helps; a slow page is reviewed without it.
       operator.enterReview(Promise.race([operator.readOpenFields(), delay(READ_OPEN_MS, [])]).catch(() => []));

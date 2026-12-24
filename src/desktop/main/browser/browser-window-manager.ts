@@ -8,6 +8,7 @@ import { BrowserPageForms } from "./browser-page-forms.js";
 import { revealPageField } from "./browser-field-reveal.js";
 import { openPageMenu } from "./browser-page-menu.js";
 import { readPageLinks } from "./browser-page-links.js";
+import { originOf } from "./browser-active-tab.js";
 import { createPageOperation, type BrowserPageOperation } from "./browser-page-operation.js";
 import { BrowserTabManager } from "./browser-tab-manager.js";
 import { BrowserAgentControllerImpl } from "./browser-agent-controller.js";
@@ -53,9 +54,10 @@ export class BrowserWindowManager {
       mayWrite: () => this.#page.operator.checkWriteAccess().ok,
       handOver: (page, show) => emitters.openPageInApp(page, show),
       changed: () => this.pushState(),
+      consent: () => this.#page.operator.fillConsent, focus: () => this.#host.focus(),
     });
-    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => { void this.#forms.guide.reviewFinished(outcome); },
-      () => { void this.#forms.guide.nextLeftToUser(); });
+    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => this.#forms.reviewed(outcome),
+      () => { void this.#forms.guide.nextLeftToUser(); }, (check) => this.#forms.guide.settled(check));
     this.#agentController = new BrowserAgentControllerImpl({
       tabs: () => this.#host.tabs,
       activeContext: () => this.#page.resolveActive(),
@@ -168,6 +170,7 @@ export class BrowserWindowManager {
   }
 
   public pushState(): void {
+    this.#page.operator.fillConsent.sync((id) => originOf(this.#host.tabs?.tab(id)?.view.webContents.getURL()));
     if (this.#page.originTracker.sync(this.#host.tabs)) this.#page.operator.contextChanged();
     const state = this.getState();
     this.#emitters.emitState(state);

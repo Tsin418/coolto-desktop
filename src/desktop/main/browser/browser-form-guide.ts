@@ -43,7 +43,7 @@ interface FormOfTab {
 const LOOK_EVERY_MS = 2_000;
 /** Seen this often at another address without a form, the user has gone elsewhere. */
 const LOOKS_UNTIL_LEFT = 3;
-/** Longer than real forms are; a site that keeps showing pages must not use up the user's model. */
+/** Longer than real forms are: a site that keeps showing pages must not use up the user's model. */
 export const MAX_FORM_PAGES = 10;
 
 /**
@@ -52,8 +52,7 @@ export const MAX_FORM_PAGES = 10;
  */
 export class BrowserFormGuide {
   readonly #tabs = new Map<string, FormOfTab>();
-  #timer: ReturnType<typeof setInterval> | undefined;
-  #looking = false;
+  #timer: ReturnType<typeof setInterval> | undefined; #looking = false;
 
   public constructor(private readonly ports: FormGuidePorts) {}
 
@@ -102,10 +101,16 @@ export class BrowserFormGuide {
   }
 
   /** The user asked for this form to be filled: the count starts again. */
-  public begin(): void {
+  public begin(writing = false): void {
     const page = this.ports.page();
     const tab = page && this.#tabs.get(page.tabId);
-    if (tab) Object.assign(tab, { pages: 0, notice: undefined, awaits: undefined, filledAt: undefined });
+    if (tab) Object.assign(tab, { pages: 0, notice: writing ? "filling" : undefined, awaits: undefined, filledAt: undefined });
+  }
+
+  /** Nothing is being written any more; `check`: it waits to be checked on the page. */
+  public settled(check: boolean): void {
+    for (const tab of this.#tabs.values()) if (tab.notice === "filling" || (check && tab.notice === "continuing")) tab.notice = undefined;
+    this.ports.changed();
   }
 
   /** The page an application is recorded for, when it is not the open one. */

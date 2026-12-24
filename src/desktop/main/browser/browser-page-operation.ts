@@ -19,7 +19,7 @@ export interface BrowserPageOperation {
 /** Everything that writes to a page, bound to the tabs of one browser window. */
 export function createPageOperation(
   host: BrowserWindowHost, presentation: BrowserWindowPresentation, emitters: BrowserWindowEmitters,
-  onReviewed: (outcome: ReviewOutcome) => void, onNextLeft?: () => void,
+  onReviewed: (outcome: ReviewOutcome) => void, onNextLeft?: () => void, onFill?: (check: boolean) => void,
 ): BrowserPageOperation {
   const gate = new BrowserWriteAccessGate();
   const resolveActive = (): ActiveTabContext => {
@@ -36,6 +36,13 @@ export function createPageOperation(
     },
     onWritten: () => emitters.emitFillProgress(operator.getFillLog(), false),
     onNextLeft,
+    // The check is on the page, so the browser comes forward with the form on it.
+    onReview: (tabId) => {
+      if (gate.snapshot().oneFill && tabId) { host.tabs?.select(tabId); host.focus(); }
+      onFill?.(true);
+    },
+    onFillEnded: () => onFill?.(false),
+    onAttention: () => emitters.showApp?.(),
   };
   const operator: BrowserPageOperatorImpl = new BrowserPageOperatorImpl(gate, {
     resolve: resolveActive,

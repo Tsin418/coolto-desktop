@@ -12,6 +12,7 @@ import { focusComposer } from "./focus-composer";
 import { ipcErrorText } from "./ipc-error-text";
 import { droppedMail, isMailFile } from "../mail/mail-file";
 import { labelled } from "../chat/request-label";
+import { openFillChat } from "../chat/fill-chat";
 import { useComposerPageHandoff } from "../chat/use-composer-page-handoff";
 import { isPictureFile, usePictureText } from "../chat/use-picture-text";
 import type { AppShell } from "./use-app-shell";
@@ -50,6 +51,12 @@ const { held: heldPage, drop: dropHeldPage } = useComposerPageHandoff({
   analyze: (text) => { void props.shell.send(text, undefined, undefined, true); },
   blocked: () => Boolean(props.disabled || props.guided || props.shell.answering.value),
   filledHere: () => props.shell.fillProgress.filledIn.value === props.shell.current.value?.id,
+  openFillChat: (page) => openFillChat({
+    list: () => props.shell.conversations.value,
+    currentId: () => props.shell.current.value?.id,
+    open: (id) => props.shell.selectChat(id),
+    create: () => props.shell.createChat(),
+  }, page),
 });
 
 const pictures = usePictureText(() => props.shell.current.value?.id);
