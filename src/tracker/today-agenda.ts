@@ -80,9 +80,12 @@ export function todayAgenda(input: {
   const listed = new Set(due.map((item) => item.reminder?.id));
   const accepted = acceptedOffer(input.applications);
   const wrapUp = offerWrapUp(input.applications, detail.interviews, now);
+  // One waiting to be called off is listed there; only one of today also stays in the list, to be joined.
+  const listedToWrapUp = new Set(wrapUp?.interviews.filter((item) => item.start >= endOfDay(now))
+    .map((item) => item.interview.id));
   return {
     ...(wrapUp ? { wrapUp } : {}),
-    interviews: upcoming(byId, detail, now),
+    interviews: upcoming(byId, detail, now).filter((item) => !listedToWrapUp.has(item.interview.id)),
     results: detail.interviews.flatMap((interview) => {
       const application = byId.get(interview.applicationId);
       if (!application || !needsResult(interview, detail.interviews, application.status, now)) return [];

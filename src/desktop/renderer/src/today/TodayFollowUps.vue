@@ -39,7 +39,7 @@ const changed = computed(() => LIMITS.some(([key]) => followUpDays.value[key] !=
 const stale = computed(() => props.items.filter((item) => item.stale).map((item) => item.application));
 
 /** The days since the last news or the last follow-up, which need not be those since it was sent. */
-const QUIET = ["已投递，{count} 天没有动静", "已联系，{count} 天没有动静", "面试过，{count} 天没有消息"] as const;
+const QUIET = ["已投递，{count} 天没有动静", "已联系，{count} 天没有动静", "面试阶段，{count} 天没有消息"] as const;
 const LIMITS: ReadonlyArray<readonly [keyof FollowUpDays, string]> =
   [["applied", "投递后"], ["screening", "联系后"], ["interviewed", "面试后"]];
 

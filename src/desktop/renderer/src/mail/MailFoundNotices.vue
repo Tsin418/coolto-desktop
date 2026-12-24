@@ -17,6 +17,8 @@ const props = defineProps<{
   api: DesktopApi; now: number;
   /** Whether news can be expected: somebody who has not applied anywhere gets none. */
   offer: boolean;
+  /** Where the line goes that reports nothing to do; in place without it. */
+  tail?: HTMLElement | undefined;
 }>();
 const emit = defineEmits<{ open: [notice: { id: string; text: string }] }>();
 const HINT = "coolto-mailbox-hint";
@@ -70,11 +72,13 @@ async function open(id: string): Promise<void> {
       <span>{{ $tf('{address} 读不了：{reason}', { address: unread.address, reason: $t(LOOK_PROBLEMS[unread.problem ?? 'rejected']) }) }}</span>
       <button class="today-text-button" type="button" @click="openSettings('connections')">{{ $t('去处理') }}</button>
     </p>
-    <p v-else-if="state.mailboxes.length && !found.length" class="mail-found-line">
-      <span>{{ state.checking || !lastLook ? $t('正在看新邮件…')
-        : $tf('邮箱 {time} 看过，没有要核对的通知', { time: timeLabel(Date.parse(lastLook), now) }) }}</span>
-      <button class="today-text-button" type="button" :disabled="state.checking" @click="mail.check()">{{ $t('现在看一下') }}</button>
-    </p>
+    <Teleport v-else-if="state.mailboxes.length && !found.length" :to="tail ?? 'body'" :disabled="!tail">
+      <p class="mail-found-line">
+        <span>{{ state.checking || !lastLook ? $t('正在看新邮件…')
+          : $tf('邮箱 {time} 看过，没有要核对的通知', { time: timeLabel(Date.parse(lastLook), now) }) }}</span>
+        <button class="today-text-button" type="button" :disabled="state.checking" @click="mail.check()">{{ $t('现在看一下') }}</button>
+      </p>
+    </Teleport>
     <p v-else-if="!state.mailboxes.length && offer && !hintClosed" class="mail-found-line">
       <span>{{ $t('连接邮箱后，面试和笔试通知会自动出现在这里。') }}</span>
       <button class="today-text-button" type="button" data-testid="mailbox-hint" @click="connecting = true">
