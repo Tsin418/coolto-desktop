@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { matchReportStaleReason } from "../src/match/report-freshness.js";
 import { sha256, stableStringify } from "../src/resume/stable-snapshot.js";
+import { emptyOffer } from "../src/tracker/offer.js";
 import { MATERIAL_BYTES } from "./support/data-restore-material.js";
 import {
   API, closeWorkspaces, exportWorkspace, fillWorkspace, openWorkspace, PASSPHRASE, PDF, restoreFrom, restoreService,
@@ -158,4 +159,31 @@ test("files that cannot be restored say why, and leave the workspace alone", asy
   const chosen = await service.choose();
   await assert.rejects(service.open(chosen!.restoreId, "not the passphrase"), /密码不正确/u);
   assert.ok((await service.open(chosen!.restoreId, PASSPHRASE)).counts.length > 0);
+});
+
+test("an application noted with only company and role, its contact and its offer come back", async () => {
+  const { ApplicationProposalService } = await import(
+    "../src/desktop/main/" + "application-library/application-proposal-service.js");
+  const from = await openWorkspace();
+  const proposals = new ApplicationProposalService(from.syncStore, from.applications);
+  const created = await proposals.execute((await proposals.prepareCreate({
+    jdId: null, resumeId: null, resumeFileId: null, companyName: "远山", roleName: "测试工程师",
+    deliveryMethod: "referral", contact: "HR 王女士", referralCode: "A1",
+  })).id);
+  const offer = { ...emptyOffer(), salary: 30_000, salaryMonths: 15, city: "杭州", replyBy: "2027-01-08" };
+  const { jdId } = await from.applications.getApplication(created.id);
+  await from.applications.updateApplication(created.id, {
+    jdId, resumeId: null, resumeFileId: null, companyName: "远山", roleName: "测试工程师", deliveryMethod: "referral",
+    targetUrl: null, appliedAt: null, pendingConfirmation: false, companyBusiness: null, roleSummary: null,
+    companyCulture: null, rejectionReason: null, offer,
+  });
+  const backup = join(folder, "named-only.coolto-export.json");
+  await exportWorkspace(from, backup);
+  const fresh = await openWorkspace();
+  const counts = await restoreFrom(fresh, backup);
+  assert.deepEqual([counts.jd!.added, counts.application!.added, counts.application!.invalid], [1, 1, 0]);
+  const restored = await fresh.applications.getApplication(created.id);
+  assert.deepEqual([restored.jdId, restored.contact, restored.referralCode, restored.deliveryMethod, restored.offer],
+    [jdId, "HR 王女士", "A1", "referral", offer]);
+  assert.equal((await fresh.jds.getJd(jdId)).rawText, "");
 });
