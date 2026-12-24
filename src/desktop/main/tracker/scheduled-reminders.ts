@@ -37,11 +37,11 @@ export class ScheduledReminders implements ReminderSchedulerStore {
     ];
   }
 
-  public async markDelivered(id: string, deliveredAt: string): Promise<void> {
+  public async markDelivered(id: string, deliveredAt: string, shownFor?: string): Promise<void> {
     // A derived one has no record; the delivery receipt alone keeps it from coming back.
     if (interviewNotice(id) || deadlineNotice(id)) return;
-    const { interviewRoundId, remindAt } = await this.reminders.markDelivered(id, deliveredAt);
-    if (!interviewRoundId) return;
+    const { interviewRoundId, remindAt, status } = await this.reminders.markDelivered(id, deliveredAt, shownFor);
+    if (!interviewRoundId || status !== "delivered") return;
     // Ticking this one off or putting it off must not bring back the automatic one it replaced.
     const interview = (await this.interviews.list()).find((item) => item.id === interviewRoundId);
     for (const item of interview ? replacedReminders(interview, remindAt) : []) {
