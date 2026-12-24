@@ -7,7 +7,7 @@ import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-te
 const HOUR = 3_600_000;
 const PREPARE_WITHIN = 48 * HOUR;
 
-export type TodaySectionId = "results" | "held" | "reminders" | "followUps";
+export type TodaySectionId = "results" | "held" | "reminders" | "followUps" | "wrapUp";
 export type TodayStepAction =
   | { kind: "join"; url: string }
   | { kind: "open"; applicationId: string; interviewId: string }
@@ -45,7 +45,7 @@ export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: numb
   if (!setup.hasResume) return step("放进你的简历", "有了简历，才能挑岗位和投递。", "导入简历", { kind: "resume" });
   // Then what cannot be caught up on after today or tomorrow; old results and reminders can wait a day.
   return (heldCount ? waitingForUser(agenda, heldCount) : undefined) ?? closingSoon(agenda, now) ??
-    waitingForUser(agenda, heldCount) ?? ahead(agenda, now) ?? (setup.hasApplications || setup.hasJobs
+    waitingForUser(agenda, heldCount) ?? leftOpen(agenda) ?? ahead(agenda, now) ?? (setup.hasApplications || setup.hasJobs
     ? step("今天没有要处理的事", "可以再找几个合适的岗位。", "找岗位", { kind: "jobs" })
     : step("去找第一个岗位", "说说想找什么，或者粘贴一个岗位链接。", "找岗位", { kind: "jobs" }));
 }
@@ -67,6 +67,16 @@ function waitingForUser(agenda: TodayAgenda, heldCount: number): TodayStep | und
     return counted("有 {count} 场面试还没记结果", agenda.results.length, "记一下结果，后面该做什么就清楚了。", "记结果", "results");
   }
   return late ? counted("有 {count} 条提醒到期了", late, "做完就勾掉，来不及就推迟。", "看提醒", "reminders") : undefined;
+}
+
+/** After an accepted offer, closing what is left comes before looking for more. */
+function leftOpen({ wrapUp }: TodayAgenda): TodayStep | undefined {
+  if (!wrapUp) return undefined;
+  return {
+    title: translateFormat("已接受 {company} 的 Offer", { company: wrapUp.accepted.companyName }),
+    detail: translateFormat("还有 {count} 项没收尾。", { count: wrapUp.offers.length + wrapUp.interviews.length }),
+    button: translate("去收尾"), action: { kind: "section", section: "wrapUp" },
+  };
 }
 
 /** What is worth starting now. */

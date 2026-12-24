@@ -394,3 +394,14 @@ test("an unprepared interview of tomorrow stands above old results, and a test i
   assert.ok(page.has("准备笔试"));
   page.unmount();
 });
+
+// After an offer was accepted the top of the page said there was nothing to do, above the list of what was left.
+test("what an accepted offer leaves open is the next step, not looking for more jobs", async () => {
+  const { nextStep } = await import("../src/desktop/renderer/src/today/today-next-step.js" as string);
+  const agenda = { interviews: [], results: [], reminders: [], deadlines: [], jobs: [{ id: "j", title: "BE" }], followUps: [],
+    wrapUp: { accepted: { companyName: "蓝湖" }, offers: [{ id: "a" }], interviews: [] } };
+  const step = nextStep(agenda, { aiReady: true, hasResume: true, hasJobs: true, hasApplications: true }, 0, Date.now());
+  assert.equal(step.title, "已接受 蓝湖 的 Offer");
+  assert.equal(step.detail, "还有 1 项没收尾。");
+  assert.deepEqual(step.action, { kind: "section", section: "wrapUp" });
+});

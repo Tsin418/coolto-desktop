@@ -39,7 +39,8 @@ function closeAll(event: MouseEvent): void {
 </script>
 
 <template>
-  <TodaySection :title="$tf('已接受 {company} 的 Offer，这些还没收尾', { company: wrapUp.accepted.companyName })" :count="count">
+  <TodaySection :title="$tf('已接受 {company} 的 Offer，这些还没收尾', { company: wrapUp.accepted.companyName })" :count="count"
+    anchor="today-wrapUp">
     <template v-if="count > 1" #action>
       <button type="button" class="small-secondary-button" :disabled="busy.size > 0" @click="closeAll"
         @keydown.enter="$event.repeat && $event.preventDefault()">{{
