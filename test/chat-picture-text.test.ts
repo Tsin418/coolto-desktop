@@ -88,8 +88,10 @@ test("a failed or closed worker does not block the pictures after it", async () 
 // Non-literal specifiers keep renderer modules out of the Node type check.
 const renderer = "../src/desktop/renderer/src";
 const answers: Array<{ resolve: (text: string) => void; reject: (error: Error) => void }> = [];
+const stopped: string[] = [];
 (globalThis as any).window = { coolto: { material: {
   readPicture: () => new Promise((resolve, reject) => { answers.push({ resolve, reject }); }),
+  cancelReadPicture: async (id: string) => { stopped.push(id); },
 } } };
 const { ref, effectScope, nextTick } = await import("vue");
 const { isPictureFile, usePictureText } = await import(`${renderer}/chat/use-picture-text.js`);
@@ -118,6 +120,7 @@ test("the recognized text goes into the message box to be checked, never straigh
   assert.equal(pictures.reading.value, false);
   void pictures.read(shot); await settle();
   chat.value = "c-2"; await nextTick();
+  assert.equal(stopped.length, 2, "the host is told to stop both");
   for (const answer of answers.splice(0)) answer.resolve("迟到的文字");
   await settle();
   assert.equal(drafts.length, 1);

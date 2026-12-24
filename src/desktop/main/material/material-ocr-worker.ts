@@ -1,119 +1,157 @@
-import type { UtilityProcess } from "electron";
+import { OCR_CANCELLED_MESSAGE } from "../../../material/material-ocr-contract.js";
 import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/material-ocr-service.js";
+import { isOcrStage, OCR_STAGE_LIMIT_MS, OCR_STALLED_MESSAGE, type OcrStage } from "./material-ocr-stages.js";
+
+/** What this class needs of Electron's UtilityProcess. */
+export interface OcrProcess {
+  postMessage(message: unknown): void;
+  kill(): boolean;
+  on(event: "message", listener: (value: unknown) => void): unknown;
+  on(event: "exit", listener: (code: number) => void): unknown;
+}
 
 interface ElectronUtilityModule {
   utilityProcess: {
-    fork(modulePath: string, args: string[], options: { serviceName: string }): UtilityProcess;
+    fork(modulePath: string, args: string[], options: { serviceName: string }): OcrProcess;
   };
 }
-interface PendingOcr {
+
+interface Job {
+  request: MaterialOcrRequest;
   resolve: (result: MaterialOcrResult) => void;
   reject: (error: unknown) => void;
-  generation: number;
-  timer: NodeJS.Timeout;
+  attempt: number;
+  stage: OcrStage;
+  total: NodeJS.Timeout;
+  step?: NodeJS.Timeout;
 }
 
-const INTERRUPTED = "文字识别意外中断，请重试";
+/** The first try and one more in a new process. */
+const ATTEMPTS = 2;
 
+/**
+ * Runs one job at a time in a process of its own. A process that stops reporting is ended and the
+ * job starts again in a new one; an engine that hangs cannot be stopped from inside.
+ */
 export class ElectronMaterialOcrWorker {
-  readonly #pending = new Map<string, PendingOcr>();
-  readonly #entryPath: string;
-  #process: UtilityProcess | undefined;
-  #restartCount = 0;
+  #job: Job | undefined;
+  #process: OcrProcess | undefined;
   #closed = false;
+  readonly #fork: () => OcrProcess;
 
-  public constructor(entryPath: string) {
-    this.#entryPath = entryPath;
+  public constructor(entryPath: string, fork: () => OcrProcess = () => forkUtility(entryPath)) {
+    this.#fork = fork;
     this.#spawn();
   }
 
   public process(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
     if (this.#closed) return Promise.reject(new Error("OCR worker 已关闭"));
-    if (!this.#process) {
-      this.#restartCount = 0;
-      this.#spawn();
-    }
-    if (!this.#process) return Promise.reject(new Error("OCR worker 已关闭"));
-    if (this.#pending.has(request.jobId)) return Promise.reject(new Error("OCR job 已经在处理中"));
+    if (this.#job) return Promise.reject(new Error("OCR job 已经在处理中"));
     const { promise, resolve, reject } = Promise.withResolvers<MaterialOcrResult>();
     const timeoutMs = Math.max(1, Math.min(600_000, Date.parse(request.deadlineAt) - Date.now()));
-    const timer = setTimeout(() => this.#timeout(request.jobId), timeoutMs);
-    this.#pending.set(request.jobId, { resolve, reject, generation: request.generation, timer });
-    this.#process.postMessage(request);
+    const total = setTimeout(() => {
+      this.#end();
+      this.#settle(new Error("OCR 超过 600 秒文档时限"));
+    }, timeoutMs);
+    this.#job = { request, resolve, reject, attempt: 1, stage: "start", total };
+    this.#send();
     return promise;
   }
 
+  /** Ends the process: a recognition that runs or hangs stops with it. */
   public async cancel(jobId: string): Promise<void> {
-    if (this.#pending.has(jobId)) this.#process?.postMessage({ jobId, cancel: true });
+    if (this.#job?.request.jobId !== jobId) return;
+    this.#end();
+    this.#settle(new Error(OCR_CANCELLED_MESSAGE));
   }
 
   public async close(): Promise<void> {
     this.#closed = true;
-    for (const pending of this.#pending.values()) {
-      clearTimeout(pending.timer);
-      pending.reject(new Error("OCR worker 已关闭"));
+    this.#end();
+    this.#settle(new Error("OCR worker 已关闭"));
+  }
+
+  #send(): void {
+    const job = this.#job;
+    if (!job) return;
+    try {
+      if (!this.#process) this.#spawn();
+      this.#watch("start");
+      this.#process!.postMessage(job.request);
+    } catch (error: unknown) {
+      this.#end();
+      this.#settle(error);
     }
-    this.#pending.clear();
-    this.#process?.kill();
+  }
+
+  #watch(stage: OcrStage): void {
+    const job = this.#job;
+    if (!job) return;
+    job.stage = stage;
+    clearTimeout(job.step);
+    job.step = setTimeout(() => this.#again(`no progress for ${OCR_STAGE_LIMIT_MS[stage] / 1000}s`), OCR_STAGE_LIMIT_MS[stage]);
+  }
+
+  #again(reason: string): void {
+    const job = this.#job;
+    if (!job) return;
+    console.error(`[material-ocr] ${reason} at step "${job.stage}", attempt ${job.attempt} of ${ATTEMPTS}`);
+    this.#end();
+    if (job.attempt >= ATTEMPTS) {
+      this.#settle(new Error(OCR_STALLED_MESSAGE));
+      return;
+    }
+    job.attempt += 1;
+    this.#send();
+  }
+
+  #settle(error: unknown, result?: MaterialOcrResult): void {
+    const job = this.#job;
+    if (!job) return;
+    this.#job = undefined;
+    clearTimeout(job.total);
+    clearTimeout(job.step);
+    if (result) job.resolve(result);
+    else job.reject(error);
+  }
+
+  /** Ends the current process; what it still says is ignored. */
+  #end(): void {
+    const current = this.#process;
     this.#process = undefined;
+    current?.kill();
   }
 
   #spawn(): void {
-    const { utilityProcess } = requireElectron();
-    const current = utilityProcess.fork(this.#entryPath, [], { serviceName: "coolto-material-ocr" });
+    const current = this.#fork();
     this.#process = current;
     current.on("message", (value: unknown) => this.#message(current, value));
-    current.on("exit", (code) => this.#exit(current, code));
+    current.on("exit", (code: number) => {
+      if (current !== this.#process) return;
+      this.#process = undefined;
+      this.#again(`process exited with ${code}`);
+    });
   }
 
-  #message(current: UtilityProcess, value: unknown): void {
-    if (current !== this.#process || !isWorkerMessage(value)) return;
-    const pending = this.#pending.get(value.jobId);
-    if (!pending || value.generation !== pending.generation) return;
-    this.#pending.delete(value.jobId);
-    clearTimeout(pending.timer);
-    this.#restartCount = 0;
-    if (value.error) pending.reject(new Error(value.error));
-    else if (value.result) pending.resolve(value.result);
-    else pending.reject(new Error(INTERRUPTED));
-  }
-
-  #exit(current: UtilityProcess, code: number): void {
-    if (current !== this.#process) return;
-    this.#process = undefined;
-    const pending = [...this.#pending.values()];
-    this.#pending.clear();
-    if (pending.length) console.error(`[material-ocr] worker exited (${code})`);
-    for (const entry of pending) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error(INTERRUPTED));
-    }
-    if (!this.#closed && this.#restartCount < 1) {
-      this.#restartCount += 1;
-      this.#spawn();
-    }
-  }
-
-  #timeout(jobId: string): void {
-    const pending = this.#pending.get(jobId);
-    if (!pending) return;
-    this.#pending.delete(jobId);
-    pending.reject(new Error("OCR 超过 600 秒文档时限"));
-    this.#process?.kill();
-    if (!this.#closed && this.#restartCount < 1) {
-      this.#restartCount += 1;
-      this.#spawn();
-    }
+  #message(current: OcrProcess, value: unknown): void {
+    const job = this.#job;
+    if (current !== this.#process || !job || !isWorkerMessage(value)) return;
+    if (value.jobId !== job.request.jobId || value.generation !== job.request.generation) return;
+    if (isOcrStage(value.stage)) this.#watch(value.stage);
+    else if (value.error) this.#settle(new Error(value.error));
+    else if (value.result) this.#settle(undefined, value.result);
   }
 }
 
-function requireElectron(): ElectronUtilityModule {
-  return require("electron") as ElectronUtilityModule;
+function forkUtility(entryPath: string): OcrProcess {
+  const { utilityProcess } = require("electron") as ElectronUtilityModule;
+  return utilityProcess.fork(entryPath, [], { serviceName: "coolto-material-ocr" });
 }
 
 function isWorkerMessage(value: unknown): value is {
   jobId: string;
   generation: number;
+  stage?: unknown;
   result?: MaterialOcrResult;
   error?: string;
 } {

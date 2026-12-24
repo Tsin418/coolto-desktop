@@ -45,7 +45,7 @@ function resolveMaterialIpcDependencies(
 }
 
 export const MATERIAL_IPC_CHANNELS = [
-  "material:select", "material:capture-file", "material:list", "material:get", "material:import", "material:ocr", "material:read-picture",
+  "material:select", "material:capture-file", "material:list", "material:get", "material:import", "material:ocr", "material:ocr-cancel", "material:read-picture", "material:read-picture-cancel",
   "material:ocr-confirm", "material:relation:prepare", "material:relation:approve",
   "material:relation:reject", "material:delete:preview", "material:delete:cancel",
   "material:delete:confirm",
@@ -77,8 +77,14 @@ export function registerMaterialIpc(ipcMain: IpcMain, source: MaterialIpcDepende
     const dependencies = await resolveMaterialIpcDependencies(source);
     return processOcr(dependencies, materialId);
   });
-  ipcMain.handle("material:read-picture", async (_event, picture: unknown) =>
-    (await resolveMaterialIpcDependencies(source)).pictures?.read(picture));
+  ipcMain.handle("material:ocr-cancel", async (_event, materialId: unknown) => {
+    if (typeof materialId !== "string" || !materialId.trim()) throw new Error("没有要停止识别的材料");
+    await (await resolveMaterialIpcDependencies(source)).ocr.cancel(materialId);
+  });
+  ipcMain.handle("material:read-picture", async (_event, picture: unknown, requestId: unknown) =>
+    (await resolveMaterialIpcDependencies(source)).pictures?.read(picture, requestId));
+  ipcMain.handle("material:read-picture-cancel", async (_event, requestId: unknown) =>
+    (await resolveMaterialIpcDependencies(source)).pictures?.cancel(requestId));
   ipcMain.handle("material:ocr-confirm", async (_event, materialId: string, correctedText?: string) => {
     const dependencies = await resolveMaterialIpcDependencies(source);
     return confirmOcr(dependencies, materialId, correctedText);

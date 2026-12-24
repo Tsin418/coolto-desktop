@@ -4,7 +4,7 @@ import type { SelectedFileContent } from "./types.js";
 
 /** Recognizes pages that are only pictures, on this computer. A page without text gets "". */
 export interface ScannedPageReader {
-  readPages(pdf: Uint8Array, pages: readonly number[]): Promise<string[]>;
+  readPages(pdf: Uint8Array, pages: readonly number[], signal?: AbortSignal): Promise<string[]>;
 }
 
 export type SelectedDocumentKind = "resume" | "material";
@@ -27,8 +27,9 @@ export class SelectedDocumentReading {
     private readonly scans?: ScannedPageReader,
   ) {}
 
-  public document(): Promise<SelectedDocument> {
-    return this.#document ??= this.#read().catch((error: unknown) => {
+  /** `signal` stops the recognition of scanned pages, for every caller that waits for this text. */
+  public document(signal?: AbortSignal): Promise<SelectedDocument> {
+    return this.#document ??= this.#read(signal).catch((error: unknown) => {
       this.#document = undefined;
       throw error;
     });
@@ -47,7 +48,7 @@ export class SelectedDocumentReading {
     });
   }
 
-  async #read(): Promise<SelectedDocument> {
+  async #read(signal?: AbortSignal): Promise<SelectedDocument> {
     const { parts, ocrPages } = await this.#readParts();
     if (!ocrPages.length) return withKind(documentFromParts(this.file, { parts, ocrPages }), [], []);
     const { filename } = this.file.metadata;
@@ -55,8 +56,9 @@ export class SelectedDocumentReading {
     if (!this.scans) throw notReadable(filename, ocrPages, readable ? "text" : "");
     let texts: string[] = [];
     try {
-      texts = await this.scans.readPages(this.file.content, ocrPages);
+      texts = await this.scans.readPages(this.file.content, ocrPages, signal);
     } catch (error: unknown) {
+      signal?.throwIfAborted();
       const reason = (error instanceof Error ? error.message : "").replace(/[。.]$/u, "");
       if (!readable) throw new Error(`“${filename}”是图片或扫描件，本机识别没有成功：${reason}。请换一份更清楚或能选中文字的文件，或把文字直接粘贴到对话`);
     }

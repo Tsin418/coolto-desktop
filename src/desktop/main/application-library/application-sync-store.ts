@@ -95,7 +95,7 @@ export class ApplicationSyncStore {
       action: "create",
       expectedVersion: null,
       payload: toApplicationCreatePayload(input, snapshots),
-      localPayload: buildLocalApplication(identity.entityId, input, snapshots, now),
+      localPayload: assertReadable(buildLocalApplication(identity.entityId, input, snapshots, now)),
       createdAt: now,
     };
     if (job) this.store.enqueueMany([newJobMutation(job, now), creation]);
@@ -122,7 +122,7 @@ export class ApplicationSyncStore {
       action: "update",
       expectedVersion: entity.entityVersion,
       payload: toApplicationUpdatePayload(input, snapshots.resumeFileId),
-      localPayload: buildUpdatedApplication(current, input, snapshots, now),
+      localPayload: assertReadable(buildUpdatedApplication(current, input, snapshots, now)),
       createdAt: now,
     });
     return this.#finish(entity.entityId);
@@ -193,6 +193,16 @@ export class ApplicationSyncStore {
     if (!entity) throw new Error("Application 本地写入失败");
     return toApplicationRecord(entity);
   }
+}
+
+/** A record the list could not read back would be saved and then be gone for the user. */
+function assertReadable(payload: Record<string, unknown>): Record<string, unknown> {
+  try {
+    toApplicationRecord({ payload, entityVersion: 1 } as unknown as LocalEntity);
+  } catch {
+    throw new Error("投递信息不完整或格式不对，请检查后再保存");
+  }
+  return payload;
 }
 
 function identityRequest(input: ApplicationCreateInput): Record<string, unknown> {

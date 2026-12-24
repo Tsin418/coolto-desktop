@@ -41,6 +41,25 @@ test("ApplicationSyncStore creates from local asset snapshots through Outbox", a
   assert.equal(triggers, 1);
 });
 
+test("an application the list could not read back is refused before anything is written", async () => {
+  const storage = new FakeStorage();
+  const store = new ApplicationSyncStore(storage, () => {});
+  const input = { companyName: "Coolto", roleName: "Engineer", deliveryMethod: "manual", appliedAt: now } as const;
+  const kept = await store.createApplication(input);
+  for (const wrong of [{ deliveryMethod: "carrier_pigeon" }, { appliedAt: "soon" }, { companyName: "  " }]) {
+    await assert.rejects(store.createApplication({ ...input, ...wrong } as never), /不完整或格式不对/u);
+  }
+  await assert.rejects(store.updateApplication(kept.id, {
+    ...input, deliveryMethod: "carrier_pigeon", jdId: null, resumeId: null, resumeContentHashSnapshot: null, targetUrl: null,
+    pendingConfirmation: false, companyBusiness: null, roleSummary: null, companyCulture: null, rejectionReason: null,
+  } as never), /不完整或格式不对/u);
+  assert.equal(storage.operations.length, 1);
+
+  // A record written by an earlier version stays out of the list and the others stay in it.
+  storage.seed("application", "app-bad", { id: "app-bad", deliveryMethod: "carrier_pigeon" });
+  assert.deepEqual((await store.listApplications()).items.map((item) => item.id), [kept.id]);
+});
+
 test("Application proposal rejects Resume hash drift before Outbox execution", async () => {
   const storage = new FakeStorage();
   storage.seed("job_description", "jd-1", { title: "JD snapshot" });

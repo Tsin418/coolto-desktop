@@ -23,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   back: [];
   ocr: [];
+  cancelOcr: [];
   confirmOcr: [text?: string];
   delete: [];
   changed: [];
@@ -98,6 +99,10 @@ function sourceLabel(kind: string | undefined): string {
       />
       <button v-if="canRecognize" class="secondary-button" type="button" :disabled="busy || recognizing" @click="emit('ocr')">
         {{ recognizing ? $t('正在处理…') : $t('重新识别文字') }}
+      </button>
+      <!-- Below the retry button, so a double click on that one does not land here. -->
+      <button v-if="waiting" class="secondary-button" type="button" @click="emit('cancelOcr')">
+        {{ $t('取消识别') }}
       </button>
       <MaterialRelationComposer
         v-if="api && (material.status === 'ready' || material.status === 'unclassified')"

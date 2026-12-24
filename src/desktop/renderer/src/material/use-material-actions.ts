@@ -89,6 +89,17 @@ export function useMaterialActions(library: {
     });
   }
 
+  /** The host ends the recognition; the material then says so and offers to start again. */
+  function cancelRecognize(): void {
+    const api = library.api();
+    const materialId = library.selected()?.materialId;
+    if (!api || !materialId) return;
+    error.value = undefined;
+    void api.cancelOcr(materialId)
+      .catch((cause: unknown) => { error.value = ipcErrorText(cause); })
+      .finally(() => library.reload());
+  }
+
   function confirmText(text?: string): Promise<void> {
     return run(async (api) => {
       const material = library.selected();
@@ -124,7 +135,7 @@ export function useMaterialActions(library: {
   }
 
   return {
-    askDelete, busy, cancelDelete, chooseFiles, confirmDelete, confirmText, dropFiles, error,
+    askDelete, busy, cancelDelete, cancelRecognize, chooseFiles, confirmDelete, confirmText, dropFiles, error,
     impact, notice, recognize, recognizing,
   };
 }

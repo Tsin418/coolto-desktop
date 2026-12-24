@@ -1,4 +1,3 @@
-
 import type { MaterialRepository, MaterialOcrSegmentRecord } from "./material-repository.js";
 import type { MaterialOcrBinding } from "./material-repository.js";
 import type { MaterialMediaKind } from "./material-types.js";
@@ -6,13 +5,15 @@ import type { OCRConfidenceV1, OCRTrustPolicyV1 } from "./material-ocr-confidenc
 import {
   assertCurrentOcrJob,
   assertOcrBinding,
+  markOcrAbandoned,
   markOcrFailed,
+  OCR_CANCELLED_MESSAGE,
   requeueInterruptedOcr,
   MAX_OCR_INPUT_BYTES,
-  MAX_OCR_SEGMENTS,
   ocrResultHash,
   validateOcrResult,
 } from "./material-ocr-contract.js";
+import { completedOcrRecord } from "./material-ocr-completion.js";
 
 const DEFAULT_POLICY: OCRTrustPolicyV1 = {
   schema: "material.ocr-trust-policy",
@@ -66,6 +67,10 @@ export class MaterialOcrService {
   readonly #materialJobs = new Map<string, string>();
   readonly #generations = new Map<string, number>();
   #active = false;
+  /** Running jobs the user gave up; their result is not kept. */
+  readonly #cancelled = new Set<string>();
+  /** How often each material was cancelled: a request still being read learns of it this way. */
+  readonly #cancels = new Map<string, number>();
   readonly #policy: OCRTrustPolicyV1;
   readonly #now: () => string;
   readonly #expiresInMs: number;
@@ -83,7 +88,9 @@ export class MaterialOcrService {
 
   public async process(materialId: string): Promise<MaterialOcrResult> {
     if (this.#closed) throw new Error("OCR 服务已关闭");
+    const cancels = this.#cancels.get(materialId);
     const current = await this.repository.get(materialId);
+    if (this.#cancels.get(materialId) !== cancels) throw new Error(OCR_CANCELLED_MESSAGE);
     if (!current) throw new Error(`Material ${materialId} 不存在`);
     if (this.#closed) throw new Error("OCR 服务已关闭");
     const existingJob = this.#materialJobs.get(current.asset.identity.materialId);
@@ -153,15 +160,23 @@ export class MaterialOcrService {
     });
   }
 
+  /** Stops a waiting or running job. One that nothing works on any more is marked as given up. */
   public async cancel(materialId: string): Promise<void> {
+    this.#cancels.set(materialId, (this.#cancels.get(materialId) ?? 0) + 1);
     const jobId = this.#materialJobs.get(materialId);
-    if (!jobId) return;
+    if (!jobId) {
+      await markOcrAbandoned(this.repository, materialId);
+      return;
+    }
     const queuedIndex = this.#queue.findIndex((job) => job.request.jobId === jobId);
     if (queuedIndex >= 0) {
       const [job] = this.#queue.splice(queuedIndex, 1);
-      if (job) job.reject(new Error("OCR 已取消"));
+      if (!job) return;
+      await markOcrFailed(this.repository, job.materialId, job.request, new Error(OCR_CANCELLED_MESSAGE));
+      job.reject(new Error(OCR_CANCELLED_MESSAGE));
       return;
     }
+    this.#cancelled.add(jobId);
     await this.worker.cancel(jobId);
   }
 
@@ -171,6 +186,10 @@ export class MaterialOcrService {
     const error = new Error("OCR 服务已关闭");
     for (const job of this.#queue.splice(0)) job.reject(error);
     await this.worker.close();
+  }
+
+  #assertWanted(jobId: string): void {
+    if (this.#cancelled.has(jobId)) throw new Error(OCR_CANCELLED_MESSAGE);
   }
 
   async #drain(): Promise<void> {
@@ -192,54 +211,31 @@ export class MaterialOcrService {
         };
       });
       assertCurrentOcrJob(started, job.request);
+      this.#assertWanted(job.request.jobId);
       const request: MaterialOcrRequest = {
         ...job.request, bytes: Uint8Array.from(started.bytes),
         deadlineAt: new Date(Date.now() + OCR_DOCUMENT_TIME_MS).toISOString(),
       };
         const result = await this.worker.process(request);
         validateOcrResult(result);
+        this.#assertWanted(job.request.jobId);
         const latest = await this.repository.get(job.materialId);
         if (!latest) throw new Error("材料已删除，OCR 结果已丢弃");
         assertCurrentOcrJob(latest, job.request);
         const now = this.#now();
-        const expiresAt = new Date(Date.parse(now) + this.#expiresInMs).toISOString();
-        const segments = result.segments.slice(0, MAX_OCR_SEGMENTS);
-        const needsConfirmation = result.overallConfidence < this.#policy.minimumOverallConfidence
-          || segments.some((segment) => segment.confidence < this.#policy.minimumSegmentConfidence);
-        const ocr: OCRConfidenceV1 = {
-          schema: "material.ocr-confidence", version: 1, engine: result.engine,
-          processingStatus: "completed", overallConfidence: result.overallConfidence,
-          segments: segments.map((segment) => ({ segmentId: segment.segmentId, confidence: segment.confidence })),
-          needsUserConfirmation: needsConfirmation, confirmedAt: null, expiresAt,
-        };
-        const binding: MaterialOcrBinding = {
-          ownerId: latest.asset.identity.ownerId,
-          materialHash: latest.asset.identity.contentHash,
-          materialVersion: latest.asset.identity.contentVersion,
-          jobId: job.request.jobId,
-          resultHash: ocrResultHash(result),
-          policy: {
-            minimumOverallConfidence: this.#policy.minimumOverallConfidence,
-            minimumSegmentConfidence: this.#policy.minimumSegmentConfidence,
-          },
-          confirmedAt: null,
-        };
-        await this.repository.update(job.materialId, (record) => ({
-          ...record,
-          lifecycleStatus: needsConfirmation ? "needs_confirmation" : "ready",
-          asset: { ...record.asset, processing: { status: "completed", ocr } },
-          ocrText: result.text,
-          ocrSegments: segments,
-          ocrBinding: binding,
-          lastError: null,
+        await this.repository.update(job.materialId, (record) => completedOcrRecord(record, result, {
+          jobId: job.request.jobId, policy: this.#policy,
+          expiresAt: new Date(Date.parse(now) + this.#expiresInMs).toISOString(),
         }));
       job.resolve(result);
     } catch (error: unknown) {
       await (this.#closed
         ? requeueInterruptedOcr(this.repository, job.materialId, job.request)
-        : markOcrFailed(this.repository, job.materialId, job.request, error)).catch(() => undefined);
+        : markOcrFailed(this.repository, job.materialId, job.request,
+          this.#cancelled.has(job.request.jobId) ? new Error(OCR_CANCELLED_MESSAGE) : error)).catch(() => undefined);
       job.reject(error);
     } finally {
+      this.#cancelled.delete(job.request.jobId);
       this.#active = false;
       void this.#drain();
     }

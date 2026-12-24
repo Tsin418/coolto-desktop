@@ -6,6 +6,7 @@ import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/ma
 import type { MaterialOcrSegmentRecord } from "../../../material/material-repository.js";
 import { ocrTextFromTsv } from "../../../material/material-ocr-text.js";
 import type { MaterialMediaKind } from "../../../material/material-types.js";
+import type { OcrStage } from "./material-ocr-stages.js";
 import { MAX_OCR_PAGES, scannedPdfPages } from "./material-ocr-pdf-pages.js";
 import { readablePicture } from "./material-ocr-picture.js";
 
@@ -14,12 +15,17 @@ const MAX_TEXT_CHARS = 180_000;
 const MAX_SEGMENTS_PER_PAGE = 4_000;
 const MAX_SEGMENTS = 20_000;
 const MAX_PAGE_TIME_MS = 120_000;
+const MAX_DOCUMENT_TIME_MS = 600_000;
+/**
+ * Each process reads the clock a little differently. A deadline of exactly 600 seconds arrives here
+ * as 600.001 seconds now and then; refusing it left the material "processing".
+ */
+const CLOCK_SLACK_MS = 5_000;
 /** Stops a runaway. The language data alone takes about 500 MB here, the largest picture 100 MB more. */
 const MAX_WORKER_RSS = 1024 * 1024 * 1024;
 const MEDIA_KINDS: Record<MaterialMediaKind, true> = {
   pdf: true, docx: true, text: true, markdown: true, png: true, jpg: true, jpeg: true, scanned_pdf: true,
 };
-const cancelled = new Set<string>();
 
 interface UtilityParentPort {
   postMessage(message: unknown): void;
@@ -41,12 +47,16 @@ export function startMaterialOcrUtilityProcess(): void {
   parentPort.postMessage({ jobId: "__boot", error: "ready" });
   parentPort.on("message", (event) => {
     const value = unwrapMessage(event);
-    if (isCancelMessage(value)) { cancelled.add(value.jobId); return; }
     if (!isOcrRequest(value)) {
-      parentPort.postMessage({ jobId: "__invalid", error: "OCR worker request rejected" });
+      // Under its own id, so that the host fails the job at once instead of waiting for it.
+      parentPort.postMessage({ ...refusedJob(value), error: "OCR worker request rejected" });
       return;
     }
-    void run(value)
+    // The host ends this process when a step takes too long; it has to know which step runs.
+    const report = (stage: OcrStage): void =>
+      parentPort.postMessage({ jobId: value.jobId, generation: value.generation, stage });
+    report("picture");
+    void run(value, report)
       .then((result) => parentPort.postMessage({ jobId: value.jobId, generation: value.generation, result }))
       .catch((error: unknown) => parentPort.postMessage({
         jobId: value.jobId, generation: value.generation,
@@ -55,14 +65,15 @@ export function startMaterialOcrUtilityProcess(): void {
   });
 }
 
-async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
-  const deadline = Date.parse(request.deadlineAt);
+async function run(request: MaterialOcrRequest, report: (stage: OcrStage) => void): Promise<MaterialOcrResult> {
+  const deadline = Math.min(Date.parse(request.deadlineAt), Date.now() + MAX_DOCUMENT_TIME_MS);
   if (!Number.isFinite(deadline) || deadline <= Date.now()) throw new Error("OCR 文档已超过 600 秒时限");
   assertWorkerMemory();
   // A large picture is made smaller first: decoded, it does not fit beside the language data.
   const picture = request.mediaKind === "scanned_pdf" ? undefined
     : await readablePicture(Buffer.from(request.bytes), nodeRequire);
   assertWorkerMemory();
+  report("engine");
   const tesseract = nodeRequire("tesseract.js") as TesseractModule;
   const workerPath = nodeRequire.resolve("tesseract.js/src/worker-script/node/index.js");
   const resources = await import("./material-ocr-resources.js").then((module) => module.inspectMaterialOcrResources(workerPath));
@@ -75,9 +86,9 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
     const segments: MaterialOcrSegmentRecord[] = [];
     let totalChars = 0;
     let pageNumber = 0;
+    report("page");
     for await (const page of pages) {
       pageNumber += 1;
-      if (cancelled.has(request.jobId)) throw new Error("OCR 已取消");
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error("OCR 文档已超过 600 秒时限");
       const result = await recognizePage(worker, page, Math.min(MAX_PAGE_TIME_MS, remaining));
@@ -91,6 +102,7 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
       if (segments.length - pageStart > MAX_SEGMENTS_PER_PAGE || segments.length > MAX_SEGMENTS) {
         throw new Error("OCR 片段超过上限");
       }
+      report("page");
     }
     const overallConfidence = segments.length
       ? segments.reduce((sum, segment) => sum + segment.confidence, 0) / segments.length : 0;
@@ -98,7 +110,6 @@ async function run(request: MaterialOcrRequest): Promise<MaterialOcrResult> {
       engine: { name: "tesseract-js-wasm", version: "7.0.0" } };
   } finally {
     await worker.terminate();
-    cancelled.delete(request.jobId);
   }
 }
 
@@ -143,11 +154,6 @@ function unwrapMessage(value: unknown): unknown {
   return value && typeof value === "object" && "data" in value ? (value as { data: unknown }).data : value;
 }
 
-function isCancelMessage(value: unknown): value is { jobId: string; cancel: true } {
-  return isPlainObject(value) && Object.keys(value).length === 2
-    && typeof value.jobId === "string" && value.cancel === true;
-}
-
 function isOcrRequest(value: unknown): value is MaterialOcrRequest {
   if (!isPlainObject(value)) return false;
   const keys = ["jobId", "materialId", "contentHash", "contentVersion", "mediaKind", "generation", "bytes", "deadlineAt"];
@@ -163,7 +169,12 @@ function isOcrRequest(value: unknown): value is MaterialOcrRequest {
     && Number.isSafeInteger(value.generation) && (value.generation as number) > 0
     && value.bytes instanceof Uint8Array && value.bytes.byteLength > 0 && value.bytes.byteLength <= 20 * 1024 * 1024
     && typeof value.deadlineAt === "string" && Number.isFinite(deadline)
-    && deadline > Date.now() && deadline <= Date.now() + 600_000;
+    && deadline > Date.now() && deadline <= Date.now() + MAX_DOCUMENT_TIME_MS + CLOCK_SLACK_MS;
+}
+
+function refusedJob(value: unknown): { jobId: unknown; generation: unknown } {
+  const request = isPlainObject(value) ? value : {};
+  return { jobId: request.jobId ?? "__invalid", generation: request.generation };
 }
 
 function arePages(value: unknown): value is number[] {
