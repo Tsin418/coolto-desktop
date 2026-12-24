@@ -42,8 +42,14 @@ const INTENTS = ["analyze_jd", "fill_form", "press_next", "next_page"] as const;
 function jobOf(value: unknown): BrowserPageHandoffView["job"] {
   const { title, company, resumeTitle } = (value ?? {}) as Record<string, unknown>;
   if (typeof title !== "string" || !title || typeof company !== "string") return undefined;
-  return { title: title.slice(0, 300), company: company.slice(0, 300), ...(typeof resumeTitle === "string" ? { resumeTitle: resumeTitle.slice(0, 300) } : {}) };
+  const { contact, code } = ((value as Record<string, unknown>).referral ?? {}) as Record<string, unknown>;
+  const referral = { contact: short(contact), code: short(code) };
+  return { title: title.slice(0, 300), company: company.slice(0, 300),
+    ...(typeof resumeTitle === "string" ? { resumeTitle: resumeTitle.slice(0, 300) } : {}),
+    ...(referral.contact || referral.code ? { referral } : {}) };
 }
+
+const short = (value: unknown): string => typeof value === "string" ? value.slice(0, 240) : "";
 
 /** Claims each handoff sequence once, after the chat target exists. */
 export function claimBrowserPageHandoff(

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { nextBrowserPageHandoffNavigation } from "../src/browser/browser-agent-task-navigation.js";
 import { savedApplyDraft } from "../src/apply/saved-apply-draft.js";
 import { companyReferral, referralFor } from "../src/apply/referral.js";
 import { formInstruction } from "../src/browser/form-instructions.js";
@@ -61,4 +62,11 @@ test("copying a file hands its path over as data", () => {
   const mac = fileCopyCommand("/tmp/a \"b\".pdf", "darwin", {})!;
   assert.equal(mac.args.at(-1), "/tmp/a \"b\".pdf");
   assert.equal(fileCopyCommand(path, "linux", {}), undefined);
+});
+
+test("the referral reaches the chat together with the job of the page", () => {
+  const job = { title: "产品经理", company: "星河科技", referral: { contact: "王同学", code: "NT2026" } };
+  const next = nextBrowserPageHandoffNavigation(undefined,
+    { title: "申请", url: "https://jobs.example/apply", intent: "fill_form", job });
+  assert.deepEqual(next?.page.job?.referral, job.referral);
 });
