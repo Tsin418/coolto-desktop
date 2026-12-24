@@ -56,3 +56,25 @@ test("nobody is told that no job fits before somebody looked", () => {
   assert.doesNotMatch(root.text, /合适/u);
   unmount();
 });
+
+// Saving takes a moment. The user had already opened another task when "saved" appeared there,
+// and applying took them away from what they were reading.
+test("an answer that comes after the user opened another task is not shown there", async () => {
+  const { useTaskLeads } = await import("../src/desktop/renderer/src/" + "agent-tasks/use-task-leads.js") as any;
+  let taskId = "task-1";
+  let answer!: (value: unknown) => void;
+  let refuse!: (cause: unknown) => void;
+  const api = { agentTasks: { saveLead: () => new Promise((resolve, reject) => { answer = resolve; refuse = reject; }) } };
+  const leads = useTaskLeads(api, { taskId: () => taskId, changed: async () => undefined });
+  const saving = leads.save("lead-1");
+  taskId = "task-2"; leads.clear();
+  answer({ jdId: "jd-1", outcome: "saved" });
+  assert.equal(await saving, undefined, "nothing to open from the other task");
+  assert.equal(leads.notice.value, undefined);
+  const failing = leads.save("lead-2");
+  taskId = "task-3"; leads.clear();
+  refuse(new Error("没有保存成功"));
+  await failing;
+  assert.equal(leads.error.value, undefined);
+  assert.equal(leads.busyId.value, undefined);
+});

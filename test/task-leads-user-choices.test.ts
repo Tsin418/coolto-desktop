@@ -77,6 +77,28 @@ test("the same page is the same job; the same title at the same company is saved
   assert.notEqual(first.jdId, second.jdId);
 });
 
+// Companies post one text once per city. Applying to the second opened the page of the first.
+test("one text on two pages is two jobs, and a copy without a link is still the same one", async () => {
+  const text = "Build APIs.\nRequirements:\n- Go";
+  const { harness, task, jds, save, idOf } = await world([
+    job("1", { role: "Backend", description: text }),
+    job("2", { role: "Backend", description: text, location: "Singapore" }),
+    job("3", { role: "Copied", description: "Copied by hand" }),
+  ]);
+  const first = await save(idOf("1"));
+  const second = await save(idOf("2"));
+  assert.equal(second.outcome, "saved_similar");
+  assert.equal((await jds.getJd(second.jdId)).sourceUrl, "https://jobs.lever.co/acme/2");
+  assert.notEqual(first.jdId, second.jdId);
+  await harness.leadDecisions.setSavedJob(task.id, idOf("2"), "from-another-task");
+  assert.deepEqual(await save(idOf("2")), { jdId: second.jdId, outcome: "already_saved" }, "its own page wins");
+  const copy = await jds.proposals.execute((await jds.proposals.prepareCreate({
+    title: "Copied", company: "Acme", location: null, rawText: "Copied by hand",
+    sourceUrl: null, required: [], preferred: [],
+  })).id);
+  assert.deepEqual(await save(idOf("3")), { jdId: copy.jdId, outcome: "already_saved" });
+});
+
 test("a saved job the user deleted is made again when it is saved again", async () => {
   const { harness, task, jds, save, idOf } = await world([job("1")]);
   await harness.leadDecisions.setSavedJob(task.id, idOf("1"), "deleted-since");

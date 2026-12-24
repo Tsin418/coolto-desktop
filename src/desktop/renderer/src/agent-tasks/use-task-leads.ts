@@ -23,12 +23,15 @@ export function useTaskLeads(api: DesktopApi, options: {
     busyId.value = leadId;
     error.value = undefined;
     notice.value = undefined;
+    const taskId = options.taskId();
+    // The user may open another task meanwhile: nothing about this one belongs there.
+    const left = () => options.taskId() !== taskId;
     try {
-      const result = await work(options.taskId());
+      const result = await work(taskId);
       await options.changed();
-      return result;
+      return left() ? undefined : result;
     } catch (cause) {
-      error.value = ipcErrorText(cause, "没有保存成功，请再试一次");
+      if (!left()) error.value = ipcErrorText(cause, "没有保存成功，请再试一次");
       return undefined;
     } finally {
       busyId.value = undefined;
