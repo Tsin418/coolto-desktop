@@ -49,7 +49,8 @@ export interface BrowserSaveJobsResult { items: Array<{ url: string; state: "sav
 export interface BrowserJobsShellApi {
   readPageJobs(): Promise<BrowserPageJobsView>;
   savePageJob(input: BrowserSaveJobInput): Promise<BrowserSaveJobResult>;
-  savePageJobs(input: { readId: string; urls: string[] }): Promise<BrowserSaveJobsResult>;
+  /** `fresh`: false for the further jobs of one click, which the host then treats as one batch. */
+  savePageJobs(input: { readId: string; urls: string[]; fresh?: boolean }): Promise<BrowserSaveJobsResult>;
   openJobInApp(jdId: string): void;
   /** Hands the form on the page to the chat, which asks for permission before it writes. */
   fillPageForm(): void;

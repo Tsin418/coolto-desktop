@@ -1,5 +1,12 @@
 export const answersMessages: Record<string, string> = {
   "常用回答": "Saved answers",
+  "已存 {done} / {total}": "Saved {done} of {total}",
+  "停下": "Stop",
+  "正在停下…": "Stopping…",
+  "{count} 个没存成": "{count} not saved",
+  "已停下，还有 {count} 个没有存": "Stopped; {count} not saved yet",
+  "已停下，还有 {count} 个没有存。": "Stopped; {count} not saved yet.",
+  "重试没存成的 {count} 个": "Retry the {count} not saved",
   "还没有岗位描述，补上后才能匹配经历、写岗位简历。": "No job description yet. Add it to match your experience or write a resume for this job.",
   "补上岗位描述": "Add job description",
   "找岗位的设置": "Job search settings",

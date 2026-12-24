@@ -15,6 +15,8 @@ export interface JobLinkPorts {
   stopped?(): boolean;
   /** Where something else saves jobs too, all of them share one line. */
   alone?: OneAtATime;
+  /** The jobs saved so far, where one list is saved in several calls. */
+  mine?: Set<string>;
 }
 
 export type OneAtATime = <T>(run: () => Promise<T>) => Promise<T>;
@@ -35,7 +37,7 @@ const AT_ONCE = 2;
 export async function saveJobLinks(links: readonly JobPageLink[], ports: JobLinkPorts): Promise<JobLinkResult[]> {
   const waiting = [...links];
   const results: JobLinkResult[] = [];
-  const mine = new Set<string>();
+  const mine = ports.mine ?? new Set<string>();
   const alone = ports.alone ?? oneAtATime();
   const next = async (): Promise<void> => {
     for (let link = waiting.shift(); link && !ports.stopped?.(); link = waiting.shift()) {

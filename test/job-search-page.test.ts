@@ -82,18 +82,44 @@ function actionsWith(jobSearch: Partial<DesktopApi["jobSearch"]>) {
   return { actions, events };
 }
 
-test("several jobs are saved at once; one that fails stays selected and says why", async () => {
-  const asked: string[][] = [];
-  const { actions, events } = actionsWith({ save: async (ids) => {
-    asked.push(ids);
-    return { saved: [{ id: "a", jdId: "jd-a" }], existing: [{ id: "b", jdId: "jd-b" }], failed: [{ id: "c", title: "产品经理", message: "暂时读不了，请稍后再试" }] };
+test("several jobs are saved one after another; one that fails stays selected and can be tried again", async () => {
+  const asked: string[] = [];
+  const seen: unknown[] = [];
+  let broken = true;
+  const { actions, events } = actionsWith({ save: async ([id]) => {
+    asked.push(id!);
+    seen.push(actions.progress.value && { ...actions.progress.value });
+    if (id === "c" && broken) return { saved: [], existing: [], failed: [{ id: "c", title: "产品经理", message: "暂时读不了，请稍后再试" }] };
+    const kept = [{ id: id!, jdId: `jd-${id}` }];
+    return { saved: id === "b" ? [] : kept, existing: id === "b" ? kept : [], failed: [] };
   } });
   for (const id of ["a", "b", "c"]) actions.pick(id, true);
   await actions.save([job("a"), job("b"), job("c"), job("d", { jdId: "jd-d" })]);
-  assert.deepEqual(asked, [["a", "b", "c"]], "a saved job is not saved again");
+  assert.deepEqual(asked, ["a", "b", "c"], "a saved job is not saved again");
+  assert.deepEqual(seen.at(-1), { done: 2, failed: 0, total: 3, stopping: false });
+  assert.equal(actions.progress.value, undefined);
   assert.deepEqual([...actions.picked.value], ["c"]);
   assert.deepEqual(actions.notice.value, { text: "已存 1 个岗位 · 1 个之前存过 · 1 个没存成：暂时读不了，请稍后再试", failed: true });
+  assert.deepEqual(actions.failures.value.map(({ job: failed, message }) => [failed.id, message]), [["c", "暂时读不了，请稍后再试"]]);
   assert.deepEqual(events.at(-1), ["saved", ["jd-a"]]);
+
+  broken = false;
+  await actions.retry();
+  assert.deepEqual(asked, ["a", "b", "c", "c"]);
+  assert.deepEqual([actions.failures.value, [...actions.picked.value]], [[], []]);
+});
+
+test("saving stops after the job in hand, and the others stay selected", async () => {
+  const asked: string[] = [];
+  const { actions } = actionsWith({ save: async ([id]) => {
+    asked.push(id!);
+    actions.stop();
+    return { saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] };
+  } });
+  for (const id of ["a", "b", "c"]) actions.pick(id, true);
+  await actions.save([job("a"), job("b"), job("c")]);
+  assert.deepEqual([asked, [...actions.picked.value]], [["a"], ["b", "c"]]);
+  assert.deepEqual(actions.notice.value, { text: "已存 1 个岗位 · 已停下，还有 2 个没有存", failed: false });
 });
 
 test("applying saves the job first, and opens the saved one when it exists", async () => {

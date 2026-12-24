@@ -9,7 +9,8 @@ const panelModule = "../src/desktop/renderer/src/browser-shell/use-page-jobs.js"
 const { usePageJobs } = (await import(panelModule)) as {
   usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabState | undefined): {
     open: Ref<boolean>; form: Ref<{ title: string }>; savedJob: Ref<string | undefined>; message: Ref<unknown>;
-    ticked: Ref<string[]>; toggle(): Promise<void>; save(): Promise<void>; saveChosen(): Promise<void>;
+    ticked: Ref<string[]>; toggle(): Promise<void>; save(): Promise<void>; saveChosen(): Promise<void>; stop(): void; retry(): Promise<void>;
+    progress: Ref<{ done: number; failed: number; total: number } | undefined>; failures: Ref<Array<{ title: string; message: string }>>;
   };
 };
 
@@ -83,4 +84,50 @@ test("one click keeps a job that was read whole, and only such a job", async () 
   await keep({ readId: "beside a list", job: job!, jobs: [{ url: "https://jobs.example/2", title: "Other", facts: "", saved: false }] });
   await keep({ readId: "kept before", job: { ...job!, saved: { jdId: "jd-0", completes: true } }, jobs: [] });
   assert.deepEqual(saved, ["whole"], "anything unsure waits for the button");
+});
+
+test("a list is saved two at a time, can be stopped, and what failed is listed and tried again", async () => {
+  const urls = [1, 2, 3, 4, 5].map((n) => `https://jobs.example/${n}`);
+  const asked: Array<{ url: string; fresh: boolean }> = [];
+  const answers: Array<() => void> = [];
+  let broken = true;
+  const tab = ref({ id: "t", url: "https://jobs.example/list" } as BrowserTabState);
+  const jobs = usePageJobs({
+    readPageJobs: async () => ({ readId: "r", jobs: urls.map((url, n) => ({ url, title: `Job ${n + 1}`, facts: "", saved: false })) }),
+    savePageJobs: ({ urls: [url], fresh }: { urls: string[]; fresh: boolean }) => new Promise((done) => {
+      asked.push({ url: url!, fresh });
+      answers.push(() => done(url === urls[1] && broken ? { items: [{ url, state: "failed" }], reason: "网页已不存在" } : { items: [{ url, state: "saved" }] }));
+    }),
+  } as unknown as BrowserJobsShellApi, () => tab.value);
+  const settle = () => new Promise((done) => { setTimeout(done); });
+  await jobs.toggle();
+  jobs.ticked.value = [...urls];
+  const saving = jobs.saveChosen();
+  assert.deepEqual(asked, [{ url: urls[0], fresh: true }, { url: urls[1], fresh: false }]);
+  answers.splice(0).forEach((answer) => answer());
+  await settle();
+  assert.deepEqual(jobs.progress.value && [jobs.progress.value.done, jobs.progress.value.failed, jobs.progress.value.total], [1, 1, 5]);
+
+  // Saving goes on when the panel is closed, and can still be stopped from the next one.
+  tab.value = { ...tab.value, url: "https://jobs.example/other" };
+  await nextTick();
+  assert.equal(jobs.progress.value?.total, 5);
+  jobs.stop();
+  answers.splice(0).forEach((answer) => answer());
+  await saving;
+  assert.equal(asked.length, 4, "the fifth was never asked for");
+  assert.deepEqual(jobs.message.value, { text: "已保存 3 个。 1 个没有存上：网页已不存在 已停下，还有 1 个没有存。", failed: true });
+
+  await jobs.toggle();
+  jobs.ticked.value = [urls[1]!];
+  broken = true;
+  const again = jobs.saveChosen();
+  answers.splice(0).forEach((answer) => answer());
+  await again;
+  assert.deepEqual(jobs.failures.value.map(({ title, message }) => [title, message]), [["Job 2", "网页已不存在"]]);
+  broken = false;
+  const retried = jobs.retry();
+  answers.splice(0).forEach((answer) => answer());
+  await retried;
+  assert.deepEqual([asked.at(-1)!.url, jobs.failures.value], [urls[1], []]);
 });

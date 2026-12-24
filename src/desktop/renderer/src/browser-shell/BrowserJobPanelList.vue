@@ -3,7 +3,7 @@ import type { BrowserListedJobView } from "@desktop/types";
 import type { usePageJobs } from "./use-page-jobs";
 
 const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
-const { busy, view, ticked, waiting, chosen, listing } = props.jobs;
+const { busy, view, ticked, waiting, chosen, listing, progress, failures } = props.jobs;
 
 const about = ({ company, location, facts }: BrowserListedJobView): string => [company, location, facts].filter(Boolean).join(" · ");
 </script>
@@ -24,7 +24,12 @@ const about = ({ company, location, facts }: BrowserListedJobView): string => [c
         </label>
       </li>
     </ul>
-    <div class="job-panel-actions">
+    <ul v-if="failures.length" class="job-panel-failures app-scrollbar" data-testid="save-failures">
+      <li v-for="{ url, title, message } in failures" :key="url"><strong>{{ title }}</strong> {{ message }}</li>
+    </ul>
+    <div v-if="!progress" class="job-panel-actions">
+      <button v-if="failures.length" class="job-panel-primary" type="button" :disabled="Boolean(busy)" @click="jobs.retry()">
+        {{ $tf('重试没存成的 {count} 个', { count: failures.length }) }}</button>
       <button class="job-panel-primary" type="button" :disabled="Boolean(busy) || !chosen.length" @click="jobs.saveChosen()">
         {{ busy ? $t('正在保存…') : chosen.length ? $tf('保存选中的 {count} 个', { count: chosen.length }) : $t('保存选中的岗位') }}
       </button>

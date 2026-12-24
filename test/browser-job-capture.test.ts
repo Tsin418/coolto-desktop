@@ -86,6 +86,21 @@ test("a list is ticked and saved; behind a sign-in the card is kept, and the job
   assert.equal(saved.length, 3);
 });
 
+test("one click saved in several calls asks a site that wants a sign-in once, even after the page was read again", async () => {
+  const asked: string[] = [];
+  const { capture, saved } = setup({ snapshot: snapshot({ url: `${SITE}/search?q=x`, title: "搜索结果", headings: [], text: "搜索结果" }), links: LIST }, async (url) => {
+    asked.push(url);
+    throw new NoJobOnPageError("login", { url, title: "", text: "" });
+  });
+  const view = await capture.read();
+  const one = (path: string, fresh: boolean) => capture.saveJobs({ readId: view.readId, urls: [`${SITE}${path}`], fresh });
+  await one("/job/1001.html", true);
+  await capture.read();
+  assert.deepEqual((await one("/job/1002.html", false)).items.map(({ state }) => state), ["card"]);
+  assert.deepEqual([asked.length, saved.length], [1, 2]);
+  await assert.rejects(one("/job/1003.html", true), /页面已经换了/u, "a new click needs the list that is open");
+});
+
 test("a job that is gone is not kept from its card, and the reason is told", async () => {
   const { capture } = setup({ snapshot: snapshot({ url: `${SITE}/search`, title: "搜索", headings: [], text: "搜索" }), links: LIST },
     async (url) => { throw new NoJobOnPageError("closed", { url, title: "", text: "" }); });

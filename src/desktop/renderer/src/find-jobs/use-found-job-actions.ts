@@ -3,8 +3,11 @@ import { computed, shallowRef } from "vue";
 import type { DesktopApi, FoundJobView } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 import { translate, translateFormat } from "../i18n/locale.js";
+import { inTurns } from "../lib/in-turns.js";
 
 export interface FoundJobText { id: string; text: string | undefined; error: string | undefined }
+export interface SaveProgress { done: number; failed: number; total: number; stopping: boolean }
+export interface SaveFailure { job: FoundJobView; message: string }
 
 /** What can be done with a found job: read it, save it, apply, or put it away. */
 export function useFoundJobActions(input: {
@@ -21,6 +24,8 @@ export function useFoundJobActions(input: {
   const picked = shallowRef<ReadonlySet<string>>(new Set());
   const busy = shallowRef(false);
   const notice = shallowRef<{ text: string; failed: boolean }>();
+  const progress = shallowRef<SaveProgress>();
+  const failures = shallowRef<readonly SaveFailure[]>([]);
 
   async function open(job: FoundJobView | undefined): Promise<void> {
     selected.value = job;
@@ -38,23 +43,50 @@ export function useFoundJobActions(input: {
     }
   }
 
-  /** Saves jobs that are not saved yet and returns the saved job of each. */
+  /** Saves jobs that are not saved yet and returns the saved job of each. One at a time, so it can be stopped. */
   async function save(jobs: readonly FoundJobView[]): Promise<Map<string, string>> {
     const known = new Map(jobs.flatMap((job) => job.jdId ? [[job.id, job.jdId] as const] : []));
     const missing = jobs.filter((job) => !job.jdId);
     if (!missing.length || busy.value) return known;
-    busy.value = true; notice.value = undefined;
+    busy.value = true; notice.value = undefined; failures.value = [];
+    const total = { done: 0, failed: 0, total: missing.length, stopping: false };
+    if (missing.length > 1) progress.value = total;
+    const added: string[] = [];
+    let existing = 0;
+    const lost: SaveFailure[] = [];
+    const step = (change: Partial<SaveProgress>): void => {
+      if (progress.value) progress.value = { ...progress.value, ...change };
+    };
     try {
-      const result = await api.jobSearch.save(missing.map(({ id }) => id));
-      for (const { id, jdId } of [...result.saved, ...result.existing]) { known.set(id, jdId); change([id], { jdId }); }
-      picked.value = new Set(result.failed.map(({ id }) => id));
-      notice.value = outcome(result);
-      if (result.saved.length) input.saved(result.saved.map(({ jdId }) => jdId));
-    } catch (cause) {
-      notice.value = { text: desktopErrorMessage(cause), failed: true };
-    } finally { busy.value = false; }
+      const left = await inTurns(missing, 1, () => Boolean(progress.value?.stopping), async (job) => {
+        try {
+          const result = await api.jobSearch.save([job.id]);
+          for (const { id, jdId } of [...result.saved, ...result.existing]) {
+            known.set(id, jdId); change([id], { jdId }); pick(id, false);
+          }
+          added.push(...result.saved.map(({ jdId }) => jdId));
+          existing += result.existing.length;
+          lost.push(...result.failed.map(({ message }) => ({ job, message })));
+        } catch (cause) {
+          lost.push({ job, message: desktopErrorMessage(cause) });
+        }
+        step({ done: added.length + existing, failed: lost.length });
+      });
+      // What was not saved stays picked, so one click goes on with it.
+      for (const { id } of [...left, ...lost.map(({ job }) => job)]) pick(id, true);
+      failures.value = lost;
+      notice.value = outcome({ saved: added.length, existing, failed: lost, left: left.length });
+      if (added.length) input.saved(added);
+    } finally { busy.value = false; progress.value = undefined; }
     return known;
   }
+
+  /** The job that is being saved right now is finished; no further one is begun. */
+  function stop(): void {
+    if (progress.value) progress.value = { ...progress.value, stopping: true };
+  }
+
+  function retry(): Promise<Map<string, string>> { return save(failures.value.map(({ job }) => job)); }
 
   async function apply(job: FoundJobView): Promise<void> {
     const jdId = (await save([job])).get(job.id);
@@ -87,17 +119,20 @@ export function useFoundJobActions(input: {
     if (selected.value && ids.includes(selected.value.id)) selected.value = { ...selected.value, ...value };
   }
 
-  function clear(): void { picked.value = new Set(); notice.value = undefined; }
+  function clear(): void { picked.value = new Set(); notice.value = undefined; failures.value = []; }
 
   const count = computed(() => picked.value.size);
-  return { selected, text, picked, count, busy, notice, open, save, apply, dismiss, openPage, pick, clear };
+  return { selected, text, picked, count, busy, notice, progress, failures, stop, retry, open, save, apply, dismiss, openPage, pick, clear };
 }
 
-function outcome(result: Awaited<ReturnType<DesktopApi["jobSearch"]["save"]>>): { text: string; failed: boolean } {
+function outcome(result: { saved: number; existing: number; failed: readonly SaveFailure[]; left: number }): { text: string; failed: boolean } {
+  const { saved, existing, failed, left } = result;
   const parts = [
-    result.saved.length ? translateFormat("已存 {count} 个岗位", { count: result.saved.length }) : "",
-    result.existing.length ? translateFormat("{count} 个之前存过", { count: result.existing.length }) : "",
-    result.failed.length ? translateFormat("{count} 个没存成：{reason}", { count: result.failed.length, reason: translate(result.failed[0]!.message) }) : "",
+    saved ? translateFormat("已存 {count} 个岗位", { count: saved }) : "",
+    existing ? translateFormat("{count} 个之前存过", { count: existing }) : "",
+    failed.length === 1 ? translateFormat("{count} 个没存成：{reason}", { count: 1, reason: translate(failed[0]!.message) }) : "",
+    failed.length > 1 ? translateFormat("{count} 个没存成", { count: failed.length }) : "",
+    left ? translateFormat("已停下，还有 {count} 个没有存", { count: left }) : "",
   ];
-  return { text: parts.filter(Boolean).join(" · "), failed: result.failed.length > 0 };
+  return { text: parts.filter(Boolean).join(" · "), failed: failed.length > 0 };
 }
