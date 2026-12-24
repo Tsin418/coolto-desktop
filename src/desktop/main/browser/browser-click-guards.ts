@@ -94,7 +94,10 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
     .join(" | ")
     .trim();
 
-  if (haystack && SUBMIT_TEXT_PATTERN.test(haystack) && !isHarmlessAnswer(hint)) {
+  if (hint.painted && shownBy(hint).length === 0) {
+    return { allow: false, reason: "这个按钮的字是画上去的，看不出它做什么，Agent 禁止点击；请让用户自己看清后再点" };
+  }
+  if (haystack && SUBMIT_TEXT_PATTERN.test(haystack) && !isHarmlessAnswer(hint) && !isRecordTitle(hint)) {
     return {
       allow: false,
       reason: `目标按钮文案疑似提交/发送（匹配到「${firstMatch(haystack, SUBMIT_TEXT_PATTERN)}」），Agent 禁止点击；请让用户手动点击最终提交按钮`,
@@ -105,7 +108,7 @@ function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): 
   if (command) return { allow: false, reason: `「${command.slice(0, 40)}」会送出或放弃申请，Agent 禁止点击；请让用户自己点` };
   const commits = isAnswerRole(hint) ? showsToOthers(shownBy(hint)) : commitWord(shownBy(hint));
   if (commits) {
-    return { allow: false, reason: `「${commits.slice(0, 40)}」是付款、授权、答复邀请或让别人看到资料，要由用户自己决定，Agent 禁止点击；请让用户自己点` };
+    return { allow: false, reason: `「${commits.slice(0, 40)}」一点就生效（付款、签约、开考、授权、答复邀请、让别人看到资料等），要由用户自己决定，Agent 禁止点击；请让用户自己点` };
   }
   const final = finalButtonWord(hint);
   if (final) {
@@ -205,6 +208,13 @@ function isHarmlessAnswer(hint: ClickTargetHint): boolean {
   if (!native && !hint.opensList && (["button", "input", "a"].includes(tag) || !CHOICE_ROLES.includes(hint.role ?? ""))) return false;
   const shown = [hint.ariaLabel, hint.text, hint.title, ...(hint.says ?? [])].map((v) => v?.trim()).filter(Boolean) as string[];
   return (native || shown.length > 0) && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
+}
+
+/** "投递记录" opens a list. */
+function isRecordTitle(hint: ClickTargetHint): boolean {
+  const shown = shownBy(hint);
+  return shown.length > 0 && shown.every((text) => /^(?:查看)?(?:我的)?(?:投递|申请|应聘)(?:记录|历史|进度|须知|指南|说明)$/u.test(text)) &&
+    !SUBMIT_TEXT_PATTERN.test([hint.name, hint.id, hint.testId].join(" "));
 }
 
 function finalButtonWord(hint: ClickTargetHint): string {

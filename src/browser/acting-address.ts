@@ -19,11 +19,15 @@ const POSTS_LAST = /\/(?:apply|send|apply-?(?:job|position|resume|now)|job-?appl
 const POSTS_QUERY = /[?&](?:op|action|act|do|method|cmd|operation|operation-name)=[^&]*(?:submit|apply-?(?:now|job)|deliver|toudi)/u;
 
 /** The last step of a form or a test, named by what the page then calls it. */
-const ENDS = /\/(?:[\w-]*(?:apply|application|survey|exam|assessment|questionnaire|quiz|resume|candidate|interview)[\w-]*)\/(?:[^/]+\/){0,2}(?:finish|finali[sz]e|complete|confirm|commit)\/?$/u;
+const ENDS = /\/(?:[\w-]*(?:apply|application|survey|exam|assessment|questionnaire|quiz|resume|candidate|interview)[\w-]*)\/(?!(?:pars\w+|files?|photos?|avatar|educations?|works?|projects?|sections?|items?)\/)(?:[^/]+\/){0,2}(?:finish|finali[sz]e|complete|confirm|commit)\/?$/u;
 const AND_SENDS = /(?:and|then)-?(?:submit|apply|deliver)/u;
+
+/** A message over an open socket that greets, applies or writes to somebody. */
+const SOCKET_SENDS = /"(?:type|cmd|event|action|op|method|kind|msg_?type)"\s*:\s*"[\w.:/-]*(?:greet(?:ing)?|start_?chat|chat_?start|apply|submit|toudi|deliver|send_?(?:msg|message|resume|greeting)|message|msg)"/u;
 
 /** The same rules for a script that runs in the page. */
 export const ADDRESS_RULES = {
+  socketSends: SOCKET_SENDS,
   acts: ACTS, actionQuery: ACTION_QUERY, onlyKeeps: ONLY_KEEPS, andSends: AND_SENDS, posts: POSTS, postsLast: POSTS_LAST, ends: ENDS, postsQuery: POSTS_QUERY,
 } as const;
 

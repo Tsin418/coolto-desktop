@@ -30,8 +30,13 @@ export interface PageFieldDescriptor {
 
 const USER_ONLY_AUTOCOMPLETE = /(?:^|\s)(?:bday(?:-day|-month|-year)?|sex|one-time-code|(?:current|new)-password|cc-[a-z-]+)(?=\s|$)/iu;
 /** The names a developer gives such fields, mostly the first letters of the words: "sfzh" is 身份证号. */
-const NAMED_IN_CODE = /^(?:(?:user|txt|input|cand(?:idate)?)[_-]?)?(?:sfz(?:h|hm|hao)?|shenfenzheng\w*|zjh(?:m)?|id_?card(?:_?(?:no|num|number))?|cert(?:ificate)?_?(?:no|num|number)|bank_?(?:card|account)\w*|yhk(?:h|hm)?|yhzh|csrq|csny|chushengriqi|xingbie|minzu|hyzk|hunyin\w*|zzmm|zhengzhimianmao)$/iu;
-const CREDENTIAL = /password|passcode|密码(?!学)|口令|\botp\b|one.?time (?:pass)?code|verification code|captcha|验证码|安全码/iu;
+const NAMED_IN_CODE = /^(?:(?:user|txt|input|cand(?:idate)?)[_-]?)?(?:sfz(?:h|hm|hao)?|shenfenzheng\w*|zjh(?:m)?|id_?card(?:_?(?:no|num|number))?|bank_?(?:card|account)\w*|yhk(?:h|hm)?|yhzh|csrq|csny|chushengriqi|xingbie|minzu|hyzk|hunyin\w*|zzmm|zhengzhimianmao)$/iu;
+/** "certNo" may as well be the number of a language certificate, so it counts only where the page says nothing else. */
+const MAYBE_IN_CODE = /^cert(?:ificate)?_?(?:no|num|number)$/iu;
+const JUST_ASKS = /^(?:请?(?:填写|输入|选择).{0,4}|[\x21-\x7e]*)$/u;
+const AS_A_SUBJECT = "(?!.{0,6}(?:产品|项目|经验|平台|系统|技术|业务|改造))";
+const CREDENTIAL = new RegExp(`password|passcode|密码(?!学)${AS_A_SUBJECT}|口令|\\botp\\b|one.?time (?:pass)?code|verification code|captcha|验证码${AS_A_SUBJECT}|安全码|密保` +
+  "|(?:\\b(?:api[ _-]?key|(?:access|auth|bearer|session)[ _-]?token|secret(?:[ _-]?key)?|private key|cookies?)|密钥|私钥|助记词)\\s*(?:[(（].*)?$", "iu");
 /**
  * Age and the other questions of a diversity survey. Only form fields are judged by these: an age
  * the user saved in "common answers" may still be kept there for copying.
@@ -49,6 +54,7 @@ export function isUserOnlyField(field: PageFieldDescriptor): boolean {
   if (field.statement ? isUserOnlyStatement(field.statement) : field.names.some(asksForSignature)) return true;
   if (field.caption && isUserOnlyButton(field.caption)) return true;
   if (field.names.some((name) => isUserOnlyFieldText(name) || isGenderChoice(name) || NAMED_IN_CODE.test(name.trim()))) return true;
+  if (field.names.some((name) => MAYBE_IN_CODE.test(name.trim())) && field.names.every((name) => JUST_ASKS.test(name.trim()))) return true;
   // "身份信息" captions the block that also holds the name and phone number.
   if (isUserOnlyFieldText(field.group.replace(/身份信息/gu, " "))) return true;
   if (remarkAsksPersonal(field.remark ?? "")) return true;

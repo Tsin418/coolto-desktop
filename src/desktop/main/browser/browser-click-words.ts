@@ -82,6 +82,8 @@ function goesAhead(hint: ClickTargetHint): boolean {
   if (!hint.question || hint.question.length > SHORT_WINDOW || ["option", "radio", "checkbox", "switch", "combobox"].includes(hint.role ?? "") ||
     hint.tagName.toLowerCase() === "input" && !["button", "submit"].includes(hint.type ?? "")) return false;
   const shown = shownBy(hint);
+  // "投递后 HR 会联系您" with "我知道了" only tells something.
+  if (!/[?？吗]|是否/u.test(hint.question) && shown.some((text) => /^(?:我)?知道了$|^got it$|^了解$/iu.test(withoutMarks(text)))) return false;
   return !shown.some((text) => OTHERWISE.test(withoutMarks(text)) || CLOSES.test(text)) && !CLOSES.test(hint.icon ?? "");
 }
 

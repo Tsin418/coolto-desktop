@@ -5,6 +5,7 @@ import type { FileUploadOutcome } from "../../../browser/types.js";
 import { uploadFileInput } from "./browser-file-uploader.js";
 import { readFormSnapshot, waitForStillForm } from "./browser-upload-settle.js";
 import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
+import { asksForOtherDocument } from "../../../browser/other-document.js";
 import { sendGuardOf } from "./browser-send-guard.js";
 import { assertUploadSendsNothing } from "./browser-user-only-fields.js";
 
@@ -22,6 +23,9 @@ export async function uploadPageFile(
   const label = await readFileFieldLabel(target.webContents, fillId);
   if (UPLOAD_SENDS.test(label)) {
     throw new Error(`「${label.slice(0, 60)}」选好文件就会直接投递，Agent 禁止代选；请让用户自己在网页上选择文件`);
+  }
+  if (registeredPaths?.length && asksForOtherDocument(label)) {
+    throw new Error(`「${label.slice(0, 60)}」要的不是简历，没有上传；这类材料请让用户自己在网页上选择文件`);
   }
   await assertUploadSendsNothing(target.webContents, fillId, label);
   const guard = sendGuardOf(target.webContents);

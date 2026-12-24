@@ -10,7 +10,7 @@ import {
 const ASK_PAGE_MS = 1_000;
 
 const guards = new WeakMap<WebContents, BrowserSendGuard>();
-const watched = new WeakSet<Session>();
+const watched = new WeakMap<Session, Set<BrowserSendGuard>>();
 
 export function sendGuardOf(contents: WebContents): BrowserSendGuard {
   const existing = guards.get(contents);
@@ -39,7 +39,10 @@ export class BrowserSendGuard {
     contents.on?.("will-navigate", (event, url) => {
       if (this.holdsBack(url)) event.preventDefault();
     });
-    if (contents.session?.webRequest) watchRequests(contents.session);
+    if (!contents.session?.webRequest) return;
+    const tabs = watchRequests(contents.session);
+    tabs.add(this);
+    contents.once?.("destroyed", () => tabs.delete(this));
   }
 
   /** Whether the page must not open this address now, here or in a new tab. */
@@ -52,10 +55,21 @@ export class BrowserSendGuard {
   /** Whether a request hands in the application, as far as its address and its body tell. */
   public judges(details: OnBeforeRequestListenerDetails): boolean {
     const { method, url, resourceType } = details;
+    // Opening a page is judged before it starts, where it can be held back without losing the form.
+    if (["mainFrame", "stylesheet", "font", "webSocket"].includes(resourceType)) return false;
     if (resourceType === "script") return /[?&](?:callback|jsonp\w*|cb)=/iu.test(url) && readSends(url);
     if (/^GET$/iu.test(method)) return resourceType === "subFrame" ? addressActs(url) : readSends(url);
     const body = sentBody(details);
     return requestSends(method, url) || bodySends(body) || this.#mode === "write" && createsApplication(method, url, body);
+  }
+
+  /** Whether a worker sent this for the page here. The user may be sending something in another tab of the same site. */
+  public ownsWorker({ referrer }: OnBeforeRequestListenerDetails): boolean {
+    if (!this.#isArmed() || !referrer) return false;
+    try {
+      const [from, page] = [new URL(referrer), new URL(this.contents.getURL())];
+      return from.origin === page.origin && (/\.m?js$/u.test(from.pathname) || from.pathname + from.search === page.pathname + page.search);
+    } catch { return false; }
   }
 
   /** Before every write and click. */
@@ -110,12 +124,15 @@ function sentBody({ method, url, uploadData }: OnBeforeRequestListenerDetails): 
   return uploadData.map(({ bytes }) => bytes?.subarray(0, BODY_READ).toString("utf8") ?? "").join("");
 }
 
-function watchRequests(session: Session): void {
-  if (watched.has(session)) return;
-  watched.add(session);
-  session.webRequest.onBeforeRequest({ urls: ["<all_urls>"], types: ["xhr", "ping", "subFrame", "script", "image"] }, (details, callback) => {
-    const guard = details.webContents && guards.get(details.webContents);
+function watchRequests(session: Session): Set<BrowserSendGuard> {
+  const known = watched.get(session);
+  if (known) return known;
+  const tabs = new Set<BrowserSendGuard>();
+  watched.set(session, tabs);
+  session.webRequest.onBeforeRequest({ urls: ["<all_urls>"] }, (details, callback) => {
+    const guard = details.webContents ? guards.get(details.webContents) : [...tabs].find((tab) => tab.ownsWorker(details));
     if (!guard?.judges(details)) return callback({});
     void guard.mustStop().then((stop) => callback(stop ? { cancel: true } : {}));
   });
+  return tabs;
 }

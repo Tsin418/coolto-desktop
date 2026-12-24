@@ -11,6 +11,8 @@ import { actOnWhatWasSeen } from "./browser-write-result.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
 import { goOnWord } from "./browser-go-on-words.js";
 import { whereItLeads } from "./browser-next-step.js";
+import { readableHint, shownBy } from "./browser-click-words.js";
+import { hidesFromOthers } from "./browser-commit-words.js";
 import type { ActiveTabContext, ActiveTabResolver } from "./browser-page-operator-ports.js";
 
 export interface PageClickOutcome {
@@ -32,9 +34,11 @@ export class BrowserPageClick {
   ) {}
 
   /** For an answer, such as an entry of a list. What opens another page is none, and would lose what is filled in. */
-  public async assertAllowed(ctx: ActiveTabContext, fillId: string): Promise<string | undefined> {
+  public async assertAllowed(ctx: ActiveTabContext, fillId: string, unticks = false): Promise<string | undefined> {
     const hint = await this.#hintOf(ctx, fillId);
     this.#judge(hint, ctx);
+    const hides = unticks ? hidesFromOthers(shownBy(readableHint(hint))) : "";
+    if (hides) throw new Error(`取消「${hides.slice(0, 40)}」会让别人看到用户的资料，要由用户自己决定，没有取消`);
     if ([hint, ...hint.reaches ?? []].some(({ leaves }) => leaves)) {
       throw new Error("leaves_page：这一项是打开另一个网页的链接，不是答案，没有点；点了会丢掉已经填好的内容");
     }

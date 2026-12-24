@@ -15,6 +15,7 @@ import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 import { BrowserPageClick, urlOf, type PageClickOutcome } from "./browser-page-click.js";
 import { readFileFieldLabel } from "./browser-file-label.js";
+import { sendGuardOf } from "./browser-send-guard.js";
 import { uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
@@ -133,6 +134,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
 
   public async scrollTo(fillId: string): Promise<void> {
     const ctx = this.#requireGranted();
+    // Some pages act on what comes into view.
+    await sendGuardOf(ctx.webContents).arm("write");
     await scrollPageToElement(ctx.webContents, fillId);
     this.gate.touch();
   }

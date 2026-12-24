@@ -32,7 +32,7 @@ const ASKS_FOR = new RegExp([
 const NOT_ASKED = /勿|不要|不必|无需|无须|不用|不得|避免|不可|不能|一致|相同|相符|为准|证[件]?上的?(?:姓名|名字)|入职(?:时|后|当天|前|再)|录用后|面试(?:时|后)|届时|稍后|\b(?:do not|don't|never|no need|without|not required|as (?:it )?(?:appears|shown|written|stated|on)|match(?:es)?|same as|once hired)\b/iu;
 
 /** A code sent to the phone, where nobody calls it a code. */
-const SENT_CODE = /(?:短信|手机|邮箱|邮件)[^。；]{0,24}\d ?位|\b\d[- ]digit (?:code|number|pin)\b[^.]{0,40}\b(?:text(?:ed)?|sent|emailed|phone)\b|\b(?:text(?:ed)?|sent|emailed)\b[^.]{0,40}\b\d[- ]digit\b/iu;
+const SENT_CODE = /(?:短信|(?:手机|邮箱|邮件)[^。；\n]{0,12}(?:发|收))[^。；\n]{0,24}(?<!\d)[4-8] ?位(?!手机|邮编|邮政)|\b\d[- ]digit (?:code|number|pin)\b[^.]{0,40}\b(?:text(?:ed)?|sent|emailed|phone)\b|\b(?:text(?:ed)?|sent|emailed)\b[^.]{0,40}\b\d[- ]digit\b/iu;
 
 /** Whether the help text of an ordinary looking field asks for something only the user enters. */
 export function remarkAsksPersonal(remark: string): boolean {

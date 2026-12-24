@@ -88,6 +88,18 @@ export function buildArmScript(mode: SendGuardMode): string {
           return submit.call(this);
         };
       }
+      const sockets = view.WebSocket && view.WebSocket.prototype;
+      if (sockets && !sockets[KEY]) {
+        const send = sockets.send;
+        sockets[KEY] = true;
+        sockets.send = function (data) {
+          if (state.armed && performance.now() - state.userAt >= ${USERS_MS} && typeof data === 'string' && rule('socketSends', data.slice(0, 4000))) {
+            state.stopped = true;
+            return undefined;
+          }
+          return send.call(this, data);
+        };
+      }
       // A form inside a web component tells only the component.
       const inner = (root) => Array.from(root.querySelectorAll('*')).forEach((el) => {
         if (!el.shadowRoot) return;

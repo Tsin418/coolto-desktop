@@ -44,7 +44,7 @@ export class BrowserPageWrites {
     const look = async () => {
       const { ctx } = await this.deps.requireField(fillId);
       // Any element can call itself a checkbox; this one is pressed like a button.
-      return { ctx, seen: await this.deps.clicks.assertAllowed(ctx, fillId) };
+      return { ctx, seen: await this.deps.clicks.assertAllowed(ctx, fillId, !checked) };
     };
     const first = await look();
     return this.#write(fillId, first.ctx, null, () => actOnWhatWasSeen(first, look,

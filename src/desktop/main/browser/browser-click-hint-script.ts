@@ -96,6 +96,10 @@ const ASKS_SCRIPT = `
     return '';
   }, '');`;
 
+const DESCRIBED_SCRIPT = `
+  const describedOf = (el) => fact(() => attr(el, 'aria-describedby').split(/\\s+/).filter(Boolean)
+    .map((id) => el.ownerDocument.getElementById(id)).map((node) => node ? String(node.textContent) : '').join(' ').trim().slice(0, 200), '');`;
+
 const DESCRIBE_SCRIPT = `
   const describe = (target, keepWords) => {
     const words = keepWords ? wordsOf(target).trim() : '';
@@ -126,6 +130,7 @@ const DESCRIBE_SCRIPT = `
       isAnswer: isAnswer(target),
       says: keepWords ? saysOf(target, words) : [],
       icon: keepWords && ['BUTTON', 'A'].includes(target.tagName) || attr(target, 'role') === 'button' ? iconOf(target, words + value) : '',
+      painted: keepWords && !hasWords(words + value) && (target.tagName === 'CANVAS' || !!target.querySelector('canvas')),
       opensList: attr(target, 'role') === 'combobox' || attr(target, 'aria-haspopup') === 'listbox',
       code: [attr(target, 'onclick'), /^\\s*javascript:/i.test(attr(target, 'href')) ? attr(target, 'href') : ''].join(' ').trim().slice(0, 400),
       drawing: keepWords && !hasWords(words + value) ? drawingOf(target) : [],
@@ -160,6 +165,7 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
   ${ANSWER_SCRIPT}
   ${NAMES_SCRIPT}
   ${ASKS_SCRIPT}
+  ${DESCRIBED_SCRIPT}
   ${DESCRIBE_SCRIPT}
   ${STEP_SCRIPT}
   ${DRAWING_SCRIPT}
@@ -178,7 +184,7 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
       .filter((item) => !['hidden', 'checkbox', 'radio', 'button', 'submit', 'search'].includes(item.type) &&
         item.value && item.value !== item.defaultValue).length,
     question: questionOf(target),
-    asks: asksOf(target),
+    asks: [asksOf(target), describedOf(target)].filter(Boolean).join(' '),
     steps: around.steps(target, () => target.ownerDocument.body.innerText),
     beside: around.beside(target),
     place: around.place(target),

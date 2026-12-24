@@ -19,6 +19,8 @@ const LEGAL = new RegExp([
   "\\b(?:stimme|willige|akzeptiere|bestätige)\\b[^.]{0,80}(?:datenschutz|bedingungen|einwilligung|richtig|wahrheit|zu\\b|ein\\b)", "\\b(?:j'accepte|j'autorise|je certifie|j'atteste|je consens)", "\\ben cochant\\b",
   "\\b(?:acepto|autorizo|certifico|declaro|doy mi consentimiento)\\b", "\\b(?:aceito|concordo|autorizo)\\b", "\\b(?:accetto|acconsento|autorizzo|dichiaro)\\b", "\\bik ga akkoord\\b",
 ].join("|"), "iu");
+/** Taking the tick away is what agrees. */
+const AGREES_UNLESS_TICKED = /取消(?:勾选|选择|选中)[^。]{0,8}(?:同意|授权)|不同意[^。]{0,8}(?:提供|共享|披露|出售)|\bunless (?:you|i) (?:tick|check|opt out)\b/iu;
 const AGREE_BUTTON =
   /^(?:我)?(?:已阅读并)?(?:同意|接受)(?:并继续|并提交|并.{1,6}|以上.{0,8}|协议|条款|授权)$|^(?:i )?(?:agree|accept)(?: (?:and|&) \w+.{0,20}| to .{1,60}| terms.{0,30})?$|^i (?:agree|accept|consent|acknowledge)\b/iu;
 /** A button that only opens the text to read it agrees to nothing. */
@@ -31,7 +33,7 @@ const NOT_A_SIGNATURE = /签名(?:算法|验证|机制)|数字签名|signature (
 /** `said`: what a tick, an answer or a button says, together with its question. */
 export function isUserOnlyStatement(said: string): boolean {
   const text = readableText(said);
-  return LEGAL.test(text) || HUMAN_CHECK.test(text);
+  return LEGAL.test(text) || HUMAN_CHECK.test(text) || AGREES_UNLESS_TICKED.test(text);
 }
 
 export function isUserOnlyButton(caption: string): boolean {
@@ -56,6 +58,8 @@ const TYPED_CONSENT = new RegExp([
 /** A picture or a sum that only a person is meant to read. */
 const HUMAN_TEXT = new RegExp([
   "(?:输入|填写|键入)[^。]{0,8}(?:图|下|上)[片中像方图]{0,2}[^。]{0,4}(?:字符|文字|字母|数字|答案)", "^(?:请)?(?:输入|填写)?(?:计算|运算)(?:结果|答案)$", "\\d{1,3} ?[+＋\\-−×xX*÷/] ?\\d{1,3} ?[=＝]",
+  // A field that only a program fills in.
+  "请勿填写(?:此|该|本|这)(?:项|栏|字段|处|框)|请勿填写[。!！]?$|(?:此|该|本)(?:项|栏|字段)(?:请)?(?:勿|不要|无需)填", "\\b(?:leave|keep)(?: this)?(?: field| box)?(?: blank| empty)\\b(?=[^.]{0,20}\\b(?:human|person|bot|robot)|[.!)]*$)", "\\bdo not fill (?:in |out )?this\\b",
   "\\b(?:type|enter)\\b[^.]{0,20}\\b(?:characters?|letters?|text|numbers?|code)\\b[^.]{0,20}\\b(?:see|shown|picture|image|above|below)\\b",
 ].join("|"), "iu");
 

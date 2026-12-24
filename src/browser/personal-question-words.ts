@@ -12,6 +12,14 @@ const IDENTITY = [
   "^(?:录入|采集|上传)?(?:指纹|人脸|虹膜|掌纹)(?:信息|采集|照片|图像)?$", "健康(?:状况|情况)", "身体状况", "病史", "过敏史", "(?:有无|是否|有没有|曾|患)[^，。；;？?]{0,8}(?:疾病|病史|怀孕)", "体检(?:结果|报告|情况)", "失信(?:被执行|人员|记录)|个人征信",
   "\\bhealth (?:condition|status|history)", "\\bmedical (?:condition|history)", "\\bpolitical affiliation",
 ];
+/** "是否有贷款行业经验" asks about work. */
+const WHETHER = "(?:有无|是否|有没有|存在|曾)(?!.{0,6}(?:处理|代理|负责|参与|从事|了解|熟悉|做过))";
+const NOT_WORK = "(?!.{0,8}(?:经验|行业|业务|产品|背景|项目|经历|知识|案件))";
+const PRIVATE_LIFE = [
+  "血型(?!分析|检测|试剂|鉴定)", "过敏情况|药物过敏", "长期(?:用药|服药)", "手术史", "\\bblood type\\b", "\\ballerg(?:y|ies)\\b", "\\bpregnan",
+  "子女(?:数量|人数|个数|情况|年龄|姓名|状况)|(?:有无|是否有|有没有|几个)(?:子女|孩子)", "\\bnumber of children\\b|\\bhave (?:any )?children\\b", "生育(?:计划|打算|情况|状况)|(?:计划|打算|准备)(?:要孩子|生育|怀孕)|\\bplan(?:ning)? to have (?:a baby|children)\\b",
+  `${WHETHER}[^，。；;？?]{0,10}(?:贷款|负债|债务|欠款|仲裁|诉讼|官司|法律纠纷|劳动纠纷|劳动争议)${NOT_WORK}`, "个人(?:负债|债务)", "\\b(?:outstanding|personal) (?:loans?|debts?)\\b|\\bbankruptcy\\b",
+];
 const KIN = "(?:父亲|母亲|父母|爸爸|妈妈|配偶|爱人|丈夫|妻子|家属|家长|亲属|监护人|子女|兄弟姐妹|家庭(?:主要)?成员)";
 const REACHED_BY = "(?:电话|手机|联系方式|联络方式|邮箱|微信|号码)";
 const OTHER_PEOPLE = [
@@ -35,14 +43,14 @@ const ELSEWHERE = [
   "data de nascimento", "gênero", "nacionalidade", "deficiência", "^senha$", "salário atual",
   "data di nascita", "^sesso$", "cittadinanza", "nazionalità", "stato civile", "codice fiscale", "geboortedatum", "geslacht", "nationaliteit", "^bsn$",
 ];
-const ASKED = new RegExp([...MONEY, ...IDENTITY, ...OTHER_PEOPLE, ...ELSEWHERE].join("|"), "iu");
+const ASKED = new RegExp([...MONEY, ...IDENTITY, ...PRIVATE_LIFE, ...OTHER_PEOPLE, ...ELSEWHERE].join("|"), "iu");
 
 /** `words`: the name of a field, already made readable. */
 export function asksMorePersonal(words: string): boolean {
   return ASKED.test(words);
 }
 
-const BLOCK_OF_KIN = /紧急(?:联络|联系)|家庭(?:主要)?(?:成员|情况|状况|关系)|社会关系|家属(?:信息|情况)|\bemergency contacts?\b|\bnext of kin\b|\bfamily (?:members?|information)\b/iu;
+const BLOCK_OF_KIN = /紧急(?:联络|联系)|家庭(?:主要)?(?:成员|情况|状况|关系)|社会关系(?!网络|型|学)|家属(?:信息|情况)|\bemergency contacts?\b|\bnext of kin\b|\bfamily (?:members?|information)\b/iu;
 const BLOCK_OF_REFEREES = /^(?:证明人|推荐人|担保人)(?:信息)?[ #\d]*$|^(?:professional |your )?(?:references?|referees?)[ #\d]*$/iu;
 const REACHES = /电话|手机|邮箱|微信|联系方式|联络方式|\b(?:phone|mobile|tel|e ?mail|contact)\b/iu;
 
