@@ -103,3 +103,9 @@ test("a backup made before the marks were kept restores the rest", async () => {
   await part.write();
   assert.deepEqual(await here.followedCompanies.settings(), { ...before, viewed: [] });
 });
+
+test("a backup whose marks are all here already changes nothing", () => {
+  const here = { ...emptySearchState(), dismissed: ["x/1", "x/2"], viewed: ["x/3", "x/4"] };
+  const merged = withSearchSettings(here, { ...here, dismissed: ["x/2"], viewed: ["x/4"] });
+  assert.deepEqual([merged.dismissed, merged.viewed], [here.dismissed, here.viewed]);
+});

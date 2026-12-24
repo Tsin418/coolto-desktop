@@ -39,7 +39,8 @@ export function withSearchSettings(here: SavedSearchState, kept: SearchSettings)
 
 /** Marks on found jobs from both; over the limit the ones made on this computer are the ones that stay. */
 function marks(kept: readonly string[], here: readonly string[]): string[] {
-  return [...new Set([...kept, ...here])].slice(-MAX_DISMISSED);
+  const mine = new Set(here);
+  return [...kept.filter((id) => !mine.has(id)), ...here].slice(-MAX_DISMISSED);
 }
 
 export interface SearchStateStore {
