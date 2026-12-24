@@ -121,7 +121,10 @@ export class ElectronAiProviderStore {
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error("系统安全存储不可用，拒绝保存 API Key");
     }
-    await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(saved)));
+    await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(saved))).catch((error: unknown) => {
+      // A clear that removed the folder under this write is not a failed save.
+      if (asked === clearGeneration) throw error;
+    });
     // The data on this computer was cleared meanwhile: the keys must not outlive that.
     if (asked !== clearGeneration) {
       await removeStored(dirname(this.#path));
