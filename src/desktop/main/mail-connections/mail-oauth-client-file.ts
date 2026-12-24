@@ -39,15 +39,15 @@ export class MailOAuthClientFile {
   public async set(provider: ConnectedInboxProvider, client: MailOAuthClient | undefined): Promise<void> {
     const next: SavedClients = { ...await this.read() };
     if (client) next[provider] = client; else delete next[provider];
+    const empty = Object.keys(next).length === 0;
+    // Before the old file makes way: with nothing to put in its place it stays.
+    if (!empty && !safeStorage.isEncryptionAvailable()) throw new Error("系统安全存储不可用，拒绝保存邮箱连接");
+    const content = empty ? null : safeStorage.encryptString(JSON.stringify(
+      scopedEnvelope(this.apiBaseUrl, this.ownerId, next),
+    ));
     if (this.#unreadable && !this.#clients) await keepAside(this.#path);
-    if (Object.keys(next).length === 0) {
-      await rm(this.#path, { force: true, maxRetries: 5 });
-    } else {
-      if (!safeStorage.isEncryptionAvailable()) throw new Error("系统安全存储不可用，拒绝保存邮箱连接");
-      await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(
-        scopedEnvelope(this.apiBaseUrl, this.ownerId, next),
-      )));
-    }
+    if (content) await writeFileDurably(this.#path, content);
+    else await rm(this.#path, { force: true, maxRetries: 5 });
     this.#clients = next;
   }
 

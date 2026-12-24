@@ -1,9 +1,12 @@
 import { computed, onBeforeUnmount, reactive, ref, watch, type Ref } from "vue";
 
 import type { ApplyMessage, ApplyPackage, ApplyResumeChoice, ApplyWay } from "@desktop/types";
+import { APPLY_WAYS } from "../../../../apply/apply-types";
 import { unfilledParts } from "../../../../apply/unfilled-parts";
+import { saveBeforeLeaving } from "../app/save-before-leaving";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { desktopApi } from "../lib/desktop-api";
+import { unsavedApplyWork } from "./unsaved-apply-work";
 
 type Saved = Omit<ApplyMessage, "updatedAt">;
 const SAVE_AFTER_MS = 600;
@@ -27,6 +30,12 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
   const writing = ref<string>();
   const error = ref("");
   const waiting = new Map<ApplyWay, ReturnType<typeof setTimeout> | undefined>();
+  const keyOf = (of: ApplyWay): string => `${jdId} ${of}`;
+  for (const of of APPLY_WAYS) {
+    if (!unsavedApplyWork.has(keyOf(of))) continue;
+    changed[of] = unsavedApplyWork.get(keyOf(of)) as Saved | null;
+    waiting.set(of, undefined);
+  }
 
   const saved = computed(() => savedText(way.value) ?? UNTOUCHED);
   const text = computed(() => {
@@ -71,9 +80,12 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
     // Field by field: a text that was read back also carries the time it was saved, which is refused.
     const message = value ? { subject: value.subject, body: value.body, by: value.by,
       sources: value.sources.map(({ id, title }) => ({ id, title })), doubts: [...value.doubts] } : null;
-    try { await desktopApi.apply.saveMessage({ jdId, way: of, message }); }
-    catch (cause) {
+    try {
+      await desktopApi.apply.saveMessage({ jdId, way: of, message });
+      if (changed[of] === value) unsavedApplyWork.delete(keyOf(of));
+    } catch (cause) {
       error.value = desktopErrorMessage(cause);
+      unsavedApplyWork.set(keyOf(of), changed[of]);
       // The next step, or leaving, tries once more.
       if (!waiting.has(of)) waiting.set(of, undefined);
     }
@@ -113,10 +125,10 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
   function usePlain(): void { replace(way.value, UNTOUCHED); }
 
   watch(way, () => { stop(); error.value = ""; });
-  // Quitting asks the page with this event first, so the last words are sent before the app goes.
-  const leaving = (): void => { void flush(); };
-  window.addEventListener("beforeunload", leaving);
-  onBeforeUnmount(() => { window.removeEventListener("beforeunload", leaving); stop(); void flush(); });
+  // What could not be saved the last time is tried again.
+  if (waiting.size > 0) void flush();
+  const forget = saveBeforeLeaving(flush);
+  onBeforeUnmount(() => { forget(); stop(); void flush(); });
 
   return { canUndo, edit, error, flush, missing, own, stop, text, undo, usePlain, write, writing };
 }

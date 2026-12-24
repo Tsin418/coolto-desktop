@@ -34,6 +34,7 @@ const leaving = new Set<() => void>();
   },
 };
 const base = "../src/desktop/renderer/src/apply/";
+const openFormsModule = "../src/desktop/renderer/src/app/open-forms.js";
 const { useApplyText } = await import(`${base}use-apply-text.js`) as any;
 const { useApplyActions } = await import(`${base}use-apply-actions.js`) as any;
 
@@ -100,6 +101,29 @@ test("quitting right after typing sends the words first", async () => {
   assert.equal(named("saveMessage").at(-1).message.body, "刚打完");
   page.unmount();
   assert.equal(leaving.size, 0);
+});
+
+test("words that could not be saved are asked about before quitting and are there when the job is opened again", async () => {
+  const { OpenForms } = await import(openFormsModule) as any;
+  const forms = new OpenForms();
+  answers.saveMessage = new Error("disk full");
+  const page = panel();
+  page.text.edit({ body: "写了很久的自荐信" });
+  assert.deepEqual(forms.titles(), [], "still on its way");
+  await page.text.flush();
+  assert.deepEqual(forms.titles(), ["去投递"]);
+  page.unmount();
+  await settle();
+  assert.deepEqual(forms.titles(), ["去投递"], "closing the panel does not save it");
+
+  delete answers.saveMessage;
+  const again = panel();
+  assert.equal(again.text.text.value.body, "写了很久的自荐信");
+  await settle();
+  assert.equal(named("saveMessage").at(-1).message.body, "写了很久的自荐信");
+  assert.deepEqual(forms.titles(), []);
+  again.unmount();
+  await settle();
 });
 
 test("a text the model wrote can be taken back, and a doubt goes when its words go", async () => {

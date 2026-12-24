@@ -2,10 +2,12 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 
 import type { ApplyPackage, ApplyReferral, ApplyResumeChoice, ApplyWay, JobRepositorySnapshot } from "@desktop/types";
 import { referralFor } from "../../../../apply/referral";
+import { saveBeforeLeaving } from "../app/save-before-leaving";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { desktopApi } from "../lib/desktop-api";
 import { applyResumeOptions, chosenResume } from "./apply-resume-options";
 import { carriedResume, nextWay, type ApplyCarried } from "./apply-carry";
+import { unsavedApplyWork } from "./unsaved-apply-work";
 
 /** The job, everything that can be sent to it, and what was chosen for it before. */
 export function useApplyJob(
@@ -26,7 +28,8 @@ export function useApplyJob(
   const resume = computed(() => chosenResume(resumes.value, pickedResume.value ?? ready.value?.draft.resume ?? null, carried.resume));
 
   /** Typed here or before; else who referred the user to this company before. */
-  const typedReferral = ref<ApplyReferral>();
+  const referralKey = `${jdId} contact`;
+  const typedReferral = ref(unsavedApplyWork.get(referralKey) as ApplyReferral | undefined);
   const ownReferral = computed(() => typedReferral.value ?? ready.value?.draft.referral);
   const referral = computed<ApplyReferral>(() => typedReferral.value ?? ready.value?.referral ?? { contact: "", code: "" });
   /** What goes into the record; see `referralFor`. */
@@ -38,7 +41,9 @@ export function useApplyJob(
   function typeReferral(value: ApplyReferral): void { typedReferral.value = { ...value }; }
   async function saveReferral(): Promise<void> {
     const typed = typedReferral.value;
-    if (typed) await desktopApi.apply.saveChoice({ jdId, referral: { ...typed } }).catch(() => undefined);
+    if (!typed) return;
+    await desktopApi.apply.saveChoice({ jdId, referral: { ...typed } }).then(
+      () => { unsavedApplyWork.delete(referralKey); }, () => { unsavedApplyWork.set(referralKey, { ...typed }); });
   }
 
   async function load(): Promise<void> {
@@ -92,15 +97,15 @@ export function useApplyJob(
 
   let unsubscribe: (() => void) | undefined;
   // The referral is saved when its field is left; quitting from inside the field must save it too.
-  const leaving = (): void => { void saveReferral(); };
+  let forget: (() => void) | undefined;
   onMounted(() => {
-    window.addEventListener("beforeunload", leaving);
+    forget = saveBeforeLeaving(saveReferral);
     unsubscribe = desktopApi.data.onChanged(() => void load());
     void load();
   });
   onBeforeUnmount(() => {
-    window.removeEventListener("beforeunload", leaving);
-    leaving();
+    forget?.();
+    void saveReferral();
     turn += 1;
     unsubscribe?.();
   });

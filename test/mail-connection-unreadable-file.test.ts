@@ -8,10 +8,11 @@ import test from "node:test";
 const userData = await mkdtemp(join(tmpdir(), "coolto-mail-unreadable-"));
 /** The OS key in use: bytes written under another one do not decrypt. */
 let osKey = "key-1";
+let encryption = true;
 (globalThis as Record<string, unknown>).__cooltoMailUnreadableStub = {
   app: { getPath: () => userData },
   safeStorage: {
-    isEncryptionAvailable: () => true,
+    isEncryptionAvailable: () => encryption,
     encryptString: (value: string) => Buffer.from(`${osKey}:${value}`, "utf8"),
     decryptString: (value: Buffer) => {
       const text = value.toString("utf8");
@@ -31,6 +32,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
 const { ElectronMailConnectionService } = await import(
   "../src/desktop/main/mail-connections/electron-mail-connection-service.js"
 );
+const { MailOAuthClientFile } = await import("../src/desktop/main/mail-connections/mail-oauth-client-file.js");
 test.after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
 
 const oauth = {
@@ -99,4 +101,21 @@ test("a file that cannot be opened right now is not replaced", async () => {
   await mkdir(path); // reading a directory fails with EISDIR/EPERM, as a locked file fails with EBUSY
   await assert.rejects(open("owner-locked").connect("outlook"), /EISDIR|EPERM|EACCES/u);
   await assert.rejects(open("owner-locked").list(), /EISDIR|EPERM|EACCES/u);
+});
+
+test("the saved sign-in of the app stays where it is while no new one can be written", async () => {
+  osKey = "key-1";
+  const client = { clientId: "mine", clientSecret: "secret" } as never;
+  const root = join(userData, "mail-connections");
+  const before = new Set(await readdir(root).catch(() => []));
+  await new MailOAuthClientFile("https://api.example", "owner-client").set("gmail", client);
+  const directory = join(root, (await readdir(root)).find((name) => !before.has(name))!);
+  osKey = "key-2";
+  encryption = false;
+  try {
+    await assert.rejects(new MailOAuthClientFile("https://api.example", "owner-client").set("outlook", client), /安全存储不可用/u);
+  } finally { encryption = true; }
+  assert.deepEqual(await readdir(directory), ["clients.coolto"]);
+  osKey = "key-1";
+  assert.deepEqual(Object.keys(await new MailOAuthClientFile("https://api.example", "owner-client").read()), ["gmail"]);
 });
