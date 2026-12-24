@@ -8,18 +8,18 @@
 .profile-form { display: flex; flex-direction: column; gap: 28px; }
 .profile-section { scroll-margin-top: 12px; }
 .profile-section h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }
-.profile-section > .profile-field-hint { margin-bottom: 12px; }
+.profile-form .profile-section > .profile-field-hint { margin-bottom: 12px; }
 .profile-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; }
 
 .profile-form-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--text-soft); font-size: 12px; }
 .profile-form-field b { color: var(--danger); }
 .profile-field-error { color: var(--danger); font-size: 11.5px; line-height: 1.45; }
-.profile-field-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.profile-form-field .profile-field-hint { font-size: 11.5px; }
+.profile-form .profile-field-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.profile-form .profile-form-field .profile-field-hint { font-size: 11.5px; }
 .profile-form-error { margin: 0; padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 12.5px; }
 .profile-form .profile-sync-banner { margin: 0; }
 
-.profile-missing {
+.profile-form .profile-missing {
   margin: 0;
   padding: 8px 10px 8px 12px;
   display: flex;
@@ -32,6 +32,11 @@
   color: var(--text);
   font-size: 12.5px;
 }
+
+/* On a dialog the page surface is the same color as the dialog itself in the dark. */
+.profile-dialog .profile-missing,
+.profile-dialog .profile-target-row { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.profile-dialog .profile-missing .small-secondary-button { background: color-mix(in srgb, var(--text) 9%, transparent); }
 
 .profile-targets { margin-bottom: 14px; }
 .profile-target-row { margin-bottom: 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface); }
