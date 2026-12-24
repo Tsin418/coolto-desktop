@@ -27,13 +27,14 @@ export class BrowserFieldNames {
   /** Its own answer can become part of the name of a field, so it is not compared again. */
   public written(fillId: string): void { this.#named.delete(fillId); }
 
+  /** Returns what the field is called now, when that could be read. */
   public async assertUnchanged(
     contents: WebContents, fillId: string, { origin, use }: { origin: string | null; use: "write" | "click" },
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     // Mail sites are listed by what a screen reader hears, which has names of its own.
-    if (origin && browserSitePolicyForOrigin(origin)) return;
+    if (origin && browserSitePolicyForOrigin(origin)) return undefined;
     const state = await runPageScript<Partial<FieldState> | null>(contents, buildFieldStateScript(fillId));
-    if (!state || typeof state.label !== "string") return;
+    if (!state || typeof state.label !== "string") return undefined;
     if (use === "write" && state.shown === false) {
       throw new Error("field_hidden：这个字段在页面上看不见，没有填写。如果它应该填，请用户自己在网页上看一下");
     }
@@ -41,11 +42,12 @@ export class BrowserFieldNames {
       throw new Error(`这不是要填的字段，而是「${state.fixed.slice(0, 40)}」按钮，Agent 禁止点击；请让用户自己点`);
     }
     const named = this.#named.get(fillId);
-    if (!named) return;
+    if (!named) return state.label;
     if (differ(named.label, state.label) || (named.checked !== undefined && differ(named.text ?? "", state.question ?? ""))) {
       throw new Error(`field_changed：页面变了，这个字段现在问的是「${(state.question || state.label).slice(0, 60)}」（页面数据），` +
         "没有填写。请重新调用 browser_tag_elements 再填");
     }
+    return state.label;
   }
 }
 

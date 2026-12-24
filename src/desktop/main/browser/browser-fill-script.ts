@@ -2,6 +2,7 @@ import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
 import { FIELD_FACTS_SCRIPT } from "./browser-field-facts-script.js";
 import { FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT } from "./browser-field-label-script.js";
 import { PRESS_SCRIPT } from "./browser-press-script.js";
+import { SEEN_SCRIPT } from "./browser-seen-script.js";
 
 /** Everything a write script needs to find, name, press and read a field. */
 export const FIELD_WRITE_SCRIPTS = [ELEMENT_HELPERS_SCRIPT, FIELD_LABEL_SCRIPT, PLAIN_CONTROL_SCRIPT,
@@ -25,8 +26,10 @@ export const TYPE_SCRIPT = `
     return value ? el.ownerDocument.execCommand('insertText', false, value)
       : el.ownerDocument.execCommand('delete');
   };
-  const typeText = async (el, value) => {
+  const typeText = async (el, value, isSame = () => true) => {
     enterField(el);
+    // The question can change once the field is entered.
+    if (!isSame()) throw new Error('changed');
     keyEvent(el, 'keydown', value);
     const lines = (text) => String(text || '').replace(/\\r\\n?/g, '\\n');
     if (el.isContentEditable) {
@@ -72,11 +75,12 @@ export const TYPE_SCRIPT = `
 `;
 
 /** Writes text and reports what the page holds afterwards, which can differ from what was typed. */
-export function buildFillScript(fillId: string, value: string, offerSuggestions = false): string {
+export function buildFillScript(fillId: string, value: string, offerSuggestions = false, label?: string): string {
   const text = JSON.stringify(value);
   return `(async () => {
   ${FIELD_WRITE_SCRIPTS}
   ${TYPE_SCRIPT}
+  ${SEEN_SCRIPT}
   let el = findEl(${JSON.stringify(fillId)});
   if (!el) return { ok: false, reason: 'element_not_found' };
   if (!el.isContentEditable) {
@@ -93,13 +97,16 @@ export function buildFillScript(fillId: string, value: string, offerSuggestions 
     /auto-?complete|typeahead|suggest|location-input/i.test(String(near.getAttribute('class') || '') + ' ' + el.id))) {
     return { ok: false, reason: 'offers_suggestions' };
   }
+  const known = ${JSON.stringify(label ?? null)};
+  const isSame = () => known === null || nameKey(fieldLabel(el).slice(0, 200)) === nameKey(known);
+  if (!isSame()) return { ok: false, reason: 'changed' };
   const read = (item) => item.isContentEditable ? String(item.innerText || '') : String(item.value || '');
   try {
     const valueBefore = read(el);
     const label = fieldLabel(el) || el.getAttribute('placeholder') || '';
     const elementType = el.isContentEditable ? 'contenteditable' : el.tagName === 'TEXTAREA' ? 'textarea' : 'input';
     const fields = fieldsIn(el.ownerDocument).length;
-    await typeText(el, ${text});
+    await typeText(el, ${text}, isSame);
     await pause(30);
     finishField(el);
     await pause(120);

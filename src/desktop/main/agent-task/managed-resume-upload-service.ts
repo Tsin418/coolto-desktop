@@ -75,6 +75,7 @@ export class ManagedResumeUploadService {
     const outcome = await this.browser.uploadFile(fillId, [staged.path]);
     return {
       uploaded: !outcome.cancelled,
+      ...(!outcome.cancelled && outcome.stopped ? { stopped: true } : {}),
       filename: staged.filename,
       sha256: staged.sha256,
       bytes: staged.bytes,

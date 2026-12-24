@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { BrowserPageOperator, FieldWriteOutcome } from "../../browser/types.js";
-import { describeWrite, preflightWriteAccess } from "./write-tool-helpers.js";
+import { describeWrite, preflightWriteAccess, STOPPED_NOTE } from "./write-tool-helpers.js";
 
 const parameters = Type.Object({
   fields: Type.Array(Type.Object({
@@ -73,8 +73,8 @@ async function fillOne(operator: BrowserPageOperator, { fillId, value, values, c
     // A second press would take the answer back.
     if (kind === "picked") return { label: "", notes: "页面上本来就选中了它，没有再点。" };
     // The click is judged like every other one.
-    await operator.clickElement(fillId);
-    return { label: "", notes: "" };
+    const { stopped } = await operator.clickElement(fillId);
+    return { label: "", notes: stopped ? `${STOPPED_NOTE}。` : "" };
   }
   if (values?.length) {
     if (kind !== "list") throw new Error("values 只用于多选下拉；这个字段请传 value");

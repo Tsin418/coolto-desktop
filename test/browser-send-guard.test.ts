@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import test from "node:test";
+import vm from "node:vm";
+
+import { requestSends } from "../src/browser/acting-address.js";
+import { sendGuardOf } from "../src/desktop/main/browser/browser-send-guard.js";
+import { buildArmScript, buildStoppedScript, buildTypingScript, type SendGuardMode } from "../src/desktop/main/browser/browser-send-guard-script.js";
+import { miniPage, type MiniElement, type MiniNode } from "./support/mini-dom.js";
+
+// Answering the last question must not hand in the application; what the user sends is never held up.
+
+const el = (tag: string, attrs: Record<string, string> = {}, ...children: (MiniNode | string)[]): MiniNode => ({ tag, attrs, children });
+type Listener = (event: Record<string, unknown>) => void;
+
+/** A page with one form, whose own code can submit it as `form.submit()` or as a pressed button. */
+function formPage(attrs: Record<string, string>, ...inner: (MiniNode | string)[]) {
+  const { document } = miniPage(el("form", attrs, ...inner), el("iframe", { name: "hidden-upload" }));
+  const listeners = new Map<string, Listener[]>();
+  let sent = 0;
+  let clock = 10_000;
+  class HTMLFormElement { submit(): void { sent += 1; } }
+  const window: Record<string, unknown> = { document, HTMLFormElement,
+    addEventListener: (name: string, listener: Listener) => listeners.set(name, [...listeners.get(name) ?? [], listener]) };
+  const form = document.querySelector("form")!;
+  for (const frame of document.querySelectorAll("iframe") as (MiniElement & { name: string })[]) assert.equal(frame.name, "hidden-upload");
+  Object.assign(document, { baseURI: "https://hr.example/form" });
+  const run = (script: string): unknown => vm.runInNewContext(script, { window, document, URL, performance: { now: () => clock } });
+  return {
+    arm: (mode: SendGuardMode) => run(buildArmScript(mode)), run,
+    stopped: () => run(buildStoppedScript()),
+    submitByCode: () => { HTMLFormElement.prototype.submit.call(form as never); return sent; },
+    submitEvent: (submitter: MiniElement | null) => {
+      let isHeld = false;
+      for (const listener of listeners.get("submit") ?? []) {
+        listener({ target: form, submitter, preventDefault: () => { isHeld = true; }, stopImmediatePropagation: () => undefined });
+      }
+      return isHeld;
+    },
+    userPresses: (path: unknown[] = []) => { for (const listener of listeners.get("pointerdown") ?? []) listener({ isTrusted: true, composedPath: () => path }); },
+    later: () => { clock += 5_000; },
+    button: () => document.querySelector("button")!,
+  };
+}
+const POST = { method: "post", action: "/profile" };
+
+test("a form that submits itself once a question is answered is held back, and says so once", () => {
+  const page = formPage(POST, el("input"), el("button", {}, "提交申请"));
+  page.arm("write");
+  assert.equal(page.submitByCode(), 0);
+  assert.equal(page.submitEvent(page.button()), true);
+  assert.equal(page.stopped(), true);
+  assert.equal(page.stopped(), false);
+});
+
+test("what the user presses goes out, also right after the assistant wrote something", () => {
+  const page = formPage(POST, el("input"), el("button", {}, "提交申请"));
+  page.arm("write");
+  page.userPresses();
+  assert.equal(page.submitEvent(page.button()), false);
+  // The assistant writes the next field between the press and the submission.
+  page.arm("write");
+  assert.equal(page.submitByCode(), 1);
+  page.later();
+  page.arm("write");
+  assert.equal(page.submitByCode(), 1, "but not on the page's own account later");
+});
+
+test("a click on the review the app draws, and keys of the assistant, are no press on the page", () => {
+  const page = formPage(POST, el("button", {}, "提交申请"));
+  page.arm("write");
+  page.userPresses([{ matches: (selector: string) => selector.includes("__coolto_review") }]);
+  assert.equal(page.submitByCode(), 0);
+  page.run(buildTypingScript(true));
+  page.userPresses();
+  assert.equal(page.submitByCode(), 0);
+});
+
+test("pages that only reload for the next list, search or upload keep working", () => {
+  const cases: [string, ReturnType<typeof formPage>][] = [
+    ["a filter", formPage({ action: "/jobs" }, el("select"))],
+    ["a search box", formPage({ role: "search" }, el("input"))],
+    ["a file sent through a hidden frame", formPage({ method: "post", action: "/file", target: "hidden-upload" }, el("input", { type: "file" }))],
+    ["an ASP.NET list", formPage(POST, { tag: "input", attrs: { name: "__EVENTTARGET" }, value: "ddlProvince" }, el("select"))],
+  ];
+  for (const [name, page] of cases) {
+    page.arm("write");
+    assert.equal(page.submitByCode(), 1, name);
+  }
+});
+
+test("a pressed button may turn the page, and still not send the application", () => {
+  const next = formPage(POST, el("button", {}, "保存"));
+  next.arm("click");
+  assert.equal(next.submitByCode(), 1);
+  const last = formPage(POST, el("button", {}, "提交申请"));
+  last.arm("click");
+  assert.equal(last.submitByCode(), 0);
+  const acting = formPage({ method: "post", action: "/apply/submit" }, el("button", {}, "保存"));
+  acting.arm("click");
+  assert.equal(acting.submitByCode(), 0);
+});
+
+test("requests that hand in an application are told from those that keep a draft", () => {
+  for (const path of ["/api/apply/submit", "/resume/toudi", "/api/application/submitApplication", "/api?op=ApiSubmitJobApplication", "/apply",
+    "/api/draft/submit", "/api/resume/saveAndSubmit", "/api/submit?log=1", "/friend/add"]) {
+    assert.equal(requestSends("POST", `https://hr.example${path}`), true, path);
+  }
+  for (const path of ["/api/application/12/draft", "/api/apply/save", "/api/apply/autosave", "/api/submit/validate", "/upload/resume", "/api/resume/parse",
+    "/track/submit_click", "/api/profile", "/graphql"]) {
+    assert.equal(requestSends("POST", `https://hr.example${path}`), false, path);
+  }
+  assert.equal(requestSends("GET", "https://hr.example/api/apply/submit"), false);
+});
+
+/** The parts of a tab the guard listens to. `inPage`: whether the page itself says that it is still guarded. */
+function tab() {
+  let onRequest: ((details: object, callback: (answer: { cancel?: boolean }) => void) => void) | undefined;
+  const session = { webRequest: { onBeforeRequest: (_filter: unknown, listener: typeof onRequest) => { onRequest = listener; } } };
+  const contents = Object.assign(new EventEmitter(), { session, isDestroyed: () => false, isCrashed: () => false, executeJavaScript: async () => false });
+  return {
+    contents, guard: sendGuardOf(contents as never),
+    leaves: (url: string) => { let isHeld = false; contents.emit("will-navigate", { preventDefault: () => { isHeld = true; } }, url); return isHeld; },
+    posts: (url: string) => new Promise<boolean>((done) => onRequest!({ webContents: contents, method: "POST", url, resourceType: "xhr" }, ({ cancel }) => done(cancel === true))),
+  };
+}
+
+test("an address that submits is not opened by the page after a write, but by the user it is", async () => {
+  const { contents, guard, leaves, posts } = tab();
+  assert.equal(leaves("https://hr.example/apply/submit"), false, "nothing was written yet");
+  await guard.arm("write");
+  assert.equal(leaves("https://hr.example/apply/submit?id=1"), true);
+  assert.equal(await guard.takeStopped(), true);
+  assert.equal(leaves("https://hr.example/apply/step-2"), false);
+  assert.equal(await posts("https://hr.example/api/apply/submit"), true);
+  assert.equal(await posts("https://hr.example/api/apply/draft"), false);
+  contents.emit("before-mouse-event", {}, { type: "mouseDown" });
+  assert.equal(await posts("https://hr.example/api/apply/submit"), false);
+  assert.equal(leaves("https://hr.example/apply/submit"), false);
+});
+
+test("keys the assistant presses do not end the guard, those of the user do", async () => {
+  const { contents, guard, leaves } = tab();
+  await guard.arm("write");
+  await guard.typing(() => { contents.emit("before-input-event", {}, { type: "keyDown" }); });
+  assert.equal(leaves("https://hr.example/toudi"), true);
+  contents.emit("before-input-event", {}, { type: "keyDown" });
+  assert.equal(leaves("https://hr.example/toudi"), false);
+});

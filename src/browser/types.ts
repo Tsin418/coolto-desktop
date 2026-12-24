@@ -74,6 +74,8 @@ export interface FieldWriteOutcome {
   waiting?: boolean;
   /** Entries the page suggested, none of which says the value: the typed text was kept. */
   offered?: string[];
+  /** The page wanted to send the application because of the answer, and was held back. */
+  stopped?: boolean;
 }
 
 /** A required question without an answer; `personal` ones are for the user alone. */
@@ -132,7 +134,7 @@ export interface BrowserFieldWriteRecord {
  */
 export type FileUploadOutcome =
   | { cancelled: true }
-  | { cancelled: false; filenames: string[]; fileCount: number };
+  | { cancelled: false; filenames: string[]; fileCount: number; /** As with a written field. */ stopped?: boolean };
 
 /** B4: Overlay 逐字段决策。pending = 尚未处理；accepted/rejected 由用户点击产生。 */
 export type FieldReviewDecision = "pending" | "accepted" | "rejected";
@@ -181,7 +183,7 @@ export interface BrowserPageOperator {
   selectOption(fillId: string, value: string): Promise<FieldWriteOutcome | void>;
   setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome | void>;
   /** openedTabIds：点击期间页面新开的后台标签页（弹窗不会抢走当前标签页）；openedUrl：按链接打开了申请表。 */
-  clickElement(fillId: string): Promise<{ openedTabIds: string[]; openedUrl?: string }>;
+  clickElement(fillId: string): Promise<{ openedTabIds: string[]; openedUrl?: string; stopped?: boolean }>;
   scrollTo(fillId: string): Promise<void>;
   /**
    * B5: 向原生 `<input type=file>` 上传本地文件。弹出系统文件选择框让用户

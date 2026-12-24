@@ -1,0 +1,88 @@
+import type { FieldWriteOutcome } from "../../../browser/types.js";
+import type { BrowserFillLog } from "./browser-fill-log.js";
+import { fillPageField, selectPageOption, setPageChecked, type WriteFieldMeta } from "./browser-content-writer.js";
+import type { BrowserFieldNames } from "./browser-field-state.js";
+import { readExactFieldValue } from "./browser-live-values.js";
+import type { BrowserMissedFields } from "./browser-missed-fields.js";
+import { urlOf, type BrowserPageClick } from "./browser-page-click.js";
+import type { ActiveTabContext } from "./browser-page-operator-ports.js";
+import { sendGuardOf } from "./browser-send-guard.js";
+import { assertNoPrivateNumber, assertNotUserOnlyField } from "./browser-user-only-fields.js";
+import { actOnWhatWasSeen } from "./browser-write-result.js";
+
+export interface PageWriteDeps {
+  clicks: BrowserPageClick;
+  fillLog: BrowserFillLog;
+  missed: BrowserMissedFields;
+  names: BrowserFieldNames;
+  /** The tab that may be written to; throws when writing was not allowed or has ended. */
+  requireGranted(): ActiveTabContext;
+  /** The same for one field: also refuses what only the user may answer. `label`: what it is called now. */
+  requireField(fillId: string): Promise<{ ctx: ActiveTabContext; label?: string | undefined }>;
+  onWritten(tabId: string): void;
+}
+
+type EntryCheck = (entryId: string) => Promise<void>;
+
+/** Puts answers into the fields of a page and notes them for the review. */
+export class BrowserPageWrites {
+  public constructor(private readonly deps: PageWriteDeps) {}
+
+  public fill(fillId: string, value: string): Promise<FieldWriteOutcome> {
+    assertNoPrivateNumber(value);
+    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, value, this.#entryCheck(ctx), label));
+  }
+
+  public select(fillId: string, value: string): Promise<FieldWriteOutcome> {
+    assertNoPrivateNumber(value);
+    return this.#answer(fillId, (ctx, label) => selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx), label));
+  }
+
+  public async check(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
+    const look = async () => {
+      const { ctx } = await this.deps.requireField(fillId);
+      // Any element can call itself a checkbox; this one is pressed like a button.
+      return { ctx, seen: await this.deps.clicks.assertAllowed(ctx, fillId) };
+    };
+    const first = await look();
+    return this.#write(fillId, first.ctx, null, () => actOnWhatWasSeen(first, look,
+      ({ ctx, seen }) => setPageChecked(ctx.webContents, fillId, checked, seen)));
+  }
+
+  async #answer(
+    fillId: string, write: (ctx: ActiveTabContext, label: string | undefined) => Promise<WriteFieldMeta>,
+  ): Promise<FieldWriteOutcome> {
+    const look = () => this.deps.requireField(fillId);
+    const first = await look();
+    const valueBefore = await readExactFieldValue(first.ctx.webContents, fillId);
+    return this.#write(fillId, first.ctx, valueBefore, () => actOnWhatWasSeen(first, look, ({ ctx, label }) => write(ctx, label)));
+  }
+
+  /** Runs the write, during which the page may send nothing, and notes what it left behind. */
+  async #write(
+    fillId: string, ctx: ActiveTabContext, exactBefore: string | null, write: () => Promise<WriteFieldMeta>,
+  ): Promise<FieldWriteOutcome> {
+    const guard = sendGuardOf(ctx.webContents);
+    await guard.arm("write");
+    const meta = await this.deps.missed.watch(ctx, fillId, write);
+    const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting, offered } = meta;
+    this.deps.names.written(fillId);
+    this.deps.fillLog.record(fillId, {
+      elementType, label, valueAfter, ...(problem ? { problem } : {}),
+      valueBefore: elementType === "choice" ? valueBefore : exactBefore ?? valueBefore,
+    }, ctx.tabId, urlOf(ctx.webContents));
+    this.deps.onWritten(ctx.tabId);
+    const stopped = await guard.takeStopped();
+    return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}), ...(offered ? { offered } : {}),
+      ...(stopped ? { stopped } : {}) };
+  }
+
+  /** What a list or calendar shows is judged like every click before it is pressed. */
+  #entryCheck(ctx: ActiveTabContext): EntryCheck {
+    return async (entryId) => {
+      await assertNotUserOnlyField(ctx.webContents, entryId);
+      await this.deps.clicks.assertAllowed(ctx, entryId);
+      this.deps.requireGranted();
+    };
+  }
+}

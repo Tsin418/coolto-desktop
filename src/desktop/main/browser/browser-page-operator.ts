@@ -10,15 +10,7 @@ import type {
   PageObservationNotes,
   WriteAccessCheck,
 } from "../../../browser/types.js";
-import {
-  fillPageField,
-  readRawSummaries,
-  scrollPageToElement,
-  selectPageOption,
-  setPageChecked,
-  tagPageElements,
-  type WriteFieldMeta,
-} from "./browser-content-writer.js";
+import { readRawSummaries, scrollPageToElement, tagPageElements } from "./browser-content-writer.js";
 import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 import { BrowserPageClick, urlOf, type PageClickOutcome } from "./browser-page-click.js";
@@ -29,9 +21,9 @@ import { BrowserFillLog } from "./browser-fill-log.js";
 import { BrowserMissedFields } from "./browser-missed-fields.js";
 import { readFieldKind } from "./browser-field-kind.js";
 import { BrowserFieldNames } from "./browser-field-state.js";
-import { readExactFieldValue } from "./browser-live-values.js";
 import { observationNotes, openFieldsOf } from "./browser-open-fields.js";
 import { BrowserPageAccessState } from "./browser-page-access-state.js";
+import { BrowserPageWrites } from "./browser-page-writes.js";
 import { changedAnswers } from "./browser-written-check.js";
 import type {
   ActiveTabContext, ActiveTabResolver, FilePicker, ReviewStarter, WriteAccessLifecycle,
@@ -45,6 +37,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #clicks: BrowserPageClick;
   readonly #missed = new BrowserMissedFields();
   readonly #names = new BrowserFieldNames();
+  readonly #writes: BrowserPageWrites;
   /** The grant can move to another tab while the user is still reviewing this one. */
   #reviewedTabId: string | null = null;
   /** The tab that was written last: its fields can still be shown after the review. */
@@ -57,6 +50,15 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     private readonly filePicker: FilePicker,
   ) {
     this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, lifecycle.onNextLeft);
+    this.#writes = new BrowserPageWrites({
+      clicks: this.#clicks, fillLog: this.#fillLog, missed: this.#missed, names: this.#names,
+      requireGranted: () => this.#requireGranted(), requireField: (fillId) => this.#requireWritableField(fillId),
+      onWritten: (tabId) => {
+        this.#filledTabId = tabId;
+        this.gate.touch();
+        this.lifecycle.onWritten?.();
+      },
+    });
     this.#accessState = new BrowserPageAccessState(
       gate, () => { this.#fillLog.clear(); this.#missed.clear(); }, lifecycle.onRevoked,
     );
@@ -113,53 +115,17 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     return readFieldKind(this.#requireGranted().webContents, fillId);
   }
   public async fillField(fillId: string, value: string): Promise<FieldWriteOutcome> {
-    const ctx = await this.#requireWritableField(fillId);
-    const valueBefore = await readExactFieldValue(ctx.webContents, fillId);
-    const meta = await this.#missed.watch(ctx, fillId, () => fillPageField(ctx.webContents, fillId, value, this.#entryCheck(ctx)));
-    return this.#written(fillId, meta, ctx, valueBefore);
+    return this.#writes.fill(fillId, value);
   }
-
   public async selectOption(fillId: string, value: string): Promise<FieldWriteOutcome> {
-    const ctx = await this.#requireWritableField(fillId);
-    const valueBefore = await readExactFieldValue(ctx.webContents, fillId);
-    const meta = await this.#missed.watch(ctx, fillId, () => selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx)));
-    return this.#written(fillId, meta, ctx, valueBefore);
+    return this.#writes.select(fillId, value);
   }
-
   public async setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
-    const ctx = await this.#requireWritableField(fillId);
-    // Any element can call itself a checkbox; this one is pressed like a button.
-    await this.#clicks.assertAllowed(ctx, fillId);
-    const meta = await this.#missed.watch(ctx, fillId, () => setPageChecked(ctx.webContents, fillId, checked));
-    return this.#written(fillId, meta, ctx, null);
-  }
-
-  /** What a list or calendar shows is judged like every click before it is pressed. */
-  #entryCheck(ctx: ActiveTabContext): (entryId: string) => Promise<void> {
-    return async (entryId) => {
-      await assertNotUserOnlyField(ctx.webContents, entryId);
-      await this.#clicks.assertAllowed(ctx, entryId);
-      this.#requireGranted();
-    };
-  }
-
-  #written(
-    fillId: string, meta: WriteFieldMeta, ctx: ActiveTabContext, exactBefore: string | null,
-  ): FieldWriteOutcome {
-    const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting, offered } = meta;
-    this.#filledTabId = ctx.tabId;
-    this.#names.written(fillId);
-    this.#fillLog.record(fillId, {
-      elementType, label, valueAfter, ...(problem ? { problem } : {}),
-      valueBefore: elementType === "choice" ? valueBefore : exactBefore ?? valueBefore,
-    }, ctx.tabId, urlOf(ctx.webContents));
-    this.gate.touch();
-    this.lifecycle.onWritten?.();
-    return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}), ...(offered ? { offered } : {}) };
+    return this.#writes.check(fillId, checked);
   }
 
   public async clickElement(fillId: string): Promise<PageClickOutcome> {
-    const ctx = await this.#requireWritableField(fillId, "click");
+    const { ctx } = await this.#requireWritableField(fillId, "click");
     const outcome = await this.#clicks.click(ctx, fillId);
     this.gate.touch();
     return outcome;
@@ -238,12 +204,12 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   }
 
   /** Also refuses fields only the user may answer; re-checks access after reading the page. */
-  async #requireWritableField(fillId: string, use: "write" | "click" = "write"): Promise<ActiveTabContext> {
+  async #requireWritableField(fillId: string, use: "write" | "click" = "write"): Promise<{ ctx: ActiveTabContext; label?: string | undefined }> {
     const { tabId, origin, webContents } = this.#requireGranted();
     await assertNotUserOnlyField(webContents, fillId);
-    await this.#names.assertUnchanged(webContents, fillId, { origin, use });
-    const current = this.#requireGranted();
-    if (current.tabId !== tabId) throw new Error("活跃标签页已变化，请重新观察");
-    return current;
+    const label = await this.#names.assertUnchanged(webContents, fillId, { origin, use });
+    const ctx = this.#requireGranted();
+    if (ctx.tabId !== tabId) throw new Error("活跃标签页已变化，请重新观察");
+    return { ctx, label };
   }
 }

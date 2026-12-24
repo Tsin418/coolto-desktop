@@ -4,10 +4,15 @@ import type {
   BrowserKeyModifier,
   BrowserKeypressRequest,
 } from "../../../browser/agent-control-types.js";
+import { plainWords } from "../../../browser/plain-words.js";
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
 import { runPageScript } from "./browser-page-script.js";
+import { readClickTargetHint } from "./browser-press-writer.js";
+import { sendGuardOf } from "./browser-send-guard.js";
+import { shortCommand, SUBMIT_TEXT_PATTERN } from "./browser-send-words.js";
 import { assertFocusNotUserOnlyField, assertNotUserOnlyField } from "./browser-user-only-fields.js";
 
+const SENDS_ON_ITS_OWN = "网页随即想把申请送出去，已经拦下，没有送出。请告诉用户这一点，由用户自己核对并提交";
 const NAMED_KEYS = new Set([
   "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
   "PageUp", "PageDown", "Home", "End", "Backspace", "Delete",
@@ -54,12 +59,17 @@ export async function performAgentKeypress(
   }
   // Focusing can move on to another field, and without a fillId the page decides the target.
   if (editsField) await assertFocusNotUserOnlyField(contents, key.length === 1);
-  contents.sendInputEvent({ type: "keyDown", keyCode: key, modifiers });
-  if (key.length === 1 && !modifiers.some((value) => value !== "shift")) {
-    contents.sendInputEvent({ type: "char", keyCode: key, modifiers });
-  }
-  contents.sendInputEvent({ type: "keyUp", keyCode: key, modifiers });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  const guard = sendGuardOf(contents);
+  await guard.arm("write");
+  await guard.typing(async () => {
+    contents.sendInputEvent({ type: "keyDown", keyCode: key, modifiers });
+    if (key.length === 1 && !modifiers.some((value) => value !== "shift")) {
+      contents.sendInputEvent({ type: "char", keyCode: key, modifiers });
+    }
+    contents.sendInputEvent({ type: "keyUp", keyCode: key, modifiers });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  if (await guard.takeStopped()) throw new Error(SENDS_ON_ITS_OWN);
 }
 
 export async function hoverAgentElement(
@@ -76,7 +86,21 @@ export async function dragAgentElement(
 ): Promise<void> {
   // A slider that proves a person is there is dragged by that person.
   await assertNotUserOnlyField(contents, sourceFillId);
+  // Some pages send what is dropped on an area, or once a handle is pulled to its end.
+  for (const fillId of [sourceFillId, targetFillId]) {
+    const hint = await readClickTargetHint(contents, fillId);
+    const sends = hint && dragSends([hint.text, hint.ariaLabel, hint.title, ...hint.says ?? []]);
+    if (sends) throw new Error(`「${sends.slice(0, 40)}」拖过去就会直接投递，Agent 禁止操作；请让用户自己来`);
+  }
+  const guard = sendGuardOf(contents);
+  await guard.arm("write");
   await runPointerScript(contents, sourceFillId, targetFillId, "drag");
+  if (await guard.takeStopped()) throw new Error(SENDS_ON_ITS_OWN);
+}
+
+/** The short words of a handle or an area; a longer text is the content that is dragged. */
+function dragSends(texts: readonly (string | undefined)[]): string {
+  return texts.map(plainWords).find((text) => text.length <= 30 && (SUBMIT_TEXT_PATTERN.test(text) || shortCommand([text]))) ?? "";
 }
 
 async function runPointerScript(

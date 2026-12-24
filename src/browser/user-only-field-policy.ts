@@ -1,8 +1,10 @@
+import { remarkAsksPersonal } from "./field-remark.js";
+import { asksAboutOthers, asksMorePersonal, isFemale, isMale } from "./personal-question-words.js";
+import { plainWords } from "./plain-words.js";
 import { asksForSignature, isUserOnlyButton, isUserOnlyStatement } from "./user-only-statement.js";
 import {
   matchesPersonalHistoryField,
   matchesSensitiveIdentityField,
-  normalizeSensitiveText,
 } from "../agent-task/sensitive-field-patterns.js";
 
 /** What the page says about one field. All of it is untrusted, so it can only ever refuse a write. */
@@ -19,14 +21,15 @@ export interface PageFieldDescriptor {
   statement?: string;
   /** The words of a button. */
   caption?: string;
+  /** Help and hints around the field, and the heading of its block. */
+  remark?: string;
+  heading?: string;
+  /** What the whole page says about sending without a further press. */
+  notices?: string;
 }
 
 const USER_ONLY_AUTOCOMPLETE = /(?:^|\s)(?:bday(?:-day|-month|-year)?|sex|one-time-code|(?:current|new)-password|cc-[a-z-]+)(?=\s|$)/iu;
-const CREDENTIAL = /password|passcode|密码|口令|\botp\b|one.?time (?:pass)?code|verification code|captcha|验证码|安全码/iu;
-/** Paid out or charged by whoever holds it. */
-const BANK_ACCOUNT = /银行(?:卡|账|帐)(?:号|户)|(?:储蓄|信用|工资)卡(?:号|账)|\bbank account\b|\b(?:routing|iban|sort code)\b/iu;
-const MALE = /^(?:male|man|男|男性|男士)$/iu;
-const FEMALE = /^(?:female|woman|女|女性|女士)$/iu;
+const CREDENTIAL = /password|passcode|密码(?!学)|口令|\botp\b|one.?time (?:pass)?code|verification code|captcha|验证码|安全码/iu;
 /**
  * Age and the other questions of a diversity survey. Only form fields are judged by these: an age
  * the user saved in "common answers" may still be kept there for copying.
@@ -46,27 +49,42 @@ export function isUserOnlyField(field: PageFieldDescriptor): boolean {
   if (field.names.some((name) => isUserOnlyFieldText(name) || isGenderChoice(name))) return true;
   // "身份信息" captions the block that also holds the name and phone number.
   if (isUserOnlyFieldText(field.group.replace(/身份信息/gu, " "))) return true;
-  const choices = field.choices.map((choice) => choice.trim());
+  if (remarkAsksPersonal(field.remark ?? "")) return true;
+  if ([field.heading ?? "", field.group].some((heading) => isAboutOthers(heading, field.names))) return true;
+  const choices = field.choices.map(plainWords);
   if (choices.some((choice) => SURVEY_ANSWER.test(choice))) return true;
-  return choices.some((choice) => MALE.test(choice)) && choices.some((choice) => FEMALE.test(choice));
+  return choices.some(isMale) && choices.some(isFemale);
 }
 
 export function isUserOnlyFieldText(text: string): boolean {
   const words = readableWords(text);
   return matchesSensitiveIdentityField(words) || matchesPersonalHistoryField(words) ||
-    CREDENTIAL.test(words) || BANK_ACCOUNT.test(words) || SURVEY_QUESTION.test(words);
+    CREDENTIAL.test(words) || SURVEY_QUESTION.test(words) || asksMorePersonal(words);
+}
+
+/** Whether a field stands in the block of an emergency contact, a relative or a referee. */
+export function isAboutOthers(heading: string, names: readonly string[]): boolean {
+  const title = plainWords(heading);
+  return !!title && asksAboutOthers(title, names.map(readableWords).join(" "));
 }
 
 function isGenderChoice(text: string): boolean {
-  return MALE.test(text.trim()) || FEMALE.test(text.trim());
+  return isMale(plainWords(text)) || isFemale(plainWords(text));
 }
+
+/** "姓名（与身份证一致）" asks for the name and not for the card. */
+const SAME_AS_ON_IT = new RegExp([
+  "(?:请)?(?:务必|需|须)?(?:与|同|和|按照?|依照)[^，。；,;()（）]{0,8}(?:身份证|证件|护照)[^，。；,;()（）]{0,10}(?:一致|相同|相符|填写)", "(?:身份证|证件|护照)上的?(?:真实)?(?:姓名|名字)",
+  "\\b(?:exactly )?as (?:it )?(?:appears|shown|written|stated)? ?(?:on|in) (?:your |the )?(?:\\w+ )?(?:passport|id|identity card)\\b",
+  "\\bmatch(?:es|ing)? (?:your |the )?(?:\\w+ )?(?:passport|id)\\b",
+].join("|"), "giu");
 
 /** Splits identifiers into words and removes ordinary words that merely contain a listed term. */
 function readableWords(text: string): string {
-  return normalizeSensitiveText(text)
+  return plainWords(text)
     .replace(/(\p{Ll}|\d)(\p{Lu})/gu, "$1 $2")
     .replace(/[_\-./[\]:]+/gu, " ")
-    .replace(/\s+/gu, " ")
+    .replace(/\s+/gu, " ").replace(SAME_AS_ON_IT, " ")
     .replace(/(?<=[a-z])(?:race|eeo)/giu, "")
     .replace(/\bdisabl(?:e|es|ing)\b/giu, "")
     .replace(/(?:民族|宗教)(?=大学|学)/gu, "");

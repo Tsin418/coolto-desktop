@@ -19,6 +19,8 @@ export interface QuestionsAround {
 /** type 为规范化后的 .type；typeAttribute 为页面声明的原始 type（旧调用方可不提供）。 */
 export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   typeAttribute?: string | null;
+  /** What tells whether the page put something else in its place since. */
+  seen?: string;
   /** It stands among the answers of a question. */
   isAnswer?: boolean;
   /** Fields of the page whose text is not the one the page came with. */

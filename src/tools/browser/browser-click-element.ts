@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import type { BrowserPageOperator } from "../../browser/types.js";
-import { runWriteOperation } from "./write-tool-helpers.js";
+import { runWriteOperation, STOPPED_NOTE } from "./write-tool-helpers.js";
 
 const parameters = Type.Object({
   fillId: Type.String({ minLength: 1, maxLength: 200 }),
@@ -37,11 +37,11 @@ export function createBrowserClickElementTool(
       runWriteOperation(
         operator,
         () => operator.clickElement(params.fillId),
-        ({ openedTabIds, openedUrl }) => ({
+        ({ openedTabIds, openedUrl, stopped }) => ({
           content: [{
             type: "text", text: openedUrl
               ? `这是进入申请表的链接，已在当前标签页打开：${openedUrl}。请重新观察页面再填写。`
-              : `已点击元素 ${params.fillId}。${openedTabsNote(openedTabIds)}`,
+              : `已点击元素 ${params.fillId}。${stopped ? `${STOPPED_NOTE}。` : ""}${openedTabsNote(openedTabIds)}`,
           }],
           details: { fillId: params.fillId, openedTabIds, ...(openedUrl ? { openedUrl } : {}) },
         }),

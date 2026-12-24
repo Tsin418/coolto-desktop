@@ -8,3 +8,31 @@ export function addressActs(address: string | URL): boolean {
   try { url = new URL(address); } catch { return false; }
   return ACTS.test(url.pathname) || ACTION_QUERY.test(url.search);
 }
+
+const EDGE = "(?:^|[/_.=&?-])";
+const END = "(?=$|[/_.=&?-])";
+/** The last word of an address that keeps or checks what is typed, or counts visits: nothing goes to the employer. */
+const ONLY_KEEPS = new RegExp(`${EDGE}(?:drafts?|auto-?save|save|temp|validat\\w*|verify|check|parse|parser|upload|preview|suggest\\w*|search)${END}[^/]*/?$` +
+  "|^/(?:[^/]+/){0,3}(?:logs?|track(?:ing)?|metrics?|analytics|collect|events?|beacon)(?:/|$)", "u");
+const POSTS = new RegExp(`${EDGE}(?:submit|submission|submissions|toudi|deliver|delivery|greet|add-?friend|friend/add|exchange-?(?:phone|wechat|contact))${END}`, "u");
+const POSTS_LAST = /\/(?:apply|send|apply-?(?:job|position|resume|now)|job-?apply|resume-?send)(?:\.\w+)?\/?$/u;
+const POSTS_QUERY = /[?&](?:op|action|act|do|method|cmd|operation|operation-name)=[^&]*(?:submit|apply-?(?:now|job)|deliver|toudi)/u;
+
+const AND_SENDS = /(?:and|then)-?(?:submit|apply|deliver)/u;
+
+/** The same rules for a script that runs in the page. */
+export const ADDRESS_RULES = {
+  acts: ACTS, actionQuery: ACTION_QUERY, onlyKeeps: ONLY_KEEPS, andSends: AND_SENDS, posts: POSTS, postsLast: POSTS_LAST, postsQuery: POSTS_QUERY,
+} as const;
+
+/** Whether a request a page makes on its own hands in the application, judged by its address. */
+export function requestSends(method: string, address: string): boolean {
+  if (/^(?:GET|HEAD|OPTIONS)$/iu.test(method)) return false;
+  let url: URL;
+  try { url = new URL(address); } catch { return false; }
+  const plain = (text: string) => text.replace(/([a-z0-9])([A-Z])/gu, "$1-$2").toLowerCase();
+  const [path, query] = [plain(url.pathname), plain(url.search)];
+  if (AND_SENDS.test(path + query)) return true;
+  if (ONLY_KEEPS.test(path)) return false;
+  return addressActs(url) || POSTS.test(path) || POSTS_LAST.test(path) || POSTS_QUERY.test(query);
+}

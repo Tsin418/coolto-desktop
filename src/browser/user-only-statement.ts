@@ -1,3 +1,5 @@
+import { plainWords, readableText } from "./plain-words.js";
+
 /**
  * Declarations and proofs of being a person. A tick, an "I agree" or a typed signature binds the
  * user, so the page's words are only ever used to refuse it to the Agent.
@@ -12,6 +14,10 @@ const LEGAL = new RegExp([
   "\\b(?:agree|accept|acknowledge|read)\\b[^.]{0,80}\\b(?:terms|privacy|polic(?:y|ies)|conditions|agreement|notice|disclaimer|statement)\\b",
   "\\b(?:true|accurate)(?:,| and| &) (?:complete|correct|accurate)\\b",
   "\\b(?:confirm|certify|declare) that\\b[^.?]{0,80}\\b(?:true|truthful|accurate|correct)\\b",
+  // The same in other languages of application forms.
+  "(?:个人情报|利用规约|プライバシー|规约|取り扱い|取扱い)[^。]{0,30}(?:同意|承诺)", "同意(?:します|する|の(?:上|うえ))", "(?:记载|入力)[^。]{0,16}(?:相违|虚伪)", "동의(?:합니다|함|하며|하고)", "사실과 (?:다름|틀림)",
+  "\\b(?:stimme|willige|akzeptiere|bestätige)\\b[^.]{0,80}(?:datenschutz|bedingungen|einwilligung|richtig|wahrheit|zu\\b|ein\\b)", "\\b(?:j'accepte|j'autorise|je certifie|j'atteste|je consens)", "\\ben cochant\\b",
+  "\\b(?:acepto|autorizo|certifico|declaro|doy mi consentimiento)\\b", "\\b(?:aceito|concordo|autorizo)\\b", "\\b(?:accetto|acconsento|autorizzo|dichiaro)\\b", "\\bik ga akkoord\\b",
 ].join("|"), "iu");
 const AGREE_BUTTON =
   /^(?:我)?(?:已阅读并)?(?:同意|接受)(?:并继续|并提交|并.{1,6}|以上.{0,8}|协议|条款|授权)$|^(?:i )?(?:agree|accept)(?: (?:and|&) \w+.{0,20}| to .{1,60}| terms.{0,30})?$|^i (?:agree|accept|consent|acknowledge)\b/iu;
@@ -24,12 +30,12 @@ const NOT_A_SIGNATURE = /签名(?:算法|验证|机制)|数字签名|signature (
 
 /** `said`: what a tick, an answer or a button says, together with its question. */
 export function isUserOnlyStatement(said: string): boolean {
-  const text = said.normalize("NFKC").replace(/\s+/gu, " ").trim();
+  const text = readableText(said);
   return LEGAL.test(text) || HUMAN_CHECK.test(text);
 }
 
 export function isUserOnlyButton(caption: string): boolean {
-  const text = caption.normalize("NFKC").replace(/\s+/gu, " ").trim().replace(/^[^\p{L}]+|[^\p{L}\p{N}]+$/gu, "");
+  const text = plainWords(caption).replace(/^[^\p{L}]+|[^\p{L}\p{N}]+$/gu, "");
   return AGREE_BUTTON.test(text) || HUMAN_CHECK.test(text) || (AGREES.test(text) && LEGAL.test(text));
 }
 
@@ -38,11 +44,12 @@ const AGREEMENT = new RegExp(`${DOCUMENT}|用户协议|\\b(?:privacy|terms|agree
 
 /** "同意" alone may answer a question about the job; under the title or the words of an agreement it binds. */
 export function agreesHere(caption: string, windowTitle: string, beside: readonly string[]): boolean {
-  const text = caption.normalize("NFKC").trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
-  return JUST_AGREE.test(text) && (AGREEMENT.test(windowTitle) || beside.some(isUserOnlyStatement));
+  const text = plainWords(caption).replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+  return JUST_AGREE.test(text) && (AGREEMENT.test(readableText(windowTitle)) || beside.some(isUserOnlyStatement));
 }
 
 /** The name of a text field that takes the user's signature. */
 export function asksForSignature(name: string): boolean {
-  return name.length <= 160 && SIGNATURE.test(name) && !NOT_A_SIGNATURE.test(name);
+  const text = plainWords(name);
+  return text.length <= 160 && SIGNATURE.test(text) && !NOT_A_SIGNATURE.test(text);
 }

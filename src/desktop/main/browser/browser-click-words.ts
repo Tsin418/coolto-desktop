@@ -1,17 +1,7 @@
+import { plainWords } from "../../../browser/plain-words.js";
 import type { ClickTargetHint } from "./browser-click-target.js";
 
-/** Traditional characters of the words the click rules look for, so that one list serves both. */
-const SIMPLE = new Map([..."應应徵征遞递發发傳传請请報报溝沟聯联繫系歷历簡简職职崗岗開开電电話话號号碼码換换對对興兴內内確确認认無无誤误馬马繼继續续業业與与訊讯詢询顧顾問问獵猎頭头驗验證证閱阅讀读協协議议條条隱隐權权聲声規规則则個个資资處处簽签諾诺實实訂订後后點点擊击塊块動动錄录註注獲获視视頻频聘聘佈布給给這这邀邀機机貼贴"]
-  .reduce<[string, string][]>((pairs, char, at, all) => at % 2 ? pairs : [...pairs, [char, all[at + 1]!]], []));
-
-/** A page's words as a person reads them: no hidden marks, and no gaps inside a short Chinese word. */
-export function plainWords(value: string | null | undefined): string {
-  const text = [...(value ?? "").normalize("NFKC").replace(/\p{Cf}/gu, "")].map((char) => SIMPLE.get(char) ?? char)
-    .join("").replace(/\s+/gu, " ").trim();
-  if (text.length > 40) return text;
-  return text.replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, "")
-    .replace(/^(?:\p{L} ){3,}\p{L}$/u, (spaced) => spaced.replaceAll(" ", ""));
-}
+export { plainWords } from "../../../browser/plain-words.js";
 
 /** The hint with its words made plain. Names of elements stay as they are. */
 export function readableHint(hint: ClickTargetHint): ClickTargetHint {
@@ -19,6 +9,7 @@ export function readableHint(hint: ClickTargetHint): ClickTargetHint {
     ...hint,
     ariaLabel: plainWords(hint.ariaLabel), text: plainWords(hint.text), value: plainWords(hint.value),
     title: plainWords(hint.title), says: (hint.says ?? []).map(plainWords), question: plainWords(hint.question),
+    ...(hint.asks === undefined ? {} : { asks: plainWords(hint.asks) }),
   };
 }
 
@@ -72,6 +63,21 @@ export function confirmsSending(question: string): string {
 export function questionToSend(hint: ClickTargetHint): string {
   return shownBy(hint).some((text) => JUST_YES.test(withoutMarks(text)))
     ? (ASKS_TO_SEND.exec(hint.question ?? "") ?? ASKS_TO_SEND_NOW.exec(hint.asks ?? ""))?.[0].slice(0, 60) ?? "" : "";
+}
+
+const GIVES_UP = "(?:删除|移除|清空|清除|放弃|撤回|撤销|覆盖|注销|重置|(?:退出|离开)(?:当前|本|该|此)?(?:页|编辑|登录|流程|填写|$|[?？吗])|取消(?:投递|申请|报名|面试))";
+const GIVES_UP_EN = "(?:delete|remove|discard|withdraw|clear|overwrite|reset|leave (?:(?:this|the) )?(?:page|form|site|without)|cancel (?:your|this|the|my))";
+/** "是否离开过" and "have you ever left?" ask about the past. */
+const ASKS_TO_GIVE_UP = new RegExp([
+  `(?:确定|确认|真的|是否)(?:要|想要?|现在|立即|永久|直接)*${GIVES_UP}(?!过|了)`, `(?:删除|清空|撤回|放弃|离开|覆盖)后?[^。?？]{0,14}(?:不可|不能|无法|丢失|不保存|不会保存)`,
+  `\\b(?:sure|want to|really|confirm)\\b[^.?]{0,40}\\b${GIVES_UP_EN}\\b`, `^(?:permanently )?${GIVES_UP_EN}\\b[^.?]{0,60}\\?`,
+].join("|"), "iu");
+const YES_GIVE_UP = new RegExp(`^(?:是[,，]?|yes,? ?|确认|确定|仍然?|继续)?(?:${GIVES_UP}|退出|离开|${GIVES_UP_EN}|leave).{0,8}$`, "iu");
+
+/** "Yes" under a question whether to delete or leave: what would be lost is the user's to give up. */
+export function questionToGiveUp(hint: ClickTargetHint): string {
+  return shownBy(hint).map(withoutMarks).some((text) => JUST_YES.test(text) || YES_GIVE_UP.test(text))
+    ? [hint.question, hint.asks].map((asked) => ASKS_TO_GIVE_UP.exec(asked ?? "")?.[0]).find(Boolean)?.slice(0, 60) ?? "" : "";
 }
 
 /** Everything the page shows or reads out as the name of this element. */

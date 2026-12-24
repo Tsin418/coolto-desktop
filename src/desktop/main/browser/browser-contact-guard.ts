@@ -48,11 +48,12 @@ export function contactWord(hint: ClickTargetHint): string {
   const tag = hint.tagName.toLowerCase();
   const typed = (hint.typeAttribute ?? hint.type ?? "").toLowerCase();
   const role = (hint.role ?? "").toLowerCase();
-  if (["textarea", "select"].includes(tag) || ["textbox", "searchbox", "combobox", "tab"].includes(role)) return "";
+  if (["textarea", "select"].includes(tag) || ["textbox", "searchbox", "combobox"].includes(role)) return "";
   if (tag === "input" && !["button", "submit", "image", "reset", "radio", "checkbox"].includes(typed)) return "";
-  const link = tag === "a" && /^https?:/iu.test(hint.href) && role !== "button";
-  const button = tag === "button" || tag === "input" || role === "button" || (tag === "a" && !link);
-  const answer = Boolean(hint.isAnswer) || tag === "label" || ["option", "radio", "checkbox", "switch"].includes(role) ||
+  // A tab, like a link, may be named after a page: "沟通". "立即沟通" on it is still a command.
+  const link = role === "tab" || tag === "a" && /^https?:/iu.test(hint.href) && role !== "button";
+  const button = !link && (tag === "button" || tag === "input" || role === "button" || tag === "a");
+  const answer = Boolean(hint.isAnswer) || tag === "label" || ["option", "radio", "checkbox", "switch", "tab"].includes(role) ||
     ["radio", "checkbox"].includes(tag === "input" ? typed : "");
   for (const shown of [hint.ariaLabel, hint.text, tag === "input" ? hint.value : "", hint.title, ...(hint.says ?? [])]) {
     const text = plain(shown);
