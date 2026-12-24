@@ -10,13 +10,14 @@ import type {
 } from "@desktop/types";
 import BrowserAddressBar from "./BrowserAddressBar.vue";
 import BrowserAgentCapsule from "./BrowserAgentCapsule.vue";
-import BrowserAnalyzeJdButton from "./BrowserAnalyzeJdButton.vue";
 import BrowserDownloadTrigger from "./BrowserDownloadTrigger.vue";
 import BrowserFindBar from "./BrowserFindBar.vue";
-import BrowserPageHandoffButton from "./BrowserPageHandoffButton.vue";
+import BrowserJobPanel from "./BrowserJobPanel.vue";
+import BrowserPageTools from "./BrowserPageTools.vue";
 import BrowserTabStrip from "./BrowserTabStrip.vue";
 import BrowserWindowControls from "./BrowserWindowControls.vue";
 import BrowserNavigationProgress from "./BrowserNavigationProgress.vue";
+import { usePageJobs } from "./use-page-jobs";
 import { localeCode, setLocale, translate } from "../i18n/locale";
 
 const shell = window.browserShell;
@@ -53,6 +54,8 @@ const activeTab = computed<BrowserTabState | undefined>(() =>
 );
 
 const isMac = computed(() => state.value.platform === "darwin");
+const pageJobs = usePageJobs(shell, () => activeTab.value);
+const jobsOpen = pageJobs.open;
 const canHandOffPage = computed(() => /^https?:\/\//u.test(activeTab.value?.url ?? ""));
 
 const unsubscribe = shell.onStateChanged((next) => {
@@ -138,10 +141,8 @@ function reportHeight(): void {
       @reset-zoom="shell.resetZoom()"
       @dismiss-permission-notice="shell.dismissPermissionNotice()">
       <template #toolbar-end>
-        <BrowserAnalyzeJdButton v-if="canHandOffPage"
-          @open="shell.analyzeJdInApp()" />
-        <BrowserPageHandoffButton v-if="canHandOffPage"
-          @open="shell.openPageInApp()" />
+        <BrowserPageTools v-if="canHandOffPage" :jobs-open="jobsOpen"
+          @jobs="pageJobs.toggle()" @menu="shell.openPageMenu()" />
         <BrowserDownloadTrigger ref="downloadTriggerRef" :downloads="state.downloads"
           :open="state.downloadPopoverOpen"
           @toggle="shell.toggleDownloadPopover()"
@@ -159,6 +160,8 @@ function reportHeight(): void {
       @next="shell.findNext('next')"
       @previous="shell.findNext('previous')"
       @close="shell.closeFind()" />
+    <BrowserJobPanel v-if="jobsOpen" :jobs="pageJobs" @close="pageJobs.close()"
+      @open-job="shell.openJobInApp($event)" @analyze="shell.analyzePageInApp()" />
   </div>
 </template>
 

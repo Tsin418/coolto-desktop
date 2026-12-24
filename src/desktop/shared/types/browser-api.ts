@@ -4,6 +4,7 @@ import type {
   BrowserPageHandoffView,
   BrowserState,
 } from "./browser.js";
+import type { BrowserAppRequest } from "./browser-jobs.js";
 
 export interface BrowserDesktopApi {
   open(input?: BrowserOpenInput): Promise<BrowserState>;
@@ -33,4 +34,6 @@ export interface BrowserDesktopApi {
   }) => void): () => void;
   onOpenAgentTask(listener: (taskId: string) => void): () => void;
   onOpenPageInApp(listener: (page: BrowserPageHandoffView) => void): () => void;
+  /** Something the user asked for in the browser window that the main window does. */
+  onAppRequest(listener: (request: BrowserAppRequest) => void): () => void;
 }

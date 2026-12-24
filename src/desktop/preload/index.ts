@@ -213,6 +213,7 @@ const api: DesktopApi = {
       subscribeIpc("browser:open-agent-task", listener),
     onOpenPageInApp: (listener) =>
       subscribeIpc("browser:open-page-in-app", listener),
+    onAppRequest: (listener) => subscribeIpc("browser:app-request", listener),
   },
 };
 

@@ -25,6 +25,11 @@ export class NoJobOnPageError extends Error {
   }
 }
 
+/** The page wants a sign-in, a check or a real browser: only the user can open it. */
+export function needsAPerson(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("内置浏览器");
+}
+
 const CAPTCHA = /安全验证|人机验证|滑动验证|拖动滑块|(?:完成|通过|点击.{0,4})验证|访问(?:过于频繁|存在异常|异常)|异常访问|just a moment|checking (?:if the site connection|your browser)|verif(?:y|ying) (?:that )?you(?:'re| are) (?:a )?human|are you a robot|unusual traffic|attention required|access denied|complete the (?:security check|captcha)|enable (?:javascript and )?cookies to continue/iu;
 const LOGIN = /(?:请|需要?|您?还未|尚未)(?:先)?登[录陆]|登[录陆]后(?:即?可|才能|查看|继续)|(?:sign|log) ?in (?:to (?:continue|view|see|your account|access)|required)|please (?:sign|log) ?in|(?:sign|log) ?in or (?:register|join|create)/iu;
 const LOGIN_PATH = /\/(?:log-?in|sign-?in|passport|sso|auth|account\/login|uas\/login|authwall)(?:[/.?]|$)/iu;

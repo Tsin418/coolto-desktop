@@ -48,6 +48,8 @@ export function prefilledApplicationForm(
     jdId: input?.jdId ?? empty.jdId,
     resumeId: input?.resumeId ?? empty.resumeId,
     resumeFileId: input?.resumeFileId ?? empty.resumeFileId,
+    deliveryMethod: input?.deliveryMethod ?? empty.deliveryMethod,
+    targetUrl: input?.targetUrl ?? empty.targetUrl,
   };
 }
 

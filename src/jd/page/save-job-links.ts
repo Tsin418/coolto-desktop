@@ -10,7 +10,7 @@ export interface JobLinkPorts {
   prepare(input: JdFormInput): Promise<JdWriteProposal>;
   execute(proposalId: string): Promise<{ jdId: string }>;
   /** What is kept of a job whose page cannot be read, such as its card on the list. */
-  instead?(link: JobPageLink): JdFormInput | undefined;
+  instead?(link: JobPageLink, error: unknown): JdFormInput | undefined;
   onResult?(result: JobLinkResult): void;
   stopped?(): boolean;
 }
@@ -58,7 +58,7 @@ async function formOf(link: JobPageLink, ports: JobLinkPorts): Promise<JdFormInp
       rawText: page.rawText, sourceUrl: page.sourceUrl || link.url, required: page.required, preferred: page.preferred,
     };
   } catch (error) {
-    const kept = ports.instead?.(link);
+    const kept = ports.instead?.(link, error);
     if (kept) return kept;
     throw error;
   }

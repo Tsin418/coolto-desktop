@@ -42,7 +42,7 @@ async function readPage(asked: URL, deps?: PublicHttpsDeps): Promise<JobPage> {
   const list = jobs.length > 0 && (!job?.title || structuredPostings(page.jsonLd).length > 1);
   if (!list && job && (job.required.length || job.preferred.length)) {
     if (fetched.cut && !job.complete) throw new Error(JOB_PAGE_PROBLEMS.size);
-    return answer(job, page, linkOf(asked, fetched.url));
+    return answerOf(job, page, linkOf(asked, fetched.url));
   }
   // What was read of a long list is still a list of jobs.
   if (fetched.cut && jobs.length) return { ...EMPTY, sourceUrl: "", notice: IS_A_LONG_LIST, jobs };
@@ -56,7 +56,7 @@ async function readPage(asked: URL, deps?: PublicHttpsDeps): Promise<JobPage> {
   }
   // Prose without any heading is still a posting when the page names its job.
   const prose = job && !closed && !page.hasPassword && job.rawText.length >= 200 && describesItself(page, job);
-  if (prose) return answer(job, page, linkOf(asked, fetched.url));
+  if (prose) return answerOf(job, page, linkOf(asked, fetched.url));
   throw new NoJobOnPageError(whyNoJob(page, fetched.url), {
     url: fetched.url.toString(), title: page.title || fetched.url.hostname, text: withoutHeadingMarks(page.text),
   });
@@ -103,7 +103,7 @@ function structuredText(posting: StructuredPosting, names: ReturnType<typeof pag
     .filter((line) => line !== undefined).join("\n").trim();
 }
 
-function answer({ complete: _complete, ...job }: FoundJob, page: HtmlPage, sourceUrl: string): JobPage {
+export function answerOf({ complete: _complete, ...job }: FoundJob, page: HtmlPage, sourceUrl: string): JobPage {
   // The requirements of several jobs are not one job; each is taken from the text on its own.
   if (splitPostings(job.rawText).length) {
     return { ...job, title: "", required: [], preferred: [], sourceUrl, notice: DESCRIBES_SEVERAL };
@@ -126,7 +126,7 @@ async function framedJob(page: HtmlPage, base: URL, deps: PublicHttpsDeps | unde
   }
   const inner = readHtmlPage(fetched.body);
   const job = fetched.kind !== "html" || fetched.cut ? undefined : jobOn(inner, fetched.url);
-  return job && (job.required.length || job.preferred.length) ? answer(job, inner, "") : undefined;
+  return job && (job.required.length || job.preferred.length) ? answerOf(job, inner, "") : undefined;
 }
 
 /** The address the user gave, unless it was only a short form of another site's address. */

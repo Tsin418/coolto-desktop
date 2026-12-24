@@ -67,6 +67,7 @@ import {
   DELIVERY_RESUME_FILE_IPC_CHANNELS,
   registerDeliveryResumeFileIpc,
 } from "./delivery-resume-files/delivery-resume-file-ipc.js";
+import { registerBrowserJobsIpc } from "./browser/browser-jobs-ipc.js";
 import type { BrowserWindowManager } from "./browser/browser-window-manager.js";
 import {
   ONBOARDING_IPC_CHANNELS,
@@ -196,6 +197,7 @@ export function registerDesktopIpc(
       current.deliveryResumeFiles,
     );
   });
+  registerBrowserJobsIpc(ipcMain, browserWindow, async () => (await servicesForCurrentUser()).jds);
   registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
   registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(
     (await servicesForCurrentUser()).resumes,

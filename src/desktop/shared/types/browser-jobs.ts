@@ -1,0 +1,47 @@
+import type { ApplicationCreateInput } from "../../../tracker/types.js";
+
+/**
+ * Sent to the main window by a click of the user in the browser window, never by a page.
+ * `record-application`: the form for recording an application, filled in with what is known. Nothing is
+ * written until the user saves it.
+ */
+export type BrowserAppRequest =
+  | { kind: "open-job"; jdId: string }
+  | { kind: "record-application"; initial: Partial<ApplicationCreateInput> };
+
+/** What the browser window's toolbar shows about the page that is open in it. */
+export interface BrowserPageJobView {
+  title: string;
+  company: string;
+  location: string;
+  requirementLines: number;
+  notice?: string;
+  /** Set when this very job is in the library already. */
+  saved?: { jdId: string; /** The page says more than what was saved. */ completes: boolean };
+}
+export interface BrowserListedJobView {
+  url: string;
+  title: string;
+  company?: string;
+  location?: string;
+  /** What else the list says about it, on one line. */
+  facts: string;
+  saved: boolean;
+}
+export interface BrowserPageJobsView {
+  /** Names this reading; saving refers to it, so a page that changed meanwhile is not mixed in. */
+  readId: string;
+  job?: BrowserPageJobView;
+  jobs: BrowserListedJobView[];
+}
+export interface BrowserSaveJobInput { readId: string; title: string; company: string; location: string }
+export interface BrowserSaveJobResult { jdId: string; title: string; state: "saved" | "updated" | "known" }
+/** `card`: kept with what the list says, as the page of the job could not be read. */
+export interface BrowserSaveJobsResult { items: Array<{ url: string; state: "saved" | "card" | "known" | "failed" }>; reason?: string }
+
+export interface BrowserJobsShellApi {
+  readPageJobs(): Promise<BrowserPageJobsView>;
+  savePageJob(input: BrowserSaveJobInput): Promise<BrowserSaveJobResult>;
+  savePageJobs(input: { readId: string; urls: string[] }): Promise<BrowserSaveJobsResult>;
+  openJobInApp(jdId: string): void;
+}

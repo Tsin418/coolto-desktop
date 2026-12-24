@@ -5,7 +5,7 @@ import type {
   BrowserShellState,
   DesktopPlatform,
 } from "../shared/types.js";
-import { BROWSER_SHELL_CHANNELS } from "../main/browser/browser-ipc-channels.js";
+import { BROWSER_JOBS_CHANNELS, BROWSER_SHELL_CHANNELS } from "../main/browser/browser-ipc-channels.js";
 
 const api: BrowserShellApi = {
   platform: process.platform as DesktopPlatform,
@@ -34,8 +34,12 @@ const api: BrowserShellApi = {
     ipcRenderer.send(BROWSER_SHELL_CHANNELS.dismissDownload, downloadId),
   toggleDownloadPopover: () =>
     ipcRenderer.send(BROWSER_SHELL_CHANNELS.toggleDownloadPopover),
-  openPageInApp: () => ipcRenderer.send(BROWSER_SHELL_CHANNELS.openPageInApp),
-  analyzeJdInApp: () => ipcRenderer.send(BROWSER_SHELL_CHANNELS.analyzeJdInApp),
+  openPageMenu: () => ipcRenderer.send(BROWSER_SHELL_CHANNELS.openPageMenu),
+  analyzePageInApp: () => ipcRenderer.send(BROWSER_SHELL_CHANNELS.analyzePageInApp),
+  readPageJobs: () => ipcRenderer.invoke(BROWSER_JOBS_CHANNELS.read),
+  savePageJob: (input) => ipcRenderer.invoke(BROWSER_JOBS_CHANNELS.save, input),
+  savePageJobs: (input) => ipcRenderer.invoke(BROWSER_JOBS_CHANNELS.saveList, input),
+  openJobInApp: (jdId) => ipcRenderer.send(BROWSER_JOBS_CHANNELS.openInApp, jdId),
   dismissPermissionNotice: () =>
     ipcRenderer.send(BROWSER_SHELL_CHANNELS.dismissPermissionNotice),
   toggleAgentInspector: () =>

@@ -1,0 +1,131 @@
+import type { JdRecord, JdSearchOptions, JdSearchResult } from "../../../api/types.js";
+import type { PageSnapshot } from "../../../browser/types.js";
+import { findDuplicateJd, sameJobUrl } from "../../../jd/duplicates.js";
+import type { JdFormInput } from "../../../jd/library-types.js";
+import type { JobPage } from "../../../jd/page/job-page-types.js";
+import { jobsInOpenPage, type OpenPageJobs, type OpenPageLink, type PageLink } from "../../../jd/page/open-page.js";
+import { needsAPerson } from "../../../jd/page/page-problem.js";
+import { saveJobLinks } from "../../../jd/page/save-job-links.js";
+import type {
+  BrowserPageJobsView, BrowserSaveJobInput, BrowserSaveJobResult, BrowserSaveJobsResult,
+} from "../../shared/types/browser-jobs.js";
+import type { JdProposalService } from "../jd-library/jd-proposal-service.js";
+
+export interface JobLibrary {
+  listJds(options: JdSearchOptions): Promise<JdSearchResult>;
+  proposals: Pick<JdProposalService, "prepareCreate" | "prepareUpdate" | "execute">;
+}
+export interface JobCapturePorts {
+  readPage(): Promise<{ snapshot: PageSnapshot; links: PageLink[] }>;
+  readLink(url: string): Promise<JobPage>;
+  library(): Promise<JobLibrary>;
+}
+
+const PAGE_CHANGED = "页面已经换了，请再点一次「收下岗位」";
+
+/**
+ * Keeps the jobs of the page that is open in the browser. The page is read here and only what it is
+ * about to be called goes to the toolbar; the click on save there is the confirmation.
+ */
+export class BrowserJobCapture {
+  #reading: ({ id: string } & OpenPageJobs) | undefined;
+  #count = 0;
+
+  public constructor(private readonly ports: JobCapturePorts) {}
+
+  public async read(): Promise<BrowserPageJobsView> {
+    this.#reading = undefined;
+    const id = `read-${++this.#count}`;
+    const { snapshot, links } = await this.ports.readPage();
+    const found = jobsInOpenPage(snapshot, links);
+    const saved = await this.#saved();
+    this.#reading = { id, ...found };
+    const { job } = found;
+    const twin = job && savedJob(job, saved);
+    return {
+      readId: id,
+      ...(job ? { job: {
+        title: job.title, company: job.company, location: job.location, requirementLines: linesOf(job),
+        ...(job.notice ? { notice: job.notice } : {}), ...(twin ? { saved: { jdId: twin.id, completes: saysMore(job, twin) } } : {}),
+      } } : {}),
+      jobs: found.jobs.map((link) => ({
+        url: link.url, title: link.title, ...(link.company ? { company: link.company } : {}), ...(link.location ? { location: link.location } : {}),
+        facts: factsOnCard(link), saved: saved.some((jd) => sameJobUrl(jd.sourceUrl, link.url)),
+      })),
+    };
+  }
+
+  public async saveJob(input: BrowserSaveJobInput): Promise<BrowserSaveJobResult> {
+    const job = this.#reading?.id === input.readId ? this.#reading.job : undefined;
+    if (!job) throw new Error(PAGE_CHANGED);
+    const { proposals } = await this.ports.library();
+    const twin = savedJob(job, await this.#saved());
+    const form: JdFormInput = {
+      title: input.title, company: input.company || null, location: input.location || null, sourceUrl: job.sourceUrl,
+      rawText: job.rawText, required: job.required, preferred: job.preferred,
+    };
+    if (twin && !saysMore(job, twin)) return { jdId: twin.id, title: twin.title, state: "known" };
+    const prepared = twin ? await proposals.prepareUpdate(twin.id, form) : await proposals.prepareCreate(form);
+    const { jdId, title } = await proposals.execute(prepared.id);
+    return { jdId, title, state: twin ? "updated" : "saved" };
+  }
+
+  public async saveJobs({ readId, urls }: { readId: string; urls: readonly string[] }): Promise<BrowserSaveJobsResult> {
+    if (this.#reading?.id !== readId) throw new Error(PAGE_CHANGED);
+    const links = this.#reading.jobs.filter(({ url }) => urls.includes(url));
+    const { proposals } = await this.ports.library();
+    const onlyCard = new Set<string>();
+    const closed = new Map<string, unknown>();
+    const results = await saveJobLinks(links, {
+      read: async (url) => {
+        const { host } = new URL(url);
+        // A site that asks for a sign-in or a check is not asked again and again.
+        if (closed.has(host)) throw closed.get(host);
+        return this.ports.readLink(url).catch((error: unknown) => {
+          if (needsAPerson(error)) closed.set(host, error);
+          throw error;
+        });
+      },
+      prepare: (form) => proposals.prepareCreate(form),
+      execute: (id) => proposals.execute(id),
+      instead: (link, error) => {
+        const card = links.find(({ url }) => url === link.url);
+        if (!card?.card || !needsAPerson(error)) return undefined;
+        onlyCard.add(link.url);
+        return cardForm(card);
+      },
+    });
+    const failed = results.find(({ state }) => state === "failed")?.reason;
+    return {
+      items: results.map(({ url, state }) => ({ url, state: state === "saved" && onlyCard.has(url) ? "card" as const : state })),
+      ...(failed instanceof Error ? { reason: failed.message } : {}),
+    };
+  }
+
+  async #saved(): Promise<JdRecord[]> {
+    return (await (await this.ports.library()).listJds({ limit: 500, includeArchived: true })).items;
+  }
+}
+
+/** The same posting, not merely one of the same name. */
+function savedJob(job: JobPage, saved: readonly JdRecord[]): JdRecord | undefined {
+  const twin = findDuplicateJd({ title: job.title, company: job.company || null, rawText: job.rawText, sourceUrl: job.sourceUrl }, saved);
+  return twin && twin.reason !== "same_title_company" ? saved.find(({ id }) => id === twin.jdId) : undefined;
+}
+
+function saysMore(job: JobPage, saved: JdRecord): boolean {
+  return linesOf(job) > saved.requirements.length && job.rawText.length > saved.rawText.length;
+}
+
+function linesOf({ required, preferred }: Pick<JobPage, "required" | "preferred">): number {
+  return required.length + preferred.length;
+}
+
+function factsOnCard({ card, company, location }: OpenPageLink): string {
+  return card.split("\n").filter((line) => line !== company && line !== location).join(" · ").slice(0, 120);
+}
+
+function cardForm({ title, company, location, url, card }: OpenPageLink): JdFormInput {
+  const named = [title, ...(company && !card.includes(company) ? [company] : []), card].join("\n");
+  return { title, company: company ?? null, location: location ?? null, sourceUrl: url, rawText: named, required: [], preferred: [] };
+}

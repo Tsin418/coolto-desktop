@@ -1,8 +1,11 @@
 import type { WebContents } from "electron";
-import type { BrowserLocale, BrowserOpenInput, BrowserState } from "../../shared/types.js";
-import type { BrowserPageOperator } from "../../../browser/types.js";
+import type { BrowserAppRequest, BrowserLocale, BrowserOpenInput, BrowserState } from "../../shared/types.js";
+import type { BrowserPageOperator, PageSnapshot } from "../../../browser/types.js";
+import type { PageLink } from "../../../jd/page/open-page.js";
 import type { BrowserAgentController } from "../../../browser/agent-control-types.js";
 import { readPageSnapshot } from "./browser-content-reader.js";
+import { openPageMenu } from "./browser-page-menu.js";
+import { readPageLinks } from "./browser-page-links.js";
 import { createPageOperation, type BrowserPageOperation } from "./browser-page-operation.js";
 import { BrowserTabManager } from "./browser-tab-manager.js";
 import { BrowserAgentControllerImpl } from "./browser-agent-controller.js";
@@ -65,6 +68,13 @@ export class BrowserWindowManager {
     const page = tab ? browserPageHandoff(tab) : null;
     if (page) this.#emitters.openPageInApp({ ...page, intent });
   }
+  public openPageMenu(): void { openPageMenu(this); }
+  /** The page as the user sees it now, for keeping its jobs. Nothing on it is changed. */
+  public async readOpenPage(): Promise<{ snapshot: PageSnapshot; links: PageLink[] }> {
+    const { webContents } = this.#page.resolveActive();
+    return { snapshot: await readPageSnapshot(webContents), links: await readPageLinks(webContents) };
+  }
+  public requestInApp(request: BrowserAppRequest): void { this.#emitters.requestInApp(request); }
   public open(input?: BrowserOpenInput, hostInternal = false): BrowserState {
     const presentationChanged = this.#presentation.apply(input);
     const url = input?.url?.trim();

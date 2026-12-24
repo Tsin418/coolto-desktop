@@ -1,4 +1,5 @@
 import type { BrowserAgentChromeView } from "./browser-agent.js";
+import type { BrowserJobsShellApi } from "./browser-jobs.js";
 
 export interface BrowserFillRecordView {
   fillId: string;
@@ -140,7 +141,7 @@ export interface BrowserShellState {
   permissionNotice: BrowserPermissionNotice | null;
 }
 
-export interface BrowserShellApi {
+export interface BrowserShellApi extends BrowserJobsShellApi {
   platform: DesktopPlatform;
   ready(locale?: BrowserLocale): void;
   requestState(): void;
@@ -162,8 +163,10 @@ export interface BrowserShellApi {
   stopAgent(): void;
   dismissDownload(downloadId: string): void;
   toggleDownloadPopover(): void;
-  openPageInApp(): void;
-  analyzeJdInApp(): void;
+  /** The native menu with what the chat can do with this page. */
+  openPageMenu(): void;
+  /** Hands the page to the chat at once, without the menu. */
+  analyzePageInApp(): void;
   dismissPermissionNotice(): void;
   toggleAgentInspector(): void;
   searchFind(query: string): void;

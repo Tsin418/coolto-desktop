@@ -36,7 +36,7 @@ test("leftover PRD surfaces expose disclosure, JD analyze, URL paste, and interv
   const files = await Promise.all([
     readFile(new URL("../src/desktop/renderer/src/components/Composer.vue", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/renderer/src/components/PrivacyDataSection.vue", import.meta.url), "utf8"),
-    readFile(new URL("../src/desktop/renderer/src/browser-shell/BrowserAnalyzeJdButton.vue", import.meta.url), "utf8"),
+    readFile(new URL("../src/desktop/renderer/src/../../main/browser/browser-page-menu.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/renderer/src/browser-shell/BrowserShell.vue", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/renderer/src/components/EmptyState.vue", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/renderer/src/components/ApplicationDetailPanel.vue", import.meta.url), "utf8"),
@@ -48,8 +48,8 @@ test("leftover PRD surfaces expose disclosure, JD analyze, URL paste, and interv
   assert.match(composer, /chat-composer-send/u);
   assert.match(privacy, /发送给模型前/u);
   assert.match(privacy, /当前对话/u);
-  assert.match(analyze, /分析当前 JD/u);
-  assert.match(browser, /analyzeJdInApp/u);
+  assert.match(analyze, /分析这个岗位/u);
+  assert.match(browser, /openPageMenu/u);
   assert.match(empty, /粘贴岗位网页链接/u);
   assert.match(empty, /准备面试问题/u);
   assert.match(detail, /prepareInterview/u);

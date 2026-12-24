@@ -3,6 +3,7 @@ import { watch } from "vue";
 
 import type { ResumeChatReference } from "@desktop/types";
 import Composer from "../components/Composer.vue";
+import ComposerPageNotice from "../components/ComposerPageNotice.vue";
 import ComposerPictureNotice from "../components/ComposerPictureNotice.vue";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { focusComposer } from "./focus-composer";
@@ -35,7 +36,7 @@ const {
   running,
 } = props.shell;
 
-useComposerPageHandoff({
+const { held: heldPage, drop: dropHeldPage } = useComposerPageHandoff({
   draft: publishComposerDraft,
   analyze: (text) => { void props.shell.send(text); },
   blocked: () => Boolean(props.disabled || props.guided || running.value),
@@ -105,6 +106,7 @@ function send(text: string, reference?: ResumeChatReference): void {
     @request-local-copy="requestCloudResumeCopy"
   >
     <template #notice>
+      <ComposerPageNotice :title="heldPage?.page.title" @cancel="dropHeldPage" />
       <ComposerPictureNotice
         :reading="readingPicture"
         :notice="pictureNotice"

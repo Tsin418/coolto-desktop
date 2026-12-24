@@ -80,6 +80,11 @@ export function registerBrowserIpc(
       mainWindow.focus();
       sendMain(BROWSER_IPC_CHANNELS.openPageInApp, page);
     },
+    requestInApp: (request) => {
+      mainWindow.show();
+      mainWindow.focus();
+      sendMain(BROWSER_IPC_CHANNELS.appRequest, request);
+    },
   });
 
   registerBrowserMainIpc(ipcMain, mainWindow.webContents, manager);
