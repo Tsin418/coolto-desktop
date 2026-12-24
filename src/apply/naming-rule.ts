@@ -47,10 +47,13 @@ export function namingRuleParts(rule: string): NamingPart[] {
 }
 
 /** Is this a rule with separators, and not a sentence that happens to hold one of the words? */
-export function isNamingRule(rule: string): boolean {
+export function isNamingRule(rule: string, title = ""): boolean {
   const parts = namingRuleParts(rule);
+  // "Name - Data Engineer": the job's own name is as fixed as a word, however long it is.
+  const job = title.normalize("NFKC").replace(/\s*\([^()]*\)\s*$/u, "").trim().toLowerCase();
+  const rest = (text: string): string => job ? text.toLowerCase().replaceAll(job, "") : text;
   return parts.some((part) => part.field)
-    && parts.every((part) => part.field || SEPARATOR.test(part.text) || /^[^:：,，。;；]{1,8}$/u.test(part.text));
+    && parts.every((part) => part.field || SEPARATOR.test(rest(part.text)) || /^[^:：,，。;；]{1,8}$/u.test(rest(part.text)));
 }
 
 /** Fills in what is known. The rest stays in brackets, so nobody sends it by accident. */

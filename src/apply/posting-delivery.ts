@@ -14,10 +14,10 @@ const APPLY_BY = /投递|报名|申请|网申|简历|招聘|应聘|岗位|职位
 const APPLY_ENDS = /(?:投递|报名|申请|网申|简历|招聘|应聘|岗位|职位|apply|application)[^\n]{0,12}(?:截止|截至|有效期|至|到|deadline|by|clos)|截止(?:日期|时间)?[\s:]*$|\b(?:deadline|closing date)\b/iu;
 const NOT_THE_END = /入职|到岗|毕业|出生|开学|上线|成立|开始|实习期|笔试|面试|宣讲/u;
 
-export function readPostingDelivery(rawText: string, day: string): PostingDelivery {
+export function readPostingDelivery(rawText: string, day: string, title = ""): PostingDelivery {
   const text = rawText.normalize("NFKC");
   return {
-    email: mainEmail(text), ...namingRules(text), deadline: deadlineOf(text, day),
+    email: mainEmail(text), ...namingRules(text, title), deadline: deadlineOf(text, day),
   };
 }
 
@@ -57,20 +57,20 @@ function mainEmail(text: string): string | null {
 const ENDS_AT = /(?:截止|deadline|clos(?:es|ing))[^\n]{0,16}$|(?:报名|投递|网申|招聘|申请)[^\n]{0,30}(?:至|到|[-—–~])\s*$/iu;
 
 const MAIL = "(?:邮件|邮箱)(?:的)?(?:标题|主题|名称|命名)|(?<!职位|岗位|文章)(?:标题|主题)(?=\\s*(?:格式|请|统一|注明|写|命名|:|为))|e?-?mail\\s+(?:subject|title)|subject(?:\\s+line)?";
-const FILE = "(?:简历|附件|作品集|文件)(?:的)?(?:附件|文件)?\\s*\\(?\\s*(?:的|请|统一|需要?|须|务必|均)*(?:名称|命名|名字|文件名|标题|名)|(?:resume|cv|attachment|file)\\s*(?:file\\s*)?(?:name|title)";
+const FILE = "(?:简历|附件|作品集|文件)(?:的)?(?:附件|文件)?\\s*\\(?\\s*(?:的|请|统一|需要?|须|务必|均)*(?:名称|命名|名字|文件名|标题|名)|(?:resume|cv|attachment|file)\\s*(?:file\\s*)?(?:name|title)|name\\s+(?:your|the)\\s+(?:resume|cv|attachment|file)";
 const AND = "\\s*(?:和|及|与|、|/|以及|&|and)\\s*";
 const BOTH = new RegExp(`(?:${MAIL}|邮件)${AND}(?:${FILE}|简历|附件)|(?:${FILE}|简历|附件)${AND}(?:${MAIL})`, "iu");
 const LINK = "(?:的|中|里|内)?(?:格式|规则|规范|要求|方式|统一|均|都|请|需要?|须|务必|应(?!聘)|按照?|注明|写明|标明|写清|填写|命名|写|改|为|成|以|用|如下|是|line|should be|must be|format|as|is|with|[\\s:,])*";
 const NAMED_AFTER = new RegExp(`(?:以|用|按照?)\\s*(.{2,60}?)\\s*(?:的)?(?:格式|方式|形式)?\\s*(?:作为|为|来|进行)?\\s*(?:(邮件)?(?:标题|主题)|(命名|文件名|简历名))`, "u");
 
-function namingRules(text: string): Pick<PostingDelivery, "mailSubject" | "attachmentName"> {
+function namingRules(text: string, title: string): Pick<PostingDelivery, "mailSubject" | "attachmentName"> {
   const rules: { mailSubject: string | null; attachmentName: string | null } = { mailSubject: null, attachmentName: null };
   for (const line of text.split(/[\r\n。;!]+/u)) {
     if (line.length > 400) continue;
-    const both = after(line, BOTH.source);
-    const mail = both ?? after(line, MAIL) ?? wrapped(line, "mail");
+    const both = after(line, BOTH.source, title);
+    const mail = both ?? after(line, MAIL, title) ?? wrapped(line, "mail", title);
     // "邮件标题以…命名" names the mail only.
-    const file = both ?? after(line, FILE) ?? (mail ? null : wrapped(line, "file"));
+    const file = both ?? after(line, FILE, title) ?? (mail ? null : wrapped(line, "file", title));
     rules.mailSubject ??= mail;
     rules.attachmentName ??= file?.replace(/\.(?:pdf|docx?)$/iu, "") ?? null;
   }
@@ -79,21 +79,25 @@ function namingRules(text: string): Pick<PostingDelivery, "mailSubject" | "attac
 }
 
 /** "邮件标题：姓名-学校-岗位", or "简历请命名为…". */
-function after(line: string, label: string): string | null {
+function after(line: string, label: string, title: string): string | null {
   const match = new RegExp(`(?:${label})${LINK}(.+)$`, "iu").exec(line);
-  return match ? rule(match[1]!) : null;
+  return match ? rule(match[1]!, title) : null;
 }
 
-/** "以“姓名+岗位”为邮件标题", or "以姓名-岗位命名". */
-function wrapped(line: string, kind: "mail" | "file"): string | null {
+const QUOTED_AS = /["“](.{2,60}?)["”]\s+as\s+(?:the\s+|your\s+)?(?:e-?mail\s+)?(?:(subject)|file\s*name)/iu;
+
+/** "以“姓名+岗位”为邮件标题", "以姓名-岗位命名", or 'use "Name - Position" as the subject'. */
+function wrapped(line: string, kind: "mail" | "file", title: string): string | null {
+  const english = QUOTED_AS.exec(line);
+  if (english) return (kind === "mail") === Boolean(english[2]) ? rule(english[1]!, title) : null;
   const match = NAMED_AFTER.exec(line);
   if (!match || (kind === "mail") === Boolean(match[3])) return null;
-  return rule(match[1]!);
+  return rule(match[1]!, title);
 }
 
 const QUOTES: Record<string, string> = { "“": "”", "\"": "\"", "「": "」", "【": "】", "[": "]", "《": "》", "'": "'", "‘": "’" };
 
-function rule(value: string): string | null {
+function rule(value: string, title: string): string | null {
   const start = value.trim();
   const close = QUOTES[start[0] ?? ""];
   const end = close ? start.indexOf(close, 1) : -1;
@@ -102,12 +106,12 @@ function rule(value: string): string | null {
   // "【应聘岗位】姓名-学校" goes on after its brackets.
   const goesOn = quoted && /[【[]/u.test(start[0]!) && namingRuleParts(open.slice(end + 1)).some(({ field }) => field);
   return (goesOn ? [open] : [quoted, open]).map(trimmed)
-    .find((text) => text.length >= 2 && text.length <= 80 && isNamingRule(text)) ?? null;
+    .find((text) => text.length >= 2 && text.length <= 80 && isNamingRule(text, title)) ?? null;
 }
 
 /** Without the signs around it, but with the end of a bracket that opens in it. */
 function trimmed(value: string): string {
-  const text = value.replace(/^[\s:\-—_+]+|[\s,、:"”」)]+$/gu, "").trim();
+  const text = value.replace(/^[\s:\-—_+]+|[\s,、.:"”」)]+$/gu, "").trim();
   return text.endsWith("]") && !text.includes("[") ? text.slice(0, -1).trim() : text;
 }
 

@@ -13,12 +13,12 @@ const MAX_REMEMBERED = 3000;
 const remembered = new Map<string, JobDeliveryView>();
 
 /** How to answer this job: what the user corrected, otherwise what the posting says. */
-export function jobDelivery(jd: Pick<JdRecord, "rawText" | "createdAt" | "delivery">): JobDeliveryView {
+export function jobDelivery(jd: Pick<JdRecord, "rawText" | "createdAt" | "delivery"> & { title?: string }): JobDeliveryView {
   const day = localDay(jd.createdAt);
-  const key = `${day}\n${jd.rawText}`;
+  const key = `${day}\n${jd.title ?? ""}\n${jd.rawText}`;
   let read = remembered.get(key);
   if (!read) {
-    read = { salary: payInPosting(jd.rawText), delivery: readPostingDelivery(jd.rawText, day) };
+    read = { salary: payInPosting(jd.rawText), delivery: readPostingDelivery(jd.rawText, day, jd.title) };
     if (remembered.size >= MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!);
     remembered.set(key, read);
   }
