@@ -4,6 +4,7 @@ import { basename, join, resolve } from "node:path";
 
 import { extractFile, listPackage } from "@electron/asar";
 import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
+import { checkRuntimeModules } from "./support/packaged-runtime-modules.mjs";
 import { verifyNativeCalendarRuntime } from "./verify-native-calendar-runtime.mjs";
 
 const appPath = resolve(process.argv[2] ?? "");
@@ -55,6 +56,9 @@ if (forbidden.length) {
   throw new Error(`Release contains forbidden files:\n${forbidden.join("\n")}`);
 }
 
+// Missing modules or licence texts, after electron-builder.yml left files out.
+const modules = await checkRuntimeModules({ executable, resources });
+
 const entry = extractFile(asarPath, archivePath("index.cjs"));
 const payload = extractFile(asarPath, archivePath("index.bin"));
 assertEncryptedPayload(payload);
@@ -105,7 +109,7 @@ if (sourceMaps.length) {
 process.stdout.write(
   `${JSON.stringify({ appPath, asarFiles: files.length, entryBytes: entry.byteLength,
     payloadBytes: payload.byteLength, nativeBytes: nativeSize,
-    calendarRuntime, fuses: "verified" }, null, 2)}\n`,
+    calendarRuntime, modules, fuses: "verified" }, null, 2)}\n`,
 );
 
 function requireFile(files, expectedPath) {

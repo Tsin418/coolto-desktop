@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { READY_MARKER } from "../packaged-app.mjs";
 import { MOCK_KEY, MOCK_MODEL } from "../packaged-mock-model.mjs";
+import { checkRuntimeModules } from "../packaged-runtime-modules.mjs";
 import { closeSettings, openSettings } from "./common.mjs";
 
 export async function bundledFiles({ options, paths }) {
@@ -12,6 +13,7 @@ export async function bundledFiles({ options, paths }) {
   const missing = [];
   for (const name of wanted) await access(join(paths.resources, name)).catch(() => missing.push(name));
   if (missing.length) throw new Error(`Missing in ${paths.resources}: ${missing.join(", ")}`);
+  return checkRuntimeModules(paths);
 }
 
 /** Chromium writes the key of the encrypted data by itself only after this long. */
