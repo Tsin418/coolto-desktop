@@ -115,3 +115,12 @@ test("a test sent to every applicant is an answer, not an interview", () => {
   const stats = applicationStats([application("a")], [], [test], NOW);
   assert.deepEqual([stats.replied, stats.interviewed], [1, 0]);
 });
+
+test("an application without a date of sending counts in no week", () => {
+  const now = Date.now();
+  const stats = applicationStats([
+    { id: "a", appliedAt: null, createdAt: new Date(now).toISOString(), status: "applied", deliveryMethod: "other" },
+    { id: "b", appliedAt: new Date(now).toISOString(), createdAt: new Date(now).toISOString(), status: "applied", deliveryMethod: "other" },
+  ] as never, [], [], now);
+  assert.deepEqual([stats.total, stats.thisWeek], [2, 1]);
+});

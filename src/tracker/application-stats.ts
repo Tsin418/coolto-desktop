@@ -67,10 +67,8 @@ export function applicationStats(
   return {
     ...sum(counted),
     heardThisWeek: applications.filter((item) => heard.has(item.id)).length,
-    thisWeek: applications.filter((item) => {
-      const time = Date.parse(item.appliedAt ?? item.createdAt);
-      return time >= from && time < to;
-    }).length,
+    // One whose date nobody knows belongs to no week; the day it was noted down says nothing about it.
+    thisWeek: applications.filter((item) => item.appliedAt !== null && inWeek(item.appliedAt)).length,
     channels: groups(counted, channelOf),
     resumes: groups(counted, resumeOf),
   };
