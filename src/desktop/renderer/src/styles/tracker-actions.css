@@ -51,7 +51,7 @@
 
 .tracker-action-bar {
   position: absolute;
-  z-index: 24;
+  z-index: 26;
   bottom: 18px;
   left: 50%;
   width: max-content;
@@ -67,6 +67,12 @@
   color: var(--text);
   font-size: 12px;
   transform: translateX(-50%);
+}
+/* Beside the open panel, whose own buttons are at its foot. */
+.tracker-view:has(.tracker-detail-panel) .tracker-action-bar {
+  left: 20px;
+  max-width: max(260px, calc(100% - 470px));
+  transform: none;
 }
 .tracker-action-bar > span { margin-right: 6px; }
 .tracker-action-close {
