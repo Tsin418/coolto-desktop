@@ -25,6 +25,7 @@
 @import "./resume-toolbar.css";
 @import "./base-settings-dialog.css";
 @import "./ai-provider-settings.css";
+@import "./connect-model.css";
 @import "./base-privacy-data.css";
 @import "./ai-native-loops.css";
 @import "./accessibility.css";

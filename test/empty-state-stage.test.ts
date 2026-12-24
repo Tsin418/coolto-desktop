@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { isAvailableGeneralResume, resolveEmptyStateStage } from
+import { createUuidV7 } from "../src/sync/uuid-v7.js";
+
+import { isAvailableGeneralResume, isAvailableResume, newestJob, resolveEmptyStateStage } from
   "../src/desktop/renderer/src/app/empty-state-stage.js";
 
 test("first-use guidance builds a general resume before asking for a JD", () => {
@@ -48,21 +50,51 @@ test("existing application journeys are not reset by the new onboarding step", (
   }), "active_search");
 });
 
-test("a delivery file never bypasses experience intake", () => {
+// Someone with a finished resume was asked for their experience again and again, and never got to a job.
+test("an original resume is enough to go on to jobs and applications", () => {
   assert.equal(resolveEmptyStateStage({
     experienceCount: 0,
     generalResumeCount: 0,
     deliveryResumeFileCount: 1,
     jdCount: 0,
     applicationCount: 0,
-  }), "experience_intake");
+  }), "job_target");
   assert.equal(resolveEmptyStateStage({
     experienceCount: 0,
     generalResumeCount: 0,
     deliveryResumeFileCount: 1,
     jdCount: 1,
     applicationCount: 0,
-  }), "experience_intake");
+  }), "application");
+  assert.equal(resolveEmptyStateStage({
+    experienceCount: 0,
+    generalResumeCount: 0,
+    deliveryResumeFileCount: 0,
+    jdCount: 1,
+    applicationCount: 2,
+  }), "active_search", "applications recorded by hand count as well");
+});
+
+// "可以投递了" stood above a job although there was no resume of any kind.
+test("a job without any resume asks for a resume before applying", () => {
+  const facts = { experienceCount: 3, generalResumeCount: 0, deliveryResumeFileCount: 0, resumeCount: 0, jdCount: 1, applicationCount: 0 };
+  assert.equal(resolveEmptyStateStage(facts), "job_resume");
+  assert.equal(resolveEmptyStateStage({ ...facts, resumeCount: 1 }), "application", "one written for the job is enough");
+  assert.equal(resolveEmptyStateStage({ ...facts, deliveryResumeFileCount: 1 }), "application");
+  assert.equal(resolveEmptyStateStage({ ...facts, applicationCount: 1 }), "active_search");
+  assert.equal(isAvailableResume({ cloud: null, local: { generationReady: false } } as never), false, "a draft that never got finished");
+  assert.equal(isAvailableResume({ cloud: null, local: { generationReady: true } } as never), true);
+  assert.equal(isAvailableResume({ cloud: { status: "archived" }, local: null } as never), false);
+});
+
+// The list of jobs is sorted by title, so the card named whichever job came first in the alphabet.
+test("the job to apply to is the one saved last", () => {
+  const older = { id: createUuidV7(Date.now() - 60_000), title: "A 前端" };
+  const newer = { id: createUuidV7(), title: "Z 后端" };
+  const foreign = { id: "ffffffff-ffff-4fff-8fff-ffffffffffff", title: "B" };
+  assert.equal(newestJob([older, foreign, newer]), newer);
+  assert.equal(newestJob([foreign]), foreign);
+  assert.equal(newestJob([]), undefined);
 });
 
 test("a ready local general draft completes onboarding before cloud save", () => {

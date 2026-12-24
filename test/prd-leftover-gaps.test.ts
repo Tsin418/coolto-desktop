@@ -38,7 +38,7 @@ test("leftover PRD surfaces expose disclosure, JD analyze, URL paste, and interv
     readFile(new URL("../src/desktop/renderer/src/components/PrivacyDataSection.vue", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/renderer/src/browser-shell/BrowserAnalyzeJdButton.vue", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/renderer/src/browser-shell/BrowserShell.vue", import.meta.url), "utf8"),
-    readFile(new URL("../src/desktop/renderer/src/components/EmptyState.vue", import.meta.url), "utf8"),
+    readFile(new URL("../src/desktop/renderer/src/app/empty-state-suggestions.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/renderer/src/components/ApplicationDetailPanel.vue", import.meta.url), "utf8"),
     readFile(new URL("../src/desktop/main/ipc.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/tools/registry.ts", import.meta.url), "utf8"),
@@ -50,7 +50,7 @@ test("leftover PRD surfaces expose disclosure, JD analyze, URL paste, and interv
   assert.match(privacy, /当前对话/u);
   assert.match(analyze, /分析当前 JD/u);
   assert.match(browser, /analyzeJdInApp/u);
-  assert.match(empty, /粘贴岗位网页链接/u);
+  assert.match(empty, /粘贴岗位描述或链接/u);
   assert.match(empty, /准备面试问题/u);
   assert.match(detail, /prepareInterview/u);
   // The two buttons moved into a part of the detail panel.

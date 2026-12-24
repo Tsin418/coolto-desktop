@@ -26,7 +26,7 @@ const QUOTA = new RegExp([
 ].join("|"), "iu");
 /** Limits per minute, which several services also call a quota. */
 const RATE = /RateQuota|AllocationQuota|allocated quota|(?:try again|retry) (?:in|after) [\d.]+ ?(?:ms|s|m)|per[- ]minute|\b[RT]PM\b/iu;
-const KEY_REFUSED = /api[_ ]?key (?:is )?(?:not valid|invalid|expired|not found)|(?:invalid|incorrect)[_ ]api[_ ]?key|API_KEY_INVALID|login fail/iu;
+const KEY_REFUSED = /api[_ ]?key (?:is )?(?:not valid|invalid|expired|not found)|(?:invalid|incorrect)[_ ]api[_ ]?key|pass a valid api key|API_KEY_INVALID|login fail/iu;
 const REGION = /location is not supported|unsupported_country|(?:country|region)[^.]{0,40}not (?:supported|available)/iu;
 const BLOCKED = new RegExp([
   "content[_ ]?filter", "content[_ ](?:policy|management)", "data_?inspection", "inappropriate content", "high risk",

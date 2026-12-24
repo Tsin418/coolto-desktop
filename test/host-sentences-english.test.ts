@@ -95,9 +95,10 @@ test("requests behind a button are sent in the language of the app", () => {
   ]) assertEnglish(text);
   assert.equal(english(buildInterviewQuestionsInstruction("前端工程师", "字节")),
     "Prepare interview questions and answer points based on my experience and the job “前端工程师” at “字节”.");
-  const page = readFileSync("src/desktop/renderer/src/components/EmptyState.vue", "utf8") +
+  const page = readFileSync("src/desktop/renderer/src/app/empty-state-suggestions.ts", "utf8") +
+    readFileSync("src/desktop/renderer/src/app/home-actions.ts", "utf8") +
     readFileSync("src/desktop/renderer/src/app/AppChatWorkspace.vue", "utf8");
-  for (const [, text] of page.matchAll(/(?:prompt|draft): "([^"]+)"|(?:sendRequest\(|PROMPT = )"([^"]+)"/gu)) {
+  for (const [, text] of page.matchAll(/(?:prompt|draft): "([^"]+)"|(?:sendRequest\(|(?:PROMPT|REQUEST) = )"([^"]+)"/gu)) {
     if (text) assertEnglish(text);
   }
 });

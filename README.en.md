@@ -36,7 +36,7 @@ npm run desktop:dev
 
 When the window opens:
 
-1. Go to **Settings → AI provider** (设置 → AI 接口), enter the base URL, model name and API key, and save. See [Configuring a model](#configuring-a-model).
+1. Paste your API key on the first page and select "Connect". You can also look around without a key and connect one later in **Settings → AI provider** (设置 → AI 接口). See [Configuring a model](#configuring-a-model).
 2. Go back to the chat and say what you want, for example "save the experiences in this resume" (you can attach a PDF, DOCX, TXT or MD file), or paste a JD and ask how well you match.
 3. When the Agent has something to save, an approval card appears. Nothing on the card is written until you accept it.
 
@@ -76,16 +76,17 @@ The interface has light and dark themes.
 
 ## Configuring a model
 
-In **Settings → AI provider**, choose a service, enter the key and the model name, then select "Test connection" to check that it works.
+Paste a key and select "Connect". Coolto recognizes the service from the shape of the key on this computer (you choose when several fit; the key is never tried at one service after another), reads which models you can use, picks a suitable one, tests it and saves it. You can also choose the model yourself. Several services can stay connected; switch between them in **Settings → AI provider** without entering the keys again.
 
 Coolto uses the OpenAI Chat Completions format: it sends streaming requests to `<base URL>/chat/completions`. The model must support **tool calling**.
 
 | Service | Base URL | Notes |
 | --- | --- | --- |
 | DeepSeek | `https://api.deepseek.com` | The default. The live-model evaluations recorded in this repository used `deepseek-v4-flash`. The app pre-fills `deepseek-flash`; a saved `deepseek-chat` or `deepseek-reasoner`, which the provider has switched off, is replaced by it |
-| Ollama, LM Studio and others on this computer | For example `http://localhost:11434/v1` | The API key can stay empty. If a key for another service is already saved, Settings asks for one; any few characters will do. Use the name of a model you have downloaded |
+| Ollama, LM Studio and others on this computer | For example `http://localhost:11434/v1` | The API key can stay empty, also for a server in your local network. Choose one of the models you have downloaded |
 | OpenAI | `https://api.openai.com/v1` | Request parameters follow OpenAI's rules. **Not verified with a real account** |
-| Other compatible services | The address the provider gives you, usually ending in `/v1` | Only common parameters are sent. **Not verified one by one** |
+| Qwen, Doubao, Kimi, Zhipu, MiniMax, SiliconFlow, Baidu Qianfan, Tencent Hunyuan, Claude, Gemini, OpenRouter | Choose it from the list; the address is filled in | Addresses and key pages were checked. **Not verified one by one with real accounts** |
+| Other compatible services | The address the provider gives you, usually ending in `/v1` | Entered under "Advanced". Only common parameters are sent. **Not verified one by one** |
 
 Coolto picks the request parameters from the base URL: DeepSeek gets its own, well-known providers get those in a built-in catalogue, and an address it does not know gets only `max_tokens: 16384` and `temperature: 0.1`. If the service says `max_tokens` is too large, lower it with the environment variable `LLM_MAX_TOKENS`.
 

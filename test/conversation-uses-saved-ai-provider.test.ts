@@ -16,7 +16,7 @@ const { AgentContextFactory } = await import("../src/desktop/main/agent-context-
 const { ElectronAiProviderStore, clearStoredAiProvider } = await import("../src/desktop/main/ai-provider-store.js");
 const { setAiProviderOverride } = await import("../src/ai-provider-runtime.js");
 const realCreate = AgentContextFactory.prototype.create;
-const NOT_CONFIGURED = "尚未配置 AI 模型接口，请在「设置 → AI 接口」填写接口地址、模型名和 API Key。";
+const NOT_CONFIGURED = "还没有连接 AI 模型。请在「设置 → AI 接口」粘贴 API Key。";
 
 /** Stands in for every host service the factory only hands on. */
 const anything: never = new Proxy(function noop() {} as never, {

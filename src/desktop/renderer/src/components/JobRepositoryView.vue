@@ -16,6 +16,7 @@ import {
   type ResumeFilter,
 } from "../job-assets/job-repository-filter";
 import { useJobRepository } from "../job-assets/use-job-repository";
+import { takeAddJobRequest } from "../job-assets/add-job-request";
 import { useJdMaintenance } from "../job-assets/use-jd-maintenance";
 import { useResumeMaintenance, type ResumeChange } from "../job-assets/use-resume-maintenance";
 import type { JobRepositoryNavigationState } from "../job-assets/job-repository-navigation";
@@ -104,6 +105,7 @@ const hasConflicts = computed(() => view.value === "jobs"
   ? repository.snapshot.value.jds.some((jd) => jd.syncStatus === "conflict")
   : repository.snapshot.value.resumes.some((resume) => resume.entry.syncStatus === "conflict"));
 const jobs = useJdMaintenance({ load: repository.load, show: showJd, setError });
+if (takeAddJobRequest()) jobs.openCreate();
 const resumes = useResumeMaintenance(async (change) => {
   await repository.load();
   if (change.kind === "deleted") detailOpen.value = false;

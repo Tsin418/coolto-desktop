@@ -12,7 +12,7 @@ registerSfc(["ApprovalCard", "ChatRunError", "ChatRunTerminal", "Composer", "Mar
 Object.assign((globalThis as any).window, {
   matchMedia: () => ({ matches: true }), addEventListener: () => undefined, removeEventListener: () => undefined,
 });
-const { onOpenSettings } = await import(
+const { onOpenSettings, takeContinuation } = await import(
   new URL("../src/desktop/renderer/src/settings/open-settings.ts", import.meta.url).href);
 // It needs a page; what it removes is checked in the running app.
 (DOMPurify as any).sanitize = (html: string) => html;
@@ -45,6 +45,27 @@ test("a message that sends the user to the AI settings opens them", async () => 
   press(terminal.root, "打开 AI 设置");
   assert.deepEqual(opened, ["ai", "ai"]);
   stop();
+});
+
+test("what failed for want of a model goes on by itself once one is connected", async () => {
+  let retried = 0;
+  const error = mountSfc(await loadComponent("ChatRunError"), {
+    message: NO_KEY, canRetry: true, onRetry: () => { retried += 1; } });
+  press(error.root, "打开 AI 设置");
+  assert.equal(retried, 0);
+  takeContinuation()();
+  assert.equal(retried, 1);
+  assert.equal(takeContinuation(), undefined, "once");
+
+  const went: string[] = [];
+  for (const [canContinue, way] of [[true, "continue"], [false, "restart"]] as const) {
+    const terminal = mountSfc(await loadComponent("ChatRunTerminal"), {
+      terminal: { status: "failed", message: NO_KEY, endedAt: "2026-12-22T00:00:00.000Z", completedStages: [], canContinue },
+      onContinue: () => went.push("continue"), onRestart: () => went.push("restart") });
+    press(terminal.root, "打开 AI 设置");
+    takeContinuation()();
+    assert.equal(went.at(-1), way);
+  }
 });
 
 test("a link in an answer opens in the system browser, and says so when it cannot", async () => {

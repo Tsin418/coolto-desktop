@@ -19,6 +19,7 @@ import {
 import type { AppShell } from "./use-app-shell";
 import { useStreamingElapsed } from "../chat/use-streaming-elapsed";
 import { useEmptyStateStages } from "./use-empty-state-stages";
+import { useHomeActions } from "./home-actions";
 import ResumePreviewOutlet from "./ResumePreviewOutlet.vue";
 import ChatPendingAction from "./ChatPendingAction.vue";
 import ChatComposerHost from "./ChatComposerHost.vue";
@@ -46,7 +47,8 @@ defineEmits<{
   composerFocus: [];
   composerSend: [text: string];
 }>();
-const emptyStages = useEmptyStateStages();
+const emptyStages = useEmptyStateStages(() => props.shell.current.value?.messages.length === 0);
+const home = useHomeActions(props.shell, { nextJob: () => emptyStages.nextJob.value, refresh: emptyStages.refresh });
 const {
   activeArtifactType,
   activeJd,
@@ -60,9 +62,7 @@ const {
   jdArtifacts,
   openExperienceImportResult,
   openJdPanel,
-  openPrimaryView,
   openResumeDraft,
-  openTracker, importDeliveryResumeFile,
   pendingApproval,
   resolveApproval,
   resumeWorkspace,
@@ -72,7 +72,6 @@ const {
   scroller,
   send,
   streamingText,
-  toggleBrowser,
   toolRuns,
 } = props.shell;
 const resumeCards = computed(() => artifactsWithCurrentNames(current.value?.resumeArtifacts ?? [], resumeWorkspace.drafts.value));
@@ -115,15 +114,13 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
           <div ref="scroller" class="message-scroller">
             <div v-if="current" class="message-stream">
               <EmptyState
-                v-if="current.messages.length === 0 && !running && !pendingApproval"
+                v-if="emptyStages.stage.value && current.messages.length === 0 && !running && !pendingApproval"
                 :stage="emptyStages.stage.value"
+                :job-title="emptyStages.nextJob.value?.title"
+                :notice="home.notice.value"
                 @draft-prompt="publishComposerDraft"
                 @use-prompt="send"
-                @open-experiences="openPrimaryView('experiences')"
-                @open-library="openPrimaryView('library')"
-                @open-tracker="openTracker"
-                @open-browser="toggleBrowser"
-                @import-resume="conversationAttachment.select" @save-delivery-resume="importDeliveryResumeFile"
+                @action="home.run"
               />
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
                 <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />

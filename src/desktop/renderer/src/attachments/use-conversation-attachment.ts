@@ -54,23 +54,26 @@ export function useConversationAttachment(
     }
   }
 
-  async function select(): Promise<void> {
+  async function select(): Promise<"file" | "picture" | undefined> {
     const id = conversationId();
-    if (!id || selecting.value) return;
+    if (!id || selecting.value) return undefined;
     selecting.value = true;
     error.value = undefined;
     try {
       const selected = await desktopApi.attachments.select(id);
       if (selected && "picture" in selected) {
         picture.value = new File([selected.picture], selected.filename, { type: selected.type });
+        return "picture";
       } else if (selected && conversationId() === id) {
         attachment.value = tracker.sync(id, selected);
+        return "file";
       }
     } catch (cause: unknown) {
       error.value = ipcErrorText(cause);
     } finally {
       selecting.value = false;
     }
+    return undefined;
   }
 
   async function selectFile(file: File, others = 0): Promise<void> {

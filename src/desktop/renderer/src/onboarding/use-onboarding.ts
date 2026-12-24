@@ -1,26 +1,35 @@
-import { computed, ref, watch } from "vue";
+import { computed, onScopeDispose, ref, watch } from "vue";
 
-import type { OnboardingAction, OnboardingResult, OnboardingStatus } from
-  "@desktop/types";
+import type { OnboardingResult, OnboardingStatus } from "@desktop/types";
 import type { AppShell } from "../app/use-app-shell";
 import { getBaseDesktopApi } from "../lib/desktop-api";
-import { SAMPLE_DRAFT_ID } from "./onboarding-sample-api";
 import { createSampleWorkspace } from "./sample-workspace";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { appLocale, translate } from "../i18n/locale";
+import { aiReady } from "../settings/ai-ready";
+import { onSettingsClosed } from "../settings/open-settings";
+import { useTourSteps } from "./use-tour-steps";
 
+/**
+ * The first start asks for an API key, and nothing else. The tour with samples runs only when the
+ * user asks for it: there, or later from the settings.
+ */
 export function useOnboarding(shell: AppShell) {
   const status = ref<OnboardingStatus>();
   const checking = ref(false);
   const active = ref(false);
+  /** The page that connects a model is on screen. */
+  const setup = ref(false);
   const busy = ref(false);
   const error = ref<string>();
+  /** The tour was started from the first page, and goes back there while no model is connected. */
+  let fromSetup = false;
   let initialization = 0;
   const base = getBaseDesktopApi();
   const samples = createSampleWorkspace(base);
 
   const blocking = computed(() => shell.workspaceOpen.value && (
-    checking.value || active.value || Boolean(error.value)
+    checking.value || active.value || setup.value || Boolean(error.value)
   ));
 
   watch(
@@ -38,24 +47,26 @@ export function useOnboarding(shell: AppShell) {
     },
     { immediate: true },
   );
+  // The settings can connect a model as well; the page that asks for one has nothing left to do then.
+  onScopeDispose(onSettingsClosed(() => {
+    if (setup.value) void aiReady(base).then((ready) => ready && setup.value ? leaveSetup() : undefined);
+  }));
 
-  watch(
-    () => shell.fillProgress.lastOutcome.value,
-    (outcome) => {
-      // Closing the test page ends the review too, but with no decision on any field.
-      const decided = (outcome?.acceptedCount ?? 0) + (outcome?.rejectedCount ?? 0) > 0;
-      if (decided && status.value?.step === "browser_review" && !busy.value) {
-        void advance("finish_browser_demo");
-      }
-    },
-  );
-
-  watch(appLocale, async (locale) => {
-    if (!active.value || status.value?.step !== "welcome") return;
-    samples.start(status.value.step);
-    const { conversation } = await base.onboarding.start(locale);
-    if (conversation) await shell.reloadConversation(conversation.id);
-  });
+  const guarded = async (work: () => Promise<void>): Promise<boolean> => {
+    if (busy.value) return false;
+    busy.value = true;
+    error.value = undefined;
+    try {
+      await work();
+      return true;
+    } catch (cause) {
+      error.value = messageOf(cause);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  };
+  const steps = useTourSteps({ shell, base, samples, status, active, busy, error, guarded });
 
   async function initialize(run: number): Promise<void> {
     error.value = undefined;
@@ -65,18 +76,15 @@ export function useOnboarding(shell: AppShell) {
       if (current.state === "completed") {
         status.value = current;
         deactivate();
-        return;
-      }
-      const result = await base.onboarding.start(appLocale.value);
-      if (run !== initialization) return;
-      status.value = result.status;
-      samples.start(result.status.step);
-      active.value = true;
-      shell.activeView.value = "chat";
-      shell.resumeWorkspace.clear();
-      await loadSampleResumeIfReady();
-      if (result.conversation) {
-        await shell.reloadConversation(result.conversation.id);
+      } else if (current.step !== "welcome") {
+        await showTour(run);
+      } else {
+        // Also for a tour that an earlier version started by itself and nobody answered.
+        const ready = await aiReady(base);
+        if (run !== initialization) return;
+        shell.activeView.value = "chat";
+        if (ready) await skip();
+        else setup.value = true;
       }
     } catch (cause) {
       if (run === initialization) error.value = messageOf(cause);
@@ -85,91 +93,43 @@ export function useOnboarding(shell: AppShell) {
     }
   }
 
-  async function advance(action: OnboardingAction): Promise<void> {
-    if (busy.value) return;
-    busy.value = true;
-    error.value = undefined;
-    try {
-      const result = await base.onboarding.advance(action, appLocale.value);
-      status.value = result.status;
-      samples.setStep(result.status.step);
-      if (result.conversation) {
-        await shell.reloadConversation(result.conversation.id);
-      }
-      if (action === "generate_sample_resume") {
-        await shell.resumeWorkspace.loadDrafts();
-        await shell.resumeWorkspace.openDraft(SAMPLE_DRAFT_ID);
-        shell.artifactOpen.value = true;
-        shell.activeArtifactType.value = "resume";
-      } else if (action === "finish_browser_demo") {
-        await base.browser.close();
-      }
-    } catch (cause) {
-      error.value = messageOf(cause);
-    } finally {
-      busy.value = false;
+  async function showTour(run: number): Promise<void> {
+    const result = await base.onboarding.start(appLocale.value);
+    if (run !== initialization) return;
+    status.value = result.status;
+    samples.start(result.status.step);
+    active.value = true;
+    setup.value = false;
+    shell.activeView.value = "chat";
+    shell.resumeWorkspace.clear();
+    await steps.loadSampleResumeIfReady();
+    if (result.conversation) {
+      await shell.reloadConversation(result.conversation.id);
     }
   }
 
-  async function openBrowserDemo(): Promise<void> {
-    shell.fillProgress.dismissOutcome();
-    await advance("open_browser_demo");
-    if (status.value?.step !== "browser_review" || error.value) return;
-    busy.value = true;
-    try {
-      await base.onboarding.openBrowserDemo(shell.dark.value ? "dark" : "light");
-    } catch (cause) {
-      error.value = messageOf(cause);
-    } finally {
-      busy.value = false;
-    }
+  async function startTour(): Promise<void> {
+    fromSetup = true;
+    const run = ++initialization;
+    await guarded(() => showTour(run));
   }
 
-  async function reopenBrowserDemo(): Promise<void> {
-    if (status.value?.step !== "browser_review") return;
-    busy.value = true;
-    error.value = undefined;
-    shell.fillProgress.dismissOutcome();
-    try {
-      await base.onboarding.openBrowserDemo(shell.dark.value ? "dark" : "light");
-    } catch (cause) {
-      error.value = messageOf(cause);
-    } finally {
-      busy.value = false;
-    }
-  }
+  const complete = (startExperience: boolean): Promise<boolean> => guarded(async () => {
+    const result = await base.onboarding.complete(appLocale.value);
+    status.value = result.status;
+    await finish(result, startExperience);
+  });
 
-  async function complete(startExperience: boolean): Promise<void> {
-    if (busy.value) return;
-    busy.value = true;
-    error.value = undefined;
-    try {
-      const result = await base.onboarding.complete(appLocale.value);
-      status.value = result.status;
-      await finish(result, startExperience);
-    } catch (cause) {
-      error.value = messageOf(cause);
-    } finally {
-      busy.value = false;
-    }
-  }
+  /** Ends the tour or the first page. Neither comes back by itself. */
+  const skip = (): Promise<boolean> => guarded(async () => {
+    const result = await base.onboarding.skip();
+    status.value = result.status;
+    await finish(result, false);
+  });
 
-  async function skip(): Promise<boolean> {
-    if (busy.value) return false;
-    busy.value = true;
-    error.value = undefined;
-    initialization += 1;
-    try {
-      const result = await base.onboarding.skip();
-      status.value = result.status;
-      await finish(result, false);
-      return true;
-    } catch (cause) {
-      error.value = messageOf(cause);
-      return false;
-    } finally {
-      busy.value = false;
-    }
+  async function leaveSetup(): Promise<void> {
+    fromSetup = false;
+    await skip();
   }
 
   /** From the settings: the whole tour once more, with fresh samples. */
@@ -178,14 +138,12 @@ export function useOnboarding(shell: AppShell) {
     // The tour clears the resume workspace; an edit made a moment ago is saved first.
     if (!await shell.resumeWorkspace.flushPendingEdits()) return;
     checking.value = true;
-    try {
+    const run = ++initialization;
+    await guarded(async () => {
       await base.onboarding.restart();
-    } catch (cause) {
-      error.value = messageOf(cause);
-      checking.value = false;
-      return;
-    }
-    await initialize(++initialization);
+      await showTour(run);
+    });
+    if (run === initialization) checking.value = false;
   }
 
   async function finish(
@@ -201,6 +159,9 @@ export function useOnboarding(shell: AppShell) {
     else await shell.createChat();
     shell.activeView.value = "chat";
     shell.artifactOpen.value = false;
+    const backToSetup = fromSetup && !await aiReady(base);
+    fromSetup = false;
+    setup.value = backToSetup;
     active.value = false;
     if (startExperience) await shell.createChat();
   }
@@ -210,24 +171,17 @@ export function useOnboarding(shell: AppShell) {
     await initialize(++initialization);
   }
 
-  async function loadSampleResumeIfReady(): Promise<void> {
-    shell.resumeWorkspace.clear();
-    await shell.resumeWorkspace.loadDrafts();
-    const hasDraft = shell.resumeWorkspace.drafts.value.some(
-      (draft) => draft.artifactId === SAMPLE_DRAFT_ID,
-    );
-    if (hasDraft) await shell.resumeWorkspace.openDraft(SAMPLE_DRAFT_ID);
-  }
-
   function deactivate(): void {
     void samples.end();
     active.value = false;
+    setup.value = false;
     status.value = undefined;
   }
 
   return {
-    active, advance, blocking, busy, checking, complete, error,
-    openBrowserDemo, reopenBrowserDemo, restart, retry, skip, status,
+    active, advance: steps.advance, blocking, busy, checking, complete, error, leaveSetup,
+    openBrowserDemo: steps.openBrowserDemo, reopenBrowserDemo: steps.reopenBrowserDemo,
+    restart, retry, setup, skip, startTour, status,
   };
 }
 

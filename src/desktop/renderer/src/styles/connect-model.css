@@ -1,0 +1,93 @@
+/* Pasting a key, choosing a service and a model: the first page and the AI settings share it. */
+.provider-key-field,
+.provider-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.provider-choices { color: var(--text); font-size: 12.5px; }
+.provider-choices > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.provider-choices small { color: var(--muted); }
+
+.provider-choice {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
+.provider-choice:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text); }
+.provider-choice[aria-pressed="true"] { border-color: var(--text); color: var(--text); font-weight: 600; }
+
+.model-picker,
+.model-picker input { width: 100%; }
+.model-picker-menu ul { margin: 0; padding: 0; list-style: none; }
+.model-picker-menu .dialog-select-option span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.model-picker-menu .dialog-select-option small { flex: none; color: var(--success); font-size: 11.5px; }
+.model-picker-menu .dialog-select-option.focused { box-shadow: inset 0 0 0 2px var(--border-strong); }
+.model-picker-note { margin: 0; padding: 8px 10px; color: var(--muted); font-size: 12px; }
+
+.saved-providers ul { display: grid; gap: 4px; margin: 0 0 4px; padding: 0; list-style: none; }
+.saved-providers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface);
+}
+.saved-provider-name { display: grid; flex: 1; min-width: 9rem; gap: 1px; overflow-wrap: anywhere; font-size: 12.5px; }
+.saved-provider-name strong { font-weight: 600; }
+.saved-provider-name small { color: var(--muted); }
+.saved-provider-active { color: var(--success); font-size: 12px; }
+
+.ai-provider-form .saved-providers button { align-self: center; }
+
+.ai-provider-advanced { font-size: 12.5px; }
+.ai-provider-advanced > summary { width: fit-content; color: var(--text-soft); cursor: pointer; }
+.ai-provider-advanced > summary:hover { color: var(--text); }
+.ai-provider-form .ai-provider-advanced > label { margin-top: 12px; }
+.ai-provider-form .ai-provider-advanced > p { margin-top: 6px; }
+
+.ai-provider-answer { display: grid; justify-items: start; gap: 8px; }
+.ai-provider-answer:not(:has(p, button)) { display: none; }
+
+.first-run {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+  overflow-y: auto;
+}
+/* Centred while there is room, and scrolled from its top when there is not. */
+.first-run::before,
+.first-run::after { content: ""; flex: 1; }
+.first-run > * { flex: none; }
+.first-run-card { width: min(27rem, 100%); }
+.first-run-card h1 { margin: 0; font-size: 21px; font-weight: 600; }
+.first-run-symbol { color: var(--text-soft); }
+.ai-provider-form .first-run-lead { margin-bottom: 4px; color: var(--text-soft); font-size: 13px; line-height: 1.6; }
+.first-run-card input { min-height: 42px; }
+.ai-provider-form .first-run-connect {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  gap: 6px;
+}
+.first-run-card .privacy-link-button { gap: 3px; padding: 0; vertical-align: baseline; }
+.first-run-other { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.first-run-hint { margin: 0; color: var(--muted); font-size: 12px; }
+
+.home-notice { display: flex; align-items: center; gap: 6px; margin-top: 16px; font-size: 12.5px; }
+.home-notice:empty { display: none; }
+.home-notice > svg { flex: none; color: var(--success); }
+.home-notice > svg.is-failed { color: var(--danger); }

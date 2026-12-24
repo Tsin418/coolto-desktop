@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ExternalLink, X } from "@lucide/vue";
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
+import { aiReady } from "../settings/ai-ready";
 import MailConnectionsSettings from "./MailConnectionsSettings.vue";
 import CalendarSettings from "./CalendarSettings.vue";
 import AiNativeAutomationSettings from "./AiNativeAutomationSettings.vue";
@@ -33,6 +34,10 @@ const feedbackError = ref<string>();
 
 const FEEDBACK_URL = "https://github.com/JsChen766/coolto-desktop/issues";
 
+// The page behind can ask for a section while the dialog is open, for example from a chat that failed.
+watch(() => props.section, (section) => { if (section) activeNav.value = section; });
+// Without a model it is what most people open the settings for.
+if (!props.section) void aiReady(props.api).then((ready) => { if (!ready && activeNav.value === "profile") activeNav.value = "ai"; });
 onMounted(() => {
   dialog.value?.focus();
   dialog.value?.querySelector<HTMLElement>("[data-settings-initial-focus]")?.focus();
@@ -149,9 +154,9 @@ function keydown(event: KeyboardEvent): void {
           <template v-else-if="activeNav === 'ai'">
             <h3>{{ $t('AI 接口') }}</h3>
             <p class="settings-pane-lead">
-              {{ $t('填写你自己的 OpenAI 兼容接口。设置只保存在这台电脑，请求直接发给你填的地址。') }}
+              {{ $t('选一家模型服务，粘贴它的 API Key。设置只保存在这台电脑，请求直接发给那家服务。') }}
             </p>
-            <AiProviderSettings :api="api" />
+            <AiProviderSettings :api="api" @done="dismiss()" />
           </template>
 
           <template v-else-if="activeNav === 'connections'">
