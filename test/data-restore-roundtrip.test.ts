@@ -81,6 +81,15 @@ test("an export restores into an empty workspace of another computer, complete a
     [{ value: "两周内", scopeDomains: ["jobs.example.com"] }]);
 });
 
+test("the longest answer that can be saved comes back whole", async () => {
+  const [from, to] = [await openWorkspace(), await openWorkspace()];
+  await from.answers.upsert({ category: "self_introduction", questionKey: "自我介绍", value: "字".repeat(4_000), scopeDomains: [], confirmedAt: new Date().toISOString() });
+  const long = join(folder, "long-answer.coolto-export.json");
+  await exportWorkspace(from, long);
+  await restoreFrom(to, long);
+  assert.deepEqual((await to.answers.all()).map(({ value }: any) => value.length), [4_000]);
+});
+
 test("a restored draft belongs to the user here and keeps a fingerprint the Agent accepts", async () => {
   const fresh = await openWorkspace();
   await restoreFrom(fresh, file);

@@ -20,22 +20,38 @@ const NAMED_FACT = [
   "\\bethnicity", "\\breligion", "\\bnationality", "\\bdisability(?: status)?", "\\bveteran status",
   "\\bssn", "\\bpassport(?: number| no\\.?)?", "\\bpassword", "\\bpasscode",
 ].join("|");
+const ETHNIC_GROUP = "汉|回|满|藏|壮|苗|彝|侗|瑶|白|傣|黎|畲|土家|蒙古|朝鲜|布依|哈尼|维吾尔|哈萨克";
+/** Before and after a word that stands alone, as in "汉族，26 岁" or "| 男 |". */
+const [ALONE_FROM, ALONE_TO] = ["(?:^|[\\s，,。.；;|/])", "(?=$|[\\s，,。.；;|/])"];
 /** Sentences that state such a fact. A word alone does not: "残疾人志愿服务" belongs in an introduction. */
 const STATED_FACT = new RegExp([
   `(?:${NAMED_FACT})\\s*(?:[:：=]|是|为|\\bis\\b)`,
-  "已婚|未婚|已育|未育|离异|单身",
-  "我是(?:一[名位个])?(?:男|女)(?:生|性|士|孩)", "\\bi(?: am|'m)(?: a)? (?:male|female|married|single|divorced)\\b",
+  "已婚|未婚|已育|未育|离异|单身|已结婚|(?:我|本人)[^，,。；;]{0,4}怀孕",
+  "(?<!帮|助)有\\s*[一二两三1-9]\\s*个(?:孩子|小孩|儿子|女儿)(?!的)",
+  "我是(?:一[名位个])?(?:男|女)(?:生|性|士|孩)", `${ALONE_FROM}[男女](?:生|性)?${ALONE_TO}`,
+  `(?:我是|本人是?|${ALONE_FROM})(?:${ETHNIC_GROUP})族${ALONE_TO}`,
+  "(?:我|本人)(?:是|有|属于|患有?)[^，,。；;]{0,6}残[疾障](?:人士?|者)?(?!\\p{L})", "(?:持|领取)[^，,。；;]{0,6}残[疾障]人?证",
+  "\\bi(?: am|'m)(?: a)? (?:male|female|married|single|divorced)\\b",
+  // These also stand before a noun, as in "a veteran support program".
+  "\\bi(?: am|'m)(?: an?)? (?:disabled|hispanic|latin[oax]|asian|african.american|muslim|christian|jewish" +
+    "|(?:protected )?veteran)\\b(?! (?!(?:and|with|but|from)\\b))",
+  "\\bi have (?:a |an )?disabilit(?:y|ies)\\b",
   "(?:19|20)\\d{2}\\s*年\\s*(?:\\d{1,2}\\s*月\\s*)?(?:\\d{1,2}\\s*日\\s*)?(?:出生|生于|生人)",
-  "\\bborn (?:in|on) ",
+  "(?<![诞产发])生于\\s*(?:19|20)\\d{2}", "\\bborn (?:in|on) ",
+  "(?:目前|现在|当前)我?(?:每月|每年|一个月|一年)(?:能|可以)?(?:拿|赚|挣|到手)",
+  "护照\\s*[a-z]{0,2}\\d{6,9}", "(?:密码|口令|验证码)\\s*(?=[a-z]*\\d)[a-z\\d!@#$^&*._-]{4,}(?![\\w.%-])",
   // Chinese ID numbers and US social security numbers, whatever stands before them.
   "(?<!\\d)[1-9]\\d{5}(?:19|20)\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx](?![\\dXx])",
   "(?<![\\d-])\\d{3}-\\d{2}-\\d{4}(?![\\d-])",
 ].join("|"), "iu");
 
-/** Under "期望薪资" a number after "目前" is today's pay, although no word says so. */
+const PAY_QUESTION = /薪资|薪水|薪酬|年薪|月薪|工资|待遇|年包|\b(?:salary|compensation|pay|wages?)\b/iu;
+/** A sum of money. A percentage is only a raise and says nothing about the pay itself. */
+const SUM = "(?:\\d+(?:\\.\\d+)?(?!\\d|\\.\\d|\\s*(?:[-~–—至到]\\s*\\d+(?:\\.\\d+)?\\s*)?%)|[一二两三四五六七八九十]+\\s*(?:万|千|k))";
+/** Asked about pay, a number after "目前" is today's pay, although no word says so. */
 const PAY_NOW = new RegExp([
-  "(?:目前|当前|现在|现有|上一?(?:份|家|个)|之前|以前|原来)(?:(?!期望|希望|预期|要求)[^\\d，,。；;]){0,8}\\d",
-  "\\b(?:current(?:ly)?|now|previous(?:ly)?)\\b(?:(?!expect|hop|want|look)[^\\d,.;]){0,24}\\d",
+  `(?:目前|当前|现在|现有|上一?(?:份|家|个)|之前|以前|原来)(?:(?!期望|希望|预期|要求)[^\\d，,。；;]){0,8}?${SUM}`,
+  `\\b(?:current(?:ly)?|now|previous(?:ly)?)\\b(?:(?!expect|hop|want|look)[^\\d,.;]){0,24}?${SUM}`,
 ].join("|"), "iu");
 
 /**
@@ -48,7 +64,8 @@ export function refusedAnswerWords(input: {
   const question = ordinaryWords(input.question);
   const answer = ordinaryWords(input.answer);
   const isText = (ANSWER_TEXT_CATEGORIES as readonly string[]).includes(input.category);
-  return askedFor(question) ?? (input.category === "salary_range" ? PAY_NOW.exec(answer)?.[0] : undefined) ?? (isText
+  const isPay = input.category === "salary_range" || PAY_QUESTION.test(question);
+  return askedFor(question) ?? (isPay ? PAY_NOW.exec(answer)?.[0] : undefined) ?? (isText
     ? STATED_FACT.exec(answer)?.[0] ?? findPayHistory(answer)
     : askedFor(answer) ?? STATED_FACT.exec(answer)?.[0]);
 }
@@ -58,11 +75,13 @@ function askedFor(text: string): string | undefined {
     VAULT_ONLY_QUESTION.exec(text)?.[0];
 }
 
-/** Takes out ordinary words that only contain a listed one: "embrace", "disabled a feature". */
+/** Takes out ordinary words that only contain a listed one: "embrace", "disabled a feature", "密码学". */
 function ordinaryWords(text: string): string {
   return normalizeSensitiveText(text)
     .replace(/_+/gu, " ")
     .replace(/(?<=[a-z])(?:race|eeo)/giu, "")
     .replace(/\bdisabl(?:e|es|ing)\b/giu, "")
-    .replace(/(?:民族|宗教)(?=大学|学)/gu, "");
+    .replace(/\brace (?=conditions?\b)/giu, "")
+    .replace(/商用密码|密码(?=应用|技术|算法|工程|产品)/gu, "")
+    .replace(/(?:民族|宗教)(?=大学|学)|民族(?=语言)/gu, "");
 }

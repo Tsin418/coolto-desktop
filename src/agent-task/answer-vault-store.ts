@@ -59,10 +59,10 @@ export class AnswerVaultStore {
       const mine = state.answerVault.filter((entry) => entry.ownerId === this.ownerId);
       const current = input.id === undefined
         ? undefined : mine.find((entry) => entry.id === input.id);
-      if (input.id !== undefined && !current) throw new Error("这条回答已经不在了，请重新打开这一页");
+      if (input.id !== undefined && !current) throw new Error("这条回答已经被删除。再保存一次，会作为新回答存下来");
       if (current && input.expectedConfirmedAt !== undefined &&
           current.confirmedAt !== input.expectedConfirmedAt) {
-        throw new Error("这条回答刚刚在别处改过，请重新打开后再改");
+        throw new Error("这条回答刚刚在别处改过。再保存一次会换成你写的，点「取消」可以看到改过的版本");
       }
       const { content, contentHash } = storedContent(input);
       const slot = answerSlotKey(content);
@@ -101,9 +101,12 @@ export class AnswerVaultStore {
     ));
   }
 
-  public async validate(input: AnswerVaultWriteInputV1): Promise<void> {
-    validate({ ...input, confirmedAt: new Date().toISOString() });
-    normalizeDomains(input.scopeDomains);
+  /** Throws for what cannot be saved; otherwise the answer that saving would take the place of. */
+  public async validate(input: AnswerVaultWriteInputV1): Promise<AnswerVaultEntryV1 | undefined> {
+    const next = { ...input, confirmedAt: new Date().toISOString() };
+    validate(next);
+    const slot = answerSlotKey(storedContent(next).content);
+    return (await this.all()).find((entry) => answerSlotKey(entry) === slot);
   }
 
   /**

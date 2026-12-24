@@ -10,7 +10,7 @@ import { desktopApi } from "../lib/desktop-api";
 import { isImeComposing } from "../lib/ime-keyboard";
 import { answerProblem, canDraftAnswer, type AnswerDraft } from "./answer-form";
 
-const props = defineProps<{ draft: AnswerDraft; busy: boolean; canAskModel: boolean; error?: string | undefined }>();
+const props = defineProps<{ draft: AnswerDraft; changed: boolean; busy: boolean; canAskModel: boolean; error?: string | undefined }>();
 const emit = defineEmits<{ save: [draft: AnswerDraft]; cancel: [] }>();
 
 /** Written straight into the draft of the page, which outlives this form. */
@@ -22,9 +22,7 @@ const drafting = ref(false);
 const draftError = ref<string>();
 /** The user's own words, back with one click after a written draft took their place. */
 const replaced = ref<string>();
-const opened = JSON.stringify(form);
 const problem = computed(() => checked.value ? answerProblem(form) : undefined);
-const changed = computed(() => JSON.stringify(form) !== opened);
 const categories = computed(() => (Object.keys(ANSWER_CATEGORY_LABELS) as AnswerVaultCategory[])
   .map((value) => ({ value, label: translate(ANSWER_CATEGORY_LABELS[value]) })));
 const offersDraft = computed(() => props.canAskModel && canDraftAnswer(form.category) && Boolean(form.question.trim()));
@@ -48,7 +46,8 @@ async function writeDraft(): Promise<void> {
   const before = form.answer;
   try {
     const { text } = await desktopApi.answers.draft({ category: form.category, question: form.question });
-    if (gone || form.answer !== before) return;
+    // After a look at another page nobody can take the words back that a draft would replace.
+    if (form.answer !== before || (gone && before)) return;
     replaced.value = before || undefined;
     form.answer = text;
   } catch (reason) {
@@ -59,7 +58,7 @@ async function writeDraft(): Promise<void> {
 function onKeydown(event: KeyboardEvent): void {
   if (isImeComposing(event)) return;
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); }
-  else if (event.key === "Escape" && !changed.value) { event.preventDefault(); emit("cancel"); }
+  else if (event.key === "Escape" && !props.changed) { event.preventDefault(); emit("cancel"); }
 }
 </script>
 

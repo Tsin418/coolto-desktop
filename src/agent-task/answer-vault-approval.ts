@@ -10,8 +10,10 @@ import type { JsonValue } from "./json-types.js";
 export const ANSWER_VAULT_UPSERT_ACTION = "answer_vault.upsert";
 export const ANSWER_VAULT_REMOVE_ACTION = "answer_vault.remove";
 
+/** `replaced` is the answer to the same question so far; the user may have written it by hand. */
 export function createAnswerVaultApprovalDraft(
   input: AnswerVaultWriteInputV1,
+  replaced?: Pick<AnswerVaultEntryV1, "value">,
 ): ApprovalDraft {
   const scope = {
     category: input.category,
@@ -27,6 +29,7 @@ export function createAnswerVaultApprovalDraft(
     preview: {
       summary: [
         ...answerSummary(input),
+        ...(replaced && replaced.value !== input.value.trim() ? [{ label: "现在保存的", value: replaced.value }] : []),
         { label: "到期时间", value: input.expiresAt ?? "不过期" },
       ],
       warnings: [

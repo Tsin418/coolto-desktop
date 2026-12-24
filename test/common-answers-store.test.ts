@@ -42,7 +42,7 @@ test("a change made from an old view of the answer is refused instead of overwri
   await saveAnswer(store, { ...hello, id: saved.id, answer: "二" }, day("02"));
   await assert.rejects(saveAnswer(store, { ...hello, id: saved.id, updatedAt: saved.updatedAt, answer: "三" }), /别处改过/u);
   await store.remove(saved.id);
-  await assert.rejects(saveAnswer(store, { ...hello, id: saved.id, answer: "三" }), /已经不在了/u);
+  await assert.rejects(saveAnswer(store, { ...hello, id: saved.id, answer: "三" }), /已经被删除/u);
 });
 
 test("answers saved before this page are listed, and saving one that ran out makes it usable again", async () => {

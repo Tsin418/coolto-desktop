@@ -3,6 +3,7 @@
 import { Plus, Search } from "@lucide/vue";
 import { nextTick, onMounted, ref } from "vue";
 
+import type { CommonAnswer } from "@desktop/types";
 import { translate } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
 import type { AnswerSuggestion } from "./answer-suggestions";
@@ -11,16 +12,25 @@ import CommonAnswerEditor from "./CommonAnswerEditor.vue";
 import { useCommonAnswers } from "./use-common-answers";
 
 const {
-  items, loaded, busy, error, search, editing, session, removed, canAskModel, shown, groups, suggestions,
-  load, write, start, save, remove, undoRemove,
+  items, loaded, busy, error, search, editing, session, changed, removed, canAskModel, shown, groups, suggestions,
+  load, write, start, cancel, save, remove, undoRemove,
 } = useCommonAnswers(desktopApi);
 const root = ref<HTMLElement>();
 onMounted(load);
 
 const isEdited = (id: string): boolean => Boolean(editing.value?.id && editing.value.id === id);
 
+/** Shows the form, also when it stays because something in it is not saved yet. */
+async function edit(item?: CommonAnswer): Promise<void> {
+  if (!write(item)) await showOpenForm();
+}
+async function showOpenForm(): Promise<void> {
+  await nextTick();
+  root.value?.querySelector<HTMLElement>("textarea[name=answer]")?.focus();
+}
+
 async function close(id?: string): Promise<void> {
-  editing.value = undefined;
+  cancel();
   await nextTick();
   const card = id ? root.value?.querySelector<HTMLElement>(`[data-answer-id="${id}"] .icon-button`) : undefined;
   (card ?? root.value?.querySelector<HTMLElement>(".answers-new"))?.focus();
@@ -31,8 +41,8 @@ async function saveAndClose(draft: Parameters<typeof save>[0]): Promise<void> {
 }
 
 async function begin(suggestion: AnswerSuggestion): Promise<void> {
-  await start(suggestion, translate(suggestion.question));
-  root.value?.scrollTo({ top: 0 });
+  if (await start(suggestion, translate(suggestion.question))) root.value?.scrollTo({ top: 0 });
+  else await showOpenForm();
 }
 </script>
 
@@ -45,7 +55,7 @@ async function begin(suggestion: AnswerSuggestion): Promise<void> {
           <input v-model="search" type="search" :placeholder="$t('搜索问题或回答')" :aria-label="$t('搜索常用回答')">
         </label>
         <p v-else-if="loaded" class="answers-lead">{{ $t('网申里反复要写的问题，写一次就够。填表时会直接用你保存的原话，你也可以在这里复制。') }}</p>
-        <button class="primary-button icon-label answers-new" type="button" :disabled="busy || !loaded" @click="write()">
+        <button class="primary-button icon-label answers-new" type="button" :disabled="busy || !loaded" @click="edit()">
           <Plus :size="16" :stroke-width="1.8" aria-hidden="true" />{{ $t('新增回答') }}
         </button>
       </div>
@@ -61,7 +71,7 @@ async function begin(suggestion: AnswerSuggestion): Promise<void> {
 
       <CommonAnswerEditor
         v-if="editing && !editing.id"
-        :key="session" :draft="editing" :busy="busy" :can-ask-model="canAskModel" :error="error"
+        :key="session" :draft="editing" :changed="changed" :busy="busy" :can-ask-model="canAskModel" :error="error"
         @save="saveAndClose" @cancel="close()"
       />
 
@@ -74,11 +84,11 @@ async function begin(suggestion: AnswerSuggestion): Promise<void> {
           <template v-for="item in group.answers" :key="item.id">
             <li v-if="isEdited(item.id)">
               <CommonAnswerEditor
-                :key="session" :draft="editing!" :busy="busy" :can-ask-model="canAskModel" :error="error"
+                :key="session" :draft="editing!" :changed="changed" :busy="busy" :can-ask-model="canAskModel" :error="error"
                 @save="saveAndClose" @cancel="close(item.id)"
               />
             </li>
-            <CommonAnswerCard v-else :item="item" :disabled="busy" @edit="write(item)" @remove="remove(item)" />
+            <CommonAnswerCard v-else :item="item" :disabled="busy" @edit="edit(item)" @remove="remove(item)" />
           </template>
         </ul>
       </section>

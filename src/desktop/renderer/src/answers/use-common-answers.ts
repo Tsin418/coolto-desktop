@@ -4,7 +4,8 @@ import { isLoopbackAddress } from "../../../../agent/provider-address.js";
 import { ANSWER_CATEGORY_LABELS, type AnswerVaultCategory } from "../../../../agent-task/answer-vault-types.js";
 import type { CommonAnswer, DesktopApi } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
-import { translateFormat } from "../i18n/locale.js";
+import { askAboutKeptText } from "../app/open-forms.js";
+import { translate, translateFormat } from "../i18n/locale.js";
 import { announce } from "../lib/announce.js";
 import { announceSaved } from "../lib/announce-saved.js";
 import { answerDraft, answerInput, matchesSearch, type AnswerDraft } from "./answer-form.js";
@@ -18,6 +19,10 @@ const messageOf = (reason: unknown): string =>
 const editing = ref<AnswerDraft>();
 /** One number per opened form, so that the next form starts with empty fields. */
 const session = ref(0);
+/** The form as it was opened, to know whether something was written since. */
+const opened = ref("");
+const changed = computed(() => editing.value !== undefined && JSON.stringify(editing.value) !== opened.value);
+askAboutKeptText(() => changed.value ? translate(editing.value!.id ? "修改回答" : "新增回答") : undefined);
 
 export function useCommonAnswers(api: DesktopApi) {
   const items = ref<CommonAnswer[]>([]);
@@ -28,7 +33,8 @@ export function useCommonAnswers(api: DesktopApi) {
   const removed = ref<CommonAnswer>();
   const canAskModel = ref(false);
 
-  const shown = computed(() => items.value.filter((item) => matchesSearch(item, search.value)));
+  const shown = computed(() => items.value.filter((item) =>
+    item.id === editing.value?.id || matchesSearch(item, search.value)));
   const groups = computed(() => ORDER.flatMap((category) => {
     const answers = shown.value.filter((item) => item.category === category);
     return answers.length ? [{ category, label: ANSWER_CATEGORY_LABELS[category], answers }] : [];
@@ -38,22 +44,52 @@ export function useCommonAnswers(api: DesktopApi) {
   async function load(): Promise<void> {
     error.value = undefined;
     try {
-      items.value = await api.answers.list();
+      await refresh();
       loaded.value = true;
     } catch (reason) { error.value = messageOf(reason); }
     const provider = await api.aiProvider.get().catch(() => undefined);
     canAskModel.value = Boolean(provider && (provider.hasApiKey || isLoopbackAddress(provider.baseUrl)));
   }
 
-  function write(from: Parameters<typeof answerDraft>[0] = {}): void {
+  /** Text written for an answer that was deleted meanwhile goes on as a new one. */
+  async function refresh(): Promise<void> {
+    items.value = await api.answers.list();
+    const draft = editing.value;
+    if (draft?.id && !itemOf(draft)) { delete draft.id; delete draft.updatedAt; }
+  }
+  const itemOf = (draft: AnswerDraft) => items.value.find(({ id }) => id === draft.id);
+
+  /** The message said what happened to the answer; saving once more is then meant that way. */
+  async function catchUp(): Promise<void> {
+    await refresh();
+    const now = editing.value && itemOf(editing.value);
+    if (now) editing.value!.updatedAt = now.updatedAt;
+  }
+
+  /** False when the open form still has something unsaved, which stays. */
+  function write(from: Parameters<typeof answerDraft>[0] = {}): boolean {
+    if (!mayLeaveForm()) return false;
     error.value = undefined;
     removed.value = undefined;
     editing.value = answerDraft(from);
+    opened.value = JSON.stringify(editing.value);
     session.value += 1;
+    return true;
+  }
+
+  function mayLeaveForm(): boolean {
+    if (changed.value) error.value = "请先保存或取消正在写的这一条";
+    return !changed.value;
+  }
+
+  function cancel(): void {
+    editing.value = undefined;
+    error.value = undefined;
   }
 
   /** What the profile already says about it is a better start than an empty box. */
-  async function start(suggestion: AnswerSuggestion, question: string): Promise<void> {
+  async function start(suggestion: AnswerSuggestion, question: string): Promise<boolean> {
+    if (!mayLeaveForm()) return false;
     const profile = suggestion.category === "salary_range" || suggestion.category === "availability" ||
       suggestion.category === "portfolio" || suggestion.category === "languages"
       ? await api.profile.get().catch(() => undefined) : undefined;
@@ -61,16 +97,19 @@ export function useCommonAnswers(api: DesktopApi) {
       : suggestion.category === "availability" ? profile?.availability
         : suggestion.category === "languages" ? profile?.languages?.join("、")
           : profile?.personalWebsite ?? profile?.githubUrl;
-    write({ category: suggestion.category, question, answer: answer ?? "" });
+    return write({ category: suggestion.category, question, answer: answer ?? "" });
   }
 
   async function save(draft: AnswerDraft): Promise<boolean> {
-    return run(async () => {
-      await api.answers.save(answerInput(draft));
-      items.value = await api.answers.list();
+    const done = await run(async () => {
+      const saved = await api.answers.save(answerInput(draft));
       editing.value = undefined;
+      await refresh();
+      if (!matchesSearch(saved, search.value)) search.value = "";
       announceSaved();
     });
+    if (!done && editing.value) await catchUp().catch(() => undefined);
+    return done;
   }
 
   async function remove(item: CommonAnswer): Promise<void> {
@@ -87,7 +126,7 @@ export function useCommonAnswers(api: DesktopApi) {
     if (!item) return;
     await run(async () => {
       await api.answers.save(answerInput(answerDraft({ ...item, id: "", updatedAt: "" })));
-      items.value = await api.answers.list();
+      await refresh();
       removed.value = undefined;
       announceSaved();
     });
@@ -100,7 +139,7 @@ export function useCommonAnswers(api: DesktopApi) {
   }
 
   return {
-    items, loaded, busy, error, search, editing, session, removed, canAskModel, shown, groups, suggestions,
-    load, write, start, save, remove, undoRemove,
+    items, loaded, busy, error, search, editing, session, changed, removed, canAskModel, shown, groups, suggestions,
+    load, write, start, cancel, save, remove, undoRemove,
   };
 }

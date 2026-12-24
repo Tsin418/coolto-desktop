@@ -99,9 +99,9 @@ function createPrepareTool(
         scopeDomains: value.scopeDomains,
         ...(value.expiresAt === undefined ? {} : { expiresAt: value.expiresAt }),
       };
-      await store.validate(payload);
+      const replaced = await store.validate(payload);
       const approval = await approvals.request(
-        createAnswerVaultApprovalDraft(payload), payload,
+        createAnswerVaultApprovalDraft(payload, replaced), payload,
       );
       return {
         content: [{ type: "text", text: JSON.stringify({

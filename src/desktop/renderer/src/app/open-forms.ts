@@ -12,12 +12,22 @@ const TYPED = "textarea, input:not([type]), input[type=text], input[type=email],
 /** Settings save as you go or hold a one-time passphrase; neither is work that can be lost. */
 const NOT_WORK = ".settings-dialog, .privacy-data-dialog";
 
+const keptText = new Set<() => string | undefined>();
+/**
+ * For a page that holds on to typed text after the user has left it: there is no form on screen
+ * then, so the page gives the name to ask about itself, or nothing when all is saved.
+ */
+export function askAboutKeptText(name: () => string | undefined): void { keptText.add(name); }
+
 /** Dialogs and page forms somebody has typed into. Saving or cancelling closes one, and it is forgotten. */
 export class OpenForms {
   #edited = new Set<FormNode>();
+  /** The user chose to quit without the text; typing again takes that back. */
+  #givenUp = false;
 
   public note(field: FormNode): void {
     if (!field.matches(TYPED)) return;
+    this.#givenUp = false;
     const form = field.closest('[role="dialog"][aria-modal="true"], form[data-unsaved]');
     if (form && !form.matches(NOT_WORK)) this.#edited.add(form);
   }
@@ -27,11 +37,14 @@ export class OpenForms {
     // A dialog that stays open after saving says so itself.
     this.#edited = new Set([...this.#edited].filter((form) =>
       form.isConnected && form.getAttribute("data-unsaved") !== "false"));
-    return [...this.#edited].map((form) =>
+    const onScreen = [...this.#edited].map((form) =>
       (form.getAttribute("aria-label") ?? form.querySelector("h2, h1, h3")?.textContent ?? "").trim());
+    const kept = this.#givenUp ? [] : [...keptText].flatMap((name) => name() ?? []);
+    return [...new Set([...onScreen, ...kept])];
   }
 
   public forget(): void {
     this.#edited.clear();
+    this.#givenUp = true;
   }
 }
