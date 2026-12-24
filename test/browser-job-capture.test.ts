@@ -128,3 +128,37 @@ test("a card on one line does not repeat the name and the place", async () => {
   const [first] = (await capture.read()).jobs;
   assert.deepEqual([first!.title, first!.location, first!.facts], ["数据分析师", "上海", "20K-35K"]);
 });
+
+test("completing a saved job keeps the names the user gave it, and what the page does not say", async () => {
+  const { capture, saved, page } = setup({ snapshot: snapshot(), links: [] });
+  saved.push({ id: "mine", title: "数据分析师（指标组）", company: "青橙", location: "杭州 · 滨江", sourceUrl: `${SITE}/job/1001.html`, rawText: "卡片", requirements: [], required: [], preferred: [] });
+  const { readId, job } = await capture.read();
+  assert.deepEqual([job?.title, job?.company, job?.location, job?.saved], ["数据分析师（指标组）", "青橙", "杭州 · 滨江", { jdId: "mine", completes: true }]);
+  await capture.saveJob({ readId, title: job!.title, company: job!.company, location: job!.location });
+  assert.deepEqual([saved.length, saved[0].title, saved[0].location, saved[0].required.length], [1, "数据分析师（指标组）", "杭州 · 滨江", 4]);
+  // Prose without any heading completes the card of a list too.
+  saved[0] = { ...saved[0], rawText: "卡片", requirements: [], required: [] };
+  page.snapshot = snapshot({ text: `数据分析师\n${"你会和产品、运营一起把数据变成决定，也会写报告给管理层看。".repeat(12)}` });
+  assert.deepEqual((await capture.read()).job?.saved, { jdId: "mine", completes: true });
+});
+
+test("the job of a list is known again whatever the site adds to its address on the next visit", async () => {
+  const address = (visit: string) => `${SITE}/job_detail/3f1a9c0b2d7e1XB_29-1EFo~.html?lid=${visit}&securityId=${visit}`;
+  const links = LIST.map((link, index) => ({ ...link, href: address("second").replace("3f1a", index ? `${index}b7a` : "3f1a") }));
+  const { capture, saved } = setup({ snapshot: snapshot({ url: `${SITE}/search?q=x`, title: "搜索", headings: [], text: "搜索" }), links });
+  saved.push({ id: "a", title: "数据分析师", company: "青橙数科", sourceUrl: address("first"), rawText: "x", requirements: [] });
+  assert.deepEqual((await capture.read()).jobs.map(({ saved: known }) => known), [true, false, false, false]);
+});
+
+test("one text for two cities is two jobs, and one text on two sites is one", async () => {
+  const { capture, saved, page } = setup({ snapshot: snapshot(), links: [] });
+  const first = await capture.read();
+  await capture.saveJob({ readId: first.readId, title: "数据分析师", company: "青橙数科", location: "杭州" });
+  page.snapshot = snapshot({ url: `${SITE}/job/2002.html`, text: DETAIL.replace("杭州", "上海") });
+  const other = await capture.read();
+  assert.equal(other.job?.saved, undefined);
+  assert.equal((await capture.saveJob({ readId: other.readId, title: "数据分析师", company: "青橙数科", location: "上海" })).state, "saved");
+  page.snapshot = snapshot({ url: "https://careers.example/p/77" });
+  assert.equal((await capture.read()).job?.saved?.completes, false);
+  assert.equal(saved.length, 2);
+});

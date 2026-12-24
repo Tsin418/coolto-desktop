@@ -159,7 +159,7 @@ test("adding the same job again is pointed out, an archived one included, and st
   const id = await add();
   await jds.proposals.execute((await jds.proposals.prepareStatus(id, true)).id);
   const again = await jds.proposals.prepareCreate(form);
-  assert.deepEqual(again.duplicate, { jdId: id, title: form.title, company: "蓝鲸科技", reason: "same_text" });
+  assert.deepEqual(again.duplicate, { jdId: id, title: form.title, company: "蓝鲸科技", reason: "same_text", page: "same" });
   const second = await jds.proposals.execute(again.id);
   assert.notEqual(second.jdId, id);
 });

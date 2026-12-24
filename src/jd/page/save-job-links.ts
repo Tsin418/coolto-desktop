@@ -1,5 +1,5 @@
 /** Keeps several jobs of a list with one click. Runs in the window and in the host; no model is asked. */
-import type { JdFormInput, JdWriteProposal } from "../library-types.js";
+import type { JdDuplicate, JdFormInput, JdWriteProposal } from "../library-types.js";
 import type { JobPage, JobPageLink } from "./job-page-types.js";
 
 export type JobLinkState = "saved" | "known" | "failed";
@@ -13,6 +13,20 @@ export interface JobLinkPorts {
   instead?(link: JobPageLink, error: unknown): JdFormInput | undefined;
   onResult?(result: JobLinkResult): void;
   stopped?(): boolean;
+  /** Where something else saves jobs too, all of them share one line. */
+  alone?: OneAtATime;
+}
+
+export type OneAtATime = <T>(run: () => Promise<T>) => Promise<T>;
+
+/** Whether a job is there already can only be told once the save before it has ended. */
+export function oneAtATime(): OneAtATime {
+  let last: Promise<unknown> = Promise.resolve();
+  return (run) => {
+    const mine = last.then(run);
+    last = mine.catch(() => undefined);
+    return mine;
+  };
 }
 
 /** A person opens a page or two at a time; so does the app. */
@@ -22,9 +36,10 @@ export async function saveJobLinks(links: readonly JobPageLink[], ports: JobLink
   const waiting = [...links];
   const results: JobLinkResult[] = [];
   const mine = new Set<string>();
+  const alone = ports.alone ?? oneAtATime();
   const next = async (): Promise<void> => {
     for (let link = waiting.shift(); link && !ports.stopped?.(); link = waiting.shift()) {
-      const result = await saveOne(link, ports, mine);
+      const result = await saveOne(link, ports, mine, alone);
       results.push(result);
       ports.onResult?.(result);
     }
@@ -33,20 +48,25 @@ export async function saveJobLinks(links: readonly JobPageLink[], ports: JobLink
   return results;
 }
 
-async function saveOne(link: JobPageLink, ports: JobLinkPorts, mine: Set<string>): Promise<JobLinkResult> {
+async function saveOne(link: JobPageLink, ports: JobLinkPorts, mine: Set<string>, alone: OneAtATime): Promise<JobLinkResult> {
   try {
     const form = await formOf(link, ports);
-    const { id, duplicate } = await ports.prepare(form);
-    // The user picked this very job. One name used twice, or one text for two cities, is no repetition.
-    if (duplicate && duplicate.reason !== "same_title_company" && !mine.has(duplicate.jdId)) {
-      return { url: link.url, state: "known", jdId: duplicate.jdId };
-    }
-    const { jdId } = await ports.execute(id);
-    mine.add(jdId);
-    return { url: link.url, state: "saved", jdId };
+    return await alone(async () => {
+      const { id, duplicate } = await ports.prepare(form);
+      if (duplicate && isKnown(duplicate, mine)) return { url: link.url, state: "known", jdId: duplicate.jdId };
+      const { jdId } = await ports.execute(id);
+      mine.add(jdId);
+      return { url: link.url, state: "saved", jdId };
+    });
   } catch (reason) {
     return { url: link.url, state: "failed", reason };
   }
+}
+
+/** The user picked this very job. One name used twice, or one text for two cities, is no repetition. */
+function isKnown({ reason, page, jdId }: JdDuplicate, mine: ReadonlySet<string>): boolean {
+  if (reason === "same_title_company" || page === "another") return false;
+  return page === "same" || !mine.has(jdId);
 }
 
 async function formOf(link: JobPageLink, ports: JobLinkPorts): Promise<JdFormInput> {

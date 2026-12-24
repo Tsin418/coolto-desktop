@@ -24,15 +24,36 @@ export function findDuplicateJd(
   existing: readonly JdIdentity[],
   excludeId?: string,
 ): JdDuplicate | null {
-  const others = existing.filter((jd) => jd.id !== excludeId);
+  const here = pageOf(candidate.sourceUrl);
   const text = squeeze(candidate.rawText);
-  const url = comparableUrl(candidate.sourceUrl);
-  const match = (reason: JdDuplicate["reason"], jd: JdIdentity | undefined): JdDuplicate | null =>
-    jd ? { jdId: jd.id, title: jd.title, company: jd.company, reason } : null;
-  return match("same_text", text ? others.find((jd) => squeeze(jd.rawText) === text) : undefined)
-    ?? match("same_text", sameDescription(candidate, others))
-    ?? match("same_url", url ? others.find((jd) => comparableUrl(jd.sourceUrl) === url && !anotherJobOfThePage(candidate, jd)) : undefined)
+  const match = (reason: JdDuplicate["reason"], jd: JdIdentity | undefined): JdDuplicate | null => {
+    if (!jd) return null;
+    const there = pageOf(jd.sourceUrl);
+    const page = here.key && here.key === there.key ? "same" as const : isAnotherPosting(here, there) ? "another" as const : undefined;
+    return { jdId: jd.id, title: jd.title, company: jd.company, reason, ...(page ? { page } : {}) };
+  };
+  const others = existing.filter((jd) => jd.id !== excludeId);
+  const elsewhere = new Set(others.filter((jd) => isAnotherPosting(here, pageOf(jd.sourceUrl))));
+  // One text may stand on two pages of a site. The saved job of this very page comes first.
+  const sameText = (jds: readonly JdIdentity[]) => match("same_text", (text ? jds.find((jd) => squeeze(jd.rawText) === text) : undefined) ?? sameDescription(candidate, jds));
+  return match("same_text", here.key && text ? others.find((jd) => jobUrlKey(jd.sourceUrl) === here.key && squeeze(jd.rawText) === text) : undefined)
+    ?? sameText(others.filter((jd) => !elsewhere.has(jd)))
+    ?? match("same_url", here.key ? others.find((jd) => jobUrlKey(jd.sourceUrl) === here.key && !anotherJobOfThePage(candidate, jd)) : undefined)
+    ?? sameText([...elsewhere])
     ?? match("same_title_company", others.find((jd) => sameJobName(candidate, jd)));
+}
+
+interface PageOfJob { key: string; host: string; page: string }
+
+function pageOf(address: string | null): PageOfJob {
+  const key = jobUrlKey(address);
+  const [host = "", ...rest] = key.split(/(?=[/?#])/u);
+  return { key, host, page: rest.filter((part) => !part.startsWith("?")).join("") };
+}
+
+/** One site, two pages that each carry a number of their own. */
+function isAnotherPosting(left: PageOfJob, right: PageOfJob): boolean {
+  return left.host === right.host && left.page !== right.page && /\d/u.test(left.page) && /\d/u.test(right.page);
 }
 
 /** Copied on another day, a page says "active today" elsewhere; what it asks for is unchanged. */
@@ -94,13 +115,20 @@ function companyName(value: string): { city: string; core: string } {
 
 /** Two links to one job, whatever they count about the visitor. */
 export function sameJobUrl(left: string | null, right: string | null): boolean {
-  const url = comparableUrl(left);
-  return url !== "" && url === comparableUrl(right);
+  const key = jobUrlKey(left);
+  return key !== "" && key === jobUrlKey(right);
 }
 
-function comparableUrl(value: string | null): string {
+/** "1971234567.shtml", "3f1a9c0b2d7e~.html": a page of its own; what follows the "?" is about the visit. */
+const PAGE_OF_ONE_JOB = /(?:\d{6}|(?:\d+[a-z_~-]+){4}).*\.s?html?$/iu;
+const LONGEST_PAGE_NAME = 200;
+
+/** Equal for all links to one job; "" when there is no address. */
+export function jobUrlKey(value: string | null): string {
   try {
     const url = withoutTracking(new URL(value ?? ""));
+    const page = url.pathname.slice(url.pathname.lastIndexOf("/") + 1);
+    if (page.length <= LONGEST_PAGE_NAME && PAGE_OF_ONE_JOB.test(page)) url.search = "";
     // A page that is one program names its job after the "#": "…/40123#/job/5d1c", "#/detail?id=7".
     const [, route = "", query = ""] = /^(#!?\/[^?]+)(?:\?(.*))?$/u.exec(url.hash) ?? [];
     return `${url.host.replace(/^www\./u, "")}${url.pathname.replace(/\/+$/u, "")}?${jobParameters(url.search)}${route}?${jobParameters(query)}`;
@@ -115,7 +143,7 @@ function jobParameters(query: string): string {
   url.search = query;
   const kept = new URLSearchParams(withoutTracking(url).search);
   for (const key of [...kept.keys()]) {
-    if (/^(?:from|ref|referrer|source|src|channel|share.*)$/iu.test(key)) kept.delete(key);
+    if (/^(?:from|ref|referrer|source|src|channel|share.*|ebp|pcm|tk|vjs)$/iu.test(key)) kept.delete(key);
   }
   kept.sort();
   return kept.toString();

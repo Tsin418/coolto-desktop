@@ -1,11 +1,11 @@
 import type { JdRecord, JdSearchOptions, JdSearchResult } from "../../../api/types.js";
 import type { PageSnapshot } from "../../../browser/types.js";
-import { findDuplicateJd, sameJobUrl } from "../../../jd/duplicates.js";
+import { findDuplicateJd, jobUrlKey } from "../../../jd/duplicates.js";
 import type { JdFormInput } from "../../../jd/library-types.js";
 import type { JobPage } from "../../../jd/page/job-page-types.js";
 import { jobsInOpenPage, type OpenPageJobs, type OpenPageLink, type PageLink } from "../../../jd/page/open-page.js";
 import { needsAPerson } from "../../../jd/page/page-problem.js";
-import { saveJobLinks } from "../../../jd/page/save-job-links.js";
+import { oneAtATime, saveJobLinks } from "../../../jd/page/save-job-links.js";
 import type {
   BrowserPageJobsView, BrowserSaveJobInput, BrowserSaveJobResult, BrowserSaveJobsResult,
 } from "../../shared/types/browser-jobs.js";
@@ -30,6 +30,8 @@ const PAGE_CHANGED = "页面已经换了，请再点一次「收下岗位」";
 export class BrowserJobCapture {
   #reading: ({ id: string } & OpenPageJobs) | undefined;
   #count = 0;
+  /** The panel can be closed and opened again while a long list is still being saved. */
+  readonly #alone = oneAtATime();
 
   public constructor(private readonly ports: JobCapturePorts) {}
 
@@ -42,15 +44,18 @@ export class BrowserJobCapture {
     this.#reading = { id, ...found };
     const { job } = found;
     const twin = job && savedJob(job, saved);
+    const known = new Set(saved.map((jd) => jobUrlKey(jd.sourceUrl)));
     return {
       readId: id,
       ...(job ? { job: {
-        title: job.title, company: job.company, location: job.location, requirementLines: linesOf(job),
+        // The user may have corrected the names when saving, so only the missing ones come from the page.
+        title: twin?.title || job.title, company: twin?.company || job.company, location: twin?.location || job.location,
+        requirementLines: linesOf(job),
         ...(job.notice ? { notice: job.notice } : {}), ...(twin ? { saved: { jdId: twin.id, completes: saysMore(job, twin) } } : {}),
       } } : {}),
       jobs: found.jobs.map((link) => ({
         url: link.url, title: link.title, ...(link.company ? { company: link.company } : {}), ...(link.location ? { location: link.location } : {}),
-        facts: factsOnCard(link), saved: saved.some((jd) => sameJobUrl(jd.sourceUrl, link.url)),
+        facts: factsOnCard(link), saved: known.has(jobUrlKey(link.url)),
       })),
     };
   }
@@ -58,12 +63,15 @@ export class BrowserJobCapture {
   public async saveJob(input: BrowserSaveJobInput): Promise<BrowserSaveJobResult> {
     const job = this.#reading?.id === input.readId ? this.#reading.job : undefined;
     if (!job) throw new Error(PAGE_CHANGED);
-    const { proposals } = await this.ports.library();
-    const twin = savedJob(job, await this.#saved());
-    const form: JdFormInput = {
+    return this.#alone(() => this.#keep(job, {
       title: input.title, company: input.company || null, location: input.location || null, sourceUrl: job.sourceUrl,
       rawText: job.rawText, required: job.required, preferred: job.preferred,
-    };
+    }));
+  }
+
+  async #keep(job: JobPage, form: JdFormInput): Promise<BrowserSaveJobResult> {
+    const { proposals } = await this.ports.library();
+    const twin = savedJob(job, await this.#saved());
     if (twin && !saysMore(job, twin)) return { jdId: twin.id, title: twin.title, state: "known" };
     const prepared = twin ? await proposals.prepareUpdate(twin.id, form) : await proposals.prepareCreate(form);
     const { jdId, title } = await proposals.execute(prepared.id);
@@ -88,6 +96,7 @@ export class BrowserJobCapture {
       },
       prepare: (form) => proposals.prepareCreate(form),
       execute: (id) => proposals.execute(id),
+      alone: this.#alone,
       instead: (link, error) => {
         const card = links.find(({ url }) => url === link.url);
         if (!card?.card || !needsAPerson(error)) return undefined;
@@ -107,14 +116,16 @@ export class BrowserJobCapture {
   }
 }
 
-/** The same posting, not merely one of the same name. */
+/** The same posting, not merely one of the same name, nor one text that a site shows for two cities. */
 function savedJob(job: JobPage, saved: readonly JdRecord[]): JdRecord | undefined {
   const twin = findDuplicateJd({ title: job.title, company: job.company || null, rawText: job.rawText, sourceUrl: job.sourceUrl }, saved);
-  return twin && twin.reason !== "same_title_company" ? saved.find(({ id }) => id === twin.jdId) : undefined;
+  return twin && twin.reason !== "same_title_company" && twin.page !== "another" ? saved.find(({ id }) => id === twin.jdId) : undefined;
 }
 
+/** A card of a list has no requirements, and some pages describe a job in prose only. */
 function saysMore(job: JobPage, saved: JdRecord): boolean {
-  return linesOf(job) > saved.requirements.length && job.rawText.length > saved.rawText.length;
+  if (job.rawText.length <= saved.rawText.length) return false;
+  return linesOf(job) > saved.requirements.length || (!saved.requirements.length && job.rawText.length >= saved.rawText.length * 2);
 }
 
 function linesOf({ required, preferred }: Pick<JobPage, "required" | "preferred">): number {

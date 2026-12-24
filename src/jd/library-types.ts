@@ -17,6 +17,8 @@ export interface JdDuplicate {
   title: string;
   company: string | null;
   reason: JdDuplicateReason;
+  /** Under the same address, or as a posting of its own on the same site, as for another city. */
+  page?: "same" | "another";
 }
 
 /** What else on this computer refers to the job. */
