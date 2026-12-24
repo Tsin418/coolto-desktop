@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AgentTaskActivityView } from "@desktop/types";
 import { actionProblemLabel, actionStatusLabel, activityLabel } from "./agent-task-labels";
+import { stepRows } from "./step-rows";
 
 defineProps<{ activity: AgentTaskActivityView[] }>();
 </script>
@@ -9,12 +10,12 @@ defineProps<{ activity: AgentTaskActivityView[] }>();
   <section class="task-activity">
     <p v-if="activity.length === 0">{{ $t('还没有做过什么') }}</p>
     <ol v-else>
-      <li v-for="item in activity" :key="item.id">
+      <li v-for="{ step: item, count } in stepRows(activity)" :key="item.id">
         <span class="activity-dot" aria-hidden="true" />
         <div>
           <strong>{{ $t(activityLabel(item)) }}</strong>
           <p v-if="actionProblemLabel(item.errorCode)">{{ $t(actionProblemLabel(item.errorCode)!) }}</p>
-          <small>{{ $t(actionStatusLabel(item.status)) }}<template v-if="item.detail"> · {{ item.detail }}</template> · {{ new Date(item.occurredAt).toLocaleString($locale()) }}</small>
+          <small>{{ $t(actionStatusLabel(item.status)) }}<template v-if="count > 1"> · {{ $tf('{count} 次', { count }) }}</template><template v-if="item.detail"> · {{ item.detail }}</template> · {{ new Date(item.occurredAt).toLocaleString($locale()) }}</small>
         </div>
       </li>
     </ol>

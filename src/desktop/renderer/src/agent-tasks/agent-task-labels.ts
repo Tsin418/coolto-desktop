@@ -61,6 +61,8 @@ const TOOL_LABELS: Record<string, string> = {
   browser_upload_delivery_resume: "上传简历", browser_upload_library_resume: "上传简历",
   browser_start_review: "请你核对填写内容",
   browser_submit: "提交申请", fetch_job_source: "读取岗位来源", request_write_access: "请求填写权限",
+  record_job_lead_evaluation: "给岗位打分", record_inbox_signal: "给邮件分类",
+  prepare_jd_import: "整理岗位内容", sync_submission_receipt: "更新投递记录",
 };
 
 /** Where the task is, in one short text: a waiting one says what it waits for. */

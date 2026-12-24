@@ -54,6 +54,15 @@ export const agentTaskMessages: Record<string, string> = {
   "任务对话": "Task chat",
   "还没有结果": "No results yet",
   "还没有做过什么": "Nothing done yet",
+  "给岗位打分": "Rated a job",
+  "给邮件分类": "Sorted an email",
+  "整理岗位内容": "Read a job posting",
+  "更新投递记录": "Updated an application",
+  "{count} 次": "{count} times",
+  "这是后台任务用的对话。它找到的东西和结果都在任务页。":
+    "A background task works in this chat. What it found and its results are on the task page.",
+  "这是后台任务用过的对话，那个任务已经删除了。": "A background task used this chat. That task has been deleted.",
+  "查看任务": "View task",
   "这类定时任务已停用，不会再运行。以前的结果还能查看，不需要时可以删除。":
     "This kind of scheduled task was retired and no longer runs. You can still read its results, and delete it when you do not need them.",
   "你的经历": "Your experience",

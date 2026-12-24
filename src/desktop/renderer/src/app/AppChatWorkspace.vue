@@ -14,6 +14,7 @@ import {
   MarkdownContent,
   MatchReportPanel,
   ResumeArtifactCard,
+  TaskChatNote,
   ToolActivity,
 } from "./app-components";
 import type { AppShell } from "./use-app-shell";
@@ -111,8 +112,9 @@ const { continueLastRun, restartLastRun } = terminalActions({
         <section class="chat-pane">
           <div ref="scroller" class="message-scroller">
             <div v-if="current" class="message-stream">
+              <TaskChatNote v-if="current.messages.length === 0 && current.lastRun && !running" :conversation-id="current.id" @open="shell.openAgentTask" />
               <EmptyState
-                v-if="current.messages.length === 0 && !running && !pendingApproval"
+                v-else-if="current.messages.length === 0 && !running && !pendingApproval"
                 :stage="emptyStages.stage.value"
                 @draft-prompt="publishComposerDraft"
                 @use-prompt="send"
