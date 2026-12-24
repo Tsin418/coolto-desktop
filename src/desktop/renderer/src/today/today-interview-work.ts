@@ -16,7 +16,7 @@ export async function outcomeWork({ application, interview }: Ended, outcome: In
   const target: ApplicationStatus | undefined =
     outcome === "advanced" ? "interviewing" : outcome === "rejected" ? "rejected" : undefined;
   const moves = target !== undefined && target !== application.status;
-  const moveBack = () => transition(application.id, application.status, true);
+  const moveBack = () => transition(application.id, application.status, target);
   if (moves) await moveTo(application, target);
   try {
     await saveInterview(interview, "completed");

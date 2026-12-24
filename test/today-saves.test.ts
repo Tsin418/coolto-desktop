@@ -174,6 +174,25 @@ test("one application that cannot be given up does not stop the others, and thos
   world.store.close();
 });
 
+test("撤销 leaves an application alone that an invitation moved on in the meantime", async () => {
+  const world = await setup();
+  const [invited] = [await world.apply("a", 50 * DAY), await world.apply("b", 50 * DAY)];
+  const round = await world.apply("c", DAY);
+  await world.interview(round, -5);
+  const page = await open();
+  await page.click("把 30 天以上没动静的 2 个都标为无回应");
+  await world.applications.transitionApplication(invited!, { toStatus: "interviewing" });
+  await page.click("撤销");
+  assert.deepEqual(await world.statuses(), ["a interviewing", "b applied", "c applied"]);
+
+  await page.click("没通过");
+  await world.applications.transitionApplication(round, { toStatus: "offer", correction: true });
+  await page.click("撤销");
+  assert.deepEqual(await world.statuses(), ["a interviewing", "b applied", "c offer"]);
+  page.unmount();
+  world.store.close();
+});
+
 test("quick clicks on several rows are all saved, a second one on the same row is not", async () => {
   const world = await setup();
   const id = await world.apply("云帆", DAY);
