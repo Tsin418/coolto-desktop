@@ -8,7 +8,7 @@ import {
   TriangleAlert,
   X,
 } from "@lucide/vue";
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, nextTick, ref, useId } from "vue";
 
 import type {
   DesktopApprovalDecision,
@@ -19,6 +19,7 @@ import { approvalFieldValue } from "../app/approval-field-value";
 import { translate, translateFormat } from "../i18n/locale";
 import { translateSentences } from "../i18n/host-sentences";
 import { approvalAcceptSelection } from "./approval-selection";
+import { useApprovalChoices } from "./use-approval-choices";
 import ApprovalItems from "./ApprovalItems.vue";
 
 const props = defineProps<{
@@ -37,18 +38,7 @@ const titleId = useId();
 const descriptionId = useId();
 const customText = ref("");
 const customInput = ref<HTMLTextAreaElement>();
-const selectedCandidates = ref<string[]>([]);
-const profileValues = ref<Record<string, string>>({});
-const selectedProfileFields = ref<string[]>([]);
-
-watch(() => props.request, (request) => {
-  selectedCandidates.value = (request.preview.items ?? [])
-    .filter((item) => item.id && !item.warning && item.selectedByDefault !== false).map((item) => item.id!);
-  selectedProfileFields.value = (request.preview.profileFields ?? [])
-    .filter((field) => field.selectedByDefault).map((field) => field.field);
-  profileValues.value = Object.fromEntries((request.preview.profileFields ?? [])
-    .map((field) => [field.field, field.proposedValue]));
-}, { immediate: true });
+const { selectedCandidates, selectedProfileFields, profileValues } = useApprovalChoices(() => props.request);
 
 /** Several jobs on one card; saving none of them is what "reject" is for. */
 const severalJobs = computed(() =>

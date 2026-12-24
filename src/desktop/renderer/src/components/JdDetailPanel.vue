@@ -3,6 +3,7 @@ import { Briefcase, CheckCircle, Tag, XCircle } from "@lucide/vue";
 
 import type { JdArtifactData } from "../../../../desktop/shared/types";
 import type { JobStep } from "../chat/job-steps";
+import { approvalFieldValue } from "../app/approval-field-value";
 import { translate } from "../i18n/locale";
 import { jdSourceLabel } from "../job-assets/jd-source-label";
 import { desktopApi } from "../lib/desktop-api";
@@ -22,16 +23,6 @@ function importanceLabel(value: string): string {
   if (value === "high") return translate("高");
   if (value === "medium") return translate("中");
   if (value === "low") return translate("低");
-  return value;
-}
-
-function categoryLabel(value: string): string {
-  if (value === "skill") return translate("技能");
-  if (value === "experience") return translate("经验");
-  if (value === "education") return translate("学历");
-  if (value === "certification") return translate("认证");
-  if (value === "language") return translate("语言");
-  if (value === "soft_skill") return translate("软技能");
   return value;
 }
 </script>
@@ -97,9 +88,9 @@ function categoryLabel(value: string): string {
       >
         <span class="jd-requirement-text">{{ req.text }}</span>
         <div class="jd-requirement-tags">
-          <span class="jd-tag">
+          <span v-if="req.category !== 'other'" class="jd-tag">
             <Tag :size="10" :stroke-width="1.8" aria-hidden="true" />
-            {{ categoryLabel(req.category) }}
+            {{ approvalFieldValue({ label: "分类", value: req.category }) }}
           </span>
           <span class="jd-tag" :class="`jd-importance-${req.importance}`">
             {{ importanceLabel(req.importance) }}

@@ -3,7 +3,8 @@ import type { BrowserPageReader } from "../browser/types.js";
 import { postingInOpenPage } from "../jd/page/open-page-job.js";
 import { DESCRIBES_SEVERAL } from "../jd/page/page-problem.js";
 import { readJobPage } from "../jd/page/read-job-page.js";
-import { hasRequirementSections, readJdTextHints } from "../jd/requirement-lines.js";
+import { alike, messageWithJob, squeeze } from "../jd/pasted-posting.js";
+import { readJdTextHints } from "../jd/requirement-lines.js";
 import { splitPostings } from "../jd/several-postings.js";
 import { normalizeJdSourceUrl, type JdSourceKind } from "../jd/source.js";
 
@@ -30,12 +31,13 @@ export interface HostJobText {
 export interface JobTextRequest {
   source: "message" | "page" | "link";
   title?: string | undefined;
+  company?: string | undefined;
   sourceUrl?: string | undefined;
 }
 
 const MAX_LENGTH = 50_000;
-const REQUEST = /^(?:请|帮|麻烦|把|我想|我要|保存|分析|匹配|看看|看下|看一下|根据|按照?|为)(?=.*(?:岗位|职位|JD|简历|匹配|投递)).{2,60}$/iu;
-const CLOSED = "现在不能读取网页或链接。请用户粘贴岗位正文。";
+const CLOSED = "现在不能读取网页或链接。浏览器工具已经读到正文时，用 rawText 逐字传入、sourceKind=browser；" +
+  "否则请用户粘贴岗位正文。";
 
 /** One text per job. The model never copies a posting, so nothing in it is lost or reworded. */
 export async function hostJobTexts(
@@ -46,14 +48,8 @@ export async function hostJobTexts(
   return jobsIn({ ...found, rawText: found.rawText.slice(0, MAX_LENGTH) }, request.title);
 }
 
-function fromMessage({ title }: JobTextRequest, sources: JobTextSources): HostJobText {
-  const texts = (sources.messages?.() ?? []).map((text) => withoutRequest(withoutHostBlocks(text))).reverse();
-  const naming = title ? texts.filter((text) => squeeze(text).includes(squeeze(title))) : [];
-  const text = (naming.length ? naming : texts).find(hasRequirementSections)
-    ?? naming.toSorted((left, right) => right.length - left.length)[0];
-  if (!text) {
-    throw new Error("用户发来的文字里没有找到这个岗位的正文。title 请照抄原文；正文在附件或图片里时，用 rawText 传入");
-  }
+function fromMessage({ title, company }: JobTextRequest, sources: JobTextSources): HostJobText {
+  const text = messageWithJob((sources.messages?.() ?? []).map(withoutHostBlocks), { title, company });
   const { sourceUrl, ...names } = readJdTextHints(text);
   return { rawText: text, kind: "pasted", sourceUrl: linkOrNull(sourceUrl), ...names };
 }
@@ -109,21 +105,6 @@ function jobsIn(text: HostJobText, title: string | undefined): HostJobText[] {
   });
 }
 
-/** "帮我保存这个岗位：" above a posting is not part of it. */
-function withoutRequest(text: string): string {
-  const [first = "", ...rest] = text.trimStart().split("\n");
-  return REQUEST.test(first.trim()) && rest.some((line) => line.trim()) ? rest.join("\n").trim() : text.trim();
-}
-
 function linkOrNull(value: string | undefined): string | null {
   try { return normalizeJdSourceUrl(value); } catch { return null; }
-}
-
-function alike(left: string, right: string): boolean {
-  const [one, other] = [squeeze(left), squeeze(right)];
-  return one.includes(other) || other.includes(one);
-}
-
-function squeeze(value: string): string {
-  return value.normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase();
 }

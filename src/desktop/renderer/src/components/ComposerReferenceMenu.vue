@@ -18,6 +18,10 @@ const pickingResume = ref(false);
 function closeOutside(event: MouseEvent): void {
   if (!root.value?.contains(event.target as Node)) open.value = false;
 }
+/** The Tab key leaves the menu behind; a dialog on top of it takes the focus as well. */
+function leave(event: FocusEvent): void {
+  if (event.relatedTarget && !root.value?.contains(event.relatedTarget as Node)) open.value = false;
+}
 /** The focus goes back first, so that the dialog returns it to a button that still exists. */
 function choose(what: "resume" | "job"): void {
   trigger.value?.focus();
@@ -36,7 +40,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeOutside));
 </script>
 
 <template>
-  <div ref="root" class="composer-reference-menu">
+  <div ref="root" class="composer-reference-menu" @focusout="leave">
     <button
       ref="trigger"
       class="icon-button"

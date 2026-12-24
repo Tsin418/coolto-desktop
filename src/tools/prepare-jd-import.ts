@@ -7,7 +7,7 @@ import { jdSaveCard } from "../jd/approval-draft.js";
 import { findDuplicateJd } from "../jd/duplicates.js";
 import { jobRequirements, type ClassifiedRequirement } from "../jd/job-requirements.js";
 import { JdProposalStore } from "../jd/proposal-store.js";
-import { isSameJob } from "../jd/same-job.js";
+import { correctedJob } from "../jd/same-job.js";
 import { normalizeJdSourceUrl } from "../jd/source.js";
 import type { JdProposal } from "../jd/types.js";
 import { hostJobTexts, type HostJobText, type JobTextSources } from "./jd-import-source.js";
@@ -23,6 +23,9 @@ const requirementSchema = Type.Object({
 });
 
 const parameters = Type.Object({
+  proposalId: Type.Optional(Type.String({
+    maxLength: 100, description: "只在修改卡片上已有的一个岗位时传，用之前返回的值；正文沿用，其余参数只写要改的",
+  })),
   source: Type.Optional(Type.Union([Type.Literal("message"), Type.Literal("page"), Type.Literal("link")], {
     description: "正文在哪里，由宿主原样取出：message 用户发来的文字，page 内置浏览器当前网页，link 用户给的公开 HTTPS 链接",
   })),
@@ -58,21 +61,30 @@ export function createPrepareJdImportTool(
       "用户给出岗位描述或链接，要保存、匹配或据此写简历时调用。" +
       "正文由宿主从 source 指明的地方取，不要抄进参数；你只补充名称、公司和分类，没把握就省略，宿主会从原文识别。" +
       "宿主显示一张确认卡片，用户接受前不会写入本机 JD 库；几个岗位在同一张卡片上，由用户勾选。" +
-      "要修改时用改好的 title、company 等再调用一次，会替换原来那条。",
+      "要修改卡片上的岗位时传它的 proposalId 和改好的 title、company 等，会替换原来那条。",
     parameters,
     execute: async (_toolCallId, params, signal) => {
+      const before = proposalStore.undecided();
+      const edited = params.proposalId ? before.find(({ id }) => id === params.proposalId) : undefined;
+      if (params.proposalId && !edited) {
+        throw new Error("这个岗位已经不在卡片上了。用户还要保存它时，不传 proposalId 重新准备");
+      }
       const texts = params.rawText?.trim()
         ? [givenText(params.rawText, params.sourceKind, params.sourceUrl)]
-        : await hostJobTexts({
-          source: params.source ?? "message", title: params.title, sourceUrl: params.sourceUrl,
+        : edited ? [textOf(edited)] : await hostJobTexts({
+          source: params.source ?? "message", title: params.title, company: params.company, sourceUrl: params.sourceUrl,
         }, sources, signal);
       const saved = (await jobs?.listJds({ limit: 500, includeArchived: true }, signal))?.items ?? [];
       // Names and classes the model gave belong to one job, not to each of several.
-      const own = texts.length === 1 ? params : {};
+      const own = texts.length === 1 ? { ...params, requirements: params.requirements ?? edited?.requirements } : {};
       const drafts = texts.map((text) => draftOf(text, own));
+      // The jobs of one call are different jobs, however alike: each corrects another one, or none.
+      const open = [...before];
       const prepared = drafts.map((draft) => {
+        const corrected = edited ?? correctedJob(open, draft);
+        if (corrected) open.splice(open.findIndex(({ id }) => id === corrected.id), 1);
         const duplicate = findDuplicateJd(draft, saved);
-        return { ...keep(proposalStore, draft, duplicate), notice: draft.notice };
+        return { ...keep(proposalStore, draft, duplicate, corrected), notice: draft.notice };
       });
       const onCard = proposalStore.undecided();
       const approval = await approvalManager.request(...jdSaveCard(onCard));
@@ -96,9 +108,13 @@ function givenText(rawText: string, kind: HostJobText["kind"] | undefined, sourc
   return { rawText, kind: kind ?? "pasted", sourceUrl: normalizeJdSourceUrl(sourceUrl) };
 }
 
+function textOf({ rawText, title, company, location, sourceKind, sourceUrl }: JdProposal): HostJobText {
+  return { rawText, title, kind: sourceKind, sourceUrl, ...(company ? { company } : {}), ...(location ? { location } : {}) };
+}
+
 function draftOf(
   text: HostJobText,
-  given: { title?: string; company?: string; location?: string; requirements?: ClassifiedRequirement[] },
+  given: { title?: string; company?: string; location?: string; requirements?: ClassifiedRequirement[] | undefined },
 ): Draft {
   const title = given.title?.trim() || text.title;
   if (!title) throw new Error("没有认出岗位名称。请照抄原文里的名称传入 title；原文没有写就问用户");
@@ -110,9 +126,10 @@ function draftOf(
 }
 
 /** A correction takes the place of the job it corrects; everything else joins the card. */
-function keep(store: JdProposalStore, draft: Draft, duplicate: JdProposal["duplicate"]): JdProposal {
+function keep(
+  store: JdProposalStore, draft: Draft, duplicate: JdProposal["duplicate"], corrected: JdProposal | undefined,
+): JdProposal {
   const undecided = store.undecided();
-  const corrected = undecided.find((item) => isSameJob(item, draft));
   const job: Parameters<JdProposalStore["create"]> = [
     draft.rawText, draft.title, draft.company, null, draft.requirements,
     { kind: draft.kind, url: draft.sourceUrl }, { location: draft.location, duplicate: duplicate ?? null },

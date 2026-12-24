@@ -92,6 +92,76 @@ test("no job of a message is lost, and none gets the requirements of another", a
   assert.deepEqual([second!.location, second!.requirements.map(({ text }) => text)], [null, ["编写自动化用例", "熟悉 Playwright"]]);
 });
 
+const PROSE = "我们在找一位数据分析师，主要做增长方向的分析，平时会和产品、运营一起看漏斗，希望你会 SQL 和 Python，有两年左右经验，公司叫云杉网络。";
+
+// The name was not word for word in the message, so the posting of another job was saved under it.
+test("a job is never saved with the posting of another one", async () => {
+  const inOtherWords = setup({ messages: () => [ONE, PROSE] });
+  await inOtherWords.run({ title: "数据分析师（增长方向）" });
+  assert.equal(inOtherWords.store.undecided()[0]!.rawText, PROSE);
+
+  for (const [messages, args] of [
+    [[ONE, "https://jobs.example/42 帮我保存"], { title: "产品经理" }],
+    [[ONE, PROSE], { title: "增长运营" }],
+    [[ONE, PROSE], {}],
+  ] as const) {
+    const { run, store } = setup({ messages: () => messages });
+    await assert.rejects(run(args), /照抄/u);
+    assert.deepEqual(store.undecided(), []);
+  }
+
+  const twoEmployers = setup({ messages: () => [ONE, ONE.replace("星河科技", "蓝鲸软件")] });
+  await twoEmployers.run({ title: "后端开发工程师", company: "星河科技" });
+  assert.match(twoEmployers.store.undecided()[0]!.rawText, /^星河科技/u);
+});
+
+// People type "帮我保存这个岗位：" and paste right behind it. The whole line was taken for the request.
+test("a posting that begins on the line of the request keeps its first line", async () => {
+  for (const [text, first] of [
+    ["帮我保存这个岗位：后端开发工程师 星河科技", "后端开发工程师 星河科技"],
+    ["帮我保存这个岗位 https://jobs.example/42", "岗位职责："],
+    ["帮我看看这个岗位适不适合我", "岗位职责："],
+    ["分析师岗位招聘", "分析师岗位招聘"],
+  ] as const) {
+    const { run, store } = setup({ messages: () => [`${text}\n岗位职责：\n1. 负责订单系统；\n任职要求：\n1. 熟悉 MySQL；`] });
+    await run({ title: "后端开发工程师" });
+    assert.equal(store.undecided()[0]!.rawText.split("\n")[0], first);
+  }
+});
+
+// The second one was taken for a correction of the first, which was gone without a word.
+test("one role in two cities is two jobs, and asking again does not double them", async () => {
+  const post = (title: string, city: string, skill: string) =>
+    `岗位名称：${title}\n工作地点：${city}\n岗位职责：\n1. 负责页面开发；\n任职要求：\n1. 熟悉 ${skill}；`;
+  const text = [post("前端工程师", "北京", "Vue"), post("前端工程师", "上海", "Vue"), post("测试工程师", "上海", "Playwright")].join("\n\n");
+  const { run, store } = setup({ messages: () => [text] });
+  const cities = () => store.undecided().map(({ title, location }) => `${title} ${location}`);
+  const all = ["前端工程师 北京", "前端工程师 上海", "测试工程师 上海"];
+  assert.equal((await run({})).jobsOnCard, 3);
+  assert.deepEqual(cities(), all);
+  await run({});
+  assert.deepEqual(cities(), all);
+
+  const oneByOne = setup({ messages: () => [post("前端工程师", "北京", "Vue")] });
+  await oneByOne.run({});
+  await oneByOne.run({ rawText: post("前端工程师", "上海", "Vue"), title: "前端工程师", location: "上海" });
+  assert.equal(oneByOne.store.undecided().length, 2);
+});
+
+// "第二个改叫平台开发" had no way to be done: the new name is in no message.
+test("one job on the card can get any new name, and keeps its text and its classes", async () => {
+  const { run, store } = setup({ messages: () => [`${ONE}\n\n${OTHER}`] });
+  const { jobs } = await run({});
+  await run({ proposalId: jobs[1].proposalId, title: "质量平台开发", requirements: [{ text: "熟悉 Playwright", category: "technology" }] });
+  await run({ proposalId: store.undecided()[1]!.id, company: "蓝鲸集团" });
+  const [first, second] = store.undecided();
+  assert.equal(first!.title, "后端开发工程师");
+  assert.deepEqual([second!.title, second!.company, store.undecided().length], ["质量平台开发", "蓝鲸集团", 2]);
+  assert.match(second!.rawText, /编写自动化用例/u);
+  assert.equal(second!.requirements.find(({ text }) => /Playwright/u.test(text))?.category, "technology");
+  await assert.rejects(run({ proposalId: jobs[1].proposalId, title: "x" }), /不在卡片上/u);
+});
+
 test("the open page gives its text, names and address", async () => {
   const { run, store } = setup({ page: { readActivePage: async () => page() }, mayUse: () => true });
   await run({ source: "page" });
