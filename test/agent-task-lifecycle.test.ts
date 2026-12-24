@@ -15,10 +15,8 @@ import { createAgentTaskLifecycleTools } from "../src/tools/agent-task-lifecycle
 import { applyToolCapabilities } from "../src/tools/tool-capabilities.js";
 import { AgentTaskProposalService } from
   "../src/desktop/main/agent-task/agent-task-proposal-service.js";
-import { resumeJobLoopTemplate } from
+import { mailScheduleLoopTemplate, resumeJobLoopTemplate } from
   "../src/tools/ai-native-loop-templates.js";
-import { followUpLoopTemplate } from
-  "../src/tools/ai-native-extended-loop-templates.js";
 
 async function setup(startRun = true, unattended = true) {
   const ownerId = "owner";
@@ -243,7 +241,7 @@ test("scheduler auto-starts formal loops but leaves generic queued tasks manual"
     resumeId: "resume-1", resumeTitle: "Resume",
     resumeContentHash: "a".repeat(64),
     sources: [{ provider: "lever", sourceKey: "acme", company: "Acme" }],
-    applicationDomains: [], expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    applicationDomains: [], validDays: 1,
   }));
   const loopId = await proposals.execute(loop.id);
   const generic = proposals.prepare({
@@ -281,11 +279,14 @@ test("scheduler waits for a formal Loop autoStartAfter", async () => {
   const proposals = new AgentTaskProposalService(services);
   const now = Date.now();
   const autoStartAfter = new Date(now + 30_000).toISOString();
-  const proposal = proposals.prepare(followUpLoopTemplate({
-    conversationId: "conversation", goal: "Follow up", applicationId: "app-1",
-    checkIntervalHours: 24, autoStartAfter,
-    expiresAt: new Date(now + 60_000).toISOString(),
-  }));
+  const inbox = mailScheduleLoopTemplate({
+    conversationId: "conversation", goal: "Check mail", directions: ["received"],
+    browserWebmail: false, mailConnectionIds: ["gmail-1"], allowedDomains: [],
+    pollIntervalMinutes: 15, validDays: 1,
+  });
+  const proposal = proposals.prepare({
+    ...inbox, connectorPolicy: { ...inbox.connectorPolicy, autoStartAfter },
+  });
   const taskId = await proposals.execute(proposal.id);
   let starts = 0;
   const lifecycle = new TaskLifecycleController("conversation", services);
@@ -312,7 +313,7 @@ test("failed automatic Browser preparation preserves queued task state", async (
     resumeId: "resume-1", resumeTitle: "Resume",
     resumeContentHash: "a".repeat(64),
     sources: [{ provider: "lever", sourceKey: "acme", company: "Acme" }],
-    applicationDomains: [], expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    applicationDomains: [], validDays: 1,
   }));
   const taskId = await proposals.execute(proposal.id);
   const runner = new AgentTaskRunner(services, {

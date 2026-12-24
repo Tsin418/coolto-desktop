@@ -52,7 +52,7 @@ test("a stale stop on a finished task leaves the current run's browser access", 
 
 test("a stale pause on a finished task is refused without touching the runtime", async () => {
   const { runner, task, runtime } = await finishedTask();
-  await assert.rejects(runner.pause(task.id), /终态 AgentTask/);
+  await assert.rejects(runner.pause(task.id), /任务已经结束/);
   assert.deepEqual(runtime.revoked, []);
   assert.equal(runtime.canceled, 0);
 });

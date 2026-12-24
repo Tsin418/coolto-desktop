@@ -6,6 +6,7 @@ import {
 } from "./delegation-grant.js";
 import type { DelegationGrantV1, GrantRevocationV1 } from "./grant-types.js";
 import { requireTask } from "./agent-task-store.js";
+import { isRetiredLoop } from "./retired-loops.js";
 
 export class DelegationGrantStore {
   public constructor(
@@ -47,6 +48,13 @@ export class DelegationGrantStore {
         : null;
       return { grant, revocation };
     });
+  }
+
+  /** The tasks of a kind this version no longer runs. */
+  public retiredTaskIds(): Promise<Set<string>> {
+    return this.repository.read((state) => new Set(state.grants
+      .filter((grant) => grant.ownerId === this.ownerId && isRetiredLoop(grant))
+      .map((grant) => grant.taskId)));
   }
 
   public revoke(

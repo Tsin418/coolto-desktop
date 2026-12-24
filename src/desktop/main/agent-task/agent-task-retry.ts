@@ -1,4 +1,5 @@
 import type { DelegationGrantV1 } from "../../../agent-task/grant-types.js";
+import { isRetiredLoop } from "../../../agent-task/retired-loops.js";
 import type { AgentTaskV1 } from "../../../agent-task/task-types.js";
 import type { AgentTaskDelegationInput } from "../../shared/types/agent-tasks.js";
 
@@ -24,6 +25,7 @@ export function agentTaskRetryInput(value: {
   resume?: RetryResume | undefined;
 }): AgentTaskDelegationInput {
   const { task, grant, now, resume } = value;
+  if (isRetiredLoop(grant)) throw new Error("这类任务已停用，不能重新开始；以前的结果还能查看。");
   const validity = Date.parse(grant.expiresAt) - Date.parse(grant.validFrom);
   const connectorPolicy = structuredClone(grant.connectorPolicy ?? {});
   const startAt = connectorPolicy.autoStartAfter;

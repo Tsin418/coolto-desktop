@@ -1,3 +1,4 @@
+import type { AgentTaskReview } from "../../../agent-task/task-review.js";
 import type { JdArtifactData, MatchReportArtifactData } from "./artifacts.js";
 import type { BrowserFillRecordView } from "./browser.js";
 import type { ApprovalResultArtifact, ChatMessage } from "./conversations.js";
@@ -48,6 +49,7 @@ export interface DesktopApprovalRequest {
     items?: ApprovalPreviewItem[];
     profileFields?: ApprovalPreviewProfileField[];
     preference?: ApprovalPreviewPreference;
+    agentTask?: AgentTaskReview;
     warnings?: string[];
   };
   createdAt: string;

@@ -13,7 +13,7 @@ const confirmButton = useTemplateRef<HTMLButtonElement[]>("confirmButton");
 
 const STATE_TEXT: Record<HeldSubmissionView["state"], string> = {
   site_unclear: "已点击提交，但没有看到网站的成功提示。请到网站核对。",
-  user_submits: "这个网站由你自己点提交。提交后请在这里确认。",
+  user_submits: "申请由你自己到网页上点提交。提交后请在这里确认。",
   not_recorded: "已投递，但还没有写入投递追踪。",
 };
 
@@ -47,7 +47,7 @@ async function confirm(): Promise<void> {
       <div v-if="asking?.id === item.id" class="held-actions" @keydown.esc.stop="asking = undefined">
         <span>{{ $t(asking.decision === 'submitted'
           ? '会为这次投递新建一条投递记录。'
-          : '会关闭这一条。之后可以重新投递，提交前会再次请你确认。') }}</span>
+          : '会关闭这一条，之后可以重新投递。') }}</span>
         <button ref="confirmButton" type="button" class="held-primary" :disabled="Boolean(held.busyId.value)"
           @click="confirm">{{ $t(asking.decision === 'submitted' ? '确认已投递' : '确认未投递') }}</button>
         <button type="button" :disabled="Boolean(held.busyId.value)" @click="asking = undefined">{{ $t('取消') }}</button>

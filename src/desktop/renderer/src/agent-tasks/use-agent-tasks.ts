@@ -4,7 +4,7 @@ import type { AgentTaskDetailView, AgentTaskView, DesktopApi } from "@desktop/ty
 import { ipcErrorText } from "../app/ipc-error-text";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 
-type TaskAction = "start" | "resume" | "pause" | "cancel" | "revoke";
+type TaskAction = "start" | "resume" | "pause" | "cancel";
 /** Polls per list refresh: scheduled loops start and end while the page is open. */
 const LIST_EVERY = 3;
 
@@ -39,7 +39,7 @@ export function useAgentTasks(
       else clearSelection();
     } catch (cause) {
       unavailable.value = true;
-      error.value = ipcErrorText(cause, "读取 Agent 任务失败");
+      error.value = ipcErrorText(cause, "没能读取后台任务");
     } finally {
       loading.value = false;
     }
@@ -66,7 +66,7 @@ export function useAgentTasks(
       if (request === detailRequest && selectedId.value === taskId) detail.value = next;
     } catch (cause) {
       if (request === detailRequest && selectedId.value === taskId) {
-        error.value = ipcErrorText(cause, "读取 Agent 任务详情失败");
+        error.value = ipcErrorText(cause, "没能读取这个任务");
       }
     }
   }
@@ -92,7 +92,7 @@ export function useAgentTasks(
       tasks.value = await api.agentTasks.list();
     } catch (cause) {
       if (selectedId.value === taskId) {
-        error.value = ipcErrorText(cause, "Agent 任务操作失败，请重试");
+        error.value = ipcErrorText(cause, "没有成功，请再试一次");
       }
       await refresh(taskId);
     } finally {
@@ -168,5 +168,6 @@ export function useAgentTasks(
     loading: shallowReadonly(loading), busy: shallowReadonly(busy),
     error: shallowReadonly(error), unavailable: shallowReadonly(unavailable),
     load, select, act, remove, startOver, openBrowser,
+    refreshSelected: async () => { if (selectedId.value) await refresh(selectedId.value); },
   };
 }

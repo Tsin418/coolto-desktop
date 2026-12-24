@@ -43,7 +43,6 @@ const props = defineProps<{
   calendarSupported?: boolean;
   calendarBusyId?: string | undefined;
   calendarMessage?: string | undefined;
-  loopsEnabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -63,7 +62,6 @@ const emit = defineEmits<{
   removeChild: [kind: "interview" | "note" | "reminder", id: string];
   syncInterview: [value: InterviewRound];
   calendarFile: [action: "open" | "save", value: InterviewRound];
-  startLoop: [kind: "follow_up" | "briefing"];
   prepareInterview: [];
   referencesChanged: [];
 }>();
@@ -171,11 +169,8 @@ function save(): void {
       <ApplicationAssetLinks
         :application="application"
         :references="references"
-        :loops-enabled="loopsEnabled"
-        :has-upcoming-interview="detail.interviews.some(item => item.status === 'scheduled')"
         @open-url="$emit('openUrl', $event)"
         @open-asset="(kind, id) => $emit('openAsset', kind, id)"
-        @start-loop="$emit('startLoop', $event)"
         @prepare-interview="$emit('prepareInterview')"
       />
     </div>

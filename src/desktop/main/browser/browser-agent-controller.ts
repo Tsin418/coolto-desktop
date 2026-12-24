@@ -28,7 +28,6 @@ import {
   hoverAgentElement,
   performAgentKeypress,
 } from "./browser-agent-interactions.js";
-import { submitPageElement } from "./browser-submit-element.js";
 
 export interface BrowserAgentControllerDeps {
   tabs: () => BrowserTabManager | undefined;
@@ -215,13 +214,6 @@ export class BrowserAgentControllerImpl implements BrowserAgentController {
       signal,
       started,
     );
-  }
-
-  public submitElement(fillId: string): Promise<void> {
-    return submitPageElement(() => {
-      this.deps.requireControlAccess();
-      return this.deps.activeContext().webContents;
-    }, fillId);
   }
 
   public dispose(): void {

@@ -82,7 +82,7 @@ test("mail can be copied from every known Webmail site without a developer setti
 });
 
 test("Gmail in the built-in browser is read-only for the Agent", () => {
-  for (const tool of ["browser_fill_field", "browser_keypress", "browser_upload_file", "browser_submit",
+  for (const tool of ["browser_fill_field", "browser_keypress", "browser_upload_file", "prepare_application_submission",
     "browser_download", "request_write_access"]) {
     assert.equal(isBrowserSitePolicyAllowed("https://mail.google.com", tool), false, tool);
   }

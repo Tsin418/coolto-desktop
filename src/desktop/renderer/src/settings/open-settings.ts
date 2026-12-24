@@ -2,7 +2,6 @@ export type SettingsSection =
   | "profile"
   | "ai"
   | "connections"
-  | "automation"
   | "privacy"
   | "preferences"
   | "help";

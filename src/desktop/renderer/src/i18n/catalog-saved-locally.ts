@@ -93,7 +93,6 @@ export const savedLocallyMessages: Record<string, string> = {
   "{explanation}。": "{explanation}. ",
   "{count} 次 · {from} 至 {to}": "{count} {count|time|times} · {from} to {to}",
   "操作未完成，请稍后重试": "That did not work. Try again in a moment.",
-  "Agent 任务操作失败，请重试": "The Agent task action failed. Try again.",
   "经历已保存": "Experience saved",
   "版本记录读取失败，请重试。当前正文可正常使用。":
     "The version history could not be read. Try again. The current content works as usual.",

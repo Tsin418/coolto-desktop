@@ -1,6 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
+import { MAX_VALID_DAYS, taskExpiry } from "../agent-task/task-expiry.js";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
 import type { JsonValue } from "../agent-task/json-types.js";
 import type { AgentTaskProposalService } from "../desktop/main/agent-task/agent-task-proposal-service.js";
@@ -19,7 +20,9 @@ const parameters = Type.Object({
   answerPolicy: Type.Optional(jsonObject),
   connectorPolicy: Type.Optional(jsonObject),
   unattended: Type.Boolean(),
-  expiresAt: Type.String({ minLength: 1, maxLength: 100 }),
+  validDays: Type.Integer({
+    minimum: 1, maximum: MAX_VALID_DAYS, description: "任务最多运行多少天",
+  }),
 });
 
 export function createPrepareAgentTaskTool(input: {
@@ -29,13 +32,12 @@ export function createPrepareAgentTaskTool(input: {
 }): AgentTool<typeof parameters> {
   return {
     name: "prepare_agent_task",
-    label: "准备 Agent 托管任务",
+    label: "准备后台任务",
     description:
-      "把用户的浏览器任务目标和授权范围冻结为 Delegation Proposal，展示给用户确认。" +
-      "不会立即运行、导航或写页面。最低匹配固定 80%，无每日投递业务上限；" +
-      "mail.send 不可授权，任务只在 App 打开时运行。授权 browser.submit 时，" +
-      "assetPolicy 必须冻结 resumeId、resumeTitle、resumeContentHash 和" +
-      " submissionMode=confirm_each。",
+      "把一件要在后台做的事整理成确认卡：做什么、能打开哪些网站、最多几天。用户点开始后才运行，" +
+      "只在 App 打开时运行。不能发送邮件；提交申请永远由用户自己点。允许 browser.submit" +
+      "（准备好申请并交给用户提交）时，assetPolicy 必须有 resumeId、resumeTitle、" +
+      "resumeContentHash 和 submissionMode=confirm_each。",
     parameters,
     executionMode: "sequential",
     execute: async (_id, value) => {
@@ -50,7 +52,7 @@ export function createPrepareAgentTaskTool(input: {
         answerPolicy: (value.answerPolicy ?? {}) as Record<string, JsonValue>,
         connectorPolicy: (value.connectorPolicy ?? {}) as Record<string, JsonValue>,
         unattended: value.unattended,
-        expiresAt: value.expiresAt,
+        expiresAt: taskExpiry(value.validDays),
       });
       const approval = await input.approvals.request(
         createAgentTaskApprovalDraft(proposal),
@@ -60,7 +62,7 @@ export function createPrepareAgentTaskTool(input: {
         content: [{ type: "text", text: JSON.stringify({
           proposalId: proposal.id,
           approvalRequestId: approval.id,
-          instruction: "授权面板已显示，等待用户确认；不要重复创建或开始执行。",
+          instruction: "确认卡已显示，等用户点开始；不要重复创建，也不要先动手做。",
         }) }],
         details: { proposal, approvalRequestId: approval.id },
       };

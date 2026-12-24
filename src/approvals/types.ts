@@ -1,3 +1,5 @@
+import type { AgentTaskReview } from "../agent-task/task-review.js";
+
 export type ActionRisk =
   | "write"
   | "sensitive"
@@ -42,6 +44,8 @@ export interface ApprovalPreview {
   items?: ApprovalPreviewItem[];
   profileFields?: ApprovalPreviewProfileField[];
   preference?: ApprovalPreviewPreference;
+  /** What a background task does, does not do, and when it stops. */
+  agentTask?: AgentTaskReview;
   warnings?: string[];
 }
 

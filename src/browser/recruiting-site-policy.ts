@@ -4,7 +4,6 @@ import type {
   RecruitingSurfaceKind,
   SupportedRecruitingSiteId,
 } from "../agent-task/recruiting-surface-types.js";
-import { recruitingFormFixturePolicyForOrigin } from "./recruiting-form-fixture-policy.js";
 
 export interface RecruitingSitePolicyV1 {
   version: 1;
@@ -74,15 +73,10 @@ export function recruitingSitePolicyForOrigin(
   origin: string | null,
 ): RecruitingSitePolicyV1 | undefined {
   const normalized = httpsOrigin(origin);
-  const staticPolicy = normalized
+  return normalized
     ? RECRUITING_SITE_POLICIES.find((policy) =>
       policy.fixtureOrigins.includes(normalized) ||
       policy.productionOrigins.includes(normalized))
-    : undefined;
-  if (staticPolicy) return staticPolicy;
-  const fixture = recruitingFormFixturePolicyForOrigin(origin);
-  return fixture
-    ? RECRUITING_SITE_POLICIES.find((policy) => policy.siteId === fixture.siteId)
     : undefined;
 }
 export function recruitingSitePolicyForHost(

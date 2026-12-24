@@ -21,15 +21,12 @@ import {
   tagPageElements,
   type WriteFieldMeta,
 } from "./browser-content-writer.js";
-import { readBrowserFrameSummary, type BrowserFrameSummary } from "./browser-frame-summary.js";
 import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 import { readFileFieldLabel, uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
-import {
-  readCheckableState, readExactFieldValue, readLiveFieldValues, type LiveFieldValue,
-} from "./browser-live-values.js";
+import { readExactFieldValue } from "./browser-live-values.js";
 import { observationNotes, openFieldsOf } from "./browser-open-fields.js";
 import { BrowserPageAccessState } from "./browser-page-access-state.js";
 import type {
@@ -183,20 +180,11 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public readFileFieldLabel(fillId: string): Promise<string> {
     return readFileFieldLabel(this.activeTab.resolve().webContents, fillId);
   }
-  public async readFrameSummary(): Promise<BrowserFrameSummary> {
-    return readBrowserFrameSummary(this.activeTab.resolve());
-  }
   public async readObservationNotes(): Promise<PageObservationNotes> {
     return observationNotes(this.activeTab.resolve().webContents);
   }
   public async readOpenFields(): Promise<OpenField[]> {
     return openFieldsOf(await readRawSummaries(this.#requireGranted().webContents));
-  }
-  public readCheckableState(fillId: string): Promise<boolean | null> {
-    return readCheckableState(this.activeTab.resolve().webContents, fillId);
-  }
-  public readLiveFieldValues(): Promise<LiveFieldValue[]> {
-    return readLiveFieldValues(this.activeTab.resolve().webContents);
   }
   public isReviewing(): boolean {
     return this.gate.isReviewing();

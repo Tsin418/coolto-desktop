@@ -3,6 +3,7 @@ import type { IpcMain } from "electron";
 import type { HeldSubmissionDecision } from "../../shared/types/agent-submissions.js";
 import type { UserServices } from "../user-services.js";
 import { deleteAgentTask } from "./agent-task-deletion.js";
+import { parseTaskId as id } from "./agent-task-loop-input.js";
 import { agentTaskRetryInput } from "./agent-task-retry.js";
 import { SubmissionUserResolution } from "./submission-user-resolution.js";
 
@@ -25,7 +26,7 @@ export function registerAgentTaskControlIpc(
     const current = await services();
     const task = await current.agentHarness.tasks.get(id(value));
     const { grant } = await current.agentHarness.grants.getActive(task.id);
-    if (!grant) throw new Error("这个任务没有授权记录，不能重新开始，请在对话里重新创建");
+    if (!grant) throw new Error("这个任务还没有开始过，请在对话里重新说一遍要做什么");
     const resumeId = grant.assetPolicy.resumeId;
     const resume = typeof resumeId === "string"
       ? await current.resumes.getResume(resumeId).catch(() => undefined) : undefined;
@@ -66,9 +67,4 @@ function resolution(current: UserServices): SubmissionUserResolution {
     current.agentHarness, current.applicationProposals, current.applications,
     (taskId) => current.managedResumeUploads.cleanupTask(taskId),
   );
-}
-
-function id(value: unknown): string {
-  if (typeof value !== "string" || !value.trim() || value.length > 200) throw new Error("ID 无效");
-  return value.trim();
 }

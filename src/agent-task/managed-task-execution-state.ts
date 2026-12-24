@@ -8,25 +8,14 @@ import {
   toManagedTaskJson,
 } from "./managed-task-target-context.js";
 import type { ActionTokenV1, ActionReceiptV1 } from "./receipt-types.js";
-import {
-  createRecruitingTakeoverState,
-  enterRecruitingTakeover,
-  resumeRecruitingTakeover,
-  type RecruitingTakeoverReason,
-  type RecruitingTakeoverState,
-} from "../browser/recruiting-takeover-contract.js";
+
 interface StartedCall { runId: string; taskId: string; toolName: string; }
 interface PendingAction { evidenceRef: string | null; token: ActionTokenV1; }
-const OBSERVATION_TOOLS: Record<string, true> = { browser_snapshot: true,
-  browser_recruiting_form_observe: true, browser_recruiting_form_fill: true,
-  browser_recruiting_form_select: true, browser_recruiting_form_set_checked: true,
-  browser_recruiting_form_upload: true, browser_recruiting_form_review: true };
+
 export class ManagedTaskExecutionState {
   readonly #calls = new Map<string, StartedCall>();
   #observations = new ManagedTaskObservationCache();
   readonly #pending = new Map<string, PendingAction>();
-  #takeover: RecruitingTakeoverState | null = null;
-  #formObservationInvalid = false;
   #taskId: string | null = null;
   public constructor(
     private readonly conversationId: string,
@@ -43,12 +32,6 @@ export class ManagedTaskExecutionState {
       hash: this.#observations.hash(runId, tabId, url),
     };
   }
-  public takeoverStatus(): RecruitingTakeoverState["status"] {
-    return this.#formObservationInvalid ? "invalidated" : this.#takeover?.status ?? "agent";
-  }
-  public takeoverBlocked(): boolean {
-    return this.takeoverStatus() !== "agent";
-  }
   public start(callId: string, value: StartedCall): void {
     this.#calls.set(callId, structuredClone(value));
   }
@@ -57,7 +40,6 @@ export class ManagedTaskExecutionState {
     this.#taskId = taskId;
     this.#observations = new ManagedTaskObservationCache();
     this.#calls.clear(); this.#pending.clear();
-    this.#takeover = null; this.#formObservationInvalid = false;
   }
   public bindAction(
     callId: string,
@@ -87,17 +69,10 @@ export class ManagedTaskExecutionState {
     const pending = this.#pending.get(context.toolCall.id);
     let receiptRecorded = false;
     try {
-      const isFormObservationTool = call?.toolName.startsWith("browser_recruiting_form_") === true;
-      const validFormObservation = !isFormObservationTool ||
-        readFormObservation(context.result.details) !== null;
-      if (call && OBSERVATION_TOOLS[call.toolName] === true && validFormObservation &&
-          !context.isError && await this.isActive(call.taskId, call.runId)) {
+      if (call?.toolName === "browser_snapshot" && !context.isError &&
+          await this.isActive(call.taskId, call.runId)) {
         const evidenceRef = await this.#saveObservation(call, context);
         this.#observations.record(call.runId, context.result.details, evidenceRef);
-      }
-      if (call && isFormObservationTool && !context.isError &&
-          await this.isActive(call.taskId, call.runId)) {
-        await this.#updateTakeover(call, context.result.details);
       }
       if (pending) {
         const receipt = await this.#consumePending(context, pending);
@@ -125,46 +100,6 @@ export class ManagedTaskExecutionState {
       errorCode: context.isError ? "tool_execution_failed" : null,
       evidenceRefs: pending.evidenceRef ? [pending.evidenceRef] : [],
     });
-  }
-  async #updateTakeover(
-    call: StartedCall,
-    details: unknown,
-  ): Promise<void> {
-    if (!await this.isActive(call.taskId, call.runId)) return;
-    const observation = readFormObservation(details);
-    if (!observation) {
-      this.#formObservationInvalid = true;
-      return;
-    }
-    const active = await this.services.grants.getActive(call.taskId);
-    const grantHash = active.grant?.contentHash;
-    if (!grantHash || !await this.isActive(call.taskId, call.runId)) return;
-    this.#formObservationInvalid = false;
-    const context = {
-      taskId: call.taskId, runId: call.runId, tabId: observation.tabId,
-      origin: observation.origin, observationHash: observation.observationHash,
-      grantHash,
-    };
-    const existing = this.#takeover;
-    if (observation.mode === "takeover") {
-      if (!existing || existing.status !== "takeover" ||
-          existing.context.taskId !== call.taskId ||
-          existing.context.runId !== call.runId ||
-          existing.context.tabId !== observation.tabId ||
-          existing.context.origin !== observation.origin ||
-          existing.context.grantHash !== grantHash ||
-          existing.context.observationHash !== observation.observationHash) {
-        this.#takeover = enterRecruitingTakeover(
-          createRecruitingTakeoverState(context),
-          reasonForTakeover(observation.surface),
-        );
-      }
-      return;
-    }
-    if (observation.mode !== "synthetic_review") return;
-    if (existing?.status === "takeover") {
-      this.#takeover = resumeRecruitingTakeover(existing, context).state;
-    }
   }
   #actualContext(toolName: string, token: ActionTokenV1): {
     origin: string | null;
@@ -211,39 +146,4 @@ export class ManagedTaskExecutionState {
     });
     return saved.id;
   }
-}
-type FormObservation = {
-  mode: "takeover" | "synthetic_review" | "public_read_only" | "unsupported";
-  surface: string;
-  tabId: string;
-  origin: string;
-  observationHash: string;
-};
-const FORM_MODES: Record<string, true> = {
-  takeover: true, synthetic_review: true, public_read_only: true, unsupported: true,
-};
-function readFormObservation(value: unknown): FormObservation | null {
-  if (!value || typeof value !== "object") return null;
-  const mode = Reflect.get(value, "mode");
-  const surface = Reflect.get(value, "surface");
-  const tabId = Reflect.get(value, "tabId");
-  const origin = Reflect.get(value, "origin");
-  const observationHash = Reflect.get(value, "observationHash");
-  const cleanTabId = typeof tabId === "string" ? tabId.trim() : "";
-  const cleanOrigin = typeof origin === "string" ? origin.trim() : "";
-  const cleanHash = typeof observationHash === "string" ? observationHash.trim() : "";
-  if (typeof mode !== "string" || !FORM_MODES[mode] ||
-      typeof surface !== "string" || !surface.trim() ||
-      !cleanTabId || !cleanOrigin || !cleanHash || cleanHash.length > 256) return null;
-  return {
-    mode: mode as FormObservation["mode"], surface: surface.trim(),
-    tabId: cleanTabId, origin: cleanOrigin, observationHash: cleanHash,
-  };
-}
-function reasonForTakeover(surface: string): RecruitingTakeoverReason {
-  const reasons: Record<string, RecruitingTakeoverReason> = {
-    auth: "auth", otp: "otp", captcha: "captcha", legal: "legal",
-    sensitive: "sensitive", submit: "uncertain_submit",
-  };
-  return reasons[surface] ?? "unknown_field";
 }

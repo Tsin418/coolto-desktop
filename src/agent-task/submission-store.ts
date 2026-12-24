@@ -29,52 +29,12 @@ export class SubmissionStore {
     });
   }
 
-  public claimIntent(intentId: string, startedAt: string): Promise<{
-    intent: SubmissionIntentV1;
-    claimed: boolean;
-  }> {
-    return this.repository.update((state) => {
-      const intent = state.submissionIntents.find((value) => value.id === intentId);
-      if (!intent || intent.ownerId !== this.ownerId) {
-        throw new Error("SubmissionIntent 不存在或不属于当前用户");
-      }
-      if (intent.submissionReceiptId || intent.startedAt) {
-        return { intent, claimed: false };
-      }
-      if (!intent.confirmedByUserAt || intent.rejectedByUserAt ||
-          !intent.actionTokenId) {
-        throw new Error("SubmissionIntent 尚未获得本次投递确认");
-      }
-      intent.startedAt = startedAt;
-      return { intent, claimed: true };
-    });
-  }
-
   public confirmIntent(intentId: string, confirmedAt: string): Promise<SubmissionIntentV1> {
     return this.#resolveIntent(intentId, "confirmedByUserAt", confirmedAt);
   }
 
   public rejectIntent(intentId: string, rejectedAt: string): Promise<SubmissionIntentV1> {
     return this.#resolveIntent(intentId, "rejectedByUserAt", rejectedAt);
-  }
-
-  public authorizeIntent(input: {
-    intentId: string; runId: string; actionTokenId: string; expiresAt: string;
-  }): Promise<SubmissionIntentV1> {
-    return this.repository.update((state) => {
-      const intent = state.submissionIntents.find((item) => item.id === input.intentId);
-      if (!intent || intent.ownerId !== this.ownerId) throw new Error("SubmissionIntent 不存在");
-      if (!intent.confirmedByUserAt || intent.rejectedByUserAt ||
-          intent.startedAt || intent.submissionReceiptId) {
-        throw new Error("SubmissionIntent 当前不能签发提交令牌");
-      }
-      const task = requireTask(state.tasks, intent.taskId, this.ownerId);
-      if (task.activeRunId !== input.runId) throw new Error("SubmissionIntent run 不匹配");
-      intent.runId = input.runId;
-      intent.actionTokenId = input.actionTokenId;
-      intent.expiresAt = input.expiresAt;
-      return intent;
-    });
   }
 
   public getIntent(intentId: string): Promise<SubmissionIntentV1> {
@@ -117,27 +77,6 @@ export class SubmissionStore {
         throw new Error("SubmissionReceipt 与当前 AgentTask/Conversation 不一致");
       }
       return { receipt, intent };
-    });
-  }
-
-  public createReceipt(
-    input: Omit<SubmissionReceiptV1, "version" | "id" | "ownerId">,
-  ): Promise<SubmissionReceiptV1> {
-    return this.repository.update((state) => {
-      const intent = state.submissionIntents.find((value) => value.id === input.intentId);
-      if (!intent || intent.ownerId !== this.ownerId) throw new Error("SubmissionIntent 已失效");
-      if (intent.submissionReceiptId) {
-        const existing = state.submissionReceipts.find((value) =>
-          value.id === intent.submissionReceiptId);
-        if (!existing) throw new Error("SubmissionReceipt 引用缺失");
-        return existing;
-      }
-      const receipt: SubmissionReceiptV1 = {
-        version: 1, id: uuidV7(), ownerId: this.ownerId, ...structuredClone(input),
-      };
-      state.submissionReceipts.push(receipt);
-      intent.submissionReceiptId = receipt.id;
-      return receipt;
     });
   }
 

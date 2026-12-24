@@ -73,11 +73,6 @@ import type { ApplicationSubmissionService } from
 import { createSubmissionApprovalExecutor } from
   "../agent-task/submission-approval-executor.js";
 import { SUBMISSION_CONFIRM_ACTION } from "../agent-task/submission-approval.js";
-import type { AiNativeLoopService } from
-  "../desktop/main/agent-task/ai-native-loop-service.js";
-import { createLoopReminderApprovalExecutor } from
-  "../agent-task/loop-reminder-approval-executor.js";
-import { LOOP_REMINDER_ACTION } from "../agent-task/loop-reminder-approval.js";
 import { EXPERIENCE_MAINTENANCE_ACTION_TYPE } from
   "../experience/maintenance-approval.js";
 import { createExperienceMaintenanceExecutor } from
@@ -105,7 +100,6 @@ export interface ActionApprovalDependencies {
   mailTrackerUpdates?: MailTrackerUpdateService;
   applicationProposals?: ApplicationRecordExecutor;
   applicationSubmissions?: ApplicationSubmissionService;
-  aiNativeLoops?: AiNativeLoopService;
 }
 
 export function createActionApprovalManager(
@@ -224,12 +218,6 @@ export function createActionApprovalManager(
     executors.register(
       SUBMISSION_CONFIRM_ACTION,
       createSubmissionApprovalExecutor(deps.applicationSubmissions),
-    );
-  }
-  if (deps.aiNativeLoops) {
-    executors.register(
-      LOOP_REMINDER_ACTION,
-      createLoopReminderApprovalExecutor(deps.aiNativeLoops),
     );
   }
   return new ApprovalManager(new ApprovalStore(), executors);

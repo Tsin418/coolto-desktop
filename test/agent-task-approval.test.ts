@@ -35,8 +35,7 @@ const toolInput = () => ({
   blockedDomains: [],
   allowedActions: ["browser.read", "browser.control", "task.lifecycle"],
   jobCriteria: { minimumMatch: 80 },
-  assetPolicy: {}, answerPolicy: {}, unattended: true,
-  expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  assetPolicy: {}, answerPolicy: {}, unattended: true, validDays: 7,
 });
 
 test("prepare_agent_task creates no task until immutable approval accepts", async () => {

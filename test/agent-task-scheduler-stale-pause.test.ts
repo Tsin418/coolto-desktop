@@ -40,7 +40,7 @@ test("a task paused during another task's scheduled run is not restarted by the 
   await new Promise((resolve) => setTimeout(resolve, 60));
   // Newer, so the tick handles the loop first and the due watcher after it.
   const loop = await services.tasks.create("conversation-loop", "Follow up");
-  await grant(services, loop.id, loop.goalHash, "application_follow_up");
+  await grant(services, loop.id, loop.goalHash, "mail_app_schedule");
 
   const prompts: string[] = [];
   const loopRunning = Promise.withResolvers<void>();

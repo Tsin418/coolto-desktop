@@ -56,7 +56,7 @@ function namesHost(text: string, hostname: string): boolean {
 /** Looking at the page needs no permission. */
 const READ_TOOLS = new Set([
   "browser_list_tabs", "browser_get_active_tab", "browser_wait_for", "browser_query_elements",
-  "browser_snapshot", "browser_recruiting_form_observe",
+  "browser_snapshot",
 ]);
 type WriteAccess = Pick<BrowserPageOperator, "checkWriteAccess" | "getFillLog" | "revokeWriteAccess">;
 /** Which chat asked for the browser's one permission to change the page. */

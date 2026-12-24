@@ -13,7 +13,7 @@ export function createAgentTaskApprovalExecutor(
       const ownChat = proposals.hasOwnChat(proposalId);
       return {
         summary: ownChat ? "这个任务在单独的对话里运行，过程和结果可以在左侧的对话历史中打开。"
-          : "Agent 任务授权已确认，等待启动。",
+          : "任务已建立，马上开始。",
         details: { proposalId, taskId, ...(ownChat ? { ownChat } : {}) },
       };
     },

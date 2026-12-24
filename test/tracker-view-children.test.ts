@@ -191,16 +191,3 @@ test("a system calendar link to a deleted application leaves the open one alone"
   await settle();
   assert.equal(stubs("ApplicationDetailShell")[0]?.application.id, "app-a");
 });
-
-test("a loop being set up for one application is not started for the next one shown", async (t) => {
-  const view = await open(t, { applicationId: "app-a" }, { conversationId: "c-1" });
-  const interview = interviewRecord("iv-a", { applicationId: "app-a" });
-  stub("ApplicationDetailShell").onStartLoop("briefing", [interview]);
-  await settle();
-  view.context.value = { applicationId: "app-b" };
-  await settle();
-  assert.equal(stub("ApplicationDetailShell").application.id, "app-b");
-  const dialog = stub("ApplicationLoopDialog");
-  assert.equal(dialog.application.id, "app-a", "Alpha's interviews were offered to Beta's loop");
-  assert.deepEqual(dialog.interviews, [interview]);
-});

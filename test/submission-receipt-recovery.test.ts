@@ -11,7 +11,7 @@ import {
   MemoryAgentHarnessStatePersistence,
 } from "../src/agent-task/agent-harness-state-repository.js";
 import { canonicalHash } from "../src/agent-task/canonical-hash.js";
-import type { BrowserAgentController } from "../src/browser/agent-control-types.js";
+import type { SubmissionReceiptV1 } from "../src/agent-task/submission-types.js";
 import { ApplicationSubmissionService } from
   "../src/desktop/main/agent-task/application-submission-service.js";
 import { ApplicationProposalService } from
@@ -36,10 +36,10 @@ test("receipt recovery links the durable Application after SQLite reopen", async
   const path = join(directory, "local-sync.sqlite");
   const key = Buffer.alloc(32, 13);
   const ownerId = "owner";
-  const harness = new AgentHarnessServices(
-    ownerId,
-    new AgentHarnessStateRepository(ownerId, new MemoryAgentHarnessStatePersistence()),
+  const repository = new AgentHarnessStateRepository(
+    ownerId, new MemoryAgentHarnessStatePersistence(),
   );
+  const harness = new AgentHarnessServices(ownerId, repository);
   let storage: PersistentApplicationStorage | undefined;
   try {
     const task = await harness.tasks.create("conversation", "Recover submission receipt");
@@ -88,12 +88,18 @@ test("receipt recovery links the durable Application after SQLite reopen", async
       tabId: "tab-1", submitFillId: "submit-1", preparedAt: now,
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
     });
-    const receipt = await harness.submissions.createReceipt({
-      taskId: task.id, runId: run.id, intentId: intent.id,
+    const receipt: SubmissionReceiptV1 = {
+      version: 1, id: "receipt-1", ownerId, taskId: task.id, runId: run.id, intentId: intent.id,
       actionReceiptId: "action-1", jdId: "jd-1", resumeId: "resume-1",
       resumeContentHash: hash, company: "Coolto", role: "Engineer", targetUrl,
       siteApplicationId: null, status: "confirmed", applicationId: null,
       userConfirmedAt: now, createdAt: now,
+    };
+    await repository.update((state) => {
+      state.submissionReceipts.push(receipt);
+      Object.assign(state.submissionIntents[0]!, {
+        startedAt: now, submissionReceiptId: receipt.id,
+      });
     });
 
     storage.close();
@@ -103,12 +109,8 @@ test("receipt recovery links the durable Application after SQLite reopen", async
     storage = new PersistentApplicationStorage(reopenedDatabase, key);
     const restartedStore = new ApplicationSyncStore(storage, () => {});
     const restartedProposals = new ApplicationProposalService(storage, restartedStore);
-    const submitCalls: string[] = [];
-    const browser = {
-      submitElement: async (fillId: string) => { submitCalls.push(fillId); },
-    } as unknown as BrowserAgentController;
     const service = new ApplicationSubmissionService(
-      "conversation", harness, browser, {} as never, {} as never,
+      "conversation", harness, {} as never, {} as never, {} as never,
       restartedProposals, { cleanupTask: async () => undefined } as never,
     );
 
@@ -116,7 +118,6 @@ test("receipt recovery links the durable Application after SQLite reopen", async
     assert.equal(recovered.applicationId, durable.id);
     assert.equal(storage.outboxCount(), 1);
     assert.equal((await restartedStore.listApplications()).items.length, 1);
-    assert.deepEqual(submitCalls, []);
   } finally {
     storage?.close();
     await rm(directory, { recursive: true, force: true });

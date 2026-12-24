@@ -62,10 +62,44 @@ export const hostErrorMessages: Record<string, string> = {
   "投递 JD 或 Resume 已变化，请重新检查后再确认": "The job or resume has changed. Check again before confirming",
   "第 {round} 轮面试已存在": "Interview round {round} already exists",
   // Agent tasks
-  "只有 active 且质量通过的已保存简历可以启动自动找岗":
-    "Automatic job search needs a saved resume that is active and meets the standard",
-  "可见浏览器未能打开，Agent 任务尚未启动": "The browser could not be opened, so the task has not started",
-  "可见浏览器未能打开，Agent 任务保持等待": "The browser could not be opened, so the task keeps waiting",
+  "任务还没有得到你的同意，不能开始": "The task cannot start: you have not agreed to it yet",
+  "任务已到期或已停止，请重新开始": "The task has ended or was stopped. Start it again",
+  "任务已在运行中": "The task is already running",
+  "另一个任务正在运行，请等它停下来再开始": "Another task is running. Wait until it stops",
+  "任务已经结束，不能继续运行": "The task has ended and cannot go on",
+  "任务的状态刚刚变了，请看一下再试": "The task has just changed. Have a look and try again",
+  "任务的设置有变化，请重新开始": "The settings of the task have changed. Start it again",
+  "这个任务已不存在": "This task no longer exists",
+  "这类任务已停用，不会再运行；以前的结果还能查看和删除。":
+    "This kind of task was retired and no longer runs. You can still read or delete its results.",
+  "这类任务已停用，不能重新开始；以前的结果还能查看。":
+    "This kind of task was retired and cannot be started again. You can still read its results.",
+  "这个任务还没有开始过，请在对话里重新说一遍要做什么": "This task never started. Say again in the chat what it should do",
+  "这个任务的设置已失效，请重新填写": "The settings of this task have expired. Fill them in again",
+  "任务设置不完整，请返回检查后再试": "The settings of the task are incomplete. Go back and check them",
+  "任务说明太长了，请控制在 4000 个字以内": "The description is too long. Use at most 4000 characters",
+  "任务的结束时间已经过了，请重新选择": "The end of the task is in the past. Choose another one",
+  "运行天数要在 1 到 {max} 天之间": "A task can run for 1 to {max} days",
+  "检查间隔要在 5 分钟到 24 小时之间": "The interval must be between 5 minutes and 24 hours",
+  "只有已保存、未归档且达标的简历才能用来自动找岗":
+    "Only a saved resume that is not archived and passes the checks can be used to find jobs",
+  "请先选一份简历": "Choose a resume first",
+  "这份简历的内容不完整，请重新保存后再试": "This resume is incomplete. Save it again and retry",
+  "这份简历已归档、未达标或内容有变化，请重新选一份":
+    "This resume was archived, does not pass the checks or has changed. Choose one again",
+  "请至少填写一家公司的招聘页": "Enter the careers page of at least one company",
+  "请填写 1 到 {max} 家公司的招聘页": "Enter the careers pages of 1 to {max} companies",
+  "目前支持 Greenhouse 和 Lever 的公开招聘页": "Public Greenhouse and Lever careers pages are supported",
+  "看发出的邮件需要用内置浏览器里的网页邮箱": "Sent mail can only be read from webmail in the built-in browser",
+  "请选择要在内置浏览器里打开的邮箱": "Choose the mailbox to open in the built-in browser",
+  "有的邮箱已断开，请重新选择": "A mailbox was disconnected. Choose again",
+  "用网页邮箱时，需要写明邮箱网站，并允许查看和操作这个网站": "For webmail, name the site of the mailbox and allow reading and using it",
+  "「{site}」不像网站地址，请写成 careers.example.com 这样":
+    "“{site}” is not a site address. Write it like careers.example.com",
+  "现在不能为任务新建对话，请稍后再试": "No chat can be created for the task right now. Try again later",
+  "内置浏览器没能打开，任务还没有开始，请再试一次":
+    "The built-in browser did not open, so the task has not started. Please try again",
+  "这个岗位已不在任务结果里，请刷新后再试": "This job is no longer among the results. Refresh and try again",
   "这份简历已归档或未通过质量检查，不能上传；请换一份或先完善它":
     "This resume is archived or below standard and cannot be uploaded. Choose another one or improve it first",
   "同一岗位和简历已有投递记录，请到投递追踪核对后再处理":

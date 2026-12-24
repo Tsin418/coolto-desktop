@@ -156,7 +156,7 @@ test("the line is worded in the interface language and names the card only when 
 const EXECUTORS = [
   "src/actions/experience-maintenance-executor.ts", "src/actions/preference-update-executor.ts",
   "src/actions/profile-update-executor.ts", "src/agent-task/answer-vault-approval-executor.ts",
-  "src/agent-task/loop-reminder-approval-executor.ts", "src/agent-task/submission-approval-executor.ts",
+  "src/agent-task/submission-approval-executor.ts",
   "src/browser/browser-write-access-executor.ts", "src/browser/resume-upload-executor.ts",
   "src/inbox-signals/inbox-action-approval-executor.ts", "src/resume/confirmation/augmented-executor.ts",
   "src/resume/export/export-executor.ts", "src/resume/material/experience-sync-executor.ts",

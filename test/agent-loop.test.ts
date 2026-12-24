@@ -15,11 +15,16 @@ import { wrapInternalPrompt } from "../src/agent/internal-prompt.js";
 import { turnGovernorError } from "../src/agent/agent-errors.js";
 import { createToolRegistry } from "../src/tools/registry.js";
 
+const lookUp = (): AgentTool => ({
+  name: "look_up", label: "", description: "", parameters: { type: "object", properties: {} } as never,
+  execute: async () => ({ content: [{ type: "text", text: "found" }], details: {} }),
+});
+
 test("single agent completes a model-selected tool loop", async () => {
   const faux = fauxProvider({ tokensPerSecond: 0 });
   faux.setResponses([
     fauxAssistantMessage(
-      fauxToolCall("get_runtime_info", {}, { id: "tool-call-1" }),
+      fauxToolCall("look_up", {}, { id: "tool-call-1" }),
       { stopReason: "toolUse" },
     ),
     fauxAssistantMessage("当前运行的是单一的本地 Pi Agent。"),
@@ -28,7 +33,7 @@ test("single agent completes a model-selected tool loop", async () => {
   const events: CooltoAgentEvent[] = [];
   const agent = createCooltoAgent(
     {
-      tools: createToolRegistry(),
+      tools: [lookUp()],
     },
     {
       model: faux.getModel(),
@@ -47,7 +52,7 @@ test("single agent completes a model-selected tool loop", async () => {
     events.some(
       (event) =>
         event.type === "tool.started" &&
-        event.name === "get_runtime_info",
+        event.name === "look_up",
     ),
   );
   assert.ok(
@@ -88,41 +93,6 @@ test("agent queues one automatic follow-up after a text-only planning turn", asy
   const transcript = JSON.stringify(agent.getMessages());
   assert.match(transcript, /coolto_resume_generation_follow_up/u);
   assert.match(transcript, /工具链已继续并完成/u);
-});
-
-test("authenticated agent can select the current-user business tool", async () => {
-  const faux = fauxProvider({ tokensPerSecond: 0 });
-  faux.setResponses([
-    fauxAssistantMessage(
-      fauxToolCall("get_current_user", {}, { id: "tool-call-user" }),
-      { stopReason: "toolUse" },
-    ),
-    fauxAssistantMessage("当前登录邮箱是 alice@example.com。"),
-  ]);
-
-  const tools = createToolRegistry({
-    currentUserReader: {
-      getCurrentUser: async () => ({
-        id: "user-1",
-        email: "alice@example.com",
-      }),
-    },
-  });
-  const agent = createCooltoAgent(
-    { tools },
-    {
-      model: faux.getModel(),
-      streamFn: faux.provider.streamSimple.bind(faux.provider),
-    },
-  );
-
-  await agent.prompt("我现在登录的是哪个账号？");
-
-  assert.equal(faux.state.callCount, 2);
-  assert.equal(
-    agent.toolNames.includes("get_current_user"),
-    true,
-  );
 });
 
 test("agent transcript can be exported and restored for another conversation", async () => {

@@ -164,4 +164,7 @@ export const hostChatMessages: Record<string, string> = {
     "For those you did, add who it was for, the scope, methods, deliverables or results. If there are none, just say so; I will not ask again.",
   "我已经把这次补充写进当前简历。你还有其他想补充的真实事实或材料吗？有的话请直接告诉我；如果没有，直接说没有，我会进入最终收尾。":
     "Your addition is now in the resume. Do you have more real facts or material? If so, tell me. If not, just say so and I will finish the resume.",
+  "任务已建立，马上开始。": "The task is ready and starts now.",
+  "请在浏览器里核对内容并自己点提交，然后到「后台任务」页选择「已投递」或「标记为未投递」。":
+    "Check the form in the browser and submit it yourself, then choose “Applied” or “Mark as not submitted” on the Background tasks page.",
 };

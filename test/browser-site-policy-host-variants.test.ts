@@ -7,7 +7,7 @@ import { evaluateClickTarget, type ClickTargetHint } from "../src/desktop/main/b
 
 // Read-only site policies must cover every host of the same site (bare domain, other
 // subdomains, trailing-dot FQDN); policies that grant more than generic stay exact.
-const WRITE_TOOLS = ["browser_fill_field", "browser_click_element", "request_write_access", "browser_submit"];
+const WRITE_TOOLS = ["browser_fill_field", "browser_click_element", "request_write_access", "prepare_application_submission"];
 
 test("other hosts of a candidate recruiting site stay read/navigation only", () => {
   for (const origin of [
@@ -28,12 +28,6 @@ test("suffix matching never grants a lookalike or subdomain more than generic", 
   for (const origin of ["https://linkedin.com.evil.example", "https://evillinkedin.com"]) {
     assert.equal(recruitingSiteFamilyForHost(new URL(origin).hostname), undefined, origin);
     assert.equal(isBrowserSitePolicyAllowed(origin, "browser_fill_field"), true, origin);
-  }
-  assert.equal(isBrowserSitePolicyAllowed("https://hk.linkedin.com", "browser_recruiting_form_observe"), false);
-  for (const origin of ["https://jobs.boss-zhipin.test", "https://x.linkedin.test"]) {
-    for (const tool of ["browser_recruiting_form_fill", "browser_recruiting_form_upload"]) {
-      assert.equal(isBrowserSitePolicyAllowed(origin, tool), false, `${origin} ${tool}`);
-    }
   }
 });
 

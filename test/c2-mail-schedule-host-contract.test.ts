@@ -10,7 +10,7 @@ test("mail schedule loop rejects foreign connection ids", () => {
       ["conn-a", "conn-b"],
       new Set(["conn-a"]),
     ),
-    /不属于当前账号/,
+    /有的邮箱已断开，请重新选择/u,
   );
 });
 
@@ -23,7 +23,7 @@ test("mail schedule loop template carries mail_app_schedule kind", () => {
     mailConnectionIds: ["conn-a"],
     browserWebmail: false,
     allowedDomains: [],
-    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    validDays: 7,
   });
   assert.equal(input.jobCriteria.loopKind, "mail_app_schedule");
   assert.ok(input.allowedActions.includes("mail.read"));

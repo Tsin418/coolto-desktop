@@ -23,13 +23,11 @@ const tool = (name: string): AgentTool => ({
 });
 
 test("ordinary conversations start from safe local discovery", () => {
-  const tools = [tool("search_experiences"), tool("get_preferences"), tool("resolve_preferences"),
-    tool("prepare_profile_update"), tool("browser_snapshot"), tool("fetch_inbox_events"),
+  const tools = [tool("search_experiences"), tool("prepare_profile_update"), tool("browser_snapshot"), tool("fetch_inbox_events"),
     tool("list_mail_connections"), tool("search_application_candidates"), tool("fetch_job_source"), tool("task_wait")];
   // Listing the connected mailboxes is needed to propose a mail loop; reading mail stays blocked.
   assert.deepEqual(toolsForConversationRun(tools, false).map((item) => item.name), [
-    "search_experiences", "get_preferences", "resolve_preferences", "prepare_profile_update",
-    "list_mail_connections",
+    "search_experiences", "prepare_profile_update", "list_mail_connections",
   ]);
   assert.deepEqual(toolsForConversationRun(tools, false, "browser").map((item) => item.name), [
     "browser_snapshot",
@@ -37,14 +35,13 @@ test("ordinary conversations start from safe local discovery", () => {
 });
 
 test("Profile maintenance exposes only Profile and Preference read/prepare tools", () => {
-  const tools = [tool("get_current_user"), tool("get_user_profile"), tool("prepare_profile_update"),
-    tool("get_preferences"), tool("resolve_preferences"), tool("prepare_preference_change"),
+  const tools = [tool("get_user_profile"), tool("prepare_profile_update"), tool("prepare_preference_change"),
     tool("search_experiences"), tool("create_resume_workspace"), tool("browser_snapshot")];
   assert.deepEqual(toolsForConversationRun(tools, false, "profile").map((item) => item.name), [
-    "get_current_user", "get_user_profile", "prepare_profile_update", "get_preferences", "resolve_preferences",
+    "get_user_profile", "prepare_profile_update",
   ]);
   assert.deepEqual(toolsForConversationRun(tools, false, "preference").map((item) => item.name), [
-    "get_user_profile", "get_preferences", "resolve_preferences", "prepare_preference_change",
+    "get_user_profile", "prepare_preference_change",
   ]);
 });
 
@@ -63,7 +60,7 @@ test("managed scope filters by real grant actions and never leaks cross-domain t
     ...tool(name), capability: { requiredScopes: scopes },
   });
   const tools = [capability("browser_snapshot", ["browser.read"]),
-    capability("get_preferences", ["preference.read"]), capability("search_experiences", ["experience.read"]),
+    capability("prepare_preference_change", ["preference.write"]), capability("search_experiences", ["experience.read"]),
     capability("task_checkpoint", ["task.lifecycle"]), capability("task_complete", ["task.lifecycle"]),
     capability("prepare_agent_task", ["task.lifecycle"])];
   assert.deepEqual(toolsForConversationRun(tools, browserScope).map((item) => item.name), [
@@ -93,7 +90,7 @@ test("every renderer context hint is inert at the IPC prompt boundary", () => {
   const hints = ["discovery", "profile", "preference", "resume", "browser"] as const;
   const dangerous = [
     "browser_snapshot", "search_application_candidates",
-    "fetch_job_source", "request_write_access", "browser_submit", "task_checkpoint",
+    "fetch_job_source", "request_write_access", "prepare_application_submission", "task_checkpoint",
   ];
   for (const contextHint of hints) {
     const input = {

@@ -121,7 +121,7 @@ test("deleting a task keeps its submissions: they still guard against a second a
 test("retry offers the approved scope again with a fresh validity of the same length", async () => {
   const { services } = open();
   const { task, grant } = await grantedTask(services, {
-    connectorPolicy: { loopKind: "application_strategy", autoStartAfter: new Date(Date.now() - DAY).toISOString() },
+    connectorPolicy: { loopKind: "mail_app_schedule", autoStartAfter: new Date(Date.now() - DAY).toISOString() },
   });
   const later = Date.now() + 40 * DAY;
   const input = agentTaskRetryInput({ task, grant, now: later });
@@ -132,7 +132,7 @@ test("retry offers the approved scope again with a fresh validity of the same le
   assert.deepEqual(input.jobCriteria, { city: "Berlin" });
   assert.equal(Date.parse(input.expiresAt) - later, 7 * DAY);
   assert.equal("autoStartAfter" in input.connectorPolicy!, false, "a start time in the past is dropped");
-  assert.equal(input.connectorPolicy!.loopKind, "application_strategy");
+  assert.equal(input.connectorPolicy!.loopKind, "mail_app_schedule");
 });
 
 test("retry uses the resume as it is now, and only after the user confirmed again", async () => {

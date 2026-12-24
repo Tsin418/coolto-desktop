@@ -1,4 +1,5 @@
 import type { AgentHarnessStateV1 } from "./agent-harness-state.js";
+import { isRetiredLoop } from "./retired-loops.js";
 import type { AgentRunV1, AgentTaskStatus, AgentTaskV1 } from "./task-types.js";
 import { uuidV7 } from "./uuid-v7.js";
 
@@ -26,21 +27,22 @@ export function openTaskRun(
   ownerId: string,
   input: StartRunInput,
 ): AgentRunV1 {
-  if (!task.grantId) throw new Error("AgentTask 尚未获得 DelegationGrant");
+  if (!task.grantId) throw new Error("任务还没有得到你的同意，不能开始");
   const grant = state.grants.find((candidate) => candidate.id === task.grantId);
   const expiresAt = grant ? Date.parse(grant.expiresAt) : Number.NaN;
   if (!grant || state.revocations.some((value) => value.grantId === grant.id) ||
       !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-    throw new Error("AgentTask DelegationGrant 不可用");
+    throw new Error("任务已到期或已停止，请重新开始");
   }
-  if (task.status === "running") throw new Error("AgentTask 已在运行中");
+  if (isRetiredLoop(grant)) throw new Error("这类任务已停用，不会再运行；以前的结果还能查看和删除。");
+  if (task.status === "running") throw new Error("任务已在运行中");
   if (state.tasks.some((candidate) =>
     candidate.id !== task.id && candidate.status === "running")) {
-    throw new Error("当前账号已有运行中的 AgentTask");
+    throw new Error("另一个任务正在运行，请等它停下来再开始");
   }
-  if (TERMINAL_TASK_STATUSES.has(task.status)) throw new Error("终态 AgentTask 不能重新运行");
+  if (TERMINAL_TASK_STATUSES.has(task.status)) throw new Error("任务已经结束，不能继续运行");
   if (input.expectStatuses && !input.expectStatuses.includes(task.status)) {
-    throw new Error(`AgentTask 状态已变为 ${task.status}，本次启动已取消`);
+    throw new Error("任务的状态刚刚变了，请看一下再试");
   }
   const wakeEventIds = [...new Set(input.wakeEventIds ?? [])];
   const run: AgentRunV1 = {

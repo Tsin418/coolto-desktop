@@ -24,7 +24,7 @@ async function setup() {
     ownerId: OWNER_ID, taskId: task.id, taskGoalHash: task.goalHash,
     allowedDomains: ["jobs.example"], blockedDomains: [],
     allowedActions: ["task.lifecycle", "browser.read"],
-    jobCriteria: { loopKind: "application_follow_up" }, assetPolicy: {}, answerPolicy: {},
+    jobCriteria: { loopKind: "mail_app_schedule" }, assetPolicy: {}, answerPolicy: {},
     submissionBudget: {}, unattended: true, validFrom: new Date(now - 1_000).toISOString(),
     expiresAt: new Date(now + 86_400_000).toISOString(), policyVersion: "v1",
     confirmedByUserAt: new Date(now).toISOString(),

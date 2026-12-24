@@ -148,10 +148,8 @@ export async function advanceTaskStageAfterApproval(
 
 const OBSERVATION_TOOLS = new Set([
   "browser_snapshot", "browser_list_tabs", "browser_get_active_tab",
-  "browser_query_elements", "browser_recruiting_form_observe",
-  "get_current_user", "get_user_profile", "get_preferences", "resolve_preferences",
+  "browser_query_elements", "get_user_profile",
   "get_jd", "search_jds", "get_experience", "search_experiences", "get_resume",
   "list_job_leads", "fetch_inbox_events", "read_inbox_event", "list_inbox_signals",
-  "search_application_candidates", "get_application_loop_context", "get_answer_vault",
-  "get_application_strategy_metrics",
+  "search_application_candidates", "get_answer_vault",
 ]);

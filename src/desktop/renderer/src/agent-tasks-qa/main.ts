@@ -8,7 +8,6 @@ import type {
   ApplicationTrackerDetail,
   DesktopApi,
   DesktopApprovalRequest,
-  InterviewRound,
   SubmissionReceiptView,
 } from "@desktop/types";
 import AgentTasksView from "../agent-tasks/AgentTasksView.vue";
@@ -16,7 +15,7 @@ import ChatPendingAction from "../app/ChatPendingAction.vue";
 import ApplicationDetailPanel from "../components/ApplicationDetailPanel.vue";
 import MailConnectionsSettings from "../components/MailConnectionsSettings.vue";
 import ResumeJobLoopDialog from "../agent-tasks/ResumeJobLoopDialog.vue";
-import { mountExtendedLoopFixtures } from "./extended-loop-fixtures";
+import { agentTaskReview } from "../../../../agent-task/task-review.js";
 import { initializeLocale, localeCode, translate, translateFormat } from "../i18n/locale";
 import "../styles/tokens.css";
 import "../styles/base.css";
@@ -28,34 +27,33 @@ const task: AgentTaskView = {
   id: "task-qa", conversationId: "conversation-qa",
   goal: "寻找香港后端工程师岗位，匹配度至少 80%",
   status: "running", waitingReason: null, activeRunId: "run-qa",
-  grantId: "grant-qa", createdAt: now, updatedAt: now, terminalAt: null,
+  grantId: "grant-qa", createdAt: now, updatedAt: now, terminalAt: null, retired: false,
 };
+const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
 let detail: AgentTaskDetailView = {
   task,
   grant: {
-    id: "grant-qa", allowedDomains: ["jobs.example", "careers.example"],
-    blockedDomains: [],
-    allowedActions: ["browser.read", "browser.control", "browser.write"],
-    unattended: true, expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
-    revokedAt: null,
-    loop: { kind: "resume_job_apply", resumeTitle: "Backend Resume", sources: ["Acme"] },
-    autoStarts: false,
+    id: "grant-qa", expiresAt, revokedAt: null, autoStarts: false, usesBrowser: true,
+    review: agentTaskReview({
+      goal: task.goal, expiresAt, allowedDomains: ["jobs.example", "careers.example"],
+      allowedActions: ["browser.read", "browser.control", "browser.write"],
+      jobCriteria: { loopKind: "resume_job_apply", sources: [{ company: "Acme" }] },
+      assetPolicy: { resumeTitle: "Backend Resume" },
+    }),
   },
   lastReport: null,
-  receipts: [{
-    id: "receipt-qa", toolName: "browser_navigate", status: "succeeded",
-    targetOrigin: "https://jobs.example", errorCode: null,
-    evidenceCount: 1, createdAt: now,
-  }],
   activity: [{
     id: "activity-qa", kind: "policy", title: "domain_not_allowed",
-    detail: "", status: "block", occurredAt: now,
+    detail: "", status: "block", errorCode: null, occurredAt: now,
+  }, {
+    id: "receipt-qa", kind: "receipt", title: "browser_navigate",
+    detail: "https://jobs.example", status: "succeeded", errorCode: null, occurredAt: now,
   }],
   leads: [{
     id: "lead-qa", company: "Acme", role: "Backend Engineer",
     location: "Hong Kong", targetUrl: "https://jobs.example/lead-qa",
     state: "new", score: 86, shortlisted: true,
-    rationale: "Matches backend stack and location",
+    rationale: "Matches backend stack and location", dismissed: false, savedJdId: null,
   }],
   artifacts: [
     { id: "artifact-follow", kind: "follow_up_draft", title: "投递跟进邮件",
@@ -80,13 +78,8 @@ let detail: AgentTaskDetailView = {
 const agentTasks: DesktopApi["agentTasks"] = {
   list: async () => [detail.task],
   get: async () => structuredClone(detail),
-  prepare: async () => { throw new Error("not used"); },
   prepareResumeJobLoop: async () => { throw new Error("not used"); },
   prepareMailScheduleLoop: async () => { throw new Error("not used"); },
-  prepareFollowUpLoop: async () => { throw new Error("not used"); },
-  prepareInterviewBriefingLoop: async () => { throw new Error("not used"); },
-  prepareStrategyLoop: async () => { throw new Error("not used"); },
-  prepareRiskDeadlineLoop: async () => { throw new Error("not used"); },
   executeProposal: async () => structuredClone(detail),
   start: async () => structuredClone(detail),
   resume: async () => {
@@ -101,13 +94,12 @@ const agentTasks: DesktopApi["agentTasks"] = {
     detail = { ...detail, task: { ...detail.task, status: "canceled" } };
     return structuredClone(detail);
   },
-  revoke: async () => {
-    detail = { ...detail, grant: detail.grant
-      ? { ...detail.grant, revokedAt: new Date().toISOString() } : null };
-    return structuredClone(detail);
-  },
   submissionReceipt: async () => undefined,
   delete: async () => undefined,
+  saveLead: async () => ({ jdId: "jd-qa", outcome: "saved" }),
+  dismissLead: async (_taskId, _leadId, dismissed) => {
+    detail = { ...detail, leads: detail.leads.map((lead) => ({ ...lead, dismissed })) };
+  },
   prepareRetry: async () => { throw new Error("not used"); },
   startOver: async () => undefined,
   heldSubmissions: async () => [],
@@ -186,13 +178,8 @@ const application: ApplicationRecord = {
   deletedAt: null, syncStatus: "pending",
 };
 const references: ApplicationReferenceOptions = { jds: [], resumes: [] };
-const interview = {
-  id: "interview-qa", applicationId: application.id, roundNumber: 1,
-  scheduledAt: new Date(Date.now() + 86_400_000).toISOString(), timezone: "Asia/Hong_Kong",
-  status: "scheduled", entityVersion: 1,
-} as InterviewRound;
 const trackerDetail: ApplicationTrackerDetail = {
-  statusEvents: [], interviews: [interview], notes: [], reminders: [],
+  statusEvents: [], interviews: [], notes: [], reminders: [],
 };
 const receipt: SubmissionReceiptView = {
   id: "submission-qa", jdId: "jd-qa", resumeId: "resume-qa",
@@ -201,21 +188,19 @@ const receipt: SubmissionReceiptView = {
   siteApplicationId: null, status: "confirmed", createdAt: now,
 };
 const receiptApp = createApp(ApplicationDetailPanel, {
-  application, references, detail: trackerDetail, submissionReceipt: receipt, loopsEnabled: true,
+  application, references, detail: trackerDetail, submissionReceipt: receipt,
 });
 receiptApp.config.globalProperties.$t = translate;
 receiptApp.config.globalProperties.$locale = localeCode;
 receiptApp.config.globalProperties.$tf = translateFormat;
 receiptApp.mount("#receipt-qa");
-const mailSettingsApp = createApp(MailConnectionsSettings, {
-  api, conversationId: "conversation-qa",
-});
+const mailSettingsApp = createApp(MailConnectionsSettings, { api });
 mailSettingsApp.config.globalProperties.$t = translate;
 mailSettingsApp.config.globalProperties.$locale = localeCode;
 mailSettingsApp.config.globalProperties.$tf = translateFormat;
 mailSettingsApp.mount("#mail-settings-qa");
 const resumeLoopApp = createApp(ResumeJobLoopDialog, {
-  api, conversationId: "conversation-qa",
+  api,
   resume: {
     resumeId: "resume-qa",
     entry: { displayTitle: "Backend Resume" },
@@ -225,7 +210,6 @@ resumeLoopApp.config.globalProperties.$t = translate;
 resumeLoopApp.config.globalProperties.$locale = localeCode;
 resumeLoopApp.config.globalProperties.$tf = translateFormat;
 resumeLoopApp.mount("#resume-loop-qa");
-mountExtendedLoopFixtures({ api, application, interview });
 const app = createApp(AgentTasksView, { api });
 app.config.globalProperties.$t = translate;
 app.config.globalProperties.$locale = localeCode;

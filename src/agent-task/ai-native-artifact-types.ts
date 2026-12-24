@@ -53,9 +53,3 @@ export type AiNativeArtifactV1 =
   | InterviewBriefArtifactV1
   | StrategyProposalArtifactV1
   | RiskNoticeArtifactV1;
-
-type DraftOf<T> = T extends AiNativeArtifactV1
-  ? Omit<T, "version" | "id" | "ownerId" | "contentHash" | "createdAt">
-  : never;
-
-export type AiNativeArtifactDraft = DraftOf<AiNativeArtifactV1>;

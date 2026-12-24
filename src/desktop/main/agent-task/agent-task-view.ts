@@ -1,17 +1,16 @@
 import type { AgentHarnessServices } from "../../../agent-task/agent-harness-services.js";
 import type { AgentTaskV1 } from "../../../agent-task/task-types.js";
-import type { JsonValue } from "../../../agent-task/json-types.js";
+import { isRetiredLoop } from "../../../agent-task/retired-loops.js";
+import { agentTaskReview } from "../../../agent-task/task-review.js";
 import type {
   AgentTaskDetailView,
   AgentTaskActivityView,
   AgentTaskLeadView,
-  AgentTaskReceiptView,
   AgentTaskView,
-  AgentTaskLoopSummary,
   AgentTaskArtifactView,
 } from "../../shared/types.js";
 
-export function toAgentTaskView(task: AgentTaskV1): AgentTaskView {
+export function toAgentTaskView(task: AgentTaskV1, retired: boolean): AgentTaskView {
   return {
     id: task.id,
     conversationId: task.conversationId,
@@ -23,13 +22,17 @@ export function toAgentTaskView(task: AgentTaskV1): AgentTaskView {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
     terminalAt: task.terminalAt,
+    retired,
   };
 }
 
 export async function listAgentTaskViews(
   services: AgentHarnessServices,
 ): Promise<AgentTaskView[]> {
-  return (await services.tasks.list()).map(toAgentTaskView);
+  const [tasks, retired] = await Promise.all([
+    services.tasks.list(), services.grants.retiredTaskIds(),
+  ]);
+  return tasks.map((task) => toAgentTaskView(task, retired.has(task.id)));
 }
 
 export async function readAgentTaskDetail(
@@ -48,45 +51,33 @@ export async function readAgentTaskDetail(
     services.aiNativeArtifacts.list(taskId),
   ]);
   return {
-    task: toAgentTaskView(task),
+    task: toAgentTaskView(task, active.grant !== null && isRetiredLoop(active.grant)),
     lastReport,
     grant: active.grant
       ? {
           id: active.grant.id,
-          allowedDomains: active.grant.allowedDomains,
-          blockedDomains: active.grant.blockedDomains,
-          allowedActions: active.grant.allowedActions,
-          unattended: active.grant.unattended,
           expiresAt: active.grant.expiresAt,
           revokedAt: active.revocation?.revokedAt ?? null,
-          loop: loopSummary(active.grant),
           autoStarts: typeof active.grant.connectorPolicy?.autoStartAfter === "string",
+          usesBrowser: active.grant.allowedActions.some((value) => value.startsWith("browser.")),
+          review: agentTaskReview({ ...active.grant, goal: task.goal }),
         }
       : null,
-    receipts: receipts.map((receipt): AgentTaskReceiptView => ({
-      id: receipt.id,
-      toolName: receipt.toolName,
-      status: receipt.status,
-      targetOrigin: receipt.targetOrigin,
-      errorCode: receipt.errorCode,
-      evidenceCount: receipt.evidenceRefs.length,
-      createdAt: receipt.createdAt,
-    })),
     activity: [
       ...events.map((event): AgentTaskActivityView => ({
         id: event.id, kind: "event", title: event.type,
-        detail: "",
+        detail: "", errorCode: null,
         status: event.status, occurredAt: event.receivedAt,
       })),
       // An allowed action shows up through its receipt.
       ...decisions.filter((decision) => decision.decision !== "allow").map((decision): AgentTaskActivityView => ({
         id: `${decision.toolCallId}:${decision.decidedAt}`, kind: "policy",
-        title: decision.reasonCode, detail: "",
+        title: decision.reasonCode, detail: "", errorCode: null,
         status: decision.decision, occurredAt: decision.decidedAt,
       })),
       ...receipts.map((receipt): AgentTaskActivityView => ({
         id: receipt.id, kind: "receipt", title: receipt.toolName,
-        detail: receipt.targetOrigin ?? "",
+        detail: receipt.targetOrigin ?? "", errorCode: receipt.errorCode,
         status: receipt.status, occurredAt: receipt.createdAt,
       })),
     ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
@@ -98,6 +89,8 @@ export async function readAgentTaskDetail(
         score: evaluation?.score ?? null,
         shortlisted: evaluation?.shortlisted ?? false,
         rationale: evaluation?.rationale ?? null,
+        dismissed: lead.dismissedAt !== undefined,
+        savedJdId: lead.savedJdId ?? null,
       };
     }).sort((a, b) => Number(b.shortlisted) - Number(a.shortlisted) ||
       (b.score ?? -1) - (a.score ?? -1)),
@@ -133,66 +126,4 @@ function toArtifactView(
       evidenceQuotes: value.evidenceQuotes, deadlineAt: value.deadlineAt,
     },
   };
-}
-
-function loopSummary(
-  grant: import("../../../agent-task/grant-types.js").DelegationGrantV1,
-): AgentTaskLoopSummary | null {
-  const kind = grant.jobCriteria.loopKind ?? grant.connectorPolicy?.loopKind;
-  if (kind === "resume_job_apply") {
-    const sources = Array.isArray(grant.jobCriteria.sources)
-      ? grant.jobCriteria.sources : [];
-    return {
-      kind,
-      resumeTitle: typeof grant.assetPolicy.resumeTitle === "string"
-        ? grant.assetPolicy.resumeTitle : "已选简历",
-      sources: sources.flatMap((source) => source && typeof source === "object" &&
-        !Array.isArray(source) && typeof source.company === "string"
-        ? [source.company] : []),
-    };
-  }
-  if (kind === "mail_app_schedule") {
-    const directions = Array.isArray(grant.connectorPolicy?.scheduleMailDirections)
-      ? grant.connectorPolicy.scheduleMailDirections.filter(
-        (value): value is "received" | "sent" => value === "received" || value === "sent",
-      ) : [];
-    const connections = grant.connectorPolicy?.mailConnectionIds;
-    return {
-      kind, directions,
-      pollIntervalMinutes: typeof grant.connectorPolicy?.pollIntervalMinutes === "number"
-        ? grant.connectorPolicy.pollIntervalMinutes : 15,
-      connections: Array.isArray(connections) ? connections.length : 0,
-      browserWebmail: grant.connectorPolicy?.browserWebmail === true,
-    };
-  }
-  if (kind === "application_follow_up") return {
-    kind,
-    applicationId: String(grant.assetPolicy.applicationId ?? ""),
-    checkIntervalHours: numberPolicy(grant.connectorPolicy?.checkIntervalHours, 24),
-  };
-  if (kind === "interview_briefing") return {
-    kind,
-    applicationId: String(grant.assetPolicy.applicationId ?? ""),
-    interviewId: String(grant.connectorPolicy?.interviewId ?? ""),
-    wakeBeforeMinutes: numberPolicy(grant.connectorPolicy?.wakeBeforeMinutes, 1440),
-  };
-  if (kind === "application_strategy") return {
-    kind,
-    reviewIntervalDays: numberPolicy(grant.connectorPolicy?.reviewIntervalDays, 7),
-  };
-  if (kind === "risk_deadline_watch") {
-    const values = grant.connectorPolicy?.riskMailDirections;
-    return {
-      kind,
-      directions: Array.isArray(values) ? values.filter(
-        (item): item is "received" | "sent" => item === "received" || item === "sent",
-      ) : [],
-      pollIntervalMinutes: numberPolicy(grant.connectorPolicy?.pollIntervalMinutes, 15),
-    };
-  }
-  return null;
-}
-
-function numberPolicy(value: JsonValue | undefined, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }

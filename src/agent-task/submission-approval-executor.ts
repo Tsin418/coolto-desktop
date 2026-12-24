@@ -19,13 +19,9 @@ export function createSubmissionApprovalExecutor(
         };
       }
       const intent = await submissions.confirm(readIntentId(payload));
-      if (intent.submitBy === "user") return {
-        summary: "请在浏览器里核对内容并自己点提交，然后到「Agent 任务」页选择「已投递」或「标记为未投递」。",
-        details: { intentId: intent.id, taskId: intent.taskId, decision: "user_submits" },
-      };
       return {
-        summary: "本次岗位投递已确认，Agent 将在页面未变化时继续提交。",
-        details: { intentId: intent.id, taskId: intent.taskId, decision: "confirmed" },
+        summary: "请在浏览器里核对内容并自己点提交，然后到「后台任务」页选择「已投递」或「标记为未投递」。",
+        details: { intentId: intent.id, taskId: intent.taskId, decision: "user_submits" },
       };
     },
     reject: async ({ payload }) => {

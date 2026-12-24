@@ -181,7 +181,7 @@ export class AgentTaskStore {
       // A finished task stays finished: cancel or a repeat is a no-op, anything else is stale.
       const finished = TERMINAL.has(task.status);
       if (finished && (status === task.status || status === "canceled")) return task;
-      if (finished) throw new Error("终态 AgentTask 不能重新运行");
+      if (finished) throw new Error("任务已经结束，不能继续运行");
       const now = new Date().toISOString();
       const run = state.runs.find((candidate) => candidate.id === task.activeRunId);
       if (run?.status === "running") {
@@ -227,7 +227,7 @@ export function requireTask(
   ownerId: string,
 ): AgentTaskV1 {
   const task = tasks.find((candidate) => candidate.id === taskId);
-  if (!task || task.ownerId !== ownerId) throw new Error("AgentTask 不存在或不属于当前用户");
+  if (!task || task.ownerId !== ownerId) throw new Error("这个任务已不存在");
   return task;
 }
 

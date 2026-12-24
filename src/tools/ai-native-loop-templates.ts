@@ -1,6 +1,8 @@
+import { taskExpiry } from "../agent-task/task-expiry.js";
 import type { AgentTaskDelegationInput } from "../desktop/shared/types.js";
 
 export interface ResumeJobLoopInput {
+  /** Empty for a task that gets a chat of its own. */
   conversationId: string;
   goal: string;
   resumeId: string;
@@ -12,7 +14,7 @@ export interface ResumeJobLoopInput {
     company: string;
   }>;
   applicationDomains: string[];
-  expiresAt: string;
+  validDays: number;
 }
 
 export interface MailScheduleLoopInput {
@@ -23,7 +25,7 @@ export interface MailScheduleLoopInput {
   mailConnectionIds: string[];
   allowedDomains: string[];
   pollIntervalMinutes: number;
-  expiresAt: string;
+  validDays: number;
 }
 
 export function resumeJobLoopTemplate(
@@ -31,18 +33,18 @@ export function resumeJobLoopTemplate(
 ): AgentTaskDelegationInput {
   const resumeId = input.resumeId.trim();
   const resumeTitle = input.resumeTitle.trim();
-  if (!resumeId || !resumeTitle) throw new Error("所选 Resume ID 和标题不能为空");
+  if (!resumeId || !resumeTitle) throw new Error("请先选一份简历");
   if (!/^[0-9a-f]{64}$/u.test(input.resumeContentHash)) {
-    throw new Error("所选 Resume 缺少有效 contentHash");
+    throw new Error("这份简历的内容不完整，请重新保存后再试");
   }
-  if (!input.sources.length) throw new Error("岗位 Loop 至少需要一个公开岗位源");
+  if (!input.sources.length) throw new Error("请至少填写一家公司的招聘页");
   const sources = input.sources.map((source) => ({
     ...source,
     sourceKey: source.sourceKey.trim(),
     company: source.company.trim(),
   }));
   if (sources.some((source) => !source.sourceKey || !source.company)) {
-    throw new Error("岗位源 sourceKey/company 不能为空");
+    throw new Error("请填写每个岗位来源的公司和招聘页网址");
   }
   const sourceDomains = sources.flatMap((source) => source.provider === "greenhouse"
     ? ["boards-api.greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io"]
@@ -76,28 +78,28 @@ export function resumeJobLoopTemplate(
     },
     connectorPolicy: { loopKind: "resume_job_apply" },
     unattended: true,
-    expiresAt: input.expiresAt,
+    expiresAt: taskExpiry(input.validDays),
   };
 }
 
 export function mailScheduleLoopTemplate(
   input: MailScheduleLoopInput,
 ): AgentTaskDelegationInput {
-  if (!input.directions.length) throw new Error("App 日程 Loop 至少需要一个邮件方向");
+  if (!input.directions.length) throw new Error("请至少选择收件或发件");
   if (!Number.isInteger(input.pollIntervalMinutes) ||
       input.pollIntervalMinutes < 5 || input.pollIntervalMinutes > 1440) {
-    throw new Error("App 日程 Loop 轮询间隔必须是 5–1440 分钟整数");
+    throw new Error("检查间隔要在 5 分钟到 24 小时之间");
   }
   const mailConnectionIds = [...new Set(input.mailConnectionIds
     .map((value) => value.trim()).filter(Boolean))];
   if (!input.browserWebmail && !mailConnectionIds.length) {
-    throw new Error("App 日程 Loop 必须选择 Browser Webmail 或已连接邮箱");
+    throw new Error("请选择内置浏览器或一个已连接的邮箱");
   }
   if (!input.browserWebmail && input.directions.includes("sent")) {
-    throw new Error("发件识别需要 Browser Webmail；邮箱 API 直连仅支持收件");
+    throw new Error("看发出的邮件需要用内置浏览器里的网页邮箱");
   }
   if (input.browserWebmail && !input.allowedDomains.length) {
-    throw new Error("Browser Webmail Loop 必须冻结邮箱 domain");
+    throw new Error("请选择要在内置浏览器里打开的邮箱");
   }
   return {
     conversationId: input.conversationId,
@@ -122,6 +124,6 @@ export function mailScheduleLoopTemplate(
       pollIntervalMinutes: input.pollIntervalMinutes,
     },
     unattended: true,
-    expiresAt: input.expiresAt,
+    expiresAt: taskExpiry(input.validDays),
   };
 }

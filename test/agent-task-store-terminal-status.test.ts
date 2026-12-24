@@ -10,7 +10,7 @@ import {
 import type { AgentTaskStatus, AgentTaskV1 } from "../src/agent-task/task-types.js";
 
 const OWNER_ID = "owner-terminal";
-const TERMINAL_ERROR = /终态 AgentTask 不能重新运行/u;
+const TERMINAL_ERROR = /任务已经结束，不能继续运行/u;
 type HostStatus = "paused" | "canceled" | "expired" | "failed";
 // Lets the clock move so an unwanted rewrite of updatedAt/terminalAt is visible.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));

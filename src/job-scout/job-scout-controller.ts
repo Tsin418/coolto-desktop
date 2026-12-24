@@ -23,6 +23,8 @@ export interface JobScoutLeadView {
   score: number | null;
   shortlisted: boolean;
   rationale: string | null;
+  /** The user turned this one down: leave it. */
+  dismissedByUser?: boolean;
 }
 
 export class JobScoutController {
@@ -85,6 +87,7 @@ export class JobScoutController {
         score: evaluation?.score ?? null,
         shortlisted: evaluation?.shortlisted ?? false,
         rationale: evaluation?.rationale ?? null,
+        ...(lead.dismissedAt ? { dismissedByUser: true } : {}),
       };
     });
   }

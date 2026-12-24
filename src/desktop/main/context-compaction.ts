@@ -16,8 +16,9 @@ const RECENT_TAIL_RATIO = 0.75;
 const MIN_INPUT_BUDGET = 16_000;
 const MIN_ANSWER_TOKENS = 4_096;
 const PROFILE_PREFERENCE_TOOLS = new Set([
-  "get_user_profile", "prepare_profile_update", "get_preferences",
-  "resolve_preferences", "prepare_preference_change", "get_preference_suggestions",
+  "get_user_profile", "prepare_profile_update",
+  "prepare_preference_change", "get_preference_suggestions",
+  "get_preferences", "resolve_preferences", // Only in older chats.
 ]);
 export const PROFILE_PREFERENCE_COMPACTION_MARKER = "Profile/Preference context expired; read the current local projection again.";
 

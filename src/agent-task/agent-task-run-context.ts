@@ -4,7 +4,7 @@ import type { AgentTaskV1 } from "./task-types.js";
 /** The user-confirmed, non-widenable DelegationGrant facts handed to a run's prompt. */
 export async function agentTaskGrantContext(services: AgentHarnessServices, taskId: string) {
   const active = await services.grants.getActive(taskId);
-  if (!active.grant || active.revocation) throw new Error("AgentTask grant 不可用");
+  if (!active.grant || active.revocation) throw new Error("任务已到期或已停止，请重新开始");
   return {
     grantHash: active.grant.contentHash,
     allowedDomains: active.grant.allowedDomains,
@@ -33,7 +33,7 @@ export async function agentTaskResumeNotice(
   const checkpoint = await services.tasks.latestCheckpoint(task.id);
   if (!checkpoint) return [];
   if (checkpoint.grantHash !== grantHash) {
-    throw new Error("AgentTask 授权已变化，请重新确认后再恢复");
+    throw new Error("任务的设置有变化，请重新开始");
   }
   const current = await services.profilePreferenceContext?.();
   const changed =

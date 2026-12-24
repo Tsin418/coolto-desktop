@@ -1,5 +1,5 @@
 import type { TaskPageAccessPort } from "./browser/request-write-access.js";
-import type { CurrentUserReader, ExperienceReader, JdReader, UserProfileReader } from "../api/types.js";
+import type { ExperienceReader, JdReader, UserProfileReader } from "../api/types.js";
 import type { SelectedFileRegistry } from "../files/selected-file-registry.js";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
 import type { ExperienceImportProposalStore } from "../import/proposal-store.js";
@@ -13,10 +13,9 @@ import type { AgentOrchestratedDependencies } from "./agent-orchestrated/index.j
 import type { ProfileProposalExecutor } from "../profile/types.js";
 import type { ExperienceMaterialIngestionStore } from
   "../experience/material-ingestion-store.js";
-import type { MaterialHostPort } from "../material/material-host-contract.js";
 import type { TaskLifecycleController } from "../agent-task/task-lifecycle-controller.js";
 import type { AgentTaskProposalService } from "../desktop/main/agent-task/agent-task-proposal-service.js";
-import type { AiNativeToolDependencies } from "./ai-native-tool-registry.js";
+import type { ManagedResumeUploadService } from "../desktop/main/agent-task/managed-resume-upload-service.js";
 import type { JobScoutController } from "../job-scout/job-scout-controller.js";
 import type { ApplicationSubmissionService } from "../desktop/main/agent-task/application-submission-service.js";
 import type { AnswerVaultStore } from "../agent-task/answer-vault-store.js";
@@ -28,13 +27,11 @@ import type { PreferenceToolDependencies } from "./preference-tool-registry.js";
 /** Host capabilities the tool registry may assemble tools from. */
 export interface ToolRegistryDependencies extends
   InboxToolRegistryDependencies, LocalFileToolDependencies,
-  AiNativeToolDependencies, PreferenceToolDependencies, ApplicationRecordToolDependencies {
-  currentUserReader?: CurrentUserReader;
+  PreferenceToolDependencies, ApplicationRecordToolDependencies {
   userProfileReader?: UserProfileReader;
   profileProposals?: ProfileProposalExecutor;
   experienceReader?: ExperienceReader;
   experienceMaterialIngestion?: ExperienceMaterialIngestionStore;
-  materialHost?: MaterialHostPort;
   jdReader?: JdReader;
   resumeReader?: ResumePublicationGateway;
   importProposalStore?: ExperienceImportProposalStore;
@@ -51,6 +48,7 @@ export interface ToolRegistryDependencies extends
   chosenResumes?: ChosenResumeSources;
   agentTaskLifecycle?: TaskLifecycleController;
   agentTaskProposals?: AgentTaskProposalService;
+  managedResumeUploads?: ManagedResumeUploadService;
   conversationId?: string;
   jobScout?: JobScoutController;
   applicationSubmission?: ApplicationSubmissionService;

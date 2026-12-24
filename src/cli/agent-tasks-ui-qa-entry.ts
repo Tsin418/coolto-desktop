@@ -23,9 +23,9 @@ app.whenReady().then(async () => {
     await waitFor(window, "[data-testid=mail-provider-gmail]");
     await waitFor(window, ".loop-dialog");
     const approval = await text(window);
-    expect("00d Resume Loop dialog freezes the selected asset and final confirmation",
+    expect("00d job search dialog names the resume and says who submits",
       approval.includes("用此简历自动找岗") && approval.includes("Backend Resume") &&
-      approval.includes("每个岗位提交前单独确认"));
+      approval.includes("提交由你自己点"));
     const screenshotPath = process.env.COOLTO_AGENT_TASKS_UI_QA_SCREENSHOT;
     if (screenshotPath) {
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -48,10 +48,10 @@ app.whenReady().then(async () => {
     await window.webContents.executeJavaScript(
       "document.querySelector('#resume-loop-qa')?.remove()", true,
     );
-    await clickText(window, "定期检查收件箱");
+    await clickText(window, "定时检查收件箱");
     await waitFor(window, ".loop-dialog");
-    expect("00e Mail Loop dialog exposes source, direction and interval",
-      (await text(window)).includes("识别方向") && (await text(window)).includes("检查间隔"));
+    expect("00e inbox check dialog exposes source, direction and interval",
+      (await text(window)).includes("看哪些邮件") && (await text(window)).includes("检查间隔"));
     if (screenshotPath) {
       await new Promise((resolve) => setTimeout(resolve, 250));
       await writeFile(screenshotVariant(screenshotPath, "mail"),
@@ -64,22 +64,22 @@ app.whenReady().then(async () => {
     await new Promise((resolve) => setTimeout(resolve, 350));
     const wide = await inspect(window);
     expect("01 wide task list visible", wide.taskRows === 1 && wide.listVisible);
-    expect("02 inspector shows local runtime", wide.text.includes("仅在 App 打开时运行"));
-    expect("02a shortlist lead renders", wide.text.includes("Backend Engineer") && wide.text.includes("86"));
-    expect("02b Loop summary uses product labels without hashes",
-      wide.text.includes("自动找岗") && wide.text.includes("Backend Resume") &&
-      !wide.text.includes("resumeContentHash"));
+    expect("02 page says when tasks run", wide.text.includes("只在 Coolto 打开时进行"));
+    expect("02a a found job shows its reason and what to do with it",
+      ["Backend Engineer", "86", "Matches backend stack and location", "去投递", "存为岗位", "不感兴趣"]
+        .every((value) => wide.text.includes(value)));
     if (screenshotPath) await writeFile(
       screenshotVariant(screenshotPath, "task-center"),
       (await window.webContents.capturePage()).toPNG(),
     );
-    await clickText(window, "动态");
-    expect("03 activity source loads", (await text(window)).includes("网站不在授权范围内"));
-    await clickText(window, "回执");
-    expect("04 receipt section renders", (await text(window)).includes("打开网页"));
-    await clickText(window, "授权");
-    expect("05 grant domains render", (await text(window)).includes("jobs.example"));
-    await clickText(window, "概览");
+    await clickText(window, "过程");
+    expect("03 activity source loads", (await text(window)).includes("这个网站不在你同意的范围里"));
+    expect("04 finished actions render", (await text(window)).includes("打开网页"));
+    await clickText(window, "会做什么");
+    const scope = await text(window);
+    expect("05 the task still says what it does, does not do and when it stops",
+      ["会做什么", "不会做什么", "什么时候停", "Backend Resume"].every((value) => scope.includes(value)));
+    await clickText(window, "任务结果");
     await clickText(window, "暂停");
     await waitText(window, "已暂停");
     expect("06 pause action updates truthful state", (await text(window)).includes("已暂停"));
@@ -195,21 +195,6 @@ async function captureFeatureSet(window: BrowserWindow, path: string): Promise<v
   await captureElement(window, "#approval-qa", screenshotVariant(path, "answer-vault"));
   await captureElement(window, "#receipt-qa", screenshotVariant(path, "application"));
   await captureElement(window, "#mail-settings-qa", screenshotVariant(path, "mail-settings"));
-  for (const [id, suffix] of [
-    ["follow-up-loop-qa", "follow-up"], ["briefing-loop-qa", "briefing"],
-    ["strategy-loop-qa", "strategy"], ["risk-loop-qa", "risk"],
-  ] as const) {
-    await window.webContents.executeJavaScript(
-      `document.getElementById(${JSON.stringify(id)})?.style.setProperty('display', 'block')`, true,
-    );
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    await writeFile(screenshotVariant(path, suffix),
-      (await window.webContents.capturePage()).toPNG());
-    await window.webContents.executeJavaScript(
-      `document.getElementById(${JSON.stringify(id)})?.remove()`, true,
-    );
-    await new Promise((resolve) => setTimeout(resolve, 120));
-  }
 }
 
 async function captureElement(

@@ -13,9 +13,6 @@ export const mailMessages: Record<string, string> = {
   "直接连接 Gmail 或 Outlook": "Connect Gmail or Outlook directly",
   "需要先在 Google 或 Microsoft 创建你自己的客户端 ID，之后检查新邮件不用打开网页。只申请读取收件箱的权限。":
     "You first create your own client ID at Google or Microsoft. After that, new emails are checked without opening a web page. Only read access is requested.",
-  "定期检查收件箱": "Check inbox regularly",
-  "已连接的邮箱会按间隔检查新邮件。只在 Coolto 打开时进行。":
-    "Connected mailboxes are checked for new emails at an interval, only while Coolto is open.",
   "一次只能放入一封邮件，这次只放入了“{name}”。其余的请再添加一次。":
     "One email is added at a time, and this time it was “{name}”. Add the others again.",
   "未连接": "Not connected",
@@ -69,22 +66,12 @@ export const mailMessages: Record<string, string> = {
   "邮件内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。":
     "The email is sent to the AI provider you set up. You can delete parts you do not want to send.",
   "交给 Agent 识别": "Let the Agent read it",
-  "只读取邮件，不会发送或修改。投递状态和面试日程始终逐条确认。":
-    "Emails are only read, never sent or changed. You confirm every status change and interview.",
-  "Agent 按间隔读取新邮件，找到邀请和结果后请你确认。":
-    "The Agent reads new emails at this interval and asks you to confirm invitations and results.",
   "先自己登录并打开邮件，再启动。每次只读当前打开的那一封。":
     "Sign in and open the email yourself, then start. Each check reads only the email that is open.",
   "邮箱网站": "Mail site",
   "163 邮箱": "163 Mail",
   "QQ 邮箱": "QQ Mail",
   "请选择内置浏览器或一个已连接的邮箱": "Choose the built-in browser or a connected mailbox",
-  "识别求职邮件，并把确认后的面试安排写入投递追踪":
-    "Read my job emails and add confirmed interviews to the application tracker",
-  "复盘我的投递数据，提出下一阶段可确认的求职策略":
-    "Review my application data and suggest a strategy for the next phase that I can confirm",
-  "识别求职邮件中的截止日期、待办与风险，并生成确认项":
-    "Find deadlines, to-dos and risks in my job emails and prepare them for my confirmation",
   // Approval card
   "根据邮件更新投递追踪": "Update the tracker from an email",
   "请对照邮件原文核对岗位、状态和时间。接受后只更新这台电脑上的投递记录，不会改动邮件。":

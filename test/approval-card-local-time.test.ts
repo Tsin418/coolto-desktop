@@ -2,18 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { createLoopReminderApprovalDraft } from "../src/agent-task/loop-reminder-approval.js";
-
 const fieldValueModule = "../src/desktop/renderer/src/app/approval-field-value.ts";
 const { approvalFieldValue } = await import(fieldValueModule);
 
 // A reminder card asked the user to accept "2026-12-28T02:00:00.000Z".
 test("a card shows a stored instant as the local time of this computer", () => {
   const remindAt = "2026-12-28T02:00:00.000Z";
-  const card = createLoopReminderApprovalDraft({
-    id: "p", applicationId: "a", next: { title: "完成在线测评", remindAt, interviewRoundId: null },
-  } as never);
-  const shown = approvalFieldValue(card.preview.summary.find(({ label }) => label === "时间")!) as string;
+  const shown = approvalFieldValue({ label: "时间", value: remindAt }) as string;
   assert.doesNotMatch(shown, /T\d|Z$/u);
   const at = new Date(remindAt);
   assert.ok(shown.includes(String(at.getHours()).padStart(2, "0") + ":00"), shown);

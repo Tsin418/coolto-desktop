@@ -2,7 +2,6 @@ import { isReadOnlyWebmailToolAllowed } from "./webmail-readonly-policy.js";
 import {
   recruitingSiteFamilyForHost, recruitingSitePolicyForHost, recruitingSitePolicyForOrigin,
 } from "./recruiting-site-policy.js";
-import { isRecruitingFormFixtureOrigin } from "./recruiting-form-fixture-policy.js";
 
 export {
   BOSS_ZHIPIN_SITE_POLICY,
@@ -33,16 +32,6 @@ const RECRUITING_READ_NAVIGATION_TOOLS: Record<string, true> = {
   browser_close_tab: true, browser_navigate: true, browser_go_back: true,
   browser_go_forward: true, browser_reload: true,
   recognize_recruiting_page: true,
-};
-const RECRUITING_FORM_OBSERVE_TOOLS: Record<string, true> = {
-  browser_recruiting_form_observe: true,
-};
-const RECRUITING_FORM_WRITE_TOOLS: Record<string, true> = {
-  browser_recruiting_form_fill: true,
-  browser_recruiting_form_select: true,
-  browser_recruiting_form_set_checked: true,
-  browser_recruiting_form_upload: true,
-  browser_recruiting_form_review: true,
 };
 
 const READ_ONLY_DENIED_ACTIONS = [
@@ -104,24 +93,9 @@ export function isBrowserSitePolicyAllowed(
     ? recruitingSitePolicyForOrigin(origin) : undefined;
   const candidatePolicy = recruitingSitePolicyForHost(host);
   if (candidatePolicy && !exactRecruitingPolicy) return false;
-  // 同站其它 host 按候选只读收紧；夹具写入仍只认精确夹具 origin。
+  // 同站其它 host 也按候选只读收紧。
   const recruitingPolicy = exactRecruitingPolicy ?? recruitingSiteFamilyForHost(host);
-  if (toolName === "browser_submit") {
-    if (recruitingPolicy) return false;
-    if (origin && browserSitePolicyForOrigin(origin)) return false;
-    return Boolean(origin && configuredOrigins(
-      "COOLTO_BROWSER_SUBMIT_TEST_ORIGINS",
-    ).includes(origin));
-  }
-  if (recruitingPolicy) {
-    if (exactRecruitingPolicy && RECRUITING_FORM_OBSERVE_TOOLS[toolName] === true) return true;
-    if (isRecruitingFormFixtureOrigin(origin) &&
-        (RECRUITING_FORM_WRITE_TOOLS[toolName] === true ||
-          toolName === "request_write_access")) return true;
-    return RECRUITING_READ_NAVIGATION_TOOLS[toolName] === true;
-  }
-  if (RECRUITING_FORM_OBSERVE_TOOLS[toolName] === true ||
-      RECRUITING_FORM_WRITE_TOOLS[toolName] === true) return false;
+  if (recruitingPolicy) return RECRUITING_READ_NAVIGATION_TOOLS[toolName] === true;
   if (toolName === "capture_browser_mail_event") {
     if (!origin) return false;
     const policy = browserSitePolicyForOrigin(origin);
@@ -160,9 +134,4 @@ function personalWebmailPolicy(
     knownSideEffects: ["打开具体邮件可能由站点自动标记为已读"],
     verifiedAt: null,
   });
-}
-
-function configuredOrigins(name: string): string[] {
-  return (process.env[name] ?? "").split(",")
-    .map((value) => value.trim()).filter(Boolean);
 }

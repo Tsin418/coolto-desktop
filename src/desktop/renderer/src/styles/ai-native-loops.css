@@ -23,23 +23,17 @@
   border-radius: 10px; background: var(--surface); }
 .loop-locked-asset span, .loop-locked-asset small { color: var(--muted); font-size: .75rem; }
 .loop-locked-asset small { grid-column: 2; } .loop-check-row { display: flex; align-items: center; gap: 10px; min-height: 38px; }
-.loop-check-row > span { display: grid; gap: 2px; } .loop-check-row small, .loop-field-note { color: var(--muted); font-size: .75rem; }
+.loop-check-row > span { display: grid; gap: 2px; } .loop-check-row small { color: var(--muted); font-size: .75rem; }
 .loop-check-row input, .loop-choice-row input { width: 16px; height: 16px; accent-color: var(--text); }
 .loop-choice-row { display: flex; gap: 20px; }
 .loop-form fieldset .loop-choice-row label { display: inline-flex; align-items: center; gap: 7px; }
 .loop-two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .loop-rule { margin: 0 !important; padding: 10px 12px; border-radius: 9px; background: var(--surface);
   color: var(--text-soft) !important; }
-.loop-review { display: grid; gap: 16px; margin-top: 20px; }
-.loop-review header { display: flex; gap: 9px; align-items: flex-start; } .loop-review header div { display: grid; gap: 3px; }
-.loop-review header span { color: var(--muted); font-size: .75rem; }
-.loop-review dl { display: grid; gap: 0; border-top: 1px solid var(--border); }
-.loop-review dl div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; padding: 10px 0;
-  border-bottom: 1px solid var(--border); } .loop-review dt { color: var(--muted); } .loop-review dd { margin: 0; overflow-wrap: anywhere; }
-.loop-review > p { margin: 0; color: var(--text-soft); } .loop-dialog-actions { position: sticky; bottom: -22px;
+.loop-review { margin-top: 20px; }
+.loop-dialog-actions { position: sticky; bottom: -22px;
   margin: 20px -22px -22px; padding: 14px 22px; background: var(--bg); border-top: 1px solid var(--border); }
 .loop-source-row .dialog-select { min-width: 0; }
 @media (max-width: 620px) { .loop-source-row { grid-template-columns: 1fr 1fr 32px; }
-  .loop-source-row select, .loop-source-row .dialog-select { grid-column: 1 / -1; } .loop-two-column { grid-template-columns: 1fr; }
-  .loop-review dl div { grid-template-columns: 1fr; gap: 4px; } }
+  .loop-source-row select, .loop-source-row .dialog-select { grid-column: 1 / -1; } .loop-two-column { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .loop-dialog-backdrop, .loop-dialog { animation: none; } }

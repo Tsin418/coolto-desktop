@@ -5,7 +5,7 @@ import { presentAssistantText } from "../src/agent/user-visible-text.js";
 import { ApprovalStore } from "../src/approvals/approval-store.js";
 import { derivedTitle } from "../src/desktop/main/conversation-title.js";
 import { setHostLanguage } from "../src/desktop/main/host-language.js";
-import { useApplicationLoopDialog } from "../src/desktop/renderer/src/agent-tasks/use-application-loop-dialog.js";
+import { useResumeJobLoopDialog } from "../src/desktop/renderer/src/agent-tasks/use-resume-job-loop-dialog.js";
 import { changedExperienceFields } from "../src/desktop/renderer/src/experiences/experience-proposal-view.js";
 import { translateSentences } from "../src/desktop/renderer/src/i18n/host-sentences.js";
 import { joinWords, setLocale, translate, translateFormat } from "../src/desktop/renderer/src/i18n/locale.js";
@@ -116,11 +116,8 @@ test("short values, labels and proposed task goals use the punctuation of the la
   assert.equal(joinWords(["发件", "收件"]), "发件、收件");
   assert.equal(english(() => valueText(["Openfield Health", "Acme"])), "Openfield Health, Acme");
   assert.equal(english(() => translateFormat("{action}？", { action: "Move to Rejected" })), "Move to Rejected?");
-  const api = {} as never;
-  const goal = (kind: "follow_up" | "briefing") => english(() => useApplicationLoopDialog({
-    api, conversationId: "c", interviews: [], kind, started: noop,
-    application: { companyName: "Larkspur", roleName: "Engineer" } as never,
-  }).form.goal);
-  assert.equal(goal("follow_up"), "Follow up on the Engineer application at Larkspur");
-  assert.equal(goal("briefing"), "Prepare a brief for the Engineer interview at Larkspur");
+  assert.equal(english(() => useResumeJobLoopDialog({
+    api: {} as never, started: noop,
+    resume: { resumeId: "r", entry: { displayTitle: "Backend" } } as never,
+  }).form.goal), "Find jobs that fit “Backend” and fill in the applications for me to submit");
 });

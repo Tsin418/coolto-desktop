@@ -33,15 +33,14 @@ test("delivery file tools select any user file without resume-writing tools", as
   const source = fakeSource(selected);
   const tools = createToolRegistry({ deliveryResumeFiles: source });
   assert.deepEqual(tools.map((tool) => tool.name), [
-    "get_runtime_info",
     "list_delivery_resume_files",
     "select_delivery_resume_file",
   ]);
   assert.deepEqual(
-    requireToolCapability(tools[1]!).requiredScopes,
+    requireToolCapability(tools[0]!).requiredScopes,
     ["delivery_resume_file.read"],
   );
-  const result = await tools[2]!.execute("select", { fileId: file.id });
+  const result = await tools[1]!.execute("select", { fileId: file.id });
   assert.deepEqual(selected, [file.id]);
   assert.match(result.content[0]?.type === "text" ? result.content[0].text : "", /任意岗位/u);
 });

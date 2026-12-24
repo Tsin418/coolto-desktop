@@ -21,7 +21,7 @@ test("browser AgentTask opens the visible Browser before its run", async () => {
   const calls: string[] = [];
   await runAgentTaskAction(
     "start",
-    detail(["browser.read", "browser.control", "mail.read"]),
+    detail(true),
     async () => {
       calls.push("browser.open");
       return openState;
@@ -35,7 +35,7 @@ test("non-browser AgentTask starts without opening the Browser", async () => {
   const calls: string[] = [];
   await runAgentTaskAction(
     "start",
-    detail(["mail.read", "mail.classify"]),
+    detail(false),
     async () => {
       calls.push("browser.open");
       return openState;
@@ -50,29 +50,21 @@ test("browser AgentTask does not start when the visible Browser fails", async ()
   await assert.rejects(
     runAgentTaskAction(
       "resume",
-      detail(["browser.read"]),
+      detail(true),
       async () => ({ ...openState, isOpen: false }),
       async () => { started = true; },
     ),
-    /可见浏览器未能打开/u,
+    /内置浏览器没能打开/u,
   );
   assert.equal(started, false);
 });
 
-function detail(
-  allowedActions: string[],
-): Pick<AgentTaskDetailView, "grant"> {
+function detail(usesBrowser: boolean): Pick<AgentTaskDetailView, "grant"> {
   return {
     grant: {
-      id: "grant-1",
-      allowedDomains: ["outlook.live.com"],
-      blockedDomains: [],
-      allowedActions,
-      unattended: false,
-      expiresAt: "2099-01-01T00:00:00.000Z",
-      revokedAt: null,
-      loop: null,
-      autoStarts: false,
+      id: "grant-1", expiresAt: "2099-01-01T00:00:00.000Z", revokedAt: null,
+      autoStarts: false, usesBrowser,
+      review: { goal: "Check mail", does: [], doesNot: [], stops: [], details: [] },
     },
   };
 }

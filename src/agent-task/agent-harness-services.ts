@@ -7,6 +7,7 @@ import { AiNativeArtifactStore } from "./ai-native-artifact-store.js";
 import { PolicyDecisionStore } from "./policy-decision-store.js";
 import type { AgentEvidenceStore } from "./evidence-types.js";
 import { BrowserLeadStore } from "./browser-lead-store.js";
+import { LeadUserDecisions } from "./lead-user-decisions.js";
 import { SubmissionStore } from "./submission-store.js";
 import { SubmissionUserDecisions } from "./submission-user-decisions.js";
 import { AnswerVaultStore } from "./answer-vault-store.js";
@@ -23,6 +24,7 @@ export class AgentHarnessServices {
   readonly ledger: ActionLedger;
   readonly policyDecisions: PolicyDecisionStore;
   readonly leads: BrowserLeadStore;
+  readonly leadDecisions: LeadUserDecisions;
   readonly submissions: SubmissionStore;
   readonly submissionDecisions: SubmissionUserDecisions;
   readonly answers: AnswerVaultStore;
@@ -45,6 +47,7 @@ export class AgentHarnessServices {
     this.ledger = new ActionLedger(ownerId, repository);
     this.policyDecisions = new PolicyDecisionStore(ownerId, repository);
     this.leads = new BrowserLeadStore(ownerId, repository);
+    this.leadDecisions = new LeadUserDecisions(ownerId, repository);
     this.submissions = new SubmissionStore(ownerId, repository);
     this.submissionDecisions = new SubmissionUserDecisions(ownerId, repository);
     this.answers = new AnswerVaultStore(ownerId, repository);

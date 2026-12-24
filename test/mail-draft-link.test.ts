@@ -2,22 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { isMailDraftLink, mailDraftLink } from "../src/desktop/shared/mail-draft-link.js";
-import { parseFollowUpLoopInput } from "../src/desktop/main/agent-task/extended-loop-ipc.js";
-import { followUpLoopTemplate } from "../src/tools/ai-native-extended-loop-templates.js";
-
-const base = {
-  conversationId: "conversation", goal: "跟进", applicationId: "app-1", checkIntervalHours: 24,
-  expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
-};
-
-test("the follow-up task writes a draft and gets no access to any website", () => {
-  const input = parseFollowUpLoopInput({ ...base, allowedDomains: ["mail.google.com"] });
-  assert.equal("allowedDomains" in input, false);
-  const grant = followUpLoopTemplate({ ...input, autoStartAfter: new Date().toISOString() });
-  assert.deepEqual(grant.allowedDomains, []);
-  assert.deepEqual(grant.allowedActions.filter((action) => action.startsWith("browser.")), []);
-  assert.ok(grant.allowedActions.includes("follow_up.write"));
-});
 
 test("the mail link carries subject and body, or only the subject when the text is long", () => {
   const link = mailDraftLink("跟进：后端 & 平台", "您好，\n想了解进展。");

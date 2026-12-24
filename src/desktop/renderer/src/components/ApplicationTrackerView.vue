@@ -14,22 +14,19 @@ import ApplicationStatusDialog from "./ApplicationStatusDialog.vue";
 import ApplicationTransitionDialog from "./ApplicationTransitionDialog.vue";
 import ApplicationTrackerStage from "./ApplicationTrackerStage.vue";
 import { useTrackerLiveRefresh } from "../tracker/use-tracker-live-refresh";
-import { useTrackerLoop } from "../tracker/use-tracker-loop";
 import { useTrackerOverview } from "../tracker/use-tracker-overview";
 import { useTrackerSyncRecovery } from "../tracker/use-tracker-sync-recovery";
 import { useTrackerDialogEscape } from "../tracker/use-tracker-dialog-escape";
 import TrackerFilterBar from "./TrackerFilterBar.vue";
 import TrackerSyncIssuesDialog from "./TrackerSyncIssuesDialog.vue";
 import TrackerViewToolbar from "./TrackerViewToolbar.vue";
-import ApplicationLoopDialog from "../agent-tasks/ApplicationLoopDialog.vue";
 import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
 
-const props = defineProps<{ context?: TrackerNavigationContext; conversationId?: string }>();
+const props = defineProps<{ context?: TrackerNavigationContext }>();
 const emit = defineEmits<{
   close: [];
   openAsset: [kind: "jd" | "resume", id: string];
   applicationOpened: [applicationId: string];
-  openAgentTask: [taskId: string];
   prepareInterview: [title: string, company: string];
   updateFromMail: [mail: string];
 }>();
@@ -50,7 +47,6 @@ const {
   prepareTransition, query, requestDelete, statusChange, tracker, transitionApplication,
   transitionTarget, updateSelected,
 } = page;
-const { loop, startLoop } = useTrackerLoop(tracker.selected);
 
 function openAsset(kind: "jd" | "resume", id: string): void {
   emit("openAsset", kind, id);
@@ -141,7 +137,6 @@ function prepareInterview(): void {
       :application="tracker.selected.value"
       :references="tracker.references.value"
       :busy="tracker.busy.value"
-      :loops-enabled="Boolean(conversationId)"
       :error="tracker.error.value"
       :focus-interview-id="tracker.selected.value.id === context?.applicationId ? context?.interviewId : undefined"
       @close="tracker.selected.value = undefined"
@@ -153,7 +148,6 @@ function prepareInterview(): void {
       @open-url="openPresentedBrowser(desktopApi, { url: $event })"
       @open-asset="openAsset"
       @children-changed="childrenChanged"
-      @start-loop="startLoop"
       @prepare-interview="prepareInterview"
     />
 
@@ -230,9 +224,5 @@ function prepareInterview(): void {
     </Transition>
     <MailUpdateDialog v-if="mailOpen" :api="desktopApi" @close="mailOpen = false"
       @submit="mailOpen = false; $emit('updateFromMail', $event)" />
-    <ApplicationLoopDialog v-if="loop"
-      :api="desktopApi" :conversation-id="conversationId ?? ''" :application="loop.application"
-      :interviews="loop.interviews" :kind="loop.kind" @close="loop = undefined"
-      @started="loop = undefined; $emit('openAgentTask', $event)" />
   </div>
 </template>

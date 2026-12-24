@@ -17,7 +17,6 @@ const TRANSIENT_TOOL_NAMES = new Set([
   "fetch_job_source",
   "list_job_leads",
   "prepare_application_submission",
-  "browser_submit",
   "sync_submission_receipt",
   "confirm_submission_receipt",
   "get_answer_vault",
@@ -41,10 +40,12 @@ const TRANSIENT_TOOL_NAMES = new Set([
   "save_selected_file_as_delivery_resume",
   "get_user_profile",
   "prepare_profile_update",
-  "get_preferences",
-  "resolve_preferences",
   "prepare_preference_change",
   "get_preference_suggestions",
+  // Gone now, but older chats still hold what they returned.
+  "browser_submit",
+  "get_preferences",
+  "resolve_preferences",
 ]);
 
 interface ToolResultLike {

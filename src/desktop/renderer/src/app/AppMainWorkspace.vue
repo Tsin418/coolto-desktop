@@ -54,14 +54,14 @@ defineExpose({ confirmExperienceLeave });
       :focus-request="agentTaskFocusRequest"
       @toggle-sidebar="showSidebar"
       @open-conversation="selectChat"
+      @open-job="openTrackerAsset('jd', $event)"
+      @apply="openTrackerAsset('jd', $event)"
     />
     <ApplicationTrackerView
       v-else-if="activeView === 'tracker'"
       :context="trackerContext"
-      :conversation-id="current?.id ?? ''"
       @close="closeTracker"
       @open-asset="openTrackerAsset"
-      @open-agent-task="openAgentTask"
       @prepare-interview="startInterviewPrep"
       @update-from-mail="startMailUpdate"
     />
@@ -97,7 +97,7 @@ defineExpose({ confirmExperienceLeave });
     <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
     <ResumeJobLoopDialog v-if="loopResume" :api="desktopApi"
-      :conversation-id="current?.id ?? ''" :resume="loopResume"
+      :resume="loopResume"
       @close="loopResume = undefined" @started="loopStarted" />
   </main>
 </template>
