@@ -39,7 +39,8 @@ export function updateForRounds(
   const untimed = same ?? (open.length === 1 && !interview.roundNumber ? open[0] : undefined);
   // The round was saved without its time, which this notice names.
   if (untimed?.status === "scheduled" && !untimed.scheduledAt) {
-    const { roundNumber: _number, ...known } = interview;
+    const { roundNumber: _number, interviewType, ...told } = interview;
+    const known = { ...told, ...interviewType && interviewType !== "other" ? { interviewType } : {} };
     return { ...update, change: "interview_changed", interview: { ...known, interviewRef: references.interview(untimed.id) } };
   }
   const instant = resolveInstant(interview.startsAt, interview.timezone);

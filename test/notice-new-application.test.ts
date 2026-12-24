@@ -59,6 +59,16 @@ test("a job that is saved already is used for the new application", async () => 
   assert.equal((await value.jobs.listJds({})).items.length, 1);
 });
 
+test("a job that was archived is used too, instead of an empty copy", async () => {
+  const value = await noticeTracker([SMS]);
+  const job = await value.jobs.createJd({ title: "数据分析师", company: "星河科技", rawText: "完整的岗位描述" });
+  await value.jobs.proposals.execute((await value.jobs.proposals.prepareStatus(job.id, true)).id);
+  const view = await value.service.prepare({ ...invited, newApplication: { companyName: "星河科技", roleName: "数据分析师" } });
+  await value.service.execute(view.id);
+  assert.equal((await value.applications.listApplications({})).items[0]!.jdId, job.id);
+  assert.equal((await value.jobs.listJds({ includeArchived: true })).items.length, 1);
+});
+
 test("a rejection of an application nobody recorded is kept as history", async () => {
   const value = await noticeTracker(["【星河科技】感谢您应聘数据分析师，很遗憾未能进入下一轮。"]);
   const view = await value.service.prepare({

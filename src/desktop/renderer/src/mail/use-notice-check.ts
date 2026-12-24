@@ -81,9 +81,9 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     catch (cause) {
       const reason = ipcErrorText(cause);
       // What can be saved now may be something else, so it is read again; the reason stays.
-      latest += 1;
+      const run = latest += 1;
       await check(false);
-      error.value ??= reason;
+      if (run === latest) error.value ??= reason;
       return undefined;
     } finally { saving.value = false; }
   }

@@ -123,3 +123,21 @@ test("a demand for money is the first warning", async () => {
   assert.match(update!.warnings[0]!, /对方要求付款/u);
   assert.match(update!.warnings.at(-1)!, /没有写明时区/u);
 });
+
+test("a notice that names no company leaves the choice to the user", async () => {
+  const { notices, apply } = await noticeDialog();
+  const text = "您的面试改到12月29日14:00";
+  assert.deepEqual(seen(await notices.check({ text })).target, { companyName: "", roleName: "" }, "nothing is saved: it is a new one");
+  const saved = await apply("云海科技", "数据分析师", "interviewing");
+  const view = seen(await notices.check({ text }));
+  assert.deepEqual([view.target, view.applications.map(({ id }) => id)], [null, [saved.id]], "most likely it is a saved one");
+});
+
+test("a time for a round that was saved without one keeps how it is held", async () => {
+  const { notices, apply, interview, interviews } = await noticeDialog();
+  const saved = await apply("云海科技", "数据分析师", "interviewing");
+  const round = await interview(saved.id, null, 1);
+  await notices.save(seen(await notices.check({ text: "【云海科技】您的一面定于12月28日14:00" })).update!.id);
+  const after = await interviews.get(round.id);
+  assert.deepEqual([after.interviewType, after.scheduledAt], [round.interviewType, "2026-12-28T06:00:00.000Z"]);
+});

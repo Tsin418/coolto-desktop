@@ -42,7 +42,9 @@ export class NoticeCheckService {
     const saved = (await savedApplications(this.source.applications)).filter((item) => !item.deletedAt);
     const { company, only } = namedIn(text, saved, reading.names);
     const names = { companyName: reading.names.companyName ?? "", roleName: reading.names.roleName ?? "" };
-    const target = chosen ?? (only ? { applicationId: only.id } : company.length === 0 ? names : null);
+    // "您的面试改到周五" names no company; most likely it is one of the saved ones.
+    const unknown = company.length === 0 && (names.companyName || saved.length === 0);
+    const target = chosen ?? (only ? { applicationId: only.id } : unknown ? names : null);
     const base = { recognized: true as const, applications: choices(saved, company), names, target };
     if (!target || !("applicationId" in target) && !(target.companyName.trim() && target.roleName.trim())) {
       return { ...base, update: null, problem: null };
