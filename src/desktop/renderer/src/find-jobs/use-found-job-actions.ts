@@ -90,7 +90,14 @@ export function useFoundJobActions(input: {
     if (progress.value) progress.value = { ...progress.value, stopping: true };
   }
 
-  function retry(): Promise<Map<string, string>> { return save(failures.value.map(({ job }) => job)); }
+  /** A retry adds to the batch it belongs to; alone it would take the offer to apply to all of them away. */
+  async function retry(): Promise<Map<string, string>> {
+    const before = batch.value;
+    const known = await save(failures.value.map(({ job }) => job));
+    const all = [...new Set([...before, ...known.values()])];
+    if (all.length > 1) batch.value = all;
+    return known;
+  }
 
   async function apply(job: FoundJobView): Promise<void> {
     const jdId = (await save([job])).get(job.id);

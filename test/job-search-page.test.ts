@@ -93,6 +93,17 @@ test("jobs saved together can be applied to one after another; one job alone can
   assert.deepEqual(actions.batch.value, []);
 });
 
+test("retrying the one job of a batch that failed keeps the whole batch to apply to", async () => {
+  let fail = true;
+  const { actions } = actionsWith({ save: async ([id]) => {
+    if (id === "c" && fail) { fail = false; throw new Error("读取失败"); }
+    return { saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] };
+  } });
+  await actions.save([job("a"), job("b"), job("c")]);
+  await actions.retry();
+  assert.deepEqual([...actions.batch.value].sort(), ["jd-a", "jd-b", "jd-c"]);
+});
+
 test("several jobs are saved one after another; one that fails stays selected and can be tried again", async () => {
   const asked: string[] = [];
   const seen: unknown[] = [];
