@@ -31,12 +31,16 @@ const emit = defineEmits<{
 }>();
 
 const form = ref(prefilledApplicationForm(props.initial));
-// The chosen job already says the company and the role; what was typed is kept.
+// The chosen job already says the company, the role and the link; what the user typed instead is kept.
+let filled = { companyName: "", roleName: "", targetUrl: "" };
 watch([() => form.value.jdId, () => props.references.jds], ([jdId, jds]) => {
   const jd = jds.find((item) => item.id === jdId);
   if (!jd) return;
-  form.value.companyName ||= (jd.company ?? "").slice(0, 240);
-  form.value.roleName ||= jd.title.slice(0, 240);
+  const next = { companyName: (jd.company ?? "").slice(0, 240), roleName: jd.title.slice(0, 240), targetUrl: jd.url ?? "" };
+  for (const key of ["companyName", "roleName", "targetUrl"] as const) {
+    if (!form.value[key] || form.value[key] === filled[key]) form.value[key] = next[key];
+  }
+  filled = next;
 }, { immediate: true });
 const untouched = JSON.stringify(form.value);
 

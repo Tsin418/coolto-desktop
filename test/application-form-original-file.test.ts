@@ -133,6 +133,21 @@ test("company and role are enough to save, without any saved job or resume", asy
   assert.deepEqual([jdId, resumeId, companyName, roleName], [null, null, "远山网络", "测试工程师"]);
 });
 
+test("another chosen job replaces what the first one filled in, and nothing the user typed", async (t) => {
+  const jds = [
+    { id: "jd-1", title: "后端", company: "星河科技", url: "https://a.example.com/1" },
+    { id: "jd-2", title: "测试", company: "远山网络", url: "https://b.example.com/2" },
+  ];
+  const form = await createForm({ references: { ...references, jds }, initial: { jdId: "jd-1" } });
+  t.after(form.unmount);
+  const filled = () => { const { companyName, roleName, targetUrl } = form.review(); return [companyName, roleName, targetUrl]; };
+  assert.deepEqual(filled(), ["星河科技", "后端", "https://a.example.com/1"]);
+  form.root.byTag("input")[1]!.type("高级测试");
+  choose(JD, "jd-2");
+  await settle();
+  assert.deepEqual(filled(), ["远山网络", "高级测试", "https://b.example.com/2"]);
+});
+
 test("a referral asks for its code, and who the contact is can always be noted", async (t) => {
   const form = await createForm();
   t.after(form.unmount);

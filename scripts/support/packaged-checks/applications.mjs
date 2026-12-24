@@ -15,7 +15,8 @@ const REMINDER = "打包检查：准备面试";
 /** The application names the job and the resume that were really used, and freezes the resume. */
 export async function recordApplication({ app }) {
   await app.click("投递追踪");
-  await app.click("记录投递");
+  // The card of a saved job has a button with the same words.
+  await app.click(".tracker-view-header .primary-button");
   for (const [button, text] of [["jd", COMPANY], ["file", "后端开发工程师"]]) {
     await app.click(`.tracker-form-field:has(.tracker-form-add-${button}) .dialog-select-trigger`);
     await app.click({ css: ".dialog-select-option", text });

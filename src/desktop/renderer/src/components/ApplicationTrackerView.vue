@@ -81,7 +81,7 @@ function toggleSelecting(): void {
   selection.start();
 }
 function record(job: ApplicationJdOption): void {
-  openCreate({ jdId: job.id, targetUrl: job.url ?? null });
+  openCreate({ jdId: job.id });
 }
 function prepareInterview(): void {
   const selected = tracker.selected.value;

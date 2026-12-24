@@ -18,7 +18,7 @@ export function transitionLabel(
   return current === "interviewing" && target === "interviewing"
     ? translate("记录下一轮面试")
     : localeCode() === "zh-CN"
-      ? `转为${STATUS_LABELS[target]}`
+      ? `转为${target === "offer" ? " " : ""}${STATUS_LABELS[target]}`
       : `Move to ${STATUS_LABELS[target]}`;
 }
 
