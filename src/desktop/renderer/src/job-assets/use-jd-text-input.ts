@@ -24,6 +24,7 @@ export function useJdTextInput(options: {
   const { form, typed, source, editing, pictures } = options;
   /** The whole page, while only the job taken out of it is in the box. */
   const original = ref<string>();
+  const closed = ref<string>();
 
   /** Names a page gave, which give way to the next page; what the user typed does not. */
   const fromPage = new Set<JdFormField>();
@@ -33,6 +34,7 @@ export function useJdTextInput(options: {
     for (const field of fromPage) typed.delete(field);
     fromPage.clear();
     original.value = seed.original;
+    closed.value = seed.closed;
     const next: JdFormModel = { ...emptyJdForm(), rawText: seed.rawText, ...seed.fields };
     for (const field of typed) if (field !== "rawText") next[field] = form.value[field];
     // What the page reader left empty stays empty until the user fills it.
@@ -75,6 +77,7 @@ export function useJdTextInput(options: {
     if (editing || box.selectionStart !== 0 || box.selectionEnd !== box.value.length) return;
     source.forget();
     original.value = undefined;
+    closed.value = undefined;
     // The browser still puts the text in; a whole page is then replaced by the job on it.
     const seed = await seedFromText(pasted, async (text) => desktopApi.jobAssets.pastedSource(text)).catch(() => undefined);
     await nextTick();
@@ -104,5 +107,5 @@ export function useJdTextInput(options: {
     else void focusNext();
   });
 
-  return { original, typedIn, fillFrom, onPaste, onDrop, useOriginal };
+  return { original, closed, typedIn, fillFrom, onPaste, onDrop, useOriginal };
 }

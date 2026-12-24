@@ -26,6 +26,10 @@ const SITE = /^(?:boss ?直聘|猎聘(?:网)?|智联(?:招聘)?|前程无忧|51j
 const NOT_A_NAME = /[。，！？!?：:>|｜]|女士$|先生$|活跃|在线|^(?:share|save|apply|follow|home|jobs?|me|messaging|notifications)$/iu;
 const SITE_MENU = /^(?:加入我们|关于我们|联系我们|社会招聘|校园招聘|人才招聘|招聘|产品|解决方案|客户案例|careers?|about us)$/iu;
 const CARD = /^(?:(?:公司|企业)(?:介绍|简介|信息|基本信息)|about the company)$/iu;
+/** Below this a page introduces the people who hire, whose own titles are not the job. */
+const HIRERS = /^(?:meet the (?:hiring )?team|job poster|职位发布者)$/iu;
+const PERSON = /(?:女士|先生|小姐)$/u;
+const LIST_MARK = /^(?:[-•·●*]|\d{1,2}\s*[、.．)）])/u;
 const EMPLOYER_END = /(?:科技|网络|软件|信息|数据|智能|传媒|文化|教育|银行|证券|医疗|汽车|能源|集团|公司|Technologies|Labs?|Software|Systems|Inc\.?|Ltd\.?|LLC)$/u;
 
 export function pastedNames(lines: readonly string[], start: number, end: number): PastedNames {
@@ -47,13 +51,21 @@ function roleOnLine(line: string): string | undefined {
 
 function titleIn(lines: readonly string[], start: number): { title: string; at: number } | undefined {
   const from = Math.max(0, start - HEAD_LINES);
-  const found = lines.slice(from, start).flatMap((line, index) => {
-    const title = roleOnLine(line);
-    return title ? [{ title, at: from + index, line }] : [];
+  const hirers = lines.findIndex((line, index) => index >= from && index < start && HIRERS.test(line));
+  const found = lines.slice(from, hirers < 0 ? start : hirers).flatMap((line, index) => {
+    const at = from + index;
+    const before = lines[at - 1] ?? "";
+    const title = PERSON.test(before) || headingKind(before) === "field" ? undefined : roleOnLine(line);
+    return title ? [{ title, at }] : [];
   });
-  // The title is followed by pay, place or years; a role in a menu is not.
-  const described = found.find(({ at, line }) => [line, ...lines.slice(at + 1, at + 1 + FACTS_BELOW)]
-    .some((near) => factsOf(near).length > 0 || Boolean(placeOnLine(near))));
+  // A list beside the chosen job stands above it, so of several titles the last one is the job's:
+  // first one that says its pay, then one with a place or years right below.
+  const near = (at: number, count: number) => lines.slice(at, Math.min(at + count, start));
+  const facts = (line: string) => factsOf(line).length > 0 || Boolean(placeOnLine(line));
+  const backwards = [...found].reverse();
+  const described = backwards.find(({ at }) => near(at, 3).some(namesPay))
+    ?? backwards.find(({ at }) => near(at, 3).some(facts))
+    ?? found.find(({ at }) => near(at, 1 + FACTS_BELOW).some(facts));
   if (described) return described;
   if (new Set(found.map(({ title }) => title)).size === 1) return found[0];
   if (found.length) return undefined;
@@ -66,7 +78,7 @@ function titleIn(lines: readonly string[], start: number): { title: string; at: 
 
 function placeOnLine(line: string): string | undefined {
   if (line.length > 80 || /[。！？]/u.test(line)) return undefined;
-  return ZH_PLACES.exec(line)?.[0] ?? englishPlace(line);
+  return ZH_PLACES.exec(line)?.[0] ?? englishPlace(line) ?? /^(?:全国)?远程(?:办公)?$/u.exec(line)?.[0];
 }
 
 function placeIn(head: readonly string[]): string {
@@ -81,7 +93,7 @@ function payIn(head: readonly string[], below: readonly string[]): string {
 }
 
 function isName(value: string): boolean {
-  return value.length >= 2 && value.length <= 40 && /\p{L}/u.test(value) && !NOT_A_NAME.test(value) && !SITE.test(value)
+  return value.length >= 2 && value.length <= 40 && !LIST_MARK.test(value) && /\p{L}/u.test(value) && !NOT_A_NAME.test(value) && !SITE.test(value)
     && !SITE_MENU.test(value) && !isPageButton(value) && !headingKind(value) && !isRoleName(value) && factsOf(value).length === 0
     && ZH_PLACES.exec(value)?.[0] !== value && !englishPlace(value);
 }

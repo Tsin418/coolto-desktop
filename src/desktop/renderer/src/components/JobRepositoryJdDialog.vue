@@ -71,7 +71,7 @@ const pictures = ref<InstanceType<typeof JdPicture>>();
 const linkInput = ref<HTMLInputElement>();
 const titleInput = ref<HTMLInputElement>();
 const companyInput = ref<HTMLInputElement>();
-const { original, typedIn, fillFrom, onPaste, onDrop, useOriginal } = useJdTextInput({
+const { original, closed, typedIn, fillFrom, onPaste, onDrop, useOriginal } = useJdTextInput({
   form, typed, source, editing: Boolean(props.jd), seed: props.seed,
   pictures, textInput, titleInput, companyInput, saveButton,
 });
@@ -150,6 +150,7 @@ function closeFromOutside(): void {
             <span>{{ $t('岗位描述') }} *</span>
             <textarea ref="textInput" v-model="form.rawText" :autofocus="!seed" :rows="links.length ? 5 : 8" maxlength="50000" required @paste="onPaste" @drop="onDrop" />
           </label>
+          <p v-if="closed" class="jd-page-note" role="status">{{ $tf('页面上写着“{notice}”，请确认还要不要收下。', { notice: closed }) }}</p>
           <p v-if="original" class="jd-page-note" role="status">
             {{ $t('已从整页文字里取出这个岗位，请核对。') }}
             <button type="button" class="repository-link-action" @click="useOriginal">{{ $t('改用整页原文') }}</button>

@@ -13,21 +13,27 @@ export interface JdSeed {
   /** A single link, which is read as soon as the form opens. */
   read?: boolean;
   pictures?: File[];
+  /** The line of the page that says the job takes no more applications. */
+  closed?: string;
 }
 
+/** Far above any job page. Reading more than this would hold the window still. */
+const LONGEST_PAGE = 200_000;
 /** A text with a heading of a description and nothing else to show for it is this long at least. */
 const SHORTEST_DESCRIPTION = 40;
-const APPLICATIONS_TABLE = /\t.*(?:投递日期|投递时间|状态|进度|status|applied)|(?:投递日期|投递时间|状态|进度|status|applied)[^\n\t]*\t/iu;
+const TABLE_COLUMN = /投递日期|投递时间|状态|进度|status|applied/iu;
 const ONE_LINK = /^(?:https?:\/\/|www\.)[^\s]+$/iu;
 
 export async function seedFromText(
   text: string, pageAddress: (text: string) => Promise<string | null>,
 ): Promise<JdSeed | undefined> {
   const trimmed = text.trim();
+  if (trimmed.length > LONGEST_PAGE) return undefined;
   if (ONE_LINK.test(trimmed)) return trimmed.length > 4096 ? undefined : { rawText: trimmed, read: true };
   if (pastedLinks(trimmed).length) return { rawText: trimmed };
   // A table of one's own applications is kept by the tracker's import, not as new jobs.
-  if (APPLICATIONS_TABLE.test(trimmed.split("\n", 1)[0]!)) return undefined;
+  const first = trimmed.split("\n", 1)[0]!;
+  if (first.includes("\t") && TABLE_COLUMN.test(first)) return undefined;
   const page = readPastedPage(text);
   const several = !page && splitPostings(text).length > 1;
   if (!page && !several && !describesAJob(trimmed)) return undefined;
@@ -35,7 +41,10 @@ export async function seedFromText(
   const sourceUrl = several ? "" : await pageAddress(text).catch(() => null) ?? "";
   if (page) {
     const { rawText, title, company, location } = page;
-    return { rawText, fields: { title, company, location, sourceUrl }, ...(rawText === trimmed ? {} : { original: text }) };
+    return {
+      rawText, fields: { title, company, location, sourceUrl },
+      ...(rawText === trimmed ? {} : { original: text }), ...(page.closed ? { closed: page.closed } : {}),
+    };
   }
   if (!sourceUrl) return { rawText: text };
   const hints = readJdTextHints(text);

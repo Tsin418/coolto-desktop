@@ -30,7 +30,7 @@ export function pastedSource(text: string, clipboard: PageClipboard, platform: N
 /** Only the lines above the first tag count: the page cannot write them. */
 export function fromHtmlFormat(data: Uint8Array): string | undefined {
   const header = decode(data.subarray(0, HEADER_BYTES)).split("<", 1)[0]!;
-  return header.startsWith("Version:") ? /^SourceURL:(\S+)/mu.exec(header)?.[1] : undefined;
+  return header.startsWith("Version:") ? /^SourceURL:(\S+)[\r\n]/mu.exec(header)?.[1] : undefined;
 }
 
 function decode(data: Uint8Array): string {

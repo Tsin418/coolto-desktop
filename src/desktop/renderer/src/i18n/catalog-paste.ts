@@ -6,4 +6,5 @@ export const pasteMessages: Record<string, string> = {
   "改用整页原文": "Use the whole page instead",
   "已收下：{job}": "Saved: {job}",
   "查看": "View",
+  "页面上写着“{notice}”，请确认还要不要收下。": "The page says “{notice}”. Check that you still want to take it in.",
 };
