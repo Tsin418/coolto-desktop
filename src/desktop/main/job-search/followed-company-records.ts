@@ -34,8 +34,8 @@ export class FollowedCompanyRecords {
   }
 
   public async settings(): Promise<SearchSettings> {
-    const { lastQuery, companyFilter, watch, dismissed } = await this.#state();
-    return { lastQuery, companyFilter, watch, dismissed };
+    const { lastQuery, companyFilter, watch, dismissed, viewed } = await this.#state();
+    return { lastQuery, companyFilter, watch, dismissed, viewed };
   }
 
   public async addSettings(kept: SearchSettings): Promise<void> {
