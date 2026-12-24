@@ -1,6 +1,7 @@
 /** The jobs in the public answers of recruiting systems. Everything in them is written by others. */
 import { decodeHtmlEntities } from "../../net/html-entities.js";
 import { readHtmlPage } from "../../net/html-page.js";
+import { usableJdSourceUrl } from "../source.js";
 
 export interface BoardJob {
   title: string;
@@ -59,8 +60,8 @@ function jobOf(job: Json, account: string): BoardJob | [] {
 }
 
 function named(job: Json, title: unknown, company: unknown, location: string, url: unknown, description: () => string): BoardJob | [] {
-  const address = text(url);
-  if (!text(title) || !/^https?:\/\//iu.test(address)) return [];
+  const address = usableJdSourceUrl(text(url));
+  if (!text(title) || !address) return [];
   return { title: text(title), company: text(company), location, url: address, ids: [text(job.id), text(job.shortcode)].filter(Boolean), description };
 }
 

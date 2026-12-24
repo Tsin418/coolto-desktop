@@ -3,7 +3,7 @@ import type { PageSnapshot } from "../../browser/types.js";
 import type { HtmlPage } from "../../net/html-page.js";
 import { withoutFacts } from "../posting-vocabulary.js";
 import { readJdTextHints } from "../requirement-lines.js";
-import { normalizeJdSourceUrl } from "../source.js";
+import { normalizeJdSourceUrl, usableJdSourceUrl } from "../source.js";
 import type { JobPage, JobPageLink } from "./job-page-types.js";
 import { jobsOnPage } from "./page-jobs.js";
 import { answerOf, jobOn } from "./read-job-page.js";
@@ -38,7 +38,7 @@ export function jobsInOpenPage(snapshot: PageSnapshot, links: readonly PageLink[
   const opened = pageOf(snapshot, links);
   if (!opened) return { jobs: [] };
   const { page, url } = opened;
-  const cards = new Map(links.map((link) => [normalizeJdSourceUrl(link.href), link]));
+  const cards = new Map(links.map((link) => [usableJdSourceUrl(link.href), link]));
   const here = normalizeJdSourceUrl(url.toString())!;
   const jobs = jobsOnPage(page, url).filter((link) => link.url !== here).map((link) => described(link, cards.get(link.url)));
   const found = jobOn(page, url);

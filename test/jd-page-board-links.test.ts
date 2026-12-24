@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { boardLinkOf } from "../src/jd/page/board-link.js";
-import { spelledLike } from "../src/jd/page/board-page.js";
+import { boardAnswer, spelledLike } from "../src/jd/page/board-page.js";
+import { jobsInOpenPage } from "../src/jd/page/open-page.js";
 import { readJobPage } from "../src/jd/page/read-job-page.js";
 
 // The links people copy from recruiting systems lead to pages that show nothing without a browser.
@@ -122,4 +123,15 @@ test("filters of the same list are not jobs", async () => {
   const filters = ["All", "Remote engineer", "Hybrid engineer", "On-site engineer"].map((name, at) => `<li><a href="/jobs?workplaceType=${at}">${name}</a></li>`).join("");
   const page = await readJobPage(link, site({ [link]: `<title>Jobs</title><ul>${filters}${job(0)}${job(1)}${job(2)}</ul>` }).deps);
   assert.deepEqual(page.jobs?.map(({ title }) => title), ["Planner", "Machine Fitter", "Lab Technician"]);
+});
+
+test("one address that is no address does not cost the other jobs", () => {
+  const open = { url: "https://a.example/jobs", title: "招聘", metaDescription: "", ogTitle: "", ogDescription: "", text: "全部职位", textTruncated: false, formFields: [], headings: [], jobData: [] };
+  const link = (href: string, text: string) => ({ href, text, card: text, company: "" });
+  const good = ["前端工程师", "数据分析师", "产品经理"].map((name, at) => link(`https://a.example/job/${1001 + at}`, name));
+  for (const odd of ["https://user@b.example/x", "https://", `https://a.example/${"x".repeat(5_000)}`]) {
+    assert.equal(jobsInOpenPage(open, [...good, link(odd, "其他")]).jobs.length, 3, odd.slice(0, 40));
+  }
+  const answer = JSON.stringify([{ hostedUrl: "https://", text: "Planner" }, { hostedUrl: "https://jobs.lever.co/a/1", text: "Welder" }]);
+  assert.equal(boardAnswer(answer, new URL("https://api.lever.co/v0/postings/%ZZ")).title, "Welder");
 });

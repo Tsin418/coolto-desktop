@@ -3,7 +3,7 @@ import type { HtmlPage } from "../../net/html-page.js";
 import { assertPublicHttpsUrl } from "../../net/public-https-policy.js";
 import { hasBullet } from "../posting-lines.js";
 import { factsOf, headingKind, isPageButton, isRoleName, withoutFacts } from "../posting-vocabulary.js";
-import { normalizeJdSourceUrl } from "../source.js";
+import { usableJdSourceUrl } from "../source.js";
 import type { JobPageLink } from "./job-page-types.js";
 
 const MIN_JOBS = 3;
@@ -17,11 +17,11 @@ export function jobsOnPage(page: HtmlPage, base: URL): JobPageLink[] {
   for (const { text, href } of page.links) {
     const url = addressOf(href, base);
     const title = titleOf(text);
-    if (!url || !title || onlyFilters(url, base)) continue;
+    const key = url && usableJdSourceUrl(url.toString());
+    if (!url || !key || !title || onlyFilters(url, base)) continue;
     const shape = `${url.host}${url.pathname.replace(/[^/]*\d[^/]*/gu, "#").replace(/\/[^/]{12,}$/u, "/#")}${url.hash ? "#" : ""}`;
     const group = groups.get(shape) ?? new Map<string, JobPageLink>();
     groups.set(shape, group);
-    const key = normalizeJdSourceUrl(url.toString())!;
     if (!group.has(key)) group.set(key, { title, url: key });
   }
   const lists = [...groups].map(([shape, group]) => ({ shape, jobs: [...group.values()] })).filter(({ shape, jobs }) => {

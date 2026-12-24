@@ -39,9 +39,13 @@ export function boardAnswer(body: string, url: URL): JobPage {
   const jobs = boardJobs(body);
   const [only] = jobs;
   // "/v1/boards/{board}/jobs" of Greenhouse and "/v0/postings/{board}" of Lever.
-  const board = decodeURIComponent(url.pathname.split("/").at(3) ?? "");
+  const board = nameIn(url.pathname.split("/").at(3) ?? "");
   if (!only) throw new NoJobOnPageError("none", { url: url.toString(), title: url.hostname, text: JOB_PAGE_PROBLEMS.none });
   return jobs.length > 1 ? listed(jobs) : described(only, board, normalizeJdSourceUrl(only.url)!);
+}
+
+function nameIn(part: string): string {
+  try { return decodeURIComponent(part); } catch { return part; }
 }
 
 function listed(jobs: readonly BoardJob[]): JobPage {
