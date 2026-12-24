@@ -75,9 +75,11 @@ function ocrConfirmationTool(host: MaterialHostPort): MaterialCapabilityAgentToo
     },
   };
 }
+/** The model gets what a material is, never what it says: a certificate or a transcript stays here. */
 function agentSafeView(view: MaterialView | undefined): MaterialView | undefined {
   if (!view) return undefined;
-  return { ...view, previewText: null, previewTruncated: false };
+  const { text: _text, ...summary } = view;
+  return { ...summary, previewText: null, previewTruncated: false };
 }
 
 function readTool<T extends object>(
