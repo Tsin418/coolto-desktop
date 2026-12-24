@@ -29,6 +29,7 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
   const before = ref<{ way: ApplyWay; text: Saved }>();
   const writing = ref<string>();
   const error = ref("");
+  let notSaved = "";
   const waiting = new Map<ApplyWay, ReturnType<typeof setTimeout> | undefined>();
   const keyOf = (of: ApplyWay): string => `${jdId} ${of}`;
   for (const of of APPLY_WAYS) {
@@ -84,8 +85,9 @@ export function useApplyText({ jdId, way, ready, resume, jobName }: ApplyTextInp
     try {
       await desktopApi.apply.saveMessage({ jdId, way: of, message });
       if (changed[of] === value) unsavedApplyWork.delete(keyOf(of));
+      if (error.value === notSaved) error.value = "";
     } catch (cause) {
-      error.value = desktopErrorMessage(cause);
+      error.value = notSaved = desktopErrorMessage(cause);
       unsavedApplyWork.set(keyOf(of), changed[of]);
       // The next step, or leaving, tries once more.
       if (!waiting.has(of)) waiting.set(of, undefined);

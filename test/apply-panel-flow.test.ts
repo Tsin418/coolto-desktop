@@ -122,6 +122,13 @@ test("words that could not be saved are asked about before quitting and are ther
   const again = panel();
   assert.equal(again.text.text.value.body, "写了很久的自荐信");
   await settle();
+  answers.saveMessage = new Error("disk full");
+  again.text.edit({ body: "写了很久的自荐信" });
+  await again.text.flush();
+  assert.equal(again.text.error.value, "disk full");
+  delete answers.saveMessage;
+  await again.text.flush();
+  assert.equal(again.text.error.value, "", "it is saved now");
   assert.equal(named("saveMessage").at(-1).message.body, "写了很久的自荐信");
   assert.deepEqual(forms.titles(), []);
   again.unmount();
