@@ -5,7 +5,7 @@ import type { DesktopApi, JobRepositoryResume } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
 import TaskDialogActions from "./TaskDialogActions.vue";
 import TaskReview from "./TaskReview.vue";
-import { jobProviderOptions, loopExpiry1_7_30Options } from "./loop-select-options";
+import { loopExpiry1_7_30Options } from "./loop-select-options";
 import { proposalReview } from "./proposal-review";
 import { useResumeJobLoopDialog } from "./use-resume-job-loop-dialog";
 import { useLoopDialogFocus } from "./use-loop-dialog-focus";
@@ -37,9 +37,8 @@ const focus = useLoopDialogFocus(dismiss);
         <label><span>{{ $t('要做什么') }}</span><input v-model="state.form.goal" data-loop-initial-focus maxlength="4000" required /></label>
         <fieldset><legend>{{ $t('去哪些公司的招聘页找') }}</legend>
           <div v-for="(source, index) in state.form.sources" :key="index" class="loop-source-row">
-            <DialogSelect v-model="source.provider" :options="jobProviderOptions" :aria-label="$t('招聘页类型')" />
             <input v-model="source.company" :placeholder="$t('公司名称')" :aria-label="$t('公司名称')" maxlength="300" required />
-            <input v-model="source.sourceKey" :placeholder="$t('招聘页网址，如 jobs.lever.co/公司')" :aria-label="$t('招聘页网址')" maxlength="500" required />
+            <input v-model="source.address" :placeholder="$t('招聘页网址，如 jobs.lever.co/公司')" :aria-label="$t('招聘页网址')" maxlength="500" required />
             <button class="icon-button" type="button" :disabled="state.form.sources.length === 1"
               :aria-label="$t('删除这家公司')"
               :title="$t('删除这家公司')" @click="state.removeSource(index)"><Trash2 :size="15" aria-hidden="true" /></button>

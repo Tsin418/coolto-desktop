@@ -66,7 +66,7 @@ function jobSearch(input: TaskReviewInput): TaskPart {
     !Array.isArray(source) && typeof source.company === "string" ? [source.company] : []);
   return {
     does: [
-      { text: "在 {companies} 的公开招聘页找岗位", values: { companies } },
+      { text: "在「{companies}」的公开招聘页找岗位", values: { companies } },
       { text: "用简历「{resume}」逐个比对，写下匹配分和理由", values: { resume: resumeTitle(input) } },
       { text: "合适的岗位，打开申请页帮你填好" },
       { text: "遇到拿不准的问题先问你" },

@@ -16,14 +16,14 @@ export function useResumeJobLoopDialog(input: {
   const { prepare, fail, ...task } = useTaskProposal(input.api, input.started);
   const form = reactive({
     goal: translateFormat("用《{title}》找合适的岗位，填好申请等我提交", { title: resumeHostLabel(input.resume.entry.displayTitle) }),
-    sources: [{ provider: "greenhouse" as "greenhouse" | "lever", sourceKey: "", company: "" }],
+    sources: [{ address: "", company: "" }],
     applicationDomains: "",
     validDays: 7,
   });
 
   function addSource(): void {
     if (form.sources.length < MAX_COMPANIES) {
-      form.sources.push({ provider: "greenhouse", sourceKey: "", company: "" });
+      form.sources.push({ address: "", company: "" });
     }
   }
   function removeSource(index: number): void {
@@ -33,19 +33,18 @@ export function useResumeJobLoopDialog(input: {
     const resumeId = input.resume.resumeId;
     if (!resumeId) return fail("请先保存这份简历，再用它自动找岗");
     if (!form.goal.trim()) return fail("请写下这个任务要做什么");
-    if (form.sources.some((item) => !item.sourceKey.trim() || !item.company.trim())) {
+    if (form.sources.some((item) => !item.address.trim() || !item.company.trim())) {
       return fail("请填写每个岗位来源的公司和招聘页网址");
     }
-    for (const item of form.sources) {
-      const source = jobBoardSource(item.sourceKey, item.provider);
-      if (!source) return fail("认不出这个招聘页网址。目前支持 Greenhouse 和 Lever 的公开招聘页");
-      Object.assign(item, source);
+    const sources = form.sources.flatMap((item) => {
+      const source = jobBoardSource(item.address);
+      return source ? [{ ...source, company: item.company.trim() }] : [];
+    });
+    if (sources.length < form.sources.length) {
+      return fail("认不出这个招聘页网址。目前支持 Greenhouse 和 Lever 的公开招聘页");
     }
     await prepare(() => input.api.agentTasks.prepareResumeJobLoop({
-      goal: form.goal.trim(), resumeId,
-      sources: form.sources.map((item) => ({
-        provider: item.provider, sourceKey: item.sourceKey.trim(), company: item.company.trim(),
-      })),
+      goal: form.goal.trim(), resumeId, sources,
       applicationDomains: siteNames(form.applicationDomains),
       validDays: form.validDays,
     }));

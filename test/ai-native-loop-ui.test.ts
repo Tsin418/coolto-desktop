@@ -23,13 +23,13 @@ test("the job search dialog asks for companies, shows what will happen, then sta
   assert.match(state.error.value!, /请填写每个岗位来源的公司和招聘页网址/u);
   const source = state.form.sources[0]!;
   source.company = "Acme";
-  source.sourceKey = "https://www.example.com/jobs";
+  source.address = "https://www.example.com/jobs";
   await state.review();
   assert.match(state.error.value!, /认不出这个招聘页网址/u);
   assert.equal(calls.length, 0);
 
   // The whole address of the careers page is what people have at hand.
-  source.sourceKey = "https://jobs.lever.co/acme";
+  source.address = "https://jobs.lever.co/acme";
   state.form.applicationDomains = "https://careers.acme.example/apply, jobs.acme.example";
   await state.review();
   assert.equal(state.stage.value, "review");
@@ -75,7 +75,7 @@ test("a dialog names neither a chat nor a moment: the main process decides both"
   const mail = useMailScheduleLoopDialog({ api: loopApi(calls), connections: [], started: () => undefined });
   await mail.review();
   const search = useResumeJobLoopDialog({ api: loopApi(calls), resume: resumeFixture(), started: () => undefined });
-  Object.assign(search.form.sources[0]!, { company: "Acme", sourceKey: "acme" });
+  Object.assign(search.form.sources[0]!, { company: "Acme", address: "jobs.lever.co/acme" });
   await search.review();
   assert.equal(calls.length, 2);
   for (const [, sent] of calls) {

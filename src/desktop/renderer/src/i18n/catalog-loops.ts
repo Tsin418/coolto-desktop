@@ -45,7 +45,6 @@ export const loopMessages: Record<string, string> = {
     "Finds and compares jobs in the background and fills in applications. You click submit.",
   "任务会一直用这一版简历": "The task keeps using this version",
   "去哪些公司的招聘页找": "Careers pages to search",
-  "招聘页类型": "Type of careers page",
   "招聘页网址": "Careers page address",
   "删除这家公司": "Remove this company",
   "再加一家公司": "Add another company",
@@ -65,7 +64,7 @@ export const loopMessages: Record<string, string> = {
   "不会做什么": "What it never does",
   "什么时候停": "When it stops",
   "更多说明": "More details",
-  "在 {companies} 的公开招聘页找岗位": "Looks for jobs on the public careers pages of {companies}",
+  "在「{companies}」的公开招聘页找岗位": "Looks for jobs on the public careers pages of {companies}",
   "用简历「{resume}」逐个比对，写下匹配分和理由":
     "Compares each job with the resume “{resume}” and notes a score and the reason",
   "合适的岗位，打开申请页帮你填好": "Opens the application page of a good match and fills it in for you",

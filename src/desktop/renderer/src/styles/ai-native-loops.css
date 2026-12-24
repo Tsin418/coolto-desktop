@@ -16,7 +16,7 @@
   outline: 2px solid var(--text); outline-offset: 2px; }
 .loop-form fieldset { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .loop-form legend { margin-bottom: 8px; color: var(--text-soft); font-size: .8125rem; font-weight: 600; }
-.loop-source-row { display: grid; grid-template-columns: 122px minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: center; }
+.loop-source-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 32px; gap: 8px; align-items: center; }
 .loop-inline-action { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 5px 0;
   background: transparent; color: var(--text-soft); font-size: .8125rem; }
 .loop-locked-asset { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 3px 12px; padding: 12px 14px;
@@ -33,7 +33,5 @@
 .loop-review { margin-top: 20px; }
 .loop-dialog-actions { position: sticky; bottom: -22px;
   margin: 20px -22px -22px; padding: 14px 22px; background: var(--bg); border-top: 1px solid var(--border); }
-.loop-source-row .dialog-select { min-width: 0; }
-@media (max-width: 620px) { .loop-source-row { grid-template-columns: 1fr 1fr 32px; }
-  .loop-source-row select, .loop-source-row .dialog-select { grid-column: 1 / -1; } .loop-two-column { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .loop-two-column { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .loop-dialog-backdrop, .loop-dialog { animation: none; } }
