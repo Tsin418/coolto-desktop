@@ -10,6 +10,8 @@ export const intakeMessages: Record<string, string> = {
   "保存为原始简历": "Kept as an original resume",
   "已在原始简历里，不重复保存": "Already among your original resumes; not saved twice",
   "原始简历已满 10 份，这次不保存": "Not saved: you already keep 10 original resumes",
+  "文字": "Text",
+  "本机识别，请核对": "Recognized on this computer, please check",
   "这份文件的文字由本机识别，可能有错字。请核对姓名、电话、日期和数字。":
     "The text of this file was recognized on this computer and may have mistakes. Check names, phone numbers, dates and figures.",
   "有的页面是图片，没有识别出文字，内容可能不全。":

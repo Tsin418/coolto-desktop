@@ -170,9 +170,12 @@ test("a recognized resume warns about mistakes before it is saved", async (conte
   const card = await chat.prepare();
   assert.equal(originalLine(card), "保存为原始简历");
   assert.equal(card.preview.warnings?.length, 2);
+  // The first lines say it as well: the warning is below the text of every experience.
+  const recognized = card.preview.summary.find((field) => field.label === "文字")!;
+  assert.equal(recognized.value, "本机识别，请核对");
   setLocale("en-US");
   try {
-    for (const text of [card.title, card.description, ...card.preview.warnings!, approvalFieldValue({ label: "原件", value: originalLine(card)! })]) {
+    for (const text of [card.title, card.description, ...card.preview.warnings!, approvalFieldValue({ label: "原件", value: originalLine(card)! }), approvalFieldValue(recognized)]) {
       assert.doesNotMatch(translateSentences(text), /\p{Script=Han}/u, text);
     }
     const summary = presentExperienceImportResult({ saved: [], failedCount: 0, skippedDuplicateCount: 0, proposalId: "p",

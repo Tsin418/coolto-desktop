@@ -46,6 +46,8 @@ export function createExperienceImportApprovalDraft(
           label: "来源",
           value: proposal.sourceLabel ?? proposal.sourceType,
         },
+        // The warning stands at the end of a long card; the reader needs to know it before the text.
+        ...(proposal.recognized ? [{ label: "文字", value: "本机识别，请核对" }] : []),
         ...(proposal.original ? [{ label: "原件", value: ORIGINAL_TEXT[proposal.original] }] : []),
       ],
       ...warningsOf(proposal),
