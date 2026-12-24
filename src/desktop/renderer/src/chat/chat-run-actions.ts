@@ -14,7 +14,7 @@ import { plainJdChatReference, plainResumeChatReference } from
 import { createChatRunContext, type ChatRunState } from "./chat-run-context";
 import { optimisticUserMessage, unansweredMessage } from "./chat-session-helpers";
 import { pausedTaskOf } from "./paused-task-of-chat";
-import { shownFor, wholeRequest } from "./request-label";
+import { shownFor, takeTicket, wholeRequest } from "./request-label";
 
 interface SentMessage {
   text: string;
@@ -115,6 +115,7 @@ export function createChatRunActions(state: ChatRunState) {
     hold(conversationId);
     try {
       const label = shownFor(text);
+      const fillTicket = takeTicket(text);
       const answer = await desktopApi.agent.prompt({
         conversationId,
         text,
@@ -123,6 +124,7 @@ export function createChatRunActions(state: ChatRunState) {
         } : {}),
         ...(jdReference ? { jdReference: plainJdChatReference(jdReference) } : {}),
         ...(retry ? { retry } : {}),
+        ...(fillTicket ? { fillTicket } : {}),
         ...(label ? { shown: { ...label } } : {}),
       });
       if (shown(conversationId)) {

@@ -160,7 +160,20 @@ export interface CaptchaDetection {
 /** `picked`: an answer button or card that is chosen already; pressing it could take the answer back. */
 export type BrowserFieldKind = "text" | "list" | "check" | "button" | "picked" | "action" | "file" | "missing";
 
+/** The write access that comes with the user's own click on "fill in this form". */
+export interface BrowserFillConsentPort {
+  /** Once per click: true when the ticket was good for the page as it is now. */
+  redeem(ticket: string, conversationId: string): boolean;
+  /** `ticket`: the one the answer was started with; it does not outlive that answer. */
+  runEnded(conversationId: string, stopped: boolean, ticket?: string): void;
+  /** The user stopped: nothing more is written from this moment on. */
+  stop(): void;
+  /** The user accepted a card of the fill this chat was in the middle of. */
+  goOn(conversationId: string): boolean;
+}
+
 export interface BrowserPageOperator {
+  fillConsent?: BrowserFillConsentPort;
   /** 主进程 write-enable 标志位查询；工具执行前均检查此位。 */
   isWriteAccessGranted(): boolean;
   subscribeState(listener: () => void): () => void;
@@ -172,6 +185,8 @@ export interface BrowserPageOperator {
   /** 当前活跃标签与 origin；写权限审批在申请时记录、接受时核对。无活跃标签返回 null。 */
   activeWriteTarget?(): { tabId: string; origin: string | null; title?: string } | null;
   revokeWriteAccess(cause: string): void;
+  /** Ends writing too, but keeps what was written for the user to check. */
+  endWriteAccess?(): void;
   /** 写原语调用前统一检查；返回 { ok:false, message } 时应作为 isError 返回。 */
   checkWriteAccess(): WriteAccessCheck;
 

@@ -8,7 +8,11 @@ import type {
   BrowserOpenInput,
 } from "../../shared/types.js";
 import { BROWSER_IPC_CHANNELS } from "./browser-ipc-channels.js";
+import { noteUserInput, userPressed } from "./browser-user-input.js";
 import type { BrowserWindowManager } from "./browser-window-manager.js";
+
+/** The apply panel saves what was typed before it asks for the form. */
+const CLICK_MS = 10_000;
 
 export function registerBrowserMainIpc(
   ipcMain: IpcMain,
@@ -16,6 +20,7 @@ export function registerBrowserMainIpc(
   manager: BrowserWindowManager,
 ): void {
   const C = BROWSER_IPC_CHANNELS;
+  noteUserInput(mainContents);
   ipcMain.handle(C.open, (event, input: unknown) => {
     requireMainSender(event, mainContents);
     return manager.open(parseOpenInput(input));
@@ -49,10 +54,27 @@ export function registerBrowserMainIpc(
     if (typeof fillId !== "string" || !/^[\w-]{1,200}$/u.test(fillId)) throw new Error("Invalid field");
     return manager.revealField(fillId);
   });
-  ipcMain.handle(C.fillOpenForm, (event) => {
+  ipcMain.handle(C.fillOpenForm, (event, jdId: unknown) => {
     requireMainSender(event, mainContents);
-    return manager.forms.fillWhenShown();
+    if (!isId(jdId)) throw new Error("Invalid job");
+    return manager.forms.fillForJob(jdId);
   });
+  ipcMain.handle(C.stopFormWait, (event, jdId: unknown) => {
+    requireMainSender(event, mainContents);
+    if (!isId(jdId)) throw new Error("Invalid job");
+    manager.forms.stopWaiting(jdId);
+  });
+  ipcMain.handle(C.showFormTab, (event, input: unknown) => {
+    requireMainSender(event, mainContents);
+    const { jdId, url } = requireRecord(input, "job");
+    const address = normalizeBrowserNavigationUrl(url);
+    if (!isId(jdId) || !address) throw new Error("Invalid job");
+    return manager.forms.showFormTab({ jdId, url: address }, userPressed(mainContents, CLICK_MS));
+  });
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && /^[\w-]{1,200}$/u.test(value);
 }
 
 function requireMainSender(

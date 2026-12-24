@@ -8,6 +8,7 @@ import { BrowserPageForms } from "./browser-page-forms.js";
 import { revealPageField } from "./browser-field-reveal.js";
 import { openPageMenu } from "./browser-page-menu.js";
 import { readPageLinks } from "./browser-page-links.js";
+import { noteUserInput } from "./browser-user-input.js";
 import { createPageOperation, type BrowserPageOperation } from "./browser-page-operation.js";
 import { BrowserTabManager } from "./browser-tab-manager.js";
 import { BrowserAgentControllerImpl } from "./browser-agent-controller.js";
@@ -53,13 +54,14 @@ export class BrowserWindowManager {
       mayWrite: () => this.#page.operator.checkWriteAccess().ok,
       handOver: (page, show) => emitters.openPageInApp(page, show),
       changed: () => this.pushState(),
+      consent: () => this.#page.operator.fillConsent, focus: () => this.#host.focus(),
     });
-    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => { void this.#forms.guide.reviewFinished(outcome); },
-      () => { void this.#forms.guide.nextLeftToUser(); });
+    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => this.#forms.reviewed(outcome),
+      () => { void this.#forms.guide.nextLeftToUser(); }, (more) => this.#forms.guide.settled(more));
     this.#agentController = new BrowserAgentControllerImpl({
       tabs: () => this.#host.tabs,
       activeContext: () => this.#page.resolveActive(),
-      requireControlAccess: () => this.#requireControlAccess(),
+      requireControlAccess: (leaves) => this.#requireControlAccess(leaves),
       readPage: (context) => readPageSnapshot(context.webContents),
       onDownloadsChanged: () => this.pushState(),
     });
@@ -99,6 +101,7 @@ export class BrowserWindowManager {
       this.#pending = request ? [request] : [];
       this.#shellReady = false;
       this.#host.open();
+      noteUserInput(this.#host.shellWebContents());
       return this.getState();
     }
     this.#host.focus();
@@ -116,12 +119,15 @@ export class BrowserWindowManager {
   }
   public close(): void { this.#host.close(); }
   public navigate(url: string): void {
+    this.#forms.wentElsewhere(true);
     this.#host.requireTabs().activeTab()?.navigate(url);
   }
   public goBack(): void {
+    this.#forms.wentElsewhere();
     this.#host.requireTabs().activeTab()?.goBack();
   }
   public goForward(): void {
+    this.#forms.wentElsewhere();
     this.#host.requireTabs().activeTab()?.goForward();
   }
   public reload(): void {
@@ -162,12 +168,13 @@ export class BrowserWindowManager {
     return this.#host.getState();
   }
 
-  #requireControlAccess(): void {
-    const check = this.#page.operator.checkWriteAccess();
+  #requireControlAccess(leaves: boolean): void {
+    const check = this.#page.operator.checkWriteAccess(leaves);
     if (!check.ok) throw new Error(check.message);
   }
 
   public pushState(): void {
+    this.#page.operator.fillConsent.sync((id) => this.#host.tabs?.tab(id)?.view.webContents.getURL());
     if (this.#page.originTracker.sync(this.#host.tabs)) this.#page.operator.contextChanged();
     const state = this.getState();
     this.#emitters.emitState(state);
@@ -195,7 +202,7 @@ export class BrowserWindowManager {
 
   public dispose(): void {
     this.#permissionStatus.dispose();
-    this.#forms.guide.stop();
+    this.#forms.closed();
     this.#page.review.dispose();
     this.#agentController.dispose();
     this.#host.dispose();
@@ -222,7 +229,7 @@ export class BrowserWindowManager {
   #windowClosed(): void {
     this.#pending = [];
     this.#shellReady = false;
-    this.#forms.guide.stop();
+    this.#forms.closed();
     this.#page.operator.revokeWriteAccess("browser-closed");
     this.#emitters.emitState({ ...IDLE_BROWSER_STATE });
   }

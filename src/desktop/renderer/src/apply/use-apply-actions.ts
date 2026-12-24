@@ -101,7 +101,8 @@ export function useApplyActions(input: ApplyActionsInput) {
     await desktopApi.apply.showExport(job.value.id);
   });
 
-  const filler = useApplyFill({ openPage, say, filling: () => input.filling?.() });
+  const filler = useApplyFill({ openPage, say, filling: () => input.filling?.(),
+    job: () => (job.value?.sourceUrl ? { jdId: job.value.id, url: job.value.sourceUrl } : undefined) });
   const fillForm = () => run("start", async () => {
     const jd = job.value;
     if (!jd) return;

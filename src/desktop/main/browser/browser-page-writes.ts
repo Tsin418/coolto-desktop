@@ -20,6 +20,8 @@ export interface PageWriteDeps {
   /** The same for one field: also refuses what only the user may answer. `label`: what it is called now. */
   requireField(fillId: string): Promise<{ ctx: ActiveTabContext; label?: string | undefined }>;
   onWritten(tabId: string): void;
+  /** Writing was allowed by the click on "fill in this form", not on a card that named a change. */
+  oneFill?(): boolean;
 }
 
 type EntryCheck = (entryId: string) => Promise<void>;
@@ -32,7 +34,7 @@ export class BrowserPageWrites {
     assertNothingPrivate(value);
     // A last line break says nothing, and some pages send on it.
     const text = value.replace(/[\r\n]+$/u, "");
-    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, text, this.#entryCheck(ctx), label));
+    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, text, this.#entryCheck(ctx), label), text);
   }
 
   public select(fillId: string, value: string): Promise<FieldWriteOutcome> {
@@ -52,12 +54,20 @@ export class BrowserPageWrites {
   }
 
   async #answer(
-    fillId: string, write: (ctx: ActiveTabContext, label: string | undefined) => Promise<WriteFieldMeta>,
+    fillId: string, write: (ctx: ActiveTabContext, label: string | undefined) => Promise<WriteFieldMeta>, text?: string,
   ): Promise<FieldWriteOutcome> {
     const look = () => this.deps.requireField(fillId);
     const first = await look();
     const valueBefore = await readExactFieldValue(first.ctx.webContents, fillId);
+    if (text !== undefined) this.#assertNotTheirs(fillId, first.ctx.tabId, valueBefore ?? "", text);
     return this.#write(fillId, first.ctx, valueBefore, () => actOnWhatWasSeen(first, look, ({ ctx, label }) => write(ctx, label)));
+  }
+
+  /** "Fill in this form" is about what is still missing: what the user, or the site, put there stays. */
+  #assertNotTheirs(fillId: string, tabId: string, held: string, text: string): void {
+    const kept = held.trim();
+    if (!this.deps.oneFill?.() || !kept || text.includes(kept) || this.deps.fillLog.has(fillId, tabId)) return;
+    throw new Error("这一项已经有内容，不是这次填的，没有改动。和我的资料不一致时，把这一项和两边的内容告诉用户，由用户决定。");
   }
 
   /** Runs the write, during which the page may send nothing, and notes what it left behind. */

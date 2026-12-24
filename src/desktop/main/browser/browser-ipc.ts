@@ -77,6 +77,11 @@ export function registerBrowserIpc(
       mainWindow.focus();
       sendMain(BROWSER_IPC_CHANNELS.openAgentTask, taskId);
     },
+    showApp: () => {
+      if (mainWindow.isDestroyed()) return;
+      mainWindow.show();
+      mainWindow.focus();
+    },
     openPageInApp: (page, show = true) => {
       if (show) {
         mainWindow.show();

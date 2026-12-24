@@ -31,8 +31,11 @@ export function nextBrowserPageHandoffNavigation(
       !/^https?:\/\//u.test(value.url)) return null;
   const intent = INTENTS.find((known) => known === value.intent);
   const job = jobOf(value.job);
+  const ticket = typeof value.ticket === "string" && /^[\w-]{1,100}$/u.test(value.ticket) ? value.ticket : undefined;
+  const tabId = typeof value.tabId === "string" && /^[\w-]{1,128}$/u.test(value.tabId) ? value.tabId : undefined;
   return {
-    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(job ? { job } : {}) },
+    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(job ? { job } : {}), ...(tabId ? { tabId } : {}),
+      ...(ticket ? { ticket } : {}) },
     sequence: (previous?.sequence ?? 0) + 1,
   };
 }
@@ -40,11 +43,12 @@ export function nextBrowserPageHandoffNavigation(
 const INTENTS = ["analyze_jd", "fill_form", "press_next", "next_page"] as const;
 
 function jobOf(value: unknown): BrowserPageHandoffView["job"] {
-  const { title, company, resumeTitle } = (value ?? {}) as Record<string, unknown>;
+  const { jdId, title, company, resumeTitle } = (value ?? {}) as Record<string, unknown>;
   if (typeof title !== "string" || !title || typeof company !== "string") return undefined;
   const { contact, code } = ((value as Record<string, unknown>).referral ?? {}) as Record<string, unknown>;
   const referral = { contact: short(contact), code: short(code) };
-  return { title: title.slice(0, 300), company: company.slice(0, 300),
+  return { ...(typeof jdId === "string" && /^[\w-]{1,200}$/u.test(jdId) ? { jdId } : {}),
+    title: title.slice(0, 300), company: company.slice(0, 300),
     ...(typeof resumeTitle === "string" ? { resumeTitle: resumeTitle.slice(0, 300) } : {}),
     ...(referral.contact || referral.code ? { referral } : {}) };
 }

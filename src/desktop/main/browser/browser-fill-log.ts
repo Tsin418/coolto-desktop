@@ -30,6 +30,10 @@ export class BrowserFillLog {
 
   public get hasEntries(): boolean { return this.#entries.length > 0; }
 
+  public has(fillId: string, tabId: string | null): boolean {
+    return this.#entries.some((entry) => entry.tabId === tabId && entry.record.fillId === fillId);
+  }
+
   /** Without a tab: everything. */
   public clear(tabId: string | null = null): void {
     this.#entries = tabId === null ? [] : this.#entries.filter((entry) => entry.tabId !== tabId);

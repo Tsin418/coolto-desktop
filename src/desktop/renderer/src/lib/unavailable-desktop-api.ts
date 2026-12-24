@@ -224,6 +224,8 @@ export function createUnavailableDesktopApi(): DesktopApi {
       abortFill: unavailable,
       revealField: unavailable,
       fillOpenForm: unavailable,
+      showFormTab: unavailable,
+      stopFormWait: unavailable,
       onStateChanged: () => () => undefined,
       onFillProgress: () => () => undefined,
       onReviewDecision: () => () => undefined,

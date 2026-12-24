@@ -19,6 +19,7 @@ import { sendGuardOf } from "./browser-send-guard.js";
 import { uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
+import { BrowserFillConsent } from "./browser-fill-consent.js";
 import { BrowserMissedFields } from "./browser-missed-fields.js";
 import { readFieldKind } from "./browser-field-kind.js";
 import { BrowserFieldNames } from "./browser-field-state.js";
@@ -26,6 +27,7 @@ import { observationNotes, openFieldsOf } from "./browser-open-fields.js";
 import { BrowserPageAccessState } from "./browser-page-access-state.js";
 import { BrowserPageWrites } from "./browser-page-writes.js";
 import { changedAnswers } from "./browser-written-check.js";
+import { fillTargetOf, writeTargetOf } from "./browser-write-target.js";
 import type {
   ActiveTabContext, ActiveTabResolver, FilePicker, ReviewStarter, WriteAccessLifecycle,
 } from "./browser-page-operator-ports.js";
@@ -39,6 +41,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #missed = new BrowserMissedFields();
   readonly #names = new BrowserFieldNames();
   readonly #writes: BrowserPageWrites;
+  /** The permission that comes with the user's click on "fill in this form". */
+  public readonly fillConsent: BrowserFillConsent;
   /** The grant can move to another tab while the user is still reviewing this one. */
   #reviewedTabId: string | null = null;
   /** The tab that was written last: its fields can still be shown after the review. */
@@ -53,7 +57,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, lifecycle.onNextLeft);
     this.#writes = new BrowserPageWrites({
       clicks: this.#clicks, fillLog: this.#fillLog, missed: this.#missed, names: this.#names,
-      requireGranted: () => this.#requireGranted(), requireField: (fillId) => this.#requireWritableField(fillId),
+      requireGranted: () => this.#requireGranted(), oneFill: () => gate.snapshot().oneFill === true, requireField: (fillId) => this.#requireWritableField(fillId),
       onWritten: (tabId) => {
         this.#filledTabId = tabId;
         this.gate.touch();
@@ -63,9 +67,26 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#accessState = new BrowserPageAccessState(
       gate, () => { this.#fillLog.clear(); this.#missed.clear(); }, lifecycle.onRevoked,
     );
+    this.fillConsent = new BrowserFillConsent({
+      gate, target: () => fillTargetOf(activeTab), unchecked: () => this.getFillLog().length > 0,
+      open: ({ tabId, origin }, fresh) => {
+        if (fresh) this.#fillLog.clear(tabId);
+        gate.grant("帮我填这张表", tabId, origin, true);
+        this.lifecycle.onGranted();
+        this.#accessState.changed();
+      },
+      attention: () => this.lifecycle.onAttention?.(),
+      // With nothing written there is nothing left to keep the tab for.
+      ended: (more) => {
+        const over = this.gate.isEnded() && !this.gate.isReviewing() && !this.fillConsent.refusal();
+        if (over && !this.getFillLog().length) this.#end("one-fill-done");
+        else this.#accessState.changed();
+        this.lifecycle.onFillEnded?.(more);
+      },
+    });
   }
   public isWriteAccessGranted(): boolean {
-    return this.#accessState.isGranted();
+    return this.#accessState.isGranted() && !this.gate.isEnded();
   }
   public subscribeState(listener: () => void): () => void {
     return this.#accessState.subscribe(listener);
@@ -84,27 +105,39 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#accessState.changed();
   }
   public revokeWriteAccess(cause: string): void {
+    this.fillConsent.closed();
+    this.#end(cause);
+  }
+  /** Writing ends, and what was written stays on the list to be checked. */
+  public endWriteAccess(): void {
+    this.gate.end(true);
+    this.#accessState.changed();
+  }
+  /** After the user checked what one fill wrote: nothing is left to write to. */
+  public endOneFill(): void {
+    if (this.gate.snapshot().oneFill) this.#end("one-fill-done");
+  }
+  #end(cause: string): void {
     this.gate.revoke(cause);
     this.#fillLog.clear();
     this.#missed.clear();
     this.lifecycle.onRevoked();
     this.#accessState.changed();
   }
-  public checkWriteAccess(): WriteAccessCheck {
+  /** `leaves`: for opening, leaving or downloading a page, which filling in a form does not include. */
+  public checkWriteAccess(leaves = false): WriteAccessCheck {
     try {
-      const context = this.activeTab.resolve();
-      return this.#accessState.check(context.tabId, context.origin);
+      return this.#check(this.activeTab.resolve(), leaves);
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : "浏览器未打开或无活跃标签" };
     }
   }
-  public activeWriteTarget(): { tabId: string; origin: string | null; title?: string } | null {
-    try {
-      const { tabId, origin, webContents } = this.activeTab.resolve();
-      return { tabId, origin, title: webContents.getTitle?.() ?? "" };
-    }
-    catch { return null; }
+  #check({ tabId, origin, webContents }: ActiveTabContext, leaves = false): WriteAccessCheck {
+    this.fillConsent.follow(tabId, urlOf(webContents));
+    const message = this.fillConsent.refusal(leaves);
+    return message ? { ok: false, message } : this.#accessState.check(tabId, origin);
   }
+  public activeWriteTarget(): { tabId: string; origin: string | null; title?: string } | null { return writeTargetOf(this.activeTab); }
   public async tagElements(preferredText?: string): Promise<FormElementSummary[]> {
     const ctx = this.#requireGranted();
     const result = await tagPageElements(ctx.webContents, ctx.origin, preferredText);
@@ -112,22 +145,16 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.gate.touch();
     return result;
   }
-  public fieldKind(fillId: string): Promise<BrowserFieldKind> {
-    return readFieldKind(this.#requireGranted().webContents, fillId);
-  }
-  public async fillField(fillId: string, value: string): Promise<FieldWriteOutcome> {
-    return this.#writes.fill(fillId, value);
-  }
-  public async selectOption(fillId: string, value: string): Promise<FieldWriteOutcome> {
-    return this.#writes.select(fillId, value);
-  }
-  public async setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
-    return this.#writes.check(fillId, checked);
-  }
+  public fieldKind(fillId: string): Promise<BrowserFieldKind> { return readFieldKind(this.#requireGranted().webContents, fillId); }
+  public async fillField(fillId: string, value: string): Promise<FieldWriteOutcome> { return this.#writes.fill(fillId, value); }
+  public async selectOption(fillId: string, value: string): Promise<FieldWriteOutcome> { return this.#writes.select(fillId, value); }
+  public async setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome> { return this.#writes.check(fillId, checked); }
 
   public async clickElement(fillId: string): Promise<PageClickOutcome> {
     const { ctx } = await this.#requireWritableField(fillId, "click");
+    this.fillConsent.pressed();
     const outcome = await this.#clicks.click(ctx, fillId);
+    this.fillConsent.pressed();
     this.gate.touch();
     return outcome;
   }
@@ -143,6 +170,9 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async uploadFile(fillId: string, registeredPaths?: readonly string[]):
   Promise<FileUploadOutcome> {
     const ctx = this.#requireGranted();
+    if (!registeredPaths && this.gate.snapshot().oneFill) {
+      throw new Error("点「帮我填这张表」不包含上传。简历请用 browser_upload_library_resume（会另外请用户确认）；其他文件请用户自己在网页上选。");
+    }
     return uploadPageFile(ctx, fillId, this.filePicker, registeredPaths, {
       mayWait: () => this.isWriteAccessGranted(),
       onUploaded: (record) => {
@@ -181,6 +211,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     if (this.getFillLog().length === 0) throw new Error("fillLog 为空，无法进入审核阶段");
     const tabId = this.#reviewedTabId = this.grantedTabId();
     this.gate.setReviewing(true);
+    this.fillConsent.reviewStarted();
+    this.lifecycle.onReview?.(tabId);
     this.#accessState.changed();
     const start = async (open: readonly OpenField[]): Promise<void> => {
       if (this.gate.isReviewing()) await this.reviewStarter.start(this.#fillLog.list(tabId), this.#missed.addTo(open, tabId));
@@ -201,7 +233,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
 
   #requireGranted(): ActiveTabContext {
     const ctx = this.activeTab.resolve();
-    const check = this.#accessState.check(ctx.tabId, ctx.origin);
+    const check = this.#check(ctx);
     if (!check.ok) throw new Error(check.message);
     return ctx;
   }

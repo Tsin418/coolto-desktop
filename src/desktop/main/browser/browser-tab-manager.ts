@@ -57,6 +57,8 @@ export class BrowserTabManager {
       displayUrl,
     );
     this.#tabs.push(tab);
+    // A saved link may lead on to another address; the tab still came from the one that was asked for.
+    if (url && !hostInternal) this.#cameFrom.set(tab.id, [url]);
     // A page may close itself (window.close()); drop it the way a user close does.
     tab.onDestroyed(() => this.closeTab(tab.id));
     this.window.contentView.addChildView(tab.view);
@@ -76,7 +78,7 @@ export class BrowserTabManager {
     const trail = this.trail(from);
     const opened = !popup || popup.gesture ? this.newTab(url)
       : this.#scriptPopups.tryTake() ? this.newTab(url, undefined, false, true) : undefined;
-    if (opened) this.#cameFrom.set(opened.id, trail);
+    if (opened) this.#cameFrom.set(opened.id, [url, ...trail]);
   }
 
   /** The addresses that led to this page, the latest first, also through the tab it was opened from. */

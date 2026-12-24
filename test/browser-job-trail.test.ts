@@ -38,6 +38,20 @@ test("a saved job the user has left for another one is not taken for it", () => 
     "https://zhipin.example/job_detail/9e8d7c6b5a4f3YC~.html?lid=1"), undefined);
 });
 
+test("another job is told apart also by a short number, by its name, and behind a link that leads to another site", () => {
+  const detail = "https://hr.example/career/detail";
+  assert.equal(found([`${detail}?id=6`, `${detail}?id=5`], `${detail}?id=5`), undefined);
+  assert.equal(found([`${detail}/apply?id=5`, `${detail}?id=5`], `${detail}?id=5`), "a");
+  assert.equal(found([`${detail}?id=5&step=2`, `${detail}?id=5`], `${detail}?id=5`), "a");
+  const named = "https://acme.example/careers/product-manager";
+  assert.equal(found(["https://acme.example/careers/designer", named], named), undefined);
+  assert.equal(found(["https://acme.example/careers/apply-now", named], named), "a");
+  const short = "https://go.example/x1";
+  assert.equal(found(["https://hr.example/job/5/apply", "https://hr.example/job/5", short], short), "a");
+  assert.equal(found(["https://hr.example/job/6", "https://hr.example/job/5", short], short), undefined);
+  assert.equal(found(["https://hr.example/apply/step-2", "https://hr.example/apply/step-1", short], short), "a");
+});
+
 test("the number of the company is not the number of the job", () => {
   const site = "https://app.mokahr.example/campus-recruitment/acme/140576";
   const [one, two] = ["5d1c0f0e-1111-4222-8333-444455556666", "99990f0e-1111-4222-8333-444455556666"];

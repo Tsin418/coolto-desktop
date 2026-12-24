@@ -19,13 +19,19 @@ export class BrowserWriteAccessGate {
   #expiresAt = 0;
   #reason = "";
   #reviewing = false;
+  /** Given by the click on "fill in this form": it ends with that fill. */
+  #oneFill = false;
+  #ended = false;
 
   public grant(
     reason: string,
     tabId: string | null,
     origin: string | null,
+    oneFill = false,
   ): void {
     this.#granted = true;
+    this.#oneFill = oneFill;
+    this.#ended = false;
     this.#tabId = tabId;
     this.#origin = origin;
     this.#reason = reason;
@@ -41,7 +47,24 @@ export class BrowserWriteAccessGate {
     this.#expiresAt = 0;
     this.#reason = "";
     this.#reviewing = false;
+    this.#oneFill = false;
+    this.#ended = false;
   }
+
+  /** No more writing. The tab stays known, so what was written can still be checked. `any`: also what a card allowed. */
+  public end(any = false): void {
+    if (this.#oneFill || (any && this.#granted)) this.#ended = true;
+  }
+
+  /** The user accepted a card of the fill that had ended. False when it is not that one any more. */
+  public reopen(tabId: string): boolean {
+    if (!this.#granted || !this.#oneFill || !this.#ended || this.#tabId !== tabId) return false;
+    this.#ended = false;
+    this.touch();
+    return true;
+  }
+
+  public isEnded(): boolean { return this.#ended; }
 
   public isGranted(): boolean {
     if (!this.#granted) return false;
@@ -95,6 +118,9 @@ export class BrowserWriteAccessGate {
           "请停止写入，等用户在页面上完成审核后再继续。",
       };
     }
+    if (this.#ended) {
+      return { ok: false, message: "这次填写已经结束，或者网页已经不是那张表。要继续在网页上写入，请调用 request_write_access。" };
+    }
     if (Date.now() > this.#expiresAt) {
       this.revoke("timeout");
       return {
@@ -133,8 +159,10 @@ export class BrowserWriteAccessGate {
     origin: string | null;
     reason: string;
     reviewing: boolean;
+    oneFill?: true;
   } {
     return {
+      ...(this.#oneFill ? { oneFill: true as const } : {}),
       granted: this.#granted,
       tabId: this.#tabId,
       origin: this.#origin,

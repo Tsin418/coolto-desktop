@@ -9,6 +9,8 @@ import FillChecklist from "./FillChecklist.vue";
 const props = defineProps<{
   records: BrowserFillRecordView[];
   reviewing: boolean;
+  /** The answer still runs. Without it nothing more is filled in. */
+  writing: boolean;
   reviewed: BrowserFillRecordView[];
   left: BrowserFillLeftView[];
   reveal: (fillId: string) => Promise<boolean>;
@@ -79,15 +81,16 @@ function dismiss(event: "dismissOutcome" | "dismissCaptcha"): void {
     <header v-if="hasRecords" class="fp-header">
       <span class="fp-title">
         <ShieldAlert :size="16" :stroke-width="1.8" />
-        {{ reviewing ? $t('请在浏览器页面上逐项审核') : $t('AI 正在按你的允许填写页面') }}
+        {{ reviewing ? $t('请在浏览器页面上逐项审核') : writing ? $t('AI 正在按你的允许填写页面') : $t('已经停下，下面几项还没核对') }}
       </span>
       <button
         v-if="!reviewing"
         type="button"
         class="fp-abort"
+        :class="{ stops: writing }"
         @click="emit('abort')"
       >
-        {{ $t('中止并进入审核') }}
+        {{ writing ? $t('中止并进入审核') : $t('去核对') }}
       </button>
     </header>
 
@@ -179,7 +182,7 @@ function dismiss(event: "dismissOutcome" | "dismissCaptcha"): void {
   cursor: pointer;
   font: inherit;
 }
-.fp-abort { color: var(--danger); }
+.fp-abort.stops { color: var(--danger); }
 .fp-abort:hover,
 .fp-outcome button:hover,
 .fp-captcha button:hover { background: color-mix(in srgb, var(--text) 12%, var(--surface-strong)); }

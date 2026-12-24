@@ -45,6 +45,8 @@ export class BrowserReviewOrchestrator {
   readonly #captcha = new BrowserCaptchaDetector();
   /** The next review is there because the user stopped the filling. */
   #stopping = false;
+  /** Stopped before anything was on the list; a field may still have been on its way into the page. */
+  #owed = false;
 
   public constructor(private readonly deps: ReviewOrchestratorDeps) {}
 
@@ -59,10 +61,12 @@ export class BrowserReviewOrchestrator {
   ): Promise<void> {
     const stopped = this.#stopping;
     this.#stopping = false;
+    const { operator } = this.deps;
     const contents = this.deps.activeWebContents();
     if (!contents) throw new Error("无活跃标签，无法启动审核");
     this.deps.emitFillProgress(records, true, openFields);
     await this.#overlay.start(contents, records, { ...this.deps.presentation(), openFields }, {
+      formLeft: () => operator.fillConsent?.hasLeft() ?? false,
       onDecision: (fillId, decision) =>
         this.deps.emitReviewDecision(fillId, decision),
       onComplete: (outcome) => {
@@ -82,6 +86,7 @@ export class BrowserReviewOrchestrator {
     this.deps.operator.exitReview();
     this.deps.emitReviewComplete(outcome);
     this.deps.emitFillProgress([], false);
+    this.deps.operator.endOneFill?.();
   }
 
   /**
@@ -92,18 +97,27 @@ export class BrowserReviewOrchestrator {
     const { operator } = this.deps;
     if (this.#overlay.isActive() || operator.isReviewing()) return;
     const records = operator.getFillLog();
-    if (records.length === 0) return;
+    // The list of what is still open only helps; a slow page is reviewed without it. Read before the stop, which ends reading too.
+    const open = records.length ? Promise.race([operator.readOpenFields(), delay(READ_OPEN_MS, [])]).catch(() => []) : [];
+    // From here on nothing more is written, also when there is nothing to check yet.
+    operator.fillConsent?.stop();
+    this.#owed = records.length === 0;
+    if (this.#owed) return;
     // 用户可能正看着别的标签页；Overlay 只有在写入所在的页面上才能逐项撤回。
     const tabId = operator.grantedTabId();
     if (tabId) this.deps.showTab?.(tabId);
     this.#stopping = true;
     try {
-      // The list of what is still open only helps; a slow page is reviewed without it.
-      operator.enterReview(Promise.race([operator.readOpenFields(), delay(READ_OPEN_MS, [])]).catch(() => []));
+      operator.enterReview(open);
       this.deps.emitFillProgress(records, true);
     } catch {
       this.#stopping = false; // 已 reviewing 或 fillLog 为空
     }
+  }
+
+  /** A field that was being written when the user stopped is in the page now, so it is checked as well. */
+  public written(): void {
+    if (this.#owed && this.deps.operator.fillConsent?.refusal()) this.abortFill();
   }
 
   public startCaptchaProbe(): void {

@@ -113,3 +113,12 @@ test("a gesture older than the activation window does not foreground a popup", (
   assert.equal(tabs.allTabs().length, 2);
   assert.equal(tabs.activeTab()?.id, jobs.id);
 });
+
+test("a saved link that leads on to another address is still where the tab came from", () => {
+  const { tabs, jobs, contents, open } = setup();
+  const seen = (tab: { id: string }) => tabs.trail(tab.id);
+  contents.url = "https://hr.example/position/77";
+  assert.equal(seen(jobs).at(-1), "https://jobs.example/apply");
+  open("form");
+  assert.deepEqual(seen(tabs.allTabs()[1]!).slice(-2), ["https://hr.example/position/77", "https://jobs.example/apply"]);
+});
