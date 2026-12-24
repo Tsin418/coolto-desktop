@@ -6,7 +6,7 @@ import { jobRequest } from "../chat/job-steps";
 import { labelled } from "../chat/request-label";
 import { translateSentences } from "../i18n/host-sentences";
 import { appLocale } from "../i18n/locale";
-import { followUpRequest, interviewPrep } from "../today/today-chat-requests";
+import { interviewPrep } from "../today/today-chat-requests";
 
 interface ChatRequestDependencies {
   /** False while an answer is being written; the user was told so. */
@@ -50,8 +50,6 @@ export function useChatRequests(deps: ChatRequestDependencies) {
     startInterviewPrep,
     startInterviewPrepFor: (applicationId: string, interviewId?: string) =>
       askAbout(() => interviewPrep(applicationId, interviewId)),
-    startFollowUpFor: (applicationId: string) =>
-      askAbout(async () => ({ text: await followUpRequest(applicationId) })),
     /** The first line also tells the host that the rest of the message is a mail. */
     startMailUpdate: (mail: string) =>
       ask(`${NOTICE_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`),

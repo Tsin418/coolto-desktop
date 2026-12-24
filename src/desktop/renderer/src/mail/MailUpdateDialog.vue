@@ -10,6 +10,7 @@ import { announce } from "../lib/announce";
 import { mailFileText } from "./mail-file";
 import MailboxConnectDialog from "./MailboxConnectDialog.vue";
 import NoticePicture from "./NoticePicture.vue";
+import NoticeReplyButton from "./NoticeReplyButton.vue";
 import NoticeResult from "./NoticeResult.vue";
 import { useNoticeCheck } from "./use-notice-check";
 import { useNoticePicture } from "./use-notice-picture";
@@ -129,6 +130,7 @@ function pick(event: Event): void {
         <p class="notice-done" role="status"><CircleCheck :size="18" aria-hidden="true" />
           <span>{{ $tf('已更新“{company} · {role}”', { company: done.companyName, role: done.roleName }) }}</span></p>
         <footer class="dialog-actions loop-dialog-actions">
+          <NoticeReplyButton :api="api" :application-id="done.applicationId" :notice="notice" @opened="emit('close')" />
           <button v-if="!found" class="secondary-button" type="button" @click="another">{{ $t('再贴一条') }}</button>
           <button class="primary-button" type="submit" data-loop-initial-focus>{{ $t('完成') }}</button>
         </footer>

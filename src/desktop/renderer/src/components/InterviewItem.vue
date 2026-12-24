@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Bell, BellOff, Check, Copy, ExternalLink, Pencil, Trash2, TriangleAlert, Video } from "@lucide/vue";
+import { Bell, BellOff, Check, Copy, ExternalLink, MessageSquareReply, Pencil, Trash2, TriangleAlert, Video } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { InterviewRound } from "@desktop/types";
 import { meetingAccess } from "../../../../tracker/meeting-link";
 import { resolveInstant } from "../../../../tracker/zoned-instant";
 import { desktopApi } from "../lib/desktop-api";
+import { openReply } from "../reply/open-reply";
 import InterviewOutcomeButtons from "../today/InterviewOutcomeButtons.vue";
 import { useInterviewClashes } from "../tracker/interview-clash-warnings";
 import { useInterviewOutcomes } from "../tracker/interview-outcomes";
@@ -77,6 +78,8 @@ async function copyCode(): Promise<void> {
         :disabled="busy || reminder.saving.value" :aria-pressed="!silent" :aria-label="$t('面试前提醒我')"
         :title="$t(silent ? '提醒已关，点一下打开' : '面试前 1 天和 1 小时提醒，点一下关掉')"
         @click="reminder.toggle(item.id)"><component :is="silent ? BellOff : Bell" :size="14" aria-hidden="true" /></button>
+      <button v-if="item.status !== 'canceled'" type="button" :aria-label="$t('写回复')" :title="$t('写回复')" data-testid="interview-reply"
+        @click="openReply({ applicationId: item.applicationId, interviewId: item.id })"><MessageSquareReply :size="14" /></button>
       <InterviewCalendarMenu v-if="item.scheduledAt && (calendarSupported || upcoming)"
         :system-calendar="calendarSupported" :file="upcoming" :busy="busy || Boolean(calendarBusyId)"
         :working="calendarBusyId === item.id" @sync="$emit('sync')"

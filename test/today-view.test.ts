@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import test from "node:test";
 
 import { applicationRecord, interviewRecord, mountSfc, registerSfc, reminderRecord, settle, stub, type FakeNode } from "./support/tracker-sfc.js";
+import { onOpenReply } from "../src/desktop/renderer/src/reply/open-reply.js";
 
 registerSfc(["TodayView", "TodaySection", "TodayNextStep", "TodayInterviews", "TodayResults", "TodayReminders",
   "TodayFollowUps", "TodayJobs", "TodayDeadlines", "TodayWrapUp",
@@ -102,7 +103,7 @@ async function open(next: Data) {
   const events: string[] = [];
   const on = (name: string) => (...values: unknown[]) => { events.push([name, ...values].join(" ")); };
   const page = mountSfc(view, Object.fromEntries(["openApplication", "apply", "findJobs", "myJobs", "importResume",
-    "connectModel", "prepareInterview", "writeFollowUp", "pasteNotice"].map((name) => [`on${name[0]!.toUpperCase()}${name.slice(1)}`, on(name)])));
+    "connectModel", "prepareInterview", "pasteNotice"].map((name) => [`on${name[0]!.toUpperCase()}${name.slice(1)}`, on(name)])));
   await settle();
   const button = (text: string): FakeNode => {
     const found = page.root.byTag("button").find((node) => node.text.trim() === text);
@@ -242,8 +243,11 @@ test("a row stays closed until the page shows what was saved, also when another 
 test("quiet applications are followed up, noted or let go", async () => {
   const quiet = (id: string, days: number) => applicationRecord(id, { status: "applied", appliedAt: ago(days * 24) });
   const page = await open({ applications: [quiet("云帆", 12), quiet("远山", 40), quiet("晴川", 41)] });
+  const replies: unknown[] = [];
+  const stop = onOpenReply((request) => replies.push(request));
   await page.click("写一句跟进");
-  assert.deepEqual(page.events, ["writeFollowUp 云帆"]);
+  stop();
+  assert.deepEqual(replies, [{ applicationId: "云帆", kind: "follow_up" }]);
   await page.click("已跟进");
   assert.ok(!page.root.byClass("today-section")[0]!.text.includes("云帆"));
   assert.equal(data.notes![0].noteType, "follow_up");

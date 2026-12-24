@@ -9,6 +9,7 @@ const drafts = reactive(new Map<string, string>());
 import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 
 import type { TodayResult } from "../../../../tracker/today-agenda.js";
+import { openReply } from "../reply/open-reply";
 import type { CancelReason } from "../tracker/cancel-reasons";
 import InterviewOutcomeButtons from "./InterviewOutcomeButtons.vue";
 import TodaySection from "./TodaySection.vue";
@@ -61,6 +62,9 @@ async function save(item: TodayResult): Promise<void> {
           @missed="$emit('missed', item, $event)" />
         <button type="button" class="today-text-button" :aria-expanded="writing === item.interview.id"
           @click="write(item)">{{ $t(item.reviewed ? '再写一条复盘' : '写复盘') }}</button>
+        <button v-if="item.interview.interviewType !== 'assessment'" type="button" class="today-text-button" data-testid="today-thanks"
+          @click="openReply({ applicationId: item.application.id, interviewId: item.interview.id, kind: 'thanks' })">
+          {{ $t('写感谢信') }}</button>
       </div>
       <form v-if="writing === item.interview.id" class="today-review" @submit.prevent="save(item)"
         @keydown.esc.stop="writing = undefined">

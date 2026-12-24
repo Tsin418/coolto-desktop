@@ -133,14 +133,8 @@ export const todayMessages: Record<string, string> = {
   "之前在这家公司的面试笔记（我自己记的，只作参考）：": "My notes from earlier interviews at this company, for reference only:",
   "写完以后，请帮我把这份准备存成这一轮的面试笔记，由我确认。":
     "When it is written, please save this preparation as the interview note of this round, for me to confirm.",
-  "请帮我给「{company}」写一句跟进，问问岗位「{title}」的进展。":
-    "Please write me a follow-up to “{company}” asking about the job “{title}”.",
   "投递日期：{date}": "Applied on: {date}",
-  "现在的阶段：{stage}": "Current stage: {stage}",
-  "最近一次面试：{round}，{time}": "Latest interview: {round}, {time}",
   "联系人：{name}": "Contact: {name}",
-  "请给两版：一版是能直接发的微信短句，不超过 60 字；一版是带标题的邮件。只写上面的事实，语气自然有礼貌。不用建后台任务，也不用发送，我自己发。":
-    "Two versions, please: a chat message of at most 60 words that I can send as it is, and a mail with a subject. Use only the facts above and a natural, polite tone. No background task and no sending; I will send it myself.",
   "截止：{task}": "Due: {task}",
   "Offer 最晚答复": "Last day to answer the offer",
   "“{company} · {role}”会从这台电脑上删除，简历不会被删除。": "“{company} · {role}” will be deleted from this computer. Your resumes are kept.",

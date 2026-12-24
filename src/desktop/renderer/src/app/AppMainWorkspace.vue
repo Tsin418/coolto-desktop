@@ -17,7 +17,7 @@ const props = defineProps<{ shell: AppShell }>();
 const {
   activeView, agentTaskFocusRequest, closeTracker, current, desktopApi, importResume,
   openAgentTask, openApply, openApplyQueue, openAsset, selectChat, showChat, showFindJobs, showSidebar, showTracker,
-  startFollowUpFor, startInterviewPrepFor, startMailUpdate, trackerContext,
+  startInterviewPrepFor, startMailUpdate, trackerContext,
 } = props.shell;
 
 const materials = ref<InstanceType<typeof MyMaterialsView>>();
@@ -51,7 +51,6 @@ defineExpose({ confirmLeave });
       @connect-model="openSettings('ai')"
       @open-chat="showChat"
       @prepare-interview="startInterviewPrepFor"
-      @write-follow-up="startFollowUpFor"
       @paste-notice="notice = { found: $event }"
     />
     <FindJobsView v-else-if="activeView === 'find_jobs'" :shell="shell" />

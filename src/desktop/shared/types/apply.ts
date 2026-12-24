@@ -53,4 +53,6 @@ export interface ApplyDesktopApi {
   copyExport(jdId: string): Promise<void>;
   /** A new message in the mail program. `withBody` is false when the text is too long to hand over. */
   openMail(input: { jdId: string; to: string | null; subject: string; body: string }): Promise<{ withBody: boolean }>;
+  /** A new message that answers an employer. The user sees the recipient there and sends it. */
+  openReplyMail(input: { to: string | null; subject: string; body: string }): Promise<{ withBody: boolean }>;
 }

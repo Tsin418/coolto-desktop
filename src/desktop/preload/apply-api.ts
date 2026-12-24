@@ -13,4 +13,5 @@ export const applyPreloadApi: ApplyDesktopApi = {
   showExport: (jdId) => ipcRenderer.invoke("apply:show-export", jdId),
   copyExport: (jdId) => ipcRenderer.invoke("apply:copy-export", jdId),
   openMail: (input) => ipcRenderer.invoke("apply:open-mail", input),
+  openReplyMail: (input) => ipcRenderer.invoke("apply:open-reply-mail", input),
 };

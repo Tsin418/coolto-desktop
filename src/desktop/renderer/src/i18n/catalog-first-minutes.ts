@@ -25,8 +25,6 @@ export const firstMinutesMessages: Record<string, string> = {
   "重写通用简历": "Write the general resume again",
   "准备面试：{what}": "Interview prep: {what}",
   "面试准备": "Interview prep",
-  "写跟进：{what}": "Follow-up: {what}",
-  "写跟进": "Follow-up",
   "整理这份简历：{what}": "Sort out this resume: {what}",
   "整理这份简历": "Sort out this resume",
   "整理简历": "Resume intake",
