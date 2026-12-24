@@ -25,10 +25,24 @@ const CHINA = /中国|\bchina\b/iu;
 /** Typed as the city it means the same as leaving it out. */
 const ANY_CITY = /^(?:全国|不限|任意|中国|内地|china|anywhere|any)$/iu;
 
-/** "上海、深圳", "上海 深圳" and "Shanghai, Shenzhen" are two places. */
+/** Short names for several places at once. */
+const GROUPS: Record<string, string> = { "北上广深": "北京、上海、广州、深圳", "北上广": "北京、上海、广州", "北上深": "北京、上海、深圳", "江浙沪": "上海、江苏、浙江" };
+/** "上海或远程": work from anywhere is wished beside the places, it is not a place. */
+const REMOTE_WORD = /^(?:远程(?:办公|工作)?|remote|在家办公)$/iu;
+
+/** "上海、深圳", "上海或远程" and "Shanghai or Shenzhen" name several wishes. */
+function wishes(value: string): string[] {
+  return value.replace(/北上广深|北上广|北上深|江浙沪/gu, (name) => GROUPS[name]!)
+    .split(/[、,，;；|/]+|\s+(?:or|and|&)\s+|(?<=\p{Script=Han}{2})[或和及]|\s*或者?\s*(?=远程)|(?<=\p{Script=Han})\s+(?=\p{Script=Han})/iu)
+    .map((part) => part.trim()).filter(Boolean);
+}
+
 export function placesIn(value: string): string[] {
-  const parts = value.split(/[、,，;；|/]+|(?<=\p{Script=Han})\s+(?=\p{Script=Han})/u).map((part) => part.trim());
-  return [...new Set(parts.filter((part) => part && !ANY_CITY.test(part)))].slice(0, 5);
+  return [...new Set(wishes(value).filter((part) => !ANY_CITY.test(part) && !REMOTE_WORD.test(part)))].slice(0, 5);
+}
+
+export function wantsRemote(value: string): boolean {
+  return wishes(value).some((part) => REMOTE_WORD.test(part));
 }
 
 export function findCity(value: string): City | undefined {
@@ -71,7 +85,8 @@ export function regionOf(value: string): Region {
 /** Whether a job is there: its city, only a wider place around it, or somewhere else. */
 export function placeMatch(location: string, wanted: string): "city" | "wide" | "none" {
   const places = placesIn(wanted);
-  if (!places.length) return "city";
+  // With nothing but "远程" as the city, a job has to say that it is remote.
+  if (!places.length) return !wantsRemote(wanted) || /远程|\bremote\b|telecommute/iu.test(location) ? "city" : "none";
   const text = location.trim();
   if (!text) return "wide";
   const matches = places.map((place) => onePlace(text, place));
