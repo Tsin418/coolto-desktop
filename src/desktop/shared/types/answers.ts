@@ -26,6 +26,8 @@ export interface CommonAnswerInput {
   question: string;
   answer: string;
   siteScope?: string[];
+  /** Takes back a delete of this run: the id the deleted answer had. */
+  restore?: string;
 }
 
 export interface AnswersDesktopApi {

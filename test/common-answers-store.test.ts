@@ -89,3 +89,18 @@ test("the host checks what the page sends", () => {
   assert.throws(() => answerInput({ ...hello, id: "" }), /没有找到/u);
   assert.deepEqual(answerInput({ ...hello, ownerId: "someone-else" }), { ...hello, siteScope: [] });
 });
+
+test("an answer taken back after a delete keeps its last day and stays expired", async () => {
+  const gone = {
+    version: 1 as const, id: "gone-1", ownerId: "owner-1", category: "salary_range" as const, questionKey: "期望薪资",
+    value: "30k", scopeDomains: ["localhost"], source: "user_confirmed" as const,
+    confirmedAt: "2026-01-01T00:00:00.000Z", expiresAt: "2026-02-01T00:00:00.000Z", contentHash: "",
+  };
+  const store = create();
+  const back = await saveAnswer(store, {
+    category: "salary_range", question: "期望薪资", answer: "30k", restore: "gone-1",
+  }, new Date("2026-12-01T00:00:00.000Z"), new Map([["gone-1", gone]]));
+  assert.equal(back.expired, true);
+  assert.equal(back.updatedAt, gone.confirmedAt);
+  assert.deepEqual(back.siteScope, ["localhost"]);
+});
