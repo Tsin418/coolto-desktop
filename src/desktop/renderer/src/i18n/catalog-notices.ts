@@ -25,6 +25,11 @@ export const noticesMessages: Record<string, string> = {
   "还没有记录，添加一条投递": "Not recorded yet, add an application",
   "已更新“{company} · {role}”": "Updated “{company} · {role}”",
   "再贴一条": "Paste another",
+  // Why there is nothing to save
+  "投递追踪里已经是这个状态，没有需要更新的内容": "Your tracker already says so. There is nothing to update.",
+  "投递追踪里的状态已经在这之后，不需要更新": "This application is already past that step. There is nothing to update.",
+  "投递追踪里没有这家公司的面试，不需要取消": "Your tracker has no interview at this company to cancel.",
+  "原文里的截止时间已经过去，没有需要更新的内容": "The deadline in the message has passed. There is nothing to update.",
   // Settings
   "把面试邀请、笔试和申请结果写进投递追踪。每次写入前都先请你确认。":
     "Bring interview invitations, tests and results into your application tracker. You are asked before every update.",

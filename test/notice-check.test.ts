@@ -97,6 +97,34 @@ test("a changed or canceled interview needs exactly one saved round", async () =
     "round two is saved at another time");
 });
 
+test("a test in the middle of the interviews adds its deadline; what is behind is left alone", async () => {
+  const { notices, apply, applications, reminders } = await dialog();
+  const saved = await apply("星河科技", "数据分析师", "interviewing");
+  const later = seen(await notices.check({ text: "【星河科技】请于12月27日18:00前完成在线测评" }));
+  await notices.save(later.update!.id);
+  assert.equal((await applications.getApplication(saved.id)).status, "interviewing");
+  assert.equal((await reminders.list(saved.id)).length, 1);
+  assert.equal(seen(await notices.check({ text: "【星河科技】你的简历已进入筛选阶段，请耐心等待" })).problem,
+    "投递追踪里的状态已经在这之后，不需要更新");
+  assert.equal(seen(await notices.check({ text: "【星河科技】原定的面试取消，抱歉。" })).problem,
+    "投递追踪里没有这家公司的面试，不需要取消");
+});
+
+test("a refusal about how the notice was read goes to the Agent", async () => {
+  const { notices, apply, interview } = await dialog();
+  const saved = await apply("星河科技", "数据分析师", "interviewing");
+  await interview(saved.id, "2026-12-28T14:00");
+  assert.equal(seen(await notices.check({ text: "【星河科技】邀请您12月28日14:00参加视频面试" })).problem,
+    "投递追踪里已有同一时间的面试（第 1 轮），不需要再次创建");
+  assert.equal(seen(await notices.check({
+    text: "【青岚网络】邀请您12月29日14:00参加面试", target: { companyName: "星河科技", roleName: "数据分析师" },
+  })).problem, "投递追踪里已经有「星河科技 · 数据分析师」，请选择那条投递");
+  // The calendar invitation in the mail says ten o'clock.
+  const mail = ["发件人：星河科技招聘 <hr@xinghe.example>", "主题：面试邀请", "", "邀请您12月30日14:00参加二面", "",
+    "日历邀请", "二面", "开始: 2026-12-30 10:00 (Asia/Shanghai)"].join("\n");
+  assert.equal((await notices.check({ text: mail })).recognized, false);
+});
+
 test("a chat message with a day counted from today asks the user to check it", async () => {
   const { notices, apply } = await dialog();
   const saved = await apply("星河科技", "数据分析师");

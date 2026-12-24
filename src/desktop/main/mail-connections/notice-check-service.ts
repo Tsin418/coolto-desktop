@@ -18,6 +18,10 @@ import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-t
 
 type Reading = NonNullable<NoticeReading["update"]>;
 
+/** Refusals the user can judge. Any other says that the notice may be read in another way. */
+const FOR_THE_USER = /^(?:投递追踪里|这条投递已结束|原文里的截止时间)/u;
+const NO_WAY_BACK = /^投递状态不能从/u;
+
 /**
  * Reads a pasted notice on this computer and saves it once the user has checked it in the dialog. No
  * model is asked; what is not certain is left for the Agent.
@@ -51,7 +55,9 @@ export class NoticeCheckService {
       const facts = summary.slice(1, -1).filter(({ value }) => value !== "—");
       return { ...base, update: { id: view.id, facts, warnings: warnings ?? [] }, problem: null };
     } catch (cause) {
-      return { ...base, update: null, problem: cause instanceof Error ? cause.message : String(cause) };
+      const reason = cause instanceof Error ? cause.message : "";
+      if (NO_WAY_BACK.test(reason)) return { ...base, update: null, problem: "投递追踪里的状态已经在这之后，不需要更新" };
+      return FOR_THE_USER.test(reason) ? { ...base, update: null, problem: reason } : { recognized: false, doubt: "kind" };
     }
   }
 
@@ -65,7 +71,10 @@ export class NoticeCheckService {
   async #inputFor(update: Reading, target: NoticeTarget, references: TrackerReferences): Promise<MailUpdateInput | null> {
     if (!("applicationId" in target)) return { ...asNew(update), newApplication: target };
     const rounds = await this.source.interviews.list(target.applicationId);
-    const value = forRounds(update, rounds, references);
+    const { status } = await this.source.applications.getApplication(target.applicationId);
+    // A test in the middle of the interviews is a task, no step back.
+    const testLater = update.change === "screening" && update.deadline && ["interviewing", "offer"].includes(status);
+    const value = testLater ? { ...update, change: "deadline_only" as const } : forRounds(update, rounds, references);
     return value && { ...value, applicationRef: references.application(target.applicationId) };
   }
 }
@@ -91,7 +100,9 @@ function forRounds(update: Reading, rounds: readonly InterviewRound[], reference
   });
   if (update.change === "interview_changed" || update.change === "interview_canceled") {
     if (open.length > 1) return null;
-    return open[0] ? about(open[0], update.change) : asNew(update);
+    if (open[0]) return about(open[0], update.change);
+    if (update.change === "interview_canceled") throw new Error("投递追踪里没有这家公司的面试，不需要取消");
+    return asNew(update);
   }
   const { interview } = update;
   if (update.change !== "interview_invited" || !interview?.startsAt) return update;

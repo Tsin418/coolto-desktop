@@ -2,7 +2,7 @@ const LINK = /https?:\/\/[^\s，。；、（）()【】《》"'<>]+/gu;
 const MEETING =
   /meeting\.tencent\.com|voovmeeting|zoom\.(?:us|com\.cn)|teams\.(?:microsoft|live)\.com|meet\.google\.com|(?:vc|meetings?)\.(?:feishu|larksuite)|meeting\.dingtalk|webex\.com|showmebug|nowcoder|mokahr/iu;
 /** Words in front of the link of an interview or a test; "查看隐私政策" has none of them. */
-const LEADS_THERE = /会议|链接|入会|面试|笔试|测评|作答|点击|进入|\b(?:join|link|meeting|interview|assessment|test)\b/iu;
+const LEADS_THERE = /地[点址]|会议|链接|入会|面试|笔试|测评|作答|点击|进入|\b(?:join|link|location|meeting|interview|assessment|test)\b/iu;
 
 /** Where the interview takes place, when the notice names one place for it. */
 export function noticePlace(text: string): string | undefined {
