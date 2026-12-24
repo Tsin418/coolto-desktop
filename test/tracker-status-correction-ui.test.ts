@@ -98,7 +98,7 @@ test("the menu of an open application offers the next steps and the correction",
   const view = await board(t, "interviewing");
   await view.button("推进状态")!.props.onClick();
   await settle();
-  assert.ok(view.button("转为Offer"));
+  assert.ok(view.button("转为 Offer"));
   await view.button("更正状态…")!.props.onClick();
   await settle();
   assert.deepEqual(stub("DialogSelect").options.map((item: any) => item.value),

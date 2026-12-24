@@ -15,11 +15,6 @@ export function createApplicationRecordApprovalDraft(
   },
 ): ApprovalDraft {
   const { jd, resume } = view;
-  const warnings = [
-    ...view.duplicate ? [resume
-      ? "同一岗位和简历已经有投递记录，确认是又投了一次再接受。"
-      : "这个岗位已经有投递记录，确认是又投了一次再接受。"] : [],
-  ];
   return {
     actionType: APPLICATION_RECORD_ACTION,
     scopeKey: `application-record:${jd?.id ?? view.id}`,
@@ -39,7 +34,9 @@ export function createApplicationRecordApprovalDraft(
         ...sent.contact ? [{ label: "联系人", value: sent.contact }] : [],
         ...sent.referralCode ? [{ label: "内推码", value: sent.referralCode }] : [],
       ],
-      ...warnings.length ? { warnings } : {},
+      ...view.duplicate ? { warnings: [resume
+        ? "同一岗位和简历已经有投递记录，确认是又投了一次再接受。"
+        : "这个岗位已经有投递记录，确认是又投了一次再接受。"] } : {},
     },
   };
 }
