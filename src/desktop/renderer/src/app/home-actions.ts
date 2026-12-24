@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { ref, watch } from "vue";
 
 import type { ApplicationReferenceOptions } from "@desktop/types";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
@@ -13,13 +13,14 @@ import type { AppShell } from "./use-app-shell";
 
 const IMPORT_REQUEST = "请把这份材料尽可能完整地沉淀到经历仓库，保留全部数字、关键产出和逻辑链。";
 
-type Shell = Pick<AppShell, "conversationAttachment" | "openPrimaryView" | "openTracker" | "openTrackerAsset"
-  | "send" | "toggleBrowser" | "trackerContext">;
+type Shell = Pick<AppShell, "conversationAttachment" | "current" | "openPrimaryView" | "openTracker" | "openTrackerAsset"
+  | "send" | "startJdAction" | "toggleBrowser" | "trackerContext">;
 
 /** What the cards of the empty chat do. Each one ends where the next step of an application is. */
 export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationReferenceOptions["jds"][number] | undefined; refresh(): Promise<void> }) {
   /** What just happened, or why it did not, above the cards. */
   const notice = ref<{ text: string; failed: boolean }>();
+  watch(() => shell.current.value?.id, () => { notice.value = undefined; });
 
   const actions: Record<HomeAction, () => void | Promise<void>> = {
     connectModel: () => connectModel(),
@@ -31,6 +32,10 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
       const job = home.nextJob();
       if (job) shell.openTrackerAsset("jd", job.id);
       else shell.openPrimaryView("library");
+    },
+    async writeResume() {
+      const job = home.nextJob();
+      if (job) await shell.startJdAction("generate", job.id, job.title, job.company);
     },
     recordApplication() {
       shell.openTracker();

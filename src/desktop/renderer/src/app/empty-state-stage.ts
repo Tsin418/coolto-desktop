@@ -5,6 +5,7 @@ export type EmptyStateStage =
   | "experience_intake"
   | "general_resume"
   | "job_target"
+  | "job_resume"
   | "application"
   | "active_search";
 
@@ -14,6 +15,8 @@ export interface EmptyStateFacts {
   experienceCount: number;
   generalResumeCount: number;
   deliveryResumeFileCount: number;
+  /** Written resumes that can be sent, the general ones included. */
+  resumeCount?: number;
   jdCount: number;
   applicationCount: number;
 }
@@ -33,8 +36,20 @@ export function resolveEmptyStateStage(
     facts.applicationCount === 0
   ) return "general_resume";
   if (facts.jdCount === 0) return "job_target";
-  if (facts.applicationCount === 0) return "application";
-  return "active_search";
+  if (facts.applicationCount > 0) return "active_search";
+  // There is a job, and nothing yet to apply with.
+  const resumes = (facts.resumeCount ?? facts.generalResumeCount) + facts.deliveryResumeFileCount;
+  return resumes === 0 ? "job_resume" : "application";
+}
+
+export function isAvailableResume(entry: ResumeLibraryEntry): boolean {
+  return entry.cloud ? entry.cloud.status !== "archived" : entry.local?.generationReady === true;
+}
+
+/** The job saved last. Ids of saved jobs begin with the time they were made; the list itself is sorted by title. */
+export function newestJob<Job extends { id: string }>(jobs: readonly Job[]): Job | undefined {
+  const age = ({ id }: Job) => id[14] === "7" ? id : "";
+  return [...jobs].sort((left, right) => age(right).localeCompare(age(left), "en"))[0];
 }
 
 export function isAvailableGeneralResume(

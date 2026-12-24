@@ -31,7 +31,7 @@ test("dates and the user's own text stay as they are", () => {
 
 test("a chat that waits for an answer shows the card, not the start screen above it", () => {
   const view = readFileSync("src/desktop/renderer/src/app/AppChatWorkspace.vue", "utf8");
-  assert.match(view, /v-if="current\.messages\.length === 0 && !running && !pendingApproval"/u);
+  assert.match(view, /v-if="emptyStages\.stage\.value && current\.messages\.length === 0 && !running && !pendingApproval"/u);
 });
 
 // After a restart a task shows its card again; the notice above it still said the card had expired.

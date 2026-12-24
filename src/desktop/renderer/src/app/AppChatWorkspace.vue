@@ -45,7 +45,7 @@ defineEmits<{
   composerFocus: [];
   composerSend: [text: string];
 }>();
-const emptyStages = useEmptyStateStages();
+const emptyStages = useEmptyStateStages(() => props.shell.current.value?.messages.length === 0);
 const home = useHomeActions(props.shell, { nextJob: () => emptyStages.nextJob.value, refresh: emptyStages.refresh });
 const {
   activeArtifactType,
@@ -111,7 +111,7 @@ const { continueLastRun, restartLastRun } = terminalActions({
           <div ref="scroller" class="message-scroller">
             <div v-if="current" class="message-stream">
               <EmptyState
-                v-if="current.messages.length === 0 && !running && !pendingApproval"
+                v-if="emptyStages.stage.value && current.messages.length === 0 && !running && !pendingApproval"
                 :stage="emptyStages.stage.value"
                 :job-title="emptyStages.nextJob.value?.title"
                 :notice="home.notice.value"

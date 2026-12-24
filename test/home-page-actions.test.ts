@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 
 import { loadComponent, mountSfc, registerSfc, settle } from "./support/tracker-sfc.js";
 
@@ -18,15 +18,18 @@ const { onOpenSettings, takeContinuation } = await import(`${renderer}settings/o
 function home(chosen?: "file" | "picture") {
   const calls: string[] = [];
   const trackerContext = ref<Record<string, unknown>>({});
+  const current = ref({ id: "chat-1" });
   const actions = useHomeActions({
+    current,
     conversationAttachment: { select: async () => chosen },
     openPrimaryView: (view: string) => calls.push(`view ${view}`),
     openTracker: () => { trackerContext.value = {}; calls.push("tracker"); },
     openTrackerAsset: (kind: string, id: string) => calls.push(`${kind} ${id}`),
     send: async (text: string) => { calls.push(`send ${text.slice(0, 8)}`); },
+    startJdAction: async (...request: unknown[]) => { calls.push(request.join(" ")); },
     toggleBrowser: () => calls.push("browser"), trackerContext,
   }, { nextJob: () => ({ id: "jd-1", title: "前端工程师" }), refresh: async () => { calls.push("refresh"); } });
-  return { ...actions, calls, trackerContext };
+  return { ...actions, calls, current, trackerContext };
 }
 
 test("without a model the page offers what works without one", async () => {
@@ -50,13 +53,16 @@ test("without a model the page offers what works without one", async () => {
 
 test("someone with a resume can go on with the file as it is", async () => {
   assert.equal(STAGE_SUGGESTIONS.experience_intake[0].action, "saveDeliveryResume");
-  const { run, calls, notice } = home();
+  const { run, calls, current, notice } = home();
   await run("saveDeliveryResume");
   assert.deepEqual(notice.value, { text: "文件打不开", failed: true });
   file = { id: "f", title: "我的简历" };
   await run("saveDeliveryResume");
   assert.deepEqual([notice.value.failed, calls], [false, ["refresh"]]);
   assert.match(notice.value.text, /《我的简历》/u);
+  current.value = { id: "chat-2" };
+  await nextTick();
+  assert.equal(notice.value, undefined, "it is not repeated above the next chat");
 });
 
 test("choosing the resume to sort sends it; a cancelled choice sends nothing", async () => {
@@ -83,6 +89,16 @@ test("the button to apply names the job and leads to it", async () => {
   const { run, calls } = home();
   await run("applyJob");
   assert.deepEqual(calls, ["jd jd-1"]);
+});
+
+test("a job without a resume gets one with one press", async () => {
+  const { root } = mountSfc(await loadComponent("EmptyState"), { stage: "job_resume", jobTitle: "前端工程师" });
+  await settle();
+  assert.equal(root.byTag("button")[0]!.text, "为“前端工程师”写一份简历");
+  assert.equal(STAGE_SUGGESTIONS.job_resume[0].action, "writeResume");
+  const { run, calls } = home();
+  await run("writeResume");
+  assert.deepEqual(calls.map((call: string) => call.trim()), ["generate jd-1 前端工程师"]);
 });
 
 test("on an ordinary day the first card is for a new job", () => {

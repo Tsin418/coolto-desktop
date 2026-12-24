@@ -20,7 +20,7 @@ const emit = defineEmits<{
 }>();
 
 const suggestions = computed(() => STAGE_SUGGESTIONS[props.stage]);
-const label = (item: Suggestion): string => item.action === "applyJob"
+const label = (item: Suggestion): string => item.title.includes("{title}")
   ? translateFormat(item.title, { title: props.jobTitle ?? translate("这个岗位") }) : translate(item.title);
 
 function run(item: Suggestion): void {

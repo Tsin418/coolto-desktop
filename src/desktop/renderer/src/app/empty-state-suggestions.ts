@@ -6,7 +6,7 @@ import type { EmptyStateStage } from "./empty-state-stage";
 
 /** What the page around the chat does; the rest of the cards write or send a message. */
 export type HomeAction =
-  | "connectModel" | "addJob" | "applyJob" | "recordApplication" | "saveDeliveryResume" | "importExperience"
+  | "connectModel" | "addJob" | "applyJob" | "writeResume" | "recordApplication" | "saveDeliveryResume" | "importExperience"
   | "openLibrary" | "openTracker" | "openBrowser";
 
 export interface Suggestion {
@@ -60,6 +60,12 @@ export const STAGE_SUGGESTIONS: Record<EmptyStateStage, Suggestion[]> = {
     record,
     { icon: ClipboardPaste, title: "自己填一个岗位", action: "addJob" },
   ],
+  job_resume: [
+    { icon: Sparkles, title: "为“{title}”写一份简历", action: "writeResume", primary: true },
+    useOwnResume,
+    pasteJob,
+    browse,
+  ],
   application: [
     { icon: Send, title: "投递“{title}”", action: "applyJob", primary: true },
     pasteJob,
@@ -90,8 +96,12 @@ export const STAGE_COPY: Record<EmptyStateStage, { title: string; description: s
     description: "先生成一份通用简历，或者粘贴一个岗位，为它单独写一份。",
   },
   job_target: {
-    title: "简历有了，接下来选岗位",
+    title: "接下来选一个岗位",
     description: "把岗位描述或链接粘贴进来，或者到招聘网站上找。",
+  },
+  job_resume: {
+    title: "岗位有了，接下来写简历",
+    description: "按你的经历为它写一份，写好就能投递。已经有简历的话，也可以直接用原件。",
   },
   application: {
     title: "可以投递了",
