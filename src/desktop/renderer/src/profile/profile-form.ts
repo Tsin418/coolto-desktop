@@ -156,7 +156,13 @@ function normalizeProfileTargets(drafts: readonly ProfileTargetDraft[]): CareerT
       target.idKind = "opaque";
     }
   }
-  const identities = targets.map((target) => JSON.stringify({ role: target.role, industries: target.industries, locations: target.locations }));
+  if (targets.some((target) => [target.industries, target.locations].some((items) =>
+    items.length > 20 || items.some((item) => [...item].length > 120)))) {
+    throw new Error("城市和行业各最多 20 个，每个最多 120 个字");
+  }
+  // The first direction is the main one until the user says otherwise.
+  if (targets[0] && !targets.some(({ isPrimary }) => isPrimary)) targets[0].isPrimary = true;
+  const identities = targets.map(careerTargetFingerprint);
   if (identities.some((value, index) => identities.indexOf(value) !== index)) throw new Error("求职目标不能重复");
   if (targets.filter((target) => target.isPrimary).length > 1) throw new Error("求职目标最多只能有一个主要目标");
   return targets;

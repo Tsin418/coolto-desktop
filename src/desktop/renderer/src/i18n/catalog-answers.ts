@@ -107,5 +107,6 @@ export const answersMessages: Record<string, string> = {
   "个人信息只保存在这台电脑上": "Your details are saved on this computer only",
   "撤销这次修改": "Undo this change",
   "放弃修改": "Discard changes",
+  "城市和行业各最多 20 个，每个最多 120 个字": "At most 20 cities and 20 industries, each with at most 120 characters",
   "每一项最多 120 个字": "Each item can have at most 120 characters",
 };

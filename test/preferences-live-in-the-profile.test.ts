@@ -76,6 +76,53 @@ test("places go before those of the main direction; a rule of another direction 
   assert.deepEqual((await preferences.listStored()).map(({ key }) => key), ["resume.tone"]);
 });
 
+test("one preference that does not fit keeps only itself out of the profile, and stays in use", async () => {
+  const words = Array.from({ length: 20 }, (_, index) => `旧词${index}`);
+  const { profiles, preferences } = await upgraded([
+    rule("resume.avoid_terms", ["赋能"]), rule("resume.bullet_style", "metric_first"), rule("job_search.work_mode", "remote"),
+  ], { resumeAvoidTerms: words });
+  const profile = await profiles.getUserProfile();
+  assert.deepEqual([profile.resumeBulletStyle, profile.workMode], ["metric_first", "remote"]);
+  assert.deepEqual(profile.resumeAvoidTerms, words, "a full list loses no word");
+  assert.deepEqual((await preferences.listStored()).map(({ value }) => value), [["赋能"]], "and neither does the preference");
+});
+
+test("places that make two directions the same leave one of them", async () => {
+  const { profiles, preferences } = await upgraded([rule("job_search.location_priority", ["上海"])],
+    { careerTargets: [target("产品经理", ["北京"], true), target("产品经理", ["上海", "北京"], false)] });
+  assert.deepEqual((await profiles.getUserProfile()).careerTargets!.map(({ locations, isPrimary }) => ({ locations, isPrimary })),
+    [{ locations: ["上海", "北京"], isPrimary: true }]);
+  assert.deepEqual(await preferences.listStored(), []);
+});
+
+test("a move cut short goes on with the preference that counted, not with a weaker one", async () => {
+  const main = target("产品经理", [], true);
+  const own = { kind: "resume", targetFingerprint: careerTargetFingerprint(main) };
+  const enqueue = PreferenceSyncStore.prototype.enqueueUpdate;
+  let left = 1;
+  PreferenceSyncStore.prototype.enqueueUpdate = function (...input) {
+    if (left === 0) throw new Error("the computer went off");
+    left -= 1;
+    return enqueue.apply(this, input);
+  };
+  try {
+    const { profiles, start } = await upgraded([rule("resume.tone", "restrained"), rule("resume.tone", "direct", own)],
+      { careerTargets: [main] });
+    PreferenceSyncStore.prototype.enqueueUpdate = enqueue;
+    const { preferences } = await start();
+    assert.equal((await profiles.getUserProfile()).resumeStyle, "direct");
+    assert.deepEqual(await preferences.listStored(), []);
+  } finally { PreferenceSyncStore.prototype.enqueueUpdate = enqueue; }
+});
+
+test("the assistant is told where a preference from the profile is changed", async () => {
+  const { preferences, preferenceProposals } = await upgraded([], { workMode: "remote" });
+  const [shown] = await preferences.listPreferences();
+  for (const change of ["prepareDisable", "prepareDelete", "prepareEnable"] as const) {
+    await assert.rejects(async () => preferenceProposals[change](shown!.id), /prepare_profile_update/u, change);
+  }
+});
+
 test("a habit confirmed in the conversation shows on the page at once", async () => {
   const { profiles, preferences, preferenceProposals } = await upgraded([], { resumeAvoidTerms: ["抓手"] });
   await preferenceProposals.execute((await preferenceProposals.prepareCreate(rule("resume.avoid_terms", ["赋能"]))).id);

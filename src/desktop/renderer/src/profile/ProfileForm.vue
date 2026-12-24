@@ -37,7 +37,7 @@ const missingNames = computed(() => joinWords(missing.value.map((field) => trans
 const setText = (field: keyof ProfileFormDraft, value: string): void => set(field, value as never);
 function toggleJobType(type: string): void {
   const chosen = draft.value!.jobTypes;
-  set("jobTypes", chosen.includes(type) ? chosen.filter((item) => item !== type) : [...chosen, type]);
+  set("jobTypes", PROFILE_JOB_TYPES.filter((item) => (item === type) !== chosen.includes(item)));
 }
 
 async function submit(): Promise<void> {

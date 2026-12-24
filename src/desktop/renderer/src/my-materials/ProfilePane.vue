@@ -11,12 +11,12 @@ defineProps<{
   openExperiences?: () => void;
 }>();
 const state = useProfileForm(desktopApi, { keepUnsaved: true });
-const { profile, dirty, busy, blocked, replaced, load, discard, undo } = state;
+const { profile, dirty, busy, blocked, replaced, load, refresh, discard, undo } = state;
 let stop: (() => void) | undefined;
 
 onMounted(() => {
   void load();
-  stop = desktopApi.data.onChanged(() => { if (!busy.value) void load(); });
+  stop = desktopApi.data.onChanged(() => { if (!busy.value) void refresh(); });
 });
 onBeforeUnmount(() => stop?.());
 </script>

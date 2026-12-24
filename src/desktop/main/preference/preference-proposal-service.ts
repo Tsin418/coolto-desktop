@@ -13,6 +13,7 @@ import {
 } from "./preference-sync-mapping.js";
 import { normalizeInput, normalizePartialInput } from "./preference-input.js";
 import { PreferenceSyncStore } from "./preference-sync-store.js";
+import { isProfileRule } from "./profile-rules.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { PreferenceSuggestionStore } from "../agent-task/preference-suggestion-store.js";
 
@@ -185,6 +186,8 @@ export class PreferenceProposalService {
   }
 
   #editable(id: string): LocalEntity {
+    // Read by the assistant, which has the ID from its list of preferences.
+    if (isProfileRule(id)) throw new Error("这条在个人信息里，用 prepare_profile_update 修改");
     const entity = this.preferences.currentEntity(id);
     if (entity.syncStatus === "conflict" || entity.syncStatus === "failed") {
       throw new Error("请先处理这条偏好的保存问题");

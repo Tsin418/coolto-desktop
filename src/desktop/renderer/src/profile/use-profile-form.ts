@@ -2,6 +2,8 @@ import { computed, onScopeDispose, ref } from "vue";
 
 import type { DesktopApi, ProfileContactView, ProfileWriteProposal } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { askAboutKeptText } from "../app/open-forms.js";
+import { translate } from "../i18n/locale.js";
 import { announceSaved } from "../lib/announce-saved.js";
 import {
   cloneProfileDraft, profileChanges, profileDraft, profileDraftEqual, profileFormErrors,
@@ -16,6 +18,9 @@ const blankTarget = (isPrimary: boolean): ProfileTargetDraft =>
 interface Edit { draft: ProfileFormDraft; baseline: ProfileFormDraft }
 /** What was typed on the page and not saved yet; still there after a look at another page. */
 let unsaved: Edit | undefined;
+/** Whether the page on screen has something to save. */
+let pageDirty: (() => boolean) | undefined;
+askAboutKeptText(() => unsaved || pageDirty?.() ? translate("个人信息") : undefined);
 
 /** One form for everything the user says about themselves: edited in place, saved at once. */
 export function useProfileForm(api: DesktopApi, options: { keepUnsaved?: boolean } = {}) {
@@ -32,21 +37,33 @@ export function useProfileForm(api: DesktopApi, options: { keepUnsaved?: boolean
   const dirty = computed(() => Boolean(draft.value && baseline.value) && !profileDraftEqual(draft.value!, baseline.value!));
   const blocked = computed(() => profile.value?.syncStatus === "conflict" || profile.value?.syncStatus === "failed");
 
+  let left = false;
   if (options.keepUnsaved) {
+    const isDirty = (): boolean => dirty.value;
+    pageDirty = isDirty;
     onScopeDispose(() => {
-      unsaved = dirty.value ? { draft: draft.value!, baseline: baseline.value! } : undefined;
+      left = true;
+      if (pageDirty === isDirty) pageDirty = undefined;
+      // Left before it was read: what an earlier visit kept is still the text to keep.
+      if (draft.value) unsaved = dirty.value ? { draft: draft.value, baseline: baseline.value! } : undefined;
     });
   }
 
-  async function load(): Promise<void> {
-    await run(async () => {
-      const current = await api.profile.get();
-      const edit = draft.value && baseline.value ? { draft: draft.value, baseline: baseline.value }
-        : options.keepUnsaved ? unsaved : undefined;
-      if (current.updatedAt !== profile.value?.updatedAt) replaced.value = undefined;
-      show(current, edit);
-      unsaved = undefined;
-    });
+  const load = (): Promise<boolean> => run(async () => take(await api.profile.get()));
+
+  /** Something else was saved. The fields stay usable meanwhile: a disabled one loses the cursor. */
+  async function refresh(): Promise<void> {
+    const current = await api.profile.get().catch(() => undefined);
+    if (current && !busy.value) take(current);
+  }
+
+  function take(current: ProfileContactView): void {
+    if (left) return;
+    const edit = draft.value && baseline.value ? { draft: draft.value, baseline: baseline.value }
+      : options.keepUnsaved ? unsaved : undefined;
+    if (current.updatedAt !== profile.value?.updatedAt) replaced.value = undefined;
+    show(current, edit);
+    if (options.keepUnsaved) unsaved = undefined;
   }
 
   /** Something else may have saved the profile meanwhile: only what was typed here stays on top. */
@@ -78,7 +95,11 @@ export function useProfileForm(api: DesktopApi, options: { keepUnsaved?: boolean
     : [...targets, blankTarget(!targets.some(({ isPrimary }) => isPrimary))]);
   const updateTarget = (id: string, field: "role" | "industries" | "locations", value: string): void =>
     setTargets((targets) => targets.map((target) => target.id === id ? { ...target, [field]: value } : target));
-  const removeTarget = (id: string): void => setTargets((targets) => targets.filter((target) => target.id !== id));
+  const removeTarget = (id: string): void => setTargets((targets) => {
+    const left = targets.filter((target) => target.id !== id);
+    return left.some(({ isPrimary }) => isPrimary) ? left
+      : left.map((target, index) => ({ ...target, isPrimary: index === 0 }));
+  });
   const setPrimary = (id: string): void =>
     setTargets((targets) => targets.map((target) => ({ ...target, isPrimary: target.id === id })));
 
@@ -130,7 +151,7 @@ export function useProfileForm(api: DesktopApi, options: { keepUnsaved?: boolean
 
   return {
     profile, draft, errors, busy, error, dirty, blocked, replaced, otherVersion,
-    load, set, discard, addTarget, updateTarget, removeTarget, setPrimary,
+    load, refresh, set, discard, addTarget, updateTarget, removeTarget, setPrimary,
     save, undo, showOtherVersion, takeOtherVersion,
   };
 }

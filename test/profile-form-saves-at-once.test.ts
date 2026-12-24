@@ -103,7 +103,7 @@ test("what was typed survives a look at another page and a change made elsewhere
 });
 
 test("a wrong value is explained at its field and nothing is saved", async () => {
-  const { root, type, save, unmount } = await open();
+  const { root, type, save, press, unmount } = await open();
   await type("contactEmail", "not an address");
   await type("expectedSalary", "目前 20K，期望 30K");
   await save();
@@ -112,6 +112,21 @@ test("a wrong value is explained at its field and nothing is saved", async () =>
   assert.equal(input(root, "contactEmail").focused, 1);
   assert.equal((await profile.getUserProfile()).expectedSalary, undefined);
   assert.match(root.text, /示例大学 · 本科 · 计算机科学/u, "the schools come from the experience library");
+  await press("放弃修改");
+  unmount();
+});
+
+test("filling in the dialog leaves the text waiting on the page alone", async () => {
+  const page = await open();
+  await page.type("availability", "两周内");
+  page.unmount();
+  const shown = await open(dialog, { request: { field: "phone" } });
+  assert.equal(input(shown.root, "availability")?.props.value ?? "", "", "the dialog shows what is saved");
+  await shown.type("currentTitle", "数据分析师");
+  shown.unmount();
+  const { root, press, unmount } = await open(pane, { again: true });
+  assert.equal(input(root, "availability").props.value, "两周内");
+  await press("放弃修改");
   unmount();
 });
 

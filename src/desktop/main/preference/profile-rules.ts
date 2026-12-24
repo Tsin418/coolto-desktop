@@ -14,6 +14,10 @@ import { createPreferenceSnapshot, updatePreferenceSnapshot } from "./preference
 import type { PreferenceSyncStore } from "./preference-sync-store.js";
 
 const PROFILE_RULE = "profile:";
+/** Places come last: they change the fingerprint by which the other rules name the direction. */
+const MOVED_KEYS = [
+  "resume.tone", "resume.bullet_style", "resume.avoid_terms", "job_search.work_mode", "job_search.location_priority",
+] as const satisfies readonly PreferenceKeyV1[];
 
 /** Such a rule is a field of the profile. It is changed there and cannot be saved as a rule. */
 export const isProfileRule = (id: string): boolean => id.startsWith(PROFILE_RULE);
@@ -38,7 +42,8 @@ export function profileRules(profile: UserProfile, ownerId: string): PreferenceV
 /**
  * Rules used to live beside the profile, in a list of their own. The ones in use become fields
  * of the profile, where the user sees and edits them; the saved rule is switched off, not
- * deleted. Rules of a career target that is not the primary one stay as they are.
+ * deleted. Rules of a career target that is not the primary one stay as they are, and so does
+ * one the profile has no room for: it goes on counting as a rule.
  */
 export async function moveRulesIntoProfile(stores: {
   preferences: PreferenceSyncStore; profiles: ProfileSyncStore; profileProposals: ProfileProposalService;
@@ -52,12 +57,21 @@ export async function moveRulesIntoProfile(stores: {
   const rules = saved.filter(({ scope }) => !scope.targetFingerprint || scope.targetFingerprint === fingerprint)
     .sort((left, right) => rank(right) - rank(left) || right.priority - left.priority ||
       right.confirmedAt.localeCompare(left.confirmedAt));
+  for (const key of MOVED_KEYS) {
+    await moveRules(stores, rules.filter((rule) => rule.key === key)).catch(() => undefined);
+  }
+}
+
+/** All rules of one key, the one that counts first. */
+async function moveRules(stores: Parameters<typeof moveRulesIntoProfile>[0], rules: readonly PreferenceV1[]): Promise<void> {
   if (!rules.length) return;
+  const { profile } = await stores.profiles.getProfileContext();
   const changes = changesFrom(rules.filter(({ expiresAt }) => !expiresAt || Date.parse(expiresAt) > Date.now()), profile);
   if (JSON.stringify(mergeProfile(profile, changes)) !== JSON.stringify(profile)) {
     await stores.profileProposals.execute((await stores.profileProposals.prepareUpdate(changes)).id);
   }
-  for (const rule of rules) {
+  // The one that counts goes last, so a weaker one can never take its place after a sudden stop.
+  for (const rule of [...rules].reverse()) {
     stores.preferences.enqueueUpdate(createUuidV7(), stores.preferences.currentEntity(rule.id),
       updatePreferenceSnapshot(rule, { status: "disabled" }, new Date().toISOString()));
   }
@@ -88,9 +102,9 @@ function withPlaces(targets: readonly CareerTargetV1[], places: readonly string[
     return [{ id: randomUUID(), idKind: "opaque", role: null, industries: [], locations: [...places], isPrimary: true }];
   }
   const locations = union(places, main.locations);
-  return targets.map((target) => target !== main || JSON.stringify(locations) === JSON.stringify(main.locations) ? target
+  const same = careerTargetFingerprint({ ...main, locations });
+  return targets.filter((target) => target === main || careerTargetFingerprint(target) !== same).map((target) => target !== main || JSON.stringify(locations) === JSON.stringify(main.locations) ? target
     : { ...target, locations, ...(target.idKind === "opaque" ? {} : { id: randomUUID(), idKind: "opaque" as const }) });
 }
 
-const union = (first: readonly string[], second: readonly string[]): string[] =>
-  [...new Set([...first, ...second])].slice(0, 20);
+const union = (first: readonly string[], second: readonly string[]): string[] => [...new Set([...first, ...second])];
