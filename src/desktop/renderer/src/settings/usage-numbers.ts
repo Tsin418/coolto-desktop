@@ -1,4 +1,4 @@
-import type { AiUsagePrice, AiUsageRow } from "@desktop/types";
+import type { AiUsagePrice, AiUsageRow } from "../../../shared/types/ai-usage.js";
 
 /** 1234567 as "1,234,567". */
 export const count = (value: number, locale: string): string => value.toLocaleString(locale);
@@ -12,9 +12,10 @@ export function priceOf(prices: readonly AiUsagePrice[], row: Pick<AiUsageRow, "
   return prices.find((price) => price.server === row.server && price.model === row.model);
 }
 
-/** In the money the user's prices are in. Undefined without a price for this model. */
+/** In the money the user's prices are in. Undefined unless every side that was used has a price. */
 export function estimate(row: AiUsageRow, price: AiUsagePrice | undefined): number | undefined {
-  if (!price) return undefined;
+  // Counting a missing price as free would show less than was spent.
+  if (!price || (price.inputPrice === undefined && row.input) || (price.outputPrice === undefined && row.output)) return undefined;
   return (row.input * (price.inputPrice ?? 0) + row.output * (price.outputPrice ?? 0)) / 1_000_000;
 }
 

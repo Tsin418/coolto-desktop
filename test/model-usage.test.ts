@@ -14,6 +14,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
   if (specifier === "electron") return { url: "data:text/javascript,export const app = {};", shortCircuit: true };
   return next(specifier, context);
 }`)}`);
+const { estimate } = await import("../src/desktop/renderer/src/settings/usage-numbers.js");
 const { AiUsageStore, clearStoredAiUsage } = await import("../src/desktop/main/ai-usage/usage-store.js");
 
 clearProviderEnv();
@@ -92,4 +93,11 @@ test("prices are the user's own, a damaged file starts again, and clearing leave
   await clearStoredAiUsage(directory);
   assert.deepEqual((await store.view()).today, []);
   await assert.rejects(readFile(join(directory, "ai-usage", "usage.json")));
+});
+
+test("a price given for one side only does not make the other side free", () => {
+  const row = { server: "s", model: "m", input: 1_000_000, output: 500_000, cacheRead: 0 } as Parameters<typeof estimate>[0];
+  assert.equal(estimate(row, { server: "s", model: "m", inputPrice: 2 }), undefined);
+  assert.equal(estimate(row, { server: "s", model: "m", inputPrice: 2, outputPrice: 8 }), 6);
+  assert.equal(estimate({ ...row, output: 0 }, { server: "s", model: "m", inputPrice: 2 }), 2);
 });

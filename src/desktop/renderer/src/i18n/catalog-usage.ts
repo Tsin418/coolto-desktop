@@ -16,7 +16,7 @@ export const usageMessages: Record<string, string> = {
   "{count} 次失败": "{count} failed",
   "服务商没有返回": "Not reported by the service",
   "估算合计 {amount}": "Estimated total {amount}",
-  "没填单价的模型没有算进去。以服务商账单为准。": "Models without a price are left out. Your service's bill is what counts.",
+  "单价没填全的模型没有算进去。以服务商账单为准。": "Models without both prices are left out. Your service's bill is what counts.",
   "按你填的单价估算，以服务商账单为准。": "Estimated from your prices. Your service's bill is what counts.",
   "填单价，估算花了多少（可选）": "Enter prices to estimate the cost (optional)",
   "每百万 token 多少钱，看服务商的价格页。输入里命中缓存的部分一般更便宜，这里按同一个单价算，所以估算偏高。":

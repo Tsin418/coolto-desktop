@@ -24,6 +24,10 @@ const error = ref<string>();
 const rows = computed<AiUsageRow[]>(() => view.value?.[period.value as Period] ?? []);
 const prices = computed(() => view.value?.prices ?? []);
 const priced = computed(() => rows.value.some((row) => priceOf(prices.value, row)));
+const amountOf = (row: AiUsageRow) => {
+  const amount = estimate(row, priceOf(prices.value, row));
+  return amount === undefined ? "—" : money(amount, localeCode());
+};
 const total = computed(() => {
   const amounts = rows.value.map((row) => estimate(row, priceOf(prices.value, row)));
   return { amount: amounts.reduce<number>((sum, value) => sum + (value ?? 0), 0),
@@ -83,14 +87,14 @@ onMounted(refresh);
               <td>{{ cacheShare(row) }}</td>
             </template>
             <td v-else colspan="3">{{ row.unreported ? $t('服务商没有返回') : '—' }}</td>
-            <td v-if="priced">{{ priceOf(prices, row) ? money(estimate(row, priceOf(prices, row))!, localeCode()) : '—' }}</td>
+            <td v-if="priced">{{ amountOf(row) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <p v-if="priced" class="ai-usage-total">
       {{ $tf('估算合计 {amount}', { amount: money(total.amount, localeCode()) }) }}
-      <span>{{ total.partial ? $t('没填单价的模型没有算进去。以服务商账单为准。') : $t('按你填的单价估算，以服务商账单为准。') }}</span>
+      <span>{{ total.partial ? $t('单价没填全的模型没有算进去。以服务商账单为准。') : $t('按你填的单价估算，以服务商账单为准。') }}</span>
     </p>
     <UsagePrices v-if="view?.month.length" :rows="view.month" :prices="prices" @save="save" />
   </section>
