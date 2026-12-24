@@ -124,6 +124,24 @@ test("Today offers a mailbox to those who applied somewhere, until they do not w
   again.unmount();
 });
 
+test("a mailbox that can no longer be read can be let go of, and one that is lost later is told again", async () => {
+  stored.clear();
+  const today = (state: Partial<MailboxState>) => show("MailFoundNotices", { api: host({ state }).api, now: Date.now(), offer: true });
+  const first = await today({ lost: true });
+  assert.match(first.root.text, /以前连接的邮箱读不出来了/u);
+  first.root.byTag("button").find((node) => node.props["aria-label"] === "不再显示")!.props.onClick({});
+  await settle();
+  assert.equal(first.root.text.trim(), "");
+  first.unmount();
+  const next = await today({ lost: true });
+  assert.equal(next.root.text.trim(), "");
+  next.unmount();
+  (await today({ mailboxes: [box()] })).unmount();
+  const later = await today({ lost: true });
+  assert.match(later.root.text, /以前连接的邮箱读不出来了/u);
+  later.unmount();
+});
+
 test("a found mail opens the check already filled in, and is dealt with once it is saved", async () => {
   const { api, calls } = host();
   const texts: string[] = [];

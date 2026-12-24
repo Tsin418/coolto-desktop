@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MailPlus, RefreshCw, TriangleAlert, X } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { openSettings } from "../settings/open-settings";
@@ -22,10 +22,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [notice: { id: string; text: string }] }>();
 const HINT = "coolto-mailbox-hint";
+const LOST = "coolto-mailbox-lost";
 const mail = useMailboxes(props.api, true);
 const { state, found, error } = mail;
 const connecting = ref(false);
 const hintClosed = ref(localStorage.getItem(HINT) === "closed");
+const lostClosed = ref(localStorage.getItem(LOST) === "closed");
 const opening = ref<string>();
 /** One the user has to do something about, or that nothing could be read from for a day. */
 const unread = computed(() => state.value?.mailboxes.find((item) => item.stopped) ??
@@ -37,6 +39,18 @@ function closeHint(): void {
   hintClosed.value = true;
   localStorage.setItem(HINT, "closed");
 }
+/** Whoever wants no mailbox any more is not reminded of the old one, nor offered a new one. */
+function closeLost(): void {
+  lostClosed.value = true;
+  localStorage.setItem(LOST, "closed");
+  closeHint();
+}
+// Connected again since: when that one is lost too, it is news.
+watch(() => state.value?.mailboxes.length, (count) => {
+  if (!count) return;
+  lostClosed.value = false;
+  localStorage.setItem(LOST, "");
+});
 async function open(id: string): Promise<void> {
   opening.value = id;
   try { emit("open", { id, text: await props.api.mailboxes.text(id) }); }
@@ -67,10 +81,12 @@ async function open(id: string): Promise<void> {
       </li>
     </TodaySection>
 
-    <p v-if="state.lost" class="mail-found-line attention" role="status">
+    <p v-if="state.lost && !lostClosed" class="mail-found-line attention" role="status">
       <TriangleAlert :size="14" aria-hidden="true" />
       <span>{{ $t('以前连接的邮箱读不出来了，请重新连接。') }}</span>
       <button class="today-text-button" type="button" @click="openSettings('connections')">{{ $t('去处理') }}</button>
+      <button class="today-icon" type="button" :aria-label="$t('不再显示')" :title="$t('不再显示')" @click="closeLost">
+        <X :size="14" aria-hidden="true" /></button>
     </p>
     <p v-else-if="unread" class="mail-found-line attention" role="status">
       <TriangleAlert :size="14" aria-hidden="true" />
