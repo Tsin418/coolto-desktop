@@ -3,7 +3,7 @@ export function desktopErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const cleaned = message
     .replace(/^Error invoking remote method '[^']+':\s*/u, "")
-    .replace(/^Error:\s*/u, "");
+    .replace(/^(?:[A-Z]\w*)?Error:\s*/u, "");
 
   if (/insufficient_credits|余额不足|(?<!\d)402(?!\d)/iu.test(cleaned)) {
     return "模型服务账户余额不足，请到服务商处充值后再试。";

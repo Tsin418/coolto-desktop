@@ -2,6 +2,7 @@ import type { BrowserWindow, IpcMain } from "electron";
 
 import { jobSiteLinks } from "../../../job-search/job-sites.js";
 import type { UserServicesResolver } from "../user-services.js";
+import { scheduleChecks } from "./check-schedule.js";
 import { createJobSearchService } from "./create-job-search-service.js";
 import { addressInput, dismissInput, filterInput, idInput, idsInput, queryInput, searchInput } from "./job-search-input.js";
 import type { JobSearchService } from "./job-search-service.js";
@@ -11,10 +12,6 @@ export const JOB_SEARCH_IPC_CHANNELS = [
   "job-search:dismiss", "job-search:follow", "job-search:unfollow", "job-search:check", "job-search:set-company-filter",
   "job-search:set-watch", "job-search:seen", "job-search:board",
 ] as const;
-
-/** Late enough to stay out of the way of the start. */
-const FIRST_CHECK_MS = 25_000;
-const LOOK_AGAIN_MS = 30 * 60_000;
 
 export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "current">): void {
   let made: { owner: object; service: JobSearchService } | undefined;
@@ -52,8 +49,5 @@ export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, se
   ipcMain.handle("job-search:board", async (_event, address: unknown) => (await service()).board(addressInput(address)));
 
   // Nothing is asked for a user who follows no company or switched the check off.
-  const checkDue = () => { void service().then((current) => current.checkDue()).catch(() => undefined); };
-  const first = setTimeout(checkDue, FIRST_CHECK_MS);
-  const regular = setInterval(checkDue, LOOK_AGAIN_MS);
-  window.once("closed", () => { clearTimeout(first); clearInterval(regular); });
+  scheduleChecks(window, () => { void service().then((current) => current.checkDue()).catch(() => undefined); });
 }

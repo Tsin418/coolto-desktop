@@ -4,11 +4,13 @@ import test from "node:test";
 import type { JdFormInput, JdWriteProposal } from "../src/jd/library-types.js";
 import { findDuplicateJd } from "../src/jd/duplicates.js";
 import { CompanyBoards } from "../src/job-search/board-reader.js";
-import { PoliteJobFetcher } from "../src/job-search/job-reader.js";
+import { JobSourceError, PoliteJobFetcher } from "../src/job-search/job-reader.js";
 import { JobSearch } from "../src/job-search/search.js";
 import type { SavedSearchState } from "../src/job-search/search-state.js";
+import { scheduleChecks } from "../src/desktop/main/job-search/check-schedule.js";
 import { dismissInput, idsInput, searchInput } from "../src/desktop/main/job-search/job-search-input.js";
 import { JobSearchService } from "../src/desktop/main/job-search/job-search-service.js";
+import { desktopErrorMessage } from "../src/desktop/renderer/src/chat/desktop-error-message.js";
 import type { JobSearchResult, JobSearchState } from "../src/desktop/shared/types.js";
 import { fakeJobSites, fixture } from "./support/job-source-fixtures.js";
 
@@ -167,4 +169,30 @@ test("what the page sends is checked", () => {
   assert.throws(() => idsInput([]), /先选择/u);
   assert.throws(() => idsInput(Array.from({ length: 51 }, String)), /最多处理 50/u);
   assert.deepEqual(dismissInput({ jobIds: ["a", "a"], dismissed: true }), { jobIds: ["a"], dismissed: true });
+});
+
+test("the page shows what went wrong without the name of the error", () => {
+  for (const error of [new JobSourceError("请稍后再试"), new TypeError("请稍后再试"), new Error("请稍后再试")]) {
+    // How Electron hands an error of the main process to the page.
+    assert.equal(desktopErrorMessage(new Error(`Error invoking remote method 'job-search:follow': ${String(error)}`)), "请稍后再试");
+  }
+});
+
+test("the regular check runs until the window closes and never keeps the program running", (context) => {
+  const timers = () => process.getActiveResourcesInfo().filter((name) => name === "Timeout").length;
+  const before = timers();
+  scheduleChecks({ once: (_event, close) => { close(); } }, () => undefined);
+  scheduleChecks({ once: () => undefined }, () => undefined);
+  assert.equal(timers(), before);
+
+  context.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  let [checks, close] = [0, () => {}];
+  scheduleChecks({ once: (_event, listener) => { close = listener; } }, () => { checks += 1; });
+  context.mock.timers.tick(60_000);
+  assert.equal(checks, 1, "soon after the start");
+  context.mock.timers.tick(60 * 60_000);
+  assert.equal(checks, 3);
+  close();
+  context.mock.timers.tick(60 * 60_000);
+  assert.equal(checks, 3);
 });

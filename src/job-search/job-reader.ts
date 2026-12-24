@@ -14,11 +14,13 @@ export interface JobReaderLimits {
   maxBytes?: number;
 }
 
-/** What went wrong, in words for the user; `status` says what the site answered. */
+/**
+ * What went wrong, in words for the user; `status` says what the site answered.
+ * It has no name of its own: Electron puts the name of an error in front of the words.
+ */
 export class JobSourceError extends Error {
   public constructor(message: string, public readonly status?: number, options?: ErrorOptions) {
     super(message, options);
-    this.name = "JobSourceError";
   }
 }
 
