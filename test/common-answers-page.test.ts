@@ -54,6 +54,7 @@ test("an empty page offers the usual questions, and one click starts an answer t
   const { root, unmount } = await open();
   await press(root, "请做一个自我介绍");
   assert.equal(field(root, "question").value, "请做一个自我介绍");
+  assert.equal(button(root, "请做一个自我介绍"), undefined, "the question being answered is not offered again");
   field(root, "answer").type("我是一名产品经理。");
   await submit(root);
   assert.deepEqual(calls, ["save new 我是一名产品经理。 []"]);

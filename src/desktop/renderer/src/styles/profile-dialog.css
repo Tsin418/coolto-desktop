@@ -1,7 +1,8 @@
 .profile-dialog {
   width: min(920px, calc(100vw - 48px));
-  height: min(640px, calc(100vh - 48px));
-  max-height: min(640px, calc(100vh - 48px));
+  /* Below the window buttons (48px): this dialog is wide enough to reach them. */
+  height: min(640px, calc(100vh - 100px));
+  max-height: min(640px, calc(100vh - 100px));
   padding: 0;
   overflow: hidden;
   display: flex;

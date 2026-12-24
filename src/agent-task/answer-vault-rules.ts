@@ -32,6 +32,12 @@ const STATED_FACT = new RegExp([
   "(?<![\\d-])\\d{3}-\\d{2}-\\d{4}(?![\\d-])",
 ].join("|"), "iu");
 
+/** Under "期望薪资" a number after "目前" is today's pay, although no word says so. */
+const PAY_NOW = new RegExp([
+  "(?:目前|当前|现在|现有|上一?(?:份|家|个)|之前|以前|原来)(?:(?!期望|希望|预期|要求)[^\\d，,。；;]){0,8}\\d",
+  "\\b(?:current(?:ly)?|now|previous(?:ly)?)\\b(?:(?!expect|hop|want|look)[^\\d,.;]){0,24}\\d",
+].join("|"), "iu");
+
 /**
  * The words that keep an answer from being stored, or undefined when it may be. The user fills
  * these fields in on the page each time, so neither the app nor the model holds them.
@@ -42,7 +48,7 @@ export function refusedAnswerWords(input: {
   const question = ordinaryWords(input.question);
   const answer = ordinaryWords(input.answer);
   const isText = (ANSWER_TEXT_CATEGORIES as readonly string[]).includes(input.category);
-  return askedFor(question) ?? (isText
+  return askedFor(question) ?? (input.category === "salary_range" ? PAY_NOW.exec(answer)?.[0] : undefined) ?? (isText
     ? STATED_FACT.exec(answer)?.[0] ?? findPayHistory(answer)
     : askedFor(answer) ?? STATED_FACT.exec(answer)?.[0]);
 }

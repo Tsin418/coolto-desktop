@@ -1,5 +1,8 @@
 /* What the user says about themselves: the page "个人信息" and the dialog over other pages. */
 .profile-pane { min-height: 0; flex: 1; height: 100%; overflow-y: auto; }
+/* A field reached with the Tab key stops above the bar with the save button. */
+.profile-pane,
+.profile-dialog-body { scroll-padding-bottom: 84px; }
 .profile-page { max-width: 860px; margin: 0 auto; padding: 18px 24px 0; }
 
 .profile-form { display: flex; flex-direction: column; gap: 28px; }

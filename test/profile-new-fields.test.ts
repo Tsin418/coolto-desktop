@@ -60,8 +60,9 @@ test("cities keep the order the user wrote them in", async () => {
 
 test("the profile takes no identity data, no current pay and no unknown value", () => {
   for (const changes of [
-    { expectedSalary: "目前薪资 20K" }, { availability: "110101199001011234" }, { languages: ["性别：男"] }, { certificates: ["身份证 110101199001011234"] },
+    { expectedSalary: "目前薪资 20K" }, { expectedSalary: "目前 20K，期望 30K" }, { expectedSalary: "currently 20k" }, { availability: "110101199001011234" }, { languages: ["性别：男"] }, { certificates: ["身份证 110101199001011234"] },
   ]) assert.throws(() => profileChanges(changes), /不保存证件号码/u, JSON.stringify(changes));
+  assert.doesNotThrow(() => profileChanges({ availability: "目前在职，2 周内到岗" }));
   assert.throws(() => profileChanges({ workMode: "moon" }), /不支持/u);
   assert.throws(() => profileChanges({ certificates: "CET-6" }), /列表/u);
   assert.throws(() => profileChanges({ expectedPay: "1" }), /未知字段/u);

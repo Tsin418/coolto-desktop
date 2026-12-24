@@ -33,7 +33,7 @@ export function useCommonAnswers(api: DesktopApi) {
     const answers = shown.value.filter((item) => item.category === category);
     return answers.length ? [{ category, label: ANSWER_CATEGORY_LABELS[category], answers }] : [];
   }));
-  const suggestions = computed(() => openSuggestions(items.value));
+  const suggestions = computed(() => openSuggestions(editing.value ? [...items.value, editing.value] : items.value));
 
   async function load(): Promise<void> {
     error.value = undefined;

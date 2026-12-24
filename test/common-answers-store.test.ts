@@ -76,7 +76,9 @@ test("ordinary sentences about work are not taken for sensitive ones", () => {
     "在大学组织残疾人志愿服务，带领 20 人的团队。", "I embrace change and disabled a slow feature flag.",
     "负责密码学课程的助教工作", "在中央民族大学读书时做过学生会工作", "希望三年内成为技术负责人",
   ]) assert.equal(refusedAnswerWords({ category: "self_introduction", question: "请做一个自我介绍", answer }), undefined, answer);
-  assert.equal(refusedAnswerWords({ category: "salary_range", question: "期望薪资是多少？", answer: "25-30K，14 薪" }), undefined);
+  const pay = (answer: string) => refusedAnswerWords({ category: "salary_range", question: "期望薪资是多少？", answer });
+  for (const answer of ["25-30K，14 薪", "目前期望 30K", "现居上海，30K"]) assert.equal(pay(answer), undefined, answer);
+  for (const answer of ["目前 20K，期望 30K", "上一份 18K", "currently 20k"]) assert.ok(pay(answer), answer);
 });
 
 test("the host checks what the page sends", () => {

@@ -29,7 +29,7 @@ const FIELDS: ReadonlyArray<{ key: TargetField; label: string; example: string }
           <span>{{ $t(field.label) }}</span>
           <input
             :value="target[field.key]" :maxlength="field.key === 'role' ? 120 : 600" :placeholder="$t(field.example)"
-            autocomplete="off" :disabled="disabled"
+            autocomplete="off" :disabled="disabled" :aria-invalid="Boolean(error)"
             @input="emit('update', target.id, field.key, ($event.target as HTMLInputElement).value)"
           >
         </label>

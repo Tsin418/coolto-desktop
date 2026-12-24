@@ -36,7 +36,7 @@ export function splitItems(line: string): string[] {
 export function extrasErrors(draft: ProfileExtrasDraft): Partial<Record<keyof ProfileExtrasDraft, string>> {
   const errors: Partial<Record<keyof ProfileExtrasDraft, string>> = {};
   for (const key of [...TEXTS, "certificates", "languages"] as const) {
-    if (refusedProfileWords(draft[key]) !== undefined) errors[key] = PROFILE_REFUSED;
+    if (refusedProfileWords(draft[key], key === "expectedSalary") !== undefined) errors[key] = PROFILE_REFUSED;
   }
   for (const key of LISTS) {
     const items = splitItems(draft[key]);

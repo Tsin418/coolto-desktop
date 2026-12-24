@@ -86,12 +86,12 @@ function text(value: unknown, label: string): string | null {
   if ([...normalized].length > TEXT_LIMIT) throw new Error(`${label}最多 ${TEXT_LIMIT} 个字`);
   // These are filled into forms; the words to avoid are not, and may name a sensitive subject.
   if (label === "避用词") assertSafePreferenceValue(normalized);
-  else if (refusedProfileWords(normalized) !== undefined) throw new Error(PROFILE_REFUSED);
+  else if (refusedProfileWords(normalized, label === "期望薪资") !== undefined) throw new Error(PROFILE_REFUSED);
   return normalized || null;
 }
 
-export function refusedProfileWords(value: string): string | undefined {
-  return refusedAnswerWords({ category: "salary_range", question: "", answer: value });
+export function refusedProfileWords(value: string, isPay: boolean): string | undefined {
+  return refusedAnswerWords({ category: isPay ? "salary_range" : "availability", question: "", answer: value });
 }
 
 function list(value: unknown, label: string): string[] {

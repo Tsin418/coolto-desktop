@@ -43,7 +43,7 @@ function toggleJobType(type: string): void {
 async function submit(): Promise<void> {
   if (await save(props.contactRequired === true)) return emit("saved");
   await nextTick();
-  focusField(Object.keys(errors.value)[0]);
+  form.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 }
 function focusField(field: string | undefined): void {
   const found = field ? form.value?.querySelector<HTMLElement>(`[data-profile-field="${field}"]`) : undefined;
@@ -81,7 +81,7 @@ defineExpose({ focusField, showSection });
           <ProfileTextField
             v-for="field in PROFILE_FORM_FIELDS" :key="field.key" :field="field.key" :label="field.label"
             :value="draft[field.key]" :disabled="busy" :error="errors[field.key]" :type="field.type ?? 'text'"
-            :autocomplete="field.autocomplete" :required="field.required" @update="setText"
+            :autocomplete="field.autocomplete" :required="field.required && contactRequired" @update="setText"
           />
         </div>
       </section>
