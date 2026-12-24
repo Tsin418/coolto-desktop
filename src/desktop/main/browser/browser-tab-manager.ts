@@ -1,16 +1,15 @@
 import type { BrowserWindow } from "electron";
 
 import type {
-  BrowserLocale,
   BrowserShellState,
   BrowserState,
 } from "../../shared/types.js";
 import { browserChromeHeightDip } from
   "../../../browser/browser-agent-inspector-layout.js";
-import { BrowserTab } from "./browser-tab.js";
+import { BrowserTab, type BrowserTabPresentationContext } from "./browser-tab.js";
 import { BrowserScriptPopupBudget, type BrowserPagePopup } from "./browser-popup-policy.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
-import type { BrowserHomeTaskSnapshot } from "./browser-home-page.js";
+import { pageTrail } from "./browser-current-job.js";
 
 const IDLE_STATE: BrowserState = {
   isOpen: false,
@@ -39,11 +38,7 @@ export class BrowserTabManager {
   public constructor(
     private readonly window: BrowserWindow,
     private readonly onChange: () => void,
-    private readonly presentation: {
-      locale: () => BrowserLocale;
-      theme: () => "light" | "dark";
-      homeTask: () => BrowserHomeTaskSnapshot | null;
-    },
+    private readonly presentation: BrowserTabPresentationContext,
     private readonly shortcutRouter: BrowserShortcutRouter,
     private readonly shouldFocusPage: () => boolean = () => true,
     private readonly openTask: () => void = () => undefined,
@@ -83,11 +78,7 @@ export class BrowserTabManager {
 
   /** The addresses that led to this page, the latest first, also through the tab it was opened from. */
   public trail(tabId: string): string[] {
-    const tab = this.tab(tabId);
-    if (!tab || tab.view.webContents.isDestroyed()) return [];
-    const history = tab.view.webContents.navigationHistory;
-    const own = history.getAllEntries().slice(0, history.getActiveIndex() + 1).map(({ url }) => url).reverse();
-    return [...own, ...this.#cameFrom.get(tabId) ?? []].slice(0, 40);
+    return pageTrail(this.tab(tabId)?.view.webContents, this.#cameFrom.get(tabId));
   }
 
   public closeTab(tabId: string): void {

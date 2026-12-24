@@ -9,6 +9,7 @@ import { BrowserTabFaviconState } from "../../../browser/browser-tab-favicon.js"
 import { normalizeBrowserNavigationUrl } from "../../../browser/browser-navigation-url.js";
 import type { BrowserLocale, BrowserLoadPhase, BrowserTabState } from "../../shared/types.js";
 import { browserErrorUrl, isBrowserErrorUrl, isBrowserInternalUrl } from "./browser-error-page.js";
+import type { HomeJob } from "./browser-home-jobs.js";
 import {
   browserHomeUrl,
   browserHomeTaskKey,
@@ -31,7 +32,7 @@ import {
 export interface BrowserTabPresentationContext {
   locale: () => BrowserLocale;
   theme: () => "light" | "dark";
-  homeTask: () => BrowserHomeTaskSnapshot | null;
+  homeTask: () => BrowserHomeTaskSnapshot | null; homeJobs?: () => readonly HomeJob[];
 }
 
 type BrowserFailureRecord = ReturnType<typeof browserNavigationFailureRecord>;
@@ -164,7 +165,7 @@ export class BrowserTab {
   public refreshHomeTask(): void {
     const url = this.#contents.getURL();
     if (!isBrowserHomeUrl(url, this.#internalToken)) return;
-    const nextKey = browserHomeTaskKey(this.presentation.homeTask());
+    const nextKey = browserHomeTaskKey(this.presentation.homeTask(), this.presentation.homeJobs?.());
     if (nextKey !== this.#homeTaskKey) this.#navigate(this.#homeUrl());
   }
   public setBounds(bounds: Rectangle): void { this.view.setBounds(bounds); }
@@ -210,9 +211,10 @@ export class BrowserTab {
   }
   #homeUrl(): string {
     const task = this.presentation.homeTask();
-    this.#homeTaskKey = browserHomeTaskKey(task);
+    const jobs = this.presentation.homeJobs?.();
+    this.#homeTaskKey = browserHomeTaskKey(task, jobs);
     return browserHomeUrl(this.presentation.theme(), this.presentation.locale(),
-      this.#internalToken, task);
+      this.#internalToken, task, jobs);
   }
   #navigate(url: string): void {
     this.#failed = null;

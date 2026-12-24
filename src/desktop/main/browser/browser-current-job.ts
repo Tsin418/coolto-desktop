@@ -1,3 +1,5 @@
+import type { WebContents } from "electron";
+
 import type { JdRecord } from "../../../api/types.js";
 import { sameJobUrl } from "../../../jd/duplicates.js";
 
@@ -6,6 +8,13 @@ export type JobOfPages = (trail: readonly string[]) => Promise<SavedJobOfPage | 
 
 /** Numbers and ids long enough to name one posting, on its own page as on the page of its form. */
 const POSTING_ID = /\d{6,}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/giu;
+
+export function pageTrail(contents: WebContents | undefined, before: readonly string[] = []): string[] {
+  if (!contents || contents.isDestroyed()) return [];
+  const history = contents.navigationHistory;
+  const own = history.getAllEntries().slice(0, history.getActiveIndex() + 1).map(({ url }) => url).reverse();
+  return [...own, ...before].slice(0, 40);
+}
 
 /** The saved job behind the open form: one of the pages the user came from, the latest first. */
 export function jobOfTrail(trail: readonly string[], saved: readonly JdRecord[]): JdRecord | undefined {

@@ -11,7 +11,7 @@ import { hostText } from "../host-language.js";
 import { getBrowserSession } from "./browser-session.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import { BrowserTabManager } from "./browser-tab-manager.js";
-import type { BrowserHomeTaskSnapshot } from "./browser-home-page.js";
+import type { BrowserHomeSources } from "./browser-home-jobs.js";
 import { windowSizeFor } from "../window-size.js";
 
 /**
@@ -20,11 +20,9 @@ import { windowSizeFor } from "../window-size.js";
  * 配置集中在此。
  */
 
-export interface BrowserWindowFactoryDeps {
+export interface BrowserWindowFactoryDeps extends BrowserHomeSources {
   theme: () => "light" | "dark";
   locale: () => BrowserLocale;
-  homeTask: () => BrowserHomeTaskSnapshot | null;
-  openTask: () => void;
   shortcutRouter: BrowserShortcutRouter;
   shouldFocusPage: () => boolean;
   onCreated: (tabs: BrowserTabManager, window: BrowserWindow) => void;
@@ -60,9 +58,11 @@ export function createBrowserWindow(
     locale: deps.locale,
     theme: deps.theme,
     homeTask: deps.homeTask,
+    homeJobs: () => deps.homeJobs.list(),
   }, deps.shortcutRouter, deps.shouldFocusPage, deps.openTask);
   deps.onCreated(tabs, window);
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.on("focus", () => { void deps.homeJobs.refresh(); });
   window.on("resize", () => tabs.layout());
   window.on("maximize", () => deps.onLayoutChange());
   window.on("unmaximize", () => deps.onLayoutChange());

@@ -3,6 +3,7 @@ import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { readJobPage } from "../../../jd/page/read-job-page.js";
 import type { BrowserSaveJobInput } from "../../shared/types/browser-jobs.js";
 import { jobOfTrail, resumeForJob, type JobOfPages, type ResumeOfJob } from "./browser-current-job.js";
+import { jobsToApplyTo } from "./browser-home-jobs.js";
 import { BROWSER_JOBS_CHANNELS } from "./browser-ipc-channels.js";
 import { BrowserJobCapture, type JobLibrary } from "./browser-job-capture.js";
 import type { BrowserWindowManager } from "./browser-window-manager.js";
@@ -10,7 +11,12 @@ import type { BrowserWindowManager } from "./browser-window-manager.js";
 const MAX_NAME = 300;
 const MAX_SELECTED = 100;
 
-type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "fillPageForm" | "forms" | "jobOfPage">;
+interface LibrarySources {
+  jds: JobLibrary;
+  resumes: { listResumes(): Promise<ResumeOfJob[]> };
+  applications: { listApplications(options: { limit: number }): Promise<{ items: Array<{ jdId: string | null }> }> };
+}
+type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "forms">;
 
 export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, library: () => Promise<JobLibrary>): void {
   const C = BROWSER_JOBS_CHANNELS;
@@ -34,13 +40,23 @@ export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, libr
   on(C.openInApp, (jdId) => {
     if (typeof jdId === "string" && jdId && jdId.length <= 200) manager.requestInApp({ kind: "open-job", jdId });
   });
-  on(C.fillForm, () => manager.fillPageForm());
+  on(C.fillForm, () => manager.forms.fill());
   on(C.record, () => { void recordApplication(manager); });
-  on(C.dismissNotice, () => manager.forms.dismiss());
+  on(C.dismissNotice, () => manager.forms.guide.dismiss());
+}
+
+/** Lets the browser window look things up in the library of the user who is signed in. */
+export function connectJobLibrary(manager: BrowserWindowManager, sources: () => Promise<LibrarySources>): void {
+  manager.forms.setJobLookup(jobLookup(sources));
+  manager.homeJobs.connect(async () => {
+    const { jds, applications } = await sources();
+    const [saved, applied] = await Promise.all([jds.listJds({ limit: 500 }), applications.listApplications({ limit: 500 })]);
+    return jobsToApplyTo(saved.items, applied.items);
+  });
 }
 
 /** Finds the saved job behind the pages of a tab, and the resume made for it. */
-export function jobLookup(sources: () => Promise<{ jds: JobLibrary; resumes: { listResumes(): Promise<ResumeOfJob[]> } }>): JobOfPages {
+export function jobLookup(sources: () => Promise<Omit<LibrarySources, "applications">>): JobOfPages {
   return async (trail) => {
     const { jds, resumes } = await sources();
     const job = jobOfTrail(trail, (await jds.listJds({ limit: 500, includeArchived: true })).items);
@@ -52,10 +68,10 @@ export function jobLookup(sources: () => Promise<{ jds: JobLibrary; resumes: { l
 
 /** Only opens the form of the main window. The application is recorded when the user saves it there. */
 async function recordApplication(manager: JobsHost): Promise<void> {
-  const found = await manager.jobOfPage();
+  const found = await manager.forms.jobOfPage();
   if (!found) return;
   const { page, job } = found;
-  manager.forms.dismiss();
+  manager.forms.guide.dismiss();
   manager.requestInApp({ kind: "record-application", initial: {
     deliveryMethod: "form_fill", source: "browser", appliedAt: new Date().toISOString(), targetUrl: job?.url ?? page.url,
     ...(job ? { jdId: job.jdId, roleName: job.title, companyName: job.company, ...(job.resume ? { resumeId: job.resume.id } : {}) } : {}),
