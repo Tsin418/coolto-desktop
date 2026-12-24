@@ -104,8 +104,8 @@ export const hostErrorMessages: Record<string, string> = {
     "This resume is archived or below standard and cannot be uploaded. Choose another one or improve it first",
   "同一岗位和简历已有投递记录，请到投递追踪核对后再处理":
     "This job and resume already have an application. Check it in the tracker first",
-  "Agent 任务本地状态无法读取（文件损坏或系统密钥已变化），已保留原文件；其它功能不受影响":
-    "The saved state of Agent tasks cannot be read: the file is damaged or the system key has changed. The file was kept and everything else works",
+  "后台任务的记录读不出来（文件损坏或系统密钥已变化），原文件已保留；其他功能不受影响":
+    "The saved background tasks cannot be read: the file is damaged or the system key has changed. The file was kept and everything else works",
   // Updates and clearing data
   "更新包没有 SHA-512 校验值，已停止下载": "The update has no SHA-512 checksum, so the download was stopped",
   "更新包校验失败：SHA-512 不匹配": "The update failed its check: the SHA-512 checksum does not match",

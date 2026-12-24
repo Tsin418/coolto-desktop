@@ -38,7 +38,7 @@ const { recentLocalDiagnostics } = await import("../src/diagnostics/local-event-
 const { localScopeKey } = await import("../src/privacy/local-scope.js");
 
 const API = "https://api.example.com";
-const UNREADABLE = /Agent 任务本地状态无法读取/u;
+const UNREADABLE = /后台任务的记录读不出来/u;
 test.after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
 
 function harness(ownerId: string) {

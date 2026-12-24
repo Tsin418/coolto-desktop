@@ -32,7 +32,7 @@ export function createAgentTaskLifecycleTools(
   };
   return [
     {
-      name: "task_checkpoint", label: "保存 Agent 任务检查点",
+      name: "task_checkpoint", label: "保存任务进度",
       description:
         "保存当前通用任务进度和已处理事件/回执游标，不结束 run；不得包含密码、OTP、Cookie、" +
         "完整 DOM、邮件正文或业务资产副本。",
@@ -43,7 +43,7 @@ export function createAgentTaskLifecycleTools(
       },
     },
     {
-      name: "task_wait", label: "等待 Agent 任务条件",
+      name: "task_wait", label: "等到下一次检查",
       description:
         "由 Agent 决定任务等待 timer/external event/approval/takeover/answer。" +
         "必须是本条 assistant message 的唯一工具调用；成功后结束当前 run。",
@@ -56,7 +56,7 @@ export function createAgentTaskLifecycleTools(
       },
     },
     {
-      name: "task_need_user", label: "请求用户处理 Agent 任务",
+      name: "task_need_user", label: "请你处理一下",
       description:
         "任务需要用户回答、接管或审批时进入等待；不替用户生成答案。" +
         "必须是本条 assistant message 的唯一工具调用。",
@@ -77,7 +77,7 @@ export function createAgentTaskLifecycleTools(
       },
     },
     {
-      name: "task_complete", label: "结束 Agent 任务",
+      name: "task_complete", label: "结束任务",
       description:
         "由 Agent 声明任务完整或部分完成，并冻结最终检查点。" +
         "必须是本条 assistant message 的唯一工具调用。",

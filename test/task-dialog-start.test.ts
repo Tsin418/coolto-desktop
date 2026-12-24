@@ -9,12 +9,12 @@ import { expiryAfterFirstRun, MAX_VALID_DAYS, taskExpiry } from "../src/agent-ta
 import { agentTaskReview, type TaskReviewLine } from "../src/agent-task/task-review.js";
 import { registerAgentTaskIpc } from "../src/desktop/main/agent-task/agent-task-ipc.js";
 import { AgentTaskProposalService } from "../src/desktop/main/agent-task/agent-task-proposal-service.js";
-import {
-  loopExpiry1_7_30Options, loopExpiry7And30Options, loopMailPollIntervalOptions,
-} from "../src/desktop/renderer/src/agent-tasks/loop-select-options.js";
 import { createPrepareAgentTaskTool } from "../src/tools/prepare-agent-task.js";
 import type { AgentTaskProposalView } from "../src/desktop/shared/types.js";
 
+// A computed name keeps the pages out of the Node type check.
+const { loopExpiry1_7_30Options, loopExpiry7And30Options, loopMailPollIntervalOptions } = await import(
+  "../src/desktop/renderer/src/" + "agent-tasks/loop-select-options.js") as any;
 const DAY = 86_400_000;
 
 function world() {

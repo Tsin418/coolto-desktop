@@ -114,7 +114,7 @@ function keydown(event: KeyboardEvent): void {
           <label><input v-model="includeConversations" type="checkbox" /> {{ $t('对话和匹配报告') }}</label>
           <label><input v-model="includeDrafts" type="checkbox" /> {{ $t('简历草稿与检查点') }}</label>
           <label><input v-model="includeFiles" type="checkbox" /> {{ $t('上传的材料和原始简历文件') }}</label>
-          <label><input v-model="includeTasks" type="checkbox" /> {{ $t('Agent 任务摘要（只供查看，不会恢复）') }}</label>
+          <label><input v-model="includeTasks" type="checkbox" /> {{ $t('后台任务摘要（只供查看，不会恢复）') }}</label>
         </fieldset>
 
         <p class="privacy-data-note">{{ $t('不包含 AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联，换电脑后需要重新设置。') }}</p>

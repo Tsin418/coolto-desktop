@@ -23,7 +23,7 @@ export function projectBrowserAgentChrome(
   const requiredUserAction = deriveRequiredAction(facts, phase, delegation?.state ?? null);
   const commandPending = Boolean(facts.commandPending);
   return {
-    goal: safeText(facts.task.goal, 4_000, "Agent 任务"),
+    goal: safeText(facts.task.goal, 4_000, "后台任务"),
     phase,
     control: facts.control === "user" ? "user" : "agent",
     summary: phaseSummary(phase, facts, currentAction?.label ?? null),
@@ -138,7 +138,7 @@ function phaseSummary(
     queued: "任务等待启动", paused: "Agent 已暂停", revoked: "任务授权已撤销",
     expired: "任务或授权已过期", completed: "任务已完成", partial: "任务已部分完成",
     failed: "任务执行失败", stopped: "任务已停止",
-  } as Partial<Record<BrowserAgentPhase, string>>)[phase] ?? "Agent 任务";
+  } as Partial<Record<BrowserAgentPhase, string>>)[phase] ?? "后台任务";
 }
 function waitingSummary(reason: BrowserAgentProjectionFacts["task"]["waitingReason"]): string {
   if (reason === "approval") return "等待你确认";
