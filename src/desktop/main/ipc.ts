@@ -29,6 +29,7 @@ import {
   registerJobAssetIpc,
 } from "./job-assets/job-asset-ipc.js";
 import { JD_IPC_CHANNELS, registerJdIpc } from "./jd-library/jd-ipc.js";
+import { JOB_SEARCH_IPC_CHANNELS, registerJobSearchIpc } from "./job-search/job-search-ipc.js";
 import { JobAssetReadService } from "./job-assets/job-asset-read-service.js";
 import { registerResumeMaintenanceIpc, RESUME_MAINTENANCE_IPC_CHANNELS } from "./job-assets/resume-maintenance-ipc.js";
 import { withTargetJob } from "./job-assets/resume-targets.js";
@@ -105,7 +106,7 @@ export function registerDesktopIpc(
     ...RESUME_DRAFT_IPC_CHANNELS,
     ...LIBRARY_IPC_CHANNELS,
     ...APPLICATION_IPC_CHANNELS,
-    ...JOB_ASSET_IPC_CHANNELS, ...JD_IPC_CHANNELS, ...RESUME_MAINTENANCE_IPC_CHANNELS,
+    ...JOB_ASSET_IPC_CHANNELS, ...JD_IPC_CHANNELS, ...JOB_SEARCH_IPC_CHANNELS, ...RESUME_MAINTENANCE_IPC_CHANNELS,
     ...EXPERIENCE_IPC_CHANNELS,
     ...TRACKER_CHILD_IPC_CHANNELS,
     ...PROFILE_IPC_CHANNELS,
@@ -197,6 +198,7 @@ export function registerDesktopIpc(
     );
   });
   registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
+  registerJobSearchIpc(ipcMain, window, services);
   registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(
     (await servicesForCurrentUser()).resumes,
     () => createElectronResumeDraftRepository(workspace.apiBaseUrl, workspace.requireOwner().id),

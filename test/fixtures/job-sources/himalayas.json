@@ -1,0 +1,50 @@
+{
+ "totalCount": 470,
+ "jobs": [
+  {
+   "title": "Engineering Experts — Planning AI Project",
+   "companyName": "Vetto",
+   "employmentType": "Contractor",
+   "minSalary": null,
+   "maxSalary": null,
+   "currency": "USD",
+   "salaryPeriod": "annual",
+   "locationRestrictions": [],
+   "description": "<h3>🏢 About <a href=\"https://himalayas.app/companies/vetto\">Vetto</a>\n</h3><p><a href=\"https://himalayas.app/companies/vetto\">Vetto</a>",
+   "pubDate": 1796002832,
+   "expiryDate": 1801186831,
+   "applicationLink": "https://himalayas.app/companies/vetto/jobs/engineering-experts-planning-ai-project?utm_source=api",
+   "guid": "https://himalayas.app/companies/vetto/jobs/engineering-experts-planning-ai-project"
+  },
+  {
+   "title": "Mechanical Design Engineer — Aerospace CNC Parts",
+   "companyName": "micro1",
+   "employmentType": "Contractor",
+   "minSalary": 90,
+   "maxSalary": 155,
+   "currency": "USD",
+   "salaryPeriod": "hourly",
+   "locationRestrictions": [],
+   "description": "<p><strong>Role Title:</strong> Mechanical Design Engineer — Aerospace CNC Parts</p><p><strong>Role Type:</strong> Contractor</p><p><strong>Location:</strong> Fully remote</p><h3>Opportunity Snapshot</h3><p><strong>Pay:</strong> $90 - $155/hour</p><p><strong>Engagement:</strong> Project-based, hourly tracked per task</p><p><strong>Location:</strong> Fully remote, no geographic restrictions</p>",
+   "pubDate": 1796216564,
+   "expiryDate": 1800674455,
+   "applicationLink": "https://himalayas.app/companies/micro1/jobs/mechanical-design-engineer-aerospace-cnc-parts?utm_source=api",
+   "guid": "https://himalayas.app/companies/micro1/jobs/mechanical-design-engineer-aerospace-cnc-parts"
+  },
+  {
+   "title": "🌍 Mechanical Engineering Expert, Remote- Contract",
+   "companyName": "Xperteez Technology",
+   "employmentType": "Contractor",
+   "minSalary": null,
+   "maxSalary": null,
+   "currency": "USD",
+   "salaryPeriod": "annual",
+   "locationRestrictions": [],
+   "description": "<p><strong>Role Title: </strong>Mechanical Engineering Expert</p><p><strong>Location:</strong> Global, fully remote</p><p><strong>Job Type:</strong> Contract (~15 hours per week)</p><p><strong>Schedule: </strong>Flexible—you choose the hours and days you work, including weekends if desired</p><h3>Required Skills:</h3><ul>\n<li><h3>Python</h3></li>\n<li><h3>Mechanical Engineering</h3></li>\n</ul>",
+   "pubDate": 1795084029,
+   "expiryDate": 1800266637,
+   "applicationLink": "https://himalayas.app/companies/xperteez-technology/jobs/mechanical-engineering-expert-remote-contract?utm_source=api",
+   "guid": "https://himalayas.app/companies/xperteez-technology/jobs/mechanical-engineering-expert-remote-contract"
+  }
+ ]
+}

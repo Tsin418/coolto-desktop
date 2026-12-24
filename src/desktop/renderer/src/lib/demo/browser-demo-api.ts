@@ -3,6 +3,7 @@ import type { DesktopApi } from "@desktop/types";
 import { createDemoApplicationApi } from "./demo-application-api";
 import { createDemoJobAssetsApi } from "./demo-job-assets-api";
 import { createDemoBrowserApi } from "./demo-browser-api";
+import { createDemoJobSearchApi } from "./demo-job-search-api";
 import { createDemoChatApis } from "./demo-chat-api";
 import { createDemoPreferenceApi } from "./demo-preference-api.js";
 import { createDemoMaterialApi } from "./demo-material-api.js";
@@ -68,6 +69,7 @@ export function createBrowserDemoApi(): DesktopApi {
       releaseDeleted: async () => ({ removed: 0, kept: 0 }),
       onOpenInterview: () => () => undefined,
     },
+    jobSearch: createDemoJobSearchApi(now),
     onboarding: {
       status: async () => ({ version: 1, state: "completed", step: "completed", conversationId: null, completedAt: new Date().toISOString() }),
       start: async () => ({ status: { version: 1, state: "completed", step: "completed", conversationId: null, completedAt: new Date().toISOString() }, conversation: null }),

@@ -1,0 +1,57 @@
+{
+ "offset": 0,
+ "limit": 100,
+ "totalFound": 428,
+ "content": [
+  {
+   "id": "744000168856449",
+   "name": "项目研发工程师/Project Engineer for Drill Bits_PT",
+   "company": {
+    "identifier": "BoschGroup",
+    "name": "Bosch Group"
+   },
+   "releasedDate": "2026-12-24T06:20:48.217Z",
+   "location": {
+    "city": "Hangzhou",
+    "region": "Zhejiang",
+    "country": "cn",
+    "postalCode": "310000",
+    "remote": false,
+    "hybrid": false,
+    "latitude": "30.2741",
+    "longitude": "120.1551",
+    "fullLocation": "Hangzhou, Zhejiang, China"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "ref": "https://api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168856449"
+  },
+  {
+   "id": "744000168854819",
+   "name": "项目研发工程师/Project Engineer for Hand Tools_PT",
+   "company": {
+    "identifier": "BoschGroup",
+    "name": "Bosch Group"
+   },
+   "releasedDate": "2026-12-24T05:44:40.001Z",
+   "location": {
+    "city": "Hangzhou",
+    "region": "Zhejiang",
+    "country": "cn",
+    "postalCode": "310000",
+    "remote": false,
+    "hybrid": false,
+    "latitude": "30.2741",
+    "longitude": "120.1551",
+    "fullLocation": "Hangzhou, Zhejiang, China"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "ref": "https://api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168854819"
+  }
+ ]
+}
