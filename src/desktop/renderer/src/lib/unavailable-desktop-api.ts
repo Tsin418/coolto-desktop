@@ -117,6 +117,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
     jobAssets: {
       get: unavailable,
       readJobPage: unavailable,
+      pastedSource: unavailable,
       prepareJdCreate: unavailable,
       prepareJdUpdate: unavailable,
       prepareJdStatus: unavailable,

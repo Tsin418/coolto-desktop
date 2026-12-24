@@ -15,6 +15,7 @@ import { polishMessages } from "./catalog-polish.js";
 import { sheetMessages } from "./catalog-sheet.js";
 import { usageMessages } from "./catalog-usage.js";
 import { replyMessages } from "./catalog-replies.js";
+import { pasteMessages } from "./catalog-paste.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -35,4 +36,5 @@ export const mainlineMessages: Record<string, string> = {
   ...sheetMessages,
   ...usageMessages,
   ...replyMessages,
+  ...pasteMessages,
 };

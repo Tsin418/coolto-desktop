@@ -29,6 +29,8 @@ export interface JobAssetsDesktopApi {
   get(): Promise<JobRepositorySnapshot>;
   /** Reads the job behind a public link into the form; nothing is saved. */
   readJobPage(url: string): Promise<JobPage>;
+  /** The page a text just pasted was copied from; null when the clipboard does not say or it is a list or chat. */
+  pastedSource(text: string): Promise<string | null>;
   prepareJdCreate(input: JdFormInput): Promise<JdWriteProposal>;
   prepareJdUpdate(input: { jdId: string; changes: JdFormInput }): Promise<JdWriteProposal>;
   prepareJdStatus(input: { jdId: string; archived: boolean }): Promise<JdWriteProposal>;

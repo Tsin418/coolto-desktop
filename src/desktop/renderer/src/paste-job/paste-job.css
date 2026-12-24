@@ -1,0 +1,23 @@
+.browser-copy-tip,
+.jd-page-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.jd-page-note .repository-link-action { display: inline; }
+
+.job-collected {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  max-width: min(560px, calc(100vw - 32px));
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  background: var(--surface-float);
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font-size: 13px;
+}
+.job-collected span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-collected button { flex: none; }

@@ -18,6 +18,8 @@ import {
 } from "../job-assets/jd-form";
 import { jobOptionLabel } from "../job-assets/job-repository-labels";
 import { useJdSource } from "../job-assets/use-jd-source";
+import { useJdTextInput } from "../job-assets/use-jd-text-input";
+import type { JdSeed } from "../paste-job/paste-seed";
 import DialogMissing from "./DialogMissing.vue";
 import JdLinkList from "./JdLinkList.vue";
 import JdPicture from "./JdPicture.vue";
@@ -25,6 +27,8 @@ import JdSourceHelp from "./JdSourceHelp.vue";
 
 const props = defineProps<{
   jd?: JobRepositoryJd | undefined;
+  /** What was pasted or dropped outside the form, to start a new job with. */
+  seed?: JdSeed | undefined;
   /** What is left of a text with several jobs, after one of them was saved. */
   parts?: PostingPart[] | undefined;
   /** Set when a similar job is already saved and the user has to decide. */
@@ -67,6 +71,10 @@ const pictures = ref<InstanceType<typeof JdPicture>>();
 const linkInput = ref<HTMLInputElement>();
 const titleInput = ref<HTMLInputElement>();
 const companyInput = ref<HTMLInputElement>();
+const { original, closed, typedIn, fillFrom, onPaste, onRepeat, onDrop, useOriginal } = useJdTextInput({
+  form, typed, source, editing: Boolean(props.jd), seed: props.seed,
+  pictures, textInput, titleInput, companyInput, saveButton,
+});
 const duplicate = computed(() => props.proposal?.duplicate);
 const count = computed(() => requirementCount(form.value));
 const requirementText = computed(() => count.value
@@ -97,38 +105,9 @@ watch(() => form.value.rawText, () => {
   if (!props.jd) form.value = fillFromText(form.value, typed);
 });
 
-/** After a whole posting is pasted, the cursor waits in the first name the text did not state. */
-async function onPaste(event: ClipboardEvent): Promise<void> {
-  // A copied table or document carries a picture of itself beside its text; the text is what was meant.
-  if (!props.jd && !event.clipboardData?.getData("text/plain").trim() && pictures.value?.take(event.clipboardData?.files)) {
-    event.preventDefault();
-    return;
-  }
-  const text = event.target as HTMLTextAreaElement;
-  const whole = text.selectionStart === 0 && text.selectionEnd === text.value.length;
-  if (props.jd || !whole) return;
-  source.forget();
-  await new Promise((resolve) => { setTimeout(resolve); });
-  await nextTick();
-  if (!form.value.rawText.trim()) return;
-  if (!form.value.title.trim()) titleInput.value?.focus();
-  else if (!form.value.company.trim()) companyInput.value?.focus();
-}
-
-function onDrop(event: DragEvent): void {
-  if (!props.jd && pictures.value?.take(event.dataTransfer?.files)) event.preventDefault();
-}
-
-/** The button that was pressed is gone or disabled afterwards, so the cursor goes on to what is next. */
-async function fillFrom(action: Promise<void>): Promise<void> {
-  await action;
-  await nextTick();
-  if (choices.value.length && chosen.value === undefined) return;
-  if (form.value.rawText.trim()) (form.value.title.trim() ? saveButton : titleInput).value?.focus();
-}
-
 /** A cleared field may be filled from the text again. */
 function onInput(field: JdFormField): void {
+  typedIn(field);
   if (props.jd || form.value[field].trim()) typed.add(field);
   else typed.delete(field);
 }
@@ -156,6 +135,7 @@ function closeFromOutside(): void {
       role="dialog"
       aria-modal="true"
       aria-labelledby="jd-dialog-title"
+      @paste="onRepeat"
       @submit.prevent="proposal ? emit('confirm') : emit('save', toJdFormInput(form), rest)"
     >
       <template v-if="proposal && duplicate">
@@ -169,8 +149,13 @@ function closeFromOutside(): void {
         <div class="tracker-form-stack">
           <label>
             <span>{{ $t('岗位描述') }} *</span>
-            <textarea ref="textInput" v-model="form.rawText" autofocus :rows="links.length ? 5 : 8" maxlength="50000" required @paste="onPaste" @drop="onDrop" />
+            <textarea ref="textInput" v-model="form.rawText" :autofocus="!seed" :rows="links.length ? 5 : 8" maxlength="50000" required @paste="onPaste" @drop="onDrop" />
           </label>
+          <p v-if="closed" class="jd-page-note" role="status">{{ $tf('页面上写着“{notice}”，请确认还要不要收下。', { notice: closed }) }}</p>
+          <p v-if="original" class="jd-page-note" role="status">
+            {{ $t('已从整页文字里取出这个岗位，请核对。') }}
+            <button type="button" class="repository-link-action" @click="useOriginal">{{ $t('改用整页原文') }}</button>
+          </p>
           <JdPicture v-if="!jd" ref="pictures" v-model="form.rawText" />
         </div>
         <JdLinkList v-if="links.length" :links="links" @saved="emit('listed')" />
@@ -183,6 +168,7 @@ function closeFromOutside(): void {
           :browser-helps="browserHelps"
           :choices="choices"
           :chosen="chosen"
+          :tip="!jd && !form.rawText.trim()"
           @read="fillFrom(source.read($event))"
           @choose="fillFrom(source.choose($event))"
           @saved="emit('listed')"
