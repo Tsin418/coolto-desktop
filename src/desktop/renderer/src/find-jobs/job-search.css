@@ -64,9 +64,10 @@
 .job-search-tools { margin: 10px 4px 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); font-size: 11.5px; }
 .job-search-tools > .dialog-select { width: 142px; margin-left: auto; }
 .job-search-tools > .dialog-select + .dialog-select { margin-left: 0; }
-.job-search-tools > .job-search-pay { width: 170px; }
+/* The class of a select sits on its button, so the box around it is found by what it holds. */
+.job-search-tools > .dialog-select:has(> .job-search-pay) { width: 182px; flex: none; }
 .job-search-pay-note { margin: 0 4px 6px; color: var(--muted); font-size: 11px; }
-.job-search-tools .dialog-select-trigger { height: 30px; padding: 0 9px; border-radius: 8px; font-size: 11.5px; }
+.job-search-tools .dialog-select-trigger { height: 30px; padding: 0 30px 0 9px; border-radius: 8px; font-size: 11.5px; }
 .job-search-tools label { display: inline-flex; align-items: center; gap: 5px; }
 .job-search-empty { padding: 40px 20px; color: var(--muted); font-size: 12px; line-height: 1.7; text-align: center; }
 .job-search-empty strong { color: var(--text); font-size: 13px; }
@@ -101,7 +102,7 @@
 .found-job-fit li.warning { color: var(--text); font-weight: 600; }
 .job-search-help { margin: 12px 4px 0; padding: 12px 14px; border-radius: 9px; background: var(--surface); color: var(--text-soft); font-size: 12px; line-height: 1.7; }
 .job-search-help p { margin: 0; }
-.job-search-help-failed .small-secondary-button { margin-inline-start: 6px; }
+.job-search-help-failed .small-secondary-button { display: block; margin-top: 6px; }
 .job-search-help > div { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .job-search-help .small-secondary-button { background: var(--bg); }
 .found-job-loading { margin: 24px 0 0; color: var(--muted); font-size: 12px; }
