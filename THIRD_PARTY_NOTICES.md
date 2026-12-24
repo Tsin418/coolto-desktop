@@ -35,7 +35,7 @@ fc05d89ab31d8b4e226910f16a8bcbf78e43bae3e2580bb5feefd052efdab363  chi_sim.traine
 ## Included in packaged builds
 
 - **Electron** 43.10.1: MIT. It contains Chromium, Node.js and other components. Their notices are in `LICENSE` and `LICENSES.chromium.html` in Electron's distribution (`node_modules/electron/dist/`) and must stay with any package you distribute.
-- **Production npm packages**: listed below. `electron-builder.yml` copies them into the app.
+- **Production npm packages**: listed below. `electron-builder.yml` copies into the app what runs from them; of packages whose code is bundled into the app, it copies the licence files and `package.json`.
 - **Native module `coolto-core`** (Windows and macOS packages only): Coolto code that links Rust crates. The direct ones are `aes-gcm`, `napi`, `napi-derive` and `napi-build`; `native/coolto-core/Cargo.lock` pins all of them. That file holds no licence data and the crate sources were not available locally, so their licences are **not confirmed**.
 
 ## Direct dependencies

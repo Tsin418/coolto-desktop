@@ -193,6 +193,9 @@ Gatekeeper 对带隔离标记的应用的判断，不作为通过条件。安装
 - 密文缺少 `CLTOENC1` header、尺寸异常或可直接检出受保护提示词；
 - loader 超出合理上限，暗示主逻辑重新进入明文 loader；
 - Rust 模块缺失、过小、缺少 `runProtectedMain` 或暴露明文解密接口；
+- 主进程包或 OCR 子进程运行时 require 的包（含子依赖、数据文件）不在包里，或某个生产依赖的许可证文件丢失
+  （`scripts/support/packaged-runtime-modules.mjs`，`verify-release-hardening` 和打包功能检查的 bundled files 都会跑）。
+  `electron-builder.yml` 的 `files` 排除只在界面用或已打进主进程包的依赖；新增排除前先跑这项检查；
 - ASAR integrity、OnlyLoadAppFromAsar、Cookie encryption 等预期 Fuse 状态漂移；
 - Windows 安装副本没有完成真实 bootstrap，或只停在 Electron 错误对话框。
 

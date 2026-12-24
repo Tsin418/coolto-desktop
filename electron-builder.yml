@@ -24,10 +24,29 @@ electronFuses:
   # The packaged renderer still uses loadFile(). Keep this enabled until the
   # app migrates to a privileged custom protocol.
   grantFileProtocolExtraPrivileges: true
+# What the app never loads from node_modules stays out. scripts/support/packaged-runtime-modules.mjs
+# follows the sources and fails the packaged checks when a module or a licence text is missing.
 files:
   - out/**/*
-  - node_modules/**/*
   - package.json
+  - node_modules/**/*
+  # Only the pages use these, and the build put them into out/renderer.
+  - "!node_modules/{@lucide,@vueuse,@vue,vue,motion-v,motion-dom,motion-utils,framer-motion,hey-listen,@fontsource,markdown-it,linkify-it,mdurl,uc.micro,punycode.js,entities,marked,dompurify,csstype,@babel,@jridgewell,@types,estree-walker,magic-string,postcss,nanoid,picocolors,source-map-js}/**/*"
+  # The build put these into the main process bundle.
+  - "!node_modules/{@earendil-works,openai,@anthropic-ai,@google,@aws-sdk,@aws-crypto,@aws,@smithy,@opentelemetry,@protobufjs,protobufjs,long,typebox,partial-json,yaml,ignore,diff,agent-base,http-proxy-agent,https-proxy-agent,google-auth-library,google-logging-utils,gaxios,gcp-metadata,json-bigint,bignumber.js,jwa,jws,buffer-equal-constant-time,ecdsa-sig-formatter,extend,node-domexception,node-fetch,data-uri-to-buffer,fetch-blob,formdata-polyfill,web-streams-polyfill,p-retry,retry,json-schema-to-ts,ts-algebra,tslib,ws,bowser,safe-buffer,undici-types}/**/*"
+  # Node reads the legacy build of pdf.js only; the rest is for web pages.
+  - "!node_modules/pdfjs-dist/{build,web,image_decoders,types}/**/*"
+  - "!node_modules/pdfjs-dist/legacy/{web,image_decoders}/**/*"
+  - "!node_modules/pdfjs-dist/legacy/build/*.map"
+  # In Node, tesseract.js loads one of the core .js files, which reads the .wasm beside it. The
+  # .wasm.js files carry both in one, for browsers.
+  - "!node_modules/tesseract.js-core/*.wasm.js"
+  - "!node_modules/tesseract.js/dist/**/*"
+  # Last, so that nothing above takes them out: the licences travel with the code that was
+  # bundled or copied from a package, also those of its nested packages and vendored parts.
+  - "node_modules/{*,@*/*}/package.json"
+  - "node_modules/**/node_modules/{*,@*/*}/package.json"
+  - "node_modules/**/{LICENSE*,LICENCE*,License*,license*,NOTICE*,COPYING*}"
 extraResources:
   - from: build/material-ocr
     to: material-ocr
