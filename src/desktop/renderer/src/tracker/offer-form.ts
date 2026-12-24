@@ -1,4 +1,4 @@
-import type { ApplicationOffer } from "@desktop/types";
+import type { ApplicationOffer } from "../../../../tracker/offer.js";
 
 /** The offer as its fields hold it: every value is the text in an input. */
 export interface OfferForm {

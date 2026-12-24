@@ -66,6 +66,6 @@ const records = computed(() => props.notice === "ready" || props.notice === "sen
 .form-bar-company { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 200px; }
 .form-bar-company input { flex: 1 1 140px; max-width: 320px; height: 32px; padding: 0 10px; border: 1px solid var(--browser-hairline);
   border-radius: 8px; background: transparent; color: var(--text); font: 13px var(--font-ui); }
-.form-bar button:disabled { opacity: .5; cursor: default; }
+.form-bar button:disabled { opacity: .7; cursor: default; }
 .form-bar input:focus-visible, .form-bar button:focus-visible { outline: 2px solid var(--browser-accent); outline-offset: 1px; }
 </style>
