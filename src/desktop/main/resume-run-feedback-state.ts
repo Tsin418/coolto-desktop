@@ -23,6 +23,8 @@ export interface ResumeRunFeedbackState {
   usable?: UsableResumeFeedback;
   /** The draft the run started from still has the same text. */
   unchanged?: boolean;
+  /** The run changed a draft that was there before; the user still accepts or rejects it. */
+  pending?: boolean;
   /** Before the run, new contact data of the profile was taken over. */
   contactUpdated?: boolean;
   /** The user asked for a fuller page in this run. */
@@ -50,7 +52,7 @@ export function resumeRunFeedbackState(
     violationCodes: workspace.compileResult.violations.map((item) => item.code),
     blockerCodes: readiness.blockers.map((item) => item.code),
     warningCodes: readiness.warnings.map((item) => item.code),
-    ...(base && !workspaceContentChanged(base, workspace) ? { unchanged: true } : {}),
+    ...(!base ? {} : workspaceContentChanged(base, workspace) ? { pending: true } : { unchanged: true }),
     ...(contactUpdated ? { contactUpdated } : {}),
     ...(polished ? { polished } : {}),
     ...(shortfalls ? { usable: {

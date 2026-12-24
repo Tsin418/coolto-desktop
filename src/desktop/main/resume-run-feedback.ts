@@ -7,7 +7,7 @@ import { MISSING_PREREQUISITES } from "../../tools/agent-orchestrated/missing-pr
 import { resumeGapDescription } from "./resume-gap-description.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
 import type { ResumeRunFeedbackState } from "./resume-run-feedback-state.js";
-import { invitedBefore, usableResumeText } from "./resume-usable-feedback.js";
+import { DECIDE, invitedBefore, usableResumeText } from "./resume-usable-feedback.js";
 import { awaitingMaterialApproval } from "./resume-material-boundary.js";
 import { handedOverFileUnused, handsOverFile } from "./handed-over-file.js";
 
@@ -44,6 +44,7 @@ export function appendResumeRunFeedback(input: {
     state: input.state,
     fileIntent,
     noMaterialIntent,
+    created: results.some((result) => result.toolName === "create_resume_workspace" && !wroteNothing(result)),
     unchanged: input.state.unchanged === true ||
       (results.length > 0 && results.every(wroteNothing)),
     rewritten: results.some((result) => result.toolName === "apply_resume_content" && !wroteNothing(result)),
@@ -73,6 +74,8 @@ function buildFeedback(input: {
   state: ResumeRunFeedbackState;
   fileIntent: boolean;
   noMaterialIntent: boolean;
+  /** The resume is new, so there is no change to report. */
+  created: boolean;
   /** Every write of this run failed or was refused. */
   unchanged: boolean;
   /** The text of the resume was written in this run. */
@@ -88,8 +91,10 @@ function buildFeedback(input: {
       : "这次没有从你提供的文件中提取到可安全写入的内容，当前草稿未修改。\n" +
           "缺口：请确认文件已成功附加，并说明文件对应的经历和需要修改的部分。";
   }
-  const polished = input.state.polished && (input.unchanged
-    ? "试过了，现有内容排不出更好的版面，简历保持原样。" : "版面已重新排过。请在预览下方接受或拒绝。");
+  const { polished: polishing, pending, usable } = input.state;
+  const polished = polishing && (input.unchanged
+    ? "试过了，现有内容排不出更好的版面，简历保持原样。" : "版面已重新排过。");
+  if (polished && pending) return polished + DECIDE + (usable?.hint ? `\n提示：${usable.hint}。` : "");
   const prefix = polished || (input.state.contactUpdated ? "简历里的联系方式已换成最新的个人信息。" : "") + (input.unchanged
     ? input.state.contactUpdated ? "其他内容没有改动。"
       : `${input.noMaterialIntent ? "收到，我不会补写不存在的经历" : "这次没有改动简历"}，草稿保持原样。`
@@ -97,7 +102,7 @@ function buildFeedback(input: {
       ? input.fileIntent ? "已根据你提供的文件完成修改。" : "已按你提供的内容完成修改。"
       : input.noMaterialIntent
         ? "收到，我不会补写不存在的经历。已仅基于现有内容完成修改。"
-        : "本轮修改已完成。");
+        : input.created ? "" : "本轮修改已完成。");
   if (input.state.ready) {
     if (input.state.warningCodes?.includes("critical_skill_evidence_missing")) {
       return `${prefix}当前简历已通过机械与事实门槛；警告：目标岗位的关键能力仍缺少可核验的经历支持，你已选择跳过该警告。可以预览、保存和导出。`;
@@ -106,10 +111,10 @@ function buildFeedback(input: {
       ? `${prefix}当前简历已通过机械与事实门槛；由于使用了低相关但真实的内容完成篇幅，岗位定向证据有限。可以预览、保存和导出。`
       : `${prefix}当前简历已全部达标，可以预览、保存和导出。`;
   }
-  if (input.state.usable) {
-    return prefix + usableResumeText(input.state.usable, !input.noMaterialIntent && !input.invitedBefore);
+  if (usable) {
+    return prefix + usableResumeText(usable, !input.noMaterialIntent && !input.invitedBefore, pending);
   }
-  return `${input.unchanged ? prefix : `${prefix.replace(/。$/u, "")}，但`}当前简历还不能使用。\n` +
+  return `${input.unchanged || !prefix ? prefix : `${prefix.replace(/。$/u, "")}，但`}当前简历还不能使用。\n` +
     `缺口：${resumeGapDescription(input.state)}`;
 }
 

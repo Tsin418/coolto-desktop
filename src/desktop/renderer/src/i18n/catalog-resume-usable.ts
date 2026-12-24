@@ -37,7 +37,8 @@ export const resumeUsableMessages: Record<string, string> = {
   "想起新的真实经历时，随时告诉我，我补进去。": "When you remember more real experience, tell me and I will add it.",
   "试过了，现有内容排不出更好的版面，简历保持原样。":
     "I tried: the current content does not give a better layout, so the resume stays as it was.",
-  "版面已重新排过。请在预览下方接受或拒绝。": "The layout was improved. Accept or reject it below the preview.",
+  "版面已重新排过。": "The layout was improved.",
+  "请在预览下方接受或拒绝这处修改。": "Accept or reject the change below the preview.",
   "，但当前简历还不能使用。": ", but the resume cannot be used yet.",
   "当前简历还不能使用。": "The resume cannot be used yet.",
   "已停止追问并保留当前草稿。由于现有事实不足，这份简历还不能使用。":
