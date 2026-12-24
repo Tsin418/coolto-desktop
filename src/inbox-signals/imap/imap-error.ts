@@ -39,11 +39,17 @@ const CAUSES: readonly [ImapProblem, RegExp][] = [
   ["busy", /\[(?:UNAVAILABLE|SERVERBUG|INUSE)\]|system is busy|temporar(?:y|ily)/iu],
 ];
 
-/** What a refusal means. An answer that lists every possible reason says no more than "refused". */
+const WRONG_CODE = /\[AUTH(?:ENTICATION|ORIZATION)FAILED\]|(?:password|credentials?) (?:\S+ )?(?:error|incorrect|invalid|wrong)|(?:incorrect|invalid|wrong) (?:\S+ )?(?:password|credentials?)|密码错误|密码不正确|授权码错误/iu;
+
+/**
+ * What a refusal means. An answer that lists every possible reason says no more than "refused", and one
+ * that names a wrong code beside "try again later" must not lead to trying the same code again.
+ */
 export function refusal(text: string, otherwise: ImapProblem): ImapProblem {
   const found = CAUSES.filter(([, pattern]) => pattern.test(text)).map(([problem]) => problem);
-  if (found.length > 1) return "rejected";
-  return found[0] ?? (/\[AUTH(?:ENTICATION|ORIZATION)FAILED\]/iu.test(text) ? "rejected" : otherwise);
+  const passing = found.every((problem) => !needsTheUser(problem));
+  if (passing ? WRONG_CODE.test(text) : found.length > 1) return "rejected";
+  return found[0] ?? otherwise;
 }
 
 const NETWORK = new Set([

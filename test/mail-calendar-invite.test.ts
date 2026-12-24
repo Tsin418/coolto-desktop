@@ -136,3 +136,18 @@ test("Outlook: a meeting request gets its time from the message itself", async (
   assert.deepEqual(readCalendarInviteStarts(page.messages[0]!.bodyText), ["2026-12-28T06:00:00.000Z"]);
   assert.match(page.messages[0]!.bodyText, /Teams/u);
 });
+
+test("only the few meetings that are kept cost time, not the thousands behind them", (t) => {
+  // Every conversion of a time asks for the format of its zone.
+  const asked = t.mock.method(Intl, "DateTimeFormat", Intl.DateTimeFormat as never);
+  const many = (count: number): number => {
+    const before = asked.mock.callCount();
+    const meetings = Array.from({ length: count }, (_, index) =>
+      ["BEGIN:VEVENT", `UID:${index}@x`, "SUMMARY:一面", "DTSTART;TZID=Asia/Shanghai:20261228T140000", "END:VEVENT"]).flat();
+    assert.equal(parseCalendarInvites(ics("METHOD:REQUEST", ...meetings)).length, 5);
+    return asked.mock.callCount() - before;
+  };
+  const few = many(5);
+  assert.ok(few > 0);
+  assert.ok(many(2_000) <= few);
+});

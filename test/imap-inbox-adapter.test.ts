@@ -143,3 +143,76 @@ test("mangled answers about single mails are passed over", async () => {
     assert.deepEqual(page.messages.map(({ subject, sender }) => [subject, sender]), [["offer", "unknown"]]);
   } finally { await server.close(); }
 });
+
+test("news of a flag changed on another device does not take the place of a mail", async () => {
+  const mails = [1, 2].map((uid) => mail({ uid, subject: `面试 ${uid}`, text: "你好" }));
+  const { server, fetch } = await reading({ mails, answer: (command, _tag, socket) => {
+    if (command.startsWith("UID FETCH 2 (")) socket.write("* 1 FETCH (FLAGS (\\Seen))\r\n* 2 FETCH (UID 2 FLAGS (\\Seen))\r\n");
+    return undefined;
+  } });
+  try {
+    assert.deepEqual((await fetch(null)).messages.map(({ subject, bodyText }) => [subject, bodyText]), [["面试 1", "你好"], ["面试 2", "你好"]]);
+    server.answer = (command, tag) => command.startsWith("UID FETCH 1,2 (")
+      ? `${[1, 2].map((uid) => `* ${uid} FETCH (UID ${uid} BODY[HEADER.FIELDS (SUBJECT)] "Subject: offer ${uid}")\r\n* ${uid} FETCH (UID ${uid} FLAGS ())\r\n`).join("")}${tag} OK\r\n` : undefined;
+    assert.deepEqual((await fetch(null)).messages.map((item) => item.subject), ["offer 1", "offer 2"]);
+  } finally { await server.close(); }
+});
+
+test("headers of megabytes do not close the mailbox for the mails after them", async () => {
+  const huge = (uid: number, bytes: number) => ({ uid, receivedAt: "2026-12-23T02:00:00.000Z", raw: `From: a@b.example\r\nSubject: ${"x".repeat(bytes)}\r\n\r\n你好` });
+  const { server, adapter, fetch } = await reading({ mails: [
+    ...Array.from({ length: 49 }, (_, index) => huge(index + 1, 150_000)), huge(50, 9_000_000), mail({ uid: 51, subject: "面试邀请", text: "你好" }),
+  ] });
+  try {
+    const subjects: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const page = await fetch(cursor);
+      subjects.push(...page.messages.map((item) => item.subject));
+      cursor = page.cursor;
+      pages += 1;
+    } while (adapter.hasMore(cursor) && pages < 6);
+    assert.equal(pages, 3);
+    assert.equal(subjects.length, 50);
+    assert.equal(subjects.at(-1), "面试邀请");
+    // It is compared with every company of the tracker, and shown in one line.
+    assert.equal(subjects[0]!.length, 500);
+    assert.deepEqual(JSON.parse(cursor), { validity: "1700000000", uid: 51, more: false });
+  } finally { await server.close(); }
+});
+
+test("a server that is busy in the middle is asked again for the same mail", async () => {
+  const { server, adapter, fetch } = await reading({
+    mails: [1, 2].map((uid) => mail({ uid, subject: `面试 ${uid}`, text: "你好" })),
+    answer: (command, tag) => command.startsWith("UID FETCH 2 (") ? `${tag} NO FETCH System is busy\r\n` : undefined,
+  });
+  try {
+    const first = await fetch(null);
+    assert.deepEqual(first.messages.map((item) => item.subject), ["面试 1"]);
+    await assert.rejects(fetch(first.cursor), (cause: unknown) => cause instanceof ImapError && cause.problem === "busy");
+    server.answer = undefined;
+    const second = await fetch(first.cursor);
+    assert.deepEqual([second.messages.map((item) => item.bodyText), adapter.hasMore(second.cursor)], [["你好"], false]);
+  } finally { await server.close(); }
+});
+
+test("a mail keeps its text when the list of its parts cannot be read", async () => {
+  const { server, fetch } = await reading({ mails: [calendarMail(4, 900_000)],
+    answer: (command, tag) => command.endsWith("(UID BODYSTRUCTURE)") ? `${tag} NO cannot parse\r\n` : undefined });
+  try {
+    assert.match((await fetch(null)).messages[0]!.bodyText, /邀请您参加面试/u);
+  } finally { await server.close(); }
+});
+
+test("nothing unseen stays in a mail, and a long name cannot hide the address behind it", async () => {
+  const { server, fetch } = await reading({ mails: [
+    mail({ uid: 1, from: `腾讯招聘 ${"hr@tencent.example ".repeat(60)}<boss@evil.example>`, subject: "\u202e请邀\u0007试面\u200b", text: "时间：\u202e12月30日\n14:00\u2069" }),
+  ] });
+  try {
+    const [found] = (await fetch(null)).messages;
+    assert.match(found!.sender, /^腾讯招聘 .*… <boss@evil\.example>$/u);
+    assert.ok(found!.sender.length < 200);
+    assert.deepEqual([found!.subject, found!.bodyText], ["请邀试面", "时间：12月30日\n14:00"]);
+  } finally { await server.close(); }
+});

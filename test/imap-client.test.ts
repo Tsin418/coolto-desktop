@@ -85,6 +85,25 @@ test("says why a mailbox could not be opened", async () => {
   assert.equal(refusal("A3 NO EXAMINE Unsafe Login. Please contact kefu@188.com for help", "not_read_only"), "unsafe");
 });
 
+test("a wrong code is not tried again because the answer also says \"later\", and a busy server is no wrong code", () => {
+  for (const [answer, expected] of [
+    ["A1 NO [AUTHENTICATIONFAILED] Invalid credentials, try again later", "rejected"],
+    ["A1 NO Login failed: incorrect password, too many attempts", "rejected"],
+    ["* BYE Authentication failed: wrong password", "rejected"],
+    ["A1 NO [AUTHENTICATIONFAILED] Application-specific password required", "code_needed"],
+    ["A1 NO System is busy, please try again later", "limited"],
+    ["A1 NO [ALERT] Too many simultaneous connections. (Failure)", "limited"],
+  ] as const) assert.equal(refusal(answer, "rejected"), expected, answer);
+});
+
+test("the numbers of a search count whatever stands behind them", () => withServer({
+  answer: (command, tag) => command.startsWith("UID SEARCH") ? `* SEARCH 3 1 99999999999 2 (MODSEQ 7)\r\n${tag} OK\r\n` : undefined,
+}, async (open) => {
+  const session = await open();
+  assert.deepEqual(await session.search("UID SEARCH ALL"), [1, 2, 3]);
+  await session.close();
+}));
+
 test("an error never repeats what the server or the user wrote", () => withServer({
   answer: (command, tag) => command.startsWith("LOGIN") ? `${tag} NO bad command: ${command}\r\n` : undefined,
 }, async (open) => {
@@ -153,4 +172,14 @@ test("a stopped visit ends at once", () => withServer({ answer: (command) => com
   const started = performance.now();
   await assert.rejects(open(CODE, { signal: stop.signal, times: { command: 60_000 } }), problem("network"));
   assert.ok(performance.now() - started < 2_000);
+}));
+
+test("a server that does not answer the goodbye holds nobody up", () => withServer({
+  answer: (command) => command === "LOGOUT" ? null : undefined,
+}, async (open) => {
+  const session = await open(CODE, { times: { command: 60_000 } });
+  await session.examine();
+  const started = Date.now();
+  await session.close();
+  assert.ok(Date.now() - started < 10_000);
 }));

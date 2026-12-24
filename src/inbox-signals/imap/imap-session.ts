@@ -18,6 +18,7 @@ export type ImapItems = ReadonlyMap<string, ImapValue>;
 const SMALL: ImapBudget = { bytes: 256 * 1024, responses: 500 };
 const LIST: ImapBudget = { bytes: 8 * 1024 * 1024, responses: 2_000 };
 const HIGHEST_UID = 0xffff_ffff;
+const GOODBYE_MS = 2_000;
 
 /** One signed-in visit to the inbox of a mailbox, opened so that the server allows no change. */
 export class ImapSession {
@@ -56,7 +57,7 @@ export class ImapSession {
     if (!ok) return null;
     const found = new Set<number>();
     for (const line of lines) {
-      const numbers = typeof line[0] === "string" ? /^\* SEARCH((?: +\d{1,10})*) *$/iu.exec(line[0])?.[1] : undefined;
+      const numbers = typeof line[0] === "string" ? /^\* SEARCH([ \d]*)/iu.exec(line[0])?.[1] : undefined;
       for (const item of numbers?.match(/\d+/gu) ?? []) if (Number(item) > 0 && Number(item) <= HIGHEST_UID) found.add(Number(item));
     }
     return [...found].sort((left, right) => left - right);
@@ -64,8 +65,7 @@ export class ImapSession {
 
   /** What is known of each mail. One that cannot be understood is left out, the others still count. */
   public async fetch(command: string, budget: ImapBudget = LIST): Promise<ImapItems[]> {
-    const { ok, lines } = await this.#ask(command, null, budget);
-    if (!ok) throw new ImapError("unexpected");
+    const { lines } = await this.#ask(command, "unexpected", budget);
     return lines.flatMap((line) => {
       const start = typeof line[0] === "string" ? /^\* \d{1,10} FETCH /iu.exec(line[0]) : null;
       if (!start) return [];
@@ -78,9 +78,11 @@ export class ImapSession {
   }
 
   public async close(): Promise<void> {
+    // Everything is read by now: a server that does not answer must not hold up the user.
+    const waited = setTimeout(() => this.wire.close(), GOODBYE_MS);
     try { await this.#ask("LOGOUT", null); }
     catch { /* The connection is closed either way. */ }
-    finally { this.wire.close(); }
+    finally { clearTimeout(waited); this.wire.close(); }
   }
 
   async #greet(): Promise<void> {
