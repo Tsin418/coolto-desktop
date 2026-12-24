@@ -17,8 +17,9 @@ export function packageFolder(name, from, top) {
 
 /**
  * The packages `names` need, as their folders found from `top`. `canvas` is the platform part of
- * the native canvas package, which npm only lists as optional. A dependency that may be absent is
- * followed when it is there.
+ * the native canvas package, which npm only lists as optional; the parts for other processors belong
+ * to other apps, also where the machine that builds has them. Any other dependency that may be
+ * absent is followed when it is there.
  */
 export async function closure(top, names, canvas) {
   const found = new Map();
@@ -42,7 +43,9 @@ export async function closure(top, names, canvas) {
       if (!manifest.peerDependenciesMeta?.[dependency]?.optional) queue.push([dependency, folder, false]);
     }
     for (const dependency of Object.keys(manifest.optionalDependencies ?? {})) {
-      queue.push([dependency, folder, dependency === `@napi-rs/canvas-${canvas}`]);
+      const isOwnCanvas = dependency === `@napi-rs/canvas-${canvas}`;
+      if (canvas && !isOwnCanvas && dependency.startsWith("@napi-rs/canvas-")) continue;
+      queue.push([dependency, folder, isOwnCanvas]);
     }
   }
   return { packages: found, missing };

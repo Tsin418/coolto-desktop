@@ -55,3 +55,28 @@ test("nested packages and vendored licence texts are followed", async (context) 
   assert.ok(missing.includes("inner@2.0.0: no package.json with its licence"));
   assert.ok(!missing.some((line) => line.startsWith("outer (") || line === "outer@1.0.0: LICENSE"));
 });
+
+test("each macOS app answers for the canvas package of its own processor only", async (context) => {
+  const folder = realpathSync(await mkdtemp(join(tmpdir(), "coolto-asar-canvas-")));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const [root, tree] = [join(folder, "installed"), join(folder, "app")];
+  const put = async (path: string, content: string) => {
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, content);
+  };
+  const packages = (top: string, ...arches: string[]) => Promise.all([
+    put(join(top, "node_modules/@napi-rs/canvas/package.json"), JSON.stringify({ name: "@napi-rs/canvas", version: "1.0.0",
+      optionalDependencies: { "@napi-rs/canvas-darwin-x64": "1.0.0", "@napi-rs/canvas-darwin-arm64": "1.0.0" } })),
+    ...arches.map((arch) => put(join(top, `node_modules/@napi-rs/canvas-darwin-${arch}/package.json`),
+      JSON.stringify({ name: `@napi-rs/canvas-darwin-${arch}`, version: "1.0.0" }))),
+  ]);
+  await put(join(root, "package.json"), JSON.stringify({ dependencies: { "@napi-rs/canvas": "1" } }));
+  // The machine that builds both apps has both packages.
+  await packages(root, "x64", "arm64");
+  await packages(tree, "x64");
+
+  const aboutCanvas = async (arch: string) =>
+    (await missingFromTree(tree, { root, modules: ["@napi-rs/canvas"], canvas: `darwin-${arch}` })).filter((line) => line.includes("canvas-darwin"));
+  assert.deepEqual(await aboutCanvas("x64"), ["@napi-rs/canvas-darwin-x64/skia.darwin-x64.node"]);
+  assert.ok((await aboutCanvas("arm64")).includes("@napi-rs/canvas-darwin-arm64@1.0.0: no package.json with its licence"));
+});
