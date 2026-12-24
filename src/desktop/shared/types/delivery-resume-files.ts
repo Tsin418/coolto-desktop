@@ -29,4 +29,6 @@ export interface DeliveryResumeFilesDesktopApi {
   delete(input: DeliveryResumeFileSelectInput): Promise<void>;
   /** Nothing for a Word file. */
   preview(input: DeliveryResumeFileSelectInput): Promise<DeliveryResumeFilePreview | undefined>;
+  /** Its words without contact details; nothing for a scan. */
+  text(input: DeliveryResumeFileSelectInput): Promise<string | undefined>;
 }

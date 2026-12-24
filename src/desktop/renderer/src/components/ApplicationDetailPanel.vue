@@ -44,6 +44,8 @@ const props = defineProps<{
   calendarSupported?: boolean;
   calendarBusyId?: string | undefined;
   calendarMessage?: string | undefined;
+  /** What a saved change did besides, such as moving reminders. */
+  scheduleNotice?: string | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -162,6 +164,7 @@ function save(): void {
       :calendar-supported="calendarSupported"
       :calendar-busy-id="calendarBusyId"
       :calendar-message="calendarMessage"
+      :notice="scheduleNotice"
       @add-interview="$emit('addInterview')"
       @edit-interview="$emit('editInterview', $event)"
       @add-reminder="$emit('addReminder')"

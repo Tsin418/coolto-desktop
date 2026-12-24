@@ -8,7 +8,8 @@ import { mountSfc, registerSfc, settle, type FakeNode } from "./support/tracker-
 
 /** The page of today over the real IPC handlers, services and store. */
 registerSfc(["TodayView", "TodaySection", "TodayNextStep", "TodayInterviews", "TodayResults", "TodayReminders",
-  "TodayFollowUps", "TodayJobs", "HeldSubmissions"]);
+  "TodayFollowUps", "TodayJobs", "HeldSubmissions",
+  "TodayDeadlines", "TodayWrapUp", "TodayDoneBar", "InterviewOutcomeButtons"]);
 const main = "../src/desktop/main/";
 const { ApplicationSyncStore } = await import(`${main}application-library/application-sync-store.js`);
 const { ApplicationProposalService } = await import(`${main}application-library/application-proposal-service.js`);
@@ -37,8 +38,8 @@ const records = (name: string) => ({
 (globalThis as any).window = {
   addEventListener: noop, removeEventListener: noop,
   coolto: {
-    applications: { list: call("applications:list"), prepareTransition: call("applications:prepare-transition"), executeProposal: call("applications:execute-proposal") },
-    tracker: { overview: call("tracker:overview"), mutedInterviews: call("tracker:muted-interviews"), muteInterview: call("tracker:mute-interview") },
+    applications: { list: call("applications:list"), get: call("applications:get"), prepareUpdate: call("applications:prepare-update"), prepareTransition: call("applications:prepare-transition"), executeProposal: call("applications:execute-proposal") },
+    tracker: { overview: call("tracker:overview"), detail: call("tracker:detail"), mutedInterviews: call("tracker:muted-interviews"), muteInterview: call("tracker:mute-interview") },
     interviews: records("interviews"), notes: records("notes"), reminders: records("reminders"),
     jobAssets: { get: async () => ({ resumes: [{}], deliveryResumeFiles: [], jds: [
       { id: "jd", title: "算法", company: "晴川", archived: false, createdAt: at(-DAY), applicationSummary: { total: 0 } },
@@ -212,5 +213,123 @@ test("putting off a reminder names the time it comes back at", async () => {
   assert.equal((await world.reminders.list())[0].remindAt, new Date(tonight + HOUR).toISOString());
   assert.ok(page.has("下次提醒：明天 00:59"), page.root.text);
   page.unmount();
+  world.store.close();
+});
+
+test("wrapping up after an accepted offer says what was not changed, and 撤销 puts everything back as it was", async () => {
+  const world = await setup();
+  const rounds: string[] = [];
+  const others: string[] = [];
+  for (const name of ["乙", "丙"]) {
+    others.push(await world.apply(name, 20 * DAY, "screening", "interviewing"));
+    rounds.push((await world.interview(others.at(-1)!, 3 * DAY)).id);
+  }
+  const offered = await world.apply("丁", 20 * DAY, "screening", "interviewing", "offer");
+  const appliedAt = (await world.applications.getApplication(offered)).appliedAt;
+  const accepted = await world.apply("甲", 25 * DAY, "screening", "interviewing", "offer");
+  const proposals = await invoke("applications:prepare-update", { applicationId: accepted, changes: {
+    jdId: null, resumeId: null, companyName: "甲", roleName: "前端", deliveryMethod: "manual", targetUrl: null,
+    appliedAt: at(-25 * DAY), pendingConfirmation: false, companyBusiness: null, roleSummary: null,
+    companyCulture: null, rejectionReason: null,
+    offer: { salary: null, salaryPeriod: "month", currency: "CNY", salaryMonths: null, city: null, replyBy: null,
+      totalPackage: null, bonus: null, startDate: null, note: null, decision: "accepted" },
+  } });
+  await invoke("applications:execute-proposal", proposals.id);
+  const reminder = await world.reminders.create(others[0]!, {
+    interviewRoundId: rounds[0]!, title: "带作品集", remindAt: at(2 * DAY), status: "scheduled",
+  });
+  const page = await open();
+  let left = 2;
+  world.app.fails = (channel) => channel === "interviews:execute-proposal" && --left === 0;
+
+  await page.click("全部收尾");
+  assert.match(page.root.text, /已处理 2 项；这些没有改成：(乙|丙) · 前端。原因：没有写入/u);
+  const canceled = async () => (await Promise.all(rounds.map((id) => world.interviews.get(id))))
+    .filter((item: { status: string }) => item.status === "canceled").length;
+  assert.equal(await canceled(), 1);
+  world.app.fails = () => false;
+  await page.click("撤销");
+  assert.equal(await canceled(), 0);
+  assert.equal((await world.reminders.get(reminder.id)).status, "scheduled");
+  const back = await world.applications.getApplication(offered);
+  assert.deepEqual([back.offer ?? null, back.appliedAt], [null, appliedAt]);
+  page.unmount();
+  world.store.close();
+});
+
+test("an undo that fails half way keeps what is left of it", async () => {
+  const world = await setup();
+  for (const name of ["a", "b"]) await world.apply(name, 50 * DAY);
+  const page = await open();
+  await page.click("把 30 天以上没动静的 2 个都标为无回应");
+  let left = 1;
+  world.app.fails = (channel) => channel === "applications:execute-proposal" && left-- === 1;
+  await page.click("撤销");
+  assert.ok(page.has("还有 1 项没有撤销"), page.root.text);
+  world.app.fails = () => false;
+  await page.click("撤销");
+  await until(() => page.has("已撤销"));
+  assert.deepEqual(await world.statuses(), ["a applied", "b applied"]);
+  page.unmount();
+  world.store.close();
+});
+
+test("ticked follow-ups are noted together and taken back together", async () => {
+  const world = await setup();
+  for (const name of ["a", "b", "c"]) await world.apply(name, 20 * DAY);
+  const page = await open();
+  for (const box of page.root.byTag("input").filter((node) => node.props.type === "checkbox").slice(0, 2)) {
+    box.props.onChange({});
+  }
+  await settle();
+  await page.click("把选中的 2 个记为已跟进");
+  const notes = async () => (await invoke("tracker:overview")).notes.length;
+  assert.equal(await notes(), 2);
+  await page.click("撤销");
+  assert.equal(await notes(), 0);
+  page.unmount();
+  world.store.close();
+});
+
+test("an interview that did not take place is called off with its reason, and 撤销 removes both", async () => {
+  const world = await setup();
+  const id = await world.apply("云帆", DAY, "screening", "interviewing");
+  const interview = await world.interview(id, -5);
+  const page = await open();
+  page.buttons("没面成")[0]!.props.onClick({});
+  await settle();
+  await page.click("对方没来");
+  const notes = async () => (await invoke("tracker:overview")).notes.map((item: { content: string }) => item.content);
+  assert.deepEqual([(await world.interviews.get(interview.id)).status, await notes()], ["canceled", ["没面成：对方没来"]]);
+  await page.click("撤销");
+  assert.deepEqual([(await world.interviews.get(interview.id)).status, await notes()], ["scheduled", []]);
+  page.unmount();
+  world.store.close();
+});
+
+test("the details of an application answer for a round with the same code", async () => {
+  const world = await setup();
+  const id = await world.apply("云帆", 90 * DAY, "screening", "interviewing");
+  // Too old to be asked about on the page of today, and still open in the details.
+  const interview = await world.interview(id, -60 * DAY);
+  const application = await world.applications.getApplication(id);
+  const { defineComponent, h } = await import("vue");
+  const { provideInterviewOutcomes, useInterviewOutcomes } =
+    await import(new URL("../src/desktop/renderer/src/tracker/interview-outcomes.ts", import.meta.url).href);
+  let outcomes: any;
+  let reloads = 0;
+  const Item = defineComponent({ setup: () => { outcomes = useInterviewOutcomes(); return () => h("p"); } });
+  const view = mountSfc(defineComponent({ setup: () => {
+    provideInterviewOutcomes({ application: () => application, interviews: () => [interview],
+      reload: async () => { reloads += 1; }, next: noop });
+    return () => h(Item);
+  } }));
+  assert.equal(outcomes.asks(interview), true);
+  outcomes.finish(interview, "rejected");
+  await until(() => Boolean(outcomes.done.value) && reloads > 0);
+  assert.deepEqual([await world.statuses(), (await world.interviews.get(interview.id)).status], [["云帆 rejected"], "completed"]);
+  await outcomes.undo();
+  assert.deepEqual([await world.statuses(), (await world.interviews.get(interview.id)).status], [["云帆 interviewing"], "scheduled"]);
+  view.unmount();
   world.store.close();
 });

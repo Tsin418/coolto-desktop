@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ClipboardPaste, Menu, X } from "@lucide/vue";
+import { ClipboardPaste, Menu } from "@lucide/vue";
 import { computed, nextTick } from "vue";
 
 import HeldSubmissions from "../agent-tasks/HeldSubmissions.vue";
@@ -7,6 +7,7 @@ import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
 import { trackerNow } from "../tracker/tracker-clock";
 import TodayDeadlines from "./TodayDeadlines.vue";
+import TodayDoneBar from "./TodayDoneBar.vue";
 import TodayFollowUps from "./TodayFollowUps.vue";
 import TodayInterviews from "./TodayInterviews.vue";
 import TodayJobs from "./TodayJobs.vue";
@@ -108,7 +109,7 @@ function go(): void {
           @finish="actions.finishReminder" @mute="actions.muteDeadline" @apply="emit('apply', $event)"
           @apply-many="emit('applyMany', $event)" @open="emit('openApplication', $event)" />
         <TodayResults :items="agenda.results" :busy="busy" :now="trackerNow" :save="actions.writeReview"
-          @open="(id, interview) => emit('openApplication', id, interview)" @finish="actions.finishInterview" />
+          @open="(id, interview) => emit('openApplication', id, interview)" @finish="actions.finishInterview" @missed="actions.missInterview" />
         <TodayReminders :items="agenda.reminders" :busy="busy" :now="trackerNow"
           @open="emit('openApplication', $event)" @finish="actions.finishReminder" @snooze="actions.snooze" />
         <div id="today-held" class="today-held" tabindex="-1">
@@ -120,14 +121,8 @@ function go(): void {
       </template>
     </div>
 
-    <div v-if="saveError || done" class="today-done" :role="saveError ? 'alert' : undefined">
-      <p :class="{ 'today-failed': saveError }">{{ saveError ?? done?.text }}</p>
-      <button v-if="!saveError && done?.next" type="button" class="today-text-button"
-        @click="emit('openApplication', done.next)">{{ $t('记下一轮') }}</button>
-      <button v-if="!saveError && done?.undo" type="button" class="today-text-button" @click="actions.undo">{{ $t('撤销') }}</button>
-      <button type="button" class="today-icon" :aria-label="$t('关闭')" :title="$t('关闭')" @click="actions.dismiss">
-        <X :size="15" aria-hidden="true" /></button>
-    </div>
+    <TodayDoneBar :done="done" :error="saveError" :next-label="$t('记下一轮')"
+      @next="emit('openApplication', $event)" @undo="actions.undo" @dismiss="actions.dismiss" />
   </section>
 </template>
 

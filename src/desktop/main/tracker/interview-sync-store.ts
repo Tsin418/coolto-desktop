@@ -2,6 +2,7 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { InterviewInput, InterviewRound, TrackerChildTombstone } from "../../../tracker/child-types.js";
 import { interviewAdvanceMutations } from "../application-library/application-status-transition.js";
 import type { EnqueueMutation, LocalEntity } from "../sync/local-sync-types.js";
+import { followedReminders, reminderMutations } from "./interview-reminder-mutations.js";
 import { interviewWritePayload, localInterview, toInterview } from "./interview-sync-mapping.js";
 import { readEach } from "../sync/readable-records.js";
 import { liveChildren, requireLiveApplication } from "./tracker-application-scope.js";
@@ -55,13 +56,24 @@ export class InterviewSyncStore {
     );
     if (duplicate) throw new Error(`第 ${input.roundNumber} 轮面试已存在`);
     const now = new Date().toISOString();
-    this.store.enqueue({
+    const change: EnqueueMutation = {
       operationId: createUuidV7(), entityType: "interview_round", entityId: id,
       action: "update", expectedVersion: entity.entityVersion,
       payload: interviewWritePayload(current.applicationId, input, current.timezone),
       localPayload: localInterview(id, current.applicationId, input, now, current), createdAt: now,
-    });
+    };
+    // Saved in one step: an interview never moves and leaves its reminders behind.
+    const along = reminderMutations(this.store, current, input, now);
+    if (along.length) this.store.enqueueMany!([change, ...along]);
+    else this.store.enqueue(change);
     return this.#finish(id);
+  }
+
+  /** How many of the user's reminders that update would move or close. */
+  public reminderEffect(current: InterviewRound, input: InterviewInput): { moved: number; closed: number } {
+    const found = followedReminders(this.store, current, input, new Date().toISOString());
+    const count = (change: string) => found.filter((item) => item.change === change).length;
+    return { moved: count("moved"), closed: count("closed") };
   }
 
   public async delete(id: string): Promise<TrackerChildTombstone> {

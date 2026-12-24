@@ -169,7 +169,7 @@ export function useAppShell() {
     pages,
     createChat: resumeConversations.createChat,
     selectConversation: resumeConversations.selectChat,
-    send: (text, reference) => send(text, undefined, reference),
+    send: (text, reference, resume) => send(text, resume, reference),
     attachment: conversationAttachment,
     setError: gate.reportError,
   });

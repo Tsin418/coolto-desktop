@@ -6,6 +6,8 @@ import { ipcErrorText } from "../app/ipc-error-text";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { forgetCalendarFile, hasCalendarFile, rememberCalendarFile } from "../tracker/calendar-export";
 import { linkedCalendarInterviews, releaseCalendarEvents } from "../tracker/calendar-release";
+import type { CancelReason } from "../tracker/cancel-reasons";
+import { provideInterviewOutcomes } from "../tracker/interview-outcomes";
 import { useApplicationTrackerDetail } from "../tracker/use-application-tracker-detail";
 import ApplicationDetailPanel from "./ApplicationDetailPanel.vue";
 import InterviewEditorDialog from "./InterviewEditorDialog.vue";
@@ -73,9 +75,14 @@ async function saved(done: Promise<boolean>): Promise<void> {
   closeEditor();
   emit("childrenChanged");
 }
-function saveInterview(value: InterviewInput, advance: boolean): Promise<void> {
-  return saved(tracker.saveInterview(interview.value, value, editorOwner.value?.applicationId, advance));
+function saveInterview(value: InterviewInput, advance: boolean, reason?: CancelReason): Promise<void> {
+  return saved(tracker.saveInterview(interview.value, value, editorOwner.value?.applicationId, advance, reason));
 }
+provideInterviewOutcomes({
+  application: () => props.application, interviews: () => tracker.detail.value.interviews,
+  reload: async () => { await tracker.load(props.application.id); emit("childrenChanged"); },
+  next: () => open("interview"),
+});
 function saveNote(value: NoteInput): Promise<void> {
   return saved(tracker.saveNote(note.value, value, editorOwner.value?.applicationId));
 }
@@ -141,7 +148,7 @@ async function calendarAction(interviewId: string, action: () => Promise<string 
 </script>
 
 <template>
-  <ApplicationDetailPanel :application="application" :references="references" :detail="tracker.detail.value" :detail-loading="tracker.loading.value" :submission-receipt="submissionReceipt" :focus-interview-id="focusInterviewId" :calendar-supported="calendarSupported" :calendar-busy-id="calendarBusyId" :calendar-message="calendarMessage" :busy="busy || tracker.busy.value" :error="error || tracker.error.value" @close="$emit('close')" @update="$emit('update', $event)" @transition="$emit('transition', $event)" @delete="$emit('delete')" @open-url="$emit('openUrl', $event)" @open-asset="(kind, id) => $emit('openAsset', kind, id)" @prepare-interview="$emit('prepareInterview')" @correct-status="$emit('correctStatus')" @references-changed="$emit('referencesChanged')" @edit-offer="$emit('editOffer')" @add-interview="open('interview')" @edit-interview="open('interview', $event)" @sync-interview="syncInterview" @calendar-file="calendarFile" @add-note="open('note')" @edit-note="open('note', $event)" @add-reminder="open('reminder')" @edit-reminder="open('reminder', $event)" @remove-child="remove" />
+  <ApplicationDetailPanel :application="application" :references="references" :detail="tracker.detail.value" :detail-loading="tracker.loading.value" :submission-receipt="submissionReceipt" :focus-interview-id="focusInterviewId" :calendar-supported="calendarSupported" :calendar-busy-id="calendarBusyId" :calendar-message="calendarMessage" :schedule-notice="tracker.notice.value" :busy="busy || tracker.busy.value" :error="error || tracker.error.value" @close="$emit('close')" @update="$emit('update', $event)" @transition="$emit('transition', $event)" @delete="$emit('delete')" @open-url="$emit('openUrl', $event)" @open-asset="(kind, id) => $emit('openAsset', kind, id)" @prepare-interview="$emit('prepareInterview')" @correct-status="$emit('correctStatus')" @references-changed="$emit('referencesChanged')" @edit-offer="$emit('editOffer')" @add-interview="open('interview')" @edit-interview="open('interview', $event)" @sync-interview="syncInterview" @calendar-file="calendarFile" @add-note="open('note')" @edit-note="open('note', $event)" @add-reminder="open('reminder')" @edit-reminder="open('reminder', $event)" @remove-child="remove" />
   <Transition name="overlay-fade">
     <InterviewEditorDialog v-if="editor === 'interview'" v-show="!tracker.proposal.value" :interview="interview" :subject="editorOwner?.subject" :application-id="editorOwner?.applicationId" :next-round="nextRound" :advance-from="advanceFrom" :busy="tracker.busy.value" :error="tracker.error.value" @close="closeEditor" @save="saveInterview" />
   </Transition>

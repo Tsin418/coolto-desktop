@@ -64,7 +64,8 @@ const clash = (item: TodayInterview, now: number) => item.clash &&
         <button v-else-if="item.address" type="button" class="small-secondary-button" @click="$emit('copy', item.address)">
           <Copy :size="14" aria-hidden="true" />{{ $t('复制地址') }}</button>
         <button type="button" class="small-secondary-button"
-          @click="$emit('prepare', item.application.id, item.interview.id)">{{ $t('准备面试') }}</button>
+          @click="$emit('prepare', item.application.id, item.interview.id)">
+          {{ item.interview.interviewType === 'assessment' ? $t('准备笔试') : $t('准备面试') }}</button>
         <button type="button" class="today-icon" :disabled="busy.has(item.interview.id)"
           :aria-pressed="!muted.has(item.interview.id)" :aria-label="$t('面试前提醒我')"
           :title="$t(muted.has(item.interview.id) ? '提醒已关，点一下打开' : '面试前 1 天和 1 小时提醒，点一下关掉')"

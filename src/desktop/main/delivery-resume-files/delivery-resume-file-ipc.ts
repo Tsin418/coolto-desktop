@@ -9,6 +9,7 @@ import type {
 
 import { hostText } from "../host-language.js";
 import { originalResumePreview } from "./original-resume-preview.js";
+import { originalResumeText } from "./original-resume-text.js";
 
 type RepositoryProvider = () => Promise<DeliveryResumeFileRepository>;
 
@@ -41,6 +42,11 @@ export function registerDeliveryResumeFileIpc(
       originalResumePreview(await getRepository(), input),
   );
   ipcMain.handle(
+    "delivery-resume-files:text",
+    async (_event, input: DeliveryResumeFileSelectInput) =>
+      originalResumeText(await getRepository(), input),
+  );
+  ipcMain.handle(
     "delivery-resume-files:select",
     async (_event, input: DeliveryResumeFileSelectInput) =>
       (await getRepository()).setPreferred(input.fileId),
@@ -59,4 +65,5 @@ export const DELIVERY_RESUME_FILE_IPC_CHANNELS = [
   "delivery-resume-files:select",
   "delivery-resume-files:delete",
   "delivery-resume-files:preview",
+  "delivery-resume-files:text",
 ] as const;

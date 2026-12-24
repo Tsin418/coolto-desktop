@@ -17,16 +17,19 @@ export function createPromptMessage(
   hostNotice = "",
   kinds?: AttachmentKinds,
 ): UserMessage {
-  if (prompt.resumeReference && prompt.jdReference) {
+  // A resume that is only read may come with its job; one being edited stands alone.
+  if (prompt.resumeReference && prompt.jdReference && !readOnly(prompt.resumeReference)) {
     throw new Error("一条消息不能同时引用岗位和简历");
   }
-  const text = prompt.jdReference
-    ? promptWithJdReference(prompt.text, prompt.jdReference)
-    : prompt.resumeReference
-      ? promptWithResumeReference(prompt.text, prompt.resumeReference)
-      : prompt.text;
+  const withResume = prompt.resumeReference
+    ? promptWithResumeReference(prompt.text, prompt.resumeReference) : prompt.text;
+  const text = prompt.jdReference ? promptWithJdReference(withResume, prompt.jdReference) : withResume;
   const notice = attachments.length > 0 ? buildAttachmentNotice(attachments, kinds) : "";
   return { ...textMessage(text + notice + hostNotice, timestamp), ...shownFields(prompt.shown) };
+}
+
+function readOnly(reference: NonNullable<AgentPromptInput["resumeReference"]>): boolean {
+  return reference.source === "cloud" && reference.operationMode !== "create_local_copy";
 }
 
 /** Kept beside the content in the transcript; model providers read only the content. */

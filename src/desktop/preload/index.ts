@@ -86,6 +86,7 @@ const api: DesktopApi = {
     select: (input) => ipcRenderer.invoke("delivery-resume-files:select", input),
     delete: (input) => ipcRenderer.invoke("delivery-resume-files:delete", input),
     preview: (input) => ipcRenderer.invoke("delivery-resume-files:preview", input),
+    text: (input) => ipcRenderer.invoke("delivery-resume-files:text", input),
   },
   jobAssets: jobAssetsPreloadApi,
   apply: applyPreloadApi,

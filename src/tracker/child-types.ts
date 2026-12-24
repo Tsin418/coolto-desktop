@@ -97,6 +97,8 @@ export interface TrackerChildProposal<T extends TrackerChildRecord = TrackerChil
   current: T | null;
   next: T | null;
   preparedAt: string;
+  /** How many reminders of the user an interview change moves or closes along with it. */
+  reminders?: { moved: number; closed: number };
 }
 
 export interface TrackerChildTombstone {

@@ -1,6 +1,7 @@
 import { shallowRef } from "vue";
 
 import type { InterviewRound } from "@desktop/types";
+import { interviewEnd } from "../../../../tracker/interview-reminders.js";
 
 /**
  * Which interviews were handed to a calendar as a file, and as what. A calendar app never hears of
@@ -23,7 +24,10 @@ function write(value: Record<string, string>): void {
   changes.value += 1;
 }
 
-const content = (item: Exported) => JSON.stringify([item.scheduledAt, item.durationMinutes, item.locationOrLink]);
+/** The instant, not the text: the same time may be written in another zone. */
+const content = (item: Exported) => JSON.stringify([
+  item.scheduledAt ? Date.parse(item.scheduledAt) : null, item.durationMinutes, item.locationOrLink,
+]);
 
 export function rememberCalendarFile(item: Exported): void {
   write({ ...read(), [item.id]: content(item) });
@@ -43,6 +47,8 @@ export function staleCalendarFile(item: Exported): "moved" | "canceled" | undefi
   void changes.value;
   const known = read()[item.id];
   if (known === undefined) return undefined;
+  // Once it is over, what the calendar shows matters to nobody.
+  if (interviewEnd(item) <= Date.now()) return undefined;
   if (item.status === "canceled") return "canceled";
   return item.status === "scheduled" && known !== content(item) ? "moved" : undefined;
 }

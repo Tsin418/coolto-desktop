@@ -1,0 +1,56 @@
+import type { ApplicationStatus } from "@desktop/types";
+import type { TodayResult } from "../../../../tracker/today-agenda.js";
+import { translate, translateFormat } from "../i18n/locale";
+import { desktopApi } from "../lib/desktop-api";
+import { cancelNote, type CancelReason } from "../tracker/cancel-reasons";
+import { undoAll } from "./today-bulk-work";
+import { jobName } from "./today-text";
+import { moveTo, saveInterview, saveNote, transition } from "./today-writes";
+import type { TodayDone } from "./use-today-actions";
+
+export type InterviewOutcome = "advanced" | "rejected" | "waiting";
+type Ended = Pick<TodayResult, "application" | "interview">;
+
+/** How a round went. Both or none: a status saved alone hides the row, and with it the way to try again. */
+export async function outcomeWork({ application, interview }: Ended, outcome: InterviewOutcome): Promise<TodayDone> {
+  const target: ApplicationStatus | undefined =
+    outcome === "advanced" ? "interviewing" : outcome === "rejected" ? "rejected" : undefined;
+  const moves = target !== undefined && target !== application.status;
+  const moveBack = () => transition(application.id, application.status, true);
+  if (moves) await moveTo(application, target);
+  try {
+    await saveInterview(interview, "completed");
+  } catch (cause: unknown) {
+    if (moves) await moveBack();
+    throw cause;
+  }
+  return {
+    text: translateFormat(OUTCOME_TEXT[outcome], { job: jobName(application) }),
+    ...(outcome === "advanced" ? { next: application.id } : {}),
+    // Taken back from the last one on: the status of the application first.
+    undo: undoAll([() => saveInterview(interview, interview.status), ...moves ? [moveBack] : []]),
+  };
+}
+
+/** An interview that did not take place: called off, with the reason written down for the round. */
+export async function missedWork({ application, interview }: Ended, reason: CancelReason): Promise<TodayDone> {
+  await saveInterview(interview, "canceled");
+  const restore = () => saveInterview(interview, interview.status);
+  let note: string;
+  try {
+    note = await saveNote(application.id, cancelNote(interview.id, reason));
+  } catch (cause: unknown) {
+    await restore();
+    throw cause;
+  }
+  return {
+    text: translate("已记下这场没面成") + `${translate("：")}${jobName(application)}`,
+    undo: undoAll([async () => desktopApi.notes.executeProposal((await desktopApi.notes.prepareDelete(note)).id), restore]),
+  };
+}
+
+const OUTCOME_TEXT: Record<InterviewOutcome, string> = {
+  advanced: "已进入下一轮：{job}。时间定了就记上，或直接粘贴通知",
+  rejected: "已记为没通过：{job}",
+  waiting: "已记下：{job} 还在等结果",
+};

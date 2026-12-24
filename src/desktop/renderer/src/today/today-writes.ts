@@ -1,20 +1,35 @@
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
 import { canTransitionApplication } from "../../../../tracker/application-status.js";
-import { emptyOffer, type OfferDecision } from "../../../../tracker/offer.js";
+import { emptyOffer, type ApplicationOffer, type OfferDecision } from "../../../../tracker/offer.js";
 import { desktopApi } from "../lib/desktop-api";
-import { applicationFormOf, toUpdateInput } from "../tracker/application-form";
 
 /** The saved changes behind the buttons of the page of today. */
 
-/** Answers with the offer as it was, so that the answer can be taken back. */
-export async function saveOfferDecision(applicationId: string, decision: OfferDecision): Promise<OfferDecision> {
+/**
+ * Changes the answer to an offer and nothing else; answers with the offer as it was (null: nothing
+ * was written down), so that it can be put back.
+ */
+export async function saveOfferDecision(applicationId: string, decision: OfferDecision): Promise<ApplicationOffer | null> {
   const current = await desktopApi.applications.get(applicationId);
-  const offer = current.offer ?? emptyOffer();
-  const proposal = await desktopApi.applications.prepareUpdate({
-    applicationId, changes: { ...toUpdateInput(applicationFormOf(current)), offer: { ...offer, decision } },
-  });
+  const before = current.offer ?? null;
+  await writeOffer(current, { ...before ?? emptyOffer(), decision });
+  return before;
+}
+
+export async function restoreOffer(applicationId: string, offer: ApplicationOffer | null): Promise<void> {
+  await writeOffer(await desktopApi.applications.get(applicationId), offer);
+}
+
+/** Every other field goes back exactly as stored; the form's clock would cut the seconds off. */
+async function writeOffer(current: ApplicationRecord, offer: ApplicationOffer | null): Promise<void> {
+  const proposal = await desktopApi.applications.prepareUpdate({ applicationId: current.id, changes: {
+    jdId: current.jdId, resumeId: current.resumeId, companyName: current.companyName, roleName: current.roleName,
+    deliveryMethod: current.deliveryMethod, targetUrl: current.targetUrl, appliedAt: current.appliedAt,
+    pendingConfirmation: current.pendingConfirmation, companyBusiness: current.companyBusiness,
+    roleSummary: current.roleSummary, companyCulture: current.companyCulture,
+    rejectionReason: current.rejectionReason, offer,
+  } });
   await desktopApi.applications.executeProposal(proposal.id);
-  return offer.decision;
 }
 
 /** Some versions of the flow need the step between 已投递 and 面试中. */
@@ -30,12 +45,19 @@ export async function transition(applicationId: string, toStatus: ApplicationSta
   await desktopApi.applications.executeProposal(proposal.id);
 }
 
-export async function saveInterview(interview: InterviewRound, status: InterviewRound["status"]): Promise<void> {
-  const { roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = interview;
-  const proposal = await desktopApi.interviews.prepareUpdate({ id: interview.id, value: {
+/**
+ * Changes the status of the interview as it is stored now, not as the row showed it: a time written
+ * down since stays. Answers with how many reminders were closed along with it.
+ */
+export async function saveInterview(shown: InterviewRound, status: InterviewRound["status"]): Promise<number> {
+  const stored = (await desktopApi.tracker.detail(shown.applicationId)).interviews
+    .find((item) => item.id === shown.id) ?? shown;
+  const { roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = stored;
+  const proposal = await desktopApi.interviews.prepareUpdate({ id: shown.id, value: {
     roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status,
   } });
   await desktopApi.interviews.executeProposal(proposal.id);
+  return proposal.reminders?.closed ?? 0;
 }
 
 export async function saveReminder(

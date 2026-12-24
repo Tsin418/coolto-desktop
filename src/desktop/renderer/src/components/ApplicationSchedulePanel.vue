@@ -3,9 +3,12 @@ import { Bell, CalendarClock, Pencil, Plus, Trash2 } from "@lucide/vue";
 import type { InterviewRound, Reminder } from "@desktop/types";
 import { REMINDER_STATUS_LABELS } from "../tracker/tracker-child-labels";
 import { dayTime } from "../tracker/schedule-time";
+import TodayDoneBar from "../today/TodayDoneBar.vue";
+import { useInterviewOutcomes } from "../tracker/interview-outcomes";
 import InterviewItem from "./InterviewItem.vue";
 
-defineProps<{ interviews: InterviewRound[]; reminders: Reminder[]; busy?: boolean; focusInterviewId?: string | undefined; calendarSupported?: boolean; calendarBusyId?: string | undefined; calendarMessage?: string | undefined }>();
+defineProps<{ interviews: InterviewRound[]; reminders: Reminder[]; busy?: boolean; focusInterviewId?: string | undefined; calendarSupported?: boolean; calendarBusyId?: string | undefined; calendarMessage?: string | undefined; notice?: string | undefined }>();
+const outcomes = useInterviewOutcomes();
 defineEmits<{
   addInterview: []; editInterview: [value: InterviewRound];
   addReminder: []; editReminder: [value: Reminder];
@@ -26,6 +29,9 @@ defineEmits<{
           @sync="$emit('syncInterview', item)" @file="$emit('calendarFile', $event, item)" />
       </div>
       <p v-else class="tracker-child-empty">{{ $t('尚未安排面试。') }}</p>
+      <TodayDoneBar v-if="outcomes" :done="outcomes.done.value" :error="outcomes.error.value" :next-label="$t('记下一轮')"
+        @next="outcomes.next()" @undo="outcomes.undo()" @dismiss="outcomes.dismiss()" />
+      <p v-if="notice" class="tracker-child-empty" role="status">{{ notice }}</p>
       <p v-if="calendarMessage" class="tracker-child-empty" role="status">{{ $t(calendarMessage) }}</p>
     </section>
     <section class="tracker-child-section">
