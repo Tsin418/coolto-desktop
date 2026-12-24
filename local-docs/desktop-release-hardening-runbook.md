@@ -126,6 +126,9 @@ npm run package:mac:dmg
 产物是两个独立的应用：`dist-electron/mac/Coolto.app`（x64）和 `dist-electron/mac-arm64/Coolto.app`，各有
 zip 和 dmg。不做 Universal 应用：`@napi-rs/canvas` 每个架构一个原生文件，electron-builder 无法合并。npm 只安装
 本机架构的原生包，所以 `package:mac*` 会先运行 `scripts/install-mac-native-packages.mjs` 补齐另一架构。
+每个应用只带自己架构的那份，排除规则写在顶层 `files`。不要写成 `mac.files`：平台一级的 `files` 只有排除项时，
+electron-builder 会先补一条“全部文件”，把整个仓库的源码装进应用（2026-12-25 的 macOS 打包检查因此失败，
+`test/packaged-canvas-per-arch.test.ts` 按打包工具自己的读法逐个平台检查）。
 
 `native:build:mac` 必须在同一轮随机密钥下分别构建 arm64/x64，再用 `lipo` 合并原生模块。验证至少包括：
 
