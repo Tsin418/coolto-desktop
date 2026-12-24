@@ -233,7 +233,17 @@ test("a link the system browser is not given says so", async () => {
   page.unmount();
 });
 
-test("without a company or a resume the full form opens instead", async () => {
+test("applying without a resume is recorded as well", async () => {
+  const page = panel("referral");
+  page.resume.value = undefined;
+  await page.actions.recordApplied(false);
+  assert.deepEqual(page.recorded, ["app-1"]);
+  const [sent] = named("prepareCreate");
+  assert.deepEqual(["resumeId" in sent, "resumeFileId" in sent, sent.deliveryMethod], [false, false, "referral"]);
+  page.unmount();
+});
+
+test("without a company the full form opens instead", async () => {
   const page = panel("offline", { job: { company: null } });
   await page.actions.recordApplied(false);
   assert.equal(page.record[0].roleName, "产品经理");

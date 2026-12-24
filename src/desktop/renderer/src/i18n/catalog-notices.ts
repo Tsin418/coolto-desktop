@@ -2,7 +2,7 @@
 export const noticesMessages: Record<string, string> = {
   "群面": "Group interview",
   "AI 面试": "AI interview",
-  "笔试/测评": "Assessment",
+  "笔试/测评": "Test or assessment",
   // The dialog for a pasted notice
   "粘贴通知": "Paste a message",
   "面试邀请、笔试、录用通知和拒信都可以，邮件、短信、微信消息不限。":

@@ -136,7 +136,7 @@ export function useApplyActions(input: ApplyActionsInput) {
     if (!jd) return;
     await text.flush();
     const initial = appliedRecord(jd, way.value, resume.value?.choice, new Date());
-    if (!initial.companyName || !resume.value) { input.record(initial); return; }
+    if (!initial.companyName) { input.record(initial); return; }
     const proposal = await desktopApi.applications.prepareCreate(initial);
     const last = jd.applications[0];
     if (!again && (proposal.duplicate || last)) {

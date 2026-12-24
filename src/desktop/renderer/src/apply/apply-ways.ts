@@ -25,12 +25,9 @@ function hostOf(url: string | null): string {
   try { return url ? new URL(url).hostname : ""; } catch { return ""; }
 }
 
-/**
- * The tracker only knows forms and mails by name so far. Its own names for the others are
- * `platform_chat`, `referral` and `offline`; a test asks for them as soon as it has them.
- */
+/** The name the tracker keeps for each way. */
 export const DELIVERY_METHODS: Record<ApplyWay, ApplicationCreateInput["deliveryMethod"]> = {
-  web: "form_fill", chat: "other", email: "email_fill", referral: "other", offline: "other",
+  web: "form_fill", chat: "platform_chat", email: "email_fill", referral: "referral", offline: "offline",
 };
 
 export function appliedRecord(
