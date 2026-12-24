@@ -34,10 +34,12 @@ export class ApplyService {
 
   public async get(jdId: string): Promise<ApplyPackage> {
     const [jd, draft] = await Promise.all([this.sources.jd(jdId), this.sources.drafts.get(jdId)]);
-    const { words, attachmentName } = applyTemplates(await this.#facts(jd));
+    const facts = await this.#facts(jd);
+    const { words, attachmentName } = applyTemplates(facts);
     // Not knowing it does not stop anybody from applying.
     const referral = draft.referral ?? await this.sources.referralBefore?.(jd.company ?? "").catch(() => undefined);
-    return { draft, templates: words, attachmentName, emails: emailsInPosting(jd.rawText), ...(referral ? { referral } : {}) };
+    return { draft, templates: words, attachmentName, emails: emailsInPosting(jd.rawText),
+      ...(facts.name?.trim() ? {} : { unnamed: true }), ...(referral ? { referral } : {}) };
   }
 
   public async saveMessage(jdId: string, way: ApplyWay, message: Omit<ApplyMessage, "updatedAt"> | null): Promise<void> {

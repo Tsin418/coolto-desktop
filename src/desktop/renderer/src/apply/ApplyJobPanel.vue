@@ -86,7 +86,7 @@ function writeResume(): void {
         />
         <ApplyMailFields
           v-if="way === 'email'" v-model:recipient="recipient" v-model:attachment-name="attachmentName"
-          :subject="text.text.value.subject" :emails="ready.emails" :job-name="jobName"
+          :subject="text.text.value.subject" :emails="ready.emails" :job-name="jobName" :unnamed="ready.unnamed"
           @update:subject="text.edit({ subject: $event })" @copy="actions.copy"
           :has-resume="Boolean(resume)" :exported="Boolean(actions.exported.value)" :busy="Boolean(actions.busy.value)" @copy-file="actions.copyResumeFile" @show-file="actions.showResumeFile"
         />
