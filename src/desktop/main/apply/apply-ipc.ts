@@ -26,6 +26,8 @@ type Services = Pick<UserServices, "applyDrafts" | "jds" | "profiles" | "experie
 
 export function registerApplyIpc(
   ipcMain: IpcMain, servicesForCurrentUser: () => Promise<Services>, compiler: ResumePdfCompiler,
+  /** A text or a choice was saved; it is not part of the job, so no other notice says so. */
+  changed: () => void = () => undefined,
 ): { service(): Promise<ApplyService>; exports: ApplyResumeExports } {
   const services = new WeakMap<Services["applyDrafts"], ApplyService>();
   const service = async (): Promise<ApplyService> => {
@@ -45,10 +47,12 @@ export function registerApplyIpc(
   ipcMain.handle("apply:save-message", async (_event, raw: unknown) => {
     const { jdId, way, message } = parseMessage(raw);
     await (await service()).saveMessage(jdId, way, message);
+    changed();
   });
   ipcMain.handle("apply:save-choice", async (_event, raw: unknown) => {
     const { jdId, choice } = parseChoice(raw);
     await (await service()).saveChoice(jdId, choice);
+    changed();
   });
   ipcMain.handle("apply:save-delivery", async (_event, raw: unknown) => {
     const { jdId, delivery } = parseDelivery(raw);

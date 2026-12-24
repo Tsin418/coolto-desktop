@@ -10,7 +10,8 @@ export function useFillPadBridge(
   let stopRecorded: (() => void) | undefined;
   let stopShowPage: (() => void) | undefined;
   onMounted(() => {
-    stopRecorded = fillPad.onRecorded(async ({ jdId, applicationId, name }) => {
+    stopRecorded = fillPad.onRecorded(async ({ jdId, applicationId, name, undone }) => {
+      if (undone) return shell.undoneElsewhere(applicationId);
       const next = await shell.recordedElsewhere(jdId, applicationId, name);
       const carried = shell.applyQueue.state.value?.carried;
       if (next) await fillPad.follow({ jdId: next, ...(carried ? { carried: { ...carried } } : {}) }).catch(() => undefined);

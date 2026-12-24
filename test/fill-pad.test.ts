@@ -4,12 +4,11 @@ import test from "node:test";
 import type { BrowserWindow, IpcMain } from "electron";
 
 import { answersForPage } from "../src/apply/answers-for-page.js";
-import { emptyApplyDraft } from "../src/apply/apply-types.js";
 import { PAD_SIZE, padBounds } from "../src/desktop/main/fill-pad/fill-pad-bounds.js";
 import { registerFillPadIpc } from "../src/desktop/main/fill-pad/fill-pad-ipc.js";
-import { FillPadService, type FillPadSources } from "../src/desktop/main/fill-pad/fill-pad-service.js";
 import { formatDate } from "../src/fill-pad/date-styles.js";
 import { plainText } from "../src/fill-pad/plain-text.js";
+import { PAD_JOB, padSetup } from "./support/fill-pad-setup.js";
 
 const screen = { x: 0, y: 0, width: 1920, height: 1040 };
 
@@ -44,6 +43,10 @@ test("dates are written the ways forms ask for", () => {
 test("descriptions are copied without Markdown marks", () => {
   assert.equal(plainText("## 项目\n\n\n\n- **负责** `API`，见 [主页](https://example.com)\n- 2 * 3"),
     "项目\n\n- 负责 API，见 主页 https://example.com\n- 2 * 3");
+  assert.equal(plainText("__负责__ 表 user__id__map 和 order__no，传 **kwargs"), "负责 表 user__id__map 和 order__no，传 **kwargs");
+  const start = performance.now();
+  plainText("**a ".repeat(25_000));
+  assert.ok(performance.now() - start < 1000, "a long text without an end mark does not hold up the app");
 });
 
 test("answers for one site are not offered on another", () => {
@@ -53,62 +56,12 @@ test("answers for one site are not offered on another", () => {
   assert.deepEqual(answersForPage(answers, null).map(({ id }) => id), ["a"]);
 });
 
-const jd = {
-  id: "jd-1", title: "后端实习生", company: "星河科技", targetRole: null, sourceUrl: "https://jobs.acme.test/1",
-  delivery: { email: null }, applications: [] as unknown[], targetedResumeIds: [],
-};
-
-function setup(options: { company?: string } = {}) {
-  const job = { ...jd, company: options.company ?? jd.company };
-  const applications: Array<{ id: string; jdId: string; updatedAt: string; createdAt: string; appliedAt: string }> = [];
-  const written: string[] = [];
-  const created: Array<Record<string, unknown>> = [];
-  const profile = { fullName: "林溪", phone: "13800000000", contactEmail: "lin@example.com", location: "" };
-  let pending: Record<string, unknown> = {};
-  let deleting = "";
-  const sources: FillPadSources = {
-    profile: async () => ({ ...profile }) as never,
-    experiences: async () => [{
-      id: "e1", category: "education", title: "某某大学", organization: "软件工程", role: "本科", location: null,
-      startDate: "2021-09", endDate: "present", tags: [], status: "active", deletedAt: null,
-      currentRevision: { content: "**主修**课程" },
-    }] as never,
-    answers: async () => [
-      { id: "a1", category: "other", question: "自我介绍", answer: "我是林溪", updatedAt: "" },
-      { id: "a2", category: "other", question: "籍贯", answer: "浙江", updatedAt: "", copyOnly: true },
-      { id: "a3", category: "other", question: "别家", answer: "x", updatedAt: "", siteScope: ["other.test"] },
-    ] as never,
-    snapshot: async () => ({ jds: [job], resumes: [], deliveryResumeFiles: [], applications: [] }) as never,
-    ready: async (jdId) => ({
-      draft: emptyApplyDraft(jdId), emails: [], attachmentName: "林溪-后端",
-      templates: { web: { subject: "", body: "求职信正文" } },
-    }) as never,
-    records: {
-      list: async () => applications as never,
-      prepareCreate: async (input) => { pending = { ...input }; return { id: "p1", duplicate: null }; },
-      prepareDelete: async (id) => { deleting = id; return { id: "d1" }; },
-      execute: async (id) => {
-        if (id === "d1") { applications.splice(applications.findIndex((item) => item.id === deleting), 1); return { id: deleting }; }
-        created.push(pending);
-        applications.push({ id: `app-${created.length}`, jdId: String(pending.jdId), updatedAt: "t1", createdAt: "t1", appliedAt: "t1" });
-        return { id: `app-${created.length}` };
-      },
-      get: async (id) => applications.find((item) => item.id === id)!,
-    },
-    copyResume: async () => ({ filename: "r.pdf", shown: false }),
-    writeText: (value) => { written.push(value); },
-  };
-  const recorded: unknown[] = [];
-  const service = new FillPadService(sources, (record) => recorded.push(record));
-  return { service, written, created, applications, recorded, profile };
-}
-
 test("the window lists what is saved, leaves out what is empty and reads again after a change", async () => {
-  const { service, profile } = setup();
+  const { service, profile } = padSetup();
   service.setJob({ jdId: "jd-1", way: "web" });
   const view = await service.view();
   assert.equal(view.job?.title, "后端实习生");
-  assert.deepEqual(view.job?.items.map(({ id }) => id), ["job:company", "job:role", "job:message"]);
+  assert.deepEqual(view.job?.items.map(({ id }) => id), ["job:jd-1:company", "job:jd-1:role", "job:jd-1:message"]);
   const [contact, education, work] = view.sections;
   assert.deepEqual(contact!.groups[0]!.items.map(({ id }) => id), ["profile:name", "profile:phone", "profile:email"]);
   assert.deepEqual(contact!.missing?.fields, ["所在城市"]);
@@ -120,25 +73,25 @@ test("the window lists what is saved, leaves out what is empty and reads again a
 });
 
 test("copying writes only what is listed, dates in the chosen way, and covered answers stay covered", async () => {
-  const { service, written } = setup();
+  const { service, written } = padSetup();
   const view = await service.view();
-  service.copy("experience:e1:start", "dot");
-  service.copy("experience:e1:description", "dot");
-  service.copy("answer:a2", "dot");
+  await service.copy("experience:e1:start", "dot");
+  await service.copy("experience:e1:description", "dot");
+  await service.copy("answer:a2", "dot");
   assert.deepEqual(written, ["2021.09", "主修课程", "浙江"]);
   const covered = view.answers.find(({ id }) => id === "answer:a2")!;
   assert.equal(covered.value, undefined);
   assert.equal(covered.search, "籍贯");
   assert.ok(!JSON.stringify(view).includes("浙江"));
-  assert.equal(service.reveal("answer:a2"), "浙江");
-  assert.throws(() => service.copy("answer:a3", "dot"));
+  assert.equal(await service.reveal("answer:a2"), "浙江");
+  await assert.rejects(service.copy("answer:a3", "dot"), /已经改过/u);
   service.clear();
-  assert.throws(() => service.reveal("answer:a2"));
+  await assert.rejects(service.reveal("answer:a2"));
   assert.equal((await service.view()).job, undefined);
 });
 
 test("one record for a double click, a question before a second one, and it can be taken back", async () => {
-  const { service, created, applications, recorded } = setup();
+  const { service, created, applications, told } = padSetup();
   service.setJob({ jdId: "jd-1", way: "web" });
   const [first, second] = await Promise.all([
     service.record({ jdId: "jd-1", again: false }), service.record({ jdId: "jd-1", again: false }),
@@ -147,12 +100,13 @@ test("one record for a double click, a question before a second one, and it can 
   assert.equal(created.length, 1);
   assert.equal(created[0]!.deliveryMethod, "form_fill");
   assert.equal(created[0]!.companyName, "星河科技");
-  assert.equal(recorded.length, 1);
+  assert.deepEqual(told, [{ jdId: "jd-1", applicationId: "app-1", name: "星河科技 · 后端实习生" }]);
   assert.equal((await service.view()).recorded?.name, "星河科技 · 后端实习生");
   await service.undo();
   await service.undo();
   assert.equal(applications.length, 0);
   assert.equal((await service.view()).recorded?.undone, true);
+  assert.deepEqual(told.at(-1), { jdId: "jd-1", applicationId: "app-1", name: "星河科技 · 后端实习生", undone: true });
   // Recorded elsewhere meanwhile: a second one is asked about.
   applications.push({ id: "other", jdId: "jd-1", updatedAt: "t0", createdAt: "t0", appliedAt: "t0" });
   assert.deepEqual(await service.record({ jdId: "jd-1", again: false }), { status: "repeated", date: "t0" });
@@ -163,7 +117,7 @@ test("one record for a double click, a question before a second one, and it can 
 });
 
 test("a job without a company asks for it, and a record never goes to another job than the one shown", async () => {
-  const { service, created } = setup({ company: "" });
+  const { service, created } = padSetup({ jobs: [{ ...PAD_JOB, company: "" }] });
   service.setJob({ jdId: "jd-1" });
   assert.deepEqual(await service.record({ jdId: "jd-1", again: false }), { status: "company" });
   assert.equal((await service.record({ jdId: "jd-1", again: false, company: " 甲公司 " })).status, "recorded");
@@ -207,6 +161,8 @@ test("only the two windows are answered, each for its own requests and with chec
   await assert.rejects(call("fill-pad:open", own), /请求无效/u);
   await assert.rejects(call("fill-pad:copy", own, { id: "x".repeat(201), dateStyle: "dot" }), /请求无效/u);
   await assert.rejects(call("fill-pad:copy", own, { id: "a", dateStyle: "roman" }), /请求无效/u);
+  await assert.rejects(call("fill-pad:copy-resume", own), /请求无效/u);
+  await assert.rejects(call("fill-pad:copy-resume", main.webContents, "jd-1"), /请求无效/u);
   await assert.rejects(call("fill-pad:record", own, { jdId: "jd-1", again: "yes" }), /请求无效/u);
   await assert.rejects(call("fill-pad:show-page", own, "settings"), /请求无效/u);
   await call("fill-pad:show-page", own, "profile")();

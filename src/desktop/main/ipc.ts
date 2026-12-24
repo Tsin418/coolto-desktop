@@ -207,7 +207,7 @@ export function registerDesktopIpc(
   connectJobLibrary(browserWindow, servicesForCurrentUser);
   registerBrowserJobsIpc(ipcMain, browserWindow, async () => (await servicesForCurrentUser()).jds);
   registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
-  const apply = registerApplyIpc(ipcMain, servicesForCurrentUser, resumeCompiler);
+  const apply = registerApplyIpc(ipcMain, servicesForCurrentUser, resumeCompiler, fillPadDataChanged);
   registerFillPad(ipcMain, window, { services: servicesForCurrentUser, snapshot: async () => (await jobAssets()).get(), apply });
   registerJobSearchIpc(ipcMain, window, services);
   registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(

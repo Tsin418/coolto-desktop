@@ -26,18 +26,24 @@ class FakeWindow extends EventEmitter {
   public focus(): void {}
   public setAlwaysOnTop(): void {}
   public setVisibleOnAllWorkspaces(): void {}
-  public getBounds() { return { x: 40, y: 60, width: 360, height: 640 }; }
+  public bounds = { x: 40, y: 60, width: 360, height: 640 };
+  public getBounds() { return { ...this.bounds }; }
+  public setBounds(bounds: FakeWindow["bounds"]): void { this.bounds = { ...bounds }; }
   public loadFile(): Promise<void> { return Promise.resolve(); }
   public loadURL(): Promise<void> { return Promise.resolve(); }
-  public close(): void { this.emit("close"); this.destroyed = true; this.emit("closed"); }
+  /** A page may take its time to leave, or never do. */
+  public close(): void { this.emit("close"); }
+  public destroy(): void { this.destroyed = true; this.emit("closed"); }
 }
-const display = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+const wide = { x: 0, y: 0, width: 1920, height: 1040 };
+const display = { id: 1, workArea: { ...wide } };
 (globalThis as Record<string, unknown>).__fillPadStub = {
   app: { getPath: () => userData, getLocale: () => "zh-CN", isPackaged: true },
   BrowserWindow: FakeWindow,
+  clipboard: { writeText: () => undefined },
   screen: { getDisplayMatching: () => display, getAllDisplays: () => [display] },
 };
-const stub = ["app", "BrowserWindow", "screen"]
+const stub = ["app", "BrowserWindow", "screen", "clipboard"]
   .map((name) => `export const ${name} = globalThis.__fillPadStub.${name};`).join("\n");
 register(`data:text/javascript,${encodeURIComponent(`export async function resolve(specifier, context, next) {
   if (specifier === "electron") return { url: "data:text/javascript,${encodeURIComponent(stub)}", shortCircuit: true };
@@ -46,6 +52,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
 // The built main process is CommonJS, where the folder of the file is known.
 (globalThis as Record<string, unknown>).__dirname = userData;
 const { FillPadWindow, FILL_PAD_CHANGED } = await import("../src/desktop/main/fill-pad/fill-pad-window.js");
+const { registerFillPad } = await import("../src/desktop/main/fill-pad/register-fill-pad.js");
 const signal = await import("../src/desktop/main/fill-pad/fill-pad-signal.js");
 
 test("there is one window, sandboxed and on top, that is told about changes and keeps its place", async () => {
@@ -75,4 +82,82 @@ test("there is one window, sandboxed and on top, that is told about changes and 
   assert.deepEqual(JSON.parse(await readFile(join(userData, "fill-pad.json"), "utf8")), window.getBounds());
   pad.open();
   assert.equal(made.length, 2);
+});
+
+test("closing drops what was read, at once, and the next click opens it again", () => {
+  made.length = 0;
+  let closed = 0;
+  const pad = new FillPadWindow({ getBounds: () => wide } as unknown as Window, () => { closed += 1; });
+  for (let turn = 1; turn <= 3; turn += 1) {
+    pad.open();
+    pad.close();
+    pad.close();
+    assert.equal(closed, turn);
+    assert.equal(made[turn - 1]!.destroyed, true);
+  }
+  pad.open();
+  assert.ok(pad.isOpen && pad.owns(made[3]!.webContents));
+  // Closed by the system, as with Alt+F4 or the red button of macOS.
+  made[3]!.close();
+  made[3]!.destroy();
+  assert.equal(closed, 4);
+  assert.equal(pad.isOpen, false);
+});
+
+test("a page that crashed does not leave an empty window on top of everything", () => {
+  made.length = 0;
+  const pad = new FillPadWindow({ getBounds: () => wide } as unknown as Window);
+  pad.open();
+  made[0]!.webContents.emit("render-process-gone", {}, { reason: "crashed" });
+  assert.equal(made[0]!.destroyed, true);
+  pad.open();
+  assert.equal(made.length, 2);
+});
+
+test("asked for again after its screen went away, the open window comes back into view", () => {
+  made.length = 0;
+  const pad = new FillPadWindow({ getBounds: () => wide } as unknown as Window);
+  pad.open();
+  const [window] = made as [FakeWindow];
+  window.bounds = { x: 2600, y: 200, width: 360, height: 640 };
+  pad.open();
+  assert.equal(made.length, 1);
+  assert.ok(window.bounds.x >= 0 && window.bounds.x + window.bounds.width <= wide.width);
+  const kept = { ...window.bounds };
+  pad.open();
+  assert.deepEqual(window.bounds, kept);
+});
+
+test("a screen with little room, as at 200% scaling, sets smaller limits instead of cutting the window off", () => {
+  made.length = 0;
+  display.workArea = { x: 0, y: 0, width: 683, height: 360 };
+  try {
+    new FillPadWindow({ getBounds: () => wide } as unknown as Window).open();
+    const options = made[0]!.options as unknown as { height: number; minHeight: number; minWidth: number };
+    assert.deepEqual([options.height, options.minHeight, options.minWidth], [360, 360, 300]);
+  } finally { display.workArea = { ...wide }; }
+});
+
+test("the window is granted no permission, and the main window keeps its own", async () => {
+  let asked: ((asking: unknown, permission: string, answer: (granted: boolean) => void) => void) | undefined;
+  let checked: ((asking: unknown) => boolean) | undefined;
+  const session = {
+    setPermissionRequestHandler: (handler: typeof asked) => { asked = handler; },
+    setPermissionCheckHandler: (handler: typeof checked) => { checked = handler; },
+  };
+  const main = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false, getBounds: () => display.workArea, webContents: { session, send: () => undefined },
+  });
+  const handlers = new Map<string, (event: unknown, value?: unknown) => unknown>();
+  registerFillPad({ handle: (channel: string, handler: never) => handlers.set(channel, handler) } as never, main as never, {} as never);
+  const frame = {};
+  Object.assign(main.webContents, { mainFrame: frame });
+  await handlers.get("fill-pad:open")!({ sender: main.webContents, senderFrame: frame });
+  const pad = made.at(-1)!.webContents;
+  const granted: boolean[] = [];
+  for (const asking of [pad, main.webContents]) asked!(asking, "clipboard-read", (answer) => granted.push(answer));
+  assert.deepEqual(granted, [false, true]);
+  assert.deepEqual([pad, main.webContents, null].map((asking) => checked!(asking)), [false, true, true]);
+  main.emit("closed");
+  assert.equal(made.at(-1)!.destroyed, true, "nothing stays on top once the main window is gone");
 });

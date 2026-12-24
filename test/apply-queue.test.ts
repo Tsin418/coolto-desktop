@@ -154,3 +154,25 @@ test("the second click of a double click does not record or skip the next job", 
   for (const detail of [0, 1, 2, 3]) firstClick({ detail }, () => { done += 1; });
   assert.equal(done, 2);
 });
+
+test("records of the fill window move the queue, and one taken back there leaves no trace here", async () => {
+  jds = [job("a", { createdAt: "2026-12-04T00:00:00.000Z" }), job("b", { createdAt: "2026-12-03T00:00:00.000Z" }),
+    job("c", { createdAt: "2026-12-02T00:00:00.000Z" }), job("d")];
+  const { apply, queue } = panel();
+  await apply.openApplyQueue(["a", "b", "c"]);
+  applied("a");
+  assert.equal(await apply.recordedElsewhere("a", "app-a", "a 公司"), "b");
+  assert.equal(apply.applyingJobId.value, "b");
+  assert.equal(queue.state.value.last.applicationId, "app-a");
+
+  apply.undoneElsewhere("app-a");
+  assert.equal(queue.state.value.last, undefined);
+  assert.equal(queue.current(), "b");
+  // Recorded again after the undo: the fill window goes on where the queue stands.
+  assert.equal(await apply.recordedElsewhere("a", "app-a2", "a 公司"), "b");
+  // A single job beside the queue does not pull it along.
+  assert.equal(await apply.recordedElsewhere("d", "app-d", "d 公司"), undefined);
+  assert.equal(apply.recordedApplication.value.applicationId, "app-d");
+  apply.undoneElsewhere("app-d");
+  assert.equal(apply.recordedApplication.value, undefined);
+});

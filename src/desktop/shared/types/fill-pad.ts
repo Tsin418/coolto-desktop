@@ -32,12 +32,15 @@ export interface FillPadJob {
   company: string;
   way: ApplyWay;
   items: FillPadItem[];
+  /** Parts of the text the user still has to write, and claims of a model to check: the panel's own warnings. */
+  unfilled: string[];
+  doubts: string[];
   /** The resume whose file can be copied. */
   resumeTitle: string | null;
   applications: number;
 }
 
-export interface FillPadRecorded { applicationId: string; name: string; undone: boolean }
+export interface FillPadRecorded { jdId: string; applicationId: string; name: string; undone: boolean }
 
 export interface FillPadView {
   job?: FillPadJob;
@@ -47,6 +50,9 @@ export interface FillPadView {
   otherSiteAnswers: number;
   recorded?: FillPadRecorded;
 }
+
+/** Told to the main window, whose queue and notices follow. */
+export interface FillPadRecordNotice { jdId: string; applicationId: string; name: string; undone?: true }
 
 export type FillPadRecordResult =
   | { status: "recorded" }
@@ -60,7 +66,7 @@ export interface FillPadWindowApi {
   copy(id: string, dateStyle: DateStyle): Promise<void>;
   reveal(id: string): Promise<string>;
   /** `shown` where the system cannot put a file on the clipboard. */
-  copyResume(): Promise<{ filename: string; shown: boolean }>;
+  copyResume(jdId: string): Promise<{ filename: string; shown: boolean }>;
   record(input: { jdId: string; again: boolean; company?: string }): Promise<FillPadRecordResult>;
   undo(): Promise<void>;
   showPage(page: FillPadPage): Promise<void>;
@@ -83,6 +89,6 @@ export interface FillPadDesktopApi {
   /** Keeps an open window on the job of the panel; does nothing while it is closed. */
   follow(job: FillPadJobInput): Promise<void>;
   close(): Promise<void>;
-  onRecorded(listener: (record: { jdId: string; applicationId: string; name: string }) => void): () => void;
+  onRecorded(listener: (record: FillPadRecordNotice) => void): () => void;
   onShowPage(listener: (page: FillPadPage) => void): () => void;
 }

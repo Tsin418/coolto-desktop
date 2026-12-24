@@ -16,9 +16,12 @@
 .pad-job { margin-bottom: 18px; padding: 10px 6px 8px; border-radius: 12px; background: var(--surface); }
 .pad-job h2 { position: static; padding: 0 4px; background: none; color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
 .pad-job .pad-note { margin: 3px 4px 0; }
-.pad-resume { margin: 8px 4px 4px; }
+.pad-resume { margin: 8px 4px 4px; display: flex; align-items: center; gap: 10px; }
+.pad-resume button { flex: none; }
+.pad-resume span { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 
 .pad-note { margin: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.pad-warning { color: var(--warning); }
 .pad-missing { margin: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .pad-search { margin: 0 4px 6px; padding: 0 9px; display: flex; align-items: center; gap: 7px; border-radius: 8px; background: var(--surface); color: var(--muted); }
 .pad-search:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 55%, transparent); }
@@ -34,3 +37,10 @@
 .pad-company input { min-height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg); color: var(--text); }
 .pad-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pad-said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Large text: the close button and the way to copy the file stay within reach. */
+@media (max-width: 250px) {
+  .pad-dates span { display: none; }
+  .pad-resume { flex-direction: column; align-items: stretch; gap: 4px; }
+  .pad-resume button { padding: 0 6px; }
+}

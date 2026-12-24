@@ -1,12 +1,10 @@
 /** "I have applied" from the fill window: the same record, checks and undo as the apply panel. */
-import type { ApplicationCreateInput, ApplicationRecord } from "../../../tracker/types.js";
-import { referralFor } from "../../../apply/referral.js";
+import type { ApplicationCreateInput } from "../../../tracker/types.js";
 import type { FillPadRecordResult } from "../../shared/types/fill-pad.js";
 import { appliedRecord } from "../../renderer/src/apply/apply-ways.js";
 import type { PadJob } from "./fill-pad-job.js";
 
 export interface PadRecordSources {
-  list(): Promise<readonly ApplicationRecord[]>;
   prepareCreate(input: ApplicationCreateInput): Promise<{ id: string; duplicate?: unknown }>;
   prepareDelete(applicationId: string): Promise<{ id: string }>;
   execute(proposalId: string): Promise<{ id: string; updatedAt?: string }>;
@@ -18,17 +16,14 @@ export type PadRecorded = { jdId: string; applicationId: string; name: string; u
 export async function recordFromPad(
   sources: PadRecordSources, job: PadJob, input: { again: boolean; company?: string }, now = new Date(),
 ): Promise<FillPadRecordResult & { record?: PadRecorded }> {
-  const jd = { id: job.view.jdId, title: job.view.title, company: job.view.company, sourceUrl: job.url };
-  const role = job.view.items.find(({ id }) => id === "job:role")?.value ?? null;
-  const referral = referralFor(
-    { way: job.view.way, ...(job.ready.draft.referral ? { referral: job.ready.draft.referral } : {}) }, job.ready.referral);
-  const initial = appliedRecord({ ...jd, targetRole: role }, job.view.way, job.resume?.choice, now, referral);
+  const { jd, referral, resume, view } = job;
+  const [last] = jd.applications;
+  const initial = appliedRecord(jd, view.way, resume?.choice, now, referral);
   if (!initial.companyName) {
     const named = input.company?.trim();
     if (!named) return { status: "company" };
     initial.companyName = named;
   }
-  const last = (await sources.list()).find((item) => item.jdId === jd.id);
   const proposal = await sources.prepareCreate(initial);
   if (!input.again && (proposal.duplicate || last)) {
     return { status: "repeated", date: last?.appliedAt ?? last?.createdAt ?? null };

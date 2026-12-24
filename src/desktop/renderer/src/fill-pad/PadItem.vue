@@ -29,7 +29,7 @@ const move = (event: Event, by: number): void => step(event.currentTarget as HTM
       <span class="pad-value" :class="{ covered: item.covered && !open }">{{ value }}</span>
       <component :is="done ? Check : Copy" class="pad-mark" :size="14" aria-hidden="true" />
     </button>
-    <button v-if="item.covered" type="button" class="icon-button pad-eye" :aria-pressed="Boolean(open)"
+    <button v-if="item.covered" type="button" class="icon-button pad-eye"
       :aria-label="$tf(open === undefined ? '显示“{label}”' : '遮住“{label}”', { label })"
       :title="$t(open === undefined ? '显示' : '遮住')" @click="reveal(item.id)">
       <component :is="open === undefined ? Eye : EyeOff" :size="14" aria-hidden="true" />

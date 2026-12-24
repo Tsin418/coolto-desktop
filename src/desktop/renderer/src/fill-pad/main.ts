@@ -1,6 +1,7 @@
 import { createApp, watchEffect } from "vue";
 
 import type { FillPadWindowApi } from "../../../shared/types/fill-pad";
+import { ignoreHeldEnter } from "../app/held-enter";
 import { appLocale, initializeLocale, localeCode, translate, translateFormat } from "../i18n/locale";
 import "../styles/tokens.css";
 import "../styles/base-foundations.css";
@@ -29,3 +30,4 @@ app.config.globalProperties.$t = translate;
 app.config.globalProperties.$locale = localeCode;
 app.config.globalProperties.$tf = translateFormat;
 app.mount("#app");
+ignoreHeldEnter(document);

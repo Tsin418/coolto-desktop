@@ -14,7 +14,8 @@ export class FillPadWindow {
   #window: BrowserWindow | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  public constructor(private readonly main: BrowserWindow) {}
+  /** `closed`: what was read for the window goes with it. */
+  public constructor(private readonly main: BrowserWindow, private readonly closed: () => void = () => undefined) {}
 
   public get isOpen(): boolean {
     return Boolean(this.#window && !this.#window.isDestroyed());
@@ -26,23 +27,29 @@ export class FillPadWindow {
 
   public open(): void {
     if (this.isOpen) {
-      if (this.#window!.isMinimized()) this.#window!.restore();
-      this.#window!.show();
-      this.#window!.focus();
+      const current = this.#window!;
+      if (current.isMinimized()) current.restore();
+      // Its screen may be gone or smaller by now.
+      const at = current.getBounds();
+      const seen = padBounds(at, this.#areas());
+      if (Object.entries(seen).some(([side, value]) => at[side as keyof PadBounds] !== value)) current.setBounds(seen);
+      current.show();
+      current.focus();
       this.changed();
       return;
     }
-    const nearby = screen.getDisplayMatching(this.main.getBounds());
-    const areas = [nearby, ...screen.getAllDisplays().filter(({ id }) => id !== nearby.id)].map(({ workArea }) => workArea);
     const mac = process.platform === "darwin";
+    const bounds = padBounds(savedBounds(), this.#areas());
     const window = new BrowserWindow({
-      ...padBounds(savedBounds(), areas),
-      minWidth: PAD_SIZE.minWidth,
-      minHeight: PAD_SIZE.minHeight,
+      ...bounds,
+      minWidth: Math.min(PAD_SIZE.minWidth, bounds.width),
+      minHeight: Math.min(PAD_SIZE.minHeight, bounds.height),
       show: false,
       alwaysOnTop: true,
       maximizable: false,
       fullscreenable: false,
+      // macOS: a click from the browser copies at once instead of only bringing the window forward.
+      acceptFirstMouse: true,
       title: hostText("填表小窗"),
       backgroundColor: "#fbfbfa",
       ...(mac ? { titleBarStyle: "hiddenInset" as const } : { frame: false }),
@@ -56,11 +63,13 @@ export class FillPadWindow {
     });
     this.#window = window;
     window.setAlwaysOnTop(true, "floating");
-    // Also above a browser that fills the screen.
+    // On every desktop of macOS, also the one of a browser in full screen where the system allows it.
     if (mac) window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-navigate", (event) => event.preventDefault());
     window.webContents.on("will-redirect", (event) => event.preventDefault());
+    // An empty window on top of everything, without a frame, could not be closed by hand.
+    window.webContents.on("render-process-gone", () => this.#end(window));
     window.once("ready-to-show", () => window.show());
     const later = (): void => {
       clearTimeout(this.#timer);
@@ -69,22 +78,38 @@ export class FillPadWindow {
     window.on("move", later);
     window.on("resize", later);
     window.on("close", () => this.#save());
-    window.once("closed", () => {
-      clearTimeout(this.#timer);
-      if (this.#window === window) this.#window = undefined;
-    });
+    window.once("closed", () => this.#forget(window));
     const loaded = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
       ? window.loadURL(`${process.env.ELECTRON_RENDERER_URL}/fill-pad.html`)
       : window.loadFile(join(__dirname, "../renderer/fill-pad.html"));
-    void loaded.catch(() => this.close());
+    void loaded.catch(() => this.#end(window));
   }
 
   public changed(): void {
     if (this.isOpen) this.#window!.webContents.send(FILL_PAD_CHANGED);
   }
 
+  /** At once: data being cleared must not wait for a page, and the next click may open it again. */
   public close(): void {
-    if (this.isOpen) this.#window!.close();
+    if (this.isOpen) this.#end(this.#window!);
+  }
+
+  #end(window: BrowserWindow): void {
+    if (this.#window === window) this.#save();
+    this.#forget(window);
+    if (!window.isDestroyed()) window.destroy();
+  }
+
+  #forget(window: BrowserWindow): void {
+    if (this.#window !== window) return;
+    clearTimeout(this.#timer);
+    this.#window = undefined;
+    this.closed();
+  }
+
+  #areas(): PadBounds[] {
+    const nearby = screen.getDisplayMatching(this.main.getBounds());
+    return [nearby, ...screen.getAllDisplays().filter(({ id }) => id !== nearby.id)].map(({ workArea }) => workArea);
   }
 
   #save(): void {

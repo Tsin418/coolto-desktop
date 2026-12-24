@@ -27,11 +27,11 @@ const missingText = ({ missing }: FillPadSection): string => missing?.fields
       <h1>{{ $t('填表小窗') }}</h1>
       <label v-if="dated" class="pad-dates no-drag">
         <span>{{ $t('日期写法') }}</span>
-        <select :value="dateStyle" @change="pickDateStyle(($event.target as HTMLSelectElement).value)">
+        <select :value="dateStyle" :aria-label="$t('日期写法')" @change="pickDateStyle(($event.target as HTMLSelectElement).value)">
           <option v-for="style in DATE_STYLES" :key="style" :value="style">{{ formatDate('2022-09', style) }}</option>
         </select>
       </label>
-      <button type="button" class="icon-button no-drag pad-close" :aria-label="$t('关闭')" :title="$t('关闭')" @click="api.close()">
+      <button v-if="!mac" type="button" class="icon-button no-drag pad-close" :aria-label="$t('关闭')" :title="$t('关闭')" @click="api.close()">
         <X :size="15" aria-hidden="true" />
       </button>
     </header>

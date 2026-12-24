@@ -32,7 +32,8 @@ export async function fillWindow(run) {
     await pad.until("the copied mark", "Boolean(document.querySelector('.pad-item.copied [data-pad-id=\"profile:name\"]'))");
     if (clipboard() !== name) throw new Error("The clipboard does not hold the name that was clicked");
     // The window is gone before it can answer the click that closes it.
-    await pad.click(".pad-close").catch(() => undefined);
+    // macOS has its own button for that.
+    await (process.platform === "darwin" ? pad.js("cooltoPad.close()") : pad.click(".pad-close")).catch(() => undefined);
     for (const deadline = Date.now() + 20_000; (await app.windows()).some(isPad); await sleep(200)) {
       if (Date.now() > deadline) throw new Error("The fill window did not close");
     }

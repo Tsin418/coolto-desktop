@@ -47,10 +47,10 @@ export function registerFillPadIpc(
   fromPad("fill-pad:copy", (value) => {
     const { id, dateStyle } = object(value, ["id", "dateStyle"]);
     if (!isDateStyle(dateStyle)) throw new Error("请求无效");
-    service.copy(itemId(id), dateStyle);
+    return service.copy(itemId(id), dateStyle);
   });
   fromPad("fill-pad:reveal", (value) => service.reveal(itemId(value)));
-  fromPad("fill-pad:copy-resume", () => service.copyResume());
+  fromPad("fill-pad:copy-resume", (value) => service.copyResume(itemId(value)));
   fromPad("fill-pad:record", (value) => {
     const { jdId, again, company } = object(value, ["jdId", "again", "company"]);
     if (typeof again !== "boolean" || (company !== undefined && (typeof company !== "string" || company.length > 300))) {

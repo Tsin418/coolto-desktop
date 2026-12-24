@@ -10,6 +10,7 @@ import { resetBrowserSessionScope } from "./browser/browser-session.js";
 import { searchStateWritten } from "./job-search/electron-search-state-store.js";
 import { mailboxesWritten } from "./mail-connections/mailbox/electron-mailbox-store.js";
 import { createUserServices } from "./create-user-services.js";
+import { closeFillPad } from "./fill-pad/fill-pad-signal.js";
 import type { UserServices } from "./user-services-contract.js";
 import { localScopeDigest } from "../../privacy/local-scope.js";
 import type { BrowserWindowManager } from "./browser/browser-window-manager.js";
@@ -81,6 +82,8 @@ export class UserServicesResolver {
   /** False as soon as a clear begins: what still runs must not write the data back. */
   public isOpen(services: object): boolean { return this.services === services && this.closing !== services; }
   public quiesce(): Promise<void> {
+    // It lies on top with the user's details, whatever the main window shows meanwhile.
+    closeFillPad();
     return this.creation.then(async () => {
       const current = this.services;
       if (!current) return;
@@ -93,6 +96,7 @@ export class UserServicesResolver {
 
   public clear(reason: "window_closed" | "account_changed" = "window_closed"): Promise<void> {
     ++this.generation;
+    closeFillPad();
     const next = this.creation.then(() => this.#clearNow(reason));
     this.creation = next.then(() => undefined, () => undefined);
     return next;

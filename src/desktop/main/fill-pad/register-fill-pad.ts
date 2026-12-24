@@ -18,18 +18,18 @@ export function registerFillPad(ipc: IpcMain, main: BrowserWindow, input: {
   snapshot(): Promise<JobRepositorySnapshot>;
   apply: { service(): Promise<ApplyService>; exports: ApplyResumeExports };
 }): void {
-  const pad = new FillPadWindow(main);
   const service = new FillPadService(sourcesFor(input), (record) => {
     if (!main.isDestroyed()) main.webContents.send("fill-pad:recorded", record);
   });
+  const pad = new FillPadWindow(main, () => service.clear());
   registerFillPadIpc(ipc, main, pad, service);
-  const close = (): void => {
-    service.clear();
-    pad.close();
-  };
-  setFillPadHandle({ changed: () => pad.changed(), close });
+  setFillPadHandle(pad);
+  // Electron grants every permission unless told otherwise. This window asks for none and gets none.
+  const { session } = main.webContents;
+  session.setPermissionRequestHandler((asking, _permission, answer) => answer(!pad.owns(asking)));
+  session.setPermissionCheckHandler((asking) => !pad.owns(asking));
   // The main window may stay hidden in the tray; once it is gone the app is ending.
-  main.once("closed", close);
+  main.once("closed", () => pad.close());
 }
 
 function sourcesFor(input: Parameters<typeof registerFillPad>[2]): FillPadSources {
@@ -51,7 +51,6 @@ function sourcesFor(input: Parameters<typeof registerFillPad>[2]): FillPadSource
     snapshot: input.snapshot,
     ready: async (jdId) => (await input.apply.service()).get(jdId),
     records: {
-      list: async () => (await (await current()).applications.listApplications({ limit: 500 })).items,
       prepareCreate: async (value) => (await current()).applicationProposals.prepareCreate(value),
       prepareDelete: async (id) => (await current()).applicationProposals.prepareDelete(id),
       execute: async (id) => (await current()).applicationProposals.execute(id) as Promise<{ id: string }>,
