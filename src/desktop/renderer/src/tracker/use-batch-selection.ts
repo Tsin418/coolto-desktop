@@ -1,4 +1,4 @@
-import { computed, shallowRef } from "vue";
+import { computed, shallowRef, watch } from "vue";
 
 import type { ApplicationRecord, ApplicationStatusEvent, InterviewRound } from "@desktop/types";
 import { canTransitionApplication } from "../../../../tracker/application-status";
@@ -11,6 +11,7 @@ export function canGiveUp(application: ApplicationRecord): boolean {
 
 /** Choosing several cards on the board; undefined while cards open as usual. */
 export function useBatchSelection(source: {
+  view(): string;
   shown(): readonly ApplicationRecord[];
   events(): readonly ApplicationStatusEvent[];
   interviews(): readonly InterviewRound[];
@@ -28,10 +29,13 @@ export function useBatchSelection(source: {
     ids.value = next;
   }
 
+  const stop = () => { ids.value = undefined; };
+  // Only the board shows what is chosen; a click elsewhere opens the application.
+  watch(source.view, stop);
+
   return {
-    chosen, ids, quiet, toggle,
+    chosen, ids, quiet, stop, toggle,
     chooseQuiet: () => { ids.value = new Set([...ids.value ?? [], ...quiet.value.map((item) => item.id)]); },
     start: () => { ids.value = new Set(); },
-    stop: () => { ids.value = undefined; },
   };
 }
