@@ -27,7 +27,7 @@ export async function mailbox(options: FakeMailServerOptions = {}) {
       const session = await ImapSession.open(account, { ...socket, signal });
       try { await session.examine(); } finally { await session.close(); }
     },
-    check: (text, receivedAt) => tracker.open(tracker.applications).check({ text }, receivedAt),
+    check: (text, receivedAt) => tracker.open(tracker.applications, () => time.now).check({ text }, receivedAt),
     companies: () => trackedCompanies(tracker.applications),
     clock, changed: () => undefined, notify: (found) => { notified.push(found); },
   });

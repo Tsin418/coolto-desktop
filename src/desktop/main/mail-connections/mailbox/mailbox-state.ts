@@ -14,6 +14,7 @@ export interface SavedNotice {
   id: string;
   mailboxId: string;
   mail: string;
+  /** What it is known by when another mail tells the same; several are parted by a space. */
   news: string | null;
   /** The address it came from. */
   sender?: string;
