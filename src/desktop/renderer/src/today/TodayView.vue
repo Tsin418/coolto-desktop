@@ -6,6 +6,7 @@ import HeldSubmissions from "../agent-tasks/HeldSubmissions.vue";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
 import { trackerNow } from "../tracker/tracker-clock";
+import TodayCompanyNews from "./TodayCompanyNews.vue";
 import TodayFollowUps from "./TodayFollowUps.vue";
 import TodayInterviews from "./TodayInterviews.vue";
 import TodayJobs from "./TodayJobs.vue";
@@ -96,6 +97,7 @@ function go(): void {
 
       <template v-if="agenda && step">
         <TodayNextStep :step="step" :setup="setup" @go="go" />
+        <TodayCompanyNews @open="emit('findJobs')" />
         <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow"
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"

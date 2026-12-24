@@ -1,8 +1,3 @@
-<script lang="ts">
-/** Applying to a job leaves this page; coming back continues at that job. */
-const place: { view: "results" | "companies"; jobId: string | undefined } = { view: "results", jobId: undefined };
-</script>
-
 <script setup lang="ts">
 /** Searches open jobs and opens the searches of job sites. Saving and applying need no model. */
 import { Building2, Search } from "@lucide/vue";
@@ -13,6 +8,7 @@ import { openPresentedBrowser } from "../browser/open-presented-browser";
 import SegmentPillNav from "../components/SegmentPillNav.vue";
 import { translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
+import { companiesWithNews, searchPlace as place } from "./company-news";
 import FollowedCompanies from "./FollowedCompanies.vue";
 import FoundJobDetail from "./FoundJobDetail.vue";
 import JobSearchForm from "./JobSearchForm.vue";
@@ -55,15 +51,26 @@ const views = computed(() => [
   { key: "results", label: "搜索结果", icon: Search },
   { key: "companies", label: newCount.value ? translateFormat("关注的公司 · {count} 个新", { count: newCount.value }) : "关注的公司", icon: Building2 },
 ]);
+/** The companies whose news brought the user here. */
+let toRead: string[] = [];
 onMounted(async () => {
   await Promise.allSettled([search.prepare(), companies.load()]);
+  if (place.fromNews && state.value) {
+    place.fromNews = false;
+    toRead = companiesWithNews(state.value);
+    await nextTick();
+    list.value?.querySelector(".followed-company .found-job-new")?.scrollIntoView({ block: "nearest" });
+  }
   const job = listed().find(({ id }) => id === place.jobId);
   if (!job || selected.value) return;
   void actions.open(job);
   await nextTick();
   list.value?.querySelector(".found-job-row.active")?.scrollIntoView({ block: "center" });
 });
-onBeforeUnmount(() => Object.assign(place, { view: view.value, jobId: selected.value?.id }));
+onBeforeUnmount(() => {
+  Object.assign(place, { view: view.value, jobId: selected.value?.id });
+  for (const id of toRead) void companies.seen(id);
+});
 
 function show(next: string): void {
   view.value = next === "companies" ? "companies" : "results";
