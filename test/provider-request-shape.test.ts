@@ -132,7 +132,7 @@ test("a local server works without a key, and gets no Authorization header", asy
 
 test("a remote address without a key is refused before any request", async () => {
   process.env.DEEPSEEK_API_KEY = "env-key";
-  for (const address of ["https://llm.example.com/v1", "https://api.deepseek.com", "http://192.168.1.20:11434/v1"]) {
+  for (const address of ["https://llm.example.com/v1", "https://api.deepseek.com", "http://203.0.113.9:11434/v1"]) {
     const { model, models, streamFn } = createOpenAiCompatibleDependencies("m", address, () => " ");
     await mock.at(address, async () => {
       const context = { messages: [{ role: "user" as const, content: "hi", timestamp: 1 }] };
@@ -145,6 +145,18 @@ test("a remote address without a key is refused before any request", async () =>
     });
   }
   assert.equal(mock.requests.length, 0);
+});
+
+// Someone who runs Ollama on another computer had to type any few characters as a key.
+test("a model server in the local network is used without a key, and without the placeholder", async () => {
+  process.env.DEEPSEEK_API_KEY = "env-key";
+  const address = "http://192.168.1.20:11434/v1";
+  const { model, streamFn } = createOpenAiCompatibleDependencies("m", address, () => "");
+  await mock.at(address, async () => {
+    const context = { messages: [{ role: "user" as const, content: "hi", timestamp: 1 }] };
+    assert.equal((await (await streamFn(model, context, {})).result()).stopReason, "stop");
+  });
+  assert.equal(mock.requests[0]!.headers.authorization, undefined);
 });
 
 test("the reply limit stays well inside the window and LLM_MAX_TOKENS overrides it", async () => {

@@ -77,7 +77,7 @@ test("edits that stay on the same server keep the saved key", () => withSettings
     "https://API.example.com:443/v1",
   ]) {
     await save(baseUrl, undefined, "model-b");
-    assert.deepEqual(live(), { baseUrl, apiKey: KEY, modelId: "model-b" });
+    assert.deepEqual(live(), { baseUrl: baseUrl.replace(/\/$/u, ""), apiKey: KEY, modelId: "model-b" });
   }
 }));
 

@@ -12,9 +12,10 @@ import {
   type AiProviderConfig,
   type AiProviderPublicView,
 } from "../../ai-provider-config.js";
-import { isLoopbackAddress } from "../../agent/provider-address.js";
+import { tidyAddress, worksWithoutKey } from "../../agent/provider-address.js";
 import { DEFAULT_LLM_BASE_URL } from "../../local-desktop.js";
 import { assertAiProviderBaseUrl, isSameAiProviderServer } from "./ai-provider-base-url.js";
+import { inUse, parseSavedProviders, savedFor, withInUse, without, type SavedAiProviders } from "./ai-provider-saved.js";
 import { setAiProviderOverride } from "../../ai-provider-runtime.js";
 import { writeFileDurably } from "./sync/durable-file-write.js";
 
@@ -24,6 +25,7 @@ const UNREADABLE_KEY_MESSAGE = "无法读取已保存的 AI 接口设置，请�
 const KEY_FOR_OTHER_SERVER =
   "接口地址换成了另一台服务器，已保存的 API Key 只用于原地址。请重新输入新地址的 API Key。";
 
+const NOT_SAVED = "没有找到这个已保存的服务，请重新连接";
 const MODEL_REQUIRED = "请填写模型名，它写在模型服务商的文档里";
 const INVALID_CONTEXT_WINDOW = "上下文长度无效，请填写 token 数，例如 128000";
 
@@ -75,17 +77,47 @@ export class ElectronAiProviderStore {
   }
 
   public async save(input: Partial<AiProviderConfig>): Promise<AiProviderPublicView> {
-    const next = await this.entered(input);
+    const { next, stored } = await this.#enter(input, true);
+    // A key that cannot be read any more is replaced by the one just entered.
+    return this.#write(withInUse(stored === UNREADABLE ? {} : stored ?? {}, next));
+  }
+
+  /** Switches to a service the user connected before, with its own key and model. */
+  public async use(baseUrl: string): Promise<AiProviderPublicView> {
+    const saved = await this.#readable();
+    const next = savedFor({ others: saved.others ?? [] }, baseUrl);
+    if (!next) throw new Error(NOT_SAVED);
+    return this.#write(withInUse(saved, normalizeAiProviderConfig(next)));
+  }
+
+  /** Forgets one service with its key. */
+  public async forget(baseUrl: string): Promise<AiProviderPublicView> {
+    return this.#write(without(await this.#readable(), baseUrl));
+  }
+
+  async #write(saved: SavedAiProviders): Promise<AiProviderPublicView> {
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error("系统安全存储不可用，拒绝保存 API Key");
     }
-    await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(next)));
-    goLive(next);
-    return toAiProviderPublicView(next);
+    await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(saved)));
+    const config = this.#merge(saved);
+    goLive(config);
+    return viewOf(config, saved);
   }
 
-  /** The config the values in the form stand for: an empty key field means the saved key. */
-  public async entered(input: Partial<AiProviderConfig>): Promise<AiProviderConfig> {
+  /**
+   * The config the values in the form stand for: an empty key field means the saved key.
+   * `naming` is off for asking which models there are.
+   */
+  public async entered(input: Partial<AiProviderConfig>, naming = true): Promise<AiProviderConfig> {
+    return (await this.#enter(input, naming)).next;
+  }
+
+  async #enter(
+    entered: Partial<AiProviderConfig>,
+    naming: boolean,
+  ): Promise<{ next: AiProviderConfig; stored: SavedAiProviders | undefined | typeof UNREADABLE }> {
+    const input = entered.baseUrl === undefined ? entered : { ...entered, baseUrl: tidyAddress(entered.baseUrl) };
     if (input.baseUrl !== undefined) assertAiProviderBaseUrl(input.baseUrl);
     if (input.contextWindow !== undefined && !isContextWindow(input.contextWindow)) {
       throw new Error(INVALID_CONTEXT_WINDOW);
@@ -97,7 +129,10 @@ export class ElectronAiProviderStore {
     if (!keyEntered && stored === UNREADABLE) {
       throw new Error(UNREADABLE_KEY_MESSAGE);
     }
-    const current = this.#merge(stored);
+    const inUseNow = this.#merge(stored);
+    const other = stored === UNREADABLE || !stored || !input.baseUrl
+      || isSameAiProviderServer(input.baseUrl, inUseNow.baseUrl) ? undefined : savedFor(stored, input.baseUrl);
+    const current = other ? normalizeAiProviderConfig(other) : inUseNow;
     const next = normalizeAiProviderConfig({
       baseUrl: input.baseUrl ?? current.baseUrl,
       modelId: input.modelId ?? current.modelId,
@@ -105,29 +140,36 @@ export class ElectronAiProviderStore {
       ...(input.contextWindow ? { contextWindow: input.contextWindow } : {}),
     });
     // Only the default address has a default model.
-    if (input.modelId?.trim() === "" && !isSameAiProviderServer(next.baseUrl, DEFAULT_LLM_BASE_URL)) {
+    if (naming && input.modelId?.trim() === "" && !isSameAiProviderServer(next.baseUrl, DEFAULT_LLM_BASE_URL)) {
       throw new Error(MODEL_REQUIRED);
     }
     if (!keyEntered && current.apiKey && !isSameAiProviderServer(next.baseUrl, current.baseUrl)) {
-      // A model server on this computer usually has no key at all.
-      if (isLoopbackAddress(next.baseUrl)) return { ...next, apiKey: "" };
+      // A model server of the user's own usually has no key at all.
+      if (worksWithoutKey(next.baseUrl)) return { next: { ...next, apiKey: "" }, stored };
       throw new Error(KEY_FOR_OTHER_SERVER);
     }
-    return next;
+    return { next, stored };
   }
 
   public async publicView(): Promise<AiProviderPublicView> {
-    return toAiProviderPublicView(await this.load());
+    const config = await this.load();
+    const stored = await this.#read();
+    return viewOf(config, stored === UNREADABLE ? undefined : stored);
   }
 
-  #merge(stored: Partial<AiProviderConfig> | undefined | typeof UNREADABLE): AiProviderConfig {
-    return mergeAiProviderWithEnv(stored === UNREADABLE ? {} : stored ?? {}, readAiProviderFromEnv());
+  #merge(stored: SavedAiProviders | undefined | typeof UNREADABLE): AiProviderConfig {
+    return mergeAiProviderWithEnv(stored === UNREADABLE ? {} : inUse(stored ?? {}), readAiProviderFromEnv());
   }
 
-  async #read(): Promise<Partial<AiProviderConfig> | undefined | typeof UNREADABLE> {
+  async #readable(): Promise<SavedAiProviders> {
+    const stored = await this.#read();
+    if (stored === UNREADABLE) throw new Error(UNREADABLE_KEY_MESSAGE);
+    return stored ?? {};
+  }
+
+  async #read(): Promise<SavedAiProviders | undefined | typeof UNREADABLE> {
     try {
-      const raw = safeStorage.decryptString(await readFile(this.#path));
-      return JSON.parse(raw) as Partial<AiProviderConfig>;
+      return parseSavedProviders(safeStorage.decryptString(await readFile(this.#path)));
     } catch (error: unknown) {
       if (error instanceof Error && "code" in error
         && (error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -136,4 +178,10 @@ export class ElectronAiProviderStore {
       return UNREADABLE;
     }
   }
+}
+
+/** What the window may know: never a key. */
+function viewOf(config: AiProviderConfig, saved: SavedAiProviders | undefined): AiProviderPublicView {
+  const others = (saved?.others ?? []).filter((item) => !isSameAiProviderServer(item.baseUrl, config.baseUrl));
+  return { ...toAiProviderPublicView(config), ...(others.length ? { others: others.map(toAiProviderPublicView) } : {}) };
 }

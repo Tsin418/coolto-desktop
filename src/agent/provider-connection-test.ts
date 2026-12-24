@@ -10,6 +10,8 @@ export interface ProviderConnectionResult {
   /** `limited`: the service answers, but the app cannot be sure the model can use its tools. */
   status: "ok" | "limited" | "failed";
   message: string;
+  /** The service was reached and it was this model it refused. */
+  otherModelMayWork?: true;
 }
 
 export const CONNECTION_TEXTS = {
@@ -19,6 +21,7 @@ export const CONNECTION_TEXTS = {
 } as const;
 
 const TIMEOUT_MS = 60_000;
+const ABOUT_THE_MODEL = ["modelNotFound", "toolsUnsupported", "badRequest", "forbidden"] as const;
 /** Room for a reasoning model to think before it calls the tool. */
 const REPLY_TOKENS = 2_048;
 
@@ -56,7 +59,8 @@ function describe(message: AssistantMessage, local: boolean): ProviderConnection
     // The chat retries a dropped connection by itself; here it is the answer.
     const dropped = !text || isTransientModelError(text);
     return { status: "failed", message: !dropped ? text
-      : local ? PROVIDER_ERRORS.localUnreachable : PROVIDER_ERRORS.unreachable };
+      : local ? PROVIDER_ERRORS.localUnreachable : PROVIDER_ERRORS.unreachable,
+      ...(ABOUT_THE_MODEL.some((reason) => isProviderError(text, reason)) ? { otherModelMayWork: true } : {}) };
   }
   return message.content.some((part) => part.type === "toolCall")
     ? { status: "ok", message: CONNECTION_TEXTS.ok }

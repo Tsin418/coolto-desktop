@@ -3,7 +3,7 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 
 import { DEFAULT_LLM_BASE_URL, DEFAULT_LLM_MODEL_ID } from "../local-desktop.js";
 import { AGENT_TEMPERATURE, type AgentDependencies } from "./create-agent.js";
-import { isLoopbackAddress } from "./provider-address.js";
+import { isLoopbackAddress, worksWithoutKey } from "./provider-address.js";
 import { tidyAnswers } from "./provider-answer-fetch.js";
 import { patientFetch } from "./provider-busy-retry.js";
 import { LOCAL_FIRST_WORD_MS, localPatience } from "./provider-local-patience.js";
@@ -29,6 +29,7 @@ export function createOpenAiCompatibleDependencies(
     contextWindow,
   );
   const local = isLoopbackAddress(model.baseUrl);
+  const keyless = worksWithoutKey(model.baseUrl);
   const registry: MutableModels = createModels();
   registry.setProvider(createProvider({
     id: model.provider,
@@ -48,7 +49,7 @@ export function createOpenAiCompatibleDependencies(
     // Always overrides a key the caller passes: that one may belong to another address.
     const stream = registry.streamSimple(modelInput, context, {
       ...options,
-      ...(apiKey || !local ? { apiKey } : WITHOUT_KEY),
+      ...(apiKey || !keyless ? { apiKey } : WITHOUT_KEY),
       ...(local ? { timeoutMs: LOCAL_FIRST_WORD_MS } : {}),
       maxRetries: 0,
       fetch: observedFetch(tidyAnswers(request, provider, {
@@ -61,7 +62,7 @@ export function createOpenAiCompatibleDependencies(
         return sent;
       },
     });
-    return withReadableAnswers(stream, withoutUnopenedReasoning, (message) => apiKey || local
+    return withReadableAnswers(stream, withoutUnopenedReasoning, (message) => apiKey || keyless
       ? providerErrorMessage(message, outcome, { apiKey, local })
       : PROVIDER_ERRORS.notConfigured);
   };

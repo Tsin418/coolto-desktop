@@ -29,6 +29,8 @@ export interface AiProviderPublicView {
   modelId: string;
   hasApiKey: boolean;
   contextWindow?: number;
+  /** Services the user connected before and can switch to. */
+  others?: AiProviderPublicView[];
 }
 
 /** Below this a number was most likely meant in thousands ("128"). */
