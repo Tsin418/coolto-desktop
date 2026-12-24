@@ -83,6 +83,7 @@ test("the panel says that the resume can be used, and what it lacks in one line"
   const [state, note] = await panel(draft([], { deliveryManifest: manifest() }));
   assert.doesNotMatch(String(state), /可以使用|未达标/u);
   assert.equal(note, undefined);
+  assert.equal((await panel(draft(SHORTFALLS, { pendingChange: { id: "p" } })))[1], undefined, "nothing about it while a change waits");
 });
 
 test("the buttons above the preview carry words, and only those that do something are there", async () => {

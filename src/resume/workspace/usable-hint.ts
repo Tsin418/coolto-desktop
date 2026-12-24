@@ -14,7 +14,8 @@ export function usableHints(
 ): UsableHint[] {
   const hints: UsableHint[] = [];
   const add = (text: string, values: UsableHint["values"] = {}): void => { hints.push({ text, values }); };
-  const short = compile.violations.filter(({ code }) => code === "bullet_tail_too_short").length;
+  const short = shortfalls.includes("bullet_tail_too_short")
+    ? compile.violations.filter(({ code }) => code === "bullet_tail_too_short").length : 0;
   if (shortfalls.includes("page_underfilled")) {
     add("版面还空着约 {percent}%", { percent: Math.max(1, Math.round((1 - compile.usageRatio) * 100)) });
   } else if (shortfalls.includes("item_line_budget_shortfall") || shortfalls.includes("bullet_count_too_low")) {
