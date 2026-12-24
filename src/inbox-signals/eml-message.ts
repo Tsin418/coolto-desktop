@@ -101,7 +101,7 @@ function splitMultipart(body: string, boundary: string, limit: number): string[]
   return parts;
 }
 
-function transferDecoded(body: string, encoding: string): Buffer {
+export function transferDecoded(body: string, encoding: string): Buffer {
   const name = encoding.trim().toLowerCase();
   if (name === "base64") return Buffer.from(body.replace(/[^A-Za-z0-9+/=]/gu, ""), "base64");
   if (name === "quoted-printable") return quotedPrintable(body.replace(/=[ \t]*\r?\n/gu, ""));

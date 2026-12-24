@@ -1,5 +1,5 @@
 export type ConnectedInboxProvider = "gmail" | "outlook";
-export type InboxProvider = "browser_webmail" | ConnectedInboxProvider;
+export type InboxProvider = "browser_webmail" | ConnectedInboxProvider | "imap";
 export type MailDirection = "received" | "sent";
 
 export type ExternalSignalKind =
@@ -18,6 +18,8 @@ export interface InboxMessagePayloadV1 {
   sender: string;
   subject: string;
   receivedAt: string;
+  /** The `Date` header: it also tells what day it was where the sender is. */
+  sentDate?: string;
   bodyText: string;
   securityFlags?: string[];
 }
@@ -80,12 +82,12 @@ export interface InboxIncrementalPage {
   cursor: string;
 }
 
-export interface InboxIncrementalAdapter {
-  readonly provider: ConnectedInboxProvider;
+export interface InboxIncrementalAdapter<Connection extends { provider: InboxProvider } = MailConnection> {
+  readonly provider: Connection["provider"];
   /** Whether the saved position is in the middle of a listing, not at its end. */
   hasMore?(cursor: string): boolean;
   fetch(input: {
-    connection: MailConnection;
+    connection: Connection;
     cursor: string | null;
     maxResults: number;
   }): Promise<InboxIncrementalPage>;
