@@ -6,6 +6,7 @@ export const togetherMessages: Record<string, string> = {
   "{work}还没有做完。现在退出会停在这里：已经完成的会留下，其余的不会继续。":
     "{work} is still running. If you quit now it stops here: what is done stays, the rest will not go on.",
   "刚才在别处已经记录过这条投递": "It was recorded elsewhere a moment ago",
+  "邮箱里有这家公司的通知还没核对，回复前先看一眼。": "There is mail from this company you have not checked. Take a look before you answer.",
   "还有事情没有做完": "Something is still running",
   "停下并退出": "Stop and quit",
   "继续等": "Keep waiting",

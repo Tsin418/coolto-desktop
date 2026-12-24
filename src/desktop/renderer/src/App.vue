@@ -156,7 +156,7 @@ function restartTour(): void {
       </Transition>
       <ApplyNotices :shell="shell" />
       <ShellNotice :shell="shell" @back="guardNavigation(showChat)" />
-      <ReplyHost v-if="!onboarding.blocking.value" :api="desktopApi" :new-chat="newReplyChat" />
+      <ReplyHost v-if="!onboarding.blocking.value" :api="desktopApi" :new-chat="newReplyChat" @mail="requestPage('today')" />
       <Transition name="overlay-fade">
         <ConversationDialog
           v-if="dialog"
