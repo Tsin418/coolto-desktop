@@ -111,7 +111,7 @@ test("disconnecting asks once more and says whether the provider ended the acces
   await press("再次确认断开");
   assert.deepEqual(value.calls, ["disconnect gmail-1"]);
   assert.match(root.text, /Google 那边的记录请在应用权限页面移除/u);
-  await press("打开 Google 授权页面");
+  await press("打开 Google 应用权限页面");
   assert.equal(value.calls.at(-1), "open https://myaccount.google.com/permissions");
 });
 
