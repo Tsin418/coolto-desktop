@@ -4,6 +4,7 @@ import { ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import MailScheduleLoopDialog from "../agent-tasks/MailScheduleLoopDialog.vue";
+import MailboxSettings from "../mail/MailboxSettings.vue";
 import MailProviderRow from "../mail/MailProviderRow.vue";
 import { useMailConnections } from "../mail/use-mail-connections";
 
@@ -26,6 +27,7 @@ watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
     <p class="settings-section-desc">
       {{ $t('把面试邀请、笔试和申请结果写进「投递与面试」。每次写入前都先请你确认。') }}
     </p>
+    <MailboxSettings :api="api" />
     <div class="mail-way">
       <h4>{{ $t('粘贴通知，或拖入邮件文件') }}</h4>
       <p class="settings-section-desc">{{ $t('不需要设置。在「投递与面试」里点“粘贴通知”，邮件、短信、微信消息都可以；也可以把内容或 .eml 文件放进对话输入框。') }}</p>

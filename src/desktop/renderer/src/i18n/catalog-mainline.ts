@@ -6,6 +6,7 @@ import { myMaterialsMessages } from "./catalog-my-materials.js";
 import { answersMessages } from "./catalog-answers.js";
 import { applicationsMessages } from "./catalog-applications.js";
 import { noticesMessages } from "./catalog-notices.js";
+import { mailboxMessages } from "./catalog-mailbox.js";
 import { quickActionsMessages } from "./catalog-quick-actions.js";
 import { browserJobsMessages } from "./catalog-browser-jobs.js";
 import { intakeMessages } from "./catalog-intake.js";
@@ -22,6 +23,7 @@ export const mainlineMessages: Record<string, string> = {
   ...answersMessages,
   ...applicationsMessages,
   ...noticesMessages,
+  ...mailboxMessages,
   ...quickActionsMessages,
   ...browserJobsMessages,
   ...intakeMessages,

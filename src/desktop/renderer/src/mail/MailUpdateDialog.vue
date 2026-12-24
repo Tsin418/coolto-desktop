@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { CircleCheck, ClipboardPaste, FileText, X } from "@lucide/vue";
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { CircleCheck, ClipboardPaste, FileText, MailPlus, X } from "@lucide/vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 
 import type { DesktopApi, NoticeSaveResult } from "@desktop/types";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
@@ -8,18 +8,24 @@ import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { announce } from "../lib/announce";
 import { mailFileText } from "./mail-file";
+import MailboxConnectDialog from "./MailboxConnectDialog.vue";
 import NoticePicture from "./NoticePicture.vue";
 import NoticeResult from "./NoticeResult.vue";
 import { useNoticeCheck } from "./use-notice-check";
 import { useNoticePicture } from "./use-notice-picture";
 
-const props = defineProps<{ api: DesktopApi }>();
+const props = defineProps<{
+  api: DesktopApi;
+  /** A mail found in a connected mailbox; it is dealt with once it is saved. */
+  found?: { id: string; text: string } | undefined;
+}>();
 const emit = defineEmits<{ close: []; submit: [notice: string] }>();
 const notice = ref("");
 const dragging = ref(false);
 const reading = ref(false);
 const fileError = ref<string>();
 const done = ref<NoticeSaveResult>();
+const connecting = ref(false);
 const picker = useTemplateRef<HTMLInputElement>("picker");
 const focus = useLoopDialogFocus(leave);
 const check = useNoticeCheck(props.api, notice);
@@ -28,6 +34,7 @@ const recognized = computed(() => view.value?.recognized === true);
 const pictures = useNoticePicture(props.api, notice);
 // A closed dialog waits for nothing; the recognition must not hold up the next one.
 onBeforeUnmount(pictures.clear);
+onMounted(() => { if (props.found) notice.value = props.found.text; });
 
 // These appear together with their text, which a screen reader often does not read by itself.
 watch(recognized, (now) => { if (now) announce(translate("认出了下面的内容，请对照原文核对。")); });
@@ -39,12 +46,15 @@ watch(pictures.read, (now) => { if (now) announce(translate("已识别图片里�
 
 /** Escape and a click beside the dialog never throw away a pasted notice; its buttons do. */
 function leave(): void {
-  if (done.value || !notice.value.trim()) emit("close");
+  if (done.value || !notice.value.trim() || notice.value === props.found?.text) emit("close");
 }
 
 async function save(): Promise<void> {
   done.value = await check.save();
-  if (done.value) await focusInitial();
+  if (!done.value) return;
+  // What stays on the list by mistake can be taken off there.
+  if (props.found) void props.api.mailboxes.dismiss(props.found.id).catch(() => undefined);
+  await focusInitial();
 }
 async function another(): Promise<void> {
   notice.value = "";
@@ -98,14 +108,15 @@ function pick(event: Event): void {
 </script>
 
 <template>
-  <div class="dialog-backdrop loop-dialog-backdrop" @mousedown.self="leave">
+  <MailboxConnectDialog v-if="connecting" :api="api" @close="connecting = false" />
+  <div v-else class="dialog-backdrop loop-dialog-backdrop" @mousedown.self="leave">
     <form ref="dialog" class="dialog-card loop-dialog app-scrollbar" role="dialog" aria-modal="true" aria-labelledby="mail-update-title"
       @submit.prevent="done ? emit('close') : recognized ? save() : emit('submit', notice.trim())" @keydown="focus.keydown"
       @paste="paste">
       <header class="loop-dialog-header">
         <div><span class="loop-dialog-icon"><ClipboardPaste :size="17" aria-hidden="true" /></span>
-          <div><h2 id="mail-update-title">{{ $t('粘贴通知') }}</h2>
-            <p>{{ $t('面试邀请、笔试、录用通知和拒信都可以，邮件、短信、微信消息不限。') }}</p></div></div>
+          <div><h2 id="mail-update-title">{{ $t(found ? '核对通知' : '粘贴通知') }}</h2>
+            <p>{{ $t(found ? '这封邮件来自你连接的邮箱。请对照原文核对，保存后才会写入。' : '面试邀请、笔试、录用通知和拒信都可以，邮件、短信、微信消息不限。') }}</p></div></div>
         <button class="icon-button" type="button" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
           <X :size="17" aria-hidden="true" /></button>
       </header>
@@ -113,14 +124,14 @@ function pick(event: Event): void {
         <p class="notice-done" role="status"><CircleCheck :size="18" aria-hidden="true" />
           <span>{{ $tf('已更新“{company} · {role}”', { company: done.companyName, role: done.roleName }) }}</span></p>
         <footer class="dialog-actions loop-dialog-actions">
-          <button class="secondary-button" type="button" @click="another">{{ $t('再贴一条') }}</button>
+          <button v-if="!found" class="secondary-button" type="button" @click="another">{{ $t('再贴一条') }}</button>
           <button class="primary-button" type="submit" data-loop-initial-focus>{{ $t('完成') }}</button>
         </footer>
       </template>
       <template v-else>
       <div class="loop-form">
         <label><span>{{ $t('通知内容') }}</span>
-          <textarea v-model="notice" class="app-scrollbar mail-update-text" :class="{ dragging }" :rows="recognized ? 4 : 9"
+          <textarea v-model="notice" class="app-scrollbar mail-update-text" :class="{ dragging }" :rows="recognized && !found ? 4 : 9"
             data-loop-initial-focus data-testid="mail-update-text" :disabled="saving"
             :placeholder="$t('例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…')"
             @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop="drop" /></label>
@@ -130,6 +141,8 @@ function pick(event: Event): void {
           :role-name="check.roleName.value" :disabled="saving" v-model:offer="check.offer.value" @choose="check.choose" @rename="check.rename" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
           <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择邮件文件或截图，也可以直接粘贴、拖进来') }}</button>
+        <button v-if="!found && !notice.trim()" class="loop-inline-action mail-update-connect" type="button" data-testid="mail-update-connect"
+          @click="connecting = true"><MailPlus :size="14" aria-hidden="true" />{{ $t('通知多从邮件来？连接邮箱，自动发现') }}</button>
         <input ref="picker" hidden type="file" tabindex="-1" accept=".eml,message/rfc822,image/png,image/jpeg"
           data-testid="mail-update-file" @change="pick" />
         <p v-if="notice.trim()" class="loop-field-note">{{ $t('交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
@@ -150,6 +163,7 @@ function pick(event: Event): void {
 
 <style scoped>
 .mail-update-text { padding: 10px 11px; line-height: 1.5; resize: vertical; }
+.mail-update-connect { margin-top: -14px; }
 .notice-done { display: flex; align-items: center; gap: 8px; margin: 22px 0; }
 .notice-done svg { flex: none; color: var(--success); }
 .mail-update-text.dragging { border-color: var(--border-strong); background: var(--surface); }

@@ -21,8 +21,9 @@ const {
 } = props.shell;
 
 const materials = ref<InstanceType<typeof MyMaterialsView>>();
-const noticeOpen = ref(false);
-watch(activeView, () => { noticeOpen.value = false; });
+/** The open dialog for a notice, with the mail when it came from a connected mailbox. */
+const notice = ref<{ found?: { id: string; text: string } | undefined }>();
+watch(activeView, () => { notice.value = undefined; });
 
 /** False when the user stays, because something there is not saved. */
 function confirmLeave(): Promise<boolean> | boolean {
@@ -51,7 +52,7 @@ defineExpose({ confirmLeave });
       @open-chat="showChat"
       @prepare-interview="startInterviewPrepFor"
       @write-follow-up="startFollowUpFor"
-      @paste-notice="noticeOpen = true"
+      @paste-notice="notice = { found: $event }"
     />
     <FindJobsView v-else-if="activeView === 'find_jobs'" :shell="shell" />
     <ApplicationTrackerView
@@ -78,6 +79,6 @@ defineExpose({ confirmLeave });
     <AppChatWorkspace v-else :shell="shell" @apply="openApply" />
     <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
-    <MailUpdateDialog v-if="noticeOpen" :api="desktopApi" @close="noticeOpen = false" @submit="startMailUpdate" />
+    <MailUpdateDialog v-if="notice" :api="desktopApi" :found="notice.found" @close="notice = undefined" @submit="startMailUpdate" />
   </main>
 </template>
