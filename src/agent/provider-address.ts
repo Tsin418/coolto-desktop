@@ -67,6 +67,11 @@ export function isOpenAiAddress(address: string): boolean {
   return /(?:^|\.)api\.openai\.com$|\.openai\.azure\.com$/u.test(addressHost(address));
 }
 
+/** Aliyun's model service, on its shared hosts or a workspace's own. */
+export function isAliyunAddress(address: string): boolean {
+  return /^dashscope[\w-]*\.aliyuncs\.com$|\.maas\.aliyuncs\.com$/u.test(addressHost(address));
+}
+
 export function isAnthropicAddress(address: string): boolean {
   return addressHost(address) === "api.anthropic.com";
 }

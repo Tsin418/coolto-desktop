@@ -1,3 +1,4 @@
+import { addressHost } from "../../../../agent/provider-address.js";
 import { presetFor } from "./ai-provider-presets.js";
 
 /**
@@ -28,7 +29,9 @@ const ANYWHERE = [...new Set([
 const TRIED = 3;
 
 function patternsFor(baseUrl: string): readonly RegExp[] {
-  return PREFERRED[presetFor(baseUrl).replace(/-intl$/u, "")] ?? ANYWHERE;
+  // Aliyun now gives each workspace a host of its own.
+  const service = addressHost(baseUrl).endsWith(".maas.aliyuncs.com") ? "dashscope" : presetFor(baseUrl);
+  return PREFERRED[service.replace(/-intl$/u, "")] ?? ANYWHERE;
 }
 
 /** The newest model of each pattern, best first. Empty when none of the listed names is known to suit. */

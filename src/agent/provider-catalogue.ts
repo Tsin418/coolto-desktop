@@ -53,10 +53,11 @@ export const DEEPSEEK_TEMPLATE = DEEPSEEK_MODELS["deepseek-v4-flash"];
  */
 export function catalogueModelsAt(address: string): Model<Api>[] {
   if (isOpenAiAddress(address)) return OPENAI;
-  const host = addressHost(address);
+  // MiniMax's China service moved; the catalogue still names its former host.
+  const host = addressHost(address).replace(/^api\.minimax\.cn$/u, "api.minimaxi.com");
   if (!host) return [];
   const rank = (model: Model<Api>) =>
-    (address.startsWith(model.baseUrl) ? 0 : 2) + (model.api === "openai-completions" ? 0 : 1);
+    (address.replace("//api.minimax.cn/", "//api.minimaxi.com/").startsWith(model.baseUrl) ? 0 : 2) + (model.api === "openai-completions" ? 0 : 1);
   return ALL.filter((model) => addressHost(model.baseUrl) === host)
     .sort((left, right) => rank(left) - rank(right));
 }

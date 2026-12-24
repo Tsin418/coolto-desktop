@@ -1,6 +1,6 @@
 import type { Api, Model, OpenAICompletionsCompat } from "@earendil-works/pi-ai";
 
-import { isDeepSeekAddress, isOpenAiAddress } from "./provider-address.js";
+import { isAliyunAddress, isAnthropicAddress, isDeepSeekAddress, isOpenAiAddress } from "./provider-address.js";
 import { catalogueModelsAt, DEEPSEEK_TEMPLATE, findModel, findOpenAiModel } from "./provider-catalogue.js";
 
 type ChatModel = Model<"openai-completions">;
@@ -58,15 +58,17 @@ export function resolveProviderModel(
   const entry = findModel(listed, id);
   const relayed = listed.length === 0 ? findOpenAiModel(id) : undefined;
   const { compat: _compat, ...known } = entry ?? unlistedModel(id);
-  const compat = entry && isChatModel(entry) ? entry.compat : hostCompat(baseUrl, listed, relayed);
+  const listedCompat = entry && isChatModel(entry) ? entry.compat : hostCompat(baseUrl, listed, relayed);
+  // Aliyun streams no tool call of a GLM model unless it is asked to.
+  const compat = isAliyunAddress(baseUrl) && /glm/iu.test(id) ? { ...listedCompat, zaiToolStream: true } : listedCompat;
   return {
     model: withLimits({
       ...known, id, baseUrl, api: "openai-completions", ...(compat ? { compat } : {}),
     }),
     acceptsTemperature: entry || relayed
       ? !isReasoningModel((entry ?? relayed)!)
-      // An id missing from OpenAI's own list is most likely a newer reasoning model.
-      : !isOpenAiAddress(baseUrl),
+      // An id missing from OpenAI's or Anthropic's own list is most likely newer, and those refuse one.
+      : !isOpenAiAddress(baseUrl) && !isAnthropicAddress(baseUrl),
   };
 }
 
