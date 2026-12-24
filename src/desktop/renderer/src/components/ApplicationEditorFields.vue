@@ -67,7 +67,8 @@ const resumeChoice = computed({
     </label>
     <label>
       <span>{{ $t('投递时间') }}</span>
-      <input v-model="model.appliedAt" type="datetime-local" max="9999-12-31T23:59" required />
+      <!-- A record made from a notice or a table may have no date; nobody should have to invent one. -->
+      <input v-model="model.appliedAt" type="datetime-local" max="9999-12-31T23:59" :required="current?.appliedAt !== null" />
     </label>
     <label>
       <span>{{ $t('投递方式') }}</span>
