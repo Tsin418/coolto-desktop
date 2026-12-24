@@ -14,6 +14,11 @@ export async function startMockModel() {
   const server = createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
+    if (request.method === "GET" && request.url === "/v1/models") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ object: "list", data: [{ id: "packaged-check-embedding" }, { id: MOCK_MODEL }] }));
+      return;
+    }
     if (!request.url?.endsWith("/chat/completions")) {
       seen.unexpected.push(`${request.method} ${request.url}`);
       response.writeHead(404).end("{}");

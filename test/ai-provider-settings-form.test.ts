@@ -10,10 +10,11 @@ const { AI_PROVIDER_PRESETS, parseContextWindow, presetFor, sendsKeyInTheOpen } 
   presetFor(baseUrl: string): string;
   sendsKeyInTheOpen(baseUrl: string): boolean;
 };
-registerSfc(["AiProviderSettings"]);
+const settingsModule = "../src/desktop/renderer/src/settings/open-settings.js";
+registerSfc(["AiProviderSettings", "ConnectAnswer", "ModelPicker", "ProviderKeyField", "SavedProviders"]);
 
 const DEEPSEEK = { baseUrl: "https://api.deepseek.com", modelId: "deepseek-flash", hasApiKey: true };
-async function form(over: Record<string, unknown> = {}, shell: Record<string, unknown> = {}) {
+async function form(over: Record<string, unknown> = {}, shell: Record<string, unknown> = {}, events: Record<string, unknown> = {}) {
   const sent: Array<[string, Record<string, unknown>]> = [];
   const api = { aiProvider: {
     get: async () => DEEPSEEK,
@@ -25,9 +26,13 @@ async function form(over: Record<string, unknown> = {}, shell: Record<string, un
       sent.push(["test", input]);
       return { status: "ok", message: "连接成功，模型可以使用。" };
     },
+    models: async (input: Record<string, unknown>) => {
+      sent.push(["models", input]);
+      return { status: "ok", baseUrl: input.baseUrl, models: ["kimi-k3", "kimi-k2", "deepseek-flash"] };
+    },
     ...over,
   }, shell };
-  const { root } = mountSfc(await loadComponent("AiProviderSettings"), { api });
+  const { root } = mountSfc(await loadComponent("AiProviderSettings"), { api, ...events });
   await settle();
   const input = (name: string) => root.byTag("input").find((node) => node.props.name === name)!;
   const type = async (name: string, value: string) => {
@@ -37,21 +42,34 @@ async function form(over: Record<string, unknown> = {}, shell: Record<string, un
   const button = (text: string) => root.byTag("button").find((node) => node.text.trim() === text)!;
   const press = async (text: string) => { button(text).props.onClick(); await settle(); };
   const choose = async (id: string) => { stub("DialogSelect")["onUpdate:modelValue"](id); await settle(); };
-  return { root, sent, type, press, choose, button };
+  const connect = async () => { root.byTag("form")[0]!.props.onSubmit({ preventDefault() {} }); await settle(); await settle(); };
+  const sentAs = (name: string) => sent.filter(([call]) => call === name).map(([, input]) => input);
+  return { root, sent, sentAs, type, press, choose, button, connect };
 }
 
-test("choosing a service fills in its address and leaves model and key to the user", async () => {
-  const { sent, choose, type, press } = await form();
+test("choosing a service fills in its address and leaves the key to the user", async () => {
+  const { sent, sentAs, root, choose, type, connect } = await form();
   assert.equal(stub("DialogSelect").modelValue, "deepseek");
+  await connect();
+  assert.deepEqual(sentAs("save"), [{ baseUrl: DEEPSEEK.baseUrl, modelId: DEEPSEEK.modelId }], "the saved key stays where it is");
+  sent.length = 0;
   await choose("moonshot");
-  await type("llm-model", "kimi-k2");
   await type("llm-api-key", "sk-kimi");
-  await press("测试连接");
-  assert.deepEqual(sent, [["test", { baseUrl: "https://api.moonshot.cn/v1", modelId: "kimi-k2", apiKey: "sk-kimi" }]]);
-  await choose("deepseek");
-  await press("测试连接");
-  assert.deepEqual(sent[1], ["test", { baseUrl: DEEPSEEK.baseUrl, modelId: DEEPSEEK.modelId }],
-    "back at the saved service the saved model returns and its key is used");
+  await connect();
+  const KIMI = "https://api.moonshot.cn/v1";
+  assert.deepEqual(sent, [["models", { baseUrl: KIMI, apiKey: "sk-kimi" }],
+    ["test", { baseUrl: KIMI, modelId: "kimi-k3", apiKey: "sk-kimi" }], ["save", { baseUrl: KIMI, modelId: "kimi-k3", apiKey: "sk-kimi" }]],
+    "the newest model of the service was found, tried and saved");
+  assert.match(root.text, /已连接 Kimi（月之暗面） · kimi-k3/u);
+});
+
+test("a model the user names is the one that is used", async () => {
+  const { sentAs, choose, type, connect } = await form();
+  await choose("moonshot");
+  await type("llm-model", " kimi-k2 ");
+  await type("llm-api-key", "sk-kimi");
+  await connect();
+  assert.deepEqual(sentAs("test").map(({ modelId }) => modelId), ["kimi-k2"]);
 });
 
 // Someone without a key was told to have one ready, and nowhere what it is or where it comes from.
@@ -62,52 +80,57 @@ test("the form says what an API key is and opens the provider's page for it", as
   await press("去服务商网站创建");
   await choose("moonshot");
   await press("去服务商网站创建");
-  assert.deepEqual(opened, ["https://platform.deepseek.com/api_keys", "https://platform.moonshot.cn/console/api-keys"]);
+  assert.deepEqual(opened, ["https://platform.deepseek.com/api_keys", "https://platform.kimi.com/console/api-keys"]);
   await choose("ollama");
   assert.doesNotMatch(root.text, /API Key 是模型服务商|去服务商网站创建/u, "a model on this computer needs no key");
 });
 
 // "Other" was greyed out, as if an address of one's own were not possible.
 test("another service can be chosen from the list and leaves the address to the user", async () => {
-  const { root, sent, choose, type, press } = await form();
+  const { root, sent, sentAs, choose, type, connect } = await form();
   await choose("custom");
   assert.equal(stub("DialogSelect").modelValue, "custom");
-  await type("llm-base-url", "https://relay.example/v1");
+  await type("llm-base-url", "relay.example/v1/chat/completions");
   await type("llm-model", "some-model");
-  await press("测试连接");
-  assert.deepEqual(sent, [["test", { baseUrl: "https://relay.example/v1", modelId: "some-model" }]]);
+  await connect();
+  assert.match(root.text, /请粘贴 API Key/u);
+  await type("llm-api-key", "sk-relay");
+  await connect();
+  assert.deepEqual(sentAs("save"), [{ baseUrl: "https://relay.example/v1", modelId: "some-model", apiKey: "sk-relay" }]);
+  sent.length = 0;
   await choose("deepseek");
   await choose("custom");
-  await press("测试连接");
+  await connect();
   assert.match(root.text, /请填写接口地址/u, "the address of the previous service does not stay");
-  assert.equal(sent.length, 1);
+  assert.deepEqual(sent, []);
 });
 
 test("a test result disappears as soon as the form changes", async () => {
-  const { root, press, type } = await form();
-  await press("测试连接");
-  assert.match(root.text, /连接成功/u);
+  const { root, connect, type } = await form();
+  await connect();
+  assert.match(root.text, /已连接/u);
   await type("llm-model", "another");
-  assert.doesNotMatch(root.text, /连接成功/u);
+  assert.doesNotMatch(root.text, /已连接 /u);
 });
 
 test("a result that arrives after a change is not shown for the new values", async () => {
   let answer: (value: unknown) => void = () => undefined;
-  const { root, press, type, button } = await form({ test: () => new Promise((resolve) => { answer = resolve; }) });
-  await press("测试连接");
-  assert.equal(button("正在测试…").props.disabled, true);
+  const { root, connect, type, button } = await form({ test: () => new Promise((resolve) => { answer = resolve; }) });
+  await connect();
+  assert.equal(button("正在连接…").props.disabled, true);
+  assert.match(root.text, /正在测试 deepseek-flash…/u);
   await type("llm-model", "another");
   answer({ status: "ok", message: "连接成功，模型可以使用。" });
   await settle();
-  assert.doesNotMatch(root.text, /连接成功/u);
+  assert.doesNotMatch(root.text, /已连接 /u);
 });
 
 test("a context length is sent in tokens, and a small one is pointed out", async () => {
-  const { root, sent, press, type } = await form();
+  const { root, sentAs, connect, type } = await form();
   await type("llm-context-window", "32k");
   assert.equal(root.byClass("attention").length, 1);
-  await press("测试连接");
-  assert.equal(sent[0]![1].contextWindow, 32_000);
+  await connect();
+  assert.equal(sentAs("test")[0]!.contextWindow, 32_000);
   await type("llm-context-window", "1M");
   assert.equal(root.byClass("attention").length, 0);
   for (const [text, tokens] of [["", undefined], ["131,072", 131_072], ["128K", 128_000], ["0.5m", 500_000]] as const) {
@@ -142,16 +165,62 @@ test("every ready choice is recognised again, over https or on this computer", (
 test("a key is never sent or saved without an address", async () => {
   const unreadable = async () => { throw new Error("Error invoking remote method 'ai-provider:get': Error: unreadable"); };
   for (const get of [async () => DEEPSEEK, unreadable]) {
-    const { root, sent, choose, type, press } = await form({ get });
+    const { root, sent, choose, type, connect } = await form({ get });
     await choose("custom");
     await type("llm-api-key", "sk-of-another-service");
-    for (const action of ["测试连接", "保存 AI 接口"]) {
-      if (action === "测试连接") await press(action);
-      else { root.byTag("form")[0]!.props.onSubmit({ preventDefault() {} }); await settle(); }
-      assert.match(root.text, /请填写接口地址/u, action);
-    }
+    await connect();
+    assert.match(root.text, /请填写接口地址/u);
     assert.deepEqual(sent, []);
     await type("llm-base-url", "https://relay.example/v1");
     assert.doesNotMatch(root.text, /请填写接口地址/u);
   }
+});
+
+test("what the service refuses is said in words for this page, and the values stay", async () => {
+  const { root, sentAs, connect, type, press, choose } = await form({ models: async () => (
+    { status: "refused", message: "模型服务不接受这个 API Key。请在「设置 → AI 接口」检查 Key 是否填写正确、是否属于这个接口地址。" }) });
+  await choose("moonshot");
+  await type("llm-api-key", "sk-wrong");
+  await connect();
+  assert.match(root.text, /这个 Key 没有通过/u);
+  assert.doesNotMatch(root.text, /「设置|已连接 /u);
+  assert.equal(root.byTag("input").find((node) => node.props.name === "llm-api-key")!.props.readonly, false);
+  assert.deepEqual(sentAs("save"), []);
+  await press("仍然保存");
+  assert.deepEqual(sentAs("save"), [{ baseUrl: "https://api.moonshot.cn/v1", modelId: "", apiKey: "sk-wrong" }]);
+  assert.match(root.text, /已保存 Kimi（月之暗面）.*还没有测试通过/u, "it is not called connected");
+});
+
+test("a saved service is used again, or removed after a second press", async () => {
+  const calls: string[] = [];
+  const KIMI = { baseUrl: "https://api.moonshot.cn/v1", modelId: "kimi-k3", hasApiKey: true };
+  const both = { ...DEEPSEEK, others: [KIMI] };
+  const { root, press } = await form({ get: async () => both,
+    use: async (address: string) => { calls.push(`use ${address}`); return { ...KIMI, others: [DEEPSEEK] }; },
+    forget: async (address: string) => { calls.push(`forget ${address}`); return KIMI; } });
+  await press("切换到它");
+  assert.equal(stub("DialogSelect").modelValue, "moonshot");
+  assert.match(root.text, /已连接 Kimi（月之暗面） · kimi-k3/u);
+  const remove = () => root.byTag("button").filter((node) => /移除/u.test(node.text)).at(-1)!;
+  remove().props.onClick();
+  await settle();
+  assert.equal(remove().text.trim(), "确认移除");
+  assert.equal(calls.length, 1, "the first press only asks");
+  remove().props.onClick();
+  await settle();
+  assert.deepEqual(calls, [`use ${KIMI.baseUrl}`, `forget ${DEEPSEEK.baseUrl}`]);
+  assert.doesNotMatch(root.text, /DeepSeek.*移除/u);
+});
+
+test("whoever came to get past an error goes on by itself; whoever came from the menu stays", async () => {
+  const { connectModel } = await import(settingsModule) as { connectModel(next: () => void): void };
+  let [done, went] = [0, 0];
+  const { connect } = await form({}, {}, { onDone: () => { done += 1; } });
+  await connect();
+  assert.deepEqual([done, went], [0, 0]);
+  connectModel(() => { went += 1; });
+  await connect();
+  assert.deepEqual([done, went], [1, 1]);
+  await connect();
+  assert.deepEqual([done, went], [1, 1], "only once");
 });

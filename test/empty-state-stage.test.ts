@@ -48,21 +48,29 @@ test("existing application journeys are not reset by the new onboarding step", (
   }), "active_search");
 });
 
-test("a delivery file never bypasses experience intake", () => {
+// Someone with a finished resume was asked for their experience again and again, and never got to a job.
+test("an original resume is enough to go on to jobs and applications", () => {
   assert.equal(resolveEmptyStateStage({
     experienceCount: 0,
     generalResumeCount: 0,
     deliveryResumeFileCount: 1,
     jdCount: 0,
     applicationCount: 0,
-  }), "experience_intake");
+  }), "job_target");
   assert.equal(resolveEmptyStateStage({
     experienceCount: 0,
     generalResumeCount: 0,
     deliveryResumeFileCount: 1,
     jdCount: 1,
     applicationCount: 0,
-  }), "experience_intake");
+  }), "application");
+  assert.equal(resolveEmptyStateStage({
+    experienceCount: 0,
+    generalResumeCount: 0,
+    deliveryResumeFileCount: 0,
+    jdCount: 1,
+    applicationCount: 2,
+  }), "active_search", "applications recorded by hand count as well");
 });
 
 test("a ready local general draft completes onboarding before cloud save", () => {

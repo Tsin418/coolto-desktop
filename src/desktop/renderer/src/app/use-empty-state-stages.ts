@@ -1,7 +1,8 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 
-import { isLoopbackAddress } from "../../../../agent/provider-address.js";
+import type { ApplicationReferenceOptions } from "@desktop/types";
 import { desktopApi } from "../lib/desktop-api";
+import { aiReady } from "../settings/ai-ready";
 import { onSettingsClosed } from "../settings/open-settings";
 import {
   isAvailableGeneralResume,
@@ -13,29 +14,27 @@ export type { EmptyStateStage } from "./empty-state-stage";
 
 export function useEmptyStateStages() {
   const stage = ref<EmptyStateStage>("experience_intake");
-
-  // Unknown is not "missing": an unreadable setting must not send the user to the settings.
-  const aiReady = async (): Promise<boolean> => {
-    const provider = await desktopApi.aiProvider.get().catch(() => undefined);
-    return !provider || provider.hasApiKey || isLoopbackAddress(provider.baseUrl);
-  };
+  /** The job saved last: the one to apply to while there is no application yet. */
+  const nextJob = ref<ApplicationReferenceOptions["jds"][number]>();
 
   async function refresh(): Promise<void> {
     try {
       const [ready, experiences, references, applications, resumes, deliveryFiles] = await Promise.all([
-        aiReady(),
+        aiReady(desktopApi),
         desktopApi.experiences.search({ status: "active", limit: 500 }),
         desktopApi.applications.references(),
         desktopApi.applications.list({ limit: 500 }),
         desktopApi.library.list(),
         desktopApi.deliveryResumeFiles.list(),
       ]);
+      const jobs = references.jds.filter((job) => !job.archived);
+      nextJob.value = jobs[0];
       stage.value = resolveEmptyStateStage({
         aiReady: ready,
         experienceCount: experiences.items.length,
         generalResumeCount: resumes.filter(isAvailableGeneralResume).length,
         deliveryResumeFileCount: deliveryFiles.length,
-        jdCount: references.jds.length,
+        jdCount: jobs.length,
         applicationCount: applications.items.length,
       });
     } catch {
@@ -50,5 +49,5 @@ export function useEmptyStateStages() {
   });
   onBeforeUnmount(() => unsubscribe?.());
 
-  return { stage };
+  return { nextJob, refresh, stage };
 }

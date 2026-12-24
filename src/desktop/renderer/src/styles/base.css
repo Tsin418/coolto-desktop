@@ -24,6 +24,7 @@
 @import "./base-resume-picker-dialog.css";
 @import "./base-settings-dialog.css";
 @import "./ai-provider-settings.css";
+@import "./connect-model.css";
 @import "./preference-dialog.css";
 @import "./base-privacy-data.css";
 @import "./ai-native-loops.css";

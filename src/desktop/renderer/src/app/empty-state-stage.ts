@@ -22,7 +22,8 @@ export function resolveEmptyStateStage(
   facts: EmptyStateFacts,
 ): EmptyStateStage {
   if (facts.aiReady === false) return "ai_setup";
-  if (facts.experienceCount === 0) {
+  // An original resume, or an application made without either, is enough to go on with jobs.
+  if (facts.experienceCount === 0 && facts.deliveryResumeFileCount === 0 && facts.applicationCount === 0) {
     return "experience_intake";
   }
   if (

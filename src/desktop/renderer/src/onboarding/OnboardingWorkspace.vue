@@ -9,8 +9,8 @@ import ApplicationTrackerView from "../components/ApplicationTrackerView.vue";
 import DataRestoreDialog from "../components/DataRestoreDialog.vue";
 import ExperienceLibraryView from "../components/ExperienceLibraryView.vue";
 import JobRepositoryView from "../components/JobRepositoryView.vue";
+import FirstRunSetup from "./FirstRunSetup.vue";
 import OnboardingGuideBar from "./OnboardingGuideBar.vue";
-import OnboardingSkipDialog from "./OnboardingSkipDialog.vue";
 import type { OnboardingController } from "./use-onboarding";
 import { SAMPLE_JD_ID } from "./onboarding-sample-api";
 import { translate } from "../i18n/locale";
@@ -23,7 +23,6 @@ const props = defineProps<{
 const experienceSeen = ref(false);
 const applicationSeen = ref(false);
 const composerFocused = ref(false);
-const skipDialogOpen = ref(false);
 const restoreOpen = ref(false);
 const navigation = ref<JobRepositoryNavigationState>({
   view: "jobs",
@@ -60,7 +59,6 @@ const guide = computed(() => {
         ? "文字填好后，点输入框右下角的发送按钮。"
         : "在聊天框里告诉 Coolto 你想做什么。点击下方输入框试试。",
       action: undefined,
-      secondary: "从另一台电脑恢复",
     };
     case "experience": return {
       title: "在经历仓库查看你的经历",
@@ -93,10 +91,9 @@ const guide = computed(() => {
       action: applicationSeen.value ? "继续下一步" : undefined,
     };
     case "complete": return {
-      title: "体验完成。现在，先建立你的经历仓库",
-      description: "上传现有简历、实习文章或成果文件，也可以粘贴相关网页链接；详细内容会自动沉淀到经历仓库。",
-      action: "清理示例并开始添加经历",
-      secondary: "稍后再说",
+      title: "示例看完了",
+      description: "示例会全部清理，不会留在你的数据里。接下来换成你自己的简历和岗位。",
+      action: "清理示例，开始使用",
     };
     default: return { title: "正在准备引导", description: "请稍候。" };
   }
@@ -115,13 +112,7 @@ async function primaryAction(): Promise<void> {
 }
 
 async function secondaryAction(): Promise<void> {
-  if (step.value === "welcome") restoreOpen.value = true;
-  else if (step.value === "browser_review") await props.controller.reopenBrowserDemo();
-  else if (step.value === "complete") await props.controller.complete(false);
-}
-
-async function confirmSkip(): Promise<void> {
-  if (await props.controller.skip()) skipDialogOpen.value = false;
+  if (step.value === "browser_review") await props.controller.reopenBrowserDemo();
 }
 
 async function sendGuidedPrompt(): Promise<void> {
@@ -148,14 +139,24 @@ async function generateResume(
   <main class="main-workspace onboarding-workspace">
     <div v-if="controller.checking.value" class="onboarding-page-state">
       <span class="boot-pulse" aria-hidden="true" />
-      <strong>{{ $t('正在准备引导…') }}</strong>
+      <strong>{{ $t('正在打开…') }}</strong>
     </div>
+    <FirstRunSetup
+      v-else-if="controller.setup.value"
+      :api="shell.desktopApi"
+      :busy="controller.busy.value"
+      :error="controller.error.value"
+      @connected="controller.leaveSetup"
+      @later="controller.leaveSetup"
+      @tour="controller.startTour"
+      @restore="restoreOpen = true"
+    />
     <div v-else-if="controller.error.value && !controller.active.value" class="onboarding-page-state" role="alert">
       <strong>{{ $t('首次体验暂时无法启动') }}</strong>
       <span>{{ controller.error.value }}</span>
       <div class="onboarding-page-actions">
         <button class="secondary-button" type="button" :disabled="controller.busy.value"
-          @click="skipDialogOpen = true">
+          @click="controller.skip">
           {{ $t('跳过引导') }}
         </button>
         <button class="primary-button" type="button" @click="controller.retry">{{ $t('重试') }}</button>
@@ -197,22 +198,15 @@ async function generateResume(
         :description="guide.description"
         :action-label="guide.action"
         :secondary-label="guide.secondary"
-        skip-label="跳过引导"
+        skip-label="退出示例"
         :busy="controller.busy.value"
         :error="controller.error.value"
         :above-composer="step === 'welcome'"
         @action="primaryAction"
         @secondary="secondaryAction"
-        @skip="skipDialogOpen = true"
+        @skip="controller.skip"
       />
     </template>
-    <OnboardingSkipDialog
-      v-if="skipDialogOpen"
-      :busy="controller.busy.value"
-      :error="controller.error.value"
-      @close="skipDialogOpen = false"
-      @confirm="confirmSkip"
-    />
     <DataRestoreDialog v-if="restoreOpen" :api="shell.desktopApi" @close="restoreOpen = false" />
   </main>
 </template>

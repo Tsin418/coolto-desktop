@@ -1,12 +1,7 @@
 /** The AI settings page and its connection test. */
 export const aiProviderMessages: Record<string, string> = {
-  "填写你自己的 OpenAI 兼容接口。设置只保存在这台电脑，请求直接发给你填的地址。":
-    "Use your own OpenAI-compatible endpoint. The settings stay on this computer, and requests go straight to the address you enter.",
   "模型服务": "Model service",
   "其他服务（自己填写地址）": "Other (enter the address yourself)",
-  "例如 deepseek-flash": "For example deepseek-flash",
-  "本机已下载的模型名": "Name of a model you have downloaded",
-  "按服务商文档里的写法填写": "Exactly as written in the provider's documentation",
   "本机服务一般不需要，可留空": "Usually not needed for a local service",
   "这个地址没有加密。API Key 和对话内容会以明文经过网络，途中的人可以看到。请改用 https:// 开头的地址。":
     "This address is not encrypted. Your API key and chats would cross the network in plain text, where others can read them. Use an address that starts with https://.",
@@ -21,7 +16,6 @@ export const aiProviderMessages: Record<string, string> = {
     "Usually left empty. This is how many tokens the model can handle at once. Below 64K, long chats and resume generation are likely to be cut off.",
   "兼容 OpenAI Chat Completions。Key 只保存在本机系统凭据库，界面读不到明文。":
     "Works with OpenAI Chat Completions. The key is kept in this computer's credential store, and the window never sees it in plain text.",
-  "测试连接": "Test connection",
   "正在测试…": "Testing…",
   "连接成功，模型可以使用。": "Connected. The model is ready to use.",
   "能连接，但模型没有按要求调用工具，导入岗位、生成简历等操作可能无法完成。建议换一个支持工具调用的模型。":

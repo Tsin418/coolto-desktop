@@ -42,22 +42,36 @@ export async function firstStartKey(profile, elapsedMs, platform = process.platf
   return elapsedMs < LATE_KEY_MS ? `key on disk after ${seconds} s` : `key on disk, but only seen after ${seconds} s`;
 }
 
+/** Leaves what a first start shows. Releases up to 0.1 opened with a tour; the upgrade check starts from them. */
 export async function skipTour({ app }) {
-  await app.click("跳过引导", 30_000);
-  await app.click("跳过并进入首页");
+  const way = await app.until("the first page or the tour",
+    `["先不连接，进去看看", "跳过引导"].find((text) => [...document.querySelectorAll("button")].some((button) => button.innerText.trim() === text))`, 30_000);
+  await app.click(way);
+  if (way === "跳过引导") await app.click("跳过并进入首页");
   await app.until("the start page", "!document.querySelector('.onboarding-workspace')");
 }
 
 export async function saveProvider(run) {
   const { app, model } = run;
   await openSettings(run, "ai");
-  await app.fill("input[name=llm-base-url]", model.baseUrl);
-  await app.fill("input[name=llm-model]", MOCK_MODEL);
-  await app.fill("input[name=llm-api-key]", MOCK_KEY);
-  await app.click("测试连接");
-  await app.until("a successful connection test",
+  const works = () => app.until("a successful connection test",
     "document.querySelector('[data-testid=ai-provider-test-result]')?.classList.contains('is-ok')");
-  await app.click("保存 AI 接口");
+  const inOneStep = await app.js("Boolean(document.querySelector('.ai-provider-advanced'))");
+  if (inOneStep) await app.click(".ai-provider-advanced > summary");
+  await app.fill("input[name=llm-base-url]", model.baseUrl);
+  await app.fill("input[name=llm-api-key]", MOCK_KEY);
+  if (inOneStep) {
+    // The app finds the model by itself.
+    await app.click(".ai-provider-actions .primary-button");
+    await works();
+    const { modelId } = await app.js("window.coolto.aiProvider.get()");
+    if (modelId !== MOCK_MODEL) throw new Error(`The app chose the model ${modelId}`);
+  } else {
+    await app.fill("input[name=llm-model]", MOCK_MODEL);
+    await app.click("测试连接");
+    await works();
+    await app.click("保存 AI 接口");
+  }
   await app.until("the saved provider", "window.coolto.aiProvider.get().then((view) => view.hasApiKey)");
   await run.shot("ai-provider");
   await closeSettings(run);

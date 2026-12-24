@@ -6,7 +6,7 @@ import { mountComposable, settle } from "./support/renderer-mount.js";
 
 // The sidebar read the name once. During the tour that is the sample person, and it stayed
 // there afterwards until the user opened the menu.
-const at = (state: string) => ({ version: 1, state, step: "welcome", conversationId: null, completedAt: null });
+const at = (state: string) => ({ version: 1, state, step: "experience", conversationId: null, completedAt: null });
 let state = "in_progress";
 let asked = 0;
 (globalThis as unknown as { window: unknown }).window = {

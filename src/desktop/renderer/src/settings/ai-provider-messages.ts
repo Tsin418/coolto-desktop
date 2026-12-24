@@ -2,3 +2,22 @@
 export function pointsAtAiSettings(message: string | null | undefined): boolean {
   return Boolean(message?.includes("「设置 → AI 接口」"));
 }
+
+/** The host's sentences are written for a chat that failed. On the page that fixes it they say what to do here. */
+const WHILE_CONNECTING: ReadonlyArray<readonly [start: RegExp, text: string]> = [
+  [/^这个模型服务需要 API Key/u, "请粘贴 API Key。"],
+  [/^模型服务不接受这个 API Key/u, "这个 Key 没有通过。请检查有没有复制完整、选的服务对不对；国内站和国际站的 Key 不通用。"],
+  [/^模型服务的账户额度已用完/u, "Key 可以用，但额度已用完或欠费。请到服务商处充值后再连接，或换一个 Key。"],
+  [/^模型服务找不到这个模型/u, "这个 Key 用不了这个模型。请换一个模型；有的服务要先在控制台开通，本机模型要先下载。"],
+  [/^这个接口地址没有提供模型服务/u, "这个接口地址没有提供模型服务。请核对接口地址，多数服务的地址以 /v1 结尾。"],
+  [/^这个模型不支持工具调用/u, "这个模型不支持工具调用，无法在 Coolto 中使用。请换一个模型。"],
+  [/^模型服务不接受这次请求/u, "模型服务不接受这次请求。请核对接口地址和模型是否匹配，或换一个模型。"],
+  [/^连接不上本机模型服务/u, "连接不上本机模型服务。请先启动它，并核对接口地址和端口。"],
+  [/^连接不上模型服务/u, "连接不上这个服务。请检查网络或代理；海外服务需要能访问海外网络。"],
+];
+
+/** The same reason in the words of the connection page; what the service said stays on its own line. */
+export function connectingMessage(message: string): string {
+  const [first = "", ...rest] = message.split("\n");
+  return [WHILE_CONNECTING.find(([start]) => start.test(first))?.[1] ?? first, ...rest].join("\n");
+}

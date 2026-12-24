@@ -7,7 +7,7 @@ import {
   Square,
 } from "@lucide/vue";
 import type { ConversationRunTerminal } from "@desktop/types";
-import { openSettings } from "../settings/open-settings";
+import { connectModel } from "../settings/open-settings";
 import { pointsAtAiSettings } from "../settings/ai-provider-messages";
 import { openProfileDialog } from "../profile/open-profile-dialog";
 import { PROFILE_FORM_FIELDS } from "../profile/profile-form";
@@ -15,12 +15,21 @@ import { translateSentences } from "../i18n/host-sentences";
 import { localeCode, translate, translateFormat } from "../i18n/locale";
 
 const props = defineProps<{ terminal: ConversationRunTerminal }>();
-defineEmits<{
+const emit = defineEmits<{
   continue: [];
   restart: [];
   regenerate: [];
   openDraft: [artifactId: string];
 }>();
+
+/** The task goes on by itself once a model is connected. */
+function connect(): void {
+  const { canContinue, status } = props.terminal;
+  connectModel(() => {
+    if (canContinue && status !== "needs_user_decision") emit("continue");
+    else if (status === "failed" || status === "cancelled") emit("restart");
+  });
+}
 
 function title(): string {
   if (props.terminal.status === "ready_for_approval") return "简历已就绪";
@@ -84,7 +93,7 @@ function message(): string {
           v-if="pointsAtAiSettings(terminal.message)"
           class="secondary-button"
           type="button"
-          @click="openSettings('ai')"
+          @click="connect"
         >
           {{ $t('打开 AI 设置') }}
         </button>
