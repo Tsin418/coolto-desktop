@@ -1,5 +1,6 @@
 import type { ApprovalDraft } from "../approvals/types.js";
 import { experienceFieldLabel } from "../experience/experience-kind.js";
+import { MAX_DELIVERY_RESUME_FILES } from "../delivery-resume-files/limits.js";
 import type { ImportOriginalState } from "./import-source.js";
 import type {
   ExperienceImportCandidate,
@@ -78,12 +79,16 @@ export function createExperienceImportApprovalDraft(
 const ORIGINAL_TEXT: Record<ImportOriginalState, string> = {
   new: "保存为原始简历",
   stored: "已在原始简历里，不重复保存",
-  full: "原始简历已满 10 份，这次不保存",
+  full: `原始简历已满 ${MAX_DELIVERY_RESUME_FILES} 份，这次不保存`,
 };
 
 function warningsOf(proposal: ExperienceImportProposal): { warnings?: string[] } {
+  const pending = new Set(proposal.candidates.flatMap(({ candidate, selected, savedExperienceId }) =>
+    selected && !savedExperienceId ? [candidate.title] : []));
   const warnings = [
     ...(proposal.recognized ? ["这份文件的文字由本机识别，可能有错字。请核对姓名、电话、日期和数字。"] : []),
+    ...(proposal.notInFile ?? []).filter(({ title }) => pending.has(title))
+      .map(({ title, values }) => `“${title}”里有原文件中没有的数字或日期，请核对：${values.join(", ")}`),
     ...(proposal.incomplete ? ["有的页面是图片，没有识别出文字，内容可能不全。"] : []),
   ];
   return warnings.length ? { warnings } : {};

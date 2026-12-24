@@ -129,3 +129,22 @@ test("the worker is asked for the pages, within the time it accepts", async () =
   await reader.readPages(pdfOf([SCANNED_PAGE]), Array.from({ length: 50 }, (_, index) => index + 1));
   assert.ok(Date.parse(requests[1]!.deadlineAt) <= Date.now() + 600_000);
 });
+
+test("a sent file leaves the message box, but the next answer can still read it", async (context) => {
+  const { path } = await attach(context, [textPage(RESUME_LINES)]);
+  const chats = new ConversationSelectedFiles();
+  const first = await chats.replace("c-1", path);
+  chats.remove("c-1", first.id);
+  assert.deepEqual(chats.list("c-1"), []);
+  const registry = chats.forConversation("c-1");
+  const [, parse] = createSelectedFileTools(registry);
+  assert.equal(answerOf(await parse!.execute("p", { fileId: first.id })).kind, "resume");
+  assert.throws(() => chats.remove("c-1", first.id), /未找到/u);
+  // Only the last one: a chat does not collect the files of all its messages.
+  const second = await chats.replace("c-1", path);
+  chats.remove("c-1", second.id);
+  await assert.rejects(registry.read(first.id), /未找到/u);
+  await assert.rejects(chats.forConversation("c-2").read(second.id), /未找到/u);
+  chats.release("c-1");
+  await assert.rejects(registry.read(second.id), /未找到/u);
+});

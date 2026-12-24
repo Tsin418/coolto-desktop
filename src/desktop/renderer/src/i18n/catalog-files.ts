@@ -48,6 +48,9 @@ export const fileMessages: Record<string, string> = {
   "附件超过 {size}MB：{name}": "The file is larger than {size} MB: “{name}”",
   "附件“{name}”已失效或被替换，请重新选择": "“{name}” was changed or removed. Choose it again",
   "导入失败，请重试": "The import failed. Try again",
+  // The card of an imported resume.
+  "“{title}”里有原文件中没有的数字或日期，请核对：{values}":
+    "“{title}” has numbers or dates that are not in the file, please check: {values}",
   // Original resumes.
   "最多保存 {max} 份原始简历，请先删除一份后重试":
     "You can keep up to {max} original resumes. Delete one, then try again.",

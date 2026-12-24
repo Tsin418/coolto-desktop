@@ -36,6 +36,9 @@ const parameters = Type.Object({
   profile: Type.Optional(parsedProfileSchema),
 });
 
+const FILE_GONE = "这个附件已经不在对话里，原件不会随这张卡保存。告诉用户：要连原件一起存，请重新添加文件。";
+const CHECK = "proposal.notInFile 列出了原文件里没有的数字或日期。不是用户本人要求改的，就按原文改正，再调用一次本工具。";
+
 export function createPrepareExperienceImportTool(
   reader: ExperienceReader,
   profiles: UserProfileReader | undefined,
@@ -72,7 +75,7 @@ export function createPrepareExperienceImportTool(
       );
       const profileFields = await prepareProfileFields(profiles, params.profile);
       const source = params.sourceType === "file" || params.fileId
-        ? await sources.read(params.fileId) : undefined;
+        ? await sources.read(params.fileId, [params.profile?.phone?.value, params.profile?.contactEmail?.value]) : undefined;
       const proposal = proposalStore.create(
         source ? "file" : params.sourceType,
         normalized,
@@ -93,6 +96,8 @@ export function createPrepareExperienceImportTool(
             text: JSON.stringify({
               proposal,
               approvalRequestId: approval.id,
+              ...(params.fileId && !source ? { fileNotKept: FILE_GONE } : {}),
+              ...(proposal.notInFile ? { check: CHECK } : {}),
               instruction:
                 "宿主已显示接受、拒绝和自定义回答的待决策卡片，卡片列出了全部内容。用一两句话请用户核对，不要重复列出内容，也不要要求用户输入确认短语。",
             }),

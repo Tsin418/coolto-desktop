@@ -152,7 +152,7 @@ function accept(): void {
     <ul v-if="request.preview.warnings?.length" class="approval-notes" :aria-label="$t('确认前请注意')">
       <li v-for="warning in request.preview.warnings" :key="warning">
         <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ $t(warning) }}</span>
+        <span>{{ translateSentences(warning) }}</span>
       </li>
     </ul>
 

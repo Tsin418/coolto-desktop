@@ -34,7 +34,7 @@ const CANDIDATES = [
   { category: "education", title: "Example University", content: "Example University" },
 ];
 
-async function chatWith(context: TestContext, pdf: Buffer, options: { scans?: ScannedPageReader; known?: string[] } = {}) {
+async function chatWith(context: TestContext, pdf: Buffer, options: { scans?: ScannedPageReader; known?: string[]; refuse?: string[] } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "coolto-import-original-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, "Alice 简历.pdf");
@@ -48,6 +48,7 @@ async function chatWith(context: TestContext, pdf: Buffer, options: { scans?: Sc
   const approvals = createActionApprovalManager({
     importProposalStore, originalResumes: originals,
     experienceWriter: { createExperience: async (input: ExperienceCreateInput) => {
+      if (options.refuse?.includes(input.title)) throw new Error("磁盘空间不足，没有存成");
       written.push(input);
       return { id: `e-${written.length}` } as never;
     } } as never,
@@ -61,6 +62,8 @@ async function chatWith(context: TestContext, pdf: Buffer, options: { scans?: Sc
   const tools = createToolRegistry({
     experienceReader: { searchExperiences: async () => ({ items: known, nextCursor: null }), getExperience: async () => { throw new Error("unused"); } } as never,
     importProposalStore, approvalManager: approvals, selectedFileRegistry: attached, deliveryResumeFiles: originals,
+    userProfileReader: { getUserProfile: async () => ({ fullName: null, phone: null, contactEmail: null, location: null,
+      linkedinUrl: null, githubUrl: null, personalWebsite: null }) } as never,
   });
   const prepare = async (over: object = {}) => {
     await tools.find((tool) => tool.name === "prepare_experience_import")!.execute("i", {
@@ -68,7 +71,13 @@ async function chatWith(context: TestContext, pdf: Buffer, options: { scans?: Sc
     } as never);
     return approvals.listPending().at(-1)!;
   };
-  return { attached, approvals, file: file!, originals, prepare, results, written };
+  const answer = async (over: object = {}) => {
+    const result = await tools.find((tool) => tool.name === "prepare_experience_import")!.execute("i", {
+      sourceType: "file", fileId: file!.id, candidates: CANDIDATES, ...over,
+    } as never);
+    return (result.content[0] as { text: string }).text;
+  };
+  return { answer, attached, approvals, file: file!, originals, prepare, results, written };
 }
 
 const originalLine = (request: { preview: { summary: Array<{ label: string; value: string }> } }) =>
@@ -114,6 +123,56 @@ test("a card the user asks to change still keeps the file, though the attachment
   await chat.approvals.resolve(revised.id, { type: "accept" });
   assert.equal((await chat.originals.list()).length, 1);
   assert.equal(chat.written.length, 1);
+});
+
+// "看看这份简历" and then "导入吧": the attachment leaves the message box once the first one is sent.
+test("a resume read in one message and imported in the next keeps its file", async (context) => {
+  const chat = await chatWith(context, pdfOf([textPage(RESUME_LINES)]));
+  await chat.attached.reading(chat.file.id);
+  chat.attached.setAside(chat.file.id);
+  assert.deepEqual(chat.attached.list(), []);
+  const card = await chat.prepare();
+  assert.equal(originalLine(card), "保存为原始简历");
+  await chat.approvals.resolve(card.id, { type: "accept" });
+  assert.equal((await chat.originals.list()).length, 1);
+});
+
+test("the answer says so when the file is no longer there", async (context) => {
+  const chat = await chatWith(context, pdfOf([textPage(RESUME_LINES)]));
+  chat.attached.clear();
+  assert.match(await chat.answer(), /fileNotKept.*重新添加文件/u);
+  assert.equal(originalLine(chat.approvals.listPending().at(-1)!), undefined);
+});
+
+test("a resume with unusual headings is kept when the import holds the contact data in it", async (context) => {
+  const chat = await chatWith(context, pdfOf([textPage(["Alice Chen", "alice@example.test", "Where I worked", "Example Inc. 2M users"])]));
+  assert.equal(originalLine(await chat.prepare()), undefined);
+  const card = await chat.prepare({ profile: { fullName: { value: "Alice Chen" }, contactEmail: { value: "alice@example.test" } } });
+  assert.equal(originalLine(card), "保存为原始简历");
+  assert.equal(originalLine(await chat.prepare({ profile: { contactEmail: { value: "bob@example.test" } } })), undefined);
+});
+
+// What is saved here is what a later resume may state; the long way for materials checks it as well.
+test("figures and dates that are not in the file are named on the card and to the model", async (context) => {
+  const chat = await chatWith(context, pdfOf([textPage(RESUME_LINES)]));
+  assert.doesNotMatch(await chat.answer(), /原文件里没有/u);
+  assert.equal(chat.approvals.listPending().at(-1)!.preview.warnings, undefined);
+  const changed = [{ ...CANDIDATES[0]!, content: "Built the billing service for 3M users, 40% faster.", startDate: "2020-05" }, CANDIDATES[1]!];
+  assert.match(await chat.answer({ candidates: changed }), /原文件里没有的数字或日期/u);
+  const [warning, ...others] = chat.approvals.listPending().at(-1)!.preview.warnings!;
+  assert.equal(others.length, 0);
+  assert.match(warning!, /“Software Engineer”.*请核对：.*40.*2020-05/u);
+  setLocale("en-US");
+  try { assert.doesNotMatch(translateSentences(warning!), /\p{Script=Han}/u); } finally { setLocale("zh-CN"); }
+});
+
+test("the card for what is still to be retried does not offer to keep the file again", async (context) => {
+  const chat = await chatWith(context, pdfOf([textPage(RESUME_LINES)]), { refuse: ["Example University"] });
+  await chat.approvals.resolve((await chat.prepare()).id, { type: "accept" });
+  const retry = chat.approvals.listPending().at(-1)!;
+  assert.equal(originalLine(retry), "已在原始简历里，不重复保存");
+  assert.equal(retry.preview.items!.length, 1);
+  assert.equal((await chat.originals.list()).length, 1);
 });
 
 test("a refused card stores nothing", async (context) => {

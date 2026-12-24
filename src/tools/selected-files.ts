@@ -50,5 +50,5 @@ export function createSelectedFileTools(
 
 const NEXT: Record<SelectedDocumentKind, string> = {
   resume: "这是一份简历。用户没有另作说明时，调用一次 prepare_experience_import：带上 fileId、姓名和联系方式等 profile，以及全部经历（工作、实习、项目、教育、校园等各一条，正文保留原文的全部要点和数字）。用户在一张卡上确认，原件由宿主一起保存。不要再走 begin_experience_material_ingestion。",
-  material: "这是一份材料。与用户经历有关时，用 begin_experience_material_ingestion 按目标经历分别沉淀；是岗位描述时走岗位导入；只是提问时直接回答。",
+  material: "这是一份材料。用户说它是自己的简历时，仍调用一次 prepare_experience_import 并带上 fileId；否则与用户经历有关时，用 begin_experience_material_ingestion 按目标经历分别沉淀；是岗位描述时走岗位导入；只是提问时直接回答。",
 };

@@ -48,6 +48,7 @@ interface FileIdentity {
 
 export class SelectedFileRegistry {
   readonly #files = new Map<string, RegisteredFile>();
+  #sent: RegisteredFile | undefined;
 
   public constructor(private readonly scans?: ScannedPageReader) {}
 
@@ -108,8 +109,23 @@ export class SelectedFileRegistry {
     if (!this.#files.delete(fileId)) throw new Error(`未找到用户明确选择的附件：${fileId}`);
   }
 
+  /**
+   * Takes a file off the list once its message was sent. The assistant may still read that one by
+   * its id: the user often answers "导入吧" only in the next message.
+   */
+  public setAside(fileId: string): void {
+    const file = this.#required(fileId);
+    this.remove(fileId);
+    this.#sent = file;
+  }
+
+  public has(fileId: string): boolean {
+    return this.#files.has(fileId) || this.#sent?.metadata.id === fileId;
+  }
+
   public clear(): void {
     this.#files.clear();
+    this.#sent = undefined;
   }
 
   // Errors from here are shown to the user as-is: name the file, never its path.
@@ -150,7 +166,7 @@ export class SelectedFileRegistry {
   }
 
   #required(fileId: string): RegisteredFile {
-    const file = this.#files.get(fileId);
+    const file = this.#files.get(fileId) ?? (this.#sent?.metadata.id === fileId ? this.#sent : undefined);
     if (!file) throw new Error(`未找到用户明确选择的附件：${fileId}`);
     return file;
   }

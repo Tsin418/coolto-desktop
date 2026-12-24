@@ -65,7 +65,7 @@ export class ConversationSelectedFiles {
     if (!registry) {
       throw new Error(`未找到用户明确选择的附件：${fileId}`);
     }
-    registry.remove(fileId);
+    registry.setAside(fileId);
   }
 
   public release(conversationId: string): void {

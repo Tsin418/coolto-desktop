@@ -112,6 +112,7 @@ async function keepOriginal(
   if (!content || !originals || !proposal.sourceLabel) return {};
   try {
     const { id, title } = await originals.importContent(proposal.sourceLabel, content);
+    proposalStore.markOriginalKept(proposal.id);
     return { originalFile: { fileId: id, title } };
   } catch (error: unknown) {
     return { originalFileError: error instanceof Error ? error.message : "保存失败" };
