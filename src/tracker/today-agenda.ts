@@ -8,8 +8,7 @@ import type { ApplicationRecord } from "./types.js";
 
 const DAY = 86_400_000;
 const DAYS_AHEAD = 7;
-/** What nobody answered for this long is history and not a task for today. */
-const RESULT_WINDOW_MS = 45 * DAY;
+/** One nobody ticked off for this long is history and not a task for today. */
 const REMINDER_WINDOW_MS = 14 * DAY;
 
 export interface TodayInterview {
@@ -75,8 +74,7 @@ export function todayAgenda(input: {
     interviews: upcoming(byId, detail, now),
     results: detail.interviews.flatMap((interview) => {
       const application = byId.get(interview.applicationId);
-      if (!application || !needsResult(interview, detail.interviews, application.status, now) ||
-        now - interviewEnd(interview) > RESULT_WINDOW_MS) return [];
+      if (!application || !needsResult(interview, detail.interviews, application.status, now)) return [];
       return [{ application, interview, reviewed: roundNotes(detail.notes, interview)
         .some((note) => Date.parse(note.createdAt) >= Date.parse(interview.scheduledAt!)) }];
     }).sort((left, right) => interviewEnd(right.interview) - interviewEnd(left.interview)),

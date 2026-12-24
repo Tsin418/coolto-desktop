@@ -71,6 +71,12 @@ test("a reminder the user set at about the same time replaces the automatic one"
   assert.equal(due(START - 48 * HOUR, { reminders: [{ ...reminders[0]!, status: "canceled" }] }).length, 2);
 });
 
+test("an earlier automatic one is not told next to a later one of the user", () => {
+  const reminders = [manual({ remindAt: new Date(START - 3 * HOUR).toISOString() })];
+  assert.deepEqual(due(START - 2 * HOUR, { reminders }), ["interview:iv:60 2026-12-28T05:00:00.000Z"]);
+  assert.equal(due(START - 4 * HOUR, { reminders }).length, 2, "it is still to come");
+});
+
 test("an hour after the end the result is asked for once, unless it is known by then", () => {
   assert.deepEqual(due(START + 3 * HOUR), ["interview:iv:result 2026-12-28T08:00:00.000Z"]);
   assert.deepEqual(due(START + 3 * HOUR, { status: "offer" }), []);

@@ -1,5 +1,5 @@
 import type { Reminder } from "../../../tracker/child-types.js";
-import { interviewNotice, interviewReminders } from "../../../tracker/interview-reminders.js";
+import { interviewNotice, interviewReminders, replacedReminders } from "../../../tracker/interview-reminders.js";
 import type { ApplicationStatus } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { findReadable } from "../sync/readable-records.js";
@@ -12,7 +12,7 @@ export class ScheduledReminders implements ReminderSchedulerStore {
   public constructor(
     private readonly reminders: Pick<ReminderSyncStore, "list" | "markDelivered">,
     private readonly interviews: Pick<InterviewSyncStore, "list">,
-    private readonly store: Pick<LocalSyncStore, "getEntity" | "mutedInterviews">,
+    private readonly store: Pick<LocalSyncStore, "getEntity" | "mutedInterviews" | "recordReminderDelivery">,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -28,6 +28,13 @@ export class ScheduledReminders implements ReminderSchedulerStore {
 
   public async markDelivered(id: string, deliveredAt: string): Promise<void> {
     // A derived one has no record; the delivery receipt alone keeps it from coming back.
-    if (!interviewNotice(id)) await this.reminders.markDelivered(id, deliveredAt);
+    if (interviewNotice(id)) return;
+    const { interviewRoundId, remindAt } = await this.reminders.markDelivered(id, deliveredAt);
+    if (!interviewRoundId) return;
+    // Ticking this one off or putting it off must not bring back the automatic one it replaced.
+    const interview = (await this.interviews.list()).find((item) => item.id === interviewRoundId);
+    for (const item of interview ? replacedReminders(interview, remindAt) : []) {
+      this.store.recordReminderDelivery(item.id, item.remindAt, deliveredAt);
+    }
   }
 }

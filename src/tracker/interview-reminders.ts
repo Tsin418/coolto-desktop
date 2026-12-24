@@ -8,6 +8,8 @@ export const DEFAULT_INTERVIEW_MINUTES = 60;
 
 const MINUTE = 60_000;
 const RESULT_AFTER_MS = 60 * MINUTE;
+/** What nobody answered for this long is history and not a question any more. */
+const RESULT_WINDOW_MS = 45 * 24 * 60 * MINUTE;
 /** A reminder the user set this close to an automatic one replaces it. */
 const SAME_TIME_MINUTES = 15;
 const PREFIX = "interview:";
@@ -35,7 +37,8 @@ export function interviewEnd(interview: Pick<InterviewRound, "scheduledAt" | "du
 export function needsResult(
   interview: Interview, all: readonly Interview[], status: ApplicationStatus | undefined, now: number,
 ): boolean {
-  return interview.status === "scheduled" && interviewEnd(interview) <= now && !SETTLED.includes(status) &&
+  const end = interviewEnd(interview);
+  return interview.status === "scheduled" && end <= now && now - end <= RESULT_WINDOW_MS && !SETTLED.includes(status) &&
     !all.some((item) => item.applicationId === interview.applicationId &&
       item.status !== "canceled" && item.roundNumber > interview.roundNumber);
 }
@@ -69,14 +72,24 @@ export function interviewReminders(input: {
     const own = input.reminders.filter((item) => item.interviewRoundId === interview.id &&
       (item.status === "scheduled" || item.status === "delivered"))
       .map((item) => (start - Date.parse(item.remindAt)) / MINUTE);
+    // A later one of the user that is due as well already says it.
+    const told = Math.max(...own.map((minutes) => start - minutes * MINUTE).filter((at) => at <= input.now));
     const times = automaticAlarmMinutes(own)
       .map((minutes) => ({ minutes, at: start - minutes * MINUTE }))
-      .filter(({ at }) => at >= known)
+      .filter(({ at }) => at >= known && at > told)
       .sort((left, right) => left.at - right.at);
     const latestDue = times.filter(({ at }) => at <= input.now).at(-1);
     return times.filter((time) => time.at > input.now || time === latestDue)
       .map(({ minutes, at }) => virtual(interview, String(minutes), at));
   });
+}
+
+/** The automatic ones a reminder of the user stood for when it was shown. */
+export function replacedReminders(interview: Interview, remindAt: string): Reminder[] {
+  const start = Date.parse(interview.scheduledAt ?? "");
+  const minutes = (start - Date.parse(remindAt)) / MINUTE;
+  return INTERVIEW_ALARM_MINUTES.filter((value) => Math.abs(value - minutes) <= SAME_TIME_MINUTES)
+    .map((value) => virtual(interview, String(value), start - value * MINUTE));
 }
 
 /** Which interview a derived reminder speaks about; undefined for one the user made. */

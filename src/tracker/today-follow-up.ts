@@ -38,6 +38,8 @@ export function quietFollowUp(
     // Giving up on it, and taking that back, is not news from the employer.
     ...mine(detail.statusEvents).filter((event) => !event.correction && event.toStatus !== "no_response")
       .map((event) => Date.parse(event.occurredAt)),
+    // The user told how it went, "still waiting" included: ask again after the same time.
+    ...interviews.filter((item) => item.status === "completed").map((item) => Date.parse(item.updatedAt)),
     ...mine(detail.notes).filter((note) => note.noteType === "follow_up").map((note) => Date.parse(note.createdAt)),
   ].filter(Number.isFinite));
   const stage = application.status === "interviewing" || ends.length ? 2 : application.status === "screening" ? 1 : 0;

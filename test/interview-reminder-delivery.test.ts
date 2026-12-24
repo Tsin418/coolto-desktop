@@ -73,6 +73,24 @@ test("an app opened late reports once, and not again after the next start", asyn
   assert.deepEqual(app.shown, ["1440 late"]);
 });
 
+test("a reminder of the user that was shown keeps the automatic one away, ticked off or put off", async () => {
+  for (const [ahead, status] of [[1, "dismissed"], [24, "scheduled"]] as const) {
+    const app = await setup(72);
+    const remindAt = (hours: number) => new Date(app.start - hours * HOUR).toISOString();
+    const own = await app.reminders.create(app.application.id,
+      { interviewRoundId: app.interview.id, title: "带作品集", remindAt: remindAt(ahead), status: "scheduled" });
+    const core = app.openApp(() => app.start - ahead * HOUR + 5_000);
+    await core.scan();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal((await app.reminders.get(own.id)).status, "delivered");
+    await app.reminders.update(own.id, { interviewRoundId: app.interview.id, title: "带作品集",
+      remindAt: remindAt(status === "scheduled" ? ahead - 1 : ahead), status });
+    await core.scan();
+    assert.equal(app.shown.length, 1, `${status}: ${app.shown.join()}`);
+    app.store.close();
+  }
+});
+
 test("a moved interview reminds again at its new time; a muted or canceled one stays quiet", async () => {
   const app = await setup(72);
   await app.openApp(() => app.start - 24 * HOUR + 1_000).scan();

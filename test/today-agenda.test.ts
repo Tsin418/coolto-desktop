@@ -105,11 +105,33 @@ test("an application is worth a follow-up once nothing happened for long enough 
       application("silent", { appliedAt: at(-31) }),
     ],
     statusEvents: [{ applicationId: "screening", occurredAt: at(-8) }],
-    interviews: [interview("done", "interviewed", { scheduledAt: at(-6), status: "completed" })],
+    interviews: [interview("done", "interviewed", { scheduledAt: at(-6), status: "completed", updatedAt: at(-6) })],
   });
   assert.deepEqual(followUps.map((item) => [item.application.id, item.stage, item.days, item.stale]), [
     ["interviewed", 2, 5, false], ["screening", 1, 8, false], ["applied10", 0, 10, false], ["silent", 0, 31, true],
   ]);
+});
+
+test("saying how an interview went starts the wait again", () => {
+  const { followUps } = agenda({
+    applications: [application("a", { status: "interviewing", appliedAt: at(-60) }), application("b", { status: "interviewing", appliedAt: at(-60) })],
+    interviews: [
+      interview("just told", "a", { scheduledAt: at(-12), status: "completed", updatedAt: at(0, 9) }),
+      interview("told then", "b", { scheduledAt: at(-12), status: "completed", updatedAt: at(-6) }),
+    ],
+  });
+  assert.deepEqual(followUps.map((item) => [item.application.id, item.days]), [["b", 6]]);
+});
+
+test("an interview whose result nobody ever wrote down does not hide its application for good", () => {
+  const forgotten = (days: number) => agenda({
+    applications: [application("a", { status: "interviewing", appliedAt: at(-90) })],
+    interviews: [interview("i", "a", { scheduledAt: at(-days) })],
+  });
+  const shown = (result: ReturnType<typeof agenda>) => [result.results.length, result.followUps.length];
+  assert.deepEqual(shown(forgotten(40)), [1, 0]);
+  assert.deepEqual(shown(forgotten(50)), [0, 1]);
+  assert.equal(forgotten(50).followUps[0]!.stale, true);
 });
 
 test("a follow-up that was written, planned or changed by the user's own limits is not asked again", () => {
