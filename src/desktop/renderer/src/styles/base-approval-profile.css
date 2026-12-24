@@ -1,0 +1,39 @@
+/* Name and contacts read from an old resume, on the card that saves them. */
+.approval-import-section {
+  margin-top: 11px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+.approval-import-section h4 { margin: 0 0 8px; font-size: 12.5px; }
+
+.approval-profile-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+.approval-profile-field:first-of-type { margin-top: 0; }
+.approval-profile-field > span {
+  display: grid;
+  grid-template-columns: minmax(75px, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  flex: 1;
+}
+.approval-profile-field > span > :not(small) { grid-column: 2; }
+.approval-profile-field small { color: var(--muted); }
+.approval-profile-field input[type='text'],
+.approval-profile-field input:not([type]) {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+}
+.approval-value-diff { color: var(--muted); }
