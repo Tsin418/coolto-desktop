@@ -57,3 +57,12 @@ test("the window waits for the page, and a page opened meanwhile stays", async (
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual([choosing.value, view.value], [false, "tracker"]);
 });
+
+test("a card that waits for the user keeps the last chat on screen after a restart", async () => {
+  const ready = ref(false);
+  const view = ref<AppView>("chat");
+  const choosing = useStartPage(ready, view, api({ jds: 1 }), () => true);
+  ready.value = true;
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual([choosing.value, view.value], [false, "chat"]);
+});

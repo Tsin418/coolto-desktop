@@ -1,6 +1,6 @@
 import { ASK } from "../packaged-mock-answers.mjs";
 import { DOCX_MARK, OCR_WORDS, PDF_MARK, PERSON } from "../packaged-fixtures.mjs";
-import { approve, ask, CARD, plain } from "./common.mjs";
+import { approve, ask, CARD, openPage, plain } from "./common.mjs";
 
 /** An old resume dropped into the chat becomes experiences after one confirmation. */
 export async function importFile(run, kind, path, lines) {
@@ -22,8 +22,9 @@ export async function importFile(run, kind, path, lines) {
   return `${lines.length} sentences, name in the sidebar`;
 }
 
-export async function recognizeImage({ app }, path) {
-  await app.click("材料库");
+export async function recognizeImage(run, path) {
+  const { app } = run;
+  await openPage(run, "materials", "附件与材料");
   await app.dropFile(".material-library-view", path);
   await app.until("the picture in the library", "window.coolto.material.list().then((items) => items.length === 1)");
   // Recognition starts by itself after the import.

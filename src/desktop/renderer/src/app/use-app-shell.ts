@@ -33,7 +33,8 @@ export function useAppShell() {
   const resumeWorkspace = useResumeWorkspace();
   const session = useChatSession(resumeWorkspace);
   const gate = useChatGate(session.running, session.runError, activeView);
-  const choosingStartPage = useStartPage(session.workspaceReady, activeView, getBaseDesktopApi());
+  const choosingStartPage = useStartPage(session.workspaceReady, activeView, getBaseDesktopApi(),
+    () => Boolean(session.pendingApproval.value));
   const updates = useAppUpdates();
   const conversationAttachment = useConversationAttachment(
     () => session.current.value?.id,

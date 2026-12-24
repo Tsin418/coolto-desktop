@@ -34,6 +34,7 @@ try {
   session = await connect(page.webSocketDebuggerUrl);
   await session.send("Runtime.enable");
   if (options.newChat) await startNewChat(session);
+  else await openChatPage(session);
   await waitForComposer(session, Math.min(timeoutMs, 60_000));
 
   if (options.file) {
@@ -184,10 +185,20 @@ async function waitForComposer(session, waitMs) {
   }, "an enabled chat composer");
 }
 
+/** With data the app starts at today; the last chat is one click away. */
+async function openChatPage(session) {
+  await poll(30_000, () => evaluate(session, `(() => {
+    if (document.querySelector('[data-testid="chat-composer-input"]')) return true;
+    document.querySelector('.conversation-row')?.click();
+    return false;
+  })()`), "the chat");
+}
+
 async function startNewChat(session) {
   const clicked = await evaluate(session, `(() => {
     const button = document.querySelector('[data-testid="sidebar-new-chat"]');
-    if (!(button instanceof HTMLButtonElement) || button.disabled) return false;
+    if (!(button instanceof HTMLButtonElement) || button.disabled
+      || button.getAttribute('aria-disabled') === 'true') return false;
     button.click();
     return true;
   })()`);

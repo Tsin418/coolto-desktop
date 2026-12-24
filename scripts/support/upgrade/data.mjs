@@ -2,7 +2,7 @@ import { MOCK_KEY } from "../packaged-mock-model.mjs";
 import { ASK, REPLY } from "../packaged-mock-answers.mjs";
 import { EDUCATION_LINE, WORK_LINES } from "../packaged-fixtures.mjs";
 import { stored } from "../packaged-checks/backup.mjs";
-import { ask, says } from "../packaged-checks/common.mjs";
+import { ask, openLastChat, says } from "../packaged-checks/common.mjs";
 import { importFile } from "../packaged-checks/imports.mjs";
 import { jobByHand } from "../packaged-checks/jobs.mjs";
 import { saveProvider, skipTour } from "../packaged-checks/start.mjs";
@@ -40,7 +40,7 @@ export async function createData(run, files) {
 /** The same data as before, a version that knows itself, and a key that can still be read. */
 export async function sameData(run, version) {
   const { app, model } = run;
-  await app.until("the start page", "Boolean(document.querySelector('[data-testid=chat-composer-input]'))", 60_000);
+  await openLastChat(run, 60_000);
   if (await app.js("Boolean(document.querySelector('.onboarding-workspace'))")) throw new Error("The tour came back: the app found no data");
   const shown = await app.js("window.coolto.updates.getState().then((state) => state.currentVersion)");
   if (shown !== version) throw new Error(`The app says it is version ${shown} instead of ${version}`);

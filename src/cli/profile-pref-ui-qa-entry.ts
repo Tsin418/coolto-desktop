@@ -100,7 +100,7 @@ app.whenReady().then(async () => {
       inboxInterviewText.includes("Asia/Hong_Kong"));
 
     await waitFor(window, "#material-qa .material-library-view");
-    expect("[B1] material library fixture mounts", (await bodyText(window)).includes("材料库"));
+    expect("[B1] material library fixture mounts", (await regionText(window, "#material-qa")).trim().length > 0);
 
     const hasTrackerSelect = await window.webContents.executeJavaScript(
       'Boolean(document.querySelector("#application-qa .dialog-select-trigger"))', true,

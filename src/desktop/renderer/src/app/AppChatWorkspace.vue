@@ -43,6 +43,8 @@ const props = defineProps<{
 defineEmits<{
   composerFocus: [];
   composerSend: [text: string];
+  /** Everything for one application in one place: the shell opens it. */
+  apply: [jdId: string];
 }>();
 const emptyStages = useEmptyStateStages();
 const {

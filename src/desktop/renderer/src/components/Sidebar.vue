@@ -24,7 +24,7 @@ const props = defineProps<{
   activeView: AppView;
   /** An answer is being written: no other chat opens meanwhile, every other page does. */
   generating: boolean;
-  /** The answer being written waits for the user. */
+  /** A card in the open chat waits for the user, also after a restart. */
   awaitingUser?: boolean;
   /** The guide owns the window. */
   locked?: boolean;
@@ -159,7 +159,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
           >
             <span class="conversation-title">{{ conversationTitle(conversation.title) }}<small
               v-if="snippet" class="conversation-snippet" :title="snippet">{{ snippet }}</small></span>
-            <span v-if="generating && conversation.id === currentId" class="conversation-time conversation-running">{{
+            <span v-if="(generating || awaitingUser) && conversation.id === currentId" class="conversation-time conversation-running">{{
               awaitingUser ? $t('等你确认') : $t('正在回答') }}</span>
             <span v-else class="conversation-time">{{ relativeTime(conversation.updatedAt) }}</span>
           </div>

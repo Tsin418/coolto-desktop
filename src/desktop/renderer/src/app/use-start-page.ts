@@ -26,14 +26,16 @@ export function useStartPage(
   workspaceReady: Ref<boolean>,
   activeView: Ref<AppView>,
   api: StartApi,
+  /** A card in the last chat waits for the user: that comes first. */
+  cardWaits: () => boolean = () => false,
 ): Ref<boolean> {
   const choosing = ref(false);
   let latest = 0;
 
   watch(workspaceReady, async (ready) => {
     const request = ++latest;
-    choosing.value = ready;
-    if (!ready) return;
+    choosing.value = ready && !cardWaits();
+    if (!choosing.value) return;
     const page = await startPage(api).catch(() => "chat" as const);
     if (request !== latest) return;
     // A notification may have opened another page meanwhile.

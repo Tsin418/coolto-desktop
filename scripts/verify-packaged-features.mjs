@@ -27,7 +27,7 @@ import { cardAfterReload, cardAfterRestart } from "./support/packaged-checks/app
 import { clearData, exportData, restoreData, stored } from "./support/packaged-checks/backup.mjs";
 import { fillForm } from "./support/packaged-checks/browser.mjs";
 import { noPageErrors, noPlainText, nothingLeft } from "./support/packaged-checks/closing.mjs";
-import { ask, says } from "./support/packaged-checks/common.mjs";
+import { ask, openLastChat, says } from "./support/packaged-checks/common.mjs";
 import { importFile, recognizeImage } from "./support/packaged-checks/imports.mjs";
 import { jobByHand, jobFromText, matchReport } from "./support/packaged-checks/jobs.mjs";
 import { exportBelowStandard, exportResume, generateResume, resumeFonts, saveResume } from "./support/packaged-checks/resumes.mjs";
@@ -160,7 +160,7 @@ async function quit() {
 async function dataAfterRestart() {
   run.model.seen.keys.clear();
   run.app = await start(1);
-  await run.app.until("the start page", "Boolean(document.querySelector('[data-testid=chat-composer-input]'))", 30_000);
+  await openLastChat(run);
   if (await run.app.js("Boolean(document.querySelector('.onboarding-workspace'))")) throw new Error("The tour came back");
   const counts = await run.app.js(stored);
   if (JSON.stringify(counts) !== JSON.stringify(run.before)) {

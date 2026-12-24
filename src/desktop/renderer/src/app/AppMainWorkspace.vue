@@ -73,7 +73,7 @@ defineExpose({ confirmLeave });
       @toggle-sidebar="showSidebar"
       @open-conversation="selectChat"
     />
-    <AppChatWorkspace v-else :shell="shell" />
+    <AppChatWorkspace v-else :shell="shell" @apply="openApply" />
     <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
     <MailUpdateDialog v-if="noticeOpen" :api="desktopApi" @close="noticeOpen = false" @submit="startMailUpdate" />

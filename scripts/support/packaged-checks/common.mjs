@@ -20,6 +20,21 @@ export async function approve({ app }) {
   await app.until("the accepted card to finish", "!document.querySelector('[data-testid=approval-card]')", 60_000);
 }
 
+/** Opens a page of the sidebar, at one of its tabs when it has some. */
+export async function openPage({ app }, page, tab) {
+  await app.click(`[data-nav=${page}]`);
+  if (tab) await app.click({ css: ".page-tabs button", text: tab });
+}
+
+/** With data the app starts at today: opens the last chat from there. */
+export async function openLastChat({ app }, timeoutMs = 30_000) {
+  const composer = "Boolean(document.querySelector('[data-testid=chat-composer-input]'))";
+  await app.until("the start page", `${composer} || document.querySelector('[data-nav][aria-current=page]')`, timeoutMs);
+  if (await app.js(composer)) return;
+  await app.click(".conversation-row");
+  await app.until("the last chat", composer);
+}
+
 export async function openSettings({ app }, section) {
   await app.click(".user-menu-trigger");
   await app.click("设置");
