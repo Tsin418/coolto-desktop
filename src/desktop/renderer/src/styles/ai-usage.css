@@ -1,0 +1,38 @@
+.ai-usage { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; max-width: 36rem; }
+.ai-usage > header { display: flex; align-items: center; justify-content: space-between; }
+.ai-usage h3, .ai-usage p { margin: 0; }
+.ai-usage > nav { align-self: flex-start; }
+.ai-usage-empty { color: var(--muted); font-size: 12.5px; }
+
+.ai-usage-table { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+.ai-usage table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ai-usage th, .ai-usage td { padding: 7px 10px; text-align: right; vertical-align: top; }
+.ai-usage thead th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.ai-usage tbody tr { border-top: 1px solid var(--border); }
+.ai-usage th:first-child { text-align: left; }
+.ai-usage tbody th { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.ai-usage small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+
+.ai-usage-total { color: var(--text); font-size: 12.5px; }
+.ai-usage-total span { display: block; color: var(--muted); font-size: 12px; }
+
+.ai-usage-prices summary { cursor: pointer; color: var(--text); font-size: 12.5px; }
+.ai-usage-prices p { margin: 8px 0; }
+.ai-usage-price { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 0; font-size: 12px; }
+.ai-usage-price > span { flex: 1; min-width: 8rem; overflow-wrap: anywhere; color: var(--text); }
+.ai-usage-price label { display: flex; flex: none; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+.ai-usage .ai-usage-price input[type="text"]:not([hidden]) {
+  flex: none;
+  width: 6rem;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.message-usage { color: var(--muted); }
+.chat-message > .small-secondary-button { align-self: flex-start; margin-bottom: 6px; }
+.ai-usage td small { white-space: nowrap; }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, nextTick } from "vue";
 import type { ChatMessage } from "@desktop/types";
 import {
   ChatRunError,
@@ -99,6 +99,13 @@ const editableId = computed(() => running.value || props.composerDisabled || pro
 const editMessage = (message: ChatMessage) => editSentMessage(message, {
   restoreFile: conversationAttachment.restore, reference: props.shell.referenceOf(message) });
 const { streamingElapsed } = props.shell;
+/** The chat is too long for the model: the same words go into the box of an empty one, to be sent there. */
+async function askInNewChat(): Promise<void> {
+  const last = current.value?.messages.filter((message) => message.role === "user").at(-1)?.content;
+  await props.shell.createConversation();
+  await nextTick();
+  if (last) publishComposerDraft(last);
+}
 function sendRequest(text: string): void { void send(translateSentences(text)); }
 const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => polishUnanswered(current.value, props.shell.referenceOf),
   lastRun: () => current.value?.lastRun, unanswered: () => unanswered.value, resumeTask: props.shell.resumeTask,
@@ -121,10 +128,10 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
                 @action="home.run"
               />
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
-                <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />
+                <ChatMessageView :message="message" :editable="message.id === editableId" :can-continue="!running && !locked && message === current.messages.at(-1)" @edit="editMessage(message)" @more="sendRequest('接着上面没写完的地方继续写')" />
                 <MessageCards :shell="shell" :jobs="jobs" :message-id="message.id" :locked="locked" />
               </template>
-              <ChatRunTerminal v-if="showRunTerminal" :terminal="current.lastRun!" @continue="continueLastRun" @restart="restartLastRun" @regenerate="regenerateResume(shell, current.lastRun!)" @open-draft="openResumeDraft" />
+              <ChatRunTerminal v-if="showRunTerminal" :terminal="current.lastRun!" @continue="continueLastRun" @restart="restartLastRun" @regenerate="regenerateResume(shell, current.lastRun!)" @open-draft="openResumeDraft" @new-chat="askInNewChat" />
               <article
                 v-if="toolRuns.length || streamingText || (running && !pendingApproval)"
                 class="chat-message role-assistant live-response chrome-enter"
@@ -138,7 +145,7 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
                 <span v-if="running" class="stream-status"><span class="stream-dot" aria-hidden="true" /><span v-if="!toolRuns.length && !streamingText" role="status">{{ $t('正在处理') }}</span><span class="stream-elapsed">{{ streamingElapsed }}</span></span>
               </article>
               <MessageCards :shell="shell" :jobs="jobs" :locked="locked" />
-              <ChatRunError v-if="runError" :message="runError" :can-retry="unanswered && !running" @retry="retry" />
+              <ChatRunError v-if="runError" :message="runError" :can-retry="unanswered && !running" @retry="retry" @new-chat="askInNewChat" />
               <ChatPendingAction
                 v-if="pendingApproval" :key="current.id"
                 :request="pendingApproval"

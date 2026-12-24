@@ -35,6 +35,8 @@ export function createBrowserDemoApi(): DesktopApi {
       localServers: async () => [],
       use: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
       forget: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
+      usage: async () => ({ today: [], week: [], month: [], prices: [] }),
+      setUsagePrice: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
     },
     privacy: {
       exportData: async () => {

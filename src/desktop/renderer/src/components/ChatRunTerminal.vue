@@ -7,6 +7,7 @@ import {
   Square,
 } from "@lucide/vue";
 import type { ConversationRunTerminal } from "@desktop/types";
+import ModelErrorActions from "./ModelErrorActions.vue";
 import { connectModel } from "../settings/open-settings";
 import { pointsAtAiSettings } from "../settings/ai-provider-messages";
 import { openProfileDialog } from "../profile/open-profile-dialog";
@@ -20,15 +21,18 @@ const emit = defineEmits<{
   restart: [];
   regenerate: [];
   openDraft: [artifactId: string];
+  newChat: [];
 }>();
+
+function goOn(): void {
+  const { canContinue, status } = props.terminal;
+  if (canContinue && status !== "needs_user_decision") emit("continue");
+  else if (status === "failed" || status === "cancelled") emit("restart");
+}
 
 /** The task goes on by itself once a model is connected. */
 function connect(): void {
-  const { canContinue, status } = props.terminal;
-  connectModel(() => {
-    if (canContinue && status !== "needs_user_decision") emit("continue");
-    else if (status === "failed" || status === "cancelled") emit("restart");
-  });
+  connectModel(goOn);
 }
 
 function title(): string {
@@ -122,6 +126,7 @@ function message(): string {
         >
           {{ $t('重新开始') }}
         </button>
+        <ModelErrorActions v-if="terminal.status === 'failed'" :message="terminal.message" can-go-on @go-on="goOn" @new-chat="$emit('newChat')" />
       </div>
     </div>
   </aside>

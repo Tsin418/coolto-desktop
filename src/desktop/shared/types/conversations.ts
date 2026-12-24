@@ -17,6 +17,8 @@ export interface ChatMessage {
   completedAt?: string;
   /** The model reached its length limit, so the answer stops in the middle. */
   cutOff?: true;
+  /** What answering took, on the last answer of a turn. */
+  usage?: TurnUsage;
   /** The model service failed while this was written. */
   unfinished?: true;
   /** 该消息携带的附件引用（仅用户消息），重启后随聊天记录持久化。 */
@@ -197,4 +199,12 @@ export interface ApprovalResolveInput {
   conversationId: string;
   requestId: string;
   decision: DesktopApprovalDecision;
+}
+
+export interface TurnUsage {
+  requests: number;
+  /** The whole prompt, cached part included. All three are 0 when the service said nothing. */
+  input: number;
+  output: number;
+  cacheRead: number;
 }
