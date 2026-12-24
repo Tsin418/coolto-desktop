@@ -73,7 +73,7 @@ test("a scan that cannot be read says what to do, and is tried again when asked 
   for (const _ of [1, 2]) {
     await assert.rejects(parse(), (error: Error) => {
       assert.match(error.message, /“resume\.pdf”是图片或扫描件，本机识别没有成功：文字识别意外中断.*直接粘贴到对话/u);
-      assert.doesNotMatch(error.message, /材料库/u);
+      assert.doesNotMatch(error.message, /「附件与材料」/u);
       return true;
     });
   }

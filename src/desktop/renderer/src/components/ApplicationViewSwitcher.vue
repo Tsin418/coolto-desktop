@@ -18,7 +18,7 @@ const items = [
     :model-value="modelValue"
     :items="items"
     layout-id="tracker-view-pill"
-    :aria-label="$t('投递追踪视图')"
+    :aria-label="$t('「投递与面试」视图')"
     @update:model-value="$emit('update:modelValue', $event as TrackerViewMode)"
   />
 </template>

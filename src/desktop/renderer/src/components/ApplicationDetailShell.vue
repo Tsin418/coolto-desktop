@@ -126,7 +126,7 @@ async function calendarAction(interviewId: string, action: () => Promise<string 
     if (props.application.id === applicationId) calendarMessage.value = message;
   } catch (cause) {
     if (props.application.id !== applicationId) return;
-    calendarMessage.value = ipcErrorText(cause, "投递追踪操作失败");
+    calendarMessage.value = ipcErrorText(cause, "「投递与面试」操作失败");
   } finally { calendarBusyId.value = undefined; }
 }
 </script>

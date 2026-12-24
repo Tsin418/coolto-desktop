@@ -113,7 +113,7 @@ test("system prompt plans dynamic bullet lines and uses component expansion", ()
   assert.match(COOLTO_SYSTEM_PROMPT, /browser_download/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /list_delivery_resume_files/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /save_selected_file_as_delivery_resume/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /求职仓库 → 简历资产 → 原始简历/u);
+  assert.match(COOLTO_SYSTEM_PROMPT, /我的资料 → 简历/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /任意一份原始投递文件用于任意岗位/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /禁止继续搜索、生成、优化或切换其它简历/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /browser_upload_delivery_resume/u);

@@ -136,6 +136,6 @@ function failureText(filename: string, cause: unknown): string {
 
 function repeatedText(names: readonly string[]): string {
   return names.length === 1
-    ? translateFormat("“{name}”已在材料库中，没有重复添加", { name: names[0]! })
-    : `${translate("这些文件已在材料库中，没有重复添加：")}${names.join("; ")}`;
+    ? translateFormat("“{name}”已在「附件与材料」中，没有重复添加", { name: names[0]! })
+    : `${translate("这些文件已在「附件与材料」中，没有重复添加：")}${names.join("; ")}`;
 }

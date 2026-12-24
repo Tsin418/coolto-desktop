@@ -36,7 +36,7 @@ test("the tool shows one card and writes only when it is accepted", async () => 
     payload: cards[0]!.payload, decision: { type: "accept" },
   } as never);
   assert.deepEqual(executed, ["proposal-1"]);
-  assert.equal(result.summary, "投递追踪已更新。");
+  assert.equal(result.summary, "「投递与面试」已更新。");
 });
 
 test("only the user's own messages count as a mail, not the host's prompts or the model's text", () => {

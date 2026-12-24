@@ -94,7 +94,7 @@ export const detailMessages: Record<string, string> = {
   "上一条导入经历": "Previous imported experience",
   "下一条导入经历": "Next imported experience",
   "结束定位": "Stop highlighting",
-  "刷新经历仓库": "Refresh experience library",
+  "刷新我的经历": "Refresh experiences",
   "正在读取经历…": "Loading experiences…",
   "正在读取经历详情…": "Loading experience details…",
   "本地内容": "Local content",

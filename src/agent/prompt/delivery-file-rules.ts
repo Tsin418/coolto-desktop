@@ -7,7 +7,7 @@ export const DELIVERY_FILE_RULES = `
 
 /** Keeping an attachment as such a file. */
 export const KEEP_FILE_RULES = `
-- 当前用户消息带附件，且用户说“作为/保存为原始简历、源文件、投递文件”“保持原样”“不要修改”或同等意思时，先调用 list_selected_files，再调用 save_selected_file_as_delivery_resume，成功后按工具返回的真实 slot 说明“原始简历 N”（最多 10 份）及可在“求职仓库 → 简历资产 → 原始简历”查看；不得自行猜测编号。该路径禁止调用 parse_selected_file、prepare_experience_import、search_experiences 或任何简历生成/修改工具。
+- 当前用户消息带附件，且用户说“作为/保存为原始简历、源文件、投递文件”“保持原样”“不要修改”或同等意思时，先调用 list_selected_files，再调用 save_selected_file_as_delivery_resume，成功后按工具返回的真实 slot 说明“原始简历 N”（最多 10 份）及可在“我的资料 → 简历”查看；不得自行猜测编号。该路径禁止调用 parse_selected_file、prepare_experience_import、search_experiences 或任何简历生成/修改工具。
 `.trim();
 
 /** Attaching a file to a form or to a web mail. */

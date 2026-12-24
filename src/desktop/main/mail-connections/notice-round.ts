@@ -21,7 +21,7 @@ export function updateForRounds(
   if (update.change === "interview_changed" || update.change === "interview_canceled") {
     const canceled = update.change === "interview_canceled";
     if (open.length === 0) {
-      if (canceled) throw new Error("投递追踪里没有这家公司的面试，不需要取消");
+      if (canceled) throw new Error("「投递与面试」里没有这家公司的面试，不需要取消");
       return withFreeNumber(asNewInterview(update), rounds);
     }
     const meant = open.filter((round) =>

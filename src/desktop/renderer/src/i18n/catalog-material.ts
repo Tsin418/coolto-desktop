@@ -1,5 +1,4 @@
 export const materialMessages: Record<string, string> = {
-  "材料库": "Material library",
   "材料列表": "Material list",
   "材料详情": "Material details",
   "本地材料": "Local material",
@@ -28,8 +27,8 @@ export const materialMessages: Record<string, string> = {
   "修正 OCR 文本": "Correct OCR text",
   "确认 OCR 结果": "Confirm OCR result",
   "“{name}”：{reason}": "“{name}”: {reason}",
-  "材料库加载失败": "The material library could not be loaded",
-  "材料库暂时无法打开": "The material library cannot be opened",
+  "「附件与材料」加载失败": "Files could not be loaded",
+  "「附件与材料」暂时无法打开": "Files cannot be opened",
   "请重新启动应用后再试。": "Restart the app and try again.",
   "尚未关联": "Not linked",
   "关联 {count} 条经历": "Linked to {count} {count|experience|experiences}",
@@ -52,17 +51,17 @@ export const materialMessages: Record<string, string> = {
     "Choose the experiences this material belongs to. Only the link is saved; the text of the experiences does not change.",
   "选择经历": "Choose experiences",
   "所有在用经历都已关联。": "All active experiences are linked.",
-  "经历仓库里还没有在用经历。": "The experience library has no active experiences yet.",
+  "我的经历里还没有在用经历。": "You have no active experiences yet.",
   "没有找到相符的经历": "No matching experiences",
   "关联所选的 {count} 条经历": "Link {count} selected {count|experience|experiences}",
   "确认关联到这些经历？": "Link to these experiences?",
   "确认关联": "Link",
   "没能确认关联是否全部保存。为避免重复写入，已停在这里，请在上面的“关联经历”里核对。":
     "It is not certain that every link was saved. To avoid saving twice this stopped here; check “Linked experiences” above.",
-  "“{name}”会从这台电脑的材料库中删除，无法恢复。":
-    "“{name}” will be deleted from the material library on this computer. This cannot be undone.",
+  "“{name}”会从这台电脑的「附件与材料」中删除，无法恢复。":
+    "“{name}” will be deleted from Files on this computer. This cannot be undone.",
   "它关联了这些经历，经历的文字会保留：": "It is linked to these experiences; their text stays:",
   "删除不会修改已发布的简历、投递或历史记录。": "Published resumes, applications and history do not change.",
-  "“{name}”已在材料库中，没有重复添加": "“{name}” is already in the library and was not added again",
-  "这些文件已在材料库中，没有重复添加：": "These files are already in the library and were not added again: ",
+  "“{name}”已在「附件与材料」中，没有重复添加": "“{name}” is already in the library and was not added again",
+  "这些文件已在「附件与材料」中，没有重复添加：": "These files are already in the library and were not added again: ",
 };

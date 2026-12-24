@@ -11,7 +11,7 @@ export function createInboxApplicationApprovalExecutor(
       const proposalId = readProposalId(payload);
       const result = await proposals.execute(proposalId);
       return {
-        summary: "已根据邮件更新投递追踪。",
+        summary: "已根据邮件更新「投递与面试」。",
         details: {
           proposalId, signalId: result.signalId,
           applicationId: result.application.id,
@@ -48,7 +48,7 @@ export function createMailUpdateApprovalExecutor(updates: MailTrackerUpdateServi
     execute: async ({ payload }) => {
       const view = await updates.execute(readProposalId(payload));
       return {
-        summary: "投递追踪已更新。",
+        summary: "「投递与面试」已更新。",
         details: {
           companyName: view.companyName, roleName: view.roleName,
           status: view.statusPath.at(-1) ?? view.currentStatus,

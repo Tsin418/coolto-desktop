@@ -24,11 +24,11 @@ watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
       <h3>{{ $t('求职邮件') }}</h3>
     </div>
     <p class="settings-section-desc">
-      {{ $t('把面试邀请、笔试和申请结果写进投递追踪。每次写入前都先请你确认。') }}
+      {{ $t('把面试邀请、笔试和申请结果写进「投递与面试」。每次写入前都先请你确认。') }}
     </p>
     <div class="mail-way">
       <h4>{{ $t('粘贴通知，或拖入邮件文件') }}</h4>
-      <p class="settings-section-desc">{{ $t('不需要设置。在投递追踪里点“粘贴通知”，邮件、短信、微信消息都可以；也可以把内容或 .eml 文件放进对话输入框。') }}</p>
+      <p class="settings-section-desc">{{ $t('不需要设置。在「投递与面试」里点“粘贴通知”，邮件、短信、微信消息都可以；也可以把内容或 .eml 文件放进对话输入框。') }}</p>
     </div>
     <details class="mail-advanced" :open="advanced">
       <summary>{{ $t('高级：让 Coolto 读取邮箱') }}</summary>

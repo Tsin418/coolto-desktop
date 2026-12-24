@@ -31,7 +31,7 @@ const AUTOMATED_SUITES = [
     ],
   },
   {
-    checklist: "B 材料库（部分回归）",
+    checklist: "B 「附件与材料」（部分回归）",
     files: [
       "test/material-product-navigation.test.ts",
       "test/material-core.test.ts",
@@ -80,7 +80,7 @@ try {
 }
 
 if (!process.exitCode) {
-  process.stdout.write("▶ Electron UI QA（Profile / Preference / 审批 / 材料库 fixture）\n");
+  process.stdout.write("▶ Electron UI QA（Profile / Preference / 审批 / 「附件与材料」 fixture）\n");
   try {
     await runNodeScript("scripts/run-profile-pref-ui-qa.mjs");
     process.stdout.write("✓ Electron UI QA 通过\n\n");

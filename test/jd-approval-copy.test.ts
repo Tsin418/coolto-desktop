@@ -11,7 +11,7 @@ test("JD save approval copy says the JD stays on this device", () => {
   );
   const { title, description } = createJdSaveApprovalDraft(proposal);
   assert.equal(title, "保存岗位描述");
-  assert.equal(description, "接受后保存到这台电脑上的求职仓库。");
+  assert.equal(description, "接受后保存到这台电脑上的「我的岗位」。");
   for (const text of [title, description]) {
     assert.doesNotMatch(text, /云|上传|同步/u);
   }

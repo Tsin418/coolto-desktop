@@ -106,6 +106,6 @@ export const jobMessages: Record<string, string> = {
   "没有找到能证明岗位要求的经历原文。补充经历后可以重新匹配。":
     "No text in your experience supports the job requirements. Add experience, then match again.",
   "删除这份原始简历？": "Delete this original resume?",
-  "“{title}”会从这台电脑上的简历资产里删除，不能恢复。其他简历和投递记录不受影响。":
+  "“{title}”会从这台电脑上删除，不能恢复。其他简历和投递记录不受影响。":
     "“{title}” is removed from the resumes on this computer. This cannot be undone. Other resumes and applications are not affected.",
 };

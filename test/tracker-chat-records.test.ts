@@ -22,7 +22,7 @@ test("a reminder waits for its card and is saved with a date and time zone", asy
   const executors = new ActionExecutorRegistry();
   registerTrackerChatApproval(executors, value.records);
   const result = await executors.get(TRACKER_CHAT_RECORD_ACTION)!.execute({ payload: { proposalId: view.id }, decision: { type: "accept" } } as never);
-  assert.equal(result.summary, "提醒已保存到投递追踪。");
+  assert.equal(result.summary, "提醒已保存到「投递与面试」。");
   assert.equal((await value.reminders.list(saved.id))[0]!.remindAt, "2026-12-25T07:00:00.000Z");
   await assert.rejects(value.records.prepareReminder(input), /已经有这条提醒/u);
 });

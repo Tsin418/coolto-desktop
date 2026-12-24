@@ -34,7 +34,7 @@ const emit = defineEmits<{
 }>();
 
 /** What a file sent without a word asks for: the two things a file here is for. */
-const ATTACHMENT_ONLY_TEXT = "请看这份附件：如果是我的经历材料，就整理进经历仓库；如果是岗位描述，就帮我保存这个岗位。";
+const ATTACHMENT_ONLY_TEXT = "请看这份附件：如果是我的经历材料，就整理进我的经历；如果是岗位描述，就帮我保存这个岗位。";
 const text = ref(props.guided ? "" : takeUnsentText());
 const reference = ref<ResumeChatReference>();
 const textarea = useTemplateRef<HTMLTextAreaElement>("textarea");

@@ -22,7 +22,7 @@ export async function buildWorkspaceSource(input: {
     throw new Error("通用简历不得绑定 jdId");
   }
   if (generationStrategy === "general" && input.hasBase) {
-    throw new Error("通用简历首版必须从经历仓库创建，不能使用 JD 简历基底");
+    throw new Error("通用简历首版必须从我的经历创建，不能使用 JD 简历基底");
   }
   const result = generationStrategy === "general"
     ? await buildAvailableGeneralResumeSnapshot(

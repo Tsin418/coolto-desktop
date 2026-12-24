@@ -87,7 +87,7 @@ export function useExperienceLibrary(options: {
       ensureSelection(preferredId);
       if (shownId && selectedId.value === shownId) void loadDetail(shownId, false, true);
     } catch (cause) {
-      if (version === loadVersion) error.value = ipcErrorText(cause, "经历仓库加载失败");
+      if (version === loadVersion) error.value = ipcErrorText(cause, "我的经历加载失败");
     } finally {
       if (version === loadVersion) loading.value = false;
     }

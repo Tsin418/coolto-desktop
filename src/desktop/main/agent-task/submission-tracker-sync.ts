@@ -67,7 +67,7 @@ async function createApplication(
     resumeTitleSnapshot: intent.resumeTitle, resumeContentHashSnapshot: intent.resumeContentHash,
   });
   if (proposal.duplicate) {
-    throw new Error("同一岗位和简历已有投递记录，请到投递追踪核对后再处理");
+    throw new Error("同一岗位和简历已有投递记录，请到「投递与面试」里核对后再处理");
   }
   return (await proposals.execute(proposal.id)).id;
 }

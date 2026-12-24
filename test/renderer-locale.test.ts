@@ -13,7 +13,7 @@ import {
 
 test("renderer locale switches static, formatted, and date-range copy", () => {
   setLocale("en-US");
-  assert.equal(translate("经历仓库"), "Experience library");
+  assert.equal(translate("我的经历"), "Experiences");
   assert.equal(
     translateFormat("{count} 次投递", { count: 3 }),
     "3 applications",
@@ -21,7 +21,7 @@ test("renderer locale switches static, formatted, and date-range copy", () => {
   assert.equal(translateDateRange("2024.01 – 至今"), "2024.01 – Present");
 
   setLocale("zh-CN");
-  assert.equal(translate("经历仓库"), "经历仓库");
+  assert.equal(translate("我的经历"), "我的经历");
 });
 
 test("localized records resolve against the current locale on every read", () => {

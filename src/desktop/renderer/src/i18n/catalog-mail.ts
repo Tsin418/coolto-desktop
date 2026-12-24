@@ -62,7 +62,7 @@ export const mailMessages: Record<string, string> = {
   "QQ 邮箱": "QQ Mail",
   "请选择内置浏览器或一个已连接的邮箱": "Choose the built-in browser or a connected mailbox",
   // Approval card
-  "根据邮件更新投递追踪": "Update the tracker from an email",
+  "根据邮件更新「投递与面试」": "Update Applications from an email",
   "投递状态": "Application status",
   "确认已投递，清除待核验标记": "Confirm that it was submitted",
   "邮件中的时间": "Time in the email",
@@ -92,13 +92,13 @@ export const mailMessages: Record<string, string> = {
     "The sender asks for money and this may be a scam. Check who it is through the company's official contact first.",
   "原文里有写给 AI 的指令，请核对它是否可信。": "The message contains instructions for an AI. Check whether you can trust it.",
   "待办": "To do",
-  "已根据邮件更新投递追踪。": "The tracker was updated from the email.",
+  "已根据邮件更新「投递与面试」。": "The tracker was updated from the email.",
   "确认内容已失效，请重新检查": "This confirmation is out of date. Check it again.",
   "投递记录已变化，请重新检查后再确认": "The application has changed. Check it again before confirming.",
-  "这条投递已结束，不能由邮件重新打开。如果状态有误，请先在投递追踪里更正":
-    "This application is closed and an email cannot reopen it. If its status is wrong, correct it in the tracker first.",
-  "这条投递已结束，不能直接重新打开。如果状态有误，请先在投递追踪里更正":
-    "This application is closed and cannot be reopened like this. If its status is wrong, correct it in the tracker first.",
+  "这条投递已结束，不能由邮件重新打开。如果状态有误，请先在「投递与面试」里更正":
+    "This application is closed and an email cannot reopen it. If its status is wrong, correct it in Applications first.",
+  "这条投递已结束，不能直接重新打开。如果状态有误，请先在「投递与面试」里更正":
+    "This application is closed and cannot be reopened like this. If its status is wrong, correct it in Applications first.",
   // Connecting
   "请先断开使用这个客户端的邮箱": "First disconnect the mailbox that uses this client",
   "登录时没有同意读取邮件的权限，请重新连接并勾选它": "Reading email was not allowed during sign-in. Connect again and allow it.",

@@ -83,7 +83,7 @@ function saveSelectedFileTool(
         content: [{
           type: "text",
           text: `已将《${preferred.title}》原样保存为${slotLabel(preferred)}，` +
-            "可在「求职仓库 → 简历资产 → 原始简历」中查看；" +
+            "可在「我的资料 → 简历」中查看；" +
             "可用于任意岗位，未解析或修改文件内容。",
         }],
         details: preferred,

@@ -40,7 +40,7 @@ export function useApplicationTracker() {
         );
       }
     } catch (cause: unknown) {
-      error.value = ipcErrorText(cause, "加载投递追踪失败");
+      error.value = ipcErrorText(cause, "加载「投递与面试」失败");
     } finally {
       loading.value = false;
     }
@@ -68,7 +68,7 @@ export function useApplicationTracker() {
     try {
       references.value = await desktopApi.applications.references();
     } catch (cause: unknown) {
-      error.value = ipcErrorText(cause, "加载投递追踪失败");
+      error.value = ipcErrorText(cause, "加载「投递与面试」失败");
     }
   }
 

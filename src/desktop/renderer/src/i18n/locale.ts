@@ -36,6 +36,7 @@ import { jobMessages } from "./catalog-jobs.js";
 import { mailMessages } from "./catalog-mail.js";
 import { trackerMessages } from "./catalog-tracker.js";
 import { mainlineMessages } from "./catalog-mainline.js";
+import { oldPageNameMessages } from "./catalog-old-page-names.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -65,6 +66,7 @@ export function firstLocale(chosen: string | null, system: string | undefined): 
 export const appLocale = ref<AppLocale>(firstLocale(stored, runtime?.navigator?.language));
 
 const messages: Record<string, string> = {
+  ...oldPageNameMessages,
   ...tourSampleMessages,
   ...commonMessages,
   ...profilePreferenceMessages,

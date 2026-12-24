@@ -33,11 +33,11 @@ export function createExperienceImportApprovalDraft(
     actionType: EXPERIENCE_IMPORT_ACTION_TYPE,
     scopeKey: EXPERIENCE_IMPORT_APPROVAL_SCOPE,
     risk: "write",
-    title: onlyOriginal ? "保存原始简历" : nothingNew ? "这些经历已在经历仓库里" : proposal.profileFields.length
+    title: onlyOriginal ? "保存原始简历" : nothingNew ? "这些经历已在我的经历里" : proposal.profileFields.length
       ? pending.length ? `导入个人资料与 ${pending.length} 条经历` : "导入个人资料"
       : `写入 ${pending.length} 条经历`,
-    description: onlyOriginal ? "这些经历已在经历仓库里，这次只保存原件，内容不改动。" : nothingNew
-      ? "没有新的经历要保存。要更新已有的经历，请在经历仓库里修改，或直接告诉我。"
+    description: onlyOriginal ? "这些经历已在我的经历里，这次只保存原件，内容不改动。" : nothingNew
+      ? "没有新的经历要保存。要更新已有的经历，请在我的经历里修改，或直接告诉我。"
       : proposal.original === "new"
         ? !pending.length ? "接受后会保存到本机：原件和个人信息。原件不改动，可以直接拿去投。"
           : !proposal.profileFields.length ? "接受后会保存到本机：原件和经历。原件不改动，可以直接拿去投。"
@@ -68,7 +68,7 @@ export function createExperienceImportApprovalDraft(
         ...(!item.selected && item.duplicateOf
           ? {
               warning:
-                `已跳过：经历仓库里已有“${item.duplicateOf.title}”，类别、组织、角色和时间都相同`,
+                `已跳过：我的经历里已有“${item.duplicateOf.title}”，类别、组织、角色和时间都相同`,
             }
           : {}),
       })),

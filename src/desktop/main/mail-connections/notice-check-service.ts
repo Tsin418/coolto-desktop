@@ -18,7 +18,7 @@ import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-t
 import { asNewInterview, updateForRounds } from "./notice-round.js";
 
 /** Refusals the user can judge. Any other says that the notice may be read in another way. */
-const FOR_THE_USER = /^(?:投递追踪里|这条投递已结束|原文里的截止时间)/u;
+const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|原文里的截止时间)/u;
 const NO_WAY_BACK = /^投递状态不能从/u;
 
 /**
@@ -64,7 +64,7 @@ export class NoticeCheckService {
       return { ...base, update: { id: view.id, facts, warnings: warnings ?? [] }, problem: null };
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : "";
-      if (NO_WAY_BACK.test(reason)) return { ...base, update: null, problem: "投递追踪里的状态已经在这之后，不需要更新" };
+      if (NO_WAY_BACK.test(reason)) return { ...base, update: null, problem: "「投递与面试」里的状态已经在这之后，不需要更新" };
       return FOR_THE_USER.test(reason) ? { ...base, update: null, problem: reason } : { recognized: false, doubt: "kind" };
     }
   }

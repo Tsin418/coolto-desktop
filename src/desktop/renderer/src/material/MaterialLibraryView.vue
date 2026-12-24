@@ -73,7 +73,7 @@ async function load(quiet = false): Promise<void> {
     if (!result.length) detailOpen.value = false;
     await loadDetail();
   } catch (cause: unknown) {
-    if (sequence === loadSequence) loadError.value = ipcErrorText(cause, "材料库加载失败");
+    if (sequence === loadSequence) loadError.value = ipcErrorText(cause, "「附件与材料」加载失败");
   } finally {
     if (sequence === loadSequence) loading.value = false;
   }
@@ -150,12 +150,12 @@ function resolveMaterialApi(): MaterialApi | undefined {
     </div>
     <p v-if="notice" class="material-notice" role="status">{{ notice }}</p>
     <div v-if="unavailable" class="material-page-state">
-      <strong>{{ $t('材料库暂时无法打开') }}</strong>
+      <strong>{{ $t('「附件与材料」暂时无法打开') }}</strong>
       <p>{{ $t('请重新启动应用后再试。') }}</p>
     </div>
     <div v-else-if="loading && !materials.length" class="material-page-state">{{ $t('正在加载…') }}</div>
     <div v-else-if="!loaded" class="material-page-state">
-      <strong>{{ $t('材料库加载失败') }}</strong>
+      <strong>{{ $t('「附件与材料」加载失败') }}</strong>
       <button class="secondary-button" type="button" @click="load()">{{ $t('重试') }}</button>
     </div>
     <div v-else-if="catalogEmpty" class="material-page-state">

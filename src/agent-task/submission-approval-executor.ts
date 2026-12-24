@@ -12,7 +12,7 @@ export function createSubmissionApprovalExecutor(
         const taskId = readTaskId(payload);
         const receipt = await submissions.confirmReceipt(receiptId, taskId);
         return {
-          summary: "已记录到投递追踪。",
+          summary: "已记录到「投递与面试」。",
           details: {
             receiptId, taskId, applicationId: receipt.applicationId, status: receipt.status,
           },

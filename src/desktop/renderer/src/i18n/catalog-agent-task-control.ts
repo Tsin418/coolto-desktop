@@ -1,20 +1,20 @@
 /** Task page: held submissions, retry, delete, and the names of actions and events. */
 export const agentTaskControlMessages: Record<string, string> = {
   "待核对的投递": "Submissions to check",
-  "已写入投递追踪：{job}": "Added to your application tracker: {job}",
+  "已写入「投递与面试」：{job}": "Added to Applications: {job}",
   "已点击提交，但没有看到网站的成功提示。请到网站核对。":
     "Submit was clicked, but the site showed no success message. Please check on the site.",
-  "已投递，但还没有写入投递追踪。": "Submitted, but not in your application tracker yet.",
+  "已投递，但还没有写入「投递与面试」。": "Submitted, but not in Applications yet.",
   "会为这次投递新建一条投递记录。": "This adds an application record for this submission.",
   "确认已投递": "Yes, I submitted it",
   "确认未投递": "Yes, not submitted",
   "打开页面": "Open page",
-  "写入投递追踪": "Add to tracker",
+  "写入「投递与面试」": "Add to Applications",
   "标记为未投递": "Mark as not submitted",
   "没有保存你的选择，请重试": "Your choice was not saved. Please try again",
   "正在提交并等待网站结果，请稍候再核对": "Submitting and waiting for the site. Please check again in a moment",
-  "这次投递已写入投递追踪，请到投递追踪里修改或删除":
-    "This submission is already in your application tracker. Change or delete it there",
+  "这次投递已写入「投递与面试」，请到「投递与面试」里修改或删除":
+    "This submission is already in Applications. Change or delete it there",
   "这条投递已标记为未投递，请重新准备投递": "This entry was marked as not submitted. Prepare the application again",
   "这次投递还没有开始，无需核对": "This submission has not started, so there is nothing to check",
   "没有找到这次投递，请刷新后重试": "This submission was not found. Refresh and try again",

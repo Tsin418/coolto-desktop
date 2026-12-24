@@ -53,10 +53,10 @@ test("the chat of a task is named after the task and never removed", async () =>
   const before = await store.get(task.id);
   await store.create();
   const left = await tidyConversations(store, {
-    list: async () => [{ conversationId: task.id, goal: "识别求职邮件，\n并写入投递追踪" }],
+    list: async () => [{ conversationId: task.id, goal: "识别求职邮件，\n并写入「投递与面试」" }],
   });
   const kept = left.find(({ id }) => id === task.id);
-  assert.equal(kept?.title, "识别求职邮件， 并写入投递追踪");
+  assert.equal(kept?.title, "识别求职邮件， 并写入「投递与面试」");
   assert.equal(kept?.updatedAt, before.updatedAt, "naming is no activity in the chat");
 });
 

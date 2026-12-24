@@ -60,7 +60,7 @@ export const trackerMessages: Record<string, string> = {
   "提醒时间无效": "The reminder time is not valid.",
   "实际投递的原始简历": "Original resume sent",
   "记录这次投递？": "Record this application?",
-  "已记录到投递追踪。": "Saved to the tracker.",
+  "已记录到「投递与面试」。": "Saved to Applications.",
   "推进“{company}”的状态": "Move {company} forward",
   "显示更多（还有 {count} 条）": "Show more ({count} left)",
 };

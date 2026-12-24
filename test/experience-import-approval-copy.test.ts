@@ -26,9 +26,9 @@ const draftOf = (inputs: Array<typeof work>, duplicates: number[]) =>
 // A second import of the same file asked to "写入 0 条经历" and called the box one cannot tick a default.
 test("an import with nothing new says so", () => {
   const draft = draftOf([work], [0]);
-  assert.equal(draft.title, "这些经历已在经历仓库里");
+  assert.equal(draft.title, "这些经历已在我的经历里");
   assert.match(draft.description, /没有新的经历/u);
-  assert.equal(draft.preview.items?.[0]?.warning, "已跳过：经历仓库里已有“后端开发工程师”，类别、组织、角色和时间都相同");
+  assert.equal(draft.preview.items?.[0]?.warning, "已跳过：我的经历里已有“后端开发工程师”，类别、组织、角色和时间都相同");
   assert.equal(draftOf([work, work], [0]).title, "写入 1 条经历");
 });
 

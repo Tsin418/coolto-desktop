@@ -54,7 +54,7 @@ test("the chat a task works in leads to that task", async () => {
   assert.equal(await taskOfChat({ agentTasks: { list } }, "chat-9"), null, "deleted");
 });
 
-// It greeted people with 先建立你的专属经历仓库, as if nothing had ever happened in it.
+// It greeted people with 先建立你的经历, as if nothing had ever happened in it.
 test("the chat of a task says what it is for and opens the task; a deleted one says so", async () => {
   const windowBefore = (globalThis as any).window;
   let tasks = [{ id: "task-1", conversationId: "chat-1" }];

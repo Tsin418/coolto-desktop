@@ -29,7 +29,7 @@ export function useMaterialExperiences(api: () => ExperienceCatalogApi | undefin
       loaded.value = true;
       error.value = undefined;
     } catch (cause) {
-      error.value = ipcErrorText(cause, "经历仓库加载失败");
+      error.value = ipcErrorText(cause, "我的经历加载失败");
     }
   }
 

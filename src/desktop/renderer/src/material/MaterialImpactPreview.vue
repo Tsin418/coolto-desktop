@@ -21,7 +21,7 @@ useEscapeLayer(() => true, () => { if (!props.busy) emit("cancel"); }, { dialog:
 <template>
   <section class="material-impact-preview" role="dialog" aria-modal="true" aria-labelledby="material-impact-title">
     <div class="material-section-heading"><AlertTriangle :size="17" aria-hidden="true" /><h2 id="material-impact-title">{{ $t('确认删除本地材料？') }}</h2></div>
-    <p>{{ $tf('“{name}”会从这台电脑的材料库中删除，无法恢复。', { name: title }) }}</p>
+    <p>{{ $tf('“{name}”会从这台电脑的「附件与材料」中删除，无法恢复。', { name: title }) }}</p>
     <template v-if="linkedIds.length">
       <p>{{ $t('它关联了这些经历，经历的文字会保留：') }}</p>
       <ul><li v-for="experienceId in linkedIds" :key="experienceId">{{ experiences.title(experienceId) }}</li></ul>

@@ -162,7 +162,7 @@ test("one file that cannot be read does not stop the others, and a repeated one 
   await click(root, "导入材料");
   assert.equal(root.byClass("material-error-banner")[0]?.byTag("span")[0]?.text,
     "“加密.pdf”：材料文本超过 180,000 字符，请拆分后上传");
-  assert.equal(root.byClass("material-notice")[0]?.text, "“旧.txt”已在材料库中，没有重复添加");
+  assert.equal(root.byClass("material-notice")[0]?.text, "“旧.txt”已在「附件与材料」中，没有重复添加");
   assert.equal(root.byClass("material-row").length, 2);
   unmount();
 });

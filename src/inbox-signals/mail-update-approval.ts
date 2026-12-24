@@ -6,9 +6,9 @@ import type { MailUpdateView, NoticeSource } from "./mail-update-types.js";
 export const MAIL_TRACKER_UPDATE_ACTION = "mail.tracker_update";
 
 const TITLES: Record<NoticeSource, string> = {
-  mail: "根据邮件更新投递追踪",
-  message: "根据通知更新投递追踪",
-  user: "按你说的更新投递追踪",
+  mail: "根据邮件更新「投递与面试」",
+  message: "根据通知更新「投递与面试」",
+  user: "按你说的更新「投递与面试」",
 };
 const TIME_LABELS: Record<NoticeSource, string> = {
   mail: "邮件中的时间", message: "原文中的时间", user: "你说的时间",
@@ -23,7 +23,7 @@ export function createMailUpdateApprovalDraft(view: MailUpdateView): ApprovalDra
     title: view.applicationId ? TITLES[view.source] : "添加投递并记录进展",
     description: view.applicationId
       ? "请对照原文核对岗位、状态和时间。接受后只更新这台电脑上的投递记录。"
-      : "投递追踪里还没有这个岗位。接受后先添加一条投递，岗位描述可以以后再补。",
+      : "「投递与面试」里还没有这个岗位。接受后先添加一条投递，岗位描述可以以后再补。",
     preview: mailUpdatePreview(view),
   };
 }

@@ -58,13 +58,13 @@ const below = (detail: ConversationDetail, anchor?: string) =>
   detail.messages.find((item) => item.id === anchor)?.content;
 
 test("what an accepted card did stays under the message that showed it, also after a relaunch", async () => {
-  const chat = await chatWithCard("tracker.application_record", async () => ({ summary: "已记录到投递追踪。" }));
+  const chat = await chatWithCard("tracker.application_record", async () => ({ summary: "已记录到「投递与面试」。" }));
   const answered = await chat.accept();
   await chat.runtime.prompt({ conversationId: chat.id, text: "谢谢" });
   for (const detail of [answered, await newConversationStore().get(chat.id)]) {
     const [result, ...more] = detail.approvalResults ?? [];
     assert.equal(more.length, 0);
-    assert.deepEqual([result?.outcome, result?.text], ["done", "已记录到投递追踪。"]);
+    assert.deepEqual([result?.outcome, result?.text], ["done", "已记录到「投递与面试」。"]);
     assert.equal(below(detail, result?.anchorMessageId), ASKS);
   }
 });
@@ -101,7 +101,7 @@ test("a crash while an accepted card is carried out says that it may already be 
   let onDisk: ConversationDetail | undefined;
   const chat = await chatWithCard("tracker.application_record", async () => {
     onDisk = await newConversationStore().get((await newConversationStore().list())[0]!.id);
-    return { summary: "已记录到投递追踪。" };
+    return { summary: "已记录到「投递与面试」。" };
   });
   const relaunched = { busy: false, awaitingApproval: false };
   const waiting = await newConversationStore().get(chat.id);
@@ -142,13 +142,13 @@ test("the line is worded in the interface language and names the card only when 
   const component = await loadComponent("ApprovalResults");
   const render = (result: object) => mountSfc(component, { results: [{ requestId: "r", title: "记录这次投递？",
     createdAt: "", ...result }] }).root.text.replace(/\s+/gu, " ").trim();
-  const done = { outcome: "done", text: "已记录到投递追踪。" };
+  const done = { outcome: "done", text: "已记录到「投递与面试」。" };
   const failed = { outcome: "failed", text: "确认内容已失效，请重新检查" };
-  assert.equal(render(done), "已记录到投递追踪。");
+  assert.equal(render(done), "已记录到「投递与面试」。");
   assert.match(render(failed), /^记录这次投递 · 没有完成 ?确认内容已失效，请重新检查$/u);
   setLocale("en-US");
   try {
-    assert.equal(render(done), "Saved to the tracker.");
+    assert.equal(render(done), "Saved to Applications.");
     assert.doesNotMatch(render(failed), /\p{Script=Han}/u);
   } finally { setLocale("zh-CN"); }
 });

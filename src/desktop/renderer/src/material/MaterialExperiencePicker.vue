@@ -28,7 +28,7 @@ function toggle(experienceId: string): void {
 
 <template>
   <p v-if="!open.length" class="material-muted">
-    {{ experiences.length ? $t('所有在用经历都已关联。') : $t('经历仓库里还没有在用经历。') }}
+    {{ experiences.length ? $t('所有在用经历都已关联。') : $t('我的经历里还没有在用经历。') }}
   </p>
   <fieldset v-else class="material-experience-picker" :disabled="disabled" :aria-label="$t('选择经历')">
     <input

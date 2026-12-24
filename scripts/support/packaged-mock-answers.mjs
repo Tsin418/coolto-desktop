@@ -6,11 +6,11 @@ import { call, generateResume } from "./packaged-mock-resume.mjs";
 export const MAIL = interviewMail();
 export const ASK = {
   hello: "打包检查：请回一句话",
-  pdf: "打包检查：把附件里的工作经历导入经历仓库",
-  docx: "打包检查：把附件里的项目经历导入经历仓库",
+  pdf: "打包检查：把附件里的工作经历导入我的经历",
+  docx: "打包检查：把附件里的项目经历导入我的经历",
   job: `打包检查：保存这个岗位\n${JOB}`,
   match: "打包检查：分析我和这个岗位的匹配度",
-  resume: "打包检查：用经历仓库为这个岗位生成简历",
+  resume: "打包检查：用我的经历为这个岗位生成简历",
   mail: `打包检查：根据这封邮件更新投递记录\n${MAIL.text}`,
   form: "打包检查：填写浏览器里打开的申请表",
   waiting: `打包检查：再保存一个岗位\n${WAITING_JOB.text}`,

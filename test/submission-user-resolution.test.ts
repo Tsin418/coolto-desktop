@@ -117,7 +117,7 @@ test("a failed tracker write keeps the entry, so the user can try again", async 
 test("a recorded submission cannot be marked as not submitted", async () => {
   const value = await heldSubmission();
   await value.resolution.resolve(value.intent.id, "submitted");
-  await assert.rejects(value.resolution.resolve(value.intent.id, "not_submitted"), /投递追踪/u);
+  await assert.rejects(value.resolution.resolve(value.intent.id, "not_submitted"), /「投递与面试」/u);
   assert.equal(value.applications.length, 1);
 });
 

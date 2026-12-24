@@ -64,7 +64,7 @@ export function createExperienceMaterialTools(input: {
     name: "begin_experience_material_ingestion",
     label: "开始沉淀经历材料",
     description:
-      "用户上传的文件或明确指定的当前网页需要尽可能完整写入经历仓库时使用。先搜索现有经历；用户指定或可靠匹配时使用 existing，否则用材料主题创建 new。" +
+      "用户上传的文件或明确指定的当前网页需要尽可能完整写入我的经历时使用。先搜索现有经历；用户指定或可靠匹配时使用 existing，否则用材料主题创建 new。" +
       "文件或网页只对应当前目标经历时可不传 selectedTexts；source.kind=text 时 selectedTexts 永远必填，必须把属于当前目标的全部连续原文片段逐字放入，宿主会验证每段确实存在于固定原文，避免把聊天指令或其他经历串入。" +
       "缺少直接文本片段时宿主返回 accepted=false，不会写入；补齐后重试。用户本轮消息没有明确要求把当前网页写入经历时返回 page_not_designated，此时改用 prepare_experience_maintenance 交给用户确认。本工具固定材料快照并返回前几个分块（chunks），每块带数字清单、关键产出候选和最低详细度。之后用 record_experience_material_chunk 一次提交已拿到的全部分块，直到宿主返回 done=true。",
     executionMode: "sequential",

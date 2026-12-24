@@ -39,7 +39,7 @@ export const STAGE_SUGGESTIONS: Record<EmptyStateStage, Suggestion[]> = {
     {
       icon: MessageSquareText,
       title: "直接告诉我一段经历",
-      prompt: "我想先告诉你一段经历，请引导我补充职责、方法、成果和可核验事实，并帮我写进经历仓库。",
+      prompt: "我想先告诉你一段经历，请引导我补充职责、方法、成果和可核验事实，并帮我写进我的经历。",
     },
     pasteJob,
   ],

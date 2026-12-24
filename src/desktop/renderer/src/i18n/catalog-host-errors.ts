@@ -58,14 +58,14 @@ export const hostErrorMessages: Record<string, string> = {
   // Jobs, applications and what belongs to them
   "这个岗位已经归档": "This job is already archived",
   "第 {round} 轮面试已存在": "Interview round {round} already exists",
-  "投递追踪里已有同一时间的面试（第 {round} 轮），不需要再次创建":
+  "「投递与面试」里已有同一时间的面试（第 {round} 轮），不需要再次创建":
     "Your tracker already has this interview (round {round}).",
-  "投递追踪里已经有「{name}」，请选择那条投递": "Your tracker already has “{name}”. Choose that application.",
+  "「投递与面试」里已经有「{name}」，请选择那条投递": "Your tracker already has “{name}”. Choose that application.",
   // Agent tasks
   "只有 active 且质量通过的已保存简历可以启动自动找岗":
     "Automatic job search needs a saved resume that is active and meets the standard",
-  "可见浏览器未能打开，Agent 任务尚未启动": "The browser could not be opened, so the task has not started",
-  "可见浏览器未能打开，Agent 任务保持等待": "The browser could not be opened, so the task keeps waiting",
+  "可见浏览器未能打开，后台任务尚未启动": "The browser could not be opened, so the task has not started",
+  "可见浏览器未能打开，后台任务保持等待": "The browser could not be opened, so the task keeps waiting",
   "这份简历已归档，不能上传；请先取消归档，或换一份":
     "This resume is archived and cannot be uploaded. Take it out of the archive first, or choose another one",
   "这份简历现在不能生成完整的 PDF，没有上传；请在预览里打开它检查，或重新启动 Coolto 后再试":
@@ -111,8 +111,8 @@ export const hostErrorMessages: Record<string, string> = {
   "这个岗位已不在任务结果里，请刷新后再试": "This job is no longer among the results. Refresh and try again",
   "这份简历已归档或未通过质量检查，不能上传；请换一份或先完善它":
     "This resume is archived or below standard and cannot be uploaded. Choose another one or improve it first",
-  "同一岗位和简历已有投递记录，请到投递追踪核对后再处理":
-    "This job and resume already have an application. Check it in the tracker first",
+  "同一岗位和简历已有投递记录，请到「投递与面试」里核对后再处理":
+    "This job and resume already have an application. Check it in Applications first",
   "后台任务的记录读不出来（文件损坏或系统密钥已变化），原文件已保留；其他功能不受影响":
     "The saved background tasks cannot be read: the file is damaged or the system key has changed. The file was kept and everything else works",
   // Updates and clearing data

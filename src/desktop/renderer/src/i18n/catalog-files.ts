@@ -167,9 +167,9 @@ export const fileMessages: Record<string, string> = {
   "OCR job 已经在处理中": "The text is already being recognized",
   "写入 {count} 条经历": "Experiences to add: {count}",
   "导入个人资料与 {count} 条经历": "Profile details, and experiences to add: {count}",
-  "这些经历已在经历仓库里": "These experiences are already in your library",
-  "没有新的经历要保存。要更新已有的经历，请在经历仓库里修改，或直接告诉我。":
-    "There is nothing new to save. To update an experience, edit it in the experience library or tell me here.",
-  "已跳过：经历仓库里已有“{title}”，类别、组织、角色和时间都相同":
+  "这些经历已在我的经历里": "These experiences are already in your library",
+  "没有新的经历要保存。要更新已有的经历，请在我的经历里修改，或直接告诉我。":
+    "There is nothing new to save. To update an experience, edit it in your experiences or tell me here.",
+  "已跳过：我的经历里已有“{title}”，类别、组织、角色和时间都相同":
     "Skipped: “{title}” is already in your library with the same type, organization, role and dates",
 };

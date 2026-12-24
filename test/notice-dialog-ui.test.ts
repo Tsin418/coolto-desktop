@@ -118,7 +118,7 @@ test("the answer about an earlier text is not shown for the new one", async () =
 test("a save that failed is read again, so the user can go on", async () => {
   let checks = 0;
   const dialog = await open(() => { checks += 1; return recognized({ applicationId: "a1" }, checks > 1
-    ? { update: null, problem: "投递追踪里已经是这个状态，没有需要更新的内容" } : {}); }, "Error invoking remote method 'x': Error: 投递记录已变化，请重新检查后再确认");
+    ? { update: null, problem: "「投递与面试」里已经是这个状态，没有需要更新的内容" } : {}); }, "Error invoking remote method 'x': Error: 投递记录已变化，请重新检查后再确认");
   await dialog.paste(NOTICE);
   await dialog.submit();
   assert.match(dialog.root.text, /投递记录已变化/u, "the reason stays");

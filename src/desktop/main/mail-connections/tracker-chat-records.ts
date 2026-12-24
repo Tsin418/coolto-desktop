@@ -44,7 +44,7 @@ export class TrackerChatRecords {
     if (instant <= now) throw new Error("提醒时间已经过去，请核对日期");
     const saved = await reminderProposals.list(about.applicationId);
     if (saved.some((item) => item.status === "scheduled" && Date.parse(item.remindAt) === instant &&
-      comparable(item.title) === comparable(title))) throw new Error("投递追踪里已经有这条提醒，不需要再添加");
+      comparable(item.title) === comparable(title))) throw new Error("「投递与面试」里已经有这条提醒，不需要再添加");
     const remindAt = new Date(instant).toISOString();
     const proposal = await reminderProposals.prepareCreate(about.applicationId, {
       interviewRoundId: about.interviewId, title, remindAt, status: "scheduled", deliveredAt: null,

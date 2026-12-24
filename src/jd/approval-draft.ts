@@ -34,7 +34,7 @@ function severalJobsDraft(jobs: readonly JdProposal[]): ApprovalDraft {
     scopeKey: JD_SAVE_APPROVAL_SCOPE,
     risk: "write",
     title: "保存多个岗位",
-    description: "勾选的岗位会保存到这台电脑上的求职仓库，没有勾选的不保存。",
+    description: "勾选的岗位会保存到这台电脑上的「我的岗位」，没有勾选的不保存。",
     preview: {
       summary: [],
       items: jobs.map((job) => ({
@@ -80,7 +80,7 @@ export function createJdSaveApprovalDraft(proposal: JdProposal): ApprovalDraft {
     risk: "write",
     title: "保存岗位描述",
     description:
-      "接受后保存到这台电脑上的求职仓库。",
+      "接受后保存到这台电脑上的「我的岗位」。",
     preview: {
       summary: [
         { label: "岗位", value: proposal.title },

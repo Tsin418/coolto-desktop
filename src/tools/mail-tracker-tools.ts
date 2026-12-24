@@ -28,7 +28,7 @@ const updateParameters = Type.Object({
   newApplication: Type.Optional(Type.Object({
     companyName: text(200, "公司，逐字摘自原文或用户的话"),
     roleName: text(200, "岗位，逐字摘自原文或用户的话"),
-  }, { description: "投递追踪里没有这条投递时填写，确认后先新建投递；没有写公司或岗位时先问用户" })),
+  }, { description: "「投递与面试」里没有这条投递时填写，确认后先新建投递；没有写公司或岗位时先问用户" })),
   change: Type.Union(MAIL_CHANGES.map((value) => Type.Literal(value))),
   evidenceQuotes: Type.Array(text(1_000), {
     minItems: 1, maxItems: 5, description: "逐字摘自通知，或用户自己说的原话，能证明这次变化",
@@ -62,7 +62,7 @@ export function createMailTrackerTools(input: {
     name: "search_tracked_applications",
     label: "查找投递记录",
     description:
-      "查找投递追踪里的投递、面试和没完成的提醒；不带 query 时返回全部，公司名可能有简称或中英文两种写法。" +
+      "查找「投递与面试」里的投递、面试和没完成的提醒；不带 query 时返回全部，公司名可能有简称或中英文两种写法。" +
       "用户问“这周有什么安排”时填 days，按 schedule 回答，不要遗漏。" +
       "namedInMail 表示用户的消息里出现了这家公司，roleInMail 表示出现了这个岗位。",
     parameters: searchParameters,

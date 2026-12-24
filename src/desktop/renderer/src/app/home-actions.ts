@@ -11,7 +11,7 @@ import type { HomeAction } from "./empty-state-suggestions";
 import { ipcErrorText } from "./ipc-error-text";
 import type { AppShell } from "./use-app-shell";
 
-const IMPORT_REQUEST = "请把这份材料尽可能完整地沉淀到经历仓库，保留全部数字、关键产出和逻辑链。";
+const IMPORT_REQUEST = "请把这份材料尽可能完整地沉淀到我的经历，保留全部数字、关键产出和逻辑链。";
 
 type Shell = Pick<AppShell, "conversationAttachment" | "current" | "openApply" | "showFindJobs" | "showTracker"
   | "send" | "startJdAction" | "toggleBrowser">;

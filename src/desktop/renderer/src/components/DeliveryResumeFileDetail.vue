@@ -115,7 +115,7 @@ function confirmDelete(): void {
       <div v-if="deleting" class="dialog-backdrop" @mousedown.self="deleting = false">
         <section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="delivery-file-delete-title">
           <h2 id="delivery-file-delete-title">{{ $t('删除这份原始简历？') }}</h2>
-          <p>{{ $tf('“{title}”会从这台电脑上的简历资产里删除，不能恢复。其他简历和投递记录不受影响。', { title: file.title }) }}</p>
+          <p>{{ $tf('“{title}”会从这台电脑上删除，不能恢复。其他简历和投递记录不受影响。', { title: file.title }) }}</p>
           <div class="dialog-actions">
             <button class="secondary-button" type="button" autofocus @click="deleting = false">{{ $t('取消') }}</button>
             <button class="primary-button danger" type="button" @click="confirmDelete">{{ $t('删除本机文件') }}</button>

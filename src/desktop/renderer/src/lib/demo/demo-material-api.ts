@@ -1,7 +1,7 @@
 import type { MaterialApi } from "@desktop/types/material";
 
 const unsupported = async (): Promise<never> => {
-  throw new Error("Demo 不支持材料库");
+  throw new Error("Demo 不支持「附件与材料」");
 };
 
 export function createDemoMaterialApi(): MaterialApi {

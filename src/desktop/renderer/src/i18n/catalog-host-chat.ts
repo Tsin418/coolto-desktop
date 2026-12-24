@@ -5,16 +5,16 @@
  */
 export const hostChatMessages: Record<string, string> = {
   // Requests behind a button.
-  "请把这份材料尽可能完整地沉淀到经历仓库，保留全部数字、关键产出和逻辑链。":
-    "Save this material to my experience library as completely as possible. Keep all numbers, key outputs and the reasoning.",
-  "这是与我某段经历相关的网页链接，请把内容尽可能完整地沉淀到经历仓库，保留全部数字、关键产出和逻辑链：":
-    "This webpage is about one of my experiences. Save its content to my experience library as completely as possible, with all numbers, key outputs and the reasoning: ",
-  "我想先告诉你一段经历，请引导我补充职责、方法、成果和可核验事实，并帮我写进经历仓库。":
-    "I want to tell you about an experience. Guide me through responsibilities, methods, results and verifiable facts, then save it to my experience library.",
+  "请把这份材料尽可能完整地沉淀到我的经历，保留全部数字、关键产出和逻辑链。":
+    "Save this material to my experiences as completely as possible. Keep all numbers, key outputs and the reasoning.",
+  "这是与我某段经历相关的网页链接，请把内容尽可能完整地沉淀到我的经历，保留全部数字、关键产出和逻辑链：":
+    "This webpage is about one of my experiences. Save its content to my experiences as completely as possible, with all numbers, key outputs and the reasoning: ",
+  "我想先告诉你一段经历，请引导我补充职责、方法、成果和可核验事实，并帮我写进我的经历。":
+    "I want to tell you about an experience. Guide me through responsibilities, methods, results and verifiable facts, then save it to my experiences.",
   "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。":
     "Create a high-quality one-page general resume from all my experience, not tied to any job description.",
-  "我想继续补充一段经历中的职责、方法、交付物或成果，请引导我并帮我保存到经历仓库。":
-    "I want to add responsibilities, methods, deliverables or results to an experience. Guide me and save it to my experience library.",
+  "我想继续补充一段经历中的职责、方法、交付物或成果，请引导我并帮我保存到我的经历。":
+    "I want to add responsibilities, methods, deliverables or results to an experience. Guide me and save it to my experiences.",
   "请继续完成刚才未完成的任务；从已保留的有效进度继续，如果缺少信息只问一个具体问题。":
     "Continue the unfinished task from the progress that was kept. If something is missing, ask one specific question.",
   "请继续完成刚才未完成的任务。上一张卡片我已经接受，但 Coolto 随后就关闭了：请先查一下那一步的内容是否已经保存，已经保存的不要再准备一次。如果缺少信息只问一个具体问题。":
@@ -43,7 +43,7 @@ export const hostChatMessages: Record<string, string> = {
   "。优先读取当前浏览器页面；若页面不可用，再抓取该公开链接。":
     ". Read the page in the browser first; if it is not available, read the public link.",
   // What became of a card the user accepted.
-  "已保存到经历仓库：{count} 条经历。": "Experiences saved to the library: {count}.",
+  "已保存到我的经历：{count} 条经历。": "Experiences saved to the library: {count}.",
   "偏好已保存。": "Preference saved.",
   "偏好已更新。": "Preference updated.",
   "未勾选需要更新的字段，个人资料未变更": "No field was selected, so the profile was not changed.",
@@ -53,8 +53,6 @@ export const hostChatMessages: Record<string, string> = {
   "已删除这条常用回答。": "This saved answer was deleted.",
   "这条常用回答之前已经删除。": "This saved answer had already been deleted.",
   "提醒已添加到 App 日程。": "The reminder was added to the app schedule.",
-  "请在浏览器里核对内容并自己点提交，然后到「Agent 任务」页选择「已投递」或「标记为未投递」。":
-    "Check the form in the browser and submit it yourself, then choose “Applied” or “Mark as not submitted” on the Agent tasks page.",
   "本次岗位投递已确认，Agent 将在页面未变化时继续提交。":
     "Application confirmed. The agent submits it if the page has not changed.",
   "已授予当前浏览器页面写权限（5 分钟无操作自动收回）":

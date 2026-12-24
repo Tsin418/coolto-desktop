@@ -6,7 +6,7 @@ import { resolveInstant } from "../tracker/zoned-instant.js";
 /** The step a mail asks for. The Tracker allows skipped stages, but never a step back. */
 export function mailStatusPath(from: ApplicationStatus, to: ApplicationStatus): ApplicationStatus[] {
   if (isTerminalApplicationStatus(from)) {
-    throw new Error("这条投递已结束，不能由邮件重新打开。如果状态有误，请先在投递追踪里更正");
+    throw new Error("这条投递已结束，不能由邮件重新打开。如果状态有误，请先在「投递与面试」里更正");
   }
   if (!canTransitionApplication(from, to)) throw new Error(`投递状态不能从 ${from} 变为 ${to}`);
   return [to];
@@ -18,7 +18,7 @@ export function assertNewInterview(rounds: readonly InterviewRound[], value: Int
   const same = rounds.find((round) => round.status !== "canceled" && round.scheduledAt &&
     resolveInstant(round.scheduledAt, round.timezone) === instant);
   if (same) {
-    throw new Error(`投递追踪里已有同一时间的面试（第 ${same.roundNumber} 轮），不需要再次创建`);
+    throw new Error(`「投递与面试」里已有同一时间的面试（第 ${same.roundNumber} 轮），不需要再次创建`);
   }
   if (rounds.some((round) => round.roundNumber === value.roundNumber)) {
     throw new Error(`第 ${value.roundNumber} 轮面试已存在，新的面试请用第 ${nextInterviewRound(rounds)} 轮；改期请更新原来的面试`);

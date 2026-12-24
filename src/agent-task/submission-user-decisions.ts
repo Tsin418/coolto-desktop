@@ -56,7 +56,7 @@ export class SubmissionUserDecisions {
     return this.repository.update((state) => {
       const { receipt } = this.#held(state, intentId, at);
       if (receipt.applicationId) {
-        throw new Error("这次投递已写入投递追踪，请到投递追踪里修改或删除");
+        throw new Error("这次投递已写入「投递与面试」，请到「投递与面试」里修改或删除");
       }
       if (receipt.status !== "failed") {
         receipt.status = "failed";

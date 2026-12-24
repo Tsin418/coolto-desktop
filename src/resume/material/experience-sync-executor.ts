@@ -23,7 +23,7 @@ export function createResumeExperienceSyncExecutor(
         });
       }
       return {
-        summary: `已保存到经历仓库：${results.length} 条经历。`,
+        summary: `已保存到我的经历：${results.length} 条经历。`,
         details: { updatedCount: results.length },
       };
     },

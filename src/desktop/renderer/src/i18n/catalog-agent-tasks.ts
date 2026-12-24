@@ -1,5 +1,4 @@
 export const agentTaskMessages: Record<string, string> = {
-  "Agent 任务": "Agent tasks",
   "后台任务": "Background tasks",
   "继续": "Resume",
   "暂停": "Pause",

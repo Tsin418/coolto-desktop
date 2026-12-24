@@ -12,7 +12,7 @@ export function newSubject(
   names: NewApplicationNames | undefined, saved: readonly ApplicationRecord[], texts: string[] | null,
 ): UpdateSubject {
   const [companyName, roleName] = [names?.companyName, names?.roleName].map((value) => value?.replace(/\s+/gu, " ").trim());
-  if (!companyName || !roleName) throw new Error("请填写 applicationRef，或在投递追踪里没有这条投递时填写 newApplication 的公司和岗位");
+  if (!companyName || !roleName) throw new Error("请填写 applicationRef，或在「投递与面试」里没有这条投递时填写 newApplication 的公司和岗位");
   if (texts) {
     requireQuote(texts, companyName, "newApplication.companyName ");
     requireQuote(texts, roleName, "newApplication.roleName ");
@@ -27,7 +27,7 @@ export function assertNotRecorded(
 ): void {
   const known = saved.find((item) => !item.deletedAt && comparable(item.roleName) === comparable(roleName) &&
     (sameCompany(item.companyName, companyName) || spoken && relatedCompany(companyName, item.companyName)));
-  if (known) throw new Error(`投递追踪里已经有「${known.companyName} · ${known.roleName}」，请选择那条投递`);
+  if (known) throw new Error(`「投递与面试」里已经有「${known.companyName} · ${known.roleName}」，请选择那条投递`);
 }
 
 /** Two things can be due on one day; the same one is worded alike, before the date in its reminder. */

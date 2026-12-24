@@ -2,7 +2,7 @@
 export const approvalDraftMessages: Record<string, string> = {
   "接受后会保存到本机经历库。": "Accepting saves to the experience library on this computer.",
   "保存岗位描述": "Save job description",
-  "接受后保存到这台电脑上的求职仓库。": "Accepting saves it to the job library on this computer.",
+  "接受后保存到这台电脑上的「我的岗位」。": "Accepting saves it to the job library on this computer.",
   "保存新简历": "Save new resume",
   "覆盖本机简历": "Replace resume on this device",
   "来源和排版都已通过检查；接受后存入本机简历库。":
@@ -30,8 +30,8 @@ export const approvalDraftMessages: Record<string, string> = {
   "证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写":
     "ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, current or past pay, passwords and one-time codes are never saved. Please fill them in on the page yourself each time.",
   "添加求职提醒": "Add a job search reminder",
-  "确认后存进投递追踪，到时间由这台电脑发出通知。":
-    "After confirmation, this is added to the application tracker and delivered as a notification on this computer.",
+  "确认后存进「投递与面试」，到时间由这台电脑发出通知。":
+    "After confirmation, this is added to Applications and delivered as a notification on this computer.",
   "关联": "Linked to",
   "操作意图": "Purpose",
   "页面标题": "Page title",
@@ -64,8 +64,8 @@ export const approvalDraftMessages: Record<string, string> = {
   "分析范围": "Scope of analysis",
   "批量修正经历": "Correct several experiences",
   "修正经历": "Correct experience",
-  "接受后才会把以下新建或修改保存到本机经历库；拒绝不会改变经历仓库。":
-    "Only if you accept are the following additions or changes saved to the experience library on this computer. If you reject, the library does not change.",
+  "接受后才会把以下新建或修改保存到本机经历库；拒绝不会改变我的经历。":
+    "Only if you accept are the following additions or changes saved to your experiences on this computer. If you reject, the library does not change.",
   "待处理经历": "Experiences to change",
   "更新现有经历": "Update an existing experience",
   "待写入": "To add",
@@ -100,8 +100,8 @@ export const approvalDraftMessages: Record<string, string> = {
   "新目标": "New targets",
   "简历默认设置": "Resume defaults",
   "确认 AI 补写内容": "Confirm text added by the AI",
-  "这些内容并非直接来自经历仓库。接受后标记为已确认；拒绝后会移除补写的整条要点，或只撤回补写的片段。":
-    "This text does not come directly from your experience library. Accepting marks it as confirmed. Rejecting removes the added bullet, or undoes only the added wording.",
+  "这些内容并非直接来自我的经历。接受后标记为已确认；拒绝后会移除补写的整条要点，或只撤回补写的片段。":
+    "This text does not come directly from your experiences. Accepting marks it as confirmed. Rejecting removes the added bullet, or undoes only the added wording.",
   "待确认内容": "To confirm",
   "AI 补写的修饰片段，拒绝后恢复原要点": "Wording added by the AI. Rejecting restores the original bullet.",
   "AI 补写的整条要点，拒绝后从草稿移除": "A whole bullet added by the AI. Rejecting removes it from the draft.",
@@ -114,9 +114,9 @@ export const approvalDraftMessages: Record<string, string> = {
   "实际路径只能在系统保存对话框中由你选择；PDF 不会上传。":
     "Only you choose the actual location, in the system save dialog. The PDF is not uploaded.",
   "关闭或取消系统保存对话框不会创建文件。": "If you close or cancel the save dialog, no file is created.",
-  "将补充事实保存到经历仓库": "Add these facts to the experience library",
-  "经历仓库会保留本轮材料中全部可核验事实，当前简历只选择与岗位和版面最相关的部分。接受后会把以下事实追加到对应经历并保存在这台电脑上；拒绝则只保留在当前简历草稿中。":
-    "The experience library keeps every verifiable fact from this material; the current resume uses only the parts most relevant to the job and the page. Accepting adds the facts below to the matching experiences on this computer. Rejecting keeps them only in the current resume draft.",
+  "将补充事实保存到我的经历": "Add these facts to your experiences",
+  "我的经历会保留本轮材料中全部可核验事实，当前简历只选择与岗位和版面最相关的部分。接受后会把以下事实追加到对应经历并保存在这台电脑上；拒绝则只保留在当前简历草稿中。":
+    "Your experiences keep every verifiable fact from this material; the current resume uses only the parts most relevant to the job and the page. Accepting adds the facts below to the matching experiences on this computer. Rejecting keeps them only in the current resume draft.",
   "待更新经历": "Experiences to update",
   "1 条": "1 item",
   "保存范围": "What is saved",

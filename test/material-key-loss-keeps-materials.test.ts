@@ -46,7 +46,7 @@ syncBuiltinESMExports();
 const { MaterialFileRepository } = await import("../src/desktop/main/material/material-file-repository.js");
 const { syncScopeKey } = await import("../src/privacy/local-scope.js");
 const ORIGIN = "local://desktop";
-const REFUSED = /材料库的密钥文件.*数据没有被改动/u;
+const REFUSED = /「附件与材料」的密钥文件.*数据没有被改动/u;
 
 after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
 

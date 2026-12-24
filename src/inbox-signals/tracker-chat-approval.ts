@@ -32,7 +32,7 @@ export function createChatNoteApprovalDraft(view: ChatNoteView): ApprovalDraft {
     scopeKey: `tracker-chat-note:${view.applicationId}:${view.id}`,
     risk: "write",
     title: "保存投递笔记",
-    description: "确认后存进这条投递，以后在投递追踪里可以查看和修改。",
+    description: "确认后存进这条投递，以后在「投递与面试」里可以查看和修改。",
     preview: {
       summary: [
         ...about(view),
@@ -61,7 +61,7 @@ export function registerTrackerChatApproval(executors: ActionExecutorRegistry, r
       const id = (payload as { proposalId?: unknown } | null)?.proposalId;
       if (typeof id !== "string") throw new Error("确认内容已失效，请重新检查");
       const kind = await records.execute(id);
-      return { summary: kind === "note" ? "笔记已保存到投递追踪。" : "提醒已保存到投递追踪。" };
+      return { summary: kind === "note" ? "笔记已保存到「投递与面试」。" : "提醒已保存到「投递与面试」。" };
     },
   });
 }

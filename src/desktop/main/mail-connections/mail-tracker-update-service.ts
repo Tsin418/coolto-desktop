@@ -79,7 +79,7 @@ export class MailTrackerUpdateService {
     const clearPendingConfirmation = value.change === "application_confirmed" && subject.pendingConfirmation;
     if (application && statusPath.length === 0 && !interview && !finished && !deadline && !clearPendingConfirmation) {
       throw new Error(deadlineNotes.includes("deadline_passed")
-        ? "原文里的截止时间已经过去，没有需要更新的内容" : "投递追踪里已经是这个状态，没有需要更新的内容");
+        ? "原文里的截止时间已经过去，没有需要更新的内容" : "「投递与面试」里已经是这个状态，没有需要更新的内容");
     }
     const clashes = interview ? clashLines({ applications: saved, interviews: await this.input.interviews.list() },
       { ...interview.next, scheduledAt: interview.next.scheduledAt ?? null, durationMinutes: interview.next.durationMinutes ?? null },
@@ -122,7 +122,7 @@ export class MailTrackerUpdateService {
     // Another card may have added it while this one waited.
     if (!update.application) assertNotRecorded(view, await savedApplications(applications));
     const application = update.application ?? await this.input.newApplications?.create(view, view.source === "mail");
-    if (!application) throw new Error("这里不能新建投递，请先在投递追踪里记录");
+    if (!application) throw new Error("这里不能新建投递，请先在「投递与面试」里记录");
     // A second attempt after a failure below goes on with the application that is saved now.
     Object.assign(view, { applicationId: application.id });
     update.application = application;

@@ -76,7 +76,7 @@ test("a newly attached file can be saved unchanged as a delivery resume", async 
   assert.deepEqual(imported[0]?.content, Buffer.from("%PDF-1.7\n%%EOF"));
   assert.match(result.content[0]?.type === "text" ? result.content[0].text : "", /原样保存/u);
   assert.match(result.content[0]?.type === "text" ? result.content[0].text : "", /原始简历 1/u);
-  assert.match(result.content[0]?.type === "text" ? result.content[0].text : "", /简历资产/u);
+  assert.match(result.content[0]?.type === "text" ? result.content[0].text : "", /我的资料 → 简历/u);
 });
 
 test("saving uses the selected snapshot after the original path expires", async () => {

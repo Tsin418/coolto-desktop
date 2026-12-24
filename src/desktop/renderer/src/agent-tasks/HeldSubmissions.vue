@@ -19,7 +19,7 @@ const confirmButton = useTemplateRef<HTMLButtonElement[]>("confirmButton");
 const STATE_TEXT: Record<HeldSubmissionView["state"], string> = {
   site_unclear: "已点击提交，但没有看到网站的成功提示。请到网站核对。",
   user_submits: "申请由你自己到网页上点提交。提交后请在这里确认。",
-  not_recorded: "已投递，但还没有写入投递追踪。",
+  not_recorded: "已投递，但还没有写入「投递与面试」。",
 };
 
 async function ask(id: string, decision: HeldSubmissionDecision): Promise<void> {
@@ -39,7 +39,7 @@ async function confirm(): Promise<void> {
   <section v-if="held.items.value.length || held.recorded.value" class="held-submissions"
     :aria-label="$t('待核对的投递')">
     <p v-if="held.recorded.value" class="held-note" role="status">
-      {{ $tf('已写入投递追踪：{job}', { job: held.recorded.value }) }}
+      {{ $tf('已写入「投递与面试」：{job}', { job: held.recorded.value }) }}
     </p>
     <h2 v-if="held.items.value.length">{{ $t('待核对的投递') }}</h2>
     <p v-if="held.error.value" class="held-error" role="alert">{{ held.error.value }}</p>
@@ -61,7 +61,7 @@ async function confirm(): Promise<void> {
         <button type="button" @click="emit('openPage', item.targetUrl, item.tabId)">
           <ExternalLink :size="14" aria-hidden="true" />{{ $t('打开页面') }}</button>
         <button type="button" @click="ask(item.id, 'submitted')">
-          {{ $t(item.state === 'not_recorded' ? '写入投递追踪' : '已投递') }}</button>
+          {{ $t(item.state === 'not_recorded' ? '写入「投递与面试」' : '已投递') }}</button>
         <button type="button" @click="ask(item.id, 'not_submitted')">{{ $t('标记为未投递') }}</button>
       </div>
     </div>

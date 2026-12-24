@@ -107,7 +107,7 @@ export function useApplicationTrackerDetail() {
   async function run(task: () => Promise<void>): Promise<void> {
     busy.value = true;
     error.value = undefined;
-    try { await task(); } catch (cause) { error.value = ipcErrorText(cause, "投递追踪操作失败"); }
+    try { await task(); } catch (cause) { error.value = ipcErrorText(cause, "「投递与面试」操作失败"); }
     finally { busy.value = false; }
   }
 

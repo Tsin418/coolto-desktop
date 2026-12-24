@@ -4,7 +4,7 @@ export const intakeMessages: Record<string, string> = {
   "保存原始简历": "Keep the original resume",
   "接受后会保存到本机：原件、个人信息和经历。原件不改动，可以直接拿去投。":
     "Saved on this computer once you accept: the file, your profile and your experiences. The file stays as it is and is ready to apply with.",
-  "这些经历已在经历仓库里，这次只保存原件，内容不改动。":
+  "这些经历已在我的经历里，这次只保存原件，内容不改动。":
     "These experiences are already in your library. Only the file is saved, exactly as it is.",
   "原件": "File",
   "保存为原始简历": "Kept as an original resume",

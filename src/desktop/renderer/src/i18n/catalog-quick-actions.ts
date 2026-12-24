@@ -21,7 +21,7 @@ export const quickActionsMessages: Record<string, string> = {
   "还没有保存的岗位。先粘贴一个岗位，再回来选择。": "No saved jobs yet. Paste a job first, then choose it here.",
   "没有找到匹配的岗位": "No matching job found",
   "保存多个岗位": "Save several jobs",
-  "勾选的岗位会保存到这台电脑上的求职仓库，没有勾选的不保存。": "Ticked jobs are saved to the job library on this computer. The others are not saved.",
+  "勾选的岗位会保存到这台电脑上的「我的岗位」，没有勾选的不保存。": "Ticked jobs are saved to the job library on this computer. The others are not saved.",
   "保存 {count} 个岗位": "Save {count} job(s)",
   "全选": "Select all",
   "已选 {count} / {total}": "{count} of {total} selected",

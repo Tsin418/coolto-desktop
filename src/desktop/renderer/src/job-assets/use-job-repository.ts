@@ -18,7 +18,7 @@ export function useJobRepository() {
     try {
       snapshot.value = await desktopApi.jobAssets.get();
     } catch (cause) {
-      error.value = ipcErrorText(cause, "求职仓库加载失败");
+      error.value = ipcErrorText(cause, "我的岗位加载失败");
     } finally {
       loading.value = false;
     }

@@ -24,7 +24,7 @@ export function statusSteps(change: MailChange, from: ApplicationStatus): Applic
   if (!isTerminalApplicationStatus(from)) return mailStatusPath(from, target);
   // An interview that took place says nothing new about an application that has its answer.
   if (change === "interview_completed") return [];
-  throw new Error("这条投递已结束，不能直接重新打开。如果状态有误，请先在投递追踪里更正");
+  throw new Error("这条投递已结束，不能直接重新打开。如果状态有误，请先在「投递与面试」里更正");
 }
 
 export interface InterviewChange extends MailInterview { current: InterviewRound | null; next: InterviewInput }
@@ -64,8 +64,8 @@ function savedRound(
     return null;
   }
   if (rounds.length === 0) {
-    throw new Error(value.change === "interview_canceled" ? "投递追踪里没有这家公司的面试，不需要取消"
-      : "投递追踪里还没有这场面试；请用 interview_invited 按新的时间添加");
+    throw new Error(value.change === "interview_canceled" ? "「投递与面试」里没有这家公司的面试，不需要取消"
+      : "「投递与面试」里还没有这场面试；请用 interview_invited 按新的时间添加");
   }
   return roundOf(reference ?? "", rounds, references);
 }

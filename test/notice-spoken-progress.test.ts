@@ -15,7 +15,7 @@ test("“字节约我周四下午三点一面” moves the application on and ad
     interview: { interviewType: "video", roundNumber: 1, startsAt: "2026-12-25T15:00", timeQuote: "周五下午三点" },
   });
   const { title, rows, notes } = cardOf(view);
-  assert.equal(title, "按你说的更新投递追踪");
+  assert.equal(title, "按你说的更新「投递与面试」");
   assert.equal(rows["你说的话"], `“${said}”`);
   assert.equal(rows["时间"], "2026-12-25 15:00", "the card shows the date, not “周五”");
   assert.equal(rows["时区"], "Asia/Shanghai");

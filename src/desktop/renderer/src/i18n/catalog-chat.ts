@@ -24,8 +24,8 @@ export const chatMessages: Record<string, string> = {
     "The card that was waiting for you expired when Coolto restarted, and nothing was done. Choose “Continue” and the agent prepares a new one for you to confirm.",
   "你接受那张卡片之后 Coolto 就关闭了，这一步可能已经完成。请先看看内容是否已经保存，再决定要不要继续。":
     "Coolto closed right after you accepted that card, so the step may already be done. Check whether the content was saved before you continue.",
-  "请看这份附件：如果是我的经历材料，就整理进经历仓库；如果是岗位描述，就帮我保存这个岗位。":
-    "Please look at this attachment. If it is about my experience, add it to my experience library. If it is a job description, save the job for me.",
+  "请看这份附件：如果是我的经历材料，就整理进我的经历；如果是岗位描述，就帮我保存这个岗位。":
+    "Please look at this attachment. If it is about my experience, add it to my experiences. If it is a job description, save the job for me.",
   "这条回答没有写完，模型服务中途停止了。": "This answer is incomplete. The model service stopped while writing it.",
   "这条回答达到了模型一次能写的长度上限，没有写完。发送“继续”可以接着写。":
     "This answer was cut off because the model reached the most it can write at once. Send “continue” to get the rest.",

@@ -91,8 +91,8 @@ export const savedLocallyMessages: Record<string, string> = {
   "经历已保存": "Experience saved",
   "版本记录读取失败，请重试。当前正文可正常使用。":
     "The version history could not be read. Try again. The current content works as usual.",
-  "另一版本已经删除这条经历；接受后当前内容也会从经历仓库移除。":
-    "The other version deleted this experience. Accepting also removes the current content from the experience library.",
+  "另一版本已经删除这条经历；接受后当前内容也会从我的经历移除。":
+    "The other version deleted this experience. Accepting also removes the current content from your experiences.",
   "本地内容会保存为一条新的独立经历，原经历按另一版本处理。":
     "Your content is saved as a new, separate experience, and the original follows the other version.",
   "请先处理保存问题": "Resolve the save problem first",
