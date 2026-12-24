@@ -179,7 +179,7 @@ test("a tick is judged like a click: a page can call its send button a checkbox"
 });
 
 test("ordinary fields, links and buttons keep working", async () => {
-  const { operator, contents, writes, keys } = harness();
+  const { operator, contents, writes, keys } = harness({ text: "展开更多" });
   await operator.fillField("email", "me@example.com");
   await operator.fillField("expected", "40k");
   await operator.clickElement("link");

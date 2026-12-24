@@ -50,7 +50,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     private readonly lifecycle: WriteAccessLifecycle,
     private readonly filePicker: FilePicker,
   ) {
-    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, lifecycle.onNextLeft);
+    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, lifecycle);
     this.#writes = new BrowserPageWrites({
       clicks: this.#clicks, fillLog: this.#fillLog, missed: this.#missed, names: this.#names,
       requireGranted: () => this.#requireGranted(), requireField: (fillId) => this.#requireWritableField(fillId),
@@ -107,6 +107,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   }
   public async tagElements(preferredText?: string): Promise<FormElementSummary[]> {
     const ctx = this.#requireGranted();
+    // Looking for the fields scrolls the page, and some pages act on what comes into view.
+    await sendGuardOf(ctx.webContents).armToRead();
     const result = await tagPageElements(ctx.webContents, ctx.origin, preferredText);
     this.#names.note(result);
     this.gate.touch();
@@ -135,7 +137,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async scrollTo(fillId: string): Promise<void> {
     const ctx = this.#requireGranted();
     // Some pages act on what comes into view.
-    await sendGuardOf(ctx.webContents).arm("write");
+    await sendGuardOf(ctx.webContents).armToRead();
     await scrollPageToElement(ctx.webContents, fillId);
     this.gate.touch();
   }
@@ -160,6 +162,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   }
   public async readOpenFields(): Promise<OpenField[]> {
     const { tabId, webContents } = this.#requireGranted();
+    await sendGuardOf(webContents).armToRead();
     const fields = await readRawSummaries(webContents);
     this.#missed.compare(tabId, fields);
     const changed = changedAnswers(this.#fillLog.list(tabId), fields);

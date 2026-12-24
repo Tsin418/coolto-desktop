@@ -119,7 +119,7 @@ export function whereItLeads(hint: ClickTargetHint): "more" | "last" | "unsure" 
   return isForm(hint) ? "unsure" : "elsewhere";
 }
 
-const PLACES: Record<ButtonPlace, string> = {
+export const PLACES: Record<ButtonPlace, string> = {
   top: "（在页面顶部）", middle: "（在页面中间）", bottom: "（在页面底部）", window: "（在弹出的窗口里）",
 };
 

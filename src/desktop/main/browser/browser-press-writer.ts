@@ -4,6 +4,7 @@ import type { ClickTargetHint } from "./browser-click-target.js";
 import { runPageScript } from "./browser-page-script.js";
 import { runWithBrowserClickTargetHighlight } from "./browser-target-highlight.js";
 import { ensureOk, type WriteScriptResult } from "./browser-write-result.js";
+import { buildClickHintScript } from "./browser-click-hint-script.js";
 import { buildClickScript } from "./browser-writer-actions.js";
 
 /**
@@ -15,8 +16,9 @@ export async function readClickTargetHint(
   contents: WebContents,
   fillId: string,
   written: readonly string[] = [],
+  open: string | null = null,
 ): Promise<ClickTargetHint | null> {
-  return runPageScript<ClickTargetHint | null>(contents, buildClickScript(fillId, "read", written));
+  return runPageScript<ClickTargetHint | null>(contents, buildClickHintScript(fillId, written, open));
 }
 
 export async function performPageClick(

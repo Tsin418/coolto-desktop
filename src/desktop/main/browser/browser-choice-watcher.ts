@@ -39,6 +39,9 @@ export class BrowserChoiceWatcher {
 
   public constructor(private readonly read: ReadChoiceField = readChoiceField) {}
 
+  /** The field that was opened last: what floats over the page belongs to it. */
+  public openField(tabId: string): string | null { return this.#open?.tabId === tabId ? this.#open.fillId : null; }
+
   /** Runs `click`; returns the field whose value the click changed. */
   public async around(
     contents: WebContents, tabId: string, fillId: string, click: () => Promise<void>,
