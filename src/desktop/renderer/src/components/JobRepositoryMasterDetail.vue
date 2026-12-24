@@ -39,7 +39,7 @@ const emit = defineEmits<{
   open: [entry: ResumeLibraryEntry];
   resumeLoop: [resume: JobRepositoryResume];
   delivery: [file: DeliveryResumeFile];
-  renameDelivery: [title: string];
+  renameDelivery: [title: string, note: string];
   removeDelivery: [];
   back: [];
   resumeFromJd: [entryId: string];
@@ -127,7 +127,7 @@ function trackResume(resume: JobRepositoryResume): void {
           :busy="deliveryBusy"
           @back="emit('back')"
           @use="emit('delivery', selectedDelivery)"
-          @rename="emit('renameDelivery', $event)"
+          @rename="(title, note) => emit('renameDelivery', title, note)"
           @delete="emit('removeDelivery')"
         />
       </section>

@@ -14,10 +14,14 @@ export const fileMessages: Record<string, string> = {
     "“{name}” holds too much once it is unpacked. Split it into several files and add those",
   "无法识别文本文件编码": "The encoding of this text file is not recognized",
   "已删除经历不能修改": "This experience was deleted and cannot be changed",
-  "“{name}”里没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字，再粘贴到对话":
-    "“{name}” has no text that can be read; it may be a photo or a scan. Import it in the material library to recognize the text, then paste it here",
-  "“{name}”第 {pages} 页没有可读取的文字，可能是照片或扫描件。请把它导入“材料库”识别文字，再粘贴到对话":
-    "“{name}” has no text that can be read on page {pages}; it may hold a photo or a scan. Import it in the material library to recognize the text, then paste it here",
+  "“{name}”里没有可读取的文字，可能是照片或扫描件。请换一份能选中文字的文件，或把文字直接粘贴到对话":
+    "“{name}” has no text that can be read; it may be a photo or a scan. Use a file with text that can be selected, or paste the text here",
+  "“{name}”第 {pages} 页没有可读取的文字，可能是照片或扫描件。请换一份能选中文字的文件，或把文字直接粘贴到对话":
+    "“{name}” has no text that can be read on page {pages}; it may hold a photo or a scan. Use a file with text that can be selected, or paste the text here",
+  "“{name}”是图片或扫描件，本机识别没有成功：{reason}。请换一份更清楚或能选中文字的文件，或把文字直接粘贴到对话":
+    "“{name}” is a picture or a scan, and its text could not be recognized: {reason}. Use a sharper file or one with text that can be selected, or paste the text here",
+  "“{name}”是图片或扫描件，本机没有识别出文字。请换一份更清楚或能选中文字的文件，或把文字直接粘贴到对话":
+    "“{name}” is a picture or a scan, and no text was found in it. Use a sharper file or one with text that can be selected, or paste the text here",
   "未能从 {name} 提取文本": "No text was found in “{name}”",
   "材料文本超过 {count} 字符，请拆分后上传": "The text is longer than {count} characters. Split the file and add the parts",
   "PDF 页数超过 50 页上限": "The PDF has more than 50 pages",
@@ -44,6 +48,13 @@ export const fileMessages: Record<string, string> = {
   "附件超过 {size}MB：{name}": "The file is larger than {size} MB: “{name}”",
   "附件“{name}”已失效或被替换，请重新选择": "“{name}” was changed or removed. Choose it again",
   "导入失败，请重试": "The import failed. Try again",
+  // The card of an imported resume.
+  "“{title}”里有原文件中没有的数字或日期，请核对：{values}":
+    "“{title}” has numbers or dates that are not in the file, please check: {values}",
+  // Original resumes.
+  "最多保存 {max} 份原始简历，请先删除一份后重试":
+    "You can keep up to {max} original resumes. Delete one, then try again.",
+  "备注不能超过 {max} 个字符": "A note can have at most {max} characters",
   // Reading a link.
   "链接重定向无效": "The link redirects to an invalid address",
   "链接重定向过多": "The link redirects too often",

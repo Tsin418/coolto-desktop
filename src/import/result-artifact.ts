@@ -10,6 +10,12 @@ export interface ExperienceImportFailure {
   message: string;
 }
 
+/** The file itself, kept as an original resume. */
+export interface ExperienceImportOriginalFile {
+  fileId: string;
+  title: string;
+}
+
 export interface ExperienceImportResultDetails {
   proposalId: string;
   sourceLabel: string | null;
@@ -18,6 +24,9 @@ export interface ExperienceImportResultDetails {
   skippedDuplicateCount: number;
   /** Name or contact data of the file went into the profile. */
   profileSaved?: boolean;
+  originalFile?: ExperienceImportOriginalFile;
+  /** Why the file could not be kept; the rest was imported. */
+  originalFileError?: string;
   completedAt: string;
 }
 
@@ -28,6 +37,8 @@ export interface ExperienceImportResultArtifact {
   failedCount: number;
   skippedDuplicateCount: number;
   profileSaved?: boolean;
+  originalFile?: ExperienceImportOriginalFile;
+  originalFileError?: string;
   createdAt: string;
   updatedAt: string;
   anchorMessageId?: string;
@@ -58,6 +69,7 @@ export function parseExperienceImportResult(
     failed: failed as ExperienceImportFailure[],
     skippedDuplicateCount: Math.max(0, Math.floor(record.skippedDuplicateCount)),
     ...(record.profileSaved === true ? { profileSaved: true } : {}),
+    ...parseOriginal(record),
     completedAt: record.completedAt,
   };
 }
@@ -79,12 +91,29 @@ export function mergeExperienceImportResult(
       result.skippedDuplicateCount,
     ),
     ...(current?.profileSaved || result.profileSaved ? { profileSaved: true } : {}),
+    ...mergeOriginal(current, result),
     createdAt: current?.createdAt ?? result.completedAt,
     updatedAt: result.completedAt,
     ...(current?.anchorMessageId
       ? { anchorMessageId: current.anchorMessageId }
       : {}),
   };
+}
+
+type OriginalPart = Pick<ExperienceImportResultDetails, "originalFile" | "originalFileError">;
+
+function parseOriginal(record: Record<string, unknown>): OriginalPart {
+  const file = record.originalFile as Partial<ExperienceImportOriginalFile> | undefined;
+  if (typeof file?.fileId === "string" && typeof file.title === "string") {
+    return { originalFile: { fileId: file.fileId, title: file.title } };
+  }
+  return typeof record.originalFileError === "string" ? { originalFileError: record.originalFileError } : {};
+}
+
+function mergeOriginal(current: OriginalPart | undefined, result: OriginalPart): OriginalPart {
+  const originalFile = result.originalFile ?? current?.originalFile;
+  if (originalFile) return { originalFile };
+  return result.originalFileError ? { originalFileError: result.originalFileError } : {};
 }
 
 function parseSaved(value: unknown): ExperienceImportSavedItem | undefined {

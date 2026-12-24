@@ -1,8 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import type { SelectedFileRegistry } from "../files/selected-file-registry.js";
-import { parseSelectedMaterialDocument } from "../files/parse-selected-file.js";
-import { chunkMaterialText, MAX_MATERIAL_CHARS } from "../files/parse-selected-file.js";
 import type { BrowserPageReader } from "../browser/types.js";
 import {
   materialCriticalTexts,
@@ -18,18 +16,14 @@ import type {
   ExperienceMaterialCommitter,
   ExperienceMaterialSource,
   ExperienceMaterialTarget,
+  RejectedMaterialChunk,
 } from "./material-ingestion-types.js";
 import { assertSingleEducationPeriod } from "./material-partition.js";
 import { validateMaterialTarget } from "./create-input-validation.js";
-import { userDesignatedPageAsMaterial } from "./user-designated-page.js";
+import { MaterialSourceReader } from "./material-source-reader.js";
 
-/** The user did not hand the open page over, so its text needs the normal approval. */
-export class MaterialPageNotDesignatedError extends Error {
-  public constructor() {
-    super("用户本轮消息没有明确要求把当前网页写入经历，不能自动沉淀；请整理后用 prepare_experience_maintenance 提交，由用户在确认卡中决定");
-    this.name = "MaterialPageNotDesignatedError";
-  }
-}
+/** Pages of a PDF are short: several fit in one answer. Much more would not fit in a reply. */
+const MAX_OPEN_CHARS = 9_000;
 
 interface MaterialChunkState extends ExperienceMaterialChunkView {
   recordedText?: string;
@@ -42,46 +36,52 @@ interface MaterialSession {
   target: ExperienceMaterialTarget;
   capturedAt: string;
   chunks: MaterialChunkState[];
-  nextIndex: number;
+  /** How many chunks the assistant has been given, from the first one on. */
+  shown: number;
   committing: boolean;
 }
 
-export type MaterialChunkRecordResult =
+export type MaterialRecordResult =
   | {
-      accepted: false;
-      chunk: ExperienceMaterialChunkView;
-      missingNumbers: string[];
-      unsupportedNumbers: string[];
-      missingCriticalTexts: string[];
-      minimumDetailChars: number;
+      done: false;
+      /** Every submitted chunk passed. */
+      accepted: boolean;
+      rejected: RejectedMaterialChunk[];
+      /** Given earlier and still to be written. */
+      waitingChunkIds: string[];
+      /** Given now for the first time. */
+      chunks: ExperienceMaterialChunkView[];
     }
-  | { accepted: true; done: false; chunk: ExperienceMaterialChunkView }
-  | { accepted: true; done: true; result: ExperienceMaterialCommitResult };
+  | { done: true; accepted: true; result: ExperienceMaterialCommitResult };
 
 export class ExperienceMaterialIngestionStore {
   readonly #sessions = new Map<string, MaterialSession>();
+  readonly #source: MaterialSourceReader;
 
   public constructor(
-    private readonly files: SelectedFileRegistry,
+    files: SelectedFileRegistry,
     private readonly committer: ExperienceMaterialCommitter,
-    private readonly browser?: BrowserPageReader,
-    private readonly currentUserText?: () => string | undefined,
-  ) {}
+    browser?: BrowserPageReader,
+    currentUserText?: () => string | undefined,
+  ) {
+    this.#source = new MaterialSourceReader(files, browser, currentUserText);
+  }
 
   public async begin(
     source: ExperienceMaterialSource,
     target: ExperienceMaterialTarget,
-  ): Promise<{ sessionId: string; chunk: ExperienceMaterialChunkView }> {
+  ): Promise<{ sessionId: string; chunks: ExperienceMaterialChunkView[] }> {
     validateMaterialTarget(target);
-    const material = await this.readMaterial(source);
+    const material = await this.#source.read(source);
     if (target.kind === "new" && target.category === "education") {
       assertSingleEducationPeriod(material.chunks.map((chunk) => chunk.text).join("\n"));
     }
-    const chunks = material.chunks.map((chunk): MaterialChunkState => ({
-      chunkId: chunk.id,
+    // Numbered here: each selected passage counts its own chunks from one.
+    const chunks = material.chunks.map((chunk, index): MaterialChunkState => ({
+      chunkId: `chunk-${index + 1}`,
       label: chunk.label,
       text: chunk.text,
-      index: chunk.index,
+      index,
       total: material.chunks.length,
       numbers: materialNumbers(chunk.text),
       criticalTexts: materialCriticalTexts(chunk.text),
@@ -91,96 +91,53 @@ export class ExperienceMaterialIngestionStore {
     const session: MaterialSession = {
       id: randomUUID(), sourceHash: material.sourceHash, sourceLabel: material.sourceLabel,
       target: structuredClone(target), capturedAt: new Date().toISOString(),
-      chunks, nextIndex: 0, committing: false,
+      chunks, shown: 0, committing: false,
     };
     this.#sessions.set(session.id, session);
-    return { sessionId: session.id, chunk: view(chunks[0]!) };
+    return { sessionId: session.id, chunks: showMore(session) };
   }
 
-  private async readMaterial(
-    source: ExperienceMaterialSource,
-  ) {
-    if (source.kind === "file") {
-      const selected = await this.files.read(source.fileId);
-      const document = await parseSelectedMaterialDocument(selected);
-      return selectedMaterial({
-        rawHash: createHash("sha256").update(selected.content).digest("hex"),
-        sourceLabel: document.filename, fullText: document.text,
-        fullChunks: document.chunks, selectedTexts: source.selectedTexts,
-      });
-    }
-    if (source.kind === "text") {
-      const text = this.currentUserText?.()?.trim();
-      if (!text) throw new Error("当前用户消息没有可沉淀的文本");
-      if (!source.selectedTexts.length) {
-        throw new Error("直接聊天文本必须选择经宿主验证的经历原文片段");
-      }
-      assertMaterialLength(text);
-      return selectedMaterial({
-        rawHash: hashText(text), sourceLabel: "用户直接补充", fullText: text,
-        fullChunks: chunkMaterialText("用户补充", text),
-        selectedTexts: source.selectedTexts,
-      });
-    }
-    if (!this.browser) throw new Error("浏览器页面读取服务不可用");
-    const page = await this.browser.readActivePage();
-    if (!/^https?:\/\//u.test(page.url)) throw new Error("当前网页 URL 无效");
-    if (!userDesignatedPageAsMaterial(this.currentUserText?.(), page.url)) {
-      throw new MaterialPageNotDesignatedError();
-    }
-    if (page.textTruncated) throw new Error("当前网页正文被截断，不能冒充完整材料沉淀");
-    assertMaterialLength(page.text);
-    return selectedMaterial({
-      rawHash: hashText(`${page.url}\0${page.text}`),
-      sourceLabel: page.title || page.url, fullText: page.text,
-      fullChunks: chunkMaterialText("网页正文", page.text),
-      selectedTexts: source.selectedTexts,
-    });
-  }
-
+  /** Each chunk is checked on its own: one that does not pass sends back only itself. */
   public async record(input: {
     sessionId: string;
-    chunkId: string;
-    detailedText: string;
-    coveredCriticalTexts: readonly string[];
-  }): Promise<MaterialChunkRecordResult> {
+    chunks: ReadonlyArray<{ chunkId: string; detailedText: string }>;
+  }): Promise<MaterialRecordResult> {
     const session = this.#sessions.get(input.sessionId);
     if (!session) throw new Error("材料沉淀会话不存在或已结束");
     if (session.committing) throw new Error("材料正在写入经历，请等待本次写入结果后再继续");
-    const chunk = session.chunks[session.nextIndex];
-    if (!chunk || chunk.chunkId !== input.chunkId) {
-      throw new Error("材料分块已变化，请按宿主返回的当前分块继续");
-    }
-    const detailedText = input.detailedText.trim();
-    const missingNumeric = missingNumbers(chunk.numbers, detailedText);
-    const missingCritical = missingCriticalTexts(
-      chunk.criticalTexts, input.coveredCriticalTexts, detailedText,
-    );
-    const unsupported = unsupportedNumbers(
-      detailedText, session.chunks.map((entry) => entry.text).join("\n"));
-    if (detailedText.length < chunk.minimumDetailChars ||
-      missingNumeric.length || missingCritical.length || unsupported.length) {
-      return {
-        accepted: false,
-        chunk: view(chunk),
-        missingNumbers: missingNumeric,
-        unsupportedNumbers: unsupported,
-        missingCriticalTexts: missingCritical,
-        minimumDetailChars: chunk.minimumDetailChars,
+    const submitted = input.chunks.map(({ chunkId, detailedText }) => {
+      const chunk = session.chunks.slice(0, session.shown).find((entry) => entry.chunkId === chunkId);
+      if (!chunk) throw new Error("材料分块已变化，请按宿主返回的当前分块继续");
+      return { chunk, detailedText: detailedText.trim() };
+    });
+    const allowedText = session.chunks.map((entry) => entry.text).join("\n");
+    const rejected: RejectedMaterialChunk[] = [];
+    for (const { chunk, detailedText } of submitted) {
+      const gaps = {
+        missingNumbers: missingNumbers(chunk.numbers, detailedText),
+        unsupportedNumbers: unsupportedNumbers(detailedText, allowedText),
+        missingCriticalTexts: missingCriticalTexts(chunk.criticalTexts, detailedText),
       };
+      if (detailedText.length < chunk.minimumDetailChars || Object.values(gaps).some((gap) => gap.length)) {
+        delete chunk.recordedText;
+        rejected.push({ chunk: view(chunk), ...gaps });
+      } else {
+        chunk.recordedText = detailedText;
+      }
     }
-    chunk.recordedText = detailedText;
-    const next = session.chunks[session.nextIndex + 1];
-    if (next) {
-      session.nextIndex += 1;
-      return { accepted: true, done: false, chunk: view(next) };
+    const open = session.chunks.filter((chunk) => chunk.recordedText === undefined);
+    if (open.length) {
+      const refused = new Set(rejected.map(({ chunk }) => chunk.chunkId));
+      const waitingChunkIds = open.filter((chunk) => chunk.index < session.shown && !refused.has(chunk.chunkId))
+        .map((chunk) => chunk.chunkId);
+      return { done: false, accepted: !rejected.length, rejected, waitingChunkIds, chunks: showMore(session) };
     }
-    // Stay on the last chunk until the commit succeeds so a failure can be retried.
+    // The session stays until the commit succeeds, so a failure can be retried with the same call.
     session.committing = true;
     try {
       const result = await this.commit(session);
       this.#sessions.delete(session.id);
-      return { accepted: true, done: true, result };
+      return { done: true, accepted: true, result };
     } finally {
       session.committing = false;
     }
@@ -204,43 +161,18 @@ export class ExperienceMaterialIngestionStore {
   }
 }
 
-function selectedMaterial(input: {
-  rawHash: string;
-  sourceLabel: string;
-  fullText: string;
-  fullChunks: ReturnType<typeof chunkMaterialText>;
-  selectedTexts?: readonly string[] | undefined;
-}) {
-  const selections = [...new Set(
-    (input.selectedTexts ?? []).map((text) => text.trim()).filter(Boolean),
-  )];
-  if (!selections.length) {
-    return { sourceHash: input.rawHash, sourceLabel: input.sourceLabel,
-      chunks: input.fullChunks };
+/** Gives the next chunks as long as what is still to be written stays within one reply. */
+function showMore(session: MaterialSession): ExperienceMaterialChunkView[] {
+  let openChars = session.chunks.slice(0, session.shown)
+    .reduce((sum, chunk) => sum + (chunk.recordedText === undefined ? chunk.text.length : 0), 0);
+  const shown: ExperienceMaterialChunkView[] = [];
+  for (const chunk of session.chunks.slice(session.shown)) {
+    if (openChars && openChars + chunk.text.length > MAX_OPEN_CHARS) break;
+    openChars += chunk.text.length;
+    shown.push(view(chunk));
   }
-  for (const selection of selections) {
-    if (!input.fullText.includes(selection)) {
-      throw new Error("所选经历片段不在固定的原始材料中，不能沉淀");
-    }
-  }
-  const text = selections.join("\n\n");
-  assertMaterialLength(text);
-  return {
-    sourceHash: hashText(`${input.rawHash}\0${text}`),
-    sourceLabel: input.sourceLabel,
-    chunks: selections.flatMap((selection, index) =>
-      chunkMaterialText(`所选原文片段 ${index + 1}`, selection)),
-  };
-}
-
-function hashText(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
-
-function assertMaterialLength(text: string): void {
-  if (text.length > MAX_MATERIAL_CHARS) {
-    throw new Error(`材料文本超过 ${MAX_MATERIAL_CHARS.toLocaleString()} 字符，请拆分后提交`);
-  }
+  session.shown += shown.length;
+  return shown;
 }
 
 function view(chunk: MaterialChunkState): ExperienceMaterialChunkView {

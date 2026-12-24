@@ -4,6 +4,8 @@ import type {
   ExperienceSummary,
 } from "../api/types.js";
 import type { ProfileImportField } from "../profile/types.js";
+import type { ImportOriginalState } from "./import-source.js";
+import type { NotInFile } from "./source-check.js";
 
 export interface ExperienceImportCandidate
   extends ExperienceCreateInput {
@@ -30,6 +32,13 @@ export interface ExperienceImportProposal {
   sourceLabel?: string;
   candidates: ProposedExperience[];
   profileFields: ProfileImportField[];
+  /** What becomes of the file itself; absent when it is no resume. */
+  original?: ImportOriginalState;
+  /** The text was recognized from pictures, or some of it could not be. */
+  recognized?: boolean;
+  incomplete?: boolean;
+  /** Numbers and dates that the file does not hold, for each experience that has some. */
+  notInFile?: NotInFile[];
   createdAt: string;
 }
 

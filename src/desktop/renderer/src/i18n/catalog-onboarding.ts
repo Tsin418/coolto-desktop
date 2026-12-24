@@ -7,7 +7,6 @@ export const onboardingMessages: Record<string, string> = {
   "跳过引导": "Skip tour",
   "生成通用简历": "Generate general resume",
   "继续上传经历材料": "Upload more experience material",
-  "查看并补充经历": "Review and add experience details",
   "请选择下一步": "Choose what to do next",
   "这份岗位暂时无法生成可信的针对性简历":
     "A credible tailored resume cannot be produced for this role",

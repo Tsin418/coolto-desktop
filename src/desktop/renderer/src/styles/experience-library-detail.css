@@ -118,3 +118,15 @@
 .experience-content .experience-content-missing {
   color: var(--muted);
 }
+
+.experience-content-source {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.experience-content-source + .experience-content-source {
+  margin-top: 4px;
+}

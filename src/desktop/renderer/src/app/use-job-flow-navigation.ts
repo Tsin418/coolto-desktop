@@ -77,6 +77,14 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
     deps.activeView.value = "library";
   }
 
+  function openSavedJobs(): void {
+    deps.closeNarrowSidebar();
+    jobRepositoryNavigation.value = {
+      ...copyNavigation(jobRepositoryNavigation.value), view: "jobs", query: "", jobFilter: "",
+    };
+    deps.activeView.value = "library";
+  }
+
   async function startJdAction(
     action: "generate" | "match",
     jdId: string,
@@ -114,6 +122,7 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
     jobRepositoryNavigation,
     openRepositoryTracker,
     openDeliveryResumeFile,
+    openSavedJobs,
     openTrackerAsset,
     startJdAction,
     startInterviewPrep,

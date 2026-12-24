@@ -49,9 +49,11 @@ test("the host refuses a body whose numbers were changed", async () => {
     const store = new ExperienceMaterialIngestionStore(files, committer);
     const started = await store.begin({ kind: "file", fileId: selected!.id }, { kind: "existing", experienceId: "experience-1" });
     const result = await store.record({
-      sessionId: started.sessionId, chunkId: started.chunk.chunkId,
-      detailedText: "毛利率提升 15%，覆盖 13 个市场。".padEnd(source.length, "补"),
-      coveredCriticalTexts: started.chunk.criticalTexts,
+      sessionId: started.sessionId,
+      chunks: [{
+        chunkId: started.chunks[0]!.chunkId,
+        detailedText: "毛利率提升 15%，覆盖 13 个市场。".padEnd(source.length, "补"),
+      }],
     });
     assert.equal(result.accepted, false);
     assert.equal(committer.inputs.length, 0);

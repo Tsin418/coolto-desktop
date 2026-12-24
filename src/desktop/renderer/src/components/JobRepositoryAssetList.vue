@@ -6,6 +6,7 @@ import type {
   JobRepositoryJd,
   JobRepositoryResume,
 } from "@desktop/types";
+import { MAX_DELIVERY_RESUME_FILES } from "../../../../delivery-resume-files/limits";
 import { STATUS_LABELS } from "../tracker/application-labels";
 import {
   assetSyncLabel,
@@ -100,7 +101,7 @@ defineEmits<{
       </span>
       </button>
       <p v-if="deliveryResumeFiles.length" class="repository-list-group-label">
-        {{ $tf('原始简历（{count}/3）', { count: Math.min(deliveryResumeFiles.length, 3) }) }}
+        {{ $tf('原始简历（{count}/{max}）', { count: deliveryResumeFiles.length, max: MAX_DELIVERY_RESUME_FILES }) }}
       </p>
       <button
         v-for="file in deliveryResumeFiles"
@@ -117,7 +118,7 @@ defineEmits<{
         </span>
         <span class="repository-asset-copy">
           <strong>{{ file.title }}</strong>
-          <small>{{ file.originalFilename }}</small>
+          <small>{{ file.note || file.originalFilename }}</small>
           <span class="repository-row-facts">
             <span>{{ file.slot ? $tf('原始简历 {slot}', { slot: file.slot }) : $t('历史原始简历') }}</span>
             <span>{{ $t('仅本机') }}</span>

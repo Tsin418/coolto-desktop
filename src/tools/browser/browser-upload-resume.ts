@@ -27,7 +27,8 @@ export function createResumeUploadTools(
       name: "browser_upload_library_resume",
       label: "上传简历库里的简历",
       description: "把用户指定的一份简历库简历导出为 PDF，放进当前网页的文件栏。resumeId 来自 list_resumes，" +
-        `只能是已通过质量检查的有效简历；用户没有指定时先问用哪一份。${AFTER}`,
+        "未达标或超过一页的也可以，确认卡会写明页数和未达标原因，由用户决定；已归档的不行。" +
+        `用户没有指定时先问用哪一份。${AFTER}`,
       parameters: library,
       executionMode: "sequential" as const,
       execute: async (_id: string, value: unknown) => {
@@ -65,6 +66,8 @@ async function request(
   const approval = await approvals.request(createResumeUploadApprovalDraft(payload), payload);
   const details = {
     approvalRequestId: approval.id, filename: file.filename, fieldLabel: payload.fieldLabel,
+    ...(file.pageCount ? { pageCount: file.pageCount } : {}),
+    ...(file.shortfalls?.length ? { belowStandard: file.shortfalls } : {}),
     instruction: "上传确认卡已显示，文件还没有上传。停止调用工具并等待用户决定；" +
       "托管任务中调用 task_need_user(reason=approval)。不要重复发起。",
   };

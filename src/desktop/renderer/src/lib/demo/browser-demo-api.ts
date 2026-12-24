@@ -135,6 +135,7 @@ export function createBrowserDemoApi(): DesktopApi {
       rename: async () => { throw new Error("Demo 不支持投递文件维护"); },
       select: async () => { throw new Error("Demo 不支持投递文件维护"); },
       delete: async () => undefined,
+      preview: async () => undefined,
     },
     jobAssets: createDemoJobAssetsApi(now),
     experiences: {

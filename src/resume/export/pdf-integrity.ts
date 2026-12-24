@@ -14,15 +14,18 @@ interface ExpectedFragment {
 export async function verifyResumePdfIntegrity(
   pdf: Uint8Array,
   structure: ResumeStructure,
+  /** The user agreed to a resume of more pages; its text is still checked in full. */
+  options: { anyPageCount?: boolean } = {},
 ): Promise<ResumePdfPostflightResult> {
   const postflight = await inspectResumePdf(pdf);
+  const violations = postflight.violations.filter((code) => !options.anyPageCount || code !== "pdf_page_count");
   const missingFragments = missingPdfTextFragments(
     postflight.extractedText,
     structure,
   );
-  if (!postflight.valid || missingFragments.length) {
+  if (violations.length || missingFragments.length) {
     const reasons = [
-      ...postflight.violations,
+      ...violations,
       ...missingFragments.map((value) => `pdf_text_missing:${value.slice(0, 30)}`),
     ];
     throw new ResumePdfExportError(

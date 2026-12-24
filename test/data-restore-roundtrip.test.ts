@@ -46,6 +46,7 @@ test("an export restores into an empty workspace of another computer, complete a
   })) assert.deepEqual(counts[kind], { added, existing: 0, invalid: 0, noRoom: 0 }, kind);
 
   const [copy] = await fresh.deliveryFiles.list();
+  assert.equal(copy!.note, "产品方向");
   assert.deepEqual([copy!.title, copy!.originalFilename, copy!.preferred], ["投递用简历", "我的简历.pdf", true]);
   assert.deepEqual(Buffer.from(await fresh.deliveryFiles.content(copy!.id)), PDF);
   for (const type of BUSINESS) {

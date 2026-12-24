@@ -24,8 +24,8 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "在对话里粘贴 JD，确认保存后再回到这里查看。":
     "Paste a JD in chat and confirm saving it, then come back here.",
   "还没有简历": "No resumes yet",
-  "可从对话生成简历，或先添加最多 3 份本机原始简历。":
-    "Generate a resume from chat, or add up to 3 original resumes on this device.",
+  "可从对话生成简历，或先添加最多 {max} 份本机原始简历。":
+    "Generate a resume from chat, or add up to {max} original resumes on this device.",
   "添加原始简历": "Add original resume",
   "没有符合当前搜索或筛选条件的岗位": "No jobs match the current search or filters",
   "没有符合当前搜索或筛选条件的简历": "No resumes match the current search or filters",

@@ -120,6 +120,7 @@ assert.ok(
     .violations.some((violation) => violation.code === "page_overflow"),
 );
 assert.ok(byId.get("overflow").pageCount > 1);
+assert.ok(report.longerPages > 1);
 
 const [concurrentQualified, concurrentTail] = report.concurrentCompileResults;
 assert.equal(concurrentQualified.fixtureId, "concurrent-qualified");

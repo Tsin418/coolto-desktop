@@ -10,6 +10,7 @@ const USE_ORIGINAL_FOR_JOB =
 
 export function useDeliveryResumeActions(input: {
   openFile(fileId: string): void;
+  openJobs(): void;
   createChat(): Promise<void>;
   send(text: string): Promise<void>;
   setError(message: string): void;
@@ -38,5 +39,15 @@ export function useDeliveryResumeActions(input: {
     }
   }
 
-  return { importDeliveryResumeFile, startDeliveryResumeFile };
+  /** The file becomes the one to apply with; the user then chooses the job. */
+  async function applyWithOriginal(fileId: string): Promise<void> {
+    try {
+      await desktopApi.deliveryResumeFiles.select({ fileId });
+      input.openJobs();
+    } catch (error: unknown) {
+      input.setError(desktopErrorMessage(error));
+    }
+  }
+
+  return { applyWithOriginal, importDeliveryResumeFile, startDeliveryResumeFile };
 }

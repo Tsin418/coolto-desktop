@@ -4,9 +4,9 @@ import test from "node:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
 import {
-  buildAttachmentNotice,
   mergeMessageAttachments,
 } from "../src/desktop/main/conversation-attachments.js";
+import { buildAttachmentNotice } from "../src/desktop/main/attachment-notice.js";
 import {
   presentConversationContent,
   projectConversationMessages,

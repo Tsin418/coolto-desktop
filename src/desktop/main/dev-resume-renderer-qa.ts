@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { ipcMain } from "electron";
 
 import { getResumeFixture } from "../../resume/fixtures.js";
+import { verifyResumePdfIntegrity } from "../../resume/export/pdf-integrity.js";
 import { inspectResumePdf } from "../../resume/pdf-postflight.js";
 import { ElectronResumeCompilerService } from "./resume-compiler-service.js";
 import { runResumePdfExportQa } from "./resume-pdf-export-qa.js";
@@ -58,6 +59,10 @@ export async function runResumeRendererQa(): Promise<void> {
     const pdfCompileResult = pdfCompilation.result;
     const pdf = pdfCompilation.pdf;
     const postflight = await inspectResumePdf(pdf);
+    // A resume of more pages can go to a site after the user agreed: no line may be cut off.
+    const longer = getResumeFixture("overflow");
+    const longerPdf = await compiler.compileForPdf(longer, undefined, false, true);
+    const { pageCount: longerPages } = await verifyResumePdfIntegrity(longerPdf.pdf, longer, { anyPageCount: true });
     const workspaceResult = await runResumeWorkspaceQa(compiler);
     const g6ExportResult = process.env.COOLTO_RESUME_G6_EXPORT_PATH
       ? await runResumePdfExportQa(
@@ -70,6 +75,7 @@ export async function runResumeRendererQa(): Promise<void> {
       concurrentCompileResults,
       pdfCompileResult,
       postflight,
+      longerPages,
       workspaceResult,
       ...(g6ExportResult ? { g6ExportResult } : {}),
     };

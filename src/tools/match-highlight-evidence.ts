@@ -1,4 +1,5 @@
 import type { ExperienceReader } from "../api/types.js";
+import { stripMaterialMarkers } from "../experience/material-content.js";
 import { validateMatchExperienceReferences } from "../match/experience-evidence-validator.js";
 import type { MatchHighlight, MatchReportExperienceReference } from "../match/types.js";
 
@@ -19,7 +20,8 @@ export async function validateMatchEvidence(
     getExperience: async (experienceId, abort) => {
       const experience = await reader.getExperience(experienceId, abort);
       const content = experience.currentRevision?.content;
-      if (content !== undefined) contents.set(experienceId, content);
+      // Quotes come from the text the model read, which has no lines of the app in it.
+      if (content !== undefined) contents.set(experienceId, stripMaterialMarkers(content));
       return experience;
     },
   }, references, signal);

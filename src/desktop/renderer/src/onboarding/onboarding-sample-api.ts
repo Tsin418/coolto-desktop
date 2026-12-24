@@ -102,7 +102,7 @@ export function createOnboardingSampleRuntime(
     },
     deliveryResumeFiles: {
       list: async () => [], importFile: async () => undefined,
-      rename: blocked, select: blocked, delete: async () => undefined,
+      rename: blocked, select: blocked, delete: async () => undefined, preview: async () => undefined,
     },
     jobAssets: {
       readJobPage: blocked,

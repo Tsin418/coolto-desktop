@@ -1,5 +1,6 @@
 import type { RestoreCount, RestoreKind } from "@desktop/types";
 
+import { MAX_DELIVERY_RESUME_FILES } from "../../../../delivery-resume-files/limits.js";
 import { translate, translateFormat } from "../i18n/locale.js";
 
 const LABELS: Record<RestoreKind, string> = {
@@ -22,7 +23,7 @@ export function restoreRows(counts: readonly RestoreCount[], done: boolean): Res
     text: [
       count.added > 0 ? translateFormat(done ? "已恢复 {count}" : "新增 {count}", { count: count.added }) : "",
       count.existing > 0 ? translateFormat("已有 {count}，保持不变", { count: count.existing }) : "",
-      count.noRoom > 0 ? translateFormat("{count} 份放不下，最多保存 3 份", { count: count.noRoom }) : "",
+      count.noRoom > 0 ? translateFormat("{count} 份放不下，最多保存 {max} 份", { count: count.noRoom, max: MAX_DELIVERY_RESUME_FILES }) : "",
       count.invalid > 0 ? translateFormat(count.listUnreadable
         ? "{count} 项无法恢复：这台电脑上的列表读不出来" : "{count} 项无法读取，已跳过", { count: count.invalid }) : "",
     ].filter(Boolean).join(translate("；")),

@@ -30,6 +30,14 @@ export interface ExperienceMaterialChunkView {
   minimumDetailChars: number;
 }
 
+/** What a written chunk lost or added, with its original text to write it again. */
+export interface RejectedMaterialChunk {
+  chunk: ExperienceMaterialChunkView;
+  missingNumbers: string[];
+  unsupportedNumbers: string[];
+  missingCriticalTexts: string[];
+}
+
 export interface ExperienceMaterialCommitInput {
   target: ExperienceMaterialTarget;
   sourceHash: string;

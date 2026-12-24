@@ -66,8 +66,12 @@ export const hostErrorMessages: Record<string, string> = {
     "Automatic job search needs a saved resume that is active and meets the standard",
   "可见浏览器未能打开，Agent 任务尚未启动": "The browser could not be opened, so the task has not started",
   "可见浏览器未能打开，Agent 任务保持等待": "The browser could not be opened, so the task keeps waiting",
-  "这份简历已归档或未通过质量检查，不能上传；请换一份或先完善它":
-    "This resume is archived or below standard and cannot be uploaded. Choose another one or improve it first",
+  "这份简历已归档，不能上传；请先取消归档，或换一份":
+    "This resume is archived and cannot be uploaded. Take it out of the archive first, or choose another one",
+  "这份简历现在不能生成完整的 PDF，没有上传；请在预览里打开它检查，或重新启动 Coolto 后再试":
+    "No complete PDF can be made of this resume right now, so it was not uploaded. Open its preview to check it, or restart Coolto and try again",
+  "这份简历生成的 PDF 缺少文字或字体，没有上传":
+    "The PDF of this resume lacks text or a font, so it was not uploaded",
   "同一岗位和简历已有投递记录，请到投递追踪核对后再处理":
     "This job and resume already have an application. Check it in the tracker first",
   "Agent 任务本地状态无法读取（文件损坏或系统密钥已变化），已保留原文件；其它功能不受影响":

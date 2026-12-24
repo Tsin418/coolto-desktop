@@ -12,6 +12,7 @@
 @import "./base-tools-composer.css";
 @import "./base-chat-terminal.css";
 @import "./base-approvals.css";
+@import "./base-approval-profile.css";
 @import "./base-artifact-resume.css";
 @import "./base-artifact-jd.css";
 @import "./base-match-card.css";

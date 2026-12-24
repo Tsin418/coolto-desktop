@@ -5,11 +5,14 @@ import type {
   CandidateDuplicateMatch,
   ExperienceImportProposal,
 } from "./types.js";
+import type { ImportSource } from "./import-source.js";
+import { notInFile } from "./source-check.js";
 import type { ProfileImportField } from "../profile/types.js";
 import { normalizeImportCandidate } from "./validation.js";
 
 export class ExperienceImportProposalStore {
   #active: ExperienceImportProposal | undefined;
+  #original: Uint8Array | undefined;
 
   public create(
     sourceType: "text" | "file",
@@ -17,6 +20,7 @@ export class ExperienceImportProposalStore {
     duplicateMatches: CandidateDuplicateMatch[],
     sourceLabel?: string,
     profileFields: ProfileImportField[] = [],
+    source?: ImportSource,
   ): ExperienceImportProposal {
     const id = `import-${randomUUID()}`;
     const duplicateByIndex = new Map(
@@ -37,15 +41,32 @@ export class ExperienceImportProposalStore {
       };
     });
 
+    const added = source ? notInFile(inputs, source.text) : [];
     this.#active = {
       id,
       sourceType,
       ...(sourceLabel ? { sourceLabel } : {}),
       candidates,
       profileFields: structuredClone(profileFields),
+      ...(source?.original ? { original: source.original.state } : {}),
+      ...(source?.recognized ? { recognized: true } : {}),
+      ...(source?.incomplete ? { incomplete: true } : {}),
+      ...(added.length ? { notInFile: added } : {}),
       createdAt: new Date().toISOString(),
     };
+    this.#original = source?.original?.state === "full" ? undefined : source?.original?.content;
     return structuredClone(this.#active);
+  }
+
+  /** The file the import was made from, when it is to be kept as an original resume. */
+  public originalContent(proposalId: string): Uint8Array | undefined {
+    this.requireActive(proposalId);
+    return this.#original;
+  }
+
+  /** A card for what is still to be retried must not offer to keep the file a second time. */
+  public markOriginalKept(proposalId: string): void {
+    this.requireActive(proposalId).original = "stored";
   }
 
   public get(proposalId: string): ExperienceImportProposal {
@@ -104,6 +125,7 @@ export class ExperienceImportProposalStore {
   public clear(proposalId: string): void {
     if (this.#active?.id === proposalId) {
       this.#active = undefined;
+      this.#original = undefined;
     }
   }
 

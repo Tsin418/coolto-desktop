@@ -107,7 +107,7 @@ function accept(): void {
         <input v-model="selectedProfileFields" type="checkbox" :value="field.field">
         <span>
           <small>{{ $t(field.label) }}</small>
-          <span class="approval-value-diff">{{ field.currentValue || $t('未填写') }} →</span>
+          <span v-if="field.currentValue" class="approval-value-diff">{{ field.currentValue }} →</span>
           <input v-model="profileValues[field.field]" :aria-label="$t(field.label)">
           <span v-if="field.confidence === 'low'" class="approval-warning icon-label">
             <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
@@ -152,7 +152,7 @@ function accept(): void {
     <ul v-if="request.preview.warnings?.length" class="approval-notes" :aria-label="$t('确认前请注意')">
       <li v-for="warning in request.preview.warnings" :key="warning">
         <TriangleAlert :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ $t(warning) }}</span>
+        <span>{{ translateSentences(warning) }}</span>
       </li>
     </ul>
 

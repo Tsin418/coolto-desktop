@@ -9,16 +9,22 @@ import {
   type ExperienceImportApprovalPayload,
 } from "../import/approval-draft.js";
 import { ExperienceImportProposalStore } from "../import/proposal-store.js";
+import type { DeliveryResumeFileStore } from "../delivery-resume-files/types.js";
+import type { ExperienceImportResultDetails } from "../import/result-artifact.js";
+import type { ExperienceImportProposal } from "../import/types.js";
 import type { ProfileContactUpdate, ProfileProposalExecutor } from "../profile/types.js";
 import { recordProductAction } from "../diagnostics/record-product-action.js";
+
+type OriginalResumeWriter = Pick<DeliveryResumeFileStore, "importContent">;
 
 export function createExperienceImportExecutor(
   writer: ExperienceWriter,
   proposalStore: ExperienceImportProposalStore,
   profiles?: ProfileProposalExecutor,
+  originals?: OriginalResumeWriter,
 ): ActionExecutor {
   return {
-    execute: async (context) => executeImport(context, writer, proposalStore, profiles),
+    execute: async (context) => executeImport(context, writer, proposalStore, profiles, originals),
     reject: (context) => {
       proposalStore.clear(readPayload(context.payload).proposalId);
       recordProductAction("experience_import", "cancelled");
@@ -31,6 +37,7 @@ async function executeImport(
   writer: ExperienceWriter,
   proposalStore: ExperienceImportProposalStore,
   profiles: ProfileProposalExecutor | undefined,
+  originals: OriginalResumeWriter | undefined,
 ) {
   const payload = readPayload(context.payload);
   const proposal = proposalStore.get(payload.proposalId);
@@ -41,6 +48,7 @@ async function executeImport(
   proposalStore.recordAcceptedSelection(payload.proposalId, selection.candidateIds, Object.keys(selection.profile ?? {}));
   const saved: Array<{ clientId: string; experienceId: string; title: string }> = [];
   const failed: Array<{ clientId: string; title: string; message: string }> = [];
+  const original = await keepOriginal(proposal, proposalStore, originals);
   if (selection.profile && Object.keys(selection.profile).length) {
     if (!profiles) throw new Error("个人资料同步服务不可用");
     const profileProposal = await profiles.prepareImport(selection.profile, proposal.profileFields);
@@ -70,6 +78,7 @@ async function executeImport(
     proposalId: proposal.id, sourceLabel: proposal.sourceLabel ?? null, saved, failed,
     skippedDuplicateCount: proposal.candidates.filter((item) => !item.selected && item.duplicateOf).length,
     ...(selection.profile ? { profileSaved: true } : {}),
+    ...original,
     completedAt: new Date().toISOString(),
   };
   recordProductAction(
@@ -82,13 +91,32 @@ async function executeImport(
     },
   );
   return {
-    summary: `个人资料${selection.profile ? "已保存" : "未变更"}；已保存 ${saved.length} 条经历到本机`,
+    summary: `${original.originalFile ? `原件已存为原始简历《${original.originalFile.title}》；` : ""}` +
+      `${original.originalFileError ? `原件没有保存（${original.originalFileError}）；` : ""}` +
+      `个人资料${selection.profile ? "已保存" : "未变更"}；已保存 ${saved.length} 条经历到本机`,
     details,
     ...(failed.length ? { nextApproval: {
       draft: createExperienceImportApprovalDraft(proposalStore.get(proposal.id)),
       payload: createExperienceImportApprovalPayload(proposalStore.get(proposal.id)),
     } } : {}),
   };
+}
+
+/** Kept first and once: the same file is not stored twice, so a retry changes nothing. */
+async function keepOriginal(
+  proposal: ExperienceImportProposal,
+  proposalStore: ExperienceImportProposalStore,
+  originals: OriginalResumeWriter | undefined,
+): Promise<Pick<ExperienceImportResultDetails, "originalFile" | "originalFileError">> {
+  const content = proposalStore.originalContent(proposal.id);
+  if (!content || !originals || !proposal.sourceLabel) return {};
+  try {
+    const { id, title } = await originals.importContent(proposal.sourceLabel, content);
+    proposalStore.markOriginalKept(proposal.id);
+    return { originalFile: { fileId: id, title } };
+  } catch (error: unknown) {
+    return { originalFileError: error instanceof Error ? error.message : "保存失败" };
+  }
 }
 
 function readPayload(payload: unknown): ExperienceImportApprovalPayload {

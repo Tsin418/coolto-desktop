@@ -12,7 +12,7 @@ import { ResumeSourceSnapshotError } from "./source-snapshot-error.js";
 import { sha256, stableStringify } from "./stable-snapshot.js";
 import { experienceEvidenceEligibility } from "../experience/evidence-eligibility.js";
 import { normalizeResumeSection } from "./contracts/section-contract.js";
-import { stripMaterialMarkers } from "../experience/material-content.js";
+import { resumeSourceText } from "../experience/material-content.js";
 
 export function normalizeSourceProfile(
   userId: string,
@@ -114,7 +114,7 @@ export function normalizeSourceExperience(
     sectionKey: experience.resumeSectionKey ?? null,
     sectionLabel: experience.resumeSectionLabel ?? null,
   });
-  const content = stripMaterialMarkers(revision.content);
+  const content = resumeSourceText(revision.content);
   return {
     id: experience.id,
     category: experience.category,

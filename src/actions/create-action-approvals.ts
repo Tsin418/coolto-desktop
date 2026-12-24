@@ -84,10 +84,12 @@ import { EXPERIENCE_MAINTENANCE_ACTION_TYPE } from
   "../experience/maintenance-approval.js";
 import { createExperienceMaintenanceExecutor } from
   "./experience-maintenance-executor.js";
+import type { DeliveryResumeFileStore } from "../delivery-resume-files/types.js";
 
 export interface ActionApprovalDependencies {
   experienceWriter: ExperienceWriter;
   importProposalStore: ExperienceImportProposalStore;
+  originalResumes?: Pick<DeliveryResumeFileStore, "importContent">;
   profileProposals?: ProfileProposalExecutor;
   preferenceProposals?: PreferenceProposalService;
   jdWriter?: JdWriter;
@@ -125,6 +127,7 @@ export function createActionApprovalManager(
       deps.experienceWriter,
       deps.importProposalStore,
       deps.profileProposals,
+      deps.originalResumes,
     ),
   );
   if (deps.profileProposals) {

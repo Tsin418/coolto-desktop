@@ -89,7 +89,7 @@ export class AgentContextFactory {
       deps.interviews, deps.jds, deps.resumePublications, deps.experiences, deps.reminderProposals);
     const approvalManager = createActionApprovalManager({
       experienceWriter: deps.experiences,
-      importProposalStore: proposalStore,
+      importProposalStore: proposalStore, originalResumes: deps.deliveryResumeFiles,
       profileProposals: deps.profileProposals,
       preferenceProposals: deps.preferenceProposals,
       jdWriter: deps.jds,

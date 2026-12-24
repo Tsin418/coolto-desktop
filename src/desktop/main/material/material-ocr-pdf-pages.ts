@@ -12,7 +12,9 @@ const MAX_DRAWN_PIXELS = 4_000_000;
  * Draws the pages of a scanned PDF to PNG, each when it is asked for: a whole scan at once would
  * need more memory than recognizing it. Every page fits its share of the document's pixel limit.
  */
-export async function* scannedPdfPages(bytes: Uint8Array, nodeRequire: NodeJS.Require): AsyncGenerator<Buffer, void> {
+export async function* scannedPdfPages(
+  bytes: Uint8Array, nodeRequire: NodeJS.Require, only?: readonly number[],
+): AsyncGenerator<Buffer, void> {
   const canvasModule = nodeRequire("@napi-rs/canvas") as typeof import("@napi-rs/canvas");
   const globals = globalThis as Record<string, unknown>;
   if (typeof globals.DOMMatrix !== "function") globals.DOMMatrix = canvasModule.DOMMatrix;
@@ -22,10 +24,11 @@ export async function* scannedPdfPages(bytes: Uint8Array, nodeRequire: NodeJS.Re
   try {
     const document = await loadingTask.promise;
     if (document.numPages > MAX_OCR_PAGES) throw new Error("OCR 页数超过 50 页上限");
-    const budget = Math.min(MAX_DRAWN_PIXELS, MAX_OCR_DOCUMENT_PIXELS / document.numPages);
+    const numbers = only ?? Array.from({ length: document.numPages }, (_, index) => index + 1);
+    const budget = Math.min(MAX_DRAWN_PIXELS, MAX_OCR_DOCUMENT_PIXELS / Math.max(1, numbers.length));
     // pdf.js 6 opens the 2D context itself; in Node its own factory uses this canvas class too.
     const canvas = canvasModule.createCanvas(1, 1);
-    for (let number = 1; number <= document.numPages; number += 1) {
+    for (const number of numbers) {
       const page = await document.getPage(number);
       const nominal = page.getViewport({ scale: 1 });
       const area = nominal.width * nominal.height;

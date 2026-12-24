@@ -3,6 +3,7 @@ import type { Stats } from "node:fs";
 import { lstat, open, realpath, type FileHandle } from "node:fs/promises";
 import { basename, extname } from "node:path";
 
+import { SelectedDocumentReading, type ScannedPageReader } from "./selected-document.js";
 import type {
   MaterialSelectedFileContent,
   MaterialSelectedFileMetadata,
@@ -34,6 +35,8 @@ type AnyMetadata = SelectedFileMetadata | MaterialSelectedFileMetadata;
 interface RegisteredFile {
   metadata: MaterialSelectedFileMetadata;
   content: Uint8Array;
+  reading?: SelectedDocumentReading;
+  sent?: boolean;
 }
 
 interface FileIdentity {
@@ -46,6 +49,9 @@ interface FileIdentity {
 
 export class SelectedFileRegistry {
   readonly #files = new Map<string, RegisteredFile>();
+  #lastSent: RegisteredFile | undefined;
+
+  public constructor(private readonly scans?: ScannedPageReader) {}
 
   public async registerPaths(paths: string[]): Promise<SelectedFileMetadata[]> {
     const prepared = await Promise.all(paths.map((path) => this.#inspect(path, false)));
@@ -89,17 +95,40 @@ export class SelectedFileRegistry {
     return { metadata, content: Buffer.from(file.content) };
   }
 
+  /** The text of a file, read once however often it is asked for. */
+  public async reading(fileId: string): Promise<SelectedDocumentReading> {
+    const selected = await this.read(fileId);
+    return this.#required(fileId).reading ??= new SelectedDocumentReading(selected, this.scans);
+  }
+
   public async readMaterial(fileId: string): Promise<MaterialSelectedFileContent> {
     const file = this.#required(fileId);
     return { metadata: { ...file.metadata }, content: Buffer.from(file.content) };
   }
 
+  /** The listed files go out with a message. */
+  public markSent(): void {
+    for (const file of this.#files.values()) file.sent = true;
+  }
+
+  /**
+   * Takes a file off the list. One that was sent can still be read by its id until the next one:
+   * the user often answers "导入吧" only in the next message. One taken out before is gone.
+   */
   public remove(fileId: string): void {
-    if (!this.#files.delete(fileId)) throw new Error(`未找到用户明确选择的附件：${fileId}`);
+    const file = this.#files.get(fileId);
+    if (!file) throw new Error(`未找到用户明确选择的附件：${fileId}`);
+    this.#files.delete(fileId);
+    if (file.sent) this.#lastSent = file;
+  }
+
+  public has(fileId: string): boolean {
+    return this.#files.has(fileId) || this.#lastSent?.metadata.id === fileId;
   }
 
   public clear(): void {
     this.#files.clear();
+    this.#lastSent = undefined;
   }
 
   // Errors from here are shown to the user as-is: name the file, never its path.
@@ -140,7 +169,7 @@ export class SelectedFileRegistry {
   }
 
   #required(fileId: string): RegisteredFile {
-    const file = this.#files.get(fileId);
+    const file = this.#files.get(fileId) ?? (this.#lastSent?.metadata.id === fileId ? this.#lastSent : undefined);
     if (!file) throw new Error(`未找到用户明确选择的附件：${fileId}`);
     return file;
   }

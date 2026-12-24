@@ -74,10 +74,10 @@ test("a file can be added from the form and is then the chosen resume", async (t
   const form = await createForm();
   t.after(form.unmount);
   const add = form.root.byClass("tracker-form-add-file")[0]!;
-  importFile = async () => { throw new Error("最多保存 3 份原始简历，请先删除一份"); };
+  importFile = async () => { throw new Error("最多保存 10 份原始简历，请先删除一份后重试"); };
   await add.props.onClick();
   await settle();
-  assert.match(form.root.text, /最多保存 3 份原始简历/u);
+  assert.match(form.root.text, /最多保存 10 份原始简历/u);
 
   importFile = async () => undefined;
   await add.props.onClick();
