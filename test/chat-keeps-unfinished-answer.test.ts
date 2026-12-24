@@ -6,7 +6,7 @@ import { PROVIDER_ERRORS } from "../src/agent/provider-error-message.js";
 import { createCooltoAgent } from "../src/agent/create-agent.js";
 import { createOpenAiCompatibleDependencies } from "../src/agent/openai-compatible-runtime.js";
 import { installChatApi, mountChatSession } from "./support/chat-session-harness.js";
-import { contextFor, conversationRuntime, newConversationStore, pause, removeConversationRunFiles } from
+import { contextFor, conversationRuntime, newConversationStore, removeConversationRunFiles } from
   "./support/conversation-run-harness.js";
 import { answerError, answerText, clearProviderEnv, startProviderMock } from "./support/provider-mock-server.js";
 import { chunk, stream } from "./support/provider-replays.js";
@@ -28,12 +28,19 @@ async function openChat() {
     createOpenAiCompatibleDependencies("some-model", mock.baseUrl, () => "test-key"))), store);
   const { api } = installChatApi();
   api.conversations.list = () => store.list();
-  api.conversations.get = (id) => store.get(id);
+  // The page reads the saved answer after a failure and nothing waits for that, so the test does.
+  let lastRead: Promise<unknown> = Promise.resolve();
+  api.conversations.get = (id) => {
+    const read = store.get(id);
+    lastRead = read;
+    return read;
+  };
+  const writtenShown = async () => { await lastRead; await new Promise((resolve) => setImmediate(resolve)); };
   api.conversations.create = () => store.create();
   api.agent.prompt = (input) => runtime.prompt(input as never);
   const { chat, unmount } = await mountChatSession();
   await chat.createConversation();
-  return { chat, store, unmount };
+  return { chat, store, unmount, writtenShown };
 }
 
 for (const [name, second] of [
@@ -41,11 +48,11 @@ for (const [name, second] of [
   ["the second try gets no answer at all", answerError(500, { error: { message: "down" } })],
 ] as const) {
   test(`what was written before the failure stays, and one click asks again (${name})`, async () => {
-    const { chat, store, unmount } = await openChat();
+    const { chat, store, unmount, writtenShown } = await openChat();
     mock.answer(broken, second);
     await chat.send("哪个岗位适合我？");
     assert.ok(chat.runError.value);
-    await pause(50);
+    await writtenShown();
     const kept = [["user", "哪个岗位适合我？", false], ["assistant", WRITTEN, true]];
     assert.deepEqual(shape(chat.current.value!.messages), kept);
     assert.deepEqual(shape((await store.get(chat.current.value!.id)).messages), kept, "also after a relaunch");
@@ -62,10 +69,10 @@ for (const [name, second] of [
 }
 
 test("a new message after a broken answer works, and the model does not see half a sentence as its own", async () => {
-  const { chat, unmount } = await openChat();
+  const { chat, unmount, writtenShown } = await openChat();
   mock.answer(broken);
   await chat.send("哪个岗位适合我？");
-  await pause(50);
+  await writtenShown();
   mock.requests.length = 0;
   mock.answer(answerText("好的"));
   await chat.send("那就说重点");

@@ -30,7 +30,12 @@ const { LocalSyncStore } = await import("../src/desktop/main/sync/local-sync-sto
 const { JdSyncStore } = await import("../src/desktop/main/jd-library/jd-sync-store.js");
 const { jdFormInput } = await import("../src/desktop/main/jd-library/jd-change-mapping.js");
 const { parseJdForm, parseJdStatus } = await import("../src/desktop/main/jd-library/jd-ipc-validation.js");
-after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
+const opened: Store[] = [];
+// Windows refuses to delete a database that is still open.
+after(async () => {
+  for (const store of opened) store.close();
+  await rm(userData, { recursive: true, force: true, maxRetries: 5 });
+});
 
 const form: JdFormInput = {
   title: "后端开发工程师", rawText: "任职要求：\n熟悉 Go\n熟悉 MySQL\n有高并发经验优先",
@@ -40,6 +45,7 @@ const form: JdFormInput = {
 
 async function setup() {
   const store: Store = await LocalSyncStore.open("local://desktop", `user-${Math.random().toString(16).slice(2)}`);
+  opened.push(store);
   let writes = 0;
   const jds = new JdSyncStore(store, () => { writes += 1; });
   const add = async (input: JdFormInput = form) =>
