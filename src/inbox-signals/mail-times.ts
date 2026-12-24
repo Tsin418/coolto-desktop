@@ -112,8 +112,8 @@ function zoneFor(
   const after = zones.find((item) => item.index >= clock.end - 1);
   if (after && after.index <= nextClock && after.index - clock.end <= 14 &&
       ZONE_GAP.test(text.slice(clock.end, after.index))) return after;
-  return zones.findLast((item) => item.end <= clock.index && clock.index - item.end <= 6 &&
-    /^[\s,:()（）]*$/u.test(text.slice(item.end, clock.index)));
+  return zones.filter((item) => item.end <= clock.index && clock.index - item.end <= 6 &&
+    /^[\s,:()（）]*$/u.test(text.slice(item.end, clock.index))).at(-1);
 }
 
 function isDue(text: string, start: number, end: number): boolean {

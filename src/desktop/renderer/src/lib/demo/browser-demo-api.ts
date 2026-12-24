@@ -1,6 +1,7 @@
 import type { DesktopApi } from "@desktop/types";
 
 import { createDemoApplicationApi } from "./demo-application-api";
+import { createDemoApplyApi } from "./demo-apply-api";
 import { createDemoJobAssetsApi } from "./demo-job-assets-api";
 import { createDemoBrowserApi } from "./demo-browser-api";
 import { createDemoChatApis } from "./demo-chat-api";
@@ -123,6 +124,7 @@ export function createBrowserDemoApi(): DesktopApi {
       onOpenConversation: () => () => undefined,
     },
     library: createDemoLibraryApi(),
+    apply: createDemoApplyApi(),
     originalFiles: { saveCopy: async () => null, openCopy: async () => undefined, showCopy: async () => undefined },
     deliveryResumeFiles: {
       list: async () => [],

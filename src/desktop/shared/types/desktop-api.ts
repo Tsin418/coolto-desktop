@@ -84,6 +84,7 @@ import type { PreferenceDesktopApi } from "./preferences.js";
 import type { MaterialApi } from "./material.js";
 import type { OriginalFilesDesktopApi } from "./original-files.js";
 import type { JobAssetsDesktopApi } from "./job-assets.js";
+import type { ApplyDesktopApi } from "./apply.js";
 
 export interface DesktopApi {
   platform: DesktopPlatform;
@@ -141,6 +142,7 @@ export interface DesktopApi {
   };
   deliveryResumeFiles: DeliveryResumeFilesDesktopApi;
   jobAssets: JobAssetsDesktopApi;
+  apply: ApplyDesktopApi;
   experiences: {
     search(options?: ExperienceSearchOptions): Promise<ExperienceSearchResult>;
     get(experienceId: string): Promise<ExperienceDetail>;

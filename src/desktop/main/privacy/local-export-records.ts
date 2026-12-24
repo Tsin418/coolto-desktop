@@ -4,6 +4,7 @@ import { app } from "electron";
 
 import type { AgentTaskV1 } from "../../../agent-task/task-types.js";
 import type { AnswerVaultEntryV1 } from "../../../agent-task/answer-vault-types.js";
+import type { ApplyDraft } from "../../../apply/apply-types.js";
 import type { DeliveryResumeFileRepository } from "../../../delivery-resume-files/file-repository.js";
 import {
   toMaterialExportRecord, type MaterialExportRecordV1,
@@ -24,6 +25,7 @@ export interface LocalExportSources {
   drafts(): Promise<LocalResumeDraft[]>;
   tasks(): Promise<AgentTaskV1[]>;
   answers(): Promise<AnswerVaultEntryV1[]>;
+  applyDrafts(): Promise<ApplyDraft[]>;
   /** The open database; without it an export has no experiences either. */
   syncStore(): LocalSyncStore | undefined;
   deliveryFiles: Pick<DeliveryResumeFileRepository, "list" | "content">;
@@ -52,6 +54,7 @@ export async function readLocalExportRecords(
     (answers) => { payload.answers = answers.map(withoutForbiddenExportFields); },
     () => { unreadable += 1; },
   );
+  await sources.applyDrafts().then((drafts) => { payload.applyDrafts = drafts; }, () => { unreadable += 1; });
   const store = sources.syncStore();
   if (store) {
     // The experiences themselves are read, and a failure explained, with the business snapshot.

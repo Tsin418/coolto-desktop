@@ -1,3 +1,4 @@
+import { createElectronApplyDrafts } from "../apply/electron-apply-drafts.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { createElectronAgentHarness } from "../agent-task/create-electron-agent-harness.js";
 import { createElectronDeliveryResumeFiles } from "../delivery-resume-files/electron-delivery-resume-files.js";
@@ -37,6 +38,7 @@ function sourcesOf(services: UserServices): Omit<LocalExportSources, "syncStore"
     drafts: () => services.resumeDrafts.listReusableDrafts(),
     tasks: () => services.agentHarness.tasks.list(),
     answers: () => services.agentHarness.answers.all(),
+    applyDrafts: () => services.applyDrafts.all(),
     deliveryFiles: services.deliveryResumeFiles,
     materials: async () => services.material.ipc.repository,
   };
@@ -49,6 +51,7 @@ function ownerSources(apiBaseUrl: string, ownerId: string): Omit<LocalExportSour
     drafts: () => createElectronResumeDraftRepository(apiBaseUrl, ownerId).list(),
     tasks: async () => (await harness()).tasks.list(),
     answers: async () => (await harness()).answers.all(),
+    applyDrafts: () => createElectronApplyDrafts(apiBaseUrl, ownerId).all(),
     deliveryFiles: createElectronDeliveryResumeFiles(apiBaseUrl, ownerId),
     materials: () => MaterialFileRepository.openForOwner(ownerId, apiBaseUrl),
   };

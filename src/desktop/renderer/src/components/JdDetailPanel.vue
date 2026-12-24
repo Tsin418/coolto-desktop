@@ -2,6 +2,7 @@
 import { Briefcase, CheckCircle, Tag, XCircle } from "@lucide/vue";
 
 import type { JdArtifactData } from "../../../../desktop/shared/types";
+import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { translate } from "../i18n/locale";
 import { jdSourceLabel } from "../job-assets/jd-source-label";
 import { desktopApi } from "../lib/desktop-api";
@@ -65,7 +66,7 @@ function categoryLabel(value: string): string {
             <button
               class="small-secondary-button"
               type="button"
-              @click="desktopApi.shell.openExternal(data.sourceUrl!)"
+              @click="openPresentedBrowser(desktopApi, { url: data.sourceUrl! })"
             >
               {{ $t('打开来源页面') }}
             </button>

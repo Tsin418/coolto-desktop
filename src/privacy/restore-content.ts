@@ -9,6 +9,7 @@ export interface RestoreContent {
   materials: readonly unknown[];
   deliveryFiles: readonly unknown[];
   answers: readonly unknown[];
+  applyDrafts: readonly unknown[];
   /** Earlier texts by experience, oldest first. */
   experienceHistory: readonly unknown[];
 }
@@ -23,7 +24,7 @@ export function readRestoreContent(body: Buffer): RestoreContent {
   const business = new Map<string, PlainRecord[]>();
   const entries = plainList(cloud.entries);
   const lists = [local.drafts, local.conversations, local.materials, local.deliveryFiles, local.answers,
-    local.experienceHistory].map(plainList);
+    local.experienceHistory, local.applyDrafts].map(plainList);
   if (lists.reduce((total, list) => total + list.length, entries.length) > MAX_RECORDS) {
     throw new Error("导出内容的记录数超出限制");
   }
@@ -34,8 +35,8 @@ export function readRestoreContent(body: Buffer): RestoreContent {
     values.push(isPlainRecord(entry.value) ? entry.value : {});
     business.set(entry.kind, values);
   }
-  const [drafts, conversations, materials, deliveryFiles, answers, experienceHistory] = lists as [
-    unknown[], unknown[], unknown[], unknown[], unknown[], unknown[],
+  const [drafts, conversations, materials, deliveryFiles, answers, experienceHistory, applyDrafts] = lists as [
+    unknown[], unknown[], unknown[], unknown[], unknown[], unknown[], unknown[],
   ];
-  return { business, drafts, conversations, materials, deliveryFiles, answers, experienceHistory };
+  return { business, drafts, conversations, materials, deliveryFiles, answers, experienceHistory, applyDrafts };
 }

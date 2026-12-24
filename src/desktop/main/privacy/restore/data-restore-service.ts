@@ -11,6 +11,7 @@ import { readRestoreContent, type RestoreContent } from "../../../../privacy/res
 import type {
   RestoreCount, RestoreFileView, RestoreKind, RestorePreview, RestoreResult,
 } from "../../../shared/types/data-restore.js";
+import { planApplyDraftRestore } from "./apply-draft-plan.js";
 import { planBusinessRestore } from "./business-plan.js";
 import { planConversationRestore } from "./conversation-plan.js";
 import { planDraftRestore } from "./draft-plan.js";
@@ -26,6 +27,7 @@ const PARTS: readonly RestorePart[] = [
   planBusinessRestore,
   onItsOwn("material", planMaterialRestore, (content) => content.materials),
   onItsOwn("answer", planAnswerRestore, (content) => content.answers),
+  onItsOwn("apply_draft", planApplyDraftRestore, (content) => content.applyDrafts),
   planDraftRestore, planConversationRestore,
 ];
 

@@ -67,6 +67,8 @@ export interface ExportLocalPayload {
   experienceHistory?: unknown[];
   /** Answers the user confirmed for job application forms. */
   answers?: unknown[];
+  /** What the user wrote and chose for applying to each job. */
+  applyDrafts?: unknown[];
   /** Uploaded materials; the bytes are base64 inside the encrypted body. */
   materials?: unknown[];
   /** Original resumes kept for applications, with their bytes. */

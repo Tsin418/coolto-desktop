@@ -1,3 +1,4 @@
+import type { PostingDelivery } from "../apply/apply-types.js";
 import type { JdRequirement } from "../api/types.js";
 import type { ResumeLibraryEntry } from "../resume/library/types.js";
 import type {
@@ -37,6 +38,9 @@ export interface JobRepositoryJd {
   title: string;
   company: string | null;
   location: string | null;
+  /** What it pays and how to apply, as the posting says it or as the user corrected it. */
+  salary: string | null;
+  delivery: PostingDelivery;
   archived: boolean;
   targetRole: string | null;
   sourceKind: import("../jd/source.js").JdSourceKind;

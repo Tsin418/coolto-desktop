@@ -41,7 +41,7 @@ test("an export restores into an empty workspace of another computer, complete a
   const counts = await restoreFrom(fresh, file);
   for (const [kind, added] of Object.entries({
     profile: 1, preference: 1, experience: 1, jd: 1, resume: 1, application: 2, interview: 1, note: 1,
-    reminder: 1, draft: 1, conversation: 1, material: 1, delivery_file: 1, answer: 1,
+    reminder: 1, draft: 1, conversation: 1, material: 1, delivery_file: 1, answer: 1, apply_draft: 1,
   })) assert.deepEqual(counts[kind], { added, existing: 0, invalid: 0, noRoom: 0 }, kind);
 
   const [copy] = await fresh.deliveryFiles.list();
@@ -50,6 +50,9 @@ test("an export restores into an empty workspace of another computer, complete a
   for (const type of BUSINESS) {
     assert.deepEqual(plain(payloads(fresh, type), fresh, copy!.id), plain(payloads(old, type), old, saved.file.id), type);
   }
+  const letter = await fresh.applyDrafts.get(saved.jd.id);
+  assert.equal(letter.messages.email!.body, "您好");
+  assert.deepEqual(letter.resume, { kind: "file", id: copy!.id }, "the original resume has a new id here");
   // Read through the stores the pages use, not only as rows.
   assert.equal((await fresh.applications.getApplication(saved.applied.id)).status, "screening");
   assert.equal((await fresh.applications.getApplication(saved.withFile.id)).resumeFileId, copy!.id);
