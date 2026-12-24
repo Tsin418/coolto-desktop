@@ -1,4 +1,4 @@
-import { shallowReadonly, shallowRef } from "vue";
+import { onScopeDispose, shallowReadonly, shallowRef } from "vue";
 
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
 import { canTransitionApplication } from "../../../../tracker/application-status.js";
@@ -11,6 +11,8 @@ import { jobName } from "./today-text";
 
 /** What was just done, and how to take it back; the row it was done on is gone by then. */
 export interface TodayDone { text: string; undo?: () => Promise<void> }
+/** Long enough to read it and to press 撤销; afterwards it would only cover the list. */
+const DONE_SHOWN_MS = 12_000;
 export type InterviewOutcome = "advanced" | "rejected" | "waiting";
 
 /** One click is one saved change here, so each one can be taken back. */
@@ -19,15 +21,26 @@ export function useTodayActions(reload: () => Promise<void>) {
   const busyId = shallowRef<string>();
   const error = shallowRef<string>();
   const done = shallowRef<TodayDone>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onScopeDispose(() => clearTimeout(timer));
+
+  function show(result: TodayDone): void {
+    done.value = result;
+    announce(result.text);
+    timer = setTimeout(() => { done.value = undefined; }, DONE_SHOWN_MS);
+    // Under Node (tests) it would keep the process alive; browsers have no unref.
+    (timer as unknown as { unref?(): void }).unref?.();
+  }
 
   async function run(id: string, work: () => Promise<TodayDone | void>): Promise<boolean> {
     if (busyId.value) return false;
     busyId.value = id;
     error.value = undefined;
     done.value = undefined;
+    clearTimeout(timer);
     try {
       const result = await work();
-      if (result) { done.value = result; announce(result.text); }
+      if (result) show(result);
       return true;
     } catch (cause: unknown) {
       error.value = ipcErrorText(cause, "没有保存，请重试");
@@ -65,7 +78,7 @@ export function useTodayActions(reload: () => Promise<void>) {
 
   const snooze = (reminder: Reminder, until: number, label: string) => run(reminder.id, async () => {
     await saveReminder(reminder, { status: "scheduled", remindAt: new Date(until).toISOString(), deliveredAt: null });
-    return { text: translateFormat("会在{time}再提醒", { time: label }), undo: () => saveReminder(reminder, {}) };
+    return { text: translateFormat("{time}再提醒你", { time: label }), undo: () => saveReminder(reminder, {}) };
   });
 
   const markFollowedUp = (application: ApplicationRecord) => run(application.id, async () => {

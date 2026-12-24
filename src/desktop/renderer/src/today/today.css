@@ -8,8 +8,8 @@
 .today-header p { margin: 0; color: var(--muted); font-size: 12.5px; }
 .today-view .small-secondary-button, .today-view .small-primary-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
-.today-sidebar-button { display: none; }
-.sidebar-hidden .today-sidebar-button { display: grid; }
+.today-view .today-sidebar-button { display: none; }
+.sidebar-hidden .today-view .today-sidebar-button { display: grid; }
 
 .today-body { min-height: 0; overflow: auto; padding: 4px 20px 72px; }
 .today-body > * { max-width: 880px; margin-inline: auto; }
@@ -21,8 +21,11 @@
 .today-next > div { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
 .today-next h2 { margin: 0; font-size: 17px; line-height: 1.4; }
 .today-next p { margin: 4px 0 0; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
-.today-stages { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
-.today-stages li { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.today-stages { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none;
+  counter-reset: stage; }
+.today-stages li { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; counter-increment: stage; }
+.today-stages li:not(.done)::before { content: counter(stage); display: grid; place-items: center; width: 17px; height: 17px;
+  border-radius: 50%; background: var(--surface-strong); font-size: 11px; }
 .today-stages li.done { color: var(--success); }
 
 .today-section { margin-top: 26px; }
@@ -67,6 +70,6 @@
 .today-done p { margin: 0; overflow-wrap: anywhere; }
 .today-done .today-failed { color: var(--danger); }
 
-@media (max-width: 820px) { .today-sidebar-button { display: grid; }
+@media (max-width: 820px) { .today-view .today-sidebar-button { display: grid; }
   .today-header { padding-left: 14px; } .today-body { padding-inline: 14px; } }
 @media (forced-colors: active) { .today-next, .today-row, .today-done { border: 1px solid; } }
