@@ -23,10 +23,14 @@ test("an offer is accepted from the comparison, after one question, and can be t
   button("接受")!.props.onClick({});
   await settle();
   assert.deepEqual(saved, [], "the first press only asks");
-  button("确认接受")!.props.onClick({});
+  // The second press of a double click lands where the first one was.
+  button("确认接受")!.props.onClick({ detail: 2 });
+  await settle();
+  assert.deepEqual(saved, [], "a double click only asks");
+  button("确认接受")!.props.onClick({ detail: 1 });
   await settle(); await settle();
   assert.deepEqual(saved, ["accepted"]);
-  assert.match(view.root.text, /已接受 云帆 的 Offer/u);
+  assert.match(view.root.text, /已记为接受 云帆 的 Offer，记得回复对方/u, "nothing was sent to the employer");
   button("撤销")!.props.onClick({});
   await settle(); await settle();
   assert.deepEqual(saved, ["accepted", "none"]);

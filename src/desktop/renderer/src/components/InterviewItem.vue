@@ -77,7 +77,7 @@ async function copyCode(): Promise<void> {
       </div>
     </div>
     <nav>
-      <button v-if="outcomes && upcoming && !over" type="button" data-testid="interview-early-result" :aria-pressed="early"
+      <button v-if="outcomes && upcoming && !over && outcomes.early(item)" type="button" data-testid="interview-early-result" :aria-pressed="early"
         :aria-label="$t('提前记结果')" :title="$t('提前记结果')" @click="early = !early"><ClipboardCheck :size="14" aria-hidden="true" /></button>
       <button v-if="upcoming && item.scheduledAt && !over" type="button" data-testid="interview-reminder"
         :disabled="busy || reminder.saving.value" :aria-pressed="!silent" :aria-label="$t('面试前提醒我')"

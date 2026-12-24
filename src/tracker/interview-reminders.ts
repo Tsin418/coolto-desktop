@@ -45,6 +45,14 @@ export function needsResult(
       item.status !== "canceled" && item.roundNumber > interview.roundNumber);
 }
 
+/** May its result be written down before its time: not once the application or the round is past that. */
+export function answerableEarly(
+  interview: Interview, all: readonly Interview[], status: ApplicationStatus | undefined,
+): boolean {
+  const over = { ...interview, scheduledAt: new Date(0).toISOString(), durationMinutes: 0 };
+  return needsResult(over, all, status, Number.MAX_SAFE_INTEGER, Number.POSITIVE_INFINITY);
+}
+
 /**
  * Reminders that follow from the interviews themselves. Nothing is stored: a moved interview gets
  * new ones and a canceled one has none. Of those due before one interview only the latest is

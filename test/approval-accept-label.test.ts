@@ -15,5 +15,5 @@ test("the button of a card says what pressing it does", () => {
     label("experience.import"), label("browser.write_access"), label("browser.resume_upload"), label("agent_task.provision"),
     label("answer_vault.remove"), label("preference.change", "destructive", { preference: { action: "delete" } }),
     label("browser.submission_confirm", "external"), label("browser.submission_confirm"), label("something.new"),
-  ], ["保存", "允许填写", "放进网页", "开始", "删除", "删除", "去核对", "记为已投递", "确认"]);
+  ], ["保存", "允许填写", "放进网页", "开始", "删除", "删除", "我自己去提交", "记为已投递", "确认"]);
 });

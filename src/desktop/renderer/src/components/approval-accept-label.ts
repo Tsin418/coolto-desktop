@@ -28,6 +28,6 @@ export function approvalAcceptLabel(request: DesktopApprovalRequest): string {
   const { actionType, risk, preview } = request;
   if (actionType === "preference.change") return PREFERENCE[preview.preference?.action ?? ""] ?? "保存";
   // Before the user has sent it, there is something to check; afterwards, something to record.
-  if (actionType === "browser.submission_confirm") return risk === "external" ? "去核对" : "记为已投递";
+  if (actionType === "browser.submission_confirm") return risk === "external" ? "我自己去提交" : "记为已投递";
   return BY_ACTION[actionType] ?? "确认";
 }

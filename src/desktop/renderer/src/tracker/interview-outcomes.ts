@@ -1,7 +1,7 @@
 import { inject, provide, watch, type InjectionKey } from "vue";
 
 import type { ApplicationRecord, InterviewRound } from "@desktop/types";
-import { needsResult } from "../../../../tracker/interview-reminders.js";
+import { answerableEarly, needsResult } from "../../../../tracker/interview-reminders.js";
 import { useTodayActions } from "../today/use-today-actions";
 import { trackerNow } from "./tracker-clock";
 
@@ -10,6 +10,8 @@ type Actions = ReturnType<typeof useTodayActions>;
 export interface InterviewOutcomes extends Pick<Actions, "awaitOffer" | "busy" | "done" | "error" | "dismiss" | "undo"> {
   /** Over and nobody said how it went. */
   asks(item: InterviewRound): boolean;
+  /** The result may be written down before its time, on asking. */
+  early(item: InterviewRound): boolean;
   finish(item: InterviewRound, outcome: Parameters<Actions["finishInterview"]>[1]): void;
   missed(item: InterviewRound, reason: Parameters<Actions["missInterview"]>[1]): void;
   /** Opens the form for the round that comes after. */
@@ -39,6 +41,7 @@ export function provideInterviewOutcomes(input: {
     awaitOffer: actions.awaitOffer, next: input.next,
     asks: (item) => needsResult(item, input.interviews(), input.application(item.applicationId)?.status,
       trackerNow.value, Number.POSITIVE_INFINITY),
+    early: (item) => answerableEarly(item, input.interviews(), input.application(item.applicationId)?.status),
     finish: (item, outcome) => answer(item, (about) => actions.finishInterview(about, outcome)),
     missed: (item, reason) => answer(item, (about) => actions.missInterview(about, reason)),
   };

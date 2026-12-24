@@ -102,7 +102,7 @@ function dateLabel(value: string | null): string {
         </span>
       </div>
     </button>
-    <div v-if="ended && outcomes && !selecting" class="interview-outcome tracker-card-outcome" role="group" :aria-label="$t('这场面试结果如何')">
+    <div v-if="ended && outcomes && !selecting" class="interview-outcome tracker-card-outcome" role="group" :aria-label="`${application.companyName} · ${$t('这场面试结果如何')}`">
       <span>{{ $tf('第 {round} 轮结果', { round: ended.roundNumber }) }}</span>
       <InterviewOutcomeButtons :busy="busy || outcomes.busy.value.has(ended.id)"
         @finish="outcomes.finish(ended, $event)" @missed="outcomes.missed(ended, $event)" />

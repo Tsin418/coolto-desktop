@@ -19,12 +19,16 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; edit: [application: ApplicationRecord]; open: [applicationId: string] }>();
 const actions = useTodayActions(() => props.reload());
+/** The pressed button is gone; the keyboard stays with the question, on the harmless answer. */
+const vFocus = { mounted: (element: HTMLElement) => element.focus?.() };
 /** The offer whose "accept" was pressed once; the second press saves it. */
 const asked = shallowRef<string>();
 const now = Date.now();
 const wrapUp = computed(() => offerWrapUp(props.all, props.interviews, now));
 const accepted = computed(() => props.applications.some((item) => item.offer?.decision === "accepted"));
-function accept(application: ApplicationRecord): void {
+/** The second press of a double click lands where the first one was: it is no answer to the question. */
+function accept(application: ApplicationRecord, event: Partial<MouseEvent>): void {
+  if ((event.detail ?? 0) > 1) return;
   asked.value = undefined;
   void actions.acceptOffer(application);
 }
@@ -71,8 +75,8 @@ useEscapeLayer(() => true, () => emit("close"), { dialog: true });
                   <template v-if="!accepted && (application.offer?.decision ?? 'pending') === 'pending'">
                     <template v-if="asked === application.id">
                       <button class="primary-button" type="button" :disabled="actions.busy.value.has(application.id)"
-                        @click="accept(application)">{{ $t('确认接受') }}</button>
-                      <button class="secondary-button" type="button" @click="asked = undefined">{{ $t('取消') }}</button>
+                        @click="accept(application, $event)">{{ $t('确认接受') }}</button>
+                      <button v-focus class="secondary-button" type="button" @click="asked = undefined">{{ $t('取消') }}</button>
                     </template>
                     <button v-else class="secondary-button" type="button" :aria-label="`${$t('接受')} · ${application.companyName}`"
                       @click="asked = application.id">{{ $t('接受') }}</button>

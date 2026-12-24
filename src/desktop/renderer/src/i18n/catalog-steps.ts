@@ -29,4 +29,6 @@ export const stepsMessages: Record<string, string> = {
   "{count} 天后提醒你问结果": "You will be reminded to ask in {count} {count|day|days}",
   "提前记结果": "Record the result early",
   "第 {round} 轮结果": "Round {round} result",
+  "我自己去提交": "I will submit it myself",
+  "已记为接受 {company} 的 Offer，记得回复对方": "Marked {company}'s offer as accepted. Remember to reply to them.",
 };

@@ -53,3 +53,10 @@ test("before its time the result can be written down on asking", async () => {
   assert.equal(view.labels().includes("没面成"), false, "nobody has missed a talk that is still to come");
   view.unmount();
 });
+
+test("the group of result buttons on a card says whose round it is", async () => {
+  const over = await show("ApplicationCard", past);
+  const group = over.root.find((node) => node.props.role === "group")[0]!;
+  assert.match(String(group.props["aria-label"]), / · 这场面试结果如何$/u);
+  over.unmount();
+});

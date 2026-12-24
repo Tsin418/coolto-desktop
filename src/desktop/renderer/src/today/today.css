@@ -70,6 +70,8 @@
   max-width: calc(100% - 48px); margin-inline: auto; padding: 6px 8px 6px 16px; border-radius: 12px;
   background: var(--surface-float); box-shadow: var(--shadow-menu); font-size: 13px; }
 .today-done p { margin: 0; overflow-wrap: anywhere; }
+/* With three things to do, the text gives way; a button does not break in the middle of a word. */
+.today-done button { flex: none; white-space: nowrap; }
 .today-done .today-failed { color: var(--danger); }
 .today-tick { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--text); cursor: pointer; }
 /* In the application details it stands under the interviews instead of floating. */
