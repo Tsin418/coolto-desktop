@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Download, FileUp } from "@lucide/vue";
 import { computed } from "vue";
 
 import { translate } from "../i18n/locale";
@@ -9,8 +10,8 @@ import DialogSelect from "./DialogSelect.vue";
 
 const view = defineModel<TrackerViewMode>("view", { required: true });
 const order = defineModel<ApplicationOrder>("order", { required: true });
-defineProps<{ selecting?: boolean }>();
-defineEmits<{ select: [] }>();
+defineProps<{ selecting?: boolean; importing?: boolean; empty?: boolean }>();
+defineEmits<{ select: []; import: []; export: [] }>();
 const LABELS: Record<ApplicationOrder, string> = { updated: "最近更新", applied: "按投递日期", company: "按公司" };
 const options = computed(() => APPLICATION_ORDERS.map((value) => ({ value, label: translate(LABELS[value]) })));
 </script>
@@ -30,6 +31,15 @@ const options = computed(() => APPLICATION_ORDERS.map((value) => ({ value, label
       <span v-for="column in APPLICATION_BOARD_COLUMNS" :key="column.key" :class="`stage-${column.key}`">
         <i aria-hidden="true" />{{ $t(column.title) }}
       </span>
+    </div>
+    <div class="tracker-sheet-actions">
+      <button class="tracker-select-button icon-label" type="button" :disabled="importing" data-testid="sheet-open" @click="$emit('import')">
+        <FileUp :size="14" aria-hidden="true" />{{ $t('从表格导入') }}
+      </button>
+      <button class="tracker-select-button icon-label" type="button" :disabled="empty" :title="$t('导出成表格文件，Excel 可以直接打开')"
+        data-testid="sheet-export" @click="$emit('export')">
+        <Download :size="14" aria-hidden="true" />{{ $t('导出') }}
+      </button>
     </div>
   </div>
 </template>

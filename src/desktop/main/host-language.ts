@@ -76,6 +76,8 @@ const ENGLISH: Record<string, string> = {
   "导出": "Export",
   "导出简历 PDF": "Export resume PDF",
   "导出 Coolto 数据": "Export Coolto data",
+  "导出投递记录": "Export applications",
+  "投递记录": "applications",
   "选择 Coolto 导出文件": "Choose a Coolto export file",
   "打开": "Open",
   "另存原文件": "Save a copy of the original file",

@@ -3,6 +3,7 @@ import { ListChecks } from "@lucide/vue";
 import { computed, nextTick, ref, watch } from "vue";
 
 import type { JdFormInput, JdWriteProposal, JobRepositoryJd } from "@desktop/types";
+import { pastedLinks } from "../../../../jd/page/link-list";
 import { MAX_JD_REQUIREMENT_LINES } from "../../../../jd/requirement-lines";
 import type { PostingPart } from "../../../../jd/several-postings";
 import { useEscapeLayer } from "../composables/use-escape-layer";
@@ -18,6 +19,7 @@ import {
 import { jobOptionLabel } from "../job-assets/job-repository-labels";
 import { useJdSource } from "../job-assets/use-jd-source";
 import DialogMissing from "./DialogMissing.vue";
+import JdLinkList from "./JdLinkList.vue";
 import JdSourceHelp from "./JdSourceHelp.vue";
 
 const props = defineProps<{
@@ -75,6 +77,8 @@ const missing = computed(() => [
   ...form.value.rawText.trim() ? [] : ["岗位描述"], ...form.value.title.trim() ? [] : ["岗位名称"],
 ]);
 const valid = computed(() => !missing.value.length);
+/** A list of links is saved row by row; the fields of one job have no part in it. */
+const links = computed(() => props.jd ? [] : pastedLinks(form.value.rawText));
 const companyNote = computed(() => form.value.company.trim() ? undefined : "没有认出公司，建议填上，记录投递时要用。");
 
 // The pressed button is disabled while saving and loses the focus, so each answer places it anew.
@@ -150,14 +154,16 @@ function closeFromOutside(): void {
       <template v-else>
         <h2 id="jd-dialog-title">{{ jd ? $t('编辑岗位') : $t('添加岗位') }}</h2>
         <p v-if="jd">{{ $t('修改正文或要求后，用旧内容做的匹配报告会标为已失效，可以重新匹配。') }}</p>
-        <p v-else>{{ $t('粘贴岗位描述或岗位链接，能识别的内容会自动填好；只有描述和岗位名称必填。') }}</p>
+        <p v-else>{{ $t('粘贴岗位描述或岗位链接（几个链接可以一起粘），能识别的内容会自动填好；只有描述和岗位名称必填。') }}</p>
         <div class="tracker-form-stack">
           <label>
             <span>{{ $t('岗位描述') }} *</span>
-            <textarea ref="textInput" v-model="form.rawText" autofocus rows="8" maxlength="50000" required @paste="onPaste" />
+            <textarea ref="textInput" v-model="form.rawText" autofocus :rows="links.length ? 5 : 8" maxlength="50000" required @paste="onPaste" />
           </label>
         </div>
+        <JdLinkList v-if="links.length" :links="links" @saved="emit('listed')" />
         <JdSourceHelp
+          v-else
           :link="link"
           :reading="reading"
           :notice="notice"
@@ -170,13 +176,13 @@ function closeFromOutside(): void {
           @saved="emit('listed')"
           @opened="leaveForBrowser"
         />
-        <div class="tracker-form-grid jd-form-grid">
+        <div v-if="!links.length" class="tracker-form-grid jd-form-grid">
           <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
           <label><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300" @input="onInput('company')" /></label>
           <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" @input="onInput('location')" /></label>
           <label><span>{{ $t('岗位链接') }}</span><input ref="linkInput" v-model="form.sourceUrl" inputmode="url" maxlength="4096" placeholder="https://" @input="onInput('sourceUrl')" /></label>
         </div>
-        <details class="tracker-form-more">
+        <details v-if="!links.length" class="tracker-form-more">
           <summary>{{ $t('岗位要求') }} · {{ requirementText }}</summary>
           <div class="tracker-form-stack">
             <label>
@@ -195,14 +201,14 @@ function closeFromOutside(): void {
       </template>
       <p v-if="shownError" class="tracker-dialog-error" role="alert">{{ shownError }}</p>
       <div class="dialog-actions">
-        <DialogMissing v-if="!proposal" :missing="missing" :note="companyNote" />
+        <DialogMissing v-if="!proposal && !links.length" :missing="missing" :note="companyNote" />
         <button class="secondary-button" type="button" :disabled="busy" @click="proposal ? emit('back') : emit('close')">
-          {{ proposal ? $t('返回修改') : $t('取消') }}
+          {{ proposal ? $t('返回修改') : links.length ? $t('关闭') : $t('取消') }}
         </button>
         <button v-if="proposal && duplicate" ref="existingButton" class="secondary-button" type="button" :disabled="busy" @click="emit('existing', duplicate.jdId)">
           {{ $t('打开已有岗位') }}
         </button>
-        <button ref="saveButton" class="primary-button" type="submit" :disabled="busy || !valid">
+        <button v-if="!links.length" ref="saveButton" class="primary-button" type="submit" :disabled="busy || !valid">
           {{ busy ? $t('正在保存…') : proposal ? $t('仍然保存') : $t('保存') }}
         </button>
       </div>

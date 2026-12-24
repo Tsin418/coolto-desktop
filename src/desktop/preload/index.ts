@@ -132,6 +132,7 @@ const api: DesktopApi = {
     executeProposal: (proposalId) =>
       ipcRenderer.invoke("applications:execute-proposal", proposalId),
     restoreDeleted: (applicationId) => ipcRenderer.invoke("applications:restore-deleted", applicationId),
+    saveSheet: (content) => ipcRenderer.invoke("applications:save-sheet", content),
   },
   tracker: {
     detail: (applicationId) => ipcRenderer.invoke("tracker:detail", applicationId),

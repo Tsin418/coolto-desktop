@@ -33,8 +33,8 @@ export const jobMessages: Record<string, string> = {
     "“{title}” is already saved ({reason}). Open it, or save another one anyway.",
   "修改正文或要求后，用旧内容做的匹配报告会标为已失效，可以重新匹配。":
     "If you change the text or requirements, match reports made from the old content are marked outdated. You can match again.",
-  "粘贴岗位描述或岗位链接，能识别的内容会自动填好；只有描述和岗位名称必填。":
-    "Paste the job description or a job link. What can be recognized is filled in. Only the description and title are required.",
+  "粘贴岗位描述或岗位链接（几个链接可以一起粘），能识别的内容会自动填好；只有描述和岗位名称必填。":
+    "Paste a job description or job links (several at once work). What can be recognised is filled in; only the description and title are required.",
   "读取这个链接": "Read this link",
   "在内置浏览器打开": "Open in the built-in browser",
   "选择岗位": "Choose a job",

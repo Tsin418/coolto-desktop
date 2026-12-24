@@ -1,0 +1,69 @@
+/* Importing and exporting applications as a table */
+.sheet-bar {
+  margin: 0 20px 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12px;
+}
+.sheet-bar span { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+.sheet-bar.failed span { color: var(--danger); }
+.sheet-bar progress { width: 180px; accent-color: var(--text); }
+.sheet-bar .secondary-button { min-height: 30px; font-size: 12px; }
+
+.sheet-dialog { width: min(640px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; gap: 10px; }
+.sheet-dialog.previewing { width: min(1180px, 100%); height: calc(100vh - 48px); }
+.sheet-dialog h2, .sheet-dialog p { margin: 0; }
+.sheet-paste {
+  min-height: 160px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: pre;
+  tab-size: 12;
+  resize: vertical;
+}
+.sheet-dialog .dialog-actions { flex: none; margin-top: 0; }
+.sheet-pick { margin-right: auto; }
+
+.sheet-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--muted); font-size: 12px; }
+.sheet-summary label { display: inline-flex; align-items: center; gap: 6px; }
+.sheet-table { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.sheet-table table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.sheet-table th, .sheet-table td { min-width: 120px; padding: 4px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.sheet-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); font-weight: 500; }
+.sheet-table th small, .sheet-table td small {
+  display: block;
+  max-width: 180px;
+  padding: 2px 8px 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dialog-card .sheet-table input:not([type="checkbox"]), .dialog-card .sheet-table select { height: 30px; border-radius: 7px; font-size: 12px; }
+.dialog-card .sheet-table input:not([type="checkbox"]) { padding: 0 8px; border-color: transparent; background: transparent; }
+.dialog-card .sheet-table input:not([type="checkbox"]):focus { border-color: var(--muted); background: var(--bg); }
+.dialog-card .sheet-table select { padding-left: 8px; }
+.sheet-table .sheet-tick { min-width: 0; width: 34px; padding: 8px; }
+.sheet-table th.sheet-note, .sheet-table td.sheet-note { min-width: 104px; }
+.sheet-note span { display: block; padding: 6px 4px 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.sheet-note span.blocking { color: var(--danger); }
+.sheet-table .unused input { color: var(--muted); }
+.sheet-table tr.unticked td { background: var(--surface); }
+.sheet-empty { padding: 16px; color: var(--muted); font-size: 12px; text-align: center; }
+.sheet-pages { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 12px; }
+.sheet-pages .secondary-button { min-height: 28px; font-size: 12px; }
+
+.tracker-sheet-actions { display: flex; flex: none; gap: 2px; }
+.tracker-sheet-actions button { white-space: nowrap; }
+.tracker-sheet-actions button:disabled { opacity: 0.5; }
