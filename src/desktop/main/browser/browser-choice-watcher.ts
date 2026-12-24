@@ -89,7 +89,7 @@ function readChoiceField(
     (el.tagName === 'INPUT' ? el.readOnly : !plain);
   const group = inMenu ? null : answerGroup(el);
   if (group && !group.getAttribute('data-fill-id')) group.setAttribute('data-fill-id', 'grp-' + el.getAttribute('data-fill-id'));
-  const picked = group && Array.from(group.querySelectorAll('button,[role="button"]')).find((item) => isAnswerButton(item) && isPicked(item));
+  const picked = group && answersIn(group).find(isPicked);
   const answers = group ? { question: askedBy(group).slice(0, 200), groupId: group.getAttribute('data-fill-id'),
     before: picked ? labelText(picked.innerText) : '' } : null;
   // A <button> has a value too, an empty one; what it answers is its text.

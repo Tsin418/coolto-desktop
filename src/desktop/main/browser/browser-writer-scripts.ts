@@ -92,7 +92,7 @@ ${FIELD_SEEN_SCRIPT}
     // A field whose name cannot be read may be a password: its value stays on the page.
     const masked = typedValueField(el, type) && (name === null || isSensitiveField(el, label));
     const text = masked ? '' : (el.tagName === 'SELECT' ? '' : el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
-    const group = isPlain ? null : fact(() => answerGroup(el), null);
+    const group = fact(() => answerGroup(el), null);
     const field = isPlain ? !floatingLayer(el) : typedValueField(el, type) || isCheck(el, type) ||
       type === 'file' || el.getAttribute('role') === 'combobox' || el.hasAttribute('aria-haspopup');
     const summary = {
@@ -105,7 +105,8 @@ ${FIELD_SEEN_SCRIPT}
       required: field ? fact(() => isRequired(el), el.hasAttribute('required')) : false,
     };
     if (type) summary.inputType = type;
-    if (group) return { ...summary, checked: isPicked(el), required: fact(() => isRequired(group), false) };
+    if (group) return { ...summary, ...(isPlain ? { label: text.slice(0, 200) } : {}),
+      checked: isPicked(el), required: fact(() => isRequired(group), false) };
     if (!field) {
       if (el.tagName === 'INPUT' && el.value) summary.currentValue = String(el.value).slice(0, 500);
       return summary;
@@ -143,6 +144,13 @@ ${FIELD_SEEN_SCRIPT}
   visit(document);
   // The visible half of a field that is already listed by its keyboard half.
   const triggers = new Set(found.filter(({ el }) => fact(() => isKeyboardField(el) && isClipped(el), false)).map(({ el }) => visibleTrigger(el)));
+  // Likewise the drawn box around a native radio or checkbox: one answer is listed once, under its own name.
+  const listed = new Set(found.map(({ el }) => el));
+  for (const { el } of found) {
+    if (el.tagName === 'INPUT' || !['checkbox', 'radio', 'switch'].includes(el.getAttribute('role'))) continue;
+    const inner = el.querySelectorAll('input[type="checkbox"],input[type="radio"]');
+    if (inner.length === 1 && listed.has(inner[0])) triggers.add(el);
+  }
   for (let at = found.length - 1; at >= 0; at -= 1) if (triggers.has(found[at].el)) found.splice(at, 1);
   const kept = new Set([0, 1, 2].flatMap((rank) => found.filter((item) => item.rank === rank)).slice(0, ${maxElements}));
   return found.filter((item) => kept.has(item)).map((item) => describe(item.el, item.isPlain));

@@ -29,7 +29,7 @@ export async function readFieldKind(contents: WebContents, fillId: string): Prom
   if (el.tagName === 'BUTTON' || type || role === 'button') return answersHere() ? 'button' : 'action';
   const leads = el.tagName === 'A' && !/^(?:javascript:.*|#?)$/i.test(el.getAttribute('href') || '');
   if (leads || ['link', 'menuitem', 'tab'].includes(role)) return 'action';
-  return 'list';
+  return answersHere() ? 'button' : 'list';
 })()`);
   return ["text", "list", "check", "button", "action", "file"].find((item) => item === kind) as BrowserFieldKind | undefined ?? "missing";
 }

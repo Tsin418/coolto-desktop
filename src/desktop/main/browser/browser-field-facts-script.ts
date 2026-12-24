@@ -101,11 +101,22 @@ export const FIELD_FACTS_SCRIPT = `
     const legend = box.tagName === 'FIELDSET' && box.querySelector('legend');
     return legend && labelText(legend.innerText) || captionOf(box);
   };
+  /** A card or tag drawn as an answer, one of a row of alike ones, with no input behind it. */
+  const isAnswerCard = (el) => {
+    const kind = ['DIV', 'SPAN', 'LI'].includes(el.tagName) && String(el.getAttribute('class') || '').split(/\\s+/)[0];
+    if (!kind || !/radio|check|option|chip|tag|choice/i.test(kind) || el.getAttribute('role') || !up(el) || isFloating(up(el)) ||
+      labelText(el.innerText).length > 20 || el.querySelector('input,textarea,select,button,a')) return false;
+    const alike = Array.from(up(el).children).filter((item) => item.tagName === el.tagName &&
+      String(item.getAttribute('class') || '').split(/\\s+/)[0] === kind);
+    return alike.length > 1 && alike.length <= 12 && styleOf(el).cursor === 'pointer';
+  };
+  const answersIn = (box) => Array.from(box.querySelectorAll('button,[role="button"],div,span,li'))
+    .filter((item) => isAnswerButton(item) || isAnswerCard(item));
   const answerGroup = (el) => {
-    let box = isAnswerButton(el) ? up(el) : null;
+    let box = isAnswerButton(el) || isAnswerCard(el) ? up(el) : null;
     for (let depth = 0; box && depth < 3; depth += 1, box = up(box)) {
       if ((up(box) || box).querySelector('[contenteditable="true"]')) return null;
-      if (Array.from(box.querySelectorAll('button,[role="button"]')).filter(isAnswerButton).length > 1) return askedBy(box) ? box : null;
+      if (answersIn(box).length > 1) return askedBy(box) ? box : null;
     }
     return null;
   };
@@ -118,7 +129,9 @@ export const FIELD_FACTS_SCRIPT = `
   /** A repeated block of one question: counted only when no block of several says more. */
   const loneAt = (at) => {
     const parent = at && up(at);
-    if (!parent || at.tagName === 'LABEL' || fieldsIn(at).length !== 1 || !at.querySelector('label')) return 0;
+    // One answer of a question is no block of its own.
+    if (!parent || at.tagName === 'LABEL' || fieldsIn(at).length !== 1 || !at.querySelector('label') ||
+      ['radio', 'checkbox'].includes(fieldsIn(at)[0].type)) return 0;
     const same = Array.from(parent.children || []).filter((item) => item.tagName === at.tagName &&
       String(item.className) === String(at.className) && fieldsIn(item).length === 1 && asks(item) === asks(at));
     return same.length > 1 ? same.indexOf(at) + 1 : 0;

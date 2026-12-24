@@ -10,12 +10,21 @@ const MAX_OPEN = 40;
 export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
   const open = new Map<string, OpenField & { choice: boolean }>();
   const answered = new Set<string>();
+  const sections = new Map<string, Set<string>>();
+  for (const field of fields) {
+    const asked = sections.get(questionOf(field)) ?? new Set<string>();
+    sections.set(questionOf(field), asked.add(field.section ?? ""));
+  }
   for (const field of fields) {
     const isChoice = field.checked !== undefined;
-    const question = isChoice ? field.text || field.label : field.label || field.placeholder;
-    if (!question) continue;
-    const name = clean(field.section && !question.includes(field.section)
-      ? `${field.section} / ${question}` : question);
+    const question = questionOf(field);
+    // A link about equal opportunity, or a button such as "Clear", asks nothing.
+    if (!question || !isChoice && !field.required && (field.elementType === "a" || field.elementType === "button" &&
+      field.label === field.text)) continue;
+    // A long heading is named only where it tells two like questions apart: it would hide the question.
+    const section = field.section ?? "";
+    const name = clean(section && !question.includes(section) && (section.length <= 24 || sections.get(question)!.size > 1)
+      ? `${section.slice(0, 30)} / ${question}` : question);
     const has = isChoice ? field.checked : !!field.currentValue?.trim();
     // One checked choice answers its group. A filled field says nothing about another of the same name.
     if (has) { if (isChoice) answered.add(name); }
@@ -32,6 +41,10 @@ export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
   }
   return [...open.values()].filter((field) => !field.choice || !answered.has(field.label))
     .map(({ choice: _choice, ...field }) => field).slice(0, MAX_OPEN);
+}
+
+function questionOf(field: RawFieldSummary): string {
+  return (field.checked !== undefined ? field.text || field.label : field.label || field.placeholder) ?? "";
 }
 
 function clean(label: string): string {
