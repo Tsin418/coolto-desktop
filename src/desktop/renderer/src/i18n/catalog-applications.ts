@@ -1,6 +1,7 @@
 /** English of the application tracker: recording, the board, interviews, offers and statistics. */
 export const applicationsMessages: Record<string, string> = {
   // Recording an application
+  "投递信息不完整或格式不对，请检查后再保存": "Some details of this application are missing or not valid. Check them and save again",
   "公司和岗位必填，其他可以之后再补。": "Company and role are required. Add the rest later if you like.",
   "这个岗位已经有投递记录，确认是又投了一次再保存。": "This job already has an application. Save only if you applied again.",
   "仍要保存": "Save anyway",
