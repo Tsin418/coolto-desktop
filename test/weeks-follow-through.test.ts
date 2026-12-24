@@ -30,6 +30,13 @@ test("after an offer is accepted, the other offers and interviews are listed and
   assert.deepEqual(found.followUps, []);
 });
 
+test("an interview listed to be wrapped up is not listed a second time, unless it is today", () => {
+  const found = agenda([accepted(), application("远山", { status: "interviewing" })],
+    [interview("later", "远山"), interview("today", "远山", { roundNumber: 2, scheduledAt: new Date(NOW + 3_600_000 * 3).toISOString() })]);
+  assert.deepEqual(found.wrapUp?.interviews.map((item) => item.interview.id), ["today", "later"]);
+  assert.deepEqual(found.interviews.map((item) => item.interview.id), ["today"]);
+});
+
 test("an application sent after the acceptance starts a new search and is followed up as before", () => {
   const later = application("新公司", { appliedAt: new Date(NOW - 12 * 86_400_000).toISOString() });
   const found = agenda([application("云帆", { status: "offer", offer: { decision: "accepted" }, updatedAt: at(-15) }), later]);

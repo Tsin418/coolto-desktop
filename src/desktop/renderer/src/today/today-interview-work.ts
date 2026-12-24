@@ -26,7 +26,7 @@ export async function outcomeWork({ application, interview }: Ended, outcome: In
   }
   return {
     text: translateFormat(OUTCOME_TEXT[outcome], { job: jobName(application) }),
-    ...(outcome === "advanced" ? { next: application.id } : {}),
+    ...(outcome === "advanced" ? { next: application.id, round: interview.id } : {}),
     // Taken back from the last one on: the status of the application first.
     undo: undoAll([() => saveInterview(interview, interview.status), ...moves ? [moveBack] : []]),
   };

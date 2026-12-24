@@ -372,7 +372,8 @@ test("after a round is passed, the next one can be written down from there", asy
   });
   await page.click("进入下一轮");
   await page.click("记下一轮");
-  assert.ok(page.events.includes("openApplication 云帆"));
+  // With the round that ended, so the details open at the schedule, where the next one is added.
+  assert.ok(page.events.some((event) => event.startsWith("openApplication 云帆 ")));
   page.unmount();
 });
 

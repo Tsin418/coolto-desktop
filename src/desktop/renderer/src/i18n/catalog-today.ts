@@ -77,7 +77,7 @@ export const todayMessages: Record<string, string> = {
   "天没动静": "quiet days",
   "已投递，{count} 天没有动静": "Applied, no news for {count} {count|day|days}",
   "已联系，{count} 天没有动静": "In contact, no news for {count} {count|day|days}",
-  "面试过，{count} 天没有消息": "Interviewed, no news for {count} {count|day|days}",
+  "面试阶段，{count} 天没有消息": "At the interview stage, no news for {count} {count|day|days}",
   "写一句跟进": "Write a follow-up",
   "已跟进": "Followed up",
   "标为无回应": "Mark as no response",

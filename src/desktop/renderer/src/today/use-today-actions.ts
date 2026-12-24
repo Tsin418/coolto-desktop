@@ -18,6 +18,8 @@ export interface TodayDone {
   undo?: () => Promise<void>;
   /** The application to open for what comes after, such as writing down the next round. */
   next?: string;
+  /** The round that just ended; the details open at the schedule, next to it. */
+  round?: string;
   /** Says what did not work; it stays until it is closed. */
   stays?: true;
 }

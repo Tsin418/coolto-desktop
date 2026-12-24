@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ClipboardPaste, Menu } from "@lucide/vue";
-import { computed, nextTick } from "vue";
+import { computed, nextTick, shallowRef } from "vue";
 
 import HeldSubmissions from "../agent-tasks/HeldSubmissions.vue";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
@@ -48,6 +48,8 @@ const emit = defineEmits<{
 
 const { agenda, data, error, load } = useToday();
 const actions = useTodayActions(load);
+/** The end of the page, for what only says that all is well. */
+const tail = shallowRef<HTMLElement>();
 const { busy, done, error: saveError } = actions;
 
 const setup = computed(() => ({
@@ -101,10 +103,9 @@ function go(): void {
 
       <template v-if="agenda && step">
         <TodayNextStep :step="step" :setup="setup" @go="go" />
-        <MailFoundNotices :api="desktopApi" :now="trackerNow" :offer="setup.hasApplications" @open="emit('pasteNotice', $event)" />
+        <MailFoundNotices :api="desktopApi" :now="trackerNow" :offer="setup.hasApplications" :tail="tail" @open="emit('pasteNotice', $event)" />
         <TodayWrapUp v-if="agenda.wrapUp" :wrap-up="agenda.wrapUp" :busy="busy" :now="trackerNow"
           @open="emit('openApplication', $event)" @close="actions.wrapUp" />
-        <TodayCompanyNews @open="emit('findJobs')" />
         <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow"
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"
@@ -120,13 +121,15 @@ function go(): void {
           <HeldSubmissions :api="desktopApi" @open-page="openPage" @count="$event !== data!.held.length && load()" /></div>
         <TodayFollowUps :items="agenda.followUps" :busy="busy" @open="emit('openApplication', $event)"
           @write="emit('writeFollowUp', $event)" @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
+        <TodayCompanyNews @open="emit('findJobs')" />
         <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :reasons="data!.reasons"
           @apply="emit('apply', $event)" @apply-many="emit('applyMany', $event)" @all="emit('myJobs')" />
+        <div ref="tail" />
       </template>
     </div>
 
     <TodayDoneBar :done="done" :error="saveError" :next-label="$t('记下一轮')"
-      @next="emit('openApplication', $event)" @undo="actions.undo" @dismiss="actions.dismiss" />
+      @next="emit('openApplication', $event, done?.round)" @undo="actions.undo" @dismiss="actions.dismiss" />
   </section>
 </template>
 
