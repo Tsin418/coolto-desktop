@@ -11,8 +11,8 @@ export const savedLocallyMessages: Record<string, string> = {
     "This content comes from your profile or experience library. To keep both consistent, it cannot be edited only in this resume.",
   "求职数据": "Job search data",
   "确认并保存": "Confirm and save",
-  "“{company} · {role}”会从这台电脑上删除；关联的 JD 和简历不会被删除。":
-    "“{company} · {role}” will be deleted from this computer. The linked JD and resume will not be deleted.",
+  "“{company} · {role}”会从这台电脑上删除；保存的岗位和简历不会被删除。":
+    "“{company} · {role}” will be deleted from this computer. The saved job and resume will not be deleted.",
   "当前状态": "Current status",
   "当前状态与状态历史不一致，请刷新后再操作。":
     "The current status does not match the status history. Refresh before continuing.",
