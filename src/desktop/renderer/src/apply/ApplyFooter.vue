@@ -66,7 +66,7 @@ const already = computed(() => last.value
       <button :class="started || repeated !== undefined ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
         <component :is="main.icon" :size="15" aria-hidden="true" />{{ $t(busy === 'start' ? '正在准备…' : main.label) }}
       </button>
-      <button v-if="way === 'web' && job.sourceUrl && repeated === undefined" class="secondary-button icon-label" type="button"
+      <button v-if="(way === 'web' || way === 'referral') && job.sourceUrl && repeated === undefined" class="secondary-button icon-label" type="button"
         :disabled="Boolean(busy)" :title="$t('打开申请页面，用你的资料填写；每一项由你核对，提交由你自己点')" @click="actions.fillForm">
         <SquarePen :size="15" aria-hidden="true" />{{ $t('帮我填这张表') }}
       </button>

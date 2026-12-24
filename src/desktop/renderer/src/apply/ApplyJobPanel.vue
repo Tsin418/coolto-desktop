@@ -85,7 +85,7 @@ function writeResume(): void {
           v-if="way === 'email'" v-model:recipient="recipient" v-model:attachment-name="attachmentName"
           :subject="text.text.value.subject" :emails="ready.emails" :job-name="jobName"
           @update:subject="text.edit({ subject: $event })" @copy="actions.copy"
-          :has-resume="Boolean(resume)" :busy="Boolean(actions.busy.value)" @copy-file="actions.copyResumeFile" @show-file="actions.showResumeFile"
+          :has-resume="Boolean(resume)" :exported="Boolean(actions.exported.value)" :busy="Boolean(actions.busy.value)" @copy-file="actions.copyResumeFile" @show-file="actions.showResumeFile"
         />
         <ApplyTextEditor :key="way" :way="way" :text="text" @copy="actions.copy" />
         <ApplyAnswers v-if="way === 'web'" :url="job.sourceUrl" @copy="actions.copy" />

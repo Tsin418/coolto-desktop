@@ -15,6 +15,8 @@ const props = defineProps<{
   /** Brackets in the name of the job are not gaps. */
   jobName: string;
   hasResume: boolean;
+  // The resume row above already offers to show an exported file.
+  exported: boolean;
   busy: boolean;
 }>();
 /** Not on Linux, which has no common way to put a file on the clipboard. */
@@ -66,7 +68,7 @@ const hint = computed(() => open.value.length
       <button v-if="copiesFiles" class="small-secondary-button icon-label" type="button" :disabled="busy" @click="$emit('copyFile')">
         <Files :size="14" aria-hidden="true" />{{ $t('复制简历文件') }}
       </button>
-      <button class="small-secondary-button icon-label" type="button" :disabled="busy" @click="$emit('showFile')">
+      <button v-if="!exported" class="small-secondary-button icon-label" type="button" :disabled="busy" @click="$emit('showFile')">
         <FolderOpen :size="14" aria-hidden="true" />{{ $t('在文件夹里显示简历') }}
       </button>
     </div>
