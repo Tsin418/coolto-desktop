@@ -148,7 +148,8 @@ npm run export:decrypt -- "<导出文件>" "<输出文件.json>"
 | --- | --- |
 | Agent 处理任务 | 你配置的模型接口。内容包括当前对话，以及任务需要的经历、JD、简历或材料文字 |
 | 你给出岗位或网页链接 | 该网站 |
-| 读取公开岗位 | Greenhouse 或 Lever 的公开接口 |
+| 搜索岗位 | 腾讯、滴滴、百度的招聘网站，国家大学生就业服务平台，Workable，Himalayas，Jobicy，香港政府职位的公开接口。只发送关键词和城市，不经过模型 |
+| 查看你关注的公司，或后台任务读取岗位 | 该公司的公开招聘页（Greenhouse、Lever、Ashby、SmartRecruiters、Workday、Workable、Recruitee、Personio、Teamtailor、Moka）。关注的公司在应用打开时每 6 小时看一次，可以关掉 |
 | 使用内置浏览器 | 你或 Agent 打开的网站；在地址栏输入非网址内容会用必应搜索 |
 | 连接 Gmail 或 Outlook（可选） | Google 或微软，只申请读取权限。需要在设置里填你自己的 OAuth 客户端 ID |
 | 你点击「检查更新」（仅安装版） | GitHub Releases。启动时不检查，下载和安装也要你分别点击 |
@@ -171,7 +172,7 @@ npm run export:decrypt -- "<导出文件>" "<输出文件.json>"
 
 - **没有面试训练或模拟面试。** 投递记录里的「面试」只是日程和笔记。
 - **不会记住各招聘网站的表单字段。** 应用可以保存你确认过的常用答案，但没有按网站记忆表单结构的功能。
-- **招聘网站支持有限。** BOSS 直聘、JobsDB 香港和 LinkedIn 都只是「候选」：Agent 只能读取和做匹配，不能填写、上传或提交。Greenhouse 和 Lever 只用来查找岗位，不是已验证的投递渠道。详见[站点支持边界](local-docs/site-support-boundary.md)。
+- **招聘网站支持有限。** BOSS 直聘、JobsDB 香港和 LinkedIn 都只是「候选」：Agent 只能读取和做匹配，不能填写、上传或提交。搜索岗位用到的公开来源只用来查找岗位，不是已验证的投递渠道。详见[站点支持边界](local-docs/site-support-boundary.md)。
 - **填表只在仓库自带的本地测试页面上验收过**，请在提交前自己检查一遍。
 - **邮箱连接要自备客户端 ID。** Google 的测试模式每 7 天需要重新授权，Outlook 需要 Azure 账号。最简单的办法是把邮件内容粘贴进对话或投递追踪，或拖入 `.eml` 文件，不用任何设置。邮箱只在应用打开时检查。
 - 对话附件单个文件不超过 20 MB。扫描版 PDF 没有文字层，请放进材料库识别文字，并核对识别结果。

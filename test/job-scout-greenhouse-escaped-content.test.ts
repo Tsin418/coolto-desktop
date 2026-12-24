@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fetchGreenhouseJobs } from "../src/job-scout/greenhouse-job-source.js";
-import { fetchLeverJobs } from "../src/job-scout/lever-job-source.js";
 import {
   decodeHtmlEntitiesOnce,
   plainText,
-} from "../src/job-scout/job-source-fetch.js";
+} from "../src/job-scout/job-source-text.js";
+import { readGreenhouse, readLever } from "./support/job-board-listings.js";
 
 const response = (value: unknown) => new Response(JSON.stringify(value), {
   status: 200,
@@ -21,7 +20,7 @@ const ESCAPED_CONTENT =
   "&lt;p&gt;Need &amp;lt;5 years&lt;/p&gt;&lt;/div&gt;";
 
 test("Greenhouse escaped content is decoded before tags are stripped", async () => {
-  const result = await fetchGreenhouseJobs("example", "Acme", async () =>
+  const result = await readGreenhouse("example", async () =>
     response({ jobs: [{
       id: 7, title: "Backend Engineer", location: { name: "Remote" },
       content: ESCAPED_CONTENT,
@@ -37,7 +36,7 @@ test("Greenhouse escaped content is decoded before tags are stripped", async () 
 });
 
 test("Greenhouse unescaped content still yields plain text", async () => {
-  const result = await fetchGreenhouseJobs("example", "Acme", async () =>
+  const result = await readGreenhouse("example", async () =>
     response({ jobs: [{
       id: 8, title: "Engineer",
       content: "<p>Build &amp; scale APIs</p>",
@@ -58,7 +57,7 @@ test("decodeHtmlEntitiesOnce undoes exactly one level of escaping", () => {
 
 test("shared plainText keeps Lever's unescaped HTML fallback intact", async () => {
   assert.equal(plainText("<p>Need &lt;5 years</p>"), "Need <5 years");
-  const lever = await fetchLeverJobs("example", "Beta", async () =>
+  const lever = await readLever("example", async () =>
     response([{ id: "job-2", text: "Platform Engineer",
       hostedUrl: "https://jobs.lever.co/beta/job-2",
       description: "<p>Need &lt;5 years &amp; Go</p>",

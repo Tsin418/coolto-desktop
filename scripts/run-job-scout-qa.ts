@@ -5,6 +5,8 @@ import {
   AgentHarnessStateRepository,
   MemoryAgentHarnessStatePersistence,
 } from "../src/agent-task/agent-harness-state-repository.js";
+import { CompanyBoards } from "../src/job-search/board-reader.js";
+import { PoliteJobFetcher } from "../src/job-search/job-reader.js";
 import { JobScoutController } from "../src/job-scout/job-scout-controller.js";
 
 const ownerId = "job-scout-qa";
@@ -31,7 +33,9 @@ await services.grants.create({
   confirmedByUserAt: new Date(now).toISOString(),
 });
 await services.tasks.startRun({ taskId: task.id, wakeCause: "user" });
-const controller = new JobScoutController("conversation-qa", services);
+const controller = new JobScoutController("conversation-qa", services, new CompanyBoards(
+  new PoliteJobFetcher(fetch), () => Promise.reject(new Error("only the two boards are read")),
+));
 
 const sources = [
   { provider: "greenhouse" as const, key: "greenhouse", company: "Greenhouse" },
@@ -40,13 +44,13 @@ const sources = [
 const report: Array<Record<string, unknown>> = [];
 for (const source of sources) {
   await controller.fetch({
-    provider: source.provider, sourceKey: source.key, company: source.company,
+    provider: source.provider, sourceKey: source.key, company: source.company, keyword: "engineer",
   });
   const firstIngest = (await services.leads.list(task.id))
     .filter((lead) => lead.source === source.provider && lead.sourceKey === source.key);
   assert.ok(firstIngest.length > 0, `${source.provider} returned no published jobs`);
   await controller.fetch({
-    provider: source.provider, sourceKey: source.key, company: source.company,
+    provider: source.provider, sourceKey: source.key, company: source.company, keyword: "engineer",
   });
   const secondIngest = (await services.leads.list(task.id))
     .filter((lead) => lead.source === source.provider && lead.sourceKey === source.key);

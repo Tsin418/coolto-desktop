@@ -1,5 +1,7 @@
 import { taskExpiry } from "../agent-task/task-expiry.js";
 import type { AgentTaskDelegationInput } from "../desktop/shared/types.js";
+import { type BoardProvider, isSourceKey } from "../job-search/boards/board-address.js";
+import { boardDomains } from "../job-search/boards/index.js";
 
 export interface ResumeJobLoopInput {
   /** Empty for a task that gets a chat of its own. */
@@ -9,7 +11,7 @@ export interface ResumeJobLoopInput {
   resumeTitle: string;
   resumeContentHash: string;
   sources: Array<{
-    provider: "greenhouse" | "lever";
+    provider: BoardProvider;
     sourceKey: string;
     company: string;
   }>;
@@ -46,9 +48,9 @@ export function resumeJobLoopTemplate(
   if (sources.some((source) => !source.sourceKey || !source.company)) {
     throw new Error("请填写每个岗位来源的公司和招聘页网址");
   }
-  const sourceDomains = sources.flatMap((source) => source.provider === "greenhouse"
-    ? ["boards-api.greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io"]
-    : ["api.lever.co", "jobs.lever.co"]);
+  const unknown = sources.find((source) => !isSourceKey(source.provider, source.sourceKey));
+  if (unknown) throw new Error(`${unknown.company} 的招聘页地址无效，请重新填写`);
+  const sourceDomains = sources.flatMap((source) => boardDomains(source.provider, source.sourceKey));
   return {
     conversationId: input.conversationId,
     goal: input.goal,

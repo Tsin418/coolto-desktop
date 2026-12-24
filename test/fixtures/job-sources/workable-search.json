@@ -1,0 +1,52 @@
+{
+ "totalSize": 24,
+ "nextPageToken": "x",
+ "jobs": [
+  {
+   "id": "dfdf605c-ba81-4135-ae52-cb1089bd0c74",
+   "title": "Product Manager",
+   "description": "<p>Join Kody as a Product Manager, where you will play a key role in shaping and executing our product vision in the payments space. You will manage multiple product streams related to payments, finance, and loyalty, working closely with engineering, customer success, and commercial teams to deliver exceptional value to our customers.</p>",
+   "requirementsSection": "<ul><li>At least 5 years of product management experience, with a strong background in payments, FinTech, or related financial services.</li><li>Proven capability to lead product streams end-to-end with ownership of product details and priorities.</li><li>Technical proficiency, ideally with experience coding or working closely with engineering teams.</li>",
+   "benefitsSection": "<p></p><ul><ul><li>Lead a dynamic and innovative team in a rapidly growing company globally</li><li>Competitive salary and benefits package.</li><li>Opportunities for career growth in leadership and strategy.</li><li>Collaborative, inclusive environment where your contributions are recognised and valued.</li></ul></ul><p></p><p></p><p></p>",
+   "employmentType": "",
+   "locations": [
+    "Hong Kong, Hong Kong, Hong Kong"
+   ],
+   "location": {
+    "city": "Hong Kong",
+    "subregion": "Hong Kong",
+    "countryName": "Hong Kong"
+   },
+   "created": "2026-12-17T09:59:24.185Z",
+   "updated": "2026-12-17T09:59:24.185Z",
+   "workplace": "on_site",
+   "url": "https://jobs.workable.com/view/tDoUfdoo3J8kFRmH1z5MC9/product-manager-in-hong-kong-at-kody",
+   "company": {
+    "title": "Kody"
+   }
+  },
+  {
+   "id": "90a23699-5beb-41b2-be6a-04b95722ce02",
+   "title": "Product Manager - Lending Platform",
+   "description": "<p><strong>About GoTymeX</strong></p><p>GoTymeX is the product, technology and data analytics hub of Tyme Group. At GoTymeX, we're reimagining digital banking across emerging markets, across South Africa and Asia. Our mission is to unlock human potential, and we aim to do so through the development of transformative financial services that empower individuals and small businesses. We believe in the power of digital i",
+   "requirementsSection": "<p><strong>Must-have</strong></p><p>·       8+ years in Product Management, with a proven track record of building platform capabilities consumed by multiple product teams.</p><p>·       Familiarity with the credit and lending domain, e.g., affordability assessment, scoring, champion/challenger experimentation, vintage analysis and IFRS9/ECL concepts. You can hold your own with Credit Risk and Analytics.</p>",
+   "benefitsSection": "<p><strong>Compensation and Benefits</strong></p><p>·        Competitive salary that recognizes your talent and potential</p><p>·        Performance-based bonus, including stock-based incentives for high performers</p><p>·        Conferences and expert-led training to accelerate your career</p><p>·        Flexibility to work from home or the office</p>",
+   "employmentType": "Full-time",
+   "locations": [
+    "Hong Kong, Hong Kong, Hong Kong"
+   ],
+   "location": {
+    "city": "Hong Kong",
+    "subregion": "Hong Kong",
+    "countryName": "Hong Kong"
+   },
+   "created": "2026-09-23T06:27:42.926Z",
+   "updated": "2026-09-23T06:27:42.926Z",
+   "workplace": "hybrid",
+   "url": "https://jobs.workable.com/view/iRSYfNygw6q2FHDH4aKfeQ/hybrid-product-manager---lending-platform-in-hong-kong-at-gotymex",
+   "company": {
+    "title": "GoTymeX"
+   }
+  }
+ ]
+}

@@ -23,6 +23,11 @@ export function createUnavailableDesktopApi(): DesktopApi {
       saveInterviewFile: unavailable, openInterviewFile: unavailable,
       linkedInterviews: unavailable, releaseDeleted: unavailable,
     },
+    jobSearch: {
+      state: unavailable, search: unavailable, last: unavailable, sites: unavailable, detail: unavailable, save: unavailable, dismiss: unavailable,
+      follow: unavailable, unfollow: unavailable, check: unavailable, setCompanyFilter: unavailable, setWatch: unavailable,
+      seen: unavailable, board: unavailable, onProgress: () => () => undefined, onChanged: () => () => undefined,
+    },
     onboarding: {
       status: unavailable, start: unavailable, advance: unavailable, openBrowserDemo: unavailable,
       restart: unavailable, skip: unavailable, complete: unavailable,

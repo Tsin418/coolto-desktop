@@ -99,7 +99,6 @@ export const hostErrorMessages: Record<string, string> = {
     "This resume was archived, does not pass the checks or has changed. Choose one again",
   "请至少填写一家公司的招聘页": "Enter the careers page of at least one company",
   "请填写 1 到 {max} 家公司的招聘页": "Enter the careers pages of 1 to {max} companies",
-  "目前支持 Greenhouse 和 Lever 的公开招聘页": "Public Greenhouse and Lever careers pages are supported",
   "看发出的邮件需要用内置浏览器里的网页邮箱": "Sent mail can only be read from webmail in the built-in browser",
   "请选择要在内置浏览器里打开的邮箱": "Choose the mailbox to open in the built-in browser",
   "有的邮箱已断开，请重新选择": "A mailbox was disconnected. Choose again",

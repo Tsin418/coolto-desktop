@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import { MAX_VALID_DAYS } from "../agent-task/task-expiry.js";
+import { BOARD_PROVIDERS, MAX_SOURCE_KEY_CHARS } from "../job-search/boards/board-address.js";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
 import { createAgentTaskApprovalDraft } from
   "../desktop/main/agent-task/agent-task-approval.js";
@@ -21,8 +22,9 @@ const validDays = Type.Integer({
   minimum: 1, maximum: MAX_VALID_DAYS, description: "任务最多运行多少天",
 });
 const source = Type.Object({
-  provider: Type.Union([Type.Literal("greenhouse"), Type.Literal("lever")]),
-  sourceKey: Type.String({ minLength: 1, maxLength: 100 }),
+  provider: Type.Union(BOARD_PROVIDERS.map((name) => Type.Literal(name))),
+  sourceKey: Type.String({ minLength: 1, maxLength: MAX_SOURCE_KEY_CHARS,
+    description: "招聘页网址里的公司标识，如 jobs.lever.co/acme 是 acme；Workday 写 公司/wd5/站点，Moka 写 social/公司/编号，Teamtailor 写域名" }),
   company: Type.String({ minLength: 1, maxLength: 300 }),
 });
 const resumeJobParameters = Type.Object({
@@ -64,7 +66,7 @@ export function createPrepareAiNativeLoopTools(input: {
       name: "prepare_resume_job_loop",
       label: "准备自动找岗任务",
       description:
-        "用一份已保存且质量通过的简历，在 Greenhouse 或 Lever 的公开招聘页自动找岗、比对并填好申请。" +
+        "用一份已保存且质量通过的简历，在公司的公开招聘页自动找岗、比对并填好申请。" +
         "只显示确认卡，用户点开始后才运行；提交申请永远由用户自己点。",
       parameters: resumeJobParameters,
       executionMode: "sequential",

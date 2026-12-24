@@ -1,5 +1,6 @@
 import type { AgentTaskReview } from "../../../agent-task/task-review.js";
 import type { JsonValue } from "../../../agent-task/json-types.js";
+import type { BoardProvider } from "../../../job-search/boards/board-address.js";
 import type { AgentTaskStatus } from "../../../agent-task/task-types.js";
 import type {
   HeldSubmissionDecision, HeldSubmissionResult, HeldSubmissionView, SubmissionReceiptView,
@@ -38,7 +39,7 @@ export interface ResumeJobLoopPrepareInput {
   goal: string;
   resumeId: string;
   sources: Array<{
-    provider: "greenhouse" | "lever";
+    provider: BoardProvider;
     sourceKey: string;
     company: string;
   }>;

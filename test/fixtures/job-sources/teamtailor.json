@@ -1,0 +1,53 @@
+{
+ "version": "https://jsonfeed.org/version/1.1",
+ "title": "Teamtailor",
+ "home_page_url": "https://career.teamtailor.com/jobs",
+ "items": [
+  {
+   "id": "7bb98116-ac13-4759-8aae-a83fa0459006",
+   "title": "Senior Designer",
+   "url": "https://career.teamtailor.com/jobs/8909987-senior-designer",
+   "date_published": "2026-12-18T10:07:01+01:00",
+   "content_html": "<figure><lite-youtube videoid=\"TWgAGrX66CY\" title=\"Play: Video\" posterquality=\"sddefault\"></lite-youtube></figure><p>Used by more than 13,000 companies around the world, Teamtailor helps hiring teams attract, engage and hire the right people. That leaves more time for the conversations and decisions that matter.</p><p>We believe the right hire can change everything. That's true for the companies we work with, and it's true for us. This is one of those hires, and we'd love for it to be you.</p><h2>About the role</h2><p>We're looking for a Senior Designer to join our Brand team in Stockholm. You'll work across the whole brand: campaigns and launches, website, events, product marketing, and the design system that holds it all together.</p>",
+   "_jobposting": {
+    "jobLocation": [
+     {
+      "@type": "Place",
+      "address": {
+       "streetAddress": "Östgötagatan 16",
+       "addressLocality": "Stockholm",
+       "postalCode": "116 21",
+       "addressCountry": "SE",
+       "addressRegion": "Sweden",
+       "@type": "PostalAddress"
+      }
+     }
+    ],
+    "validThrough": null
+   }
+  },
+  {
+   "id": "0d154a65-91b8-411f-88a3-256eda557f16",
+   "title": "Designer",
+   "url": "https://career.teamtailor.com/jobs/8909874-designer",
+   "date_published": "2026-12-18T09:54:22+01:00",
+   "content_html": "<figure><lite-youtube videoid=\"TWgAGrX66CY\" title=\"Play: Video\" posterquality=\"sddefault\"></lite-youtube></figure><p>Used by more than 13,000 companies around the world, Teamtailor helps hiring teams attract, engage and hire the right people. That leaves more time for the conversations and decisions that matter.<br><br>We believe the right hire can change everything. That’s true for the companies we work with, and it’s true for us. This is one of those hires, and we’d love for it to be you.</p><h2>About the role</h2><p>We're looking for a Designer to join our Brand team in Stockholm. You'll work across the whole brand: campaigns and launches, website, events, product marketing, and the design system that holds it all together.</p>",
+   "_jobposting": {
+    "jobLocation": [
+     {
+      "@type": "Place",
+      "address": {
+       "streetAddress": "Östgötagatan 16",
+       "addressLocality": "Stockholm",
+       "postalCode": "116 21",
+       "addressCountry": "SE",
+       "addressRegion": "Sweden",
+       "@type": "PostalAddress"
+      }
+     }
+    ],
+    "validThrough": null
+   }
+  }
+ ]
+}

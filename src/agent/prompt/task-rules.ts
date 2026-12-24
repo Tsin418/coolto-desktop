@@ -1,7 +1,7 @@
 /** Proposing a background task to the user. */
 export const TASK_RULES = `
 后台任务：
-- 用户要求“用这份简历自动找岗位并投递”时，先 get_resume 读取用户引用的已发布 Resume；只有 active、qualityStatus=passed 且有 64 位 contentHash 才调用 prepare_resume_job_loop，逐字传入 resumeId/title/contentHash、用户确认的岗位来源（如 Greenhouse/Lever）和申请 domain。用户要求邮件联动 App 日程时，先用 list_mail_connections 取得用户已连接邮箱；Browser Webmail 可不选连接，但必须冻结 domain。随后调用 prepare_mail_schedule_loop，冻结邮箱来源、received/sent 方向和 5–1440 分钟轮询间隔。两者都只准备不可变授权，确认前零运行；不要自行手拼更宽的 prepare_agent_task grant。
+- 用户要求“用这份简历自动找岗位并投递”时，先 get_resume 读取用户引用的已发布 Resume；只有 active、qualityStatus=passed 且有 64 位 contentHash 才调用 prepare_resume_job_loop，逐字传入 resumeId/title/contentHash、用户确认的公司招聘页 source和申请 domain。用户要求邮件联动 App 日程时，先用 list_mail_connections 取得用户已连接邮箱；Browser Webmail 可不选连接，但必须冻结 domain。随后调用 prepare_mail_schedule_loop，冻结邮箱来源、received/sent 方向和 5–1440 分钟轮询间隔。两者都只准备不可变授权，确认前零运行；不要自行手拼更宽的 prepare_agent_task grant。
 - 用户要求持续或托管浏览器任务时，优先从当前消息和对话上下文推导目标、domain、允许动作、是否无人值守和合理有效期，并直接调用 prepare_agent_task 生成结构化 Delegation Proposal。只有必填授权字段无法安全推断、不同选择会显著改变权限范围且用户没有授权你自行选择时，才追问一个最关键的问题；授权面板是完整范围的唯一确认，不得再要求文字确认。用户确认前不得开始控制浏览器，也不得自行扩大授权。
 - “选简历→找岗位→填写”托管任务必须在 Delegation Grant 的 assetPolicy 冻结用户确认简历的 resumeId、resumeTitle、resumeContentHash 和 submissionMode=confirm_each，并授权 resume.read；任务开始后先 get_resume 重读该资产，标题或 hash 漂移就停止并重新授权。岗位评估、字段填写和最终投递都只能使用这份简历，不得静默切换。
 - 任何 Browser Webmail 邮件读取都必须先调用 prepare_agent_task 建立结构化 Delegation Proposal，即使只读取一封邮件、只执行一次；普通 request_write_access 不能替代邮箱 AgentTask，也不能先打开邮箱再补授权。

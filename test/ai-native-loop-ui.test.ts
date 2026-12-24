@@ -4,7 +4,7 @@ import test from "node:test";
 import { nextTick } from "vue";
 
 import type {
-  AgentTaskProposalView, DesktopApi, JobRepositoryResume, MailConnectionView,
+  AgentTaskProposalView, DesktopApi, JobBoardView, JobRepositoryResume, MailConnectionView,
 } from "../src/desktop/shared/types.js";
 import { useMailScheduleLoopDialog } from
   "../src/desktop/renderer/src/agent-tasks/use-mail-schedule-loop-dialog.js";
@@ -20,24 +20,16 @@ test("the job search dialog asks for companies, shows what will happen, then sta
     api: loopApi(calls), resume: resumeFixture(), started: (taskId) => { started = taskId; },
   });
   await state.review();
-  assert.match(state.error.value!, /请填写每个岗位来源的公司和招聘页网址/u);
-  const source = state.form.sources[0]!;
-  source.company = "Acme";
-  source.address = "https://www.example.com/jobs";
-  await state.review();
-  assert.match(state.error.value!, /认不出这个招聘页网址/u);
-  assert.equal(calls.length, 0);
-
-  // The whole address of the careers page is what people have at hand.
-  source.address = "https://jobs.lever.co/acme";
-  state.form.applicationDomains = "https://careers.acme.example/apply, jobs.acme.example";
+  assert.match(state.sources.error.value!, /请先加一家公司的招聘页/u);
+  state.sources.address.value = "https://job-boards.greenhouse.io/acme";
+  state.form.applicationDomains = "https://careers.acme.example/apply";
   await state.review();
   assert.equal(state.stage.value, "review");
   assert.deepEqual(calls, [["prepare-resume", {
     goal: "用《Backend Resume》找合适的岗位，填好申请等我提交", resumeId: "resume-1",
-    sources: [{ provider: "lever", sourceKey: "acme", company: "Acme" }],
+    sources: [{ provider: "greenhouse", sourceKey: "acme", company: "Acme" }],
     applicationDomains: ["careers.acme.example", "jobs.acme.example"], validDays: 7,
-  }]]);
+  }]], "the page itself says which company it is and where its jobs are applied for");
   await state.start();
   assert.equal(started, "task-created");
   assert.equal(calls.length, 2);
@@ -75,7 +67,7 @@ test("a dialog names neither a chat nor a moment: the main process decides both"
   const mail = useMailScheduleLoopDialog({ api: loopApi(calls), connections: [], started: () => undefined });
   await mail.review();
   const search = useResumeJobLoopDialog({ api: loopApi(calls), resume: resumeFixture(), started: () => undefined });
-  Object.assign(search.form.sources[0]!, { company: "Acme", address: "jobs.lever.co/acme" });
+  search.sources.address.value = "https://job-boards.greenhouse.io/acme";
   await search.review();
   assert.equal(calls.length, 2);
   for (const [, sent] of calls) {
@@ -110,7 +102,10 @@ function loopApi(calls: Sent[]): DesktopApi {
     calls.push([name, structuredClone(value)]); // As Electron does; a reactive array cannot be cloned.
     return { id: "proposal", input: { goal: value.goal } } as unknown as AgentTaskProposalView;
   };
-  return { agentTasks: {
+  return { jobSearch: {
+    board: async (): Promise<JobBoardView> => ({ provider: "greenhouse", sourceKey: "acme", company: "Acme",
+      pageUrl: "https://job-boards.greenhouse.io/acme", open: 3, applyHosts: ["jobs.acme.example"] }),
+  }, agentTasks: {
     prepareResumeJobLoop: prepare("prepare-resume"),
     prepareMailScheduleLoop: prepare("prepare-mail"),
     executeProposal: async (id: string) => {

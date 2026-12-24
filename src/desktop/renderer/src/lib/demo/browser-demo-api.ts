@@ -4,6 +4,7 @@ import { createDemoApplicationApi } from "./demo-application-api";
 import { createDemoApplyApi } from "./demo-apply-api";
 import { createDemoJobAssetsApi } from "./demo-job-assets-api";
 import { createDemoBrowserApi } from "./demo-browser-api";
+import { createDemoJobSearchApi } from "./demo-job-search-api";
 import { createDemoChatApis } from "./demo-chat-api";
 import { createDemoAnswersApi } from "./demo-answers-api.js";
 import { createDemoMaterialApi } from "./demo-material-api.js";
@@ -74,6 +75,7 @@ export function createBrowserDemoApi(): DesktopApi {
       releaseDeleted: async () => ({ removed: 0, kept: 0 }),
       onOpenInterview: () => () => undefined,
     },
+    jobSearch: createDemoJobSearchApi(now),
     onboarding: {
       status: async () => ({ version: 1, state: "completed", step: "completed", conversationId: null, completedAt: new Date().toISOString() }),
       start: async () => ({ status: { version: 1, state: "completed", step: "completed", conversationId: null, completedAt: new Date().toISOString() }, conversation: null }),

@@ -1,0 +1,58 @@
+{
+ "flag": true,
+ "data": {
+  "pagenation": {
+   "count": 200,
+   "total": 10,
+   "limit": 20,
+   "offset": 2
+  },
+  "list": [
+   {
+    "jobId": "YFVW7zEJA9d6nBrFUDKLKi",
+    "jobName": "产品运营实习生",
+    "recName": "上海甄尤选商贸有限公司",
+    "areaCodeName": "上海",
+    "lowMonthPay": 3.0,
+    "highMonthPay": 5.0,
+    "degreeName": "本科及以上",
+    "major": "国际经济与贸易,工商管理,电子商务,金融工程",
+    "headCount": 2,
+    "recScale": null,
+    "updateDate": 1795741200000,
+    "publishDate": 1795741200000,
+    "sourcesNameCh": "上海建桥学院"
+   },
+   {
+    "jobId": "YGjYsAkAPr3GJ4JDguk8hY",
+    "jobName": "数据产品经理",
+    "recName": "上海数字产业（集团）有限公司",
+    "areaCodeName": "上海",
+    "lowMonthPay": 0.0,
+    "highMonthPay": 0.0,
+    "degreeName": "本科及以上",
+    "major": "不限专业",
+    "headCount": 2,
+    "recScale": null,
+    "updateDate": 1795543241000,
+    "publishDate": 1795543241000,
+    "sourcesNameCh": "上海市学生事务中心"
+   },
+   {
+    "jobId": "ATZo8pnmhNvha6GJQkkVy3",
+    "jobName": "产品工程师",
+    "recName": "豪威半导体（上海）有限责任公司",
+    "areaCodeName": "上海",
+    "lowMonthPay": 12.0,
+    "highMonthPay": 15.0,
+    "degreeName": "硕士及以上",
+    "major": "070101 基础数学,0711Z1 复杂系统数学理论与方法,071400 统计学,光电信息与计算机工程学院,数学与应用数学",
+    "headCount": 5,
+    "recScale": null,
+    "updateDate": 1795406400000,
+    "publishDate": 1795406400000,
+    "sourcesNameCh": "上海理工大学"
+   }
+  ]
+ }
+}

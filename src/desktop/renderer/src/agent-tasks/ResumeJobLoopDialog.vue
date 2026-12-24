@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Plus, Search, Trash2, X } from "@lucide/vue";
+import { Search, X } from "@lucide/vue";
 
 import type { DesktopApi, JobRepositoryResume } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
+import JobSourceFields from "./JobSourceFields.vue";
 import TaskDialogActions from "./TaskDialogActions.vue";
 import TaskReview from "./TaskReview.vue";
 import { loopExpiry1_7_30Options } from "./loop-select-options";
@@ -35,17 +36,7 @@ const focus = useLoopDialogFocus(dismiss);
         <div class="loop-locked-asset"><span>{{ $t('已选简历') }}</span><strong>{{ resume.entry.displayTitle }}</strong>
           <small>{{ $t('任务会一直用这一版简历') }}</small></div>
         <label><span>{{ $t('要做什么') }}</span><input v-model="state.form.goal" data-loop-initial-focus maxlength="4000" required /></label>
-        <fieldset><legend>{{ $t('去哪些公司的招聘页找') }}</legend>
-          <div v-for="(source, index) in state.form.sources" :key="index" class="loop-source-row">
-            <input v-model="source.company" :placeholder="$t('公司名称')" :aria-label="$t('公司名称')" maxlength="300" required />
-            <input v-model="source.address" :placeholder="$t('招聘页网址，如 jobs.lever.co/公司')" :aria-label="$t('招聘页网址')" maxlength="500" required />
-            <button class="icon-button" type="button" :disabled="state.form.sources.length === 1"
-              :aria-label="$t('删除这家公司')"
-              :title="$t('删除这家公司')" @click="state.removeSource(index)"><Trash2 :size="15" aria-hidden="true" /></button>
-          </div>
-          <button class="loop-inline-action" type="button" :disabled="!state.canAdd()" @click="state.addSource">
-            <Plus :size="14" aria-hidden="true" />{{ $t('再加一家公司') }}</button>
-        </fieldset>
+        <JobSourceFields :sources="state.sources" />
         <label><span>{{ $t('公司自己的申请网站（可选）') }}</span>
           <input v-model="state.form.applicationDomains" :placeholder="$t('例如 careers.company.com，多个用逗号分隔')" /></label>
         <label><span>{{ $t('最多运行多久') }}</span><DialogSelect

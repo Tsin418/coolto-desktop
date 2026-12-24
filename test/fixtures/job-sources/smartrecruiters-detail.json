@@ -1,0 +1,41 @@
+{
+ "id": "744000168856449",
+ "name": "项目研发工程师/Project Engineer for Drill Bits_PT",
+ "company": {
+  "name": "Bosch Group",
+  "identifier": "BoschGroup"
+ },
+ "location": {
+  "city": "Hangzhou",
+  "region": "Zhejiang",
+  "country": "cn",
+  "postalCode": "310000",
+  "remote": false,
+  "hybrid": false,
+  "latitude": "30.2741",
+  "longitude": "120.1551",
+  "fullLocation": "Hangzhou, Zhejiang, China"
+ },
+ "releasedDate": "2026-12-24T06:20:48.217Z",
+ "postingUrl": "https://jobs.smartrecruiters.com/BoschGroup/744000168856449--project-engineer-for-drill-bits-pt",
+ "jobAd": {
+  "sections": {
+   "companyDescription": {
+    "title": "Company Description",
+    "text": "<p>Do you want beneficial technologies being shaped by your ideas? Whether in the areas of mobility solutions, consumer goods, industrial technology or energy and building technology - with us, you will have the chance to improve quality of life all across the globe. Welcome to Bosch.</p><p>&#xa0;</p>"
+   },
+   "jobDescription": {
+    "title": "Job Description",
+    "text": "<ol><li>负责电动工具附件钻头类产品（SDS-plus/Max 四坑钻）的研发设计工作，包括钻头几何参数设计（钻尖角、螺旋槽、横刃修磨等）、切削刃形优化及整体结构设计；</li><li>负责钻头材料选型与应用（硬质合金、钢等），参与热处理工艺、钎焊工艺方案的制定与验证，提升钻头的耐磨性与切削寿命；</li><li>依托产品创新框架（PIF），将客户与市场需求转化为产品需求及需求规格说明书（SRS），负责新项目从概念设计到量产放行的全流程研发端协调与推进；</li><li>编制并维护各类产品技术文件，包括三维模型、生产图纸、物料清单（BOM）、设计失效模式与影响分析（DFMEA）、产品安全法规（GPSR）风险评估文件等；</li><li>开展机械计算与有限元分析（FEA），组织钻头切削性能、寿命、振动及可靠性测试，对接供应商及第三方实验室统筹测试工作并出具分析报告，为设计决策提供数据支撑；</li>"
+   },
+   "qualifications": {
+    "title": "Qualifications",
+    "text": "<ol><li>机械工程、材料成形或相关工科专业，本科及以上学历，硕士学历者优先；</li><li>3 年以上钻头/刀具或硬质合金类产品研发经验，熟悉钻头结构设计、切削原理及磨削加工工艺，熟悉钎焊、热处理工艺者优先；</li><li>熟悉产品开发流程与生产工艺流程（如 CNC 数控磨方/磨槽、铣槽等），具备从图纸到量产的全流程项目跟进经验；</li><li>熟练掌握三维建模技能，精通 ProE/Creo 软件者优先，具备 FEA 分析能力者加分；</li><li>具备优秀的逻辑分析能力、项目管理与自我统筹能力，善于解决问题，富有创新思维；</li><li>沟通能力良好，具备跨部门、跨文化团队协作意识，英语流利，可作为工作语言；</li><li>动手能力强，对切削测试与工艺实操类工作抱有浓厚兴趣，能够接受占比约 10% 的出差安排。</li></ol>"
+   },
+   "additionalInformation": {
+    "title": "Additional Information",
+    "text": ""
+   }
+  }
+ }
+}

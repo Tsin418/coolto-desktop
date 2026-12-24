@@ -76,6 +76,7 @@ import type { TrackerChildDesktopApi } from "./tracker-child-api.js";
 import type { DeliveryResumeFilesDesktopApi } from "./delivery-resume-files.js";
 import type { OnboardingDesktopApi } from "./onboarding.js";
 import type { CalendarDesktopApi } from "./calendar.js";
+import type { JobSearchDesktopApi } from "./job-search.js";
 import type { DataRecoveryDesktopApi } from "./data-recovery.js";
 import type { DataRestoreDesktopApi } from "./data-restore.js";
 import type { LocalClearResultView, PrivacyDesktopApi } from "./privacy.js";
@@ -93,6 +94,7 @@ export interface DesktopApi {
   };
   mailConnections: MailConnectionsDesktopApi;
   calendar: CalendarDesktopApi;
+  jobSearch: JobSearchDesktopApi;
   onboarding: OnboardingDesktopApi;
   privacy: PrivacyDesktopApi;
   aiProvider: AiProviderDesktopApi;

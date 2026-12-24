@@ -21,6 +21,8 @@ export class BrowserLeadStore {
     sourceKey: string;
     company: string;
     listings: JobSourceListing[];
+    /** Jobs that are open but were not picked. Left out: `listings` is all there is. */
+    openIds?: readonly string[] | "unknown";
   }): Promise<BrowserLeadV1[]> {
     if (input.listings.length > 1_000) {
       return Promise.reject(new Error("单次 Job Source 最多返回 1000 个岗位"));
@@ -29,6 +31,7 @@ export class BrowserLeadStore {
       requireTask(state.tasks, input.taskId, this.ownerId);
       const now = new Date().toISOString();
       const seen = new Set<string>();
+      const open = input.openIds === "unknown" ? undefined : new Set(input.openIds);
       const output = input.listings.map((raw) => {
         const listing = normalizeListing(raw, input.company);
         const dedupeKey = canonicalHash(
@@ -60,7 +63,8 @@ export class BrowserLeadStore {
       });
       for (const lead of state.browserLeads) {
         if (lead.taskId === input.taskId && lead.source === input.source &&
-            lead.sourceKey === input.sourceKey && !seen.has(lead.dedupeKey)) {
+            lead.sourceKey === input.sourceKey && !seen.has(lead.dedupeKey) &&
+            open && !open.has(lead.externalId)) {
           lead.state = "closed";
           lead.lastSeenAt = now;
         }

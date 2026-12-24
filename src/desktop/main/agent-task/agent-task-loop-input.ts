@@ -1,4 +1,5 @@
 import { MAX_VALID_DAYS } from "../../../agent-task/task-expiry.js";
+import { isBoardProvider, MAX_SOURCE_KEY_CHARS } from "../../../job-search/boards/board-address.js";
 import type { MailScheduleLoopPrepareInput, ResumeJobLoopPrepareInput } from "../../shared/types.js";
 
 const MAX_SOURCES = 20;
@@ -19,12 +20,10 @@ export function parseResumeJobLoopInput(value: unknown): ResumeJobLoopPrepareInp
     resumeId: text(input.resumeId, 200),
     sources: input.sources.map((source) => {
       const item = object(source, ["provider", "sourceKey", "company"]);
-      if (item.provider !== "greenhouse" && item.provider !== "lever") {
-        throw new Error("目前支持 Greenhouse 和 Lever 的公开招聘页");
-      }
+      if (!isBoardProvider(item.provider)) throw new Error("这个招聘页的地址无效，请重新添加");
       return {
         provider: item.provider,
-        sourceKey: text(item.sourceKey, 100), company: text(item.company, 300),
+        sourceKey: text(item.sourceKey, MAX_SOURCE_KEY_CHARS), company: text(item.company, 300),
       };
     }),
     applicationDomains: strings(input.applicationDomains, 50),

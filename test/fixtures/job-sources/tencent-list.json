@@ -1,0 +1,47 @@
+{
+ "Code": 200,
+ "Data": {
+  "Count": 107,
+  "Posts": [
+   {
+    "PostId": "2123589031064416256",
+    "RecruitPostName": "Workbuddy-Agent 安全产品经理",
+    "CountryName": "中国",
+    "LocationName": "深圳",
+    "BGName": "CSIG",
+    "ProductName": "腾讯云-Codebuddy-C端专用",
+    "CategoryName": "产品",
+    "Responsibility": "1.负责 Workbuddy安全产品规划、能力建设、跟进相关需求和跨团队合作；\r\n2.跟踪 Agent 安全前沿技术，围绕Agent安全定产品策略推进合作；\r\n3.主导产品全生命周期管理：需求、方案、原型、版本迭代、灰度落地，联动研发推进落地。",
+    "LastUpdateTime": "2026年12月21日",
+    "PostURL": "http://careers.tencent.com/jobdesc.html?postId=2123589031064416256",
+    "RequireWorkYearsName": "三年以上工作经验"
+   },
+   {
+    "PostId": "2098253020012916736",
+    "RecruitPostName": "WorkBuddy- 移动端产品经理",
+    "CountryName": "中国",
+    "LocationName": "深圳",
+    "BGName": "CSIG",
+    "ProductName": "腾讯云-Codebuddy-C端专用",
+    "CategoryName": "产品",
+    "Responsibility": "1.负责WorkBuddy移动端整体产品规划与战略制定，统筹iOS/Android App、微信小程序、智能硬件终端等多端形态，明确AI办公功能在不同场景下的迭代方向和落地路径；\r\n2.主导移动端产品的交互设计、信息架构及导航逻辑优化，结合移动端用户行为习惯提升AI功能易用性，确保跨终端体验一致性，同时对智能硬件联动场景提出创新产品设计思路；\r\n3.持续跟踪国内外AI办公工具、移动智能助手及企业协同类产品的市场动态，深入分析金融、政务、法务等垂直行业的移动办公痛点，输出可落地的解决方案；\r\n4.全程把控产品从需求调研到上线运营的全生命周期，独立编写高质量PRD文档，精准定义AI功能的交互逻辑、边界条件、异常处理机制及多端适配策略；\r\n5.推动腾讯云生态与WorkBuddy移动端的深度融合，包括CloudBase部署、微信小程序兼容、企业微信场景打通及移动端API对接，设计高可用且可扩展的技术实施方案；\r\n6.构建全面的产品指标体",
+    "LastUpdateTime": "2026年12月11日",
+    "PostURL": "http://careers.tencent.com/jobdesc.html?postId=2098253020012916736",
+    "RequireWorkYearsName": "三年以上工作经验"
+   },
+   {
+    "PostId": "2134896515070746624",
+    "RecruitPostName": "WorkBuddy-增长产品经理-SEO / GEO",
+    "CountryName": "中国",
+    "LocationName": "深圳",
+    "BGName": "CSIG",
+    "ProductName": "腾讯云-Codebuddy-C端专用",
+    "CategoryName": "产品",
+    "Responsibility": "1.Web 端体验与转化：负责 WorkBuddy 海外官网与 Web 端的整体体验与转化链路，从流量承接到注册/订阅转化，对自然流量的规模与质量结果负责；\r\n2.SEO 自然增长体系：搭建海外 SEO 增长基建，主导关键词研究、内容规划、技术 SEO 与外链建设，结合程序化 SEO 与 AI 内容生产实现规模化自然流量增长；\r\n3.GEO 布局与追踪：系统布局 GEO（生成式引擎优化），提升 WorkBuddy 在 AI 搜索中的可见度与引用率，建立 AI 搜索可见度的追踪与优化机制。",
+    "LastUpdateTime": "2026年12月21日",
+    "PostURL": "http://careers.tencent.com/jobdesc.html?postId=2134896515070746624",
+    "RequireWorkYearsName": "三年以上工作经验"
+   }
+  ]
+ }
+}

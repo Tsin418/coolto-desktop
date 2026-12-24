@@ -1,11 +1,5 @@
 import type { JobSourceListing } from "../agent-task/browser-lead-types.js";
-import {
-  assertSourceKey,
-  plainText,
-  readJson,
-  type JobSourceFetch,
-  type JobSourceResult,
-} from "./job-source-fetch.js";
+import { plainText } from "./job-source-text.js";
 
 export interface LeverJob {
   id?: unknown;
@@ -21,24 +15,6 @@ export interface LeverJob {
   workplaceType?: unknown;
   categories?: { location?: unknown };
   createdAt?: unknown;
-}
-
-export async function fetchLeverJobs(
-  site: string,
-  company: string,
-  fetcher: JobSourceFetch = fetch,
-  signal?: AbortSignal,
-): Promise<JobSourceResult> {
-  const key = assertSourceKey(site, "Lever site");
-  const value = await readJson(fetcher(
-    `https://api.lever.co/v0/postings/${encodeURIComponent(key)}?mode=json`,
-    { headers: { Accept: "application/json" }, ...(signal ? { signal } : {}) },
-  ), "Lever");
-  if (!Array.isArray(value)) throw new Error("Lever postings 响应格式无效");
-  return {
-    company: company.trim() || key,
-    listings: value.map((job) => leverListing(job as LeverJob, company || key)),
-  };
 }
 
 export function leverListing(job: LeverJob, company: string): JobSourceListing {
