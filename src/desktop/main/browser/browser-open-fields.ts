@@ -20,7 +20,7 @@ export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
     const question = questionOf(field);
     // A link about equal opportunity, or a button such as "Clear", asks nothing.
     if (!question || !isChoice && !field.required && (field.elementType === "a" || field.elementType === "button" &&
-      field.label === field.text)) continue;
+      field.role !== "combobox" && field.label === field.text)) continue;
     // A heading is named only where it tells blocks or like questions apart: it would hide the question.
     const section = field.section ?? "";
     const name = clean(section && !question.includes(section) && (/#\d/u.test(section) || sections.get(clean(question))!.size > 1)

@@ -79,9 +79,10 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
   const caption = textOf(el);
   if (!typed && !widget && !button) {
     // A plain element can be a home-made select or one of its answers; links cannot.
+    const alike = up(el) ? Array.from(up(el).children).filter((item) => item.tagName === el.tagName).slice(0, 30).map(textOf) : [];
     return el.tagName === 'A' || role ? null : { names: [caption.length <= 6 ? caption : '',
       ...textsAround(el, isOther, caption)].filter(Boolean),
-    group: '', autocomplete: '', choices: [], password: false, statement: /\\p{L}/u.test(caption) ? caption : textsAround(el, isOther, caption)[0] || '' };
+    group: '', autocomplete: '', choices: alike, password: false, statement: /\\p{L}/u.test(caption) ? caption : textsAround(el, isOther, caption)[0] || '' };
   }
   const namesOf = (item) => [
     ...(item.labels ? Array.from(item.labels).map(textOf) : []), ...labelledBy(item),
@@ -94,7 +95,11 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
     return { names: caption.length <= 6 ? [caption] : [], group: '', autocomplete: '',
       choices: [], password: false, caption };
   }
-  const names = [...namesOf(el), fieldCaption(el), choiceQuestion(el), button ? asked() : ''];
+  // The question can stand under the caption of a whole block, and the words of a tick on the box drawn around it.
+  const askedAt = (item) => { try { return clean((nearCaption(item) || {}).text); } catch (e) { return ''; } };
+  const drawn = drawnBox(el);
+  const names = [...namesOf(el), fieldCaption(el), choiceQuestion(el), button ? asked() : '', askedAt(el),
+    ...(drawn ? [...namesOf(drawn), textOf(drawn)] : [])];
   if (!typed || type === 'checkbox' || type === 'radio') names.push(caption);
   const list = role === 'option' && el.closest('[role="listbox"]');
   if (list) {
@@ -116,7 +121,8 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
       .filter((item) => item.name === el.name)
       .map((item) => namesOf(item)[0] || String(item.value || ''));
   } else if (type === 'checkbox' && box) {
-    choices = Array.from(box.querySelectorAll('input[type="checkbox"]')).map((item) => namesOf(item)[0] || '');
+    choices = Array.from(box.querySelectorAll('input[type="checkbox"]')).filter((item) => askedAt(item) === askedAt(el))
+      .map((item) => namesOf(item)[0] || '');
   } else if (list) choices = Array.from(list.querySelectorAll('[role="option"]')).map(textOf);
   // Many drawn checkboxes have no label, only the sentence beside them.
   const beside = () => { try { return fieldLabel(el) || textsAround(el, isOther, caption)[0] || ''; } catch (e) { return ''; } };
