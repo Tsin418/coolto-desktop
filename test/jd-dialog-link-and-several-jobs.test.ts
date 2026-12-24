@@ -4,7 +4,7 @@ import test from "node:test";
 import { splitPostings } from "../src/jd/several-postings.js";
 import { fakePage, type FakeNode, loadComponent, mountSfc, registerSfc, settle } from "./support/tracker-sfc.js";
 
-registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdBatchChoices"]);
+registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdPicture", "JdPartChoices", "JdBatchChoices"]);
 
 const PAGE = {
   sourceUrl: "https://careers.fieldmoss.io/jobs/7", title: "Data Engineer", company: "Fieldmoss", location: "Utrecht",
@@ -142,4 +142,20 @@ test("a requirement that ends like a job name does not cut the job, and long tex
     splitPostings(unit.repeat(Math.ceil(50_000 / unit.length)));
     assert.ok(performance.now() - started < 700, JSON.stringify(unit));
   }
+});
+
+test("the jobs of a pasted list are all saved with one click, and one saved before is left alone", async (t) => {
+  const prepared: string[] = [];
+  const executed: string[] = [];
+  (globalThis as any).window = Object.assign((globalThis as any).window ?? {}, fakePage(() => root).window);
+  const api = (globalThis as any).window.coolto.jobAssets;
+  api.prepareJdCreate = async (input: { title: string }) => {
+    prepared.push(input.title);
+    return { id: input.title, ...(input.title === "运营专员" ? { duplicate: { jdId: "old" } } : {}) };
+  };
+  api.executeJdProposal = async (id: string) => { executed.push(id); return { jdId: id }; };
+  const dialog = await open(t);
+  await dialog.paste("招聘岗位：产品经理、运营专员、前端开发工程师");
+  await dialog.press("全部存下（3 个）");
+  assert.deepEqual([prepared, executed], [["产品经理", "运营专员", "前端开发工程师"], ["产品经理", "前端开发工程师"]]);
 });

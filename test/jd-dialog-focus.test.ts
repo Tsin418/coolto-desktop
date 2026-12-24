@@ -5,7 +5,7 @@ import { fakePage, type FakeNode, loadComponent, mountSfc, registerSfc, settle }
 
 // While a job was being saved the pressed button was disabled, so the focus fell on the page and
 // a keyboard user had to start again behind the dialog.
-registerSfc(["JobRepositoryJdDialog"]);
+registerSfc(["JobRepositoryJdDialog", "JdPicture"]);
 
 const duplicate = { jdId: "a", title: "后端开发工程师", company: "星河科技", reason: "same_title_company" };
 
@@ -58,7 +58,7 @@ test("after a posting is pasted the cursor waits in the first field it left empt
     area.type(text);
     await new Promise((resolve) => { setTimeout(resolve, 5); });
     await settle();
-    assert.deepEqual(root.byTag("input").map(({ focused }) => focused), [0, 1, 2, 3].map((index) => index === field ? 1 : 0), text);
+    assert.deepEqual(root.byTag("input").filter(({ props }) => props.type !== "file").map(({ focused }) => focused), [0, 1, 2, 3].map((index) => index === field ? 1 : 0), text);
   }
 });
 

@@ -5,7 +5,7 @@ import type { JobPageLink } from "../src/jd/page/job-page-types.js";
 import { saveJobLinks } from "../src/jd/page/save-job-links.js";
 import { fakePage, type FakeNode, loadComponent, mountSfc, registerSfc, settle } from "./support/tracker-sfc.js";
 
-registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdBatchChoices"]);
+registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdPicture", "JdPartChoices", "JdBatchChoices"]);
 
 const LIST = "https://careers.fieldmoss.io/jobs";
 const jobs: JobPageLink[] = ["Fitter", "Planner", "Welder", "Clerk"].map((title, at) => ({ title, url: `${LIST}/${at + 1}`, company: "Fieldmoss", location: "Utrecht" }));

@@ -18,6 +18,7 @@ import {
 import { jobOptionLabel } from "../job-assets/job-repository-labels";
 import { useJdSource } from "../job-assets/use-jd-source";
 import DialogMissing from "./DialogMissing.vue";
+import JdPicture from "./JdPicture.vue";
 import JdSourceHelp from "./JdSourceHelp.vue";
 
 const props = defineProps<{
@@ -60,6 +61,7 @@ watch(form, () => { shownError.value = undefined; }, { deep: true });
 const existingButton = ref<HTMLButtonElement>();
 const saveButton = ref<HTMLButtonElement>();
 const textInput = ref<HTMLTextAreaElement>();
+const pictures = ref<InstanceType<typeof JdPicture>>();
 const linkInput = ref<HTMLInputElement>();
 const titleInput = ref<HTMLInputElement>();
 const companyInput = ref<HTMLInputElement>();
@@ -93,6 +95,7 @@ watch(() => form.value.rawText, () => {
 
 /** After a whole posting is pasted, the cursor waits in the first name the text did not state. */
 async function onPaste(event: ClipboardEvent): Promise<void> {
+  if (!props.jd && pictures.value?.take(event.clipboardData?.files)) { event.preventDefault(); return; }
   const text = event.target as HTMLTextAreaElement;
   const whole = text.selectionStart === 0 && text.selectionEnd === text.value.length;
   if (props.jd || !whole) return;
@@ -102,6 +105,10 @@ async function onPaste(event: ClipboardEvent): Promise<void> {
   if (!form.value.rawText.trim()) return;
   if (!form.value.title.trim()) titleInput.value?.focus();
   else if (!form.value.company.trim()) companyInput.value?.focus();
+}
+
+function onDrop(event: DragEvent): void {
+  if (!props.jd && pictures.value?.take(event.dataTransfer?.files)) event.preventDefault();
 }
 
 /** The button that was pressed is gone or disabled afterwards, so the cursor goes on to what is next. */
@@ -154,8 +161,9 @@ function closeFromOutside(): void {
         <div class="tracker-form-stack">
           <label>
             <span>{{ $t('岗位描述') }} *</span>
-            <textarea ref="textInput" v-model="form.rawText" autofocus rows="8" maxlength="50000" required @paste="onPaste" />
+            <textarea ref="textInput" v-model="form.rawText" autofocus rows="8" maxlength="50000" required @paste="onPaste" @drop="onDrop" />
           </label>
+          <JdPicture v-if="!jd" ref="pictures" v-model="form.rawText" />
         </div>
         <JdSourceHelp
           :link="link"
@@ -168,6 +176,7 @@ function closeFromOutside(): void {
           @read="fillFrom(source.read($event))"
           @choose="fillFrom(source.choose($event))"
           @saved="emit('listed')"
+          @done="emit('close')"
           @opened="leaveForBrowser"
         />
         <div class="tracker-form-grid jd-form-grid">

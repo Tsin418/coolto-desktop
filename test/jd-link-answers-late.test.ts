@@ -5,7 +5,7 @@ import test from "node:test";
 
 import { fakePage, type FakeNode, loadComponent, mountSfc, registerSfc, settle } from "./support/tracker-sfc.js";
 
-registerSfc(["JobRepositoryJdDialog", "JdSourceHelp"]);
+registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdPicture", "JdPartChoices"]);
 
 const LINK = "https://careers.fieldmoss.io/jobs/7";
 const PAGE = {
