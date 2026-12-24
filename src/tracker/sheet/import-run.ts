@@ -24,7 +24,7 @@ export interface SheetImportPorts {
 export interface ImportedApplication {
   id: string;
   label: string;
-  /** What it looked like when the import was done with it; see `stampOf`. */
+  /** What it looked like when the import was done with it; see `stampOf`. "" if unread: never deleted. */
   stamp: string;
 }
 
@@ -118,7 +118,7 @@ export async function undoImport(
     if (control.stopped?.()) break;
     // One the user has deleted since is already gone.
     const stamp = await stampOf(item.id, ports).catch(() => undefined);
-    if (stamp !== undefined && item.stamp && stamp !== item.stamp) outcome.kept.push(item);
+    if (stamp !== undefined && stamp !== item.stamp) outcome.kept.push(item);
     else if (stamp !== undefined) {
       try {
         await ports.applications.executeProposal((await ports.applications.prepareDelete(item.id)).id);

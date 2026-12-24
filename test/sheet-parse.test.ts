@@ -174,3 +174,8 @@ test("a cell that a spreadsheet would run as a formula is stored as text and com
   const [row] = parseDelimited(toCsv([cells]));
   assert.deepEqual(row!.map(unguardCell), cells);
 });
+
+test("a tab inside a cell of an exported file does not turn it into a tab separated table", () => {
+  const rows = [["公司", "岗位", "备注"], ["星河", "后端", "面试官\t王工"]];
+  assert.deepEqual(parseDelimited(toCsv(rows)), rows);
+});

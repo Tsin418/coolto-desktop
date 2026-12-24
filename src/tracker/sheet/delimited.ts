@@ -13,8 +13,11 @@ export function parseDelimited(text: string): string[][] {
 }
 
 function delimiterOf(text: string): string {
-  if (text.includes("\t")) return "\t";
-  const first = (text.split("\n").find((line) => line.trim()) ?? "").replace(/"[^"]*"/gu, "");
+  // A quoted cell may hold tabs, commas and line breaks of its own.
+  const lines = text.replace(/"[^"]*"/gu, "").split("\n").filter((line) => line.trim());
+  const first = lines[0] ?? "";
+  const tabbed = lines.filter((line) => line.includes("\t")).length;
+  if (first.includes("\t") || tabbed * 2 > lines.length) return "\t";
   const count = (mark: string) => first.split(mark).length - 1;
   const [best] = [",", ";", "，"].sort((left, right) => count(right) - count(left));
   return count(best!) ? best! : "\t";
@@ -84,7 +87,7 @@ export function unguardCell(value: string): string {
 export function toCsv(rows: ReadonlyArray<readonly string[]>): string {
   const cell = (value: string) => {
     const safe = guardCell(value);
-    return /[",\n\r]|^\s|\s$/u.test(safe) ? `"${safe.replaceAll("\"", "\"\"")}"` : safe;
+    return /[",\n\r\t]|^\s|\s$/u.test(safe) ? `"${safe.replaceAll("\"", "\"\"")}"` : safe;
   };
   return rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
 }
