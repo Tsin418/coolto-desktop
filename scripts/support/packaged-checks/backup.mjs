@@ -19,6 +19,7 @@ export const stored = `(async () => {
     experiences: (await api.experiences.search()).items.length, materials: (await api.material.list()).length,
     drafts: (await api.resumeDrafts.list()).length, resumes: (await api.library.list()).length,
     jobs: assets.jds.length, conversations: conversations.length, applications: applications.length,
+    answers: (await api.answers?.list() ?? []).length,
     interviews: sum((item) => item.interviews), reminders: sum((item) => item.reminders),
   };
 })()`;

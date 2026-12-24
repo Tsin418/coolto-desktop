@@ -20,6 +20,7 @@ import { packagedPaths, startPackagedApp } from "./support/packaged-app.mjs";
 import { EDUCATION_LINE, PROJECT_LINES, startFormSite, WORK_LINES, writeFixtures } from "./support/packaged-fixtures.mjs";
 import { ASK, REPLY } from "./support/packaged-mock-answers.mjs";
 import { MOCK_KEY, startMockModel } from "./support/packaged-mock-model.mjs";
+import { startJobSites } from "./support/packaged-job-sites.mjs";
 import { keepStartMenuShortcut } from "./support/start-menu-shortcut.mjs";
 import { mainPages } from "./support/packaged-checks/appearance.mjs";
 import { calendarFile, interviewFromMail, recordApplication, reminderDue, setReminder } from "./support/packaged-checks/applications.mjs";
@@ -30,6 +31,7 @@ import { noPageErrors, noPlainText, nothingLeft } from "./support/packaged-check
 import { ask, openLastChat, says } from "./support/packaged-checks/common.mjs";
 import { importFile, recognizeImage } from "./support/packaged-checks/imports.mjs";
 import { jobByHand, jobFromText, matchReport } from "./support/packaged-checks/jobs.mjs";
+import { applyFromPanel, interviewFromNotice, interviewOnToday, saveCommonAnswer, searchAndSaveJob } from "./support/packaged-checks/pipeline.mjs";
 import { exportBelowStandard, exportResume, generateResume, resumeFonts, saveResume } from "./support/packaged-checks/resumes.mjs";
 import { appOpens, bundledFiles, nativeModule, saveProvider, skipTour, updateCheck } from "./support/packaged-checks/start.mjs";
 
@@ -56,6 +58,7 @@ const run = {
   netLogs: [join(work, "net-1.json"), join(work, "net-2.json")],
   model: await startMockModel(),
   site: await startFormSite(),
+  jobSites: await startJobSites(),
   shotPath: (name) => join(shots, `${name}.png`),
   shot: (name) => run.app.shot(run.shotPath(name)),
 };
@@ -86,6 +89,11 @@ try {
   await check("reminder set", setReminder);
   await check("calendar file", calendarFile);
   await check("form in the built-in browser", fillForm);
+  await check("job found and saved", searchAndSaveJob);
+  await check("application from the panel", applyFromPanel);
+  await check("interview from a pasted notice", interviewFromNotice);
+  await check("interview on today's page", interviewOnToday);
+  await check("common answer saved", saveCommonAnswer);
   await check("native module", nativeModule);
   await check("update check", updateCheck);
   // These come while the reminder is still ahead.
@@ -124,6 +132,7 @@ try {
   await restoreShortcut();
   await run.model.close();
   await run.site.close();
+  await run.jobSites.close();
   await writeFile(join(shots, "app-output.txt"), run.app?.output() ?? "");
   if (options.keep) console.log(`Kept: ${work}`);
   else await rm(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 }).catch((error) =>
@@ -142,6 +151,7 @@ async function check(name, action) {
 function start(index) {
   return startPackagedApp({
     appPath, profile: run.profile, netLog: run.netLogs[index],
+    hostRules: run.jobSites.rules, args: run.jobSites.args,
     env: {
       COOLTO_CHECK_DIALOG_FOLDER: dialogs,
       // electron-updater keeps downloads in the user's own cache folder, whatever the profile is.

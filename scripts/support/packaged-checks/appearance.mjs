@@ -1,5 +1,6 @@
 import { ASK, MAIL, REPLY } from "../packaged-mock-answers.mjs";
 import * as fixtures from "../packaged-fixtures.mjs";
+import { FOUND_JOB } from "../packaged-job-sites.mjs";
 import { foreignChinese } from "./page-reading.mjs";
 
 /** Every page and its tabs; labels depend on the language, places do not. */
@@ -95,9 +96,9 @@ async function ownTexts({ app }) {
     const conversations = await api.conversations.list();
     const { items: applications } = await api.applications.list();
     return JSON.stringify([conversations, applications, await api.profile.get(), await api.jobAssets.get(),
-      await api.experiences.search(), await api.resumeDrafts.list(), await api.library.list(),
+      await api.experiences.search(), await api.resumeDrafts.list(), await api.library.list(), await api.answers.list(),
       ...await Promise.all(applications.map((item) => api.tracker.detail(item.id))),
       ...await Promise.all((await api.material.list()).map((item) => api.material.get(item.materialId)))]);
   })()`);
-  return [data, JSON.stringify([ASK, REPLY, MAIL, fixtures])].join("\n");
+  return [data, JSON.stringify([ASK, REPLY, MAIL, fixtures, FOUND_JOB])].join("\n");
 }
