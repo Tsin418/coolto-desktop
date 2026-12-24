@@ -14,6 +14,7 @@ const INTERNAL_TOOL_NAMES = new Set([
   "get_experience", "get_user_profile", "prepare_experience_import",
   "prepare_inbox_application_update", "prepare_inbox_interview_update",
   "search_tracked_applications", "prepare_mail_tracker_update", "prepare_application_record",
+  "prepare_application_reminder", "prepare_application_note",
   "capture_browser_mail_event", "fetch_inbox_events", "list_inbox_signals",
   "read_inbox_event", "record_inbox_signal", "get_jd", "search_jds",
   "fetch_job_source", "list_job_leads", "record_job_lead_evaluation",

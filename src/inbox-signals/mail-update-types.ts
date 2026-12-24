@@ -3,29 +3,38 @@ import type { ApplicationStatus } from "../tracker/types.js";
 
 export const MAIL_CHANGES = [
   "application_confirmed", "screening", "interview_invited", "interview_changed",
-  "interview_canceled", "offer", "rejected", "deadline_only",
+  "interview_canceled", "interview_completed", "offer", "rejected", "no_response", "deadline_only",
 ] as const;
 export type MailChange = typeof MAIL_CHANGES[number];
 
-/** What the Agent read in a mail the user gave it. Every text is checked against that mail. */
+/** What was read in a mail, a text message, a chat or the user's own words. Every text is checked against them. */
 export interface MailUpdateInput {
-  applicationRef: string;
+  /** The saved application, or `newApplication`. */
+  applicationRef?: string;
+  /** Applied for elsewhere and not recorded yet. */
+  newApplication?: NewApplicationNames;
   change: MailChange;
   evidenceQuotes: string[];
-  interview?: {
-    interviewRef?: string;
-    interviewType?: InterviewType;
-    roundNumber?: number;
-    startsAt?: string;
-    timeQuote?: string;
-    timezone?: string;
-    timezoneQuote?: string;
-    durationMinutes?: number;
-    locationOrLink?: string;
-    interviewer?: string;
-  };
+  interview?: MailInterviewInput;
+  /** The round that took place; it is marked as done together with the change. */
+  finishedInterviewRef?: string;
   /** Something the user has to do by a certain time: finish a test, answer an offer, send papers. */
   deadline?: MailDeadlineInput;
+}
+
+export interface NewApplicationNames { companyName: string; roleName: string }
+
+export interface MailInterviewInput {
+  interviewRef?: string;
+  interviewType?: InterviewType;
+  roundNumber?: number;
+  startsAt?: string;
+  timeQuote?: string;
+  timezone?: string;
+  timezoneQuote?: string;
+  durationMinutes?: number;
+  locationOrLink?: string;
+  interviewer?: string;
 }
 
 export interface MailDeadlineInput {
@@ -52,19 +61,29 @@ export type MailUpdateNote =
   /** The Agent kept a time the host reads differently in the mail. */
   | "time_differs" | "place_not_in_mail" | "not_compared"
   | "weekday_differs" | "date_unclear" | "clock_unclear" | "zone_unclear" | "several_times"
+  /** "Tomorrow" in a message that does not say when it was sent. */
+  | "day_from_today"
   | "deadline_passed" | "bulk_mail" | "asks_for_payment" | "instructions_in_mail";
+
+/** Where the facts come from: a whole mail, another message somebody sent, or what the user says. */
+export type NoticeSource = "mail" | "message" | "user";
 
 export interface MailUpdateView {
   id: string;
-  applicationId: string;
+  /** Null until a new application is saved. */
+  applicationId: string | null;
   companyName: string;
   roleName: string;
+  source: NoticeSource;
   evidenceQuotes: string[];
   currentStatus: ApplicationStatus;
   statusPath: ApplicationStatus[];
   clearPendingConfirmation: boolean;
   interview: { current: InterviewRound | null; next: InterviewInput; timeQuote: string | null } | null;
+  finished: InterviewRound | null;
   deadline: MailDeadline | null;
+  /** Interviews with others at about the same time, as the card shows them. */
+  clashes: string[];
   notes: MailUpdateNote[];
 }
 
@@ -83,4 +102,6 @@ export interface MailApplicationMatch {
     interviewRef: string; roundNumber: number; interviewType: InterviewType;
     startsAt: string | null; timezone: string; status: InterviewRound["status"];
   }[];
+  /** Not done yet, on the clock of this computer. */
+  reminders: { title: string; remindAt: string }[];
 }

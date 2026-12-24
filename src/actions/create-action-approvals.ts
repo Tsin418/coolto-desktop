@@ -62,6 +62,8 @@ import {
   createInboxInterviewApprovalExecutor, createMailUpdateApprovalExecutor,
 } from "../inbox-signals/inbox-action-approval-executor.js";
 import { MAIL_TRACKER_UPDATE_ACTION } from "../inbox-signals/mail-update-approval.js";
+import { registerTrackerChatApproval } from "../inbox-signals/tracker-chat-approval.js";
+import type { TrackerChatRecords } from "../desktop/main/mail-connections/tracker-chat-records.js";
 import type { MailTrackerUpdateService } from
   "../desktop/main/mail-connections/mail-tracker-update-service.js";
 import {
@@ -103,6 +105,7 @@ export interface ActionApprovalDependencies {
   inboxApplicationProposals?: InboxSignalApplicationService;
   inboxInterviewProposals?: InboxSignalInterviewService;
   mailTrackerUpdates?: MailTrackerUpdateService;
+  trackerRecords?: TrackerChatRecords | undefined;
   applicationProposals?: ApplicationRecordExecutor;
   applicationSubmissions?: ApplicationSubmissionService;
   aiNativeLoops?: AiNativeLoopService;
@@ -220,6 +223,7 @@ export function createActionApprovalManager(
     );
   }
   registerApplicationRecordApproval(executors, deps.applicationProposals);
+  registerTrackerChatApproval(executors, deps.trackerRecords);
   if (deps.applicationSubmissions) {
     executors.register(
       SUBMISSION_CONFIRM_ACTION,

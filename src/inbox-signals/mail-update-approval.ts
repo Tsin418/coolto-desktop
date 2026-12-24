@@ -1,33 +1,56 @@
-import type { ApprovalDraft } from "../approvals/types.js";
+import type { ApprovalDraft, ApprovalPreview } from "../approvals/types.js";
 import { interviewFields } from "./inbox-action-approval.js";
 import { MAIL_UPDATE_NOTES } from "./mail-update-notes.js";
-import type { MailUpdateView } from "./mail-update-types.js";
+import type { MailUpdateView, NoticeSource } from "./mail-update-types.js";
 
 export const MAIL_TRACKER_UPDATE_ACTION = "mail.tracker_update";
 
+const TITLES: Record<NoticeSource, string> = {
+  mail: "根据邮件更新投递追踪",
+  message: "根据通知更新投递追踪",
+  user: "按你说的更新投递追踪",
+};
+const TIME_LABELS: Record<NoticeSource, string> = {
+  mail: "邮件中的时间", message: "原文中的时间", user: "你说的时间",
+};
+const QUOTE_LABELS: Record<NoticeSource, string> = { mail: "邮件原文", message: "通知原文", user: "你说的话" };
+
 export function createMailUpdateApprovalDraft(view: MailUpdateView): ApprovalDraft {
-  const status = view.clearPendingConfirmation ? "确认已投递，清除待核验标记"
-    : view.statusPath.length > 0 ? [view.currentStatus, ...view.statusPath].join(" → ") : "";
   return {
     actionType: MAIL_TRACKER_UPDATE_ACTION,
-    scopeKey: `mail-tracker:${view.applicationId}`,
+    scopeKey: `mail-tracker:${view.applicationId ?? `${view.companyName} ${view.roleName}`}`,
     risk: "external",
-    title: "根据邮件更新投递追踪",
-    description: "请对照邮件原文核对岗位、状态和时间。接受后只更新这台电脑上的投递记录，不会改动邮件。",
-    preview: {
-      summary: [
-        { label: "岗位", value: `${view.companyName} · ${view.roleName}` },
-        ...status ? [{ label: "投递状态", value: status }] : [],
-        ...view.interview?.timeQuote ? [{ label: "邮件中的时间", value: view.interview.timeQuote }] : [],
-        ...view.interview ? interviewFields(view.interview) : [],
-        ...view.deadline ? [
-          { label: "待办", value: view.deadline.title },
-          { label: "截止时间", value: view.deadline.dueText },
-          { label: "提醒时间", value: view.deadline.remindText },
-        ] : [],
-        { label: "邮件原文", value: view.evidenceQuotes.map((quote) => `“${quote}”`).join(" ") },
-      ],
-      ...view.notes.length > 0 ? { warnings: view.notes.map((note) => MAIL_UPDATE_NOTES[note]) } : {},
-    },
+    title: view.applicationId ? TITLES[view.source] : "添加投递并记录进展",
+    description: view.applicationId
+      ? "请对照原文核对岗位、状态和时间。接受后只更新这台电脑上的投递记录。"
+      : "投递追踪里还没有这个岗位。接受后先添加一条投递，岗位描述可以以后再补。",
+    preview: mailUpdatePreview(view),
+  };
+}
+
+/** The facts of one update, on the card in the chat and in the notice dialog alike. */
+export function mailUpdatePreview(view: MailUpdateView): ApprovalPreview {
+  const status = view.clearPendingConfirmation ? "确认已投递，清除待核验标记"
+    : view.statusPath.length > 0 ? [view.currentStatus, ...view.statusPath].join(" → ")
+      : view.applicationId ? "" : view.currentStatus;
+  return {
+    summary: [
+      { label: view.applicationId ? "岗位" : "新的投递", value: `${view.companyName} · ${view.roleName}` },
+      ...status ? [{ label: "投递状态", value: status }] : [],
+      ...view.finished ? [{ label: "已完成的轮次", value: String(view.finished.roundNumber) }] : [],
+      ...view.interview?.timeQuote ? [{ label: TIME_LABELS[view.source], value: view.interview.timeQuote }] : [],
+      ...view.interview ? interviewFields(view.interview) : [],
+      ...view.clashes.length > 0 ? [{ label: "时间相近的面试", value: view.clashes.join("\n") }] : [],
+      ...view.deadline ? [
+        { label: "待办", value: view.deadline.title },
+        { label: "截止时间", value: view.deadline.dueText },
+        { label: "提醒时间", value: view.deadline.remindText },
+      ] : [],
+      {
+        label: QUOTE_LABELS[view.source],
+        value: view.evidenceQuotes.map((quote) => `“${quote}”`).join(" "),
+      },
+    ],
+    ...view.notes.length > 0 ? { warnings: view.notes.map((note) => MAIL_UPDATE_NOTES[note]) } : {},
   };
 }

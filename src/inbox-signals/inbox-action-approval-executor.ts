@@ -48,7 +48,7 @@ export function createMailUpdateApprovalExecutor(updates: MailTrackerUpdateServi
     execute: async ({ payload }) => {
       const view = await updates.execute(readProposalId(payload));
       return {
-        summary: "已根据邮件更新投递追踪。",
+        summary: "投递追踪已更新。",
         details: {
           companyName: view.companyName, roleName: view.roleName,
           status: view.statusPath.at(-1) ?? view.currentStatus,

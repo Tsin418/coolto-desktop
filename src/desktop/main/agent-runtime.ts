@@ -79,6 +79,7 @@ export class DesktopAgentRuntime {
     preferenceSuggestions: PreferenceSuggestionStore,
     experienceProposals: ExperienceProposalService,
     materialHost: MaterialHostPort,
+    noteProposals?: import("./tracker/note-proposal-service.js").NoteProposalService,
   ) {
     // Keep the pre-Profile/PREF positional constructor usable for focused
     // runtime tests and embedders while the production path passes ownerId.
@@ -104,7 +105,7 @@ export class DesktopAgentRuntime {
       selectedFiles,
       browserAgentController, browserPageOperator, agentHarness,
       agentTaskProposals, applications, applicationProposals, mailConnections,
-      deliveryResumeFiles, managedResumeUploads, interviews, interviewProposals, reminderProposals,
+      deliveryResumeFiles, managedResumeUploads, interviews, interviewProposals, reminderProposals, noteProposals,
       resumePublications,
       experiences,
       jds,

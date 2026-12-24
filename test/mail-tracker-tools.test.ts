@@ -13,7 +13,7 @@ import { createMailTrackerTools } from "../src/tools/mail-tracker-tools.js";
 const view: MailUpdateView = {
   id: "proposal-1", applicationId: "app-secret-id", companyName: "Northwind Labs", roleName: "Backend Engineer",
   currentStatus: "applied", statusPath: ["rejected"], clearPendingConfirmation: false,
-  evidenceQuotes: ["we will not move forward"], notes: [],
+  evidenceQuotes: ["we will not move forward"], source: "mail", interview: null, finished: null, deadline: null, clashes: [], notes: [],
 } as unknown as MailUpdateView;
 
 test("the tool shows one card and writes only when it is accepted", async () => {
@@ -36,7 +36,7 @@ test("the tool shows one card and writes only when it is accepted", async () => 
     payload: cards[0]!.payload, decision: { type: "accept" },
   } as never);
   assert.deepEqual(executed, ["proposal-1"]);
-  assert.equal(result.summary, "已根据邮件更新投递追踪。");
+  assert.equal(result.summary, "投递追踪已更新。");
 });
 
 test("only the user's own messages count as a mail, not the host's prompts or the model's text", () => {

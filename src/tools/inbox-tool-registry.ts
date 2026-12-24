@@ -15,6 +15,9 @@ import { createPrepareInboxApplicationTool } from "./inbox-action-tools.js";
 import { createPrepareInboxInterviewTool } from "./inbox-interview-tools.js";
 import { createInboxSignalTools } from "./inbox-signal-tools.js";
 import { createMailTrackerTools } from "./mail-tracker-tools.js";
+import { createTrackerNoteTool } from "./tracker-note-tool.js";
+import { createTrackerReminderTool } from "./tracker-reminder-tool.js";
+import type { TrackerChatRecords } from "../desktop/main/mail-connections/tracker-chat-records.js";
 
 export interface InboxToolRegistryDependencies {
   approvalManager?: ApprovalManager;
@@ -23,6 +26,7 @@ export interface InboxToolRegistryDependencies {
   inboxApplicationProposals?: InboxSignalApplicationService;
   inboxInterviewProposals?: InboxSignalInterviewService;
   mailTrackerUpdates?: MailTrackerUpdateService;
+  trackerRecords?: TrackerChatRecords | undefined;
 }
 
 export function createInboxTools(
@@ -51,6 +55,10 @@ export function createInboxTools(
     tools.push(...createMailTrackerTools({
       updates: dependencies.mailTrackerUpdates, approvals: dependencies.approvalManager,
     }));
+  }
+  if (dependencies.trackerRecords && dependencies.approvalManager) {
+    tools.push(createTrackerReminderTool(dependencies.trackerRecords, dependencies.approvalManager),
+      createTrackerNoteTool(dependencies.trackerRecords, dependencies.approvalManager));
   }
   return tools;
 }

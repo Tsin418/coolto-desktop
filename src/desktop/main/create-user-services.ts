@@ -151,6 +151,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const notes = new NoteSyncStore(syncStore, triggerSync);
     const reminders = new ReminderSyncStore(syncStore, triggerSync);
     const reminderProposals = new ReminderProposalService(reminders);
+    const noteProposals = new NoteProposalService(notes);
     const calendar = createCalendarService(apiBaseUrl, user.id, applications, interviews, reminders);
     const trackerDetail = new ApplicationTrackerDetailService(
       new StatusEventReader(syncStore), interviews, notes, reminders,
@@ -174,7 +175,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       interviews, interviewProposals, reminderProposals, experiences, jds, profiles,
       profileProposals, preferences, preferenceProposals, agentHarness.preferenceSuggestions,
       experienceProposals,
-      material.host,
+      material.host, noteProposals,
     );
     const { agentTasks, agentTaskScheduler } = await createAgentTaskRuntime(
       agentHarness, agent, input.browserAgentStatus, input.browserPageOperator,
@@ -215,7 +216,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       interviews,
       interviewProposals,
       notes,
-      noteProposals: new NoteProposalService(notes),
+      noteProposals,
       reminders,
       reminderProposals,
       reminderScheduler,

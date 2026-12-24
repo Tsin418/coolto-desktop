@@ -10,7 +10,7 @@ export class ReminderProposalService {
   public constructor(private readonly store: ReminderSyncStore) {}
 
   /** The saved reminders, to see whether a new one would repeat one of them. */
-  public list(applicationId: string) { return this.store.list(applicationId); }
+  public list(applicationId?: string) { return this.store.list(applicationId); }
 
   public async prepareCreate(applicationId: string, input: ReminderInput) {
     const id = createUuidV7();

@@ -1,4 +1,4 @@
-import type { InterviewInput, InterviewRound } from "../tracker/child-types.js";
+import type { InterviewInput, InterviewRound, InterviewStatus } from "../tracker/child-types.js";
 import { isNamedTimeZone, resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
 import { readCalendarInviteStarts } from "./calendar-invite.js";
 import { checkMailTime } from "./mail-time-check.js";
@@ -11,7 +11,7 @@ export interface MailInterview { next: InterviewInput; timeQuote: string | null;
 export interface InterviewSource {
   value: NonNullable<MailUpdateInput["interview"]>;
   current: InterviewRound | null;
-  canceled: boolean;
+  status: InterviewStatus;
   rounds: readonly InterviewRound[];
   texts: readonly string[];
   deviceZone: string;
@@ -37,7 +37,7 @@ export function interviewFromMail(input: InterviewSource): MailInterview {
       durationMinutes: value.durationMinutes ?? time?.duration ?? current?.durationMinutes ?? null,
       locationOrLink: value.locationOrLink ?? current?.locationOrLink ?? null,
       interviewer: value.interviewer ?? current?.interviewer ?? null,
-      status: input.canceled ? "canceled" : "scheduled",
+      status: input.status,
     },
   };
 }
@@ -45,7 +45,7 @@ export function interviewFromMail(input: InterviewSource): MailInterview {
 function mailTime(
   value: NonNullable<MailUpdateInput["interview"]>, startsAt: string, input: InterviewSource,
 ): { scheduledAt: string; timezone: string; duration: number | null; notes: MailUpdateNote[] } {
-  if (!value.timeQuote) throw new Error("填写 startsAt 时必须用 timeQuote 逐字给出邮件里写时间的原文");
+  if (!value.timeQuote) throw new Error("填写 startsAt 时必须用 timeQuote 逐字给出写时间的原文");
   const source = requireQuote(input.texts, value.timeQuote, "timeQuote ");
   const invites = readCalendarInviteStarts(source);
   if (value.timezoneQuote) requireQuote(input.texts, value.timezoneQuote, "timezoneQuote ");
@@ -66,7 +66,7 @@ function mailTime(
   const zoneKnown = Boolean(value.timezoneQuote) || invited || check.zoneStated;
   const deviceClock = resolveInstant(startsAt.trim().replace(/(?:[zZ]|[+-]\d{2}:?\d{2})$/u, ""), input.deviceZone);
   if (!zoneKnown && (instant !== deviceClock || timezone !== input.deviceZone)) {
-    throw new Error("邮件没有写明时区时不要猜 timezone 或时差；有写明时用 timezoneQuote 逐字给出原文");
+    throw new Error("原文没有写明时区时不要猜 timezone 或时差；有写明时用 timezoneQuote 逐字给出原文");
   }
   // An invitation is exact; the words around it only add the length.
   const differs = invited ? false : input.disputed(check.problem, `${timezone} ${startsAt} ${value.timeQuote}`);
@@ -76,7 +76,7 @@ function mailTime(
       ...zoneKnown ? [] : ["zone_not_stated" as const],
       ...differs ? ["time_differs" as const] : [],
       ...invited ? [] : check.notes,
-      ...instant < input.now ? ["time_passed" as const] : [],
+      ...instant < input.now && input.status === "scheduled" ? ["time_passed" as const] : [],
     ],
   };
 }

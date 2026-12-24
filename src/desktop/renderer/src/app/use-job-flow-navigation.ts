@@ -13,7 +13,7 @@ import type {
   TrackerNavigationContext,
 } from "../tracker/tracker-navigation";
 import { appLocale } from "../i18n/locale";
-import { MAIL_UPDATE_REQUESTS } from "../../../../inbox-signals/mail-in-message.js";
+import { NOTICE_UPDATE_REQUESTS } from "../../../../inbox-signals/mail-in-message.js";
 import type { AppView } from "./use-app-shell";
 
 interface JobFlowDependencies {
@@ -106,7 +106,7 @@ export function useJobFlowNavigation(deps: JobFlowDependencies) {
   /** The first line also tells the host that the rest of the message is a mail. */
   async function startMailUpdate(mail: string): Promise<void> {
     await deps.createChat();
-    await deps.send(`${MAIL_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`);
+    await deps.send(`${NOTICE_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`);
   }
 
   return {

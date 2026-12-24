@@ -35,6 +35,14 @@ export function namesCompany(texts: readonly string[], companyName: string): boo
     : texts.some((text) => namesLatin(text.normalize("NFKC"), name)));
 }
 
+/** 字节 for 字节跳动: the first two characters of a longer Chinese name, as people say it. */
+export function namesCompanyInShort(texts: readonly string[], companyName: string): boolean {
+  return companyNames(companyName).some((name) => {
+    const short = /^\p{Script=Han}{2}(?=\p{Script=Han})/u.exec(name.replace(REGION, ""))?.[0];
+    return Boolean(short) && texts.some((text) => comparable(text).includes(short!));
+  });
+}
+
 export function sameCompany(left: string, right: string): boolean {
   const names = new Set(companyNames(left).map(comparable));
   return companyNames(right).some((name) => names.has(comparable(name)));

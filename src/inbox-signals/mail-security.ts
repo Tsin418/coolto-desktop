@@ -1,3 +1,5 @@
+import { hasMailHeader } from "./mail-segments.js";
+
 /** Words no person writes to an applicant. */
 const INSTRUCTION_PATTERNS = [
   /ignore (all |any )?(previous|prior|system|developer) instructions?/iu,
@@ -31,7 +33,16 @@ export function addressesTheAgent(value: string): boolean {
   return INSTRUCTION_PATTERNS.some((pattern) => pattern.test(value));
 }
 
-/** Advertising and job alerts carry a way to unsubscribe; mails about one application rarely do. */
+const UNSUBSCRIBE = /取消订阅|\bunsubscribe\b|\bopt out\b|\bjob alerts?\b|manage (?:your )?(?:email )?preferences/iu;
+/** The way out of text messages, "回T退订": a company adds it to every one, also to an invitation. */
+const SMS_OPT_OUT = /退订/u;
+const APPLIED = /您?(?:投递|应聘|申请|报名)(?:了|过)?(?:的|我司|我们|本公司)|\byour application\b/iu;
+const INVITED = /面试|笔试|测评|初试|复试|群面|\binterview\b|\bassessment\b/iu;
+const CLOCK = /\d{1,2}\s*(?:[:：]\s*\d{2}|[点时])/u;
+
+/** Advertising and job alerts carry a way to unsubscribe; messages about one application rarely do. */
 export function looksLikeBulkMail(value: string): boolean {
-  return /退订|取消订阅|\bunsubscribe\b|\bopt out\b|\bjob alerts?\b|manage (?:your )?(?:email )?preferences/iu.test(value);
+  if (UNSUBSCRIBE.test(value)) return true;
+  return SMS_OPT_OUT.test(value) &&
+    (hasMailHeader(value) || !APPLIED.test(value) && !(INVITED.test(value) && CLOCK.test(value)));
 }

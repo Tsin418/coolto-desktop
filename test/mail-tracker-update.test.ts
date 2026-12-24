@@ -103,7 +103,7 @@ test("an invitation moves the right application to 面试中 and adds the interv
   assert.equal(rows["时区"], "Asia/Shanghai");
   assert.equal(rows["地点或链接"], "https://meeting.example/j/1");
   assert.match(rows["邮件原文"]!, /恭喜您通过后端开发工程师的简历筛选/u);
-  assert.deepEqual(notes, ["邮件没有写明时区，这里按这台电脑的时区计算。"]);
+  assert.deepEqual(notes, ["原文没有写明时区，这里按这台电脑的时区计算。"]);
 
   await value.service.execute(view.id);
   assert.deepEqual(value.writes, ["screening", "interviewing"].map((status) =>
@@ -156,7 +156,7 @@ test("a mail about another company is not hidden: the card says the name is miss
   const { service } = setup();
   await service.search({});
   const view = await service.prepare(invited({}, { applicationRef: "app_2" }));
-  assert.ok(card(view).notes.includes("邮件里没有出现这家公司的名称，请确认是同一个岗位。"));
+  assert.ok(card(view).notes.includes("原文里没有出现这家公司的名称，请确认是同一个岗位。"));
 });
 
 test("moving and cancelling change the saved round and keep what the mail leaves out", async () => {
@@ -216,7 +216,7 @@ test("a time that is not the one in the mail is refused, and when repeated the c
   await value.service.search({});
   const wrong = invited({ startsAt: "2026-12-29T14:00" });
   await assert.rejects(value.service.prepare(wrong), /应为 2026-12-28 14:00/u);
-  assert.ok(card(await value.service.prepare(wrong)).notes.includes("这里的时间和邮件原文对不上，请以邮件为准核对。"));
+  assert.ok(card(await value.service.prepare(wrong)).notes.includes("这里的时间和原文对不上，请以原文为准核对。"));
   assert.deepEqual(value.writes, []);
 });
 
@@ -262,7 +262,7 @@ test("two jobs at one company: the card asks which one when the mail does not sa
   value.records.push({ ...application("a-3", "星河科技（虚构）"), roleName: "数据平台工程师" });
   await value.service.search({});
   const input: MailUpdateInput = { applicationRef: "app_1", change: "interview_invited", evidenceQuotes: ["邀请您参加"] };
-  const warning = "这家公司不止一条投递，邮件没有写明就是这个岗位，请核对。";
+  const warning = "这家公司不止一条投递，原文没有写明就是这个岗位，请核对。";
   assert.ok(card(await value.service.prepare(input)).notes.includes(warning));
   const named = setup(["星河科技邀请您参加后端开发工程师面试"]);
   named.records.push({ ...application("a-3", "星河科技（虚构）"), roleName: "数据平台工程师" });
