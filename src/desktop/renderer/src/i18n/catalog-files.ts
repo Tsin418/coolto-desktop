@@ -74,7 +74,7 @@ export const fileMessages: Record<string, string> = {
   "链接打开的是职位列表，原来的岗位可能已下线。请选择一个岗位，或直接粘贴正文":
     "The link opens a list of jobs. The job itself may be closed. Choose a job, or paste the text",
   "这个页面写了多个岗位，请分别保存": "This page describes several jobs. Save each on its own",
-  "这个页面有多个岗位。请选择一个，或直接粘贴正文": "This page has several jobs. Choose one, or paste the text",
+  "这个页面有多个岗位。请选择要保存的，或直接粘贴正文": "This page has several jobs. Choose the ones to save, or paste the text",
   "网页太久没有响应，请稍后再试，或直接粘贴正文": "The page took too long to answer. Try again later, or paste the text",
   "无法连接到这个网站，请检查网络和链接，或直接粘贴正文": "This website cannot be reached. Check your network and the link, or paste the text",
   "只接受完整的 HTTPS 链接": "Enter a complete HTTPS link",

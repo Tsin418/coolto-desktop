@@ -92,6 +92,12 @@ function companyName(value: string): { city: string; core: string } {
   return core.length >= 2 ? { city: city.replace(/市$/u, ""), core } : { city: "", core: name };
 }
 
+/** Two links to one job, whatever they count about the visitor. */
+export function sameJobUrl(left: string | null, right: string | null): boolean {
+  const url = comparableUrl(left);
+  return url !== "" && url === comparableUrl(right);
+}
+
 function comparableUrl(value: string | null): string {
   try {
     const url = withoutTracking(new URL(value ?? ""));

@@ -106,6 +106,6 @@ export function useJdMaintenance(options: {
   return {
     editing, deleting, proposal, busy, error,
     openCreate, openEdit, openDelete, openExisting, back, close: reset,
-    save, confirm, remove, setArchived,
+    save, confirm, remove, setArchived, reload: options.load,
   };
 }

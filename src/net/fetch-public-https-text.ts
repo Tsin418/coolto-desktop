@@ -2,13 +2,17 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
 import { decodeHtmlBytes } from "./html-charset.js";
+import { stripHtmlNoise } from "./html-strip-noise.js";
 import { firstTitleInnerHtml } from "./html-tag-scan.js";
 import { htmlToVisibleText } from "./html-visible-text.js";
 import { pinnedHttpsFetch } from "./pinned-https-fetch.js";
 import { assertPublicHttpsUrl, isPublicDomainName } from "./public-https-policy.js";
 import { isFakeIpAnswer, isPrivateOrLocalIp } from "./public-ip-ranges.js";
 
+/** How much of a page is parsed; the readers are only sure to be quick up to this size. */
 export const PUBLIC_HTTPS_MAX_BYTES = 200_000;
+/** How much is downloaded: most of a recruiting page is scripts, which are taken out unread. */
+export const PUBLIC_HTTPS_MAX_DOWNLOAD_BYTES = 3_000_000;
 export const PAGE_TOO_LARGE = "网页过大，这里读不了。请在内置浏览器打开，或直接粘贴正文";
 const TIMEOUT_MS = 12_000;
 const MAX_HOPS = 4;
@@ -49,7 +53,9 @@ export async function fetchPublicHttpsText(
 }
 
 /** The page behind a public HTTPS address. Every hop is checked before it is connected to. */
-export async function fetchPublicHttpsPage(raw: string, deps?: PublicHttpsDeps): Promise<PublicHttpsPage> {
+export async function fetchPublicHttpsPage(
+  raw: string, deps?: PublicHttpsDeps, maxBytes = PUBLIC_HTTPS_MAX_DOWNLOAD_BYTES,
+): Promise<PublicHttpsPage> {
   const lookup = deps?.lookup ?? defaultLookup;
   const fetchImpl = deps?.fetch ?? pinnedHttpsFetch;
   const stop = deps?.signal;
@@ -81,10 +87,18 @@ export async function fetchPublicHttpsPage(raw: string, deps?: PublicHttpsDeps):
       throw new Error(refusal);
     }
     const type = response.headers.get("content-type");
-    const { bytes, cut } = await readLimited(response).catch((error: unknown) => { throw connectionError(error, stop); });
-    return { url: current, body: decodeHtmlBytes(bytes, type), kind: /\bjson\b/iu.test(type ?? "") ? "json" : /text\/plain/iu.test(type ?? "") ? "text" : "html", cut };
+    const { bytes, cut } = await readLimited(response, maxBytes).catch((error: unknown) => { throw connectionError(error, stop); });
+    const kind = /\bjson\b/iu.test(type ?? "") ? "json" : /text\/plain/iu.test(type ?? "") ? "text" : "html";
+    return { url: current, kind, ...parsable(decodeHtmlBytes(bytes, type), kind, cut) };
   }
   throw new Error("链接重定向过多");
+}
+
+/** JSON is parsed by the engine itself, which is quick at any size that was let in. */
+function parsable(text: string, kind: PublicHttpsPage["kind"], cut: boolean): { body: string; cut: boolean } {
+  if (kind === "json" || text.length <= PUBLIC_HTTPS_MAX_BYTES) return { body: text, cut };
+  const body = kind === "html" ? stripHtmlNoise(text) : text;
+  return { body: body.slice(0, PUBLIC_HTTPS_MAX_BYTES), cut: cut || body.length > PUBLIC_HTTPS_MAX_BYTES };
 }
 
 /** What to say when the connection fails; stopping is not a failure and keeps its own error. */
@@ -137,9 +151,9 @@ async function resolvePublicAddresses(
 }
 
 /** Stops at the limit; what came before it may already hold what is needed. */
-async function readLimited(response: Response): Promise<{ bytes: Uint8Array; cut: boolean }> {
+async function readLimited(response: Response, maxBytes: number): Promise<{ bytes: Uint8Array; cut: boolean }> {
   const reader = response.body?.getReader();
-  if (!reader) return { bytes: new Uint8Array(await response.arrayBuffer()).subarray(0, PUBLIC_HTTPS_MAX_BYTES), cut: false };
+  if (!reader) return { bytes: new Uint8Array(await response.arrayBuffer()).subarray(0, maxBytes), cut: false };
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -148,9 +162,9 @@ async function readLimited(response: Response): Promise<{ bytes: Uint8Array; cut
     if (!value) continue;
     total += value.byteLength;
     chunks.push(value);
-    if (total > PUBLIC_HTTPS_MAX_BYTES) {
+    if (total > maxBytes) {
       void reader.cancel().catch(() => undefined);
-      return { bytes: Buffer.concat(chunks).subarray(0, PUBLIC_HTTPS_MAX_BYTES), cut: true };
+      return { bytes: Buffer.concat(chunks).subarray(0, maxBytes), cut: true };
     }
   }
 }

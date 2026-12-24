@@ -30,6 +30,7 @@ import "./styles/delivery-resume-files.css";
 import "./styles/original-file-copy.css";
 import "./styles/job-repository-content.css";
 import "./styles/job-repository-forms.css";
+import "./styles/jd-batch.css";
 import "./styles/job-repository-responsive.css";
 import "./styles/material-library-layout.css";
 import "./styles/material-library-list.css";
