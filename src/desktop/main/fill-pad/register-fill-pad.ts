@@ -55,6 +55,7 @@ function sourcesFor(input: Parameters<typeof registerFillPad>[2]): FillPadSource
       prepareDelete: async (id) => (await current()).applicationProposals.prepareDelete(id),
       execute: async (id) => (await current()).applicationProposals.execute(id) as Promise<{ id: string }>,
       get: async (id) => (await current()).applications.getApplication(id),
+      exists: async (id) => (await current()).applications.exists(id),
       detail: async (id) => (await current()).trackerDetail.get(id),
     },
     copyResume: (jdId, resume, name) => copyResume(input.apply.exports, jdId, resume, name),

@@ -157,9 +157,7 @@ export class FillPadService {
   async #undo(): Promise<void> {
     const record = this.#recorded;
     if (!record || record.undone) return;
-    const { applications } = await this.sources.snapshot();
-    // Deleted on the applications page meanwhile, there is nothing left to take back.
-    if (applications.some(({ id }) => id === record.applicationId)) await undoFromPad(this.sources.records, record);
+    await undoFromPad(this.sources.records, record);
     record.undone = true;
     this.#recording = undefined;
     // Back to the job as it was, to record it again if the undo was a slip.

@@ -9,6 +9,7 @@ export interface PadRecordSources extends StampSources {
   prepareCreate(input: ApplicationCreateInput): Promise<{ id: string; duplicate?: unknown }>;
   prepareDelete(applicationId: string): Promise<{ id: string }>;
   execute(proposalId: string): Promise<{ id: string; updatedAt?: string }>;
+  exists(applicationId: string): Promise<boolean>;
 }
 
 export type PadRecorded = { jdId: string; applicationId: string; name: string; stamp: string };
@@ -40,6 +41,8 @@ export async function recordFromPad(
 }
 
 export async function undoFromPad(sources: PadRecordSources, record: PadRecorded): Promise<void> {
+  // Deleted on the applications page meanwhile, there is nothing left to take back.
+  if (!await sources.exists(record.applicationId)) return;
   if (await recordStamp(record.applicationId, sources) !== record.stamp) {
     throw new Error("这条投递记录之后改过了，要删除请到「投递」里处理");
   }

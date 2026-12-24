@@ -22,12 +22,9 @@ async function recorded() {
     prepareDelete: (id) => proposals.prepareDelete(id),
     execute: (id) => proposals.execute(id) as Promise<{ id: string }>,
     get: (id) => applications.getApplication(id),
+    exists: async (id) => applications.exists(id),
     detail: (id) => detail.get(id),
   };
-  const { snapshot } = pad.sources;
-  pad.sources.snapshot = async () => ({
-    ...await snapshot(), applications: (await applications.listApplications({ limit: 10 })).items,
-  });
   pad.service.setJob({ jdId: job.id, way: "web" });
   await pad.service.view();
   assert.deepEqual(await pad.service.record({ jdId: job.id, again: false }), { status: "recorded" });
