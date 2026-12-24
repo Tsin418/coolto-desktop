@@ -42,5 +42,5 @@ test("real side effects still need an accepted approval", () => {
   for (const scope of ["browser.write", "browser.submit", "tracker.application.create"]) {
     assert.equal(prepare.includes(scope), false, scope);
   }
-  assert.equal(decide("browser_submit", "prepare").decision, "block");
+  assert.equal(decide("prepare_application_submission", "prepare").decision, "block");
 });

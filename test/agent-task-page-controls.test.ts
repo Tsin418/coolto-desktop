@@ -21,14 +21,17 @@ const shown = (status: string, over?: object | null) => Object.entries(
   agentTaskActions(detail(status, over), now)).filter(([, value]) => value).map(([key]) => key);
 
 test("every task state offers a way out and no button that cannot work", () => {
-  assert.deepEqual(shown("queued"), ["start", "stop", "revoke"]);
-  assert.deepEqual(shown("running"), ["pause", "stop", "revoke"]);
-  assert.deepEqual(shown("waiting"), ["resume", "stop", "revoke"]);
-  assert.deepEqual(shown("paused"), ["resume", "stop", "revoke"]);
+  assert.deepEqual(shown("queued"), ["start", "stop"]);
+  assert.deepEqual(shown("running"), ["pause", "stop"]);
+  assert.deepEqual(shown("waiting"), ["resume", "stop"]);
+  assert.deepEqual(shown("paused"), ["resume", "stop"]);
   // Stop was offered on a failed task and did nothing.
   for (const ended of ["failed", "completed", "partially_completed", "canceled", "expired"]) {
     assert.deepEqual(shown(ended), ["retry"], ended);
   }
+  // A kind that is gone keeps its results and nothing else.
+  assert.deepEqual(Object.values(agentTaskActions(
+    { task: { status: "waiting", retired: true }, grant }, now)).filter(Boolean), []);
   // An expired or revoked grant can never be resumed: a retry asks for a new one.
   const expired = { expiresAt: "2026-12-21T08:00:00.000Z" };
   assert.deepEqual(shown("waiting", expired), ["retry", "stop"]);
@@ -150,9 +153,14 @@ test("a held submission leaves the list only when the choice was saved", async (
   } finally { mounted.unmount(); }
 });
 
-test("activity, receipts and grants are shown in words, in both languages", () => {
+test("states, activity and refusals are shown in words, in both languages", () => {
   const texts = [
-    ...["browser.read", "browser.submit", "mail.read", "something.new"].map(labels.scopeLabel),
+    ...["draft", "awaiting_consent", "queued", "running", "waiting", "paused", "completed",
+      "partially_completed", "failed", "canceled", "expired"].map((status) =>
+      labels.taskStateLabel({ status, waitingReason: null, retired: false })),
+    ...["timer", "external_event", "approval", "takeover", "answer"].map((waitingReason) =>
+      labels.taskStateLabel({ status: "waiting", waitingReason, retired: false })),
+    labels.taskStateLabel({ status: "canceled", waitingReason: null, retired: true }),
     ...["browser_click_element", "browser_submit", "unknown_tool"].map(labels.toolLabel),
     ...["domain_not_allowed", "human_required", "new_reason"].map((title) =>
       labels.activityLabel({ kind: "policy", title })),

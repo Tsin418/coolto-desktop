@@ -12,7 +12,6 @@ import {
   recruitingSitePolicyForOrigin,
   type RecruitingSitePolicyV1,
 } from "./recruiting-site-policy.js";
-import { recruitingFormFixturePolicyForOrigin } from "./recruiting-form-fixture-policy.js";
 const CAPTCHA = /captcha|reCAPTCHA|hcaptcha|geetest|slider|robot|人机验证|图形验证码/iu;
 const CHALLENGE = /请稍候|checking your browser|verify you are human|cloudflare|安全验证|验证您不是自动程序/iu;
 const OTP = /\botp\b|one[- ]time|verification code|短信验证码|手机验证码|动态验证码|验证码/iu;
@@ -70,8 +69,8 @@ export function recognizeRecruitingPage(
   input: RecruitingPageObservation,
 ): RecruitingPageRecognition {
   const observationHash = normalizeObservationHash(input.observationHash);
-  const origin = trustedOrigin(input.origin);
-  const urlOrigin = trustedOrigin(input.url);
+  const origin = httpsOrigin(input.origin);
+  const urlOrigin = httpsOrigin(input.url);
   if (!origin || !urlOrigin || origin !== urlOrigin) {
     return unknownRecognition(observationHash);
   }
@@ -218,20 +217,6 @@ function normalizeObservationHash(value: string | null): string | null {
 
 function pathname(url: string): string {
   try { return new URL(url).pathname; } catch { return ""; }
-}
-function trustedOrigin(value: string | null): string | null {
-  const secure = httpsOrigin(value);
-  if (secure) return secure;
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    if (![ "http:", "https:" ].includes(url.protocol) ||
-        url.username || url.password) return null;
-    const origin = url.origin;
-    return recruitingFormFixturePolicyForOrigin(origin) ? origin : null;
-  } catch {
-    return null;
-  }
 }
 function httpsOrigin(value: string | null): string | null {
   if (!value) return null;

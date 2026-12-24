@@ -145,9 +145,6 @@ export async function readClickTargetHint(
   return runPageScript<ClickTargetHint | null>(contents, buildClickScript(fillId, "read"));
 }
 
-/** The click script returned before calling click(), so the page saw nothing. */
-export class PageClickNotPerformedError extends Error {}
-
 export async function performPageClick(
   contents: WebContents,
   fillId: string,
@@ -156,7 +153,7 @@ export async function performPageClick(
     runPageScript<WriteScriptResult>(contents, buildClickScript(fillId, "click")),
   );
   if (result?.clicked === false) {
-    throw new PageClickNotPerformedError(result.reason ?? "click 未执行");
+    throw new Error(result.reason ?? "click 未执行");
   }
   ensureOk(result, "click");
 }

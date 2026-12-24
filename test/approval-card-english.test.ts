@@ -12,9 +12,11 @@ import { createProfileUpdateApprovalDraft } from "../src/profile/approval-draft.
 const fieldValueModule = "../src/desktop/renderer/src/app/approval-field-value.js";
 const localeModule = "../src/desktop/renderer/src/i18n/locale.js";
 const sentencesModule = "../src/desktop/renderer/src/i18n/host-sentences.js";
+const reviewModule = "../src/desktop/renderer/src/agent-tasks/task-review-text.js";
 const { approvalFieldValue, approvalItemTitle } = await import(fieldValueModule);
 const { appLocale, translate } = await import(localeModule);
 const { translateSentences } = await import(sentencesModule);
+const { reviewLine } = await import(reviewModule);
 
 function texts(draft: ApprovalDraft): string[] {
   const field = (item: { label: string; value: string }) =>
@@ -38,30 +40,36 @@ function inEnglish(draft: ApprovalDraft): string[] {
   } finally { appLocale.value = before; }
 }
 
-const ALL_ACTIONS = [
-  "browser.read", "browser.control", "browser.write", "browser.submit", "browser.download",
-  "browser.review", "task.lifecycle", "jobs.search", "jobs.evaluate", "tracker.application.read",
-  "tracker.application.create", "tracker.application.update", "tracker.interview.update",
-  "resume.read", "jd.read", "jd.write", "experience.read", "application.loop.read",
-  "follow_up.write", "briefing.write", "strategy.read", "strategy.write", "risk.write",
-  "reminder.prepare", "mail.read", "mail.classify", "answers.read", "answers.prepare", "unknown",
-];
-
 const task = (input: object) => createAgentTaskApprovalDraft({ input: {
-  conversationId: "c", goal: "Weekly review", allowedDomains: [], allowedActions: ALL_ACTIONS,
+  conversationId: "c", goal: "Weekly review", allowedDomains: ["jobs.example"],
+  allowedActions: ["browser.read", "jobs.search", "resume.read", "mail.read", "jd.write"],
   jobCriteria: {}, assetPolicy: {}, answerPolicy: {}, unattended: false,
   expiresAt: "2027-01-05T10:30:00.000Z", ...input,
 } } as unknown as AgentTaskProposalView);
 
-test("the card that gives a task its access is English in English mode", () => {
-  for (const loopKind of ["application_strategy", "risk_deadline_watch", "application_follow_up", "interview_briefing"]) {
-    const shown = inEnglish(task({ jobCriteria: { loopKind }, connectorPolicy: { browserWebmail: true } }));
-    assert.ok(shown.some((text) => text.startsWith("Valid until: ") && !text.includes("T10:30")),
-      "the end of the access reads as a date, not as a stored value");
-  }
-  inEnglish(task({ assetPolicy: { submissionMode: "confirm_each", resumeTitle: "General" } }));
-  inEnglish(task({ connectorPolicy: { appSchedule: true, scheduleMailDirections: ["received", "sent"] } }));
-  inEnglish(task({ connectorPolicy: { appSchedule: true } }));
+test("the card that starts a task is English in English mode", () => {
+  const before = appLocale.value;
+  appLocale.value = "en-US";
+  try {
+    for (const input of [
+      {}, { allowedDomains: [], allowedActions: ["task.lifecycle"] },
+      { jobCriteria: { loopKind: "resume_job_apply", sources: [{ company: "Acme" }, { company: "Beta" }] },
+        assetPolicy: { resumeTitle: "General" } },
+      { jobCriteria: { loopKind: "mail_app_schedule" }, connectorPolicy: { browserWebmail: true,
+        mailConnectionIds: ["m"], pollIntervalMinutes: 15, scheduleMailDirections: ["received", "sent"] } },
+      { jobCriteria: { loopKind: "mail_app_schedule" }, connectorPolicy: { pollIntervalMinutes: 240 } },
+    ]) {
+      const card = task(input);
+      const review = card.preview.agentTask!;
+      const shown = [
+        ...texts(card), ...review.details.map(({ label }) => translate(label)),
+        ...[...review.does, ...review.doesNot, ...review.stops,
+          ...review.details.map(({ line }) => line)].map(reviewLine),
+      ];
+      assert.deepEqual(shown.filter((text) => /\p{Script=Han}/u.test(text)), []);
+      assert.ok(shown.some((text) => /Jan 5, 2027/u.test(text)), "the end reads as a date");
+    }
+  } finally { appLocale.value = before; }
 });
 
 const profile = {
@@ -95,8 +103,7 @@ test("the card for an import is English in English mode, and names stay as writt
 
 test("both cards show their texts through the same translation", () => {
   const source = (path: string) => readFileSync(new URL(`../src/desktop/renderer/src/${path}`, import.meta.url), "utf8");
-  const panel = source("agent-tasks/DelegationPanel.vue");
-  assert.match(panel, /<dd>\{\{ approvalFieldValue\(field\) \}\}<\/dd>/u);
+  assert.match(source("agent-tasks/TaskReview.vue"), /\{\{ reviewLine\(/u);
   const card = source("components/ApprovalCard.vue");
   assert.match(card, /\{\{ translateSentences\(request\.title\) \}\}/u);
   assert.match(source("components/ApprovalItems.vue"), /<strong v-else>\{\{ approvalItemTitle\(item\.title\) \}\}<\/strong>/u);

@@ -10,22 +10,16 @@ import {
   MemoryAgentHarnessStatePersistence,
 } from "../src/agent-task/agent-harness-state-repository.js";
 
-test("tool registry has unique, explicitly scoped tools", async () => {
-  const tools = createToolRegistry();
+test("tool registry has unique, explicitly scoped tools", () => {
+  assert.deepEqual(createToolRegistry(), [], "a tool without its service is not offered");
+  const tools = createToolRegistry({
+    experienceReader: {} as never, userProfileReader: {} as never, jdReader: {} as never,
+    deliveryResumeFiles: {} as never,
+  });
   const names = tools.map((tool) => tool.name);
-
-  assert.deepEqual(names, ["get_runtime_info"]);
+  assert.ok(names.length >= 7, names.join(", "));
   assert.equal(new Set(names).size, names.length);
   assert.ok(tools.every((tool) => requireToolCapability(tool).requiredScopes.length > 0));
-
-  const runtimeTool = tools[0];
-  assert.ok(runtimeTool);
-  const result = await runtimeTool.execute("test-call", {});
-
-  assert.equal(result.details.runtime, "local-pi-agent");
-  assert.equal(result.details.architecture, "single-agent");
-  assert.equal(result.details.cloudLangGraphUsed, false);
-  assert.equal(result.details.persistentAssetCacheEnabled, false);
 });
 
 test("managed loop asset tools use frozen JD and Resume read/write scopes", () => {
@@ -53,12 +47,12 @@ test("registry exposes Answer Vault only through scoped read and prepare tools",
     approvalManager: {} as never,
   });
   assert.deepEqual(tools.map((tool) => tool.name), [
-    "get_runtime_info", "get_answer_vault", "prepare_answer_vault_entry",
+    "get_answer_vault", "prepare_answer_vault_entry",
     "prepare_answer_vault_removal",
   ]);
-  assert.deepEqual(requireToolCapability(tools[1]!).requiredScopes, ["answers.read"]);
+  assert.deepEqual(requireToolCapability(tools[0]!).requiredScopes, ["answers.read"]);
+  assert.deepEqual(requireToolCapability(tools[1]!).requiredScopes, ["answers.prepare"]);
   assert.deepEqual(requireToolCapability(tools[2]!).requiredScopes, ["answers.prepare"]);
-  assert.deepEqual(requireToolCapability(tools[3]!).requiredScopes, ["answers.prepare"]);
 });
 
 test("registry exposes Application candidates as an explicit read scope", () => {
@@ -198,30 +192,6 @@ test("Experience maintenance resolves short references inside batch operations",
   assert.equal(received, canonicalId);
 });
 
-test("authenticated registry exposes the current user tool", async () => {
-  const tools = createToolRegistry({
-    currentUserReader: {
-      getCurrentUser: async () => ({
-        id: "user-1",
-        email: "alice@example.com",
-      }),
-    },
-  });
-
-  assert.deepEqual(
-    tools.map((tool) => tool.name),
-    ["get_runtime_info", "get_current_user"],
-  );
-
-  const currentUserTool = tools[1];
-  assert.ok(currentUserTool);
-  const result = await currentUserTool.execute("test-call", {});
-  assert.deepEqual(result.details, {
-    id: "user-1",
-    email: "alice@example.com",
-  });
-});
-
 test("experience registry exposes list and detail tools", async () => {
   const canonicalId = "01a00a4f-f312-7132-8036-984b133ae3ea";
   const requestedIds: string[] = [];
@@ -267,16 +237,10 @@ test("experience registry exposes list and detail tools", async () => {
 
   assert.deepEqual(
     tools.map((tool) => tool.name),
-    ["get_runtime_info", "search_experiences", "get_experience"],
+    ["search_experiences", "get_experience"],
   );
 
-  const runtimeResult = await tools[0]!.execute("runtime", {});
-  assert.deepEqual(runtimeResult.details.implementedBusinessTools, [
-    "search_experiences",
-    "get_experience",
-  ]);
-
-  const searchResult = await tools[1]!.execute("search", {});
+  const searchResult = await tools[0]!.execute("search", {});
   const searchContent = searchResult.content[0];
   assert.equal(searchContent?.type, "text");
   const modelSearch = JSON.parse(
@@ -286,7 +250,7 @@ test("experience registry exposes list and detail tools", async () => {
   assert.match(shortReference, /^exp_[a-f0-9]{12}$/u);
   assert.equal(searchResult.details.items[0]?.id, canonicalId);
 
-  const detailResult = await tools[2]!.execute("detail", {
+  const detailResult = await tools[1]!.execute("detail", {
     experienceId: shortReference,
   });
   assert.equal(requestedIds[0], canonicalId);
@@ -333,12 +297,12 @@ test("resume source registry exposes profile and JD read tools", async () => {
 
   assert.deepEqual(
     tools.map((tool) => tool.name),
-    ["get_runtime_info", "get_user_profile", "search_jds", "get_jd"],
+    ["get_user_profile", "search_jds", "get_jd"],
   );
-  const searchResult = await tools[2]!.execute("search-jds", {});
+  const searchResult = await tools[1]!.execute("search-jds", {});
   assert.equal(searchResult.details.items[0]?.id, "jd-1");
   assert.equal(JSON.stringify(searchResult).includes("Full JD text"), false);
-  const detailResult = await tools[3]!.execute("get-jd", { jdId: "jd-1" });
+  const detailResult = await tools[2]!.execute("get-jd", { jdId: "jd-1" });
   assert.equal(detailResult.details.rawText, "Full JD text");
 });
 
@@ -351,7 +315,7 @@ test("profile update tool requires a profile proposal executor and approval mana
 
   assert.deepEqual(
     tools.map((tool) => tool.name),
-    ["get_runtime_info", "get_user_profile", "prepare_profile_update"],
+    ["get_user_profile", "prepare_profile_update"],
   );
 });
 

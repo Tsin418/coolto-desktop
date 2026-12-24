@@ -20,7 +20,5 @@ export function createDemoMaterialApi(): MaterialApi {
     previewDelete: unsupported,
     cancelDelete: unsupported,
     confirmDelete: unsupported,
-    exportPackage: async () => null,
-    restorePackage: async () => null,
   };
 }

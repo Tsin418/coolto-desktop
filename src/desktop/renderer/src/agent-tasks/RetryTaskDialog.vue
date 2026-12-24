@@ -4,7 +4,8 @@ import { onMounted, shallowRef } from "vue";
 
 import type { AgentTaskProposalView, AgentTaskView, DesktopApi } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
-import LoopDelegationReview from "./LoopDelegationReview.vue";
+import { proposalReview } from "./proposal-review";
+import TaskReview from "./TaskReview.vue";
 import { useLoopDialogFocus } from "./use-loop-dialog-focus";
 
 const props = defineProps<{ api: DesktopApi; task: AgentTaskView }>();
@@ -44,13 +45,13 @@ async function start(): Promise<void> {
       <header class="loop-dialog-header"><div>
         <span class="loop-dialog-icon"><RotateCcw :size="17" aria-hidden="true" /></span>
         <div><h2 id="retry-task-title">{{ $t('重新开始任务') }}</h2>
-          <p>{{ $t('会用同样的范围新建一个任务，原任务保留在列表里。') }}</p></div>
+          <p>{{ $t('会照原来的设置新建一个任务，原来的留在列表里。') }}</p></div>
       </div><button class="icon-button" type="button" data-loop-initial-focus :aria-label="$t('关闭')" :title="$t('关闭')" @click="dismiss"><X :size="17" aria-hidden="true" /></button></header>
-      <LoopDelegationReview v-if="proposal" :proposal="proposal" />
+      <TaskReview v-if="proposal" class="loop-review" :review="proposalReview(proposal)" />
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <footer class="dialog-actions loop-dialog-actions">
         <button class="secondary-button" type="button" :disabled="busy && Boolean(proposal)" @click="dismiss">{{ $t('取消') }}</button>
-        <button class="primary-button" type="button" :disabled="busy || !proposal" @click="start">{{ $t(busy ? '正在处理…' : '确认并启动任务') }}</button>
+        <button class="primary-button" type="button" :disabled="busy || !proposal" @click="start">{{ $t(busy ? '正在处理…' : '开始') }}</button>
       </footer>
     </section>
   </div>

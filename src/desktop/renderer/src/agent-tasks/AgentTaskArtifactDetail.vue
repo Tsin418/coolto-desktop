@@ -7,10 +7,10 @@ defineProps<{ artifact: AgentTaskArtifactView }>();
 
 function sourceLabel(value: string): string {
   if (value.startsWith("web:")) return value.slice(4);
-  if (value.startsWith("jd:")) return "当前 JD";
+  if (value.startsWith("jd:")) return "岗位描述";
   if (value.startsWith("resume:")) return "当前简历";
-  if (value.startsWith("experience:")) return "经历证据";
-  return "已验证来源";
+  if (value.startsWith("experience:")) return "你的经历";
+  return "其他来源";
 }
 </script>
 

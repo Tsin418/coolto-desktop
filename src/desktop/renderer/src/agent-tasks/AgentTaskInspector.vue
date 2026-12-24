@@ -1,48 +1,48 @@
 <script setup lang="ts">
-import {
-  ChevronLeft, ExternalLink, Pause, Play, RotateCcw, ShieldOff, Terminal,
-} from "@lucide/vue";
-import { computed, shallowRef } from "vue";
+import { ChevronLeft, ExternalLink, MessageSquareText, Pause, Play, RotateCcw } from "@lucide/vue";
+import { computed, shallowRef, watch } from "vue";
 
-import type { AgentTaskDetailView } from "@desktop/types";
-import { joinWords, translate } from "../i18n/locale";
+import type { AgentTaskDetailView, DesktopApi } from "@desktop/types";
 import { agentTaskActions } from "./agent-task-actions";
-import {
-  actionProblemLabel, actionStatusLabel, activityLabel, scopeLabel, taskStatusLabel, toolLabel,
-  waitingReasonLabel,
-} from "./agent-task-labels";
-import { loopDescription, loopMeta } from "./agent-task-loop-text";
-import AgentTaskArtifactDetail from "./AgentTaskArtifactDetail.vue";
+import { taskStateLabel } from "./agent-task-labels";
 import AgentTaskFooter from "./AgentTaskFooter.vue";
+import TaskActivity from "./TaskActivity.vue";
+import TaskArtifacts from "./TaskArtifacts.vue";
+import TaskLeads from "./TaskLeads.vue";
+import TaskReview from "./TaskReview.vue";
 
 const props = defineProps<{
+  api: DesktopApi;
   detail: AgentTaskDetailView;
   busy: string | undefined;
   error: string | undefined;
+  refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{
-  action: [value: "start" | "resume" | "pause" | "cancel" | "revoke"];
+  action: [value: "start" | "resume" | "pause" | "cancel"];
   openBrowser: [];
   openConversation: [conversationId: string];
   openLead: [url: string];
+  openJob: [jdId: string];
+  apply: [jdId: string];
   retry: [];
   delete: [];
   back: [];
 }>();
-const section = shallowRef<"overview" | "activity" | "receipts" | "grant">("overview");
-const sections = [
-  { id: "overview" as const, label: "概览" },
-  { id: "activity" as const, label: "动态" },
-  { id: "receipts" as const, label: "回执" },
-  { id: "grant" as const, label: "授权" },
-];
+type Section = "results" | "activity" | "scope";
+const section = shallowRef<Section>("results");
+watch(() => props.detail.task.id, () => { section.value = "results"; });
 
+const task = computed(() => props.detail.task);
+const review = computed(() => task.value.retired ? undefined : props.detail.grant?.review);
+const sections = computed<Array<{ id: Section; label: string }>>(() => [
+  { id: "results", label: "任务结果" },
+  { id: "activity", label: "过程" },
+  ...(review.value ? [{ id: "scope" as const, label: "会做什么" }] : []),
+]);
 const can = computed(() => agentTaskActions(props.detail, Date.now()));
-const visibleLeads = computed(() => props.detail.leads.slice(0, 12));
-const loop = computed(() => props.detail.grant?.loop ?? null);
-const meta = computed(() => loopMeta(loop.value));
-const actionLabels = computed(() =>
-  joinWords([...new Set(props.detail.grant?.allowedActions.map(scopeLabel) ?? [])].map(translate)));
+const empty = computed(() =>
+  !props.detail.lastReport && !props.detail.leads.length && !props.detail.artifacts.length);
 </script>
 
 <template>
@@ -52,25 +52,27 @@ const actionLabels = computed(() =>
         <ChevronLeft :size="17" aria-hidden="true" />{{ $t('任务列表') }}
       </button>
       <div class="heading-copy">
-        <span class="local-label">{{ $t('仅在 App 打开时运行') }}</span>
-        <h1>{{ detail.task.goal }}</h1>
-        <p>{{ $t(taskStatusLabel(detail.task.status)) }}<span v-if="detail.task.waitingReason"> · {{ $t(waitingReasonLabel(detail.task.waitingReason)) }}</span><span v-if="detail.grant?.revokedAt"> · {{ $t('授权已撤销') }}</span></p>
+        <h1>{{ task.goal }}</h1>
+        <p>{{ $t(taskStateLabel(task)) }} · {{ new Date(task.updatedAt).toLocaleString($locale()) }}</p>
       </div>
       <div class="header-actions">
-        <button v-if="can.start" type="button" class="primary-action" :disabled="Boolean(busy)" @click="emit('action', 'start')">
-          <Play :size="15" aria-hidden="true" />{{ $t('启动') }}
+        <button v-if="can.start" type="button" class="primary-button" :disabled="Boolean(busy)" @click="emit('action', 'start')">
+          <Play :size="15" aria-hidden="true" />{{ $t('开始') }}
         </button>
-        <button v-if="can.resume" type="button" class="primary-action" :disabled="Boolean(busy)" @click="emit('action', 'resume')">
-          <RotateCcw :size="15" aria-hidden="true" />{{ $t('继续') }}
+        <button v-if="can.resume" type="button" class="primary-button" :disabled="Boolean(busy)" @click="emit('action', 'resume')">
+          <Play :size="15" aria-hidden="true" />{{ $t('继续') }}
         </button>
-        <button v-if="can.pause" type="button" class="plain-action" :disabled="Boolean(busy)" @click="emit('action', 'pause')">
+        <button v-if="can.pause" type="button" class="secondary-button" :disabled="Boolean(busy)" @click="emit('action', 'pause')">
           <Pause :size="15" aria-hidden="true" />{{ $t('暂停') }}
         </button>
-        <button v-if="can.retry" type="button" class="primary-action" :disabled="Boolean(busy)" @click="emit('retry')">
+        <button v-if="can.retry" type="button" class="primary-button" :disabled="Boolean(busy)" @click="emit('retry')">
           <RotateCcw :size="15" aria-hidden="true" />{{ $t('重新开始') }}
         </button>
-        <button type="button" class="plain-action" @click="emit('openBrowser')">
+        <button v-if="detail.grant?.usesBrowser && !task.retired" type="button" class="secondary-button" @click="emit('openBrowser')">
           <ExternalLink :size="15" aria-hidden="true" />{{ $t('打开浏览器') }}
+        </button>
+        <button type="button" class="secondary-button" @click="emit('openConversation', task.conversationId)">
+          <MessageSquareText :size="15" aria-hidden="true" />{{ $t('任务对话') }}
         </button>
       </div>
     </header>
@@ -83,115 +85,37 @@ const actionLabels = computed(() =>
       </button>
     </nav>
 
-    <p v-if="error" class="task-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="form-error task-error" role="alert">{{ error }}</p>
 
-    <section v-if="section === 'overview'" class="content-section overview-grid">
+    <section v-if="section === 'results'" class="content-section">
+      <p v-if="task.retired" class="task-note">{{ $t('这类定时任务已停用，不会再运行。以前的结果还能查看，不需要时可以删除。') }}</p>
       <p v-if="detail.lastReport" class="last-report">{{ $t(detail.lastReport) }}</p>
-      <dl>
-        <div><dt>{{ $t('状态') }}</dt><dd>{{ $t(taskStatusLabel(detail.task.status)) }}</dd></div>
-        <div><dt>{{ $t('运行方式') }}</dt><dd>{{ $t('本机 · App 打开期间') }}</dd></div>
-        <div><dt>{{ $t('最近更新') }}</dt><dd>{{ new Date(detail.task.updatedAt).toLocaleString($locale()) }}</dd></div>
-        <div><dt>{{ $t('动作回执') }}</dt><dd>{{ detail.receipts.length }}</dd></div>
-      </dl>
-      <section v-if="loop" class="loop-context">
-        <span>{{ $t(meta[0]) }}</span>
-        <strong>{{ loopDescription(loop) }}</strong>
-        <small>{{ $t(meta[1]) }}</small>
-      </section>
-      <button type="button" class="conversation-link" @click="emit('openConversation', detail.task.conversationId)">
-        <Terminal :size="15" aria-hidden="true" />{{ $t('返回任务对话') }}
-      </button>
-      <section v-if="visibleLeads.length" class="lead-section">
-        <header><h2>{{ $t('岗位线索') }}</h2><span>{{ $tf('{count} 个已入选', { count: detail.leads.filter((lead) => lead.shortlisted).length }) }}</span></header>
-        <button v-for="lead in visibleLeads" :key="lead.id" type="button" class="lead-row" @click="emit('openLead', lead.targetUrl)">
-          <span><strong>{{ lead.role }}</strong><small>{{ lead.company }} · {{ lead.location || $t('地点未注明') }}</small></span>
-          <span class="lead-score">{{ lead.score ?? '—' }}<small>/100</small></span>
-          <span v-if="lead.shortlisted" class="shortlist-label">{{ $t('已入选') }}</span>
-        </button>
-      </section>
-      <section v-if="detail.artifacts.length" class="artifact-section">
-        <header><h2>{{ $t('任务结果') }}</h2><span>{{ detail.artifacts.length }}</span></header>
-        <details v-for="item in detail.artifacts" :key="item.id" class="artifact-row">
-          <summary><span><strong>{{ item.title }}</strong><small>{{ $t(item.summary) }}</small></span>
-            <time :datetime="item.createdAt">{{ new Date(item.createdAt).toLocaleString($locale()) }}</time></summary>
-          <AgentTaskArtifactDetail :artifact="item" />
-        </details>
-      </section>
-      <p class="runtime-note">{{ $t('App 关闭、休眠、浏览器不可用或断网时任务不会继续外部动作。') }}</p>
+      <TaskLeads v-if="detail.leads.length" :api="api" :task-id="task.id" :leads="detail.leads" :refresh="refresh"
+        @open-page="emit('openLead', $event)" @open-job="emit('openJob', $event)" @apply="emit('apply', $event)" />
+      <TaskArtifacts v-if="detail.artifacts.length" :artifacts="detail.artifacts" />
+      <p v-if="empty" class="task-note">{{ $t('还没有结果') }}</p>
     </section>
+    <TaskActivity v-else-if="section === 'activity'" class="content-section" :activity="detail.activity" />
+    <TaskReview v-else-if="review" class="content-section" :review="review" hide-goal />
 
-    <section v-else-if="section === 'activity'" class="content-section timeline">
-      <p v-if="detail.activity.length === 0" class="empty-copy">{{ $t('暂无任务动态') }}</p>
-      <div v-for="item in detail.activity" :key="item.id" class="timeline-row">
-        <span class="timeline-dot" aria-hidden="true" />
-        <div><strong>{{ $t(activityLabel(item)) }}</strong><p v-if="item.kind === 'receipt' && item.detail">{{ item.detail }}</p>
-          <small>{{ $t(actionStatusLabel(item.status)) }} · {{ new Date(item.occurredAt).toLocaleString($locale()) }}</small></div>
-      </div>
-    </section>
-
-    <section v-else-if="section === 'receipts'" class="content-section receipt-list">
-      <p v-if="detail.receipts.length === 0" class="empty-copy">{{ $t('暂无动作回执') }}</p>
-      <div v-for="receipt in detail.receipts" :key="receipt.id" class="receipt-row">
-        <strong>{{ $t(toolLabel(receipt.toolName)) }}</strong><span>{{ $t(actionStatusLabel(receipt.status)) }}</span>
-        <small>{{ receipt.targetOrigin || $t('本地动作') }} · {{ new Date(receipt.createdAt).toLocaleString($locale()) }}</small>
-        <small v-if="receipt.evidenceCount">{{ $t('本地证据') }} · {{ receipt.evidenceCount }}</small>
-        <p v-if="actionProblemLabel(receipt.errorCode)">{{ $t(actionProblemLabel(receipt.errorCode)!) }}</p>
-      </div>
-    </section>
-
-    <section v-else class="content-section grant-section">
-      <template v-if="detail.grant">
-        <dl><div><dt>{{ $t('允许站点') }}</dt><dd>{{ joinWords(detail.grant.allowedDomains) || $t('无浏览器站点') }}</dd></div>
-          <div><dt>{{ $t('允许动作') }}</dt><dd>{{ actionLabels }}</dd></div>
-          <div><dt>{{ $t('无人值守') }}</dt><dd>{{ detail.grant.unattended ? $t('允许') : $t('不允许') }}</dd></div>
-          <div><dt>{{ $t('有效期至') }}</dt><dd>{{ new Date(detail.grant.expiresAt).toLocaleString($locale()) }}</dd></div></dl>
-        <p v-if="detail.grant.revokedAt" class="task-error"><ShieldOff :size="15" aria-hidden="true" />{{ $t('授权已撤销') }}</p>
-      </template>
-      <p v-else class="empty-copy">{{ $t('尚未建立授权') }}</p>
-    </section>
-
-    <AgentTaskFooter :task-id="detail.task.id" :can-stop="can.stop" :can-revoke="can.revoke" :busy="busy"
-      @stop="emit('action', 'cancel')" @revoke="emit('action', 'revoke')" @delete="emit('delete')" />
+    <AgentTaskFooter :task-id="task.id" :can-stop="can.stop" :busy="busy"
+      @stop="emit('action', 'cancel')" @delete="emit('delete')" />
   </article>
 </template>
 
 <style scoped>
 .task-inspector { min-width: 0; height: 100%; overflow: auto; padding: 28px clamp(20px, 4vw, 52px); }
-.inspector-header { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
-.heading-copy { min-width: 0; max-width: 760px; } .heading-copy h1 { margin: 8px 0; font-size: 24px; line-height: 1.25; }
-.heading-copy p, .runtime-note, .empty-copy { color: var(--muted); } .local-label { color: var(--text-soft); font-size: 12px; }
+.inspector-header { display: grid; gap: 16px; }
+.heading-copy { min-width: 0; max-width: 760px; }
+.heading-copy h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; }
+.heading-copy p, .task-note { margin: 0; color: var(--muted); }
 .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.header-actions button, .conversation-link { display: inline-flex; gap: 7px; align-items: center;
-  border: 0; border-radius: 8px; padding: 8px 11px; cursor: pointer; color: var(--text); }
-.primary-action { background: var(--text); color: var(--bg) !important; } .plain-action, .conversation-link { background: var(--surface); }
-.section-tabs { display: flex; gap: 18px; margin-top: 28px; border-bottom: 1px solid var(--border); }
-.section-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 9px 0; background: transparent; color: var(--muted); }
+.section-tabs { display: flex; gap: 18px; margin-top: 22px; border-bottom: 1px solid var(--border); }
+.section-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 9px 0; background: transparent; color: var(--muted); white-space: nowrap; }
 .section-tabs button.active { color: var(--text); border-bottom-color: var(--text); }
-.content-section { padding: 24px 0; } dl { display: grid; gap: 14px; margin: 0; }
-dl div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; } dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
-.overview-grid { display: grid; gap: 22px; } .conversation-link { width: fit-content; }
-.loop-context { display: grid; gap: 4px; padding: 12px 0; border-block: 1px solid var(--border); }
-.loop-context span, .loop-context small { color: var(--muted); font-size: 12px; }
-.lead-section { display: grid; gap: 5px; } .lead-section header { display: flex; justify-content: space-between; align-items: baseline; }
-.lead-section h2 { margin: 0; font-size: 14px; } .lead-section header span { color: var(--muted); font-size: 12px; }
-.lead-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0;
-  border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
-.lead-row > span:first-child { display: grid; gap: 3px; min-width: 0; } .lead-row small { color: var(--muted); }
-.lead-score { font: 600 13px var(--font-mono); } .lead-score small { font-size: 9px; }
-.shortlist-label { padding: 3px 6px; border-radius: 6px; background: var(--surface-strong); font-size: 10px; }
-.artifact-section { display: grid; gap: 5px; } .artifact-section header { display: flex; justify-content: space-between; align-items: baseline; }
-.artifact-section h2 { margin: 0; font-size: 14px; } .artifact-section header span, .artifact-row small, .artifact-row time { color: var(--muted); font-size: 12px; }
-.artifact-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
-.artifact-row summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; cursor: pointer; }
-.artifact-row summary > span { display: grid; gap: 3px; } .artifact-row time { white-space: nowrap; }
-.timeline { display: grid; gap: 4px; } .timeline-row { display: grid; grid-template-columns: 12px 1fr; gap: 10px; padding: 10px 0; }
-.timeline-dot { width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--muted); }
-.timeline-row p, .timeline-row small { margin: 3px 0 0; color: var(--muted); }
-.receipt-list { display: grid; gap: 6px; } .receipt-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
-.receipt-row small, .receipt-row p { grid-column: 1 / -1; margin: 0; color: var(--muted); }
-.task-error { display: flex; gap: 7px; align-items: center; color: var(--danger); }
-.mobile-back { display: none; width: fit-content; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--text-soft); }
+.content-section { display: grid; gap: 22px; padding: 22px 0; }
+.task-error { margin-top: 14px; }
 .last-report { margin: 0; padding: 10px 12px; border-radius: 9px; background: var(--surface); overflow-wrap: anywhere; }
-@media (max-width: 700px) { .inspector-header { display: grid; } .mobile-back { display: inline-flex; } .task-inspector { padding: 20px 16px; }
-  dl div { grid-template-columns: 1fr; gap: 4px; } .section-tabs { overflow-x: auto; } }
+.mobile-back { display: none; width: fit-content; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--text-soft); }
+@media (max-width: 700px) { .mobile-back { display: inline-flex; } .task-inspector { padding: 20px 16px; } .section-tabs { overflow-x: auto; } }
 </style>

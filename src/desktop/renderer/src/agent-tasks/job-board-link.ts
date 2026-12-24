@@ -1,14 +1,11 @@
 export interface JobBoardSource { provider: "greenhouse" | "lever"; sourceKey: string }
 
 /**
- * Users know a company's job page, not its "source key". Accepts the page's address or the
- * plain key; undefined means an address of a site that is not supported.
+ * The address of a careers page says which service it is and which company. Undefined means a
+ * site that is not supported, or a bare name that could be either.
  */
-export function jobBoardSource(
-  value: string, provider: JobBoardSource["provider"],
-): JobBoardSource | undefined {
+export function jobBoardSource(value: string): JobBoardSource | undefined {
   const text = value.trim();
-  if (/^[a-z0-9][a-z0-9_-]*$/iu.test(text)) return { provider, sourceKey: text.toLowerCase() };
   let url: URL;
   try { url = new URL(/^https?:\/\//iu.test(text) ? text : `https://${text}`); } catch { return undefined; }
   const host = url.hostname.toLowerCase();

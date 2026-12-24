@@ -7,7 +7,6 @@ import { ipcErrorText } from "../app/ipc-error-text";
 import { aiReady } from "../settings/ai-ready";
 import MailConnectionsSettings from "./MailConnectionsSettings.vue";
 import CalendarSettings from "./CalendarSettings.vue";
-import AiNativeAutomationSettings from "./AiNativeAutomationSettings.vue";
 import AiProviderSettings from "./AiProviderSettings.vue";
 import PrivacyDataSection from "./PrivacyDataSection.vue";
 import WindowSettings from "./WindowSettings.vue";
@@ -16,7 +15,6 @@ import { isImeComposing } from "../lib/ime-keyboard";
 
 const props = defineProps<{
   api: DesktopApi;
-  conversationId: string;
   section?: SettingsNavId | undefined;
   /** The AI is replying, or the tour is already on screen. */
   tourUnavailable?: boolean;
@@ -167,23 +165,10 @@ function keydown(event: KeyboardEvent): void {
             <div class="settings-pane-block">
               <MailConnectionsSettings
                 :api="api"
-                :conversation-id="conversationId"
                 @started="emit('openAgentTask', $event)"
               />
               <CalendarSettings :api="api" />
             </div>
-          </template>
-
-          <template v-else-if="activeNav === 'automation'">
-            <h3>{{ $t('自动化') }}</h3>
-            <p class="settings-pane-lead">
-              {{ $t('让 Agent 定期复盘投递策略，或监控求职邮件中的截止日期与风险。') }}
-            </p>
-            <AiNativeAutomationSettings
-              :api="api"
-              :conversation-id="conversationId"
-              @started="emit('openAgentTask', $event)"
-            />
           </template>
 
           <template v-else-if="activeNav === 'privacy'">

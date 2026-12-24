@@ -31,7 +31,7 @@ async function waiting(loopKind: string, reason: "approval" | "answer" = "approv
   return { services, taskId: task.id };
 }
 
-for (const kind of ["mail_app_schedule", "resume_job_apply", "risk_deadline_watch", "a task made in a chat"]) {
+for (const kind of ["mail_app_schedule", "resume_job_apply", "a task made in a chat"]) {
 test(`after a restart a task whose card is gone runs again and is told why (${kind})`, async () => {
   const { services, taskId } = await waiting(kind);
   await reviveLostApprovals(services);

@@ -11,44 +11,18 @@ const MAX_SHOWN_VALUE = 200;
 export function createSubmissionApprovalDraft(
   intent: SubmissionIntentV1, filled: readonly FilledValue[] = [],
 ): ApprovalDraft {
-  if (intent.submitBy === "user") return userSubmitsDraft(intent, filled);
-  return {
-    actionType: SUBMISSION_CONFIRM_ACTION,
-    scopeKey: `submission:${intent.id}`,
-    risk: "external",
-    title: "确认提交这份岗位申请",
-    description: "这是本次岗位的最终提交确认；接受后 Agent 才能点击当前页面的提交按钮。",
-    preview: {
-      summary: [
-        ...submissionSummary(intent),
-        { label: "简历版本", value: "已冻结当前确认版本" },
-      ],
-      ...filledItems(filled),
-      warnings: [
-        filledNote(filled),
-        "确认只对这个岗位、这份简历和当前标签页有效；15 分钟内没有提交，需要重新确认。",
-        "拒绝不会点击提交，也不会创建投递记录。",
-      ],
-    },
-  };
-}
-/** Sites where the host never clicks submit: the card hands the page over, honestly. */
-function userSubmitsDraft(intent: SubmissionIntentV1, filled: readonly FilledValue[]): ApprovalDraft {
   return {
     actionType: SUBMISSION_CONFIRM_ACTION,
     scopeKey: `submission:${intent.id}`,
     risk: "external",
     title: "申请已准备好，请你来提交",
-    description: "这个网站的提交按钮由你自己点。接受后，请在浏览器里核对内容再点提交。",
+    description: "提交按钮由你自己点。接受后，请在浏览器里核对内容再点提交。",
     preview: {
-      summary: [
-        ...submissionSummary(intent),
-        { label: "简历版本", value: "已冻结当前确认版本" },
-      ],
+      summary: submissionSummary(intent),
       ...filledItems(filled),
       warnings: [
         filledNote(filled),
-        "接受后，这次投递会列在「Agent 任务」页顶部，提交完请在那里选择「已投递」或「标记为未投递」。",
+        "接受后，这次投递会列在「后台任务」页顶部，提交完请在那里选择「已投递」或「标记为未投递」。",
         "拒绝不会创建投递记录。",
       ],
     },
@@ -81,23 +55,18 @@ export type SubmissionCardDetails = Pick<
 
 export function createSubmissionReceiptConfirmationDraft(
   receiptId: string,
-  submission?: SubmissionCardDetails,
+  submission: SubmissionCardDetails,
 ): ApprovalDraft {
   return {
     actionType: SUBMISSION_CONFIRM_ACTION,
     scopeKey: `submission-receipt:${receiptId}`,
     risk: "write",
-    title: "确认待核验投递已发生",
+    title: "这次投递已经提交了吗？",
     description:
-      "请先在网站上确认提交结果，再接受。接受后只会创建一条投递记录，不会再次点击提交。",
+      "请先到网站上看看结果，再接受。接受后会记下一条投递记录，不会再次点击提交。",
     preview: {
-      summary: submission
-        ? submissionSummary(submission)
-        : [{ label: "SubmissionReceipt", value: receiptId }],
-      warnings: [
-        "这只确认既有本地投递回执，不会重新访问或提交招聘网站。",
-        "拒绝不会创建投递记录。",
-      ],
+      summary: submissionSummary(submission),
+      warnings: ["拒绝不会创建投递记录。"],
     },
   };
 }

@@ -19,6 +19,9 @@ export interface BrowserLeadV1 {
   firstSeenAt: string;
   lastSeenAt: string;
   state: "new" | "changed" | "unchanged" | "closed";
+  /** Set by the user; absent on leads saved by older versions. */
+  dismissedAt?: string;
+  savedJdId?: string;
 }
 
 export interface BrowserLeadEvaluationV1 {

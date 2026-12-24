@@ -162,7 +162,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       interviews, interviewProposals, reminderProposals, experiences, jds, profiles,
       profileProposals, preferences, preferenceProposals, agentHarness.preferenceSuggestions,
       experienceProposals,
-      material.host, noteProposals,
+      noteProposals,
     );
     const { agentTasks, agentTaskScheduler } = await createAgentTaskRuntime(
       agentHarness, agent, input.browserAgentStatus, input.browserPageOperator,

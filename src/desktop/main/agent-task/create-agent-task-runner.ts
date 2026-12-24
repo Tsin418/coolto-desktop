@@ -9,6 +9,7 @@ import { BrowserAgentProjectionCoordinator } from "./browser-agent-projection-co
 import type { BrowserState } from "../../shared/types.js";
 import { recordManagedTaskStatus } from "../../../diagnostics/record-product-action.js";
 import type { QuietInboxCheck } from "../../../inbox-signals/quiet-inbox-check.js";
+import { stopRetiredTasks } from "../../../agent-task/retired-loops.js";
 import { reviveLostApprovals } from "../../../agent-task/revive-lost-approvals.js";
 import type { TaskNotices } from "./task-notices.js";
 import { isAgentHarnessStateUnreadable } from "../../../agent-task/agent-harness-state-unreadable.js";
@@ -60,13 +61,14 @@ export async function createAgentTaskRuntime(
         .some((action) => action.startsWith("browser."));
       if (!needsBrowser) return;
       if (!(await openVisibleBrowser()).isOpen) {
-        throw new Error("可见浏览器未能打开，Agent 任务保持等待");
+        throw new Error("内置浏览器没能打开，任务先等着");
       }
     },
     async (task, now) => await quietInbox?.nextWake(task, now) ?? null,
   );
   try {
     await agentTasks.recoverInterrupted();
+    await stopRetiredTasks(services);
     await reviveLostApprovals(services);
     await projection.initialize();
   } catch (error) {

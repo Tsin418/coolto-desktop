@@ -1,6 +1,8 @@
 import type { DelegationGrantV1 } from "../../../agent-task/grant-types.js";
+import { isRetiredLoop } from "../../../agent-task/retired-loops.js";
 import type { AgentTaskV1 } from "../../../agent-task/task-types.js";
 import type { AgentTaskDelegationInput } from "../../shared/types/agent-tasks.js";
+import { ALLOWED_ACTIONS } from "./agent-task-proposal-input.js";
 
 const HOUR = 3_600_000;
 const MAX_VALIDITY = 90 * 24 * HOUR;
@@ -24,6 +26,7 @@ export function agentTaskRetryInput(value: {
   resume?: RetryResume | undefined;
 }): AgentTaskDelegationInput {
   const { task, grant, now, resume } = value;
+  if (isRetiredLoop(grant)) throw new Error("这类任务已停用，不能重新开始；以前的结果还能查看。");
   const validity = Date.parse(grant.expiresAt) - Date.parse(grant.validFrom);
   const connectorPolicy = structuredClone(grant.connectorPolicy ?? {});
   const startAt = connectorPolicy.autoStartAfter;
@@ -43,7 +46,8 @@ export function agentTaskRetryInput(value: {
     goal: task.goal,
     allowedDomains: [...grant.allowedDomains],
     blockedDomains: [...grant.blockedDomains],
-    allowedActions: [...grant.allowedActions],
+    // An older version could also allow what the app no longer does.
+    allowedActions: grant.allowedActions.filter((action) => ALLOWED_ACTIONS.has(action)),
     jobCriteria: structuredClone(grant.jobCriteria),
     assetPolicy,
     answerPolicy: structuredClone(grant.answerPolicy),

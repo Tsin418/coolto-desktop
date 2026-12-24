@@ -1,21 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  createSubmissionFixture,
-  PREPARE_INPUT,
-} from "./support/application-submission-fixture.js";
+import { createSubmissionFixture } from "./support/application-submission-fixture.js";
 
 async function confirmedUnsyncedReceipt() {
-  const value = await createSubmissionFixture({ trackerWriteFailures: 1, trackerDelayMs: 5 });
-  const intent = await value.submissions.prepare(PREPARE_INPUT);
-  await value.submissions.confirm(intent.id);
-  const receipt = await value.submissions.submit({
-    intentId: intent.id, confirmationKind: "text", confirmationValue: "Application received",
-  });
-  assert.equal(receipt.status, "confirmed");
-  assert.equal(receipt.applicationId, null);
-  return { value, receipt };
+  const value = await createSubmissionFixture({ trackerDelayMs: 5 });
+  const { receipt } = await value.clickedByOlderVersion("confirmed");
+  return { value, receipt: receipt! };
 }
 
 test("two overlapping Tracker syncs of one receipt create one Application", async () => {
@@ -40,13 +31,8 @@ test("overlapping syncs from separate service instances still create one Applica
 });
 
 test("a receipt confirmation overlapping a model sync creates one Application", async () => {
-  const value = await createSubmissionFixture({ waitFails: true, trackerDelayMs: 5 });
-  const intent = await value.submissions.prepare(PREPARE_INPUT);
-  await value.submissions.confirm(intent.id);
-  const receipt = await value.submissions.submit({
-    intentId: intent.id, confirmationKind: "text", confirmationValue: "received",
-  });
-  assert.equal(receipt.status, "pending");
+  const value = await createSubmissionFixture({ trackerDelayMs: 5 });
+  const { intent, receipt } = await value.handOver();
   await value.harness.submissions.confirmReceipt(receipt.id, new Date().toISOString());
   await Promise.allSettled([
     value.submissions.confirmReceipt(receipt.id, intent.taskId),

@@ -24,18 +24,6 @@ const BROWSER_WRITE = new Set([
   "browser_upload_delivery_resume", "browser_upload_library_resume",
   "browser_upload_frozen_resume",
 ]);
-const RECRUITING_FORM_READ: Record<string, true> = {
-  browser_recruiting_form_observe: true,
-};
-const RECRUITING_FORM_WRITE: Record<string, true> = {
-  browser_recruiting_form_fill: true,
-  browser_recruiting_form_select: true,
-  browser_recruiting_form_set_checked: true,
-  browser_recruiting_form_upload: true,
-};
-const RECRUITING_FORM_REVIEW: Record<string, true> = {
-  browser_recruiting_form_review: true,
-};
 const TASK_LIFECYCLE = new Set([
   "task_checkpoint", "task_wait", "task_need_user", "task_complete",
 ]);
@@ -62,15 +50,6 @@ export function requireToolCapability(tool: AgentTool): ToolCapabilityMetadataV1
 function capabilityFor(tool: AgentTool): ToolCapabilityMetadataV1 {
   const profilePreference = profilePreferenceCapability(tool.name);
   if (profilePreference) return profilePreference;
-  if (RECRUITING_FORM_READ[tool.name] === true) {
-    return metadata({ scope: "browser.read", read: true, fresh: false, sequential: true });
-  }
-  if (RECRUITING_FORM_WRITE[tool.name] === true) {
-    return metadata({ scope: "browser.write", fresh: true });
-  }
-  if (RECRUITING_FORM_REVIEW[tool.name] === true) {
-    return metadata({ scope: "browser.review", fresh: true });
-  }
   if (BROWSER_LIGHT_READ.has(tool.name)) return metadata({
     scope: "browser.read", read: true, fresh: false,
   });
@@ -120,13 +99,6 @@ function capabilityFor(tool: AgentTool): ToolCapabilityMetadataV1 {
     requiredScopes: ["browser.submit", "tracker.application.create"],
     concurrency: "sequential", idempotency: "request_key", evidence: "none",
     requiresFreshObservation: true, unattendedAllowed: true,
-  };
-  if (tool.name === "browser_submit") return {
-    sideEffect: "external_commitment", risk: "R2",
-    requiredScopes: ["browser.submit", "tracker.application.create"],
-    concurrency: "sequential", idempotency: "receipt_reconcile",
-    evidence: "submission_receipt", requiresFreshObservation: true,
-    unattendedAllowed: true,
   };
   if (tool.name === "sync_submission_receipt") return metadata({
     scope: "tracker.application.create", fresh: false, reconcile: true,
@@ -189,24 +161,6 @@ function capabilityFor(tool: AgentTool): ToolCapabilityMetadataV1 {
   if (tool.name === "fetch_public_https_text") return metadata({ scope: "net.public_https.read", read: true, fresh: true, sequential: true, unattendedAllowed: false });
   if (tool.name === "prepare_jd_import") return metadata({
     scope: "jd.write", fresh: false, unattendedAllowed: true,
-  });
-  if (tool.name === "get_application_loop_context") return metadata({
-    scope: "application.loop.read", read: true, fresh: false,
-  });
-  if (tool.name === "get_application_strategy_metrics") return metadata({
-    scope: "strategy.read", read: true, fresh: false,
-  });
-  const artifactScopes: Record<string, string> = {
-    record_follow_up_draft: "follow_up.write",
-    record_interview_brief: "briefing.write",
-    record_strategy_proposal: "strategy.write",
-    record_risk_notice: "risk.write",
-  };
-  if (artifactScopes[tool.name]) return metadata({
-    scope: artifactScopes[tool.name]!, fresh: false, unattendedAllowed: true,
-  });
-  if (tool.name === "prepare_loop_reminder") return metadata({
-    scope: "reminder.prepare", fresh: false, unattendedAllowed: true,
   });
   if (tool.name === "list_delivery_resume_files") return metadata({
     scope: "delivery_resume_file.read", read: true, fresh: false,

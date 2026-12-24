@@ -8,28 +8,23 @@ import { ApplicationSubmissionService } from
   "../../src/desktop/main/agent-task/application-submission-service.js";
 import type { ApplicationProposalService } from
   "../../src/desktop/main/application-library/application-proposal-service.js";
+import type { SubmissionReceiptV1 } from "../../src/agent-task/submission-types.js";
 import type { ApplicationCreateInput, ApplicationRecord } from "../../src/tracker/types.js";
 
-export interface SubmissionPage { url: string; text: string }
-
-/**
- * Managed-apply fixture whose fake page evaluates wait conditions against a
- * page state (like browser-agent-wait.ts), and whose fake Tracker reports a
- * duplicate only when an Application for the JD/Resume really exists.
- */
+/** An application form the user submits, and a tracker that knows its own duplicates. */
 export async function createSubmissionFixture(options: {
   trackerWriteFailures?: number;
-  page?: SubmissionPage & { afterClick?: SubmissionPage };
-  waitFails?: boolean;
   trackerDelayMs?: number;
-  /** False on every real site: the host never clicks submit there. */
-  hostMaySubmit?: boolean;
+  duplicate?: boolean;
+  qualityStatus?: "passed" | "needs_revision";
+  /** A tracker record that already carries this submission. */
+  linkedApplicationId?: string;
 } = {}) {
   const ownerId = "owner";
-  const harness = new AgentHarnessServices(
-    ownerId,
-    new AgentHarnessStateRepository(ownerId, new MemoryAgentHarnessStatePersistence()),
+  const repository = new AgentHarnessStateRepository(
+    ownerId, new MemoryAgentHarnessStatePersistence(),
   );
+  const harness = new AgentHarnessServices(ownerId, repository);
   const task = await harness.tasks.create("conversation", "Apply to role");
   const now = Date.now();
   await harness.grants.create({
@@ -47,31 +42,11 @@ export async function createSubmissionFixture(options: {
     confirmedByUserAt: new Date(now).toISOString(),
   });
   await harness.tasks.startRun({ taskId: task.id, wakeCause: "user" });
-  const page = options.page ?? {
-    url: "https://jobs.example/apply", text: "Apply",
-    afterClick: { url: "https://jobs.example/apply/done", text: "Application received" },
-  };
-  const state = { url: page.url, text: page.text };
-  const submitCalls: string[] = [];
-  const waitRequests: Array<{ kind: string; value?: string }> = [];
   const browser = {
     getActiveTab: () => ({
-      id: "tab-1", title: "Apply", url: state.url,
+      id: "tab-1", title: "Apply", url: "https://jobs.example/apply",
       isActive: true, isLoading: false, canGoBack: false, canGoForward: false,
     }),
-    submitElement: async (fillId: string) => {
-      submitCalls.push(fillId);
-      if (page.afterClick) Object.assign(state, page.afterClick);
-    },
-    waitFor: async (request: { kind: string; value?: string }) => {
-      waitRequests.push({ ...request });
-      if (options.waitFails) throw new Error("timeout");
-      const value = request.value ?? "";
-      const matched = request.kind === "url" ? state.url.includes(value)
-        : request.kind === "text" ? state.text.includes(value) : false;
-      if (!matched) throw new Error("等待浏览器条件超时");
-      return { condition: request.kind, elapsedMs: 0, tab: { id: "tab-1" } } as never;
-    },
   } as unknown as BrowserAgentController;
   const applications: ApplicationRecord[] = [];
   let trackerWriteFailures = options.trackerWriteFailures ?? 0;
@@ -90,13 +65,14 @@ export async function createSubmissionFixture(options: {
         resume: { id: "resume-1", title: "Resume" },
         previousJd: null, previousResume: null,
         resumeContentHashSnapshot: "a".repeat(64),
-        duplicate: matches.length
-          ? { count: matches.length, latestStatus: "applied", latestAppliedAt: null }
+        duplicate: matches.length || options.duplicate
+          ? { count: matches.length || 1, latestStatus: "applied", latestAppliedAt: null }
           : null,
         preparedAt: new Date().toISOString(),
       } as const;
     },
-    findExistingBySubmissionKey: async () => undefined,
+    findExistingBySubmissionKey: async () => options.linkedApplicationId
+      ? ({ id: options.linkedApplicationId } as ApplicationRecord) : undefined,
     execute: async (): Promise<ApplicationRecord> => {
       if (options.trackerDelayMs) {
         await new Promise((resolve) => setTimeout(resolve, options.trackerDelayMs));
@@ -121,17 +97,56 @@ export async function createSubmissionFixture(options: {
   const resumes = {
     getResume: async () => ({
       id: "resume-1", title: "Resume", contentHash: "a".repeat(64),
-      qualityStatus: "passed", status: "active",
+      qualityStatus: options.qualityStatus ?? "passed", status: "active",
     }),
   } as never;
   const uploads = { cleanupTask: async () => undefined } as never;
-  const createService = () => new ApplicationSubmissionService(
-    "conversation", harness, browser, jds, resumes, proposals, uploads,
-    { canSubmit: () => options.hostMaySubmit ?? true },
+  const createService = (conversationId = "conversation") => new ApplicationSubmissionService(
+    conversationId, harness, browser, jds, resumes, proposals, uploads,
   );
+  const submissions = createService();
+
+  /** The user accepts the card: from now on the submission waits for their word. */
+  async function handOver() {
+    const intent = await submissions.prepare(PREPARE_INPUT);
+    await submissions.confirm(intent.id);
+    const receipt = (await harness.submissions.list(task.id))[0]!;
+    return { intent, receipt };
+  }
+
+  /** Older versions clicked submit themselves; with no receipt the app closed in between. */
+  async function clickedByOlderVersion(status?: SubmissionReceiptV1["status"]) {
+    const { id } = await submissions.prepare(PREPARE_INPUT);
+    const running = await harness.tasks.get(task.id);
+    const { grant } = await harness.grants.getActive(task.id);
+    const token = await harness.ledger.issue({
+      ownerId, taskId: task.id, runId: running.activeRunId!, toolName: "browser_submit",
+      requestHash: `older-version-${id}`, grantHash: grant!.contentHash,
+      targetOrigin: "https://jobs.example", tabId: "tab-1", observationHash: null,
+      expiresAt: new Date(Date.now() + 30_000).toISOString(),
+    });
+    return repository.update((state) => {
+      const intent = state.submissionIntents.find((value) => value.id === id)!;
+      const at = new Date().toISOString();
+      delete intent.submitBy;
+      Object.assign(intent, { actionTokenId: token.id, confirmedByUserAt: at, startedAt: at });
+      if (!status) return { intent, receipt: undefined };
+      const receipt: SubmissionReceiptV1 = {
+        version: 1, id: `receipt-${id}`, ownerId, taskId: task.id, runId: intent.runId,
+        intentId: id, actionReceiptId: "action-receipt", jdId: intent.jdId, resumeId: intent.resumeId,
+        resumeContentHash: intent.resumeContentHash, company: intent.company, role: intent.role,
+        targetUrl: intent.targetUrl, siteApplicationId: null, status, applicationId: null,
+        userConfirmedAt: null, createdAt: at,
+      };
+      state.submissionReceipts.push(receipt);
+      intent.submissionReceiptId = receipt.id;
+      return { intent, receipt };
+    });
+  }
+
   return {
-    harness, submissions: createService(), createService,
-    submitCalls, waitRequests, applications, state, proposals, createInputs, task, browser, jds, resumes,
+    harness, repository, submissions, createService, handOver, clickedByOlderVersion,
+    applications, proposals, createInputs, task, browser, jds, resumes,
     records: { listApplications: async () => ({ items: applications, nextCursor: null }) } as never,
   };
 }

@@ -49,7 +49,7 @@ async function stoppedTask(grantLastsFor: number) {
 async function chatOver(t: TestContext, world: Awaited<ReturnType<typeof stoppedTask>>) {
   const sent: string[] = [];
   Object.assign(api, { agentTasks: {
-    list: async () => (await world.services.tasks.list()).map(toAgentTaskView),
+    list: async () => (await world.services.tasks.list()).map((task) => toAgentTaskView(task, false)),
     get: (id: string) => readAgentTaskDetail(world.services, id),
     resume: async (id: string) => { await world.runner.resume(id); },
   } });

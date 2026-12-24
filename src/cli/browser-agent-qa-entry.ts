@@ -4,7 +4,6 @@ import type { Server } from "node:http";
 import { registerBrowserIpc } from "../desktop/main/browser/browser-ipc.js";
 import { getBrowserSession } from "../desktop/main/browser/browser-session.js";
 import { until, waitShell } from "./browser-agent-qa-wait.js";
-import { runManagedApplyQa } from "./browser-managed-apply-qa.js";
 import { runBrowserWebmailQa } from "./browser-webmail-qa.js";
 import { browserAgentQaView, browserTargetHighlightObserved } from "./browser-agent-qa-fixture.js";
 import { initializeBrowserAgentQaReport, writeBrowserAgentQaReport } from "./browser-agent-qa-report.js";
@@ -142,14 +141,6 @@ app.whenReady().then(async () => {
     try { await browser.keypress({ key: "Enter", fillId: editorId! }); }
     catch { enterBlocked = true; }
     expect("14b Enter submit bypass remains blocked", enterBlocked);
-    const managedApply = await runManagedApplyQa({
-      browser,
-      operator,
-      targetUrl: `${fixture.baseUrl}/page-1`,
-    });
-    expect("14c SubmissionIntent confirms fixture form", managedApply.receiptStatus === "confirmed");
-    expect("14d SubmissionReceipt creates Tracker once", managedApply.applicationCount === 1);
-
     const firstId = browser.getActiveTab()!.id;
     grant("QA create tab");
     const second = browser.newTab(`${fixture.baseUrl}/page-2`);

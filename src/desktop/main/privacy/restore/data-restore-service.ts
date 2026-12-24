@@ -7,7 +7,7 @@ import {
   assertExportFileSize, ExportFileError, openExportEnvelope, parseExportEnvelope, type ExportFileProblem,
 } from "../../../../privacy/export-file.js";
 import type { ExportEnvelopeV1 } from "../../../../privacy/export-types.js";
-import { readRestoreContent, type RestoreContent } from "../../../../privacy/restore-content.js";
+import { readMaterialBackup, readRestoreContent, type RestoreContent } from "../../../../privacy/restore-content.js";
 import type {
   RestoreCount, RestoreFileView, RestoreKind, RestorePreview, RestoreResult,
 } from "../../../shared/types/data-restore.js";
@@ -55,7 +55,9 @@ const PROBLEMS: Record<ExportFileProblem, string> = {
 
 interface OpenFile {
   id: string;
-  envelope: ExportEnvelopeV1;
+  exportedAt: string;
+  /** Absent for a backup without a password: its content is there at once. */
+  envelope?: ExportEnvelopeV1;
   content?: RestoreContent;
   /** The preview told the user that data which does not open will be moved aside. */
   setAside?: boolean;
@@ -83,16 +85,20 @@ export class DataRestoreService {
     return explained(async () => {
       const sizeBytes = (await stat(path)).size;
       assertExportFileSize(sizeBytes);
-      const file = { id: randomUUID(), envelope: parseExportEnvelope(await readFile(path, "utf8")) };
+      const file = openFile(await readFile(path, "utf8"));
       this.#file = file;
-      return { restoreId: file.id, fileName: basename(path), sizeBytes };
+      return {
+        restoreId: file.id, fileName: basename(path), sizeBytes,
+        ...(file.content ? { noPassphrase: true as const } : {}),
+      };
     });
   }
 
   public async open(restoreId: string, passphrase: string): Promise<RestorePreview> {
     const file = this.#current(restoreId);
     file.content ??= await explained(async () => {
-      const body = await openExportEnvelope(file.envelope, passphrase);
+      if (!passphrase) throw new Error("请输入导出密码");
+      const body = await openExportEnvelope(file.envelope!, passphrase);
       try {
         return readRestoreContent(body);
       } catch {
@@ -102,7 +108,7 @@ export class DataRestoreService {
     const targets = await this.options.targets();
     file.setAside = !targets;
     return {
-      restoreId, exportedAt: file.envelope.createdAt, setAside: file.setAside,
+      restoreId, exportedAt: file.exportedAt, setAside: file.setAside,
       counts: targets ? await this.#run(file, targets, false) : recordCounts(file.content),
     };
   }
@@ -156,7 +162,7 @@ export class DataRestoreService {
 
   async #run(file: OpenFile, targets: RestoreTargets, write: boolean): Promise<RestoreCount[]> {
     const input: RestoreInput = {
-      content: file.content!, exportedAt: file.envelope.createdAt, targets, deliveryFileIds: new Map(),
+      content: file.content!, exportedAt: file.exportedAt, targets, deliveryFileIds: new Map(),
     };
     const counts: RestoreCount[] = [];
     for (const part of PARTS) {
@@ -175,6 +181,15 @@ export class RestoreIncompleteError extends Error {}
 
 /** Nothing was restored, because there is no workspace to restore into. */
 class WorkspaceClosedError extends Error {}
+
+function openFile(text: string): OpenFile {
+  const id = randomUUID();
+  let backup;
+  try { backup = readMaterialBackup(text); } catch { throw new ExportFileError("damaged"); }
+  if (backup) return { id, ...backup };
+  const envelope = parseExportEnvelope(text);
+  return { id, envelope, exportedAt: envelope.createdAt };
+}
 
 async function explained<T>(task: () => Promise<T>): Promise<T> {
   try {

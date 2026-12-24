@@ -48,8 +48,6 @@ test("[C2] Tracker and experience dialogs migrated to DialogSelect", async () =>
 
 test("[C2] Agent loop dialogs migrated to DialogSelect", async () => {
   const paths = [
-    "agent-tasks/ApplicationLoopDialog.vue",
-    "agent-tasks/GlobalAiLoopDialog.vue",
     "agent-tasks/MailScheduleLoopDialog.vue",
     "agent-tasks/ResumeJobLoopDialog.vue",
   ];

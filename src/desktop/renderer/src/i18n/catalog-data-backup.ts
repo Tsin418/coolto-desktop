@@ -8,7 +8,7 @@ export const dataBackupMessages: Record<string, string> = {
   "对话和匹配报告": "Conversations and match reports",
   "简历草稿与检查点": "Resume drafts and checkpoints",
   "上传的材料和原始简历文件": "Uploaded materials and original resume files",
-  "Agent 任务摘要（只供查看，不会恢复）": "Agent task summaries (to read only, not restored)",
+  "后台任务摘要（只供查看，不会恢复）": "Background task summaries (to read only, not restored)",
   "不包含 AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联，换电脑后需要重新设置。":
     "Not included: the API key of your AI service, mailbox authorization, browser sign-ins and calendar links. Set these up again on a new computer.",
   "打开文件需要这个密码。Coolto 不保存它，忘记后无法找回。":
@@ -29,8 +29,8 @@ export const dataBackupMessages: Record<string, string> = {
     "The data on this computer that does not open is first moved to “unreadable-data” in the data folder. It is not deleted.",
   "没有可以新增的内容。": "There is nothing new to add.",
   "这个文件里没有可以恢复的数据。": "This file contains no data to restore.",
-  "AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联不在导出文件里，需要重新设置。Agent 任务摘要只供查看，不会恢复。":
-    "The API key of your AI service, mailbox authorization, browser sign-ins and calendar links are not in an export; set them up again. Agent task summaries are to read only and are not restored.",
+  "AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联不在导出文件里，需要重新设置。后台任务摘要只供查看，不会恢复。":
+    "The API key of your AI service, mailbox authorization, browser sign-ins and calendar links are not in an export; set them up again. Background task summaries are to read only and are not restored.",
   "完成": "Done",
   "正在恢复…": "Restoring…",
   "无法读取这个文件，请重试": "This file could not be read. Try again.",

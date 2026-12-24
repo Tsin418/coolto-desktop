@@ -15,14 +15,6 @@ const prepareParameters = Type.Object({
   targetUrl: Type.String({ minLength: 1, maxLength: 4096 }),
   submitFillId: Type.String({ minLength: 1, maxLength: 200 }),
 });
-const submitParameters = Type.Object({
-  intentId: Type.String({ minLength: 1, maxLength: 200 }),
-  confirmationKind: Type.Union([
-    Type.Literal("url"), Type.Literal("text"), Type.Literal("element"),
-  ]),
-  confirmationValue: Type.String({ minLength: 1, maxLength: 2000 }),
-  timeoutMs: Type.Optional(Type.Number({ minimum: 100, maximum: 30_000 })),
-});
 const syncParameters = Type.Object({
   receiptId: Type.String({ minLength: 1, maxLength: 200 }),
 });
@@ -35,10 +27,10 @@ export function createApplicationSubmissionTools(
   return [
     {
       name: "prepare_application_submission",
-      label: "准备受控投递",
+      label: "请用户核对并提交申请",
       description:
-        "在最终提交前冻结正式 JD、实际 Resume、quality/hash、当前 tab/origin、submit fillId 和" +
-        "既有 Application Proposal，拒绝重复投递并签发 2 分钟 SubmissionToken。不会点击提交。",
+        "申请表填好后，把这个岗位、这份简历和当前页面交给用户核对并由用户自己点提交；" +
+        "已有投递记录或未核对的投递时会拒绝。不会点击提交。",
       parameters: prepareParameters,
       executionMode: "sequential",
       execute: async (_id, input) => {
@@ -51,31 +43,11 @@ export function createApplicationSubmissionTools(
             intentId: intent.id,
             approvalRequestId: approval.id,
             expiresAt: intent.expiresAt,
-            submitBy: intent.submitBy ?? "app",
-            instruction: intent.submitBy === "user"
-              ? "这个网站由用户自己点提交，确认卡已显示。调用 task_need_user(reason=approval) 等待决定；" +
-                "收到 approval.accepted 后不要调用 browser_submit，也不要改动这个页面：请用户在浏览器里点提交，" +
-                "再到「Agent 任务」页选择「已投递」或「标记为未投递」。approval.rejected 必须跳过。"
-              : "最终确认卡已显示。调用 task_need_user(reason=approval) 等待决定；" +
-                "收到 approval.accepted 才可 browser_submit，approval.rejected 必须跳过。",
+            instruction: "确认卡已显示。调用 task_need_user(reason=approval) 等待决定；" +
+              "收到 approval.accepted 后不要改动这个页面：请用户在浏览器里点提交，" +
+              "再到任务页选择「已投递」或「标记为未投递」。approval.rejected 必须跳过。",
           }) }],
           details: { intent, approvalRequestId: approval.id },
-        };
-      },
-    },
-    {
-      name: "browser_submit",
-      label: "提交岗位申请",
-      description:
-        "消费 prepare_application_submission 返回的短时 intent，只点击已验证 submit 控件，" +
-        "等待确认页并生成 SubmissionReceipt；普通 click/keypress 永远不能替代本工具。",
-      parameters: submitParameters,
-      executionMode: "sequential",
-      execute: async (_id, input) => {
-        const receipt = await service.submit(input as never);
-        return {
-          content: [{ type: "text", text: JSON.stringify(receipt) }],
-          details: receipt,
         };
       },
     },

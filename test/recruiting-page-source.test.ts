@@ -207,7 +207,7 @@ test("managed recognition is read-only and does not grant fill or submit", async
     execute: async () => ({ content: [], details: {} }),
   });
   const [fill, submit] = applyToolCapabilities([
-    fake("browser_fill_field"), fake("browser_submit"),
+    fake("browser_fill_field"), fake("prepare_application_submission"),
   ]);
   const hooks = new ManagedTaskPolicyHooks({
     conversationId, services, browser,

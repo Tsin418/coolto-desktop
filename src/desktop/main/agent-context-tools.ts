@@ -15,7 +15,6 @@ import type { TrackerChatRecords } from "./mail-connections/tracker-chat-records
 import type { InboxSignalController } from "../../inbox-signals/inbox-signal-controller.js";
 import type { InboxApplicationCandidateReader } from "../../inbox-signals/inbox-application-candidate-reader.js";
 import type { ApplicationSubmissionService } from "./agent-task/application-submission-service.js";
-import type { AiNativeLoopService } from "./agent-task/ai-native-loop-service.js";
 import { chosenResumeSources } from "./agent-task/chosen-resume-sources.js";
 import type { TaskLifecycleController } from "../../agent-task/task-lifecycle-controller.js";
 import type { JobScoutController } from "../../job-scout/job-scout-controller.js";
@@ -49,7 +48,6 @@ export interface AgentToolAssemblyInput {
   mailTrackerUpdates: MailTrackerUpdateService;
   trackerRecords: TrackerChatRecords | undefined;
   applicationSubmission: ApplicationSubmissionService;
-  aiNativeLoops: AiNativeLoopService;
   sourceBuilder: ResumeSourceSnapshotBuilder;
   toolGroups: ToolGroupLoader & Pick<JobTextSources, "mayUse">;
   userTexts: () => string[];
@@ -60,18 +58,15 @@ export interface AgentToolAssemblyInput {
 export function createAgentContextTools(input: AgentToolAssemblyInput): CapabilityAgentTool[] {
   const { deps } = input;
   return createToolRegistry({
-    currentUserReader: deps.currentUser, userProfileReader: deps.profiles,
-    profileProposals: deps.profileProposals, preferences: deps.preferences,
-    preferenceProposals: deps.preferenceProposals,
-    preferenceUsage: deps.preferenceSuggestions, preferenceOwnerId: deps.ownerId,
-    experienceReader: deps.experiences,     experienceMaterialIngestion: input.materialIngestion,
-    materialHost: deps.materialHost,
+    userProfileReader: deps.profiles,
+    profileProposals: deps.profileProposals, preferenceProposals: deps.preferenceProposals,
+    experienceReader: deps.experiences, experienceMaterialIngestion: input.materialIngestion,
     jdReader: deps.jds, resumeReader: deps.resumePublications,
     importProposalStore: input.proposalStore, jdProposalStore: input.jdProposalStore,
     matchReportStore: input.matchReportStore, matchModelId: input.modelId,
     approvalManager: input.approvalManager,
     selectedFileRegistry: input.selectedFiles, deliveryResumeFiles: deps.deliveryResumeFiles,
-    managedResumeUploads: deps.managedResumeUploads, aiNativeLoops: input.aiNativeLoops,
+    managedResumeUploads: deps.managedResumeUploads,
     browserPageReader: deps.browserAgentController, browserAgentController: deps.browserAgentController,
     browserPageOperator: deps.browserPageOperator, chosenResumes: chosenResumeSources(deps),
     taskPageAccess: {
@@ -81,7 +76,6 @@ export function createAgentContextTools(input: AgentToolAssemblyInput): Capabili
     agentTaskLifecycle: input.taskLifecycle,
     agentTaskProposals: deps.agentTaskProposals, conversationId: input.conversationId,
     jobScout: input.jobScout, applicationSubmission: input.applicationSubmission,
-    applications: deps.applications, interviews: deps.interviews,
     applicationProposals: deps.applicationProposals,
     answerVault: deps.agentHarness.answers, inboxSignals: input.inboxSignals,
     inboxApplicationCandidates: input.inboxApplicationCandidates,

@@ -1,6 +1,9 @@
 import type { AgentHarnessServices } from "./agent-harness-services.js";
 import type { AgentTaskRunner } from "./agent-task-runner.js";
+import { loopKindOf } from "./retired-loops.js";
 import type { AgentTaskV1 } from "./task-types.js";
+
+const AUTO_START_LOOPS = new Set<unknown>(["resume_job_apply", "mail_app_schedule"]);
 
 // A wake that fails (changed Profile, browser unavailable, busy runtime) is
 // retried with backoff instead of every second: each attempt may focus or
@@ -126,12 +129,10 @@ export class AgentTaskScheduler {
 
   async #isAutoStartLoop(taskId: string, now: number): Promise<boolean> {
     const active = await this.services.grants.getActive(taskId);
-    const kind = active.grant?.jobCriteria.loopKind ?? active.grant?.connectorPolicy?.loopKind;
-    const scheduled = active.grant?.connectorPolicy?.autoStartAfter;
+    if (!active.grant || active.revocation) return false;
+    const scheduled = active.grant.connectorPolicy?.autoStartAfter;
     const scheduledAt = typeof scheduled === "string" ? Date.parse(scheduled) : null;
-    return !active.revocation &&
-      (scheduledAt === null || Number.isFinite(scheduledAt) && scheduledAt <= now) &&
-      ["resume_job_apply", "mail_app_schedule", "application_follow_up", "interview_briefing",
-        "application_strategy", "risk_deadline_watch"].includes(String(kind));
+    return (scheduledAt === null || Number.isFinite(scheduledAt) && scheduledAt <= now) &&
+      AUTO_START_LOOPS.has(loopKindOf(active.grant));
   }
 }

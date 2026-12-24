@@ -60,7 +60,6 @@ function controller(calls: string[] = []): BrowserAgentController {
       filename: "file.txt", sourceUrl: url, status: "completed",
       receivedBytes: 1, totalBytes: 1, completedAt: new Date().toISOString(),
     }),
-    submitElement: async (fillId) => { calls.push(`submit:${fillId}`); },
   };
 }
 

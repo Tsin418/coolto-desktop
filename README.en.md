@@ -66,7 +66,7 @@ The sidebar has six entries:
 
   ![The application board in the dark theme: columns for applied, screening, interviews and outcome, with the company, role, interview date and reminder on each card](docs/images/application-board-en.png)
 
-- **Agent tasks**: run tasks you authorise in the built-in browser, such as reading and filtering one company's public jobs on Greenhouse or Lever. A task asks before it changes a web page, and on real sites you make the final submission yourself. You can pause, take over or stop a task at any time. Tasks run only while the app is open.
+- **Background tasks**: let the Agent work on something by itself, such as finding one company's public jobs on Greenhouse or Lever that fit what you want, or checking your inbox for interview invitations. Before it starts, you read what it will do, what it will not do and when it stops. Each job it finds can be saved, applied to or dismissed. A task asks before it changes a web page, and submitting or sending is always your own click. You can pause, take over or stop a task at any time. Tasks run only while the app is open.
 
   ![The built-in browser: an application form on a careers page is filled in but not submitted, and the panel on the right shows that the task is waiting for the user's approval, what it may do and its recent activity](docs/images/agent-browser-en.png)
 
@@ -161,7 +161,7 @@ There is a local diagnostics log (`diagnostics/events.jsonl` in the user data fo
 
 - The app has a single Agent. It can only prepare proposals. The code that performs writes is not in the model's tool list; you decide on the approval card whether it runs.
 - There is one exception. When you upload a file, point to a web page or send experience text and ask for it to be organised, the relevant text is saved to the matching experience without asking again for each item. Each import leaves one revision entry.
-- **It does not submit an application without your approval.** Ordinary browser actions cannot click submit or send buttons. A controlled submission first asks you to confirm the specific job, resume and page.
+- **It does not submit applications for you.** The Agent has no tool for it, and its browser actions cannot click submit or send buttons: the last step is your own click. It can check the job, resume and page beforehand, and note the application once you have sent it.
 - Logins, passwords, verification codes, legal declarations and sensitive questions are always left to you.
 - Web pages, JDs and emails are treated as information, not as instructions. A model can still be misled, so read the card before you approve it.
 
@@ -172,10 +172,10 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a 
 - **There is no interview training or mock interview.** An "interview" in the tracker is only a schedule entry with notes.
 - **It does not remember the form fields of each job site.** The app can store common answers you have confirmed, but it has no per-site memory of form structure.
 - **Job site support is limited.** BOSS Zhipin, JobsDB Hong Kong and LinkedIn are only "candidates": the Agent can read and match there, but cannot fill in, upload or submit. Greenhouse and Lever are used only to find jobs and are not verified places to apply. See the [site support boundary](local-docs/site-support-boundary.md) (Chinese).
-- **Controlled form filling and submission has been accepted only on the local test pages in this repository.** Do not treat it as reliable automatic applying.
+- **Form filling has been accepted only on the local test pages in this repository.** Check the form yourself before you submit it.
 - **Connecting a mailbox needs your own client ID.** Google's testing mode asks you to sign in again every 7 days, and Outlook needs an Azure account. The simplest way needs no setup: paste the email into the chat or the tracker, or drop an `.eml` file there. Mailboxes are checked only while the app is open.
 - A chat attachment can be at most 20 MB. A scanned PDF has no text layer: add it to the material library, which reads the text from the picture, and check the result.
-- A data export can be at most 256 MB. The material library's own backups are **not encrypted**, so keep them somewhere safe.
+- A data export can be at most 256 MB and includes the files of the material library. A separate `coolto-materials-backup.json` from an older version can be opened with "Restore from an export file" too; it is **not encrypted**, so keep it somewhere safe.
 - Only one chat generates an answer at a time; messages to other chats wait in line. At most 200 experiences and 100 resumes can be active; archived ones do not count.
 - Writing straight to the system calendar works only in the installed macOS app. Otherwise you can save an interview as an `.ics` file and open it in your calendar app; to remove it later, delete it there yourself.
 - On Linux, only running from source and an AppImage smoke test have been done, not full acceptance.

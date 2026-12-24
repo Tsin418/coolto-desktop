@@ -4,163 +4,126 @@ import test from "node:test";
 import { nextTick } from "vue";
 
 import type {
-  AgentTaskProposalView,
-  DesktopApi,
-  JobRepositoryResume,
-  MailConnectionView,
+  AgentTaskProposalView, DesktopApi, JobRepositoryResume, MailConnectionView,
 } from "../src/desktop/shared/types.js";
 import { useMailScheduleLoopDialog } from
   "../src/desktop/renderer/src/agent-tasks/use-mail-schedule-loop-dialog.js";
 import { useResumeJobLoopDialog } from
   "../src/desktop/renderer/src/agent-tasks/use-resume-job-loop-dialog.js";
-import { useApplicationLoopDialog } from
-  "../src/desktop/renderer/src/agent-tasks/use-application-loop-dialog.js";
-import { useGlobalAiLoopDialog } from
-  "../src/desktop/renderer/src/agent-tasks/use-global-ai-loop-dialog.js";
 
-test("Resume loop dialog prepares, reviews and starts one product task", async () => {
-  const calls: string[] = [];
-  const api = loopApi(calls);
+type Sent = [string, Record<string, unknown>];
+
+test("the job search dialog asks for companies, shows what will happen, then starts one task", async () => {
+  const calls: Sent[] = [];
   let started = "";
   const state = useResumeJobLoopDialog({
-    api, conversationId: "conversation", resume: resumeFixture(),
-    started: (taskId) => { started = taskId; },
+    api: loopApi(calls), resume: resumeFixture(), started: (taskId) => { started = taskId; },
   });
-  state.form.sources[0]!.company = "Acme";
-  state.form.sources[0]!.sourceKey = "acme";
-  state.form.applicationDomains = "careers.acme.example";
+  await state.review();
+  assert.match(state.error.value!, /请填写每个岗位来源的公司和招聘页网址/u);
+  const source = state.form.sources[0]!;
+  source.company = "Acme";
+  source.address = "https://www.example.com/jobs";
+  await state.review();
+  assert.match(state.error.value!, /认不出这个招聘页网址/u);
+  assert.equal(calls.length, 0);
+
+  // The whole address of the careers page is what people have at hand.
+  source.address = "https://jobs.lever.co/acme";
+  state.form.applicationDomains = "https://careers.acme.example/apply, jobs.acme.example";
   await state.review();
   assert.equal(state.stage.value, "review");
-  assert.deepEqual(calls, ["prepare-resume"]);
+  assert.deepEqual(calls, [["prepare-resume", {
+    goal: "用《Backend Resume》找合适的岗位，填好申请等我提交", resumeId: "resume-1",
+    sources: [{ provider: "lever", sourceKey: "acme", company: "Acme" }],
+    applicationDomains: ["careers.acme.example", "jobs.acme.example"], validDays: 7,
+  }]]);
   await state.start();
   assert.equal(started, "task-created");
-  assert.deepEqual(calls, ["prepare-resume", "execute"]);
+  assert.equal(calls.length, 2);
 });
 
-test("Mail loop dialog keeps Browser and connector sources explicit", async () => {
-  const calls: string[] = [];
+test("the inbox dialog keeps the browser and connected mailboxes apart", async () => {
+  const calls: Sent[] = [];
   const connections: MailConnectionView[] = [{
     id: "gmail-1", provider: "gmail", accountEmail: "user@example.com",
     scopes: ["gmail.readonly"], connectedAt: new Date().toISOString(),
   }];
-  const state = useMailScheduleLoopDialog({
-    api: loopApi(calls), conversationId: "conversation", connections,
-    started: () => undefined,
-  });
+  const state = useMailScheduleLoopDialog({ api: loopApi(calls), connections, started: () => undefined });
   assert.deepEqual(state.form.mailConnectionIds, ["gmail-1"], "a working connection comes first");
   assert.equal(state.form.browserWebmail, false);
+  state.form.received = false;
+  await state.review();
+  assert.match(state.error.value!, /请至少选择收件或发件/u);
+  state.form.received = true;
   state.form.browserWebmail = true;
   await nextTick();
   state.form.sent = true;
   await state.review();
   assert.equal(state.stage.value, "review");
-  assert.deepEqual(calls, ["prepare-mail"]);
+  assert.equal(calls[0]![0], "prepare-mail");
+  state.edit();
+  assert.equal(state.stage.value, "configure");
   state.form.browserWebmail = false;
   await nextTick();
   assert.equal(state.form.sent, false);
 });
 
-test("remaining four Loop dialogs use dedicated proposal paths", async () => {
-  const calls: string[] = [];
-  const application = {
-    id: "app-1", companyName: "Acme", roleName: "Engineer",
-  } as unknown as Parameters<typeof useApplicationLoopDialog>[0]["application"];
-  const follow = useApplicationLoopDialog({
-    api: loopApi(calls), conversationId: "conversation", application,
-    interviews: [], kind: "follow_up", started: () => undefined,
-  });
-  await follow.review();
-  const brief = useApplicationLoopDialog({
-    api: loopApi(calls), conversationId: "conversation", application,
-    interviews: [{ id: "interview-1", status: "scheduled", roundNumber: 1 }] as never,
-    kind: "briefing", started: () => undefined,
-  });
-  await brief.review();
-  const strategy = useGlobalAiLoopDialog({
-    api: loopApi(calls), conversationId: "conversation", connections: [],
-    kind: "strategy", started: () => undefined,
-  });
-  await strategy.review();
-  const risk = useGlobalAiLoopDialog({
-    api: loopApi(calls), conversationId: "conversation", connections: [],
-    kind: "risk", started: () => undefined,
-  });
-  assert.equal(risk.form.browserWebmail, true);
-  await risk.review();
-  assert.deepEqual(calls, ["prepare-follow", "prepare-brief", "prepare-strategy", "prepare-risk"]);
+// The card in the chat got a chat of its own only when its chat was taken; a dialog took over the open one.
+test("a dialog names neither a chat nor a moment: the main process decides both", async () => {
+  const calls: Sent[] = [];
+  const mail = useMailScheduleLoopDialog({ api: loopApi(calls), connections: [], started: () => undefined });
+  await mail.review();
+  const search = useResumeJobLoopDialog({ api: loopApi(calls), resume: resumeFixture(), started: () => undefined });
+  Object.assign(search.form.sources[0]!, { company: "Acme", address: "jobs.lever.co/acme" });
+  await search.review();
+  assert.equal(calls.length, 2);
+  for (const [, sent] of calls) {
+    assert.equal(typeof sent.validDays, "number");
+    assert.equal("conversationId" in sent || "expiresAt" in sent, false);
+  }
 });
 
-test("visible Loop surfaces keep one-row actions, review copy and reduced motion", async () => {
-  const [resume, mail, application, automation, inspector, artifact, focus, styles] = await Promise.all([
-    source("../src/desktop/renderer/src/components/JobRepositoryResumeDetail.vue"),
-    source("../src/desktop/renderer/src/components/MailConnectionsSettings.vue"),
-    source("../src/desktop/renderer/src/components/ApplicationAssetLinks.vue"),
-    source("../src/desktop/renderer/src/components/AiNativeAutomationSettings.vue"),
-    source("../src/desktop/renderer/src/agent-tasks/AgentTaskInspector.vue"),
-    source("../src/desktop/renderer/src/agent-tasks/AgentTaskArtifactDetail.vue"),
-    source("../src/desktop/renderer/src/agent-tasks/use-loop-dialog-focus.ts"),
-    source("../src/desktop/renderer/src/styles/ai-native-loops.css"),
+test("the two places that start a task say it in plain words", async () => {
+  const [resume, mail, artifact, focus, styles] = await Promise.all([
+    source("components/JobRepositoryResumeDetail.vue"),
+    source("components/MailConnectionsSettings.vue"),
+    source("agent-tasks/AgentTaskArtifactDetail.vue"),
+    source("agent-tasks/use-loop-dialog-focus.ts"),
+    source("styles/ai-native-loops.css"),
   ]);
   assert.match(resume, /自动找岗/u);
   assert.match(resume, /qualityStatus === "passed"/u);
   assert.match(mail, /定期检查收件箱/u);
-  assert.match(application, /安排跟进/u);
-  assert.match(application, /准备面试/u);
-  assert.match(automation, /策略复盘/u);
-  assert.match(automation, /风险与截止监控/u);
-  assert.match(inspector, /任务结果/u);
-  assert.match(artifact, /evidenceQuotes/u);
+  assert.match(artifact, /evidenceQuotes/u, "results of the kinds that are gone can still be read");
   assert.match(artifact, /recommendations/u);
   assert.match(artifact, /sourceLabel/u);
   assert.match(focus, /stopPropagation/u);
   assert.match(focus, /previousFocus/u);
-  assert.match(await source("../src/desktop/renderer/src/agent-tasks/agent-task-loop-text.ts"), /每个岗位提交前单独确认/u);
-  assert.doesNotMatch(inspector, /resumeContentHash/u);
   assert.match(styles, /prefers-reduced-motion/u);
   assert.match(styles, /loop-dialog-actions/u);
   assert.doesNotMatch(styles, /from\s*\{[^}]*opacity:\s*0/su);
 });
 
-function loopApi(calls: string[]): DesktopApi {
-  const proposal = (kind: string): AgentTaskProposalView => ({
-    id: `proposal-${kind}`, contentHash: "hash", minimumMatch: 80,
-    dailyApplicationLimit: null, mailSendAlwaysManual: true, appOpenOnly: true,
-    rawObservationRetentionDays: 7, actionReceiptRetentionDays: 90,
-    createdAt: new Date().toISOString(),
-    input: {
-      conversationId: "conversation", goal: "goal", allowedDomains: [],
-      blockedDomains: [], allowedActions: [], jobCriteria: { loopKind: kind },
-      assetPolicy: {}, answerPolicy: {}, unattended: true,
-      expiresAt: new Date(Date.now() + 60_000).toISOString(),
-    },
-  });
+function loopApi(calls: Sent[]): DesktopApi {
+  const prepare = (name: string) => async (value: Record<string, unknown>) => {
+    calls.push([name, structuredClone(value)]); // As Electron does; a reactive array cannot be cloned.
+    return { id: "proposal", input: { goal: value.goal } } as unknown as AgentTaskProposalView;
+  };
   return { agentTasks: {
-    prepareResumeJobLoop: async () => { calls.push("prepare-resume"); return proposal("resume_job_apply"); },
-    // What Electron does with the arguments; a reactive array cannot be cloned.
-    prepareMailScheduleLoop: async (value: unknown) => { structuredClone(value); calls.push("prepare-mail"); return proposal("mail_app_schedule"); },
-    prepareFollowUpLoop: async () => { calls.push("prepare-follow"); return proposal("application_follow_up"); },
-    prepareInterviewBriefingLoop: async () => { calls.push("prepare-brief"); return proposal("interview_briefing"); },
-    prepareStrategyLoop: async () => { calls.push("prepare-strategy"); return proposal("application_strategy"); },
-    prepareRiskDeadlineLoop: async () => { calls.push("prepare-risk"); return proposal("risk_deadline_watch"); },
-    executeProposal: async () => { calls.push("execute"); return {
-      task: { id: "task-created" },
-    } as never; },
+    prepareResumeJobLoop: prepare("prepare-resume"),
+    prepareMailScheduleLoop: prepare("prepare-mail"),
+    executeProposal: async (id: string) => {
+      calls.push(["execute", { id }]);
+      return { task: { id: "task-created" } };
+    },
   } } as unknown as DesktopApi;
 }
 
 function resumeFixture(): JobRepositoryResume {
-  return {
-    resumeId: "resume-1",
-    entry: {
-      entryId: "cloud:resume-1", displayTitle: "Backend Resume",
-      cloud: { resumeId: "resume-1", title: "Backend Resume", targetRole: "Backend",
-        jdId: null, status: "active", qualityStatus: "passed",
-        contentHash: "a".repeat(64), updatedAt: new Date().toISOString() },
-      local: null, syncStatus: "cloud_only", availableOperations: ["open"],
-    },
-  } as JobRepositoryResume;
+  return { resumeId: "resume-1", entry: { displayTitle: "Backend Resume" } } as unknown as JobRepositoryResume;
 }
 
 function source(relative: string): Promise<string> {
-  return readFile(new URL(relative, import.meta.url), "utf8");
+  return readFile(new URL(`../src/desktop/renderer/src/${relative}`, import.meta.url), "utf8");
 }

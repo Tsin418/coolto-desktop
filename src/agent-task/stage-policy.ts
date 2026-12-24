@@ -163,8 +163,7 @@ export class TaskStageController {
 
 const READ_SCOPES = new Set([
   "browser.read", "browser.navigate", "resume.read", "jd.read", "experience.read",
-  "jobs.search", "application.loop.read", "strategy.read",
-  "tracker.application.read", "mail.read", "answers.read", "task.lifecycle",
+  "jobs.search", "tracker.application.read", "mail.read", "answers.read", "task.lifecycle",
 ]);
 
 // `tracker.application.update` and `tracker.interview.update` are not here: the only tools that need
@@ -172,6 +171,4 @@ const READ_SCOPES = new Set([
 const APPROVED_ACTION_SCOPES = new Set([
   "browser.write", "browser.download", "browser.submit", "tracker.application.create",
 ]);
-const RECONCILE_SCOPES = new Set([
-  "application.loop.read", "tracker.application.read", "resume.read",
-]);
+const RECONCILE_SCOPES = new Set(["tracker.application.read", "resume.read"]);

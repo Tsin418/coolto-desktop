@@ -23,9 +23,9 @@ test("a chat can fill the page the user has open, never submit it", () => {
     "browser_fill_field", "browser_upload_file", "browser_start_review", "browser_navigate",
     "search_experiences", "get_user_profile", "get_answer_vault"];
   assert.deepEqual(names("browser_page", page), page);
-  assert.deepEqual(names("browser_page", ["browser_submit", "prepare_application_submission",
+  assert.deepEqual(names("browser_page", ["prepare_application_submission",
     "sync_submission_receipt", "confirm_submission_receipt", "browser_upload_frozen_resume",
-    "browser_recruiting_form_fill", "fetch_job_source", "task_complete", "fetch_inbox_events",
+    "fetch_job_source", "task_complete", "fetch_inbox_events",
     "capture_browser_mail_event"]), []);
 });
 
@@ -38,9 +38,8 @@ test("without an open web page the chat keeps the local tools only", () => {
 
 test("tasks and loops can be proposed from any chat; the card is the only way to start one", () => {
   const proposals = ["prepare_agent_task", "prepare_resume_job_loop", "prepare_mail_schedule_loop",
-    "prepare_strategy_loop", "prepare_risk_deadline_loop", "list_mail_connections"];
+    "list_mail_connections"];
   assert.deepEqual(names("discovery", proposals), proposals);
-  assert.deepEqual(names("discovery", ["prepare_follow_up_loop", "prepare_interview_briefing_loop"]), []);
 });
 
 const blocked = (toolName: string, url: string, userTexts: string[], activeUrl: string | null = "https://jobs.example/a") =>

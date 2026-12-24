@@ -4,8 +4,6 @@ import test from "node:test";
 import { createSubmissionApprovalDraft } from "../src/agent-task/submission-approval.js";
 import { createSubmissionApprovalExecutor } from
   "../src/agent-task/submission-approval-executor.js";
-import { ApplicationSubmissionService } from
-  "../src/desktop/main/agent-task/application-submission-service.js";
 import { SubmissionUserResolution } from
   "../src/desktop/main/agent-task/submission-user-resolution.js";
 import { ApplicationProposalService } from
@@ -19,15 +17,11 @@ import {
   PREPARE_INPUT,
 } from "./support/application-submission-fixture.js";
 
-/** A click went out, the page never showed the expected success text, then the task ended. */
+/** An older version clicked submit, the page never showed a success text, then the task ended. */
 async function heldSubmission(options: Parameters<typeof createSubmissionFixture>[0] = {}) {
-  const value = await createSubmissionFixture({ waitFails: true, ...options });
-  const intent = await value.submissions.prepare(PREPARE_INPUT);
-  await value.submissions.confirm(intent.id);
-  const receipt = await value.submissions.submit({
-    intentId: intent.id, confirmationKind: "text", confirmationValue: "received",
-  });
-  assert.equal(receipt.status, "pending");
+  const value = await createSubmissionFixture(options);
+  const { intent, receipt: held } = await value.clickedByOlderVersion("pending");
+  const receipt = held!;
   const cleaned: string[] = [];
   const resolution = new SubmissionUserResolution(
     value.harness, value.proposals, value.records, async (taskId) => { cleaned.push(taskId); },
@@ -54,7 +48,7 @@ test("a held submission stays listed after its task ended", async () => {
 
 test("标记为未投递 closes the submission and frees the job for a newly confirmed attempt", async () => {
   const value = await heldSubmission();
-  await assert.rejects(value.submissions.prepare(PREPARE_INPUT), /待核验/u);
+  await assert.rejects(value.submissions.prepare(PREPARE_INPUT), /还没核对/u);
   await value.harness.tasks.setHostStatus(value.task.id, "canceled").catch(() => undefined);
   await value.resolution.resolve(value.intent.id, "not_submitted");
 
@@ -65,16 +59,14 @@ test("标记为未投递 closes the submission and frees the job for a newly con
   assert.equal(typeof closed.closedByUserAt, "string");
 });
 
-test("the freed job needs its own final confirmation before the next click", async () => {
+test("the freed job needs its own final confirmation", async () => {
   const value = await heldSubmission();
   await value.resolution.resolve(value.intent.id, "not_submitted");
   await restartTask(value);
   const second = await value.submissions.prepare(PREPARE_INPUT);
   assert.notEqual(second.id, value.intent.id);
-  await assert.rejects(value.submissions.submit({
-    intentId: second.id, confirmationKind: "text", confirmationValue: "received",
-  }), /尚未获得用户最终确认/u);
-  assert.equal(value.submitCalls.length, 1, "closing a submission never clicks the site");
+  assert.equal(second.confirmedByUserAt, null);
+  assert.deepEqual(await value.resolution.list(), [], "it waits for its own card");
 });
 
 test("已投递 writes one application with the submission time and closes the entry", async () => {
@@ -131,20 +123,8 @@ test("a recorded submission cannot be marked as not submitted", async () => {
 
 test("a click that left no receipt is held only after its run ended", async () => {
   const value = await createSubmissionFixture();
-  const intent = await value.submissions.prepare(PREPARE_INPUT);
-  await value.submissions.confirm(intent.id);
-  const active = await value.harness.grants.getActive(value.task.id);
-  const task = await value.harness.tasks.get(value.task.id);
-  const token = await value.harness.ledger.issue({
-    ownerId: "owner", taskId: task.id, runId: task.activeRunId!, toolName: "browser_submit",
-    requestHash: "crashed", grantHash: active.grant!.contentHash,
-    targetOrigin: "https://jobs.example", tabId: "tab-1", observationHash: null,
-    expiresAt: new Date(Date.now() + 30_000).toISOString(),
-  });
-  await value.harness.submissions.authorizeIntent({
-    intentId: intent.id, runId: task.activeRunId!, actionTokenId: token.id, expiresAt: token.expiresAt,
-  });
-  await value.harness.submissions.claimIntent(intent.id, new Date().toISOString());
+  const { task } = value;
+  const { intent } = await value.clickedByOlderVersion();
   const resolution = new SubmissionUserResolution(
     value.harness, value.proposals, value.records, async () => undefined,
   );
@@ -159,40 +139,27 @@ test("a click that left no receipt is held only after its run ended", async () =
   assert.ok((await value.submissions.prepare(PREPARE_INPUT)).id);
 });
 
-test("where the host may not click submit, accepting the card hands the click to the user", async () => {
-  const value = await createSubmissionFixture({ hostMaySubmit: false });
+test("accepting the card hands the click to the user, also on a card of an older version", async () => {
+  const value = await createSubmissionFixture();
   const intent = await value.submissions.prepare(PREPARE_INPUT);
   assert.equal(intent.submitBy, "user");
   const card = createSubmissionApprovalDraft(intent);
   assert.match(card.description, /由你自己点/u);
-  assert.doesNotMatch(JSON.stringify(card), /Agent 才能点击/u);
+  assert.doesNotMatch(JSON.stringify(card), /冻结|Agent 才能点击/u);
+  await value.repository.update((state) => {
+    delete state.submissionIntents.find((item) => item.id === intent.id)!.submitBy;
+  });
 
   const result = await createSubmissionApprovalExecutor(value.submissions)
     .execute({ payload: { intentId: intent.id } } as never);
   assert.match(result.summary, /自己点提交/u);
-  assert.equal(value.submitCalls.length, 0);
 
   const resolution = new SubmissionUserResolution(
     value.harness, value.proposals, value.records, async () => undefined,
   );
   assert.equal((await resolution.list())[0]?.state, "user_submits");
-  await assert.rejects(value.submissions.prepare(PREPARE_INPUT), /待核验/u);
-  // A stray browser_submit must read the held receipt, never click.
-  const receipt = await value.submissions.submit({
-    intentId: intent.id, confirmationKind: "text", confirmationValue: "received",
-  });
-  assert.equal(receipt.status, "pending");
-  assert.equal(value.submitCalls.length, 0);
+  await assert.rejects(value.submissions.prepare(PREPARE_INPUT), /还没核对/u);
   assert.equal((await resolution.resolve(intent.id, "submitted")).applicationId, "application-1");
-});
-
-test("by default a real site is one where the user submits", async () => {
-  const value = await createSubmissionFixture();
-  const service = new ApplicationSubmissionService(
-    "conversation", value.harness, value.browser, value.jds, value.resumes, value.proposals,
-    { cleanupTask: async () => undefined } as never,
-  );
-  assert.equal((await service.prepare(PREPARE_INPUT)).submitBy, "user");
 });
 
 test("the record keeps the resume version that was sent, even after a later edit", async () => {

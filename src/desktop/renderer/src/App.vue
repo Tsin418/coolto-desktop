@@ -182,7 +182,6 @@ function restartTour(): void {
         <SettingsDialog
           v-if="settingsDialogOpen"
           :api="desktopApi"
-          :conversation-id="current?.id ?? ''"
           :section="settingsSection"
           :tour-unavailable="running || onboarding.blocking.value"
           @restart-tour="restartTour"

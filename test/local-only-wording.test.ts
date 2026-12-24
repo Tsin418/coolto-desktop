@@ -64,7 +64,6 @@ const HOST_FILES = [
   "src/desktop/main/sync/sync-recovery-store.ts",
   "src/tools/resume-tools.ts",
   "src/tools/find-resume-reuse-candidates.ts",
-  "src/tools/get-current-user.ts",
   "src/tools/get-experience.ts",
   "src/tools/application-submission-tools.ts",
 ];

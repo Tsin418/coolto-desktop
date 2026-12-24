@@ -7,7 +7,7 @@ import MailScheduleLoopDialog from "../agent-tasks/MailScheduleLoopDialog.vue";
 import MailProviderRow from "../mail/MailProviderRow.vue";
 import { useMailConnections } from "../mail/use-mail-connections";
 
-const props = defineProps<{ api: DesktopApi; conversationId: string }>();
+const props = defineProps<{ api: DesktopApi }>();
 const emit = defineEmits<{ started: [taskId: string] }>();
 const mail = useMailConnections(props.api);
 const { providers, connections, busy, errors, notices } = mail;
@@ -57,7 +57,7 @@ watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
       <p class="settings-section-desc">{{ $t('已连接的邮箱会按间隔检查新邮件，没有新邮件时不使用 AI 接口。只在 Coolto 打开时进行。') }}</p>
     </details>
     <MailScheduleLoopDialog v-if="scheduleOpen" :api="api"
-      :conversation-id="conversationId" :connections="connections"
+      :connections="connections"
       @close="scheduleOpen = false" @started="scheduleOpen = false; emit('started', $event)" />
   </section>
 </template>

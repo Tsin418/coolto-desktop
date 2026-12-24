@@ -1,4 +1,4 @@
-import { importedData, isPlainRecord, plainList, type PlainRecord } from "./restore-data.js";
+import { importedData, isPlainRecord, plainList, timestampText, type PlainRecord } from "./restore-data.js";
 
 /** Everything an export body holds, sorted by where it goes. Nothing here is validated per record yet. */
 export interface RestoreContent {
@@ -17,7 +17,11 @@ export interface RestoreContent {
 const MAX_RECORDS = 200_000;
 
 export function readRestoreContent(body: Buffer): RestoreContent {
-  const root = importedData(JSON.parse(body.toString("utf8")) as unknown);
+  return restoreContent(JSON.parse(body.toString("utf8")) as unknown);
+}
+
+function restoreContent(value: unknown): RestoreContent {
+  const root = importedData(value);
   if (!isPlainRecord(root)) throw new Error("导出内容无效");
   const cloud = isPlainRecord(root.cloud) ? root.cloud : {};
   const local = isPlainRecord(root.local) ? root.local : {};
@@ -39,4 +43,16 @@ export function readRestoreContent(body: Buffer): RestoreContent {
     unknown[], unknown[], unknown[], unknown[], unknown[], unknown[], unknown[],
   ];
   return { business, drafts, conversations, materials, deliveryFiles, answers, experienceHistory, applyDrafts };
+}
+
+/** The material library once wrote backups of its own, without a password. They still restore. */
+export function readMaterialBackup(text: string): { exportedAt: string; content: RestoreContent } | undefined {
+  if (!text.includes('"material.export"')) return undefined;
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { return undefined; }
+  if (!isPlainRecord(value) || value.schema !== "material.export" || !Array.isArray(value.records)) return undefined;
+  return {
+    exportedAt: timestampText(value.exportedAt),
+    content: restoreContent({ local: { materials: value.records } }),
+  };
 }

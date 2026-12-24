@@ -21,7 +21,6 @@ import { requireToolCapability } from "../src/tools/tool-capabilities.js";
 /** PRD §12: tools that must stay out of ordinary resume / discovery conversations. */
 const FINAL_DELIVERY_AND_MAIL_TOOLS = [
   "prepare_application_submission",
-  "browser_submit",
   "sync_submission_receipt",
   "confirm_submission_receipt",
   "fetch_inbox_events",
@@ -42,7 +41,6 @@ const RESUME_ORIENTED_TOOLS = [
   "prepare_match_analysis",
   "list_selected_files",
   "parse_selected_file",
-  "get_preferences",
 ] as const;
 
 const tool = (name: string): AgentTool => ({
@@ -211,17 +209,7 @@ test("§12 restart: page / file / workspace handles expire with re-read instruct
   }
 });
 
-test("§12 single Agent: runtime is single-agent; write executors are not model tools", async () => {
-  const tools = createToolRegistry();
-  const runtime = await tools[0]!.execute("runtime-call", {});
-  assert.equal(runtime.details.architecture, "single-agent");
-  assert.equal(runtime.details.cloudLangGraphUsed, false);
-
-  const names = new Set(createToolRegistry({
-    // empty deps → only get_runtime_info; full catalog scanned from source
-  }).map((item) => item.name));
-  assert.deepEqual([...names], ["get_runtime_info"]);
-
+test("§12 single Agent: write executors are not model tools", async () => {
   const [approvalsSource, registrySource, readme] = await Promise.all([
     readFile(new URL("../src/actions/create-action-approvals.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/tools/registry.ts", import.meta.url), "utf8"),

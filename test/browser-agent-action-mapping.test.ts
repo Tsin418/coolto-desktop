@@ -11,8 +11,6 @@ test("browser action mapping exposes semantic kinds without raw tool details", (
     { impact: "page_change", kind: "navigate" });
   assert.deepEqual(browserAgentActionForTool("browser_fill_field"),
     { impact: "page_change", kind: "fill" });
-  assert.deepEqual(browserAgentActionForTool("browser_submit"),
-    { impact: "external_commitment", kind: "submit" });
   assert.deepEqual(browserAgentActionForTool("unknown_internal_tool"),
     { impact: "read", kind: "other" });
 });

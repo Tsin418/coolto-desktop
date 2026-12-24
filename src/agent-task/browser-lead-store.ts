@@ -88,7 +88,8 @@ export class BrowserLeadStore {
     return this.repository.read((state) => {
       requireTask(state.tasks, taskId, this.ownerId);
       return state.browserLeads.filter((lead) =>
-        lead.taskId === taskId && (includeClosed || lead.state !== "closed"),
+        lead.taskId === taskId &&
+        (includeClosed || lead.state !== "closed" && !lead.dismissedAt),
       ).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
     });
   }

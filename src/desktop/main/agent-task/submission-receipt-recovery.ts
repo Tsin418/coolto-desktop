@@ -15,14 +15,6 @@ export class SubmissionReceiptRecovery {
     private readonly records?: ApplicationRecords,
   ) {}
 
-  public async existingReceipt(
-    intent: SubmissionIntentV1,
-  ): Promise<SubmissionReceiptV1 | undefined> {
-    if (!intent.submissionReceiptId) return undefined;
-    return (await this.harness.submissions.list(intent.taskId))
-      .find((value) => value.id === intent.submissionReceiptId);
-  }
-
   public syncToTracker(
     intent: SubmissionIntentV1,
     receipt: SubmissionReceiptV1,
@@ -92,5 +84,5 @@ export class SubmissionReceiptRecovery {
 
 function assertMayHaveReachedSite(receipt: SubmissionReceiptV1): void {
   if (receipt.status !== "failed") return;
-  throw new Error("本次投递没有点击提交，不能确认为已投递；请重新准备并由用户确认后再提交");
+  throw new Error("这次投递没有提交成功，不能记为已投递；请重新准备，由用户自己点提交");
 }

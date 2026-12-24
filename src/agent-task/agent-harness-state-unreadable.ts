@@ -6,7 +6,7 @@
  */
 export class AgentHarnessStateUnreadableError extends Error {
   public constructor(public readonly reason: string) {
-    super("Agent 任务本地状态无法读取（文件损坏或系统密钥已变化），已保留原文件；其它功能不受影响");
+    super("后台任务的记录读不出来（文件损坏或系统密钥已变化），原文件已保留；其他功能不受影响");
     this.name = "AgentHarnessStateUnreadableError";
   }
 }

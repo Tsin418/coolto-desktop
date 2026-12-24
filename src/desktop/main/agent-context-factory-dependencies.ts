@@ -21,7 +21,6 @@ import type { ResumePublicationGateway } from "../../resume/save/types.js";
 import type { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
 import type { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
 import type { MailConnectionRegistry } from "../../inbox-signals/inbox-signal-types.js";
-import type { MaterialHostPort } from "../../material/material-host-contract.js";
 
 export interface AgentContextFactoryDependencies {
   ownerId: string;
@@ -50,7 +49,6 @@ export interface AgentContextFactoryDependencies {
   preferenceProposals: PreferenceProposalService;
   preferenceSuggestions: PreferenceSuggestionStore;
   experienceProposals: ExperienceProposalService;
-  materialHost: MaterialHostPort;
   resumeDrafts: ResumeDraftService;
   events: AgentRuntimeEvents;
   traces: ResumeGenerationTraceStore;

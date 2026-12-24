@@ -36,6 +36,7 @@ export function useDataRestore(api: DataRestoreDesktopApi) {
     if (!chosen) return;
     file.value = chosen;
     preview.value = undefined;
+    if (chosen.noPassphrase) preview.value = await api.open({ restoreId: chosen.restoreId, passphrase: "" });
   }, "无法读取这个文件，请重试");
 
   const open = (passphrase: string): Promise<void> => run("open", async () => {

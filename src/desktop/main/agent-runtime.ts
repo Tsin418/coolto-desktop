@@ -35,7 +35,6 @@ import type { ManagedResumeUploadService } from "./agent-task/managed-resume-upl
 import type { PreferenceProposalService } from "./preference/preference-proposal-service.js";
 import type { PreferenceSuggestionStore } from "./agent-task/preference-suggestion-store.js";
 import type { PreferenceReaderV1 } from "../../preference/types.js";
-import type { MaterialHostPort } from "../../material/material-host-contract.js";
 export class DesktopAgentRuntime {
   readonly #store: ConversationStore; readonly #resumeDrafts: ResumeDraftService;
   readonly #events: AgentRuntimeEvents;
@@ -79,7 +78,6 @@ export class DesktopAgentRuntime {
     preferenceProposals: PreferenceProposalService,
     preferenceSuggestions: PreferenceSuggestionStore,
     experienceProposals: ExperienceProposalService,
-    materialHost: MaterialHostPort,
     noteProposals?: import("./tracker/note-proposal-service.js").NoteProposalService,
   ) {
     // Keep the pre-Profile/PREF positional constructor usable for focused
@@ -115,7 +113,7 @@ export class DesktopAgentRuntime {
       preferences,
       preferenceProposals,
       preferenceSuggestions,
-      experienceProposals, materialHost, resumeDrafts: actualResumeDrafts, events: this.#events,
+      experienceProposals, resumeDrafts: actualResumeDrafts, events: this.#events,
       traces: this.#traces,
     });
     this.#contexts = new AgentRuntimeContextStore({

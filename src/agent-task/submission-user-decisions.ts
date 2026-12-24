@@ -35,6 +35,8 @@ export class SubmissionUserDecisions {
     return this.repository.update((state) => {
       const intent = this.#intent(state, intentId);
       intent.startedAt ??= at;
+      // A card of an older version may still say that the app submits.
+      intent.submitBy = "user";
       return receiptOf(state, intent) ?? this.#addReceipt(state, intent, at);
     });
   }

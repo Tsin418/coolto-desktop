@@ -16,23 +16,20 @@ import ApplicationTrackerStage from "./ApplicationTrackerStage.vue";
 import { provideInterviewClashes } from "../tracker/interview-clash-warnings";
 import { useBatchSelection } from "../tracker/use-batch-selection";
 import { useTrackerLiveRefresh } from "../tracker/use-tracker-live-refresh";
-import { useTrackerLoop } from "../tracker/use-tracker-loop";
 import { useTrackerOverview } from "../tracker/use-tracker-overview";
 import { useTrackerSyncRecovery } from "../tracker/use-tracker-sync-recovery";
 import { useTrackerDialogEscape } from "../tracker/use-tracker-dialog-escape";
 import TrackerFilterBar from "./TrackerFilterBar.vue";
 import TrackerViewToolbar from "./TrackerViewToolbar.vue";
-import ApplicationLoopDialog from "../agent-tasks/ApplicationLoopDialog.vue";
 import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
 
-const props = defineProps<{ context?: TrackerNavigationContext; conversationId?: string }>();
+const props = defineProps<{ context?: TrackerNavigationContext }>();
 const emit = defineEmits<{
   close: [];
   openAsset: [kind: "jd" | "resume", id: string];
   /** The user wants to apply for this saved job: opens the materials for it. */
   apply: [jdId: string];
   applicationOpened: [applicationId: string];
-  openAgentTask: [taskId: string];
   prepareInterview: [title: string, company: string];
   updateFromMail: [mail: string];
 }>();
@@ -59,7 +56,6 @@ const selection = useBatchSelection({
 provideInterviewClashes(() => overview.snapshot.value.interviews, () => tracker.applications.value);
 useEscapeLayer(() => Boolean(selection.ids.value), selection.stop);
 const comparing = ref(false);
-const { loop, startLoop } = useTrackerLoop(tracker.selected);
 
 function openAsset(kind: "jd" | "resume", id: string): void {
   emit("openAsset", kind, id);
@@ -168,7 +164,6 @@ function prepareInterview(): void {
       :application="tracker.selected.value"
       :references="tracker.references.value"
       :busy="tracker.busy.value"
-      :loops-enabled="Boolean(conversationId)"
       :error="tracker.error.value"
       :focus-interview-id="tracker.selected.value.id === context?.applicationId ? context?.interviewId : undefined"
       @close="tracker.selected.value = undefined"
@@ -181,7 +176,6 @@ function prepareInterview(): void {
       @open-asset="openAsset"
       @edit-offer="offerTarget = tracker.selected.value"
       @children-changed="childrenChanged(); tracker.refresh()"
-      @start-loop="startLoop"
       @prepare-interview="prepareInterview"
     />
 
@@ -189,9 +183,5 @@ function prepareInterview(): void {
     <ApplicationTrackerDialogs v-model:comparing="comparing" :page="page" :overview="overview" :recovery="recovery" />
     <MailUpdateDialog v-if="mailOpen" :api="desktopApi" @close="mailOpen = false"
       @submit="mailOpen = false; $emit('updateFromMail', $event)" />
-    <ApplicationLoopDialog v-if="loop"
-      :api="desktopApi" :conversation-id="conversationId ?? ''" :application="loop.application"
-      :interviews="loop.interviews" :kind="loop.kind" @close="loop = undefined"
-      @started="loop = undefined; $emit('openAgentTask', $event)" />
   </div>
 </template>

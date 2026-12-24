@@ -136,7 +136,7 @@ test("production origins and hosts are exact while candidate writes stay denied"
     }
     assert.equal(isBrowserSitePolicyAllowed(origin, "browser_snapshot"), true);
     for (const toolName of [
-      "browser_fill_field", "browser_upload_frozen_resume", "browser_submit",
+      "browser_fill_field", "browser_upload_frozen_resume", "prepare_application_submission",
     ]) {
       assert.equal(isBrowserSitePolicyAllowed(origin, toolName), false, toolName);
     }
@@ -154,7 +154,7 @@ test("browser policy registry keeps candidate recruiting origins read/navigation
   for (const toolName of [
     "browser_fill_field", "browser_upload_frozen_resume",
     "browser_start_review", "prepare_application_submission",
-    "browser_download", "capture_browser_mail_event", "browser_submit",
+    "browser_download", "capture_browser_mail_event",
   ]) {
     assert.equal(isBrowserSitePolicyAllowed(candidate, toolName), false, toolName);
   }

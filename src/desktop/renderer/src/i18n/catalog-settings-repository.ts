@@ -3,8 +3,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "设置分类": "Settings categories",
   "连接与日程": "Connections & schedule",
   "自动化": "Automation",
-  "让 Agent 定期复盘投递策略，或监控求职邮件中的截止日期与风险。":
-    "Let the Agent periodically review your application strategy or watch job-search emails for deadlines and risks.",
   "清除本机数据失败": "Failed to clear local data",
   "个人资料": "Profile details",
   "低置信度，请核对": "Low confidence — please verify",

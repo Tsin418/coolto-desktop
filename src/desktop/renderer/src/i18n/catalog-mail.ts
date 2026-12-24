@@ -55,22 +55,12 @@ export const mailMessages: Record<string, string> = {
     "After 90 days without use, Microsoft ends the access and you need to reconnect.",
   "正在读取…": "Reading…",
   "交给 Agent 识别": "Let the Agent read it",
-  "只读取邮件，不会发送或修改。投递状态和面试日程始终逐条确认。":
-    "Emails are only read, never sent or changed. You confirm every status change and interview.",
-  "Agent 按间隔读取新邮件，找到邀请和结果后请你确认。":
-    "The Agent reads new emails at this interval and asks you to confirm invitations and results.",
   "先自己登录并打开邮件，再启动。每次只读当前打开的那一封。":
     "Sign in and open the email yourself, then start. Each check reads only the email that is open.",
   "邮箱网站": "Mail site",
   "163 邮箱": "163 Mail",
   "QQ 邮箱": "QQ Mail",
   "请选择内置浏览器或一个已连接的邮箱": "Choose the built-in browser or a connected mailbox",
-  "识别求职邮件，并把确认后的面试安排写入投递追踪":
-    "Read my job emails and add confirmed interviews to the application tracker",
-  "复盘我的投递数据，提出下一阶段可确认的求职策略":
-    "Review my application data and suggest a strategy for the next phase that I can confirm",
-  "识别求职邮件中的截止日期、待办与风险，并生成确认项":
-    "Find deadlines, to-dos and risks in my job emails and prepare them for my confirmation",
   // Approval card
   "根据邮件更新投递追踪": "Update the tracker from an email",
   "投递状态": "Application status",

@@ -168,12 +168,10 @@ function translatedSpans(text: string): Array<[number, number]> {
 
 /** Copy that used to render as raw Chinese in English mode. */
 const WRAPPED_SPOTS: Record<string, string[]> = {
-  "agent-tasks/loop-select-options.ts": ["7 天", "30 天", "90 天", "15 分钟"],
+  "agent-tasks/loop-select-options.ts": ["7 天", "30 天", "15 分钟"],
   "components/ToolActivity.vue": ["部分步骤未完成，请查看提示", "正在处理", "正在整理结果"],
   "material/MaterialLibraryList.vue": ["未归类", "等待 OCR", "待确认", "处理失败", "OCR 已过期"],
   "material/MaterialDetailPanel.vue": ["未归类", "等待 OCR", "待确认", "处理失败", "材料详情"],
-  "agent-tasks/LoopDelegationReview.vue": ["发件", "收件", "授权范围"],
-  "agent-tasks/agent-task-loop-text.ts": ["岗位源未命名", "发件", "收件", "直连邮箱", "分钟", "小时检查", "天复盘"],
   "profile/profile-text.ts": ["主要：", "未设置", "未填写", " 年"],
   "mail/MailProviderRow.vue": ["连接 ", "需要先填写客户端 ID"],
 };
@@ -202,14 +200,14 @@ test("formerly raw renderer copy sits in a translation call with a checkable key
 
 const loopOptionsModule = "../src/desktop/renderer/src/agent-tasks/loop-select-options.js";
 
-test("Loop option labels switch to English and keep the Chinese copy", async () => {
+test("task option labels switch to English and keep the Chinese copy", async () => {
   const options = await import(loopOptionsModule) as Record<string, unknown>;
   const labels = () => Object.values(options)
     .filter((value): value is () => Array<{ label: string }> =>
       typeof value === "function" && value.length === 0)
     .flatMap((build) => build().map((option) => option.label));
   const chinese = labels();
-  for (const label of ["7 天", "30 天", "90 天", "15 分钟"]) assert.ok(chinese.includes(label), label);
+  for (const label of ["1 天", "7 天", "30 天", "每 15 分钟"]) assert.ok(chinese.includes(label), label);
   const english = inEnglish(labels);
   assert.equal(english.length, chinese.length);
   assert.deepEqual(english.filter((label) => CJK.test(label)), []);

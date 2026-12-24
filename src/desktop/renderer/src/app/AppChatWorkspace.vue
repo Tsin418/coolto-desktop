@@ -10,7 +10,7 @@ import {
   JdDetailPanel,
   MarkdownContent,
   MatchReportPanel,
-  ToolActivity,
+  TaskChatNote, ToolActivity,
 } from "./app-components";
 import type { AppShell } from "./use-app-shell";
 import { useStreamingElapsed } from "../chat/use-streaming-elapsed";
@@ -108,8 +108,9 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
         <section class="chat-pane">
           <div ref="scroller" class="message-scroller">
             <div v-if="current" class="message-stream">
+              <TaskChatNote v-if="current.lastRun && current.messages.length === 0 && !running && !pendingApproval" :conversation-id="current.id" @open="shell.openAgentTask" />
               <EmptyState
-                v-if="emptyStages.stage.value && current.messages.length === 0 && !running && !pendingApproval"
+                v-else-if="emptyStages.stage.value && current.messages.length === 0 && !running && !pendingApproval"
                 :stage="emptyStages.stage.value"
                 :job-title="emptyStages.nextJob.value?.title"
                 :notice="home.notice.value"
@@ -117,6 +118,7 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
                 @use-prompt="send"
                 @action="home.run"
               />
+              </template>
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
                 <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />
                 <MessageCards :shell="shell" :jobs="jobs" :message-id="message.id" :locked="locked" />

@@ -19,9 +19,6 @@ export function browserAgentActionForTool(toolName: string): {
   if (toolName === "browser_download") {
     return { impact: "page_change", kind: "download" };
   }
-  if (toolName === "browser_submit") {
-    return { impact: "external_commitment", kind: "submit" };
-  }
   if (toolName.includes("review")) return { impact: "page_change", kind: "review" };
   if (toolName.startsWith("browser_") || toolName === "request_write_access") {
     return { impact: "page_change", kind: "fill" };

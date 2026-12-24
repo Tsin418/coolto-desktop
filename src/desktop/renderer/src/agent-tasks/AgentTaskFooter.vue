@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { LoaderCircle, ShieldOff, Square, Trash2 } from "@lucide/vue";
+import { LoaderCircle, Square, Trash2 } from "@lucide/vue";
 import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
 
 const props = defineProps<{
-  taskId: string; canStop: boolean; canRevoke: boolean; busy: string | undefined;
+  taskId: string; canStop: boolean; busy: string | undefined;
 }>();
-const emit = defineEmits<{ stop: []; revoke: []; delete: [] }>();
+const emit = defineEmits<{ stop: []; delete: [] }>();
 const asking = shallowRef(false);
 const confirmButton = useTemplateRef<HTMLButtonElement>("confirmButton");
 const deleteButton = useTemplateRef<HTMLButtonElement>("deleteButton");
@@ -27,15 +27,12 @@ async function dismiss(): Promise<void> {
   <footer class="danger-actions">
     <div v-if="asking" class="delete-confirm" @keydown.esc.stop="dismiss">
       <span>{{ $t(canStop
-        ? '删除会先停止任务，并移除它在本机的记录、线索和产物。投递记录会保留。'
-        : '会移除这个任务在本机的记录、线索和产物。投递记录会保留。') }}</span>
+        ? '删除会先停止任务，再移除它的记录、找到的岗位和结果。你的投递和已存的岗位会保留。'
+        : '会移除它的记录、找到的岗位和结果。你的投递和已存的岗位会保留。') }}</span>
       <button ref="confirmButton" type="button" class="delete-now" :disabled="Boolean(busy)" @click="emit('delete')">{{ $t('确认删除') }}</button>
       <button type="button" class="plain" :disabled="Boolean(busy)" @click="dismiss">{{ $t('取消') }}</button>
     </div>
     <template v-else>
-      <button v-if="canRevoke" type="button" :disabled="Boolean(busy)" @click="emit('revoke')">
-        <ShieldOff :size="15" aria-hidden="true" />{{ $t('撤销授权') }}
-      </button>
       <button v-if="canStop" type="button" :disabled="Boolean(busy)" @click="emit('stop')">
         <Square :size="14" aria-hidden="true" />{{ $t('停止任务') }}
       </button>

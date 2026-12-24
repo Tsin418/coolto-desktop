@@ -15,10 +15,6 @@ const NOT_INTERFACE = /^onboarding\/onboarding-sample-|^lib\/demo|-qa\/|^resume-
 const AGENT_TEXT_OWNER = /^(?:prompt|draft|sectionLabel|\w*PROMPT|(?:\w+\.)*send|[\w?.]+\.(?:startsWith|includes))$/u;
 const AGENT_TEXT = new Set([
   "下一次岗位投递",
-  // Goals of the tasks the loop dialogs start.
-  "复盘我的投递数据，提出下一阶段可确认的求职策略",
-  "识别求职邮件中的截止日期、待办与风险，并生成确认项",
-  "识别求职邮件，并把确认后的面试安排写入 App 日程",
 ]);
 
 const texts = rendererTexts(NOT_INTERFACE).filter(({ text, owner }) =>
@@ -42,9 +38,9 @@ test("no Chinese is written straight into the markup, where it cannot be transla
 /** Files of the main process that word the approval cards the user decides on. */
 const APPROVAL_CARDS = [
   "src/agent-task/answer-vault-approval.ts",
-  "src/agent-task/loop-reminder-approval.ts",
   "src/agent-task/submission-approval.ts",
   "src/browser/write-access-approval.ts",
+  "src/agent-task/task-review.ts",
   "src/desktop/main/agent-task/agent-task-approval.ts",
   "src/experience/maintenance-approval.ts",
   "src/import/approval-draft.ts",

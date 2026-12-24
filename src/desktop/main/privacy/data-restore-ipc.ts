@@ -56,7 +56,7 @@ export function registerDataRestoreIpc(ipcMain: IpcMain, input: DataRestoreIpcIn
   ipcMain.handle("data:restore:choose", () => restore.choose());
   ipcMain.handle("data:restore:open", (_event, value: unknown) => {
     const { restoreId, passphrase } = (value ?? {}) as { restoreId?: unknown; passphrase?: unknown };
-    if (typeof passphrase !== "string" || passphrase.length < 1 || passphrase.length > 512) {
+    if (typeof passphrase !== "string" || passphrase.length > 512) {
       throw new Error("请输入导出密码");
     }
     return restore.open(restoreIdOf(restoreId), passphrase);

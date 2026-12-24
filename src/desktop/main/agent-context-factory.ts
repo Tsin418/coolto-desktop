@@ -55,7 +55,6 @@ import { ExperienceMaterialIngestionStore } from "../../experience/material-inge
 import { bindApprovalTaskWake } from "../../agent-task/approval-task-wake-bridge.js";
 import { chosenResumeSources } from "./agent-task/chosen-resume-sources.js";
 import type { ManagedResumeUploadService } from "./agent-task/managed-resume-upload-service.js";
-import { AiNativeLoopService } from "./agent-task/ai-native-loop-service.js";
 import type { ReminderProposalService } from "./tracker/reminder-proposal-service.js";
 import { resolveResumeProfilePreferenceContext } from "./profile-preference-context.js";
 import type { PreferenceReaderV1 } from "../../preference/types.js";
@@ -82,8 +81,6 @@ export class AgentContextFactory {
     const applicationSubmission = new ApplicationSubmissionService(conversationId, deps.agentHarness,
       deps.browserAgentController, deps.jds, deps.resumePublications,
       deps.applicationProposals, deps.managedResumeUploads, { records: deps.applications });
-    const aiNativeLoops = new AiNativeLoopService(conversationId, deps.agentHarness, deps.applications,
-      deps.interviews, deps.jds, deps.resumePublications, deps.experiences, deps.reminderProposals);
     const approvalManager = createActionApprovalManager({
       experienceWriter: deps.experiences,
       importProposalStore: proposalStore, originalResumes: deps.deliveryResumeFiles,
@@ -102,7 +99,6 @@ export class AgentContextFactory {
       inboxApplicationProposals: inboxApplication,
       inboxInterviewProposals: inboxInterview, mailTrackerUpdates, trackerRecords,
       applicationSubmissions: applicationSubmission, applicationProposals: deps.applicationProposals,
-      aiNativeLoops,
     });
     bindApprovalTaskWake(approvalManager, conversationId, deps.agentHarness);
     const sourceBuilder = new ResumeSourceSnapshotBuilder({ currentUser: deps.currentUser,
@@ -143,7 +139,7 @@ export class AgentContextFactory {
       proposalStore, jdProposalStore, matchReportStore, workspaceStore,
       resumeCompiler, approvalManager, materialIngestion, taskLifecycle,
       jobScout, inboxSignals, inboxApplicationCandidates, inboxApplication,
-      inboxInterview, mailTrackerUpdates, trackerRecords, applicationSubmission, aiNativeLoops, sourceBuilder, toolGroups: toolbox,
+      inboxInterview, mailTrackerUpdates, trackerRecords, applicationSubmission, sourceBuilder, toolGroups: toolbox,
       userTexts: () => userMessageTexts(agent.getMessages()),
       modelId: () => modelDependencies.model.id,
     });

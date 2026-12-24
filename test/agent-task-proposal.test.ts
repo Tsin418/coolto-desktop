@@ -56,28 +56,20 @@ test("Delegation proposal always includes the internal task lifecycle", () => {
   assert.deepEqual(proposal.input.allowedActions, ["browser.read", "task.lifecycle"]);
 });
 
-test("Delegation proposal rejects invalid expiry and late auto start", () => {
-  const value = service();
-  assert.throws(() => value.proposals.prepare({
-    ...input(), expiresAt: "not-a-date",
-  }), /有效期无效/u);
-  assert.throws(() => value.proposals.prepare({
-    ...input(), connectorPolicy: {
-      autoStartAfter: new Date(Date.now() + 120_000).toISOString(),
-    },
-  }), /晚于授权有效期/u);
+test("a task whose end is missing or already over is refused", () => {
+  for (const expiresAt of ["not-a-date", new Date(Date.now() - 1_000).toISOString()]) {
+    assert.throws(() => service().proposals.prepare({ ...input(), expiresAt }), /任务的结束时间已经过了/u);
+  }
+  assert.throws(() => service().proposals.prepare({
+    ...input(), connectorPolicy: { autoStartAfter: "soon" },
+  }), /第一次运行的时间写法不对/u);
 });
 
-test("AI Native approval copy is kind-specific and hides internal scopes", () => {
-  const proposal = service().proposals.prepare({
-    ...input(), allowedDomains: [],
-    allowedActions: ["strategy.read", "strategy.write"],
-    jobCriteria: { loopKind: "application_strategy" },
-  });
-  const content = JSON.stringify(createAgentTaskApprovalDraft(proposal));
-  assert.match(content, /读取投递统计/u);
-  assert.match(content, /这台电脑上的投递统计/u);
-  assert.doesNotMatch(content, /strategy\.read|最低匹配|投递数量/u);
+test("the card says what happens and names no internal permission", () => {
+  const content = JSON.stringify(createAgentTaskApprovalDraft(service().proposals.prepare(input())));
+  assert.match(content, /打开并查看这些网站/u);
+  assert.match(content, /最后一步都由你来点/u);
+  assert.doesNotMatch(content, /browser\.|task\.lifecycle|Loop|Grant|授权|域名/u);
 });
 
 test("AI Native apply and App schedule policies are frozen in the grant", () => {
@@ -87,7 +79,7 @@ test("AI Native apply and App schedule policies are frozen in the grant", () => 
     allowedActions: [
       "browser.read", "resume.read", "browser.submit", "tracker.application.create",
     ],
-  }), /Resume ID.*contentHash.*confirm_each/u);
+  }), /resumeId.*resumeContentHash.*confirm_each/u);
   const apply = value.proposals.prepare({
     ...input(),
     allowedActions: [
@@ -98,7 +90,7 @@ test("AI Native apply and App schedule policies are frozen in the grant", () => 
       resumeContentHash: "a".repeat(64), submissionMode: "confirm_each",
     },
   });
-  assert.match(JSON.stringify(createAgentTaskApprovalDraft(apply)), /每个岗位提交前单独确认/u);
+  assert.match(JSON.stringify(createAgentTaskApprovalDraft(apply)), /不提交申请、不发消息：最后一步都由你来点/u);
 
   assert.throws(() => value.proposals.prepare({
     ...input(), allowedActions: [
@@ -106,7 +98,7 @@ test("AI Native apply and App schedule policies are frozen in the grant", () => 
       "tracker.application.update", "tracker.interview.update",
     ],
     connectorPolicy: { appSchedule: true, mailConnectionIds: ["gmail-1"] },
-  }), /收\/发件方向/u);
+  }), /选定看收到的还是发出的邮件/u);
   const schedule = value.proposals.prepare({
     ...input(), allowedActions: [
       "mail.read", "mail.classify", "tracker.application.read",
@@ -117,10 +109,10 @@ test("AI Native apply and App schedule policies are frozen in the grant", () => 
       mailConnectionIds: ["gmail-1"],
     },
   });
-  assert.match(JSON.stringify(createAgentTaskApprovalDraft(schedule)), /收件、发件识别；写入前逐条确认/u);
+  assert.match(JSON.stringify(createAgentTaskApprovalDraft(schedule)), /等你确认后保存/u);
 });
 
-test("Delegation approval names the Application read scope for the user", () => {
+test("The card for a mail task names the mail, not the scope behind it", () => {
   const proposal = service().proposals.prepare({
     ...input(),
     allowedActions: [
@@ -129,7 +121,7 @@ test("Delegation approval names the Application read scope for the user", () => 
     connectorPolicy: { mailConnectionIds: ["gmail-1"] },
   });
   const draft = createAgentTaskApprovalDraft(proposal);
-  assert.match(JSON.stringify(draft.preview), /读取投递候选/u);
+  assert.match(JSON.stringify(draft.preview), /读取你的求职邮件/u);
   assert.doesNotMatch(JSON.stringify(draft.preview), /tracker\.application\.read/u);
 });
 
@@ -161,25 +153,25 @@ test("Delegation proposal rejects mail.send and non-domain URLs", () => {
       ...input(),
       allowedActions: ["browser.read", "mail.send"],
     }),
-    /mail.send/u,
+    /邮件只能由你自己发送/u,
   );
   assert.throws(
     () => value.proposals.prepare({
       ...input(),
       allowedDomains: ["https://jobs.example/path"],
     }),
-    /无效授权 domain/u,
+    /不像网站地址/u,
   );
   assert.throws(
     () => value.proposals.prepare({
       ...input(), allowedActions: ["mail.read", "mail.classify", "tracker.application.read"],
     }),
-    /Browser Webmail|已连接邮箱/u,
+    /请选择内置浏览器或一个已连接的邮箱/u,
   );
   assert.throws(() => value.proposals.prepare({
     ...input(), allowedActions: ["mail.read", "mail.classify"],
     connectorPolicy: { mailConnectionIds: ["gmail-1"] },
-  }), /读取 Application 候选/u);
+  }), /能读取投递记录/u);
   assert.doesNotThrow(() => value.proposals.prepare({
     ...input(),
     allowedActions: ["mail.read", "mail.classify", "tracker.application.read"],
@@ -190,7 +182,7 @@ test("Delegation proposal rejects mail.send and non-domain URLs", () => {
       "browser.read", "mail.read", "mail.classify", "tracker.application.read",
     ],
     connectorPolicy: { browserWebmail: true },
-  }), /browser\.control.*browser\.write/u);
+  }), /允许查看和操作这个网站/u);
   assert.doesNotThrow(() => value.proposals.prepare({
     ...input(),
     allowedActions: [

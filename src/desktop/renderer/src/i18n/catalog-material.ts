@@ -12,9 +12,6 @@ export const materialMessages: Record<string, string> = {
   "导入材料": "Import materials",
   "没有符合当前搜索或筛选条件的材料": "No materials match the current search or filters",
   "清除筛选": "Clear filters",
-  "更多材料操作": "More material actions",
-  "恢复备份": "Restore backup",
-  "导出备份": "Export backup",
   "刷新材料列表": "Refresh material list",
   "搜索材料": "Search materials",
   "按状态筛选": "Filter by status",
@@ -66,8 +63,6 @@ export const materialMessages: Record<string, string> = {
     "“{name}” will be deleted from the material library on this computer. This cannot be undone.",
   "它关联了这些经历，经历的文字会保留：": "It is linked to these experiences; their text stays:",
   "删除不会修改已发布的简历、投递或历史记录。": "Published resumes, applications and history do not change.",
-  "已导出 {count} 份材料": "Exported {count} {count|material|materials}",
-  "已恢复 {count} 份材料": "Restored {count} {count|material|materials}",
   "“{name}”已在材料库中，没有重复添加": "“{name}” is already in the library and was not added again",
   "这些文件已在材料库中，没有重复添加：": "These files are already in the library and were not added again: ",
 };

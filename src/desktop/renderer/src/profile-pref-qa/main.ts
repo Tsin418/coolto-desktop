@@ -74,8 +74,6 @@ const materialApi: MaterialApi = {
   previewDelete: async () => { throw new Error("qa"); },
   cancelDelete: async () => undefined,
   confirmDelete: async () => undefined,
-  exportPackage: async () => null,
-  restorePackage: async () => null,
 };
 mount("#material-qa", MaterialLibraryView, { api: materialApi });
 

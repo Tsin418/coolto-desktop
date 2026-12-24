@@ -81,7 +81,7 @@ function keydown(event: KeyboardEvent): void {
         <span v-if="file" class="data-restore-name">{{ file.fileName }}</span>
       </div>
 
-      <form v-if="file && !preview" class="data-restore-form" @submit.prevent="submit">
+      <form v-if="file && !preview && !file.noPassphrase" class="data-restore-form" @submit.prevent="submit">
         <label class="privacy-data-field">
           <span>{{ $t('导出密码') }}</span>
           <input ref="passphrase" name="passphrase" type="password" autocomplete="off" maxlength="512" :disabled="Boolean(busy)" />
@@ -111,7 +111,7 @@ function keydown(event: KeyboardEvent): void {
       </template>
 
       <p v-if="!result" class="privacy-data-note">
-        {{ $t('AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联不在导出文件里，需要重新设置。Agent 任务摘要只供查看，不会恢复。') }}
+        {{ $t('AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联不在导出文件里，需要重新设置。后台任务摘要只供查看，不会恢复。') }}
       </p>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <div v-if="preview" class="privacy-data-actions">

@@ -16,6 +16,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggleSidebar: [];
   openConversation: [conversationId: string];
+  openJob: [jdId: string];
+  apply: [jdId: string];
 }>();
 const tasks = useAgentTasks(props.api, () => props.focusRequest?.taskId);
 const mobileDetail = shallowRef(false);
@@ -27,7 +29,7 @@ async function selectTask(taskId: string): Promise<void> {
   mobileDetail.value = true;
 }
 
-/** The new task starts by itself unless it is a loop with its own first run. */
+/** The new task starts by itself unless it has its own first run. */
 async function showRestarted(taskId: string): Promise<void> {
   retrying.value = false;
   await tasks.load();
@@ -54,7 +56,7 @@ watch(() => props.focusRequest, (request) => {
       <button class="icon-button sidebar-button" type="button" :aria-label="$t('打开侧栏')" :title="$t('打开侧栏')" @click="emit('toggleSidebar')">
         <Menu :size="18" aria-hidden="true" />
       </button>
-      <div><h1>{{ $t('Agent 任务') }}</h1><p>{{ $t('本机任务 · 仅在 App 打开时运行') }}</p></div>
+      <div><h1>{{ $t('后台任务') }}</h1><p>{{ $t('只在 Coolto 打开时进行') }}</p></div>
       <button class="icon-button" type="button" :aria-label="$t('刷新')" :title="$t('刷新')" @click="tasks.load">
         <RefreshCw :size="17" aria-hidden="true" />
       </button>
@@ -64,22 +66,22 @@ watch(() => props.focusRequest, (request) => {
 
     <div v-if="tasks.unavailable.value" class="tasks-empty" role="alert">
       <CircleAlert :size="24" :stroke-width="1.5" aria-hidden="true" />
-      <h2>{{ $t('Agent 任务打不开') }}</h2>
+      <h2>{{ $t('后台任务打不开') }}</h2>
       <p>{{ tasks.error.value }}</p>
       <div class="empty-actions">
         <button class="secondary-button" type="button" @click="tasks.load">{{ $t('重试') }}</button>
-        <button v-if="!startingOver" class="secondary-button" type="button" @click="startingOver = true">{{ $t('重新开始记录') }}</button>
-        <button v-else class="primary-button danger" type="button" @click="tasks.startOver().then(() => { startingOver = false; })">{{ $t('确认重新开始') }}</button>
+        <button v-if="!startingOver" class="secondary-button" type="button" @click="startingOver = true">{{ $t('清空后重新开始') }}</button>
+        <button v-else class="primary-button danger" type="button" @click="tasks.startOver().then(() => { startingOver = false; })">{{ $t('确认清空') }}</button>
       </div>
       <p v-if="startingOver">{{ $t('会清空任务列表并从空白开始。打不开的文件会改名保留，不会删除。') }}</p>
     </div>
     <div v-else-if="tasks.loading.value && tasks.tasks.value.length === 0" class="tasks-empty">
-      {{ $t('正在读取本机 Agent 任务…') }}
+      {{ $t('正在读取…') }}
     </div>
     <div v-else-if="tasks.tasks.value.length === 0" class="tasks-empty">
       <Bot :size="24" :stroke-width="1.5" aria-hidden="true" />
-      <h2>{{ $t('还没有托管任务') }}</h2>
-      <p>{{ $t('回到对话，告诉 Agent 想寻找什么岗位和允许操作的网站。') }}</p>
+      <h2>{{ $t('还没有后台任务') }}</h2>
+      <p>{{ $t('可以在简历里点「自动找岗」，在邮箱设置里开启定期检查，或在对话里交代一件要慢慢做的事。') }}</p>
     </div>
     <div v-else class="tasks-workspace" :class="{ 'show-mobile-detail': mobileDetail }">
       <aside class="tasks-list-pane app-scrollbar">
@@ -91,6 +93,8 @@ watch(() => props.focusRequest, (request) => {
       </aside>
       <AgentTaskInspector
         v-if="tasks.detail.value"
+        :api="api"
+        :refresh="tasks.refreshSelected"
         :detail="tasks.detail.value"
         :busy="tasks.busy.value"
         :error="tasks.error.value"
@@ -98,6 +102,8 @@ watch(() => props.focusRequest, (request) => {
         @open-browser="tasks.openBrowser"
         @open-lead="tasks.openBrowser($event)"
         @open-conversation="emit('openConversation', $event)"
+        @open-job="emit('openJob', $event)"
+        @apply="emit('apply', $event)"
         @retry="retrying = true"
         @delete="removeTask"
         @back="mobileDetail = false"

@@ -24,7 +24,7 @@ async function setup() {
     ownerId: OWNER_ID, taskId: task.id, taskGoalHash: task.goalHash,
     allowedDomains: ["jobs.example"], blockedDomains: [],
     allowedActions: ["task.lifecycle", "browser.read"],
-    jobCriteria: { loopKind: "application_follow_up" }, assetPolicy: {}, answerPolicy: {},
+    jobCriteria: { loopKind: "mail_app_schedule" }, assetPolicy: {}, answerPolicy: {},
     submissionBudget: {}, unattended: true, validFrom: new Date(now - 1_000).toISOString(),
     expiresAt: new Date(now + 86_400_000).toISOString(), policyVersion: "v1",
     confirmedByUserAt: new Date(now).toISOString(),
@@ -98,7 +98,9 @@ for (const reason of ["account_changed", "window_closed"] as const) {
     assert.equal(settled, true, "teardown is stuck behind the autonomous run");
 
     const after = await value.services.tasks.get(value.task.id);
-    assert.equal(after.status, "paused", "a run cut short by teardown is parked, not failed");
+    // An inbox check goes on by itself the next time the app opens; without its grant it cannot.
+    assert.equal(after.status, reason === "window_closed" ? "waiting" : "paused",
+      "a run cut short by teardown is parked, not failed");
     assert.equal(after.activeRunId, null);
     const runs = await value.services.tasks["repository"].read((state) => state.runs);
     assert.deepEqual(runs.map((run) => run.status), ["canceled"]);

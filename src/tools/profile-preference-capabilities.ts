@@ -2,8 +2,6 @@ import type { ToolCapabilityMetadataV1 } from "../agent-task/tool-capability-typ
 
 const READ_SCOPES: Record<string, string> = {
   get_user_profile: "profile.read",
-  get_preferences: "preference.read",
-  resolve_preferences: "preference.resolve",
 };
 const WRITE_SCOPES: Record<string, string> = {
   prepare_profile_update: "profile.write",

@@ -45,7 +45,6 @@ async function runAcceptance() {
   const { MaterialViewService } = await import("../src/material/material-view.ts");
   const { inspectMaterialOcrResources } = await import("../src/desktop/main/material/material-ocr-resources.ts");
   const { createMaterialHostPort } = await import("../src/material/material-host-contract.ts");
-  const { createMaterialToolAdapter } = await import("../src/material/material-tool-adapter.ts");
   const { MaterialFileRepository } = await import("../src/desktop/main/material/material-file-repository.ts");
   const { ElectronMaterialOcrWorker } = await import("../src/desktop/main/material/material-ocr-worker.ts");
   const { openMaterialFeatureWindow } = await import("../src/desktop/main/material/material-feature-window.ts");
@@ -92,14 +91,12 @@ async function runAcceptance() {
     const proposals = new MaterialProposalService(repository, commitPort);
     const host = createMaterialHostPort({ ownerId, repository, files, importer, ocr, proposals, views, deleteImpact, exports });
     closeHost = () => host.close();
-    const tools = createMaterialToolAdapter(host);
     const imported = await host.import({ fileId: selected.id, ownerId });
     trace("host-ready");
     const processed = await host.processOcr(imported.record.asset.identity.materialId);
     trace("import-start");
     const relation = await host.materialTools.prepareRelation({ materialId: processed.materialId, classification: "classified", experienceReferences: [{ experienceId: targetExperienceId, citations: [{ schema: "material.citation", version: 1, ownerId, materialId: processed.materialId, materialHash: processed.contentHash, materialVersion: 1, location: { kind: "page", page: 1, sectionLabel: null } }] }] });
     await host.approveRelation(relation.proposal.proposalId);
-    const toolResult = await tools.find((tool) => tool.name === "list_materials")?.execute("acceptance", {});
     const savedExperienceIds = localSync.listEntities("experience").map(({ entityId }) => entityId);
     const reopened = await MaterialFileRepository.openForOwner(ownerId);
     const accountB = await MaterialFileRepository.openForOwner("electron-synthetic-owner-b");
@@ -114,12 +111,12 @@ async function runAcceptance() {
       parsedText: `${lowConfidence.parsedText ?? ""}\nfeature-content-only-needle`.trim(),
       asset: { ...lowConfidence.asset, processing: { status: "completed", ocr: { ...lowConfidence.asset.processing.ocr, overallConfidence: 0.42, needsUserConfirmation: true } } },
     });
-    featureWindow = openMaterialFeatureWindow({ ownerId, repository, files, importer, ocr, proposals, views, deleteImpact, exports, selectPaths: async () => selectedPaths, show: false });
+    featureWindow = openMaterialFeatureWindow({ ownerId, repository, files, importer, ocr, proposals, views, deleteImpact, selectPaths: async () => selectedPaths, show: false });
     const uiProof = await runFeatureWindowProof(featureWindow, targetExperienceId);
-    if (current?.classification !== "classified" || !current.ocrSegments.length || !savedExperienceIds.includes(targetExperienceId) || !tools.every((tool) => typeof tool.name === "string")) {
+    if (current?.classification !== "classified" || !current.ocrSegments.length || !savedExperienceIds.includes(targetExperienceId)) {
       throw new Error("MAT Electron acceptance assertions failed");
     }
-    const marker = { marker: "MAT_PRODUCT_ELECTRON_ACCEPT", pickerMode, mediaKind: processed.mediaKind, classification: current.classification, ocrSegments: current.ocrSegments.length, relationExperienceId: targetExperienceId, savedExperienceIds, agentToolNames: tools.map((tool) => tool.name), toolReturned: Boolean(toolResult), restartCatalog: (await reopened.list()).length, accountBCatalog: (await accountB.list()).length, restoredCount, ocrResourceProof: { languages: resourceProof.languages, workerPathPresent: resourceProof.workerPath.length > 0 }, uiProof };
+    const marker = { marker: "MAT_PRODUCT_ELECTRON_ACCEPT", pickerMode, mediaKind: processed.mediaKind, classification: current.classification, ocrSegments: current.ocrSegments.length, relationExperienceId: targetExperienceId, savedExperienceIds, restartCatalog: (await reopened.list()).length, accountBCatalog: (await accountB.list()).length, restoredCount, ocrResourceProof: { languages: resourceProof.languages, workerPathPresent: resourceProof.workerPath.length > 0 }, uiProof };
     if (process.env.MAT_MARKER_PATH) await writeFile(process.env.MAT_MARKER_PATH, JSON.stringify(marker, null, 2), "utf8");
     console.log(JSON.stringify(marker));
     await closeHost(); closeHost = async () => undefined;

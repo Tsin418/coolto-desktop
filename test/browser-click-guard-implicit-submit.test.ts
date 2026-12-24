@@ -65,7 +65,7 @@ test("hints with a raw missing or invalid type inside a form are refused", () =>
 test("non-submit buttons keep their previous click behaviour", () => {
   const plain = readHint({ text: "展开", formOwner: "none" });
   assert.equal(evaluateClickTarget(plain, "https://jobs.example").allow, true);
-  assert.equal(isSubmissionTarget(plain), false, "browser_submit is not widened outside forms");
+  assert.equal(isSubmissionTarget(plain), false, "a plain button outside a form is no submit");
   const typed = readHint({ typeAttribute: "button", normalizedType: "button", text: "确定", formOwner: "ancestor" });
   assert.equal(evaluateClickTarget(typed, "https://jobs.example").allow, true);
   const declared = readHint({ typeAttribute: "submit", text: "展开", formOwner: "none" });

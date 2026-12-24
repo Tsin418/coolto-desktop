@@ -24,6 +24,8 @@ export interface RestoreFileView {
   restoreId: string;
   fileName: string;
   sizeBytes: number;
+  /** A backup of the material library alone, as older versions wrote it: open it with "". */
+  noPassphrase?: true;
 }
 
 export interface RestorePreview {

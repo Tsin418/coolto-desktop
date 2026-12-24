@@ -3,15 +3,11 @@ import test from "node:test";
 
 import { createSubmissionReceiptConfirmationDraft } from "../src/agent-task/submission-approval.js";
 import { createApplicationSubmissionTools } from "../src/tools/application-submission-tools.js";
-import { createSubmissionFixture, PREPARE_INPUT } from "./support/application-submission-fixture.js";
+import { createSubmissionFixture } from "./support/application-submission-fixture.js";
 
 test("the uncertain-submission card names the job it asks the user to vouch for", async () => {
-  const value = await createSubmissionFixture({ waitFails: true });
-  const intent = await value.submissions.prepare(PREPARE_INPUT);
-  await value.submissions.confirm(intent.id);
-  const receipt = await value.submissions.submit({
-    intentId: intent.id, confirmationKind: "text", confirmationValue: "received",
-  });
+  const value = await createSubmissionFixture();
+  const { intent, receipt } = await value.handOver();
   assert.equal(receipt.status, "pending");
 
   const authority = await value.submissions.assertReceiptAuthority(receipt.id);
@@ -28,12 +24,8 @@ test("the uncertain-submission card names the job it asks the user to vouch for"
 });
 
 test("the tool puts the job on the card the user sees", async () => {
-  const value = await createSubmissionFixture({ waitFails: true });
-  const intent = await value.submissions.prepare(PREPARE_INPUT);
-  await value.submissions.confirm(intent.id);
-  const receipt = await value.submissions.submit({
-    intentId: intent.id, confirmationKind: "text", confirmationValue: "received",
-  });
+  const value = await createSubmissionFixture();
+  const { intent, receipt } = await value.handOver();
   const requested: Array<{ preview: { summary?: Array<{ label: string; value: string }> } }> = [];
   const approvals = {
     request: async (draft: (typeof requested)[number]) => {

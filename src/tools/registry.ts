@@ -1,6 +1,5 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { ToolRegistryDependencies } from "./tool-registry-dependencies.js";
-import { createGetCurrentUserTool } from "./get-current-user.js";
 import { createGetUserProfileTool } from "./get-user-profile.js";
 import { createPrepareProfileUpdateTool } from "./prepare-profile-update.js";
 import { ImportSources } from "../import/import-source.js";
@@ -11,10 +10,8 @@ import {
   createBrowserWriteTools,
   createResumeUploadTools,
 } from "./browser/index.js";
-import { createRecruitingFormTools } from "./browser/recruiting-form-tools.js";
 import { createFetchPublicHttpsTextTool } from "./fetch-public-https-text.js";
 import { createPrepareJdImportTool } from "./prepare-jd-import.js";
-import { createRuntimeInfoTool } from "./runtime-info.js";
 import { createJdTools } from "./jd-tools.js";
 import { createResumeReadTools } from "./resume-tools.js";
 import { createPrepareMatchAnalysisTool } from "./prepare-match-analysis.js";
@@ -26,7 +23,7 @@ import { createExperienceTools } from "./experience-tool-registry.js";
 import { createAgentTaskLifecycleTools } from "./agent-task-lifecycle.js";
 import { createPrepareAgentTaskTool } from "./prepare-agent-task.js";
 import { createPrepareAiNativeLoopTools } from "./prepare-ai-native-loops.js";
-import { createAiNativeTools } from "./ai-native-tool-registry.js";
+import { createManagedResumeUploadTool } from "./managed-resume-upload-tool.js";
 import { applyExecutionPolicies } from "./tool-execution-policies.js";
 import { createJobScoutTools } from "./job-scout-tools.js";
 import { createApplicationRecordTools } from "./application-record-tool.js";
@@ -48,11 +45,6 @@ export function createToolRegistry(
   );
   const businessTools: AgentTool[] = [];
 
-  if (dependencies.currentUserReader) {
-    businessTools.push(
-      createGetCurrentUserTool(dependencies.currentUserReader),
-    );
-  }
   if (dependencies.userProfileReader) {
     businessTools.push(createGetUserProfileTool(dependencies.userProfileReader));
   }
@@ -123,13 +115,7 @@ export function createToolRegistry(
   }
   if (dependencies.browserAgentController && dependencies.browserPageOperator &&
       dependencies.approvalManager) {
-    businessTools.push(
-      ...createBrowserControlTools(dependencies.browserAgentController),
-      ...createRecruitingFormTools({
-        browser: dependencies.browserAgentController, operator: dependencies.browserPageOperator,
-        ...(dependencies.selectedFileRegistry ? { selectedFiles: dependencies.selectedFileRegistry } : {}),
-      }),
-    );
+    businessTools.push(...createBrowserControlTools(dependencies.browserAgentController));
   }
   if (dependencies.jobScout) {
     businessTools.push(...createJobScoutTools(
@@ -142,7 +128,11 @@ export function createToolRegistry(
       () => dependencies.browserPageOperator?.getFillLog() ?? [],
     ));
   }
-  businessTools.push(...createAiNativeTools(dependencies));
+  if (dependencies.managedResumeUploads && dependencies.conversationId) {
+    businessTools.push(createManagedResumeUploadTool(
+      dependencies.managedResumeUploads, dependencies.conversationId,
+    ));
+  }
   if (dependencies.answerVault) {
     businessTools.push(...createAnswerVaultTools({
       store: dependencies.answerVault,
@@ -197,9 +187,6 @@ export function createToolRegistry(
   if (dependencies.toolGroups) businessTools.push(createLoadToolsTool(dependencies.toolGroups));
 
   return applyToolCapabilities(
-    applyExecutionPolicies([
-      createRuntimeInfoTool(businessTools.map((tool) => tool.name)),
-      ...businessTools,
-    ]).map((tool) => experienceReferences.wrap(tool)),
+    applyExecutionPolicies(businessTools).map((tool) => experienceReferences.wrap(tool)),
   );
 }

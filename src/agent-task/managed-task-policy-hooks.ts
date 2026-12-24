@@ -53,14 +53,6 @@ export class ManagedTaskPolicyHooks {
     );
     if (!task?.activeRunId) return undefined;
     this.#execution.resetForTask(task.id);
-    if (this.#execution.takeoverBlocked() &&
-        context.toolCall.name !== "browser_recruiting_form_observe" &&
-        !TERMINAL_TOOLS.has(context.toolCall.name)) {
-      const reason = this.#execution.takeoverStatus() === "invalidated"
-        ? "招聘页面接管上下文已失效，请重新授权或创建任务"
-        : "招聘页面正在等待用户接管，模型观察和写入已暂停";
-      return { block: true, reason };
-    }
     const calls = context.assistantMessage.content.filter((part) => part.type === "toolCall");
     if (calls.length > 1 && calls.some((call) => TERMINAL_TOOLS.has(call.name))) {
       return {
@@ -213,7 +205,6 @@ export class ManagedTaskPolicyHooks {
   public afterToolCall = async (
     context: AfterToolCallContext,
   ): Promise<undefined> => {
-    const wasTakeoverBlocked = this.#execution.takeoverBlocked();
     try {
       const receiptRecorded = await this.#execution.after(context);
       await advanceTaskStageAfterObservation(
@@ -224,10 +215,6 @@ export class ManagedTaskPolicyHooks {
         this.options.services, this.options.conversationId, receiptRecorded,
         this.#tools.get(context.toolCall.name),
       );
-      const takeover = this.#execution.takeoverStatus();
-      if (takeover !== "agent" && !wasTakeoverBlocked) {
-        this.options.revokeBrowserAccess?.(`recruiting_form_${takeover}`);
-      }
       return undefined;
     } finally {
       this.options.services.runtimeProjection.finish(context.toolCall.id);

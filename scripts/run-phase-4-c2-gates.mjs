@@ -15,11 +15,9 @@ const NODE_SUITES = [
     ],
   },
   {
-    label: "C2 SITE recruiting policy + form",
+    label: "C2 SITE recruiting policy",
     files: [
       "test/recruiting-site-policy.test.ts",
-      "test/recruiting-form-execution.test.ts",
-      "test/recruiting-takeover-recovery.test.ts",
       "test/site-policy-registry.test.ts",
     ],
   },
@@ -28,7 +26,6 @@ const NODE_SUITES = [
     files: [
       "test/agent-task-harness.test.ts",
       "test/managed-task-execution-state.test.ts",
-      "test/be2-site-policy.test.ts",
     ],
   },
 ];
@@ -36,13 +33,13 @@ const NODE_SUITES = [
 const ELECTRON_GATES = [
   { label: "Agent harness + encrypted mail (disk)", script: "qa:agent-harness" },
   { label: "Agent tasks / mail loop UI", script: "qa:agent-tasks-ui" },
-  { label: "Browser SITE + managed apply", script: "qa:browser-agent" },
+  { label: "Browser SITE + submit stays blocked", script: "qa:browser-agent" },
 ];
 
 const MANUAL_C2 = [
   { id: "C2-mail-oauth", item: "真实 Gmail/Outlook 连接", reason: "需自备 OAuth 客户端 ID，在设置里填写" },
   { id: "C2-mail-loop", item: "设置里创建 mail_app_schedule 并启动", reason: "可选：自备 OAuth 客户端 ID" },
-  { id: "C2-recruiting-live", item: "真站招聘表单", reason: "U — fixture 已由 qa:browser-agent 覆盖" },
+  { id: "C2-recruiting-live", item: "真站招聘表单", reason: "提交只由用户点击；qa:browser-agent 只确认 Agent 点不了提交" },
   { id: "phase-2-deferred", item: "A3/A4/B2–B3/C4", reason: "见 qa:phase-2 结尾的手测列表" },
 ];
 

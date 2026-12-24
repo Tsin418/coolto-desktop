@@ -23,7 +23,7 @@ const CHECKED_FILES = [
   `${renderer}/material/MaterialLibraryList.vue`,
   `${renderer}/material/MaterialDetailPanel.vue`,
   `${renderer}/agent-tasks/loop-select-options.ts`,
-  `${renderer}/agent-tasks/LoopDelegationReview.vue`,
+  `${renderer}/agent-tasks/TaskReview.vue`,
   `${renderer}/agent-tasks/AgentTaskInspector.vue`,
   `${renderer}/i18n/catalog-approval-drafts.ts`,
   `${renderer}/i18n/catalog-loops.ts`,

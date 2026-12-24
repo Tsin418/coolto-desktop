@@ -7,25 +7,9 @@ export const approvalDraftMessages: Record<string, string> = {
   "覆盖本机简历": "Replace resume on this device",
   "来源和排版都已通过检查；接受后存入本机简历库。":
     "Sources and layout passed the checks. Accepting saves the resume to the resume library on this computer.",
-  "确认提交这份岗位申请": "Confirm this job application",
-  "这是本次岗位的最终提交确认；接受后 Agent 才能点击当前页面的提交按钮。":
-    "This is the final confirmation for submitting this application. Only after you accept can the Agent click the submit button on the current page.",
   "简历版本": "Resume version",
   "目标页面": "Target page",
-  "确认只对这个岗位、这份简历和当前标签页有效；15 分钟内没有提交，需要重新确认。":
-    "This confirmation covers only this job, this resume and the current tab. If nothing is submitted within 15 minutes, confirm again.",
-  "拒绝不会点击提交，也不会创建投递记录。":
-    "If you reject, nothing is submitted and no application is recorded.",
   "申请已准备好，请你来提交": "The application is ready. You submit it",
-  "这个网站的提交按钮由你自己点。接受后，请在浏览器里核对内容再点提交。":
-    "On this site you press the submit button yourself. After accepting, check the form in the browser and submit it.",
-  "接受后，这次投递会列在「Agent 任务」页顶部，提交完请在那里选择「已投递」或「标记为未投递」。":
-    "After you accept, this submission is listed at the top of the Agent tasks page. Once you are done, choose \"Submitted\" or \"Mark as not submitted\" there.",
-  "确认待核验投递已发生": "Confirm this unverified submission went through",
-  "请先在网站上确认提交结果，再接受。接受后只会创建一条投递记录，不会再次点击提交。":
-    "Accept only after you have checked the result on the site yourself. Accepting creates one application in the tracker; it does not click submit on the site again.",
-  "这只确认既有本地投递回执，不会重新访问或提交招聘网站。":
-    "This only confirms the submission receipt already on this computer. The job site is not visited or submitted to again.",
   "拒绝不会创建投递记录。": "If you reject, no application is created.",
   "保存到常用回答": "Save to saved answers",
   "删除常用回答": "Delete saved answer",
@@ -72,19 +56,12 @@ export const approvalDraftMessages: Record<string, string> = {
     "The AI does not click submit or send buttons. Do the final submission yourself.",
   "写权限仅作用于当前标签页与当前网站，切换网站将自动失效。":
     "Write access covers only the current tab and site, and ends when you switch to another site.",
-  "允许 Agent 托管此任务": "Allow the Agent to run this task",
-  "确认不可变授权范围。任务只在 App 打开时运行；扩大范围必须重新授权。":
-    "Confirm the fixed scope of this permission. The task runs only while the app is open; a wider scope needs a new permission.",
   "提交规则": "Submission rule",
-  "最低匹配": "Minimum match",
   "投递数量": "Number of applications",
   "邮箱连接": "Mailbox connection",
   "App 日程联动": "App schedule link",
   "投递范围": "Applications covered",
   "分析范围": "Scope of analysis",
-  "求职邮件发送键永远由用户亲自点击。": "You always click Send on job search emails yourself.",
-  "原始页面观察保留 7 天，普通动作回执保留 90 天。":
-    "Raw page observations are kept for 7 days, and ordinary action receipts for 90 days.",
   "批量修正经历": "Correct several experiences",
   "修正经历": "Correct experience",
   "接受后才会把以下新建或修改保存到本机经历库；拒绝不会改变经历仓库。":
@@ -159,44 +136,11 @@ export const approvalDraftMessages: Record<string, string> = {
   "要求程度": "Requirement level",
   "当前结果": "Current result",
   "未确认": "Not confirmed",
-  "已冻结当前确认版本": "Fixed to the version you confirmed",
   "无效地址": "Invalid address",
   "所有网站": "All sites",
   "不过期": "Never",
-  "面试日程": "Interview",
-  "无浏览器站点": "No browser sites",
-  "已选定的投递": "The application already chosen",
-  "仅 App 打开时": "Only while the app is open",
-  "不允许自动提交": "Automatic submission is not allowed",
   "网页邮箱": "Webmail in the browser",
   "未授权": "Not allowed",
-  "读取授权网页": "Read allowed pages",
-  "控制授权网页": "Control allowed pages",
-  "填写授权网页": "Fill in allowed pages",
-  "确认后提交表单": "Submit forms after you confirm",
-  "审核填写字段": "Review filled fields",
-  "暂停或结束任务": "Pause or end the task",
-  "评估岗位": "Evaluate jobs",
-  "读取投递候选": "Read candidate applications",
-  "确认后创建投递记录": "Create applications after you confirm",
-  "确认后更新投递状态": "Update application status after you confirm",
-  "确认后更新面试日程": "Update interviews after you confirm",
-  "读取已选简历": "Read the chosen resume",
-  "读取 JD": "Read JDs",
-  "确认后保存 JD": "Save JDs after you confirm",
-  "读取经历证据": "Read experience evidence",
-  "读取当前投递上下文": "Read the current application",
-  "记录跟进草稿": "Save follow-up drafts",
-  "记录面试简报": "Save interview briefings",
-  "读取投递统计": "Read application statistics",
-  "记录策略建议": "Save strategy suggestions",
-  "记录风险与截止提示": "Save risk and deadline notes",
-  "准备 App 提醒": "Prepare reminders",
-  "读取已授权求职邮件": "Read job search mail you allowed",
-  "分类求职邮件": "Sort job search mail",
-  "读取已确认常用答案": "Read confirmed frequent answers",
-  "准备常用答案确认": "Prepare frequent answers for your confirmation",
-  "其他受控应用动作": "Other controlled app actions",
   "已通过质量门的候选": "A draft that passed the quality check",
   "本机简历库中的正式文档": "The saved document in the resume library on this computer",
   "本轮全部可核验事实": "All verifiable facts from this round",
@@ -208,9 +152,13 @@ export const approvalDraftMessages: Record<string, string> = {
     "Accepting updates the application on this computer. No email is changed or sent.",
   "接受后把面试安排保存到这台电脑；不会修改或发送邮件。":
     "Accepting saves the interview on this computer. No email is changed or sent.",
-  "无业务上限，使用你自己的模型接口": "No limit; uses your own model API",
-  "这台电脑上的投递统计": "Application statistics on this computer",
   "{directions}识别；写入前逐条确认": "Mail: {directions}. You confirm each entry before it is saved.",
-  "未指定方向": "Not specified",
   "证据 {count}": "Evidence {count}",
+  "提交按钮由你自己点。接受后，请在浏览器里核对内容再点提交。":
+    "You click the submit button yourself. After accepting, check the form in the browser and submit it.",
+  "接受后，这次投递会列在「后台任务」页顶部，提交完请在那里选择「已投递」或「标记为未投递」。":
+    "After you accept, this application is listed at the top of the Background tasks page. Once you have submitted it, choose “Applied” or “Mark as not submitted” there.",
+  "这次投递已经提交了吗？": "Was this application submitted?",
+  "请先到网站上看看结果，再接受。接受后会记下一条投递记录，不会再次点击提交。":
+    "Check the result on the site before you accept. Accepting adds an application record; nothing is submitted again.",
 };

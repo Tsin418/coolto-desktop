@@ -12,6 +12,7 @@ export { default as ChatRunTerminal } from "../components/ChatRunTerminal.vue";
 export { default as Composer } from "../components/Composer.vue";
 export { default as ConversationDialog } from "../components/ConversationDialog.vue";
 export { default as EmptyState } from "../components/EmptyState.vue";
+export { default as TaskChatNote } from "../agent-tasks/TaskChatNote.vue";
 export { default as ExperienceLibraryView } from "../components/ExperienceLibraryView.vue";
 export { default as FillProgressCard } from "../components/FillProgressCard.vue";
 export { default as JdArtifactCard } from "../components/JdArtifactCard.vue";

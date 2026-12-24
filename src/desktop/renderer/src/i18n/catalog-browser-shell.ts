@@ -135,7 +135,7 @@ export const browserShellMessages: Record<string, string> = {
   "任务或授权已过期": "Task or access expired",
   "任务已部分完成": "Task partially completed",
   "任务执行失败": "Task execution failed",
-  "Agent 任务": "Agent tasks",
+  "后台任务": "Background tasks",
   "读取页面信息": "Read page information",
   "打开或切换页面": "Open or switch pages",
   "管理浏览器标签": "Manage browser tabs",

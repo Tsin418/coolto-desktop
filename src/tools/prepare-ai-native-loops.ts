@@ -1,6 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
+import { MAX_VALID_DAYS } from "../agent-task/task-expiry.js";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
 import { createAgentTaskApprovalDraft } from
   "../desktop/main/agent-task/agent-task-approval.js";
@@ -16,6 +17,9 @@ import {
   type ResumeJobLoopInput,
 } from "./ai-native-loop-templates.js";
 
+const validDays = Type.Integer({
+  minimum: 1, maximum: MAX_VALID_DAYS, description: "任务最多运行多少天",
+});
 const source = Type.Object({
   provider: Type.Union([Type.Literal("greenhouse"), Type.Literal("lever")]),
   sourceKey: Type.String({ minLength: 1, maxLength: 100 }),
@@ -30,7 +34,7 @@ const resumeJobParameters = Type.Object({
   applicationDomains: Type.Array(Type.String({ minLength: 1, maxLength: 500 }), {
     maxItems: 50,
   }),
-  expiresAt: Type.String({ minLength: 1, maxLength: 100 }),
+  validDays,
 });
 const mailScheduleParameters = Type.Object({
   goal: Type.String({ minLength: 1, maxLength: 4000 }),
@@ -45,7 +49,7 @@ const mailScheduleParameters = Type.Object({
     maxItems: 50,
   }),
   pollIntervalMinutes: Type.Integer({ minimum: 5, maximum: 1440 }),
-  expiresAt: Type.String({ minLength: 1, maxLength: 100 }),
+  validDays,
 });
 
 export function createPrepareAiNativeLoopTools(input: {
@@ -58,10 +62,10 @@ export function createPrepareAiNativeLoopTools(input: {
   return [
     {
       name: "prepare_resume_job_loop",
-      label: "准备选简历自动找岗任务",
+      label: "准备自动找岗任务",
       description:
-        "基于已读取且 passed 的发布 Resume，冻结版本、公开 ATS 来源和逐岗位最终确认规则。" +
-        "只显示 Delegation Proposal，不立即搜索、导航、填写或提交。",
+        "用一份已保存且质量通过的简历，在 Greenhouse 或 Lever 的公开招聘页自动找岗、比对并填好申请。" +
+        "只显示确认卡，用户点开始后才运行；提交申请永远由用户自己点。",
       parameters: resumeJobParameters,
       executionMode: "sequential",
       execute: async (_id, value) => {
@@ -74,10 +78,10 @@ export function createPrepareAiNativeLoopTools(input: {
     },
     {
       name: "prepare_mail_schedule_loop",
-      label: "准备邮件联动 App 日程任务",
+      label: "准备收件箱定期检查",
       description:
-        "冻结收/发件方向、邮箱来源、轮询间隔和逐条 Tracker/Interview 审批。" +
-        "只显示 Delegation Proposal，不读取邮件或写入日程。",
+        "定期检查求职邮件，认出面试、笔试、录用和拒信，逐条请用户确认后更新投递和面试。" +
+        "只显示确认卡，用户点开始后才读取邮件。",
       parameters: mailScheduleParameters,
       executionMode: "sequential",
       execute: async (_id, value) => {
@@ -95,11 +99,11 @@ async function validateResume(
   resumes: ResumePublicationGateway | undefined,
   input: Omit<ResumeJobLoopInput, "conversationId">,
 ): Promise<void> {
-  if (!resumes) throw new Error("发布 Resume 读取能力不可用");
+  if (!resumes) throw new Error("现在读不到已保存的简历，请稍后再试");
   const resume = await resumes.getResume(input.resumeId);
   if (resume.status !== "active" || resume.qualityStatus !== "passed" ||
       resume.title !== input.resumeTitle || resume.contentHash !== input.resumeContentHash) {
-    throw new Error("所选 Resume 已归档、未通过质量门槛或版本已变化");
+    throw new Error("这份简历已归档、未达标或内容有变化，请重新选一份");
   }
 }
 
@@ -108,10 +112,10 @@ async function validateConnections(
   ids: string[],
 ): Promise<void> {
   if (!ids.length) return;
-  if (!inbox) throw new Error("邮箱连接读取能力不可用");
+  if (!inbox) throw new Error("现在读不到邮箱连接，请稍后再试");
   const available = new Set((await inbox.listConnections()).map((item) => item.id));
   if (ids.some((id) => !available.has(id))) {
-    throw new Error("邮件 Loop 包含不存在或不属于当前账号的邮箱连接");
+    throw new Error("有的邮箱已断开，请重新选择");
   }
 }
 
@@ -130,7 +134,7 @@ async function prepare(
     content: [{ type: "text" as const, text: JSON.stringify({
       proposalId: proposal.id,
       approvalRequestId: approval.id,
-      instruction: "正式 Loop 授权面板已显示；等待用户确认，不要重复创建。",
+      instruction: "确认卡已显示，等用户点开始；不要重复创建。",
     }) }],
     details: { proposal, approvalRequestId: approval.id },
   };

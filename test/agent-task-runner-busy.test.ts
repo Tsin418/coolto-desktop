@@ -136,5 +136,5 @@ test("a runtime failure after the run started still fails the task", async () =>
   assert.equal(after.status, "failed");
   assert.equal(after.activeRunId, null);
   assert.deepEqual(value.runtime.revoked, ["task_failed"]);
-  await assert.rejects(value.runner.resume(value.task.id), /终态 AgentTask 不能重新运行/u);
+  await assert.rejects(value.runner.resume(value.task.id), /任务已经结束，不能继续运行/u);
 });

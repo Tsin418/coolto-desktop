@@ -4,7 +4,6 @@ import {
   Sparkles,
   Link2,
   MessageSquareText,
-  Radar,
   ShieldCheck,
   SlidersHorizontal,
 } from "@lucide/vue";
@@ -19,7 +18,6 @@ const items: { id: SettingsNavId; label: string; icon: typeof IdCard }[] = [
   { id: "profile", label: "个人信息", icon: IdCard },
   { id: "ai", label: "AI 接口", icon: Sparkles },
   { id: "connections", label: "连接与日程", icon: Link2 },
-  { id: "automation", label: "自动化", icon: Radar },
   { id: "privacy", label: "隐私与数据", icon: ShieldCheck },
   { id: "preferences", label: "偏好", icon: SlidersHorizontal },
   { id: "help", label: "帮助与反馈", icon: MessageSquareText },

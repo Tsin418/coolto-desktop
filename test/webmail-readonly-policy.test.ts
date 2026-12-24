@@ -22,7 +22,7 @@ test("managed Webmail exposes only read/navigation browser tools", () => {
   ]) for (const tool of [
     "browser_fill_field", "browser_select_option", "browser_set_checked",
     "browser_upload_file", "browser_keypress", "browser_drag",
-    "browser_download", "browser_start_review", "browser_submit",
+    "browser_download", "browser_start_review", "prepare_application_submission",
     "prepare_application_submission",
   ]) {
     assert.equal(isBrowserSitePolicyAllowed(origin, tool), false, `${origin} ${tool}`);

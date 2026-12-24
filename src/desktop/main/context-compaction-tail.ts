@@ -121,7 +121,7 @@ function authoritativeResultIndexes(messages: AgentMessage[]): Set<number> {
     if (sourceTools.has(message.toolName)) source = index;
     if (workspaceTools.has(message.toolName)) workspace = index;
     if (message.toolName === "get_user_profile" || message.toolName === "prepare_profile_update") profile = index;
-    if (message.toolName === "get_preferences" || message.toolName === "resolve_preferences" || message.toolName === "prepare_preference_change") preference = index;
+    if (message.toolName === "prepare_preference_change") preference = index;
     if (message.isError) error = index;
   });
   return new Set([source, workspace, profile, preference, error].filter((index) => index >= 0));

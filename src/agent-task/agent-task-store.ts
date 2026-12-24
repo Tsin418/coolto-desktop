@@ -10,6 +10,7 @@ import type {
 import { uuidV7 } from "./uuid-v7.js";
 import { createDelegationGrant } from "./delegation-grant.js";
 import { isAgentHarnessStateUnreadable } from "./agent-harness-state-unreadable.js";
+import { endInterruptedRuns, nextInboxCheck } from "./interrupted-runs.js";
 import { openTaskRun, TERMINAL_TASK_STATUSES as TERMINAL } from "./agent-task-run-start.js";
 import type { StartRunInput } from "./agent-task-run-start.js";
 import { removeTaskRecords } from "./agent-task-removal.js";
@@ -174,14 +175,17 @@ export class AgentTaskStore {
     });
   }
 
-  /** `report` tells the user why a run ended early, e.g. the model service's error. */
+  /**
+   * `report` tells the user why a run ended early, e.g. the model service's error.
+   * An inbox check that failed waits for its next turn instead, unless it keeps failing.
+   */
   public setHostStatus(taskId: string, status: HostStatus, report?: string): Promise<AgentTaskV1> {
     return this.repository.update((state) => {
       const task = requireTask(state.tasks, taskId, this.ownerId);
       // A finished task stays finished: cancel or a repeat is a no-op, anything else is stale.
       const finished = TERMINAL.has(task.status);
       if (finished && (status === task.status || status === "canceled")) return task;
-      if (finished) throw new Error("终态 AgentTask 不能重新运行");
+      if (finished) throw new Error("任务已经结束，不能继续运行");
       const now = new Date().toISOString();
       const run = state.runs.find((candidate) => candidate.id === task.activeRunId);
       if (run?.status === "running") {
@@ -189,35 +193,19 @@ export class AgentTaskStore {
         run.endedAt = now;
         run.stopReason = report?.trim().slice(0, 300) || `host_${status}`;
       }
-      task.status = status;
+      const again = status === "failed" && run ? nextInboxCheck(state, task) : null;
+      task.status = again ? "waiting" : status;
       task.activeRunId = null;
-      task.waiting = null;
+      task.waiting = again;
       task.updatedAt = now;
-      task.terminalAt = status === "paused" ? null : now;
+      task.terminalAt = again || status === "paused" ? null : now;
       return task;
     });
   }
 
-  public recoverInterruptedRuns(): Promise<AgentTaskV1[]> {
-    return this.repository.update((state) => {
-      const recovered: AgentTaskV1[] = [];
-      const now = new Date().toISOString();
-      for (const task of state.tasks) {
-        if (task.ownerId !== this.ownerId || task.status !== "running") continue;
-        const run = state.runs.find((candidate) => candidate.id === task.activeRunId);
-        if (run?.status === "running") {
-          run.status = "canceled";
-          run.endedAt = now;
-          run.stopReason = "app_restart";
-        }
-        task.status = "paused";
-        task.activeRunId = null;
-        task.waiting = null;
-        task.updatedAt = now;
-        recovered.push(task);
-      }
-      return recovered;
-    });
+  /** Closing the app cut these short: `taskId` while it closes, every one of them at the next start. */
+  public recoverInterruptedRuns(taskId?: string): Promise<AgentTaskV1[]> {
+    return this.repository.update((state) => endInterruptedRuns(state, this.ownerId, taskId));
   }
 }
 
@@ -227,7 +215,7 @@ export function requireTask(
   ownerId: string,
 ): AgentTaskV1 {
   const task = tasks.find((candidate) => candidate.id === taskId);
-  if (!task || task.ownerId !== ownerId) throw new Error("AgentTask 不存在或不属于当前用户");
+  if (!task || task.ownerId !== ownerId) throw new Error("这个任务已不存在");
   return task;
 }
 
