@@ -98,7 +98,7 @@ export const todayMessages: Record<string, string> = {
   "已记下：{job} 还在等结果": "Noted: {job} is waiting for the result",
   "复盘已保存到这一轮面试": "Review saved with this round",
   "提醒已完成": "Reminder done",
-  "{time}再提醒你": "Next reminder: {time}",
+  "下次提醒：{time}": "Next reminder: {time}",
   "已记下跟进：{job}": "Follow-up noted: {job}",
   "已标为无回应：{job}": "Marked as no response: {job}",
   "已把 {count} 个投递标为无回应": "Marked {count} {count|application|applications} as no response",

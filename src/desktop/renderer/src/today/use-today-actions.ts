@@ -78,7 +78,7 @@ export function useTodayActions(reload: () => Promise<void>) {
 
   const snooze = (reminder: Reminder, until: number, label: string) => run(reminder.id, async () => {
     await saveReminder(reminder, { status: "scheduled", remindAt: new Date(until).toISOString(), deliveredAt: null });
-    return { text: translateFormat("{time}再提醒你", { time: label }), undo: () => saveReminder(reminder, {}) };
+    return { text: translateFormat("下次提醒：{time}", { time: label }), undo: () => saveReminder(reminder, {}) };
   });
 
   const markFollowedUp = (application: ApplicationRecord) => run(application.id, async () => {
