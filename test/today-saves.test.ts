@@ -8,7 +8,7 @@ import { mountSfc, registerSfc, settle, type FakeNode } from "./support/tracker-
 
 /** The page of today over the real IPC handlers, services and store. */
 registerSfc(["TodayView", "TodaySection", "TodayNextStep", "TodayInterviews", "TodayResults", "TodayReminders",
-  "TodayFollowUps", "TodayJobs"]);
+  "TodayFollowUps", "TodayJobs", "HeldSubmissions"]);
 const main = "../src/desktop/main/";
 const { ApplicationSyncStore } = await import(`${main}application-library/application-sync-store.js`);
 const { ApplicationProposalService } = await import(`${main}application-library/application-proposal-service.js`);
@@ -27,6 +27,7 @@ const HOUR = 3_600_000;
 const DAY = 24;
 const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
 
+let held: Array<Record<string, string>> = [];
 let invoke: (channel: string, ...values: unknown[]) => Promise<any> = async () => undefined;
 const call = (channel: string) => (...values: unknown[]) => invoke(channel, ...values);
 const records = (name: string) => ({
@@ -39,9 +40,14 @@ const records = (name: string) => ({
     applications: { list: call("applications:list"), prepareTransition: call("applications:prepare-transition"), executeProposal: call("applications:execute-proposal") },
     tracker: { overview: call("tracker:overview"), mutedInterviews: call("tracker:muted-interviews"), muteInterview: call("tracker:mute-interview") },
     interviews: records("interviews"), notes: records("notes"), reminders: records("reminders"),
-    jobAssets: { get: async () => ({ jds: [], resumes: [{}], deliveryResumeFiles: [] }) },
+    jobAssets: { get: async () => ({ resumes: [{}], deliveryResumeFiles: [], jds: [
+      { id: "jd", title: "算法", company: "晴川", archived: false, createdAt: at(-DAY), applicationSummary: { total: 0 } },
+    ] }) },
     aiProvider: { get: async () => ({ hasApiKey: true, baseUrl: "https://model.example" }) },
-    experiences: { search: async () => ({ items: [] }) }, agentTasks: { heldSubmissions: async () => [] },
+    experiences: { search: async () => ({ items: [] }) }, agentTasks: {
+      heldSubmissions: async () => structuredClone(held),
+      resolveSubmission: async (id: string) => { held = held.filter((item) => item.id !== id); return { applicationId: null }; },
+    },
     data: { onChanged: () => noop },
   },
 };
@@ -177,6 +183,22 @@ test("quick clicks on several rows are all saved, a second one on the same row i
   await until(() => !page.has("云帆"));
   assert.deepEqual((await world.reminders.list()).map((item: { status: string }) => item.status), ["dismissed", "dismissed", "dismissed"]);
   assert.ok(!page.has("没有保存"));
+  page.unmount();
+  world.store.close();
+});
+
+test("answering a submission that waits for it changes the step on top, and offers its job again", async () => {
+  const world = await setup();
+  held = [{ id: "s", jdId: "jd", company: "晴川", role: "算法", resumeTitle: "简历", targetUrl: "https://jobs.example", tabId: "t", startedAt: at(-1), state: "site_unclear" }];
+  const page = await open();
+  const top = () => page.root.byClass("today-next")[0]!.text;
+  assert.match(top(), /有 1 个投递要你核对/u);
+  assert.ok(!page.has("还没投的岗位"));
+  page.buttons("标记为未投递")[0]!.props.onClick({});
+  await settle();
+  page.buttons("确认未投递")[0]!.props.onClick({});
+  await until(() => page.has("还没投的岗位"));
+  assert.match(top(), /先投「晴川 · 算法」/u);
   page.unmount();
   world.store.close();
 });
