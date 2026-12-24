@@ -70,8 +70,8 @@ export const loopMessages: Record<string, string> = {
     "Compares each job with the resume “{resume}” and notes a score and the reason",
   "合适的岗位，打开申请页帮你填好": "Opens the application page of a good match and fills it in for you",
   "遇到拿不准的问题先问你": "Asks you when it is not sure about an answer",
-  "每 {hours} 小时看一次新邮件": "Looks at new mail every {hours} {hours|hour|hours}",
-  "每 {minutes} 分钟看一次新邮件": "Looks at new mail every {minutes} {minutes|minute|minutes}",
+  "每 {hours} 小时检查一次": "Checks every {hours} {hours|hour|hours}",
+  "每 {minutes} 分钟检查一次": "Checks every {minutes} {minutes|minute|minutes}",
   "读取你连接的邮箱里的求职邮件": "Reads job mail in the mailbox you connected",
   "在内置浏览器里读你打开的那封求职邮件，不会自己翻看收件箱":
     "Reads the job email you have open in the built-in browser; it does not go through your inbox",

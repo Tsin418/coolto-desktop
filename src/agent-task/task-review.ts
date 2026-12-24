@@ -88,8 +88,8 @@ function inboxCheck(input: TaskReviewInput): TaskPart {
   return {
     does: [
       minutes % 60 === 0
-        ? { text: "每 {hours} 小时看一次新邮件", values: { hours: minutes / 60 } }
-        : { text: "每 {minutes} 分钟看一次新邮件", values: { minutes } },
+        ? { text: "每 {hours} 小时检查一次", values: { hours: minutes / 60 } }
+        : { text: "每 {minutes} 分钟检查一次", values: { minutes } },
       ...(connected ? [{ text: "读取你连接的邮箱里的求职邮件" }] : []),
       ...(webmail ? [{ text: "在内置浏览器里读你打开的那封求职邮件，不会自己翻看收件箱" }] : []),
       ...(sent ? [{ text: "也看你发出的求职邮件" }] : []),

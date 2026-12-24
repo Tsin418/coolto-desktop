@@ -58,7 +58,7 @@ export const agentTaskMessages: Record<string, string> = {
   "给邮件分类": "Sorted an email",
   "整理岗位内容": "Read a job posting",
   "更新投递记录": "Updated an application",
-  "{count} 次": "{count} times",
+  "{count} 次": "{count} {count|time|times}",
   "这是后台任务用的对话。它找到的东西和结果都在任务页。":
     "A background task works in this chat. What it found and its results are on the task page.",
   "这是后台任务用过的对话，那个任务已经删除了。": "A background task used this chat. That task has been deleted.",

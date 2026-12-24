@@ -194,6 +194,7 @@ test("a check of webmail does not promise to go through the inbox", () => {
   const says = (policy: Record<string, boolean | string[]>) =>
     agentTaskReview({ ...base, connectorPolicy: policy }).does.map(({ text }) => text).join("\n");
   assert.match(says({ browserWebmail: true }), /你打开的那封求职邮件，不会自己翻看收件箱/u);
+  assert.doesNotMatch(says({ browserWebmail: true }), /新邮件/u);
   assert.doesNotMatch(says({ mailConnectionIds: ["gmail-1"] }), /内置浏览器/u);
 });
 

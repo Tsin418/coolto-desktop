@@ -14,8 +14,7 @@ import {
   MarkdownContent,
   MatchReportPanel,
   ResumeArtifactCard,
-  TaskChatNote,
-  ToolActivity,
+  TaskChatNote, ToolActivity,
 } from "./app-components";
 import type { AppShell } from "./use-app-shell";
 import { useStreamingElapsed } from "../chat/use-streaming-elapsed";
@@ -112,9 +111,10 @@ const { continueLastRun, restartLastRun } = terminalActions({
         <section class="chat-pane">
           <div ref="scroller" class="message-scroller">
             <div v-if="current" class="message-stream">
-              <TaskChatNote v-if="current.messages.length === 0 && current.lastRun && !running" :conversation-id="current.id" @open="shell.openAgentTask" />
+              <template v-if="current.messages.length === 0 && !running && !pendingApproval">
+              <TaskChatNote v-if="current.lastRun" :conversation-id="current.id" @open="shell.openAgentTask" />
               <EmptyState
-                v-else-if="current.messages.length === 0 && !running && !pendingApproval"
+                v-else
                 :stage="emptyStages.stage.value"
                 @draft-prompt="publishComposerDraft"
                 @use-prompt="send"
@@ -124,6 +124,7 @@ const { continueLastRun, restartLastRun } = terminalActions({
                 @open-browser="toggleBrowser"
                 @import-resume="conversationAttachment.select" @save-delivery-resume="importDeliveryResumeFile"
               />
+              </template>
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
                 <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />
                 <ResumeArtifactCard
