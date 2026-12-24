@@ -405,3 +405,16 @@ test("what an accepted offer leaves open is the next step, not looking for more 
   assert.equal(step.detail, "还有 1 项没收尾。");
   assert.deepEqual(step.action, { kind: "section", section: "wrapUp" });
 });
+
+// Without a model the top of the page kept asking to connect one, over an interview two days away.
+test("somebody tracking applications without a model is told about the interview, not about setup", async () => {
+  const page = await open({
+    hasApiKey: false, resumes: [],
+    applications: [applicationRecord("云帆", { companyName: "云帆网络", status: "interviewing" })],
+    interviews: [over(0, { scheduledAt: ahead(46) })],
+  });
+  assert.match(page.next().text, /云帆网络的面试：[^：]*(天|周|月)/u);
+  await page.click("查看面试");
+  assert.deepEqual(page.events, ["openApplication 云帆 round"]);
+  page.unmount();
+});
