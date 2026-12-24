@@ -7,11 +7,11 @@ export const mailboxMessages: Record<string, string> = {
   "自动发现面试、笔试、结果和 Offer 通知，放进「今天」等你核对。":
     "Finds messages about interviews, tests, results and offers, and lists them under Today for you to check.",
   "已连接 {address}。正在看最近 14 天的邮件，发现的通知会出现在「今天」。":
-    "{address} is connected. Coolto is reading the mail of the last 14 days. What it finds appears under Today.",
+    "Connected to {address}. Coolto is reading the mail of the last 14 days. What it finds appears under Today.",
   "邮箱地址": "Email address",
   "邮箱服务": "Mail service",
   "选择邮箱服务": "Choose the mail service",
-  "怎么拿到{code}": "How to get the {code}",
+  "{code}怎么拿": "How to get the {code}",
   "邮箱的 IMAP 服务器": "IMAP server",
   "粘贴到这里": "Paste it here",
   "粘贴到这里，不是邮箱的登录密码": "Paste it here. It is not your login password",

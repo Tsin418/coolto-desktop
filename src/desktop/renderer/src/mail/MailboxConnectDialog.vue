@@ -93,8 +93,8 @@ async function connect(): Promise<void> {
               <DialogSelect v-model="service" :options="options" :aria-label="$t('邮箱服务')" :placeholder="$t('选择邮箱服务')"
                 :disabled="busy || Boolean(mailbox)" /></label>
             <template v-if="guide">
-              <section class="mailbox-steps" :aria-label="$tf('怎么拿到{code}', { code: $t(guide.codeName) })">
-                <h3>{{ $tf('怎么拿到{code}', { code: $t(guide.codeName) }) }}</h3>
+              <section class="mailbox-steps" :aria-label="$tf('{code}怎么拿', { code: $t(guide.codeName) })">
+                <h3>{{ $tf('{code}怎么拿', { code: $t(guide.codeName) }) }}</h3>
                 <ol><li v-for="step in guide.steps" :key="step">{{ $t(step) }}</li></ol>
                 <p v-if="guide.note">{{ $t(guide.note) }}</p>
                 <button v-if="guide.link" class="mailbox-link" type="button" @click="api.shell.openExternal(guide.link.url)">

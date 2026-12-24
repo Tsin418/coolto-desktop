@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setImmediate } from "node:timers/promises";
 
 import { connectionError, ImapError, needsTheUser, type ImapProblem } from "../../../../inbox-signals/imap/imap-error.js";
 import type { ImapInboxAdapter } from "../../../../inbox-signals/imap/imap-inbox-adapter.js";
@@ -198,7 +199,11 @@ export class MailboxWatch {
 
   async #present(notices: readonly SavedNotice[]): Promise<{ notice: SavedNotice; view: FoundNoticeView | null }[]> {
     const result = [];
-    for (const notice of notices) result.push({ notice, view: await presentNotice(notice, this.input.clock(), (text) => this.input.check(text)) });
+    for (const notice of notices) {
+      result.push({ notice, view: await presentNotice(notice, this.input.clock(), (text) => this.input.check(text)) });
+      // With a thousand applications each one takes a while; the window must not wait for all of them.
+      await setImmediate();
+    }
     return result;
   }
 
