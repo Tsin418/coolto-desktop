@@ -30,8 +30,15 @@ export function restoredApprovalResults(value: unknown): ApprovalResultArtifact[
       requestId: recordId(result.requestId), title: boundedText(result.title, "确认标题", 2_000),
       outcome: oneOf(result.outcome, ["done", "failed"] as const),
       text: boundedText(result.text, "确认结果", 20_000, false), createdAt: timestampText(result.createdAt),
+      ...readable(() => replyTo(result.reply))[0],
     };
   }));
+}
+
+/** What the reply to a saved notice is written from; without it only that button is missing. */
+function replyTo(value: unknown): Pick<ApprovalResultArtifact, "reply"> {
+  const reply = plainRecord(value, "通知");
+  return { reply: { applicationId: recordId(reply.applicationId), notice: boundedText(reply.notice, "通知", 20_000) } };
 }
 
 function requirements(card: PlainRecord): JdArtifactData["requirements"] {
