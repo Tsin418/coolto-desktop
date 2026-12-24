@@ -51,8 +51,8 @@
 .ai-provider-advanced { font-size: 12.5px; }
 .ai-provider-advanced > summary { width: fit-content; color: var(--text-soft); cursor: pointer; }
 .ai-provider-advanced > summary:hover { color: var(--text); }
-.ai-provider-advanced[open] { display: grid; gap: 12px; }
-.ai-provider-advanced[open] > label { margin-top: 12px; }
+.ai-provider-form .ai-provider-advanced > label { margin-top: 12px; }
+.ai-provider-form .ai-provider-advanced > p { margin-top: 6px; }
 
 .ai-provider-answer { display: grid; justify-items: start; gap: 8px; }
 .ai-provider-answer:not(:has(p, button)) { display: none; }
@@ -83,7 +83,7 @@
   justify-content: center;
   gap: 6px;
 }
-.first-run-card .privacy-link-button { gap: 3px; vertical-align: baseline; }
+.first-run-card .privacy-link-button { gap: 3px; padding: 0; vertical-align: baseline; }
 .first-run-other { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .first-run-hint { margin: 0; color: var(--muted); font-size: 12px; }
 

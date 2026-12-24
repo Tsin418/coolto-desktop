@@ -1,7 +1,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import type { AiProviderDesktopApi, AiProviderPublicView } from "@desktop/types";
-import { isLoopbackAddress, worksWithoutKey } from "../../../../agent/provider-address.js";
+import { isLoopbackAddress, isSameServer, worksWithoutKey } from "../../../../agent/provider-address.js";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { connectingMessage } from "./ai-provider-messages";
 import { COMFORTABLE_CONTEXT_WINDOW, CUSTOM_PROVIDER, parseContextWindow, presetById, presetFor, sendsKeyInTheOpen } from
@@ -61,13 +61,18 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
     error.value = undefined;
     canSaveAnyway.value = false;
     if (next.baseUrl !== previous.baseUrl || next.apiKey !== previous.apiKey) models.value = [];
-    if (next.baseUrl !== previous.baseUrl && next.baseUrl) service.value = presetFor(next.baseUrl);
+    if (next.baseUrl === previous.baseUrl) return;
+    if (next.baseUrl) service.value = presetFor(next.baseUrl);
+    // The model of a saved service means nothing to another one.
+    const before = savedAt(saved.value, previous.baseUrl);
+    if (before && next.modelId === before.modelId && !isSameServer(next.baseUrl, previous.baseUrl)) modelId.value = "";
   }, { flush: "sync" });
   watch(apiKey, recognise, { flush: "sync" });
 
   function fill(view: AiProviderPublicView, key: string): void {
     baseUrl.value = view.baseUrl;
-    modelId.value = view.modelId;
+    // Before the first connection it is only a default, and the service may have something better.
+    modelId.value = isConnected(view) ? view.modelId : "";
     contextWindow.value = view.contextWindow ? String(view.contextWindow) : "";
     apiKey.value = key;
   }
@@ -80,9 +85,10 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
     if (ids.length === 1) {
       if (ids[0] !== service.value) select(ids[0]!);
       recognised.value = true;
-    } else if (ids.length && !(chosenByUser && ids.includes(service.value))) {
+    } else if (ids.length && !(ids.includes(service.value) && (chosenByUser || keepsSavedKey.value))) {
+      // Not the service that happens to be shown: the key would go to a company it is not from.
       candidates.value = ids;
-      if (blank && !ids.includes(service.value)) { service.value = ""; baseUrl.value = ""; }
+      select("");
     }
   }
 

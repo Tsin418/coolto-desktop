@@ -34,7 +34,7 @@ npm run desktop:dev
 
 窗口打开后：
 
-1. 进入 **设置 → AI 接口**，填写接口地址、模型名和 API Key，点保存。怎么填见[配置模型](#配置模型)。
+1. 第一页粘贴你的 API Key，点「连接」。没有 Key 也可以先进去看看，以后在 **设置 → AI 接口** 里连接。详见[配置模型](#配置模型)。
 2. 回到对话，直接说你要做什么，例如「把这份简历里的经历整理入库」（可附上 PDF、DOCX、TXT 或 MD 文件），或粘贴一段 JD 让它分析匹配度。
 3. Agent 准备好要保存的内容后会弹出审批卡片，你接受后才写入。
 
@@ -74,16 +74,17 @@ npm run desktop:dev
 
 ## 配置模型
 
-在 **设置 → AI 接口** 里选择服务、填写 Key 和模型名，再点「测试连接」确认能用。
+粘贴 Key 后点「连接」：Coolto 按 Key 的样子在本机判断是哪家服务（看不出来时由你选，不会拿 Key 逐家去试），读取可用的模型，挑一个合适的，测试通过后保存。模型也可以自己选。可以连接多家服务，在 **设置 → AI 接口** 里切换，不用重新填 Key。
 
 Coolto 使用 OpenAI Chat Completions 格式：向 `<接口地址>/chat/completions` 发送流式请求。模型必须支持**工具调用**。
 
 | 服务 | 接口地址 | 说明 |
 | --- | --- | --- |
 | DeepSeek | `https://api.deepseek.com` | 默认地址。仓库里的真实模型评测用过 `deepseek-v4-flash`。应用默认填 `deepseek-flash`；之前保存的 `deepseek-chat` 和 `deepseek-reasoner` 已被服务商停用，会自动改用它 |
-| 本机 Ollama、LM Studio 等 | 例如 `http://localhost:11434/v1` | API Key 可以留空。如果之前保存过其他服务的 Key，设置会要求填写，随便填几个字符即可。模型名填本机已下载的模型 |
+| 本机 Ollama、LM Studio 等 | 例如 `http://localhost:11434/v1` | API Key 可以留空，局域网里的服务也一样。模型从本机已下载的里面选 |
 | OpenAI | `https://api.openai.com/v1` | 请求参数按 OpenAI 的要求设置。**未在真实账号上验证** |
-| 其他兼容服务 | 服务商给出的地址，通常以 `/v1` 结尾 | 只发送通用参数。**未逐家验证** |
+| 通义千问、豆包、Kimi、智谱、MiniMax、硅基流动、百度千帆、腾讯混元、Claude、Gemini、OpenRouter | 在列表里选，地址已填好 | 地址和创建 Key 的页面已核对。**未在真实账号上逐家验证** |
+| 其他兼容服务 | 服务商给出的地址，通常以 `/v1` 结尾 | 在「高级」里填写。只发送通用参数。**未逐家验证** |
 
 Coolto 按接口地址决定发送哪些参数：DeepSeek 使用它自己的参数，常见服务商使用内置目录里的参数，不认识的地址只发送 `max_tokens: 16384` 和 `temperature: 0.1`。如果服务提示 `max_tokens` 过大，可以用环境变量 `LLM_MAX_TOKENS` 调低。
 

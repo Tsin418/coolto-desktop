@@ -11,7 +11,7 @@ import { refusalReason, type ProviderErrorReason } from "./provider-refusal-reas
  * follows on its own line. No text may match the renderer's Credit rules ("402", 余额不足).
  */
 export const PROVIDER_ERRORS = {
-  notConfigured: "尚未配置 AI 模型接口，请在「设置 → AI 接口」填写接口地址、模型名和 API Key。",
+  notConfigured: "还没有连接 AI 模型。请在「设置 → AI 接口」粘贴 API Key。",
   keyRequired: "这个模型服务需要 API Key，请在「设置 → AI 接口」填写。",
   keyRejected: "模型服务不接受这个 API Key。请在「设置 → AI 接口」检查 Key 是否填写正确、是否属于这个接口地址。",
   forbidden: "模型服务拒绝了访问。请检查 API Key 是否有权使用这个模型，以及服务商是否支持你所在的地区。",

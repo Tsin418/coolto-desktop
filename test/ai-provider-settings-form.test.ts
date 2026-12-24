@@ -224,3 +224,31 @@ test("whoever came to get past an error goes on by itself; whoever came from the
   await connect();
   assert.deepEqual([done, went], [1, 1], "only once");
 });
+
+test("a pasted key selects its service; one that several could have made is not sent to the one shown", async () => {
+  const NOT_YET = { ...DEEPSEEK, hasApiKey: false };
+  const { root, sent, sentAs, type, connect, press } = await form({ get: async () => NOT_YET });
+  assert.equal(root.byTag("input").find((node) => node.props.name === "llm-model")!.props.modelValue ?? "", "");
+  const key = `sk-${"0a1b".repeat(8)}`;
+  await type("llm-api-key", key);
+  assert.equal(stub("DialogSelect").modelValue, "", "DeepSeek was only the default");
+  await connect();
+  assert.match(root.text, /请先选这个 Key 是哪家的/u);
+  assert.equal(sent.length, 0);
+  await press("通义千问（阿里百炼）");
+  await connect();
+  assert.deepEqual(sentAs("save").map(({ baseUrl, apiKey }) => [baseUrl, apiKey]),
+    [["https://dashscope.aliyuncs.com/compatible-mode/v1", key]]);
+
+  const replaced = await form();
+  await replaced.type("llm-api-key", key);
+  assert.equal(stub("DialogSelect").modelValue, "deepseek", "a new key for the service in use needs no question");
+});
+
+test("an address of another server does not keep the model of the one before", async () => {
+  const { sentAs, type, connect } = await form();
+  await type("llm-base-url", "http://localhost:11434/v1");
+  await connect();
+  assert.deepEqual(sentAs("test").map(({ modelId }) => modelId), ["deepseek-flash"], "it came from the list of that server");
+  assert.equal(sentAs("models").length, 1);
+});

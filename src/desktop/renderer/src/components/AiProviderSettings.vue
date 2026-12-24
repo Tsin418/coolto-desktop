@@ -52,6 +52,7 @@ async function finish(work: Promise<ConnectedModel | undefined>): Promise<void> 
         :model-value="service"
         :options="services"
         :aria-label="$t('模型服务')"
+        :placeholder="$t('选择模型服务')"
         @update:model-value="form.choose"
       />
     </label>

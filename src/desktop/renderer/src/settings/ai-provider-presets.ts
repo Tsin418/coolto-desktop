@@ -79,7 +79,8 @@ export function presetFor(baseUrl: string): string {
 
 /** What the user calls this service: its name, or the address they typed. */
 export function providerName(baseUrl: string): string {
-  return AI_PROVIDER_PRESETS.find((preset) => isSameServer(preset.baseUrl, baseUrl))?.label ?? addressHost(baseUrl);
+  return AI_PROVIDER_PRESETS.find((preset) => isSameServer(preset.baseUrl, baseUrl))?.label
+    ?? (URL.canParse(baseUrl) ? new URL(baseUrl).host : baseUrl);
 }
 
 /** Whether a key would cross the internet unencrypted: plain http to anything but this computer or the local network. */

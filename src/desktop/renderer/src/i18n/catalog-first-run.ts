@@ -48,6 +48,7 @@ export const firstRunMessages: Record<string, string> = {
   "选一家模型服务，粘贴它的 API Key。设置只保存在这台电脑，请求直接发给那家服务。":
     "Choose a model service and paste its API key. The settings stay on this computer, and requests go straight to that service.",
 
+  "还没有连接 AI 模型。请在「设置 → AI 接口」粘贴 API Key。": "No AI model is connected yet. Paste an API key in Settings → AI provider.",
   "请粘贴 API Key。": "Paste an API key.",
   "请先选这个 Key 是哪家的。": "First choose which service this key is from.",
   "请选一个模型，再点“连接”。": "Choose a model, then select Connect.",

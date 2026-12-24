@@ -140,7 +140,7 @@ test("a remote address without a key is refused before any request", async () =>
       for (const message of [await (await streamFn(model, context, { apiKey: "old-key" })).result(),
         await models!.completeSimple(model, context)]) {
         assert.equal(message.stopReason, "error");
-        assert.equal(message.errorMessage, "尚未配置 AI 模型接口，请在「设置 → AI 接口」填写接口地址、模型名和 API Key。");
+        assert.equal(message.errorMessage, "还没有连接 AI 模型。请在「设置 → AI 接口」粘贴 API Key。");
       }
     });
   }

@@ -32,6 +32,7 @@ Object.assign(globalThis as any, {
 });
 
 registerSfc([
+  "ConnectAnswer",
   "ExperienceDetail", "ExperienceTimelineItem", "ExperienceHistory", "ExperienceRevisionItem", "ExperienceLibraryView",
   "ApplicationRecordPanel", "ApplicationCard", "ProfileSyncBanner", "JdArtifactCard",
   "ApprovalCard", "MailConnectionsSettings", "MailProviderRow", "CalendarSettings", "AiProviderSettings",
@@ -142,16 +143,16 @@ test("settings show the reason, not Electron's IPC wrapper", async () => {
   });
   const provider = await show("AiProviderSettings", {
     api: { aiProvider: {
-      // With an address: a save without one never reaches the host (see ai-provider-settings-form).
+      // With an address: a request without one never reaches the host (see ai-provider-settings-form).
       get: async () => ({ baseUrl: "https://api.example/v1", modelId: "", hasApiKey: true }),
-      save: failing("ai-provider:save", "请重新输入 API Key"),
+      models: failing("ai-provider:models", "请重新输入 API Key"),
     } },
   });
   await settle();
   assert.equal(calendar.byClass("form-error")[0]!.text, "面试时区无效");
   await provider.byTag("form")[0]!.props.onSubmit({ preventDefault: () => undefined });
   await settle();
-  assert.equal(provider.byClass("form-error")[0]!.text, "请重新输入 API Key");
+  assert.equal(provider.byClass("is-failed")[0]!.text, "请重新输入 API Key");
 });
 
 test("an approval card shows plain words for internal codes and leaves user data alone", async () => {

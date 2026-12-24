@@ -42,7 +42,7 @@ export async function firstStartKey(profile, elapsedMs, platform = process.platf
   return elapsedMs < LATE_KEY_MS ? `key on disk after ${seconds} s` : `key on disk, but only seen after ${seconds} s`;
 }
 
-/** Leaves what a first start shows. Releases up to 0.1 opened with a tour; the upgrade check starts from them. */
+/** Leaves what a first start shows. Earlier releases, which the upgrade check starts from, opened with a tour. */
 export async function skipTour({ app }) {
   const way = await app.until("the first page or the tour",
     `["先不连接，进去看看", "跳过引导"].find((text) => [...document.querySelectorAll("button")].some((button) => button.innerText.trim() === text))`, 30_000);

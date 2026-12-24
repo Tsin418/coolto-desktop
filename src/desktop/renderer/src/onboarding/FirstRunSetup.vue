@@ -44,7 +44,7 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
 
       <ProviderKeyField autofocus :form="form" :placeholder="keyless ? $t('本机服务一般不需要，可留空') : $t('在这里粘贴')" />
       <label v-if="showServices">
-        <span>{{ $t('这个 Key 是哪家的？') }}</span>
+        <span>{{ byHand ? $t('模型服务') : $t('这个 Key 是哪家的？') }}</span>
         <DialogSelect
           :model-value="service"
           :options="services"
