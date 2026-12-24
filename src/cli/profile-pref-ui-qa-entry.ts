@@ -57,6 +57,19 @@ app.whenReady().then(async () => {
     expect("[A2] how resumes are written is saved with the profile",
       await readStoredProfileField(window, "resumeAvoidTerms") === "qa-avoid-word");
 
+    await clickText(window, "管理偏好");
+    await waitFor(window, '.profile-dialog input[data-profile-field="availability"]');
+    const saveInView = await window.webContents.executeJavaScript(`(() => {
+      const dialog = document.querySelector('.profile-dialog').getBoundingClientRect();
+      const save = document.querySelector('.profile-form-footer button[type="submit"]').getBoundingClientRect();
+      return save.bottom <= dialog.bottom && dialog.right - save.right >= 18;
+    })()`, true) as boolean;
+    expect("[A2-ui] the save button stays in view with a side margin", saveInView);
+    await setInputValue(window, '.profile-dialog input[data-profile-field="availability"]', "qa-not-saved");
+    await clickIn(window, ".profile-dialog", "取消");
+    await waitGone(window, ".profile-dialog");
+    expect("[A5] cancelling saves nothing", await readStoredProfileField(window, "availability") === "");
+
     await window.webContents.reload();
     await waitFor(window, "[data-settings-shell]");
     expect("[A4] session survives reload", (await readStoredProfileField(window, "fullName")) === "自动化验收名");
