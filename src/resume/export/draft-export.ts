@@ -56,7 +56,7 @@ export function buildDraftPdfExportPayload(
     title: draft.title,
     candidateId: workspace.candidateId,
     candidateRevision: workspace.revision,
-    suggestedFilename: resumePdfFilename(draft.title),
+    suggestedFilename: resumePdfFilename(draft.title, structure.contact?.name),
     structureHash: sha256(stableStringify(structure)),
     structure,
     compileResult: structuredClone(workspace.compileResult),

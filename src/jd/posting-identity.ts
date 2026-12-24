@@ -2,7 +2,7 @@
  * Title, company and place of a pasted job. Only what the text states clearly is taken; with two
  * candidates, or a name that could be anything, the field stays empty for the user to fill in.
  */
-import { employerNamedTwice, legalCompanyName, splitHiring, writesForSomebody } from "./posting-employer.js";
+import { employerBesideTitle, employerNamedTwice, legalCompanyName, splitHiring, writesForSomebody } from "./posting-employer.js";
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
 import { englishPlace } from "./posting-place-en.js";
 import {
@@ -17,6 +17,8 @@ export interface JdTextHints {
 }
 
 const HEAD_LINES = 24;
+/** Below these, a dash or a bar divides facts, not the title from its employer. */
+const TITLE_LINES = 3;
 const TITLE = "(?:招聘|应聘)?(?:职位|岗位)(?:名称)?|job title|position|role|title";
 const COMPANY = "(?:公司|企业)(?:名称|全称)?|招聘(?:单位|公司)|用人单位|company(?: name)?|employer";
 const PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|地点|城市|地址|(?:work |job |office )?location|place of work|workplace";
@@ -38,7 +40,7 @@ export function readJdTextHints(rawText: string): JdTextHints {
   const head = headOf(lines);
   const titles = titlesOf(lines, head);
   const title = titles.length === 1 ? titles[0]! : undefined;
-  const company = companyOf(lines, title);
+  const company = companyOf(lines, head, title);
   const location = placeOf(lines, head);
   const sourceUrl = /https?:\/\/[^\s<>"'，。；）)】]+/iu.exec(rawText)?.[0];
   return {
@@ -89,6 +91,8 @@ function rolesIn(line: string): string[] {
   const text = withoutBullet(line).replace(RECRUITING, "");
   const hiring = splitHiring(text);
   if (hiring) return isRoleName(hiring.role) ? [hiring.role] : [];
+  const beside = employerBesideTitle(text);
+  if (beside) return [beside.role];
   if (/女士|先生|\bHR\b|·\s*招聘/u.test(text)) return [];
   return text.split(/[|｜]/u).map((part) => {
     const role = withoutFacts(part);
@@ -97,14 +101,16 @@ function rolesIn(line: string): string[] {
   }).filter(isRoleName);
 }
 
-function companyOf(lines: readonly string[], title: string | undefined): string | undefined {
+function companyOf(lines: readonly string[], head: readonly string[], title: string | undefined): string | undefined {
   const only = (values: readonly string[]) => new Set(values).size === 1 ? values[0] : undefined;
   const named = labelled(lines, COMPANY, FULL_COMPANY)
     .filter((value) => value.length <= 60 && !/[。！？，；!?;]|^(?:我们|是|一家)|\b(?:is|are|we)\b/u.test(value) && !isPageButton(value));
   if (named.length) return only(named);
   if (writesForSomebody(lines)) return undefined;
   const legal = lines.flatMap(legalCompanyName);
-  return legal.length ? only(legal) : employerNamedTwice(lines, title);
+  if (legal.length) return only(legal);
+  const beside = head.slice(0, TITLE_LINES).flatMap((line) => employerBesideTitle(withoutBullet(line).replace(RECRUITING, ""))?.employer ?? []);
+  return beside.length ? only(beside) : employerNamedTwice(lines, title);
 }
 
 function placeOf(lines: readonly string[], head: readonly string[]): string | undefined {

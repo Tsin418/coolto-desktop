@@ -33,7 +33,7 @@ test("buildDraftPdfExportPayload returns a frozen payload for a qualified draft"
   assert.equal(payload.candidateId, workspace.candidateId);
   assert.equal(payload.candidateRevision, workspace.revision);
   assert.equal(payload.title, draft.title);
-  assert.equal(payload.suggestedFilename, resumePdfFilename(draft.title));
+  assert.equal(payload.suggestedFilename, resumePdfFilename(draft.title, workspace.structure.contact?.name));
   assert.equal(payload.structure.layout_tuning?.body_line_height, 1.2744);
   assert.equal(
     payload.structureHash,

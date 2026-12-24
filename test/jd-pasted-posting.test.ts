@@ -40,6 +40,22 @@ test("the employer is taken from a label, a registered name, or two mentions", (
   ] as const) assert.equal(names(text)[1], company, text);
 });
 
+test("the employer beside the title in the first line is taken when it can be nothing else", () => {
+  for (const [text, title, company] of [
+    ["【后端开发工程师】蓝鲸科技\n岗位职责：\n- 写代码", "后端开发工程师", "蓝鲸科技"],
+    ["【后端开发工程师】蓝鲸科技 深圳 20-35K\n岗位职责：\n- 写代码", "后端开发工程师", "蓝鲸科技"],
+    ["【急招】后端开发工程师 - 北京智源科技\n岗位职责：\n- 写代码", "后端开发工程师", "北京智源科技"],
+    ["后端开发工程师-蓝鲸科技\n岗位职责：\n- 写代码", "后端开发工程师", "蓝鲸科技"],
+    ["蓝鲸科技 | 后端开发工程师\n岗位职责：\n- 写代码", "后端开发工程师", "蓝鲸科技"],
+    ["Backend Engineer - Larkfield Technologies\nRequirements:\n- Go", "Backend Engineer", "Larkfield Technologies"],
+  ] as const) assert.deepEqual(names(text).slice(0, 2), [title, company], text);
+  for (const text of [
+    "后端开发工程师 - 抖音电商\n岗位职责：\n- 写代码", "后端开发工程师 - 基础架构部\n岗位职责：\n- 写代码", "【后端开发工程师】深圳\n岗位职责：\n- 写代码",
+    "【北京】后端开发工程师\n岗位职责：\n- 写代码", "【后端开发工程师】急招\n岗位职责：\n- 写代码", "后端开发工程师 - 2026届校招\n岗位职责：\n- 写代码",
+    "【后端开发工程师】研发中心\n岗位职责：\n- 写代码", "【后端开发工程师】20-35K 本科\n岗位职责：\n- 写代码",
+  ]) assert.equal(names(text)[1], "", text);
+});
+
 // A wrong company ends up in an application; an empty field is only filled in.
 test("what could be anything stays empty", () => {
   for (const [text, field] of [
