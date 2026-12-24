@@ -214,6 +214,7 @@
 }
 @media (max-width: 940px) {
   .tracker-search { order: 5; width: 100%; }
+  .tracker-page-title { margin-right: auto; }
 }
 /* English buttons are wider: the search takes the second row, so that no button does. */
 @media (max-width: 1100px) {
@@ -224,4 +225,9 @@
 /* Just enough room for both buttons beside the name in a window 720 wide. */
 @media (max-width: 820px) {
   .tracker-view-header { gap: 8px; padding-left: 14px; }
+}
+/* Large text: the two buttons get a row together instead of one row each. */
+@media (max-width: 560px) {
+  .tracker-view-header::after { content: ""; order: 2; width: 100%; }
+  .tracker-view-header > .tracker-create-button { order: 3; padding-inline: 8px; }
 }

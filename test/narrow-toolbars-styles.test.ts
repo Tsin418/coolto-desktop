@@ -22,3 +22,10 @@ test("the minimum pay is not written under the arrow of its list", async () => {
   assert.match(search, /\.dialog-select:has\(> \.job-search-pay\) \{ width: 182px;/);
   assert.match(search, /\.job-search-tools \.dialog-select-trigger \{[^}]*padding: 0 30px 0 9px;/);
 });
+
+test("the applications header keeps its name left and its two buttons together, in both languages", async () => {
+  const board = await css("styles/tracker-board.css");
+  assert.match(board, /@media \(max-width: 940px\) \{\n  \.tracker-search \{[^}]*\}\n  \.tracker-page-title \{ margin-right: auto; \}/);
+  // With large text a row breaks before the two buttons, not between them.
+  assert.match(board, /@media \(max-width: 560px\) \{\n  \.tracker-view-header::after \{ content: ""; order: 2; width: 100%; \}\n  \.tracker-view-header > \.tracker-create-button \{ order: 3; padding-inline: 8px; \}/);
+});
