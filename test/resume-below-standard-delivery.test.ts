@@ -125,8 +125,8 @@ test("the host refuses a below-standard save or export that was not confirmed as
   const { deliveryManifest } = detail;
   const { shortfalls: _hidden, ...claimsReady } = deliveryManifest;
   for (const channel of ["resume-drafts:save", "resume-drafts:export-pdf"]) {
-    await assert.rejects(call(channel, { deliveryManifest }), /未达标/u);
-    await assert.rejects(call(channel, { deliveryManifest, confirmedShortfalls: ["page_underfilled"] }), /未达标/u);
+    await assert.rejects(call(channel, { deliveryManifest }), /重新打开预览/u);
+    await assert.rejects(call(channel, { deliveryManifest, confirmedShortfalls: ["page_underfilled"] }), /重新打开预览/u);
     await assert.rejects(call(channel, { deliveryManifest: claimsReady,
       confirmedShortfalls: ["page_underfilled", "bullet_tail_too_short"] }));
     await assert.rejects(call(channel, { deliveryManifest: claimsReady }));

@@ -8,7 +8,7 @@ export const resumeUsableMessages: Record<string, string> = {
   "版面还空着约 {percent}%": "About {percent}% of the page is still empty",
   "有的经历写得不多": "Some experiences are short",
   "有一条要点的最后一行偏短": "One bullet has a short last line",
-  "有 {count} 条要点的最后一行偏短": "{count} bullets have a short last line",
+  "有 {count} 条要点的最后一行偏短": "Bullets with a short last line: {count}",
   "岗位要求的部分技能，经历里没有写到": "Some skills the job asks for are not in your experiences",
   "放大字号和间距，让版面更匀称": "Enlarge the text and spacing for a more balanced page",
   // The buttons above the preview.

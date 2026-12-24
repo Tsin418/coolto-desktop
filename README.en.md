@@ -70,7 +70,7 @@ The sidebar has six entries:
 
   ![The built-in browser: an application form on a careers page is filled in but not submitted, and the panel on the right shows that the task is waiting for the user's approval, what it may do and its recent activity](docs/images/agent-browser-en.png)
 
-**Resumes** can be general or aimed at one JD. The content must be traceable to your experiences and numbers need a source; when a resume falls short of the layout standard, for example because it does not fill the page, the app says why, and you can still save and export it after confirming. Preview, saving and PDF export use the same version, laid out as one A4 page.
+**Resumes** can be general or aimed at one JD. The content must be traceable to your experiences and numbers need a source; a complete resume on one page can be saved and exported at once. The preview says what could still be better, such as a page that is not full, and “Improve layout” works on that when you ask for it. Preview, saving and PDF export use the same version, laid out as one A4 page.
 
 The interface has light and dark themes.
 
