@@ -17,9 +17,11 @@ export const MODEL_BROKE_OFF_ERROR = "模型服务在回答途中出错，这次
 
 const TURN_LIMIT_ERROR = "自动处理已达到轮次上限；本次任务未完成。";
 const GOVERNOR_ERRORS: Record<TurnGovernorStopReason, string> = {
-  same_tool_outcome: "连续操作返回了相同结果，自动处理已停止；本次任务未完成。",
+  same_tool_outcome: 
+    "连续操作返回了相同结果，自动处理已停止；本次任务未完成。如果总是这样，请在「设置 → AI 接口」换一个模型。",
   same_tool_sequence: "连续操作没有产生新的正式内容或版面进展，自动处理已停止；本次任务未完成。",
-  repeated_tool_errors: "连续工具调用失败，自动处理已停止；本次任务未完成。",
+  repeated_tool_errors: 
+    "连续工具调用失败，自动处理已停止；本次任务未完成。如果总是这样，请在「设置 → AI 接口」换一个模型。",
   maximum_turns: TURN_LIMIT_ERROR,
   maximum_phase_turns: TURN_LIMIT_ERROR,
   maximum_total_turns: TURN_LIMIT_ERROR,

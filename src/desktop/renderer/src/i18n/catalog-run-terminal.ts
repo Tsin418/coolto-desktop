@@ -60,12 +60,12 @@ export const runTerminalMessages: Record<string, string> = {
     "The assistant kept calling the same tool without completing the task, so this generation did not finish.",
   "模型连接暂时中断，自动重试后仍未恢复。请检查网络，并在「设置 → AI 接口」核对接口地址，然后重试。":
     "The connection to the model was interrupted and did not recover after an automatic retry. Check your network and the endpoint URL in Settings → AI provider, then try again.",
-  "连续操作返回了相同结果，自动处理已停止；本次任务未完成。":
-    "Repeated steps returned the same result, so automatic processing stopped. This task is not finished.",
+  "连续操作返回了相同结果，自动处理已停止；本次任务未完成。如果总是这样，请在「设置 → AI 接口」换一个模型。":
+    "Repeated steps returned the same result, so automatic processing stopped. This task is not finished. If this keeps happening, choose another model in Settings → AI provider.",
   "连续操作没有产生新的正式内容或版面进展，自动处理已停止；本次任务未完成。":
     "Repeated steps added no new content or layout progress, so automatic processing stopped. This task is not finished.",
-  "连续工具调用失败，自动处理已停止；本次任务未完成。":
-    "Several tool calls in a row failed, so automatic processing stopped. This task is not finished.",
+  "连续工具调用失败，自动处理已停止；本次任务未完成。如果总是这样，请在「设置 → AI 接口」换一个模型。":
+    "Several tool calls in a row failed, so automatic processing stopped. This task is not finished. If this keeps happening, choose another model in Settings → AI provider.",
   "自动处理已达到轮次上限；本次任务未完成。":
     "Automatic processing reached its step limit. This task is not finished.",
   "模型执行被中断，自动处理无法继续；本次任务未完成。":

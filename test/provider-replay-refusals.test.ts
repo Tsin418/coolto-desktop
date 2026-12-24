@@ -65,6 +65,19 @@ const REFUSALS: Array<[string, Reason, MockAnswer]> = [
   ["a proxy: request body too large", "contextTooLong", bare(413, "<html><head><title>413 Request Entity Too Large</title></head></html>", "text/html")],
   ["a proxy: bad gateway page", "serverError", bare(502, "<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>", "text/html")],
   ["a gateway time-out page", "serverError", bare(504, "<html><head><title>504 Gateway Time-out</title></head></html>", "text/html")],
+  ["Claude: no credit", "quota", bare(400, { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } })],
+  ["Claude: the spend limit the user set", "quota", said(400, "You have reached your specified API usage limits.", { type: "invalid_request_error" })],
+  ["DashScope: the free allowance only", "quota", said(403, "The free tier of the model has been exhausted.", { code: "AllocationQuota.FreeTierOnly" })],
+  ["DashScope: the free allowance is gone", "quota", said(429, "Free allocated quota exceeded.", { code: "insufficient_quota" })],
+  ["DashScope: its content check is down", "serverError", said(502, "An internal error occurred.", { code: "internal_error.data_inspection" })],
+  ["Ark: the free trial is used up", "quota", said(429, "Your account has exhausted its free trial quota", { code: "QuotaExceeded" })],
+  ["Ark: sensitive input", "contentBlocked", said(400, "The request failed because the input text may contain sensitive information.", { code: "SensitiveContentDetected" })],
+  ["Qianfan: unsafe content", "contentBlocked", said(403, "the content of system field is invalid", { code: "unsafe_request", type: "invalid_request_error" })],
+  ["Qianfan: overdue", "quota", said(403, "Access denied due to overdue account", { code: "account_overdue", type: "access_denied" })],
+  ["OpenRouter: the limit of the key", "quota", said(403, "Key limit exceeded (total limit).", { code: 403 })],
+  ["MiniMax: no credit, status 200", "quota", bare(200, { choices: null, base_resp: { status_code: 2053, status_msg: "insufficient credits" } })],
+  ["MiniMax: too many at once, status 200", "rateLimited", bare(200, { choices: null, base_resp: { status_code: 1045, status_msg: "concurrent task limit exceeded" } })],
+  ["MiniMax: a model the key has no access to", "modelNotFound", bare(200, { choices: null, base_resp: { status_code: 2022, status_msg: "model does not exist or no access" } })],
 ];
 for (const [name, reason, answer] of REFUSALS) {
   test(`refused: ${name}`, async () => {

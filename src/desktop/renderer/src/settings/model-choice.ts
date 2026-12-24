@@ -1,3 +1,5 @@
+import { addressHost } from "../../../../agent/provider-address.js";
+import { modelConcern } from "../../../../agent/provider-model-names.js";
 import { presetFor } from "./ai-provider-presets.js";
 
 /**
@@ -28,14 +30,18 @@ const ANYWHERE = [...new Set([
 const TRIED = 3;
 
 function patternsFor(baseUrl: string): readonly RegExp[] {
-  return PREFERRED[presetFor(baseUrl).replace(/-intl$/u, "")] ?? ANYWHERE;
+  // Aliyun now gives each workspace a host of its own.
+  const service = addressHost(baseUrl).endsWith(".maas.aliyuncs.com") ? "dashscope" : presetFor(baseUrl);
+  return PREFERRED[service.replace(/-intl$/u, "")] ?? ANYWHERE;
 }
 
 /** The newest model of each pattern, best first. Empty when none of the listed names is known to suit. */
 export function suggestedModels(baseUrl: string, listed: readonly string[]): string[] {
   const picks: string[] = [];
   for (const pattern of patternsFor(baseUrl)) {
-    for (const id of listed.filter((item) => pattern.test(item)).sort(newestFirst)) {
+    // A newer version is not suggested when it is known to take no tools at this address.
+    const usable = listed.filter((item) => pattern.test(item) && modelConcern(baseUrl, item) !== "noTools");
+    for (const id of usable.sort(newestFirst)) {
       if (!picks.includes(id)) { picks.push(id); break; }
     }
   }

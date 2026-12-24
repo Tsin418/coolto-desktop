@@ -155,7 +155,49 @@ const vllm: Service = (turn) => {
     event({ choices: [], usage: USAGE }), DONE];
 };
 
-export const SERVICES = { openai, deepseek, dashscope, moonshot, zhipu, minimax, siliconflow, openrouter,
+/** Ark: thinking models put their reasoning in `reasoning_content`; usage comes alone at the end. */
+const volcengine: Service = (turn) => {
+  const send = envelope({ service_tier: "default" });
+  return [send({ role: "assistant", content: "" }),
+    ...parts(turn.reasoning, 5).map((text) => send({ role: "assistant", content: "", reasoning_content: text })),
+    ...parts(turn.text, 5).map((content) => send({ role: "assistant", content })),
+    ...splitCalls(send, turn, () => `call_${nextId()}qwertyuiop`), send({ role: "assistant", content: "" }, finish(turn)),
+    event({ object: "chat.completion.chunk", choices: [], usage: USAGE }), DONE];
+};
+
+/** Calls come whole, and the usage with the last chunk. */
+const qianfan: Service = (turn) => {
+  const send = envelope();
+  return [...parts(turn.reasoning, 5).map((text) => send({ reasoning_content: text })),
+    ...parts(turn.text, 5).map((content) => send({ content })),
+    ...wholeCalls(send, turn, (index) => ({ index, id: `${nextId()}-2ad0` })),
+    send({}, finish(turn), { usage: USAGE }), DONE];
+};
+
+const tokenhub: Service = (turn) => {
+  const send = envelope();
+  return [send({ role: "assistant", content: "" }),
+    ...parts(turn.reasoning, 5).map((text) => send({ reasoning_content: text })),
+    ...parts(turn.text, 5).map((content) => send({ content })),
+    ...splitCalls(send, turn, () => `chatcmpl-tool-${nextId()}`), send({}, finish(turn), { usage: USAGE }), DONE];
+};
+
+/** Claude's compatibility layer: no reasoning in the answer, and no detail in the usage. */
+const anthropic: Service = (turn) => {
+  const send = envelope();
+  return [send({ role: "assistant", content: "" }), ...parts(turn.text, 5).map((content) => send({ content })),
+    ...splitCalls(send, turn, () => `toolu_01${nextId()}`), send({}, finish(turn)),
+    event({ id: "msg_01", object: "chat.completion.chunk", choices: [], usage: USAGE }), DONE];
+};
+
+/** A relay that ignores `stream` and answers with one document, sometimes without an index or a reason. */
+const relay: Service = (turn) => [JSON.stringify({ id: "r-1", object: "chat.completion", choices: [{ index: 0,
+  message: { role: "assistant", content: turn.text ?? null, ...(turn.reasoning ? { reasoning_content: turn.reasoning } : {}),
+    ...(turn.calls?.length ? { tool_calls: turn.calls.map(({ name, args }) => ({ id: `call_${nextId()}`, type: "function",
+      function: { name, arguments: JSON.stringify(args) } })) } : {}) },
+  finish_reason: null }], usage: USAGE })];
+
+export const SERVICES = { volcengine, qianfan, tokenhub, anthropic, relay, openai, deepseek, dashscope, moonshot, zhipu, minimax, siliconflow, openrouter,
   gemini, ollama, lmstudio, vllm } as const satisfies Record<string, Service>;
 export type ServiceName = keyof typeof SERVICES;
 
@@ -163,10 +205,13 @@ export type ServiceName = keyof typeof SERVICES;
 export const ADDRESSES: Record<ServiceName, string> = {
   openai: "https://api.openai.com/v1", deepseek: "https://api.deepseek.com",
   dashscope: "https://dashscope.aliyuncs.com/compatible-mode/v1", moonshot: "https://api.moonshot.cn/v1",
-  zhipu: "https://open.bigmodel.cn/api/paas/v4", minimax: "https://api.minimaxi.com/v1",
+  zhipu: "https://open.bigmodel.cn/api/paas/v4", minimax: "https://api.minimax.cn/v1",
   siliconflow: "https://api.siliconflow.cn/v1", openrouter: "https://openrouter.ai/api/v1",
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai", ollama: "http://localhost:11434/v1",
   lmstudio: "http://localhost:1234/v1", vllm: "http://localhost:8000/v1",
+  volcengine: "https://ark.cn-beijing.volces.com/api/v3", qianfan: "https://qianfan.baidubce.com/v2",
+  tokenhub: "https://tokenhub.tencentmaas.com/v1", anthropic: "https://api.anthropic.com/v1",
+  relay: "https://relay.example/v1",
 };
 
 export interface Wire {
@@ -182,7 +227,8 @@ export interface Wire {
 /** Puts prepared events on the wire. */
 export const stream = (events: string[], wire: Wire = {}): MockAnswer => async (_request, response) => {
   if (wire.delayMs) await new Promise((resolve) => setTimeout(resolve, wire.delayMs));
-  response.writeHead(200, { "content-type": wire.contentType ?? "text/event-stream; charset=utf-8" });
+  const type = events[0]?.startsWith("{") ? "application/json" : "text/event-stream; charset=utf-8";
+  response.writeHead(200, { "content-type": wire.contentType ?? type });
   const bytes = Buffer.from(wire.crlf ? events.join("").replaceAll("\n", "\r\n") : events.join(""), "utf8");
   const size = wire.bytes ?? Math.max(1, bytes.length);
   for (let start = 0; start < bytes.length; start += size) {

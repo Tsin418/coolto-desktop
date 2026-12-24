@@ -8,6 +8,8 @@ export interface AiProviderPreset {
   label: string;
   group: ProviderGroup;
   baseUrl: string;
+  /** An address the provider used before and still answers at: a saved one keeps its name. */
+  formerUrl?: string;
   /** The page of the provider where the user makes a key. */
   keyPage?: string;
   /** One thing to know before choosing it. */
@@ -19,7 +21,8 @@ const OTHER_SITE_NOTE = "国内站和国际站的 Key 不通用。";
 
 /**
  * Chat Completions addresses. Each one answered a request without a key with "key missing" or
- * "key invalid" on 2026-12-24, and each key page opened. The services list their models themselves.
+ * "key invalid" on 2026-12-24 (MiniMax China on 2026-12-25), and each key page opened. The services list their models
+ * themselves.
  */
 export const AI_PROVIDER_PRESETS: readonly AiProviderPreset[] = [
   { id: "deepseek", label: "DeepSeek", group: "china", baseUrl: "https://api.deepseek.com",
@@ -31,9 +34,10 @@ export const AI_PROVIDER_PRESETS: readonly AiProviderPreset[] = [
   { id: "moonshot", label: "Kimi（月之暗面）", group: "china", baseUrl: "https://api.moonshot.cn/v1",
     keyPage: "https://platform.kimi.com/console/api-keys", note: OTHER_SITE_NOTE },
   { id: "zhipu", label: "智谱 GLM", group: "china", baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-    keyPage: "https://open.bigmodel.cn/usercenter/apikeys" },
-  { id: "minimax", label: "MiniMax", group: "china", baseUrl: "https://api.minimaxi.com/v1",
-    keyPage: "https://platform.minimaxi.com/user-center/basic-information/interface-key", note: OTHER_SITE_NOTE },
+    keyPage: "https://bigmodel.cn/usercenter/proj-mgmt/apikeys" },
+  { id: "minimax", label: "MiniMax", group: "china", baseUrl: "https://api.minimax.cn/v1",
+    formerUrl: "https://api.minimaxi.com/v1", keyPage: "https://platform.minimax.cn/user-center/basic-information/interface-key",
+    note: OTHER_SITE_NOTE },
   { id: "siliconflow", label: "硅基流动", group: "china", baseUrl: "https://api.siliconflow.cn/v1",
     keyPage: "https://cloud.siliconflow.cn/account/ak" },
   { id: "qianfan", label: "文心一言（百度千帆）", group: "china", baseUrl: "https://qianfan.baidubce.com/v2",
@@ -43,7 +47,7 @@ export const AI_PROVIDER_PRESETS: readonly AiProviderPreset[] = [
   { id: "openai", label: "OpenAI", group: "abroad", baseUrl: "https://api.openai.com/v1",
     keyPage: "https://platform.openai.com/api-keys", note: ABROAD_NOTE },
   { id: "anthropic", label: "Claude（Anthropic）", group: "abroad", baseUrl: "https://api.anthropic.com/v1",
-    keyPage: "https://platform.claude.com/settings/keys", note: ABROAD_NOTE },
+    keyPage: "https://platform.claude.com/keys/api-keys", note: ABROAD_NOTE },
   { id: "gemini", label: "Gemini（Google）", group: "abroad", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     keyPage: "https://aistudio.google.com/apikey", note: ABROAD_NOTE },
   { id: "openrouter", label: "OpenRouter", group: "abroad", baseUrl: "https://openrouter.ai/api/v1",
@@ -75,12 +79,15 @@ export function presetById(id: string): AiProviderPreset | undefined {
 export function presetFor(baseUrl: string): string {
   // Both names stand for this computer.
   const address = baseUrl.trim().replace(/\/+$/u, "").replace("//127.0.0.1:", "//localhost:");
-  return AI_PROVIDER_PRESETS.find((preset) => preset.baseUrl === address)?.id ?? CUSTOM_PROVIDER;
+  return AI_PROVIDER_PRESETS.find((preset) => preset.baseUrl === address || preset.formerUrl === address)?.id
+    ?? CUSTOM_PROVIDER;
 }
 
 /** What the user calls this service: its name, or the address they typed. */
 export function providerName(baseUrl: string): string {
-  return AI_PROVIDER_PRESETS.find((preset) => isSameServer(preset.baseUrl, baseUrl.replace("//127.0.0.1:", "//localhost:")))?.label
+  const address = baseUrl.replace("//127.0.0.1:", "//localhost:");
+  return AI_PROVIDER_PRESETS.find((preset) =>
+    isSameServer(preset.baseUrl, address) || isSameServer(preset.formerUrl ?? preset.baseUrl, address))?.label
     ?? (URL.canParse(baseUrl) ? new URL(baseUrl).host : baseUrl);
 }
 

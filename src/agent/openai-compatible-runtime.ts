@@ -14,6 +14,7 @@ import { resolveProviderModel } from "./provider-model.js";
 import { parameterTolerantFetch } from "./provider-parameter-retry.js";
 import { withoutUnopenedReasoning } from "./provider-reasoning-tags.js";
 import { assertRoomForReply, observedFetch, withReadableAnswers, WITHOUT_KEY } from "./provider-request.js";
+import { fromServer, historyForServer } from "./provider-thinking-replay.js";
 
 export { OPENAI_COMPAT_MAX_TOKENS_CEILING, resolveOpenAiCompatMaxTokens } from "./provider-model.js";
 
@@ -48,7 +49,8 @@ export function createOpenAiCompatibleDependencies(
     const send = local ? localPatience(options?.fetch) : options?.fetch;
     const request = patientFetch(parameterTolerantFetch(send, provider), options?.maxRetries);
     // Always overrides a key the caller passes: that one may belong to another address.
-    const stream = registry.streamSimple(modelInput, context, {
+    const history = { ...context, messages: historyForServer(context.messages, modelInput) };
+    const stream = registry.streamSimple(modelInput, history, {
       ...options,
       ...(apiKey || !keyless ? { apiKey } : WITHOUT_KEY),
       ...(local ? { timeoutMs: LOCAL_FIRST_WORD_MS } : {}),
@@ -63,7 +65,8 @@ export function createOpenAiCompatibleDependencies(
         return sent;
       },
     });
-    const answer = withReadableAnswers(stream, withoutUnopenedReasoning, (message) => apiKey || keyless
+    const tidy: typeof withoutUnopenedReasoning = (message) => fromServer(withoutUnopenedReasoning(message), model.baseUrl);
+    const answer = withReadableAnswers(stream, tidy, (message) => apiKey || keyless
       ? providerErrorMessage(message, outcome, { apiKey, local })
       : PROVIDER_ERRORS.notConfigured);
     reportModelUsage(answer, outcome, model);
@@ -79,6 +82,7 @@ export function createOpenAiCompatibleDependencies(
   return {
     model,
     models,
+    handlesThinking: true,
     streamFn: (modelInput, context, options) => streamSimple(modelInput, context, {
       ...options, ...(acceptsTemperature ? { temperature: AGENT_TEMPERATURE } : {}),
     }),

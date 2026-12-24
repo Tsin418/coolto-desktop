@@ -4,6 +4,7 @@ import type { AiProviderConfig } from "../ai-provider-config.js";
 import { isAnthropicAddress, isLoopbackAddress, worksWithoutKey } from "./provider-address.js";
 import { isProviderError, providerErrorMessage, PROVIDER_ERRORS, type ProviderRequestOutcome } from
   "./provider-error-message.js";
+import { NOT_FOR_CHAT } from "./provider-model-names.js";
 import type { ProviderErrorReason } from "./provider-refusal-reason.js";
 import { refusalFrom } from "./provider-refusal.js";
 import { observedFetch } from "./provider-request.js";
@@ -20,14 +21,6 @@ const MAX_BYTES = 12_000_000;
 const MAX_MODELS = 2_000;
 const FATAL: readonly ProviderErrorReason[] = ["keyRequired", "keyRejected", "quota", "unreachable", "localUnreachable",
   "insecure"];
-/** Models that do something else than answer in a chat. */
-const NOT_FOR_CHAT = new RegExp([
-  "embed", "rerank", "\\btts\\b", "-tts", "tts-", "\\basr\\b", "whisper", "transcri", "speech", "audio", "voice", "realtime",
-  "-live\\b", "image", "imagen", "video", "\\bveo\\b", "\\bsora\\b", "wan\\d", "seedance", "seedream", "cogview", "cogvideo",
-  "\\bflux\\b", "stable-diffusion", "dall-e", "kolors", "\\bocr\\b", "-ocr", "moderation", "guard\\b", "\\bbge\\b", "bge-", "\\bgte\\b",
-  "gte-", "-mt\\b", "-mt-", "translat", "music", "\\bs2s\\b", "aqa$",
-].join("|"), "iu");
-
 type Entry = { id?: unknown; supported_parameters?: unknown };
 
 /** Asks the service which models this key may use. Sends the key only to the address it is given with. */

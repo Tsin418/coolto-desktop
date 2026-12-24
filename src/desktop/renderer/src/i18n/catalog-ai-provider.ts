@@ -25,4 +25,10 @@ export const aiProviderMessages: Record<string, string> = {
   "请填写接口地址，它写在模型服务商的文档里": "Enter the API address. You find it in the provider's documentation.",
   "请填写模型名，它写在模型服务商的文档里": "Enter a model name. You find it in the provider's documentation.",
   "上下文长度无效，请填写 token 数，例如 128000": "The context length is not valid. Enter a number of tokens, for example 128000.",
+  "这个名字像是图像、语音或向量模型，不能用来聊天和执行操作。建议换一个对话模型。":
+    "This looks like an image, speech or embedding model. It cannot chat or carry out actions. Choose a chat model.",
+  "这个模型在这个接口上不能执行操作（工具调用），建议换一个模型，例如 gpt-6-luna。":
+    "This model cannot carry out actions (tool calls) through this kind of address. Choose another one, for example gpt-6-luna.",
+  "这个模型一次能读的内容太少，长对话和写简历容易中断。建议换一个上下文 64K 以上的模型。":
+    "This model reads too little at once: long chats and resume writing are likely to break off. Choose one with a context of 64K or more.",
 };

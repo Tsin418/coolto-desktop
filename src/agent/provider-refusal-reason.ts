@@ -23,14 +23,17 @@ const QUOTA = new RegExp([
   "insufficient_quota", "insufficient[_ ]?(?:balance|credit|funds|quota)", "exceeded your current quota",
   "(?:balance|quota|credits?|funds)(?: is| are)? (?:insufficient|not enough|exhausted)", "exceeded_current_quota",
   "billing", "arrear", "overdue", "欠费", "余额", "(?:额度|余量)(?:不足|已?用尽|已?用完|已?耗尽)",
+  // Claude, Aliyun's and Volcengine's free allowances, OpenRouter's limit on a key.
+  "balance is too low", "reached your specified (?:API )?usage limits", "free ?tier(?:only|[^.]{0,60}exhausted)",
+  "free allocated quota", "free trial quota", "key limit exceeded",
 ].join("|"), "iu");
 /** Limits per minute, which several services also call a quota. */
-const RATE = /RateQuota|AllocationQuota|allocated quota|(?:try again|retry) (?:in|after) [\d.]+ ?(?:ms|s|m)|per[- ]minute|\b[RT]PM\b/iu;
+const RATE = /RateQuota|AllocationQuota(?!\.FreeTierOnly)|(?<!free )allocated quota|(?:try again|retry) (?:in|after) [\d.]+ ?(?:ms|s|m)|per[- ]minute|\b[RT]PM\b/iu;
 const KEY_REFUSED = /api[_ ]?key (?:is )?(?:not valid|invalid|expired|not found)|(?:invalid|incorrect)[_ ]api[_ ]?key|pass a valid api key|API_KEY_INVALID|login fail/iu;
 const REGION = /location is not supported|unsupported_country|(?:country|region)[^.]{0,40}not (?:supported|available)/iu;
 const BLOCKED = new RegExp([
-  "content[_ ]?filter", "content[_ ](?:policy|management)", "data_?inspection", "inappropriate content", "high risk",
-  "requires moderation", "flagged for", "finish_reason: (?:recitation|other_safety)", "不安全或敏感", "敏感内容",
+  "content[_ ]?filter", "content[_ ](?:policy|management)", "(?<!(?:internal_error|timeout|throttling)\\.)data_?inspection", "inappropriate content", "high risk",
+  "requires moderation", "flagged for", "unsafe_request", "SensitiveContentDetected", "finish_reason: (?:recitation|other_safety)", "不安全或敏感", "敏感内容",
   "(?:input|output)[^.]{0,20}(?<!case[- ])sensitive",
 ].join("|"), "iu");
 const TOO_LONG = /(?:prompt|input|messages?|context|提示词|上下文)[^.\n]{0,40}(?:too long|超长|过长|超出|超过)|exceeds?[^.\n]{0,40}context (?:window|length|size)|max_model_seq_len|context_length_exceeded/iu;

@@ -10,6 +10,10 @@ const DEFAULT_ERROR_OUTCOME_LIMIT = 5;
 // Opted-in tools provide a progress key. Four consecutive results with the
 // same key indicate state churn; productive writes change the key and reset it.
 const DEFAULT_SAME_TOOL_SEQUENCE_LIMIT = 4;
+// This many rounds in a row that each did something already done, with the same answer, is a model
+// going round two or three calls. One new round starts the count again: going back to a list or
+// pressing Tab between steps that get somewhere is normal.
+const DEFAULT_STALE_ROUND_LIMIT = 8;
 
 export type TurnGovernorStopReason =
   | "maximum_turns"
@@ -62,6 +66,8 @@ export function createTurnGovernor(
   let errorOutcomeRounds = 0;
   let lastToolSequence: string | undefined;
   let sameToolSequenceRounds = 0;
+  const seenRounds = new Set<string>();
+  let staleRounds = 0;
   let stopReason: TurnGovernorStopReason | undefined;
 
   const reset = (): void => {
@@ -79,6 +85,8 @@ export function createTurnGovernor(
     errorOutcomeRounds = 0;
     lastToolSequence = undefined;
     sameToolSequenceRounds = 0;
+    seenRounds.clear();
+    staleRounds = 0;
   };
   const evaluate = (context: ShouldStopAfterTurnContext): boolean => {
     const currentRunMarker = signature(context.newMessages[0]);
@@ -123,6 +131,10 @@ export function createTurnGovernor(
       ? sameToolSequenceRounds + 1
       : toolSequence ? 1 : 0;
     lastToolSequence = toolSequence;
+    const round = signature([outcome, calledWith(context.message)]);
+    staleRounds = seenRounds.has(round) ? staleRounds + 1 : 0;
+    seenRounds.add(round);
+    if (staleRounds >= DEFAULT_STALE_ROUND_LIMIT) return stop("same_tool_outcome");
     if (sameOutcomeRounds >= sameOutcomeLimit) return stop("same_tool_outcome");
     if (errorOutcomeRounds >= errorOutcomeLimit) return stop("repeated_tool_errors");
     if (sameToolSequenceRounds >= sameToolSequenceLimit) {
@@ -180,6 +192,12 @@ function outcomeSignature(
     content: result.content,
   }));
   return signature(value);
+}
+
+/** The names and arguments of a turn's calls, without the ids that are new every time. */
+function calledWith(message: ShouldStopAfterTurnContext["message"]): unknown {
+  return message.role === "assistant"
+    ? message.content.flatMap((part) => part.type === "toolCall" ? [[part.name, part.arguments]] : []) : [];
 }
 
 function signature(value: unknown): string {

@@ -186,8 +186,9 @@ function retainDiscoveryResult(
 }
 
 /**
- * 剥离所有 assistant 消息中的 thinking（推理）内容：历史推理不含必要信息，
- * 是长链退化与上下文膨胀的主要来源（S4.5.1）。工具调用与文本保留。
+ * 剥离所有 assistant 消息中的 thinking（推理）内容：历史推理是长链退化与上下文
+ * 膨胀的主要来源（S4.5.1）。工具调用与文本保留。用户配置的模型服务改由
+ * provider-thinking-replay.ts 决定：文档要求传回的服务只把自己的推理原样带回。
  */
 export function stripThinkingParts(messages: AgentMessage[]): AgentMessage[] {
   let changed = false;
