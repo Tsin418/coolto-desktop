@@ -4,6 +4,8 @@ import { watch } from "vue";
 import type { ResumeChatReference } from "@desktop/types";
 import Composer from "../components/Composer.vue";
 import ComposerPictureNotice from "../components/ComposerPictureNotice.vue";
+import ComposerQuickActions from "../components/ComposerQuickActions.vue";
+import { openSettings } from "../settings/open-settings";
 import { publishComposerDraft } from "../chat/composer-draft-channel";
 import { focusComposer } from "./focus-composer";
 import { ipcErrorText } from "./ipc-error-text";
@@ -11,9 +13,13 @@ import { droppedMail, isMailFile } from "../mail/mail-file";
 import { useComposerPageHandoff } from "../chat/use-composer-page-handoff";
 import { isPictureFile, usePictureText } from "../chat/use-picture-text";
 import type { AppShell } from "./use-app-shell";
+import ChatJobDialogs from "./ChatJobDialogs.vue";
+import type { ChatJobs } from "./use-chat-jobs";
 
 const props = defineProps<{
   shell: AppShell;
+  jobs: ChatJobs;
+  modelMissing?: boolean;
   disabled?: boolean;
   guided?: boolean;
   guidedText?: string | undefined;
@@ -34,6 +40,8 @@ const {
   resumeOperationContext,
   running,
 } = props.shell;
+
+const { job } = props.jobs;
 
 useComposerPageHandoff({
   draft: publishComposerDraft,
@@ -79,7 +87,11 @@ function send(text: string, reference?: ResumeChatReference): void {
     emit("guidedSend", text);
     return;
   }
-  void props.shell.send(text, reference);
+  const about = job.value;
+  job.value = undefined;
+  if (about && !reference) {
+    void props.shell.send(text, undefined, { action: "discuss", jdId: about.jdId, title: about.title });
+  } else void props.shell.send(text, reference);
 }
 </script>
 
@@ -92,6 +104,7 @@ function send(text: string, reference?: ResumeChatReference): void {
     :attachment-error="conversationAttachment.error.value"
     :resume-context="resumeOperationContext"
     :cloud-copy-requested="cloudCopyRequested"
+    :job="job"
     :guided="guided"
     :guided-text="guidedText"
     :guided-highlight="guidedHighlight"
@@ -103,7 +116,18 @@ function send(text: string, reference?: ResumeChatReference): void {
     @remove-attachment="conversationAttachment.remove"
     @clear-resume-context="clearResumeOperationContext"
     @request-local-copy="requestCloudResumeCopy"
+    @pick-job="jobs.picking.value = 'reference'"
+    @clear-job="job = undefined"
+    @job-step="job && jobs.step($event, job)"
   >
+    <template v-if="!guided && !disabled" #above>
+      <ComposerQuickActions
+        :busy="running"
+        :model-missing="modelMissing"
+        @run="jobs.run"
+        @connect-model="openSettings('ai')"
+      />
+    </template>
     <template #notice>
       <ComposerPictureNotice
         :reading="readingPicture"
@@ -113,4 +137,5 @@ function send(text: string, reference?: ResumeChatReference): void {
       />
     </template>
   </Composer>
+  <ChatJobDialogs :shell="shell" :jobs="jobs" />
 </template>

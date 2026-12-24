@@ -164,7 +164,8 @@ export interface AgentPromptInput {
 export interface JdChatReference {
   jdId: string;
   title: string;
-  action: "generate" | "match";
+  /** `discuss`: the message says itself what it wants to know or do. */
+  action: "generate" | "match" | "discuss";
 }
 
 export interface ResumeChatReference {

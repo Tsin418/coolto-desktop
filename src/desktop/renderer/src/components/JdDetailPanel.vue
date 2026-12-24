@@ -2,13 +2,18 @@
 import { Briefcase, CheckCircle, Tag, XCircle } from "@lucide/vue";
 
 import type { JdArtifactData } from "../../../../desktop/shared/types";
+import type { JobStep } from "../chat/job-steps";
 import { translate } from "../i18n/locale";
 import { jdSourceLabel } from "../job-assets/jd-source-label";
 import { desktopApi } from "../lib/desktop-api";
+import JobNextSteps from "./JobNextSteps.vue";
 
 defineProps<{
   data: JdArtifactData;
+  busy?: boolean;
+  locked?: boolean | undefined;
 }>();
+defineEmits<{ step: [step: JobStep] }>();
 
 function importanceLabel(value: string): string {
   if (value === "must_have") return translate("必须");
@@ -46,6 +51,13 @@ function categoryLabel(value: string): string {
         </span>
       </div>
     </header>
+    <JobNextSteps
+      v-if="data.status === 'saved' && data.jdId && !locked"
+      class="jd-detail-steps"
+      :steps="['match', 'generate', 'apply']"
+      :busy="busy"
+      @step="$emit('step', $event)"
+    />
 
     <div class="jd-detail-meta">
       <dl class="jd-meta-grid">

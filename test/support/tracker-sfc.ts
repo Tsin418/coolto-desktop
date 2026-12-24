@@ -88,6 +88,7 @@ export class FakeNode {
         ? String(node.props.class ?? "").split(" ").includes(part.slice(1)) : node.tag === part;
     })));
   }
+  public querySelector(selector: string): FakeNode | null { return this.querySelectorAll(selector)[0] ?? null; }
   public get text(): string {
     return this.content + this.children.map((child) => child.text).join("");
   }

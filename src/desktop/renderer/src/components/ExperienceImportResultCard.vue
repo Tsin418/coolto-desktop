@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, CheckCircle2, Sparkles, TriangleAlert } from "@lucide/vue";
+import { ArrowRight, Briefcase, CheckCircle2, Sparkles, TriangleAlert } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ExperienceImportResultArtifact } from "../../../../import/result-artifact";
@@ -7,10 +7,12 @@ import { presentExperienceImportResult } from "../../../../import/result-present
 import { resultElementId } from "../app/use-experience-import-navigation";
 import { translateFormat } from "../i18n/locale";
 
-const props = defineProps<{ artifact: ExperienceImportResultArtifact }>();
+const props = defineProps<{ artifact: ExperienceImportResultArtifact; busy?: boolean }>();
 defineEmits<{
   open: [artifact: ExperienceImportResultArtifact];
   generateGeneral: [];
+  /** Write the resume for a job; which one is asked next. */
+  tailor: [];
 }>();
 
 const view = computed(() => presentExperienceImportResult(props.artifact, translateFormat));
@@ -41,11 +43,22 @@ const view = computed(() => presentExperienceImportResult(props.artifact, transl
       <button
         class="approval-button primary icon-label"
         type="button"
+        data-testid="import-tailor"
+        :disabled="busy"
+        @click="$emit('tailor')"
+      >
+        <Briefcase :size="15" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ $t('针对岗位改写') }}</span>
+        <ArrowRight :size="15" :stroke-width="1.8" aria-hidden="true" />
+      </button>
+      <button
+        class="approval-button icon-label"
+        type="button"
+        :disabled="busy"
         @click="$emit('generateGeneral')"
       >
         <Sparkles :size="15" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ $t('生成通用简历') }}</span>
-        <ArrowRight :size="15" :stroke-width="1.8" aria-hidden="true" />
       </button>
       <button
         class="approval-button icon-label"

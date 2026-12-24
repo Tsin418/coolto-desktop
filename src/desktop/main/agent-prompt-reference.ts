@@ -29,9 +29,11 @@ export function promptWithJdReference(
     "",
     "<jd_reference>",
     `jd_id: ${reference.jdId}`,
-    `title: ${reference.title}`,
+    `title: ${reference.title.replace(/[<>\s]+/gu, " ").trim()}`,
     `requested_action: ${reference.action}`,
-    "Use this exact JD for the requested action. Never expose jd_id in user-facing text.",
+    reference.action === "discuss"
+      ? "The message is about this saved JD. Read it with get_jd before saying anything about its content. Never expose jd_id in user-facing text."
+      : "Use this exact JD for the requested action. Never expose jd_id in user-facing text.",
     "</jd_reference>",
   ].join("\n");
 }

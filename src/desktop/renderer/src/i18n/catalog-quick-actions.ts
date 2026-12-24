@@ -1,1 +1,24 @@
-export const quickActionsMessages: Record<string, string> = {};
+/** Quick entries above the message box, and the next steps below the cards in the chat. */
+export const quickActionsMessages: Record<string, string> = {
+  "快捷入口": "Quick actions",
+  "显示快捷入口": "Show quick actions",
+  "收起快捷入口": "Hide quick actions",
+  "粘贴岗位": "Paste a job",
+  "匹配岗位": "Match a job",
+  "写岗位简历": "Resume for a job",
+  "粘贴通知": "Paste a message",
+  "需要先连接模型，点击去设置": "Connect a model first. Click to open the settings.",
+  "去投递": "Apply",
+  "针对岗位改写": "Tailor to a job",
+  "匹配哪个岗位？": "Which job should be matched?",
+  "为哪个岗位写简历？": "Which job is the resume for?",
+  "选择已保存的岗位": "Choose a saved job",
+  "引用简历或岗位": "Refer to a resume or a job",
+  "移除岗位": "Remove the job",
+  "引用的岗位": "Selected job",
+  "下一步": "Next step",
+  "岗位没有读取成功，请关闭后重试。": "The jobs could not be read. Close this and try again.",
+  "还没有保存的岗位。先粘贴一个岗位，再回来选择。": "No saved jobs yet. Paste a job first, then choose it here.",
+  "没有找到匹配的岗位": "No matching job found",
+  "岗位引用无效，请重新选择岗位": "This job reference is not valid. Choose the job again.",
+};

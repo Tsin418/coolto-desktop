@@ -126,7 +126,8 @@ test("an outdated card says why and starts a new report without opening the old 
 
 test("the panel offers a new report, and a resume only from a current one", async () => {
   const calls: string[] = [];
-  const listeners = { onGenerate: () => calls.push("generate"), onRematch: () => calls.push("rematch") };
+  const listeners = { onGenerate: () => calls.push("generate"), onRematch: () => calls.push("rematch"),
+    onApply: () => calls.push("apply") };
   const panel = await loadComponent("MatchReportPanel");
   const labels = (root: { byTag(tag: string): Array<{ text: string }> }) =>
     root.byTag("button").map((button) => button.text.trim());
@@ -135,10 +136,11 @@ test("the panel offers a new report, and a resume only from a current one", asyn
   assert.deepEqual(labels(outdated), ["重新匹配"]);
   outdated.byTag("button")[0]!.props.onClick();
   const current = mountSfc(panel, { data: report({ expired: false, expiredReason: undefined }), ...listeners }).root;
-  assert.deepEqual(labels(current), ["重新匹配", "基于此报告生成简历"]);
+  assert.deepEqual(labels(current), ["重新匹配", "基于此报告生成简历", "去投递"]);
   assert.match(current.text, /没有找到/u, "a report without any evidence says so");
   current.byTag("button")[1]!.props.onClick();
-  assert.deepEqual(calls, ["rematch", "generate"]);
+  current.byTag("button")[2]!.props.onClick();
+  assert.deepEqual(calls, ["rematch", "generate", "apply"]);
   assert.deepEqual(labels(mountSfc(panel, { data: report({ expiredReason: "jd_deleted" }), ...listeners }).root), []);
 });
 

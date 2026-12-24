@@ -1,0 +1,163 @@
+/* What can be done next with a job, below or inside its card. */
+.card-with-steps {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.job-next-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jd-detail-steps {
+  padding: 10px 16px 0;
+}
+
+/* Quick entries above the message box */
+.composer-quick-actions {
+  width: min(760px, 100%);
+  margin: 0 auto 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.composer-quick-actions.folded {
+  margin-bottom: 2px;
+  justify-content: flex-end;
+}
+
+.composer-quick-row {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.composer-quick-action {
+  min-height: 27px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.composer-quick-action:hover:not(:disabled) {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.composer-quick-action.needs-model {
+  color: var(--muted);
+}
+
+.composer-quick-action:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.composer-quick-toggle {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.composer-quick-toggle:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* The job a message is about */
+.composer-job-reference {
+  flex-wrap: wrap;
+}
+
+.composer-job-reference > .job-next-steps {
+  margin-left: auto;
+}
+
+/* What the plus button offers */
+.composer-reference-menu {
+  position: relative;
+}
+
+.composer-reference-options {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 170px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--surface-float);
+  box-shadow: var(--shadow-menu);
+  display: flex;
+  flex-direction: column;
+}
+
+.composer-reference-options button {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+  justify-content: flex-start;
+}
+
+.composer-reference-options button:hover,
+.composer-reference-options button:focus-visible {
+  background: var(--surface);
+}
+
+/* Choosing a saved job */
+.jd-picker {
+  width: min(440px, 90vw);
+  max-height: min(480px, 80vh);
+}
+
+.jd-picker-search {
+  min-height: 34px;
+  margin-bottom: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.jd-picker-item {
+  width: 100%;
+  background: transparent;
+  text-align: left;
+}
+
+.jd-picker-item .resume-picker-item-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jd-picker-item .resume-picker-item-meta {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jd-picker-add {
+  margin-top: 10px;
+  align-self: flex-start;
+}

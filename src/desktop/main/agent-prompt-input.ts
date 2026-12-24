@@ -1,4 +1,7 @@
-import type { AgentPromptInput } from "../shared/types.js";
+import type { AgentPromptInput, JdChatReference } from "../shared/types.js";
+
+const JD_ID = /^[\w-]{1,100}$/u;
+const JOB_ACTIONS: readonly unknown[] = ["generate", "match", "discuss"];
 
 /**
  * Renderer prompts never select an agent domain.  Keep the allowlist explicit
@@ -10,8 +13,16 @@ export function sanitizeAgentPromptInput(input: AgentPromptInput): AgentPromptIn
     conversationId: input.conversationId,
     text: input.text,
     ...(input.resumeReference ? { resumeReference: input.resumeReference } : {}),
-    ...(input.jdReference ? { jdReference: input.jdReference } : {}),
+    ...(input.jdReference ? { jdReference: jobReference(input.jdReference) } : {}),
     ...(input.retry === true ? { retry: true } : {}),
     ...(input.usageContext ? { usageContext: input.usageContext } : {}),
   };
+}
+
+/** The ID goes into the prompt as it is, so only what an ID looks like gets through. */
+function jobReference({ jdId, title, action }: JdChatReference): JdChatReference {
+  if (typeof jdId !== "string" || !JD_ID.test(jdId) || typeof title !== "string" || !JOB_ACTIONS.includes(action)) {
+    throw new Error("岗位引用无效，请重新选择岗位");
+  }
+  return { jdId, title: title.slice(0, 300), action };
 }

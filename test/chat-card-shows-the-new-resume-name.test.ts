@@ -17,6 +17,8 @@ test("a renamed resume has its new name on the card in the chat", () => {
 
 test("both places of the card in the chat use it", async () => {
   const view = await readFile("src/desktop/renderer/src/app/AppChatWorkspace.vue", "utf8");
-  assert.equal(view.match(/in resumeCards\.filter\(/gu)?.length, 2);
-  assert.doesNotMatch(view, /in current\.resumeArtifacts/u);
+  assert.equal(view.match(/<MessageCards/gu)?.length, 2);
+  assert.doesNotMatch(view, /resumeArtifacts/u);
+  const cards = await readFile("src/desktop/renderer/src/app/MessageCards.vue", "utf8");
+  assert.match(cards, /resumes = computed\(\(\) => artifactsWithCurrentNames\(/u);
 });
