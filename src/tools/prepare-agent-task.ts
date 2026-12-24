@@ -25,6 +25,12 @@ const parameters = Type.Object({
   }),
 });
 
+/** Only the job search and the inbox check have a kind: their cards say in fixed words what they do. */
+function withoutKind(value: Record<string, unknown> = {}): Record<string, JsonValue> {
+  const { loopKind: _kind, ...rest } = value;
+  return rest as Record<string, JsonValue>;
+}
+
 export function createPrepareAgentTaskTool(input: {
   conversationId: string;
   proposals: AgentTaskProposalService;
@@ -47,10 +53,10 @@ export function createPrepareAgentTaskTool(input: {
         allowedDomains: value.allowedDomains,
         blockedDomains: value.blockedDomains ?? [],
         allowedActions: value.allowedActions,
-        jobCriteria: (value.jobCriteria ?? {}) as Record<string, JsonValue>,
+        jobCriteria: withoutKind(value.jobCriteria),
         assetPolicy: (value.assetPolicy ?? {}) as Record<string, JsonValue>,
         answerPolicy: (value.answerPolicy ?? {}) as Record<string, JsonValue>,
-        connectorPolicy: (value.connectorPolicy ?? {}) as Record<string, JsonValue>,
+        connectorPolicy: withoutKind(value.connectorPolicy),
         unattended: value.unattended,
         expiresAt: taskExpiry(value.validDays),
       });

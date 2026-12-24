@@ -63,14 +63,17 @@ export function registerAgentTaskIpc(
     ipcMain.handle(`agent-tasks:${action}`, async (_event, value: unknown) => {
       const current = await services();
       const taskId = parseTaskId(value);
-      const detail = action === "start" || action === "resume"
-        ? await readAgentTaskDetail(current.agentHarness, taskId)
-        : { grant: null };
+      const begins = action === "start" || action === "resume";
+      const detail = begins ? await readAgentTaskDetail(current.agentHarness, taskId) : { grant: null };
       await runAgentTaskAction(
         action,
         detail,
         openVisibleBrowser,
-        () => current.agentTasks[action](taskId).then(() => undefined),
+        () => current.agentTasks[action](taskId).then(() => undefined, async (error: unknown) => {
+          // The scheduler may have started it a moment earlier; then it does what was asked.
+          if (begins && (await current.agentHarness.tasks.get(taskId)).status === "running") return;
+          throw error;
+        }),
       );
       return readAgentTaskDetail(current.agentHarness, taskId);
     });

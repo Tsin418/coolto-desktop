@@ -12,6 +12,8 @@ import { normalizeTaskInput } from "./agent-task-proposal-input.js";
 interface StoredProposal {
   view: AgentTaskProposalView;
   executedTaskId: string | null;
+  /** Opened for the task by a try that failed; the next one uses it instead of another empty chat. */
+  newChatId?: string;
   /** The task got a chat of its own instead of the one with the card. */
   ownChat?: boolean;
   executing?: Promise<string> | undefined;
@@ -91,7 +93,10 @@ export class AgentTaskProposalService {
     if (canonicalHash(view.input as unknown as JsonValue) !== view.contentHash) {
       throw new Error("这个任务的设置已失效，请重新填写");
     }
-    const conversationId = await this.#conversationFor(view.input);
+    // A card may be answered days later; its end was shown to the user, so it is not moved.
+    if (Date.parse(view.input.expiresAt) <= Date.now()) throw new Error("任务的结束时间已经过了，请重新选择");
+    const conversationId = stored.newChatId ?? await this.#conversationFor(view.input);
+    if (conversationId !== view.input.conversationId) stored.newChatId = conversationId;
     const now = new Date().toISOString();
     const created = await this.services.tasks.provision({
       conversationId,

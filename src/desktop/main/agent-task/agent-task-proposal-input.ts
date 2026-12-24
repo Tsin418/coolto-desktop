@@ -1,7 +1,9 @@
+import { domainToASCII } from "node:url";
+
 import { expiryAfterFirstRun } from "../../../agent-task/task-expiry.js";
 import type { AgentTaskDelegationInput } from "../../shared/types.js";
 
-const ALLOWED_ACTIONS = new Set([
+export const ALLOWED_ACTIONS: ReadonlySet<string> = new Set([
   "browser.read", "browser.control", "browser.write", "browser.download",
   "browser.request_access", "browser.review", "browser.submit", "task.lifecycle",
   "jobs.search", "jobs.evaluate", "resume.read", "jd.read", "jd.write", "experience.read",
@@ -97,8 +99,9 @@ function assertScheduleScope({ connectorPolicy, allowedActions }: AgentTaskDeleg
 
 function normalizeDomains(values: string[]): string[] {
   return [...new Set(values.map((value) => {
-    const domain = value.trim().toLowerCase().replace(/^\*\./u, "");
-    if (!domain || domain.includes("/") || domain.includes(":")) {
+    const domain = domainToASCII(value.trim().toLowerCase().replace(/^\*\./u, ""));
+    // It also covers the sites before it, so "com" alone would open nearly all of them.
+    if (!/^(?:[a-z0-9_-]+\.)+[a-z0-9-]+$/u.test(domain)) {
       throw new Error(`「${value}」不像网站地址，请写成 careers.example.com 这样`);
     }
     return domain;

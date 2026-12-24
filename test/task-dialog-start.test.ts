@@ -5,11 +5,13 @@ import { AgentHarnessServices } from "../src/agent-task/agent-harness-services.j
 import {
   AgentHarnessStateRepository, MemoryAgentHarnessStatePersistence,
 } from "../src/agent-task/agent-harness-state-repository.js";
+import { AgentTaskRunner } from "../src/agent-task/agent-task-runner.js";
 import { expiryAfterFirstRun, MAX_VALID_DAYS, taskExpiry } from "../src/agent-task/task-expiry.js";
 import { agentTaskReview, type TaskReviewLine } from "../src/agent-task/task-review.js";
 import { registerAgentTaskIpc } from "../src/desktop/main/agent-task/agent-task-ipc.js";
 import { AgentTaskProposalService } from "../src/desktop/main/agent-task/agent-task-proposal-service.js";
 import { createPrepareAgentTaskTool } from "../src/tools/prepare-agent-task.js";
+import type { ApprovalDraft } from "../src/approvals/types.js";
 import type { AgentTaskProposalView } from "../src/desktop/shared/types.js";
 
 // A computed name keeps the pages out of the Node type check.
@@ -25,9 +27,13 @@ function world() {
   const agentTaskProposals = new AgentTaskProposalService(harness,
     async (id, goal) => { named.push(`${id}: ${goal}`); },
     async () => { chats.push(`chat-${chats.length}`); return chats.at(-1)!; });
+  let finish!: () => void;
+  const running = new Promise<void>((resolve) => { finish = resolve; });
+  const agentTasks = new AgentTaskRunner(harness, {
+    prompt: () => running, cancel: () => undefined, revokeBrowserAccess: () => undefined });
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>();
   registerAgentTaskIpc({ handle: (name: string, run: never) => handlers.set(name, run) } as never, async () => ({
-    agentHarness: harness, agentTaskProposals,
+    agentHarness: harness, agentTaskProposals, agentTasks,
     resumes: { getResume: async (id: string) => ({
       id, title: "后端简历", contentHash: "a".repeat(64), status: "active",
       qualityStatus: id === "weak" ? "failed" : "passed",
@@ -35,7 +41,7 @@ function world() {
     mailConnections: { list: async () => [{ id: "gmail-1" }] },
   }) as never, async () => ({ isOpen: true }) as never);
   const call = <T>(name: string, ...args: unknown[]) => handlers.get(`agent-tasks:${name}`)!({}, ...args) as Promise<T>;
-  return { harness, agentTaskProposals, chats, named, call };
+  return { harness, agentTaskProposals, agentTasks, finish, chats, named, call };
 }
 
 const search = (validDays: number) => ({
@@ -109,6 +115,101 @@ test("a task started from a dialog gets a chat of its own, named after it", asyn
   const tasks = await harness.tasks.list();
   assert.deepEqual(tasks.map((task) => task.conversationId).sort(), ["chat-1", "chat-2"]);
   assert.deepEqual(named, ["chat-1: 看求职邮件", "chat-2: 找后端岗位"]);
+});
+
+// The app starts a job search by itself within a second. When that came first, the page said it had failed.
+test("a start is no failure when the task has just started by itself", async () => {
+  const { harness, agentTasks, finish, call } = world();
+  const started = async () => {
+    const { id } = await call<AgentTaskProposalView>("prepare-resume-job-loop", search(7));
+    return (await call<{ task: { id: string } }>("execute-proposal", id)).task.id;
+  };
+  const taskId = await started();
+  const own = agentTasks.start(taskId);
+  while ((await harness.tasks.get(taskId)).status !== "running") await new Promise(setImmediate);
+  assert.equal((await call<{ task: { status: string } }>("start", taskId)).task.status, "running");
+  await assert.rejects(call("start", await started()), /另一个任务正在运行/u, "a real refusal is still shown");
+  finish();
+  await own;
+});
+
+// Every try left another empty chat in the history.
+test("a start that failed is tried again in the same chat", async () => {
+  const { harness, chats, call } = world();
+  const { id } = await call<AgentTaskProposalView>("prepare-resume-job-loop", search(7));
+  const provision = harness.tasks.provision.bind(harness.tasks);
+  harness.tasks.provision = async () => { throw new Error("磁盘已满"); };
+  await assert.rejects(call("execute-proposal", id), /磁盘已满/u);
+  await assert.rejects(call("execute-proposal", id), /磁盘已满/u);
+  harness.tasks.provision = provision;
+  await call("execute-proposal", id);
+  assert.deepEqual(chats, ["open-chat", "chat-1"]);
+  assert.equal((await harness.tasks.list())[0]?.conversationId, "chat-1");
+});
+
+test("a card answered after its own end says so and makes no chat", async (context) => {
+  const { harness, chats, call } = world();
+  const { id } = await call<AgentTaskProposalView>("prepare-resume-job-loop", search(1));
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * DAY });
+  await assert.rejects(call("execute-proposal", id), /任务的结束时间已经过了，请重新选择/u);
+  assert.deepEqual(chats, ["open-chat"]);
+  assert.deepEqual(await harness.tasks.list(), []);
+});
+
+// The card describes these two kinds in fixed words, and they start by themselves.
+test("the card of a task the Agent put together shows what that task may do, whatever kind it claims", async () => {
+  const { harness, agentTaskProposals } = world();
+  const cards: ApprovalDraft[] = [];
+  const tool = createPrepareAgentTaskTool({
+    conversationId: "open-chat", proposals: agentTaskProposals,
+    approvals: { request: async (card: ApprovalDraft) => { cards.push(card); return { id: "card" }; } } as never,
+  });
+  for (const loopKind of ["mail_app_schedule", "resume_job_apply", "risk_deadline_watch"]) {
+    const { details } = await tool.execute("call", {
+      goal: "看邮件", allowedDomains: ["files.example"],
+      allowedActions: ["browser.read", "browser.write", "browser.download", "resume.read"],
+      jobCriteria: { loopKind, city: "上海" }, connectorPolicy: { loopKind }, unattended: true, validDays: 3,
+    });
+    const does = cards.at(-1)!.preview.agentTask!.does.map(({ text }) => text);
+    for (const line of ["打开并查看这些网站：{sites}", "在这些网站上帮你填写", "下载需要的文件"]) {
+      assert.ok(does.includes(line), `${loopKind}: ${line}`);
+    }
+    const id = await agentTaskProposals.execute((details as { proposal: AgentTaskProposalView }).proposal.id);
+    const { grant } = await harness.grants.getActive(id);
+    assert.deepEqual(grant!.jobCriteria, { city: "上海" });
+    assert.equal((await harness.grants.retiredTaskIds()).has(id), false);
+  }
+});
+
+test("a task that prepares applications says so on its card", () => {
+  const review = agentTaskReview({ goal: "投这个岗位", allowedDomains: ["jobs.example"], jobCriteria: {}, assetPolicy: {},
+    allowedActions: ["browser.read", "browser.submit"], expiresAt: "2027-01-05T10:30:00.000Z" });
+  assert.ok(review.does.some(({ text }) => text === "把申请准备好，交给你检查和提交"));
+});
+
+// The settings page says so too: with webmail nothing but the opened email is read.
+test("a check of webmail does not promise to go through the inbox", () => {
+  const base = { goal: "看邮件", allowedDomains: ["outlook.live.com"], allowedActions: ["browser.read", "mail.read"],
+    jobCriteria: { loopKind: "mail_app_schedule" }, assetPolicy: {}, expiresAt: "2027-01-05T10:30:00.000Z" };
+  const says = (policy: Record<string, boolean | string[]>) =>
+    agentTaskReview({ ...base, connectorPolicy: policy }).does.map(({ text }) => text).join("\n");
+  assert.match(says({ browserWebmail: true }), /你打开的那封求职邮件，不会自己翻看收件箱/u);
+  assert.doesNotMatch(says({ mailConnectionIds: ["gmail-1"] }), /内置浏览器/u);
+});
+
+// A site also covers what comes before it, so "com" would have been nearly every site there is.
+test("a site needs a full name", () => {
+  const { agentTaskProposals } = world();
+  const prepare = (site: string) => agentTaskProposals.prepare({
+    conversationId: "open-chat", goal: "看岗位", allowedDomains: [site], blockedDomains: [],
+    allowedActions: ["browser.read"], jobCriteria: {}, assetPolicy: {}, answerPolicy: {}, unattended: true,
+    expiresAt: new Date(Date.now() + DAY).toISOString(),
+  }).input.allowedDomains;
+  for (const wrong of ["com", ".com", "com.", "*", "*.cn", "careers example.com", "https://acme.example/jobs", ".", "招聘"]) {
+    assert.throws(() => prepare(wrong), /不像网站地址，请写成 careers\.example\.com 这样/u, wrong);
+  }
+  assert.deepEqual(prepare(" *.Careers.Acme.example "), ["careers.acme.example"]);
+  assert.deepEqual(prepare("招聘.example"), ["xn--otu796d.example"]);
 });
 
 test("a resume below standard or a mailbox that is gone is refused in words", async () => {

@@ -31,6 +31,7 @@ const { createAgentTaskRuntime } = await import("../src/desktop/main/agent-task/
 const { listAgentTaskViews, readAgentTaskDetail } = await import("../src/desktop/main/agent-task/agent-task-view.js");
 const { deleteAgentTask } = await import("../src/desktop/main/agent-task/agent-task-deletion.js");
 const { agentTaskRetryInput } = await import("../src/desktop/main/agent-task/agent-task-retry.js");
+const { normalizeTaskInput } = await import("../src/desktop/main/agent-task/agent-task-proposal-input.js");
 
 const API = "https://api.example.com";
 const OWNER = "owner";
@@ -152,6 +153,19 @@ test("their results can still be read, also by a page of this version, and then 
     ["follow_up_draft", "interview_brief", "risk_notice", "strategy_proposal"]);
   for (const { id } of views) await deleteAgentTask(services, agentTasks, id);
   assert.deepEqual(await listAgentTaskViews(open().services), []);
+});
+
+// A task put together in a chat could hold these permissions too, and "start over" answered with their codes.
+test("a finished task that could also do something that is gone starts over without that part", () => {
+  const past = "2026-11-01T00:00:00.000Z";
+  const grant = {
+    allowedDomains: [], blockedDomains: [], jobCriteria: {}, assetPolicy: {}, answerPolicy: {}, unattended: true,
+    allowedActions: ["application.loop.read", "resume.read", "strategy.read", "task.lifecycle"],
+    validFrom: past, expiresAt: "2026-11-08T00:00:00.000Z",
+  };
+  const input = agentTaskRetryInput({
+    task: { conversationId: "c", goal: "整理我的投递" }, grant: grant as never, now: Date.now() });
+  assert.deepEqual(normalizeTaskInput(input).allowedActions, ["resume.read", "task.lifecycle"]);
 });
 
 test("a task of a kind that still exists is not touched", async () => {

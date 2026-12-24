@@ -1,7 +1,7 @@
 import { shallowRef } from "vue";
 
 import type { AgentTaskProposalView, DesktopApi } from "../../../shared/types.js";
-import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { ipcErrorText } from "../app/ipc-error-text.js";
 
 /** The two steps of every task dialog: fill in, then read what it will do and start it. */
 export function useTaskProposal(api: DesktopApi, started: (taskId: string) => void) {
@@ -15,7 +15,7 @@ export function useTaskProposal(api: DesktopApi, started: (taskId: string) => vo
     busy.value = true;
     error.value = undefined;
     try { await work(); }
-    catch (cause) { error.value = desktopErrorMessage(cause); }
+    catch (cause) { error.value = ipcErrorText(cause); }
     finally { busy.value = false; }
   }
   const prepare = (load: () => Promise<AgentTaskProposalView>): Promise<void> => attempt(async () => {
