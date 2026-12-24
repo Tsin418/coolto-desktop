@@ -84,9 +84,9 @@ export class ManagedResumeUploadService {
   public chosenResumes(): ChosenResumeSource {
     return {
       describe: (id) => this.#prints.describe(id),
-      // Keyed by content, so an edited resume never reuses the older file.
+      // Keyed by content and name, so an edited or renamed resume never reuses the older file.
       stage: async (id, expected) => (await this.#stage(
-        `chat-${createHash("sha256").update(`${id}:${expected.hash}`).digest("hex")}`,
+        `chat-${createHash("sha256").update(`${id}:${expected.hash}:${expected.title}`).digest("hex")}`,
         async () => {
           const { resume, printed } = await this.#prints.print(id);
           if (resume.contentHash !== expected.hash) throw new Error("选定的简历版本已变化，没有上传");

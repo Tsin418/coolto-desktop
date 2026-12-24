@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import test, { type TestContext } from "node:test";
 
 import { createActionApprovalManager } from "../src/actions/create-action-approvals.js";
@@ -25,12 +25,14 @@ async function build(context: TestContext, over: { resume?: object; result?: obj
   context.after(() => rm(root, { recursive: true, force: true }));
   const resume = { ...saved, ...over.resume };
   const uploads: string[] = [];
+  const names: string[] = [];
   const prints: unknown[][] = [];
   const operator = {
     checkWriteAccess: () => ({ ok: true as const }), isReviewing: () => false,
     activeWriteTarget: () => ({ tabId: "tab-1", origin: "https://jobs.example" }),
     readFileFieldLabel: async () => "Resume",
     uploadFile: async (_fillId: string, paths?: readonly string[]) => {
+      names.push(basename(paths![0]!));
       uploads.push((await readFile(paths![0]!)).toString());
       return { cancelled: false as const, filenames: ["x.pdf"], fileCount: 1 };
     },
@@ -53,7 +55,7 @@ async function build(context: TestContext, over: { resume?: object; result?: obj
   });
   const upload = () => createResumeUploadTools(operator, approvals, sources)[0]!
     .execute("u", { resumeId: "resume-1", fillId: "f" } as never);
-  return { approvals, checked, prints, resume, upload, uploads };
+  return { approvals, checked, names, prints, resume, upload, uploads };
 }
 
 const rows = (card: { preview: { summary: Array<{ label: string; value: string }> } }) =>
@@ -119,6 +121,18 @@ test("a resume archived while the card waited is not uploaded", async (context) 
   app.resume.status = "archived";
   await app.approvals.resolve(app.approvals.listPending()[0]!.id, { type: "accept" }).catch(() => undefined);
   assert.equal(app.uploads.length, 0);
+});
+
+test("a resume that was renamed after an upload goes out under the name on its card", async (context) => {
+  const app = await build(context);
+  for (const title of ["Backend", "Backend Berlin"]) {
+    app.resume.title = title;
+    await app.upload();
+    const card = app.approvals.listPending()[0]!;
+    await app.approvals.resolve(card.id, { type: "accept" });
+    assert.equal(app.names.at(-1), rows(card)["文件"]);
+  }
+  assert.equal(new Set(app.names).size, 2);
 });
 
 test("the text of every page is checked, not only of the first", async () => {
