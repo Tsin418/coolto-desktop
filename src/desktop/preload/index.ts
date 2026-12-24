@@ -17,6 +17,7 @@ import { childApi, subscribeIpc } from "./ipc-helpers.js";
 import { conversationPreloadApi } from "./conversation-api.js";
 import { preferencePreloadApi } from "./preference-api.js";
 import { materialPreloadApi } from "./material-api.js";
+import { applyPreloadApi } from "./apply-api.js";
 import { originalFilesPreloadApi } from "./original-files-api.js";
 import { jobAssetsPreloadApi } from "./job-assets-api.js";
 import { aiProviderPreloadApi } from "./ai-provider-api.js";
@@ -85,6 +86,7 @@ const api: DesktopApi = {
     delete: (input) => ipcRenderer.invoke("delivery-resume-files:delete", input),
   },
   jobAssets: jobAssetsPreloadApi,
+  apply: applyPreloadApi,
   experiences: {
     search: (options) => ipcRenderer.invoke("experiences:search", options),
     get: (experienceId) => ipcRenderer.invoke("experiences:get", experienceId),

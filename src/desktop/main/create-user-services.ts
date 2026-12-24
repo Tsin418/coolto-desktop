@@ -86,7 +86,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       conversations,
       resumeDrafts,
     );
-    const { selectedFiles, deliveryResumeFiles } = createUserFileServices(apiBaseUrl, user.id);
+    const { applyDrafts, selectedFiles, deliveryResumeFiles } = createUserFileServices(apiBaseUrl, user.id);
     const draftRepository = createElectronResumeDraftRepository(apiBaseUrl, user.id);
     const draftLinker = new ResumeDraftCloudLinker(draftRepository);
     const syncStore = input.workspace.requireStore();
@@ -197,6 +197,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       agentTasks,
       agentTaskProposals,
       agentTaskScheduler,
+      applyDrafts,
       selectedFiles,
       deliveryResumeFiles,
       managedResumeUploads,

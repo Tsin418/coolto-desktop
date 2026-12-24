@@ -29,6 +29,7 @@ const { createPreferenceSnapshot } = await load("preference/preference-sync-mapp
 const { ConversationStore } = await load("conversation-store");
 const { createElectronResumeDraftRepository } = await load("resume-drafts/electron-draft-repository");
 const { createElectronDeliveryResumeFiles } = await load("delivery-resume-files/electron-delivery-resume-files");
+const { createElectronApplyDrafts } = await load("apply/electron-apply-drafts");
 const { MaterialFileRepository } = await load("material/material-file-repository");
 const { createElectronAgentHarness } = await load("agent-task/create-electron-agent-harness");
 const { createLocalExportReader } = await load("privacy/local-export-reader");
@@ -60,16 +61,17 @@ export async function openWorkspace(ownerId = `user-${randomUUID()}`) {
   const deliveryFiles = createElectronDeliveryResumeFiles(API, ownerId);
   const materials = await MaterialFileRepository.openForOwner(ownerId, API);
   const harness = await createElectronAgentHarness(API, ownerId);
+  const applyDrafts = createElectronApplyDrafts(API, ownerId);
   const exports = new MaterialExportService(materials);
   const targets = {
-    ownerId, apiBaseUrl: API, syncStore, drafts, deliveryFiles, answers: harness.answers,
+    ownerId, apiBaseUrl: API, syncStore, drafts, deliveryFiles, answers: harness.answers, applyDrafts,
     material: {
       list: () => materials.list(),
       restorePackage: (value: never) => exports.restore(ownerId, value),
     },
   };
   return {
-    ownerId, targets, syncStore, drafts, deliveryFiles, materials, answers: harness.answers,
+    ownerId, targets, syncStore, drafts, deliveryFiles, materials, answers: harness.answers, applyDrafts,
     conversations: new ConversationStore(API, ownerId),
     experiences: new ExperienceSyncStore(syncStore, none),
     history: ExperienceHistoryService.open(syncStore),
@@ -160,6 +162,11 @@ export async function fillWorkspace(space: Workspace) {
   const material = await materialIdForTest(space.materials, space.ownerId, experience.id);
   await space.answers.upsert({
     category: "availability", questionKey: "最快到岗时间", value: "两周内", scopeDomains: ["jobs.example.com"], confirmedAt: NOW,
+  });
+  await space.applyDrafts.change(jd.id, (value: { way: string; resume: unknown; messages: Record<string, unknown> }) => {
+    value.way = "email";
+    value.resume = { kind: "file", id: file.id };
+    value.messages.email = { subject: "应聘产品经理", body: "您好", by: "user", sources: [], doubts: [], updatedAt: NOW };
   });
   return { experience, jd, resume, file, applied, withFile, interview, conversation, draft, material };
 }

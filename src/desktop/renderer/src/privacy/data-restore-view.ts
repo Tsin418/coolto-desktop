@@ -6,6 +6,7 @@ const LABELS: Record<RestoreKind, string> = {
   profile: "个人资料", preference: "偏好", experience: "经历", jd: "JD", resume: "已保存的简历", draft: "简历草稿",
   application: "投递", interview: "面试", note: "笔记", reminder: "提醒", conversation: "对话",
   material: "材料", delivery_file: "原始简历文件", answer: "投递常用答案",
+  apply_draft: "投递时写的文字",
 };
 
 export interface RestoreRow {

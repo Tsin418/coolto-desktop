@@ -2,6 +2,7 @@ import type { JdRecord } from "../api/types.js";
 import type { ResumeLibraryEntry } from "../resume/library/types.js";
 import type { ApplicationRecord } from "../tracker/types.js";
 import type { DeliveryResumeFile } from "../delivery-resume-files/types.js";
+import { jobDelivery } from "./job-delivery.js";
 import { projectJobAssets } from "./projection.js";
 import {
   jdReference,
@@ -88,6 +89,7 @@ function buildJd(
     title: jd.title,
     company: jd.company,
     location: jd.location ?? null,
+    ...jobDelivery(jd),
     archived: jd.status === "archived",
     targetRole: jd.targetRole,
     rawText: jd.rawText,

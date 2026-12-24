@@ -1,0 +1,100 @@
+import { savedDelivery } from "../../../apply/saved-delivery.js";
+import { isApplyWay, type ApplyMessage, type ApplyResumeChoice, type ApplyWay, type PostingDelivery } from "../../../apply/apply-types.js";
+import { MAX_BODY, MAX_SUBJECT, savedChoice, savedMessage } from "../../../apply/saved-apply-draft.js";
+import type { ApplyWriteInput } from "../../shared/types/apply.js";
+
+const MAX_WISH = 500;
+const DELIVERY_FIELDS = ["email", "mailSubject", "attachmentName", "deadline"] as const;
+
+export function parseId(value: unknown): string {
+  if (typeof value !== "string" || !/^[\w:.-]{1,100}$/u.test(value)) throw new Error("请求无效");
+  return value;
+}
+
+export function parseMessage(value: unknown): { jdId: string; way: ApplyWay; message: Omit<ApplyMessage, "updatedAt"> | null } {
+  const record = object(value, ["jdId", "way", "message"]);
+  const jdId = parseId(record.jdId);
+  if (record.message === null) return { jdId, way: way(record.way), message: null };
+  const given = object(record.message, ["subject", "body", "by", "sources", "doubts"]);
+  if (String(given.subject).length > MAX_SUBJECT) throw new Error("邮件标题太长");
+  if (String(given.body).length > MAX_BODY) throw new Error("内容太长，不能超过 10000 个字符");
+  const message = savedMessage(given);
+  if (!message) throw new Error("内容无效");
+  const { updatedAt: _updatedAt, ...rest } = message;
+  return { jdId, way: way(record.way), message: rest };
+}
+
+export function parseChoice(value: unknown): { jdId: string; choice: { way?: ApplyWay; resume?: ApplyResumeChoice } } {
+  const record = object(value, ["jdId", "way", "resume"]);
+  return {
+    jdId: parseId(record.jdId),
+    choice: {
+      ...(record.way === undefined ? {} : { way: way(record.way) }),
+      ...(record.resume === undefined ? {} : { resume: resume(record.resume) }),
+    },
+  };
+}
+
+export function parseDelivery(value: unknown): { jdId: string; delivery: PostingDelivery } {
+  const record = object(value, ["jdId", "delivery"]);
+  const given = object(record.delivery, DELIVERY_FIELDS);
+  for (const field of DELIVERY_FIELDS) {
+    const item = given[field];
+    if (item !== null && (typeof item !== "string" || item.length > 1_000)) throw new Error("投递要求无效");
+  }
+  const delivery = savedDelivery(given)!;
+  if (given.deadline && !delivery.deadline) throw new Error("截止日期无效");
+  if (given.mailSubject && !delivery.mailSubject || given.attachmentName && !delivery.attachmentName) {
+    throw new Error("标题和附件名的要求不能超过 200 个字符");
+  }
+  return { jdId: parseId(record.jdId), delivery };
+}
+
+export function parseWrite(value: unknown): ApplyWriteInput {
+  const record = object(value, ["requestId", "jdId", "way", "resume", "wish", "current"]);
+  const wish = text(record.wish ?? "", MAX_WISH, "要求太长，请缩短到 500 个字符以内");
+  const current = text(record.current ?? "", MAX_BODY, "内容太长，不能超过 10000 个字符");
+  return {
+    requestId: parseId(record.requestId), jdId: parseId(record.jdId), way: way(record.way),
+    resume: record.resume === null ? null : resume(record.resume),
+    ...(wish.trim() ? { wish } : {}), ...(current.trim() ? { current } : {}),
+  };
+}
+
+export function parseExport(value: unknown): { jdId: string; resume: ApplyResumeChoice; name: string } {
+  const record = object(value, ["jdId", "resume", "name"]);
+  return {
+    jdId: parseId(record.jdId), resume: resume(record.resume), name: text(record.name, 300, "文件名太长"),
+  };
+}
+
+export function parseMail(value: unknown): { jdId: string; to: string | null; subject: string; body: string } {
+  const record = object(value, ["jdId", "to", "subject", "body"]);
+  return {
+    jdId: parseId(record.jdId), to: record.to === null ? null : text(record.to, 254, "收件邮箱无效"),
+    subject: text(record.subject, MAX_SUBJECT, "邮件标题太长").replace(/\s+/gu, " "),
+    body: text(record.body, MAX_BODY, "内容太长，不能超过 10000 个字符"),
+  };
+}
+
+function way(value: unknown): ApplyWay {
+  if (!isApplyWay(value)) throw new Error("投递方式无效");
+  return value;
+}
+
+function resume(value: unknown): ApplyResumeChoice {
+  const choice = savedChoice(value);
+  if (!choice) throw new Error("请先选一份简历");
+  return choice;
+}
+
+function text(value: unknown, maximum: number, message: string): string {
+  if (typeof value !== "string" || value.length > maximum) throw new Error(message);
+  return value;
+}
+
+function object(value: unknown, keys: readonly string[]): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).some((key) => !keys.includes(key))) throw new Error("请求无效");
+  return value as Record<string, unknown>;
+}

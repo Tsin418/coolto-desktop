@@ -6,6 +6,7 @@ import type {
   JdSearchResult,
   JdWriter,
 } from "../../../api/types.js";
+import type { PostingDelivery } from "../../../apply/apply-types.js";
 import type { JdFormInput } from "../../../jd/library-types.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
@@ -44,6 +45,13 @@ export class JdSyncStore implements JdReader, JdWriter {
     const all = this.#activeJds();
     const { items, nextCursor } = filterJds(all, options);
     return { items, nextCursor };
+  }
+
+  /** Every job that was not deleted; nothing while one cannot be read, as it would look deleted. */
+  public savedJobIds(): ReadonlySet<string> | undefined {
+    const { entities, damaged } = this.store.listReadableEntities("job_description");
+    if (damaged.length > 0) return undefined;
+    return new Set(entities.filter(({ operation }) => operation !== "delete").map(({ entityId }) => entityId));
   }
 
   public async getJd(jdId: string, _signal?: AbortSignal): Promise<JdRecord> {
@@ -100,6 +108,12 @@ export class JdSyncStore implements JdReader, JdWriter {
   public setJdStatus(jdId: string, status: "active" | "archived", operationId: string): JdRecord {
     const entity = this.#required(jdId);
     return this.#write(entity, { ...entity.payload, status }, operationId);
+  }
+
+  /** The posting stays as it is, so nothing made from it is out of date. */
+  public setJdDelivery(jdId: string, delivery: PostingDelivery, operationId: string): JdRecord {
+    const entity = this.#required(jdId);
+    return this.#write(entity, { ...entity.payload, delivery }, operationId);
   }
 
   public deleteJd(jdId: string, operationId: string): void {

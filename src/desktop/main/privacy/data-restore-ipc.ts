@@ -132,6 +132,7 @@ async function restoreTargets(
     ownerId: current.ownerId, apiBaseUrl: current.apiBaseUrl, syncStore: workspace.requireStore(),
     drafts: createElectronResumeDraftRepository(current.apiBaseUrl, current.ownerId),
     deliveryFiles: current.deliveryResumeFiles, answers: current.agentHarness.answers,
+    applyDrafts: current.applyDrafts,
     material: {
       list: () => material.ipc.repository.list(),
       restorePackage: (value) => material.host.restorePackage(value),

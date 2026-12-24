@@ -8,6 +8,7 @@ import {
   type JdRequirementV2Importance,
   type JdSearchOptions,
 } from "../../../api/types.js";
+import { savedDelivery } from "../../../apply/saved-delivery.js";
 import type { LocalEntity } from "../sync/local-sync-types.js";
 import {
   compareKeysetDesc,
@@ -141,6 +142,7 @@ export function toJdRecord(entity: LocalEntity): JdRecord {
     entityVersion: Math.max(1, entity.entityVersion),
     deletedAt: entity.operation === "delete" ? entity.changedAt : null,
     syncStatus: entity.syncStatus,
+    delivery: savedDelivery(payload.delivery),
   };
 }
 

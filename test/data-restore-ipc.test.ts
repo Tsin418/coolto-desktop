@@ -23,7 +23,7 @@ const reasons: Array<string | undefined> = [];
 const current = {
   ownerId: target.ownerId, apiBaseUrl: API, agent: { get isRunning() { return state.running; } },
   onboarding: { skip: async () => { state.skipped += 1; } },
-  deliveryResumeFiles: target.deliveryFiles, agentHarness: { answers: target.answers },
+  applyDrafts: target.applyDrafts, deliveryResumeFiles: target.deliveryFiles, agentHarness: { answers: target.answers },
   material: { ipc: { repository: target.materials }, host: { restorePackage: target.targets.material.restorePackage } },
 };
 Object.assign(dialog, {

@@ -1,4 +1,6 @@
 import type { JdRecord } from "../../../api/types.js";
+import type { PostingDelivery } from "../../../apply/apply-types.js";
+import { checkedDelivery } from "../../../apply/saved-delivery.js";
 import { findDuplicateJd, type JdIdentity } from "../../../jd/duplicates.js";
 import type {
   JdFormInput,
@@ -55,6 +57,12 @@ export class JdProposalService {
     const jd = await this.jds.getJd(jdId);
     if (this.#links(jd.id).applications) throw new Error(JOB_IN_USE);
     return this.#add("delete", jd, null, null);
+  }
+
+  /** The user typed it and pressed save: preparing and confirming are one step. */
+  public async saveDelivery(jdId: string, delivery: PostingDelivery): Promise<void> {
+    const jd = await this.jds.getJd(jdId);
+    this.jds.setJdDelivery(jd.id, checkedDelivery(delivery, jd.rawText), createUuidV7());
   }
 
   public async execute(proposalId: string): Promise<JdProposalResult> {
