@@ -5,6 +5,7 @@ import { app, safeStorage } from "electron";
 import type { ConnectedInboxProvider } from "../../../inbox-signals/inbox-signal-types.js";
 import { localScopeKey, requireScopedEnvelope, scopedEnvelope } from "../../../privacy/local-scope.js";
 import { writeFileDurably } from "../sync/durable-file-write.js";
+import { keepAside } from "./keep-aside.js";
 import type { MailOAuthClient } from "./mail-oauth-client.js";
 
 type SavedClients = Partial<Record<ConnectedInboxProvider, MailOAuthClient>>;
@@ -13,6 +14,7 @@ type SavedClients = Partial<Record<ConnectedInboxProvider, MailOAuthClient>>;
 export class MailOAuthClientFile {
   readonly #path: string;
   #clients: SavedClients | undefined;
+  #unreadable = false;
 
   public constructor(private readonly apiBaseUrl: string, private readonly ownerId: string) {
     this.#path = join(
@@ -28,7 +30,8 @@ export class MailOAuthClientFile {
         JSON.parse(safeStorage.decryptString(await readFile(this.#path))), this.apiBaseUrl, this.ownerId,
       );
       return this.#clients ??= value && typeof value === "object" ? value : {};
-    } catch {
+    } catch (error) {
+      this.#unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
       return this.#clients ?? {};
     }
   }
@@ -36,6 +39,7 @@ export class MailOAuthClientFile {
   public async set(provider: ConnectedInboxProvider, client: MailOAuthClient | undefined): Promise<void> {
     const next: SavedClients = { ...await this.read() };
     if (client) next[provider] = client; else delete next[provider];
+    if (this.#unreadable && !this.#clients) await keepAside(this.#path);
     if (Object.keys(next).length === 0) {
       await rm(this.#path, { force: true, maxRetries: 5 });
     } else {

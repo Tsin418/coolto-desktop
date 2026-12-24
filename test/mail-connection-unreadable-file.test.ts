@@ -60,6 +60,7 @@ test("a mailbox can be connected again after the OS key changed", async () => {
   const restarted = open("owner-key");
   // Settings loads providers and connections together: a throwing list hid the 连接 buttons.
   assert.deepEqual(await restarted.list(), []);
+  assert.equal((await restarted.providers()).every((item) => item.lost), true, "Settings says why nothing is connected");
   await assert.rejects(restarted.get(oldId), /重新连接邮箱/u);
   await assert.rejects(restarted.disconnect(oldId), /重新连接邮箱/u);
 
@@ -86,6 +87,8 @@ test("a truncated file does not block connecting either", async () => {
   await writeFile(path, "");
   const restarted = open("owner-cut");
   await restarted.connect("outlook");
+  const beside = (await readdir(join(path, ".."))).filter((name) => /^connections\.unreadable-\d+\.coolto$/u.test(name));
+  assert.equal(beside.length, 1, "the file that could not be opened is kept");
   assert.deepEqual((await restarted.list()).map((value) => value.accountEmail), ["outlook@example.com"]);
 });
 

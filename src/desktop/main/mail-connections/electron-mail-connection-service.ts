@@ -53,7 +53,12 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
     this.#clients = new MailOAuthClients(apiBaseUrl, ownerId, oauth.provider);
   }
 
-  public providers(): Promise<MailProviderView[]> { return this.#clients.views(); }
+  public async providers(): Promise<MailProviderView[]> {
+    const views = await this.#clients.views();
+    // A file that cannot be read right now says nothing here; `list` reports that.
+    const lost = await this.#file.read().catch(() => []) === UNREADABLE;
+    return lost ? views.map((view) => ({ ...view, lost })) : views;
+  }
 
   public saveClient(provider: ConnectedInboxProvider, input: MailClientInput): Promise<void> {
     return this.#enqueue(() => this.#clients.save(provider, input));
@@ -69,7 +74,7 @@ export class ElectronMailConnectionService implements MailConnectionRegistry {
     });
   }
 
-  /** Lists nothing for an unreadable file: Settings then still offers 连接, which replaces it. */
+  /** Lists nothing for an unreadable file: Settings then still offers 连接, which puts it aside. */
   public async list(): Promise<MailConnectionView[]> {
     const stored = await this.#file.read();
     if (stored === UNREADABLE) return [];

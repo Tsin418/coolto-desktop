@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalendarClock, Mail } from "@lucide/vue";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import MailScheduleLoopDialog from "../agent-tasks/MailScheduleLoopDialog.vue";
@@ -16,6 +16,8 @@ const scheduleOpen = ref(false);
 /** Opens for a mailbox that is connected, and stays open to tell how disconnecting went. */
 const advanced = ref(false);
 watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
+const lost = computed(() => providers.value.some((provider) => provider.lost));
+watch(lost, (value) => { if (value) advanced.value = true; });
 </script>
 
 <template>
@@ -42,6 +44,7 @@ watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
       <div class="mail-way">
         <h4>{{ $t('直接连接 Gmail 或 Outlook') }}</h4>
         <p class="settings-section-desc">{{ $t('需要先在 Google 或 Microsoft 创建你自己的客户端 ID，之后检查新邮件不用打开网页。只申请读取收件箱的权限。') }}</p>
+        <p v-if="lost" class="form-error" role="status">{{ $t('以前直接连接的 Gmail 或 Outlook 读不出来了，请重新连接。原来的设置文件会留底，不会被覆盖。') }}</p>
         <MailProviderRow v-for="provider in providers" :key="provider.provider" :api="api" :provider="provider"
           :connection="connections.find((item) => item.provider === provider.provider)"
           :busy="busy?.provider === provider.provider ? busy.action : undefined" :locked="Boolean(busy)"

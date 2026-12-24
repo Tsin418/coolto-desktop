@@ -6,6 +6,7 @@ import { app, safeStorage } from "electron";
 import { localScopeKey, requireScopedEnvelope, scopedEnvelope } from "../../../privacy/local-scope.js";
 import type { MailConnectionView } from "../../shared/types.js";
 import { renameAgentFile } from "../agent-task/atomic-agent-file.js";
+import { keepAside } from "./keep-aside.js";
 
 export interface StoredConnection extends Omit<MailConnectionView, "needsReconnect"> {
   refreshToken: string;
@@ -30,6 +31,7 @@ export class MailConnectionFile {
   readonly #directory: string;
   readonly #path: string;
   #connections: StoredConnection[] | undefined;
+  #unreadable = false;
 
   public constructor(private readonly apiBaseUrl: string, private readonly ownerId: string) {
     this.#directory = join(app.getPath("userData"), "mail-connections", localScopeKey(apiBaseUrl, ownerId));
@@ -57,6 +59,7 @@ export class MailConnectionFile {
       );
       return this.#connections ??= Array.isArray(values) && values.every(isConnection) ? values : [];
     } catch {
+      this.#unreadable = true;
       return this.#connections ?? UNREADABLE;
     }
   }
@@ -69,6 +72,7 @@ export class MailConnectionFile {
       await writeFile(temporary, safeStorage.encryptString(JSON.stringify(
         scopedEnvelope(this.apiBaseUrl, this.ownerId, values),
       )), { mode: 0o600, flush: true });
+      if (this.#unreadable && !this.#connections) await keepAside(this.#path);
       await renameAgentFile(temporary, this.#path);
     } catch (error) {
       await unlink(temporary).catch(() => undefined);

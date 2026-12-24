@@ -67,7 +67,12 @@ async function open(id: string): Promise<void> {
       </li>
     </TodaySection>
 
-    <p v-if="unread" class="mail-found-line attention" role="status">
+    <p v-if="state.lost" class="mail-found-line attention" role="status">
+      <TriangleAlert :size="14" aria-hidden="true" />
+      <span>{{ $t('以前连接的邮箱读不出来了，请重新连接。') }}</span>
+      <button class="today-text-button" type="button" @click="openSettings('connections')">{{ $t('去处理') }}</button>
+    </p>
+    <p v-else-if="unread" class="mail-found-line attention" role="status">
       <TriangleAlert :size="14" aria-hidden="true" />
       <span>{{ $tf('{address} 读不了：{reason}', { address: unread.address, reason: $t(LOOK_PROBLEMS[unread.problem ?? 'rejected']) }) }}</span>
       <button class="today-text-button" type="button" @click="openSettings('connections')">{{ $t('去处理') }}</button>

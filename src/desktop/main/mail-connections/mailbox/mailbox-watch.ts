@@ -66,6 +66,7 @@ export class MailboxWatch {
     const known = state.mailboxes.find((item) => item.address.toLowerCase() === account.address.toLowerCase());
     if (known) Object.assign(known, account, { problem: null, stopped: false }, known.host === account.host ? {} : { cursor: null });
     else state.mailboxes.push({ ...account, id: randomUUID(), cursor: null, lastCheckedAt: null, problem: null, stopped: false });
+    delete state.lost;
     await this.#save(state);
     const id = (known ?? state.mailboxes.at(-1)!).id;
     void this.#look((item) => item.id === id).catch(() => undefined);
