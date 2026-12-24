@@ -10,6 +10,9 @@ export function useFillPadBridge(
   let stopRecorded: (() => void) | undefined;
   let stopShowPage: (() => void) | undefined;
   onMounted(() => {
+    // The first steps of a new workspace are not the place for a second window. Watched from here on:
+    // while the app is being set up, the state of these steps does not exist yet.
+    watch(firstUse, (blocking) => { if (blocking) void fillPad.close().catch(() => undefined); });
     stopRecorded = fillPad.onRecorded(async ({ jdId, applicationId, name, undone }) => {
       if (undone) return shell.undoneElsewhere(applicationId);
       const next = await shell.recordedElsewhere(jdId, applicationId, name);
@@ -19,6 +22,4 @@ export function useFillPadBridge(
     stopShowPage = fillPad.onShowPage((page) => guardNavigation(() => shell.showMaterials(page)));
   });
   onBeforeUnmount(() => { stopRecorded?.(); stopShowPage?.(); });
-  // The first steps of a new workspace are not the place for a second window.
-  watch(firstUse, (blocking) => { if (blocking) void fillPad.close().catch(() => undefined); });
 }

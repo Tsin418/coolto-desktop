@@ -93,6 +93,28 @@ test("Ctrl+N does not leave the onboarding sample while onboarding blocks the ap
   } finally { mounted.unmount(); }
 });
 
+test("the first steps are asked about only once the app is set up, as their state is made after this part", async () => {
+  const states: Array<{ value: boolean }> = [];
+  let early = 0;
+  let closed = 0;
+  const app = shell("win32", []);
+  app.desktopApi.fillPad.close = async () => { closed += 1; return undefined; };
+  const mounted = mountComposable(() => {
+    const result = useAppLifecycle(app, ref(), ref(false), () => {
+      if (!states.length) early += 1;
+      return states[0]?.value ?? false;
+    });
+    states.push(ref(false));
+    return result;
+  });
+  try {
+    assert.equal(early, 0, "the app asked for a state that does not exist yet");
+    states[0]!.value = true;
+    await settle();
+    assert.equal(closed, 1, "the fill window stays open over the first steps");
+  } finally { mounted.unmount(); }
+});
+
 test("Cmd+N on macOS respects onboarding the same way", async () => {
   const calls: string[] = [];
   const mounted = mount("darwin", { blocking: true }, calls);
