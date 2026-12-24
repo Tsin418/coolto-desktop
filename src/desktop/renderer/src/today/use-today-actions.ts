@@ -8,8 +8,8 @@ import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { announce } from "../lib/announce";
 import { desktopApi } from "../lib/desktop-api";
-import { followedUpWork, giveUpWork, wrapUpWork } from "./today-bulk-work";
-import { missedWork, outcomeWork, type InterviewOutcome } from "./today-interview-work";
+import { acceptWork, followedUpWork, giveUpWork, wrapUpWork } from "./today-bulk-work";
+import { awaitOfferWork, missedWork, outcomeWork, type InterviewOutcome } from "./today-interview-work";
 import { saveNote, saveReminder } from "./today-writes";
 
 /** What was just done, and how to take it back; the row it was done on is gone by then. */
@@ -18,6 +18,8 @@ export interface TodayDone {
   undo?: () => Promise<void>;
   /** The application to open for what comes after, such as writing down the next round. */
   next?: string;
+  /** The application whose last round may be over: waiting for the offer is the other thing to do next. */
+  offer?: string;
   /** The round that just ended; the details open at the schedule, next to it. */
   round?: string;
   /** Says what did not work; it stays until it is closed. */
@@ -78,6 +80,9 @@ export function useTodayActions(reload: () => Promise<void>) {
   const missInterview = (item: Ended, reason: CancelReason) =>
     run([item.interview.id], () => missedWork(item, reason));
 
+  const awaitOffer = (applicationId: string, round: string) =>
+    run([round], () => awaitOfferWork(applicationId, round));
+
   const writeReview = ({ application, interview }: TodayResult, content: string) => run([interview.id], async () => {
     await saveNote(application.id, { interviewRoundId: interview.id, noteType: "interview", content });
     return { text: translate("复盘已保存到这一轮面试") };
@@ -109,6 +114,8 @@ export function useTodayActions(reload: () => Promise<void>) {
     return { text: translate(muted ? "这个截止时间不再提醒" : "会在截止前 1 天和当天早上提醒") };
   });
 
+  const acceptOffer = (offer: ApplicationRecord) => run([offer.id], () => acceptWork(offer));
+
   /** Declines the other offers and calls off the other interviews, after one offer was accepted. */
   const wrapUp = (offers: readonly ApplicationRecord[], interviews: OfferWrapUp["interviews"]) =>
     run([...offers.map(({ id }) => id), ...interviews.map((item) => item.interview.id)],
@@ -132,7 +139,7 @@ export function useTodayActions(reload: () => Promise<void>) {
     busy: shallowReadonly(busy), done: shallowReadonly(done), error: shallowReadonly(error),
     /** What was done, and its 撤销, may be waiting behind an error. */
     dismiss: () => { if (error.value) error.value = undefined; else done.value = undefined; },
-    finishInterview, finishReminder, giveUp, markFollowedUp, missInterview, mute, muteDeadline, snooze, undo,
+    acceptOffer, awaitOffer, finishInterview, finishReminder, giveUp, markFollowedUp, missInterview, mute, muteDeadline, snooze, undo,
     use, wrapUp, writeReview,
   };
 }

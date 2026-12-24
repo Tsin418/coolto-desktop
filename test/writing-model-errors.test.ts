@@ -13,9 +13,10 @@ registerHooks({
 });
 
 const used: string[] = [];
+const saved = [{ baseUrl: "https://api.moonshot.cn/v1" }];
 (globalThis as { window?: unknown }).window = { coolto: {
   aiProvider: {
-    get: async () => ({ baseUrl: "https://api.deepseek.com/v1", hasApiKey: true, others: [{ baseUrl: "https://api.moonshot.cn/v1" }] }),
+    get: async () => ({ baseUrl: "https://api.deepseek.com/v1", hasApiKey: true, others: saved }),
     use: async (baseUrl: string) => { used.push(baseUrl); },
   },
 } };
@@ -45,4 +46,17 @@ test("outside the chat no new chat is offered, and another trouble stays a plain
   await settle();
   assert.deepEqual(buttons(plain.root), []);
   plain.unmount();
+});
+
+test("with several saved services only the one used last is offered until the others are asked for", async (t) => {
+  saved.push({ baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1" }, { baseUrl: "https://api.openai.com/v1" });
+  t.after(() => { saved.length = 1; });
+  const { root, unmount } = mountSfc(await loadComponent("WritingError"), { message: MODEL_TRANSIENT_ERROR });
+  await settle();
+  const switches = () => buttons(root).filter((label) => label.endsWith("继续"));
+  assert.equal(switches().length, 1);
+  root.byTag("button").find((button) => button.text.trim() === "其他服务")!.props.onClick({});
+  await settle();
+  assert.equal(switches().length, 3);
+  unmount();
 });

@@ -105,7 +105,7 @@ function go(): void {
         <MailFoundNotices :api="desktopApi" :now="trackerNow" :offer="setup.hasApplications" :tail="tail" @open="emit('pasteNotice', $event)" />
         <TodayWrapUp v-if="agenda.wrapUp" :wrap-up="agenda.wrapUp" :busy="busy" :now="trackerNow"
           @open="emit('openApplication', $event)" @close="actions.wrapUp" />
-        <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow"
+        <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow" :by-hand="!setup.aiReady"
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"
           @join="join" @copy="copy" @mute="actions.mute" />
@@ -129,7 +129,7 @@ function go(): void {
     </div>
 
     <TodayDoneBar :done="done" :error="saveError" :next-label="$t('记下一轮')"
-      @next="emit('openApplication', $event, done?.round)" @undo="actions.undo" @dismiss="actions.dismiss" />
+      @next="emit('openApplication', $event, done?.round)" @wait="actions.awaitOffer" @undo="actions.undo" @dismiss="actions.dismiss" />
   </section>
 </template>
 

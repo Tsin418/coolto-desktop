@@ -36,6 +36,14 @@ export function undoAll(steps: (() => Promise<unknown>)[]): () => Promise<void> 
   };
 }
 
+export async function acceptWork(offer: ApplicationRecord): Promise<TodayDone> {
+  const before = await saveOfferDecision(offer.id, "accepted");
+  return {
+    text: translateFormat("已记为接受 {company} 的 Offer，记得回复对方", { company: offer.companyName }),
+    undo: () => restoreOffer(offer.id, before),
+  };
+}
+
 export async function wrapUpWork(
   offers: readonly ApplicationRecord[], interviews: OfferWrapUp["interviews"],
 ): Promise<TodayDone> {

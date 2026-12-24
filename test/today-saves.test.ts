@@ -116,7 +116,7 @@ test("every button saves, and 撤销 brings back what was there", async () => {
   await world.reminders.markDelivered(reminder.id, at(-0.9));
   const before = await world.reminders.get(reminder.id);
   const page = await open();
-  for (const [button, status] of [["没通过", "rejected"], ["进入下一轮", "interviewing"], ["还在等", "applied"]] as const) {
+  for (const [button, status] of [["没通过", "rejected"], ["通过", "interviewing"], ["还在等", "applied"]] as const) {
     await page.click(button);
     assert.deepEqual([await world.statuses(), (await world.interviews.get(interview.id)).status], [[`云帆 ${status}`], "completed"], button);
     await page.click("撤销");
@@ -137,8 +137,8 @@ test("going on to the next round is news: the application is not called silent r
   const world = await setup();
   await world.interview(await world.apply("云帆", 30 * DAY, "screening", "interviewing"), -6 * DAY);
   const page = await open();
-  await page.click("进入下一轮");
-  assert.ok(page.has("已进入下一轮"));
+  await page.click("通过");
+  assert.ok(page.has("已记为通过"));
   assert.ok(!page.has("该跟进的投递"), page.root.text);
   page.unmount();
   world.store.close();
@@ -471,6 +471,23 @@ test("a folded list of what to wrap up is shown first and only then closed", asy
   page.buttons("确认收尾 5 项")[0]!.props.onClick({ detail: 0 });
   await until(() => page.has("记得告诉对方你的决定"));
   assert.equal(await canceled(), 5);
+  page.unmount();
+  world.store.close();
+});
+
+test("after a pass, waiting for the offer leaves a reminder that can be taken back", async () => {
+  const world = await setup();
+  const id = await world.apply("云帆", DAY);
+  await world.interview(id, -5);
+  const page = await open();
+  await page.click("通过");
+  await page.click("等 Offer，7 天后提醒我");
+  await until(() => page.has("7 天后提醒你问结果"));
+  const [reminder] = await world.reminders.list(id);
+  assert.equal(reminder.title, "问一下 Offer 的结果");
+  assert.equal(Math.round((Date.parse(reminder.remindAt) - Date.now()) / (DAY * HOUR)), 7);
+  await page.click("撤销");
+  assert.deepEqual(await world.reminders.list(id), []);
   page.unmount();
   world.store.close();
 });

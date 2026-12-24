@@ -8,7 +8,7 @@ import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { EnqueueMutation } from "../sync/local-sync-types.js";
 import { liveEntities } from "../sync/readable-records.js";
 
-type JobFacts = Pick<ApplicationCreateInput, "companyName" | "roleName" | "targetUrl">;
+type JobFacts = Pick<ApplicationCreateInput, "companyName" | "roleName" | "targetUrl" | "history">;
 
 /** A job the user applied for without saving it: its description is still to be added. */
 export interface NewApplicationJob {
@@ -23,7 +23,7 @@ export function newApplicationJob(value: JobFacts): NewApplicationJob {
     id: createUuidV7(), operationId: createUuidV7(),
     input: {
       title: value.roleName.trim(), company: value.companyName.trim(), rawText: "",
-      sourceKind: "manual", sourceUrl: webLink(value.targetUrl),
+      sourceKind: value.history ? "sheet" : "manual", sourceUrl: webLink(value.targetUrl),
     },
   };
 }

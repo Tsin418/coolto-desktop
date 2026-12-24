@@ -39,7 +39,7 @@ export function createResumeUploadApprovalDraft(payload: ResumeUploadPayload): A
     scopeKey: `${BROWSER_RESUME_UPLOAD_ACTION}:${payload.tabId}:${payload.fillId}`,
     risk: "external",
     title: "上传简历到当前网页",
-    description: "接受后，这份简历会放进当前网页的文件栏。很多网站会立即开始上传。",
+    description: "确认后，这份简历会放进当前网页的文件栏。很多网站会立即开始上传。",
     preview: {
       summary: [
         { label: "文件", value: payload.filename },
@@ -50,7 +50,7 @@ export function createResumeUploadApprovalDraft(payload: ResumeUploadPayload): A
         { label: "文件栏", value: payload.fieldLabel },
       ],
       warnings: [
-        ...(payload.shortfalls?.length ? ["这份简历未达标。接受后，网站收到的就是它现在的样子。"] : []),
+        ...(payload.shortfalls?.length ? ["这份简历未达标。确认后，网站收到的就是它现在的样子。"] : []),
         "只会放入这一个文件，不会提交申请。",
       ],
     },

@@ -14,6 +14,8 @@ import ApplicationStatsBar from "./ApplicationStatsBar.vue";
 import ApplicationTrackerDialogs from "./ApplicationTrackerDialogs.vue";
 import ApplicationTrackerStage from "./ApplicationTrackerStage.vue";
 import { provideInterviewClashes } from "../tracker/interview-clash-warnings";
+import { useBoardOutcomes } from "../tracker/use-board-outcomes";
+import TodayDoneBar from "../today/TodayDoneBar.vue";
 import { useBatchSelection } from "../tracker/use-batch-selection";
 import { useTrackerLiveRefresh } from "../tracker/use-tracker-live-refresh";
 import { useTrackerOverview } from "../tracker/use-tracker-overview";
@@ -61,6 +63,7 @@ const selection = useBatchSelection({
   interviews: () => overview.snapshot.value.interviews,
 });
 provideInterviewClashes(() => overview.snapshot.value.interviews, () => tracker.applications.value);
+const outcomes = useBoardOutcomes(page, overview, childrenChanged);
 useEscapeLayer(() => Boolean(selection.ids.value), selection.stop);
 const comparing = ref(false);
 
@@ -196,6 +199,8 @@ function prepareInterview(): void {
 
     <ApplicationActionBar :selection="selection" :change="statusChange" :busy="tracker.busy.value"
       :removed="page.removed.value" @undo-delete="page.undoDelete" @dismiss-removed="page.removed.value = undefined" />
+    <TodayDoneBar :done="outcomes.done.value" :error="outcomes.error.value" :next-label="$t('记下一轮')"
+      @next="outcomes.next($event)" @wait="outcomes.awaitOffer" @undo="outcomes.undo()" @dismiss="outcomes.dismiss()" />
     <ApplicationTrackerDialogs v-model:comparing="comparing" :page="page" :overview="overview" :recovery="recovery" />
     <SheetImportDialog v-if="sheetOpen" :applications="tracker.applications.value" @close="sheetOpen = false" />
     <MailUpdateDialog v-if="mailOpen" :api="desktopApi" @close="mailOpen = false"

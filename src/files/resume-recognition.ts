@@ -13,6 +13,7 @@ const PHONE = /(?<!\d)(?:1[3-9]\d(?:[\s-]?\d){8}|0\d{2,3}-\d{7,8}|\+\d{1,3}[\s-]
 
 /** A resume can use these words inside a job; without a period of time in it, it is a posting or a form. */
 const POSTING_WORDS = /(?:岗位|工作|职位)(?:职责|描述|内容|详情)|招聘|诚聘|急聘|应聘|投递|薪资|薪酬|月薪|年薪|responsibilities|we(?: are|'re) (?:hiring|looking)|\d\+?\s*(?:years|yrs)|\b(?:hr|jobs?|careers?|recruit\w*)@/iu;
+const POSTING_ASKS = /(?:岗位|工作|职位)(?:职责|描述|要求|详情)|招聘|诚聘|急聘|we(?: are|'re) (?:hiring|looking)|job description/iu;
 const PERIOD = /(?:19|20)\d{2}(?:\s*[./年-]\s*\d{1,2}(?!\d)\s*[月日]?){0,2}\s*年?\s*(?:-|–|—|~|至|到|to)\s*(?:[a-z]{3,9}\.?\s*|\d{1,2}\s*[./]\s*)?(?:(?:19|20)\d{2}|至今|现在|今|present|now|current)/iu;
 
 /** "一、", "(二)", "3." and "II." in front of a heading. */
@@ -44,6 +45,18 @@ export function looksLikeResume(input: string): boolean {
   }
   // "教育背景：某某大学" also stands in a letter; a resume has at least one section of its own.
   return found.size >= 2 && sections > 0;
+}
+
+/** What an employer wrote, not the user: the headings of a posting, or its words and no time of the user's own. */
+export function looksLikeJobPosting(input: string): boolean {
+  const text = input.normalize("NFKC");
+  if (looksLikeResume(text)) return false;
+  // "任职要求" and its like head no part of a resume, so the dates beside them are the posting's own.
+  const headed = text.split(/\n/u).some((line) => {
+    const { alone, before } = headingsOf(line);
+    return [...alone, ...before].some((heading) => JOB_POSTING.test(heading));
+  });
+  return headed || !PERIOD.test(text) && POSTING_ASKS.test(text);
 }
 
 function kindOf(heading: string): "education" | "work" | "other" | undefined {

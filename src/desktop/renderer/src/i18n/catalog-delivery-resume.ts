@@ -19,8 +19,6 @@ export const deliveryResumeMessages: Record<string, string> = {
   "更多投递文件操作": "More delivery-file actions",
   "删除本机文件": "Delete local file",
   "可用于任何岗位": "Available for any role",
-  "不会判断相关性，也不会参与任何简历生成、修改或复用。":
-    "Coolto will not judge relevance or use this file in resume generation, editing, or reuse.",
   "本地文件": "Local file",
   "原文件名": "Original filename",
   "格式与大小": "Format and size",

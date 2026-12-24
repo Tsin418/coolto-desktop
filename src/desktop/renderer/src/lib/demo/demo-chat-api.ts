@@ -84,6 +84,8 @@ export function createDemoChatApis(draft: ResumeDraftDetail, now: Date) {
     return structuredClone(attachment);
   };
   const attachmentApi: DesktopApi["attachments"] = {
+    resumeKind: async () => "resume",
+    keepOriginal: async () => ({ title: "产品经理简历" }),
     list: async (id) => {
       const attachment = attachments.get(id);
       return attachment ? [structuredClone(attachment)] : [];

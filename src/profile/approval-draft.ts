@@ -55,8 +55,8 @@ export function createProfileUpdateApprovalDraft(
     risk: "write",
     title: proposal.kind === "accept_server" ? "采用个人资料的另一版本" : "更新个人资料",
     description: proposal.kind === "accept_server"
-      ? "接受后将用另一版本替换当前个人资料。"
-      : "接受后保存在这台电脑上的个人资料里。",
+      ? "确认后将用另一版本替换当前个人资料。"
+      : "确认后保存在这台电脑上的个人资料里。",
     preview: {
       summary: [
         { label: "待更新字段", value: `${profileFields.length + items.length} 项` },

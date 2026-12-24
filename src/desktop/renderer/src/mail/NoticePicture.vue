@@ -12,8 +12,8 @@ defineEmits<{ recognize: []; clear: [] }>();
     <button type="button" class="small-secondary-button" :disabled="reading" data-testid="notice-picture-read"
       @click="$emit('recognize')">
       <component :is="reading ? LoaderCircle : ScanText" :size="14" :class="{ spin: reading }" aria-hidden="true" />
-      {{ reading ? $t('正在识别图片里的文字…') : $t('识别图片里的文字') }}</button>
-    <button type="button" class="icon-button" :aria-label="$t('移除图片')" :title="$t('移除图片')" @click="$emit('clear')">
+      {{ reading ? $t('正在识别图片里的文字…') : error ? $t('重新识别') : $t('识别图片里的文字') }}</button>
+    <button type="button" class="icon-button" :aria-label="reading ? $t('取消识别') : $t('移除图片')" :title="reading ? $t('取消识别') : $t('移除图片')" @click="$emit('clear')">
       <X :size="14" aria-hidden="true" /></button>
     <p class="loop-field-note">{{ $t('在这台电脑上识别，不用连模型，图片不会发送出去。') }}</p>
   </div>

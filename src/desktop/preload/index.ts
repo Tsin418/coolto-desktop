@@ -51,6 +51,8 @@ const api: DesktopApi = {
       ipcRenderer.invoke("attachments:remove", input),
     restore: (input: AttachmentRemoveInput) =>
       ipcRenderer.invoke("attachments:restore", input),
+    resumeKind: (input) => ipcRenderer.invoke("attachments:resume-kind", input),
+    keepOriginal: (input) => ipcRenderer.invoke("attachments:keep-original", input),
   },
   resumeDrafts: {
     list: () => ipcRenderer.invoke("resume-drafts:list"),

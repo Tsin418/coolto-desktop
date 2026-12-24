@@ -113,6 +113,9 @@ export interface DesktopApi {
     remove(input: AttachmentRemoveInput): Promise<void>;
     /** The file of a sent message again; nothing when the app was restarted since. */
     restore(input: AttachmentRemoveInput): Promise<DesktopAttachment | undefined>;
+    /** Whether an attached PDF or Word file is a posting; nothing for any other file. */
+    resumeKind(input: AttachmentRemoveInput): Promise<"resume" | "job" | undefined>;
+    keepOriginal(input: AttachmentRemoveInput): Promise<{ title: string }>;
   };
   resumeDrafts: {
     list(): Promise<ResumeDraftSummary[]>;

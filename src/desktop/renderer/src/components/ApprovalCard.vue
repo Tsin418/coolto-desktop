@@ -20,6 +20,7 @@ import { approvalFieldValue } from "../app/approval-field-value";
 import { translate, translateFormat } from "../i18n/locale";
 import { translateSentences } from "../i18n/host-sentences";
 import { approvalAcceptSelection } from "./approval-selection";
+import { approvalAcceptLabel } from "./approval-accept-label";
 import { useApprovalChoices } from "./use-approval-choices";
 import ApprovalItems from "./ApprovalItems.vue";
 
@@ -45,12 +46,12 @@ const { selectedCandidates, selectedProfileFields, profileValues } = useApproval
 const severalJobs = computed(() =>
   props.request.actionType === "jd.save" && Boolean(props.request.preview.items?.some((item) => item.id)));
 const acceptLabel = computed(() => {
-  if (props.busy) return translate("正在执行…");
+  if (props.busy) return translate("正在处理…");
   return severalJobs.value
-    ? translateFormat("保存 {count} 个岗位", { count: selectedCandidates.value.length }) : translate("接受并执行");
+    ? translateFormat("保存 {count} 个岗位", { count: selectedCandidates.value.length }) : translate(approvalAcceptLabel(props.request));
 });
 const status = computed(() => {
-  if (props.busy) return translate("正在执行，请稍候…");
+  if (props.busy) return translate("正在处理，请稍候…");
   if (props.growing) return translate("还在整理，马上就能确认");
   if (severalJobs.value && !selectedCandidates.value.length) return translate("请至少勾选一个要保存的岗位");
   return translate("等你确认后继续");
@@ -187,7 +188,7 @@ keepCardInput(() => props.request.id, [customOpen, customText, selectedCandidate
         @click="openCustom"
       >
         <MessageSquareText :size="16" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ $t('自定义回答') }}</span>
+        <span>{{ $t('我想改一下') }}</span>
       </button>
     </div>
 
@@ -206,7 +207,7 @@ keepCardInput(() => props.request.id, [customOpen, customText, selectedCandidate
           :disabled="!customText.trim() || busy"
           @click="submitCustom"
         >
-          {{ $t('提交') }}
+          {{ $t('发给助手') }}
         </button>
       </div>
     </div>

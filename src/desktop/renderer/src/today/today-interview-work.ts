@@ -5,7 +5,7 @@ import { desktopApi } from "../lib/desktop-api";
 import { cancelNote, type CancelReason } from "../tracker/cancel-reasons";
 import { undoAll } from "./today-bulk-work";
 import { jobName } from "./today-text";
-import { moveTo, saveInterview, saveNote, transition } from "./today-writes";
+import { deleteReminder, moveTo, saveInterview, saveNewReminder, saveNote, transition } from "./today-writes";
 import type { TodayDone } from "./use-today-actions";
 
 export type InterviewOutcome = "advanced" | "rejected" | "waiting";
@@ -26,9 +26,23 @@ export async function outcomeWork({ application, interview }: Ended, outcome: In
   }
   return {
     text: translateFormat(OUTCOME_TEXT[outcome], { job: jobName(application) }),
-    ...(outcome === "advanced" ? { next: application.id, round: interview.id } : {}),
+    ...(outcome === "advanced" ? { next: application.id, round: interview.id, offer: application.id } : {}),
     // Taken back from the last one on: the status of the application first.
     undo: undoAll([() => saveInterview(interview, interview.status), ...moves ? [moveBack] : []]),
+  };
+}
+
+const OFFER_WAIT_DAYS = 7;
+
+/** After the last round: a reminder of the user's own, so the answer is not forgotten. */
+export async function awaitOfferWork(applicationId: string, round: string, now = Date.now()): Promise<TodayDone> {
+  const id = await saveNewReminder(applicationId, {
+    interviewRoundId: round, title: translate("问一下 Offer 的结果"), status: "scheduled", deliveredAt: null,
+    remindAt: new Date(now + OFFER_WAIT_DAYS * 86_400_000).toISOString(),
+  });
+  return {
+    text: translateFormat("{count} 天后提醒你问结果", { count: OFFER_WAIT_DAYS }),
+    undo: () => deleteReminder(id),
   };
 }
 
@@ -50,7 +64,7 @@ export async function missedWork({ application, interview }: Ended, reason: Canc
 }
 
 const OUTCOME_TEXT: Record<InterviewOutcome, string> = {
-  advanced: "已进入下一轮：{job}。时间定了就记上，或直接粘贴通知",
+  advanced: "已记为通过：{job}。下一轮时间定了就记上，或直接粘贴通知",
   rejected: "已记为没通过：{job}",
   waiting: "已记下：{job} 还在等结果",
 };

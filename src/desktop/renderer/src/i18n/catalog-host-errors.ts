@@ -1,7 +1,7 @@
 /** Why an action of the user was refused or failed, as the main process words it. */
 export const hostErrorMessages: Record<string, string> = {
   "待决策操作不存在、已失效或已处理": "This card has expired or was already decided",
-  "自定义回答不能为空": "The answer cannot be empty",
+  "想改的内容不能为空": "Write what to change first",
   "模型调用失败": "The model request failed",
   // Chats
   "另一个对话正在回复，请等待完成或先停止": "Another chat is replying. Wait for it to finish, or stop it first",

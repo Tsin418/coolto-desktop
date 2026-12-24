@@ -74,7 +74,7 @@ export class ApprovalManager {
     signal?: AbortSignal,
   ): Promise<void> {
     if (decision.type === "custom" && !decision.text.trim()) {
-      throw new Error("自定义回答不能为空");
+      throw new Error("想改的内容不能为空");
     }
     const pending = this.store.get(requestId);
     const executor = this.executors.get(

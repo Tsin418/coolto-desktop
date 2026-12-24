@@ -16,7 +16,7 @@ export function createResumePdfExportApprovalDraft(
     risk: "write",
     title: "导出简历 PDF",
     description:
-      "接受后选择保存位置，再按预览的版式生成 PDF。",
+      "确认后选择保存位置，再按预览的版式生成 PDF。",
     preview: {
       summary: [
         { label: "简历", value: payload.title },

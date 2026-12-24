@@ -20,7 +20,7 @@ import { jdFormInput, normalizeJdForm } from "./jd-change-mapping.js";
 import type { JdSyncStore } from "./jd-sync-store.js";
 
 type JobStore = Pick<LocalSyncStore, "getEntity" | "listEntities">;
-interface StoredProposal { view: JdWriteProposal; localVersion: number | null; from?: "browser" }
+interface StoredProposal { view: JdWriteProposal; localVersion: number | null; from?: "browser" | "search" | "pasted" | "imported" }
 
 const JOB_CHANGED = "岗位已变化，请重新检查后再确认";
 const JOB_IN_USE = "这个岗位已有投递记录，不能删除。可以改为归档，投递记录会保留。";
@@ -32,7 +32,8 @@ export class JdProposalService {
   public constructor(private readonly store: JobStore, private readonly jds: JdSyncStore) {}
 
   /** `from` is for the host only: where a new job was taken from. */
-  public async prepareCreate(input: JdFormInput, from?: "browser"): Promise<JdWriteProposal> {
+  public async prepareCreate(input: JdFormInput, host?: "browser" | "search"): Promise<JdWriteProposal> {
+    const from = host ?? input.sourceKind;
     const next = normalizeJdForm(input);
     const view = this.#add("create", null, next, await this.#duplicate(next));
     if (from) this.#proposals.get(view.id)!.from = from;

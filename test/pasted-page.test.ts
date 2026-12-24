@@ -58,3 +58,16 @@ test("a link, several links, a description and a whole page each take their own 
   // A clipboard that cannot be asked costs only the address.
   assert.equal((await seedFromText(page.text, async () => { throw new Error("no"); }))?.fields?.sourceUrl, "");
 });
+
+// The name stands alone with the funding stage and the headcount under it, and was not read.
+test("the employer is read above its funding stage and headcount, which are not names", () => {
+  const page = (card: string[]) => readPastedPage(["首页", "职位", "消息", "测试工程师", "15-20K", "成都", "收藏", "立即沟通",
+    "职位描述", "工作内容：", "1. 编写测试用例", "任职要求：", "1. 熟悉接口测试", ...card, "相似职位", "运维工程师", "10-15K"].join("\n"))?.company;
+  assert.equal(page(["青橙互娱", "已上市", "1000-9999人"]), "青橙互娱");
+  assert.equal(page(["青橙互娱", "互联网", "不需要融资", "少于15人"]), "青橙互娱");
+  assert.equal(page(["青橙互娱", "移动互联网 / B轮 / 100-499人"]), "青橙互娱");
+  assert.equal(page(["青橙互娱 / 已上市 / 10000人以上"]), "青橙互娱");
+  assert.equal(page(["已上市", "1000-9999人"]), "");
+  assert.equal(page(["公司规模：1000-9999人", "已上市"]), "");
+  assert.equal(page(["青橙互娱", "天使轮", "20-99人", "其他推荐", "蓝杉网络", "A轮", "100-499人"]), "", "two employers");
+});

@@ -22,8 +22,8 @@ export function createMailUpdateApprovalDraft(view: MailUpdateView): ApprovalDra
     risk: "external",
     title: view.applicationId ? TITLES[view.source] : "添加投递并记录进展",
     description: view.applicationId
-      ? "请对照原文核对岗位、状态和时间。接受后只更新这台电脑上的投递记录。"
-      : "「投递与面试」里还没有这个岗位。接受后先添加一条投递，岗位描述可以以后再补。",
+      ? "请对照原文核对岗位、状态和时间。确认后只更新这台电脑上的投递记录。"
+      : "「投递与面试」里还没有这个岗位。确认后先添加一条投递，岗位描述可以以后再补。",
     preview: mailUpdatePreview(view),
   };
 }

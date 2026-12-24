@@ -38,7 +38,7 @@ const RULES: readonly Rule[] = [
   { codes: ["sentence_punctuation"], reason: "有要点末尾多了标点",
     nextStep: "可以在预览中删掉末尾的标点，或让助手修改。" },
   { codes: ["augmented_confirmation_pending"], reason: "有 AI 补写的内容等你确认",
-    nextStep: "在聊天的确认卡中接受或拒绝即可。" },
+    nextStep: "在聊天里的确认卡上决定即可。" },
   // From here on the resume is usable as it is, so these never hide a reason above.
   { codes: ["page_underfilled"], reason: "内容还没写满一页",
     nextStep: "可以在聊天中补充真实经历；没有更多材料时，直接告诉助手。也可以在预览中修改要点；想让版面更匀称，可以点预览里的“适应页面”。",

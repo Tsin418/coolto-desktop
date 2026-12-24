@@ -22,13 +22,13 @@ export const applicationsMessages: Record<string, string> = {
     "This original resume was deleted from this computer. Only its name is kept here.",
   "查看岗位": "View job",
   // The card in the chat
-  "请核对公司、岗位和时间。接受后存进投递记录，同时建好这个岗位，描述可以之后再补。不会向招聘方发送任何内容。":
-    "Check the company, role and time. Accepting saves the application and the job; you can add its description later. Nothing is sent to the employer.",
-  "请核对岗位、简历和时间。接受后存进投递记录，不会向招聘方发送任何内容。":
-    "Check the job, resume and time. Accepting saves the application. Nothing is sent to the employer.",
+  "请核对公司、岗位和时间。确认后存进投递记录，同时建好这个岗位，描述可以之后再补。不会向招聘方发送任何内容。":
+    "Check the company, role and time. Confirming saves the application and the job; you can add its description later. Nothing is sent to the employer.",
+  "请核对岗位、简历和时间。确认后存进投递记录，不会向招聘方发送任何内容。":
+    "Check the job, resume and time. Confirming saves the application. Nothing is sent to the employer.",
   "用到的简历": "Resume used",
   "没有填写": "Not given",
-  "这个岗位已经有投递记录，确认是又投了一次再接受。":
+  "这个岗位已经有投递记录，确认是又投了一次再确认。":
     "This job already has an application. Accept only if you applied again.",
   // What the host refuses
   "请填写公司和岗位": "Enter the company and the role",

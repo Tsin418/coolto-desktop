@@ -70,10 +70,14 @@
   max-width: calc(100% - 48px); margin-inline: auto; padding: 6px 8px 6px 16px; border-radius: 12px;
   background: var(--surface-float); box-shadow: var(--shadow-menu); font-size: 13px; }
 .today-done p { margin: 0; overflow-wrap: anywhere; }
+/* With three things to do, the text gives way; a button does not break in the middle of a word. */
+.today-done button { flex: none; white-space: nowrap; }
 .today-done .today-failed { color: var(--danger); }
 .today-tick { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--text); cursor: pointer; }
 /* In the application details it stands under the interviews instead of floating. */
 .tracker-child-sections .today-done { position: static; max-width: 100%; margin: 8px 0 0; flex-wrap: wrap; }
+.tracker-card-outcome { padding: 0 10px 8px; margin-top: 0; }
+.tracker-card-outcome > span { flex-basis: 100%; color: var(--muted); }
 .interview-outcome { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
 
 @media (max-width: 820px) { .today-view .today-sidebar-button { display: grid; }

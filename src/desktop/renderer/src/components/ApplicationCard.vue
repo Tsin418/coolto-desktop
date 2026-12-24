@@ -12,6 +12,8 @@ import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } 
 import { translate } from "../i18n/locale";
 import { shortDate } from "../lib/short-date";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
+import InterviewOutcomeButtons from "../today/InterviewOutcomeButtons.vue";
+import { useInterviewOutcomes } from "../tracker/interview-outcomes";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
 
 const props = defineProps<{
@@ -38,6 +40,9 @@ const offerFacts = computed(() => {
 });
 const nextInterview = computed(() => upcomingInterview(props.interviews, trackerNow.value));
 const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value));
+const outcomes = useInterviewOutcomes();
+/** A round that is over and waits for its result. */
+const ended = computed(() => outcomes ? props.interviews.find((item) => outcomes.asks(item)) : undefined);
 
 defineEmits<{
   open: [];
@@ -97,6 +102,11 @@ function dateLabel(value: string | null): string {
         </span>
       </div>
     </button>
+    <div v-if="ended && outcomes && !selecting" class="interview-outcome tracker-card-outcome" role="group" :aria-label="`${application.companyName} · ${$t('这场面试结果如何')}`">
+      <span>{{ $tf('第 {round} 轮结果', { round: ended.roundNumber }) }}</span>
+      <InterviewOutcomeButtons :busy="busy || outcomes.busy.value.has(ended.id)"
+        @finish="outcomes.finish(ended, $event)" @missed="outcomes.missed(ended, $event)" />
+    </div>
     <footer v-if="!selecting" class="tracker-card-actions">
       <ApplicationStatusMenu
         :status="application.status"

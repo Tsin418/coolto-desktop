@@ -70,7 +70,7 @@ function approvalDraft(
     risk: "write",
     title: "确认补充事实",
     description:
-      "以下内容没有在你本轮消息中逐字出现。接受后会追加到对应经历，并可用于简历；拒绝则不会写入经历或简历。",
+      "以下内容没有在你本轮消息中逐字出现。确认后会追加到对应经历，并可用于简历；拒绝则不会写入经历或简历。",
     preview: {
       summary: [{ label: "待更新经历", value: "1 条" }],
       items: [{

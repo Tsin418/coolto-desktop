@@ -67,7 +67,10 @@
 .offer-compare-table { flex: 1 1 auto; min-height: 90px; margin: 12px 0; overflow: auto; }
 .offer-compare .dialog-actions { margin-top: 0; }
 .offer-compare-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-float); }
-.offer-compare-table thead button { margin-top: 6px; min-height: 26px; padding: 0 10px; display: block; font-size: 11.5px; font-weight: 500; }
+.offer-compare-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.offer-compare-table thead button { min-height: 26px; padding: 0 10px; font-size: 11.5px; font-weight: 500; }
+.offer-compare-wrap { margin: 0 0 12px; max-height: 220px; overflow: auto; }
+.offer-compare .today-done { position: static; max-width: 100%; margin: 0 0 12px; flex-wrap: wrap; }
 .offer-compare-table table { min-width: 100%; border-collapse: collapse; font-size: 12px; }
 .offer-compare-table th,
 .offer-compare-table td { min-width: 150px; max-width: 280px; padding: 9px 12px 9px 0; text-align: left; vertical-align: top; }

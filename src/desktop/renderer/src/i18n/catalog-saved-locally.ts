@@ -73,14 +73,14 @@ export const savedLocallyMessages: Record<string, string> = {
   "保存问题不存在或已经处理": "This save problem no longer exists or is already resolved.",
   "请先处理个人资料的保存问题": "Resolve the save problem of your profile first.",
   "采用个人资料的另一版本": "Use the other version of your profile",
-  "接受后将用另一版本替换当前个人资料。": "Accepting replaces your current profile with the other version.",
-  "接受后保存在这台电脑上的个人资料里。": "Accepting saves this to the profile on this computer.",
-  "接受后保存在这台电脑上，之后的新任务会照做；已生成的简历、投递记录和历史对话不会改变。":
-    "Accepting saves this on this computer. New tasks follow it; existing resumes, applications and conversations do not change.",
-  "接受后从这台电脑上删除，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。":
-    "Accepting deletes this from this computer. New tasks no longer follow it; existing resumes, applications and conversations do not change.",
-  "接受后停用，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。":
-    "Accepting turns this off. New tasks no longer follow it; existing resumes, applications and conversations do not change.",
+  "确认后将用另一版本替换当前个人资料。": "Confirming replaces your current profile with the other version.",
+  "确认后保存在这台电脑上的个人资料里。": "Confirming saves this to the profile on this computer.",
+  "确认后保存在这台电脑上，之后的新任务会照做；已生成的简历、投递记录和历史对话不会改变。":
+    "Confirming saves this on this computer. New tasks follow it; existing resumes, applications and conversations do not change.",
+  "确认后从这台电脑上删除，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。":
+    "Confirming deletes this from this computer. New tasks no longer follow it; existing resumes, applications and conversations do not change.",
+  "确认后停用，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。":
+    "Confirming turns this off. New tasks no longer follow it; existing resumes, applications and conversations do not change.",
   "采用长期偏好的另一版本": "Use the other version of this long-term preference",
   "所有示例数据、临时简历和示例浏览器页面都会清理。你的正式数据不会受到影响，之后将直接进入 Coolto 首页。":
     "All sample data, temporary resumes and sample browser pages will be cleaned up. Your own data is not affected, and you will go straight to the Coolto home page.",
@@ -91,8 +91,8 @@ export const savedLocallyMessages: Record<string, string> = {
   "经历已保存": "Experience saved",
   "版本记录读取失败，请重试。当前正文可正常使用。":
     "The version history could not be read. Try again. The current content works as usual.",
-  "另一版本已经删除这条经历；接受后当前内容也会从我的经历移除。":
-    "The other version deleted this experience. Accepting also removes the current content from your experiences.",
+  "另一版本已经删除这条经历；确认后当前内容也会从我的经历移除。":
+    "The other version deleted this experience. Confirming also removes the current content from your experiences.",
   "本地内容会保存为一条新的独立经历，原经历按另一版本处理。":
     "Your content is saved as a new, separate experience, and the original follows the other version.",
   "请先处理保存问题": "Resolve the save problem first",

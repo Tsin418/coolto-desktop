@@ -71,8 +71,8 @@ test("a task asks for the page with the same card, waits, and may write once it 
   assert.equal(value.seen[2], undefined);
   const card = value.card()!;
   assert.deepEqual(card.preview.summary, [
-    { label: "操作意图", value: "填写申请表" },
-    { label: "作用站点", value: "https://jobs.example" },
+    { label: "要做什么", value: "填写申请表" },
+    { label: "哪个网站", value: "https://jobs.example" },
     { label: "页面标题", value: "后端工程师申请" },
   ]);
   assert.equal(card.taskId, value.task.id);

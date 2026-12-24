@@ -1,13 +1,37 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, shallowRef } from "vue";
 
-import type { ApplicationOffer, ApplicationRecord } from "@desktop/types";
+import type { ApplicationOffer, ApplicationRecord, InterviewRound } from "@desktop/types";
 import { emptyOffer } from "../../../../tracker/offer";
+import { offerWrapUp } from "../../../../tracker/offer-wrap-up.js";
 import { useEscapeLayer } from "../composables/use-escape-layer";
+import TodayDoneBar from "../today/TodayDoneBar.vue";
+import TodayWrapUp from "../today/TodayWrapUp.vue";
+import { useTodayActions } from "../today/use-today-actions";
 import { dayText, OFFER_DECISION_LABELS, replyByLabel, monthlyLabel, PAY_RULE, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
 
-const props = defineProps<{ applications: ApplicationRecord[] }>();
-const emit = defineEmits<{ close: []; edit: [application: ApplicationRecord] }>();
+const props = defineProps<{
+  applications: ApplicationRecord[];
+  /** Everything else that is still running, to be closed after one offer is accepted. */
+  all: readonly ApplicationRecord[];
+  interviews: readonly InterviewRound[];
+  reload: () => Promise<void>;
+}>();
+const emit = defineEmits<{ close: []; edit: [application: ApplicationRecord]; open: [applicationId: string] }>();
+const actions = useTodayActions(() => props.reload());
+/** The pressed button is gone; the keyboard stays with the question, on the harmless answer. */
+const vFocus = { mounted: (element: HTMLElement) => element.focus?.() };
+/** The offer whose "accept" was pressed once; the second press saves it. */
+const asked = shallowRef<string>();
+const now = Date.now();
+const wrapUp = computed(() => offerWrapUp(props.all, props.interviews, now));
+const accepted = computed(() => props.applications.some((item) => item.offer?.decision === "accepted"));
+/** The second press of a double click lands where the first one was: it is no answer to the question. */
+function accept(application: ApplicationRecord, event: Partial<MouseEvent>): void {
+  if ((event.detail ?? 0) > 1) return;
+  asked.value = undefined;
+  void actions.acceptOffer(application);
+}
 
 const ROWS: ReadonlyArray<{ label: string; of: (offer: ApplicationOffer) => string }> = [
   { label: "税前薪资", of: salaryLabel },
@@ -45,8 +69,19 @@ useEscapeLayer(() => true, () => emit("close"), { dialog: true });
               <td />
               <th v-for="{ application } in offers" :key="application.id" scope="col">
                 {{ application.companyName }}<span>{{ application.roleName }}</span>
-                <button class="secondary-button" type="button" :aria-label="`${application.offer ? $t('修改') : $t('填写')} · ${application.companyName}`"
-                  @click="emit('edit', application)">{{ application.offer ? $t('修改') : $t('填写') }}</button>
+                <div class="offer-compare-buttons">
+                  <button class="secondary-button" type="button" :aria-label="`${application.offer ? $t('修改') : $t('填写')} · ${application.companyName}`"
+                    @click="emit('edit', application)">{{ application.offer ? $t('修改') : $t('填写') }}</button>
+                  <template v-if="!accepted && (application.offer?.decision ?? 'pending') === 'pending'">
+                    <template v-if="asked === application.id">
+                      <button class="primary-button" type="button" :disabled="actions.busy.value.has(application.id)"
+                        @click="accept(application, $event)">{{ $t('确认接受') }}</button>
+                      <button v-focus class="secondary-button" type="button" @click="asked = undefined">{{ $t('取消') }}</button>
+                    </template>
+                    <button v-else class="secondary-button" type="button" :aria-label="`${$t('接受')} · ${application.companyName}`"
+                      @click="asked = application.id">{{ $t('接受') }}</button>
+                  </template>
+                </div>
               </th>
             </tr>
           </thead>
@@ -60,6 +95,12 @@ useEscapeLayer(() => true, () => emit("close"), { dialog: true });
       </div>
       <p v-if="byTime" class="tracker-child-hint">{{ $t(PAY_RULE) }}</p>
       <p v-if="mixed" class="tracker-child-hint">{{ $t('币种不同，没有换算。') }}</p>
+      <div v-if="wrapUp" class="offer-compare-wrap app-scrollbar">
+        <TodayWrapUp :wrap-up="wrapUp" :busy="actions.busy.value" :now="now" @open="emit('open', $event)"
+          @close="(offers, rounds) => actions.wrapUp(offers, rounds)" />
+      </div>
+      <TodayDoneBar :done="actions.done.value" :error="actions.error.value" next-label=""
+        @undo="actions.undo()" @dismiss="actions.dismiss()" />
       <div class="dialog-actions"><button class="secondary-button" type="button" @click="emit('close')">{{ $t('关闭') }}</button></div>
     </section>
   </div>

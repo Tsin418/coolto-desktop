@@ -2,7 +2,7 @@
 export const intakeMessages: Record<string, string> = {
   // The card.
   "保存原始简历": "Keep the original resume",
-  "接受后会保存到本机：原件、个人信息和经历。原件不改动，可以直接拿去投。":
+  "确认后会保存到本机：原件、个人信息和经历。原件不改动，可以直接拿去投。":
     "Saved on this computer once you accept: the file, your profile and your experiences. The file stays as it is and is ready to apply with.",
   "这些经历已在我的经历里，这次只保存原件，内容不改动。":
     "These experiences are already in your library. Only the file is saved, exactly as it is.",
@@ -11,9 +11,9 @@ export const intakeMessages: Record<string, string> = {
   "已在原始简历里，不重复保存": "Already among your original resumes; not saved twice",
   "原始简历已满 10 份，这次不保存": "Not saved: you already keep 10 original resumes",
   "文字": "Text",
-  "接受后会保存到本机：原件和经历。原件不改动，可以直接拿去投。":
+  "确认后会保存到本机：原件和经历。原件不改动，可以直接拿去投。":
     "Saved on this computer once you accept: the file and your experiences. The file stays as it is and is ready to apply with.",
-  "接受后会保存到本机：原件和个人信息。原件不改动，可以直接拿去投。":
+  "确认后会保存到本机：原件和个人信息。原件不改动，可以直接拿去投。":
     "Saved on this computer once you accept: the file and your profile. The file stays as it is and is ready to apply with.",
   "导入个人资料": "Import profile details",
   "数字和日期": "Numbers and dates",
@@ -30,8 +30,8 @@ export const intakeMessages: Record<string, string> = {
   // Sending a resume to a web page.
   "未达标原因": "Below standard",
   "没有通过质量检查": "It did not pass the quality check",
-  "这份简历未达标。接受后，网站收到的就是它现在的样子。":
-    "This resume is below standard. If you accept, the site gets it exactly as it is now.",
+  "这份简历未达标。确认后，网站收到的就是它现在的样子。":
+    "This resume is below standard. If you confirm, the site gets it exactly as it is now.",
   // One original resume.
   "首页预览": "First page",
   "正在打开预览…": "Opening the preview…",

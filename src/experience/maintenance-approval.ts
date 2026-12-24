@@ -17,7 +17,7 @@ export function createExperienceMaintenanceApprovalDraft(
     scopeKey: EXPERIENCE_MAINTENANCE_ACTION_TYPE,
     risk: "write",
     title: proposals.length > 1 ? "批量修正经历" : "修正经历",
-    description: "接受后才会把以下新建或修改保存到本机经历库；拒绝不会改变我的经历。",
+    description: "确认后才会把以下新建或修改保存到本机经历库；拒绝不会改变我的经历。",
     preview: {
       summary: [{ label: "待处理经历", value: `${proposals.length} 条` }],
       items: proposals.map((proposal) => ({

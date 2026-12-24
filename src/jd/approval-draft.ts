@@ -7,6 +7,8 @@ const SOURCE_LABELS = {
   pasted: "粘贴内容",
   browser: "浏览器页面",
   imported: "文件导入",
+  search: "搜索",
+  sheet: "表格导入",
 } as const;
 
 /** The label says why, so the value holds nothing but the user's own words. */
@@ -80,7 +82,7 @@ export function createJdSaveApprovalDraft(proposal: JdProposal): ApprovalDraft {
     risk: "write",
     title: "保存岗位描述",
     description:
-      "接受后保存到这台电脑上的「我的岗位」。",
+      "确认后保存到这台电脑上的「我的岗位」。",
     preview: {
       summary: [
         { label: "岗位", value: proposal.title },

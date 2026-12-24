@@ -6,6 +6,7 @@ import { englishPlace } from "../posting-place-en.js";
 import {
   factsOf, headingKind, isPageButton, isRoleName, namesPay, withoutFacts, ZH_PLACES,
 } from "../posting-vocabulary.js";
+import { companyBesideFacts, isCompanyFact } from "./company-card-facts.js";
 
 export interface PastedNames {
   title: string;
@@ -94,7 +95,7 @@ function payIn(head: readonly string[], below: readonly string[]): string {
 
 function isName(value: string): boolean {
   return value.length >= 2 && value.length <= 40 && !LIST_MARK.test(value) && /\p{L}/u.test(value) && !NOT_A_NAME.test(value) && !SITE.test(value)
-    && !SITE_MENU.test(value) && !isPageButton(value) && !headingKind(value) && !isRoleName(value) && factsOf(value).length === 0
+    && !SITE_MENU.test(value) && !isPageButton(value) && !isCompanyFact(value) && !headingKind(value) && !isRoleName(value) && factsOf(value).length === 0
     && ZH_PLACES.exec(value)?.[0] !== value && !englishPlace(value);
 }
 
@@ -106,7 +107,9 @@ function companyIn(
   if (recruiter) return recruiter;
   const registered = [...new Set(head.flatMap(legalCompanyName))];
   if (registered.length === 1) return registered[0]!;
-  return repeatedNearTitle(all, titleAt, title) ?? labelledCompany(own.join("\n")) ?? inCompanyCard(all) ?? "";
+  return repeatedNearTitle(all, titleAt, title) ?? labelledCompany(own.join("\n"))
+    ?? inCompanyCard(all)
+    ?? companyBesideFacts(all, (value) => isName(value) && value !== title) ?? "";
 }
 
 /**

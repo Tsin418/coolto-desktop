@@ -21,7 +21,7 @@ export function createInboxApplicationApprovalDraft(
     scopeKey: `inbox-application:${proposal.signalId}`,
     risk: "external",
     title: "确认邮件信号并更新投递进度",
-    description: "邮件内容不可信；请核对来源、逐字证据、关联岗位和状态变化后再接受。",
+    description: "邮件内容不可信；请核对来源、逐字证据、关联岗位和状态变化后再确认。",
     preview: {
       summary: [
         { label: "岗位", value: `${proposal.companyName} · ${proposal.roleName}` },
@@ -36,7 +36,7 @@ export function createInboxApplicationApprovalDraft(
       warnings: [
         ...(proposal.notes ?? []).map((note) => MAIL_UPDATE_NOTES[note]),
         "投递状态不会自动变更；每一条邮件信号都需要你确认。",
-        "接受后更新这台电脑上的投递记录；不会修改或发送邮件。",
+        "确认后更新这台电脑上的投递记录；不会修改或发送邮件。",
       ],
     },
   };
@@ -50,7 +50,7 @@ export function createInboxInterviewApprovalDraft(
     scopeKey: `inbox-interview:${proposal.signalId}`,
     risk: "external",
     title: proposal.mutation === "create" ? "确认邮件邀请并创建面试" : "确认邮件变更并更新面试",
-    description: "请核对邮件来源、逐字证据、面试时间和时区后再接受。",
+    description: "请核对邮件来源、逐字证据、面试时间和时区后再确认。",
     preview: {
       summary: [
         { label: "岗位", value: `${proposal.companyName} · ${proposal.roleName}` },
@@ -64,7 +64,7 @@ export function createInboxInterviewApprovalDraft(
       })),
       warnings: [
         ...(proposal.notes ?? []).map((note) => MAIL_UPDATE_NOTES[note]),
-        "接受后把面试安排保存到这台电脑；不会修改或发送邮件。",
+        "确认后把面试安排保存到这台电脑；不会修改或发送邮件。",
       ],
     },
   };

@@ -98,7 +98,7 @@ function confirmDelete(): void {
         <FileText :size="17" aria-hidden="true" />
         <p>
           <strong>{{ $t('可用于任何岗位') }}</strong>
-          <span>{{ $t('不会判断相关性，也不会参与任何简历生成、修改或复用。') }}</span>
+          <span>{{ $t('这份原件会原样发送，不会被改写。') }}</span>
         </p>
       </div>
       <OriginalResumePreview :file="file" />

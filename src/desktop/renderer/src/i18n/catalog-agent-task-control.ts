@@ -54,8 +54,8 @@ export const agentTaskControlMessages: Record<string, string> = {
   "请你核对填写内容": "Ask you to check the filled fields", "提交申请": "Submit application",
   "读取岗位来源": "Read job source",
   "上传简历到当前网页": "Upload a resume to the current page",
-  "接受后，这份简历会放进当前网页的文件栏。很多网站会立即开始上传。":
-    "If you accept, this resume goes into the file field of the current page. Many sites start the upload right away.",
+  "确认后，这份简历会放进当前网页的文件栏。很多网站会立即开始上传。":
+    "If you confirm, this resume goes into the file field of the current page. Many sites start the upload right away.",
   "文件": "File",
   "简历": "Resumes",
   "上传到": "Upload to",

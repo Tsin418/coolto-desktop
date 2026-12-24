@@ -48,7 +48,7 @@ function proposal(partial: Partial<PreferenceWriteProposalV1> = {}): PreferenceW
 
 test("Preference approval draft is local-only and previews before write", () => {
   const draft = createPreferenceApprovalDraft(proposal());
-  assert.match(draft.description, /接受后保存在这台电脑上/u);
+  assert.match(draft.description, /确认后保存在这台电脑上/u);
   assert.doesNotMatch(draft.description, /云|同步/u);
   assert.equal(draft.title, "保存为长期偏好");
   assert.equal(draft.preview?.preference?.proposedValue, "restrained");

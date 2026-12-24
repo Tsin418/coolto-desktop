@@ -113,7 +113,7 @@ export const resumeAgentMessages: Record<string, string> = {
   "有要点末尾多了标点": "A bullet ends with punctuation",
   "可以在预览中删掉末尾的标点，或让助手修改。": "Remove it in the preview, or ask the assistant to fix it.",
   "有 AI 补写的内容等你确认": "AI-written content needs your review",
-  "在聊天的确认卡中接受或拒绝即可。": "Accept or reject it on the confirmation card in chat.",
+  "在聊天里的确认卡上决定即可。": "Decide on the confirmation card in the chat.",
   "有一处修改等你决定": "A change needs your decision",
   "请先在预览下方接受或拒绝这处修改。": "Accept or reject it below the preview first.",
   "生成的初稿": "First draft",

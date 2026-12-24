@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-// The mouse on 接受并执行 turned its text into the colour of the button: a black bar without a word.
+// The mouse on 保存 turned its text into the colour of the button: a black bar without a word.
 test("the hover colour of the plain card buttons leaves the accept button readable", () => {
   const css = readFileSync("src/desktop/renderer/src/styles/base-approvals.css", "utf8").replace(/\r\n/gu, "\n");
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]

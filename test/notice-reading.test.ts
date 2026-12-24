@@ -146,3 +146,13 @@ test("the role of an offer is read from the words that say what somebody is hire
   }
   assert.equal(read("【星河科技】恭喜您被录用为正式员工。").names.roleName, undefined);
 });
+
+test("an invitation that only gives a street address is an interview on site", () => {
+  const type = (place: string) => {
+    const reading = read(`【星河科技】邀请您12月28日14:00参加面试。\n地点：${place}`);
+    return reading.update?.change === "interview_invited" ? reading.update.interview?.interviewType : reading.doubt;
+  };
+  assert.equal(type("上海市浦东新区张江路100号3号楼"), "onsite");
+  assert.equal(type("北京市朝阳区望京SOHO T1"), "onsite");
+  assert.equal(type("腾讯会议 123 456 789"), "video");
+});

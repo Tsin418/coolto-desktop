@@ -5,8 +5,8 @@ import type { PreferenceScopeV1, PreferenceV1, PreferenceWriteProposalV1 } from 
 export const PREFERENCE_CHANGE_ACTION_TYPE = "preference.change";
 
 const DESCRIPTIONS: Partial<Record<ApprovalPreviewPreference["action"], string>> = {
-  delete: "接受后从这台电脑上删除，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。",
-  disable: "接受后停用，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。",
+  delete: "确认后从这台电脑上删除，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。",
+  disable: "确认后停用，之后的新任务不再照做；已生成的简历、投递记录和历史对话不会改变。",
 };
 
 export interface PreferenceChangeApprovalPayload {
@@ -34,7 +34,7 @@ export function createPreferenceApprovalDraft(
     scopeKey: `${PREFERENCE_CHANGE_ACTION_TYPE}:${ruleOf(next ?? current)}`,
     risk: preview.action === "delete" ? "destructive" : "write",
     title: actionTitle(preview.action),
-    description: DESCRIPTIONS[action] ?? "接受后保存在这台电脑上，之后的新任务会照做；已生成的简历、投递记录和历史对话不会改变。",
+    description: DESCRIPTIONS[action] ?? "确认后保存在这台电脑上，之后的新任务会照做；已生成的简历、投递记录和历史对话不会改变。",
     preview: {
       summary: [],
       preference: preview,
