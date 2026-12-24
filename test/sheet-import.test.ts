@@ -4,6 +4,7 @@ import test from "node:test";
 import { readTable } from "../src/tracker/sheet/columns.js";
 import { parseDelimited } from "../src/tracker/sheet/delimited.js";
 import { sheetExport } from "../src/tracker/sheet/export-rows.js";
+import { applicationStats } from "../src/tracker/application-stats.js";
 import { importRecords, undoImport, type SheetImportPorts } from "../src/tracker/sheet/import-run.js";
 import { planRows } from "../src/tracker/sheet/plan.js";
 import { noop, openStore } from "./support/tracker-real-store.js";
@@ -175,4 +176,20 @@ test("however a row is cut off, nothing of it is saved without the rest", async 
       assert.deepEqual([saved.status, detail.interviews.length, detail.notes.length], ["rejected", 1, 1], `${writes} writes`);
     }
   }
+});
+
+test("what a table tells of long ago is no answer of this week, a refusal noted down now is", async () => {
+  const { ports, all, details, applications } = await world();
+  const rows = plan(`${HEAD}\n星河\t后端\t2026-03-01\t已拒\t\t\t\t\t\t2026-03-09 14:00\n北斗\t数据\t\t已拒\n长风\t产品\t\t二面\t\t\t\t\t\t2026-03-09 14:00`);
+  assert.deepEqual((await importRecords(chosen(rows), ports, {}, undefined, NOW.getTime())).failed, []);
+  const stats = async () => {
+    const list = await all();
+    const parts = await Promise.all(list.map((item) => details.get(item.id)));
+    return applicationStats(list, parts.flatMap((item) => item.statusEvents), parts.flatMap((item) => item.interviews));
+  };
+  const imported = await stats();
+  assert.deepEqual([imported.total, imported.replied, imported.thisWeek, imported.heardThisWeek], [3, 3, 0, 0]);
+  const told = await applications.createApplication({ companyName: "云帆", roleName: "运营", deliveryMethod: "other", appliedAt: null });
+  await applications.transitionApplication(told.id, { toStatus: "rejected", reason: "很遗憾，您未通过本次面试" });
+  assert.deepEqual([(await stats()).thisWeek, (await stats()).heardThisWeek], [0, 1]);
 });
