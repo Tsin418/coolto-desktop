@@ -68,7 +68,7 @@ export function jobLookup(sources: () => Promise<Omit<LibrarySources, "applicati
   };
 }
 
-/** Only opens the form of the main window. The application is recorded when the user saves it there. */
+/** Asks the main window to record it: at once when nothing is missing, else in the form. */
 async function recordApplication(manager: JobsHost): Promise<void> {
   const found = await manager.forms.jobOfPage(manager.forms.guide.filledAt());
   if (!found) return;

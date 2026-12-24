@@ -21,7 +21,7 @@ function api(options: { recorded?: string[]; duplicate?: boolean; fails?: boolea
 
 test("a submitted form of a saved job is recorded with the one click", async () => {
   const host = api();
-  assert.deepEqual(await recordAtOnce(host as never, filled), { applicationId: "application", name: "星河科技 · 后端开发" });
+  assert.deepEqual(await recordAtOnce(host as never, { ...filled, jdId: "once" }), { applicationId: "application", name: "星河科技 · 后端开发" });
   assert.deepEqual(host.executed, ["proposal"]);
 });
 
@@ -37,4 +37,22 @@ test("what is unsure goes to the form and records nothing", async () => {
     assert.equal(await recordAtOnce(host as never, initial as never), undefined);
     assert.deepEqual(host.executed, []);
   }
+});
+
+test("a double click records once and both clicks are told the same record", async () => {
+  const host = api();
+  const input = { ...filled, jdId: "clicked-twice" };
+  const [first, second] = await Promise.all([recordAtOnce(host as never, input), recordAtOnce(host as never, input)]);
+  assert.deepEqual(second, first);
+  assert.ok(first);
+  assert.deepEqual(await recordAtOnce(host as never, input), first);
+  assert.deepEqual(host.executed, ["proposal"]);
+});
+
+test("after a failed save the next click tries again", async () => {
+  const input = { ...filled, jdId: "failed-first" };
+  assert.equal(await recordAtOnce(api({ fails: true }) as never, input), undefined);
+  const host = api();
+  assert.ok(await recordAtOnce(host as never, input));
+  assert.deepEqual(host.executed, ["proposal"]);
 });

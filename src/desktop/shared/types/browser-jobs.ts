@@ -2,8 +2,8 @@ import type { ApplicationCreateInput } from "../../../tracker/types.js";
 
 /**
  * Sent to the main window by a click of the user in the browser window, never by a page.
- * `record-application`: the form for recording an application, filled in with what is known. Nothing is
- * written until the user saves it.
+ * `record-application`: the user says they submitted. It is recorded at once when nothing is missing,
+ * else the form opens filled in with what is known.
  */
 export type BrowserAppRequest =
   | { kind: "open-job"; jdId: string }
