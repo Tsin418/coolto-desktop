@@ -1,4 +1,4 @@
-import type { ApplicationNote, ApplicationRecord, InterviewRound } from "@desktop/types";
+import type { ApplicationNote, ApplicationRecord, InterviewRound, JdChatReference } from "@desktop/types";
 import { plainPageTitle, withoutAddresses } from "../../../../browser/plain-page-title.js";
 import { buildInterviewQuestionsInstruction } from "../../../../job-assets/job-action-instruction.js";
 import { labelled } from "../chat/request-label";
@@ -30,15 +30,26 @@ export async function interviewPrepRequest(applicationId: string, interviewId?: 
     .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
     .slice(0, MAX_NOTES)
     .map((note) => noteLine(note, detail.interviews, applications, applicationId));
+  // What the employer already did is part of the preparation, with or without notes about it.
+  const before = mine.filter((item) => item.id !== interview?.id && item.scheduledAt &&
+    Date.parse(item.scheduledAt) <= Date.now()).sort((left, right) => left.roundNumber - right.roundNumber);
   const request = [
     translateSentences(buildInterviewQuestionsInstruction(roleOf(application), application.companyName)),
     ...interview ? [roundFacts(interview)] : [],
+    ...before.length ? [translateFormat("之前的面试：{rounds}", { rounds: before.map((item) =>
+      `${roundLabel(item)} ${fullDay(item.scheduledAt!)}`).join("; ") })] : [],
     ...interview?.interviewer ? [translateFormat("面试官：{name}", { name: plainPageTitle(interview.interviewer) })] : [],
     ...resumeLine(application),
     ...earlier.length ? [`\n${translate("之前在这家公司的面试笔记（我自己记的，只作参考）：")}`, ...earlier] : [],
     ...interview ? [`\n${translate("写完以后，请帮我把这份准备存成这一轮的面试笔记，由我确认。")}`] : [],
   ].join("\n");
   return labelled(request, { line: "准备面试：{what}", doing: "面试准备", company: application.companyName, role: roleOf(application) });
+}
+
+/** The saved job of the application, so that the model reads its description and not a title. */
+export async function interviewPrepJob(applicationId: string): Promise<JdChatReference | undefined> {
+  const application = await desktopApi.applications.get(applicationId);
+  return application.jdId ? { jdId: application.jdId, title: roleOf(application), action: "discuss" } : undefined;
 }
 
 /** Two wordings to send by hand; nothing runs in the background. */

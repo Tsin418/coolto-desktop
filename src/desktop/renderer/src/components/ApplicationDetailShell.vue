@@ -4,6 +4,7 @@ import type { ApplicationNote, ApplicationRecord, ApplicationReferenceOptions, A
 import { interviewAdvances } from "../../../../tracker/application-status";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { useEscapeLayer } from "../composables/use-escape-layer";
+import { forgetCalendarFile, hasCalendarFile, rememberCalendarFile } from "../tracker/calendar-export";
 import { linkedCalendarInterviews, releaseCalendarEvents } from "../tracker/calendar-release";
 import { useApplicationTrackerDetail } from "../tracker/use-application-tracker-detail";
 import ApplicationDetailPanel from "./ApplicationDetailPanel.vue";
@@ -89,6 +90,11 @@ async function execute(removeEvents = true): Promise<void> {
   // returns to what was typed.
   if (!tracker.proposal.value) {
     closeEditor();
+    const gone = deleted?.current?.id;
+    if (gone && hasCalendarFile(gone)) {
+      forgetCalendarFile(gone);
+      calendarMessage.value = "加到日历应用里的这场面试，需要在那边手动删掉。";
+    }
     if (deleted && linked) {
       calendarMessage.value = await releaseCalendarEvents(deleted.applicationId, removeEvents);
     }
@@ -100,10 +106,13 @@ async function calendarFile(action: "open" | "save", value: InterviewRound): Pro
   await calendarAction(value.id, async () => {
     if (action === "open") {
       await desktopApi.calendar.openInterviewFile(input);
+      rememberCalendarFile(value);
       return "已交给默认的日历应用；请在那里保存。改期后再次打开可更新，部分日历会另存一份。";
     }
     const { outcome } = await desktopApi.calendar.saveInterviewFile(input);
-    return outcome === "saved" ? "日历文件已保存。" : undefined;
+    if (outcome !== "saved") return undefined;
+    rememberCalendarFile(value);
+    return "日历文件已保存。";
   });
 }
 async function syncInterview(value: InterviewRound): Promise<void> {

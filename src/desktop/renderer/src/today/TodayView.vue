@@ -6,12 +6,14 @@ import HeldSubmissions from "../agent-tasks/HeldSubmissions.vue";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
 import { trackerNow } from "../tracker/tracker-clock";
+import TodayDeadlines from "./TodayDeadlines.vue";
 import TodayFollowUps from "./TodayFollowUps.vue";
 import TodayInterviews from "./TodayInterviews.vue";
 import TodayJobs from "./TodayJobs.vue";
 import TodayNextStep from "./TodayNextStep.vue";
 import TodayReminders from "./TodayReminders.vue";
 import TodayResults from "./TodayResults.vue";
+import TodayWrapUp from "./TodayWrapUp.vue";
 import { nextStep, type TodaySectionId } from "./today-next-step";
 import { useToday } from "./use-today";
 import { useTodayActions } from "./use-today-actions";
@@ -53,7 +55,7 @@ const step = computed(() => agenda.value &&
   nextStep(agenda.value, setup.value, data.value?.held.length ?? 0, trackerNow.value));
 
 const join = (url: string) => actions.use(() => desktopApi.shell.openExternal(url), "没能打开会议链接");
-const copy = (text: string) => actions.use(() => navigator.clipboard.writeText(text), "没能复制会议号");
+const copy = (text: string) => actions.use(() => navigator.clipboard.writeText(text), "没能复制");
 const openPage = (url: string, tabId: string) =>
   actions.use(() => openPresentedBrowser(desktopApi, { url, tabId }), "没能打开页面");
 
@@ -96,10 +98,15 @@ function go(): void {
 
       <template v-if="agenda && step">
         <TodayNextStep :step="step" :setup="setup" @go="go" />
+        <TodayWrapUp v-if="agenda.wrapUp" :wrap-up="agenda.wrapUp" :busy="busy" :now="trackerNow"
+          @open="emit('openApplication', $event)" @close="actions.wrapUp" />
         <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow"
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"
           @join="join" @copy="copy" @mute="actions.mute" />
+        <TodayDeadlines :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :muted="data!.muted" :busy="busy"
+          @finish="actions.finishReminder" @mute="actions.muteDeadline" @apply="emit('apply', $event)"
+          @apply-many="emit('applyMany', $event)" @open="emit('openApplication', $event)" />
         <TodayResults :items="agenda.results" :busy="busy" :now="trackerNow" :save="actions.writeReview"
           @open="(id, interview) => emit('openApplication', id, interview)" @finish="actions.finishInterview" />
         <TodayReminders :items="agenda.reminders" :busy="busy" :now="trackerNow"
@@ -108,14 +115,15 @@ function go(): void {
           <HeldSubmissions :api="desktopApi" @open-page="openPage" @count="$event !== data!.held.length && load()" /></div>
         <TodayFollowUps :items="agenda.followUps" :busy="busy" @open="emit('openApplication', $event)"
           @write="emit('writeFollowUp', $event)" @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
-        <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :muted="data!.muted" :busy="busy"
-          :reasons="data!.reasons" @finish="actions.finishReminder" @mute="actions.muteDeadline" @apply="emit('apply', $event)"
-          @apply-many="emit('applyMany', $event)" @open="emit('openApplication', $event)" @all="emit('myJobs')" />
+        <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :reasons="data!.reasons"
+          @apply="emit('apply', $event)" @apply-many="emit('applyMany', $event)" @all="emit('myJobs')" />
       </template>
     </div>
 
     <div v-if="saveError || done" class="today-done" :role="saveError ? 'alert' : undefined">
       <p :class="{ 'today-failed': saveError }">{{ saveError ?? done?.text }}</p>
+      <button v-if="!saveError && done?.next" type="button" class="today-text-button"
+        @click="emit('openApplication', done.next)">{{ $t('记下一轮') }}</button>
       <button v-if="!saveError && done?.undo" type="button" class="today-text-button" @click="actions.undo">{{ $t('撤销') }}</button>
       <button type="button" class="today-icon" :aria-label="$t('关闭')" :title="$t('关闭')" @click="actions.dismiss">
         <X :size="15" aria-hidden="true" /></button>

@@ -18,7 +18,7 @@ const detail = (id?: string) => ({
 } };
 
 const at = (path: string) => import(`../src/desktop/renderer/src/${path}`);
-const { followUpRequest, interviewPrepRequest } = await at("today/today-chat-requests.js");
+const { followUpRequest, interviewPrepJob, interviewPrepRequest } = await at("today/today-chat-requests.js");
 const { setLocale } = await at("i18n/locale.js");
 
 const days = (count: number) => new Date(Date.now() + count * 86_400_000).toISOString();
@@ -81,4 +81,15 @@ test("in English only what the user wrote stays Chinese", async () => {
       assert.doesNotMatch(text.replace(own, ""), /\p{Script=Han}/u, text);
     }
   } finally { setLocale("zh-CN"); }
+});
+
+test("the rounds already held are named, and the saved job goes along so that its text gets read", async () => {
+  setLocale("zh-CN");
+  fill();
+  store.notes = [];
+  store.applications[0].jdId = "jd-1";
+  assert.match(await interviewPrepRequest("a", "second"), /之前的面试：第 1 轮 · 技术面试 \d{4}-\d\d-\d\d/u);
+  assert.deepEqual(await interviewPrepJob("a"), { jdId: "jd-1", title: "前端工程师", action: "discuss" });
+  store.applications[0].jdId = null;
+  assert.equal(await interviewPrepJob("a"), undefined);
 });

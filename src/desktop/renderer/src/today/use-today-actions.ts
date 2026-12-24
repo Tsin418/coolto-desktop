@@ -1,16 +1,22 @@
 import { onScopeDispose, shallowReadonly, shallowRef } from "vue";
 
-import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
-import { canTransitionApplication } from "../../../../tracker/application-status.js";
+import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types";
+import type { OfferWrapUp } from "../../../../tracker/offer-wrap-up.js";
 import type { TodayResult } from "../../../../tracker/today-agenda.js";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { announce } from "../lib/announce";
 import { desktopApi } from "../lib/desktop-api";
 import { jobName } from "./today-text";
+import { moveTo, saveInterview, saveNote, saveOfferDecision, saveReminder, transition } from "./today-writes";
 
 /** What was just done, and how to take it back; the row it was done on is gone by then. */
-export interface TodayDone { text: string; undo?: () => Promise<void> }
+export interface TodayDone {
+  text: string;
+  undo?: () => Promise<void>;
+  /** The application to open for what comes after, such as writing down the next round. */
+  next?: string;
+}
 /** Long enough to read it and to press 撤销; afterwards it would only cover the list. */
 const DONE_SHOWN_MS = 12_000;
 export type InterviewOutcome = "advanced" | "rejected" | "waiting";
@@ -71,6 +77,7 @@ export function useTodayActions(reload: () => Promise<void>) {
       }
       return {
         text: translateFormat(OUTCOME_TEXT[outcome], { job: jobName(application) }),
+        ...(outcome === "advanced" ? { next: application.id } : {}),
         undo: async () => {
           if (moves) await moveBack();
           await saveInterview(interview, interview.status);
@@ -127,6 +134,23 @@ export function useTodayActions(reload: () => Promise<void>) {
     return { text: translate(muted ? "这个截止时间不再提醒" : "会在截止前 1 天和当天早上提醒") };
   });
 
+  /** Declines the other offers and calls off the other interviews, after one offer was accepted. */
+  const wrapUp = (offers: readonly ApplicationRecord[], interviews: OfferWrapUp["interviews"]) =>
+    run([...offers.map(({ id }) => id), ...interviews.map((item) => item.interview.id)], async () => {
+      const undone: (() => Promise<unknown>)[] = [];
+      const back = async () => { for (const step of undone.splice(0)) await step(); };
+      const declined = await each(offers, async (item) => {
+        const before = await saveOfferDecision(item.id, "declined");
+        undone.push(() => saveOfferDecision(item.id, before));
+      });
+      const canceled = await each(interviews, async ({ interview }) => {
+        await saveInterview(interview, "canceled");
+        undone.push(() => saveInterview(interview, interview.status));
+      });
+      if (declined.failure ?? canceled.failure) throw declined.failure ?? canceled.failure;
+      return { text: translate("已记下。记得告诉对方你的决定"), undo: back };
+    });
+
   /** Opens a link or copies a number; nothing is saved. */
   async function use(work: () => Promise<unknown>, fallback: string): Promise<void> {
     error.value = undefined;
@@ -142,12 +166,12 @@ export function useTodayActions(reload: () => Promise<void>) {
     busy: shallowReadonly(busy), done: shallowReadonly(done), error: shallowReadonly(error),
     /** What was done, and its 撤销, may be waiting behind an error. */
     dismiss: () => { if (error.value) error.value = undefined; else done.value = undefined; },
-    finishInterview, finishReminder, giveUp, markFollowedUp, mute, muteDeadline, snooze, undo, use, writeReview,
+    finishInterview, finishReminder, giveUp, markFollowedUp, mute, muteDeadline, snooze, undo, use, wrapUp, writeReview,
   };
 }
 
 const OUTCOME_TEXT: Record<InterviewOutcome, string> = {
-  advanced: "已进入下一轮：{job}。收到时间后粘贴通知就能记上",
+  advanced: "已进入下一轮：{job}。时间定了就记上，或直接粘贴通知",
   rejected: "已记为没通过：{job}",
   waiting: "已记下：{job} 还在等结果",
 };
@@ -162,38 +186,3 @@ async function each<T>(items: readonly T[], work: (item: T) => Promise<void>): P
   return { saved, failure };
 }
 
-/** Some versions of the flow need the step between 已投递 and 面试中. */
-async function moveTo(application: ApplicationRecord, target: ApplicationStatus): Promise<void> {
-  if (!canTransitionApplication(application.status, target)) await transition(application.id, "screening");
-  await transition(application.id, target);
-}
-
-async function transition(applicationId: string, toStatus: ApplicationStatus, correction = false): Promise<void> {
-  const proposal = await desktopApi.applications.prepareTransition({
-    applicationId, transition: { toStatus, reason: null, ...(correction ? { correction: true } : {}) },
-  });
-  await desktopApi.applications.executeProposal(proposal.id);
-}
-
-async function saveInterview(interview: InterviewRound, status: InterviewRound["status"]): Promise<void> {
-  const { roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = interview;
-  const proposal = await desktopApi.interviews.prepareUpdate({ id: interview.id, value: {
-    roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status,
-  } });
-  await desktopApi.interviews.executeProposal(proposal.id);
-}
-
-async function saveReminder(
-  { interviewRoundId, title, remindAt, status, deliveredAt, id }: Reminder,
-  change: Partial<Pick<Reminder, "status" | "remindAt" | "deliveredAt">>,
-): Promise<void> {
-  const value = { interviewRoundId, title, remindAt, status, deliveredAt, ...change };
-  await desktopApi.reminders.executeProposal((await desktopApi.reminders.prepareUpdate({ id, value })).id);
-}
-
-async function saveNote(
-  applicationId: string, value: Parameters<typeof desktopApi.notes.prepareCreate>[0]["value"],
-): Promise<string> {
-  const proposal = await desktopApi.notes.prepareCreate({ applicationId, value });
-  return (await desktopApi.notes.executeProposal(proposal.id)).id;
-}

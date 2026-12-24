@@ -6,6 +6,7 @@ import type { InterviewRound } from "@desktop/types";
 import { meetingAccess } from "../../../../tracker/meeting-link.js";
 import type { TodayInterview } from "../../../../tracker/today-agenda.js";
 import { translateFormat } from "../i18n/locale";
+import { staleCalendarFile } from "../tracker/calendar-export";
 import { interviewTimeLabel } from "../tracker/tracker-child-summary";
 import TodaySection from "./TodaySection.vue";
 import { clockLabel, dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
@@ -27,7 +28,9 @@ function siteOf(link: string): string {
 const rows = computed(() => props.items.map((item) => {
   const place = item.interview.locationOrLink ?? "";
   const { url, code } = meetingAccess(place);
-  return { ...item, url, code, place: place.replace(LINK, siteOf) };
+  // Somewhere to go to: the address is what gets typed into a map.
+  const address = item.interview.interviewType === "onsite" && !url && !code ? place.trim() : "";
+  return { ...item, url, code, address, place: place.replace(LINK, siteOf) };
 }));
 const clash = (item: TodayInterview, now: number) => item.clash &&
   translateFormat(item.clash.overlaps ? "和{company}的面试时间重叠（{time}）" : "和{company}的面试间隔不到 30 分钟（{time}）", {
@@ -51,12 +54,15 @@ const clash = (item: TodayInterview, now: number) => item.clash &&
           <span v-if="item.place" class="today-place" :title="item.interview.locationOrLink ?? ''">{{ item.place }}</span>
         </p>
         <p v-if="item.clash" class="today-warning">{{ clash(item, now) }}</p>
+        <p v-if="staleCalendarFile(item.interview)" class="today-warning">{{ $t('时间或地点改过了，日历里可能还是旧的') }}</p>
       </div>
       <div class="today-actions">
         <button v-if="item.url" type="button" class="small-secondary-button" :title="item.url"
           @click="$emit('join', item.url)"><Video :size="14" aria-hidden="true" />{{ $t('进入会议') }}</button>
         <button v-else-if="item.code" type="button" class="small-secondary-button" @click="$emit('copy', item.code)">
           <Copy :size="14" aria-hidden="true" />{{ $tf('复制会议号 {code}', { code: item.code }) }}</button>
+        <button v-else-if="item.address" type="button" class="small-secondary-button" @click="$emit('copy', item.address)">
+          <Copy :size="14" aria-hidden="true" />{{ $t('复制地址') }}</button>
         <button type="button" class="small-secondary-button"
           @click="$emit('prepare', item.application.id, item.interview.id)">{{ $t('准备面试') }}</button>
         <button type="button" class="today-icon" :disabled="busy.has(item.interview.id)"

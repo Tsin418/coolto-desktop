@@ -6,7 +6,7 @@ import { jobRequest } from "../chat/job-steps";
 import { labelled } from "../chat/request-label";
 import { translateSentences } from "../i18n/host-sentences";
 import { appLocale } from "../i18n/locale";
-import { followUpRequest, interviewPrepRequest } from "../today/today-chat-requests";
+import { followUpRequest, interviewPrepJob, interviewPrepRequest } from "../today/today-chat-requests";
 
 interface ChatRequestDependencies {
   /** False while an answer is being written; the user was told so. */
@@ -28,9 +28,11 @@ export function useChatRequests(deps: ChatRequestDependencies) {
       { line: "准备面试：{what}", doing: "面试准备", company, role: title }));
 
   /** The page names the application only; the request says which interview and job it is. */
-  async function askAbout(request: () => Promise<string>): Promise<boolean> {
+  async function askAbout(
+    request: () => Promise<string>, job?: () => Promise<JdChatReference | undefined>,
+  ): Promise<boolean> {
     try {
-      return await ask(await request());
+      return await ask(await request(), await job?.());
     } catch (error: unknown) {
       deps.setError(desktopErrorMessage(error));
       return false;
@@ -46,7 +48,7 @@ export function useChatRequests(deps: ChatRequestDependencies) {
     ) => ask(jobRequest(action, title, company), { action, jdId, title }),
     startInterviewPrep,
     startInterviewPrepFor: (applicationId: string, interviewId?: string) =>
-      askAbout(() => interviewPrepRequest(applicationId, interviewId)),
+      askAbout(() => interviewPrepRequest(applicationId, interviewId), () => interviewPrepJob(applicationId)),
     startFollowUpFor: (applicationId: string) => askAbout(() => followUpRequest(applicationId)),
     /** The first line also tells the host that the rest of the message is a mail. */
     startMailUpdate: (mail: string) =>

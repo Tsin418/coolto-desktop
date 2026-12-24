@@ -26,6 +26,8 @@ export interface ApplicationGroup extends ApplicationOutcome {
 
 export interface ApplicationStats extends ApplicationOutcome {
   thisWeek: number;
+  /** Applications an employer moved or arranged an interview for this week, whenever they were sent. */
+  heardThisWeek: number;
   channels: ApplicationGroup[];
   resumes: ApplicationGroup[];
 }
@@ -56,8 +58,15 @@ export function applicationStats(
     } };
   });
   const [from, to] = weekOf(now);
+  const inWeek = (at: string) => Date.parse(at) >= from && Date.parse(at) < to;
+  const heard = new Set([
+    ...[...history.values()].flatMap((own) => standingStatusEvents(own))
+      .filter((event) => event.toStatus !== "applied" && event.toStatus !== "no_response" && inWeek(event.occurredAt)),
+    ...rounds.filter((item) => inWeek(item.createdAt)),
+  ].map((item) => item.applicationId));
   return {
     ...sum(counted),
+    heardThisWeek: applications.filter((item) => heard.has(item.id)).length,
     thisWeek: applications.filter((item) => {
       const time = Date.parse(item.appliedAt ?? item.createdAt);
       return time >= from && time < to;

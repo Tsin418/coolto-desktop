@@ -11,6 +11,7 @@ import { useInterviewReminderSwitch } from "../tracker/interview-reminder-switch
 import { INTERVIEW_STATUS_LABELS, INTERVIEW_TYPE_LABELS, linksToMeeting } from "../tracker/tracker-child-labels";
 import { interviewTimeLabel } from "../tracker/tracker-child-summary";
 import { trackerNow } from "../tracker/tracker-clock";
+import CalendarStaleHint from "./CalendarStaleHint.vue";
 import InterviewCalendarMenu from "./InterviewCalendarMenu.vue";
 
 const props = defineProps<{
@@ -52,6 +53,7 @@ async function copyCode(): Promise<void> {
         <TriangleAlert :size="12" aria-hidden="true" />{{ clash }}
       </p>
       <p v-if="reminder.failure.value" class="interview-clash" role="alert">{{ $t(reminder.failure.value) }}</p>
+      <CalendarStaleHint :item="item" @again="$emit('file', 'open')" />
       <div v-if="access.url || access.code" class="interview-access">
         <button v-if="access.url" type="button" @click="desktopApi.shell.openExternal(access.url)">
           <component :is="linksToMeeting(item.interviewType) ? Video : ExternalLink" :size="13" aria-hidden="true" />
