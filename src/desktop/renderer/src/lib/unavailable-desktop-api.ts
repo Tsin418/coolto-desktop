@@ -8,7 +8,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
   return {
     platform: "darwin",
     aiProvider: { get: unavailable, save: unavailable, test: unavailable, models: unavailable, use: unavailable,
-      forget: unavailable, localServers: unavailable },
+      forget: unavailable, localServers: unavailable, usage: unavailable, setUsagePrice: unavailable },
     privacy: { exportData: unavailable },
     shell: { openExternal: unavailable },
     mailConnections: {

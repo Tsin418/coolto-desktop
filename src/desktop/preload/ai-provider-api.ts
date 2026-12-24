@@ -13,4 +13,6 @@ export const aiProviderPreloadApi: AiProviderDesktopApi = {
   localServers: () => ipcRenderer.invoke("ai-provider:local"),
   use: (baseUrl: string) => ipcRenderer.invoke("ai-provider:use", baseUrl),
   forget: (baseUrl: string) => ipcRenderer.invoke("ai-provider:forget", baseUrl),
+  usage: () => ipcRenderer.invoke("ai-provider:usage"),
+  setUsagePrice: (price) => ipcRenderer.invoke("ai-provider:usage-price", price),
 };

@@ -1,3 +1,7 @@
+import type { AiUsagePrice, AiUsageView } from "./ai-usage.js";
+
+export type { AiUsagePrice, AiUsageRow, AiUsageView } from "./ai-usage.js";
+
 export interface AiProviderPublicView {
   baseUrl: string;
   modelId: string;
@@ -43,4 +47,7 @@ export interface AiProviderDesktopApi {
   use(baseUrl: string): Promise<AiProviderPublicView>;
   /** Forgets one service with its key. */
   forget(baseUrl: string): Promise<AiProviderPublicView>;
+  /** What the model requests of this computer used. Counts only. */
+  usage(): Promise<AiUsageView>;
+  setUsagePrice(price: AiUsagePrice): Promise<AiUsageView>;
 }

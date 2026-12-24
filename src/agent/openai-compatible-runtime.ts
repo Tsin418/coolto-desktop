@@ -3,6 +3,7 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 
 import { DEFAULT_LLM_BASE_URL, DEFAULT_LLM_MODEL_ID } from "../local-desktop.js";
 import { AGENT_TEMPERATURE, type AgentDependencies } from "./create-agent.js";
+import { reportModelUsage } from "./model-usage.js";
 import { isLoopbackAddress, worksWithoutKey } from "./provider-address.js";
 import { tidyAnswers } from "./provider-answer-fetch.js";
 import { patientFetch } from "./provider-busy-retry.js";
@@ -62,9 +63,11 @@ export function createOpenAiCompatibleDependencies(
         return sent;
       },
     });
-    return withReadableAnswers(stream, withoutUnopenedReasoning, (message) => apiKey || keyless
+    const answer = withReadableAnswers(stream, withoutUnopenedReasoning, (message) => apiKey || keyless
       ? providerErrorMessage(message, outcome, { apiKey, local })
       : PROVIDER_ERRORS.notConfigured);
+    reportModelUsage(answer, outcome, model);
+    return answer;
   };
   // Compaction calls models.completeSimple directly (pi's generateSummary), so
   // the registry handed out carries the same auth as the agent's streamFn.

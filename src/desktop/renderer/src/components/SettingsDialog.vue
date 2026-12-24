@@ -7,6 +7,7 @@ import { ipcErrorText } from "../app/ipc-error-text";
 import MailConnectionsSettings from "./MailConnectionsSettings.vue";
 import CalendarSettings from "./CalendarSettings.vue";
 import AiProviderSettings from "./AiProviderSettings.vue";
+import UsageSection from "../settings/UsageSection.vue";
 import PrivacyDataSection from "./PrivacyDataSection.vue";
 import GeneralSettings from "./GeneralSettings.vue";
 import SettingsDialogNav, { type SettingsNavId } from "./SettingsDialogNav.vue";
@@ -137,6 +138,7 @@ function keydown(event: KeyboardEvent): void {
               {{ $t('选一家模型服务，粘贴它的 API Key。设置只保存在这台电脑，请求直接发给那家服务。') }}
             </p>
             <AiProviderSettings :api="api" @done="dismiss()" />
+            <UsageSection :api="api" />
           </template>
 
           <template v-else-if="activeNav === 'connections'">

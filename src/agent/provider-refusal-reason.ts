@@ -72,6 +72,7 @@ export function refusalReason(
   }
   if (status === 429) return "rateLimited";
   if (status === 403) return "forbidden";
+  if (status === 408) return "timeout";
   if (isTooLong(message, raw) || status === 413) return "contextTooLong";
   if (CALL_FAILED.test(raw)) return "toolCallAsText";
   if (TOOLS_UNSUPPORTED.test(raw)) return "toolsUnsupported";

@@ -9,6 +9,7 @@ import { presentAssistantText } from "../../agent/user-visible-text.js";
 import type { ChatMessage, MessageAttachment } from "../shared/types.js";
 import type { ShownUserMessage } from "./agent-prompt-message.js";
 import { isConversationMessage } from "./conversation-history.js";
+import { attachTurnUsage } from "./turn-usage.js";
 import type { StoredMessageAttachment } from "./conversation-record.js";
 import { DERIVED_TITLE_LENGTH, derivedTitle, RENAMED_TITLE_LENGTH, singleLineTitle, truncateTitle, UNTITLED_CONVERSATION } from
   "./conversation-title.js";
@@ -75,6 +76,7 @@ export function projectConversationMessages(
       ...(attachments && attachments.length > 0 ? { attachments } : {}),
     });
   });
+  attachTurnUsage(messages, visible);
   return visible;
 }
 

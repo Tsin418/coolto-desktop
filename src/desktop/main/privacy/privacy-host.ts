@@ -3,6 +3,7 @@ import { app, type BrowserWindow } from "electron";
 import type { ClearLocalIpcInput } from "../clear-local-data.js";
 import type { UserServicesResolver } from "../user-services.js";
 import { clearStoredAiProvider } from "../ai-provider-store.js";
+import { clearStoredAiUsage } from "../ai-usage/usage-store.js";
 import type { BrowserWindowManager } from "../browser/browser-window-manager.js";
 import { forgetBrowserDownloads, getBrowserSession, getBrowserSessionForScope } from "../browser/browser-session.js";
 import { removeHostedLeftovers } from "../hosted-leftovers.js";
@@ -55,6 +56,7 @@ export function createPrivacyHostWiring(
     clearCredentials: () => runAllClearSteps([
       () => removeHostedLeftovers(app.getPath("userData")),
       () => clearStoredAiProvider(),
+      () => clearStoredAiUsage(),
     ], "本机凭据仍有部分未清除"),
     clearAccountDirectories: (ownerId) => clearAccountLocalDirectories(apiBaseUrl, ownerId),
     closeWorkspace: async () => workspace.close(),

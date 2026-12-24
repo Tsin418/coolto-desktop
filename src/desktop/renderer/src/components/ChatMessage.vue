@@ -6,13 +6,16 @@ import type { ChatMessage } from "@desktop/types";
 import { translateSentences } from "../i18n/host-sentences";
 import { localeCode } from "../i18n/locale";
 import MarkdownContent from "./MarkdownContent.vue";
+import MessageUsage from "./MessageUsage.vue";
 
 const props = defineProps<{
   message: ChatMessage;
   /** Offers to put the message back into the message box. */
   editable?: boolean;
+  /** A reply cut off at its length limit can be taken up with one press. */
+  canContinue?: boolean;
 }>();
-defineEmits<{ edit: [] }>();
+defineEmits<{ edit: []; more: [] }>();
 
 /** What the host itself said is stored in Chinese; answers of the model stay as they are. */
 const answer = computed(() => translateSentences(props.message.content));
@@ -82,6 +85,7 @@ async function copyContent(): Promise<void> {
       <MarkdownContent :content="answer" />
       <p v-if="message.cutOff" class="run-note" role="note">{{ $t('这条回答达到了模型一次能写的长度上限，没有写完。发送“继续”可以接着写。') }}</p>
       <p v-else-if="message.unfinished" class="run-note" role="note">{{ $t('这条回答没有写完，模型服务中途停止了。') }}</p>
+      <button v-if="message.cutOff && canContinue" class="small-secondary-button" type="button" @click="$emit('more')">{{ $t('接着写') }}</button>
       <div v-if="message.completedAt" class="message-meta">
         <button
           type="button"
@@ -96,6 +100,7 @@ async function copyContent(): Promise<void> {
         <span class="message-completed-at">
           {{ $t('结束于') }} {{ completedTime }}
         </span>
+        <MessageUsage v-if="message.usage" :usage="message.usage" />
       </div>
     </template>
   </article>

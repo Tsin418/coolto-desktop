@@ -1,15 +1,22 @@
 import type { IpcMain } from "electron";
 
 import { findLocalModelServers } from "../../agent/local-model-servers.js";
+import { onModelUsage } from "../../agent/model-usage.js";
 import { testProviderConnection } from "../../agent/provider-connection-test.js";
 import { listProviderModels } from "../../agent/provider-model-list.js";
-import type { AiProviderSaveInput } from "../shared/types/ai-provider.js";
+import type { AiProviderSaveInput, AiUsagePrice } from "../shared/types/ai-provider.js";
+import { AiUsageStore } from "./ai-usage/usage-store.js";
 import { ElectronAiProviderStore } from "./ai-provider-store.js";
 
 export function registerAiProviderIpc(
   ipcMain: IpcMain,
   store = new ElectronAiProviderStore(),
+  usage = new AiUsageStore(),
 ): void {
+  // A count that cannot be written must not disturb the request it counts.
+  onModelUsage((counted) => void usage.record(counted).catch(() => undefined));
+  ipcMain.handle("ai-provider:usage", () => usage.view());
+  ipcMain.handle("ai-provider:usage-price", (_event, input: unknown) => usage.setPrice(price(input)));
   // An unreadable config at startup leaves the env/default config; Settings reports it.
   void store.load().catch(() => undefined);
   ipcMain.handle("ai-provider:get", () => store.publicView());
@@ -27,6 +34,19 @@ export function registerAiProviderIpc(
 function address(value: unknown): string {
   if (typeof value !== "string" || !value.trim()) throw new Error("AI 接口配置无效");
   return value;
+}
+
+function price(input: unknown): AiUsagePrice {
+  const { server, model, inputPrice, outputPrice } = (input ?? {}) as Record<string, unknown>;
+  const name = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 300;
+  const amount = (value: unknown) => value === undefined ||
+    (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1_000_000);
+  if (!name(server) || !name(model) || !amount(inputPrice) || !amount(outputPrice)) throw new Error("单价无效，请填写 0 以上的数字");
+  return {
+    server: server as string, model: model as string,
+    ...(inputPrice === undefined ? {} : { inputPrice: inputPrice as number }),
+    ...(outputPrice === undefined ? {} : { outputPrice: outputPrice as number }),
+  };
 }
 
 function formValues(input: AiProviderSaveInput): AiProviderSaveInput {
@@ -49,4 +69,6 @@ export const AI_PROVIDER_IPC_CHANNELS = [
   "ai-provider:local",
   "ai-provider:use",
   "ai-provider:forget",
+  "ai-provider:usage",
+  "ai-provider:usage-price",
 ] as const;
