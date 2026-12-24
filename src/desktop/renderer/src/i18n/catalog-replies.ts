@@ -57,4 +57,7 @@ export const replyMessages: Record<string, string> = {
   "放进对话框，你写上想怎么改再发送，这时才用模型": "Goes into the message box. Add what to change and send; only then is a model used",
   "帮我改一下这段给「{company}」的回复（{kind}）。只改文字，我自己发。\n\n{text}\n\n我想改成：":
     "Please revise this reply to \"{company}\" ({kind}). Only change the text; I will send it myself.\n\n{text}\n\nI would like it to: ",
+  "另一场": "another one",
+  "和已记下的面试撞了：{name}，{time}": "Clashes with an interview you have saved: {name}, {time}",
+  "离已记下的面试不到 30 分钟：{name}，{time}": "Less than 30 minutes from an interview you have saved: {name}, {time}",
 };

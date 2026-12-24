@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import type { ConversationDetail } from "../src/desktop/shared/types.js";
@@ -174,4 +175,14 @@ test("every result a card can have reads as plain words, in both languages", () 
   try {
     assert.deepEqual(summaries.filter((text) => /\p{Script=Han}/u.test(translateSentences(text))), []);
   } finally { setLocale("zh-CN"); }
+});
+
+test("a notice saved from a chat offers the reply to it, under the same card", async () => {
+  const value = await chatWithCard("mail.tracker_update", async () => ({
+    summary: "「投递与面试」已更新。",
+    details: { reply: { applicationId: "a-1", notice: "【星河科技】邀请您参加面试" } },
+  }));
+  const after = await value.accept();
+  assert.deepEqual(after.approvalResults?.[0]?.reply, { applicationId: "a-1", notice: "【星河科技】邀请您参加面试" });
+  assert.match(await readFile("src/desktop/renderer/src/components/ApprovalResults.vue", "utf8"), /<NoticeReplyButton[\s\S]*result\.reply\.notice/u);
 });

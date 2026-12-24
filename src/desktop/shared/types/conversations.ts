@@ -78,6 +78,8 @@ export interface ApprovalResultArtifact {
   text: string;
   createdAt: string;
   anchorMessageId?: string;
+  /** Of a saved notice: what a reply to it is written from. */
+  reply?: { applicationId: string; notice: string };
 }
 
 export interface ConversationSummary {

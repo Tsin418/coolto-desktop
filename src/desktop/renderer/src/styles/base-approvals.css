@@ -125,6 +125,7 @@
   line-height: 1.55;
 }
 .approval-result > svg { flex: none; margin-top: 2px; }
+.approval-result > button { flex: none; margin-left: auto; }
 .approval-result strong { display: block; color: var(--text); font-weight: 600; }
 .approval-result.is-done > svg { color: var(--success); }
 .approval-result.is-failed > svg { color: var(--danger); }

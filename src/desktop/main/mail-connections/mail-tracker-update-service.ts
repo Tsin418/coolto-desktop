@@ -44,7 +44,8 @@ export interface MailTrackerUpdateSource {
   now?: () => number;
 }
 
-interface StoredUpdate { view: MailUpdateView; application: ApplicationRecord | null; done: boolean; running?: Promise<void> | undefined }
+/** `notice`: the message somebody sent that the update is read from, which may wait for an answer. */
+interface StoredUpdate { notice?: string | undefined; view: MailUpdateView; application: ApplicationRecord | null; done: boolean; running?: Promise<void> | undefined }
 
 /** Turns news about an application into one Tracker change that waits for the user's approval. */
 export class MailTrackerUpdateService {
@@ -102,7 +103,8 @@ export class MailTrackerUpdateService {
         ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes,
       ]),
     };
-    this.#updates.set(view.id, { view: structuredClone(view), application, done: false });
+    const notice = sources.find((text) => this.#sourceOf(text) !== "user");
+    this.#updates.set(view.id, { view: structuredClone(view), application, done: false, notice });
     return view;
   }
 
@@ -120,6 +122,8 @@ export class MailTrackerUpdateService {
   }
 
   /** All of it in one transaction: a kill or a full disk must not leave half of a notice. */
+  public noticeOf(id: string): string | undefined { return this.#updates.get(id)?.notice; }
+
   async #save(update: StoredUpdate, offer: ApplicationOffer | undefined): Promise<void> {
     const work = (): Promise<ApplicationRecord> => this.#write(update, offer);
     const { applications } = this.input;

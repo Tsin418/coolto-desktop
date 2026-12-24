@@ -1,6 +1,6 @@
 /** Times to propose for an interview: working days, around the interviews that are written down. */
 import type { InterviewRound } from "../tracker/child-types.js";
-import { interviewClashes } from "../tracker/interview-clash.js";
+import { interviewClashes, type InterviewClash } from "../tracker/interview-clash.js";
 import { resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
 import type { ReplyTime } from "./reply-types.js";
 
@@ -47,4 +47,16 @@ export function freeSlots({ now, zone, deviceZone, minutes, interviews }: SlotRe
     }
   }
   return found;
+}
+
+/** What a time the user typed runs into; the interview it replaces is not in its way. */
+export function slotClash(
+  { start, end }: ReplyTime, zone: string, interviews: readonly InterviewRound[], movedId?: string,
+): InterviewClash | undefined {
+  const slot = {
+    scheduledAt: new Date(start).toISOString(), timezone: zone, durationMinutes: (end - start) / 60_000,
+    ...movedId ? { id: movedId } : {},
+  };
+  const found = interviewClashes(slot, interviews);
+  return found.find((item) => item.overlaps) ?? found[0];
 }

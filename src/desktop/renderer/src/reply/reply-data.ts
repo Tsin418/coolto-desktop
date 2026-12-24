@@ -10,6 +10,8 @@ export interface ReplyData {
   application: ApplicationRecord;
   /** Of every application: they are all in the way of a new time. */
   interviews: InterviewRound[];
+  /** Company and role by application id, to name what a proposed time runs into. */
+  names: ReadonlyMap<string, string>;
   context: ReplyContext;
   name: string;
   phone: string;
@@ -21,16 +23,19 @@ export async function readReplyData(
   api: Pick<DesktopApi, "applications" | "tracker" | "profile" | "apply">, request: ReplyRequest, now: number,
 ): Promise<ReplyData> {
   const application = await api.applications.get(request.applicationId);
-  const [detail, profile, posting] = await Promise.all([
+  const [detail, profile, posting, saved] = await Promise.all([
     api.tracker.overview(),
     api.profile.get().catch(() => undefined),
     // Only the language is taken from it: the plain texts of a job are written in the job's.
     application.jdId ? api.apply.get(application.jdId).catch(() => undefined) : undefined,
+    // Only for the names in a warning; the reply is written without them too.
+    Promise.resolve().then(() => api.applications.list({ limit: 500 })).then((page) => page.items, () => []),
   ]);
   const own = detail.interviews.filter((item) => item.applicationId === application.id);
   const job = posting?.templates.web.body || `${application.companyName} ${application.roleName}`;
   return {
     application, interviews: detail.interviews,
+    names: new Map(saved.map((item) => [item.id, `${item.companyName} · ${item.roleName}`])),
     context: replyContext({
       application, interviews: own, interviewId: request.interviewId, answering: request.notice !== undefined, now,
     }),

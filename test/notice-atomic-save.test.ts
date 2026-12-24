@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { createMailUpdateApprovalExecutor } from "../src/inbox-signals/inbox-action-approval-executor.js";
 import type { MailUpdateInput } from "../src/inbox-signals/mail-update-types.js";
 import { noticeDialog, noticeTracker } from "./support/notice-tracker.js";
 import type { LocalSyncStore } from "../src/desktop/main/sync/local-sync-store.js";
@@ -80,4 +81,19 @@ test("a record changed by somebody else while the notice was being written is no
   release();
   await assert.rejects(staged, /投递记录已变化/u);
   assert.equal((await value.applications.getApplication(saved.id)).status, "rejected");
+});
+
+test("what a chat saves from a message somebody sent can be answered, not what the user only said", async () => {
+  const sent = "【星河科技】邀请您参加后端开发工程师面试，时间：2026年12月28日14:00。";
+  for (const [text, expected] of [[sent, sent], ["星河约我12月28日14:00面试", undefined]] as const) {
+    const value = await noticeTracker([text]);
+    await value.apply("星河科技");
+    await value.service.search({ query: "星河" });
+    const view = await value.service.prepare({
+      applicationRef: "app_1", change: "interview_invited", evidenceQuotes: [text.slice(0, 8)],
+      interview: { startsAt: "2026-12-28T14:00", timeQuote: "12月28日14:00" },
+    });
+    const done = await createMailUpdateApprovalExecutor(value.service).execute({ payload: { proposalId: view.id } } as never);
+    assert.equal((done.details as { reply?: { notice: string } }).reply?.notice, expected);
+  }
 });

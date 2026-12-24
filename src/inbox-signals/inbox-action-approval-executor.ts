@@ -46,10 +46,13 @@ export function createInboxInterviewApprovalExecutor(
 export function createMailUpdateApprovalExecutor(updates: MailTrackerUpdateService): ActionExecutor {
   return {
     execute: async ({ payload }) => {
-      const view = await updates.execute(readProposalId(payload));
+      const proposalId = readProposalId(payload);
+      const view = await updates.execute(proposalId);
+      const notice = updates.noticeOf(proposalId);
       return {
         summary: "「投递与面试」已更新。",
         details: {
+          ...(notice ? { reply: { applicationId: view.applicationId, notice } } : {}),
           companyName: view.companyName, roleName: view.roleName,
           status: view.statusPath.at(-1) ?? view.currentStatus,
           ...(view.interview ? {
