@@ -18,7 +18,6 @@ export const detailMessages: Record<string, string> = {
   "推进状态": "Update status",
   "公司与岗位": "Company and role",
   "当前筛选下没有可展示的投递记录。": "No applications match the current filters.",
-  "返回求职仓库": "Back to job repository",
   "返回对话": "Back to chat",
   "查看并处理": "Review and resolve",
   "正在读取本地投递记录…": "Loading local applications…",
