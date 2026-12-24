@@ -211,7 +211,7 @@ export function useApplicationTracker() {
 }
 
 /** Board, timeline and calendar need every application, not the default first page. */
-async function listAllApplications(): Promise<ApplicationRecord[]> {
+export async function listAllApplications(): Promise<ApplicationRecord[]> {
   const byId = new Map<string, ApplicationRecord>();
   const seen = new Set<string>();
   let cursor: string | undefined;
