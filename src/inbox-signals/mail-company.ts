@@ -28,11 +28,24 @@ export function companyNames(companyName: string): string[] {
   return [...new Set(names.length > 0 ? names : [companyName.trim()])].filter(Boolean);
 }
 
+/** Meeting, form and map tools carry the names of large employers; whoever uses them is not one. */
+const TOOLS = new RegExp([
+  "腾讯(?:会议|文档|问卷|地图)|(?:飞书|钉钉)(?:视频)?会议|\\btencent meeting\\b|\\bgoogle (?:meet|maps|docs|forms|calendar)\\b|\\bmicrosoft (?:teams|forms|outlook)\\b",
+  "\\b(?:meeting|docs|wj|map|maps|meet|forms?|calendar|teams|outlook)\\.(?:tencent|qq|google|microsoft|live|office|alibaba|dingtalk|baidu)\\.com",
+].join("|"), "giu");
+
 /** Whether a mail names the company, with or without its legal form and a remark in brackets. */
-export function namesCompany(texts: readonly string[], companyName: string): boolean {
+export function namesCompany(mail: readonly string[], companyName: string): boolean {
+  const texts = mail.map((text) => text.replace(TOOLS, " "));
   return companyNames(companyName).some((name) => /[^\u0000-\u024f]/u.test(name)
     ? texts.some((text) => comparable(text).includes(comparable(name)))
     : texts.some((text) => namesLatin(text.normalize("NFKC"), name)));
+}
+
+/** Whether a name in a notice can be this company: 星河 signs for 星河科技有限公司. */
+export function relatedCompany(name: string, companyName: string): boolean {
+  const saved = companyNames(companyName).map(comparable);
+  return companyNames(name).map(comparable).some((item) => saved.some((other) => other.includes(item) || item.includes(other)));
 }
 
 /** 字节 for 字节跳动: the first two characters of a longer Chinese name, as people say it. */

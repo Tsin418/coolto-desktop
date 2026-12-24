@@ -1,18 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
 
 import { uuidV7 } from "../../../agent-task/uuid-v7.js";
-import { comparable, sameCompany } from "../../../inbox-signals/mail-company.js";
 import { assertNewInterview } from "../../../inbox-signals/mail-tracker-rules.js";
 import { deadlineFromMail } from "../../../inbox-signals/mail-update-deadline.js";
 import { requireQuote } from "../../../inbox-signals/mail-update-evidence.js";
 import { matchNotes, suspicionNotes } from "../../../inbox-signals/mail-update-notes.js";
 import type {
-  MailDeadline, MailUpdateInput, MailUpdateNote, MailUpdateView, NewApplicationNames, NoticeSource,
+  MailDeadline, MailUpdateInput, MailUpdateNote, MailUpdateView, NoticeSource,
 } from "../../../inbox-signals/mail-update-types.js";
 import { countsFromToday, noticeSource } from "../../../inbox-signals/notice-source.js";
+import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { interviewClashes } from "../../../inbox-signals/tracker-schedule.js";
-import type { ReminderInput } from "../../../tracker/child-types.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import { wallTimeOf } from "../../../tracker/zoned-instant.js";
 import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
@@ -21,6 +20,7 @@ import type { InterviewProposalService } from "../tracker/interview-proposal-ser
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderProposalService } from "../tracker/reminder-proposal-service.js";
 import { finishedRound, interviewChange, statusSteps } from "./mail-update-changes.js";
+import { assertNotRecorded, newSubject, reminderInput, sameTask, type UpdateSubject } from "./mail-update-records.js";
 import type { NoticeApplicationWriter } from "./notice-application-writer.js";
 import { searchTracker, type TrackerSearchResult } from "./tracker-search.js";
 
@@ -40,8 +40,7 @@ export interface MailTrackerUpdateSource {
   now?: () => number;
 }
 
-type Subject = Pick<ApplicationRecord, "companyName" | "roleName" | "status" | "pendingConfirmation" | "deletedAt"> & { id: string | null };
-interface StoredUpdate { view: MailUpdateView; application: ApplicationRecord | null; done: boolean }
+interface StoredUpdate { view: MailUpdateView; application: ApplicationRecord | null; done: boolean; running?: Promise<void> | undefined }
 
 /** Turns news about an application into one Tracker change that waits for the user's approval. */
 export class MailTrackerUpdateService {
@@ -65,10 +64,10 @@ export class MailTrackerUpdateService {
     const sources = value.evidenceQuotes.map((quote) => requireQuote(texts, quote, "evidenceQuotes "));
     if (sources.length === 0) throw new Error("evidenceQuotes 至少需要一段原文");
     const source = strongest(sources.map((text) => this.#sourceOf(text)));
-    const saved = (await this.input.applications.listApplications({ limit: 200 })).items;
+    const saved = await savedApplications(this.input.applications);
     const application = value.applicationRef
       ? await this.input.applications.getApplication(this.references.applicationId(value.applicationRef)) : null;
-    const subject: Subject = application ?? newSubject(value.newApplication, saved, namesGiven ? null : texts);
+    const subject: UpdateSubject = application ?? newSubject(value.newApplication, saved, namesGiven ? null : texts);
     const { deviceZone } = this.input;
     const reading = { texts, deviceZone, now: this.#now(), disputed: this.#dispute };
     const rounds = application ? await this.input.interviews.list(application.id) : [];
@@ -92,8 +91,8 @@ export class MailTrackerUpdateService {
       interview: interview && { current: interview.current, next: interview.next, timeQuote: interview.timeQuote },
       finished, deadline, clashes,
       notes: this.#notes(source, [
-        ...namesGiven ? [] : matchNotes(sources, subject, saved, source),
-        ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes, ...suspicionNotes(sources),
+        ...suspicionNotes(sources), ...namesGiven ? [] : matchNotes(sources, subject, saved, source),
+        ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes,
       ]),
     };
     this.#updates.set(view.id, { view: structuredClone(view), application, done: false });
@@ -103,8 +102,13 @@ export class MailTrackerUpdateService {
   public async execute(id: string): Promise<MailUpdateView> {
     const update = this.#updates.get(id);
     if (!update) throw new Error("确认内容已失效，请重新检查");
+    // Two presses at once write one time.
+    if (!update.done) await (update.running ??= this.#write(update).finally(() => { update.running = undefined; }));
+    return structuredClone(update.view);
+  }
+
+  async #write(update: StoredUpdate): Promise<void> {
     const { view } = update;
-    if (update.done) return structuredClone(view);
     const { applications, interviews, interviewProposals, reminderProposals } = this.input;
     for (const round of [view.interview?.current, view.finished]) {
       if (round && !isDeepStrictEqual(await interviews.get(round.id), round)) throw changed();
@@ -115,6 +119,8 @@ export class MailTrackerUpdateService {
     if (applicationId && view.interview && !view.interview.current) {
       assertNewInterview(await interviews.list(applicationId), view.interview.next);
     }
+    // Another card may have added it while this one waited.
+    if (!update.application) assertNotRecorded(view, await savedApplications(applications));
     const application = update.application ?? await this.input.newApplications?.create(view, view.source === "mail");
     if (!application) throw new Error("这里不能新建投递，请先在投递追踪里记录");
     // A second attempt after a failure below goes on with the application that is saved now.
@@ -142,7 +148,6 @@ export class MailTrackerUpdateService {
         reminderInput(view.deadline, this.input.deviceZone))).id);
     }
     update.done = true;
-    return structuredClone(view);
   }
 
   async #deadline(
@@ -169,9 +174,13 @@ export class MailTrackerUpdateService {
       ? ["day_from_today"] : [];
   }
 
-  /** Nobody tells the app in which zone they are; the card shows the zone with the time. */
+  /**
+   * Nobody tells the app in which zone they are; the card shows the zone with the time. Most notices
+   * leave it out too, so that remark comes last.
+   */
   #notes(source: NoticeSource, notes: MailUpdateNote[]): MailUpdateNote[] {
-    return [...new Set(notes)].filter((note) => source !== "user" || note !== "zone_not_stated");
+    const [zone, rest] = [notes.includes("zone_not_stated"), notes.filter((note) => note !== "zone_not_stated")];
+    return [...new Set(rest), ...zone && source !== "user" ? ["zone_not_stated" as const] : []];
   }
 
   #now(): number { return (this.input.now ?? Date.now)(); }
@@ -185,36 +194,8 @@ export class MailTrackerUpdateService {
   };
 }
 
-/** An application the tracker does not know yet; `texts` have to name its company and role. */
-function newSubject(
-  names: NewApplicationNames | undefined, saved: readonly ApplicationRecord[], texts: string[] | null,
-): Subject {
-  const [companyName, roleName] = [names?.companyName, names?.roleName].map((value) => value?.replace(/\s+/gu, " ").trim());
-  if (!companyName || !roleName) throw new Error("请填写 applicationRef，或在投递追踪里没有这条投递时填写 newApplication 的公司和岗位");
-  if (texts) {
-    requireQuote(texts, companyName, "newApplication.companyName ");
-    requireQuote(texts, roleName, "newApplication.roleName ");
-  }
-  if (saved.some((item) => !item.deletedAt && sameCompany(item.companyName, companyName) &&
-    comparable(item.roleName) === comparable(roleName))) {
-    throw new Error(`投递追踪里已经有「${companyName} · ${roleName}」，请选择那条投递`);
-  }
-  return { id: null, companyName, roleName, status: "applied", pendingConfirmation: false, deletedAt: null };
-}
-
 function strongest(sources: readonly NoticeSource[]): NoticeSource {
   return (["mail", "message", "user"] as const).find((item) => sources.includes(item))!;
 }
 
 function changed(): Error { return new Error("投递记录已变化，请重新检查后再确认"); }
-
-/** Two things can be due on one day; the same one is worded alike, before the date in its reminder. */
-function sameTask(savedTitle: string, title: string): boolean {
-  const [saved, found] = [savedTitle.split(" · ")[0]!, title].map(comparable);
-  return saved!.includes(found!) || found!.includes(saved!);
-}
-
-function reminderInput(value: MailDeadline, deviceZone: string): ReminderInput {
-  const due = value.dueText.replace(` (${deviceZone})`, "");
-  return { interviewRoundId: null, title: `${value.title} · ${due}`, remindAt: value.remindAt, status: "scheduled", deliveredAt: null };
-}

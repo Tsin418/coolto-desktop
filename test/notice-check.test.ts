@@ -1,23 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { NoticeCheckService } from "../src/desktop/main/mail-connections/notice-check-service.js";
-import { noticeApplicationWriter } from "../src/desktop/main/mail-connections/notice-application-writer.js";
-import { InterviewProposalService } from "../src/desktop/main/tracker/interview-proposal-service.js";
-import { ReminderProposalService } from "../src/desktop/main/tracker/reminder-proposal-service.js";
 import type { NoticeCheckView } from "../src/desktop/shared/types.js";
-import { NOW, noticeTracker, ZONE } from "./support/notice-tracker.js";
+import { noticeDialog as dialog } from "./support/notice-tracker.js";
 
-async function dialog() {
-  const tracker = await noticeTracker([]);
-  const { applications, interviews, reminders, jobs } = tracker;
-  const notices = new NoticeCheckService({
-    applications, interviews, deviceZone: ZONE, now: () => NOW,
-    interviewProposals: new InterviewProposalService(interviews), reminderProposals: new ReminderProposalService(reminders),
-    newApplications: noticeApplicationWriter({ jobs, applications }),
-  });
-  return { ...tracker, notices };
-}
 function seen(view: NoticeCheckView) {
   assert.ok(view.recognized, "the notice is recognized");
   return view;
@@ -91,9 +77,11 @@ test("a changed or canceled interview needs exactly one saved round", async () =
   assert.deepEqual([moved!.id, moved!.scheduledAt], [round.id, "2026-12-26T02:00:00.000Z"]);
 
   await interview(saved.id, "2026-12-28T15:00", 2);
-  assert.deepEqual(await notices.check({ text: "【星河科技】原定的面试取消，抱歉。" }), { recognized: false, doubt: "round" });
-  assert.deepEqual(await notices.check({ text: "【星河科技】邀请您12月29日10:00参加二面" }), { recognized: false, doubt: "round" },
-    "round two is saved at another time");
+  for (const text of ["【星河科技】原定的面试取消，抱歉。", "【星河科技】邀请您12月29日10:00参加二面"]) {
+    const view = seen(await notices.check({ text }));
+    assert.deepEqual([view.target, view.update], [{ applicationId: saved.id }, null], "another application can still be chosen");
+    assert.match(view.problem!, /对不上，请交给 Agent/u);
+  }
 });
 
 test("a test in the middle of the interviews adds its deadline; what is behind is left alone", async () => {

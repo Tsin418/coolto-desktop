@@ -1,19 +1,23 @@
-import { wallTimeOf } from "../tracker/zoned-instant.js";
+import { resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
 import { looksLikeBulkMail } from "./mail-security.js";
 import { mailSegments } from "./mail-segments.js";
 import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-times.js";
 import type { MailInterviewInput, MailUpdateInput, NewApplicationNames } from "./mail-update-types.js";
-import { AI_INTERVIEW, noticeInterviewType, noticeKind, noticeRound, noticeSentences, type NoticeKind } from "./notice-kind.js";
+import { instantsIn } from "./mail-zone-words.js";
+import { deadlineTitle, type NoticeLanguage } from "./notice-deadline.js";
+import { noticeInterviewType, noticeKind, noticeRounds, noticeSentences, type NoticeKind } from "./notice-kind.js";
 import { noticeNames } from "./notice-names.js";
-import { noticePlace, noticeInterviewer } from "./notice-place.js";
+import { noticeDuration, noticeInterviewer, noticePlace } from "./notice-place.js";
 
 /** Why a notice goes to the Agent: what it says, or when, is not certain enough to save. */
-export type NoticeDoubt = "kind" | "time" | "length";
+export type NoticeDoubt = "kind" | "time" | "length" | "round";
 
 export interface NoticeReading {
   /** The update but for the application it belongs to; null when there is a doubt. */
   update: Omit<MailUpdateInput, "applicationRef" | "newApplication"> | null;
   names: Partial<NewApplicationNames>;
+  /** Which interview a change or a cancellation is about, as far as the notice tells. */
+  about: { roundNumber?: number; days: string[] };
   doubt: NoticeDoubt | null;
 }
 
@@ -25,10 +29,14 @@ const LONGEST_QUOTE = 300;
  * Reads a notice on this computer, without a model. Only what can be understood in one way counts;
  * everything else is left to the Agent.
  */
-export function readNotice(text: string, input: { now: number; deviceZone: string }): NoticeReading {
+export function readNotice(
+  text: string, input: { now: number; deviceZone: string; language?: NoticeLanguage },
+): NoticeReading {
+  if (text.length > LONGEST) return { update: null, names: {}, about: { days: [] }, doubt: "length" };
   const names = noticeNames(text);
-  const unsure = (doubt: NoticeDoubt): NoticeReading => ({ update: null, names, doubt });
-  if (text.length > LONGEST) return unsure("length");
+  const about: NoticeReading["about"] = { days: [] };
+  const unsure = (doubt: NoticeDoubt): NoticeReading => ({ update: null, names, about, doubt });
+  const sure = (update: NonNullable<NoticeReading["update"]>): NoticeReading => ({ update, names, about, doubt: null });
   if (looksLikeBulkMail(text)) return unsure("kind");
   const today = wallTimeOf(new Date(input.now).toISOString(), input.deviceZone).slice(0, 10);
   const plain = plainTimeText(text);
@@ -38,7 +46,9 @@ export function readNotice(text: string, input: { now: number; deviceZone: strin
     .slice(lineOf(plain, from), lineOf(plain, Math.max(from, to - 1)) + 1).join("\n");
   const body = lines(newest.bodyStart, newest.end);
   const sentences = noticeSentences(body);
-  const times = readMailTimes(plain.slice(newest.start, newest.end), newest.sent, newest.bodyStart - newest.start);
+  const own = plain.slice(newest.start, newest.end);
+  const signed = signedOn(own);
+  const times = readMailTimes(own, newest.sent, newest.bodyStart - newest.start).filter((item) => item.index < signed);
   const events = times.filter((item) => item.minutes && !item.deadline && !item.ends);
   const kind = noticeKind(sentences, events.length > 0);
   if (!kind || kind === "rejected" && times.some((item) => item.deadline)) return unsure("kind");
@@ -47,17 +57,24 @@ export function readNotice(text: string, input: { now: number; deviceZone: strin
     const quote = shortest(lines(newest.start + time.index, newest.start + time.end), time.words);
     return quote.length <= LONGEST_QUOTE ? quote : null;
   };
-  const deadline = deadlineOf(times.filter((item) => item.deadline), kind, body, quoteOf);
+  const rounds = noticeRounds(sentences);
+  const roundNumber = rounds.length === 1 ? rounds[0] : undefined;
+  if (roundNumber) about.roundNumber = roundNumber;
+  // "二面改到周五，三面待定": which of them moves is not for a rule to say.
+  if (rounds.length > 1 && (kind === "changed" || kind === "canceled")) return unsure("round");
+  about.days = [...new Set(times.filter((item) => !item.deadline).flatMap((item) => item.days))];
+  const zoneOf = (time: MailTime) => zoneFields(time, input.deviceZone);
+  const deadline = deadlineOf(times.filter((item) => item.deadline), { kind, body, quoteOf, zoneOf, language: input.language ?? "zh" });
   if (deadline === "unclear") return unsure("time");
   const evidenceQuotes = [evidence(sentences.map((item) => item.text), kind)];
   const base = { evidenceQuotes, ...deadline ? { deadline } : {} };
   switch (kind) {
-    case "rejected": return { update: { change: "rejected", evidenceQuotes }, names, doubt: null };
-    case "offer": return { update: { change: "offer", ...base }, names, doubt: null };
-    case "canceled": return { update: { change: "interview_canceled", evidenceQuotes }, names, doubt: null };
-    case "confirmed": return { update: { change: "application_confirmed", evidenceQuotes }, names, doubt: null };
-    case "screening": return { update: { change: "screening", ...base }, names, doubt: null };
-    case "assessment": return deadline ? { update: { change: "screening", ...base }, names, doubt: null } : unsure("time");
+    case "rejected": return sure({ change: "rejected", evidenceQuotes });
+    case "offer": return sure({ change: "offer", ...base });
+    case "canceled": return sure({ change: "interview_canceled", evidenceQuotes });
+    case "confirmed": return sure({ change: "application_confirmed", evidenceQuotes });
+    case "screening": return sure({ change: "screening", ...base });
+    case "assessment": return deadline ? sure({ change: "screening", ...base }) : unsure("time");
     default: break;
   }
   const event = onlyTime(events);
@@ -66,18 +83,24 @@ export function readNotice(text: string, input: { now: number; deviceZone: strin
   const otherDay = times.some((item) => !item.minutes && !item.deadline &&
     item.days.some((day) => day >= today && !event?.days.includes(day)));
   if (!event || !timeQuote || otherDay || /体检|入职|报到/u.test(timeQuote)) return unsure("time");
-  const zone = event.zone ? zoneFields(event) : {};
+  const zone = zoneOf(event);
   if (!zone) return unsure("time");
-  const roundNumber = noticeRound(sentences);
   const place = noticePlace(body);
   const interviewer = noticeInterviewer(body);
+  const duration = event.duration ?? noticeDuration(body);
   const interview: MailInterviewInput = {
     startsAt: wallTimes(event)[0]!, timeQuote, ...zone,
-    ...kind === "invited" ? { interviewType: noticeInterviewType(sentences), ...roundNumber ? { roundNumber } : {} } : {},
-    ...event.duration ? { durationMinutes: event.duration } : {},
+    interviewType: noticeInterviewType(sentences), ...roundNumber ? { roundNumber } : {},
+    ...duration ? { durationMinutes: duration } : {},
     ...place ? { locationOrLink: place } : {}, ...interviewer ? { interviewer } : {},
   };
-  return { update: { change: kind === "changed" ? "interview_changed" : "interview_invited", ...base, interview }, names, doubt: null };
+  return sure({ change: kind === "changed" ? "interview_changed" : "interview_invited", ...base, interview });
+}
+
+/** Where the date under a formal letter starts; it says when the letter was written. */
+function signedOn(text: string): number {
+  const last = text.trimEnd().lastIndexOf("\n") + 1;
+  return last > 0 && /^[\d\s年月日号./-]{6,}$/u.test(text.slice(last)) ? last : text.length;
 }
 
 /** The one time a notice names, however often; another time, day or clock beside it leaves it open. */
@@ -88,31 +111,30 @@ function onlyTime(events: readonly MailTime[]): MailTime | null {
   return values.size === 1 ? events.find((item) => item.zone) ?? first : null;
 }
 
-/** A zone with one meaning; "CST" or a bare offset is left to the Agent. */
-function zoneFields(time: MailTime): Pick<MailInterviewInput, "timezone" | "timezoneQuote"> | null {
-  const { meaning, words } = time.zone!;
-  return meaning.zones.length === 1 && meaning.offsets.length <= 1
-    ? { timezone: meaning.zones[0]!, timezoneQuote: words } : null;
+/** A zone with one meaning; "CST", or an offset other than that of this computer, is left to the Agent. */
+function zoneFields(time: MailTime, deviceZone: string): Pick<MailInterviewInput, "timezone" | "timezoneQuote"> | null {
+  if (!time.zone) return {};
+  const { meaning, words } = time.zone;
+  if (meaning.zones.length === 1 && meaning.offsets.length <= 1) return { timezone: meaning.zones[0]!, timezoneQuote: words };
+  const here = wallTimes(time).every((wall) =>
+    instantsIn(wall, meaning).every((instant) => instant === resolveInstant(wall, deviceZone)));
+  return meaning.zones.length === 0 && time.minutes && here ? { timezone: deviceZone, timezoneQuote: words } : null;
 }
 
-function deadlineOf(
-  due: readonly MailTime[], kind: NoticeKind, body: string, quoteOf: (time: MailTime) => string | null,
-): MailUpdateInput["deadline"] | null | "unclear" {
+function deadlineOf(due: readonly MailTime[], input: {
+  kind: NoticeKind; body: string; language: NoticeLanguage;
+  quoteOf(time: MailTime): string | null;
+  zoneOf(time: MailTime): Pick<MailInterviewInput, "timezone" | "timezoneQuote"> | null;
+}): MailUpdateInput["deadline"] | null | "unclear" {
   if (due.length === 0) return null;
   const values = new Set(due.flatMap((item) => item.minutes ? wallTimes(item) : item.days));
-  const [first] = due;
-  if (values.size !== 1 || first!.weekdayDiffers || first!.zone) return "unclear";
-  const quote = quoteOf(first!);
-  const title = deadlineTitle(kind, `${body.split(/[。\n]/u).find((item) => quote && item.includes(quote)) ?? quote}`);
-  return quote && title ? { title, dueAt: [...values][0]!, timeQuote: quote } : "unclear";
-}
-
-function deadlineTitle(kind: NoticeKind, sentence: string): string | null {
-  if (kind === "assessment" && AI_INTERVIEW.test(sentence)) return "完成 AI 面试";
-  if (kind === "assessment" || /笔试|测评|作答|答题|assessment|\btest\b/iu.test(sentence)) return /笔试/u.test(sentence) ? "完成笔试" : "完成测评";
-  if (kind === "offer") return "回复录用通知";
-  if (/回复|确认|反馈|告知|reply|confirm|respond|let (?:us|me) know/iu.test(sentence)) return kind === "invited" || kind === "changed" ? "确认是否参加面试" : "回复对方";
-  return null;
+  const first = due.find((item) => item.zone) ?? due[0]!;
+  const zone = input.zoneOf(first);
+  if (values.size !== 1 || first.weekdayDiffers || !zone) return "unclear";
+  const quote = input.quoteOf(first);
+  const sentence = input.body.split(/[。\n]/u).find((item) => quote && item.includes(quote)) ?? quote ?? "";
+  const title = deadlineTitle(input.kind, { clause: quote ?? "", sentence }, input.language);
+  return quote && title ? { title, dueAt: [...values][0]!, timeQuote: quote, ...zone } : "unclear";
 }
 
 /** The shortest words that tell the news, to read on the card. */

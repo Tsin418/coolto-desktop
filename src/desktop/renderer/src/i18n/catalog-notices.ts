@@ -17,8 +17,8 @@ export const noticesMessages: Record<string, string> = {
   "时间没有写清楚，或者不止一个，请交给 Agent 来读。":
     "The time is not clear, or there is more than one. Let the Agent read it.",
   "内容太长，请交给 Agent 来读，或只留下通知本身。": "The text is too long. Let the Agent read it, or keep only the message itself.",
-  "这条投递有不止一场面试，请交给 Agent 确认是哪一场。":
-    "This application has more than one interview. Let the Agent find out which one is meant.",
+  "通知里不止一轮面试，请交给 Agent 确认是哪一场。":
+    "The message names more than one interview round. Let the Agent find out which one is meant.",
   "认出了下面的内容，请对照原文核对。": "This is what was recognized. Compare it with the message.",
   "哪一条投递": "Which application",
   "选一条投递": "Choose an application",
@@ -26,6 +26,8 @@ export const noticesMessages: Record<string, string> = {
   "已更新“{company} · {role}”": "Updated “{company} · {role}”",
   "再贴一条": "Paste another",
   // Why there is nothing to save
+  "通知和已经保存的面试对不上，请交给 Agent 确认是哪一场":
+    "The message does not match the interviews you saved. Let the Agent find out which one is meant.",
   "投递追踪里已经是这个状态，没有需要更新的内容": "Your tracker already says so. There is nothing to update.",
   "投递追踪里的状态已经在这之后，不需要更新": "This application is already past that step. There is nothing to update.",
   "投递追踪里没有这家公司的面试，不需要取消": "Your tracker has no interview at this company to cancel.",

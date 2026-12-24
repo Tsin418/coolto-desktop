@@ -1,22 +1,21 @@
-import { namesCompany, namesCompanyInShort, rolesNamed } from "../../../inbox-signals/mail-company.js";
+import { namesCompany, namesCompanyInShort, relatedCompany, rolesNamed } from "../../../inbox-signals/mail-company.js";
 import { mailUpdatePreview } from "../../../inbox-signals/mail-update-approval.js";
-import type { MailUpdateInput, NewApplicationNames } from "../../../inbox-signals/mail-update-types.js";
+import type { MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
 import { readNotice, type NoticeReading } from "../../../inbox-signals/notice-reading.js";
 import { noticeSource } from "../../../inbox-signals/notice-source.js";
+import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { isTerminalApplicationStatus } from "../../../tracker/application-status.js";
-import type { InterviewRound } from "../../../tracker/child-types.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
-import { resolveInstant } from "../../../tracker/zoned-instant.js";
 import type {
   NoticeApplicationView, NoticeCheckRequest, NoticeCheckView, NoticeSaveResult, NoticeTarget,
 } from "../../shared/types/notices.js";
 import type { JdReader, JdWriter } from "../../../api/types.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
+import { hostLanguage } from "../host-language.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
 import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-tracker-update-service.js";
-
-type Reading = NonNullable<NoticeReading["update"]>;
+import { asNewInterview, updateForRounds } from "./notice-round.js";
 
 /** Refusals the user can judge. Any other says that the notice may be read in another way. */
 const FOR_THE_USER = /^(?:投递追踪里|这条投递已结束|原文里的截止时间)/u;
@@ -29,15 +28,19 @@ const NO_WAY_BACK = /^投递状态不能从/u;
 export class NoticeCheckService {
   /** Belongs to the last check: an older result on the screen can no longer be saved. */
   #latest: MailTrackerUpdateService | undefined;
+  #checks = 0;
 
   public constructor(private readonly source: Omit<MailTrackerUpdateSource, "userTexts">) {}
 
   public async check({ text, target: chosen }: NoticeCheckRequest): Promise<NoticeCheckView> {
     this.#latest = undefined;
-    const reading = readNotice(text, { now: (this.source.now ?? Date.now)(), deviceZone: this.source.deviceZone });
+    const run = ++this.#checks;
+    const reading = readNotice(text, {
+      now: (this.source.now ?? Date.now)(), deviceZone: this.source.deviceZone, language: hostLanguage() === "en-US" ? "en" : "zh",
+    });
     if (!reading.update) return { recognized: false, doubt: reading.doubt ?? "kind" };
-    const saved = (await this.source.applications.listApplications({ limit: 200 })).items.filter((item) => !item.deletedAt);
-    const { company, only } = namedIn(text, saved, reading.names.roleName);
+    const saved = (await savedApplications(this.source.applications)).filter((item) => !item.deletedAt);
+    const { company, only } = namedIn(text, saved, reading.names);
     const names = { companyName: reading.names.companyName ?? "", roleName: reading.names.roleName ?? "" };
     const target = chosen ?? (only ? { applicationId: only.id } : company.length === 0 ? names : null);
     const base = { recognized: true as const, applications: choices(saved, company), names, target };
@@ -46,10 +49,12 @@ export class NoticeCheckService {
     }
     const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
     try {
-      const input = await this.#inputFor(reading.update, target, service.references);
-      if (!input) return { recognized: false, doubt: "round" };
+      const input = await this.#inputFor(reading, target, service.references);
+      // The user may have to choose another application, so the list stays.
+      if (!input) return { ...base, update: null, problem: "通知和已经保存的面试对不上，请交给 Agent 确认是哪一场" };
       const view = await service.prepare(input, true);
-      this.#latest = service;
+      // The answer to an earlier text can come last; what the user sees stays the one to save.
+      if (run === this.#checks) this.#latest = service;
       const { summary, warnings } = mailUpdatePreview(view);
       // The dialog shows the application and the whole text itself.
       const facts = summary.slice(1, -1).filter(({ value }) =>
@@ -69,13 +74,16 @@ export class NoticeCheckService {
   }
 
   /** Null when the notice could mean more than one of the saved rounds. */
-  async #inputFor(update: Reading, target: NoticeTarget, references: TrackerReferences): Promise<MailUpdateInput | null> {
-    if (!("applicationId" in target)) return { ...asNew(update), newApplication: target };
+  async #inputFor(
+    { update: read, about }: NoticeReading, target: NoticeTarget, references: TrackerReferences,
+  ): Promise<MailUpdateInput | null> {
+    const update = read!;
+    if (!("applicationId" in target)) return { ...asNewInterview(update), newApplication: target };
     const rounds = await this.source.interviews.list(target.applicationId);
     const { status } = await this.source.applications.getApplication(target.applicationId);
     // A test in the middle of the interviews is a task, no step back.
     const testLater = update.change === "screening" && update.deadline && ["interviewing", "offer"].includes(status);
-    const value = testLater ? { ...update, change: "deadline_only" as const } : forRounds(update, rounds, references);
+    const value = testLater ? { ...update, change: "deadline_only" as const } : updateForRounds(update, about, rounds, references);
     return value && { ...value, applicationRef: references.application(target.applicationId) };
   }
 }
@@ -89,41 +97,18 @@ export function noticeCheckService(stores: Omit<MailTrackerUpdateSource, "userTe
   });
 }
 
-/** A changed interview nobody recorded is an interview at the new time. */
-function asNew(update: Reading): Reading {
-  return update.change === "interview_changed" ? { ...update, change: "interview_invited" } : update;
-}
-
-function forRounds(update: Reading, rounds: readonly InterviewRound[], references: TrackerReferences): Reading | null {
-  const open = rounds.filter((round) => round.status === "scheduled");
-  const about = (round: InterviewRound, change: Reading["change"]): Reading => ({
-    ...update, change, interview: { ...update.interview, interviewRef: references.interview(round.id) },
-  });
-  if (update.change === "interview_changed" || update.change === "interview_canceled") {
-    if (open.length > 1) return null;
-    if (open[0]) return about(open[0], update.change);
-    if (update.change === "interview_canceled") throw new Error("投递追踪里没有这家公司的面试，不需要取消");
-    return asNew(update);
-  }
-  const { interview } = update;
-  if (update.change !== "interview_invited" || !interview?.startsAt) return update;
-  const same = interview.roundNumber ? rounds.find((round) => round.roundNumber === interview.roundNumber) : undefined;
-  const untimed = same ?? (open.length === 1 && !interview.roundNumber ? open[0] : undefined);
-  // The round was saved without its time, which this notice names.
-  if (untimed?.status === "scheduled" && !untimed.scheduledAt) return about(untimed, "interview_changed");
-  const instant = resolveInstant(interview.startsAt, interview.timezone);
-  return !same || same.scheduledAt && resolveInstant(same.scheduledAt, same.timezone) === instant ? update : null;
-}
-
 /** The applications at the company a notice names, and the one it is about when that is certain. */
-function namedIn(text: string, saved: readonly ApplicationRecord[], roleName: string | undefined) {
+function namedIn(text: string, saved: readonly ApplicationRecord[], names: NoticeReading["names"]) {
   const inShort = noticeSource(text) === "user";
+  const from = names.companyName;
   const company = saved.filter((item) => namesCompany([text], item.companyName) ||
-    inShort && namesCompanyInShort([text], item.companyName));
-  const roles = rolesNamed([text], company.map((item) => item.roleName));
-  const role = company.filter((_, index) => roles[index]);
+    inShort && namesCompanyInShort([text], item.companyName) || from && relatedCompany(from, item.companyName));
+  // An address in the park of another employer names that one too; the sender counts.
+  const sent = from ? company.filter((item) => relatedCompany(from, item.companyName)) : company;
+  const roles = rolesNamed([text], sent.map((item) => item.roleName));
+  const role = sent.filter((_, index) => roles[index]);
   // A role that is not among the saved ones may be another application.
-  const candidates = role.length > 0 || roleName ? role : company;
+  const candidates = role.length > 0 || names.roleName ? role : sent;
   const open = candidates.filter((item) => !isTerminalApplicationStatus(item.status));
   const fitting = open.length > 0 ? open : candidates;
   return { company, only: fitting.length === 1 ? fitting[0] : undefined };

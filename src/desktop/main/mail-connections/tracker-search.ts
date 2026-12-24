@@ -1,5 +1,7 @@
-import { namesCompany, rolesNamed } from "../../../inbox-signals/mail-company.js";
+import { namesCompany, namesCompanyInShort, rolesNamed } from "../../../inbox-signals/mail-company.js";
 import type { MailApplicationMatch } from "../../../inbox-signals/mail-update-types.js";
+import { noticeSource } from "../../../inbox-signals/notice-source.js";
+import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { trackerSchedule, type ScheduleEntry } from "../../../inbox-signals/tracker-schedule.js";
 import type { InterviewRound, Reminder } from "../../../tracker/child-types.js";
@@ -30,15 +32,19 @@ export async function searchTracker(
   source: TrackerSearchSource, query: { query?: string; days?: number },
 ): Promise<TrackerSearchResult> {
   const { references, deviceZone } = source;
-  const [page, interviews, reminders] = await Promise.all([
-    source.applications.listApplications({ ...query.query ? { query: query.query } : {}, limit: 200 }),
+  const [saved, interviews, reminders] = await Promise.all([
+    savedApplications(source.applications, query.query),
     source.interviews.list(), source.reminders.list(),
   ]);
   const texts = source.userTexts();
-  const live = page.items.filter((item) => !item.deletedAt);
+  const spoken = texts.filter((text) => noticeSource(text) === "user");
+  const live = saved.filter((item) => !item.deletedAt);
   const roles = rolesNamed(texts, live.map((item) => item.roleName));
   const matches = live
-    .map((item, index) => ({ item, namedInMail: namesCompany(texts, item.companyName), roleInMail: roles[index]! }))
+    .map((item, index) => ({
+      item, roleInMail: roles[index]!,
+      namedInMail: namesCompany(texts, item.companyName) || namesCompanyInShort(spoken, item.companyName),
+    }))
     .sort((left, right) => rank(right) - rank(left));
   const items = matches.slice(0, SHOWN).map(({ item, namedInMail, roleInMail }): MailApplicationMatch => ({
     applicationRef: references.application(item.id),

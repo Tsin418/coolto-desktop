@@ -5,32 +5,57 @@ export type NoticeKind =
   | "rejected" | "offer" | "canceled" | "changed" | "invited" | "assessment" | "confirmed" | "screening";
 
 /** "如需改期请联系我们" is an offer of help, no news; "周五下午有空来面试吗" is no appointment yet. */
-const CONDITION = /[吗嘛么]$|有空|方便(?:的话|时|吗|面试|参加|过来)|哪天|什么时候|\bare you (?:available|free)\b|如果|如需|如有|如您|如无|如未|如不|如遇|如因|假如|倘若|若您?|万一|否则|是否|\b(?:if|should you|in case|unless|whether)\b/iu;
+const CONDITION = /[吗嘛么]$|有空|方便(?:的|时|吗|面试|参加|过来)|哪天|什么时候|\bare you (?:available|free)\b|如果|如需|如有|如您|如无|如未|如不|如遇|如因|假如|倘若|若您?|万一|否则|是否|\b(?:if|should you|in case|unless|whether)\b/iu;
 /** Events an applicant can visit; "现场面试" in their text is no invitation of the user. */
 const EVENT = /宣讲会|双选会|招聘会|直播|开放日|\b(?:career fair|info(?:rmation)? session|webinar|open day)\b/iu;
 /** Takes back something said before, which nobody can tell from this text alone. */
-const TAKEN_BACK = /照常|误发|发错|更正|作废|忽略(?!.{0,2}[本此该])|\b(?:disregard|ignore)\b/iu;
-/** What is over already: "您已通过笔试" invites to no test. */
-const PAST = /已(?:经)?(?:通过|完成|结束)|通过了|顺利通过|恭喜您?通过|(?:have|has) (?:passed|completed)/iu;
+const TAKEN_BACK = new RegExp([
+  "照常|误发|发错|更正|作废|忽略(?!.{0,2}[本此该])|(?:不会|不用|没有?|未|并非)(?:被)?取消",
+  "\\b(?:disregard|ignore)\\b|\\b(?:not|never|n't)\\s+(?:\\w+\\s+){0,2}cancel",
+].join("|"), "iu");
+/** Told to the people who hold the interviews: "候选人李四的面试已改到…". The user is addressed otherwise. */
+const NOT_THE_USER = /面试官(?:请)?知悉|安排(?:一下)?候选人|(?<!的)候选人\p{Script=Han}{2,3}的?(?:面试|笔试)/u;
+/** What is over already: "您已通过笔试" invites to no test, "感谢您参加昨天的面试" to no interview. */
+const PAST = new RegExp([
+  "已(?:经)?(?:通过|完成|结束)|通过了|(?:面试|笔试|测评|初试|复试|[一二三四终群初]面)通过(?!后|者|的)|顺利通过|恭喜您?通过|感谢[您你]?(?:的)?(?:参加|出席|前来)|错过|缺席|未(?:能)?(?:到场|出席|按时参加)|反馈(?:已|结果)|表现",
+  "\\b(?:have|has) (?:passed|completed)\\b|\\bthank(?:s| you) for (?:interviewing|attending|meeting|speaking|joining|coming)\\b",
+].join("|"), "iu");
 
 const INTERVIEW = /面试|初试|复试|面谈|[一二三四终群初]面(?!试|之|积|议|向|对|板|包|部|料)|\binterview(?:s|ing)?\b/iu;
 const TEST = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:online|coding|skills?) (?:assessment|test|challenge)\b|\bassessment\b/iu;
 export const AI_INTERVIEW = /AI\s*(?:视频)?(?:面试|初面|面)|智能面试|\bAI(?:-based)? interview\b/iu;
 const REJECTED = new RegExp([
-  "很遗憾|遗憾(?:地|的是)|未能(?:进入|通过|入选)|(?:未|没有|没)通过(?:本次|此次|我司|我们的|简历|初|面试|笔试|测评|筛选|评估|审核|，|$)|(?:经历|背景|岗位|职位|需求|要求).{0,12}(?:暂不|不太?)(?:匹配|合适|符合)|不予录用",
-  "\\bunfortunately\\b|\\bregret to inform\\b|\\bnot (?:be )?(?:mov(?:e|ing)|proceed(?:ing)?) (?:forward|ahead|with)\\b|\\bdecided (?:not to|to (?:move|go) (?:forward|ahead) with other)\\b|\\bother candidates\\b",
+  "遗憾.{0,40}(?:[未没无]|不[能再予合匹符]|差距|[招已]满|停止|关闭|其他(?:候选|人选))|[未没]能(?:够)?(?:进入|通过|入选)|(?:未|没有|没)通过(?:本次|此次|我司|我们的|简历|初|面试|笔试|测评|筛选|评估|审核|，|$)|(?:经历|背景|岗位|职位|需求|要求).{0,12}(?:暂不|不太?)(?:匹配|合适|符合)|不予录用",
+  "\\bunfortunately\\b.{0,120}\\b(?:not|unable|cannot|other candidates|closed|filled)\\b|\\bregret to inform\\b|\\bnot (?:be )?(?:mov(?:e|ing)|proceed(?:ing)?) (?:forward|ahead|with)\\b|\\bdecided (?:not to|to (?:move|go) (?:forward|ahead) with other)\\b|\\b(?:with|pursue|selected|chosen) other candidates\\b",
 ].join("|"), "iu");
+/** "很遗憾没能联系上您" is about a call. */
+const MISSED_CALL = /联系[不]?[上到]|接通|致电|回电|打电话|\b(?:reach you|call|voicemail)\b/iu;
 const OFFER = new RegExp([
   "录用通知|录用意向|录取通知|决定录用|正式录用|被(?:我司|我们|公司)?(?:录用|录取)|录用为|恭喜[您你].{0,10}获得.{0,8}offer|(?:发放|发出|发送).{0,10}(?:offer|录用)",
   "\\b(?:pleased|delighted|happy|excited|thrilled) to (?:offer you|extend)\\b|\\boffer letter\\b",
 ].join("|"), "iu");
-const CANCELED = /(?:面试|笔试|测评).{0,16}取消|取消.{0,16}(?:面试|笔试|测评)|\binterview\b.{0,60}\bcancell?ed\b|\bcancel(?:l?ed|ling)?\b.{0,40}\binterview\b/iu;
-const CHANGED = /改期|改(?:为|到|至|在)|(?:调整|变更|提前)(?:为|到|至)|推迟|延期|延后|顺延|\bre-?schedul(?:e|ed|ing)\b|\bpostponed\b|\bmoved to\b/iu;
+/** An offer that is still to come, or a warning about offers. */
+const NO_OFFER_YET = /将|会在|会于|预计|统一|陆续|之后|过后|[请切]?勿|谨防|警惕|不要|审批|流程|直通|\b(?:will|once|after|before|pending|upon|next (?:week|month))\b/iu;
+const CANCELED = new RegExp([
+  "(?:面试|笔试|测评|初试|复试|[一二三四终群]面).{0,16}取消|取消.{0,16}(?:面试|笔试|测评|初试|复试|[一二三四终群]面)",
+  "\\binterview\\b.{0,60}\\bcancell?ed\\b|\\bcancel(?:l?ed|ling)?\\b.{0,40}\\binterview\\b",
+].join("|"), "iu");
+/** "迟到视为取消面试" is a rule of the house. */
+const CANCEL_RULE = /视为|自动取消|资格|迟到|逾期|缺席|缺考|作弊|\b(?:late|no-show|automatically)\b/iu;
+const TIME_AHEAD = "(?:了)?\\s*[（(]?(?:\\d(?!\\d*号楼)|[今明]|大?后天|[本这下]*个?(?:周|星期|礼拜)[一二三四五六日天末]|上午|下午|中午|晚上|早上|[一二三四五六七八九十]+\\s*[月日号点])";
+/** A new time. "提前到场" and "形式改为线上" name none. */
+const CHANGED = new RegExp([
+  `(?:改|更改|修改|调整|变更|提前|推迟|延期|延后|顺延)(?:为|到|至|成|在)${TIME_AHEAD}`,
+  "(?<![不无勿]|不[可能得予再会]|无法)(?:改期|推迟|延期|延后|顺延)",
+  "\\bre-?schedul(?:e|ed|ing)\\b|\\bpostponed\\b|\\bmoved to\\b",
+].join("|"), "iu");
+/** Something else about an interview is new, which the saved one would not show. */
+const CHANGED_OTHERWISE = /改(?:为|到|至|成|在)|(?:调整|变更)(?:为|到|至)/u;
 const CONFIRMED = new RegExp([
   "(?:已|成功)(?:经|成功)?(?:收到|接收|投递)|投递成功|感谢您?(?:的)?(?:投递|应聘|申请)",
   "\\b(?:received your application|thank(?:s| you) for (?:applying|your application)|application (?:has been |was )?(?:received|submitted))\\b",
 ].join("|"), "iu");
-const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处于).{0,6}(?:筛选|评估|审核)|通过.{0,6}(?:简历)?(?:初筛|筛选|评估)|\bunder review\b|\breviewing your application\b/iu;
+const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处于).{0,6}(?:筛选|评估|审核)|(?<![未没不]|[未没不]能)通过.{0,6}(?:简历)?(?:初筛|筛选|评估)|\bunder review\b|\breviewing your application\b/iu;
 
 export interface NoticeSentence { text: string; condition: boolean; past: boolean }
 
@@ -44,25 +69,41 @@ export function noticeSentences(text: string): NoticeSentence[] {
 export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean): NoticeKind | null {
   const facts = sentences.filter((item) => !item.condition).map((item) => item.text);
   const says = (pattern: RegExp): boolean => facts.some((item) => pattern.test(item));
-  if (says(EVENT) || says(TAKEN_BACK)) return null;
+  if (says(EVENT) || says(TAKEN_BACK) || says(NOT_THE_USER)) return null;
   // "笔试已通过，邀请您参加面试": only what lies ahead tells which of the two it is.
   const ahead = sentences.filter((item) => !item.condition).flatMap((item) =>
     item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   const [interview, test] = [INTERVIEW.test(ahead), TEST.test(ahead)];
-  const answers = ([["rejected", REJECTED], ["offer", OFFER], ["canceled", CANCELED]] as const)
-    .filter(([, pattern]) => says(pattern)).map(([kind]) => kind);
+  const answers = ([["rejected", refuses], ["offer", offers], ["canceled", cancels]] as const)
+    .filter(([, tells]) => facts.some(tells)).map(([kind]) => kind);
   if (answers.length > 1) return null;
   if (answers[0] === "canceled") return timed && says(CHANGED) ? null : "canceled";
   if (answers[0]) return timed ? null : answers[0];
   if (interview || test) {
     if (interview && test) return null;
     if (says(CHANGED)) return timed ? "changed" : null;
+    if (says(CHANGED_OTHERWISE)) return null;
     // An AI interview is taken like a test: alone, before a deadline.
     return timed ? "invited" : test || AI_INTERVIEW.test(ahead) ? "assessment" : says(SCREENING) ? "screening" : null;
   }
   if (timed) return null;
   if (says(SCREENING)) return "screening";
   return says(CONFIRMED) ? "confirmed" : null;
+}
+
+const clauses = (sentence: string): string[] => sentence.split(/[，,]/u);
+
+function refuses(sentence: string): boolean {
+  return REJECTED.test(sentence) && !MISSED_CALL.test(sentence);
+}
+
+function offers(sentence: string): boolean {
+  return OFFER.test(sentence) && (!NO_OFFER_YET.test(sentence) ||
+    clauses(sentence).some((item) => OFFER.test(item) && !NO_OFFER_YET.test(item)));
+}
+
+function cancels(sentence: string): boolean {
+  return CANCELED.test(clauses(sentence).filter((item) => !CANCEL_RULE.test(item)).join("，"));
 }
 
 const TYPES: readonly [InterviewType, RegExp][] = [
@@ -72,7 +113,7 @@ const TYPES: readonly [InterviewType, RegExp][] = [
   ["case", /案例面试|\bcase interview\b/iu],
   ["hr", /HR\s*面|人力(?:资源)?面试|\bHR interview\b|\b(?:recruiter|HR) (?:call|screen)\b/iu],
   ["technical", /技术面|专业面试?|\btechnical (?:interview|screen)\b/iu],
-  ["phone", /电话(?:面试|沟通|初面)|\b(?:phone|telephone) (?:interview|call|screen)\b/iu],
+  ["phone", /电话(?:面试|沟通|初面)|致电|\b(?:phone|telephone) (?:interview|call|screen)\b/iu],
   ["video", /视频(?:面试|会议|面)|线上面试|远程面试|腾讯会议|飞书(?:会议|视频)|钉钉(?:会议|视频)|\bvideo (?:interview|call)\b|\bzoom\b|\b(?:microsoft )?teams\b|\bgoogle meet\b/iu],
   ["onsite", /现场面试|线下面试|[到来]我?(?:公司|司|店|现场|场)(?:参加)?面试|面试(?:地点|地址)|\bon-?site\b|\bin[- ]person\b/iu],
 ];
@@ -90,9 +131,8 @@ const ROUNDS: readonly [number, RegExp][] = [
   [4, /(?<![十])四面(?!八|体)|第\s*[四4]\s*(?:轮|次面)|\bfourth[- ]round\b/iu],
 ];
 
-/** The round a notice names, when it names one. */
-export function noticeRound(sentences: readonly NoticeSentence[]): number | undefined {
+/** The rounds a notice names. */
+export function noticeRounds(sentences: readonly NoticeSentence[]): number[] {
   const text = sentences.flatMap((item) => item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
-  const named = ROUNDS.filter(([, pattern]) => pattern.test(text));
-  return named.length === 1 ? named[0]![0] : undefined;
+  return ROUNDS.filter(([, pattern]) => pattern.test(text)).map(([round]) => round);
 }

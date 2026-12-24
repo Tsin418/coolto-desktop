@@ -10,7 +10,7 @@ const read = (text: string) => readNotice(text, { now, deviceZone: "Asia/Shangha
 test("text messages, chats and mails are read without a model", () => {
   const sms = read("【星河科技】张同学您好，您投递的数据分析师岗位已通过初筛，现邀请您12月28日14:00参加视频面试，会议链接 https://meeting.example/abc 。回T退订");
   assert.deepEqual(sms, {
-    names: { companyName: "星河科技", roleName: "数据分析师" }, doubt: null,
+    names: { companyName: "星河科技", roleName: "数据分析师" }, about: { days: ["2026-12-28"] }, doubt: null,
     update: {
       change: "interview_invited", evidenceQuotes: ["现邀请您12月28日14:00参加视频面试"],
       interview: {

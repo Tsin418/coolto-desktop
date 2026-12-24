@@ -29,7 +29,7 @@ function signature(text: string): string | undefined {
 
 const INTRODUCTIONS = [
   new RegExp(`(?:公司|企业|单位)(?:名称)?\\s*[:：]\\s*(${NAME}{2,30}?)(?=[，,。；;\\n]|$)`, "u"),
-  /(?:^|[，,。！!】\s])([\p{Script=Han}A-Za-z0-9]{2,20}?)(?:诚挚|诚|特|现|正式)?邀请[您你](?:参加|完成|进行)/u,
+  /(?:^|[，,。！!】\s])([\p{Script=Han}A-Za-z0-9]{2,20}?)(?:诚挚|诚|特|现|正式)?邀请[您你](?:参加|完成|进行)(?!腾讯会议|(?:飞书|钉钉)?(?:视频)?会议)/u,
   /\bposition of [A-Z][A-Za-z0-9/&+#. -]{2,50}? (?:at|with) ([A-Z][A-Za-z0-9&' -]{1,40}?)(?=[.,!\n]|\s+(?:and|for|on|we)\b)/u,
   new RegExp(`(?:我是|我们是|这里是)\\s*(${NAME}{2,24}?)(?:公司)?(?:的)?\\s*(?:招聘|HR|人事|人力|hr|的)`, "u"),
   new RegExp(`(?:投递|应聘|申请|加入)了?(${NAME}{2,24}?)的(?=[^，。\\n]{2,24}(?:岗位|职位|一职|岗))`, "u"),
@@ -67,7 +67,7 @@ const ROLES = [
 ];
 /** "参加视频面试" names how the interview is held, no job. */
 const INTERVIEW_WORDS = /^(?:AI|HR|人事|人力|技术|专业|业务|综合|主管|部门|高管|结构化|视频|电话|语音|远程|线上|线下|现场|初|复|终|初试|复试|群|第?.{1,2}[轮面次]|[上下]一?轮|(?:phone|video|onsite|technical|first|second|final)(?: round)?)的?$/iu;
-const NOT_ROLE = /^(?:更多|其[他它]|多个|的|该|此|本|这个|以下|相关|上述|贵司|我司|我们|一次|在线|本次|线上|this|that|your)|公司$|(?:面试|笔试|测评)$/iu;
+const NOT_ROLE = /^(?:未|没|已|更多|其[他它]|多个|的|该|此|本|这个|以下|相关|上述|贵司|我司|我们|一次|在线|本次|线上|this|that|your)|公司$|(?:面试|笔试|测评)$/iu;
 
 function roleIn(text: string, companyName: string | undefined): string | undefined {
   for (const pattern of ROLES) {

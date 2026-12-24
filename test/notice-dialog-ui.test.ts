@@ -24,14 +24,14 @@ function recognized(target: NoticeTarget | null, over: Partial<Extract<NoticeChe
   };
 }
 
-async function open(answer: (request: NoticeCheckRequest) => NoticeCheckView | Promise<NoticeCheckView>) {
+async function open(answer: (request: NoticeCheckRequest) => NoticeCheckView | Promise<NoticeCheckView>, failure?: string) {
   const requests: NoticeCheckRequest[] = [];
   const saved: string[] = [];
   const sent: string[] = [];
   let closed = 0;
   const api = { mailConnections: {
     checkNotice: async (request: NoticeCheckRequest) => { requests.push(request); return answer(request); },
-    saveNotice: async (id: string) => { saved.push(id); return { applicationId: "a1", companyName: "星河科技", roleName: "数据分析师" }; },
+    saveNotice: async (id: string) => { if (failure) throw new Error(failure); saved.push(id); return { applicationId: "a1", companyName: "星河科技", roleName: "数据分析师" }; },
   } };
   const url = pathToFileURL(`${process.cwd()}/src/desktop/renderer/src/mail/MailUpdateDialog.vue`).href;
   const { root } = mountSfc((await import(url)).default, {
@@ -112,5 +112,17 @@ test("the answer about an earlier text is not shown for the new one", async () =
   assert.doesNotMatch(dialog.root.text, /2026-12-28 14:00/u);
   answers[1]!({ recognized: false, doubt: "round" });
   await settle();
-  assert.match(dialog.root.text, /不止一场面试/u);
+  assert.match(dialog.root.text, /不止一轮面试/u);
+});
+
+test("a save that failed is read again, so the user can go on", async () => {
+  let checks = 0;
+  const dialog = await open(() => { checks += 1; return recognized({ applicationId: "a1" }, checks > 1
+    ? { update: null, problem: "投递追踪里已经是这个状态，没有需要更新的内容" } : {}); }, "Error invoking remote method 'x': Error: 投递记录已变化，请重新检查后再确认");
+  await dialog.paste(NOTICE);
+  await dialog.submit();
+  assert.match(dialog.root.text, /投递记录已变化/u, "the reason stays");
+  assert.match(dialog.root.text, /已经是这个状态/u, "and what is true now is shown");
+  assert.deepEqual(dialog.requests.at(-1), { text: NOTICE, target: { applicationId: "a1" } });
+  assert.equal(dialog.button("保存").props.disabled, true);
 });

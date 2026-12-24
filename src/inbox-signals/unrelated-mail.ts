@@ -1,6 +1,7 @@
 import type { InboxMessagePayloadV1 } from "./inbox-signal-types.js";
 import { namesCompany } from "./mail-company.js";
 import { looksLikeBulkMail } from "./mail-security.js";
+import { savedApplications, type ApplicationPages } from "./saved-applications.js";
 
 /** Any of these can be about an application, whoever sends it. */
 const JOB = /面试|笔试|测评|初试|复试|录用|录取|应聘|投递|申请|简历|候选人|入职|招聘|岗位|职位|\b(?:interview|assessment|offer|appli(?:cation|cant|ed)|candidate|recruit\w*|hir(?:e|ing)|position|role|resume|cv|career|job)s?\b/iu;
@@ -22,11 +23,8 @@ export function clearlyUnrelated(
   return OPENINGS.test(mail.subject) ? !APPLICATION.test(words) : !JOB.test(words);
 }
 
-export interface TrackedCompanies {
-  listApplications(options: { limit: number }): Promise<{ items: { companyName: string }[] }>;
-}
+export type TrackedCompanies = ApplicationPages<{ companyName: string }>;
 
 export async function trackedCompanies(applications: TrackedCompanies): Promise<string[]> {
-  const { items } = await applications.listApplications({ limit: 200 });
-  return [...new Set(items.map((item) => item.companyName))];
+  return [...new Set((await savedApplications(applications)).map((item) => item.companyName))];
 }

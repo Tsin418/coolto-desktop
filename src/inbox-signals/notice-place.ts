@@ -2,27 +2,43 @@ const LINK = /https?:\/\/[^\s，。；、（）()【】《》"'<>]+/gu;
 const MEETING =
   /meeting\.tencent\.com|voovmeeting|zoom\.(?:us|com\.cn)|teams\.(?:microsoft|live)\.com|meet\.google\.com|(?:vc|meetings?)\.(?:feishu|larksuite)|meeting\.dingtalk|webex\.com|showmebug|nowcoder|mokahr/iu;
 /** Words in front of the link of an interview or a test; "查看隐私政策" has none of them. */
-const LEADS_THERE = /地[点址]|会议|链接|入会|面试|笔试|测评|作答|点击|进入|\b(?:join|link|location|meeting|interview|assessment|test)\b/iu;
+const LEADS_THERE = /地[点址]|会议|链接|入会|面试|笔试|测评|作答|点击|进入|登录|参加|\b(?:join|link|location|meeting|interview|assessment|test)\b/iu;
+/** Links beside the way to the interview: a map, a form to fill in, the site of the company. */
+const LEADS_ELSEWHERE = /退订|unsubscribe|路线|导航|地图|交通|停车|官网|了解|隐私|填写|登记|表|问卷|准备|资料|简历|\b(?:map|directions|form|website|privacy|learn more)\b/iu;
+
+const ADDRESS = /(?:(?:面试|笔试|公司|集合)?地\s*[点址]|\b(?:location|address))\s*(?:[:：]|[为是在](?=\s*[\p{Script=Han}\dA-Z]))\s*([^\n。；;]{4,120})/iu;
+/** Where the address ends and the notice goes on. */
+const AFTER_ADDRESS = /[，,\s]\s*(?=联系|电话|请|需|务必|携带|到|届时|如|并|期待|收到|找|(?:面试|笔试|会议|报到)?时间|会议|链接|https?:|乘车|公交|地铁|附近|导航|交通|时长|预计|面试官|岗位|职位)/u;
+/** Held online, or not known yet: no place to go to. */
+const NO_ADDRESS = /^(?:线上|在线|远程|电话|视频|腾讯会议|飞书|钉钉|online|remote|via )|待定|另行|通知|稍后|见附件|tbd|to be /iu;
 
 /** Where the interview takes place, when the notice names one place for it. */
 export function noticePlace(text: string): string | undefined {
   const links = [...text.matchAll(LINK)].map((match) => ({
-    url: match[0].replace(/[.,;:!?]+$/u, ""),
-    before: text.slice(Math.max(0, match.index - 40), match.index),
+    url: match[0].replace(/[.,;:!?]+$/u, ""), before: clauseBefore(text, match.index),
   }));
   const urls = new Set(links.map((item) => item.url));
   const meetings = new Set([...urls].filter((url) => MEETING.test(url)));
   if (meetings.size === 1) return [...meetings][0];
-  if (meetings.size === 0 && urls.size === 1 && LEADS_THERE.test(links[0]!.before) && !/退订|unsubscribe/iu.test(links[0]!.before)) {
-    return [...urls][0];
-  }
-  if (urls.size > 0) return undefined;
-  const address = /(?:面试地[点址]|笔试地[点址]|公司地址|地\s*[点址]|\b(?:location|address))\s*[:：]\s*([^\n。；;]{4,120})/iu.exec(text)?.[1]
-    ?.split(/[，,]\s*(?=联系|电话|请|需|务必|携带|到|届时|如|并|期待|收到|找)/u)[0];
-  const number = /(?:腾讯会议|会议号|会议\s*ID|meeting id)[^\d\n]{0,8}\d(?:[\d -]{7,13})\d/iu.exec(text)?.[0];
-  return address?.trim() ?? number?.trim();
+  const there = new Set(links.filter(({ before }) => LEADS_THERE.test(before) && !LEADS_ELSEWHERE.test(before)).map(({ url }) => url));
+  const address = ADDRESS.exec(text)?.[1]?.split(AFTER_ADDRESS)[0]?.replace(LINK, "").trim();
+  if (meetings.size === 0 && address && address.length >= 4 && !NO_ADDRESS.test(address)) return address;
+  if (meetings.size === 0 && there.size === 1) return [...there][0];
+  if (meetings.size > 0 || there.size > 0) return undefined;
+  return /(?:腾讯会议|会议号|会议\s*ID|meeting id)[^\d\n]{0,8}\d(?:[\d -]{7,13})\d/iu.exec(text)?.[0].trim();
+}
+
+/** The words right before a link; it can stand on a line of its own. */
+function clauseBefore(text: string, index: number): string {
+  return text.slice(Math.max(0, index - 40), index).split(/[，,。；;\n]/u).filter((item) => item.trim()).at(-1) ?? "";
 }
 
 export function noticeInterviewer(text: string): string | undefined {
   return /(?:面试官|\binterviewers?)\s*[:：]\s*([^\n，。；;,]{2,40})/iu.exec(text)?.[1]?.trim();
+}
+
+/** "预计时长45分钟"; "提前15分钟" is no length. */
+export function noticeDuration(text: string): number | undefined {
+  const found = [...text.matchAll(/(?:时长|历时|持续|用时|预计)(?:约|大约|大概|为|是|需|[:：\s])*(\d{2,3})\s*分钟/gu)].map((match) => Number(match[1]));
+  return new Set(found).size === 1 ? found[0] : undefined;
 }

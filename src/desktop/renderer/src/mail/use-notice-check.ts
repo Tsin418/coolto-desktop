@@ -78,8 +78,14 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     saving.value = true;
     error.value = undefined;
     try { return await api.mailConnections.saveNotice(update.id); }
-    catch (cause) { error.value = ipcErrorText(cause); return undefined; }
-    finally { saving.value = false; }
+    catch (cause) {
+      const reason = ipcErrorText(cause);
+      // What can be saved now may be something else, so it is read again; the reason stays.
+      latest += 1;
+      await check(false);
+      error.value ??= reason;
+      return undefined;
+    } finally { saving.value = false; }
   }
 
   const ready = computed(() => Boolean(view.value?.recognized && view.value.update) && !checking.value && !saving.value);

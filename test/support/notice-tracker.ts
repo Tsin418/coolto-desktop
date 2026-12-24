@@ -1,6 +1,7 @@
 import { ApplicationSyncStore } from "../../src/desktop/main/application-library/application-sync-store.js";
 import { JdSyncStore } from "../../src/desktop/main/jd-library/jd-sync-store.js";
 import { MailTrackerUpdateService } from "../../src/desktop/main/mail-connections/mail-tracker-update-service.js";
+import { NoticeCheckService } from "../../src/desktop/main/mail-connections/notice-check-service.js";
 import { noticeApplicationWriter } from "../../src/desktop/main/mail-connections/notice-application-writer.js";
 import { TrackerChatRecords } from "../../src/desktop/main/mail-connections/tracker-chat-records.js";
 import { InterviewProposalService } from "../../src/desktop/main/tracker/interview-proposal-service.js";
@@ -58,6 +59,18 @@ export async function noticeTracker(texts: string[], options: { now?: number; la
       locationOrLink: null, interviewer: null, status: "scheduled",
     }),
   };
+}
+
+/** The same tracker behind the dialog for a pasted notice. */
+export async function noticeDialog(texts: string[] = []) {
+  const tracker = await noticeTracker(texts);
+  const { interviews, reminders, jobs } = tracker;
+  const open = (applications: ApplicationSyncStore) => new NoticeCheckService({
+    applications, interviews, deviceZone: ZONE, now: () => NOW,
+    interviewProposals: new InterviewProposalService(interviews), reminderProposals: new ReminderProposalService(reminders),
+    newApplications: noticeApplicationWriter({ jobs, applications }),
+  });
+  return { ...tracker, notices: open(tracker.applications), open };
 }
 
 export function cardOf(view: MailUpdateView) {
