@@ -20,7 +20,7 @@ function setup(facts: FormPageFacts) {
   const asked: string[] = [];
   const state = { facts, tabId: "tab-1" as string | undefined };
   const guide = new BrowserFormGuide({
-    page: () => state.tabId ? { tabId: state.tabId, contents: { isLoading: () => false, getURL: () => state.facts.url } as never } : undefined,
+    page: () => state.tabId ? { tabId: state.tabId, contents: { getURL: () => state.facts.url } as never } : undefined,
     read: async () => state.facts,
     goOn: (intent) => asked.push(intent),
     changed: () => undefined,
@@ -101,4 +101,47 @@ test("a message after one click counts, one that was always there does not", asy
   await old.guide.look();
   await old.guide.look();
   assert.equal(old.guide.view()?.notice, null);
+});
+
+test("after a finished form, the form of another job is not filled without being asked", async () => {
+  const { guide, asked, state } = setup(LAST);
+  await guide.look();
+  await guide.reviewFinished(REVIEWED);
+  assert.equal(guide.view()?.notice, "ready");
+  state.facts = form([], [], { url: "https://hr.example/jobs", title: "职位" });
+  for (let look = 0; look < 3; look += 1) await guide.look();
+  assert.equal(guide.filledAt(), LAST.url, "the finished one can still be recorded, as the job it was filled in for");
+  state.facts = { ...FIRST, url: "https://hr.example/jobs/2/apply" };
+  await guide.look();
+  assert.deepEqual(asked, []);
+  // Back at the form that waits to be sent, a page that follows it belongs to it again.
+  state.facts = LAST;
+  await guide.look();
+  state.facts = { ...FIRST, url: "https://hr.example/apply?step=3" };
+  await guide.look();
+  assert.deepEqual(asked, ["next_page"]);
+});
+
+test("a search for jobs is not the next page of the form", async () => {
+  const { guide, asked, state } = setup(form(["姓名", "手机", "邮箱"], [press("下一步", "submit")]));
+  await guide.reviewFinished(REVIEWED);
+  state.facts = form(["搜索职位、公司", "城市"], [press("搜索", "submit")], { url: "https://hr.example/", title: "首页" });
+  await guide.look();
+  assert.deepEqual(asked, []);
+  state.facts = form(["你为什么想加入我们"], [press("下一步", "submit")], { title: "问题" });
+  await guide.look();
+  assert.deepEqual(asked, ["next_page"]);
+});
+
+test("once an application is dealt with, a list of the ones sent before brings nothing up", async () => {
+  const { guide, state } = setup(LAST);
+  await guide.look();
+  await guide.reviewFinished(REVIEWED);
+  state.facts = form([], [], { url: "https://hr.example/done", lines: ["投递成功"] });
+  await guide.look();
+  assert.equal(guide.view()?.notice, "sent");
+  guide.dismiss();
+  state.facts = form([], [], { url: "https://hr.example/my-applications", lines: ["前端工程师", "投递成功"] });
+  await guide.look();
+  assert.equal(guide.view()?.notice, null);
 });

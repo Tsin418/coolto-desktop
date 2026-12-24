@@ -2,7 +2,7 @@ import type { WebContents } from "electron";
 
 import type { ReviewOutcome } from "../../../browser/types.js";
 import type { BrowserFormNotice, BrowserPageFormView } from "../../shared/types/browser-jobs.js";
-import { formStep, isAnotherPage, looksLikeApplicationForm, saysSent, type FormPageFacts } from "./browser-form-page.js";
+import { formStep, isAnotherPage, looksLikeApplicationForm, mayFollow, saysSent, type FormPageFacts } from "./browser-form-page.js";
 
 export interface FormGuidePorts {
   /** The open web page; nothing for pages of the app itself, and while a task of the assistant fills pages. */
@@ -24,10 +24,14 @@ interface FormOfTab {
   /** Closed by the user, or answered, at this address. */
   quietAt?: string | undefined;
   /** The fields of the page that was gone through last, while its next page is awaited. */
-  awaits?: { fields: string[]; anyForm: boolean } | undefined;
+  awaits?: { fields: string[]; anyForm: boolean; left: number } | undefined;
+  /** Where the form that waits to be sent was filled in. The user may look at other jobs before recording it. */
+  filledAt?: string | undefined;
 }
 
 const LOOK_EVERY_MS = 2_000;
+/** Seen this often at another address without a form, the user has gone elsewhere. */
+const LOOKS_UNTIL_LEFT = 3;
 /** Longer than real forms are; a site that keeps showing pages must not use up the user's model. */
 export const MAX_FORM_PAGES = 10;
 
@@ -63,20 +67,29 @@ export class BrowserFormGuide {
   public begin(): void {
     const page = this.ports.page();
     const tab = page && this.#tabs.get(page.tabId);
-    if (tab) Object.assign(tab, { pages: 0, notice: undefined, awaits: undefined });
+    if (tab) Object.assign(tab, { pages: 0, notice: undefined, awaits: undefined, filledAt: undefined });
+  }
+
+  /** The page an application is recorded for, when it is not the open one. */
+  public filledAt(): string | undefined {
+    const page = this.ports.page();
+    const tab = page && this.#tabs.get(page.tabId);
+    return tab?.notice === "ready" ? tab.filledAt : undefined;
   }
 
   public dismiss(): void {
     const page = this.ports.page();
     const tab = page && this.#tabs.get(page.tabId);
     if (!page || !tab) return;
-    Object.assign(tab, { notice: undefined, awaits: undefined, quietAt: tab.last?.url ?? page.contents.getURL() });
+    // This application is dealt with; a list of the ones sent before must not bring the question back.
+    if (tab.notice === "sent" || tab.notice === "ready") Object.assign(tab, { pages: 0, form: false });
+    Object.assign(tab, { notice: undefined, awaits: undefined, filledAt: undefined, quietAt: tab.last?.url ?? page.contents.getURL() });
     this.ports.changed();
   }
 
   public async look(): Promise<void> {
     const page = this.ports.page();
-    if (!page || this.#looking || page.contents.isLoading()) return;
+    if (!page || this.#looking) return;
     this.#looking = true;
     try {
       const facts = await this.ports.read(page.contents);
@@ -107,7 +120,8 @@ export class BrowserFormGuide {
       this.ports.goOn("press_next", facts);
     } else {
       tab.notice = more ? "next_by_hand" : "ready";
-      tab.awaits = { fields, anyForm: more };
+      tab.awaits = { fields, anyForm: more, left: 0 };
+      tab.filledAt = facts.url;
     }
     this.ports.changed();
   }
@@ -126,7 +140,12 @@ export class BrowserFormGuide {
     }
     if (tab.notice === "sent" && tab.sentAt !== facts.url) tab.notice = undefined;
     const { awaits } = tab;
-    if (!awaits || !(awaits.anyForm ? facts.fields.length > 0 && !facts.hasPassword : tab.form) || !isAnotherPage(awaits.fields, facts)) return;
+    if (!awaits) return;
+    if (facts.url === tab.filledAt) awaits.left = 0;
+    else if (!tab.form) awaits.left += 1;
+    // The form of another job is not the next page of this one.
+    if (!awaits.anyForm && awaits.left >= LOOKS_UNTIL_LEFT) return;
+    if (!(tab.form || (awaits.anyForm && mayFollow(facts))) || !isAnotherPage(awaits.fields, facts)) return;
     tab.awaits = undefined;
     tab.form = true;
     if (tab.pages >= MAX_FORM_PAGES) { tab.notice = "limit"; return; }

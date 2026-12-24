@@ -5,7 +5,7 @@ import type {
 import { homeActionLabel, homeCopy, type HomeCopy } from "./browser-home-copy.js";
 import { HOME_JOBS_CSS, homeJobsMarkup, type HomeJob } from "./browser-home-jobs.js";
 
-const HOME_MARKER = "#coolto-browser-home";
+export const HOME_MARKER = "#coolto-browser-home";
 
 export interface BrowserHomeTaskSnapshot {
   goal: string;

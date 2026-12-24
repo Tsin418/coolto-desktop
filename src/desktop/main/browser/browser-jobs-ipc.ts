@@ -2,10 +2,11 @@ import type { IpcMain, IpcMainInvokeEvent } from "electron";
 
 import { readJobPage } from "../../../jd/page/read-job-page.js";
 import type { BrowserSaveJobInput } from "../../shared/types/browser-jobs.js";
-import { jobOfTrail, resumeForJob, type JobOfPages, type ResumeOfJob } from "./browser-current-job.js";
+import { resumeForJob, type JobOfPages, type ResumeOfJob } from "./browser-current-job.js";
 import { jobsToApplyTo } from "./browser-home-jobs.js";
 import { BROWSER_JOBS_CHANNELS } from "./browser-ipc-channels.js";
 import { BrowserJobCapture, type JobLibrary } from "./browser-job-capture.js";
+import { jobOfTrail } from "./browser-job-trail.js";
 import type { BrowserWindowManager } from "./browser-window-manager.js";
 
 const MAX_NAME = 300;
@@ -59,7 +60,7 @@ export function connectJobLibrary(manager: BrowserWindowManager, sources: () => 
 export function jobLookup(sources: () => Promise<Omit<LibrarySources, "applications">>): JobOfPages {
   return async (trail) => {
     const { jds, resumes } = await sources();
-    const job = jobOfTrail(trail, (await jds.listJds({ limit: 500, includeArchived: true })).items);
+    const job = jobOfTrail(trail, (await jds.listJds({ limit: 500 })).items);
     if (!job) return undefined;
     const resume = resumeForJob(job.id, await resumes.listResumes().catch(() => []));
     return { jdId: job.id, title: job.title, company: job.company ?? "", url: job.sourceUrl, ...(resume ? { resume } : {}) };
@@ -68,7 +69,7 @@ export function jobLookup(sources: () => Promise<Omit<LibrarySources, "applicati
 
 /** Only opens the form of the main window. The application is recorded when the user saves it there. */
 async function recordApplication(manager: JobsHost): Promise<void> {
-  const found = await manager.forms.jobOfPage();
+  const found = await manager.forms.jobOfPage(manager.forms.guide.filledAt());
   if (!found) return;
   const { page, job } = found;
   manager.forms.guide.dismiss();

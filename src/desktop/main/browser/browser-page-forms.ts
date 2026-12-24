@@ -39,13 +39,16 @@ export class BrowserPageForms {
     void this.#handOver("fill_form");
   }
 
-  /** The saved job of the open page, found by the pages that led to it. */
-  public async jobOfPage(): Promise<{ page: BrowserPageHandoffView; job: SavedJobOfPage | undefined } | undefined> {
+  /** The saved job of the open page, or of the form filled in before, found by the pages that led to it. */
+  public async jobOfPage(filledAt?: string): Promise<{ page: BrowserPageHandoffView; job: SavedJobOfPage | undefined } | undefined> {
     const tabs = this.ports.tabs();
     const tab = tabs?.activeTab();
     const page = tab && browserPageHandoff(tab.getState());
     if (!tabs || !page) return undefined;
-    return { page, job: await this.#jobOfPages(tabs.trail(tab.id)).catch(() => undefined) };
+    const trail = tabs.trail(tab.id);
+    const from = filledAt ? Math.max(0, trail.indexOf(filledAt)) : 0;
+    const form = from > 0 ? browserPageHandoff({ title: page.title, url: filledAt! }) : null;
+    return { page: form ?? page, job: await this.#jobOfPages(trail.slice(from)).catch(() => undefined) };
   }
 
   async #handOver(intent: "fill_form" | "press_next" | "next_page"): Promise<void> {

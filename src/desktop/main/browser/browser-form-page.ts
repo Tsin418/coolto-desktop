@@ -1,12 +1,14 @@
 import { evaluateClickTarget, isSubmissionTarget, type ClickTargetHint } from "./browser-click-guards.js";
 
+export type FormPageButton = ClickTargetHint & { /** Shown, but not to be pressed yet. */ disabled?: boolean };
+
 /** What a glance at the open page tells about its form. Written by the page, so only good for advice. */
 export interface FormPageFacts {
   url: string;
   title: string;
   /** What each field is called, in lower case. */
   fields: Array<{ name: string; type: string }>;
-  buttons: ClickTargetHint[];
+  buttons: FormPageButton[];
   /** Headings, messages and the text of short pages. */
   lines: string[];
   hasPassword: boolean;
@@ -35,9 +37,9 @@ export function looksLikeApplicationForm({ url, title, fields, lines, hasPasswor
 
 const NEXT = /^(?:(?:保存并|确认并)?(?:下一步|下一页|继续)(?:填写)?|(?:save (?:and|&) )?(?:next|continue|proceed)(?: (?:step|page|to .{1,40}))?|review(?: (?:my|your))?(?: application)?)$/iu;
 
-export function formStep(buttons: readonly ClickTargetHint[]): FormStep {
+export function formStep(buttons: readonly FormPageButton[]): FormStep {
   const nexts = buttons.filter((button) => shownTexts(button).some((text) => NEXT.test(text)));
-  if (nexts.some((button) => evaluateClickTarget(button).allow)) return "next";
+  if (nexts.some((button) => !button.disabled && evaluateClickTarget(button).allow)) return "next";
   if (nexts.length) return "next_by_hand";
   return buttons.some(isSubmissionTarget) ? "submit" : "none";
 }
@@ -51,6 +53,13 @@ export function saysSent(lines: readonly string[]): boolean {
     const said = line.length <= 200 ? SENT.exec(line) : null;
     return said !== null && !NOT_YET.test(line.slice(0, said.index).split(/[.!?。！？]/u).at(-1) ?? "");
   });
+}
+
+const SEARCHES = /搜索|搜职位|关键[词字]|search|keyword/iu;
+
+/** Any page with questions may follow a page of the form, but not one to sign in or to look for jobs. */
+export function mayFollow({ fields, hasPassword }: FormPageFacts): boolean {
+  return fields.length > 0 && !hasPassword && !fields.some(({ name }) => SEARCHES.test(name));
 }
 
 /** Most fields are gone: the next page, not the same one with one question more. */

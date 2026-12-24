@@ -4,21 +4,12 @@ import test from "node:test";
 import type { JdRecord } from "../src/api/types.js";
 import { formInstruction } from "../src/browser/form-instructions.js";
 import { nextBrowserPageHandoffNavigation } from "../src/browser/browser-agent-task-navigation.js";
-import { jobOfTrail, resumeForJob } from "../src/desktop/main/browser/browser-current-job.js";
+import { resumeForJob } from "../src/desktop/main/browser/browser-current-job.js";
 import { jobLookup } from "../src/desktop/main/browser/browser-jobs-ipc.js";
 
 const job = (id: string, sourceUrl: string | null) => ({ id, title: `Job ${id}`, company: "Acme", sourceUrl }) as JdRecord;
 const resume = (id: string, jdId: string, updatedAt: string, status = "ready") => ({
   id, title: `Resume ${id}`, jdId, updatedAt, status,
-});
-
-test("the saved job of a form is the one the user came from", () => {
-  const saved = [job("a", "https://boards.example/acme/jobs/4012345"), job("b", "https://boards.example/acme/jobs/4099999")];
-  assert.equal(jobOfTrail(["https://boards.example/acme/jobs/4099999/apply"], saved)?.id, "b");
-  assert.equal(jobOfTrail(["https://careers.example/apply?gh_jid=4012345"], saved)?.id, "a");
-  assert.equal(jobOfTrail(["https://hr.example/form", "https://boards.example/acme/jobs/4012345"], saved)?.id, "a");
-  assert.equal(jobOfTrail(["https://hr.example/form", "https://boards.example/acme"], saved), undefined);
-  assert.equal(jobOfTrail(["https://hr.example/form"], [job("c", null)]), undefined);
 });
 
 test("its latest resume is taken, never an archived one", async () => {

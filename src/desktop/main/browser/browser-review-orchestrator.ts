@@ -26,7 +26,7 @@ export interface ReviewOrchestratorDeps {
   emitReviewDecision: (fillId: string, decision: FieldReviewDecision) => void;
   emitReviewComplete: (outcome: ReviewOutcome) => void;
   emitCaptchaDetected: (detection: CaptchaDetection) => void;
-  /** After the overlay is gone and the page may be written again. */
+  /** After the overlay is gone and the page may be written again. Not after the user stopped the filling. */
   onReviewed?: (outcome: ReviewOutcome) => void;
 }
 
@@ -38,6 +38,8 @@ export interface ReviewOrchestratorDeps {
 export class BrowserReviewOrchestrator {
   readonly #overlay = new BrowserOverlayPoller();
   readonly #captcha = new BrowserCaptchaDetector();
+  /** The next review is there because the user stopped the filling. */
+  #stopping = false;
 
   public constructor(private readonly deps: ReviewOrchestratorDeps) {}
 
@@ -50,13 +52,18 @@ export class BrowserReviewOrchestrator {
   public async startReview(
     records: BrowserFieldWriteRecord[], openFields: readonly OpenField[] = [],
   ): Promise<void> {
+    const stopped = this.#stopping;
+    this.#stopping = false;
     const contents = this.deps.activeWebContents();
     if (!contents) throw new Error("无活跃标签，无法启动审核");
     this.deps.emitFillProgress(records, true);
     await this.#overlay.start(contents, records, { ...this.deps.presentation(), openFields }, {
       onDecision: (fillId, decision) =>
         this.deps.emitReviewDecision(fillId, decision),
-      onComplete: (outcome) => this.#finish(outcome),
+      onComplete: (outcome) => {
+        this.#finish(outcome);
+        if (!stopped) this.deps.onReviewed?.(outcome);
+      },
       onError: (message) => {
         this.#finish(abortedOutcome());
         console.warn("[browser-overlay] poller error:", message);
@@ -70,7 +77,6 @@ export class BrowserReviewOrchestrator {
     this.deps.operator.exitReview();
     this.deps.emitReviewComplete(outcome);
     this.deps.emitFillProgress([], false);
-    this.deps.onReviewed?.(outcome);
   }
 
   /**
@@ -83,10 +89,11 @@ export class BrowserReviewOrchestrator {
     // 用户可能正看着别的标签页；Overlay 只有在写入所在的页面上才能逐项撤回。
     const tabId = this.deps.operator.grantedTabId();
     if (tabId) this.deps.showTab?.(tabId);
+    this.#stopping = true;
     try {
       this.deps.operator.enterReview();
     } catch {
-      /* ignore, 已 reviewing 或 fillLog 为空 */
+      this.#stopping = false; // 已 reviewing 或 fillLog 为空
     }
   }
 
