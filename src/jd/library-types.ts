@@ -19,6 +19,8 @@ export interface JdDuplicate {
   reason: JdDuplicateReason;
   /** Under the same address, or as a posting of its own on the same site, as for another city. */
   page?: "same" | "another";
+  /** The saved job was only recorded, as from an application, and has no description yet. */
+  withoutText?: true;
 }
 
 /** What else on this computer refers to the job. */

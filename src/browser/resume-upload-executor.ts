@@ -13,7 +13,8 @@ export function createResumeUploadExecutor(
       const source = sources[payload.kind];
       if (!source) throw new Error("找不到这份简历");
       const current = await source.describe(payload.id);
-      if (current.hash !== payload.hash) {
+      // The name on the card is the name the site gets; the hash covers only the content.
+      if (current.hash !== payload.hash || current.filename !== payload.filename) {
         throw new Error("这份简历在确认前已被修改，没有上传；请重新发起上传");
       }
       const path = await source.stage(payload.id, current);
@@ -24,8 +25,13 @@ export function createResumeUploadExecutor(
       }
       // The write access may have run out while the card waited; this card names the page itself.
       const opened = !operator.checkWriteAccess().ok && !operator.isReviewing();
+      // Access that is still valid for another tab was allowed by the user, and only moves.
+      const lent = opened && !operator.isWriteAccessGranted();
       if (opened) operator.grantWriteAccess(`上传《${payload.filename}》`);
-      const outcome = await operator.uploadFile(payload.fillId, [path]);
+      const outcome = await operator.uploadFile(payload.fillId, [path]).finally(() => {
+        // The card allowed one file, not to go on writing.
+        if (lent) operator.revokeWriteAccess("single-upload-done");
+      });
       if (outcome.cancelled) throw new Error("没有上传这份简历");
       return {
         summary: `已把《${payload.filename}》放进「${payload.fieldLabel}」`,

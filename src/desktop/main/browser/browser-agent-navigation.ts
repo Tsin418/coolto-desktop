@@ -1,3 +1,5 @@
+import { addressActs } from "../../../browser/acting-address.js";
+
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 
 /** Agent navigation only accepts explicit HTTP(S) URLs. */
@@ -16,6 +18,9 @@ export function normalizeAgentNavigationUrl(input: string): string {
   }
   if (url.username || url.password) {
     throw new Error("Agent 导航 URL 不得包含用户名或密码");
+  }
+  if (addressActs(url)) {
+    throw new Error("打开这个地址可能会直接提交、发送或撤回，Agent 不能打开；请告诉用户自己在浏览器里操作");
   }
   if (
     url.origin === "https://outlook.live.com" &&

@@ -2,8 +2,8 @@
 export const dataBackupMessages: Record<string, string> = {
   "开源 Desktop 的数据只在本机。换电脑时，可以在这里导出，再到新电脑上恢复。":
     "The open-source Desktop keeps its data on this computer only. To move to another computer, export it here and restore it there.",
-  "导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、JD、简历、投递及面试、笔记、提醒和投递常用答案。":
-    "Exports to one encrypted file that can be restored on another computer. It always contains your profile, preferences, experiences with earlier versions, JDs, resumes, applications with interviews, notes and reminders, and saved application answers.",
+  "导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、JD、简历、投递及面试、笔记、提醒、投递常用答案和关注的公司。":
+    "Exports to one encrypted file that can be restored on another computer. It always contains your profile, preferences, experiences with earlier versions, JDs, resumes, applications with interviews, notes and reminders, saved application answers, and the companies you follow.",
   "还要包含": "Also include",
   "对话和匹配报告": "Conversations and match reports",
   "简历草稿与检查点": "Resume drafts and checkpoints",
@@ -51,6 +51,7 @@ export const dataBackupMessages: Record<string, string> = {
   "已恢复 {count}": "{count} restored",
   "已有 {count}，保持不变": "{count} already here, unchanged",
   "{count} 份放不下，最多保存 {max} 份": "{count} did not fit: at most {max} are kept",
+  "{count} 家放不下，最多关注 {max} 家": "{count} did not fit: at most {max} can be followed",
   "{count} 项无法读取，已跳过": "{count} unreadable, skipped",
   "{count} 项无法恢复：这台电脑上的列表读不出来": "{count} cannot be restored: the list on this computer is unreadable",
   "这不是 Coolto 的数据导出文件，请重新选择。": "This is not a Coolto data export. Choose another file.",

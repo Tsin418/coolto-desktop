@@ -12,7 +12,7 @@ import { repositoryJd } from "./support/job-repository-fixture.js";
 const saved = { ...repositoryJd("jd-1", "后端工程师"), company: "蓝鲸科技", rawText: "要求：熟悉 Go", sourceUrl: null };
 const requirement = { text: "熟悉 Go", category: "skill", importance: "high" as const, keywords: ["Go"] };
 
-function setup() {
+function setup(known = saved) {
   const store = new JdProposalStore();
   const created: unknown[] = [];
   const approvals = createActionApprovalManager({
@@ -21,7 +21,7 @@ function setup() {
     jdWriter: { createJd: async (input) => { created.push(input); return { ...saved, id: "jd-2", title: input.title }; } },
     jdProposalStore: store,
   });
-  const jobs = { listJds: async () => ({ items: [saved], nextCursor: null }) };
+  const jobs = { listJds: async () => ({ items: [known], nextCursor: null }) };
   const tool = createPrepareJdImportTool(store, approvals, jobs);
   const run = async (args: Record<string, unknown>) => {
     const params = validateToolArguments(tool, { type: "toolCall", id: "c", name: tool.name, arguments: args });
@@ -38,6 +38,14 @@ test("a job that is already saved is pointed out to the model and on the card", 
   assert.match(result.instruction, /已保存过/u);
   const row = approvals.listPending()[0]!.preview!.summary!.find((item) => item.label === "已有正文相同的岗位");
   assert.equal(row?.value, "后端工程师 · 蓝鲸科技");
+});
+
+test("the description of a job that was only recorded belongs into that job", async () => {
+  const { run } = setup({ ...saved, rawText: "", requirements: [] });
+  const result = await run({ rawText: "要求：熟悉 Go", title: "后端工程师", company: "蓝鲸科技", requirements: [requirement] });
+  assert.deepEqual([result.existingJob.reason, result.existingJob.withoutText], ["same_title_company", true]);
+  assert.match(result.instruction, /还没有岗位描述.*编辑岗位.*投递记录/u);
+  assert.doesNotMatch(result.instruction, /不需要就继续用已有的那份/u);
 });
 
 test("a new job is saved without a hint", async () => {

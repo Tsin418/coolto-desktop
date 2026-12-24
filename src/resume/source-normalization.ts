@@ -13,6 +13,7 @@ import { sha256, stableStringify } from "./stable-snapshot.js";
 import { experienceEvidenceEligibility } from "../experience/evidence-eligibility.js";
 import { normalizeResumeSection } from "./contracts/section-contract.js";
 import { resumeSourceText } from "../experience/material-content.js";
+import { JOB_WITHOUT_TEXT } from "../jd/job-without-text.js";
 
 export function normalizeSourceProfile(
   userId: string,
@@ -36,7 +37,8 @@ export function normalizeSourceJd(
   jd: JdRecord,
   expectedId: string,
 ): ResumeSourceJdSnapshot {
-  if (jd.id !== expectedId || !jd.title.trim() || !jd.rawText.trim()) {
+  if (jd.id === expectedId && !jd.rawText.trim()) throw new ResumeSourceSnapshotError("invalid_jd", JOB_WITHOUT_TEXT);
+  if (jd.id !== expectedId || !jd.title.trim()) {
     throw new ResumeSourceSnapshotError(
       "invalid_jd",
       "The selected JD is missing or does not match the requested ID.",

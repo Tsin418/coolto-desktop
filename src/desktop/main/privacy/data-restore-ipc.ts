@@ -3,6 +3,7 @@ import { app, dialog, shell, type BrowserWindow, type IpcMain } from "electron";
 import type { RestoreResult } from "../../shared/types/data-restore.js";
 import { clearCurrentOwner, createLocalClearOperations, type ClearLocalIpcInput } from "../clear-local-data.js";
 import { hostText } from "../host-language.js";
+import { FollowedCompanyRecords } from "../job-search/followed-company-records.js";
 import type { LocalWorkspace } from "../local-workspace.js";
 import { removeEveryOwnersData } from "../recovery/set-aside.js";
 import { countUnreadableOf } from "../recovery/unreadable-records.js";
@@ -132,7 +133,7 @@ async function restoreTargets(
     ownerId: current.ownerId, apiBaseUrl: current.apiBaseUrl, syncStore: workspace.requireStore(),
     drafts: createElectronResumeDraftRepository(current.apiBaseUrl, current.ownerId),
     deliveryFiles: current.deliveryResumeFiles, answers: current.agentHarness.answers,
-    applyDrafts: current.applyDrafts,
+    applyDrafts: current.applyDrafts, followedCompanies: new FollowedCompanyRecords(current.apiBaseUrl, current.ownerId),
     material: {
       list: () => material.ipc.repository.list(),
       restorePackage: (value) => material.host.restorePackage(value),

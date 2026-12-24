@@ -1,4 +1,5 @@
 import type { BrowserPageHandoffView } from "../desktop/shared/types/browser.js";
+import { plainPageTitle } from "./plain-page-title.js";
 
 /** What the chat is asked for by the buttons of the browser window. `{…}` is filled in by the window. */
 export const FORM_INSTRUCTIONS = {
@@ -22,8 +23,8 @@ export function formInstruction(
 ): string {
   const { job } = page;
   const about = intent !== "fill_form" ? [] : [
-    ...(job ? [format(FORM_INSTRUCTIONS.for_job, { job: [job.title, job.company].filter(Boolean).join(" · ") })] : []),
-    format(job?.resumeTitle ? FORM_INSTRUCTIONS.with_resume : FORM_INSTRUCTIONS.any_resume, { resume: job?.resumeTitle ?? "" }),
+    ...(job ? [format(FORM_INSTRUCTIONS.for_job, { job: plainPageTitle([job.title, job.company].filter(Boolean).join(" · ")) })] : []),
+    format(job?.resumeTitle ? FORM_INSTRUCTIONS.with_resume : FORM_INSTRUCTIONS.any_resume, { resume: plainPageTitle(job?.resumeTitle ?? "") }),
   ];
   return [format(FORM_INSTRUCTIONS[intent], { title, url: page.url }), ...about].join("\n");
 }

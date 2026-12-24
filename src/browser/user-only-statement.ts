@@ -1,0 +1,36 @@
+/**
+ * Declarations and proofs of being a person. A tick, an "I agree" or a typed signature binds the
+ * user, so the page's words are only ever used to refuse it to the Agent.
+ */
+const DOCUMENT = "(?:协议|政策|条款|声明|须知|守则|告知书|通知书|授权书|承诺书|隐私(?:权|保护|告知|说明)|个人信息|背景调查|背调)";
+const LEGAL = new RegExp([
+  `(?:阅读|知悉|知晓|了解|同意|接受|授权|遵守|认可)[^。；;\\n]{0,40}${DOCUMENT}`, `${DOCUMENT}[^。；;\\n]{0,20}(?:同意|接受|授权)`,
+  "(?:我|本人|已|仔细|认真)[^。；;\\n]{0,6}阅读", "(?:本人|我)[^。；;\\n]{0,6}(?:承诺|保证|声明)", "(?:本人|我)(?:在此|特此|同意)*授权",
+  "(?:承诺|保证|声明|确认)[^。；;\\n]{0,40}(?:真实|属实|无虚假|法律责任)",
+  "\\bI (?:hereby |also |do |have read[^.]{0,60} and )*(?:agree|consent|certify|attest|acknowledge|declare|authori[sz]e|confirm|accept|affirm|swear)\\b",
+  "\\bI (?:have|'ve) read\\b", "\\bconsent(?:s|ing)? to\\b", "\\bby (?:checking|ticking|clicking|selecting)\\b[^.]{0,60}\\b(?:you|i)\\b",
+  "\\b(?:agree|accept|acknowledge|read)\\b[^.]{0,80}\\b(?:terms|privacy|polic(?:y|ies)|conditions|agreement|notice|disclaimer|statement)\\b",
+  "\\b(?:true|accurate)(?:,| and| &) (?:complete|correct|accurate)\\b",
+].join("|"), "iu");
+const AGREE_BUTTON =
+  /^(?:我)?(?:已阅读并)?(?:同意|接受)(?:并继续|并提交|并.{1,6}|以上.{0,8}|协议|条款|授权)$|^(?:i )?(?:agree|accept)(?: (?:and|&) \w+.{0,20}| to .{1,60}| terms.{0,30})?$|^i (?:agree|accept|consent|acknowledge)\b/iu;
+const HUMAN_CHECK = /人机(?:验证|校验)|(?:我)?不是机器人|(?:点击|按住|拖动|滑动)[^。]{0,12}(?:验证|拼图|滑块)|完成(?:安全|人机|拼图|滑块|滑动)?(?:验证|拼图)|not a (?:ro)?bot|(?:verify|prove|confirm) (?:that )?(?:you|i)(?:'re| are| am) (?:a )?human|human verification|\bi am human\b|(?:slide|drag|hold|press)[^.]{0,30}to verify/iu;
+const SIGNATURE = /签名|签字|签署|\b(?:e-?|electronic |digital )signature\b|\bsignature\b|\btype your (?:full |legal )?name\b[^.]{0,40}\b(?:sign|agree|confirm|certify)|\bsign (?:here|your name)\b/iu;
+/** Words about signatures as a subject, in a question the user may well want help with. */
+const NOT_A_SIGNATURE = /签名(?:算法|验证|机制)|数字签名|signature (?:algorithm|scheme|project|work|achievement)/iu;
+
+/** `said`: what a tick, an answer or a button says, together with its question. */
+export function isUserOnlyStatement(said: string): boolean {
+  const text = said.normalize("NFKC").replace(/\s+/gu, " ").trim();
+  return LEGAL.test(text) || HUMAN_CHECK.test(text);
+}
+
+export function isUserOnlyButton(caption: string): boolean {
+  const text = caption.normalize("NFKC").replace(/\s+/gu, " ").trim().replace(/^[^\p{L}]+|[^\p{L}\p{N}]+$/gu, "");
+  return AGREE_BUTTON.test(text) || HUMAN_CHECK.test(text);
+}
+
+/** The name of a text field that takes the user's signature. */
+export function asksForSignature(name: string): boolean {
+  return name.length <= 160 && SIGNATURE.test(name) && !NOT_A_SIGNATURE.test(name);
+}

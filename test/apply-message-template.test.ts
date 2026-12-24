@@ -53,6 +53,15 @@ test("a requirement written as a sentence still names the skills in it", () => {
   assert.match(text, /岗位提到的 TypeScript、Vue，我的经历里都有。/u);
 });
 
+test("a job without a description is written to in the language of its name", () => {
+  const recorded = (title: string, company: string) => applyTemplates(facts({
+    jd: { title, company, location: null, sourceUrl: null, rawText: "", requirements: [] },
+  })).words;
+  assert.match(recorded("后端开发工程师", "星河科技").chat.body, /^您好，我是林溪，对星河科技的后端开发工程师很感兴趣/u);
+  assert.equal(recorded("后端开发工程师", "星河科技").email.subject, "应聘后端开发工程师-林溪");
+  assert.match(recorded("Backend Engineer", "Acme").chat.body, /^Hello/u);
+});
+
 test("with nothing saved the texts have no holes and make nothing up", () => {
   const empty = applyTemplates(facts({ profile: {}, experiences: [] }));
   assert.equal(empty.words.chat.body, "您好，我对星河科技的产品经理很感兴趣。期待和您进一步沟通，谢谢！");

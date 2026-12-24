@@ -16,6 +16,7 @@ import { scopedDirectories } from "../../../privacy/local-scope.js";
 import type { LocalResumeDraft } from "../../../resume/draft/types.js";
 import { conversationDetail, type StoredConversation } from "../conversation-record.js";
 import { ExperienceRevisionArchive } from "../experience-library/experience-revision-archive.js";
+import type { FollowedCompanyRecord } from "../job-search/followed-company-records.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { ConversationRecords } from "./conversation-records.js";
 import type { ExportLocalReadOptions } from "./data-export-service.js";
@@ -26,6 +27,7 @@ export interface LocalExportSources {
   tasks(): Promise<AgentTaskV1[]>;
   answers(): Promise<AnswerVaultEntryV1[]>;
   applyDrafts(): Promise<ApplyDraft[]>;
+  followedCompanies(): Promise<FollowedCompanyRecord[]>;
   /** The open database; without it an export has no experiences either. */
   syncStore(): LocalSyncStore | undefined;
   deliveryFiles: Pick<DeliveryResumeFileRepository, "list" | "content">;
@@ -55,6 +57,7 @@ export async function readLocalExportRecords(
     () => { unreadable += 1; },
   );
   await sources.applyDrafts().then((drafts) => { payload.applyDrafts = drafts; }, () => { unreadable += 1; });
+  await sources.followedCompanies().then((companies) => { payload.followedCompanies = companies; }, () => { unreadable += 1; });
   const store = sources.syncStore();
   if (store) {
     // The experiences themselves are read, and a failure explained, with the business snapshot.

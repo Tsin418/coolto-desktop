@@ -13,7 +13,7 @@ export const JOB_SEARCH_IPC_CHANNELS = [
   "job-search:set-watch", "job-search:seen", "job-search:board",
 ] as const;
 
-export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "current">): void {
+export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "isOpen">): void {
   let made: { owner: object; service: JobSearchService } | undefined;
   const send = (channel: string, value: unknown) => {
     if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(channel, value);
@@ -21,7 +21,7 @@ export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, se
   const service = async (): Promise<JobSearchService> => {
     const owner = await services.get();
     if (made?.owner !== owner) {
-      made = { owner, service: createJobSearchService(owner, () => services.current() === owner, (state) => send("job-search:changed", state)) };
+      made = { owner, service: createJobSearchService(owner, () => services.isOpen(owner), (state) => send("job-search:changed", state)) };
     }
     return made.service;
   };

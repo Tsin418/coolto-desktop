@@ -17,6 +17,9 @@ export class ElectronSearchStateStore implements SearchStateStore {
     this.#path = join(app.getPath("userData"), "job-search", localScopeKey(apiBaseUrl, ownerId), "state.coolto");
   }
 
+  /** The file was there and did not open. */
+  public get unreadable(): boolean { return this.#unreadable; }
+
   public async read(): Promise<unknown> {
     const encrypted = await readFile(this.#path).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return undefined;

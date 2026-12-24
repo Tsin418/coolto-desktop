@@ -57,3 +57,27 @@ test("ordinary application fields stay writable", () => {
   assert.equal(isUserOnlyField(field({ names: ["姓名"], group: "身份信息" })), false);
   assert.equal(isUserOnlyField(field({ names: ["Remote"], choices: ["Yes", "No"] })), false);
 });
+
+test("declarations, signatures and proofs of being a person are the user's", () => {
+  for (const statement of [
+    "我已阅读并同意《隐私政策》和《用户协议》", "我已阅读并同意", "同意个人信息处理规则", "本人承诺以上信息真实有效，如有虚假愿承担相应责任",
+    "本人授权贵司进行背景调查", "I have read and agree to the Terms of Service and Privacy Policy",
+    "I certify that the information provided is true and complete", "Do you consent to the processing of your personal data? I agree",
+    "Do you agree to our Privacy Policy? Yes", "I'm not a robot", "向右拖动滑块完成验证",
+  ]) assert.equal(isUserOnlyField(field({ statement })), true, statement);
+  for (const caption of ["同意并继续", "I agree", "Accept & continue", "点击按钮进行验证"]) {
+    assert.equal(isUserOnlyField(field({ caption })), true, caption);
+  }
+  for (const label of ["电子签名", "Electronic signature (type your full name)", "Signature"]) assert.equal(named(label), true, label);
+});
+
+test("ordinary choices and questions about these subjects stay answerable", () => {
+  for (const statement of [
+    "是否接受出差 是", "您是否有合法工作授权？ 我有工作授权", "是否同意调剂 同意", "熟悉隐私计算", "I am willing to relocate",
+    "Are you legally authorized to work in Canada? Yes", "之前投递过本公司", "英语 熟练 阅读", "您从哪里了解到我们的隐私计算岗位 招聘网站",
+  ]) assert.equal(isUserOnlyField(field({ statement })), false, statement);
+  for (const caption of ["继续", "同意", "Accept all cookies", "添加经历", "验证邮箱格式说明"]) {
+    assert.equal(isUserOnlyField(field({ caption })), false, caption);
+  }
+  for (const label of ["请介绍你参与的隐私政策改版项目", "数字签名算法经验"]) assert.equal(named(label), false, label);
+});

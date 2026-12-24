@@ -50,6 +50,8 @@ async function build(root: string) {
       : { ok: false as const, message: "尚未授予浏览器写权限" },
     activeWriteTarget: () => ({ tabId: page.tabId, origin: page.origin }),
     grantWriteAccess: (reason: string) => { page.granted = true; page.grants.push(reason); },
+    revokeWriteAccess: () => { page.granted = false; },
+    isWriteAccessGranted: () => page.granted,
     isReviewing: () => false,
     readFileFieldLabel: async () => "Resume/CV",
     uploadFile: async (fillId: string, paths?: readonly string[]) => {
@@ -111,6 +113,20 @@ test("nothing reaches the page until the user accepted the card that names file 
     assert.equal(app.uploads[0]!.fillId, "file-1");
     assert.deepEqual(app.uploads[0]!.bytes, content);
     assert.doesNotMatch(JSON.stringify([result, card]), /staging|storage/u);
+  });
+});
+
+test("a card that waited until the access ran out allows its one file and nothing after it", async () => {
+  await setup(async (app) => {
+    await app.call("browser_upload_delivery_resume", { fileId: app.fileId, fillId: "file-1" });
+    app.page.granted = false;
+    await app.answer("accept");
+    assert.deepEqual([app.uploads.length, app.failures], [1, []]);
+    assert.equal(app.page.granted, false, "the assistant has to ask before it fills in anything");
+    app.page.granted = true;
+    await app.call("browser_upload_delivery_resume", { fileId: app.fileId, fillId: "file-1" });
+    await app.answer("accept");
+    assert.deepEqual([app.uploads.length, app.page.granted], [2, true], "access the user gave stays");
   });
 });
 

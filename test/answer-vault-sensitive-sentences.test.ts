@@ -43,3 +43,14 @@ test("work that only touches such a subject can be written about", () => {
   for (const item of ["商用密码应用安全性评估师", "少数民族语言：藏语"]) assert.equal(refusedProfileWords(item, false), undefined, item);
   for (const item of ["残疾证", "身份证", "少数民族"]) assert.ok(refusedProfileWords(item, false), item);
 });
+
+test("declarations, card numbers, earlier pay and a grouped ID number are never kept", () => {
+  for (const [question, answer] of [
+    ["本人承诺以上信息真实有效", "是"], ["I certify that the above is true and complete", "Yes"], ["是否同意背景调查授权书", "同意"],
+    ["最近一份工作的月薪", "20K"], ["驾驶证号", "1234"], ["银行卡号", "6222"], ["补充说明", "1101 0119 9003 0785 15"],
+  ] as const) assert.ok(refused("other", question, answer), question);
+  for (const question of ["你如何保证数据的真实性？", "How do you confirm the data is accurate and complete?", "介绍一下你做过的银行卡项目"]) {
+    assert.equal(refused("other", question, "我会先核对来源，再抽样检查"), undefined, question);
+  }
+  assert.equal(refused("other", "作品编号", "2023 1105 88，2024 0312 77"), undefined);
+});

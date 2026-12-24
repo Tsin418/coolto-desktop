@@ -1,4 +1,5 @@
 import type { ApplicationNote, ApplicationRecord, InterviewRound } from "@desktop/types";
+import { plainPageTitle, withoutAddresses } from "../../../../browser/plain-page-title.js";
 import { buildInterviewQuestionsInstruction } from "../../../../job-assets/job-action-instruction.js";
 import { translateSentences } from "../i18n/host-sentences";
 import { translate, translateFormat } from "../i18n/locale";
@@ -31,7 +32,7 @@ export async function interviewPrepRequest(applicationId: string, interviewId?: 
   return [
     translateSentences(buildInterviewQuestionsInstruction(roleOf(application), application.companyName)),
     ...interview ? [roundFacts(interview)] : [],
-    ...interview?.interviewer ? [translateFormat("面试官：{name}", { name: interview.interviewer })] : [],
+    ...interview?.interviewer ? [translateFormat("面试官：{name}", { name: plainPageTitle(interview.interviewer) })] : [],
     ...resumeLine(application),
     ...earlier.length ? [`\n${translate("之前在这家公司的面试笔记（我自己记的，只作参考）：")}`, ...earlier] : [],
     ...interview ? [`\n${translate("写完以后，请帮我把这份准备存成这一轮的面试笔记，由我确认。")}`] : [],
@@ -49,13 +50,13 @@ export async function followUpRequest(applicationId: string): Promise<string> {
   const { contact } = application as { contact?: string | null };
   return [
     translateFormat("请帮我给「{company}」写一句跟进，问问岗位「{title}」的进展。", {
-      company: application.companyName, title: roleOf(application),
+      company: plainPageTitle(application.companyName), title: plainPageTitle(roleOf(application)),
     }),
     ...application.appliedAt ? [translateFormat("投递日期：{date}", { date: fullDay(application.appliedAt) })] : [],
     translateFormat("现在的阶段：{stage}", { stage: STATUS_LABELS[application.status] }),
     ...last ? [translateFormat("最近一次面试：{round}，{time}", { round: roundLabel(last), time: fullTime(last.scheduledAt!) })] : [],
-    ...last?.interviewer ? [translateFormat("面试官：{name}", { name: last.interviewer })] : [],
-    ...contact ? [translateFormat("联系人：{name}", { name: contact })] : [],
+    ...last?.interviewer ? [translateFormat("面试官：{name}", { name: plainPageTitle(last.interviewer) })] : [],
+    ...contact ? [translateFormat("联系人：{name}", { name: plainPageTitle(contact) })] : [],
     `\n${translate("请给两版：一版是能直接发的微信短句，不超过 60 字；一版是带标题的邮件。只写上面的事实，语气自然有礼貌。不用建后台任务，也不用发送，我自己发。")}`,
   ].join("\n");
 }
@@ -77,7 +78,7 @@ function roundFacts(interview: InterviewRound): string {
 
 function resumeLine(application: ApplicationRecord): string[] {
   return application.resumeTitleSnapshot
-    ? [translateFormat("投递用的简历：「{title}」", { title: application.resumeTitleSnapshot })] : [];
+    ? [translateFormat("投递用的简历：「{title}」", { title: plainPageTitle(application.resumeTitleSnapshot) })] : [];
 }
 
 function noteLine(
@@ -87,9 +88,10 @@ function noteLine(
   const round = interviews.find((item) => item.id === note.interviewRoundId);
   const other = note.applicationId === applicationId ? undefined
     : applications.find((item) => item.id === note.applicationId);
-  const content = note.content.trim();
+  // A note can hold what a mail or a page said.
+  const content = withoutAddresses(note.content.trim());
   return `- ${[
-    ...other ? [roleOf(other)] : [], ...round ? [roundLabel(round)] : [], fullDay(round?.scheduledAt ?? note.createdAt),
+    ...other ? [plainPageTitle(roleOf(other))] : [], ...round ? [roundLabel(round)] : [], fullDay(round?.scheduledAt ?? note.createdAt),
   ].join(" · ")}\n${content.length > MAX_NOTE ? `${content.slice(0, MAX_NOTE)}…` : content}`;
 }
 

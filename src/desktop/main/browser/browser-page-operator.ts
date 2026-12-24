@@ -113,6 +113,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
 
   public async setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
     const ctx = await this.#requireWritableField(fillId);
+    // Any element can call itself a checkbox; this one is pressed like a button.
+    await this.#clicks.assertAllowed(ctx, fillId);
     return this.#written(fillId, await setPageChecked(ctx.webContents, fillId, checked), ctx, null);
   }
 

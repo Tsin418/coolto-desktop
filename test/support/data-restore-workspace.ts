@@ -35,6 +35,7 @@ const { createElectronAgentHarness } = await load("agent-task/create-electron-ag
 const { createLocalExportReader } = await load("privacy/local-export-reader");
 const { buildLocalBusinessSnapshot } = await load("privacy/local-business-export-snapshot");
 const { DataExportService } = await load("privacy/data-export-service");
+const { FollowedCompanyRecords } = await load("job-search/followed-company-records");
 const { DataRestoreService } = await load("privacy/restore/data-restore-service");
 const { MaterialExportService } = await import("../../src/material/material-export.js");
 
@@ -62,16 +63,17 @@ export async function openWorkspace(ownerId = `user-${randomUUID()}`) {
   const materials = await MaterialFileRepository.openForOwner(ownerId, API);
   const harness = await createElectronAgentHarness(API, ownerId);
   const applyDrafts = createElectronApplyDrafts(API, ownerId);
+  const followedCompanies = new FollowedCompanyRecords(API, ownerId);
   const exports = new MaterialExportService(materials);
   const targets = {
-    ownerId, apiBaseUrl: API, syncStore, drafts, deliveryFiles, answers: harness.answers, applyDrafts,
+    ownerId, apiBaseUrl: API, syncStore, drafts, deliveryFiles, answers: harness.answers, applyDrafts, followedCompanies,
     material: {
       list: () => materials.list(),
       restorePackage: (value: never) => exports.restore(ownerId, value),
     },
   };
   return {
-    ownerId, targets, syncStore, drafts, deliveryFiles, materials, answers: harness.answers, applyDrafts,
+    ownerId, targets, syncStore, drafts, deliveryFiles, materials, answers: harness.answers, applyDrafts, followedCompanies,
     conversations: new ConversationStore(API, ownerId),
     experiences: new ExperienceSyncStore(syncStore, none),
     history: ExperienceHistoryService.open(syncStore),
@@ -163,6 +165,9 @@ export async function fillWorkspace(space: Workspace) {
   await space.answers.upsert({
     category: "availability", questionKey: "最快到岗时间", value: "两周内", scopeDomains: ["jobs.example.com"], confirmedAt: NOW,
   });
+  await space.followedCompanies.addAll([{
+    id: "greenhouse/anthropic", provider: "greenhouse", sourceKey: "anthropic", company: "Anthropic", followedAt: NOW,
+  }]);
   await space.applyDrafts.change(jd.id, (value: { way: string; resume: unknown; messages: Record<string, unknown> }) => {
     value.way = "email";
     value.resume = { kind: "file", id: file.id };

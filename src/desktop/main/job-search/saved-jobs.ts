@@ -10,7 +10,7 @@ import type { SaveFoundJobsResult } from "../../shared/types.js";
 import type { JdProposalService } from "../jd-library/jd-proposal-service.js";
 
 export interface JobLibrary {
-  proposals: Pick<JdProposalService, "prepareCreate" | "execute">;
+  proposals: Pick<JdProposalService, "prepareCreate" | "prepareUpdate" | "execute">;
   listJds(input: { limit: number; includeArchived: boolean }): Promise<{ items: JdRecord[] }>;
 }
 
@@ -22,11 +22,14 @@ export async function saveFoundJobs(
     try {
       const items = await savedJds(library);
       const known = savedFrom(job.url, items);
-      if (known) { result.existing.push({ id: job.id, jdId: known }); continue; }
-      const proposal = await library.proposals.prepareCreate(jobForm(await complete(job)));
-      const same = proposal.duplicate && isSameJob(job, proposal.duplicate, items);
-      if (same) result.existing.push({ id: job.id, jdId: proposal.duplicate!.jdId });
-      else result.saved.push({ id: job.id, jdId: (await library.proposals.execute(proposal.id)).jdId });
+      if (known && !lacksText(known, items)) { result.existing.push({ id: job.id, jdId: known }); continue; }
+      const form = jobForm(await complete(job));
+      const proposal = await library.proposals.prepareCreate(form);
+      const same = known ?? (proposal.duplicate && isSameJob(job, proposal.duplicate, items) ? proposal.duplicate.jdId : undefined);
+      const recorded = same && lacksText(same, items);
+      if (same && !recorded) { result.existing.push({ id: job.id, jdId: same }); continue; }
+      const ready = recorded ? await library.proposals.prepareUpdate(recorded.id, completed(recorded, form)) : proposal;
+      result.saved.push({ id: job.id, jdId: (await library.proposals.execute(ready.id)).jdId });
     } catch (error) {
       result.failed.push({ id: job.id, title: job.title, message: explain(error) });
     }
@@ -40,6 +43,18 @@ export function jobForm(job: FoundJob): JdFormInput {
   return {
     title: job.title, company: job.company || null, location: job.location || null, sourceUrl: job.url,
     rawText: [job.text, facts].filter(Boolean).join("\n\n"), required, preferred,
+  };
+}
+
+/** A job recorded from an application or a notice, whose description nobody has added yet. */
+function lacksText(jdId: string, items: readonly JdRecord[]): JdRecord | undefined {
+  return items.find(({ id, rawText }) => id === jdId && !rawText.trim());
+}
+
+/** What the user wrote down stays; the posting fills the rest. */
+function completed({ title, company, location, sourceUrl }: JdRecord, form: JdFormInput): JdFormInput {
+  return {
+    ...form, title, company: company || form.company, location: location || form.location, sourceUrl: sourceUrl || form.sourceUrl,
   };
 }
 
@@ -63,7 +78,7 @@ function isSameJob(job: FoundJob, duplicate: NonNullable<JdWriteProposal["duplic
 export async function savedJobsByUrl(library: JobLibrary, others: ReadonlyMap<string, string>): Promise<(job: Pick<FoundJob, "id" | "url">) => string | null> {
   const items = await savedJds(library);
   const ids = new Set(items.map(({ id }) => id));
-  const byUrl = new Map(items.flatMap(({ id, sourceUrl }) => sourceUrl ? [[address(sourceUrl), id] as const] : []));
+  const byUrl = new Map(items.flatMap(({ id, sourceUrl, rawText }) => sourceUrl && rawText.trim() ? [[address(sourceUrl), id] as const] : []));
   return ({ id, url }) => {
     const other = others.get(id);
     return byUrl.get(address(url)) ?? (other && ids.has(other) ? other : null);

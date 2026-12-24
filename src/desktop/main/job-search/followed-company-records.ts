@@ -1,0 +1,40 @@
+import type { BoardProvider } from "../../../job-search/boards/board-address.js";
+import { followed, MAX_FOLLOWED } from "../../../job-search/followed-companies.js";
+import { savedSearchState, type SavedSearchState } from "../../../job-search/search-state.js";
+import { ElectronSearchStateStore } from "./electron-search-state-store.js";
+
+export interface FollowedCompanyRecord {
+  id: string;
+  provider: BoardProvider;
+  sourceKey: string;
+  company: string;
+  followedAt: string;
+}
+
+/** The followed companies as a backup keeps them; their open jobs are read again by the next check. */
+export class FollowedCompanyRecords {
+  readonly #store: ElectronSearchStateStore;
+
+  public constructor(apiBaseUrl: string, ownerId: string) {
+    this.#store = new ElectronSearchStateStore(apiBaseUrl, ownerId);
+  }
+
+  public async all(): Promise<FollowedCompanyRecord[]> {
+    return (await this.#state()).companies
+      .map(({ id, provider, sourceKey, company, followedAt }) => ({ id, provider, sourceKey, company, followedAt }));
+  }
+
+  public async addAll(records: readonly FollowedCompanyRecord[]): Promise<void> {
+    const state = await this.#state();
+    const known = new Set(state.companies.map(({ id }) => id));
+    const added = records.filter(({ id }) => !known.has(id)).map((record) => followed(record, record.followedAt));
+    await this.#store.write({ ...state, companies: [...state.companies, ...added].slice(0, MAX_FOLLOWED) });
+  }
+
+  /** Fails while the file does not open: a backup must not take that for "follows no company". */
+  async #state(): Promise<SavedSearchState> {
+    const value = await this.#store.read();
+    if (this.#store.unreadable) throw new Error("关注的公司读不出来");
+    return savedSearchState(value);
+  }
+}

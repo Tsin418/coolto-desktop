@@ -36,14 +36,14 @@ const PERSONAL_HISTORY_TERMS = [
   "national (?:id|identi|insurance)", "identity (?:card|document|number)", "social insurance",
   "(?<!\\b(?:job|requisition|posting|reference|employee|student) )\\bid (?:number|no\\b|card)",
   "identification number", "driver'?s? licen[cs]e (?:number|no\\b)", "tax(?:payer)? id", "aadhaar",
-  "\\bnric\\b", "身份号码", "通行证号", "社保号", "社会保障号",
+  "\\bnric\\b", "驾驶?证号", "身份号码", "通行证号", "社保号", "社会保障号",
 ];
 const PAY_HISTORY_TERMS = [
   `\\b${PAY} history`,
   "\\b(?:current|present|previous|prior|past|last|latest|former|most recent) (?:drawn |annual |yearly |monthly " +
     `|base |total |gross |net |fixed )*${PAY}\\b(?! (?:\\w+ )?(?:expect|require))`,
   "\\b(?:do|did) you (?:currently )?(?:earn|make)\\b",
-  "(?:当前|目前|(?<![实兑])现在?|历史|过往|过去|以往|此前|原|离职前|上一?(?:份|个|家)(?:工作|公司|单位)?)的?" +
+  "(?:当前|目前|(?<![实兑])现在?|历史|过往|过去|以往|此前|原|离职前|(?:上|最近|最后)一?(?:份|个|家)(?:工作|公司|单位)?)的?" +
     `(?:税前|税后|基本|固定|月均|年度|综合|总)*${PAY_ZH}`,
   `${PAY_ZH}(?:历史|流水|证明)`,
 ];

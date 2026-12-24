@@ -55,7 +55,7 @@ export function applyFacts(input: ApplyFactsInput): ApplyFacts {
     sources, shared: sharedKeywords(skillWords(jd), sources),
     job: {
       title: jobTitle(jd.title, jd.company), company: line(jd.company), location: line(jd.location),
-      url: line(jd.sourceUrl), text: jd.rawText, english: !/\p{Script=Han}{2}/u.test(jd.rawText.slice(0, 4_000)),
+      url: line(jd.sourceUrl), text: jd.rawText, english: isEnglish(jd),
     },
     delivery: input.delivery,
   };
@@ -67,6 +67,11 @@ export function namingFacts(facts: ApplyFacts): NamingFacts {
     school: facts.school?.school ?? "", major: facts.school?.major ?? "", degree: facts.school?.degree ?? "",
     city: facts.job.location, years: facts.years ? facts.job.english ? `${facts.years} years` : `${facts.years}年` : "",
   };
+}
+
+/** A job recorded from an application has no description yet; its name tells the language then. */
+function isEnglish({ rawText, title, company }: ApplyFactsInput["jd"]): boolean {
+  return !/\p{Script=Han}{2}/u.test(rawText.trim() ? rawText.slice(0, 4_000) : `${title} ${company ?? ""}`);
 }
 
 /** Lists of jobs often write the company into the title; a letter names it once. */

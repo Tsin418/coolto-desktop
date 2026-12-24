@@ -1,3 +1,5 @@
+import { plainPageTitle } from "../browser/plain-page-title.js";
+
 export function buildJdActionInstruction(
   action: "generate" | "match",
   title: string,
@@ -14,7 +16,8 @@ export function buildInterviewQuestionsInstruction(title: string, company?: stri
 
 /** Two jobs often share a title; the company tells the Agent, and the user in the chat list, which one is meant. */
 function namedJob(title: string, company?: string | null): string {
-  return company?.trim() ? `「${company.trim()}」的岗位「${title}」` : `岗位「${title}」`;
+  const job = `岗位「${plainPageTitle(title)}」`;
+  return company?.trim() ? `「${plainPageTitle(company)}」的${job}` : job;
 }
 
 export function buildAnalyzeJdPageInstruction(title: string, url: string): string {

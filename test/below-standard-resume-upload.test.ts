@@ -123,6 +123,15 @@ test("a resume archived while the card waited is not uploaded", async (context) 
   assert.equal(app.uploads.length, 0);
 });
 
+test("a resume renamed while its card waited is not uploaded under a name the user never saw", async (context) => {
+  const app = await build(context);
+  await app.upload();
+  const card = app.approvals.listPending()[0]!;
+  app.resume.title = "Backend for the other company";
+  await app.approvals.resolve(card.id, { type: "accept" }).catch(() => undefined);
+  assert.deepEqual(app.names, []);
+});
+
 test("a resume that was renamed after an upload goes out under the name on its card", async (context) => {
   const app = await build(context);
   for (const title of ["Backend", "Backend Berlin"]) {

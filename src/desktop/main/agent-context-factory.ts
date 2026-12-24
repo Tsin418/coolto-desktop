@@ -48,6 +48,7 @@ import type { InterviewSyncStore } from "./tracker/interview-sync-store.js";
 import type { InterviewProposalService } from "./tracker/interview-proposal-service.js";
 import { toolsForConversationRun } from "./agent-task/conversation-tool-scope.js";
 import { ConversationToolbox } from "./agent-task/conversation-toolbox.js";
+import { withoutPathsInError } from "./agent-task/tool-error-paths.js";
 import type { DeliveryResumeFileStore } from "../../delivery-resume-files/types.js";
 import type { ExperienceProposalService } from "./experience-library/experience-proposal-service.js";
 import { LocalExperienceMaterialCommitter } from "./experience-library/experience-material-committer.js";
@@ -162,7 +163,7 @@ export class AgentContextFactory {
       tools: toolsForConversationRun(tools, false),
       describeRequest: toolbox.describe,
       beforeToolCall: async (call) => await chatUrlGuard(call) ?? taskPolicy.beforeToolCall(call),
-      afterToolCall: taskPolicy.afterToolCall,
+      afterToolCall: async (call) => await taskPolicy.afterToolCall(call) ?? withoutPathsInError(call),
       shouldStopAfterTurn: createResumeInteractionStop(
         workspaceStore,
         () => currentUserMessage.text,

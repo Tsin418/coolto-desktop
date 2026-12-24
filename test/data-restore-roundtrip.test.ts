@@ -42,7 +42,7 @@ test("an export restores into an empty workspace of another computer, complete a
   const counts = await restoreFrom(fresh, file);
   for (const [kind, added] of Object.entries({
     profile: 1, preference: 1, experience: 1, jd: 1, resume: 1, application: 2, interview: 1, note: 1,
-    reminder: 1, draft: 1, conversation: 1, material: 1, delivery_file: 1, answer: 1, apply_draft: 1,
+    reminder: 1, draft: 1, conversation: 1, material: 1, delivery_file: 1, answer: 1, apply_draft: 1, followed_company: 1,
   })) assert.deepEqual(counts[kind], { added, existing: 0, invalid: 0, noRoom: 0 }, kind);
 
   const [copy] = await fresh.deliveryFiles.list();
@@ -52,6 +52,7 @@ test("an export restores into an empty workspace of another computer, complete a
   for (const type of BUSINESS) {
     assert.deepEqual(plain(payloads(fresh, type), fresh, copy!.id), plain(payloads(old, type), old, saved.file.id), type);
   }
+  assert.deepEqual(await fresh.followedCompanies.all(), await old.followedCompanies.all());
   const letter = await fresh.applyDrafts.get(saved.jd.id);
   assert.equal(letter.messages.email!.body, "您好");
   assert.deepEqual(letter.resume, { kind: "file", id: copy!.id }, "the original resume has a new id here");
@@ -208,4 +209,23 @@ test("a writing style already chosen here is not replaced by the preference in t
   const counts = await restoreFrom(other, file);
   assert.deepEqual([counts.preference.added, counts.preference.existing], [0, 1]);
   assert.equal((await other.preferences.listPreferences()).length, 0);
+});
+
+test("followed companies that cannot be read are reported, and a damaged one is left out", async () => {
+  const [from, to] = [await openWorkspace(), await openWorkspace()];
+  const company = { id: "x", provider: "teamtailor", sourceKey: "evil.test/../x", company: "X", followedAt: "2026-12-02T02:00:00.000Z" };
+  const { planFollowedCompanyRestore } = await import("../src/desktop/main/" + "privacy/restore/followed-company-plan.js");
+  const many = Array.from({ length: 31 }, (_, index) => ({ ...company, provider: "greenhouse", sourceKey: `company-${index}` }));
+  const plan = await planFollowedCompanyRestore({ content: { followedCompanies: [company, ...many] }, targets: to.targets } as never);
+  assert.deepEqual(plan.counts, [{ kind: "followed_company", added: 30, existing: 0, invalid: 1, noRoom: 1 }]);
+  await plan.write();
+  assert.equal((await to.followedCompanies.all()).length, 30);
+
+  const { app } = await import("electron");
+  const { localScopeKey } = await import("../src/privacy/local-scope.js");
+  const state = join(app.getPath("userData"), "job-search", localScopeKey(API, from.ownerId), "state.coolto");
+  await from.followedCompanies.addAll([{ ...company, id: "greenhouse/a", provider: "greenhouse", sourceKey: "a" }]);
+  await writeFile(state, "damaged");
+  const path = join(folder, "damaged-companies.coolto-export.json");
+  assert.equal((await exportWorkspace(from, path)).unreadable, 1);
 });
