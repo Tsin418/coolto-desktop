@@ -2,6 +2,7 @@
 export const stepsMessages: Record<string, string> = {
   "重新识别": "Read again",
   "确认接受": "Yes, accept",
+  "其他服务": "Other services",
   "我想改一下": "Change something",
   "发给助手": "Send to the assistant",
   "正在处理…": "Working…",

@@ -94,7 +94,7 @@ function onKeydown(event: KeyboardEvent): void {
     </label>
     <p v-if="problem" :id="`${id}-problem`" class="form-error" role="alert">{{ problem.text }}</p>
     <p v-else-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
-    <WritingError v-else-if="draftError" :message="draftError" @retry="writeDraft" />
+    <WritingError v-else-if="draftError && offersDraft" :message="draftError" @retry="writeDraft" />
     <div class="answer-editor-actions">
       <button class="secondary-button" type="button" :disabled="busy" @click="emit('cancel')">{{ $t('取消') }}</button>
       <button class="primary-button" type="submit" :disabled="busy || drafting">{{ $t(busy ? '正在保存…' : '保存') }}</button>

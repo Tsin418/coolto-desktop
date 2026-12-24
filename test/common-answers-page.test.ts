@@ -5,7 +5,7 @@ import { nextTick } from "vue";
 import type { CommonAnswer } from "../src/desktop/shared/types/answers.js";
 import { loadComponent, mountSfc, registerSfc, type FakeNode } from "./support/tracker-sfc.js";
 
-registerSfc(["CommonAnswersPane", "CommonAnswerCard", "CommonAnswerEditor", "IconButton"]);
+registerSfc(["CommonAnswersPane", "CommonAnswerCard", "CommonAnswerEditor", "IconButton", "WritingError", "ModelErrorActions"]);
 const window = ((globalThis as any).window ??= {});
 let items: CommonAnswer[] = [];
 const calls: string[] = [];
@@ -133,6 +133,22 @@ test("the model is only offered when there is one, for questions it can help wit
   assert.deepEqual(calls, ["draft 为什么想加入我们公司？"]);
   await press(root, "换回我写的");
   assert.equal(field(root, "answer").value, "我自己的开头");
+  await press(root, "取消");
+  unmount();
+});
+
+test("when drafting failed and the question is emptied, no retry is left over", async () => {
+  provider = { ...provider, hasApiKey: true };
+  const draft = window.coolto.answers.draft;
+  window.coolto.answers.draft = async () => { throw new Error("还没有经历可以参考，请先上传简历或添加经历"); };
+  const { root, unmount } = await open();
+  await press(root, "为什么想加入我们公司？");
+  await press(root, "根据我的经历起草");
+  assert.match(root.text, /还没有经历可以参考/u);
+  field(root, "question").type("");
+  await settle();
+  assert.doesNotMatch(root.text, /还没有经历可以参考/u);
+  window.coolto.answers.draft = draft;
   await press(root, "取消");
   unmount();
 });

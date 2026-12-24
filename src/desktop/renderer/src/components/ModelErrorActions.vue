@@ -33,7 +33,10 @@ const site = computed(() => reason.value && ACCOUNT.includes(reason.value)
   ? presetById(presetFor(saved.value?.baseUrl ?? ""))?.keyPage : undefined);
 /** Troubles another model may not have, whose sentence does not lead to the settings by itself. */
 const otherModel = computed(() => Boolean(reason.value && !pointsAtAiSettings(props.message)));
+/** The one used last comes first; the rest wait behind "other services". */
 const others = computed(() => reason.value && props.canGoOn ? saved.value?.others ?? [] : []);
+const all = ref(false);
+const shown = computed(() => all.value ? others.value : others.value.slice(0, 1));
 
 function openSite(): void {
   if (site.value) void desktopApi.shell.openExternal(site.value);
@@ -60,8 +63,9 @@ async function switchTo(baseUrl: string): Promise<void> {
   </button>
   <button v-if="site" class="secondary-button" type="button" @click="openSite">{{ $t('去服务商网站查看') }}</button>
   <button v-if="reason === 'contextTooLong' && !noChat" class="secondary-button" type="button" @click="emit('newChat')">{{ $t('带上这句话开新对话') }}</button>
-  <button v-for="item in others" :key="item.baseUrl" class="secondary-button" type="button" :disabled="switching" @click="switchTo(item.baseUrl)">
+  <button v-for="item in shown" :key="item.baseUrl" class="secondary-button" type="button" :disabled="switching" @click="switchTo(item.baseUrl)">
     {{ $tf('换 {name} 继续', { name: $t(providerName(item.baseUrl)) }) }}
   </button>
+  <button v-if="others.length > 1 && !all" class="secondary-button" type="button" aria-expanded="false" @click="all = true">{{ $t('其他服务') }}</button>
   <span v-if="failed" class="form-error" role="alert">{{ failed }}</span>
 </template>
