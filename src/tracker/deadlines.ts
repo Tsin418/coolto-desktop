@@ -23,6 +23,13 @@ export interface Deadline {
 export const offerKey = (applicationId: string): string => `offer:${applicationId}`;
 export const taskKey = (reminderId: string): string => `due:${reminderId}`;
 
+/** Which record a kept switch belongs to: an offer's application, a task's reminder, or an interview. */
+export function mutedSubject(key: string): { type: "application" | "reminder" | "interview_round"; entityId: string } {
+  const [, kind, id] = /^(offer|due):(.+)$/u.exec(key) ?? [];
+  if (!id) return { type: "interview_round", entityId: key };
+  return { type: kind === "offer" ? "application" : "reminder", entityId: id };
+}
+
 /** A day of this computer's calendar, `YYYY-MM-DD`. */
 export function localDay(at: number | string): string {
   return new Date(at).toLocaleDateString("sv-SE");

@@ -68,3 +68,17 @@ test("a preference from a backup is part of the profile as soon as the services 
   assert.equal((await fresh.profiles.getUserProfile()).resumeStyle, "direct");
   assert.deepEqual(await fresh.preferences.listStored(), []);
 });
+
+test("the switches of an offer's and a task's deadline come back too, and ones of deleted records do not", async () => {
+  const source = await openWorkspace();
+  const kept = await fillWorkspace(source);
+  const offer = `offer:${kept.interview.applicationId}`;
+  source.syncStore.muteInterview(offer, true);
+  source.syncStore.muteInterview("due:no-such-reminder", true);
+  const backup = join(folder, "deadlines.coolto-export.json");
+  await exportWorkspace(source, backup);
+
+  const fresh = await openWorkspace();
+  assert.deepEqual((await restoreFrom(fresh, backup)).reminder_off, count(1));
+  assert.deepEqual(fresh.syncStore.mutedInterviews(), [offer]);
+});

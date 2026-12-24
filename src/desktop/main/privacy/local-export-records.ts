@@ -21,6 +21,7 @@ import type { FollowedCompanyRecord } from "../job-search/followed-company-recor
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { ConversationRecords } from "./conversation-records.js";
 import type { ExportLocalReadOptions } from "./data-export-service.js";
+import { mutedSubject } from "../../../tracker/deadlines.js";
 
 /** Where the local parts of an export come from; services and a bare owner provide the same. */
 export interface LocalExportSources {
@@ -105,12 +106,13 @@ async function readFiles(sources: LocalExportSources): Promise<{
   return { materials, deliveryFiles, unreadable };
 }
 
-/** Switches of interviews that are gone are left out. */
+/** Switches of interviews, offers and tasks that are gone are left out. */
 function mutedInterviews(store: LocalSyncStore): string[] {
-  const muted = new Set(store.mutedInterviews());
-  return store.listReadableEntities("interview_round").entities
-    .filter((entity) => entity.operation !== "delete" && muted.has(entity.entityId))
-    .map((entity) => entity.entityId);
+  return store.mutedInterviews().filter((key) => {
+    const { type, entityId } = mutedSubject(key);
+    const entity = store.getEntity(type, entityId);
+    return entity !== undefined && entity.operation !== "delete";
+  });
 }
 
 function experienceHistory(store: LocalSyncStore): unknown[] {

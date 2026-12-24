@@ -73,6 +73,10 @@
   bottom: auto;
 }
 
+/* The bars with an undo, of the Today page and the tracker, stand where the notices do; they move above them. */
+body:has(.apply-notices:not(.in-chat)) :is(.today-done, .tracker-action-bar) { bottom: 76px; }
+body:has(.apply-notices:not(.in-chat) .apply-notice + .apply-notice) :is(.today-done, .tracker-action-bar) { bottom: 130px; }
+
 .apply-notice {
   padding: 8px 12px;
   border-radius: 10px;

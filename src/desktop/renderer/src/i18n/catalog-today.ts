@@ -156,4 +156,8 @@ export const todayMessages: Record<string, string> = {
   "这个截止时间不再提醒": "No more reminders for this deadline",
   "会在截止前 1 天和当天早上提醒": "You will be reminded the day before and that morning",
   "已删除：{job}": "Deleted: {job}",
+  // Refused by the host when an offer is saved.
+  "总包必须是大于 0 的数字": "The total package must be a number above 0",
+  "奖金无效": "The bonus is not valid",
+  "入职日期无效": "The start date is not valid",
 };

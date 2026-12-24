@@ -12,7 +12,7 @@ export const answersMessages: Record<string, string> = {
   "还没有岗位描述，补上后才能匹配经历、写岗位简历。": "No job description yet. Add it to match your experience or write a resume for this job.",
   "补上岗位描述": "Add job description",
   "找岗位的设置": "Job search settings",
-  "面试提醒开关": "Interview reminder switches",
+  "提醒开关": "Reminder switches",
   "新增回答": "New answer",
   "修改回答": "Edit answer",
   "搜索问题或回答": "Search questions or answers",

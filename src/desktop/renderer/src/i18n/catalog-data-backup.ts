@@ -2,8 +2,8 @@
 export const dataBackupMessages: Record<string, string> = {
   "开源 Desktop 的数据只在本机。换电脑时，可以在这里导出，再到新电脑上恢复。":
     "The open-source Desktop keeps its data on this computer only. To move to another computer, export it here and restore it there.",
-  "导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、岗位、简历、投递及面试、笔记、提醒、投递常用答案、关注的公司、找岗位的设置和面试提醒开关。":
-    "Exports to one encrypted file that can be restored on another computer. It always contains your profile, preferences, experiences with earlier versions, jobs, resumes, applications with interviews, notes and reminders, saved application answers, the companies you follow, your job search settings and interview reminder switches.",
+  "导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、岗位、简历、投递及面试、笔记、提醒、投递常用答案、关注的公司、找岗位的设置和提醒开关。":
+    "Exports to one encrypted file that can be restored on another computer. It always contains your profile, preferences, experiences with earlier versions, jobs, resumes, applications with interviews, notes and reminders, saved application answers, the companies you follow, your job search settings and reminder switches.",
   "还要包含": "Also include",
   "对话和匹配报告": "Conversations and match reports",
   "简历草稿与检查点": "Resume drafts and checkpoints",
