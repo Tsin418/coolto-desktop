@@ -20,7 +20,7 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
   const chosen = computed(() => waiting.value.filter(({ url }) => ticked.value.includes(url)));
 
   // What was read belongs to one page; on the next one it would be saved under a wrong name.
-  watch(() => [tab()?.id, tab()?.url], close);
+  watch([() => tab()?.id, () => tab()?.url], close);
 
   function close(): void {
     attempt += 1;
@@ -53,8 +53,10 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
     const current = view.value;
     if (!current?.job || busy.value || !form.value.title.trim()) return;
     busy.value = "saving";
-    await run(attempt, "岗位操作失败", async () => {
+    const mine = attempt;
+    await run(mine, "岗位操作失败", async () => {
       const { jdId, title, state } = await shell.savePageJob({ readId: current.readId, ...form.value });
+      if (mine !== attempt) return;
       savedJob.value = jdId;
       say(translateFormat(state === "saved" ? "已保存“{title}”" : state === "updated" ? "已补全“{title}”的岗位描述" : "“{title}”之前已经存过", { title }));
     });
@@ -64,8 +66,10 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
     const current = view.value;
     if (!current || busy.value || !chosen.value.length) return;
     busy.value = "saving";
-    await run(attempt, "岗位操作失败", async () => {
+    const mine = attempt;
+    await run(mine, "岗位操作失败", async () => {
       const { items, reason } = await shell.savePageJobs({ readId: current.readId, urls: chosen.value.map(({ url }) => url) });
+      if (mine !== attempt) return;
       const count = (...states: string[]) => items.filter(({ state }) => states.includes(state)).length;
       const kept = new Set(items.filter(({ state }) => state !== "failed").map(({ url }) => url));
       view.value = { ...current, jobs: current.jobs.map((job) => kept.has(job.url) ? { ...job, saved: true } : job) };
