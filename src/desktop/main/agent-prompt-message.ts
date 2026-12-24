@@ -18,7 +18,7 @@ export function createPromptMessage(
   kinds?: AttachmentKinds,
 ): UserMessage {
   if (prompt.resumeReference && prompt.jdReference) {
-    throw new Error("一次消息不能同时引用 JD 和 Resume");
+    throw new Error("一条消息不能同时引用岗位和简历");
   }
   const text = prompt.jdReference
     ? promptWithJdReference(prompt.text, prompt.jdReference)

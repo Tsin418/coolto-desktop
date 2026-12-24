@@ -46,6 +46,10 @@ export const oldPageNameMessages: Record<string, string> = {
   "已根据邮件更新投递追踪。": "The tracker was updated from the email.",
   "这条投递已结束，不能由邮件重新打开。如果状态有误，请先在投递追踪里更正": "This application is closed and an email cannot reopen it. If its status is wrong, correct it in the tracker first.",
   "这条投递已结束，不能直接重新打开。如果状态有误，请先在投递追踪里更正": "This application is closed and cannot be reopened like this. If its status is wrong, correct it in the tracker first.",
+  "请基于我的全部经历生成一份不关联任何 JD 的高质量一页通用简历。":
+    "Create a high-quality one-page general resume from all my experience, not tied to any JD.",
+  "【示例操作】请使用准备好的示例资料，带我体验如何保存经历、根据 JD 生成简历并追踪投递。":
+    "[Example] Use the prepared sample data to show me how to save experience, create a resume from a JD, and track an application.",
   "材料库": "Material library",
   "材料库加载失败": "The material library could not be loaded",
   "材料库暂时无法打开": "The material library cannot be opened",

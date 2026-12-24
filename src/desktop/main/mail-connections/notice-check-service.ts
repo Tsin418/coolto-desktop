@@ -18,7 +18,7 @@ import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-t
 import { asNewInterview, updateForRounds } from "./notice-round.js";
 
 /** Refusals the user can judge. Any other says that the notice may be read in another way. */
-const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|原文里的截止时间)/u;
+const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|这条投递已经拿到 Offer|原文里的截止时间)/u;
 const NO_WAY_BACK = /^投递状态不能从/u;
 
 /**

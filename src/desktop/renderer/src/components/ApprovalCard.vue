@@ -53,7 +53,7 @@ const status = computed(() => {
   if (props.busy) return translate("正在执行，请稍候…");
   if (props.growing) return translate("还在整理，马上就能确认");
   if (severalJobs.value && !selectedCandidates.value.length) return translate("请至少勾选一个要保存的岗位");
-  return translate("Agent 正在等待你的确认");
+  return translate("等你确认后继续");
 });
 
 async function openCustom(): Promise<void> {

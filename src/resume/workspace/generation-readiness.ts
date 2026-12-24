@@ -28,7 +28,7 @@ export function resumeGenerationReadiness(
   const warnings = criticalWarning ? [criticalWarning] : [];
   if (workspace.reuseAdaptation?.status === "pending") blockers.push({
     code: "reuse_adaptation_pending",
-    message: "历史简历基底尚未完成针对当前 JD 的内容适配",
+    message: "历史简历基底尚未完成针对当前岗位的内容适配",
   });
   const supplementalTargets = supplementalIntegrationTargets(workspace);
   for (const target of supplementalTargets) {

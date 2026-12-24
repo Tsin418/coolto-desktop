@@ -95,6 +95,8 @@ export const mailMessages: Record<string, string> = {
   "已根据邮件更新「投递与面试」。": "The tracker was updated from the email.",
   "确认内容已失效，请重新检查": "This confirmation is out of date. Check it again.",
   "投递记录已变化，请重新检查后再确认": "The application has changed. Check it again before confirming.",
+  "这条投递已经拿到 Offer，通知里的进展不会改动它的状态。如果状态有误，请先在「投递与面试」里更正":
+    "This application already has an offer, so news in a notice does not change its status. If the status is wrong, correct it in Applications first.",
   "这条投递已结束，不能由邮件重新打开。如果状态有误，请先在「投递与面试」里更正":
     "This application is closed and an email cannot reopen it. If its status is wrong, correct it in Applications first.",
   "这条投递已结束，不能直接重新打开。如果状态有误，请先在「投递与面试」里更正":

@@ -12,7 +12,7 @@ export function jdReference(
   const jd = jds.get(id);
   return {
     id,
-    title: jd?.title ?? (snapshot?.trim() || "引用 JD 已缺失"),
+    title: jd?.title ?? (snapshot?.trim() || "引用的岗位已缺失"),
     ...(jd?.company ? { company: jd.company } : {}),
     state: jd ? "linked" : "missing",
   };

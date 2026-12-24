@@ -290,3 +290,11 @@ test("a changed or cancelled interview the tracker does not hold tells the Agent
   await assert.rejects(value.service.prepare({ applicationRef: "app_1", change: "interview_canceled",
     evidenceQuotes: ["另一场面试取消"] }), /不需要取消/u);
 });
+
+test("news about an application with an offer is refused without calling it over", async () => {
+  const value = setup();
+  value.records[1]!.status = "offer";
+  await value.service.search({});
+  await assert.rejects(value.service.prepare(invited()), (error: Error) =>
+    error.message.startsWith("这条投递已经拿到 Offer") && !error.message.includes("已结束"));
+});

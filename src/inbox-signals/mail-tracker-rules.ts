@@ -3,8 +3,12 @@ import type { InterviewInput, InterviewRound } from "../tracker/child-types.js";
 import type { ApplicationStatus } from "../tracker/types.js";
 import { resolveInstant } from "../tracker/zoned-instant.js";
 
+/** An offer leads nowhere either, but whoever holds one must not be told it is over. */
+export const OFFER_KEEPS_ITS_STATUS = "这条投递已经拿到 Offer，通知里的进展不会改动它的状态。如果状态有误，请先在「投递与面试」里更正";
+
 /** The step a mail asks for. The Tracker allows skipped stages, but never a step back. */
 export function mailStatusPath(from: ApplicationStatus, to: ApplicationStatus): ApplicationStatus[] {
+  if (from === "offer") throw new Error(OFFER_KEEPS_ITS_STATUS);
   if (isTerminalApplicationStatus(from)) {
     throw new Error("这条投递已结束，不能由邮件重新打开。如果状态有误，请先在「投递与面试」里更正");
   }

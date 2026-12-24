@@ -1,6 +1,6 @@
 import type { InterviewSource, MailInterview } from "../../../inbox-signals/mail-update-interview.js";
 import { interviewFromMail } from "../../../inbox-signals/mail-update-interview.js";
-import { assertNewInterview, mailStatusPath } from "../../../inbox-signals/mail-tracker-rules.js";
+import { assertNewInterview, mailStatusPath, OFFER_KEEPS_ITS_STATUS } from "../../../inbox-signals/mail-tracker-rules.js";
 import type { MailChange, MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { isTerminalApplicationStatus } from "../../../tracker/application-status.js";
@@ -24,6 +24,7 @@ export function statusSteps(change: MailChange, from: ApplicationStatus): Applic
   if (!isTerminalApplicationStatus(from)) return mailStatusPath(from, target);
   // An interview that took place says nothing new about an application that has its answer.
   if (change === "interview_completed") return [];
+  if (from === "offer") throw new Error(OFFER_KEEPS_ITS_STATUS);
   throw new Error("这条投递已结束，不能直接重新打开。如果状态有误，请先在「投递与面试」里更正");
 }
 

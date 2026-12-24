@@ -39,7 +39,7 @@ export const dataBackupMessages: Record<string, string> = {
   "无法打开导出文件，请重试": "The export file could not be opened. Try again.",
   "恢复没有完成，请重试": "The restore did not finish. Try again.",
   "经历": "Experiences",
-  "JD": "JDs",
+  "保存的岗位": "Saved jobs",
   "简历草稿": "Resume drafts",
   "投递": "Applications",
   "对话": "Conversations",

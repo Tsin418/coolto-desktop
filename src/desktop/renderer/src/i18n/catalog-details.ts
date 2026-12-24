@@ -19,7 +19,7 @@ export const detailMessages: Record<string, string> = {
   "正在读取本地投递记录…": "Loading local applications…",
   "例如：进入第二轮技术面试": "For example: proceed to a second technical interview",
   "记录联系人反馈或状态来源": "Record contact feedback or the source of this status",
-  "Agent 正在等待你的确认": "The Agent is waiting for your confirmation",
+  "等你确认后继续": "Waiting for you to confirm",
   "接受并执行": "Accept and run",
   "拒绝": "Reject",
   "自定义回答": "Custom response",
