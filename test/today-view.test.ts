@@ -235,7 +235,7 @@ test("the user decides how many quiet days are worth asking about", async () => 
 
 test("reminders of one interview are switched off next to it", async () => {
   const page = await open({ applications: [applicationRecord("云帆")], interviews: [over(0, { scheduledAt: ahead(50), locationOrLink: "腾讯会议 123-456-789" })] });
-  page.button("复制会议号");
+  page.button("复制会议号 123456789");
   page.root.find((node) => node.props["aria-label"] === "面试前提醒我")[0]!.props.onClick();
   await settle();
   assert.deepEqual(calls, ["mute round true"]);

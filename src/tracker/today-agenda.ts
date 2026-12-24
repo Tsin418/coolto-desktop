@@ -1,15 +1,13 @@
 import type {
   ApplicationNote, ApplicationTrackerDetail, InterviewRound, Reminder,
 } from "./child-types.js";
+import { interviewClashes } from "./interview-clash.js";
 import { interviewEnd, needsResult } from "./interview-reminders.js";
 import { quietFollowUp, type FollowUpDays, type TodayFollowUp } from "./today-follow-up.js";
 import type { ApplicationRecord } from "./types.js";
 
-const MINUTE = 60_000;
 const DAY = 86_400_000;
 const DAYS_AHEAD = 7;
-/** Less time than this between two interviews is a clash: there is no way to be at both. */
-const CLASH_GAP_MS = 30 * MINUTE;
 /** What nobody answered for this long is history and not a task for today. */
 const RESULT_WINDOW_MS = 45 * DAY;
 const REMINDER_WINDOW_MS = 14 * DAY;
@@ -19,8 +17,8 @@ export interface TodayInterview {
   interview: InterviewRound;
   start: number;
   end: number;
-  /** Another interview at about the same time. */
-  clash?: { application: ApplicationRecord; start: number };
+  /** An interview somewhere else at the same time, or less than 30 minutes away from it. */
+  clash?: { application: ApplicationRecord; start: number; overlaps: boolean };
   /** Written for this round before it took place. */
   prepared: boolean;
 }
@@ -107,11 +105,11 @@ function upcoming(
       ? [{ application, interview, start, end }] : [];
   }).sort((left, right) => left.start - right.start);
   return open.filter((item) => item.start < endOfDay(now, DAYS_AHEAD)).map((item) => {
-    const clash = open.find((other) => other !== item &&
-      other.start < item.end + CLASH_GAP_MS && item.start < other.end + CLASH_GAP_MS);
+    const [found] = interviewClashes(item.interview, open.map((other) => other.interview));
+    const clash = found && open.find((other) => other.interview.id === found.interview.id);
     return {
       ...item, prepared: roundNotes(detail.notes, item.interview).length > 0,
-      ...(clash ? { clash: { application: clash.application, start: clash.start } } : {}),
+      ...(clash ? { clash: { application: clash.application, start: clash.start, overlaps: found.overlaps } } : {}),
     };
   });
 }

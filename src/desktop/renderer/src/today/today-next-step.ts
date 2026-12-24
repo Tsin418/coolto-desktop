@@ -1,6 +1,6 @@
+import { meetingAccess } from "../../../../tracker/meeting-link.js";
 import type { TodayAgenda } from "../../../../tracker/today-agenda.js";
 import { translate, translateFormat } from "../i18n/locale";
-import { meetingLink } from "./meeting-link";
 import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
 
 const HOUR = 3_600_000;
@@ -28,7 +28,7 @@ export interface TodaySetup {
 export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: number, now: number): TodayStep {
   const soon = agenda.interviews[0];
   if (soon && soon.start - now < HOUR) {
-    const url = meetingLink(soon.interview.locationOrLink);
+    const { url } = meetingAccess(soon.interview.locationOrLink);
     const target = { applicationId: soon.application.id, interviewId: soon.interview.id };
     return {
       title: translateFormat("{company}的面试：{when}", {

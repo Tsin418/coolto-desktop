@@ -61,6 +61,7 @@ test("two interviews that leave no time between them are marked on both", () => 
     notes: [note("a", { noteType: "interview", interviewRoundId: "one" })],
   });
   assert.deepEqual(interviews.map((item) => item.clash?.application.id), ["b", "a", undefined]);
+  assert.equal(interviews[0]!.clash?.overlaps, false);
   assert.deepEqual(interviews.map((item) => item.prepared), [true, false, false]);
 });
 

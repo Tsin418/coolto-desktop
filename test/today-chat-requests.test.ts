@@ -20,7 +20,6 @@ const detail = (id?: string) => ({
 const at = (path: string) => import(`../src/desktop/renderer/src/${path}`);
 const { followUpRequest, interviewPrepRequest } = await at("today/today-chat-requests.js");
 const { setLocale } = await at("i18n/locale.js");
-const { meetingLink, meetingNumber } = await at("today/meeting-link.js");
 
 const days = (count: number) => new Date(Date.now() + count * 86_400_000).toISOString();
 const note = (applicationId: string, interviewRoundId: string | null, content: string, noteType = "interview") =>
@@ -81,16 +80,4 @@ test("in English only what the user wrote stays Chinese", async () => {
       assert.doesNotMatch(text.replace(own, ""), /\p{Script=Han}/u, text);
     }
   } finally { setLocale("zh-CN"); }
-});
-
-test("only an https address opens as a meeting, and a bare meeting number can be copied", () => {
-  assert.equal(meetingLink("飞书会议：https://vc.feishu.cn/j/123456789，准时进入"), "https://vc.feishu.cn/j/123456789");
-  assert.equal(meetingLink("https://zoom.us/j/99887766?pwd=ab_c."), "https://zoom.us/j/99887766?pwd=ab_c");
-  for (const text of [null, "", "http://a.example/x", "javascript:alert(1)", "深圳南山 A 座 12 层", "https://localhost"]) {
-    assert.equal(meetingLink(text), undefined, String(text));
-  }
-  assert.equal(meetingNumber("腾讯会议：123-456-789"), "123-456-789");
-  assert.equal(meetingNumber("Zoom meeting 998 8776 6554"), "998 8776 6554");
-  assert.equal(meetingNumber("深圳南山 A 座，电话 13800001111"), undefined);
-  assert.equal(meetingNumber("会议 https://meeting.tencent.com/dm/123456789"), undefined);
 });

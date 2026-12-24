@@ -49,8 +49,9 @@ export const todayMessages: Record<string, string> = {
   "看看": "Look",
 
   "接下来 7 天的面试": "Interviews in the next 7 days",
-  "和{company}的面试（{time}）撞上了": "Clashes with the interview at {company} ({time})",
-  "复制会议号": "Copy meeting number",
+  "和{company}的面试时间重叠（{time}）": "Overlaps with the interview at {company} ({time})",
+  "和{company}的面试间隔不到 30 分钟（{time}）": "Less than 30 minutes from the interview at {company} ({time})",
+  "复制会议号 {code}": "Copy meeting number {code}",
   "面试前提醒我": "Remind me before the interview",
   "提醒已关，点一下打开": "Reminders are off. Click to turn them on",
   "面试前 1 天和 1 小时提醒，点一下关掉": "Reminds you 1 day and 1 hour before. Click to turn off",
