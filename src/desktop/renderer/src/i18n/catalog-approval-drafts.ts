@@ -42,14 +42,14 @@ export const approvalDraftMessages: Record<string, string> = {
     "Valid only for this tab and this site. It ends when this run ends, when the tab leaves the site, or after 5 minutes without use.",
   "拒绝后任务会停下，不会再次询问，除非你让它继续。":
     "If you reject, the task stops and does not ask again unless you continue it.",
-  "助手填写的内容": "Filled in by the Agent",
+  "助手填写的内容": "Filled in by the assistant",
   "未命名的字段": "Unnamed field", "空": "Empty",
   "这次没有助手填写的记录，请在浏览器里核对整张表。":
-    "There is no record of anything the Agent filled in. Check the whole form in the browser.",
+    "There is no record of anything the assistant filled in. Check the whole form in the browser.",
   "字段较多，这里只列出一部分，其余请在浏览器里核对。":
     "There are many fields and only some are listed here. Check the others in the browser.",
   "这里只列出 助手填写的内容；你自己填的部分请在浏览器里核对。":
-    "Only what the Agent filled in is listed here. Check what you filled in yourself in the browser.",
+    "Only what the assistant filled in is listed here. Check what you filled in yourself in the browser.",
   "作用站点": "Site",
   "允许 AI 操作当前浏览器页面": "Allow the AI to act on the current browser page",
   "AI 不会点击提交/发送按钮；最终提交请你手动完成。":
@@ -80,7 +80,7 @@ export const approvalDraftMessages: Record<string, string> = {
   "请核对邮件来源、逐字证据、面试时间和时区后再接受。":
     "Check the mail source, quotes, interview time and time zone before accepting.",
   "邮件主题": "Mail subject",
-  "判断把握": "Agent confidence",
+  "判断把握": "Assistant confidence",
   "时区": "Time zone",
   "分类": "Category",
   "重要性": "Importance",

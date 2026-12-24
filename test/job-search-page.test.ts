@@ -7,6 +7,8 @@ import { shownJobs } from "../src/desktop/renderer/src/find-jobs/job-list-filter
 import { placeLabel, sourceStateLabel, updatedLabel } from "../src/desktop/renderer/src/find-jobs/found-job-labels.js";
 import { useFollowedCompanies } from "../src/desktop/renderer/src/find-jobs/use-followed-companies.js";
 import { useFoundJobActions } from "../src/desktop/renderer/src/find-jobs/use-found-job-actions.js";
+import { createSaveRun } from "../src/desktop/renderer/src/find-jobs/save-run.js";
+import { sourceTrouble } from "../src/desktop/renderer/src/find-jobs/source-trouble.js";
 import { useJobSearch } from "../src/desktop/renderer/src/find-jobs/use-job-search.js";
 
 const NOW = Date.parse("2026-12-24T12:00:00");
@@ -215,4 +217,42 @@ test("the name of a job site is translated wherever it is said, also in the tool
   const source = await readFile(new URL("../src/desktop/renderer/src/find-jobs/JobSearchSites.vue", import.meta.url), "utf8");
   const said = source.match(/\{ site: [^}]+\}/gu) ?? [];
   assert.deepEqual(said, ["{ site: $t(site.name) }", "{ site: $t(site.name) }"]);
+});
+
+test("saving goes on when the page is left, and coming back finds the count, the stop button and the retry", async () => {
+  const waiting: Array<() => void> = [];
+  const asked: string[] = [];
+  const jobSearch = {
+    save: ([id]: string[]) => {
+      asked.push(id!);
+      return new Promise((done) => waiting.push(() => done({ saved: [], existing: [], failed: [{ id, message: "读取失败" }] })));
+    },
+  } as unknown as Partial<DesktopApi["jobSearch"]>;
+  const run = createSaveRun();
+  const page = () => useFoundJobActions({ api: api(jobSearch), patch: () => undefined, saved: () => undefined, apply: () => undefined,
+    openInBrowser: async () => undefined, run });
+  const first = page();
+  const saving = first.save([job("1"), job("2"), job("3")]);
+  const back = page();
+  assert.deepEqual(back.progress.value, { done: 0, failed: 0, total: 3, stopping: false });
+  await back.save([job("1")]);
+  assert.deepEqual(asked, ["1"], "nothing is begun twice");
+  back.stop();
+  waiting[0]!();
+  await saving;
+  assert.deepEqual(back.failures.value.map((item) => item.job.id), ["1"]);
+  assert.deepEqual([...back.picked.value].sort(), ["1", "2", "3"], "what was not saved stays picked");
+  const again = back.retry();
+  assert.deepEqual(asked, ["1", "1"]);
+  waiting[1]!();
+  await again;
+});
+
+test("sources that brought nothing add up to one line", () => {
+  const source = (id: string, state: string, message: string | null = null) =>
+    ({ id, name: id, home: "", moreUrl: null, kept: 0, read: 0, total: null, readAt: null, state, message }) as never;
+  const some = sourceTrouble([source("a", "done"), source("b", "failed", "连接不上"), source("c", "failed", "连接不上"), source("d", "skipped", "别处")]);
+  assert.deepEqual([some.failed, some.skipped, some.allFailed, some.shown.length, some.reasons.length], [2, 1, false, 1, 2]);
+  assert.equal(sourceTrouble([source("a", "failed"), source("b", "skipped")]).allFailed, true);
+  assert.equal(sourceTrouble([source("a", "done"), source("b", "done")]).reasons.length, 0);
 });

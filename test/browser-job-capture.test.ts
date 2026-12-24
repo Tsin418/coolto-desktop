@@ -99,6 +99,9 @@ test("one click saved in several calls asks a site that wants a sign-in once, ev
   assert.deepEqual((await one("/job/1002.html", false)).items.map(({ state }) => state), ["card"]);
   assert.deepEqual([asked.length, saved.length], [1, 2]);
   await assert.rejects(one("/job/1003.html", true), /页面已经换了/u, "a new click needs the list that is open");
+  // A retry the user asked for asks the site again.
+  await capture.saveJobs({ readId: view.readId, urls: [`${SITE}/job/1003.html`], fresh: false, again: true });
+  assert.equal(asked.length, 2);
 });
 
 test("a job that is gone is not kept from its card, and the reason is told", async () => {

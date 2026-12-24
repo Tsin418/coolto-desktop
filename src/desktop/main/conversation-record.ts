@@ -35,6 +35,10 @@ export interface StoredConversation {
   id: string;
   ownerId: string;
   title: string;
+  /** The name the app gave, which it may still change while the title is it. */
+  appTitle?: string;
+  /** The newest request the chat was named for, so that it is named for each only once. */
+  askedTitle?: string;
   createdAt: string;
   updatedAt: string;
   /** The model context a run resumes from; compaction may have shortened it. */

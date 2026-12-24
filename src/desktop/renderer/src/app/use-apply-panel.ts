@@ -1,6 +1,5 @@
 import { ref, shallowRef } from "vue";
 
-import type { ApplicationCreateInput } from "@desktop/types";
 import type { TrackerNavigationContext } from "../tracker/tracker-navigation";
 import type { ApplyQueue } from "./use-apply-queue";
 
@@ -71,10 +70,6 @@ export function useApplyPanel(deps: ApplyPanelDependencies) {
       closeApply();
       recordedApplication.value = undefined;
       deps.showTracker(applicationId ? { applicationId } : {});
-    },
-    recordFromApply(initial: Partial<ApplicationCreateInput>): void {
-      closeApply();
-      deps.showTracker({ create: initial });
     },
     async startChatFromApply(...request: Parameters<ApplyPanelDependencies["startJdAction"]>): Promise<void> {
       // The panel stays while the chat cannot open.

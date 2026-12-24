@@ -10,6 +10,7 @@ import { quickActionsMessages } from "./catalog-quick-actions.js";
 import { browserJobsMessages } from "./catalog-browser-jobs.js";
 import { intakeMessages } from "./catalog-intake.js";
 import { firstMinutesMessages } from "./catalog-first-minutes.js";
+import { polishMessages } from "./catalog-polish.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -25,4 +26,5 @@ export const mainlineMessages: Record<string, string> = {
   ...browserJobsMessages,
   ...intakeMessages,
   ...firstMinutesMessages,
+  ...polishMessages,
 };

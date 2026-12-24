@@ -74,13 +74,14 @@ test("a change that failed to save is not labelled as synced", async (t) => {
   assert.equal(view.root.byClass("tracker-sync-state")[0]!.text.trim(), "写入失败");
 });
 
-// "回传资格证扫描件 · 2026-12-27 18:00 · 12/26" lost its icon and the end of its date on the card.
-test("a long reminder title gives way on the card, not its icon or its date", () => {
+// Beside its date a title had room for a few characters only.
+test("a long reminder title has two lines on the card and the date goes below it", () => {
   const file = (path: string) => readFileSync(new URL(`../src/desktop/renderer/src/${path}`, import.meta.url), "utf8");
-  assert.match(file("components/ApplicationCard.vue"), /<Bell[^>]*\/><b>\{\{ nextReminder\.title \}\}<\/b> · \{\{ dayTime/u);
+  assert.match(file("components/ApplicationCard.vue"), /<Bell[^>]*\/><b>\{\{ nextReminder\.title \}\}<\/b><time>\{\{ dayTime/u);
   const css = file("styles/tracker-children.css");
   assert.match(css, /\.tracker-card-schedule svg \{ flex: none; \}/u);
-  assert.match(css, /\.tracker-card-schedule b \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/u);
+  assert.match(css, /\.tracker-card-schedule b \{[^}]*min-width: 0;[^}]*-webkit-line-clamp: 2;/u);
+  assert.match(css, /\.tracker-card-reminder time \{ grid-column: 2; \}/u);
 });
 
 test("a card without an application date says which thing is missing", async (t) => {

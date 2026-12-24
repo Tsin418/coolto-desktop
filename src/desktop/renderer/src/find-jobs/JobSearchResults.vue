@@ -7,6 +7,7 @@ import { translate } from "../i18n/locale";
 import FoundJobList from "./FoundJobList.vue";
 import type { JobListFilter, UpdatedWithin } from "./job-list-filter";
 import JobSourceStatus from "./JobSourceStatus.vue";
+import { sourceTrouble } from "./source-trouble";
 
 const filter = defineModel<JobListFilter>("filter", { required: true });
 const props = defineProps<{
@@ -22,6 +23,8 @@ defineEmits<{ open: [job: FoundJobView]; pick: [id: string, on: boolean]; again:
 
 const shown = ref(60);
 watch(() => JSON.stringify(props.result?.query), () => { shown.value = 60; });
+/** With no source read, "no job fits" would be untrue; the status above says what happened. */
+const unread = computed(() => sourceTrouble(props.result?.sources ?? []).allFailed);
 const updatedOptions = computed(() => [
   { value: "any", label: translate("不限更新时间") }, { value: "7", label: translate("7 天内更新") }, { value: "30", label: translate("30 天内更新") },
 ]);
@@ -31,8 +34,8 @@ const updatedOptions = computed(() => [
   <div class="job-search-results" :aria-busy="searching">
     <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
     <template v-if="result">
-      <JobSourceStatus v-model:source="filter.source" :result="result" @open="$emit('openPage', $event)" />
-      <div class="job-search-tools">
+      <JobSourceStatus v-model:source="filter.source" :result="result" @open="$emit('openPage', $event)" @again="$emit('again')" />
+      <div v-if="!unread" class="job-search-tools">
         <span role="status">{{ searching ? $tf('已找到 {count} 个，还在找…', { count: jobs.length }) : $tf('{count} 个岗位', { count: jobs.length }) }}</span>
         <button v-if="!searching" type="button" class="repository-link-action" @click="$emit('again')">{{ $t('重新搜索') }}</button>
         <DialogSelect :model-value="filter.updated" :options="updatedOptions" :aria-label="$t('更新时间')"
@@ -41,7 +44,7 @@ const updatedOptions = computed(() => [
       </div>
       <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" :label="$t('搜索结果')"
         @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
-      <div v-else-if="!searching" class="job-search-empty">
+      <div v-else-if="!searching && !unread" class="job-search-empty">
         <strong>{{ $t('没有找到符合的岗位') }}</strong>
         <p>{{ $t('换个说法、去掉城市再试，或者用上面的招聘网站搜。') }}</p>
       </div>

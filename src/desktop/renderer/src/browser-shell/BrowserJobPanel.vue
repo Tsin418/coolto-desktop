@@ -3,6 +3,7 @@ import { X } from "@lucide/vue";
 import { nextTick, useTemplateRef, watch } from "vue";
 
 import type { usePageJobs } from "./use-page-jobs";
+import BrowserJobFailures from "./BrowserJobFailures.vue";
 import BrowserJobPanelList from "./BrowserJobPanelList.vue";
 
 const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
@@ -57,6 +58,7 @@ watch(busy, async (now, before) => {
       <progress :value="progress.done + progress.failed" :max="progress.total" />
       <button type="button" :disabled="progress.stopping" data-testid="stop-saving" @click="jobs.stop()">{{ progress.stopping ? $t('正在停下…') : $t('停下') }}</button>
     </div>
+    <BrowserJobFailures v-if="!progress" :jobs="jobs" />
     <p v-if="message" class="job-panel-message" :class="{ failed: message.failed }" :role="message.failed ? 'alert' : 'status'">{{ message.text }}</p>
   </section>
 </template>

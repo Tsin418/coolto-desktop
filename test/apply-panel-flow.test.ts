@@ -44,7 +44,7 @@ const RESUME = { title: "我的简历", choice: { kind: "file", id: "f" } };
 beforeEach(() => { calls.length = 0; clipboard = []; for (const key of Object.keys(answers)) delete answers[key]; });
 
 function panel(way = "chat", over: { job?: object; resume?: object | null } = {}) {
-  const out = { recorded: [] as string[], record: [] as any[] };
+  const out = { recorded: [] as string[] };
   const mounted = mountComposable(() => {
     const chosen = ref(way);
     const resume = ref(over.resume === null ? undefined : { ...RESUME, ...over.resume });
@@ -54,7 +54,7 @@ function panel(way = "chat", over: { job?: object; resume?: object | null } = {}
     const text = useApplyText({ jdId: "job", way: chosen, resume: ref(RESUME.choice), ready });
     const actions = useApplyActions({
       job: ref({ ...JD, ...over.job }), way: chosen, resume, text, jobName: ref("产品经理"), attachmentName: ref("林溪-产品经理"), recipient: ref("hr@example.com"),
-      recorded: (id: string) => out.recorded.push(id), record: (value: any) => out.record.push(value),
+      recorded: (id: string) => out.recorded.push(id),
     });
     return { text, actions, way: chosen, ready, resume };
   });
@@ -243,10 +243,15 @@ test("applying without a resume is recorded as well", async () => {
   page.unmount();
 });
 
-test("without a company the full form opens instead", async () => {
+test("without a company the panel asks for the name and then records", async () => {
   const page = panel("offline", { job: { company: null } });
   await page.actions.recordApplied(false);
-  assert.equal(page.record[0].roleName, "产品经理");
+  assert.equal(page.actions.company.value, "", "the field is shown");
   assert.equal(named("prepareCreate").length, 0);
+  page.actions.company.value = " 青禾 ";
+  await page.actions.recordApplied(false);
+  const [sent] = named("prepareCreate") as any[];
+  assert.deepEqual([sent.companyName, sent.roleName], ["青禾", "产品经理"]);
+  assert.equal(page.recorded.length, 1);
   page.unmount();
 });

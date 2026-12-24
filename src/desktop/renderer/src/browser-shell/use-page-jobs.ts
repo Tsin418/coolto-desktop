@@ -19,6 +19,9 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
   const progress = ref<{ done: number; failed: number; total: number; stopping: boolean }>();
   const failures = ref<Array<{ url: string; title: string; message: string }>>([]);
   let attempt = 0;
+  let listRead = "";
+  /** What came of a list and was not seen, or still wants an answer. */
+  let news: { text: string; failed: boolean } | undefined;
 
   const waiting = computed(() => (view.value?.jobs ?? []).filter(({ saved }) => !saved));
   const chosen = computed(() => waiting.value.filter(({ url }) => ticked.value.includes(url)));
@@ -30,7 +33,6 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
     attempt += 1;
     open.value = false;
     busy.value = view.value = message.value = savedJob.value = undefined;
-    failures.value = [];
   }
 
   async function toggle(): Promise<void> {
@@ -44,7 +46,6 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
     busy.value = "reading";
     view.value = message.value = savedJob.value = undefined;
     ticked.value = [];
-    failures.value = [];
     await run(mine, "读取页面失败，请刷新后重试。", async () => {
       const next = await shell.readPageJobs();
       if (mine !== attempt) return;
@@ -53,6 +54,10 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
       savedJob.value = next.job?.saved && !next.job.saved.completes ? next.job.saved.jdId : undefined;
       listing.value = !next.job;
     });
+    if (mine === attempt && news) {
+      message.value = news;
+      if (!failures.value.length) news = undefined;
+    }
     // One click keeps a job that was read whole; anything unsure waits for the user to check it.
     if (mine === attempt && sure(view.value)) void save();
   }
@@ -77,27 +82,31 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
 
   /** Two at a time, as the host reads them, so that it shows how far it is and can be stopped. */
   async function saveChosen(): Promise<void> {
-    const current = view.value;
-    if (!current || busy.value || progress.value || !chosen.value.length) return;
-    const jobs = [...chosen.value];
+    if (view.value && chosen.value.length) await saveList(view.value.readId, chosen.value.map(({ url, title }) => ({ url, title })));
+  }
+
+  async function saveList(readId: string, jobs: ReadonlyArray<{ url: string; title: string }>, again = false): Promise<void> {
+    if (busy.value || progress.value || !jobs.length) return;
     const mine = attempt;
     busy.value = "saving";
-    message.value = undefined;
+    message.value = news = undefined;
     failures.value = [];
+    listRead = readId;
     progress.value = { done: 0, failed: 0, total: jobs.length, stopping: false };
     const states: string[] = [];
     const lost: typeof failures.value = [];
     let first = true;
     let broken = "";
     const left = await inTurns(jobs, 2, () => Boolean(progress.value?.stopping || broken), async ({ url, title }) => {
-      const fresh = first;
+      // A retry goes on with the list of the first click, which may no longer be the open one.
+      const how = again ? { fresh: false, again: first } : { fresh: first };
       first = false;
       try {
-        const { items, reason } = await shell.savePageJobs({ readId: current.readId, urls: [url], fresh });
+        const { items, reason } = await shell.savePageJobs({ readId, urls: [url], ...how });
         const state = items[0]?.state ?? "failed";
         states.push(state);
         if (state === "failed") lost.push({ url, title, message: ipcErrorText(new Error(reason ?? ""), translate("读取失败，请稍后再试，或直接粘贴正文")) });
-        else if (mine === attempt && view.value) {
+        else if (view.value) {
           view.value = { ...view.value, jobs: view.value.jobs.map((job) => job.url === url ? { ...job, saved: true } : job) };
         }
       } catch (cause) {
@@ -107,10 +116,8 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
       if (progress.value) progress.value = { ...progress.value, done: states.length - lost.length, failed: lost.length };
     });
     progress.value = undefined;
-    if (mine === attempt) {
-      busy.value = undefined;
-      failures.value = lost;
-    }
+    failures.value = lost;
+    if (mine === attempt) busy.value = undefined;
     const count = (...wanted: string[]) => states.filter((state) => wanted.includes(state)).length;
     say([
       ...(count("saved", "card") ? [translateFormat("已保存 {count} 个。", { count: count("saved", "card") })] : []),
@@ -120,16 +127,24 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
       ...(broken ? [broken] : []),
       ...(left.length && !broken ? [translateFormat("已停下，还有 {count} 个没有存。", { count: left.length })] : []),
     ].join(" "), lost.length > 0 || Boolean(broken));
+    // Whoever closed the panel, or has something to retry, is told again on the next opening.
+    if (lost.length || !open.value) news = message.value;
   }
 
   function stop(): void {
     if (progress.value) progress.value = { ...progress.value, stopping: true };
   }
 
-  /** Ticks exactly what failed and saves it again. */
+  /** Saves what failed again, also after the panel was closed or on another page. */
   async function retry(): Promise<void> {
-    ticked.value = failures.value.map(({ url }) => url);
-    await saveChosen();
+    const failed = failures.value;
+    ticked.value = failed.map(({ url }) => url);
+    await saveList(listRead, failed, true);
+  }
+
+  function forget(): void {
+    failures.value = [];
+    message.value = news = undefined;
   }
 
   async function run(mine: number, fallback: string, action: () => Promise<void>): Promise<void> {
@@ -149,6 +164,6 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
 
   return {
     open, busy, view, form, ticked, message, savedJob, listing, waiting, chosen, progress, failures,
-    toggle, close, save, saveChosen, stop, retry, toggleAll,
+    toggle, close, save, saveChosen, stop, retry, forget, toggleAll,
   };
 }

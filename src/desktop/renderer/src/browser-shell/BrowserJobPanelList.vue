@@ -29,15 +29,10 @@ const about = ({ company, location, facts }: BrowserListedJobView): string => [c
       </li>
     </ul>
     <div v-if="!progress" class="job-panel-actions">
-      <button v-if="failures.length" class="job-panel-primary" type="button" :disabled="Boolean(busy)" @click="jobs.retry()">
-        {{ $tf('重试没存成的 {count} 个', { count: failures.length }) }}</button>
       <button v-if="!onlyFailed" class="job-panel-primary" type="button" :disabled="Boolean(busy) || !chosen.length" @click="jobs.saveChosen()">
         {{ busy ? $t('正在保存…') : chosen.length ? $tf('保存选中的 {count} 个', { count: chosen.length }) : $t('保存选中的岗位') }}
       </button>
       <button v-if="view!.job" type="button" :disabled="Boolean(busy)" @click="listing = false">{{ $t('返回当前岗位') }}</button>
     </div>
-    <ul v-if="failures.length" class="job-panel-failures app-scrollbar" data-testid="save-failures">
-      <li v-for="{ url, title, message } in failures" :key="url"><strong>{{ title }}</strong> {{ message }}</li>
-    </ul>
   </div>
 </template>

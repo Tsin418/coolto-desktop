@@ -156,8 +156,10 @@
   white-space: nowrap;
 }
 .tracker-card-schedule svg { flex: none; }
-/* A long title gives way; the icon and the date beside it stay. */
-.tracker-card-schedule b { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
+/* A title has two lines of the card to be read in; its date goes below it. */
+.tracker-card-schedule .tracker-card-reminder { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 1px; white-space: normal; }
+.tracker-card-schedule b { min-width: 0; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: inherit; overflow-wrap: anywhere; }
+.tracker-card-reminder time { grid-column: 2; }
 .calendar-child-event.interview { background: color-mix(in srgb, #8b68b8 12%, var(--surface)); }
 .calendar-child-event.reminder { background: color-mix(in srgb, #b9852d 12%, var(--surface)); }
 .calendar-child-event.interview i { background: #8b68b8; }

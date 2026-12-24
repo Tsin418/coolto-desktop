@@ -79,7 +79,7 @@ function dateLabel(value: string | null): string {
       <div v-if="nextInterview || nextReminder || offerFacts.length" class="tracker-card-schedule">
         <span v-for="(fact, index) in offerFacts" :key="fact"><component :is="index || !application.offer?.salary ? CalendarClock : Banknote" :size="12" />{{ fact }}</span>
         <span v-if="nextInterview"><CalendarClock :size="12" />{{ $tf('第 {round} 轮', { round: nextInterview.roundNumber }) }} · {{ nextInterview.scheduledAt ? dayTime(nextInterview.scheduledAt, trackerNow) : $t('待确认') }}</span>
-        <span v-if="nextReminder"><Bell :size="12" /><b>{{ nextReminder.title }}</b> · {{ dayTime(nextReminder.remindAt, trackerNow) }}</span>
+        <span v-if="nextReminder" class="tracker-card-reminder"><Bell :size="12" /><b>{{ nextReminder.title }}</b><time>{{ dayTime(nextReminder.remindAt, trackerNow) }}</time></span>
       </div>
       <div class="tracker-card-meta">
         <span>{{ dateLabel(application.appliedAt) }}</span>

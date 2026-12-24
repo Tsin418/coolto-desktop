@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, Download, Globe, Mail } from "@lucide/vue";
-import { computed, nextTick, useTemplateRef, watch } from "vue";
+import { computed, nextTick, useId, useTemplateRef, watch } from "vue";
 
 import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
 import { joinSentences, translate, translateFormat } from "../i18n/locale";
@@ -10,7 +10,16 @@ import type { ApplyResumeOption } from "./apply-resume-options";
 import type { ApplyActions } from "./use-apply-actions";
 
 const props = defineProps<{ job: JobRepositoryJd; way: ApplyWay; resume: ApplyResumeOption | undefined; actions: ApplyActions }>();
-const { busy, done, error, recordApplied, repeated, start, started } = props.actions;
+const { busy, company, done, error, recordApplied, repeated, start, started } = props.actions;
+const companyId = useId();
+/** Asked in the place of the button that was pressed, until the record needs a second answer. */
+const naming = computed(() => company.value !== undefined && repeated.value === undefined);
+const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
+watch(naming, async (value) => {
+  await nextTick();
+  (value ? nameInput : record).value?.focus();
+});
+function submitName(): void { void recordApplied(false); }
 
 const main = computed(() => ({
   web: { icon: Globe, label: "打开申请页面", ready: Boolean(props.job.sourceUrl) },
@@ -40,7 +49,15 @@ const already = computed(() => last.value
     <p v-else-if="blocked" class="apply-note">{{ blocked }}</p>
     <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ joinSentences(already || $t('同一份简历已经投过这个岗位。'), $t('仍要再记一次吗？')) }}</p>
     <p v-else-if="already" class="apply-note">{{ already }}</p>
-    <div class="apply-row">
+    <form v-if="naming" class="apply-company" @submit.prevent="submitName">
+      <label :for="companyId">{{ $t('这个岗位没写公司名，填上就能记录。') }}</label>
+      <div class="apply-row">
+        <input :id="companyId" ref="nameInput" v-model="company" maxlength="300" required :placeholder="$t('公司名')" autocomplete="off" />
+        <button class="primary-button" type="submit" :disabled="Boolean(busy) || !company?.trim()">{{ $t('记录投递') }}</button>
+        <button class="secondary-button" type="button" @click="company = undefined">{{ $t('取消') }}</button>
+      </div>
+    </form>
+    <div v-else class="apply-row">
       <button :class="started || repeated !== undefined ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
         <component :is="main.icon" :size="15" aria-hidden="true" />{{ $t(busy === 'start' ? '正在准备…' : main.label) }}
       </button>

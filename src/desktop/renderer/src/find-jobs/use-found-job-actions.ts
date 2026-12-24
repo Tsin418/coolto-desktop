@@ -4,10 +4,11 @@ import type { DesktopApi, FoundJobView } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 import { translate, translateFormat } from "../i18n/locale.js";
 import { inTurns } from "../lib/in-turns.js";
+import { createSaveRun, type SaveFailure, type SaveProgress, type SaveRun } from "./save-run.js";
+
+export type { SaveFailure, SaveProgress };
 
 export interface FoundJobText { id: string; text: string | undefined; error: string | undefined }
-export interface SaveProgress { done: number; failed: number; total: number; stopping: boolean }
-export interface SaveFailure { job: FoundJobView; message: string }
 
 /** What can be done with a found job: read it, save it, apply, or put it away. */
 export function useFoundJobActions(input: {
@@ -17,15 +18,15 @@ export function useFoundJobActions(input: {
   apply(jdId: string): void;
   /** Shows a web address in the built-in browser. */
   openInBrowser(url: string): Promise<unknown>;
+  /** Given by the page whose picks and running save outlive it. */
+  run?: SaveRun;
 }) {
   const { api } = input;
   const selected = shallowRef<FoundJobView>();
   const text = shallowRef<FoundJobText>();
-  const picked = shallowRef<ReadonlySet<string>>(new Set());
-  const busy = shallowRef(false);
-  const notice = shallowRef<{ text: string; failed: boolean }>();
-  const progress = shallowRef<SaveProgress>();
-  const failures = shallowRef<readonly SaveFailure[]>([]);
+  const run = input.run ?? createSaveRun();
+  const { picked, busy, notice, progress, failures } = run;
+  run.page = { change, saved: input.saved };
 
   async function open(job: FoundJobView | undefined): Promise<void> {
     selected.value = job;
@@ -62,7 +63,7 @@ export function useFoundJobActions(input: {
         try {
           const result = await api.jobSearch.save([job.id]);
           for (const { id, jdId } of [...result.saved, ...result.existing]) {
-            known.set(id, jdId); change([id], { jdId }); pick(id, false);
+            known.set(id, jdId); run.page!.change([id], { jdId }); pick(id, false);
           }
           added.push(...result.saved.map(({ jdId }) => jdId));
           existing += result.existing.length;
@@ -76,7 +77,7 @@ export function useFoundJobActions(input: {
       for (const { id } of [...left, ...lost.map(({ job }) => job)]) pick(id, true);
       failures.value = lost;
       notice.value = outcome({ saved: added.length, existing, failed: lost, left: left.length });
-      if (added.length) input.saved(added);
+      if (added.length) run.page!.saved(added);
     } finally { busy.value = false; progress.value = undefined; }
     return known;
   }

@@ -65,7 +65,7 @@ export const dataBackupMessages: Record<string, string> = {
   "请重新选择导出文件": "Choose the export file again.",
   "请先输入导出密码": "Enter the export passphrase first.",
   "正在恢复，请稍候": "A restore is running. Please wait.",
-  "助手正在运行，请等它完成或停止后再恢复。": "The Agent is running. Wait for it to finish or stop it, then restore.",
+  "助手正在运行，请等它完成或停止后再恢复。": "The assistant is running. Wait for it to finish or stop it, then restore.",
   "恢复没有全部完成。已恢复的内容会保留，原有数据没有改动，可以用同一个文件再试一次。":
     "The restore did not finish. What was restored stays, your existing data is unchanged, and you can try again with the same file.",
   "恢复没有全部完成。磁盘空间不足。已恢复的内容会保留，原有数据没有改动，可以用同一个文件再试一次。":

@@ -131,3 +131,42 @@ test("a list is saved two at a time, can be stopped, and what failed is listed a
   await retried;
   assert.deepEqual([asked.at(-1)!.url, jobs.failures.value], [urls[1], []]);
 });
+
+test("a list that was saved while the panel was closed keeps its count, its stop button and its retry", async () => {
+  const tab = ref({ id: "t", url: "https://jobs.example/list" } as BrowserTabState);
+  const listed = ["1", "2", "3"].map((id) => ({ url: `https://jobs.example/${id}`, title: `Job ${id}`, facts: "", saved: false }));
+  const asked: Array<Record<string, unknown>> = [];
+  const waiting: Array<(state: string) => void> = [];
+  let reads = 0;
+  const jobs = usePageJobs({
+    readPageJobs: async () => ({ readId: `r${++reads}`, jobs: listed }),
+    savePageJobs: (input: { urls: string[] }) => {
+      asked.push(input);
+      return new Promise((done) => { waiting.push((state) => done({ items: [{ url: input.urls[0]!, state }], reason: "网页已不存在" })); });
+    },
+  } as unknown as BrowserJobsShellApi, () => tab.value);
+  await jobs.toggle();
+  jobs.ticked.value = listed.map(({ url }) => url);
+  const saving = jobs.saveChosen();
+  await jobs.toggle();
+  await jobs.toggle();
+  assert.equal(jobs.progress.value?.total, 3);
+  await jobs.saveChosen();
+  assert.equal(asked.length, 2, "the same list is not begun twice");
+  await jobs.toggle();
+  waiting[0]!("failed");
+  waiting[1]!("saved");
+  await new Promise((done) => setImmediate(done));
+  waiting[2]!("saved");
+  await saving;
+  tab.value = { ...tab.value, url: "https://jobs.example/other" };
+  await nextTick();
+  await jobs.toggle();
+  assert.deepEqual(jobs.failures.value.map(({ title }) => title), ["Job 1"]);
+  assert.deepEqual(jobs.message.value, { text: "已保存 2 个。 1 个没有存上：网页已不存在", failed: true });
+  const retried = jobs.retry();
+  assert.deepEqual(asked[3], { readId: "r1", urls: [listed[0]!.url], fresh: false, again: true });
+  waiting[3]!("saved");
+  await retried;
+  assert.deepEqual(jobs.failures.value, []);
+});

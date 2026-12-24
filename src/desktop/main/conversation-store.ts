@@ -151,6 +151,7 @@ export class ConversationStore {
     return this.#files.serial(conversationId, async () => {
       const record = await this.#files.get(conversationId);
       record.title = truncateTitle(title.trim(), RENAMED_TITLE_LENGTH) || UNTITLED_CONVERSATION;
+      delete record.appTitle;
       record.updatedAt = new Date().toISOString();
       await this.#files.write(record);
       return conversationSummary(record);

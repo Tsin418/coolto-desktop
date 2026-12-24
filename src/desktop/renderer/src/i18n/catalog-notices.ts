@@ -11,13 +11,13 @@ export const noticesMessages: Record<string, string> = {
   "例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…":
     "For example: Hi, this is Example Ltd. We would like to invite you to a video interview for the Data Analyst role on December 28 at 2:00 PM. Link: https://…",
   "交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。":
-    "If the Agent reads it, the text is sent to the AI provider you set up. You can delete parts you do not want to send.",
-  "没有认出这是哪种通知，请交给助手来读。": "The kind of message is not clear. Let the Agent read it.",
+    "If the assistant reads it, the text is sent to the AI provider you set up. You can delete parts you do not want to send.",
+  "没有认出这是哪种通知，请交给助手来读。": "The kind of message is not clear. Let the assistant read it.",
   "时间没有写清楚，或者不止一个，请交给助手来读。":
-    "The time is not clear, or there is more than one. Let the Agent read it.",
-  "内容太长，请交给助手来读，或只留下通知本身。": "The text is too long. Let the Agent read it, or keep only the message itself.",
+    "The time is not clear, or there is more than one. Let the assistant read it.",
+  "内容太长，请交给助手来读，或只留下通知本身。": "The text is too long. Let the assistant read it, or keep only the message itself.",
   "通知里不止一轮面试，请交给助手确认是哪一场。":
-    "The message names more than one interview round. Let the Agent find out which one is meant.",
+    "The message names more than one interview round. Let the assistant find out which one is meant.",
   "认出了下面的内容，请对照原文核对。": "This is what was recognized. Compare it with the message.",
   "哪一条投递": "Which application",
   "选一条投递": "Choose an application",
@@ -26,7 +26,7 @@ export const noticesMessages: Record<string, string> = {
   "再贴一条": "Paste another",
   // Why there is nothing to save
   "通知和已经保存的面试对不上，请交给助手确认是哪一场":
-    "The message does not match the interviews you saved. Let the Agent find out which one is meant.",
+    "The message does not match the interviews you saved. Let the assistant find out which one is meant.",
   "「投递与面试」里已经是这个状态，没有需要更新的内容": "Your tracker already says so. There is nothing to update.",
   "「投递与面试」里的状态已经在这之后，不需要更新": "This application is already past that step. There is nothing to update.",
   "「投递与面试」里没有这家公司的面试，不需要取消": "Your tracker has no interview at this company to cancel.",
