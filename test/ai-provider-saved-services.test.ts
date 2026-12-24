@@ -6,10 +6,11 @@ import { join } from "node:path";
 import test from "node:test";
 
 // Several services can stay connected; one is in use. Before, choosing another one threw the first key away.
+let unreadable = false;
 (globalThis as Record<string, unknown>).__cooltoSavedStub = {
   app: { getPath: () => tmpdir() },
   safeStorage: { isEncryptionAvailable: () => true, encryptString: (value: string) => Buffer.from(value, "utf8"),
-    decryptString: (value: Buffer) => value.toString("utf8") },
+    decryptString: (value: Buffer) => { if (unreadable) throw new Error("cannot decrypt"); return value.toString("utf8"); } },
 };
 const stubUrl = `data:text/javascript,${encodeURIComponent(
   "const stub = globalThis.__cooltoSavedStub; export const app = stub.app; export const safeStorage = stub.safeStorage;")}`;
@@ -97,4 +98,41 @@ test("clearing the data on this computer removes every saved service", () => wit
   await assert.rejects(access(join(userData, "ai-provider")));
   assert.deepEqual(live().slice(1, 2), [""]);
   assert.equal((await call("get")).others, undefined);
+}));
+
+// The keychain says no for a moment, and the user enters the key again: the other keys were gone for good.
+test("a key entered while the file cannot be read does not cost the other services", () => withSettings(async (call) => {
+  await call("save", { baseUrl: DEEPSEEK, modelId: "deepseek-flash", apiKey: "sk-first" });
+  await call("save", { baseUrl: KIMI, modelId: "kimi-k3", apiKey: "sk-second" });
+  unreadable = true;
+  try { await call("save", { baseUrl: KIMI, modelId: "kimi-k3", apiKey: "sk-again" }); } finally { unreadable = false; }
+  assert.deepEqual((await call("get")).others?.map((item) => item.baseUrl), [DEEPSEEK]);
+  await call("use", DEEPSEEK);
+  assert.deepEqual(live(), [DEEPSEEK, "sk-first", "deepseek-flash"]);
+}));
+
+test("changes made at the same moment do not undo each other", () => withSettings(async (call) => {
+  await Promise.all([DEEPSEEK, KIMI, "https://a.example/v1", "https://b.example/v1"].map((baseUrl) =>
+    call("save", { baseUrl, modelId: "m", apiKey: `sk-${baseUrl}` })));
+  const view = await call("get");
+  assert.equal([view, ...view.others ?? []].length, 4);
+}));
+
+test("reading the settings while another service is saved does not switch the chat back", () => withSettings(async (call) => {
+  await call("save", { baseUrl: DEEPSEEK, modelId: "deepseek-flash", apiKey: "sk-first" });
+  for (let round = 0; round < 10; round += 1) {
+    const [baseUrl, apiKey] = round % 2 ? [DEEPSEEK, "sk-first"] : [KIMI, "sk-second"];
+    await Promise.all([call("get"), call("save", { baseUrl, modelId: "m", apiKey }), call("get")]);
+    assert.deepEqual(live(), [baseUrl, apiKey, "m"]);
+  }
+}));
+
+test("a save that is still being written does not bring a key back after the data was cleared", () => withSettings(async (call, userData) => {
+  await call("save", { baseUrl: DEEPSEEK, modelId: "deepseek-flash", apiKey: "sk-first" });
+  const saving = call("save", { baseUrl: KIMI, modelId: "kimi-k3", apiKey: "sk-second" });
+  await clearStoredAiProvider(userData);
+  await saving;
+  assert.doesNotMatch(live().join(), /sk-/u);
+  await assert.rejects(access(join(userData, "ai-provider")));
+  assert.equal((await call("get")).hasApiKey, false);
 }));

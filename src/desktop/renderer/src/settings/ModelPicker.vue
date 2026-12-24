@@ -23,6 +23,8 @@ const typed = ref(false);
 const active = ref(-1);
 const listId = useId();
 const { menuStyle } = useAnchoredPopoverPosition(field, open);
+/** Without a list there is no menu to see or to close. */
+const visible = computed(() => open.value && (props.models.length > 0 || props.loading));
 const matches = computed(() => {
   const words = typed.value ? model.value.toLowerCase().split(/\s+/u).filter(Boolean) : [];
   return props.models.filter((id) => words.every((word) => id.toLowerCase().includes(word)));
@@ -68,7 +70,7 @@ function keydown(event: KeyboardEvent): void {
   } else if (event.key === "Enter" && open.value && shown.value[active.value]) {
     event.preventDefault();
     pick(shown.value[active.value]!);
-  } else if (event.key === "Escape" && open.value) {
+  } else if (event.key === "Escape" && visible.value) {
     event.preventDefault();
     event.stopPropagation();
     close();
@@ -87,7 +89,7 @@ function keydown(event: KeyboardEvent): void {
       autocomplete="off"
       spellcheck="false"
       aria-autocomplete="list"
-      :aria-expanded="open"
+      :aria-expanded="visible"
       :aria-controls="listId"
       :aria-activedescendant="open && active >= 0 ? `${listId}-${active}` : undefined"
       :disabled="disabled"
@@ -97,7 +99,7 @@ function keydown(event: KeyboardEvent): void {
       @keydown="keydown"
     >
     <Teleport to="body">
-      <div v-if="open && (models.length || loading)" ref="list" class="dialog-select-menu popover model-picker-menu" :style="menuStyle">
+      <div v-if="visible" ref="list" class="dialog-select-menu popover model-picker-menu" :style="menuStyle">
         <p v-if="loading" class="model-picker-note" role="status">{{ $t('正在读取模型列表…') }}</p>
         <p v-else-if="!matches.length" class="model-picker-note">{{ $t('列表里没有这个名字，会按你写的使用。') }}</p>
         <ul v-if="shown.length" :id="listId" role="listbox" :aria-label="$t('模型')">

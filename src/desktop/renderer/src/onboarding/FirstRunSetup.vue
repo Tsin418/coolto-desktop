@@ -25,9 +25,19 @@ const services = computed(() => [
 ]);
 /** The question is asked when the key does not answer it, or when the user wants to. */
 const showServices = computed(() => byHand.value || (tidyKey(apiKey.value).length >= 16 && !recognised.value && !candidates.value.length));
-const ownAddress = computed(() => service.value === CUSTOM_PROVIDER);
+/** Stays while the address is typed, also when its first letters are those of a known service. */
+const ownAddress = ref(false);
 const waiting = computed(() => Boolean(step.value) || props.busy);
 
+function choose(id: string): void {
+  ownAddress.value = id === CUSTOM_PROVIDER;
+  form.choose(id);
+}
+function submit(): Promise<void> {
+  // A short key of a relay says nothing by itself, so the question it needs has to be on the page.
+  if (apiKey.value.trim() && !service.value && !candidates.value.length) byHand.value = true;
+  return connect(form.connect());
+}
 async function connect(work: Promise<ConnectedModel | undefined>): Promise<void> {
   const result = await work;
   // What did not go as planned is worth reading before the page goes away.
@@ -37,7 +47,7 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
 
 <template>
   <section class="first-run app-scrollbar" aria-labelledby="first-run-title">
-    <form class="first-run-card ai-provider-form" @submit.prevent="connect(form.connect())">
+    <form class="first-run-card ai-provider-form" @submit.prevent="submit">
       <span class="first-run-symbol" aria-hidden="true"><KeyRound :size="22" :stroke-width="1.6" /></span>
       <h1 id="first-run-title">{{ $t('粘贴你的 API Key') }}</h1>
       <p class="first-run-lead">{{ $t('连上模型就能开始聊天、写简历、投递。Key 加密保存在这台电脑，只发给你选的模型服务。') }}</p>
@@ -50,7 +60,7 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
           :options="services"
           :aria-label="$t('模型服务')"
           :placeholder="$t('选择模型服务')"
-          @update:model-value="form.choose"
+          @update:model-value="choose"
         />
       </label>
       <label v-if="ownAddress">

@@ -7,9 +7,9 @@ import { providerName } from "./ai-provider-presets";
 import type { AiProviderForm } from "./use-ai-provider-form";
 
 /** What connecting is doing, how it ended, and the way on when it did not work. */
-const props = defineProps<{ form: AiProviderForm }>();
-const emit = defineEmits<{ saveAnyway: [] }>();
-const { canSaveAnyway, connected, error, step } = props.form;
+const props = defineProps<{ form: AiProviderForm; /** Something waits for the model to work. */ waiting?: boolean }>();
+const emit = defineEmits<{ saveAnyway: []; goOn: [] }>();
+const { canSaveAnyway, connected, error, replacesKey, step } = props.form;
 
 const progress = computed(() => {
   const now = step.value;
@@ -24,7 +24,7 @@ const result = computed(() => connected.value && translateFormat(
   { name: translate(providerName(connected.value.baseUrl)), model: connected.value.modelId }));
 // The buttons are the last thing in a scrolling page, so what they answer may be below its edge.
 const answer = ref<HTMLElement>();
-watch([connected, error], () => answer.value?.scrollIntoView?.({ block: "nearest" }), { flush: "post" });
+watch([connected, error, () => Boolean(step.value), () => props.waiting], () => answer.value?.scrollIntoView?.({ block: "nearest" }), { flush: "post" });
 </script>
 
 <template>
@@ -48,7 +48,9 @@ watch([connected, error], () => answer.value?.scrollIntoView?.({ block: "nearest
       <CircleAlert :size="15" aria-hidden="true" /><span>{{ translateLines(error) }}</span>
     </p>
     <button v-if="canSaveAnyway && !step" class="small-secondary-button" type="button" @click="emit('saveAnyway')">
-      {{ $t('仍然保存') }}
+      {{ replacesKey ? $t('仍然保存，换掉原来的 Key') : $t('仍然保存') }}
     </button>
+    <button v-if="step && step.step !== 'save'" class="small-secondary-button" type="button" @click="form.stop">{{ $t('取消') }}</button>
+    <button v-if="waiting && connected" class="small-secondary-button" type="button" @click="emit('goOn')">{{ $t('继续刚才的操作') }}</button>
   </div>
 </template>

@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import type { AiProviderDesktopApi, AiProviderPublicView } from "@desktop/types";
 import { isLoopbackAddress, isSameServer, worksWithoutKey } from "../../../../agent/provider-address.js";
 import { ipcErrorText } from "../app/ipc-error-text";
-import { connectingMessage } from "./ai-provider-messages";
+import { connectingMessage, modelWanted } from "./ai-provider-messages";
 import { COMFORTABLE_CONTEXT_WINDOW, CUSTOM_PROVIDER, parseContextWindow, presetById, presetFor, RECOMMENDED_PROVIDER, sendsKeyInTheOpen } from
   "./ai-provider-presets";
 import { connectProvider, isConnected, type ConnectStep } from "./connect-provider";
@@ -36,6 +36,7 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   const recognised = ref(false);
   const canSaveAnyway = ref(false);
   let triedModel = "";
+  /** The service or the address is what the user entered, not a guess or what was there before. */
   let chosenByUser = false;
   let attempt = 0;
 
@@ -46,6 +47,9 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   const insecure = computed(() => sendsKeyInTheOpen(baseUrl.value));
   const keepsSavedKey = computed(() => Boolean(baseUrl.value && savedAt(saved.value, baseUrl.value)?.hasApiKey));
   const suggested = computed(() => suggestedModels(baseUrl.value, models.value));
+  /** Saving would throw away a key that may still work. */
+  const replacesKey = computed(() => keepsSavedKey.value && Boolean(apiKey.value.trim()));
+  const address = computed({ get: () => baseUrl.value, set: (text) => { chosenByUser = true; baseUrl.value = text; } });
   const smallWindow = computed(() => (parseContextWindow(contextWindow.value) ?? Infinity) < COMFORTABLE_CONTEXT_WINDOW);
 
   onMounted(() => {
@@ -56,7 +60,7 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   });
   // An answer belongs to the values it was made with.
   watch(fields, (next, previous) => {
-    attempt += 1;
+    stop();
     connected.value = undefined;
     error.value = undefined;
     canSaveAnyway.value = false;
@@ -80,12 +84,15 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   function recognise(key: string): void {
     recognised.value = false;
     candidates.value = [];
-    if (tidyKey(key).length < KEY_LENGTH || service.value === CUSTOM_PROVIDER) return;
+    if (tidyKey(key).length < KEY_LENGTH) return;
     const ids = guessProviders(key);
+    // A relay, and a server of the user's own, take keys of any shape.
+    const own = service.value === CUSTOM_PROVIDER || keyless.value;
     if (ids.length === 1) {
-      if (ids[0] !== service.value) select(ids[0]!);
+      if (own && chosenByUser) return;
+      if (ids[0] !== service.value) { select(ids[0]!); chosenByUser = false; }
       recognised.value = true;
-    } else if (ids.length && !(ids.includes(service.value) && (chosenByUser || keepsSavedKey.value))) {
+    } else if (ids.length && !(service.value && (chosenByUser || (keepsSavedKey.value && (own || ids.includes(service.value)))))) {
       // Not the service that happens to be shown: the key would go to a company it is not from.
       candidates.value = ids;
       select("");
@@ -119,6 +126,12 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
     recognised.value = false;
   }
 
+  /** Gives up what is running: its answer is dropped, and nothing is saved. */
+  function stop(): void {
+    attempt += 1;
+    step.value = undefined;
+  }
+
   async function run(action: (isCurrent: () => boolean) => Promise<void>): Promise<void> {
     if (step.value) return;
     error.value = missingField(fields.value, keepsSavedKey.value, Boolean(service.value));
@@ -132,7 +145,7 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
     } catch (caught: unknown) {
       if (current === attempt) error.value = ipcErrorText(caught);
     } finally {
-      step.value = undefined;
+      if (current === attempt) step.value = undefined;
     }
   }
 
@@ -142,6 +155,7 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
     fill(view, "");
     models.value = listed;
     askModel.value = false;
+    chosenByUser = false;
     connected.value = { baseUrl: view.baseUrl, modelId: view.modelId, ...more };
   }
 
@@ -149,9 +163,9 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   async function connect(): Promise<ConnectedModel | undefined> {
     await run(async (isCurrent) => {
       step.value = { step: "models" };
-      const outcome = await connectProvider(api, toSaveInput(fields.value), (next) => { step.value = next; });
+      const outcome = await connectProvider(api, toSaveInput(fields.value), (next) => { if (isCurrent()) step.value = next; }, isCurrent);
       // Saved is saved: a change made meanwhile must not hide which service the chat uses now.
-      if (!isCurrent()) { if (outcome.status === "connected") saved.value = outcome.view; return; }
+      if (!isCurrent() || outcome.status === "stopped") { if (outcome.status === "connected") saved.value = outcome.view; return; }
       if (outcome.status !== "connected") baseUrl.value = outcome.baseUrl;
       models.value = outcome.models;
       if (outcome.status === "connected") return done(outcome.view, outcome.warning ? { warning: outcome.warning } : {});
@@ -160,9 +174,8 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
         triedModel = outcome.modelId ?? modelId.value;
         canSaveAnyway.value = true;
       }
-      error.value = outcome.status === "needs_model" && outcome.models.length ? "请选一个模型，再点“连接”。"
-        : outcome.status === "needs_model" ? "没能读到这个服务的模型列表。请填写模型名，它写在服务商的文档里，再点“连接”。"
-          : connectingMessage(outcome.message);
+      error.value = outcome.status === "needs_model" ? modelWanted(outcome.models.length, outcome.message)
+        : connectingMessage(outcome.message);
     });
     return connected.value;
   }
@@ -185,10 +198,10 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   /** For the list of models before connecting; stays quiet, as connecting says what is wrong. */
   async function loadModels(): Promise<void> {
     if (models.value.length || listing.value || step.value || missingField(fields.value, keepsSavedKey.value, true)) return;
-    const { baseUrl: address, apiKey: key } = toSaveInput(fields.value);
+    const { baseUrl: server, apiKey: key } = toSaveInput(fields.value);
     const current = attempt;
     listing.value = true;
-    const list = await api.models({ baseUrl: address, ...(key ? { apiKey: key } : {}) }).catch(() => undefined);
+    const list = await api.models({ baseUrl: server, ...(key ? { apiKey: key } : {}) }).catch(() => undefined);
     listing.value = false;
     if (current === attempt && list?.status === "ok") models.value = orderedModels(list.baseUrl, list.models);
   }
@@ -208,12 +221,12 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
     }
     return connected.value;
   }
-  const use = (address: string) => change(() => api.use(address), true);
-  const forget = (address: string) => change(() => api.forget(address), false);
+  const use = (server: string) => change(() => api.use(server), true);
+  const forget = (server: string) => change(() => api.forget(server), false);
 
-  return { apiKey, askModel, baseUrl, canSaveAnyway, candidates, choose, connect, connected, contextWindow, error, forget, insecure,
-    keepsSavedKey, keyless, listing, loadModels, local, modelId, models, recognised, saveAnyway, saved, service, smallWindow, step,
-    suggested, use };
+  return { apiKey, askModel, baseUrl: address, canSaveAnyway, candidates, choose, connect, connected, contextWindow, error, forget,
+    insecure, keepsSavedKey, keyless, listing, loadModels, local, modelId, models, recognised, replacesKey, saveAnyway, saved, service,
+    smallWindow, step, stop, suggested, use };
 }
 
 export type AiProviderForm = ReturnType<typeof useAiProviderForm>;

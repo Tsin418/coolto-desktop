@@ -16,6 +16,15 @@ const WHILE_CONNECTING: ReadonlyArray<readonly [start: RegExp, text: string]> = 
   [/^连接不上模型服务/u, "连接不上这个服务。请检查网络或代理；海外服务需要能访问海外网络。"],
 ];
 
+/** Why the user has to name a model. */
+export function modelWanted(listed: number, reason: string | undefined): string {
+  if (listed) return "请选一个模型，再点“连接”。";
+  if (!reason) return "这个服务里还没有可以聊天的模型。请先在那边下载或开通一个，再点“连接”。";
+  const missing = "没能读到这个服务的模型列表。请填写模型名，它写在服务商的文档里，再点“连接”。";
+  // Many services have no list, and then the name is all that is missing.
+  return reason.startsWith("这个接口地址没有提供模型服务") ? missing : `${missing}\n${connectingMessage(reason)}`;
+}
+
 /** The same reason in the words of the connection page; what the service said stays on its own line. */
 export function connectingMessage(message: string): string {
   const [first = "", ...rest] = message.split("\n");

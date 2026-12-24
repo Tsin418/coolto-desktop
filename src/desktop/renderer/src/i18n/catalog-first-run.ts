@@ -40,6 +40,8 @@ export const firstRunMessages: Record<string, string> = {
   "已切换到 {name} · {model}": "Now using {name} · {model}",
   "已保存 {name} · {model}，还没有测试通过。": "Saved {name} · {model}. It has not passed a test yet.",
   "仍然保存": "Save anyway",
+  "仍然保存，换掉原来的 Key": "Save anyway and replace the saved key",
+  "继续刚才的操作": "Go on with what you were doing",
   "已连接的服务": "Connected services",
   "使用中": "In use",
   "切换到它": "Use this one",
@@ -55,6 +57,8 @@ export const firstRunMessages: Record<string, string> = {
   "请选一个模型，再点“连接”。": "Choose a model, then select Connect.",
   "没能读到这个服务的模型列表。请填写模型名，它写在服务商的文档里，再点“连接”。":
     "The list of models could not be read. Enter the model name from the provider's documentation, then select Connect.",
+  "这个服务里还没有可以聊天的模型。请先在那边下载或开通一个，再点“连接”。":
+    "This service has no model for chatting yet. Download or activate one there, then select Connect.",
   "这个 Key 没有通过。请检查有没有复制完整、选的服务对不对；国内站和国际站的 Key 不通用。":
     "The service did not accept this key. Check that it was copied completely and that the right service is selected. Keys of a Chinese site and its international site are not interchangeable.",
   "Key 可以用，但额度已用完或欠费。请到服务商处充值后再连接，或换一个 Key。":
@@ -107,7 +111,11 @@ export const firstRunMessages: Record<string, string> = {
   "粘贴岗位描述或链接": "Paste a job description or link",
   "经历有了，接下来写简历": "You have experience entries; next, a resume",
   "先生成一份通用简历，或者粘贴一个岗位，为它单独写一份。": "Create a general resume, or paste a job to get one written for it.",
-  "简历有了，接下来选岗位": "You have a resume; next, a job",
+  "接下来选一个岗位": "Next, choose a job",
+  "岗位有了，接下来写简历": "You have a job; next, a resume",
+  "按你的经历为它写一份，写好就能投递。已经有简历的话，也可以直接用原件。":
+    "Get one written for it from your experience, then apply. If you already have a resume, you can use the original file.",
+  "为“{title}”写一份简历": "Write a resume for “{title}”",
   "把岗位描述或链接粘贴进来，或者到招聘网站上找。": "Paste a job description or link, or look on the job sites.",
   "自己填一个岗位": "Enter a job by hand",
   "可以投递了": "Ready to apply",

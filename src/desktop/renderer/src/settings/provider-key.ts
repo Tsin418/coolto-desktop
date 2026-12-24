@@ -24,9 +24,13 @@ const SHAPES: ReadonlyArray<readonly [shape: RegExp, services: readonly string[]
   [/^sk-/u, ["deepseek", "dashscope", "moonshot", "siliconflow", "tokenhub", "openai"]],
 ];
 
+/** The name of a key in front of it, as chats and config files write it: `API Key：`, `"apiKey": `, `密钥:`. */
+const KEY_NAME = /^["'{\s]*(?:api[\s_-]*)?(?:key|token|密钥|秘钥)["']?\s*[=:：]\s*/iu;
+
 /** Drops what comes along when a key is copied out of a page, a chat or a config file. */
 export function tidyKey(text: string): string {
-  const line = text.trim().replace(/^(?:export\s+)?[A-Z][A-Z0-9_]*\s*[=:]\s*/u, "").replace(/^(?:authorization:\s*)?bearer\s+/iu, "");
+  const line = text.trim().replace(/^(?:export\s+)?[A-Z][A-Z0-9_]*\s*[=:]\s*/u, "").replace(KEY_NAME, "")
+    .replace(/^(?:authorization:\s*)?bearer\s+/iu, "");
   return line.replace(/^["'“”‘’`]+|["'“”‘’`,;]+$/gu, "").replace(/[\s\u200b-\u200d\ufeff]/gu, "");
 }
 

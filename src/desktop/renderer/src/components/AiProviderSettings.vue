@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TriangleAlert } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import DialogSelect from "./DialogSelect.vue";
@@ -8,7 +8,7 @@ import { translate } from "../i18n/locale";
 import { CUSTOM_PROVIDER, presetById, serviceOptions } from "../settings/ai-provider-presets";
 import ConnectAnswer from "../settings/ConnectAnswer.vue";
 import ModelPicker from "../settings/ModelPicker.vue";
-import { takeContinuation } from "../settings/open-settings";
+import { hasContinuation, settingsChanged, takeContinuation } from "../settings/open-settings";
 import ProviderKeyField from "../settings/ProviderKeyField.vue";
 import SavedProviders from "../settings/SavedProviders.vue";
 import { useAiProviderForm, type ConnectedModel } from "../settings/use-ai-provider-form";
@@ -32,10 +32,21 @@ const keyHint = computed(() => translate(keepsSavedKey.value ? "已保存，留�
 const ownServer = computed(() => service.value === CUSTOM_PROVIDER || local.value);
 const advancedOpen = ref(false);
 
+/** Something waits for the model, and there is a warning to read first. */
+const paused = ref(false);
+let gone = false;
+onBeforeUnmount(() => { gone = true; });
+
 async function finish(work: Promise<ConnectedModel | undefined>): Promise<void> {
-  const connected = await work;
-  // A warning is worth reading before the page goes away.
-  if (!connected || connected.warning || connected.untested) return;
+  paused.value = false;
+  const result = await work;
+  if (!result) return;
+  // The settings were closed while it was connecting: the pages behind them still show "not connected".
+  if (gone) settingsChanged();
+  else if (result.warning || result.untested) paused.value = hasContinuation();
+  else goOn();
+}
+function goOn(): void {
   const next = takeContinuation();
   if (!next) return;
   emit("done");
@@ -123,6 +134,6 @@ async function finish(work: Promise<ConnectedModel | undefined>): Promise<void> 
     <div class="ai-provider-actions">
       <button class="primary-button" type="submit" :disabled="Boolean(step)">{{ step ? $t('正在连接…') : $t('连接') }}</button>
     </div>
-    <ConnectAnswer :form="form" @save-anyway="finish(form.saveAnyway())" />
+    <ConnectAnswer :form="form" :waiting="paused" @save-anyway="finish(form.saveAnyway())" @go-on="goOn" />
   </form>
 </template>

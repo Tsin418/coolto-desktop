@@ -53,7 +53,7 @@ export function tidyAddress(text: string): string {
   const url = parse(complete);
   if (!url?.hostname || !/^https?:$/u.test(url.protocol)) return typed;
   const path = url.pathname.replace(/\/+$/u, "")
-    .replace(/\/(?:chat\/completions|completions|responses|embeddings|models)$/iu, "").replace(/\/+$/u, "");
+    .replace(/\/(?:chat\/completions|completions|responses|messages|embeddings|models)$/iu, "").replace(/\/+$/u, "");
   const start = complete.slice(0, complete.indexOf("//") + 2 + complete.slice(complete.indexOf("//") + 2).search(/[/?#]|$/u));
   return `${start}${path}`;
 }

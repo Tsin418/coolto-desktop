@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createSocketServer, type AddressInfo, type Socket } from "node:net";
 import test, { after, beforeEach } from "node:test";
 
 import { PROVIDER_ERRORS } from "../src/agent/provider-error-message.js";
@@ -81,4 +81,45 @@ test("Claude gets its key the way its own list expects it", async () => {
   assert.equal(sent[0]![0], "https://api.anthropic.com/v1/models?limit=1000");
   assert.equal(sent[0]![1]["x-api-key"], "sk-ant-x");
   assert.equal(sent[0]![1].authorization, undefined);
+});
+
+// Seen as "this service has no list, enter a model name", although the service was never reached.
+test("a connection that breaks off is a service that cannot be reached", async () => {
+  for (const end of [(socket: Socket) => socket.resetAndDestroy(), (socket: Socket) => socket.end(),
+    (socket: Socket) => { socket.write("HTTP/1.1 200 OK\r\ncontent-length: 500\r\n\r\n{\"data\":["); setTimeout(() => socket.destroy(), 50); }]) {
+    const broken = createSocketServer((socket) => { socket.on("error", () => undefined); socket.once("data", () => end(socket)); });
+    await new Promise<void>((resolve) => broken.listen(0, "127.0.0.1", resolve));
+    const answered = await ask(`http://127.0.0.1:${(broken.address() as AddressInfo).port}/v1`);
+    broken.close();
+    assert.deepEqual(answered, { status: "refused", message: PROVIDER_ERRORS.localUnreachable });
+  }
+});
+
+test("a server without a single model says so with an empty list", async () => {
+  for (const body of ['{"object":"list","data":null}', '{"object":"list","data":[]}']) {
+    answer = () => [200, body];
+    assert.deepEqual(await ask(), { status: "ok", baseUrl: `${origin}/v1`, models: [] }, body);
+  }
+});
+
+test("a key no request can carry is refused as a key, not as a broken connection", async () => {
+  assert.deepEqual(await ask(undefined, "我的sk-key"), { status: "refused", message: PROVIDER_ERRORS.keyRejected });
+  assert.equal(seen.length, 0);
+});
+
+test("an answer that is far too large is not read to its end", async () => {
+  let sent = 0;
+  const endless = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "application/json" });
+    const more = (): void => { while (sent < 200 && !response.destroyed) { sent += 1; if (!response.write(Buffer.alloc(1_000_000, 32))) { response.once("drain", more); return; } } response.end(); };
+    more();
+  });
+  await new Promise<void>((resolve) => endless.listen(0, "127.0.0.1", resolve));
+  try {
+    assert.equal((await ask(`http://127.0.0.1:${(endless.address() as AddressInfo).port}/v1`)).status, "unavailable");
+    assert.ok(sent < 100, `${sent} MB were read`);
+  } finally {
+    endless.closeAllConnections();
+    endless.close();
+  }
 });

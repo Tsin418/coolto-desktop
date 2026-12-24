@@ -11,6 +11,8 @@ export type ConnectOutcome = { models: string[]; baseUrl: string } & (
   | { status: "failed"; message: string; modelId?: string }
   /** The service works, but the user has to say which model. `message` is why there is no list. */
   | { status: "needs_model"; message?: string }
+  /** The user stopped it or changed the values. Nothing was saved. */
+  | { status: "stopped" }
 );
 
 /** Whether a chat can start: there is a key, or a server of the user's own that needs none. */
@@ -26,6 +28,7 @@ export async function connectProvider(
   api: AiProviderDesktopApi,
   input: AiProviderSaveInput,
   onStep: (step: ConnectStep) => void = () => undefined,
+  wanted: () => boolean = () => true,
 ): Promise<ConnectOutcome> {
   onStep({ step: "models" });
   const { modelId: chosen, ...entered } = input;
@@ -34,6 +37,7 @@ export async function connectProvider(
   const baseUrl = list.status === "ok" ? list.baseUrl : entered.baseUrl;
   const listed = list.status === "ok" ? orderedModels(baseUrl, list.models) : [];
   const found = { models: listed, baseUrl };
+  if (!wanted()) return { status: "stopped", ...found };
   const candidates = chosen.trim() ? [chosen.trim()] : toTry(baseUrl, listed, list.status === "ok");
   if (!candidates.length) {
     return { status: "needs_model", ...(list.status === "ok" ? {} : { message: list.message }), ...found };
@@ -44,6 +48,7 @@ export async function connectProvider(
   for (const modelId of candidates) {
     onStep({ step: "test", modelId });
     const answer = await api.test({ ...entered, baseUrl, modelId });
+    if (!wanted()) return { status: "stopped", ...found };
     if (answer.status === "ok") {
       onStep({ step: "save" });
       return { status: "connected", view: await api.save({ ...entered, baseUrl, modelId }), ...found };

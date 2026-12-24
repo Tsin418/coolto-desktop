@@ -1,5 +1,5 @@
 import { readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { app, safeStorage } from "electron";
 
@@ -31,11 +31,14 @@ const INVALID_CONTEXT_WINDOW = "上下文长度无效，请填写 token 数，�
 
 /** The config AI calls use now: the last one read or saved successfully. */
 let live: AiProviderConfig | undefined;
+/** The file as last read or written: a save while it cannot be read must not drop the other services. */
+let liveSaved: SavedAiProviders | undefined;
 /** Bumped by a local clear, so a read that started before it cannot bring the key back. */
 let clearGeneration = 0;
 
-function goLive(config: AiProviderConfig | undefined): void {
+function goLive(config: AiProviderConfig | undefined, saved?: SavedAiProviders): void {
   live = config;
+  liveSaved = saved;
   setAiProviderOverride(config);
 }
 
@@ -46,8 +49,10 @@ function goLive(config: AiProviderConfig | undefined): void {
 export async function clearStoredAiProvider(userData = app.getPath("userData")): Promise<void> {
   clearGeneration += 1;
   goLive(undefined);
-  await rm(join(userData, DIRECTORY), { recursive: true, force: true, maxRetries: 5 });
+  await removeStored(join(userData, DIRECTORY));
 }
+
+const removeStored = (directory: string): Promise<void> => rm(directory, { recursive: true, force: true, maxRetries: 5 });
 
 export class ElectronAiProviderStore {
   readonly #path: string;
@@ -62,7 +67,11 @@ export class ElectronAiProviderStore {
    * for a key-less save, at a host the stored key was never entered for. With nothing
    * loaded yet the failure is reported, as a key-less save over an unreadable key is.
    */
-  public async load(): Promise<AiProviderConfig> {
+  public load(): Promise<AiProviderConfig> {
+    return this.#inTurn(() => this.#load());
+  }
+
+  async #load(): Promise<AiProviderConfig> {
     const generation = clearGeneration;
     const stored = await this.#read();
     // A clear ran meanwhile: what was read is gone, and is not reinstalled.
@@ -72,36 +81,54 @@ export class ElectronAiProviderStore {
       throw new Error(UNREADABLE_KEY_MESSAGE);
     }
     const config = this.#merge(stored);
-    goLive(config);
+    goLive(config, stored);
     return config;
   }
 
-  public async save(input: Partial<AiProviderConfig>): Promise<AiProviderPublicView> {
-    const { next, stored } = await this.#enter(input, true);
-    // A key that cannot be read any more is replaced by the one just entered.
-    return this.#write(withInUse(stored === UNREADABLE ? {} : stored ?? {}, next));
+  /** What was read or written last is what the chat uses, so they take turns. `asked`: before or after a clear. */
+  #last: Promise<unknown> = Promise.resolve();
+  #inTurn<T>(change: (asked: number) => Promise<T>): Promise<T> {
+    const asked = clearGeneration;
+    const done = this.#last.then(() => change(asked));
+    this.#last = done.catch(() => undefined);
+    return done;
+  }
+
+  public save(input: Partial<AiProviderConfig>): Promise<AiProviderPublicView> {
+    return this.#inTurn(async (asked) => {
+      const { next, stored } = await this.#enter(input, true);
+      // A key that cannot be read any more is replaced by the one just entered.
+      return this.#write(withInUse((stored === UNREADABLE ? liveSaved : stored) ?? {}, next), asked);
+    });
   }
 
   /** Switches to a service the user connected before, with its own key and model. */
-  public async use(baseUrl: string): Promise<AiProviderPublicView> {
-    const saved = await this.#readable();
-    const next = savedFor({ others: saved.others ?? [] }, baseUrl);
-    if (!next) throw new Error(NOT_SAVED);
-    return this.#write(withInUse(saved, normalizeAiProviderConfig(next)));
+  public use(baseUrl: string): Promise<AiProviderPublicView> {
+    return this.#inTurn(async (asked) => {
+      const saved = await this.#readable();
+      const next = savedFor({ others: saved.others ?? [] }, baseUrl);
+      if (!next) throw new Error(NOT_SAVED);
+      return this.#write(withInUse(saved, normalizeAiProviderConfig(next)), asked);
+    });
   }
 
   /** Forgets one service with its key. */
-  public async forget(baseUrl: string): Promise<AiProviderPublicView> {
-    return this.#write(without(await this.#readable(), baseUrl));
+  public forget(baseUrl: string): Promise<AiProviderPublicView> {
+    return this.#inTurn(async (asked) => this.#write(without(await this.#readable(), baseUrl), asked));
   }
 
-  async #write(saved: SavedAiProviders): Promise<AiProviderPublicView> {
+  async #write(saved: SavedAiProviders, asked: number): Promise<AiProviderPublicView> {
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error("系统安全存储不可用，拒绝保存 API Key");
     }
     await writeFileDurably(this.#path, safeStorage.encryptString(JSON.stringify(saved)));
+    // The data on this computer was cleared meanwhile: the keys must not outlive that.
+    if (asked !== clearGeneration) {
+      await removeStored(dirname(this.#path));
+      return viewOf(this.#merge(undefined), undefined);
+    }
     const config = this.#merge(saved);
-    goLive(config);
+    goLive(config, saved);
     return viewOf(config, saved);
   }
 

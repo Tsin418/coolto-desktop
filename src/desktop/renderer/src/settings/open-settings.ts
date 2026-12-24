@@ -30,6 +30,11 @@ export function takeContinuation(): (() => void) | undefined {
   return next;
 }
 
+/** Whether something waits for the model. */
+export function hasContinuation(): boolean {
+  return continuation !== undefined;
+}
+
 /** The app shell shows the dialog; it is the only subscriber. */
 export function onOpenSettings(listener: (section: SettingsSection) => void): () => void {
   openers.add(listener);
@@ -39,6 +44,11 @@ export function onOpenSettings(listener: (section: SettingsSection) => void): ()
 /** A page that shows what the settings decide reads it again when they close. */
 export function settingsClosed(): void {
   continuation = undefined;
+  settingsChanged();
+}
+
+/** The same for a change that was only finished after they had closed. */
+export function settingsChanged(): void {
   closers.forEach((listener) => listener());
 }
 

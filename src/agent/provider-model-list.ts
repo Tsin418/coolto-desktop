@@ -35,6 +35,8 @@ export async function listProviderModels(config: AiProviderConfig, timeoutMs = T
   const apiKey = config.apiKey.trim();
   const baseUrl = config.baseUrl.trim().replace(/\/+$/u, "");
   if (!apiKey && !worksWithoutKey(baseUrl)) return { status: "refused", message: PROVIDER_ERRORS.keyRequired };
+  // No service hands out such a key, and a request with it fails as if the service were not there.
+  if (/[^\x21-\x7e]/u.test(apiKey)) return { status: "refused", message: PROVIDER_ERRORS.keyRejected };
   const answer = await ask(baseUrl, apiKey, timeoutMs);
   // Half of the addresses people type miss the version. It is the same server, so the key may go there.
   if (answer.status !== "ok" && new URL(baseUrl).pathname === "/" && !FATAL.some((reason) => isProviderError(answer.message, reason))) {
@@ -47,7 +49,9 @@ export async function listProviderModels(config: AiProviderConfig, timeoutMs = T
 async function ask(baseUrl: string, apiKey: string, timeoutMs: number): Promise<ProviderModelList> {
   const outcome: ProviderRequestOutcome = { sent: false };
   const anthropic = isAnthropicAddress(baseUrl);
-  let said = "";
+  const provider = { apiKey, local: isLoopbackAddress(baseUrl) };
+  const describe = () => providerErrorMessage({ role: "assistant", content: [], errorMessage: "" } as unknown as AssistantMessage,
+    outcome, provider);
   try {
     const response = await observedFetch(undefined, outcome)(`${baseUrl}/models${anthropic ? "?limit=1000" : ""}`, {
       headers: {
@@ -67,26 +71,26 @@ async function ask(baseUrl: string, apiKey: string, timeoutMs: number): Promise<
     outcome.refusal = refusalFrom(text);
     // A page, or a redirect to one: there is no list at this address.
     if (response.status < 400) outcome.status = 404;
-  } catch (error: unknown) {
-    said = error instanceof Error ? error.message : "";
+  } catch {
+    // However the connection broke off, there was no answer: that is not a service without a list.
+    const why = outcome.failure ? describe() : "";
+    return { status: "refused", message: isProviderError(why, "insecure") ? why
+      : provider.local ? PROVIDER_ERRORS.localUnreachable : PROVIDER_ERRORS.unreachable };
   }
-  const local = isLoopbackAddress(baseUrl);
-  const message = outcome.status || outcome.failure
-    ? providerErrorMessage({ role: "assistant", content: [], errorMessage: said } as unknown as AssistantMessage, outcome,
-      { apiKey, local })
-    : local ? PROVIDER_ERRORS.localUnreachable : PROVIDER_ERRORS.unreachable;
-  const fatal = FATAL.some((reason) => isProviderError(message, reason));
-  return { status: fatal ? "refused" : "unavailable", message: message || PROVIDER_ERRORS.unreachable };
+  const message = describe() || PROVIDER_ERRORS.serverError;
+  return { status: FATAL.some((reason) => isProviderError(message, reason)) ? "refused" : "unavailable", message };
 }
 
 function modelIds(text: string): string[] | undefined {
-  let parsed: { data?: unknown; models?: unknown } | unknown[];
+  let parsed: { object?: unknown; data?: unknown; models?: unknown } | unknown[];
   try {
     parsed = JSON.parse(text) as typeof parsed;
   } catch {
     return undefined;
   }
-  const list = Array.isArray(parsed) ? parsed : parsed?.data ?? parsed?.models;
+  const list = Array.isArray(parsed) ? parsed : parsed?.data ?? parsed?.models
+    // Ollama without a single model answers with `"data": null`.
+    ?? (parsed?.object === "list" ? [] : undefined);
   if (!Array.isArray(list)) return undefined;
   const ids = (list as Entry[]).filter((entry) => typeof entry?.id === "string" && usable(entry))
     // Gemini lists "models/gemini-…" and takes the plain name in a request, as its docs write it.
@@ -100,8 +104,17 @@ function usable(entry: Entry): boolean {
   return !NOT_FOR_CHAT.test(String(entry.id));
 }
 
+/** Stops reading a body that is too large to be a list; what cannot be read as a list is no list. */
 async function limitedText(response: Response): Promise<string> {
-  if (Number(response.headers.get("content-length") ?? 0) > MAX_BYTES) return "";
-  const text = await response.text();
-  return text.length > MAX_BYTES ? "" : text;
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(parts).toString("utf8");
+    size += value.byteLength;
+    if (size > MAX_BYTES) { await reader.cancel().catch(() => undefined); return ""; }
+    parts.push(value);
+  }
 }
