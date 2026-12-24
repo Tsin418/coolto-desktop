@@ -1,24 +1,12 @@
 <script setup lang="ts">
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowLeft,
-  ClipboardList,
-  ExternalLink,
-  FileSearch,
-  FileText,
-  Link2Off,
-  Pencil,
-  Send,
-  Sparkles,
-  Trash2,
-} from "@lucide/vue";
+import { ArrowLeft, FileText, Globe, Link2Off } from "@lucide/vue";
 import { computed } from "vue";
 
 import type {
   JobRepositoryJd,
   JobRepositoryResume,
 } from "@desktop/types";
+import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { translate } from "../i18n/locale";
 import { STATUS_LABELS } from "../tracker/application-labels";
 import {
@@ -33,7 +21,7 @@ import { desktopApi } from "../lib/desktop-api";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 import JobRepositoryApplicationList from "./JobRepositoryApplicationList.vue";
-import RepositoryActionMenu from "./RepositoryActionMenu.vue";
+import JobRepositoryJdActions from "./JobRepositoryJdActions.vue";
 
 const props = defineProps<{
   jd: JobRepositoryJd;
@@ -42,6 +30,7 @@ const props = defineProps<{
 
 defineEmits<{
   back: [];
+  apply: [];
   generate: [];
   match: [];
   record: [];
@@ -90,31 +79,17 @@ function resumeEntryId(resumeId: string | null): string | undefined {
           {{ assetSyncLabel(jd.syncStatus) }}
         </span>
       </div>
-      <div class="repository-detail-actions">
-        <button class="primary-button icon-label" type="button" @click="$emit('generate')">
-          <Sparkles :size="14" aria-hidden="true" />{{ $t('准备岗位简历') }}
-        </button>
-        <button class="secondary-button icon-label" type="button" @click="$emit('record')">
-          <Send :size="14" aria-hidden="true" />{{ $t('记录投递') }}
-        </button>
-        <button class="secondary-button icon-label" type="button" @click="$emit('match')">
-          <FileSearch :size="14" aria-hidden="true" />{{ $t('匹配经历') }}
-        </button>
-        <RepositoryActionMenu :label="$t('更多岗位操作')">
-          <button class="icon-label" type="button" @click="$emit('edit')">
-            <Pencil :size="14" aria-hidden="true" />{{ $t('编辑岗位') }}
-          </button>
-          <button class="icon-label" type="button" @click="$emit('archive', !jd.archived)">
-            <component :is="jd.archived ? ArchiveRestore : Archive" :size="14" aria-hidden="true" />{{ jd.archived ? $t('取消归档') : $t('归档岗位') }}
-          </button>
-          <button class="icon-label" type="button" @click="$emit('tracker')">
-            <ClipboardList :size="14" aria-hidden="true" />{{ $t('查看全部投递') }}
-          </button>
-          <button class="icon-label danger-text" type="button" @click="$emit('delete')">
-            <Trash2 :size="14" aria-hidden="true" />{{ $t('删除岗位') }}
-          </button>
-        </RepositoryActionMenu>
-      </div>
+      <JobRepositoryJdActions
+        :archived="jd.archived"
+        @apply="$emit('apply')"
+        @generate="$emit('generate')"
+        @match="$emit('match')"
+        @record="$emit('record')"
+        @tracker="$emit('tracker')"
+        @edit="$emit('edit')"
+        @archive="$emit('archive', $event)"
+        @delete="$emit('delete')"
+      />
     </header>
 
     <div class="repository-detail-scroll app-scrollbar">
@@ -125,9 +100,11 @@ function resumeEntryId(resumeId: string | null): string | undefined {
           {{ $tf('最近 {status}', { status: STATUS_LABELS[jd.applicationSummary.latest.status] }) }}
           · {{ shortDate(jd.applicationSummary.latest.occurredAt) }}
         </span>
+        <span v-if="jd.salary">{{ jd.salary }}</span>
+        <span v-if="jd.delivery.deadline">{{ $tf('{day} 截止', { day: jd.delivery.deadline }) }}</span>
         <span>{{ $tf('来源：{source}', { source: jdSourceLabel(jd.sourceKind, jd.sourceUrl) }) }}</span>
-        <button v-if="jd.sourceUrl" class="repository-link-action icon-label" type="button" :title="jd.sourceUrl" @click="desktopApi.shell.openExternal(jd.sourceUrl)">
-          <ExternalLink :size="12" aria-hidden="true" />{{ $t('打开岗位链接') }}
+        <button v-if="jd.sourceUrl" class="repository-link-action icon-label" type="button" :title="jd.sourceUrl" @click="openPresentedBrowser(desktopApi, { url: jd.sourceUrl })">
+          <Globe :size="12" aria-hidden="true" />{{ $t('打开岗位页') }}
         </button>
       </div>
 

@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { Check, Copy, Download, Globe, Mail } from "@lucide/vue";
+import { computed } from "vue";
+
+import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
+import { translate, translateFormat } from "../i18n/locale";
+import { shortDate } from "../job-assets/job-repository-labels";
+import type { ApplyResumeOption } from "./apply-resume-options";
+import type { ApplyActions } from "./use-apply-actions";
+
+const props = defineProps<{ job: JobRepositoryJd; way: ApplyWay; resume: ApplyResumeOption | undefined; actions: ApplyActions }>();
+const { busy, done, error, recordApplied, repeated, start, started } = props.actions;
+
+const main = computed(() => ({
+  web: { icon: Globe, label: "打开申请页面", ready: Boolean(props.job.sourceUrl) },
+  chat: { icon: Copy, label: props.job.sourceUrl ? "复制并打开岗位页" : "复制打招呼的话", ready: true },
+  email: { icon: Mail, label: props.resume ? "打开邮件并备好附件" : "打开邮件", ready: true },
+  referral: { icon: Copy, label: "复制内推请求", ready: true },
+  offline: { icon: Download, label: "导出简历去打印", ready: Boolean(props.resume) },
+})[props.way]);
+const blocked = computed(() => main.value.ready ? "" : translate(props.way === "web"
+  ? "这个岗位没有保存链接。编辑岗位补上链接，或换一种投递方式。" : "先选一份简历。"));
+const last = computed(() => props.job.applications[0]);
+const already = computed(() => last.value
+  ? translateFormat("{date} 已经记录过一次投递。", { date: shortDate(last.value.appliedAt ?? last.value.createdAt) }) : "");
+</script>
+
+<template>
+  <footer class="apply-footer">
+    <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
+    <p v-else-if="done" class="apply-done">{{ done }}</p>
+    <p v-else-if="blocked" class="apply-note">{{ blocked }}</p>
+    <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ already || $t('同一份简历已经投过这个岗位。') }}{{ $t('仍要再记一次吗？') }}</p>
+    <p v-else-if="already" class="apply-note">{{ already }}</p>
+    <div class="apply-row">
+      <button :class="started ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
+        <component :is="main.icon" :size="15" aria-hidden="true" />{{ $t(busy === 'start' ? '正在准备…' : main.label) }}
+      </button>
+      <template v-if="repeated !== undefined">
+        <button class="secondary-button" type="button" @click="repeated = undefined">{{ $t('取消') }}</button>
+        <button class="primary-button" type="button" :disabled="Boolean(busy)" @click="recordApplied(true)">{{ $t('再记一次') }}</button>
+      </template>
+      <button v-else :class="started ? 'primary-button' : 'secondary-button'" class="icon-label" type="button" :disabled="Boolean(busy)" @click="recordApplied(false)">
+        <Check :size="15" aria-hidden="true" />{{ $t('我投了') }}
+      </button>
+    </div>
+  </footer>
+</template>

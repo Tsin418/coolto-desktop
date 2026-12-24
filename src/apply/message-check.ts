@@ -37,12 +37,6 @@ function isName(word: string, text: string, index: number): boolean {
   return /[A-Z]/u.test(word[0]!) && /[\p{L}\p{N},]\s+$/u.test(text.slice(Math.max(0, index - 4), index));
 }
 
-/** "[到岗时间]" or "XX": a part the user still has to fill in. */
-export function unfilledParts(text: string): string[] {
-  const found = text.match(/\[[^\]\n]{1,20}\]|【[^】\n]{0,8}(?:填|姓名|公司|岗位|职位)[^】\n]{0,8}】|(?<![A-Za-z])X{2,}(?![A-Za-z])|某某/gu);
-  return [...new Set(found ?? [])];
-}
-
 /** The sources a text really speaks of: those the writer named, or those whose names stand in it. */
 export function usedSources(text: string, facts: ApplyFacts, named: readonly string[]): ApplySource[] {
   const byId = facts.sources.filter((source) => named.includes(source.id));

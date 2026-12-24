@@ -1,0 +1,132 @@
+/* Fields, saved answers and the actions of the panel for applying */
+.apply-field {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.apply-field > span:first-child {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.apply-job-panel :is(input:not([type="radio"]), textarea) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.apply-job-panel input:not([type="radio"]) {
+  height: 36px;
+  padding: 0 10px;
+}
+
+.apply-job-panel textarea {
+  padding: 10px 12px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.apply-job-panel :is(input:not([type="radio"]), textarea):focus {
+  border-color: var(--muted);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--border) 58%, transparent);
+}
+
+.apply-with-copy,
+.apply-value {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apply-value {
+  font-size: 13px;
+  user-select: text;
+}
+
+.apply-row .apply-wish {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.apply-rules dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 6px 10px;
+}
+
+.apply-rules dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.apply-rules dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.apply-rules > button {
+  justify-self: start;
+}
+
+.apply-answers summary { cursor: pointer; }
+
+.apply-answers ul {
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.apply-answers li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.apply-answers li > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.apply-answers strong { font-weight: 600; }
+
+.apply-answers p {
+  margin: 2px 0 0;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.apply-footer {
+  padding: 12px 24px 18px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+}
+
+.apply-footer .form-error { margin: 0; }
+
+.apply-problem {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .apply-header { padding: 16px 14px 12px 16px; }
+  .apply-scroll { padding: 0 16px 20px; }
+  .apply-footer { padding: 12px 16px 16px; }
+  .apply-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

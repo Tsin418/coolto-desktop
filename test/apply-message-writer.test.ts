@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { applyFacts } from "../src/apply/apply-facts.js";
-import { unfilledParts, unsupportedClaims } from "../src/apply/message-check.js";
+import { unsupportedClaims } from "../src/apply/message-check.js";
+import { unfilledParts } from "../src/apply/unfilled-parts.js";
 import { writeApplyText } from "../src/apply/message-writer.js";
 
 const facts = applyFacts({
