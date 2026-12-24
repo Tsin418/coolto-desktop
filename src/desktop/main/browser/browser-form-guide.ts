@@ -3,6 +3,7 @@ import type { WebContents } from "electron";
 import type { ReviewOutcome } from "../../../browser/types.js";
 import type { BrowserFormNotice, BrowserPageFormView } from "../../shared/types/browser-jobs.js";
 import { formStep, isAnotherPage, looksLikeApplicationForm, mayFollow, saysSent, type FormPageFacts } from "./browser-form-page.js";
+import { atLastStep } from "./browser-next-step.js";
 
 export interface FormGuidePorts {
   /** The open web page; nothing for pages of the app itself, and while a task of the assistant fills pages. */
@@ -121,7 +122,8 @@ export class BrowserFormGuide {
     if (!looksLikeApplicationForm(facts) && tab.pages === 0) return;
     tab.pages += 1;
     const step = formStep(facts.buttons);
-    const more = step === "next" || step === "next_by_hand";
+    // The "next" of the last step sends the form: do not promise a page that follows.
+    const more = step === "next" || (step === "next_by_hand" && !facts.buttons.some(atLastStep));
     const fields = facts.fields.map(({ name }) => name);
     tab.awaits = undefined;
     if (more && tab.pages >= MAX_FORM_PAGES) tab.notice = "limit";

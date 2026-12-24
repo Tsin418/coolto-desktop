@@ -145,3 +145,10 @@ test("once an application is dealt with, a list of the ones sent before brings n
   await guide.look();
   assert.equal(guide.view()?.notice, null);
 });
+
+test("on the last step a button named next is the sending one, so no further page is promised", async () => {
+  const { guide, asked } = setup(form(["姓名", "手机", "邮箱"], [{ ...press("下一步"), steps: ["第 2 步，共 2 步"] }]));
+  await guide.reviewFinished(REVIEWED);
+  assert.deepEqual(asked, []);
+  assert.equal(guide.view()?.notice, "ready");
+});

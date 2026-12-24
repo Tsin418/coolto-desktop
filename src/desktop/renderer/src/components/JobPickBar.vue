@@ -12,7 +12,7 @@ defineEmits<{ start: []; stop: []; selectAll: []; apply: [] }>();
     </button>
     <template v-else>
       <button class="primary-button" type="button" :disabled="!count" @click="$emit('apply')">
-        {{ $tf('连续投递 {count} 个', { count }) }}
+        {{ count ? $tf('连续投递 {count} 个', { count }) : $t('连续投递') }}
       </button>
       <button class="small-secondary-button" type="button" @click="$emit('selectAll')">{{ $t('全选') }}</button>
       <button class="small-secondary-button" type="button" @click="$emit('stop')">{{ $t('取消') }}</button>
