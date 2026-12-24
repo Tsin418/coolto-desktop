@@ -33,7 +33,7 @@ export function createSelectedFileTools(
     parameters: parseParameters,
     execute: async (_toolCallId, params, signal) => {
       const reading = await registry.reading(params.fileId);
-      const document = await untilAborted(reading.document(), signal);
+      const document = await untilAborted(reading.document(signal), signal);
       const { fileId, filename, charCount, truncated, kind } = document;
       const note = recognizedNote(document);
       return {

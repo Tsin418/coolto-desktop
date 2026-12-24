@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CircleCheck, ClipboardPaste, FileText, X } from "@lucide/vue";
-import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
 
 import type { DesktopApi, NoticeSaveResult } from "@desktop/types";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
@@ -24,6 +24,8 @@ const check = useNoticeCheck(props.api, notice);
 const { view, error, ready, saving } = check;
 const recognized = computed(() => view.value?.recognized === true);
 const pictures = useNoticePicture(props.api, notice);
+// A closed dialog waits for nothing; the recognition must not hold up the next one.
+onBeforeUnmount(pictures.clear);
 
 /** Escape and a click beside the dialog never throw away a pasted notice; its buttons do. */
 function leave(): void {

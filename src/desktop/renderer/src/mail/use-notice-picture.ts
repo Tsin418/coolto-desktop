@@ -17,6 +17,8 @@ export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<
   const error = ref<string>();
   const read = ref(false);
   let request = 0;
+  /** The picture being read; the host is told to stop when it is given up. */
+  let running: string | undefined;
 
   /** True when the files held a picture, which is then waiting for the user's button. */
   function take(files: Iterable<File> | undefined): boolean {
@@ -29,6 +31,8 @@ export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<
   }
 
   function clear(): void {
+    if (running) void api.material.cancelReadPicture(running).catch(() => undefined);
+    running = undefined;
     request += 1;
     picture.value = undefined;
     reading.value = false;
@@ -43,7 +47,10 @@ export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<
     reading.value = true;
     error.value = undefined;
     try {
-      const text = await api.material.readPicture(new Uint8Array(await file.arrayBuffer()));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (mine !== request) return;
+      running = crypto.randomUUID();
+      const text = await api.material.readPicture(bytes, running);
       if (mine !== request) return;
       notice.value = [notice.value.trim(), text.trim()].filter(Boolean).join("\n");
       picture.value = undefined;
@@ -51,7 +58,7 @@ export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<
     } catch (cause: unknown) {
       if (mine === request) error.value = ipcErrorText(cause);
     } finally {
-      if (mine === request) reading.value = false;
+      if (mine === request) { reading.value = false; running = undefined; }
     }
   }
 

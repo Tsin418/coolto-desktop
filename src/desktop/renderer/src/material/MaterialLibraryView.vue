@@ -183,6 +183,7 @@ function resolveMaterialApi(): MaterialApi | undefined {
           :recognizing="recognizing.includes(selected.materialId)"
           @back="detailOpen = false"
           @ocr="actions.recognize"
+          @cancel-ocr="actions.cancelRecognize"
           @confirm-ocr="actions.confirmText"
           @delete="actions.askDelete"
           @changed="linked"

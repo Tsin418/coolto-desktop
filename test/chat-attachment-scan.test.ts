@@ -123,11 +123,39 @@ test("the worker is asked for the pages, within the time it accepts", async () =
   const reader = new PictureTextReader({ process: async (request) => {
     requests.push(request);
     return { text: "a", pageTexts: ["a", ""], overallConfidence: 1, segments: [], engine: { name: "t", version: "1" } };
-  } });
+  }, cancel: async () => undefined });
   assert.deepEqual(await reader.readPages(pdfOf([SCANNED_PAGE]), [1, 3]), ["a", ""]);
   assert.deepEqual([requests[0]!.mediaKind, requests[0]!.pages], ["scanned_pdf", [1, 3]]);
   await reader.readPages(pdfOf([SCANNED_PAGE]), Array.from({ length: 50 }, (_, index) => index + 1));
   assert.ok(Date.parse(requests[1]!.deadlineAt) <= Date.now() + 600_000);
+});
+
+test("stopping the answer stops the recognition of the scan in the host", async () => {
+  const started: string[] = [];
+  const stopped: string[] = [];
+  let fail = (): void => undefined;
+  const reader = new PictureTextReader({
+    process: (request) => new Promise((_resolve, reject) => {
+      started.push(request.jobId);
+      fail = () => reject(new Error("已取消识别"));
+    }),
+    cancel: async (jobId) => { stopped.push(jobId); fail(); },
+  });
+  const stop = new AbortController();
+  const reading = assert.rejects(reader.readPages(pdfOf([SCANNED_PAGE]), [1], stop.signal), /已取消识别/u);
+  stop.abort();
+  await reading;
+  assert.deepEqual(stopped, started);
+  await assert.rejects(reader.readPages(pdfOf([SCANNED_PAGE]), [1], stop.signal), { name: "AbortError" });
+  assert.equal(started.length, 1, "nothing starts for an answer already stopped");
+
+  // A picture given up in the message box or the notice box is named by its request.
+  const picture = assert.rejects(reader.read(Uint8Array.from([0x89, 0x50, 0x4e, 0x47]), "request-1"), /已取消识别/u);
+  await reader.cancel("request-1");
+  await picture;
+  assert.equal(stopped.at(-1), "picture-request-1");
+  await reader.cancel("../not an id");
+  assert.equal(stopped.length, 2);
 });
 
 test("a sent file leaves the message box, but the next answer can still read it", async (context) => {

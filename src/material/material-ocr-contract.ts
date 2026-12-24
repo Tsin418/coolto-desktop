@@ -5,6 +5,7 @@ import type { MaterialOcrRequest, MaterialOcrResult } from "./material-ocr-servi
 
 export const MAX_OCR_INPUT_BYTES = 20 * 1024 * 1024;
 export const MAX_OCR_SEGMENTS = 20_000;
+export const OCR_CANCELLED_MESSAGE = "已取消识别";
 
 export type MaterialOcrJobIdentity = Pick<MaterialOcrRequest, "materialId" | "contentHash" | "contentVersion">;
 
@@ -78,6 +79,16 @@ export function requeueInterruptedOcr(
   return settleWithoutResult(repository, materialId, request, "queued", null);
 }
 
+/** A record that waits for text although no job works on it must not wait forever. */
+export async function markOcrAbandoned(repository: MaterialRepository, materialId: string): Promise<void> {
+  const current = await repository.get(materialId);
+  if (current?.lifecycleStatus !== "queued" && current?.lifecycleStatus !== "processing") return;
+  await markOcrFailed(repository, materialId, current.asset.identity, new Error(OCR_CANCELLED_MESSAGE));
+}
+
+/** A status that cannot be written leaves the material "processing", with no way to start it again. */
+const SETTLE_ATTEMPTS = 3;
+
 async function settleWithoutResult(
   repository: MaterialRepository,
   materialId: string,
@@ -85,25 +96,29 @@ async function settleWithoutResult(
   lifecycleStatus: "failed" | "queued",
   lastError: string | null,
 ): Promise<void> {
-  try {
-    const current = await repository.get(materialId);
-    if (!current) return;
-    assertCurrentOcrJob(current, request);
-    await repository.update(materialId, (record) => {
-      assertCurrentOcrJob(record, request);
-      return {
-        ...record,
-        lifecycleStatus,
-        asset: { ...record.asset, processing: { status: lifecycleStatus === "failed" ? "failed" : "unprocessed", ocr: null } },
-        // A run without a result keeps no OCR text, so the previous run's text must not stay searchable.
-        ocrText: null,
-        ocrSegments: [],
-        ocrBinding: undefined,
-        lastError,
-      };
-    });
-  } catch {
-    // Best-effort: a newer generation owns the record, or the repository is unavailable.
+  for (let attempt = 1; attempt <= SETTLE_ATTEMPTS; attempt += 1) {
+    try {
+      const current = await repository.get(materialId);
+      if (!current) return;
+      assertCurrentOcrJob(current, request);
+      await repository.update(materialId, (record) => {
+        assertCurrentOcrJob(record, request);
+        return {
+          ...record,
+          lifecycleStatus,
+          asset: { ...record.asset, processing: { status: lifecycleStatus === "failed" ? "failed" : "unprocessed", ocr: null } },
+          // A run without a result keeps no OCR text, so the previous run's text must not stay searchable.
+          ocrText: null,
+          ocrSegments: [],
+          ocrBinding: undefined,
+          lastError,
+        };
+      });
+      return;
+    } catch {
+      // Best-effort: a newer generation owns the record, or the repository is busy for a moment.
+      if (attempt < SETTLE_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+    }
   }
 }
 

@@ -1,4 +1,5 @@
-import type { MaterialOcrRequest, MaterialOcrWorkerPort } from "./material-ocr-service.js";
+import { OCR_CANCELLED_MESSAGE } from "./material-ocr-contract.js";
+import type { MaterialOcrRequest, MaterialOcrResult, MaterialOcrWorkerPort } from "./material-ocr-service.js";
 
 /**
  * The worker loads the language data for every document it is given, so two at once would need
@@ -6,16 +7,26 @@ import type { MaterialOcrRequest, MaterialOcrWorkerPort } from "./material-ocr-s
  */
 export function oneOcrAtATime(worker: MaterialOcrWorkerPort): MaterialOcrWorkerPort {
   let last: Promise<unknown> = Promise.resolve();
+  /** Jobs that wait for their turn: cancelling one must not leave it to start later. */
+  const waiting = new Map<string, (error: Error) => void>();
   return {
     process(request: MaterialOcrRequest) {
       const time = Date.parse(request.deadlineAt) - Date.now();
-      const turn = last.then(() => worker.process({
-        ...request, deadlineAt: new Date(Date.now() + time).toISOString(),
-      }));
-      last = turn.catch(() => undefined);
-      return turn;
+      return new Promise<MaterialOcrResult>((resolve, reject) => {
+        waiting.set(request.jobId, reject);
+        last = last.then(() => {
+          if (!waiting.delete(request.jobId)) return undefined;
+          return worker.process({ ...request, deadlineAt: new Date(Date.now() + time).toISOString() })
+            .then(resolve, reject);
+        }).catch(reject);
+      });
     },
-    cancel: (jobId) => worker.cancel(jobId),
+    async cancel(jobId) {
+      const reject = waiting.get(jobId);
+      if (!reject) return worker.cancel(jobId);
+      waiting.delete(jobId);
+      reject(new Error(OCR_CANCELLED_MESSAGE));
+    },
     close: () => worker.close(),
   };
 }

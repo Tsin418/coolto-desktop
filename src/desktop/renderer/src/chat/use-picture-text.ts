@@ -25,8 +25,12 @@ export function usePictureText(conversationId: () => string | undefined) {
   /** Added while another one was being read. */
   let skipped = 0;
 
-  /** The recognition runs on, but its answer no longer goes anywhere. */
+  /** The picture being read; the host is told to stop when it is given up. */
+  let running: string | undefined;
+
   function cancel(): void {
+    if (running) void desktopApi.material.cancelReadPicture(running).catch(() => undefined);
+    running = undefined;
     request += 1;
     reading.value = false;
   }
@@ -54,7 +58,10 @@ export function usePictureText(conversationId: () => string | undefined) {
     const mine = ++request;
     reading.value = true;
     try {
-      const text = await desktopApi.material.readPicture(new Uint8Array(await file.arrayBuffer()));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (mine !== request) return;
+      running = crypto.randomUUID();
+      const text = await desktopApi.material.readPicture(bytes, running);
       if (mine !== request) return;
       publishComposerDraft(text, { append: true });
       notice.value = translate("已识别图片里的文字。可能有错字，请先核对再发送。");
@@ -62,7 +69,7 @@ export function usePictureText(conversationId: () => string | undefined) {
     } catch (cause: unknown) {
       if (mine === request) error.value = ipcErrorText(cause);
     } finally {
-      if (mine === request) reading.value = false;
+      if (mine === request) { reading.value = false; running = undefined; }
     }
   }
 

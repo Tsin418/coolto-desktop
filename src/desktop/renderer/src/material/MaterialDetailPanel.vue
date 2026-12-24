@@ -23,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   back: [];
   ocr: [];
+  cancelOcr: [];
   confirmOcr: [text?: string];
   delete: [];
   changed: [];
@@ -96,6 +97,9 @@ function sourceLabel(kind: string | undefined): string {
         :busy="busy"
         @confirm="emit('confirmOcr', $event)"
       />
+      <button v-if="waiting" class="secondary-button" type="button" @click="emit('cancelOcr')">
+        {{ $t('取消识别') }}
+      </button>
       <button v-if="canRecognize" class="secondary-button" type="button" :disabled="busy || recognizing" @click="emit('ocr')">
         {{ recognizing ? $t('正在处理…') : $t('重新识别文字') }}
       </button>
