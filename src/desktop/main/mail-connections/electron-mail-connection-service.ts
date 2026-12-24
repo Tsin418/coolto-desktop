@@ -29,7 +29,7 @@ export interface MailConnectionOAuthDependencies {
   refresh(input: Parameters<typeof refreshOAuthToken>[0]): Promise<OAuthTokenResponse>;
 }
 
-const RECONNECT_MESSAGE = "邮箱授权已过期或被撤销，请在设置中重新连接该邮箱";
+const RECONNECT_MESSAGE = "邮箱许可已过期或被撤销，请在设置中重新连接该邮箱";
 const UNREADABLE_MESSAGE = "无法读取已保存的邮箱连接，请在设置中重新连接邮箱";
 
 const DEFAULT_OAUTH: MailConnectionOAuthDependencies = {

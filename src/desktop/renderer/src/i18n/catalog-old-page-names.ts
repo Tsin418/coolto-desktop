@@ -72,4 +72,10 @@ export const oldPageNameMessages: Record<string, string> = {
   "勾选的岗位会保存到这台电脑上的求职仓库，没有勾选的不保存。": "Ticked jobs are saved to the job library on this computer. The others are not saved.",
   "另一版本已经删除这条经历；接受后当前内容也会从经历仓库移除。": "The other version deleted this experience. Accepting also removes the current content from the experience library.",
   "已记录到投递追踪。": "Saved to the tracker.",
+  "Agent 没有说明结果就结束了。可在任务对话里查看做到哪一步，或重新开始。":
+    "The agent ended without saying what it achieved. Look at the task chat to see how far it got, or start again.",
+  "邮箱授权已过期或被撤销，请在设置中重新连接该邮箱":
+    "Mailbox access expired or was revoked. Reconnect it in Settings.",
+  "检测到 Agent 连续重复调用同一工具且没有完成任务，本次生成未完成。":
+    "The agent kept calling the same tool without completing the task, so this generation did not finish.",
 };

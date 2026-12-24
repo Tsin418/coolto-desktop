@@ -196,7 +196,7 @@ keepCardInput(() => props.request.id, [customOpen, customText, selectedCandidate
         ref="customInput"
         v-model="customText"
         rows="3"
-        :placeholder="$t('告诉 Agent 应该如何调整…')"
+        :placeholder="$t('告诉助手应该怎么调整…')"
         @keydown.enter.exact="onCustomEnter"
       />
       <div class="approval-custom-footer">

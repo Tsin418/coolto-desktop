@@ -101,7 +101,7 @@ function keydown(event: KeyboardEvent): void {
       <header class="privacy-data-dialog-header">
         <div>
           <h2 id="privacy-export-title">{{ $t('导出本机数据') }}</h2>
-          <p id="privacy-export-description">{{ $t('导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、岗位、简历、投递及面试、笔记、提醒、投递常用答案和关注的公司。') }}</p>
+          <p id="privacy-export-description">{{ $t('导出为一个加密文件，可以在另一台电脑上恢复。总是包含个人资料、偏好、经历及历史版本、岗位、简历、投递及面试、笔记、提醒、投递常用答案、关注的公司、找岗位的设置和面试提醒开关。') }}</p>
         </div>
         <button class="icon-button" type="button" :disabled="busy" :aria-label="$t('关闭')" :title="$t('关闭')" @click="emit('close')">
           <X :size="17" :stroke-width="1.8" aria-hidden="true" />
@@ -117,7 +117,7 @@ function keydown(event: KeyboardEvent): void {
           <label><input v-model="includeTasks" type="checkbox" /> {{ $t('后台任务摘要（只供查看，不会恢复）') }}</label>
         </fieldset>
 
-        <p class="privacy-data-note">{{ $t('不包含 AI 接口的 API Key、邮箱授权、浏览器登录状态和日历关联，换电脑后需要重新设置。') }}</p>
+        <p class="privacy-data-note">{{ $t('不包含 AI 接口的 API Key、邮箱连接、浏览器登录状态和日历关联，换电脑后需要重新设置。') }}</p>
         <label class="privacy-data-field">
           <span>{{ $t('导出密码') }}</span>
           <input name="passphrase" type="password" autocomplete="new-password" :disabled="busy" />

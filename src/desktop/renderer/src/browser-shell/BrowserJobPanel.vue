@@ -7,7 +7,7 @@ import BrowserJobPanelList from "./BrowserJobPanelList.vue";
 
 const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
 const emit = defineEmits<{ openJob: [jdId: string]; analyze: []; close: [] }>();
-const { busy, view, form, message, savedJob, listing } = props.jobs;
+const { busy, view, form, message, savedJob, listing, progress } = props.jobs;
 
 const panel = useTemplateRef<HTMLElement>("panel");
 const titleInput = useTemplateRef<HTMLInputElement>("titleInput");
@@ -51,6 +51,12 @@ watch(busy, async (now, before) => {
         <button type="button" @click="emit('analyze')">{{ $t('让助手看看这个页面') }}</button>
       </div>
     </template>
+    <div v-if="progress" class="job-panel-actions job-panel-progress">
+      <span role="status" data-testid="save-progress">{{ $tf('已存 {done} / {total}', { done: progress.done, total: progress.total }) }}<template
+        v-if="progress.failed"> · {{ $tf('{count} 个没存成', { count: progress.failed }) }}</template></span>
+      <progress :value="progress.done + progress.failed" :max="progress.total" />
+      <button type="button" :disabled="progress.stopping" data-testid="stop-saving" @click="jobs.stop()">{{ progress.stopping ? $t('正在停下…') : $t('停下') }}</button>
+    </div>
     <p v-if="message" class="job-panel-message" :class="{ failed: message.failed }" :role="message.failed ? 'alert' : 'status'">{{ message.text }}</p>
   </section>
 </template>

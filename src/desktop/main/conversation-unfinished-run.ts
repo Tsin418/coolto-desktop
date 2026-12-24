@@ -3,7 +3,7 @@ import type { ConversationDetail } from "../shared/types.js";
 
 export const UNFINISHED_RUN_TEXTS = {
   interrupted: "上次的回答没有完成，Coolto 可能在途中关闭了。可以继续完成，或重新开始。",
-  approvalLost: "Coolto 重新启动后，等你确认的那张卡片已经失效，没有执行任何操作。选择“继续完成”，Agent 会重新准备一份给你确认。",
+  approvalLost: "Coolto 重新启动后，等你确认的那张卡片已经失效，没有执行任何操作。选择“继续完成”，助手会重新准备一份给你确认。",
   approvalCutOff: "你接受那张卡片之后 Coolto 就关闭了，这一步可能已经完成。请先看看内容是否已经保存，再决定要不要继续。",
 } as const;
 

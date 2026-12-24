@@ -102,7 +102,7 @@ test("a new profile starts in the language of the app", async () => {
 test("reasons the main process gives for a refused action are English, names included", () => {
   const shown = (text: string) => english(() => translateSentences(text));
   for (const text of [
-    "另一个对话正在回复，请等待完成或先停止", "Agent 回复期间不能更换附件", "对话暂时无法删除，请稍后重试",
+    "另一个对话正在回复，请等待完成或先停止", "回答生成期间不能更换附件", "对话暂时无法删除，请稍后重试",
     "经历已达上限 500 条，请先归档或删除后再新增。", "第 2 轮面试已存在", "请先接受或拒绝当前 AI 修改",
     "投递文件为空：Resume 2026.pdf", "简历已变化到修订 9，请重新调整版面",
     "你刚才改过这份简历，助手这次的修改没有写进去，你的改动都在。想让助手接着改，再发一次就行。",

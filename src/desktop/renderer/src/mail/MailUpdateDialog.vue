@@ -95,16 +95,16 @@ function pick(event: Event): void {
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
           <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择 .eml 邮件文件，也可以拖进来') }}</button>
         <input ref="picker" hidden type="file" tabindex="-1" accept=".eml,message/rfc822" data-testid="mail-update-file" @change="pick" />
-        <p v-if="notice.trim()" class="loop-field-note">{{ $t('交给 Agent 时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
+        <p v-if="notice.trim()" class="loop-field-note">{{ $t('交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
       </div>
       <p v-if="fileError || error" class="form-error" role="alert">{{ fileError || error }}</p>
       <footer class="dialog-actions loop-dialog-actions">
         <button class="secondary-button" type="button" @click="emit('close')">{{ $t('取消') }}</button>
         <button v-if="recognized" class="secondary-button" type="button" :disabled="saving" @click="emit('submit', notice.trim())">
-          {{ $t('交给 Agent 识别') }}</button>
+          {{ $t('交给助手识别') }}</button>
         <button v-if="recognized" class="primary-button" type="submit" :disabled="!ready" data-testid="notice-save">
           {{ $t(saving ? '正在保存…' : '保存') }}</button>
-        <button v-else class="primary-button" type="submit" :disabled="reading || !notice.trim()">{{ $t('交给 Agent 识别') }}</button>
+        <button v-else class="primary-button" type="submit" :disabled="reading || !notice.trim()">{{ $t('交给助手识别') }}</button>
       </footer>
       </template>
     </form>

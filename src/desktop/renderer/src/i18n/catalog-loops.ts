@@ -27,16 +27,12 @@ export const loopMessages: Record<string, string> = {
   "截止时间": "Deadline",
   "再次确认断开": "Confirm disconnect",
   "断开": "Disconnect",
-  "这是基于个人历史的相关性观察，不代表因果关系。":
-    "This is a correlation in your own history, not a cause.",
   // The two dialogs that start a task.
   "要做什么": "What to do",
   "最多运行多久": "Runs for at most",
   "每月": "Monthly",
   "按间隔看一次新邮件，找到面试邀请和结果就请你确认。":
     "Looks at new mail at an interval and asks you to confirm invitations and results it finds.",
-  "按间隔看一次新邮件，找到面试邀请和结果就请你确认。只在 Coolto 打开时进行。":
-    "Looks at new mail at an interval and asks you to confirm invitations and results it finds. Only while Coolto is open.",
   "看哪些邮件": "Which mail",
   "收到的": "Received",
   "发出的（只能用网页邮箱）": "Sent (webmail only)",
@@ -46,8 +42,6 @@ export const loopMessages: Record<string, string> = {
   "任务会一直用这一版简历": "The task keeps using this version",
   "去哪些公司的招聘页找": "Careers pages to search",
   "招聘页网址": "Careers page address",
-  "删除这家公司": "Remove this company",
-  "再加一家公司": "Add another company",
   "公司自己的申请网站（可选）": "The company's own application site (optional)",
   "用《{title}》找合适的岗位，填好申请等我提交": "Find jobs that fit “{title}” and fill in the applications for me to submit",
   "请写下这个任务要做什么": "Write down what this task should do",

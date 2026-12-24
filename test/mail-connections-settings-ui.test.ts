@@ -110,15 +110,15 @@ test("disconnecting asks once more and says whether the provider ended the acces
   assert.deepEqual(value.calls, []);
   await press("再次确认断开");
   assert.deepEqual(value.calls, ["disconnect gmail-1"]);
-  assert.match(root.text, /Google 那边的记录请在授权页面移除/u);
-  await press("打开 Google 授权页面");
+  assert.match(root.text, /Google 那边的记录请在应用权限页面移除/u);
+  await press("打开 Google 应用权限页面");
   assert.equal(value.calls.at(-1), "open https://myaccount.google.com/permissions");
 });
 
 test("an expired connection offers to reconnect and is not offered for the inbox check", async () => {
   const value = setup({ providers: [gmail("saved"), outlook()], connections: [connection({ needsReconnect: true })] });
   const { root, buttons, press } = await show(value);
-  assert.match(root.text, /me@example\.com · 授权已失效/u);
+  assert.match(root.text, /me@example\.com · 连接已失效/u);
   assert.deepEqual(buttons(), ["重新连接 Gmail", "断开", "填写客户端 ID", "定期检查收件箱"]);
   await press("定期检查收件箱");
   assert.equal(stub("MailScheduleLoopDialog").connections[0].needsReconnect, true);

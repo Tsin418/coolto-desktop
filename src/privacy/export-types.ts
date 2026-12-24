@@ -71,6 +71,10 @@ export interface ExportLocalPayload {
   applyDrafts?: unknown[];
   /** The companies whose careers pages the user follows. */
   followedCompanies?: unknown[];
+  /** What the job search remembers, apart from the companies: one record. */
+  jobSearch?: unknown[];
+  /** Ids of interviews whose automatic reminders the user switched off. */
+  mutedInterviews?: unknown[];
   /** Uploaded materials; the bytes are base64 inside the encrypted body. */
   materials?: unknown[];
   /** Original resumes kept for applications, with their bytes. */

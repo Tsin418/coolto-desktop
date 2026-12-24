@@ -62,7 +62,7 @@ export const agentTaskControlMessages: Record<string, string> = {
   "文件栏": "File field",
   "文件附件": "File attachment",
   "只会放入这一个文件，不会提交申请。": "Only this one file is added. The application is not submitted.",
-  "Agent 没有说明结果就结束了。可在任务对话里查看做到哪一步，或重新开始。":
+  "助手没有说明结果就结束了。可在任务对话里查看做到哪一步，或重新开始。":
     "The agent ended without saying what it achieved. Look at the task chat to see how far it got, or start again.",
   "申请由你自己到网页上点提交。提交后请在这里确认。": "You submit the application on the page yourself. Confirm it here afterwards.",
   "会关闭这一条，之后可以重新投递。": "This closes the entry. You can apply again later.",

@@ -195,7 +195,7 @@ export async function exportWorkspace(
 
 export function restoreService(space: Workspace, path: string, assertIdle: () => void = () => undefined) {
   return new DataRestoreService({
-    chooseFile: async () => path, targets: async () => space.targets, makeRoom: async () => { throw new Error("not needed"); }, assertIdle,
+    chooseFile: async () => path, targets: async () => space.targets, makeRoom: async () => { throw new Error("not needed"); }, assertIdle, quiesce: async () => undefined,
   });
 }
 

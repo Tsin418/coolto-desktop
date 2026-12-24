@@ -80,7 +80,7 @@ test("a changed or canceled interview needs exactly one saved round", async () =
   for (const text of ["【星河科技】原定的面试取消，抱歉。", "【星河科技】邀请您12月29日10:00参加二面"]) {
     const view = seen(await notices.check({ text }));
     assert.deepEqual([view.target, view.update], [{ applicationId: saved.id }, null], "another application can still be chosen");
-    assert.match(view.problem!, /对不上，请交给 Agent/u);
+    assert.match(view.problem!, /对不上，请交给助手/u);
   }
 });
 

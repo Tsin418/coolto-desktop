@@ -68,6 +68,7 @@ function writeResume(): void {
         <ApplyWayPicker :model-value="way" @update:model-value="panel.pickWay" />
         <ApplyResumePicker
           :options="resumes" :chosen="resume" :busy="actions.busy.value === 'export'" :exported="actions.exported.value"
+          :describe="job.rawText.trim() ? undefined : job.id"
           @pick="panel.pickResume" @upload="panel.uploadResume" @write="writeResume"
           @export="actions.exportResume" @show="actions.showExport"
         />

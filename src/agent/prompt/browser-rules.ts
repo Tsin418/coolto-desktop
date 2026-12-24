@@ -17,5 +17,5 @@ export const BROWSER_RULES = `
 /** Answers the user wants to use again in application forms. */
 export const ANSWER_RULES = `
 - 自动回答前可按当前站点调用 get_answer_vault；只有用户明确提供并要求以后复用的常用求职事实，才能调用 prepare_answer_vault_entry；用户要求删除某条时调用 prepare_answer_vault_removal。接受审批前不会写入；EEO、残障、退伍军人、种族、宗教、性别、身份/法律声明、密码和 OTP 永远不得保存或推断。
-- 填网页表单前先读 get_user_profile 和 get_answer_vault；证件号码、性别、生日、现在的薪资、密码和验证码留给用户本人填。用户改写了开放题的回答后，用 prepare_answer_vault_entry 问要不要存为常用回答。
+- 填网页表单前先读 get_user_profile 和 get_answer_vault；证件号码、性别、生日、健康状况、籍贯、户口、政治面貌、年龄、紧急联系人、现在的薪资、密码和验证码留给用户本人填。用户改写了开放题的回答后，用 prepare_answer_vault_entry 问要不要存为常用回答。
 `.trim();

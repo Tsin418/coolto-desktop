@@ -172,7 +172,7 @@ test("Pi tool failures retain a bounded diagnostic for the desktop UI", () => {
 
 test("generation trace preserves the exact turn governor stop reason", () => {
   const genericMessage =
-    "检测到 Agent 连续重复调用同一工具且没有完成任务";
+    "检测到助手连续重复做同一步且没有完成任务";
   assert.equal(
     traceStopReason(genericMessage, "maximum_total_turns"),
     "turn_governor_maximum_total_turns",

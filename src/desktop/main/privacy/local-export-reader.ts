@@ -41,6 +41,7 @@ function sourcesOf(services: UserServices): Omit<LocalExportSources, "syncStore"
     answers: () => services.agentHarness.answers.all(),
     applyDrafts: () => services.applyDrafts.all(),
     followedCompanies: () => new FollowedCompanyRecords(services.apiBaseUrl, services.ownerId).all(),
+    jobSearch: () => new FollowedCompanyRecords(services.apiBaseUrl, services.ownerId).settings(),
     deliveryFiles: services.deliveryResumeFiles,
     materials: async () => services.material.ipc.repository,
   };
@@ -55,6 +56,7 @@ function ownerSources(apiBaseUrl: string, ownerId: string): Omit<LocalExportSour
     answers: async () => (await harness()).answers.all(),
     applyDrafts: () => createElectronApplyDrafts(apiBaseUrl, ownerId).all(),
     followedCompanies: () => new FollowedCompanyRecords(apiBaseUrl, ownerId).all(),
+    jobSearch: () => new FollowedCompanyRecords(apiBaseUrl, ownerId).settings(),
     deliveryFiles: createElectronDeliveryResumeFiles(apiBaseUrl, ownerId),
     materials: () => MaterialFileRepository.openForOwner(ownerId, apiBaseUrl),
   };

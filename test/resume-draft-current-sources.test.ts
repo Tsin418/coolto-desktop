@@ -77,7 +77,7 @@ test("without a visible difference no version is made", async () => {
     () => undefined,
     (now: Snapshot) => { now.profile.resumeStyle = "direct"; },
     (now: Snapshot) => { now.experiences[0].tags = ["new"]; now.experiences[0].updatedAt = "2030-01-01T00:00:00.000Z"; },
-    (now: Snapshot) => new Error(`JD ${now.jd.id} 不存在`),
+    (now: Snapshot) => new Error(`岗位 ${now.jd.id} 不存在`),
   ]) {
     const { ready, result, saves } = await open(change);
     assert.equal(result.contactUpdated, false);

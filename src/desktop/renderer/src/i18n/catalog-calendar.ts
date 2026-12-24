@@ -3,7 +3,7 @@ export const calendarMessages: Record<string, string> = {
     "Coolto first requests write-only access to add confirmed interviews. Full access is requested only when an existing event must be rescheduled or canceled.",
   "允许写入系统日历": "Allow writing to the system calendar",
   "在系统设置中管理": "Manage in System Settings",
-  "尚未授权系统日历": "Calendar access has not been requested",
+  "尚未允许使用系统日历": "Calendar access has not been requested",
   "可添加事件；改期或取消需要完整权限":
     "Events can be added; rescheduling or cancellation requires full access",
   "可添加、改期和取消 Coolto 关联事件":

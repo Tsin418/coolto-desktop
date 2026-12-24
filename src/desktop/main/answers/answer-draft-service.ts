@@ -2,6 +2,7 @@ import type { AssistantMessage, Context } from "@earendil-works/pi-ai";
 
 import { createConfiguredModelDependencies } from "../../../agent/create-configured-dependencies.js";
 import { PROVIDER_ERRORS } from "../../../agent/provider-error-message.js";
+import { COPY_ONLY_REFUSED, isCopyOnlyAnswer } from "../../../agent-task/answer-vault-copy-only.js";
 import { refusedAnswerWords, ANSWER_REFUSED } from "../../../agent-task/answer-vault-rules.js";
 import {
   ANSWER_FACT_CATEGORIES, ANSWER_QUESTION_LIMIT, ANSWER_TEXT_LIMIT, type AnswerVaultCategory,
@@ -41,6 +42,7 @@ export class AnswerDraftService {
       throw new Error("这类问题只有你自己知道答案，请直接填写");
     }
     if (refusedAnswerWords({ category: input.category, question, answer: "" })) throw new Error(ANSWER_REFUSED);
+    if (isCopyOnlyAnswer({ question, answer: "" })) throw new Error(COPY_ONLY_REFUSED);
     const experiences = await this.#experienceText();
     if (!experiences) throw new Error("还没有经历可以参考，请先上传简历或添加经历");
     const reply = await this.ask({

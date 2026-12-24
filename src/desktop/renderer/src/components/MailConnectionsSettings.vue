@@ -35,7 +35,7 @@ watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
       <p class="settings-section-desc">{{ $t('不想一封封粘贴时再用。Coolto 只读取邮件，不会发送、删除或修改。') }}</p>
       <div class="mail-way">
         <h4>{{ $t('读取内置浏览器里打开的邮件') }}</h4>
-        <p class="settings-section-desc">{{ $t('不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让 Agent 检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。') }}</p>
+        <p class="settings-section-desc">{{ $t('不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让助手检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。') }}</p>
       </div>
       <div class="mail-way">
         <h4>{{ $t('直接连接 Gmail 或 Outlook') }}</h4>

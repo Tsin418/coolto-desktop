@@ -1,5 +1,18 @@
 export const answersMessages: Record<string, string> = {
   "常用回答": "Saved answers",
+  "助手": "Assistant",
+  "还没填目标岗位。补上后，找岗位和匹配才知道找什么。": "No target role yet. Add one so that job search and matching know what to look for.",
+  "已存 {done} / {total}": "Saved {done} of {total}",
+  "停下": "Stop",
+  "正在停下…": "Stopping…",
+  "{count} 个没存成": "{count} not saved",
+  "已停下，还有 {count} 个没有存": "Stopped; {count} not saved yet",
+  "已停下，还有 {count} 个没有存。": "Stopped; {count} not saved yet.",
+  "重试没存成的 {count} 个": "Retry the {count} not saved",
+  "还没有岗位描述，补上后才能匹配经历、写岗位简历。": "No job description yet. Add it to match your experience or write a resume for this job.",
+  "补上岗位描述": "Add job description",
+  "找岗位的设置": "Job search settings",
+  "面试提醒开关": "Interview reminder switches",
   "新增回答": "New answer",
   "修改回答": "Edit answer",
   "搜索问题或回答": "Search questions or answers",
@@ -10,8 +23,11 @@ export const answersMessages: Record<string, string> = {
   "网申常见问题": "Common application questions",
   "还没写的常见问题": "Common questions you have not answered yet",
   "点一条就能开始写。": "Choose one to start writing.",
-  "只保存在这台电脑上。证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，这些每次由你在网页上填写。":
-    "Saved on this computer only. ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, current or past pay, passwords and one-time codes are never saved; you fill them in on the page yourself each time.",
+  "只保存在这台电脑上。证件号码、性别、生日、婚育、民族、宗教、残障、健康状况和疾病、现在或过去的薪资、密码和验证码不会保存，这些每次由你在网页上填写。籍贯、户口所在地、政治面貌、年龄和紧急联系人可以保存，只供你自己复制。":
+    "Kept on this computer only. ID numbers, gender, date of birth, marital status, ethnicity, religion, disability, health and illness, current or past pay, passwords and codes are never saved; you fill those in on the page each time. Hometown, household registration, political status, age and emergency contacts can be saved for you to copy only.",
+  "只供你自己复制": "For you to copy only",
+  "籍贯、户口所在地、政治面貌、年龄和紧急联系人只能由你自己在「常用回答」页填写，只供你自己复制，助手不代为保存，也不会拿去填表":
+    "Only you can enter hometown, household registration, political status, age and emergency contacts, on the Saved answers page, for you to copy. The assistant neither saves them nor fills forms with them.",
   "已删除「{question}」": "Deleted \"{question}\"",
   "撤销": "Undo",
   "自我介绍": "About me",

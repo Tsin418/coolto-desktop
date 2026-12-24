@@ -10,8 +10,8 @@ export const hostErrorMessages: Record<string, string> = {
   "对话上下文已重置，请重试": "The chat was reset. Please try again",
   "对话不存在或不属于当前用户": "This chat no longer exists",
   "对话暂时无法删除，请稍后重试": "The chat cannot be deleted right now. Try again later",
-  "Agent 回复期间不能更换附件": "The attachment cannot be changed during a reply",
-  "Agent 回复期间不能移除附件": "The attachment cannot be removed during a reply",
+  "回答生成期间不能更换附件": "The attachment cannot be changed during a reply",
+  "回答生成期间不能移除附件": "The attachment cannot be removed during a reply",
   "系统安全存储不可用，拒绝明文保存本地对话":
     "The secure storage of this system is not available, so the chat was not saved unprotected",
   "系统安全存储不可用，无法读取本地对话":

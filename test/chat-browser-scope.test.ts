@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 
-import { chatUrlBlockReason, createChatUrlGuard } from "../src/agent-task/chat-url-policy.js";
+import { chatBrowserAccess, chatUrlBlockReason, createChatUrlGuard } from "../src/agent-task/chat-url-policy.js";
 import { formInstruction } from "../src/browser/form-instructions.js";
 import { plainPageTitle, withoutAddresses } from "../src/browser/plain-page-title.js";
 import { promptWithJdReference, promptWithResumeReference } from "../src/desktop/main/agent-prompt-reference.js";
@@ -105,8 +105,10 @@ test("a permission to change the page belongs to the chat that asked for it", as
   };
   const first = chat("first");
   const second = chat("second");
+  // The user accepts a card of the first chat, then later one of the second.
+  const accept = (conversationId: string) => { granted = true; chatBrowserAccess(operator, conversationId).claim(); };
   await first("request_write_access");
-  granted = true;
+  accept("first");
   assert.equal(await first("browser_fill_field"), undefined);
   assert.match((await second("browser_fill_field"))?.reason ?? "", /request_write_access/u);
   assert.equal(await second("browser_snapshot"), undefined, "reading the page needs no permission");
@@ -117,7 +119,7 @@ test("a permission to change the page belongs to the chat that asked for it", as
   log.length = 0;
   assert.equal(await second("request_write_access"), undefined);
   assert.equal(granted, false, "the user is asked again");
-  granted = true;
+  accept("second");
   assert.equal(await second("browser_fill_field"), undefined);
   assert.equal((await first("browser_fill_field"))?.block, true);
 });

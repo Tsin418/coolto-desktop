@@ -1,8 +1,5 @@
 /** Adding and keeping jobs and resumes in the job library. */
 export const jobMessages: Record<string, string> = {
-  "还没有岗位和简历": "No jobs or resumes yet",
-  "可以在这里添加岗位，也可以在对话里粘贴岗位描述或生成简历。":
-    "Add a job here, or paste a job description or create a resume in chat.",
   "可以在这里添加，也可以在对话里粘贴岗位描述。": "Add one here, or paste the job description in chat.",
   "添加岗位": "Add job",
   "岗位都已归档": "All jobs are archived",
@@ -25,7 +22,6 @@ export const jobMessages: Record<string, string> = {
   "删除岗位": "Delete job",
   "编辑岗位": "Edit job",
   "来源：{source}": "Source: {source}",
-  "打开岗位链接": "Open job link",
   "{count} 条，可修改": "{count}, editable",
   "{count} 条，已到上限，可修改": "{count}, the most a job can have; editable",
   "没有识别到，可手动填写": "none found, add them by hand",

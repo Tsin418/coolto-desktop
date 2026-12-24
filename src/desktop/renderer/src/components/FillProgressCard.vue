@@ -59,7 +59,7 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
     <header v-if="hasRecords" class="fp-header">
       <span class="fp-title">
         <ShieldAlert :size="16" :stroke-width="1.8" />
-        {{ reviewing ? $t('请在浏览器页面上逐项审核') : $t('AI 正在按你的授权填写页面') }}
+        {{ reviewing ? $t('请在浏览器页面上逐项审核') : $t('AI 正在按你的允许填写页面') }}
       </span>
       <button
         v-if="!reviewing"
@@ -116,7 +116,7 @@ function decisionLabel(decision: BrowserFillRecordView["decision"]): string {
 
     <div v-if="captcha" class="fp-captcha">
       <span>
-        {{ $tf('页面上有 {captcha}，Agent 不会处理它，请你在浏览器里完成。', { captcha: captchaLabel }) }}
+        {{ $tf('页面上有 {captcha}，助手不会处理它，请你在浏览器里完成。', { captcha: captchaLabel }) }}
       </span>
       <button type="button" @click="emit('dismissCaptcha')">{{ $t('好的') }}</button>
     </div>

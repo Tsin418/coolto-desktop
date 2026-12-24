@@ -27,8 +27,8 @@ export const approvalDraftMessages: Record<string, string> = {
   "答案": "Answer",
   "适用站点": "Sites",
   "到期时间": "Expires",
-  "证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写":
-    "ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, current or past pay, passwords and one-time codes are never saved. Please fill them in on the page yourself each time.",
+  "证件号码、性别、生日、婚育、民族、宗教、残障、健康状况和疾病、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写":
+    "ID numbers, gender, birthday, marital and family status, ethnicity, religion, disability, health and illness, current or past pay, passwords and one-time codes are never saved. Please fill them in on the page yourself each time.",
   "添加求职提醒": "Add a job search reminder",
   "确认后存进「投递与面试」，到时间由这台电脑发出通知。":
     "After confirmation, this is added to Applications and delivered as a notification on this computer.",
@@ -42,13 +42,13 @@ export const approvalDraftMessages: Record<string, string> = {
     "Valid only for this tab and this site. It ends when this run ends, when the tab leaves the site, or after 5 minutes without use.",
   "拒绝后任务会停下，不会再次询问，除非你让它继续。":
     "If you reject, the task stops and does not ask again unless you continue it.",
-  "Agent 填写的内容": "Filled in by the Agent",
+  "助手填写的内容": "Filled in by the Agent",
   "未命名的字段": "Unnamed field", "空": "Empty",
-  "这次没有 Agent 填写的记录，请在浏览器里核对整张表。":
+  "这次没有助手填写的记录，请在浏览器里核对整张表。":
     "There is no record of anything the Agent filled in. Check the whole form in the browser.",
   "字段较多，这里只列出一部分，其余请在浏览器里核对。":
     "There are many fields and only some are listed here. Check the others in the browser.",
-  "这里只列出 Agent 填写的内容；你自己填的部分请在浏览器里核对。":
+  "这里只列出 助手填写的内容；你自己填的部分请在浏览器里核对。":
     "Only what the Agent filled in is listed here. Check what you filled in yourself in the browser.",
   "作用站点": "Site",
   "允许 AI 操作当前浏览器页面": "Allow the AI to act on the current browser page",
@@ -80,11 +80,10 @@ export const approvalDraftMessages: Record<string, string> = {
   "请核对邮件来源、逐字证据、面试时间和时区后再接受。":
     "Check the mail source, quotes, interview time and time zone before accepting.",
   "邮件主题": "Mail subject",
-  "Agent 置信度": "Agent confidence",
+  "判断把握": "Agent confidence",
   "时区": "Time zone",
   "分类": "Category",
   "重要性": "Importance",
-  "v2 重要性": "Importance (v2)",
   "网页链接": "Web link",
   "保存为长期偏好": "Save as a long-term preference",
   "更新长期偏好": "Update this long-term preference",

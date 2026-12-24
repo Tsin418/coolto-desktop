@@ -105,7 +105,7 @@ async function begin(suggestion: AnswerSuggestion): Promise<void> {
         </ul>
       </section>
 
-      <p v-if="loaded" class="answers-lead answers-footnote">{{ $t('只保存在这台电脑上。证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，这些每次由你在网页上填写。') }}</p>
+      <p v-if="loaded" class="answers-lead answers-footnote">{{ $t('只保存在这台电脑上。证件号码、性别、生日、婚育、民族、宗教、残障、健康状况和疾病、现在或过去的薪资、密码和验证码不会保存，这些每次由你在网页上填写。籍贯、户口所在地、政治面貌、年龄和紧急联系人可以保存，只供你自己复制。') }}</p>
     </div>
   </section>
 </template>

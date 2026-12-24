@@ -80,6 +80,11 @@
 .job-panel-list em { flex: none; color: var(--text-soft); font-size: 12px; font-style: normal; }
 .job-panel input[type="checkbox"] { flex: none; width: 15px; height: 15px; accent-color: var(--browser-solid); }
 .job-panel-message { padding-top: 10px; }
+.job-panel-actions progress { flex: 1; min-width: 80px; max-width: 220px; height: 6px; accent-color: var(--browser-solid); }
+.job-panel-list.short { max-height: 112px; }
+.job-panel-failures { max-height: 76px; margin: 0; padding: 0 4px; overflow-y: auto; list-style: none; color: var(--text-soft); font-size: 12px; }
+.job-panel-failures li { padding: 2px 0; overflow-wrap: anywhere; }
+.job-panel-failures strong { color: var(--danger); font-weight: 600; }
 .job-panel-message.failed { color: var(--danger); }
 
 @media (max-width: 720px) {

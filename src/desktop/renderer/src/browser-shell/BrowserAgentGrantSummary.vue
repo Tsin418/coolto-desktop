@@ -18,24 +18,24 @@ const capabilityLabels: Record<Delegation["capabilities"][number], string> = {
   submit: "提交外部内容",
 };
 const stateLabel = computed(() => {
-  if (!props.delegation) return "尚未建立授权";
-  if (props.delegation.state === "revoked") return "授权已撤销";
-  if (props.delegation.state === "expired") return "授权已过期";
-  return "授权有效";
+  if (!props.delegation) return "还没有给过许可";
+  if (props.delegation.state === "revoked") return "许可已撤销";
+  if (props.delegation.state === "expired") return "许可已过期";
+  return "许可有效";
 });
 </script>
 
 <template>
   <section class="inspector-section grant-summary" aria-labelledby="agent-grant-heading">
     <header>
-      <h3 id="agent-grant-heading">{{ $t('授权范围') }}</h3>
+      <h3 id="agent-grant-heading">{{ $t('允许做什么') }}</h3>
       <span :class="['grant-state', delegation?.state ?? 'missing']">
         <ShieldCheck v-if="delegation?.state === 'active'" :size="14" aria-hidden="true" />
         <ShieldOff v-else :size="14" aria-hidden="true" />
         {{ $t(stateLabel) }}
       </span>
     </header>
-    <p v-if="!delegation" class="empty-copy">{{ $t('完整授权信息请在任务详情中查看。') }}</p>
+    <p v-if="!delegation" class="empty-copy">{{ $t('完整的许可内容请在任务详情中查看。') }}</p>
     <dl v-else>
       <div>
         <dt>{{ $t('目标站点') }}</dt>

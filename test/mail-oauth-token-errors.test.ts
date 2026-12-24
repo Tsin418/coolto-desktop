@@ -48,7 +48,7 @@ test("a 200 page that is not JSON is named as such", async () => {
 test("expired or revoked access asks for a new sign-in instead of showing a bare 400", async () => {
   const refused = (error: string) => () => Response.json({ error, error_description: "details" }, { status: 400 });
   for (const error of ["invalid_grant", "interaction_required"]) {
-    await assert.rejects(withTokenEndpoint(refused(error), refresh), /授权已过期或被撤销.*重新连接/u);
+    await assert.rejects(withTokenEndpoint(refused(error), refresh), /许可已过期或被撤销.*重新连接/u);
   }
   await assert.rejects(withTokenEndpoint(refused("invalid_grant"), connect),
     { message: "OAuth token exchange failed (400): invalid_grant" });

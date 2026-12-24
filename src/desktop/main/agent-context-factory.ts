@@ -6,7 +6,7 @@ import type { BrowserAgentController } from "../../browser/agent-control-types.j
 import type { BrowserPageOperator } from "../../browser/types.js";
 import { isBe2SitePolicyAllowed } from "../../browser/be2-site-policy.js";
 import type { AgentHarnessServices } from "../../agent-task/agent-harness-services.js";
-import { createChatUrlGuard } from "../../agent-task/chat-url-policy.js";
+import { chatBrowserAccess, createChatUrlGuard } from "../../agent-task/chat-url-policy.js";
 import { ManagedTaskPolicyHooks } from "../../agent-task/managed-task-policy-hooks.js";
 import { TaskLifecycleController } from "../../agent-task/task-lifecycle-controller.js";
 import { readConfig } from "../../config.js";
@@ -90,6 +90,7 @@ export class AgentContextFactory {
       jdWriter: deps.jds,
       jdProposalStore,
       browserPageOperator: deps.browserPageOperator,
+      browserAccessOwner: chatBrowserAccess(deps.browserPageOperator, conversationId),
       chosenResumes: chosenResumeSources(deps),
       resumeWorkspaceStore: workspaceStore,
       resumeCompiler,

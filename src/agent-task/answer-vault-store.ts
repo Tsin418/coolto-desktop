@@ -1,4 +1,5 @@
 import type { AgentHarnessStateRepository } from "./agent-harness-state-repository.js";
+import { isCopyOnlyAnswer } from "./answer-vault-copy-only.js";
 import { answerSlotKey, isNewer, newestPerAnswerSlot } from "./answer-vault-key.js";
 import { ANSWER_REFUSED, refusedAnswerWords } from "./answer-vault-rules.js";
 import {
@@ -110,6 +111,9 @@ export class AnswerVaultStore {
   }
 
   /**
+   * What the assistant reads. Copy-only answers and ones an earlier version kept although they
+   * are refused now are left out.
+   *
    * Without a domain only answers with no site scope are returned: an answer
    * the user approved for one site must not leak into other sites.
    */
@@ -125,12 +129,17 @@ export class AnswerVaultStore {
     return this.repository.read((state) => newestPerAnswerSlot(
       state.answerVault.filter((entry) => entry.ownerId === this.ownerId),
     ).filter((entry) =>
-      (!input.category || entry.category === input.category) &&
+      (!input.category || entry.category === input.category) && forAssistant(entry) &&
       (!entry.expiresAt || Date.parse(entry.expiresAt) > now) &&
       (entry.scopeDomains.length === 0 || (domain !== undefined &&
         entry.scopeDomains.some((value) => domain === value || domain.endsWith(`.${value}`)))),
     ));
   }
+}
+
+export function forAssistant(entry: Pick<AnswerVaultEntryV1, "category" | "questionKey" | "value">): boolean {
+  const said = { category: entry.category, question: entry.questionKey, answer: entry.value };
+  return !isCopyOnlyAnswer(said) && refusedAnswerWords(said) === undefined;
 }
 
 function storedContent(input: AnswerVaultWriteInputV1 & { confirmedAt: string }) {

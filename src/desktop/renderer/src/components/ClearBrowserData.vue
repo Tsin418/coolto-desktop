@@ -45,7 +45,7 @@ async function clearBrowser(press: MouseEvent): Promise<void> {
     </div>
     <p v-if="result === 'cleared'" class="settings-clear-success" role="status">{{ $t('浏览器数据已清除。') }}</p>
     <p v-if="result === 'partial_failure'" class="form-error" role="alert">{{ $t('浏览器数据没有全部清除，请重试。') }}</p>
-    <p v-if="result === 'blocked'" class="form-error" role="alert">{{ $t('Agent 或浏览器操作正在运行，请完成或停止后再清除。') }}</p>
+    <p v-if="result === 'blocked'" class="form-error" role="alert">{{ $t('助手或浏览器操作正在运行，请完成或停止后再清除。') }}</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
   </div>
 </template>

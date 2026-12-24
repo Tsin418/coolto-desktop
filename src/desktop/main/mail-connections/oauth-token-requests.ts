@@ -74,7 +74,7 @@ async function tokenResponse(
   const description = typeof value?.error_description === "string" ? value.error_description : "";
   // Revoked, or run out: Google ends the access of an app in "testing" after 7 days.
   if (step === "refresh" && (value?.error === "invalid_grant" || value?.error === "interaction_required")) {
-    throw new OAuthTokenError("邮箱授权已过期或被撤销，请在设置中重新连接该邮箱", value.error, description);
+    throw new OAuthTokenError("邮箱许可已过期或被撤销，请在设置中重新连接该邮箱", value.error, description);
   }
   const code = typeof value?.error === "string" && /^[\w.-]{1,64}$/u.test(value.error)
     ? value.error : response.ok ? "response is not JSON" : "";

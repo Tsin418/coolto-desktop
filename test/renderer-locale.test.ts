@@ -36,7 +36,6 @@ test("localized records resolve against the current locale on every read", () =>
 test("renderer locale translates personal information UI copy", () => {
   setLocale("en-US");
   assert.equal(translate("个人信息"), "Personal information");
-  assert.equal(translate("带 * 的字段为简历生成必填项。"), "Fields marked * are required to generate a resume.");
   setLocale("zh-CN");
 });
 

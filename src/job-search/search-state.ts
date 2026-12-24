@@ -13,6 +13,25 @@ export interface SavedSearchState {
   dismissed: string[];
 }
 
+/** Everything the file keeps apart from the companies: what a backup carries of it. */
+export type SearchSettings = Pick<SavedSearchState, "lastQuery" | "companyFilter" | "watch" | "dismissed">;
+
+export function hasSearchSettings({ lastQuery, companyFilter, watch, dismissed }: SearchSettings): boolean {
+  return Boolean(lastQuery || companyFilter.keyword || companyFilter.city || !watch || dismissed.length);
+}
+
+/** A backup's settings beside those chosen here: what is set here stays, and a check switched off stays off. */
+export function withSearchSettings(here: SavedSearchState, kept: SearchSettings): SavedSearchState {
+  const chosen = here.companyFilter.keyword || here.companyFilter.city;
+  return {
+    ...here,
+    lastQuery: here.lastQuery ?? kept.lastQuery,
+    companyFilter: chosen ? here.companyFilter : kept.companyFilter,
+    watch: here.watch && kept.watch,
+    dismissed: [...new Set([...kept.dismissed, ...here.dismissed])].slice(-MAX_DISMISSED),
+  };
+}
+
 export interface SearchStateStore {
   read(): Promise<unknown>;
   write(state: SavedSearchState): Promise<void>;

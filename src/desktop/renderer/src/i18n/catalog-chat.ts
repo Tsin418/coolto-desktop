@@ -20,7 +20,7 @@ export const chatMessages: Record<string, string> = {
   "打开 AI 设置": "Open AI settings",
   "上次的回答没有完成，Coolto 可能在途中关闭了。可以继续完成，或重新开始。":
     "The last answer was not finished. Coolto may have been closed in the middle of it. You can continue, or start over.",
-  "Coolto 重新启动后，等你确认的那张卡片已经失效，没有执行任何操作。选择“继续完成”，Agent 会重新准备一份给你确认。":
+  "Coolto 重新启动后，等你确认的那张卡片已经失效，没有执行任何操作。选择“继续完成”，助手会重新准备一份给你确认。":
     "The card that was waiting for you expired when Coolto restarted, and nothing was done. Choose “Continue” and the agent prepares a new one for you to confirm.",
   "你接受那张卡片之后 Coolto 就关闭了，这一步可能已经完成。请先看看内容是否已经保存，再决定要不要继续。":
     "Coolto closed right after you accepted that card, so the step may already be done. Check whether the content was saved before you continue.",

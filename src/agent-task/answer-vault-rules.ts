@@ -7,7 +7,10 @@ import {
 } from "./sensitive-field-patterns.js";
 
 export const ANSWER_REFUSED =
-  "证件号码、性别、生日、婚育、民族、宗教、残障、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写";
+  "证件号码、性别、生日、婚育、民族、宗教、残障、健康状况和疾病、现在或过去的薪资、密码和验证码不会保存，请每次在网页上由你本人填写";
+
+/** Asked about health; "疾病预测" as a subject of work is not. */
+const HEALTH_QUESTION = /健康状况|身体状况|身体健康状况|病史|患病(?!率|风险)|患有|(?:重大|慢性|遗传|传染|精神)(?:性)?疾病|(?:有无|是否有|有没有)[^，,。；;？?]{0,6}疾病|^疾病$|疾病(?:情况|史)|\bhealth (?:condition|status|history|issue|problem)|\bmedical (?:condition|history)|\billness|\bchronic disease|\bpregnan/iu;
 
 /** Asked for by a question, so the whole answer would be one of these. */
 const VAULT_ONLY_QUESTION =
@@ -16,7 +19,7 @@ const VAULT_ONLY_QUESTION =
 const NAMED_FACT = [
   "性别", "民族", "种族", "国籍", "宗教(?:信仰)?", "婚姻(?:状况|情况)?", "婚育(?:状况|情况)?",
   "出生(?:日期|年月)", "生日", "身份证(?:号码?)?", "护照(?:号码?)?", "证件号码?", "残疾(?:情况|证号?)?",
-  "密码", "口令", "验证码",
+  "密码", "口令", "验证码", "健康状况", "身体状况", "病史",
   "\\bgender", "\\bsex", "\\bdate of birth", "\\bdob", "\\bbirth ?day", "\\bmarital status", "\\brace",
   "\\bethnicity", "\\breligion", "\\bnationality", "\\bdisability(?: status)?", "\\bveteran status",
   "\\bssn", "\\bpassport(?: number| no\\.?)?", "\\bpassword", "\\bpasscode",
@@ -37,6 +40,7 @@ const STATED_FACT = new RegExp([
   "\\bi(?: am|'m)(?: an?)? (?:disabled|hispanic|latin[oax]|asian|african.american|muslim|christian|jewish" +
     "|(?:protected )?veteran)\\b(?! (?!(?:and|with|but|from)\\b))",
   "\\bi have (?:a |an )?disabilit(?:y|ies)\\b",
+  "(?:我|本人)[^，,。；;]{0,6}(?:患有|确诊)", "\\bi (?:suffer from|(?:was|have been) diagnosed with)\\b",
   "(?:19|20)\\d{2}\\s*年\\s*(?:\\d{1,2}\\s*月\\s*)?(?:\\d{1,2}\\s*日\\s*)?(?:出生|生于|生人)",
   "(?<![诞产发])生于\\s*(?:19|20)\\d{2}", "\\bborn (?:in|on) ",
   "(?:目前|现在|当前)我?(?:每月|每年|一个月|一年)(?:能|可以)?(?:拿|赚|挣|到手)",
@@ -70,7 +74,7 @@ export function refusedAnswerWords(input: {
   const answer = ordinaryWords(input.answer);
   const isText = (ANSWER_TEXT_CATEGORIES as readonly string[]).includes(input.category);
   const isPay = input.category === "salary_range" || PAY_QUESTION.test(question);
-  return askedFor(question) ?? (isDeclaration(question) ? input.question.trim() : undefined) ??
+  return askedFor(question) ?? HEALTH_QUESTION.exec(question)?.[0] ?? (isDeclaration(question) ? input.question.trim() : undefined) ??
     GROUPED_ID.exec(answer.replace(DIGIT_GAPS, ""))?.[0] ?? (isPay ? PAY_NOW.exec(answer)?.[0] : undefined) ?? (isText
     ? STATED_FACT.exec(answer)?.[0] ?? findPayHistory(answer)
     : askedFor(answer) ?? STATED_FACT.exec(answer)?.[0]);

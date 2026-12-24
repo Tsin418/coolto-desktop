@@ -30,6 +30,8 @@ const PAGE_CHANGED = "页面已经换了，请再点一次「收下岗位」";
 export class BrowserJobCapture {
   #reading: ({ id: string } & OpenPageJobs) | undefined;
   #count = 0;
+  /** The list of one click, which outlives the panel: what was saved of it and which sites refused. */
+  #batch: { id: string; jobs: OpenPageJobs["jobs"]; mine: Set<string>; closed: Map<string, unknown> } | undefined;
   /** The panel can be closed and opened again while a long list is still being saved. */
   readonly #alone = oneAtATime();
 
@@ -78,12 +80,18 @@ export class BrowserJobCapture {
     return { jdId, title, state: twin ? "updated" : "saved" };
   }
 
-  public async saveJobs({ readId, urls }: { readId: string; urls: readonly string[] }): Promise<BrowserSaveJobsResult> {
-    if (this.#reading?.id !== readId) throw new Error(PAGE_CHANGED);
-    const links = this.#reading.jobs.filter(({ url }) => urls.includes(url));
+  public async saveJobs({ readId, urls, fresh = true }: {
+    readId: string; urls: readonly string[]; fresh?: boolean;
+  }): Promise<BrowserSaveJobsResult> {
+    if (fresh) {
+      if (this.#reading?.id !== readId) throw new Error(PAGE_CHANGED);
+      this.#batch = { id: readId, jobs: this.#reading.jobs, mine: new Set(), closed: new Map() };
+    }
+    if (this.#batch?.id !== readId) throw new Error(PAGE_CHANGED);
+    const { jobs, mine, closed } = this.#batch;
+    const links = jobs.filter(({ url }) => urls.includes(url));
     const { proposals } = await this.ports.library();
     const onlyCard = new Set<string>();
-    const closed = new Map<string, unknown>();
     const results = await saveJobLinks(links, {
       read: async (url) => {
         const { host } = new URL(url);
@@ -97,6 +105,7 @@ export class BrowserJobCapture {
       prepare: (form) => proposals.prepareCreate(form, "browser"),
       execute: (id) => proposals.execute(id),
       alone: this.#alone,
+      mine,
       instead: (link, error) => {
         const card = links.find(({ url }) => url === link.url);
         if (!card?.card || !needsAPerson(error)) return undefined;

@@ -44,7 +44,7 @@ const actions = useFoundJobActions({
 });
 const { form, filter, result, sites, searching, error, jobs, hidden } = search;
 const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, removed, newCount } = companies;
-const { selected, text, picked, count, busy, notice } = actions;
+const { selected, text, picked, count, busy, notice, progress, failures } = actions;
 
 const view = ref(place.view);
 const list = useTemplateRef<HTMLElement>("list");
@@ -102,7 +102,14 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
       <div ref="list" class="job-search-list-pane app-scrollbar">
         <SegmentPillNav class="job-search-views" :model-value="view" :items="views" layout-id="job-search-view-pill"
           :aria-label="$t('岗位列表')" @update:model-value="show" />
-        <div v-if="count" class="job-search-picked" role="group" :aria-label="$t('处理选中的岗位')">
+        <div v-if="progress" class="job-search-picked" role="group" :aria-label="$t('处理选中的岗位')">
+          <span role="status" data-testid="save-progress">{{ $tf('已存 {done} / {total}', { done: progress.done, total: progress.total }) }}<template
+            v-if="progress.failed"> · {{ $tf('{count} 个没存成', { count: progress.failed }) }}</template></span>
+          <progress :value="progress.done + progress.failed" :max="progress.total" />
+          <button class="small-secondary-button" type="button" :disabled="progress.stopping" data-testid="stop-saving" @click="actions.stop">
+            {{ progress.stopping ? $t('正在停下…') : $t('停下') }}</button>
+        </div>
+        <div v-else-if="count" class="job-search-picked" role="group" :aria-label="$t('处理选中的岗位')">
           <span>{{ $tf('选中 {count} 个', { count }) }}</span>
           <button class="small-primary-button" type="button" :disabled="busy" data-testid="save-picked" @click="actions.save(pickedJobs())">
             {{ busy ? $t('正在保存…') : $t('存为岗位') }}</button>
@@ -110,6 +117,13 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
           <button class="repository-link-action" type="button" @click="actions.clear">{{ $t('取消选择') }}</button>
         </div>
         <p v-if="notice" class="job-search-notice" :class="{ failed: notice.failed }" role="status">{{ $t(notice.text) }}</p>
+        <div v-if="failures.length > 1 && !busy" class="job-search-failures" data-testid="save-failures">
+          <ul class="app-scrollbar">
+            <li v-for="{ job, message } in failures" :key="job.id"><strong>{{ job.title }}</strong> {{ $t(message) }}</li>
+          </ul>
+        </div>
+        <button v-if="failures.length && !busy" class="small-secondary-button job-search-retry" type="button" @click="actions.retry">
+          {{ $tf('重试没存成的 {count} 个', { count: failures.length }) }}</button>
         <JobSearchResults v-if="view === 'results'" :result="result" :jobs="jobs" :hidden="hidden" :filter="filter" :searching="searching"
           :error="error" :selected-id="selected?.id" :picked="picked" @open="openJob" @pick="actions.pick" @again="start(true)" @open-page="actions.openPage" />
         <FollowedCompanies v-else v-model:address="address" :filter="companyFilter" :state="state" :busy="companyBusy" :error="companyError"

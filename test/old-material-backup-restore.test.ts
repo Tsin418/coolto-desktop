@@ -43,7 +43,7 @@ async function choose(space: Awaited<ReturnType<typeof openWorkspace>>, text: st
   await writeFile(file, text);
   const service = new DataRestoreService({
     chooseFile: async () => file, targets: async () => space.targets as never,
-    makeRoom: async () => undefined, assertIdle: () => undefined,
+    makeRoom: async () => undefined, assertIdle: () => undefined, quiesce: async () => undefined,
   });
   return { service, view: await service.choose() };
 }

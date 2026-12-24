@@ -2,6 +2,8 @@ import type { ChatMessage, ConversationDetail, ResumeChatReference, ResumeDraftD
 import { unansweredMessage } from "../chat/chat-session-helpers";
 import { translate } from "../i18n/locale";
 
+const REQUEST = "继续排版：把版面补满一些，修好偏短的最后一行";
+
 interface PolishShell {
   resumeWorkspace: {
     activeDraft: { value: ResumeDraftDetail | undefined };
@@ -17,17 +19,37 @@ export async function polishResume(shell: PolishShell): Promise<void> {
   if (shell.running.value || !await shell.resumeWorkspace.flushPendingEdits()) return;
   const draft = shell.resumeWorkspace.activeDraft.value;
   if (!draft) return;
-  await shell.send(translate("继续排版：把版面补满一些，修好偏短的最后一行"), {
+  await shell.send(translate(REQUEST), {
     artifactId: draft.artifactId, targetType: "resume", targetId: draft.artifactId,
     label: "继续排版", source: "local", request: "polish_layout",
   });
 }
 
+type ReferenceOf = (message: ChatMessage) => ResumeChatReference | undefined;
+
 /** The last message asked for this and was stopped before an answer. */
-export function polishUnanswered(
-  conversation: ConversationDetail | undefined,
-  referenceOf: (message: ChatMessage) => ResumeChatReference | undefined,
-): boolean {
+export function polishUnanswered(conversation: ConversationDetail | undefined, referenceOf: ReferenceOf): boolean {
   const last = unansweredMessage(conversation);
-  return Boolean(last && referenceOf(last)?.request === "polish_layout");
+  if (!last) return false;
+  const reference = referenceOf(last);
+  // The request is not saved with the message, so after a restart its words are all there is.
+  return reference ? reference.request === "polish_layout" : [REQUEST, translate(REQUEST)].includes(last.content);
+}
+
+/** Runs that request again: the same message when it is still known, a new one after a restart. */
+export async function polishAgain(input: {
+  shell: PolishShell;
+  conversation: ConversationDetail | undefined;
+  referenceOf: ReferenceOf;
+  retry(): Promise<void>;
+  openDraft(artifactId: string): Promise<void>;
+}): Promise<void> {
+  const last = unansweredMessage(input.conversation);
+  if (!polishUnanswered(input.conversation, input.referenceOf) || input.referenceOf(last!)) return input.retry();
+  const artifactId = input.conversation?.lastRun?.artifactId;
+  const open = () => input.shell.resumeWorkspace.activeDraft.value?.artifactId;
+  if (artifactId && open() !== artifactId) await input.openDraft(artifactId);
+  // Without its resume there is nothing to lay out; the assistant can at least say so.
+  if (!open()) return input.retry();
+  await polishResume(input.shell);
 }

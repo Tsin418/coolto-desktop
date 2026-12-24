@@ -17,7 +17,7 @@ defineEmits<{ clear: []; step: [step: JobStep] }>();
       <small>{{ $t('引用的岗位') }}</small>
       <strong>{{ jobOptionLabel(job) }}</strong>
     </span>
-    <JobNextSteps :steps="['match', 'generate', 'apply']" :busy="busy" @step="$emit('step', $event)" />
+    <JobNextSteps :steps="['match', 'generate', 'apply']" :busy="busy" :describe="job.lacksText ? job.jdId : undefined" @step="$emit('step', $event)" />
     <button type="button" :aria-label="$t('移除岗位')" :title="$t('移除岗位')" @click="$emit('clear')">
       <X :size="14" :stroke-width="1.8" aria-hidden="true" />
     </button>

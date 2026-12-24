@@ -7,7 +7,8 @@ import { createPromptMessage, messageText } from "../src/desktop/main/agent-prom
 import { loadComponent, mountSfc, registerSfc, settle } from "./support/tracker-sfc.js";
 
 registerSfc(["JobNextSteps", "JdArtifactCard", "MatchReportCard", "ResumeArtifactCard",
-  "ExperienceImportResultCard", "ComposerQuickActions", "JdPickerPopup"]);
+  "ExperienceImportResultCard", "ComposerQuickActions", "JdPickerPopup",
+  "JobDescriptionMissing"]);
 
 const store = new Map<string, string>();
 (globalThis as any).localStorage = {
@@ -186,4 +187,28 @@ test("picking a job for a purpose goes straight on; a picked reference waits for
   assert.deepEqual((sent[1]![2] as { action: string }).action, "generate", "the picked job is not asked for twice");
   jobs.step("apply", job);
   assert.deepEqual(applied, ["jd-1"]);
+});
+
+test("a job without a description says so and offers to add it, instead of matching or writing", async () => {
+  const row = await loadComponent("JobNextSteps");
+  const { root } = mountSfc(row, { steps: ["match", "generate", "apply"], describe: "jd-1" });
+  assert.deepEqual(steps(root), ["job-step-apply"]);
+  assert.match(root.text, /还没有岗位描述/u);
+  assert.match(root.text, /补上岗位描述/u);
+
+  const { useChatJobs } = await renderer("app/use-chat-jobs.ts");
+  const sent: unknown[][] = [];
+  const shell = {
+    desktopApi: { jobAssets: { get: async () => ({ jds: [] }) } }, current: ref({ id: "chat" }),
+    send: async (...args: unknown[]) => { sent.push(args); },
+  };
+  const jobs = useChatJobs(shell, () => undefined);
+  const bare = { jdId: "jd-2", title: "运营", company: "云海", lacksText: true };
+  for (const purpose of ["match", "generate"]) {
+    jobs.picking.value = purpose;
+    await jobs.picked(bare);
+    assert.deepEqual(jobs.job.value, bare, "it stays at the message box, where the button is");
+  }
+  jobs.run("match");
+  assert.deepEqual(sent, [], "the assistant is not asked first");
 });

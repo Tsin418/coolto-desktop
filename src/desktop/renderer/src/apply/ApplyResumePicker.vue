@@ -3,6 +3,7 @@ import { Download, FolderOpen, Sparkles, Upload } from "@lucide/vue";
 import { computed } from "vue";
 
 import DialogSelect from "../components/DialogSelect.vue";
+import JobDescriptionMissing from "../components/JobDescriptionMissing.vue";
 import { translate } from "../i18n/locale";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import type { ApplyResumeKind, ApplyResumeOption } from "./apply-resume-options";
@@ -13,6 +14,8 @@ const props = defineProps<{
   busy: boolean;
   /** The name of the copy made last. */
   exported: string;
+  /** Set for a job without a description, for which no resume can be written yet. */
+  describe?: string | undefined;
 }>();
 defineEmits<{ pick: [value: string]; upload: []; write: []; export: []; show: [] }>();
 
@@ -46,9 +49,10 @@ const choices = computed(() => props.options.map((option) => ({
       <button class="small-secondary-button icon-label" type="button" @click="$emit('upload')">
         <Upload :size="14" aria-hidden="true" />{{ $t('上传简历') }}
       </button>
-      <button v-if="chosen?.kind !== 'targeted'" class="small-secondary-button icon-label" type="button" @click="$emit('write')">
+      <button v-if="chosen?.kind !== 'targeted' && !describe" class="small-secondary-button icon-label" type="button" @click="$emit('write')">
         <Sparkles :size="14" aria-hidden="true" />{{ $t('针对这个岗位写一份') }}
       </button>
     </div>
+    <JobDescriptionMissing v-if="describe && chosen?.kind !== 'targeted'" :jd-id="describe" />
   </section>
 </template>

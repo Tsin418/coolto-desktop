@@ -1,5 +1,6 @@
 import type { IpcMain } from "electron";
 
+import { isCopyOnlyAnswer } from "../../../agent-task/answer-vault-copy-only.js";
 import type { AnswerVaultStore } from "../../../agent-task/answer-vault-store.js";
 import {
   ANSWER_VAULT_CATEGORIES, isAnswerVaultCategory,
@@ -56,6 +57,7 @@ function view(entry: AnswerVaultEntryV1, now: number): CommonAnswer {
     id: entry.id, category: entry.category, question: entry.questionKey, answer: entry.value,
     ...(entry.scopeDomains.length ? { siteScope: [...entry.scopeDomains] } : {}),
     updatedAt: entry.confirmedAt,
+    ...(isCopyOnlyAnswer({ question: entry.questionKey, answer: entry.value }) ? { copyOnly: true as const } : {}),
     ...(entry.expiresAt && Date.parse(entry.expiresAt) <= now ? { expired: true as const } : {}),
   };
 }

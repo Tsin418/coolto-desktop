@@ -267,7 +267,7 @@ test("the save and export buttons keep the focus while they work", async () => {
 test("a resume made for a job does not say on that job's page that it has no target", async () => {
   const resume = repositoryResume(entry("passed"));
   const { root, unmount } = mountSfc(await loadComponent("JobRepositoryJdDetail"), {
-    jd: { id: "jd-1", title: "后端开发工程师", company: "星河科技", targetRole: null, requirements: [], applications: [],
+    jd: { id: "jd-1", title: "后端开发工程师", company: "星河科技", targetRole: null, rawText: "负责后端服务", requirements: [], applications: [],
       targetedResumeEntryIds: [resume.entry.entryId], otherUsedResumes: [], applicationSummary: { total: 0, latest: null }, salary: null, delivery: { email: null, mailSubject: null, attachmentName: null, deadline: null }, sourceKind: "pasted", syncStatus: "synced" },
     resumes: [resume],
   });

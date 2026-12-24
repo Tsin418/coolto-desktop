@@ -72,3 +72,35 @@ test("a stopped layout run goes on as a layout run; one copy of the message stay
   assert.equal(polishUnanswered(chat.current.value, chat.referenceOf), false);
   mounted.unmount();
 });
+
+// The request a message carried is not saved: after a restart "继续完成" sent a plain message again.
+test("after a restart a stopped layout run still goes on as a layout run", async () => {
+  const { polishAgain, polishUnanswered } = await import(
+    new URL("../src/desktop/renderer/src/resume-workspace/polish-resume.ts", import.meta.url).href);
+  const saved = conversation("A", [message("user", 1, "继续排版：把版面补满一些，修好偏短的最后一行")]) as any;
+  saved.lastRun = { status: "failed", artifactId: "draft-1", canContinue: true };
+  const sent: any[] = [], opened: string[] = [], plain: string[] = [];
+  const draft = { value: undefined as { artifactId: string } | undefined };
+  const referenceOf = () => undefined;
+  assert.equal(polishUnanswered(saved, referenceOf), true);
+  const again = () => polishAgain({
+    shell: { running: { value: false }, send: async (_text: string, reference: unknown) => { sent.push(reference); },
+      resumeWorkspace: { activeDraft: draft, flushPendingEdits: async () => true } },
+    conversation: saved, referenceOf, retry: async () => { plain.push("retry"); },
+    openDraft: async (artifactId: string) => { opened.push(artifactId); draft.value = { artifactId }; },
+  });
+  await again();
+  assert.deepEqual([opened, sent.map(({ request, artifactId }) => [request, artifactId]), plain],
+    [["draft-1"], [["polish_layout", "draft-1"]], []]);
+  saved.messages = [message("user", 2, "Something else")];
+  await again();
+  assert.deepEqual([sent.length, plain], [1, ["retry"]]);
+});
+
+test("the card below an answer that says the resume can be used is not shown a second time", async () => {
+  const { saidUsable } = await import(
+    new URL("../src/desktop/renderer/src/chat/chat-session-helpers.ts", import.meta.url).href);
+  const said = message("assistant", 2, "简历可以使用，可以在预览上方保存或导出。");
+  assert.equal(saidUsable([message("user", 1, "写简历"), said]), true);
+  assert.equal(saidUsable([message("user", 1, "写简历"), said, message("user", 3, "再改改"), message("assistant", 4, "版面已重新排过。")]), false);
+});
