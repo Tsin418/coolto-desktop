@@ -35,3 +35,10 @@ test("only assistant projection redacts internal implementation terms", () => {
     "请检查 内部操作",
   );
 });
+
+// Chats of older versions still name tools that are gone; the user sees no more of them than before.
+test("the names of removed tools stay hidden in older chats", () => {
+  for (const name of ["browser_submit", "get_current_user", "get_preferences", "resolve_preferences", "get_runtime_info"]) {
+    assert.equal(presentConversationContent(`我用了 ${name}。`, "assistant"), "我用了 内部操作。", name);
+  }
+});

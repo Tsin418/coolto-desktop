@@ -2,7 +2,7 @@ const INTERNAL_TOOL_NAMES = new Set([
   "add_resume_material", "apply_resume_content", "create_resume_workspace",
   "decline_resume_material", "get_resume_workspace", "pause_resume_for_material",
   "prepare_experience_sync", "task_checkpoint", "task_complete", "task_need_user",
-  "task_wait", "get_answer_vault", "prepare_answer_vault_entry", "prepare_answer_vault_removal",
+  "task_wait", "get_answer_vault", "prepare_answer_vault_entry", "prepare_answer_vault_removal", "browser_submit",
   "prepare_application_submission", "sync_submission_receipt", "browser_click_element",
   "browser_download", "browser_fill_field", "browser_drag", "browser_hover",
   "browser_keypress", "browser_go_back", "browser_go_forward", "browser_navigate",
@@ -10,7 +10,7 @@ const INTERNAL_TOOL_NAMES = new Set([
   "browser_scroll_to", "browser_select_option", "browser_set_checked",
   "browser_start_review", "browser_close_tab", "browser_get_active_tab",
   "browser_list_tabs", "browser_new_tab", "browser_select_tab", "browser_tag_elements",
-  "browser_upload_file", "browser_upload_library_resume", "browser_upload_delivery_resume", "request_write_access", "extract_page",
+  "browser_upload_file", "browser_upload_library_resume", "browser_upload_delivery_resume", "request_write_access", "extract_page", "get_current_user",
   "get_experience", "get_user_profile", "prepare_experience_import",
   "prepare_inbox_application_update", "prepare_inbox_interview_update",
   "search_tracked_applications", "prepare_mail_tracker_update", "prepare_application_record",
@@ -18,7 +18,8 @@ const INTERNAL_TOOL_NAMES = new Set([
   "read_inbox_event", "record_inbox_signal", "get_jd", "search_jds",
   "fetch_job_source", "list_job_leads", "record_job_lead_evaluation",
   "prepare_agent_task", "prepare_jd_import", "fetch_public_https_text", "prepare_match_analysis",
-  "prepare_profile_update", "prepare_preference_change", "get_resume", "list_resumes",
+  "prepare_profile_update", "get_preferences", "resolve_preferences",
+  "prepare_preference_change", "get_resume", "list_resumes", "get_runtime_info",
   "search_experiences", "list_selected_files", "parse_selected_file", "sync_now",
 ]);
 
