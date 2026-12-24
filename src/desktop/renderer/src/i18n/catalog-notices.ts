@@ -10,7 +10,6 @@ export const noticesMessages: Record<string, string> = {
   "通知内容": "Message",
   "例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…":
     "For example: Hi, this is Example Ltd. We would like to invite you to a video interview for the Data Analyst role on December 28 at 2:00 PM. Link: https://…",
-  "选择 .eml 邮件文件，也可以拖进来": "Choose an .eml email file, or drop it here",
   "交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。":
     "If the Agent reads it, the text is sent to the AI provider you set up. You can delete parts you do not want to send.",
   "没有认出这是哪种通知，请交给助手来读。": "The kind of message is not clear. Let the Agent read it.",

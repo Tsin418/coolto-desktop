@@ -12,6 +12,7 @@ import type { TrackerNavigationContext } from "./tracker-navigation";
 import { useApplicationTracker } from "./use-application-tracker";
 import { useRecordApplication } from "./use-record-application";
 import { useStatusChange } from "./use-status-change";
+import { translateFormat } from "../i18n/locale";
 
 export function useApplicationTrackerPage(
   context: () => TrackerNavigationContext | undefined,
@@ -26,6 +27,9 @@ export function useApplicationTrackerPage(
   const transitionApplication = ref<ApplicationRecord>();
   const deleteTarget = ref<ApplicationRecord>();
   const linkedInterviews = ref<string[]>([]);
+  const deleteJob = ref<{ title: string; company: string }>();
+  /** The delete made just before, while it can still be taken back. */
+  const removed = ref<{ id: string; label: string }>();
   /** Something the user still has to do by hand. */
   const notice = ref<string>();
   const filterCleared = ref(false);
@@ -108,6 +112,8 @@ export function useApplicationTrackerPage(
 
   async function requestDelete(application: ApplicationRecord): Promise<void> {
     linkedInterviews.value = await linkedCalendarInterviews(application.id);
+    // A failure shows in the banner; the delete then runs without taking a job along.
+    deleteJob.value = await tracker.jobGoingWith(application).catch(() => undefined);
     deleteTarget.value = application;
   }
 
@@ -117,11 +123,28 @@ export function useApplicationTrackerPage(
     try {
       await tracker.remove(target);
       deleteTarget.value = undefined;
+      statusChange.superseded(target.id);
+      removed.value = {
+        id: target.id,
+        label: translateFormat("已删除：{job}", { job: `${target.companyName} · ${target.roleName}` }),
+      };
+      // The job may be gone with it.
+      void tracker.loadReferences();
       if (linkedInterviews.value.length) {
         notice.value = await releaseCalendarEvents(target.id, removeEvents);
       }
       await reloadChildren();
     } catch { /* keep confirmation open */ }
+  }
+
+  async function undoDelete(): Promise<void> {
+    const last = removed.value;
+    if (!last) return;
+    removed.value = undefined;
+    try {
+      await tracker.restore(last.id);
+      await reloadChildren();
+    } catch { /* error is exposed by tracker */ }
   }
 
   return {
@@ -132,6 +155,7 @@ export function useApplicationTrackerPage(
     clearFilter: () => { filterCleared.value = true; },
     confirmDelete,
     confirmTransition,
+    deleteJob,
     deleteTarget,
     dropApplication,
     filtered,
@@ -139,6 +163,8 @@ export function useApplicationTrackerPage(
     notice,
     order,
     query,
+    removed,
+    undoDelete,
     requestDelete,
     statusChange,
     toApply,

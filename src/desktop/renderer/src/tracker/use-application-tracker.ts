@@ -151,6 +151,21 @@ export function useApplicationTracker() {
     }, "删除投递记录失败");
   }
 
+  /** The job a delete would take along, so the question can name it. */
+  async function jobGoingWith(application: ApplicationRecord): Promise<{ title: string; company: string } | undefined> {
+    return run(async () => (await desktopApi.applications.prepareDelete(application.id)).job, "删除投递记录失败");
+  }
+
+  /** Takes a delete back: the record, what belonged to it and the job that went with it. */
+  async function restore(applicationId: string): Promise<void> {
+    await mutate(async () => {
+      const restored = await desktopApi.applications.restoreDeleted(applicationId);
+      announceSaved();
+      return restored;
+    });
+    await loadReferences();
+  }
+
   async function mutate(action: () => Promise<ApplicationRecord>): Promise<ApplicationRecord> {
     busy.value = true;
     error.value = undefined;
@@ -203,7 +218,9 @@ export function useApplicationTracker() {
     reconcile,
     update,
     transition,
+    jobGoingWith,
     remove,
+    restore,
   };
 }
 

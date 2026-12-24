@@ -6,8 +6,10 @@ import type { DesktopApi, NoticeSaveResult } from "@desktop/types";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { mailFileText } from "./mail-file";
+import NoticePicture from "./NoticePicture.vue";
 import NoticeResult from "./NoticeResult.vue";
 import { useNoticeCheck } from "./use-notice-check";
+import { useNoticePicture } from "./use-notice-picture";
 
 const props = defineProps<{ api: DesktopApi }>();
 const emit = defineEmits<{ close: []; submit: [notice: string] }>();
@@ -21,6 +23,7 @@ const focus = useLoopDialogFocus(leave);
 const check = useNoticeCheck(props.api, notice);
 const { view, error, ready, saving } = check;
 const recognized = computed(() => view.value?.recognized === true);
+const pictures = useNoticePicture(props.api, notice);
 
 /** Escape and a click beside the dialog never throw away a pasted notice; its buttons do. */
 function leave(): void {
@@ -33,6 +36,7 @@ async function save(): Promise<void> {
 }
 async function another(): Promise<void> {
   notice.value = "";
+  pictures.clear();
   done.value = undefined;
   await focusInitial();
 }
@@ -55,11 +59,17 @@ function drop(event: DragEvent): void {
   // Selected text dragged out of a mail program lands in the field by itself.
   if (!file) return;
   event.preventDefault();
-  void read(file);
+  if (!pictures.take(event.dataTransfer!.files)) void read(file);
+}
+/** A pasted screenshot; text on the clipboard is pasted as usual. */
+function paste(event: ClipboardEvent): void {
+  // Copied from a document, text comes with a rendering of it; the text is what was meant.
+  if (event.clipboardData?.getData("text/plain").trim()) return;
+  if (pictures.take(event.clipboardData?.files)) event.preventDefault();
 }
 function pick(event: Event): void {
   const input = event.target as HTMLInputElement;
-  void read(input.files?.[0]);
+  if (!pictures.take(input.files ?? undefined)) void read(input.files?.[0]);
   input.value = "";
 }
 </script>
@@ -67,7 +77,8 @@ function pick(event: Event): void {
 <template>
   <div class="dialog-backdrop loop-dialog-backdrop" @mousedown.self="leave">
     <form ref="dialog" class="dialog-card loop-dialog app-scrollbar" role="dialog" aria-modal="true" aria-labelledby="mail-update-title"
-      @submit.prevent="done ? emit('close') : recognized ? save() : emit('submit', notice.trim())" @keydown="focus.keydown">
+      @submit.prevent="done ? emit('close') : recognized ? save() : emit('submit', notice.trim())" @keydown="focus.keydown"
+      @paste="paste">
       <header class="loop-dialog-header">
         <div><span class="loop-dialog-icon"><ClipboardPaste :size="17" aria-hidden="true" /></span>
           <div><h2 id="mail-update-title">{{ $t('粘贴通知') }}</h2>
@@ -90,11 +101,14 @@ function pick(event: Event): void {
             data-loop-initial-focus data-testid="mail-update-text" :disabled="saving"
             :placeholder="$t('例如：【星河科技】您好，邀请您 12 月 28 日 14:00 参加数据分析师岗位的视频面试，会议链接 https://…')"
             @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop="drop" /></label>
+        <NoticePicture :name="pictures.picture.value?.name" :reading="pictures.reading.value" :read="pictures.read.value"
+          :error="pictures.error.value" @recognize="pictures.recognize" @clear="pictures.clear" />
         <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
-          :role-name="check.roleName.value" :disabled="saving" @choose="check.choose" @rename="check.rename" />
+          :role-name="check.roleName.value" :disabled="saving" v-model:offer="check.offer.value" @choose="check.choose" @rename="check.rename" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
-          <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择 .eml 邮件文件，也可以拖进来') }}</button>
-        <input ref="picker" hidden type="file" tabindex="-1" accept=".eml,message/rfc822" data-testid="mail-update-file" @change="pick" />
+          <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择邮件文件或截图，也可以直接粘贴、拖进来') }}</button>
+        <input ref="picker" hidden type="file" tabindex="-1" accept=".eml,message/rfc822,image/png,image/jpeg"
+          data-testid="mail-update-file" @change="pick" />
         <p v-if="notice.trim()" class="loop-field-note">{{ $t('交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
       </div>
       <p v-if="fileError || error" class="form-error" role="alert">{{ fileError || error }}</p>

@@ -12,6 +12,7 @@ import { countsFromToday, noticeSource } from "../../../inbox-signals/notice-sou
 import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { clashLines } from "../../../inbox-signals/tracker-schedule.js";
+import { localDay } from "../../../tracker/deadlines.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import { wallTimeOf } from "../../../tracker/zoned-instant.js";
 import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
@@ -58,8 +59,11 @@ export class MailTrackerUpdateService {
     }, query);
   }
 
-  /** `namesGiven`: the user typed the company and role of a new application, so no text has to contain them. */
-  public async prepare(value: MailUpdateInput, namesGiven = false): Promise<MailUpdateView> {
+  /**
+   * `namesGiven`: the user typed the company and role of a new application, so no text has to contain them.
+   * `withTerms`: the terms of an offer are written beside this, so it may change nothing else.
+   */
+  public async prepare(value: MailUpdateInput, namesGiven = false, withTerms = false): Promise<MailUpdateView> {
     const texts = this.input.userTexts();
     const sources = value.evidenceQuotes.map((quote) => requireQuote(texts, quote, "evidenceQuotes "));
     if (sources.length === 0) throw new Error("evidenceQuotes 至少需要一段原文");
@@ -77,7 +81,7 @@ export class MailTrackerUpdateService {
     const { deadline, notes: deadlineNotes } = value.deadline
       ? await this.#deadline(value.deadline, application?.id, reading) : { deadline: null, notes: [] };
     const clearPendingConfirmation = value.change === "application_confirmed" && subject.pendingConfirmation;
-    if (application && statusPath.length === 0 && !interview && !finished && !deadline && !clearPendingConfirmation) {
+    if (application && !withTerms && statusPath.length === 0 && !interview && !finished && !deadline && !clearPendingConfirmation) {
       throw new Error(deadlineNotes.includes("deadline_passed")
         ? "原文里的截止时间已经过去，没有需要更新的内容" : "「投递与面试」里已经是这个状态，没有需要更新的内容");
     }
@@ -99,9 +103,14 @@ export class MailTrackerUpdateService {
     return view;
   }
 
-  public async execute(id: string): Promise<MailUpdateView> {
+  /** `replyBy`: the last day to answer as the user left it; a reminder for another day is not saved. */
+  public async execute(id: string, replyBy?: string | null): Promise<MailUpdateView> {
     const update = this.#updates.get(id);
     if (!update) throw new Error("确认内容已失效，请重新检查");
+    const { deadline } = update.view;
+    if (!update.done && replyBy !== undefined && deadline && localDay(deadline.dueAt) !== replyBy) {
+      update.view.deadline = null;
+    }
     // Two presses at once write one time.
     if (!update.done) await (update.running ??= this.#write(update).finally(() => { update.running = undefined; }));
     return structuredClone(update.view);

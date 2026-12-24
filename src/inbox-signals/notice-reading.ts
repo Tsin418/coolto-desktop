@@ -50,13 +50,16 @@ export function readNotice(
   const signed = signedOn(own);
   const times = readMailTimes(own, newest.sent, newest.bodyStart - newest.start).filter((item) => item.index < signed);
   const events = times.filter((item) => item.minutes && !item.deadline && !item.ends);
-  const kind = noticeKind(sentences, events.length > 0);
+  // "报到时间 1月5日 9:00" in an offer is the first day of work, no appointment that would cast doubt on it.
+  const appointments = events.filter((item) => !/入职|报到|到岗|\bstart date\b/iu.test(quoteOf(item) ?? ""));
+  const kind = noticeKind(sentences, events.length > 0) ??
+    (noticeKind(sentences, appointments.length > 0) === "offer" ? "offer" : null);
   if (!kind || kind === "rejected" && times.some((item) => item.deadline)) return unsure("kind");
 
-  const quoteOf = (time: MailTime): string | null => {
+  function quoteOf(time: MailTime): string | null {
     const quote = shortest(lines(newest.start + time.index, newest.start + time.end), time.words);
     return quote.length <= LONGEST_QUOTE ? quote : null;
-  };
+  }
   const rounds = noticeRounds(sentences);
   const roundNumber = rounds.length === 1 ? rounds[0] : undefined;
   if (roundNumber) about.roundNumber = roundNumber;

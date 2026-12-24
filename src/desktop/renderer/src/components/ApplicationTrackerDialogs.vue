@@ -23,7 +23,7 @@ const comparing = defineModel<boolean>("comparing", { required: true });
 
 const {
   confirmCorrection, confirmDelete, confirmNew, confirmTransition, correctionProposal,
-  createInitial, createOpen, createProposal, deleteTarget, filtered, linkedInterviews, offerTarget,
+  createInitial, createOpen, createProposal, deleteJob, deleteTarget, filtered, linkedInterviews, offerTarget,
   saveNew, saveOffer, statusChange, tracker, transitionApplication, transitionTarget,
 } = props.page;
 const offers = computed(() => filtered.value.filter((item) => item.status === "offer"));
@@ -103,6 +103,7 @@ const offers = computed(() => filtered.value.filter((item) => item.status === "o
       :error="tracker.error.value"
       :child-counts="overview.countsOf(deleteTarget.id)"
       :linked-events="linkedInterviews.length"
+      :job="deleteJob"
       @close="deleteTarget = undefined"
       @confirm="confirmDelete"
     />

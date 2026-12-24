@@ -131,6 +131,7 @@ const api: DesktopApi = {
       ipcRenderer.invoke("applications:prepare-delete", applicationId),
     executeProposal: (proposalId) =>
       ipcRenderer.invoke("applications:execute-proposal", proposalId),
+    restoreDeleted: (applicationId) => ipcRenderer.invoke("applications:restore-deleted", applicationId),
   },
   tracker: {
     detail: (applicationId) => ipcRenderer.invoke("tracker:detail", applicationId),
@@ -175,7 +176,7 @@ const api: DesktopApi = {
     removeClient: (provider) => ipcRenderer.invoke("mail-connections:remove-client", provider),
     readMailFile: (bytes) => ipcRenderer.invoke("mail-connections:read-mail-file", bytes),
     checkNotice: (request) => ipcRenderer.invoke("mail-connections:check-notice", request),
-    saveNotice: (updateId) => ipcRenderer.invoke("mail-connections:save-notice", updateId),
+    saveNotice: (updateId, offer) => ipcRenderer.invoke("mail-connections:save-notice", updateId, offer),
   },
   calendar: calendarPreloadApi,
   jobSearch: jobSearchPreloadApi,

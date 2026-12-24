@@ -1,3 +1,4 @@
+import type { ApplicationOffer } from "../../../tracker/offer.js";
 import type { NoticeCheckRequest, NoticeCheckView, NoticeSaveResult } from "./notices.js";
 
 export type MailConnectionProvider = "gmail" | "outlook";
@@ -50,5 +51,5 @@ export interface MailConnectionsDesktopApi {
   /** Reads a pasted notice on this computer; no model is asked and nothing is written. */
   checkNotice(request: NoticeCheckRequest): Promise<NoticeCheckView>;
   /** Writes what the last check showed, after the user pressed Save. */
-  saveNotice(updateId: string): Promise<NoticeSaveResult>;
+  saveNotice(updateId: string, offer?: ApplicationOffer): Promise<NoticeSaveResult>;
 }

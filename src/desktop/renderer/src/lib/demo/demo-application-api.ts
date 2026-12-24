@@ -99,6 +99,7 @@ export function createDemoApplicationApi(now: Date): DesktopApi["applications"] 
       proposals.set(id, { kind: "transition", applicationId, transition: structuredClone(transition) });
       return { id };
     },
+    restoreDeleted: async (): Promise<never> => { throw new Error("Demo 不支持撤销删除"); },
     prepareDelete: async (applicationId) => {
       find(applicationId);
       const id = crypto.randomUUID();

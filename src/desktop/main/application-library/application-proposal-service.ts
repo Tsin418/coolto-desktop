@@ -2,6 +2,7 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import { assertApplicationTransition } from "../../../tracker/application-status.js";
 import type {
   ApplicationCreateInput,
+  ApplicationDeleteHandle,
   ApplicationRecord,
   ApplicationReferenceOptions,
   ApplicationTombstone,
@@ -115,11 +116,16 @@ export class ApplicationProposalService {
     return this.#store({ ...baseline, assets, transition: structuredClone(input) });
   }
 
-  public async prepareDelete(applicationId: string): Promise<ApplicationProposalHandle> {
+  /** `job`: a job created with the application that would be deleted too; the user is told. */
+  public async prepareDelete(applicationId: string): Promise<ApplicationDeleteHandle> {
     const current = await this.applications.getApplication(applicationId);
     const baseline = this.#baseline(applicationId);
     const assets = await this.applications.assets.freeze(current, current);
-    return this.#store({ ...baseline, assets, delete: true });
+    const job = this.applications.jobGoingWith(applicationId);
+    return {
+      ...this.#store({ ...baseline, assets, delete: true, withJob: job?.id }),
+      ...job ? { job: { title: job.title, company: job.company } } : {},
+    };
   }
 
   /** Receipt recovery uses the frozen intent key and Resume hash after restart. */
@@ -176,7 +182,7 @@ export class ApplicationProposalService {
     }
     return "transition" in proposal
       ? this.applications.transitionApplication(applicationId, proposal.transition, view.id)
-      : this.applications.deleteApplication(applicationId, view.id);
+      : this.applications.deleteApplication(applicationId, view.id, proposal.withJob);
   }
 
   #store(

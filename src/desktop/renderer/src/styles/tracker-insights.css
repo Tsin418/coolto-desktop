@@ -55,6 +55,11 @@
 }
 .offer-section header button:hover { background: var(--surface-strong); color: var(--text); }
 .offer-section p { margin: 6px 0 0; }
+.offer-section .offer-remind {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; margin-top: 8px; padding: 0 8px;
+  border-radius: 7px; background: transparent; color: var(--text-soft); font-size: 12px;
+}
+.offer-section .offer-remind:hover { background: var(--surface-strong); color: var(--text); }
 .tracker-child-editor .offer-clear { margin-right: auto; }
 
 .offer-compare { width: min(860px, 100%); }

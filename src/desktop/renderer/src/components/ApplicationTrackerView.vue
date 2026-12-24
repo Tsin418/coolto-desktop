@@ -184,7 +184,8 @@ function prepareInterview(): void {
       @prepare-interview="prepareInterview"
     />
 
-    <ApplicationActionBar :selection="selection" :change="statusChange" :busy="tracker.busy.value" />
+    <ApplicationActionBar :selection="selection" :change="statusChange" :busy="tracker.busy.value"
+      :removed="page.removed.value" @undo-delete="page.undoDelete" @dismiss-removed="page.removed.value = undefined" />
     <ApplicationTrackerDialogs v-model:comparing="comparing" :page="page" :overview="overview" :recovery="recovery" />
     <MailUpdateDialog v-if="mailOpen" :api="desktopApi" @close="mailOpen = false"
       @submit="$emit('updateFromMail', $event)" />

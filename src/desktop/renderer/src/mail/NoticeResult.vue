@@ -5,13 +5,16 @@ import { computed } from "vue";
 import type { NoticeCheckView } from "@desktop/types";
 import { approvalFieldValue } from "../app/approval-field-value";
 import DialogSelect from "../components/DialogSelect.vue";
+import OfferFields from "../components/OfferFields.vue";
 import { translateSentences } from "../i18n/host-sentences";
 import { translate } from "../i18n/locale";
+import type { OfferForm } from "../tracker/offer-form";
 import { NEW_APPLICATION } from "./use-notice-check";
 
 const props = defineProps<{
   view: NoticeCheckView; choice: string; companyName: string; roleName: string; disabled: boolean;
 }>();
+const offer = defineModel<OfferForm | undefined>("offer");
 defineEmits<{ choose: [value: string]; rename: [field: "companyName" | "roleName", value: string] }>();
 
 const DOUBTS = {
@@ -54,6 +57,13 @@ const options = computed(() => props.view.recognized ? [
         <dt>{{ $t(field.label) }}</dt><dd>{{ approvalFieldValue(field) }}</dd>
       </template>
     </dl>
+    <fieldset v-if="view.offer && offer" class="notice-offer" :disabled="disabled">
+      <legend>{{ $t('Offer 内容') }}</legend>
+      <p>{{ $t('认不出的留空，请对照原文补上或改正。') }}</p>
+      <p v-if="view.offer.periodUnknown && !offer.salaryPeriod" class="notice-period" role="status">
+        {{ $t('原文没有写薪资是按月还是按年，选一下才能保存。') }}</p>
+      <OfferFields v-model="offer" />
+    </fieldset>
     <p v-if="view.problem">{{ translateSentences(view.problem) }}</p>
   </section>
 </template>
@@ -65,4 +75,8 @@ const options = computed(() => props.view.recognized ? [
 .notice-result label { display: grid; gap: 6px; color: var(--text-soft); font-size: .8125rem; }
 .notice-result .approval-summary, .notice-result .approval-notes { margin: 0; }
 .notice-result > p { margin: 0; color: var(--text-soft); font-size: .8125rem; }
+.notice-offer { min-width: 0; margin: 0; padding: 0; border: 0; }
+.notice-offer legend { padding: 0; font-weight: 600; font-size: .875rem; }
+.notice-offer > p { margin: 4px 0 10px; color: var(--text-soft); font-size: .8125rem; }
+.notice-offer .notice-period { color: var(--warning); }
 </style>

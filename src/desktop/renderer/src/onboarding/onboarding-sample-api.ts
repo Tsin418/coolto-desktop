@@ -136,7 +136,7 @@ export function createOnboardingSampleRuntime(
       prepareUpdate: blocked,
       prepareTransition: blocked,
       prepareDelete: blocked,
-      executeProposal: blocked,
+      executeProposal: blocked, restoreDeleted: blocked,
     },
     tracker: {
       detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),

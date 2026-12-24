@@ -38,5 +38,8 @@ export function sameTask(savedTitle: string, title: string): boolean {
 
 export function reminderInput(value: MailDeadline, deviceZone: string): ReminderInput {
   const due = value.dueText.replace(` (${deviceZone})`, "");
-  return { interviewRoundId: null, title: `${value.title} · ${due}`, remindAt: value.remindAt, status: "scheduled", deliveredAt: null };
+  return {
+    interviewRoundId: null, title: `${value.title} · ${due}`, remindAt: value.remindAt,
+    status: "scheduled", deliveredAt: null, dueAt: value.dueAt,
+  };
 }

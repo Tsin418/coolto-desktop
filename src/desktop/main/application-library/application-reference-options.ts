@@ -6,7 +6,7 @@ import { liveEntities } from "../sync/readable-records.js";
 
 /** The user's uploaded original resume files, which live outside the synced entities. */
 export interface ApplicationFileReader {
-  list(): Promise<Array<Pick<DeliveryResumeFile, "id" | "title" | "type" | "sha256">>>;
+  list(): Promise<Array<Pick<DeliveryResumeFile, "id" | "title" | "type" | "sha256"> & { preferred?: boolean }>>;
 }
 
 /** Reads every job and resume once: each read decrypts the whole text, for a few words of it. */
@@ -26,7 +26,8 @@ export async function applicationReferenceOptions(
     resumes: titled(liveEntities(store, "resume")).map(({ id, title, payload }) => ({
       id, title, ...targetJd(payload.jdId, jobs), ...belowStandard(payload.qualityStatus),
     })),
-    files: files.map(({ id, title, type }) => ({ id, title, type })),
+    files: files.map(({ id, title, type, preferred }) =>
+      ({ id, title, type, ...preferred ? { preferred: true as const } : {} })),
   };
 }
 

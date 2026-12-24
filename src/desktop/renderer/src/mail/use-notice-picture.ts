@@ -1,0 +1,59 @@
+import type { DesktopApi } from "@desktop/types";
+import { ref, shallowRef, type Ref } from "vue";
+
+import { ipcErrorText } from "../app/ipc-error-text";
+import { translate } from "../i18n/locale";
+
+/** What the host allows; checked before the picture is read. */
+const MAX_BYTES = 20 * 1024 * 1024;
+
+/**
+ * A screenshot of a text message or a chat, put into the notice box. Its text is recognized on this
+ * computer, only after the user asks, and lands in the box to be checked before anything is read from it.
+ */
+export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<string>) {
+  const picture = shallowRef<File>();
+  const reading = ref(false);
+  const error = ref<string>();
+  const read = ref(false);
+  let request = 0;
+
+  /** True when the files held a picture, which is then waiting for the user's button. */
+  function take(files: Iterable<File> | undefined): boolean {
+    const found = [...files ?? []].find((file) => file.type === "image/png" || file.type === "image/jpeg");
+    if (!found) return false;
+    clear();
+    if (found.size > MAX_BYTES) error.value = translate("图片超过 20 MB，请缩小或截取需要的部分");
+    else picture.value = found;
+    return true;
+  }
+
+  function clear(): void {
+    request += 1;
+    picture.value = undefined;
+    reading.value = false;
+    error.value = undefined;
+    read.value = false;
+  }
+
+  async function recognize(): Promise<void> {
+    const file = picture.value;
+    if (!file || reading.value) return;
+    const mine = ++request;
+    reading.value = true;
+    error.value = undefined;
+    try {
+      const text = await api.material.readPicture(new Uint8Array(await file.arrayBuffer()));
+      if (mine !== request) return;
+      notice.value = [notice.value.trim(), text.trim()].filter(Boolean).join("\n");
+      picture.value = undefined;
+      read.value = true;
+    } catch (cause: unknown) {
+      if (mine === request) error.value = ipcErrorText(cause);
+    } finally {
+      if (mine === request) reading.value = false;
+    }
+  }
+
+  return { picture, reading, error, read, take, clear, recognize };
+}

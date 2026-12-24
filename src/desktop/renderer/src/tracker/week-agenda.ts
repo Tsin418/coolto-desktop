@@ -1,4 +1,5 @@
 import type { ApplicationRecord, InterviewRound, Reminder } from "../../../shared/types.js";
+import { deadlines, type Deadline } from "../../../../tracker/deadlines.js";
 import { resolveInstant } from "../../../../tracker/zoned-instant.js";
 import { calendarChildren } from "./application-calendar.js";
 
@@ -10,6 +11,8 @@ export interface AgendaItem {
   application: ApplicationRecord;
   interview?: InterviewRound;
   reminder?: Reminder;
+  /** An offer to answer or a task to hand in by then. */
+  deadline?: Deadline;
 }
 export interface AgendaDay { dateKey: string; items: AgendaItem[] }
 
@@ -33,6 +36,8 @@ export function weekAgenda(
     }),
     ...calendarChildren(applications, reminders).filter((reminder) => reminder.status !== "dismissed")
       .flatMap((reminder) => item(reminder, Date.parse(reminder.remindAt), 0, { reminder })),
+    ...deadlines(applications, reminders).flatMap((deadline) =>
+      item({ id: deadline.key, applicationId: deadline.applicationId }, deadline.at, 0, { deadline })),
   ].sort((left, right) => left.at.localeCompare(right.at) || left.id.localeCompare(right.id));
 
   const days = new Map<string, AgendaItem[]>();
@@ -44,7 +49,7 @@ export function weekAgenda(
 
   function item(
     child: { id: string; applicationId: string }, time: number, length: number,
-    kind: Pick<AgendaItem, "interview" | "reminder">,
+    kind: Pick<AgendaItem, "interview" | "reminder" | "deadline">,
   ): AgendaItem[] {
     if (!Number.isFinite(time) || time < start.getTime() || time >= until) return [];
     return [{ id: child.id, at: new Date(time).toISOString(), end: time + length,

@@ -29,6 +29,15 @@ export function yearlyLabel(offer: ApplicationOffer): string {
   return amount === undefined ? "" : money(amount, offer.currency);
 }
 
+/** The package as the employer said it; no figure is worked out from another. */
+export function totalLabel(offer: ApplicationOffer): string {
+  return offer.totalPackage === null ? "" : money(offer.totalPackage, offer.currency);
+}
+
+export function dayText(day: string | null): string {
+  return day ? new Date(`${day}T00:00:00`).toLocaleDateString(localeCode()) : "";
+}
+
 /** The last day to answer and how far away it is; a passed or decided one only names the day. */
 export function replyByLabel(offer: ApplicationOffer, now = Date.now()): string {
   if (!offer.replyBy) return "";

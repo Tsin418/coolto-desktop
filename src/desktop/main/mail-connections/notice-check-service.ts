@@ -1,3 +1,4 @@
+import { readOfferTerms, type OfferTerms } from "../../../inbox-signals/notice-offer.js";
 import { namesCompany, namesCompanyInShort, relatedCompany, rolesNamed } from "../../../inbox-signals/mail-company.js";
 import { mailUpdatePreview } from "../../../inbox-signals/mail-update-approval.js";
 import type { MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
@@ -6,11 +7,14 @@ import { noticeSource } from "../../../inbox-signals/notice-source.js";
 import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { isTerminalApplicationStatus } from "../../../tracker/application-status.js";
+import { localDay } from "../../../tracker/deadlines.js";
+import { emptyOffer, type ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import type {
   NoticeApplicationView, NoticeCheckRequest, NoticeCheckView, NoticeSaveResult, NoticeTarget,
 } from "../../shared/types/notices.js";
 import type { JdReader, JdWriter } from "../../../api/types.js";
+import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import { hostLanguage } from "../host-language.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
@@ -54,14 +58,20 @@ export class NoticeCheckService {
       const input = await this.#inputFor(reading, target, service.references);
       // The user may have to choose another application, so the list stays.
       if (!input) return { ...base, update: null, problem: "通知和已经保存的面试对不上，请交给助手确认是哪一场" };
-      const view = await service.prepare(input, true);
+      const terms = reading.update.change === "offer"
+        ? readOfferTerms(text, localDay((this.source.now ?? Date.now)())) : undefined;
+      const view = await service.prepare(input, true, Boolean(terms && Object.keys(terms).length));
       // The answer to an earlier text can come last; what the user sees stays the one to save.
       if (run === this.#checks) this.#latest = service;
       const { summary, warnings } = mailUpdatePreview(view);
       // The dialog shows the application and the whole text itself.
       const facts = summary.slice(1, -1).filter(({ value }) =>
         value !== view.interview?.timeQuote && value !== "scheduled");
-      return { ...base, update: { id: view.id, facts, warnings: warnings ?? [] }, problem: null };
+      const stored = saved.find((item) => item.id === view.applicationId)?.offer;
+      return {
+        ...base, update: { id: view.id, facts, warnings: warnings ?? [] }, problem: null,
+        ...terms ? { offer: offerFields(stored ?? emptyOffer(), terms, view.deadline?.dueAt) } : {},
+      };
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : "";
       if (NO_WAY_BACK.test(reason)) return { ...base, update: null, problem: "「投递与面试」里的状态已经在这之后，不需要更新" };
@@ -69,9 +79,13 @@ export class NoticeCheckService {
     }
   }
 
-  public async save(updateId: string): Promise<NoticeSaveResult> {
+  public async save(updateId: string, offer?: ApplicationOffer): Promise<NoticeSaveResult> {
     if (!this.#latest) throw new Error("确认内容已失效，请重新检查");
-    const { applicationId, companyName, roleName } = await this.#latest.execute(updateId);
+    const { applicationId, companyName, roleName } = await this.#latest.execute(updateId, offer?.replyBy);
+    if (offer) {
+      const current = await this.source.applications.getApplication(applicationId!);
+      await this.source.applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
+    }
     return { applicationId: applicationId!, companyName, roleName };
   }
 
@@ -97,6 +111,17 @@ export function noticeCheckService(stores: Omit<MailTrackerUpdateSource, "userTe
     ...stores, newApplications: noticeApplicationWriter({ jobs: stores.jds, applications: stores.applications }),
     deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
+}
+
+/** What the notice says over what is stored; what it does not say stays as it was. */
+function offerFields(
+  stored: ApplicationOffer, terms: OfferTerms, dueAt: string | undefined,
+): { values: ApplicationOffer; periodUnknown: boolean } {
+  const { salaryPeriod, ...read } = terms;
+  const values: ApplicationOffer = {
+    ...stored, ...read, ...salaryPeriod ? { salaryPeriod } : {}, ...dueAt ? { replyBy: localDay(dueAt) } : {},
+  };
+  return { values, periodUnknown: terms.salary !== undefined && !salaryPeriod };
 }
 
 /** The applications at the company a notice names, and the one it is about when that is certain. */

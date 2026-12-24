@@ -140,7 +140,8 @@ function save(): void {
 
     <div v-else-if="activeTab === 'overview'" class="tracker-detail-content app-scrollbar">
       <ApplicationOfferSection v-if="application.offer || application.status === 'offer'"
-        :offer="application.offer" @edit="$emit('editOffer')" />
+        :offer="application.offer" :application-id="application.id" :open="application.status === 'offer'"
+        @edit="$emit('editOffer')" />
       <ApplicationFacts :application="application" :submission-receipt="submissionReceipt" />
       <ApplicationAssetLinks
         :application="application"

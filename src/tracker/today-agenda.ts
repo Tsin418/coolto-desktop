@@ -1,6 +1,7 @@
 import type {
   ApplicationNote, ApplicationTrackerDetail, InterviewRound, Reminder,
 } from "./child-types.js";
+import { answeredOffer, deadlines, type Deadline } from "./deadlines.js";
 import { interviewClashes } from "./interview-clash.js";
 import { interviewEnd, needsResult } from "./interview-reminders.js";
 import { quietFollowUp, type FollowUpDays, type TodayFollowUp } from "./today-follow-up.js";
@@ -46,8 +47,9 @@ export interface TodayJob {
   deadline: string | null;
 }
 
-/** An end that comes soon: of applying for a job, or of answering an offer. */
-export type TodayDeadline = { at: number } & ({ job: TodayJob } | { application: ApplicationRecord });
+/** An end that comes soon: of applying for a job, of answering an offer, or of a test to hand in. */
+export type TodayDeadline = { at: number } &
+  ({ job: TodayJob } | { application: ApplicationRecord; deadline: Deadline });
 
 export interface TodayAgenda {
   interviews: TodayInterview[];
@@ -70,6 +72,9 @@ export function todayAgenda(input: {
   const { detail, jobs, now } = input;
   const byId = new Map(input.applications.map((item) => [item.id, item]));
   const soon = (at: number) => at >= now && at < endOfDay(now, DAYS_AHEAD);
+  const due = deadlines(input.applications, detail.reminders).filter((item) => soon(item.at));
+  // A task listed with its deadline is not listed a second time as a reminder.
+  const listed = new Set(due.map((item) => item.reminder?.id));
   return {
     interviews: upcoming(byId, detail, now),
     results: detail.interviews.flatMap((interview) => {
@@ -78,14 +83,14 @@ export function todayAgenda(input: {
       return [{ application, interview, reviewed: roundNotes(detail.notes, interview)
         .some((note) => Date.parse(note.createdAt) >= Date.parse(interview.scheduledAt!)) }];
     }).sort((left, right) => interviewEnd(right.interview) - interviewEnd(left.interview)),
-    reminders: dueReminders(byId, detail.reminders, now),
+    reminders: dueReminders(byId, detail.reminders.filter((item) => !listed.has(item.id)), now),
     followUps: input.applications.flatMap((application) =>
       quietFollowUp(application, detail, input.days, now) ?? [])
       .sort((left, right) => right.stage - left.stage || left.days - right.days),
     deadlines: [
-      ...jobs.map((job) => ({ at: lastMoment(job.deadline), job })),
-      ...input.applications.map((application) => ({ at: offerAnswerBy(application), application })),
-    ].filter((item) => soon(item.at)).sort((left, right) => left.at - right.at),
+      ...jobs.map((job) => ({ at: lastMoment(job.deadline), job })).filter((item) => soon(item.at)),
+      ...due.map((deadline) => ({ at: deadline.at, deadline, application: byId.get(deadline.applicationId)! })),
+    ].sort((left, right) => left.at - right.at),
     // One whose last day is over cannot be applied for any more.
     jobs: jobs.filter((job) => !job.deadline || lastMoment(job.deadline) >= endOfDay(now, DAYS_AHEAD))
       .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt)),
@@ -120,6 +125,7 @@ function dueReminders(
     const application = applications.get(reminder.applicationId);
     const due = Date.parse(reminder.remindAt);
     if (!application || !Number.isFinite(due) || due >= endOfDay(now) || now - due > REMINDER_WINDOW_MS ||
+      answeredOffer(reminder, application) ||
       (reminder.status !== "scheduled" && reminder.status !== "delivered")) return [];
     return [{ application, reminder, due, late: due < now }];
   }).sort((left, right) => left.due - right.due);
@@ -132,11 +138,6 @@ function roundNotes(notes: readonly ApplicationNote[], interview: InterviewRound
 /** The end of a day on the user's clock; NaN for no day. */
 function lastMoment(day: string | null | undefined): number {
   return day ? Date.parse(`${day}T23:59:59.999`) : Number.NaN;
-}
-
-function offerAnswerBy(application: ApplicationRecord): number {
-  const { offer } = application as { offer?: { replyBy: string | null; decision: string } | null };
-  return application.status === "offer" && offer?.decision === "pending" ? lastMoment(offer.replyBy) : Number.NaN;
 }
 
 /** Midnight after today, or after a later day, on the user's clock. */
