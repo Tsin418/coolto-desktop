@@ -3,6 +3,7 @@ import type { WebContents } from "electron";
 
 import type { BrowserFieldWriteRecord, FileUploadOutcome } from "../../../browser/types.js";
 import { uploadFileInput } from "./browser-file-uploader.js";
+import { readFormSnapshot, waitForStillForm } from "./browser-upload-settle.js";
 import type { BrowserFieldWriteMeta } from "./browser-fill-log.js";
 
 
@@ -24,6 +25,7 @@ export async function uploadPageFile(
     target.webContents, fillId, target.origin, picker, registeredPaths,
   );
   if (outcome.cancelled) return { outcome };
+  await waitForStillForm(() => readFormSnapshot(target.webContents));
   const elementType: BrowserFieldWriteRecord["elementType"] = "input";
   return { outcome, record: {
     elementType, label, valueBefore: "", valueAfter: outcome.filenames.join("、"),

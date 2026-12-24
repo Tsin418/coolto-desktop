@@ -72,7 +72,7 @@ export const TYPE_SCRIPT = `
 `;
 
 /** Writes text and reports what the page holds afterwards, which can differ from what was typed. */
-export function buildFillScript(fillId: string, value: string): string {
+export function buildFillScript(fillId: string, value: string, offerSuggestions = false): string {
   const text = JSON.stringify(value);
   return `(async () => {
   ${FIELD_WRITE_SCRIPTS}
@@ -88,6 +88,11 @@ export function buildFillScript(fillId: string, value: string): string {
     if (el.readOnly || (isClipped(el) && visibleTrigger(el))) return { ok: false, reason: 'opens_a_list' };
   }
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { ok: false, reason: 'element_disabled' };
+  // A field that says it offers suggestions: its site often keeps only one that was picked from them.
+  if (${offerSuggestions} && el.tagName === 'INPUT' && [el, up(el), up(el) && up(up(el))].some((near) => near &&
+    /auto-?complete|typeahead|suggest|location-input/i.test(String(near.getAttribute('class') || '') + ' ' + el.id))) {
+    return { ok: false, reason: 'offers_suggestions' };
+  }
   const read = (item) => item.isContentEditable ? String(item.innerText || '') : String(item.value || '');
   try {
     const valueBefore = read(el);

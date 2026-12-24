@@ -76,16 +76,36 @@ export async function fillPageField(
     const outcome = date
       ? await pickCalendarDate(listPickerHost(contents, check), fillId, value, date) : null;
     if (outcome?.kind === "picked") return pickedMeta(outcome.picked);
-    const result = await runPageScript<WriteScriptResult>(
-      contents, buildFillScript(fillId, outcome?.text ?? value),
+    const pick = () => pickSuggestion(listPickerHost(contents, check), fillId, value);
+    const type = (offer: boolean) => runPageScript<WriteScriptResult>(
+      contents, buildFillScript(fillId, outcome?.text ?? value, offer),
     );
+    let result = await type(!date && value.trim() !== "");
+    const suggests = result?.reason === "offers_suggestions";
+    if (suggests) {
+      const suggested = await pick();
+      if (suggested) return pickedMeta(suggested);
+      result = await type(false);
+    }
     ensureOk(result, "fillField");
     if (value.trim() && result.valueAfter !== undefined && !result.valueAfter.trim()) {
+      // A field that drops text which was not picked from its suggestions: pick it.
+      const picked = !date && !suggests ? await pick() : null;
+      if (picked) return pickedMeta(picked);
       throw new Error("not_kept：页面没有保留输入的文字，字段仍为空。它可能是可搜索的列表，" +
         "请改用 browser_select_option；仍不行就留空并告诉用户自己填写");
     }
     return extractMeta(result, "input");
   });
+}
+
+/** The suggestion that says exactly `value`; null where the field turns out to offer no list at all. */
+async function pickSuggestion(host: ListPickerHost, fillId: string, value: string): Promise<PickedOption | null> {
+  try { return await pickListOption(host, fillId, value); } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (/^not_a_list|列表没有给出任何选项|^element_not_found/u.test(reason)) return null;
+    throw error;
+  }
 }
 
 /** Any list: native ones directly, lists and calendars the page draws itself by opening them. */

@@ -27,7 +27,9 @@ export const LAYER_SCRIPT = `
     for (const nested of roots(root)) found.push(...deepAll(nested, selector));
     return found;
   };
-  const isLayer = (el) => isFloating(el) || ['listbox', 'menu', 'grid', 'tree'].includes(el.getAttribute('role'));
+  const isLayer = (el) => isFloating(el) || ['listbox', 'menu', 'grid', 'tree'].includes(el.getAttribute('role')) ||
+    // Suggestions that push the page down instead of floating over it say so in their class.
+    /(?:^|[-_\\s])(?:dropdown|suggest(?:ions?)?|autocomplete|typeahead|results)(?:$|[-_\\s])/i.test(String(el.getAttribute('class') || ''));
   const layersNow = (field) => deepAll(document, '*').filter((el) => el.tagName !== 'INPUT' && isLayer(el) &&
     isSeen(el) && !inside(field, el) && !el.hasAttribute('data-coolto-agent-target'));
   const outermost = (layer, field) => {
@@ -76,8 +78,10 @@ const LIST_SCRIPT = `
   const textOf = (el) => labelText(el.innerText) || labelText(el.getAttribute('aria-label')) || labelText(el.getAttribute('title'));
   const topOf = (el) => Math.round(el.getBoundingClientRect().top);
   /** Entries by role; without roles, the rows the layer is made of. */
+  // "Loading" and "nothing found" are not answers: waiting goes on past them.
+  const NOTICE = /^(?:loading|searching|no (?:results?|options?|location|matches)|start typing|type to|加载中|搜索中|正在(?:加载|搜索)|暂无|无匹配)/i;
   const entriesOf = (layer) => {
-    const usable = (items) => items.filter((el) => isSeen(el) && textOf(el));
+    const usable = (items) => items.filter((el) => isSeen(el) && textOf(el) && !NOTICE.test(textOf(el)));
     const byRole = usable(deepAll(layer, '[role="option"],[role^="menuitem"],[role="treeitem"]'));
     if (byRole.length) return byRole;
     const items = usable(deepAll(layer, 'li')).filter((el) => !el.querySelector('li'));
