@@ -10,14 +10,15 @@ const PAGE = 100;
 const MAX_PAGES = 3;
 
 export const didiSource: JobSearchSource = {
-  id: "didi", name: NAME, home: "https://talent.didiglobal.com/social/list/1",
+  id: "didi", words: "zh", name: NAME, home: "https://talent.didiglobal.com/social/list/1",
   hosts: ["talent.didiglobal.com"], kinds: ["social"],
   skip: ({ city }) => regionOf(city) === "overseas" ? ELSEWHERE : undefined,
-  search: async ({ keyword }, read) => {
+  search: async ({ keyword }, read, options) => {
+    const pages = options?.once ? 1 : MAX_PAGES;
     const items: Record<string, unknown>[] = [];
     let total = 0;
     // The city is picked out here, so a search needs more than the first page of a common keyword.
-    for (let page = 1; page <= MAX_PAGES && (page === 1 || items.length < total); page += 1) {
+    for (let page = 1; page <= pages && (page === 1 || items.length < total); page += 1) {
       const query = new URLSearchParams({ page: String(page), size: String(PAGE), recruitType: "1", jobName: chineseKeyword(keyword) });
       const data = object(object(await read.json(
         `https://talent.didiglobal.com/recruit-portal-service/api/job/front/list?${query}`)).data);

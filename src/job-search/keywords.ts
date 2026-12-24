@@ -1,6 +1,7 @@
 /** One keyword in the words of each site, and how well a job answers it. */
 import { simplified } from "../jd/posting-traditional.js";
 import { ROLE_WORDS } from "./role-words.js";
+import { anotherKindOfProductJob, oneWord, unsaidInTitle } from "./synonyms.js";
 
 const HAN = /\p{Script=Han}/u;
 export const ONLY_IN_TEXT = 25;
@@ -9,13 +10,17 @@ const ANY_ROLE = new Set(["经理", "工程", "工程师", "专员", "主管", "
 
 /** "AI产品经理" → "ai product manager"; undefined when a part has no English name here. */
 export function englishKeyword(keyword: string): string | undefined {
-  return HAN.test(keyword) ? inEnglish(simplified(keyword)) : keyword.trim();
+  if (!HAN.test(keyword)) return keyword.trim();
+  const plain = simplified(keyword).trim();
+  // "服务端开发" has no entry of its own; the word it stands for has one.
+  return inEnglish(plain) ?? inEnglish(oneWord(plain.toLowerCase()));
 }
 
 /** "product manager" → "产品经理"; other English words ("Java", "iOS") are used in China as they are. */
 export function chineseKeyword(keyword: string): string {
   const text = keyword.trim().toLowerCase().replace(/\s+/gu, " ");
-  return ROLE_WORDS.find(([, en]) => en === text)?.[0] ?? simplified(keyword.trim());
+  const known = ROLE_WORDS.find(([, en]) => en === text) ?? ROLE_WORDS.find(([, en]) => en === oneWord(text));
+  return known?.[0] ?? simplified(keyword.trim());
 }
 
 function inEnglish(keyword: string): string | undefined {
@@ -50,15 +55,11 @@ export function namesRole(keyword: string): boolean {
  * Zero means that the job says nothing about it.
  */
 export function keywordScore(keyword: string, title: string, text: string): number {
-  const forms = [...new Set(keywordForms(keyword).map(oneSpelling))];
+  const forms = [...new Set(keywordForms(keyword).map(oneWord))];
   if (!forms.length) return 50;
-  const [name, body] = [title, text].map((part) => oneSpelling(simplified(part.toLowerCase()))) as [string, string];
-  return Math.max(...forms.map((form) => score(form, name, body)));
-}
-
-/** "Front-end", "front end" and "frontend" are one word to a person who looks for it. */
-function oneSpelling(text: string): string {
-  return text.replace(/\b(front|back)[\s-]end\b/gu, "$1end").replace(/\bfull-?stack\b/gu, "full stack").replace(/\be-commerce\b/gu, "ecommerce");
+  const [name, body] = [title, text].map((part) => oneWord(simplified(part.toLowerCase()))) as [string, string];
+  const best = Math.max(...forms.map((form) => score(form, name + unsaidInTitle(name), body)));
+  return anotherKindOfProductJob(simplified(keyword.trim().toLowerCase()), name) ? Math.min(best, 55) : best;
 }
 
 function score(form: string, title: string, text: string): number {

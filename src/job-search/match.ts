@@ -1,5 +1,5 @@
 /** Local filter and order of published jobs. No model is asked. */
-import { placeMatch } from "./cities.js";
+import { placeMatch, wantsRemote } from "./cities.js";
 import { keywordScore } from "./keywords.js";
 import type { FoundJob, JobKind } from "./types.js";
 
@@ -34,7 +34,7 @@ function match(job: FoundJob, { keyword, city, kind }: JobFilter, now: number): 
   if (kind === "social" && firstJob && !FIRST_JOB.test(keyword)) return undefined;
   if (kind === "campus" && !firstJob && !["ncss", "baidu"].includes(job.source)) return undefined;
   // A remote job names who may take it, not where the desk is; its source was asked for the region.
-  const place = kind === "remote" ? "city" : placeMatch(job.location, city);
+  const place = kind === "remote" || (job.remote && wantsRemote(city)) ? "city" : placeMatch(job.location, city);
   if (place === "none") return undefined;
   const score = keywordScore(keyword, job.title, job.text);
   return score > 0 ? { job, score, unsureOfPlace: place === "wide", alsoOn: [] } : undefined;

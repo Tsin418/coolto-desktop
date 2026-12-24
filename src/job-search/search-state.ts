@@ -11,6 +11,8 @@ export interface SavedSearchState {
   watch: boolean;
   companies: FollowedCompany[];
   dismissed: string[];
+  /** Jobs whose text the user has opened. */
+  viewed: string[];
 }
 
 /** Everything the file keeps apart from the companies: what a backup carries of it. */
@@ -40,7 +42,7 @@ export interface SearchStateStore {
 export const MAX_DISMISSED = 2_000;
 
 export function emptySearchState(): SavedSearchState {
-  return { version: 1, lastQuery: null, companyFilter: { keyword: "", city: "" }, watch: true, companies: [], dismissed: [] };
+  return { version: 1, lastQuery: null, companyFilter: { keyword: "", city: "" }, watch: true, companies: [], dismissed: [], viewed: [] };
 }
 
 /** A file of another version, or a damaged one, loses only what cannot be read. */
@@ -55,6 +57,7 @@ export function savedSearchState(value: unknown): SavedSearchState {
     watch: state.watch !== false,
     companies: (Array.isArray(state.companies) ? state.companies : []).filter(isCompany).slice(0, MAX_FOLLOWED),
     dismissed: texts(state.dismissed).slice(-MAX_DISMISSED),
+    viewed: texts(state.viewed).slice(-MAX_DISMISSED),
   };
 }
 

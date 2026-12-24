@@ -11,6 +11,6 @@ export function createJobSearchService(
   return new JobSearchService({
     fetcher: jobFetcher, search: new JobSearch(jobFetcher), boards: companyBoards,
     store: new ElectronSearchStateStore(services.apiBaseUrl, services.ownerId),
-    library: services.jds, isOpen, onChanged,
+    library: services.jds, applications: services.applications, isOpen, onChanged,
   });
 }

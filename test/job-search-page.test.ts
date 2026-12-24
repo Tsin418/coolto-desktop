@@ -16,9 +16,9 @@ const NOW = Date.parse("2026-12-24T12:00:00");
 const job = (id: string, more: Partial<FoundJobView> = {}): FoundJobView => ({
   id, title: "产品经理", company: "青禾", location: "上海", remote: false, pay: null, sourceId: "tencent", sourceName: "腾讯招聘",
   alsoOn: [], updatedAt: "2026-12-23T00:00:00Z", closesAt: null, url: `https://example.com/${id}`, notice: null,
-  unsureOfPlace: false, isNew: false, dismissed: false, jdId: null, ...more,
+  unsureOfPlace: false, isNew: false, dismissed: false, jdId: null, applied: false, viewed: false, years: null, match: null, ...more,
 });
-const result = (query: JobSearchQuery, jobs: FoundJobView[], done = true): JobSearchResult => ({ query, sources: [], jobs, done });
+const result = (query: JobSearchQuery, jobs: FoundJobView[], done = true): JobSearchResult => ({ query, sources: [], jobs, done, elsewhere: 0 });
 const STATE: JobSearchState = {
   lastQuery: null, companies: [], companyFilter: { keyword: "", city: "" }, knownCompanies: [], knownCompaniesCheckedOn: "2026-12-24",
   watch: true, checking: false,
@@ -46,9 +46,9 @@ test("the list is narrowed on this computer; a job without a date is not hidden 
   const jobs = [job("new"), job("old", { updatedAt: "2026-10-01T00:00:00Z" }), job("undated", { updatedAt: null }),
     job("away", { dismissed: true }), job("didi", { sourceId: "didi" })];
   const ids = (filter: Parameters<typeof shownJobs>[1]) => shownJobs(jobs, filter, "", NOW).map(({ id }) => id);
-  assert.deepEqual(ids({ updated: "any", source: "", dismissed: false }), ["new", "old", "undated", "didi"]);
-  assert.deepEqual(ids({ updated: "7", source: "", dismissed: false }), ["new", "undated", "didi"]);
-  assert.deepEqual(ids({ updated: "any", source: "didi", dismissed: true }), ["didi"]);
+  assert.deepEqual(ids({ updated: "any", years: "any", pay: "any", source: "", dismissed: false }), ["new", "old", "undated", "didi"]);
+  assert.deepEqual(ids({ updated: "7", years: "any", pay: "any", source: "", dismissed: false }), ["new", "undated", "didi"]);
+  assert.deepEqual(ids({ updated: "any", years: "any", pay: "any", source: "didi", dismissed: true }), ["didi"]);
 });
 
 test("the first visit starts from the wanted job in the profile and asks no site", async () => {
@@ -219,7 +219,7 @@ test("coming back to the page shows the last search again and asks no site", asy
 
 test("a job found on two sites is in the list of either, as the numbers of the sites say", () => {
   const jobs = [job("a"), job("b", { alsoOn: ["滴滴招聘"] }), job("c", { sourceId: "didi", sourceName: "滴滴招聘" })];
-  const filter = { updated: "any", source: "didi", dismissed: false } as const;
+  const filter = { updated: "any", years: "any", pay: "any", source: "didi", dismissed: false } as const;
   assert.deepEqual(shownJobs(jobs, filter, "滴滴招聘", NOW).map(({ id }) => id), ["b", "c"]);
 });
 

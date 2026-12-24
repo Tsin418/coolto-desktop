@@ -8,7 +8,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
   const job = (id: string, title: string, company: string, location: string, days: number, more: Partial<FoundJobView> = {}): FoundJobView => ({
     id, title, company, location, remote: false, pay: null, sourceId: "tencent", sourceName: "腾讯招聘", alsoOn: [],
     updatedAt: ago(days), closesAt: null, url: `https://example.com/jobs/${id}`, notice: null, unsureOfPlace: false,
-    isNew: false, dismissed: false, jdId: null, ...more,
+    isNew: false, dismissed: false, jdId: null, applied: false, viewed: false, years: null, match: null, ...more,
   });
   const jobs = [
     job("demo:1", "AI 产品经理", "云杉智能", "上海", 1),
@@ -32,7 +32,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
   };
   const all = () => [...jobs, ...state.companies.flatMap((company) => company.jobs)];
   const result = (query: JobSearchQuery): JobSearchResult => ({
-    query, jobs: jobs.map((item) => ({ ...item })), done: true,
+    query, jobs: jobs.map((item) => ({ ...item })), done: true, elsewhere: 0,
     sources: ([["tencent", "腾讯招聘", 2], ["didi", "滴滴招聘", 1], ["workable", "Workable", 1],
       ["baidu", "百度招聘", 0, "太久没有回应，请稍后再试"]] as const).map(([id, name, kept, problem]) => ({
       id, name, home: "https://example.com/", moreUrl: "https://example.com/search", state: problem ? "failed" as const : "done" as const,

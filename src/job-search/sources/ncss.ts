@@ -9,13 +9,13 @@ const SITE = "https://www.ncss.cn/student/jobs";
 
 /** The state platform for graduates. `offset` is a page number, and 20 is the most one page holds. */
 export const ncssSource: JobSearchSource = {
-  id: "ncss", name: NAME, home: `${SITE}/index.html`,
+  id: "ncss", words: "zh", name: NAME, home: `${SITE}/index.html`,
   hosts: ["www.ncss.cn"], kinds: ["campus"],
   skip: ({ city }) => ["hongkong", "overseas"].includes(regionOf(city)) ? ELSEWHERE
     : placesIn(city).length === 1 && !areaCode(city) ? "这里认不出这个城市，可以改填省份" : undefined,
   moreUrl: (query) => `${SITE}/index.html?${parameters(query)}`,
-  search: async (query, read) => {
-    const pages = await Promise.all([1, 2].map(async (page) =>
+  search: async (query, read, options) => {
+    const pages = await Promise.all((options?.once ? [1] : [1, 2]).map(async (page) =>
       object(object(await read.json(`${SITE}/jobslist/ajax/?${parameters(query)}&offset=${page}&limit=20`)).data)));
     // A row names only the province, but every row is of the city that was asked for.
     const city = onlyCity(query.city);

@@ -3,9 +3,11 @@ import { Globe, Link2 } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { JobPageLink } from "@desktop/types";
+import type { PostingPart } from "../../../../jd/several-postings";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
 import JdBatchChoices from "./JdBatchChoices.vue";
+import JdPartChoices from "./JdPartChoices.vue";
 
 const props = defineProps<{
   /** The link that can be read, when the form holds nothing else. */
@@ -15,15 +17,16 @@ const props = defineProps<{
   failedLink?: string | undefined;
   browserHelps?: boolean;
   /** The jobs to choose from: links on a page, or parts of the text. */
-  choices: ReadonlyArray<{ title: string } | JobPageLink>;
+  choices: ReadonlyArray<PostingPart | JobPageLink>;
   chosen?: number | undefined;
 }>();
-const emit = defineEmits<{ read: [url: string]; choose: [index: number]; saved: []; opened: [] }>();
+const emit = defineEmits<{ read: [url: string]; choose: [index: number]; saved: []; done: []; opened: [] }>();
 async function openInBrowser(url: string): Promise<void> {
   await openPresentedBrowser(desktopApi, { url });
   emit("opened");
 }
 const links = computed(() => props.choices.filter((choice): choice is JobPageLink => "url" in choice));
+const parts = computed(() => props.choices.filter((choice): choice is PostingPart => "text" in choice));
 </script>
 
 <template>
@@ -38,10 +41,7 @@ const links = computed(() => props.choices.filter((choice): choice is JobPageLin
       </button>
     </div>
     <JdBatchChoices v-if="links.length" :links="links" :reading="reading" @choose="emit('choose', $event)" @saved="emit('saved')" />
-    <ul v-else-if="choices.length" class="jd-source-choices app-scrollbar" :aria-label="$t('选择岗位')">
-      <li v-for="(choice, index) in choices" :key="index">
-        <button type="button" :aria-pressed="index === chosen" :disabled="reading" @click="emit('choose', index)">{{ choice.title }}</button>
-      </li>
-    </ul>
+    <JdPartChoices v-else-if="parts.length" :parts="parts" :chosen="chosen" :reading="reading"
+      @choose="emit('choose', $event)" @saved="emit('saved')" @done="emit('done')" />
   </div>
 </template>

@@ -1,6 +1,8 @@
 /** The job search of one user: asks public sources, keeps followed companies, saves what is picked. */
+import { savedApplications, type ApplicationPages } from "../../../inbox-signals/saved-applications.js";
 import type { CompanyBoards } from "../../../job-search/board-reader.js";
 import { placeMatch } from "../../../job-search/cities.js";
+import { keywordScore } from "../../../job-search/keywords.js";
 import { JobSourceError, type PoliteJobFetcher } from "../../../job-search/job-reader.js";
 import { JOB_GONE } from "../../../job-search/job-text.js";
 import { failureText, type JobSearch, type SearchSnapshot } from "../../../job-search/search.js";
@@ -10,7 +12,7 @@ import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FoundJobView, JobBoardView, JobSearchResult, JobSearchState, SaveFoundJobsResult } from "../../shared/types.js";
 import { companyName, FollowedCompanyChecks } from "./followed-company-checks.js";
 import { boardView, jobView, resultView, stateView, type ViewContext } from "./job-search-views.js";
-import { savedJobsByUrl, saveFoundJobs, type JobLibrary } from "./saved-jobs.js";
+import { savedMarks, saveFoundJobs, type JobLibrary } from "./saved-jobs.js";
 import { SearchStateHolder } from "./search-state-holder.js";
 
 export interface JobSearchDeps {
@@ -19,6 +21,8 @@ export interface JobSearchDeps {
   fetcher: PoliteJobFetcher;
   store: SearchStateStore;
   library: JobLibrary;
+  /** Recorded applications, so that a job is not applied to twice by mistake. */
+  applications?: ApplicationPages<{ jdId: string | null; pendingConfirmation: boolean }>;
   /** False once this user's data was cleared or closed: nothing may be written any more. */
   isOpen(): boolean;
   onChanged(state: JobSearchState): void;
@@ -37,7 +41,7 @@ export class JobSearchService {
   #saving: Promise<unknown> = Promise.resolve();
   #running: AbortController | undefined;
   /** What is saved and put away right now; a search that is still running shows it too. */
-  #context: ViewContext = { jdIdOf: () => null, dismissed: new Set() };
+  #context: ViewContext = { jdIdOf: () => null, appliedTo: () => false, dismissed: new Set(), viewed: new Set() };
   /** The latest search, for a page that is opened again. */
   #last: { query: JobSearchQuery; snapshot: SearchSnapshot } | undefined;
 
@@ -83,7 +87,13 @@ export class JobSearchService {
     const query = this.#last?.query;
     const city = !jobSearchSource(job.source) ? state.companyFilter.city : query && query.kind !== "remote" ? query.city : "";
     const unsureOfPlace = placeMatch(job.location, city) === "wide";
-    return { job: jobView(job, await this.#look(state), { unsureOfPlace }), text: job.text };
+    // Remembered for the next time; the text is shown even when it cannot be written down.
+    if (!state.viewed.includes(job.id)) {
+      await this.#state.change((now) => ({ ...now, viewed: [...now.viewed, job.id].slice(-MAX_DISMISSED) })).catch(() => undefined);
+    }
+    const score = query && jobSearchSource(job.source) ? keywordScore(query.keyword, job.title, job.text) : undefined;
+    const context = await this.#look(await this.#state.load());
+    return { job: jobView(job, context, { unsureOfPlace, ...(score === undefined ? {} : { score }) }), text: job.text };
   }
 
   /** One after the other: a job that is being saved is known to the next request. */
@@ -177,7 +187,14 @@ export class JobSearchService {
   }
 
   async #look(state: SavedSearchState): Promise<ViewContext> {
-    this.#context = { jdIdOf: await savedJobsByUrl(this.deps.library, this.#sameAsSaved), dismissed: new Set(state.dismissed) };
+    const source = this.deps.applications;
+    const applications = source ? await savedApplications(source).catch(() => []) : [];
+    // One that may or may not have been sent is not called applied.
+    const applied = new Set(applications.flatMap(({ jdId, pendingConfirmation }) => jdId && !pendingConfirmation ? [jdId] : []));
+    this.#context = {
+      ...await savedMarks(this.deps.library, applied, this.#sameAsSaved),
+      dismissed: new Set(state.dismissed), viewed: new Set(state.viewed),
+    };
     return this.#context;
   }
 

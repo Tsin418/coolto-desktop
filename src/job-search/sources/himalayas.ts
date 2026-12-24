@@ -8,7 +8,7 @@ const NAME = "Himalayas";
 
 /** Remote jobs. Its terms: name the source, and send applicants to the address it gives. */
 export const himalayasSource: JobSearchSource = {
-  id: "himalayas", name: NAME, home: "https://himalayas.app/jobs",
+  id: "himalayas", words: "en", name: NAME, home: "https://himalayas.app/jobs",
   hosts: ["himalayas.app"], kinds: ["remote"],
   skip: ({ keyword }) => englishKeyword(keyword) ? undefined : "这里要用英文关键词搜索",
   search: async (query, read) => {

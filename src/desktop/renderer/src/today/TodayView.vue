@@ -9,6 +9,7 @@ import MailFoundNotices from "../mail/MailFoundNotices.vue";
 import { trackerNow } from "../tracker/tracker-clock";
 import TodayDeadlines from "./TodayDeadlines.vue";
 import TodayDoneBar from "./TodayDoneBar.vue";
+import TodayCompanyNews from "./TodayCompanyNews.vue";
 import TodayFollowUps from "./TodayFollowUps.vue";
 import TodayInterviews from "./TodayInterviews.vue";
 import TodayJobs from "./TodayJobs.vue";
@@ -103,6 +104,7 @@ function go(): void {
         <MailFoundNotices :api="desktopApi" :now="trackerNow" :offer="setup.hasApplications" @open="emit('pasteNotice', $event)" />
         <TodayWrapUp v-if="agenda.wrapUp" :wrap-up="agenda.wrapUp" :busy="busy" :now="trackerNow"
           @open="emit('openApplication', $event)" @close="actions.wrapUp" />
+        <TodayCompanyNews @open="emit('findJobs')" />
         <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow"
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"
