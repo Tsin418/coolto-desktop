@@ -62,7 +62,7 @@ The sidebar follows the order of a job search, with the chat history below:
   ![A match report: a total of 89.6, the scores for skills, experience, education and overall impression, and for each strength the sentence from your experiences it is based on](docs/images/match-report-en.png)
 
 - **Apply**: one panel shows what the posting asks for, lets you choose how to apply and which resume to use, and drafts a greeting or an email, then opens the application page or your mail program. Sending and submitting are your own clicks; afterwards choose "I applied" to keep a record. With several saved jobs you can apply in a row: once one is recorded the next one opens, and you can close the panel and continue later.
-- **Built-in browser**: on an application form, choose "Fill in this form" and accept or reject each value it filled; it also lists what is left for you. A form embedded from another site can be opened on its own to be filled. Submitting and agreeing to terms are your own clicks.
+- **Built-in browser**: on an application form, choose "Fill in this form" and accept or reject each value it filled; it also lists what is left for you. A form embedded from another site can be opened on its own to be filled. Submitting and agreeing to terms are your own clicks; after you submit, one click records the application.
 
   ![The built-in browser: an application form on a careers page has been filled in, each field has accept and reject buttons, and the form is not submitted](docs/images/agent-browser-en.png)
 
