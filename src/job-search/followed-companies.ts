@@ -19,8 +19,10 @@ export interface FollowedCompany {
   problem: string | null;
   /** All open jobs of the board, when it says how many. */
   open: number | null;
-  /** The open jobs that answer the filter. */
+  /** The open jobs that answer the filter, new ones first; at most `MAX_JOBS` of them. */
   jobs: FoundJob[];
+  /** How many answer the filter in all. */
+  fitting: number;
   newIds: string[];
   /** Every job seen here before; only another one is new. */
   knownIds: string[];
@@ -36,7 +38,7 @@ const KEPT_TEXT = 3_000;
 
 export function followed(input: Pick<FollowedCompany, "id" | "provider" | "sourceKey" | "company">, now: string): FollowedCompany {
   return {
-    ...input, followedAt: now, checkedAt: null, problem: null, open: null, jobs: [], newIds: [], knownIds: [], askedFor: null,
+    ...input, followedAt: now, checkedAt: null, problem: null, open: null, jobs: [], fitting: 0, newIds: [], knownIds: [], askedFor: null,
   };
 }
 
@@ -46,11 +48,14 @@ export function withReading(company: FollowedCompany, page: BoardPage, filter: C
   const firstLook = company.checkedAt === null || askedFor !== company.askedFor;
   const known = new Set(company.knownIds);
   const byTitle = namesRole(filter.keyword);
-  const jobs = matchJobs(page.jobs, filter, now.getTime()).filter(({ score }) => !byTitle || score > ONLY_IN_TEXT).slice(0, MAX_JOBS).map(({ job }) => shortened(job));
+  const fitting = matchJobs(page.jobs, filter, now.getTime()).filter(({ score }) => !byTitle || score > ONLY_IN_TEXT).map(({ job }) => job);
   const stillNew = new Set(company.newIds);
+  const isNew = ({ id }: FoundJob) => stillNew.has(id) || (!firstLook && !known.has(id));
+  // A new job is what the user follows the company for, so a long list never cuts it off.
+  const jobs = [...fitting.filter(isNew), ...fitting.filter((job) => !isNew(job))].slice(0, MAX_JOBS);
   return {
-    ...company, checkedAt: now.toISOString(), problem: null, open: page.total ?? company.open, jobs, askedFor,
-    newIds: jobs.map(({ id }) => id).filter((id) => stillNew.has(id) || (!firstLook && !known.has(id))),
+    ...company, checkedAt: now.toISOString(), problem: null, open: page.total ?? company.open, askedFor,
+    jobs: jobs.map(shortened), fitting: fitting.length, newIds: jobs.filter(isNew).map(({ id }) => id),
     knownIds: [...new Set([...page.jobs.map(({ id }) => id), ...company.knownIds])].slice(0, MAX_KNOWN),
   };
 }

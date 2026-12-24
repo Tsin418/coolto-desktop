@@ -1,57 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { JdFormInput, JdWriteProposal } from "../src/jd/library-types.js";
-import { findDuplicateJd } from "../src/jd/duplicates.js";
 import { CompanyBoards } from "../src/job-search/board-reader.js";
 import { JobSourceError, PoliteJobFetcher } from "../src/job-search/job-reader.js";
-import { JobSearch } from "../src/job-search/search.js";
-import type { SavedSearchState } from "../src/job-search/search-state.js";
 import { scheduleChecks } from "../src/desktop/main/job-search/check-schedule.js";
 import { dismissInput, idsInput, searchInput } from "../src/desktop/main/job-search/job-search-input.js";
-import { JobSearchService } from "../src/desktop/main/job-search/job-search-service.js";
 import { desktopErrorMessage } from "../src/desktop/renderer/src/chat/desktop-error-message.js";
-import type { JobSearchResult, JobSearchState } from "../src/desktop/shared/types.js";
-import { fakeJobSites, fixture } from "./support/job-source-fixtures.js";
-
-type Library = ConstructorParameters<typeof JobSearchService>[0]["library"];
-
-function jobLibrary() {
-  const items: Array<JdFormInput & { id: string }> = [];
-  const prepared = new Map<string, JdFormInput>();
-  const library = {
-    listJds: async () => ({ items }),
-    proposals: {
-      prepareCreate: async (input: JdFormInput) => {
-        const id = `proposal-${prepared.size}`;
-        prepared.set(id, input);
-        return { id, duplicate: findDuplicateJd(input, items) } as JdWriteProposal;
-      },
-      execute: async (id: string) => {
-        const jd = { ...prepared.get(id)!, id: `jd-${items.length + 1}` };
-        items.push(jd);
-        return { jdId: jd.id, title: jd.title, kind: "create" as const };
-      },
-    },
-  } as unknown as Library;
-  return { items, library };
-}
-
-function setup(replies: Parameters<typeof fakeJobSites>[0], page = "<html></html>") {
-  const clock = { now: new Date("2026-12-24T08:00:00Z") };
-  const sites = fakeJobSites(replies);
-  const jobs = jobLibrary();
-  const stored: { value?: SavedSearchState } = {};
-  const changes: JobSearchState[] = [];
-  const open = { value: true };
-  const make = () => new JobSearchService({
-    fetcher: sites.fetcher, search: new JobSearch(sites.fetcher, () => clock.now.getTime()),
-    boards: new CompanyBoards(sites.fetcher, async (url) => ({ url: new URL(url), body: page, cut: false }), () => clock.now.getTime()),
-    store: { read: async () => structuredClone(stored.value), write: async (state) => { stored.value = structuredClone(state); } },
-    library: jobs.library, isOpen: () => open.value, onChanged: (state) => { changes.push(state); }, now: () => clock.now,
-  });
-  return { clock, sites, jobs, stored, changes, open, make, service: make() };
-}
+import type { JobSearchResult } from "../src/desktop/shared/types.js";
+import { setup } from "./support/job-search-setup.js";
+import { fixture } from "./support/job-source-fixtures.js";
 
 const QUERY = { keyword: "产品经理", city: "", kind: "social" } as const;
 const ALL_SOCIAL = [

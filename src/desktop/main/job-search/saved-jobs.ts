@@ -1,8 +1,10 @@
 /** Turns published jobs into saved ones, through the same proposals as a job the user types in. */
 import type { JdRecord } from "../../../api/types.js";
-import type { JdFormInput } from "../../../jd/library-types.js";
+import { findDuplicateJd } from "../../../jd/duplicates.js";
+import type { JdFormInput, JdWriteProposal } from "../../../jd/library-types.js";
 import { splitRequirementLines } from "../../../jd/requirement-lines.js";
 import { normalizeJdSourceUrl } from "../../../jd/source.js";
+import { placeMatch } from "../../../job-search/cities.js";
 import type { FoundJob } from "../../../job-search/types.js";
 import type { SaveFoundJobsResult } from "../../shared/types.js";
 import type { JdProposalService } from "../jd-library/jd-proposal-service.js";
@@ -18,9 +20,12 @@ export async function saveFoundJobs(
   const result: SaveFoundJobsResult = { saved: [], existing: [], failed: [] };
   for (const job of jobs) {
     try {
+      const items = await savedJds(library);
+      const known = savedFrom(job.url, items);
+      if (known) { result.existing.push({ id: job.id, jdId: known }); continue; }
       const proposal = await library.proposals.prepareCreate(jobForm(await complete(job)));
-      const known = proposal.duplicate && await isSameJob(job, proposal.duplicate, library) ? proposal.duplicate.jdId : undefined;
-      if (known) result.existing.push({ id: job.id, jdId: known });
+      const same = proposal.duplicate && isSameJob(job, proposal.duplicate, items);
+      if (same) result.existing.push({ id: job.id, jdId: proposal.duplicate!.jdId });
       else result.saved.push({ id: job.id, jdId: (await library.proposals.execute(proposal.id)).jdId });
     } catch (error) {
       result.failed.push({ id: job.id, title: job.title, message: explain(error) });
@@ -38,21 +43,41 @@ export function jobForm(job: FoundJob): JdFormInput {
   };
 }
 
-/** Large companies open one title in several cities; those are different jobs. */
-async function isSameJob(job: FoundJob, duplicate: { jdId: string; reason: string }, library: JobLibrary): Promise<boolean> {
-  if (duplicate.reason !== "same_title_company") return true;
-  const { items } = await library.listJds({ limit: 500, includeArchived: true });
-  const place = items.find(({ id }) => id === duplicate.jdId)?.location?.trim();
-  return !place || !job.location || place === job.location;
+/** The saved job with this very address, whatever else the two have in common with others. */
+function savedFrom(url: string, items: readonly JdRecord[]): string | undefined {
+  return findDuplicateJd({ title: "", company: null, rawText: "", sourceUrl: url }, items)?.jdId;
 }
 
-/** Saved jobs by the address they came from. */
-export async function savedJobsByUrl(library: JobLibrary): Promise<(url: string) => string | null> {
-  const { items } = await library.listJds({ limit: 500, includeArchived: true });
+/**
+ * Large companies open one title, often with one text, in several cities or teams. Each opening has
+ * an address of its own on their site, and applying to the wrong one would be worse than a double.
+ */
+function isSameJob(job: FoundJob, duplicate: NonNullable<JdWriteProposal["duplicate"]>, items: readonly JdRecord[]): boolean {
+  const saved = items.find(({ id }) => id === duplicate.jdId);
+  if (!saved || duplicate.reason === "same_url") return true;
+  if (saved.sourceUrl && hostOf(saved.sourceUrl) === hostOf(job.url)) return false;
+  return !saved.location || !job.location || placeMatch(saved.location, job.location) !== "none";
+}
+
+/** Saved jobs by the address they came from; `others` are addresses that turned out to be the same job. */
+export async function savedJobsByUrl(library: JobLibrary, others: ReadonlyMap<string, string>): Promise<(job: Pick<FoundJob, "id" | "url">) => string | null> {
+  const items = await savedJds(library);
+  const ids = new Set(items.map(({ id }) => id));
   const byUrl = new Map(items.flatMap(({ id, sourceUrl }) => sourceUrl ? [[address(sourceUrl), id] as const] : []));
-  return (url) => byUrl.get(address(url)) ?? null;
+  return ({ id, url }) => {
+    const other = others.get(id);
+    return byUrl.get(address(url)) ?? (other && ids.has(other) ? other : null);
+  };
+}
+
+async function savedJds(library: JobLibrary): Promise<JdRecord[]> {
+  return (await library.listJds({ limit: 500, includeArchived: true })).items;
 }
 
 function address(url: string): string {
   try { return normalizeJdSourceUrl(url) ?? url; } catch { return url; }
+}
+
+function hostOf(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./u, ""); } catch { return url; }
 }

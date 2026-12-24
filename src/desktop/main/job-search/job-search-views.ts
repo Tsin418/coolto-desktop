@@ -11,7 +11,7 @@ import type { FollowedCompanyView, FoundJobView, JobBoardView, JobSearchResult, 
 const MAX_APPLY_HOSTS = 3;
 
 export interface ViewContext {
-  jdIdOf(url: string): string | null;
+  jdIdOf(job: Pick<FoundJob, "id" | "url">): string | null;
   dismissed: ReadonlySet<string>;
 }
 
@@ -22,7 +22,7 @@ export function jobView(
     id: job.id, title: job.title, company: job.company, location: job.location, remote: job.remote, pay: job.pay,
     sourceId: job.source, sourceName: job.sourceName, alsoOn: extra.alsoOn ?? [], updatedAt: job.updatedAt, closesAt: job.closesAt,
     url: job.url, notice: job.notice, unsureOfPlace: extra.unsureOfPlace ?? false, isNew: extra.isNew ?? false,
-    dismissed: context.dismissed.has(job.id), jdId: context.jdIdOf(job.url),
+    dismissed: context.dismissed.has(job.id), jdId: context.jdIdOf(job),
   };
 }
 
@@ -48,7 +48,7 @@ function companyView(company: FollowedCompany, context: ViewContext): FollowedCo
   const jobs = company.jobs.map((job) => jobView(job, context, { isNew: isNew.has(job.id) }));
   return {
     id: company.id, company: company.company, system: board.name, pageUrl: board.pageUrl(company.sourceKey),
-    checkedAt: company.checkedAt, problem: company.problem, open: company.open, jobs,
+    checkedAt: company.checkedAt, problem: company.problem, open: company.open, jobs, fitting: company.fitting ?? jobs.length,
     newCount: jobs.filter((job) => job.isNew && !job.dismissed && !job.jdId).length,
   };
 }

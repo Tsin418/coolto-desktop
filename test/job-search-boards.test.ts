@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { boardAddress, boardInPage, isSourceKey, type BoardProvider } from "../src/job-search/boards/board-address.js";
+import { CompanyBoards } from "../src/job-search/board-reader.js";
 import { JOB_BOARDS } from "../src/job-search/boards/index.js";
 import { KNOWN_COMPANIES } from "../src/job-search/company-list.js";
 import { fakeJobSites, fixture } from "./support/job-source-fixtures.js";
@@ -112,4 +113,11 @@ test("each built-in company has an address that leads back to it", () => {
   for (const { name, provider, sourceKey } of KNOWN_COMPANIES) {
     assert.deepEqual(boardAddress(JOB_BOARDS[provider].pageUrl(sourceKey)), { provider, sourceKey }, name);
   }
+});
+
+test("the name of a known company is enough; another name says what to paste", async () => {
+  const boards = new CompanyBoards(fakeJobSites([]).fetcher, async () => assert.fail("no page is asked for a name"));
+  assert.deepEqual(await boards.locate("bosch"), await boards.locate("博世 Bosch"));
+  assert.equal((await boards.locate("Riot Games")).sourceKey, "riotgames");
+  await assert.rejects(boards.locate("字节跳动"), { message: "请粘贴招聘页的网址，只写公司名找不到" });
 });

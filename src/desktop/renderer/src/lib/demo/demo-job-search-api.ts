@@ -26,7 +26,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
     ],
     companies: [{
       id: "greenhouse/harborlabs", company: "Harbor Labs", system: "Greenhouse", pageUrl: "https://job-boards.greenhouse.io/harborlabs",
-      checkedAt: ago(0), problem: null, open: 42, newCount: 1,
+      checkedAt: ago(0), problem: null, open: 42, fitting: 1, newCount: 1,
       jobs: [job("demo:6", "Senior Product Manager", "Harbor Labs", "Shanghai", 0, { sourceId: "greenhouse/harborlabs", sourceName: "Greenhouse", isNew: true })],
     }],
   };

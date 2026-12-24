@@ -1,5 +1,6 @@
 /** One search over all sources at once. Each answers in its own time, and one that fails stops nobody. */
 import { JobSourceError, type PoliteJobFetcher } from "./job-reader.js";
+import { SITE_CHANGED } from "./job-text.js";
 import { matchJobs, type MatchedJob } from "./match.js";
 import { sourcesFor } from "./sources/index.js";
 import type { FoundJobs, JobSearchQuery, JobSearchSource, SourceReport } from "./types.js";
@@ -30,6 +31,7 @@ export class JobSearch {
   ) {}
 
   public async run(query: JobSearchQuery, options: SearchOptions = {}): Promise<SearchSnapshot> {
+    options.signal?.throwIfAborted();
     const sources = this.sources(query.kind);
     const found = new Map<string, FoundJobs>();
     const reports = sources.map((source): SourceReport => {
@@ -56,7 +58,7 @@ export class JobSearch {
         found.set(source.id, result);
         Object.assign(report, { state: "done", total: result.total, readAt: new Date(answer.at).toISOString() });
       } catch (error) {
-        Object.assign(report, { state: "failed", message: failureText(error) });
+        Object.assign(report, { state: "failed", message: sourceFailure(error) });
       }
       if (!options.signal?.aborted) options.onProgress?.(snapshot());
     }));
@@ -77,6 +79,11 @@ export class JobSearch {
     answer.found.catch(() => { if (this.#answers.get(key) === answer) this.#answers.delete(key); });
     return answer;
   }
+}
+
+/** The address of a source is ours, so a missing page is not something the user could correct. */
+function sourceFailure(error: unknown): string {
+  return error instanceof JobSourceError && (error.status === 404 || error.status === 410) ? SITE_CHANGED : failureText(error);
 }
 
 /** Only our own words reach the user; whatever else went wrong is not something they can act on. */

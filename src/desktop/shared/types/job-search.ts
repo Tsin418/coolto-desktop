@@ -45,7 +45,10 @@ export interface FollowedCompanyView {
   checkedAt: string | null;
   problem: string | null;
   open: number | null;
+  /** The jobs that answer "only show"; a long list is cut, new ones come first. */
   jobs: FoundJobView[];
+  /** How many answer it in all. */
+  fitting: number;
   newCount: number;
 }
 

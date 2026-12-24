@@ -1,7 +1,9 @@
 /** Reads the jobs of one company from its own recruiting system. */
 import { boardAddress, boardInPage, isSourceKey, type BoardAddress, type BoardProvider } from "./boards/board-address.js";
 import { JOB_BOARDS, type BoardPage, type BoardQuery } from "./boards/index.js";
+import { KNOWN_COMPANIES } from "./company-list.js";
 import { JobSourceError, refusal, type PoliteJobFetcher } from "./job-reader.js";
+import { JOB_GONE } from "./job-text.js";
 import type { FoundJob, JobReader } from "./types.js";
 
 /** Reads a page of any public address, with every hop checked; see src/net. */
@@ -29,6 +31,10 @@ export class CompanyBoards {
     if (direct) return direct;
     const text = address.trim();
     if (!text) throw new Error("请填写公司招聘页的网址");
+    // Typing the name is the first thing many people try.
+    const known = KNOWN_COMPANIES.find(({ name }) => namesOf(name).includes(text.toLowerCase()));
+    if (known) return { provider: known.provider, sourceKey: known.sourceKey };
+    if (!/^[^\s.]+(?:\.[^\s.]+)+/u.test(text)) throw new Error("请粘贴招聘页的网址，只写公司名找不到");
     const page = await this.readPage(/^https?:\/\//iu.test(text) ? text.replace(/^http:/iu, "https:") : `https://${text}`)
       .catch((cause: unknown) => { throw careersPageProblem(cause); });
     const found = boardAddress(page.url.toString()) ?? boardInPage(page.body);
@@ -41,15 +47,28 @@ export class CompanyBoards {
 
   public read(provider: BoardProvider, sourceKey: string, query: BoardQuery): Promise<BoardPage> {
     if (!isSourceKey(provider, sourceKey)) return Promise.reject(new Error("这个招聘页的地址无效，请重新添加"));
+    const whole = JSON.stringify([provider, sourceKey]);
     const key = JSON.stringify([provider, sourceKey, query.keyword.trim(), query.city.trim()]);
-    const kept = this.#kept.get(key);
-    if (kept && this.now() - kept.at < FRESH_MS) return kept.page;
+    for (const name of [whole, key]) {
+      const kept = this.#kept.get(name);
+      if (kept && this.now() - kept.at < FRESH_MS) return kept.page;
+    }
     const page = JOB_BOARDS[provider].read(sourceKey, query, this.#reader(provider, sourceKey));
-    this.#kept.delete(key);
-    this.#kept.set(key, { at: this.now(), page });
-    if (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
-    page.catch(() => { if (this.#kept.get(key)?.page === page) this.#kept.delete(key); });
+    const at = this.now();
+    this.#keep(key, at, page);
+    page.then(({ partial }) => {
+      if (partial || this.#kept.get(key)?.page !== page) return;
+      // Everything the company has: it answers other words too.
+      this.#kept.delete(key);
+      this.#keep(whole, at, page);
+    }, () => { if (this.#kept.get(key)?.page === page) this.#kept.delete(key); });
     return page;
+  }
+
+  #keep(key: string, at: number, page: Promise<BoardPage>): void {
+    this.#kept.delete(key);
+    this.#kept.set(key, { at, page });
+    if (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
   }
 
   /** The whole text of one job, for lists that carry only a part of it. */
@@ -58,7 +77,7 @@ export class CompanyBoards {
     if (board.detail) return board.detail(job, sourceKey, this.#reader(provider, sourceKey));
     const { jobs } = await this.read(provider, sourceKey, query);
     const found = jobs.find(({ id }) => id === job.id);
-    if (!found) throw new Error("这个岗位可能已经下线");
+    if (!found) throw new Error(JOB_GONE);
     return found;
   }
 
@@ -80,6 +99,11 @@ export class CompanyBoards {
       }
     } };
   }
+}
+
+/** "博世 Bosch" is known by all of it and by either half. */
+function namesOf(name: string): string[] {
+  return [name, ...name.match(/\p{Script=Han}+|[^\p{Script=Han}]+/gu) ?? []].map((part) => part.trim().toLowerCase());
 }
 
 /** The reader words its refusals for the page of one job, whose text can be pasted instead. */
