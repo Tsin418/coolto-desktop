@@ -42,6 +42,8 @@ export async function writeApplyText(
       const reason = message.errorMessage ?? "";
       throw new Error(!reason || isTransientModelError(reason) ? MODEL_TRANSIENT_ERROR : reason);
     }
+    // Half a text reads like a finished one, and the user would send it.
+    if (message.stopReason === "length") throw new Error("模型没有写完就停了，请重试，或在「设置」里换一个模型");
     const call = message.content.find((part) => part.type === "toolCall");
     const input = call?.type === "toolCall" ? call.arguments as { text?: unknown; source_ids?: unknown } : {};
     // A model without tools answers in words; those are the text.

@@ -35,6 +35,13 @@ test("the wording asked for in the subject and in the file name is read", () => 
     ["邮件标题：姓名-岗位，截止日期：2027-01-10", "姓名-岗位", null],
     ["文件名：姓名+岗位.pdf", null, "姓名+岗位"],
     ["请在邮件主题中注明应聘岗位、姓名及期望工作地点", "应聘岗位、姓名及期望工作地点", null],
+    ["邮件标题：【应聘岗位】姓名-学校-年级-可实习时长", "【应聘岗位】姓名-学校-年级-可实习时长", null],
+    ["标题：姓名_学校_岗位_最快入职时间，例如 张三_清华_产品_下周", "姓名_学校_岗位_最快入职时间", null],
+    ["邮件标题：姓名-学校-岗位 例：张三-清华-产品", "姓名-学校-岗位", null],
+    ["邮件及附件请命名为：姓名—应聘岗位—工作年限", "姓名—应聘岗位—工作年限", "姓名—应聘岗位—工作年限"],
+    ["Send your resume to jobs@a.io with the subject \"[Position] - [Full Name]\".", "[Position] - [Full Name]", null],
+    ["Email subject: Name_Position_Location", "Name_Position_Location", null],
+    ["The subject line should be clear and include your name", null, null],
     ["负责公司邮件标题的 A/B 测试，提升打开率", null, null],
     ["标题党勿扰，岗位要求：本科及以上学历", null, null],
   ];
@@ -53,6 +60,12 @@ test("only the last day to apply is a deadline", () => {
   assert.equal(read("Please apply by 5 February 2027").deadline, "2027-02-05");
   assert.equal(read("Applications close on March 1, 2027.").deadline, "2027-03-01");
   assert.equal(read("报名时间：即日起至2027年1月10日").deadline, "2027-01-10");
+  assert.equal(read("面向2027届毕业生，网申截止时间：2027年1月31日").deadline, "2027-01-31");
+  assert.equal(read("毕业时间：2026年9月1日至2027年8月31日，投递截止时间：2027年1月31日").deadline, "2027-01-31");
+  assert.equal(read(`${"负责产品设计 ".repeat(200)}简历投递截止日期：2027年1月15日`).deadline, "2027-01-15", "a posting may be one long line");
+  assert.equal(read("Closing date: 15 Jan 2027").deadline, "2027-01-15");
+  assert.equal(read("网申通过者参加笔试，1月8日前完成").deadline, null);
+  assert.equal(read("投递后 3 天内通知，入职时间截止 2027年7月1日").deadline, null);
   assert.equal(read("2027年7月1日前可入职").deadline, null);
   assert.equal(read("面试时间：1月8日").deadline, null);
   assert.equal(read("发布日期：2026-12-01").deadline, null);
@@ -70,5 +83,20 @@ test("a naming rule is filled in, and what is unknown stays visible", () => {
     { text: "林溪-复旦大学-产品经理", missing: [] });
   assert.deepEqual(fillNamingRule("应聘岗位_姓名_到岗时间", { name: "林溪", role: "产品经理" }),
     { text: "产品经理_林溪_[到岗时间]", missing: ["到岗时间"] });
+  const filled = (rule: string) => fillNamingRule(rule, { name: "林溪", role: "产品经理", city: "上海" }).text;
+  assert.equal(filled("【应聘岗位】姓名"), "【产品经理】林溪", "these brackets belong to the subject");
+  assert.equal(filled("[Position] - [Full Name]"), "产品经理 - 林溪", "these only mark what to fill in");
+  assert.equal(filled("应聘职位和姓名"), "产品经理-林溪");
+  assert.equal(filled("应聘岗位、姓名及工作地点"), "产品经理-林溪-上海");
+  assert.equal(filled("应聘XX岗位+姓名"), "产品经理-林溪");
   assert.deepEqual(fillNamingRule("应聘岗位编号-姓名", { name: "林溪", role: "产品经理" }).missing, ["应聘岗位编号"]);
+});
+
+test("a long posting is read without holding the app up", () => {
+  const texts = [" ".repeat(50_000), "截止1月1日 ".repeat(6_000), "1月".repeat(25_000), "邮件标题：请写 ".repeat(5_000)];
+  for (const text of texts) {
+    const start = performance.now();
+    read(text);
+    assert.ok(performance.now() - start < 700, JSON.stringify(text.slice(0, 12)));
+  }
 });

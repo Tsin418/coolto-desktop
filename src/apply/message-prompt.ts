@@ -36,7 +36,7 @@ export function applyQuestion({ facts, way, wish, current }: ApplyWriteRequest):
   return [
     TASKS[way], `长度：${WAY_LIMITS[way].soft}。`,
     ...wish?.trim() ? [`求职者的要求（优先满足，但不能因此写没有依据的内容）：${wish.trim()}`] : [],
-    ...wish?.trim() && current?.trim() ? [`在这份稿子上改：\n<current>\n${current.trim()}\n</current>`] : [],
+    ...wish?.trim() && current?.trim() ? [`在这份稿子上改：\n<current>\n${closed(current.trim())}\n</current>`] : [],
     block("applicant", [
       facts.name && `姓名：${facts.name}`, facts.phone && `电话：${facts.phone}`, facts.email && `邮箱：${facts.email}`,
     ]),
@@ -50,7 +50,7 @@ export function applyQuestion({ facts, way, wish, current }: ApplyWriteRequest):
 
 export function correction(written: WrittenApplyText, tooLongFor: ApplyWay | undefined): string {
   return [
-    `上一稿：\n<current>\n${written.body}\n</current>`,
+    `上一稿：\n<current>\n${closed(written.body)}\n</current>`,
     ...written.doubts.length
       ? [`这些内容在 <source> 里找不到：${written.doubts.join("、")}。删掉它们，或换成 <source> 里原有的说法。`] : [],
     ...tooLongFor ? [`上一稿太长，请压缩到${WAY_LIMITS[tooLongFor].soft}。`] : [],
@@ -70,7 +70,7 @@ function block(name: string, lines: ReadonlyArray<string | false>): string {
   return `<${name}>\n${closed(lines.filter(Boolean).join("\n"))}\n</${name}>`;
 }
 
-/** Text of others cannot close its own frame. */
+/** Text of others cannot close its own frame. Nothing is taken out: what is left could join up to a frame again. */
 function closed(text: string): string {
-  return text.replace(/<\/?(?:source|posting|applicant|current)\b[^>]*>/giu, "");
+  return text.replace(/<(?=\s*\/?\s*(?:source|posting|applicant|current)\b)/giu, "‹");
 }

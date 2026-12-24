@@ -12,7 +12,7 @@ const LETTER_WORDS = new Set([
   "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
 ]);
 
-/** Figures and names in the text that none of the user's sources holds. A figure of the posting is not theirs either. */
+/** Figures, names and employers in the text that none of the user's sources holds. A figure of the posting is not theirs either. */
 export function unsupportedClaims(text: string, facts: ApplyFacts): string[] {
   const { job } = facts;
   const own = [
@@ -22,13 +22,47 @@ export function unsupportedClaims(text: string, facts: ApplyFacts): string[] {
   ].join("\n");
   const numbers = new Set(extractEvidenceNumbers(own));
   const plain = text.replaceAll(job.url || "\0", " ");
-  const figures = extractEvidenceNumbers(plain).filter((value) => !numbers.has(value));
+  const figures = extractEvidenceNumbers(plain).filter((value) => !numbers.has(value)).map((value) => asWritten(value, plain));
   const known = new Set(`${own}\n${job.text}`.toLowerCase().match(/[a-z][a-z0-9+#.]*[a-z0-9+#]/gu) ?? []);
   const names = [...plain.matchAll(LATIN)].filter((match) => {
     const word = match[0].toLowerCase();
     return !known.has(word) && !LETTER_WORDS.has(word) && isName(match[0], plain, match.index);
   }).map((match) => match[0]);
-  return [...new Set([...figures, ...names])].slice(0, 12);
+  const places = [
+    ...workplaces(plain).filter((name) => !own.includes(name)),
+    ...institutions(plain).filter((name) => !own.includes(name) && !job.text.includes(name)),
+  ];
+  return [...new Set([...figures, ...names, ...places])].slice(0, 12);
+}
+
+const WRITTEN = /(?:\d[\d,.]*\d|\d|[零一二两三四五六七八九十百千万亿]+|[a-z]+(?:-[a-z]+)?)(?:\s*[万亿千百]|\s*[kw](?![a-z])|[\s-]+(?:hundred|thousand|million|billion))*/giu;
+
+/** Figures are compared as plain numbers, "30 万" as 300000. The user has to find them in the text. */
+function asWritten(value: string, text: string): string {
+  for (const { 0: words, index } of text.matchAll(WRITTEN)) {
+    // "五" is a number only before its unit.
+    for (const written of [words, `${words}${text[index + words.length] ?? ""}`]) {
+      if (extractEvidenceNumbers(written).includes(value)) return written;
+    }
+  }
+  return value;
+}
+
+/** Where somebody says they worked or studied: "曾在腾讯担任…", "毕业于清华大学". Other wordings are not judged. */
+const WORKED_AT = /(?:就职于|任职于|供职于|(?:曾经?|目前|现在?|此前|之前|正)在)([\p{Script=Han}\w·()（）]{2,20}?)(?:担任|任职|任|工作|实习)/gu;
+const NAMED_PLACE = /(\p{Script=Han}{2,10})(大学|学院|银行|集团|有限公司)/gu;
+const NOT_A_PLACE = /我|您|贵|该|这|那|负责|期间|方面|方向|团队|部门|项目|行业|领域|公司内|互联网/u;
+
+function workplaces(text: string): string[] {
+  return [...text.matchAll(WORKED_AT)].map((match) => match[1]!).filter((name) => !NOT_A_PLACE.test(name));
+}
+
+function institutions(text: string): string[] {
+  return [...text.matchAll(NAMED_PLACE)].flatMap(([, before, kind]) => {
+    // The words before the name have no space to tell them apart.
+    const name = before!.split(/[在于是从到自和与及的向为对过]/u).at(-1)!;
+    return name.length >= 2 && !NOT_A_PLACE.test(name) ? [`${name}${kind}`] : [];
+  });
 }
 
 /** Every Latin word in a Chinese text is one; in English only a word with capitals inside a sentence. */

@@ -65,7 +65,7 @@ export function namingFacts(facts: ApplyFacts): NamingFacts {
   return {
     name: facts.name, role: facts.job.title, company: facts.job.company, phone: facts.phone, email: facts.email,
     school: facts.school?.school ?? "", major: facts.school?.major ?? "", degree: facts.school?.degree ?? "",
-    city: facts.job.location, years: facts.years ? String(facts.years) : "",
+    city: facts.job.location, years: facts.years ? facts.job.english ? `${facts.years} years` : `${facts.years}年` : "",
   };
 }
 
