@@ -78,12 +78,12 @@ function go(): void {
 
 <template>
   <section class="today-view" data-testid="today-view">
-    <header class="today-header">
-      <button class="today-icon today-sidebar-button" type="button" :aria-label="$t('打开侧栏')" :title="$t('打开侧栏')"
+    <header class="today-header window-drag">
+      <button class="today-icon today-sidebar-button no-drag" type="button" :aria-label="$t('打开侧栏')" :title="$t('打开侧栏')"
         @click="emit('toggleSidebar')"><Menu :size="18" aria-hidden="true" /></button>
       <div><h1>{{ $t('今天') }}</h1>
         <p>{{ new Date(trackerNow).toLocaleDateString($locale(), { month: 'long', day: 'numeric', weekday: 'long' }) }}</p></div>
-      <button type="button" class="small-secondary-button" :title="$t('把收到的邮件、短信或聊天粘贴进来，更新投递进度')"
+      <button type="button" class="small-secondary-button no-drag" :title="$t('把收到的邮件、短信或聊天粘贴进来，更新投递进度')"
         @click="emit('pasteNotice')"><ClipboardPaste :size="14" aria-hidden="true" />{{ $t('粘贴通知') }}</button>
     </header>
 

@@ -1,17 +1,18 @@
 .today-view { position: relative; height: 100%; min-width: 0; flex: 1; display: grid;
   grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
-.today-header { min-height: 66px; display: flex; align-items: center; gap: 12px;
-  padding: 10px calc(18px + var(--window-controls-width, 0px)) 10px 24px; }
-.today-header > div { flex: 1; min-width: 0; }
-.today-header h1 { margin: 0; font-size: 18px; }
-.today-header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.today-header { min-height: 58px; display: flex; align-items: center; gap: 12px;
+  padding: 12px calc(20px + var(--window-controls-width, 0px)) 10px 20px; }
+.platform-darwin .today-header { padding-top: 24px; }
+.today-header > div { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; }
+.today-header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.today-header p { margin: 0; color: var(--muted); font-size: 12.5px; }
 .today-view .small-secondary-button, .today-view .small-primary-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
 .today-sidebar-button { display: none; }
 .sidebar-hidden .today-sidebar-button { display: grid; }
 
-.today-body { min-height: 0; overflow: auto; padding: 4px 24px 72px; }
-.today-body > * { max-width: 860px; margin-inline: auto; }
+.today-body { min-height: 0; overflow: auto; padding: 4px 20px 72px; }
+.today-body > * { max-width: 880px; margin-inline: auto; }
 .today-loading { color: var(--muted); font-size: 13px; }
 .today-error { display: flex; align-items: center; gap: 12px; color: var(--danger); font-size: 13px; }
 
@@ -66,6 +67,6 @@
 .today-done p { margin: 0; overflow-wrap: anywhere; }
 .today-done .today-failed { color: var(--danger); }
 
-@media (max-width: 940px) { .today-sidebar-button { display: grid; } }
-@media (max-width: 700px) { .today-header { padding-left: 14px; } .today-body { padding-inline: 14px; } }
+@media (max-width: 820px) { .today-sidebar-button { display: grid; }
+  .today-header { padding-left: 14px; } .today-body { padding-inline: 14px; } }
 @media (forced-colors: active) { .today-next, .today-row, .today-done { border: 1px solid; } }
