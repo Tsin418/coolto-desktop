@@ -184,6 +184,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       prepareTransition: unavailable,
       prepareDelete: unavailable,
       executeProposal: unavailable, restoreDeleted: unavailable, saveSheet: unavailable,
+      importBatches: { list: unavailable, record: unavailable, forget: unavailable },
     },
     tracker: { detail: unavailable, overview: unavailable, syncIssues: unavailable,
       mutedInterviews: unavailable, muteInterview: unavailable,

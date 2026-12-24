@@ -162,7 +162,7 @@ export function registerDesktopIpc(
   );
   registerPrivacyIpc(ipcMain, privacyWiring.exportService);
   registerAiProviderIpc(ipcMain);
-  registerApplicationSheetIpc(ipcMain, window);
+  registerApplicationSheetIpc(ipcMain, window, services);
   registerResumeDraftIpc(ipcMain, servicesForCurrentUser);
   registerMailConnectionIpc(ipcMain, servicesForCurrentUser);
   registerMailboxIpc(ipcMain, window, services);

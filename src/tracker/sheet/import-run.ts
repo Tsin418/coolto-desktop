@@ -1,4 +1,5 @@
 /** Saves chosen rows one after the other through the usual writes, and takes a whole batch back. */
+import type { SheetImportItem } from "../../desktop/shared/types/sheet-batches.js";
 import type { ApplicationTrackerDetail } from "../child-types.js";
 import type { ApplicationCreateInput, ApplicationRecord } from "../types.js";
 import type { SheetRecord } from "./plan.js";
@@ -16,12 +17,7 @@ export interface SheetImportPorts {
   detail(applicationId: string): Promise<ApplicationTrackerDetail>;
 }
 
-export interface ImportedApplication {
-  id: string;
-  label: string;
-  /** What it looked like when the import was done with it; see `stampOf`. "" if unread: never deleted. */
-  stamp: string;
-}
+export type ImportedApplication = SheetImportItem;
 
 export interface ImportOutcome {
   created: ImportedApplication[];
@@ -32,6 +28,10 @@ export interface ImportOutcome {
 export interface RunControl {
   stopped?(): boolean;
   onProgress?(done: number): void;
+  /** Each record as soon as it is saved, so that a quit in the middle keeps the way back. */
+  onCreated?(item: ImportedApplication): void;
+  /** Each record an undo is finished with: deleted, gone before, or changed and left alone. */
+  onSettled?(item: ImportedApplication): void;
 }
 
 export async function importRecords(
@@ -45,7 +45,9 @@ export async function importRecords(
     const label = `${record.companyName} · ${record.roleName}`;
     try {
       const id = await create(record, ports, timezone, now);
-      into.created.push({ id, label, stamp: await stampOf(id, ports).catch(() => "") });
+      const item = { id, label, stamp: await stampOf(id, ports).catch(() => "") };
+      into.created.push(item);
+      control.onCreated?.(item);
     } catch (reason) {
       into.failed.push({ label, reason });
     }
@@ -77,6 +79,8 @@ async function stampOf(id: string, ports: SheetImportPorts): Promise<string> {
 
 export interface UndoOutcome {
   removed: number;
+  /** Deleted by the user before the undo. */
+  gone: number;
   /** Changed since the import, so left as they are. */
   kept: ImportedApplication[];
   failed: ImportedApplication[];
@@ -85,22 +89,26 @@ export interface UndoOutcome {
 export async function undoImport(
   created: readonly ImportedApplication[], ports: SheetImportPorts, control: RunControl,
 ): Promise<UndoOutcome> {
-  const outcome: UndoOutcome = { removed: 0, kept: [], failed: [] };
+  const outcome: UndoOutcome = { removed: 0, gone: 0, kept: [], failed: [] };
   let done = 0;
   // The newest first: the job two rows share goes with the row that made it.
   for (const item of [...created].reverse()) {
     if (control.stopped?.()) break;
     // One the user has deleted since is already gone.
     const stamp = await stampOf(item.id, ports).catch(() => undefined);
-    if (stamp !== undefined && stamp !== item.stamp) outcome.kept.push(item);
-    else if (stamp !== undefined) {
+    let settled = true;
+    if (stamp === undefined) outcome.gone += 1;
+    else if (stamp !== item.stamp) outcome.kept.push(item);
+    else {
       try {
         await ports.applications.executeProposal((await ports.applications.prepareDelete(item.id)).id);
         outcome.removed += 1;
       } catch {
         outcome.failed.push(item);
+        settled = false;
       }
     }
+    if (settled) control.onSettled?.(item);
     control.onProgress?.(++done);
   }
   return outcome;

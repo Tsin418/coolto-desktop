@@ -28,10 +28,11 @@ const ended = computed(() => {
     return { parts, undo: created.length > 0, failed: failed.length > 0 };
   }
   if (batch?.phase === "undone") {
-    const { removed, kept, failed } = batch.outcome;
+    const { removed, gone, kept, failed } = batch.outcome;
     const parts = [translateFormat("已撤销 {count} 条", { count: removed })];
     if (kept.length) parts.push(translateFormat("{count} 条导入后改过，留着没删：{label}", { count: kept.length, label: kept[0]!.label }));
-    const rest = batch.total - removed - kept.length;
+    if (gone) parts.push(translateFormat("{count} 条之前已经删掉", { count: gone }));
+    const rest = batch.total - removed - gone - kept.length;
     if (rest) parts.push(translateFormat("{count} 条没有撤销", { count: rest }));
     return { parts, undo: false, failed: failed.length > 0 };
   }
@@ -49,7 +50,7 @@ const ended = computed(() => {
   </div>
   <div v-else-if="ended" class="sheet-bar" :class="{ failed: ended.failed }" data-testid="sheet-batch">
     <span role="status">{{ ended.parts.join(' · ') }}</span>
-    <button v-if="ended.undo" class="secondary-button" type="button" data-testid="sheet-undo" @click="undoSheetImport">{{ $t('撤销这批') }}</button>
+    <button v-if="ended.undo" class="secondary-button" type="button" data-testid="sheet-undo" @click="undoSheetImport()">{{ $t('撤销这批') }}</button>
     <button class="secondary-button" type="button" @click="sheetBatch = undefined">{{ $t('知道了') }}</button>
   </div>
   <div v-if="sheetExported" class="sheet-bar" :class="{ failed: sheetExported.failed }">

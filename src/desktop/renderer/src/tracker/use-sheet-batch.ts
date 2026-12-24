@@ -1,6 +1,7 @@
 /**
  * The last import and export. They live beside the page, so that an import goes on, and can be
- * taken back, after the user has looked at something else.
+ * taken back, after the user has looked at something else. What an import created is also written
+ * down on this computer, so that it can still be taken back after a restart.
  */
 import { ref, shallowRef } from "vue";
 
@@ -9,10 +10,11 @@ import {
 } from "../../../../tracker/sheet/import-run";
 import type { SheetRecord } from "../../../../tracker/sheet/plan";
 import { desktopApi } from "../lib/desktop-api";
+import type { SheetImportBatch } from "../../../shared/types.js";
 
 export type SheetBatch =
   | { phase: "saving" | "undoing"; done: number; total: number; stopping: boolean }
-  | { phase: "saved"; outcome: ImportOutcome; total: number }
+  | { phase: "saved"; batchId: string; outcome: ImportOutcome; total: number }
   | { phase: "undone"; outcome: UndoOutcome; total: number };
 
 export const sheetBatch = shallowRef<SheetBatch>();
@@ -33,6 +35,9 @@ export function stopSheetBatch(): void {
   if (batch?.phase === "saving" || batch?.phase === "undoing") sheetBatch.value = { ...batch, stopping: true };
 }
 
+/** Only the undo after a restart depends on it, so a disk that refuses does not stop anything. */
+const written = (write: () => Promise<void>): void => { void Promise.resolve().then(write).catch(() => undefined); };
+
 async function run<T>(
   phase: "saving" | "undoing", total: number,
   work: (control: { stopped(): boolean; onProgress(done: number): void }) => Promise<T>,
@@ -47,16 +52,23 @@ async function run<T>(
 
 export async function startSheetImport(records: readonly SheetRecord[]): Promise<void> {
   if (sheetBusy() || !records.length) return;
-  const outcome = await run("saving", records.length, (control) => importRecords(records, ports(), control));
-  sheetBatch.value = { phase: "saved", outcome, total: records.length };
+  const batchId = crypto.randomUUID();
+  const outcome = await run("saving", records.length, (control) => importRecords(records, ports(), {
+    ...control, onCreated: (item) => written(() => desktopApi.applications.importBatches.record({ batchId, item })),
+  }));
+  sheetBatch.value = { phase: "saved", batchId, outcome, total: records.length };
   sheetChanges.value += 1;
 }
 
-export async function undoSheetImport(): Promise<void> {
+/** Takes back the import that just ended, or one that was written down earlier. */
+export async function undoSheetImport(earlier?: SheetImportBatch): Promise<void> {
   const batch = sheetBatch.value;
-  if (batch?.phase !== "saved") return;
-  const created: ImportedApplication[] = batch.outcome.created;
-  const outcome = await run("undoing", created.length, (control) => undoImport(created, ports(), control));
+  if (sheetBusy() || (!earlier && batch?.phase !== "saved")) return;
+  const batchId = earlier?.id ?? (batch as Extract<SheetBatch, { phase: "saved" }>).batchId;
+  const created: ImportedApplication[] = earlier?.items ?? (batch as Extract<SheetBatch, { phase: "saved" }>).outcome.created;
+  const outcome = await run("undoing", created.length, (control) => undoImport(created, ports(), {
+    ...control, onSettled: ({ id }) => written(() => desktopApi.applications.importBatches.forget({ batchId, ids: [id] })),
+  }));
   sheetBatch.value = { phase: "undone", outcome, total: created.length };
   sheetChanges.value += 1;
 }

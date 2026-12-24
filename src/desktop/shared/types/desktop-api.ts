@@ -193,6 +193,7 @@ export interface DesktopApi {
     restoreDeleted(applicationId: string): Promise<ApplicationRecord>;
     /** Asks where to write the exported table; null when the user gives up. */
     saveSheet(content: string): Promise<{ fileName: string } | null>;
+    importBatches: import("./sheet-batches.js").SheetImportBatchesApi;
   };
   tracker: {
     detail(applicationId: string): Promise<ApplicationTrackerDetail>;
