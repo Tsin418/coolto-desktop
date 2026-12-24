@@ -1,6 +1,10 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import type { WebContents } from "electron";
 
 import type { BrowserPageHandoffView } from "../../shared/types.js";
+import type { BrowserFillStart } from "../../shared/types/browser.js";
+import type { BrowserPageFormView } from "../../shared/types/browser-jobs.js";
 import type { JobOfPages, SavedJobOfPage } from "./browser-current-job.js";
 import { BrowserFormGuide } from "./browser-form-guide.js";
 import { readFormPage } from "./browser-form-page-reader.js";
@@ -23,6 +27,7 @@ export class BrowserPageForms {
   public readonly guide: BrowserFormGuide;
   /** The jobs belong to the user who is signed in on this computer. */
   #jobOfPages: JobOfPages = async () => undefined;
+  #unnamed: string | undefined;
 
   public constructor(private readonly ports: BrowserPageFormsPorts) {
     this.guide = new BrowserFormGuide({
@@ -35,7 +40,48 @@ export class BrowserPageForms {
 
   public setJobLookup(lookup: JobOfPages): void { this.#jobOfPages = lookup; }
 
+  public view(): BrowserPageFormView | null {
+    const view = this.guide.view();
+    return view?.notice && this.#unnamed === this.#webPage()?.tabId ? { ...view, askCompany: true } : view;
+  }
+
+  /** "I submitted it" about a job without a company: the bar asks for the name where it stands. */
+  public askCompany(): void {
+    this.#unnamed = this.#webPage()?.tabId;
+    this.ports.changed();
+  }
+
+  public dismiss(): void {
+    this.#unnamed = undefined;
+    this.guide.dismiss();
+  }
+
+  /**
+   * Asked for in the apply panel of the main window, right after it opened the job page. Waits for the page
+   * to be there and fills it only when it shows a form; a job description or a sign-in page does not.
+   */
+  public async fillWhenShown(waitMs = 10_000, everyMs = 500): Promise<BrowserFillStart> {
+    let tabId: string | undefined;
+    for (let waited = 0; ; waited += everyMs) {
+      if (this.ports.taken()) return "busy";
+      const page = this.#webPage();
+      // The user turned to another tab meanwhile: that one is not what was asked for.
+      if (tabId && page && page.tabId !== tabId) return "no_form";
+      if (page && !page.contents.isLoading()) {
+        tabId = page.tabId;
+        await this.guide.look();
+        if (this.guide.view()?.form) {
+          this.fill();
+          return "filling";
+        }
+      }
+      if (waited >= waitMs) return this.guide.view()?.embedded ? "embedded" : "no_form";
+      await delay(everyMs);
+    }
+  }
+
   public fill(): void {
+    this.#unnamed = undefined;
     this.guide.begin();
     void this.#handOver("fill_form");
   }
@@ -70,6 +116,7 @@ export class BrowserPageForms {
     const { page, job } = found;
     this.ports.handOver({ ...page, intent, ...(job ? { job: {
       title: job.title, company: job.company, ...(job.resume ? { resumeTitle: job.resume.title } : {}),
+      ...(job.referral ? { referral: job.referral } : {}),
     } } : {}) }, intent === "fill_form" || !this.ports.mayWrite());
   }
 

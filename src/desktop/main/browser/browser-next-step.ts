@@ -1,5 +1,6 @@
 import { agreesHere } from "../../../browser/user-only-statement.js";
 import type { ButtonPlace, ClickTargetHint } from "./browser-click-target.js";
+import { isArrowOnly } from "./browser-arrow-icon.js";
 import { confirmsSending, plainWords, shownBy } from "./browser-click-words.js";
 import { goOnWord, turnsSomethingElse } from "./browser-go-on-words.js";
 import { HEADING, NEAR, WINDOW } from "./browser-step-script.js";
@@ -105,7 +106,8 @@ export function whereItLeads(hint: ClickTargetHint): "more" | "last" | "unsure" 
   if (!word || turnsSomethingElse(hint, word)) return "elsewhere";
   const own = shownBy(hint).map((text) => OWN_COUNT.exec(text)?.groups).find((count) => count && Number(count.of) > 1);
   if (atLastStep(hint) || (own && Number(own.at) >= Number(own.of))) return "last";
-  if (own || moreStepsFollow(hint)) return "more";
+  // A bare drawing says too little to be pressed for the user, also where more steps follow.
+  if ((own || moreStepsFollow(hint)) && !isArrowOnly(hint)) return "more";
   return isForm(hint) ? "unsure" : "elsewhere";
 }
 

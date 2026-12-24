@@ -1,6 +1,6 @@
 import { ref, watch, type Ref } from "vue";
 
-import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
+import type { ApplyReferral, ApplyWay, JobRepositoryJd } from "@desktop/types";
 import { unfilledParts } from "../../../../apply/unfilled-parts";
 import { mailDraftLink } from "../../../shared/mail-draft-link";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
@@ -10,6 +10,7 @@ import { announce } from "../lib/announce";
 import { desktopApi } from "../lib/desktop-api";
 import type { ApplyResumeOption } from "./apply-resume-options";
 import { appliedRecord } from "./apply-ways";
+import { useApplyFill } from "./use-apply-fill";
 import type { ApplyText } from "./use-apply-text";
 
 interface ApplyActionsInput {
@@ -22,6 +23,11 @@ interface ApplyActionsInput {
   attachmentName: Ref<string>;
   recipient: Ref<string | null>;
   recorded(applicationId: string, companyName: string): void;
+  /** Who referred the user and the code, when they belong to this application. */
+  referral?: Ref<ApplyReferral | undefined>;
+  saveReferral?(): Promise<void>;
+  /** The chat fills the form now, so the panel makes way for it. */
+  filling?(): void;
 }
 
 export function useApplyActions(input: ApplyActionsInput) {
@@ -77,6 +83,34 @@ export function useApplyActions(input: ApplyActionsInput) {
     if (job.value?.sourceUrl) await openPresentedBrowser(desktopApi, { url: job.value.sourceUrl });
   }
 
+  /** The file itself on the clipboard, to paste into a mail; false where that does not work. */
+  async function putOnClipboard(jd: JobRepositoryJd, chosen: ApplyResumeOption): Promise<boolean> {
+    await savePdf(jd, chosen);
+    if (desktopApi.platform === "linux") return false;
+    return desktopApi.apply.copyExport(jd.id).then(() => true, () => false);
+  }
+  const copyResumeFile = () => run("export", async () => {
+    if (!job.value || !resume.value) return;
+    await savePdf(job.value, resume.value);
+    await desktopApi.apply.copyExport(job.value.id);
+    say(translateFormat("{name} 已复制，可以粘贴到邮件里当附件。", { name: exported.value }));
+  });
+  const showResumeFile = () => run("export", async () => {
+    if (!job.value || !resume.value) return;
+    await savePdf(job.value, resume.value);
+    await desktopApi.apply.showExport(job.value.id);
+  });
+
+  const filler = useApplyFill({ openPage, say, filling: () => input.filling?.() });
+  const fillForm = () => run("start", async () => {
+    const jd = job.value;
+    if (!jd) return;
+    await text.flush();
+    await input.saveReferral?.();
+    if (resume.value) await desktopApi.apply.saveChoice({ jdId: jd.id, resume: { ...resume.value.choice } }).catch(() => undefined);
+    if (await filler.fill()) started.value = true;
+  });
+
   /** "[到岗时间]" must not reach an employer by accident. Brackets may be meant, so a second click goes on. */
   function warnOfUnfilled(): void {
     const { subject, body } = text.text.value;
@@ -121,14 +155,19 @@ export function useApplyActions(input: ApplyActionsInput) {
     // The clipboard needs this window in front, so it comes before any other opens.
     const fits = mailDraftLink(subject, body, input.recipient.value ?? "").withBody;
     if (!fits) await copyText(body);
+    // A long text takes the clipboard already; then the file is dragged in.
+    const pasted = Boolean(resume.value) && fits && await putOnClipboard(jd, resume.value!);
     if (resume.value) {
-      await savePdf(jd, resume.value);
+      if (!fits) await savePdf(jd, resume.value);
       await desktopApi.apply.showExport(jd.id);
     }
     await desktopApi.apply.openMail({ jdId: jd.id, to: input.recipient.value, subject, body });
     say([
       translate(fits ? "已打开邮件。" : "已打开邮件。正文较长，已经复制，请粘贴到邮件里。"),
-      ...resume.value ? [translateFormat("把文件夹里的 {name} 拖进邮件作为附件。", { name: exported.value })] : [],
+      ...resume.value ? [pasted
+        ? translateFormat("{name} 已复制，在邮件里按 {keys} 粘贴成附件；粘不上就从文件夹里拖进去。",
+          { name: exported.value, keys: desktopApi.platform === "darwin" ? "⌘V" : "Ctrl+V" })
+        : translateFormat("把文件夹里的 {name} 拖进邮件作为附件。", { name: exported.value })] : [],
       translate("检查后由你发送。"),
     ].join(localeCode() === "zh-CN" ? "" : " "));
   }
@@ -137,7 +176,8 @@ export function useApplyActions(input: ApplyActionsInput) {
     const jd = job.value;
     if (!jd) return;
     await text.flush();
-    const initial = appliedRecord(jd, way.value, resume.value?.choice, new Date());
+    await input.saveReferral?.();
+    const initial = appliedRecord(jd, way.value, resume.value?.choice, new Date(), input.referral?.value);
     if (!initial.companyName) {
       const named = company.value?.trim();
       if (!named) { company.value = ""; return; }
@@ -180,7 +220,8 @@ export function useApplyActions(input: ApplyActionsInput) {
   watch(() => [resume.value?.choice.kind, resume.value?.choice.id, input.attachmentName.value].join(), () => { exported.value = ""; done.value = ""; });
 
   return {
-    busy, company, copy, done, error, exported, exportResume, openJobPage, openOutside, recordApplied, repeated, showExport, start, started,
+    busy, company, copy, copyResumeFile, done, error, exported, exportResume, fillForm, noModel: filler.noModel,
+    openJobPage, openOutside, recordApplied, repeated, showExport, showResumeFile, start, started,
   };
 }
 

@@ -13,8 +13,9 @@ export type BrowserAppRequest =
  * What the bar below the toolbar says about an application form. `ready`: only the last button is left,
  * and it is the user's. `maybe_last`: the page does not say whether another one follows, so "next" may send
  * the form and is the user's too. `sent`: the page says that the application arrived; nothing is recorded by itself.
+ * `other_form`: the open form may belong to another application, so nothing is filled until the user asks.
  */
-export type BrowserFormNotice = "continuing" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent";
+export type BrowserFormNotice = "continuing" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent" | "other_form";
 export interface BrowserPageFormView {
   form: boolean;
   notice: BrowserFormNotice | null;
@@ -22,6 +23,8 @@ export interface BrowserPageFormView {
   next?: { text: string; place?: "top" | "middle" | "bottom" | "window" };
   /** The other site whose frame holds the application form; it can only be filled on its own. */
   embedded?: string;
+  /** Recording needs the name of the company, which the saved job lacks. */
+  askCompany?: boolean;
 }
 
 /** What the browser window's toolbar shows about the page that is open in it. */
@@ -64,8 +67,8 @@ export interface BrowserJobsShellApi {
   fillPageForm(): void;
   /** Opens the address of that frame in its own tab; the address is read by the app, not sent from here. */
   openEmbeddedForm(): void;
-  /** Opens the record form of the main window, filled in with what is known. */
-  recordApplication(): void;
+  /** Asks the main window to record it; `company` answers `askCompany`. */
+  recordApplication(company?: string): void;
   dismissFormNotice(): void;
   /** Scrolls to the button that the notice asks for and frames it for a moment. Presses nothing. */
   showNextButton(): void;

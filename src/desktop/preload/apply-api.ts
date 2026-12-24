@@ -11,5 +11,6 @@ export const applyPreloadApi: ApplyDesktopApi = {
   cancelWrite: (requestId) => ipcRenderer.invoke("apply:cancel-write", requestId),
   exportResume: (input) => ipcRenderer.invoke("apply:export-resume", input),
   showExport: (jdId) => ipcRenderer.invoke("apply:show-export", jdId),
+  copyExport: (jdId) => ipcRenderer.invoke("apply:copy-export", jdId),
   openMail: (input) => ipcRenderer.invoke("apply:open-mail", input),
 };

@@ -40,6 +40,7 @@ export function createDemoBrowserApi(): DesktopApi["browser"] {
     getState: async () => structuredClone(state),
     abortFill: async () => undefined,
     revealField: async () => false,
+    fillOpenForm: async () => "no_form",
     onStateChanged: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

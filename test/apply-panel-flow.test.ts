@@ -23,7 +23,7 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
   coolto: {
     apply: {
       saveMessage: note("saveMessage"), write: note("write"), cancelWrite: note("cancelWrite"),
-      saveChoice: note("saveChoice", undefined), exportResume: note("exportResume", { filename: "林溪-产品经理.pdf" }), showExport: note("showExport"), openMail: note("openMail", { withBody: true }),
+      saveChoice: note("saveChoice", undefined), exportResume: note("exportResume", { filename: "林溪-产品经理.pdf" }), showExport: note("showExport"), copyExport: note("copyExport"), openMail: note("openMail", { withBody: true }),
     },
     browser: { open: note("browser") },
     shell: { openExternal: note("openExternal") },
@@ -165,6 +165,35 @@ test("a mail gets the named file first, and a text too long for the link goes to
   assert.equal(clipboard[0]!.length, 600);
   assert.match(page.actions.done.value, /请粘贴到邮件里.*林溪-产品经理\.pdf.*由你发送/u);
   page.unmount();
+});
+
+test("a short mail leaves the resume on the clipboard, to be pasted as the attachment", async () => {
+  const page = panel("email");
+  page.text.edit({ subject: "应聘-林溪", body: "您好" });
+  await page.actions.start();
+  assert.deepEqual(calls.map(([name]) => name).filter((name) => !name.startsWith("save")),
+    ["exportResume", "copyExport", "showExport", "openMail"]);
+  assert.deepEqual(clipboard, [], "no text replaces the file on the clipboard");
+  assert.match(page.actions.done.value, /林溪-产品经理\.pdf 已复制.*(?:Ctrl\+V|⌘V).*由你发送/u);
+  page.unmount();
+});
+
+test("where the file cannot be copied it is dragged in, as before", async () => {
+  answers.copyExport = new Error("no");
+  const page = panel("email");
+  page.text.edit({ subject: "应聘-林溪", body: "您好" });
+  await page.actions.start();
+  assert.match(page.actions.done.value, /拖进邮件作为附件/u);
+  assert.equal(page.actions.error.value, "");
+  page.unmount();
+});
+
+test("the record of a referral keeps who referred and the code", async () => {
+  const { appliedRecord } = await import(`${base}apply-ways.js`) as any;
+  const record = appliedRecord(JD, "referral", undefined, new Date(), { contact: "王同学", code: "NT2026" });
+  assert.equal(record.contact, "王同学");
+  assert.equal(record.referralCode, "NT2026");
+  assert.equal("referralCode" in appliedRecord(JD, "web", undefined, new Date()), false);
 });
 
 test("a mail with a part that is not filled in waits for a second click", async () => {

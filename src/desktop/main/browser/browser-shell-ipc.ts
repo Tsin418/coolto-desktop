@@ -25,7 +25,10 @@ export function registerBrowserShellIpc(
   });
   onShell(ipcMain, manager, S.navigate, (_event, url) => {
     const target = normalizeBrowserNavigationUrl(url);
-    if (target) manager.navigate(target);
+    if (target) {
+      manager.forms.guide.userWentElsewhere();
+      manager.navigate(target);
+    }
   });
   onShell(ipcMain, manager, S.goBack, () => manager.goBack());
   onShell(ipcMain, manager, S.goForward, () => manager.goForward());

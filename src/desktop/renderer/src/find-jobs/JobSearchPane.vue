@@ -21,6 +21,7 @@ import JobSearchSites from "./JobSearchSites.vue";
 import "./job-search.css";
 import "./followed-companies.css";
 import { searchSaveRun } from "./save-run";
+import { useAppliedJobs } from "./use-applied-jobs";
 import { useFollowedCompanies } from "./use-followed-companies";
 import { useFoundJobActions } from "./use-found-job-actions";
 import { useJobSearch } from "./use-job-search";
@@ -48,6 +49,10 @@ const actions = useFoundJobActions({
 const { form, filter, result, sites, searching, error, jobs, hidden } = search;
 const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, removed, newCount } = companies;
 const { selected, text, picked, count, busy, notice, progress, failures, batch } = actions;
+
+const applied = useAppliedJobs(desktopApi);
+/** The jobs of the batch that are still to be applied to. */
+const toApply = computed(() => batch.value.length > 1 ? batch.value.filter((id) => !applied.value.has(id)) : []);
 
 const view = ref(place.view);
 const list = useTemplateRef<HTMLElement>("list");
@@ -120,8 +125,8 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
           <button class="repository-link-action" type="button" @click="actions.clear">{{ $t('取消选择') }}</button>
         </div>
         <p v-if="notice" class="job-search-notice" :class="{ failed: notice.failed }" role="status">{{ $t(notice.text) }}</p>
-        <button v-if="batch.length > 1 && !busy" class="small-primary-button job-search-retry" type="button" data-testid="apply-batch"
-          @click="$emit('applyMany', [...batch])">{{ $tf('连续投递 {count} 个', { count: batch.length }) }}</button>
+        <button v-if="toApply.length && !busy" class="small-primary-button job-search-retry" type="button" data-testid="apply-batch"
+          @click="$emit('applyMany', [...toApply])">{{ $tf('连续投递 {count} 个', { count: toApply.length }) }}</button>
         <div v-if="failures.length > 1 && !busy" class="job-search-failures" data-testid="save-failures">
           <ul class="app-scrollbar">
             <li v-for="{ job, message } in failures" :key="job.id"><strong>{{ job.title }}</strong> {{ $t(message) }}</li>

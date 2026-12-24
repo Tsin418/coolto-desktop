@@ -19,6 +19,7 @@ export interface ApplyExportHost {
   version(resume: ApplyResumeChoice): Promise<string>;
   read(resume: ApplyResumeChoice): Promise<ApplyResumeFile>;
   showInFolder(path: string): void;
+  copyFile?(path: string): Promise<void>;
 }
 
 interface SavedCopy {
@@ -62,9 +63,17 @@ export class ApplyResumeExports {
   }
 
   public async show(jdId: string): Promise<void> {
+    this.host.showInFolder(await this.#copyOf(jdId));
+  }
+
+  public async copy(jdId: string): Promise<void> {
+    await this.host.copyFile?.(await this.#copyOf(jdId));
+  }
+
+  async #copyOf(jdId: string): Promise<string> {
     const path = this.#saved.get(jdId)?.path;
     if (!path || !await exists(path)) throw new Error("导出的简历已经不在原来的位置，请再导出一次");
-    this.host.showInFolder(path);
+    return path;
   }
 }
 

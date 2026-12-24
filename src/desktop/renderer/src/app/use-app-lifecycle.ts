@@ -1,7 +1,8 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 
 import { claimBrowserPageHandoff } from "../../../../browser/browser-agent-task-navigation.js";
-import { withChosenResume } from "../apply/apply-ways";
+import { referralFor } from "../../../../apply/referral";
+import { referralFields, withChosenResume } from "../apply/apply-ways";
 import { recordAtOnce } from "../browser/record-at-once";
 import { useBrowserAppRequests } from "../browser/use-browser-app-requests";
 import {
@@ -100,8 +101,9 @@ export function useAppLifecycle(
     mayLeave: async () => (await mainWorkspace.value?.confirmLeave?.()) !== false,
     openJob: (jdId) => { shell.closeApply(); shell.openAsset("jd", jdId); },
     recordApplication: async (initial) => {
-      const chosen = initial.jdId ? await shell.desktopApi.apply.get(initial.jdId).then((found) => found.draft.resume, () => null) : null;
-      const record = withChosenResume(initial, chosen);
+      const found = initial.jdId ? await shell.desktopApi.apply.get(initial.jdId).catch(() => undefined) : undefined;
+      const referral = found && referralFor(found.draft, found.referral);
+      const record = { ...withChosenResume(initial, found?.draft.resume ?? null), ...referralFields(referral) };
       shell.closeApply();
       const saved = await recordAtOnce(shell.desktopApi.applications, record);
       if (saved) await shell.applicationRecorded(saved.applicationId, saved.name);

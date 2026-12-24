@@ -174,7 +174,7 @@ export class BrowserWindowManager {
     if (this.#host.tabs) this.#emitters.emitShellState({ ...this.#host.shellState(
       this.#agentStatus.get(), this.#agentController.downloadSnapshot(),
       this.#permissionStatus.get(state.currentUrl),
-    ), pageForm: this.#forms.guide.view() });
+    ), pageForm: this.#forms.view() });
   }
 
   /**

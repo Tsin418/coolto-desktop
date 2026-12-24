@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Copy } from "@lucide/vue";
+import { Copy, Files, FolderOpen } from "@lucide/vue";
 import { computed } from "vue";
 
 import DialogSelect from "../components/DialogSelect.vue";
 import { translate, translateFormat } from "../i18n/locale";
+import { desktopApi } from "../lib/desktop-api";
 import { unfilledParts } from "../../../../apply/unfilled-parts";
 
 const props = defineProps<{
@@ -13,12 +14,18 @@ const props = defineProps<{
   emails: readonly string[];
   /** Brackets in the name of the job are not gaps. */
   jobName: string;
+  hasResume: boolean;
+  busy: boolean;
 }>();
+/** Not on Linux, which has no common way to put a file on the clipboard. */
+const copiesFiles = desktopApi.platform !== "linux";
 defineEmits<{
   "update:recipient": [value: string];
   "update:attachmentName": [value: string];
   "update:subject": [value: string];
   copy: [text: string];
+  copyFile: [];
+  showFile: [];
 }>();
 
 const open = computed(() => unfilledParts(`${props.subject}\n${props.attachmentName}`, props.jobName));
@@ -55,6 +62,14 @@ const hint = computed(() => open.value.length
       <span>{{ $t('附件名') }}</span>
       <input :value="attachmentName" maxlength="200" @input="$emit('update:attachmentName', ($event.target as HTMLInputElement).value)">
     </label>
+    <div v-if="hasResume" class="apply-row">
+      <button v-if="copiesFiles" class="small-secondary-button icon-label" type="button" :disabled="busy" @click="$emit('copyFile')">
+        <Files :size="14" aria-hidden="true" />{{ $t('复制简历文件') }}
+      </button>
+      <button class="small-secondary-button icon-label" type="button" :disabled="busy" @click="$emit('showFile')">
+        <FolderOpen :size="14" aria-hidden="true" />{{ $t('在文件夹里显示简历') }}
+      </button>
+    </div>
     <p v-if="hint" class="apply-warning" role="status">{{ hint }}</p>
   </section>
 </template>

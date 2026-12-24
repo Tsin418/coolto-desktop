@@ -14,7 +14,7 @@ export function createDemoApplyApi(): DesktopApi["apply"] {
         referral: words("", "你好，我想申请贵司的产品经理，想请你帮忙内推。"), offline: words("", "您好，我是林溪，想应聘产品经理。"),
       },
     }),
-    saveMessage: async () => undefined, saveChoice: async () => undefined, cancelWrite: async () => undefined,
+    saveMessage: async () => undefined, saveChoice: async () => undefined, copyExport: async () => undefined, cancelWrite: async () => undefined,
     saveDelivery: readOnly, write: readOnly, exportResume: readOnly, showExport: readOnly, openMail: readOnly,
   };
 }

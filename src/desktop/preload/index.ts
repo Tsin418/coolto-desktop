@@ -210,6 +210,7 @@ const api: DesktopApi = {
     getState: () => ipcRenderer.invoke("browser:get-state"),
     abortFill: () => ipcRenderer.invoke("browser:abort-fill"),
     revealField: (fillId) => ipcRenderer.invoke("browser:reveal-field", fillId),
+    fillOpenForm: () => ipcRenderer.invoke("browser:fill-open-form"),
     onStateChanged: (listener: (state: BrowserState) => void) =>
       subscribeIpc("browser:state-changed", listener),
     onFillProgress: (listener) =>

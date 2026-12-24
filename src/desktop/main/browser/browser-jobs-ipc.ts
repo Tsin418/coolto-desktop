@@ -1,5 +1,7 @@
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 
+import type { ApplyDraft } from "../../../apply/apply-types.js";
+import { referralFor, companyReferral, type ReferredRecord } from "../../../apply/referral.js";
 import { readJobPage } from "../../../jd/page/read-job-page.js";
 import type { BrowserSaveJobInput } from "../../shared/types/browser-jobs.js";
 import { resumeForJob, type JobOfPages, type ResumeOfJob } from "./browser-current-job.js";
@@ -15,7 +17,8 @@ const MAX_SELECTED = 100;
 interface LibrarySources {
   jds: JobLibrary;
   resumes: { listResumes(): Promise<ResumeOfJob[]> };
-  applications: { listApplications(options: { limit: number }): Promise<{ items: Array<{ jdId: string | null }> }> };
+  applications: { listApplications(options: { limit: number }): Promise<{ items: Array<{ jdId: string | null } & ReferredRecord> }> };
+  applyDrafts: { get(jdId: string): Promise<ApplyDraft> };
 }
 type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "forms">;
 
@@ -43,8 +46,8 @@ export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, libr
   });
   on(C.fillForm, () => manager.forms.fill());
   on(C.openFrame, () => manager.forms.openEmbedded());
-  on(C.record, () => { void recordApplication(manager); });
-  on(C.dismissNotice, () => manager.forms.guide.dismiss());
+  on(C.record, (company) => { void recordApplication(manager, company); });
+  on(C.dismissNotice, () => manager.forms.dismiss());
   on(C.showNext, () => manager.forms.showNextButton());
 }
 
@@ -59,25 +62,42 @@ export function connectJobLibrary(manager: BrowserWindowManager, sources: () => 
 }
 
 /** Finds the saved job behind the pages of a tab, and the resume made for it. */
-export function jobLookup(sources: () => Promise<Omit<LibrarySources, "applications">>): JobOfPages {
+type LookupSources = Pick<LibrarySources, "jds" | "resumes"> & Partial<Pick<LibrarySources, "applications" | "applyDrafts">>;
+
+export function jobLookup(sources: () => Promise<LookupSources>): JobOfPages {
   return async (trail) => {
-    const { jds, resumes } = await sources();
+    const { jds, resumes, applications, applyDrafts } = await sources();
     const job = jobOfTrail(trail, (await jds.listJds({ limit: 500 })).items);
     if (!job) return undefined;
     const resume = resumeForJob(job.id, await resumes.listResumes().catch(() => []));
-    return { jdId: job.id, title: job.title, company: job.company ?? "", url: job.sourceUrl, ...(resume ? { resume } : {}) };
+    // Not knowing the referral does not stop the form from being filled.
+    const referral = applyDrafts && applications
+      ? await referralOfJob(job, applyDrafts, applications).catch(() => undefined) : undefined;
+    return { jdId: job.id, title: job.title, company: job.company ?? "", url: job.sourceUrl,
+      ...(resume ? { resume } : {}), ...(referral ? { referral } : {}) };
   };
 }
 
+async function referralOfJob(
+  job: { id: string; company: string | null }, drafts: LibrarySources["applyDrafts"], applications: LibrarySources["applications"],
+) {
+  const draft = await drafts.get(job.id);
+  const before = draft.way === "referral" && !draft.referral
+    ? companyReferral((await applications.listApplications({ limit: 500 })).items, job.company ?? "") : undefined;
+  return referralFor(draft, before);
+}
+
 /** Asks the main window to record it: at once when nothing is missing, else in the form. */
-async function recordApplication(manager: JobsHost): Promise<void> {
+async function recordApplication(manager: JobsHost, given: unknown): Promise<void> {
   const found = await manager.forms.jobOfPage(manager.forms.guide.filledAt());
   if (!found) return;
   const { page, job } = found;
-  manager.forms.guide.dismiss();
+  const named = typeof given === "string" && given.length <= 300 ? given.trim() : "";
+  if (job && !job.company.trim() && !named) { manager.forms.askCompany(); return; }
+  manager.forms.dismiss();
   manager.requestInApp({ kind: "record-application", initial: {
     deliveryMethod: "form_fill", source: "browser", appliedAt: new Date().toISOString(), targetUrl: job?.url ?? page.url,
-    ...(job ? { jdId: job.jdId, roleName: job.title, companyName: job.company, ...(job.resume ? { resumeId: job.resume.id } : {}) } : {}),
+    ...(job ? { jdId: job.jdId, roleName: job.title, companyName: job.company.trim() || named, ...(job.resume ? { resumeId: job.resume.id } : {}) } : {}),
   } });
 }
 
