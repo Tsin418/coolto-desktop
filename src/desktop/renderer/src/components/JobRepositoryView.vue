@@ -138,6 +138,7 @@ defineExpose({ addJob: jobs.openCreate });
       v-else
       :view="view"
       :no-apply="noApply"
+      :list-key="[query, jobFilter, sort].join('\n')"
       :jds="jds"
       :resumes="resumes"
       :all-resumes="snapshot.resumes"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { BriefcaseBusiness, FileText, Link, Star } from "@lucide/vue";
+import { computed, ref, watch } from "vue";
 
 import type {
   DeliveryResumeFile,
@@ -22,13 +23,31 @@ import { resumeDraftProgressLabel } from "../resume-workspace/resume-draft-statu
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
 
-defineProps<{
+const props = defineProps<{
   view: "jobs" | "resumes";
   jds: readonly JobRepositoryJd[];
   resumes: readonly JobRepositoryResume[];
   deliveryResumeFiles: readonly DeliveryResumeFile[];
   selectedId: string | undefined;
+  /** What is searched for, filtered and sorted by: another one starts the list at its top again. */
+  listKey?: string | undefined;
 }>();
+
+/** Hundreds of saved jobs at once take most of a second to draw; more come as the user scrolls. */
+const ROWS = 40;
+const limit = ref(ROWS);
+watch(() => props.listKey, () => { limit.value = ROWS; });
+const shownJds = computed(() => {
+  // The chosen job is always there, also one far down that was opened from another page.
+  const chosen = props.jds.findIndex((jd) => jd.id === props.selectedId);
+  return props.jds.slice(0, Math.max(limit.value, chosen + 1));
+});
+const left = computed(() => props.jds.length - shownJds.value.length);
+function scrolled(event: Event): void {
+  const { scrollTop, clientHeight, scrollHeight } = event.currentTarget as HTMLElement;
+  if (left.value > 0 && scrollTop + clientHeight * 1.5 > scrollHeight) limit.value = shownJds.value.length + ROWS;
+}
+defineExpose({ scrolled });
 
 defineEmits<{
   selectJd: [id: string];
@@ -41,7 +60,7 @@ defineEmits<{
   <div v-roving="'.repository-asset-row'" class="repository-asset-list" role="group" :aria-label="view === 'jobs' ? $t('岗位列表') : $t('简历列表')">
     <template v-if="view === 'jobs'">
       <button
-        v-for="jd in jds"
+        v-for="jd in shownJds"
         :key="jd.id"
         class="repository-asset-row"
         :class="{ active: selectedId === jd.id, archived: jd.archived }"
@@ -69,6 +88,10 @@ defineEmits<{
       >
         {{ assetSyncLabel(jd.syncStatus) }}
       </span>
+      </button>
+      <button v-if="left > 0" class="secondary-button repository-list-more" type="button"
+        @click="limit = shownJds.length + ROWS">
+        {{ $tf('显示更多（还有 {count} 条）', { count: left }) }}
       </button>
     </template>
 

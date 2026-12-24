@@ -7,7 +7,8 @@ export interface JobDeliveryView {
   delivery: PostingDelivery;
 }
 
-const MAX_REMEMBERED = 600;
+/** Above any realistic number of saved jobs: a list read in order would otherwise miss every time. */
+const MAX_REMEMBERED = 3000;
 /** Lists read every job again after each change, and a posting can be long. */
 const remembered = new Map<string, JobDeliveryView>();
 
@@ -18,7 +19,7 @@ export function jobDelivery(jd: Pick<JdRecord, "rawText" | "createdAt" | "delive
   let read = remembered.get(key);
   if (!read) {
     read = { salary: payInPosting(jd.rawText), delivery: readPostingDelivery(jd.rawText, day) };
-    if (remembered.size >= MAX_REMEMBERED) remembered.clear();
+    if (remembered.size >= MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!);
     remembered.set(key, read);
   }
   return { salary: read.salary, delivery: { ...read.delivery, ...stillTrue(jd.delivery ?? {}, jd.rawText) } };

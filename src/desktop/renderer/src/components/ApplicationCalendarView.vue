@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 
 import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types";
 import { localeCode } from "../i18n/locale";
+import { dateFormat } from "../lib/date-format";
 import { vRoving } from "../lib/roving-list";
 import { applicationStage } from "../tracker/application-board";
 import {
@@ -30,6 +31,21 @@ const anchor = ref(initialCalendarAnchor(props.applications, new Date(), [
   ...shownReminders.value.map((item) => item.remindAt),
 ]));
 const calendar = computed(() => buildApplicationCalendar(anchor.value, props.applications));
+// Grouped once: each of the 42 days searching all of them again made a busy month slow to open.
+const interviewsOn = computed(() => byDay(shownInterviews.value, (item) => item.scheduledAt));
+const remindersOn = computed(() => byDay(shownReminders.value, (item) => item.remindAt));
+const applicationsById = computed(() => new Map(props.applications.map((item) => [item.id, item])));
+function byDay<T>(items: readonly T[], at: (item: T) => string | null): Map<string, T[]> {
+  const days = new Map<string, T[]>();
+  for (const item of items) {
+    const value = at(item);
+    if (!value) continue;
+    const key = dateKey(value);
+    const day = days.get(key);
+    if (day) day.push(item); else days.set(key, [item]);
+  }
+  return days;
+}
 
 function shift(offset: number): void {
   anchor.value = shiftCalendarMonth(anchor.value, offset);
@@ -45,7 +61,7 @@ function dateKey(value: string): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 }
 function application(id: string): ApplicationRecord | undefined {
-  return props.applications.find((item) => item.id === id);
+  return applicationsById.value.get(id);
 }
 /** Company and role: two interviews on one day are often the same round. */
 function subject(applicationId: string): string[] {
@@ -54,10 +70,10 @@ function subject(applicationId: string): string[] {
 }
 /** "12月8日星期二": the weekday stands in a row of its own, far from the day. */
 function dayName(key: string): string {
-  return new Date(`${key}T00:00:00`).toLocaleDateString(localeCode(), { month: "long", day: "numeric", weekday: "long" });
+  return dateFormat(localeCode(), { month: "long", day: "numeric", weekday: "long" }).format(new Date(`${key}T00:00:00`));
 }
 function timeOf(value: string): string {
-  return new Date(value).toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
+  return dateFormat(localeCode(), { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 </script>
 
@@ -107,7 +123,7 @@ function timeOf(value: string): string {
             <small>{{ STATUS_LABELS[application.status] }}</small>
           </button>
           <button
-            v-for="item in shownInterviews.filter(value => value.scheduledAt && dateKey(value.scheduledAt) === day.dateKey)"
+            v-for="item in interviewsOn.get(day.dateKey) ?? []"
             :key="item.id"
             type="button"
             class="calendar-child-event interview"
@@ -115,7 +131,7 @@ function timeOf(value: string): string {
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
           ><i aria-hidden="true" /><span>{{ subject(item.applicationId)[0] }} · {{ $tf('第 {round} 轮面试', { round: item.roundNumber }) }}</span><small>{{ timeOf(item.scheduledAt!) }}</small></button>
           <button
-            v-for="item in shownReminders.filter(value => dateKey(value.remindAt) === day.dateKey)"
+            v-for="item in remindersOn.get(day.dateKey) ?? []"
             :key="item.id"
             type="button"
             class="calendar-child-event reminder"

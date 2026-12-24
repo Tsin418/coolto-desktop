@@ -1,4 +1,5 @@
 import { localeCode, translate } from "../i18n/locale.js";
+import { dateFormat } from "../lib/date-format.js";
 
 const DAY_MS = 86_400_000;
 
@@ -8,7 +9,7 @@ export function dayTime(value: string, now = Date.now()): string {
 }
 
 export function clockTime(value: string): string {
-  return new Intl.DateTimeFormat(localeCode(), {
+  return dateFormat(localeCode(), {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).format(new Date(value));
 }
@@ -18,7 +19,7 @@ export function dayName(value: string, now = Date.now()): string {
   const days = Math.round((midnight(date) - midnight(new Date(now))) / DAY_MS);
   if (days === 0) return translate("今天");
   if (days === 1) return translate("明天");
-  return new Intl.DateTimeFormat(localeCode(), {
+  return dateFormat(localeCode(), {
     ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" as const }),
     month: "short", day: "numeric", weekday: "short",
   }).format(date);
