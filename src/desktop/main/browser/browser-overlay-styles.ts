@@ -33,10 +33,10 @@ export function buildOverlayStyleText(input: OverlayStyleInput): string {
   const toolbar = `#${input.toolbarId}`;
   const badge = `[${input.badgeAttr}]`;
   return `
-${mask}{--coolto-review-style:mask;position:fixed!important;inset:0!important;z-index:2147483000!important;
+${mask}{--coolto-review-style:mask;position:fixed!important;inset:0!important;margin:0!important;z-index:2147483000!important;
   display:block!important;background:${t.mask}!important;pointer-events:auto!important;visibility:visible!important;
   opacity:1!important;transform:none!important;scale:1!important;clip-path:none!important}
-${toolbar}{--coolto-review-style:toolbar;position:fixed!important;top:0!important;left:0!important;right:0!important;
+${toolbar}{--coolto-review-style:toolbar;position:fixed!important;top:0!important;left:0!important;right:0!important;margin:0!important;max-width:none!important;
   z-index:2147483647!important;box-sizing:border-box!important;display:flex!important;
   flex-wrap:wrap;gap:8px;align-items:center;width:100%;padding:8px 12px;
   border:0;border-bottom:1px solid ${t.border}!important;background:${t.bg}!important;color:${t.text}!important;

@@ -70,6 +70,8 @@ test("review overlay is accessible, restrained, and keeps review semantics", () 
   assert.match(lightCss, /prefers-reduced-motion/u);
   assert.match(lightCss, /forced-colors/u);
   assert.match(lightCss, /position:fixed!important/u);
+  // A page that gives every section a margin must not push the bar away; the review would end at once.
+  assert.equal(lightCss.match(/margin:0!important;(?:z-index|max-width:none)/gu)?.length, 2);
   assert.match(script, /aria-live/u);
   assert.match(script, /aria-pressed/u);
   assert.match(script, /event\.key !== 'Tab'/u);
