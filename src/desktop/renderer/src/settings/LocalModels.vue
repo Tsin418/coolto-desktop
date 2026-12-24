@@ -29,7 +29,7 @@ async function look(): Promise<void> {
     </button>
     <div role="status">
       <p v-if="found && !found.length" class="ai-provider-note">
-        <span>{{ $t('没找到正在运行的本机模型。先启动 Ollama，或在 LM Studio 里打开本地服务器（Developer 页的 Start Server），再检测一次。') }}</span>
+        <span>{{ $t('没找到正在运行的本机模型。先启动 Ollama，或在 LM Studio 的 Developer 页打开本地接口（Start Server），再检测一次。') }}</span>
       </p>
       <section v-for="server in found" :key="server.baseUrl" class="local-server" :aria-label="server.name">
         <strong>{{ server.name }}</strong>

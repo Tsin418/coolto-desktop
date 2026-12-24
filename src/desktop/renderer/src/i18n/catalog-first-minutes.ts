@@ -2,8 +2,8 @@
 export const firstMinutesMessages: Record<string, string> = {
   "检测本机模型": "Find local models",
   "正在检测本机模型…": "Looking for local models…",
-  "没找到正在运行的本机模型。先启动 Ollama，或在 LM Studio 里打开本地服务器（Developer 页的 Start Server），再检测一次。":
-    "No local model is running. Start Ollama, or turn on the local server in LM Studio (Start Server on the Developer page), then look again.",
+  "没找到正在运行的本机模型。先启动 Ollama，或在 LM Studio 的 Developer 页打开本地接口（Start Server），再检测一次。":
+    "No local model is running. Start Ollama, or turn on the local API in LM Studio (Developer page), then look again.",
   "它在运行，但还没有可以聊天的模型。先下载或加载一个，再检测一次。":
     "It is running but has no model to chat with yet. Download or load one, then look again.",
   "连接 {model}": "Connect {model}",

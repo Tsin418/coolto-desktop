@@ -215,3 +215,7 @@
 @media (max-width: 940px) {
   .tracker-search { order: 5; width: 100%; }
 }
+/* English buttons are wider: the search takes the second row, so that no button does. */
+@media (max-width: 1100px) {
+  :root:lang(en) .tracker-search { order: 5; width: 100%; }
+}

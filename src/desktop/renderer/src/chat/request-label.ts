@@ -18,7 +18,7 @@ export interface RequestLabel {
   doing: string;
   company?: string | null | undefined;
   role?: string | null | undefined;
-  /** What `{what}` stands for when it is not the job. */
+  /** What `{what}` stands for when it is not the job: a file name or a page title, shown as it is. */
   what?: string | undefined;
 }
 
@@ -33,7 +33,7 @@ export function chatName({ company, role, doing }: Pick<RequestLabel, "company" 
 
 /** Returns the text unchanged, so that a request can be wrapped where it is built. */
 export function labelled(text: string, label: RequestLabel): string {
-  const what = plain(label.what) || [plain(label.company), plain(label.role)].filter(Boolean).join(" · ");
+  const what = label.what?.replace(/\s+/gu, " ").trim() || [plain(label.company), plain(label.role)].filter(Boolean).join(" · ");
   labels.delete(text);
   labels.set(text, {
     ...(label.line ? { text: translateFormat(label.line, { what }).slice(0, 300) } : {}),
