@@ -29,7 +29,8 @@ function inEnglish(keyword: string): string | undefined {
     words.push(latin?.trim().toLowerCase() ?? entry![1]);
     rest = rest.slice((latin ?? entry![0]).length);
   }
-  return words.filter(Boolean).join(" ");
+  // "前端开发工程师" is a frontend engineer, not a "frontend engineer engineer".
+  return words.filter(Boolean).join(" ").replace(/\b(\w+)(?: \1)+\b/gu, "$1");
 }
 
 /** The keyword as typed and in the other language. */
@@ -49,10 +50,15 @@ export function namesRole(keyword: string): boolean {
  * Zero means that the job says nothing about it.
  */
 export function keywordScore(keyword: string, title: string, text: string): number {
-  const forms = keywordForms(keyword);
+  const forms = [...new Set(keywordForms(keyword).map(oneSpelling))];
   if (!forms.length) return 50;
-  const [name, body] = [simplified(title.toLowerCase()), simplified(text.toLowerCase())];
+  const [name, body] = [title, text].map((part) => oneSpelling(simplified(part.toLowerCase()))) as [string, string];
   return Math.max(...forms.map((form) => score(form, name, body)));
+}
+
+/** "Front-end", "front end" and "frontend" are one word to a person who looks for it. */
+function oneSpelling(text: string): string {
+  return text.replace(/\b(front|back)[\s-]end\b/gu, "$1end").replace(/\bfull-?stack\b/gu, "full stack").replace(/\be-commerce\b/gu, "ecommerce");
 }
 
 function score(form: string, title: string, text: string): number {

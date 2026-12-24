@@ -2,6 +2,9 @@ import { htmlToLines } from "../net/html-page.js";
 
 const MAX_TEXT = 40_000;
 export const SITE_CHANGED = "网站改版了，暂时读不出岗位";
+export const JOB_GONE = "这个岗位可能已经下线";
+/** Why a source is not asked: it lists jobs of another region only. */
+export const ELSEWHERE = "没有这个地区的岗位";
 
 export function object(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};

@@ -1,7 +1,7 @@
 import { regionOf } from "../cities.js";
 import { foundJob, foundJobs } from "../found-job.js";
 import { chineseKeyword } from "../keywords.js";
-import { list, object, rows, sections, string, SITE_CHANGED } from "../job-text.js";
+import { ELSEWHERE, list, object, rows, sections, string, SITE_CHANGED } from "../job-text.js";
 import type { JobReader, JobSearchQuery, JobSearchSource } from "../types.js";
 
 const NAME = "百度招聘";
@@ -11,7 +11,7 @@ const SITE = "https://talent.baidu.com/jobs";
 export const baiduSource: JobSearchSource = {
   id: "baidu", name: NAME, home: `${SITE}/social-list`,
   hosts: ["talent.baidu.com"], kinds: ["social", "campus"],
-  skip: ({ city }) => regionOf(city) === "overseas" ? "这里只有中国的岗位" : undefined,
+  skip: ({ city }) => regionOf(city) === "overseas" ? ELSEWHERE : undefined,
   moreUrl: (query) => addresses(query)[0]!,
   search: async (query, read) => {
     const pages = await Promise.all(addresses(query).map((url) => pageOf(url, read)));

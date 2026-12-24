@@ -104,6 +104,29 @@ test("a source that cannot answer a query is not asked", () => {
   assert.deepEqual(skipped("裁缝", "香港"), ["himalayas", "jobicy", "ncss", "workable"], "no English word is known for it");
 });
 
+test("ncss: a city it cannot be asked for is said, a province works, and its false total is not shown", async () => {
+  const source = jobSearchSource("ncss")!;
+  assert.match(source.skip!(query("产品", "绍兴", "campus"))!, /可以改填省份/u);
+  assert.equal(source.skip!(query("产品", "浙江", "campus")), undefined);
+  const list = fixture("ncss-list.json");
+  const { total, sites } = await search("ncss", query("运营实习", "浙江", "campus"), [["/jobslist/ajax/", list]]);
+  assert.equal(total, null);
+  assert.deepEqual(["jobName", "areaCode"].map((name) => sites.asked[0]!.url.searchParams.get(name)), ["运营", "330000"]);
+  const intern = await search("ncss", query("实习", "", "campus"), [["/jobslist/ajax/", list]]);
+  assert.equal(intern.sites.asked[0]!.url.searchParams.get("jobName"), "实习", "nothing else was asked for");
+});
+
+test("Didi: further pages are read only while there are more jobs", async () => {
+  const list = JSON.parse(fixture("didi-list.json")) as { data: { total: number; items: Array<Record<string, unknown>> } };
+  const [one] = list.data.items;
+  list.data.total = 1_000;
+  list.data.items = Array.from({ length: 100 }, (_, index) => ({ ...one, jdId: index }));
+  const long = await search("didi", query("产品"), [["/front/list", JSON.stringify(list)]]);
+  assert.deepEqual(long.sites.asked.map(({ url }) => url.searchParams.get("page")), ["1", "2", "3"], "not all ten");
+  const short = await search("didi", query("产品"), [["/front/list", fixture("didi-list.json")]]);
+  assert.equal(short.sites.asked.length, 1);
+});
+
 test("a changed site or a sign-in page is said to be that, not a lack of jobs", async () => {
   for (const { id } of JOB_SEARCH_SOURCES) {
     const answer = search(id, query("engineer", id === "hk-government" ? "香港" : ""), [["", "{}"]]);

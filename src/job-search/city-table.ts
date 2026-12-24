@@ -53,11 +53,29 @@ export const CITY_ROWS: readonly CityRow[] = [
   ["澳门", "Macau", "澳门", "", 101330100, 0, "340000"],
 ];
 
-/** Places outside the table above that people search for in both languages. */
+/** Other places that people search for in both languages. */
 export const OVERSEAS_ROWS: ReadonlyArray<readonly [zh: string, en: string]> = [
   ["新加坡", "Singapore"], ["台北", "Taipei"], ["东京", "Tokyo"], ["首尔", "Seoul"], ["吉隆坡", "Kuala Lumpur"],
   ["曼谷", "Bangkok"], ["雅加达", "Jakarta"], ["悉尼", "Sydney"], ["墨尔本", "Melbourne"], ["伦敦", "London"],
   ["巴黎", "Paris"], ["柏林", "Berlin"], ["慕尼黑", "Munich"], ["阿姆斯特丹", "Amsterdam"], ["都柏林", "Dublin"],
   ["苏黎世", "Zurich"], ["迪拜", "Dubai"], ["纽约", "New York"], ["旧金山", "San Francisco"], ["西雅图", "Seattle"],
   ["洛杉矶", "Los Angeles"], ["波士顿", "Boston"], ["多伦多", "Toronto"], ["温哥华", "Vancouver"],
+  ["美国", "United States"], ["英国", "United Kingdom"], ["日本", "Japan"], ["韩国", "South Korea"], ["加拿大", "Canada"],
+  ["澳大利亚", "Australia"], ["德国", "Germany"], ["法国", "France"], ["荷兰", "Netherlands"], ["爱尔兰", "Ireland"], ["瑞士", "Switzerland"],
+  ["马来西亚", "Malaysia"], ["泰国", "Thailand"], ["越南", "Vietnam"], ["印度尼西亚", "Indonesia"], ["阿联酋", "United Arab Emirates"],
+];
+
+/**
+ * Every province with its administrative code (GB/T 2260), also those without a city above:
+ * "Taicang, Jiangsu, China" is not near Shenzhen.
+ */
+export const PROVINCE_ROWS: ReadonlyArray<readonly [zh: string, en: string, gb: string]> = [
+  ["北京", "Beijing", "110000"], ["天津", "Tianjin", "120000"], ["河北", "Hebei", "130000"], ["山西", "Shanxi", "140000"],
+  ["内蒙古", "Inner Mongolia", "150000"], ["辽宁", "Liaoning", "210000"], ["吉林", "Jilin", "220000"], ["黑龙江", "Heilongjiang", "230000"],
+  ["上海", "Shanghai", "310000"], ["江苏", "Jiangsu", "320000"], ["浙江", "Zhejiang", "330000"], ["安徽", "Anhui", "340000"],
+  ["福建", "Fujian", "350000"], ["江西", "Jiangxi", "360000"], ["山东", "Shandong", "370000"], ["河南", "Henan", "410000"],
+  ["湖北", "Hubei", "420000"], ["湖南", "Hunan", "430000"], ["广东", "Guangdong", "440000"], ["广西", "Guangxi", "450000"],
+  ["海南", "Hainan", "460000"], ["重庆", "Chongqing", "500000"], ["四川", "Sichuan", "510000"], ["贵州", "Guizhou", "520000"],
+  ["云南", "Yunnan", "530000"], ["西藏", "Tibet", "540000"], ["陕西", "Shaanxi", "610000"], ["甘肃", "Gansu", "620000"],
+  ["青海", "Qinghai", "630000"], ["宁夏", "Ningxia", "640000"], ["新疆", "Xinjiang", "650000"], ["香港", "Hong Kong", ""], ["澳门", "Macau", ""],
 ];

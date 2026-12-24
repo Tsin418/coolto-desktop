@@ -29,6 +29,32 @@ test("a city is the same place in Chinese and English", () => {
   assert.equal(englishPlace("西安"), "Xi'an");
 });
 
+test("a place that names another region is not near the wanted one", () => {
+  for (const [location, city, expected] of [
+    ["China", "新加坡", "none"], ["中国", "伦敦", "none"], ["Taicang, Jiangsu, China", "深圳", "none"], ["Zhejiang, China", "北京", "none"],
+    ["Jiangsu Province, China", "南京", "wide"], ["China", "深圳", "wide"], ["Hanoi, Vietnam (Remote)", "上海", "none"],
+    ["United States - Remote", "上海", "none"], ["Remote", "上海", "wide"], ["Hong Kong", "澳门", "none"],
+  ] as const) assert.equal(placeMatch(location, city), expected, `${location} / ${city}`);
+});
+
+test("a province, a country, a district and several cities are understood as typed", () => {
+  for (const [location, city, expected] of [
+    ["深圳市", "广东", "city"], ["Shenzhen, China", "广东省", "city"], ["杭州市", "广东", "none"], ["全国", "广东", "wide"],
+    ["深圳市", "广东省深圳市南山区", "city"], ["广州市", "广东省深圳市南山区", "none"], ["Tokyo, Japan", "日本", "city"], ["北京市", "日本", "none"],
+    ["深圳市", "上海 深圳", "city"], ["北京市", "上海 深圳", "none"], ["成都市", "全国", "city"],
+  ] as const) assert.equal(placeMatch(location, city), expected, `${location} / ${city}`);
+  assert.deepEqual(["澳门", "广东", "日本", "全国", "New York"].map(regionOf), ["mainland", "mainland", "overseas", "any", "overseas"]);
+});
+
+test("spelling variants of one role are one role", () => {
+  for (const [keyword, title] of [["前端", "Front-End Engineer"], ["前端", "Front End Developer"], ["后端", "Back-end Engineer"],
+    ["全栈", "Fullstack Engineer"], ["电商", "Ecommerce Manager"], ["HR", "人力资源经理"], ["Java开发", "Java Developer"]] as const) {
+    assert.ok(keywordScore(keyword, title, "") >= 90, `${keyword} / ${title}`);
+  }
+  assert.equal(keywordScore("go", "Google Ads", ""), 0);
+  assert.equal(englishKeyword("前端开发工程师"), "frontend engineer");
+});
+
 test("a role is searched in the language of the site and scored in both", () => {
   assert.deepEqual(["AI产品经理", "高级数据分析师", "裁缝", "iOS"].map(englishKeyword), ["ai product manager", "senior data analyst", undefined, "iOS"]);
   const score = (keyword: string, title: string, text = "") => keywordScore(keyword, title, text);
@@ -75,6 +101,19 @@ test("a followed company marks only what appeared since the first look", () => {
   assert.deepEqual([wider.jobs.length, wider.newIds], [1, []], "other words do not make an old job new");
   const asked = withReading(start, read([first], true), filter, new Date(NOW));
   assert.deepEqual(withReading(asked, read([other], true), { keyword: "会计", city: "" }, new Date(NOW)).newIds, [], "a board asked for other words");
+});
+
+test("a company with many fitting jobs says how many, and a new one is always listed", () => {
+  const filter = { keyword: "产品经理", city: "" };
+  const many = Array.from({ length: 70 }, (_, index) => job(`产品经理 ${index}`));
+  const read = (jobs: FoundJob[]) => ({ company: "青禾", jobs, total: jobs.length, partial: false });
+  const start = followed({ id: "greenhouse/x", provider: "greenhouse", sourceKey: "x", company: "青禾" }, "2026-12-24T00:00:00.000Z");
+  const before = withReading(start, read(many), filter, new Date(NOW));
+  assert.deepEqual([before.jobs.length, before.fitting, before.newIds.length], [60, 70, 0]);
+  // The oldest date puts it last among equals.
+  const added = job("产品经理 新", { updatedAt: "2026-01-01T00:00:00.000Z" });
+  const after = withReading(before, read([...many, added]), filter, new Date(NOW));
+  assert.deepEqual([after.jobs[0]!.id, after.newIds, after.fitting], [added.id, [added.id], 71]);
 });
 
 test("job sites open with the keyword, and with the city when its code is known", () => {

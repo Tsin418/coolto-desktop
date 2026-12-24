@@ -1,7 +1,7 @@
 import { regionOf } from "../cities.js";
 import { foundJob, foundJobs } from "../found-job.js";
 import { keywordScore } from "../keywords.js";
-import { list, object, rows, sections, string } from "../job-text.js";
+import { ELSEWHERE, list, object, rows, sections, string } from "../job-text.js";
 import type { JobSearchSource } from "../types.js";
 
 const NAME = "香港政府职位";
@@ -13,7 +13,7 @@ const NO_END = /^2099-/u;
 export const hkGovernmentSource: JobSearchSource = {
   id: "hk-government", name: NAME, home: HOME,
   hosts: ["www.csb.gov.hk"], kinds: ["social"],
-  skip: ({ city }) => regionOf(city) === "hongkong" ? undefined : "这里只有香港的岗位",
+  skip: ({ city }) => regionOf(city) === "hongkong" ? undefined : ELSEWHERE,
   search: async ({ keyword }, read) => {
     const files = await Promise.all(["tc", "en"].map(async (language) =>
       object(await read.json(`https://www.csb.gov.hk/datagovhk/gov-vacancies/gov-job-vacancies-${language}.json`))));

@@ -1,7 +1,7 @@
-import { onlyCity, regionOf } from "../cities.js";
+import { findProvince, onlyCity, placesIn, regionOf } from "../cities.js";
 import { foundJob, foundJobs } from "../found-job.js";
 import { chineseKeyword } from "../keywords.js";
-import { lines, list, object, rows, sections, string } from "../job-text.js";
+import { ELSEWHERE, lines, list, object, rows, sections, string } from "../job-text.js";
 import type { JobSearchQuery, JobSearchSource } from "../types.js";
 
 const NAME = "国家大学生就业服务平台";
@@ -11,12 +11,12 @@ const SITE = "https://www.ncss.cn/student/jobs";
 export const ncssSource: JobSearchSource = {
   id: "ncss", name: NAME, home: `${SITE}/index.html`,
   hosts: ["www.ncss.cn"], kinds: ["campus"],
-  skip: ({ city }) => ["hongkong", "overseas"].includes(regionOf(city)) ? "这里只有内地的岗位" : undefined,
+  skip: ({ city }) => ["hongkong", "overseas"].includes(regionOf(city)) ? ELSEWHERE
+    : placesIn(city).length === 1 && !areaCode(city) ? "这里认不出这个城市，可以改填省份" : undefined,
   moreUrl: (query) => `${SITE}/index.html?${parameters(query)}`,
   search: async (query, read) => {
     const pages = await Promise.all([1, 2].map(async (page) =>
       object(object(await read.json(`${SITE}/jobslist/ajax/?${parameters(query)}&offset=${page}&limit=20`)).data)));
-    const total = object(pages[0]?.pagenation).count;
     // A row names only the province, but every row is of the city that was asked for.
     const city = onlyCity(query.city);
     const place = (province: unknown) => city?.gb && city.zh !== string(province) ? `${string(province)}${city.zh}` : province;
@@ -27,7 +27,8 @@ export const ncssSource: JobSearchSource = {
       text: sections([["", [
         fact("学历", job.degreeName), fact("专业", job.major), fact("招聘人数", job.headCount), fact("信息来源", job.sourcesNameCh),
       ].filter(Boolean).join("\n")]]),
-    })), total);
+    // The count it states is 200 for every keyword.
+    })), undefined);
   },
   detail: async (job, read) => {
     const html = await read.text(job.url);
@@ -46,7 +47,15 @@ function spread(text: string): string {
 }
 
 function parameters({ keyword, city }: JobSearchQuery): string {
-  return new URLSearchParams({ jobName: chineseKeyword(keyword), areaCode: onlyCity(city)?.gb ?? "" }).toString();
+  // Its jobs are for graduates and rarely say so in their names: "运营实习" finds nothing, "运营" does.
+  const words = chineseKeyword(keyword);
+  const role = words.replace(/\s*(?:实习生?|校招|校园招聘|应届生?)$/u, "");
+  return new URLSearchParams({ jobName: role || words, areaCode: areaCode(city) }).toString();
+}
+
+function areaCode(city: string): string {
+  const places = placesIn(city);
+  return places.length === 1 ? onlyCity(city)?.gb || findProvince(places[0]!)?.gb || "" : "";
 }
 
 function fact(name: string, value: unknown): string {
