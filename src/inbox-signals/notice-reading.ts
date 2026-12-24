@@ -7,7 +7,7 @@ import { instantsIn } from "./mail-zone-words.js";
 import { deadlineTitle, type NoticeLanguage } from "./notice-deadline.js";
 import { noticeInterviewType, noticeKind, noticeRounds, noticeSentences, type NoticeKind } from "./notice-kind.js";
 import { noticeNames } from "./notice-names.js";
-import { noticeDuration, noticeInterviewer, noticePlace } from "./notice-place.js";
+import { noticeDuration, noticeInterviewer, isStreetAddress, noticePlace } from "./notice-place.js";
 
 /** Why a notice goes to the Agent: what it says, or when, is not certain enough to save. */
 export type NoticeDoubt = "kind" | "time" | "length" | "round";
@@ -91,9 +91,11 @@ export function readNotice(
   const place = noticePlace(body);
   const interviewer = noticeInterviewer(body);
   const duration = event.duration ?? noticeDuration(body);
+  // "地点：…路88号" says on site although no word of it does.
+  const said = noticeInterviewType(sentences);
   const interview: MailInterviewInput = {
     startsAt: wallTimes(event)[0]!, timeQuote, ...zone,
-    interviewType: noticeInterviewType(sentences), ...roundNumber ? { roundNumber } : {},
+    interviewType: said === "other" && place && isStreetAddress(place) ? "onsite" : said, ...roundNumber ? { roundNumber } : {},
     ...duration ? { durationMinutes: duration } : {},
     ...place ? { locationOrLink: place } : {}, ...interviewer ? { interviewer } : {},
   };

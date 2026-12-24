@@ -12,6 +12,10 @@ const AFTER_ADDRESS = /[，,\s]\s*(?=联系|电话|请|需|务必|携带|到|届
 /** Held online, or not known yet: no place to go to. */
 const NO_ADDRESS = /^(?:线上|在线|远程|电话|视频|腾讯会议|飞书|钉钉|online|remote|via )|待定|另行|通知|稍后|见附件|tbd|to be /iu;
 
+const STREET = /[路街道巷弄]\s*\d*\s*号|\d+\s*(?:号楼|层|楼|室|座)|(?:大厦|大楼|园区|广场|SOHO)|[市区县].{0,12}[区县路]|\b\d+[\w\s.,'-]{0,40}\b(?:street|road|avenue|floor|building|suite|lane)\b/iu;
+/** A place one has to go to, as opposed to a link or a meeting number. */
+export const isStreetAddress = (place: string): boolean => !/https?:|会议/iu.test(place) && STREET.test(place);
+
 /** Where the interview takes place, when the notice names one place for it. */
 export function noticePlace(text: string): string | undefined {
   const links = [...text.matchAll(LINK)].map((match) => ({
