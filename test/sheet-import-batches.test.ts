@@ -5,6 +5,7 @@ import test from "node:test";
 
 import { addImported, IMPORT_BATCH_DAYS, MAX_IMPORT_BATCHES, MAX_IMPORT_ITEMS, withinLimits } from "../src/tracker/sheet/import-batches.js";
 import { undoImport, type SheetImportPorts } from "../src/tracker/sheet/import-run.js";
+import { APPLICATION_GONE } from "../src/tracker/types.js";
 import { openStore } from "./support/tracker-real-store.js";
 
 const { electronSheetImportBatches, sheetImportsWritten } = await import(
@@ -24,7 +25,7 @@ function library(records: Map<string, string>): SheetImportPorts {
   return {
     applications: {
       get: async (id) => {
-        if (!records.has(id)) throw new Error("gone");
+        if (!records.has(id)) throw new Error(APPLICATION_GONE);
         return { id, updatedAt: records.get(id)!, status: "applied" } as never;
       },
       prepareCreate: async () => ({ id: "unused" }),
@@ -90,7 +91,9 @@ test("the file says nothing without the key, goes with the local data, and is no
 
 test("what the window sends is checked", () => {
   assert.deepEqual(parseImportRecord({ batchId: BATCH, item: { ...item("a"), more: 1 } }), { batchId: BATCH, item: item("a") });
+  assert.deepEqual(parseImportRecord({ batchId: BATCH, item: { ...item("a"), job: "jd" } }).item, { ...item("a"), job: "jd" });
   assert.throws(() => parseImportRecord({ batchId: "../x", item: item("a") }), /不合法/u);
+  assert.throws(() => parseImportRecord({ batchId: BATCH, item: { ...item("a"), job: 1 } }), /不合法/u);
   assert.throws(() => parseImportRecord({ batchId: BATCH, item: { id: "a", label: "x".repeat(701), stamp: "" } }), /不合法/u);
   assert.throws(() => parseImportForget({ batchId: BATCH, ids: [1] }), /不合法/u);
 });

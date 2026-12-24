@@ -131,8 +131,8 @@ const api: DesktopApi = {
     prepareUpdate: (input) => ipcRenderer.invoke("applications:prepare-update", input),
     prepareTransition: (input) =>
       ipcRenderer.invoke("applications:prepare-transition", input),
-    prepareDelete: (applicationId) =>
-      ipcRenderer.invoke("applications:prepare-delete", applicationId),
+    prepareDelete: (applicationId, brought) =>
+      ipcRenderer.invoke("applications:prepare-delete", applicationId, brought),
     executeProposal: (proposalId) =>
       ipcRenderer.invoke("applications:execute-proposal", proposalId),
     restoreDeleted: (applicationId) => ipcRenderer.invoke("applications:restore-deleted", applicationId),

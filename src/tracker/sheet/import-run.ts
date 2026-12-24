@@ -1,20 +1,24 @@
 /** Saves chosen rows one after the other through the usual writes, and takes a whole batch back. */
 import type { SheetImportItem } from "../../desktop/shared/types/sheet-batches.js";
 import type { ApplicationTrackerDetail } from "../child-types.js";
-import type { ApplicationCreateInput, ApplicationRecord } from "../types.js";
+import {
+  APPLICATION_GONE, type ApplicationCreateInput, type ApplicationRecord, type ApplicationWriteProposal,
+} from "../types.js";
 import type { SheetRecord } from "./plan.js";
 
-type Handle = Promise<{ id: string }>;
+type Handle = Promise<Pick<ApplicationWriteProposal, "id"> & Partial<Pick<ApplicationWriteProposal, "jd">>>;
 type Run = (proposalId: string) => Promise<unknown>;
 
 export interface SheetImportPorts {
   applications: {
     get(id: string): Promise<ApplicationRecord>;
     prepareCreate(input: ApplicationCreateInput): Handle;
-    prepareDelete(applicationId: string): Handle;
+    prepareDelete(applicationId: string, brought?: string): Handle;
     executeProposal: Run;
   };
   detail(applicationId: string): Promise<ApplicationTrackerDetail>;
+  /** True when the user has put an interview of it into the calendar of the system. */
+  inCalendar?(applicationId: string): Promise<boolean>;
 }
 
 export type ImportedApplication = SheetImportItem;
@@ -26,6 +30,8 @@ export interface ImportOutcome {
 }
 
 export interface RunControl {
+  /** Jobs that earlier imports brought in; see `SheetImportItem.job`. */
+  brought?: Iterable<string>;
   stopped?(): boolean;
   onProgress?(done: number): void;
   /** Each record as soon as it is saved, so that a quit in the middle keeps the way back. */
@@ -39,13 +45,15 @@ export async function importRecords(
   into: ImportOutcome = { created: [], failed: [] }, now = Date.now(),
 ): Promise<ImportOutcome> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const brought = new Set(control.brought);
   let done = 0;
   for (const record of records) {
     if (control.stopped?.()) break;
     const label = `${record.companyName} · ${record.roleName}`;
     try {
-      const id = await create(record, ports, timezone, now);
-      const item = { id, label, stamp: await stampOf(id, ports).catch(() => "") };
+      const { id, jdId, newJob } = await create(record, ports, timezone, now);
+      if (jdId && newJob === jdId) brought.add(jdId);
+      const item = { id, label, stamp: await stampOf(id, ports).catch(() => ""), ...(jdId && brought.has(jdId) ? { job: jdId } : {}) };
       into.created.push(item);
       control.onCreated?.(item);
     } catch (reason) {
@@ -56,7 +64,9 @@ export async function importRecords(
   return into;
 }
 
-async function create(record: SheetRecord, ports: SheetImportPorts, timezone: string, now: number): Promise<string> {
+async function create(
+  record: SheetRecord, ports: SheetImportPorts, timezone: string, now: number,
+): Promise<{ id: string; jdId: string | null; newJob: string | undefined }> {
   const { companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode, status, interview, note } = record;
   const proposal = await ports.applications.prepareCreate({
     companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode,
@@ -66,7 +76,8 @@ async function create(record: SheetRecord, ports: SheetImportPorts, timezone: st
       status: Date.parse(interview.at) >= now ? (status === "rejected" ? "canceled" : "scheduled") : "completed",
     } },
   });
-  return (await ports.applications.executeProposal(proposal.id) as ApplicationRecord).id;
+  const { id, jdId } = await ports.applications.executeProposal(proposal.id) as ApplicationRecord;
+  return { id, jdId, newJob: proposal.jd?.created ? proposal.jd.id : undefined };
 }
 
 /** Changes when the user, mail or the chat touched the record or something on it. */
@@ -94,21 +105,21 @@ export async function undoImport(
   // The newest first: the job two rows share goes with the row that made it.
   for (const item of [...created].reverse()) {
     if (control.stopped?.()) break;
-    // One the user has deleted since is already gone.
-    const stamp = await stampOf(item.id, ports).catch(() => undefined);
-    let settled = true;
-    if (stamp === undefined) outcome.gone += 1;
-    else if (stamp !== item.stamp) outcome.kept.push(item);
-    else {
-      try {
-        await ports.applications.executeProposal((await ports.applications.prepareDelete(item.id)).id);
+    try {
+      // An event in the calendar of the system would stay behind without its record.
+      if (await stampOf(item.id, ports) !== item.stamp || await ports.inCalendar?.(item.id)) outcome.kept.push(item);
+      else {
+        await ports.applications.executeProposal((await ports.applications.prepareDelete(item.id, item.job)).id);
         outcome.removed += 1;
-      } catch {
-        outcome.failed.push(item);
-        settled = false;
       }
+      control.onSettled?.(item);
+    } catch (reason) {
+      // One the user has deleted since is done with; one that cannot be read or deleted now may be later.
+      if (String(reason).includes(APPLICATION_GONE)) {
+        outcome.gone += 1;
+        control.onSettled?.(item);
+      } else outcome.failed.push(item);
     }
-    if (settled) control.onSettled?.(item);
     control.onProgress?.(++done);
   }
   return outcome;

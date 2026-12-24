@@ -4,6 +4,8 @@ export interface SheetImportItem {
   label: string;
   /** What it looked like then; "" if that could not be read, and such a one is never deleted. */
   stamp: string;
+  /** Its job, when a table import brought that in: it goes with the last record that names it. */
+  job?: string;
 }
 
 export interface SheetImportBatch {

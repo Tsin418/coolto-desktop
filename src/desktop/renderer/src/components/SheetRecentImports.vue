@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /** The imports that can still be taken back, also after a restart. Found where importing starts. */
-import { nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
+import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
 
 import type { SheetImportBatch } from "@desktop/types";
 import { localeCode } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
-import { sheetBusy, undoSheetImport } from "../tracker/use-sheet-batch";
+import { sheetBusy, sheetChanges, undoSheetImport } from "../tracker/use-sheet-batch";
 
 const emit = defineEmits<{ undo: [] }>();
 const batches = shallowRef<SheetImportBatch[]>([]);
@@ -13,10 +13,11 @@ const batches = shallowRef<SheetImportBatch[]>([]);
 const asked = shallowRef<string>();
 const list = useTemplateRef<HTMLElement>("list");
 
-onMounted(async () => {
-  // Without the list there is nothing to offer; importing works all the same.
+// An import can come to its end while this is open. Without the list there is nothing to offer;
+// importing works all the same.
+watch(sheetChanges, async () => {
   batches.value = await desktopApi.applications.importBatches.list().catch(() => []);
-});
+}, { immediate: true });
 
 const when = (iso: string): string => new Date(iso).toLocaleString(localeCode(), { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
 

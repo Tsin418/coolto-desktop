@@ -116,7 +116,8 @@ export class UserServicesResolver {
     }
   }
 
+  /** Before a quit: the unfinished answer, and which records a table import made last. */
   public async flushPending(): Promise<void> {
-    await this.services?.agent.flushPending();
+    await Promise.all([this.services?.agent.flushPending(), sheetImportsWritten()]);
   }
 }

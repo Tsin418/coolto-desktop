@@ -35,7 +35,8 @@ export function forgetImported(
 
 export function isImportedItem(value: unknown): value is SheetImportItem {
   const item = value as Partial<SheetImportItem> | null;
-  return Boolean(item && typeof item === "object" && isText(item.id, 200) && item.id && isText(item.label, 700) && isText(item.stamp, 4_000));
+  return Boolean(item && typeof item === "object" && isText(item.id, 200) && item.id && isText(item.label, 700) &&
+    isText(item.stamp, 4_000) && (item.job === undefined || isText(item.job, 200)));
 }
 
 /** A damaged entry loses only itself. */

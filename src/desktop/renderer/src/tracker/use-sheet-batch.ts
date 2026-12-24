@@ -11,6 +11,7 @@ import {
 import type { SheetRecord } from "../../../../tracker/sheet/plan";
 import { desktopApi } from "../lib/desktop-api";
 import type { SheetImportBatch } from "../../../shared/types.js";
+import { linkedCalendarInterviews } from "./calendar-release";
 
 export type SheetBatch =
   | { phase: "saving" | "undoing"; done: number; total: number; stopping: boolean }
@@ -24,6 +25,7 @@ export const sheetChanges = ref(0);
 const ports = (): SheetImportPorts => ({
   applications: desktopApi.applications,
   detail: (id) => desktopApi.tracker.detail(id),
+  inCalendar: async (id) => (await linkedCalendarInterviews(id)).length > 0,
 });
 
 export function sheetBusy(): boolean {
@@ -50,11 +52,17 @@ async function run<T>(
   });
 }
 
+async function broughtBefore(): Promise<string[]> {
+  const batches = await desktopApi.applications.importBatches.list().catch(() => []);
+  return batches.flatMap(({ items }) => items.flatMap(({ job }) => job ?? []));
+}
+
 export async function startSheetImport(records: readonly SheetRecord[]): Promise<void> {
   if (sheetBusy() || !records.length) return;
   const batchId = crypto.randomUUID();
-  const outcome = await run("saving", records.length, (control) => importRecords(records, ports(), {
-    ...control, onCreated: (item) => written(() => desktopApi.applications.importBatches.record({ batchId, item })),
+  const outcome = await run("saving", records.length, async (control) => importRecords(records, ports(), {
+    ...control, brought: await broughtBefore(),
+    onCreated: (item) => written(() => desktopApi.applications.importBatches.record({ batchId, item })),
   }));
   sheetBatch.value = { phase: "saved", batchId, outcome, total: records.length };
   sheetChanges.value += 1;

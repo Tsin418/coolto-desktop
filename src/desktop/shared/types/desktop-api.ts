@@ -185,7 +185,7 @@ export interface DesktopApi {
     prepareCreate(input: ApplicationCreateInput): Promise<ApplicationWriteProposal>;
     prepareUpdate(input: ApplicationPrepareUpdateRequest): Promise<ApplicationWriteProposal>;
     prepareTransition(input: ApplicationTransitionRequest): Promise<{ id: string }>;
-    prepareDelete(applicationId: string): Promise<ApplicationDeleteHandle>;
+    prepareDelete(applicationId: string, brought?: string): Promise<ApplicationDeleteHandle>;
     executeProposal(
       proposalId: string,
     ): Promise<ApplicationRecord | ApplicationTombstone>;

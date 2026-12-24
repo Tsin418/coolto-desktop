@@ -137,7 +137,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const applications = new ApplicationSyncStore(
       syncStore, triggerSync, deliveryResumeFiles,
     );
-    const applicationProposals = new ApplicationProposalService(syncStore, applications);
+    const applicationProposals = new ApplicationProposalService(syncStore, applications, (jdId) => applyDrafts.hasText(jdId));
     const mailConnections = new ElectronMailConnectionService(apiBaseUrl, user.id);
     const managedResumeUploads = new ManagedResumeUploadService(
       join(app.getPath("userData"), "managed-resume-uploads"),

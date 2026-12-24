@@ -28,7 +28,8 @@ export function parseSheetContent(value: unknown): string {
 export function parseImportRecord(value: unknown): { batchId: string; item: SheetImportItem } {
   const { batchId, item } = (value ?? {}) as { batchId?: unknown; item?: unknown };
   if (!isImportedItem(item)) throw new Error("导入记录不合法");
-  return { batchId: parseBatchId(batchId), item: { id: item.id, label: item.label, stamp: item.stamp } };
+  const { id, label, stamp, job } = item;
+  return { batchId: parseBatchId(batchId), item: { id, label, stamp, ...(job ? { job } : {}) } };
 }
 
 export function parseImportForget(value: unknown): { batchId: string; ids: string[] } {

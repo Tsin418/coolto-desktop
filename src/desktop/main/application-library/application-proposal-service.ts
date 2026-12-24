@@ -32,6 +32,8 @@ export class ApplicationProposalService {
   public constructor(
     private readonly local: ProposalStorage,
     private readonly applications: ApplicationSyncStore,
+    /** True when the user has written something for a job that is kept outside of it. */
+    private readonly wroteFor: (jdId: string) => Promise<boolean> = async () => false,
   ) {}
 
   public references(): Promise<ApplicationReferenceOptions> {
@@ -116,12 +118,16 @@ export class ApplicationProposalService {
     return this.#store({ ...baseline, assets, transition: structuredClone(input) });
   }
 
-  /** `job`: a job created with the application that would be deleted too; the user is told. */
-  public async prepareDelete(applicationId: string): Promise<ApplicationDeleteHandle> {
+  /**
+   * `job`: a job created with the application that would be deleted too; the user is told. One with a
+   * message the user wrote for it stays, as the message would go with it. `brought`: see `companionJob`.
+   */
+  public async prepareDelete(applicationId: string, brought?: string): Promise<ApplicationDeleteHandle> {
     const current = await this.applications.getApplication(applicationId);
     const baseline = this.#baseline(applicationId);
     const assets = await this.applications.assets.freeze(current, current);
-    const job = this.applications.jobGoingWith(applicationId);
+    const alone = this.applications.jobGoingWith(applicationId, brought);
+    const job = alone && !await this.wroteFor(alone.id).catch(() => true) ? alone : undefined;
     return {
       ...this.#store({ ...baseline, assets, delete: true, withJob: job?.id }),
       ...job ? { job: { title: job.title, company: job.company } } : {},
