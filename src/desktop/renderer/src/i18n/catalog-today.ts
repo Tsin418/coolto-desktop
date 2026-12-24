@@ -82,7 +82,7 @@ export const todayMessages: Record<string, string> = {
   "已跟进": "Followed up",
   "标为无回应": "Mark as no response",
   "再看 {count} 个": "Show {count} more",
-  "把 {days} 天以上没动静的 {count} 个都标为无回应": "Mark all {count} without news for {days} days as no response",
+  "把 {days} 天以上没动静的 {count} 个都标为无回应": "Mark {count} {count|application|applications} quiet for {days} {days|day|days} as no response",
   "快到截止日期": "Closing soon",
   "{day}截止投递": "Closes: {day}",
   "Offer {day}前要答复": "Answer the offer by: {day}",
@@ -101,7 +101,7 @@ export const todayMessages: Record<string, string> = {
   "{time}再提醒你": "Next reminder: {time}",
   "已记下跟进：{job}": "Follow-up noted: {job}",
   "已标为无回应：{job}": "Marked as no response: {job}",
-  "已把 {count} 个投递标为无回应": "Marked {count} applications as no response",
+  "已把 {count} 个投递标为无回应": "Marked {count} {count|application|applications} as no response",
   "这场面试不再提醒": "No more reminders for this interview",
   "会在面试前 1 天和 1 小时提醒": "Will remind you 1 day and 1 hour before",
   "这场面试已不存在": "This interview no longer exists",
@@ -114,8 +114,8 @@ export const todayMessages: Record<string, string> = {
   "面试官：{name}": "Interviewer: {name}",
   "投递用的简历：「{title}」": "Resume I sent: “{title}”",
   "之前在这家公司的面试笔记（我自己记的，只作参考）：": "My notes from earlier interviews at this company, for reference only:",
-  "整理好以后，请调用 prepare_application_note，把要点存成这一轮的面试笔记，由我确认。":
-    "When it is ready, call prepare_application_note to save the key points as the note of this round, for me to confirm.",
+  "写完以后，请调用 prepare_application_note，把这份准备存成这一轮的面试笔记，由我确认。":
+    "When it is written, call prepare_application_note to save this preparation as the interview note of this round, for me to confirm.",
   "请帮我给「{company}」写一句跟进，问问岗位「{title}」的进展。":
     "Please write me a follow-up to “{company}” asking about the job “{title}”.",
   "投递日期：{date}": "Applied on: {date}",
