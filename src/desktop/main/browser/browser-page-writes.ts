@@ -30,7 +30,9 @@ export class BrowserPageWrites {
 
   public fill(fillId: string, value: string): Promise<FieldWriteOutcome> {
     assertNothingPrivate(value);
-    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, value, this.#entryCheck(ctx), label));
+    // A last line break says nothing, and some pages send on it.
+    const text = value.replace(/[\r\n]+$/u, "");
+    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, text, this.#entryCheck(ctx), label));
   }
 
   public select(fillId: string, value: string): Promise<FieldWriteOutcome> {

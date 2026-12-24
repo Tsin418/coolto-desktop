@@ -29,6 +29,8 @@ export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   says?: string[];
   /** Class and file names of the icon, only when the button shows no words. */
   icon?: string;
+  /** It opens a list to choose from, so its words are the name of a field: "应聘渠道". */
+  opensList?: boolean;
   /** The code written on the element itself: its "onclick", or an address that is code. */
   code?: string;
   /** Points of the one drawing on it, under the same condition. */

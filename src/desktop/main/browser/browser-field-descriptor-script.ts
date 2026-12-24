@@ -11,6 +11,22 @@ const DRAWN_NAME_SCRIPT = `
     const named = heads[Array.from(cell && cell.parentElement.children || []).indexOf(cell)];
     return named && !fieldsIn(named).length ? labelText(named.innerText) : '';
   };
+  /** What stands before a frame that holds nothing but this field. */
+  const frameName = (el) => {
+    const frame = el.ownerDocument.defaultView.frameElement;
+    if (!frame || fieldsIn(el.ownerDocument.body).length > 2) return '';
+    // Right in the page there is no box to name it, only the line before.
+    const before = labelText((frame.previousElementSibling || {}).innerText);
+    return [captionOf(frame), before.length <= 60 ? before : '', frame.getAttribute('title') || ''].join(' ');
+  };
+  /** "请注明" belongs to the question whose last answer is "其他". */
+  const choiceBeside = (el) => {
+    for (let box = up(el), depth = 0; !isChoice(el) && box && depth < 3; box = up(box), depth += 1) {
+      const others = fieldsIn(box).filter((item) => item !== el);
+      if (others.length) return others.every((item) => ['radio', 'checkbox'].includes(item.type)) ? choiceQuestion(others[0]) : '';
+    }
+    return '';
+  };
   const picturesBeside = (el) => {
     const box = up(el);
     return !box || otherFields(box, el, matesOf(el)) ? [] : Array.from(box.querySelectorAll('img[alt]')).slice(0, 3).map((item) => item.getAttribute('alt'));
@@ -106,7 +122,7 @@ export function buildFieldDescriptorScript(fillId: string | null): string {
     ...['aria-label', 'placeholder', 'data-placeholder', 'aria-placeholder', 'title', 'name', 'id'].map((name) => attr(item, name)),
   ];
   /** The head of its column, and a picture that stands for its name. */
-  const drawnNames = () => { try { return [columnOf(el), ...picturesBeside(el)].map(clean); } catch (e) { return []; } };
+  const drawnNames = () => { try { return [columnOf(el), frameName(el), choiceBeside(el), ...picturesBeside(el)].map(clean); } catch (e) { return []; } };
   const asked = () => { try { return clean(captionOf(el)); } catch (e) { return ''; } };
   // Toggle and Yes/No buttons answer a question; any other button counts only as a short
   // answer such as "Female", so "Next" beside a personal question stays clickable.

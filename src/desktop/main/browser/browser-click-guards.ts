@@ -202,7 +202,7 @@ function isFormSubmitControl(hint: ClickTargetHint): boolean {
 function isHarmlessAnswer(hint: ClickTargetHint): boolean {
   const tag = hint.tagName.toLowerCase();
   const native = isNativeChoice(hint);
-  if (!native && (["button", "input", "a"].includes(tag) || !CHOICE_ROLES.includes(hint.role ?? ""))) return false;
+  if (!native && !hint.opensList && (["button", "input", "a"].includes(tag) || !CHOICE_ROLES.includes(hint.role ?? ""))) return false;
   const shown = [hint.ariaLabel, hint.text, hint.title, ...(hint.says ?? [])].map((v) => v?.trim()).filter(Boolean) as string[];
   return (native || shown.length > 0) && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
 }

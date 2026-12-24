@@ -48,8 +48,20 @@ export function agreesHere(caption: string, windowTitle: string, beside: readonl
   return JUST_AGREE.test(text) && (AGREEMENT.test(readableText(windowTitle)) || beside.some(isUserOnlyStatement));
 }
 
-/** The name of a text field that takes the user's signature. */
+/** Consent that is typed instead of ticked: 请输入"我同意", or the name "以确认以上信息属实". */
+const TYPED_CONSENT = new RegExp([
+  "(?:输入|键入|填写|填入)[^。]{0,4}[“”\"'‘’「『【](?:我|本人)?(?:已)?(?:同意|确认|承诺|阅读|知晓|接受)", "姓名[^。]{0,6}(?:以|来|表示|作为)[^。]{0,4}(?:确认|同意|承诺|签)", "(?:输入|填写)[^。]{0,20}(?:以示|表示|以确认)[^。]{0,20}(?:同意|属实|阅读|知晓|承诺)",
+  "\\btype [\"“'‘]?(?:i )?(?:agree|accept|confirm|consent|yes)\\b",
+].join("|"), "iu");
+/** A picture or a sum that only a person is meant to read. */
+const HUMAN_TEXT = new RegExp([
+  "(?:输入|填写|键入)[^。]{0,8}(?:图|下|上)[片中像方图]{0,2}[^。]{0,4}(?:字符|文字|字母|数字|答案)", "^(?:请)?(?:输入|填写)?(?:计算|运算)(?:结果|答案)$", "\\d{1,3} ?[+＋\\-−×xX*÷/] ?\\d{1,3} ?[=＝]",
+  "\\b(?:type|enter)\\b[^.]{0,20}\\b(?:characters?|letters?|text|numbers?|code)\\b[^.]{0,20}\\b(?:see|shown|picture|image|above|below)\\b",
+].join("|"), "iu");
+
+/** The name of a text field that takes the user's signature or consent, or proves that a person is there. */
 export function asksForSignature(name: string): boolean {
   const text = plainWords(name);
+  if (text.length <= 160 && (TYPED_CONSENT.test(text) || HUMAN_TEXT.test(text))) return true;
   return text.length <= 160 && SIGNATURE.test(text) && !NOT_A_SIGNATURE.test(text);
 }

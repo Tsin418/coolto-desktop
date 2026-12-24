@@ -8,6 +8,7 @@ import type {
 import { attachBrowserContextMenu } from "./browser-context-menu.js";
 import { isBrowserInternalUrl } from "./browser-error-page.js";
 import { BrowserPageGesture, type BrowserPagePopup } from "./browser-popup-policy.js";
+import { sendGuardOf } from "./browser-send-guard.js";
 import type { BrowserShortcutRouter } from "./browser-shortcut-router.js";
 import { BrowserTabFindController } from "./browser-tab-find.js";
 import {
@@ -45,7 +46,7 @@ export class BrowserTabControls {
     input.contents.on("will-redirect", onNavigate);
     input.contents.setWindowOpenHandler(({ url }) => {
       const target = normalizeBrowserNavigationUrl(url);
-      if (target) input.openUrl(target, { gesture: this.#gesture.consume() });
+      if (target && !sendGuardOf(input.contents).holdsBack(target)) input.openUrl(target, { gesture: this.#gesture.consume() });
       return { action: "deny" };
     });
     this.#detachNavigation = () => {

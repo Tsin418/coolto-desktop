@@ -39,7 +39,7 @@ export function buildArmScript(mode: SendGuardMode): string {
       const query = plain(url.search);
       if (rule('andSends', path + query)) return true;
       if (rule('onlyKeeps', path)) return false;
-      return rule('acts', url.pathname) || rule('actionQuery', url.search) || rule('posts', path) || rule('postsLast', path) || rule('postsQuery', query);
+      return rule('acts', url.pathname) || rule('actionQuery', url.search) || rule('posts', path) || rule('postsLast', path) || rule('ends', path) || rule('postsQuery', query);
     } catch (e) { return false; }
   };
   /** A whole page sent back to its own server only to fill the next list. */

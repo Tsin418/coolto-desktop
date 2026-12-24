@@ -126,6 +126,7 @@ const DESCRIBE_SCRIPT = `
       isAnswer: isAnswer(target),
       says: keepWords ? saysOf(target, words) : [],
       icon: keepWords && ['BUTTON', 'A'].includes(target.tagName) || attr(target, 'role') === 'button' ? iconOf(target, words + value) : '',
+      opensList: attr(target, 'role') === 'combobox' || attr(target, 'aria-haspopup') === 'listbox',
       code: [attr(target, 'onclick'), /^\\s*javascript:/i.test(attr(target, 'href')) ? attr(target, 'href') : ''].join(' ').trim().slice(0, 400),
       drawing: keepWords && !hasWords(words + value) ? drawingOf(target) : [],
     };

@@ -106,7 +106,10 @@ export function buildFillScript(fillId: string, value: string, offerSuggestions 
     const label = fieldLabel(el) || el.getAttribute('placeholder') || '';
     const elementType = el.isContentEditable ? 'contenteditable' : el.tagName === 'TEXTAREA' ? 'textarea' : 'input';
     const fields = fieldsIn(el.ownerDocument).length;
-    await typeText(el, ${text}, isSame);
+    // In a chat box every line break can send a message.
+    const around = [el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('title'), up(el) && up(el).innerText].join(' ').slice(0, 400);
+    const sendsLines = /(?:回车|enter)[^。.]{0,12}(?:发送|發送|send)|(?:发送|發送|send)[^。.]{0,8}(?:回车|enter)/i.test(around);
+    await typeText(el, sendsLines ? ${text}.replace(/\\s*\\n\\s*/g, ' ') : ${text}, isSame);
     await pause(30);
     finishField(el);
     await pause(120);

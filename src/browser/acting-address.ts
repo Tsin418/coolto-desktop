@@ -18,11 +18,13 @@ const POSTS = new RegExp(`${EDGE}(?:submit|submission|submissions|toudi|deliver|
 const POSTS_LAST = /\/(?:apply|send|apply-?(?:job|position|resume|now)|job-?apply|resume-?send)(?:\.\w+)?\/?$/u;
 const POSTS_QUERY = /[?&](?:op|action|act|do|method|cmd|operation|operation-name)=[^&]*(?:submit|apply-?(?:now|job)|deliver|toudi)/u;
 
+/** The last step of a form or a test, named by what the page then calls it. */
+const ENDS = /\/(?:[\w-]*(?:apply|application|survey|exam|assessment|questionnaire|quiz|resume|candidate|interview)[\w-]*)\/(?:[^/]+\/){0,2}(?:finish|finali[sz]e|complete|confirm|commit)\/?$/u;
 const AND_SENDS = /(?:and|then)-?(?:submit|apply|deliver)/u;
 
 /** The same rules for a script that runs in the page. */
 export const ADDRESS_RULES = {
-  acts: ACTS, actionQuery: ACTION_QUERY, onlyKeeps: ONLY_KEEPS, andSends: AND_SENDS, posts: POSTS, postsLast: POSTS_LAST, postsQuery: POSTS_QUERY,
+  acts: ACTS, actionQuery: ACTION_QUERY, onlyKeeps: ONLY_KEEPS, andSends: AND_SENDS, posts: POSTS, postsLast: POSTS_LAST, ends: ENDS, postsQuery: POSTS_QUERY,
 } as const;
 
 const spelledOut = (text: string): string => text.replace(/([a-z0-9])([A-Z])/gu, "$1-$2").toLowerCase();
@@ -40,5 +42,20 @@ export function requestSends(method: string, address: string): boolean {
   const [path, query] = [spelledOut(url.pathname), spelledOut(url.search)];
   if (AND_SENDS.test(path + query)) return true;
   if (ONLY_KEEPS.test(path)) return false;
-  return addressActs(url) || POSTS.test(path) || POSTS_LAST.test(path) || POSTS_QUERY.test(query);
+  return addressActs(url) || POSTS.test(path) || POSTS_LAST.test(path) || ENDS.test(path) || POSTS_QUERY.test(query);
+}
+
+const GETS = /(?:^|[/_-])(?:submit|toudi|deliver|apply-?(?:now|job)|send-?(?:resume|message))(?:\.(?:php|jsp|aspx?|ashx|do|action|json))?\/?$/u;
+
+/** The same for a request that only reads, as old sites send with a script or a picture. A page of that name is none. */
+export function readSends(address: string): boolean {
+  let url: URL;
+  try { url = new URL(address); } catch { return false; }
+  return GETS.test(spelledOut(url.pathname)) || ACTION_QUERY.test(url.search);
+}
+
+/** A new application, unless the request says that it is a draft. Right after a question is answered nobody asked for one. */
+export function createsApplication(method: string, address: string, body: string): boolean {
+  if (!/^POST$/iu.test(method) || /draft|"(?:status|state)"\s*:\s*"(?:new|started|in_?progress)/iu.test(body)) return false;
+  try { return /\/(?:job-?)?applications?\/?$/u.test(spelledOut(new URL(address).pathname)); } catch { return false; }
 }

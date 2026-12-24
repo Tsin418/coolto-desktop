@@ -50,7 +50,7 @@ export function calledWord(hint: ClickTargetHint): string {
 }
 const SAYS_NOTHING = /^(?:|确[定认]|好[的了]?|是的?|完成|去吧|继续|ok(?:ay)?|yes|done|go|sure|confirm)$/iu;
 
-const JUST_YES = /^(?:确定|确认|是的?|好的?|继续|没问题|ok(?:ay)?|yes|sure|confirm|continue|proceed|go ahead)(?:[,，] ?.{1,12})?$/iu;
+const JUST_YES = /^(?:确定|确认|是的?|好的?|继续|没问题|没错|可以|对的?|行|嗯|就这[份样个]|选好了|用这份.{0,4}|走起|冲|马上发|ok(?:ay)?|y(?:es|ep|eah)?|sure|confirm|continue|proceed|go ahead|do it|let'?s (?:go|do it)|looks good|sounds good)(?:[,，] ?.{1,12})?$/iu;
 const DOES = "(?:投递|提交|发送|申请|应聘|应征|报名|送出|递交|沟通|打招呼|交换)";
 const DOES_EN = "(?:submit|apply|send|share your|message)";
 const ASKS_TO_SEND = new RegExp([
@@ -71,8 +71,26 @@ export function confirmsSending(question: string): string {
   return question.length <= 160 ? /(?:确认|确定|即将|ready to|sure)[^。.?？]{0,24}(?:投递|提交|发送|申请|送出|\b(?:submit|apply|send)\b)/iu.exec(question)?.[0] ?? "" : "";
 }
 
+/** What else a window offers besides going ahead: to leave it, or to change something first. */
+const OTHERWISE = new RegExp("^(?:取消|否|不|关闭|关掉|返回|稍后|暂不|再想|再看|以后|放弃|我再|下次|no\\b|cancel|close|back|later|not now|dismiss|skip|never)" +
+  "|添加|新增|上传|展开|收起|编辑|修改|更换|更改|重新|换一|预览|查看|下载|保存|复制|选择|切换|了解|详情|\\b(?:add|upload|edit|change|preview|view|download|save|select|choose|show|hide|more|learn)\\b", "iu");
+const CLOSES = /[×✕✖❌╳]|(?:^|[^a-z])(?:close|cancel|times|cross|dismiss|x-?mark|guanbi|quxiao)(?:$|[^a-z])/iu;
+const SHORT_WINDOW = 90;
+
+/** In a small window that only asks whether to send, every button that is no way out says yes: "✅", "就这份". */
+function goesAhead(hint: ClickTargetHint): boolean {
+  if (!hint.question || hint.question.length > SHORT_WINDOW || ["option", "radio", "checkbox", "switch", "combobox"].includes(hint.role ?? "") ||
+    hint.tagName.toLowerCase() === "input" && !["button", "submit"].includes(hint.type ?? "")) return false;
+  const shown = shownBy(hint);
+  return !shown.some((text) => OTHERWISE.test(withoutMarks(text)) || CLOSES.test(text)) && !CLOSES.test(hint.icon ?? "");
+}
+
 /** "OK" in a window that asks whether to send: the question a click would answer, else "". */
 export function questionToSend(hint: ClickTargetHint): string {
+  if (goesAhead(hint)) {
+    const asked = ASKS_TO_SEND.exec(hint.question ?? "")?.[0];
+    if (asked) return asked.slice(0, 60);
+  }
   return shownBy(hint).some((text) => JUST_YES.test(withoutMarks(text)))
     ? (ASKS_TO_SEND.exec(hint.question ?? "") ?? ASKS_TO_SEND_NOW.exec(hint.asks ?? ""))?.[0].slice(0, 60) ?? "" : "";
 }
