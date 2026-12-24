@@ -170,7 +170,7 @@ test("one click notes how an interview went, and one more takes it back", async 
   assert.ok(page.has("面试结束，还没记结果"));
 
   calls = [];
-  await page.click("进入下一轮");
+  await page.click("通过");
   assert.equal(data.applications![0].status, "interviewing");
   assert.equal(calls.at(-1), "interviews round completed");
   page.unmount();
@@ -374,7 +374,7 @@ test("after a round is passed, the next one can be written down from there", asy
     applications: [applicationRecord("云帆", { companyName: "云帆网络", status: "interviewing" })],
     interviews: [over(30)],
   });
-  await page.click("进入下一轮");
+  await page.click("通过");
   await page.click("记下一轮");
   // With the round that ended, so the details open at the schedule, where the next one is added.
   assert.ok(page.events.some((event) => event.startsWith("openApplication 云帆 ")));

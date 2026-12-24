@@ -27,6 +27,13 @@ const {
   saveNew, saveOffer, statusChange, tracker, transitionApplication, transitionTarget,
 } = props.page;
 const offers = computed(() => filtered.value.filter((item) => item.status === "offer"));
+async function reloadOffers(): Promise<void> {
+  await Promise.all([tracker.refresh(), props.overview.load()]);
+}
+function openFromCompare(id: string): void {
+  comparing.value = false;
+  tracker.selected.value = tracker.applications.value.find((item) => item.id === id);
+}
 </script>
 
 <template>
@@ -80,7 +87,11 @@ const offers = computed(() => filtered.value.filter((item) => item.status === "o
     <ApplicationOfferCompare
       v-if="comparing && !offerTarget"
       :applications="offers"
+      :all="tracker.applications.value"
+      :interviews="overview.snapshot.value.interviews"
+      :reload="reloadOffers"
       @close="comparing = false"
+      @open="openFromCompare"
       @edit="offerTarget = $event"
     />
   </Transition>

@@ -68,6 +68,16 @@ export async function saveReminder(
   await desktopApi.reminders.executeProposal((await desktopApi.reminders.prepareUpdate({ id, value })).id);
 }
 
+export async function saveNewReminder(
+  applicationId: string, value: Parameters<typeof desktopApi.reminders.prepareCreate>[0]["value"],
+): Promise<string> {
+  return (await desktopApi.reminders.executeProposal((await desktopApi.reminders.prepareCreate({ applicationId, value })).id)).id;
+}
+
+export async function deleteReminder(id: string): Promise<void> {
+  await desktopApi.reminders.executeProposal((await desktopApi.reminders.prepareDelete(id)).id);
+}
+
 export async function saveNote(
   applicationId: string, value: Parameters<typeof desktopApi.notes.prepareCreate>[0]["value"],
 ): Promise<string> {

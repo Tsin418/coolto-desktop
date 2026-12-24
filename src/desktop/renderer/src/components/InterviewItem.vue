@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, BellOff, Check, Copy, ExternalLink, MessageSquareReply, Pencil, Trash2, TriangleAlert, Video } from "@lucide/vue";
+import { Bell, BellOff, Check, ClipboardCheck, Copy, ExternalLink, MessageSquareReply, Pencil, Trash2, TriangleAlert, Video } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { InterviewRound } from "@desktop/types";
@@ -31,6 +31,9 @@ const access = computed(() => upcoming.value ? meetingAccess(props.item.location
 const clashesOf = useInterviewClashes();
 const reminder = useInterviewReminderSwitch();
 const outcomes = useInterviewOutcomes();
+/** The result can be written down before the time, on asking: a talk may have been moved forward. */
+const early = ref(false);
+const asked = computed(() => Boolean(outcomes?.asks(props.item)));
 const silent = computed(() => reminder.muted.value.has(props.item.id));
 /** Often left as 已安排 after it took place; two interviews in the past no longer clash. */
 const over = computed(() => props.item.scheduledAt !== null
@@ -58,8 +61,8 @@ async function copyCode(): Promise<void> {
       </p>
       <p v-if="reminder.failure.value" class="interview-clash" role="alert">{{ $t(reminder.failure.value) }}</p>
       <CalendarStaleHint :item="item" @again="$emit('file', 'open')" />
-      <div v-if="outcomes?.asks(item)" class="interview-outcome" role="group" :aria-label="$t('这场面试结果如何')">
-        <InterviewOutcomeButtons :busy="busy || outcomes.busy.value.has(item.id)"
+      <div v-if="outcomes && (asked || early && upcoming)" class="interview-outcome" role="group" :aria-label="$t('这场面试结果如何')">
+        <InterviewOutcomeButtons :busy="busy || outcomes.busy.value.has(item.id)" :early="!asked"
           @finish="outcomes.finish(item, $event)" @missed="outcomes.missed(item, $event)" />
       </div>
       <div v-if="access.url || access.code" class="interview-access">
@@ -74,6 +77,8 @@ async function copyCode(): Promise<void> {
       </div>
     </div>
     <nav>
+      <button v-if="outcomes && upcoming && !over" type="button" data-testid="interview-early-result" :aria-pressed="early"
+        :aria-label="$t('提前记结果')" :title="$t('提前记结果')" @click="early = !early"><ClipboardCheck :size="14" aria-hidden="true" /></button>
       <button v-if="upcoming && item.scheduledAt && !over" type="button" data-testid="interview-reminder"
         :disabled="busy || reminder.saving.value" :aria-pressed="!silent" :aria-label="$t('面试前提醒我')"
         :title="$t(silent ? '提醒已关，点一下打开' : '面试前 1 天和 1 小时提醒，点一下关掉')"

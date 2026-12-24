@@ -79,7 +79,8 @@ function saveInterview(value: InterviewInput, advance: boolean, reason?: CancelR
   return saved(tracker.saveInterview(interview.value, value, editorOwner.value?.applicationId, advance, reason));
 }
 provideInterviewOutcomes({
-  application: () => props.application, interviews: () => tracker.detail.value.interviews,
+  application: (id) => id === props.application.id ? props.application : undefined,
+  shown: () => props.application.id, interviews: () => tracker.detail.value.interviews,
   reload: async () => { await tracker.load(props.application.id); emit("childrenChanged"); },
   next: () => open("interview"),
 });

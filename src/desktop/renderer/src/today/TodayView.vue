@@ -129,7 +129,7 @@ function go(): void {
     </div>
 
     <TodayDoneBar :done="done" :error="saveError" :next-label="$t('记下一轮')"
-      @next="emit('openApplication', $event, done?.round)" @undo="actions.undo" @dismiss="actions.dismiss" />
+      @next="emit('openApplication', $event, done?.round)" @wait="actions.awaitOffer" @undo="actions.undo" @dismiss="actions.dismiss" />
   </section>
 </template>
 
