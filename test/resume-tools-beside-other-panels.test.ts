@@ -6,7 +6,7 @@ import { loadComponent, mountSfc, registerSfc, stubs } from "./support/tracker-s
 
 // With a match report open, the header still offered to save and export a resume that was nowhere
 // on the screen, and "export" beside the report reads as if it exported the report.
-registerSfc(["ChatHeader"]);
+registerSfc(["ChatHeader", "ResumeToolbar"]);
 
 const draft: any = {
   artifactId: "a", revision: 1, title: "简历", workspaceStatus: "ready", checkpoints: [],
@@ -17,13 +17,14 @@ const draft: any = {
 };
 
 async function labels(props: Record<string, unknown>): Promise<string[]> {
-  const { unmount } = mountSfc(await loadComponent("ChatHeader"), {
+  const { root, unmount } = mountSfc(await loadComponent("ChatHeader"), {
     title: "t", sidebarOpen: true, artifactOpen: true, browserOpen: false, resumeDraft: draft,
     lineSpacingPercent: 100, lineSpacingMaximum: 135, ...props,
   });
-  const found = stubs("IconButton").map((button) => String(button.label));
+  const found = [...stubs("IconButton").map((button) => String(button.label)),
+    ...root.byClass("resume-tool-button").map((button) => button.text.trim())];
   unmount();
-  return found.filter((label) => /高级详情|保存到简历库|导出到本地文件/u.test(label));
+  return found.filter((label) => /高级详情|保存|导出 PDF/u.test(label));
 }
 
 test("the header acts on a resume only while that resume is on the screen", async () => {

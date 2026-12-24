@@ -23,8 +23,6 @@ import { resumeDraftBlockedReason, resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
 import { chineseInEnglishResume } from "../../../../resume/render/chinese-in-english-resume";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
-import { belowStandardSummary, shortfallReasons } from
-  "../resume-workspace/resume-quality-mark";
 
 const props = defineProps<{
   draft?: ResumeDraftDetail | undefined;
@@ -68,11 +66,9 @@ const localState = computed(() => {
   if (props.localSaveState === "dirty") return translate("有尚未自动保存的修改");
   if (props.localSaveState === "error") return translate("本地保存失败");
   if (!props.draft) return "";
-  const shortfalls = props.draft.deliveryManifest?.shortfalls;
-  if (shortfalls && !props.draft.pendingChange) {
-    const saved = props.draft.cloudState === "synced";
-    return `${belowStandardSummary(shortfallReasons(shortfalls))} · ${
-      saved ? translate("已加入简历库") : translate("已自动保存到本地")}`;
+  if (props.draft.deliveryManifest?.shortfalls && !props.draft.pendingChange) {
+    return `${translate("可以使用")} · ${props.draft.cloudState === "synced"
+      ? translate("已加入简历库") : translate("已自动保存到本地")}`;
   }
   const blocked = resumeDraftBlockedReason(props.draft);
   const progress = blocked ? translate(blocked.reason) : resumeDraftProgressLabel({

@@ -22,6 +22,7 @@
 @import "./base-resume-history.css";
 @import "./base-composer-attachments.css";
 @import "./base-resume-picker-dialog.css";
+@import "./resume-toolbar.css";
 @import "./base-settings-dialog.css";
 @import "./ai-provider-settings.css";
 @import "./preference-dialog.css";

@@ -13,6 +13,7 @@ export function plainResumeChatReference(
     ...(value.resumeId ? { resumeId: value.resumeId } : {}),
     ...(value.contentHash ? { contentHash: value.contentHash } : {}),
     ...(value.operationMode ? { operationMode: value.operationMode } : {}),
+    ...(value.request ? { request: value.request } : {}),
   };
 }
 

@@ -7,7 +7,6 @@ import { createRunTerminal } from "./agent-run-terminal.js";
 import { UNFINISHED_RUN_TEXTS } from "./conversation-unfinished-run.js";
 import { contactFieldNames } from "../../resume/generation-prerequisites.js";
 import { missingContactOfRun } from "../../tools/agent-orchestrated/missing-prerequisites-result.js";
-import { usableBelowStandard } from "../../resume/workspace/below-standard-delivery.js";
 import { terminalContinuationFor } from "../../resume/workspace/runtime-acceptance-contract.js";
 import { resolveResumeTerminalState } from "../../resume/workspace/terminal-state.js";
 
@@ -87,19 +86,11 @@ function outcome(context: ConversationAgentContext, cancelled: boolean, error?: 
   });
   if (workspace && !cancelled && error === undefined) {
     const state = resolveResumeTerminalState(workspace);
-    if (state.kind === "stopped") {
-      return {
-        ...terminal,
-        status: "stopped" as const,
-        message: terminalContinuationFor("stopped", usableBelowStandard(workspace)).text,
-        canContinue: false,
-      };
-    }
-    if (state.kind === "ready_for_approval" || state.kind === "needs_user_decision") {
+    if (state.kind !== "running") {
       return {
         ...terminal,
         status: state.kind,
-        message: terminalContinuationFor(state.kind, usableBelowStandard(workspace)).text,
+        message: terminalContinuationFor(state.kind).text,
         canContinue: false,
       };
     }

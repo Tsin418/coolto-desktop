@@ -13,6 +13,7 @@ import {
   maxReachableUsageRatio,
 } from "../src/resume/workspace/workspace-status.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
+import { withoutPhone } from "./support/unusable-draft.js";
 
 async function readyWorkspace(): Promise<ResumeWorkspace> {
   return structuredClone((await createReadySaveFixture()).ready);
@@ -58,7 +59,8 @@ test("needs-user-decision is a terminal turn without hidden continuation", async
     requestedAt: "2026-09-08T00:00:00.000Z",
   };
 
-  const state = resolveResumeTerminalState(current);
+  assert.equal(resolveResumeTerminalState(current).kind, "usable", "one complete page needs no answer");
+  const state = resolveResumeTerminalState(withoutPhone(current));
 
   assert.equal(state.kind, "needs_user_decision");
   assert.equal(state.continueAutomatically, false);
@@ -91,7 +93,8 @@ test("a non-terminal workspace remains eligible for automatic continuation", asy
     violations: [{ code: "page_underfilled", message: "Page is underfilled." }],
   };
 
-  const state = resolveResumeTerminalState(current);
+  assert.equal(resolveResumeTerminalState(current).continueAutomatically, false, "usable: handed over");
+  const state = resolveResumeTerminalState(withoutPhone(current));
 
   assert.equal(state.kind, "running");
   assert.equal(state.continueAutomatically, true);
@@ -173,7 +176,8 @@ test("declined material and ready workspaces have distinct terminal reasons", as
     requestedAt: "2026-09-08T00:00:00.000Z",
   };
 
-  const stopped = resolveResumeTerminalState(stoppedWorkspace);
+  assert.equal(resolveResumeTerminalState(stoppedWorkspace).kind, "usable");
+  const stopped = resolveResumeTerminalState(withoutPhone(stoppedWorkspace));
   const ready = resolveResumeTerminalState(await readyWorkspace());
 
   assert.equal(stopped.kind, "stopped");

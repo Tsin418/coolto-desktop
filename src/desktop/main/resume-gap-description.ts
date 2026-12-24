@@ -1,13 +1,4 @@
-/** Only for a draft the host would really deliver after a confirmation. */
-export const USE_ANYWAY_HINT =
-  "需要现在就用的话，可以在预览上方点保存或导出，确认这些原因后照样能用。";
-
-export const ADD_FACTS_HINT = "可以在聊天中补充真实的做法、范围、交付物或结果。";
-
-/** The layout may be enlarged for a short text; the text itself stays below the bar. */
-export const FIT_PAGE_HINT = "内容暂时不多的话，可以点预览里的“适应页面”，让版面更匀称。";
-
-/** What still keeps a draft below the bar, for the summary after a run. */
+/** What still keeps a draft from being used, for the summary after a run. */
 export function resumeGapDescription(state: {
   violationCodes: string[];
   blockerCodes: string[];

@@ -1,8 +1,9 @@
 import type { resumeAgentNextAction } from "./agent-next-action.js";
-import { resumeWriteRejection, type ResumeWriteParams } from "./agent-write-rejection.js";
+import type { ResumeWriteParams } from "./agent-write-rejection.js";
 import { usableBelowStandard } from "./below-standard-delivery.js";
 import { resumeGenerationReadiness } from "./generation-readiness.js";
 import type { ResumeWorkspace } from "./types.js";
+import { isDeliverable } from "./usable-delivery.js";
 import type { ResumeWorkspaceStore } from "./workspace-store.js";
 
 /** What the host knows about the user's current message and a draft that already exists. */
@@ -20,7 +21,7 @@ export const USER_EDIT_HINT =
 
 /**
  * The steps that fill a page must not stand between users and their own text: a complete page
- * takes the change they asked for even while a question is open. Facts, evidence and layout are
+ * takes the change they asked for whatever the next step is. Facts, evidence and layout are
  * checked as for every other write, and the gates stay as they are.
  */
 export function isUserDirectedEdit(
@@ -30,13 +31,19 @@ export function isUserDirectedEdit(
 ): boolean {
   return Boolean(edit?.requested()) &&
     Boolean(params.bulletUpdates?.length || params.items?.length) &&
-    usableBelowStandard(workspace) &&
-    resumeWriteRejection(workspace, params) !== undefined;
+    usableBelowStandard(workspace);
 }
 
-export const USER_EDIT_DONE = {
-  note: "用户要求的改动写入后本轮即结束；不要继续改写其他内容，也不要重复之前的补充邀约",
-} as const;
+/** A fact the user has just taken out must not come back as the next thing to write. */
+export function userEditReceipt({ workspace, operation }: {
+  workspace: ResumeWorkspace;
+  operation: { appliedItemIds: readonly string[] };
+}) {
+  return {
+    ...(operation.appliedItemIds.length && isDeliverable(workspace) ? { nextAction: USER_EDIT_ACTION } : {}),
+    note: "用户要求的改动写入后本轮即结束；不要继续改写其他内容，也不要重复之前的补充邀约",
+  };
+}
 
 /** The change does not answer an open question, so the question stays for a later message. */
 export function finishUserEdit<Written extends {

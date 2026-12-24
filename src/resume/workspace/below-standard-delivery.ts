@@ -18,6 +18,8 @@ export const RESUME_SHORTFALL_CODES = [
   "item_line_budget_shortfall",
   "bullet_count_too_low",
   "bullet_tail_too_short",
+  // The page claims nothing it cannot prove; it only lacks something the job asks for.
+  "critical_skill_evidence_missing",
 ] as const;
 export type ResumeShortfallCode = (typeof RESUME_SHORTFALL_CODES)[number];
 
@@ -71,14 +73,14 @@ export function shortfallReasonText(shortfalls: readonly ResumeShortfallCode[]):
   return [...new Set(shortfalls.map(resumeShortfallReason))].join("、");
 }
 
-/** The user confirmed these exact shortfalls; anything else needs a new look and a new yes. */
+/** The user saw these exact shortfalls on the preview; anything else needs a new look. */
 export function assertShortfallsConfirmed(
   shortfalls: readonly ResumeShortfallCode[] | undefined,
   confirmed: readonly string[] | undefined,
 ): void {
   if (!shortfalls && !confirmed) return;
   if (shortfalls && confirmed && sameShortfalls(shortfalls, confirmed)) return;
-  throw new Error("这份简历未达标，保存或导出前需要你确认当前的未达标原因。请重新打开预览后再试。");
+  throw new Error("这份简历刚刚有变化。请重新打开预览，看过之后再保存或导出。");
 }
 
 export function sameShortfalls(
@@ -125,10 +127,11 @@ function completePage(workspace: ResumeWorkspace): boolean {
     compileResult.overflowPx <= RESUME_LAYOUT_TOLERANCE_PX &&
     compileResult.fontsReady &&
     compileResult.bullets.length > 0 &&
-    hasContact(structure.contact);
+    hasResumeContact(structure.contact);
 }
 
-function hasContact(contact: ResumeWorkspace["structure"]["contact"]): boolean {
+/** Name, phone and e-mail are there: without them no employer can answer. */
+export function hasResumeContact(contact: ResumeWorkspace["structure"]["contact"]): boolean {
   if (!contact) return false;
   try {
     return !missingResumeContactFields({

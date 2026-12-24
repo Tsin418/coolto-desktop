@@ -6,6 +6,7 @@ import {
 } from "../../resume/workspace/automatic-writing-unfinished.js";
 import { closedForMessage } from "../../resume/workspace/fact-neutral-stall.js";
 import { resumeGenerationReadiness } from "../../resume/workspace/generation-readiness.js";
+import { isDeliverable } from "../../resume/workspace/usable-delivery.js";
 import { USER_EDIT_HINT } from "../../resume/workspace/user-directed-edit.js";
 import type { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
@@ -142,9 +143,8 @@ export function createResumeTurnGovernorRecovery(
         "若上一项是 search_jds，绝对不得再次调用 search_jds；第一项输出必须用最近结果中公司和岗位名称精确匹配的第一条 ID 调用 get_jd，同名重复记录无需用户消歧。随后继续一次关键词经历检索和一次全库经历检索。只有可读公司或岗位名称实质不同才询问用户一次；不得输出内部计划、ID 或重试说明。",
       ].join("\n");
     }
-    if (resumeGenerationReadiness(workspace).ready) {
-      return undefined;
-    }
+    // The user can use what is there; more rounds are not worth it.
+    if (isDeliverable(workspace)) return undefined;
     const action = resumeAgentNextAction(workspace);
     if (action.mode === "request_more_material") {
       return [

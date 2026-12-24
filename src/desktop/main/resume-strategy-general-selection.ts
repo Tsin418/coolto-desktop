@@ -1,5 +1,7 @@
 import { isReusableLocalDraft } from
   "../../resume/reuse/local-draft-source.js";
+import type { LocalResumeDraft } from "../../resume/draft/types.js";
+import { usableBelowStandard } from "../../resume/workspace/below-standard-delivery.js";
 import { resumeGenerationStrategy } from "../../resume/source-strategy.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import type { AgentRuntimeEvents } from "./agent-runtime-events.js";
@@ -12,6 +14,8 @@ export interface GeneralResumeSelection {
   title: string;
   targetJdId: string | null;
   generationReady: boolean;
+  /** Below the standard, but the user may save and export it as it is. */
+  usable: boolean;
 }
 
 export async function activateBestAvailableGeneralResume(input: {
@@ -26,8 +30,7 @@ export async function activateBestAvailableGeneralResume(input: {
       resumeGenerationStrategy(candidate.workspace.sourceSnapshot) === "general"
     )
     .sort((left, right) =>
-      Number(isReusableLocalDraft(right)) - Number(isReusableLocalDraft(left)) ||
-      right.updatedAt.localeCompare(left.updatedAt)
+      quality(right) - quality(left) || right.updatedAt.localeCompare(left.updatedAt)
     )[0];
   if (!draft) return undefined;
   const targetJdId = input.context.workspaceStore.latest()
@@ -47,5 +50,10 @@ export async function activateBestAvailableGeneralResume(input: {
     title: draft.title,
     targetJdId,
     generationReady: isReusableLocalDraft(draft),
+    usable: usableBelowStandard(draft.workspace),
   };
+}
+
+function quality(draft: LocalResumeDraft): number {
+  return isReusableLocalDraft(draft) ? 2 : usableBelowStandard(draft.workspace) ? 1 : 0;
 }

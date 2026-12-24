@@ -6,9 +6,9 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   appendControlledAssistantMessage,
   appendResumeRunFeedback,
-  resumeRunFeedbackState,
-  type ResumeRunFeedbackState,
 } from "../src/desktop/main/resume-run-feedback.js";
+import { resumeRunFeedbackState, type ResumeRunFeedbackState } from
+  "../src/desktop/main/resume-run-feedback-state.js";
 import { replaceFailedResumeRunWithStrategyMessage } from
   "../src/desktop/main/resume-strategy-messages.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
@@ -93,7 +93,7 @@ test("file-backed update explains natural-language gaps without metrics", () => 
     state: incompleteState(["bullet_tail_too_short"]),
   });
 
-  assert.match(text(messages.at(-1)), /^已根据你提供的文件完成修改，但当前简历尚未达标。/u);
+  assert.match(text(messages.at(-1)), /^已根据你提供的文件完成修改，但当前简历还不能使用。/u);
   assert.match(text(messages.at(-1)), /缺口：部分经历要点的最后一行仍过短/u);
   assert.doesNotMatch(text(messages.at(-1)), /66\.7|75|页面占比|事实校验/u);
 });
@@ -105,7 +105,7 @@ test("facts typed in the chat are not called a file", () => {
     userText: question,
     state: incompleteState(["bullet_tail_too_short"]),
   });
-  assert.match(text(messages.at(-1)), /^已按你提供的内容完成修改，但当前简历尚未达标。/u);
+  assert.match(text(messages.at(-1)), /^已按你提供的内容完成修改，但当前简历还不能使用。/u);
 });
 
 test("no-material confirmation refuses invention and returns the gap", () => {
@@ -153,7 +153,7 @@ test("an existing model summary is replaced by the controlled outcome", () => {
   });
 
   assert.equal(result.length, messages.length);
-  assert.match(text(result.at(-1)), /^本轮修改已完成，但当前简历尚未达标。/u);
+  assert.match(text(result.at(-1)), /^本轮修改已完成，但当前简历还不能使用。/u);
   assert.doesNotMatch(text(result.at(-1)), /页面占比|事实校验|97%/u);
 });
 
@@ -270,3 +270,38 @@ function text(message: AgentMessage | undefined): string {
   if (!message || message.role !== "assistant") return "";
   return message.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
 }
+
+test("the answer fits a new resume, a change that waits and a page that was laid out again", async () => {
+  const usable = { hint: "版面还空着约 20%；有一条要点的最后一行偏短", canPolish: true, missingSkills: [] };
+  const said = (toolName: string, extra: object) => text(appendResumeRunFeedback({
+    messages: turn("生成简历", toolName, {}), userText: "生成简历",
+    state: { ...incompleteState(["page_underfilled"]), usable, ...extra } }).at(-1));
+  const created = said("create_resume_workspace", {});
+  const changed = said("apply_resume_content", { pending: true });
+  const polished = said("apply_resume_content", { pending: true, polished: true, usable: { ...usable, canPolish: false } });
+  const same = said("apply_resume_content", { unchanged: true, polished: true, usable: { ...usable, canPolish: false } });
+  assert.match(created, /^简历可以使用，可以在预览上方保存或导出。\n提示：版面还空着约 20%.*继续排版/u);
+  assert.equal(changed, "本轮修改已完成。请在预览下方接受或拒绝这处修改。\n提示：版面还空着约 20%；有一条要点的最后一行偏短。");
+  assert.equal(polished, "版面已重新排过。请在预览下方接受或拒绝这处修改。\n提示：版面还空着约 20%；有一条要点的最后一行偏短。");
+  assert.match(same, /^试过了，现有内容排不出更好的版面，简历保持原样。简历可以使用/u);
+  assert.equal(said("apply_resume_content", { pending: true, polished: true, usable: undefined, ready: true }),
+    "版面已重新排过。请在预览下方接受或拒绝这处修改。");
+
+  const { setLocale } = await import("../src/desktop/renderer/src/i18n/locale.js");
+  const { translateSentences } = await import("../src/desktop/renderer/src/i18n/host-sentences.js");
+  setLocale("en-US");
+  try {
+    for (const answer of [created, changed, polished, same]) assert.doesNotMatch(translateSentences(answer), /\p{Script=Han}/u);
+  } finally { setLocale("zh-CN"); }
+});
+
+// The letter was written after the resume in the same run, and then thrown away with the narration.
+test("a letter asked for in the same message is still there after the resume", () => {
+  const usable = { hint: "", canPolish: false, missingSkills: [] };
+  const answers = (userText: string) => appendResumeRunFeedback({
+    userText, state: { ...incompleteState([]), usable },
+    messages: [...turn(userText, "apply_resume_content", {}), assistantText("尊敬的招聘负责人：", 4)],
+  }).map(text).join("\n");
+  assert.match(answers("生成一份简历和一封求职信"), /尊敬的招聘负责人：[\s\S]*简历可以使用/u);
+  assert.doesNotMatch(answers("生成一份简历"), /尊敬的招聘负责人/u);
+});

@@ -16,7 +16,6 @@ import type {
   ResumeWorkspace,
 } from "../../resume/workspace/types.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
-import { applyCriticalSkillGate } from "../../resume/workspace/critical-skill-gate.js";
 import { applyBulletCountMaterialGate } from
   "../../resume/workspace/material-request-gate.js";
 import { normalizeResumeMaterialRequest } from "../../resume/workspace/material-request.js";
@@ -121,10 +120,6 @@ export function createAddResumeMaterialTool(
             workspace.sourceSnapshot.sourceFingerprint,
           ),
         } : {}),
-        materialFollowUpPending: {
-          sourceRequestKind: activeRequest?.kind ?? "agent_declared",
-          targetExperienceId: params.experienceId,
-        },
       };
       delete resumedWorkspace.materialRequest;
       delete resumedWorkspace.lineRewriteProgress;
@@ -133,7 +128,7 @@ export function createAddResumeMaterialTool(
       delete resumedWorkspace.factNeutralAuthorization;
       delete resumedWorkspace.evidenceAssessment;
       const updated = store.replace(
-        applyBulletCountMaterialGate(applyCriticalSkillGate(resumedWorkspace)),
+        applyBulletCountMaterialGate(resumedWorkspace),
         workspace.revision,
       );
       const payload = {

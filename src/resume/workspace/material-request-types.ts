@@ -29,8 +29,3 @@ export interface ResumeMaterialRequest {
   sourceMessageTimestamp?: number;
   resolution?: ResumeMaterialRequestResolution;
 }
-
-export interface ResumeMaterialFollowUpPending {
-  sourceRequestKind: ResumeMaterialRequestKind;
-  targetExperienceId: string;
-}

@@ -236,7 +236,7 @@ export class ResumeDraftService {
     const current = draftHead(existing.workspace);
     const incoming = draftHead(input.workspace);
     if (current.revision === incoming.revision && !sameDraftHead(current, incoming)) {
-      throw draftChangedError(current.revision);
+      throw draftChangedError();
     }
     return current;
   }

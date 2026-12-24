@@ -7,8 +7,8 @@ import { ask, plain, savedFile, says } from "./common.mjs";
 const FONTS = ["Liberation Serif", "Noto Serif SC"];
 const FACTS = ["820ms", "5 万 QPS"];
 const SHORT_LINE = "负责订单中台的日常开发";
-/** Its label goes on with the reasons while the resume is below the standard. */
-const EXPORT = "[aria-label^='导出到本地文件']";
+const EXPORT = "[data-testid=resume-export]";
+const SAVE = "[data-testid=resume-save]";
 
 export async function generateResume(run) {
   const { app } = run;
@@ -46,12 +46,12 @@ export async function exportResume(run) {
 
 /** Keeps the resume that reaches the standard in the library, for the application. */
 export async function saveResume({ app }) {
-  await app.click("保存到简历库");
+  await app.click(SAVE);
   await app.until("the resume in the library", "window.coolto.library.list().then((items) => items.length === 1)");
   await app.until("the note about the saved resume", says("已保存到简历库"));
 }
 
-/** Shortens one line by hand; the app then asks before it lets the resume out. */
+/** Shortens one line by hand; the resume can still be used, and the page says what it lacks. */
 export async function exportBelowStandard(run) {
   const { app } = run;
   await app.fill(".resume-document-bullet-text", SHORT_LINE);
@@ -60,11 +60,9 @@ export async function exportBelowStandard(run) {
     .then(([item]) => window.coolto.resumeDrafts.get(item.artifactId))
     .then((item) => Boolean(item.deliveryManifest?.shortfalls?.length))`, 30_000);
   // The page hears of it a moment after the host, and its longer status line then moves the buttons.
-  await app.until("the page to say that the resume is below the standard", says("未达标"));
+  await app.until("the page to say that the resume can be used", says("可以使用"));
+  await run.shot("usable-below-standard");
   await app.click(EXPORT);
-  await app.until("the question about the standard", "Boolean(document.querySelector('[data-testid=resume-below-standard-dialog]'))");
-  await run.shot("below-standard-question");
-  await app.click("仍要导出");
   const pdf = await readResumePdf(await savedFile(run, ".pdf"));
   if (!pdf.text.includes(plain(SHORT_LINE))) throw new Error("The PDF does not hold the line that was shortened");
 }

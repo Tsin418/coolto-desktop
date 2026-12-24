@@ -17,6 +17,11 @@ export interface ToolCompletion {
   progressLabel?: string;
 }
 
+/** A run that failed ends its open step too, or the line would turn forever. */
+export function endOpenToolRuns(runs: ToolRun[]): void {
+  for (const run of runs) if (run.status === "running") run.status = "error";
+}
+
 export function completeToolRun(
   runs: ToolRun[],
   event: ToolCompletion,

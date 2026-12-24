@@ -1,5 +1,6 @@
 import { resumeGenerationReadiness } from
   "../workspace/generation-readiness.js";
+import { usableBelowStandard } from "../workspace/below-standard-delivery.js";
 import type {
   ResumeWorkspace,
   ResumeWorkspaceStatus,
@@ -29,6 +30,7 @@ export function resumeDraftSummaryState(workspace: ResumeWorkspace) {
   return {
     workspaceStatus: status,
     generationReady,
+    usable: !generationReady && usableBelowStandard(workspace),
     jdId: typeof jd?.id === "string" && jd.id ? jd.id : null,
     jdTitle: typeof jd?.title === "string" && jd.title ? jd.title : null,
   };

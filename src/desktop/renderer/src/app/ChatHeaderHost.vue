@@ -2,13 +2,13 @@
 import ChatHeader from "../components/ChatHeader.vue";
 import ResumeContextResetDialog from
   "../components/ResumeContextResetDialog.vue";
-import ResumeBelowStandardDialog from
-  "../components/ResumeBelowStandardDialog.vue";
 import { conversationTitle } from "../chat/conversation-list";
+import { polishResume } from "../resume-workspace/polish-resume";
 import { useChatAnnouncements } from "../chat/use-chat-announcements";
 import type { AppShell } from "./use-app-shell";
 
 const props = defineProps<{ shell: AppShell }>();
+const emit = defineEmits<{ apply: [jdId: string] }>();
 const {
   activeArtifactType, artifactOpen, browser, confirmContextReset, current, exportResume,
   openDialog, requestContextReset, resetConfirmation, resettingContext,
@@ -16,7 +16,6 @@ const {
   sidebarOpen, toggleArtifact, toggleBrowser,
 } = props.shell;
 useChatAnnouncements(props.shell);
-const { deliveryConfirmation } = props.shell.resumeWorkspace;
 
 function rename(): void {
   const value = current.value;
@@ -28,6 +27,13 @@ function rename(): void {
       ? { activeResumeArtifactId: value.activeResumeArtifactId }
       : {}),
   });
+}
+
+/** Applying picks from the saved resumes, so this one is saved first. */
+async function apply(jdId: string): Promise<void> {
+  const { activeDraft, saveActiveDraft } = resumeWorkspace;
+  if (activeDraft.value?.cloudState !== "synced") await saveActiveDraft();
+  if (activeDraft.value?.cloudState === "synced") emit("apply", jdId);
 }
 </script>
 
@@ -59,6 +65,8 @@ function rename(): void {
     @reset-context="requestContextReset"
     @save-resume="saveResumeToCloud"
     @export-resume="exportResume"
+    @polish-resume="polishResume(shell)"
+    @apply="apply"
     @preview-line-spacing="resumeWorkspace.lineSpacing.preview"
     @commit-line-spacing="resumeWorkspace.lineSpacing.commit"
     @preview-text-size="resumeWorkspace.lineSpacing.previewText"
@@ -73,11 +81,5 @@ function rename(): void {
     :busy="resettingContext"
     @close="resetConfirmation = false"
     @confirm="confirmContextReset"
-  />
-  <ResumeBelowStandardDialog
-    v-if="deliveryConfirmation"
-    :confirmation="deliveryConfirmation"
-    @close="resumeWorkspace.cancelDelivery"
-    @confirm="resumeWorkspace.confirmDelivery"
   />
 </template>

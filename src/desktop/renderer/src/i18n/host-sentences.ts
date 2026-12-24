@@ -1,6 +1,7 @@
 import { fileMessages } from "./catalog-files.js";
 import { hostChatMessages } from "./catalog-host-chat.js";
 import { hostErrorMessages } from "./catalog-host-errors.js";
+import { resumeUsableMessages } from "./catalog-resume-usable.js";
 import { appLocale, knownTexts } from "./locale.js";
 
 const HAN = /\p{Script=Han}/u;
@@ -25,7 +26,7 @@ function sentence([source, english]: [string, string]): Replace {
 /** The longest first, so that a sentence wins over a shorter one it contains. */
 function known(): Replace[] {
   const fixed = Object.entries(knownTexts()).filter(([source]) => !source.includes("{"));
-  sentences ??= [...fixed, ...[hostChatMessages, hostErrorMessages, fileMessages].flatMap(Object.entries<string>)]
+  sentences ??= [...fixed, ...[hostChatMessages, hostErrorMessages, fileMessages, resumeUsableMessages].flatMap(Object.entries<string>)]
     .filter(([source]) => HAN.test(source))
     .sort(([a], [b]) => b.length - a.length)
     .map(sentence);

@@ -87,7 +87,7 @@ defineEmits<{
         <span class="repository-row-facts">
           <span><Link :size="11" aria-hidden="true" />{{ resumeKindLabel(resume) }}</span>
           <span>{{ $tf('{count} 次投递', { count: resume.applicationSummary.total }) }}</span>
-          <span v-if="belowStandardReasons(resume.entry.cloud)">{{ $t('未达标') }}</span>
+          <span v-if="belowStandardReasons(resume.entry.cloud)">{{ $t('还可以完善') }}</span>
           <span v-if="resume.entry.cloud?.status === 'archived'">{{ $t('已归档') }}</span>
         </span>
       </span>

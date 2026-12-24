@@ -4,11 +4,11 @@ import { Type } from "@earendil-works/pi-ai";
 import { resumeContentProgressKey } from "../../resume/workspace/agent-progress-key.js";
 import { createResumeMaterialRequest } from "../../resume/workspace/material-request.js";
 import { buildAgentWorkspaceReceipt } from "../../resume/workspace/agent-workspace-view.js";
-import { resumeGenerationReadiness } from "../../resume/workspace/generation-readiness.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import { initialMaterialQuestion } from "../../resume/workspace/material-question.js";
 import { hasPendingFirstGenerationGroundedWork } from
   "../../resume/workspace/first-generation-policy.js";
+import { isDeliverable } from "../../resume/workspace/usable-delivery.js";
 
 const parameters = Type.Object({
   candidateId: Type.String({ minLength: 1 }),
@@ -40,8 +40,11 @@ export function createPauseResumeForMaterialTool(
           `expectedRevision=${params.expectedRevision} 与当前 revision=${workspace.revision} 不一致`,
         );
       }
-      if (resumeGenerationReadiness(workspace).ready) {
-        throw new Error("当前简历已经通过全部门禁，不能进入素材补充状态");
+      if (isDeliverable(workspace)) {
+        throw new Error("当前简历已经可以使用，不需要向用户追问素材；宿主会在交付时说明还差什么");
+      }
+      if (workspace.materialQuestionAskedAt) {
+        throw new Error("本次已经向用户问过一次素材，不能再问；请按现有真实材料写完");
       }
       if (workspace.factNeutralAuthorization) {
         throw new Error("用户已结束补充并进入最终收尾，不能再次发起材料追问");
@@ -63,6 +66,7 @@ export function createPauseResumeForMaterialTool(
         ...workspace,
         revision,
         status: "needs_user_decision",
+        materialQuestionAskedAt: new Date().toISOString(),
         compileObservedRevision: revision,
         bestSnapshot: { ...workspace.bestSnapshot, revision },
         materialRequest: createResumeMaterialRequest(workspace, {

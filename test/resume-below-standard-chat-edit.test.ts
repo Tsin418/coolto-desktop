@@ -15,8 +15,8 @@ import { createGetResumeWorkspaceTool } from "../src/tools/agent-orchestrated/ge
 import { createWorkspaceSnapshotBuilder, FixtureResumeCompiler } from "./support/resume-workspace-fixture.js";
 import { completeFixtureWorkUnits, withFixtureWorkUnits } from "./support/resume-work-unit-fixture.js";
 
-// A thin draft always has an open question, and every write was refused while it was open. So the
-// people with the least material could not change one word of their resume by chat.
+// A thin draft is handed over as soon as it is usable. The people with the least material must
+// still be able to change its words by chat, without the host ordering more writing.
 class ThinCompiler extends FixtureResumeCompiler {
   public override async compile(structure: Parameters<FixtureResumeCompiler["compile"]>[0]): Promise<ResumeCompileResult> {
     const result = await super.compile(structure);
@@ -28,7 +28,7 @@ class ThinCompiler extends FixtureResumeCompiler {
 const payload = (result: { content: readonly { type: string; text?: string }[] }) =>
   JSON.parse(String(result.content[0]?.text ?? "{}"));
 
-async function askedDraft(message: { text: string; draftEdit?: "requested" | "applied" }) {
+async function usableDraft(message: { text: string; draftEdit?: "requested" | "applied" }) {
   const store = new ResumeWorkspaceStore();
   const compiler = new ThinCompiler();
   await createResumeWorkspaceTool(createWorkspaceSnapshotBuilder(), compiler, store).execute("create", {
@@ -45,7 +45,7 @@ async function askedDraft(message: { text: string; draftEdit?: "requested" | "ap
         origin: "grounded" as const, evidenceIds: [entry.evidenceId] })) }],
     } as never);
   }
-  assert.equal(resumeAgentNextAction(store.latest()!).mode, "request_more_material");
+  assert.equal(resumeAgentNextAction(store.latest()!).mode, "stop", "usable: nothing is asked");
   const current = { timestamp: Date.now() + 1000, ...message };
   const edit = createApplyResumeContentTool(compiler, store, undefined, userDraftEdit(current));
   const first = store.latest()!.structure.sections.flatMap((section) => section.items)
@@ -54,40 +54,51 @@ async function askedDraft(message: { text: string; draftEdit?: "requested" | "ap
     candidateId: store.latest()!.candidateId, expectedRevision: store.latest()!.revision,
     bulletUpdates: [{ bulletId: first.id, text }],
   } as never));
-  return { store, change, first, current };
+  const keep = async (count: number) => payload(await edit.execute("edit", {
+    candidateId: store.latest()!.candidateId, expectedRevision: store.latest()!.revision,
+    items: [{ itemId: "item-work-1", bullets: store.latest()!.bulletProvenance!
+      .filter(({ itemId }) => itemId === "item-work-1").slice(0, count).map(({ bulletId, evidenceIds, workUnitIds }) => ({
+        bulletId, evidenceIds, workUnitIds, origin: "grounded" as const, plannedLines: 2,
+        text: JSON.stringify(store.latest()!.structure).split(`"id":"${bulletId}","text":"`)[1]!.split('"')[0]! })) }],
+  } as never));
+  return { store, change, keep, first, current };
 }
 const answer = { role: "assistant", content: [{ type: "text", text: "已改好" }], timestamp: 1 } as never;
 
-test("a complete below-standard draft can be edited by chat although a question is open", async () => {
-  const { store, change, first, current } = await askedDraft({ text: "把第一条改短", draftEdit: "requested" });
+test("a usable draft can be edited by chat", async () => {
+  const { store, change, first, current } = await usableDraft({ text: "把第一条改短", draftEdit: "requested" });
   const shorter = first.text.slice(0, -2);
   const followUp = createResumeGenerationFollowUp(store, () => current.timestamp, () => current.text, () => current.draftEdit === "applied");
-  assert.ok(followUp(1, answer), "before the change the message is still unanswered");
   const result = await change(shorter);
   assert.equal(result.operation.status, "success");
   assert.match(result.note, /不要继续改写其他内容/u);
-  assert.equal(result.nextAction.mode, "request_more_material", "not an order to write more; the question stays open");
+  assert.equal(result.nextAction.mode, "stop", "not an order to write more");
   assert.equal(current.draftEdit, "applied");
   assert.ok(JSON.stringify(store.latest()!.structure).includes(shorter));
   assert.deepEqual(belowStandardShortfalls(store.latest()!)?.includes("page_underfilled"), true, "the gates are as before");
   assert.equal(followUp(1, answer), undefined, "nothing more is ordered for this message");
   const messages = [{ role: "user", content: current.text, timestamp: 1 },
     { role: "toolResult", toolName: "apply_resume_content", isError: false, content: [], details: {}, timestamp: 2 }, answer] as never[];
-  assert.equal(canonicalizeResumeBoundaryResponse(messages, store.latest(), 0, true), messages, "the old question is not repeated");
+  assert.equal(canonicalizeResumeBoundaryResponse(messages, store.latest(), 0, true), messages, "the answer stays as it is");
 });
 
-test("facts, new drafts and the end of the writing keep their rules", async () => {
-  const invented = await askedDraft({ text: "把第一条改成获奖", draftEdit: "requested" });
+// With room on the page, the host's next order was to write the fact the user had just taken out.
+test("a fact the user takes out is not ordered back", async () => {
+  const { store, keep } = await usableDraft({ text: "把第二条删掉", draftEdit: "requested" });
+  const result = await keep(1);
+  assert.equal(result.operation.status, "success");
+  assert.equal(store.latest()!.bulletProvenance!.length, 1);
+  assert.deepEqual(result.nextAction, { mode: "stop" });
+});
+
+test("a change to a usable draft is held to the facts like every other", async () => {
+  const invented = await usableDraft({ text: "把第一条改成获奖", draftEdit: "requested" });
   assert.equal((await invented.change("获得全国一等奖并管理 500 人团队")).operation.status, "rejected");
   assert.equal(invented.current.draftEdit, "requested");
-  for (const message of [{ text: "生成一份简历" }, { text: "没有更多材料了", draftEdit: "requested" as const }]) {
-    const { change, first } = await askedDraft(message);
-    assert.match(JSON.stringify(await change(first.text.slice(0, -2))), /等待用户回应补充邀约/u);
-  }
 });
 
 test("the assistant is told that it may change the text", async () => {
-  const { store, current } = await askedDraft({ text: "把第一条改短", draftEdit: "requested" });
+  const { store, current } = await usableDraft({ text: "把第一条改短", draftEdit: "requested" });
   const read = async (edit?: ReturnType<typeof userDraftEdit>) =>
     payload(await createGetResumeWorkspaceTool(store, () => 1, edit).execute("get", {})).recovery.instruction;
   assert.match(await read(userDraftEdit(current)), /bulletUpdates/u);

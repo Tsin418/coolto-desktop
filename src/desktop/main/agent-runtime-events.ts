@@ -14,7 +14,9 @@ import { shouldPublishResumeWorkspace } from "./resume-drafts/draft-publication.
 import { rendererSafeErrorMessage, rendererSafeEventText } from "./ipc-error-sanitizer.js";
 import { syncDraftSupplementalMaterial } from
   "./resume-drafts/resume-experience-sync-service.js";
-import { tailoredResumeFallbackDecision } from
+import { versionToPublish } from "./resume-polish-run.js";
+import { runToolWork } from "./resume-run-feedback.js";
+import { guardStopHandled } from
   "../../resume/strategy/tailored-fallback.js";
 import type { ExperienceMaterialCommitter } from
   "../../experience/material-ingestion-types.js";
@@ -50,7 +52,9 @@ export class AgentRuntimeEvents {
         return;
       }
       if (event.type === "run.failed") {
-        if (tailoredResumeFallbackDecision(context.workspaceStore.latest(), context.agent.runGuardStopReason)) return;
+        const stopReason = context.agent.runGuardStopReason;
+        if (stopReason && guardStopHandled(context.workspaceStore.latest(), stopReason,
+          runToolWork(context.agent.getMessages()) === "resume")) return;
         this.traces.recordModelCompleted(conversationId, "error");
         this.traces.recordStopReason(
           conversationId,
@@ -148,9 +152,12 @@ export class AgentRuntimeEvents {
     conversationId: string,
     context: ConversationAgentContext,
   ): Promise<void> {
-    return this.resumeDrafts.withArtifactOperationLock(context.activeEdit?.artifactId, async () => { const workspace = context.workspaceStore.latest();
-    if (!workspace) return;
+    return this.resumeDrafts.withArtifactOperationLock(context.activeEdit?.artifactId, async () => { const workspace = versionToPublish(context);
     const editing = context.activeEdit;
+    if (!workspace) {
+      if (editing) this.showDraft(conversationId, editing.artifactId);
+      return;
+    }
     let draft: Awaited<ReturnType<ResumeDraftService["get"]>>;
     if (editing) {
       draft = await this.resumeDrafts.proposeChange({

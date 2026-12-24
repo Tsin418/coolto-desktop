@@ -32,6 +32,7 @@ import { artifactsWithCurrentNames } from "../resume-workspace/artifacts-with-cu
 import { editSentMessage } from "../chat/edit-sent-message";
 import { unansweredMessage } from "../chat/chat-session-helpers";
 import { terminalActions } from "../chat/continue-request";
+import { polishUnanswered } from "../resume-workspace/polish-resume";
 import { buildMatchReportResumeInstruction } from "../../../../job-assets/match-report-resume-instruction";
 const props = defineProps<{
   shell: AppShell;
@@ -41,6 +42,7 @@ const props = defineProps<{
   composerGuidedHighlight?: boolean;
 }>();
 defineEmits<{
+  apply: [jdId: string];
   composerFocus: [];
   composerSend: [text: string];
 }>();
@@ -90,6 +92,7 @@ const showRunTerminal = computed(() => {
   const terminal = current.value?.lastRun;
   if (!terminal || terminal.status === "completed" || running.value || runError.value) return false;
   if (terminal.status === "ready_for_approval") return resumeWorkspace.activeDraft.value?.generationReady === true;
+  if (terminal.status === "usable") return Boolean(resumeWorkspace.activeDraft.value?.deliveryManifest);
   // A card that waits now is newer than the end of the run before it.
   return !pendingApproval.value;
 });
@@ -102,11 +105,11 @@ const editMessage = (message: ChatMessage) => editSentMessage(message, {
   restoreFile: conversationAttachment.restore, reference: props.shell.referenceOf(message) });
 const { elapsed: streamingElapsed } = useStreamingElapsed(props.shell.running);
 function sendRequest(text: string): void { void send(translateSentences(text)); }
-const { continueLastRun, restartLastRun } = terminalActions({
+const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => polishUnanswered(current.value, props.shell.referenceOf),
   lastRun: () => current.value?.lastRun, unanswered: () => unanswered.value, resumeTask: props.shell.resumeTask, retry, sendRequest });
 </script>
 <template>
-      <ChatHeaderHost :shell="shell" />
+      <ChatHeaderHost :shell="shell" @apply="$emit('apply', $event)" />
       <div class="workspace-body">
         <section class="chat-pane">
           <div ref="scroller" class="message-scroller">

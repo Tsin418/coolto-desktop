@@ -15,7 +15,9 @@ export function promptWithResumeReference(
     `target_type: ${reference.targetType}`,
     `target_id: ${reference.targetId}`,
     `label: ${reference.label}`,
-    "Use the restored ResumeWorkspace and stable target ID. Keep all unrelated content unchanged.",
+    reference.request === "polish_layout"
+      ? "The user clicked 继续排版. Call get_resume_workspace, then follow its nextAction with apply_resume_content until it is stop. Do not ask for material."
+      : "Use the restored ResumeWorkspace and stable target ID. Keep all unrelated content unchanged.",
     "</resume_reference>",
   ].join("\n");
 }

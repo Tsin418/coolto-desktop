@@ -1,26 +1,17 @@
 <script setup lang="ts">
 import {
-  ChartNoAxesCombined,
-  CloudUpload,
-  Download,
   FileText,
   Globe,
-  LoaderCircle,
   MessageSquarePlus,
   PanelLeftClose,
   PanelLeftOpen,
 } from "@lucide/vue";
-import { ref } from "vue";
 
 import type { ResumeDraftDetail } from "@desktop/types";
-import { translate, translateFormat } from "../i18n/locale";
 import IconButton from "./IconButton.vue";
-import ResumeDetailsPopover from "./ResumeDetailsPopover.vue";
-import ResumeLineSpacingControl from "./ResumeLineSpacingControl.vue";
-import { resumeDraftBlockedReason } from "../resume-workspace/resume-draft-status";
-import { joinReasons, shortfallReasons } from "../resume-workspace/resume-quality-mark";
+import ResumeToolbar from "./ResumeToolbar.vue";
 
-const props = defineProps<{
+defineProps<{
   title: string;
   sidebarOpen: boolean;
   artifactOpen: boolean;
@@ -30,7 +21,6 @@ const props = defineProps<{
   resumeContextActive?: boolean;
   contextResetDisabled?: boolean;
   resumeDraft: ResumeDraftDetail | undefined;
-  /** The agent is still writing: a below-standard draft is not offered for saving yet. */
   generating?: boolean;
   exporting?: boolean;
   exportMessage?: string;
@@ -52,6 +42,8 @@ defineEmits<{
   resetContext: [];
   saveResume: [];
   exportResume: [];
+  polishResume: [];
+  apply: [jdId: string];
   rename: [];
   previewLineSpacing: [value: number];
   commitLineSpacing: [value: number];
@@ -60,31 +52,6 @@ defineEmits<{
   fitPage: [];
   resetLayout: [];
 }>();
-
-const detailsOpen = ref(false);
-
-function deliverable(draft: ResumeDraftDetail): boolean {
-  if (draft.pendingChange || !draft.deliveryManifest) return false;
-  return !draft.deliveryManifest.shortfalls || !props.generating;
-}
-
-function resumeActionLabel(action: "保存到简历库" | "导出到本地文件"): string {
-  const shortfalls = props.resumeDraft?.pendingChange
-    ? undefined : props.resumeDraft?.deliveryManifest?.shortfalls;
-  if (shortfalls) {
-    if (props.generating) return translate("正在生成中，完成或停止后再保存或导出");
-    return translateFormat("{action}：未达标（{reasons}），需要你先确认。", {
-      action: translate(action), reasons: joinReasons(shortfallReasons(shortfalls)),
-    });
-  }
-  const blocked = props.resumeDraft && resumeDraftBlockedReason(props.resumeDraft);
-  if (!blocked) return translate(action);
-  return translateFormat("{action}：{reason}，暂时不能保存或导出。{nextStep}", {
-    action: translate(action),
-    reason: translate(blocked.reason),
-    nextStep: translate(blocked.nextStep),
-  });
-}
 </script>
 
 <template>
@@ -124,60 +91,32 @@ function resumeActionLabel(action: "保存到简历库" | "导出到本地文件
         :active="browserOpen"
         @click="$emit('toggleBrowser')"
       />
-      <div v-if="artifactOpen && !otherPanelOpen && resumeDraft" class="resume-header-tools">
-        <IconButton
-          :icon="ChartNoAxesCombined"
-          :label="$t('高级详情')"
-          :active="detailsOpen"
-          @click="detailsOpen = !detailsOpen"
-        />
-        <ResumeLineSpacingControl
-          :value="lineSpacingPercent"
-          :maximum="lineSpacingMaximum"
-          :text-value="textSizePercent"
-          :text-maximum="textSizeMaximum"
-          :text-limit="textSizeLimit"
-          :adjusted="Boolean(layoutAdjusted)"
-          :saving="lineSpacingSaving"
-          :disabled="Boolean(resumeDraft.pendingChange)"
-          @opened="detailsOpen = false"
-          @preview="$emit('previewLineSpacing', $event)"
-          @commit="$emit('commitLineSpacing', $event)"
-          @preview-text="$emit('previewTextSize', $event)"
-          @commit-text="$emit('commitTextSize', $event)"
-          @fit="$emit('fitPage')"
-          @reset="$emit('resetLayout')"
-        />
-        <IconButton
-          :icon="CloudUpload"
-          :label="resumeActionLabel('保存到简历库')"
-          :disabled="!deliverable(resumeDraft)"
-          @click="$emit('saveResume')"
-        />
-        <IconButton
-          :icon="Download"
-          :label="resumeActionLabel('导出到本地文件')"
-          :disabled="!deliverable(resumeDraft)"
-          @click="$emit('exportResume')"
-        />
-        <span class="resume-export-live" role="status">
-          <span v-if="exporting" class="resume-export-status">
-            <LoaderCircle class="spin" :size="13" :stroke-width="1.8" aria-hidden="true" />
-            {{ $t('正在导出…') }}
-          </span>
-          <span v-else-if="exportMessage" class="resume-export-status">
-            {{ exportMessage }}
-          </span>
-          <span v-else-if="savingToLibrary" class="resume-export-status">
-            <LoaderCircle class="spin" :size="13" :stroke-width="1.8" aria-hidden="true" />
-            {{ $t('正在保存到简历库…') }}
-          </span>
-          <span v-else-if="saveMessage" class="resume-export-status">
-            {{ saveMessage }}
-          </span>
-        </span>
-        <ResumeDetailsPopover v-if="detailsOpen" :resume-draft="resumeDraft" />
-      </div>
+      <ResumeToolbar
+        v-if="artifactOpen && !otherPanelOpen && resumeDraft"
+        :resume-draft="resumeDraft"
+        :generating="Boolean(generating)"
+        :exporting="Boolean(exporting)"
+        :export-message="exportMessage ?? ''"
+        :saving-to-library="Boolean(savingToLibrary)"
+        :save-message="saveMessage ?? ''"
+        :line-spacing-percent="lineSpacingPercent"
+        :line-spacing-maximum="lineSpacingMaximum"
+        :line-spacing-saving="Boolean(lineSpacingSaving)"
+        :text-size-percent="textSizePercent"
+        :text-size-maximum="textSizeMaximum"
+        :text-size-limit="textSizeLimit"
+        :layout-adjusted="Boolean(layoutAdjusted)"
+        @save-resume="$emit('saveResume')"
+        @export-resume="$emit('exportResume')"
+        @polish-resume="$emit('polishResume')"
+        @apply="$emit('apply', $event)"
+        @preview-line-spacing="$emit('previewLineSpacing', $event)"
+        @commit-line-spacing="$emit('commitLineSpacing', $event)"
+        @preview-text-size="$emit('previewTextSize', $event)"
+        @commit-text-size="$emit('commitTextSize', $event)"
+        @fit-page="$emit('fitPage')"
+        @reset-layout="$emit('resetLayout')"
+      />
       <button
         class="preview-toggle icon-label"
         :class="{ active: artifactOpen }"

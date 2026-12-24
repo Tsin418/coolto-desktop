@@ -9,10 +9,11 @@ import { startEvidenceReassessment } from
 import { allEvidenceWritten } from
   "../../resume/workspace/evidence-assessment-candidates.js";
 import { closedForMessage } from "../../resume/workspace/fact-neutral-stall.js";
-import { resumeGenerationReadiness } from
+import { generationWorkspaceStatus } from
   "../../resume/workspace/generation-readiness.js";
 import { scenarioMaterialQuestion } from "../../resume/workspace/material-question.js";
 import type { ResumeWorkspace } from "../../resume/workspace/types.js";
+import { isDeliverable } from "../../resume/workspace/usable-delivery.js";
 import type { ResumeCompiler } from "../../resume/workspace/compiler-port.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import { resumeWriteResultForModel } from "./resume-write-result-for-model.js";
@@ -63,7 +64,8 @@ export function createConfirmNoResumeMaterialTool(
       );
       // The user may say so before being asked, once their own library has nothing left to use.
       const answeredEarly = !request && !workspace.factNeutralAuthorization &&
-        !params.scenarioQuestions?.length && allEvidenceWritten(workspace);
+        !params.scenarioQuestions?.length &&
+        (allEvidenceWritten(workspace) || isDeliverable(workspace));
       if (!answeredEarly && ((workspace.status !== "needs_user_decision" &&
         !reopeningStalledClosure) ||
         !request?.kind || !ELIGIBLE_KINDS.has(request.kind))) {
@@ -154,8 +156,8 @@ function authorizeNeutral(
   delete updated.pageFillProgress;
   delete updated.lineRewriteProgress;
   delete updated.tailRepairProgress;
-  const reassessed = startEvidenceReassessment(updated);
-  return resumeGenerationReadiness(reassessed).ready
-    ? { ...reassessed, status: "ready_for_approval" }
-    : reassessed;
+  // A usable draft is done: another look at the facts is only worth it when it is not.
+  return isDeliverable(updated)
+    ? { ...updated, status: generationWorkspaceStatus(updated) }
+    : startEvidenceReassessment(updated);
 }

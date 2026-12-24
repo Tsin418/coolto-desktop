@@ -16,7 +16,7 @@ import type {
   ResumeFactNeutralAuthorization,
   ResumeFactNeutralFragment,
 } from "./fact-neutral-types.js";
-import type { ResumeMaterialFollowUpPending, ResumeMaterialRequest } from "./material-request-types.js";
+import type { ResumeMaterialRequest } from "./material-request-types.js";
 import type { ResumeReuseAdaptation, ResumeReuseBase } from "./reuse-adaptation-types.js";
 import type { ResumeEvidenceAssessmentState } from "./evidence-assessment-types.js";
 import type { ResumeWorkUnitMap } from "./work-unit-types.js";
@@ -112,8 +112,10 @@ export interface ResumeWorkspace {
   supplementalEvidence?: ResumeSupplementalEvidence[];
   /** Material pause declared by the Agent or a deterministic host gate. */
   materialRequest?: ResumeMaterialRequest;
-  materialFollowUpPending?: ResumeMaterialFollowUpPending;
-  /** User ended the supplement loop and authorized final closure. */
+  /** A resume asks for material once at most. */
+  materialQuestionAskedAt?: string;
+  /** Set only while the user has asked for a fuller page; never kept on a saved draft. */
+  layoutPolish?: { requestedAt: string };
   factNeutralAuthorization?: ResumeFactNeutralAuthorization;
   /** Two bounded, progressively relaxed evidence reassessment rounds. */
   evidenceAssessment?: ResumeEvidenceAssessmentState;
@@ -125,10 +127,8 @@ export interface ResumeWorkspace {
     phase: "bullet_depth" | "page_fill";
     consecutiveZeroGrowthRounds: number;
   };
-  /** Target-branch page-fill progress used by the phase-driven writer. */
-  pageFillProgress?: {
-    consecutiveZeroGrowthRounds: number;
-  };
+  /** Rounds in a row that added nothing to the page. */
+  pageFillProgress?: { consecutiveZeroGrowthRounds: number };
 }
 export interface ResumeAugmentedFragment {
   bulletId: string;

@@ -4,6 +4,8 @@ import test from "node:test";
 import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
   "../src/resume/strategy/tailored-fallback.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
+import { withoutPhone } from "./support/unusable-draft.js";
+import { translateSentences } from "../src/desktop/renderer/src/i18n/host-sentences.js";
 import { setLocale, translate } from "../src/desktop/renderer/src/i18n/locale.js";
 import type { ResumeBulletProvenance } from
   "../src/resume/workspace/types.js";
@@ -37,7 +39,7 @@ import type { ConversationStore } from
 
 test("a guarded tailored resume failure offers a normal business choice", async () => {
   const { ready } = await createReadySaveFixture();
-  const workspace = structuredClone(ready);
+  const workspace = withoutPhone(structuredClone(ready));
   const provenance: ResumeBulletProvenance[] = workspace.structure.sections.flatMap((section) =>
     section.items.flatMap((item) => item.bullets.map((bullet, index) => ({
       bulletId: bullet.id,
@@ -147,7 +149,7 @@ test("the fallback is exposed as a two-action product card", async () => {
 // said "匹配度太低": a senior engineer read that about a job with a match score of 85.
 test("the fallback says what happened and claims nothing about the match", async () => {
   const { ready } = await createReadySaveFixture();
-  const workspace = structuredClone(ready);
+  const workspace = withoutPhone(structuredClone(ready));
   workspace.compileResult.qualified = false;
   workspace.compileResult.violations = [{ code: "page_underfilled", message: "页面不足 92%" }];
   const decision = tailoredResumeFallbackDecision(workspace, "maximum_turns");
@@ -177,13 +179,47 @@ test("using the general resume enters delivery preparation for the current JD", 
       selectionCalls += 1;
       return {
         artifactId: "general-1", title: "通用简历",
-        targetJdId: "jd-1", generationReady: true,
+        targetJdId: "jd-1", generationReady: true, usable: false,
       };
     },
   });
   assert.equal(selectionCalls, 1);
   assert.deepEqual(harness.prompts, []);
   assert.match(harness.notices[0] ?? "", /已切换到通用简历/u);
+});
+
+test("the notice says whether the general resume can be used", async () => {
+  const notice = async (usable: boolean) => {
+    const { agent, events, notices } = continuationHarness();
+    await continueAfterResumeStrategyChoice({ choice: "use_general_resume", cancelled: false, agent, events,
+      conversationId: "conversation-1", useGeneralResume: async () => ({
+        artifactId: "general-1", title: "通用简历", targetJdId: "jd-1", generationReady: false, usable }) });
+    return notices[0] ?? "";
+  };
+  assert.match(await notice(true), /它可以使用，也还可以完善/u);
+  assert.match(await notice(false), /它还不能使用/u);
+  setLocale("en-US");
+  try {
+    for (const usable of [true, false]) assert.doesNotMatch(translateSentences(await notice(usable)), /[^\P{Script=Han}通用简历]/u);
+  } finally { setLocale("zh-CN"); }
+});
+
+test("a general draft that can be used comes before a newer one that cannot", async () => {
+  const { ready } = await createReadySaveFixture();
+  const general = (id: string, code: "page_underfilled" | "page_overflow", updatedAt: string) => localDraft(id, {
+    ...structuredClone(ready), status: "needs_revision",
+    sourceSnapshot: { ...ready.sourceSnapshot, generationStrategy: "general", jd: null },
+    compileResult: { ...ready.compileResult, qualified: false, violations: [{ code, message: code }] },
+  }, updatedAt);
+  const selected = await activateBestAvailableGeneralResume({
+    conversationId: "conversation-1",
+    drafts: { listReusableDrafts: async () => [general("newer", "page_overflow", "2026-08-30T03:00:00Z"),
+      general("usable", "page_underfilled", "2026-08-30T02:00:00Z")], artifactReference: () => ({}) } as unknown as ResumeDraftService,
+    conversations: { addResumeArtifact: async () => undefined } as unknown as ConversationStore,
+    context: { workspaceStore: new ResumeWorkspaceStore(), artifactIdByCandidate: new Map<string, string>() } as ConversationAgentContext,
+    events: { showDraft: () => undefined } as unknown as AgentRuntimeEvents,
+  });
+  assert.deepEqual([selected?.artifactId, selected?.usable], ["usable", true]);
 });
 
 test("the host activates an existing ready general draft without writing it", async () => {

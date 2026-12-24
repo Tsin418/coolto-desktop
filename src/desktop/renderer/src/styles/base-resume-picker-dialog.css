@@ -117,14 +117,6 @@
   line-height: 1.5;
 }
 
-.below-standard-reasons {
-  margin: 10px 0 0;
-  padding-left: 18px;
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
 .dialog-actions {
   margin-top: 17px;
   display: flex;

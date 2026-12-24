@@ -87,6 +87,8 @@ export interface ResumeDraftSummary {
   hasPendingChange: boolean;
   generationStrategy: ResumeGenerationStrategy;
   generationReady: boolean;
+  /** One complete and correct page, although not at the standard. */
+  usable?: boolean;
   cloudState: "local_only" | "synced" | "local_changes";
   cloudResumeId?: string | null;
   workspaceStatus: ResumeWorkspace["status"];

@@ -41,6 +41,8 @@ export interface MessageAttachment {
 export type ConversationRunStatus =
   | "completed"
   | "ready_for_approval"
+  /** One complete page below the standard: the user can save and export it. */
+  | "usable"
   | "failed"
   | "cancelled"
   | "stopped"
@@ -177,6 +179,8 @@ export interface ResumeChatReference {
   resumeId?: string;
   contentHash?: string;
   operationMode?: "read_only" | "create_local_copy";
+  /** The user clicked 继续排版: fill the page and mend short last lines, nothing else. */
+  request?: "polish_layout";
 }
 
 export interface ApprovalResolveInput {

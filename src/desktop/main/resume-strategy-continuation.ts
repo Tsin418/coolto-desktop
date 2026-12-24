@@ -27,7 +27,7 @@ export function pendingResumeStrategyChoice(
 }
 
 export const STOP_APPLICATION_NOTICE =
-  "好的，我不会继续生成或投递这个岗位。本次会话结束；当前草稿未达标，会保留在本机，不会用于投递。";
+  "好的，我不会继续生成或投递这个岗位。本次会话结束；当前草稿还不能使用，会保留在本机，不会用于投递。";
 
 export const NO_GENERAL_RESUME_NOTICE =
   "你还没有通用简历。可以新建对话，发送“生成一份通用简历”；写好后就能用它投递这个岗位。当前草稿仍保留在本机。";
@@ -46,7 +46,9 @@ export async function continueAfterResumeStrategyChoice(input: {
     const timestamp = Date.now();
     const notice = !selected ? NO_GENERAL_RESUME_NOTICE : selected.generationReady
       ? `已切换到通用简历《${selected.title}》，现在可以用它继续准备这个岗位的投递。`
-      : `已切换到通用简历《${selected.title}》。这份简历未达标，我不会继续自动扩写；需要的话，可以在预览上方查看原因，再决定是否保存或导出。`;
+      : selected.usable
+        ? `已切换到通用简历《${selected.title}》。它可以使用，也还可以完善：打开预览能看到还差什么。`
+        : `已切换到通用简历《${selected.title}》，但它还不能使用。打开预览能看到还差什么，补好后再用它投递。`;
     input.agent.replaceMessages(appendControlledAssistantMessage(
       input.agent.getMessages(), notice, timestamp,
     ));

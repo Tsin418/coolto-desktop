@@ -8,6 +8,7 @@ import type { UserDraftEdit } from "../../resume/workspace/user-directed-edit.js
 import type { ResumePublicationGateway } from "../../resume/save/types.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import { createApplyResumeContentTool } from "./apply-content.js";
+import { markFinishedDraft } from "./delivery-mark.js";
 import { createAssessResumeEvidenceTool } from "./assess-evidence.js";
 import { createAddResumeMaterialTool } from "./add-material.js";
 import { createDeclineResumeMaterialTool } from "./decline-material.js";
@@ -44,31 +45,32 @@ export interface AgentOrchestratedDependencies {
 export function createAgentOrchestratedTools(
   dependencies: AgentOrchestratedDependencies,
 ): AgentTool[] {
+  const { store, userDraftEdit } = dependencies;
   return [
-    createResumeWorkspaceTool(
+    markFinishedDraft(createResumeWorkspaceTool(
       dependencies.snapshotBuilder,
       dependencies.compiler,
       dependencies.store,
       dependencies.resumeReader,
       dependencies.resumeDraftReader,
       dependencies.profilePreferenceContext,
-    ),
+    ), store),
     createGetResumeWorkspaceTool(
       dependencies.store, dependencies.currentUserMessageTimestamp, dependencies.userDraftEdit,
     ),
     createAssessResumeEvidenceTool(dependencies.store),
     createPauseResumeForMaterialTool(dependencies.store),
-    createConfirmNoResumeMaterialTool(
+    markFinishedDraft(createConfirmNoResumeMaterialTool(
       dependencies.store,
       dependencies.currentUserMessageTimestamp ?? (() => undefined),
       dependencies.compiler,
-    ),
-    createApplyResumeContentTool(
+    ), store),
+    markFinishedDraft(createApplyResumeContentTool(
       dependencies.compiler,
       dependencies.store,
       dependencies.approvalManager,
-      dependencies.userDraftEdit,
-    ),
+      userDraftEdit,
+    ), store, userDraftEdit),
     createAddResumeMaterialTool(
       dependencies.store,
       dependencies.currentUserMessageTimestamp ?? (() => undefined),

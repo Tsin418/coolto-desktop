@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ArrowUpRight, FileText, HardDrive, RefreshCw } from "@lucide/vue";
 
-import type { ResumeDraftArtifactReference } from "../../../../resume/draft/types";
+import type { ResumeCard } from "../resume-workspace/artifacts-with-current-names";
 import { translate } from "../i18n/locale";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { resumeDraftProgressLabel } from
   "../resume-workspace/resume-draft-status";
 
 defineProps<{
-  artifact: ResumeDraftArtifactReference;
+  artifact: ResumeCard;
   cloudState: "local_only" | "synced" | "local_changes" | undefined;
 }>();
 
@@ -17,7 +17,7 @@ defineEmits<{
 }>();
 
 function stateLabel(
-  artifact: ResumeDraftArtifactReference,
+  artifact: ResumeCard,
   value?: "local_only" | "synced" | "local_changes",
 ) {
   const progress = resumeDraftProgressLabel({ ...artifact, cloudState: value });

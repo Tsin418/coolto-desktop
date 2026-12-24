@@ -15,7 +15,6 @@ import type {
 } from "./types.js";
 import { ResumeWorkspaceStore } from "./workspace-store.js";
 import { deriveWorkspaceStatus } from "./workspace-status.js";
-import { applyCriticalSkillGate } from "./critical-skill-gate.js";
 
 export interface ResumeCandidatePreparerOptions {
   createCandidateId?: () => string;
@@ -71,7 +70,7 @@ export class ResumeCandidatePreparer {
           rejected: draft.rejected,
         }
       : undefined;
-    const workspace: ResumeWorkspace = applyCriticalSkillGate({
+    const workspace: ResumeWorkspace = {
       candidateId:
         this.options.createCandidateId?.() ?? `resume-candidate-${randomUUID()}`,
       revision: 0,
@@ -98,7 +97,7 @@ export class ResumeCandidatePreparer {
         bindings: structuredClone(initial.bindings),
         compileResult: structuredClone(compileResult),
       },
-    });
+    };
     return this.store.create(workspace);
   }
 }

@@ -36,7 +36,7 @@ export function assertDraftWritable(
   const onDisk = draftHead(current.workspace);
   if (sameDraftHead(onDisk, expected)) return;
   if (sameDraftHead(onDisk, draftHead(incoming.workspace))) return;
-  throw draftChangedError(current.workspace.revision);
+  throw draftChangedError();
 }
 
 function isPendingChangeRollback(

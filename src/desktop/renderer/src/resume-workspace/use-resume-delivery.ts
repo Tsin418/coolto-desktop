@@ -1,20 +1,8 @@
 import { ref, type Ref } from "vue";
 import type { ResumeDraftDetail } from "@desktop/types";
-import type { ResumeShortfallCode } from
-  "../../../../resume/workspace/below-standard-delivery";
 import { resumeErrorMessage } from "./resume-error-message";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
-
-/** What the user is asked to confirm before a below-standard resume leaves the draft. */
-export interface ResumeDeliveryConfirmation {
-  action: "save" | "export";
-  artifactId: string;
-  shortfalls: readonly ResumeShortfallCode[];
-  revision: number;
-  /** Saving updates a resume that is already in the library. */
-  replaces: boolean;
-}
 
 const REMEASURED = "应用更新后排版有细微变化，已重新测量这份简历，内容没有改动。请看一下预览，再导出一次。";
 
@@ -36,28 +24,12 @@ export function useResumeDelivery(options: Options) {
   const exportMessage = ref("");
   const savingToLibrary = ref(false);
   const saveMessage = ref("");
-  const confirmation = ref<ResumeDeliveryConfirmation>();
   const timers: Partial<Record<"save" | "export", ReturnType<typeof setTimeout>>> = {};
 
-  async function deliver(
-    action: "save" | "export",
-    confirmed?: ResumeDeliveryConfirmation,
-  ): Promise<void> {
+  async function deliver(action: "save" | "export"): Promise<void> {
     if (!await options.flush()) return;
     const draft = options.activeDraft.value;
     if (!draft || (action === "save" ? savingToLibrary : exporting).value) return;
-    const shortfalls = draft.deliveryManifest?.shortfalls;
-    // The yes counts for this draft, this revision and these reasons only.
-    if (shortfalls && (confirmed?.artifactId !== draft.artifactId ||
-      confirmed.revision !== draft.revision ||
-      confirmed.shortfalls.join() !== shortfalls.join())) {
-      confirmation.value = {
-        action, artifactId: draft.artifactId, revision: draft.revision,
-        shortfalls: [...shortfalls],
-        replaces: action === "save" && Boolean(draft.cloudResumeId),
-      };
-      return;
-    }
     await (action === "save" ? save : exportPdf)(draft);
   }
 
@@ -104,18 +76,7 @@ export function useResumeDelivery(options: Options) {
     timers[key] = setTimeout(() => { target.value = ""; }, 4000);
   }
 
-  async function confirmDelivery(): Promise<void> {
-    const confirmed = confirmation.value;
-    confirmation.value = undefined;
-    if (confirmed) await deliver(confirmed.action, confirmed);
-  }
-
-  function cancelDelivery(): void {
-    confirmation.value = undefined;
-  }
-
   function clear(): void {
-    confirmation.value = undefined;
     exporting.value = false;
     exportMessage.value = "";
     savingToLibrary.value = false;
@@ -124,13 +85,16 @@ export function useResumeDelivery(options: Options) {
 
   return {
     exporting, exportMessage, savingToLibrary, saveMessage,
-    deliveryConfirmation: confirmation, confirmDelivery, cancelDelivery, clear,
+    clear,
     exportActiveDraft: () => deliver("export"),
     saveActiveDraft: () => deliver("save"),
   };
 }
 
-/** Plain copies: a reactive object cannot cross IPC. */
+/**
+ * Plain copies: a reactive object cannot cross IPC. What a usable resume still lacks is written on
+ * the preview, so the click counts for the reasons on screen; the host checks that they are current.
+ */
 function deliveryInput(draft: ResumeDraftDetail) {
   const manifest = draft.deliveryManifest;
   const shortfalls = manifest?.shortfalls ? [...manifest.shortfalls] : undefined;

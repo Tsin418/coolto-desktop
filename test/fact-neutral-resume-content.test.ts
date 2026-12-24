@@ -25,6 +25,7 @@ import {
   FixtureResumeCompiler,
 } from "./support/resume-workspace-fixture.js";
 import {
+  FIXTURE_POLISH,
   completeFixtureWorkUnits,
   withFixtureWorkUnits,
 } from "./support/resume-work-unit-fixture.js";
@@ -67,6 +68,7 @@ async function shortTailHarness() {
   const workspace = store.latest()!;
   const normalized = {
     ...workspace,
+    ...FIXTURE_POLISH,
     reuseBase: {
       kind: "local" as const,
       resumeId: "existing-resume",
@@ -495,6 +497,7 @@ test("first generation consumes unused grounded evidence before neutral closure"
   };
   store.restore({
     ...workspace,
+    ...FIXTURE_POLISH,
     status: "ready_for_approval",
     compileResult,
     compileObservedRevision: workspace.revision,

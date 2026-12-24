@@ -10,6 +10,7 @@ import { appendResumeRunFeedback } from "../src/desktop/main/resume-run-feedback
 import { didOtherWork } from "../src/desktop/main/user-draft-edit.js";
 import { ResumeWorkspaceStore } from "../src/resume/workspace/workspace-store.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
+import { withoutPhone } from "./support/unusable-draft.js";
 
 const user = (text: string) => ({ role: "user", content: text, timestamp: 1 }) as AgentMessage;
 const said = (text: string) =>
@@ -21,14 +22,14 @@ const textOf = (message: AgentMessage | undefined) => (message as any).content[0
 async function followUp(text: string, otherWork = false) {
   const { ready } = await createReadySaveFixture();
   const store = new ResumeWorkspaceStore();
-  store.restore({ ...ready, status: "needs_user_decision", compileResult: { ...ready.compileResult, qualified: false,
+  store.restore({ ...withoutPhone(ready), status: "needs_user_decision", compileResult: { ...ready.compileResult, qualified: false,
     usageRatio: 0.3, violations: [{ code: "page_underfilled", message: "" }] }, materialRequest: {
     kind: "page_fill_stalled", reason: "r", question: "还有哪些事实？", requestedAt: new Date(0).toISOString(),
   } } as never);
   return createResumeGenerationFollowUp(store, () => 1000, () => text, () => false, () => otherWork)(1, said("好的") as never);
 }
 
-// A short resume waits for more facts, which is where a student with little experience always ends.
+// A resume that cannot be used yet waits for more facts.
 // Every later message counted as the answer to that: the reply to "看看这个岗位 https://…" was thrown
 // away, the model had to call a resume tool, and the chat repeated what the resume lacks.
 test("while a resume waits for facts, another question keeps its own answer", async () => {

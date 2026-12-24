@@ -34,6 +34,10 @@ export const runTerminalMessages: Record<string, string> = {
   "简历已达标，可以预览、保存和导出。": "The resume meets the standard. You can preview, save and export it.",
   "简历还没达标。请回答对话里的问题，或告诉助手没有更多材料。":
     "The resume is still below standard. Answer the question in the chat, or tell the assistant you have nothing more to add.",
+  "简历还不能使用。请回答对话里的问题，或告诉助手没有更多材料。":
+    "The resume cannot be used yet. Answer the question in the chat, or tell the assistant you have nothing more to add.",
+  "简历可以使用": "The resume is ready to use",
+  "想再完善，可以继续告诉助手。": "To improve it further, just tell the assistant.",
   "简历还没达标。可以继续补充，也可以在预览上方确认原因后直接保存或导出。":
     "The resume is still below standard. Add more, or save or export it above the preview after confirming the reasons.",
   "已停止追问，草稿已保留。": "No more questions. Your draft was kept.",

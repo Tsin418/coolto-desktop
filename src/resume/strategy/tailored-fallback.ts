@@ -1,6 +1,6 @@
 import type { OutputRepetitionReason } from "../../agent/output-repetition-guard.js";
 import type { TurnGovernorStopReason } from "../../agent/turn-governor.js";
-import { resumeGenerationReadiness } from "../workspace/generation-readiness.js";
+import { isDeliverable } from "../workspace/usable-delivery.js";
 import type { ResumeWorkspace } from "../workspace/types.js";
 import { resumeGenerationStrategy } from "../source-strategy.js";
 
@@ -38,7 +38,7 @@ export function tailoredResumeFallbackDecision(
     !EVIDENCE_EXHAUSTION_REASONS.has(reason) ||
     resumeGenerationStrategy(workspace.sourceSnapshot) !== "tailored" ||
     workspace.selectionPolicy === "user_directed" ||
-    resumeGenerationReadiness(workspace).ready
+    isDeliverable(workspace)
   ) return undefined;
   return {
     mode: "choose_resume_strategy",
@@ -46,4 +46,27 @@ export function tailoredResumeFallbackDecision(
     reason:
       "多次尝试后，仍没有得到一份事实可靠、达到标准的针对性简历",
   };
+}
+
+/**
+ * The model ran out of ideas while it wrote, and the draft can be used: the draft is the answer.
+ * A refused request (no credit, text too long) or a stop in other work stays a failure to show.
+ */
+export function usableDraftAnswersStop(
+  workspace: ResumeWorkspace | undefined,
+  reason: ResumeStrategyFallbackStopReason | undefined,
+  workedOnResume: boolean,
+): boolean {
+  return Boolean(workedOnResume && reason && reason !== "terminal_model_failure" &&
+    workspace && isDeliverable(workspace));
+}
+
+/** The user gets an answer to this stop, a usable draft or a choice, so it is not shown as a failure. */
+export function guardStopHandled(
+  workspace: ResumeWorkspace | undefined,
+  reason: ResumeStrategyFallbackStopReason | undefined,
+  workedOnResume: boolean,
+): boolean {
+  return usableDraftAnswersStop(workspace, reason, workedOnResume) ||
+    Boolean(tailoredResumeFallbackDecision(workspace, reason));
 }

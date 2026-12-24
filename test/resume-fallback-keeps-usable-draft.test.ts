@@ -1,47 +1,56 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ApprovalManager } from "../src/approvals/approval-manager.js";
-import { ApprovalStore } from "../src/approvals/approval-store.js";
-import { ActionExecutorRegistry } from "../src/approvals/executor-registry.js";
-import { strategyFallbackMessage } from "../src/desktop/main/resume-strategy-messages.js";
-import { translateSentences } from "../src/desktop/renderer/src/i18n/host-sentences.js";
-import { setLocale, translate } from "../src/desktop/renderer/src/i18n/locale.js";
-import { requestResumeStrategyChoice } from "../src/resume/strategy/choice-approval.js";
-import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
+import { guardStopHandled, tailoredResumeFallbackDecision } from
   "../src/resume/strategy/tailored-fallback.js";
+import { executeAgentPrompt } from "../src/desktop/main/agent-runtime-prompt.js";
+import { ResumeWorkspaceStore } from "../src/resume/workspace/workspace-store.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
 
 async function stopped(code: "bullet_tail_too_short" | "page_overflow") {
   const workspace = structuredClone((await createReadySaveFixture()).ready);
   workspace.compileResult.qualified = false;
   workspace.compileResult.violations = [{ code, message: code }];
-  const decision = tailoredResumeFallbackDecision(workspace, "maximum_turns");
-  assert.ok(decision);
-  const card = await requestResumeStrategyChoice(
-    new ApprovalManager(new ApprovalStore(), new ActionExecutorRegistry()), workspace, decision);
-  return { message: strategyFallbackMessage(workspace), card };
+  return workspace;
 }
 
-// A full page whose only fault was short last lines could be exported after a confirmation, but the
-// chat said no reliable resume was written and offered the general resume or giving up.
-test("a draft that can still be used is not called a failure", async () => {
-  const { message, card } = await stopped("bullet_tail_too_short");
-  assert.match(message, /草稿已保留。目前未达标：有要点的最后一行太短。.*保存或导出/u);
-  assert.match(message, /通用简历/u);
-  assert.equal(card.title, "这份针对性简历仍未达标");
-  assert.match(card.description, /草稿已保留.*保存或导出/u);
-  assert.doesNotMatch(message + card.title + card.description, /可信|事实可靠/u);
-  setLocale("en-US");
-  try {
-    for (const text of [translateSentences(message), translate(card.title), translate(card.description)]) {
-      assert.doesNotMatch(text, /\p{Script=Han}/u, text);
-    }
-  } finally { setLocale("zh-CN"); }
+// A full page whose only fault was short last lines was called a failure, and the user was asked to
+// take the general resume or to give up.
+test("a draft that can be used is handed over, not answered with a choice", async () => {
+  const workspace = await stopped("bullet_tail_too_short");
+  assert.equal(tailoredResumeFallbackDecision(workspace, "maximum_turns"), undefined);
+  assert.equal(guardStopHandled(workspace, "maximum_turns", true), true, "and it is not shown as a failed run");
+  assert.equal(guardStopHandled(workspace, undefined, true), false, "a lost connection still is");
 });
 
-test("a draft that cannot be used does not promise an export", async () => {
-  const { message, card } = await stopped("page_overflow");
-  assert.equal(message, STRATEGY_FALLBACK_MESSAGE);
-  assert.doesNotMatch(card.description, /导出/u);
+// Any usable resume in the chat hid every later failure: no credit left, or a stuck answer about mails.
+test("a refused request and a stop in other work are still shown as failures", async () => {
+  const workspace = await stopped("bullet_tail_too_short");
+  assert.equal(guardStopHandled(workspace, "terminal_model_failure", true), false);
+  assert.equal(guardStopHandled(workspace, "same_tool_outcome", false), false);
+});
+
+async function runStoppedBy(reason: string, toolName: string) {
+  const store = new ResumeWorkspaceStore();
+  store.restore(await stopped("bullet_tail_too_short"));
+  let messages = [{ role: "user", content: "继续", timestamp: 1 },
+    { role: "assistant", content: [{ type: "text", text: "好" }], timestamp: 2, usage: { cost: {} }, stopReason: "stop" },
+    { role: "toolResult", toolCallId: "t", toolName, isError: false, details: {}, content: [{ type: "text", text: "{}" }], timestamp: 3 }] as never[];
+  const agent = { prompt: async () => undefined, runStopError: "余额不足", runGuardStopReason: reason,
+    getMessages: () => messages, replaceMessages: (next: never[]) => { messages = next; } };
+  await executeAgentPrompt({ prompt: { text: "继续" } as never, resumeDrafts: {} as never, pendingAttachments: [],
+    context: { agent, workspaceStore: store, artifactIdByCandidate: new Map(), currentUserMessage: {} } as never });
+  return JSON.stringify(messages.at(-1));
+}
+
+test("the chat answers with the usable draft only when the writing itself got stuck", async () => {
+  assert.match(await runStoppedBy("same_tool_sequence", "apply_resume_content"), /简历可以使用/u);
+  await assert.rejects(runStoppedBy("terminal_model_failure", "apply_resume_content"), /余额不足/u);
+  await assert.rejects(runStoppedBy("same_tool_sequence", "browser_read"), /余额不足/u);
+});
+
+test("a draft that cannot be used still offers the way on", async () => {
+  const workspace = await stopped("page_overflow");
+  assert.equal(tailoredResumeFallbackDecision(workspace, "maximum_turns")?.mode, "choose_resume_strategy");
+  assert.equal(guardStopHandled(workspace, "maximum_turns", true), true);
 });

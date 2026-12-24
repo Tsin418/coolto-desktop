@@ -14,24 +14,24 @@ after(() => setLocale("zh-CN"));
 const HAN = /\p{Script=Han}/u;
 
 test("every end-of-run card has an English body", () => {
-  for (const kind of ["ready_for_approval", "needs_user_decision", "stopped", "failed"] as const) {
-    for (const belowStandard of [false, true]) {
-      const { text } = terminalContinuationFor(kind, belowStandard);
-      assert.doesNotMatch(translate(text), HAN, `${kind} ${belowStandard}: ${text}`);
-    }
+  for (const kind of ["ready_for_approval", "usable", "needs_user_decision", "stopped", "failed"] as const) {
+    const { text } = terminalContinuationFor(kind);
+    assert.doesNotMatch(translate(text), HAN, `${kind}: ${text}`);
   }
 });
 
 test("cards saved by an earlier version are English too", () => {
   for (const text of ["当前简历已达到交付门槛，可以预览、保存和导出。",
     "当前简历还未达到交付门槛，请补充事实或选择停止。", "已停止追问并保留当前草稿。",
-    "本次简历处理未完成，已保留最近一次有效草稿。"]) assert.doesNotMatch(translate(text), HAN, text);
+    "本次简历处理未完成，已保留最近一次有效草稿。",
+    "简历还没达标。可以继续补充，也可以在预览上方确认原因后直接保存或导出。",
+    "已停止追问，草稿已保留。它没有达标，但可以在预览上方确认原因后保存或导出。"]) assert.doesNotMatch(translate(text), HAN, text);
 });
 
-test("a below-standard draft is not told that it needs more facts before it can be used", () => {
+test("a usable draft is not told that it needs more facts, one that cannot be used says so", () => {
+  assert.doesNotMatch(terminalContinuationFor("usable").text, /达标|补充|不能|确认/u);
   for (const kind of ["needs_user_decision", "stopped"] as const) {
-    assert.match(terminalContinuationFor(kind, true).text, /确认原因.*保存或导出/u);
-    assert.doesNotMatch(terminalContinuationFor(kind, false).text, /保存或导出/u);
+    assert.doesNotMatch(terminalContinuationFor(kind).text, /保存或导出/u);
   }
 });
 

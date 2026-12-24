@@ -39,7 +39,7 @@ export function applyDraftChangeProposal(
   const startedHere = sameDraftHead(draftHead(draft.workspace), base) ||
     // The same AI run refining its own pending proposal.
     (pending !== null && sameDraftHead(pending.startedFrom ?? draftHead(pending.base), base));
-  if (!startedHere) throw draftChangedError(draft.workspace.revision);
+  if (!startedHere) throw draftChangedError();
   // A change on top of an undecided one: the user has accepted neither, so Reject undoes both.
   const undecided = pending?.base ?? input.base;
   return {

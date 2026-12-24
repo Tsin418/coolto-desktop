@@ -32,6 +32,7 @@ import {
   WORK_CONTENT,
 } from "./support/resume-workspace-fixture.js";
 import {
+  FIXTURE_POLISH,
   completeFixtureWorkUnits,
   fixtureCreationPayload,
   withFixtureWorkUnits,
@@ -655,7 +656,7 @@ test("bullet addition allocates after the highest suffix when existing ids have 
       })),
     }],
   }));
-  const afterInitial = store.latest()!;
+  const afterInitial = { ...store.latest()!, ...FIXTURE_POLISH };
   afterInitial.itemLineBudgets!["item-work-1"] = {
     tier: "main",
     targetLines: 7,
@@ -1346,7 +1347,7 @@ test("tail repair requires one complete batch before per-bullet validation", asy
     expectedRevision: created.revision,
     items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
   }));
-  const workspace = value.store.latest()!;
+  const workspace = { ...value.store.latest()!, ...FIXTURE_POLISH };
   const failed = workspace.compileResult.bullets.slice(0, 2).map(
     (bullet) => bullet.bulletId,
   );
@@ -1446,7 +1447,7 @@ test("model-facing tail repair batches four targets without dropping the ledger"
     expectedRevision: created.revision,
     items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
   });
-  const workspace = value.store.latest()!;
+  const workspace = { ...value.store.latest()!, ...FIXTURE_POLISH };
   const item = workspace.structure.sections.flatMap((section) => section.items)
     .find((entry) => entry.id === "item-work-1")!;
   const templateBullet = item.bullets[0]!;
@@ -1507,7 +1508,7 @@ test("zero-progress tail repair keeps formal text and advances the stall counter
     expectedRevision: created.revision,
     items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
   }));
-  const workspace = value.store.latest()!;
+  const workspace = { ...value.store.latest()!, ...FIXTURE_POLISH };
   const failed = workspace.compileResult.bullets.map((bullet) => bullet.bulletId);
   for (const section of workspace.structure.sections) {
     for (const item of section.items) {
@@ -1581,10 +1582,9 @@ test("zero-progress tail repair keeps formal text and advances the stall counter
     })),
   }));
   assert.equal(second.revision, written.revision);
-  assert.equal(second.nextAction.mode, "request_more_material");
-  assert.equal("tailRepairReminder" in second, false);
-  assert.match(second.terminalInstruction, /立即停止所有工具调用/u);
-  assert.equal(value.store.latest()!.materialRequest?.kind, "tail_repair_stalled");
+  // The page is complete: polishing it ends there, without a question.
+  assert.equal(second.nextAction.mode, "stop");
+  assert.equal(value.store.latest()!.materialRequest, undefined);
 });
 
 test("a complete semantic tail rewrite is applied only after it passes", async () => {
@@ -1595,7 +1595,7 @@ test("a complete semantic tail rewrite is applied only after it passes", async (
     expectedRevision: created.revision,
     items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
   }));
-  const workspace = value.store.latest()!;
+  const workspace = { ...value.store.latest()!, ...FIXTURE_POLISH };
   const target = workspace.structure.sections.flatMap((section) => section.items)
     .find((item) => item.id === "item-work-1")!.bullets[0]!;
   const original = target.text;
@@ -1659,7 +1659,7 @@ test("a large tail deficit exposes one current-text repair instruction", async (
     expectedRevision: created.revision,
     items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
   }));
-  const workspace = value.store.latest()!;
+  const workspace = { ...value.store.latest()!, ...FIXTURE_POLISH };
   const target = workspace.structure.sections.flatMap((section) => section.items)
     .find((item) => item.id === "item-work-1")!.bullets[0]!;
   const observed = workspace.compileResult.bullets.find(
@@ -1709,7 +1709,7 @@ test("underfill lands exact extra lines before the final tail-repair phase", asy
     expectedRevision: created.revision,
     items: [{ itemId: "item-work-1", bullets: workBullets(value) }],
   }));
-  const workspace = value.store.latest()!;
+  const workspace = { ...value.store.latest()!, ...FIXTURE_POLISH };
   workspace.compileResult = {
     ...workspace.compileResult,
     qualified: false,
@@ -1956,7 +1956,7 @@ test("a valid same-line expansion is applied as the next rewrite baseline", asyn
   ));
 });
 
-test("two consecutive zero-growth page-fill rounds pause for user material", async () => {
+test("two consecutive zero-growth page-fill rounds of an unusable draft pause for user material", async () => {
   const value = harness();
   const created = await createWorkspace(value);
   await value.apply.execute("complete-grounded-content", {
@@ -1975,7 +1975,8 @@ test("two consecutive zero-growth page-fill rounds pause for user material", asy
       },
     ],
   });
-  const workspace = underfilledWorkspace(value.store.latest()!, 0.84);
+  const { layoutPolish: _polish, ...workspace } = underfilledWorkspace(value.store.latest()!, 0.84);
+  workspace.structure.contact!.phone = "";
   value.store.restore(workspace);
   const target = workspace.structure.sections.flatMap((section) => section.items)
     .flatMap((item) => item.bullets)[0]!;
@@ -2142,6 +2143,7 @@ function underfilledWorkspace(
   );
   return {
     ...workspace,
+    ...FIXTURE_POLISH,
     itemLineBudgets,
     status: "writing" as const,
     compileResult: {

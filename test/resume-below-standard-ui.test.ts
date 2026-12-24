@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 
-import { FakeNode, loadComponent, mountSfc, registerSfc, stubs } from "./support/tracker-sfc.js";
+import { FakeNode, loadComponent, mountSfc, registerSfc } from "./support/tracker-sfc.js";
 
-// A below-standard resume can be saved and exported, but only after a dialog that names the
-// reasons, and every place where the saved copy can be chosen says "未达标".
-registerSfc(["ArtifactPanel", "ChatHeader", "ResumeBelowStandardDialog", "ResumePickerPopup",
+// One complete, correct page can be used. What it still lacks is one line on the preview, not a
+// "未达标" and not a dialog before every save; the saved copy keeps the reasons.
+registerSfc(["ArtifactPanel", "ResumeFitNotice", "ResumeToolbar", "ResumePickerPopup",
   "JobRepositoryAssetList", "JobRepositoryResumeDetail", "JobRepositoryJdDetail"]);
 const { setLocale } = await import("../src/desktop/renderer/src/i18n/locale.js");
 const { translateSentences } = await import("../src/desktop/renderer/src/i18n/host-sentences.js");
@@ -25,7 +25,7 @@ function draft(shortfalls: string[] | undefined = SHORTFALLS, extra: Record<stri
   return {
     artifactId: "a", revision: 4, title: "通用简历", workspaceStatus: "needs_revision", checkpoints: [],
     cloudState: "local_only", cloudResumeId: null, structure: { sections: [], layout_tuning: {} },
-    compileResult: { pageCount: 1, usageRatio: 0.4, violations: codes.map((code) => ({ code, message: code })) },
+    compileResult: { pageCount: 1, usageRatio: 0.4, bullets: [{}], violations: codes.map((code) => ({ code, message: code })) },
     generationReadiness: { ready: !codes.length, warnings: [],
       blockers: codes.length ? [{ code: "layout_not_qualified", message: "x" }] : [] },
     quality: { pageUsageRatio: 0.4, minimumBulletTailRatio: 0.3, minimumBulletTailTargetRatio: 0.66,
@@ -53,82 +53,76 @@ const { useResumeWorkspace } = (await import(workspaceModule)) as { useResumeWor
 
 beforeEach(() => { calls.length = 0; current = draft(); setLocale("zh-CN"); });
 
-async function headerButtons(value: any, props: Record<string, unknown> = {}) {
-  const { unmount } = mountSfc(await loadComponent("ChatHeader"), {
-    title: "t", sidebarOpen: true, artifactOpen: true, browserOpen: false, resumeDraft: value,
-    lineSpacingPercent: 100, lineSpacingMaximum: 135, ...props,
-  });
-  const buttons = stubs("IconButton").filter((button) =>
-    /保存到简历库|导出到本地文件|resume library|local file/iu.test(String(button.label)))
-    .map((button) => ({ label: String(button.label), disabled: Boolean(button.disabled) }));
+async function toolbar(value: any, props: Record<string, unknown> = {}, press = false) {
+  const events: unknown[][] = [];
+  const { root, unmount } = mountSfc(await loadComponent("ResumeToolbar"), {
+    resumeDraft: value, lineSpacingPercent: 100, lineSpacingMaximum: 135, textSizePercent: 100, textSizeMaximum: 100,
+    textSizeLimit: 130, onSaveResume: () => events.push(["save"]), onExportResume: () => events.push(["export"]),
+    onPolishResume: () => events.push(["polish"]), onApply: (jdId: string) => events.push(["apply", jdId]), ...props });
+  const buttons = root.byClass("resume-tool-button").map((node) => ({ text: node.text.trim(),
+    title: String(node.props.title), disabled: Boolean(node.props.disabled), click: node.props.onClick }));
+  if (press) buttons.forEach(({ click }) => click());
   unmount();
-  return buttons;
+  return { buttons, events };
 }
+const names = ({ buttons }: Awaited<ReturnType<typeof toolbar>>) => buttons.map(({ text }) => text);
 
-test("the panel says 未达标 and every reason, without hovering", async () => {
+test("the panel says that the resume can be used, and what it lacks in one line", async () => {
   const panel = async (value: any) => {
     const { root, unmount } = mountSfc(await loadComponent("ArtifactPanel"), {
       draft: value, localSaveState: "idle", lineSpacingPercent: 100 });
-    const text = root.byClass("artifact-local-state")[0]!.text;
+    const said = [root.byClass("artifact-local-state")[0]!.text,
+      root.byClass("resume-fit-notice")[0]?.byTag("span")[0]?.text];
     unmount();
-    return text;
+    return said;
   };
-  assert.equal(await panel(draft()), "未达标：内容还没写满一页、有要点的最后一行太短 · 已自动保存到本地");
-  assert.match(await panel(draft(SHORTFALLS, { cloudState: "synced" })), /^未达标：.* · 已加入简历库$/u);
-  assert.doesNotMatch(await panel(draft([], { deliveryManifest: manifest() })), /未达标/u);
+  assert.deepEqual(await panel(draft()), ["可以使用 · 已自动保存到本地", "版面还空着约 60%，有一条要点的最后一行偏短。"]);
+  assert.equal((await panel(draft(SHORTFALLS, { cloudState: "synced" })))[0], "可以使用 · 已加入简历库");
+  assert.deepEqual((await panel(draft(["bullet_tail_too_short"])))[1], "有一条要点的最后一行偏短。");
+  assert.deepEqual((await panel(draft(["critical_skill_evidence_missing"])))[1], "岗位要求的部分技能，经历里没有写到。");
+  const [state, note] = await panel(draft([], { deliveryManifest: manifest() }));
+  assert.doesNotMatch(String(state), /可以使用|未达标/u);
+  assert.equal(note, undefined);
+  assert.equal((await panel(draft(SHORTFALLS, { pendingChange: { id: "p" } })))[1], undefined, "nothing about it while a change waits");
 });
 
-test("save and export are available below standard and say that a confirmation follows", async () => {
-  for (const { label, disabled } of await headerButtons(draft())) {
-    assert.equal(disabled, false, label);
-    assert.match(label, /未达标.*内容还没写满一页、有要点的最后一行太短.*确认/u);
-  }
-  for (const { label, disabled } of await headerButtons(draft(), { generating: true })) {
-    assert.equal(disabled, true, label);
-    assert.match(label, /正在生成/u);
-  }
-  assert.ok((await headerButtons(draft(SHORTFALLS, { pendingChange: { id: "p" } }))).every(({ disabled }) => disabled));
-  assert.ok((await headerButtons(draft(SHORTFALLS, { deliveryManifest: undefined }))).every(({ disabled }) => disabled));
-  assert.deepEqual(await headerButtons(draft([], { deliveryManifest: manifest() }), { generating: true }), [
-    { label: "保存到简历库", disabled: false }, { label: "导出到本地文件", disabled: false },
-  ]);
+test("the buttons above the preview carry words, and only those that do something are there", async () => {
+  const usable = await toolbar(draft(SHORTFALLS, { jdId: "jd-1" }), {}, true);
+  assert.deepEqual(names(usable), ["继续排版", "保存", "导出 PDF", "去投递"]);
+  assert.ok(usable.buttons.every(({ disabled }) => !disabled));
+  assert.deepEqual(usable.events, [["polish"], ["save"], ["export"], ["apply", "jd-1"]]);
+  assert.deepEqual(names(await toolbar(draft(SHORTFALLS, { jdId: null }))), ["继续排版", "保存", "导出 PDF"], "no job, no 去投递");
+  assert.deepEqual(names(await toolbar(draft([], { deliveryManifest: manifest() }))), ["保存", "导出 PDF"], "nothing left to improve");
+  assert.deepEqual(names(await toolbar(draft(["critical_skill_evidence_missing"]))), ["保存", "导出 PDF"], "no layout adds a skill");
 });
 
-test("nothing is saved or exported before the reasons were confirmed", async () => {
-  const workspace = useResumeWorkspace();
-  await workspace.openDraft("a");
-  for (const [action, channel] of [["saveActiveDraft", "save"], ["exportActiveDraft", "export"]] as const) {
-    await workspace[action]();
-    assert.equal(calls.length, 0, action);
-    assert.equal(workspace.deliveryConfirmation.value.action, channel);
-    assert.deepEqual(workspace.deliveryConfirmation.value.shortfalls, SHORTFALLS);
-    workspace.cancelDelivery();
-    assert.equal(workspace.deliveryConfirmation.value, undefined);
-    assert.equal(calls.length, 0, action);
-
-    await workspace[action]();
-    await workspace.confirmDelivery();
-    assert.equal(calls.length, 1, action);
-    assert.equal(calls[0]!.channel, channel);
-    assert.deepEqual(calls[0]!.input.confirmedShortfalls, SHORTFALLS);
-    assert.deepEqual(calls[0]!.input.deliveryManifest, manifest(SHORTFALLS));
-    assert.equal(workspace.deliveryConfirmation.value, undefined);
-    calls.length = 0;
+test("the buttons are off while the text may still change, and say why", async () => {
+  for (const { title, disabled } of (await toolbar(draft(), { generating: true })).buttons) {
+    assert.equal(disabled, true);
+    assert.match(title, /正在生成/u);
   }
+  for (const extra of [{ pendingChange: { id: "p" } }, { deliveryManifest: undefined }]) {
+    const { buttons } = await toolbar(draft(SHORTFALLS, extra));
+    assert.deepEqual(buttons.map(({ text, disabled }) => [text, disabled]), [["保存", true], ["导出 PDF", true]]);
+    assert.ok(buttons.every(({ title }) => /[。…]$/u.test(title)));
+  }
+  assert.ok((await toolbar(draft([], { deliveryManifest: manifest() }), { generating: true })).buttons.every(({ disabled }) => !disabled));
 });
 
-test("a draft that changed while the dialog was open is not delivered under the old yes", async () => {
+test("a usable resume is saved and exported at once, with the reasons on screen", async () => {
   const workspace = useResumeWorkspace();
   await workspace.openDraft("a");
   await workspace.saveActiveDraft();
-  current = draft(["page_underfilled"], { revision: 5, deliveryManifest: manifest(["page_underfilled"], 5) });
   await workspace.openDraft("a");
-  await workspace.confirmDelivery();
-  assert.equal(calls.length, 0);
-  assert.deepEqual(workspace.deliveryConfirmation.value.shortfalls, ["page_underfilled"]);
+  await workspace.exportActiveDraft();
+  assert.deepEqual(calls.map(({ channel }) => channel), ["save", "export"]);
+  for (const { input } of calls) {
+    assert.deepEqual(input.confirmedShortfalls, SHORTFALLS);
+    assert.deepEqual(input.deliveryManifest, manifest(SHORTFALLS), "the host still compares both with the draft");
+  }
 });
 
-test("a qualified resume is saved and exported without a dialog, as before", async () => {
+test("a qualified resume is saved and exported without any reason", async () => {
   current = draft([], { deliveryManifest: manifest() });
   const workspace = useResumeWorkspace();
   await workspace.openDraft("a");
@@ -136,36 +130,6 @@ test("a qualified resume is saved and exported without a dialog, as before", asy
   await workspace.exportActiveDraft();
   assert.deepEqual(calls.map(({ channel }) => channel), ["save", "export"]);
   assert.ok(calls.every(({ input }) => !("confirmedShortfalls" in input)));
-});
-
-async function dialog(props: Record<string, unknown>) {
-  const events: string[] = [];
-  const { root, unmount } = mountSfc(await loadComponent("ResumeBelowStandardDialog"), {
-    confirmation: { action: "save", shortfalls: SHORTFALLS, revision: 4, replaces: false }, ...props,
-    onClose: () => events.push("close"), onConfirm: () => events.push("confirm") });
-  return { root, unmount, events };
-}
-
-test("the dialog names the reasons, what helps, and what the mark means", async () => {
-  const save = await dialog({});
-  const text = save.root.text;
-  assert.match(text, /未达标/u);
-  assert.match(text, /内容还没写满一页/u);
-  assert.match(text, /有要点的最后一行太短/u);
-  assert.match(text, /补充真实经历/u);
-  const [cancel, confirm] = save.root.byTag("button");
-  assert.equal(cancel!.props["data-loop-initial-focus"] !== undefined, true, "Enter must not confirm by accident");
-  cancel!.props.onClick();
-  confirm!.props.onClick();
-  assert.deepEqual(save.events, ["close", "confirm"]);
-  save.unmount();
-  const replace = await dialog({ confirmation: { action: "save", shortfalls: SHORTFALLS, revision: 4, replaces: true } });
-  assert.match(replace.root.text, /替换/u);
-  replace.unmount();
-  const exported = await dialog({ confirmation: { action: "export", shortfalls: ["page_underfilled"], revision: 4, replaces: false } });
-  assert.match(exported.root.text, /PDF/u);
-  assert.doesNotMatch(exported.root.text, /最后一行太短/u);
-  exported.unmount();
 });
 
 function entry(qualityStatus: string, qualityIssues: unknown[] = []) {
@@ -191,9 +155,9 @@ test("the library shows the mark in the list and the reasons in the detail", asy
     unmount();
     return text;
   };
-  assert.match(await list(marked()), /未达标/u);
-  assert.match(await detail(marked()), /未达标：内容还没写满一页/u);
-  assert.doesNotMatch(await list(entry("passed")) + await detail(entry("passed")), /未达标/u);
+  assert.match(await list(marked()), /还可以完善/u);
+  assert.match(await detail(marked()), /可以使用，还可以完善：内容还没写满一页/u);
+  assert.doesNotMatch(await list(entry("passed")) + await detail(entry("passed")), /还可以完善/u);
 });
 
 test("the resume picker shows the mark before the resume is chosen", async () => {
@@ -202,7 +166,7 @@ test("the resume picker shows the mark before the resume is chosen", async () =>
   await new Promise((resolve) => setImmediate(resolve));
   const metas = root.byClass("resume-picker-item-meta").map((node) => node.text);
   unmount();
-  assert.deepEqual(metas, ["已保存 · 未达标", "已保存"]);
+  assert.deepEqual(metas, ["已保存 · 还可以完善", "已保存"]);
 });
 
 test("the application form offers a saved resume with its mark", async () => {
@@ -216,30 +180,31 @@ test("the application form offers a saved resume with its mark", async () => {
   } as never).options();
   const labels = "../src/desktop/renderer/src/job-assets/job-repository-labels.js";
   const { resumeOptionLabel } = await import(labels);
-  assert.deepEqual(resumes.map(resumeOptionLabel), ["a · 通用简历 · 未达标", "b · 通用简历"]);
+  assert.deepEqual(resumes.map(resumeOptionLabel), ["a · 通用简历 · 还可以完善", "b · 通用简历"]);
 });
 
 test("the English interface has no Chinese left in any of it", async (t) => {
   setLocale("en-US");
   t.after(() => setLocale("zh-CN"));
-  const { translate, translateFormat } = await import("../src/desktop/renderer/src/i18n/locale.js");
-  for (const { label } of await headerButtons(draft())) assert.doesNotMatch(label, /\p{Script=Han}/u);
-  for (const { label } of await headerButtons(draft(), { generating: true })) assert.doesNotMatch(label, /\p{Script=Han}/u);
-  const labels = "../src/desktop/renderer/src/resume-workspace/resume-quality-mark.js";
-  const { belowStandardReasons, belowStandardSummary } = await import(labels);
-  assert.doesNotMatch(belowStandardSummary(belowStandardReasons(marked().cloud)), /\p{Script=Han}/u);
-  for (const key of ["未达标", "这份简历未达标", "仍要保存", "仍要导出", "取消"]) {
-    assert.doesNotMatch(translate(key), /\p{Script=Han}/u, key);
+  for (const props of [{}, { generating: true }]) {
+    for (const { text, title } of (await toolbar(draft(SHORTFALLS, { jdId: "jd-1" }), props)).buttons) {
+      assert.doesNotMatch(text + title, /\p{Script=Han}/u);
+    }
   }
-  assert.doesNotMatch(translateFormat("未达标：{reasons}", { reasons: "x" }), /\p{Script=Han}/u);
+  const { belowStandardReasons, belowStandardSummary } = await import(
+    "../src/desktop/renderer/src/resume-workspace/resume-quality-mark.js" as string);
+  assert.doesNotMatch(belowStandardSummary(belowStandardReasons(marked().cloud)), /\p{Script=Han}/u);
+  const { resumeUsableNote } = await import("../src/desktop/renderer/src/resume-workspace/resume-usable-note.js" as string);
+  assert.doesNotMatch(resumeUsableNote(draft([...SHORTFALLS, "critical_skill_evidence_missing"])), /\p{Script=Han}/u);
 });
 
-test("a below-standard resume that is in the library does not look unfinished", async () => {
+test("a usable resume does not look unfinished in the lists", async () => {
   const { resumeDraftProgressLabel } = await import(
     "../src/desktop/renderer/src/resume-workspace/resume-draft-status.js");
   const draft = { workspaceStatus: "needs_user_decision" as const, generationReady: false };
-  assert.equal(resumeDraftProgressLabel({ ...draft, cloudState: "synced" }), "未达标，已加入简历库");
-  assert.equal(resumeDraftProgressLabel({ ...draft, cloudState: "local_changes" }), "等待补充材料");
+  assert.equal(resumeDraftProgressLabel({ ...draft, cloudState: "synced" }), "可以使用，已加入简历库");
+  assert.equal(resumeDraftProgressLabel({ ...draft, usable: true, cloudState: "local_changes" }), "可以使用");
+  assert.equal(resumeDraftProgressLabel({ ...draft, cloudState: "local_changes" }), "等待补充材料", "one that cannot be used");
   assert.equal(resumeDraftProgressLabel({ generationReady: true, cloudState: "synced" }), "");
 });
 
@@ -295,11 +260,8 @@ test("a failed export is reported, and opening a draft or leaving it takes the r
 // A button that is switched off loses the keyboard focus: after an export the next Tab started at the
 // top of the window. A second click while it works is ignored by use-resume-delivery anyway.
 test("the save and export buttons keep the focus while they work", async () => {
-  const buttons = await headerButtons(draft(), { exporting: true, savingToLibrary: true });
-  for (const name of ["保存到简历库", "导出到本地文件"]) {
-    const button = buttons.find((entry: any) => String(entry.label).startsWith(name));
-    assert.equal(Boolean(button?.disabled), false, name);
-  }
+  const { buttons } = await toolbar(draft(), { exporting: true, savingToLibrary: true });
+  assert.ok(buttons.every(({ disabled }) => !disabled));
 });
 
 test("a resume made for a job does not say on that job's page that it has no target", async () => {
