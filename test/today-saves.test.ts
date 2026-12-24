@@ -307,6 +307,34 @@ test("an interview that did not take place is called off with its reason, and �
   world.store.close();
 });
 
+test("calling an interview off and 撤销 leave every record of the tracker as it was, field by field", async () => {
+  const world = await setup();
+  const id = await world.apply("云帆", DAY, "screening", "interviewing");
+  const interview = await world.interview(id, -5);
+  const elsewhere = await world.apply("晴川", DAY, "screening", "interviewing");
+  const other = await world.interview(elsewhere, 50);
+  for (const [title, interviewRoundId, more] of [
+    ["到场", interview.id, { status: "scheduled" }], ["已提醒", interview.id, { status: "delivered", deliveredAt: at(-6) }],
+    ["自己取消的", interview.id, { status: "canceled" }], ["提醒过又取消的", interview.id, { status: "canceled", deliveredAt: at(-6) }],
+    ["不用再提的", interview.id, { status: "dismissed", deliveredAt: at(-6) }], ["另一场", other.id, { status: "scheduled" }],
+    ["寄材料", interview.id, { status: "scheduled", dueAt: at(30) }],
+  ] as const) await world.reminders.create(interviewRoundId === other.id ? elsewhere : id, { title, interviewRoundId, remindAt: at(-7), ...more });
+  const dump = () => Object.fromEntries((["application", "application_status_event", "interview_round", "reminder", "application_note"] as const)
+    .flatMap((kind) => world.store.listEntities(kind)).filter((item) => item.operation !== "delete")
+    .map(({ entityId, payload: { updatedAt: _changed, ...payload } }) => [entityId, payload]));
+  const before = dump();
+  const page = await open();
+  page.buttons("没面成")[0]!.props.onClick({});
+  await settle();
+  await page.click("对方没来");
+  assert.notDeepEqual(dump(), before);
+  await page.click("撤销");
+  await until(() => page.has("已撤销"));
+  assert.deepEqual(dump(), before);
+  page.unmount();
+  world.store.close();
+});
+
 test("the details of an application answer for a round with the same code", async () => {
   const world = await setup();
   const id = await world.apply("云帆", 90 * DAY, "screening", "interviewing");
