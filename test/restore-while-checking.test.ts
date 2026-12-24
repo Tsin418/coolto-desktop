@@ -86,7 +86,7 @@ test("stopping for a clear waits for the result that is being written, and nothi
   const check = await checking(space, owner, resolver);
   const store = new ElectronSearchStateStore(API, space.ownerId);
   let written = false;
-  void store.write({ version: 1, lastQuery: null, companyFilter: { keyword: "", city: "" }, watch: true, companies: [], dismissed: [] })
+  void store.write({ version: 1, lastQuery: null, companyFilter: { keyword: "", city: "" }, watch: true, companies: [], dismissed: [], viewed: [] })
     .then(() => { written = true; });
   await resolver.quiesce();
   assert.equal(written, true);

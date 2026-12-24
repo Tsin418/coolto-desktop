@@ -1,8 +1,10 @@
 import type { BoardAddress } from "../../../job-search/boards/board-address.js";
 import { boardDomains, type BoardPage, JOB_BOARDS } from "../../../job-search/boards/index.js";
 import { COMPANIES_CHECKED_ON, KNOWN_COMPANIES } from "../../../job-search/company-list.js";
+import { requiredYears } from "../../../job-search/experience.js";
 import type { FollowedCompany } from "../../../job-search/followed-companies.js";
 import type { SavedSearchState } from "../../../job-search/search-state.js";
+import { scoreLevel } from "../../../job-search/match.js";
 import type { SearchSnapshot } from "../../../job-search/search.js";
 import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FollowedCompanyView, FoundJobView, JobBoardView, JobSearchResult, JobSearchState } from "../../shared/types.js";
@@ -13,21 +15,31 @@ const MAX_APPLY_HOSTS = 3;
 export interface ViewContext {
   jdIdOf(job: Pick<FoundJob, "id" | "url">): string | null;
   dismissed: ReadonlySet<string>;
+  viewed: ReadonlySet<string>;
+  applied: ReadonlySet<string>;
 }
 
 export function jobView(
-  job: FoundJob, context: ViewContext, extra: { alsoOn?: string[]; unsureOfPlace?: boolean; isNew?: boolean } = {},
+  job: FoundJob, context: ViewContext, extra: { alsoOn?: string[]; unsureOfPlace?: boolean; isNew?: boolean; score?: number } = {},
 ): FoundJobView {
+  const jdId = context.jdIdOf(job);
   return {
     id: job.id, title: job.title, company: job.company, location: job.location, remote: job.remote, pay: job.pay,
     sourceId: job.source, sourceName: job.sourceName, alsoOn: extra.alsoOn ?? [], updatedAt: job.updatedAt, closesAt: job.closesAt,
     url: job.url, notice: job.notice, unsureOfPlace: extra.unsureOfPlace ?? false, isNew: extra.isNew ?? false,
-    dismissed: context.dismissed.has(job.id), jdId: context.jdIdOf(job),
+    dismissed: context.dismissed.has(job.id), jdId, applied: jdId !== null && context.applied.has(jdId),
+    viewed: context.viewed.has(job.id), years: requiredYears(job.title, job.text), match: matchOf(extra.score),
   };
 }
 
-export function resultView(query: JobSearchQuery, { sources, matches, done }: SearchSnapshot, context: ViewContext): JobSearchResult {
-  return { query, sources, done, jobs: matches.map(({ job, alsoOn, unsureOfPlace }) => jobView(job, context, { alsoOn, unsureOfPlace })) };
+function matchOf(score: number | undefined): FoundJobView["match"] {
+  if (score === undefined) return null;
+  return scoreLevel(score) === 3 ? "title" : scoreLevel(score) > 0 ? "partly" : "text";
+}
+
+export function resultView(query: JobSearchQuery, { sources, matches, done, elsewhere }: SearchSnapshot, context: ViewContext): JobSearchResult {
+  const jobs = matches.map(({ job, alsoOn, unsureOfPlace, score }) => jobView(job, context, { alsoOn, unsureOfPlace, score }));
+  return { query, sources, done, elsewhere, jobs };
 }
 
 export function stateView(state: SavedSearchState, context: ViewContext, checking: boolean): JobSearchState {

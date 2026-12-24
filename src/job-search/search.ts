@@ -5,7 +5,13 @@ import { matchJobs, type MatchedJob } from "./match.js";
 import { sourcesFor } from "./sources/index.js";
 import type { FoundJobs, JobSearchQuery, JobSearchSource, SourceReport } from "./types.js";
 
-export interface SearchSnapshot { sources: SourceReport[]; matches: MatchedJob[]; done: boolean }
+export interface SearchSnapshot {
+  sources: SourceReport[];
+  matches: MatchedJob[];
+  done: boolean;
+  /** Read jobs that would fit but are in another place. */
+  elsewhere: number;
+}
 
 export interface SearchOptions {
   /** Ask again although the last answer is still fresh. */
@@ -42,11 +48,13 @@ export class JobSearch {
       };
     });
     const snapshot = (): SearchSnapshot => {
-      const matches = matchJobs([...found.values()].flatMap(({ jobs }) => jobs), query, this.now());
+      const read = [...found.values()].flatMap(({ jobs }) => jobs);
+      const matches = matchJobs(read, query, this.now());
+      const elsewhere = query.city.trim() ? Math.max(matchJobs(read, { ...query, city: "" }, this.now()).length - matches.length, 0) : 0;
       for (const report of reports) {
         report.kept = matches.filter(({ job, alsoOn }) => job.source === report.id || alsoOn.includes(report.name)).length;
       }
-      return { sources: reports.map((report) => ({ ...report })), matches, done: reports.every(({ state }) => state !== "waiting") };
+      return { sources: reports.map((report) => ({ ...report })), matches, elsewhere, done: reports.every(({ state }) => state !== "waiting") };
     };
     options.onProgress?.(snapshot());
     await Promise.all(sources.map(async (source, index) => {

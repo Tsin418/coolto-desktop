@@ -27,6 +27,14 @@ export interface FoundJobView {
   dismissed: boolean;
   /** The saved job made from it. */
   jdId: string | null;
+  /** An application for it is recorded. */
+  applied: boolean;
+  /** Its text was opened before. */
+  viewed: boolean;
+  /** Years of work the posting asks for at least; null when it does not say. */
+  years: number | null;
+  /** How the keyword was met: by the name of the job, by a part of it, or only in the text. */
+  match: "title" | "partly" | "text" | null;
 }
 
 export interface JobSearchResult {
@@ -34,6 +42,8 @@ export interface JobSearchResult {
   sources: JobSourceReport[];
   jobs: FoundJobView[];
   done: boolean;
+  /** Read jobs that would fit but are in another place. */
+  elsewhere: number;
 }
 
 export interface FollowedCompanyView {

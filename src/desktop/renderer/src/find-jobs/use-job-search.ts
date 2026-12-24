@@ -7,7 +7,9 @@ import { type JobListFilter, shownJobs } from "./job-list-filter.js";
 /** The search form, its results and what the user narrows them to. */
 export function useJobSearch(api: DesktopApi) {
   const form = reactive<JobSearchQuery>({ keyword: "", city: "", kind: "social" });
-  const filter = reactive<JobListFilter>({ updated: "any", source: "", dismissed: false });
+  const filter = reactive<JobListFilter>({ updated: "any", years: "any", source: "", dismissed: false });
+  /** From the profile; null when it says nothing. */
+  const myYears = shallowRef<number | null>(null);
   const result = shallowRef<JobSearchResult>();
   const sites = shallowRef<JobSiteLink[]>([]);
   const searching = shallowRef(false);
@@ -25,6 +27,7 @@ export function useJobSearch(api: DesktopApi) {
 
   /** The last search with its jobs, or on the first visit what the profile says about the wanted job. */
   async function prepare(): Promise<void> {
+    void api.profile.get().then((profile) => { myYears.value = profile?.yearsOfExperience ?? null; }).catch(() => undefined);
     const last = await api.jobSearch.last();
     const wanted = last?.query ?? (await api.jobSearch.state()).lastQuery ?? await wishes(api);
     if (!touched()) {
@@ -71,7 +74,7 @@ export function useJobSearch(api: DesktopApi) {
   const jobs = computed(() => shownJobs(result.value?.jobs ?? [], filter,
     result.value?.sources.find(({ id }) => id === filter.source)?.name));
   const hidden = computed(() => (result.value?.jobs ?? []).filter((job) => job.dismissed).length);
-  return { form, filter, result, sites, searching, error, jobs, hidden, prepare, search, loadSites, patch };
+  return { form, filter, myYears, result, sites, searching, error, jobs, hidden, prepare, search, loadSites, patch };
 }
 
 async function wishes(api: DesktopApi): Promise<JobSearchQuery> {

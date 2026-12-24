@@ -10,7 +10,7 @@ export const planSearchSettingsRestore: RestorePart = async (input) => {
   const selection = new RestoreSelection<{ id: string; settings: SearchSettings }>("job_search");
   for (const value of input.content.jobSearch) {
     selection.add(() => ({ id: "job_search", settings: checked(value) }), ({ settings }) => {
-      const merged = withSearchSettings({ version: 1, companies: [], ...here }, settings);
+      const merged = withSearchSettings({ version: 1, companies: [], viewed: [], ...here }, settings);
       const { lastQuery, companyFilter, watch, dismissed } = merged;
       return JSON.stringify({ lastQuery, companyFilter, watch, dismissed }) === current;
     });

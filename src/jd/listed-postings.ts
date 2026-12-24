@@ -21,7 +21,7 @@ export function listedPostings(lines: readonly string[]): PostingPart[] {
   const heading = lines.findIndex((line) => HEADING.test(line.trim()));
   const inline = heading < 0 ? [] : namedInLine(lines[heading]!);
   // Each keeps the whole notice but names itself only: two saved jobs must not have one text.
-  if (inline.length > 1) return distinct(inline.map((title) => ({ title, text: lines.with(heading, `招聘岗位：${title}`).join("\n").trim() })));
+  if (inline.length > 1) return distinct(inline.map((title) => ({ title, text: lines.map((line, at) => at === heading ? `招聘岗位：${title}` : line).join("\n").trim() })));
   // Without a heading of a list, a posting with requirements is one job, whatever roles it mentions.
   if (heading < 0 && lines.some((line) => hasRequirementSections(line))) return [];
   const entries = lines.flatMap((line, at) => {

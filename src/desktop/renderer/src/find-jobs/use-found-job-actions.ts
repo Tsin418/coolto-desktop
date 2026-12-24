@@ -38,8 +38,11 @@ export function useFoundJobActions(input: {
       const detail = await api.jobSearch.detail(job.id);
       if (selected.value?.id !== job.id) return;
       text.value = { id: job.id, text: detail.text, error: undefined };
-      const { location, unsureOfPlace } = detail.job;
-      if (location !== job.location || unsureOfPlace !== job.unsureOfPlace) change([job.id], { location, unsureOfPlace });
+      // The full text can say more than the list did.
+      const { location, unsureOfPlace, viewed, years, match } = detail.job;
+      const full = { location, unsureOfPlace, viewed, years, match: match ?? job.match };
+      const corrected = Object.fromEntries(Object.entries(full).filter(([field, value]) => job[field as keyof FoundJobView] !== value));
+      if (Object.keys(corrected).length) change([job.id], corrected);
     } catch (cause) {
       if (selected.value?.id === job.id) text.value = { id: job.id, text: undefined, error: desktopErrorMessage(cause) };
     }

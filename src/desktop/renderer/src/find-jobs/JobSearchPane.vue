@@ -8,7 +8,7 @@ const place: { view: "results" | "companies"; jobId: string | undefined } = { vi
 import { Building2, Search } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 
-import type { FoundJobView } from "@desktop/types";
+import type { FoundJobView, JobSearchQuery } from "@desktop/types";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import SegmentPillNav from "../components/SegmentPillNav.vue";
 import { translateFormat } from "../i18n/locale";
@@ -45,7 +45,7 @@ const actions = useFoundJobActions({
   openInBrowser: (url) => openPresentedBrowser(desktopApi, { url }),
   run: searchSaveRun,
 });
-const { form, filter, result, sites, searching, error, jobs, hidden } = search;
+const { form, filter, myYears, result, sites, searching, error, jobs, hidden } = search;
 const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, removed, newCount } = companies;
 const { selected, text, picked, count, busy, notice, progress, failures, batch } = actions;
 
@@ -73,6 +73,11 @@ function start(refresh = false): void {
   show("results");
   void actions.open(undefined);
   void search.search(refresh);
+}
+/** A search that answers "nothing here": the same words, with one condition changed. */
+function searchInstead(change: Partial<JobSearchQuery>): void {
+  Object.assign(form, change);
+  start();
 }
 /** The click itself can end the typing, so the address is made again from what the form says now. */
 async function openSite(id: string): Promise<void> {
@@ -130,14 +135,15 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
         <button v-if="failures.length && !busy" class="small-secondary-button job-search-retry" type="button" @click="actions.retry">
           {{ $tf('重试没存成的 {count} 个', { count: failures.length }) }}</button>
         <JobSearchResults v-if="view === 'results'" :result="result" :jobs="jobs" :hidden="hidden" :filter="filter" :searching="searching"
-          :error="error" :selected-id="selected?.id" :picked="picked" @open="openJob" @pick="actions.pick" @again="start(true)" @open-page="actions.openPage" />
+          :error="error" :selected-id="selected?.id" :picked="picked" @open="openJob" @pick="actions.pick" @again="start(true)" @open-page="actions.openPage"
+          @change="searchInstead" />
         <FollowedCompanies v-else v-model:address="address" :filter="companyFilter" :state="state" :busy="companyBusy" :error="companyError"
           :removed="removed" :selected-id="selected?.id" :picked="picked" @follow="companies.follow($event, form)" @unfollow="companies.unfollow" @restore="companies.restore"
           @check="companies.check" @seen="companies.seen" @watch="companies.setWatch" @apply-filter="companies.applyFilter"
           @open="openJob" @pick="actions.pick" @open-page="actions.openPage" />
       </div>
       <div class="job-search-detail-pane">
-        <FoundJobDetail v-if="selected" :key="selected.id" :job="selected" :text="text" :busy="busy" @back="openJob(undefined)"
+        <FoundJobDetail v-if="selected" :key="selected.id" :job="selected" :text="text" :busy="busy" :my-years="myYears" @back="openJob(undefined)"
           @save="actions.save([selected!])" @apply="actions.apply(selected!)" @open-saved="$emit('openJob', $event)"
           @open-page="actions.openPage" @dismiss="actions.dismiss([selected!], $event)" @again="actions.open(selected)" />
         <p v-else class="job-search-detail-empty">{{ $t('选一个岗位，在这里看内容。') }}</p>

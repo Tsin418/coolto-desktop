@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ArrowLeft, Bookmark, Eye, EyeOff, Globe, Send } from "@lucide/vue";
+import { ArrowLeft, Bookmark, Check, Eye, EyeOff, Globe, Info, Send } from "@lucide/vue";
 
 import type { FoundJobView } from "@desktop/types";
 import { shortDate } from "../job-assets/job-repository-labels";
-import { placeLabel, sourceLabel, updatedLabel } from "./found-job-labels";
+import { fitNotes, placeLabel, sourceLabel, updatedLabel } from "./found-job-labels";
 import type { FoundJobText } from "./use-found-job-actions";
 
-defineProps<{ job: FoundJobView; text: FoundJobText | undefined; busy: boolean }>();
+defineProps<{ job: FoundJobView; text: FoundJobText | undefined; busy: boolean; myYears: number | null }>();
 defineEmits<{
   back: []; save: []; apply: []; openSaved: [jdId: string]; openPage: [url: string]; dismiss: [dismissed: boolean]; again: [];
 }>();
@@ -45,6 +45,11 @@ defineEmits<{
         <span v-if="job.closesAt">{{ $tf('{date} 截止', { date: shortDate(job.closesAt) }) }}</span>
         <span>{{ $tf('来源：{source}', { source: sourceLabel(job) }) }}</span>
       </div>
+      <ul v-if="fitNotes(job, myYears).length" class="found-job-fit" data-testid="found-job-fit">
+        <li v-for="note in fitNotes(job, myYears)" :key="note.text" :class="{ warning: note.warning }">
+          <component :is="note.warning ? Info : Check" :size="12" aria-hidden="true" />{{ note.text }}
+        </li>
+      </ul>
       <p v-if="job.unsureOfPlace" class="found-job-notice">{{ $t('岗位没有写明具体城市，投递前先确认工作地点。') }}</p>
       <p v-if="job.notice" class="found-job-notice">{{ $t(job.notice) }}</p>
       <p v-if="!text || (!text.text && !text.error)" class="found-job-loading" role="status">{{ $t('正在读取岗位内容…') }}</p>

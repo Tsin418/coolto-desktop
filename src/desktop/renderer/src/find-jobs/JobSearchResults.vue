@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import type { FoundJobView, JobSearchResult } from "@desktop/types";
+import type { FoundJobView, JobSearchQuery, JobSearchResult } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
 import { translate } from "../i18n/locale";
 import FoundJobList from "./FoundJobList.vue";
-import type { JobListFilter, UpdatedWithin } from "./job-list-filter";
+import type { JobListFilter, UpdatedWithin, YearsAsked } from "./job-list-filter";
+import SearchHelp from "./SearchHelp.vue";
 import JobSourceStatus from "./JobSourceStatus.vue";
 import { sourceTrouble } from "./source-trouble";
 
@@ -19,7 +20,16 @@ const props = defineProps<{
   selectedId: string | undefined;
   picked: ReadonlySet<string>;
 }>();
-defineEmits<{ open: [job: FoundJobView]; pick: [id: string, on: boolean]; again: []; openPage: [url: string] }>();
+defineEmits<{
+  open: [job: FoundJobView]; pick: [id: string, on: boolean]; again: []; openPage: [url: string]; change: [query: Partial<JobSearchQuery>];
+}>();
+/** So few that the next thing to do is to search differently. */
+const FEW = 5;
+const yearsOptions = computed(() => [
+  { value: "any", label: translate("不限经验") }, { value: "0", label: translate("经验不限的") },
+  { value: "1", label: translate("要求 1 年以内") }, { value: "3", label: translate("要求 3 年以内") }, { value: "5", label: translate("要求 5 年以内") },
+]);
+const statesYears = computed(() => filter.value.years !== "any" || (props.result?.jobs ?? []).some((job) => job.years !== null));
 
 const shown = ref(60);
 watch(() => JSON.stringify(props.result?.query), () => { shown.value = 60; });
@@ -40,14 +50,17 @@ const updatedOptions = computed(() => [
         <button v-if="!searching" type="button" class="repository-link-action" @click="$emit('again')">{{ $t('重新搜索') }}</button>
         <DialogSelect :model-value="filter.updated" :options="updatedOptions" :aria-label="$t('更新时间')"
           @update:model-value="filter.updated = $event as UpdatedWithin" />
+        <DialogSelect v-if="statesYears" class="job-search-years" :model-value="filter.years" :options="yearsOptions" :aria-label="$t('经验要求')"
+          @update:model-value="filter.years = $event as YearsAsked" />
         <label v-if="hidden"><input v-model="filter.dismissed" type="checkbox" />{{ $tf('显示不感兴趣的 {count} 个', { count: hidden }) }}</label>
       </div>
       <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" :label="$t('搜索结果')"
         @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
       <div v-else-if="!searching && !unread" class="job-search-empty">
-        <strong>{{ $t('没有找到符合的岗位') }}</strong>
-        <p>{{ $t('换个说法、去掉城市再试，或者用上面的招聘网站搜。') }}</p>
+        <strong>{{ result.jobs.length ? $t('筛选后没有岗位了，放宽上面的条件看看') : $t('没有找到符合的岗位') }}</strong>
       </div>
+      <SearchHelp v-if="!searching && !unread && result.jobs.length < FEW" :query="result.query" :elsewhere="result.elsewhere"
+        @change="$emit('change', $event)" />
     </template>
     <div v-else-if="searching" class="job-search-empty" role="status"><p>{{ $t('正在问各个公开的岗位来源…') }}</p></div>
     <div v-else-if="!error" class="job-search-empty">
