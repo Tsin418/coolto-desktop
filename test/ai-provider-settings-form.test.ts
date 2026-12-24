@@ -187,7 +187,11 @@ test("what the service refuses is said in words for this page, and the values st
   assert.equal(root.byTag("input").find((node) => node.props.name === "llm-api-key")!.props.readonly, false);
   assert.deepEqual(sentAs("save"), []);
   await press("仍然保存");
-  assert.deepEqual(sentAs("save"), [{ baseUrl: "https://api.moonshot.cn/v1", modelId: "", apiKey: "sk-wrong" }]);
+  assert.match(root.text, /请填写模型名/u, "there is no list to choose from, and no name is made up");
+  await type("llm-model", "kimi-k3");
+  await connect();
+  await press("仍然保存");
+  assert.deepEqual(sentAs("save"), [{ baseUrl: "https://api.moonshot.cn/v1", modelId: "kimi-k3", apiKey: "sk-wrong" }]);
   assert.match(root.text, /已保存 Kimi（月之暗面）.*还没有测试通过/u, "it is not called connected");
 });
 
@@ -200,7 +204,7 @@ test("a saved service is used again, or removed after a second press", async () 
     forget: async (address: string) => { calls.push(`forget ${address}`); return KIMI; } });
   await press("切换到它");
   assert.equal(stub("DialogSelect").modelValue, "moonshot");
-  assert.match(root.text, /已连接 Kimi（月之暗面） · kimi-k3/u);
+  assert.match(root.text, /已切换到 Kimi（月之暗面） · kimi-k3/u);
   const remove = () => root.byTag("button").filter((node) => /移除/u.test(node.text)).at(-1)!;
   remove().props.onClick();
   await settle();

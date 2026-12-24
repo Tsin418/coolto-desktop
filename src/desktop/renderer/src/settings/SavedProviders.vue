@@ -7,6 +7,7 @@ import type { AiProviderForm } from "./use-ai-provider-form";
 
 /** The services with a key on this computer. One is in use; changing it needs no key. */
 const props = defineProps<{ form: AiProviderForm }>();
+const emit = defineEmits<{ use: [baseUrl: string] }>();
 const { saved, step } = props.form;
 const asked = ref<string>();
 const services = computed(() => {
@@ -31,7 +32,7 @@ function forget(baseUrl: string): void {
           <small>{{ item.modelId }}</small>
         </span>
         <span v-if="item.active" class="saved-provider-active">{{ $t('使用中') }}</span>
-        <button v-else class="small-secondary-button" type="button" :disabled="Boolean(step)" @click="form.use(item.baseUrl)">
+        <button v-else class="small-secondary-button" type="button" :disabled="Boolean(step)" @click="emit('use', item.baseUrl)">
           {{ $t('切换到它') }}
         </button>
         <button class="small-secondary-button danger-text" type="button" :disabled="Boolean(step)" @click="forget(item.baseUrl)">

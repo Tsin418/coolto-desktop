@@ -37,6 +37,7 @@ export const firstRunMessages: Record<string, string> = {
   "正在读取可用的模型…": "Reading which models you can use…",
   "正在测试 {model}…": "Testing {model}…",
   "已连接 {name} · {model}": "Connected to {name} · {model}",
+  "已切换到 {name} · {model}": "Now using {name} · {model}",
   "已保存 {name} · {model}，还没有测试通过。": "Saved {name} · {model}. It has not passed a test yet.",
   "仍然保存": "Save anyway",
   "已连接的服务": "Connected services",

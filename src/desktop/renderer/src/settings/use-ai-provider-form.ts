@@ -4,7 +4,7 @@ import type { AiProviderDesktopApi, AiProviderPublicView } from "@desktop/types"
 import { isLoopbackAddress, isSameServer, worksWithoutKey } from "../../../../agent/provider-address.js";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { connectingMessage } from "./ai-provider-messages";
-import { COMFORTABLE_CONTEXT_WINDOW, CUSTOM_PROVIDER, parseContextWindow, presetById, presetFor, sendsKeyInTheOpen } from
+import { COMFORTABLE_CONTEXT_WINDOW, CUSTOM_PROVIDER, parseContextWindow, presetById, presetFor, RECOMMENDED_PROVIDER, sendsKeyInTheOpen } from
   "./ai-provider-presets";
 import { connectProvider, isConnected, type ConnectStep } from "./connect-provider";
 import { orderedModels, suggestedModels } from "./model-choice";
@@ -13,7 +13,7 @@ import { guessProviders, tidyKey } from "./provider-key";
 
 /** Shorter text is still being typed. */
 const KEY_LENGTH = 16;
-export interface ConnectedModel { baseUrl: string; modelId: string; warning?: string; untested?: boolean }
+export interface ConnectedModel { baseUrl: string; modelId: string; warning?: string; untested?: boolean; switched?: boolean }
 
 /** What a page that connects a model holds. `blank`: nothing is chosen for the user until the key says what it is. */
 export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
@@ -108,7 +108,9 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   /** The user says which service it is. A key typed for the service before does not go to the next one. */
   function choose(id: string): void {
     if (id === service.value) { chosenByUser = true; return; }
-    const fits = !service.value || candidates.value.includes(id) || !guessProviders(apiKey.value).length;
+    const possible = guessProviders(apiKey.value);
+    // A relay hands out keys that look like everyone's.
+    const fits = !service.value || candidates.value.includes(id) || !possible.length || (id === CUSTOM_PROVIDER && possible.length > 1);
     const offered = candidates.value;
     if (!fits) apiKey.value = "";
     select(id);
@@ -168,6 +170,11 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
   /** For someone who is offline now, or whose service refuses the test. */
   async function saveAnyway(): Promise<ConnectedModel | undefined> {
     const model = modelId.value.trim() || triedModel;
+    if (!model && !isSameServer(baseUrl.value, RECOMMENDED_PROVIDER.baseUrl)) {
+      askModel.value = true;
+      error.value = "请填写模型名，它写在模型服务商的文档里";
+      return undefined;
+    }
     await run(async () => {
       step.value = { step: "save" };
       done(await api.save({ ...toSaveInput(fields.value), modelId: model }), { untested: true });
@@ -186,19 +193,20 @@ export function useAiProviderForm(api: AiProviderDesktopApi, blank = false) {
     if (current === attempt && list?.status === "ok") models.value = orderedModels(list.baseUrl, list.models);
   }
 
-  async function change(action: () => Promise<AiProviderPublicView>, switched: boolean): Promise<void> {
-    if (step.value) return;
+  async function change(action: () => Promise<AiProviderPublicView>, switched: boolean): Promise<ConnectedModel | undefined> {
+    if (step.value) return undefined;
     step.value = { step: "save" };
     try {
       const view = await action();
       candidates.value = [];
-      done(view);
+      done(view, { switched });
       if (!switched) connected.value = undefined;
     } catch (caught: unknown) {
       error.value = ipcErrorText(caught);
     } finally {
       step.value = undefined;
     }
+    return connected.value;
   }
   const use = (address: string) => change(() => api.use(address), true);
   const forget = (address: string) => change(() => api.forget(address), false);

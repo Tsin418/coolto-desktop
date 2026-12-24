@@ -130,8 +130,8 @@ export class ElectronAiProviderStore {
       throw new Error(UNREADABLE_KEY_MESSAGE);
     }
     const inUseNow = this.#merge(stored);
-    const other = stored === UNREADABLE || !stored || !input.baseUrl
-      || isSameAiProviderServer(input.baseUrl, inUseNow.baseUrl) ? undefined : savedFor(stored, input.baseUrl);
+    const inUseAnswers = !input.baseUrl || (inUseNow.apiKey && isSameAiProviderServer(input.baseUrl, inUseNow.baseUrl));
+    const other = stored === UNREADABLE || !stored || inUseAnswers ? undefined : savedFor(stored, input.baseUrl!);
     const current = other ? normalizeAiProviderConfig(other) : inUseNow;
     const next = normalizeAiProviderConfig({
       baseUrl: input.baseUrl ?? current.baseUrl,
@@ -182,6 +182,7 @@ export class ElectronAiProviderStore {
 
 /** What the window may know: never a key. */
 function viewOf(config: AiProviderConfig, saved: SavedAiProviders | undefined): AiProviderPublicView {
-  const others = (saved?.others ?? []).filter((item) => !isSameAiProviderServer(item.baseUrl, config.baseUrl));
+  // Without a key the config is only the default, and a saved service at that address is still one to switch to.
+  const others = (saved?.others ?? []).filter((item) => !config.apiKey || !isSameAiProviderServer(item.baseUrl, config.baseUrl));
   return { ...toAiProviderPublicView(config), ...(others.length ? { others: others.map(toAiProviderPublicView) } : {}) };
 }

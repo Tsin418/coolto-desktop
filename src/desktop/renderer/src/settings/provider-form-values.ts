@@ -32,5 +32,6 @@ export function toSaveInput(fields: ProviderFields): AiProviderSaveInput {
 
 /** The saved service at this server, in use or not. */
 export function savedAt(saved: AiProviderPublicView | undefined, baseUrl: string): AiProviderPublicView | undefined {
-  return saved && [saved, ...saved.others ?? []].find((item) => isSameServer(item.baseUrl, baseUrl));
+  const here = saved ? [saved, ...saved.others ?? []].filter((item) => isSameServer(item.baseUrl, baseUrl)) : [];
+  return here.find((item) => item.hasApiKey) ?? here[0];
 }

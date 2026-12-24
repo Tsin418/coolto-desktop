@@ -45,7 +45,7 @@ async function finish(work: Promise<ConnectedModel | undefined>): Promise<void> 
 
 <template>
   <form class="ai-provider-form" @submit.prevent="finish(form.connect())">
-    <SavedProviders :form="form" />
+    <SavedProviders :form="form" @use="finish(form.use($event))" />
     <label>
       <span>{{ $t('模型服务') }}</span>
       <DialogSelect

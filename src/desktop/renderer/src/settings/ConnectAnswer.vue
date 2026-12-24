@@ -19,7 +19,8 @@ const progress = computed(() => {
   return now.modelId ? translateFormat("正在测试 {model}…", { model: now.modelId }) : translate("正在测试…");
 });
 const result = computed(() => connected.value && translateFormat(
-  connected.value.untested ? "已保存 {name} · {model}，还没有测试通过。" : "已连接 {name} · {model}",
+  connected.value.untested ? "已保存 {name} · {model}，还没有测试通过。"
+    : connected.value.switched ? "已切换到 {name} · {model}" : "已连接 {name} · {model}",
   { name: translate(providerName(connected.value.baseUrl)), model: connected.value.modelId }));
 // The buttons are the last thing in a scrolling page, so what they answer may be below its edge.
 const answer = ref<HTMLElement>();

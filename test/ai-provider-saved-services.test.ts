@@ -82,9 +82,12 @@ test("removing a service forgets its key, and no other service takes over by its
   await call("save", { baseUrl: KIMI, modelId: "kimi-k3", apiKey: "sk-second" });
   const left = await call("forget", KIMI);
   assert.equal(left.hasApiKey, false);
-  assert.deepEqual(left, { baseUrl: DEEPSEEK, modelId: "deepseek-flash", hasApiKey: false });
+  assert.deepEqual(left, { baseUrl: DEEPSEEK, modelId: "deepseek-flash", hasApiKey: false,
+    others: [{ baseUrl: DEEPSEEK, modelId: "deepseek-flash", hasApiKey: true }] }, "the other one is still there to choose");
   assert.doesNotMatch(await readFile(join(userData, "ai-provider", "config.coolto"), "utf8"), /sk-second/u);
   await assert.rejects(call("use", KIMI), /没有找到/u);
+  await call("save", { baseUrl: DEEPSEEK, modelId: "deepseek-pro" });
+  assert.deepEqual(live(), [DEEPSEEK, "sk-first", "deepseek-pro"], "and its key was not lost");
 }));
 
 test("clearing the data on this computer removes every saved service", () => withSettings(async (call, userData) => {

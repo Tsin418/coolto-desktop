@@ -170,6 +170,11 @@ test("after a failure the key stays, and it can be saved anyway", async () => {
   assert.match(root.text, /连接不上这个服务/u);
   assert.deepEqual(events, []);
   await press("仍然保存");
+  assert.match(root.text, /请填写模型名/u);
+  root.byTag("input").find((node) => node.props.name === "llm-model")!.props["onUpdate:modelValue"]("claude-haiku-5-5");
+  await settle();
+  await connect();
+  await press("仍然保存");
   assert.equal(calls.at(-1)![1].apiKey, key);
   assert.match(root.text, /还没有测试通过/u);
   assert.deepEqual(events, [], "the note is read first");
