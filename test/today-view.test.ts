@@ -56,6 +56,7 @@ const transitions = new Map<string, any>();
   coolto: {
     applications: {
       list: async () => ({ items: structuredClone(data.applications ?? []), nextCursor: null }),
+      get: async (id: string) => structuredClone(data.applications!.find((item) => item.id === id)),
       prepareTransition: async (input: any) => {
         const id = `t${transitions.size}`;
         transitions.set(id, input);

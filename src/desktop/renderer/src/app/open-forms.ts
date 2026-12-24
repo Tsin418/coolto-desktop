@@ -23,13 +23,11 @@ const nameOf = (form: FormNode): string =>
   (form.getAttribute("aria-label") ?? form.querySelector("h2, h1, h3")?.textContent ?? "").trim();
 /** These lie over every page and stay when another one opens. */
 const STAYS = ".reply-dialog, .profile-dialog";
+/** Every dialog that is no part of the page it is seen on. */
+export const OVER_PAGES = `${STAYS}, ${NOT_WORK}, .apply-sheet, [data-testid="open-forms"]`;
 /** A form that is part of a page keeps its text or asks itself; dialogs go, and the apply panel closes. */
 const goesWithPage = (form: FormNode): boolean =>
   form.matches('[aria-modal="true"]') ? !form.matches(STAYS) : form.closest(".apply-sheet") !== null;
-
-/** A dialog of the page that is shown, typed into or not. */
-export const pageDialogOpen = (): boolean => [...document.querySelectorAll('[aria-modal="true"]')]
-  .some((dialog) => !dialog.matches(`${STAYS}, ${NOT_WORK}, .apply-sheet, [data-testid="open-forms"]`));
 
 /** Dialogs and page forms somebody has typed into. Saving or cancelling closes one, and it is forgotten. */
 export class OpenForms {

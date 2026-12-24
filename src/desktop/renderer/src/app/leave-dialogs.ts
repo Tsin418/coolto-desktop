@@ -4,7 +4,7 @@
  */
 import { ref } from "vue";
 
-import { pageDialogOpen } from "./open-forms.js";
+import { OVER_PAGES } from "./open-forms.js";
 
 let ask: (() => Promise<boolean>) | undefined;
 
@@ -18,7 +18,7 @@ export const pageTurn = ref(0);
 
 /** What opens may be on the page the dialog belongs to; the dialog would then stay on top of it. */
 export function leaveDialogsBehind(): boolean {
-  if (!pageDialogOpen()) return false;
+  if ([...document.querySelectorAll('[aria-modal="true"]')].every((dialog) => dialog.matches(OVER_PAGES))) return false;
   pageTurn.value += 1;
   return true;
 }
