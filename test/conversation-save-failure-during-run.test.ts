@@ -145,9 +145,11 @@ test("a run started by an approval is saved after every turn", async () => {
   const run = conversationRuntime(() => contextFor(agent), store)
     .resolveApproval(id, request.id, { type: "custom", text: "先记录" });
   await entered.promise;
-  await pause(100);
+  const rolesOnDisk = async () => (await newConversationStore().loadMessages(id)).map((message) => message.role);
+  // A busy machine needs more than a fixed pause; the answer stays held back all the while.
+  for (let waited = 0; (await rolesOnDisk()).length < 3 && waited < 200; waited += 1) await pause(20);
   // The interim turn is part of what the model resumes from, not of the visible chat.
-  assert.deepEqual((await newConversationStore().loadMessages(id)).map((message) => message.role),
+  assert.deepEqual(await rolesOnDisk(),
     ["user", "assistant", "toolResult"], "a crash here would lose the finished turn");
   gate.resolve();
   await run;

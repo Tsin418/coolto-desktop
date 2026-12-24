@@ -69,13 +69,22 @@ class FakeWindow extends EventEmitter {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+/** A busy machine needs more than a fixed pause for the file with the choice. */
+async function reached(done: () => boolean): Promise<void> {
+  for (let waited = 0; !done() && waited < 200; waited += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+}
 async function open() {
   const window = new FakeWindow();
   const shell = attachDesktopWindowShell(window as unknown as BrowserWindow);
   const guard = new WindowCloseGuard(window as unknown as BrowserWindow, () => !shell.isQuitting(),
     () => shell.cancelQuit(), () => app.quit(), shell);
   await settle();
-  const pressX = async () => { window.emit("close", { preventDefault: () => {} }); await settle(); };
+  /** `done`: what this press leads to, when something is to happen. */
+  const pressX = async (done = () => true) => {
+    window.emit("close", { preventDefault: () => {} });
+    await settle();
+    await reached(done);
+  };
   return { window, shell, guard, pressX };
 }
 const stored = async () => JSON.parse(await readFile(prefsPath, "utf8"));
@@ -85,14 +94,14 @@ for (const platform of ["win32", "linux"]) {
     on(platform);
     answers = [0];
     const first = await open();
-    await first.pressX();
+    await first.pressX(() => !first.window.visible);
     assert.equal(first.window.visible, false);
     assert.match(asked[0]!.message, /托盘/u);
     assert.deepEqual(asked[0]!.buttons, ["留在托盘", "退出 Coolto", "取消"]);
     first.window.show();
-    await first.pressX();
+    await first.pressX(() => !first.window.visible);
     const restarted = await open();
-    await restarted.pressX();
+    await restarted.pressX(() => !restarted.window.visible);
     assert.equal(restarted.window.visible, false);
     assert.deepEqual([asked.length, quits], [1, 0]);
   });
@@ -102,22 +111,22 @@ test("choosing to quit quits now and with every later X, until the setting chang
   on("win32");
   answers = [1];
   const { shell, pressX, window } = await open();
-  await pressX();
+  await pressX(() => quits === 1);
   assert.deepEqual([quits, shell.prefs().closeToTray], [1, false]);
-  await pressX();
+  await pressX(() => quits === 2);
   assert.deepEqual([quits, asked.length], [2, 1]);
   await shell.setCloseToTray(true);
-  await pressX();
+  await pressX(() => !window.visible);
   assert.deepEqual([quits, asked.length, window.visible], [2, 1, false]);
 });
 
 test("leaving the question open keeps the window, and it is asked again", async () => {
   on("win32");
   const { pressX, window } = await open();
-  await pressX();
+  await pressX(() => asked.length === 1);
   assert.deepEqual([window.visible, quits], [true, 0]);
   answers = [0];
-  await pressX();
+  await pressX(() => !window.visible);
   assert.equal(asked.length, 2);
   assert.equal(window.visible, false);
 });
@@ -126,7 +135,7 @@ test("macOS hides without a word: the red button and Cmd+Q mean what they always
   on("darwin");
   await writeFile(prefsPath, JSON.stringify({ closeToTray: false }));
   const { pressX, window } = await open();
-  await pressX();
+  await pressX(() => !window.visible);
   assert.deepEqual([window.visible, asked.length, quits], [false, 0, 0]);
 });
 
@@ -135,7 +144,7 @@ test("quitting on X still asks about resume changes first", async () => {
   await writeFile(prefsPath, JSON.stringify({ closeToTray: false }));
   const { guard, pressX, window } = await open();
   guard.report("dirty");
-  await pressX();
+  await pressX(() => quits === 1);
   // The quit it starts is the one that asks; nothing is hidden or lost here.
   assert.deepEqual([quits, window.visible], [1, true]);
 });
