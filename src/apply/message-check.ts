@@ -49,9 +49,9 @@ function asWritten(value: string, text: string): string {
 }
 
 /** Where somebody says they worked or studied: "曾在腾讯担任…", "毕业于清华大学". Other wordings are not judged. */
-const WORKED_AT = /(?:就职于|任职于|供职于|(?:曾经?|目前|现在?|此前|之前|正)在)([\p{Script=Han}\w·()（）]{2,20}?)(?:担任|任职|任|工作|实习)/gu;
-const NAMED_PLACE = /(\p{Script=Han}{2,10})(大学|学院|银行|集团|有限公司)/gu;
-const NOT_A_PLACE = /我|您|贵|该|这|那|负责|期间|方面|方向|团队|部门|项目|行业|领域|公司内|互联网/u;
+const WORKED_AT = /(?:就职于|任职于|供职于|(?:曾经?|目前|现在|此前|之前)在)([\p{Script=Han}\w·()（）]{2,20}?)(?:担任|任职|任|工作|实习)/gu;
+const NAMED_PLACE = /(\p{Script=Han}{2,10})(大学|学院(?!路)|银行|集团|有限公司)/gu;
+const NOT_A_PLACE = /我|您|贵|该|这|那|负责|期间|方面|方向|团队|部门|项目|行业|领域|公司内|互联网|岗位|[一几两]家|找|准备/u;
 
 function workplaces(text: string): string[] {
   return [...text.matchAll(WORKED_AT)].map((match) => match[1]!).filter((name) => !NOT_A_PLACE.test(name));

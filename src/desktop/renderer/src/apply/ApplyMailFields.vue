@@ -3,7 +3,7 @@ import { Copy } from "@lucide/vue";
 import { computed } from "vue";
 
 import DialogSelect from "../components/DialogSelect.vue";
-import { translateFormat } from "../i18n/locale";
+import { translate, translateFormat } from "../i18n/locale";
 import { unfilledParts } from "../../../../apply/unfilled-parts";
 
 const props = defineProps<{
@@ -23,7 +23,7 @@ defineEmits<{
 
 const open = computed(() => unfilledParts(`${props.subject}\n${props.attachmentName}`, props.jobName));
 const hint = computed(() => open.value.length
-  ? translateFormat("还有要补上的内容：{parts}", { parts: open.value.map((part) => part.replace(/[[\]]/gu, "")).join("、") }) : "");
+  ? translateFormat("还有要补上的内容：{parts}", { parts: open.value.map((part) => part.replace(/[[\]{}<>]/gu, "")).join(translate("、")) }) : "");
 </script>
 
 <template>

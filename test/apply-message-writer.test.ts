@@ -61,6 +61,7 @@ test("an employer or a school that stands in no source is found", () => {
   assert.deepEqual(found("我毕业于清华大学，目前就职于招商银行。"), ["清华大学", "招商银行"]);
   assert.deepEqual(found("我目前在远山科技担任产品经理，对星河科技的增长产品经理很感兴趣"), []);
   assert.deepEqual(found("大学期间我在校内做过项目，来自互联网行业，曾在增长团队工作"), []);
+  assert.deepEqual(found("现在正在找工作，正在复习准备工作，曾在一家公司负责增长，目前在增长岗位工作"), []);
 });
 
 test("a grounded text is kept as it is, and says which experience it uses", async () => {
