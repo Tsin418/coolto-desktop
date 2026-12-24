@@ -27,6 +27,8 @@
   align-items: start;
   gap: 6px 28px;
   overflow: auto;
+  /* Always shown: a list cut off exactly between two rows looks complete. */
+  scrollbar-color: color-mix(in srgb, var(--muted) 32%, transparent) transparent;
 }
 .tracker-stats-tables p { grid-column: 1 / -1; margin: 4px 0 0; color: var(--muted); font-size: 10.5px; }
 .tracker-stats-tables table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; }

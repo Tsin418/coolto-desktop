@@ -125,15 +125,20 @@ test("the copied mark belongs to the number that was copied", async (t) => {
   assert.equal(button().text, "复制会议号 987654321");
 });
 
-test("the button beside a link says what it opens", async (t) => {
+test("the button beside a link says what it opens, and opens it", async (t) => {
+  const opened: string[] = [];
+  (globalThis as any).window.coolto.shell = { openExternal: async (url: string) => { opened.push(url); } };
   const button = async (interviewType: string) => {
     const view = mountSfc(await loadComponent("InterviewItem"), { item: interviewRecord("iv", {
       interviewType, locationOrLink: "https://example.com/1", scheduledAt: new Date(Date.now() + DAY).toISOString(),
     }) });
     t.after(view.unmount);
-    return view.root.byClass("interview-access")[0]!.byTag("button")[0]!.text;
+    const link = view.root.byClass("interview-access")[0]!.byTag("button")[0]!;
+    await link.props.onClick();
+    return link.text.trim();
   };
   assert.equal(await button("video"), "进入会议");
   assert.equal(await button("onsite"), "打开链接", "a map is no meeting");
   assert.equal(await button("assessment"), "打开链接");
+  assert.deepEqual(opened, Array(3).fill("https://example.com/1"));
 });
