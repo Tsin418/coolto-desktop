@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ref } from "vue";
+
+import { projectJobRepository } from "../src/job-assets/repository-projection.js";
+import { filterJds, tuckedAway } from "../src/desktop/renderer/src/job-assets/job-repository-filter.js";
+import { defaultJobRepositoryNavigation } from "../src/desktop/renderer/src/job-assets/job-repository-navigation.js";
+import { useRepositoryNavigation } from "../src/desktop/renderer/src/job-assets/use-repository-navigation.js";
+import { repositoryApplication, repositoryJd } from "./support/job-repository-fixture.js";
+
+const jd = (id: string, value: Record<string, unknown>) => ({ ...repositoryJd(id), ...value });
+/** "open" was saved to apply for, "sent" was applied for with its text, the others came from a table. */
+const snapshot = (ids = ["open", "sent", "bare1", "bare2"]) => projectJobRepository({
+  jds: ids.map((id, index) => jd(id, {
+    title: `岗位 ${id}`, ...(id.startsWith("bare") ? { rawText: "" } : {}),
+    updatedAt: `2026-01-0${9 - (id === "open" ? 8 : index)}T00:00:00.000Z`,
+  })) as never,
+  resumes: [],
+  applications: ids.filter((id) => id !== "open").map((id) => repositoryApplication(`app-${id}`, id, null)) as never,
+});
+const ids = (items: { id: string }[]) => items.map((item) => item.id);
+
+test("the list of all jobs keeps imported applications without a description apart", () => {
+  const { jds } = snapshot();
+  assert.equal(tuckedAway(jds), 2);
+  // The one still to apply for comes first, although the others were touched later.
+  assert.deepEqual(ids(filterJds(jds, "", "")), ["open", "sent"]);
+  assert.deepEqual(ids(filterJds(jds, "", "applied_without_text")), ["bare1", "bare2"]);
+  assert.deepEqual(ids(filterJds(jds, "", "applied")), ["sent", "bare1", "bare2"]);
+});
+
+test("a search finds every job, also from the group kept apart", () => {
+  const { jds } = snapshot();
+  assert.deepEqual(ids(filterJds(jds, "bare2", "")), ["bare2"]);
+  assert.deepEqual(ids(filterJds(jds, "open", "applied_without_text")), ["open"]);
+});
+
+test("nothing is kept apart while there is nothing else to show", () => {
+  const { jds } = snapshot(["bare1", "bare2"]);
+  assert.equal(tuckedAway(jds), 0);
+  assert.equal(filterJds(jds, "", "").length, 2);
+});
+
+test("a job opened from the board is shown although the list keeps it apart", () => {
+  const data = ref(snapshot());
+  const start = { ...defaultJobRepositoryNavigation("jobs"), selectedJdId: "bare2", detailOpen: true };
+  const list = useRepositoryNavigation(start, ref({ jds: [], resumes: [], deliveryResumeFiles: [] }) as typeof data, () => undefined);
+  assert.equal(list.tucked.value, 0);
+  const opened = useRepositoryNavigation(start, data, () => undefined);
+  opened.showJd("bare2");
+  assert.equal(opened.jobFilter.value, "applied_without_text");
+  assert.ok(opened.jds.value.some((item) => item.id === opened.selectedJdId.value));
+  opened.showJd("sent");
+  assert.equal(opened.jobFilter.value, "");
+});

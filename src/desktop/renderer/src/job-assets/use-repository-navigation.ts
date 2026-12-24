@@ -2,8 +2,10 @@ import { computed, ref, watch, type Ref } from "vue";
 
 import type { JobRepositorySnapshot } from "@desktop/types";
 import {
+  appliedWithoutText,
   filterJds,
   filterResumes,
+  tuckedAway,
   type JobFilter,
   type RepositorySort,
   type ResumeFilter,
@@ -42,6 +44,8 @@ export function useRepositoryNavigation(
   const resumes = computed(() =>
     filterResumes(snapshot.value.resumes, query.value, resumeFilter.value, sort.value));
 
+  const tucked = computed(() => tuckedAway(snapshot.value.jds));
+
   function clearFilters(): void {
     query.value = "";
     if (view === "jobs") jobFilter.value = "";
@@ -54,7 +58,9 @@ export function useRepositoryNavigation(
   /** Shows one job or resume whatever is searched for or filtered now; archived ones have a list of their own. */
   function showJd(id: string): void {
     query.value = "";
-    jobFilter.value = snapshot.value.jds.find((jd) => jd.id === id)?.archived ? "archived" : "";
+    const jd = snapshot.value.jds.find((item) => item.id === id);
+    jobFilter.value = jd?.archived ? "archived"
+      : jd && tucked.value && appliedWithoutText(jd) ? "applied_without_text" : "";
     selectJd(id);
   }
 
@@ -84,6 +90,6 @@ export function useRepositoryNavigation(
 
   return {
     clearFilters, detailOpen, jds, jobFilter, query, reasons, resumeFilter, resumes, selectJd, selectResume,
-    selectedJdId, selectedResumeId, showJd, showResume, sort, view,
+    selectedJdId, selectedResumeId, showJd, showResume, sort, tucked, view,
   };
 }
