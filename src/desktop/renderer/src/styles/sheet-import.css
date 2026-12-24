@@ -66,4 +66,4 @@
 
 .tracker-sheet-actions { display: flex; flex: none; gap: 2px; }
 .tracker-sheet-actions button { white-space: nowrap; }
-.tracker-sheet-actions button:disabled { opacity: 0.5; }
+.tracker-sheet-actions button:disabled { opacity: 0.7; }

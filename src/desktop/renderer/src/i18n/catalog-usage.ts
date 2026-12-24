@@ -12,7 +12,7 @@ export const usageMessages: Record<string, string> = {
   "输出": "Output",
   "命中缓存": "From cache",
   "估算金额": "Estimate",
-  "{count} 次没有返回用量": "{count} without counts",
+  "{count} 次没有返回用量": "No counts returned: {count}",
   "{count} 次失败": "{count} failed",
   "服务商没有返回": "Not reported by the service",
   "估算合计 {amount}": "Estimated total {amount}",
