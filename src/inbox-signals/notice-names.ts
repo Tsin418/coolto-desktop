@@ -56,7 +56,11 @@ function sender(text: string): string | undefined {
 
 /** "参加数据分析师的面试" names a job, "参加星河科技的面试" does not. */
 const ROLE_WORD = "(?:师|员|经理|开发|运营|产品|设计|算法|测试|前端|后端|数据|市场|销售|实习生?|助理|顾问|主管|总监|管培生|专家|架构|会计|财务|法务|编辑|策划|代表)";
+/** "录用您为星河科技的平台开发工程师" names the role behind the last "的". */
+const HIRED = "(?:录用|聘用)(?:您|你)?(?:担任|为)\\s*(?:[^，,。；;！!\\n]{0,30}的)?\\s*[「“\"《【]?\\s*";
 const ROLES = [
+  new RegExp(`${HIRED}(${NAME}{2,30}?)[」”"》】]?\\s*(?:岗位|职位|一职|岗(?!位))`, "u"),
+  new RegExp(`${HIRED}(${NAME}{0,20}?${ROLE_WORD})[」”"》】]?(?=[，,。；;！!（(\\s]|$)`, "u"),
   new RegExp(`(?:投递|应聘|申请|面试|竞聘)了?(?:的|我司的?|我们的?)?\\s*[「“"《【]?(${NAME}{2,30}?)[」”"》】]?\\s*(?:岗位|职位|一职|岗(?!位))`, "u"),
   new RegExp(`(?:应聘|面试|申请|投递)?(?:岗位|职位)(?:名称)?\\s*[:：]\\s*[「“"]?(${NAME}{2,30}?)[」”"]?(?=[，。；;\\n]|$)`, "u"),
   new RegExp(`(?:投递|应聘|申请)了?的?(${NAME}{2,30}?)(?:岗位|职位)?的?简历`, "u"),
@@ -67,7 +71,7 @@ const ROLES = [
 ];
 /** "参加视频面试" names how the interview is held, no job. */
 const INTERVIEW_WORDS = /^(?:AI|HR|人事|人力|技术|专业|业务|综合|主管|部门|高管|结构化|视频|电话|语音|远程|线上|线下|现场|初|复|终|初试|复试|群|第?.{1,2}[轮面次]|[上下]一?轮|(?:phone|video|onsite|technical|first|second|final)(?: round)?)的?$/iu;
-const NOT_ROLE = /^(?:未|没|已|更多|其[他它]|多个|的|该|此|本|这个|以下|相关|上述|贵司|我司|我们|一次|在线|本次|线上|this|that|your)|公司$|(?:面试|笔试|测评)$/iu;
+const NOT_ROLE = /^(?:未|没|已|更多|其[他它]|多个|的|该|此|本|这个|以下|相关|上述|贵司|我司|我们|一次|在线|本次|线上|this|that|your)|公司$|员工$|^(?:正式|试用)|(?:面试|笔试|测评)$/iu;
 
 function roleIn(text: string, companyName: string | undefined): string | undefined {
   for (const pattern of ROLES) {

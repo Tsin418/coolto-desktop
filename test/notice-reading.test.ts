@@ -127,3 +127,16 @@ test("an appointment line under the greeting is not the header of the mail", () 
   assert.equal(reading.update?.change === "interview_invited" && reading.update.interview?.interviewType, "video");
   assert.equal(reading.about.roundNumber, 1);
 });
+
+test("the role of an offer is read from the words that say what somebody is hired as", () => {
+  for (const [text, role] of [
+    ["【星河科技】我们决定录用您为星河科技的平台开发工程师。", "平台开发工程师"],
+    ["【星河科技】张同学，恭喜您被录用为 数据运营 岗位，请留意后续邮件。", "数据运营"],
+    ["【星河科技】恭喜您被录用为XX岗位。", "XX"],
+    ["【星河科技】拟录用您为基础架构部的后端开发工程师，欢迎加入。", "后端开发工程师"],
+  ]) {
+    const found = read(text!);
+    assert.deepEqual([found.update?.change, found.names.roleName], ["offer", role], text);
+  }
+  assert.equal(read("【星河科技】恭喜您被录用为正式员工。").names.roleName, undefined);
+});

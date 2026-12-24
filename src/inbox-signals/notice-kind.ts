@@ -31,7 +31,7 @@ const REJECTED = new RegExp([
 /** "很遗憾没能联系上您" is about a call. */
 const MISSED_CALL = /联系[不]?[上到]|接通|致电|回电|打电话|\b(?:reach you|call|voicemail)\b/iu;
 const OFFER = new RegExp([
-  "录用通知|录用意向|录取通知|决定录用|正式录用|被(?:我司|我们|公司)?(?:录用|录取)|录用为|恭喜[您你].{0,10}获得.{0,8}offer|(?:发放|发出|发送).{0,10}(?:offer|录用)",
+  "录用通知|录用意向|录取通知|决定录用|正式录用|被(?:我司|我们|公司)?(?:录用|录取)|录用为|录用[您你](?:为|担任)|恭喜[您你].{0,10}获得.{0,8}offer|(?:发放|发出|发送).{0,10}(?:offer|录用)",
   "\\b(?:pleased|delighted|happy|excited|thrilled) to (?:offer you|extend)\\b|\\boffer letter\\b",
 ].join("|"), "iu");
 /** An offer that is still to come, or a warning about offers. */
