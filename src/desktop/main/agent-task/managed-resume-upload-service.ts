@@ -25,7 +25,7 @@ export interface ManagedResumeUploadOptions {
 interface ResumePrint {
   title: string;
   /** Put in the file name, as the manual export does. */
-  person: string | undefined;
+  person: string | null | undefined;
   pdf: Uint8Array;
   pageCount: number;
 }
