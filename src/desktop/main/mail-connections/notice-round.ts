@@ -16,6 +16,7 @@ export function asNewInterview(update: NoticeUpdate): NoticeUpdate {
  */
 export function updateForRounds(
   update: NoticeUpdate, about: NoticeReading["about"], rounds: readonly InterviewRound[], references: TrackerReferences,
+  deviceZone: string,
 ): NoticeUpdate | null {
   const open = rounds.filter((round) => round.status === "scheduled");
   if (update.change === "interview_changed" || update.change === "interview_canceled") {
@@ -43,7 +44,7 @@ export function updateForRounds(
     const known = { ...told, ...interviewType && interviewType !== "other" ? { interviewType } : {} };
     return { ...update, change: "interview_changed", interview: { ...known, interviewRef: references.interview(untimed.id) } };
   }
-  const instant = resolveInstant(interview.startsAt, interview.timezone);
+  const instant = resolveInstant(interview.startsAt, interview.timezone ?? deviceZone);
   if (same) return same.scheduledAt && resolveInstant(same.scheduledAt, same.timezone) === instant ? update : null;
   return withFreeNumber(update, rounds);
 }

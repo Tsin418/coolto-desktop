@@ -99,7 +99,8 @@ export class NoticeCheckService {
     const { status } = await this.source.applications.getApplication(target.applicationId);
     // A test in the middle of the interviews is a task, no step back.
     const testLater = update.change === "screening" && update.deadline && ["interviewing", "offer"].includes(status);
-    const value = testLater ? { ...update, change: "deadline_only" as const } : updateForRounds(update, about, rounds, references);
+    const value = testLater ? { ...update, change: "deadline_only" as const }
+      : updateForRounds(update, about, rounds, references, this.source.deviceZone);
     return value && { ...value, applicationRef: references.application(target.applicationId) };
   }
 }
