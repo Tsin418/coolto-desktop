@@ -105,3 +105,21 @@ test("the failure is written although the repository is busy for a moment", asyn
   await assert.rejects(service.process("mat_busy"), /请重试/u);
   assert.equal((await repository.get("mat_busy"))?.lifecycleStatus, "failed");
 });
+
+test("a cancel that arrives while the material is still being read is not lost", async () => {
+  const repository = new MemoryMaterialRepository("owner-a");
+  // A retry: the record says "failed", so nothing in it tells a cancel that a job is about to start.
+  await repository.save(record("mat_one", "failed"));
+  const worker = heldWorker();
+  const service = new MaterialOcrService(repository, worker.port);
+  const run = assert.rejects(service.process("mat_one"), /已取消识别/u);
+  await service.cancel("mat_one");
+  await run;
+  assert.deepEqual(worker.jobs, []);
+
+  const again = service.process("mat_one");
+  await until(() => worker.jobs.length === 1);
+  worker.answer();
+  await again;
+  assert.equal((await repository.get("mat_one"))?.lifecycleStatus, "ready");
+});

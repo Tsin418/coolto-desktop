@@ -69,6 +69,8 @@ export class MaterialOcrService {
   #active = false;
   /** Running jobs the user gave up; their result is not kept. */
   readonly #cancelled = new Set<string>();
+  /** How often each material was cancelled: a request still being read learns of it this way. */
+  readonly #cancels = new Map<string, number>();
   readonly #policy: OCRTrustPolicyV1;
   readonly #now: () => string;
   readonly #expiresInMs: number;
@@ -86,7 +88,9 @@ export class MaterialOcrService {
 
   public async process(materialId: string): Promise<MaterialOcrResult> {
     if (this.#closed) throw new Error("OCR 服务已关闭");
+    const cancels = this.#cancels.get(materialId);
     const current = await this.repository.get(materialId);
+    if (this.#cancels.get(materialId) !== cancels) throw new Error(OCR_CANCELLED_MESSAGE);
     if (!current) throw new Error(`Material ${materialId} 不存在`);
     if (this.#closed) throw new Error("OCR 服务已关闭");
     const existingJob = this.#materialJobs.get(current.asset.identity.materialId);
@@ -158,6 +162,7 @@ export class MaterialOcrService {
 
   /** Stops a waiting or running job. One that nothing works on any more is marked as given up. */
   public async cancel(materialId: string): Promise<void> {
+    this.#cancels.set(materialId, (this.#cancels.get(materialId) ?? 0) + 1);
     const jobId = this.#materialJobs.get(materialId);
     if (!jobId) {
       await markOcrAbandoned(this.repository, materialId);
