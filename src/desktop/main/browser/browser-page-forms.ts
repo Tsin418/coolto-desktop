@@ -139,6 +139,12 @@ export class BrowserPageForms {
     this.ports.changed();
   }
 
+  /** The browser window is gone, and with it what was waited for in it. */
+  public closed(): void {
+    this.#waiting.stop();
+    this.guide.stop();
+  }
+
   public reviewed(outcome: ReviewOutcome): void {
     // Everything turned down: the user does not want this form filled.
     if (outcome.acceptedCount === 0) this.ports.consent?.()?.forget();

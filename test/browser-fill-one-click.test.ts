@@ -122,3 +122,19 @@ test("after the answer nothing counts as allowed, so a card for one upload stays
   assert.equal(operator.isWriteAccessGranted(), false);
   assert.equal(gate.isGranted(), false, "nothing was written, so nothing is kept");
 });
+
+test("closing the browser ends the wait for a form", async () => {
+  let looked = 0;
+  const forms = new BrowserPageForms({
+    tabs: () => ({ activeTab: () => ({ id: "t", view: { webContents: {
+      isDestroyed: () => false, getURL: () => FORM, isLoading: () => false } } }), trail: () => [] }) as never,
+    taken: () => false, mayWrite: () => false, handOver: () => undefined, changed: () => undefined,
+  });
+  forms.guide.look = async () => { looked += 1; };
+  forms.guide.view = () => ({ notice: null, form: false });
+  assert.equal(await forms.fillForJob("jd-1"), "no_form");
+  forms.closed();
+  const before = looked;
+  await new Promise((resolve) => setTimeout(resolve, 1_200));
+  assert.equal(looked, before);
+});

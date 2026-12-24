@@ -198,7 +198,7 @@ export class BrowserWindowManager {
 
   public dispose(): void {
     this.#permissionStatus.dispose();
-    this.#forms.guide.stop();
+    this.#forms.closed();
     this.#page.review.dispose();
     this.#agentController.dispose();
     this.#host.dispose();
