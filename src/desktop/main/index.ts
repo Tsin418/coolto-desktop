@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, screen, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, safeStorage, screen, shell } from "electron";
 
 import {
   configureLocalDiagnostics,
@@ -10,6 +10,7 @@ import {
 import { setHostLanguage, systemLanguage } from "./host-language.js";
 import { answerFileDialogsForChecks } from "./check-file-dialogs.js";
 import { registerDesktopIpc } from "./ipc.js";
+import { setJobNetwork } from "./job-search/job-boards.js";
 import { registerBrowserIpc } from "./browser/browser-ipc.js";
 import { denyClientCertificateSelection } from "./browser/browser-client-certificate.js";
 import { ElectronResumeCompilerService } from "./resume-compiler-service.js";
@@ -128,6 +129,7 @@ function createWindow(): void {
   attachRendererCrashRecovery(window, { reload: loadRenderer, askToReload: () => askAfterRepeatedCrash(window) });
 
   const browser = registerBrowserIpc(ipcMain, window);
+  setJobNetwork((url, init) => net.fetch(url, init));
   registerDesktopIpc(ipcMain, window, resumeCompiler, browser.agentController,
     browser.pageOperator, browser.agentStatus, browser);
   mainWindow = window;

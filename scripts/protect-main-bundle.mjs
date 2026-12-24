@@ -23,6 +23,7 @@ const [source, nativeModule] = await Promise.all([
   readFile(join(artifactDirectory, nativeFile)),
 ]);
 assertNoImportOnlyRequires(source);
+assertNoDynamicImports(source);
 const nonce = randomBytes(12);
 const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), nonce);
 const encrypted = Buffer.concat([cipher.update(source), cipher.final(), cipher.getAuthTag()]);
@@ -68,4 +69,10 @@ function assertNoImportOnlyRequires(source) {
       throw new Error(`Import-only dependency was externalized as CommonJS: ${packageName}`);
     }
   }
+}
+
+/** The native loader runs the bundle as a script, where `import("...")` always fails. */
+function assertNoDynamicImports(source) {
+  const found = source.toString("utf8").match(/(?<![\w$.'"`])import\(\s*["'`][^"'`]+["'`]\s*\)/gu);
+  if (found) throw new Error(`The protected bundle cannot load modules later: ${[...new Set(found)].join(", ")}`);
 }

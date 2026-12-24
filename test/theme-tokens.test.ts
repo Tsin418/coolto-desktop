@@ -15,7 +15,9 @@ function files(dir: string): string[] {
   });
 }
 const sources = files(RENDERER).filter((path) => /\.(?:css|vue|ts)$/u.test(path))
-  .map((path) => ({ at: relative(RENDERER, path).replaceAll("\\", "/"), text: readFileSync(path, "utf8") }));
+  .map((path) => ({ at: relative(RENDERER, path).replaceAll("\\", "/"), text: readFileSync(path, "utf8") }))
+  // Windows lists names without regard to case, macOS and Linux do not.
+  .sort((left, right) => left.at < right.at ? -1 : 1);
 
 function hex(body: string, token: string): string {
   const value = new RegExp(`--${token}:\\s*(#[0-9a-f]{6})\\b`, "iu").exec(body)?.[1];
@@ -103,7 +105,8 @@ test("a field without the browser's outline shows the focus in another way", () 
   const NOT_A_CONTROL = /^(?:h2:focus|\.privacy-full-text|\.resume-locked-field|\.tracker-card)$/u;
   const FRAME: Record<string, string> = { ".address": ".omnibox", ".find-input": ".find-bar" };
   const css = sources.filter(({ at }) => /\.(?:css|vue)$/u.test(at))
-    .map(({ text }) => text.replace(/\/\*[\s\S]*?\*\//gu, "")).join("\n");
+    // The first rule of a file must not start with what stands before it.
+    .map(({ text }) => text.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/<\/?style[^>]*>/gu, "}")).join("}");
   const rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/gu)].map(([, names, body]) =>
     ({ names: names!.split(",").map((name) => name.trim().replace(/\s+/gu, " ")), body: body! }));
   const focus = rules.flatMap(({ names, body }) =>
