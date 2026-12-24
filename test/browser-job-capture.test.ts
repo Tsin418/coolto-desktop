@@ -121,3 +121,10 @@ test("only the toolbar of the browser window may ask, and only for what a person
   call("browser-jobs:open-in-app", "jd0");
   assert.deepEqual(requests, [{ kind: "open-job", jdId: "jd0" }]);
 });
+
+test("a card on one line does not repeat the name and the place", async () => {
+  const links = LIST.map((link) => ({ ...link, card: `${link.text} 上海 20K-35K`, company: "" }));
+  const { capture } = setup({ snapshot: snapshot({ url: `${SITE}/search?q=x`, title: "搜索结果", headings: [], text: "搜索结果" }), links });
+  const [first] = (await capture.read()).jobs;
+  assert.deepEqual([first!.title, first!.location, first!.facts], ["数据分析师", "上海", "20K-35K"]);
+});

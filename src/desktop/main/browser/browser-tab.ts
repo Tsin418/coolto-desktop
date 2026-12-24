@@ -107,15 +107,14 @@ export class BrowserTab {
       this.#setPhase("failed");
     });
     contents.on("did-navigate-in-page", this.onChange);
-    contents.on("dom-ready", () => {
-      if (!this.#showingErrorPage) this.#setPhase("dom-ready");
-    });
+    contents.on("dom-ready", () => { if (!this.#showingErrorPage) this.#setPhase("dom-ready"); });
     contents.on("did-finish-load", () => {
-      if (!this.#showingErrorPage) this.#setPhase("complete");
+      if (this.#showingErrorPage) return;
+      this.#setPhase("complete");
+      // What a new tab shows may have changed while its page was still on the way.
+      this.refreshHomeTask();
     });
-    contents.on("did-stop-loading", () => {
-      if (!this.#showingErrorPage) this.#setPhase("complete");
-    });
+    contents.on("did-stop-loading", () => { if (!this.#showingErrorPage) this.#setPhase("complete"); });
     contents.on("page-title-updated", this.onChange);
     contents.on("page-favicon-updated", (_event, favicons) => {
       this.#favicon.update(contents.getURL(), favicons);

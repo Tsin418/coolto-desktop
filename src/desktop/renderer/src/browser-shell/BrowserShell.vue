@@ -144,7 +144,7 @@ function reportHeight(): void {
       @dismiss-permission-notice="shell.dismissPermissionNotice()">
       <template #toolbar-end>
         <BrowserPageTools v-if="canHandOffPage" :jobs-open="jobsOpen"
-          :form="Boolean(state.pageForm?.form)" @fill="shell.fillPageForm()"
+          :form="!state.pageForm?.form ? null : state.pageForm.notice ? 'quiet' : 'main'" @fill="shell.fillPageForm()"
           @jobs="pageJobs.toggle()" @menu="shell.openPageMenu()" />
         <BrowserDownloadTrigger ref="downloadTriggerRef" :downloads="state.downloads"
           :open="state.downloadPopoverOpen"

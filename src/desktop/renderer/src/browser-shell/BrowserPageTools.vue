@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { BookmarkPlus, ChevronDown, MessageSquare, SquarePen } from "@lucide/vue";
 
-defineProps<{ jobsOpen: boolean; form: boolean }>();
+defineProps<{ jobsOpen: boolean; form: "main" | "quiet" | null }>();
 const emit = defineEmits<{ jobs: []; menu: []; fill: [] }>();
 </script>
 
 <template>
-  <button v-if="form" class="page-tool main" type="button" :title="$t('用你的资料填写这张申请表，每一项由你核对，提交由你自己点')" @click="emit('fill')">
+  <button v-if="form" class="page-tool" :class="form" type="button" :title="$t('用你的资料填写这张申请表，每一项由你核对，提交由你自己点')" @click="emit('fill')">
     <SquarePen :size="16" :stroke-width="1.8" aria-hidden="true" /><span>{{ $t('帮我填这张表') }}</span>
   </button>
   <button class="page-tool" type="button" :aria-expanded="jobsOpen" :title="$t('把这个页面上的岗位存进岗位库')" @click="emit('jobs')">

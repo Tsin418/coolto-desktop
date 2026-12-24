@@ -33,7 +33,7 @@ watch(busy, async (now, before) => {
           <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" /></label>
         </div>
         <p class="job-panel-facts">
-          {{ view.job.requirementLines ? $tf('认出 {count} 条岗位要求，会和岗位描述一起保存。', { count: view.job.requirementLines }) : $t('没有认出单独的岗位要求，岗位描述会原样保存。') }}
+          {{ view.job.requirementLines ? $tf('认出 {count} 条职责和要求，会和岗位描述一起保存。', { count: view.job.requirementLines }) : $t('没有认出单独的岗位要求，岗位描述会原样保存。') }}
           <template v-if="view.job.notice">{{ $t(view.job.notice) }}</template>
         </p>
         <div class="job-panel-actions">

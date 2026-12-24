@@ -15,7 +15,7 @@ export const browserJobsMessages: Record<string, string> = {
   "把这个页面上的岗位存进岗位库": "Save the jobs on this page to your job library",
   "用对话处理这个页面": "Use this page in the chat",
   "正在读取这个页面…": "Reading this page…",
-  "认出 {count} 条岗位要求，会和岗位描述一起保存。": "Found {count} {count|requirement|requirements}. They are saved with the job description.",
+  "认出 {count} 条职责和要求，会和岗位描述一起保存。": "Found {count} {count|requirement|requirements}. They are saved with the job description.",
   "没有认出单独的岗位要求，岗位描述会原样保存。": "Found no separate requirements. The job description is saved as it is.",
   "保存岗位": "Save job",
   "补全已保存的岗位": "Complete the saved job",

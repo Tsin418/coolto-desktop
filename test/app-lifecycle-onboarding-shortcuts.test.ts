@@ -40,7 +40,7 @@ function shell(platform: string, calls: string[]) {
     activeView: ref("chat"),
     agentTaskFocusRequest: ref(),
     browserPageHandoff: ref(),
-    desktopApi: { platform, calendar: { onOpenInterview: () => () => undefined } },
+    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, calendar: { onOpenInterview: () => () => undefined } },
     createChat: async () => { calls.push("createChat"); },
     selectChat: async () => undefined,
     openPrimaryView: () => undefined,

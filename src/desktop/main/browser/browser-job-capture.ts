@@ -121,8 +121,11 @@ function linesOf({ required, preferred }: Pick<JobPage, "required" | "preferred"
   return required.length + preferred.length;
 }
 
-function factsOnCard({ card, company, location }: OpenPageLink): string {
-  return card.split("\n").filter((line) => line !== company && line !== location).join(" · ").slice(0, 120);
+function factsOnCard({ title, card, company, location }: OpenPageLink): string {
+  // Some sites put the whole card on one line, which starts with the name shown before it.
+  const rest = card.split("\n").map((line) => line.includes(title)
+    ? line.replace(title, " ").split(/\s+/u).filter((word) => word !== company && word !== location).join(" ").trim() : line);
+  return rest.filter((line) => line && line !== company && line !== location).join(" · ").slice(0, 120);
 }
 
 function cardForm({ title, company, location, url, card }: OpenPageLink): JdFormInput {
