@@ -3,7 +3,7 @@
  * candidates, or a name that could be anything, the field stays empty for the user to fill in.
  */
 import {
-  employerBesideTitle, employerNamedTwice, headlineEmployer, legalCompanyName, splitHiring, writesForSomebody,
+  employerBesideTitle, employerNamedTwice, headlineEmployer, joinedEmployer, legalCompanyName, splitHiring, writesForSomebody,
 } from "./posting-employer.js";
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
 import { englishPlace } from "./posting-place-en.js";
@@ -43,8 +43,11 @@ export function readJdTextHints(rawText: string): JdTextHints {
   const lines = postingLines(rawText);
   const head = headOf(lines);
   const titles = titlesOf(lines, head);
-  const title = titles.length === 1 ? titles[0]! : undefined;
-  const company = companyOf(lines, head, title);
+  const only = titles.length === 1 ? titles[0]! : undefined;
+  const stated = companyOf(lines, head, only);
+  const joined = stated || !only ? undefined : joinedEmployer(only);
+  const title = joined?.role ?? only;
+  const company = stated ?? joined?.employer;
   const location = placeOf(lines, head);
   const sourceUrl = /https?:\/\/[^\s<>"'，。；）)】]+/iu.exec(rawText)?.[0];
   return {
@@ -127,7 +130,7 @@ function companyOf(lines: readonly string[], head: readonly string[], title: str
 }
 
 function placeOf(lines: readonly string[], head: readonly string[]): string | undefined {
-  const short = (value: string) => value.length <= 80 && !/[。！？!?]/u.test(value) && withoutFacts(`${value} |`) !== "" || Boolean(placeIn(value));
+  const short = (value: string) => value.length <= 80 && !/[。！？!?]/u.test(value) && withoutFacts(`${value} |`) !== "" || Boolean(placeIn(value)) || /^(?:远程|remote)$/iu.test(value);
   const beside = labelled(head, PLACE, undefined).filter(short)[0];
   if (beside) return beside;
   const pinned = head.map((line) => /^\s*📍\s*(.{2,40})$/u.exec(line)?.[1]?.trim()).find(Boolean);

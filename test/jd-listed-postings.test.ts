@@ -59,3 +59,13 @@ test("a message of a chat group names its employer and its job", () => {
   assert.deepEqual([hints.title, hints.company, hints.location], ["后端开发工程师", "蓝鲸科技", "上海"]);
   assert.equal(readJdTextHints("我们团队招产品经理，欢迎推荐").company, undefined);
 });
+
+test("an employer joined to the job name, as text read from a picture is, gets its own field", () => {
+  const hints = readJdTextHints("蓝鲸科技产品运营实习生\n工作地点: 上海\n岗位职责:\n1、 整理用户反馈");
+  assert.deepEqual([hints.company, hints.title], ["蓝鲸科技", "产品运营实习生"]);
+  for (const title of ["金融科技产品经理", "投资银行分析师", "高级科技产品经理"]) {
+    assert.equal(readJdTextHints(`${title}\n任职要求\n1、本科`).title, title);
+  }
+  const remote = splitPostings("招聘岗位：\n一、数据分析实习生（远程，1人）\n二、品牌运营实习生（杭州，1人）");
+  assert.equal(readJdTextHints(remote[0]!.text).location, "远程");
+});

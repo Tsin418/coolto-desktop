@@ -35,6 +35,15 @@ export function splitHiring(line: string): { employer: string; role: string } | 
   return at && isRoleName(at[1]!) ? { employer: at[2]!, role: at[1]! } : undefined;
 }
 
+/** Words that describe the work, not who hires: "金融科技产品经理" names no employer. */
+const FIELD = /^(?:金融|信息|互联网|人工智能|教育|汽车|医疗|消费|企业|前沿|高级|资深|投资|商业|私人|零售|对公|硬|数字|.{0,2}(?:高级|资深))/u;
+
+/** Text read from a screenshot loses the space: "蓝鲸科技产品运营实习生". */
+export function joinedEmployer(line: string): { employer: string; role: string } | undefined {
+  const [, employer = "", role = ""] = /^([\p{Script=Han}A-Za-z]{2,10}?(?:科技|集团|公司|银行|证券|资本|传媒|股份))(?![部类线组])(.{3,30})$/u.exec(line) ?? [];
+  return employer && !FIELD.test(employer) && !NOBODY.test(employer) && isRoleName(role) ? { employer, role } : undefined;
+}
+
 /** "云帆科技2027届校园招聘正式启动": the headline of a recruiting article names the employer. */
 export function headlineEmployer(line: string): string | undefined {
   const name = /^[【\[]?([\p{Script=Han}A-Za-z]{2,16}?)[】\]]?\s*(?:(?:20)?\d{2}\s*[年届])?\s*(?:春季|秋季|暑期|寒假|校园|社会|日常)*(?:实习生?)?(?:校园招聘|校招|招聘|招募)(?:正式|公告|启事|简章|启动|开启|开始|来啦|啦|了|！|!|\s)*$/u.exec(line.trim())?.[1];

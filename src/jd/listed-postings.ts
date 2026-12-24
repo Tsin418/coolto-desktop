@@ -52,7 +52,7 @@ function entryOf(line: string, at: number): Entry | undefined {
   const [head = "", aside = ""] = /^([^（(：:|｜\t]+)(?:[（(]([^）)]*)[）)])?/u.exec(text)?.slice(1) ?? [];
   const title = nameIn(head);
   if (!title) return undefined;
-  const place = ZH_PLACES.exec(aside)?.[0];
+  const place = ZH_PLACES.exec(aside)?.[0] ?? /远程/u.exec(aside)?.[0];
   // What the brackets say about the job itself stays part of its name.
   const marked = aside && !place && !/\d\s*[人名]/u.test(aside) ? `${title}（${aside}）` : title;
   return { at, title: marked, place };
