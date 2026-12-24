@@ -184,6 +184,7 @@ export class LocalSyncStore {
       `);
       this.mergeLocalPayload?.clear?.();
     });
+    this.#entities.forget();
   }
 }
 

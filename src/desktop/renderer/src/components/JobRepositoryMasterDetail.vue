@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import type {
   ApplicationCreateInput,
   DeliveryResumeFile,
@@ -27,7 +28,9 @@ defineProps<{
   selectedListId: string | undefined;
   deliveryBusy: boolean;
   noApply?: boolean | undefined;
+  listKey?: string | undefined;
 }>();
+const list = ref<InstanceType<typeof JobRepositoryAssetList>>();
 const emit = defineEmits<{
   selectJd: [id: string];
   selectResume: [id: string];
@@ -78,8 +81,10 @@ function trackResume(resume: JobRepositoryResume): void {
 
 <template>
   <div class="repository-layout">
-    <aside class="repository-list-pane app-scrollbar">
+    <aside class="repository-list-pane app-scrollbar" @scroll.passive="list?.scrolled($event)">
       <JobRepositoryAssetList
+        ref="list"
+        :list-key="listKey"
         :view="view"
         :jds="jds"
         :resumes="resumes"
