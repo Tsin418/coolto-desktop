@@ -79,6 +79,20 @@ export function parseMail(value: unknown): { jdId: string; to: string | null; su
   };
 }
 
+/**
+ * A reply goes to whoever the user names, so only one plain address passes: nothing a mail program
+ * could read as more recipients, fields or files.
+ */
+export function parseReplyMail(value: unknown): { to: string; subject: string; body: string } {
+  const record = object(value, ["to", "subject", "body"]);
+  const to = record.to === null ? "" : text(record.to, 254, "收件邮箱无效").trim();
+  if (to && !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/u.test(to)) throw new Error("收件邮箱无效");
+  return {
+    to, subject: text(record.subject, MAX_SUBJECT, "邮件标题太长").replace(/\s+/gu, " "),
+    body: text(record.body, MAX_BODY, "内容太长，不能超过 10000 个字符"),
+  };
+}
+
 function way(value: unknown): ApplyWay {
   if (!isApplyWay(value)) throw new Error("投递方式无效");
   return value;

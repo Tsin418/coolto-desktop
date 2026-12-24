@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Bell, BellOff, Pencil } from "@lucide/vue";
+import { Bell, BellOff, MessageSquareReply, Pencil } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ApplicationOffer } from "@desktop/types";
 import { offerKey } from "../../../../tracker/deadlines";
+import { openReply } from "../reply/open-reply";
 import { useInterviewReminderSwitch } from "../tracker/interview-reminder-switch";
 import { trackerNow } from "../tracker/tracker-clock";
 import { dayText, OFFER_DECISION_LABELS, replyByLabel, monthlyLabel, salaryLabel, totalLabel, yearlyLabel } from "../tracker/offer-labels";
@@ -44,6 +45,8 @@ const rows = computed(() => {
   <section class="offer-section" :aria-label="$t('Offer 内容')">
     <header>
       <strong>Offer</strong>
+      <button v-if="open" type="button" class="offer-reply" data-testid="offer-reply" @click="openReply({ applicationId })">
+        <MessageSquareReply :size="13" aria-hidden="true" />{{ $t('写回复') }}</button>
       <button type="button" @click="$emit('edit')"><Pencil :size="13" aria-hidden="true" />{{ offer ? $t('修改') : $t('填写') }}</button>
     </header>
     <dl v-if="rows.length" class="tracker-detail-list">

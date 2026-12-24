@@ -15,6 +15,6 @@ export function createDemoApplyApi(): DesktopApi["apply"] {
       },
     }),
     saveMessage: async () => undefined, saveChoice: async () => undefined, copyExport: async () => undefined, cancelWrite: async () => undefined,
-    saveDelivery: readOnly, write: readOnly, exportResume: readOnly, showExport: readOnly, openMail: readOnly,
+    saveDelivery: readOnly, write: readOnly, exportResume: readOnly, showExport: readOnly, openMail: readOnly, openReplyMail: readOnly,
   };
 }

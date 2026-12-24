@@ -6,7 +6,6 @@ import { translateSentences } from "../i18n/host-sentences";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
 import { interviewMaterials, jobWithText } from "./interview-materials";
-import { STATUS_LABELS } from "../tracker/application-labels";
 import { listAllApplications } from "../tracker/use-application-tracker";
 import { fullTime, roleOf, roundLabel } from "./today-text";
 
@@ -72,29 +71,6 @@ export async function interviewPrep(
     ...saved ? { job: { jdId: saved.id, title: roleOf(application), action: "discuss" as const } } : {},
     ...materials.resume ? { resume: materials.resume } : {},
   };
-}
-
-/** Two wordings to send by hand; nothing runs in the background. */
-export async function followUpRequest(applicationId: string): Promise<string> {
-  const [application, detail] = await Promise.all([
-    desktopApi.applications.get(applicationId), desktopApi.tracker.detail(applicationId),
-  ]);
-  const last = detail.interviews
-    .filter((item) => item.status !== "canceled" && item.scheduledAt && Date.parse(item.scheduledAt) <= Date.now())
-    .sort((left, right) => Date.parse(right.scheduledAt!) - Date.parse(left.scheduledAt!))[0];
-  const { contact } = application as { contact?: string | null };
-  const request = [
-    translateFormat("请帮我给「{company}」写一句跟进，问问岗位「{title}」的进展。", {
-      company: plainPageTitle(application.companyName), title: plainPageTitle(roleOf(application)),
-    }),
-    ...application.appliedAt ? [translateFormat("投递日期：{date}", { date: fullDay(application.appliedAt) })] : [],
-    translateFormat("现在的阶段：{stage}", { stage: STATUS_LABELS[application.status] }),
-    ...last ? [translateFormat("最近一次面试：{round}，{time}", { round: roundLabel(last), time: fullTime(last.scheduledAt!) })] : [],
-    ...last?.interviewer ? [translateFormat("面试官：{name}", { name: plainPageTitle(last.interviewer) })] : [],
-    ...contact ? [translateFormat("联系人：{name}", { name: plainPageTitle(contact) })] : [],
-    `\n${translate("请给两版：一版是能直接发的微信短句，不超过 60 字；一版是带标题的邮件。只写上面的事实，语气自然有礼貌。不用建后台任务，也不用发送，我自己发。")}`,
-  ].join("\n");
-  return labelled(request, { line: "写跟进：{what}", doing: "写跟进", company: application.companyName, role: roleOf(application) });
 }
 
 function nextOrLast(interviews: readonly InterviewRound[]): InterviewRound | undefined {

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Bell, BellOff, Copy, Video } from "@lucide/vue";
+import { Bell, BellOff, Copy, MessageSquareReply, Video } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { InterviewRound } from "@desktop/types";
 import { meetingAccess } from "../../../../tracker/meeting-link.js";
 import type { TodayInterview } from "../../../../tracker/today-agenda.js";
 import { translateFormat } from "../i18n/locale";
+import { openReply } from "../reply/open-reply";
 import { staleCalendarFile } from "../tracker/calendar-export";
 import { interviewTimeLabel } from "../tracker/tracker-child-summary";
 import TodaySection from "./TodaySection.vue";
@@ -66,6 +67,9 @@ const clash = (item: TodayInterview, now: number) => item.clash &&
         <button type="button" class="small-secondary-button"
           @click="$emit('prepare', item.application.id, item.interview.id)">
           {{ item.interview.interviewType === 'assessment' ? $t('准备笔试') : $t('准备面试') }}</button>
+        <button type="button" class="small-secondary-button" data-testid="today-reply"
+          @click="openReply({ applicationId: item.application.id, interviewId: item.interview.id })">
+          <MessageSquareReply :size="14" aria-hidden="true" />{{ $t('写回复') }}</button>
         <button type="button" class="today-icon" :disabled="busy.has(item.interview.id)"
           :aria-pressed="!muted.has(item.interview.id)" :aria-label="$t('面试前提醒我')"
           :title="$t(muted.has(item.interview.id) ? '提醒已关，点一下打开' : '面试前 1 天和 1 小时提醒，点一下关掉')"

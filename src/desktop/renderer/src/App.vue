@@ -11,6 +11,7 @@ import AppMainWorkspace from "./app/AppMainWorkspace.vue";
 import ApplyNotices from "./app/ApplyNotices.vue";
 import ApplySheet from "./app/ApplySheet.vue";
 import ShellNotice from "./app/ShellNotice.vue";
+import ReplyHost from "./reply/ReplyHost.vue";
 import { useAppLifecycle } from "./app/use-app-lifecycle";
 import { useAppShell } from "./app/use-app-shell";
 import ResumePreviewChoiceDialog from "./components/ResumePreviewChoiceDialog.vue";
@@ -82,6 +83,14 @@ const onboarding = useOnboarding(shell);
 
 const applySummary = applyQueue.summary;
 
+/** A chat of its own for revising a reply; unsaved edits of the page are asked about first. */
+function newReplyChat(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!shell.chatFree()) return resolve(false);
+    guardNavigation(async () => resolve(await createChat()));
+  });
+}
+
 function restartTour(): void {
   closeSettings();
   guardNavigation(onboarding.restart);
@@ -147,6 +156,7 @@ function restartTour(): void {
       </Transition>
       <ApplyNotices :shell="shell" />
       <ShellNotice :shell="shell" @back="guardNavigation(showChat)" />
+      <ReplyHost v-if="!onboarding.blocking.value" :api="desktopApi" :new-chat="newReplyChat" />
       <Transition name="overlay-fade">
         <ConversationDialog
           v-if="dialog"

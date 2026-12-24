@@ -24,7 +24,7 @@ const detail = (id?: string) => ({
 } };
 
 const at = (path: string) => import(`../src/desktop/renderer/src/${path}`);
-const { followUpRequest, interviewPrep, interviewPrepRequest } = await at("today/today-chat-requests.js");
+const { interviewPrep, interviewPrepRequest } = await at("today/today-chat-requests.js");
 const { setLocale } = await at("i18n/locale.js");
 const { shownFor } = await at("chat/request-label.js");
 
@@ -72,23 +72,12 @@ test("without an interview it asks for questions only", async () => {
     "投递用的简历：「后端版」。回答前先读这条消息引用的这份简历，只读这一份。");
 });
 
-test("a follow-up brings the facts and asks for two wordings, with no task and no sending", async () => {
-  fill();
-  const text: string = await followUpRequest("a");
-  assert.match(text, /「星河科技」写一句跟进.*「前端工程师」/u);
-  assert.match(text, /投递日期：2026-12-01/u);
-  assert.match(text, /现在的阶段：面试\n/u);
-  assert.match(text, /最近一次面试：第 1 轮 · 技术面试，/u);
-  assert.match(text, /面试官：王工/u);
-  assert.match(text, /微信短句.*邮件.*不用建后台任务.*我自己发/u);
-});
-
 test("in English only what the user wrote stays Chinese", async () => {
   fill();
   setLocale("en-US");
   try {
     const own = /[「“][^」”]*[」”]|问了缓存一致性|他们很看重 SQL|数据分析|李敏|王工/gu;
-    for (const text of [await interviewPrepRequest("a", "second"), await followUpRequest("a")]) {
+    for (const text of [await interviewPrepRequest("a", "second")]) {
       assert.doesNotMatch(text.replace(own, ""), /\p{Script=Han}/u, text);
     }
   } finally { setLocale("zh-CN"); }

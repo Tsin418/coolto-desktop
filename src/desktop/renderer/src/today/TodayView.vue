@@ -40,8 +40,6 @@ const emit = defineEmits<{
   openChat: [];
   /** Opens a chat that prepares this interview. */
   prepareInterview: [applicationId: string, interviewId: string];
-  /** Opens a chat that writes one follow-up for this application. */
-  writeFollowUp: [applicationId: string];
   /** Opens the dialog that takes a pasted mail, SMS or chat message, or checks one found in a mailbox. */
   pasteNotice: [found?: { id: string; text: string }];
 }>();
@@ -120,7 +118,7 @@ function go(): void {
         <div id="today-held" class="today-held" tabindex="-1">
           <HeldSubmissions :api="desktopApi" @open-page="openPage" @count="$event !== data!.held.length && load()" /></div>
         <TodayFollowUps :items="agenda.followUps" :busy="busy" @open="emit('openApplication', $event)"
-          @write="emit('writeFollowUp', $event)" @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
+          @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
         <TodayCompanyNews @open="emit('findJobs')" />
         <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :reasons="data!.reasons"
           @apply="emit('apply', $event)" @apply-many="emit('applyMany', $event)" @all="emit('myJobs')" />

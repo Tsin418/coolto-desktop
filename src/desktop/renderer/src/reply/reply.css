@@ -1,0 +1,24 @@
+.reply-dialog { width: min(640px, calc(100vw - 40px)); }
+.reply-dialog .loop-form { gap: 14px; margin-top: 16px; }
+.reply-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.reply-switches { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.reply-switches > div { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--surface-strong); }
+.reply-kinds button, .reply-switches button { min-height: 30px; padding: 4px 11px; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--text-soft); font-size: .8125rem; cursor: pointer; }
+.reply-switches button { border-color: transparent; }
+.reply-kinds button[aria-pressed="true"] { border-color: var(--border-strong); background: var(--surface-strong); color: var(--text); font-weight: 600; }
+.reply-switches button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; }
+.reply-field textarea { padding: 10px 11px; line-height: 1.55; resize: vertical; }
+.reply-field input, .reply-time input { min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit; }
+.reply-times .reply-time { display: flex; align-items: center; gap: 6px; }
+.reply-times .loop-inline-action { justify-self: start; margin: 0; }
+.reply-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .8125rem; }
+.loop-form .reply-checks label { display: inline-flex; align-items: center; gap: 7px; color: var(--text); }
+.reply-note { margin: 0; color: var(--text-soft); font-size: .8125rem; }
+.reply-sent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; font-size: .8125rem; }
+.reply-sent > svg { flex: none; color: var(--success); }
+.reply-dialog .loop-dialog-actions { flex-wrap: wrap; }
+.reply-revise { margin-right: auto; }
+.reply-dialog .dialog-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.offer-section header .offer-reply { margin-left: auto; }

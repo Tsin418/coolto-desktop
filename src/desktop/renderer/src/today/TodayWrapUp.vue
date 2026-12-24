@@ -3,6 +3,7 @@ import { computed, shallowRef } from "vue";
 
 import type { ApplicationRecord } from "@desktop/types";
 import type { OfferWrapUp } from "../../../../tracker/offer-wrap-up.js";
+import { openReply } from "../reply/open-reply";
 import TodaySection from "./TodaySection.vue";
 import { jobName, roundLabel, timeLabel } from "./today-text";
 
@@ -53,6 +54,8 @@ function closeAll(event: MouseEvent): void {
         <p><span>{{ $t('另一个 Offer 还没答复') }}</span></p>
       </div>
       <div class="today-actions">
+        <button type="button" class="today-text-button" @click="openReply({ applicationId: item.id, kind: 'decline' })">
+          {{ $t('写婉拒回复') }}</button>
         <button type="button" class="small-secondary-button" :disabled="busy.has(item.id)"
           @click="$emit('close', [item], [])">{{ $t('记为已婉拒') }}</button>
       </div>
@@ -63,6 +66,9 @@ function closeAll(event: MouseEvent): void {
         <p><span>{{ timeLabel(item.start, now) }}</span><span>{{ roundLabel(item.interview) }}</span></p>
       </div>
       <div class="today-actions">
+        <button type="button" class="today-text-button"
+          @click="openReply({ applicationId: item.application.id, interviewId: item.interview.id, kind: 'withdraw' })">
+          {{ $t('写退出说明') }}</button>
         <button type="button" class="small-secondary-button" :disabled="busy.has(item.interview.id)"
           @click="$emit('close', [], [item])">{{ $t('取消这场面试') }}</button>
       </div>

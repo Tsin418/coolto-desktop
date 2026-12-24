@@ -152,7 +152,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
     },
     apply: {
       get: unavailable, saveMessage: unavailable, saveChoice: unavailable, saveDelivery: unavailable, write: unavailable, copyExport: unavailable,
-      cancelWrite: unavailable, exportResume: unavailable, showExport: unavailable, openMail: unavailable,
+      cancelWrite: unavailable, exportResume: unavailable, showExport: unavailable, openMail: unavailable, openReplyMail: unavailable,
     },
     answers: { list: unavailable, save: unavailable, remove: unavailable, draft: unavailable },
     originalFiles: { saveCopy: unavailable, openCopy: unavailable, showCopy: unavailable },

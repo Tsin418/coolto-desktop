@@ -5,6 +5,7 @@ import { computed } from "vue";
 import type { Reminder } from "@desktop/types";
 import { taskName } from "../../../../tracker/deadlines.js";
 import type { TodayDeadline, TodayJob } from "../../../../tracker/today-agenda.js";
+import { openReply } from "../reply/open-reply";
 import TodaySection from "./TodaySection.vue";
 import { clockLabel, dayLabel, jobName } from "./today-text";
 
@@ -46,6 +47,8 @@ const due = computed(() => props.deadlines.flatMap((item) => "job" in item ? [it
           <p v-else><b>{{ $tf('Offer {day}前要答复', { day: dayLabel(item.at, now) }) }}</b></p>
         </div>
         <div class="today-actions">
+          <button v-if="item.application.status === 'offer'" type="button" class="small-secondary-button" data-testid="deadline-reply"
+            @click="openReply({ applicationId: item.application.id })">{{ $t('写回复') }}</button>
           <button v-if="item.deadline.reminder" type="button" class="small-secondary-button"
             :disabled="busy.has(item.deadline.reminder.id)" @click="$emit('finish', item.deadline.reminder)">{{ $t('完成') }}</button>
           <button v-else type="button" class="small-secondary-button" @click="$emit('open', item.application.id)">{{ $t('查看 Offer') }}</button>

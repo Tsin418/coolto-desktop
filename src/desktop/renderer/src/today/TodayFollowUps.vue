@@ -4,13 +4,14 @@ import { computed, shallowRef } from "vue";
 
 import type { ApplicationRecord } from "@desktop/types";
 import { DEFAULT_FOLLOW_UP_DAYS, STALE_DAYS, type FollowUpDays, type TodayFollowUp } from "../../../../tracker/today-follow-up.js";
+import { openReply } from "../reply/open-reply";
 import { followUpDays, setFollowUpDays } from "./follow-up-days";
 import TodaySection from "./TodaySection.vue";
 import { jobName } from "./today-text";
 
 const SHOWN = 5;
 const props = defineProps<{ items: TodayFollowUp[]; busy: ReadonlySet<string> }>();
-const emit = defineEmits<{ open: [applicationId: string]; write: [applicationId: string]; followed: [applications: ApplicationRecord[]]; giveUp: [applications: ApplicationRecord[]] }>();
+const emit = defineEmits<{ open: [applicationId: string]; followed: [applications: ApplicationRecord[]]; giveUp: [applications: ApplicationRecord[]] }>();
 
 /** Rows ticked to be noted as followed up together; only those still listed count. */
 const ticked = shallowRef<ReadonlySet<string>>(new Set());
@@ -70,7 +71,8 @@ function change(key: keyof FollowUpDays, event: Event): void {
         <p><span>{{ $tf(QUIET[item.stage], { count: item.days }) }}</span></p>
       </div>
       <div class="today-actions">
-        <button type="button" class="small-secondary-button" @click="$emit('write', item.application.id)">{{ $t('写一句跟进') }}</button>
+        <button type="button" class="small-secondary-button" data-testid="today-follow-up"
+          @click="openReply({ applicationId: item.application.id, kind: 'follow_up' })">{{ $t('写一句跟进') }}</button>
         <button type="button" class="small-secondary-button" :disabled="busy.has(item.application.id)"
           @click="$emit('followed', [item.application])">{{ $t('已跟进') }}</button>
         <button type="button" class="small-secondary-button" :disabled="busy.has(item.application.id)"

@@ -8,9 +8,10 @@ import { companyReferral } from "../../../apply/referral.js";
 import { parseSelectedFile } from "../../../files/parse-selected-file.js";
 import { verifyResumePdfIntegrity } from "../../../resume/export/pdf-integrity.js";
 import type { ResumePdfCompiler } from "../../../resume/export/types.js";
+import { mailDraftLink } from "../../shared/mail-draft-link.js";
 import type { UserServices } from "../user-services-contract.js";
 import {
-  parseChoice, parseDelivery, parseExport, parseId, parseMail, parseMessage, parseWrite,
+  parseChoice, parseDelivery, parseExport, parseId, parseMail, parseMessage, parseReplyMail, parseWrite,
 } from "./apply-ipc-validation.js";
 import { ApplyResumeExports } from "./apply-resume-exports.js";
 import { ApplyService } from "./apply-service.js";
@@ -18,7 +19,7 @@ import { copyFileToClipboard } from "./copy-file-to-clipboard.js";
 
 export const APPLY_IPC_CHANNELS = [
   "apply:get", "apply:save-message", "apply:save-choice", "apply:save-delivery", "apply:write", "apply:cancel-write",
-  "apply:export-resume", "apply:show-export", "apply:copy-export", "apply:open-mail",
+  "apply:export-resume", "apply:show-export", "apply:copy-export", "apply:open-mail", "apply:open-reply-mail",
 ] as const;
 
 type Services = Pick<UserServices, "applyDrafts" | "jds" | "profiles" | "experiences" | "resumes" | "deliveryResumeFiles" | "applications">;
@@ -65,6 +66,12 @@ export function registerApplyIpc(
     const { jdId, to, subject, body } = parseMail(raw);
     return (await service()).openMail(jdId, to, subject, body);
   });
+  ipcMain.handle("apply:open-reply-mail", async (_event, raw: unknown) => {
+    const { to, subject, body } = parseReplyMail(raw);
+    const { url, withBody } = mailDraftLink(subject, body, to);
+    await openMailProgram(url);
+    return { withBody };
+  });
 }
 
 function createService(current: Services): ApplyService {
@@ -81,9 +88,13 @@ function createService(current: Services): ApplyService {
     referralBefore: async (company) =>
       companyReferral((await current.applications.listApplications({ limit: 500 })).items, company),
     model: () => createConfiguredModelDependencies({ modelId: "" }),
-    openMail: (url) => shell.openExternal(url).catch(() => {
-      throw new Error("没能打开邮件程序。可以把收件人、标题和正文复制到网页邮箱里发送");
-    }),
+    openMail: openMailProgram,
+  });
+}
+
+function openMailProgram(url: string): Promise<void> {
+  return shell.openExternal(url).catch(() => {
+    throw new Error("没能打开邮件程序。可以把收件人、标题和正文复制到网页邮箱里发送");
   });
 }
 
