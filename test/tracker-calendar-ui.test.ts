@@ -174,6 +174,31 @@ test("the calendar menu of an interview works without and with a system calendar
   assert.deepEqual(chosen, [["open", "iv-1"], ["save", "iv-1"], ["sync", "iv-1"]]);
 });
 
+test("an upcoming interview has a switch for its reminders", async (t) => {
+  const muted: string[] = [];
+  (globalThis as any).window.coolto.tracker.mutedInterviews = async () => [...muted];
+  (globalThis as any).window.coolto.tracker.muteInterview = async (input: any) => {
+    if (input.muted) muted.push(input.interviewId);
+    else muted.splice(muted.indexOf(input.interviewId), 1);
+  };
+  const Panel = await loadComponent("ApplicationSchedulePanel");
+  const view = mountSfc(Panel, {
+    interviews: [interviewRecord("iv-next", { scheduledAt: "2099-01-05T10:00" })], reminders: [],
+  });
+  t.after(view.unmount);
+  await settle();
+  const button = () => view.root.find((node: any) => node.props["data-testid"] === "interview-reminder")[0]!;
+  assert.equal(button().props["aria-pressed"], true);
+  await button().props.onClick();
+  await settle();
+  assert.deepEqual(muted, ["iv-next"]);
+  assert.equal(button().props["aria-pressed"], false);
+  await button().props.onClick();
+  await settle();
+  assert.deepEqual(muted, []);
+  assert.equal(button().props["aria-pressed"], true);
+});
+
 test("settings say what works on this system", async (t) => {
   const Settings = await loadComponent("CalendarSettings");
   const windows = mountSfc(Settings, { api: { platform: "win32", calendar } });

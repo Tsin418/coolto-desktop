@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy, ExternalLink, Pencil, Trash2, TriangleAlert, Video } from "@lucide/vue";
+import { Bell, BellOff, Check, Copy, ExternalLink, Pencil, Trash2, TriangleAlert, Video } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { InterviewRound } from "@desktop/types";
@@ -7,6 +7,7 @@ import { meetingAccess } from "../../../../tracker/meeting-link";
 import { resolveInstant } from "../../../../tracker/zoned-instant";
 import { desktopApi } from "../lib/desktop-api";
 import { useInterviewClashes } from "../tracker/interview-clash-warnings";
+import { useInterviewReminderSwitch } from "../tracker/interview-reminder-switch";
 import { INTERVIEW_STATUS_LABELS, INTERVIEW_TYPE_LABELS, linksToMeeting } from "../tracker/tracker-child-labels";
 import { interviewTimeLabel } from "../tracker/tracker-child-summary";
 import { trackerNow } from "../tracker/tracker-clock";
@@ -24,6 +25,8 @@ defineEmits<{ edit: []; remove: []; sync: []; file: [action: "open" | "save"] }>
 const upcoming = computed(() => props.item.status === "scheduled");
 const access = computed(() => upcoming.value ? meetingAccess(props.item.locationOrLink) : {});
 const clashesOf = useInterviewClashes();
+const reminder = useInterviewReminderSwitch();
+const silent = computed(() => reminder.muted.value.has(props.item.id));
 /** Often left as 已安排 after it took place; two interviews in the past no longer clash. */
 const over = computed(() => props.item.scheduledAt !== null
   && resolveInstant(props.item.scheduledAt, props.item.timezone) + (props.item.durationMinutes ?? 60) * 60_000 < trackerNow.value);
@@ -48,6 +51,7 @@ async function copyCode(): Promise<void> {
       <p v-for="clash in clashes" :key="clash" class="interview-clash">
         <TriangleAlert :size="12" aria-hidden="true" />{{ clash }}
       </p>
+      <p v-if="reminder.failure.value" class="interview-clash" role="alert">{{ $t(reminder.failure.value) }}</p>
       <div v-if="access.url || access.code" class="interview-access">
         <button v-if="access.url" type="button" @click="desktopApi.shell.openExternal(access.url)">
           <component :is="linksToMeeting(item.interviewType) ? Video : ExternalLink" :size="13" aria-hidden="true" />
@@ -60,6 +64,10 @@ async function copyCode(): Promise<void> {
       </div>
     </div>
     <nav>
+      <button v-if="upcoming && item.scheduledAt && !over" type="button" data-testid="interview-reminder"
+        :disabled="busy || reminder.saving.value" :aria-pressed="!silent" :aria-label="$t('面试前提醒我')"
+        :title="$t(silent ? '提醒已关，点一下打开' : '面试前 1 天和 1 小时提醒，点一下关掉')"
+        @click="reminder.toggle(item.id)"><component :is="silent ? BellOff : Bell" :size="14" aria-hidden="true" /></button>
       <InterviewCalendarMenu v-if="item.scheduledAt && (calendarSupported || upcoming)"
         :system-calendar="calendarSupported" :file="upcoming" :busy="busy || Boolean(calendarBusyId)"
         :working="calendarBusyId === item.id" @sync="$emit('sync')"
