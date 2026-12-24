@@ -11,7 +11,7 @@ export const OPENAI_COMPAT_MAX_TOKENS_CEILING = 65_536;
 /**
  * Limits for a model pi-ai's catalogue does not list. 95% of its 644 Chat Completions
  * models have a window of at least 128,000 and 89% accept a 16,384-token reply. The window
- * cannot be much smaller: instructions and tools alone take about 20,000 to 30,000 tokens,
+ * cannot be much smaller: instructions and tools alone take up to about 17,000 tokens when a resume is written,
  * and pi-ai asks for a one-token reply once it believes the window is full.
  */
 export const UNLISTED_CONTEXT_WINDOW = 128_000;
