@@ -2,7 +2,7 @@
 export const leftoverMessages: Record<string, string> = {
   "已投、待补描述": "Applied, no description",
   "已投过、还没有描述的岗位": "Applied jobs with no description",
-  "另有 {count} 个已投过、还没有描述的岗位": "Applied jobs with no description, kept apart: {count}",
+  "另有 {count} 个已投过、还没有描述的岗位": "Applied, no description: {count}",
   "返回全部岗位": "Back to all jobs",
   "查看": "View",
   "上次没存完的岗位": "Jobs not saved last time",

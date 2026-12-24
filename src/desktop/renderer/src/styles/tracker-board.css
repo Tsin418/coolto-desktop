@@ -218,4 +218,10 @@
 /* English buttons are wider: the search takes the second row, so that no button does. */
 @media (max-width: 1100px) {
   :root:lang(en) .tracker-search { order: 5; width: 100%; }
+  /* Without the search beside it, the name would drift to the middle of the row. */
+  :root:lang(en) .tracker-page-title { margin-right: auto; }
+}
+/* Just enough room for both buttons beside the name in a window 720 wide. */
+@media (max-width: 820px) {
+  .tracker-view-header { gap: 8px; padding-left: 14px; }
 }
