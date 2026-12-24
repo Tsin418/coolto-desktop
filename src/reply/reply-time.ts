@@ -10,7 +10,7 @@ export function timeText(start: number, zone: string, lang: ReplyLang): string {
 export function rangeText({ start, end }: ReplyTime, zone: string, lang: ReplyLang): string {
   const from = wallTimeOf(new Date(start).toISOString(), zone);
   const to = wallTimeOf(new Date(end).toISOString(), zone);
-  return `${dayText(from.slice(0, 10), lang)}${lang === "zh" ? " " : ", "}${from.slice(11)}–${to.slice(11)}`;
+  return `${dayText(from.slice(0, 10), lang)}${lang === "zh" ? "" : ", "}${from.slice(11)}–${to.slice(11)}`;
 }
 
 /** "12月28日（周一）" or "Mon, Dec 28", of a calendar day `YYYY-MM-DD`. */
