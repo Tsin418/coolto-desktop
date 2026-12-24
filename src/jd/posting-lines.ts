@@ -70,3 +70,6 @@ function numbered(lines: readonly string[]): string[] {
       ? line.replace(/^(\s*\d{1,2}[.．])/u, "$1 ") : line;
   });
 }
+
+/** "1、熟悉接口测试" ends like the name of a job and is a requirement. */
+export const ASKED = /^(?:负责|熟悉|熟练|精通|掌握|了解|具备|具有|拥有|参与|协助|配合|完成|编写|跟进|对接|担任|承担|从事|擅长|善于|制定|搭建|支持(?!工程师|专员)|有(?![机色限]))/u;

@@ -12,6 +12,9 @@ const ASKED: readonly RegExp[] = [
 const IN_TITLE = /(\d{1,2})\s*(?:[-–~]\s*\d{1,2}\s*年|年以上)|(\d{1,2})\+\s*(?:years?|yrs?)/iu;
 const NONE = /经验不限|不限经验|无需经验|应届|在校生|no experience (?:required|needed)|entry[\s-]level/iu;
 const WISHED = /优先|加分|更佳|preferred|\ba plus\b|nice to have/iu;
+/** A company tells how long it has been around in the words a posting asks for experience with. */
+const ITSELF = /深耕|成立|创立|创办|\bfounded\b|\bin business\b|(?:公司|团队|我们)[^。，,]{0,8}?(?:拥有|积累|有)[^。]{0,6}?\d+\s*年|\b(?:we|our (?:team|company|firm)) (?:has|have|bring)\b[^.]{0,24}?\d+\+? years/iu;
+const OF_YOU = /你|您|候选|应聘|要求|需|\byou\b/iu;
 const DIGITS: Record<string, number> = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 /** A company's own age is not asked of anybody. */
 const MOST = 15;
@@ -21,7 +24,7 @@ export function requiredYears(title: string, text: string): number | null {
   if (named) return Number(named[1] ?? named[2]);
   const found: number[] = [];
   for (const line of text.split(/[\n。；;]/u)) {
-    if (WISHED.test(line)) continue;
+    if (WISHED.test(line) || (ITSELF.test(line) && !OF_YOU.test(line))) continue;
     for (const pattern of ASKED) {
       for (const [, figure = ""] of line.matchAll(pattern)) {
         const years = DIGITS[figure] ?? Number(figure);

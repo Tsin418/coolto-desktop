@@ -7,9 +7,11 @@ const SAME: ReadonlyArray<readonly [others: RegExp, one: string]> = [
   [/\bfull-?stack\b/gu, "full stack"],
   [/\be-commerce\b/gu, "ecommerce"],
   [/服务器端|服务端|服务器(?=开发|工程|研发)|后台(?=开发|工程|研发|服务)/gu, "后端"],
-  [/\bserver(?:[\s-]side)?(?= (?:software )?(?:engineer|developer))/gu, "backend"],
+  [/(?<!\b(?:sql|windows|linux) )\bserver(?:[\s-]side)?(?= (?:software )?(?:engineer|developer))/gu, "backend"],
   [/\bgo(?= ?(?:开发|语言|后端|工程|engineer|developer))|^go$/gu, "golang"],
-  [/\b(?:developer|programmer)(?=s?\b)/gu, "engineer"],
+  // A business developer sells, and developer relations is not writing the software.
+  [/(?<!\b(?:business|estate|property|market|land) )\b(?:developer|programmer)(?!s? (?:relations|advocate))(?=s?\b)/gu, "engineer"],
+  [/\boperation\b/gu, "operations"],
   [/\bdata (?:analytics|analysis)\b/gu, "data analyst"],
   [/\b(?:finance analyst|financial analysis)\b/gu, "financial analyst"],
   [/\bquant\b/gu, "quantitative"],
@@ -24,9 +26,22 @@ export function oneWord(text: string): string {
   return SAME.reduce((result, [others, one]) => result.replace(others, one), text);
 }
 
-/** What a name of a job says without using the word: Java development in China is backend work. */
+/**
+ * What a name of a job says without using the word: many name the language or the tool only.
+ * The names are read in lower case, after `oneWord`.
+ */
+const UNSAID: ReadonlyArray<readonly [name: RegExp, means: string]> = [
+  [/(?<![a-z])(?:java|golang|go|python|php|ruby|node(?:\.?js)?) ?(?:(?:backend )?engineer|开发|语言开发|工程师)/u,
+    "backend engineer 后端开发工程师"],
+  [/(?<![a-z])(?:react(?:\.?js)?|vue(?:\.?js)?|angular|web|ui) engineer|(?<![a-z])(?:web|h5|react|vue|ui|小程序) ?开发|web ?前端/u,
+    "frontend engineer 前端开发工程师"],
+  [/(?<![a-z])bi ?(?:analyst|分析)|business intelligence|商业智能/u, "data analyst 数据分析师"],
+  [/(?<![a-z])sdet(?![a-z])/u, "qa test engineer 测试工程师"],
+  [/product owner|产品负责人/u, "product manager 产品经理"],
+];
+
 export function unsaidInTitle(title: string): string {
-  return /java ?(?:开发|工程师)/u.test(title) ? " 后端" : "";
+  return UNSAID.map(([name, means]) => name.test(title) ? ` ${means}` : "").join("");
 }
 
 /** "产品实习" asks for work on a product as its manager or operator, not for engineering a product. */

@@ -1,6 +1,7 @@
 import type { JdRecord } from "../../../api/types.js";
 import type { PostingDelivery } from "../../../apply/apply-types.js";
 import { checkedDelivery, deliveryCorrections } from "../../../apply/saved-delivery.js";
+import { everyItem } from "../../../inbox-signals/saved-applications.js";
 import { findDuplicateJd, type JdIdentity } from "../../../jd/duplicates.js";
 import type {
   JdFormInput,
@@ -123,7 +124,7 @@ export class JdProposalService {
   }
 
   async #duplicate(input: Omit<JdIdentity, "id">, excludeId?: string): Promise<JdWriteProposal["duplicate"]> {
-    const { items } = await this.jds.listJds({ limit: 500, includeArchived: true });
+    const items = await everyItem((page) => this.jds.listJds({ ...page, includeArchived: true }));
     return findDuplicateJd(input, items, excludeId);
   }
 }

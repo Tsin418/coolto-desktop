@@ -74,6 +74,15 @@ export function employerBesideTitle(line: string): { employer: string; role: str
   return boxed && isRoleName(left) || EMPLOYER_END.test(employer) ? { employer, role } : undefined;
 }
 
+/** "蓝鲸科技 产品实习生" and "产品实习生 - 蓝鲸科技" in a list of openings: each line has its own employer. */
+export function entryEmployer(line: string): { employer: string; role: string } | undefined {
+  const beside = employerBesideTitle(line);
+  if (beside) return beside;
+  const [, employer = "", role = ""] = /^(\S{4,16})\s+(.+)$/u.exec(line) ?? [];
+  return /\p{Script=Han}/u.test(employer) && EMPLOYER_END.test(employer) && !FIELD.test(employer) && !NOBODY.test(employer) && !isRoleName(employer) && isRoleName(role)
+    ? { employer, role } : undefined;
+}
+
 export function writesForSomebody(lines: readonly string[]): boolean {
   return lines.some((line) => FOR_SOMEBODY.test(line));
 }

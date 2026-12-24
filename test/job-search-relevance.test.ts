@@ -50,7 +50,21 @@ const CASES: Case[] = [
     best: ["Risk Analyst@Hong Kong", "風險管理主任@香港", "Risk Management Associate@Hong Kong"], never: ["Sales Associate@Hong Kong"] },
   { keyword: "量化研究", city: "", kind: "social", best: ["Quantitative Researcher", "量化研究员"], never: ["UX Writer"] },
   { keyword: "产品经理", city: "", kind: "social",
-    best: ["产品经理", "AI产品经理", "产品策划", "Product Manager"], below: ["产品工程师"], never: ["项目经理"] },
+    best: ["产品经理", "AI产品经理", "产品策划", "Product Manager", "Product Owner"], below: ["产品工程师"], never: ["项目经理"] },
+  { keyword: "前端", city: "", kind: "social",
+    best: ["前端开发工程师", "Web前端", "Web开发工程师", "H5开发", "小程序开发", "Vue开发", "React Developer", "UI Engineer"],
+    never: ["UI设计师", "Web Designer", "网页设计", "后端开发工程师", "Web3 Marketing"] },
+  { keyword: "frontend developer", city: "", kind: "social",
+    best: ["React Developer", "UI Engineer", "Web Developer", "Frontend Engineer"], never: ["React Native Developer", "Backend Developer"] },
+  { keyword: "后端", city: "", kind: "social",
+    best: ["Go开发工程师", "Java开发", "Python开发工程师", "Golang Developer", "PHP开发"],
+    never: ["SQL Server Engineer", "Python数据分析", "Django讲师", "Java讲师", "Business Developer"] },
+  { keyword: "engineer", city: "", kind: "social", best: ["Software Developer"],
+    never: ["Business Developer", "Developer Relations Manager", "Developer Advocate", "Real Estate Developer"] },
+  { keyword: "数据", city: "", kind: "social",
+    best: ["Data Analyst", "数据分析师", "Data Engineer", "数据开发工程师"], never: ["财务分析"] },
+  { keyword: "测试", city: "", kind: "social", best: ["测试工程师", "QA Engineer", "SDET"], never: ["运维工程师"] },
+  { keyword: "运营实习生", city: "", kind: "campus", best: ["运营实习生", "Operation Intern"], never: ["运维实习生"] },
 ];
 
 for (const [at, { keyword, city, kind, best, below = [], never }] of CASES.entries()) {

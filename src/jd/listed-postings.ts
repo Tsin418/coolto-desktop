@@ -2,7 +2,8 @@
  * A text that only lists openings, as recruiting articles, chat groups and tables do: a name each,
  * sometimes a line or two below, and no requirements that could tell them apart.
  */
-import { hasBullet, withoutBullet } from "./posting-lines.js";
+import { entryEmployer } from "./posting-employer.js";
+import { ASKED, hasBullet, withoutBullet } from "./posting-lines.js";
 import { isRoleName, withoutFacts, ZH_PLACES } from "./posting-vocabulary.js";
 import { hasRequirementSections } from "./requirement-lines.js";
 import type { PostingPart } from "./several-postings.js";
@@ -10,10 +11,16 @@ import type { PostingPart } from "./several-postings.js";
 const HEADING = /^[\s【\[📢🔥✨]*(?:本次|现)?(?:招聘|在招|开放|招募|热招|实习|校招)(?:的)?(?:岗位|职位)(?:如下|列表|包括|有)?\s*[】\]]?\s*[:：]?\s*|^(?:open (?:roles|positions)|we(?:'re| are) hiring)\s*[:：]\s*/iu;
 /** How to apply, which holds for every job of the list. */
 const APPLY = /投递|简历|邮箱|邮件|网申|链接|截止|内推码|联系|报名|扫码|https?:|[\w.+-]+@[\w-]+\.\w+|\bapply\b|\bdeadline\b/iu;
+/** A line that announces openings without the word for "positions": "【内推】热招实习". */
+const ANNOUNCE = /(?:热招|在招|招聘|招募|内推)(?:中|以下)?(?:的)?(?:岗位|职位|实习生?)?(?:如下|列表|汇总|合集)?\s*[】\]]?\s*[:：]?$/u;
+/** What a line of an opening says beside its name; a ladder of ranks or a list of colleagues has none. */
+const OWN_FACT = /远程|\bremote\b|\d\s*(?:[Kk万元人名]|[-–~]\s*\d|[/／]\s*天)/iu;
+const PLACE_LINE = /^\s*(?:工作|上班|办公)?(?:地点|地址|城市)\s*[:：]/u;
+const COMPANY_LINE = /^\s*(?:公司|企业)(?:名称|全称)?\s*[:：]/u;
 const SHARED_LENGTH = 600;
 const NAME_LENGTH = 40;
 
-interface Entry { at: number; title: string; place: string | undefined }
+interface Entry { at: number; title: string; place: string | undefined; employer: string | undefined; facts: boolean }
 
 export function listedPostings(lines: readonly string[]): PostingPart[] {
   const table = tableRows(lines);
@@ -24,11 +31,15 @@ export function listedPostings(lines: readonly string[]): PostingPart[] {
   if (inline.length > 1) return distinct(inline.map((title) => ({ title, text: lines.map((line, at) => at === heading ? `招聘岗位：${title}` : line).join("\n").trim() })));
   // Without a heading of a list, a posting with requirements is one job, whatever roles it mentions.
   if (heading < 0 && lines.some((line) => hasRequirementSections(line))) return [];
-  const entries = lines.flatMap((line, at) => {
+  // Lines below a heading of requirements are what a job asks for, not more jobs.
+  const sections = lines.findIndex((line, at) => at > heading && hasRequirementSections(line));
+  const found = lines.slice(0, sections < 0 ? lines.length : sections).flatMap((line, at) => {
     if (heading >= 0 ? at <= heading : !hasBullet(line)) return [];
     return entryOf(line, at) ?? [];
   });
-  if (new Set(entries.map(({ title }) => title)).size < 2) return [];
+  const announced = heading >= 0 || lines.slice(0, found[0]?.at ?? 0).some((line) => ANNOUNCE.test(line.trim()));
+  const entries = announced || found.filter(({ facts }) => facts).length > 1 ? found : [];
+  if (new Set(entries.map(({ title, employer }) => `${employer ?? ""}|${title}`)).size < 2) return [];
   return distinct(partsOf(lines, entries, heading));
 }
 
@@ -40,9 +51,13 @@ function partsOf(lines: readonly string[], entries: readonly Entry[], heading: n
   const above = lines.slice(0, heading < 0 ? first : heading).join("\n").trim();
   const shared = above.length <= SHARED_LENGTH ? above : "";
   const below = lines.slice(end).join("\n").trim();
-  return entries.map(({ at, title, place }, index) => {
+  return entries.map(({ at, title, place, employer }, index) => {
     const own = lines.slice(at, entries[index + 1]?.at ?? end).join("\n").trim();
-    return { title, text: [shared, place ? `工作地点：${place}` : "", own, below].filter(Boolean).join("\n\n") };
+    // What this line says about itself wins over what stands above the list.
+    const common = shared.split("\n")
+      .filter((line) => !(place && PLACE_LINE.test(line)) && !(employer && COMPANY_LINE.test(line))).join("\n").trim();
+    const stated = [employer ? `公司：${employer}` : "", place ? `工作地点：${place}` : ""].filter(Boolean).join("\n");
+    return { title, text: [common, stated, own, below].filter(Boolean).join("\n\n") };
   });
 }
 
@@ -50,12 +65,18 @@ function partsOf(lines: readonly string[], entries: readonly Entry[], heading: n
 function entryOf(line: string, at: number): Entry | undefined {
   const text = withoutBullet(line).replace(/^(?:岗位|职位)[一二三四五六七八九十\d]*\s*[:：、]\s*/u, "").replace(/^[【\[]([^】\]]+)[】\]]/u, "$1 ");
   const [head = "", aside = ""] = /^([^（(：:|｜\t]+)(?:[（(]([^）)]*)[）)])?/u.exec(text)?.slice(1) ?? [];
-  const title = nameIn(head);
-  if (!title) return undefined;
-  const place = ZH_PLACES.exec(aside)?.[0] ?? /远程/u.exec(aside)?.[0];
+  const beside = entryEmployer(head.trim());
+  const name = nameIn(beside?.role ?? head);
+  if (!name || ASKED.test(name)) return undefined;
+  const own = entryEmployer(name);
+  const title = own?.role ?? name;
+  const inBrackets = ZH_PLACES.exec(aside)?.[0] ?? /远程/u.exec(aside)?.[0];
+  const rest = text.slice(text.indexOf(title) + title.length);
+  const place = inBrackets ?? ZH_PLACES.exec(rest)?.[0] ?? /远程/u.exec(rest)?.[0];
   // What the brackets say about the job itself stays part of its name.
-  const marked = aside && !place && !/\d\s*[人名]/u.test(aside) ? `${title}（${aside}）` : title;
-  return { at, title: marked, place };
+  const marked = aside && !inBrackets && !/\d\s*[人名]/u.test(aside) ? `${title}（${aside}）` : title;
+  const facts = Boolean(place) || ZH_PLACES.test(aside) || OWN_FACT.test(text);
+  return { at, title: marked, place, employer: beside?.employer ?? own?.employer, facts };
 }
 
 /** The role at the start of a line of short facts. */
@@ -71,7 +92,7 @@ function nameIn(head: string): string | undefined {
 /** "招聘岗位：产品经理、运营专员、前端开发工程师" */
 function namedInLine(line: string): string[] {
   const rest = line.trim().replace(HEADING, "");
-  const names = rest.split(/[、，,；;/｜|]|\s{2,}/u).map((part) => part.replace(/(?:等|若干).{0,6}$/u, "").trim()).filter(Boolean);
+  const names = rest.split(/[、，,；;｜|]|\s{2,}/u).map((part) => part.replace(/(?:等|若干).{0,6}$/u, "").trim()).filter(Boolean);
   return names.length > 1 && names.every((name) => name.length <= NAME_LENGTH && isRoleName(name)) ? names : [];
 }
 

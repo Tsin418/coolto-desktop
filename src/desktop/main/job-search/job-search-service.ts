@@ -1,4 +1,5 @@
 /** The job search of one user: asks public sources, keeps followed companies, saves what is picked. */
+import { savedApplications, type ApplicationPages } from "../../../inbox-signals/saved-applications.js";
 import type { CompanyBoards } from "../../../job-search/board-reader.js";
 import { placeMatch } from "../../../job-search/cities.js";
 import { keywordScore } from "../../../job-search/keywords.js";
@@ -11,7 +12,7 @@ import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FoundJobView, JobBoardView, JobSearchResult, JobSearchState, SaveFoundJobsResult } from "../../shared/types.js";
 import { companyName, FollowedCompanyChecks } from "./followed-company-checks.js";
 import { boardView, jobView, resultView, stateView, type ViewContext } from "./job-search-views.js";
-import { savedJobsByUrl, saveFoundJobs, type JobLibrary } from "./saved-jobs.js";
+import { savedMarks, saveFoundJobs, type JobLibrary } from "./saved-jobs.js";
 import { SearchStateHolder } from "./search-state-holder.js";
 
 export interface JobSearchDeps {
@@ -21,7 +22,7 @@ export interface JobSearchDeps {
   store: SearchStateStore;
   library: JobLibrary;
   /** Recorded applications, so that a job is not applied to twice by mistake. */
-  applications?: { listApplications(input: { limit: number }): Promise<{ items: Array<{ jdId: string | null; pendingConfirmation: boolean }> }> };
+  applications?: ApplicationPages<{ jdId: string | null; pendingConfirmation: boolean }>;
   /** False once this user's data was cleared or closed: nothing may be written any more. */
   isOpen(): boolean;
   onChanged(state: JobSearchState): void;
@@ -40,7 +41,7 @@ export class JobSearchService {
   #saving: Promise<unknown> = Promise.resolve();
   #running: AbortController | undefined;
   /** What is saved and put away right now; a search that is still running shows it too. */
-  #context: ViewContext = { jdIdOf: () => null, dismissed: new Set(), viewed: new Set(), applied: new Set() };
+  #context: ViewContext = { jdIdOf: () => null, appliedTo: () => false, dismissed: new Set(), viewed: new Set() };
   /** The latest search, for a page that is opened again. */
   #last: { query: JobSearchQuery; snapshot: SearchSnapshot } | undefined;
 
@@ -186,12 +187,13 @@ export class JobSearchService {
   }
 
   async #look(state: SavedSearchState): Promise<ViewContext> {
-    const applications = await this.deps.applications?.listApplications({ limit: 500 }).catch(() => undefined);
+    const source = this.deps.applications;
+    const applications = source ? await savedApplications(source).catch(() => []) : [];
+    // One that may or may not have been sent is not called applied.
+    const applied = new Set(applications.flatMap(({ jdId, pendingConfirmation }) => jdId && !pendingConfirmation ? [jdId] : []));
     this.#context = {
-      jdIdOf: await savedJobsByUrl(this.deps.library, this.#sameAsSaved),
+      ...await savedMarks(this.deps.library, applied, this.#sameAsSaved),
       dismissed: new Set(state.dismissed), viewed: new Set(state.viewed),
-      // One that may or may not have been sent is not called applied.
-      applied: new Set(applications?.items.flatMap(({ jdId, pendingConfirmation }) => jdId && !pendingConfirmation ? [jdId] : [])),
     };
     return this.#context;
   }

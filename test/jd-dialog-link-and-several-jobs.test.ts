@@ -4,7 +4,7 @@ import test from "node:test";
 import { splitPostings } from "../src/jd/several-postings.js";
 import { fakePage, type FakeNode, loadComponent, mountSfc, registerSfc, settle } from "./support/tracker-sfc.js";
 
-registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdPicture", "JdPartChoices", "JdBatchChoices"]);
+registerSfc(["JobRepositoryJdDialog", "JdSourceHelp", "JdPicture", "JdPartChoices", "JdBatchChoices", "NoticePicture"]);
 
 const PAGE = {
   sourceUrl: "https://careers.fieldmoss.io/jobs/7", title: "Data Engineer", company: "Fieldmoss", location: "Utrecht",
@@ -158,4 +158,24 @@ test("the jobs of a pasted list are all saved with one click, and one saved befo
   await dialog.paste("招聘岗位：产品经理、运营专员、前端开发工程师");
   await dialog.press("全部存下（3 个）");
   assert.deepEqual([prepared, executed], [["产品经理", "运营专员", "前端开发工程师"], ["产品经理", "前端开发工程师"]]);
+});
+
+test("a pasted screenshot waits to be read, and a copied table keeps its text", async (t) => {
+  const dialog = await open(t);
+  const paste = (text: string) => {
+    let kept = true;
+    const area = root.byTag("textarea")[0]! as FakeNode & Record<string, unknown>;
+    Object.assign(area, { selectionStart: 0, selectionEnd: 0 });
+    area.props.onPaste({
+      target: area, preventDefault: () => { kept = false; },
+      clipboardData: { files: [new File(["x"], "shot.png", { type: "image/png" })], getData: () => text },
+    });
+    return kept;
+  };
+  assert.equal(paste("岗位\t地点\n产品经理\t上海"), true, "the browser pastes the text of the table");
+  await settle();
+  assert.equal(dialog.button("识别图片里的文字"), undefined);
+  assert.equal(paste(""), false);
+  await settle();
+  assert.ok(dialog.button("识别图片里的文字"));
 });

@@ -6,17 +6,16 @@ import type { FollowedCompany } from "../../../job-search/followed-companies.js"
 import type { SavedSearchState } from "../../../job-search/search-state.js";
 import { scoreLevel } from "../../../job-search/match.js";
 import type { SearchSnapshot } from "../../../job-search/search.js";
+import type { SavedMarks } from "./saved-jobs.js";
 import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FollowedCompanyView, FoundJobView, JobBoardView, JobSearchResult, JobSearchState } from "../../shared/types.js";
 
 /** A company applies on one site of its own, sometimes one per region. */
 const MAX_APPLY_HOSTS = 3;
 
-export interface ViewContext {
-  jdIdOf(job: Pick<FoundJob, "id" | "url">): string | null;
+export interface ViewContext extends SavedMarks {
   dismissed: ReadonlySet<string>;
   viewed: ReadonlySet<string>;
-  applied: ReadonlySet<string>;
 }
 
 export function jobView(
@@ -27,7 +26,7 @@ export function jobView(
     id: job.id, title: job.title, company: job.company, location: job.location, remote: job.remote, pay: job.pay,
     sourceId: job.source, sourceName: job.sourceName, alsoOn: extra.alsoOn ?? [], updatedAt: job.updatedAt, closesAt: job.closesAt,
     url: job.url, notice: job.notice, unsureOfPlace: extra.unsureOfPlace ?? false, isNew: extra.isNew ?? false,
-    dismissed: context.dismissed.has(job.id), jdId, applied: jdId !== null && context.applied.has(jdId),
+    dismissed: context.dismissed.has(job.id), jdId, applied: context.appliedTo(job),
     viewed: context.viewed.has(job.id), years: requiredYears(job.title, job.text), match: matchOf(extra.score),
   };
 }
@@ -61,7 +60,7 @@ function companyView(company: FollowedCompany, context: ViewContext): FollowedCo
   return {
     id: company.id, company: company.company, system: board.name, pageUrl: board.pageUrl(company.sourceKey),
     checkedAt: company.checkedAt, problem: company.problem, open: company.open, jobs, fitting: company.fitting ?? jobs.length,
-    newCount: jobs.filter((job) => job.isNew && !job.dismissed && !job.jdId).length,
+    newCount: jobs.filter((job) => job.isNew && !job.dismissed && !job.jdId && !job.applied).length,
   };
 }
 

@@ -1,5 +1,6 @@
 /** Turns published jobs into saved ones, through the same proposals as a job the user types in. */
 import type { JdRecord } from "../../../api/types.js";
+import { everyItem } from "../../../inbox-signals/saved-applications.js";
 import { findDuplicateJd } from "../../../jd/duplicates.js";
 import type { JdFormInput, JdWriteProposal } from "../../../jd/library-types.js";
 import { splitRequirementLines } from "../../../jd/requirement-lines.js";
@@ -11,7 +12,7 @@ import type { JdProposalService } from "../jd-library/jd-proposal-service.js";
 
 export interface JobLibrary {
   proposals: Pick<JdProposalService, "prepareCreate" | "prepareUpdate" | "execute">;
-  listJds(input: { limit: number; includeArchived: boolean }): Promise<{ items: JdRecord[] }>;
+  listJds(input: { limit: number; includeArchived: boolean; cursor?: string }): Promise<{ items: JdRecord[]; nextCursor?: string | null }>;
 }
 
 export async function saveFoundJobs(
@@ -74,19 +75,38 @@ function isSameJob(job: FoundJob, duplicate: NonNullable<JdWriteProposal["duplic
   return !saved.location || !job.location || placeMatch(saved.location, job.location) !== "none";
 }
 
+export interface SavedMarks {
+  /** The saved job with a description that this found job is. */
+  jdIdOf(job: Pick<FoundJob, "id" | "url">): string | null;
+  /** True when an application is recorded for it, whether or not its description was ever added. */
+  appliedTo(job: Pick<FoundJob, "id" | "url">): boolean;
+}
+
 /** Saved jobs by the address they came from; `others` are addresses that turned out to be the same job. */
-export async function savedJobsByUrl(library: JobLibrary, others: ReadonlyMap<string, string>): Promise<(job: Pick<FoundJob, "id" | "url">) => string | null> {
+export async function savedMarks(
+  library: JobLibrary, applied: ReadonlySet<string>, others: ReadonlyMap<string, string>,
+): Promise<SavedMarks> {
   const items = await savedJds(library);
   const ids = new Set(items.map(({ id }) => id));
-  const byUrl = new Map(items.flatMap(({ id, sourceUrl, rawText }) => sourceUrl && rawText.trim() ? [[address(sourceUrl), id] as const] : []));
-  return ({ id, url }) => {
-    const other = others.get(id);
-    return byUrl.get(address(url)) ?? (other && ids.has(other) ? other : null);
+  const withText = new Map<string, string>();
+  const appliedAt = new Set<string>();
+  for (const { id, sourceUrl, rawText } of items) {
+    if (!sourceUrl) continue;
+    if (rawText.trim()) withText.set(address(sourceUrl), id);
+    if (applied.has(id)) appliedAt.add(address(sourceUrl));
+  }
+  return {
+    jdIdOf: ({ id, url }) => {
+      const other = others.get(id);
+      return withText.get(address(url)) ?? (other && ids.has(other) ? other : null);
+    },
+    appliedTo: ({ id, url }) => appliedAt.has(address(url)) || applied.has(others.get(id) ?? ""),
   };
 }
 
-async function savedJds(library: JobLibrary): Promise<JdRecord[]> {
-  return (await library.listJds({ limit: 500, includeArchived: true })).items;
+/** All of them: after an import of a long table the older ones are far down the list. */
+function savedJds(library: JobLibrary): Promise<JdRecord[]> {
+  return everyItem((page) => library.listJds({ ...page, includeArchived: true }));
 }
 
 function address(url: string): string {

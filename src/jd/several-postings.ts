@@ -1,6 +1,7 @@
 /** A text that holds several jobs, each with its own name and its own requirements. */
 import { listedPostings } from "./listed-postings.js";
 import { titleOnLine } from "./posting-identity.js";
+import { ASKED } from "./posting-lines.js";
 import { hasRequirementSections, splitRequirementLines } from "./requirement-lines.js";
 
 export interface PostingPart {
@@ -18,9 +19,6 @@ const MAX_TITLE_LENGTH = 60;
 const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
 
 const BULLET = /^\s*[-•·●*]\s/u;
-/** "1、熟悉接口测试" ends like the name of a job and is a requirement. */
-const ASKED = /^(?:负责|熟悉|熟练|精通|掌握|了解|具备|具有|拥有|参与|协助|配合|完成|编写|跟进|对接|担任|承担|从事|擅长|善于|制定|搭建|支持(?!工程师|专员)|有(?![机色限]))/u;
-
 /** The heading above jobs that only stand beside the one that is described. */
 export function isOtherJobsHeading(line: string): boolean {
   return line.length <= 80 && OTHER_JOBS.test(line.replace(/^#{1,6} +/u, "").trim());

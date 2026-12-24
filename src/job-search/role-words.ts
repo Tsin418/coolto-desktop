@@ -9,7 +9,7 @@ export const ROLE_WORDS: ReadonlyArray<readonly [zh: string, en: string]> = [
   ["用户运营", "user operations"], ["内容运营", "content operations"], ["社群运营", "community manager"],
   ["新媒体运营", "social media"], ["新媒体", "social media"], ["运营", "operations"],
   ["数据分析师", "data analyst"], ["数据分析", "data analyst"], ["数据科学家", "data scientist"], ["数据科学", "data scientist"],
-  ["数据工程师", "data engineer"], ["数据开发", "data engineer"], ["商业分析", "business analyst"],
+  ["数据工程师", "data engineer"], ["数据开发", "data engineer"], ["数据", "data"], ["商业分析", "business analyst"],
   ["前端工程师", "frontend engineer"], ["前端开发", "frontend engineer"], ["前端", "frontend"],
   ["后端工程师", "backend engineer"], ["后端开发", "backend engineer"], ["后端", "backend"],
   ["全栈", "full stack"], ["客户端", "mobile engineer"], ["安卓", "android"], ["嵌入式", "embedded"],

@@ -95,7 +95,11 @@ watch(() => form.value.rawText, () => {
 
 /** After a whole posting is pasted, the cursor waits in the first name the text did not state. */
 async function onPaste(event: ClipboardEvent): Promise<void> {
-  if (!props.jd && pictures.value?.take(event.clipboardData?.files)) { event.preventDefault(); return; }
+  // A copied table or document carries a picture of itself beside its text; the text is what was meant.
+  if (!props.jd && !event.clipboardData?.getData("text/plain").trim() && pictures.value?.take(event.clipboardData?.files)) {
+    event.preventDefault();
+    return;
+  }
   const text = event.target as HTMLTextAreaElement;
   const whole = text.selectionStart === 0 && text.selectionEnd === text.value.length;
   if (props.jd || !whole) return;

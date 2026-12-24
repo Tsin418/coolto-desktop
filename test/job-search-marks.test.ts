@@ -37,3 +37,24 @@ test("a search says how many fitting jobs are in other places", async () => {
   assert.equal(everywhere.elsewhere, 0);
   assert.ok(nowhere.elsewhere > 0, String(nowhere.elsewhere));
 });
+
+test("a job saved or applied to long ago is still recognised after hundreds of newer ones", async () => {
+  const { service, jobs, applications } = setup(REPLIES);
+  const [first, second] = (await service.search(QUERY, false, () => undefined)).jobs.filter(({ sourceId }) => sourceId === "tencent");
+  const form = { company: null, location: null, required: [], preferred: [] };
+  // As a table of applications leaves them: newest first, the old ones behind the first page of 500.
+  const newer = Array.from({ length: 600 }, (_, index) => ({ ...form, id: `new-${index}`, title: "x", rawText: "text", sourceUrl: `https://example.com/${index}` }));
+  jobs.items.push(...newer, { ...form, id: "old", title: first!.title, rawText: "text", sourceUrl: first!.url },
+    { ...form, id: "bare", title: second!.title, rawText: "", sourceUrl: second!.url });
+  jobs.library.listJds = async (options: { limit: number; cursor?: string }) => {
+    const start = Number(options.cursor ?? 0);
+    const next = start + options.limit;
+    return { items: jobs.items.slice(start, next) as never, nextCursor: next < jobs.items.length ? String(next) : null };
+  };
+  applications.push({ jdId: "bare", pendingConfirmation: false });
+  const shown = (await service.last())!.jobs;
+  const found = (id: string) => shown.find((job) => job.id === id)!;
+  assert.equal(found(first!.id).jdId, "old");
+  // Recorded without a description: not "saved", so that saving can fill it, but applied all the same.
+  assert.deepEqual([found(second!.id).jdId, found(second!.id).applied], [null, true]);
+});

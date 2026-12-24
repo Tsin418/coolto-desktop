@@ -69,3 +69,29 @@ test("an employer joined to the job name, as text read from a picture is, gets i
   const remote = splitPostings("招聘岗位：\n一、数据分析实习生（远程，1人）\n二、品牌运营实习生（杭州，1人）");
   assert.equal(readJdTextHints(remote[0]!.text).location, "远程");
 });
+
+test("colleagues, duties and a ladder of ranks are not openings", () => {
+  for (const text of [
+    "岗位：产品经理\n协作对象：\n- UI设计师\n- 前端工程师\n- 测试工程师",
+    "招聘岗位：\n前端开发工程师\n岗位职责：\n1. 配合产品经理\n2. 配合设计师",
+    "晋升路径：\n- 产品助理\n- 产品经理\n- 产品总监",
+    "面试官：\n- HR经理\n- 技术总监",
+    "招聘岗位：产品经理/项目经理",
+  ]) assert.deepEqual(names(text), [], text);
+});
+
+test("each line of a list keeps its own employer and place", () => {
+  const facts = (text: string) => splitPostings(text).map((part) => {
+    const hints = readJdTextHints(part.text);
+    return [part.title, hints.company, hints.location];
+  });
+  const expected = [["产品实习生", "蓝鲸科技", "上海"], ["运营实习生", "星河网络", "北京"]];
+  for (const text of [
+    "本周内推汇总\n1. 蓝鲸科技 产品实习生 上海\n2. 星河网络 运营实习生 北京",
+    "本周招聘岗位\n- 产品实习生 - 蓝鲸科技（上海）\n- 运营实习生 - 星河网络（北京）",
+    "招聘岗位：\n【蓝鲸科技】产品实习生 上海\n【星河网络】运营实习生 北京",
+  ]) assert.deepEqual(facts(text), expected, text);
+  assert.deepEqual(facts("蓝鲸科技招聘\n工作地点：深圳\n招聘岗位：\n1. 产品经理（上海）\n2. 运营专员"),
+    [["产品经理", "蓝鲸科技", "上海"], ["运营专员", "蓝鲸科技", "深圳"]]);
+  assert.deepEqual(names("Open roles:\n- Software Engineer\n- Data Analyst"), ["Software Engineer", "Data Analyst"]);
+});
