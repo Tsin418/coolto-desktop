@@ -58,9 +58,8 @@ const {
   jdArtifacts,
   openExperienceImportResult,
   openJdPanel,
-  openPrimaryView,
   openResumeDraft,
-  openTracker, importDeliveryResumeFile,
+  importDeliveryResumeFile, showFindJobs, showMaterials, showTracker,
   pendingApproval,
   resolveApproval,
   resumeWorkspace,
@@ -116,9 +115,9 @@ const { continueLastRun, restartLastRun } = terminalActions({
                 :stage="emptyStages.stage.value"
                 @draft-prompt="publishComposerDraft"
                 @use-prompt="send"
-                @open-experiences="openPrimaryView('experiences')"
-                @open-library="openPrimaryView('library')"
-                @open-tracker="openTracker"
+                @open-experiences="showMaterials('experiences')"
+                @open-library="showFindJobs('mine')"
+                @open-tracker="showTracker({})"
                 @open-browser="toggleBrowser"
                 @import-resume="conversationAttachment.select" @save-delivery-resume="importDeliveryResumeFile"
               />

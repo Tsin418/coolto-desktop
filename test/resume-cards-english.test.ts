@@ -7,7 +7,7 @@ import { FakeNode, loadComponent, mountSfc, registerSfc } from "./support/tracke
 
 // The body of the "Resume ready" card stayed Chinese in the English interface, and so did the
 // names of local versions, the summary of a pending AI change and the default titles.
-registerSfc(["ArtifactPanel", "ResumeArtifactCard", "SidebarResumeList"]);
+registerSfc(["ArtifactPanel", "ResumeArtifactCard", "JobRepositoryAssetList"]);
 const { setLocale, translate } = await import("../src/desktop/renderer/src/i18n/locale.js");
 setLocale("en-US");
 after(() => setLocale("zh-CN"));
@@ -78,17 +78,20 @@ test("a title the user or the job gave is shown as it is", async () => {
   assert.equal(await card("通用简历"), "General resume");
 });
 
-test("the sidebar names a resume without a title of its own in English", async () => {
+test("the list of resumes names a resume without a title of its own in English", async () => {
   const mounted = async (title: string) => {
-    const { root, unmount } = mountSfc(await loadComponent("SidebarResumeList"), { currentId: undefined, generating: false,
-      openMenuId: undefined, drafts: [{ artifactId: "a", title, cloudState: "local_only", generationReady: true }] });
-    const row = root.byClass("resume-draft-row")[0]!;
-    const texts = [row.text, String(row.props.title), String(root.byClass("conversation-more")[0]!.props["aria-label"])];
+    const { root, unmount } = mountSfc(await loadComponent("JobRepositoryAssetList"), {
+      view: "resumes", jds: [], deliveryResumeFiles: [], selectedId: undefined, resumes: [{
+        kind: "generic", primaryJd: { state: "empty" }, applicationSummary: { total: 0 },
+        entry: { entryId: "local:a", displayTitle: title, syncStatus: "local_only", cloud: null,
+          local: { artifactId: "a", generationReady: true } },
+      }] });
+    const name = root.byClass("repository-asset-row")[0]!.byTag("strong")[0]!.text;
     unmount();
-    return texts;
+    return name;
   };
-  for (const text of await mounted("通用简历")) assert.match(text, /General resume/u);
-  for (const text of await mounted("星河 后端")) assert.match(text, /星河 后端/u);
+  assert.equal(await mounted("通用简历"), "General resume");
+  assert.equal(await mounted("星河 后端"), "星河 后端");
 });
 
 test("the message box names a general resume saved by an earlier version in English", async () => {

@@ -6,43 +6,40 @@ import type {
   AppUpdateState,
   ConversationSummary,
 } from "@desktop/types";
-import type { ResumeDraftSummary } from "../../../../resume/draft/types";
+import type { AppView } from "../app/use-pages";
 import { conversationTitle } from "../chat/conversation-list";
 import { useConversationSearch } from "../chat/use-conversation-search";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { relativeTime } from "../lib/relative-time";
 import { vRoving } from "../lib/roving-list";
-import type { ResumeChange } from "../job-assets/use-resume-maintenance";
 import SidebarConversationSearch from "./SidebarConversationSearch.vue";
-import SidebarPrimaryNavigation from "./SidebarPrimaryNavigation.vue";
-import SidebarResumeList from "./SidebarResumeList.vue";
+import SidebarPrimaryNavigation, { type PrimaryView } from "./SidebarPrimaryNavigation.vue";
+import SidebarTaskStatus from "./SidebarTaskStatus.vue";
 import UserAccountMenu from "./UserAccountMenu.vue";
 
 const props = defineProps<{
   conversations: ConversationSummary[];
   currentId: string | undefined;
   dark: boolean;
-  resumeDrafts: ResumeDraftSummary[];
-  currentDraftId: string | undefined;
-  activeView: "chat" | "agent_tasks" | "experiences" | "library" | "tracker" | "material";
+  activeView: AppView;
+  /** An answer is being written: no other chat opens meanwhile, every other page does. */
   generating: boolean;
+  /** The answer being written waits for the user. */
+  awaitingUser?: boolean;
+  /** The guide owns the window. */
+  locked?: boolean;
   updateState: AppUpdateState;
 }>();
 
 const emit = defineEmits<{
   create: [];
-  openExperiences: [];
-  openAgentTasks: [];
-  openMaterial: [];
+  open: [view: PrimaryView];
+  openTask: [taskId: string];
   select: [conversationId: string];
-  selectDraft: [artifactId: string];
-  resumesChanged: [change: ResumeChange];
-  openLibrary: [];
-  openTracker: [];
   rename: [conversation: ConversationSummary];
   delete: [conversation: ConversationSummary];
   toggleTheme: [];
-  openProfile: [trigger: HTMLElement];
+  openProfile: [];
   openSettings: [];
   checkUpdate: [];
   downloadUpdate: [];
@@ -57,7 +54,12 @@ const list = ref<HTMLElement>();
 
 function openFirst(): void {
   const first = answered.value ? listed.value[0] : undefined;
-  if (first && !props.generating) emit("select", first.conversation.id);
+  if (first && !blocked(first.conversation.id)) emit("select", first.conversation.id);
+}
+
+/** The chat being answered can always be opened again. */
+function blocked(conversationId: string): boolean {
+  return Boolean(props.locked) || (props.generating && conversationId !== props.currentId);
 }
 
 /** Up and down walk through the rows; above the first one is the search field. */
@@ -112,22 +114,9 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
     <SidebarPrimaryNavigation
       :active-view="activeView"
       :generating="generating"
+      :locked="locked ?? false"
       @create="$emit('create')"
-      @open-experiences="$emit('openExperiences')"
-      @open-agent-tasks="$emit('openAgentTasks')"
-      @open-library="$emit('openLibrary')"
-      @open-material="$emit('openMaterial')"
-      @open-tracker="$emit('openTracker')"
-    />
-
-    <SidebarResumeList
-      :drafts="resumeDrafts"
-      :current-id="currentDraftId"
-      :generating="generating"
-      :open-menu-id="openMenuId"
-      @select="$emit('selectDraft', $event)"
-      @menu="openMenuId = $event"
-      @changed="$emit('resumesChanged', $event)"
+      @open="$emit('open', $event)"
     />
 
     <section class="sidebar-section conversation-section">
@@ -153,19 +142,21 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
         <div v-for="{ conversation, snippet } in listed" :key="conversation.id" class="conversation-item">
           <div
             class="conversation-row"
-            :class="{ active: conversation.id === currentId, disabled: generating }"
+            :class="{ active: conversation.id === currentId && activeView === 'chat', disabled: blocked(conversation.id) }"
             role="button"
             tabindex="0"
-            :aria-disabled="generating"
-            :aria-current="conversation.id === currentId ? 'true' : undefined"
-            :title="generating ? $t('正在生成中，完成或停止后再切换') : undefined"
-            @click="!generating && $emit('select', conversation.id)"
-            @keydown.enter.self="!generating && $emit('select', conversation.id)"
-            @keydown.space.self.prevent="!generating && $emit('select', conversation.id)"
+            :aria-disabled="blocked(conversation.id)"
+            :aria-current="conversation.id === currentId && activeView === 'chat' ? 'true' : undefined"
+            :title="generating && blocked(conversation.id) ? $t('正在生成中，完成或停止后再切换') : undefined"
+            @click="!blocked(conversation.id) && $emit('select', conversation.id)"
+            @keydown.enter.self="!blocked(conversation.id) && $emit('select', conversation.id)"
+            @keydown.space.self.prevent="!blocked(conversation.id) && $emit('select', conversation.id)"
           >
             <span class="conversation-title">{{ conversationTitle(conversation.title) }}<small
               v-if="snippet" class="conversation-snippet" :title="snippet">{{ snippet }}</small></span>
-            <span class="conversation-time">{{ relativeTime(conversation.updatedAt) }}</span>
+            <span v-if="generating && conversation.id === currentId" class="conversation-time conversation-running">{{
+              awaitingUser ? $t('等你确认') : $t('正在回答') }}</span>
+            <span v-else class="conversation-time">{{ relativeTime(conversation.updatedAt) }}</span>
           </div>
           <button
             class="conversation-more"
@@ -188,6 +179,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
     </section>
 
     <div class="sidebar-footer">
+      <SidebarTaskStatus v-if="!locked" :active="activeView === 'agent_tasks'" @open="$emit('openTask', $event)" />
       <UserAccountMenu
         :dark="dark"
         :open="openMenuId === 'user'"
@@ -195,7 +187,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
         @toggle="openMenuId = openMenuId === 'user' ? undefined : 'user'"
         @close="openMenuId = undefined"
         @toggle-theme="$emit('toggleTheme')"
-        @open-profile="$emit('openProfile', $event)"
+        @open-profile="$emit('openProfile')"
         @open-settings="$emit('openSettings')"
         @check-update="$emit('checkUpdate')"
         @download-update="$emit('downloadUpdate')"

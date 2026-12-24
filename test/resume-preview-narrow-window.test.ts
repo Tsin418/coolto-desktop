@@ -39,7 +39,7 @@ test("there the preview opens when asked for, not after an answer or on entering
       workspace: { activeDraft: ref(draft), openDraft: async () => draft, refreshActive: async () => undefined },
       preview: { resumeOperationContext: ref(), activateLocalResumeContext: () => undefined, resetResumePreview: () => undefined },
       activeView: ref("chat"), activeArtifactType: ref("resume"), artifactOpen,
-      closeNarrowSidebar: () => undefined, previewReplacesChat: () => narrow,
+      closeNarrowSidebar: () => undefined, chatFree: () => true, previewReplacesChat: () => narrow,
       conversationsApi: { bindResume: async () => ({ id: "c" }), createForResume: async () => ({ id: "c" }) },
     } as unknown as Parameters<typeof useResumeConversationContext>[0]);
     assert.equal(await context.restoreCurrentResumeContext(), true);

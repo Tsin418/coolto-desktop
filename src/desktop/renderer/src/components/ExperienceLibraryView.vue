@@ -18,7 +18,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   clearImportFocus: [];
   returnImport: [];
-  toggleSidebar: [];
   selected: [experienceId: string];
 }>();
 const {
@@ -72,7 +71,6 @@ function selectAndReport(experienceId: string): void {
       @clear-filters="updateFilter(page.clearFilters)"
       @refresh="refresh"
       @new-experience="newExperience"
-      @toggle-sidebar="$emit('toggleSidebar')"
     />
 
     <ExperienceImportFocusBar

@@ -16,10 +16,10 @@ function conversationRow(sidebar: string): string {
 test("conversation row keys only switch chats when the row itself has focus", async () => {
   const row = conversationRow(await source("components/Sidebar.vue"));
   // Enter / Space on the row's options, rename or delete buttons bubble to the row.
-  assert.match(row, /@keydown\.enter\.self="!generating && \$emit\('select', conversation\.id\)"/u,
+  assert.match(row, /@keydown\.enter\.self="!blocked\(conversation\.id\) && \$emit\('select', conversation\.id\)"/u,
     "Enter on a row button also switches the conversation");
   // `.self.prevent` (not `.prevent.self`) keeps Space working on the nested buttons.
-  assert.match(row, /@keydown\.space\.self\.prevent="!generating && \$emit\('select', conversation\.id\)"/u,
+  assert.match(row, /@keydown\.space\.self\.prevent="!blocked\(conversation\.id\) && \$emit\('select', conversation\.id\)"/u,
     "Space on a row button is swallowed by the row");
   assert.doesNotMatch(row, /@keydown\.(enter|space)(\.prevent)?="/u);
 });

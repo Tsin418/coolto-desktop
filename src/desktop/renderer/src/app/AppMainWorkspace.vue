@@ -1,103 +1,81 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 
-import {
-  ApplicationTrackerView,
-  ExperienceLibraryView,
-  JobRepositoryView,
-  MaterialLibraryView,
-} from "./app-components";
 import AgentTasksView from "../agent-tasks/AgentTasksView.vue";
+import ApplicationTrackerView from "../components/ApplicationTrackerView.vue";
+import FindJobsView from "../find-jobs/FindJobsView.vue";
+import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
+import MyMaterialsView from "../my-materials/MyMaterialsView.vue";
+import { openSettings } from "../settings/open-settings";
+import TodayView from "../today/TodayView.vue";
 import AppChatWorkspace from "./AppChatWorkspace.vue";
 import UnfinishedChangeNotice from "./UnfinishedChangeNotice.vue";
 import UnreadableRecordsNotice from "./UnreadableRecordsNotice.vue";
 import type { AppShell } from "./use-app-shell";
-import type { JobRepositoryResume } from "@desktop/types";
-import ResumeJobLoopDialog from "../agent-tasks/ResumeJobLoopDialog.vue";
-import { applyResumeChange } from "../job-assets/use-resume-maintenance";
 
 const props = defineProps<{ shell: AppShell }>();
-const experienceLibrary = ref<InstanceType<typeof ExperienceLibraryView>>();
-const loopResume = ref<JobRepositoryResume>();
 const {
-  activeView, agentTaskFocusRequest, clearExperienceImportFocus, closeTracker, current, desktopApi,
-  experienceImportFocus, jobRepositoryNavigation, openRepositoryTracker,
-  openTrackerAsset, requestResumePreview, returnToImportConversation,
-  openAgentTask, selectChat, showSidebar, startDeliveryResumeFile, startInterviewPrep, startJdAction, startMailUpdate, trackerContext,
-  resumeWorkspace, updateRepositoryNavigation,
+  activeView, agentTaskFocusRequest, closeTracker, current, desktopApi, importResume,
+  openAgentTask, openApply, openAsset, selectChat, showChat, showFindJobs, showSidebar, showTracker,
+  startFollowUpFor, startInterviewPrep, startInterviewPrepFor, startMailUpdate, trackerContext,
 } = props.shell;
 
-function recordFromRepository(
-  initial: Parameters<typeof openRepositoryTracker>[1],
-  asset: Parameters<typeof openRepositoryTracker>[0],
-): void {
-  openRepositoryTracker(asset, initial);
+const materials = ref<InstanceType<typeof MyMaterialsView>>();
+const noticeOpen = ref(false);
+watch(activeView, () => { noticeOpen.value = false; });
+
+/** False when the user stays, because something there is not saved. */
+function confirmLeave(): Promise<boolean> | boolean {
+  return materials.value?.confirmLeave() ?? true;
 }
 
-function confirmExperienceLeave(): Promise<boolean> | boolean {
-  return experienceLibrary.value?.confirmLeave() ?? true;
+function openApplication(applicationId: string, interviewId?: string): void {
+  showTracker({ applicationId, ...(interviewId ? { interviewId } : {}) });
 }
 
-function loopStarted(taskId: string): void {
-  loopResume.value = undefined;
-  openAgentTask(taskId);
-}
-
-defineExpose({ confirmExperienceLeave });
+defineExpose({ confirmLeave });
 </script>
 
 <template>
   <main class="main-workspace">
+    <TodayView
+      v-if="activeView === 'today'"
+      @toggle-sidebar="showSidebar"
+      @open-application="openApplication"
+      @apply="openApply"
+      @find-jobs="showFindJobs('search')"
+      @my-jobs="showFindJobs('mine')"
+      @import-resume="importResume"
+      @connect-model="openSettings('ai')"
+      @open-chat="showChat"
+      @prepare-interview="startInterviewPrepFor"
+      @write-follow-up="startFollowUpFor"
+      @paste-notice="noticeOpen = true"
+    />
+    <FindJobsView v-else-if="activeView === 'find_jobs'" :shell="shell" />
+    <ApplicationTrackerView
+      v-else-if="activeView === 'tracker'"
+      :context="trackerContext"
+      :conversation-id="current?.id ?? ''"
+      @toggle-sidebar="showSidebar"
+      @close="closeTracker"
+      @apply="openApply"
+      @open-asset="openAsset"
+      @open-agent-task="openAgentTask"
+      @prepare-interview="startInterviewPrep"
+      @update-from-mail="startMailUpdate"
+    />
+    <MyMaterialsView v-else-if="activeView === 'materials'" ref="materials" :shell="shell" />
     <AgentTasksView
-      v-if="activeView === 'agent_tasks'"
+      v-else-if="activeView === 'agent_tasks'"
       :api="desktopApi"
       :focus-request="agentTaskFocusRequest"
       @toggle-sidebar="showSidebar"
       @open-conversation="selectChat"
     />
-    <ApplicationTrackerView
-      v-else-if="activeView === 'tracker'"
-      :context="trackerContext"
-      :conversation-id="current?.id ?? ''"
-      @close="closeTracker"
-      @open-asset="openTrackerAsset"
-      @open-agent-task="openAgentTask"
-      @prepare-interview="startInterviewPrep"
-      @update-from-mail="startMailUpdate"
-    />
-    <ExperienceLibraryView
-      v-else-if="activeView === 'experiences'"
-      ref="experienceLibrary"
-      :import-focus="experienceImportFocus"
-      @return-import="returnToImportConversation"
-      @clear-import-focus="clearExperienceImportFocus"
-      @toggle-sidebar="showSidebar"
-    />
-    <JobRepositoryView
-      v-else-if="activeView === 'library'"
-      :navigation="jobRepositoryNavigation"
-      @open="requestResumePreview"
-      @toggle-sidebar="showSidebar"
-      @navigate="updateRepositoryNavigation"
-      @agent="startJdAction"
-      @record="recordFromRepository"
-      @tracker="openRepositoryTracker"
-      @applications="openRepositoryTracker()"
-      @delivery="startDeliveryResumeFile"
-      @resume-loop="loopResume = $event"
-      @resumes-changed="applyResumeChange(resumeWorkspace, $event)"
-      @open-chat="selectChat(current?.id ?? '')"
-    />
-    <MaterialLibraryView
-      v-else-if="activeView === 'material'"
-      @toggle-sidebar="showSidebar"
-      @open-chat="selectChat(current?.id ?? '')"
-    />
     <AppChatWorkspace v-else :shell="shell" />
     <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
-    <ResumeJobLoopDialog v-if="loopResume" :api="desktopApi"
-      :conversation-id="current?.id ?? ''" :resume="loopResume"
-      @close="loopResume = undefined" @started="loopStarted" />
+    <MailUpdateDialog v-if="noticeOpen" :api="desktopApi" @close="noticeOpen = false" @submit="startMailUpdate" />
   </main>
 </template>

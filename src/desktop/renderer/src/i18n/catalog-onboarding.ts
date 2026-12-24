@@ -3,10 +3,10 @@ export const onboardingMessages: Record<string, string> = {
   "上传简历或成果文件": "Upload a resume or supporting document",
   "选择经历材料": "Choose experience material",
   "粘贴网页链接": "Paste a webpage link",
-  "体验完成。现在，先建立你的经历仓库":
-    "Tour complete. Now build your experience library",
-  "上传现有简历、实习文章或成果文件，也可以粘贴相关网页链接；详细内容会自动沉淀到经历仓库。":
-    "Upload a resume, internship article or supporting document, or paste a relevant webpage. Detailed content is automatically added to your experience library.",
+  "体验完成。现在，放入你自己的资料":
+    "Tour complete. Now add your own material",
+  "上传现有简历、实习文章或成果文件，也可以粘贴相关网页链接；详细内容会自动整理进你的经历。":
+    "Upload a resume, internship article or supporting document, or paste a relevant webpage. The details are added to your experiences for you.",
   "上传简历、文章或成果文件，也可以粘贴网页链接；可核验的求职事实会自动汇入经历仓库。":
     "Upload a resume, article or supporting document, or paste a webpage. Verifiable career facts are automatically added to your experience library.",
   "清理示例并开始添加经历": "Clean up samples and add experience",
@@ -43,13 +43,13 @@ export const onboardingMessages: Record<string, string> = {
   "使用通用简历": "Use general resume",
   "不继续投递": "Stop this application",
   "先用完全虚构的资料体验": "Start with fully fictional sample data",
-  "在经历仓库查看你的经历": "See your experience in the experience library",
+  "在“我的资料”里查看你的经历": "See your experience under My materials",
   "请先点击任意一条示例经历，查看职责、方法和成果。":
     "Select a sample experience to view its responsibilities, methods and outcomes.",
   "每条经历只存一次，之后可以用在不同岗位的简历里。":
     "Each experience is saved once and can be used in resumes for different roles.",
   "继续到示例岗位": "Continue to the sample job",
-  "在求职仓库准备岗位简历": "Prepare a resume in the job repository",
+  "从岗位准备一份简历": "Prepare a resume for a job",
   "点击 Nova Labs 示例岗位里的“准备岗位简历”。示例结果是预先写好的，不会调用模型。":
     "Select Prepare role resume in the Nova Labs sample job. The result is written in advance and calls no model.",
   "示例简历已打开": "The sample resume is open",
@@ -57,14 +57,14 @@ export const onboardingMessages: Record<string, string> = {
     "Next, the built-in browser opens a test application page on this computer.",
   "打开并填写测试页面": "Open and fill the test page",
   "请在内置浏览器里检查填写结果": "Review the filled fields in the built-in browser",
-  "在页面上逐项接受或拒绝，完成后会自动进入投递追踪。":
-    "Accept or reject each field on the page. The application tracker opens when you are done.",
+  "在页面上逐项接受或拒绝，完成后会自动进入投递记录。":
+    "Accept or reject each field on the page. Your applications open when you are done.",
   "重新打开测试页面": "Reopen test page",
   "测试页面没有准备好，请点击“重新打开测试页面”再试一次。":
     "The test page was not ready. Select Reopen test page to try again.",
   "浏览器里还有一批填写等待你审核，请先在那个页面接受或拒绝，再打开测试页面。":
     "Another page in the browser has filled fields waiting for your review. Accept or reject them there first, then open the test page.",
-  "在投递追踪里查看刚才的记录": "See the sample application in the tracker",
+  "在“投递与面试”里查看刚才的记录": "See the sample application under Applications",
   "点击 Nova Labs 示例投递卡片查看详情。":
     "Open the Nova Labs sample application to see its details.",
   "以后可以在这里用看板、时间轴和日历跟进进度。":

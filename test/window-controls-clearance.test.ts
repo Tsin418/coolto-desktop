@@ -21,9 +21,7 @@ test("the tracker detail header leaves room for the window's own buttons", async
 
 test("a collapsed sidebar can be reopened from every view, at any width", async () => {
   for (const [file, toggle, display] of [
-    ["styles/experience-library-layout.css", ".experience-sidebar-toggle", "inline-flex"],
-    ["styles/job-repository-layout.css", ".repository-sidebar-toggle", "inline-flex"],
-    ["styles/material-library-layout.css", ".material-sidebar-toggle", "inline-flex"],
+    ["styles/page-header.css", ".page-sidebar-toggle", "inline-flex"],
     ["agent-tasks/AgentTasksView.vue", ".sidebar-button", "grid"],
   ] as const) {
     const all = await rules(file);
@@ -32,9 +30,12 @@ test("a collapsed sidebar can be reopened from every view, at any width", async 
   }
 });
 
-test("the Experience library's tools wrap instead of running under the window's buttons", async () => {
+test("the tabs and tools of a page wrap instead of running under the window's buttons", async () => {
+  const header = (await rules("styles/page-header.css")).get(".page-header") ?? "";
+  assert.match(header, /padding: \S+ calc\(\S+ \+ var\(--window-controls-width, 0px\)\) /u);
+  assert.match(header, /flex-wrap: wrap;/u);
+  assert.match((await rules("styles/page-header.css")).get(".pane-toolbar") ?? "", /flex-wrap: wrap;/u);
   const all = await rules("styles/experience-library-layout.css");
-  assert.match(all.get(".experience-header") ?? "", /flex-wrap: wrap;/u);
   // A fixed search width would push the tools out of the header again.
   assert.doesNotMatch(all.get(".experience-search") ?? "", /(?:^|; )width:/u);
 });

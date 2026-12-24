@@ -9,6 +9,7 @@ import ApplicationTrackerView from "../components/ApplicationTrackerView.vue";
 import DataRestoreDialog from "../components/DataRestoreDialog.vue";
 import ExperienceLibraryView from "../components/ExperienceLibraryView.vue";
 import JobRepositoryView from "../components/JobRepositoryView.vue";
+import WorkspacePageHeader from "../components/WorkspacePageHeader.vue";
 import OnboardingGuideBar from "./OnboardingGuideBar.vue";
 import OnboardingSkipDialog from "./OnboardingSkipDialog.vue";
 import type { OnboardingController } from "./use-onboarding";
@@ -63,14 +64,14 @@ const guide = computed(() => {
       secondary: "从另一台电脑恢复",
     };
     case "experience": return {
-      title: "在经历仓库查看你的经历",
+      title: "在“我的资料”里查看你的经历",
       description: experienceSeen.value
         ? "每条经历只存一次，之后可以用在不同岗位的简历里。"
         : "请先点击任意一条示例经历，查看职责、方法和成果。",
       action: experienceSeen.value ? "继续到示例岗位" : undefined,
     };
     case "resume": return {
-      title: "在求职仓库准备岗位简历",
+      title: "从岗位准备一份简历",
       description: "点击 Nova Labs 示例岗位里的“准备岗位简历”。示例结果是预先写好的，不会调用模型。",
       action: undefined,
     };
@@ -81,20 +82,20 @@ const guide = computed(() => {
     };
     case "browser_review": return {
       title: "请在内置浏览器里检查填写结果",
-      description: "在页面上逐项接受或拒绝，完成后会自动进入投递追踪。",
+      description: "在页面上逐项接受或拒绝，完成后会自动进入投递记录。",
       action: undefined,
       secondary: "重新打开测试页面",
     };
     case "tracker": return {
-      title: "在投递追踪里查看刚才的记录",
+      title: "在“投递与面试”里查看刚才的记录",
       description: applicationSeen.value
         ? "以后可以在这里用看板、时间轴和日历跟进进度。"
         : "点击 Nova Labs 示例投递卡片查看详情。",
       action: applicationSeen.value ? "继续下一步" : undefined,
     };
     case "complete": return {
-      title: "体验完成。现在，先建立你的经历仓库",
-      description: "上传现有简历、实习文章或成果文件，也可以粘贴相关网页链接；详细内容会自动沉淀到经历仓库。",
+      title: "体验完成。现在，放入你自己的资料",
+      description: "上传现有简历、实习文章或成果文件，也可以粘贴相关网页链接；详细内容会自动整理进你的经历。",
       action: "清理示例并开始添加经历",
       secondary: "稍后再说",
     };
@@ -162,22 +163,23 @@ async function generateResume(
       </div>
     </div>
     <template v-else>
+      <WorkspacePageHeader v-if="step === 'experience' || step === 'resume'"
+        :title="step === 'experience' ? $t('经历') : $t('我的岗位')" @toggle-sidebar="shell.showSidebar" />
       <ExperienceLibraryView
         v-if="step === 'experience'"
         :import-focus="undefined"
         @selected="experienceSeen = true"
-        @toggle-sidebar="shell.showSidebar"
       />
       <JobRepositoryView
         v-else-if="step === 'resume'"
         :navigation="navigation"
         @navigate="navigation = $event"
         @agent="generateResume"
-        @toggle-sidebar="shell.showSidebar"
       />
       <ApplicationTrackerView
         v-else-if="step === 'tracker' || step === 'complete'"
         :context="{}"
+        @toggle-sidebar="shell.showSidebar"
         @application-opened="applicationSeen = true"
       />
       <AppChatWorkspace

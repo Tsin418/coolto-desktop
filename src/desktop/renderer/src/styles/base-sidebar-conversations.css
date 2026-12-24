@@ -195,6 +195,11 @@
   right: 7px;
 }
 
+.conversation-running {
+  flex-basis: auto;
+  color: var(--info);
+}
+
 .conversation-item:hover .conversation-time,
 .conversation-item:has(> .conversation-more:focus) .conversation-time {
   opacity: 0;

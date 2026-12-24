@@ -6,10 +6,12 @@ import { useBrowserState } from "../browser/use-browser-state";
 import { useFillProgress } from "../browser/use-fill-progress";
 import { useChatScroll } from "../chat/use-chat-scroll";
 import { useChatSession } from "../chat/use-chat-session";
-import { desktopApi } from "../lib/desktop-api";
+import { desktopApi, getBaseDesktopApi } from "../lib/desktop-api";
 import { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { useAppUpdates } from "../updates/use-app-updates";
 import { useBrowserAgentTaskNavigation } from "./use-browser-agent-task-navigation";
+import { useChatGate } from "./use-chat-gate";
+import { usePages } from "./use-pages";
 import { useResumeLibraryPreview } from "./use-resume-library-preview";
 import { focusComposer } from "./focus-composer";
 import { useResumeConversationContext } from
@@ -17,16 +19,21 @@ import { useResumeConversationContext } from
 import { useResumeInstructionActions } from "./use-resume-instruction-actions";
 import { useSidePanelFocus } from "./use-side-panel-focus";
 import { useSidebarFocus } from "./use-sidebar-focus";
+import { useStartPage } from "./use-start-page";
+import { useTheme } from "./use-theme";
 import { useWindowCloseSave } from "./use-window-close-save";
 import { useWorkspaceFlows } from "./use-workspace-flows";
-export type AppView = "chat" | "agent_tasks" | "experiences" | "library" | "tracker" | "material";
+
 export function useAppShell() {
   const sidebarOpen = ref(true);
   const artifactOpen = ref(false);
   const activeArtifactType = ref<"resume" | "jd" | "match">("resume");
-  const activeView = ref<AppView>("chat");
+  const pages = usePages(leaveChat);
+  const { activeView } = pages;
   const resumeWorkspace = useResumeWorkspace();
   const session = useChatSession(resumeWorkspace);
+  const gate = useChatGate(session.running, session.runError, activeView);
+  const choosingStartPage = useStartPage(session.workspaceReady, activeView, getBaseDesktopApi());
   const updates = useAppUpdates();
   const conversationAttachment = useConversationAttachment(
     () => session.current.value?.id,
@@ -35,13 +42,12 @@ export function useAppShell() {
   const fillProgress = useFillProgress(() => session.current.value?.id);
   const { page: browserPageHandoff, task: agentTaskFocusRequest, focusTask } =
     useBrowserAgentTaskNavigation();
-  const dark = ref(localStorage.getItem("coolto-theme") === "dark");
+  const { dark, toggleTheme } = useTheme();
   const narrowScreen = window.matchMedia("(max-width: 820px)");
   useWindowCloseSave(resumeWorkspace);
   useSidePanelFocus(artifactOpen, () => narrowScreen.matches);
   useSidebarFocus(sidebarOpen, () => narrowScreen.matches);
   onMounted(() => {
-    applyTheme();
     fillProgress.mount();
     if (narrowScreen.matches) sidebarOpen.value = false;
     narrowScreen.addEventListener("change", handleNarrowScreen);
@@ -63,6 +69,9 @@ export function useAppShell() {
     openLocalDraft: (artifactId) =>
       resumeConversations.openResumeDraft(artifactId, false),
     sendInstruction: (text, reference) => send(text, reference),
+    running: session.running,
+    chatFree: gate.chatFree,
+    showResumes: () => pages.showMaterials("resumes"),
   });
   const resumeConversations = useResumeConversationContext({
     session,
@@ -73,6 +82,7 @@ export function useAppShell() {
     activeArtifactType,
     artifactOpen,
     closeNarrowSidebar,
+    chatFree: gate.chatFree,
     previewReplacesChat: () => narrowScreen.matches,
     conversationsApi: desktopApi.conversations,
   });
@@ -81,10 +91,10 @@ export function useAppShell() {
     (draft) => {
       if (!draft) return;
       resumePreview.adoptCreatedLocalDraft(draft);
-      activeView.value = "chat";
       activeArtifactType.value = "resume";
       if (!narrowScreen.matches) artifactOpen.value = true;
-      closeNarrowSidebar();
+      // A draft written while the user is on another page waits beside the chat.
+      if (activeView.value === "chat") closeNarrowSidebar();
     },
   );
   async function send(
@@ -110,22 +120,16 @@ export function useAppShell() {
     // A message that failed can be sent again, and needs its file for that.
     if (!session.runError.value) await conversationAttachment.remove().catch(() => undefined);
   }
-  function openPrimaryView(view: "agent_tasks" | "experiences" | "library" | "material"): void {
-    resumePreview.resetResumePreview();
+  /** An answer being written goes on behind the other page, with the resume it is about. */
+  function leaveChat(): void {
+    if (!session.running.value) resumePreview.resetResumePreview();
     closeNarrowSidebar();
-    activeView.value = view;
   }
   function openAgentTask(taskId: string): void {
     focusTask(taskId);
     // A task that just started gave its chat a name.
     void session.refreshConversationList().catch(() => undefined);
-    openPrimaryView("agent_tasks");
-  }
-  function openTracker(): void {
-    resumePreview.resetResumePreview();
-    closeNarrowSidebar();
-    jobFlow.trackerContext.value = {};
-    activeView.value = "tracker";
+    pages.showPage("agent_tasks");
   }
   function openJdPanel(proposalId: string): void {
     resumePreview.resetResumePreview();
@@ -150,7 +154,7 @@ export function useAppShell() {
     activeArtifactType.value = "resume";
     if (await resumeConversations.restoreCurrentResumeContext()) return;
     const first = resumeWorkspace.drafts.value[0];
-    if (!resumeWorkspace.activeDraft.value && first) {
+    if (!resumeWorkspace.activeDraft.value && first && !session.running.value) {
       await resumeConversations.openResumeDraft(first.artifactId);
     }
   }
@@ -163,12 +167,6 @@ export function useAppShell() {
       (draft) => draft.artifactId === artifactId,
     )?.cloudState;
   }
-  function toggleTheme(): void {
-    dark.value = !dark.value;
-    localStorage.setItem("coolto-theme", dark.value ? "dark" : "light");
-    applyTheme();
-  }
-
   function showSidebar(): void {
     sidebarOpen.value = true;
   }
@@ -181,22 +179,14 @@ export function useAppShell() {
     if (event.matches) sidebarOpen.value = false;
   }
 
-  function applyTheme(): void {
-    document.documentElement.classList.toggle("dark", dark.value);
-  }
-
-  const { jobFlow, deliveryResume, experienceImport } = useWorkspaceFlows({
-    activeView, closeNarrowSidebar, createChat: resumeConversations.createChat,
+  const flows = useWorkspaceFlows({
+    pages,
+    createChat: resumeConversations.createChat,
     selectConversation: resumeConversations.selectChat,
     send: (text, reference) => send(text, undefined, reference),
-    setError: (message) => { session.runError.value = message; },
+    attachment: conversationAttachment,
+    setError: gate.reportError,
   });
-  function openTrackerApplication(applicationId: string, interviewId: string): void {
-    resumePreview.resetResumePreview();
-    closeNarrowSidebar();
-    jobFlow.trackerContext.value = { applicationId, interviewId };
-    activeView.value = "tracker";
-  }
   const resumeInstructions = useResumeInstructionActions({
     workspace: resumeWorkspace,
   });
@@ -205,10 +195,12 @@ export function useAppShell() {
     ...session,
     activeArtifactType,
     agentTaskFocusRequest,
-    activeView,
+    ...pages,
+    ...gate,
     artifactOpen,
     browser,
     browserPageHandoff,
+    choosingStartPage,
     conversationAttachment,
     dark,
     desktopApi,
@@ -219,16 +211,16 @@ export function useAppShell() {
     ...resumeConversations,
     openJdPanel,
     openAgentTask,
-    openPrimaryView,
     openMatchPanel,
-    openTracker,
-    openTrackerApplication,
-    ...jobFlow,
-    ...deliveryResume,
-    clearExperienceImportFocus: experienceImport.clear,
-    experienceImportFocus: experienceImport.focus,
-    openExperienceImportResult: experienceImport.open,
-    returnToImportConversation: experienceImport.returnToConversation,
+    ...flows.jobFlow,
+    ...flows.requests,
+    ...flows.deliveryResume,
+    ...flows.apply,
+    importResume: flows.importResume,
+    clearExperienceImportFocus: flows.experienceImport.clear,
+    experienceImportFocus: flows.experienceImport.focus,
+    openExperienceImportResult: flows.experienceImport.open,
+    returnToImportConversation: flows.experienceImport.returnToConversation,
     resumeWorkspace,
     retry,
     saveResumeToCloud: resumeInstructions.saveToCloud,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, watch } from "vue";
 
 import type {
   ApplicationCreateInput,
@@ -7,15 +7,8 @@ import type {
   JobRepositoryResume,
   ResumeLibraryEntry,
 } from "@desktop/types";
-import {
-  filterJds,
-  filterResumes,
-  type JobFilter,
-  type RepositorySort,
-  type RepositoryView,
-  type ResumeFilter,
-} from "../job-assets/job-repository-filter";
 import { useJobRepository } from "../job-assets/use-job-repository";
+import { useRepositoryNavigation } from "../job-assets/use-repository-navigation";
 import { useJdMaintenance } from "../job-assets/use-jd-maintenance";
 import { useResumeMaintenance, type ResumeChange } from "../job-assets/use-resume-maintenance";
 import type { JobRepositoryNavigationState } from "../job-assets/job-repository-navigation";
@@ -30,12 +23,14 @@ import { deliveryResumeFileEntryId, useDeliveryResumeFiles } from
 const props = defineProps<{ navigation: JobRepositoryNavigationState }>();
 const emit = defineEmits<{
   open: [entry: ResumeLibraryEntry];
-  toggleSidebar: [];
   navigate: [state: JobRepositoryNavigationState];
+  /** Opens the panel that gets this job applied for. */
+  apply: [jdId: string];
+  /** A job names a resume, or a resume its job; the other list is on another page. */
+  showAsset: [kind: "jd" | "resume", id: string];
   agent: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
   record: [initial: Partial<ApplicationCreateInput>, asset: TrackerAssetTarget];
   tracker: [asset: TrackerAssetTarget];
-  applications: [];
   delivery: [file: DeliveryResumeFile];
   resumeLoop: [resume: JobRepositoryResume];
   openChat: [];
@@ -43,125 +38,75 @@ const emit = defineEmits<{
 }>();
 
 const repository = useJobRepository();
-const view = ref<RepositoryView>(props.navigation.view);
-const query = ref(props.navigation.query);
-const jobFilter = ref<JobFilter>(props.navigation.jobFilter);
-const resumeFilter = ref<ResumeFilter>(props.navigation.resumeFilter);
-const sort = ref<RepositorySort>(props.navigation.sort);
-const selectedJdId = ref<string | null>(props.navigation.selectedJdId);
-const selectedResumeId = ref<string | null>(props.navigation.selectedResumeId);
-const detailOpen = ref(props.navigation.detailOpen);
+const { snapshot } = repository;
+const {
+  clearFilters, detailOpen, jds, jobFilter, query, resumeFilter, resumes, selectJd, selectResume,
+  selectedJdId, selectedResumeId, showJd, showResume, sort, view,
+} = useRepositoryNavigation(props.navigation, snapshot, (state) => emit("navigate", state));
 
-const filteredJds = computed(() =>
-  filterJds(repository.snapshot.value.jds, query.value, jobFilter.value, sort.value),
-);
-const filteredResumes = computed(() =>
-  filterResumes(repository.snapshot.value.resumes, query.value, resumeFilter.value, sort.value),
-);
 const setError = (value: string | undefined): void => { repository.error.value = value; };
 const deliveryFiles = useDeliveryResumeFiles({
-  snapshot: repository.snapshot, selectedEntryId: selectedResumeId,
-  view, query, resumeFilter,
-  hasRegularResumeResults: () => filteredResumes.value.length > 0,
+  snapshot, selectedEntryId: selectedResumeId, query, resumeFilter,
+  hasRegularResumeResults: () => resumes.value.length > 0,
   load: repository.load,
   setError,
   closeDetail: () => { detailOpen.value = false; },
   openDetail: () => { detailOpen.value = true; },
 });
-const selectedJd = computed(() =>
-  filteredJds.value.find((jd) => jd.id === selectedJdId.value) ?? filteredJds.value[0],
-);
+const selectedJd = computed(() => jds.value.find((jd) => jd.id === selectedJdId.value) ?? jds.value[0]);
 const selectedResume = computed(() => deliveryFiles.selected.value
-  ? undefined : filteredResumes.value.find(
+  ? undefined : resumes.value.find(
     (resume) => resume.entry.entryId === selectedResumeId.value,
-  ) ?? filteredResumes.value[0],
+  ) ?? resumes.value[0],
 );
 const selectedListId = computed(() =>
-  view.value === "jobs"
+  view === "jobs"
     ? selectedJd.value?.id
     : deliveryFiles.selected.value
       ? deliveryResumeFileEntryId(deliveryFiles.selected.value.id)
       : selectedResume.value?.entry.entryId,
 );
-const allEmpty = computed(() =>
-  !repository.snapshot.value.jds.length && !repository.snapshot.value.resumes.length &&
-  !repository.snapshot.value.deliveryResumeFiles.length,
-);
-const viewHasCatalog = computed(() =>
-  view.value === "jobs"
-    ? repository.snapshot.value.jds.length > 0
-    : repository.snapshot.value.resumes.length > 0 ||
-      repository.snapshot.value.deliveryResumeFiles.length > 0,
+const catalogEmpty = computed(() =>
+  view === "jobs"
+    ? !snapshot.value.jds.length
+    : !snapshot.value.resumes.length && !snapshot.value.deliveryResumeFiles.length,
 );
 const listHasItems = computed(() =>
-  view.value === "jobs"
-    ? filteredJds.value.length > 0
-    : filteredResumes.value.length > 0 || deliveryFiles.filtered.value.length > 0,
+  view === "jobs"
+    ? jds.value.length > 0
+    : resumes.value.length > 0 || deliveryFiles.filtered.value.length > 0,
 );
-const allArchived = computed(() => !query.value &&
-  (view.value === "jobs" ? !jobFilter.value : !resumeFilter.value));
-const hasConflicts = computed(() => view.value === "jobs"
-  ? repository.snapshot.value.jds.some((jd) => jd.syncStatus === "conflict")
-  : repository.snapshot.value.resumes.some((resume) => resume.entry.syncStatus === "conflict"));
+const allArchived = computed(() => !query.value && (view === "jobs" ? !jobFilter.value : !resumeFilter.value));
+const hasConflicts = computed(() => view === "jobs"
+  ? snapshot.value.jds.some((jd) => jd.syncStatus === "conflict")
+  : snapshot.value.resumes.some((resume) => resume.entry.syncStatus === "conflict"));
 const jobs = useJdMaintenance({ load: repository.load, show: showJd, setError });
-const resumes = useResumeMaintenance(async (change) => {
+const maintenance = useResumeMaintenance(async (change) => {
   await repository.load();
   if (change.kind === "deleted") detailOpen.value = false;
   const restored = change.kind === "archived" && resumeFilter.value === "archived";
   if (change.entryId && (change.kind === "copied" || restored)) showResume(change.entryId);
   emit("resumesChanged", change);
 });
-watch(() => resumes.error.value, (message) => { if (!resumes.dialog.value) setError(message); });
-watch(view, () => { query.value = ""; detailOpen.value = false; });
-watch(
-  [view, query, jobFilter, resumeFilter, sort, selectedJdId, selectedResumeId, detailOpen],
-  () => emit("navigate", {
-    view: view.value, query: query.value, jobFilter: jobFilter.value,
-    resumeFilter: resumeFilter.value, sort: sort.value, selectedJdId: selectedJdId.value,
-    selectedResumeId: selectedResumeId.value, detailOpen: detailOpen.value,
-  }),
-);
+watch(() => maintenance.error.value, (message) => { if (!maintenance.dialog.value) setError(message); });
 
-function clearFilters(): void {
-  query.value = "";
-  if (view.value === "jobs") jobFilter.value = "";
-  else resumeFilter.value = "";
-}
-
-function selectJd(id: string): void { selectedJdId.value = id; detailOpen.value = true; }
-function selectResume(id: string): void { selectedResumeId.value = id; detailOpen.value = true; }
 function selectDeliveryFile(id: string): void { deliveryFiles.select(id); detailOpen.value = true; }
-
-function showResume(entryId: string): void {
-  const entry = repository.snapshot.value.resumes.find((item) => item.entry.entryId === entryId)?.entry;
-  view.value = "resumes"; query.value = "";
-  resumeFilter.value = entry?.cloud?.status === "archived" ? "archived" : "";
-  selectedResumeId.value = entryId;
-  void nextTick(() => { detailOpen.value = true; });
-}
-
-function showJd(jdId: string): void {
-  const jd = repository.snapshot.value.jds.find((item) => item.id === jdId);
-  view.value = "jobs"; query.value = ""; jobFilter.value = jd?.archived ? "archived" : "";
-  selectedJdId.value = jdId;
-  void nextTick(() => { detailOpen.value = true; });
-}
+/** The tab beside this one asks for it too. */
+defineExpose({ addJob: jobs.openCreate });
 </script>
 
 <template>
-  <div class="tracker-view job-repository-view" :class="{ 'detail-open': detailOpen }">
+  <div class="job-repository-view" :class="{ 'detail-open': detailOpen }">
     <JobRepositoryHeader
-      v-model:view="view"
+      :view="view"
       v-model:query="query"
       v-model:job-filter="jobFilter"
       v-model:resume-filter="resumeFilter"
       v-model:sort="sort"
       :has-conflicts="hasConflicts"
       :loading="repository.loading.value"
-      :delivery-file-count="repository.snapshot.value.deliveryResumeFiles.filter((f) => f.slot !== null).length"
+      :delivery-file-count="snapshot.deliveryResumeFiles.filter((f) => f.slot !== null).length"
       @refresh="repository.load()"
-      @toggle-sidebar="$emit('toggleSidebar')"
-      @applications="$emit('applications')"
       @import-delivery="deliveryFiles.importFile"
       @add-job="jobs.openCreate"
       @clear-filters="clearFilters"
@@ -170,12 +115,11 @@ function showJd(jdId: string): void {
       <span>{{ repository.error.value }}</span>
       <button type="button" @click="repository.load()">{{ $t('重试') }}</button>
     </div>
-    <div v-if="repository.loading.value && allEmpty" class="repository-page-state">
+    <div v-if="repository.loading.value && catalogEmpty" class="repository-page-state">
       {{ $t('正在读取求职资产…') }}
     </div>
-    <JobRepositoryEmptyState v-else-if="allEmpty" variant="global" @open-chat="$emit('openChat')" @add-job="jobs.openCreate" />
     <JobRepositoryEmptyState
-      v-else-if="!viewHasCatalog"
+      v-else-if="catalogEmpty"
       :variant="view"
       @open-chat="$emit('openChat')"
       @add-job="jobs.openCreate"
@@ -191,9 +135,9 @@ function showJd(jdId: string): void {
     <JobRepositoryMasterDetail
       v-else
       :view="view"
-      :jds="filteredJds"
-      :resumes="filteredResumes"
-      :all-resumes="repository.snapshot.value.resumes"
+      :jds="jds"
+      :resumes="resumes"
+      :all-resumes="snapshot.resumes"
       :delivery-files="deliveryFiles.filtered.value"
       :selected-jd="selectedJd"
       :selected-resume="selectedResume"
@@ -204,6 +148,7 @@ function showJd(jdId: string): void {
       @select-resume="selectResume"
       @select-delivery-file="selectDeliveryFile"
       @back="detailOpen = false"
+      @apply="$emit('apply', $event)"
       @agent="(action, id, title, company) => $emit('agent', action, id, title, company)"
       @record="(initial, asset) => $emit('record', initial, asset)"
       @tracker="(asset) => $emit('tracker', asset)"
@@ -212,16 +157,16 @@ function showJd(jdId: string): void {
       @delivery="(file) => $emit('delivery', file)"
       @rename-delivery="deliveryFiles.rename"
       @remove-delivery="deliveryFiles.remove"
-      @resume-from-jd="showResume"
-      @jd-from-resume="showJd"
+      @resume-from-jd="$emit('showAsset', 'resume', $event)"
+      @jd-from-resume="$emit('showAsset', 'jd', $event)"
       @edit-jd="jobs.openEdit"
       @archive-jd="jobs.setArchived"
       @delete-jd="jobs.openDelete"
-      @rename-resume="resumes.openRename"
-      @copy-resume="resumes.copy"
-      @archive-resume="resumes.setArchived"
-      @delete-resume="resumes.openDelete"
+      @rename-resume="maintenance.openRename"
+      @copy-resume="maintenance.copy"
+      @archive-resume="maintenance.setArchived"
+      @delete-resume="maintenance.openDelete"
     />
-    <JobRepositoryDialogs :jobs="jobs" :resumes="resumes" />
+    <JobRepositoryDialogs :jobs="jobs" :resumes="maintenance" />
   </div>
 </template>

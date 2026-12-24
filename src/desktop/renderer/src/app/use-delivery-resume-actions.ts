@@ -10,7 +10,7 @@ const USE_ORIGINAL_FOR_JOB =
 
 export function useDeliveryResumeActions(input: {
   openFile(fileId: string): void;
-  createChat(): Promise<void>;
+  createChat(): Promise<boolean>;
   send(text: string): Promise<void>;
   setError(message: string): void;
 }) {
@@ -28,8 +28,8 @@ export function useDeliveryResumeActions(input: {
     jd?: JobRepositoryJd,
   ): Promise<void> {
     try {
+      if (!await input.createChat()) return;
       await desktopApi.deliveryResumeFiles.select({ fileId: file.id });
-      await input.createChat();
       await input.send(jd
         ? translateFormat(USE_ORIGINAL_FOR_JOB, { file: file.title, job: jd.title })
         : translateFormat(USE_ORIGINAL, { file: file.title }));

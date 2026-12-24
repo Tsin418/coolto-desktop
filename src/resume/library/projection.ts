@@ -152,6 +152,7 @@ function toLocalSummary(draft: ResumeDraftSummary): ResumeLibraryLocalSummary {
     hasPendingChange: draft.hasPendingChange,
     generationStrategy: draft.generationStrategy,
     generationReady: draft.generationReady,
+    workspaceStatus: draft.workspaceStatus,
   };
 }
 
@@ -169,6 +170,7 @@ function toLocalSummaryFromFull(draft: LocalResumeDraft): ResumeLibraryLocalSumm
     generationStrategy: draft.workspace?.sourceSnapshot?.generationStrategy === "general"
       ? "general" : "tailored",
     generationReady: draft.workspace?.status === "ready_for_approval",
+    ...(draft.workspace ? { workspaceStatus: draft.workspace.status } : {}),
   };
 }
 

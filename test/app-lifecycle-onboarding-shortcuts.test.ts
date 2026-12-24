@@ -41,11 +41,12 @@ function shell(platform: string, calls: string[]) {
     agentTaskFocusRequest: ref(),
     browserPageHandoff: ref(),
     desktopApi: { platform, calendar: { onOpenInterview: () => () => undefined } },
-    createChat: async () => { calls.push("createChat"); },
-    selectChat: async () => undefined,
-    openPrimaryView: () => undefined,
+    chatFree: () => true,
+    createChat: async () => { calls.push("createChat"); return true; },
+    selectChat: async () => true,
+    showPage: () => undefined,
+    showTracker: () => undefined,
     openAgentTask: () => undefined,
-    openTrackerApplication: () => undefined,
   };
 }
 

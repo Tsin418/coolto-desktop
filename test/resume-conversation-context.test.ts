@@ -72,6 +72,7 @@ test("opening and resetting a local Resume keeps an exact persistent context", a
     activeArtifactType: ref("resume"),
     artifactOpen: ref(false),
     closeNarrowSidebar: () => undefined,
+    chatFree: () => true,
     focusComposer: async () => undefined,
     conversationsApi: api as never,
   });
@@ -96,10 +97,11 @@ test("a new chat is ready to type in", async () => {
   const steps: string[] = [];
   const controller = useResumeConversationContext({
     session: {
-      workspaceReady: ref(false), createConversation: async () => { steps.push("create"); },
+      workspaceReady: ref(false), running: ref(false), createConversation: async () => { steps.push("create"); },
     },
     workspace: {}, preview: { resetResumePreview: () => undefined },
     activeView: ref("tracker"), artifactOpen: ref(true), closeNarrowSidebar: () => undefined,
+    chatFree: () => true,
     focusComposer: async () => { steps.push("focus"); },
   } as unknown as Parameters<typeof useResumeConversationContext>[0]);
   await controller.createChat();
