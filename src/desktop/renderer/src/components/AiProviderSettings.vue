@@ -7,16 +7,19 @@ import DialogSelect from "./DialogSelect.vue";
 import { translate } from "../i18n/locale";
 import { CUSTOM_PROVIDER, presetById, serviceOptions } from "../settings/ai-provider-presets";
 import ConnectAnswer from "../settings/ConnectAnswer.vue";
+import LocalModels from "../settings/LocalModels.vue";
 import ModelPicker from "../settings/ModelPicker.vue";
 import { hasContinuation, settingsChanged, takeContinuation } from "../settings/open-settings";
 import ProviderKeyField from "../settings/ProviderKeyField.vue";
 import SavedProviders from "../settings/SavedProviders.vue";
 import { useAiProviderForm, type ConnectedModel } from "../settings/use-ai-provider-form";
+import { useConnectShortcuts } from "../settings/use-connect-shortcuts";
 
 const props = defineProps<{ api: DesktopApi }>();
 /** The user came here to get past something, and that works now. */
 const emit = defineEmits<{ done: [] }>();
 const form = useAiProviderForm(props.api.aiProvider);
+const shortcuts = useConnectShortcuts(props.api.aiProvider, form);
 const {
   baseUrl, contextWindow, insecure, keepsSavedKey, keyless, listing, local, modelId, models, service, smallWindow, step, suggested,
 } = form;
@@ -57,6 +60,7 @@ function goOn(): void {
 <template>
   <form class="ai-provider-form" @submit.prevent="finish(form.connect())">
     <SavedProviders :form="form" @use="finish(form.use($event))" />
+    <LocalModels :api="api.aiProvider" :disabled="Boolean(step)" @use="(server, model) => finish(shortcuts.useLocal(server, model))" />
     <label>
       <span>{{ $t('模型服务') }}</span>
       <DialogSelect
@@ -68,7 +72,9 @@ function goOn(): void {
       />
     </label>
     <p v-if="preset?.note" class="ai-provider-note">{{ $t(preset.note) }}</p>
-    <ProviderKeyField :form="form" :placeholder="keyHint" :described-by="keyless ? undefined : 'ai-provider-key-help'" />
+    <ProviderKeyField :form="form" :placeholder="keyHint" :described-by="keyless ? undefined : 'ai-provider-key-help'"
+      @pasted="shortcuts.paste"
+      @settled="shortcuts.readList" />
     <p v-if="!keyless" id="ai-provider-key-help" class="ai-provider-note">
       <span>
         {{ $t('API Key 是模型服务商发给你的一串密码，Coolto 凭它使用模型。在服务商网站注册后就能创建，用多少由服务商向你收费。') }}
@@ -102,6 +108,8 @@ function goOn(): void {
           spellcheck="false"
           :aria-describedby="insecure ? 'ai-provider-insecure' : undefined"
           :placeholder="$t('例如 https://api.deepseek.com')"
+          @paste="shortcuts.paste"
+          @change="shortcuts.readList"
         >
       </label>
       <p v-if="insecure" id="ai-provider-insecure" class="ai-provider-note attention" role="alert">

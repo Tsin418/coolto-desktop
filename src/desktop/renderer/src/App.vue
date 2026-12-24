@@ -110,6 +110,7 @@ function restartTour(): void {
         :generating="running"
         :awaiting-user="Boolean(pendingApproval)"
         :locked="onboarding.blocking.value"
+        :locked-reason="onboarding.setup.value ? '连接模型，或点“先不连接，进去看看”后可用' : '完成或退出示例后可用'"
         :update-state="updateState"
         @create="requestChat(createChat)"
         @select="requestChat(() => selectChat($event), $event)"

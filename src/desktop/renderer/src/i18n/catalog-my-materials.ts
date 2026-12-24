@@ -15,7 +15,6 @@ export const myMaterialsMessages: Record<string, string> = {
   "等你确认": "Waiting for you",
   "上一个回答还没写完，等它完成或停止后再换对话":
     "The last answer is still being written. Wait for it or stop it before you change chats",
-  "完成或跳过引导后就能打开": "Finish or skip the tour to open this",
   "{count} 个后台任务在等你确认": "{count} background {count|task needs|tasks need} you",
   "{count} 个后台任务正在运行": "{count} background {count|task|tasks} running",
   "请从这份简历里整理我的个人信息和全部经历。":

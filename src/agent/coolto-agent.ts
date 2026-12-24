@@ -140,8 +140,8 @@ export class CooltoAgent {
     return this.#run.bind(signal, () => this.#agent.abort());
   }
   public get runSignal(): AbortSignal | undefined { return this.#run.signal; }
-  /** `timestamp` identifies the user message, so a host can save it before the run. */
-  public async prompt(input: string, timestamp = Date.now()): Promise<void> {
+  /** `timestamp` identifies the user message; `beside` stays on it, where no model reads. */
+  public async prompt(input: string, timestamp = Date.now(), beside: object = {}): Promise<void> {
     const text = input.trim();
     if (text.length === 0) return;
     this.#run.throwIfAborted();
@@ -156,7 +156,7 @@ export class CooltoAgent {
     this.#turnGovernor?.reset();
     this.#outputRepetitionGuard.reset();
     try {
-      await this.#agent.prompt({ role: "user", content: [{ type: "text", text }], timestamp });
+      await this.#agent.prompt({ role: "user", content: [{ type: "text", text }], timestamp, ...beside });
       this.#requireToolCall = false;
       if (!this.#run.aborted) await this.#recoverAfterPrompt();
     } finally {

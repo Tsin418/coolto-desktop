@@ -21,7 +21,7 @@ function home(chosen?: "file" | "picture") {
   const current = ref({ id: "chat-1" });
   const actions = useHomeActions({
     current,
-    conversationAttachment: { select: async () => chosen },
+    conversationAttachment: { select: async () => chosen, attachment: ref({ filename: "简历.pdf" }) },
     showFindJobs: (tab: string) => calls.push(`jobs ${tab}`),
     showTracker: (context: Record<string, unknown>) => { trackerContext.value = context; calls.push("tracker"); },
     openApply: (id: string) => calls.push(`apply ${id}`),
@@ -36,7 +36,7 @@ test("without a model the page offers what works without one", async () => {
   const opened: string[] = [];
   const stop = onOpenSettings((section: string) => opened.push(section));
   assert.deepEqual(STAGE_SUGGESTIONS.ai_setup.map(({ action }: { action: string }) => action),
-    ["connectModel", "addJob", "recordApplication", "openBrowser"]);
+    ["connectModel", "saveDeliveryResume", "addJob", "recordApplication", "openBrowser"]);
   const { run, calls, trackerContext } = home();
   await run("connectModel");
   assert.deepEqual(opened, ["ai"]);

@@ -72,7 +72,8 @@ export async function executeAgentPrompt(
   context.currentUserMessage.draftEdit = editBase && !polishing ? "requested" : undefined;
   await context.refreshProfilePreferenceContext?.();
   try {
-    await context.agent.prompt(messageText(message), message.timestamp);
+    const { role: _role, content: _content, timestamp, ...beside } = message;
+    await context.agent.prompt(messageText(message), timestamp, beside);
   } finally {
     endLayoutPolish(context);
   }

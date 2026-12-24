@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { translateSentences } from "../i18n/host-sentences";
 import { ExperienceImportResultCard } from "./app-components";
-import { GENERAL_RESUME_PROMPT } from "./regenerate-resume";
+import { generalResumeRequest } from "./regenerate-resume";
 import type { AppShell } from "./use-app-shell";
 import type { ChatJobs } from "./use-chat-jobs";
 
@@ -25,7 +24,7 @@ const artifacts = computed(() => (props.shell.current.value?.experienceImportArt
     :artifact="artifact"
     :busy="shell.running.value"
     @open="shell.openExperienceImportResult(shell.current.value?.id, $event)"
-    @generate-general="shell.send(translateSentences(GENERAL_RESUME_PROMPT))"
+    @generate-general="shell.send(generalResumeRequest())"
     @use-original="shell.applyWithOriginal"
     @tailor="jobs.picking.value = 'generate'"
   />

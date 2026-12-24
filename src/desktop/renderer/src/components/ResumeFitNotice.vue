@@ -3,7 +3,7 @@ import { AlignVerticalSpaceAround } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ResumeDraftDetail } from "@desktop/types";
-import { translateFormat } from "../i18n/locale";
+import { joinSentences, translateFormat } from "../i18n/locale";
 import { resumeFitOffer } from "../resume-workspace/resume-fit-offer";
 import { resumeUsableNote } from "../resume-workspace/resume-usable-note";
 
@@ -15,7 +15,7 @@ const offer = computed(() => resumeFitOffer(props.draft));
 const text = computed(() => {
   const note = resumeUsableNote(props.draft);
   if (!offer.value || (note && offer.value.plain)) return note;
-  return translateFormat(offer.value.text, { percent: offer.value.percent }) + note;
+  return joinSentences(translateFormat(offer.value.text, { percent: offer.value.percent }), note);
 });
 </script>
 

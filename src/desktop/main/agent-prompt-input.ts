@@ -16,7 +16,16 @@ export function sanitizeAgentPromptInput(input: AgentPromptInput): AgentPromptIn
     ...(input.jdReference ? { jdReference: jobReference(input.jdReference) } : {}),
     ...(input.retry === true ? { retry: true } : {}),
     ...(input.usageContext ? { usageContext: input.usageContext } : {}),
+    ...(input.shown ? { shown: shownRequest(input.shown) } : {}),
   };
+}
+
+/** Only one short line each: what the chat shows is never a place for more content. */
+function shownRequest({ text, title }: NonNullable<AgentPromptInput["shown"]>): NonNullable<AgentPromptInput["shown"]> {
+  const line = (value: unknown, length: number) => typeof value === "string"
+    ? value.replace(/\s+/gu, " ").trim().slice(0, length) : "";
+  const [shownText, shownTitle] = [line(text, 300), line(title, 80)];
+  return { ...(shownText ? { text: shownText } : {}), ...(shownTitle ? { title: shownTitle } : {}) };
 }
 
 /** The only extra request a reference may carry, and only for a whole local draft. */

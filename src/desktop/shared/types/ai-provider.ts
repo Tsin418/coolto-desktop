@@ -37,6 +37,8 @@ export interface AiProviderDesktopApi {
   test(input: AiProviderSaveInput): Promise<AiProviderTestResult>;
   /** The models this key may use, as the service lists them. Nothing is saved. */
   models(input: Pick<AiProviderSaveInput, "baseUrl" | "apiKey">): Promise<AiProviderModelList>;
+  /** Model servers running on this computer. Looked for only when the user asks. */
+  localServers(): Promise<Array<{ name: string; baseUrl: string; models: string[] }>>;
   /** Switches to one of `others`. */
   use(baseUrl: string): Promise<AiProviderPublicView>;
   /** Forgets one service with its key. */

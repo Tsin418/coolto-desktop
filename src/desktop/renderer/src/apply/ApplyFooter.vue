@@ -3,7 +3,7 @@ import { Check, Copy, Download, Globe, Mail } from "@lucide/vue";
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 
 import type { ApplyWay, JobRepositoryJd } from "@desktop/types";
-import { translate, translateFormat } from "../i18n/locale";
+import { joinSentences, translate, translateFormat } from "../i18n/locale";
 import { shortDate } from "../job-assets/job-repository-labels";
 import type { ApplyResumeOption } from "./apply-resume-options";
 import type { ApplyActions } from "./use-apply-actions";
@@ -37,7 +37,7 @@ const already = computed(() => last.value
     <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
     <p v-else-if="done" class="apply-done">{{ done }}</p>
     <p v-else-if="blocked" class="apply-note">{{ blocked }}</p>
-    <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ already || $t('同一份简历已经投过这个岗位。') }}{{ $t('仍要再记一次吗？') }}</p>
+    <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ joinSentences(already || $t('同一份简历已经投过这个岗位。'), $t('仍要再记一次吗？')) }}</p>
     <p v-else-if="already" class="apply-note">{{ already }}</p>
     <div class="apply-row">
       <button :class="started || repeated !== undefined ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">

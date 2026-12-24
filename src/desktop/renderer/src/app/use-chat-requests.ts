@@ -1,8 +1,9 @@
 import type { JdChatReference } from "@desktop/types";
-import { buildInterviewQuestionsInstruction, buildJdActionInstruction } from
-  "../../../../job-assets/job-action-instruction.js";
+import { buildInterviewQuestionsInstruction } from "../../../../job-assets/job-action-instruction.js";
 import { NOTICE_UPDATE_REQUESTS } from "../../../../inbox-signals/mail-in-message.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
+import { jobRequest } from "../chat/job-steps";
+import { labelled } from "../chat/request-label";
 import { translateSentences } from "../i18n/host-sentences";
 import { appLocale } from "../i18n/locale";
 import { followUpRequest, interviewPrepRequest } from "../today/today-chat-requests";
@@ -23,7 +24,8 @@ export function useChatRequests(deps: ChatRequestDependencies) {
   }
 
   const startInterviewPrep = (title: string, company?: string) =>
-    ask(translateSentences(buildInterviewQuestionsInstruction(title, company)));
+    ask(labelled(translateSentences(buildInterviewQuestionsInstruction(title, company)),
+      { line: "准备面试：{what}", doing: "面试准备", company, role: title }));
 
   /** The page names the application only; the request says which interview and job it is. */
   async function askAbout(request: () => Promise<string>): Promise<boolean> {
@@ -41,7 +43,7 @@ export function useChatRequests(deps: ChatRequestDependencies) {
       jdId: string,
       title: string,
       company?: string | null,
-    ) => ask(translateSentences(buildJdActionInstruction(action, title, company)), { action, jdId, title }),
+    ) => ask(jobRequest(action, title, company), { action, jdId, title }),
     startInterviewPrep,
     startInterviewPrepFor: (applicationId: string, interviewId?: string) =>
       askAbout(() => interviewPrepRequest(applicationId, interviewId)),

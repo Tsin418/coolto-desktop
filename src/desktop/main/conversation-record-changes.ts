@@ -6,7 +6,10 @@ import type { MatchReportEntry } from "../../match/report-store.js";
 import type { ResumeDraftArtifactReference } from "../../resume/draft/types.js";
 import type { JdArtifactData, MessageAttachment } from "../shared/types.js";
 import { mergeMessageAttachments } from "./conversation-attachments.js";
-import { replaceConversationMessages } from "./conversation-history.js";
+import { matchReportArtifact } from "./conversation-artifact-match-report.js";
+import { conversationTranscript, replaceConversationMessages } from "./conversation-history.js";
+import { nameFor, requestedName } from "./conversation-presentation.js";
+import { hostText } from "./host-language.js";
 import { deriveConversationTitle, type StoredConversation } from "./conversation-record.js";
 import { UNTITLED_CONVERSATION } from "./conversation-title.js";
 
@@ -22,7 +25,16 @@ export function applyMessages(
   record.messageAttachments = mergeMessageAttachments(
     record.messageAttachments ?? [], attachments, messages, attachTimestamp,
   );
-  if (record.title === UNTITLED_CONVERSATION) record.title = deriveConversationTitle(record);
+  const asked = requestedName(messages);
+  record.title = nameFor(record.title, conversationTranscript(record), asked)
+    ?? (record.title === UNTITLED_CONVERSATION ? deriveConversationTitle(record) : record.title);
+}
+
+/** Names a chat the user typed into after the job it turned out to be about. */
+function nameAfterJob(record: StoredConversation, company: string | null | undefined, role: string, doing: string): void {
+  if (!company?.trim() || !role.trim()) return;
+  const name = [company, role, hostText(doing)].map((part) => part.trim()).join(" · ");
+  record.title = nameFor(record.title, conversationTranscript(record), name) ?? record.title;
 }
 
 export function applyResumeArtifact(
@@ -71,6 +83,7 @@ export function applySavedJd(record: StoredConversation, artifact: JdArtifactDat
     ...(record.jdArtifacts ?? []).filter(({ proposalId }) => proposalId !== artifact.proposalId),
     structuredClone(artifact),
   ];
+  if (artifact.status === "saved") nameAfterJob(record, artifact.company, artifact.targetRole || artifact.title, "看岗位");
 }
 
 export function applyMatchReports(
@@ -79,6 +92,10 @@ export function applyMatchReports(
 ): void {
   touch(record);
   replaceMatchReports(record, reports);
+  const latest = reports.at(-1);
+  if (!latest) return;
+  const { jdCompany, jdTitle } = matchReportArtifact(latest);
+  nameAfterJob(record, jdCompany, jdTitle, "匹配经历");
 }
 
 /** Not activity in the conversation, so it keeps its place in the list. */

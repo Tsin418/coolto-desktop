@@ -167,7 +167,7 @@ test("a short key on the first page brings the question it needs", async () => {
 
 test("the address field stays while an address is typed that begins like a known one", async () => {
   const form = await open(firstPage, NOTHING);
-  await form.press("用本机模型或其他服务");
+  await form.press("选择模型服务商");
   await form.choose("custom");
   for (const part of ["https://api.deepseek.co", "https://api.deepseek.com", "https://api.deepseek.com.relay.example/v1"]) {
     await form.type("llm-base-url", part);
@@ -183,4 +183,50 @@ test("the name in front of a copied key is dropped, a colon inside a key is not"
     assert.equal(tidyKey(copied), "sk-abc", copied);
   }
   assert.equal(tidyKey("abc123:def456"), "abc123:def456");
+});
+
+function pasted(text: string) {
+  let prevented = false;
+  return { clipboardData: { getData: () => text }, preventDefault: () => { prevented = true; }, get prevented() { return prevented; } };
+}
+
+test("a pasted block of settings fills the address, key and model, and one press saves them", async () => {
+  const form = await open(firstPage, NOTHING);
+  const event = pasted('{"base_url":"https://relay.example/v1","api_key":"sk-relay-0123456789abcdef","model":"m-1"}');
+  form.field("llm-api-key")!.props.onPaste(event);
+  await settle();
+  assert.equal(event.prevented, true);
+  assert.ok(form.button("测试并保存"));
+  await form.connect();
+  assert.deepEqual(form.calls.at(-1), ["save", { baseUrl: "https://relay.example/v1", modelId: "m-1", apiKey: "sk-relay-0123456789abcdef" }]);
+});
+
+test("an own address without a list asks for the model name before anything is pressed", async () => {
+  const form = await open(firstPage, NOTHING, { models: async () => ({ status: "unavailable", message: "没有列表" }) });
+  await form.press("自己填接口地址");
+  await form.type("llm-api-key", "sk-relay-0123456789abcdef");
+  await form.type("llm-base-url", "https://relay.example/v1");
+  form.field("llm-base-url")!.props.onChange();
+  await settle();
+  assert.match(form.root.text, /没有给出模型列表/u);
+  await form.type("llm-model", "m-1");
+  assert.ok(form.button("测试并保存"));
+  await form.connect();
+  assert.equal(form.calls.at(-1)![0], "save");
+});
+
+test("a key already in the box is not sent by itself to an address changed afterwards", async () => {
+  const asked: string[] = [];
+  const form = await open(firstPage, NOTHING, {
+    models: async (input: { baseUrl: string }) => { asked.push(input.baseUrl); return { status: "ok", baseUrl: input.baseUrl, models: ["m-1"] }; },
+  });
+  await form.press("自己填接口地址");
+  await form.type("llm-base-url", "https://relay.example/v1");
+  await form.type("llm-api-key", "sk-relay-0123456789abcdef");
+  form.field("llm-api-key")!.props.onChange();
+  await settle();
+  await form.type("llm-base-url", "https://elsewhere.example/v1");
+  form.field("llm-base-url")!.props.onChange();
+  await settle();
+  assert.deepEqual(asked, ["https://relay.example/v1"]);
 });

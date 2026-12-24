@@ -32,6 +32,7 @@ export function createBrowserDemoApi(): DesktopApi {
       save: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
       test: async () => { throw new Error("Browser Demo 不连接模型服务"); },
       models: async () => { throw new Error("Browser Demo 不连接模型服务"); },
+      localServers: async () => [],
       use: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
       forget: async () => { throw new Error("Browser Demo 不保存 AI 接口"); },
     },

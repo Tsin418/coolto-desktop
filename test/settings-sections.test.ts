@@ -52,7 +52,7 @@ test("the guide keeps the background tasks closed and says why", async () => {
   await nextTick();
   const button = root.find((node) => node.props["data-testid"] === "settings-open-tasks")[0]!;
   assert.equal(button.props.disabled, true);
-  assert.equal(button.props.title, "完成或跳过引导后就能打开");
+  assert.equal(button.props.title, "完成或退出示例后可用");
   unmount();
 });
 

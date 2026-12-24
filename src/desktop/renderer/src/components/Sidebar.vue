@@ -26,8 +26,9 @@ const props = defineProps<{
   generating: boolean;
   /** A card in the open chat waits for the user, also after a restart. */
   awaitingUser?: boolean;
-  /** The guide owns the window. */
+  /** The first page or the tour owns the window; `lockedReason` says which and what opens it. */
   locked?: boolean;
+  lockedReason?: string | undefined;
   updateState: AppUpdateState;
 }>();
 
@@ -124,6 +125,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
       :active-view="activeView"
       :generating="generating"
       :locked="locked ?? false"
+      :locked-reason="lockedReason"
       @create="$emit('create')"
       @open="$emit('open', $event)"
     />
@@ -156,7 +158,9 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
             tabindex="0"
             :aria-disabled="blocked(conversation.id)"
             :aria-current="conversation.id === currentId && activeView === 'chat' ? 'true' : undefined"
-            :title="generating && blocked(conversation.id) ? $t('上一个回答还没写完，等它完成或停止后再换对话') : undefined"
+            :aria-describedby="locked ? 'sidebar-locked-reason' : undefined"
+            :title="locked && lockedReason ? $t(lockedReason)
+              : generating && blocked(conversation.id) ? $t('上一个回答还没写完，等它完成或停止后再换对话') : undefined"
             @click="select(conversation.id)"
             @keydown.enter.self="select(conversation.id)"
             @keydown.space.self.prevent="select(conversation.id)"
@@ -195,6 +199,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
         :dark="dark"
         :open="openMenuId === 'user'"
         :locked="locked ?? false"
+        :locked-reason="lockedReason"
         :update-state="updateState"
         @toggle="openMenuId = openMenuId === 'user' ? undefined : 'user'"
         @close="openMenuId = undefined"

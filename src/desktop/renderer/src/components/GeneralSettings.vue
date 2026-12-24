@@ -54,7 +54,7 @@ const { updateState, checkUpdate, downloadUpdate, installUpdate } = useAppUpdate
       {{ $t('你交给 Coolto 在后台继续做的事都在这里，包括已经结束的。运行中或等你确认时，侧栏底部也会出现一行提示。') }}
     </p>
     <button class="secondary-button settings-section-action" type="button" data-testid="settings-open-tasks"
-      :disabled="guided" :title="guided ? $t('完成或跳过引导后就能打开') : undefined" @click="$emit('openTasks')">
+      :disabled="guided" :title="guided ? $t('完成或退出示例后可用') : undefined" @click="$emit('openTasks')">
       {{ $t('查看后台任务') }}
     </button>
   </section>

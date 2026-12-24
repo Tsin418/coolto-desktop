@@ -26,7 +26,14 @@ export function createPromptMessage(
       ? promptWithResumeReference(prompt.text, prompt.resumeReference)
       : prompt.text;
   const notice = attachments.length > 0 ? buildAttachmentNotice(attachments, kinds) : "";
-  return textMessage(text + notice + hostNotice, timestamp);
+  return { ...textMessage(text + notice + hostNotice, timestamp), ...shownFields(prompt.shown) };
+}
+
+/** Kept beside the content in the transcript; model providers read only the content. */
+export type ShownUserMessage = UserMessage & { shownAs?: string; chatName?: string };
+
+function shownFields(shown: AgentPromptInput["shown"]): Pick<ShownUserMessage, "shownAs" | "chatName"> {
+  return { ...(shown?.text ? { shownAs: shown.text } : {}), ...(shown?.title ? { chatName: shown.title } : {}) };
 }
 
 export function textMessage(text: string, timestamp: number): UserMessage {
@@ -48,7 +55,10 @@ export function takeFailedMessage(context: ConversationAgentContext, text: strin
   // Below it may stand what the model had written when it failed.
   const messages = answer?.role === "assistant" && answer.stopReason === "error" ? transcript.slice(0, -1) : transcript;
   const last = messages.at(-1);
-  if (last?.role !== "user" || !messageText(last).includes(text.trim())) return undefined;
+  // Asked again from the chat, only the short line it shows may be left of the request.
+  if (last?.role !== "user" || ((last as ShownUserMessage).shownAs !== text.trim() && !messageText(last).includes(text.trim()))) {
+    return undefined;
+  }
   context.agent.replaceMessages(messages.slice(0, -1));
   return last;
 }

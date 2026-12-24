@@ -4,6 +4,7 @@ import { computed } from "vue";
 
 import type { EmptyStateStage } from "../app/empty-state-stage";
 import { STAGE_COPY, STAGE_SUGGESTIONS, type HomeAction, type Suggestion } from "../app/empty-state-suggestions";
+import { labelled } from "../chat/request-label";
 import { translateSentences } from "../i18n/host-sentences";
 import { translate, translateFormat } from "../i18n/locale";
 
@@ -26,7 +27,10 @@ const label = (item: Suggestion): string => item.title.includes("{title}")
 function run(item: Suggestion): void {
   if (item.action) emit("action", item.action);
   else if (item.draft) emit("draftPrompt", translateSentences(item.draft));
-  else if (item.prompt) emit("usePrompt", translateSentences(item.prompt));
+  else if (item.prompt) {
+    const text = translateSentences(item.prompt);
+    emit("usePrompt", item.asked ? labelled(text, item.asked) : text);
+  }
 }
 </script>
 

@@ -5,6 +5,7 @@ import { presetById } from "./ai-provider-presets";
 import type { AiProviderForm } from "./use-ai-provider-form";
 
 const props = defineProps<{ form: AiProviderForm; placeholder: string; describedBy?: string | undefined; autofocus?: boolean }>();
+const emit = defineEmits<{ pasted: [event: ClipboardEvent]; settled: [] }>();
 const { apiKey, candidates, recognised, service, step } = props.form;
 const recognisedName = computed(() => recognised.value ? presetById(service.value)?.label : undefined);
 const field = ref<HTMLInputElement>();
@@ -26,6 +27,8 @@ onMounted(() => { if (props.autofocus) field.value?.focus(); });
         :readonly="Boolean(step)"
         :aria-describedby="describedBy"
         :placeholder="placeholder"
+        @paste="emit('pasted', $event)"
+        @change="emit('settled')"
       >
     </label>
     <p v-if="recognisedName" class="ai-provider-note" role="status">
