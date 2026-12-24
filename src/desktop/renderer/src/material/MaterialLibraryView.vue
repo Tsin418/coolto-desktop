@@ -142,8 +142,6 @@ function resolveMaterialApi(): MaterialApi | undefined {
       @update:status="status = $event"
       @toggle-sidebar="emit('toggleSidebar')"
       @import-files="actions.chooseFiles"
-      @export-package="actions.exportPackage"
-      @restore-package="actions.restorePackage"
       @refresh="load()"
       @clear-filters="clearFilters"
     />

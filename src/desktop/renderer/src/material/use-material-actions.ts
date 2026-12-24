@@ -123,25 +123,9 @@ export function useMaterialActions(library: {
     impact.value = undefined;
   }
 
-  function exportPackage(): Promise<void> {
-    return run(async (api) => {
-      const receipt = await api.exportPackage();
-      if (receipt) notice.value = translateFormat("已导出 {count} 份材料", { count: receipt.recordCount });
-    });
-  }
-
-  function restorePackage(): Promise<void> {
-    return run(async (api) => {
-      const count = await api.restorePackage();
-      if (count === null) return;
-      await library.reload();
-      notice.value = translateFormat("已恢复 {count} 份材料", { count });
-    });
-  }
-
   return {
     askDelete, busy, cancelDelete, chooseFiles, confirmDelete, confirmText, dropFiles, error,
-    exportPackage, impact, notice, recognize, recognizing, restorePackage,
+    impact, notice, recognize, recognizing,
   };
 }
 

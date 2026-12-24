@@ -20,7 +20,7 @@
 | `eval:*` | 评估脚本（简历 Agent 等） | 通常需要 LLM |
 | `package:win` / `package:mac*` | 打包 + 硬化校验 | 否 |
 
-§1 投递闭环的 **托管 fixture/QA** 入口是 `npm run qa:browser-agent`（内部启动本地 fixture HTTP，并调用 `src/cli/browser-managed-apply-qa.ts`）。**不要**为验收去改 candidate 真站状态。
+§1 投递闭环的 **托管 fixture/QA** 入口是 `npm run qa:browser-agent`（内部启动本地 fixture HTTP）。**不要**为验收去改 candidate 真站状态。
 
 ---
 
@@ -60,7 +60,7 @@
 
 | 命令 | 覆盖 | 期望证据 / 输出 |
 |------|------|-----------------|
-| `npm run qa:browser-agent` | Browser Shell + SITE + **managed apply**（`browser-managed-apply-qa.ts`，本地 fixture 表单提交与回执/Application 去重） | 终端 JSON report；断言含 `14c SubmissionIntent confirms fixture form`、`14d SubmissionReceipt creates Tracker once` 等；可选把 stdout 保存到 `local-docs/self-test-evidence/qa-browser-agent-*.log`（`.log` 可提交；`.json` 默认被 gitignore） |
+| `npm run qa:browser-agent` | Browser Shell + SITE；确认 Agent 不能替用户提交表单 | 终端 JSON report；断言含 `14a submit click remains blocked`、`14b Enter submit bypass remains blocked` 等；可选把 stdout 保存到 `local-docs/self-test-evidence/qa-browser-agent-*.log`（`.log` 可提交；`.json` 默认被 gitignore） |
 | `npm run qa:browser-shell` | Browser Shell UI QA。会模拟键盘和 Ctrl+C / Ctrl+V，会占用焦点，**可能影响剪贴板**，运行时不要操作电脑 | exit 0 |
 | `npm run qa:browser-shell:manual` | Shell 手工辅助入口 | 按脚本提示操作 |
 | `npm run qa:agent-harness` | Agent harness + 加密邮件盘 | 临时 `report.json`；exit 0 |
@@ -109,7 +109,7 @@
 
 目标对齐 PRD §1：选简历 → 打开申请页 → 填表 → 确认提交 → 本机 Application/回执。开源验收以 **托管 fixture** 为准；candidate 真站保持 candidate。
 
-- [ ] 无 Key 的 `npm run qa:browser-agent` 已绿（managed apply + SubmissionIntent/Receipt）
+- [ ] 无 Key 的 `npm run qa:browser-agent` 已绿（含「Agent 点不了提交」）
 - [ ] （可选加强）`npm run qa:phase-4-c2` 全绿
 - [ ] GUI：按 [`oss-gui-self-test.md`](./oss-gui-self-test.md) §1，用对话/Agent 任务在 **fixture 或本地页** 走一遍审批与提交确认（若暂无本地页，保留 QA 日志即可）
 - [ ] 证据落点：`local-docs/self-test-evidence/section-1/`  
@@ -141,7 +141,6 @@
 
 | 路径 | 说明 |
 |------|------|
-| `src/cli/browser-managed-apply-qa.ts` | Managed apply QA 逻辑（由 browser-agent QA 调用） |
 | `src/cli/browser-agent-qa-entry.ts` | Browser Agent QA 入口 |
 | `src/cli/browser-agent-qa-fixtures.ts` / `browser-agent-qa-server.ts` | 本地 fixture HTML / HTTP |
 | `src/browser/recruiting-site-policy.ts` | 站点 status / verifiedAt 源码 |

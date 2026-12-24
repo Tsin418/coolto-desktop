@@ -31,8 +31,6 @@ const requiredNames = [
   "14 keypress writes focused input",
   "14a submit click remains blocked",
   "14b Enter submit bypass remains blocked",
-  "14c SubmissionIntent confirms fixture form",
-  "14d SubmissionReceipt creates Tracker once",
   "15 new tab navigates",
   "16 tab list has two entries",
   "17 select tab changes active",

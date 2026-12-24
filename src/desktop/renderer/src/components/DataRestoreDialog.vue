@@ -81,7 +81,7 @@ function keydown(event: KeyboardEvent): void {
         <span v-if="file" class="data-restore-name">{{ file.fileName }}</span>
       </div>
 
-      <form v-if="file && !preview" class="data-restore-form" @submit.prevent="submit">
+      <form v-if="file && !preview && !file.noPassphrase" class="data-restore-form" @submit.prevent="submit">
         <label class="privacy-data-field">
           <span>{{ $t('导出密码') }}</span>
           <input ref="passphrase" name="passphrase" type="password" autocomplete="off" maxlength="512" :disabled="Boolean(busy)" />

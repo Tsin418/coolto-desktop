@@ -2,7 +2,6 @@ import type { IpcMain } from "electron";
 
 import type {
   MaterialImportViewInput,
-  MaterialExportReceipt,
   MaterialImportView,
   MaterialRelationCitationInput,
   MaterialRelationProposalView,
@@ -16,7 +15,6 @@ import type { MaterialProposalService } from "../../../material/material-proposa
 import type { MaterialRepository } from "../../../material/material-repository.js";
 import type { MaterialSearchOptions, MaterialView } from "../../../material/material-view.js";
 import type { DesktopMaterialDeleteImpactService } from "./material-delete-impact-service.js";
-import type { DesktopMaterialExportService } from "./material-export-service.js";
 import type { DesktopMaterialViewService } from "./material-view-service.js";
 
 export interface MaterialIpcCoreDependencies {
@@ -30,13 +28,10 @@ export interface MaterialIpcCoreDependencies {
   proposals: MaterialProposalService;
   views: DesktopMaterialViewService;
   deleteImpact: DesktopMaterialDeleteImpactService;
-  exports: DesktopMaterialExportService;
 }
 
 export interface MaterialIpcDependencies extends MaterialIpcCoreDependencies {
   selectPaths(): Promise<string[]>;
-  selectExportPath?(): Promise<string | undefined>;
-  selectRestorePath?(): Promise<string | undefined>;
 }
 
 export type MaterialIpcDependencySource =
@@ -53,7 +48,7 @@ export const MATERIAL_IPC_CHANNELS = [
   "material:select", "material:capture-file", "material:list", "material:get", "material:import", "material:ocr", "material:read-picture",
   "material:ocr-confirm", "material:relation:prepare", "material:relation:approve",
   "material:relation:reject", "material:delete:preview", "material:delete:cancel",
-  "material:delete:confirm", "material:export", "material:restore",
+  "material:delete:confirm",
 ] as const;
 
 export function registerMaterialIpc(ipcMain: IpcMain, source: MaterialIpcDependencySource): () => void {
@@ -112,27 +107,9 @@ export function registerMaterialIpc(ipcMain: IpcMain, source: MaterialIpcDepende
     const dependencies = await resolveMaterialIpcDependencies(source);
     return dependencies.deleteImpact.confirm(token);
   });
-  ipcMain.handle("material:export", async () => {
-    const dependencies = await resolveMaterialIpcDependencies(source);
-    return exportPackage(dependencies);
-  });
-  ipcMain.handle("material:restore", async () => {
-    const dependencies = await resolveMaterialIpcDependencies(source);
-    return restorePackage(dependencies);
-  });
   return () => {
     for (const channel of MATERIAL_IPC_CHANNELS) ipcMain.removeHandler(channel);
   };
-}
-
-async function exportPackage(dependencies: MaterialIpcDependencies): Promise<MaterialExportReceipt | null> {
-  const filePath = await dependencies.selectExportPath?.();
-  return filePath ? dependencies.exports.exportToFile(filePath) : null;
-}
-
-async function restorePackage(dependencies: MaterialIpcDependencies): Promise<number | null> {
-  const filePath = await dependencies.selectRestorePath?.();
-  return filePath ? dependencies.exports.restoreFromFile(filePath) : null;
 }
 
 interface RelationPrepareInput {

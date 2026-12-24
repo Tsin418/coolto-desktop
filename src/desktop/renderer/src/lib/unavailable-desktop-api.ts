@@ -160,8 +160,6 @@ export function createUnavailableDesktopApi(): DesktopApi {
       previewDelete: unavailable,
       cancelDelete: unavailable,
       confirmDelete: unavailable,
-      exportPackage: unavailable,
-      restorePackage: unavailable,
     },
     applications: {
       list: unavailable,

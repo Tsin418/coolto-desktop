@@ -79,12 +79,6 @@ export interface MaterialRelationProposalView {
   experienceIds: string[];
 }
 
-export interface MaterialExportReceipt {
-  recordCount: number;
-  byteLength: number;
-  sha256: string;
-}
-
 export interface MaterialApi {
   select(): Promise<MaterialSelectedFileMetadata[]>;
   /** A file the user dropped on the library; its path stays in the host. */
@@ -106,6 +100,4 @@ export interface MaterialApi {
   previewDelete(materialId: string): Promise<MaterialDeleteImpact>;
   cancelDelete(confirmationToken: string): Promise<void>;
   confirmDelete(confirmationToken: string): Promise<void>;
-  exportPackage(): Promise<MaterialExportReceipt | null>;
-  restorePackage(): Promise<number | null>;
 }

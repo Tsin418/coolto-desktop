@@ -61,11 +61,11 @@ npm run qa:browser-agent
 2. esbuild 打包 `src/cli/browser-agent-qa-entry.ts` → `out/cli/browser-agent-qa-entry.cjs`  
 3. `scripts/run-browser-agent-qa.mjs` 拉起 Electron QA 应用 `src/cli/browser-agent-qa-app`  
 4. 本地 HTTP fixture（`browser-agent-qa-server.ts` + `browser-agent-qa-fixtures.ts`）提供申请页  
-5. `runManagedApplyQa`（`src/cli/browser-managed-apply-qa.ts`）走 SubmissionIntent 确认、提交、回执与 Application 去重  
+5. 断言普通点击和 Enter 都不能提交表单（`14a` / `14b`）。Agent 没有提交工具，最终提交只能由用户在页面上点击  
 
 期望证据：
 
-- 终端最终 JSON：`suiteVersion` 匹配、相关 case `passed: true`（含 `14c` / `14d`）  
+- 终端最终 JSON：`suiteVersion` 匹配、相关 case `passed: true`（含 `14a` / `14b`）  
 - 保存：`local-docs/self-test-evidence/section-1/qa-browser-agent.log`（推荐）  
 - 可选环境变量名：`COOLTO_BROWSER_QA_REPORT`（见 `src/cli/browser-agent-qa-report.ts`）
 

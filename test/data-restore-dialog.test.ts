@@ -102,3 +102,14 @@ test("every outcome of a kind is named, and nothing else", () => {
   ]);
   assert.equal(restoreRows([count(2)], true)[0].text, "已恢复 2");
 });
+
+test("a backup without a password shows its content at once", async () => {
+  const { dialog, calls, unmount } = setup({
+    choose: async () => ({ restoreId: ID, fileName: "coolto-materials-backup.json", sizeBytes: 1, noPassphrase: true }),
+  });
+  await dialog.choose();
+  assert.deepEqual(calls, [{ restoreId: ID, passphrase: "" }]);
+  assert.ok(dialog.preview.value);
+  assert.equal(dialog.error.value, undefined);
+  unmount();
+});

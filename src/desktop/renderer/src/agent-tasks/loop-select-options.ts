@@ -1,6 +1,6 @@
-import { numberSelectOptions } from "../components/dialog-select-options";
-import type { DialogSelectOption } from "../components/dialog-select-types";
-import { translate } from "../i18n/locale";
+import { numberSelectOptions } from "../components/dialog-select-options.js";
+import type { DialogSelectOption } from "../components/dialog-select-types.js";
+import { translate } from "../i18n/locale.js";
 
 export const jobProviderOptions: DialogSelectOption[] = [
   { value: "greenhouse", label: "Greenhouse" },

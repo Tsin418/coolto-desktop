@@ -18,7 +18,6 @@ import { ElectronMaterialOcrWorker } from "./material-ocr-worker.js";
 import { resolveMaterialOcrWorkerEntryPath } from "./material-ocr-worker-path.js";
 import { DesktopMaterialViewService } from "./material-view-service.js";
 import { DesktopMaterialDeleteImpactService } from "./material-delete-impact-service.js";
-import { DesktopMaterialExportService } from "./material-export-service.js";
 import { createExperienceMaterialRelationCommitPort } from "./experience-material-relation-commit-port.js";
 import type { MaterialIpcCoreDependencies } from "./material-ipc.js";
 
@@ -76,7 +75,6 @@ export async function openMaterialUserHost(input: {
       proposals,
       views: new DesktopMaterialViewService(repository),
       deleteImpact: new DesktopMaterialDeleteImpactService(repository),
-      exports: new DesktopMaterialExportService(repository, input.ownerId),
     },
   };
 }

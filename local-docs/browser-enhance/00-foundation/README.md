@@ -5,6 +5,9 @@
 > 唯一执行指针：[P0 产品能力补齐路线](../../p0-product-completion-roadmap/README.md)
 > 上级路线：[Browser Enhance](../README.md)
 > 阶段切换：已返回 S4.5 → S5 → R1；BE1 未排期
+>
+> 2026-12-24 主线收敛（ML11）：`browser_submit`、6 个招聘表单专用工具，以及跟进草稿、面试简报、策略复盘、
+> 风险监控四类 Loop 已删除。提交只能由用户点击。下文关于它们的内容是历史记录，不再描述当前行为。
 
 ## 目标
 
@@ -391,7 +394,7 @@ legacy allowlist 冻结；Browser Enhance 新文件不得增加引用。后续�
 | CONSENT-03 | grant 已撤销/过期后请求写入 | Policy=block；所有未消费 token 立即失效 | U/E |
 | CONSENT-04 | task/owner/goalHash 与 grant 不一致 | Policy=block，不允许 ask 路径复用错误 grant | U |
 | CONSENT-05 | observation 后页面 DOM/origin/tab 改变 | requestHash 不匹配；动作拒绝且不会自动重签 token | U/E |
-| CONSENT-06 | 普通 click/key 指向 submit button 或 Enter 提交 | 底层阻断；只有专用 `browser_submit` 可形成外部承诺 | U/E |
+| CONSENT-06 | 普通 click/key 指向 submit button 或 Enter 提交 | 底层阻断；Agent 没有提交工具，只有用户本人的点击能提交 | U/E |
 | CONSENT-07 | R3 密码、OTP、CAPTCHA、法律声明 | 无人值守时始终 needs_user；值不进入模型、receipt 或日志 | U/E |
 | CONSENT-08 | site policy 标记 read-only/blocked | 即使 grant 允许 submit，Policy 仍 block；不能绕过 CAPTCHA/访问控制 | U/E/R |
 

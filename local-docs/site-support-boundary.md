@@ -33,7 +33,7 @@ Greenhouse / Lever 在本产品中是 **Job Scout 的授权搜岗来源**，用�
 - **match** — 与本机经历 / JD 的匹配分析
 - **takeover_required** — 需用户接管的表面（登录、OTP、CAPTCHA、法律声明、敏感问题、提交确认等）
 
-填写（fill）、上传（upload）、字段审核（field_review）、无人值守提交等**不得**写成候选站点上的稳定能力。即便策略对象上声明了更广的 `capabilities` 列表，未 `verified` 时也不会按已验证站点放行。
+填写（fill）、上传（upload）、字段审核（field_review）等**不得**写成候选站点上的稳定能力。Agent 在任何站点上都没有提交工具，提交只能由用户自己点击。即便策略对象上声明了更广的 `capabilities` 列表，未 `verified` 时也不会按已验证站点放行。
 
 ### 明确否认
 

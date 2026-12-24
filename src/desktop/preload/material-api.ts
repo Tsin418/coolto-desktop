@@ -21,6 +21,4 @@ export const materialPreloadApi: MaterialApi = {
   previewDelete: (materialId) => ipcRenderer.invoke("material:delete:preview", materialId),
   cancelDelete: (token) => ipcRenderer.invoke("material:delete:cancel", token),
   confirmDelete: (token) => ipcRenderer.invoke("material:delete:confirm", token),
-  exportPackage: () => ipcRenderer.invoke("material:export"),
-  restorePackage: () => ipcRenderer.invoke("material:restore"),
 };
