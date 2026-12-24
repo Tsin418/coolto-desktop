@@ -7,11 +7,11 @@ import { ResumeManualEditor } from "../src/resume/draft/manual-editor.js";
 import { resumeGenerationReadiness } from "../src/resume/workspace/generation-readiness.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
 import { FixtureResumeCompiler } from "./support/resume-workspace-fixture.js";
-import { loadComponent, mountSfc, registerSfc, stubs } from "./support/tracker-sfc.js";
+import { loadComponent, mountSfc, registerSfc } from "./support/tracker-sfc.js";
 
 // Save and Export stay disabled below the quality bar. The only reason given was the first host
 // blocker in the button's tooltip, e.g. "版面尚未达标：page_underfilled", and no next step.
-registerSfc(["ArtifactPanel", "ChatHeader"]);
+registerSfc(["ArtifactPanel", "ResumeToolbar"]);
 const { setLocale } = await import("../src/desktop/renderer/src/i18n/locale.js");
 
 const BLOCKER_CODES: Record<ResumeGenerationBlockerCode, true> = {
@@ -46,13 +46,12 @@ async function panelText(value: any): Promise<string> {
   unmount();
   return text;
 }
+/** What a screen reader hears; the tooltip says the same about a button that is off. */
 async function buttonLabels(value: any): Promise<string[]> {
-  const { unmount } = mountSfc(await loadComponent("ChatHeader"), {
-    title: "t", sidebarOpen: true, artifactOpen: true, browserOpen: false, resumeDraft: value,
-    lineSpacingPercent: 100, lineSpacingMaximum: 135,
+  const { root, unmount } = mountSfc(await loadComponent("ResumeToolbar"), {
+    resumeDraft: value, lineSpacingPercent: 100, lineSpacingMaximum: 135, textSizePercent: 100, textSizeMaximum: 100, textSizeLimit: 130,
   });
-  const labels = stubs("IconButton").map((button) => String(button.label))
-    .filter((label) => /保存到简历库|导出到本地文件|Save|Export/u.test(label));
+  const labels = root.byClass("resume-tool-button").map(({ props }) => String(props["aria-label"]));
   unmount();
   return labels;
 }
@@ -117,12 +116,19 @@ test("the disabled buttons give the reason and the ways forward", async () => {
   const labels = await buttonLabels(thin());
   assert.equal(labels.length, 2);
   for (const label of labels) {
-    assert.match(label, /内容还没写满一页，暂时不能保存或导出/u);
+    assert.match(label, /内容还没写满一页，暂时不能使用/u);
     assert.match(label, /补充真实经历.*没有更多材料.*修改要点.*适应页面/u);
     assert.doesNotMatch(label, /page_underfilled|internal/u);
   }
   for (const label of await buttonLabels(draft({ pendingChange: true }))) assert.match(label, /接受或拒绝/u);
-  assert.deepEqual(await buttonLabels(draft({})), ["保存到简历库", "导出到本地文件"]);
+  assert.deepEqual(await buttonLabels({ ...draft({}), deliveryManifest: { consumer: "preview" } }), ["保存", "导出 PDF"]);
+});
+
+test("a resume without a phone number says so, whatever else it lacks", async () => {
+  const contact = { name: "林", email: "lin@example.com" };
+  const [save] = await buttonLabels({ ...thin(), structure: { sections: [], contact } });
+  assert.match(save!, /缺少姓名、电话或邮箱，暂时不能使用。请先在个人信息里补全/u);
+  assert.match((await buttonLabels({ ...thin(), structure: { sections: [], contact: { ...contact, phone: "13800000000" } } }))[0]!, /内容还没写满一页/u);
 });
 
 test("the English interface explains it in English", async (t) => {

@@ -49,6 +49,8 @@ export interface ConversationAgentContext {
   sentMessage?: UserMessage;
   compaction?: CompactionDependencies;
   activeEdit?: {
+    /** Only while the user has asked for a fuller page: the best usable version so far. */
+    polish?: { best: ResumeWorkspace };
     artifactId: string;
     base: ResumeWorkspace;
     summary: string;

@@ -4,16 +4,17 @@ import test from "node:test";
 import type { JdRecord } from "../src/api/types.js";
 import { ResumeWorkspaceStore } from "../src/resume/workspace/workspace-store.js";
 import { resumeGenerationReadiness } from "../src/resume/workspace/generation-readiness.js";
+import { belowStandardShortfalls } from "../src/resume/workspace/below-standard-delivery.js";
+import { usableResumeText } from "../src/desktop/main/resume-usable-feedback.js";
+import { resumeRunFeedbackState } from "../src/desktop/main/resume-run-feedback-state.js";
+import { withoutPhone } from "./support/unusable-draft.js";
 import { resumeAgentNextAction } from
   "../src/resume/workspace/agent-next-action.js";
 import { evidenceForModel } from "../src/resume/workspace/agent-workspace-evidence.js";
 import { createAddResumeMaterialTool } from "../src/tools/agent-orchestrated/add-material.js";
 import { createApplyResumeContentTool } from "../src/tools/agent-orchestrated/apply-content.js";
-import { createConfirmNoResumeMaterialTool } from
-  "../src/tools/agent-orchestrated/confirm-no-material.js";
 import { createResumeWorkspaceTool } from "../src/tools/agent-orchestrated/create-workspace.js";
 import { createPauseResumeForMaterialTool } from "../src/tools/agent-orchestrated/pause-for-material.js";
-import { createDeclineResumeMaterialTool } from "../src/tools/agent-orchestrated/decline-material.js";
 import {
   createWorkspaceSnapshotBuilder,
   FixtureResumeCompiler,
@@ -45,9 +46,9 @@ class SinglePageUnderfillCompiler extends FixtureResumeCompiler {
   }
 }
 
-test("missing must-have technology evidence warns only after grounded body writing", async () => {
+test("a missing must-have skill is said once with a usable draft, it does not hold the draft back", async () => {
   const store = new ResumeWorkspaceStore();
-  const compiler = new FixtureResumeCompiler();
+  const compiler = new SinglePageUnderfillCompiler();
   const create = createResumeWorkspaceTool(
     createWorkspaceSnapshotBuilder({
       jdRequirements: [technicalRequirement("req-k8s", "Kubernetes 生产部署", "Kubernetes")],
@@ -91,16 +92,18 @@ test("missing must-have technology evidence warns only after grounded body writi
       })),
     }],
   }));
-  assert.equal(drafted.status, "needs_user_decision");
-  assert.equal(drafted.nextAction.mode, "request_more_material");
-  assert.match(drafted.nextAction.question, /Kubernetes/u);
-  assert.equal(drafted.materialRequest.kind, "critical_skill");
+  // The page claims nothing it cannot prove: it is handed over, and says what it lacks.
+  assert.equal(drafted.nextAction.mode, "stop");
+  assert.equal("materialRequest" in drafted, false);
+  assert.ok(belowStandardShortfalls(store.latest()!)?.includes("critical_skill_evidence_missing"));
+  assert.match(usableResumeText(resumeRunFeedbackState(store.latest()!)!.usable!, true),
+    /岗位要求的“Kubernetes 生产部署”，经历里没有写到。做过的话，告诉我/u);
   assert.equal(store.latest()!.structure.sections.flatMap((section) =>
     section.items.flatMap((item) => item.bullets)
   ).length, 3);
 });
 
-test("must-have technology evidence passes, and only a relevant grounded answer resumes a missing skill", async () => {
+test("must-have technology evidence passes, and a relevant grounded answer closes the gap", async () => {
   const supportedStore = new ResumeWorkspaceStore();
   const supported = payload(await createResumeWorkspaceTool(
     createWorkspaceSnapshotBuilder({
@@ -117,7 +120,7 @@ test("must-have technology evidence passes, and only a relevant grounded answer 
   assert.notEqual(supported.nextAction.mode, "request_more_material");
 
   const store = new ResumeWorkspaceStore();
-  const compiler = new FixtureResumeCompiler();
+  const compiler = new SinglePageUnderfillCompiler();
   const created = payload(await createResumeWorkspaceTool(
     createWorkspaceSnapshotBuilder({
       jdRequirements: [technicalRequirement("req-k8s", "Kubernetes 生产部署", "Kubernetes")],
@@ -149,31 +152,30 @@ test("must-have technology evidence passes, and only a relevant grounded answer 
       })),
     }],
   }));
-  assert.equal(warned.status, "needs_user_decision");
-  assert.equal(warned.materialRequest.kind, "critical_skill");
+  assert.equal(warned.nextAction.mode, "stop");
   const add = createAddResumeMaterialTool(
     store,
     () => 9876,
     () => "负责整理周度产品数据并输出复盘报告；使用 Kubernetes 部署数据服务并完成发布检查",
   );
-  const stillPaused = payload(await add.execute("add-unrelated-material", {
+  const unrelated = payload(await add.execute("add-unrelated-material", {
     candidateId: warned.candidateId,
     expectedRevision: warned.revision,
-    requestId: warned.nextAction.requestId,
     experienceId: "work-1",
     facts: ["负责整理周度产品数据并输出复盘报告"],
   }));
-  assert.equal(stillPaused.status, "needs_user_decision");
-  assert.equal(stillPaused.materialRequest.kind, "critical_skill");
+  const missing = () => resumeGenerationReadiness(store.latest()!).blockers
+    .some(({ code }) => code === "critical_skill_evidence_missing");
+  assert.equal(missing(), true);
 
   const resumed = payload(await add.execute("add-critical-skill", {
     candidateId: created.candidateId,
-    expectedRevision: stillPaused.revision,
-    requestId: stillPaused.nextAction.requestId,
+    expectedRevision: unrelated.revision,
     experienceId: "work-1",
     facts: ["使用 Kubernetes 部署数据服务并完成发布检查"],
   }));
 
+  assert.equal(missing(), false);
   assert.equal(resumed.status, "writing");
   assert.equal("materialRequest" in resumed, false);
   assert.notEqual(resumed.nextAction.mode, "request_more_material");
@@ -352,24 +354,10 @@ test("Agent can pause for one material question and resume from the user answer"
     ),
     false,
   );
-  assert.equal(supplemented.status, "needs_user_decision");
-  assert.equal(supplemented.nextAction.mode, "request_more_material");
-  assert.match(supplemented.nextAction.question, /^【继续补充】/u);
-  assert.match(supplemented.nextAction.question, /还有其他想补充/u);
-
-  const finalized = payload(await createConfirmNoResumeMaterialTool(
-    store,
-    () => 1_235,
-  ).execute("no-more-material", {
-    candidateId: supplemented.candidateId,
-    expectedRevision: supplemented.revision,
-  }));
-  assert.notEqual(finalized.nextAction.mode, "request_more_material");
-  assert.equal(store.latest()!.materialRequest, undefined);
-  assert.ok(store.latest()!.factNeutralAuthorization);
+  assert.notEqual(supplemented.nextAction.mode, "request_more_material", "the answer is written in: no second question");
 });
 
-test("partial material answers narrow the gap and an explicit decline ends the request", async () => {
+test("a resume asks once: after a partial answer no second question follows", async () => {
   const store = new ResumeWorkspaceStore();
   const compiler = new SinglePageUnderfillCompiler();
   const created = payload(await createResumeWorkspaceTool(
@@ -385,6 +373,7 @@ test("partial material answers narrow the gap and an explicit decline ends the r
     ],
   }));
   removeFixtureSemanticLayer(store);
+  store.restore(withoutPhone(store.latest()!));
   const evidence = evidenceForModel(store.latest()!.sourceSnapshot);
   const drafted = payload(await createApplyResumeContentTool(
     compiler,
@@ -455,43 +444,24 @@ test("partial material answers narrow the gap and an explicit decline ends the r
       ],
     }],
   }));
-  assert.equal(integrated.status, "needs_user_decision");
-  assert.equal(integrated.nextAction.mode, "request_more_material");
-  assert.match(integrated.nextAction.question, /^【继续补充】/u);
-  assert.notEqual(integrated.nextAction.requestId, requested.nextAction.requestId);
-  await assert.rejects(
-    add.execute("stale-request-answer", {
-      candidateId: integrated.candidateId,
-      expectedRevision: integrated.revision,
-      requestId: requested.nextAction.requestId,
-      experienceId: "tiny-work-1",
-      facts: ["这条事实不应写入"],
-    }),
-    /requestId 与当前材料请求不一致/u,
-  );
-
-  const declined = payload(await createDeclineResumeMaterialTool(
-    store,
-    () => 2_001,
-  ).execute("no-more-facts", {
+  assert.notEqual(integrated.nextAction.mode, "request_more_material");
+  assert.equal("materialRequest" in integrated, false);
+  await assert.rejects(createPauseResumeForMaterialTool(store).execute("ask-again", {
     candidateId: integrated.candidateId,
     expectedRevision: integrated.revision,
-    requestId: integrated.nextAction.requestId,
-  }));
-  assert.equal(declined.materialRequest.status, "declined");
-  assert.equal(declined.nextAction.mode, "stop_insufficient_material");
-  assert.match(declined.terminalInstruction, /未达到交付门槛/u);
+    reason: "还想要更多",
+    question: "还有没有其他补充？",
+  }), /已经向用户问过一次素材/u);
 
-  const resumed = payload(await add.execute("later-answer", {
-    candidateId: declined.candidateId,
-    expectedRevision: declined.revision,
-    requestId: declined.nextAction.requestId,
+  // What the user adds later on their own is still taken.
+  const later = payload(await add.execute("later-answer", {
+    candidateId: integrated.candidateId,
+    expectedRevision: integrated.revision,
     experienceId: "tiny-work-1",
     facts: ["维护周度指标报表并向业务负责人同步数据偏差"],
   }));
-  assert.equal(resumed.status, "writing");
-  assert.equal("materialRequest" in resumed, false);
-  assert.equal(resumed.nextAction.mode, "increase_usage");
+  assert.equal(later.status, "writing");
+  assert.equal(later.addedEvidence.length, 1);
 });
 
 test("pause ignores a search-result short id that is not a workspace experience id", async () => {

@@ -6,9 +6,9 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   appendControlledAssistantMessage,
   appendResumeRunFeedback,
-  resumeRunFeedbackState,
-  type ResumeRunFeedbackState,
 } from "../src/desktop/main/resume-run-feedback.js";
+import { resumeRunFeedbackState, type ResumeRunFeedbackState } from
+  "../src/desktop/main/resume-run-feedback-state.js";
 import { replaceFailedResumeRunWithStrategyMessage } from
   "../src/desktop/main/resume-strategy-messages.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
@@ -93,7 +93,7 @@ test("file-backed update explains natural-language gaps without metrics", () => 
     state: incompleteState(["bullet_tail_too_short"]),
   });
 
-  assert.match(text(messages.at(-1)), /^已根据你提供的文件完成修改，但当前简历尚未达标。/u);
+  assert.match(text(messages.at(-1)), /^已根据你提供的文件完成修改，但当前简历还不能使用。/u);
   assert.match(text(messages.at(-1)), /缺口：部分经历要点的最后一行仍过短/u);
   assert.doesNotMatch(text(messages.at(-1)), /66\.7|75|页面占比|事实校验/u);
 });
@@ -105,7 +105,7 @@ test("facts typed in the chat are not called a file", () => {
     userText: question,
     state: incompleteState(["bullet_tail_too_short"]),
   });
-  assert.match(text(messages.at(-1)), /^已按你提供的内容完成修改，但当前简历尚未达标。/u);
+  assert.match(text(messages.at(-1)), /^已按你提供的内容完成修改，但当前简历还不能使用。/u);
 });
 
 test("no-material confirmation refuses invention and returns the gap", () => {
@@ -153,7 +153,7 @@ test("an existing model summary is replaced by the controlled outcome", () => {
   });
 
   assert.equal(result.length, messages.length);
-  assert.match(text(result.at(-1)), /^本轮修改已完成，但当前简历尚未达标。/u);
+  assert.match(text(result.at(-1)), /^本轮修改已完成，但当前简历还不能使用。/u);
   assert.doesNotMatch(text(result.at(-1)), /页面占比|事实校验|97%/u);
 });
 

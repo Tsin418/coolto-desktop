@@ -18,8 +18,6 @@ import { assertSupplementalEvidenceUsedOnce, hasPendingAgentContent, supplementa
 import type { ResumeFactNeutralFragment } from "./fact-neutral-types.js";
 import { reconcileFactNeutralFragments, withFactNeutralFragments } from "./fact-neutral-fragments.js";
 import { applyBulletCountMaterialGate } from "./material-request-gate.js";
-import { applyMaterialFollowUpGate } from "./material-follow-up.js";
-import { applyCriticalSkillGate } from "./critical-skill-gate.js";
 import { reconcileReuseAdaptation } from "./reuse-adaptation.js";
 import { syncEvidenceAssessment } from "./evidence-assessment.js";
 import { persistRejectedSelectedEvidence } from "./evidence-write-rejection.js";
@@ -229,9 +227,7 @@ export async function applyAgentResumeContent(input: {
         source.compileResult.usedHeightPx + RESUME_LAYOUT_TOLERANCE_PX,
     );
   }
-  updated = applyMaterialFollowUpGate(applyBulletCountMaterialGate(
-    applyCriticalSkillGate(updated),
-  ));
+  updated = applyBulletCountMaterialGate(updated);
   updated = syncEvidenceAssessment(updated);
   return { workspace: input.store.replace(updated, source.revision), operation };
 }

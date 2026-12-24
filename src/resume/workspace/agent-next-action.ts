@@ -4,7 +4,6 @@ import { tailRepairBatch } from "./tail-repair-targets.js";
 import type { TailLengthBudget } from "./tail-length-budget.js";
 import type { ResumeWorkspace } from "./types.js";
 import { hasPendingAugmentedContent } from "./augmentation-state.js";
-import { criticalSkillMaterialRequest } from "./critical-skill-gate.js";
 import { initialMaterialQuestion } from "./material-question.js";
 import { semanticTailRewriteInstruction } from
   "./semantic-tail-rewrite-instruction.js";
@@ -31,7 +30,6 @@ import { reuseAdaptationNextAction, type ResumeReuseAdaptationAction } from
   "./reuse-adaptation-next-action.js";
 import {
   factNeutralClosureActive,
-  hasPendingFirstGenerationGroundedWork,
   isFirstResumeGeneration,
 } from "./first-generation-policy.js";
 import {
@@ -43,6 +41,8 @@ import {
   type ResumeUsageNextAction,
 } from "./usage-next-action.js";
 import { workUnitGroupingAction } from "./work-unit-map.js";
+import { pageFillStalled } from "./page-fill-progress.js";
+import { isDeliverable, usableDeliveryAction } from "./usable-delivery.js";
 const MAX_MODEL_TAIL_REWRITE_TARGETS = 4;
 interface AgentSemanticTailRewriteTarget {
   requiredEdit: string;
@@ -101,27 +101,9 @@ export function resumeAgentNextAction(
   }
   const reuseAction = reuseAdaptationNextAction(workspace);
   if (reuseAction) return reuseAction;
-  const criticalSkillRequest = criticalSkillMaterialRequest(workspace);
-  if (criticalSkillRequest &&
-    !hasPendingFirstGenerationGroundedWork(workspace)) {
-    const request = normalizeResumeMaterialRequest(
-      workspace.candidateId,
-      criticalSkillRequest,
-    );
-    if (request.status === "declined") {
-      return {
-        mode: "stop_insufficient_material",
-        requestId: request.id,
-        reason: request.reason,
-      };
-    }
-    return {
-      mode: "request_more_material",
-      requestId: request.id,
-      question: initialMaterialQuestion(criticalSkillRequest.question),
-    };
-  }
-  if (workspace.status === "needs_user_decision") {
+  const deliveryAction = usableDeliveryAction(workspace);
+  if (deliveryAction) return deliveryAction;
+  if (workspace.status === "needs_user_decision" && !workspace.layoutPolish) {
     const request = workspace.materialRequest
       ? normalizeResumeMaterialRequest(
           workspace.candidateId,
@@ -171,10 +153,12 @@ export function resumeAgentNextAction(
     compile.overflowPx > RESUME_LAYOUT_TOLERANCE_PX
   ) return { mode: "reduce_overflow", ...overflowReductionPlan(workspace) };
 
-  const lineTargets = itemLineWriteTargets(workspace);
+  // Polish goes on with the last lines once the page cannot be filled further.
+  const fillPage = !workspace.layoutPolish || !pageFillStalled(workspace);
+  const lineTargets = fillPage ? itemLineWriteTargets(workspace) : [];
   if (lineTargets.length) return itemLineAction(lineTargets);
 
-  if (usageAction) return usageAction;
+  if (usageAction && fillPage) return usageAction;
 
   const tailBatch = tailRepairBatch(workspace);
   if (tailBatch.remainingTailCount) {
@@ -221,6 +205,7 @@ export function resumeAgentNextAction(
   if (hasPendingAugmentedContent(workspace)) {
     return { mode: "await_augmented_confirmation" };
   }
+  if (workspace.layoutPolish && isDeliverable(workspace)) return { mode: "stop" };
   return { mode: "inspect_blockers" };
 }
 

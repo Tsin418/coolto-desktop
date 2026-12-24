@@ -1,4 +1,5 @@
 import type { ResumeWorkspace, ResumeWorkspaceStatus } from "./types.js";
+import { usableBelowStandard } from "./below-standard-delivery.js";
 import { deriveWorkspaceStatus } from "./workspace-status.js";
 import { pendingAugmentedContent } from "./augmentation-state.js";
 import { criticalSkillWarning } from "./critical-skill-gate.js";
@@ -85,18 +86,17 @@ export function resumeGenerationReadiness(
 export function generationWorkspaceStatus(
   workspace: ResumeWorkspace,
 ): ResumeWorkspaceStatus {
-  if (criticalSkillWarning(workspace) && !workspace.factNeutralAuthorization &&
-    workspace.selectionPolicy !== "user_directed") {
-    return "needs_user_decision";
-  }
   if (workspace.reuseAdaptation?.status === "pending") return "writing";
   if (resumeGenerationReadiness(workspace).ready) return "ready_for_approval";
-  return deriveWorkspaceStatus(
+  const status = deriveWorkspaceStatus(
     workspace.compileResult,
     workspace.structure,
     { sourceSnapshot: workspace.sourceSnapshot, bindings: workspace.bindings },
     workspace.maxBulletLines ?? 3,
   );
+  // A usable draft waits for nobody.
+  return status === "needs_user_decision" && usableBelowStandard(workspace)
+    ? "needs_revision" : status;
 }
 
 function layoutFailureMessage(workspace: ResumeWorkspace): string {

@@ -9,19 +9,18 @@ import { activateReferencedDraft } from "./agent-prompt-draft-activation.js";
 import { createPromptMessage, keepSentMessage, messageText } from "./agent-prompt-message.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
 import { ResumeDraftService } from "./resume-drafts/resume-draft-service.js";
-import {
-  appendResumeRunFeedback,
-  resumeRunFeedbackState,
-} from "./resume-run-feedback.js";
+import { appendResumeRunFeedback } from "./resume-run-feedback.js";
+import { resumeRunFeedbackState } from "./resume-run-feedback-state.js";
 import { canonicalizeResumeBoundaryResponse } from
   "./resume-boundary-response.js";
-import { tailoredResumeFallbackDecision } from
+import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
   "../../resume/strategy/tailored-fallback.js";
 import { requestResumeStrategyChoice } from
   "../../resume/strategy/choice-approval.js";
-import { replaceFailedResumeRunWithStrategyMessage, strategyFallbackMessage } from
+import { replaceFailedResumeRunWithStrategyMessage } from
   "./resume-strategy-messages.js";
 import { userChangeDone } from "./user-draft-edit.js";
+import { beginLayoutPolish, endLayoutPolish } from "./resume-polish-run.js";
 import { resumeContinuationDecision } from "./resume-continuation.js";
 
 export interface AgentPromptExecutionInput {
@@ -63,14 +62,19 @@ export async function executeAgentPrompt(
       summary: `AI 修改：${prompt.resumeReference?.label ?? "简历内容"}`,
     };
   }
+  const polishing = prompt.resumeReference?.request === "polish_layout" && beginLayoutPolish(context);
   // pi-agent-core owns the complete model -> tool -> model loop. A real user
   // message maps to exactly one prompt; the host never injects phase prompts
   // or re-prompts a half-finished resume workspace.
   context.currentUserMessage.timestamp = message.timestamp;
   context.currentUserMessage.text = prompt.text;
-  context.currentUserMessage.draftEdit = editBase ? "requested" : undefined;
+  context.currentUserMessage.draftEdit = editBase && !polishing ? "requested" : undefined;
   await context.refreshProfilePreferenceContext?.();
-  await context.agent.prompt(messageText(message), message.timestamp);
+  try {
+    await context.agent.prompt(messageText(message), message.timestamp);
+  } finally {
+    endLayoutPolish(context);
+  }
   // Found again afterwards: a long run may have replaced what came before it with a summary.
   const messageStartIndex = Math.max(0, context.agent.getMessages().findIndex((item) =>
     item.role === "user" && item.timestamp === message.timestamp));
@@ -89,7 +93,7 @@ export async function executeAgentPrompt(
     const messagesWithFeedback = appendResumeRunFeedback({
       messages: terminalMessages,
       userText: prompt.text,
-      state: resumeRunFeedbackState(proposed, editBase?.workspace, editBase?.contactUpdated),
+      state: resumeRunFeedbackState(proposed, editBase?.workspace, editBase?.contactUpdated, polishing),
     });
     if (editBase && proposed && proposed.revision !== editBase.workspace.revision) {
       await input.resumeDrafts.proposeChange({
@@ -114,7 +118,7 @@ export async function executeAgentPrompt(
     );
     const messages = replaceFailedResumeRunWithStrategyMessage(
       context.agent.getMessages(),
-      strategyFallbackMessage(proposed),
+      STRATEGY_FALLBACK_MESSAGE,
     );
     context.agent.replaceMessages(messages);
     return { messages };
@@ -142,7 +146,7 @@ export async function executeAgentPrompt(
     messages: canonicalMessages,
     userText: prompt.text,
     stopped: context.agent.runSignal?.aborted === true,
-    state: resumeRunFeedbackState(proposed, editBase?.workspace, editBase?.contactUpdated),
+    state: resumeRunFeedbackState(proposed, editBase?.workspace, editBase?.contactUpdated, polishing),
   });
   context.agent.replaceMessages(messagesWithFeedback);
   return { messages: messagesWithFeedback };

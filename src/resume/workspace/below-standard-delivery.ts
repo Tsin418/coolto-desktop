@@ -18,6 +18,8 @@ export const RESUME_SHORTFALL_CODES = [
   "item_line_budget_shortfall",
   "bullet_count_too_low",
   "bullet_tail_too_short",
+  // The page claims nothing it cannot prove; it only lacks something the job asks for.
+  "critical_skill_evidence_missing",
 ] as const;
 export type ResumeShortfallCode = (typeof RESUME_SHORTFALL_CODES)[number];
 
@@ -125,10 +127,11 @@ function completePage(workspace: ResumeWorkspace): boolean {
     compileResult.overflowPx <= RESUME_LAYOUT_TOLERANCE_PX &&
     compileResult.fontsReady &&
     compileResult.bullets.length > 0 &&
-    hasContact(structure.contact);
+    hasResumeContact(structure.contact);
 }
 
-function hasContact(contact: ResumeWorkspace["structure"]["contact"]): boolean {
+/** Name, phone and e-mail are there: without them no employer can answer. */
+export function hasResumeContact(contact: ResumeWorkspace["structure"]["contact"]): boolean {
   if (!contact) return false;
   try {
     return !missingResumeContactFields({

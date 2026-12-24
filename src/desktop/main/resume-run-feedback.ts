@@ -2,16 +2,12 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
 
 import { isWrappedInternalPrompt } from "../../agent/internal-prompt.js";
-import { resumeGenerationReadiness } from
-  "../../resume/workspace/generation-readiness.js";
-import type { ResumeWorkspace } from "../../resume/workspace/types.js";
 import { projectConversationMessages } from "./conversation-presentation.js";
-import { belowStandardShortfalls, shortfallReasonText } from
-  "../../resume/workspace/below-standard-delivery.js";
 import { MISSING_PREREQUISITES } from "../../tools/agent-orchestrated/missing-prerequisites-result.js";
-import { ADD_FACTS_HINT, FIT_PAGE_HINT, USE_ANYWAY_HINT, resumeGapDescription } from "./resume-gap-description.js";
+import { resumeGapDescription } from "./resume-gap-description.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
-import { workspaceContentChanged } from "./resume-drafts/draft-content.js";
+import type { ResumeRunFeedbackState } from "./resume-run-feedback-state.js";
+import { invitedBefore, usableResumeText } from "./resume-usable-feedback.js";
 import { awaitingMaterialApproval } from "./resume-material-boundary.js";
 import { handedOverFileUnused, handsOverFile } from "./handed-over-file.js";
 
@@ -22,50 +18,6 @@ const RESUME_RESULT_TOOLS = new Set([
   "add_resume_material",
   "confirm_no_resume_material",
 ]);
-
-export interface ResumeRunFeedbackState {
-  ready: boolean;
-  targetingQuality?: "standard" | "limited";
-  violationCodes: string[];
-  blockerCodes: string[];
-  warningCodes?: string[];
-  materialQuestion?: string;
-  /** Why it is below standard, when the user may still save or export it after confirming that. */
-  belowStandard?: string;
-  /** The draft the run started from still has the same text. */
-  unchanged?: boolean;
-  /** Before the run, new contact data of the profile was taken over. */
-  contactUpdated?: boolean;
-}
-
-export function resumeRunFeedbackState(
-  workspace: ResumeWorkspace | undefined,
-  base?: ResumeWorkspace,
-  contactUpdated = false,
-): ResumeRunFeedbackState | undefined {
-  if (!workspace) return undefined;
-  const readiness = resumeGenerationReadiness(workspace);
-  const shortfalls = belowStandardShortfalls(workspace);
-  return {
-    ready: readiness.ready,
-    ...(readiness.warnings.some((warning) =>
-        warning.code === "critical_skill_evidence_missing"
-      ) && workspace.factNeutralAuthorization
-      ? { targetingQuality: "limited" as const }
-      : workspace.evidenceAssessment?.targetingQuality
-        ? { targetingQuality: workspace.evidenceAssessment.targetingQuality }
-        : {}),
-    violationCodes: workspace.compileResult.violations.map((item) => item.code),
-    blockerCodes: readiness.blockers.map((item) => item.code),
-    warningCodes: readiness.warnings.map((item) => item.code),
-    ...(base && !workspaceContentChanged(base, workspace) ? { unchanged: true } : {}),
-    ...(contactUpdated ? { contactUpdated } : {}),
-    ...(shortfalls ? { belowStandard: shortfallReasonText(shortfalls) } : {}),
-    ...(workspace.materialRequest?.question
-      ? { materialQuestion: workspace.materialRequest.question }
-      : {}),
-  };
-}
 
 export function appendResumeRunFeedback(input: {
   messages: AgentMessage[];
@@ -99,6 +51,8 @@ export function appendResumeRunFeedback(input: {
     materialFailed: results.some((result) =>
       result.toolName === "add_resume_material" && result.isError
     ),
+    invitedBefore: invitedBefore(input.messages.slice(0, turnStart)
+      .flatMap((message) => message.role === "assistant" ? [messageText(message)] : [])),
   });
   return appendAssistant(
     withoutTextOnlyAssistants(input.messages, turnStart),
@@ -125,6 +79,7 @@ function buildFeedback(input: {
   rewritten: boolean;
   materialApplied: boolean;
   materialFailed: boolean;
+  invitedBefore: boolean;
 }): string {
   if (input.fileIntent && !input.materialApplied && (input.materialFailed || input.unchanged || !input.rewritten)) {
     return input.materialFailed
@@ -133,7 +88,9 @@ function buildFeedback(input: {
       : "这次没有从你提供的文件中提取到可安全写入的内容，当前草稿未修改。\n" +
           "缺口：请确认文件已成功附加，并说明文件对应的经历和需要修改的部分。";
   }
-  const prefix = (input.state.contactUpdated ? "简历里的联系方式已换成最新的个人信息。" : "") + (input.unchanged
+  const polished = input.state.polished && (input.unchanged
+    ? "试过了，现有内容排不出更好的版面，简历保持原样。" : "版面已重新排过。请在预览下方接受或拒绝。");
+  const prefix = polished || (input.state.contactUpdated ? "简历里的联系方式已换成最新的个人信息。" : "") + (input.unchanged
     ? input.state.contactUpdated ? "其他内容没有改动。"
       : `${input.noMaterialIntent ? "收到，我不会补写不存在的经历" : "这次没有改动简历"}，草稿保持原样。`
     : input.materialApplied
@@ -149,11 +106,11 @@ function buildFeedback(input: {
       ? `${prefix}当前简历已通过机械与事实门槛；由于使用了低相关但真实的内容完成篇幅，岗位定向证据有限。可以预览、保存和导出。`
       : `${prefix}当前简历已全部达标，可以预览、保存和导出。`;
   }
-  return `${input.unchanged ? prefix : `${prefix.replace(/。$/u, "")}，但`}当前简历尚未达标。\n` +
-    (input.state.belowStandard
-      ? `缺口：${input.state.belowStandard}。${ADD_FACTS_HINT}${
-        input.state.violationCodes.includes("page_underfilled") ? FIT_PAGE_HINT : ""}\n${USE_ANYWAY_HINT}`
-      : `缺口：${resumeGapDescription(input.state)}`);
+  if (input.state.usable) {
+    return prefix + usableResumeText(input.state.usable, !input.noMaterialIntent && !input.invitedBefore);
+  }
+  return `${input.unchanged ? prefix : `${prefix.replace(/。$/u, "")}，但`}当前简历还不能使用。\n` +
+    `缺口：${resumeGapDescription(input.state)}`;
 }
 
 function latestUserIndex(messages: AgentMessage[]): number {

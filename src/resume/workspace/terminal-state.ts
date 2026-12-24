@@ -1,9 +1,11 @@
 import { resumeGenerationReadiness } from "./generation-readiness.js";
+import { usableBelowStandard } from "./below-standard-delivery.js";
 import type { ResumeWorkspace } from "./types.js";
 
 export type ResumeTerminalKind =
   | "running"
   | "ready_for_approval"
+  | "usable"
   | "needs_user_decision"
   | "stopped";
 
@@ -41,6 +43,8 @@ export function authoritativeResumeQualitySignal(
 export function resolveResumeTerminalState(
   workspace: ResumeWorkspace,
 ): ResumeTerminalState {
+  // Whatever else is open, the user can already take this draft.
+  if (usableBelowStandard(workspace)) return state(workspace, "usable", undefined, true, false);
   const request = workspace.materialRequest;
   if (request?.status === "declined") {
     return state(workspace, "stopped", request.resolution ?? "user_stopped_questions", false, false);
@@ -67,6 +71,9 @@ export function resolveResumeTerminalState(
 export function resumeTerminalInstruction(state: ResumeTerminalState): string {
   if (state.kind === "ready_for_approval") {
     return "当前简历已达到交付门槛；停止工具调用。";
+  }
+  if (state.kind === "usable") {
+    return "当前简历已经可以使用；停止工具调用，不再追问材料。";
   }
   if (state.kind === "stopped") {
     return "停止工具调用；保留当前最好草稿，不得再次追问材料。";

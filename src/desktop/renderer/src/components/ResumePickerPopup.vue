@@ -22,7 +22,7 @@
           @keydown.enter="pick(entry)"
         >
           <span class="resume-picker-item-title">{{ resumeHostLabel(entry.displayTitle) }}</span>
-          <span class="resume-picker-item-meta">{{ targetLabel(entry) }}{{ statusLabel(entry) }}{{ belowStandardReasons(entry.cloud) ? ` · ${$t('未达标')}` : '' }}</span>
+          <span class="resume-picker-item-meta">{{ targetLabel(entry) }}{{ statusLabel(entry) }}{{ belowStandardReasons(entry.cloud) ? ` · ${$t('还可以完善')}` : '' }}</span>
         </li>
       </ul>
     </div>

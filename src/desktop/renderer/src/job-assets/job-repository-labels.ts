@@ -77,7 +77,7 @@ export function resumeOptionLabel(
   });
   return [title, kind !== title ? kind : undefined, target !== title ? target : undefined,
     company && !target?.includes(company) ? company : undefined,
-    belowStandard ? translate("未达标") : undefined]
+    belowStandard ? translate("还可以完善") : undefined]
     .filter(Boolean).join(" · ");
 }
 

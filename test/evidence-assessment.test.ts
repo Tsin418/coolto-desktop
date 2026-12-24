@@ -26,6 +26,7 @@ import {
   WORK_CONTENT,
 } from "./support/resume-workspace-fixture.js";
 import {
+  FIXTURE_POLISH,
   completeFixtureWorkUnits,
   withFixtureWorkUnits,
 } from "./support/resume-work-unit-fixture.js";
@@ -98,6 +99,7 @@ async function seededWorkspace() {
   }));
   const authorized = startEvidenceReassessment({
     ...store.latest()!,
+    ...FIXTURE_POLISH,
     factNeutralAuthorization: {
       sourceRequestKind: "agent_declared",
       confirmedAt: "2026-08-28T00:00:00.000Z",

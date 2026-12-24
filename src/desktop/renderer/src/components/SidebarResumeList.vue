@@ -78,7 +78,7 @@ function tooltip(draft: ResumeDraftSummary): string {
           <span>{{ resumeHostLabel(draft.title) }}<small v-if="draft.jdCompany"> · {{ draft.jdCompany }}</small></span>
           <i
             class="resume-draft-state"
-            :class="[draft.cloudState, { incomplete: !draft.generationReady }]"
+            :class="[draft.cloudState, { incomplete: !draft.generationReady && !draft.usable }]"
             :title="
               resumeDraftProgressLabel(draft) || (draft.cloudState === 'synced'
                 ? $t('已加入简历库')

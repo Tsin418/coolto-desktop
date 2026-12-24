@@ -3,7 +3,9 @@ import type { ShouldStopAfterTurnContext } from "@earendil-works/pi-agent-core";
 import { resumeAgentNextAction } from "../../resume/workspace/agent-next-action.js";
 import { closedForMessage } from "../../resume/workspace/fact-neutral-stall.js";
 import type { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
+import { finishedTheDraft } from "../../tools/agent-orchestrated/delivery-mark.js";
 import { hasNoMoreResumeMaterialIntent } from "./no-material-intent.js";
+import { asksForMore, asksSomethingElse } from "./own-request.js";
 import {
   awaitingMaterialApproval,
   crossedResumeMaterialBoundary,
@@ -25,6 +27,11 @@ export function createResumeInteractionStop(
     if (!workspace) return false;
     // Only the user can resolve the card; a follow-up prompt would push the model past it.
     if (awaitingMaterialApproval(context.toolResults)) return true;
+    // Usable and written: the host itself says so, another model call would change nothing.
+    if (context.toolResults.some(finishedTheDraft)) {
+      const text = currentUserMessageText();
+      return !asksForMore(text) && !asksSomethingElse(text);
+    }
     const action = resumeAgentNextAction(workspace);
     if (action.mode === "stop_insufficient_material" &&
       !closedForMessage(workspace, currentUserMessageTimestamp()) &&

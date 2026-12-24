@@ -99,7 +99,7 @@ test("decline response is canonical but a later no-tool reply stays untouched", 
   const canonical = canonicalizeResumeBoundaryResponse(messages, declined, 0);
   assert.equal(
     assistantText(canonical.at(-1)),
-    "已停止追问并保留当前草稿。由于现有事实不足，这份简历尚未达到交付门槛。" +
+    "已停止追问并保留当前草稿。由于现有事实不足，这份简历还不能使用。" +
     "目前有经历还没写出要点，暂时不能保存或导出。可以在聊天中让助手写这段经历，或让助手换一组经历重新生成。",
   );
 
@@ -138,7 +138,7 @@ test("best-effort guard stop reports the preserved draft without a new question"
   const canonical = canonicalizeResumeBoundaryResponse(messages, stopped, 0);
   assert.equal(
     assistantText(canonical.at(-1)),
-    "自动写作已停止并保留当前最好草稿。这份简历尚未达到交付门槛。" +
+    "自动写作已停止并保留当前最好草稿。这份简历还不能使用。" +
     "目前有经历还没写出要点，暂时不能保存或导出。可以在聊天中让助手写这段经历，或让助手换一组经历重新生成；没有更多材料时，直接告诉助手。",
   );
   assert.doesNotMatch(assistantText(canonical.at(-1)), /请/u);

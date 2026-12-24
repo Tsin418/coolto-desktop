@@ -8,7 +8,7 @@ import {
   buildAgentWorkspaceView,
 } from "../../resume/workspace/agent-workspace-view.js";
 import { ResumeWorkspaceError } from "../../resume/workspace/errors.js";
-import { usableBelowStandard } from "../../resume/workspace/below-standard-delivery.js";
+import { isDeliverable } from "../../resume/workspace/usable-delivery.js";
 import { USER_EDIT_HINT, type UserDraftEdit } from "../../resume/workspace/user-directed-edit.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 
@@ -46,7 +46,7 @@ export function createGetResumeWorkspaceTool(
         workspace.revision,
         receipt.nextAction,
         repeated,
-        Boolean(draftEdit?.requested()) && usableBelowStandard(workspace),
+        Boolean(draftEdit?.requested()) && isDeliverable(workspace),
       );
       const payload = repeated
         ? { ...receipt, recovery: directive }
@@ -82,7 +82,8 @@ function recoveryDirective(
     complete: true,
     repeated,
     instruction: mode === "stop"
-      ? "恢复已完成；当前 nextAction.mode=stop，立即停止工具循环"
+      ? editable ? `恢复已完成；简历已经可以使用。${USER_EDIT_HINT}`
+        : "恢复已完成；当前 nextAction.mode=stop，立即停止工具循环"
       : `恢复已完成；禁止再次调用 get_resume_workspace。立即使用 expectedRevision=${revision} 严格执行 nextAction.mode=${mode}` +
         (editable ? `。${USER_EDIT_HINT}` : ""),
   };

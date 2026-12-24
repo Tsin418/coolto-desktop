@@ -5,6 +5,7 @@ import { createResumeGenerationFollowUp } from "../src/desktop/main/resume-gener
 import { ResumeWorkspaceStore } from "../src/resume/workspace/workspace-store.js";
 import { createGetResumeWorkspaceTool } from "../src/tools/agent-orchestrated/get-workspace.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
+import { withoutPhone } from "./support/unusable-draft.js";
 
 const read = async (tool: ReturnType<typeof createGetResumeWorkspaceTool>) =>
   JSON.parse((await tool.execute("get", {})).content.map((part) => part.type === "text" ? part.text : "").join(""));
@@ -27,7 +28,7 @@ test("each user message can read the resume text once", async () => {
 test("an ignored order about an open question is repeated once, not up to the run limit", async () => {
   const { ready } = await createReadySaveFixture();
   const store = new ResumeWorkspaceStore();
-  store.restore({ ...ready, status: "needs_user_decision", compileResult: { ...ready.compileResult, qualified: false,
+  store.restore({ ...withoutPhone(ready), status: "needs_user_decision", compileResult: { ...ready.compileResult, qualified: false,
     usageRatio: 0.3, violations: [{ code: "page_underfilled", message: "" }] }, materialRequest: {
     kind: "page_fill_stalled", reason: "r", question: "还有哪些事实？", requestedAt: new Date(0).toISOString(),
   } } as never);

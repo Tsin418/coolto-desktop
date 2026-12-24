@@ -1,4 +1,7 @@
+import { resumeUsableMessages } from "./catalog-resume-usable.js";
+
 export const resumeAgentMessages: Record<string, string> = {
+  ...resumeUsableMessages,
   "简历内容，用上下方向键逐项移动": "Resume content. Move through it with the up and down arrow keys",
   "简历要点": "Resume bullet",
   "简历正文": "Resume text",
@@ -75,7 +78,6 @@ export const resumeAgentMessages: Record<string, string> = {
   "拖到聊天区让 AI 修改；点击也可直接引用": "Drag into chat for AI editing, or click to reference directly",
   "此内容来自固定资产": "This content comes from managed profile data",
   "固定信息": "Managed information",
-  "{action}：{reason}，暂时不能保存或导出。{nextStep}": "{action}: {reason}, so it cannot be saved or exported yet. {nextStep}",
   "简历还没有写完": "The resume is unfinished",
   "可以在聊天中让助手继续完善。": "Ask the assistant in chat to keep working on it.",
   "内容还没写满一页": "The page is not full yet",
@@ -116,8 +118,6 @@ export const resumeAgentMessages: Record<string, string> = {
   "在聊天的确认卡中接受或拒绝即可。": "Accept or reject it on the confirmation card in chat.",
   "有一处修改等你决定": "A change needs your decision",
   "请先在预览下方接受或拒绝这处修改。": "Accept or reject it below the preview first.",
-  "未达标": "Below standard",
-  "未达标，已加入简历库": "Below standard, in your library",
   "生成的初稿": "First draft",
   "应用更新后排版有细微变化，已重新测量这份简历，内容没有改动。请看一下预览，再导出一次。":
     "The app update changed the layout slightly, so this resume was measured again. The text is unchanged. Check the preview and export it again.",
@@ -143,13 +143,4 @@ export const resumeAgentMessages: Record<string, string> = {
   "AI 修改：{label}": "AI change: {label}",
   "简历内容": "Resume content",
   "未命名简历": "Untitled resume",
-  "未达标：{reasons}": "Below standard: {reasons}",
-  "{action}：未达标（{reasons}），需要你先确认。": "{action}: below standard ({reasons}). You will be asked to confirm.",
-  "正在生成中，完成或停止后再保存或导出": "Still generating. Save or export when it has finished or been stopped",
-  "这份简历未达标": "This resume is below standard",
-  "保存后，简历库会一直标着“未达标”和这些原因。": "Once saved, the resume library keeps the “Below standard” mark and these reasons.",
-  "简历库里已保存的内容会被替换。": "The content already saved in the library will be replaced.",
-  "导出的 PDF 上不会有“未达标”字样，请自己判断是否使用。": "The PDF carries no such mark. It is up to you whether to use it.",
-  "仍要保存": "Save anyway",
-  "仍要导出": "Export anyway",
 };

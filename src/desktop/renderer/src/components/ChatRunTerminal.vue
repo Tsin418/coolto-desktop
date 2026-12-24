@@ -24,6 +24,7 @@ defineEmits<{
 
 function title(): string {
   if (props.terminal.status === "ready_for_approval") return "简历已就绪";
+  if (props.terminal.status === "usable") return "简历可以使用";
   // Also what a paused task leaves in its chat, so not "cancelled".
   if (props.terminal.status === "cancelled") return "本次运行已停止";
   if (props.terminal.status === "stopped") return "已停止追问";
@@ -48,7 +49,7 @@ function message(): string {
 <template>
   <aside class="chat-run-terminal" :class="`is-${terminal.status}`" role="status">
     <CircleCheck
-      v-if="terminal.status === 'ready_for_approval'"
+      v-if="terminal.status === 'ready_for_approval' || terminal.status === 'usable'"
       :size="17"
       aria-hidden="true"
     />

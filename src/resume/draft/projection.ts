@@ -94,6 +94,7 @@ export function summarizeDraft(draft: LocalResumeDraft): ResumeDraftSummary {
     hasPendingChange: draft.pendingChange !== null,
     generationStrategy: resumeGenerationStrategy(draft.workspace.sourceSnapshot),
     generationReady: state.generationReady,
+    ...(state.usable ? { usable: true } : {}),
     cloudState:
       syncedRevision === undefined
         ? "local_only"

@@ -49,7 +49,7 @@ test("system prompt plans dynamic bullet lines and uses component expansion", ()
   assert.match(COOLTO_SYSTEM_PROMPT, /第 2 轮标准必须低于第 1 轮/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /assess_resume_evidence/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /nextAction.mode=request_more_material 时立即停止工具循环/u);
-  assert.match(COOLTO_SYSTEM_PROMPT, /补充内容写入后必须再次询问/u);
+  assert.match(COOLTO_SYSTEM_PROMPT, /补充内容写入后不再追问：一份简历最多问一次材料/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /不得再次返回材料追问/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /宿主会按 materialRequest.id 直接且只显示一次/u);
   assert.match(COOLTO_SYSTEM_PROMPT, /integrate_supplemental_evidence/u);

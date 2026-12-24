@@ -4,6 +4,7 @@ import test from "node:test";
 import { STRATEGY_FALLBACK_MESSAGE, tailoredResumeFallbackDecision } from
   "../src/resume/strategy/tailored-fallback.js";
 import { createReadySaveFixture } from "./support/resume-save-fixture.js";
+import { withoutPhone } from "./support/unusable-draft.js";
 import { setLocale, translate } from "../src/desktop/renderer/src/i18n/locale.js";
 import type { ResumeBulletProvenance } from
   "../src/resume/workspace/types.js";
@@ -37,7 +38,7 @@ import type { ConversationStore } from
 
 test("a guarded tailored resume failure offers a normal business choice", async () => {
   const { ready } = await createReadySaveFixture();
-  const workspace = structuredClone(ready);
+  const workspace = withoutPhone(structuredClone(ready));
   const provenance: ResumeBulletProvenance[] = workspace.structure.sections.flatMap((section) =>
     section.items.flatMap((item) => item.bullets.map((bullet, index) => ({
       bulletId: bullet.id,
@@ -147,7 +148,7 @@ test("the fallback is exposed as a two-action product card", async () => {
 // said "匹配度太低": a senior engineer read that about a job with a match score of 85.
 test("the fallback says what happened and claims nothing about the match", async () => {
   const { ready } = await createReadySaveFixture();
-  const workspace = structuredClone(ready);
+  const workspace = withoutPhone(structuredClone(ready));
   workspace.compileResult.qualified = false;
   workspace.compileResult.violations = [{ code: "page_underfilled", message: "页面不足 92%" }];
   const decision = tailoredResumeFallbackDecision(workspace, "maximum_turns");

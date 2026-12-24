@@ -10,7 +10,6 @@ import {
 } from "../../resume/workspace/resume-selection-tier.js";
 import { ResumeWorkspaceStore } from "../../resume/workspace/workspace-store.js";
 import { retainContentAcrossSourceExpansion } from "../../resume/workspace/source-reselection.js";
-import { applyCriticalSkillGate } from "../../resume/workspace/critical-skill-gate.js";
 import { applyBulletCountMaterialGate } from "../../resume/workspace/material-request-gate.js";
 import { overflowSourceReselectionIssue } from "../../resume/workspace/overflow-source-reselection.js";
 import type { ResumePublicationGateway } from "../../resume/save/types.js";
@@ -220,7 +219,7 @@ export function createResumeWorkspaceTool(
       const reuseAdaptation = createReuseAdaptation(workspace);
       if (reuseAdaptation) workspace = { ...workspace, reuseAdaptation };
       workspace.status = generationWorkspaceStatus(workspace);
-      workspace = applyBulletCountMaterialGate(applyCriticalSkillGate(workspace));
+      workspace = applyBulletCountMaterialGate(workspace);
       const stored = continuingSameWorkspace
         ? store.replace(workspace, existing!.revision)
         : store.create(workspace);

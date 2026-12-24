@@ -9,6 +9,9 @@ import type { ResumeWorkspace } from
 import { ResumeWorkspaceStore } from
   "../../src/resume/workspace/workspace-store.js";
 
+/** Filling the page and lengthening last lines run only after the user asked for them. */
+export const FIXTURE_POLISH = { layoutPolish: { requestedAt: "2026-12-24T00:00:00.000Z" } } as const;
+
 /** Keeps legacy tests focused on their original concern; WorkUnit behavior has dedicated tests. */
 export function completeFixtureWorkUnits(store: ResumeWorkspaceStore) {
   const workspace = store.latest()!;

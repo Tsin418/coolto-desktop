@@ -1,5 +1,5 @@
 import type { resumeAgentNextAction } from "./agent-next-action.js";
-import { resumeWriteRejection, type ResumeWriteParams } from "./agent-write-rejection.js";
+import type { ResumeWriteParams } from "./agent-write-rejection.js";
 import { usableBelowStandard } from "./below-standard-delivery.js";
 import { resumeGenerationReadiness } from "./generation-readiness.js";
 import type { ResumeWorkspace } from "./types.js";
@@ -20,7 +20,7 @@ export const USER_EDIT_HINT =
 
 /**
  * The steps that fill a page must not stand between users and their own text: a complete page
- * takes the change they asked for even while a question is open. Facts, evidence and layout are
+ * takes the change they asked for whatever the next step is. Facts, evidence and layout are
  * checked as for every other write, and the gates stay as they are.
  */
 export function isUserDirectedEdit(
@@ -30,8 +30,7 @@ export function isUserDirectedEdit(
 ): boolean {
   return Boolean(edit?.requested()) &&
     Boolean(params.bulletUpdates?.length || params.items?.length) &&
-    usableBelowStandard(workspace) &&
-    resumeWriteRejection(workspace, params) !== undefined;
+    usableBelowStandard(workspace);
 }
 
 export const USER_EDIT_DONE = {
