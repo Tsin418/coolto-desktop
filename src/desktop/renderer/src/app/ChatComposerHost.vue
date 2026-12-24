@@ -38,8 +38,8 @@ const {
 
 const { held: heldPage, drop: dropHeldPage } = useComposerPageHandoff({
   draft: publishComposerDraft,
-  analyze: (text) => { void props.shell.send(text); },
-  blocked: () => Boolean(props.disabled || props.guided || running.value),
+  analyze: (text) => { void props.shell.send(text, undefined, undefined, true); },
+  blocked: () => Boolean(props.disabled || props.guided || props.shell.answering.value),
   filledHere: () => props.shell.fillProgress.filledIn.value === props.shell.current.value?.id,
 });
 
