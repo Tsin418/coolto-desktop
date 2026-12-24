@@ -23,6 +23,7 @@ import {
   APPLICATION_IPC_CHANNELS,
   registerApplicationIpc,
 } from "./application-library/application-ipc.js";
+import { APPLICATION_SHEET_IPC_CHANNELS, registerApplicationSheetIpc } from "./application-library/application-sheet-ipc.js";
 import { UserServicesResolver } from "./user-services.js";
 import {
   JOB_ASSET_IPC_CHANNELS,
@@ -105,7 +106,7 @@ export function registerDesktopIpc(
     ...CONVERSATION_AGENT_IPC_CHANNELS,
     ...RESUME_DRAFT_IPC_CHANNELS,
     ...LIBRARY_IPC_CHANNELS,
-    ...APPLICATION_IPC_CHANNELS,
+    ...APPLICATION_IPC_CHANNELS, ...APPLICATION_SHEET_IPC_CHANNELS,
     ...JOB_ASSET_IPC_CHANNELS, ...JD_IPC_CHANNELS, ...APPLY_IPC_CHANNELS, ...JOB_SEARCH_IPC_CHANNELS, ...RESUME_MAINTENANCE_IPC_CHANNELS,
     ...EXPERIENCE_IPC_CHANNELS,
     ...TRACKER_CHILD_IPC_CHANNELS,
@@ -157,6 +158,7 @@ export function registerDesktopIpc(
   );
   registerPrivacyIpc(ipcMain, privacyWiring.exportService);
   registerAiProviderIpc(ipcMain);
+  registerApplicationSheetIpc(ipcMain, window);
   registerResumeDraftIpc(ipcMain, servicesForCurrentUser);
   registerMailConnectionIpc(ipcMain, servicesForCurrentUser);
   registerMailboxIpc(ipcMain, window, services);

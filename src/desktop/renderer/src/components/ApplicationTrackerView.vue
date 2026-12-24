@@ -21,6 +21,10 @@ import { useTrackerSyncRecovery } from "../tracker/use-tracker-sync-recovery";
 import { useTrackerDialogEscape } from "../tracker/use-tracker-dialog-escape";
 import TrackerFilterBar from "./TrackerFilterBar.vue";
 import TrackerViewToolbar from "./TrackerViewToolbar.vue";
+import SheetBatchBar from "./SheetBatchBar.vue";
+import SheetImportDialog from "./SheetImportDialog.vue";
+import { exportApplications } from "../tracker/sheet-export";
+import { sheetBusy } from "../tracker/use-sheet-batch";
 import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
 
 const props = defineProps<{ context?: TrackerNavigationContext }>();
@@ -36,6 +40,7 @@ const emit = defineEmits<{
   updateFromMail: [mail: string];
 }>();
 const mailOpen = ref(false);
+const sheetOpen = ref(false);
 
 const page = useApplicationTrackerPage(() => props.context, () => childrenChanged());
 const overview = useTrackerOverview();
@@ -142,7 +147,10 @@ function prepareInterview(): void {
     <ApplicationStatsBar :applications="tracker.applications.value"
       :events="overview.snapshot.value.statusEvents" :interviews="overview.snapshot.value.interviews" />
     <TrackerViewToolbar v-model:view="activeView" v-model:order="order"
-      :selecting="Boolean(selection.ids.value)" @select="toggleSelecting" />
+      :selecting="Boolean(selection.ids.value)" @select="toggleSelecting"
+      :importing="sheetBusy()" :empty="!tracker.applications.value.length"
+      @import="sheetOpen = true" @export="exportApplications(tracker.applications.value)" />
+    <SheetBatchBar @changed="page.tracker.refresh(); childrenChanged()" />
 
     <ApplicationTrackerStage
       :active-view="activeView"
@@ -189,6 +197,7 @@ function prepareInterview(): void {
     <ApplicationActionBar :selection="selection" :change="statusChange" :busy="tracker.busy.value"
       :removed="page.removed.value" @undo-delete="page.undoDelete" @dismiss-removed="page.removed.value = undefined" />
     <ApplicationTrackerDialogs v-model:comparing="comparing" :page="page" :overview="overview" :recovery="recovery" />
+    <SheetImportDialog v-if="sheetOpen" :applications="tracker.applications.value" @close="sheetOpen = false" />
     <MailUpdateDialog v-if="mailOpen" :api="desktopApi" @close="mailOpen = false"
       @submit="$emit('updateFromMail', $event)" />
   </div>

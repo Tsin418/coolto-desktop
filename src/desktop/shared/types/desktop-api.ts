@@ -189,6 +189,8 @@ export interface DesktopApi {
     ): Promise<ApplicationRecord | ApplicationTombstone>;
     /** Takes back a delete made since the app was started. */
     restoreDeleted(applicationId: string): Promise<ApplicationRecord>;
+    /** Asks where to write the exported table; null when the user gives up. */
+    saveSheet(content: string): Promise<{ fileName: string } | null>;
   };
   tracker: {
     detail(applicationId: string): Promise<ApplicationTrackerDetail>;

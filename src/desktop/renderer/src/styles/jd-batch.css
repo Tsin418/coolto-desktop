@@ -49,3 +49,7 @@
   align-items: center;
   gap: 8px 10px;
 }
+
+/* A pasted link: its job, or the address and why it was not read */
+.jd-link-text { min-width: 0; flex: 1; padding: 6px; overflow-wrap: anywhere; font-size: 12px; }
+.jd-link-text small { display: block; margin-top: 2px; color: var(--muted); }

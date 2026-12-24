@@ -100,6 +100,7 @@ export function createDemoApplicationApi(now: Date): DesktopApi["applications"] 
       return { id };
     },
     restoreDeleted: async (): Promise<never> => { throw new Error("Demo 不支持撤销删除"); },
+    saveSheet: async () => null,
     prepareDelete: async (applicationId) => {
       find(applicationId);
       const id = crypto.randomUUID();

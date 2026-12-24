@@ -180,7 +180,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       prepareUpdate: unavailable,
       prepareTransition: unavailable,
       prepareDelete: unavailable,
-      executeProposal: unavailable, restoreDeleted: unavailable,
+      executeProposal: unavailable, restoreDeleted: unavailable, saveSheet: unavailable,
     },
     tracker: { detail: unavailable, overview: unavailable, syncIssues: unavailable,
       mutedInterviews: unavailable, muteInterview: unavailable,

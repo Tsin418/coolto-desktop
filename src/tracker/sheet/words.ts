@@ -1,0 +1,71 @@
+/** How people write where an application stands and how it was sent. */
+import type { InterviewType } from "../child-types.js";
+import { APPLICATION_DELIVERY_METHODS, DELIVERY_METHOD_LABELS, type ApplicationDeliveryMethod } from "../delivery-method.js";
+import type { ApplicationStatus } from "../types.js";
+
+export interface SheetStatus {
+  status: ApplicationStatus;
+  /** A saved job that was never sent is no application. */
+  notApplied?: true;
+  /** The word says more than the status does, so it is kept as written. */
+  detail?: true;
+}
+
+const EXACT: Record<string, ApplicationStatus> = {
+  已投递: "applied", 已投: "applied", 投递: "applied", 已申请: "applied", applied: "applied",
+  筛选沟通: "screening", 筛选: "screening", 筛选中: "screening", screening: "screening",
+  面试: "interviewing", 面试中: "interviewing", interview: "interviewing", interviews: "interviewing", interviewing: "interviewing",
+  offer: "offer", 已拒绝: "rejected", rejected: "rejected", 无回应: "no_response", "no response": "no_response",
+};
+
+/** In this order: "一面挂" is a refusal and "等二面" an interview. */
+const PATTERNS: ReadonlyArray<readonly [RegExp, ApplicationStatus | "not_applied"]> = [
+  [/(拒|放弃|declin).{0,4}offer|offer.{0,4}(拒|放弃|declin)/u, "offer"],
+  [/挂|被拒|已拒|拒信|拒绝|淘汰|感谢信|未通过|没通过|没过|不通过|不合适|不匹配|凉|reject|declin|unsuccessful|fail/u, "rejected"],
+  [/offer|(?<![a-z])oc(?![a-z])|录用|录取|意向书|签约|三方/u, "offer"],
+  [/未投|待投|没投|准备投|想投|收藏|wishlist|to apply|not applied/u, "not_applied"],
+  [/无回应|没回应|没消息|无消息|没回复|无回复|没下文|石沉大海|ghost|no response|no reply/u, "no_response"],
+  [/面|笔试|测评|机试|interview|assessment|(?<![a-z])(oa|onsite)(?![a-z])|phone screen/u, "interviewing"],
+  [/筛|评估|评审|流程中|处理中|进行中|池|已查看|被查看|已读|沟通|screen|review|in progress|pending/u, "screening"],
+  [/投|申请|appl|submit/u, "applied"],
+];
+
+export function sheetStatus(text: string): SheetStatus | undefined {
+  const value = text.normalize("NFKC").trim().toLowerCase();
+  if (!value) return undefined;
+  const exact = EXACT[value];
+  if (exact) return { status: exact };
+  const found = PATTERNS.find(([pattern]) => pattern.test(value))?.[1];
+  if (!found) return undefined;
+  if (found === "not_applied") return { status: "applied", notApplied: true };
+  return { status: found, detail: true };
+}
+
+export function interviewKind(statusText: string): { type: InterviewType; round: number } {
+  const value = statusText.normalize("NFKC").toLowerCase();
+  const type: InterviewType = /笔试|测评|机试|assessment|(?<![a-z])oa(?![a-z])/u.test(value) ? "assessment"
+    : /hr/u.test(value) ? "hr" : /群面|group/u.test(value) ? "group" : /ai/u.test(value) && /面|interview/u.test(value) ? "ai" : "other";
+  const digit = /([一二三四五123456])\s*面/u.exec(value)?.[1];
+  const round = digit ? "一二三四五".indexOf(digit) + 1 || Number(digit) : 1;
+  return { type, round: round || 1 };
+}
+
+const METHOD_WORDS: Record<string, ApplicationDeliveryMethod> = {
+  "web form": "form_fill", "chat on the job site": "platform_chat", email: "email_fill", referral: "referral",
+  headhunter: "headhunter", "in person": "offline", "not noted": "manual", "other method": "other",
+};
+const METHOD_PATTERNS: ReadonlyArray<readonly [RegExp, ApplicationDeliveryMethod]> = [
+  [/内推|referr/u, "referral"],
+  [/猎头|headhunt|recruiter/u, "headhunter"],
+  [/邮件|邮箱|e-?mail/u, "email_fill"],
+  [/boss|直聘|猎聘|脉脉|拉勾|实习僧|沟通|linkedin|领英/u, "platform_chat"],
+  [/官网|网申|网页|网站|牛客|智联|前程无忧|51job|indeed|portal|website|online|career/u, "form_fill"],
+  [/线下|招聘会|宣讲|双选会|现场|offline|fair/u, "offline"],
+];
+
+export function sheetMethod(text: string): ApplicationDeliveryMethod | undefined {
+  const value = text.normalize("NFKC").trim().toLowerCase();
+  if (!value) return undefined;
+  const exact = APPLICATION_DELIVERY_METHODS.find((key) => DELIVERY_METHOD_LABELS[key] === value) ?? METHOD_WORDS[value];
+  return exact ?? METHOD_PATTERNS.find(([pattern]) => pattern.test(value))?.[1];
+}
