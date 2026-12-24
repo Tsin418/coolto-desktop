@@ -5,6 +5,7 @@ import type { ApplicationOffer, ApplicationRecord } from "@desktop/types";
 import { emptyOffer, yearlySalary } from "../../../../tracker/offer";
 import { useEscapeLayer } from "../composables/use-escape-layer";
 import { translate } from "../i18n/locale";
+import { closeWhenUntouched } from "../tracker/close-when-untouched";
 import { OFFER_CURRENCY_LABELS, OFFER_DECISION_LABELS, yearlyLabel } from "../tracker/offer-labels";
 import DialogSelect from "./DialogSelect.vue";
 import { recordToSelectOptions } from "./dialog-select-options";
@@ -17,7 +18,7 @@ const form = reactive({
   ...start, salary: start.salary?.toString() ?? "", salaryMonths: start.salaryMonths?.toString() ?? "",
   city: start.city ?? "", replyBy: start.replyBy ?? "", note: start.note ?? "",
 });
-const untouched = JSON.stringify(form);
+const closeFromOutside = closeWhenUntouched(form, () => props.busy, () => emit("close"));
 const currencies = recordToSelectOptions(OFFER_CURRENCY_LABELS);
 const decisions = recordToSelectOptions(OFFER_DECISION_LABELS);
 const periods = [{ value: "month", label: translate("每月") }, { value: "year", label: translate("每年") }];
@@ -30,9 +31,6 @@ const value = computed<ApplicationOffer>(() => ({
 }));
 
 useEscapeLayer(() => true, () => { if (!props.busy) emit("close"); }, { dialog: true });
-function closeFromOutside(): void {
-  if (!props.busy && JSON.stringify(form) === untouched) emit("close");
-}
 </script>
 
 <template>

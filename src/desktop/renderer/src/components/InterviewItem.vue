@@ -4,10 +4,12 @@ import { computed, ref } from "vue";
 
 import type { InterviewRound } from "@desktop/types";
 import { meetingAccess } from "../../../../tracker/meeting-link";
+import { resolveInstant } from "../../../../tracker/zoned-instant";
 import { desktopApi } from "../lib/desktop-api";
 import { useInterviewClashes } from "../tracker/interview-clash-warnings";
-import { INTERVIEW_STATUS_LABELS, INTERVIEW_TYPE_LABELS } from "../tracker/tracker-child-labels";
+import { INTERVIEW_STATUS_LABELS, INTERVIEW_TYPE_LABELS, interviewLinkLabel } from "../tracker/tracker-child-labels";
 import { interviewTimeLabel } from "../tracker/tracker-child-summary";
+import { trackerNow } from "../tracker/tracker-clock";
 import InterviewCalendarMenu from "./InterviewCalendarMenu.vue";
 
 const props = defineProps<{
@@ -22,13 +24,18 @@ defineEmits<{ edit: []; remove: []; sync: []; file: [action: "open" | "save"] }>
 const upcoming = computed(() => props.item.status === "scheduled");
 const access = computed(() => upcoming.value ? meetingAccess(props.item.locationOrLink) : {});
 const clashesOf = useInterviewClashes();
-const clashes = computed(() => upcoming.value ? clashesOf(props.item) : []);
+/** Often left as 已安排 after it took place; two interviews in the past no longer clash. */
+const over = computed(() => props.item.scheduledAt !== null
+  && resolveInstant(props.item.scheduledAt, props.item.timezone) + (props.item.durationMinutes ?? 60) * 60_000 < trackerNow.value);
+const clashes = computed(() => upcoming.value && !over.value ? clashesOf(props.item) : []);
 const place = computed(() => [props.item.interviewer, props.item.locationOrLink].filter(Boolean).join(" · "));
-const copied = ref(false);
+const copiedCode = ref<string>();
+const copied = computed(() => copiedCode.value !== undefined && copiedCode.value === access.value.code);
 
 async function copyCode(): Promise<void> {
-  try { await navigator.clipboard.writeText(access.value.code!); } catch { return; }
-  copied.value = true;
+  const { code } = access.value;
+  try { await navigator.clipboard.writeText(code!); } catch { return; }
+  copiedCode.value = code;
 }
 </script>
 
@@ -43,7 +50,7 @@ async function copyCode(): Promise<void> {
       </p>
       <div v-if="access.url || access.code" class="interview-access">
         <button v-if="access.url" type="button" @click="desktopApi.shell.openExternal(access.url)">
-          <Video :size="13" aria-hidden="true" />{{ $t('进入会议') }}
+          <Video :size="13" aria-hidden="true" />{{ interviewLinkLabel(item.interviewType) }}
         </button>
         <button v-if="access.code" type="button" @click="copyCode">
           <component :is="copied ? Check : Copy" :size="13" aria-hidden="true" />

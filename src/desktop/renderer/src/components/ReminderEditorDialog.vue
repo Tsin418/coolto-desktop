@@ -4,6 +4,7 @@ import type { InterviewRound, Reminder, ReminderInput } from "@desktop/types";
 import DialogSelect from "./DialogSelect.vue";
 import { interviewRoundSelectOptions, recordToSelectOptions } from "./dialog-select-options";
 import { reminderDayTime } from "../../../../tracker/reminder-schedule";
+import { closeWhenUntouched } from "../tracker/close-when-untouched";
 import { isoFromLocal, localDateTime, REMINDER_STATUS_LABELS } from "../tracker/tracker-child-labels";
 
 const props = defineProps<{ reminder?: Reminder | undefined; subject?: string | undefined; interviews: InterviewRound[]; busy?: boolean; error?: string | undefined }>();
@@ -16,6 +17,7 @@ const form = reactive({
   remindAt: shownTime,
   status: props.reminder?.status ?? "scheduled",
 });
+const closeFromOutside = closeWhenUntouched(form, () => props.busy, () => emit("close"));
 // A reminder moved to a time still to come has not been delivered: left as "delivered"
 // it would never fire. The status field shows the change and can be set back.
 watch(() => form.remindAt, (value) => {
@@ -41,7 +43,7 @@ function save(): void {
 </script>
 
 <template>
-  <div class="dialog-backdrop" @mousedown.self="$emit('close')">
+  <div class="dialog-backdrop" @mousedown.self="closeFromOutside">
     <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" aria-labelledby="tracker-child-title" @submit.prevent="save">
       <h2 id="tracker-child-title">{{ reminder ? $t('修改提醒') : $t('添加单次提醒') }}</h2>
       <p v-if="subject" class="tracker-dialog-subject">{{ subject }}</p>

@@ -9,7 +9,7 @@ import { shortDate } from "../lib/short-date";
 import { useInterviewClashes } from "../tracker/interview-clash-warnings";
 import { clockTime, dayName } from "../tracker/schedule-time";
 import { trackerNow } from "../tracker/tracker-clock";
-import { INTERVIEW_TYPE_LABELS } from "../tracker/tracker-child-labels";
+import { INTERVIEW_TYPE_LABELS, interviewLinkLabel } from "../tracker/tracker-child-labels";
 import { weekAgenda, weekAnchor } from "../tracker/week-agenda";
 
 const props = defineProps<{ applications: ApplicationRecord[]; interviews: InterviewRound[]; reminders: Reminder[] }>();
@@ -57,7 +57,7 @@ const range = computed(() => {
           <button v-if="item.interview && item.end >= trackerNow && meetingAccess(item.interview.locationOrLink).url"
             class="tracker-week-join" type="button"
             @click="desktopApi.shell.openExternal(meetingAccess(item.interview.locationOrLink).url!)">
-            <Video :size="13" aria-hidden="true" />{{ $t('进入会议') }}
+            <Video :size="13" aria-hidden="true" />{{ interviewLinkLabel(item.interview.interviewType) }}
           </button>
           <p v-for="clash in item.interview && item.end >= trackerNow ? clashesOf(item.interview) : []" :key="clash" class="interview-clash">
             <TriangleAlert :size="12" aria-hidden="true" />{{ clash }}

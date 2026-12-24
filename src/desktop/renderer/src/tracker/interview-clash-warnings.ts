@@ -14,7 +14,9 @@ export function provideInterviewClashes(
   interviews: () => readonly InterviewRound[], applications: () => readonly ApplicationRecord[],
 ): ComputedRef<Warnings> {
   const warnings = computed<Warnings>(() => {
-    const names = new Map(applications().map((item) => [item.id, item.companyName]));
+    // An interview left on record with an employer who said no takes nobody's time.
+    const names = new Map(applications().filter((item) => item.status !== "rejected")
+      .map((item) => [item.id, item.companyName]));
     const all = interviews().filter((item) => names.has(item.applicationId));
     return (slot) => interviewClashes(slot, all).map(({ interview, overlaps }) => translateFormat(
       overlaps ? "和{company}的面试时间重叠（{time}）" : "和{company}的面试间隔不到 30 分钟（{time}）",

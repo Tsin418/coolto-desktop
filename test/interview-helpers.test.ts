@@ -48,3 +48,27 @@ test("offers: the yearly amount, and what cannot be one is refused", () => {
     assert.throws(() => parseOffer({ ...offer, ...wrong }), /./u, JSON.stringify(wrong));
   }
 });
+
+test("words right after a link are not part of it", () => {
+  assert.deepEqual(meetingAccess("点击链接入会：https://meeting.tencent.com/dm/AbC123会议号：123-456-789"),
+    { url: "https://meeting.tencent.com/dm/AbC123", code: "123456789" });
+  assert.equal(meetingAccess("Join https://zoom.us/j/81234567890.").url, "https://zoom.us/j/81234567890");
+  assert.equal(meetingAccess("https://meeting.dingtalk.com/j/abc！准时参加").url, "https://meeting.dingtalk.com/j/abc");
+});
+
+test("a whole invitation, pasted into one line, gives its link and its number", () => {
+  assert.deepEqual(meetingAccess("张三 邀请您参加腾讯会议 会议主题：一面 会议时间：2026/12/28 14:00-15:00 (GMT+08:00) 中国标准时间 - 北京  "
+    + "点击链接入会，或添加至会议列表： https://meeting.tencent.com/dm/AbC123  #腾讯会议：123-456-789  复制该信息，打开手机腾讯会议即可参与"),
+  { url: "https://meeting.tencent.com/dm/AbC123", code: "123456789" });
+  assert.deepEqual(meetingAccess("Join Zoom Meeting https://us02web.zoom.us/j/81234567890?pwd=a1B2 Meeting ID: 812 3456 7890 Passcode: 123456"),
+    { url: "https://us02web.zoom.us/j/81234567890?pwd=a1B2", code: "81234567890" });
+});
+
+test("a phone number, a date or a password is no meeting number", () => {
+  for (const text of ["电话 021-6888-8888", "电话 400-820-8820", "HR 王女士 138 0000 1111", "Zoom 面试，联系电话 13800001111",
+    "腾讯会议 2026-12-28 14:00", "Zoom 会议 密码：123456"]) assert.deepEqual(meetingAccess(text), {}, text);
+  assert.equal(meetingAccess("腾讯会议 2026-12-28 14:00 会议号 123-456-789").code, "123456789");
+  assert.equal(meetingAccess("会议号：123 456 789 14:00 开始").code, "123456789");
+  assert.equal(meetingAccess("Teams 会议 ID: 412 345 678 90").code, "41234567890");
+  assert.equal(meetingAccess("会议号 123456789，密码 1234").code, "123456789");
+});

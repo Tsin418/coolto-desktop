@@ -6,6 +6,7 @@ import DialogSelect from "./DialogSelect.vue";
 import { recordToSelectOptions } from "./dialog-select-options";
 import { isIanaTimeZone } from "../../../../tracker/zoned-instant";
 import { STATUS_LABELS } from "../tracker/application-labels";
+import { closeWhenUntouched } from "../tracker/close-when-untouched";
 import { useInterviewClashes } from "../tracker/interview-clash-warnings";
 import { timeZoneOptions } from "../tracker/interview-time-zones";
 import { dayTime } from "../tracker/schedule-time";
@@ -41,7 +42,13 @@ const form = reactive({
   interviewer: props.interview?.interviewer ?? "",
   status: props.interview?.status ?? "scheduled",
 });
-const advance = ref(true);
+const closeFromOutside = closeWhenUntouched(form, () => props.busy, () => emit("close"));
+/** Undefined until the user decides: a test sent to every applicant is no interview yet. */
+const chosenAdvance = ref<boolean>();
+const advance = computed({
+  get: () => chosenAdvance.value ?? form.interviewType !== "assessment",
+  set: (value) => { chosenAdvance.value = value; },
+});
 
 /** An untouched field keeps its exact instant (seconds, a repeated hour at a DST change). */
 const instant = computed(() => {
@@ -69,7 +76,7 @@ function save(): void {
 </script>
 
 <template>
-  <div class="dialog-backdrop" @mousedown.self="$emit('close')">
+  <div class="dialog-backdrop" @mousedown.self="closeFromOutside">
     <form class="dialog-card tracker-child-editor" role="dialog" aria-modal="true" aria-labelledby="tracker-child-title" @submit.prevent="save">
       <h2 id="tracker-child-title">{{ interview ? $t('修改面试') : $t('安排面试') }}</h2>
       <p v-if="subject" class="tracker-dialog-subject">{{ subject }}</p>

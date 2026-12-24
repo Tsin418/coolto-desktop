@@ -7,7 +7,7 @@ import {
   interviewRecord, loadComponent, mountSfc, registerSfc, reminderRecord, settle, stubs,
 } from "./support/tracker-sfc.js";
 
-registerSfc(["InterviewEditorDialog", "ReminderEditorDialog"]);
+registerSfc(["InterviewEditorDialog", "ReminderEditorDialog", "NoteEditorDialog"]);
 (globalThis as any).window = { coolto: {} };
 
 async function openEditor(component: string, props: Record<string, unknown>) {
@@ -122,4 +122,37 @@ test("renaming a delivered reminder keeps when it was due and delivered", async 
   assert.equal(value.status, "delivered");
   assert.equal(value.remindAt, "2026-12-01T01:00:20.000Z");
   assert.equal(value.deliveredAt, "2026-12-01T01:00:25.000Z");
+});
+
+test("a test sent after applying does not move the application to interviews by itself", async () => {
+  const advances: boolean[] = [];
+  const editor = await openEditor("InterviewEditorDialog", {
+    advanceFrom: "applied", onSave: (_value: unknown, advance: boolean) => advances.push(advance),
+  });
+  stubs("DialogSelect").findLast((select) => select.modelValue === "video")!["onUpdate:modelValue"]("assessment");
+  await settle();
+  editor.submit();
+  assert.deepEqual(advances, [false]);
+});
+
+test("a click beside an editor does not throw away what was typed", async () => {
+  for (const component of ["InterviewEditorDialog", "ReminderEditorDialog", "NoteEditorDialog"]) {
+    let closed = 0;
+    const view = mountSfc(await loadComponent(component), {
+      interviews: [], nextRound: 1, onClose: () => { closed += 1; },
+    });
+    const beside = () => {
+      const backdrop = view.root.byClass("dialog-backdrop")[0]!;
+      backdrop.props.onMousedown({ target: backdrop, currentTarget: backdrop });
+    };
+    beside();
+    assert.equal(closed, 1, `${component}: nothing was typed`);
+    const field = view.root.byTag("textarea")[0]
+      ?? view.root.byTag("input").find((node) => node.props.maxlength === "240")!;
+    field.type("问了薪资范围和团队规模");
+    await settle();
+    beside();
+    assert.equal(closed, 1, `${component}: typed input was thrown away`);
+    view.unmount();
+  }
 });

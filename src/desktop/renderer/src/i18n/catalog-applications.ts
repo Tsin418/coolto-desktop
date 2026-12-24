@@ -70,6 +70,10 @@ export const applicationsMessages: Record<string, string> = {
   "可以直接粘贴会议邀请": "You can paste the whole meeting invitation",
   "同时把状态从「{from}」改为「面试」": "Also change the status from “{from}” to “Interview”",
   "进入会议": "Join meeting",
+  "打开链接": "Open link",
+  "这个岗位已经有投递记录": "This job already has an application",
+  "保存后，这次投递也算在这个岗位下。确认是投了两次再保存。":
+    "Saving puts this application under the same job. Save only if you applied twice.",
   "复制会议号 {code}": "Copy meeting number {code}",
   "已记录这次投递。": "Application recorded.",
   "{city}（{offset}）": "{city} ({offset})",

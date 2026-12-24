@@ -14,6 +14,10 @@ export const INTERVIEW_TYPE_LABELS = localizedRecord<InterviewType>({
   technical: "技术面试", case: "案例面试", group: "群面", ai: "AI 面试", assessment: "笔试/测评",
   other: "其他",
 });
+/** A map or a test page is no meeting to enter. */
+export function interviewLinkLabel(type: InterviewType): string {
+  return translate(type === "onsite" || type === "assessment" ? "打开链接" : "进入会议");
+}
 export const INTERVIEW_STATUS_LABELS = localizedRecord<InterviewStatus>({
   scheduled: "已安排", completed: "已完成", canceled: "已取消",
 });
