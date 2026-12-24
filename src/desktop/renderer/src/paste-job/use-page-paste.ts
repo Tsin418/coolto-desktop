@@ -1,6 +1,7 @@
 /**
  * Ctrl+V, or a link dragged over from a browser, on a page of jobs: nothing with its own use for
- * it is taken away from, so fields and open dialogs keep what is pasted or dropped on them.
+ * it is taken away from, so fields and open dialogs keep what is pasted or dropped on them. The
+ * apply panel has no use for a job: while applying, the next one is copied in between.
  */
 import { onBeforeUnmount, onMounted } from "vue";
 
@@ -15,7 +16,8 @@ export function usePagePaste(open: (seed: JdSeed) => void): void {
   /** A link or picture of the app itself, dragged within the window, is not from a browser. */
   let ownDrag = false;
 
-  const free = (target: EventTarget | null): boolean => !document.querySelector('[aria-modal="true"]')
+  const free = (target: EventTarget | null): boolean =>
+    [...document.querySelectorAll('[aria-modal="true"]')].every((dialog) => dialog.matches(".apply-sheet"))
     && !(target instanceof Element && target.closest(FIELD));
 
   async function take(text: string): Promise<void> {
