@@ -13,6 +13,8 @@ export async function startMockModel() {
   const seen = { keys: new Set(), requests: 0, parsed: {}, unexpected: [], notes: [], messages: [] };
   const server = createServer(async (request, response) => {
     let body = "";
+    // A character split between two chunks would otherwise arrive broken.
+    request.setEncoding("utf8");
     for await (const chunk of request) body += chunk;
     if (request.method === "GET" && request.url === "/v1/models") {
       response.writeHead(200, { "content-type": "application/json" });
