@@ -11,6 +11,7 @@ export const myMaterialsMessages: Record<string, string> = {
   "返回我的简历": "Back to my resumes",
   "刷新列表": "Refresh the list",
   "正在回答": "Answering",
+  "正在回答，完成或停止后再删除": "Being answered. Wait for it or stop it, then delete",
   "等你确认": "Needs you",
   "上一个回答还没写完，等它完成或停止后再换对话":
     "The last answer is still being written. Wait for it or stop it before you change chats",

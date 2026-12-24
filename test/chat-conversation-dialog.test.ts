@@ -43,3 +43,16 @@ test("the open chat takes the name that a task gave it, and keeps one the user g
   assert.equal(chat.current.value?.title, "找三个后端岗位");
   unmount();
 });
+
+test("a refused delete is told on the page that is open", async () => {
+  const { api } = installChatApi();
+  const told: string[] = [];
+  const { chat, unmount } = await mountChatSession((message) => told.push(message));
+  await chat.selectConversation("A");
+  api.conversations.delete = async () => { throw new Error("正在处理上一条消息，请稍候再试。"); };
+  chat.openDialog("delete", summary("B"));
+  await chat.confirmDialog();
+  assert.deepEqual(told, ["正在处理上一条消息，请稍候再试。"]);
+  assert.equal(chat.runError.value, undefined, "only the chat shows this one");
+  unmount();
+});

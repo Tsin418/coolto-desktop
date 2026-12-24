@@ -19,6 +19,8 @@ const props = defineProps<{
   section?: SettingsNavId | undefined;
   /** The AI is replying, or the tour is already on screen. */
   tourUnavailable?: boolean;
+  /** The guide owns the window: no other page opens. */
+  guided?: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -158,6 +160,7 @@ function keydown(event: KeyboardEvent): void {
             <GeneralSettings
               :api="api"
               :dark="dark"
+              :guided="guided"
               @toggle-theme="emit('toggleTheme')"
               @open-tasks="emit('openAgentTasks')"
             />

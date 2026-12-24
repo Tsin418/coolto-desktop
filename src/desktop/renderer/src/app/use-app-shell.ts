@@ -6,6 +6,7 @@ import { useBrowserState } from "../browser/use-browser-state";
 import { useFillProgress } from "../browser/use-fill-progress";
 import { useChatScroll } from "../chat/use-chat-scroll";
 import { useChatSession } from "../chat/use-chat-session";
+import { useStreamingElapsed } from "../chat/use-streaming-elapsed";
 import { desktopApi, getBaseDesktopApi } from "../lib/desktop-api";
 import { useResumeWorkspace } from "../resume-workspace/use-resume-workspace";
 import { useAppUpdates } from "../updates/use-app-updates";
@@ -31,7 +32,9 @@ export function useAppShell() {
   const pages = usePages(leaveChat);
   const { activeView } = pages;
   const resumeWorkspace = useResumeWorkspace();
-  const session = useChatSession(resumeWorkspace);
+  const session = useChatSession(resumeWorkspace, (message) => gate.reportError(message));
+  // Here and not on the chat page, which is gone while another page is open.
+  const { elapsed: streamingElapsed } = useStreamingElapsed(session.running);
   const gate = useChatGate(session.running, session.runError, activeView);
   const choosingStartPage = useStartPage(session.workspaceReady, activeView, getBaseDesktopApi(),
     () => Boolean(session.pendingApproval.value));
@@ -209,6 +212,7 @@ export function useAppShell() {
     send,
     showSidebar,
     sidebarOpen,
+    streamingElapsed,
     toggleArtifact,
     toggleBrowser,
     toggleTheme,

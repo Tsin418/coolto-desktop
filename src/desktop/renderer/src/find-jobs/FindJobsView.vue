@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { BriefcaseBusiness, Search } from "@lucide/vue";
-import { nextTick, ref } from "vue";
+import { ref, watch } from "vue";
 
 import type { AppShell } from "../app/use-app-shell";
 import type { FindJobsTab } from "../app/use-pages";
@@ -22,12 +22,17 @@ const tabs = [
 
 const jobs = ref<InstanceType<typeof JobRepositoryView>>();
 
-/** The dialog that adds a job belongs to the list the job ends up in. */
-async function addJob(): Promise<void> {
+/** The dialog that adds a job belongs to the list, which comes when the search has slid away. */
+let adding = false;
+function addJob(): void {
+  adding = true;
   showFindJobs("mine");
-  await nextTick();
-  jobs.value?.addJob();
 }
+watch(jobs, (list) => {
+  if (list && adding) list.addJob();
+  if (list) adding = false;
+});
+watch(findJobsTab, (tab) => { if (tab === "search") adding = false; });
 </script>
 
 <template>

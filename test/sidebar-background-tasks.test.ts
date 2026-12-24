@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { nextTick } from "vue";
 
 import { backgroundTaskState } from "../src/desktop/renderer/src/agent-tasks/background-task-state.js";
 import { loadComponent, mountSfc, registerSfc } from "./support/tracker-sfc.js";
@@ -44,7 +45,18 @@ test("while an answer is written every page opens, and another chat asks the she
   // The shell answers with the reason; a click without any answer looked like a broken row.
   assert.deepEqual(emitted, ["open", "other"]);
   assert.equal(other!.props["aria-disabled"], true);
-  assert.match(String(other!.props.title), /完成或停止后再切换/u);
+  assert.match(String(other!.props.title), /完成或停止后再换对话/u);
+
+  // Deleting the chat that is being answered did nothing at all.
+  const remove = async (row: number) => {
+    root.byClass("conversation-more")[row]!.props.onClick({ stopPropagation: () => undefined });
+    await nextTick();
+    return root.byClass("danger-text")[0]!;
+  };
+  const answered = await remove(0);
+  assert.equal(answered.props.disabled, true);
+  assert.match(String(answered.props.title), /完成或停止后再删除/u);
+  assert.equal(Boolean((await remove(1)).props.disabled), false);
 
   const pages = mountSfc(await loadComponent("SidebarPrimaryNavigation"), {
     activeView: "today", generating: true, onCreate: () => emitted.push("new"), onOpen: (view: string) => emitted.push(view),

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ArrowRight, Check, LoaderCircle, MessageSquareText, ShieldCheck, X } from "@lucide/vue";
 import { nextTick, shallowRef, useTemplateRef } from "vue";
+import { keepCardInput } from "../components/keep-card-input";
 
 import type { DesktopApprovalDecision, DesktopApprovalRequest } from "@desktop/types";
 import { approvalFieldValue } from "../app/approval-field-value";
 
-defineProps<{ request: DesktopApprovalRequest; busy?: boolean }>();
+const props = defineProps<{ request: DesktopApprovalRequest; busy?: boolean }>();
 const emit = defineEmits<{ decide: [decision: DesktopApprovalDecision] }>();
 const editing = shallowRef(false);
 const instruction = shallowRef("");
@@ -21,6 +22,8 @@ function submitEdit(): void {
   const text = instruction.value.trim();
   if (text) emit("decide", { type: "custom", text });
 }
+
+keepCardInput(() => props.request.id, [editing, instruction]);
 </script>
 
 <template>

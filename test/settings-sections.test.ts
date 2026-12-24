@@ -46,6 +46,16 @@ test("the general section changes the appearance and leads to the background tas
   unmount();
 });
 
+test("the guide keeps the background tasks closed and says why", async () => {
+  const { root, nav, unmount } = await open({ guided: true });
+  nav.find((node) => node.props["data-settings-nav"] === "general")!.props.onClick();
+  await nextTick();
+  const button = root.find((node) => node.props["data-testid"] === "settings-open-tasks")[0]!;
+  assert.equal(button.props.disabled, true);
+  assert.equal(button.props.title, "完成或跳过引导后就能打开");
+  unmount();
+});
+
 test("the close question points at the section that holds the switch", () => {
   const dialog = readFileSync("src/desktop/main/window-close-dialogs.ts", "utf8");
   const general = readFileSync("src/desktop/renderer/src/components/GeneralSettings.vue", "utf8");

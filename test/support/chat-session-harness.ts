@@ -72,12 +72,12 @@ export function installChatApi() {
 // out of the Node tsc program while tsx still loads the real composable.
 const sessionModule = "../../src/desktop/renderer/src/chat/use-chat-session.js";
 
-export async function mountChatSession(): Promise<{ chat: ChatSession; unmount(): void }> {
+export async function mountChatSession(report?: (message: string) => void): Promise<{ chat: ChatSession; unmount(): void }> {
   const { useChatSession } = (await import(sessionModule)) as {
-    useChatSession(workspace: unknown): ChatSession;
+    useChatSession(workspace: unknown, report?: (message: string) => void): ChatSession;
   };
   const workspace = { loadDrafts: async () => undefined, refreshActive: async () => undefined, clear: () => undefined };
-  const view = mountComposable(() => useChatSession(workspace));
+  const view = mountComposable(() => useChatSession(workspace, report));
   // The start has settled: when it ends without open data it clears the chat, tests included.
   await new Promise((resolve) => setTimeout(resolve, 0));
   return { chat: view.result, unmount: view.unmount };

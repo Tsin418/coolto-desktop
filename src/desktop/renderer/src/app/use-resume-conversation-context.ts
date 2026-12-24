@@ -98,15 +98,21 @@ export function useResumeConversationContext(options: Options) {
     return true;
   }
 
-  /** Back to the open chat, as it was left. */
-  function showChat(): void {
+  function openChatPage(): void {
     options.closeNarrowSidebar();
     options.activeView.value = "chat";
   }
 
+  /** Back to the open chat, with the resume it is about: leaving the chat has put that away. */
+  async function showChat(): Promise<void> {
+    const open = options.session.current.value;
+    if (open) await selectChat(open.id);
+    else openChatPage();
+  }
+
   async function selectChat(conversationId: string): Promise<boolean> {
     if (options.session.running.value && options.session.current.value?.id === conversationId) {
-      showChat();
+      openChatPage();
       return true;
     }
     if (!options.chatFree()) return false;
@@ -186,7 +192,7 @@ export function useResumeConversationContext(options: Options) {
 
   function prepareResumeView(asked = false): void {
     // The end of an answer opens the resume beside the chat, and leaves another page alone.
-    if (asked) showChat();
+    if (asked) openChatPage();
     else if (options.activeView.value === "chat") options.closeNarrowSidebar();
     options.activeArtifactType.value = "resume";
     if (asked || !options.previewReplacesChat?.()) options.artifactOpen.value = true;

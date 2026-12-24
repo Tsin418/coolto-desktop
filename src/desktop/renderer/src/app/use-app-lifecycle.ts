@@ -5,6 +5,7 @@ import {
   onOpenProfileDialog,
   type ProfileDialogRequest,
 } from "../profile/open-profile-dialog";
+import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { onOpenSettings, settingsClosed, type SettingsSection } from "../settings/open-settings";
 import { focusComposer } from "./focus-composer";
 import type { AppShell } from "./use-app-shell";
@@ -26,10 +27,13 @@ export function useAppLifecycle(
   const profileRequest = ref<ProfileDialogRequest>({});
   const settingsDialogOpen = ref(false);
   const settingsSection = ref<SettingsSection>();
-  function guardNavigation(action: () => void | Promise<void>): void {
+  /** `action` answers false when it opened nothing. */
+  function guardNavigation(action: () => unknown): void {
     void (async () => {
-      if (await mainWorkspace.value?.confirmLeave?.() !== false) await action();
-    })();
+      if (await mainWorkspace.value?.confirmLeave?.() === false) return;
+      // The panel lies over every page, and what opens behind it is not seen.
+      if (await action() !== false) shell.closeApply();
+    })().catch((error: unknown) => shell.reportError(desktopErrorMessage(error)));
   }
 
   function openSettingsAt(section?: SettingsSection): void {
@@ -44,7 +48,7 @@ export function useAppLifecycle(
 
   function openTaskFromSettings(taskId: string): void {
     closeSettings();
-    shell.openAgentTask(taskId);
+    guardNavigation(() => shell.openAgentTask(taskId));
   }
 
   function openTasksFromSettings(): void {
@@ -61,7 +65,7 @@ export function useAppLifecycle(
   /** The chat that is being answered opens at any time, another one only when the answer is done. */
   function requestChat(open: () => Promise<unknown>, conversationId?: string): void {
     const same = conversationId !== undefined && conversationId === shell.current.value?.id;
-    if (same || shell.chatFree()) guardNavigation(async () => { await open(); });
+    if (same || shell.chatFree()) guardNavigation(open);
   }
 
   function openProfile(trigger: HTMLElement, request: ProfileDialogRequest = {}): void {
@@ -86,7 +90,7 @@ export function useAppLifecycle(
     const claimed = claimBrowserPageHandoff(request, handledPageHandoff, Boolean(conversation && open));
     if (claimed === null || !conversation) return;
     handledPageHandoff = claimed;
-    if (shell.activeView.value !== "chat") guardNavigation(async () => { await shell.selectChat(conversation.id); });
+    if (shell.activeView.value !== "chat") guardNavigation(() => shell.selectChat(conversation.id));
   });
 
   let unsubscribeCalendar: () => void = () => undefined;

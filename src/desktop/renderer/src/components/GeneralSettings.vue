@@ -5,7 +5,7 @@ import { useAppUpdates } from "../updates/use-app-updates";
 import AppUpdateMenu from "./AppUpdateMenu.vue";
 import WindowSettings from "./WindowSettings.vue";
 
-defineProps<{ api: DesktopApi; dark: boolean }>();
+defineProps<{ api: DesktopApi; dark: boolean; guided?: boolean }>();
 defineEmits<{ toggleTheme: []; openTasks: [] }>();
 /** Each language is called what its speakers call it. */
 const languages = [{ locale: "zh-CN", name: "中文" }, { locale: "en-US", name: "English" }] as const;
@@ -53,7 +53,8 @@ const { updateState, checkUpdate, downloadUpdate, installUpdate } = useAppUpdate
     <p class="settings-section-desc">
       {{ $t('你交给 Coolto 在后台继续做的事都在这里，包括已经结束的。运行中或等你确认时，侧栏底部也会出现一行提示。') }}
     </p>
-    <button class="secondary-button settings-section-action" type="button" data-testid="settings-open-tasks" @click="$emit('openTasks')">
+    <button class="secondary-button settings-section-action" type="button" data-testid="settings-open-tasks"
+      :disabled="guided" :title="guided ? $t('完成或跳过引导后就能打开') : undefined" @click="$emit('openTasks')">
       {{ $t('查看后台任务') }}
     </button>
   </section>

@@ -67,6 +67,10 @@ function blocked(conversationId: string): boolean {
   return Boolean(props.locked) || (props.generating && conversationId !== props.currentId);
 }
 
+function answering(conversationId: string): boolean {
+  return props.generating && conversationId === props.currentId;
+}
+
 /** Up and down walk through the rows; above the first one is the search field. */
 function moveInList(event: KeyboardEvent | undefined, step: 1 | -1): void {
   const rows = [...list.value?.querySelectorAll<HTMLElement>(".conversation-row") ?? []];
@@ -152,7 +156,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
             tabindex="0"
             :aria-disabled="blocked(conversation.id)"
             :aria-current="conversation.id === currentId && activeView === 'chat' ? 'true' : undefined"
-            :title="generating && blocked(conversation.id) ? $t('正在生成中，完成或停止后再切换') : undefined"
+            :title="generating && blocked(conversation.id) ? $t('上一个回答还没写完，等它完成或停止后再换对话') : undefined"
             @click="select(conversation.id)"
             @keydown.enter.self="select(conversation.id)"
             @keydown.space.self.prevent="select(conversation.id)"
@@ -175,7 +179,9 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
           </button>
           <div v-if="openMenuId === conversation.id" class="popover conversation-menu" @click.stop>
             <button type="button" @click="runConversationAction('rename', conversation)">{{ $t('重命名') }}</button>
-            <button class="danger-text" type="button" @click="runConversationAction('delete', conversation)">
+            <button class="danger-text" type="button" :disabled="answering(conversation.id)"
+              :title="answering(conversation.id) ? $t('正在回答，完成或停止后再删除') : undefined"
+              @click="runConversationAction('delete', conversation)">
               {{ $t('删除') }}
             </button>
           </div>
@@ -188,6 +194,7 @@ onBeforeUnmount(() => window.removeEventListener("click", closeMenus));
       <UserAccountMenu
         :dark="dark"
         :open="openMenuId === 'user'"
+        :locked="locked ?? false"
         :update-state="updateState"
         @toggle="openMenuId = openMenuId === 'user' ? undefined : 'user'"
         @close="openMenuId = undefined"

@@ -108,6 +108,31 @@ test("a new chat is ready to type in", async () => {
   assert.deepEqual(steps, ["create", "focus"]);
 });
 
+test("the way back to the chat from another page brings its resume back", async () => {
+  const { useResumeConversationContext } = await import(
+    "../src/desktop/renderer/src/app/use-resume-conversation-context.js"
+  );
+  const draft = { artifactId: "draft-1", title: "简历" } as ResumeDraftDetail;
+  const about = ref<string>();
+  const running = ref(false);
+  const activeView = ref("today");
+  const controller = useResumeConversationContext({
+    session: {
+      workspaceReady: ref(false), running, selectConversation: async () => undefined,
+      current: ref({ ...conversation("c", "2026-08-30T00:00:00.000Z"), activeResumeArtifactId: "draft-1" }),
+    },
+    workspace: { openDraft: async () => draft },
+    // Opening the other page cleared it.
+    preview: { resetResumePreview: () => { about.value = undefined; },
+      activateLocalResumeContext: (value: ResumeDraftDetail) => { about.value = value.artifactId; } },
+    activeView, activeArtifactType: ref("resume"), artifactOpen: ref(true),
+    closeNarrowSidebar: () => undefined, chatFree: () => !running.value,
+  } as unknown as Parameters<typeof useResumeConversationContext>[0]);
+  await controller.showChat();
+  assert.equal(activeView.value, "chat");
+  assert.equal(about.value, "draft-1", "the next message would not know which resume it is about");
+});
+
 function conversation(id: string, updatedAt: string): ConversationDetail {
   return {
     id, title: "新对话", createdAt: updatedAt, updatedAt, messageCount: 0,

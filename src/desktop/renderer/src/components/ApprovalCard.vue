@@ -14,6 +14,7 @@ import type {
   DesktopApprovalDecision,
   DesktopApprovalRequest,
 } from "@desktop/types";
+import { keepCardInput } from "./keep-card-input";
 import { isImeComposing } from "../lib/ime-keyboard";
 import { approvalFieldValue, approvalItemTitle } from "../app/approval-field-value";
 import { translateSentences } from "../i18n/host-sentences";
@@ -71,6 +72,8 @@ function accept(): void {
     selectedProfileFields.value, profileValues.value, selectedCandidates.value,
   ) });
 }
+
+keepCardInput(() => props.request.id, [customOpen, customText, selectedCandidates, selectedProfileFields, profileValues]);
 </script>
 
 <template>

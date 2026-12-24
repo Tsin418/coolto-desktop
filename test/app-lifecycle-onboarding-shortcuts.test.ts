@@ -46,7 +46,9 @@ function shell(platform: string, calls: string[]) {
     selectChat: async () => true,
     showPage: () => undefined,
     showTracker: () => undefined,
-    openAgentTask: () => undefined,
+    openAgentTask: (taskId: string) => { calls.push(`task ${taskId}`); },
+    closeApply: () => { calls.push("apply panel closed"); },
+    reportError: (message: string) => { calls.push(message); },
   };
 }
 
@@ -80,7 +82,7 @@ test("Ctrl+N does not leave the onboarding sample while onboarding blocks the ap
     onboarding.blocking = false;
     press("n", { ctrlKey: true });
     await settle();
-    assert.deepEqual(calls, ["createChat"], "Ctrl+N stopped working after onboarding");
+    assert.deepEqual(calls, ["createChat", "apply panel closed"], "Ctrl+N stopped working after onboarding");
   } finally { mounted.unmount(); }
 });
 
@@ -119,6 +121,42 @@ test("while an answer is written only the chat it belongs to opens, and the user
     assert.deepEqual(calls.splice(0), ["told why", "told why"], "nothing was opened or left");
     result.requestChat(async () => calls.push("c1"), "c1");
     await settle();
-    assert.deepEqual(calls, ["asked to leave", "c1"]);
+    assert.deepEqual(calls, ["asked to leave", "c1", "apply panel closed"]);
+  } finally { unmount(); }
+});
+
+test("a task started in the settings asks about unsaved changes before its page opens", async () => {
+  const calls: string[] = [];
+  let stay = true;
+  const leave = { confirmLeave: () => { calls.push("asked to leave"); return !stay; } };
+  const { result, unmount } = mountComposable(() => useAppLifecycle(shell("win32", calls), ref(leave), ref(false))) as unknown as {
+    result: { openTaskFromSettings(id: string): void; guardNavigation(open: () => unknown): void }; unmount(): void;
+  };
+  try {
+    result.openTaskFromSettings("t1");
+    await settle();
+    assert.deepEqual(calls.splice(0), ["asked to leave"]);
+    stay = false;
+    result.openTaskFromSettings("t1");
+    await settle();
+    // The page would open behind the panel, where nobody sees it.
+    assert.deepEqual(calls.splice(0), ["asked to leave", "task t1", "apply panel closed"]);
+    result.guardNavigation(async () => false);
+    await settle();
+    assert.deepEqual(calls, ["asked to leave"], "the panel stays when nothing else opened");
+  } finally { unmount(); }
+});
+
+test("a chat that cannot be opened says so instead of doing nothing", async () => {
+  const calls: string[] = [];
+  const { result, unmount } = mountComposable(() => useAppLifecycle(shell("win32", calls), ref(), ref(false))) as unknown as {
+    result: { requestChat(open: () => Promise<unknown>, id?: string): void }; unmount(): void;
+  };
+  try {
+    result.requestChat(async () => {
+      throw new Error("Error invoking remote method 'conversations:get': Error: 对话不存在");
+    }, "c2");
+    await settle();
+    assert.deepEqual(calls, ["对话不存在"]);
   } finally { unmount(); }
 });

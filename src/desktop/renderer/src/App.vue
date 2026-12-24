@@ -73,6 +73,7 @@ const {
   workspaceOpen,
   openAgentTask,
   pendingApproval,
+  showChat,
   showMaterials,
 } = shell;
 const onboarding = useOnboarding(shell);
@@ -139,7 +140,7 @@ function restartTour(): void {
       <Transition name="overlay-fade">
         <ApplySheet v-if="applyingJobId" :shell="shell" :jd-id="applyingJobId" />
       </Transition>
-      <ShellNotice :shell="shell" />
+      <ShellNotice :shell="shell" @back="guardNavigation(showChat)" />
       <Transition name="overlay-fade">
         <ConversationDialog
           v-if="dialog"
@@ -182,6 +183,7 @@ function restartTour(): void {
           :dark="dark"
           :section="settingsSection"
           :tour-unavailable="running || onboarding.blocking.value"
+          :guided="onboarding.blocking.value"
           @restart-tour="restartTour"
           @close="closeSettings"
           @toggle-theme="toggleTheme"
