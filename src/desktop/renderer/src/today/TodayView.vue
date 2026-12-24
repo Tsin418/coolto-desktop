@@ -41,7 +41,7 @@ const emit = defineEmits<{
 
 const { agenda, data, error, load } = useToday();
 const actions = useTodayActions(load);
-const { busyId, done, error: saveError } = actions;
+const { busy, done, error: saveError } = actions;
 
 const setup = computed(() => ({
   aiReady: data.value?.aiReady ?? true, hasResume: data.value?.hasResume ?? true,
@@ -94,17 +94,17 @@ function go(): void {
 
       <template v-if="agenda && step">
         <TodayNextStep :step="step" :setup="setup" @go="go" />
-        <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy-id="busyId" :now="trackerNow"
+        <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow"
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"
           @join="join" @copy="copy" @mute="actions.mute" />
-        <TodayResults :items="agenda.results" :busy-id="busyId" :now="trackerNow" :save="actions.writeReview"
+        <TodayResults :items="agenda.results" :busy="busy" :now="trackerNow" :save="actions.writeReview"
           @open="(id, interview) => emit('openApplication', id, interview)" @finish="actions.finishInterview" />
-        <TodayReminders :items="agenda.reminders" :busy-id="busyId" :now="trackerNow"
+        <TodayReminders :items="agenda.reminders" :busy="busy" :now="trackerNow"
           @open="emit('openApplication', $event)" @finish="actions.finishReminder" @snooze="actions.snooze" />
         <div id="today-held" class="today-held" tabindex="-1">
-          <HeldSubmissions :api="desktopApi" @open-page="openPage" /></div>
-        <TodayFollowUps :items="agenda.followUps" :busy-id="busyId" @open="emit('openApplication', $event)"
+          <HeldSubmissions :api="desktopApi" @open-page="openPage" @count="$event !== data!.held.length && load()" /></div>
+        <TodayFollowUps :items="agenda.followUps" :busy="busy" @open="emit('openApplication', $event)"
           @write="emit('writeFollowUp', $event)" @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
         <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow"
           @apply="emit('apply', $event)" @open="emit('openApplication', $event)" @all="emit('myJobs')" />

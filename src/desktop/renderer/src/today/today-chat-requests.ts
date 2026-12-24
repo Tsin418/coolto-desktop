@@ -34,7 +34,7 @@ export async function interviewPrepRequest(applicationId: string, interviewId?: 
     ...interview?.interviewer ? [translateFormat("面试官：{name}", { name: interview.interviewer })] : [],
     ...resumeLine(application),
     ...earlier.length ? [`\n${translate("之前在这家公司的面试笔记（我自己记的，只作参考）：")}`, ...earlier] : [],
-    ...interview ? [`\n${translate("写完以后，请调用 prepare_application_note，把这份准备存成这一轮的面试笔记，由我确认。")}`] : [],
+    ...interview ? [`\n${translate("写完以后，请帮我把这份准备存成这一轮的面试笔记，由我确认。")}`] : [],
   ].join("\n");
 }
 

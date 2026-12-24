@@ -10,7 +10,7 @@ import { interviewTimeLabel } from "../tracker/tracker-child-summary";
 import TodaySection from "./TodaySection.vue";
 import { clockLabel, dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
 
-const props = defineProps<{ items: TodayInterview[]; muted: ReadonlySet<string>; busyId?: string | undefined; now: number }>();
+const props = defineProps<{ items: TodayInterview[]; muted: ReadonlySet<string>; busy: ReadonlySet<string>; now: number }>();
 defineEmits<{
   open: [applicationId: string, interviewId: string];
   prepare: [applicationId: string, interviewId: string];
@@ -19,11 +19,15 @@ defineEmits<{
   mute: [interview: InterviewRound, muted: boolean];
 }>();
 
+const LINK = /https?:\/\/[^\s<>"'，。；、）)】\]]+/giu;
+/** Where a link leads is worth seeing before it is pressed; the rest of it is not. */
+function siteOf(link: string): string {
+  try { return new URL(link).hostname; } catch { return link; }
+}
 const rows = computed(() => props.items.map((item) => {
   const place = item.interview.locationOrLink ?? "";
   const { url, code } = meetingAccess(place);
-  // Where a link leads is worth seeing before it is pressed; the rest of it is not.
-  return { ...item, url, code, place: url ? new URL(url).hostname : place };
+  return { ...item, url, code, place: place.replace(LINK, siteOf) };
 }));
 const clash = (item: TodayInterview, now: number) => item.clash &&
   translateFormat(item.clash.overlaps ? "和{company}的面试时间重叠（{time}）" : "和{company}的面试间隔不到 30 分钟（{time}）", {
@@ -44,7 +48,7 @@ const clash = (item: TodayInterview, now: number) => item.clash &&
           <b v-if="untilLabel(item.start, item.end, now)">{{ untilLabel(item.start, item.end, now) }}</b>
           <span>{{ roundLabel(item.interview) }}</span>
           <span v-if="item.interview.interviewer">{{ item.interview.interviewer }}</span>
-          <span v-if="item.place">{{ item.place }}</span>
+          <span v-if="item.place" class="today-place" :title="item.interview.locationOrLink ?? ''">{{ item.place }}</span>
         </p>
         <p v-if="item.clash" class="today-warning">{{ clash(item, now) }}</p>
       </div>
@@ -55,7 +59,7 @@ const clash = (item: TodayInterview, now: number) => item.clash &&
           <Copy :size="14" aria-hidden="true" />{{ $tf('复制会议号 {code}', { code: item.code }) }}</button>
         <button type="button" class="small-secondary-button"
           @click="$emit('prepare', item.application.id, item.interview.id)">{{ $t('准备面试') }}</button>
-        <button type="button" class="today-icon" :disabled="busyId === item.interview.id"
+        <button type="button" class="today-icon" :disabled="busy.has(item.interview.id)"
           :aria-pressed="!muted.has(item.interview.id)" :aria-label="$t('面试前提醒我')"
           :title="$t(muted.has(item.interview.id) ? '提醒已关，点一下打开' : '面试前 1 天和 1 小时提醒，点一下关掉')"
           @click="$emit('mute', item.interview, !muted.has(item.interview.id))">

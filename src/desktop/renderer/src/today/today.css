@@ -41,6 +41,7 @@
 .today-copy { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
 .today-copy strong { font-weight: 600; }
 .today-copy p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.today-place { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .today-copy b { color: var(--text); font-weight: 600; }
 .today-copy .today-warning { color: var(--warning); }
 .today-name { padding: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }

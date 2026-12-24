@@ -49,7 +49,8 @@ test("preparing an interview brings everything the tracker knows, and asks for a
   assert.match(text, /- 第 1 轮 · 技术面试 · \d{4}-\d\d-\d\d\n问了缓存一致性/u);
   assert.match(text, /- 数据分析 · .+\n他们很看重 SQL/u, "another job at the same company counts");
   for (const other of ["别家的面试", "普通记录", "这一轮自己的准备"]) assert.ok(!text.includes(other), other);
-  assert.match(text, /prepare_application_note.*这一轮的面试笔记/u);
+  assert.match(text, /把这份准备存成这一轮的面试笔记，由我确认/u);
+  assert.doesNotMatch(text, /[a-z]+_[a-z]+/u, "the user reads this message too");
   assert.equal(await interviewPrepRequest("a"), text, "the next interview when none is named");
 });
 

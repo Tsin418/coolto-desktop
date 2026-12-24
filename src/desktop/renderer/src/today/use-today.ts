@@ -28,18 +28,21 @@ interface TodayData {
 export function useToday() {
   const data = shallowRef<TodayData>();
   const error = shallowRef<string>();
-  let latest = 0;
+  let newest: Promise<void> | undefined;
 
-  async function load(): Promise<void> {
-    const turn = ++latest;
-    try {
-      const next = await read();
-      if (turn !== latest) return;
+  /** Ends once the page shows what is saved now, also when another read overtook this one. */
+  function load(): Promise<void> {
+    const turn: Promise<void> = read().then((next) => {
+      if (turn !== newest) return newest;
       data.value = next;
       error.value = undefined;
-    } catch (cause: unknown) {
-      if (turn === latest) error.value = ipcErrorText(cause, "没能读取今天的安排，请重试");
-    }
+      return undefined;
+    }, (cause: unknown) => {
+      if (turn !== newest) return newest;
+      error.value = ipcErrorText(cause, "没能读取今天的安排，请重试");
+      return undefined;
+    });
+    return newest = turn;
   }
 
   const agenda = computed(() => data.value && todayAgenda({
@@ -54,26 +57,29 @@ export function useToday() {
     unsubscribe = onSettingsClosed(() => void load());
     void load();
   });
-  onBeforeUnmount(() => { latest += 1; unsubscribe(); });
+  onBeforeUnmount(() => { newest = undefined; unsubscribe(); });
 
   return { agenda, data: shallowReadonly(data), error: shallowReadonly(error), load };
 }
 
 async function read(): Promise<TodayData> {
-  const [applications, detail, repository, provider, held, muted] = await Promise.all([
+  const [applications, detail, repository, provider, held, muted, experiences] = await Promise.all([
     listAllApplications(),
     desktopApi.tracker.overview(),
     desktopApi.jobAssets.get(),
     desktopApi.aiProvider.get().catch(() => undefined),
     desktopApi.agentTasks.heldSubmissions().catch(() => []),
     desktopApi.tracker.mutedInterviews().catch(() => []),
+    desktopApi.experiences.search({ status: "active", limit: 1 }).catch(() => ({ items: [] })),
   ]);
   const active = repository.jds.filter((jd) => !jd.archived);
   return {
     applications, detail, held, muted: new Set(muted),
-    jobs: active.filter((jd) => jd.applicationSummary.total === 0).map(toJob),
+    // One that may already be sent is asked about above; offering it again would send it twice.
+    jobs: active.filter((jd) => jd.applicationSummary.total === 0 && !held.some((item) => item.jdId === jd.id)).map(toJob),
     hasJobs: active.length > 0,
-    hasResume: repository.resumes.length + repository.deliveryResumeFiles.length > 0,
+    // A resume read in the chat leaves experiences, from which one is written for each job.
+    hasResume: repository.resumes.length + repository.deliveryResumeFiles.length + experiences.items.length > 0,
     // Unknown is not "missing": an unreadable setting must not send the user to the settings.
     aiReady: !provider || provider.hasApiKey || isLoopbackAddress(provider.baseUrl),
   };

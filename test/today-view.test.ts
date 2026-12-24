@@ -13,11 +13,12 @@ const ahead = (hours: number) => ago(-hours);
 
 interface Data {
   applications?: any[]; interviews?: any[]; notes?: any[]; reminders?: any[]; jds?: any[];
-  resumes?: any[]; held?: any[]; hasApiKey?: boolean;
+  resumes?: any[]; held?: any[]; experiences?: any[]; hasApiKey?: boolean;
 }
 let data: Data = {};
 let calls: string[] = [];
 let failing = "";
+let reading: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
 
 /** Writes land in `data`, so the page shows what the store would hold afterwards. */
@@ -67,15 +68,20 @@ const transitions = new Map<string, any>();
       },
     },
     tracker: {
-      overview: async () => ({
-        statusEvents: [], interviews: structuredClone(data.interviews ?? []),
-        notes: structuredClone(data.notes ?? []), reminders: structuredClone(data.reminders ?? []),
-      }),
+      overview: async () => {
+        const records = {
+          statusEvents: [], interviews: structuredClone(data.interviews ?? []),
+          notes: structuredClone(data.notes ?? []), reminders: structuredClone(data.reminders ?? []),
+        };
+        await reading;
+        return records;
+      },
       mutedInterviews: async () => [], muteInterview: async ({ interviewId, muted }: any) => { calls.push(`mute ${interviewId} ${muted}`); },
     },
     interviews: records("interviews"), notes: records("notes"), reminders: records("reminders"),
     jobAssets: { get: async () => ({ jds: data.jds ?? [], resumes: data.resumes ?? [{}], deliveryResumeFiles: [] }) },
     aiProvider: { get: async () => ({ hasApiKey: data.hasApiKey ?? true, baseUrl: "https://model.example" }) },
+    experiences: { search: async () => ({ items: data.experiences ?? [] }) },
     agentTasks: { heldSubmissions: async () => data.held ?? [] },
     shell: { openExternal: async (url: string) => { calls.push(`open ${url}`); } },
     data: { onChanged: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); } },
@@ -123,6 +129,7 @@ test("a first start shows one next step at a time and no empty sections", async 
   assert.deepEqual(await start({ hasApiKey: false, resumes: [] }), ["connectModel"]);
   assert.deepEqual(await start({ resumes: [] }), ["importResume"]);
   assert.deepEqual(await start({}), ["findJobs"]);
+  assert.deepEqual(await start({ resumes: [], experiences: [{}] }), ["findJobs"], "a resume read in the chat is one too");
 });
 
 test("the button on top follows what is most pressing", async () => {
@@ -205,6 +212,28 @@ test("a due reminder is ticked off or put off", async () => {
   page.unmount();
 });
 
+test("a row stays closed until the page shows what was saved, also when another read overtakes", async () => {
+  const page = await open({
+    applications: [applicationRecord("云帆", { appliedAt: ago(1) })],
+    reminders: [reminderRecord("补材料", { applicationId: "云帆", remindAt: ago(2) })],
+  });
+  let first = (): void => undefined;
+  let second = (): void => undefined;
+  reading = new Promise((resolve) => { first = resolve; });
+  await page.click("完成");
+  reading = new Promise((resolve) => { second = resolve; });
+  for (const listener of listeners) listener();
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  first();
+  await settle();
+  assert.equal(page.button("完成").props.disabled, true);
+  reading = Promise.resolve();
+  second();
+  await settle();
+  assert.ok(!page.has("补材料"));
+  page.unmount();
+});
+
 test("quiet applications are followed up, noted or let go", async () => {
   const quiet = (id: string, days: number) => applicationRecord(id, { status: "applied", appliedAt: ago(days * 24) });
   const page = await open({ applications: [quiet("云帆", 12), quiet("远山", 40), quiet("晴川", 41)] });
@@ -217,6 +246,42 @@ test("quiet applications are followed up, noted or let go", async () => {
   assert.deepEqual(data.applications!.map((item) => item.status), ["applied", "no_response", "no_response"]);
   await page.click("撤销");
   assert.deepEqual(data.applications!.map((item) => item.status), ["applied", "applied", "applied"]);
+  page.unmount();
+});
+
+test("a job that may already be sent is not offered for sending again", async () => {
+  const page = await open({ jds: [jd("前端"), jd("后端")], held: [{ id: "h", jdId: "前端" }] });
+  const [jobs] = page.root.byClass("today-section");
+  assert.match(jobs!.text, /还没投的岗位1后端/u);
+  page.unmount();
+});
+
+test("the place of an interview shows where a link leads and keeps the rest", async () => {
+  const link = "腾讯会议 https://meeting.tencent.com/dm/abc?token=1 密码 1234";
+  const page = await open({ applications: [applicationRecord("云帆")], interviews: [over(0, { scheduledAt: ahead(50), locationOrLink: link })] });
+  const [place] = page.root.byClass("today-place");
+  assert.equal(place!.text, "腾讯会议 meeting.tencent.com 密码 1234");
+  assert.equal(place!.props.title, link);
+  page.unmount();
+});
+
+test("a review that was not saved is still there when its field opens again", async () => {
+  const page = await open({ applications: [applicationRecord("云帆"), applicationRecord("远山")],
+    interviews: [over(5), over(6, { id: "other", applicationId: "远山" })] });
+  const reviews = () => page.root.byTag("button").filter((node) => node.text === "写复盘");
+  const press = async (node: FakeNode) => { node.props.onClick({}); await settle(); };
+  await press(reviews()[0]!);
+  page.root.byTag("textarea")[0]!.type("问了缓存");
+  await settle();
+  await press(reviews()[1]!);
+  assert.equal(page.root.byTag("textarea")[0]!.value, "");
+  await page.click("取消");
+  await press(reviews()[0]!);
+  assert.equal(page.root.byTag("textarea")[0]!.value, "问了缓存");
+  page.root.byTag("form")[0]!.props.onSubmit({ preventDefault: () => undefined });
+  await settle();
+  await page.click("再写一条复盘");
+  assert.equal(page.root.byTag("textarea")[0]!.value, "", "a saved one is not offered again");
   page.unmount();
 });
 
@@ -250,6 +315,11 @@ test("the page shows what changed elsewhere, and submissions to check", async ()
   const page = await open({ applications: [applicationRecord("云帆", { appliedAt: ago(1) })], held: [{ id: "h" }] });
   assert.match(page.next().text, /有 1 个投递要你核对/u);
   assert.ok(stub("HeldSubmissions").api);
+  // The one that waited is answered in its own list, which no other part of the app hears about.
+  data.held = [];
+  stub("HeldSubmissions").onCount(0);
+  await settle();
+  assert.doesNotMatch(page.next().text, /核对/u);
   data.jds = [jd("后端", { delivery: { deadline: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10) } })];
   for (const listener of listeners) listener();
   await new Promise((resolve) => setTimeout(resolve, 350));

@@ -40,7 +40,7 @@ export class SubmissionUserResolution {
 
 function toView({ intent, receipt }: HeldSubmission): HeldSubmissionView {
   return {
-    id: intent.id, company: intent.company, role: intent.role,
+    id: intent.id, jdId: intent.jdId, company: intent.company, role: intent.role,
     resumeTitle: intent.resumeTitle, targetUrl: intent.targetUrl,
     tabId: intent.tabId, startedAt: intent.startedAt!,
     state: receipt?.status === "confirmed" || receipt?.userConfirmedAt ? "not_recorded"

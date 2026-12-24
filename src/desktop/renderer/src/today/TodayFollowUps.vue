@@ -9,7 +9,7 @@ import TodaySection from "./TodaySection.vue";
 import { jobName } from "./today-text";
 
 const SHOWN = 5;
-const props = defineProps<{ items: TodayFollowUp[]; busyId?: string | undefined }>();
+const props = defineProps<{ items: TodayFollowUp[]; busy: ReadonlySet<string> }>();
 defineEmits<{ open: [applicationId: string]; write: [applicationId: string]; followed: [application: ApplicationRecord]; giveUp: [applications: ApplicationRecord[]] }>();
 
 const all = shallowRef(false);
@@ -19,7 +19,8 @@ const shown = computed(() => all.value ? props.items : props.items.slice(0, SHOW
 const changed = computed(() => LIMITS.some(([key]) => followUpDays.value[key] !== DEFAULT_FOLLOW_UP_DAYS[key]));
 const stale = computed(() => props.items.filter((item) => item.stale).map((item) => item.application));
 
-const QUIET = ["投递 {count} 天，没有动静", "联系后 {count} 天，没有动静", "面试后 {count} 天，没有消息"] as const;
+/** The days since the last news or the last follow-up, which need not be those since it was sent. */
+const QUIET = ["已投递，{count} 天没有动静", "已联系，{count} 天没有动静", "面试过，{count} 天没有消息"] as const;
 const LIMITS: ReadonlyArray<readonly [keyof FollowUpDays, string]> =
   [["applied", "投递后"], ["screening", "联系后"], ["interviewed", "面试后"]];
 
@@ -49,9 +50,9 @@ function change(key: keyof FollowUpDays, event: Event): void {
       </div>
       <div class="today-actions">
         <button type="button" class="small-secondary-button" @click="$emit('write', item.application.id)">{{ $t('写一句跟进') }}</button>
-        <button type="button" class="small-secondary-button" :disabled="busyId === item.application.id"
+        <button type="button" class="small-secondary-button" :disabled="busy.has(item.application.id)"
           @click="$emit('followed', item.application)">{{ $t('已跟进') }}</button>
-        <button type="button" class="small-secondary-button" :disabled="busyId === item.application.id"
+        <button type="button" class="small-secondary-button" :disabled="busy.has(item.application.id)"
           @click="$emit('giveUp', [item.application])">{{ $t('标为无回应') }}</button>
       </div>
     </li>
@@ -59,7 +60,7 @@ function change(key: keyof FollowUpDays, event: Event): void {
       <div v-if="items.length > SHOWN || stale.length > 1" class="today-more">
         <button v-if="items.length > SHOWN" type="button" class="today-text-button" @click="all = !all">
           {{ all ? $t('收起') : $tf('再看 {count} 个', { count: items.length - SHOWN }) }}</button>
-        <button v-if="stale.length > 1" type="button" class="today-text-button" :disabled="Boolean(busyId)"
+        <button v-if="stale.length > 1" type="button" class="today-text-button" :disabled="busy.size > 0"
           @click="$emit('giveUp', stale)">
           {{ $tf('把 {days} 天以上没动静的 {count} 个都标为无回应', { days: STALE_DAYS, count: stale.length }) }}</button>
       </div>
