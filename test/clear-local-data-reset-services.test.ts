@@ -19,6 +19,7 @@ function business(agentRunning: boolean): ClearLocalBusinessServices {
     resumeDrafts: { clearAll: noop },
     selectedFiles: { clear() {} },
     deliveryResumeFiles: { clearAll: noop },
+    applyDrafts: { clearAll: noop },
     agentHarness: { clearAll: noop },
     mailConnections: { clearAll: noop },
     calendar: { clearAll: noop },

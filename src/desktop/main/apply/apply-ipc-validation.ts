@@ -42,7 +42,8 @@ export function parseDelivery(value: unknown): { jdId: string; delivery: Posting
     const item = given[field];
     if (item !== null && (typeof item !== "string" || item.length > 1_000)) throw new Error("投递要求无效");
   }
-  const delivery = savedDelivery(given)!;
+  // Every field was checked to be there.
+  const delivery = savedDelivery(given) as PostingDelivery;
   if (given.deadline && !delivery.deadline) throw new Error("截止日期无效");
   if (given.mailSubject && !delivery.mailSubject || given.attachmentName && !delivery.attachmentName) {
     throw new Error("标题和附件名的要求不能超过 200 个字符");

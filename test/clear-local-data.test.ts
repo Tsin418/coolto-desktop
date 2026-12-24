@@ -13,6 +13,7 @@ test("clearing local data includes immutable user delivery files", async () => {
     calendar: { clearAll: async () => { calls.push("calendar"); } },
     managedResumeUploads: { clearAll: async () => { calls.push("managed-uploads"); } },
     deliveryResumeFiles: { clearAll: async () => { calls.push("delivery-files"); } },
+    applyDrafts: { clearAll: async () => { calls.push("apply-drafts"); } },
     selectedFiles: { clear: () => { calls.push("attachments"); } },
     syncStore: { purgeLocal: () => { calls.push("sync"); } },
   } as never);
@@ -25,6 +26,7 @@ test("clearing local data includes immutable user delivery files", async () => {
     "calendar",
     "managed-uploads",
     "delivery-files",
+    "apply-drafts",
     "attachments",
     "sync",
   ]);
@@ -42,11 +44,12 @@ test("clearing local data clears the material host first and keeps going past fa
     calendar: { clearAll: async () => { calls.push("calendar"); } },
     managedResumeUploads: { clearAll: async () => { calls.push("managed-uploads"); } },
     deliveryResumeFiles: { clearAll: async () => { calls.push("delivery-files"); } },
+    applyDrafts: { clearAll: async () => { calls.push("apply-drafts"); } },
     selectedFiles: { clear: () => { calls.push("attachments"); } },
     syncStore: { purgeLocal: () => { calls.push("sync"); } },
   } as never), (error: unknown) => error instanceof AggregateError && error.errors.length === 2);
   assert.deepEqual(calls, [
     "materials", "conversations", "drafts", "harness", "mail", "calendar",
-    "managed-uploads", "delivery-files", "attachments", "sync",
+    "managed-uploads", "delivery-files", "apply-drafts", "attachments", "sync",
   ]);
 });

@@ -12,6 +12,7 @@ export interface ClearLocalDataTargets {
   conversations: { clearAll(): Promise<void> };
   resumeDrafts: { clearAll(): Promise<void> };
   selectedFiles: { clear(): void };
+  applyDrafts: { clearAll(): Promise<void> };
   deliveryResumeFiles: { clearAll(): Promise<void> };
   syncStore: { purgeLocal(): void };
   agentHarness: { clearAll(): Promise<void> };
@@ -34,6 +35,7 @@ export async function clearLocalData(targets: ClearLocalDataTargets): Promise<vo
     () => targets.calendar.clearAll(),
     () => targets.managedResumeUploads.clearAll(),
     () => targets.deliveryResumeFiles.clearAll(),
+    () => targets.applyDrafts.clearAll(),
     () => targets.selectedFiles.clear(),
     () => targets.syncStore.purgeLocal(),
   ];

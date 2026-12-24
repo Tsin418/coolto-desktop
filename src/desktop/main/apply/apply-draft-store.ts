@@ -27,8 +27,13 @@ export class ApplyDraftStore {
     return this.#inTurn(async () => structuredClone((await this.#load()).get(jdId) ?? emptyApplyDraft(jdId)));
   }
 
+  /** Fails while the file does not open: a backup must not take that for "nothing written yet". */
   public all(): Promise<ApplyDraft[]> {
-    return this.#inTurn(async () => structuredClone([...(await this.#load()).values()]));
+    return this.#inTurn(async () => {
+      const drafts = await this.#load();
+      if (this.#unreadable) throw new Error("投递时写的文字读不出来");
+      return structuredClone([...drafts.values()]);
+    });
   }
 
   public change(jdId: string, change: (draft: ApplyDraft) => void): Promise<void> {
@@ -45,6 +50,15 @@ export class ApplyDraftStore {
       const next = new Map(await this.#load());
       for (const draft of drafts) next.set(draft.jdId, structuredClone(draft));
       await this.#save(next);
+    });
+  }
+
+  /** After what is being written now, and out of memory too, so that nothing comes back with the next text. */
+  public clearAll(): Promise<void> {
+    return this.#inTurn(async () => {
+      await rm(dirname(this.path), { recursive: true, force: true, maxRetries: 5 });
+      this.#drafts = undefined;
+      this.#unreadable = false;
     });
   }
 

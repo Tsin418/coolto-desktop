@@ -1,21 +1,27 @@
-import type { PostingDelivery } from "./apply-types.js";
+import type { DeliveryCorrections, PostingDelivery } from "./apply-types.js";
 import { emailsInPosting } from "./posting-delivery.js";
 
 const MAX_RULE = 200;
 
-/** What is stored with a job, or nothing when it is not such a record. */
-export function savedDelivery(value: unknown): PostingDelivery | null {
+/** What is stored with a job, or nothing when it is not such a record. A field that is not there was not corrected. */
+export function savedDelivery(value: unknown): DeliveryCorrections | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  const text = (key: string, maximum: number) => {
+  const read = (key: keyof PostingDelivery, maximum: number): DeliveryCorrections => {
     const item = record[key];
-    return typeof item === "string" && item.trim() && item.length <= maximum ? item.trim() : null;
+    if (item === undefined) return {};
+    const text = typeof item === "string" && item.trim() && item.length <= maximum ? item.trim() : null;
+    return { [key]: key === "deadline" && text && !isDay(text) ? null : text };
   };
-  const deadline = text("deadline", 10);
   return {
-    email: text("email", 254), mailSubject: text("mailSubject", MAX_RULE),
-    attachmentName: text("attachmentName", MAX_RULE), deadline: deadline && isDay(deadline) ? deadline : null,
+    ...read("email", 254), ...read("mailSubject", MAX_RULE), ...read("attachmentName", MAX_RULE), ...read("deadline", 10),
   };
+}
+
+/** The fields of the form that say something else than the posting. */
+export function deliveryCorrections(form: PostingDelivery, posting: PostingDelivery): DeliveryCorrections {
+  return Object.fromEntries(Object.entries(form)
+    .filter(([key, value]) => value !== posting[key as keyof PostingDelivery])) as DeliveryCorrections;
 }
 
 /** Checks what the user typed; the message names the field in the words of the panel. */

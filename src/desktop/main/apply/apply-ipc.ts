@@ -75,7 +75,9 @@ function createService(current: Services): ApplyService {
     resumeText: (resume) => resumeText(current, resume),
     drafts: current.applyDrafts,
     model: () => createConfiguredModelDependencies({ modelId: "" }),
-    openMail: (url) => shell.openExternal(url),
+    openMail: (url) => shell.openExternal(url).catch(() => {
+      throw new Error("没能打开邮件程序。可以把收件人、标题和正文复制到网页邮箱里发送");
+    }),
   });
 }
 

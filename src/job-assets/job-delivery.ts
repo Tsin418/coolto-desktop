@@ -1,6 +1,6 @@
 import type { JdRecord } from "../api/types.js";
 import { emailsInPosting, payInPosting, readPostingDelivery } from "../apply/posting-delivery.js";
-import type { PostingDelivery } from "../apply/apply-types.js";
+import type { DeliveryCorrections, PostingDelivery } from "../apply/apply-types.js";
 
 export interface JobDeliveryView {
   salary: string | null;
@@ -21,14 +21,14 @@ export function jobDelivery(jd: Pick<JdRecord, "rawText" | "createdAt" | "delive
     if (remembered.size >= MAX_REMEMBERED) remembered.clear();
     remembered.set(key, read);
   }
-  return { salary: read.salary, delivery: jd.delivery ? corrected(jd.delivery, jd.rawText) : { ...read.delivery } };
+  return { salary: read.salary, delivery: { ...read.delivery, ...stillTrue(jd.delivery ?? {}, jd.rawText) } };
 }
 
 /** A mail only goes to an address that stands in the posting, so one that was edited out of it is gone. */
-function corrected(delivery: PostingDelivery, rawText: string): PostingDelivery {
-  const email = delivery.email?.toLowerCase();
-  return email && !emailsInPosting(rawText).some((item) => item.toLowerCase() === email)
-    ? { ...delivery, email: null } : { ...delivery };
+function stillTrue({ email, ...rest }: DeliveryCorrections, rawText: string): DeliveryCorrections {
+  if (email === undefined) return rest;
+  const known = email === null || emailsInPosting(rawText).some((item) => item.toLowerCase() === email.toLowerCase());
+  return known ? { ...rest, email } : rest;
 }
 
 /** "12月31日" without a year counts from the day the job was saved. */

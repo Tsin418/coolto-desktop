@@ -104,10 +104,23 @@ test("texts that do not open are kept beside the new ones", async () => {
   const store = new ApplyDraftStore(path, CODEC);
   assert.equal((await store.get("job")).way, null);
   assert.equal(await readFile(path, "utf8"), "damaged", "looking changes nothing");
+  await assert.rejects(store.all(), "a backup must not call them empty");
   await store.change("job", (draft) => { draft.way = "web"; });
   const names = await readdir(join(folder, "broken"));
   assert.ok(names.some((name) => name.endsWith(".unreadable")));
   assert.equal((await new ApplyDraftStore(path, CODEC).get("job")).way, "web");
+});
+
+test("cleared texts do not come back with the next one", async () => {
+  const path = join(folder, "cleared", "drafts.coolto");
+  const store = new ApplyDraftStore(path, CODEC);
+  await store.change("old", (draft) => { draft.way = "chat"; });
+  const late = store.change("old", (draft) => { draft.way = "email"; });
+  await store.clearAll();
+  await late;
+  assert.deepEqual(await readdir(join(folder, "cleared")).catch(() => []), []);
+  await store.change("new", (draft) => { draft.way = "web"; });
+  assert.deepEqual((await new ApplyDraftStore(path, CODEC).all()).map(({ jdId }) => jdId), ["new"]);
 });
 
 test("an exported resume never replaces a file of the user, and is not piled up", async () => {
@@ -126,8 +139,11 @@ test("an exported resume never replaces a file of the user, and is not piled up"
   assert.equal(printed, 1);
   content = Buffer.from("two");
   version = "2";
-  assert.equal((await exports.save("job", resume, "林溪/产品经理")).filename, "林溪-产品经理 (2).pdf");
-  assert.equal(await readFile(join(target, "林溪-产品经理.pdf"), "utf8"), "one");
+  assert.equal((await exports.save("job", resume, "林溪/产品经理")).filename, "林溪-产品经理.pdf", "the posting asks for this name");
+  assert.equal(await readFile(join(target, "林溪-产品经理.pdf"), "utf8"), "two");
+  const [older] = (await readdir(target)).filter((name) => name !== "林溪-产品经理.pdf");
+  assert.match(older!, /^林溪-产品经理 \(\d{4}-\d{2}-\d{2}\)\.pdf$/u);
+  assert.equal(await readFile(join(target, older!), "utf8"), "one", "the older one is kept");
   await exports.show("job");
   assert.equal(shown.length, 1);
   await rm(shown[0]!);

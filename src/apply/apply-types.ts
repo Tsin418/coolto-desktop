@@ -13,6 +13,9 @@ export interface PostingDelivery {
   deadline: string | null;
 }
 
+/** What the user changed about it; the rest is still read from the posting, also after that was edited. */
+export type DeliveryCorrections = Partial<PostingDelivery>;
+
 /** The words of one way: the subject belongs to mail only. */
 export interface ApplyWords {
   subject: string;
@@ -25,7 +28,10 @@ export interface ApplySource {
   title: string;
 }
 
-export interface ApplyMessage extends ApplyWords {
+export interface ApplyMessage {
+  /** Null while the user has not changed it: the app's own words follow the job and the profile. */
+  subject: string | null;
+  body: string | null;
   /** `user` once a person changed it; a text of the app may be replaced, one of the user is not. */
   by: "user" | "model";
   sources: ApplySource[];

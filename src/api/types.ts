@@ -87,8 +87,8 @@ export interface JdRecord {
   location?: string | null;
   /** An archived job stays readable by ID but is not offered as a choice; absent means active. */
   status?: "active" | "archived";
-  /** How to apply, as the user corrected it; absent while the posting itself is read. */
-  delivery?: import("../apply/apply-types.js").PostingDelivery | null;
+  /** What the user corrected about how to apply; the rest is read from the posting. */
+  delivery?: import("../apply/apply-types.js").DeliveryCorrections | null;
 }
 
 export interface JdSearchResult {

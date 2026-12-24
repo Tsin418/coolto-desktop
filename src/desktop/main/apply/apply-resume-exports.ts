@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { access, mkdir, readFile } from "node:fs/promises";
+import { access, mkdir, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import type { ApplyResumeChoice } from "../../../apply/apply-types.js";
 import { resumePdfFilename } from "../../../resume/export/filename.js";
 import { atomicWritePdf } from "../atomic-pdf-writer.js";
+import { renameWithRetry } from "../atomic-rename.js";
 import { saveFailure } from "../save-failure.js";
 
 export interface ApplyResumeFile {
@@ -47,8 +48,12 @@ export class ApplyResumeExports {
     const sha256 = hash(content);
     try {
       await mkdir(folder, { recursive: true });
-      const path = await freePath(folder, base, extension, sha256);
-      if (await sha256Of(path) !== sha256) await atomicWritePdf(path, content);
+      const path = join(folder, `${base}${extension}`);
+      if (await sha256Of(path) !== sha256) {
+        // The posting may ask for this very name, so the new file gets it and an older one steps aside.
+        if (await exists(path)) await renameWithRetry(path, await olderPath(folder, base, extension, path));
+        await atomicWritePdf(path, content);
+      }
       this.#saved.set(jdId, { key, path, sha256 });
       return { filename: basename(path) };
     } catch (error: unknown) {
@@ -63,12 +68,13 @@ export class ApplyResumeExports {
   }
 }
 
-/** A file of the user with that name stays as it is. */
-async function freePath(folder: string, base: string, extension: string, sha256: string): Promise<string> {
+/** Nothing the user has is replaced: the older file is named after the day it is from. */
+async function olderPath(folder: string, base: string, extension: string, path: string): Promise<string> {
+  const { mtime } = await stat(path);
+  const day = new Date(mtime.getTime() - mtime.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   for (let copy = 1; copy <= MAX_COPIES; copy += 1) {
-    const path = join(folder, `${base}${copy === 1 ? "" : ` (${copy})`}${extension}`);
-    const present = await sha256Of(path);
-    if (present === sha256 || (present === undefined && !await exists(path))) return path;
+    const older = join(folder, `${base} (${day}${copy === 1 ? "" : ` ${copy}`})${extension}`);
+    if (!await exists(older)) return older;
   }
   throw Object.assign(new Error("no free name"), { code: "EEXIST" });
 }

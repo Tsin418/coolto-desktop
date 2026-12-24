@@ -1,6 +1,6 @@
 import type { JdRecord } from "../../../api/types.js";
 import type { PostingDelivery } from "../../../apply/apply-types.js";
-import { checkedDelivery } from "../../../apply/saved-delivery.js";
+import { checkedDelivery, deliveryCorrections } from "../../../apply/saved-delivery.js";
 import { findDuplicateJd, type JdIdentity } from "../../../jd/duplicates.js";
 import type {
   JdFormInput,
@@ -10,6 +10,7 @@ import type {
   JdWriteProposal,
 } from "../../../jd/library-types.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
+import { jobDelivery } from "../../../job-assets/job-delivery.js";
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { liveEntities } from "../sync/readable-records.js";
@@ -62,7 +63,8 @@ export class JdProposalService {
   /** The user typed it and pressed save: preparing and confirming are one step. */
   public async saveDelivery(jdId: string, delivery: PostingDelivery): Promise<void> {
     const jd = await this.jds.getJd(jdId);
-    this.jds.setJdDelivery(jd.id, checkedDelivery(delivery, jd.rawText), createUuidV7());
+    const posting = jobDelivery({ ...jd, delivery: null }).delivery;
+    this.jds.setJdDelivery(jd.id, deliveryCorrections(checkedDelivery(delivery, jd.rawText), posting), createUuidV7());
   }
 
   public async execute(proposalId: string): Promise<JdProposalResult> {

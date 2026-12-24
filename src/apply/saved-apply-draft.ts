@@ -22,12 +22,11 @@ export function savedApplyDraft(value: unknown): ApplyDraft | null {
 }
 
 export function savedMessage(value: unknown): ApplyMessage | null {
-  const record = plain(value);
-  if (!record || typeof record.subject !== "string" || typeof record.body !== "string" ||
-      record.subject.length > MAX_SUBJECT || record.body.length > MAX_BODY) return null;
+  const record = plain(value) as { subject: string | null; body: string | null; [key: string]: unknown } | undefined;
+  if (!record || !text(record.subject, MAX_SUBJECT) || !text(record.body, MAX_BODY)) return null;
   const list = (items: unknown) => Array.isArray(items) ? items.slice(0, 50) : [];
   return {
-    subject: record.subject.replace(/\s+/gu, " "), body: record.body, by: record.by === "model" ? "model" : "user",
+    subject: record.subject?.replace(/\s+/gu, " ") ?? null, body: record.body, by: record.by === "model" ? "model" : "user",
     sources: list(record.sources).flatMap((item): ApplySource[] => {
       const source = plain(item);
       return typeof source?.id === "string" && typeof source.title === "string" && source.title.length <= 500
@@ -42,6 +41,10 @@ export function savedChoice(value: unknown): ApplyResumeChoice | null {
   const record = plain(value);
   return record && (record.kind === "library" || record.kind === "file") && typeof record.id === "string" &&
     record.id && record.id.length <= 100 ? { kind: record.kind, id: record.id } : null;
+}
+
+function text(value: unknown, maximum: number): boolean {
+  return value === null || (typeof value === "string" && value.length <= maximum);
 }
 
 function time(value: unknown): string {
