@@ -4,6 +4,7 @@ import type { FoundJobView } from "../../../shared/types.js";
 
 export interface SaveProgress { done: number; failed: number; total: number; stopping: boolean }
 export interface SaveFailure { job: FoundJobView; message: string }
+export interface SaveReport { text(): string; failed: boolean }
 
 /**
  * What saving picked jobs has come to. It is kept outside the page: leaving while a long list is
@@ -13,7 +14,8 @@ export function createSaveRun() {
   return {
     picked: shallowRef<ReadonlySet<string>>(new Set()),
     busy: shallowRef(false),
-    notice: shallowRef<{ text: string; failed: boolean }>(),
+    /** Words are made when they are shown, so they follow a language that was changed since. */
+    report: shallowRef<SaveReport>(),
     progress: shallowRef<SaveProgress>(),
     failures: shallowRef<readonly SaveFailure[]>([]),
     /** The saved jobs of the last batch, offered to be applied to one after another. */

@@ -9,6 +9,7 @@ import { useFollowedCompanies } from "../src/desktop/renderer/src/find-jobs/use-
 import { useFoundJobActions } from "../src/desktop/renderer/src/find-jobs/use-found-job-actions.js";
 import { createSaveRun } from "../src/desktop/renderer/src/find-jobs/save-run.js";
 import { sourceTrouble } from "../src/desktop/renderer/src/find-jobs/source-trouble.js";
+import { setLocale } from "../src/desktop/renderer/src/i18n/locale.js";
 import { useJobSearch } from "../src/desktop/renderer/src/find-jobs/use-job-search.js";
 
 const NOW = Date.parse("2026-12-24T12:00:00");
@@ -104,6 +105,14 @@ test("retrying the one job of a batch that failed keeps the whole batch to apply
   await actions.save([job("a"), job("b"), job("c")]);
   await actions.retry();
   assert.deepEqual([...actions.batch.value].sort(), ["jd-a", "jd-b", "jd-c"]);
+});
+
+test("what a save came to is said in the language shown now, also when it was changed afterwards", async () => {
+  const { actions } = actionsWith({ save: async ([id]) => ({ saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] }) });
+  await actions.save([job("a")]);
+  assert.equal(actions.notice.value?.text, "已存 1 个岗位");
+  setLocale("en-US");
+  try { assert.doesNotMatch(actions.notice.value!.text, /[\u4e00-\u9fff]/u); } finally { setLocale("zh-CN"); }
 });
 
 test("the offer to apply to a batch is still there for the page that is opened again, and the pages are told of the save", async () => {
