@@ -54,6 +54,8 @@ export interface MatchGap {
   requirementId: string;
   requirementText: string;
   severity: MatchGapSeverity;
+  /** The posting names it as a duty, not as something it asks for. */
+  duty?: boolean;
   explanation: string;
   suggestion: string;
 }

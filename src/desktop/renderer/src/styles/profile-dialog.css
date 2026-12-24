@@ -1,7 +1,8 @@
 .profile-dialog {
   width: min(920px, calc(100vw - 48px));
-  height: min(560px, calc(100vh - 48px));
-  max-height: min(560px, calc(100vh - 48px));
+  /* Below the window buttons (48px): this dialog is wide enough to reach them. */
+  height: min(560px, calc(100vh - 100px));
+  max-height: min(560px, calc(100vh - 100px));
   padding: 0;
   overflow: hidden;
   display: flex;
@@ -189,7 +190,7 @@
 .profile-primary-label { color: var(--text); font-size: 12px; }
 
 @media (max-width: 820px) {
-  .profile-dialog-backdrop { padding: 10px calc(10px + var(--window-controls-width, 0px)) 10px 10px; }
+  .profile-dialog-backdrop { padding: 10px; }
   .profile-dialog {
     width: calc(100vw - 24px);
     height: min(560px, calc(100vh - 24px));

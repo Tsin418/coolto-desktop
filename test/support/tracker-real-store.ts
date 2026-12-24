@@ -8,7 +8,12 @@ import type { LocalSyncStore as Store } from "../../src/desktop/main/sync/local-
 
 /** The real local store (SQLite and codec) with only the Electron surface stubbed. */
 const userData = await mkdtemp(join(tmpdir(), "coolto-tracker-store-"));
-after(() => rm(userData, { recursive: true, force: true, maxRetries: 5 }));
+const opened = new Set<Store>();
+// Windows refuses to delete a database that is still open.
+after(async () => {
+  for (const store of opened) { try { store.close(); } catch { /* the test closed it */ } }
+  await rm(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+});
 
 (globalThis as Record<string, unknown>).__trackerStoreElectron = {
   app: { getPath: () => userData },
@@ -34,7 +39,9 @@ export const ready = async (): Promise<void> => undefined;
 export const noop = (): undefined => undefined;
 
 export async function openStore(): Promise<Store> {
-  return LocalSyncStore.open("local://desktop", `user-${Math.random().toString(16).slice(2)}`);
+  const store = await LocalSyncStore.open("local://desktop", `user-${Math.random().toString(16).slice(2)}`);
+  opened.add(store);
+  return store;
 }
 
 export function putAsset(

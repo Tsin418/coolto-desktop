@@ -15,7 +15,11 @@ export function tierColor(tier: MatchReportArtifactData["tier"]): string {
   return "var(--danger)";
 }
 
-export function severityLabel(severity: string): string {
+export function gapLabel(gap: { severity: string; duty?: boolean }): string {
+  return gap.duty ? translate("岗位职责") : severityLabel(gap.severity);
+}
+
+function severityLabel(severity: string): string {
   if (severity === "must_have") return translate("必须");
   if (severity === "preferred") return translate("优先");
   return translate("可选");

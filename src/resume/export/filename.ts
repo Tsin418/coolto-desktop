@@ -6,8 +6,10 @@ const LEADING_OR_TRAILING_SEPARATORS = /^[. -]+|[. -]+$/gu;
 // writers' temporary suffixes.
 const MAX_BASE_BYTES = 200;
 
-export function resumePdfFilename(title: string): string {
-  const cleaned = title
+/** "姓名-岗位.pdf", as recruiters ask for it; a title that already carries the name keeps it once. */
+export function resumePdfFilename(title: string, personName?: string | null): string {
+  const person = personName?.trim() ?? "";
+  const cleaned = (person && !title.includes(person) ? `${person}-${title}` : title)
     .normalize("NFKC")
     .replace(CONTROL_OR_PATH, "-")
     .replace(/\s+/gu, " ")

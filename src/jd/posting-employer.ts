@@ -1,4 +1,4 @@
-import { headingKind, isPageButton, isRoleName, ZH_PLACES } from "./posting-vocabulary.js";
+import { headingKind, isPageButton, isRoleName, withoutFacts, ZH_PLACES } from "./posting-vocabulary.js";
 import { hasBullet } from "./posting-lines.js";
 
 const LEGAL_ZH = /^[\p{Script=Han}\p{L}\p{N}（）()·&]{2,40}(?:有限责任公司|有限公司|股份公司|集团|事务所)(?:[（(][^()（）]{1,20}[)）])?(?:.{0,8}分公司)?$/u;
@@ -31,6 +31,30 @@ export function splitHiring(line: string): { employer: string; role: string } | 
   if (en && isRoleName(en[2]!)) return { employer: en[1]!, role: en[2]! };
   const at = new RegExp(`^(?:opportunity: |re: )?(\\p{Lu}[^.!?]{2,80}?) at (${NAME})$`, "iu").exec(line);
   return at && isRoleName(at[1]!) ? { employer: at[2]!, role: at[1]! } : undefined;
+}
+
+/** What an employer's own name ends in, beside its registered form. */
+const EMPLOYER_END = /(?:科技|网络|软件|信息|数据|智能|电子|传媒|文化|教育|银行|证券|保险|基金|医疗|医药|汽车|能源|集团|公司|研究院|大学|医院|Technologies|Technology|Labs?|Software|Systems|Inc\.?|Ltd\.?|LLC)$/u;
+/** A part of a company or a sort of job, as postings also put beside the title. */
+const NOT_EMPLOYER = /(?:部|组|线|方向|团队|事业群|事业部|中心|业务|平台|项目|校招|社招|实习|全职|兼职|远程|急聘|急招|外包|驻场|双休|[届级]|\d[Kk万]?)$/u;
+
+/** "蓝鲸科技 深圳 20-35K" without the short facts behind the name. */
+function besideFacts(value: string): string {
+  return value.split(/\s+/u).filter((word) => withoutFacts(word) !== "").join(" ");
+}
+
+/** "【后端工程师】蓝鲸科技" and "后端工程师 - 蓝鲸科技": the title and, beside it, whose job it is. */
+export function employerBesideTitle(line: string): { employer: string; role: string } | undefined {
+  const boxed = /^[【\[](.{2,30}?)[】\]]\s*[-–—|｜·:：]?\s*(.{2,30})$/u.exec(line);
+  const parts = boxed ? [boxed[1]!, boxed[2]!] : line.split(/\s+[-–—@]\s+|\s*[|｜–—]\s*|(?<=\p{Script=Han})[-@](?=\p{Script=Han})/u);
+  if (parts.length !== 2) return undefined;
+  const [left, right] = parts.map((part) => part.trim()) as [string, string];
+  const [role, beside] = isRoleName(left) ? [left, right] : [right, left];
+  const employer = besideFacts(beside);
+  if (!isRoleName(role) || isRoleName(employer) || employer.length < 2 || employer.length > 30) return undefined;
+  if (NOBODY.test(employer) || JOB_SITE.test(employer) || DEPARTMENT.test(employer) || NOT_EMPLOYER.test(employer)
+    || ZH_PLACES.exec(employer)?.[0] === employer || headingKind(employer)) return undefined;
+  return boxed && isRoleName(left) || EMPLOYER_END.test(employer) ? { employer, role } : undefined;
 }
 
 export function writesForSomebody(lines: readonly string[]): boolean {
