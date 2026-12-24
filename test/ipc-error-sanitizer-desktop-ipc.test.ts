@@ -76,7 +76,10 @@ async function invoke(channel: string, ...args: unknown[]) {
 const window = Object.assign(new EventEmitter(), {
   isDestroyed: () => false, isMinimized: () => false, restore() {}, show() {}, focus() {},
   setAlwaysOnTop() { if (alwaysOnTopFailure) throw alwaysOnTopFailure; },
-  webContents: Object.assign(new EventEmitter(), { id: 1, send() {}, isDestroyed: () => false }),
+  webContents: Object.assign(new EventEmitter(), {
+    id: 1, send() {}, isDestroyed: () => false,
+    session: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} },
+  }),
 });
 function register(): void {
   // DesktopAuthService loads `.env` from the working directory; keep the repo's out of the test.
