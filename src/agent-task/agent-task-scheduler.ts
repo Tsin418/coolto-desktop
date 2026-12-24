@@ -20,6 +20,8 @@ export class AgentTaskScheduler {
     private readonly services: AgentHarnessServices,
     private readonly runner: AgentTaskRunner,
     private readonly prepareTask: (taskId: string) => Promise<void> = async () => undefined,
+    /** The next wake of a task that has nothing for the Agent to do; null when the Agent has to run. */
+    private readonly quietCheck: (task: AgentTaskV1, now: number) => Promise<string | null> = async () => null,
   ) {}
 
   public start(): void {
@@ -75,6 +77,9 @@ export class AgentTaskScheduler {
       if (task.waiting.reason === "timer") {
         const wakeTime = wakeAfter ? Date.parse(wakeAfter) : Number.NaN;
         if (!Number.isFinite(wakeTime) || wakeTime > now) continue;
+        const later = await this.quietCheck(task, now);
+        if (later) { await this.services.timers.postpone(task.id, wakeAfter!, later); continue; }
+        if (this.#quiescing) return;
         await this.services.events.enqueue({
           taskId: task.id, source: "timer", type: "timer.ready",
           trust: "trusted_system", occurredAt: new Date(now).toISOString(),

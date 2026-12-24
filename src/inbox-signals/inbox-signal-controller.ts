@@ -14,12 +14,13 @@ import { textWithQuote } from "./mail-update-evidence.js";
 import type { BrowserAgentController } from "../browser/agent-control-types.js";
 import { InboxMailEvents, type InboxEventSummary } from "./inbox-mail-events.js";
 import { requireInboxTaskAccess } from "./inbox-task-access.js";
+import { clearlyUnrelated, trackedCompanies, type TrackedCompanies } from "./unrelated-mail.js";
 import { captureWebmailMessage, type WebmailCaptureInput } from "./webmail-capture.js";
 import {
   assertMailDirectionAllowed, nextMailPollAt, requireSelectedMailConnection,
 } from "./mail-direction-policy.js";
 
-export interface InboxApplicationReader {
+export interface InboxApplicationReader extends Partial<TrackedCompanies> {
   getApplication(id: string): Promise<{ id: string }>;
 }
 
@@ -117,7 +118,9 @@ export class InboxSignalController {
       );
     });
     const summaries: InboxEventSummary[] = [];
+    const companies = this.applications.listApplications ? await trackedCompanies(this.applications as TrackedCompanies) : [];
     for (const message of page.messages) {
+      if (clearlyUnrelated(message, companies)) continue;
       const securedMessage: InboxMessagePayloadV1 = {
         ...message,
         securityFlags: mailSecurityFlags(`${message.subject}\n${message.bodyText}`),

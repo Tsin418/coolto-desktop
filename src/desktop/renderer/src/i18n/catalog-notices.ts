@@ -19,7 +19,7 @@ export const noticesMessages: Record<string, string> = {
   "内容太长，请交给 Agent 来读，或只留下通知本身。": "The text is too long. Let the Agent read it, or keep only the message itself.",
   "这条投递有不止一场面试，请交给 Agent 确认是哪一场。":
     "This application has more than one interview. Let the Agent find out which one is meant.",
-  "认出的内容": "What was recognized",
+  "认出了下面的内容，请对照原文核对。": "This is what was recognized. Compare it with the message.",
   "哪一条投递": "Which application",
   "选一条投递": "Choose an application",
   "还没有记录，添加一条投递": "Not recorded yet, add an application",

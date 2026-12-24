@@ -31,7 +31,8 @@ const options = computed(() => props.view.recognized ? [
   <p v-if="!view.recognized" class="loop-rule notice-doubt" role="status">
     <Info :size="15" aria-hidden="true" /><span>{{ $t(DOUBTS[view.doubt]) }}</span>
   </p>
-  <section v-else class="notice-result" role="status" :aria-label="$t('认出的内容')">
+  <section v-else class="notice-result">
+    <p role="status">{{ $t('认出了下面的内容，请对照原文核对。') }}</p>
     <label><span>{{ $t('哪一条投递') }}</span>
       <DialogSelect :model-value="choice" :options="options" :disabled="disabled" :aria-label="$t('哪一条投递')"
         :placeholder="$t('选一条投递')" @update:model-value="$emit('choose', $event)" /></label>
@@ -52,7 +53,7 @@ const options = computed(() => props.view.recognized ? [
       <li v-for="warning in view.update.warnings" :key="warning">
         <TriangleAlert :size="14" aria-hidden="true" /><span>{{ $t(warning) }}</span></li>
     </ul>
-    <p v-if="view.problem" class="notice-problem">{{ translateSentences(view.problem) }}</p>
+    <p v-if="view.problem">{{ translateSentences(view.problem) }}</p>
   </section>
 </template>
 
@@ -62,5 +63,5 @@ const options = computed(() => props.view.recognized ? [
 .notice-result { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
 .notice-result label { display: grid; gap: 6px; color: var(--text-soft); font-size: .8125rem; }
 .notice-result .approval-summary, .notice-result .approval-notes { margin: 0; }
-.notice-problem { margin: 0; color: var(--text-soft); font-size: .8125rem; }
+.notice-result > p { margin: 0; color: var(--text-soft); font-size: .8125rem; }
 </style>

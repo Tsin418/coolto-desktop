@@ -38,6 +38,9 @@ import { InterviewSyncStore } from "./tracker/interview-sync-store.js";
 import { NoteProposalService } from "./tracker/note-proposal-service.js";
 import { NoteSyncStore } from "./tracker/note-sync-store.js";
 import { ReminderProposalService } from "./tracker/reminder-proposal-service.js";
+import { GmailInboxAdapter } from "../../inbox-signals/gmail-inbox-adapter.js";
+import { OutlookInboxAdapter } from "../../inbox-signals/outlook-inbox-adapter.js";
+import { QuietInboxCheck } from "../../inbox-signals/quiet-inbox-check.js";
 import { noticeCheckService } from "./mail-connections/notice-check-service.js";
 import { ReminderSyncStore } from "./tracker/reminder-sync-store.js";
 import { StatusEventReader } from "./tracker/status-event-reader.js";
@@ -181,7 +184,8 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     const { agentTasks, agentTaskScheduler } = await createAgentTaskRuntime(
       agentHarness, agent, input.browserAgentStatus, input.browserPageOperator,
       input.browserAgentController, () => input.browserWindow.open(),
-      (taskId) => managedResumeUploads.cleanupTask(taskId));
+      (taskId) => managedResumeUploads.cleanupTask(taskId),
+      new QuietInboxCheck(agentHarness, mailConnections, [new GmailInboxAdapter(), new OutlookInboxAdapter()], applications));
     return {
       ownerId: user.id,
       apiBaseUrl,

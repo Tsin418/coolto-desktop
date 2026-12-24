@@ -15,6 +15,7 @@ import { AgentRuntimeProjectionObserver } from "./runtime-projection-observer.js
 import { PreferenceSuggestionStore } from "../desktop/main/agent-task/preference-suggestion-store.js";
 import { TaskStageController, type CapabilityStage, type ProfilePreferenceContextSnapshot, type StageTransitionV1 } from "./stage-policy.js";
 import { TaskPageAccess } from "./task-page-access.js";
+import { TaskTimer } from "./task-timer.js";
 export class AgentHarnessServices {
   readonly tasks: AgentTaskStore;
   readonly grants: DelegationGrantStore;
@@ -27,6 +28,7 @@ export class AgentHarnessServices {
   readonly submissionDecisions: SubmissionUserDecisions;
   readonly answers: AnswerVaultStore;
   readonly signals: ExternalSignalStore;
+  readonly timers: TaskTimer;
   readonly preferenceSuggestions: PreferenceSuggestionStore;
   readonly stages = new TaskStageController();
   readonly pageAccess = new TaskPageAccess();
@@ -49,6 +51,7 @@ export class AgentHarnessServices {
     this.submissionDecisions = new SubmissionUserDecisions(ownerId, repository);
     this.answers = new AnswerVaultStore(ownerId, repository);
     this.signals = new ExternalSignalStore(ownerId, repository);
+    this.timers = new TaskTimer(ownerId, repository);
     this.preferenceSuggestions = new PreferenceSuggestionStore(ownerId, repository);
   }
 
