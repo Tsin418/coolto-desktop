@@ -41,6 +41,7 @@ export function toApplicationCreatePayload(
     companyBusiness: input.companyBusiness ?? null,
     roleSummary: input.roleSummary ?? null,
     companyCulture: input.companyCulture ?? null,
+    ...givenFields(input),
   };
 }
 
@@ -63,6 +64,7 @@ export function toApplicationUpdatePayload(
     roleSummary: input.roleSummary,
     companyCulture: input.companyCulture,
     rejectionReason: input.rejectionReason,
+    ...givenFields(input),
   };
 }
 
@@ -138,6 +140,17 @@ export function filterApplications(
   const items = sorted.slice(start, start + limit);
   const next = start + limit < sorted.length ? items.at(-1) : undefined;
   return { items, nextCursor: next ? encodeKeysetCursor(next) : null };
+}
+
+/** What a writer that does not know about these fields leaves out keeps its stored value. */
+function givenFields(
+  input: Pick<ApplicationUpdateInput, "contact" | "referralCode" | "offer">,
+): Record<string, unknown> {
+  return {
+    ...(input.contact === undefined ? {} : { contact: input.contact?.trim() || null }),
+    ...(input.referralCode === undefined ? {} : { referralCode: input.referralCode?.trim() || null }),
+    ...(input.offer === undefined ? {} : { offer: input.offer }),
+  };
 }
 
 /** Only an application that used an uploaded file names one. */

@@ -13,13 +13,9 @@ export const savedLocallyMessages: Record<string, string> = {
   "确认并保存": "Confirm and save",
   "“{company} · {role}”会从这台电脑上删除；关联的 JD 和简历不会被删除。":
     "“{company} · {role}” will be deleted from this computer. The linked JD and resume will not be deleted.",
-  "确认后保存到这台电脑，并保留本次确认时的简历内容指纹。":
-    "After confirmation, this is saved on this computer with a fingerprint of the resume content you confirmed.",
   "当前状态": "Current status",
   "当前状态与状态历史不一致，请刷新后再操作。":
     "The current status does not match the status history. Refresh before continuing.",
-  "投递日期与状态变化来自保存在这台电脑上的投递记录。":
-    "Application dates and status changes come from the records saved on this computer.",
   "恢复不会改动简历库中已保存的简历": "Restoring does not change the resume saved in the library",
   "“{title}”是简历库中已保存的只读版本。确认后，Coolto 会基于它关联的真实 JD 与来源经历重建可编辑的工作副本；不会覆盖已保存的简历。缺少必要来源时会继续向你确认。":
     "“{title}” is a saved, read-only version in the resume library. Coolto will rebuild an editable working copy from its linked JD and source experiences without overwriting the saved resume, and will ask you if a required source is missing.",

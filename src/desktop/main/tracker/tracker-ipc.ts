@@ -54,7 +54,7 @@ function registerInterviews(ipc: IpcMain, services: () => Promise<UserServices>)
     const input = childRequest(raw, INTERVIEW_FIELDS);
     const value = validateInterviewInput(input.value);
     return (await services()).interviewProposals.prepareCreate(
-      requiredId(input.applicationId, "applicationId"), value);
+      requiredId(input.applicationId, "applicationId"), value, input.advance);
   });
   ipc.handle("interviews:prepare-update", async (_event, raw) => {
     const input = childRequest(raw, INTERVIEW_FIELDS);

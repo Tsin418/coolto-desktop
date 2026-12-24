@@ -11,8 +11,10 @@ export type {
 } from "../../resume/library/types.js";
 export type {
   ApplicationCreateInput,
+  ApplicationJdOption,
   ApplicationListOptions,
   ApplicationListResult,
+  ApplicationOffer,
   ApplicationRecord,
   ApplicationReferenceOptions,
   ApplicationStatus,

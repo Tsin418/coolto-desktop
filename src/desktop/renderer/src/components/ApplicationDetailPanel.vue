@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Pencil, Trash2, X } from "@lucide/vue";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type {
   ApplicationNote,
@@ -17,14 +17,15 @@ import { useEscapeLayer } from "../composables/use-escape-layer";
 import { hasApplicationEdits } from "../tracker/application-edit";
 import { toUpdateInput } from "../tracker/application-form";
 import {
-  deliveryLabel,
   STATUS_LABELS,
-  syncLabel,
+  syncProblem,
 } from "../tracker/application-labels";
+import { applicationStage } from "../tracker/application-board";
 import { useApplicationEditForm } from "../tracker/use-application-edit-form";
 import { useCoveringPanel } from "../tracker/use-covering-panel";
-import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import ApplicationAssetLinks from "./ApplicationAssetLinks.vue";
+import ApplicationFacts from "./ApplicationFacts.vue";
+import ApplicationOfferSection from "./ApplicationOfferSection.vue";
 import ApplicationEditorFields from "./ApplicationEditorFields.vue";
 import ApplicationStatusMenu from "./ApplicationStatusMenu.vue";
 import ApplicationSchedulePanel from "./ApplicationSchedulePanel.vue";
@@ -66,7 +67,9 @@ const emit = defineEmits<{
   startLoop: [kind: "follow_up" | "briefing"];
   prepareInterview: [];
   referencesChanged: [];
+  editOffer: [];
 }>();
+const problem = computed(() => syncProblem(props.application.syncStatus));
 
 const { editing, form, startEditing } = useApplicationEditForm(() => props.application);
 const panel = useCoveringPanel(() => props.application.id, () => { if (!editing.value) emit("close"); });
@@ -106,12 +109,10 @@ function save(): void {
     </header>
 
     <div class="tracker-detail-toolbar">
-      <span class="tracker-exact-status" :class="`status-${application.status}`">
+      <span class="tracker-exact-status" :class="[`status-${application.status}`, `stage-${applicationStage(application.status)}`]">
         {{ STATUS_LABELS[application.status] }}
       </span>
-      <span class="tracker-sync-state" :class="application.syncStatus">
-        {{ syncLabel(application.syncStatus) }}
-      </span>
+      <span v-if="problem" class="tracker-sync-state" :class="application.syncStatus">{{ problem }}</span>
       <ApplicationStatusMenu
         :status="application.status"
         :disabled="busy"
@@ -131,7 +132,6 @@ function save(): void {
         :references="references"
         :current="application"
         include-rejection-reason
-        require-references
         @references-changed="$emit('referencesChanged')"
       />
       <div class="tracker-detail-edit-actions">
@@ -141,33 +141,9 @@ function save(): void {
     </form>
 
     <div v-else-if="activeTab === 'overview'" class="tracker-detail-content app-scrollbar">
-      <dl class="tracker-detail-list">
-        <div><dt>{{ $t('投递时间') }}</dt><dd>{{ application.appliedAt ? new Date(application.appliedAt).toLocaleString($locale()) : $t('待确认') }}</dd></div>
-        <div><dt>{{ $t('投递方式') }}</dt><dd>{{ deliveryLabel(application.deliveryMethod) }}</dd></div>
-        <div><dt>{{ $t('关联 JD') }}</dt><dd>{{ application.jdTitleSnapshot ?? $t('未关联') }}</dd></div>
-        <div><dt>{{ $t('投递简历') }}</dt><dd>{{ resumeHostLabel(application.resumeTitleSnapshot ?? $t('未关联')) }}{{ application.resumeFileId ? ` · ${$t('原始文件')}` : '' }}</dd></div>
-        <div>
-          <dt>{{ $t('简历版本') }}</dt>
-          <dd>{{ application.resumeContentHashSnapshot
-            ? `${application.resumeContentHashSnapshot.slice(0, 12)}…`
-            : $t('历史记录未锁定版本') }}</dd>
-        </div>
-        <div v-if="submissionReceipt">
-          <dt>{{ $t('投递证据') }}</dt>
-          <dd>
-            {{ $t(submissionReceipt.status === 'confirmed' ? '已确认提交' : '由你确认已提交') }} ·
-            {{ new Date(submissionReceipt.createdAt).toLocaleString($locale()) }} ·
-            {{ submissionReceipt.resumeContentHash.slice(0, 12) }}…
-          </dd>
-        </div>
-        <div v-else-if="application.source === 'browser'">
-          <dt>{{ $t('投递证据') }}</dt><dd>{{ $t('本地投递证据已清除或不可用') }}</dd>
-        </div>
-        <div><dt>{{ $t('公司业务') }}</dt><dd>{{ application.companyBusiness ?? '—' }}</dd></div>
-        <div><dt>{{ $t('岗位摘要') }}</dt><dd>{{ application.roleSummary ?? '—' }}</dd></div>
-        <div><dt>{{ $t('公司文化') }}</dt><dd>{{ application.companyCulture ?? '—' }}</dd></div>
-        <div v-if="application.rejectionReason"><dt>{{ $t('拒绝原因') }}</dt><dd>{{ application.rejectionReason }}</dd></div>
-      </dl>
+      <ApplicationOfferSection v-if="application.offer || application.status === 'offer'"
+        :offer="application.offer" @edit="$emit('editOffer')" />
+      <ApplicationFacts :application="application" :submission-receipt="submissionReceipt" />
       <ApplicationAssetLinks
         :application="application"
         :references="references"

@@ -16,10 +16,10 @@ defineEmits<{ close: []; confirm: [proposalId: string] }>();
       class="dialog-card tracker-create-dialog"
       role="dialog"
       aria-modal="true"
-      :aria-label="$t('确认纠正关联')"
+      :aria-label="$t('这个岗位已经有投递记录')"
     >
-      <h2>{{ $t('确认纠正关联') }}</h2>
-      <p>{{ $t('请核对原关联与新关联。确认后更新原记录，不生成副本。') }}</p>
+      <h2>{{ $t('这个岗位已经有投递记录') }}</h2>
+      <p>{{ $t('保存后，这次投递也算在这个岗位下。确认是投了两次再保存。') }}</p>
       <ApplicationProposalSummary :proposal="proposal" />
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
       <div class="dialog-actions">
@@ -32,7 +32,7 @@ defineEmits<{ close: []; confirm: [proposalId: string] }>();
           :disabled="busy"
           @click="$emit('confirm', proposal.id)"
         >
-        {{ busy ? $t('正在写入本地…') : $t('确认纠正关联') }}
+          {{ busy ? $t('正在保存…') : $t('仍要保存') }}
         </button>
       </div>
     </section>

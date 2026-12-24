@@ -51,9 +51,12 @@ export function useApplicationTracker() {
     if (loading.value || busy.value) return;
     const before = changes;
     try {
-      const items = await listAllApplications();
+      const [items, availableReferences] = await Promise.all([
+        listAllApplications(), desktopApi.applications.references(),
+      ]);
       if (before !== changes || busy.value) return;
       applications.value = items;
+      references.value = availableReferences;
       if (selected.value) {
         selected.value = items.find((item) => item.id === selected.value?.id);
       }
@@ -69,15 +72,10 @@ export function useApplicationTracker() {
     }
   }
 
-  async function create(input: ApplicationCreateInput): Promise<void> {
-    const proposal = await prepareCreate(input);
-    await executeProposal(proposal.id);
-  }
-
   async function prepareCreate(
     input: ApplicationCreateInput,
   ): Promise<ApplicationWriteProposal> {
-    return run(() => desktopApi.applications.prepareCreate(input), "检查投递信息失败");
+    return run(() => desktopApi.applications.prepareCreate(input), "保存投递记录失败");
   }
 
   async function prepareUpdate(
@@ -86,7 +84,7 @@ export function useApplicationTracker() {
   ): Promise<ApplicationWriteProposal> {
     return run(
       () => desktopApi.applications.prepareUpdate({ applicationId: id, changes }),
-      "检查关联纠正失败",
+      "保存投递记录失败",
     );
   }
 
@@ -133,7 +131,7 @@ export function useApplicationTracker() {
         applicationId: application.id,
         transition: { toStatus, reason, ...(correction ? { correction: true } : {}) },
       }),
-      "检查状态迁移失败",
+      "更新投递状态失败",
     );
     await executeProposal(proposal.id);
   }
@@ -141,7 +139,7 @@ export function useApplicationTracker() {
   async function remove(application: ApplicationRecord): Promise<void> {
     const proposal = await run(
       () => desktopApi.applications.prepareDelete(application.id),
-      "检查删除投递失败",
+      "删除投递记录失败",
     );
     await run(async () => {
       const result = await desktopApi.applications.executeProposal(proposal.id);
@@ -199,7 +197,6 @@ export function useApplicationTracker() {
     load,
     loadReferences,
     refresh,
-    create,
     prepareCreate,
     prepareUpdate,
     executeProposal,
@@ -210,7 +207,7 @@ export function useApplicationTracker() {
   };
 }
 
-/** Board, timeline and calendar need every application, not the default first page. */
+/** Board and calendar need every application, not the default first page. */
 export async function listAllApplications(): Promise<ApplicationRecord[]> {
   const byId = new Map<string, ApplicationRecord>();
   const seen = new Set<string>();

@@ -3,6 +3,7 @@ import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } f
 import { computed, ref } from "vue";
 import { vRoving } from "../lib/roving-list";
 import { APPLICATION_DRAG_TYPE } from "../tracker/application-board";
+import { canGiveUp } from "../tracker/use-batch-selection";
 import ApplicationCard from "./ApplicationCard.vue";
 
 const props = defineProps<{
@@ -13,6 +14,7 @@ const props = defineProps<{
   emptyHint?: string | undefined;
   interviews: InterviewRound[];
   reminders: Reminder[];
+  chosen?: ReadonlySet<string> | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -43,6 +45,10 @@ const left = computed(() => props.applications.length - shown.value.length);
 function scrolled(event: Event): void {
   const { scrollTop, clientHeight, scrollHeight } = event.currentTarget as HTMLElement;
   if (left.value > 0 && scrollTop + clientHeight * 1.5 > scrollHeight) limit.value += CARDS;
+}
+
+function choice(application: ApplicationRecord): boolean | undefined {
+  return props.chosen && canGiveUp(application) ? props.chosen.has(application.id) : undefined;
 }
 
 const over = ref(false);
@@ -76,12 +82,15 @@ function drop(event: DragEvent): void {
       </div>
       <b>{{ applications.length }}</b>
     </header>
+    <slot />
     <div v-roving="'.tracker-card'" class="tracker-column-list app-scrollbar" @scroll.passive="scrolled">
       <ApplicationCard
         v-for="application in shown"
         :key="application.id"
         :application="application"
         :busy="busy"
+        :selecting="Boolean(chosen)"
+        :chosen="choice(application)"
         :interviews="interviewsOf.get(application.id) ?? NONE"
         :reminders="remindersOf.get(application.id) ?? NONE"
         @open="$emit('open', application)"

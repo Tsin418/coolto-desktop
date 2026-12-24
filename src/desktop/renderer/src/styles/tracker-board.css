@@ -12,7 +12,10 @@
   min-height: 74px;
   padding: 14px calc(20px + var(--window-controls-width, 0px)) 14px 20px;
   display: flex;
+  /* English labels are longer; without this the last button covers the window controls. */
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
 }
 
@@ -51,7 +54,7 @@
 }
 
 .tracker-search {
-  width: min(230px, 24vw);
+  width: min(230px, 20vw);
   margin-left: auto;
   height: 34px;
   padding: 0 10px;
@@ -111,7 +114,7 @@
   flex: 1;
   padding: 0 20px 20px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(205px, 1fr));
+  grid-template-columns: repeat(5, minmax(205px, 1fr));
   /* Room for a card and its open menu; at 200 % the board scrolls instead. */
   grid-template-rows: minmax(410px, 1fr);
   gap: 12px;
@@ -210,6 +213,5 @@
   box-shadow: 0 1px 4px rgb(32 32 30 / 8%);
 }
 @media (max-width: 940px) {
-  .tracker-view-header { flex-wrap: wrap; }
   .tracker-search { order: 5; width: 100%; }
 }

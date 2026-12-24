@@ -65,13 +65,13 @@ export function createDemoApplicationApi(now: Date): DesktopApi["applications"] 
     prepareCreate: async (input) => {
       const jd = DEMO_APPLICATION_REFERENCES.jds.find((item) => item.id === input.jdId);
       const resume = DEMO_APPLICATION_REFERENCES.resumes.find((item) => item.id === input.resumeId);
-      if (!jd || !resume) throw new Error("请选择 JD 与实际投递 Resume");
       const id = crypto.randomUUID();
       proposals.set(id, { kind: "create", input: structuredClone(input) });
-      const matches = applications.filter((item) => item.jdId === jd.id && item.resumeId === resume.id);
+      const matches = applications.filter((item) => jd && item.jdId === jd.id && (!resume || item.resumeId === resume.id));
       return {
         id, kind: "create", applicationId: null, companyName: input.companyName,
-        roleName: input.roleName, jd, resume, previousJd: null, previousResume: null,
+        jd: jd ?? { id, title: input.roleName, company: input.companyName, created: true },
+        roleName: input.roleName, resume: resume ?? null, previousJd: null, previousResume: null,
         resumeContentHashSnapshot: "a".repeat(64),
         duplicate: matches[0] ? {
           count: matches.length, latestStatus: matches[0].status, latestAppliedAt: matches[0].appliedAt,
@@ -83,14 +83,13 @@ export function createDemoApplicationApi(now: Date): DesktopApi["applications"] 
       const current = find(applicationId);
       const jd = DEMO_APPLICATION_REFERENCES.jds.find((item) => item.id === changes.jdId);
       const resume = DEMO_APPLICATION_REFERENCES.resumes.find((item) => item.id === changes.resumeId);
-      if (!jd || !resume) throw new Error("请选择 JD 与实际投递 Resume");
       const id = crypto.randomUUID();
       proposals.set(id, { kind: "update", applicationId, changes: structuredClone(changes) });
       return {
         id, kind: "relation_correction", applicationId, companyName: changes.companyName,
-        roleName: changes.roleName, jd, resume,
-        previousJd: current.jdId ? { id: current.jdId, title: current.jdTitleSnapshot ?? "引用资产已缺失" } : null,
-        previousResume: current.resumeId ? { id: current.resumeId, title: current.resumeTitleSnapshot ?? "引用资产已缺失" } : null,
+        roleName: changes.roleName, jd: jd ?? null, resume: resume ?? null,
+        previousJd: current.jdId ? { id: current.jdId, title: current.jdTitleSnapshot ?? "已删除" } : null,
+        previousResume: current.resumeId ? { id: current.resumeId, title: current.resumeTitleSnapshot ?? "已删除" } : null,
         resumeContentHashSnapshot: "b".repeat(64), duplicate: null, preparedAt: new Date().toISOString(),
       };
     },

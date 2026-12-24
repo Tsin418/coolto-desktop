@@ -60,7 +60,7 @@ function anotherJobOfThePage(candidate: Omit<JdIdentity, "id">, saved: JdIdentit
 }
 
 /** Two companies may use one job title, so a title without its company proves nothing. */
-function sameJobName(left: Pick<JdIdentity, "title" | "company">, right: Pick<JdIdentity, "title" | "company">): boolean {
+export function sameJobName(left: Pick<JdIdentity, "title" | "company">, right: Pick<JdIdentity, "title" | "company">): boolean {
   const title = squeeze(left.title);
   return title !== "" && title === squeeze(right.title) && sameCompany(left.company ?? "", right.company ?? "");
 }

@@ -18,6 +18,8 @@ export interface ApplicationFormModel {
   roleSummary: string;
   companyCulture: string;
   rejectionReason: string;
+  contact: string;
+  referralCode: string;
 }
 
 export function emptyApplicationForm(): ApplicationFormModel {
@@ -34,6 +36,8 @@ export function emptyApplicationForm(): ApplicationFormModel {
     roleSummary: "",
     companyCulture: "",
     rejectionReason: "",
+    contact: "",
+    referralCode: "",
   };
 }
 
@@ -48,6 +52,12 @@ export function prefilledApplicationForm(
     jdId: input?.jdId ?? empty.jdId,
     resumeId: input?.resumeId ?? empty.resumeId,
     resumeFileId: input?.resumeFileId ?? empty.resumeFileId,
+    deliveryMethod: input?.deliveryMethod ?? empty.deliveryMethod,
+    targetUrl: input?.targetUrl ?? empty.targetUrl,
+    // A page that knows when and through whom it was sent says so.
+    appliedAt: input?.appliedAt ? localDateTime(input.appliedAt) : empty.appliedAt,
+    contact: input?.contact ?? empty.contact,
+    referralCode: input?.referralCode ?? empty.referralCode,
   };
 }
 
@@ -65,6 +75,8 @@ export function applicationFormOf(value: ApplicationRecord): ApplicationFormMode
     roleSummary: value.roleSummary ?? "",
     companyCulture: value.companyCulture ?? "",
     rejectionReason: value.rejectionReason ?? "",
+    contact: value.contact ?? "",
+    referralCode: value.referralCode ?? "",
   };
 }
 
@@ -81,6 +93,8 @@ export function toCreateInput(value: ApplicationFormModel): ApplicationCreateInp
     companyBusiness: optional(value.companyBusiness),
     roleSummary: optional(value.roleSummary),
     companyCulture: optional(value.companyCulture),
+    contact: optional(value.contact),
+    referralCode: optional(value.referralCode),
     pendingConfirmation: false,
     source: "manual",
   };
@@ -101,6 +115,8 @@ export function toUpdateInput(value: ApplicationFormModel): ApplicationUpdateInp
     roleSummary: optional(value.roleSummary),
     companyCulture: optional(value.companyCulture),
     rejectionReason: optional(value.rejectionReason),
+    contact: optional(value.contact),
+    referralCode: optional(value.referralCode),
   };
 }
 

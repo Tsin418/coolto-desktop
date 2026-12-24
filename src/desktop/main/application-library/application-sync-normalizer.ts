@@ -1,4 +1,6 @@
 import type { LocalEntity } from "../sync/local-sync-types.js";
+import { isDeliveryMethod } from "../../../tracker/delivery-method.js";
+import { parseOffer } from "../../../tracker/offer.js";
 import {
   APPLICATION_STATUSES,
   type ApplicationDeliveryMethod,
@@ -38,6 +40,10 @@ export function toApplicationRecord(entity: LocalEntity): ApplicationRecord {
     roleSummary: nullableString(value.roleSummary, "application.roleSummary"),
     companyCulture: nullableString(value.companyCulture, "application.companyCulture"),
     rejectionReason: nullableString(value.rejectionReason, "application.rejectionReason"),
+    // Missing in applications saved before these could be noted.
+    contact: nullableString(value.contact ?? null, "application.contact"),
+    referralCode: nullableString(value.referralCode ?? null, "application.referralCode"),
+    offer: value.offer == null ? null : parseOffer(value.offer),
     entityVersion: Math.max(1, entity.entityVersion),
     createdAt: date(value.createdAt, "application.createdAt"),
     updatedAt: date(value.updatedAt, "application.updatedAt"),
@@ -64,9 +70,7 @@ function applicationStatus(value: unknown): ApplicationStatus {
 }
 
 function deliveryMethod(value: unknown): ApplicationDeliveryMethod {
-  if (["form_fill", "email_fill", "manual", "other"].includes(String(value))) {
-    return value as ApplicationDeliveryMethod;
-  }
+  if (isDeliveryMethod(value)) return value;
   throw new Error("Malformed application.deliveryMethod");
 }
 

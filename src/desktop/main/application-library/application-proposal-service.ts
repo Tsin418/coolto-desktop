@@ -2,7 +2,6 @@ import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import { assertApplicationTransition } from "../../../tracker/application-status.js";
 import type {
   ApplicationCreateInput,
-  ApplicationDuplicateWarning,
   ApplicationRecord,
   ApplicationReferenceOptions,
   ApplicationTombstone,
@@ -11,12 +10,9 @@ import type {
   ApplicationWriteProposal,
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
-import {
-  previousResume,
-  resumeChoice,
-  type ApplicationAssetLinks,
-  type FrozenApplicationAssets,
-} from "./application-assets.js";
+import { resumeChoice, type ApplicationAssetLinks } from "./application-assets.js";
+import { newApplicationJob } from "./application-new-job.js";
+import { applicationDuplicate, applicationProposalView } from "./application-proposal-view.js";
 import type { ApplicationSyncStore } from "./application-sync-store.js";
 import {
   applicationVersion,
@@ -27,10 +23,6 @@ import {
 } from "./application-write-proposal-service.js";
 
 type ProposalStorage = Pick<LocalSyncStore, "getEntity">;
-type ChosenAssets = {
-  jd: NonNullable<FrozenApplicationAssets["jd"]>;
-  resume: NonNullable<FrozenApplicationAssets["resume"]>;
-};
 
 export class ApplicationProposalService {
   readonly #proposals = new Map<string, StoredApplicationProposal>();
@@ -45,34 +37,42 @@ export class ApplicationProposalService {
     return this.applications.listReferenceOptions();
   }
 
-  /** `sent`: what a submission really used, when the job or resume was edited or deleted since. */
+  /**
+   * Company and role are enough: without a saved job of that name one is created together with
+   * the application, its description still to be added. `sent`: what a submission really used,
+   * when the job or resume was edited or deleted since.
+   */
   public async prepareCreate(
     input: ApplicationCreateInput,
     sent?: ApplicationAssetLinks,
   ): Promise<ApplicationWriteProposal> {
-    await this.applications.listReferenceOptions();
-    const assets = chosen(await this.applications.assets.freeze(input, sent));
-    const { jd, resume } = assets;
-    const view = this.#view("create", input, assets, await this.#duplicate(assets));
+    if (!input.companyName.trim() || !input.roleName.trim()) throw new Error("请填写公司和岗位");
+    const { applications } = this;
+    const jdId = input.jdId || applications.assets.savedJob(input) || null;
+    const assets = await applications.assets.freeze({ ...input, jdId }, sent);
+    const job = assets.jd ? undefined : newApplicationJob(input);
+    const view = applicationProposalView(applications, {
+      kind: "create", input, assets, job, duplicate: await applicationDuplicate(applications, assets),
+    });
+    const { resume } = assets;
+    const resumeContentHashSnapshot = sent?.resumeContentHashSnapshot ?? resume?.contentHash ?? null;
     this.#proposals.set(view.id, {
       view,
       assets,
       sent,
+      job,
       create: structuredClone({
         ...input,
-        jdId: jd.id,
-        resumeId: resume.file ? null : resume.id,
-        resumeFileId: resume.file ? resume.id : null,
-        jdTitleSnapshot: jd.title,
-        resumeTitleSnapshot: resume.title,
-        resumeContentHashSnapshot: sent?.resumeContentHashSnapshot ?? resume.contentHash,
+        jdId: assets.jd?.id ?? null,
+        resumeId: resume && !resume.file ? resume.id : null,
+        resumeFileId: resume?.file ? resume.id : null,
+        jdTitleSnapshot: assets.jd?.title ?? job!.input.title,
+        resumeTitleSnapshot: resume?.title ?? null,
+        resumeContentHashSnapshot,
         idempotencyKey: view.id,
       }),
     });
-    return structuredClone({
-      ...view,
-      resumeContentHashSnapshot: sent?.resumeContentHashSnapshot ?? view.resumeContentHashSnapshot,
-    });
+    return structuredClone({ ...view, resumeContentHashSnapshot: resumeContentHashSnapshot ?? "" });
   }
 
   public async prepareUpdate(
@@ -81,13 +81,18 @@ export class ApplicationProposalService {
   ): Promise<ApplicationWriteProposal> {
     const current = await this.applications.getApplication(applicationId);
     const baseline = this.#baseline(applicationId);
-    const assets = chosen(await this.applications.assets.freeze(input, current));
+    // One that never named a job stays editable; a job cannot be taken away from an application.
+    if (current.jdId && !input.jdId) throw new Error("请选择投递的岗位");
+    const assets = await this.applications.assets.freeze(input, current);
     const { resumeId, resumeFileId } = resumeChoice(input, current);
     // The same Resume keeps the fingerprint it was sent with.
     const kept = resumeId === current.resumeId && resumeFileId === (current.resumeFileId ?? null);
-    const frozen = kept ? current.resumeContentHashSnapshot : assets.resume.contentHash;
-    const view = this.#view("relation_correction", input, assets,
-      await this.#duplicate(assets, applicationId), current);
+    const frozen = kept ? current.resumeContentHashSnapshot : assets.resume?.contentHash ?? null;
+    const moved = !kept || (input.jdId ?? null) !== current.jdId;
+    const view = applicationProposalView(this.applications, {
+      kind: "relation_correction", input, assets, current,
+      duplicate: moved ? await applicationDuplicate(this.applications, assets, applicationId) : null,
+    });
     this.#proposals.set(view.id, {
       view,
       ...baseline,
@@ -150,10 +155,13 @@ export class ApplicationProposalService {
   ): Promise<ApplicationRecord | ApplicationTombstone> {
     const { assets } = this.applications;
     if ("create" in proposal) {
-      await assets.assertUnchanged(proposal.assets, proposal.create, proposal.sent);
-      return this.applications.createApplication({
-        ...proposal.create, idempotencyKey: proposal.view.id,
-      }, proposal.sent);
+      const { create, sent } = proposal;
+      await assets.assertUnchanged(proposal.assets, create, sent);
+      // The job may have been saved while the user was looking at the review.
+      const saved = proposal.job && assets.savedJob(create);
+      const job = saved ? undefined : proposal.job;
+      return this.applications.createApplication(
+        { ...create, jdId: saved ?? job?.id ?? create.jdId ?? null }, sent, job);
     }
     const { applicationId, view } = proposal;
     const current = await this.applications.getApplication(applicationId);
@@ -193,52 +201,4 @@ export class ApplicationProposalService {
       this.local, value.applicationId, value.expectedVersion, value.expectedLocalVersion,
     );
   }
-
-  async #duplicate(
-    { jd, resume }: ChosenAssets,
-    excludeId?: string,
-  ): Promise<ApplicationDuplicateWarning | null> {
-    const page = await this.applications.listApplications({ jdId: jd.id, limit: 500 });
-    const matches = page.items.filter((item) => item.id !== excludeId &&
-      (resume.file ? item.resumeFileId : item.resumeId) === resume.id);
-    const latest = [...matches].sort((left, right) =>
-      applicationTime(right).localeCompare(applicationTime(left)),
-    )[0];
-    return latest
-      ? { count: matches.length, latestStatus: latest.status, latestAppliedAt: latest.appliedAt }
-      : null;
-  }
-
-  #view(
-    kind: ApplicationWriteProposal["kind"],
-    input: Pick<ApplicationCreateInput, "companyName" | "roleName">,
-    { jd, resume }: ChosenAssets,
-    duplicate: ApplicationDuplicateWarning | null,
-    current?: ApplicationRecord,
-  ): ApplicationWriteProposal {
-    return {
-      id: createUuidV7(),
-      kind,
-      applicationId: current?.id ?? null,
-      companyName: input.companyName.trim(),
-      roleName: input.roleName.trim(),
-      jd: this.applications.assets.jdReference(jd),
-      resume: { id: resume.id, title: resume.title, ...(resume.file ? { file: true } : {}) },
-      previousJd: current ? this.applications.assets.previousJd(current) : null,
-      previousResume: current ? previousResume(current) : null,
-      resumeContentHashSnapshot: resume.contentHash ?? "",
-      duplicate,
-      preparedAt: new Date().toISOString(),
-    };
-  }
-}
-
-function chosen({ jd, resume }: FrozenApplicationAssets): ChosenAssets {
-  if (!jd) throw new Error("请选择投递 JD");
-  if (!resume) throw new Error("请选择实际投递的 Resume");
-  return { jd, resume };
-}
-
-function applicationTime(value: ApplicationRecord): string {
-  return value.appliedAt ?? value.createdAt;
 }

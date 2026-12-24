@@ -32,7 +32,6 @@ export const agentTaskMessages: Record<string, string> = {
   "投递证据": "Submission evidence",
   "已确认提交": "Submission confirmed",
   "由你确认已提交": "You confirmed the submission",
-  "本地投递证据已清除或不可用": "Local submission evidence was cleared or is unavailable",
   "允许站点": "Allowed sites",
   "允许动作": "Allowed actions",
   "允许": "Allowed",

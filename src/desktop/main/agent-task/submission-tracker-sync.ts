@@ -5,6 +5,7 @@ import type { SubmissionIntentV1, SubmissionReceiptV1 } from
   "../../../agent-task/submission-types.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import type { ApplicationProposalService } from "../application-library/application-proposal-service.js";
+import { hasResume } from "../application-library/application-proposal-view.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import { KeyedSerialQueue } from "./keyed-serial-queue.js";
 import { createApplicationInput } from "./submission-application-input.js";
@@ -48,10 +49,9 @@ async function addedByHand(
   records: ApplicationRecords | undefined, intent: SubmissionIntentV1,
 ): Promise<ApplicationRecord | undefined> {
   if (!records) return undefined;
-  const page = await records.listApplications({
-    jdId: intent.jdId, resumeId: intent.resumeId, limit: 500,
-  });
-  return page.items.filter((item) => item.createdAt >= intent.preparedAt)
+  const page = await records.listApplications({ jdId: intent.jdId, limit: 500 });
+  return page.items.filter((item) => item.createdAt >= intent.preparedAt
+    && (!hasResume(item) || item.resumeId === intent.resumeId))
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt))[0];
 }
 

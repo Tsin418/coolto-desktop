@@ -5,7 +5,7 @@ import { applicationRecord, fakePage, FakeNode, loadComponent, mountSfc, registe
 
 // On many sites the user presses submit and then says so on the task page. The record that this
 // creates went on saying "提交结果待核验", with nothing left that anybody could verify.
-registerSfc(["ApplicationDetailPanel"]);
+registerSfc(["ApplicationDetailPanel", "ApplicationFacts"]);
 
 const evidence = async (status: "confirmed" | "pending"): Promise<string> => {
   let root!: FakeNode;

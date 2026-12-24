@@ -1,6 +1,7 @@
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { InterviewInput, InterviewRound, TrackerChildTombstone } from "../../../tracker/child-types.js";
-import type { LocalEntity } from "../sync/local-sync-types.js";
+import { interviewAdvanceMutations } from "../application-library/application-status-transition.js";
+import type { EnqueueMutation, LocalEntity } from "../sync/local-sync-types.js";
 import { interviewWritePayload, localInterview, toInterview } from "./interview-sync-mapping.js";
 import { readEach } from "../sync/readable-records.js";
 import { liveChildren, requireLiveApplication } from "./tracker-application-scope.js";
@@ -21,22 +22,27 @@ export class InterviewSyncStore {
     return toInterview(this.#active(id));
   }
 
+  /** `advance`: also moves the application on to 面试, in the same transaction. */
   public async create(
     applicationId: string,
     input: InterviewInput,
     id = createUuidV7(),
+    advance = false,
   ): Promise<InterviewRound> {
-    requireApplication(this.store, applicationId);
+    const application = requireApplication(this.store, applicationId);
     if ((await this.list(applicationId)).some((item) => item.roundNumber === input.roundNumber)) {
       throw new Error(`第 ${input.roundNumber} 轮面试已存在`);
     }
     const now = new Date().toISOString();
-    this.store.enqueue({
+    const creation: EnqueueMutation = {
       operationId: createUuidV7(), entityType: "interview_round", entityId: id,
       action: "create", expectedVersion: null,
       payload: interviewWritePayload(applicationId, input),
       localPayload: localInterview(id, applicationId, input, now), createdAt: now,
-    });
+    };
+    const step = advance && this.store.enqueueMany ? interviewAdvanceMutations(application) : [];
+    if (step.length) this.store.enqueueMany!([creation, ...step]);
+    else this.store.enqueue(creation);
     return this.#finish(id);
   }
 

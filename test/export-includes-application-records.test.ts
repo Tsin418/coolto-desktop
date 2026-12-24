@@ -18,7 +18,10 @@ function entity(entityType: SyncEntityType, entityId: string, payload: Record<st
 // Everything the user typed into Coolto besides the four main asset kinds was left out of
 // "export the data on this computer", with nothing in the file or the dialog saying so.
 const RECORDS = [
-  entity("application", "app-1", { id: "app-1", companyName: "Acme" }),
+  entity("application", "app-1", {
+    id: "app-1", companyName: "Acme", contact: "Recruiter Wang", referralCode: "REF-77",
+    offer: { salary: 30000, city: "Hangzhou", note: "Sign-on bonus" },
+  }),
   entity("application_status_event", "event-1", { id: "event-1", applicationId: "app-1", toStatus: "applied" }),
   entity("interview_round", "round-1", { id: "round-1", applicationId: "app-1", title: "First round" }),
   entity("application_note", "note-1", { id: "note-1", applicationId: "app-1", content: "Ask about the team" }),
@@ -39,7 +42,7 @@ test("an export holds interviews, notes, reminders, history, profile and prefere
   const { body, rootSha256 } = envelope.manifest;
   const aad = buildExportAad(envelope.format, envelope.exportId, envelope.scope, envelope.snapshot, body, rootSha256);
   const text = (await decryptExportPayload({ ...envelope.encryption, payload: envelope.payload }, PASSPHRASE, aad)).toString("utf8");
-  for (const typed of ["applied", "First round", "Ask about the team", "Follow up", "Shanghai", "Test Person"]) {
+  for (const typed of ["applied", "First round", "Ask about the team", "Follow up", "Recruiter Wang", "REF-77", "Hangzhou", "Sign-on bonus", "Shanghai", "Test Person"]) {
     assert.ok(text.includes(typed), `missing from the export: ${typed}`);
   }
   assert.deepEqual(body.counts, {

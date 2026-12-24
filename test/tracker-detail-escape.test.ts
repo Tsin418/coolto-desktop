@@ -16,6 +16,11 @@ registerSfc([
   "NoteEditorDialog", "TrackerChildProposalDialog",
 ]);
 
+const NOTE = {
+  id: "note-1", interviewRoundId: null, noteType: "general", content: "Asked about on-call",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
 async function openPanel(t: TestContext) {
   let root!: FakeNode;
   const page = fakePage(() => root);
@@ -26,9 +31,10 @@ async function openPanel(t: TestContext) {
         detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),
       },
       notes: {
-        prepareCreate: async (input: any) => ({
-          id: "p-1", entityKind: "note", mutation: "create", preparedAt: "2026-12-02T02:00:00Z",
-          applicationId: input.applicationId,
+        // The note was changed elsewhere since the editor was opened, so saving asks first.
+        prepareUpdate: async () => ({
+          id: "p-1", entityKind: "note", mutation: "update", preparedAt: "2026-12-02T02:00:00Z",
+          applicationId: "app-a", current: { ...NOTE, updatedAt: "2026-12-03T00:00:00.000Z" },
         }),
       },
       agentTasks: { submissionReceipt: async () => undefined },
@@ -92,7 +98,7 @@ test("Escape leaves an unsaved note, its confirmation and the panel in the right
   assert.equal(root.byTag("textarea").length, 0, "an untouched editor closes");
   assert.equal(closed(), 0, "and only the editor");
 
-  stub("ApplicationRecordPanel").onAddNote();
+  stub("ApplicationRecordPanel").onEditNote(NOTE);
   await settle();
   page.touch();
   root.byTag("textarea")[0]!.type("Ask about on-call");
@@ -111,9 +117,7 @@ test("Escape leaves an unsaved note, its confirmation and the panel in the right
 test("Escape closes the editor of a note that was only looked at", async (t) => {
   const { closed, page, root } = await openPanel(t);
   await stubRecords(root);
-  stub("ApplicationRecordPanel").onEditNote({
-    id: "note-1", interviewRoundId: null, noteType: "general", content: "Asked about on-call",
-  });
+  stub("ApplicationRecordPanel").onEditNote(NOTE);
   await settle();
   assert.equal(root.byTag("textarea")[0]?.value, "Asked about on-call");
   await page.escape();

@@ -12,8 +12,9 @@ import type {
 } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { liveEntities, readEach } from "../sync/readable-records.js";
-import type { LocalEntity } from "../sync/local-sync-types.js";
+import type { EnqueueMutation, LocalEntity } from "../sync/local-sync-types.js";
 import { ApplicationAssets, type ApplicationAssetLinks, type ApplicationFileReader } from "./application-assets.js";
+import { newJobMutation, type NewApplicationJob } from "./application-new-job.js";
 import { applicationDeleteMutations } from "./application-delete-cascade.js";
 import {
   enqueueStatusTransition,
@@ -66,12 +67,16 @@ export class ApplicationSyncStore {
     return this.assets.options();
   }
 
-  /** `sent`: what a submission that already happened used; its job or resume may be gone by now. */
+  /**
+   * `sent`: what a submission that already happened used; its job or resume may be gone by now.
+   * `job` is not saved yet and is written in the same transaction, so neither stays without the other.
+   */
   public async createApplication(
     input: ApplicationCreateInput,
     sent?: ApplicationAssetLinks,
+    job?: NewApplicationJob,
   ): Promise<ApplicationRecord> {
-    const snapshots = await this.assets.snapshots(input, undefined, sent);
+    const snapshots = await this.assets.snapshots(job ? { ...input, jdId: null } : input, undefined, sent);
     const request = identityRequest(input);
     const identity = input.idempotencyKey
       ? this.store.resolveCreateIdentity("application", input.idempotencyKey, request)
@@ -80,7 +85,7 @@ export class ApplicationSyncStore {
     if (existing?.operation === "delete") throw new Error("这张卡片保存过的内容已被删除，请重新添加");
     if (existing) return toApplicationRecord(existing);
     const now = new Date().toISOString();
-    this.store.enqueue({
+    const creation: EnqueueMutation = {
       operationId: identity.operationId,
       entityType: "application",
       entityId: identity.entityId,
@@ -89,7 +94,9 @@ export class ApplicationSyncStore {
       payload: toApplicationCreatePayload(input, snapshots),
       localPayload: buildLocalApplication(identity.entityId, input, snapshots, now),
       createdAt: now,
-    });
+    };
+    if (job) this.store.enqueueMany([newJobMutation(job, now), creation]);
+    else this.store.enqueue(creation);
     return this.#finish(identity.entityId);
   }
 

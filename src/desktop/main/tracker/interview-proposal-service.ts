@@ -12,13 +12,15 @@ export class InterviewProposalService {
   public async prepareCreate(
     applicationId: string,
     input: InterviewInput,
+    /** The user asked to move the application on to 面试 with it. */
+    advance = false,
   ): Promise<TrackerChildProposal<InterviewRound>> {
     const id = createUuidV7();
     const now = new Date().toISOString();
     const next = toInterview(previewEntity("interview_round", id,
       localInterview(id, applicationId, input, now), now));
     return this.#add("create", applicationId, null, next,
-      () => this.store.create(applicationId, input, id));
+      () => this.store.create(applicationId, input, id, advance));
   }
 
   public async prepareUpdate(

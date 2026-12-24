@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { applicationStats, rate } from "../src/tracker/application-stats.js";
+import type { ApplicationStatusEvent, InterviewRound } from "../src/tracker/child-types.js";
+import { jobsToApply } from "../src/tracker/to-apply.js";
+import type { ApplicationRecord, ApplicationStatus } from "../src/tracker/types.js";
+
+const NOW = Date.parse("2026-12-24T12:00:00.000Z");
+function application(id: string, value: Partial<ApplicationRecord> = {}): ApplicationRecord {
+  return {
+    id, jdId: null, resumeId: null, resumeFileId: null, resumeTitleSnapshot: null,
+    deliveryMethod: "manual", targetUrl: null, status: "applied",
+    appliedAt: "2026-12-23T04:00:00.000Z", createdAt: "2026-12-23T04:00:00.000Z", ...value,
+  } as ApplicationRecord;
+}
+function steps(applicationId: string, ...path: Array<ApplicationStatus | [ApplicationStatus, "correction"]>) {
+  let fromStatus: ApplicationStatus = "applied";
+  return path.map((step, index): ApplicationStatusEvent => {
+    const toStatus = typeof step === "string" ? step : step[0];
+    const event = {
+      id: `${applicationId}-${index}`, applicationId, fromStatus, toStatus,
+      createdAt: new Date(NOW + index * 1_000).toISOString(),
+      ...typeof step === "string" ? {} : { correction: true as const },
+    } as ApplicationStatusEvent;
+    fromStatus = toStatus;
+    return event;
+  });
+}
+
+test("an application refused after an interview still had the interview", () => {
+  const stats = applicationStats([
+    application("a", { status: "rejected" }), application("b", { status: "no_response" }),
+    application("c", { status: "offer" }), application("d"),
+  ], [
+    ...steps("a", "screening", "interviewing", "rejected"), ...steps("b", "interviewing", "no_response"),
+    ...steps("c", "offer"),
+  ], [], NOW);
+  assert.deepEqual([stats.total, stats.replied, stats.interviewed, stats.offers, stats.rejected], [4, 3, 3, 1, 1]);
+});
+
+test("a status set by mistake and corrected does not count", () => {
+  const stats = applicationStats([application("a", { status: "screening" })],
+    steps("a", "interviewing", ["screening", "correction"]), [], NOW);
+  assert.deepEqual([stats.replied, stats.interviewed], [1, 0]);
+});
+
+test("an arranged interview counts even when the status was never moved; a canceled one does not", () => {
+  const round = (applicationId: string, status: InterviewRound["status"]) =>
+    ({ applicationId, status }) as InterviewRound;
+  const stats = applicationStats([application("a"), application("b")], [],
+    [round("a", "scheduled"), round("b", "canceled")], NOW);
+  assert.deepEqual([stats.replied, stats.interviewed], [1, 1]);
+});
+
+test("channels are websites, or the people who passed the resume on", () => {
+  const { channels } = applicationStats([
+    application("a", { deliveryMethod: "platform_chat", targetUrl: "https://www.zhipin.com/job/1" }),
+    application("b", { deliveryMethod: "form_fill", targetUrl: "https://zhipin.com/job/2", status: "screening" }),
+    application("c", { deliveryMethod: "referral", targetUrl: "https://zhipin.com/job/3" }),
+    application("d", { deliveryMethod: "manual" }),
+  ], [], [], NOW);
+  assert.deepEqual(channels.map(({ site, method, total, replied }) => [site ?? method, total, replied]),
+    [["zhipin.com", 2, 1], ["manual", 1, 0], ["referral", 1, 0]]);
+});
+
+test("resumes are told apart by the resume, not by its title; none is a group of its own", () => {
+  const { resumes } = applicationStats([
+    application("a", { resumeId: "r1", resumeTitleSnapshot: "旧名称", createdAt: "2026-12-01T00:00:00.000Z" }),
+    application("b", { resumeId: "r1", resumeTitleSnapshot: "新名称" }),
+    application("c", { resumeId: "r2", resumeTitleSnapshot: "新名称" }), application("d"),
+  ], [], [], NOW);
+  assert.deepEqual(resumes.map(({ resume, total }) => [resume, total]),
+    [["新名称", 2], [null, 1], ["新名称", 1]]);
+});
+
+test("this week starts on the user's own Monday, and few applications give no rate", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "Asia/Shanghai";
+  try {
+    // Monday 07:00 in Shanghai is still Sunday in UTC.
+    const stats = applicationStats([
+      application("a", { appliedAt: "2026-12-20T23:00:00.000Z" }),
+      application("b", { appliedAt: "2026-12-20T15:59:00.000Z" }),
+    ], [], [], NOW);
+    assert.equal(stats.thisWeek, 1);
+  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  assert.equal(rate(1, 4), null);
+  assert.equal(rate(2, 6), 33);
+});
+
+test("jobs to apply for are the saved ones without an application, the newest first", () => {
+  const job = (id: string, savedAt: string, archived?: true) =>
+    ({ id, title: id, savedAt, ...archived ? { archived } : {} });
+  assert.deepEqual(jobsToApply([
+    job("old", "2026-12-01"), job("new", "2026-12-20"), job("applied", "2026-12-21"),
+    job("away", "2026-12-22", true),
+  ], [{ jdId: "applied" }, { jdId: null }]).map((item) => item.id), ["new", "old"]);
+});
+
+test("a step that was taken back is as if it never happened", () => {
+  const undone = applicationStats([application("a", { status: "no_response" })],
+    steps("a", "no_response", "screening", ["no_response", "correction"]), [], NOW);
+  assert.equal(undone.replied, 0);
+  const reset = applicationStats([application("a")],
+    steps("a", "screening", "interviewing", ["applied", "correction"]), [], NOW);
+  assert.deepEqual([reset.replied, reset.interviewed], [0, 0], "it was still at the start all along");
+  const kept = applicationStats([application("a", { status: "interviewing" })],
+    steps("a", "interviewing", "interviewing", "offer", ["interviewing", "correction"]), [], NOW);
+  assert.deepEqual([kept.interviewed, kept.offers], [1, 0]);
+});
+
+test("a test sent to every applicant is an answer, not an interview", () => {
+  const test = { applicationId: "a", status: "scheduled", interviewType: "assessment" } as InterviewRound;
+  const stats = applicationStats([application("a")], [], [test], NOW);
+  assert.deepEqual([stats.replied, stats.interviewed], [1, 0]);
+});

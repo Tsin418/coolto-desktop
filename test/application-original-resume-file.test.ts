@@ -17,7 +17,7 @@ const { parseApplicationCreate, parseApplicationUpdate } = await import(
 
 const FILE_HASH = "f".repeat(64);
 const RESUME_HASH = "a".repeat(64);
-const CHANGED = /投递 JD 或 Resume 已变化/u;
+const CHANGED = /这个岗位或简历刚刚变化了/u;
 
 function file(id: string, title: string, sha256 = FILE_HASH): DeliveryResumeFile {
   return {
@@ -56,8 +56,8 @@ test("an application can use an original resume file, frozen by its title and fi
     [{ id: "file-1", title: "My own CV", type: "pdf" }]);
 
   const proposal = await proposals.prepareCreate(create({ resumeFileId: "file-1" }));
-  assert.equal(proposal.resume.title, "My own CV");
-  assert.equal(proposal.resume.file, true);
+  assert.equal(proposal.resume?.title, "My own CV");
+  assert.equal(proposal.resume?.file, true);
   assert.equal(proposal.resumeContentHashSnapshot, FILE_HASH);
   const saved = await proposals.execute(proposal.id) as ApplicationRecord;
   assert.equal(saved.resumeFileId, "file-1");
@@ -73,9 +73,9 @@ test("the same job and file is reported as a duplicate; another resume is not", 
   assert.equal((await proposals.prepareCreate(create({ resumeId: "res-1" }))).duplicate, null);
 });
 
-test("exactly one resume, from the library or a file, is required and must exist", async () => {
+test("at most one resume, from the library or a file, and it must exist", async () => {
   const { proposals } = await setup();
-  await assert.rejects(proposals.prepareCreate(create({})), /请选择实际投递的 Resume/u);
+  assert.equal((await proposals.prepareCreate(create({}))).resume, null, "no resume was sent");
   await assert.rejects(proposals.prepareCreate(create({ resumeId: "res-1", resumeFileId: "file-1" })),
     /只能选择一份实际投递的简历/u);
   await assert.rejects(proposals.prepareCreate(create({ resumeFileId: "gone" })), /不存在/u);
@@ -126,7 +126,7 @@ test("correcting the link switches between a file and a library resume and refre
     changes: changes(saved, { resumeId: null, resumeFileId: "file-1" }) });
   const review = await proposals.prepareUpdate(input.applicationId, input.changes);
   assert.equal(review.previousResume?.title, "Library resume");
-  assert.equal(review.resume.title, "My own CV");
+  assert.equal(review.resume?.title, "My own CV");
   const toFile = await proposals.execute(review.id) as ApplicationRecord;
   assert.deepEqual([toFile.resumeId, toFile.resumeFileId, toFile.resumeContentHashSnapshot],
     [null, "file-1", FILE_HASH]);
@@ -163,7 +163,7 @@ test("a corrected link says which company each job belongs to", async () => {
   assert.deepEqual(first.jd, { id: "jd-1", title: "Backend", company: "Acme" });
   const saved = await proposals.execute(first.id) as ApplicationRecord;
   const review = await proposals.prepareUpdate(saved.id, changes(saved, { jdId: "jd-2" }));
-  assert.deepEqual([review.previousJd?.company, review.jd.company], ["Acme", "Umbrella"]);
+  assert.deepEqual([review.previousJd?.company, review.jd?.company], ["Acme", "Umbrella"]);
   const unnamed = await proposals.execute(review.id) as ApplicationRecord;
   assert.equal(unnamed.jdTitleSnapshot, "Backend");
 });

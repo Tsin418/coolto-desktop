@@ -5,21 +5,20 @@ import test from "node:test";
 
 import {
   interviewRecord, loadComponent, mountSfc, registerSfc, reminderRecord, settle, stubs,
-  type FakeNode,
 } from "./support/tracker-sfc.js";
 
-registerSfc(["InterviewEditorDialog", "ReminderEditorDialog"]);
+registerSfc(["InterviewEditorDialog", "ReminderEditorDialog", "NoteEditorDialog"]);
 (globalThis as any).window = { coolto: {} };
 
 async function openEditor(component: string, props: Record<string, unknown>) {
   const reviews: any[] = [];
   const view = mountSfc(await loadComponent(component), {
-    interviews: [], nextRound: 1, onReview: (value: unknown) => reviews.push(value), ...props,
+    interviews: [], nextRound: 1, onSave: (value: unknown) => reviews.push(value), ...props,
   });
   const time = view.root.byTag("input").find((node) => node.props.type === "datetime-local")!;
   return {
     root: view.root, time,
-    label: (time.parent as FakeNode).byTag("span")[0]!.text,
+    zone: () => stubs("DialogSelect").findLast((select) => select.options.some((item: any) => item.value === "Asia/Tokyo")),
     submit: () => {
       view.root.byTag("form")[0]!.props.onSubmit({ preventDefault: () => undefined });
       return reviews.at(-1);
@@ -27,18 +26,43 @@ async function openEditor(component: string, props: Record<string, unknown>) {
   };
 }
 
-test("the interview time field runs on the clock its label names", async () => {
+test("the interview time field runs on the clock of the zone beside it", async () => {
   const interview = interviewRecord("iv", {
     scheduledAt: "2026-12-18T15:00:00.000Z", timezone: "America/New_York",
   });
   const editor = await openEditor("InterviewEditorDialog", { interview });
-  assert.equal(editor.label, "时间（America/New_York）");
+  assert.equal(editor.zone()?.modelValue, "America/New_York");
   assert.equal(editor.time.value, "2026-12-18T10:00", "10:00 in New York, 23:00 in Shanghai");
 
   editor.time.type("2026-12-18T11:30");
   const value = editor.submit();
   assert.equal(value.scheduledAt, "2026-12-18T16:30:00.000Z");
   assert.equal(value.timezone, "America/New_York");
+});
+
+test("another time zone keeps the typed hour and says what it is here", async () => {
+  const editor = await openEditor("InterviewEditorDialog", {});
+  editor.time.type("2026-12-18T10:00");
+  editor.zone()!["onUpdate:modelValue"]("America/New_York");
+  await settle();
+  assert.match(editor.root.text, /你这里是 .*23:00/u);
+  const value = editor.submit();
+  assert.deepEqual([value.scheduledAt, value.timezone], ["2026-12-18T15:00:00.000Z", "America/New_York"]);
+});
+
+test("a first interview offers to move the application on, and the user can say no", async () => {
+  const advances: boolean[] = [];
+  const editor = await openEditor("InterviewEditorDialog", {
+    advanceFrom: "applied", onSave: (_value: unknown, advance: boolean) => advances.push(advance),
+  });
+  assert.match(editor.root.text, /同时把状态从「已投递」改为「面试」/u);
+  editor.submit();
+  const plain = await openEditor("InterviewEditorDialog", {
+    onSave: (_value: unknown, advance: boolean) => advances.push(advance),
+  });
+  assert.doesNotMatch(plain.root.text, /同时把状态/u);
+  plain.submit();
+  assert.deepEqual(advances, [true, false]);
 });
 
 test("saving an interview without touching its time keeps the exact instant", async () => {
@@ -53,7 +77,7 @@ test("saving an interview without touching its time keeps the exact instant", as
 
 test("a new interview is entered on this computer's clock", async () => {
   const editor = await openEditor("InterviewEditorDialog", {});
-  assert.equal(editor.label, "时间（Asia/Shanghai）");
+  assert.equal(editor.zone()?.modelValue, "Asia/Shanghai");
   assert.equal(editor.submit().scheduledAt, null);
   editor.time.type("2026-12-18T10:00");
   const value = editor.submit();
@@ -66,7 +90,7 @@ test("an interview saved with an unknown zone names the clock it is really edite
     scheduledAt: "2026-12-18T02:00:00.000Z", timezone: "Beijing Time",
   });
   const editor = await openEditor("InterviewEditorDialog", { interview });
-  assert.equal(editor.label, "时间（Asia/Shanghai）");
+  assert.equal(editor.zone()?.modelValue, "Asia/Shanghai");
   assert.equal(editor.time.value, "2026-12-18T10:00");
   assert.equal(editor.submit().timezone, "Beijing Time", "the host keeps the stored zone");
 });
@@ -98,4 +122,37 @@ test("renaming a delivered reminder keeps when it was due and delivered", async 
   assert.equal(value.status, "delivered");
   assert.equal(value.remindAt, "2026-12-01T01:00:20.000Z");
   assert.equal(value.deliveredAt, "2026-12-01T01:00:25.000Z");
+});
+
+test("a test sent after applying does not move the application to interviews by itself", async () => {
+  const advances: boolean[] = [];
+  const editor = await openEditor("InterviewEditorDialog", {
+    advanceFrom: "applied", onSave: (_value: unknown, advance: boolean) => advances.push(advance),
+  });
+  stubs("DialogSelect").findLast((select) => select.modelValue === "video")!["onUpdate:modelValue"]("assessment");
+  await settle();
+  editor.submit();
+  assert.deepEqual(advances, [false]);
+});
+
+test("a click beside an editor does not throw away what was typed", async () => {
+  for (const component of ["InterviewEditorDialog", "ReminderEditorDialog", "NoteEditorDialog"]) {
+    let closed = 0;
+    const view = mountSfc(await loadComponent(component), {
+      interviews: [], nextRound: 1, onClose: () => { closed += 1; },
+    });
+    const beside = () => {
+      const backdrop = view.root.byClass("dialog-backdrop")[0]!;
+      backdrop.props.onMousedown({ target: backdrop, currentTarget: backdrop });
+    };
+    beside();
+    assert.equal(closed, 1, `${component}: nothing was typed`);
+    const field = view.root.byTag("textarea")[0]
+      ?? view.root.byTag("input").find((node) => node.props.maxlength === "240")!;
+    field.type("问了薪资范围和团队规模");
+    await settle();
+    beside();
+    assert.equal(closed, 1, `${component}: typed input was thrown away`);
+    view.unmount();
+  }
 });

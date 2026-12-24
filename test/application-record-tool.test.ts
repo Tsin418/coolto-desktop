@@ -38,7 +38,7 @@ async function setup() {
   assert.ok(tool, "the chat has a tool to record an application");
   const run = (value: object) => tool.execute("call", value as never);
   const card = () => approvals.listPending()[0]!;
-  return { applications, approvals, tools, run, card };
+  return { store, applications, approvals, tools, run, card };
 }
 const fields = (card: { preview: { summary: Array<{ label: string; value: string }> } }) =>
   Object.fromEntries(card.preview.summary.map(({ label, value }) => [label, value]));
@@ -65,6 +65,20 @@ test("an application told in the chat is written only after the user accepts the
   assert.equal(new Date(saved!.appliedAt!).toLocaleDateString("sv-SE"), day(-1));
 });
 
+test("company and role are enough: the job is saved with the application", async () => {
+  const { store, applications, approvals, run, card } = await setup();
+  await run({ companyName: "远山网络", roleName: "测试工程师", deliveryMethod: "referral", contact: "李雷", referralCode: "YS-88" });
+  assert.equal(fields(card())["岗位"], "测试工程师 · 远山网络");
+  assert.equal(fields(card())["用到的简历"], "没有填写");
+  assert.equal(fields(card())["内推码"], "YS-88");
+  assert.equal(store.listEntities("job_description").length, 2, "nothing is saved before the user accepts");
+  await approvals.resolve(card().id, { type: "accept" });
+  const [saved] = (await applications.listApplications({})).items;
+  assert.deepEqual([saved!.resumeId, saved!.resumeTitleSnapshot, saved!.deliveryMethod, saved!.contact, saved!.referralCode],
+    [null, null, "referral", "李雷", "YS-88"]);
+  assert.equal(store.getEntity("job_description", saved!.jdId!)?.payload.company, "远山网络");
+});
+
 test("a rejected card writes nothing", async () => {
   const { applications, approvals, run, card } = await setup();
   await run({ jdId: "jd-1", resumeId: "res-1" });
@@ -83,7 +97,7 @@ test("an uploaded original file can be the resume that was sent", async () => {
 
 test("the company comes from the saved job; without one the Agent has to ask", async () => {
   const { run, card } = await setup();
-  await assert.rejects(run({ jdId: "jd-2", resumeId: "res-1" }), /没有写公司/u);
+  await assert.rejects(run({ jdId: "jd-2", resumeId: "res-1" }), /哪家公司/u);
   await run({ jdId: "jd-2", resumeId: "res-1", companyName: "远山网络" });
   assert.equal(fields(card())["岗位"], "数据工程师 · 远山网络");
 });
@@ -106,7 +120,7 @@ test("what does not exist or cannot be true is refused before a card is shown", 
   const { approvals, run } = await setup();
   await assert.rejects(run({ jdId: "jd-1", resumeId: "res-1", appliedAt: day(2) }), /投递时间/u);
   await assert.rejects(run({ jdId: "jd-1", resumeId: "res-1", appliedAt: "昨天" }), /投递时间/u);
-  await assert.rejects(run({ jdId: "jd-1" }), /简历|Resume/u);
+  await assert.rejects(run({ companyName: "远山网络" }), /什么岗位/u);
   await assert.rejects(run({ jdId: "jd-1", resumeId: "res-1", resumeFileId: "file-1" }), /只能选择一份/u);
   await assert.rejects(run({ jdId: "jd-404", resumeId: "res-1" }), /不存在/u);
   assert.equal(approvals.listPending().length, 0);
@@ -120,4 +134,20 @@ test("the tool is there in a normal chat, not while a mail is read and not in a 
   assert.equal(has(false, "mail"), false);
   assert.equal(has({ capabilityProfile: "browser_enhance",
     allowedActions: ["tracker.application.read", "tracker.application.create"] }), false);
+});
+
+test("the card shows the link that will be saved, without what tracks the visitor", async () => {
+  const { applications, approvals, run, card } = await setup();
+  await run({ companyName: "远山网络", roleName: "测试工程师", targetUrl: "https://jobs.example.com/1" });
+  assert.equal(fields(card())["岗位链接"], "https://jobs.example.com/1");
+  await approvals.resolve(card().id, { type: "accept" });
+  assert.equal((await applications.listApplications({})).items[0]!.targetUrl, "https://jobs.example.com/1");
+});
+
+test("a second record that names the resume is pointed out when the first one named none", async () => {
+  const { approvals, run, card } = await setup();
+  await run({ jdId: "jd-1" });
+  await approvals.resolve(card().id, { type: "accept" });
+  await run({ jdId: "jd-1", resumeId: "res-1" });
+  assert.deepEqual(card().preview.warnings, ["这个岗位已经有投递记录，确认是又投了一次再接受。"]);
 });

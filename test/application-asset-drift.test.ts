@@ -67,7 +67,7 @@ async function assertAssetDrift(
   mutation.apply(storage);
   await assert.rejects(
     () => proposals.execute(proposal.id),
-    /投递 JD 或 Resume 已变化，请重新检查后再确认/u,
+    /这个岗位或简历刚刚变化了，请重新检查后再确认/u,
   );
   assert.equal(storage.operations.length, 0);
 }

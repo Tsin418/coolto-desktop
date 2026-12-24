@@ -11,7 +11,7 @@ import type {
 import { countsFromToday, noticeSource } from "../../../inbox-signals/notice-source.js";
 import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
-import { interviewClashes } from "../../../inbox-signals/tracker-schedule.js";
+import { clashLines } from "../../../inbox-signals/tracker-schedule.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import { wallTimeOf } from "../../../tracker/zoned-instant.js";
 import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
@@ -81,9 +81,9 @@ export class MailTrackerUpdateService {
       throw new Error(deadlineNotes.includes("deadline_passed")
         ? "原文里的截止时间已经过去，没有需要更新的内容" : "投递追踪里已经是这个状态，没有需要更新的内容");
     }
-    const clashes = interview ? interviewClashes({ applications: saved, interviews: await this.input.interviews.list() },
+    const clashes = interview ? clashLines({ applications: saved, interviews: await this.input.interviews.list() },
       { ...interview.next, scheduledAt: interview.next.scheduledAt ?? null, durationMinutes: interview.next.durationMinutes ?? null },
-      interview.current?.id ?? null) : [];
+      { interviewId: interview.current?.id ?? null, applicationId: application?.id ?? null }) : [];
     const view: MailUpdateView = {
       id: uuidV7(), applicationId: subject.id, companyName: subject.companyName, roleName: subject.roleName,
       source, evidenceQuotes: value.evidenceQuotes.map((quote) => quote.trim()),

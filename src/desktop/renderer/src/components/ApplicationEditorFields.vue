@@ -9,6 +9,7 @@ import {
   resumeSelectOptions,
 } from "../tracker/application-asset-options";
 import type { ApplicationFormModel } from "../tracker/application-form";
+import { deliveryLabel } from "../tracker/application-labels";
 import { useApplicationFormAssets } from "../tracker/use-application-form-assets";
 import DialogSelect from "./DialogSelect.vue";
 import JobRepositoryJdDialog from "./JobRepositoryJdDialog.vue";
@@ -20,7 +21,6 @@ const props = defineProps<{
   /** The application being edited: what it already names stays selectable. */
   current?: ApplicationRecord | undefined;
   includeRejectionReason?: boolean;
-  requireReferences?: boolean;
 }>();
 /** A job or a resume file was added from here. */
 const emit = defineEmits<{ referencesChanged: [] }>();
@@ -28,21 +28,21 @@ const emit = defineEmits<{ referencesChanged: [] }>();
 const model = defineModel<ApplicationFormModel>({ required: true });
 const assets = useApplicationFormAssets(model, () => props.references, () => emit("referencesChanged"));
 
-const deliveryMethodOptions: DialogSelectOption[] = [
-  { value: "manual", label: translate("手动记录") },
-  { value: "form_fill", label: translate("网页表单") },
-  { value: "email_fill", label: translate("邮件投递") },
-  { value: "other", label: translate("其他方式") },
-];
+const deliveryMethodOptions: DialogSelectOption[] = (["manual", "platform_chat", "form_fill", "email_fill",
+  "referral", "headhunter", "offline", "other"] as const)
+  .map((value) => ({ value, label: deliveryLabel(value) }));
 
+// Without a saved job, company and role are kept as one; a linked job cannot be taken away again.
 const jdOptions = computed<DialogSelectOption[]>(() => [
-  { value: "", label: translate(props.requireReferences ? "请选择 JD" : "不关联") },
+  ...props.current?.jdId ? [] : [{ value: "", label: translate("不选，按填写的公司和岗位保存") }],
   ...jdSelectOptions(assets.available.value, model.value.jdId, props.current),
 ]);
 const resumeOptions = computed<DialogSelectOption[]>(() => [
-  { value: "", label: translate(props.requireReferences ? "请选择实际投递的简历" : "不关联") },
+  { value: "", label: translate("没有用到简历") },
   ...resumeSelectOptions(assets.available.value, props.current),
 ]);
+const withReferral = computed(() =>
+  model.value.deliveryMethod === "referral" || Boolean(model.value.referralCode));
 const resumeChoice = computed({
   get: () => resumeChoiceOf(model.value),
   set: (choice) => { Object.assign(model.value, resumeFieldsOf(choice)); },
@@ -61,7 +61,7 @@ const resumeChoice = computed({
     </label>
     <label>
       <span>{{ $t('投递时间') }}</span>
-      <input v-model="model.appliedAt" type="datetime-local" required />
+      <input v-model="model.appliedAt" type="datetime-local" max="9999-12-31T23:59" required />
     </label>
     <label>
       <span>{{ $t('投递方式') }}</span>
@@ -69,7 +69,7 @@ const resumeChoice = computed({
     </label>
     <div class="tracker-form-field">
       <label>
-        <span>{{ $t('关联 JD') }}</span>
+        <span>{{ $t('已保存的岗位') }}</span>
         <DialogSelect v-model="model.jdId" :options="jdOptions" />
       </label>
       <button class="tracker-form-add tracker-form-add-jd" type="button" @click="assets.jd.openCreate()">
@@ -89,6 +89,14 @@ const resumeChoice = computed({
     <p v-if="assets.error.value" class="tracker-dialog-error tracker-form-wide" role="alert">
       {{ assets.error.value }}
     </p>
+    <label :class="{ 'tracker-form-wide': !withReferral }">
+      <span>{{ $t('联系人') }}</span>
+      <input v-model="model.contact" maxlength="240" :placeholder="$t('招聘方、猎头或内推人')" />
+    </label>
+    <label v-if="withReferral">
+      <span>{{ $t('内推码') }}</span>
+      <input v-model="model.referralCode" maxlength="240" />
+    </label>
     <label class="tracker-form-wide">
       <span>{{ $t('岗位链接') }}</span>
       <input

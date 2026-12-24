@@ -1,25 +1,15 @@
-import { allowedApplicationTransitions, isTerminalApplicationStatus } from "../tracker/application-status.js";
+import { canTransitionApplication, isTerminalApplicationStatus } from "../tracker/application-status.js";
 import type { InterviewInput, InterviewRound } from "../tracker/child-types.js";
 import type { ApplicationStatus } from "../tracker/types.js";
 import { resolveInstant } from "../tracker/zoned-instant.js";
 
-/**
- * The steps from one status to another, as the Tracker allows them. An invitation often is the
- * first mail after 已投递, and the Tracker has no direct step from there to 面试中.
- */
+/** The step a mail asks for. The Tracker allows skipped stages, but never a step back. */
 export function mailStatusPath(from: ApplicationStatus, to: ApplicationStatus): ApplicationStatus[] {
   if (isTerminalApplicationStatus(from)) {
     throw new Error("这条投递已结束，不能由邮件重新打开。如果状态有误，请先在投递追踪里更正");
   }
-  const queue: ApplicationStatus[][] = [[]];
-  const seen = new Set<ApplicationStatus>([from]);
-  for (let path = queue.shift(); path; path = queue.shift()) {
-    for (const next of allowedApplicationTransitions(path.at(-1) ?? from)) {
-      if (next === to) return [...path, next];
-      if (!seen.has(next)) { seen.add(next); queue.push([...path, next]); }
-    }
-  }
-  throw new Error(`投递状态不能从 ${from} 变为 ${to}`);
+  if (!canTransitionApplication(from, to)) throw new Error(`投递状态不能从 ${from} 变为 ${to}`);
+  return [to];
 }
 
 /** Tells the same invitation, or a round that cannot be saved, before the user is asked. */

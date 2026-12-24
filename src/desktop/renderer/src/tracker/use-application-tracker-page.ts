@@ -1,11 +1,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 
-import type {
-  ApplicationRecord,
-  ApplicationStatus,
-  ApplicationUpdateInput,
-  ApplicationWriteProposal,
-} from "@desktop/types";
+import type { ApplicationJdOption, ApplicationRecord, ApplicationStatus } from "@desktop/types";
+import { jobsToApply } from "../../../../tracker/to-apply";
 import {
   applicationsInColumn,
   type TrackerViewMode,
@@ -14,6 +10,7 @@ import { sortApplications, useApplicationOrder } from "./application-order";
 import { linkedCalendarInterviews, releaseCalendarEvents } from "./calendar-release";
 import type { TrackerNavigationContext } from "./tracker-navigation";
 import { useApplicationTracker } from "./use-application-tracker";
+import { useRecordApplication } from "./use-record-application";
 import { useStatusChange } from "./use-status-change";
 
 export function useApplicationTrackerPage(
@@ -25,9 +22,6 @@ export function useApplicationTrackerPage(
   const query = ref("");
   const activeView = ref<TrackerViewMode>("board");
   const order = useApplicationOrder(activeView);
-  const createOpen = ref(Boolean(context()?.create));
-  const createProposal = ref<ApplicationWriteProposal>();
-  const correctionProposal = ref<ApplicationWriteProposal>();
   const transitionTarget = ref<ApplicationStatus>();
   const transitionApplication = ref<ApplicationRecord>();
   const deleteTarget = ref<ApplicationRecord>();
@@ -37,36 +31,39 @@ export function useApplicationTrackerPage(
   const filterCleared = ref(false);
   const asset = computed(() => filterCleared.value ? undefined : context()?.asset);
 
-  const filtered = computed(() => {
+  const found = (...texts: Array<string | undefined>) => {
     const value = query.value.trim().toLocaleLowerCase();
+    return !value || texts.some((text) => text?.toLocaleLowerCase().includes(value));
+  };
+  const filtered = computed(() => {
+    const only = asset.value;
     return sortApplications(tracker.applications.value.filter((application) => {
-      const only = asset.value;
       if (only?.kind === "jd" && application.jdId !== only.id) return false;
       if (only?.kind === "resume" && application.resumeId !== only.id) return false;
-      return !value || [application.companyName, application.roleName].some((text) =>
-        text.toLocaleLowerCase().includes(value),
-      );
+      return found(application.companyName, application.roleName);
     }), order.value);
   });
-  const createInitial = computed(() => {
-    if (context()?.create) return context()?.create;
-    if (asset.value?.kind === "jd") return { jdId: asset.value.id };
-    if (asset.value?.kind === "resume") return { resumeId: asset.value.id };
-    return undefined;
-  });
+  /** Saved jobs without an application; which resume they will get is still open. */
+  const toApply = computed<ApplicationJdOption[]>(() => asset.value?.kind === "resume" ? []
+    : jobsToApply(tracker.references.value.jds, tracker.applications.value).filter((job) =>
+      (!asset.value || job.id === asset.value.id) && found(job.company, job.title)));
+  const recording = useRecordApplication(tracker, () => context()?.create, () => asset.value);
 
-  onMounted(async () => { await tracker.load(); focusApplication(context()?.applicationId); });
+  onMounted(async () => { await tracker.load(); await focusApplication(context()?.applicationId); });
   // Watches the request, not the id: the same application can be asked for twice.
   watch(context, (request) => {
     filterCleared.value = false;
-    focusApplication(request?.applicationId);
+    if (request?.create) recording.openCreate(request.create);
+    void focusApplication(request?.applicationId);
   });
-  // A job or resume saved elsewhere since the tracker was opened belongs in the form too.
-  watch(createOpen, (open) => { if (open) void tracker.loadReferences(); });
 
-  function focusApplication(applicationId?: string): void {
+  async function focusApplication(applicationId?: string): Promise<void> {
     if (!applicationId) return;
-    const target = tracker.applications.value.find((item) => item.id === applicationId);
+    const find = () => tracker.applications.value.find((item) => item.id === applicationId);
+    // One recorded a moment ago on another page may not be listed yet.
+    if (!find()) await tracker.refresh();
+    const target = find();
+    if (context()?.applicationId !== applicationId) return;
     // A link to a deleted application must not close what is open.
     if (!target) return;
     tracker.selected.value = target;
@@ -77,15 +74,11 @@ export function useApplicationTrackerPage(
     return applicationsInColumn(filtered.value, statuses);
   }
 
-  function prepareTransition(application: ApplicationRecord, target: ApplicationStatus): void {
-    transitionApplication.value = application;
-    transitionTarget.value = target;
-  }
-
   async function confirmTransition(reason: string | null): Promise<void> {
     if (!transitionApplication.value || !transitionTarget.value) return;
     try {
       await tracker.transition(transitionApplication.value, transitionTarget.value, reason);
+      statusChange.superseded(transitionApplication.value.id);
       transitionApplication.value = undefined;
       transitionTarget.value = undefined;
       await reloadChildren();
@@ -93,9 +86,17 @@ export function useApplicationTrackerPage(
   }
 
   const statusChange = useStatusChange({
-    advance: prepareTransition,
-    save: async (application, target, reason, correction) => {
-      await tracker.transition(application, target, reason, correction);
+    find: (id) => tracker.applications.value.find((item) => item.id === id),
+    ask: (application, target) => {
+      transitionApplication.value = application;
+      transitionTarget.value = target;
+    },
+    save: tracker.transition,
+    saved: async ([first], target) => {
+      // The terms are at hand when the offer comes; the form can be closed and filled in later.
+      if (target === "offer") {
+        recording.offerTarget.value = tracker.applications.value.find((item) => item.id === first?.id);
+      }
       await reloadChildren();
     },
   });
@@ -103,43 +104,6 @@ export function useApplicationTrackerPage(
   function dropApplication(id: string, statuses: readonly ApplicationStatus[]): void {
     const application = tracker.applications.value.find((item) => item.id === id);
     if (application) statusChange.drop(application, statuses);
-  }
-
-  async function updateSelected(changes: ApplicationUpdateInput): Promise<void> {
-    const current = tracker.selected.value;
-    if (!current) return;
-    try {
-      const merged = await tracker.reconcile(current, changes);
-      if (current.jdId !== changes.jdId || current.resumeId !== changes.resumeId
-        || (current.resumeFileId ?? null) !== (changes.resumeFileId ?? null)) {
-        correctionProposal.value = await tracker.prepareUpdate(current.id, merged);
-      } else {
-        await tracker.update(current.id, merged);
-      }
-    } catch { /* keep editor open */ }
-  }
-
-  async function prepareCreate(
-    input: Parameters<typeof tracker.prepareCreate>[0],
-  ): Promise<void> {
-    try {
-      createProposal.value = await tracker.prepareCreate(input);
-    } catch { /* keep form open */ }
-  }
-
-  async function executeCreate(proposalId: string): Promise<void> {
-    try {
-      tracker.selected.value = await tracker.executeProposal(proposalId);
-      createProposal.value = undefined;
-      createOpen.value = false;
-    } catch { /* keep proposal open */ }
-  }
-
-  async function executeCorrection(proposalId: string): Promise<void> {
-    try {
-      tracker.selected.value = await tracker.executeProposal(proposalId);
-      correctionProposal.value = undefined;
-    } catch { /* keep proposal open */ }
   }
 
   async function requestDelete(application: ApplicationRecord): Promise<void> {
@@ -161,32 +125,25 @@ export function useApplicationTrackerPage(
   }
 
   return {
+    ...recording,
     activeView,
     applicationsFor,
     asset,
     clearFilter: () => { filterCleared.value = true; },
     confirmDelete,
     confirmTransition,
-    correctionProposal,
-    createInitial,
-    createOpen,
-    createProposal,
     deleteTarget,
     dropApplication,
-    executeCorrection,
-    executeCreate,
     filtered,
     linkedInterviews,
     notice,
     order,
-    prepareCreate,
-    prepareTransition,
     query,
     requestDelete,
     statusChange,
+    toApply,
     tracker,
     transitionApplication,
     transitionTarget,
-    updateSelected,
   };
 }

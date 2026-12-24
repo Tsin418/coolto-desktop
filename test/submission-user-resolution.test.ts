@@ -104,6 +104,17 @@ test("已投递 links the record the user already added by hand instead of faili
   assert.equal(value.applications.length, 1);
 });
 
+test("已投递 links a record added by hand without naming the resume", async () => {
+  const value = await heldSubmission();
+  const createdAt = new Date().toISOString();
+  value.applications.push(
+    { id: "other-resume", jdId: "jd-1", resumeId: "resume-2", createdAt } as ApplicationRecord,
+    { id: "manual-1", jdId: "jd-1", resumeId: null, createdAt } as ApplicationRecord,
+  );
+  assert.equal((await value.resolution.resolve(value.intent.id, "submitted")).applicationId, "manual-1");
+  assert.equal(value.applications.length, 2);
+});
+
 test("a failed tracker write keeps the entry, so the user can try again", async () => {
   const value = await heldSubmission({ trackerWriteFailures: 1 });
   await assert.rejects(value.resolution.resolve(value.intent.id, "submitted"), /Tracker 写入失败/u);

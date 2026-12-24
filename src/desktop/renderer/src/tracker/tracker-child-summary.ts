@@ -1,6 +1,7 @@
 import type { ApplicationNote, InterviewRound, Reminder, TrackerChildProposal } from "@desktop/types";
 import { isIanaTimeZone, wallTimeOf } from "../../../../tracker/zoned-instant.js";
-import { localeCode, translate, translateFormat } from "../i18n/locale";
+import { translate, translateFormat } from "../i18n/locale";
+import { dayTime } from "./schedule-time";
 import {
   INTERVIEW_STATUS_LABELS,
   INTERVIEW_TYPE_LABELS,
@@ -13,7 +14,7 @@ export interface SummaryRow { label: string; value: string; before?: string }
 /** An interview's time on this computer's clock, plus the clock it was entered on if that differs. */
 export function interviewTimeLabel(item: Pick<InterviewRound, "scheduledAt" | "timezone">): string {
   if (!item.scheduledAt) return translate("时间待定");
-  const local = new Date(item.scheduledAt).toLocaleString(localeCode());
+  const local = dayTime(item.scheduledAt);
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!isIanaTimeZone(item.timezone) || item.timezone === here) return local;
   const there = wallTimeOf(item.scheduledAt, item.timezone);
@@ -55,7 +56,7 @@ function rowsOf(proposal: TrackerChildProposal, record: object): SummaryRow[] {
   const item = record as Reminder;
   return [
     row("提醒内容", item.title),
-    row("提醒时间", new Date(item.remindAt).toLocaleString(localeCode())),
+    row("提醒时间", dayTime(item.remindAt)),
     row("状态", REMINDER_STATUS_LABELS[item.status]),
   ];
 }

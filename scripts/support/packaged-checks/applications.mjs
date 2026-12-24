@@ -8,23 +8,25 @@ import { approve, ask, CARD, savedFile } from "./common.mjs";
 import { localMinute, nextMinute } from "./page-reading.mjs";
 
 const detail = "window.coolto.applications.list().then(({ items: [item] }) => window.coolto.tracker.detail(item.id))";
+/** An application; the cards of the first column are jobs that were not applied for. */
+const CARD_ON_BOARD = ".tracker-card[draggable]";
 const REMINDER = "打包检查：准备面试";
 
 /** The application names the job and the resume that were really used, and freezes the resume. */
 export async function recordApplication({ app }) {
   await app.click("投递追踪");
-  await app.click("记录投递");
-  for (const [field, text] of [["关联 JD", COMPANY], ["投递简历", "后端开发工程师"]]) {
-    await app.click(`.tracker-form-field:has(.tracker-form-add-${field === "关联 JD" ? "jd" : "file"}) .dialog-select-trigger`);
+  // The card of a saved job has a button with the same words.
+  await app.click(".tracker-view-header .primary-button");
+  for (const [button, text] of [["jd", COMPANY], ["file", "后端开发工程师"]]) {
+    await app.click(`.tracker-form-field:has(.tracker-form-add-${button}) .dialog-select-trigger`);
     await app.click({ css: ".dialog-select-option", text });
   }
-  await app.click("检查投递信息");
-  await app.click("确认并保存");
+  await app.click(".tracker-create-dialog .primary-button");
   const saved = await app.until("the saved application", "window.coolto.applications.list().then(({ items: [item] }) => item)");
   if (saved.companyName !== COMPANY || !saved.jdId || !saved.resumeId || !saved.resumeContentHashSnapshot) {
     throw new Error(`The application lacks its job or resume: ${JSON.stringify(saved)}`);
   }
-  await app.until("the card on the board", `document.querySelector('.tracker-card')?.innerText.includes(${JSON.stringify(COMPANY)})`);
+  await app.until("the card on the board", `document.querySelector('${CARD_ON_BOARD}')?.innerText.includes(${JSON.stringify(COMPANY)})`);
 }
 
 export async function interviewFromMail(run) {
@@ -47,14 +49,13 @@ export async function interviewFromMail(run) {
 export async function setReminder(run) {
   const { app } = run;
   await app.click("投递追踪");
-  await app.click(".tracker-card-open");
+  await app.click(`${CARD_ON_BOARD} .tracker-card-open`);
   await app.click("日程");
   await app.click("添加提醒");
   await app.fill(".tracker-child-editor input[maxlength='240']", REMINDER);
   run.reminderDue = nextMinute(new Date());
   await app.setValue(".tracker-child-editor input[type=datetime-local]", localMinute(run.reminderDue));
-  await app.click("检查并继续");
-  await app.click("确认并保存");
+  await app.click(".tracker-child-editor .primary-button");
   const saved = await app.until("the reminder", `${detail}.then((found) => found.reminders[0])`);
   if (Date.parse(saved.remindAt) !== run.reminderDue.getTime()) {
     throw new Error(`Set for ${run.reminderDue.toISOString()}, saved was ${saved.remindAt}`);

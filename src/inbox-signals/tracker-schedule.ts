@@ -1,11 +1,10 @@
 import type { InterviewRound, Reminder } from "../tracker/child-types.js";
+import { interviewClashes } from "../tracker/interview-clash.js";
 import type { ApplicationRecord } from "../tracker/types.js";
 import { isTerminalApplicationStatus } from "../tracker/application-status.js";
 import { isIanaTimeZone, resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
 import { addDays } from "./mail-date-words.js";
 import type { TrackerReferences } from "./tracker-references.js";
-
-const HOUR = 3_600_000;
 
 /** One thing the user has to be at or to do, as the Agent reads it out. */
 export interface ScheduleEntry {
@@ -75,29 +74,24 @@ export function trackerSchedule(
   return entries.sort((left, right) => order(left.instant) - order(right.instant)).map(({ entry }) => entry);
 }
 
-/** Other interviews that overlap with this one, or start within the hour, as the card shows them. */
-export function interviewClashes(
+/** The other employers whose interviews the tracker warns about next to this one, as the card shows them. */
+export function clashLines(
   source: Pick<ScheduleSource, "applications" | "interviews">,
-  next: Pick<InterviewRound, "scheduledAt" | "timezone" | "durationMinutes" | "status">, exceptId: string | null,
+  next: Pick<InterviewRound, "scheduledAt" | "timezone" | "durationMinutes" | "status">,
+  current: { interviewId: string | null; applicationId: string | null },
 ): string[] {
-  const start = instantOf(next);
-  if (next.status !== "scheduled" || !Number.isFinite(start)) return [];
-  const names = new Map(source.applications.map((item) => [item.id, item]));
-  return source.interviews.flatMap((round) => {
-    const other = instantOf(round);
-    const application = names.get(round.applicationId);
-    if (round.id === exceptId || round.status !== "scheduled" || !application || !Number.isFinite(other)) return [];
-    if (other >= start + length(next) || start >= other + length(round)) return [];
-    return [`${application.companyName} · ${application.roleName} · ${clock(other, round.timezone)} (${round.timezone})`];
+  if (next.status !== "scheduled") return [];
+  // An employer who said no takes nobody's time.
+  const names = new Map(source.applications.filter((item) => item.status !== "rejected").map((item) => [item.id, item]));
+  const slot = {
+    ...next, ...current.interviewId ? { id: current.interviewId } : {},
+    ...current.applicationId ? { applicationId: current.applicationId } : {},
+  };
+  return interviewClashes(slot, source.interviews.filter((item) => names.has(item.applicationId))).map(({ interview }) => {
+    const { companyName, roleName } = names.get(interview.applicationId)!;
+    const at = clock(resolveInstant(interview.scheduledAt!, interview.timezone), interview.timezone);
+    return `${companyName} · ${roleName} · ${at} (${interview.timezone})`;
   });
-}
-
-function instantOf(round: Pick<InterviewRound, "scheduledAt" | "timezone">): number {
-  return round.scheduledAt && isIanaTimeZone(round.timezone) ? resolveInstant(round.scheduledAt, round.timezone) : Number.NaN;
-}
-
-function length(round: Pick<InterviewRound, "durationMinutes">): number {
-  return Math.max(HOUR, (round.durationMinutes ?? 0) * 60_000);
 }
 
 function clock(instant: number, timezone: string): string {

@@ -112,10 +112,14 @@ test("update and transition payloads exclude server-owned fields", () => {
 
 test("status contract matches backend legal edges and terminal states", () => {
   assert.deepEqual(allowedApplicationTransitions("applied"), [
-    "screening", "rejected", "no_response",
+    "screening", "interviewing", "offer", "rejected", "no_response",
+  ]);
+  // Employers skip steps, and some answer after the user gave up on them.
+  assert.deepEqual(allowedApplicationTransitions("no_response"), [
+    "screening", "interviewing", "offer", "rejected",
   ]);
   assert.equal(canTransitionApplication("screening", "interviewing"), true);
-  assert.equal(canTransitionApplication("applied", "offer"), false);
+  assert.equal(canTransitionApplication("interviewing", "screening"), false);
   assert.equal(canTransitionApplication("interviewing", "interviewing"), true);
   assert.equal(isTerminalApplicationStatus("offer"), true);
 });

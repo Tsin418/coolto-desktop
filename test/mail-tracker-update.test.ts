@@ -97,7 +97,7 @@ test("an invitation moves the right application to 面试中 and adds the interv
   assert.deepEqual(value.writes, [], "nothing is written before the approval");
   const { rows, notes } = card(view);
   assert.equal(rows["岗位"], "星河科技（虚构） · 后端开发工程师");
-  assert.equal(rows["投递状态"], "applied → screening → interviewing");
+  assert.equal(rows["投递状态"], "applied → interviewing");
   assert.equal(rows["邮件中的时间"], "12月28日（周一）下午2点");
   assert.equal(rows["时间"], "2026-12-28 14:00");
   assert.equal(rows["时区"], "Asia/Shanghai");
@@ -106,11 +106,10 @@ test("an invitation moves the right application to 面试中 and adds the interv
   assert.deepEqual(notes, ["原文没有写明时区，这里按这台电脑的时区计算。"]);
 
   await value.service.execute(view.id);
-  assert.deepEqual(value.writes, ["screening", "interviewing"].map((status) =>
-    `${status}: 恭喜您通过后端开发工程师的简历筛选`).concat("interview"));
+  assert.deepEqual(value.writes, ["interviewing: 恭喜您通过后端开发工程师的简历筛选", "interview"]);
   assert.equal(value.rounds[0]!.scheduledAt, "2026-12-28T06:00:00.000Z");
   await value.service.execute(view.id);
-  assert.equal(value.writes.length, 3, "a repeated approval writes nothing");
+  assert.equal(value.writes.length, 2, "a repeated approval writes nothing");
 });
 
 test("facts must stand in the mail: quotes, link, interviewer and time zone", async () => {

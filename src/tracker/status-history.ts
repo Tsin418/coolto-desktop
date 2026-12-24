@@ -1,7 +1,7 @@
 import type { ApplicationStatusEvent } from "./child-types.js";
 import type { ApplicationRecord, ApplicationStatus } from "./types.js";
 
-/** How far along the flow a status is; a transition never goes back (application-status.ts). */
+/** How far along the flow a status is; only an answer after 无回应 goes back (application-status.ts). */
 const STAGE: Readonly<Record<ApplicationStatus, number>> = {
   applied: 0, screening: 1, interviewing: 2, offer: 3, rejected: 3, no_response: 3,
 };
@@ -20,6 +20,21 @@ export function compareStatusEvents(
     stage(left.fromStatus) - stage(right.fromStatus) ||
     stage(left.toStatus) - stage(right.toStatus) ||
     left.id.localeCompare(right.id);
+}
+
+/**
+ * The steps that still stand, oldest first. A correction replaces the step it corrects; one that
+ * goes back to an earlier status takes back everything since, as if none of it had happened.
+ */
+export function standingStatusEvents(events: readonly ApplicationStatusEvent[]): ApplicationStatusEvent[] {
+  const steps: ApplicationStatusEvent[] = [];
+  for (const event of [...events].sort(compareStatusEvents)) {
+    const left = event.correction ? steps.map((step) => step.fromStatus).lastIndexOf(event.toStatus) : -1;
+    if (left >= 0) { steps.length = left; continue; }
+    if (event.correction) steps.pop();
+    steps.push(event);
+  }
+  return steps;
 }
 
 export function statusHistoryConsistent(

@@ -37,7 +37,7 @@ test("the tracker shows the reason in the user's language, not Electron's IPC wr
   const detail = (await load("use-application-tracker-detail")).useApplicationTrackerDetail();
   await detail.load("app-a");
   assert.equal(detail.error.value, "Invalid date and time");
-  await detail.reviewInterview(undefined, { roundNumber: 1 });
+  await detail.saveInterview(undefined, { roundNumber: 1 });
   assert.equal(detail.error.value, "Interview round 1 already exists");
 
   const recovery = (await load("use-tracker-sync-recovery")).useTrackerSyncRecovery(async () => undefined);

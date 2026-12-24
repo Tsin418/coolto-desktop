@@ -67,8 +67,8 @@ export const onboardingMessages: Record<string, string> = {
   "在投递追踪里查看刚才的记录": "See the sample application in the tracker",
   "点击 Nova Labs 示例投递卡片查看详情。":
     "Open the Nova Labs sample application to see its details.",
-  "以后可以在这里用看板、时间轴和日历跟进进度。":
-    "Follow your progress here with the board, timeline and calendar.",
+  "以后可以在这里用看板和日历跟进进度。":
+    "Follow your progress here with the board and calendar.",
   "继续下一步": "Continue",
   "全流程体验完成": "Full workflow tour complete",
   "确认后立即清理全部示例数据和临时文件，只保留这条引导对话。":

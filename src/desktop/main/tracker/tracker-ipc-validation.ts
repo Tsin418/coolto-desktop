@@ -29,14 +29,16 @@ export function requiredId(value: unknown, label: string): string {
 export function childRequest(value: unknown, valueFields: readonly string[]): {
   applicationId?: string | undefined;
   id?: string | undefined;
+  advance?: true | undefined;
   value: Record<string, unknown>;
 } {
-  const outer = strictRecord(value, ["applicationId", "id", "value"], "Tracker 请求");
+  const outer = strictRecord(value, ["applicationId", "id", "value", "advance"], "Tracker 请求");
   const inner = strictRecord(outer.value, valueFields, "Tracker 内容");
   return {
     applicationId: outer.applicationId === undefined
       ? undefined : requiredId(outer.applicationId, "applicationId"),
     id: outer.id === undefined ? undefined : requiredId(outer.id, "id"),
+    ...(outer.advance === true ? { advance: true as const } : {}),
     value: inner,
   };
 }
