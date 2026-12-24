@@ -71,7 +71,7 @@ const pictures = ref<InstanceType<typeof JdPicture>>();
 const linkInput = ref<HTMLInputElement>();
 const titleInput = ref<HTMLInputElement>();
 const companyInput = ref<HTMLInputElement>();
-const { original, closed, typedIn, fillFrom, onPaste, onDrop, useOriginal } = useJdTextInput({
+const { original, closed, typedIn, fillFrom, onPaste, onRepeat, onDrop, useOriginal } = useJdTextInput({
   form, typed, source, editing: Boolean(props.jd), seed: props.seed,
   pictures, textInput, titleInput, companyInput, saveButton,
 });
@@ -135,6 +135,7 @@ function closeFromOutside(): void {
       role="dialog"
       aria-modal="true"
       aria-labelledby="jd-dialog-title"
+      @paste="onRepeat"
       @submit.prevent="proposal ? emit('confirm') : emit('save', toJdFormInput(form), rest)"
     >
       <template v-if="proposal && duplicate">

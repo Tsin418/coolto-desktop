@@ -60,3 +60,10 @@ function describesAJob(text: string): boolean {
   const hints = readJdTextHints(text);
   return Boolean(hints.title && hints.location && /招|聘|薪|k\b|hiring|salary|requirements/iu.test(text));
 }
+
+/** A second Ctrl+V lands in the name field the cursor went to; a whole page is no name. */
+export function repeatsSeed(seed: JdSeed | undefined, pasted: string): boolean {
+  const same = (value: string) => value.replace(/\r\n?/gu, "\n").trim();
+  const first = seed ? same(seed.original ?? seed.rawText) : "";
+  return first.includes("\n") && same(pasted) === first;
+}

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { payInPosting } from "../src/apply/posting-delivery.js";
 import { fromHtmlFormat } from "../src/desktop/main/jd-library/pasted-source.js";
-import { seedFromText } from "../src/desktop/renderer/src/paste-job/paste-seed.js";
+import { repeatsSeed, seedFromText } from "../src/desktop/renderer/src/paste-job/paste-seed.js";
 import { readPastedPage } from "../src/jd/page/pasted-page.js";
 
 /** Made-up pages whose shape once saved the wrong job, lost the description or held the window still. */
@@ -70,4 +70,12 @@ test("a very long paste is left alone at once", async () => {
 
 test("an address cut off with the notes of the clipboard is not believed", () => {
   assert.equal(fromHtmlFormat(Buffer.from("Version:0.9\r\nSourceURL:https://jobs.example.com/positions/2026")), undefined);
+});
+
+test("the same page pasted again is told apart from a name or a link pasted into a field", () => {
+  const seed = { rawText: "测试工程师\n任职要求", original: "首页\n测试工程师\n任职要求" };
+  assert.ok(repeatsSeed(seed, "首页\r\n测试工程师\r\n任职要求\r\n"));
+  assert.ok(!repeatsSeed(seed, "青橙软件"));
+  assert.ok(!repeatsSeed({ rawText: "https://jobs.example.com/a/1234" }, "https://jobs.example.com/a/1234"));
+  assert.ok(!repeatsSeed(undefined, "首页\n测试工程师"));
 });

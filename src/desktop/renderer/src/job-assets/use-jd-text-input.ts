@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref, type Ref } from "vue";
 
 import { desktopApi } from "../lib/desktop-api";
-import { seedFromText, type JdSeed } from "../paste-job/paste-seed";
+import { repeatsSeed, seedFromText, type JdSeed } from "../paste-job/paste-seed";
 import { emptyJdForm, fillFromText, type JdFormField, type JdFormModel } from "./jd-form";
 import type { useJdSource } from "./use-jd-source";
 
@@ -88,6 +88,11 @@ export function useJdTextInput(options: {
     else if (!form.value.company.trim()) options.companyInput.value?.focus();
   }
 
+  function onRepeat(event: ClipboardEvent): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    if (repeatsSeed(options.seed, event.clipboardData?.getData("text/plain") ?? "")) event.preventDefault();
+  }
+
   function onDrop(event: DragEvent): void {
     if (!editing && pictures.value?.take(event.dataTransfer?.files)) event.preventDefault();
   }
@@ -107,5 +112,5 @@ export function useJdTextInput(options: {
     else void focusNext();
   });
 
-  return { original, closed, typedIn, fillFrom, onPaste, onDrop, useOriginal };
+  return { original, closed, typedIn, fillFrom, onPaste, onRepeat, onDrop, useOriginal };
 }
