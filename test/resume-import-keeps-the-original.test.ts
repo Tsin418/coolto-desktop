@@ -162,6 +162,9 @@ test("figures and dates that are not in the file are named on the card and to th
   const [warning, ...others] = chat.approvals.listPending().at(-1)!.preview.warnings!;
   assert.equal(others.length, 0);
   assert.match(warning!, /“Software Engineer”.*请核对：.*40.*2020-05/u);
+  // The warning stands above the buttons, below all the texts; the first rows say it as well.
+  const row = chat.approvals.listPending().at(-1)!.preview.summary.find(({ label }) => label === "数字和日期");
+  assert.equal(row?.value, "有的不在原文件里，请核对");
   setLocale("en-US");
   try { assert.doesNotMatch(translateSentences(warning!), /\p{Script=Han}/u); } finally { setLocale("zh-CN"); }
 });
@@ -173,6 +176,17 @@ test("the card for what is still to be retried does not offer to keep the file a
   assert.equal(originalLine(retry), "已在原始简历里，不重复保存");
   assert.equal(retry.preview.items!.length, 1);
   assert.equal((await chat.originals.list()).length, 1);
+});
+
+test("the card names only what it saves", async (context) => {
+  const chat = await chatWith(context, pdfOf([textPage(RESUME_LINES)]));
+  const profile = { fullName: { value: "Alice Chen" } };
+  assert.match((await chat.prepare({ profile })).description, /：原件、个人信息和经历。/u);
+  assert.match((await chat.prepare()).description, /：原件和经历。/u);
+  const again = await chatWith(context, pdfOf([textPage(RESUME_LINES)]), { known: ["Software Engineer"] });
+  const card = await again.prepare({ profile, candidates: CANDIDATES.slice(0, 1) });
+  assert.match(card.description, /：原件和个人信息。/u);
+  assert.equal(card.title, "导入个人资料");
 });
 
 test("a refused card stores nothing", async (context) => {

@@ -11,6 +11,13 @@ export const intakeMessages: Record<string, string> = {
   "已在原始简历里，不重复保存": "Already among your original resumes; not saved twice",
   "原始简历已满 10 份，这次不保存": "Not saved: you already keep 10 original resumes",
   "文字": "Text",
+  "接受后会保存到本机：原件和经历。原件不改动，可以直接拿去投。":
+    "Saved on this computer once you accept: the file and your experiences. The file stays as it is and is ready to apply with.",
+  "接受后会保存到本机：原件和个人信息。原件不改动，可以直接拿去投。":
+    "Saved on this computer once you accept: the file and your profile. The file stays as it is and is ready to apply with.",
+  "导入个人资料": "Import profile details",
+  "数字和日期": "Numbers and dates",
+  "有的不在原文件里，请核对": "Some are not in the file, please check",
   "本机识别，请核对": "Recognized on this computer, please check",
   "这份文件的文字由本机识别，可能有错字。请核对姓名、电话、日期和数字。":
     "The text of this file was recognized on this computer and may have mistakes. Check names, phone numbers, dates and figures.",
