@@ -33,6 +33,17 @@ export function persistEveryTurn(
   });
 }
 
+/** The last save of a run. Noted at once, as a quit may already wait right behind it. */
+export function saveOutcome(
+  context: ConversationAgentContext, persistence: AgentRunPersistence, save: () => Promise<ConversationDetail>,
+): Promise<ConversationDetail> {
+  return persistence.enqueue(async () => {
+    const detail = await save();
+    context.outcomeSaved = true;
+    return detail;
+  });
+}
+
 /**
  * Saves the sent message before anything slow or fallible starts. False when the
  * disk refused: the run still answers, and its final save tries again.
@@ -71,6 +82,7 @@ export async function runAgentPrompt(options: {
   const { conversationId } = input;
   const waits = options.onWaiting !== undefined && options.runGate.isBusyElsewhere(conversationId);
   if (!waits) options.runGate.begin(conversationId);
+  delete context.outcomeSaved;
   // Compaction's summary and agent.prompt() (right before the model) honor it.
   const unbindStop = context.agent.bindRunSignal(stop);
   traces.start(conversationId, readConfig().modelId);
@@ -101,7 +113,7 @@ export async function runAgentPrompt(options: {
     const lastAssistant = messages.findLast((message) => message.role === "assistant");
     const completed = lastAssistant
       ? { timestamp: lastAssistant.timestamp, completedAt: new Date().toISOString() } : undefined;
-    return await persistence.enqueue(() => conversations.saveMessages(
+    return await saveOutcome(context, persistence, () => conversations.saveMessages(
       conversationId, messages, unsaved?.attachments, unsaved?.timestamp, completed,
       withEmptyReply(createRunTerminalForContext(context, stop.aborted), messages),
     ));
@@ -110,7 +122,7 @@ export async function runAgentPrompt(options: {
     if (isAgentRunCancelled(error)) {
       // Stopped before the model started: nothing ran, only the user's message was added.
       traces.recordStopReason(conversationId, "cancelled");
-      return await persistence.enqueue(() => conversations.saveMessages(
+      return await saveOutcome(context, persistence, () => conversations.saveMessages(
         conversationId, context.agent.getMessages(), unsaved?.attachments, unsaved?.timestamp, undefined,
         createRunTerminalForContext(context, true),
       ));

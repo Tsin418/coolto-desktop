@@ -48,6 +48,8 @@ export interface ConversationAgentContext {
   currentUserMessage: CurrentUserMessage;
   /** What the user sent for the active run; saved before the model sees it. */
   sentMessage?: UserMessage;
+  /** The latest run has its answer and outcome on the disk; a quit has nothing to add to them. */
+  outcomeSaved?: true;
   compaction?: CompactionDependencies;
   activeEdit?: {
     /** Only while the user has asked for a fuller page: the best usable version so far. */

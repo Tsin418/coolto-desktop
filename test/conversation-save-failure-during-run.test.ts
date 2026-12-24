@@ -140,6 +140,46 @@ test("quitting while an answer is written keeps what arrived and offers to conti
   assert.equal(detail.lastRun?.status, "completed");
 });
 
+test("quitting while the finished answer is saved does not call it unfinished", async () => {
+  const { agent } = fauxAgent([reply("好的")]);
+  const store = newConversationStore();
+  const { id } = await store.create();
+  const saving = Promise.withResolvers<void>();
+  const disk = Promise.withResolvers<void>();
+  const save = store.saveMessages.bind(store);
+  store.saveMessages = async (...args: Parameters<Save>) => {
+    if (args[5]?.status === "completed") { saving.resolve(); await disk.promise; }
+    return save(...args);
+  };
+  const runtime = conversationRuntime(() => contextFor(agent), store);
+  const run = runtime.prompt({ conversationId: id, text: "这个岗位适合我吗" });
+  await saving.promise;
+  const quitting = runtime.flushPending();
+  disk.resolve();
+  await Promise.all([quitting, run]);
+  const saved = await newConversationStore().get(id);
+  assert.deepEqual(saved.messages.map(({ content }) => content), ["这个岗位适合我吗", "好的"]);
+  assert.equal(saved.lastRun?.status, "completed");
+});
+
+test("quitting during the second answer keeps that part, also after a first one that was saved whole", async () => {
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const { agent } = fauxAgent([reply("好的"),
+    async () => { entered.resolve(); await gate.promise; return fauxAssistantMessage("再说一遍"); }]);
+  const store = newConversationStore();
+  const { id } = await store.create();
+  const context = contextFor(agent);
+  const runtime = conversationRuntime(() => context, store);
+  await runtime.prompt({ conversationId: id, text: "这个岗位适合我吗" });
+  const run = runtime.prompt({ conversationId: id, text: "为什么" });
+  await entered.promise;
+  await runtime.flushPending();
+  assert.equal((await newConversationStore().get(id)).lastRun?.status, "failed");
+  gate.resolve();
+  await run;
+});
+
 test("a run started by an approval is saved after every turn", async () => {
   const executors = new ActionExecutorRegistry();
   executors.register(BROWSER_WRITE_ACCESS_ACTION_TYPE, { execute: async () => assert.fail("not accepted") });
