@@ -159,3 +159,12 @@ test("files that cannot be restored say why, and leave the workspace alone", asy
   await assert.rejects(service.open(chosen!.restoreId, "not the passphrase"), /密码不正确/u);
   assert.ok((await service.open(chosen!.restoreId, PASSPHRASE)).counts.length > 0);
 });
+
+test("a writing style already chosen here is not replaced by the preference in the file", async () => {
+  const other = await openWorkspace();
+  const own = await other.profiles.getUserProfile();
+  other.profiles.enqueueUpdate(other.profiles.currentEntity(), { ...own, resumeStyle: "restrained" });
+  const counts = await restoreFrom(other, file);
+  assert.deepEqual([counts.preference.added, counts.preference.existing], [0, 1]);
+  assert.equal((await other.preferences.listPreferences()).length, 0);
+});

@@ -81,5 +81,7 @@ test("any part of the window can open the dialog at a field, and stops being hea
 test("the dialog acts on the request and the shell passes it on", () => {
   const read = (name: string) => readFileSync(new URL(`../src/desktop/renderer/src/${name}`, import.meta.url), "utf8");
   assert.match(read("App.vue"), /<ProfileDialog[^>]*:request="profileRequest"/u);
-  assert.match(read("components/ProfileDialog.vue"), /if \(props\.request\?\.field\) return beginEdit\(props\.request\.field\)/u);
+  const dialog = read("components/ProfileDialog.vue");
+  assert.match(dialog, /if \(props\.request\?\.field\) form\.value\?\.focusField\(props\.request\.field\)/u);
+  assert.match(dialog, /:contact-required="Boolean\(request\?\.field\)"/u);
 });

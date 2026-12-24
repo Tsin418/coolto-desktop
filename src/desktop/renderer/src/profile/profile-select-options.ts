@@ -12,6 +12,8 @@ import {
 } from "../../../../profile/profile-defaults";
 import type { ProfileFormDraft } from "./profile-form";
 import { careerStageText, languageText, resumeStyleText } from "./profile-text";
+import { PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels";
+import { PROFILE_BULLET_STYLES, PROFILE_WORK_MODES } from "../../../../profile/profile-extras";
 
 export function useProfileSelectOptions(
   draft: Ref<ProfileFormDraft | null | undefined>,
@@ -19,6 +21,8 @@ export function useProfileSelectOptions(
   careerStageOptions: ComputedRef<DialogSelectOption[]>;
   languageOptions: ComputedRef<DialogSelectOption[]>;
   resumeStyleOptions: ComputedRef<DialogSelectOption[]>;
+  workModeOptions: ComputedRef<DialogSelectOption[]>;
+  bulletStyleOptions: ComputedRef<DialogSelectOption[]>;
 } {
   const careerStageOptions = computed<DialogSelectOption[]>(() => {
     const value = draft.value;
@@ -53,5 +57,13 @@ export function useProfileSelectOptions(
     return options;
   });
 
-  return { careerStageOptions, languageOptions, resumeStyleOptions };
+  const choices = (values: readonly string[]) => computed<DialogSelectOption[]>(() => [
+    { value: "", label: translate("未设置") },
+    ...values.map((value) => ({ value, label: translate(PREFERENCE_VALUE_LABELS[value] ?? value) })),
+  ]);
+
+  return {
+    careerStageOptions, languageOptions, resumeStyleOptions,
+    workModeOptions: choices(PROFILE_WORK_MODES), bulletStyleOptions: choices(PROFILE_BULLET_STYLES),
+  };
 }

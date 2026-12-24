@@ -10,7 +10,7 @@ const AUTOMATED_SUITES = [
     files: [
       "test/phase-2-checklist-automation.test.ts",
       "test/dialog-select-contract.test.ts",
-      "test/preference-dialog-ui-contract.test.ts",
+      "test/profile-form-saves-at-once.test.ts",
     ],
   },
   {
@@ -27,7 +27,6 @@ const AUTOMATED_SUITES = [
   {
     checklist: "A2 Preference 逻辑与 Outbox",
     files: [
-      "test/preference-form.test.ts",
       "test/preference-app.test.ts",
     ],
   },

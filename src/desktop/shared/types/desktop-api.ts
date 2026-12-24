@@ -80,7 +80,6 @@ import type { DataRecoveryDesktopApi } from "./data-recovery.js";
 import type { DataRestoreDesktopApi } from "./data-restore.js";
 import type { LocalClearResultView, PrivacyDesktopApi } from "./privacy.js";
 import type { AiProviderDesktopApi } from "./ai-provider.js";
-import type { PreferenceDesktopApi } from "./preferences.js";
 import type { AnswersDesktopApi } from "./answers.js";
 import type { MaterialApi } from "./material.js";
 import type { OriginalFilesDesktopApi } from "./original-files.js";
@@ -167,7 +166,6 @@ export interface DesktopApi {
     prepareAcceptServer(): Promise<ProfileWriteProposal>;
     executeProposal(proposalId: string): Promise<UserProfile>;
   };
-  preferences: PreferenceDesktopApi;
   answers: AnswersDesktopApi;
   material: MaterialApi;
   originalFiles: OriginalFilesDesktopApi;

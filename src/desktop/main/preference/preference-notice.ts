@@ -2,6 +2,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
 import { resolvePreferences } from "../../../preference/resolution.js";
 import type { PreferenceResolutionApplied, PreferenceValueV1 } from "../../../preference/types.js";
+import { isProfileRule } from "./profile-rules.js";
 import type { ResumeDefaults } from "../profile-preference-context.js";
 import type { ConversationAgentContext } from "../agent-runtime-context.js";
 
@@ -30,7 +31,8 @@ export async function preferenceNotice(
   if (!applied.length && !defaults.length && !told) return "";
   const block = preferenceBlock(applied, defaults);
   if (block === told) return "";
-  await Promise.all(applied.map((item) => context.preferenceSuggestions?.recordUse(item.preferenceId)))
+  await Promise.all(applied.filter(({ preferenceId }) => !isProfileRule(preferenceId))
+    .map((item) => context.preferenceSuggestions?.recordUse(item.preferenceId)))
     .catch(() => undefined);
   return `\n\n${block}`;
 }

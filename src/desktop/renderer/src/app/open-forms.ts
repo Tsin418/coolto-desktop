@@ -22,13 +22,13 @@ export class OpenForms {
     if (form && !form.matches(NOT_WORK)) this.#edited.add(form);
   }
 
-  /** The heading of every such dialog that is still open. */
+  /** The name of every such form that is still open. */
   public titles(): string[] {
     // A dialog that stays open after saving says so itself.
     this.#edited = new Set([...this.#edited].filter((form) =>
       form.isConnected && form.getAttribute("data-unsaved") !== "false"));
     return [...this.#edited].map((form) =>
-      (form.querySelector("h2, h1, h3")?.textContent ?? form.getAttribute("aria-label") ?? "").trim());
+      (form.getAttribute("aria-label") ?? form.querySelector("h2, h1, h3")?.textContent ?? "").trim());
   }
 
   public forget(): void {

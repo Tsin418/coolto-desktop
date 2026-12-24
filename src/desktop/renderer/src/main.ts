@@ -51,6 +51,7 @@ import "./styles/material-library-responsive.css";
 import "./styles/page-fields.css";
 import "./styles/common-answers.css";
 import "./styles/profile-dialog.css";
+import "./styles/profile-form.css";
 import "./styles/profile-sync-banner.css";
 
 initializeLocale();

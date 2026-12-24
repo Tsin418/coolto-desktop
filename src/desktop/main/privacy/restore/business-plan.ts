@@ -6,6 +6,7 @@ import type { SyncEntityType } from "../../../../sync/types.js";
 import { createUuidV7 } from "../../../../sync/uuid-v7.js";
 import type { RestoreKind } from "../../../shared/types/data-restore.js";
 import { toPreferenceMutationPayload } from "../../preference/preference-sync-mapping.js";
+import { profileRules } from "../../preference/profile-rules.js";
 import {
   toProfileLocalPayload, toProfileServerPushPayload, toUserProfile,
 } from "../../profile/profile-sync-mapping.js";
@@ -105,13 +106,17 @@ function planPreferences(
   const taken = new Set(liveEntities(syncStore, "user_preference")
     .filter((entity) => entity.payload.status === "active")
     .map((entity) => slot(entity.payload)));
+  const profile = currentProfile(input);
+  const inProfile = new Set<unknown>(profile ? profileRules(profile, ownerId).map(({ key }) => key) : []);
+  if (profile?.resumeStyle && profile.resumeStyle !== "standard") inProfile.add("resume.tone");
   const selection = new RestoreSelection<BusinessRecord>("preference");
   for (const value of input.content.business.get("user_preference") ?? []) {
     selection.add(
       () => readBusinessRecord("user_preference", value, ownerId),
       // Two active rules for the same thing would contradict each other; the one here stays.
       (record) => live("user_preference", record.id) ||
-        (record.payload.status === "active" && taken.has(slot(record.payload))),
+        (record.payload.status === "active" &&
+          (taken.has(slot(record.payload)) || inProfile.has(record.payload.key))),
     );
   }
   mutations.push(...selection.added.map((record) => ({
@@ -127,9 +132,7 @@ function planProfile(input: RestoreInput, mutations: EnqueueMutation[]): Restore
   const { syncStore, ownerId } = input.targets;
   const selection = new RestoreSelection<{ id: string; profile: UserProfile }>("profile");
   const stored = syncStore.getEntityOrBlank("user_profile", ownerId);
-  // A damaged one comes without content, and counts as not filled in.
-  const current = stored && stored.operation !== "delete" && Object.keys(stored.payload).length > 0
-    ? toUserProfile(stored) : undefined;
+  const current = currentProfile(input);
   for (const value of input.content.business.get("user_profile") ?? []) {
     selection.add(
       () => ({ id: ownerId, profile: toUserProfile(importedEntity("user_profile", ownerId, value)) }),
@@ -144,6 +147,13 @@ function planProfile(input: RestoreInput, mutations: EnqueueMutation[]): Restore
     });
   }
   return selection.count();
+}
+
+/** A damaged one comes without content, and counts as not filled in. */
+function currentProfile({ targets: { syncStore, ownerId } }: RestoreInput): UserProfile | undefined {
+  const stored = syncStore.getEntityOrBlank("user_profile", ownerId);
+  return stored && stored.operation !== "delete" && Object.keys(stored.payload).length > 0
+    ? toUserProfile(stored) : undefined;
 }
 
 /** Language and style are preset, so they do not make a profile somebody filled in. */

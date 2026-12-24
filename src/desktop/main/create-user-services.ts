@@ -17,8 +17,7 @@ import { ElectronResumePdfSaveDialog } from "./electron-pdf-save-dialog.js";
 import { ExperienceSyncStore } from "./experience-library/experience-sync-store.js";
 import { ProfileProposalService } from "./profile/profile-proposal-service.js";
 import { ProfileSyncStore } from "./profile/profile-sync-store.js";
-import { PreferenceProposalService } from "./preference/preference-proposal-service.js";
-import { PreferenceSyncStore } from "./preference/preference-sync-store.js";
+import { createPreferences } from "./preference/create-preferences.js";
 import { resolveResumeProfilePreferenceContext } from "./profile-preference-context.js";
 import { ExperienceHistoryService } from "./experience-library/experience-history-service.js";
 import { ExperienceMutationExecutor } from "./experience-library/experience-mutation-executor.js";
@@ -106,10 +105,10 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
     );
     const profiles = new ProfileSyncStore(user.id, syncStore, triggerSync);
     const profileProposals = new ProfileProposalService(profiles);
-    const preferences = new PreferenceSyncStore(user.id, syncStore, triggerSync);
-    const preferenceProposals = new PreferenceProposalService(
-      user.id, preferences, agentHarness.preferenceSuggestions,
-    );
+    const { preferences, preferenceProposals } = await createPreferences({
+      ownerId: user.id, syncStore, changed: triggerSync, profiles, profileProposals,
+      suggestions: agentHarness.preferenceSuggestions,
+    });
     agentHarness.profilePreferenceContext = async () => {
       const context = await resolveResumeProfilePreferenceContext(
         user.id, "agent-task", profiles, preferences,

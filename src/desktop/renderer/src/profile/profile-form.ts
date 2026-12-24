@@ -10,6 +10,7 @@ import {
   type ResumeContactField,
   type ResumeContactFields,
 } from "../../../../resume/contracts/profile-contact.js";
+import { extrasChanges, extrasDraft, extrasErrors, splitItems, type ProfileExtrasDraft } from "./profile-extras-form.js";
 
 export interface ProfileTargetDraft {
   id: string;
@@ -20,7 +21,7 @@ export interface ProfileTargetDraft {
   isPrimary: boolean;
 }
 
-export interface ProfileFormDraft {
+export interface ProfileFormDraft extends ProfileExtrasDraft {
   fullName: string;
   phone: string;
   contactEmail: string;
@@ -67,13 +68,15 @@ export function profileDraft(profile: UserProfile): ProfileFormDraft {
     yearsOfExperience: profile.yearsOfExperience === null || profile.yearsOfExperience === undefined ? "" : String(profile.yearsOfExperience),
     careerStage: profile.careerStage ?? "", preferredLanguage: profile.preferredLanguage ?? "zh-CN",
     resumeStyle: profile.resumeStyle ?? "standard", careerTargets: targets.map(toTargetDraft),
+    ...extrasDraft(profile),
   };
 }
 
-export function profileFormErrors(draft: ProfileFormDraft): ProfileFormErrors {
-  const errors: ProfileFormErrors = {};
+/** Without `contactRequired` the contact fields can wait until a resume is written. */
+export function profileFormErrors(draft: ProfileFormDraft, contactRequired = true): ProfileFormErrors {
+  const errors: ProfileFormErrors = extrasErrors(draft);
   for (const field of PROFILE_FORM_FIELDS) {
-    if (field.required && !draft[field.key].trim()) errors[field.key] = "此项为必填项";
+    if (contactRequired && field.required && !draft[field.key].trim()) errors[field.key] = "此项为必填项";
   }
   try { profileContactFields(draft); } catch (error) {
     const message = error instanceof Error ? error.message : "个人信息格式无效";
@@ -113,7 +116,7 @@ export function profileChanges(before: ProfileFormDraft, after: ProfileFormDraft
   if (clean(before.careerStage) !== clean(after.careerStage)) changes.careerStage = clean(after.careerStage);
   if (before.preferredLanguage !== after.preferredLanguage) changes.preferredLanguage = after.preferredLanguage;
   if (before.resumeStyle !== after.resumeStyle) changes.resumeStyle = after.resumeStyle;
-  return changes;
+  return Object.assign(changes, extrasChanges(before, after));
 }
 
 export function profileContactFields(draft: ProfileFormDraft): ResumeContactFields {
@@ -126,7 +129,7 @@ function withHttps(value: string): string {
 }
 export function cloneProfileDraft(draft: ProfileFormDraft): ProfileFormDraft {
   return {
-    ...draft,
+    ...draft, jobTypes: [...draft.jobTypes],
     careerTargets: draft.careerTargets.map((target) => ({ ...target })),
   };
 }
@@ -135,11 +138,16 @@ export function profileDraftEqual(left: ProfileFormDraft, right: ProfileFormDraf
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/** An empty line the user added and left alone; the form itself always shows one. */
+export function isBlankTarget(target: ProfileTargetDraft): boolean {
+  return ![target.role, target.industries, target.locations].some((value) => splitItems(value).length);
+}
+
 function normalizeProfileTargets(drafts: readonly ProfileTargetDraft[]): CareerTargetV1[] {
   if (drafts.length > 20) throw new Error("求职目标最多只能有 20 个");
-  const targets = drafts.map((draft) => ({
+  const targets = drafts.filter((draft) => !isBlankTarget(draft)).map((draft) => ({
     id: draft.id || crypto.randomUUID(), idKind: draft.idKind ?? "opaque" as const,
-    role: clean(draft.role), industries: list(draft.industries), locations: list(draft.locations), isPrimary: draft.isPrimary,
+    role: clean(draft.role), industries: splitItems(draft.industries), locations: splitItems(draft.locations), isPrimary: draft.isPrimary,
   }));
   for (const target of targets) {
     if (target.idKind === "legacy_compatibility" &&
@@ -151,7 +159,6 @@ function normalizeProfileTargets(drafts: readonly ProfileTargetDraft[]): CareerT
   const identities = targets.map((target) => JSON.stringify({ role: target.role, industries: target.industries, locations: target.locations }));
   if (identities.some((value, index) => identities.indexOf(value) !== index)) throw new Error("求职目标不能重复");
   if (targets.filter((target) => target.isPrimary).length > 1) throw new Error("求职目标最多只能有一个主要目标");
-  if (targets.some((target) => !target.role && !target.industries.length && !target.locations.length)) throw new Error("每个求职目标至少需要岗位、行业或地点之一");
   return targets;
 }
 
@@ -166,7 +173,6 @@ function legacyDraftTargets(profile: UserProfile): CareerTargetV1[] {
 function toTargetDraft(target: CareerTargetV1): ProfileTargetDraft {
   return { id: target.id, idKind: target.idKind, role: target.role ?? "", industries: target.industries.join(", "), locations: target.locations.join(", "), isPrimary: target.isPrimary };
 }
-function list(value: string): string[] { return value.split(/[,，\n]/u).map((item) => item.normalize("NFKC").trim()).filter(Boolean); }
 function clean(value: string | undefined): string | null { const result = value?.normalize("NFKC").trim() ?? ""; return result || null; }
 function parseYears(value: string | undefined): number | null { const text = value?.trim() ?? ""; return text ? Number(text) : null; }
 function firstInvalidUrl(draft: ProfileFormDraft): ResumeContactField { return (["linkedinUrl", "githubUrl", "personalWebsite"] as const).find((key) => draft[key].trim() && !withHttps(draft[key]).startsWith("https://")) ?? "linkedinUrl"; }

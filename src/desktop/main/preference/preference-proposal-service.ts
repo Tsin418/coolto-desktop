@@ -34,6 +34,7 @@ export class PreferenceProposalService {
     private readonly ownerId: string,
     private readonly preferences: PreferenceSyncStore,
     private readonly suggestions?: PreferenceSuggestionStore,
+    private readonly saved?: () => Promise<void>,
   ) {}
 
   /** A rule has one value: a new one for a rule in use becomes a change of it. */
@@ -173,12 +174,13 @@ export class PreferenceProposalService {
         throw error;
       }
       this.#entries.delete(id);
+      await this.saved?.();
       return entry.proposal.next;
     } finally { this.#executing.delete(id); }
   }
 
   async #inUse(rule: Pick<PreferenceV1, "key" | "scope">, exceptId?: string): Promise<PreferenceV1 | undefined> {
-    return (await this.preferences.listPreferences()).find((item) => item.id !== exceptId &&
+    return (await this.preferences.listStored()).find((item) => item.id !== exceptId &&
       item.key === rule.key && scopeKey(item.scope) === scopeKey(rule.scope));
   }
 

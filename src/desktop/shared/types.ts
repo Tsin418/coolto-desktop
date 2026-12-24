@@ -76,6 +76,5 @@ export type * from "./types/privacy.js";
 export type * from "./types/data-recovery.js";
 export type * from "./types/data-restore.js";
 export type * from "./types/ai-provider.js";
-export type * from "./types/preferences.js";
 export type * from "./types/answers.js";
 export type * from "./types/job-assets.js";

@@ -38,49 +38,24 @@ app.whenReady().then(async () => {
       "Boolean(document.querySelector('[data-settings-shell]') && document.querySelector('.profile-dialog'))", true,
     )));
 
-    await waitText(window, "编辑");
-    await clickIn(window, ".profile-dialog", "编辑");
     await waitFor(window, ".profile-dialog .dialog-select-trigger");
     const stageLabel = await openDialogSelect(window, ".profile-dialog");
     expect("[A1-ui] profile DialogSelect opens themed menu", stageLabel.length > 0);
     await setInputValue(window, '.profile-dialog input[data-profile-field="fullName"]', "自动化验收名");
     await clickIn(window, ".profile-dialog", "保存");
-    await waitText(window, "确认个人信息修改");
-    await clickText(window, "确认并保存");
-    await waitText(window, "自动化验收名");
+    await waitGone(window, ".profile-dialog");
 
     const storedName = await readStoredProfileField(window, "fullName");
     expect("[A4] profile save persists to QA session store", storedName === "自动化验收名");
 
-    await clickText(window, "关闭");
     await clickNav(window, "preferences");
     await clickText(window, "管理偏好");
-    await waitFor(window, ".preference-dialog");
-    const margin = await window.webContents.executeJavaScript(`(() => {
-      const actions = document.querySelector('.preference-dialog > .dialog-actions');
-      if (!actions) return 0;
-      return Number.parseFloat(getComputedStyle(actions).marginRight || '0');
-    })()`, true) as number;
-    expect("[A2-ui] preference list footer has side margin", margin >= 18);
-
-    await clickText(window, "新增偏好");
-    await waitFor(window, ".preference-form .dialog-select-trigger");
-    await openDialogSelect(window, ".preference-form", "简历避免词");
-    await setInputValue(window, ".preference-form input[placeholder]", "qa-pref-value");
-    await clickText(window, "查看变更并确认");
-    await waitText(window, "确认偏好变更");
-    await clickText(window, "确认并保存");
-    await waitText(window, "qa-pref-value");
-
-    const prefCount = await readStoredPreferenceCount(window);
-    expect("[A2] preference create persists in QA store", prefCount >= 1);
-
-    await clickText(window, "关闭");
-    await clickNav(window, "preferences");
-    await clickText(window, "管理偏好");
-    await waitText(window, "行为建议");
-    expect("[A5] seeded behavior suggestion renders", (await bodyText(window)).includes("最近 30 天出现过 2 次"));
-    await clickText(window, "关闭");
+    await waitFor(window, '.profile-dialog input[data-profile-field="resumeAvoidTerms"]');
+    await setInputValue(window, '.profile-dialog input[data-profile-field="resumeAvoidTerms"]', "qa-avoid-word");
+    await clickIn(window, ".profile-dialog", "保存");
+    await waitGone(window, ".profile-dialog");
+    expect("[A2] how resumes are written is saved with the profile",
+      await readStoredProfileField(window, "resumeAvoidTerms") === "qa-avoid-word");
 
     await window.webContents.reload();
     await waitFor(window, "[data-settings-shell]");
@@ -162,12 +137,15 @@ async function regionText(window: BrowserWindow, selector: string): Promise<stri
   })()`, true);
 }
 
-async function readStoredPreferenceCount(window: BrowserWindow): Promise<number> {
-  return window.webContents.executeJavaScript(`(() => {
-    const raw = sessionStorage.getItem("coolto-phase2-ui-qa-v1");
-    if (!raw) return 0;
-    return JSON.parse(raw).preferences?.length ?? 0;
-  })()`, true);
+async function waitGone(window: BrowserWindow, selector: string): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const there = await window.webContents.executeJavaScript(
+      `Boolean(document.querySelector(${JSON.stringify(selector)}))`, true,
+    );
+    if (!there) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`${selector} stayed open`);
 }
 
 function report(value: unknown): Promise<void> {
