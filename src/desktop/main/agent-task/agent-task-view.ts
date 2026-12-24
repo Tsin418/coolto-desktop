@@ -110,7 +110,7 @@ function toArtifactView(
   };
   if (value.kind === "interview_brief") return {
     id: value.id, kind: value.kind, title: value.title,
-    summary: `${value.sections.length} 个准备主题`, applicationId: value.applicationId,
+    summary: "面试前要准备的内容", applicationId: value.applicationId,
     createdAt: value.createdAt, detail: { sections: value.sections },
   };
   if (value.kind === "strategy_proposal") return {

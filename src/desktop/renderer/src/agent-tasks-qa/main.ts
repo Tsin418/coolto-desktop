@@ -61,7 +61,7 @@ let detail: AgentTaskDetailView = {
       detail: { body: "您好，我想跟进当前岗位的申请进展。", scheduledFor: now,
         timezone: "Asia/Hong_Kong" } },
     { id: "artifact-brief", kind: "interview_brief", title: "后端工程师面试简报",
-      summary: "1 个准备主题", applicationId: "application-qa", createdAt: now,
+      summary: "面试前要准备的内容", applicationId: "application-qa", createdAt: now,
       detail: { sections: [{ heading: "岗位重点", content: "准备系统设计案例。",
         sourceRefs: ["jd:jd-qa"] }] } },
     { id: "artifact-strategy", kind: "strategy_proposal", title: "本周投递策略建议",

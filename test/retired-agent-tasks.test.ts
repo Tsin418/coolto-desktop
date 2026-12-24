@@ -4,6 +4,7 @@ import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { knownTexts } from "../src/desktop/renderer/src/i18n/locale.js";
 
 // Four kinds of scheduled tasks are gone. A computer may still hold them, waiting to wake up,
 // with drafts and briefs the user wants to read.
@@ -146,7 +147,13 @@ test("their results can still be read, also by a page of this version, and then 
   for (const { id } of views) {
     const detail = await readAgentTaskDetail(services, id);
     assert.equal(detail.task.retired, true);
-    for (const artifact of detail.artifacts) kinds.add(artifact.kind);
+    for (const artifact of detail.artifacts) {
+      kinds.add(artifact.kind);
+      // The other two show what the model wrote.
+      if (["follow_up_draft", "interview_brief"].includes(artifact.kind)) {
+        assert.ok(knownTexts()[artifact.summary], `stays Chinese in the English window: ${artifact.summary}`);
+      }
+    }
     assert.ok(detail.grant?.review.does.length, "the review has words for a task it no longer knows");
   }
   assert.deepEqual([...kinds].sort(),
