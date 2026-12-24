@@ -1,4 +1,5 @@
 import type { DeliveryResumeFile, JobRepositoryJd } from "@desktop/types";
+import { plainPageTitle } from "../../../../browser/plain-page-title.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
@@ -32,7 +33,7 @@ export function useDeliveryResumeActions(input: {
       if (!await input.createChat()) return;
       await desktopApi.deliveryResumeFiles.select({ fileId: file.id });
       await input.send(jd
-        ? translateFormat(USE_ORIGINAL_FOR_JOB, { file: file.title, job: jd.title })
+        ? translateFormat(USE_ORIGINAL_FOR_JOB, { file: file.title, job: plainPageTitle(jd.title) })
         : translateFormat(USE_ORIGINAL, { file: file.title }));
     } catch (error: unknown) {
       input.setError(desktopErrorMessage(error));
