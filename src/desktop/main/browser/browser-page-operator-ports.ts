@@ -12,6 +12,8 @@ export interface ActiveTabResolver {
   resolve(): ActiveTabContext;
   /** 窗口内全部标签页 id，用于发现点击新开的后台标签页。 */
   openTabIds?(): string[];
+  /** Opens an address in the active tab, as typing it would. */
+  navigate?(url: string): void;
 }
 export interface ReviewStarter {
   /** 由 BrowserWindowManager 提供：给定 fillLog 后注入 Overlay 并开启轮询。 */

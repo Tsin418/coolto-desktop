@@ -11,6 +11,17 @@ function q(value: string): string {
   return JSON.stringify(value);
 }
 
+/** One of several alike elements of a form, or anything inside a label or a group of choices. */
+const ANSWER_SCRIPT = `
+  const isAnswer = (el) => {
+    if (el.closest && el.closest('label,[role="radiogroup"],[role="listbox"]')) return true;
+    const parent = el.parentElement;
+    if (!parent || ['BUTTON', 'A'].includes(el.tagName) || el.getAttribute('role') === 'button') return false;
+    const alike = Array.from(parent.children || []).filter((item) => item.tagName === el.tagName &&
+      String(item.className || '') === String(el.className || ''));
+    return alike.length > 1 && !!el.closest('form');
+  };`;
+
 /** Native lists only; a list the page draws itself is picked by browser-list-picker. */
 export function buildSelectScript(fillId: string, value: string): string {
   return `(async () => {
@@ -69,6 +80,7 @@ export function buildClickScript(fillId: string, mode: "read" | "click"): string
   if (mode === "read") {
     return `(() => {
     ${ELEMENT_HELPERS_SCRIPT}
+    ${ANSWER_SCRIPT}
     const el = findEl(${q(fillId)});
     if (!el) return null;
     const ownRole = String(el.getAttribute('role') || '').toLowerCase();
@@ -96,6 +108,10 @@ export function buildClickScript(fillId: string, mode: "read" | "click"): string
       className: String(target.className || ''),
       download: target.hasAttribute('download'),
       inForm: !!((typed && target.form) || (target.closest && target.closest('form'))),
+      isAnswer: isAnswer(target),
+      editedFields: Array.from(target.ownerDocument ? target.ownerDocument.querySelectorAll('input,textarea') : [])
+        .filter((item) => !['hidden', 'checkbox', 'radio', 'button', 'submit', 'search'].includes(item.type) &&
+          item.value && item.value !== item.defaultValue).length,
     };
   })();`;
   }

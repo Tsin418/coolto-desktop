@@ -160,8 +160,8 @@ export interface BrowserPageOperator {
   /** Native lists, lists and cascades a page draws itself, and calendars. */
   selectOption(fillId: string, value: string): Promise<FieldWriteOutcome | void>;
   setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome | void>;
-  /** openedTabIds：点击期间页面新开的后台标签页（弹窗不会抢走当前标签页）。 */
-  clickElement(fillId: string): Promise<{ openedTabIds: string[] }>;
+  /** openedTabIds：点击期间页面新开的后台标签页（弹窗不会抢走当前标签页）；openedUrl：按链接打开了申请表。 */
+  clickElement(fillId: string): Promise<{ openedTabIds: string[]; openedUrl?: string }>;
   scrollTo(fillId: string): Promise<void>;
   /**
    * B5: 向原生 `<input type=file>` 上传本地文件。弹出系统文件选择框让用户

@@ -9,11 +9,8 @@ import type {
   PageObservationNotes,
   WriteAccessCheck,
 } from "../../../browser/types.js";
-import { evaluateClickTarget } from "./browser-click-guards.js";
 import {
   fillPageField,
-  performPageClick,
-  readClickTargetHint,
   readRawSummaries,
   scrollPageToElement,
   selectPageOption,
@@ -24,6 +21,7 @@ import {
 import { readBrowserFrameSummary, type BrowserFrameSummary } from "./browser-frame-summary.js";
 import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
+import { BrowserPageClick, type PageClickOutcome } from "./browser-page-click.js";
 import { readFileFieldLabel, uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
@@ -41,7 +39,7 @@ export type * from "./browser-page-operator-ports.js";
 export class BrowserPageOperatorImpl implements BrowserPageOperator {
   readonly #accessState: BrowserPageAccessState;
   readonly #fillLog = new BrowserFillLog();
-  readonly #choices = new BrowserChoiceWatcher();
+  readonly #clicks: BrowserPageClick;
   /** The grant can move to another tab while the user is still reviewing this one. */
   #reviewedTabId: string | null = null;
   public constructor(
@@ -51,6 +49,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     private readonly lifecycle: WriteAccessLifecycle,
     private readonly filePicker: FilePicker,
   ) {
+    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog);
     this.#accessState = new BrowserPageAccessState(
       gate, () => this.#fillLog.clear(), lifecycle.onRevoked,
     );
@@ -124,7 +123,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   #entryCheck(ctx: ActiveTabContext): (entryId: string) => Promise<void> {
     return async (entryId) => {
       await assertNotUserOnlyField(ctx.webContents, entryId);
-      await this.#assertClickable(ctx, entryId);
+      await this.#clicks.assertAllowed(ctx, entryId);
       this.#requireGranted();
     };
   }
@@ -141,27 +140,11 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}) };
   }
 
-  async #assertClickable(ctx: ActiveTabContext, fillId: string): Promise<void> {
-    const hint = await readClickTargetHint(ctx.webContents, fillId);
-    if (!hint) throw new Error("目标元素不存在（element_not_found）");
-    const guard = evaluateClickTarget(hint, ctx.origin);
-    if (!guard.allow) {
-      throw new Error(
-        guard.reason ??
-          "该按钮疑似提交/发送控件，Agent 禁止点击；请让用户手动完成提交",
-      );
-    }
-  }
-
-  public async clickElement(fillId: string): Promise<{ openedTabIds: string[] }> {
+  public async clickElement(fillId: string): Promise<PageClickOutcome> {
     const ctx = await this.#requireWritableField(fillId);
-    await this.#assertClickable(ctx, fillId);
-    const before = new Set(this.activeTab.openTabIds?.() ?? []);
-    const picked = await this.#choices.around(ctx.webContents, ctx.tabId, fillId,
-      () => performPageClick(ctx.webContents, fillId));
-    if (picked) this.#fillLog.record(picked.fillId, picked.meta, ctx.tabId);
+    const outcome = await this.#clicks.click(ctx, fillId);
     this.gate.touch();
-    return { openedTabIds: (this.activeTab.openTabIds?.() ?? []).filter((id) => !before.has(id)) };
+    return outcome;
   }
 
   public async scrollTo(fillId: string): Promise<void> {

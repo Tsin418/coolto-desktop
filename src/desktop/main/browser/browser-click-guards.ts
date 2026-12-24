@@ -3,6 +3,7 @@ import {
   evaluateReadOnlyWebmailClick,
   type ReadOnlyWebmailClickTarget,
 } from "../../../browser/webmail-readonly-policy.js";
+import { contactWord } from "./browser-contact-guard.js";
 
 /**
  * B3: 提交/发送按钮判定。用于 browser_click_element 拒绝点击提交/发送。
@@ -18,7 +19,13 @@ import {
  */
 
 /** type 为规范化后的 .type；typeAttribute 为页面声明的原始 type（旧调用方可不提供）。 */
-export type ClickTargetHint = ReadOnlyWebmailClickTarget & { typeAttribute?: string | null };
+export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
+  typeAttribute?: string | null;
+  /** It stands among the answers of a question. */
+  isAnswer?: boolean;
+  /** Fields of the page whose text is not the one the page came with. */
+  editedFields?: number;
+};
 
 const SUBMIT_TEXT_PATTERN =
   /(提交|投递|申请|应聘|发送|发布|保存并提交|一键投递|立即投递|立即申请|\b(?:submit|send|apply|post|deliver)\b)/i;
@@ -85,6 +92,14 @@ export function evaluateClickTarget(
     return {
       allow: false,
       reason: `目标按钮疑似最后一步（匹配到「${final}」），点击可能直接送出申请，Agent 禁止点击；请让用户手动点击`,
+    };
+  }
+
+  const contact = contactWord(hint);
+  if (contact) {
+    return {
+      allow: false,
+      reason: `点「${contact}」会直接联系招聘方或发出简历，Agent 禁止点击；不要换别的方式去点，请告诉用户自己点`,
     };
   }
 
