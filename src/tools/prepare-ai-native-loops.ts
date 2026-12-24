@@ -19,7 +19,8 @@ import {
 
 const source = Type.Object({
   provider: Type.Union(BOARD_PROVIDERS.map((name) => Type.Literal(name))),
-  sourceKey: Type.String({ minLength: 1, maxLength: MAX_SOURCE_KEY_CHARS }),
+  sourceKey: Type.String({ minLength: 1, maxLength: MAX_SOURCE_KEY_CHARS,
+    description: "招聘页网址里的公司标识，如 jobs.lever.co/acme 是 acme；Workday 写 公司/wd5/站点，Moka 写 social/公司/编号，Teamtailor 写域名" }),
   company: Type.String({ minLength: 1, maxLength: 300 }),
 });
 const resumeJobParameters = Type.Object({
