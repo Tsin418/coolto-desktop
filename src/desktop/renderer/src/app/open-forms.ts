@@ -19,6 +19,14 @@ const keptText = new Set<() => string | undefined>();
  */
 export function askAboutKeptText(name: () => string | undefined): void { keptText.add(name); }
 
+const nameOf = (form: FormNode): string =>
+  (form.getAttribute("aria-label") ?? form.querySelector("h2, h1, h3")?.textContent ?? "").trim();
+/** These lie over every page and stay when another one opens. */
+const STAYS = ".reply-dialog, .profile-dialog";
+/** A form that is part of a page keeps its text or asks itself; dialogs go, and the apply panel closes. */
+const goesWithPage = (form: FormNode): boolean =>
+  form.matches('[aria-modal="true"]') ? !form.matches(STAYS) : form.closest(".apply-sheet") !== null;
+
 /** Dialogs and page forms somebody has typed into. Saving or cancelling closes one, and it is forgotten. */
 export class OpenForms {
   #edited = new Set<FormNode>();
@@ -37,10 +45,20 @@ export class OpenForms {
     // A dialog that stays open after saving says so itself.
     this.#edited = new Set([...this.#edited].filter((form) =>
       form.isConnected && form.getAttribute("data-unsaved") !== "false"));
-    const onScreen = [...this.#edited].map((form) =>
-      (form.getAttribute("aria-label") ?? form.querySelector("h2, h1, h3")?.textContent ?? "").trim());
+    const onScreen = [...this.#edited].map(nameOf);
     const kept = this.#givenUp ? [] : [...keptText].flatMap((name) => name() ?? []);
     return [...new Set([...onScreen, ...kept])];
+  }
+
+  /** Those that go away when another page is opened. */
+  public onPage(): string[] {
+    this.titles();
+    return [...this.#edited].filter(goesWithPage).map(nameOf);
+  }
+
+  /** The user opens another page without their text. */
+  public leavePage(): void {
+    this.#edited = new Set([...this.#edited].filter((form) => !goesWithPage(form)));
   }
 
   public forget(): void {
@@ -48,3 +66,6 @@ export class OpenForms {
     this.#givenUp = true;
   }
 }
+
+/** The forms of the window; also asked about before its data is replaced. */
+export const openForms = new OpenForms();

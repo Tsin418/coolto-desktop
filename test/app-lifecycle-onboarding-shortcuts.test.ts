@@ -197,6 +197,26 @@ test("a task started in the settings asks about unsaved changes before its page 
   } finally { unmount(); }
 });
 
+test("a mail, a shortcut or a task leaves the page alone while the user stays with an open dialog", async () => {
+  const dialogs = "../src/desktop/renderer/src/app/leave-dialogs.js";
+  const { leavingAsks } = await import(dialogs) as { leavingAsks(ask?: () => Promise<boolean>): void };
+  const calls: string[] = [];
+  let stay = true;
+  const { unmount } = mountComposable(() => useAppLifecycle(shell("win32", calls), ref(), ref(false)));
+  leavingAsks(async () => { calls.push("asked about the dialog"); return !stay; });
+  try {
+    for (const open of [mailNotice, () => press("n", { ctrlKey: true }), () => taskNotice("c2")]) {
+      open();
+      await settle();
+      assert.deepEqual(calls.splice(0), ["asked about the dialog"]);
+    }
+    stay = false;
+    mailNotice();
+    await settle();
+    assert.deepEqual(calls, ["asked about the dialog", "page today", "apply panel closed"]);
+  } finally { leavingAsks(undefined); unmount(); }
+});
+
 test("a chat that cannot be opened says so instead of doing nothing", async () => {
   const calls: string[] = [];
   const { result, unmount } = mountComposable(() => useAppLifecycle(shell("win32", calls), ref(), ref(false))) as unknown as {

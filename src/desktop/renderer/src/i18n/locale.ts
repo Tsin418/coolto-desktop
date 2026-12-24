@@ -38,6 +38,7 @@ import { trackerMessages } from "./catalog-tracker.js";
 import { mainlineMessages } from "./catalog-mainline.js";
 import { fillPadMessages } from "./catalog-fill-pad.js";
 import { oldPageNameMessages } from "./catalog-old-page-names.js";
+import { togetherMessages } from "./catalog-together.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -105,6 +106,7 @@ const messages: Record<string, string> = {
   ...trackerMessages,
   ...mainlineMessages,
   ...fillPadMessages,
+  ...togetherMessages,
 };
 let storageListening = false;
 

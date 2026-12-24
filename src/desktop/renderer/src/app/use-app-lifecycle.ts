@@ -12,6 +12,7 @@ import {
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { onOpenSettings, settingsClosed, type SettingsSection } from "../settings/open-settings";
 import { focusComposer } from "./focus-composer";
+import { mayLeaveDialogs } from "./leave-dialogs";
 import { useFillPadBridge } from "./use-fill-pad-bridge";
 import type { AppShell } from "./use-app-shell";
 
@@ -35,7 +36,7 @@ export function useAppLifecycle(
   /** `action` answers false when it opened nothing. */
   function guardNavigation(action: () => unknown): void {
     void (async () => {
-      if (await mainWorkspace.value?.confirmLeave?.() === false) return;
+      if (await mainWorkspace.value?.confirmLeave?.() === false || !await mayLeaveDialogs()) return;
       // The panel lies over every page, and what opens behind it is not seen.
       if (await action() !== false) shell.closeApply();
     })().catch((error: unknown) => shell.reportError(desktopErrorMessage(error)));
@@ -100,7 +101,11 @@ export function useAppLifecycle(
 
   useBrowserAppRequests(shell.desktopApi.browser, {
     mayLeave: async () => (await mainWorkspace.value?.confirmLeave?.()) !== false,
-    openJob: (jdId) => { shell.closeApply(); shell.openAsset("jd", jdId); },
+    openJob: async (jdId) => {
+      if (!await mayLeaveDialogs()) return;
+      shell.closeApply();
+      shell.openAsset("jd", jdId);
+    },
     recordApplication: async (initial) => {
       const found = initial.jdId ? await shell.desktopApi.apply.get(initial.jdId).catch(() => undefined) : undefined;
       const referral = found && referralFor(found.draft, found.referral);
@@ -108,7 +113,7 @@ export function useAppLifecycle(
       shell.closeApply();
       const saved = await recordAtOnce(shell.desktopApi.applications, record);
       if (saved) await shell.applicationRecorded(saved.applicationId, saved.name);
-      else shell.showTracker({ create: record });
+      else if (await mayLeaveDialogs()) shell.showTracker({ create: record });
     },
   });
 
