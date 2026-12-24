@@ -39,7 +39,7 @@ export class LibraryResumePrints {
   public async describe(id: string): Promise<ChosenResumeFile> {
     const { resume, printed } = await this.print(id);
     return {
-      title: resume.title, filename: resumePdfFilename(resume.title), hash: resume.contentHash,
+      title: resume.title, filename: resumePdfFilename(resume.title, resume.structured.contact?.name), hash: resume.contentHash,
       pageCount: printed.pageCount,
       ...(printed.shortfalls.length ? { shortfalls: printed.shortfalls } : {}),
     };

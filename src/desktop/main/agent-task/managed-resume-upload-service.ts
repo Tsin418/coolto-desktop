@@ -24,6 +24,8 @@ export interface ManagedResumeUploadOptions {
 
 interface ResumePrint {
   title: string;
+  /** Put in the file name, as the manual export does. */
+  person: string | undefined;
   pdf: Uint8Array;
   pageCount: number;
 }
@@ -90,7 +92,7 @@ export class ManagedResumeUploadService {
         async () => {
           const { resume, printed } = await this.#prints.print(id);
           if (resume.contentHash !== expected.hash) throw new Error("选定的简历版本已变化，没有上传");
-          return { title: expected.title, pdf: printed.pdf, pageCount: printed.pageCount };
+          return { title: expected.title, person: resume.structured.contact?.name, pdf: printed.pdf, pageCount: printed.pageCount };
         },
       )).path,
     };
@@ -151,12 +153,14 @@ export class ManagedResumeUploadService {
     await this.#verifyIntegrity(compiled.pdf, resume.structured).catch((cause: unknown) => {
       throw new Error("选定的简历生成的 PDF 未通过完整性校验（文字缺失或版式不合格），已停止上传", { cause });
     });
-    return { title: resume.title, pdf: compiled.pdf, pageCount: compiled.result.pageCount };
+    return {
+      title: resume.title, person: resume.structured.contact?.name, pdf: compiled.pdf, pageCount: compiled.result.pageCount,
+    };
   }
 
-  async #write(taskId: string, { title, pdf, pageCount }: ResumePrint): Promise<StagedResume> {
+  async #write(taskId: string, { title, person, pdf, pageCount }: ResumePrint): Promise<StagedResume> {
     const directory = this.#taskDirectory(taskId);
-    const filename = resumePdfFilename(title);
+    const filename = resumePdfFilename(title, person);
     const path = join(directory, filename);
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const temporary = join(directory, `.${randomUUID()}.tmp`);

@@ -135,6 +135,15 @@ test("a resume that was renamed after an upload goes out under the name on its c
   assert.equal(new Set(app.names).size, 2);
 });
 
+test("the uploaded file carries the person's name, as the exported one does", async (context) => {
+  const app = await build(context, { resume: { structured: { language: "zh", contact: { name: "陈小雨" }, sections: [] } } });
+  await app.upload();
+  const card = app.approvals.listPending()[0]!;
+  await app.approvals.resolve(card.id, { type: "accept" });
+  assert.equal(rows(card)["文件"], "陈小雨-Backend.pdf");
+  assert.deepEqual(app.names, ["陈小雨-Backend.pdf"]);
+});
+
 test("the text of every page is checked, not only of the first", async () => {
   const structure = (name: string) => ({ language: "en", contact: { name, email: null, phone: null, location: null }, sections: [] }) as ResumeStructure;
   const pdf = pdfOf([textPage(["first"]), textPage(["Alice Chen"])]);
