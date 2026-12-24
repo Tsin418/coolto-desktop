@@ -30,7 +30,7 @@ defineEmits<{
       </div>
       <p v-else class="tracker-child-empty">{{ $t('尚未安排面试。') }}</p>
       <TodayDoneBar v-if="outcomes" :done="outcomes.done.value" :error="outcomes.error.value" :next-label="$t('记下一轮')"
-        @next="outcomes.next()" @wait="outcomes.awaitOffer" @undo="outcomes.undo()" @dismiss="outcomes.dismiss()" />
+        @next="outcomes.next($event)" @wait="outcomes.awaitOffer" @undo="outcomes.undo()" @dismiss="outcomes.dismiss()" />
       <p v-if="notice" class="tracker-child-empty" role="status">{{ notice }}</p>
       <p v-if="calendarMessage" class="tracker-child-empty" role="status">{{ $t(calendarMessage) }}</p>
     </section>
