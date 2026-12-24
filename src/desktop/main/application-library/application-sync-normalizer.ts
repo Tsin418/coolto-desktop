@@ -29,7 +29,8 @@ export function toApplicationRecord(entity: LocalEntity): ApplicationRecord {
           value.resumeContentHashSnapshot,
           "application.resumeContentHashSnapshot",
         ),
-    deliveryMethod: deliveryMethod(value.deliveryMethod),
+    // See `storedMethod`.
+    deliveryMethod: deliveryMethod(value.deliveryChannel ?? value.deliveryMethod),
     targetUrl: nullableString(value.targetUrl, "application.targetUrl"),
     appliedAt: nullableDate(value.appliedAt, "application.appliedAt"),
     status: applicationStatus(value.status),

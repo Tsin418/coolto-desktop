@@ -1,6 +1,7 @@
 import { datedOffer, type ApplicationOffer } from "../../../tracker/offer.js";
 import {
   type ApplicationCreateInput,
+  type ApplicationDeliveryMethod,
   type ApplicationListOptions,
   type ApplicationRecord,
   type ApplicationStatus,
@@ -33,7 +34,7 @@ export function toApplicationCreatePayload(
     jdTitleSnapshot: snapshots.jdTitle,
     resumeTitleSnapshot: snapshots.resumeTitle,
     resumeContentHashSnapshot: snapshots.resumeContentHash,
-    deliveryMethod: input.deliveryMethod,
+    ...storedMethod(input.deliveryMethod),
     targetUrl: input.targetUrl ?? null,
     appliedAt: input.appliedAt ?? null,
     pendingConfirmation: input.pendingConfirmation ?? false,
@@ -57,7 +58,7 @@ export function toApplicationUpdatePayload(
     resumeContentHashSnapshot: input.resumeContentHashSnapshot,
     companyName: input.companyName.trim(),
     roleName: input.roleName.trim(),
-    deliveryMethod: input.deliveryMethod,
+    ...storedMethod(input.deliveryMethod),
     targetUrl: input.targetUrl,
     appliedAt: input.appliedAt,
     pendingConfirmation: input.pendingConfirmation,
@@ -120,7 +121,10 @@ export function buildTransitionedApplication(
   toStatus: ApplicationStatus,
   now: string,
 ): Record<string, unknown> {
-  return { ...toProjectionPayload(current), status: toStatus, ...storedOffer(datedOffer(current, undefined, now)), updatedAt: now };
+  return {
+    ...toProjectionPayload(current), ...storedMethod(current.deliveryMethod), status: toStatus,
+    ...storedOffer(datedOffer(current, undefined, now)), updatedAt: now,
+  };
 }
 
 export function filterApplications(
@@ -156,11 +160,22 @@ function givenFields(
 }
 
 /**
+ * Releases up to 0.1.27 know these four ways only, and one record with another kept their whole
+ * list from opening. A newer way is stored as 其他方式 with its own name beside it.
+ */
+const FIRST_METHODS: ReadonlySet<string> = new Set(["form_fill", "email_fill", "manual", "other"]);
+function storedMethod(method: ApplicationDeliveryMethod): Record<string, unknown> {
+  return FIRST_METHODS.has(method)
+    ? { deliveryMethod: method }
+    : { deliveryMethod: "other", deliveryChannel: method };
+}
+
+/**
  * The time of the answer is kept beside the offer, not in it: earlier builds refuse an offer with a
  * field they do not know, and would no longer show the application after a step back to them.
  */
 function storedOffer(offer: ApplicationOffer | null): Record<string, unknown> {
-  if (!offer?.decidedAt) return { offer, offerDecidedAt: undefined };
+  if (!offer?.decidedAt) return { offer };
   const { decidedAt, ...rest } = offer;
   return { offer: rest, offerDecidedAt: decidedAt };
 }
