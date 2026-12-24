@@ -23,7 +23,7 @@ const props = defineProps<{
   jobs: ChatJobs;
   modelMissing?: boolean;
   /** A file that came without a word, once it is attached. */
-  droppedFile?: (() => unknown) | undefined;
+  droppedFile?: ((alone: () => boolean) => unknown) | undefined;
   disabled?: boolean;
   guided?: boolean;
   guidedText?: string | undefined;
@@ -63,7 +63,7 @@ watch(conversationAttachment.picture, (picture) => {
 });
 
 /** A mail or a picture becomes text the user can read and shorten before sending it. */
-async function selectFile(file: File, others: number, alone = false): Promise<void> {
+async function selectFile(file: File, others: number, alone = () => false): Promise<void> {
   if (props.guided) return;
   if (isPictureFile(file)) {
     conversationAttachment.error.value = undefined;
@@ -73,8 +73,8 @@ async function selectFile(file: File, others: number, alone = false): Promise<vo
   if (!isMailFile(file)) {
     await conversationAttachment.selectFile(file, others);
     // Only when this very file is attached: a refused one must not send the one before it.
-    if (alone && !conversationAttachment.error.value && conversationAttachment.attachment.value?.filename === file.name) {
-      await props.droppedFile?.();
+    if (alone() && !conversationAttachment.error.value && conversationAttachment.attachment.value?.filename === file.name) {
+      await props.droppedFile?.(alone);
     }
     return;
   }

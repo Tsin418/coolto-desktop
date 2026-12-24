@@ -22,8 +22,8 @@ const emit = defineEmits<{
   send: [text: string, reference?: ResumeChatReference];
   cancel: [];
   selectAttachment: [];
-  /** `alone`: nothing was typed or picked that says what the file is for. */
-  selectAttachmentFile: [file: File, others: number, alone: boolean];
+  /** `alone`: still nothing typed, picked or sent that says what the file is for. */
+  selectAttachmentFile: [file: File, others: number, alone: () => boolean];
   removeAttachment: [];
   clearResumeContext: [];
   requestLocalCopy: [];
@@ -54,7 +54,7 @@ const {
   handlePaste,
 } = useComposerDrop({
   selectAttachmentFile: (file, others) =>
-    emit("selectAttachmentFile", file, others, !(text.value.trim() || effectiveReference.value || props.job)),
+    emit("selectAttachmentFile", file, others, () => !(text.value.trim() || effectiveReference.value || props.job || props.running)),
   blocked: () => Boolean(props.disabled || props.running || props.guided),
   selectResumeReference: pickResume,
 });

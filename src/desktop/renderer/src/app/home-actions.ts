@@ -35,7 +35,7 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
   }
 
   /** A resume handed over before there is any: there is nothing else it can be for. */
-  async function takeDropped(): Promise<void> {
+  async function takeDropped(alone = () => true): Promise<void> {
     notice.value = undefined;
     try {
       const chat = shell.current.value?.id;
@@ -43,7 +43,7 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
       if (!chat || !attached) return;
       const next = await dropKind(desktopApi, { conversationId: chat, fileId: attached.id });
       // The user moved on while it was being read.
-      if (!next || shell.current.value?.id !== chat || shell.conversationAttachment.attachment.value?.id !== attached.id) return;
+      if (!next || !alone() || shell.current.value?.id !== chat || shell.conversationAttachment.attachment.value?.id !== attached.id) return;
       if (next === "organise") return await organise(false);
       const kept = await desktopApi.attachments.keepOriginal({ conversationId: chat, fileId: attached.id });
       await shell.conversationAttachment.takeOff(chat, attached.id);

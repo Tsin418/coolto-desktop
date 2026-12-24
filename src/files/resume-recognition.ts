@@ -50,11 +50,13 @@ export function looksLikeResume(input: string): boolean {
 /** What an employer wrote, not the user: the headings of a posting, or its words and no time of the user's own. */
 export function looksLikeJobPosting(input: string): boolean {
   const text = input.normalize("NFKC");
-  if (looksLikeResume(text) || PERIOD.test(text)) return false;
-  return POSTING_ASKS.test(text) || text.split(/\n/u).some((line) => {
+  if (looksLikeResume(text)) return false;
+  // "任职要求" and its like head no part of a resume, so the dates beside them are the posting's own.
+  const headed = text.split(/\n/u).some((line) => {
     const { alone, before } = headingsOf(line);
     return [...alone, ...before].some((heading) => JOB_POSTING.test(heading));
   });
+  return headed || !PERIOD.test(text) && POSTING_ASKS.test(text);
 }
 
 function kindOf(heading: string): "education" | "work" | "other" | undefined {
