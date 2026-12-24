@@ -1,6 +1,7 @@
 import {
   ANSWER_TEXT_CATEGORIES, type AnswerVaultCategory,
 } from "./answer-vault-types.js";
+import { isUserOnlyStatement } from "../browser/user-only-statement.js";
 import {
   findPayHistory, findPersonalHistoryField, normalizeSensitiveText, SENSITIVE_IDENTITY_FIELD,
 } from "./sensitive-field-patterns.js";
@@ -10,7 +11,7 @@ export const ANSWER_REFUSED =
 
 /** Asked for by a question, so the whole answer would be one of these. */
 const VAULT_ONLY_QUESTION =
-  /password|passcode|\botp\b|one.?time (?:pass)?(?:code|word)|验证码|密码(?!学)|口令|legal attestation|background check|signature/iu;
+  /password|passcode|\botp\b|one.?time (?:pass)?(?:code|word)|验证码|密码(?!学)|口令|银行卡号|银行账号|bank account (?:number|no\b)|legal attestation|background check|signature/iu;
 
 const NAMED_FACT = [
   "性别", "民族", "种族", "国籍", "宗教(?:信仰)?", "婚姻(?:状况|情况)?", "婚育(?:状况|情况)?",
@@ -45,6 +46,10 @@ const STATED_FACT = new RegExp([
   "(?<![\\d-])\\d{3}-\\d{2}-\\d{4}(?![\\d-])",
 ].join("|"), "iu");
 
+/** An ID number is often written in groups: "1101 0119 9003 0785 15". */
+const GROUPED_ID = /(?<!\d)[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?!\d)/u;
+const DIGIT_GAPS = /(?<=\d)[ -](?=[\dXx])/gu;
+
 const PAY_QUESTION = /薪资|薪水|薪酬|年薪|月薪|工资|待遇|年包|\b(?:salary|compensation|pay|wages?)\b/iu;
 /** A sum of money. A percentage is only a raise and says nothing about the pay itself. */
 const SUM = "(?:\\d+(?:\\.\\d+)?(?!\\d|\\.\\d|\\s*(?:[-~–—至到]\\s*\\d+(?:\\.\\d+)?\\s*)?%)|[一二两三四五六七八九十]+\\s*(?:万|千|k))";
@@ -65,9 +70,15 @@ export function refusedAnswerWords(input: {
   const answer = ordinaryWords(input.answer);
   const isText = (ANSWER_TEXT_CATEGORIES as readonly string[]).includes(input.category);
   const isPay = input.category === "salary_range" || PAY_QUESTION.test(question);
-  return askedFor(question) ?? (isPay ? PAY_NOW.exec(answer)?.[0] : undefined) ?? (isText
+  return askedFor(question) ?? (isDeclaration(question) ? input.question.trim() : undefined) ??
+    GROUPED_ID.exec(answer.replace(DIGIT_GAPS, ""))?.[0] ?? (isPay ? PAY_NOW.exec(answer)?.[0] : undefined) ?? (isText
     ? STATED_FACT.exec(answer)?.[0] ?? findPayHistory(answer)
     : askedFor(answer) ?? STATED_FACT.exec(answer)?.[0]);
+}
+
+/** "本人承诺信息真实" binds the user; "如何保证数据真实" is a question about work. */
+function isDeclaration(question: string): boolean {
+  return isUserOnlyStatement(question) && !/如何|怎么|怎样|什么|\b(?:how|what|why|which|describe)\b/iu.test(question);
 }
 
 function askedFor(text: string): string | undefined {
