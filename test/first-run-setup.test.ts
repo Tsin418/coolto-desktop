@@ -148,7 +148,7 @@ test("without a key nothing is reported as connected", async () => {
 
 test("a local model needs no key, and an unknown key can be given to any service", async () => {
   const { events, calls, press, paste, connect } = await open();
-  await press("用本机模型或其他服务");
+  await press("选择模型服务商");
   stub("DialogSelect")["onUpdate:modelValue"]("ollama");
   await settle();
   await connect();

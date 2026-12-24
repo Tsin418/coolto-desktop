@@ -1,5 +1,6 @@
 import type { IpcMain } from "electron";
 
+import { findLocalModelServers } from "../../agent/local-model-servers.js";
 import { testProviderConnection } from "../../agent/provider-connection-test.js";
 import { listProviderModels } from "../../agent/provider-model-list.js";
 import type { AiProviderSaveInput } from "../shared/types/ai-provider.js";
@@ -17,6 +18,8 @@ export function registerAiProviderIpc(
     testProviderConnection(await store.entered(formValues(input))));
   ipcMain.handle("ai-provider:models", async (_event, input: AiProviderSaveInput) =>
     listProviderModels(await store.entered(formValues({ ...input, modelId: "" }), false)));
+  // No input: the window cannot choose what is looked at.
+  ipcMain.handle("ai-provider:local", () => findLocalModelServers());
   ipcMain.handle("ai-provider:use", (_event, baseUrl: unknown) => store.use(address(baseUrl)));
   ipcMain.handle("ai-provider:forget", (_event, baseUrl: unknown) => store.forget(address(baseUrl)));
 }
@@ -43,6 +46,7 @@ export const AI_PROVIDER_IPC_CHANNELS = [
   "ai-provider:save",
   "ai-provider:test",
   "ai-provider:models",
+  "ai-provider:local",
   "ai-provider:use",
   "ai-provider:forget",
 ] as const;

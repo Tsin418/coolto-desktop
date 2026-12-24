@@ -8,7 +8,7 @@ import { loadComponent, mountSfc, registerSfc, settle, stub } from "./support/tr
 
 // Looking something up on another page and coming back: nothing the user did may be gone, and every
 // way there and back has to work.
-registerSfc(["ApprovalCard", "DelegationPanel", "FindJobsView", "ShellNotice", "UserAccountMenu"]);
+registerSfc(["ApprovalCard", "DelegationPanel", "FindJobsView", "ShellNotice", "UserAccountMenu", "SidebarPrimaryNavigation"]);
 const replacements: Record<string, string> = {
   // As in the window: the next tab is there only when the last one has slid away.
   "SegmentViewTransition.vue": `
@@ -147,10 +147,11 @@ test("what went wrong on a page is said in the language of the window", async ()
 test("the guide keeps the way to the personal details closed and says why", async () => {
   const props = { dark: false, open: false, updateState: { phase: "idle" } };
   const UserAccountMenu = await loadComponent("UserAccountMenu");
-  const guided = mountSfc(UserAccountMenu, { ...props, locked: true });
+  const guided = mountSfc(UserAccountMenu, { ...props, locked: true, lockedReason: "完成或退出示例后可用" });
   const row = guided.root.byClass("user-identity")[0]!;
   assert.equal(row.props.disabled, true);
-  assert.equal(row.props.title, "完成或跳过引导后就能打开");
+  assert.equal(row.props.title, "完成或退出示例后可用");
+  assert.equal(row.props["aria-describedby"], "sidebar-locked-reason");
   guided.unmount();
   const free = mountSfc(UserAccountMenu, props);
   assert.equal(Boolean(free.root.byClass("user-identity")[0]!.props.disabled), false);
@@ -162,4 +163,14 @@ test("the time an answer has taken goes on while another page is open", () => {
   const shell = readFileSync("src/desktop/renderer/src/app/use-app-shell.ts", "utf8");
   assert.doesNotMatch(chat, /useStreamingElapsed/u, "the chat page is gone while another one is open");
   assert.match(shell, /useStreamingElapsed\(session\.running\)/u);
+});
+
+test("the pages the first screen keeps closed say why, to the pointer and to a screen reader", async () => {
+  const nav = mountSfc(await loadComponent("SidebarPrimaryNavigation"),
+    { activeView: "chat", generating: false, locked: true, lockedReason: "完成或退出示例后可用" });
+  const buttons = nav.root.byTag("button");
+  assert.deepEqual(buttons.map((button) => [button.props["aria-describedby"], button.props.title]),
+    Array(5).fill(["sidebar-locked-reason", "完成或退出示例后可用"]));
+  assert.match(nav.root.text, /完成或退出示例后可用/u);
+  nav.unmount();
 });

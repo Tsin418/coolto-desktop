@@ -73,13 +73,14 @@ export function presetById(id: string): AiProviderPreset | undefined {
 
 /** The choice an address belongs to; any address of the user's own is "custom". */
 export function presetFor(baseUrl: string): string {
-  const address = baseUrl.trim().replace(/\/+$/u, "");
+  // Both names stand for this computer.
+  const address = baseUrl.trim().replace(/\/+$/u, "").replace("//127.0.0.1:", "//localhost:");
   return AI_PROVIDER_PRESETS.find((preset) => preset.baseUrl === address)?.id ?? CUSTOM_PROVIDER;
 }
 
 /** What the user calls this service: its name, or the address they typed. */
 export function providerName(baseUrl: string): string {
-  return AI_PROVIDER_PRESETS.find((preset) => isSameServer(preset.baseUrl, baseUrl))?.label
+  return AI_PROVIDER_PRESETS.find((preset) => isSameServer(preset.baseUrl, baseUrl.replace("//127.0.0.1:", "//localhost:")))?.label
     ?? (URL.canParse(baseUrl) ? new URL(baseUrl).host : baseUrl);
 }
 

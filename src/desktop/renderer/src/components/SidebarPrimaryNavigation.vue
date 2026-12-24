@@ -9,8 +9,10 @@ defineProps<{
   activeView: AppView;
   /** Another chat has to wait for the answer being written; every other page stays open. */
   generating: boolean;
-  /** The guide owns the window. */
+  /** The first page or the tour owns the window. */
   locked?: boolean;
+  /** Why, as a sentence; shown under the buttons it is about. */
+  lockedReason?: string | undefined;
 }>();
 defineEmits<{ create: []; open: [view: PrimaryView] }>();
 
@@ -30,7 +32,8 @@ const pages: Array<{ view: PrimaryView; label: string; icon: typeof FolderOpen }
       type="button"
       :disabled="locked"
       :aria-disabled="generating || undefined"
-      :title="generating ? $t('上一个回答还没写完，等它完成或停止后再换对话') : undefined"
+      :aria-describedby="locked ? 'sidebar-locked-reason' : undefined"
+      :title="locked && lockedReason ? $t(lockedReason) : generating ? $t('上一个回答还没写完，等它完成或停止后再换对话') : undefined"
       @click="$emit('create')"
     >
       <SquarePen :size="16" :stroke-width="1.8" aria-hidden="true" />
@@ -45,11 +48,13 @@ const pages: Array<{ view: PrimaryView; label: string; icon: typeof FolderOpen }
       :data-nav="page.view"
       type="button"
       :disabled="locked"
-      :title="locked ? $t('完成或跳过引导后就能打开') : undefined"
+      :aria-describedby="locked ? 'sidebar-locked-reason' : undefined"
+      :title="locked && lockedReason ? $t(lockedReason) : undefined"
       @click="$emit('open', page.view)"
     >
       <component :is="page.icon" :size="16" :stroke-width="1.8" aria-hidden="true" />
       <span>{{ $t(page.label) }}</span>
     </button>
+    <p v-if="locked && lockedReason" id="sidebar-locked-reason" class="sidebar-locked-reason">{{ $t(lockedReason) }}</p>
   </nav>
 </template>

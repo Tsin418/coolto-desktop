@@ -42,3 +42,6 @@
     padding-inline: 16px;
   }
 }
+
+/* An odd number of cards: the main one takes its own row. */
+.suggestion-list:not(.is-three-column) > .is-primary:first-child:nth-last-child(odd) { grid-column: 1 / -1; }

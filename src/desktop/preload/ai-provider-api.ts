@@ -10,6 +10,7 @@ export const aiProviderPreloadApi: AiProviderDesktopApi = {
   save: (input: AiProviderSaveInput) => ipcRenderer.invoke("ai-provider:save", input),
   test: (input: AiProviderSaveInput) => ipcRenderer.invoke("ai-provider:test", input),
   models: (input) => ipcRenderer.invoke("ai-provider:models", input),
+  localServers: () => ipcRenderer.invoke("ai-provider:local"),
   use: (baseUrl: string) => ipcRenderer.invoke("ai-provider:use", baseUrl),
   forget: (baseUrl: string) => ipcRenderer.invoke("ai-provider:forget", baseUrl),
 };

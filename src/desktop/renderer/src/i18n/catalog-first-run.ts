@@ -3,7 +3,6 @@ export const firstRunMessages: Record<string, string> = {
   "粘贴你的 API Key": "Paste your API key",
   "连上模型就能开始聊天、写简历、投递。Key 加密保存在这台电脑，只发给你选的模型服务。":
     "Connect a model to chat, write resumes and apply. The key is stored encrypted on this computer and is sent only to the model service you choose.",
-  "在这里粘贴": "Paste it here",
   "连接": "Connect",
   "正在连接…": "Connecting…",
   "开始使用": "Start",
@@ -11,11 +10,10 @@ export const firstRunMessages: Record<string, string> = {
   "去 DeepSeek 创建": "Create one at DeepSeek",
   "推荐它：国内可直接注册，按用量付费，价格低，支持 Coolto 需要的工具调用。":
     "Recommended: easy to sign up for in China, pay as you go, low prices, and it supports the tool calls Coolto needs.",
-  "用本机模型或其他服务": "Use a local model or another service",
   "去这家服务商创建 Key": "Create a key at this provider",
   "先看示例": "See an example first",
   "先不连接，进去看看": "Look around without a model",
-  "不连接也能存岗位、记录投递、逛招聘网站。": "Without a model you can still save jobs, record applications and browse job sites.",
+  "不连接也能存简历原件、存岗位、记录投递、逛招聘网站。": "Without a model you can still keep your resume file, save jobs, record applications and browse job sites.",
   "正在打开…": "Opening…",
   "退出示例": "Leave the example",
   "示例看完了": "That was the example",
@@ -97,10 +95,11 @@ export const firstRunMessages: Record<string, string> = {
   "LM Studio（本机）": "LM Studio (this computer)",
 
   "从哪一步开始？": "Where do you want to start?",
-  "聊天、整理经历和写简历需要连接 AI 模型。存岗位、记录投递、逛招聘网站不需要 Key，现在就能用。":
-    "Chatting, organizing experience and writing resumes need an AI model. Saving jobs, recording applications and browsing job sites work now, without a key.",
+  "聊天、整理经历和写简历需要连接 AI 模型。存简历原件、存岗位、记录投递、逛招聘网站现在就能用。":
+    "Chatting, organizing experience and writing resumes need an AI model. Keeping your resume file, saving jobs, recording applications and browsing job sites work now.",
   "连接 AI 模型": "Connect an AI model",
-  "先存一个岗位": "Save a job first",
+  "存原始简历": "Keep my resume file",
+  "先存岗位": "Save a job first",
   "记录一次投递": "Record an application",
   "逛招聘网站": "Browse job sites",
   "先放一份你的简历": "Start with your resume",

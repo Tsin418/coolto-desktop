@@ -7,10 +7,12 @@ import DialogSelect from "../components/DialogSelect.vue";
 import { translate } from "../i18n/locale";
 import { CUSTOM_PROVIDER, presetById, RECOMMENDED_PROVIDER, serviceOptions } from "../settings/ai-provider-presets";
 import ConnectAnswer from "../settings/ConnectAnswer.vue";
+import LocalModels from "../settings/LocalModels.vue";
 import ModelPicker from "../settings/ModelPicker.vue";
 import ProviderKeyField from "../settings/ProviderKeyField.vue";
 import { tidyKey } from "../settings/provider-key";
 import { useAiProviderForm, type ConnectedModel } from "../settings/use-ai-provider-form";
+import { useConnectShortcuts } from "../settings/use-connect-shortcuts";
 
 /** The first page of the app: one key, and the first message can be sent. */
 const props = defineProps<{ api: DesktopApi; busy: boolean; error?: string | undefined }>();
@@ -18,6 +20,7 @@ const emit = defineEmits<{ connected: []; tour: []; restore: []; later: [] }>();
 const form = useAiProviderForm(props.api.aiProvider, true);
 const { apiKey, askModel, baseUrl, candidates, connected, keyless, listing, modelId, models, recognised, service, step, suggested } = form;
 
+const shortcuts = useConnectShortcuts(props.api.aiProvider, form);
 const byHand = ref(false);
 const services = computed(() => [
   ...serviceOptions().map(({ id, label }) => ({ value: id, label: translate(label) })),
@@ -32,6 +35,15 @@ const waiting = computed(() => Boolean(step.value) || props.busy);
 function choose(id: string): void {
   ownAddress.value = id === CUSTOM_PROVIDER;
   form.choose(id);
+}
+function ownService(): void {
+  byHand.value = true;
+  choose(CUSTOM_PROVIDER);
+}
+function paste(event: ClipboardEvent): void {
+  if (!shortcuts.paste(event) || service.value !== CUSTOM_PROVIDER) return;
+  byHand.value = true;
+  ownAddress.value = true;
 }
 function submit(): Promise<void> {
   // A short key of a relay says nothing by itself, so the question it needs has to be on the page.
@@ -52,7 +64,10 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
       <h1 id="first-run-title">{{ $t('粘贴你的 API Key') }}</h1>
       <p class="first-run-lead">{{ $t('连上模型就能开始聊天、写简历、投递。Key 加密保存在这台电脑，只发给你选的模型服务。') }}</p>
 
-      <ProviderKeyField autofocus :form="form" :placeholder="keyless ? $t('本机服务一般不需要，可留空') : $t('在这里粘贴')" />
+      <ProviderKeyField autofocus :form="form" :placeholder="keyless ? $t('本机服务一般不需要，可留空') : $t('Key，或含地址和模型的整段配置')"
+        @pasted="paste"
+        @settled="shortcuts.readList"
+      />
       <label v-if="showServices">
         <span>{{ byHand ? $t('模型服务') : $t('这个 Key 是哪家的？') }}</span>
         <DialogSelect
@@ -73,6 +88,8 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
           autocomplete="off"
           spellcheck="false"
           :placeholder="$t('例如 https://api.deepseek.com')"
+          @paste="paste"
+          @change="shortcuts.readList"
         >
       </label>
       <label v-if="askModel">
@@ -91,7 +108,7 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
         {{ $t('开始使用') }}<ArrowRight :size="15" aria-hidden="true" />
       </button>
       <button v-else class="primary-button first-run-connect" type="submit" :disabled="waiting">
-        {{ step ? $t('正在连接…') : $t('连接') }}
+        {{ step ? $t('正在连接…') : askModel ? $t('测试并保存') : $t('连接') }}
       </button>
       <ConnectAnswer :form="form" @save-anyway="connect(form.saveAnyway())" />
 
@@ -105,7 +122,11 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
         </span>
       </p>
       <p v-if="!showServices" class="ai-provider-note">
-        <button class="privacy-link-button" type="button" @click="byHand = true">{{ $t('用本机模型或其他服务') }}</button>
+        <span>
+          <button class="privacy-link-button" type="button" @click="byHand = true">{{ $t('选择模型服务商') }}</button>
+          ·
+          <button class="privacy-link-button" type="button" @click="ownService">{{ $t('自己填接口地址') }}</button>
+        </span>
       </p>
       <p v-else-if="presetById(service)?.keyPage && service !== RECOMMENDED_PROVIDER.id" class="ai-provider-note">
         <button class="privacy-link-button" type="button" @click="api.shell.openExternal(presetById(service)!.keyPage!)">
@@ -114,12 +135,14 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
       </p>
     </form>
 
+    <LocalModels class="first-run-local" :api="api.aiProvider" :disabled="waiting || Boolean(connected)" @use="(server, model) => connect(shortcuts.useLocal(server, model))" />
+
     <div class="first-run-other">
       <button class="secondary-button" type="button" :disabled="waiting" @click="emit('tour')">{{ $t('先看示例') }}</button>
       <button class="secondary-button" type="button" :disabled="waiting" @click="emit('restore')">{{ $t('从另一台电脑恢复') }}</button>
       <button class="secondary-button" type="button" :disabled="waiting" @click="emit('later')">{{ $t('先不连接，进去看看') }}</button>
     </div>
-    <p class="first-run-hint">{{ $t('不连接也能存岗位、记录投递、逛招聘网站。') }}</p>
+    <p class="first-run-hint">{{ $t('不连接也能存简历原件、存岗位、记录投递、逛招聘网站。') }}</p>
     <p v-if="error" class="ai-provider-note is-failed" role="alert">{{ error }}</p>
   </section>
 </template>

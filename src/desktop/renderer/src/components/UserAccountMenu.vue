@@ -19,8 +19,9 @@ import AppUpdateMenu from "./AppUpdateMenu.vue";
 const props = defineProps<{
   dark: boolean;
   open: boolean;
-  /** The guide owns the window. */
+  /** The first page or the tour owns the window. */
   locked?: boolean;
+  lockedReason?: string | undefined;
   updateState: AppUpdateState;
 }>();
 
@@ -66,7 +67,8 @@ useEscapeLayer(() => props.open, () => {
 <template>
   <div class="user-row">
     <button class="user-identity" type="button" :disabled="locked"
-      :title="locked ? $t('完成或跳过引导后就能打开') : $t('个人信息')" @click="openProfile">
+      :aria-describedby="locked ? 'sidebar-locked-reason' : undefined"
+      :title="locked && lockedReason ? $t(lockedReason) : $t('个人信息')" @click="openProfile">
       <span class="user-avatar" aria-hidden="true">
         <template v-if="profileName">{{ [...profileName][0]!.toUpperCase() }}</template>
         <IdCard v-else :size="15" :stroke-width="1.8" />

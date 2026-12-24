@@ -36,7 +36,7 @@ test("without a model the page offers what works without one", async () => {
   const opened: string[] = [];
   const stop = onOpenSettings((section: string) => opened.push(section));
   assert.deepEqual(STAGE_SUGGESTIONS.ai_setup.map(({ action }: { action: string }) => action),
-    ["connectModel", "addJob", "recordApplication", "openBrowser"]);
+    ["connectModel", "saveDeliveryResume", "addJob", "recordApplication", "openBrowser"]);
   const { run, calls, trackerContext } = home();
   await run("connectModel");
   assert.deepEqual(opened, ["ai"]);
