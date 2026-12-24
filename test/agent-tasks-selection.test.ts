@@ -4,7 +4,7 @@ import { mock, test } from "node:test";
 import { mountComposable, settle } from "./support/renderer-mount.js";
 
 interface AgentTasksView {
-  detail: { value: { task: { id: string } } | undefined };
+  detail: { value: { task: { id: string; status: string } } | undefined };
   selectedId: { value: string | undefined };
   load(): Promise<void>;
   select(taskId: string): Promise<void>;
@@ -106,6 +106,23 @@ test("the 1s poll refreshes the running task without overriding a newer click", 
     mounted.unmount();
     mock.timers.reset();
   }
+});
+
+// The window kept offering 开始 for seconds after 开始, for a search that was already over.
+test("a task that was just started shows what became of it a second later, in the list too", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  let status = "queued";
+  const api = { agentTasks: { list: async () => [task("A", status)], get: async () => ({ task: task("A", status) }) } };
+  const mounted = mountComposable(() => useAgentTasks(api as never));
+  try {
+    const view = mounted.result as AgentTasksView & { tasks: { value: Array<{ status: string }> } };
+    await settle();
+    status = "completed";
+    mock.timers.tick(1_000);
+    await settle();
+    assert.equal(view.detail.value?.task.status, "completed");
+    assert.equal(view.tasks.value[0]?.status, "completed", "the list says the same as the page");
+  } finally { mounted.unmount(); mock.timers.reset(); }
 });
 
 test("a failed action on an earlier task does not pull the selection back to it", async () => {

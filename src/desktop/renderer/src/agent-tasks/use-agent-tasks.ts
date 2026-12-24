@@ -143,9 +143,11 @@ export function useAgentTasks(
 
   async function poll(): Promise<void> {
     const shown = detail.value?.task;
-    if (shown?.status === "running" && shown.id === selectedId.value) void refresh(shown.id);
+    if (shown && ["queued", "running"].includes(shown.status) && shown.id === selectedId.value) await refresh(shown.id);
     polls += 1;
-    if (polls % LIST_EVERY !== 0 || loading.value || unavailable.value) return;
+    const now = detail.value?.task;
+    const changed = shown !== undefined && now?.id === shown.id && now.status !== shown.status;
+    if (!changed && polls % LIST_EVERY !== 0 || loading.value || unavailable.value) return;
     const listed = await api.agentTasks.list().catch(() => undefined);
     if (!listed) return;
     tasks.value = listed;
