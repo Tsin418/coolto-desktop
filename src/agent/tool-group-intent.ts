@@ -37,7 +37,7 @@ const EXPERIENCE_WORK = /补充|添加|新增|加[上到进一]|改|更正|更�
 
 const PAGE_WORK = /填|表单|表格|网页|页面|网站|官网|浏览器|标签|打开|点击|申请|应征|投递|投[这了个]|上传|提交|下一[页步]|登录|刷新|下载|当前页|\b(?:forms?|fill|pages?|sites?|browser|apply|application|upload|tabs?|click)\b/iu;
 
-const TRACKING = /投递|投了|投过|已投|面试|笔试|测评|\boffers?\b|录用|录取|拒|挂了|感谢信|下文|没回[复音应]|没消息|回音|进展|进度|跟进|提醒|备忘|笔记|复盘|通知|约我|入职|猎头|[一二三四终初复]面|\b(?:applied|interviews?|reject\w*|assessment|follow[ -]?ups?|remind\w*|notes?|recruiter|heard back)\b/iu;
+const TRACKING = /投递|投了|投过|已投|面试|笔试|测评|\boffers?\b|录用|录取|拒|挂了|感谢信|下文|没回[复音应]|没消息|回音|进展|进度|跟进|提醒|日程|有什么安排|备忘|笔记|复盘|通知|约我|入职|猎头|[一二三四终初复]面|\b(?:applied|interviews?|reject\w*|assessment|follow[ -]?ups?|remind\w*|notes?|recruiter|heard back)\b/iu;
 
 const BACKGROUND = /后台|自动(?:帮我)?(?:找|投|搜|检查)|定时|定期|每(?:天|周|日|隔|小时|晚|早)|持续|托管|监控|无人值守|收件箱|(?:检查|连接|读取|看).{0,6}邮箱|\b(?:background|automatically|every (?:day|week|hour|morning)|daily|inbox|mailbox|monitor)\b/iu;
 

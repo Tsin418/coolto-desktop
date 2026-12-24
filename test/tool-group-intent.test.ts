@@ -51,6 +51,9 @@ test("tracker: sent applications, interviews, replies", () => {
   wants("收到 offer 了", ["tracker"]);
   wants("他们一直没回复", ["tracker"]);
   wants("I applied yesterday", ["tracker"]);
+  wants("这周有什么安排", ["tracker"]);
+  wants("字节约我周四下午三点一面", ["tracker"]);
+  wants("星河那边没下文了", ["tracker"]);
 });
 
 test("tasks: only for work that goes on without the user", () => {

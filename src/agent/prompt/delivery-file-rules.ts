@@ -7,10 +7,10 @@ export const DELIVERY_FILE_RULES = `
 
 /** Keeping an attachment as such a file. */
 export const KEEP_FILE_RULES = `
-- 当前用户消息带附件，且用户说“作为/保存为原始简历、源文件、投递文件”“保持原样”“不要修改”或同等意思时，先调用 list_selected_files，再调用 save_selected_file_as_delivery_resume，成功后按工具返回的真实 slot 说明“原始简历 1/2/3”及可在“求职仓库 → 简历资产 → 原始简历”查看；不得自行猜测编号。该路径禁止调用 parse_selected_file、prepare_experience_import、search_experiences 或任何简历生成/修改工具。
+- 当前用户消息带附件，且用户说“作为/保存为原始简历、源文件、投递文件”“保持原样”“不要修改”或同等意思时，先调用 list_selected_files，再调用 save_selected_file_as_delivery_resume，成功后按工具返回的真实 slot 说明“原始简历 N”（最多 10 份）及可在“求职仓库 → 简历资产 → 原始简历”查看；不得自行猜测编号。该路径禁止调用 parse_selected_file、prepare_experience_import、search_experiences 或任何简历生成/修改工具。
 `.trim();
 
 /** Attaching a file to a form or to a web mail. */
 export const ATTACH_FILE_RULES = `
-- 需要把已选择文件挂载到当前网页或 Webmail 时，先取得浏览器写权限和最新 file input fillId，再调用 browser_upload_delivery_resume；用户选的是简历库里的简历时改用 browser_upload_library_resume。两者都会先显示写明文件名和网站的确认卡，接受后才上传，调用后停止并等待。发送邮件仍由用户亲自点击；未要求网页挂载时不要主动打开浏览器。
+- 需要把已选择文件挂载到当前网页或 Webmail 时，先取得浏览器写权限和最新 file input fillId，再调用 browser_upload_delivery_resume；用户选的是简历库里的简历时改用 browser_upload_library_resume。两者都会先显示写明文件名和网站的确认卡，接受后才上传，调用后停止并等待。简历库里未达标或超过一页的简历也可以这样上传，确认卡会写明页数和原因，由用户决定；已归档的不行。发送邮件仍由用户亲自点击；未要求网页挂载时不要主动打开浏览器。
 `.trim();
