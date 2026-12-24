@@ -134,6 +134,7 @@ test("a sent file leaves the message box, but the next answer can still read it"
   const { path } = await attach(context, [textPage(RESUME_LINES)]);
   const chats = new ConversationSelectedFiles();
   const first = await chats.replace("c-1", path);
+  await chats.kinds("c-1"); // asked for when the message is sent
   chats.remove("c-1", first.id);
   assert.deepEqual(chats.list("c-1"), []);
   const registry = chats.forConversation("c-1");
@@ -142,9 +143,18 @@ test("a sent file leaves the message box, but the next answer can still read it"
   assert.throws(() => chats.remove("c-1", first.id), /未找到/u);
   // Only the last one: a chat does not collect the files of all its messages.
   const second = await chats.replace("c-1", path);
+  await chats.kinds("c-1");
   chats.remove("c-1", second.id);
   await assert.rejects(registry.read(first.id), /未找到/u);
   await assert.rejects(chats.forConversation("c-2").read(second.id), /未找到/u);
   chats.release("c-1");
   await assert.rejects(registry.read(second.id), /未找到/u);
+});
+
+test("a file the user takes out before sending it cannot be read any more", async (context) => {
+  const { path } = await attach(context, [textPage(RESUME_LINES)]);
+  const chats = new ConversationSelectedFiles();
+  const file = await chats.replace("c-1", path);
+  chats.remove("c-1", file.id);
+  await assert.rejects(chats.forConversation("c-1").read(file.id), /未找到/u);
 });

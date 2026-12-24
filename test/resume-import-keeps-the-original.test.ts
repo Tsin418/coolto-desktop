@@ -129,7 +129,8 @@ test("a card the user asks to change still keeps the file, though the attachment
 test("a resume read in one message and imported in the next keeps its file", async (context) => {
   const chat = await chatWith(context, pdfOf([textPage(RESUME_LINES)]));
   await chat.attached.reading(chat.file.id);
-  chat.attached.setAside(chat.file.id);
+  chat.attached.markSent();
+  chat.attached.remove(chat.file.id);
   assert.deepEqual(chat.attached.list(), []);
   const card = await chat.prepare();
   assert.equal(originalLine(card), "保存为原始简历");

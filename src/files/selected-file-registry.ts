@@ -36,6 +36,7 @@ interface RegisteredFile {
   metadata: MaterialSelectedFileMetadata;
   content: Uint8Array;
   reading?: SelectedDocumentReading;
+  sent?: boolean;
 }
 
 interface FileIdentity {
@@ -48,7 +49,7 @@ interface FileIdentity {
 
 export class SelectedFileRegistry {
   readonly #files = new Map<string, RegisteredFile>();
-  #sent: RegisteredFile | undefined;
+  #lastSent: RegisteredFile | undefined;
 
   public constructor(private readonly scans?: ScannedPageReader) {}
 
@@ -105,27 +106,29 @@ export class SelectedFileRegistry {
     return { metadata: { ...file.metadata }, content: Buffer.from(file.content) };
   }
 
-  public remove(fileId: string): void {
-    if (!this.#files.delete(fileId)) throw new Error(`未找到用户明确选择的附件：${fileId}`);
+  /** The listed files go out with a message. */
+  public markSent(): void {
+    for (const file of this.#files.values()) file.sent = true;
   }
 
   /**
-   * Takes a file off the list once its message was sent. The assistant may still read that one by
-   * its id: the user often answers "导入吧" only in the next message.
+   * Takes a file off the list. One that was sent can still be read by its id until the next one:
+   * the user often answers "导入吧" only in the next message. One taken out before is gone.
    */
-  public setAside(fileId: string): void {
-    const file = this.#required(fileId);
-    this.remove(fileId);
-    this.#sent = file;
+  public remove(fileId: string): void {
+    const file = this.#files.get(fileId);
+    if (!file) throw new Error(`未找到用户明确选择的附件：${fileId}`);
+    this.#files.delete(fileId);
+    if (file.sent) this.#lastSent = file;
   }
 
   public has(fileId: string): boolean {
-    return this.#files.has(fileId) || this.#sent?.metadata.id === fileId;
+    return this.#files.has(fileId) || this.#lastSent?.metadata.id === fileId;
   }
 
   public clear(): void {
     this.#files.clear();
-    this.#sent = undefined;
+    this.#lastSent = undefined;
   }
 
   // Errors from here are shown to the user as-is: name the file, never its path.
@@ -166,7 +169,7 @@ export class SelectedFileRegistry {
   }
 
   #required(fileId: string): RegisteredFile {
-    const file = this.#files.get(fileId) ?? (this.#sent?.metadata.id === fileId ? this.#sent : undefined);
+    const file = this.#files.get(fileId) ?? (this.#lastSent?.metadata.id === fileId ? this.#lastSent : undefined);
     if (!file) throw new Error(`未找到用户明确选择的附件：${fileId}`);
     return file;
   }

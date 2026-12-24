@@ -13,10 +13,11 @@ export class ConversationSelectedFiles {
 
   public constructor(private readonly scans?: ScannedPageReader) {}
 
-  /** What each attached file is, as far as its text tells it at once. */
+  /** Asked for when a message is sent: what each attached file is, as far as its text tells it at once. */
   public async kinds(conversationId: string): Promise<ReadonlyMap<string, SelectedDocumentKind | "scan">> {
     const registry = this.#registries.get(conversationId);
     const kinds = new Map<string, SelectedDocumentKind | "scan">();
+    registry?.markSent();
     await Promise.all((registry?.list() ?? []).map(async ({ id }) => {
       let timer: NodeJS.Timeout | undefined;
       const kind = await Promise.race([
@@ -65,7 +66,7 @@ export class ConversationSelectedFiles {
     if (!registry) {
       throw new Error(`未找到用户明确选择的附件：${fileId}`);
     }
-    registry.setAside(fileId);
+    registry.remove(fileId);
   }
 
   public release(conversationId: string): void {
