@@ -1,5 +1,5 @@
 import type { DialogSelectOption } from "../components/dialog-select-types.js";
-import { localeCode, translate } from "../i18n/locale.js";
+import { localeCode, translate, translateFormat } from "../i18n/locale.js";
 
 /** Where employers of an online interview usually sit; any other stored zone is listed as well. */
 const CITIES: Readonly<Record<string, string>> = {
@@ -13,7 +13,7 @@ export function timeZoneLabel(zone: string, at: string | null): string {
   const city = CITIES[zone];
   const offset = new Intl.DateTimeFormat(localeCode(), { timeZone: zone, timeZoneName: "shortOffset" })
     .formatToParts(at ? new Date(at) : new Date()).find((part) => part.type === "timeZoneName")?.value;
-  return `${city ? translate(city) : zone}（${offset ?? zone}）`;
+  return translateFormat("{city}（{offset}）", { city: city ? translate(city) : zone, offset: offset ?? zone });
 }
 
 export function timeZoneOptions(zones: readonly string[], at: string | null): DialogSelectOption[] {

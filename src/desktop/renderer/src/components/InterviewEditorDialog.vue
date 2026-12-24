@@ -76,7 +76,7 @@ function save(): void {
       <div class="tracker-child-grid">
         <label><span>{{ $t('轮次') }}</span><input v-model.number="form.roundNumber" type="number" min="1" required /></label>
         <label><span>{{ $t('类型') }}</span><DialogSelect v-model="form.interviewType" :options="interviewTypeOptions" /></label>
-        <label><span>{{ $t('时间') }}</span><input v-model="form.scheduledAt" type="datetime-local" max="9999-12-31T23:59" /></label>
+        <label><span>{{ $t('面试时间') }}</span><input v-model="form.scheduledAt" type="datetime-local" max="9999-12-31T23:59" /></label>
         <label><span>{{ $t('时区') }}</span><DialogSelect v-model="form.timezone" :options="zones" /></label>
         <p v-if="instant && form.timezone !== localZone" class="wide tracker-child-hint">{{ $tf('你这里是 {time}', { time: dayTime(instant) }) }}</p>
         <label><span>{{ $t('时长（分钟）') }}</span><input v-model="form.durationMinutes" type="number" min="1" max="1440" /></label>

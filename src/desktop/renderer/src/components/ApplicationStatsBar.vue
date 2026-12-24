@@ -39,9 +39,8 @@ function share(count: string, percent: string, part: number, total: number) {
   const value = rate(part, total);
   return value === null ? { label: count, value: String(part) } : { label: percent, value: `${value}%` };
 }
-function cell(part: number, total: number): string {
-  const value = rate(part, total);
-  return value === null ? String(part) : `${part}（${value}%）`;
+function cells(row: ApplicationGroup) {
+  return [row.replied, row.interviewed].map((count) => ({ count, percent: rate(count, row.total) }));
 }
 function channelName(group: ApplicationGroup): string {
   return group.site ?? deliveryLabel(group.method ?? "other");
@@ -69,8 +68,9 @@ function resumeName(group: ApplicationGroup): string {
         <tbody>
           <tr v-for="row in table.rows" :key="row.key">
             <th scope="row" :title="table.name(row)">{{ table.name(row) }}</th>
-            <td>{{ row.total }}</td><td>{{ cell(row.replied, row.total) }}</td>
-            <td>{{ cell(row.interviewed, row.total) }}</td><td>{{ row.offers }}</td>
+            <td>{{ row.total }}</td>
+            <td v-for="(cell, index) in cells(row)" :key="index">{{ cell.count }}<small v-if="cell.percent !== null">{{ cell.percent }}%</small></td>
+            <td>{{ row.offers }}</td>
           </tr>
         </tbody>
       </table>

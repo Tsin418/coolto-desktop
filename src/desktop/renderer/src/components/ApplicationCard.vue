@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Bell, CalendarClock, FileText, Link2, Square, SquareCheck } from "@lucide/vue";
+import { Banknote, Bell, CalendarClock, FileText, Link2, Square, SquareCheck } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
 import { STATUS_LABELS, syncProblem } from "../tracker/application-labels";
 import { APPLICATION_DRAG_TYPE, applicationStage } from "../tracker/application-board";
+import { OFFER_DECISION_LABELS, replyByLabel, salaryLabel } from "../tracker/offer-labels";
 import { dayTime } from "../tracker/schedule-time";
 import { trackerNow } from "../tracker/tracker-clock";
 import { nextInterview as upcomingInterview, nextReminder as upcomingReminder } from "../tracker/upcoming";
@@ -27,6 +28,13 @@ const problem = computed(() => syncProblem(props.application.syncStatus));
 const otherJob = computed(() => {
   const { jdTitleSnapshot, roleName } = props.application;
   return jdTitleSnapshot && jdTitleSnapshot !== roleName ? jdTitleSnapshot : undefined;
+});
+/** The terms and the day to answer by, or what the user decided. */
+const offerFacts = computed(() => {
+  const { offer, status } = props.application;
+  if (!offer || status !== "offer") return [];
+  const open = offer.decision === "pending";
+  return [salaryLabel(offer), open ? replyByLabel(offer, trackerNow.value) : OFFER_DECISION_LABELS[offer.decision]].filter(Boolean);
 });
 const nextInterview = computed(() => upcomingInterview(props.interviews, trackerNow.value));
 const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value));
@@ -68,8 +76,9 @@ function dateLabel(value: string | null): string {
           {{ STATUS_LABELS[application.status] }}
         </span>
       </div>
-      <div v-if="nextInterview || nextReminder" class="tracker-card-schedule">
-      <span v-if="nextInterview"><CalendarClock :size="12" />{{ $tf('第 {round} 轮', { round: nextInterview.roundNumber }) }} · {{ nextInterview.scheduledAt ? dayTime(nextInterview.scheduledAt, trackerNow) : $t('待确认') }}</span>
+      <div v-if="nextInterview || nextReminder || offerFacts.length" class="tracker-card-schedule">
+        <span v-for="(fact, index) in offerFacts" :key="fact"><component :is="index || !application.offer?.salary ? CalendarClock : Banknote" :size="12" />{{ fact }}</span>
+        <span v-if="nextInterview"><CalendarClock :size="12" />{{ $tf('第 {round} 轮', { round: nextInterview.roundNumber }) }} · {{ nextInterview.scheduledAt ? dayTime(nextInterview.scheduledAt, trackerNow) : $t('待确认') }}</span>
         <span v-if="nextReminder"><Bell :size="12" /><b>{{ nextReminder.title }}</b> · {{ dayTime(nextReminder.remindAt, trackerNow) }}</span>
       </div>
       <div class="tracker-card-meta">

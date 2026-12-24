@@ -3,6 +3,7 @@ import type { ApplicationWriteProposal } from "@desktop/types";
 import { translate } from "../i18n/locale";
 import { jobOptionLabel } from "../job-assets/job-repository-labels";
 import { STATUS_LABELS } from "../tracker/application-labels";
+import { dayTime } from "../tracker/schedule-time";
 
 defineProps<{ proposal: ApplicationWriteProposal }>();
 
@@ -33,7 +34,7 @@ function jobName(jd: ApplicationWriteProposal["jd"]): string {
       {{ $tf('已有 {count} 条投递记录，最近一条：{status}。', {
         count: proposal.duplicate.count,
         status: `${STATUS_LABELS[proposal.duplicate.latestStatus]} · ${proposal.duplicate.latestAppliedAt
-          ? new Date(proposal.duplicate.latestAppliedAt).toLocaleString($locale())
+          ? dayTime(proposal.duplicate.latestAppliedAt)
           : $t('时间待确认')}`,
       }) }}
     </p>

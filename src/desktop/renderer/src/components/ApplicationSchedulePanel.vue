@@ -2,7 +2,7 @@
 import { Bell, CalendarClock, Pencil, Plus, Trash2 } from "@lucide/vue";
 import type { InterviewRound, Reminder } from "@desktop/types";
 import { REMINDER_STATUS_LABELS } from "../tracker/tracker-child-labels";
-import { localeCode } from "../i18n/locale";
+import { dayTime } from "../tracker/schedule-time";
 import InterviewItem from "./InterviewItem.vue";
 
 defineProps<{ interviews: InterviewRound[]; reminders: Reminder[]; busy?: boolean; focusInterviewId?: string | undefined; calendarSupported?: boolean; calendarBusyId?: string | undefined; calendarMessage?: string | undefined }>();
@@ -13,10 +13,6 @@ defineEmits<{
   syncInterview: [value: InterviewRound];
   calendarFile: [action: "open" | "save", value: InterviewRound];
 }>();
-
-function timeLabel(value: string): string {
-  return new Date(value).toLocaleString(localeCode());
-}
 </script>
 
 <template>
@@ -36,7 +32,7 @@ function timeLabel(value: string): string {
       <header><div><Bell :size="16" aria-hidden="true" /><strong>{{ $t('提醒') }}</strong><span>{{ reminders.length }}</span></div><button type="button" :disabled="busy" @click="$emit('addReminder')"><Plus :size="14" />{{ $t('添加提醒') }}</button></header>
       <div v-if="reminders.length" class="tracker-child-list">
         <article v-for="item in reminders" :key="item.id" class="tracker-child-item" :class="{ overdue: item.status === 'scheduled' && Date.parse(item.remindAt) < Date.now() }">
-          <div><strong>{{ item.title }}</strong><span>{{ REMINDER_STATUS_LABELS[item.status] }} · {{ timeLabel(item.remindAt) }}</span><small v-if="item.status === 'scheduled' && Date.parse(item.remindAt) < Date.now()">{{ $t('已错过') }}</small></div>
+          <div><strong>{{ item.title }}</strong><span>{{ REMINDER_STATUS_LABELS[item.status] }} · {{ dayTime(item.remindAt) }}</span><small v-if="item.status === 'scheduled' && Date.parse(item.remindAt) < Date.now()">{{ $t('已错过') }}</small></div>
           <nav><button type="button" :aria-label="$t('修改提醒')" :title="$t('修改提醒')" @click="$emit('editReminder', item)"><Pencil :size="14" /></button><button type="button" :aria-label="$t('删除提醒')" :title="$t('删除提醒')" @click="$emit('remove', 'reminder', item.id)"><Trash2 :size="14" /></button></nav>
         </article>
       </div>

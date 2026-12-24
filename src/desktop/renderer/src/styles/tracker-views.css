@@ -58,12 +58,15 @@
   flex: 0 0 auto;
 }
 
-.tracker-card .tracker-exact-status {
+.tracker-card .tracker-exact-status,
+.tracker-detail-toolbar .tracker-exact-status {
   background: color-mix(in srgb, var(--stage-color) 12%, var(--bg));
   color: var(--stage-color);
 }
-.stage-result .tracker-exact-status.status-rejected { color: var(--danger); }
-.stage-result .tracker-exact-status.status-no_response { color: var(--muted-light); }
+.stage-result .tracker-exact-status.status-rejected,
+.tracker-detail-toolbar .status-rejected { color: var(--danger); }
+.stage-result .tracker-exact-status.status-no_response,
+.tracker-detail-toolbar .status-no_response { color: var(--muted-light); }
 
 .tracker-calendar {
   min-height: 0;

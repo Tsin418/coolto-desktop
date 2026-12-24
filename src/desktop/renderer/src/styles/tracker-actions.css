@@ -54,6 +54,7 @@
   z-index: 24;
   bottom: 18px;
   left: 50%;
+  width: max-content;
   max-width: calc(100% - 40px);
   padding: 8px 8px 8px 14px;
   border-radius: 11px;
@@ -92,5 +93,5 @@
   line-height: 1.45;
 }
 .interview-clash svg { flex: none; margin-top: 2px; }
-form > .interview-clash { margin-top: 10px; font-size: 12px; }
+.dialog-card > .interview-clash { margin: 8px 0 0; color: var(--warning); font-size: 12px; }
 form > .tracker-check-field { margin-top: 12px; }

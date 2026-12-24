@@ -119,18 +119,19 @@
 .tracker-child-editor { width: min(560px, 100%); }
 .tracker-child-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .tracker-child-grid label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 11px; }
-.tracker-child-grid label.wide { grid-column: 1 / -1; }
+.tracker-child-grid > .wide { grid-column: 1 / -1; }
 .tracker-child-grid input,
 .tracker-child-grid select,
 .tracker-child-grid textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
 .tracker-child-grid input,
 .tracker-child-grid select { height: 36px; padding: 0 9px; }
-.tracker-child-grid textarea { padding: 9px; resize: vertical; line-height: 1.5; }
+.tracker-child-grid textarea { padding: 9px 12px; resize: vertical; font-size: 13px; line-height: 1.5; }
 .tracker-check-field,
 .tracker-child-grid label.tracker-check-field { display: flex; flex-direction: row; align-items: center; gap: 7px; color: var(--text-soft); font-size: 12px; }
 .tracker-check-field input,
 .tracker-child-grid .tracker-check-field input { width: 14px; height: 14px; margin: 0; padding: 0; flex: none; }
 .tracker-child-hint { color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+.tracker-child-grid > .tracker-child-hint { margin: -3px 0 0; font-size: 11.5px; }
 .tracker-child-proposal dl { max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; margin: 12px 0; }
 .tracker-child-proposal dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tracker-child-proposal del { display: block; color: var(--muted); }

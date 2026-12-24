@@ -20,6 +20,7 @@ import {
   STATUS_LABELS,
   syncProblem,
 } from "../tracker/application-labels";
+import { applicationStage } from "../tracker/application-board";
 import { useApplicationEditForm } from "../tracker/use-application-edit-form";
 import { useCoveringPanel } from "../tracker/use-covering-panel";
 import ApplicationAssetLinks from "./ApplicationAssetLinks.vue";
@@ -108,7 +109,7 @@ function save(): void {
     </header>
 
     <div class="tracker-detail-toolbar">
-      <span class="tracker-exact-status" :class="`status-${application.status}`">
+      <span class="tracker-exact-status" :class="[`status-${application.status}`, `stage-${applicationStage(application.status)}`]">
         {{ STATUS_LABELS[application.status] }}
       </span>
       <span v-if="problem" class="tracker-sync-state" :class="application.syncStatus">{{ problem }}</span>

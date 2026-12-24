@@ -71,6 +71,7 @@ export const applicationsMessages: Record<string, string> = {
   "同时把状态从「{from}」改为「面试」": "Also change the status from “{from}” to “Interview”",
   "进入会议": "Join meeting",
   "复制会议号 {code}": "Copy meeting number {code}",
+  "{city}（{offset}）": "{city} ({offset})",
   "和{company}的面试时间重叠（{time}）": "Overlaps with the interview at {company} ({time})",
   "和{company}的面试间隔不到 30 分钟（{time}）": "Less than 30 minutes from the interview at {company} ({time})",
   "明天": "Tomorrow",
