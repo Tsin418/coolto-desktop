@@ -117,7 +117,6 @@ const { continueLastRun, restartLastRun } = terminalActions({ polishing: () => p
                 @use-prompt="send"
                 @action="home.run"
               />
-              </template>
               <template v-for="message in messagesWithLiveStatus" :key="message.id">
                 <ChatMessageView :message="message" :editable="message.id === editableId" @edit="editMessage(message)" />
                 <MessageCards :shell="shell" :jobs="jobs" :message-id="message.id" :locked="locked" />
