@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { createUuidV7 } from "../src/sync/uuid-v7.js";
 
-import { isAvailableGeneralResume, isAvailableResume, newestJob, resolveEmptyStateStage } from
+import { isAvailableGeneralResume, isAvailableResume, newestJob, resolveEmptyStateStage, tabToPickAJob } from
   "../src/desktop/renderer/src/app/empty-state-stage.js";
 
 test("first-use guidance builds a general resume before asking for a JD", () => {
@@ -126,4 +126,10 @@ test("an empty tracker says what it is for and how to start", async () => {
   assert.match(hint, /“记录投递”/u, "names the button that starts it");
   assert.match(knownTexts()[hint] ?? "", new RegExp(knownTexts()["记录投递"]!, "u"));
   assert.match(stage, /!hasApplications \? FIRST_APPLICATION_HINT/u);
+});
+
+test("keeping the original goes to the search while no job is saved", () => {
+  assert.equal(tabToPickAJob([]), "search");
+  assert.equal(tabToPickAJob([{ archived: true }]), "search");
+  assert.equal(tabToPickAJob([{ archived: true }, { archived: false }]), "mine");
 });

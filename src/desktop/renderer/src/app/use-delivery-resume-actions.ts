@@ -12,7 +12,7 @@ const USE_ORIGINAL_FOR_JOB =
 
 export function useDeliveryResumeActions(input: {
   openFile(fileId: string): void;
-  openJobs(): void;
+  openJobs(): void | Promise<void>;
   createChat(): Promise<boolean>;
   send(text: string): Promise<void>;
   setError(message: string): void;
@@ -47,7 +47,7 @@ export function useDeliveryResumeActions(input: {
   async function applyWithOriginal(fileId: string): Promise<void> {
     try {
       await desktopApi.deliveryResumeFiles.select({ fileId });
-      input.openJobs();
+      await input.openJobs();
     } catch (error: unknown) {
       input.setError(desktopErrorMessage(error));
     }

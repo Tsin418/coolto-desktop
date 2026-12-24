@@ -82,6 +82,17 @@ function actionsWith(jobSearch: Partial<DesktopApi["jobSearch"]>) {
   return { actions, events };
 }
 
+test("jobs saved together can be applied to one after another; one job alone cannot", async () => {
+  const { actions } = actionsWith({ save: async ([id]) => ({ saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] }) });
+  await actions.save([job("a"), job("b"), job("d", { jdId: "jd-d" })]);
+  assert.deepEqual([...actions.batch.value].sort(), ["jd-a", "jd-b", "jd-d"]);
+  await actions.save([job("c")]);
+  assert.deepEqual(actions.batch.value, []);
+  await actions.save([job("e"), job("f")]);
+  actions.clear();
+  assert.deepEqual(actions.batch.value, []);
+});
+
 test("several jobs are saved one after another; one that fails stays selected and can be tried again", async () => {
   const asked: string[] = [];
   const seen: unknown[] = [];

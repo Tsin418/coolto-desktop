@@ -26,6 +26,8 @@ export function useFoundJobActions(input: {
   const notice = shallowRef<{ text: string; failed: boolean }>();
   const progress = shallowRef<SaveProgress>();
   const failures = shallowRef<readonly SaveFailure[]>([]);
+  /** The saved jobs of the last batch, offered to be applied to one after another. */
+  const batch = shallowRef<readonly string[]>([]);
 
   async function open(job: FoundJobView | undefined): Promise<void> {
     selected.value = job;
@@ -48,6 +50,7 @@ export function useFoundJobActions(input: {
     const known = new Map(jobs.flatMap((job) => job.jdId ? [[job.id, job.jdId] as const] : []));
     const missing = jobs.filter((job) => !job.jdId);
     if (!missing.length || busy.value) return known;
+    batch.value = [];
     busy.value = true; notice.value = undefined; failures.value = [];
     const total = { done: 0, failed: 0, total: missing.length, stopping: false };
     if (missing.length > 1) progress.value = total;
@@ -76,6 +79,7 @@ export function useFoundJobActions(input: {
       for (const { id } of [...left, ...lost.map(({ job }) => job)]) pick(id, true);
       failures.value = lost;
       notice.value = outcome({ saved: added.length, existing, failed: lost, left: left.length });
+      if (jobs.length > 1) batch.value = [...known.values()];
       if (added.length) input.saved(added);
     } finally { busy.value = false; progress.value = undefined; }
     return known;
@@ -119,10 +123,10 @@ export function useFoundJobActions(input: {
     if (selected.value && ids.includes(selected.value.id)) selected.value = { ...selected.value, ...value };
   }
 
-  function clear(): void { picked.value = new Set(); notice.value = undefined; failures.value = []; }
+  function clear(): void { picked.value = new Set(); notice.value = undefined; failures.value = []; batch.value = []; }
 
   const count = computed(() => picked.value.size);
-  return { selected, text, picked, count, busy, notice, progress, failures, stop, retry, open, save, apply, dismiss, openPage, pick, clear };
+  return { selected, text, picked, count, busy, notice, progress, failures, batch, stop, retry, open, save, apply, dismiss, openPage, pick, clear };
 }
 
 function outcome(result: { saved: number; existing: number; failed: readonly SaveFailure[]; left: number }): { text: string; failed: boolean } {
