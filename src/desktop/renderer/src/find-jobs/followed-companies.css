@@ -1,0 +1,28 @@
+.followed-companies { margin-top: 12px; display: grid; gap: 14px; }
+.followed-add, .followed-filter { display: flex; align-items: center; gap: 8px; }
+.followed-companies input:not([type="checkbox"]) { min-width: 0; height: 36px; padding: 0 11px; border: 0; border-radius: 9px; background: var(--surface); color: var(--text); flex: 1; font-size: 12.5px; }
+.followed-companies input:not([type="checkbox"]):focus-visible { outline: 2px solid var(--text); outline-offset: -1px; }
+.followed-add .primary-button { min-height: 36px; font-size: 12px; white-space: nowrap; }
+.followed-filter { color: var(--muted); font-size: 12px; }
+.followed-filter input:not([type="checkbox"]) { height: 28px; font-size: 12px; }
+.followed-empty { margin: 0 4px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+.followed-company { padding-top: 12px; border-top: 1px solid var(--border); }
+.followed-company > header { padding: 0 4px; display: flex; align-items: center; gap: 4px; }
+.followed-company > header > div { min-width: 0; margin-right: auto; }
+.followed-company h3 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.followed-company small { color: var(--muted); font-size: 11px; }
+.followed-company .job-search-source-note { padding: 6px 4px 0; }
+
+.followed-watch { padding: 12px 4px 0; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-soft); font-size: 12px; }
+.followed-watch label { display: inline-flex; align-items: center; gap: 7px; }
+.followed-watch input { width: 15px; height: 15px; margin: 0; accent-color: var(--text); }
+
+.known-companies { padding: 0 4px; font-size: 12px; }
+.known-companies summary { color: var(--text-soft); cursor: pointer; }
+.known-company-group { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.known-company-group > span { width: 100%; color: var(--muted); font-size: 11px; }
+.known-company-group button { min-height: 27px; padding: 0 9px; border-radius: 7px; background: var(--surface); color: var(--text); display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; }
+.known-company-group button:hover:not(:disabled) { background: var(--surface-strong); }
+.known-company-group button:disabled { color: var(--muted); }
+.known-companies p { margin: 10px 0 0; color: var(--muted); font-size: 11px; }

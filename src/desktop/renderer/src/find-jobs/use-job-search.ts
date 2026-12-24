@@ -1,0 +1,74 @@
+import { computed, onBeforeUnmount, reactive, shallowRef } from "vue";
+
+import type { DesktopApi, FoundJobView, JobSearchQuery, JobSearchResult, JobSiteLink } from "../../../shared/types.js";
+import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { type JobListFilter, shownJobs } from "./job-list-filter.js";
+
+/** The search form, its results and what the user narrows them to. */
+export function useJobSearch(api: DesktopApi) {
+  const form = reactive<JobSearchQuery>({ keyword: "", city: "", kind: "social" });
+  const filter = reactive<JobListFilter>({ updated: "any", source: "", dismissed: false });
+  const result = shallowRef<JobSearchResult>();
+  const sites = shallowRef<JobSiteLink[]>([]);
+  const searching = shallowRef(false);
+  const error = shallowRef<string>();
+  let current = "";
+  let sitesFor = "";
+
+  const query = (): JobSearchQuery => ({ keyword: form.keyword.trim(), city: form.city.trim(), kind: form.kind });
+  const stop = api.jobSearch.onProgress((next) => {
+    if (searching.value && JSON.stringify(next.query) === current) result.value = next;
+  });
+  onBeforeUnmount(stop);
+
+  /** The last search, or on the first visit what the profile says about the wanted job. */
+  async function prepare(): Promise<void> {
+    const { lastQuery } = await api.jobSearch.state();
+    if (!touched()) Object.assign(form, lastQuery ?? await wishes(api));
+    await loadSites();
+  }
+  const touched = () => Boolean(form.keyword || form.city);
+
+  async function search(refresh = false): Promise<void> {
+    const asked = query();
+    if (!asked.keyword) { error.value = "请先填写岗位或关键词"; return; }
+    const mine = current = JSON.stringify(asked);
+    searching.value = true; error.value = undefined; filter.source = "";
+    if (result.value && JSON.stringify(result.value.query) !== mine) result.value = undefined;
+    void loadSites();
+    try {
+      const found = await api.jobSearch.search({ query: asked, refresh });
+      if (current === mine) result.value = found;
+    } catch (cause) {
+      if (current === mine) error.value = desktopErrorMessage(cause);
+    } finally {
+      if (current === mine) searching.value = false;
+    }
+  }
+
+  async function loadSites(): Promise<void> {
+    const asked = query();
+    const mine = sitesFor = JSON.stringify(asked);
+    // The addresses are made on this computer; without them the page still works.
+    const links = await api.jobSearch.sites(asked).catch(() => []);
+    if (sitesFor === mine) sites.value = links;
+  }
+
+  /** Changes jobs in the list without a new search. */
+  function patch(ids: readonly string[], change: Partial<FoundJobView>): void {
+    if (!result.value) return;
+    result.value = { ...result.value, jobs: result.value.jobs.map((job) => ids.includes(job.id) ? { ...job, ...change } : job) };
+  }
+
+  const jobs = computed(() => shownJobs(result.value?.jobs ?? [], filter));
+  const hidden = computed(() => (result.value?.jobs ?? []).filter((job) => job.dismissed).length);
+  return { form, filter, result, sites, searching, error, jobs, hidden, prepare, search, loadSites, patch };
+}
+
+async function wishes(api: DesktopApi): Promise<JobSearchQuery> {
+  const profile = await api.profile.get().catch(() => undefined);
+  return {
+    keyword: profile?.targetRoles[0]?.slice(0, 100) ?? "", city: profile?.targetLocations[0]?.slice(0, 100) ?? "",
+    kind: profile?.careerStage === "student" ? "campus" : "social",
+  };
+}
