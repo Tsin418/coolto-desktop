@@ -92,8 +92,8 @@ test("the quick entries fold away, and those that need a model lead to its setti
   const listeners = { onRun: (id: string) => calls.push(id), onConnectModel: () => calls.push("settings") };
   const { root, unmount } = mountSfc(row, { modelMissing: true, ...listeners });
   assert.match(root.text, /粘贴岗位匹配岗位写岗位简历粘贴通知记录投递/u);
-  for (const id of ["quick-add-job", "quick-match", "quick-record"]) button(root, id)!.props.onClick();
-  assert.deepEqual(calls, ["add-job", "settings", "record"]);
+  for (const id of ["quick-add-job", "quick-match", "quick-notice", "quick-record"]) button(root, id)!.props.onClick();
+  assert.deepEqual(calls, ["add-job", "settings", "notice", "record"]);
   root.byClass("composer-quick-toggle")[0]!.props.onClick();
   await settle();
   assert.equal(button(root, "quick-add-job"), undefined);

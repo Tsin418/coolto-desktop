@@ -8,7 +8,7 @@ export const QUICK_ACTIONS = [
   { id: "add-job", label: "粘贴岗位", icon: Briefcase, needsModel: false },
   { id: "match", label: "匹配岗位", icon: FileSearch, needsModel: true },
   { id: "generate", label: "写岗位简历", icon: Sparkles, needsModel: true },
-  { id: "notice", label: "粘贴通知", icon: ClipboardPaste, needsModel: true },
+  { id: "notice", label: "粘贴通知", icon: ClipboardPaste, needsModel: false },
   { id: "record", label: "记录投递", icon: Send, needsModel: false },
 ] as const satisfies ReadonlyArray<{ id: QuickAction; label: string; icon: unknown; needsModel: boolean }>;
 
