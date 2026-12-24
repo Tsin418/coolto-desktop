@@ -45,6 +45,7 @@ export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, libr
   on(C.openFrame, () => manager.forms.openEmbedded());
   on(C.record, () => { void recordApplication(manager); });
   on(C.dismissNotice, () => manager.forms.guide.dismiss());
+  on(C.showNext, () => manager.forms.showNextButton());
 }
 
 /** Lets the browser window look things up in the library of the user who is signed in. */

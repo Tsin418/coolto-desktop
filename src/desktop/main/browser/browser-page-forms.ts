@@ -4,6 +4,7 @@ import type { BrowserPageHandoffView } from "../../shared/types.js";
 import type { JobOfPages, SavedJobOfPage } from "./browser-current-job.js";
 import { BrowserFormGuide } from "./browser-form-guide.js";
 import { readFormPage } from "./browser-form-page-reader.js";
+import { revealPageButton } from "./browser-field-reveal.js";
 import { browserPageHandoff } from "../../../browser/browser-page-handoff.js";
 import type { BrowserTabManager } from "./browser-tab-manager.js";
 
@@ -43,6 +44,12 @@ export class BrowserPageForms {
   public openEmbedded(): void {
     const form = this.guide.embeddedForm();
     if (form) this.ports.tabs()?.openFrom(form.tabId, form.url);
+  }
+
+  /** Asked for by the user, who then presses the button. */
+  public showNextButton(): void {
+    const button = this.guide.nextButton();
+    if (button) void revealPageButton(button.contents, button.text);
   }
 
   /** The saved job of the open page, or of the form filled in before, found by the pages that led to it. */

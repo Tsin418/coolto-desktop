@@ -1,12 +1,12 @@
 import { browserSitePolicyForOrigin } from "../../../browser/site-policy-registry.js";
-import {
-  evaluateReadOnlyWebmailClick,
-  type ReadOnlyWebmailClickTarget,
-} from "../../../browser/webmail-readonly-policy.js";
+import { evaluateReadOnlyWebmailClick } from "../../../browser/webmail-readonly-policy.js";
 import { addressActs } from "../../../browser/acting-address.js";
 import { iconWord, loginWord, questionToSend, readableHint, shownBy } from "./browser-click-words.js";
+import type { ClickTargetHint, QuestionsAround } from "./browser-click-target.js";
 import { contactWord } from "./browser-contact-guard.js";
 import { whyNotGoOn } from "./browser-next-step.js";
+
+export type { ClickTargetHint } from "./browser-click-target.js";
 
 /**
  * B3: 提交/发送按钮判定。用于 browser_click_element 拒绝点击提交/发送。
@@ -20,26 +20,6 @@ import { whyNotGoOn } from "./browser-next-step.js";
  *
  * 页面文本视为不可信数据；判定只用于「拒绝」，永远不当作「许可」凭据。
  */
-
-/** type 为规范化后的 .type；typeAttribute 为页面声明的原始 type（旧调用方可不提供）。 */
-export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
-  typeAttribute?: string | null;
-  /** It stands among the answers of a question. */
-  isAnswer?: boolean;
-  /** Fields of the page whose text is not the one the page came with. */
-  editedFields?: number;
-  /** Its other names: a tooltip, a label elsewhere, text drawn by a style, the attributes of its component. */
-  says?: string[];
-  /** Class and file names of the icon, only when the button shows no words. */
-  icon?: string;
-  /** The words of the small window it stands in. */
-  question?: string;
-  /** What the page shows about its steps, and says beside the button. */
-  steps?: string[];
-  beside?: string;
-  /** Buttons and links around it, or behind its label, that the same click sets off. */
-  reaches?: ClickTargetHint[];
-};
 
 const SUBMIT_TEXT_PATTERN =
   /(提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交|応募|送信|지원하기|제출|\b(?:submit|send|apply|post|deliver|bewerben|absenden|postuler|postular|enviar)\b)/i;
@@ -67,6 +47,7 @@ export function isSendCommand(text: string): boolean {
   return SEND_COMMAND_PATTERN.test(text) || contactWord({ tagName: "BUTTON", role: null, ariaLabel: "", text } as ClickTargetHint) !== "";
 }
 
+const NO_FORM: QuestionsAround = { typed: 0, chosen: 0, gone: false, turns: "" };
 const SOFT_NEXT_PATTERN = /(下一步|继续|next|continue)/i;
 
 export interface ClickGuardResult {
@@ -79,11 +60,14 @@ export function evaluateClickTarget(
   hint: ClickTargetHint,
   origin?: string | null,
 ): ClickGuardResult {
+  // A mailbox is no form of several pages, and has a list of its own for what may be pressed.
+  const page = { steps: hint.steps, beside: hint.beside, place: hint.place,
+    around: origin && browserSitePolicyForOrigin(origin) ? NO_FORM : hint.around };
   for (const reached of hint.reaches ?? []) {
-    const result = evaluateOne(readableHint(reached), undefined);
+    const result = evaluateOne(readableHint({ ...reached, ...page }), undefined);
     if (!result.allow) return result;
   }
-  return evaluateOne(readableHint(hint), origin);
+  return evaluateOne(readableHint({ ...hint, ...page }), origin);
 }
 
 function evaluateOne(hint: ClickTargetHint, origin: string | null | undefined): ClickGuardResult {

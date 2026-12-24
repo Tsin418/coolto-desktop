@@ -2,14 +2,19 @@ import type { WebContents } from "electron";
 
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { applicationFrame } from "./browser-embedded-form.js";
+import type { ButtonPlace, QuestionsAround } from "./browser-click-target.js";
 import type { FormPageFacts } from "./browser-form-page.js";
-import { STEP_SCRIPT } from "./browser-next-step.js";
+import { STEP_SCRIPT } from "./browser-step-script.js";
 
 const TIMEOUT_MS = 2_000;
+export const PAGE_BUTTONS = 'button,input[type=submit],input[type=button],[role=button],a[class*="btn" i],a[class*="button" i]';
 
-/** A quick look at fields, buttons and messages. Reads no answers and changes nothing. */
-export async function readFormPage(contents: WebContents): Promise<FormPageFacts> {
-  const frames = await executeInSameOriginFrames<unknown>(contents, FORM_PAGE_SCRIPT, { timeoutMs: TIMEOUT_MS });
+/**
+ * A quick look at fields, buttons and messages. Reads no answers and changes nothing. `closely` also
+ * tells where the buttons lead, which is too much work for a page that is only looked at now and then.
+ */
+export async function readFormPage(contents: WebContents, closely = false): Promise<FormPageFacts> {
+  const frames = await executeInSameOriginFrames<unknown>(contents, formPageScript(closely), { timeoutMs: TIMEOUT_MS });
   const [main, ...others] = frames.map(({ value }) => pageOf(value));
   if (!main) throw new Error("The page is not there yet");
   const pages = [main, ...others.filter((page) => page !== undefined)];
@@ -18,7 +23,7 @@ export async function readFormPage(contents: WebContents): Promise<FormPageFacts
     ...(embedded ? { embedded } : {}),
     url: main.url, title: main.title, fields: pages.flatMap(({ fields }) => fields).slice(0, 200),
     buttons: pages.flatMap(({ buttons }) => buttons).slice(0, 120), lines: pages.flatMap(({ lines }) => lines).slice(0, 80),
-    hasPassword: pages.some(({ hasPassword }) => hasPassword),
+    hasPassword: pages.some(({ hasPassword }) => hasPassword), listsJobs: pages.some(({ listsJobs }) => listsJobs === true),
   };
 }
 
@@ -28,26 +33,36 @@ function pageOf(value: unknown): FormPageFacts | undefined {
   if (typeof page.url !== "string" || !Array.isArray(page.fields) || !Array.isArray(page.buttons) || !Array.isArray(page.lines)) return undefined;
   return {
     frames: Array.isArray(page.frames) ? page.frames.slice(0, 20).map((src) => textOf(src, 4_096)) : [],
-    url: page.url.slice(0, 16_384), title: textOf(page.title, 500), hasPassword: page.hasPassword === true,
+    url: page.url.slice(0, 16_384), title: textOf(page.title, 500), hasPassword: page.hasPassword === true, listsJobs: page.listsJobs === true,
     fields: page.fields.slice(0, 400).map(recordOf).map(({ name, type }) => ({ name: textOf(name), type: textOf(type) })),
     buttons: page.buttons.slice(0, 120).map(recordOf).map((button) => ({
       tagName: textOf(button.tagName), type: optional(button.type), typeAttribute: optional(button.typeAttribute), role: optional(button.role),
       ariaLabel: textOf(button.ariaLabel), text: textOf(button.text), value: textOf(button.value), name: textOf(button.name),
       id: textOf(button.id), testId: textOf(button.testId), title: textOf(button.title), href: "", className: "", download: false,
       inForm: button.inForm === true, disabled: button.disabled === true, beside: textOf(button.beside, 1_500),
-      steps: Array.isArray(page.steps) ? page.steps.slice(0, 40).map((step) => textOf(step, 80)) : [],
+      steps: Array.isArray(button.steps) ? button.steps.slice(0, 60).map((step) => textOf(step)) : [],
+      around: questionsOf(button.around), ...(PLACES.includes(button.place as ButtonPlace) ? { place: button.place as ButtonPlace } : {}),
     })),
     lines: page.lines.slice(0, 80).map((line) => textOf(line)),
   };
+}
+
+const PLACES: readonly ButtonPlace[] = ["top", "middle", "bottom", "window"];
+const TURNS: ReadonlyArray<QuestionsAround["turns"]> = ["list", "rows", "options", "calendar", "pictures", "guide", ""];
+
+function questionsOf(value: unknown): QuestionsAround | null {
+  const { typed, chosen, gone, turns } = recordOf(value);
+  const known = TURNS.find((name) => name === turns);
+  return typeof typed === "number" && typeof chosen === "number" && known !== undefined ? { typed, chosen, gone: gone === true, turns: known } : null;
 }
 
 function recordOf(value: unknown): Record<string, unknown> { return value && typeof value === "object" ? value as Record<string, unknown> : {}; }
 function textOf(value: unknown, limit = 200): string { return typeof value === "string" ? value.slice(0, limit) : ""; }
 function optional(value: unknown): string | null { return typeof value === "string" ? value.slice(0, 200) : null; }
 
-const FORM_PAGE_SCRIPT = `(() => {
+const formPageScript = (closely: boolean): string => `(() => {
   if (document.readyState === 'loading') return null;
-  ${STEP_SCRIPT}
+  ${closely ? STEP_SCRIPT : ""}
   const seen = (el) => { const box = el.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
   const clean = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
   const nameOf = (el) => {
@@ -66,11 +81,13 @@ const FORM_PAGE_SCRIPT = `(() => {
     if (type === 'radio' || type === 'checkbox') { const key = type + ':' + (el.name || el.id); if (groups.has(key)) continue; groups.add(key); }
     fields.push({ name: nameOf(el), type });
   }
-  const buttons = Array.from(document.querySelectorAll('button,input[type=submit],input[type=button],[role=button],a[class*="btn" i],a[class*="button" i]'))
+  const buttons = Array.from(document.querySelectorAll('${PAGE_BUTTONS}'))
     .filter(seen).slice(0, 120).map((el) => {
       const typed = (el.tagName === 'BUTTON' || el.tagName === 'INPUT') && typeof el.type === 'string';
-      const goesOn = /下一|继续|繼續|next|continue|proceed/i.test(el.innerText || el.value || '');
-      return { tagName: el.tagName, beside: goesOn ? wordsBeside(el) : '', type: typed ? el.type : null, typeAttribute: el.getAttribute('type'), role: el.getAttribute('role'),
+      const goesOn = ${closely} && /下一|下页|继续|繼續|next|continue|proceed|weiter|suivant|siguiente|avanti|volgende|próximo|次|続|다음|계속/i
+        .test([el.innerText, el.value, el.getAttribute('aria-label'), el.title].join(' '));
+      return { ...(goesOn ? { beside: around.beside(el), steps: around.steps(el, () => document.body.innerText),
+        around: around.questions(el, false), place: around.place(el) } : {}), tagName: el.tagName, type: typed ? el.type : null, typeAttribute: el.getAttribute('type'), role: el.getAttribute('role'),
         ariaLabel: clean(el.getAttribute('aria-label'), 100), text: clean(el.innerText, 100), value: clean(el.tagName === 'INPUT' ? el.value : '', 100),
         name: clean(el.getAttribute('name'), 100), id: clean(el.id, 100), testId: clean(el.getAttribute('data-testid'), 100), title: clean(el.title, 100),
         disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', inForm: !!((typed && el.form) || el.closest('form')) };
@@ -88,5 +105,5 @@ const FORM_PAGE_SCRIPT = `(() => {
     for (let at = el; at; at = at.parentElement) shown *= Number(getComputedStyle(at).opacity);
     return box.width >= 300 && box.height >= 200 && getComputedStyle(el).visibility !== 'hidden' && shown > 0.1;
   }).slice(0, 20).map((el) => el.src);
-  return { url: location.href, title: document.title || '', fields, buttons, lines, hasPassword, frames, steps: stepsOfPage(document, () => body) };
+  return { url: location.href, title: document.title || '', fields, buttons, lines, hasPassword, frames, listsJobs: ${closely ? "around.listsJobs()" : "false"} };
 })();`;

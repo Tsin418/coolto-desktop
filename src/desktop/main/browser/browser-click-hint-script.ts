@@ -1,5 +1,5 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
-import { STEP_SCRIPT } from "./browser-next-step.js";
+import { STEP_SCRIPT } from "./browser-step-script.js";
 
 /** One of several alike elements of a form, or anything inside a label or a group of choices. */
 const ANSWER_SCRIPT = `
@@ -121,8 +121,8 @@ const DESCRIBE_SCRIPT = `
     return found.slice(0, 6);
   }, []);`;
 
-/** What the host needs to judge a click before it happens. All of it is the page's own text. */
-export function buildClickHintScript(fillId: string): string {
+/** What the host needs to judge a click before it happens. All of it is the page's own text. `written`: fields filled in on this page. */
+export function buildClickHintScript(fillId: string, written: readonly string[] = []): string {
   return `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
   ${ANSWER_SCRIPT}
@@ -142,8 +142,10 @@ export function buildClickHintScript(fillId: string): string {
       .filter((item) => !['hidden', 'checkbox', 'radio', 'button', 'submit', 'search'].includes(item.type) &&
         item.value && item.value !== item.defaultValue).length,
     question: questionOf(target),
-    steps: stepsOfPage(target.ownerDocument, () => target.ownerDocument.body.innerText),
-    beside: wordsBeside(target),
+    steps: around.steps(target, () => target.ownerDocument.body.innerText),
+    beside: around.beside(target),
+    place: around.place(target),
+    around: around.questions(target, ${JSON.stringify(written)}.some((id) => { const field = findEl(id); return !field || !field.getClientRects().length; })),
     reaches: reachedFrom(target),
   };
 })();`;

@@ -54,7 +54,8 @@ export class BrowserWindowManager {
       handOver: (page, show) => emitters.openPageInApp(page, show),
       changed: () => this.pushState(),
     });
-    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => { void this.#forms.guide.reviewFinished(outcome); });
+    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => { void this.#forms.guide.reviewFinished(outcome); },
+      () => { void this.#forms.guide.nextLeftToUser(); });
     this.#agentController = new BrowserAgentControllerImpl({
       tabs: () => this.#host.tabs,
       activeContext: () => this.#page.resolveActive(),

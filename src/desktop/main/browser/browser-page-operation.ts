@@ -19,7 +19,7 @@ export interface BrowserPageOperation {
 /** Everything that writes to a page, bound to the tabs of one browser window. */
 export function createPageOperation(
   host: BrowserWindowHost, presentation: BrowserWindowPresentation, emitters: BrowserWindowEmitters,
-  onReviewed: (outcome: ReviewOutcome) => void,
+  onReviewed: (outcome: ReviewOutcome) => void, onNextLeft?: () => void,
 ): BrowserPageOperation {
   const gate = new BrowserWriteAccessGate();
   const resolveActive = (): ActiveTabContext => {
@@ -35,6 +35,7 @@ export function createPageOperation(
       emitters.emitFillProgress([], false);
     },
     onWritten: () => emitters.emitFillProgress(operator.getFillLog(), false),
+    onNextLeft,
   };
   const operator: BrowserPageOperatorImpl = new BrowserPageOperatorImpl(gate, {
     resolve: resolveActive,

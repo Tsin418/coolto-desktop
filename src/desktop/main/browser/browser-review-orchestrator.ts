@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import type { WebContents } from "electron";
 
 import type {
@@ -13,6 +15,8 @@ import type {
 import { BrowserCaptchaDetector } from "./browser-captcha-detector.js";
 import { BrowserOverlayPoller } from "./browser-overlay-poller.js";
 import type { BrowserPageOperatorImpl } from "./browser-page-operator.js";
+
+const READ_OPEN_MS = 3_000;
 
 export interface ReviewOrchestratorDeps {
   operator: BrowserPageOperatorImpl;
@@ -85,14 +89,18 @@ export class BrowserReviewOrchestrator {
    * 若已在 reviewing 中直接忽略；无写入记录时也无事可做。
    */
   public abortFill(): void {
-    if (this.#overlay.isActive()) return;
-    if (this.deps.operator.getFillLog().length === 0) return;
+    const { operator } = this.deps;
+    if (this.#overlay.isActive() || operator.isReviewing()) return;
+    const records = operator.getFillLog();
+    if (records.length === 0) return;
     // 用户可能正看着别的标签页；Overlay 只有在写入所在的页面上才能逐项撤回。
-    const tabId = this.deps.operator.grantedTabId();
+    const tabId = operator.grantedTabId();
     if (tabId) this.deps.showTab?.(tabId);
     this.#stopping = true;
     try {
-      this.deps.operator.enterReview();
+      // The list of what is still open only helps; a slow page is reviewed without it.
+      operator.enterReview(Promise.race([operator.readOpenFields(), delay(READ_OPEN_MS, [])]).catch(() => []));
+      this.deps.emitFillProgress(records, true);
     } catch {
       this.#stopping = false; // 已 reviewing 或 fillLog 为空
     }

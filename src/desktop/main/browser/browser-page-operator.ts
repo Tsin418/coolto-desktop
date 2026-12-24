@@ -21,7 +21,7 @@ import {
 } from "./browser-content-writer.js";
 import { assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
-import { BrowserPageClick, type PageClickOutcome } from "./browser-page-click.js";
+import { BrowserPageClick, urlOf, type PageClickOutcome } from "./browser-page-click.js";
 import { readFileFieldLabel } from "./browser-file-label.js";
 import { uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
@@ -56,7 +56,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     private readonly lifecycle: WriteAccessLifecycle,
     private readonly filePicker: FilePicker,
   ) {
-    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog);
+    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, lifecycle.onNextLeft);
     this.#accessState = new BrowserPageAccessState(
       gate, () => { this.#fillLog.clear(); this.#missed.clear(); }, lifecycle.onRevoked,
     );
@@ -152,7 +152,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#fillLog.record(fillId, {
       elementType, label, valueAfter, ...(problem ? { problem } : {}),
       valueBefore: elementType === "choice" ? valueBefore : exactBefore ?? valueBefore,
-    }, ctx.tabId);
+    }, ctx.tabId, urlOf(ctx.webContents));
     this.gate.touch();
     this.lifecycle.onWritten?.();
     return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}) };
@@ -176,7 +176,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     const ctx = this.#requireGranted();
     const { outcome, record } = await uploadPageFile(ctx, fillId, this.filePicker, registeredPaths);
     if (record) {
-      this.#fillLog.record(fillId, record, ctx.tabId);
+      this.#fillLog.record(fillId, record, ctx.tabId, urlOf(ctx.webContents));
       this.gate.touch();
       this.lifecycle.onWritten?.();
     }
@@ -206,15 +206,16 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   }
   public filledTabId(): string | null { return this.#filledTabId; }
   public grantedTabId(): string | null { return this.gate.snapshot().tabId; }
-  public enterReview(openFields: readonly OpenField[] = []): void {
-    const snapshot = this.getFillLog();
-    if (snapshot.length === 0) {
-      throw new Error("fillLog 为空，无法进入审核阶段");
-    }
-    this.#reviewedTabId = this.grantedTabId();
+  /** Writing ends at once, also while the open questions are still being read. */
+  public enterReview(openFields: readonly OpenField[] | Promise<readonly OpenField[]> = []): void {
+    if (this.getFillLog().length === 0) throw new Error("fillLog 为空，无法进入审核阶段");
+    const tabId = this.#reviewedTabId = this.grantedTabId();
     this.gate.setReviewing(true);
     this.#accessState.changed();
-    void this.reviewStarter.start(snapshot, this.#missed.addTo(openFields, this.grantedTabId())).catch(() => {
+    const start = async (open: readonly OpenField[]): Promise<void> => {
+      if (this.gate.isReviewing()) await this.reviewStarter.start(this.#fillLog.list(tabId), this.#missed.addTo(open, tabId));
+    };
+    void (openFields instanceof Promise ? openFields.then(start) : start(openFields)).catch(() => {
       // 注入失败时回滚 reviewing 位，让 Agent 有机会重试。
       this.gate.setReviewing(false);
       this.#accessState.changed();

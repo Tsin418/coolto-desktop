@@ -1,4 +1,6 @@
 import { evaluateClickTarget, isSubmissionTarget, type ClickTargetHint } from "./browser-click-guards.js";
+import { goOnWord, turnsSomethingElse } from "./browser-go-on-words.js";
+import { ASKS_TO_CHECK, whereItLeads } from "./browser-next-step.js";
 
 export type FormPageButton = ClickTargetHint & { /** Shown, but not to be pressed yet. */ disabled?: boolean };
 
@@ -16,9 +18,14 @@ export interface FormPageFacts {
   frames?: string[];
   /** A frame of another site that holds an application form. */
   embedded?: string;
+  /** It shows a list of jobs, or of other things with a page of their own. */
+  listsJobs?: boolean;
 }
-/** `next`: the assistant may press it. `next_by_hand`: only the user may, as it sends the form. */
-export type FormStep = "next" | "next_by_hand" | "submit" | "none";
+/**
+ * `next`: the assistant may press it. The user presses `next_by_hand`, after which another page follows,
+ * and `maybe_last`, which may as well send the form.
+ */
+export type FormStep = "next" | "next_by_hand" | "maybe_last" | "submit" | "none";
 
 const NAME = /姓名|(?:full|first|last|legal|family|given|preferred) name|^name\b/iu;
 const EMAIL = /邮箱|电子邮件|e-?mail/iu;
@@ -39,13 +46,38 @@ export function looksLikeApplicationForm({ url, title, fields, lines, hasPasswor
   return applying && (contacts >= 2 || background >= 2 || (contacts + background >= 2) || (files && contacts > 0));
 }
 
-const NEXT = /^(?:(?:保存并|确认并)?(?:下一步|下一页|继续)(?:填写)?|(?:save (?:and|&) )?(?:next|continue|proceed)(?: (?:step|page|to .{1,40}))?|review(?: (?:my|your))?(?: application)?)$/iu;
+/** Shows the whole form once more before it is sent. */
+const REVIEW = /^review(?: (?:my|your))?(?: application)?$/iu;
 
 export function formStep(buttons: readonly FormPageButton[]): FormStep {
-  const nexts = buttons.filter((button) => shownTexts(button).some((text) => NEXT.test(text)));
+  const nexts = buttons.filter(isNext);
   if (nexts.some((button) => !button.disabled && evaluateClickTarget(button).allow)) return "next";
-  if (nexts.length) return "next_by_hand";
+  const leads = nexts.map(whereItLeads);
+  if (leads.includes("last")) return "submit";
+  if (leads.includes("more")) return "next_by_hand";
+  if (nexts.length) return "maybe_last";
   return buttons.some(isSubmissionTarget) ? "submit" : "none";
+}
+
+/** The button to the next page, not the one of a list or a calendar on the same page. */
+export function nextButton(buttons: readonly FormPageButton[]): FormPageButton | undefined {
+  const nexts = buttons.filter(isNext);
+  return nexts.find(({ disabled }) => !disabled) ?? nexts[0];
+}
+
+/** Whether a button of the page goes on, also where nothing has to be filled in. */
+export function leadsOn({ buttons }: FormPageFacts): boolean {
+  return buttons.some((button) => {
+    const word = goOnWord(button);
+    return word !== "" && !turnsSomethingElse(button, word);
+  });
+}
+
+/** What a person reads on a button. */
+export function wordsOn(button: ClickTargetHint): string { return shownTexts(button)[0] ?? ""; }
+
+function isNext(button: FormPageButton): boolean {
+  return whereItLeads(button) !== "elsewhere" || REVIEW.test(wordsOn(button));
 }
 
 const SENT = /(?:投递|申请|提交|报名)(?:已)?成功(?!后|之后|率|案例|即)|(?:申请|简历)已(?:经)?(?:成功)?(?:提交|投递|送达|收到)|(?:已|我们)(?:经)?收到(?:您|你)的(?:申请|简历|投递)|感谢(?:您|你)的?(?:申请|投递|应聘)|application (?:was |has been |is )?(?:successfully )?(?:submitted|received|sent)|thank(?:s| you) for (?:applying|submitting your application)|(?:we(?:'ve| have)? |has )received your application|successfully applied/iu;
@@ -60,10 +92,20 @@ export function saysSent(lines: readonly string[]): boolean {
 }
 
 const SEARCHES = /搜索|搜职位|关键[词字]|search|keyword/iu;
+const OTHER_PAGES = /(?:账号|账户|个人|安全|通知|隐私)设置|个人中心|意见反馈|联系我们|帮助中心|\b(?:account|privacy|notification) settings\b|\bcontact us\b|\bfeedback\b|\bhelp cent/iu;
 
-/** Any page with questions may follow a page of the form, but not one to sign in or to look for jobs. */
-export function mayFollow({ fields, hasPassword }: FormPageFacts): boolean {
-  return fields.length > 0 && !hasPassword && !fields.some(({ name }) => SEARCHES.test(name));
+/** Any page with questions may follow a page of the form, but not one to sign in, to look for jobs or to change settings. */
+export function mayFollow(facts: FormPageFacts): boolean {
+  const { fields, hasPassword, listsJobs, title, lines } = facts;
+  if (fields.length === 0 || hasPassword || fields.some(({ name }) => SEARCHES.test(name))) return false;
+  // The filters of a list of jobs are fields too.
+  return looksLikeApplicationForm(facts) || (!listsJobs && !OTHER_PAGES.test([title, ...lines.slice(0, 6)].join("\n")));
+}
+
+/** The page that shows the whole form once more: nothing to fill in, and the last button on it. */
+export function isLastLook({ fields, buttons, title, lines, listsJobs }: FormPageFacts): boolean {
+  return fields.length === 0 && !listsJobs && buttons.some(isSubmissionTarget) && !buttons.some(isNext) &&
+    [title, ...lines.slice(0, 12)].some((line) => line.length <= 60 && ASKS_TO_CHECK.test(line));
 }
 
 /** Most fields are gone: the next page, not the same one with one question more. */
