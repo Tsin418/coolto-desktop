@@ -4,6 +4,7 @@ import { ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import MailScheduleLoopDialog from "../agent-tasks/MailScheduleLoopDialog.vue";
+import MailboxSettings from "../mail/MailboxSettings.vue";
 import MailProviderRow from "../mail/MailProviderRow.vue";
 import { useMailConnections } from "../mail/use-mail-connections";
 
@@ -26,13 +27,14 @@ watch(connections, (items) => { if (items.length > 0) advanced.value = true; });
     <p class="settings-section-desc">
       {{ $t('把面试邀请、笔试和申请结果写进「投递与面试」。每次写入前都先请你确认。') }}
     </p>
+    <MailboxSettings :api="api" />
     <div class="mail-way">
       <h4>{{ $t('粘贴通知，或拖入邮件文件') }}</h4>
       <p class="settings-section-desc">{{ $t('不需要设置。在「投递与面试」里点“粘贴通知”，邮件、短信、微信消息都可以；也可以把内容或 .eml 文件放进对话输入框。') }}</p>
     </div>
     <details class="mail-advanced" :open="advanced">
-      <summary>{{ $t('高级：让 Coolto 读取邮箱') }}</summary>
-      <p class="settings-section-desc">{{ $t('不想一封封粘贴时再用。Coolto 只读取邮件，不会发送、删除或修改。') }}</p>
+      <summary>{{ $t('高级：让助手读取邮箱') }}</summary>
+      <p class="settings-section-desc">{{ $t('上面的方式不够用时再用。助手读邮件时，内容会发给你设置的 AI 接口。只读取，不会发送、删除或修改。') }}</p>
       <div class="mail-way">
         <h4>{{ $t('读取内置浏览器里打开的邮件') }}</h4>
         <p class="settings-section-desc">{{ $t('不需要设置。在内置浏览器里自己登录 Outlook.com、163 或 QQ 邮箱，打开一封邮件，再让助手检查。它只读当前打开的那一封，不会自己翻看收件箱。Google 通常不允许在内置浏览器里登录 Gmail。') }}</p>

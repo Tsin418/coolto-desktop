@@ -111,6 +111,7 @@ export function useAppLifecycle(
 
   let unsubscribeCalendar: () => void = () => undefined;
   let unsubscribeTasks: () => void = () => undefined;
+  let unsubscribeMail: () => void = () => undefined;
   let unsubscribeProfile: () => void = () => undefined;
   let unsubscribeSettings: () => void = () => undefined;
   function onShortcut(event: KeyboardEvent): void {
@@ -141,6 +142,7 @@ export function useAppLifecycle(
         applicationId: target.applicationId, interviewId: target.interviewId,
       }));
     });
+    unsubscribeMail = shell.desktopApi.mailboxes.onOpen(() => requestPage("today"));
     unsubscribeTasks = shell.desktopApi.agentTasks.onOpenConversation((id) =>
       requestChat(() => shell.selectChat(id), id));
   });
@@ -148,6 +150,7 @@ export function useAppLifecycle(
     window.removeEventListener("keydown", onShortcut);
     unsubscribeCalendar();
     unsubscribeTasks();
+    unsubscribeMail();
     unsubscribeProfile();
     unsubscribeSettings();
   });

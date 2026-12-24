@@ -45,8 +45,9 @@ export function parseCalendarInvites(source: string): CalendarInvite[] {
     else if (item.name === "BEGIN" && item.value === "VEVENT") { event = []; nested = 0; }
     else if (event && item.name === "BEGIN") nested += 1;
     else if (event && item.name === "END" && item.value === "VEVENT") {
-      const invite = method === "REPLY" ? null : toInvite(event, method, offsets);
-      if (invite && invites.length < MAX_EVENTS) invites.push(invite);
+      // Each one costs time, and a mail can hold thousands.
+      const invite = method === "REPLY" || invites.length >= MAX_EVENTS ? null : toInvite(event, method, offsets);
+      if (invite) invites.push(invite);
       event = null;
     } else if (event && item.name === "END") nested -= 1;
     else if (event && nested === 0) event.push(item); // an alarm has a trigger and a text of its own

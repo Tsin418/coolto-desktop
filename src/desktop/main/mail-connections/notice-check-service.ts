@@ -1,5 +1,5 @@
 import { readOfferTerms, type OfferTerms } from "../../../inbox-signals/notice-offer.js";
-import { namesCompany, namesCompanyInShort, relatedCompany, rolesNamed } from "../../../inbox-signals/mail-company.js";
+import { companyFinder, namesCompanyInShort, relatedCompany, rolesNamed } from "../../../inbox-signals/mail-company.js";
 import { mailUpdatePreview } from "../../../inbox-signals/mail-update-approval.js";
 import type { MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
 import { readNotice, type NoticeReading } from "../../../inbox-signals/notice-reading.js";
@@ -128,7 +128,8 @@ function offerFields(
 function namedIn(text: string, saved: readonly ApplicationRecord[], names: NoticeReading["names"]) {
   const inShort = noticeSource(text) === "user";
   const from = names.companyName;
-  const company = saved.filter((item) => namesCompany([text], item.companyName) ||
+  const named = companyFinder([text]);
+  const company = saved.filter((item) => named(item.companyName) ||
     inShort && namesCompanyInShort([text], item.companyName) || from && relatedCompany(from, item.companyName));
   // An address in the park of another employer names that one too; the sender counts.
   const sent = from ? company.filter((item) => relatedCompany(from, item.companyName)) : company;

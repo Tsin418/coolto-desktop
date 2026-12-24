@@ -33,6 +33,7 @@ const { useAppLifecycle } = (await import(lifecycleModule)) as {
 };
 
 let taskNotice: (conversationId: string) => void = () => undefined;
+let mailNotice: () => void = () => undefined;
 
 function shell(platform: string, calls: string[]) {
   return {
@@ -42,13 +43,15 @@ function shell(platform: string, calls: string[]) {
     activeView: ref("chat"),
     agentTaskFocusRequest: ref(),
     browserPageHandoff: ref(),
-    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, calendar: { onOpenInterview: () => () => undefined }, agentTasks: {
+    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, calendar: { onOpenInterview: () => () => undefined }, mailboxes: {
+      onOpen: (listener: () => void) => { mailNotice = listener; return () => undefined; },
+    }, agentTasks: {
       onOpenConversation: (listener: (id: string) => void) => { taskNotice = listener; return () => undefined; },
     } },
     chatFree: () => true,
     createChat: async () => { calls.push("createChat"); return true; },
     selectChat: async (id: string) => { calls.push(`selectChat ${id}`); return true; },
-    showPage: () => undefined,
+    showPage: (page: string) => { calls.push(`page ${page}`); },
     showTracker: () => undefined,
     openAgentTask: (taskId: string) => { calls.push(`task ${taskId}`); },
     closeApply: () => { calls.push("apply panel closed"); },
@@ -116,6 +119,16 @@ test("the notification of a waiting task opens the chat it waits in", async () =
     await settle();
     // Like every way to another page, it also closes the apply panel, which would cover the chat.
     assert.deepEqual(calls, ["selectChat chat-7", "apply panel closed"]);
+  } finally { mounted.unmount(); }
+});
+
+test("the notification about a found mail opens Today, where it is listed", async () => {
+  const calls: string[] = [];
+  const mounted = mount("win32", { blocking: false }, calls);
+  try {
+    mailNotice();
+    await settle();
+    assert.ok(calls.includes("page today"), calls.join(", "));
   } finally { mounted.unmount(); }
 });
 

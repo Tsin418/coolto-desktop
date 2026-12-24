@@ -5,6 +5,7 @@ import { createDemoApplyApi } from "./demo-apply-api";
 import { createDemoJobAssetsApi } from "./demo-job-assets-api";
 import { createDemoBrowserApi } from "./demo-browser-api";
 import { createDemoJobSearchApi } from "./demo-job-search-api";
+import { demoMailboxesApi } from "./demo-mailboxes-api";
 import { createDemoChatApis } from "./demo-chat-api";
 import { createDemoAnswersApi } from "./demo-answers-api.js";
 import { createDemoMaterialApi } from "./demo-material-api.js";
@@ -61,6 +62,7 @@ export function createBrowserDemoApi(): DesktopApi {
       checkNotice: async () => ({ recognized: false, doubt: "kind" }),
       saveNotice: async () => { throw new Error("确认内容已失效，请重新检查"); },
     },
+    mailboxes: demoMailboxesApi,
     calendar: {
       status: async () => ({ supported: true, authorization: "write_only",
         canCreate: true, canModify: false,

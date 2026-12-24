@@ -28,14 +28,22 @@ export function mailFileText(
   const payload = parseEmlPart(raw);
   const body = readGmailBody(payload, [], options);
   if (!body) throw new Error("这封邮件里没有可以读取的文字，内容可能是图片");
-  const headers = readGmailHeaders(payload.headers);
+  const { from, subject, date } = readGmailHeaders(payload.headers);
+  return mailAsText({ from, subject, date, body }, options);
+}
+
+/** A mail written out: `date` is its header, or any other text in that form. */
+export function mailAsText(
+  mail: { from: string | undefined; subject: string | undefined; date: string | undefined; body: string },
+  options: { language: MailTextLanguage; deviceZone: string },
+): string {
   const label = LABELS[options.language];
-  const time = headers.date ? zonedHeaderTime(headers.date) : null;
+  const time = mail.date ? zonedHeaderTime(mail.date) : null;
   return [
-    ...headers.from ? [`${label.from}${oneLine(headers.from)}`] : [],
-    ...headers.subject ? [`${label.subject}${oneLine(headers.subject)}`] : [],
-    ...time === null ? [] : [`${label.date}${dateText(headers.date!, time, options.deviceZone, label.local)}`],
-    "", body,
+    ...mail.from ? [`${label.from}${oneLine(mail.from)}`] : [],
+    ...mail.subject ? [`${label.subject}${oneLine(mail.subject)}`] : [],
+    ...time === null ? [] : [`${label.date}${dateText(mail.date!, time, options.deviceZone, label.local)}`],
+    "", mail.body,
   ].join("\n").trim();
 }
 

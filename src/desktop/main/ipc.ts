@@ -61,6 +61,7 @@ import {
   MAIL_CONNECTION_IPC_CHANNELS,
   registerMailConnectionIpc,
 } from "./mail-connections/mail-connection-ipc.js";
+import { MAILBOX_IPC_CHANNELS, registerMailboxIpc } from "./mail-connections/mailbox/mailbox-ipc.js";
 import { CALENDAR_IPC_CHANNELS, registerCalendarIpc } from "./calendar/calendar-ipc.js";
 import {
   DELIVERY_RESUME_FILE_IPC_CHANNELS,
@@ -113,7 +114,7 @@ export function registerDesktopIpc(
     ...UPDATE_IPC_CHANNELS,
     ...WINDOW_CLOSE_IPC_CHANNELS,
     ...AGENT_TASK_IPC_CHANNELS,
-    ...MAIL_CONNECTION_IPC_CHANNELS,
+    ...MAIL_CONNECTION_IPC_CHANNELS, ...MAILBOX_IPC_CHANNELS,
     ...CALENDAR_IPC_CHANNELS,
     ...DELIVERY_RESUME_FILE_IPC_CHANNELS,
     ...ONBOARDING_IPC_CHANNELS,
@@ -158,6 +159,7 @@ export function registerDesktopIpc(
   registerAiProviderIpc(ipcMain);
   registerResumeDraftIpc(ipcMain, servicesForCurrentUser);
   registerMailConnectionIpc(ipcMain, servicesForCurrentUser);
+  registerMailboxIpc(ipcMain, window, services);
   registerCalendarIpc(ipcMain, servicesForCurrentUser);
   registerDeliveryResumeFileIpc(
     ipcMain,

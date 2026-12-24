@@ -5,6 +5,7 @@ import { computed, nextTick } from "vue";
 import HeldSubmissions from "../agent-tasks/HeldSubmissions.vue";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
+import MailFoundNotices from "../mail/MailFoundNotices.vue";
 import { trackerNow } from "../tracker/tracker-clock";
 import TodayFollowUps from "./TodayFollowUps.vue";
 import TodayInterviews from "./TodayInterviews.vue";
@@ -37,8 +38,8 @@ const emit = defineEmits<{
   prepareInterview: [applicationId: string, interviewId: string];
   /** Opens a chat that writes one follow-up for this application. */
   writeFollowUp: [applicationId: string];
-  /** Opens the dialog that takes a pasted mail, SMS or chat message. */
-  pasteNotice: [];
+  /** Opens the dialog that takes a pasted mail, SMS or chat message, or checks one found in a mailbox. */
+  pasteNotice: [found?: { id: string; text: string }];
 }>();
 
 const { agenda, data, error, load } = useToday();
@@ -96,6 +97,7 @@ function go(): void {
 
       <template v-if="agenda && step">
         <TodayNextStep :step="step" :setup="setup" @go="go" />
+        <MailFoundNotices :api="desktopApi" :now="trackerNow" :offer="setup.hasApplications" @open="emit('pasteNotice', $event)" />
         <TodayInterviews :items="agenda.interviews" :muted="data!.muted" :busy="busy" :now="trackerNow"
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"

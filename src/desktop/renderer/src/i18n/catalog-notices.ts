@@ -37,9 +37,6 @@ export const noticesMessages: Record<string, string> = {
   "粘贴通知，或拖入邮件文件": "Paste a message, or drop an email file",
   "不需要设置。在「投递与面试」里点“粘贴通知”，邮件、短信、微信消息都可以；也可以把内容或 .eml 文件放进对话输入框。":
     "No setup. Choose “Paste a message” in Applications. Emails, text messages and chats all work. You can also put the text or an .eml file into the chat box.",
-  "高级：让 Coolto 读取邮箱": "Advanced: let Coolto read a mailbox",
-  "不想一封封粘贴时再用。Coolto 只读取邮件，不会发送、删除或修改。":
-    "For when you do not want to paste each email. Coolto only reads emails. It never sends, deletes or changes them.",
   // Card of an update
   "根据通知更新「投递与面试」": "Update Applications from a message",
   "按你说的更新「投递与面试」": "Update Applications as you said",

@@ -36,10 +36,17 @@ const TOOLS = new RegExp([
 
 /** Whether a mail names the company, with or without its legal form and a remark in brackets. */
 export function namesCompany(mail: readonly string[], companyName: string): boolean {
+  return companyFinder(mail)(companyName);
+}
+
+/** The same for many companies: a tracker can hold a thousand, and the mail is made comparable once. */
+export function companyFinder(mail: readonly string[]): (companyName: string) => boolean {
   const texts = mail.map((text) => text.replace(TOOLS, " "));
-  return companyNames(companyName).some((name) => /[^\u0000-\u024f]/u.test(name)
-    ? texts.some((text) => comparable(text).includes(comparable(name)))
-    : texts.some((text) => namesLatin(text.normalize("NFKC"), name)));
+  let plain: string[] | undefined;
+  let latin: string[] | undefined;
+  return (companyName) => companyNames(companyName).some((name) => /[^\u0000-\u024f]/u.test(name)
+    ? (plain ??= texts.map(comparable)).some((text) => text.includes(comparable(name)))
+    : (latin ??= texts.map((text) => text.normalize("NFKC"))).some((text) => namesLatin(text, name)));
 }
 
 /** Whether a name in a notice can be this company: 星河 signs for 星河科技有限公司. */
