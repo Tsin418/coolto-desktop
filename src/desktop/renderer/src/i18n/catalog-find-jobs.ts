@@ -177,5 +177,5 @@ Object.assign(findJobsMessages, {
   "月薪港币 {amount} 以上": "HKD {amount}+ a month",
   "最低薪资": "Minimum pay",
   "没写薪资或币种不同的岗位照样保留。": "Jobs that state no pay, or another currency, stay in the list.",
-  "你关注的公司有 {count} 个新岗位": "{count} new jobs at companies you follow",
+  "你关注的公司有 {count} 个新岗位": "{count} new {count|job|jobs} at companies you follow",
 });
