@@ -13,6 +13,7 @@ import { savedApplications } from "../../../inbox-signals/saved-applications.js"
 import { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { clashLines } from "../../../inbox-signals/tracker-schedule.js";
 import { localDay } from "../../../tracker/deadlines.js";
+import type { ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import { wallTimeOf } from "../../../tracker/zoned-instant.js";
 import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
@@ -28,7 +29,9 @@ import { searchTracker, type TrackerSearchResult } from "./tracker-search.js";
 export type { MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
 
 export interface MailTrackerUpdateSource {
-  applications: Pick<ApplicationSyncStore, "listApplications" | "getApplication" | "transitionApplication" | "updateApplication">;
+  /** Without `atomically` each change is saved on its own. */
+  applications: Pick<ApplicationSyncStore, "listApplications" | "getApplication" | "transitionApplication" | "updateApplication">
+    & Partial<Pick<ApplicationSyncStore, "atomically">>;
   interviews: Pick<InterviewSyncStore, "list" | "get">;
   interviewProposals: InterviewProposalService;
   reminderProposals: ReminderProposalService;
@@ -104,7 +107,7 @@ export class MailTrackerUpdateService {
   }
 
   /** `replyBy`: the last day to answer as the user left it; a reminder for another day is not saved. */
-  public async execute(id: string, replyBy?: string | null): Promise<MailUpdateView> {
+  public async execute(id: string, replyBy?: string | null, offer?: ApplicationOffer): Promise<MailUpdateView> {
     const update = this.#updates.get(id);
     if (!update) throw new Error("确认内容已失效，请重新检查");
     const { deadline } = update.view;
@@ -112,11 +115,22 @@ export class MailTrackerUpdateService {
       update.view.deadline = null;
     }
     // Two presses at once write one time.
-    if (!update.done) await (update.running ??= this.#write(update).finally(() => { update.running = undefined; }));
+    if (!update.done) await (update.running ??= this.#save(update, offer).finally(() => { update.running = undefined; }));
     return structuredClone(update.view);
   }
 
-  async #write(update: StoredUpdate): Promise<void> {
+  /** All of it in one transaction: a kill or a full disk must not leave half of a notice. */
+  async #save(update: StoredUpdate, offer: ApplicationOffer | undefined): Promise<void> {
+    const work = (): Promise<ApplicationRecord> => this.#write(update, offer);
+    const { applications } = this.input;
+    const application = await (applications.atomically ? applications.atomically(work) : work());
+    // Only now is a new application there.
+    Object.assign(update.view, { applicationId: application.id });
+    update.application = application;
+    update.done = true;
+  }
+
+  async #write(update: StoredUpdate, offer: ApplicationOffer | undefined): Promise<ApplicationRecord> {
     const { view } = update;
     const { applications, interviews, interviewProposals, reminderProposals } = this.input;
     for (const round of [view.interview?.current, view.finished]) {
@@ -132,9 +146,6 @@ export class MailTrackerUpdateService {
     if (!update.application) assertNotRecorded(view, await savedApplications(applications));
     const application = update.application ?? await this.input.newApplications?.create(view, view.source === "mail");
     if (!application) throw new Error("这里不能新建投递，请先在「投递与面试」里记录");
-    // A second attempt after a failure below goes on with the application that is saved now.
-    Object.assign(view, { applicationId: application.id });
-    update.application = application;
     if (view.clearPendingConfirmation) {
       await applications.updateApplication(application.id, confirmedApplicationUpdate(application));
     }
@@ -156,7 +167,11 @@ export class MailTrackerUpdateService {
       await reminderProposals.execute((await reminderProposals.prepareCreate(application.id,
         reminderInput(view.deadline, this.input.deviceZone))).id);
     }
-    update.done = true;
+    if (offer) {
+      const current = await applications.getApplication(application.id);
+      await applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
+    }
+    return application;
   }
 
   async #deadline(

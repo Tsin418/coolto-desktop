@@ -14,7 +14,6 @@ import type {
   NoticeApplicationView, NoticeCheckRequest, NoticeCheckView, NoticeSaveResult, NoticeTarget,
 } from "../../shared/types/notices.js";
 import type { JdReader, JdWriter } from "../../../api/types.js";
-import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import { hostLanguage } from "../host-language.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
@@ -81,11 +80,7 @@ export class NoticeCheckService {
 
   public async save(updateId: string, offer?: ApplicationOffer): Promise<NoticeSaveResult> {
     if (!this.#latest) throw new Error("确认内容已失效，请重新检查");
-    const { applicationId, companyName, roleName } = await this.#latest.execute(updateId, offer?.replyBy);
-    if (offer) {
-      const current = await this.source.applications.getApplication(applicationId!);
-      await this.source.applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
-    }
+    const { applicationId, companyName, roleName } = await this.#latest.execute(updateId, offer?.replyBy, offer);
     return { applicationId: applicationId!, companyName, roleName };
   }
 
