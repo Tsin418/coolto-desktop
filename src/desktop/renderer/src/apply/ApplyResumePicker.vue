@@ -23,7 +23,7 @@ const choices = computed(() => props.options.map((option) => ({
   value: option.value,
   label: [
     resumeHostLabel(option.title), translate(KINDS[option.kind]), option.forJob,
-    option.belowStandard ? translate("未达标") : undefined,
+    option.belowStandard ? translate("还可以完善") : undefined,
   ].filter(Boolean).join(" · "),
 })));
 </script>
