@@ -63,6 +63,8 @@ function drop(event: DragEvent): void {
 }
 /** A pasted screenshot; text on the clipboard is pasted as usual. */
 function paste(event: ClipboardEvent): void {
+  // Copied from a document, text comes with a rendering of it; the text is what was meant.
+  if (event.clipboardData?.getData("text/plain").trim()) return;
   if (pictures.take(event.clipboardData?.files)) event.preventDefault();
 }
 function pick(event: Event): void {

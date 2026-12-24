@@ -51,3 +51,16 @@ test("numbers that are no pay are not read", () => {
     "薪资 12 月调整", "面试地点：北京市海淀区 8 号楼 1205",
   ]) assert.deepEqual(read(text), {}, text);
 });
+
+test("bases for insurance, allowances and a bonus in brackets do not hide or replace the pay", () => {
+  const today = "2026-12-24";
+  assert.deepEqual(readOfferTerms("月薪 25000 元（税前）。公积金基数 25000 元", today),
+    { salary: 25000, salaryPeriod: "month", currency: "CNY" });
+  assert.equal(readOfferTerms("五险一金缴纳基数 8000 元，月薪 20000 元", today).salary, 20000);
+  assert.equal(readOfferTerms("月薪 20000 元，房补 3000 元", today).salary, 20000);
+  assert.equal(readOfferTerms("月薪 25000 元，薪资 25000 元", today).salaryPeriod, "month");
+  const total = readOfferTerms("总包约 45 万（含签字费 5 万）", today);
+  assert.equal(total.totalPackage, 450000);
+  assert.equal(total.bonus, "签字费 5 万");
+  assert.equal(total.salary, undefined);
+});

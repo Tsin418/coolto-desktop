@@ -29,9 +29,9 @@ const AMOUNT = new RegExp(
 /** A figure like this counts something else: months, days, people, a year, an hour's pay. */
 const NOT_MONEY = /^\s*(?:个月|薪|个|人|年(?!薪)|月(?!薪)|日|天|号|点|时|%|[-~～到至:：]\s*\d|\/\s*(?:天|日|时|小时|day|hour|hr)|(?:per|an?)\s+(?:day|hour))/iu;
 const TOTAL = /总包|年包|总薪酬|总收入|\btotal (?:comp(?:ensation)?|package|cash)\b|\bTC\b|\bOTE\b/iu;
-const BONUS = /签字费|签约费|签约奖|入职奖|奖金|年终|绩效|补贴|津贴|股票|期权|\b(?:bonus|sign(?:ing)?[- ]on|signing|allowance|relocation|equity|stock|RSUs?)\b/iu;
+const BONUS = /签字费|签约费|签约奖|入职奖|奖金|年终|绩效|补贴|津贴|房补|餐补|交通补|通讯补|补助|房贴|安家费|股票|期权|\b(?:bonus|sign(?:ing)?[- ]on|signing|allowance|relocation|equity|stock|RSUs?)\b/iu;
 /** Money that is no pay of the user. */
-const OTHER_MONEY = /违约|赔偿|押金|保证金|培训费|体检费|报销|注册资本|融资|营收|营业额|估值|市值|用户|产值|募资|学费|\b(?:deposit|penalty|fee|fund(?:ing|ed)?|revenue|valuation|raised)\b/iu;
+const OTHER_MONEY = /违约|赔偿|押金|保证金|缴纳|缴存|缴费基数|公积金基数|社保基数|培训费|体检费|报销|注册资本|融资|营收|营业额|估值|市值|用户|产值|募资|学费|\b(?:deposit|penalty|fee|fund(?:ing|ed)?|revenue|valuation|raised)\b/iu;
 const BY_MONTH = /月薪|月工资|月基本|每月|税前月|\bmonthly\b|\bper month\b|\/\s*(?:月|month|mo\b)/iu;
 const BY_YEAR = /年薪|年收入|每年|\bannual(?:ly)?\b|\bper (?:year|annum)\b|\/\s*(?:年|year|yr\b)|\bp\.?a\.?(?![a-z])/iu;
 const PAY_WORD = /薪资|薪酬|薪水|工资|定薪|待遇|底薪|基本薪|月薪|年薪|月工资|\b(?:base(?: salary| pay)?|salary|pay|compensation|package)\b/iu;
@@ -66,8 +66,8 @@ export function readOfferTerms(text: string, today: string): OfferTerms {
     if (extra && /\d/u.test(clause) && !MONTHS_TIMES.test(clause)) {
       const pay = clause.slice(0, extra.index);
       // "base 180k and sign-on bonus 20k": the salary stands before, the bonus keeps its own words.
-      const cut = PAY_WORD.test(pay) && /\d/u.test(pay) ? extra.index : 0;
-      bonus.push(clause.slice(cut).replace(/^(?:and|及|和)\s+/iu, ""));
+      const cut = (PAY_WORD.test(pay) || TOTAL.test(pay)) && /\d/u.test(pay) ? extra.index : 0;
+      bonus.push(withoutStray(clause.slice(cut).replace(/^(?:and|及|和)\s+/iu, "")));
       if (!cut) continue;
       read(clause.slice(0, cut));
     } else read(clause);
@@ -119,10 +119,16 @@ export function readOfferTerms(text: string, today: string): OfferTerms {
       // In English "base 180k USD" is the yearly figure; no one is paid that much each month.
       if (!period && /\bbase\b/iu.test(clause) && currency && ["USD", "EUR", "GBP", "SGD"].includes(currency) &&
         amount >= 100_000) period = "year";
-      salaries.set(amount, { ...period ? { salaryPeriod: period } : {}, ...currency ? { currency } : {} });
+      // A figure named again without its month or year keeps what was said before.
+      salaries.set(amount, { ...salaries.get(amount), ...period ? { salaryPeriod: period } : {}, ...currency ? { currency } : {} });
       return;
     }
   }
+}
+
+/** "签字费 5 万)" was cut out of "（含签字费 5 万）". */
+function withoutStray(text: string): string {
+  return text.includes("(") ? text : text.replaceAll(")", "");
 }
 
 function scale(unit: string | undefined): number {

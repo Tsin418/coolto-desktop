@@ -108,3 +108,27 @@ test("the system notification says what is due and when", () => {
     now: at("2026-12-30T09:00:00"), language: "zh-CN",
   }).title, "今天截止：完成笔试");
 });
+
+test("switching an offer off, answering it or moving its last day also quiets the saved reminder", async () => {
+  const { deadlineReminders, silenced } = await import("../src/tracker/deadline-reminders.js");
+  const { deadlines } = await import("../src/tracker/deadlines.js");
+  const now = new Date("2026-12-24T12:00:00").getTime();
+  const offer = { replyBy: "2026-12-28", decision: "pending" };
+  const app = { id: "a", status: "offer" as const, updatedAt: "2026-12-20T00:00:00.000Z", offer };
+  const reminder = {
+    id: "r", applicationId: "a", title: "回复录用通知 · 2026-12-28 18:00", status: "scheduled",
+    remindAt: new Date("2026-12-27T09:00:00").toISOString(), createdAt: "2026-12-20T00:00:00.000Z",
+    dueAt: new Date("2026-12-28T18:00:00").toISOString(),
+  } as never;
+  const derived = (application: typeof app, muted = new Set<string>()) =>
+    deadlineReminders({ applications: [application], reminders: [reminder], muted, now });
+  // Its own automatic ones are switched by the offer's bell.
+  assert.deepEqual(derived(app, new Set(["offer:a"])), []);
+  const moved = { ...app, offer: { replyBy: "2026-12-31", decision: "pending" } };
+  assert.equal(silenced(reminder, moved, new Set()), true);
+  assert.deepEqual(deadlines([moved], [reminder]).map((item) => item.key), ["offer:a"]);
+  assert.ok(derived(moved).every((item) => item.id.startsWith("offer:a")));
+  assert.equal(silenced(reminder, { ...moved, offer: { replyBy: "2026-12-31", decision: "accepted" } }, new Set()), true);
+  assert.equal(silenced(reminder, { ...app, status: "rejected" as never }, new Set()), true);
+  assert.equal(silenced(reminder, app, new Set()), false);
+});

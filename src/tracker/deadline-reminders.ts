@@ -45,7 +45,7 @@ export function deadlineReminders(input: {
     const application = byId.get(reminder.applicationId);
     const end = Date.parse(reminder.dueAt!);
     if (!application || application.status === "rejected" || end <= input.now ||
-      answeredOffer(reminder, application) || input.muted.has(taskKey(reminder.id))) return [];
+      silenced(reminder, application, input.muted)) return [];
     const day = localDay(end);
     const own = Date.parse(reminder.remindAt);
     return due(taskKey(reminder.id), reminder.applicationId, [
@@ -61,6 +61,7 @@ export function silenced(
   reminder: Reminder, application: DeadlineApplication | undefined, muted: ReadonlySet<string>,
 ): boolean {
   if (!reminder.dueAt) return false;
+  if (application?.status === "rejected") return true;
   return muted.has(taskKey(reminder.id)) || answeredOffer(reminder, application) ||
     (muted.has(offerKey(reminder.applicationId)) && application?.offer?.replyBy === localDay(reminder.dueAt));
 }

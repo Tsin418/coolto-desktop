@@ -34,11 +34,20 @@ export function offerDeadline(application: DeadlineApplication): string | undefi
   return status === "offer" && offer?.decision === "pending" ? offer.replyBy ?? undefined : undefined;
 }
 
-/** A stored deadline reminder that has nothing left to say: the offer of that day is answered. */
+/** The titles `notice-deadline.ts` gives the reminder to answer an offer. */
+const OFFER_REPLY = new Set(["回复录用通知", "Reply to the offer"]);
+
+/**
+ * A stored deadline reminder that has nothing left to say: the offer is answered, or the user wrote
+ * another last day into it than the one the reminder was made for.
+ */
 export function answeredOffer(reminder: Reminder, application: DeadlineApplication | undefined): boolean {
   const offer = application?.offer;
-  return Boolean(reminder.dueAt && offer?.replyBy && offer.decision !== "pending" &&
-    localDay(reminder.dueAt) === offer.replyBy);
+  if (!reminder.dueAt || !offer) return false;
+  const reply = OFFER_REPLY.has(taskName(reminder));
+  const sameDay = localDay(reminder.dueAt) === offer.replyBy;
+  if (offer.decision !== "pending") return reply || sameDay;
+  return reply && Boolean(offer.replyBy) && !sameDay;
 }
 
 const open = (reminder: Reminder): boolean => reminder.status === "scheduled" || reminder.status === "delivered";
