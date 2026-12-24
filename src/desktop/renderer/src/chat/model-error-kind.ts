@@ -8,6 +8,8 @@ const OTHER: ReadonlyArray<readonly [start: string, reason: ModelErrorReason]> =
   [MODEL_TRANSIENT_ERROR, "dropped"],
   ["任务因网络或服务暂时不可用而中断，可以稍后继续。", "dropped"],
   ["模型服务账户余额不足，本次任务未完成。充值后可以继续。", "quota"],
+  // What a refusal that names the lack of money is shown as, see `desktopErrorMessage`.
+  ["模型服务账户余额不足，请到服务商处充值后再试。", "quota"],
   ["模型这次没有返回回答。可以重试，或在「设置 → AI 接口」里换一个模型。", "serverError"],
 ];
 

@@ -10,7 +10,13 @@ import { presetById, presetFor, providerName } from "../settings/ai-provider-pre
 import { connectModel } from "../settings/open-settings";
 
 /** The ways on from a trouble with the model service, next to what the chat says about it. */
-const props = defineProps<{ message: string | null | undefined; /** Asking again is possible here. */ canGoOn?: boolean | undefined }>();
+const props = defineProps<{
+  message: string | null | undefined;
+  /** Asking again is possible here. */
+  canGoOn?: boolean | undefined;
+  /** Said somewhere else than in a chat, so there is no new chat to offer. */
+  noChat?: boolean | undefined;
+}>();
 const emit = defineEmits<{ goOn: []; newChat: [] }>();
 
 const reason = computed(() => modelErrorReason(props.message));
@@ -53,7 +59,7 @@ async function switchTo(baseUrl: string): Promise<void> {
     {{ $t('换模型') }}
   </button>
   <button v-if="site" class="secondary-button" type="button" @click="openSite">{{ $t('去服务商网站查看') }}</button>
-  <button v-if="reason === 'contextTooLong'" class="secondary-button" type="button" @click="emit('newChat')">{{ $t('带上这句话开新对话') }}</button>
+  <button v-if="reason === 'contextTooLong' && !noChat" class="secondary-button" type="button" @click="emit('newChat')">{{ $t('带上这句话开新对话') }}</button>
   <button v-for="item in others" :key="item.baseUrl" class="secondary-button" type="button" :disabled="switching" @click="switchTo(item.baseUrl)">
     {{ $tf('换 {name} 继续', { name: $t(providerName(item.baseUrl)) }) }}
   </button>

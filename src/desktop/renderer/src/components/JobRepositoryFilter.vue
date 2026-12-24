@@ -76,6 +76,7 @@ onBeforeUnmount(() => {
           <option value="with_resumes">{{ $t('有简历') }}</option>
           <option value="without_resumes">{{ $t('无简历') }}</option>
           <option value="applied">{{ $t('已有投递') }}</option>
+          <option value="applied_without_text">{{ $t('已投、待补描述') }}</option>
           <option value="archived">{{ $t('已归档') }}</option>
           <option v-if="hasConflicts" value="conflict">{{ $t('版本冲突') }}</option>
         </select>

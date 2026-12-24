@@ -19,7 +19,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
     job("demo:5", "产品运营经理（跨境电商与本地生活服务方向，负责东南亚市场）", "云杉智能", "", 9, { sourceId: "didi", sourceName: "滴滴招聘", unsureOfPlace: true }),
   ];
   let state: JobSearchState = {
-    lastQuery: null, companyFilter: { keyword: "产品经理", city: "上海" }, knownCompaniesCheckedOn: "2026-12-24", watch: true, checking: false,
+    lastQuery: null, companyFilter: { keyword: "产品经理", city: "上海" }, knownCompaniesCheckedOn: "2026-12-24", watch: true, checking: false, unsaved: [],
     knownCompanies: [
       { name: "Harbor Labs", pageUrl: "https://job-boards.greenhouse.io/harborlabs", hiresIn: "china", followed: true },
       { name: "North Pier", pageUrl: "https://jobs.lever.co/northpier", hiresIn: "overseas", followed: false },
@@ -58,6 +58,7 @@ export function createDemoJobSearchApi(now: Date): DesktopApi["jobSearch"] {
       for (const item of all()) if (ids.includes(item.id)) item.jdId ??= "demo-jd-1";
       return { saved: ids.map((id) => ({ id, jdId: "demo-jd-1" })), existing: [], failed: [] };
     },
+    keep: async () => undefined,
     dismiss: async ({ jobIds, dismissed }) => { for (const item of all()) if (jobIds.includes(item.id)) item.dismissed = dismissed; },
     follow: async () => { throw new Error("认不出这个招聘页用的系统。可以在内置浏览器里打开它，看到合适的岗位点「收下岗位」"); },
     unfollow: (id) => changed({ companies: state.companies.filter((company) => company.id !== id) }),

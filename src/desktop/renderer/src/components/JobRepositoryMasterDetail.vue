@@ -13,6 +13,7 @@ import { resumeSubject, type ResumeSubject } from "../job-assets/use-resume-main
 import type { TrackerAssetTarget } from "../tracker/tracker-navigation";
 import type { JobPicking } from "../job-assets/use-job-picking";
 import JobPickBar from "./JobPickBar.vue";
+import TuckedJobsNote from "./TuckedJobsNote.vue";
 import JobRepositoryAssetList from "./JobRepositoryAssetList.vue";
 import JobRepositoryJdDetail from "./JobRepositoryJdDetail.vue";
 import JobRepositoryResumeDetail from "./JobRepositoryResumeDetail.vue";
@@ -34,6 +35,9 @@ defineProps<{
   /** Given where jobs can be ticked to apply for them one after another. */
   picking?: JobPicking | undefined;
   reasons?: ReadonlyMap<string, string> | undefined;
+  /** Applied-for jobs without a description, and whether the list shows just those. */
+  tucked?: number | undefined;
+  tuckedOpen?: boolean | undefined;
 }>();
 const list = ref<InstanceType<typeof JobRepositoryAssetList>>();
 const emit = defineEmits<{
@@ -42,6 +46,7 @@ const emit = defineEmits<{
   selectDeliveryFile: [id: string];
   apply: [jdId: string];
   applyPicked: [];
+  showTucked: [open: boolean];
   agent: [action: "generate" | "match", jdId: string, title: string, company?: string | null];
   record: [initial: Partial<ApplicationCreateInput>, asset: TrackerAssetTarget];
   tracker: [asset: TrackerAssetTarget];
@@ -90,6 +95,8 @@ function trackResume(resume: JobRepositoryResume): void {
     <aside class="repository-list-pane app-scrollbar" @scroll.passive="list?.scrolled($event)">
       <JobPickBar v-if="picking" :picking="picking.on.value" :count="picking.chosen.value.length"
         @start="picking.start" @stop="picking.stop" @select-all="picking.selectAll" @apply="emit('applyPicked')" />
+      <TuckedJobsNote v-if="tucked || tuckedOpen" :count="tucked ?? 0" :open="tuckedOpen ?? false"
+        @show="emit('showTucked', $event)" />
       <JobRepositoryAssetList
         ref="list"
         :list-key="listKey"

@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
 import type { ApplyWay } from "@desktop/types";
 import { isLoopbackAddress } from "../../../../agent/provider-address.js";
+import WritingError from "../components/WritingError.vue";
 import { desktopApi } from "../lib/desktop-api";
 import { onSettingsClosed, openSettings } from "../settings/open-settings";
 import { TEXT_LABELS } from "./apply-ways";
@@ -69,7 +70,7 @@ async function ask(): Promise<void> {
       <button class="repository-link-action" type="button" @click="openSettings('ai')">{{ $t('去设置') }}</button>
     </p>
     <p v-if="writing" class="apply-note" role="status">{{ $t('正在根据你的经历和岗位描述写…') }}</p>
-    <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
+    <WritingError v-if="error" :message="error" @retry="ask" />
     <div v-if="!writing && (canUndo || own)" class="apply-row">
       <button v-if="canUndo" class="small-secondary-button icon-label" type="button" @click="undo">
         <Undo2 :size="14" aria-hidden="true" />{{ $t('恢复上一版') }}

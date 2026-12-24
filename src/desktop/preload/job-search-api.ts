@@ -10,6 +10,7 @@ export const jobSearchPreloadApi: DesktopApi["jobSearch"] = {
   sites: (query) => ipcRenderer.invoke("job-search:sites", query),
   detail: (jobId) => ipcRenderer.invoke("job-search:detail", jobId),
   save: (jobIds) => ipcRenderer.invoke("job-search:save", jobIds),
+  keep: (input) => ipcRenderer.invoke("job-search:keep", input),
   dismiss: (input) => ipcRenderer.invoke("job-search:dismiss", input),
   follow: (address) => ipcRenderer.invoke("job-search:follow", address),
   unfollow: (companyId) => ipcRenderer.invoke("job-search:unfollow", companyId),

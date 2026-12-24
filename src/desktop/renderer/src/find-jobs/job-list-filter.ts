@@ -23,3 +23,23 @@ export function shownJobs(jobs: readonly FoundJobView[], filter: JobListFilter, 
     (!since || !job.updatedAt || Date.parse(job.updatedAt) >= since) && (job.years === null || job.years <= most) &&
     paysEnough(job, filter.pay));
 }
+
+export type Narrowing = "updated" | "years" | "pay" | "source";
+const OFF: Pick<JobListFilter, Narrowing> = { updated: "any", years: "any", pay: "any", source: "" };
+
+/**
+ * Why nothing is listed although the search found jobs: all were put away, or these conditions.
+ * A condition whose removal alone would bring jobs back is named; when none does, all that are set.
+ */
+export function whyNoneShown(
+  jobs: readonly FoundJobView[], filter: JobListFilter, sourceName = "", now = Date.now(),
+): { putAway: boolean; conditions: Narrowing[] } {
+  const putAway = !filter.dismissed && jobs.every((job) => job.dismissed);
+  const set = (Object.keys(OFF) as Narrowing[]).filter((key) => filter[key] !== OFF[key]);
+  const alone = set.filter((key) => shownJobs(jobs, { ...filter, [key]: OFF[key] }, sourceName, now).length > 0);
+  return { putAway, conditions: putAway ? [] : alone.length ? alone : set };
+}
+
+export function clearConditions(filter: JobListFilter, conditions: readonly Narrowing[]): void {
+  for (const key of conditions) Object.assign(filter, { [key]: OFF[key] });
+}

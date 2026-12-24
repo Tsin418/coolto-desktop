@@ -165,7 +165,6 @@ Object.assign(findJobsMessages, {
   "要求 3 年以内": "Up to 3 years",
   "要求 5 年以内": "Up to 5 years",
   "经验要求": "Experience asked",
-  "筛选后没有岗位了，放宽上面的条件看看": "Nothing left after filtering. Loosen a filter above",
   "读到的岗位里，还有 {count} 个在别的城市。": "{count} more of the jobs read are in other cities.",
   "结果少时：关键词短一点，换个城市或类型，或者点上面的招聘网站接着搜。": "Few results: try a shorter keyword, another city or type, or a job site above.",
   "不限城市再搜": "Search any city",

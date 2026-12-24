@@ -4,7 +4,7 @@ import test from "node:test";
 import { CompanyBoards } from "../src/job-search/board-reader.js";
 import { JobSourceError, PoliteJobFetcher } from "../src/job-search/job-reader.js";
 import { scheduleChecks } from "../src/desktop/main/job-search/check-schedule.js";
-import { dismissInput, idsInput, searchInput } from "../src/desktop/main/job-search/job-search-input.js";
+import { dismissInput, idsInput, keepInput, searchInput } from "../src/desktop/main/job-search/job-search-input.js";
 import { desktopErrorMessage } from "../src/desktop/renderer/src/chat/desktop-error-message.js";
 import type { JobSearchResult } from "../src/desktop/shared/types.js";
 import { setup } from "./support/job-search-setup.js";
@@ -178,4 +178,44 @@ test("the regular check runs until the window closes and never keeps the program
   close();
   context.mock.timers.tick(60 * 60_000);
   assert.equal(checks, 3);
+});
+
+test("a batch that was cut off by a quit is known again after the next start, and goes on without a search", async () => {
+  const { service, jobs, sites, make, changes } = setup(ALL_SOCIAL);
+  const { jobs: found } = await service.search(QUERY, false, () => undefined);
+  const ids = found.filter(({ sourceId }) => sourceId === "tencent").slice(0, 3).map(({ id }) => id);
+  await service.keep(ids, true);
+  await service.save([ids[0]!]);
+  const asked = sites.asked.length;
+
+  const next = make();
+  const state = await next.state();
+  assert.deepEqual(state.unsaved.map(({ id }) => id), ids.slice(1));
+  assert.equal(sites.asked.length, asked, "opening the app asks no site");
+  for (const job of state.unsaved) await next.save([job.id]);
+  assert.equal(jobs.items.length, 3);
+  assert.deepEqual((await next.state()).unsaved, []);
+  assert.deepEqual(changes.at(-1)!.unsaved, []);
+});
+
+test("a batch the user stopped or gave up is not offered again, and the list is checked", async () => {
+  const { service, make } = setup(ALL_SOCIAL);
+  const { jobs: found } = await service.search(QUERY, false, () => undefined);
+  const ids = found.slice(0, 2).map(({ id }) => id);
+  await service.keep(ids, true);
+  await service.keep(ids, false);
+  assert.deepEqual((await make().state()).unsaved, []);
+  assert.throws(() => keepInput({ jobIds: [], keep: true }), /岗位无效/u);
+  assert.throws(() => keepInput({ jobIds: ["a"] }), /岗位无效/u);
+  assert.throws(() => keepInput({ jobIds: Array.from({ length: 501 }, (_, index) => `x/${index}`), keep: true }), /岗位无效/u);
+});
+
+test("a job kept from a company that was unfollowed since is not saved with half its description", async () => {
+  const { service, jobs, make } = setup([["/postings?", fixture("smartrecruiters-list.json")]]);
+  const [company] = (await service.follow("https://careers.smartrecruiters.com/BoschGroup")).companies;
+  const ids = company!.jobs.slice(0, 2).map(({ id }) => id);
+  await service.keep(ids, true);
+  await service.unfollow(company!.id);
+  const saved = await make().save([ids[0]!]);
+  assert.deepEqual([saved.saved, saved.failed.map(({ message }) => message), jobs.items], [[], ["这个岗位的内容已经不在了，请重新搜索"], []]);
 });

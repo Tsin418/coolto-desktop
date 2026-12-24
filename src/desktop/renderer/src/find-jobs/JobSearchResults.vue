@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import type { FoundJobView, JobSearchQuery, JobSearchResult } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
 import { translate, translateFormat } from "../i18n/locale";
+import FilteredOut from "./FilteredOut.vue";
 import FoundJobList from "./FoundJobList.vue";
 import { PAY_STEPS, payCurrency } from "./found-job-pay";
 import type { JobListFilter, UpdatedWithin, YearsAsked } from "./job-list-filter";
@@ -44,7 +45,11 @@ const payOptions = computed(() => {
 const shown = ref(60);
 watch(() => JSON.stringify(props.result?.query), () => { shown.value = 60; });
 /** With no source read, "no job fits" would be untrue; the status above says what happened. */
-const unread = computed(() => sourceTrouble(props.result?.sources ?? []).allFailed);
+const trouble = computed(() => sourceTrouble(props.result?.sources ?? []));
+const unread = computed(() => trouble.value.allFailed);
+/** How many are listed when every one of them was applied for already: nothing here is left to do. */
+const allApplied = computed(() => props.jobs.length && props.jobs.every((job) => job.applied) ? props.jobs.length : 0);
+const sourceName = computed(() => props.result?.sources.find(({ id }) => id === filter.value.source)?.name);
 const updatedOptions = computed(() => [
   { value: "any", label: translate("不限更新时间") }, { value: "7", label: translate("7 天内更新") }, { value: "30", label: translate("30 天内更新") },
 ]);
@@ -67,13 +72,17 @@ const updatedOptions = computed(() => [
         <label v-if="hidden"><input v-model="filter.dismissed" type="checkbox" />{{ $tf('显示不感兴趣的 {count} 个', { count: hidden }) }}</label>
       </div>
       <p v-if="!unread && filter.pay !== 'any'" class="job-search-pay-note">{{ $t('没写薪资或币种不同的岗位照样保留。') }}</p>
+      <SearchHelp v-if="!searching && allApplied" :query="result.query" :elsewhere="result.elsewhere" :applied="allApplied"
+        :failed="trouble.failed" @change="$emit('change', $event)" @again="$emit('again')" />
       <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" :label="$t('搜索结果')"
         @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
+      <FilteredOut v-else-if="!searching && !unread && result.jobs.length" v-model:filter="filter" :jobs="result.jobs" :source-name="sourceName" />
       <div v-else-if="!searching && !unread" class="job-search-empty">
-        <strong>{{ result.jobs.length ? $t('筛选后没有岗位了，放宽上面的条件看看') : $t('没有找到符合的岗位') }}</strong>
+        <strong>{{ $t('没有找到符合的岗位') }}</strong>
+        <p v-if="!trouble.failed">{{ $tf('查到的来源里，没有和“{keyword}”对得上的岗位。', { keyword: result.query.keyword }) }}</p>
       </div>
-      <SearchHelp v-if="!searching && !unread && result.jobs.length < FEW" :query="result.query" :elsewhere="result.elsewhere"
-        @change="$emit('change', $event)" />
+      <SearchHelp v-if="!searching && !unread && !allApplied && result.jobs.length < FEW" :query="result.query" :elsewhere="result.elsewhere"
+        :failed="trouble.failed" @change="$emit('change', $event)" @again="$emit('again')" />
     </template>
     <div v-else-if="searching" class="job-search-empty" role="status"><p>{{ $t('正在问各个公开的岗位来源…') }}</p></div>
     <div v-else-if="!error" class="job-search-empty">

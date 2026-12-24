@@ -4,11 +4,11 @@ import { jobSiteLinks } from "../../../job-search/job-sites.js";
 import type { UserServicesResolver } from "../user-services.js";
 import { scheduleChecks } from "./check-schedule.js";
 import { createJobSearchService } from "./create-job-search-service.js";
-import { addressInput, dismissInput, filterInput, idInput, idsInput, queryInput, searchInput } from "./job-search-input.js";
+import { addressInput, dismissInput, filterInput, idInput, idsInput, keepInput, queryInput, searchInput } from "./job-search-input.js";
 import type { JobSearchService } from "./job-search-service.js";
 
 export const JOB_SEARCH_IPC_CHANNELS = [
-  "job-search:state", "job-search:search", "job-search:last", "job-search:sites", "job-search:detail", "job-search:save",
+  "job-search:state", "job-search:search", "job-search:last", "job-search:sites", "job-search:detail", "job-search:save", "job-search:keep",
   "job-search:dismiss", "job-search:follow", "job-search:unfollow", "job-search:check", "job-search:set-company-filter",
   "job-search:set-watch", "job-search:seen", "job-search:board",
 ] as const;
@@ -34,6 +34,10 @@ export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, se
   ipcMain.handle("job-search:sites", (_event, value: unknown) => jobSiteLinks(queryInput(value)));
   ipcMain.handle("job-search:detail", async (_event, id: unknown) => (await service()).detail(idInput(id)));
   ipcMain.handle("job-search:save", async (_event, ids: unknown) => (await service()).save(idsInput(ids)));
+  ipcMain.handle("job-search:keep", async (_event, value: unknown) => {
+    const { jobIds, keep } = keepInput(value);
+    return (await service()).keep(jobIds, keep);
+  });
   ipcMain.handle("job-search:dismiss", async (_event, value: unknown) => {
     const { jobIds, dismissed } = dismissInput(value);
     return (await service()).dismiss(jobIds, dismissed);

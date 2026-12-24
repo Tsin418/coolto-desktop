@@ -23,13 +23,3 @@ function open(): void {
     <ChevronRight :size="16" aria-hidden="true" />
   </button>
 </template>
-
-<style scoped>
-.today-news {
-  width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 11px 20px;
-  border-radius: 14px; background: var(--surface); color: var(--text); font-size: 13px; text-align: left;
-}
-.today-news:hover { background: var(--surface-hover); }
-.today-news span { flex: 1; min-width: 0; }
-@media (forced-colors: active) { .today-news { border: 1px solid; } }
-</style>

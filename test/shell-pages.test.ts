@@ -66,7 +66,7 @@ test("a job saved from a search is selected in the list, and the search stays op
 test("an archived job opened from elsewhere is shown, not the first job in its place", () => {
   const snapshot = ref({ jds: [] as unknown[], resumes: [], deliveryResumeFiles: [] });
   const job = (id: string, archived: boolean) => ({ id, title: id, company: null, targetRole: null,
-    location: null, rawText: "", archived, updatedAt: "2026-12-01", createdAt: "2026-12-01" });
+    location: null, rawText: "", archived, applications: [], updatedAt: "2026-12-01", createdAt: "2026-12-01" });
   const list = useRepositoryNavigation(
     { ...defaultJobRepositoryNavigation("jobs"), selectedJdId: "old" }, snapshot, () => undefined);
   snapshot.value = { jds: [job("new", false), job("old", true)], resumes: [], deliveryResumeFiles: [] };

@@ -4,11 +4,26 @@ import type { JobRepositoryJd, JobRepositoryResume } from
   "../../../../job-assets/repository-types.js";
 
 export type RepositoryView = "jobs" | "resumes";
-export type JobFilter = "" | "with_resumes" | "without_resumes" | "applied" | "archived" | "conflict";
+export type JobFilter = "" | "with_resumes" | "without_resumes" | "applied" | "applied_without_text" |
+  "archived" | "conflict";
 export type ResumeFilter = "" | "targeted" | "generic" | "archived" |
   "local_only" | "user_original" | "conflict";
 /** "priority" is the order to apply in; the list itself orders jobs that way, see `use-repository-navigation`. */
 export type RepositorySort = "recent" | "added" | "company" | "title" | "priority";
+
+/** Applied for, and nobody ever added its description: what an imported table of applications leaves. */
+export function appliedWithoutText(jd: JobRepositoryJd): boolean {
+  return !jd.archived && jd.applications.length > 0 && !jd.rawText.trim();
+}
+
+/**
+ * How many jobs the list of all jobs keeps in a group of their own, so that they do not bury the jobs
+ * still to apply for. With nothing else to show there is nothing to bury, and they stay.
+ */
+export function tuckedAway(jds: readonly JobRepositoryJd[]): number {
+  const count = jds.filter(appliedWithoutText).length;
+  return count < jds.filter((jd) => !jd.archived).length ? count : 0;
+}
 
 /** Every word of the query has to occur, so "蓝鲸 后端" finds the job of that company. */
 export function filterJds(
@@ -17,16 +32,23 @@ export function filterJds(
   filter: JobFilter,
   sort: RepositorySort = "recent",
 ): JobRepositoryJd[] {
-  return sorted(jds.filter((jd) => {
+  // A search always finds every job that is not archived.
+  const searching = Boolean(query.trim());
+  const tuck = !searching && !filter && tuckedAway(jds) > 0;
+  const found = sorted(jds.filter((jd) => {
     if (!matches(query, [jd.title, jd.company, jd.targetRole, jd.location, jd.rawText])) return false;
     // Archived jobs are put away: they only show under their own filter.
     if (jd.archived !== (filter === "archived")) return false;
     if (filter === "with_resumes") return jd.targetedResumeEntryIds.length > 0;
     if (filter === "without_resumes") return jd.targetedResumeEntryIds.length === 0;
     if (filter === "applied") return jd.applicationSummary.total > 0;
+    if (filter === "applied_without_text") return searching || appliedWithoutText(jd);
     if (filter === "conflict") return jd.syncStatus === "conflict";
-    return true;
+    return !(tuck && appliedWithoutText(jd));
   }), sort, (jd) => ({ title: jd.title, company: jd.company, updatedAt: jd.updatedAt, createdAt: jd.createdAt }));
+  // Unless another order was chosen, what can still be applied for comes first.
+  if (searching || filter || sort !== "recent") return found;
+  return [...found].sort((left, right) => Number(left.applications.length > 0) - Number(right.applications.length > 0));
 }
 
 export function filterDeliveryResumeFiles(

@@ -16,6 +16,7 @@ import TodayJobs from "./TodayJobs.vue";
 import TodayNextStep from "./TodayNextStep.vue";
 import TodayReminders from "./TodayReminders.vue";
 import TodayResults from "./TodayResults.vue";
+import TodayUnsavedJobs from "./TodayUnsavedJobs.vue";
 import TodayWrapUp from "./TodayWrapUp.vue";
 import { nextStep, type TodaySectionId } from "./today-next-step";
 import { useToday } from "./use-today";
@@ -120,6 +121,7 @@ function go(): void {
         <TodayFollowUps :items="agenda.followUps" :busy="busy" @open="emit('openApplication', $event)"
           @followed="actions.markFollowedUp" @give-up="actions.giveUp" />
         <TodayCompanyNews @open="emit('findJobs')" />
+        <TodayUnsavedJobs @open="emit('findJobs')" />
         <TodayJobs :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :reasons="data!.reasons"
           @apply="emit('apply', $event)" @apply-many="emit('applyMany', $event)" @all="emit('myJobs')" />
         <div ref="tail" />

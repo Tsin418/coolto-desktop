@@ -2,8 +2,10 @@ import { computed, ref, watch, type Ref } from "vue";
 
 import type { JobRepositorySnapshot } from "@desktop/types";
 import {
+  appliedWithoutText,
   filterJds,
   filterResumes,
+  tuckedAway,
   type JobFilter,
   type RepositorySort,
   type ResumeFilter,
@@ -42,9 +44,27 @@ export function useRepositoryNavigation(
   const resumes = computed(() =>
     filterResumes(snapshot.value.resumes, query.value, resumeFilter.value, sort.value));
 
+  /** The line about the group: over the list of all jobs and over the group, not over a search. */
+  const tuckedNote = computed(() => {
+    const here = view === "jobs" && !query.value.trim();
+    return {
+      count: here && !jobFilter.value ? tuckedAway(snapshot.value.jds) : 0,
+      open: here && jobFilter.value === "applied_without_text",
+    };
+  });
+
+  function filterJobs(value: JobFilter): void {
+    jobFilter.value = value;
+    // A job the new list does not have is not remembered: the next visit would go back to it.
+    if (selectedJdId.value && !jds.value.some(({ id }) => id === selectedJdId.value)) {
+      selectedJdId.value = null;
+      detailOpen.value = false;
+    }
+  }
+
   function clearFilters(): void {
     query.value = "";
-    if (view === "jobs") jobFilter.value = "";
+    if (view === "jobs") filterJobs("");
     else resumeFilter.value = "";
   }
 
@@ -54,7 +74,9 @@ export function useRepositoryNavigation(
   /** Shows one job or resume whatever is searched for or filtered now; archived ones have a list of their own. */
   function showJd(id: string): void {
     query.value = "";
-    jobFilter.value = snapshot.value.jds.find((jd) => jd.id === id)?.archived ? "archived" : "";
+    const jd = snapshot.value.jds.find((item) => item.id === id);
+    jobFilter.value = jd?.archived ? "archived"
+      : jd && tuckedAway(snapshot.value.jds) && appliedWithoutText(jd) ? "applied_without_text" : "";
     selectJd(id);
   }
 
@@ -83,7 +105,7 @@ export function useRepositoryNavigation(
   }));
 
   return {
-    clearFilters, detailOpen, jds, jobFilter, query, reasons, resumeFilter, resumes, selectJd, selectResume,
-    selectedJdId, selectedResumeId, showJd, showResume, sort, view,
+    clearFilters, detailOpen, filterJobs, jds, jobFilter, query, reasons, resumeFilter, resumes, selectJd, selectResume,
+    selectedJdId, selectedResumeId, showJd, showResume, sort, tuckedNote, view,
   };
 }

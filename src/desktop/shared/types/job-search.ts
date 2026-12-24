@@ -75,6 +75,8 @@ export interface JobSearchState {
   /** Checks followed companies when the app opens and every few hours. */
   watch: boolean;
   checking: boolean;
+  /** Picked jobs of a batch that was cut off before they were saved. */
+  unsaved: FoundJobView[];
 }
 
 export interface SaveFoundJobsResult {
@@ -105,6 +107,8 @@ export interface JobSearchDesktopApi {
   sites(query: JobSearchQuery): Promise<JobSiteLink[]>;
   detail(jobId: string): Promise<{ job: FoundJobView; text: string }>;
   save(jobIds: string[]): Promise<SaveFoundJobsResult>;
+  /** Remembers on this computer which jobs a batch still has to save; `keep: false` forgets them. */
+  keep(input: { jobIds: string[]; keep: boolean }): Promise<void>;
   dismiss(input: { jobIds: string[]; dismissed: boolean }): Promise<void>;
   /** A careers address, of a known system or of the company itself. */
   follow(address: string): Promise<JobSearchState>;

@@ -47,7 +47,7 @@ async function checking(space: Awaited<ReturnType<typeof openWorkspace>>, owner:
 test("a check of followed companies that ends during a restore does not overwrite what was restored", async () => {
   const source = await openWorkspace();
   await source.followedCompanies.addAll([kept("restored")]);
-  await source.followedCompanies.addSettings({ lastQuery: null, companyFilter: { keyword: "", city: "" }, watch: false, dismissed: ["a/1"] });
+  await source.followedCompanies.addSettings({ lastQuery: null, companyFilter: { keyword: "", city: "" }, watch: false, dismissed: ["a/1"], viewed: [] });
   const file = join(app.getPath("userData"), `${randomUUID()}.json`);
   await exportWorkspace(source, file);
 
