@@ -15,3 +15,10 @@ test("a wrong career target is explained in the language of the interface", () =
     new URL("../src/desktop/renderer/src/components/ProfileTargetEditor.vue", import.meta.url), "utf8");
   assert.match(editor, /role="alert">\{\{ \$t\(error\) \}\}/u, "the editor printed the Chinese text as it came");
 });
+
+// A city taken over from an old preference makes a direction without a role.
+test("a direction that names a place but no role asks for the role", () => {
+  const editor = readFileSync(
+    new URL("../src/desktop/renderer/src/components/ProfileTargetEditor.vue", import.meta.url), "utf8");
+  assert.match(editor, /v-if="!target\.role\.trim\(\) && \(target\.locations\.trim\(\) \|\| target\.industries\.trim\(\)\)"[\s\S]{0,120}还没填目标岗位/u);
+});

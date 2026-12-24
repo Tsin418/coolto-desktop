@@ -34,6 +34,8 @@ const FIELDS: ReadonlyArray<{ key: TargetField; label: string; example: string }
           >
         </label>
       </div>
+      <small v-if="!target.role.trim() && (target.locations.trim() || target.industries.trim())" class="profile-field-hint">
+        {{ $t('还没填目标岗位。补上后，找岗位和匹配才知道找什么。') }}</small>
       <div v-if="targets.length > 1" class="profile-target-actions">
         <span v-if="target.isPrimary" class="profile-primary-label icon-label"><Star :size="14" :stroke-width="1.8" aria-hidden="true" />{{ $t('主要目标') }}</span>
         <button v-else class="small-secondary-button" type="button" :disabled="disabled" @click="emit('primary', target.id)">{{ $t('设为主要目标') }}</button>

@@ -1,6 +1,7 @@
 export const answersMessages: Record<string, string> = {
   "常用回答": "Saved answers",
   "助手": "Assistant",
+  "还没填目标岗位。补上后，找岗位和匹配才知道找什么。": "No target role yet. Add one so that job search and matching know what to look for.",
   "已存 {done} / {total}": "Saved {done} of {total}",
   "停下": "Stop",
   "正在停下…": "Stopping…",
