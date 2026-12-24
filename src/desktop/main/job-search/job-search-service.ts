@@ -192,6 +192,8 @@ export class JobSearchService {
     const source = jobSearchSource(job.source);
     const { companies, companyFilter } = await this.#state.load();
     const company = source ? undefined : companies.find(({ id }) => id === job.source);
+    // Kept by a cut off batch and unfollowed since: nobody can read the rest of its text now.
+    if (!source && !company) throw new Error("这个岗位的内容已经不在了，请重新搜索");
     const reading = source?.detail ? source.detail(job, this.deps.fetcher.reader(source.hosts))
       : company ? this.deps.boards.detail(job, company.provider, company.sourceKey, companyFilter) : Promise.resolve(job);
     const complete = await reading.catch((cause: unknown) => {

@@ -209,3 +209,13 @@ test("a batch the user stopped or gave up is not offered again, and the list is 
   assert.throws(() => keepInput({ jobIds: ["a"] }), /岗位无效/u);
   assert.throws(() => keepInput({ jobIds: Array.from({ length: 501 }, (_, index) => `x/${index}`), keep: true }), /岗位无效/u);
 });
+
+test("a job kept from a company that was unfollowed since is not saved with half its description", async () => {
+  const { service, jobs, make } = setup([["/postings?", fixture("smartrecruiters-list.json")]]);
+  const [company] = (await service.follow("https://careers.smartrecruiters.com/BoschGroup")).companies;
+  const ids = company!.jobs.slice(0, 2).map(({ id }) => id);
+  await service.keep(ids, true);
+  await service.unfollow(company!.id);
+  const saved = await make().save([ids[0]!]);
+  assert.deepEqual([saved.saved, saved.failed.map(({ message }) => message), jobs.items], [[], ["这个岗位的内容已经不在了，请重新搜索"], []]);
+});
