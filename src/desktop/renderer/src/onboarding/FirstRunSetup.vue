@@ -8,6 +8,7 @@ import { translate } from "../i18n/locale";
 import { CUSTOM_PROVIDER, presetById, RECOMMENDED_PROVIDER, serviceOptions } from "../settings/ai-provider-presets";
 import ConnectAnswer from "../settings/ConnectAnswer.vue";
 import LocalModels from "../settings/LocalModels.vue";
+import ModelConcern from "../settings/ModelConcern.vue";
 import ModelPicker from "../settings/ModelPicker.vue";
 import ProviderKeyField from "../settings/ProviderKeyField.vue";
 import { tidyKey } from "../settings/provider-key";
@@ -103,6 +104,7 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
           :placeholder="$t('选择或填写模型名')"
         />
       </label>
+      <ModelConcern v-if="askModel" :base-url="baseUrl" :model="modelId" />
 
       <button v-if="connected" class="primary-button first-run-connect" type="button" :disabled="busy" @click="emit('connected')">
         {{ $t('开始使用') }}<ArrowRight :size="15" aria-hidden="true" />

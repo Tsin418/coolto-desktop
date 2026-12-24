@@ -8,6 +8,7 @@ import { translate } from "../i18n/locale";
 import { CUSTOM_PROVIDER, presetById, serviceOptions } from "../settings/ai-provider-presets";
 import ConnectAnswer from "../settings/ConnectAnswer.vue";
 import LocalModels from "../settings/LocalModels.vue";
+import ModelConcern from "../settings/ModelConcern.vue";
 import ModelPicker from "../settings/ModelPicker.vue";
 import { hasContinuation, settingsChanged, takeContinuation } from "../settings/open-settings";
 import ProviderKeyField from "../settings/ProviderKeyField.vue";
@@ -95,6 +96,7 @@ function goOn(): void {
         @open="form.loadModels"
       />
     </label>
+    <ModelConcern :base-url="baseUrl" :model="modelId" />
     <details class="ai-provider-advanced" :open="ownServer || insecure || advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">
       <summary>{{ $t('高级') }}</summary>
       <label>
