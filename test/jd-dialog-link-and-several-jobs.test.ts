@@ -160,7 +160,17 @@ test("the jobs of a pasted list are all saved with one click, and one saved befo
   assert.deepEqual([prepared, executed], [["产品经理", "运营专员", "前端开发工程师"], ["产品经理", "前端开发工程师"]]);
 });
 
-test("a pasted screenshot waits to be read, and a copied table keeps its text", async (t) => {
+// Pasting it was the request: the text is read on this computer without a second button.
+test("a pasted screenshot is read at once, can be tried again, and a copied table keeps its text", async (t) => {
+  (globalThis as any).window = Object.assign((globalThis as any).window ?? {}, fakePage(() => root).window);
+  const material = (globalThis as any).window.coolto.material ??= {};
+  let reads = 0;
+  material.readPicture = async () => {
+    reads += 1;
+    if (reads === 1) throw new Error("图片里没有识别出文字，请换一张更清楚的截图");
+    return "岗位：产品经理\n任职要求\n会写文档";
+  };
+  material.cancelReadPicture = async () => undefined;
   const dialog = await open(t);
   const paste = (text: string) => {
     let kept = true;
@@ -174,10 +184,14 @@ test("a pasted screenshot waits to be read, and a copied table keeps its text", 
   };
   assert.equal(paste("岗位\t地点\n产品经理\t上海"), true, "the browser pastes the text of the table");
   await settle();
-  assert.equal(dialog.button("识别图片里的文字"), undefined);
+  assert.equal(reads, 0);
   assert.equal(paste(""), false);
   await settle();
-  assert.ok(dialog.button("识别图片里的文字"));
+  assert.equal(reads, 1, "read without being asked twice");
+  assert.equal(dialog.button("识别图片里的文字"), undefined);
+  await dialog.press("重新识别");
+  assert.equal(reads, 2);
+  assert.match(String((root.byTag("textarea")[0] as unknown as { value: string }).value), /产品经理/u);
 });
 
 test("two entries of one list that share a name are both saved", async (t) => {

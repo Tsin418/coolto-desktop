@@ -9,9 +9,10 @@ const MAX_BYTES = 20 * 1024 * 1024;
 
 /**
  * A screenshot of a text message or a chat, put into the notice box. Its text is recognized on this
- * computer, only after the user asks, and lands in the box to be checked before anything is read from it.
+ * computer and lands in the box to be checked before anything is read from it. `atOnce`: the user
+ * handed over the screenshot to have it read, so no second button is needed.
  */
-export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<string>) {
+export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<string>, atOnce = false) {
   const picture = shallowRef<File>();
   const reading = ref(false);
   const error = ref<string>();
@@ -20,13 +21,16 @@ export function useNoticePicture(api: Pick<DesktopApi, "material">, notice: Ref<
   /** The picture being read; the host is told to stop when it is given up. */
   let running: string | undefined;
 
-  /** True when the files held a picture, which is then waiting for the user's button. */
+  /** True when the files held a picture. */
   function take(files: Iterable<File> | undefined): boolean {
     const found = [...files ?? []].find((file) => file.type === "image/png" || file.type === "image/jpeg");
     if (!found) return false;
     clear();
     if (found.size > MAX_BYTES) error.value = translate("图片超过 20 MB，请缩小或截取需要的部分");
-    else picture.value = found;
+    else {
+      picture.value = found;
+      if (atOnce) void recognize();
+    }
     return true;
   }
 

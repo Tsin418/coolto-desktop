@@ -8,7 +8,7 @@ import NoticePicture from "../mail/NoticePicture.vue";
 import { useNoticePicture } from "../mail/use-notice-picture";
 
 const text = defineModel<string>({ required: true });
-const pictures = useNoticePicture(desktopApi, computed({ get: () => text.value, set: (next) => { text.value = next; } }));
+const pictures = useNoticePicture(desktopApi, computed({ get: () => text.value, set: (next) => { text.value = next; } }), true);
 const { picture, reading, error, read, clear, recognize } = pictures;
 const chooser = ref<HTMLInputElement>();
 
