@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import test from "node:test";
 
+import { AgentHarnessServices } from "../src/agent-task/agent-harness-services.js";
+import { AgentHarnessStateRepository, MemoryAgentHarnessStatePersistence } from "../src/agent-task/agent-harness-state-repository.js";
+import { AgentTaskRunner } from "../src/agent-task/agent-task-runner.js";
+import { TaskLifecycleController } from "../src/agent-task/task-lifecycle-controller.js";
 import type { AgentTaskV1 } from "../src/agent-task/task-types.js";
 import type { ReminderNotificationPort } from "../src/desktop/main/tracker/reminder-scheduler-core.js";
 
@@ -69,4 +73,30 @@ test("a click opens the chat that waits, and the page of a task that ended", () 
   for (const click of clicks) click();
   assert.deepEqual(opened, ["conversation chat", "task task"]);
   assert.deepEqual(window.slice(0, 3), ["restore", "show", "focus"]);
+});
+
+test("the real task runner tells each wait and the end once, a refused start included", async () => {
+  const { notices, shown } = setup();
+  const services = new AgentHarnessServices("owner", new AgentHarnessStateRepository("owner", new MemoryAgentHarnessStatePersistence()));
+  const created = await services.tasks.create("chat", "给星河科技投前端岗位");
+  const now = Date.now();
+  await services.grants.create({
+    ownerId: "owner", taskId: created.id, taskGoalHash: created.goalHash, allowedDomains: ["jobs.example"], blockedDomains: [],
+    allowedActions: ["task.lifecycle", "browser.read"], jobCriteria: {}, assetPolicy: {}, answerPolicy: {}, submissionBudget: {},
+    unattended: true, validFrom: new Date(now - 1_000).toISOString(), expiresAt: new Date(now + 60_000).toISOString(),
+    policyVersion: "v1", confirmedByUserAt: new Date(now).toISOString(),
+  });
+  const lifecycle = new TaskLifecycleController("chat", services);
+  const ask = () => lifecycle.wait({ reason: "approval", eventTypes: ["approval.accepted"], summary: "确认" });
+  const busy = async () => { throw new Error("另一个对话正在回复，请等待完成或先停止"); };
+  const steps: Array<() => Promise<unknown>> = [ask, busy, ask, () => lifecycle.complete({ partial: false, summary: "好了" })];
+  const runner = new AgentTaskRunner(services, {
+    prompt: async () => { await steps.shift()!(); }, cancel: () => undefined, revokeBrowserAccess: () => undefined,
+  }, (task) => notices.taskChanged(task));
+  await runner.start(created.id);
+  await assert.rejects(runner.resume(created.id));
+  assert.equal(shown.length, 1, "the same wait is not told again");
+  await runner.resume(created.id);
+  await runner.resume(created.id);
+  assert.deepEqual(shown.map((line) => line.split(" | ")[0]), ["有一步要你确认", "有一步要你确认", "后台任务完成了"]);
 });
