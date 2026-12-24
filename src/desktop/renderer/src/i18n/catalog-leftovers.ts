@@ -9,4 +9,12 @@ export const leftoverMessages: Record<string, string> = {
   "上次还有 {count} 个岗位没存完": "Jobs still unsaved from last time: {count}",
   "接着存": "Save the rest",
   "不存了": "Forget them",
+  "查到的来源里，没有和“{keyword}”对得上的岗位。": "The sources that answered have no job matching “{keyword}”.",
+  "列出的 {count} 个岗位你都投过了。换个条件找找别的。": "You have applied to every job listed ({count}). Change a condition to find others.",
+  "有 {count} 个来源没读到，可能有岗位没列出来。": "Sources not read: {count}. Some jobs may be missing.",
+  "找到的 {count} 个岗位你都标了「不感兴趣」": "You marked every job found as not interested ({count})",
+  "显示出来": "Show them",
+  "找到的 {count} 个岗位都低于你选的最低薪资": "Every job found pays less than your minimum ({count})",
+  "找到的 {count} 个岗位都被这些条件筛掉了：{conditions}": "These filters leave none of the {count} found: {conditions}",
+  "去掉这些条件": "Remove these filters",
 };

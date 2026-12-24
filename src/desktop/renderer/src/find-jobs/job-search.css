@@ -65,6 +65,7 @@
 .job-search-empty { padding: 40px 20px; color: var(--muted); font-size: 12px; line-height: 1.7; text-align: center; }
 .job-search-empty strong { color: var(--text); font-size: 13px; }
 .job-search-empty p { margin: 6px 0 0; }
+.job-search-empty button { display: block; margin: 10px auto 0; }
 
 .found-job-list { margin: 6px 0 0; padding: 0; list-style: none; }
 .found-job-row { border-radius: 8px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
@@ -94,6 +95,7 @@
 .found-job-fit li.warning { color: var(--text); font-weight: 600; }
 .job-search-help { margin: 12px 4px 0; padding: 12px 14px; border-radius: 9px; background: var(--surface); color: var(--text-soft); font-size: 12px; line-height: 1.7; }
 .job-search-help p { margin: 0; }
+.job-search-help-failed .small-secondary-button { margin-inline-start: 6px; }
 .job-search-help > div { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .job-search-help .small-secondary-button { background: var(--bg); }
 .found-job-loading { margin: 24px 0 0; color: var(--muted); font-size: 12px; }
