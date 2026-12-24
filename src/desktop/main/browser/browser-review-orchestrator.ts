@@ -26,6 +26,8 @@ export interface ReviewOrchestratorDeps {
   emitReviewDecision: (fillId: string, decision: FieldReviewDecision) => void;
   emitReviewComplete: (outcome: ReviewOutcome) => void;
   emitCaptchaDetected: (detection: CaptchaDetection) => void;
+  /** After the overlay is gone and the page may be written again. */
+  onReviewed?: (outcome: ReviewOutcome) => void;
 }
 
 /**
@@ -68,6 +70,7 @@ export class BrowserReviewOrchestrator {
     this.deps.operator.exitReview();
     this.deps.emitReviewComplete(outcome);
     this.deps.emitFillProgress([], false);
+    this.deps.onReviewed?.(outcome);
   }
 
   /**

@@ -9,6 +9,13 @@ export type BrowserAppRequest =
   | { kind: "open-job"; jdId: string }
   | { kind: "record-application"; initial: Partial<ApplicationCreateInput> };
 
+/**
+ * What the bar below the toolbar says about an application form. `ready`: only the last button is left,
+ * and it is the user's. `sent`: the page says that the application arrived; nothing is recorded by itself.
+ */
+export type BrowserFormNotice = "continuing" | "next_by_hand" | "ready" | "limit" | "sent";
+export interface BrowserPageFormView { form: boolean; notice: BrowserFormNotice | null }
+
 /** What the browser window's toolbar shows about the page that is open in it. */
 export interface BrowserPageJobView {
   title: string;
@@ -44,4 +51,9 @@ export interface BrowserJobsShellApi {
   savePageJob(input: BrowserSaveJobInput): Promise<BrowserSaveJobResult>;
   savePageJobs(input: { readId: string; urls: string[] }): Promise<BrowserSaveJobsResult>;
   openJobInApp(jdId: string): void;
+  /** Hands the form on the page to the chat, which asks for permission before it writes. */
+  fillPageForm(): void;
+  /** Opens the record form of the main window, filled in with what is known. */
+  recordApplication(): void;
+  dismissFormNotice(): void;
 }

@@ -1,0 +1,29 @@
+import type { BrowserPageHandoffView } from "../desktop/shared/types/browser.js";
+
+/** What the chat is asked for by the buttons of the browser window. `{…}` is filled in by the window. */
+export const FORM_INSTRUCTIONS = {
+  fill_form: "请帮我填写浏览器里打开的这张申请表：{title}\n{url}\n先看清页面要填什么，再用我的资料、经历和常用问答填写；没有依据的和涉及敏感身份信息的留空，列给我自己填。填完这一页让我逐项核对。提交由我自己点。",
+  press_next: "这一页我核对完了。请点「下一步」，接着填写下一页，填完让我逐项核对。只剩提交时停下来，由我自己点。\n{url}",
+  next_page: "已经到了申请表的下一页：{title}\n{url}\n请接着填写这一页，填完让我逐项核对。提交由我自己点。",
+  for_job: "投递的是岗位“{job}”。",
+  with_resume: "需要上传简历时，用“{resume}”。",
+  any_resume: "需要上传简历时，先告诉我打算用哪一份。",
+} as const;
+
+export type FormIntent = "fill_form" | "press_next" | "next_page";
+
+export function isFormIntent(intent: BrowserPageHandoffView["intent"]): intent is FormIntent {
+  return intent === "fill_form" || intent === "press_next" || intent === "next_page";
+}
+
+export function formInstruction(
+  page: BrowserPageHandoffView, intent: FormIntent, title: string,
+  format: (text: string, values: Record<string, string>) => string,
+): string {
+  const { job } = page;
+  const about = intent !== "fill_form" ? [] : [
+    ...(job ? [format(FORM_INSTRUCTIONS.for_job, { job: [job.title, job.company].filter(Boolean).join(" · ") })] : []),
+    format(job?.resumeTitle ? FORM_INSTRUCTIONS.with_resume : FORM_INSTRUCTIONS.any_resume, { resume: job?.resumeTitle ?? "" }),
+  ];
+  return [format(FORM_INSTRUCTIONS[intent], { title, url: page.url }), ...about].join("\n");
+}

@@ -12,6 +12,7 @@ import BrowserAddressBar from "./BrowserAddressBar.vue";
 import BrowserAgentCapsule from "./BrowserAgentCapsule.vue";
 import BrowserDownloadTrigger from "./BrowserDownloadTrigger.vue";
 import BrowserFindBar from "./BrowserFindBar.vue";
+import BrowserFormBar from "./BrowserFormBar.vue";
 import BrowserJobPanel from "./BrowserJobPanel.vue";
 import BrowserPageTools from "./BrowserPageTools.vue";
 import BrowserTabStrip from "./BrowserTabStrip.vue";
@@ -34,6 +35,7 @@ const state = shallowRef<BrowserShellState>({
   downloadPopoverOpen: false,
   downloads: [],
   permissionNotice: null,
+  pageForm: null,
 });
 const chromeEl = useTemplateRef<HTMLElement>("chromeEl");
 const addressBarRef = useTemplateRef<InstanceType<typeof BrowserAddressBar>>(
@@ -142,6 +144,7 @@ function reportHeight(): void {
       @dismiss-permission-notice="shell.dismissPermissionNotice()">
       <template #toolbar-end>
         <BrowserPageTools v-if="canHandOffPage" :jobs-open="jobsOpen"
+          :form="Boolean(state.pageForm?.form)" @fill="shell.fillPageForm()"
           @jobs="pageJobs.toggle()" @menu="shell.openPageMenu()" />
         <BrowserDownloadTrigger ref="downloadTriggerRef" :downloads="state.downloads"
           :open="state.downloadPopoverOpen"
@@ -160,6 +163,8 @@ function reportHeight(): void {
       @next="shell.findNext('next')"
       @previous="shell.findNext('previous')"
       @close="shell.closeFind()" />
+    <BrowserFormBar v-if="canHandOffPage && state.pageForm?.notice" :notice="state.pageForm.notice"
+      @record="shell.recordApplication()" @close="shell.dismissFormNotice()" />
     <BrowserJobPanel v-if="jobsOpen" :jobs="pageJobs" @close="pageJobs.close()"
       @open-job="shell.openJobInApp($event)" @analyze="shell.analyzePageInApp()" />
   </div>

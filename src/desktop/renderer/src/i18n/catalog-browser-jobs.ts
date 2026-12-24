@@ -38,4 +38,22 @@ export const browserJobsMessages: Record<string, string> = {
   // A page that waits for the answer before it
   "当前回答结束后处理“{title}”": "Waiting for the current answer to finish: “{title}”",
   "不处理这个页面": "Leave this page out",
+  // An application form on the open page
+  "帮我填这张表": "Fill in this form",
+  "用你的资料填写这张申请表，每一项由你核对，提交由你自己点": "Fill in this application with your details. You check every answer and press submit yourself",
+  "接着填写下一页：进度在对话里看，填好后请你核对。": "On to the next page. Follow it in the chat; you check the answers afterwards.",
+  "这一页已核对。请点网页上的「下一步」，到了下一页会接着填。": "This page is checked. Press “Next” on the page; the next page is then filled in.",
+  "填写完成。请检查整张表，再点网页上的提交；提交后记录这次投递。": "The form is filled in. Check all of it, then press submit on the page. Record the application afterwards.",
+  "已经连续填了很多页，先停在这里。需要继续时，再点一次「帮我填这张表」。": "Many pages were filled in a row, so it stops here. To go on, click “Fill in this form” again.",
+  "页面显示已经投递成功。要记录这次投递吗？": "The page says that your application was sent. Record it?",
+  "我已提交，记录投递": "I submitted it, record it",
+  "请帮我填写浏览器里打开的这张申请表：{title}\n{url}\n先看清页面要填什么，再用我的资料、经历和常用问答填写；没有依据的和涉及敏感身份信息的留空，列给我自己填。填完这一页让我逐项核对。提交由我自己点。":
+    "Please fill in the application form that is open in the browser: {title}\n{url}\nFirst read what the page asks for, then use my profile, experience and common answers. Leave out what you have no source for and anything about sensitive identity details, and list it for me. Let me check every answer when this page is done. I press submit myself.",
+  "这一页我核对完了。请点「下一步」，接着填写下一页，填完让我逐项核对。只剩提交时停下来，由我自己点。\n{url}":
+    "I checked this page. Please press “Next”, fill in the next page and let me check every answer. Stop when only submit is left; I press it myself.\n{url}",
+  "已经到了申请表的下一页：{title}\n{url}\n请接着填写这一页，填完让我逐项核对。提交由我自己点。":
+    "This is the next page of the application form: {title}\n{url}\nPlease fill in this page and let me check every answer. I press submit myself.",
+  "投递的是岗位“{job}”。": "The job is “{job}”.",
+  "需要上传简历时，用“{resume}”。": "If a resume has to be uploaded, use “{resume}”.",
+  "需要上传简历时，先告诉我打算用哪一份。": "If a resume has to be uploaded, first tell me which one you would use.",
 };

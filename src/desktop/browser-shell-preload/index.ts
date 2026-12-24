@@ -39,6 +39,9 @@ const api: BrowserShellApi = {
   readPageJobs: () => ipcRenderer.invoke(BROWSER_JOBS_CHANNELS.read),
   savePageJob: (input) => ipcRenderer.invoke(BROWSER_JOBS_CHANNELS.save, input),
   savePageJobs: (input) => ipcRenderer.invoke(BROWSER_JOBS_CHANNELS.saveList, input),
+  fillPageForm: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.fillForm),
+  recordApplication: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.record),
+  dismissFormNotice: () => ipcRenderer.send(BROWSER_JOBS_CHANNELS.dismissNotice),
   openJobInApp: (jdId) => ipcRenderer.send(BROWSER_JOBS_CHANNELS.openInApp, jdId),
   dismissPermissionNotice: () =>
     ipcRenderer.send(BROWSER_SHELL_CHANNELS.dismissPermissionNotice),

@@ -59,6 +59,9 @@ export const BROWSER_JOBS_CHANNELS = {
   save: "browser-jobs:save",
   saveList: "browser-jobs:save-list",
   openInApp: "browser-jobs:open-in-app",
+  fillForm: "browser-jobs:fill-form",
+  record: "browser-jobs:record",
+  dismissNotice: "browser-jobs:dismiss-notice",
 } as const;
 
 export const BROWSER_AGENT_INSPECTOR_CHANNELS = {

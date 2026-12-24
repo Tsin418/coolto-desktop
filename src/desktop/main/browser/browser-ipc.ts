@@ -75,9 +75,11 @@ export function registerBrowserIpc(
       mainWindow.focus();
       sendMain(BROWSER_IPC_CHANNELS.openAgentTask, taskId);
     },
-    openPageInApp: (page) => {
-      mainWindow.show();
-      mainWindow.focus();
+    openPageInApp: (page, show = true) => {
+      if (show) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
       sendMain(BROWSER_IPC_CHANNELS.openPageInApp, page);
     },
     requestInApp: (request) => {

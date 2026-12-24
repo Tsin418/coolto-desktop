@@ -19,6 +19,8 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
     rejectedCount: number;
     at: string;
   }>();
+  /** The chat whose answer filled the page last; a chat cannot be left while it answers. */
+  const filledIn = ref<string>();
   const captcha = ref<{ kind: string; detail?: string; at: string }>();
 
   const hasRecords = computed(() => records.value.length > 0);
@@ -42,6 +44,7 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
       desktopApi.browser.onFillProgress((payload) => {
         records.value = payload.records;
         reviewing.value = payload.reviewing;
+        if (payload.records.length) filledIn.value = conversationId();
         if (!payload.reviewing && payload.records.length === 0) {
           // 完成 or 收回：清空当前视图，保留 lastOutcome 供卡片展示
           records.value = [];
@@ -96,6 +99,7 @@ export function useFillProgress(conversationId: () => string | undefined = () =>
     reviewing,
     lastOutcome,
     captcha,
+    filledIn,
     hasRecords,
     pendingCount,
     acceptedCount,

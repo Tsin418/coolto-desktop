@@ -1,9 +1,12 @@
 import type { WebContents } from "electron";
-import type { BrowserAppRequest, BrowserLocale, BrowserOpenInput, BrowserState } from "../../shared/types.js";
+import type { BrowserAppRequest, BrowserLocale, BrowserOpenInput, BrowserPageHandoffView, BrowserState } from "../../shared/types.js";
 import type { BrowserPageOperator, PageSnapshot } from "../../../browser/types.js";
 import type { PageLink } from "../../../jd/page/open-page.js";
 import type { BrowserAgentController } from "../../../browser/agent-control-types.js";
 import { readPageSnapshot } from "./browser-content-reader.js";
+import type { JobOfPages, SavedJobOfPage } from "./browser-current-job.js";
+import { BrowserFormGuide } from "./browser-form-guide.js";
+import { readFormPage } from "./browser-form-page-reader.js";
 import { openPageMenu } from "./browser-page-menu.js";
 import { readPageLinks } from "./browser-page-links.js";
 import { createPageOperation, type BrowserPageOperation } from "./browser-page-operation.js";
@@ -32,6 +35,8 @@ export class BrowserWindowManager {
   readonly #presentation = new BrowserWindowPresentation(() => {
     this.#host.tabs?.refreshInternalPresentation(); this.pushState(); });
   readonly #host: BrowserWindowHost;
+  readonly #forms: BrowserFormGuide;
+  #jobOfPages: JobOfPages = async () => undefined;
   public constructor(emitters: BrowserWindowEmitters) {
     this.#emitters = emitters;
     this.#permissionStatus = new BrowserPermissionStatusBridge(() => this.pushState());
@@ -42,7 +47,13 @@ export class BrowserWindowManager {
       () => browserHomeTaskSnapshot(this.#agentStatus.get()),
       () => this.openAgentTask(),
     );
-    this.#page = createPageOperation(this.#host, this.#presentation, emitters);
+    this.#forms = new BrowserFormGuide({
+      page: () => this.#webPage(),
+      read: readFormPage,
+      goOn: (intent) => { void this.#handOver(intent); },
+      changed: () => this.pushState(),
+    });
+    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => { void this.#forms.reviewFinished(outcome); });
     this.#agentController = new BrowserAgentControllerImpl({
       tabs: () => this.#host.tabs,
       activeContext: () => this.#page.resolveActive(),
@@ -67,6 +78,34 @@ export class BrowserWindowManager {
     const tab = this.#host.tabs?.activeTab()?.getState();
     const page = tab ? browserPageHandoff(tab) : null;
     if (page) this.#emitters.openPageInApp({ ...page, intent });
+  }
+  /** Where the saved jobs are looked up; they belong to the user who is signed in on this computer. */
+  public setJobLookup(lookup: JobOfPages): void { this.#jobOfPages = lookup; }
+  public get forms(): BrowserFormGuide { return this.#forms; }
+  public fillPageForm(): void {
+    this.#forms.begin();
+    void this.#handOver("fill_form");
+  }
+  /** The saved job of the open page, found by the pages that led to it. */
+  public async jobOfPage(): Promise<{ page: BrowserPageHandoffView; job: SavedJobOfPage | undefined } | undefined> {
+    const tab = this.#host.tabs?.activeTab();
+    const page = tab && browserPageHandoff(tab.getState());
+    if (!tab || !page) return undefined;
+    return { page, job: await this.#jobOfPages(this.#host.tabs?.trail(tab.id) ?? []).catch(() => undefined) };
+  }
+  async #handOver(intent: "fill_form" | "press_next" | "next_page"): Promise<void> {
+    const found = await this.jobOfPage();
+    if (!found) return;
+    const { page, job } = found;
+    this.#emitters.openPageInApp({ ...page, intent, ...(job ? { job: {
+      title: job.title, company: job.company, ...(job.resume ? { resumeTitle: job.resume.title } : {}),
+    } } : {}) }, intent === "fill_form" || !this.#page.operator.checkWriteAccess().ok);
+  }
+  #webPage(): { tabId: string; contents: WebContents } | undefined {
+    const tab = this.#host.tabs?.activeTab();
+    const contents = tab?.view.webContents;
+    if (!contents || contents.isDestroyed() || this.#agentStatus.taskId() || !/^https?:/u.test(contents.getURL())) return undefined;
+    return { tabId: tab.id, contents };
   }
   public openPageMenu(): void { openPageMenu(this); }
   /** The page as the user sees it now, for keeping its jobs. Nothing on it is changed. */
@@ -156,10 +195,10 @@ export class BrowserWindowManager {
     if (this.#page.originTracker.sync(this.#host.tabs)) this.#page.operator.contextChanged();
     const state = this.getState();
     this.#emitters.emitState(state);
-    if (this.#host.tabs) this.#emitters.emitShellState(this.#host.shellState(
+    if (this.#host.tabs) this.#emitters.emitShellState({ ...this.#host.shellState(
       this.#agentStatus.get(), this.#agentController.downloadSnapshot(),
       this.#permissionStatus.get(state.currentUrl),
-    ));
+    ), pageForm: this.#forms.view() });
   }
 
   /**
@@ -170,6 +209,7 @@ export class BrowserWindowManager {
 
   public dispose(): void {
     this.#permissionStatus.dispose();
+    this.#forms.stop();
     this.#page.review.dispose();
     this.#agentController.dispose();
     this.#host.dispose();
@@ -187,6 +227,7 @@ export class BrowserWindowManager {
       }
       for (const next of queued) tabs.newTab(next.url, next.displayUrl, next.hostInternal);
       this.#shellReady = true;
+      this.#forms.start();
     }
     this.pushState();
   }
@@ -194,6 +235,7 @@ export class BrowserWindowManager {
   #windowClosed(): void {
     this.#pending = [];
     this.#shellReady = false;
+    this.#forms.stop();
     this.#page.operator.revokeWriteAccess("browser-closed");
     this.#emitters.emitState({ ...IDLE_BROWSER_STATE });
   }

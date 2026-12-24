@@ -1,3 +1,4 @@
+import type { ReviewOutcome } from "../../../browser/types.js";
 import { BrowserActiveOriginTracker, activeTabContext } from "./browser-active-tab.js";
 import { pickLocalFiles } from "./browser-file-uploader.js";
 import { BrowserPageOperatorImpl } from "./browser-page-operator.js";
@@ -18,6 +19,7 @@ export interface BrowserPageOperation {
 /** Everything that writes to a page, bound to the tabs of one browser window. */
 export function createPageOperation(
   host: BrowserWindowHost, presentation: BrowserWindowPresentation, emitters: BrowserWindowEmitters,
+  onReviewed: (outcome: ReviewOutcome) => void,
 ): BrowserPageOperation {
   const gate = new BrowserWriteAccessGate();
   const resolveActive = (): ActiveTabContext => {
@@ -47,6 +49,7 @@ export function createPageOperation(
     emitReviewDecision: emitters.emitReviewDecision,
     emitReviewComplete: emitters.emitReviewComplete,
     emitCaptchaDetected: emitters.emitCaptchaDetected,
+    onReviewed,
   });
   return { operator, review, resolveActive, originTracker: new BrowserActiveOriginTracker(gate, lifecycle.onRevoked) };
 }

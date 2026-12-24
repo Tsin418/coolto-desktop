@@ -29,11 +29,20 @@ export function nextBrowserPageHandoffNavigation(
   if (typeof value.title !== "string" || typeof value.url !== "string" ||
       value.title.length === 0 || value.title.length > 160 || value.url.length > 2_048 ||
       !/^https?:\/\//u.test(value.url)) return null;
-  const intent = value.intent === "analyze_jd" ? "analyze_jd" as const : undefined;
+  const intent = INTENTS.find((known) => known === value.intent);
+  const job = jobOf(value.job);
   return {
-    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}) },
+    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(job ? { job } : {}) },
     sequence: (previous?.sequence ?? 0) + 1,
   };
+}
+
+const INTENTS = ["analyze_jd", "fill_form", "press_next", "next_page"] as const;
+
+function jobOf(value: unknown): BrowserPageHandoffView["job"] {
+  const { title, company, resumeTitle } = (value ?? {}) as Record<string, unknown>;
+  if (typeof title !== "string" || !title || typeof company !== "string") return undefined;
+  return { title: title.slice(0, 300), company: company.slice(0, 300), ...(typeof resumeTitle === "string" ? { resumeTitle: resumeTitle.slice(0, 300) } : {}) };
 }
 
 /** Claims each handoff sequence once, after the chat target exists. */

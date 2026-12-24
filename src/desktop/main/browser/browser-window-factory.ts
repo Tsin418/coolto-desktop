@@ -106,5 +106,6 @@ export function deriveShellState(
     downloadPopoverOpen,
     downloads,
     permissionNotice,
+    pageForm: null,
   };
 }

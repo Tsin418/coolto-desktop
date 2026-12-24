@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import type { BrowserPageHandoffNavigationRequest } from
   "../../../../browser/browser-agent-task-navigation.js";
+import { formInstruction, isFormIntent } from "../../../../browser/form-instructions.js";
 import { plainPageTitle } from "../../../../browser/plain-page-title.js";
 import { buildAnalyzeJdPageInstruction } from
   "../../../../job-assets/job-action-instruction.js";
@@ -18,6 +19,8 @@ export function useComposerPageHandoff(input: {
   draft(text: string): void;
   analyze(text: string): void;
   blocked(): boolean;
+  /** Whether this chat is the one that filled the page before. */
+  filledHere?(): boolean;
 }) {
   const held = ref<BrowserPageHandoffNavigationRequest>();
   let lastSequence = 0;
@@ -25,7 +28,12 @@ export function useComposerPageHandoff(input: {
 
   function deliver({ page }: BrowserPageHandoffNavigationRequest): void {
     const title = plainPageTitle(page.title);
-    if (page.intent === "analyze_jd") input.analyze(translateSentences(buildAnalyzeJdPageInstruction(title, page.url)));
+    if (isFormIntent(page.intent)) {
+      const text = formInstruction(page, page.intent, title, translateFormat);
+      // Another chat knows nothing of the form; there the user decides whether to send it.
+      if (page.intent === "fill_form" || input.filledHere?.() !== false) input.analyze(text);
+      else input.draft(text);
+    } else if (page.intent === "analyze_jd") input.analyze(translateSentences(buildAnalyzeJdPageInstruction(title, page.url)));
     else input.draft(translateFormat("请使用这个页面作为上下文：{title}\n{url}", { title, url: page.url }));
   }
 
