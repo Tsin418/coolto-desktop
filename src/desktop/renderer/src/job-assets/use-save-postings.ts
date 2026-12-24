@@ -19,12 +19,14 @@ export function useSavePostings() {
     if (saving.value) return { saved, failed: 1 };
     saving.value = true;
     result.value = undefined;
+    // Two entries of one list may share a name, as one role in two cities does; they are two jobs.
+    const mine = new Set<string>();
     for (const part of parts) {
       try {
         const input = toJdFormInput(jdFormOfPart(part, part.sourceUrl ?? ""));
         const proposal = await desktopApi.jobAssets.prepareJdCreate(input);
-        if (proposal.duplicate) { known += 1; continue; }
-        await desktopApi.jobAssets.executeJdProposal(proposal.id);
+        if (proposal.duplicate && !mine.has(proposal.duplicate.jdId)) { known += 1; continue; }
+        mine.add((await desktopApi.jobAssets.executeJdProposal(proposal.id)).jdId);
         saved += 1;
       } catch (cause) { failures.push(cause); }
     }

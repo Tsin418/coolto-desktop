@@ -179,3 +179,16 @@ test("a pasted screenshot waits to be read, and a copied table keeps its text", 
   await settle();
   assert.ok(dialog.button("识别图片里的文字"));
 });
+
+test("two entries of one list that share a name are both saved", async (t) => {
+  const executed: string[] = [];
+  (globalThis as any).window = Object.assign((globalThis as any).window ?? {}, fakePage(() => root).window);
+  const api = (globalThis as any).window.coolto.jobAssets;
+  // As the library answers: the second is "similar" to the first, which this very run saved.
+  api.prepareJdCreate = async () => ({ id: `p${executed.length}`, ...(executed.length ? { duplicate: { jdId: "jd-p0" } } : {}) });
+  api.executeJdProposal = async (id: string) => { executed.push(id); return { jdId: `jd-${id}` }; };
+  const dialog = await open(t);
+  await dialog.paste("公司\t岗位\t地点\n蓝鲸科技\t产品经理\t上海\n蓝鲸科技\t产品经理\t北京");
+  await dialog.press("全部存下（2 个）");
+  assert.deepEqual(executed, ["p0", "p1"]);
+});
