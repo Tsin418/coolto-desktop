@@ -2,8 +2,6 @@
 import { FileText, FolderOpen, IdCard, Library, MessageSquareQuote } from "@lucide/vue";
 import { ref } from "vue";
 
-import type { JobRepositoryResume } from "@desktop/types";
-import ResumeJobLoopDialog from "../agent-tasks/ResumeJobLoopDialog.vue";
 import CommonAnswersPane from "../answers/CommonAnswersPane.vue";
 import type { AppShell } from "../app/use-app-shell";
 import type { MaterialsTab } from "../app/use-pages";
@@ -17,7 +15,7 @@ import ProfilePane from "./ProfilePane.vue";
 
 const props = defineProps<{ shell: AppShell }>();
 const {
-  clearExperienceImportFocus, desktopApi, experienceImportFocus, materialsTab, openAgentTask,
+  clearExperienceImportFocus, experienceImportFocus, materialsTab,
   openAsset, openRepositoryTracker, repositoryNavigation, repositoryVisit, requestResumePreview,
   resumeWorkspace, returnToImportConversation, showChat, showMaterials, showSidebar,
   startDeliveryResumeFile, updateRepositoryNavigation,
@@ -33,7 +31,6 @@ const tabs = [
 
 /** The open tab. One with something to save asks before it goes away. */
 const pane = ref<{ confirmLeave?: () => Promise<boolean> | boolean }>();
-const loopResume = ref<JobRepositoryResume>();
 
 async function confirmLeave(): Promise<boolean> {
   return await pane.value?.confirmLeave?.() ?? true;
@@ -41,11 +38,6 @@ async function confirmLeave(): Promise<boolean> {
 
 async function changeTab(next: MaterialsTab | undefined): Promise<void> {
   if (next && next !== materialsTab.value && await confirmLeave()) showMaterials(next);
-}
-
-function loopStarted(taskId: string): void {
-  loopResume.value = undefined;
-  openAgentTask(taskId);
 }
 
 defineExpose({ confirmLeave });
@@ -66,7 +58,6 @@ defineExpose({ confirmLeave });
         @record="(initial, asset) => openRepositoryTracker('resumes', asset, initial)"
         @tracker="openRepositoryTracker('resumes', $event)"
         @delivery="startDeliveryResumeFile"
-        @resume-loop="loopResume = $event"
         @resumes-changed="applyResumeChange(resumeWorkspace, $event)"
         @open-chat="showChat"
       />
@@ -82,8 +73,5 @@ defineExpose({ confirmLeave });
       <CommonAnswersPane v-else-if="materialsTab === 'answers'" ref="pane" />
       <MaterialLibraryView v-else @open-chat="showChat" />
     </SegmentViewTransition>
-    <ResumeJobLoopDialog v-if="loopResume" :api="desktopApi"
-      :resume="loopResume"
-      @close="loopResume = undefined" @started="loopStarted" />
   </div>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
-import { nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
@@ -19,9 +19,13 @@ const error = ref<string>();
 const result = ref<{ fileName: string | null; unreadable: number; cancelled: boolean }>();
 
 onMounted(() => dialog.value?.querySelector<HTMLElement>("input")?.focus());
+/** The file is written; an empty form underneath would look like nothing had happened. */
+const done = computed(() => Boolean(result.value && !result.value.cancelled));
+const finish = ref<HTMLButtonElement>();
 // The form is disabled while exporting and loses the focus, and with it Escape and Tab.
 watch(busy, (running) => {
-  if (!running) void nextTick(() => form.value?.querySelector<HTMLElement>('[type="password"]')?.focus());
+  if (!running) void nextTick(() => done.value ? finish.value?.focus()
+    : form.value?.querySelector<HTMLElement>('[type="password"]')?.focus());
 });
 
 async function submit(): Promise<void> {
@@ -108,7 +112,7 @@ function keydown(event: KeyboardEvent): void {
         </button>
       </header>
 
-      <form ref="form" @submit.prevent="submit">
+      <form v-if="!done" ref="form" @submit.prevent="submit">
         <fieldset class="privacy-data-options">
           <legend>{{ $t('还要包含') }}</legend>
           <label><input v-model="includeConversations" type="checkbox" /> {{ $t('对话和匹配报告') }}</label>
@@ -141,6 +145,9 @@ function keydown(event: KeyboardEvent): void {
       <p v-if="result?.unreadable" class="form-error" role="alert">
         {{ $tf('有 {count} 项内容无法读取，没有写进文件。', { count: result.unreadable }) }}
       </p>
+      <div v-if="done" class="privacy-data-actions">
+        <button ref="finish" class="primary-button" type="button" @click="emit('close')">{{ $t('完成') }}</button>
+      </div>
     </section>
   </div>
 </template>

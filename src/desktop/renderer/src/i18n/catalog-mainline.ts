@@ -22,6 +22,7 @@ import { rescheduleMessages } from "./catalog-reschedule.js";
 import { smallFixesMessages } from "./catalog-small-fixes.js";
 import { noticeUndoMessages } from "./catalog-notice-undo.js";
 import { truthMessages } from "./catalog-truth.js";
+import { secondLookMessages } from "./catalog-second-look.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -49,4 +50,5 @@ export const mainlineMessages: Record<string, string> = {
   ...smallFixesMessages,
   ...noticeUndoMessages,
   ...truthMessages,
+  ...secondLookMessages,
 };

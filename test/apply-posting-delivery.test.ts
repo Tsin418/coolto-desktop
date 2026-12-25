@@ -114,3 +114,34 @@ test("an allowance for meals is not taken for the pay of an intern", () => {
   assert.equal(payInPosting("福利：餐费补贴：50元/天"), null);
   assert.match(payInPosting("薪资：200元/天") ?? "", /200元\/天/u);
 });
+
+test("an English posting that quotes the subject gets the applicant's name in it", () => {
+  for (const text of [
+    'Email us at jobs@fernway.example with the subject "Product Lead application - your name".',
+    'Send your CV to jobs@fernway.example with subject \u201cProduct Lead application - your name\u201d',
+    'Please use the subject "Product Lead application - your name" when you write to us.',
+    "Apply by email, using the subject line 'Product Lead application - your name'.",
+  ]) {
+    const subject = readPostingDelivery(text, DAY, "Product Lead at Fernway Health").mailSubject;
+    assert.equal(subject, "Product Lead application - your name", text);
+    assert.equal(fillNamingRule(subject!, { name: "Maya Okafor" }).text, "Product Lead application - Maya Okafor");
+  }
+  assert.equal(read('Apply with the subject "Product Lead application".').mailSubject, "Product Lead application");
+  // Not about applying, or a fixed word that filling in would change: left for the user.
+  assert.equal(read('For accommodation requests, write with the subject "Access - your name".').mailSubject, null);
+  assert.equal(read('Use the subject "Application for the Designer role - your name".').mailSubject, null);
+  assert.equal(read("We work with the subject matter experts of the team.").mailSubject, null);
+});
+
+test("a quoted subject keeps its apostrophe, and a quoted word about something else is no subject", () => {
+  assert.equal(read("Apply with the subject 'Women's Health PM - your name'.").mailSubject,
+    "Women's Health PM - your name");
+  assert.equal(read("Apply with the subject \u2018Women\u2019s Health PM - your name\u2019.").mailSubject,
+    "Women\u2019s Health PM - your name");
+  assert.equal(read('We work with the subject "matter" experts daily.').mailSubject, null);
+  assert.equal(read('Candidates with the subject "Mathematics" in their degree are preferred.').mailSubject, null);
+  assert.equal(read("Send your CV with the subject 'Marketing Intern'.").mailSubject, "Marketing Intern");
+  assert.equal(read('Email jobs@a.com with "PM - your name" in the subject line.').mailSubject, "PM - your name");
+  assert.equal(read('Put "Data Intern | Full Name" in the email subject.').mailSubject, "Data Intern | Full Name");
+  assert.equal(read('Put "Job Ref 123" in the subject line.').mailSubject, null);
+});

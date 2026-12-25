@@ -22,7 +22,6 @@ import type { CapabilityAgentTool } from "./tool-capabilities.js";
 import { createExperienceTools } from "./experience-tool-registry.js";
 import { createAgentTaskLifecycleTools } from "./agent-task-lifecycle.js";
 import { createPrepareAgentTaskTool } from "./prepare-agent-task.js";
-import { createPrepareAiNativeLoopTools } from "./prepare-ai-native-loops.js";
 import { createManagedResumeUploadTool } from "./managed-resume-upload-tool.js";
 import { applyExecutionPolicies } from "./tool-execution-policies.js";
 import { createJobScoutTools } from "./job-scout-tools.js";
@@ -174,13 +173,6 @@ export function createToolRegistry(
       conversationId: dependencies.conversationId,
       proposals: dependencies.agentTaskProposals,
       approvals: dependencies.approvalManager,
-    }));
-    businessTools.push(...createPrepareAiNativeLoopTools({
-      conversationId: dependencies.conversationId,
-      proposals: dependencies.agentTaskProposals,
-      approvals: dependencies.approvalManager,
-      ...(dependencies.resumeReader ? { resumes: dependencies.resumeReader } : {}),
-      ...(dependencies.inboxSignals ? { inboxSignals: dependencies.inboxSignals } : {}),
     }));
   }
 

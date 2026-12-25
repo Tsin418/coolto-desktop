@@ -50,7 +50,8 @@ function open(exportData: (options: Record<string, unknown>) => Promise<unknown>
 
 test("a second export from the open dialog holds what its boxes show", async () => {
   const sent: Array<Record<string, unknown>> = [];
-  const dialog = open(async (options) => { sent.push(options); return { fileName: "a.json" }; });
+  // Cancelled in the save window, so the form stays for another try.
+  const dialog = open(async (options) => { sent.push(options); return { status: "cancelled", fileName: null }; });
   await dialog.toggle(0);
   const shown = () => dialog.boxes.map((box) => box.checked === true);
   // A backup leaves out nothing that can be restored, unless the user says so.
@@ -84,5 +85,16 @@ test("both passphrase fields are empty as soon as the export starts", async () =
   });
   await dialog.submit();
   assert.deepEqual(during, ["", ""]);
+  dialog.unmount();
+});
+
+test("once the file is written only the result and one button to finish are left", async () => {
+  const dialog = open(async () => ({ fileName: "coolto-export.json" }));
+  await dialog.submit();
+  assert.deepEqual(dialog.root.byTag("input"), []);
+  assert.deepEqual(dialog.root.byTag("form"), []);
+  assert.match(dialog.root.textContent, /coolto-export\.json/u);
+  // The cross in the header stays beside it.
+  assert.deepEqual(dialog.root.byTag("button").map((button) => button.textContent.trim()).filter(Boolean), ["完成"]);
   dialog.unmount();
 });

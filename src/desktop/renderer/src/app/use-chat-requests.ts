@@ -3,7 +3,8 @@ import { buildInterviewQuestionsInstruction } from "../../../../job-assets/job-a
 import { NOTICE_UPDATE_REQUESTS } from "../../../../inbox-signals/mail-in-message.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message";
 import { jobRequest } from "../chat/job-steps";
-import { labelled } from "../chat/request-label";
+import { chatTitles, noticeChatLabel } from "../chat/notice-chat-name";
+import { keepApart, labelled, shownFor } from "../chat/request-label";
 import { translateSentences } from "../i18n/host-sentences";
 import { appLocale } from "../i18n/locale";
 import { interviewPrep } from "../today/today-chat-requests";
@@ -19,6 +20,7 @@ interface ChatRequestDependencies {
 export function useChatRequests(deps: ChatRequestDependencies) {
   async function ask(text: string, reference?: JdChatReference, resume?: ResumeChatReference): Promise<boolean> {
     if (!await deps.createChat()) return false;
+    if (shownFor(text)?.title) keepApart(text, await chatTitles());
     void deps.send(text, reference, resume);
     return true;
   }
@@ -40,6 +42,9 @@ export function useChatRequests(deps: ChatRequestDependencies) {
     }
   }
 
+  /** Reading who a notice is from takes a moment, in which the button can be pressed again. */
+  let naming = false;
+
   return {
     startJdAction: (
       action: "generate" | "match",
@@ -51,7 +56,16 @@ export function useChatRequests(deps: ChatRequestDependencies) {
     startInterviewPrepFor: (applicationId: string, interviewId?: string) =>
       askAbout(() => interviewPrep(applicationId, interviewId)),
     /** The first line also tells the host that the rest of the message is a mail. */
-    startMailUpdate: (mail: string) =>
-      ask(`${NOTICE_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`),
+    async startMailUpdate(mail: string): Promise<boolean> {
+      const text = `${NOTICE_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`;
+      if (naming) return false;
+      naming = true;
+      try {
+        const label = await noticeChatLabel(mail);
+        return await ask(label ? labelled(text, label) : text);
+      } finally {
+        naming = false;
+      }
+    },
   };
 }

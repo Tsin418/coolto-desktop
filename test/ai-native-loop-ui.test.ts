@@ -76,7 +76,7 @@ test("a dialog names neither a chat nor a moment: the main process decides both"
   }
 });
 
-test("the two places that start a task say it in plain words", async () => {
+test("the two buttons that started a task are gone, and each place says what to do instead", async () => {
   const [resume, mail, artifact, focus, styles] = await Promise.all([
     source("components/JobRepositoryResumeDetail.vue"),
     source("components/MailConnectionsSettings.vue"),
@@ -84,9 +84,10 @@ test("the two places that start a task say it in plain words", async () => {
     source("agent-tasks/use-loop-dialog-focus.ts"),
     source("styles/ai-native-loops.css"),
   ]);
-  assert.match(resume, /自动找岗/u);
-  assert.match(resume, /qualityStatus === "passed"/u);
-  assert.match(mail, /定期检查收件箱/u);
+  assert.doesNotMatch(resume, /自动找岗|automate/u);
+  assert.match(resume, /连续投递/u);
+  assert.doesNotMatch(mail, /定期检查收件箱|MailScheduleLoopDialog/u);
+  assert.match(mail, /授权码连接邮箱/u);
   assert.match(artifact, /evidenceQuotes/u, "results of the kinds that are gone can still be read");
   assert.match(artifact, /recommendations/u);
   assert.match(artifact, /sourceLabel/u);

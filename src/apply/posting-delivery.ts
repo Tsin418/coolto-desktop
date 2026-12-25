@@ -68,7 +68,7 @@ function namingRules(text: string, title: string): Pick<PostingDelivery, "mailSu
   for (const line of text.split(/[\r\n。;!]+/u)) {
     if (line.length > 400) continue;
     const both = after(line, BOTH.source, title);
-    const mail = both ?? after(line, MAIL, title) ?? wrapped(line, "mail", title);
+    const mail = both ?? after(line, MAIL, title) ?? wrapped(line, "mail", title) ?? quotedSubject(line);
     // "邮件标题以…命名" names the mail only.
     const file = both ?? after(line, FILE, title) ?? (mail ? null : wrapped(line, "file", title));
     rules.mailSubject ??= mail;
@@ -93,6 +93,30 @@ function wrapped(line: string, kind: "mail" | "file", title: string): string | n
   const match = NAMED_AFTER.exec(line);
   if (!match || (kind === "mail") === Boolean(match[3])) return null;
   return rule(match[1]!, title);
+}
+
+// An apostrophe before a letter ("Women's") does not close a single-quoted subject.
+const IN_QUOTES = `(?:"([^"]{3,80})"|“([^“”]{3,80})”|‘((?:[^‘’]|’(?=\\p{L})){3,80})’|'((?:[^']|'(?=\\p{L})){3,80})')`;
+const ASKED_SUBJECT = new RegExp(`\\b(?:with|us(?:e|ing))\\s+(?:(?:the|this|a|our)\\s+)?(?:e-?mail\\s+)?subject(?:\\s+line)?(?:\\s+of)?\\s*:?\\s*${IN_QUOTES}`, "iu");
+const PUT_IN_SUBJECT = new RegExp(`${IN_QUOTES}\\s+in\\s+(?:the|your)\\s+(?:e-?mail\\s+)?subject\\b`, "iu");
+const ABOUT_WRITING = /\b(?:e-?mails?|write|apply(?:ing)?|applications?|resumes?|cvs?|send|submit)\b/iu;
+
+/** 'Write with the subject "Product Lead application - your name"': the quoted words are the subject. */
+function quotedSubject(line: string): string | null {
+  const asked = ASKED_SUBJECT.exec(line);
+  const match = asked ?? PUT_IN_SUBJECT.exec(line);
+  // "For accommodation requests, use the subject …" is no application.
+  if (!match || NOT_FOR_RESUMES.test(line.replace(match[0], " "))) return null;
+  const subject = match.slice(1).find((value) => value !== undefined)!.trim();
+  const parts = namingRuleParts(subject);
+  // "We work with the subject "matter" experts" asks for no mail at all.
+  if (!parts.some((part) => part.field) && !ABOUT_WRITING.test(line.replace(subject, " "))) return null;
+  // The second wording is looser, so it has to ask for the name.
+  if (!asked && !parts.some((part) => part.field === "name")) return null;
+  // "the Designer role" is wording of the subject; filling it in would write the job title into it.
+  const alone = parts.every((part, index) => !part.field ||
+    !/[\p{L}\p{N}] *$/u.test(parts[index - 1]?.text ?? "") && !/^ *[\p{L}\p{N}]/u.test(parts[index + 1]?.text ?? ""));
+  return alone ? subject : null;
 }
 
 const QUOTES: Record<string, string> = { "“": "”", "\"": "\"", "「": "」", "【": "】", "[": "]", "《": "》", "'": "'", "‘": "’" };
