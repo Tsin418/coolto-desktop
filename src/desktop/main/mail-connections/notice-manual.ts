@@ -7,10 +7,10 @@ const NO_TIME = new Set(["rejected", "canceled", "confirmed"]);
 
 /** What the user may type a time for; empty when nothing tells what the time would be of. */
 export function manualKinds(reading: NoticeReading, companyNamed: boolean): NoticeManualKind[] {
-  const { partial } = reading;
-  if (!partial || partial.kind && NO_TIME.has(partial.kind) || !partial.kind && !companyNamed) return [];
-  if (partial.kind === "offer") return ["due"];
-  if (partial.kind === "assessment" || partial.kind === "screening") return ["due", "test"];
+  const { kind, subject } = reading.partial ?? {};
+  if (!reading.partial || kind && NO_TIME.has(kind) || !kind && !subject && !companyNamed) return [];
+  if (kind === "offer") return ["due"];
+  if (kind === "assessment" || kind === "screening" || !kind && subject === "test") return ["due", "test"];
   return ["interview", "test", "due"];
 }
 
@@ -21,7 +21,7 @@ export function typedUpdate(
   const evidenceQuotes = [evidence];
   if (typed.as === "due") {
     const told = { clause: evidence, sentence: evidence };
-    const title = deadlineTitle(kind ?? "assessment", told, language) ?? (language === "en" ? "Reply to the employer" : "回复对方");
+    const title = deadlineTitle(kind ?? "screening", told, language) ?? (language === "en" ? "Reply to the employer" : "回复对方");
     return { change: kind === "offer" ? "offer" : "screening", evidenceQuotes, deadline: { title, dueAt: typed.at, timeQuote: evidence } };
   }
   const type = typed.as === "test" ? "assessment" : interview.interviewType === "assessment" ? "other" : interview.interviewType!;

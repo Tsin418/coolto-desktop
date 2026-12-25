@@ -39,17 +39,24 @@ export function countedDeadline(
   const title = deadlineTitle(input.kind, { clause, sentence }, input.language);
   if (!title) return null;
   const received = receivedAt(input, span.words);
+  if (received === "unclear") return "unclear";
   return {
     deadline: { title, dueAt: dueAfter(received ?? input.now, span.minutes), timeQuote: clause.trim() },
     from: received ? "received" : "now",
   };
 }
 
+const ABOUT_TEST = /笔试|测评|链接|邮件|邮箱|\b(?:assessment|test|link)\b/iu;
+
 /** The stamp of the chat message or the mail that says it, else when the mailbox got it. */
-function receivedAt(input: CountedInput, words: string): string | null {
-  const line = input.text.split("\n").findIndex((item) => item.includes(words));
-  const head = input.heads.filter((item) => item.line < line).at(-1);
-  if (head) return `${head.day}T${head.clock}`;
+function receivedAt(input: CountedInput, words: string): string | null | "unclear" {
+  const lines = input.text.split("\n");
+  const line = lines.findIndex((item) => item.includes(words));
+  const above = input.heads.filter((item) => item.line < line);
+  // "测评链接发你了" may have come in a message before "记得48小时内完成"; then the time runs from there.
+  const head = above.find((item, index) =>
+    index === above.length - 1 || ABOUT_TEST.test(lines.slice(item.line + 1, above[index + 1]!.line).join("\n")));
+  if (head) return head.day ? `${head.day}T${head.clock}` : "unclear";
   if (input.header.trim()) {
     const stamp = input.header.split("\n").find((item) => /^\W*(?:date|sent|发送时间|发件时间|时间|日期)\s*[:：]/iu.test(item));
     const [clock] = stamp ? readClockWords(stamp) : [];

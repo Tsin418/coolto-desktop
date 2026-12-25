@@ -11,7 +11,7 @@ import { blankHowTo } from "./notice-how-to.js";
 import { noticeInterviewType, noticeKind, noticeRounds, noticeSentences, type NoticeKind } from "./notice-kind.js";
 import { readNoticeMove, type MoveDoubt, type NoticeMove } from "./notice-move.js";
 import { noticeNames } from "./notice-names.js";
-import { isCalledOff, isCanceledForSure, isSettled } from "./notice-settled.js";
+import { isCalledOff, isCanceledForSure, isReopened, isSettled } from "./notice-settled.js";
 import { evidence, partialNotice, type PartialNotice } from "./notice-partial.js";
 import { noticeShifts } from "./notice-shift.js";
 import { simplified } from "./simplified-text.js";
@@ -43,6 +43,8 @@ export type { PartialNotice };
 /** Longer texts are whole conversations or newsletters. */
 const LONGEST = 6_000;
 const LONGEST_QUOTE = 300;
+/** Not when it takes place: "13:45签到", "自24日18:00起48小时内", "9点到11点之间任选". */
+const BESIDE = /体检|入职|报到|签到|候场|候考|检录|集合|自[^，,]{0,30}起|之间|任意|任选|均可/u;
 
 /**
  * Reads a notice on this computer, without a model. Only what can be understood in one way counts;
@@ -54,7 +56,7 @@ export function readNotice(
   const wall = wallTimeOf(new Date(input.now).toISOString(), input.deviceZone);
   const today = wall.slice(0, 10);
   // Who sent a chat message and when is no time of an appointment.
-  const chat = chatText(source, today);
+  const chat = chatText(source, wall);
   const { text } = chat;
   if (text.length > LONGEST) return { update: null, names: {}, about: { days: [] }, doubt: "length" };
   const names = noticeNames(text);
@@ -129,13 +131,17 @@ export function readNotice(
   if (move?.doubt === "old" || move?.doubt === "ampm") return unsure(move.doubt);
   if (kind === "changed" ? !isSettled(said) : isCalledOff(said)) return unsure("open");
   if (move && move.doubt) return unsure(move.doubt);
+  // "那天有事，可以换一天吗", sent after the time was named, by whoever it was.
+  const last = events.at(-1);
+  const answer = last && chat.heads.find((head) => head.line > lineOf(plain, newest.start + last.index));
+  if (answer && isReopened(blankHowTo(simplified(text.split("\n").slice(answer.line).join("\n"))))) return unsure("open");
   const event = move ? move.time ?? null : onlyTime(events);
   // Without a new time of its own, the words that say by how much are what the new one rests on.
   const timeQuote = move ? (move.span ? quoteOf(move.time ?? move.span) : shiftQuote()) : event && quoteOf(event);
   // "12月28日的面试，入职体检 12月30日 9:00": the hour belongs to something else.
   const otherDay = !move && times.some((item) => !item.minutes && !item.deadline &&
     item.days.some((day) => day >= today && !event?.days.includes(day)));
-  if (!move && !event || !timeQuote || otherDay || /体检|入职|报到/u.test(timeQuote)) return unsure("time");
+  if (!move && !event || !timeQuote || otherDay || BESIDE.test(timeQuote)) return unsure("time");
   const zone = event ? zoneOf(event) : {};
   if (!zone) return unsure("time");
   if (move) about.move = move.move;

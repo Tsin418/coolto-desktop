@@ -84,7 +84,7 @@ export const mailMessages: Record<string, string> = {
   "原文里还写了其他时间，请确认是这一个。": "The message also names other times. Check that this is the right one.",
   "原文没有写哪天发的，“明天”“周四”这类日期按今天推算，请核对。":
     "The message does not say when it was sent. Days such as “tomorrow” or “Thursday” are counted from today. Check them.",
-  "原文里的截止时间已经过去，没有添加提醒。": "The deadline in the message has passed, so no reminder is added.",
+  "这个截止时间已经过去，没有添加提醒。": "This deadline has passed, so no reminder is added.",
   "这像是群发的推广或职位订阅，请确认它说的是你的投递。":
     "This looks like advertising or a job alert sent to many people. Check that it is about your application.",
   "对方要求付款，可能是诈骗。请先通过官方渠道核实对方身份。":

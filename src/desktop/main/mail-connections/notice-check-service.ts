@@ -26,7 +26,7 @@ import { asNewInterview, updateForRounds, type RoundContext, type RoundPlan } fr
 import { roundChoices } from "./notice-round-choices.js";
 
 /** Refusals the user can judge. Any other says that the notice may be read in another way. */
-const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|这条投递已经拿到 Offer|原文里的截止时间)/u;
+const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|这条投递已经拿到 Offer|这个截止时间)/u;
 const NO_WAY_BACK = /^投递状态不能从/u;
 const COMPUTED = "新时间是按记录里原来的时间推算的，请对照原文核对";
 const CHANGED_LATELY = "这场面试刚改过。如果就是按这条通知改的，请不要再保存一次";
@@ -60,9 +60,9 @@ export class NoticeCheckService {
     // Without a time of its own the notice still says enough for one the user types.
     if (!reading.update && !reading.partial) return { recognized: false, doubt: reading.doubt ?? "kind" };
     // What the tracker is given leaves out who sent a chat message and when.
-    const today = wallTimeOf(new Date(now).toISOString(), this.source.deviceZone).slice(0, 10);
-    const chat = chatText(text, today);
-    const sentOn = chat.sentOn === "unclear" || chat.sentOn === today ? undefined : chat.sentOn;
+    const wall = wallTimeOf(new Date(now).toISOString(), this.source.deviceZone);
+    const chat = chatText(text, wall);
+    const sentOn = chat.sentOn === "unclear" || chat.sentOn === wall.slice(0, 10) ? undefined : chat.sentOn;
     const saved = (await savedApplications(this.source.applications)).filter((item) => !item.deletedAt);
     const { company, only } = namedIn(text, saved, reading.names);
     const names = { companyName: reading.names.companyName ?? "", roleName: reading.names.roleName ?? "" };
@@ -73,7 +73,8 @@ export class NoticeCheckService {
     const target = chosen ?? (only ? { applicationId: only.id } : unknown ? names : null);
     const typed = !reading.update && manual && kinds.includes(manual.as) && manual.at ? manual : undefined;
     const form = reading.update ? {} : {
-      manual: { doubt: reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
+      // "明天下午方便来面试吗" is plainly about an interview; only its time is not settled.
+      manual: { doubt: reading.partial?.subject && reading.doubt === "kind" ? "open" as const : reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
     };
     const update = typed ? typedUpdate(reading.partial!, typed, language) : reading.update;
     const base = { applications: choices(saved, company), names, target, ...form };

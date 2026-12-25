@@ -16,18 +16,26 @@ const TO_DO = /完成|作答|答题|提交|回复|确认|登录|参加|测评|�
 /** What the employer promises to do is no task of the applicant. */
 const THEIRS = /(?:我们|我司|本公司|公司|HR)[^，,]{0,6}(?:将|会|尽快)|将(?:在|于)|会在|会于|\bwe(?:'ll| will)\b/iu;
 /** Working days, "before the interview" and "once you open it" cannot be counted from the receipt. */
-const UNCOUNTABLE = /工作日|\b(?:business|working) days?\b|(?:开始|开考|打开|进入|点击|登录)[^，,]{0,6}后|限时|时长|(?:作答|答题|考试)时间|\b(?:once|after) you (?:start|open)|(?:面试|笔试|考试|开始|结束|通过|入职)(?:时间)?[前后]/iu;
+const UNCOUNTABLE = /工作日|\b(?:business|working) days?\b|限时|时长|(?:作答|答题|考试)时间|\b(?:once|when|upon|after)\b[^.,]{0,24}\b(?:start|open|begin|began|log|regist|click|interview|launch)|[自从][^，,]{0,30}(?:起|开始|算)/iu;
+/** Counted from something else than the message: "注册账号后48小时内", but not "收到短信后48小时内". */
+const AFTER_OTHER = /后[的之]?\s*$/u;
+const AFTER_RECEIPT = /收到|接到|接收|收件|查收|发出|发送|送达|通知|邮件|短信|消息|今后/u;
+/** "昨天发您的测评请在48小时内完成": sent before, and nobody says at what hour. */
+const SENT_BEFORE = /(?:昨[天日晚]|前[天日晚]|前几天|日前|此前|之前|上周|早前|刚才|[上中]午|早上|\d+\s*[天日周]前|[月号]|(?<!今)日)[^，,。]{0,10}(?:已|发|收|寄|送)|\b(?:yesterday|earlier|last week|days? ago|previously)\b/iu;
 
 /** The one such span a notice names; "unclear" when it cannot be counted or there are several. */
 export function dueIn(body: string): DueIn | "unclear" | null {
   if (/(?:\d|[一二两三四五六七八九十])\s*个?\s*(?:工作日|business days?|working days?)/iu.test(body)) return "unclear";
   const found: DueIn[] = [];
+  const before = SENT_BEFORE.test(body);
   for (const match of body.matchAll(/[^。！？!?；;\n]+/gu)) {
     const sentence = match[0];
     if (!TO_DO.test(sentence) || THEIRS.test(sentence)) continue;
     for (const pattern of PATTERNS) {
       for (const span of sentence.matchAll(pattern)) {
-        if (UNCOUNTABLE.test(sentence)) return "unclear";
+        const lead = sentence.slice(0, span.index).split(/[，,]/u).at(-1)!;
+        if (before || UNCOUNTABLE.test(sentence) || /(?<!提)前[的之]?\s*$/u.test(lead) ||
+          AFTER_OTHER.test(lead) && !AFTER_RECEIPT.test(lead)) return "unclear";
         const hours = HOURS[span[2]!.toLowerCase().replace(/s$/u, "")]!;
         found.push({ index: match.index + span.index, words: span[0], sentence: sentence.trim(), minutes: numberOf(span[1]!) * hours * 60 });
       }

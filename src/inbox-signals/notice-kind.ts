@@ -72,6 +72,8 @@ const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处�
 
 /** "…，如有疑问请联系HR" behind the news makes no condition of it, and "如需改期" there no change. */
 const HELP = /[，,]\s*(?:如|若)(?:果)?[您你]?[^，,]{0,24}(?:问题|疑问|疑义|不便|改期|改约|调整|变动|冲突|帮助|咨询|特殊情况|不能|无法)[^，,]*[，,]?[^，,]*(?:联系|联络|致电|来电|咨询|回复|告知|沟通|拨打)[^，,]*$/u;
+/** "…，请回复是否参加": the time stands, only the answer is open. "是否方便" asks about the time itself. */
+const RSVP = /[，,]\s*(?:请|烦请|麻烦|收到后?请?|需)[^，,]{0,10}(?:回复|告知|确认|反馈)[^，,]{0,8}是否(?:能够?|可以|会)?(?:按时|准时|如期)?(?:参加|出席|到场|参与)[^，,]*$/u;
 /** `plain`: in simplified characters, to match; `text` is as written, to quote. */
 export interface NoticeSentence { text: string; plain: string; condition: boolean; past: boolean }
 
@@ -79,7 +81,7 @@ export interface NoticeSentence { text: string; plain: string; condition: boolea
 export function noticeSentences(text: string): NoticeSentence[] {
   return text.split(/[。！？!?；;\n]+|\.(?=\s)/u).map((item) => item.trim()).filter(Boolean)
     .map((item) => {
-      const whole = simplified(item).replace(HELP, "");
+      const whole = simplified(item).replace(HELP, "").replace(RSVP, "");
       const plain = blankHowTo(whole);
       return { text: item, plain, condition: CONDITION.test(whole), past: PAST.test(plain) };
     });
@@ -155,6 +157,12 @@ const TYPES: readonly [InterviewType, RegExp][] = [
 export function noticeInterviewType(sentences: readonly NoticeSentence[]): InterviewType {
   const text = sentences.flatMap((item) => item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   return TYPES.find(([, pattern]) => pattern.test(text))?.[0] ?? "other";
+}
+
+/** What lies ahead by the words alone, also of a question such as "明天下午方便来面试吗". */
+export function noticeSubject(sentences: readonly NoticeSentence[]): "interview" | "test" | null {
+  const text = sentences.flatMap((item) => item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
+  return INTERVIEW.test(text) ? "interview" : TEST.test(text) ? "test" : null;
 }
 
 const ROUNDS: readonly [number, RegExp][] = [
