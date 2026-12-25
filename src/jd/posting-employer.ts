@@ -7,7 +7,9 @@ const LEGAL_EN = /^\p{Lu}[\p{L}\p{N}&.,' -]{1,60}\b(?:Inc|Ltd|LLC|Limited|Corp|C
 const SITE_LINE = /©|版权|ICP|备案|许可证|copyright|all rights reserved|技术支持/iu;
 const NOTICE = /(?:20\d{2}\s*[年届]?)?(?:春季|秋季|校园|社会)*(?:诚聘|招聘)?(?:公告|启事|简章|信息)?$/u;
 /** An agency writes for somebody else: its own name is on the page, the employer's often is not. */
-const FOR_SOMEBODY = /代招|代聘|委托招聘|委托我|猎头|\b(?:our|my) client\b|on behalf of/iu;
+const FOR_SOMEBODY = /代招|代聘|委托招聘|委托我|猎头|\b(?:our|my) client\b|(?:hiring|recruiting|searching) on behalf of/iu;
+/** A link of a job site's menu, which is no word of the posting. */
+const HUNTER_MENU = /^(?:我是)?猎头(?:顾问)?$/u;
 /** Words before "招聘" that name no employer. */
 const NOBODY = /^(?:.*(?:某|知名|头部|朋友|我们?|公司|客户|团队|部门|急|诚|高薪|内推|猎头|直|长期|大量|现|正在)|校园|社会|实习生?|(?:20)?\d{2}届?|春季|秋季|全国|官方|岗位|职位|人才)$/u;
 const RANK = /^(?:专员|经理|主管|总监|顾问|助理|负责人|专家|实习生|组长|会)$/u;
@@ -90,7 +92,7 @@ export function entryEmployer(line: string): { employer: string; role: string } 
 }
 
 export function writesForSomebody(lines: readonly string[]): boolean {
-  return lines.some((line) => FOR_SOMEBODY.test(line));
+  return lines.some((line) => FOR_SOMEBODY.test(line) && !HUNTER_MENU.test(line.trim()));
 }
 
 /** A registered name on a line of its own is the employer's; two of them are nobody's for sure. */

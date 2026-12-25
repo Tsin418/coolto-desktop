@@ -59,7 +59,7 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
     next = at;
     return true;
   }).reverse();
-  if (new Set(jobs.map(({ title }) => title)).size < 2) return [];
+  if (new Set(jobs.map(({ title }) => shortened(title))).size < 2) return [];
   const start = jobs[0]!.at;
   const above = lines.slice(0, start).join("\n").trim();
   // Duties and requirements above the first name are a job whose name was not recognized. It must
@@ -74,6 +74,11 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
   const parts = jobs.map(({ title }, index) => ({ title,
     text: [sharedWith(shared, blocks[index]!.shared), owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
   return [...(unnamed ? [{ title: nameOf(above.split("\n", 1)[0]!), text: above }] : []), ...parts].slice(0, MAX_PARTS);
+}
+
+/** "Vice President, …" and "VP, …" name one job. */
+function shortened(title: string): string {
+  return title.toLowerCase().replace(/vice president/gu, "vp").replace(/senior/gu, "sr").replace(/[.,\s]+/gu, " ").trim();
 }
 
 export function sharedOf(above: string): string {

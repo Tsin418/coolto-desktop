@@ -7,6 +7,7 @@ import {
 } from "./posting-employer.js";
 import { isEmployerName } from "./employer-words.js";
 import { readShortLine, SKILL, type ShortLine } from "./posting-short-line.js";
+import { isNoEmployer, isNoPlace } from "./not-a-name.js";
 import { signedEmployer } from "./posting-signature.js";
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
 import { englishPlace } from "./posting-place-en.js";
@@ -53,8 +54,11 @@ export function readJdTextHints(rawText: string): JdTextHints {
   const stated = companyOf(lines, head, only) ?? short?.employer;
   const joined = stated || !only ? undefined : joinedEmployer(only);
   const title = joined?.role ?? only;
-  const company = stated ?? joined?.employer ?? (writesForSomebody(lines) ? undefined : signedEmployer(lines) ?? loneName(head));
-  const location = placeOf(lines, head) ?? short?.place;
+  const found = stated ?? joined?.employer ?? (writesForSomebody(lines) ? undefined : signedEmployer(lines) ?? loneName(head));
+  // A page's own words can stand where a name would.
+  const company = found && !isNoEmployer(found) && !(title && found.includes(title)) ? found : undefined;
+  const place = placeOf(lines, head) ?? short?.place;
+  const location = place && !isNoPlace(place) ? place : undefined;
   const sourceUrl = /https?:\/\/[^\s<>"'，。；）)】]+/iu.exec(rawText)?.[0];
   return {
     ...(title ? { title } : {}), ...(company ? { company } : {}),
@@ -116,6 +120,8 @@ function listsRoles(lines: readonly string[]): boolean {
 /** The job a line names, by a label or by nothing but its title. */
 export function titleOnLine(line: string): string | undefined {
   if (!line.trim() || line.length > 120) return undefined;
+  // "Role Responsibilities: What you'll do" heads a part; it labels no title.
+  if (/^\s*(?:role|position|job) (?:responsibilities|requirements)\s*[:：]/iu.test(line)) return undefined;
   const text = line.replace(/^\s*#{1,6} +/u, "").replace(/\*\*/gu, "")
     .replace(/^\s*[【\[（(]?(?:岗位|职位|job|position|role) ?[一二三四五六七八九十\d]{1,3}[】\]）)]?\s*[、.．:：]?\s*/iu, "").trim();
   const [named] = labelled([text], TITLE, undefined);

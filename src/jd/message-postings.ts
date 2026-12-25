@@ -22,6 +22,8 @@ const CLOSED = /^(?:(?:已经?|暂时?|名额)*(?:招满|已满|停招|关闭|�
 const TITLED = /^(?:招聘|应聘)?(?:岗位|职位)(?:名称)?\s*[:：]\s*(\S.{1,40})$/u;
 /** A numbered line that offers a job without naming it as jobs are named. */
 const OFFERS = /岗位|机会|职位|经理|工程师|总监|\b(?:CTO|CEO|CFO|COO|HRBP|role|opening)\b/iu;
+/** "We reward tenure with €1.5k" speaks of benefits, not of another job. */
+const ADDRESSED = /^(?:we|you|our)\b/iu;
 /** Money or an address: what a line about one job carries even when its name is not recognized. */
 const MONEY = /(?<!\d)\d{2}\s*[kK](?![\p{L}\p{N}])(?!\s*(?:qps|tps))|[$£€¥￥]\s?\d/iu;
 const linkIn = (text: string) => OWN_SITE.test(text) ? undefined : LINK.exec(text)?.[0];
@@ -84,7 +86,7 @@ function headsOf(lines: readonly string[]): Head[] {
         || (!asked && money !== undefined && namesPay(text) && moneyIn(text) !== money && !PART_OF_PAY.test(nameOf(text)))
         // So is a paragraph with a pay of its own above the first name.
         || (!heads.length && gap && moneyIn(text) !== undefined))
-      && !kindOf(text);
+      && !kindOf(text) && !ADDRESSED.test(withoutMarker(text));
     if (named || another) {
       heads.push({ at, line: named ? line : undefined, marked, sure: sure.has(at) });
       link = money = undefined;

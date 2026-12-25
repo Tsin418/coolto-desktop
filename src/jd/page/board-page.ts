@@ -60,7 +60,9 @@ function described(job: BoardJob, board: string, sourceUrl: string): JobPage {
   // "2100 NVIDIA USA" is the unit that pays; the posting itself says "NVIDIA".
   const written = spelledLike(board, text);
   const shorter = written && squeeze(job.company).includes(squeeze(written)) ? written : "";
-  const company = shorter || job.company || readJdTextHints(`${job.title}\n${text}`).company || written || board;
+  // "411 Acme B.V.": the number is Workday's own.
+  const coded = /^\d{2,5}\s+(?=\p{L})/u.test(job.company);
+  const company = shorter || (coded ? written ?? job.company.replace(/^\d+\s+/u, "") : job.company) || readJdTextHints(`${job.title}\n${text}`).company || written || board;
   const said = company && namesCompany(text, company) ? [job.title, job.location] : [job.title, company, job.location];
   return {
     title: job.title, company, location: job.location, sourceUrl,

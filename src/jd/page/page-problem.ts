@@ -32,6 +32,7 @@ export function needsAPerson(error: unknown): boolean {
 
 const CAPTCHA = /安全验证|人机验证|滑动验证|拖动滑块|(?:完成|通过|点击.{0,4})验证|访问(?:过于频繁|存在异常|异常)|异常访问|just a moment|checking (?:if the site connection|your browser)|verif(?:y|ying) (?:that )?you(?:'re| are) (?:a )?human|are you a robot|unusual traffic|attention required|access denied|complete the (?:security check|captcha)|enable (?:javascript and )?cookies to continue/iu;
 const LOGIN = /(?:请|需要?|您?还未|尚未)(?:先)?登[录陆]|登[录陆]后(?:即?可|才能|查看|继续)|(?:sign|log) ?in (?:to (?:continue|view|see|your account|access)|required)|please (?:sign|log) ?in|(?:sign|log) ?in or (?:register|join|create)/iu;
+const MASKED = /\d\*{3,}\d*\s*[（(][^（）()\n]{0,12}登录[^（）()\n]{0,8}[）)]/gu;
 const LOGIN_PATH = /\/(?:log-?in|sign-?in|passport|sso|auth|account\/login|uas\/login|authwall)(?:[/.?]|$)/iu;
 const CLOSED = /(?:职位|岗位|招聘|该信息|此信息)(?:信息)?.{0,6}(?:已(?:经)?(?:下线|关闭|过期|失效|下架|结束|停止|删除|暂停)|不存在(?=$|[\s，,。.!！、或了啦哦（(])|停止招聘)|(?:已停止|停止)招聘|招聘已结束|no longer (?:available|accepting|open|active|exists?|posted)|(?<!\b(?:if|once|when|until|unless) (?:the|this|a) )(?:position|job|role|vacancy|posting|opening)[^.]{0,30}(?:has been filled(?! (?:before|by|prior))|has (?:now )?(?:closed|expired|been (?:closed|removed|filled))|is (?:now )?(?:closed|filled(?! (?:before|by|prior))|expired|not available(?! (?:for|to|in|as)\b)|inactive)|(?:was |is )?not found)|applications?\b[^.]{0,40} (?:are|is|have) (?:now |been )?closed/iu;
 const NEVER_LOADED = /加载中|正在加载|loading\b|enable javascript|启用 ?javascript/iu;
@@ -44,7 +45,8 @@ export function saysClosed(page: HtmlPage): boolean {
 
 export function whyNoJob(page: HtmlPage, url: URL): JobPageProblem {
   const short = page.text.length <= SHORT_PAGE;
-  const said = [page.title, ...page.headings, short ? page.text : ""].join("\n");
+  // "190****3775（登录后查看）" hides a number; it does not close the page.
+  const said = [page.title, ...page.headings, short ? page.text : ""].join("\n").replace(MASKED, "");
   if (CAPTCHA.test(said)) return "captcha";
   if ((short && page.hasPassword) || LOGIN_PATH.test(url.pathname) || LOGIN.test(said)) return "login";
   if (saysClosed(page)) return "closed";

@@ -191,9 +191,10 @@ function closeFromOutside(): void {
           @opened="leaveForBrowser"
         />
         <div v-if="fields" class="tracker-form-grid jd-form-grid">
-          <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
+          <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required
+            :placeholder="!jd && form.rawText.trim() ? $t('没认出，请填上') : undefined" @input="onInput('title')" /></label>
           <label><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300"
-            :placeholder="valid && !jd ? $t('没认出，填上或按回车跳过') : undefined" @input="onInput('company')" /></label>
+            :placeholder="!jd && form.rawText.trim() ? $t('没认出，填上或按回车跳过') : undefined" @input="onInput('company')" /></label>
           <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" @input="onInput('location')" /></label>
           <label><span>{{ $t('岗位链接') }}</span><input ref="linkInput" v-model="form.sourceUrl" inputmode="url" maxlength="4096" placeholder="https://" @input="onInput('sourceUrl')" /></label>
         </div>
