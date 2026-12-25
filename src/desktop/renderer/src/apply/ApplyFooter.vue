@@ -8,9 +8,11 @@ import { shortDate } from "../job-assets/job-repository-labels";
 import { connectModel } from "../settings/open-settings";
 import { firstClick } from "./first-click";
 import type { ApplyResumeOption } from "./apply-resume-options";
+import ApplyLinkField from "./ApplyLinkField.vue";
 import type { ApplyActions } from "./use-apply-actions";
 
 const props = defineProps<{ job: JobRepositoryJd; way: ApplyWay; resume: ApplyResumeOption | undefined; actions: ApplyActions }>();
+const emit = defineEmits<{ saved: [] }>();
 const { busy, company, done, error, recordApplied, repeated, start, started } = props.actions;
 const companyId = useId();
 /** Asked in the place of the button that was pressed, until the record needs a second answer. */
@@ -29,8 +31,15 @@ const main = computed(() => ({
   referral: { icon: Copy, label: "复制内推请求", ready: true },
   offline: { icon: Download, label: "导出简历去打印", ready: Boolean(props.resume) },
 })[props.way]);
-const blocked = computed(() => main.value.ready ? "" : translate(props.way === "web"
-  ? "这个岗位没有保存链接。编辑岗位补上链接，或换一种投递方式。" : "先选一份简历。"));
+const needsLink = computed(() => props.way === "web" && !props.job.sourceUrl);
+const blocked = computed(() => main.value.ready || needsLink.value ? "" : translate("先选一份简历。"));
+// The button that could not be pressed is the next thing to do once the address is in.
+const opener = useTemplateRef<HTMLButtonElement>("opener");
+watch(() => props.job.sourceUrl, async (now, before) => {
+  if (!now || before) return;
+  await nextTick();
+  opener.value?.focus();
+});
 const cancel = useTemplateRef<HTMLButtonElement>("cancel");
 const record = useTemplateRef<HTMLButtonElement>("record");
 // Each of these takes the place of the button that was just pressed.
@@ -54,6 +63,7 @@ const already = computed(() => last.value
     </p>
     <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ joinSentences(already || $t('同一份简历已经投过这个岗位。'), $t('仍要再记一次吗？')) }}</p>
     <p v-else-if="already" class="apply-note">{{ already }}</p>
+    <ApplyLinkField v-if="needsLink" :key="job.id" :jd-id="job.id" @saved="emit('saved')" />
     <form v-if="naming" class="apply-company" @submit.prevent="submitName">
       <label :for="companyId">{{ $t('这个岗位没写公司名，填上就能记录。') }}</label>
       <div class="apply-row">
@@ -63,7 +73,7 @@ const already = computed(() => last.value
       </div>
     </form>
     <div v-else class="apply-row">
-      <button :class="started || repeated !== undefined ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
+      <button ref="opener" :class="started || repeated !== undefined ? 'secondary-button' : 'primary-button'" class="icon-label" type="button" :disabled="!main.ready || Boolean(busy)" @click="start">
         <component :is="main.icon" :size="15" aria-hidden="true" />{{ $t(busy === 'start' ? '正在准备…' : main.label) }}
       </button>
       <button v-if="(way === 'web' || way === 'referral') && job.sourceUrl && repeated === undefined" class="secondary-button icon-label" type="button"

@@ -107,6 +107,12 @@ export class BrowserFormGuide {
     return tab?.notice === "ready" ? tab.filledAt : undefined;
   }
 
+  /** The form of the open tab as it was before sending; never the page that thanked for it. */
+  public appliedPage() {
+    const page = this.ports.page();
+    return page && this.#tabs.get(page.tabId)?.applied;
+  }
+
   public dismiss(): void {
     const page = this.ports.page();
     const tab = page && this.#tabs.get(page.tabId);
@@ -182,6 +188,8 @@ export class BrowserFormGuide {
     // On a site without a form, one click of the user sends the resume and only a message says so.
     const appeared = sent && tab.last?.url === facts.url && !tab.last.sent;
     tab.last = { url: facts.url, sent };
+    // `appeared`: one click on a job page sent it, so that page itself is what was applied on.
+    if ((tab.form && !sent) || appeared) tab.applied = { url: facts.url, title: facts.title, lines: facts.lines.slice(0, 4) };
     if (sent && (known || appeared) && tab.quietAt !== facts.url) {
       Object.assign(tab, { notice: "sent", sentAt: facts.url, awaits: undefined });
       return;

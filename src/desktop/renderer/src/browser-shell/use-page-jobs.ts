@@ -1,6 +1,7 @@
 import { computed, ref, watch } from "vue";
 
 import type { BrowserJobsShellApi, BrowserPageJobsView, BrowserTabState } from "@desktop/types";
+import { fieldNames, type BrowserFilledField } from "./filled-fields";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { inTurns } from "../lib/in-turns";
@@ -14,6 +15,8 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
   const ticked = ref<string[]>([]);
   const message = ref<{ text: string; failed: boolean }>();
   const savedJob = ref<string>();
+  /** What the last click added to the saved job; empty when nothing is to be taken back. */
+  const added = ref<BrowserFilledField[]>([]);
   const listing = ref(false);
   /** Kept when the panel closes: saving goes on, and the panel shows it again. */
   const progress = ref<{ done: number; failed: number; total: number; stopping: boolean }>();
@@ -46,6 +49,7 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
     busy.value = "reading";
     view.value = message.value = savedJob.value = undefined;
     ticked.value = [];
+    added.value = [];
     await run(mine, "读取页面失败，请刷新后重试。", async () => {
       const next = await shell.readPageJobs();
       if (mine !== attempt) return;
@@ -65,6 +69,20 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
   function sure(read: BrowserPageJobsView | undefined): boolean {
     const job = read?.job;
     return Boolean(job && !job.saved && !job.notice && job.title && job.company && !read!.jobs.length);
+  }
+
+  /** Adds only what the saved job lacks; the panel then says what, and offers to take it back. */
+  async function fill(step: "missing" | "undo"): Promise<void> {
+    const current = view.value;
+    if (!current?.job?.saved || busy.value) return;
+    busy.value = "saving";
+    const mine = attempt;
+    await run(mine, "岗位操作失败", async () => {
+      const result = await shell.savePageJob({ readId: current.readId, ...form.value, fill: step });
+      if (mine !== attempt) return;
+      added.value = result.filled ?? [];
+      say(step === "undo" ? translate("已撤销") : translateFormat("已补上{fields}", { fields: fieldNames(added.value) }));
+    });
   }
 
   async function save(): Promise<void> {
@@ -164,6 +182,6 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
 
   return {
     open, busy, view, form, ticked, message, savedJob, listing, waiting, chosen, progress, failures,
-    toggle, close, save, saveChosen, stop, retry, forget, toggleAll,
+    toggle, close, save, saveChosen, fill, added, stop, retry, forget, toggleAll,
   };
 }

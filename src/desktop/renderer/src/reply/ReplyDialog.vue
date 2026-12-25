@@ -10,7 +10,7 @@ import { announce } from "../lib/announce";
 import type { ReplyKind } from "../../../../reply/reply-types.js";
 import type { ReplyRequest } from "./open-reply";
 import { KIND_LABELS } from "./reply-labels";
-import { recordReply } from "./reply-record";
+import { DECIDES, recordReply } from "./reply-record";
 import ReplyOptions from "./ReplyOptions.vue";
 import ReplyUncheckedNotice from "./ReplyUncheckedNotice.vue";
 import { useReply } from "./use-reply";
@@ -21,6 +21,12 @@ const emit = defineEmits<{ close: []; revise: [text: string]; check: [] }>();
 const reply = useReply(props.api, props.request);
 const { data, error, kind, lang, length, to, body, subject, outdated, edited, rewrite, load } = reply;
 const focus = useLoopDialogFocus(leave);
+
+const RECORD_LABELS: Partial<Record<ReplyKind, string>> = {
+  follow_up: "发了，记为已跟进", accept: "发了，记为已接受", decline: "发了，记为已婉拒",
+};
+const recordedText = computed(() => kind.value && DECIDES[kind.value]
+  ? translate(kind.value === "accept" ? "已记到这条投递，Offer 记为已接受" : "已记到这条投递，Offer 记为已婉拒") : translate("已记到这条投递"));
 
 /** A time to come can be moved; without one, times are only offered. */
 const kindLabel = (item: keyof typeof KIND_LABELS) =>
@@ -67,7 +73,7 @@ const record = () => act(async () => {
     applicationId: props.request.applicationId, interviewId: reply.interview.value?.id ?? null, kind: sent, body: body.value,
   }));
   if (kind.value === sent) step.value = "recorded";
-  announce(translate("已记到这条投递"));
+  announce(recordedText.value);
 }, "没有保存，请重试");
 const takeBack = () => act(async () => {
   const sent = kind.value!;
@@ -140,11 +146,11 @@ function leave(): void {
         <template v-if="step === 'asked'">
           <span>{{ notice }} {{ $t('已经发出去了吗？') }}</span>
           <button type="button" class="small-primary-button" data-testid="reply-record" :disabled="saving" @click="record">
-            {{ $t(kind === 'follow_up' ? '发了，记为已跟进' : '发了，记一笔') }}</button>
+            {{ $t(RECORD_LABELS[kind!] ?? '发了，记一笔') }}</button>
           <button type="button" class="loop-inline-action" @click="step = 'write'">{{ $t('还没') }}</button>
         </template>
         <template v-else>
-          <CircleCheck :size="16" aria-hidden="true" /><span role="status">{{ notice }} {{ $t('已记到这条投递') }}</span>
+          <CircleCheck :size="16" aria-hidden="true" /><span role="status">{{ notice }} {{ recordedText }}</span>
           <button type="button" class="loop-inline-action" data-testid="reply-undo" :disabled="saving" @click="takeBack">{{ $t('撤销') }}</button>
           <button type="button" class="small-secondary-button" @click="emit('close')">{{ $t('完成') }}</button>
         </template>

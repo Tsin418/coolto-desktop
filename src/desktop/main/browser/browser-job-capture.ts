@@ -10,10 +10,11 @@ import type {
   BrowserPageJobsView, BrowserSaveJobInput, BrowserSaveJobResult, BrowserSaveJobsResult,
 } from "../../shared/types/browser-jobs.js";
 import type { JdProposalService } from "../jd-library/jd-proposal-service.js";
+import { BrowserJobFill, missingFields } from "./browser-job-fill.js";
 
 export interface JobLibrary {
   listJds(options: JdSearchOptions): Promise<JdSearchResult>;
-  proposals: Pick<JdProposalService, "prepareCreate" | "prepareUpdate" | "execute">;
+  proposals: Pick<JdProposalService, "prepareCreate" | "prepareUpdate" | "execute" | "revise">;
 }
 export interface JobCapturePorts {
   readPage(): Promise<{ snapshot: PageSnapshot; links: PageLink[] }>;
@@ -30,6 +31,7 @@ const PAGE_CHANGED = "页面已经换了，请再点一次「收下岗位」";
 export class BrowserJobCapture {
   #reading: ({ id: string } & OpenPageJobs) | undefined;
   #count = 0;
+  readonly #fill = new BrowserJobFill();
   /** The list of one click, which outlives the panel: what was saved of it and which sites refused. */
   #batch: { id: string; jobs: OpenPageJobs["jobs"]; mine: Set<string>; closed: Map<string, unknown> } | undefined;
   /** The panel can be closed and opened again while a long list is still being saved. */
@@ -46,6 +48,7 @@ export class BrowserJobCapture {
     this.#reading = { id, ...found };
     const { job } = found;
     const twin = job && savedJob(job, saved);
+    const fills = job && twin ? missingFields(job, twin) : [];
     const known = new Set(saved.map((jd) => jobUrlKey(jd.sourceUrl)));
     return {
       readId: id,
@@ -53,7 +56,7 @@ export class BrowserJobCapture {
         // The user may have corrected the names when saving, so only the missing ones come from the page.
         title: twin?.title || job.title, company: twin?.company || job.company, location: twin?.location || job.location,
         requirementLines: linesOf(job),
-        ...(job.notice ? { notice: job.notice } : {}), ...(twin ? { saved: { jdId: twin.id, completes: saysMore(job, twin) } } : {}),
+        ...(job.notice ? { notice: job.notice } : {}), ...(twin ? { saved: { jdId: twin.id, completes: saysMore(job, twin), ...(fills.length ? { fills } : {}) } } : {}),
       } } : {}),
       jobs: found.jobs.map((link) => ({
         url: link.url, title: link.title, ...(link.company ? { company: link.company } : {}), ...(link.location ? { location: link.location } : {}),
@@ -65,6 +68,7 @@ export class BrowserJobCapture {
   public async saveJob(input: BrowserSaveJobInput): Promise<BrowserSaveJobResult> {
     const job = this.#reading?.id === input.readId ? this.#reading.job : undefined;
     if (!job) throw new Error(PAGE_CHANGED);
+    if (input.fill) return this.#alone(() => this.#fillIn(job, input.fill!));
     return this.#alone(() => this.#keep(job, {
       title: input.title, company: input.company || null, location: input.location || null, sourceUrl: job.sourceUrl,
       rawText: job.rawText, required: job.required, preferred: job.preferred,
@@ -78,6 +82,15 @@ export class BrowserJobCapture {
     const prepared = twin ? await proposals.prepareUpdate(twin.id, form) : await proposals.prepareCreate(form, "browser");
     const { jdId, title } = await proposals.execute(prepared.id);
     return { jdId, title, state: twin ? "updated" : "saved" };
+  }
+
+  async #fillIn(job: JobPage, step: "missing" | "undo"): Promise<BrowserSaveJobResult> {
+    const { proposals } = await this.ports.library();
+    const twin = savedJob(job, await this.#saved());
+    if (!twin) throw new Error(PAGE_CHANGED);
+    if (step === "undo") return { jdId: twin.id, ...await this.#fill.undo(proposals, twin.id), state: "unfilled" };
+    const { title, filled } = await this.#fill.fill(proposals, job, twin.id);
+    return { jdId: twin.id, title, state: "filled", filled };
   }
 
   public async saveJobs({ readId, urls, fresh = true, again = false }: {

@@ -25,6 +25,7 @@ import { truthMessages } from "./catalog-truth.js";
 import { secondLookMessages } from "./catalog-second-look.js";
 import { sheetOfferMessages } from "./catalog-sheet-offer.js";
 import { noticeReadingMessages } from "./catalog-notice-reading.js";
+import { applyThroughMessages } from "./catalog-apply-through.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -55,4 +56,5 @@ export const mainlineMessages: Record<string, string> = {
   ...secondLookMessages,
   ...sheetOfferMessages,
   ...noticeReadingMessages,
+  ...applyThroughMessages,
 };

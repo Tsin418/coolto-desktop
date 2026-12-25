@@ -1,4 +1,5 @@
 import type { BrowserFormNotice, BrowserPageFormView } from "../../shared/types/browser-jobs.js";
+import type { AppliedPage } from "./browser-applied-names.js";
 import type { FormPageButton } from "./browser-form-page.js";
 
 /** What is known of the form in one tab. */
@@ -19,6 +20,8 @@ export interface FormOfTab {
   /** The fields of the page that was gone through last, while its next page is awaited. `typed`: the user
    * gave an address meanwhile, which does not say that the next page is meant. */
   awaits?: { fields: string[]; anyForm: boolean; left: number; typed?: boolean } | undefined;
+  /** The last form page seen before anything was sent: what a record is pre-filled from. */
+  applied?: AppliedPage | undefined;
   /** What the first page of this form asked. */
   first?: string[] | undefined;
   /** Where the form that waits to be sent was filled in. The user may look at other jobs before recording it. */

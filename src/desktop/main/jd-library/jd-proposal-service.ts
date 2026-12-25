@@ -16,7 +16,7 @@ import { jobDelivery } from "../../../job-assets/job-delivery.js";
 import type { SyncEntityType } from "../../../sync/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import { liveEntities } from "../sync/readable-records.js";
-import { jdFormInput, normalizeJdForm } from "./jd-change-mapping.js";
+import { jdFormInput, normalizeJdForm, typedJobLink } from "./jd-change-mapping.js";
 import type { JdSyncStore } from "./jd-sync-store.js";
 
 type JobStore = Pick<LocalSyncStore, "getEntity" | "listEntities">;
@@ -71,6 +71,20 @@ export class JdProposalService {
     const jd = await this.jds.getJd(jdId);
     const posting = jobDelivery({ ...jd, delivery: null }).delivery;
     this.jds.setJdDelivery(jd.id, deliveryCorrections(checkedDelivery(delivery, jd.rawText), posting), createUuidV7());
+  }
+
+  public async saveLink(jdId: string, link: string): Promise<void> {
+    const sourceUrl = typedJobLink(link);
+    await this.revise(jdId, () => ({ sourceUrl }));
+  }
+
+  /** A change to a few fields that the user's click asked for; the rest of the job stays as stored. */
+  public async revise(jdId: string, change: (current: JdFormInput) => Partial<JdFormInput>): Promise<{ title: string }> {
+    const jd = await this.jds.getJd(jdId);
+    const current = jdFormInput(jd);
+    const next = change(current);
+    if (Object.keys(next).length) this.jds.updateJd(jd.id, { ...current, ...next }, createUuidV7());
+    return { title: jd.title };
   }
 
   public async execute(proposalId: string): Promise<JdProposalResult> {

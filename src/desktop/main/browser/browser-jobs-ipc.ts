@@ -4,6 +4,7 @@ import type { ApplyDraft } from "../../../apply/apply-types.js";
 import { referralFor, companyReferral, type ReferredRecord } from "../../../apply/referral.js";
 import { readJobPage } from "../../../jd/page/read-job-page.js";
 import type { BrowserSaveJobInput } from "../../shared/types/browser-jobs.js";
+import { appliedNames } from "./browser-applied-names.js";
 import { resumeForJob, type JobOfPages, type ResumeOfJob } from "./browser-current-job.js";
 import { jobsToApplyTo } from "./browser-home-jobs.js";
 import { BROWSER_JOBS_CHANNELS } from "./browser-ipc-channels.js";
@@ -98,19 +99,24 @@ async function referralOfJob(
 async function recordApplication(manager: JobsHost, given: unknown): Promise<void> {
   const found = await manager.forms.jobOfPage(manager.forms.guide.filledAt());
   if (!found) return;
-  const { page, job } = found;
+  const { job } = found;
   const named = typeof given === "string" && given.length <= 300 ? given.trim() : "";
   if (job && !job.company.trim() && !named) { manager.forms.askCompany(); return; }
+  // The page on screen may be the thanks for it, so the link and the names come from the form before.
+  const applied = manager.forms.guide.appliedPage();
+  const link = job?.url ?? applied?.url;
   manager.forms.dismiss();
   manager.requestInApp({ kind: "record-application", initial: {
-    deliveryMethod: "form_fill", source: "browser", appliedAt: new Date().toISOString(), targetUrl: job?.url ?? page.url,
-    ...(job ? { jdId: job.jdId, roleName: job.title, companyName: job.company.trim() || named, ...(job.resume ? { resumeId: job.resume.id } : {}) } : {}),
+    deliveryMethod: "form_fill", source: "browser", appliedAt: new Date().toISOString(), ...(link ? { targetUrl: link } : {}),
+    ...(job ? { jdId: job.jdId, roleName: job.title, companyName: job.company.trim() || named, ...(job.resume ? { resumeId: job.resume.id } : {}) }
+      : applied ? appliedNames(applied) : {}),
   } });
 }
 
 function parseJob(value: unknown): BrowserSaveJobInput {
   const input = record(value);
-  return { readId: text(input.readId), title: text(input.title), company: text(input.company), location: text(input.location) };
+  const fill = input.fill === "missing" || input.fill === "undo" ? input.fill : undefined;
+  return { readId: text(input.readId), title: text(input.title), company: text(input.company), location: text(input.location), ...(fill ? { fill } : {}) };
 }
 
 function parseList(value: unknown): { readId: string; urls: string[]; fresh: boolean; again: boolean } {

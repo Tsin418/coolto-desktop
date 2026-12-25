@@ -65,7 +65,6 @@ export const applyMessages: Record<string, string> = {
   "复制内推请求": "Copy referral request",
   "导出简历去打印": "Export resume to print",
   "正在准备…": "Getting ready…",
-  "这个岗位没有保存链接。编辑岗位补上链接，或换一种投递方式。": "This job has no saved link. Edit the job to add one, or choose another way.",
   "先选一份简历。": "Choose a resume first.",
   "{date} 已经记录过一次投递。": "An application was already recorded on {date}.",
   "同一份简历已经投过这个岗位。": "This resume was already sent for this job.",

@@ -11,14 +11,14 @@ import type { ResumePdfCompiler } from "../../../resume/export/types.js";
 import { mailDraftLink } from "../../shared/mail-draft-link.js";
 import type { UserServices } from "../user-services-contract.js";
 import {
-  parseChoice, parseDelivery, parseExport, parseId, parseMail, parseMessage, parseReplyMail, parseWrite,
+  parseChoice, parseDelivery, parseExport, parseId, parseLink, parseMail, parseMessage, parseReplyMail, parseWrite,
 } from "./apply-ipc-validation.js";
 import { ApplyResumeExports } from "./apply-resume-exports.js";
 import { ApplyService } from "./apply-service.js";
 import { copyFileToClipboard } from "./copy-file-to-clipboard.js";
 
 export const APPLY_IPC_CHANNELS = [
-  "apply:get", "apply:save-message", "apply:save-choice", "apply:save-delivery", "apply:write", "apply:cancel-write",
+  "apply:get", "apply:save-message", "apply:save-choice", "apply:save-delivery", "apply:save-link", "apply:write", "apply:cancel-write",
   "apply:export-resume", "apply:show-export", "apply:copy-export", "apply:open-mail", "apply:open-reply-mail",
 ] as const;
 
@@ -58,6 +58,10 @@ export function registerApplyIpc(
     const { jdId, delivery } = parseDelivery(raw);
     await (await service()).saveDelivery(jdId, delivery);
   });
+  ipcMain.handle("apply:save-link", async (_event, raw: unknown) => {
+    const { jdId, link } = parseLink(raw);
+    await (await service()).saveLink(jdId, link);
+  });
   ipcMain.handle("apply:write", async (_event, raw: unknown) => (await service()).write(parseWrite(raw)));
   ipcMain.handle("apply:cancel-write", async (_event, raw: unknown) => (await service()).cancelWrite(parseId(raw)));
   ipcMain.handle("apply:export-resume", (_event, raw: unknown) => {
@@ -86,6 +90,7 @@ function createService(current: Services): ApplyService {
   return new ApplyService({
     jd: (jdId) => current.jds.getJd(jdId),
     saveDelivery: (jdId, delivery) => current.jds.proposals.saveDelivery(jdId, delivery),
+    saveLink: (jdId, link) => current.jds.proposals.saveLink(jdId, link),
     profile: () => current.profiles.getUserProfile(),
     experiences: (options) => current.experiences.searchExperiences(options),
     resumeText: (resume) => resumeText(current, resume),

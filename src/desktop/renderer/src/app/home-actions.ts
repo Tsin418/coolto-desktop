@@ -40,6 +40,7 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
     const request = translateSentences(IMPORT_REQUEST);
     // Text read from a picture is checked by the user first.
     const file = picture ? undefined : shell.conversationAttachment.attachment.value?.filename;
+    if (!picture) await keepFirstResume();
     labelled(request, { line: file ? "整理这份简历：{what}" : "整理这份简历", doing: "整理简历", what: file });
     if (picture) return publishComposerDraft(request);
     const mine = { chat: shell.current.value?.id ?? "", running: true as boolean };
@@ -49,6 +50,22 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
     } finally {
       mine.running = false;
     }
+  }
+
+  /**
+   * The first resume is kept as a file to send before anything else: the card that organises it waits in
+   * memory only, and a restart would leave nothing. The card does not store the same file twice.
+   */
+  async function keepFirstResume(): Promise<void> {
+    const chat = shell.current.value?.id;
+    const attached = shell.conversationAttachment.attachment.value;
+    if (!chat || !attached) return;
+    try {
+      const file = { conversationId: chat, fileId: attached.id };
+      if (!await dropKind(desktopApi, file) || (await desktopApi.deliveryResumeFiles.list()).length) return;
+      await desktopApi.attachments.keepOriginal(file);
+      await home.refresh();
+    } catch { /* Organising goes on, and its card keeps the file too. */ }
   }
 
   /** A resume handed over before there is any: there is nothing else it can be for. */
