@@ -1,11 +1,11 @@
 import { computed, ref, watch, type Ref } from "vue";
 
 import type { JobPageLink } from "@desktop/types";
-import { splitPostings, type PostingPart } from "../../../../jd/several-postings";
+import { splitPostings } from "../../../../jd/several-postings";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
-import { jdFormOfPage, jdFormOfPart, linkToRead, type JdFormField, type JdFormModel } from "./jd-form";
+import { fillFromText, formOfListed, jdFormOfPage, linkToRead, type JdFormField, type JdFormModel, type ListedPart } from "./jd-form";
 
 /** Fills the job form from a link, or from one of several jobs in the pasted text. */
 export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, enabled: boolean) {
@@ -15,8 +15,12 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   const failedLink = ref<string>();
   const browserHelps = ref(false);
   const links = ref<JobPageLink[]>([]);
-  const parts = ref<PostingPart[]>([]);
+  const parts = ref<ListedPart[]>([]);
   const chosen = ref<number>();
+  /** The texts of the jobs the user does not want; they stay in the list and can be ticked again. */
+  const leftOut = ref<ReadonlySet<string>>(new Set());
+  /** The user said that the text is one job after all. */
+  const whole = ref(false);
   /** What a page or a part filled in, as opposed to what the user typed. */
   const filled = new Set<JdFormField>();
   /** The address of the page whose text is in the form. */
@@ -28,12 +32,14 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     if (now && now !== failedLink.value) forget();
     else if (failedLink.value && !now) notice.value = failedLink.value = undefined;
   });
-  const found = computed(() => enabled && !parts.value.length ? splitPostings(form.value.rawText) : parts.value);
-  const choices = computed(() => links.value.length ? links.value : found.value.length > 1 ? found.value : []);
+  const found = computed<ListedPart[]>(() => enabled && !whole.value && !parts.value.length ? splitPostings(form.value.rawText) : parts.value);
+  /** The open job is listed, and saved with the others, as the form shows it. */
+  const listed = computed(() => found.value.map((part, index) => index === chosen.value ? { ...part, form: form.value } : part));
+  const choices = computed(() => links.value.length ? links.value : listed.value.length > 1 ? listed.value : []);
   const shownNotice = computed(() => {
     if (notice.value || links.value.length || !found.value.length) return notice.value;
     const title = chosen.value === undefined ? undefined : found.value[chosen.value]?.title;
-    if (title === undefined) return translateFormat("这段文字里有 {count} 个岗位，请选一个。保存后会接着填写其他岗位。", { count: found.value.length });
+    if (title === undefined) return translateFormat("认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。", { count: found.value.length });
     return found.value.length > 1
       ? translateFormat("这段文字里还有 {count} 个岗位，正在填写“{title}”。保存后会接着填写其他岗位。", { count: found.value.length, title })
       : translateFormat("接着填写最后一个岗位“{title}”。", { title });
@@ -78,15 +84,38 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   async function choose(index: number): Promise<void> {
     const url = links.value[index]?.url;
     if (url) { await read(url); return; }
-    if (!parts.value.length) parts.value = found.value;
-    const part = parts.value[index];
-    if (!part) return;
+    if (!found.value[index]) return;
+    parts.value = listed.value;
+    const part = parts.value[index]!;
     chosen.value = index;
-    fill(jdFormOfPart(part, part.sourceUrl ?? ""));
+    if (leftOut.value.has(part.text)) toggle(index);
+    // Nothing goes along from the job that was open: a company typed there is not this one's.
+    const next = { ...formOfListed(part) };
+    typed.clear();
+    filled.clear();
+    for (const field of Object.keys(next) as JdFormField[]) {
+      if (next[field].trim()) filled.add(field);
+      if (part.form || next[field].trim()) typed.add(field);
+    }
+    form.value = next;
+  }
+
+  function takeWhole(): void {
+    parts.value = [];
+    whole.value = true;
+    form.value = fillFromText(form.value, typed, []);
+  }
+
+  function toggle(index: number): void {
+    const text = found.value[index]?.text;
+    if (text === undefined) return;
+    const next = new Set(leftOut.value);
+    if (!next.delete(text)) next.add(text);
+    leftOut.value = next;
   }
 
   /** The jobs that remain after a save, with the next one already in the form. */
-  function resume(rest: PostingPart[]): void {
+  function resume(rest: ListedPart[]): void {
     parts.value = rest;
     void choose(0);
   }
@@ -99,13 +128,15 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     notice.value = failedLink.value = chosen.value = undefined;
     links.value = [];
     parts.value = [];
+    leftOut.value = new Set();
+    whole.value = false;
   }
 
-  const rest = computed(() => chosen.value === undefined ? [] : parts.value.filter((_part, index) => index !== chosen.value));
+  const rest = computed(() => chosen.value === undefined ? [] : parts.value.filter(({ text }, index) => index !== chosen.value && !leftOut.value.has(text)));
 
   /** Where the text in the form came from; nothing for a job the user typed. */
   const kind = (pasted: boolean): "imported" | "pasted" | undefined =>
     readFrom && form.value.sourceUrl === readFrom ? "imported" : pasted ? "pasted" : undefined;
 
-  return { kind, reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, choose, resume, forget };
+  return { kind, reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, choose, leftOut, toggle, whole, takeWhole, resume, forget };
 }

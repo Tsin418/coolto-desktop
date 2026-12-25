@@ -14,6 +14,8 @@ import FoundJobDetail from "./FoundJobDetail.vue";
 import JobSearchForm from "./JobSearchForm.vue";
 import JobSearchResults from "./JobSearchResults.vue";
 import JobSearchSites from "./JobSearchSites.vue";
+import PickedBar from "./PickedBar.vue";
+import { withSameJobs } from "./same-jobs";
 import UnsavedJobsNote from "./UnsavedJobsNote.vue";
 import "./job-search.css";
 import "./followed-companies.css";
@@ -45,7 +47,7 @@ const actions = useFoundJobActions({
 });
 const { form, filter, myYears, result, sites, searching, error, jobs, hidden } = search;
 const { state, address, filter: companyFilter, busy: companyBusy, error: companyError, removed, newCount } = companies;
-const { selected, text, picked, count, busy, notice, progress, failures, batch } = actions;
+const { selected, text, picked, busy, batch } = actions;
 
 const applied = useAppliedJobs(desktopApi);
 /** The jobs of the batch that are still to be applied to. */
@@ -116,6 +118,10 @@ function forgetUnsaved(): void {
   void desktopApi.jobSearch.keep({ jobIds: unsaved.value.map(({ id }) => id), keep: false });
 }
 function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picked.value.has(id)); }
+/** The same posting listed again would come back in its place. */
+function putAway(jobs: readonly FoundJobView[], dismissed: boolean): void {
+  void actions.dismiss(withSameJobs(jobs, listed()), dismissed);
+}
 </script>
 
 <template>
@@ -130,30 +136,6 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
           :aria-label="$t('岗位列表')" @update:model-value="show" />
         <UnsavedJobsNote v-if="unsaved.length && !busy" :count="unsaved.length" :busy="busy"
           @resume="actions.save(unsaved)" @forget="forgetUnsaved" />
-        <div v-if="progress" class="job-search-picked" role="group" :aria-label="$t('处理选中的岗位')">
-          <span role="status" data-testid="save-progress">{{ $tf('已存 {done} / {total}', { done: progress.done, total: progress.total }) }}<template
-            v-if="progress.failed"> · {{ $tf('{count} 个没存成', { count: progress.failed }) }}</template></span>
-          <progress :value="progress.done + progress.failed" :max="progress.total" />
-          <button class="small-secondary-button" type="button" :disabled="progress.stopping" data-testid="stop-saving" @click="actions.stop">
-            {{ progress.stopping ? $t('正在停下…') : $t('停下') }}</button>
-        </div>
-        <div v-else-if="count" class="job-search-picked" role="group" :aria-label="$t('处理选中的岗位')">
-          <span>{{ $tf('选中 {count} 个', { count }) }}</span>
-          <button class="small-primary-button" type="button" :disabled="busy" data-testid="save-picked" @click="actions.save(pickedJobs())">
-            {{ busy ? $t('正在保存…') : $t('存为岗位') }}</button>
-          <button class="small-secondary-button" type="button" :disabled="busy" @click="actions.dismiss(pickedJobs(), true)">{{ $t('不感兴趣') }}</button>
-          <button class="repository-link-action" type="button" @click="actions.clear">{{ $t('取消选择') }}</button>
-        </div>
-        <p v-if="notice" class="job-search-notice" :class="{ failed: notice.failed }" role="status">{{ $t(notice.text) }}</p>
-        <button v-if="toApply.length && !busy" class="small-primary-button job-search-retry" type="button" data-testid="apply-batch"
-          @click="$emit('applyMany', [...toApply])">{{ $tf('连续投递 {count} 个', { count: toApply.length }) }}</button>
-        <div v-if="failures.length > 1 && !busy" class="job-search-failures" data-testid="save-failures">
-          <ul class="app-scrollbar">
-            <li v-for="{ job, message } in failures" :key="job.id"><strong>{{ job.title }}</strong> {{ $t(message) }}</li>
-          </ul>
-        </div>
-        <button v-if="failures.length && !busy" class="small-secondary-button job-search-retry" type="button" @click="actions.retry">
-          {{ $tf('重试没存成的 {count} 个', { count: failures.length }) }}</button>
         <JobSearchResults v-if="view === 'results'" :result="result" :jobs="jobs" :hidden="hidden" :filter="filter" :searching="searching"
           :error="error" :selected-id="selected?.id" :picked="picked" @open="openJob" @pick="actions.pick" @again="start(true)" @open-page="actions.openPage"
           @change="searchInstead" />
@@ -161,11 +143,13 @@ function pickedJobs(): FoundJobView[] { return listed().filter(({ id }) => picke
           :removed="removed" :selected-id="selected?.id" :picked="picked" @follow="companies.follow($event, form)" @unfollow="companies.unfollow" @restore="companies.restore"
           @check="companies.check" @seen="companies.seen" @watch="companies.setWatch" @apply-filter="companies.applyFilter"
           @open="openJob" @pick="actions.pick" @open-page="actions.openPage" />
+        <PickedBar :actions="actions" :to-apply="toApply" @save="actions.save(pickedJobs())"
+          @dismiss="putAway(pickedJobs(), true)" @apply-many="$emit('applyMany', $event)" />
       </div>
       <div class="job-search-detail-pane">
         <FoundJobDetail v-if="selected" :key="selected.id" :job="selected" :text="text" :busy="busy" :my-years="myYears" @back="openJob(undefined)"
           @save="actions.save([selected!])" @apply="actions.apply(selected!)" @open-saved="$emit('openJob', $event)"
-          @open-page="actions.openPage" @dismiss="actions.dismiss([selected!], $event)" @again="actions.open(selected)" />
+          @open-page="actions.openPage" @dismiss="putAway([selected!], $event)" @again="actions.open(selected)" />
         <p v-else class="job-search-detail-empty">{{ $t('选一个岗位，在这里看内容。') }}</p>
       </div>
     </div>

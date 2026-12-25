@@ -4,6 +4,7 @@ import type {
   ApplicationRecord, ApplicationTrackerDetail, HeldSubmissionView, JobRepositoryJd,
 } from "@desktop/types";
 import { isLoopbackAddress } from "../../../../agent/provider-address.js";
+import { jobHint } from "../../../../jd/job-hint.js";
 import { todayAgenda, type TodayJob } from "../../../../tracker/today-agenda.js";
 import { rankJobs } from "../apply/apply-priority";
 import { readDirection } from "../apply/read-direction";
@@ -23,6 +24,8 @@ interface TodayData {
   reasons: ReadonlyMap<string, string>;
   hasJobs: boolean;
   hasResume: boolean;
+  /** A resume is kept as a file and nothing was made from it yet. */
+  unorganised: boolean;
   aiReady: boolean;
   held: readonly HeldSubmissionView[];
   muted: ReadonlySet<string>;
@@ -92,6 +95,7 @@ async function read(): Promise<TodayData> {
     hasJobs: active.length > 0,
     // A resume read in the chat leaves experiences, from which one is written for each job.
     hasResume: repository.resumes.length + repository.deliveryResumeFiles.length + experiences.items.length > 0,
+    unorganised: repository.deliveryResumeFiles.length > 0 && !repository.resumes.length && !experiences.items.length,
     // Unknown is not "missing": an unreadable setting must not send the user to the settings.
     aiReady: !provider || provider.hasApiKey || isLoopbackAddress(provider.baseUrl),
   };
@@ -100,6 +104,6 @@ async function read(): Promise<TodayData> {
 function toJob(jd: JobRepositoryJd): TodayJob {
   const { delivery } = jd as { delivery?: { deadline: string | null } };
   return {
-    id: jd.id, title: jd.title, company: jd.company, createdAt: jd.createdAt, deadline: delivery?.deadline ?? null,
+    id: jd.id, title: jd.title, company: jd.company, ...(jd.company ? {} : { hint: jobHint(jd) }), createdAt: jd.createdAt, deadline: delivery?.deadline ?? null,
   };
 }

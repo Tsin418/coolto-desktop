@@ -11,6 +11,7 @@ import { looksLikeJobPosting } from "../src/files/resume-recognition.js";
 import { SelectedFileRegistry } from "../src/files/selected-file-registry.js";
 import { pdfOf, RESUME_LINES, textPage } from "./support/small-pdf.js";
 
+const sends = () => calls.filter((call) => call.startsWith("send")).length;
 const state = { experiences: 0, originals: 0, written: 0, kind: "resume" as string | undefined, key: true };
 const calls: string[] = [];
 (globalThis as unknown as { window: unknown }).window = { coolto: {
@@ -41,7 +42,7 @@ function home(shell: object = {}) {
 
 test("the first resume handed over is sorted at once, or kept when no model is connected", async () => {
   await home().takeDropped();
-  assert.deepEqual(calls, ["send 请把这份材料尽可"]);
+  assert.deepEqual(calls, ["keep", "refresh", "send 请把这份材料尽可"], "the file is kept before the card that may get lost");
 
   state.key = false;
   const without = home();
@@ -54,7 +55,7 @@ test("the first resume handed over is sorted at once, or kept when no model is c
 test("a posting, or a file for somebody who has a resume already, stays attached and nothing happens", async () => {
   for (const [change, back] of [
     [{ kind: "job" }, { kind: "resume" }], [{ experiences: 1 }, { experiences: 0 }],
-    [{ originals: 1 }, { originals: 0 }], [{ written: 1 }, { written: 0 }],
+    [{ originals: 1, key: false }, { originals: 0, key: true }], [{ written: 1 }, { written: 0 }],
   ]) {
     Object.assign(state, change);
     await home().takeDropped();
@@ -63,20 +64,27 @@ test("a posting, or a file for somebody who has a resume already, stays attached
   }
 });
 
+test("a kept file that was never organised does not stop the next one, and is not kept twice", async () => {
+  state.originals = 1;
+  await home().takeDropped();
+  assert.deepEqual(calls, ["send 请把这份材料尽可"]);
+  state.originals = 0;
+});
+
 test("a second resume handed over before the first is confirmed is not sent for organising again", async () => {
   const api = (globalThis as unknown as { window: { coolto: Record<string, unknown> } }).window.coolto;
   let waiting = 0;
   api.agent = { pendingApprovals: async () => Array(waiting).fill({}) };
   const actions = home();
   await actions.takeDropped();
-  assert.equal(calls.length, 1);
+  assert.equal(sends(), 1);
   waiting = 1;
   await actions.takeDropped();
-  assert.equal(calls.length, 1, "sent again while its card waited");
+  assert.equal(sends(), 1, "sent again while its card waited");
   // Refused or answered without saving anything: the next file is the first one again.
   waiting = 0;
   await actions.takeDropped();
-  assert.equal(calls.length, 2);
+  assert.equal(sends(), 2);
 });
 
 test("nor while the answer about the first one is still being written", async () => {
@@ -85,7 +93,7 @@ test("nor while the answer about the first one is still being written", async ()
   const first = actions.takeDropped();
   await new Promise((resolve) => setTimeout(resolve, 0));
   await actions.takeDropped();
-  assert.deepEqual(calls, ["send"]);
+  assert.equal(sends(), 1);
   answered();
   await first;
 });

@@ -13,6 +13,7 @@ import type { ApplyDraftStore } from "./apply-draft-store.js";
 export interface ApplyServiceSources {
   jd(jdId: string): Promise<JdRecord>;
   saveDelivery(jdId: string, delivery: PostingDelivery): Promise<void>;
+  saveLink?(jdId: string, link: string): Promise<void>;
   profile(): Promise<UserProfile>;
   experiences(options: ExperienceSearchOptions): Promise<ExperienceSearchResult>;
   /** The words of the chosen resume. */
@@ -53,6 +54,10 @@ export class ApplyService {
   public async saveChoice(jdId: string, choice: { way?: ApplyWay; resume?: ApplyResumeChoice; referral?: ApplyReferral }): Promise<void> {
     await this.sources.jd(jdId);
     await this.sources.drafts.change(jdId, (draft) => { Object.assign(draft, choice); });
+  }
+
+  public async saveLink(jdId: string, link: string): Promise<void> {
+    await this.sources.saveLink?.(jdId, link);
   }
 
   public saveDelivery(jdId: string, delivery: PostingDelivery): Promise<void> {

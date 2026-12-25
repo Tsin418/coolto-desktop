@@ -14,11 +14,23 @@ export const TEXT_LABELS: Record<ApplyWay, string> = {
 /** Sites where one writes to the recruiter instead of filling in a form. */
 const CHAT_SITES = /(?:^|\.)(?:zhipin|liepin|lagou|maimai|zhaopin)\.(?:com|cn)$/u;
 
-export function suggestedWay(jd: Pick<JobRepositoryJd, "sourceUrl" | "delivery">): ApplyWay {
+/** Words that ask the applicant to write in a chat. A duty that merely names chats or a platform is not one. */
+const CHAT_WORDS = new RegExp([
+  /立即沟通|继续沟通|(?:私信|私聊|戳)我(?!们)|加我(?:的)?微信|加微信\s*[:：]\s*[-\w]{5,}/u,
+  /(?:请|欢迎|直接|有意者?|感兴趣)[^。；;\n负责熟参开维运]{0,8}(?:私信|私聊|打招呼|加微信(?!支付|生态|小程序|公众))/u,
+  // The platform's own name at the start of a line is what its pages leave in copied text.
+  /(?:^|来自)\s*BOSS\s*直聘/u,
+].map((words) => words.source).join("|"), "imu");
+/** Words of a posting with a form on the employer's site. */
+const FORM_WORDS = /申请职位|网申|投递简历|在线申请|立即申请|官网投递|apply (?:now|online)/iu;
+
+/** A greeting is only offered when something says so: without a link or a clue it is a form whose address is missing. */
+export function suggestedWay(jd: Pick<JobRepositoryJd, "sourceUrl" | "delivery"> & { rawText?: string }): ApplyWay {
   const host = hostOf(jd.sourceUrl);
   if (CHAT_SITES.test(host)) return "chat";
   if (jd.delivery.email) return "email";
-  return host ? "web" : "chat";
+  const text = jd.rawText ?? "";
+  return !host && CHAT_WORDS.test(text) && !FORM_WORDS.test(text) ? "chat" : "web";
 }
 
 function hostOf(url: string | null): string {

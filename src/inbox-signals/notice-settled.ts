@@ -90,3 +90,15 @@ export function movesOther(clause: string): boolean {
   const talk = [...clause.matchAll(TALK)].at(-1);
   return talk !== undefined && (/模拟$/u.test(clause.slice(0, talk.index)) || !ITS_TIME.test(clause.slice(talk.index + talk[0].length)));
 }
+
+const SECOND_THOUGHTS = new RegExp([
+  "换|改(?!善)|调整|推迟|提前(?!\\d*[^，,]{0,6}(?:到|进|登录|入会|准备|分钟))|不行|不了|不方便|没空|没有?时间|有事|有课|冲突|出差|请假|来不及|不面|不用来|先不|关闭|暂停|取消|撤回|发错",
+  "再(?:约|确认|通知|定|说|看|沟通)|等[等一下我]|稍等|(?:能|可)不(?:能|可以)|可以吗|行吗|\\d\\s*点?\\s*(?:行|可以)",
+  "\\b(?:another|instead|conflict|hold on|wait|can(?:'t|not)|won't|unable|unavailable|re-?schedul\\w+|cancel\\w*|change|postpone\\w*|sorry)\\b",
+].join("|"), "iu");
+
+/** Whether a later message of the same chat opens the time again: "那天有事，能换一天吗". `text`: without how-to words. */
+export function isReopened(text: string): boolean {
+  return text.split(/[，,。；;！!？?\n]|\.(?=\s|$)/u).some((clause, index, all) =>
+    SECOND_THOUGHTS.test(clause) && !IF.test(clause) && !IF.test(all[index - 1] ?? ""));
+}

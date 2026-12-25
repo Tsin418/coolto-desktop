@@ -4,15 +4,18 @@ import { emptyOffer, type ApplicationOffer, type OfferDecision } from "../../../
 import { desktopApi } from "../lib/desktop-api";
 
 /** The saved changes behind the buttons of the page of today. */
+type Applications = Pick<typeof desktopApi.applications, "get" | "prepareUpdate" | "executeProposal">;
 
 /**
  * Changes the answer to an offer and nothing else; answers with the offer as it was (null: nothing
  * was written down), so that it can be put back.
  */
-export async function saveOfferDecision(applicationId: string, decision: OfferDecision): Promise<ApplicationOffer | null> {
-  const current = await desktopApi.applications.get(applicationId);
+export async function saveOfferDecision(
+  applicationId: string, decision: OfferDecision, applications: Applications = desktopApi.applications,
+): Promise<ApplicationOffer | null> {
+  const current = await applications.get(applicationId);
   const before = current.offer ?? null;
-  await writeOffer(current, { ...before ?? emptyOffer(), decision });
+  await writeOffer(applications, current, { ...before ?? emptyOffer(), decision });
   return before;
 }
 
@@ -22,8 +25,9 @@ export async function saveOfferDecision(applicationId: string, decision: OfferDe
  */
 export async function restoreOffer(
   applicationId: string, before: ApplicationOffer | null, decided: OfferDecision,
+  applications: Applications = desktopApi.applications,
 ): Promise<void> {
-  const current = await desktopApi.applications.get(applicationId);
+  const current = await applications.get(applicationId);
   if (current.offer?.decision !== decided) return;
   const { decidedAt: _since, ...terms } = current.offer;
   const back: ApplicationOffer = {
@@ -31,19 +35,21 @@ export async function restoreOffer(
   };
   const empty = emptyOffer();
   const nothing = !before && (Object.keys(empty) as (keyof typeof empty)[]).every((key) => back[key] === empty[key]);
-  await writeOffer(current, nothing ? null : back);
+  await writeOffer(applications, current, nothing ? null : back);
 }
 
 /** Every other field goes back exactly as stored; the form's clock would cut the seconds off. */
-async function writeOffer(current: ApplicationRecord, offer: ApplicationOffer | null): Promise<void> {
-  const proposal = await desktopApi.applications.prepareUpdate({ applicationId: current.id, changes: {
+async function writeOffer(
+  applications: Applications, current: ApplicationRecord, offer: ApplicationOffer | null,
+): Promise<void> {
+  const proposal = await applications.prepareUpdate({ applicationId: current.id, changes: {
     jdId: current.jdId, resumeId: current.resumeId, companyName: current.companyName, roleName: current.roleName,
     deliveryMethod: current.deliveryMethod, targetUrl: current.targetUrl, appliedAt: current.appliedAt,
     pendingConfirmation: current.pendingConfirmation, companyBusiness: current.companyBusiness,
     roleSummary: current.roleSummary, companyCulture: current.companyCulture,
     rejectionReason: current.rejectionReason, offer,
   } });
-  await desktopApi.applications.executeProposal(proposal.id);
+  await applications.executeProposal(proposal.id);
 }
 
 /** Some versions of the flow need the step between 已投递 and 面试中. */

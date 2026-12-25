@@ -118,6 +118,18 @@ function lines(values: readonly string[]): string[] {
   return [...new Set(cleaned)];
 }
 
+/** The address as typed, for a field that asks for nothing else. */
+export function typedJobLink(value: string): string {
+  const typed = value.trim();
+  if (/\s/u.test(typed)) throw new Error("只粘贴网址本身，不要带其他文字");
+  if (/^[^/:?#]+@[^/]+$/u.test(typed)) throw new Error("这是邮箱地址，不是申请页网址");
+  if (typed && !/[.:]/u.test(typed)) throw new Error("岗位链接必须是完整的网址");
+  const link = sourceUrl(value);
+  if (!link) throw new Error("请粘贴申请页的网址");
+  if (!new URL(link).hostname.includes(".")) throw new Error("岗位链接必须是完整的网址");
+  return link;
+}
+
 function sourceUrl(value: string | null): string | null {
   const typed = value?.trim();
   if (!typed) return null;

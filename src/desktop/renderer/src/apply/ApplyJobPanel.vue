@@ -94,6 +94,6 @@ function writeResume(): void {
         <ApplyAnswers v-if="way === 'web'" :url="job.sourceUrl" @copy="actions.copy" />
       </template>
     </div>
-    <ApplyFooter v-if="job && ready" :job="job" :way="way" :resume="resume" :actions="actions" />
+    <ApplyFooter v-if="job && ready" :job="job" :way="way" :resume="resume" :actions="actions" @saved="load" />
   </section>
 </template>

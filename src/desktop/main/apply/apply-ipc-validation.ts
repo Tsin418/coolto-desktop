@@ -36,6 +36,12 @@ export function parseChoice(value: unknown): { jdId: string; choice: { way?: App
   };
 }
 
+export function parseLink(value: unknown): { jdId: string; link: string } {
+  const record = object(value, ["jdId", "link"]);
+  if (typeof record.link !== "string" || record.link.length > 4096) throw new Error("岗位链接不能超过 4096 个字符");
+  return { jdId: parseId(record.jdId), link: record.link };
+}
+
 export function parseDelivery(value: unknown): { jdId: string; delivery: PostingDelivery } {
   const record = object(value, ["jdId", "delivery"]);
   const given = object(record.delivery, DELIVERY_FIELDS);

@@ -53,6 +53,17 @@ test("confirmed sent mail can create an App interview schedule", async () => {
   assert.equal(value.createCalls, 1);
 });
 
+test("a written test gets its time while the application is still at 筛选沟通; an interview does not", async () => {
+  const value = await setup("screening");
+  await assert.rejects(value.service.prepare({
+    signalId: value.inviteSignalId, mutation: "create", value: interviewInput,
+  }), /已进入 interviewing/u);
+  const proposal = await value.service.prepare({
+    signalId: value.inviteSignalId, mutation: "create", value: { ...interviewInput, interviewType: "assessment" },
+  });
+  assert.equal((await value.service.execute(proposal.id)).interviewType, "assessment");
+});
+
 test("an invitation that is already in the Tracker is not proposed twice", async () => {
   const value = await setup();
   value.rounds.push(round({ ...interviewInput, scheduledAt: "2026-08-24T18:00:00+08:00" }));
@@ -72,7 +83,7 @@ const interviewInput: InterviewInput = {
   interviewer: null, status: "scheduled",
 };
 
-async function setup() {
+async function setup(status = "interviewing") {
   const harness = new AgentHarnessServices(
     "owner",
     new AgentHarnessStateRepository("owner", new MemoryAgentHarnessStatePersistence()),
@@ -121,7 +132,7 @@ async function setup() {
     "conversation", harness,
     { getApplication: async () => ({
       id: "application-1", companyName: "Acme", roleName: "Backend Engineer",
-      status: "interviewing",
+      status,
     }) } as unknown as ApplicationSyncStore,
     interviews, new InterviewProposalService(interviews),
   );

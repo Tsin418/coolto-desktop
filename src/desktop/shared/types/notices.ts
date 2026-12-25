@@ -12,7 +12,12 @@ export interface NoticeCheckRequest {
   target?: NoticeTarget;
   /** The saved interview the user picked, or "new" for one that is not recorded yet. */
   round?: string;
+  /** The time the user typed for a notice that tells none. `at`: `YYYY-MM-DDTHH:mm`, empty until typed. */
+  manual?: { as: NoticeManualKind; at: string };
 }
+
+/** What a typed time is: a talk, a test at a fixed time, or the last moment to do something. */
+export type NoticeManualKind = "interview" | "test" | "due";
 
 export interface NoticeApplicationView {
   id: string;
@@ -21,12 +26,22 @@ export interface NoticeApplicationView {
   status: ApplicationStatus;
 }
 
-/** `doubt`: why only the Agent can read this notice. */
+export type NoticeDoubtView = "kind" | "time" | "length" | "round" | "old" | "sides" | "ampm" | "open";
+
+/** Offered when the words tell no time that can be trusted, but what the notice is about. */
+export interface NoticeManualView { doubt: NoticeDoubtView; kinds: NoticeManualKind[]; as: NoticeManualKind }
+
+/** `doubt`: why this notice cannot be read on this computer. */
 export type NoticeCheckView = {
   recognized: false;
-  doubt: "kind" | "time" | "length" | "round" | "old" | "sides" | "ampm" | "open";
+  doubt: NoticeDoubtView;
+  manual?: NoticeManualView & {
+    applications: NoticeApplicationView[]; names: NewApplicationNames; target: NoticeTarget | null;
+  };
 } | {
   recognized: true;
+  /** The time shown is one the user types. */
+  manual?: NoticeManualView;
   /** Every saved application, those the notice names first. */
   applications: NoticeApplicationView[];
   /** Company and role as the notice writes them; empty when it does not say. */

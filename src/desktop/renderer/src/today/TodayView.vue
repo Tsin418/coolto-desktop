@@ -17,6 +17,7 @@ import TodayJobs from "./TodayJobs.vue";
 import TodayNextStep from "./TodayNextStep.vue";
 import TodayReminders from "./TodayReminders.vue";
 import TodayResults from "./TodayResults.vue";
+import TodayResumeToOrganise from "./TodayResumeToOrganise.vue";
 import TodayUnsavedJobs from "./TodayUnsavedJobs.vue";
 import TodayWrapUp from "./TodayWrapUp.vue";
 import { nextStep, type TodaySectionId } from "./today-next-step";
@@ -105,6 +106,7 @@ function go(): void {
 
       <template v-if="agenda && step">
         <TodayNextStep :step="step" :setup="setup" @go="go" />
+        <TodayResumeToOrganise v-if="data!.unorganised && setup.aiReady" @again="emit('importResume')" @chat="emit('openChat')" />
         <MailFoundNotices :api="desktopApi" :now="trackerNow" :offer="setup.hasApplications" :tail="tail" @open="emit('pasteNotice', $event)" />
         <TodayWrapUp v-if="agenda.wrapUp" :wrap-up="agenda.wrapUp" :busy="busy" :now="trackerNow"
           @open="emit('openApplication', $event)" @close="actions.wrapUp" />

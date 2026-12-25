@@ -54,7 +54,7 @@ test("the way is the one the posting asks for", () => {
   assert.equal(way("https://jobs.example.com/1", "hr@example.com"), "email");
   assert.equal(way("https://jobs.example.com/1"), "web");
   assert.equal(way("https://notzhipin.com.evil.example/1"), "web");
-  assert.equal(way(null), "chat");
+  assert.equal(way(null), "web", "a greeting needs a sign of a chat platform");
 });
 
 test("the record holds the job, the resume that was sent, the way, the page and the time", () => {

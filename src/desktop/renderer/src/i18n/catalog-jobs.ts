@@ -40,14 +40,11 @@ export const jobMessages: Record<string, string> = {
   "选择岗位": "Choose a job",
   "已从网页读取，请核对后保存。": "Read from the page. Check it, then save.",
   "读取失败，请稍后再试，或直接粘贴正文": "The page could not be read. Try again later, or paste the text",
-  "这段文字里有 {count} 个岗位，请选一个。保存后会接着填写其他岗位。":
-    "Jobs in this text: {count}. Choose one. After you save it, the others follow.",
   "这段文字里还有 {count} 个岗位，正在填写“{title}”。保存后会接着填写其他岗位。":
     "Jobs left from this text: {count}. This is “{title}”. After you save it, the others follow.",
   "接着填写最后一个岗位“{title}”。": "The last job from this text: “{title}”.",
   "岗位描述": "Job description",
   "还缺：{fields}": "Still missing: {fields}",
-  "没有认出公司，建议填上，记录投递时要用。": "No company was recognised. Add it; recording the application needs it.",
   "岗位名称": "Job title",
   "职责和必备要求（每行一条）": "Duties and must-haves (one per line)",
   "加分项（每行一条）": "Nice to have (one per line)",

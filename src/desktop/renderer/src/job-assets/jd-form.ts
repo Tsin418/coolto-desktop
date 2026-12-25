@@ -42,7 +42,7 @@ export function fillFromText(
   const lines = parts.length ? { required: [], preferred: [] } : splitRequirementLines(form.rawText);
   const found: Partial<JdFormModel> = {
     title: "", company: "", location: "", sourceUrl: "",
-    ...readJdTextHints(form.rawText), ...(parts.length ? { title: "" } : {}),
+    ...(parts.length ? sharedHints(parts) : readJdTextHints(form.rawText)),
     required: lines.required.join("\n"), preferred: lines.preferred.join("\n"),
   };
   const next = { ...form };
@@ -52,10 +52,25 @@ export function fillFromText(
   return next;
 }
 
+/** What every one of several jobs says alike; anything else would be one job's in another's name. */
+function sharedHints(parts: readonly PostingPart[]): Partial<JdFormModel> {
+  const [first, ...others] = parts.map((part) => readJdTextHints(part.text));
+  return Object.fromEntries((["company", "location", "sourceUrl"] as const).flatMap((field) =>
+    first?.[field] && others.every((other) => other[field] === first[field]) ? [[field, first[field]]] : []));
+}
+
 /** The form for one of several jobs in a text. */
 export function jdFormOfPart(part: PostingPart, sourceUrl: string): JdFormModel {
   const form = fillFromText({ ...emptyJdForm(), rawText: part.text }, new Set(), []);
   return { ...form, title: part.title, sourceUrl: form.sourceUrl || sourceUrl };
+}
+
+/** One of several jobs, with what the user corrected in it. */
+export interface ListedPart extends PostingPart { form?: JdFormModel }
+
+/** What a listed job will be saved with. */
+export function formOfListed(part: ListedPart): JdFormModel {
+  return part.form ?? jdFormOfPart(part, part.sourceUrl ?? "");
 }
 
 export function jdFormOfPage(page: JobPage): JdFormModel {

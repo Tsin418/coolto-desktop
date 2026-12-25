@@ -6,6 +6,7 @@ import type { Reminder } from "@desktop/types";
 import { taskName } from "../../../../tracker/deadlines.js";
 import type { TodayDeadline, TodayJob } from "../../../../tracker/today-agenda.js";
 import { openReply } from "../reply/open-reply";
+import AddCompanyButton from "../components/AddCompanyButton.vue";
 import TodaySection from "./TodaySection.vue";
 import { clockLabel, dayLabel, jobName } from "./today-text";
 
@@ -34,8 +35,9 @@ const due = computed(() => props.deadlines.flatMap((item) => "job" in item ? [it
     <li v-for="item in deadlines" :key="'job' in item ? item.job.id : item.deadline.key" class="today-row">
       <template v-if="'job' in item">
         <div class="today-copy"><strong>{{ item.job.title }}</strong>
-          <p><b>{{ $tf('{day}截止投递', { day: dayLabel(item.at, now) }) }}</b><span v-if="item.job.company">{{ item.job.company }}</span></p></div>
+          <p><b>{{ $tf('{day}截止投递', { day: dayLabel(item.at, now) }) }}</b><span v-if="item.job.company">{{ item.job.company }}</span><span v-else-if="item.job.hint">{{ item.job.hint }}</span></p></div>
         <div class="today-actions">
+          <AddCompanyButton v-if="!item.job.company" :jd-id="item.job.id" :title="item.job.title" />
           <button type="button" class="small-secondary-button" @click="$emit('apply', item.job.id)">{{ $t('去投递') }}</button></div>
       </template>
       <template v-else>

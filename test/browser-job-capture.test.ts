@@ -24,6 +24,7 @@ function setup(page: { snapshot: any; links: PageLink[] }, readLink: (url: strin
   const library: JobLibrary = {
     listJds: async () => ({ items: saved, nextCursor: null }) as any,
     proposals: {
+      revise: async () => assert.fail("nothing is filled in"),
       prepareCreate: async (form: JdFormInput, from?: string) => { sources.push(from); waiting.set(`p${waiting.size}`, { form }); return { id: `p${waiting.size - 1}`, duplicate: null } as any; },
       prepareUpdate: async (id: string, form: JdFormInput) => { waiting.set(`p${waiting.size}`, { id, form }); return { id: `p${waiting.size - 1}` } as any; },
       execute: async (proposalId: string) => {

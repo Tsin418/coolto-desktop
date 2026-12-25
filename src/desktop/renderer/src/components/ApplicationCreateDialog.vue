@@ -10,6 +10,7 @@ import {
   prefilledApplicationForm,
   toCreateInput,
 } from "../tracker/application-form";
+import { useApplicationDefaults } from "../tracker/use-application-defaults";
 import ApplicationEditorFields from "./ApplicationEditorFields.vue";
 import ApplicationProposalSummary from "./ApplicationProposalSummary.vue";
 import DialogMissing from "./DialogMissing.vue";
@@ -43,7 +44,13 @@ watch([() => form.value.jdId, () => props.references.jds], ([jdId, jds]) => {
   }
   filled = next;
 }, { immediate: true });
-const untouched = JSON.stringify(form.value);
+let untouched = JSON.stringify(form.value);
+// Defaults are not something the user typed, so they do not keep a click beside the form from closing it.
+useApplicationDefaults(form, () => props.references, (change) => {
+  const clean = JSON.stringify(form.value) === untouched;
+  change();
+  if (clean) untouched = JSON.stringify(form.value);
+});
 
 /** A click beside the dialog is easily made by accident; it must not throw away input. */
 function closeFromOutside(): void {

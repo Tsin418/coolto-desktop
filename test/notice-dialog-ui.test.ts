@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import type { NoticeCheckRequest, NoticeCheckView, NoticeTarget } from "../src/desktop/shared/types.js";
 import { FakeNode, mountSfc, registerSfc, settle, stub } from "./support/tracker-sfc.js";
 
-registerSfc(["MailUpdateDialog", "NoticeResult", "NoticeRoundPick"]);
+registerSfc(["MailUpdateDialog", "NoticeResult", "NoticeRoundPick", "NoticeManualTime"]);
 (globalThis as any).window ??= { coolto: {} };
 (globalThis as any).document ??= { querySelectorAll: () => [], activeElement: null };
 (globalThis as any).HTMLElement ??= class {};
@@ -191,4 +191,24 @@ test("after Save the dialog offers 撤销, which brings the notice back to be sa
   assert.deepEqual(dialog.buttons().slice(-3), ["取消", "交给助手识别", "保存"]);
   await dialog.submit();
   assert.deepEqual(dialog.saved, ["u1", "u1"]);
+});
+
+test("without a time of its own a notice can be saved with one the user types", async () => {
+  const applications = [{ id: "a1", companyName: "星河科技", roleName: "数据分析师", status: "applied" as const }];
+  const manual = { doubt: "time" as const, kinds: ["due" as const, "test" as const], as: "due" as const };
+  const names = { companyName: "星河科技", roleName: "" };
+  const target = { applicationId: "a1" };
+  const dialog = await open((request) => request.manual?.at
+    ? recognized(target, { manual }) : { recognized: false, doubt: "time", manual: { ...manual, applications, names, target } });
+  await dialog.paste(NOTICE);
+  assert.deepEqual(dialog.buttons().slice(-3), ["取消", "交给助手识别", "保存"], "the way that works is the main button");
+  assert.equal(dialog.button("保存").props.disabled, true, "no time yet");
+
+  dialog.root.byTag("input").find((node) => node.props["data-testid"] === "notice-manual-time")!.props.onInput({ target: { value: "2026-12-29T18:00" } });
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  await settle();
+  assert.deepEqual(dialog.requests.at(-1), { text: NOTICE, target, manual: { as: "due", at: "2026-12-29T18:00" } });
+  assert.equal(dialog.button("保存").props.disabled, false);
+  await dialog.submit();
+  assert.deepEqual([dialog.saved, dialog.sent], [["u1"], []]);
 });

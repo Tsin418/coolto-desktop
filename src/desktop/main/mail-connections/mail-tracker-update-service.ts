@@ -21,7 +21,7 @@ import type { ApplicationSyncStore } from "../application-library/application-sy
 import type { InterviewProposalService } from "../tracker/interview-proposal-service.js";
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderProposalService } from "../tracker/reminder-proposal-service.js";
-import { finishedRound, interviewChange, statusSteps } from "./mail-update-changes.js";
+import { aboutTest, finishedRound, interviewChange, statusSteps } from "./mail-update-changes.js";
 import { assertNotRecorded, newSubject, reminderInput, sameTask, type UpdateSubject } from "./mail-update-records.js";
 import type { NoticeApplicationWriter } from "./notice-application-writer.js";
 import { searchTracker, type TrackerSearchResult } from "./tracker-search.js";
@@ -40,6 +40,10 @@ export interface MailTrackerUpdateSource {
   userTexts(): string[];
   /** The text was pasted as a notice, also when it reads like the user's own words. */
   pasted?: boolean;
+  /** The user typed the time themselves, so no words have to tell it. Never set for the Agent. */
+  typed?: boolean;
+  /** The day a pasted chat message was sent, as its head line says. */
+  sentOn?: string;
   /** Sees what a save is about to write, to take it back later; see NoticeUndo. */
   observe?(updateId: string): () => void;
   deviceZone: string;
@@ -79,9 +83,9 @@ export class MailTrackerUpdateService {
       ? await this.input.applications.getApplication(this.references.applicationId(value.applicationRef)) : null;
     const subject: UpdateSubject = application ?? newSubject(value.newApplication, saved, namesGiven ? null : texts);
     const { deviceZone } = this.input;
-    const reading = { texts, deviceZone, now: this.#now(), disputed: this.#dispute };
+    const reading = { texts, deviceZone, now: this.#now(), disputed: this.#dispute, typed: this.input.typed === true, sentOn: this.input.sentOn };
     const rounds = application ? await this.input.interviews.list(application.id) : [];
-    const statusPath = statusSteps(value.change, subject.status);
+    const statusPath = statusSteps(value.change, subject.status, aboutTest(value, rounds, this.references));
     const interview = interviewChange(value, rounds, this.references, reading);
     const finished = finishedRound(value, rounds, this.references);
     const { deadline, notes: deadlineNotes } = value.deadline
@@ -89,7 +93,7 @@ export class MailTrackerUpdateService {
     const clearPendingConfirmation = value.change === "application_confirmed" && subject.pendingConfirmation;
     if (application && !withTerms && statusPath.length === 0 && !interview && !finished && !deadline && !clearPendingConfirmation) {
       throw new Error(deadlineNotes.includes("deadline_passed")
-        ? "原文里的截止时间已经过去，没有需要更新的内容" : "「投递与面试」里已经是这个状态，没有需要更新的内容");
+        ? "这个截止时间已经过去，没有需要更新的内容" : "「投递与面试」里已经是这个状态，没有需要更新的内容");
     }
     const clashes = interview ? clashLines({ applications: saved, interviews: await this.input.interviews.list() },
       { ...interview.next, scheduledAt: interview.next.scheduledAt ?? null, durationMinutes: interview.next.durationMinutes ?? null },
@@ -214,7 +218,7 @@ export class MailTrackerUpdateService {
   /** "明天" in a message that does not say when it was sent. */
   #undated(source: NoticeSource, texts: string[], value: MailUpdateInput): MailUpdateNote[] {
     const today = wallTimeOf(new Date(this.#now()).toISOString(), this.input.deviceZone).slice(0, 10);
-    return source === "message" && [value.interview?.timeQuote, value.deadline?.timeQuote].some((quote) =>
+    return source === "message" && !this.input.sentOn && !this.input.typed && [value.interview?.timeQuote, value.deadline?.timeQuote].some((quote) =>
       quote && this.#sourceOf(requireQuote(texts, quote, "timeQuote ")) === "message" && countsFromToday(quote, today))
       ? ["day_from_today"] : [];
   }

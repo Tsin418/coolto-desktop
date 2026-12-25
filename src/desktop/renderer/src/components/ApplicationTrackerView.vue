@@ -148,7 +148,8 @@ function prepareInterview(): void {
     </div>
 
     <ApplicationStatsBar :applications="tracker.applications.value"
-      :events="overview.snapshot.value.statusEvents" :interviews="overview.snapshot.value.interviews" />
+      :events="overview.snapshot.value.statusEvents" :interviews="overview.snapshot.value.interviews"
+      :reminders="overview.snapshot.value.reminders" />
     <TrackerViewToolbar v-model:view="activeView" v-model:order="order"
       :selecting="Boolean(selection.ids.value)" @select="toggleSelecting"
       :importing="sheetBusy()" :empty="!tracker.applications.value.length"
