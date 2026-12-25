@@ -7,6 +7,7 @@ import {
 } from "./posting-employer.js";
 import { isEmployerName } from "./employer-words.js";
 import { readShortLine, SKILL, type ShortLine } from "./posting-short-line.js";
+import { isNoEmployer, isNoPlace } from "./not-a-name.js";
 import { signedEmployer } from "./posting-signature.js";
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
 import { englishPlace } from "./posting-place-en.js";
@@ -34,6 +35,7 @@ const FULL_PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|(?:work |jo
 const RECRUITING = /^(?:[【\[（(]?(?:急招|急聘|诚聘|诚招|招聘|直招|热招|内推|社招|校招|高薪(?:诚)?聘|re|fwd?|subject|主题|转发)[】\]）)]?[|｜:：\s!！]*)+/iu;
 /** A name that ends as employers' names do; "朋友公司" or "我们团队" do not. */
 const EMPLOYER_NAME = /^(?!.*(?:某|我们|朋友|客户))[\p{Script=Han}A-Za-z]{0,14}(?:科技|网络|软件|信息|智能|传媒|文化|教育|银行|证券|保险|基金|资本|医疗|汽车|能源|集团)$/u;
+const COLUMN = /^(?:学历|专业|任职|岗位|职位|招聘|年龄)(?:要求|人数|名称|类别|性质)$/u;
 const HEADCOUNT = /\s*(?:[一二两三四五六七八九十\d]+|若干)\s*[名人]$/u;
 
 /** The employer a text names under a label, as the company box beside a posting does. */
@@ -53,8 +55,11 @@ export function readJdTextHints(rawText: string): JdTextHints {
   const stated = companyOf(lines, head, only) ?? short?.employer;
   const joined = stated || !only ? undefined : joinedEmployer(only);
   const title = joined?.role ?? only;
-  const company = stated ?? joined?.employer ?? (writesForSomebody(lines) ? undefined : signedEmployer(lines) ?? loneName(head));
-  const location = placeOf(lines, head) ?? short?.place;
+  const found = stated ?? joined?.employer ?? (writesForSomebody(lines) ? undefined : signedEmployer(lines) ?? loneName(head));
+  // A page's own words can stand where a name would.
+  const company = found && !isNoEmployer(found) && !(title && found.includes(title)) ? found : undefined;
+  const place = placeOf(lines, head) ?? short?.place;
+  const location = place && !isNoPlace(place) ? place : undefined;
   const sourceUrl = /https?:\/\/[^\s<>"'，。；）)】]+/iu.exec(rawText)?.[0];
   return {
     ...(title ? { title } : {}), ...(company ? { company } : {}),
@@ -97,7 +102,8 @@ function headOf(lines: readonly string[]): string[] {
 }
 
 function titlesOf(lines: readonly string[], head: readonly string[]): string[] {
-  const named = labelled(lines, TITLE, FULL_TITLE).filter((value) => value.length <= 100 && !/[。！？!?]|\.$/u.test(value));
+  // Under "职位名称" of a table stands the next column's heading, not a job.
+  const named = labelled(lines, TITLE, FULL_TITLE).filter((value) => value.length <= 100 && !/[。！？!?]|\.$/u.test(value) && !COLUMN.test(value));
   if (named.length) return named;
   // A numbered role is one of several openings, not the title of this one.
   const found = head.flatMap((line, index) => hasBullet(line) && listsRoles(lines) ? [] : rolesIn(line).filter((role) => !SKILL.test(role)).map((role) => ({
@@ -116,6 +122,8 @@ function listsRoles(lines: readonly string[]): boolean {
 /** The job a line names, by a label or by nothing but its title. */
 export function titleOnLine(line: string): string | undefined {
   if (!line.trim() || line.length > 120) return undefined;
+  // "Role Responsibilities: What you'll do" heads a part; it labels no title.
+  if (/^\s*(?:role|position|job) (?:responsibilities|requirements)\s*[:：]/iu.test(line)) return undefined;
   const text = line.replace(/^\s*#{1,6} +/u, "").replace(/\*\*/gu, "")
     .replace(/^\s*[【\[（(]?(?:岗位|职位|job|position|role) ?[一二三四五六七八九十\d]{1,3}[】\]）)]?\s*[、.．:：]?\s*/iu, "").trim();
   const [named] = labelled([text], TITLE, undefined);
@@ -133,7 +141,8 @@ function rolesIn(line: string): string[] {
   // "【后端开发工程师】星河科技" names the job first and the company behind it.
   const marked = /^【([^】]{2,60})】/u.exec(text)?.[1]?.trim();
   if (marked && isRoleName(marked)) return [marked];
-  if (/女士|先生|\bHR\b|·\s*招聘/u.test(text)) return [];
+  // A long row of bars is a menu of categories.
+  if (/女士|先生|\bHR\b|·\s*招聘/u.test(text) || text.split(/[|｜]/u).length >= 5) return [];
   return text.split(/[|｜]/u).map((part) => {
     const role = withoutFacts(part);
     // A title is copied as it stands: "(12-month contract)" inside it is part of it.

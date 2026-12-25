@@ -9,7 +9,7 @@ export type PostingHeading = PostingSection | "container" | "field";
 const HEADINGS: ReadonlyArray<readonly [PostingHeading, RegExp]> = [
   ["preferred", /^(?:加分项?|加分条件|优先(?:条件|项|考虑)?|有以下.{0,6}(?:优先|加分)|nice[\s-]to[\s-]haves?|preferred(?: qualifications| skills| experience| requirements)?|bonus(?: points)?(?: if you(?: have)?)?|(?:it'?s )?a plus|desirable|(?:it would be |even )?(?:great|better) if you(?: have)?|extra credit)$/iu],
   ["container", /^(?:(?:岗位|职位|工作)?(?:描述|介绍|详情|信息)|(?:full )?job (?:description|details)|about the (?:job|role|position|opportunity)|关于(?:本|这个|该)?(?:岗位|职位)|(?:the|role|job|position) (?:role|overview|summary))$/iu],
-  ["required", /^(?:(?:岗位|职位|任职|入职|工作|能力|技能|基本|硬性|条件|应聘|招聘|核心|主要)?(?:要求|资格|条件|职责|内容|任务)(?:描述|说明)?|(?:岗位|职位|工作)(?:职责|内容)(?:及|与|和)(?:任职)?要求|你(?:需要(?:具备)?|将负责|将会?做什么|要做(?:的事?|什么)|的(?:职责|工作))|(?:我们)?(?:希望|期待)你(?:具备|是|有)?|关于你|(?:key |main |your |job |minimum |basic |required |essential |core )*(?:requirements|responsibilities|qualifications|skills|duties|tasks|experience|education)(?: (?:and|&) (?:requirements|responsibilities|qualifications|skills|duties|experience))?|what you(?:'ll| will) (?:do|bring|need|own|be doing)|in this role,? you(?:'ll| will)|you(?:'ll| will| have| bring)|(?:what|who) (?:we're|we are) (?:looking for|seeking)|(?:what|who) we (?:look for|seek|need|want|expect)|what you have|about you|your (?:profile|background)|who you are|must[\s-]haves?|you might be a (?:good|great) fit if(?: you)?)$/iu],
+  ["required", /^(?:(?:岗位|职位|任职|入职|工作|能力|技能|基本|硬性|条件|应聘|招聘|核心|主要)?(?:要求|资格|条件|职责|内容|任务)(?:描述|说明)?|(?:岗位|职位|工作)(?:职责|内容)(?:及|与|和)(?:任职)?要求|你(?:需要(?:具备)?|将负责|将会?做什么|要做(?:的事?|什么)|的(?:职责|工作))|(?:我们)?(?:希望|期待)你(?:具备|是|有)?|关于你|(?:key |main |your |job |minimum |basic |required |essential |core )*(?:requirements|responsibilities|qualifications|skills|duties|tasks|experience|education)(?: (?:and|&) (?:requirements|responsibilities|qualifications|skills|duties|experience))?|what you(?:'ll| will) (?:do|bring|need|own|be doing)|in this role,? you(?:'ll| will)|you(?:'ll| will| have| bring)|(?:what|who) (?:we're|we are) (?:looking for|seeking)|(?:what|who) we (?:look for|seek|need|want|expect|require)|this (?:challenge|role|job) is (?:perfect )?for you if(?: you)?|(?:role|position|job) (?:requirements|responsibilities)|what you have|about you|your (?:profile|background)|who you are|must[\s-]haves?|you might be a (?:good|great) fit if(?: you)?)$/iu],
   ["other", /^(?:(?:公司|企业|单位)(?:介绍|简介|福利|信息|基本信息|概况)|工商信息|关于我们|团队(?:介绍|简介|氛围)|(?:薪资|薪酬|员工)?福利(?:待遇)?|薪资(?:待遇|范围|福利)?|薪酬(?:待遇|范围)?|(?:职位|岗位|公司)(?:亮点|诱惑|优势|标签)|我们(?:能)?(?:提供|给你)(?:什么)?|你(?:将|会|能|可以)?(?:得到|获得|收获)(?:什么|的)?|(?:其他|其它|补充)(?:信息|说明)|(?:联系|投递|应聘|报名)方式|(?:面试|招聘|应聘)流程|职位发布者|(?:相似|相关|更多|推荐|热门|其他|在招)(?:职位|岗位)|看过.{0,12}还看了|about (?:us|the (?:company|team|employer))|(?:our |the |employee )?(?:benefits|perks)(?: (?:and|&) (?:benefits|perks|compensation))?|what (?:we|you'll) (?:offer|get)|what's in it for you|why (?:join )?(?:us|[\p{L}\p{N}. ]{2,30})\??|(?:pay|salary|compensation)(?: range| (?:and|&) benefits)?|total rewards|our (?:values|culture|mission|team|benefits)|(?:our )?(?:interview|hiring) process|how to apply|equal (?:employment )?opportunity.*|(?:similar|related|more|other) jobs(?: .{1,30})?|people also viewed|meet the (?:hiring )?team|profile insights)$/iu],
   ["field", /^(?:(?:工作|上班|办公|面试)(?:地点|地址|时间|城市)|职能类别|关键[字词]|(?:职位|岗位)(?:类别|编号|性质| ?id)|所属部门|汇报对象|招聘人数|发布(?:日期|时间)|(?:截止|成立)日期|法定代表人|(?:简历)?投递(?:邮箱)?|简历投递|联系(?:人|电话)|(?:电子)?邮箱|(?:语言|行业|年龄|性别)要求|job type|employment type|work (?:location|setting)|shift(?: and schedule)?|schedule|location|seniority level|job function|industries|pay|department|report(?:s|ing) to)$/iu],
 ];
@@ -51,7 +51,7 @@ const EN_SENTENCE = /[.!?:;]$|\b(?:we|you|your|our|us|is|are|will|the|to|as|this
 
 /** A heading without its marks, in one or in two languages ("岗位职责 Responsibilities"). */
 export function headingKind(value: string): PostingHeading | undefined {
-  const name = value.replace(/’/gu, "'").replace(/^[\s#*【\[「<]+|[\s*】\]」>:：]+$/gu, "").trim();
+  const name = value.replace(/’/gu, "'").replace(/^[\s#*【\[「<]+|[\s*】\]」>:：!！]+$/gu, "").trim();
   if (!name || name.length > 60) return undefined;
   const known = (text: string) => HEADINGS.find(([, pattern]) => pattern.test(simplified(text)))?.[0];
   const whole = known(name);
@@ -80,11 +80,14 @@ export function withoutFacts(line: string): string {
 /** "Improve developer tooling" is a duty: titles do not go on in small letters after such a verb. */
 const EN_DUTY = /^(?:Improve|Operate|Build|Maintain|Support|Mentor|Partner|Help|Work|Drive|Own|Manage|Create|Develop|Write|Run|Ship|Collaborate|Coordinate|Assist) [a-z]/u;
 
+/** "Experience building internal tools for developers" asks for something; "Experience Designer" is a job. */
+const EN_ASKED = /^(?:Experienced? (?:in|with|building|of|as)|Familiarity with|Proficiency (?:in|with)|Ability to|Knowledge of|Demonstrated|Track record)\b/u;
+
 export function isRoleName(value: string): boolean {
   if (value.length < 2 || value.length > 80 || /[。！？；!?;]/u.test(value)) return false;
   if (/\p{Script=Han}/u.test(value)) {
     const han = simplified(value).replace(/\s+[A-Za-z][A-Za-z /&-]*$/u, "");
-    return han.length <= 30 && !/[，,：:]/u.test(han) && ZH_ROLE.test(han);
+    return han.length <= 30 && !/[，,：:]|^(?:工作)?人员$/u.test(han) && ZH_ROLE.test(han);
   }
-  return /^[A-Z]/u.test(value) && value.split(/\s+/u).length <= 10 && EN_ROLE.test(value) && !EN_SENTENCE.test(value) && !EN_DUTY.test(value);
+  return /^(?:[A-Z]|[a-z][A-Z])/u.test(value) && !EN_ASKED.test(value) && value.split(/\s+/u).length <= 10 && EN_ROLE.test(value) && !EN_SENTENCE.test(value) && !EN_DUTY.test(value);
 }

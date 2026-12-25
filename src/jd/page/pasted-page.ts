@@ -7,6 +7,7 @@ import { payInPosting } from "../../apply/posting-delivery.js";
 import { isPageButton, isRoleName, headingKind } from "../posting-vocabulary.js";
 import { isOtherJobsHeading, splitPostings } from "../several-postings.js";
 import { simplified } from "../posting-traditional.js";
+import { headLayout } from "./head-layouts.js";
 import { pastedNames } from "./pasted-page-names.js";
 
 export interface PastedJob {
@@ -19,7 +20,7 @@ export interface PastedJob {
 }
 
 /** Words that only a job description heads a part with; a resume has "经历" and "Skills". */
-const JD_HEADING = /职责|要求|任职|职位描述|岗位描述|职位详情|岗位详情|职位介绍|岗位介绍|职位信息|岗位信息|工作内容|responsibilit|requirement|qualification|job description|about the (?:job|role|position)|what (?:you|we)|who you are/iu;
+const JD_HEADING = /^the role$|职责|要求|任职|职位描述|岗位描述|职位详情|岗位详情|职位介绍|岗位介绍|职位信息|岗位信息|工作内容|responsibilit|requirement|qualification|job description|about the (?:job|role|position)|what (?:you|we)|who you are/iu;
 /** Nothing of the job comes after these. */
 const END = /^(?:(?:相似|相关|推荐|热门|更多|其他|其它|在招)(?:的)?(?:职位|岗位|实习|工作)(?:推荐)?|(?:看过|浏览过).{0,14}(?:还看了|还投了).*|猜你喜欢.*|为你推荐.*|(?:boss ?)?(?:直聘)?安全提示|温馨提示.*|求职安全.{0,6}|竞争力分析|职位发布者|工商信息|公司基本信息|营业执照.*|more jobs|jobs you may (?:like|be interested in)|people also viewed|similar (?:jobs|searches|roles)|report (?:this )?job|set (?:job )?alert.*|apply for this (?:job|position|role)|powered by.*)(?:[:：].*)?$/iu;
 const FOOTER = /©|版权所有|ICP\s*[备证]|公网安备|^copyright\b/iu;
@@ -42,7 +43,11 @@ export function isDescriptionHeading(line: string): boolean {
 export function readPastedPage(text: string): PastedJob | undefined {
   const lines = text.replace(/\r\n?/gu, "\n").replace(/[\u00a0\u3000]/gu, " ").replace(/[\u200b-\u200d\ufeff]/gu, "")
     .split("\n").map((line) => line.trim()).filter(Boolean);
-  const start = lines.findIndex((line, index) => isDescriptionHeading(line) && !isTab(lines, index) && !isPageTitle(lines, index));
+  // "职位信息" of a menu above the job's name heads no description.
+  const layout = headLayout(lines);
+  const headed = (after: number) => lines.findIndex((line, index) => index > after && isDescriptionHeading(line) && !isTab(lines, index) && !isPageTitle(lines, index));
+  const below = layout?.strong ? headed(layout.at) : -1;
+  const start = below < 0 ? headed(-1) : below;
   if (start < 0) return undefined;
   const closedAt = lines.findIndex((line, index) => index < start && line.length <= 60 && CLOSED.test(simplified(line)));
   // Below a closed job, what is described after "other jobs" is another one.
@@ -52,7 +57,7 @@ export function readPastedPage(text: string): PastedJob | undefined {
   const names = pastedNames(lines, Math.min(start, others), others);
   const from = names.titleAt ?? Math.max(0, start - LEADING_LINES);
   // A page shows menus above the job or other things below it; a copied description shows neither.
-  if (!(from >= LEADING_LINES && start <= from + MAX_BEFORE_HEADING) && end === lines.length) return undefined;
+  if (!(from >= LEADING_LINES && start <= from + MAX_BEFORE_HEADING) && !layout?.strong && end === lines.length) return undefined;
   const first = names.titleAt === undefined ? from : from + 1;
   // What stands above the description under such a name is a tab, not a part of the job.
   const body = lines.slice(first, end).filter((line, index) => !isFurniture(line)

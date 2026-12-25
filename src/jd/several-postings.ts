@@ -20,7 +20,7 @@ const MAX_SHARED_LENGTH = 600;
 const MAX_HEADING_LENGTH = 200;
 /** "猎头Amy 10:22", "王HR 昨天 21:15": who sent a message and when, in a copied chat. */
 const SENDER = /^[\p{L}\p{N}_\-· ]{1,20}[\s:：]+(?:(?:\d{4}[-/年.])?\d{1,2}[-/月.]\d{1,2}日?\s+|(?:昨天|今天|前天|上午|下午|(?:星期|周).)\s*)*\d{1,2}:\d{2}(?::\d{2})?$/u;
-const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
+const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:校招|社招|实习|职位|岗位|文章)推荐|(?:推荐阅读|相关文章|热门文章)|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
 
 const BULLET = /^\s*[-•·●*]\s/u;
 /** A line that says how to send the application, not what a job asks for. */
@@ -59,7 +59,7 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
     next = at;
     return true;
   }).reverse();
-  if (new Set(jobs.map(({ title }) => title)).size < 2) return [];
+  if (new Set(jobs.map(({ title }) => shortened(title))).size < 2) return [];
   const start = jobs[0]!.at;
   const above = lines.slice(0, start).join("\n").trim();
   // Duties and requirements above the first name are a job whose name was not recognized. It must
@@ -74,6 +74,11 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
   const parts = jobs.map(({ title }, index) => ({ title,
     text: [sharedWith(shared, blocks[index]!.shared), owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
   return [...(unnamed ? [{ title: nameOf(above.split("\n", 1)[0]!), text: above }] : []), ...parts].slice(0, MAX_PARTS);
+}
+
+/** "Vice President, …" and "VP, …" name one job. */
+function shortened(title: string): string {
+  return title.toLowerCase().replace(/vice president/gu, "vp").replace(/senior/gu, "sr").replace(/[.,\s]+/gu, " ").trim();
 }
 
 export function sharedOf(above: string): string {

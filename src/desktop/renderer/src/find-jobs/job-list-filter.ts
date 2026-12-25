@@ -1,3 +1,4 @@
+import { COMPANY_SITE } from "../../../../job-search/types.js";
 import type { FoundJobView } from "../../../shared/types.js";
 import { paysEnough } from "./found-job-pay.js";
 
@@ -22,6 +23,12 @@ export function shownJobs(jobs: readonly FoundJobView[], filter: JobListFilter, 
     // A job without a date or without stated years stays: hiding it would look as if it was gone.
     (!since || !job.updatedAt || Date.parse(job.updatedAt) >= since) && (job.years === null || job.years <= most) &&
     paysEnough(job, filter.pay));
+}
+
+/** A followed company is read whole, so what meets only a part of the words is set apart. Public sources stay as they are. */
+export function apartFromPartial(jobs: readonly FoundJobView[]): { listed: FoundJobView[]; partial: FoundJobView[] } {
+  const part = (job: FoundJobView) => job.sourceName === COMPANY_SITE && !job.alsoOn.length && (job.match === "partly" || job.match === "text");
+  return { listed: jobs.filter((job) => !part(job)), partial: jobs.filter(part) };
 }
 
 export type Narrowing = "updated" | "years" | "pay" | "source";
