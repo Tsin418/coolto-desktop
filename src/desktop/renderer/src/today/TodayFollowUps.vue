@@ -89,7 +89,7 @@ function change(key: keyof FollowUpDays, event: Event): void {
       </div>
       <div class="today-actions">
         <button type="button" class="small-secondary-button" data-testid="today-imported" :aria-expanded="unfolded"
-          @click="unfolded = !unfolded">{{ unfolded ? $t('收起') : $t('点开看看') }}</button>
+          @click="all = unfolded = !unfolded">{{ unfolded ? $t('收起') : $t('点开看看') }}</button>
       </div>
     </li>
     <template #more>

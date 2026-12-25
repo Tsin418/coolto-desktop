@@ -21,7 +21,9 @@ const failure = shallowRef<string>();
 async function look(): Promise<void> {
   if (saved.value) return;
   const overview = await desktopApi.tracker.overview().catch(() => undefined);
-  if (overview) interview.value = interviewToHintAt(overview.interviews, Date.now());
+  if (!overview) return;
+  interview.value = interviewToHintAt(overview.interviews, Date.now());
+  lengthMissing.value &&= !interview.value?.durationMinutes;
 }
 useTrackerLiveRefresh(look);
 onMounted(look);
@@ -55,7 +57,7 @@ function close(): void {
 </script>
 
 <template>
-  <section v-if="interview" class="profile-sync-banner shell-notice" role="status" data-testid="reminder-hint">
+  <section v-if="interview" class="profile-sync-banner shell-notice reminder-hint" role="status" data-testid="reminder-hint">
     <BellRing class="profile-sync-banner-icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
     <span class="profile-sync-banner-title">{{ failure ?? (saved ? $t('日历文件已保存。')
       : lengthMissing ? $t('先填上面试时长，才能存到日历。') : $t('面试记下了。Coolto 开着时才会提醒。')) }}</span>

@@ -69,7 +69,7 @@
 .sheet-table th.sheet-col-status { width: 136px; }
 .dialog-card .sheet-table input:not([type="checkbox"]), .dialog-card .sheet-table select { width: 100%; min-width: 0; }
 .sheet-virtual { display: block; padding: 7px 8px 0; }
-.sheet-table th small.sheet-guessed { color: var(--text); font-weight: 500; }
+.sheet-table th small.sheet-guessed { overflow: visible; color: var(--text); font-weight: 500; white-space: normal; }
 .sheet-table td small.sheet-offer { overflow: visible; color: var(--text); white-space: normal; }
 .sheet-note span { display: block; padding: 6px 4px 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .sheet-note span.blocking { color: var(--danger); }
