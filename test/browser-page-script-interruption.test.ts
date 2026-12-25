@@ -57,6 +57,30 @@ for (const withFrame of [false, true]) {
   });
 }
 
+test("a script ends at once when the page it runs in is replaced by another", BOUND, async () => {
+  const contents = new HungContents(true);
+  const pending = executeInSameOriginFrames(contents as never, "1");
+  setTimeout(() => contents.emit("did-navigate"), 30);
+  await assert.rejects(pending, /页面已经换了/u);
+  assert.equal(contents.listenerCount("did-navigate"), 0);
+});
+
+test("a script that Electron keeps back until the page has loaded is not given up", BOUND, async () => {
+  const contents = new HungContents();
+  contents.isLoadingMainFrame = () => true;
+  contents.executeJavaScript = () => new Promise((resolve) => { setTimeout(() => resolve("read"), 60); });
+  const pending = executeInSameOriginFrames<string>(contents as never, "1");
+  setTimeout(() => contents.emit("did-navigate"), 20);
+  assert.equal((await pending)[0]?.value, "read");
+});
+
+test("waiting for a text goes on in the page that comes next", BOUND, async () => {
+  const contents = new HungContents();
+  const pending = waitForBrowserCondition(contents as never, { kind: "text", value: "完成", timeoutMs: 3000 });
+  setTimeout(() => { contents.executeJavaScript = async () => true; contents.emit("did-navigate"); }, 30);
+  assert.ok(await pending < 1000);
+});
+
 test("page script rejects when the run is aborted", BOUND, async () => {
   const contents = new HungContents(true);
   const ac = new AbortController();

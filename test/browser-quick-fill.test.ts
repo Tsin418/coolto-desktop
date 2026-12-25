@@ -146,6 +146,23 @@ test("a page that is loaded anew while it is filled is filled again, and only wh
   assert.equal(made.reviews.length, 1);
 });
 
+test("a page loaded anew before anything was filled is not taken for a form that asks for nothing known", async () => {
+  // The first write is lost with the page, and so is the reading that comes with the click.
+  const fields = [field("a1", "姓名"), field("b1", "邮箱")];
+  let loads = 0;
+  const made = setup(fields, false, (_fillId, value) => {
+    if (!loads) { loads += 1; fields.splice(0, 2, field("a2", "姓名"), field("b2", "邮箱")); throw new Error("页面已经换了"); }
+    return value;
+  });
+  const read = made.operator.tagElements.bind(made.operator);
+  let reads = 0;
+  made.operator.tagElements = async () => { reads += 1; if (reads === 1) throw new Error("页面已经换了"); return read(); };
+  await made.start();
+  assert.deepEqual(fields.map((item) => item.currentValue), ["林晓然", "xiaoran@example.com"]);
+  assert.equal(made.reviews.length, 1);
+  assert.deepEqual(made.told, []);
+});
+
 test("a box drawn anew with its value stays on the list to check", async () => {
   const fields = [field("a1", "姓名"), field("b1", "邮箱")];
   const made = setup(fields, false, (fillId, value) => {

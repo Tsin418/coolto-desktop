@@ -3,7 +3,7 @@ import type { WebContents, WebFrameMain } from "electron";
 /** Upper bound for one page script when the caller gives none (a stuck page never answers). */
 export const DEFAULT_PAGE_SCRIPT_TIMEOUT_MS = 15_000;
 
-export type PageScriptInterruption = "closed" | "crashed" | "timeout" | "aborted";
+export type PageScriptInterruption = "closed" | "crashed" | "replaced" | "timeout" | "aborted";
 
 export class PageScriptInterruptedError extends Error {
   public constructor(
@@ -25,7 +25,7 @@ export interface PageScriptOptions {
 /**
  * Runs a page script (`userGesture` true, like every caller before) and always settles.
  * Electron leaves `executeJavaScript` pending forever when the tab is destroyed, the
- * renderer dies, or the page is stuck in a loop; pi-agent-core then waits on the tool
+ * renderer dies, another page is loaded, or the page is stuck in a loop; pi-agent-core then waits on the tool
  * without looking at its abort signal, so Stop could not end the run.
  */
 export function runPageScript<T>(
@@ -40,6 +40,8 @@ export function runPageScript<T>(
       return;
     }
     const timeoutMs = Math.max(0, options.timeoutMs ?? DEFAULT_PAGE_SCRIPT_TIMEOUT_MS);
+    // Electron keeps a script for a page that is still loading back until it is there.
+    const isStarted = Boolean(options.frame) || !contents.isLoadingMainFrame?.();
     let done = false;
     const finish = (settle: () => void) => {
       if (done) return;
@@ -48,16 +50,19 @@ export function runPageScript<T>(
       // Test doubles may be plain objects; real WebContents are always EventEmitters.
       contents.removeListener?.("destroyed", onDestroyed);
       contents.removeListener?.("render-process-gone", onGone);
+      contents.removeListener?.("did-navigate", onReplaced);
       options.signal?.removeEventListener("abort", onAbort);
       settle();
     };
     const fail = (error: unknown) => finish(() => reject(error));
     const onDestroyed = () => fail(interruption("closed"));
     const onGone = () => fail(interruption("crashed"));
+    const onReplaced = () => fail(interruption("replaced"));
     const onAbort = () => fail(interruption("aborted"));
     const timer = setTimeout(() => fail(interruption("timeout", timeoutMs)), timeoutMs);
     contents.on?.("destroyed", onDestroyed);
     contents.on?.("render-process-gone", onGone);
+    if (isStarted) contents.on?.("did-navigate", onReplaced);
     options.signal?.addEventListener("abort", onAbort, { once: true });
     try {
       const target = options.frame ?? contents;
@@ -91,6 +96,8 @@ function interruption(
       return new PageScriptInterruptedError(reason, "浏览器标签页已关闭，页面脚本未完成");
     case "crashed":
       return new PageScriptInterruptedError(reason, "浏览器标签页已崩溃，请重新加载页面后再试");
+    case "replaced":
+      return new PageScriptInterruptedError(reason, "页面已经换了，刚才这一步没有做完");
     case "aborted":
       return new PageScriptInterruptedError(reason, "浏览器操作已取消");
     case "timeout":

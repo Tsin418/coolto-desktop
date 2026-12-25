@@ -27,7 +27,9 @@ export interface QuickFillResult {
 export async function quickFill(
   operator: QuickFillOperator, facts: KnownFacts, ready = async (): Promise<boolean> => operator.checkWriteAccess().ok,
 ): Promise<QuickFillResult> {
-  let fields = await operator.tagElements();
+  let fields = await operator.tagElements().catch(() => []);
+  if (!fields.length) fields = await fieldsNow(operator, fields);
+  if (!fields.length) throw new Error("no_fields");
   const filled = new Map<string, string>();
   const takeBack = async (fillIds: string[]): Promise<void> => {
     for (const fillId of fillIds) {
@@ -62,7 +64,7 @@ export async function quickFill(
     const lost = [...filled].filter(([fillId, shown]) => !fields.some((field) => field.fillId === fillId || field.currentValue === shown));
     await takeBack([...other, ...lost.map(([fillId]) => ({ fillId }))].map(({ fillId }) => fillId));
     if (other.length) fields = await operator.tagElements().catch(() => fields);
-    if (!lost.length) break;
+    if (!lost.length && fields.some(({ fillId }) => asked.has(fillId))) break;
   }
   return { filled: filled.size, ...stillEmpty(fields) };
 }

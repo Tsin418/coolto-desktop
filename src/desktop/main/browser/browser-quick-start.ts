@@ -52,9 +52,10 @@ export class BrowserQuickStart {
     if (run !== this.#run) return { chat: false };
     // The user stopped, or left the form: nothing goes on by itself.
     const over = consent.refusal() !== undefined || !operator.checkWriteAccess().ok;
-    if (!over && result && (!connected || !result.forAssistant)) {
-      if (operator.getFillLog().length) await this.#review(operator, result.empty);
-      else this.ports.tell("local_none", result.empty.map(({ label }) => label));
+    if (!over && (!connected || result && !result.forAssistant)) {
+      const empty = result?.empty ?? [];
+      if (operator.getFillLog().length) await this.#review(operator, empty);
+      else this.ports.tell("local_none", empty.map(({ label }) => label));
       consent.runEnded(LOCAL_FILL, false, undefined, "quiet");
       return { chat: false };
     }
