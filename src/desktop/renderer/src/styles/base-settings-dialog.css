@@ -1,6 +1,11 @@
-/* Settings dialog */
+/* Settings dialog; the window's own buttons stay above it. */
 .settings-dialog-backdrop {
   z-index: 60;
+}
+
+/* Its shortcut also works in another dialog, which must not hide it. Menus are at 130. */
+body:has(:is(.dialog-backdrop, .resume-picker-backdrop):not(.settings-dialog-backdrop, .settings-dialog-backdrop *)) .settings-dialog-backdrop {
+  z-index: 125;
 }
 
 .settings-dialog {

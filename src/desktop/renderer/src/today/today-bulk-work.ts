@@ -89,7 +89,7 @@ export async function giveUpWork(applications: readonly ApplicationRecord[]): Pr
   const steps: (() => Promise<unknown>)[] = [];
   const { saved, failed, failure } = await each(applications, async (item) => {
     await transition(item.id, "no_response");
-    steps.push(() => transition(item.id, item.status, true));
+    steps.push(() => transition(item.id, item.status, "no_response"));
   });
   if (!saved.length) throw failure;
   return {

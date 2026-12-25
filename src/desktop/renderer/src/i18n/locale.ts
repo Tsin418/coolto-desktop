@@ -40,6 +40,7 @@ import { fillMessages } from "./catalog-fill.js";
 import { stepsMessages } from "./catalog-steps.js";
 import { fillPadMessages } from "./catalog-fill-pad.js";
 import { oldPageNameMessages } from "./catalog-old-page-names.js";
+import { togetherMessages } from "./catalog-together.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -109,6 +110,7 @@ const messages: Record<string, string> = {
   ...fillMessages,
   ...stepsMessages,
   ...fillPadMessages,
+  ...togetherMessages,
 };
 let storageListening = false;
 

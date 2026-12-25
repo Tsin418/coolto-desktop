@@ -32,7 +32,7 @@ export const fillPadMessages: Record<string, string> = {
   "项目名称": "Project name",
   "担任角色": "Your role",
   "所在单位": "Organization",
-  "这条投递记录之后改过了，要删除请到「投递」里处理": "This application was changed since. To delete it, go to Applications",
+  "这条投递记录之后改过了，要删除请到「投递与面试」里处理": "This application was changed since. To delete it, go to Applications",
   "岗位已经换了，请再核对一次": "The job has changed. Please check again",
   "这一项已经改过了，请重试": "This item has changed. Please try again",
 };

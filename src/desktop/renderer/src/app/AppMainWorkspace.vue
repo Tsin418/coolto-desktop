@@ -16,7 +16,7 @@ import type { AppShell } from "./use-app-shell";
 
 const props = defineProps<{ shell: AppShell }>();
 const {
-  activeView, agentTaskFocusRequest, closeTracker, current, desktopApi, importResume,
+  activeView, agentTaskFocusRequest, applyingJobId, closeTracker, current, desktopApi, importResume,
   openAgentTask, openApply, openApplyQueue, openAsset, selectChat, showChat, showFindJobs, showSidebar, showTracker,
   startInterviewPrepFor, startMailUpdate, trackerContext,
 } = props.shell;
@@ -77,7 +77,7 @@ defineExpose({ confirmLeave });
       @apply="openApply"
     />
     <AppChatWorkspace v-else :shell="shell" @apply="openApply" />
-    <PasteJobHost v-if="activeView === 'today' || activeView === 'find_jobs'" :shell="shell" />
+    <PasteJobHost v-if="activeView === 'today' || activeView === 'find_jobs' || applyingJobId" :shell="shell" />
     <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
     <MailUpdateDialog v-if="notice" :api="desktopApi" :found="notice.found" @close="notice = undefined" @submit="startMailUpdate" />

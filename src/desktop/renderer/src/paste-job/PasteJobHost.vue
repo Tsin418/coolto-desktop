@@ -15,7 +15,7 @@ import "./paste-job.css";
 const SHOWN_MS = 6_000;
 
 const props = defineProps<{ shell: AppShell }>();
-const { jobsSaved, openAsset } = props.shell;
+const { activeView, closeApply, jobsSaved, openAsset } = props.shell;
 const seed = shallowRef<JdSeed>();
 const collected = ref<{ jdId: string; name: string }>();
 let saving = "";
@@ -50,8 +50,11 @@ function save(input: JdFormInput, rest: PostingPart[]): void {
   void adding.save(input, rest);
 }
 
-function openExisting(jdId: string): void {
+function look(jdId: string): void {
+  forget();
   adding.close();
+  // The panel would lie over the job; a queue keeps its place.
+  closeApply();
   openAsset("jd", jdId);
 }
 
@@ -59,23 +62,25 @@ onBeforeUnmount(forget);
 </script>
 
 <template>
-  <JobRepositoryJdDialog
-    v-if="adding.editing.value"
-    :key="adding.editing.value.parts?.length ?? 0"
-    :seed="adding.editing.value.parts ? undefined : seed"
-    :parts="adding.editing.value.parts"
-    :proposal="adding.proposal.value"
-    :busy="adding.busy.value"
-    :error="adding.error.value"
-    @close="adding.close"
-    @save="save"
-    @confirm="adding.confirm"
-    @back="adding.back"
-    @existing="openExisting"
-  />
-  <div v-if="collected" class="job-collected" role="status" data-testid="job-collected">
+  <!-- After the apply panel, which it may lie over: Escape goes to the last dialog. -->
+  <Teleport v-if="adding.editing.value" to="body">
+    <JobRepositoryJdDialog
+      :key="adding.editing.value.parts?.length ?? 0"
+      :seed="adding.editing.value.parts ? undefined : seed"
+      :parts="adding.editing.value.parts"
+      :proposal="adding.proposal.value"
+      :busy="adding.busy.value"
+      :error="adding.error.value"
+      @close="adding.close"
+      @save="save"
+      @confirm="adding.confirm"
+      @back="adding.back"
+      @existing="look"
+    />
+  </Teleport>
+  <div v-if="collected" class="job-collected" :class="{ 'in-chat': activeView === 'chat' }" role="status" data-testid="job-collected">
     <CircleCheck :size="16" aria-hidden="true" />
     <span>{{ $tf('已收下：{job}', { job: collected.name }) }}</span>
-    <button type="button" class="small-secondary-button" @click="openAsset('jd', collected.jdId); forget()">{{ $t('查看') }}</button>
+    <button type="button" class="small-secondary-button" @click="look(collected.jdId)">{{ $t('查看') }}</button>
   </div>
 </template>

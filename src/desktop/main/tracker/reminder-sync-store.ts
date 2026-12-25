@@ -55,8 +55,10 @@ export class ReminderSyncStore {
     return this.#finish(id);
   }
 
-  public async markDelivered(id: string, deliveredAt: string): Promise<Reminder> {
+  /** `shownFor`: the time it came up for. One that was moved or closed at that moment stays as it is now. */
+  public async markDelivered(id: string, deliveredAt: string, shownFor?: string): Promise<Reminder> {
     const current = await this.get(id);
+    if (shownFor && (current.status !== "scheduled" || current.remindAt !== shownFor)) return current;
     return this.update(id, {
       interviewRoundId: current.interviewRoundId, title: current.title,
       remindAt: current.remindAt, status: "delivered", deliveredAt,

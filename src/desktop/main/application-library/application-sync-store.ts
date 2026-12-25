@@ -75,6 +75,12 @@ export class ApplicationSyncStore {
     return toApplicationRecord(this.#active(id));
   }
 
+  /** False once it is deleted; one that is there but cannot be read still counts. */
+  public exists(id: string): boolean {
+    const entity = this.store.getEntity("application", id);
+    return entity !== undefined && entity.operation !== "delete";
+  }
+
   public async listReferenceOptions(): Promise<ApplicationReferenceOptions> {
     return this.assets.options();
   }
