@@ -59,3 +59,12 @@ test("a drawn select for a personal question is on the list of what the user ans
   const field = { fillId: "f", elementType: "button", role: "combobox", label: "Select your gender", text: "Select your gender", placeholder: "", required: false };
   assert.deepEqual(openFieldsOf([field] as RawFieldSummary[]).map((item) => item.personal), [true]);
 });
+
+test("one of several alike elements is called by its own words, or by the question over them", () => {
+  const chip = (text: string): MiniNode => ({ ...el("span", { class: "chip" }, text), style: { cursor: "pointer" } });
+  const labels = (...nodes: MiniNode[]) => read(...nodes).map((item) => item.label);
+  assert.deepEqual(labels(el("div", { class: "chips" }, chip("15-20K"), chip("20-30K"))), ["15-20K", "20-30K"]);
+  const cell = (cls: string, text: string, style = {}): MiniNode => ({ ...el("div", { class: cls, tabindex: "0" }, text), style });
+  assert.deepEqual(labels(el("div", {}, el("div", { class: "col" }, "出生日期"), cell("col p", "请选择", { cursor: "pointer" }))), ["出生日期"], "the name of a field may look like the field");
+  assert.deepEqual(labels(el("section", {}, el("p", {}, "期望行业"), el("div", {}, ...["游戏", "医疗"].map((text) => ({ ...chip(text), attrs: { class: "item" } }))))), ["期望行业", "期望行业"]);
+});

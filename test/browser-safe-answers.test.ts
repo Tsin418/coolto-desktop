@@ -12,7 +12,7 @@ type More = Partial<Omit<ClickTargetHint, "evidence" | "around">> & { evidence?:
 const hint = (text: string, { evidence, around, ...more }: More = {}): ClickTargetHint => ({
   tagName: "BUTTON", type: "button", typeAttribute: "button", role: null, ariaLabel: "", text, value: "", name: "", id: "", testId: "",
   title: "", href: "", className: "", download: false, inForm: false, ...more,
-  evidence: { part: "", asked: "", mates: [], picks: false, title: "", typed: 0, closes: false, filters: false, alone: "", chat: false, sends: false, near: "", rows: false, ...evidence },
+  evidence: { part: "", asked: "", mates: [], picks: false, title: "", typed: 0, closes: false, filters: false, alone: "", chat: false, sends: false, near: "", rows: false, over: "", ...evidence },
   ...(around ? { around: { typed: 0, chosen: 0, gone: false, turns: "", ...around } } : {}),
 });
 /** Both gates, as before every press. */

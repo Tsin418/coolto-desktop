@@ -1,11 +1,11 @@
-import { addressActs, requestSends } from "../../../browser/acting-address.js";
+import { addressActs, requestSends, requestTells } from "../../../browser/acting-address.js";
 import type { ClickTargetHint } from "./browser-click-target.js";
 import type { SafeWords } from "./browser-safe-words.js";
 import { bareWords, safeWordsOf } from "./browser-safe-words.js";
 
 /** Verbs that make a command of the noun after them: "确认信息", "Share profile". */
-const DOES = "确认|确定|核[对实]|同意|接受|拒绝|授权|允许|公开(?!课)|开放(?!性|式|大学|平台)|发布(?!会)|发送|提交|投递|申请|报名|同步|导入|导出|合并|覆盖|保存|取消|撤|删|清(?![华洁关算单明远真])|移除|重置|签署|签订|签收|领取|购买|支付|付款|开通|开启|关闭|启用|绑定|认证|验证|激活|邀请|分享|转发|联系|交换|获取|索取|参加|加入|订阅|关注|注销|放弃|选用|使用|立即|马上|一键|自动(?!化|驾驶|控制)";
-const DOES_EN = "submit|send|apply|accept|agree|allow|authori[sz]e|confirm|consent|share|publish|post|make|delete|remove|discard|withdraw|sync|import|export|merge|sign|claim|get|buy|pay|start|begin|join|follow|subscribe|invite|contact|message|use|enable|disable|activate|verify|connect|reveal|unlock|request|reject|decline|update|set|let";
+const DOES = "确认|确定|核[对实]|同意|接受|拒绝|授权|允许|公开(?!课)|开放(?!性|式|大学|平台|职位|岗位|时间|日|课程)|发布(?!会)|发送|提交|投递|申请|报名|同步|导入|导出|合并|覆盖|保存|取消|撤|删|清(?![华洁关算单明远真])|移除|重置|签署|签订|签收|领取|购买|支付|付款|开通|开启|关闭|启用|绑定|认证|验证|激活|邀请|分享|转发|联系(?!人|方式|地址|电话)|交换|获取|索取|参加|加入|订阅|关注|注销|放弃|选用|使用|立即|马上|一键|自动(?!化|驾驶|控制)";
+const DOES_EN = "submit|send|apply|accept|agree|allow|authori[sz]e|confirm|consent|share|publish|post|make|delete|remove|discard|withdraw|sync|import|export|merge|sign|claim|get|buy|pay|start|begin|join|follow|subscribe|invite|contact(?! (?:info|details|person))|message|use|enable|disable|activate|verify|connect|reveal|unlock|request|reject|decline|update|set|let";
 
 const COMMAND = new RegExp(`^(?:${DOES}|刷新|隐藏|解析|去(?!年|世)|我要|我想|快(?![消递餐手运充])|抢|点击|完成|结束(?!日期|时间)|开始(?!日期|时间)|启动|退出|拉黑|屏蔽(?!词)|举报(?!须知)|沟通(?!记录|能力|方式)|聊|打招呼|推荐给|预约|签约(?!主体)|续(?!航)|升级|刷新|置顶|(?:全部|一键)(?:已读|标[为记]|忽略|处理)|标[为记]|mark (?:all|as)\\b|通知(?!公告|设置)|收下|送(?!货)|寄(?!宿)|交(?![互通易大流替叉])|递(?![归增进]))` +
   `|^(?:${DOES_EN}|book|reserve|schedule|chat|call|register|log ?(?:in|out)|finish|complete|proceed|continue|next|yes|ok(?:ay)?|go|do|try|take|enter|upgrade|enroll|refer|block|report|refresh|boost|notify|hire)\\b`, "iu");
@@ -40,7 +40,7 @@ export function saysOtherwise(hint: ClickTargetHint, kinds: readonly SafeWords[]
   const code = hint.code ?? "";
   const address = addressesInCode(code).find((path) => {
     const url = new URL(path, "https://page.example").href;
-    return addressActs(url) || requestSends("POST", url);
+    return addressActs(url) || requestSends("POST", url) || requestTells("POST", url);
   });
   if (address) return address.slice(0, 60);
   const leaves = kinds.includes("leave") || kinds.includes("no");

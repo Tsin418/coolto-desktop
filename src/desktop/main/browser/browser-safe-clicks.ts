@@ -2,99 +2,27 @@ import { isArrowOnly } from "./browser-arrow-icon.js";
 import type { ClickTargetHint, PressEvidence } from "./browser-click-target.js";
 import { plainWords, readableHint, shownBy } from "./browser-click-words.js";
 import { goOnWord, turnsSomethingElse } from "./browser-go-on-words.js";
-import { moreStepsFollow, whereItLeads } from "./browser-next-step.js";
+import { whereItLeads } from "./browser-next-step.js";
+import { pressMeans } from "./browser-press-means.js";
 import { addressesSomebody, answerDoes, APART, asksFacts, choosingSends, decidesNow, setsState, speaks, whyNotTick } from "./browser-safe-answers.js";
+import { BOOKS, readText, SENDS, type SafeKind } from "./browser-safe-here.js";
 import { linkSays } from "./browser-safe-links.js";
 import { readsAsCommand, saysOtherwise } from "./browser-safe-names.js";
-import { asksFor, bareWords, saysPerson, safeWordsOf, type SafeWords } from "./browser-safe-words.js";
+import { headsADecision, touches, yesTellsAFact } from "./browser-safe-touches.js";
+import { asksFor, bareWords, safeWordsOf, type SafeWords } from "./browser-safe-words.js";
 
 export { decidesNow } from "./browser-safe-answers.js";
-
-/** What a press the assistant may do is for. The kind also says what the page may do right after it. */
-export type SafeKind = "answer" | "look" | "undo" | "file" | "link" | "go-on";
+export type { SafeKind } from "./browser-safe-here.js";
 export type SafeClick = { kind: SafeKind; /** Where the link leads. */ to?: string } | { kind: null; why: string };
 
-const EMPTY: PressEvidence = { part: "", asked: "", mates: [], picks: false, title: "", typed: 0, closes: false, filters: false, alone: "", chat: false, sends: false, near: "", rows: false };
+const EMPTY: PressEvidence = { part: "", asked: "", mates: [], picks: false, title: "", typed: 0, closes: false, filters: false, alone: "", chat: false, sends: false, near: "", rows: false, over: "" };
 const PARTS: Record<Exclude<PressEvidence["part"], "">, SafeKind> = {
-  choice: "answer", answer: "answer", entry: "answer", field: "answer", day: "answer",
+  choice: "answer", answer: "answer", entry: "answer", pick: "answer", field: "answer", day: "answer",
   page: "look", tab: "look", fold: "look", filter: "look", card: "look",
 };
 /** What a card in a list of jobs says: a title, the pay, the experience. A list of resumes or chats is none. */
 const JOB = /工程师|经理|专员|实习|设计师|分析师|产品|运营|开发|算法|顾问|主管|总监|销售|助理|会计|研究员|架构师|讲师|编辑|\d+ ?(?:k|千|万)|元[/／]|薪|面议|经验不限|\d+ ?[-~–] ?\d+ ?年|应届|\b(?:engineer|manager|developer|designer|analyst|intern(?:ship)?|specialist|lead|director|scientist|consultant|associate|coordinator|representative|full[- ]time|part[- ]time|remote)\b/iu;
 const NO_JOB = /简历|附件|沟通|消息|聊|联系|招呼|\.(?:pdf|docx?)\b|\b(?:resume|cv|message|chat|talk)\b|^\p{Script=Han}(?:经理|总监|主管)(?!\p{Script=Han})/iu;
-
-const SENDS = /投递|提交|发送|寄出|送出|申请|应聘|\b(?:submit|send|apply|application)\b/iu;
-/** Choosing in a window that is about one of these reaches somebody, or gives something away. */
-const REACHES = /沟通|招呼|联系(?!方式|地址|电话)|微信|好友|验证(?:消息|信息)|交换|授权|同意|公开|覆盖|合并|预约|签[署约字]|分享|邀请|订阅|支付|付款|\b(?:chat|message|contact|connect|share|agree|consent|allow|overwrite|merge|book|schedule|sign|pay|subscribe|invite)\b/iu;
-/** What is kept under such a title is read by others: "公开个人主页", "写给 HR 的留言". */
-const SHOWS = /公开|发布|可见|留言|写给|消息|\b(?:public|publish|visib(?:le|ility)|share|message)\b/iu;
-/** In a chat these words alone send what they name. */
-const HANDS_OVER = /^(?:(?:在线|附件|我的|电子)?(?:简历|履历|附件|作品集?)|(?:my )?(?:resume|cv|portfolio|attachment|file)s?)$/iu;
-/** "不" to these leaves everything as it is. To "保留申请吗？" it would not. */
-const NO_IS_SAFE = /删除|移除|清空|放弃|撤[回销]|离开|退出|覆盖|投递|提交|发送|申请|\b(?:delete|remove|discard|withdraw|leave|exit|overwrite|submit|send|apply|cancel)\b/iu;
-/** A day under such a heading is an appointment. */
-const BOOKS = /预约|约[面见]|面试|笔试|沟通|通话|\b(?:book|booking|schedule|interview|appointment|call|meeting)\b/iu;
-const LEAVES = /离开|退出|放弃|未保存|尚未保存/u;
-const NO_ENDS_IT = /保留|继续|留在|仍要|\b(?:keep|stay|continue|still)\b/iu;
-/** Next to one of these, "添加" asks for a contact and "编辑" may be another's. */
-const PERSON_NEAR = /(?:^|[^\p{L}])(?:hr|hrbp|recruiter|hiring manager)(?![\p{L}])|招聘者|招聘官|招聘经理|猎头|好友|微信|\p{Script=Han}(?:先生|女士)|(?<!\p{Script=Han})\p{Script=Han}经理(?!\p{Script=Han})/iu;
-/** "HR 专员 2020.03 - 2022.06" is a job the user had. */
-const HAS_DATES = /(?:19|20)\d{2}/u;
-const BARE_EDIT = /^(?:继续|再)?(?:添加|新增|增加|新建|添|加|编辑|修改|完善|补充|add|edit|modify)(?:一[个条项段])?(?: (?:another|new|more))?$/iu;
-const DID_NOT_LOAD = /加载|网络|超时|连接|服务器|走丢|\b(?:load(?:ing)?|network|connection|offline|timed? ?out)\b/iu;
-const EDITS = /^(?:添加|新增|编辑|修改|完善|补充|填写|add|edit|new)/iu;
-
-/** Whether the window asks if exactly this shall be done. */
-const isAskedFor = (text: string, title: string): boolean => new RegExp(`(?:确[定认]|是否|要不?要?|真的)[^。?？]{0,6}${text.replace(/[^\p{L}\p{N}]/gu, ".")}[^。]{0,16}[?？吗]|^\\s*${text.replace(/[^\p{L}\p{N}]/gu, ".")} [^.?]{1,40}\\?`, "iu").test(title);
-
-/** Whether words of this kind may be pressed here. */
-function isSafeHere(kind: SafeWords, text: string, hint: ClickTargetHint, evidence: PressEvidence): SafeKind | null {
-  const { around } = hint;
-  const asked = [hint.question, hint.asks].join(" ");
-  const inForm = around ? around.typed + around.chosen > 0 || around.afterForm === true : false;
-  const near = [evidence.near, evidence.title, hint.question].join(" ");
-  const title = [evidence.title, hint.question].join(" ");
-  // There these words are what is said to the other one.
-  if (evidence.chat && ["leave", "no", "ok", "save", "name"].includes(kind) && !/^(?:返回|关闭|back$|close$)/iu.test(text) && !(evidence.closes && /^(?:取消|cancel)$/iu.test(text))) return null;
-  switch (kind) {
-    case "look": return "look";
-    case "name": return HANDS_OVER.test(text) ? null : "look";
-    case "turn": return !/^\D*\d+\D*$/u.test(text) || (around && ["list", "rows", "calendar"].includes(around.turns)) ? "look" : null;
-    case "reset": return evidence.filters ? "look" : null;
-    // Under "确认关闭申请？" the word "关闭" is what is asked, and no way out.
-    case "leave": return isAskedFor(text, title) ? null : evidence.closes || !/^(?:取消|cancel|キャンセル|キャンセルする|취소|취소하기)$/iu.test(text) && !(evidence.rows && /^(?:关[闭掉]|close|dismiss|閉じる|닫기)$/iu.test(text)) ? "undo" : null;
-    case "no": return NO_IS_SAFE.test(asked) && !NO_ENDS_IT.test(asked) ? "undo" : null;
-    // "添加联系方式" fills in a form there, and asks the employer elsewhere. "添加" alone is told by what it stands beside.
-    case "edit": return BARE_EDIT.test(text) ? (HAS_DATES.test(evidence.near) || !PERSON_NEAR.test(evidence.near)) && (inForm || namesPart(evidence.near)) ? "undo" : null
-      : !saysPerson(text) || (around && (around.typed + around.chosen > 1 || around.afterForm)) ? "undo" : null;
-    case "save": return SENDS.test(title) || SHOWS.test(title) ? null : "undo";
-    // In a chat a file goes to the other one as soon as it is chosen.
-    case "file": return evidence.chat ? null : "file";
-    // The window has to say what is picked or written there; a calendar says it by itself.
-    case "ok": return !SENDS.test(title) && !REACHES.test(title) && (evidence.typed ? EDITS.test(evidence.title)
-      : asksFor(evidence.title) || evidence.picks && !/\p{L}/u.test(evidence.title)) ? "undo" : null;
-    case "state": return hint.role === "tab" ? "look" : null;
-    case "again": return DID_NOT_LOAD.test(near) && !SENDS.test(near) ? "look" : null;
-    case "refuse": return /cookie/iu.test(near) ? "undo" : null;
-    case "skip": return moreStepsFollow(hint) ? "go-on" : around?.turns === "guide" ? "look" : null;
-    // "继续填写" beside "离开" stays where it is.
-    case "next": return /^继续(?:填写|编辑)$/u.test(text) && LEAVES.test(asked) ? "undo" : null;
-  }
-}
-
-/** Whether one of the lines is the name of a part of the form, such as "工作经历". */
-const namesPart = (near: string): boolean => near.split("\n").some((line) => safeWordsOf(line).includes("name"));
-
-/** One shown text: what it may be pressed as, `known` when its words are recognised but not here. */
-function readText(raw: string, hint: ClickTargetHint, evidence: PressEvidence): { kinds: SafeWords[]; as: SafeKind | null } {
-  const text = bareWords(raw);
-  const kinds = safeWordsOf(raw);
-  for (const kind of kinds) {
-    const as = isSafeHere(kind, text, hint, evidence);
-    if (as) return { kinds, as };
-  }
-  return { kinds, as: null };
-}
 
 const ONLY_SIGNS = /^[^\p{L}\p{N}]*$/u;
 const CLOSE_SIGN = /^[×✕✖╳xX]$/u;
@@ -108,6 +36,8 @@ export function safeClick(raw: ClickTargetHint): SafeClick {
   const evidence = hint.evidence ?? EMPTY;
   const result = ownKind(hint, evidence);
   if (!result.kind) return result;
+  const means = pressMeans(hint, evidence, isAskedInForm(hint, evidence));
+  if (means) return { kind: null, why: saidByPage(means) };
   const kinds = shownBy(hint).flatMap(safeWordsOf);
   const others = [hint, ...(hint.reaches ?? []).map(readableHint)];
   for (const each of others) {
@@ -118,6 +48,7 @@ export function safeClick(raw: ClickTargetHint): SafeClick {
   return odd ? { kind: null, why: `它外面还有一个「${odd.slice(0, 40)}」，点了会一起按下，看不出会做什么` } : result;
 }
 
+const saidByPage = (means: string): string => `网页写着「${means.slice(0, 60)}」，这要由用户自己决定`;
 const nameOf = (hint: ClickTargetHint): string => (shownBy(hint)[0] ?? "").slice(0, 40);
 
 /** Text of a button around this one: the same words, or words that are known as well. */
@@ -132,13 +63,16 @@ function ownKind(hint: ClickTargetHint, evidence: PressEvidence): SafeClick {
   const shown = shownBy(hint);
   const unknown = (text: string): SafeClick => ({ kind: null, why: whyNot(text.slice(0, 40), safeWordsOf(text)) });
   const part = evidence.part;
-  if (part === "choice" || part === "answer" || part === "entry") {
+  if (part === "choice" || part === "answer" || part === "entry" || part === "pick") {
     const why = whyNotAnswer(hint, evidence, shown);
     if (why) return { kind: null, why };
   }
-  const atOnce = ["choice", "answer", "entry"].includes(part) && !evidence.alone ? worksAtOnce(hint, evidence, asked) : "";
+  const near = [evidence.near, evidence.title, evidence.over, asked].join(" ");
+  const atOnce = ["choice", "answer", "entry", "pick"].includes(part) && !evidence.alone ? worksAtOnce(hint, evidence, asked) : "";
   if (part === "choice" && atOnce) return { kind: null, why: atOnce };
-  if (part === "day" && !isAskedInForm(hint, evidence) && BOOKS.test([evidence.near, evidence.title, asked].join(" "))) return { kind: null, why: "点了这一天可能就约好了，要由用户自己定" };
+  if (part === "day" && !isAskedInForm(hint, evidence) && BOOKS.test(near)) return { kind: null, why: "点了这一天可能就约好了，要由用户自己定" };
+  if (part === "pick" && (!asksFor(asked) || BOOKS.test([near, hint.question].join(" ")))) return unknown(nameOf(hint));
+  if (["tab", "filter", "card"].includes(part) && headsADecision(evidence.over)) return { kind: null, why: `它上面写着「${plainWords(evidence.over).slice(0, 60)}」，这要由用户自己决定` };
   if (part === "choice" || part === "day" || part === "page") return { kind: PARTS[part] };
   if (goOnWord(hint)) {
     if (turnsSomethingElse(hint, goOnWord(hint))) return { kind: "look" };
@@ -146,14 +80,16 @@ function ownKind(hint: ClickTargetHint, evidence: PressEvidence): SafeClick {
   }
   const link = linkSays(hint);
   if (link) return link.why !== undefined ? { kind: null, why: link.why } : { kind: "link", to: link.to };
-  if (part === "answer" && mates.some((mate) => readsAsCommand(mate) || safeWordsOf(mate).some((kind) => ["leave", "save", "edit", "next"].includes(kind)))) {
+  const isYes = (text: string) => /^yes$/iu.test(bareWords(text)) && (part === "entry" || part === "answer" && isAskedInForm(hint, evidence)) && yesTellsAFact(asked);
+  if (part === "answer" && mates.some((mate) => readsAsCommand(mate) && !isYes(mate) || safeWordsOf(mate).some((kind) => ["leave", "save", "edit", "next"].includes(kind)))) {
     return unknown(nameOf(hint));
   }
   if (atOnce) return { kind: null, why: atOnce };
   if (part && !(part === "card" && (!JOB.test(asked) || NO_JOB.test(asked)))) {
     // The other names of a field say what it asks: "申请职位类别".
     const said = part === "field" ? [hint.text ?? ""] : part === "answer" && !mates.length ? [] : shown;
-    const command = said.find((text) => readsAsCommand(text) || part === "card" && text.length <= 60 && text.split(APART).some((each) => readsAsCommand(each ?? "")));
+    const isShape = part === "tab" || part === "filter" || part === "fold";
+    const command = said.find((text) => readsAsCommand(text) && !isYes(text) || isShape && touches(text) || part === "card" && text.length <= 60 && text.split(APART).some((each) => readsAsCommand(each ?? "")));
     // What a menu offers is pressed only when its words are known.
     if (!command || readText(command, hint, evidence).as) return { kind: PARTS[part] };
     return unknown(command);
@@ -182,7 +118,7 @@ function isAskedInForm({ around }: ClickTargetHint, { asked, sends }: PressEvide
 function worksAtOnce(hint: ClickTargetHint, evidence: PressEvidence, asked: string): string {
   // What the browser itself sends with a form is held back there. Which resume goes out is judged by itself.
   if (hint.inForm && hint.tagName === "INPUT" && hint.type === "radio" || evidence.filters || isAskedInForm(hint, evidence) || !/\p{L}/u.test(asked) || LOOKS_FOR.test(asked) || choosingSends(asked, false)) return "";
-  return setsState(asked) || !asksFacts(asked) ? `「${plainWords(asked).slice(0, 60)}」不在表单里，选了就会生效，看不出会改掉什么` : "";
+  return setsState(asked) || !asksFacts(asked) || headsADecision(asked) ? `「${plainWords(asked).slice(0, 60)}」不在表单里，选了就会生效，看不出会改掉什么` : "";
 }
 
 /** Why this answer is the user's to give, else "". What it is drawn as does not make it harmless. */
@@ -203,7 +139,8 @@ export function whyNotEntry(raw: ClickTargetHint, label = ""): string {
   const hint = readableHint(raw);
   const evidence = hint.evidence ?? EMPTY;
   const asked = [label, evidence.asked].filter(Boolean).join(" ");
-  return whyNotAnswer(hint, { ...evidence, asked, alone: "" }, shownBy(hint)) || worksAtOnce(hint, evidence, asked);
+  const means = pressMeans(hint, { ...evidence, asked }, isAskedInForm(hint, evidence));
+  return whyNotAnswer(hint, { ...evidence, asked, alone: "" }, shownBy(hint)) || worksAtOnce(hint, evidence, asked) || (means && saidByPage(means));
 }
 
 /** A native list, whose entries are never pressed: why choosing in it is the user's, else "". */
@@ -211,7 +148,8 @@ export function whyNotChoose(raw: ClickTargetHint, label: string): string {
   const hint = readableHint(raw);
   const evidence = hint.evidence ?? EMPTY;
   if (choosingSends(label, evidence.sends)) return "旁边没有别的发送按钮，选了可能就会发出去";
-  return worksAtOnce(hint, evidence, label).replace(/^「.*」/u, "");
+  const means = pressMeans(hint, { ...evidence, part: "choice", asked: label }, isAskedInForm(hint, evidence));
+  return worksAtOnce(hint, evidence, label).replace(/^「.*」/u, "") || (means && saidByPage(means));
 }
 
 /** Words that are known, only not from where they stand here, are not called unknown. */

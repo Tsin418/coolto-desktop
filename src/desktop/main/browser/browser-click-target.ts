@@ -18,8 +18,8 @@ export interface QuestionsAround {
 
 /** What the page shows the element to be. Facts read from the page; `safeClick` judges them. */
 export interface PressEvidence {
-  /** `choice`: a radio button, a checkbox, an option. `answer`: drawn answers under a question. `entry`: of what a field opened. */
-  part: "choice" | "answer" | "entry" | "field" | "day" | "page" | "tab" | "fold" | "filter" | "card" | "";
+  /** `choice`: a radio button, a checkbox, an option. `answer`: drawn answers under a question. `entry`: of what a field opened. `pick`: of a window. */
+  part: "choice" | "answer" | "entry" | "pick" | "field" | "day" | "page" | "tab" | "fold" | "filter" | "card" | "";
   /** The question it answers, the name of the field, or what the card says. */
   asked: string;
   /** The answers beside it, where only their looks tell that they are answers. */
@@ -43,6 +43,8 @@ export interface PressEvidence {
   sends: boolean;
   /** What stands beside it, and the heading of its part of the page. */
   near: string;
+  /** The line right above the row it belongs to: "选择城市", "把简历发给哪位招聘者？". */
+  over: string;
 }
 
 /** type 为规范化后的 .type；typeAttribute 为页面声明的原始 type（旧调用方可不提供）。 */

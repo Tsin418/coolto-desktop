@@ -25,7 +25,9 @@ export const DRAWN_ANSWER_SCRIPT = `
     const row = alikeOf(el).filter((item) => !isFloating(item)).map((item) => labelText(item.innerText)).filter(Boolean);
     if (row.length > 1 && row.some(isCommand)) return text;
     if (row.length > 1 && row.every(isPrompt)) return [captionOf(up(el)), text].filter(Boolean).join(' ');
-    return row.length > 1 && isAnswerKind(cardKind(el)) && captionOf(up(el)) || textAround(el);
+    const around = row.length > 1 && isAnswerKind(cardKind(el)) && captionOf(up(el)) || textAround(el);
+    // What is pressed itself is no name for the one beside it.
+    return text && !isPrompt(text) && alikeOf(el).some((item) => item !== el && styleOf(item).cursor === 'pointer' && labelText(item.innerText) === around) ? captionOf(up(el)) || text : around;
   };
   /** A card or tag drawn as an answer, one of a row of alike ones, with no input behind it. */
   const isAnswerCard = (el) => {

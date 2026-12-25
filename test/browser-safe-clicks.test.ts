@@ -12,7 +12,7 @@ type More = Partial<Omit<ClickTargetHint, "evidence" | "around">> & { evidence?:
 const hint = (text: string, { evidence, around, ...more }: More = {}): ClickTargetHint => ({
   tagName: "BUTTON", type: "button", typeAttribute: "button", role: null, ariaLabel: "", text, value: "", name: "", id: "", testId: "",
   title: "", href: "", className: "", download: false, inForm: false, ...more,
-  evidence: { part: "", asked: "", mates: [], picks: false, title: "", typed: 0, closes: false, filters: false, alone: "", chat: false, sends: false, near: "", rows: false, ...evidence },
+  evidence: { part: "", asked: "", mates: [], picks: false, title: "", typed: 0, closes: false, filters: false, alone: "", chat: false, sends: false, near: "", rows: false, over: "", ...evidence },
   ...(around ? { around: { typed: 0, chosen: 0, gone: false, turns: "", ...around } } : {}),
 });
 const kindOf = (text: string, more?: More): SafeKind | null => safeClick(hint(text, more)).kind;
@@ -135,6 +135,7 @@ test("words and code that tell different stories are not believed", () => {
   for (const [text, more] of [
     ["预览", { id: "btnToudi" }], ["保存", { code: "submitAll()" }], ["保存", { code: "fetch('/api/toudi/x',{method:'POST'})" }], ["展开更多", { testId: "apply-now-button" }],
     ["返回", { name: "sendResume" }],
+    ["展开更多", { code: "fetch('/account/share',{method:'POST'})" }],
   ] as Array<[string, More]>) assert.match(whyOf(text, { around: FORM, ...more }), /对不上/u, `${text} ${JSON.stringify(more)}`);
   assert.equal(kindOf("保存", { around: FORM, code: "saveDraft()", id: "btnSave" }), "undo");
   assert.equal(kindOf("搜索", { code: "this.form.submit()" }), "look");

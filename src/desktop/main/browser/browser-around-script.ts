@@ -128,11 +128,14 @@ export const TURNS_SCRIPT = `
     const isPressed = (el) => [el, ...Array.from(el.querySelectorAll('*')).slice(0, 8)].some((item) => item.tagName !== 'BUTTON' && styled(item).cursor === 'pointer');
     return !links.size && alike.every(isPressed) ? alike.length > 2 && most((el) => partsOf(el) > 1) ? 'cards' : 'options' : '';
   };
+  /** Words of different parts do not grow together: "Manager" and "Stockholm" beside each other. */
+  const spelled = (node) => typeof node === 'string' || node.nodeType === 3 ? String(node.nodeValue || node) :
+    ['STYLE', 'SCRIPT'].includes(node.tagName) || !node.getClientRects || !isShown(node) ? '' : Array.from(node.childNodes).map(spelled).join(' ').replace(/\\s+/g, ' ').trim();
   /** What the entry of a list of jobs says, when this is a part of one. */
   const cardOf = (el) => {
     for (let at = el, depth = 0; !isTop(at) && !isTop(above(at)) && depth < 6; at = above(at), depth += 1) {
       if (at !== el && (at.tagName === 'BUTTON' || at.getAttribute('role') === 'button')) return '';
-      if (['jobs', 'cards'].includes(listedIn(above(at)))) return textOf(at).slice(0, 300);
+      if (['jobs', 'cards'].includes(listedIn(above(at)))) return spelled(at).slice(0, 300);
     }
     return '';
   };

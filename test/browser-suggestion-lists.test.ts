@@ -121,3 +121,18 @@ test("a sentence names a button also as \"proceeding\", but never inside another
   assert.notEqual(says("Start", "Starting the assessment means you consent to being recorded"), "");
   assert.equal(says("on", "Can you confirm that everything in this application is true"), "");
 });
+
+test("what a pressed field opens is read as its list, also when the field shows only a sign", async () => {
+  const pointer = { cursor: "pointer" };
+  const page = miniPage(el("div", { class: "form-item" }, el("label", {}, "是否接受出差"), { ...el("div", { class: "s-select", "data-fill-id": "field" }, "--"), style: pointer }),
+    el("div", {}, el("label", {}, "姓名"), el("input", { type: "text" })),
+    el("div", { class: "dropdown", style: "position:absolute" }, el("ul", {}, { ...el("li", { "data-fill-id": "yes" }, "接受"), style: pointer }, { ...el("li", {}, "不接受"), style: pointer })));
+  const scripts: string[] = [];
+  const contents = { ...(contentsOf(page) as object), executeJavaScript: async (script: string) => { scripts.push(script); return page.run(script); } } as never;
+  const choices = { openField: () => null, around: async (_c: unknown, _t: string, _f: string, act: () => Promise<void>) => { await act(); return null; } };
+  const click = new BrowserPageClick({} as never, choices as never, { writtenHere: () => [], writtenOnSite: () => false, list: () => [] } as never);
+  const ctx = { tabId: "t", origin: "https://jobs.example", webContents: contents } as never;
+  await click.click(ctx, "field");
+  await click.click(ctx, "yes").catch(() => undefined);
+  assert.ok(scripts.some((script) => script.includes('"yes"') && script.includes('"field"')), "the list is read together with its field");
+});

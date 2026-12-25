@@ -1,0 +1,98 @@
+import type { ClickTargetHint, PressEvidence } from "./browser-click-target.js";
+import { plainWords, shownBy } from "./browser-click-words.js";
+import { bareWords, safeWordsOf, type SafeWords } from "./browser-safe-words.js";
+import { WINDOW } from "./browser-step-script.js";
+
+/**
+ * What the page itself says a press does. Whatever a button is called, a page that writes "保存后将对所有
+ * 企业公开" or "点击即投递" beside it has told that the press is the user's.
+ */
+
+/** Verbs of a press. The last one before the consequence tells which button is meant. */
+const PRESSES: ReadonlyArray<[SafeWords | "any" | "choose" | "other", string]> = [
+  ["any", "(?<![地要重起终优缺观热站])点[击按开选]?(?!赞|评|名)|轻[触点]|单击|按下|轻敲"], ["choose", "(?<![精候自优海])选[择中定取]?(?!项)|勾选?|挑选?|切换|设[置为]"],
+  ["save", "保存|存草稿|暂存|修改|更改|改动|变更|更新|编辑"], ["edit", "添加|新增|增加|编辑|修改|完善|补充"],
+  ["look", "展开|收起|查看|阅读|浏览|打开|搜索|筛选"], ["turn", "[下上][一]?[页张个步]|翻到?|换一?[批个]|滑动|[左右]滑"],
+  ["ok", "确[定认]|完成"], ["leave", "取消|关闭|返回|离开|退出|跳过"], ["file", "上传|附上"],
+  ["other", "收藏|提交|投递|申请|发送|登录|登陆|注册|继续|下一步|同意|开始"],
+];
+const PRESSES_EN: typeof PRESSES = [
+  ["any", "click(?:ing)?(?: on)?|tap(?:ping)?(?: on)?|press(?:ing)?"], ["choose", "select(?:ing)?|choos(?:e|ing)|pick(?:ing)?|switch(?:ing)?"],
+  ["save", "sav(?:e|es|ing)|changes?|edits?|updates?"], ["edit", "add(?:ing)?|edit(?:ing)?"],
+  ["look", "view(?:ing)?|open(?:ing)?|expand(?:ing)?|show(?:ing)?|read(?:ing)?|search(?:ing)?"], ["turn", "next|swip(?:e|ing)"],
+  ["ok", "ok|confirm(?:ing)?|done"], ["leave", "cancel(?:l?ing)?|clos(?:e|ing)|back|leav(?:e|ing)|skip(?:ping)?"], ["file", "upload(?:ing)?|attach(?:ing)?"],
+  ["other", "bookmark(?:ing)?|submit(?:ting)?|apply(?:ing)?|continu(?:e|ing)|proceed(?:ing)?|sign(?:ing)? (?:in|up)|register(?:ing)?|log(?:ging)? in|check(?:ing)?|agree"],
+];
+/** Verbs that may speak of a press of this kind. */
+const SPEAKS_OF: Partial<Record<SafeWords, readonly string[]>> = {
+  look: ["look"], name: ["look"], state: ["look"], turn: ["turn"], save: ["save"], edit: ["edit"], ok: ["ok", "choose"], file: ["file", "choose"],
+};
+const CHOSEN = ["choice", "answer", "entry", "pick", "day", "field"];
+
+const LEADS_TO = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲])会(?![议员计展场])|(?<!最)后(?![端台续勤期])|视[为同]|等[同于]|表示|代表|意味着?|默认|自动(?!化)|\b(?:will|means?|you(?:'re| are)?|automatically|instantly|immediately|to)\b/giu;
+const WHO = "(?:企业|公司|猎头|招聘(?:者|方|官|经理|团队)|雇主|hr|所有人|对方|[他别]人|其他(?:候选人|用户|求职者)|员工|同事|好友|面试官|联系人|推荐人|证明人)";
+const DOES = new RegExp([
+  "(?:投递|投出|发送|送出|寄出|递交|提交|报名)(?![前后过的]|记录|进度|页|表|列表|箱|时)", "(?:完成|自动|立即|直接)申请(?!表|人)", "打招呼",
+  `(?:发送?|推[送荐]|展示|公开|开放|释放|同步|转[发交]?|分享|共享|提供)[^，,]{0,6}(?:给|到|至|向)[^，,]{0,8}${WHO}`, `(?:告[知诉]|通知|提醒|联系|抄送)[^，,]{0,8}${WHO}`,
+  `(?:向|对|给)[^，,]{0,10}${WHO}[^，,]{0,10}(?:公开|开放|展示|可见|推荐|发|表示|推送|显示)`, `${WHO}[^，,]{0,6}(?:看[到见]|收到|查看|联系|获取|可见)`,
+  "公开(?!课|赛)|可见|授权|感兴趣|同意|接受|放弃|拒绝|承诺|预约|预定|签署|签约|续费|扣[费除]|消耗|购买|支付|撤[回销]|释放|人才库",
+  "\\b(?:publish|submit|send|sent|shar|notif|tell|forward|withdraw|declin|accept|authori[sz]|consent|agree|book|reserv|charg|renew|subscrib|appl(?=y|ies)|messag|contact|sync|releas)(?:e|y|ies|ied|es|ed|s|d|ing)?\\b(?! (?:the |these |your |all )?(?:filters?|changes|sort))",
+  "\\b(?:visible|public|discoverable)\\b", "(?<=\\b(?:recruiters?|employers?|companies|managers?|everyone|others) (?:will|can) (?:be able to )?)(?:see|view|find|receive)\\b", "\\byou (?:like|are interested)\\b",
+].join("|"), "giu");
+/** What only becomes possible, or does not happen: "保存后可继续投递", "不会发送给企业". */
+const NOT_BY_ITSELF = /(?:可以?|能够?|不会?|不对外|无法|没有|未|重新|再次?|随时|方可|才能?|请|前往|需要?|继续|最后|然后|随[^，,]{0,8}|\b(?:not|never|can|may|later|before)(?: be)?)\s*$/iu;
+/** In between, the page speaks of looking first, or of another press. */
+const ELSEWHERE = /(?!^)[，,]|查看|了解|浏览|点击|\b(?:view|see|read|learn|click|tap|with your application)\b/iu;
+/** What "点击" is said of without naming a button. */
+const THIS_ONE = /^(?:此处|这里|卡片|岗位|职位|选项|任[意一何].*|本窗口|该?按钮|一下|an? .*|the .*|any .*|here|below|it|this.*|card|job|role)?$/iu;
+
+const oneOf = (list: typeof PRESSES): string => list.map(([, words]) => words).join("|");
+const PRESS = new RegExp(`(?:${oneOf(PRESSES)})|\\b(?:${oneOf(PRESSES_EN)})\\b`, "giu");
+const kindsOfPress = (word: string): string[] => [...PRESSES, ...PRESSES_EN].filter(([, words]) => new RegExp(`^(?:${words})$`, "iu").test(word)).map(([kind]) => kind);
+const QUOTED = /[“”"「」『』《》'‘’【】]/gu;
+/** The name of a button or a page: "可在“我的投递”中查看" sends nothing. */
+const NAMED = /[“"「『《][^“”"「」『』《》]*[”"」』》]/gu;
+
+/** Whether the words before the consequence speak of pressing this one. */
+function meansThis(before: string, names: readonly string[], kinds: readonly string[]): boolean {
+  const said = before.replace(QUOTED, "").toLowerCase();
+  const presses = [...said.matchAll(PRESS)];
+  const last = presses.at(-1);
+  if (!last) return false;
+  const [from, word] = [last.index, last[0]];
+  // "点击“下一张”": the name can hold a verb itself.
+  if (names.some((name) => { const at = said.lastIndexOf(name); return at >= 0 && at + name.length >= from + word.length; })) return true;
+  const isOwn = kindsOfPress(word).some((kind) => kinds.includes(kind));
+  if (!kindsOfPress(word).includes("any")) return isOwn;
+  return kinds.length > 0 && THIS_ONE.test(said.slice(from + word.length).trim()) && !(kinds.every((kind) => ["look", "any"].includes(kind)) && /按钮|\b(?:button|below)\b/u.test(said));
+}
+
+/** Whether the sentence says what happens after this press, and that is the user's to decide. */
+function consequence(sentence: string, names: readonly string[], kinds: readonly string[]): boolean {
+  const effects = [...sentence.replace(NAMED, (name) => "_".repeat(name.length)).matchAll(DOES)].filter((found) => !NOT_BY_ITSELF.test(sentence.slice(0, found.index)));
+  return effects.some((effect) => [...sentence.matchAll(LEADS_TO)].some((lead) => {
+    const end = lead.index + lead[0].length;
+    if (end > effect.index || ELSEWHERE.test(sentence.slice(end, effect.index).trim())) return false;
+    // "Select a role to apply" tells what for, "tap a role to apply instantly" what happens.
+    if (/^to$/iu.test(lead[0]) && !/\b(?:click|tap|press)/iu.test(sentence.slice(0, lead.index)) && !/\b(?:instantly|immediately|now)\b/iu.test(sentence)) return false;
+    return meansThis(sentence.slice(0, lead.index), names, kinds);
+  }));
+}
+
+/** The words of the page that say a press here sends, tells others or binds the user, else "". */
+export function pressMeans(hint: ClickTargetHint, evidence: PressEvidence, isAskedInForm: boolean): string {
+  const shown = shownBy(hint);
+  const names = shown.map((text) => bareWords(plainWords(text)).toLowerCase()).filter((text) => text.length > 1 && text.length <= 40);
+  const isChosen = CHOSEN.includes(evidence.part);
+  const words = shown.flatMap(safeWordsOf);
+  const kinds = [...new Set([
+    ...words.flatMap((kind) => SPEAKS_OF[kind] ?? []), ...(isChosen || ["tab", "filter", "card"].includes(evidence.part) ? ["choose", "any"] : []),
+    ...(["tab", "fold", "card"].includes(evidence.part) ? ["look"] : []), ...(evidence.part === "page" ? ["turn"] : []),
+  ])];
+  // A way out means something only where the page names it.
+  if (kinds.length && !words.some((kind) => ["leave", "no", "refuse"].includes(kind))) kinds.push("any");
+  // Beside other questions, "勾选即表示同意" speaks of a tick somewhere in the form.
+  const lines = isChosen && isAskedInForm ? [evidence.asked, evidence.over, evidence.title] : [hint.beside, evidence.over, evidence.title, evidence.asked, evidence.near];
+  return lines.join("\n").replaceAll(WINDOW, "").split(/[。；;！!？?\n]|\.(?=\s|$)/u).map((part) => plainWords(part))
+    .find((said) => said.length <= 200 && !shown.includes(said) && consequence(said, names, kinds)) ?? "";
+}
