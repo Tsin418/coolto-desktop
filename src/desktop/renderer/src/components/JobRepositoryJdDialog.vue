@@ -58,11 +58,11 @@ if (props.parts?.length) source.resume(props.parts);
 /** The next job of a text appears by itself: a second Enter must not save it unread. */
 let unread = Boolean(props.parts?.length);
 /** Text that was handed over rather than typed; the saved job says so. */
-let pasted = Boolean(props.seed || props.parts?.length);
+const pastes = ref(props.seed || props.parts?.length ? 1 : 0);
 function submit(): void {
   if (props.proposal) return emit("confirm");
   if (listing.value) return void help.value?.save();
-  const sourceKind = source.kind(pasted);
+  const sourceKind = source.kind(pastes.value > 0);
   emit("save", { ...toJdFormInput(form.value), ...sourceKind ? { sourceKind } : {} }, rest.value);
 }
 useEscapeLayer(() => true, () => emit("close"), { dialog: true });
@@ -160,7 +160,7 @@ function closeFromOutside(): void {
         <div class="tracker-form-stack">
           <label>
             <span>{{ $t('岗位描述') }} *</span>
-            <textarea ref="textInput" v-model="form.rawText" :autofocus="!seed" :rows="links.length ? 5 : 8" maxlength="50000" required @paste="pasted = true; onPaste($event)" @drop="pasted = true; onDrop($event)" />
+            <textarea ref="textInput" v-model="form.rawText" :autofocus="!seed" :rows="links.length ? 5 : 8" maxlength="50000" required @paste="pastes += 1; onPaste($event)" @drop="pastes += 1; onDrop($event)" />
           </label>
           <p v-if="closed" class="jd-page-note" role="status">{{ $tf('页面上写着“{notice}”，请确认还要不要收下。', { notice: closed }) }}</p>
           <p v-if="original" class="jd-page-note" role="status">
@@ -169,7 +169,7 @@ function closeFromOutside(): void {
           </p>
           <JdPicture v-if="!jd" ref="pictures" v-model="form.rawText" />
         </div>
-        <JdLinkList v-if="links.length" :links="links" :read-at-once="pasted" @saved="emit('listed')" />
+        <JdLinkList v-if="links.length" :links="links" :pastes="pastes" @saved="emit('listed')" />
         <JdSourceHelp
           v-else
           ref="help"

@@ -124,8 +124,10 @@ test("quitting writes the cookies of all sessions first; a later cookie counts a
   const saves: Array<() => void> = [];
   watchSessions(app as unknown as Parameters<typeof watchSessions>[0]);
   const window = new FakeCookies(), browser = new FakeCookies();
-  app.emit("session-created", { cookies: window });
-  app.emit("session-created", { cookies: browser });
+  app.emit("session-created", { cookies: window, isPersistent: () => true });
+  app.emit("session-created", { cookies: browser, isPersistent: () => true });
+  const unseen = new FakeCookies();
+  app.emit("session-created", { cookies: unseen, isPersistent: () => false });
   registerQuitFlush({
     flushPending: () => new Promise<void>((resolve) => { saves.push(resolve); }),
   } as unknown as UserServicesResolver);
@@ -149,6 +151,11 @@ test("quitting writes the cookies of all sessions first; a later cookie counts a
   browser.emit("changed");
   assert.equal(endsNetwork(), false, "a page set a cookie while its window closed");
 
+  await quit();
+  unseen.emit("changed");
+  assert.equal(endsNetwork(), true, "a page read in the background keeps its cookies in memory only");
+  assert.equal(unseen.writes.length, 0);
+
   await quit(() => browser.emit("changed"));
   assert.equal(endsNetwork(), false, "a cookie set during the write may have missed it");
   await quit();
@@ -158,7 +165,7 @@ test("quitting writes the cookies of all sessions first; a later cookie counts a
 
 test("cookies that cannot be written do not keep Coolto open, and count as unsaved", async () => {
   const broken = { on: () => undefined, removeListener: () => undefined, flushStore: () => Promise.reject(new Error("disk full")) };
-  app.emit("session-created", { cookies: broken });
+  app.emit("session-created", { cookies: broken, isPersistent: () => true });
   registerQuitFlush({ flushPending: async () => undefined } as unknown as UserServicesResolver);
   await quitApp();
   assert.equal(app.exited, true);

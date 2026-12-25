@@ -103,3 +103,29 @@ test("too much or no connection ends the reading with what happened", async () =
   await assert.rejects(pages([snapshot(JOB)], { failed: () => "size" }).reader.read(LINK), /网页过大/u);
   await assert.rejects(pages([snapshot(JOB)], { failed: () => "connect" }).reader.read(LINK), /无法连接/u);
 });
+
+test("a page that crashed, closed itself or turned out to be a file is not waited for", async () => {
+  const { reader, log } = pages([snapshot("加载中")], { failed: () => "gone" });
+  const started = Date.now();
+  await assert.rejects(reader.read(LINK), /内置浏览器/u);
+  assert.ok(Date.now() - started < 300);
+  assert.equal(log.closed, 1);
+  // What it had shown until then counts.
+  let looks = 0;
+  const late = pages([snapshot(JOB)], { read: async () => { looks += 1; return { snapshot: snapshot(JOB), links: [] }; }, failed: () => looks ? "gone" : undefined });
+  assert.equal((await late.reader.read(LINK)).title, "数据分析师");
+});
+
+test("a window that takes forever to open holds nothing up, and is closed when it comes after all", async () => {
+  let closed = 0;
+  let come!: (view: HiddenPageView) => void;
+  const reader = new HiddenPageReader(() => new Promise((resolve) => { come = resolve; }), { timeoutMs: 40, everyMs: 5 }, 1);
+  await assert.rejects(reader.read(LINK), /内置浏览器/u);
+  come({ load: () => undefined, read: () => new Promise(() => undefined), busy: () => false, failed: () => undefined, close: () => { closed += 1; } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(closed, 1);
+  // Its place is free again, and one that cannot open at all says so.
+  const broken = new HiddenPageReader(async () => { throw new Error("no window"); }, { timeoutMs: 40, everyMs: 5 }, 1);
+  await assert.rejects(broken.read(LINK), /no window/u);
+  await assert.rejects(broken.read(LINK), /no window/u);
+});

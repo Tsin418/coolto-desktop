@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Several pasted links: what was read from each, and which of them to keep. */
 import { Globe, Link2 } from "@lucide/vue";
-import { onMounted } from "vue";
+import { watch } from "vue";
 
 import { MAX_PASTED_LINKS } from "../../../../jd/page/link-list";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
@@ -9,11 +9,16 @@ import { useJdLinks, type LinkRow } from "../job-assets/use-jd-links";
 import { OPENING_IN_BACKGROUND } from "../job-assets/use-job-page-opening";
 import { desktopApi } from "../lib/desktop-api";
 
-/** `readAtOnce`: the links were pasted as a whole, so nothing is left for the user to start. */
-const props = defineProps<{ links: readonly string[]; readAtOnce?: boolean }>();
+/** `pastes`: how often something was pasted. Pasted links are read at once, typed ones when asked. */
+const props = defineProps<{ links: readonly string[]; pastes?: number }>();
 const emit = defineEmits<{ saved: [] }>();
 const { rows, chosen, waiting, unticked, reading, saving, result, opening, read, cancel, toggle, save } = useJdLinks(() => props.links, () => emit("saved"));
-onMounted(() => { if (props.readAtOnce) void read(); });
+let seen = 0;
+watch(() => props.links.join("\n"), () => {
+  if ((props.pastes ?? 0) <= seen) return;
+  seen = props.pastes ?? 0;
+  void read(true);
+}, { immediate: true });
 
 const nameOf = (row: LinkRow) => row.state === "unread" || !row.page?.title ? row.url
   : [row.page.title, row.page.company, row.page.location].filter(Boolean).join(" · ");
@@ -42,7 +47,7 @@ const STATES: Partial<Record<LinkRow["state"], string>> = { reading: "正在读�
     <p v-if="reading && opening.size" class="jd-page-note" role="status">{{ $t(OPENING_IN_BACKGROUND) }}</p>
     <div class="jd-batch-actions">
       <button v-if="reading" class="secondary-button" type="button" data-testid="cancel-links" @click="cancel">{{ $t('取消读取') }}</button>
-      <button v-if="waiting.length" class="secondary-button icon-label" type="button" :disabled="reading || saving" data-testid="read-links" @click="read">
+      <button v-if="waiting.length" class="secondary-button icon-label" type="button" :disabled="reading || saving" data-testid="read-links" @click="read()">
         <Link2 :size="14" aria-hidden="true" />{{ reading ? $t('正在读取…') : $tf('读取 {count} 个链接', { count: waiting.length }) }}
       </button>
       <button class="primary-button" type="button" :disabled="saving || reading || !chosen.length" data-testid="save-links" @click="save">

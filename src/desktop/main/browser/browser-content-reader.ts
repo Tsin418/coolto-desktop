@@ -1,12 +1,14 @@
 import type { WebContents } from "electron";
 
 import type { PageSnapshot } from "../../../browser/types.js";
-import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { executeInSameOriginFrames, type FrameExecutionOptions } from "./browser-frame-execution.js";
 import { PAGE_TEXT_FUNCTION } from "./browser-page-text-script.js";
 
 const MAX_TEXT_LENGTH = 20_000;
 const MAX_FORM_FIELDS = 80;
 const MAX_JOB_DATA_LENGTH = 60_000;
+const MAX_NAME_LENGTH = 1_000;
+const MAX_URL_LENGTH = 8_192;
 
 /**
  * B2: 只读读取浏览器页面内容。
@@ -16,9 +18,10 @@ const MAX_JOB_DATA_LENGTH = 60_000;
  */
 export async function readPageSnapshot(
   contents: WebContents,
+  how: Pick<FrameExecutionOptions, "isolated"> = {},
 ): Promise<PageSnapshot> {
   const executions = await executeInSameOriginFrames<PageSnapshot>(
-    contents, buildReaderScript(MAX_TEXT_LENGTH, MAX_FORM_FIELDS),
+    contents, buildReaderScript(MAX_TEXT_LENGTH, MAX_FORM_FIELDS), { ...how, userGesture: false },
   );
   const snapshots = executions.map((execution) => normalizeSnapshot(execution.value));
   const main = snapshots[0] ?? normalizeSnapshot({} as PageSnapshot);
@@ -54,18 +57,20 @@ export function composeSnapshotText(
   };
 }
 
+/** Cut here as well: the script runs beside those of the page, which can answer in its place. */
 function normalizeSnapshot(raw: PageSnapshot): PageSnapshot {
+  const text = (value: unknown, limit = MAX_NAME_LENGTH) => String(value ?? "").slice(0, limit);
   return {
-    url: String(raw.url ?? ""),
-    title: String(raw.title ?? ""),
-    metaDescription: String(raw.metaDescription ?? ""),
-    ogTitle: String(raw.ogTitle ?? ""),
-    ogDescription: String(raw.ogDescription ?? ""),
+    url: text(raw.url, MAX_URL_LENGTH),
+    title: text(raw.title),
+    metaDescription: text(raw.metaDescription, MAX_TEXT_LENGTH),
+    ogTitle: text(raw.ogTitle),
+    ogDescription: text(raw.ogDescription, MAX_TEXT_LENGTH),
     text: String(raw.text ?? ""),
     textTruncated: Boolean(raw.textTruncated),
     formFields: Array.isArray(raw.formFields) ? raw.formFields : [],
-    headings: Array.isArray(raw.headings) ? raw.headings.map(String) : [],
-    jobData: Array.isArray(raw.jobData) ? raw.jobData.map(String) : [],
+    headings: Array.isArray(raw.headings) ? raw.headings.slice(0, 10).map((heading) => text(heading, 200)) : [],
+    jobData: Array.isArray(raw.jobData) ? raw.jobData.slice(0, 5).map(String).filter((data) => data.length <= MAX_JOB_DATA_LENGTH) : [],
   };
 }
 
@@ -74,7 +79,7 @@ function buildReaderScript(maxText: number, maxFields: number): string {
   const meta = (name) => {
     const el = document.querySelector('meta[name="' + name + '"]')
       || document.querySelector('meta[property="' + name + '"]');
-    return el ? (el.getAttribute('content') || '') : '';
+    return el ? (el.getAttribute('content') || '').slice(0, ${maxText}) : '';
   };
   const text = ${PAGE_TEXT_FUNCTION};
   const truncated = text.length > ${maxText};
@@ -105,7 +110,7 @@ function buildReaderScript(maxText: number, maxFields: number): string {
   }
   return {
     url: location.href,
-    title: document.title || '',
+    title: (document.title || '').slice(0, ${MAX_NAME_LENGTH}),
     metaDescription: meta('description'),
     ogTitle: meta('og:title'),
     ogDescription: meta('og:description'),
