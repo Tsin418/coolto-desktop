@@ -30,7 +30,7 @@ const SPEAKS_OF: Partial<Record<SafeWords, readonly string[]>> = {
 };
 const CHOSEN = ["choice", "answer", "entry", "pick", "day", "field"];
 
-const LEADS_TO = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲])会(?![议员计展场])|(?<!最)后(?![端台续勤期])|视[为同]|等[同于]|表示|代表|意味着?|默认|自动(?!化)|(?<!最)[，,](?=不[可能得]|无法)|(?<=\b(?:once|when|after|if|as soon as)\b[^,]{1,40}),|\b(?:will|can(?:not|'t)?|may|means?|you(?:'re| are)?|automatically|instantly|immediately|to)\b/giu;
+const LEADS_TO = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲])会(?![议员计展场])|(?<!最)后(?![端台续勤期的])|视[为同]|等[同于]|表示|代表|意味着?|默认|自动(?!化)|(?<!最)[，,](?=不[可能得]|无法)|(?<=\b(?:once|when|after|if|as soon as)\b[^,]{1,40}),|\b(?:will|can(?:not|'t)?|may|means?|you(?:'re| are)?|automatically|instantly|immediately|to)\b/giu;
 const WHO = "(?:企业|公司|猎头|招聘(?:者|方|官|经理|团队)|雇主|hr|所有人|对方|[他别]人|其他(?:候选人|用户|求职者)|员工|同事|好友|面试官|联系人|推荐人|证明人)";
 const OTHERS = "(?:recruiters?|employers?|compan(?:y|ies)|(?:hiring )?(?:managers?|teams?)|everyone|others|hr)";
 const DOES = new RegExp([
@@ -63,7 +63,7 @@ const HARMLESS = new RegExp([
     "(?:can|may)\\b(?! be (?:seen|viewed|found))|(?:view|see|open|show|display|load|expand|collapse|read|learn|search|filter|sort|match|refresh|go|return|take|edit|change|add|select|choose|continue|save|keep|parse|fill|preview|download|browse|find)(?:s|e?d|ing|n)?\\b|not\\b|never\\b|kept\\b|shown\\b|apply (?:your |the )?filters?\\b)",
 ].join("|"), "iu");
 /** Words right after the press that say what follows it. */
-const FOLLOWS = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲不])会(?![议员计展场])|(?<!最)后(?![端台续勤期])|视[为同]|等[同于]|表示|代表|意味着?|默认|[=＝→，,]|\b(?:will|means?|counts? as|automatically)\b/iu;
+const FOLLOWS = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲不])会(?![议员计展场])|(?<!最)后(?![端台续勤期的])|视[为同]|等[同于]|表示|代表|意味着?|默认|[=＝→，,]|\b(?:will|means?|counts? as|automatically)\b/iu;
 const WHEN_EN = /^\s*(?:(?:by|once|when(?:ever)?|after|if|as soon as|upon)\b[^,]{0,12}?\s)?$/iu;
 /** The verb after "Opening a role". */
 const THEN_EN = /\b(?:will|may|can|[a-z]+(?<!s)s)\b/iu;

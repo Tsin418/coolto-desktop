@@ -115,7 +115,8 @@ export const EVIDENCE_SCRIPT = `
     // From 0 to 10 one says how much one likes something.
     const least = /^\\d{1,2}$/.test(textOf(el)) && !chain(up(el), 6).some((at) => /calendar|picker|(?:^|[\\s_-])(?:date|time|month|day)/.test(kindsOf(at))) ? 28 : 9;
     const isCalendar = (box) => new Set(Array.from(box.querySelectorAll('*')).filter((item) => !item.children.length && DAY.test(textOf(item))).map(textOf)).size >= least;
-    return chain(up(el), 5).some(isCalendar) ? { part: 'day' } : null;
+    // A calendar that has opened belongs to a field, one that always stands there may be for appointments.
+    return chain(up(el), 5).some(isCalendar) ? { part: 'day', alone: floatingLayer(el) || /picker/.test(chain(el, 6).map(kindsOf).join(' ')) ? '' : 'day' } : null;
   };
   const isPager = (el) => chain(up(el), 5).some((at) => (/pagination|pager/.test(kindsOf(at)) || /pagination/i.test(at.getAttribute('aria-label') || '')) &&
     Array.from(at.querySelectorAll('*')).filter((item) => !item.children.length && /^\\d{1,4}$/.test(textOf(item))).length > 0);

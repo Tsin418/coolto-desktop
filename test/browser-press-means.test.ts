@@ -58,6 +58,7 @@ test("what the page says of another button, of later or of what does not happen 
 test("among the questions of a form, a consent beside them is not said of every answer", () => {
   const answer = (more: More) => pressed("本科", { ...shape("choice", "勾选即表示您同意《隐私协议》", { asked: "最高学历", sends: true }), role: "option", around: FORM, ...more });
   assert.equal(answer({}), "answer");
+  assert.equal(pressed("继续深造", { ...shape("choice", "", { asked: "毕业后的打算 继续深造 毕业后的打算", sends: true }), role: "option", around: FORM }), "answer", "the question itself");
   assert.equal(answer({ evidence: { part: "choice", asked: "最高学历", sends: true, over: "选择后将自动投递" } }), null, "but what stands over the answers is");
 });
 

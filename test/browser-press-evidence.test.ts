@@ -193,6 +193,8 @@ test("numbers are days in a calendar, not in a scale", () => {
   assert.equal(numbers(1, 30, "days"), "day");
   assert.equal(numbers(1, 31, "x"), "day", "a whole month needs no name");
   assert.equal(numbers(0, 23, "time-picker"), "day", "the hours of a picker");
+  const alone = (cls: string, style = {}) => evidenceOf({ ...el("div", { class: cls }, ...Array.from({ length: 30 }, (_, i) => (i === 5 ? it : el)("span", {}, String(1 + i)))), style }).alone;
+  assert.deepEqual([alone("calendar"), alone("date-picker"), alone("calendar", { position: "absolute" })], ["day", "", ""], "one that has opened is not alone");
   for (const cls of ["nps", "scale", "candidate-rating"]) assert.equal(numbers(0, 10, cls), "", cls);
 });
 

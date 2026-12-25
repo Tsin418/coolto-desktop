@@ -50,7 +50,8 @@ test("a day that is a visit or cannot be taken back is the user's", () => {
   const day = (more: Partial<PressEvidence>) => pressed("18", shape("day", more));
   for (const over of all("选择到访日期|请选择参观时间|Choose a day for your visit|选择日期，点选后不可修改|请选择签约日期")) assert.equal(day({ over }), null, over);
   for (const over of all("最早到岗日期|毕业时间|Start date")) assert.equal(pressed("18", { ...shape("day", { over }), around: { typed: 1 } }), "answer", over);
-  assert.equal(pressed("18", { ...shape("day", { over: "请选择答复的日期" }), around: { typed: 0 } }), null, "no field is there that could ask for it");
+  assert.equal(pressed("18", { ...shape("day", { over: "请选择答复的日期", alone: "day" }), around: { typed: 0 } }), null, "no field is there that could ask for it");
+  assert.equal(pressed("18", { ...shape("day"), around: { typed: 0 } }), "answer", "a calendar that has opened belongs to a field");
 });
 
 test("a tour of the page may be skipped, a step of a form not without knowing what follows", () => {

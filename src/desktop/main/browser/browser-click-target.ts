@@ -34,7 +34,7 @@ export interface PressEvidence {
   /** It stands beside the filters of a list. */
   filters: boolean;
   /** A tick or a switch that stands for itself: what it says is the whole question. */
-  alone: "tick" | "switch" | "";
+  alone: "tick" | "switch" | "day" | "";
   /** The same button stands in every row of a list. */
   rows: boolean;
   /** It stands in a conversation, where an answer is a message. */

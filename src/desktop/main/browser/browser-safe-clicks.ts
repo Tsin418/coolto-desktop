@@ -70,7 +70,7 @@ function ownKind(hint: ClickTargetHint, evidence: PressEvidence): SafeClick {
   const near = [evidence.near, evidence.title, evidence.over, asked].join(" ");
   const atOnce = ["choice", "answer", "entry", "pick"].includes(part) && !evidence.alone ? worksAtOnce(hint, evidence, asked) : "";
   if (part === "choice" && atOnce) return { kind: null, why: atOnce };
-  if (part === "day" && !isAskedInForm(hint, evidence) && (BOOKS.test(near) || hint.around && !hint.around.typed && !hint.around.chosen)) return { kind: null, why: "点了这一天可能就约好了，要由用户自己定" };
+  if (part === "day" && !isAskedInForm(hint, evidence) && (BOOKS.test(near) || evidence.alone === "day" && !(hint.around?.typed || hint.around?.chosen))) return { kind: null, why: "点了这一天可能就约好了，要由用户自己定" };
   if (part === "pick" && (!asksFor(asked) || BOOKS.test([near, hint.question].join(" ")))) return unknown(nameOf(hint));
   if (["tab", "filter", "card"].includes(part) && headsADecision(evidence.over)) return { kind: null, why: `它上面写着「${plainWords(evidence.over).slice(0, 60)}」，这要由用户自己决定` };
   if (part === "choice" || part === "day" || part === "page") return { kind: PARTS[part] };
