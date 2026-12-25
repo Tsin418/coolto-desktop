@@ -3,6 +3,7 @@ import type { BrowserAppRequest, BrowserLocale, BrowserOpenInput, BrowserState }
 import type { BrowserPageOperator, PageSnapshot } from "../../../browser/types.js";
 import type { PageLink } from "../../../jd/page/open-page.js";
 import type { BrowserAgentController } from "../../../browser/agent-control-types.js";
+import { addressTyped } from "./browser-current-job.js";
 import { readPageSnapshot } from "./browser-content-reader.js";
 import { BrowserPageForms } from "./browser-page-forms.js";
 import { revealPageField } from "./browser-field-reveal.js";
@@ -120,7 +121,9 @@ export class BrowserWindowManager {
   public close(): void { this.#host.close(); }
   public navigate(url: string): void {
     this.#forms.wentElsewhere(true);
-    this.#host.requireTabs().activeTab()?.navigate(url);
+    const tab = this.#host.requireTabs().activeTab();
+    addressTyped(tab?.view.webContents);
+    tab?.navigate(url);
   }
   public goBack(): void {
     this.#forms.wentElsewhere();

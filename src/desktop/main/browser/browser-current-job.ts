@@ -5,11 +5,21 @@ import type { ApplyReferral } from "../../../apply/apply-types.js";
 export interface SavedJobOfPage { jdId: string; title: string; company: string; url: string | null; resume?: { id: string; title: string }; referral?: ApplyReferral }
 export type JobOfPages = (trail: readonly string[]) => Promise<SavedJobOfPage | undefined>;
 
+const typedAt = new WeakMap<WebContents, number>();
+
+/** Called before an address the user typed is opened: what was open until then did not lead to it. */
+export function addressTyped(contents: WebContents | undefined): void {
+  if (contents && !contents.isDestroyed()) typedAt.set(contents, contents.navigationHistory.getActiveIndex() + 1);
+}
+
 export function pageTrail(contents: WebContents | undefined, before: readonly string[] = []): string[] {
   if (!contents || contents.isDestroyed()) return [];
   const history = contents.navigationHistory;
-  const own = history.getAllEntries().slice(0, history.getActiveIndex() + 1).map(({ url }) => url).reverse();
-  return [...own, ...before].slice(0, 40);
+  const at = history.getActiveIndex();
+  const from = typedAt.get(contents);
+  const typed = from !== undefined && from <= at;
+  const own = history.getAllEntries().slice(typed ? from : 0, at + 1).map(({ url }) => url).reverse();
+  return [...own, ...(typed ? [] : before)].slice(0, 40);
 }
 
 export interface ResumeOfJob { id: string; title: string; jdId: string | null; status: string; updatedAt: string }

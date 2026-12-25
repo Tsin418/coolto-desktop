@@ -4,7 +4,7 @@ import test from "node:test";
 import type { JdRecord } from "../src/api/types.js";
 import { formInstruction } from "../src/browser/form-instructions.js";
 import { nextBrowserPageHandoffNavigation } from "../src/browser/browser-agent-task-navigation.js";
-import { resumeForJob } from "../src/desktop/main/browser/browser-current-job.js";
+import { addressTyped, pageTrail, resumeForJob } from "../src/desktop/main/browser/browser-current-job.js";
 import { jobLookup } from "../src/desktop/main/browser/browser-jobs-ipc.js";
 
 const job = (id: string, sourceUrl: string | null) => ({ id, title: `Job ${id}`, company: "Acme", sourceUrl }) as JdRecord;
@@ -35,4 +35,15 @@ test("the chat is told about the page, the job and the resume, and that the user
   for (const part of ["https://hr.example/apply", "前端工程师 · Acme", "“前端简历”", "提交由我自己点"]) assert.ok(text.includes(part), part);
   const next = formInstruction(navigation!.page, "press_next", "网申", format);
   assert.ok(next.includes("下一步") && !next.includes("前端简历"));
+});
+
+test("an address the user typed starts the way to a form anew", () => {
+  const entries = ["https://a.example/job/4", "https://a.example/apply/7"].map((url) => ({ url }));
+  let at = 0;
+  const contents = { isDestroyed: () => false, navigationHistory: { getAllEntries: () => entries, getActiveIndex: () => at } } as never;
+  addressTyped(contents);
+  at = 1;
+  assert.deepEqual(pageTrail(contents, ["https://a.example/list"]), ["https://a.example/apply/7"]);
+  at = 0;
+  assert.deepEqual(pageTrail(contents), ["https://a.example/job/4"], "back before it");
 });
