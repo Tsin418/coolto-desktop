@@ -16,6 +16,8 @@ export const PUBLIC_HTTPS_MAX_DOWNLOAD_BYTES = 3_000_000;
 export const PAGE_TOO_LARGE = "网页过大，这里读不了。请在内置浏览器打开，或直接粘贴正文";
 const TIMEOUT_MS = 12_000;
 const MAX_HOPS = 4;
+/** Some sites send a visitor without their cookies round and round; a browser gets through. */
+export const TOO_MANY_REDIRECTS = "链接重定向过多";
 
 export interface PublicHttpsLookup {
   (hostname: string): Promise<Array<{ address: string }>>;
@@ -77,7 +79,8 @@ export async function fetchPublicHttpsPage(
     }, addresses).catch((error: unknown) => { throw connectionError(error, stop); });
     if (response.status >= 300 && response.status < 400) {
       const next = response.headers.get("location");
-      if (!next || hop === MAX_HOPS) throw new Error("链接重定向无效");
+      if (hop === MAX_HOPS) throw new Error(TOO_MANY_REDIRECTS);
+      if (!next) throw new Error("链接重定向无效");
       current = assertPublicHttpsUrl(new URL(next, current).toString());
       continue;
     }
@@ -91,7 +94,7 @@ export async function fetchPublicHttpsPage(
     const kind = /\bjson\b/iu.test(type ?? "") ? "json" : /text\/plain/iu.test(type ?? "") ? "text" : "html";
     return { url: current, kind, ...parsable(decodeHtmlBytes(bytes, type), kind, cut) };
   }
-  throw new Error("链接重定向过多");
+  throw new Error(TOO_MANY_REDIRECTS);
 }
 
 /** JSON is parsed by the engine itself, which is quick at any size that was let in. */

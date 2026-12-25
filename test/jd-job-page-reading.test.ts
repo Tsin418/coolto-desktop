@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { createJobPageReading } from "../src/desktop/main/jd-library/job-page-reading.js";
 import type { JobPage } from "../src/jd/page/job-page-types.js";
+import { readJobPage } from "../src/jd/page/read-job-page.js";
 import { JOB_PAGE_PROBLEMS, NoJobOnPageError, type JobPageProblem } from "../src/jd/page/page-problem.js";
 
 const LINK = "https://app.mokahr.com/social-recruitment/fieldmoss/1001#/job/a1";
@@ -22,6 +23,17 @@ test("only a page that needs a browser is opened in the background, and the user
   const plain = reading(async () => page);
   await plain.read();
   assert.deepEqual(plain.log, { hidden: 0, told: 0 });
+});
+
+test("a site that sends a visitor without cookies round and round is opened in the background", async () => {
+  let hops = 0;
+  const one = reading((url) => readJobPage(url, {
+    lookup: async () => [{ address: "93.184.216.34" }],
+    fetch: async () => { hops += 1; return new Response(null, { status: 302, headers: { location: "/apply/fieldmoss/1001" } }); },
+  }));
+  assert.equal((await one.read()).title, "数据分析师");
+  assert.ok(hops > 1);
+  assert.equal(one.log.hidden, 1);
 });
 
 test("a sign-in, a check, a closed job or no connection is not tried again", async () => {
