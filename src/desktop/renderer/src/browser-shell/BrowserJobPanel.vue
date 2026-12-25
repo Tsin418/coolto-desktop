@@ -31,8 +31,8 @@ watch(busy, async (now, before) => {
     <template v-else-if="view">
       <form v-if="view.job && !listing" class="job-panel-form" @submit.prevent="jobs.save()">
         <div class="job-panel-fields">
-          <label><span>{{ $t('岗位名称') }}</span><input ref="titleInput" v-model="form.title" maxlength="300" required :readonly="Boolean(savedJob)" /></label>
-          <label><span>{{ $t('公司') }}</span><input v-model="form.company" maxlength="300" :readonly="Boolean(savedJob)" /></label>
+          <label><span>{{ $t('岗位名称') }}</span><input ref="titleInput" v-model="form.title" maxlength="300" required :readonly="Boolean(savedJob)" :placeholder="savedJob ? undefined : $t('没认出，请填上')" /></label>
+          <label><span>{{ $t('公司') }}</span><input v-model="form.company" maxlength="300" :readonly="Boolean(savedJob)" :placeholder="savedJob ? undefined : $t('没认出，可以补上')" /></label>
           <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" :readonly="Boolean(savedJob)" /></label>
         </div>
         <p class="job-panel-facts">

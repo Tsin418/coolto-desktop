@@ -9,6 +9,7 @@ export const postingMessages: Record<string, string> = {
   "还有 {count} 个只对上部分关键词": "{count} more match only part of your words",
   "只对上部分关键词的岗位": "Jobs that match part of your words",
   "没认出，请填上": "Not found: add it",
+  "没认出，可以补上": "Not found: you can add it",
   "没认出，填上或按回车跳过": "Not found: add it or press Enter",
   "认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。": "Jobs found: {count}. Check them and save them together; open one to change it.",
   "其实是一个岗位": "This is one job",
