@@ -19,7 +19,7 @@ defineEmits<{ open: [application: ApplicationRecord] }>();
 const offset = ref(0);
 const clashesOf = useInterviewClashes();
 const start = computed(() => weekAnchor(trackerNow.value, offset.value));
-const agenda = computed(() => weekAgenda(start.value, props.applications, props.interviews, props.reminders));
+const agenda = computed(() => weekAgenda(start.value, props.applications, props.interviews, props.reminders, trackerNow.value));
 const range = computed(() => {
   const last = new Date(start.value);
   last.setDate(last.getDate() + 6);

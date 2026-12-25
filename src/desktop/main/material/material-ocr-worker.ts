@@ -1,5 +1,6 @@
 import { OCR_CANCELLED_MESSAGE } from "../../../material/material-ocr-contract.js";
 import type { MaterialOcrRequest, MaterialOcrResult } from "../../../material/material-ocr-service.js";
+import { hasQuit } from "../quit-finish.js";
 import { isOcrStage, OCR_STAGE_LIMIT_MS, OCR_STALLED_MESSAGE, type OcrStage } from "./material-ocr-stages.js";
 
 /** What this class needs of Electron's UtilityProcess. */
@@ -127,7 +128,8 @@ export class ElectronMaterialOcrWorker {
     this.#process = current;
     current.on("message", (value: unknown) => this.#message(current, value));
     current.on("exit", (code: number) => {
-      if (current !== this.#process) return;
+      // Electron ends the process while Coolto quits; the job is taken up again at the next start.
+      if (current !== this.#process || hasQuit()) return;
       this.#process = undefined;
       this.#again(`process exited with ${code}`);
     });

@@ -1,5 +1,6 @@
 /** What a reply is written from: the application, its interviews, the user's name and the job's language. */
 import type { ApplicationRecord, DesktopApi, InterviewRound } from "@desktop/types";
+import { calledOff } from "../../../../tracker/called-off.js";
 import { replyContext, type ReplyContext } from "../../../../reply/reply-context.js";
 import { replyLanguage, type ReplySource } from "../../../../reply/reply-source.js";
 import type { ReplyLang } from "../../../../reply/reply-types.js";
@@ -8,7 +9,7 @@ import { sourceFor } from "./reply-memory.js";
 
 export interface ReplyData {
   application: ApplicationRecord;
-  /** Of every application: they are all in the way of a new time. */
+  /** Of every application: all are in the way of a new time, but not one a refusal called off. */
   interviews: InterviewRound[];
   /** Company and role by application id, to name what a proposed time runs into. */
   names: ReadonlyMap<string, string>;
@@ -33,9 +34,10 @@ export async function readReplyData(
     sourceFor(api, application.id, request.notice),
   ]);
   const own = detail.interviews.filter((item) => item.applicationId === application.id);
+  const status = new Map(saved.map((item) => [item.id, item.status]));
   const job = posting?.templates.web.body || `${application.companyName} ${application.roleName}`;
   return {
-    application, interviews: detail.interviews,
+    application, interviews: detail.interviews.filter((item) => !calledOff(item, status.get(item.applicationId), now)),
     names: new Map(saved.map((item) => [item.id, `${item.companyName} · ${item.roleName}`])),
     context: replyContext({
       application, interviews: own, interviewId: request.interviewId, answering: request.notice !== undefined, now,
