@@ -64,7 +64,8 @@ test("failing saves between turns do not fail the run", async () => {
   assert.equal((await onDisk(id)).at(-1), "assistant: 完成");
 });
 
-test("slow saves between turns do not pile up in front of the answer", async () => {
+// The limit is only there to end a run that hangs; nothing waits for it.
+test("slow saves between turns do not pile up in front of the answer", { timeout: 60_000 }, async () => {
   const { agent, faux } = fauxAgent([...toolTurns(TURNS), reply("完成")], { tools: [noteTool] });
   const answered = Promise.withResolvers<void>();
   let turns = 0;
@@ -78,7 +79,7 @@ test("slow saves between turns do not pile up in front of the answer", async () 
   interceptSnapshots(store, async (save) => { snapshots += 1; await locked.promise; return save(); });
   const run = conversationRuntime(() => contextFor(agent), store).prompt({ conversationId: id, text: "开始" });
   // The last turn ends while the first save still waits for the locked file.
-  // A run that waited for the disk never gets there, and the test ends unfinished.
+  // A run that waited for the disk never gets there.
   await answered.promise;
   assert.equal(faux.state.callCount, TURNS + 1);
   locked.resolve();
@@ -197,7 +198,9 @@ test("a run started by an approval is saved after every turn", async () => {
   const store = newConversationStore();
   const { id } = await store.create();
   const turnSaved = Promise.withResolvers<void>();
+  let snapshots = 0;
   interceptSnapshots(store, (save) => {
+    snapshots += 1;
     const saving = save();
     void saving.then(() => turnSaved.resolve(), turnSaved.reject);
     return saving;
@@ -205,6 +208,8 @@ test("a run started by an approval is saved after every turn", async () => {
   const run = conversationRuntime(() => contextFor(agent), store)
     .resolveApproval(id, request.id, { type: "custom", text: "先记录" });
   await entered.promise;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(snapshots > 0, "the model is asked again and the finished turn was not saved");
   // The answer stays held back, so only the save after the finished turn can be on disk.
   await turnSaved.promise;
   const roles = (await newConversationStore().loadMessages(id)).map((message) => message.role);

@@ -73,9 +73,10 @@ class FakeWindow extends EventEmitter {
   public setAlwaysOnTop(): void { this.emit("choice-read"); }
 }
 
-/** A press that leads nowhere leaves this waiting, and the test ends unfinished. */
+/** The limit is only there to end a press that leads nowhere; one that works never waits for it. */
 async function reached(done: () => boolean): Promise<void> {
-  while (!done()) await once(effects, "effect");
+  const signal = AbortSignal.timeout(60_000);
+  while (!done()) await once(effects, "effect", { signal });
   // What follows the effect without waiting for the disk, such as closing the question.
   await new Promise((resolve) => setImmediate(resolve));
 }
@@ -139,10 +140,12 @@ test("leaving the question open keeps the window, and it is asked again", async 
 
 test("macOS hides without a word: the red button and Cmd+Q mean what they always do", async () => {
   on("darwin");
-  await writeFile(prefsPath, JSON.stringify({ closeToTray: false }));
-  const { pressX, window } = await open();
-  await pressX(() => !window.visible);
-  assert.deepEqual([window.visible, asked.length, quits], [false, 0, 0]);
+  for (const choice of [{}, { closeToTray: false }]) {
+    await writeFile(prefsPath, JSON.stringify(choice));
+    const { pressX, window } = await open();
+    await pressX(() => !window.visible || asked.length > 0);
+    assert.deepEqual([window.visible, asked.length, quits], [false, 0, 0]);
+  }
 });
 
 test("quitting on X still asks about resume changes first", async () => {
