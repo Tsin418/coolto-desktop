@@ -11,7 +11,7 @@ const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** A reminder for what a mail asks for by a certain time: the morning before, that morning, or some hours ahead. */
 export function deadlineFromMail(
-  value: MailDeadlineInput, input: Pick<InterviewSource, "texts" | "deviceZone" | "now" | "disputed">,
+  value: MailDeadlineInput, input: Pick<InterviewSource, "texts" | "deviceZone" | "now" | "disputed" | "typed" | "sentOn">,
 ): { deadline: MailDeadline | null; notes: MailUpdateNote[] } {
   const source = requireQuote(input.texts, value.timeQuote, "deadline.timeQuote ");
   if (value.timezoneQuote) requireQuote(input.texts, value.timezoneQuote, "deadline.timezoneQuote ");
@@ -21,7 +21,8 @@ export function deadlineFromMail(
   const wholeDay = DAY_ONLY.test(dueAt);
   const due = resolveInstant(wholeDay ? `${dueAt}T23:59` : dueAt, timezone);
   if (!Number.isFinite(due)) throw new Error("dueAt 无效：请写成 2026-12-28 或 2026-12-28T18:00");
-  const check = checkMailTime({
+  const check = input.typed ? { problem: null, zoneStated: true } : checkMailTime({
+    sentOn: input.sentOn,
     source, quote: value.timeQuote, instant: wholeDay ? null : due, day: dueAt.slice(0, 10), timezone,
     timezoneQuote: value.timezoneQuote, deviceZone: input.deviceZone, now: input.now, kind: "deadline",
   });

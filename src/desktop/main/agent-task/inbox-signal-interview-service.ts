@@ -42,8 +42,9 @@ export class InboxSignalInterviewService {
     }
     if (!signal.applicationId) throw new Error("邮件信号尚未可靠关联 Application");
     const application = await this.applications.getApplication(signal.applicationId);
-    if (application.status !== "interviewing") {
-      throw new Error("请先确认 Application 已进入 interviewing，再准备 Interview Proposal");
+    const test = input.value.interviewType === "assessment" && application.status === "screening";
+    if (application.status !== "interviewing" && !test) {
+      throw new Error("请先确认 Application 已进入 interviewing（笔试或测评为 screening），再准备 Interview Proposal");
     }
     assertMutation(signal.kind, input.mutation, input.interviewId);
     const current = input.mutation === "update"

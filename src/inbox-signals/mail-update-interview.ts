@@ -18,6 +18,10 @@ export interface InterviewSource {
   now: number;
   /** Refuses a doubtful value once; true when the same value is given again, so that the card tells the user. */
   disputed(problem: string | null, value: string): boolean;
+  /** The user typed the time themselves. */
+  typed?: boolean;
+  /** The day the text was sent, when it is not today. */
+  sentOn?: string | undefined;
 }
 
 /** The interview a mail describes. What the mail leaves out keeps the saved value, or stays empty. */
@@ -27,7 +31,7 @@ export function interviewFromMail(input: InterviewSource): MailInterview {
   if (value.interviewer) requireQuote(texts, value.interviewer, "面试官");
   const time = value.startsAt ? mailTime(value, value.startsAt, input) : null;
   return {
-    timeQuote: time ? value.timeQuote! : null,
+    timeQuote: time ? value.timeQuote ?? null : null,
     notes: time?.notes ?? [],
     next: {
       roundNumber: value.roundNumber ?? current?.roundNumber ?? nextInterviewRound(input.rounds),
@@ -45,6 +49,10 @@ export function interviewFromMail(input: InterviewSource): MailInterview {
 function mailTime(
   value: NonNullable<MailUpdateInput["interview"]>, startsAt: string, input: InterviewSource,
 ): { scheduledAt: string; timezone: string; duration: number | null; notes: MailUpdateNote[] } {
+  if (input.typed) {
+    const passed = input.status === "scheduled" && resolveInstant(startsAt, input.deviceZone) < input.now;
+    return { scheduledAt: startsAt, timezone: input.deviceZone, duration: null, notes: passed ? ["time_passed"] : [] };
+  }
   if (!value.timeQuote) throw new Error("填写 startsAt 时必须用 timeQuote 逐字给出写时间的原文");
   const source = requireQuote(input.texts, value.timeQuote, "timeQuote ");
   const invites = readCalendarInviteStarts(source);
@@ -61,7 +69,7 @@ function mailTime(
   const check = checkMailTime({
     source, quote: value.timeQuote, instant, day: startsAt.slice(0, 10), timezone, timezoneQuote: value.timezoneQuote,
     deviceZone: input.deviceZone, now: input.now, kind: "event", known: input.current?.scheduledAt ?? null, duration: value.durationMinutes,
-    chosen: invited || source !== input.texts.at(-1),
+    chosen: invited || source !== input.texts.at(-1), sentOn: input.sentOn,
   });
   const zoneKnown = Boolean(value.timezoneQuote) || invited || check.zoneStated;
   const deviceClock = resolveInstant(startsAt.trim().replace(/(?:[zZ]|[+-]\d{2}:?\d{2})$/u, ""), input.deviceZone);

@@ -2,7 +2,7 @@
 import { ChevronDown } from "@lucide/vue";
 import { computed, ref } from "vue";
 
-import type { ApplicationRecord, ApplicationStatusEvent, InterviewRound } from "@desktop/types";
+import type { ApplicationRecord, ApplicationStatusEvent, InterviewRound, Reminder } from "@desktop/types";
 import {
   applicationStats, MIN_FOR_RATE, rate, type ApplicationGroup,
 } from "../../../../tracker/application-stats";
@@ -14,11 +14,12 @@ const props = defineProps<{
   applications: ApplicationRecord[];
   events: ApplicationStatusEvent[];
   interviews: InterviewRound[];
+  reminders: Reminder[];
 }>();
 
 const open = ref(false);
 const stats = computed(() =>
-  applicationStats(props.applications, props.events, props.interviews, trackerNow.value));
+  applicationStats(props.applications, props.events, props.interviews, trackerNow.value, props.reminders));
 const summary = computed(() => {
   const { total, thisWeek, heardThisWeek, replied, interviewed, offers } = stats.value;
   return [
@@ -29,6 +30,14 @@ const summary = computed(() => {
     share("面试", "面试率", interviewed, total),
     { label: "Offer", value: String(offers) },
   ];
+});
+const funnel = computed(() => {
+  const { total, replied, interviewed, offers, funnel: { tested } } = stats.value;
+  return [["投递", total], ["有回音", replied], ["笔试", tested], ["面试", interviewed], ["Offer", offers]] as const;
+});
+const refused = computed(() => {
+  const { resume, test, interview } = stats.value.funnel.refusedAfter;
+  return [["简历阶段", resume], ["笔试之后", test], ["面试之后", interview]].filter(([, count]) => count);
 });
 const tables = computed(() => [
   { title: "按渠道", rows: stats.value.channels, name: channelName },
@@ -44,7 +53,7 @@ function cells(row: ApplicationGroup) {
   return [row.replied, row.interviewed].map((count) => ({ count, percent: rate(count, row.total) }));
 }
 function channelName(group: ApplicationGroup): string {
-  return group.site ?? deliveryLabel(group.method ?? "other");
+  return group.site ? translate(group.site) : deliveryLabel(group.method ?? "other");
 }
 function resumeName(group: ApplicationGroup): string {
   return group.resume === null ? translate("没有用到简历") : group.resume || translate("未命名简历");
@@ -58,6 +67,13 @@ function resumeName(group: ApplicationGroup): string {
       <ChevronDown :size="14" :class="{ open }" aria-hidden="true" />
     </button>
     <div v-if="open" class="tracker-stats-tables app-scrollbar">
+      <div class="tracker-funnel">
+        <ol :aria-label="$t('求职漏斗')">
+          <li v-for="[label, count] in funnel" :key="label">{{ $t(label) }} <b>{{ count }}</b></li>
+        </ol>
+        <span v-if="refused.length">{{ $t('被拒') }} <b>{{ stats.rejected }}</b>{{ $t('：') }}<span
+          v-for="[label, count] in refused" :key="label" class="tracker-refused">{{ $t(String(label)) }} {{ count }}</span></span>
+      </div>
       <table v-for="table in tables" :key="table.title">
         <thead>
           <tr>

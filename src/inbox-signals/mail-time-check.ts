@@ -33,6 +33,8 @@ export interface MailTimeInput {
   duration?: number | undefined;
   /** The user has said which one of several times it is. */
   chosen?: boolean;
+  /** The day a chat message was sent, for a text without mail headers. */
+  sentOn?: string | undefined;
 }
 
 interface Place { segment: MailSegment; from: number; to: number }
@@ -41,7 +43,7 @@ interface Place { segment: MailSegment; from: number; to: number }
 export function checkMailTime(input: MailTimeInput): MailTimeCheck {
   const today = wallTimeOf(new Date(input.now).toISOString(), input.deviceZone).slice(0, 10);
   const plain = plainTimeText(input.source);
-  const segments = mailSegments(plain, today);
+  const segments = mailSegments(plain, input.sentOn ?? today);
   const place = input.quote === undefined ? wholeMail(plain, segments) : locate(plain, segments, input.quote);
   const none: MailTimeCheck = { problem: null, notes: [], zoneStated: false, duration: null };
   if (!place) return none;

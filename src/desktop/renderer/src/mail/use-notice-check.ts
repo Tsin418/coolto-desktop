@@ -1,4 +1,4 @@
-import type { DesktopApi, NoticeCheckView, NoticeSaveResult, NoticeTarget } from "@desktop/types";
+import type { DesktopApi, NoticeCheckView, NoticeManualKind, NoticeSaveResult, NoticeTarget } from "@desktop/types";
 import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 
 import { offerForm, offerOf, type OfferForm } from "../tracker/offer-form";
@@ -21,6 +21,9 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   const roleName = ref("");
   /** The saved interview the user picked where the notice leaves it open; empty until then. */
   const round = ref("");
+  /** The time the user types where the notice tells none, and what it is the time of. */
+  const manualAs = ref("");
+  const manualAt = ref("");
   /** The terms of an offer as the user left them; typing a name must not undo a correction. */
   const offer = ref<OfferForm>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -30,6 +33,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     // Another notice is about another application.
     choice.value = "";
     round.value = "";
+    manualAs.value = "";
+    manualAt.value = "";
     view.value = undefined;
     offer.value = undefined;
     schedule(Math.abs(value.length - before.length) > 1 ? 0 : TYPING_PAUSE_MS, true);
@@ -48,9 +53,12 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   async function check(first: boolean): Promise<void> {
     const run = latest;
     const target = first ? undefined : chosen();
+    const manual = !first && (manualAs.value || manualAt.value) ? view.value?.manual : undefined;
+    const typed = manual ? { as: (manualAs.value || manual.as) as NoticeManualKind, at: manualAt.value.slice(0, 16) } : undefined;
     try {
       const result = await api.mailConnections.checkNotice({
         text: text.value, ...target ? { target } : {}, ...!first && round.value ? { round: round.value } : {},
+        ...typed ? { manual: typed } : {},
       });
       if (run !== latest) return;
       view.value = result;
@@ -71,15 +79,22 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
 
   /** The fields start with what the notice says. */
   function take(result: NoticeCheckView): void {
-    if (!result.recognized) return;
-    companyName.value = result.names.companyName;
-    roleName.value = result.names.roleName;
-    choice.value = !result.target ? "" : "applicationId" in result.target ? result.target.applicationId : NEW_APPLICATION;
+    const found = result.recognized ? result : result.manual;
+    if (!found) return;
+    companyName.value = found.names.companyName;
+    roleName.value = found.names.roleName;
+    choice.value = !found.target ? "" : "applicationId" in found.target ? found.target.applicationId : NEW_APPLICATION;
   }
 
   /** Another application has terms of its own stored. */
   function choose(value: string): void { choice.value = value; round.value = ""; offer.value = undefined; schedule(0); }
   function pickRound(value: string): void { round.value = value; schedule(0); }
+  function setTime(field: "as" | "at", value: string): void {
+    (field === "as" ? manualAs : manualAt).value = value;
+    round.value = "";
+    offer.value = undefined;
+    schedule(field === "as" ? 0 : TYPING_PAUSE_MS);
+  }
   function rename(field: "companyName" | "roleName", value: string): void {
     (field === "companyName" ? companyName : roleName).value = value;
     schedule(TYPING_PAUSE_MS);
@@ -114,5 +129,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   const offerMissing = (): boolean => withTerms() && !offerOf(offer.value!);
   const ready = computed(() => Boolean(view.value?.recognized && view.value.update) && !checking.value &&
     !saving.value && !offerMissing());
-  return { view, checking, saving, error, choice, companyName, roleName, round, offer, ready, choose, pickRound, rename, save, recheck };
+  return {
+    view, checking, saving, error, choice, companyName, roleName, round, offer, manualAs, manualAt,
+    ready, choose, pickRound, setTime, rename, save, recheck,
+  };
 }

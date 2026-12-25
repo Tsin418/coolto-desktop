@@ -33,7 +33,8 @@ const problem = useTemplateRef<HTMLElement>("problem");
 const focus = useLoopDialogFocus(leave);
 const check = useNoticeCheck(props.api, notice);
 const { view, error, ready, saving } = check;
-const recognized = computed(() => view.value?.recognized === true);
+/** Something can be saved from here: what was read, or a time the user types. */
+const recognized = computed(() => view.value?.recognized === true || Boolean(view.value?.manual));
 const pictures = useNoticePicture(props.api, notice);
 const undo = useNoticeUndo();
 const release = undo.hold();
@@ -45,7 +46,7 @@ onBeforeUnmount(() => { pictures.clear(); release(); });
 onMounted(() => { if (props.found) notice.value = props.found.text; });
 
 // These appear together with their text, which a screen reader often does not read by itself.
-watch(recognized, (now) => { if (now) announce(translate("认出了下面的内容，请对照原文核对。")); });
+watch(recognized, (now) => { if (now && !view.value?.manual) announce(translate("认出了下面的内容，请对照原文核对。")); });
 // With interviews to choose from, the reason would stand below what is on the screen.
 watch(error, async (now) => {
   if (!now) return;
@@ -174,7 +175,8 @@ function pick(event: Event): void {
           :error="pictures.error.value" @recognize="recognizePicture" @clear="removePicture" />
         <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
           :role-name="check.roleName.value" :round="check.round.value" :disabled="saving" v-model:offer="check.offer.value"
-          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" />
+          :manual-as="check.manualAs.value" :manual-at="check.manualAt.value"
+          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" @time="check.setTime" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
           <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择邮件文件或截图，也可以直接粘贴、拖进来') }}</button>
         <button v-if="!found && !notice.trim()" class="loop-inline-action mail-update-connect" type="button" data-testid="mail-update-connect"

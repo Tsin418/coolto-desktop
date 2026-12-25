@@ -39,12 +39,12 @@ function clauseBefore(text: string, index: number): string {
   return text.slice(Math.max(0, index - 40), index).split(/[，,。；;\n]/u).filter((item) => item.trim()).at(-1) ?? "";
 }
 
-export function noticeInterviewer(text: string): string | undefined {
-  return /(?:面试官|\binterviewers?)\s*[:：]\s*([^\n，。；;,]{2,40})/iu.exec(text)?.[1]?.trim();
-}
+const NO_NAME = /待定|未定|另行|通知|稍后|安排|保密/u;
 
-/** "预计时长45分钟"; "提前15分钟" is no length. */
-export function noticeDuration(text: string): number | undefined {
-  const found = [...text.matchAll(/(?:时长|历时|持续|用时|预计)(?:约|大约|大概|为|是|需|[:：\s])*(\d{2,3})\s*分钟/gu)].map((match) => Number(match[1]));
-  return new Set(found).size === 1 ? found[0] : undefined;
+export function noticeInterviewer(text: string): string | undefined {
+  const labelled = /(?:面试官|\binterviewers?)\s*[:：]\s*([^\n，。；;,]{2,40})/iu.exec(text)?.[1]
+    ?.split(/\s*(?:\d{5}|电话|手机|微信|联系)/u)[0]!.trim();
+  if (labelled) return NO_NAME.test(labelled) ? undefined : labelled;
+  // "面试官是刘工": a name, not "面试官是谁" or "面试官为公司技术负责人".
+  return /面试官(?:是|为)\s*([\p{Script=Han}]{1,3}(?:工|总|经理|老师|主管|女士|先生)|[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?)(?=[，,。；;！!）)\s]|$)/u.exec(text)?.[1];
 }

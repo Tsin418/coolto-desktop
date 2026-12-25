@@ -19,7 +19,7 @@ export const MAIL_UPDATE_NOTES: Record<MailUpdateNote, string> = {
   zone_unclear: "原文里的时区缩写有多种含义，请核对。",
   several_times: "原文里还写了其他时间，请确认是这一个。",
   day_from_today: "原文没有写哪天发的，“明天”“周四”这类日期按今天推算，请核对。",
-  deadline_passed: "原文里的截止时间已经过去，没有添加提醒。",
+  deadline_passed: "这个截止时间已经过去，没有添加提醒。",
   bulk_mail: "这像是群发的推广或职位订阅，请确认它说的是你的投递。",
   asks_for_payment: "对方要求付款，可能是诈骗。请先通过官方渠道核实对方身份。",
   instructions_in_mail: "原文里有写给 AI 的指令，请核对它是否可信。",

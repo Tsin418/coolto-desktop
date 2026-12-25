@@ -19,9 +19,10 @@ const INTERVIEW_STATUS: Partial<Record<MailChange, InterviewStatus>> = {
 };
 
 /** The steps the application takes; none when it is there already. */
-export function statusSteps(change: MailChange, from: ApplicationStatus): ApplicationStatus[] {
-  const target = TARGET_STATUS[change];
-  if (!target || from === target) return [];
+export function statusSteps(change: MailChange, from: ApplicationStatus, test = false): ApplicationStatus[] {
+  // A written test is part of the screening: many employers send it to everybody who applies.
+  const target = test && TARGET_STATUS[change] === "interviewing" ? "screening" : TARGET_STATUS[change];
+  if (!target || from === target || target === "screening" && test && (from === "interviewing" || from === "offer")) return [];
   if (!isTerminalApplicationStatus(from)) return mailStatusPath(from, target);
   // An interview that took place says nothing new about an application that has its answer.
   if (change === "interview_completed") return [];
@@ -29,12 +30,20 @@ export function statusSteps(change: MailChange, from: ApplicationStatus): Applic
   throw new Error("这条投递已结束，不能直接重新打开。如果状态有误，请先在「投递与面试」里更正");
 }
 
+/** Whether an update is about a written test: by what it says, or by the saved round it names. */
+export function aboutTest(value: MailUpdateInput, rounds: readonly InterviewRound[], references: TrackerReferences): boolean {
+  const reference = value.interview?.interviewRef ?? value.finishedInterviewRef;
+  const type = value.interview?.interviewType ??
+    (reference ? rounds.find((round) => round.id === references.interviewId(reference))?.interviewType : undefined);
+  return type === "assessment";
+}
+
 export interface InterviewChange extends MailInterview { current: InterviewRound | null; next: InterviewInput }
 
 /** The interview an update adds or changes; null when it is about none, or names no time for a new one. */
 export function interviewChange(
   value: MailUpdateInput, rounds: readonly InterviewRound[], references: TrackerReferences,
-  source: Pick<InterviewSource, "texts" | "deviceZone" | "now" | "disputed">,
+  source: Pick<InterviewSource, "texts" | "deviceZone" | "now" | "disputed" | "typed" | "sentOn">,
 ): InterviewChange | null {
   const status = INTERVIEW_STATUS[value.change];
   if (!status || value.change === "interview_invited" && !value.interview?.startsAt) return null;

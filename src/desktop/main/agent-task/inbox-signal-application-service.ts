@@ -8,6 +8,7 @@ import type {
 } from "../../../inbox-signals/inbox-action-types.js";
 import type { ApplicationRecord, ApplicationStatus, ApplicationUpdateInput } from "../../../tracker/types.js";
 import { mailHistoryReason, mailStatusPath } from "../../../inbox-signals/mail-tracker-rules.js";
+import { noticeSentences, noticeSubject } from "../../../inbox-signals/notice-kind.js";
 import { matchNotes, suspicionNotes } from "../../../inbox-signals/mail-update-notes.js";
 import { signalMailText } from "../../../inbox-signals/signal-interview-check.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
@@ -35,8 +36,8 @@ export class InboxSignalApplicationService {
     if (!signal.applicationId) throw new Error("邮件信号尚未可靠关联 Application");
     if (signal.status === "ignored") throw new Error("忽略的邮件信号不能推进 Tracker");
     const application = await this.applications.getApplication(signal.applicationId);
-    const action = actionFor(signal.kind, application);
     const mail = await signalMailText(this.harness, signal);
+    const action = actionFor(signal.kind, application, noticeSubject(noticeSentences(mail ?? signal.subject)) === "test");
     const saved = mail === null ? [] : (await this.applications.listApplications({ limit: 200 })).items;
     const view: InboxApplicationProposalView = {
       id: uuidV7(), taskId: task.id, signalId: signal.id,
@@ -107,6 +108,7 @@ export class InboxSignalApplicationService {
 function actionFor(
   kind: string,
   application: ApplicationRecord,
+  test: boolean,
 ): { targetStatus: ApplicationStatus | null; clearPendingConfirmation: boolean } {
   if (kind === "application_confirmation") {
     if (!application.pendingConfirmation) throw new Error("Application 已经是确认投递状态");
@@ -117,9 +119,11 @@ function actionFor(
     interview_schedule: "interviewing",
     offer: "offer", rejection: "rejected",
   };
-  const targetStatus = targets[kind];
+  // A written test is part of the screening, as in every other notice (mail-update-changes.ts).
+  const onlyTest = test && targets[kind] === "interviewing";
+  const targetStatus = onlyTest ? "screening" : targets[kind];
   if (!targetStatus) throw new Error("该邮件信号需要 Interview 专用 Proposal 或人工处理");
-  if (application.status === targetStatus) throw new Error("Application 已处于目标状态");
+  if (application.status === targetStatus || onlyTest && application.status === "interviewing") throw new Error("Application 已处于目标状态");
   mailStatusPath(application.status, targetStatus);
   return { targetStatus, clearPendingConfirmation: false };
 }
