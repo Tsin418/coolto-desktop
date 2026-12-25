@@ -4,6 +4,7 @@ export const browserJobsMessages: Record<string, string> = {
   "没填上": "Not filled",
   "网页改过，请核对": "Changed by the page, please check",
   "必填，还空着": "Required, still empty",
+  "还空着": "Still empty",
   "要你自己决定": "Yours to decide",
   "原来就有内容，没有改": "Already had an answer, left as it was",
   "留给你的": "Left for you",

@@ -71,7 +71,7 @@ export class BrowserMissedFields {
       item.reason === "decide" && item.label !== "" && plain(field.label.split(" / ").at(-1)) === plain(item.label);
     return [
       ...open.map((field) => {
-        const known = field.reason || field.personal ? undefined : mine.find((item) => isSame(field, item));
+        const known = field.reason && field.reason !== "empty" || field.personal ? undefined : mine.find((item) => isSame(field, item));
         return known ? { ...field, reason: known.reason } : field;
       }),
       ...mine.filter((item) => !open.some((field) => isSame(field, item)))

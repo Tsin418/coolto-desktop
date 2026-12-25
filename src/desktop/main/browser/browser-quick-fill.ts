@@ -1,8 +1,11 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { isAboutSomebodyElse } from "../../../browser/known-field-blocks.js";
 import { planKnownWrites, type KnownFacts } from "../../../browser/known-field-values.js";
 import { columnName, isAnswerChoice, isAnswerField, isEmptyField, type KnownWrite } from "../../../browser/known-field-writes.js";
 import type { BrowserPageOperator, FormElementSummary, OpenField } from "../../../browser/types.js";
 import { isUserOnlyFieldText } from "../../../browser/user-only-field-policy.js";
+import { openFieldsOf } from "./browser-open-fields.js";
 import { showsWhole } from "./browser-written-check.js";
 
 /** Writing goes through the operator, so every guard and the review hold as for the assistant. */
@@ -20,41 +23,65 @@ export interface QuickFillResult {
   forAssistant: boolean;
 }
 
-/** Fills what the user's own material says beyond doubt; no model is asked. */
-export async function quickFill(operator: QuickFillOperator, facts: KnownFacts): Promise<QuickFillResult> {
+/** Fills what the user's own material says beyond doubt; no model is asked. `ready`: waits until the page may be written to, or says that this is over. */
+export async function quickFill(
+  operator: QuickFillOperator, facts: KnownFacts, ready = async (): Promise<boolean> => operator.checkWriteAccess().ok,
+): Promise<QuickFillResult> {
   let fields = await operator.tagElements();
-  const asked = new Map(fields.map((field) => [field.fillId, field]));
-  const filled = new Set<string>();
-  const takeBack = async (fillId: string): Promise<void> => {
-    // What cannot be taken back is still on the list the user checks.
-    if (await operator.takeBack(fillId).then(() => true, () => false)) filled.delete(fillId);
-  };
-  for (const write of planKnownWrites(fields, facts)) {
-    if (!operator.checkWriteAccess().ok) break;
-    if (write.how === "list") {
-      // An earlier answer may have made the page fill this one itself: what it holds stays.
-      const now = (await operator.tagElements().catch(() => fields)).find(({ fillId }) => fillId === write.fillId);
-      if (now && !isEmptyField(now)) continue;
+  const filled = new Map<string, string>();
+  const takeBack = async (fillIds: string[]): Promise<void> => {
+    for (const fillId of fillIds) {
+      // What cannot be taken back is still on the list the user checks.
+      if (await operator.takeBack(fillId).then(() => true, () => false)) filled.delete(fillId);
     }
-    const shown = await carryOut(operator, write);
-    if (shown === undefined) continue;
-    filled.add(write.fillId);
-    if (write.how === "text" && !showsWhole(write.choices[0]!, shown)) await takeBack(write.fillId);
-  }
-  if (operator.checkWriteAccess().ok) {
-    fields = await operator.tagElements().catch(() => fields);
+  };
+  // A page that was loaded anew has lost what was written: once more from the start.
+  for (let round = 0; round < 2; round += 1) {
+    const asked = new Map(fields.map((field) => [field.fillId, field]));
+    const texts = new Set<string>();
+    for (const write of planKnownWrites(fields, facts)) {
+      if (!await ready()) break;
+      if (write.how === "list") {
+        // An earlier answer may have made the page fill this one itself: what it holds stays.
+        const now = (await operator.tagElements().catch(() => fields)).find(({ fillId }) => fillId === write.fillId);
+        if (now && !isEmptyField(now)) continue;
+      }
+      let shown = await carryOut(operator, write);
+      // The user looked at another tab in between.
+      if (shown === undefined && !operator.checkWriteAccess().ok && await ready()) shown = await carryOut(operator, write);
+      if (shown === undefined) continue;
+      filled.set(write.fillId, shown);
+      if (write.how !== "text") continue;
+      if (showsWhole(write.choices[0]!, shown)) texts.add(write.fillId);
+      else await takeBack([write.fillId]);
+    }
+    if (!await ready()) break;
+    fields = await fieldsNow(operator, fields);
     // An answer can make the page ask something else in a box that is written already.
-    const other = fields.filter((field) => filled.has(field.fillId) && !asksTheSame(asked.get(field.fillId), field));
-    for (const { fillId } of other) await takeBack(fillId);
+    const other = fields.filter(({ fillId }) => texts.has(fillId)).filter((field) => !asksTheSame(asked.get(field.fillId), field));
+    const lost = [...filled].filter(([fillId, shown]) => !fields.some((field) => field.fillId === fillId || field.currentValue === shown));
+    await takeBack([...other, ...lost.map(([fillId]) => ({ fillId }))].map(({ fillId }) => fillId));
     if (other.length) fields = await operator.tagElements().catch(() => fields);
+    if (!lost.length) break;
   }
   return { filled: filled.size, ...stillEmpty(fields) };
+}
+
+/** A page that is loading has no fields for a moment. */
+async function fieldsNow(operator: QuickFillOperator, before: readonly FormElementSummary[]): Promise<FormElementSummary[]> {
+  for (let tries = 0; tries < 8; tries += 1) {
+    const fields = await operator.tagElements().catch(() => []);
+    if (fields.some(isAnswerField)) return fields;
+    await delay(500);
+  }
+  return [...before];
 }
 
 function asksTheSame(before: FormElementSummary | undefined, now: FormElementSummary): boolean {
   const [was, is] = [before ? columnName(before) : "", columnName(now)];
   // Its own answer, or a tick, can become part of the name.
-  return (!was || !is || is.startsWith(was) || was.startsWith(is)) && isAboutSomebodyElse(now.section) === isAboutSomebodyElse(before?.section);
+  const more = is.startsWith(was) ? is.slice(was.length).replace(now.currentValue ?? "", "") : is && "other";
+  return !/\p{L}/u.test(more) && isAboutSomebodyElse(now.section) === isAboutSomebodyElse(before?.section);
 }
 
 /** Returns what the page shows. A field that does not take its value stays for the assistant, or for the user. */
@@ -84,15 +111,11 @@ async function carryOut(operator: QuickFillOperator, { fillId, choices, how }: K
 }
 
 function stillEmpty(fields: readonly FormElementSummary[]): Omit<QuickFillResult, "filled"> {
-  const open = fields.filter((field) => isAnswerField(field) && isEmptyField(field) ||
-    field.inputType === "file" && !field.currentValue);
+  const open = fields.filter((field) => isAnswerField(field) && isEmptyField(field) || field.inputType === "file" && !field.currentValue);
   const choices = fields.filter(isAnswerChoice);
   const asked = choices.filter((field) => !choices.some((other) => other.checked && other.text === field.text));
-  const mine = [...open, ...asked].filter((field) => !isUserOnlyFieldText(`${columnName(field)} ${field.text ?? ""}`));
-  const empty = new Map<string, OpenField>();
-  for (const field of open) {
-    const label = columnName(field).slice(0, 80);
-    if (label && !isUserOnlyFieldText(label)) empty.set(label, { label, personal: false, fillId: field.fillId });
-  }
-  return { empty: [...empty.values()].slice(0, 40), forAssistant: mine.length > 0 };
+  return {
+    empty: openFieldsOf(fields, true).filter(({ personal }) => !personal),
+    forAssistant: [...open, ...asked].some((field) => !isUserOnlyFieldText(`${columnName(field)} ${field.text ?? ""}`)),
+  };
 }

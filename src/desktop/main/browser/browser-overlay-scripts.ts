@@ -77,7 +77,7 @@ ${OVERLAY_UI_RUNTIME_SCRIPT}
 }
 
 function openFieldsText(fields: readonly OpenField[], locale: BrowserLocale): string {
-  const left = fields.filter(({ reason }) => !reason || reason === "missed" || reason === "decide");
+  const left = fields.filter(({ reason }) => !reason || reason === "missed" || reason === "decide" || reason === "empty");
   if (left.length === 0) return "";
   const copy = COPY[locale];
   const names = left.slice(0, 6).map((field) => field.label.slice(0, 40)).join(copy.separator);

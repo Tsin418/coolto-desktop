@@ -139,7 +139,7 @@ export class BrowserReviewOrchestrator {
 
 /** Rejected answers are the user's to give as well. */
 function withLeft(open: readonly OpenField[], outcome: ReviewOutcome): ReviewOutcome {
-  const names = open.filter(({ reason }) => !reason || reason === "missed" || reason === "decide" || reason === "kept")
+  const names = open.filter(({ reason }) => reason !== "yours" && reason !== "changed")
     .map(({ label }) => label.slice(0, 40));
   const count = names.length + outcome.rejectedCount;
   return count ? { ...outcome, left: { count, names } } : outcome;

@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import type { FieldWriteOutcome } from "../../../browser/types.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
 import { fillPageField, selectPageOption, setPageChecked, type WriteFieldMeta } from "./browser-content-writer.js";
@@ -27,26 +29,39 @@ export interface PageWriteDeps {
   oneFill?(): boolean;
 }
 
+/** A list that a page looks up on its server takes a while; the user should not wait longer than this for the check. */
+const SETTLES_MS = 5_000;
+
 type EntryCheck = ListPickerHost["check"];
 
 /** Puts answers into the fields of a page and notes them for the review. */
 export class BrowserPageWrites {
+  #running: Promise<unknown> | undefined;
+
   public constructor(private readonly deps: PageWriteDeps) {}
+
+  /** Until the write that is under way is on the list or has failed. Undefined when there is none. */
+  public settled(): Promise<unknown> | undefined { return this.#running && Promise.race([this.#running, delay(SETTLES_MS)]); }
+
+  #track<T>(write: Promise<T>): Promise<T> {
+    const running = this.#running = write.catch(() => undefined).then(() => { if (this.#running === running) this.#running = undefined; });
+    return write;
+  }
 
   public fill(fillId: string, value: string): Promise<FieldWriteOutcome> {
     assertNothingPrivate(value);
     // A last line break says nothing, and some pages send on it.
     const text = value.replace(/[\r\n]+$/u, "");
-    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, text, this.#entryCheck(ctx, label), label), text);
+    return this.#track(this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, text, this.#entryCheck(ctx, label), label), text));
   }
 
   public select(fillId: string, value: string): Promise<FieldWriteOutcome> {
     assertNothingPrivate(value);
-    return this.#answer(fillId, async (ctx, label) => {
+    return this.#track(this.#answer(fillId, async (ctx, label) => {
       if (decidesNow(label ?? "")) throw new LeftAnswerError("这一项要由用户自己决定");
       await this.deps.clicks.assertChoosesOnly(ctx, fillId, label ?? "");
       return selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx, label), label);
-    });
+    }));
   }
 
   /** A text the page cut, or one that stands under another question by now, is worse than none. */
@@ -55,7 +70,10 @@ export class BrowserPageWrites {
     const written = this.deps.fillLog.list(tabId).find((record) => record.fillId === fillId);
     if (!written) return;
     await sendGuardOf(webContents).arm("write");
-    await fillPageField(webContents, fillId, written.valueBefore);
+    await fillPageField(webContents, fillId, written.valueBefore).catch((error: Error) => {
+      // A box that is gone has taken its text along.
+      if (!/element_not_found/u.test(error.message)) throw error;
+    });
     this.deps.fillLog.forget(fillId, tabId);
   }
 
@@ -66,8 +84,8 @@ export class BrowserPageWrites {
       return { ctx, seen: await this.deps.clicks.assertAllowed(ctx, fillId, checked ? "tick" : "untick") };
     };
     const first = await look();
-    return this.#write(fillId, first.ctx, null, () => actOnWhatWasSeen(first, look,
-      ({ ctx, seen }) => setPageChecked(ctx.webContents, fillId, checked, seen)), "answer");
+    return this.#track(this.#write(fillId, first.ctx, null, () => actOnWhatWasSeen(first, look,
+      ({ ctx, seen }) => setPageChecked(ctx.webContents, fillId, checked, seen)), "answer"));
   }
 
   async #answer(
@@ -109,6 +127,8 @@ export class BrowserPageWrites {
     const guard = sendGuardOf(ctx.webContents);
     await guard.arm(mode);
     const meta = await this.deps.missed.watch(ctx, fillId, write);
+    // There is nothing left to check on a page that was closed meanwhile.
+    if (ctx.webContents.isDestroyed()) throw new Error("网页已经关闭");
     const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting, offered } = meta;
     this.deps.names.written(fillId);
     this.deps.fillLog.record(fillId, {
