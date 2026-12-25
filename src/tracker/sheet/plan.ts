@@ -157,7 +157,8 @@ function planRow(cells: Record<SheetField, string>, now: Date, picked?: Applicat
       contact: line(cells.contact) || null,
       referralCode: line(cells.referralCode) || null,
       interview,
-      offer: status === "offer" ? rowOffer(statusText, cells.salary, cells.note, applied ? momentDate(applied) : now) : null,
+      offer: status === "offer" ? rowOffer(statusText, cells.salary, cells.note, applied ? momentDate(applied) : now,
+        /\p{Script=Han}/u.test(companyName + roleName + statusText + cells.salary + cells.note)) : null,
       note: cut(kept.join("\n"), 4_000),
     },
   };

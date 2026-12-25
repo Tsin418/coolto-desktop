@@ -7,6 +7,8 @@ export interface CompanyKey {
   city: string;
   /** The city names a branch: "（深圳）" or "深圳分公司". */
   branch: boolean;
+  /** The city stood in front of the name, where it may be part of it: "北京银行". */
+  led?: boolean;
 }
 
 export function companyKey(name: string): CompanyKey {
@@ -30,6 +32,7 @@ export function companyKey(name: string): CompanyKey {
   if (leading && text.length - leading.length >= 2) {
     city ||= leading.replace(/市$/u, "");
     text = text.slice(leading.length);
+    return { core: text, city, branch, led: true };
   }
   return { core: text, city, branch };
 }
@@ -38,6 +41,7 @@ export function companyKey(name: string): CompanyKey {
 export function compareCompanies(left: CompanyKey, right: CompanyKey): "same" | "branches" | "alike" | "different" {
   if (!left.core || !right.core) return "different";
   if (left.core === right.core) {
+    if (!left.city !== !right.city && (left.led || right.led)) return "alike";
     if (!left.city || !right.city || left.city === right.city) return "same";
     return left.branch || right.branch ? "branches" : "different";
   }
