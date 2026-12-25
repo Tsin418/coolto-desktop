@@ -20,7 +20,7 @@ import { uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
 import type { BrowserFillConsent } from "./browser-fill-consent.js";
-import { createFillConsent } from "./browser-fill-consent-host.js";
+import { clickAsStep, createFillConsent } from "./browser-fill-consent-host.js";
 import { BrowserMissedFields } from "./browser-missed-fields.js";
 import { readFieldKind } from "./browser-field-kind.js";
 import { BrowserFieldNames } from "./browser-field-state.js";
@@ -142,9 +142,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
 
   public async clickElement(fillId: string): Promise<PageClickOutcome> {
     const { ctx } = await this.#requireWritableField(fillId, "click");
-    this.fillConsent.pressed();
-    const outcome = await this.#clicks.click(ctx, fillId);
-    this.fillConsent.pressed();
+    const outcome = await clickAsStep(this.fillConsent, ctx, () => this.#clicks.click(ctx, fillId));
     this.gate.touch();
     return outcome;
   }

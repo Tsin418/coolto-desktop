@@ -113,8 +113,13 @@ export class BrowserFillConsent {
 
   public reviewStarted(): void { this.#reviewed = true; }
 
-  /** The assistant pressed a button of the form: the page may go on to its next step. */
-  public pressed(): void { if (this.#filling) this.#filling.movesUntil = Date.now() + MOVES_MS; }
+  /** The assistant pressed a button of the form: the page may go on to its next step. Returns how to take that back. */
+  public pressed(): () => void {
+    const filling = this.#filling;
+    const before = filling?.movesUntil ?? 0;
+    if (filling) filling.movesUntil = Date.now() + MOVES_MS;
+    return () => { if (filling) filling.movesUntil = before; };
+  }
 
   /** Writing ends once the tab shows something else than the form, whoever led it there. */
   public follow(tabId: string, url: string | undefined): void {
@@ -125,7 +130,8 @@ export class BrowserFillConsent {
     // The user's press on a button that was left to them is a step like one of the assistant's. No other press is.
     const led = Date.now() < filling.movesUntil || this.ports.ledByUser?.(tabId) === true;
     const goesOn = isStepOfForm(filling.url, url) || (led && originOf(url) === filling.origin);
-    if (goesOn && !namesOtherPosting(filling.url, url)) {
+    // A step may have an address without the job in it, so the one after it is held against the first as well.
+    if (goesOn && ![filling.url, this.#standing?.url ?? url].some((before) => namesOtherPosting(before, url))) {
       filling.url = url;
       this.#moved = true;
     } else {

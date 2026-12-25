@@ -93,7 +93,7 @@ export async function runAgentPrompt(options: {
     stop.throwIfAborted();
     await compactBeforeAgentPrompt(context);
     stop.throwIfAborted();
-    if (input.fillTicket) context.fill?.take(input.fillTicket, stop);
+    context.fill?.take(input.fillTicket, stop);
     unsubscribePersist = persistEveryTurn(conversationId, context, persistence);
     unbindCompaction = compactDuringAgentRun(context);
     const { messages } = await executeAgentPrompt({

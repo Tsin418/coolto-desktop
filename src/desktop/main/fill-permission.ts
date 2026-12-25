@@ -3,23 +3,28 @@ import type { BrowserPageOperator } from "../../browser/types.js";
 
 /** How one chat takes up, and gives back, the permission of a "fill in this form" click. */
 export function fillPermissionOfChat(operator: BrowserPageOperator, conversationId: string) {
+  // The permission is this chat's, like one accepted on a card of it.
+  const access = chatBrowserAccess(operator, conversationId);
   let release = (): void => undefined;
-  const begin = (stop: AbortSignal): void => {
-    // The permission is this chat's, like one accepted on a card of it.
-    chatBrowserAccess(operator, conversationId).claim();
-    // Stopping counts at once; the answer may take a while to come to its end.
-    const halt = (): void => operator.fillConsent?.stop();
+  const heed = (stop: AbortSignal): void => {
+    release();
+    // Stopping counts at once; the answer may take a while to come to its end. It also ends what this chat
+    // left on the page for later, such as a button that makes it go on.
+    const halt = (): void => { if (access.holds()) operator.fillConsent?.stop(); };
     if (stop.aborted) return halt();
     stop.addEventListener("abort", halt, { once: true });
     release = () => stop.removeEventListener("abort", halt);
   };
   return {
-    take(ticket: string, stop: AbortSignal): void {
-      if (operator.fillConsent?.redeem(ticket, conversationId)) begin(stop);
+    /** At the start of every answer. */
+    take(ticket: string | undefined, stop: AbortSignal): void {
+      if (ticket && operator.fillConsent?.redeem(ticket, conversationId)) access.claim();
+      heed(stop);
     },
     /** A card of this fill was accepted, which carries it on. */
     goOn(stop: AbortSignal): void {
-      if (operator.fillConsent?.goOn(conversationId)) begin(stop);
+      if (operator.fillConsent?.goOn(conversationId)) access.claim();
+      heed(stop);
     },
     ended(stopped: boolean, ticket?: string): void {
       release();

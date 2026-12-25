@@ -1,7 +1,8 @@
 import type { BrowserFieldWriteRecord } from "../../../browser/types.js";
 import { BrowserFillConsent } from "./browser-fill-consent.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
-import type { ActiveTabResolver, WriteAccessLifecycle } from "./browser-page-operator-ports.js";
+import { urlOf } from "./browser-page-click.js";
+import type { ActiveTabContext, ActiveTabResolver, WriteAccessLifecycle } from "./browser-page-operator-ports.js";
 import type { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 import { fillTargetOf } from "./browser-write-target.js";
 
@@ -40,4 +41,26 @@ export function createFillConsent({ gate, lifecycle, ...host }: FillConsentHost)
     stopped: () => lifecycle.onStopped?.(),
   });
   return consent;
+}
+
+/**
+ * Where the page goes after a click of the assistant is a step of the form. Not so when the button was left
+ * to the user, or could not be pressed: then only what the page has done by now can come from the click.
+ */
+export async function clickAsStep<T extends { left?: string }>(
+  consent: BrowserFillConsent, { tabId, webContents }: ActiveTabContext, click: () => Promise<T>,
+): Promise<T> {
+  const takeBack = consent.pressed();
+  let isPressed = false;
+  try {
+    const outcome = await click();
+    isPressed = !outcome.left;
+    return outcome;
+  } finally {
+    if (isPressed) consent.pressed();
+    else {
+      consent.follow(tabId, urlOf(webContents));
+      takeBack();
+    }
+  }
 }
