@@ -1,5 +1,5 @@
 /**
- * Made-up texts written by a reviewer who had not seen the rules, in four rounds. What each must
+ * Made-up texts written by a reviewer who had not seen the rules, in five rounds and in the window. What each must
  * give: name, company, city, pay and link of every job. "" where the text does not say it for sure;
  * nothing that belongs to another job, and no district or trade in the place of the company.
  */
@@ -992,4 +992,134 @@ base：东莞
 3年以上经验。`, jobs: [["电池系统工程师","星河汽车","","",""]] },
 ];
 
-export const REVIEW_SAMPLES: ReviewSample[] = [...ROUND_ONE, ...ROUND_TWO, ...ROUND_THREE, ...ROUND_FOUR];
+/** Found in the window of the app. */
+const ROUND_FIVE: ReviewSample[] = [
+  { name: "w01 page with a city no list has", text: `星河汽车校园招聘
+首页
+社会招聘
+校园招聘
+电池系统工程师
+宜宾市 | 研发类 | 全职
+投递简历
+职位详情
+岗位职责
+1. 负责电池包系统设计；
+2. 对接宁德时代等供应商。
+任职要求
+1. 熟悉BMS；
+2. 本科及以上学历。
+© 2026 星河汽车 版权所有
+北森招聘提供技术支持`, jobs: [["电池系统工程师","星河汽车","宜宾市","",""]] },
+  { name: "w02 not every 市 is a city", text: `门店市场经理
+连锁超市 | 去年上市
+岗位职责
+1. 开拓下沉市场；
+任职要求
+1. 熟悉本地门市`, jobs: [["门店市场经理","","","",""]] },
+  { name: "w03 a list of skills names no job", text: `1. 熟悉前端开发
+2. 精通后端开发
+3. 对接设计师`, jobs: [["","","","",""]] },
+];
+
+/** Written after everything above passed, to look for values given to the wrong job. */
+const ROUND_SIX: ReviewSample[] = [
+  { name: "u01", text: `我是做招聘的，想和你聊聊产品经理的机会，上海，30-45K`, jobs: [["产品经理","","上海","30-45K",""]] },
+  { name: "u02", text: `我是朋友介绍来的HR，有个测试工程师的岗位，杭州`, jobs: [["测试工程师","","杭州","",""]] },
+  { name: "u03", text: `春季校招开始了！
+1. 软件工程师 西安 20-30K
+2. 硬件工程师 成都 18-28K`, jobs: [["软件工程师","","西安","20-30K",""],["硬件工程师","","成都","18-28K",""]] },
+  { name: "u04", text: `团队急招啦
+1. Go开发工程师 北京 30-50K
+2. 前端开发工程师 北京 25-40K`, jobs: [["Go开发工程师","","北京","30-50K",""],["前端开发工程师","","北京","25-40K",""]] },
+  { name: "u05", text: `【内推】字节跳动 数据分析师 北京 25-40K https://a.example.com/1
+【内推】数据产品经理 上海 30-50K
+【内推】腾讯 后台开发工程师 深圳 30-60K https://a.example.com/3`, jobs: [["数据分析师","字节跳动","北京","25-40K","https://a.example.com/1"],["数据产品经理","","上海","30-50K",""],["后台开发工程师","腾讯","深圳","30-60K","https://a.example.com/3"]] },
+  { name: "u06", text: `公司：海风传媒
+1. 新媒体编辑 厦门 7-10K
+2. 视频剪辑师 福州 8-12K（公司：榕树影业）
+3. 平面设计师 泉州 6-9K`, jobs: [["新媒体编辑","海风传媒","厦门","7-10K",""],["视频剪辑师","榕树影业","福州","8-12K",""],["平面设计师","海风传媒","泉州","6-9K",""]] },
+  { name: "u07", text: `后端开发工程师
+30-50K
+竞品公司：蓝鲸软件、飞鸟云背景优先
+地点：杭州`, jobs: [["后端开发工程师","","杭州","30-50K",""]] },
+  { name: "u08", text: `甲方：华为
+岗位：驻场测试工程师
+地点：东莞
+薪资：12-18K`, jobs: [["驻场测试工程师","","东莞","12-18K",""]] },
+  { name: "u09", text: `1. 算法工程师 上海 40-60K
+投递：https://a.example.com/algo
+2. 数据工程师 上海 30-50K
+投递：https://a.example.com/data
+3. 产品经理 上海 30-45K`, jobs: [["算法工程师","","上海","40-60K","https://a.example.com/algo"],["数据工程师","","上海","30-50K","https://a.example.com/data"],["产品经理","","上海","30-45K",""]] },
+  { name: "u10", text: `https://a.example.com/algo
+算法工程师 上海 40-60K
+
+https://a.example.com/data
+数据工程师 上海 30-50K`, jobs: [["算法工程师","","上海","40-60K","https://a.example.com/algo"],["数据工程师","","上海","30-50K","https://a.example.com/data"]] },
+  { name: "u11", text: `上海
+前端开发工程师 25-40K
+后端开发工程师 30-50K
+深圳
+测试工程师 15-25K`, jobs: [["前端开发工程师","","上海","25-40K",""],["后端开发工程师","","上海","30-50K",""],["测试工程师","","深圳","15-25K",""]] },
+  { name: "u12", text: `现在在阿里做运营，想换到教育行业，看到你发的课程顾问岗位，杭州，还招吗？`, jobs: [["","","","",""]] },
+  { name: "u13 page nav employer", text: `前程无忧
+职位搜索
+人才招聘
+薪酬福利
+会计主管
+1-1.5万·13薪
+苏州-工业园区
+职位信息
+负责总账与报税。
+任职要求：
+会计从业三年以上。
+联系方式
+上班地址：苏州工业园区星湖街
+公司信息
+苏州星桥医疗器械有限公司
+© 前程无忧`, jobs: [["会计主管","苏州星桥医疗器械有限公司","苏州-工业园区","1-1.5万·13薪",""]] },
+  { name: "u14 page client", text: `锐聘猎头
+首页
+找工作
+首席财务官
+上海
+150-250万/年
+职位描述
+我们的客户是一家上市医药集团，总部在苏州。
+任职要求
+CPA；
+10年以上经验。`, jobs: [["首席财务官","","上海","150-250万/年",""]] },
+  { name: "u15", text: `Recruiting for two clients:
+1) Site Engineer - Dublin - €45k-€60k
+2) Quantity Surveyor - Cork - €50k-€65k`, jobs: [["Site Engineer","","Dublin","€45k-€60k",""],["Quantity Surveyor","","Cork","€50k-€65k",""]] },
+  { name: "u16", text: `Hi! Quillpen just raised a Series B. My friend at Fernway Health says they need a Nurse Manager in Leeds, £45k. Interested?`, jobs: [["","","","",""]] },
+  { name: "u17", text: `1. 出纳 南京 6-8K
+2. 已招满
+3. 审计专员 南京 8-12K`, jobs: [["出纳","","南京","6-8K",""],["审计专员","","南京","8-12K",""]] },
+  { name: "u18", text: `小程序开发 杭州 15-25K
+小红书运营 杭州 10-15K
+抖音主播 杭州 8-20K`, jobs: [["小程序开发","","杭州","15-25K",""],["小红书运营","","杭州","10-15K",""],["抖音主播","","杭州","8-20K",""]] },
+  { name: "u19", text: `【杭州】【双休】【五险一金】招聘客服专员 5-8K`, jobs: [["客服专员","","杭州","5-8K",""]] },
+  { name: "u20", text: `岗位：运营专员
+工作地点：总部在北京，实际办公在天津
+薪资面议`, jobs: [["运营专员","","总部在北京，实际办公在天津","面议",""]] },
+  { name: "u21", text: `市场部招市场专员，设计部招UI设计师，都在广州`, jobs: [["","","","",""]] },
+  { name: "u22", text: `1、嵌入式工程师 深圳 25-40K
+要求：做过大疆、影石的项目优先
+2、结构工程师 东莞 20-30K
+要求：熟悉Creo`, jobs: [["嵌入式工程师","","深圳","25-40K",""],["结构工程师","","东莞","20-30K",""]] },
+  { name: "u23 table", text: `岗位\t城市\t公司\t薪资
+Java开发\t成都\t青橙数科\t15-25K
+测试\t\t青橙数科\t10-15K
+产品经理\t重庆\t\t18-28K`, jobs: [["Java开发","青橙数科","成都","15-25K",""],["测试","青橙数科","","10-15K",""],["产品经理","","重庆","18-28K",""]] },
+  { name: "u24", text: `云杉仓配春招
+仓储主管 宁波 10-15K
+联系人：李经理
+叉车司机 宁波 6-9K
+联系人：王经理`, jobs: [["仓储主管","","宁波","10-15K",""],["叉车司机","","宁波","6-9K",""]] },
+  { name: "u25", text: `有意请投 https://a.example.com/form
+1. 律师助理 北京 8-12K
+2. 法务专员 北京 10-15K`, jobs: [["律师助理","","北京","8-12K",""],["法务专员","","北京","10-15K",""]] },
+];
+
+export const REVIEW_SAMPLES: ReviewSample[] = [...ROUND_ONE, ...ROUND_TWO, ...ROUND_THREE, ...ROUND_FOUR, ...ROUND_FIVE, ...ROUND_SIX];

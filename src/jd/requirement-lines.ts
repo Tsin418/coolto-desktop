@@ -4,6 +4,7 @@
  */
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
 import { isMarkedHeading, markedHeadingKind, withoutHeadingMark } from "./posting-marked-heading.js";
+import { readShortLine } from "./posting-short-line.js";
 import { factsOf, headingKind, isPageButton, namesPay, withoutFacts, type PostingHeading, type PostingSection } from "./posting-vocabulary.js";
 
 export { readJdTextHints, type JdTextHints } from "./posting-identity.js";
@@ -32,7 +33,7 @@ export function splitRequirementLines(rawText: string): JdRequirementLines {
   const lines = postingLines(rawText, true);
   const sectioned = readSections(lines);
   // Without any heading, only what the posting itself lists is certain to be a requirement.
-  const found = sectioned ?? lines.filter((line) => hasBullet(line) && !isAside(line))
+  const found = sectioned ?? lines.filter((line, at) => hasBullet(line) && !isAside(line) && !namesJob(line, at))
     .map((line): Item => ({ section: "required", text: withoutBullet(line) }));
   const result: JdRequirementLines = { required: [], preferred: [] };
   const seen = new Set<string>();
@@ -44,6 +45,12 @@ export function splitRequirementLines(rawText: string): JdRequirementLines {
     result[target].push(text.slice(0, MAX_JD_REQUIREMENT_LENGTH));
   }
   return result;
+}
+
+/** "2、北京 iOS开发 28-40K": the number of the job in the message it came from. */
+function namesJob(line: string, at: number): boolean {
+  const read = readShortLine(line);
+  return read !== undefined && (at === 0 || read.pay !== undefined);
 }
 
 /** The lines that stand under a heading of duties: what the job does, not what it asks for. */

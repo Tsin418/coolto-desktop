@@ -89,3 +89,14 @@ test("a repeated job is recognised by text, by link without tracking marks, or b
   assert.equal(findDuplicateJd({ ...other, title: "后端工程师" }, saved), null, "the title alone is not enough");
   assert.equal(findDuplicateJd({ ...other, rawText: saved[0]!.rawText }, saved, "a"), null, "a job never repeats itself");
 });
+
+test("the numbered line that names the job is not one of its requirements", () => {
+  for (const [text, required] of [
+    ["2、北京 iOS开发 28-40K·14薪 https://jobs.example.com/ios", []],
+    ["1. 沧海支付 高级Go工程师 杭州 35-50K\n- 熟悉 MySQL\n- 5 年以上 Go 经验", ["熟悉 MySQL", "5 年以上 Go 经验"]],
+    ["公司：青禾科技\n\n- 前端开发工程师 上海 20-30K", []],
+    ["1. 测试工程师 上海\n2. 熟悉接口测试", ["熟悉接口测试"]],
+    ["- Backend Engineer at Halcyon Maps\n- Three years of Go", ["Three years of Go"]],
+    ["1. 熟悉前端开发\n2. 做过产品经理优先", ["熟悉前端开发"]],
+  ] as const) assert.deepEqual(splitRequirementLines(text).required, required, text);
+});

@@ -27,6 +27,8 @@ const CODE = /(?<![\p{L}\p{N}])(?:JD|REQ|R)[-#]?\d{3,}(?![\p{N}])|(?:职位|岗�
 const ONE_FIGURE = /(?<![\p{L}\p{N}.])\d{2,3}\s*[kK](?:\s*(?:以上|起|左右|\+))?(?:\s*[·•*x×]\s*\d{2}\s*薪?)?(?=$|[\s，,。；;|｜·•)）])(?!\s*(?:qps|tps|用户|并发|star|粉|行))/iu;
 /** Lines that label their value are read as such elsewhere. */
 const LABELLED = /^(?:(?:招聘|所属)?(?:公司|企业)(?:名称)?|(?:招聘)?(?:岗位|职位)(?:名称)?|(?:工作)?(?:地点|城市|地址)|薪[资酬](?:范围|待遇)?|链接|要求|职责)\s*[:：]/u;
+/** "视频剪辑师 福州 8-12K（公司：榕树影业）" */
+const OWN_COMPANY = /[（(\s，,；;|｜]\s*(?:招聘|所属)?公司\s*[:：]\s*([^\s，,；;|｜（()）]{2,30})[）)]?/u;
 /** "2027校招" and "内推" say the same as "招". */
 const CAMPAIGN = /(?:(?:20)?\d{2}\s*届?\s*)?(?:校招|社招|春招|秋招|内推|直招)(?!码|链接|邮箱|[人群])/gu;
 const HIRING = new RegExp(`(?:都|也|还|正|现)?在?(?:现|公开)?(?:${HIRES})`, "u");
@@ -44,6 +46,8 @@ const OF_CITY = /^(\p{Script=Han}{2,4}?)(?:地区|分行|分公司|分部|办事
 const FILLER = /^(?:链接|link|详情|投递|急|诚|感兴趣.*|有兴趣.*|有意.*|欢迎.*|我们在找人|在招|热招|速来|滴滴我|私聊.*|内推码.*|联系.*|dm me|.*[吗呢哦啊呀]|.*(?:双休|单休|五险|一金|公积金|福利|弹性|包吃|期权|年终|补贴|待遇|经验|学历|优先|不限|以上|加班|入职|提成|底薪).*)$/iu;
 /** Words of the work: before a role they are a part of its name. */
 const WORK = /云原生|大数据|人工智能|互联网|基础架构|音视频|嵌入式|客户端|服务端|后端|前端|全栈|算法|测试|开发|运维|数据|安全|支付|风控|营销|广告|搜索|推荐|存储|网关|平台|中台|业务|交易|高级|资深|初级|中级|海外|国际|java|golang|go|python|c\+\+|ai|web|ios|android/giu;
+/** "熟悉前端开发", "现在在阿里做运营": what one does or knows, not who is wanted. */
+export const SKILL = /^(?:(?:我|在找|找|有|要|帮|这|那|一个|个|现在|目前|之前|以前|曾|想|刚|做)|在.{1,10}做|熟悉|熟练|精通|擅长|掌握|了解|具备|负责(?!人)|参与|协助|协同|配合|对接|支持(?!工程师|专员|岗)|独立(?:负责|完成|承担)|能(?!源|效|耗)|会(?!计|展|议|务|员)|热爱|喜欢|做过|从事|主导|推动|\d+\s*年)/u;
 /** Whole jobs in two or three words; "开发" and "测试" alone are only the work. */
 const SHORT_ROLE = /^(?:会计|出纳|司机|主播|翻译|店长|护士|医生|律师|法务|编辑|编导|前台|文案|策划|秘书|设计师|工程师|程序员|管培生|培训生)$/u;
 const LOOSE_ROLE = /^(?:(?:资深|高级|中级|初级|实习)?(?:java|golang|go|python|php|ios|android|安卓|web|ai|大数据|推荐|搜索|广告|视觉|语音|机器学习|深度学习)?(?:前端|后端|后台|全栈|客户端|服务端|算法|架构|产品|设计|爬虫|风控|数仓|数据分析|运维|测试|开发)|\p{Script=Han}{0,4}(?:HRBP|HR|BSE|SRE|CTO|CEO|CFO|COO|DBA|UI|UX|PM|QA|BD))(?:[（(][^()（）]{1,12}[)）])?$/iu;
@@ -70,11 +74,13 @@ function readLine(line: string): ShortLine | undefined {
   if (code) text = text.replace(code, " ").trim();
   // The headline of a recruiting article names no single job.
   if (/(?:招聘|招募)(?:公告|启事|简章|正式启动)?\s*$/u.test(text) || LABELLED.test(text) || !text || text.length > 160) return undefined;
+  const own = OWN_COMPANY.exec(text);
+  if (own) text = text.replace(own[0], " ").trim();
   const pay = (namesPay(text) ? factsOf(text).find(namesPay) : ONE_FIGURE.exec(text)?.[0])?.trim();
   const said = pay && !namesPay(text) ? text.replace(pay, " ") : text;
   const found = /\p{Script=Han}/u.test(text) ? readChinese(said, Boolean(pay)) : readEnglishLine(said, link);
   if (!found) return undefined;
-  return { ...found, ...(pay ? { pay } : {}), ...(link ? { link } : {}), ...(code ? { code } : {}) };
+  return { ...found, ...(own ? { employer: own[1]! } : {}), ...(pay ? { pay } : {}), ...(link ? { link } : {}), ...(code ? { code } : {}) };
 }
 
 function readChinese(whole: string, hasPay: boolean): ShortLine | undefined {
@@ -138,7 +144,7 @@ function isJob(word: string, stated: boolean): boolean { return isRole(word) || 
 function roleAmong(words: readonly string[], after: readonly string[], stated: boolean): { word: string; name: string | undefined; afterSaid: boolean } | undefined {
   const formal = [...new Set(words.filter(isRole))];
   const found = formal.length ? formal : [...new Set(words.filter((word) => LOOSE_ROLE.test(word) && (stated || after[0] === word)))];
-  if (found.length > 1 || /^(?:我|在找|找|有|要|帮|这|那|一个|个)/u.test(found[0] ?? "")) return undefined;
+  if (found.length > 1 || SKILL.test(found[0] ?? "")) return undefined;
   const [word] = found;
   if (!word) return { word: "", name: undefined, afterSaid: after.length > 0 };
   // A field before the role is part of its name: "大数据 开发工程师".

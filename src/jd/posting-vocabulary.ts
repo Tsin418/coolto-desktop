@@ -36,7 +36,9 @@ const PAY_FACT = new RegExp(`(?<![\\p{L}\\p{N}])(?:${PAY_BY_TIME}|${PAY}|${PAY_E
 
 const CITY = "(?:北京|上海|天津|重庆|石家庄|太原|呼和浩特|沈阳|长春|哈尔滨|南京|杭州|合肥|福州|南昌|济南|郑州|武汉|长沙|广州|南宁|海口|成都|贵阳|昆明|拉萨|西安|兰州|西宁|银川|乌鲁木齐|香港|澳门|台北|深圳|苏州|无锡|常州|南通|徐州|扬州|宁波|温州|嘉兴|绍兴|金华|厦门|泉州|青岛|烟台|潍坊|大连|珠海|佛山|东莞|惠州|中山|洛阳|唐山|芜湖|赣州|襄阳|宜昌|株洲|桂林|三亚|绵阳)市?";
 const DISTRICT = "\\p{Script=Han}{2,6}?(?:新区|开发区|高新区|园区|区|县|镇)";
-const PLACE = `${CITY}(?:\\s*[·•\\-–—]?\\s*${DISTRICT}(?![\\p{Script=Han}]))?`;
+/** Any other city that says so: "宜宾市", not "连锁超市" or "高级市场经理". */
+const NAMED_CITY = "(?!\\p{Script=Han}{1,2}[超上城门股都夜菜集闹黑楼车]市)\\p{Script=Han}{2,3}市(?=$|[^\\p{L}]|\\p{Script=Han}{2,6}?(?:区|县|镇)(?!\\p{Script=Han}))";
+const PLACE = `(?:${CITY}|${NAMED_CITY})(?:\\s*[·•\\-–—]?\\s*${DISTRICT}(?![\\p{Script=Han}]))?`;
 export const ZH_PLACES = new RegExp(`(?<![\\p{L}\\p{N}])${PLACE}(?:\\s*[/、，,|｜]\\s*${PLACE})*(?![\\p{L}\\p{N}])`, "u");
 export const LEADING_CITY = new RegExp(`^${CITY}`, "u");
 export const TRAILING_CITY = new RegExp(`${CITY}$`, "u");

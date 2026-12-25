@@ -6,7 +6,7 @@ import {
   employerBesideTitle, employerNamedTwice, headlineEmployer, joinedEmployer, legalCompanyName, splitHiring, writesForSomebody,
 } from "./posting-employer.js";
 import { isEmployerName } from "./employer-words.js";
-import { readShortLine, type ShortLine } from "./posting-short-line.js";
+import { readShortLine, SKILL, type ShortLine } from "./posting-short-line.js";
 import { signedEmployer } from "./posting-signature.js";
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
 import { englishPlace } from "./posting-place-en.js";
@@ -100,7 +100,7 @@ function titlesOf(lines: readonly string[], head: readonly string[]): string[] {
   const named = labelled(lines, TITLE, FULL_TITLE).filter((value) => value.length <= 100 && !/[。！？!?]|\.$/u.test(value));
   if (named.length) return named;
   // A numbered role is one of several openings, not the title of this one.
-  const found = head.flatMap((line, index) => hasBullet(line) && listsRoles(lines) ? [] : rolesIn(line).map((role) => ({
+  const found = head.flatMap((line, index) => hasBullet(line) && listsRoles(lines) ? [] : rolesIn(line).filter((role) => !SKILL.test(role)).map((role) => ({
     role, facts: [line, head[index + 1] ?? ""].some((near) => factsOf(near).length > 0 || Boolean(placeIn(near))),
   })));
   const all = [...new Set(found.map(({ role }) => role))];

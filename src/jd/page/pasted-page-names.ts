@@ -79,9 +79,10 @@ function titleIn(lines: readonly string[], start: number): { title: string; at: 
   if (found.length) return undefined;
   // A role the words do not give away still stands right above what it pays.
   const pay = lines.findIndex((line, index) => index > from && index < start && namesPay(line) && !withoutFacts(line));
-  const above = lines[pay - 1];
+  const at = placeOnLine(lines[pay - 1] ?? "") ? pay - 2 : pay - 1;
+  const above = at >= from ? lines[at] : undefined;
   return above && above.length <= 30 && !isPageButton(above) && !NOT_A_NAME.test(above) && !headingKind(above)
-    ? { title: above, at: pay - 1 } : undefined;
+    && !placeOnLine(above) ? { title: above, at } : undefined;
 }
 
 function placeOnLine(line: string): string | undefined {

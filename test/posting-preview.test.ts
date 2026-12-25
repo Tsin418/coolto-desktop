@@ -182,4 +182,5 @@ test("jobs without a company are told apart by their city and what they say firs
   assert.equal(jobHint(job), "北京 · 负责北辰科技核心业务系统的服务端设计与开发工作");
   assert.equal(jobHint({ title: "测试", rawText: "负责".repeat(30) }), `${"负责".repeat(15)}…`);
   assert.equal(jobHint({ title: "测试", location: null, rawText: "" }), "");
+  assert.equal(jobHint({ title: "iOS开发", location: "北京", rawText: "2、北京 iOS开发 28-40K·14薪 https://jobs.example.com/ios" }), "北京 · 28-40K·14薪");
 });

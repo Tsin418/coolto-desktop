@@ -6,6 +6,7 @@ import { isEmployerName } from "./employer-words.js";
 import { kindOf, layOut } from "./message-layout.js";
 import { ASKED } from "./posting-lines.js";
 import { hasMarker, readShortLine, withoutMarker, type ShortLine } from "./posting-short-line.js";
+import { englishPlace } from "./posting-place-en.js";
 import { factsOf, isRoleName, namesPay, withoutFacts } from "./posting-vocabulary.js";
 import { hasRequirementSections } from "./requirement-lines.js";
 import type { PostingPart } from "./several-postings.js";
@@ -16,6 +17,8 @@ const MAX_TITLE = 60;
 const OWN_SITE = /官网|主页|公众号|网站|博客|(?:产品|公司|团队)介绍|website|about us/iu;
 /** "白班 8-10K" and "底薪 5-8K" are parts of one pay. */
 const PART_OF_PAY = /班|底薪|提成|绩效|奖金|补贴|试用|转正|税[前后]|年终|级|档|^.{0,3}$/u;
+/** "2. 已招满" holds the number of a job that is gone. */
+const CLOSED = /^(?:(?:已经?|暂时?|名额)*(?:招满|已满|停招|关闭|结束|下架|暂停))/u;
 const TITLED = /^(?:招聘|应聘)?(?:岗位|职位)(?:名称)?\s*[:：]\s*(\S.{1,40})$/u;
 /** A numbered line that offers a job without naming it as jobs are named. */
 const OFFERS = /岗位|机会|职位|经理|工程师|总监|\b(?:CTO|CEO|CFO|COO|HRBP|role|opening)\b/iu;
@@ -50,7 +53,8 @@ export function messagePostings(lines: readonly string[]): PostingPart[] {
 /** What a line says besides its number, its link and its facts, when no job is recognized in it. */
 export function nameOf(line: string): string {
   const said = withoutMarker(line.replace(/^#{1,6} +|\*\*/gu, "")).replace(new RegExp(LINK, "giu"), "").trim();
-  const words = withoutFacts(said).split(/\s+/u).filter((word, _at, all) => all.length < 2 || !isEmployerName(word)).join(" ");
+  const parts = withoutFacts(said).replace(/[\s|–—-]+$/u, "").split(/\s+[-–—|]\s+/u);
+  const words = parts.filter((part) => parts.length < 2 || (kindOf(part) !== "place" && englishPlace(part) !== part)).join(" - ").split(/\s+/u).filter((word, _at, all) => all.length < 2 || !isEmployerName(word)).join(" ");
   return (words.replace(/^[\s，,。；;：:|｜/·–—-]+|[\s，,。；;：:|｜/·–—-]+$/gu, "") || said || line.trim()).slice(0, MAX_TITLE);
 }
 
@@ -85,7 +89,7 @@ function headsOf(lines: readonly string[]): Head[] {
       heads.push({ at, line: named ? line : undefined, marked, sure: sure.has(at) });
       link = money = undefined;
       asked = false;
-    } else if (marked && !asked && (OFFERS.test(text) || !ASKED.test(withoutMarker(text)))) unread.push(at);
+    } else if (marked && !asked && !CLOSED.test(withoutMarker(text)) && (OFFERS.test(text) || !ASKED.test(withoutMarker(text)))) unread.push(at);
     asked ||= hasRequirementSections(text);
     link ??= linkIn(text);
     money ??= moneyIn(text);

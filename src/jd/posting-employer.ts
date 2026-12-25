@@ -26,6 +26,8 @@ const HIRES_WHOM = new RegExp(`^(.{0,24}?)(?:${HIRES})([^，,。；;！!]{2,30})
 /** "山岚文化招新媒体编辑", "Northwind hiring Data Engineer in Singapore", "Engineer at Larkfield". */
 export function splitHiring(line: string): { employer: string; role: string } | undefined {
   const zh = HIRES_WHOM.exec(line);
+  // "市场部招市场专员，设计部招UI设计师" names two jobs.
+  if (line.split(/[，,；;]/u).filter((part) => isRoleName(HIRES_WHOM.exec(part)?.[2] ?? "")).length > 1) return undefined;
   if (zh && !RANK.test(zh[2]!) && !/[，,。：:]/u.test(zh[1]!)) {
     // A chat message goes on with the facts: "招 后端开发工程师 base上海 3-5年".
     const role = zh[2]!.split(/\s+(?=base\b|坐标|\d|(?:北京|上海|深圳|广州|杭州|成都|南京|武汉|香港)(?![\p{Script=Han}]{3}))/iu)[0]!
