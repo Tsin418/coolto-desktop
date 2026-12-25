@@ -191,3 +191,17 @@ test("the other ways in are one press each", async () => {
   await press("去 DeepSeek 创建");
   assert.deepEqual(calls, [["open", "https://platform.deepseek.com/api_keys"]]);
 });
+
+test("the first page changes language with one press", async () => {
+  const { appLocale, knownTexts } = await import(`${renderer}i18n/locale.js`);
+  const { root, press } = await open();
+  const pressed = () => root.byTag("button").filter((node) => node.props["aria-pressed"] === true).map((node) => node.text.trim());
+  assert.deepEqual(pressed(), ["中文"]);
+  await press("English");
+  assert.deepEqual([appLocale.value, pressed()], ["en-US", ["English"]]);
+  await press("中文");
+  assert.equal(appLocale.value, "zh-CN");
+  // An English reader is told nothing about where it is easy to sign up.
+  const reason = knownTexts()["推荐它：国内可直接注册，按用量付费，价格低，支持 Coolto 需要的工具调用。"]!;
+  assert.doesNotMatch(reason, /China/iu);
+});

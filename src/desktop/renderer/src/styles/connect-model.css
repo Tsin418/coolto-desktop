@@ -75,6 +75,7 @@
 .first-run-local > button { justify-self: center; }
 .first-run-card h1 { margin: 0; font-size: 21px; font-weight: 600; }
 .first-run-symbol { color: var(--text-soft); }
+.first-run-language { justify-self: end; }
 .ai-provider-form .first-run-lead { margin-bottom: 4px; color: var(--text-soft); font-size: 13px; line-height: 1.6; }
 .first-run-card input { min-height: 42px; }
 .ai-provider-form .first-run-connect {

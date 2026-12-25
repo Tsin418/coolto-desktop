@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 
 import type { DesktopApi } from "@desktop/types";
 import DialogSelect from "../components/DialogSelect.vue";
-import { translate } from "../i18n/locale";
+import { appLocale, setLocale, translate } from "../i18n/locale";
 import { CUSTOM_PROVIDER, presetById, RECOMMENDED_PROVIDER, serviceOptions } from "../settings/ai-provider-presets";
 import ConnectAnswer from "../settings/ConnectAnswer.vue";
 import LocalModels from "../settings/LocalModels.vue";
@@ -22,6 +22,8 @@ const form = useAiProviderForm(props.api.aiProvider, true);
 const { apiKey, askModel, baseUrl, candidates, connected, keyless, listing, modelId, models, recognised, service, step, suggested } = form;
 
 const shortcuts = useConnectShortcuts(props.api.aiProvider, form);
+/** Each language is called what its speakers call it, so it is found in either one. */
+const languages = [{ locale: "zh-CN", name: "中文" }, { locale: "en-US", name: "English" }] as const;
 const byHand = ref(false);
 const services = computed(() => [
   ...serviceOptions().map(({ id, label }) => ({ value: id, label: translate(label) })),
@@ -61,6 +63,17 @@ async function connect(work: Promise<ConnectedModel | undefined>): Promise<void>
 <template>
   <section class="first-run app-scrollbar" aria-labelledby="first-run-title">
     <form class="first-run-card ai-provider-form" @submit.prevent="submit">
+      <div class="tracker-view-switcher first-run-language" role="group" :aria-label="$t('语言')">
+        <button
+          v-for="language in languages"
+          :key="language.locale"
+          type="button"
+          :lang="language.locale"
+          :class="{ active: appLocale === language.locale }"
+          :aria-pressed="appLocale === language.locale"
+          @click="setLocale(language.locale)"
+        >{{ language.name }}</button>
+      </div>
       <span class="first-run-symbol" aria-hidden="true"><KeyRound :size="22" :stroke-width="1.6" /></span>
       <h1 id="first-run-title">{{ $t('粘贴你的 API Key') }}</h1>
       <p class="first-run-lead">{{ $t('连上模型就能开始聊天、写简历、投递。Key 加密保存在这台电脑，只发给你选的模型服务。') }}</p>

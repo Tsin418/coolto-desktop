@@ -114,3 +114,21 @@ test("an allowance for meals is not taken for the pay of an intern", () => {
   assert.equal(payInPosting("福利：餐费补贴：50元/天"), null);
   assert.match(payInPosting("薪资：200元/天") ?? "", /200元\/天/u);
 });
+
+test("an English posting that quotes the subject gets the applicant's name in it", () => {
+  for (const text of [
+    'Email us at jobs@fernway.example with the subject "Product Lead application - your name".',
+    'Send your CV to jobs@fernway.example with subject \u201cProduct Lead application - your name\u201d',
+    'Please use the subject "Product Lead application - your name" when you write to us.',
+    "Apply by email, using the subject line 'Product Lead application - your name'.",
+  ]) {
+    const subject = readPostingDelivery(text, DAY, "Product Lead at Fernway Health").mailSubject;
+    assert.equal(subject, "Product Lead application - your name", text);
+    assert.equal(fillNamingRule(subject!, { name: "Maya Okafor" }).text, "Product Lead application - Maya Okafor");
+  }
+  assert.equal(read('Apply with the subject "Product Lead application".').mailSubject, "Product Lead application");
+  // Not about applying, or a fixed word that filling in would change: left for the user.
+  assert.equal(read('For accommodation requests, write with the subject "Access - your name".').mailSubject, null);
+  assert.equal(read('Use the subject "Application for the Designer role - your name".').mailSubject, null);
+  assert.equal(read("We work with the subject matter experts of the team.").mailSubject, null);
+});

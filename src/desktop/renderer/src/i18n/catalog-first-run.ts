@@ -9,7 +9,7 @@ export const firstRunMessages: Record<string, string> = {
   "没有 Key？": "No key yet?",
   "去 DeepSeek 创建": "Create one at DeepSeek",
   "推荐它：国内可直接注册，按用量付费，价格低，支持 Coolto 需要的工具调用。":
-    "Recommended: easy to sign up for in China, pay as you go, low prices, and it supports the tool calls Coolto needs.",
+    "Recommended: pay as you go, low prices, and it supports the tool calls Coolto needs.",
   "去这家服务商创建 Key": "Create a key at this provider",
   "先看示例": "See an example first",
   "先不连接，进去看看": "Look around without a model",
@@ -73,7 +73,7 @@ export const firstRunMessages: Record<string, string> = {
     "This service cannot be reached. Check your network or proxy. Services outside China need a network that reaches them.",
 
   "推荐：国内可直接注册，按用量付费，价格低，支持 Coolto 需要的工具调用。":
-    "Recommended: easy to sign up for in China, pay as you go, low prices, and it supports the tool calls Coolto needs.",
+    "Recommended: pay as you go, low prices, and it supports the tool calls Coolto needs.",
   "需要能访问海外网络。": "Needs a network that reaches services outside China.",
   "国内站和国际站的 Key 不通用。": "Keys of the Chinese site and the international site are not interchangeable.",
   "先在火山方舟控制台开通要用的模型，否则会提示找不到模型。":
