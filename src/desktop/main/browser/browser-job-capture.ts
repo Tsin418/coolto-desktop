@@ -46,7 +46,7 @@ export class BrowserJobCapture {
     const { snapshot, links } = await this.ports.readPage();
     const found = jobsInOpenPage(snapshot, links);
     const saved = await this.#saved();
-    const remembered = found.job && !found.job.company ? companyOfSite(found.job.sourceUrl, saved) : null;
+    const remembered = found.job && !found.job.company ? companyOfSite(found.job.sourceUrl, saved, found.job.rawText) : null;
     const job = found.job && remembered ? { ...found.job, company: remembered, companyFrom: "saved" as const } : found.job;
     this.#reading = { id, ...found, ...(job ? { job } : {}) };
     const twin = job && savedJob(job, saved);

@@ -31,6 +31,13 @@ test("another company's address and addresses that many employers share give no 
     ["https://www.linkedin.com/jobs/view/1", "https://www.linkedin.com/jobs/view/2"],
     ["https://app.mokahr.com/about", "https://app.mokahr.com/about"],
     ["https://www.zhiye.com/a/1", "https://www.zhiye.com/a/2"],
+    ["https://app.zhiye.com/a/1", "https://app.zhiye.com/a/2"],
+    ["https://hire.jobs.feishu.cn/a/1", "https://hire.jobs.feishu.cn/a/2"],
+    ["https://jobs.smartrecruiters.com/oneclick-ui/company/fieldmoss/publication/1", "https://jobs.smartrecruiters.com/oneclick-ui/company/other/publication/2"],
+    ["https://jobs.smartrecruiters.com/ni/fieldmoss/1", "https://jobs.smartrecruiters.com/ni/other/2"],
+    ["https://apply.workable.com/j/A1", "https://apply.workable.com/j/B2"],
+    ["https://boards.greenhouse.io/embed/job_app?for=fieldmoss", "https://boards.greenhouse.io/embed/job_app?for=other"],
+    ["https://app.mokahr.com.other.io/apply/fieldmoss/1", "https://app.mokahr.com/apply/fieldmoss/1"],
   ] as const) {
     assert.equal(companyOfSite(now, [saved(before, "田苔科技")]), null, now);
   }
@@ -54,4 +61,21 @@ test("a link read without a company is filled from the saved jobs and says so; a
   const read = await reading("青橙数科").read(link);
   assert.deepEqual([read.company, read.companyFrom], ["青橙数科", undefined]);
   assert.equal((await reading("", true).read(link)).company, "");
+});
+
+test("capitals and what follows the address make no difference", () => {
+  for (const [before, now] of [
+    ["https://app.mokahr.com/social-recruitment/FieldMoss/1001?from=a#/job/a1", "https://APP.mokahr.com/apply/fieldmoss/2002?recommendCode=9#/job/b2"],
+    ["https://fieldmoss.jobs.feishu.cn/index/position/1/detail?spread=X1", "https://FIELDMOSS.jobs.feishu.cn/index/position/2/detail"],
+  ] as const) assert.equal(companyOfSite(now, [saved(before, "田苔科技")]), "田苔科技", now);
+});
+
+test("a posting for somebody else, or of another registered company, takes no name over", () => {
+  const link = "https://app.mokahr.com/social-recruitment/fieldmoss/1001#/job/a1";
+  const before = [saved(link, "田苔科技")];
+  assert.equal(companyOfSite(link, before, "数据分析师\n岗位职责\n- 分析数据"), "田苔科技");
+  assert.equal(companyOfSite(link, before, "数据分析师\n本岗位为客户代招\n岗位职责\n- 分析数据"), null);
+  assert.equal(companyOfSite(link, before, "Data Analyst\nOur client is a bank\n- Analyse data"), null);
+  assert.equal(companyOfSite(link, before, "数据分析师\n北京河谷软件有限公司\n上海青橙数科有限公司\n- 分析数据"), null);
+  assert.equal(companyOfSite(link, before, "数据分析师\n北京田苔科技有限公司\n上海青橙数科有限公司\n- 分析数据"), "田苔科技");
 });
