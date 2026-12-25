@@ -99,7 +99,7 @@ export class MailTrackerUpdateService {
       { ...interview.next, scheduledAt: interview.next.scheduledAt ?? null, durationMinutes: interview.next.durationMinutes ?? null },
       { interviewId: interview.current?.id ?? null, applicationId: application?.id ?? null }) : [];
     const booked = application && interview
-      ? settledBookings({ reminders: await this.input.reminderProposals.list(application.id), interview, texts: sources }) : null;
+      ? settledBookings({ reminders: await this.input.reminderProposals.list(application.id), interview, replaced: calledOff, texts: sources }) : null;
     const view: MailUpdateView = {
       id: uuidV7(), applicationId: subject.id, companyName: subject.companyName, roleName: subject.roleName,
       source, evidenceQuotes: value.evidenceQuotes.map((quote) => quote.trim()),
