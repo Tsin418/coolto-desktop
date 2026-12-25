@@ -29,6 +29,8 @@ export interface BrowserPageFormView {
   askCompany?: boolean;
 }
 
+export type BrowserFilledField = "company" | "sourceUrl" | "location" | "rawText";
+
 /** What the browser window's toolbar shows about the page that is open in it. */
 export interface BrowserPageJobView {
   title: string;
@@ -37,7 +39,13 @@ export interface BrowserPageJobView {
   requirementLines: number;
   notice?: string;
   /** Set when this very job is in the library already. */
-  saved?: { jdId: string; /** The page says more than what was saved. */ completes: boolean };
+  saved?: {
+    jdId: string;
+    /** The page says more than what was saved. */
+    completes: boolean;
+    /** What the saved job lacks and this page says. */
+    fills?: BrowserFilledField[];
+  };
 }
 export interface BrowserListedJobView {
   url: string;
@@ -54,8 +62,16 @@ export interface BrowserPageJobsView {
   job?: BrowserPageJobView;
   jobs: BrowserListedJobView[];
 }
-export interface BrowserSaveJobInput { readId: string; title: string; company: string; location: string }
-export interface BrowserSaveJobResult { jdId: string; title: string; state: "saved" | "updated" | "known" }
+export interface BrowserSaveJobInput {
+  readId: string; title: string; company: string; location: string;
+  /** Instead of saving: add only what the saved job lacks, or take that back. */
+  fill?: "missing" | "undo";
+}
+export interface BrowserSaveJobResult {
+  jdId: string; title: string;
+  state: "saved" | "updated" | "known" | "filled" | "unfilled";
+  filled?: BrowserFilledField[];
+}
 /** `card`: kept with what the list says, as the page of the job could not be read. */
 export interface BrowserSaveJobsResult { items: Array<{ url: string; state: "saved" | "card" | "known" | "failed" }>; reason?: string }
 

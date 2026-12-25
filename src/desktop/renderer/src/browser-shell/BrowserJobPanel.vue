@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
-import { nextTick, useTemplateRef, watch } from "vue";
+import { computed, nextTick, useTemplateRef, watch } from "vue";
 
 import type { usePageJobs } from "./use-page-jobs";
 import BrowserJobFailures from "./BrowserJobFailures.vue";
 import BrowserJobPanelList from "./BrowserJobPanelList.vue";
+import { fieldNames } from "./filled-fields";
 
 const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
 const emit = defineEmits<{ openJob: [jdId: string]; analyze: []; close: [] }>();
-const { busy, view, form, message, savedJob, listing, progress } = props.jobs;
+const { busy, view, form, message, savedJob, listing, progress, added } = props.jobs;
+const fills = computed(() => added.value.length || message.value ? [] : view.value?.job?.saved?.fills ?? []);
 
 const panel = useTemplateRef<HTMLElement>("panel");
 const titleInput = useTemplateRef<HTMLInputElement>("titleInput");
@@ -41,7 +43,12 @@ watch(busy, async (now, before) => {
           <button v-if="!savedJob" class="job-panel-primary" type="submit" :disabled="Boolean(busy) || !form.title.trim()">
             {{ busy ? $t('正在保存…') : view.job.saved ? $t('补全已保存的岗位') : $t('保存岗位') }}
           </button>
-          <button v-else type="button" @click="emit('openJob', savedJob)">{{ $t('在岗位库中查看') }}</button>
+          <template v-else>
+            <button v-if="fills.length" class="job-panel-primary" type="button" data-testid="job-fill" :disabled="Boolean(busy)"
+              @click="jobs.fill('missing')">{{ $tf('补上{fields}', { fields: fieldNames(fills) }) }}</button>
+            <button v-if="added.length" type="button" data-testid="job-fill-undo" :disabled="Boolean(busy)" @click="jobs.fill('undo')">{{ $t('撤销') }}</button>
+            <button type="button" @click="emit('openJob', savedJob)">{{ $t('在岗位库中查看') }}</button>
+          </template>
           <button v-if="view.jobs.length" type="button" :disabled="Boolean(busy)" @click="listing = true">{{ $tf('选择页面上的其他岗位（{count}）', { count: view.jobs.length }) }}</button>
           <span v-if="savedJob && !message" role="status">{{ $t('这个岗位已经保存过') }}</span>
         </div>
