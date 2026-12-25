@@ -1,13 +1,13 @@
 import type { WebContents } from "electron";
 
 import type { PageLink } from "../../../jd/page/open-page.js";
-import { executeInSameOriginFrames } from "./browser-frame-execution.js";
+import { executeInSameOriginFrames, type FrameExecutionOptions } from "./browser-frame-execution.js";
 
 const MAX_LINKS = 600;
 
 /** The links the user sees on the open page, each with the card it stands on. Changes nothing. */
-export async function readPageLinks(contents: WebContents): Promise<PageLink[]> {
-  const frames = await executeInSameOriginFrames<unknown>(contents, LINKS_SCRIPT);
+export async function readPageLinks(contents: WebContents, how: Pick<FrameExecutionOptions, "isolated"> = {}): Promise<PageLink[]> {
+  const frames = await executeInSameOriginFrames<unknown>(contents, LINKS_SCRIPT, { ...how, userGesture: false });
   return frames.flatMap(({ value }) => Array.isArray(value) ? value : []).slice(0, MAX_LINKS).flatMap((raw: unknown) => {
     const link = raw as Partial<Record<keyof PageLink, unknown>> | null;
     if (!link || typeof link.href !== "string" || typeof link.text !== "string") return [];

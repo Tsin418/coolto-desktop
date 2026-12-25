@@ -20,10 +20,23 @@ export interface PageScriptOptions {
   frame?: WebFrameMain;
   timeoutMs?: number;
   signal?: AbortSignal | undefined;
+  /**
+   * False when the script only looks. Otherwise the page may do for some seconds what needs a click
+   * of the user, such as opening a file dialog.
+   */
+  userGesture?: boolean;
+  /**
+   * Runs beside the scripts of the page, on the same document. Otherwise a page can put its own
+   * functions in the place of those the script uses, and answer with more than the app can hold.
+   */
+  isolated?: boolean;
 }
 
+/** Above the one Electron keeps for preload scripts. */
+const OWN_WORLD = 1_001;
+
 /**
- * Runs a page script (`userGesture` true, like every caller before) and always settles.
+ * Runs a page script (as if the user had clicked, unless told otherwise) and always settles.
  * Electron leaves `executeJavaScript` pending forever when the tab is destroyed, the
  * renderer dies, or the page is stuck in a loop; pi-agent-core then waits on the tool
  * without looking at its abort signal, so Stop could not end the run.
@@ -60,8 +73,10 @@ export function runPageScript<T>(
     contents.on?.("render-process-gone", onGone);
     options.signal?.addEventListener("abort", onAbort, { once: true });
     try {
-      const target = options.frame ?? contents;
-      target.executeJavaScript(script, true).then(
+      const gesture = options.userGesture ?? true;
+      const running = options.isolated ? contents.executeJavaScriptInIsolatedWorld(OWN_WORLD, [{ code: script }], gesture)
+        : (options.frame ?? contents).executeJavaScript(script, gesture);
+      running.then(
         (value: unknown) => finish(() => resolve(value as T)),
         fail,
       );

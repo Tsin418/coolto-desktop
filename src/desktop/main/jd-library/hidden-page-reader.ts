@@ -16,7 +16,8 @@ export interface HiddenPageView {
   read(): Promise<{ snapshot: PageSnapshot; links: PageLink[] }>;
   /** Requests are still under way. */
   busy(): boolean;
-  failed(): "connect" | "size" | undefined;
+  /** `gone`: there is no page to look at (any more), so that waiting for it is in vain. */
+  failed(): "connect" | "size" | "gone" | undefined;
   close(): void;
 }
 export type OpenHiddenPage = (slot: number) => Promise<HiddenPageView>;
@@ -43,9 +44,11 @@ export class HiddenPageReader {
     try {
       stop.throwIfAborted();
       const opening = this.open(slot);
-      // Stopped while the window was still being made: it is closed as soon as it is there.
-      opening.then((made) => { if (stop.aborted) made.close(); }, () => undefined);
-      view = await Promise.race([opening, stopped.promise]);
+      let left = false;
+      // Left while the window was still being made: it is closed as soon as it is there.
+      opening.then((made) => { if (left || stop.aborted) made.close(); }, () => undefined);
+      view = await Promise.race([within(opening, this.limits.timeoutMs), stopped.promise])
+        .catch((error: unknown) => { left = true; throw error === LATE ? noPage(url) : error; });
       stop.addEventListener("abort", view.close, { once: true });
       return await Promise.race([this.#watch(view, url, stop), stopped.promise]);
     } catch (error) {
@@ -73,22 +76,29 @@ export class HiddenPageReader {
     const asked = new URL(url);
     const deadline = Date.now() + this.limits.timeoutMs;
     let seen: Seen | undefined;
+    let judged = "";
     let last = "";
     let still = 0;
     view.load(url);
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, this.limits.everyMs));
       stop.throwIfAborted();
-      if (view.failed() === "size") throw new Error(PAGE_TOO_LARGE);
-      if (view.failed()) throw new Error(NO_CONNECTION);
+      const failed = view.failed();
+      if (failed === "size") throw new Error(PAGE_TOO_LARGE);
+      if (failed === "connect") throw new Error(NO_CONNECTION);
+      if (failed) break;
       // A page that is busy or moving on may not answer; then it is asked again.
       const shown = await within(view.read(), Math.max(0, deadline - Date.now())).catch(() => undefined);
       if (!shown) continue;
-      seen = judgeHiddenPage(asked, shown.snapshot, shown.links);
-      const now = `${seen.kind}|${shown.snapshot.url}|${shown.snapshot.text.length}|${shown.links.length}`;
+      const { url: at, title, text } = shown.snapshot;
+      const shows = [at, title, shown.links.length, text].join("\n");
+      // On a long page this takes the app a moment, so not again for the same.
+      if (!seen || shows !== judged) seen = judgeHiddenPage(asked, shown.snapshot, shown.links);
+      judged = shows;
+      const now = `${seen.kind}|${at}|${text.length}|${shown.links.length}`;
       still = now === last ? still + 1 : 0;
       last = now;
-      if (shown.snapshot.text && isDone(seen, still, !view.busy())) return answer(url, seen, shown.snapshot);
+      if (text && isDone(seen, still, !view.busy())) return answer(url, seen, shown.snapshot);
     }
     return answer(url, seen);
   }
@@ -116,9 +126,11 @@ export class HiddenPageReader {
 function answer(url: string, seen: Seen | undefined, snapshot?: PageSnapshot): JobPage {
   if (seen && seen.kind !== "nothing") return seen.page;
   // What the page did not show keeps the words the user saw before: they can still open it themselves.
-  const problem: JobPageProblem = seen && seen.problem !== "none" ? seen.problem : "script";
-  throw new NoJobOnPageError(problem, { url, title: snapshot?.title ?? "", text: snapshot?.text ?? "" });
+  throw noPage(url, seen && seen.problem !== "none" ? seen.problem : "script", snapshot);
 }
+
+const noPage = (url: string, problem: JobPageProblem = "script", snapshot?: PageSnapshot): NoJobOnPageError =>
+  new NoJobOnPageError(problem, { url, title: snapshot?.title ?? "", text: snapshot?.text ?? "" });
 
 const stoppedError = (cause: unknown): Error => cause instanceof Error ? cause : new Error(READ_STOPPED);
 
@@ -133,9 +145,10 @@ function untilAborted(signal: AbortSignal): { promise: Promise<never>; forget():
   return { promise, forget: () => signal.removeEventListener("abort", listener) };
 }
 
+const LATE = new Error("late");
 async function within<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("late")), ms); });
+  const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(LATE), ms); });
   work.catch(() => undefined);
   try { return await Promise.race([work, late]); } finally { clearTimeout(timer); }
 }

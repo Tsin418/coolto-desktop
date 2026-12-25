@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { test } from "node:test";
 
-import { allowedInHiddenPage, sandboxedHeaders } from "../src/desktop/main/jd-library/hidden-page-guard.js";
+import { allowedInHiddenPage, asksForServiceWorker, mayMoveTo, sandboxedHeaders } from "../src/desktop/main/jd-library/hidden-page-guard.js";
 import { startHiddenPageProxy } from "../src/desktop/main/jd-library/hidden-page-proxy.js";
 
 /** A server on this computer stands in for the site; only what the proxy lets through reaches it. */
@@ -85,4 +85,20 @@ test("every document is sandboxed: no pop-ups, dialogs, printing, downloads or f
   const headers = sandboxedHeaders({ "content-security-policy": ["default-src 'self'"], "content-type": ["text/html"] });
   assert.deepEqual(headers["content-security-policy"], ["default-src 'self'", "sandbox allow-scripts allow-same-origin"]);
   assert.deepEqual(sandboxedHeaders({ "Content-Security-Policy": ["img-src *"] })["Content-Security-Policy"], ["img-src *", "sandbox allow-scripts allow-same-origin"]);
+});
+
+test("no document can ask the system for a passkey, a device or a permission, whatever the site allows itself", () => {
+  const headers = sandboxedHeaders({ "Permissions-Policy": ["publickey-credentials-get=*, bluetooth=*"], "feature-policy": ["camera *"], "x-other": ["1"] });
+  assert.deepEqual(Object.keys(headers).sort(), ["content-security-policy", "permissions-policy", "x-other"]);
+  const policy = headers["permissions-policy"]!.join();
+  for (const feature of ["publickey-credentials-get", "publickey-credentials-create", "bluetooth", "usb", "camera", "clipboard-write", "fullscreen"]) {
+    assert.ok(policy.includes(`${feature}=()`), feature);
+  }
+});
+
+test("the page moves on only to addresses that come with headers, and no service worker answers in their place", () => {
+  assert.equal(mayMoveTo("https://app.mokahr.com/x"), true);
+  for (const url of ["blob:https://app.mokahr.com/1", "data:text/html,x", "about:blank", "https://127.0.0.1/", "http://app.mokahr.com/"]) assert.equal(mayMoveTo(url), false, url);
+  assert.equal(asksForServiceWorker({ "Service-Worker": "script" }), true);
+  assert.equal(asksForServiceWorker({ Accept: "text/html" }), false);
 });
