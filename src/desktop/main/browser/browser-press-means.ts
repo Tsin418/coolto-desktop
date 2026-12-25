@@ -9,38 +9,41 @@ import { WINDOW } from "./browser-step-script.js";
  */
 
 /** Verbs of a press. The last one before the consequence tells which button is meant. */
-const PRESSES: ReadonlyArray<[SafeWords | "any" | "choose" | "other", string]> = [
+const PRESSES: ReadonlyArray<[SafeWords | "any" | "choose" | "cancel" | "other", string]> = [
   ["any", "(?<![地要重起终优缺观热站])点[击按开选]?(?!赞|评|名)|轻[触点]|单击|按下|轻敲"], ["choose", "(?<![精候自优海])选[择中定取]?(?!项)|勾选?|挑选?|切换|设[置为]"],
   ["save", "保存|存草稿|暂存|修改|更改|改动|变更|更新|编辑"], ["edit", "添加|新增|增加|编辑|修改|完善|补充"],
   ["look", "展开|收起|查看|阅读|浏览|打开|搜索|筛选"], ["turn", "[下上][一]?[页张个步]|翻到?|换一?[批个]|滑动|[左右]滑"],
-  ["ok", "确[定认]|完成"], ["leave", "取消|关闭|返回|离开|退出|跳过"], ["file", "上传|附上"],
+  ["ok", "确[定认]|完成"], ["leave", "关闭|返回|离开|退出"], ["cancel", "取消|跳过"], ["file", "上传|附上"],
   ["other", "收藏|提交|投递|申请|发送|登录|登陆|注册|继续|下一步|同意|开始"],
 ];
 const PRESSES_EN: typeof PRESSES = [
   ["any", "click(?:ing)?(?: on)?|tap(?:ping)?(?: on)?|press(?:ing)?"], ["choose", "select(?:ing)?|choos(?:e|ing)|pick(?:ing)?|switch(?:ing)?"],
-  ["save", "sav(?:e|es|ing)|changes?|edits?|updates?"], ["edit", "add(?:ing)?|edit(?:ing)?"],
+  ["save", "sav(?:e|es|ed|ing)|changes?|edits?|updates?"], ["edit", "add(?:ing)?|edit(?:ing)?"],
   ["look", "view(?:ing)?|open(?:ing)?|expand(?:ing)?|show(?:ing)?|read(?:ing)?|search(?:ing)?"], ["turn", "next|swip(?:e|ing)"],
-  ["ok", "ok|confirm(?:ing)?|done"], ["leave", "cancel(?:l?ing)?|clos(?:e|ing)|back|leav(?:e|ing)|skip(?:ping)?"], ["file", "upload(?:ing)?|attach(?:ing)?"],
-  ["other", "bookmark(?:ing)?|submit(?:ting)?|apply(?:ing)?|continu(?:e|ing)|proceed(?:ing)?|sign(?:ing)? (?:in|up)|register(?:ing)?|log(?:ging)? in|check(?:ing)?|agree"],
+  ["ok", "ok|confirm(?:ing)?|done"], ["leave", "clos(?:e|ing)|back|leav(?:e|ing)"], ["cancel", "cancel(?:l?ing)?|skip(?:ping)?"], ["file", "upload(?:ing)?|attach(?:ing)?"],
+  ["other", "bookmark(?:ing)?|submit(?:ting|ted)?|apply(?:ing)?|continu(?:e|ing)|proceed(?:ing)?|sign(?:ing)? (?:in|up)|register(?:ing)?|log(?:ging)? in|check(?:ing)?|agree"],
 ];
 /** Verbs that may speak of a press of this kind. */
 const SPEAKS_OF: Partial<Record<SafeWords, readonly string[]>> = {
-  look: ["look"], name: ["look"], state: ["look"], turn: ["turn"], save: ["save"], edit: ["edit"], ok: ["ok", "choose"], file: ["file", "choose"],
+  leave: ["leave"], look: ["look"], name: ["look"], state: ["look"], turn: ["turn"], save: ["save"], edit: ["edit"], ok: ["ok", "choose"], file: ["file", "choose"],
 };
 const CHOSEN = ["choice", "answer", "entry", "pick", "day", "field"];
 
-const LEADS_TO = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲])会(?![议员计展场])|(?<!最)后(?![端台续勤期])|视[为同]|等[同于]|表示|代表|意味着?|默认|自动(?!化)|\b(?:will|means?|you(?:'re| are)?|automatically|instantly|immediately|to)\b/giu;
+const LEADS_TO = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲])会(?![议员计展场])|(?<!最)后(?![端台续勤期])|视[为同]|等[同于]|表示|代表|意味着?|默认|自动(?!化)|(?<!最)[，,](?=不[可能得]|无法)|(?<=\b(?:once|when|after|if|as soon as)\b[^,]{1,40}),|\b(?:will|can(?:not|'t)?|may|means?|you(?:'re| are)?|automatically|instantly|immediately|to)\b/giu;
 const WHO = "(?:企业|公司|猎头|招聘(?:者|方|官|经理|团队)|雇主|hr|所有人|对方|[他别]人|其他(?:候选人|用户|求职者)|员工|同事|好友|面试官|联系人|推荐人|证明人)";
+const OTHERS = "(?:recruiters?|employers?|compan(?:y|ies)|(?:hiring )?(?:managers?|teams?)|everyone|others|hr)";
 const DOES = new RegExp([
   "(?:投递|投出|发送|送出|寄出|递交|提交|报名)(?![前后过的]|记录|进度|页|表|列表|箱|时)", "(?:完成|自动|立即|直接)申请(?!表|人)", "打招呼",
   `(?:发送?|推[送荐]|展示|公开|开放|释放|同步|转[发交]?|分享|共享|提供)[^，,]{0,6}(?:给|到|至|向)[^，,]{0,8}${WHO}`, `(?:告[知诉]|通知|提醒|联系|抄送)[^，,]{0,8}${WHO}`,
   `(?:向|对|给)[^，,]{0,10}${WHO}[^，,]{0,10}(?:公开|开放|展示|可见|推荐|发|表示|推送|显示)`, `${WHO}[^，,]{0,6}(?:看[到见]|收到|查看|联系|获取|可见)`,
   "公开(?!课|赛)|可见|授权|感兴趣|同意|接受|放弃|拒绝|承诺|预约|预定|签署|签约|续费|扣[费除]|消耗|购买|支付|撤[回销]|释放|人才库",
   "\\b(?:publish|submit|send|sent|shar|notif|tell|forward|withdraw|declin|accept|authori[sz]|consent|agree|book|reserv|charg|renew|subscrib|appl(?=y|ies)|messag|contact|sync|releas)(?:e|y|ies|ied|es|ed|s|d|ing)?\\b(?! (?:the |these |your |all )?(?:filters?|changes|sort))",
-  "\\b(?:visible|public|discoverable)\\b", "(?<=\\b(?:recruiters?|employers?|companies|managers?|everyone|others) (?:will|can) (?:be able to )?)(?:see|view|find|receive)\\b", "\\byou (?:like|are interested)\\b",
+  "\\b(?:visible|public|discoverable)\\b", `(?<=\\b${OTHERS} (?:will|can|may) (?:be able to )?)(?:see|view|find|receive|contact|message)\\b`,
+  // What cannot be taken back is not a harmless choice.
+  "(?:不[可能得]|无法)(?:再(?:次)?)?(?:进行)?(?:修改|更改|撤[回销]|取消|变更|重选|反悔)", "\\b(?:cannot|can't|can not) be (?:changed|undone|edited|reversed|modified)\\b|\\b(?:is|are) final\\b", "\\byou (?:like|are interested)\\b",
 ].join("|"), "giu");
 /** What only becomes possible, or does not happen: "保存后可继续投递", "不会发送给企业". */
-const NOT_BY_ITSELF = /(?:可以?|能够?|不会?|不对外|无法|没有|未|重新|再次?|随时|方可|才能?|请|前往|需要?|继续|最后|然后|随[^，,]{0,8}|\b(?:not|never|can|may|later|before)(?: be)?)\s*$/iu;
+const NOT_BY_ITSELF = new RegExp(`(?:可以?|能够?|不会?|不对外|无法|没有|未|重新|再次?|随时|方可|才能?|请|前往|需要?|继续|最后|然后|随[^，,]{0,8}|\\b(?:not|never|later|before|(?<!${OTHERS} )(?:can|may))(?: be)?)\\s*$`, "iu");
 /** In between, the page speaks of looking first, or of another press. */
 const ELSEWHERE = /(?!^)[，,]|查看|了解|浏览|点击|\b(?:view|see|read|learn|click|tap|with your application)\b/iu;
 /** What "点击" is said of without naming a button. */

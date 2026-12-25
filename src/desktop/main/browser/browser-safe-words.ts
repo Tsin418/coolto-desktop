@@ -46,7 +46,7 @@ const TEXT = [
   "(?:start|end|graduation|birth|interview) date|(?:my|your) (?:experience|information|applications|jobs|documents|profile)|application questions|saved jobs|privacy notice|account settings|(?:life|working|careers) (?:at|in) [a-z0-9]+(?: [a-z0-9]+)?",
   "(?:求人|募集要項|仕事内容|会社|一覧|結果|条件|写真|地図)(?:情報|概要|詳細)?", "(?:채용|공고|기업|회사|직무|목록|결과|조건|사진|지도)(?: ?(?:정보|내용|상세))?",
 ];
-const ALL = "(?:全部|更多|所有|完整|剩余|其他|其余|这些|该|此|本|当前|相关|详细|的)*";
+const ALL = "(?:(?:该|此|本|这家?)(?:公司|企业|部门|团队)|全部|更多|所有|完整|剩余|其他|其余|这些|该|此|本|当前|相关|详细|的)*";
 const ALL_EN = "(?: (?:the|this|my|your|our|all|more|less|fewer|full|other|remaining|these|complete))*";
 const ONE = "(?:另?一[段条个项份组行所门张]|新的?)*";
 const ONE_EN = "(?: (?:an?|the|this|my|your|another|new|more|one|other))*";

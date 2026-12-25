@@ -16,7 +16,7 @@ const HANDS_OVER = /^(?:(?:在线|附件|我的|电子)?(?:简历|履历|附件|
 /** "不" to these leaves everything as it is. To "保留申请吗？" it would not. */
 const NO_IS_SAFE = /删除|移除|清空|放弃|撤[回销]|离开|退出|覆盖|投递|提交|发送|申请|\b(?:delete|remove|discard|withdraw|leave|exit|overwrite|submit|send|apply|cancel)\b/iu;
 /** A day under such a heading is an appointment. */
-export const BOOKS = /预约|约[面见]|面试|笔试|沟通|通话|\b(?:book|booking|schedule|interview|appointment|call|meeting)\b/iu;
+export const BOOKS = /预约|约[面见]|面试|笔试|沟通|通话|到[访场]|来访|参观|参加|签[到约]|场次|\b(?:book|booking|schedule|interview|appointment|call|meeting|visit|slot)\b/iu;
 const LEAVES = /离开|退出|放弃|未保存|尚未保存/u;
 const NO_ENDS_IT = /保留|继续|留在|仍要|\b(?:keep|stay|continue|still)\b/iu;
 /** Next to one of these, "添加" asks for a contact and "编辑" may be another's. */
@@ -27,6 +27,7 @@ const BARE_EDIT = /^(?:继续|再)?(?:添加|新增|增加|新建|添|加|编辑
 const DID_NOT_LOAD = /加载|网络|超时|连接|服务器|走丢|\b(?:load(?:ing)?|network|connection|offline|timed? ?out)\b/iu;
 const KEEPS_A_DRAFT = /草稿|暂存|draft|下書き|임시/iu;
 const FILTERS = /^(?:更多|高级)?筛选(?:条件|职位)?$|^(?:more |all |job )?filters?$/iu;
+const GUIDE = /引导|教程|功能介绍|\b(?:guide|tour|tutorial|walkthrough)\b/iu;
 const EDITS = /^(?:添加|新增|编辑|修改|完善|补充|填写|add|edit|new)/iu;
 
 /** Whether the window asks if exactly this shall be done. */
@@ -62,7 +63,7 @@ function isSafeHere(kind: SafeWords, text: string, hint: ClickTargetHint, eviden
     case "state": return hint.role === "tab" || evidence.part === "tab" ? "look" : null;
     case "again": return DID_NOT_LOAD.test(near) && !SENDS.test(near) ? "look" : null;
     case "refuse": return /cookie/iu.test(near) ? "undo" : null;
-    case "skip": return moreStepsFollow(hint) ? "go-on" : around?.turns === "guide" ? "look" : null;
+    case "skip": return moreStepsFollow(hint) ? "go-on" : around?.turns === "guide" || GUIDE.test(evidence.title) && !SENDS.test(title) ? "look" : null;
     // "继续填写" beside "离开" stays where it is.
     case "next": return /^继续(?:填写|编辑)$/u.test(text) && LEAVES.test(asked) ? "undo" : null;
   }

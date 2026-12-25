@@ -62,7 +62,7 @@ const LAST = "(?:/v?\\d+)?(?:\\.\\w+)?/?$";
 const THEIRS = "(?:hr|recruiters?|employers?|boss|compan(?:y|ies)|jobs?|positions?|candidates?)";
 /** Tells others, answers them, gives something up or changes who may see the user. A list of invitations only shows them. */
 const TELLS = new RegExp([
-  `[/:](?:[\\w-]+-)?(?:share|publish|refer|invite|forward|unlock|grant|accept|decline|reject|join|pay|subscribe)${LAST}`,
+  `[/:](?:[\\w-]+-)?(?:share|publish|refer|invite|forward|unlock|grant|accept|decline|reject|join|pay|subscribe)(?:-(?:to|with|for)-[\\w-]+|-(?:resume|cv|profile|contact))?${LAST}`,
   `[/:](?:share|referral|invitation|message|chat|conversation|friend|appointment|booking|order|payment|contact)s?/(?:create|add|new|send|start|confirm|request|pay)${LAST}`,
   `[/:](?:referral|booking|appointment|payment)s?${LAST}`, `/(?:im|chat|conversation|hr)s?/(?:[^/]+/)?messages?${LAST}`, `/${THEIRS}/(?:[^/]+/)?(?:contact|call|phone)${LAST}`,
   `[/:](?:set-?|update-?)?(?:[\\w-]+-)?(?:visibility|visible|open-?to-?work|make-?public|set-?public|background-?check|talent-?(?:pool|community))${LAST}`,

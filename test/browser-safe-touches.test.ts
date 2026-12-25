@@ -46,8 +46,20 @@ test("yes to a question about the user is an answer, yes to going ahead is not",
   assert.equal(says("Yes, submit", "entry", "Are you willing to relocate?"), null);
 });
 
+test("a day that is a visit or cannot be taken back is the user's", () => {
+  const day = (more: Partial<PressEvidence>) => pressed("18", shape("day", more));
+  for (const over of all("选择到访日期|请选择参观时间|Choose a day for your visit|选择日期，点选后不可修改|请选择签约日期")) assert.equal(day({ over }), null, over);
+  for (const over of all("最早到岗日期|毕业时间|Start date")) assert.equal(day({ over }), "answer", over);
+});
+
+test("a tour of the page may be skipped, a step of a form not without knowing what follows", () => {
+  assert.equal(pressed("跳过", { evidence: { title: "新手引导 1/3" } }), "look");
+  assert.equal(pressed("Skip", { evidence: { title: "Product tour" } }), "look");
+  for (const title of all("上传简历|完善资料|投递引导|Application guide")) assert.equal(pressed("跳过", { evidence: { title } }), null, title);
+});
+
 test("the usual ways to say show, keep and take are known by their form", () => {
-  for (const text of all("点击加载更多|点击查看全部|点击展开更多职位|查看《隐私政策》|查看「岗位要求」|查看进度详情|查看面试安排|Click to view details|收藏的职位|Life at Acme")) assert.equal(pressed(text), "look", text);
+  for (const text of all("点击加载更多|查看该公司全部 36 个在招职位|查看本部门的全部职位|点击查看全部|点击展开更多职位|查看《隐私政策》|查看「岗位要求」|查看进度详情|查看面试安排|Click to view details|收藏的职位|Life at Acme")) assert.equal(pressed(text), "look", text);
   for (const text of all("保存本模块|保存此部分|保存本节")) assert.equal(pressed(text), "undo", text);
   // Some sites show the employer who has kept a job.
   for (const text of all("收藏|收藏职位|加入收藏|Bookmark")) assert.equal(pressed(text), null, text);

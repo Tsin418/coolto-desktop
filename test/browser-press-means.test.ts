@@ -16,6 +16,7 @@ test("every kind of button is the user's where the page says that it sends, tell
   for (const [text, more] of [
     ["保存", plain("保存后，你的主页和联系方式将对所有企业公开")], ["Save", plain("Saving will publish your profile to all employers.")], ["保存", plain("修改将实时同步给已投递的企业")],
     ["Save changes", plain("Your changes will be visible to recruiters immediately.")], ["Save", plain("When you save, recruiters will see your new resume")],
+    ["Save", plain("Once saved, hiring teams can see what you are looking for.")], ["Save", plain("After saving, employers may contact you directly.")], ["保存", plain("保存后不可修改")], ["Save", plain("Once saved, your answers cannot be changed.")],
     ["下一个", plain("点“下一个”代表对当前职位感兴趣，对方将收到你的简历")], ["展开全部", plain("展开后将消耗 1 次沟通权益并通知对方")], ["查看详情", plain("查看后将告知招聘者你对该职位感兴趣")],
     ["添加工作经历", plain("新增的工作经历会通知所在公司 HR 核实")], ["编辑", { ...plain("点击编辑将撤回已投递的简历"), around: FORM }], ["上传简历", plain("上传即视为投递")],
     ["确定", { ...plain("确定后将向该城市的企业推荐你的简历"), evidence: { title: "选择城市", picks: true } }],
@@ -37,10 +38,10 @@ test("a card, a filter, a tab and a page number are held to the words around the
 });
 
 test("a way out is one unless the page says what it gives up", () => {
-  for (const [text, beside] of [["关闭", "关闭后默认接受该时间"], ["返回", "返回即放弃本次 Offer"], ["取消", "取消后名额将释放给其他候选人"]] as const) {
+  for (const [text, beside] of [["关闭", "关闭后默认接受该时间"], ["返回", "返回即放弃本次 Offer"], ["返回上一页", "离开本页即代表放弃该面试时段"], ["关闭", "退出后视为拒绝本次邀约"], ["取消", "取消后名额将释放给其他候选人"]] as const) {
     assert.equal(pressed(text, { beside, evidence: { closes: true } }), null, beside);
   }
-  for (const [text, beside] of [["关闭", "关闭后可在“我的投递”中查看"], ["取消", "取消后可重新投递"], ["返回", "返回后已填写的内容不会丢失，提交前可随时修改"], ["返回", "点击“投递”即表示同意隐私政策"]] as const) {
+  for (const [text, beside] of [["关闭", "关闭后可在“我的投递”中查看"], ["取消", "取消后可重新投递"], ["返回", "返回后已填写的内容不会丢失，提交前可随时修改"], ["返回", "点击“投递”即表示同意隐私政策"], ["关闭", "取消预约后名额将释放"], ["返回", "离开后未保存的内容会丢失"]] as const) {
     assert.equal(pressed(text, { beside, evidence: { closes: true } }), "undo", beside);
   }
 });
@@ -48,7 +49,7 @@ test("a way out is one unless the page says what it gives up", () => {
 test("what the page says of another button, of later or of what does not happen holds nothing back", () => {
   for (const [text, more] of [
     ["保存", plain("保存后可继续编辑")], ["保存草稿", plain("提交后将无法修改，请仔细核对")], ["保存", plain("注册/登录即表示同意用户协议")], ["保存", plain("填写完成后点击提交，简历将发送给企业")], ["保存", plain("保存后不会发送给企业")], ["保存", plain("收藏后将通知招聘者")],
-    ["Save draft", plain("You can submit your application later")], ["展开全部", plain("点击提交即表示您同意《隐私政策》")], ["展开", plain("阅读并勾选即视为同意隐私条款")], ["Show more", plain("By clicking Submit, you agree to our privacy policy")],
+    ["Save", plain("Once saved, you can share it later")], ["Save", plain("Once submitted, your answers cannot be changed.")], ["Save draft", plain("You can submit your application later")], ["展开全部", plain("点击提交即表示您同意《隐私政策》")], ["展开", plain("阅读并勾选即视为同意隐私条款")], ["Show more", plain("By clicking Submit, you agree to our privacy policy")],
     ["展开", plain("Click the button below to submit your application")], ["上传简历", plain("上传简历后，系统会自动解析并填写申请表")], ["上传简历", plain("上传后将随申请一起提交")], ["搜索", plain("机会就在眼前，投递心仪岗位")],
     ["后端开发工程师", card("点击职位即可查看详情并投递")], ["后端开发工程师", card("看中职位，点击后即可投递")], ["后端开发工程师", card("Click on a job title to view details and apply online")], ["上海", shape("filter", "选择后系统将自动匹配职位")],
   ] as Array<[string, More]>) assert.notEqual(pressed(text, more), null, `${text}: ${more.beside}`);
