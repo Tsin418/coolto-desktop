@@ -17,7 +17,9 @@ const OTHER_EN = /\b(?:early|earlier|before|prior|ahead|advance|late|later|withi
 const NUMBERS_EN: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
 
 function englishLengths(text: string): number[] {
-  return text.split(/[,;!?\n]|\.(?=\s|$)/u).flatMap((clause) => !TALK_EN.test(clause) || OTHER_EN.test(clause) ? []
+  // "Tuesday, March 16, 2027": the commas of a date cut no sentence apart.
+  return text.replace(/\b((?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?),(?=\s)/giu, "$1")
+    .split(/[,;!?\n]|\.(?=\s|$)/u).flatMap((clause) => !TALK_EN.test(clause) || OTHER_EN.test(clause) ? []
     : [...clause.matchAll(LENGTH_EN)].map(([, hours, rest, minutes]) => minutes ? Number(minutes)
       : (NUMBERS_EN[hours!.toLowerCase()] ?? Number(hours)) * 60 + Number(rest ?? 0)))
     .filter((value) => value >= 10 && value <= 600);

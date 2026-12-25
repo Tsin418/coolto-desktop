@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { noticeDuration } from "../src/inbox-signals/notice-duration.js";
 import { noticeKind, noticeSentences } from "../src/inbox-signals/notice-kind.js";
 
 const kind = (text: string) => noticeKind(noticeSentences(text), false);
@@ -21,4 +22,9 @@ test("usual English refusals are not taken for a receipt", () => {
     "We will not be taking applications after Friday.",
     "We will not be moving offices.",
   ]) assert.equal(kind(`Thank you for your application. ${other}`), "confirmed", other);
+});
+
+test("the length stays with an interview on a date written with commas", () => {
+  assert.equal(noticeDuration("We'd like to invite you to an interview on Tuesday, March 16, 2027 at 10:00 AM PT (45 minutes)."), 45);
+  assert.equal(noticeDuration("Your interview is on March 16, 2027 at 10:00 (45 minutes)."), 45);
 });
