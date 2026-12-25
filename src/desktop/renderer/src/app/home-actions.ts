@@ -42,7 +42,8 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
     const file = picture ? undefined : shell.conversationAttachment.attachment.value?.filename;
     labelled(request, { line: file ? "整理这份简历：{what}" : "整理这份简历", doing: "整理简历", what: file });
     if (picture) return publishComposerDraft(request);
-    const mine = asked = { chat: shell.current.value?.id ?? "", running: true };
+    const mine = { chat: shell.current.value?.id ?? "", running: true as boolean };
+    asked = mine;
     try {
       await shell.send(request);
     } finally {
