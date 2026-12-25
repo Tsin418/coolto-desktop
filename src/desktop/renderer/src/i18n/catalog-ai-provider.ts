@@ -14,8 +14,8 @@ export const aiProviderMessages: Record<string, string> = {
     "Ollama and LM Studio often give a model a very short context by default, too short for Coolto's instructions and tools. Raise it to at least 64K there first, then enter the same number here.",
   "一般留空即可。模型一次能处理多少 token，低于 64K 时长对话和生成简历容易中断。":
     "Usually left empty. This is how many tokens the model can handle at once. Below 64K, long chats and resume generation are likely to be cut off.",
-  "兼容 OpenAI Chat Completions。Key 只保存在本机系统凭据库，界面读不到明文。":
-    "Works with OpenAI Chat Completions. The key is kept in this computer's credential store, and the window never sees it in plain text.",
+  "兼容 OpenAI Chat Completions。Key 加密保存在这台电脑，密钥由操作系统保护，界面读不到明文。":
+    "Works with OpenAI Chat Completions. The key is stored encrypted on this computer, with a key that the operating system protects, and the window never sees it in plain text.",
   "正在测试…": "Testing…",
   "连接成功，模型可以使用。": "Connected. The model is ready to use.",
   "能连接，但模型没有按要求调用工具，导入岗位、生成简历等操作可能无法完成。建议换一个支持工具调用的模型。":

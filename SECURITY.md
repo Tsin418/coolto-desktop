@@ -44,7 +44,7 @@
 
 `safeStorage` 的密钥由操作系统保管：Windows DPAPI、macOS 钥匙串、Linux 密钥环。Linux 上没有密钥环时，从源码运行的版本使用明文；打包版本默认拒绝保存，除非设置了 `COOLTO_ALLOW_PLAINTEXT_SAFE_STORAGE=1`。
 
-你自己导出的文件不受应用保护。数据导出用你设置的口令加密；PDF 和材料库备份是普通文件。
+你自己导出的文件不受应用保护。数据导出用你设置的口令加密；导出的 PDF、`.csv` 表格和 `.ics` 日历文件是普通文件，没有加密。
 
 ### 威胁模型
 
@@ -106,7 +106,7 @@ Everything is in Electron's user data folder; see the [README](README.en.md#wher
 
 The operating system keeps the `safeStorage` key: Windows DPAPI, macOS Keychain or the Linux keyring. On Linux without a keyring, the version run from source uses plain text. Packaged builds refuse to save unless `COOLTO_ALLOW_PLAINTEXT_SAFE_STORAGE=1` is set.
 
-Files you export are outside the app's protection. The data export is encrypted with a passphrase you choose; PDFs and material library backups are ordinary files.
+Files you export are outside the app's protection. The data export is encrypted with a passphrase you choose; exported PDFs, `.csv` tables and `.ics` calendar files are ordinary files without encryption.
 
 ### Threat model
 

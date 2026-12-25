@@ -138,7 +138,7 @@ function goOn(): void {
           : $t('一般留空即可。模型一次能处理多少 token，低于 64K 时长对话和生成简历容易中断。') }}</span>
       </p>
       <p class="ai-provider-note">
-        {{ $t('兼容 OpenAI Chat Completions。Key 只保存在本机系统凭据库，界面读不到明文。') }}
+        {{ $t('兼容 OpenAI Chat Completions。Key 加密保存在这台电脑，密钥由操作系统保护，界面读不到明文。') }}
       </p>
     </details>
     <div class="ai-provider-actions">
