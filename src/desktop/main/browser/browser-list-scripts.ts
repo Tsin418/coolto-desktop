@@ -75,14 +75,19 @@ export const LAYER_SCRIPT = `
 
 const LIST_SCRIPT = `
   const STATE = ${JSON.stringify(STATE)};
-  const textOf = (el) => labelText(el.innerText) || labelText(el.getAttribute('aria-label')) || labelText(el.getAttribute('title'));
+  const textOf = (el) => seenText(el) || labelText(el.getAttribute('aria-label')) || labelText(el.getAttribute('title'));
   const topOf = (el) => Math.round(el.getBoundingClientRect().top);
   /** Entries by role; without roles, the rows the layer is made of. */
   // "Loading" and "nothing found" are not answers: waiting goes on past them.
-  const NOTICE = /^(?:(?:loading|searching)(?: (?:more|for )?(?:results?|options?))?|please wait|(?:start typing|type to|type at least)\\b.*|no (?:results?|options?|locations?|match(?:es)?|data)(?: (?:found|available|for .*))?|(?:正在)?(?:加载|搜索)中?|暂无(?:数据|结果|内容|选项|记录|匹配.*)|(?:无|没有)(?:找到)?(?:匹配|结果|数据|选项|相关).*)[\\s.…。!！]*$/i;
+  const NOTICE = /^(?:(?:loading|searching)(?: (?:more|for )?(?:results?|options?))?|please wait|(?:start typing|type to|type at least)\\b.*|no (?:results?|options?|locations?|match(?:es)?|data)(?: (?:found|available|for .*))?|(?:正在)?(?:加载|搜索)中?|暂无(?:数据|结果|内容|选项|记录|匹配.*)|(?:无|没有)(?:找到)?(?:匹配|结果|数据|选项|相关).*)(?:[.!。！]\\s*(?:please|try|请)\\b.*)?[\\s.…。!！]*$/i;
   const entriesOf = (layer) => {
     const usable = (items) => items.filter((el) => isSeen(el) && textOf(el) && !NOTICE.test(textOf(el)));
-    const byRole = usable(deepAll(layer, '[role="option"],[role^="menuitem"],[role="treeitem"]'));
+    const answers = '[role="option"],[role^="menuitem"],[role="treeitem"]';
+    // What a web component shows in a slot of this box is not among its descendants.
+    const handed = Array.from(layer.querySelectorAll('slot')).flatMap((slot) => slot.assignedElements({ flatten: true }))
+      .flatMap((item) => [...(item.matches(answers) ? [item] : []), ...deepAll(item, answers),
+        ...(item.shadowRoot ? deepAll(item.shadowRoot, answers) : [])]);
+    const byRole = usable([...new Set([...deepAll(layer, answers), ...handed])]);
     if (byRole.length) return byRole;
     const items = usable(deepAll(layer, 'li')).filter((el) => !el.querySelector('li'));
     if (items.length) return items;
@@ -111,6 +116,8 @@ const LIST_SCRIPT = `
   /** Clicking an entry that is marked and already shown would take it out again. */
   const isChosen = (state, el) => state.parts.includes(textOf(el)) && (el.getAttribute('aria-selected') === 'true' ||
     el.getAttribute('aria-checked') === 'true' || /(?:^|[-_\\s])(?:selected|checked)(?:$|\\s)/.test(String(el.className || '')));
+  // A button may show a flag or an icon only; its title then says what it holds.
+  const shownOf = (field) => shownValue(field) || (field.tagName === 'BUTTON' ? labelText(field.getAttribute('title')) : '');
   const viewList = (state) => {
     const layer = layerOf(state);
     const entries = layer ? entriesOf(layer) : [];
@@ -118,7 +125,7 @@ const LIST_SCRIPT = `
     window.__coolto_agent_count = window.__coolto_agent_count || 0;
     return {
       ok: true, open: !!layer, searchable: !!searchBox(state, layer), scrollable: !!layer && !!scrollerOf(layer),
-      shown: shownValue(state.field), before: state.before, label: state.label,
+      shown: shownOf(state.field), before: state.before, label: state.label,
       entries: entries.map((el) => {
         // Levels stand side by side, whatever they are made of.
         const left = Math.round(el.getBoundingClientRect().left / 8);
@@ -164,7 +171,7 @@ export const buildOpenListScript = (fillId: string, triggerId: string): string =
   const field = findEl(${JSON.stringify(fillId)});
   if (!field) return fail('element_not_found');
   if (field.disabled || field.getAttribute('aria-disabled') === 'true') return fail('element_disabled');
-  const state = { field, baseline: new Set(layersNow(field)), before: shownValue(field), text: field.value,
+  const state = { field, baseline: new Set(layersNow(field)), before: shownOf(field), text: field.value,
     label: (fieldLabel(field) || field.getAttribute('placeholder') || plainName(field)).slice(0, 200) };
   state.parts = partsOf(field);
   window[STATE] = state;
@@ -206,7 +213,7 @@ export const buildScrollListScript = (toStart: boolean): string => listScript(`$
 export const buildPressEntryScript = (entryId: string, text: string): string => listScript(`${RESUME}
   const entry = findEl(${JSON.stringify(entryId)});
   if (!entry || textOf(entry).slice(0, 200) !== ${JSON.stringify(text)}) return fail('list_changed');
-  const mark = () => [signature(state), shownValue(state.field), !!layerOf(state), entry.isConnected &&
+  const mark = () => [signature(state), shownOf(state.field), !!layerOf(state), entry.isConnected &&
     [entry, ...entry.querySelectorAll('*')].map((el) => (el.getAttribute('aria-selected') || '') + (el.getAttribute('aria-checked') || '') +
       /selected|checked/.test(String(el.className || '')) + !!el.checked).join()].join('|');
   const before = mark();

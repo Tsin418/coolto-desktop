@@ -49,6 +49,7 @@ export function mailUpdatePreview(view: MailUpdateView): ApprovalPreview {
         { label: "截止时间", value: view.deadline.dueText },
         { label: "提醒时间", value: view.deadline.remindText },
       ] : [],
+      ...view.booked?.length ? [{ label: "一并完成的待办", value: view.booked.map((item) => item.title).join("\n") }] : [],
       ...view.booking ? [
         { label: "待办", value: view.booking.title },
         { label: "链接", value: view.booking.link },

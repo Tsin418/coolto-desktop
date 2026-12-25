@@ -14,7 +14,7 @@ import MailboxConnectDialog from "./MailboxConnectDialog.vue";
 import NoticePicture from "./NoticePicture.vue";
 import NoticeReplyButton from "./NoticeReplyButton.vue";
 import NoticeResult from "./NoticeResult.vue";
-import { refusedTimes } from "./refused-times";
+import { movedReply, slotReply } from "./slot-reply";
 import { useNoticeCheck } from "./use-notice-check";
 import { useNoticePicture } from "./use-notice-picture";
 import { useNoticeUndo } from "./use-notice-undo";
@@ -34,7 +34,8 @@ const connecting = ref(false);
 /** The reply to an offered time, above the dialog; closing it comes back with nothing lost. */
 const replying = ref<ReplyRequest>();
 /** What the last save was of, for the line that says what comes next. */
-const saved = ref<"picked" | "booking">();
+const saved = ref<"picked" | "booking" | "moved">();
+const owed = ref<ReplyRequest>();
 const picker = useTemplateRef<HTMLInputElement>("picker");
 const problem = useTemplateRef<HTMLElement>("problem");
 const focus = useLoopDialogFocus(leave);
@@ -75,9 +76,14 @@ async function save(): Promise<void> {
   undone.value = undefined;
   const offered = view.value?.choose;
   const facts = view.value?.recognized ? view.value.update?.facts ?? [] : [];
-  const kind = !offered ? undefined : facts.some((field) => field.label === "链接") ? "booking" : "picked";
+  const kind = !offered ? undefined : facts.some((field) => field.label === "链接") ? "booking"
+    : offered.kind === "move" ? "moved" : "picked";
+  const test = view.value?.manual?.kinds.includes("test") === true;
+  const answer = kind === "moved"
+    ? movedReply(offered!, { applicationId: check.choice.value, notice: notice.value, test }, check.manualAt.value) : undefined;
   done.value = await check.save();
   saved.value = done.value ? kind : undefined;
+  owed.value = answer;
   if (!done.value) return;
   // What stays on the list by mistake can be taken off there.
   undo.offer(props.api, done.value, props.found?.id);
@@ -101,15 +107,9 @@ async function another(): Promise<void> {
   await focusInitial();
 }
 /** A reply about a time the employer offered, before or instead of saving it. */
-function reply(option: NoticeSlotOption | undefined): void {
-  const test = view.value?.manual?.kinds.includes("test");
-  replying.value = {
-    applicationId: check.choice.value, notice: notice.value, kind: option ? "confirm" : "times",
-    proposed: {
-      ...option ? { start: new Date(option.at).getTime() } : { refused: refusedTimes(view.value!.choose!) }, minutes: option?.minutes ?? 60,
-      type: test ? "assessment" : "other",
-    },
-  };
+function reply(option: NoticeSlotOption | undefined, keep = false): void {
+  const test = view.value?.manual?.kinds.includes("test") === true;
+  replying.value = slotReply(view.value!.choose!, { applicationId: check.choice.value, notice: notice.value, test }, option, keep);
 }
 async function replied(): Promise<void> {
   replying.value = undefined;
@@ -183,11 +183,11 @@ function pick(event: Event): void {
         <p class="notice-done" role="status"><CircleCheck :size="18" aria-hidden="true" />
           <span>{{ $tf('已更新“{company} · {role}”', { company: done.companyName, role: done.roleName }) }}</span></p>
         <p v-if="saved" class="notice-next">{{ $t(saved === 'booking' ? '已记到「今天」。约好后在那里填时间，就存成面试。'
-          : '已存成面试。对方确认前，时间可能会变。') }}</p>
+          : saved === 'moved' ? '面试时间已经改好。别忘了回复对方。' : '已存成面试。对方确认前，时间可能会变。') }}</p>
         <p v-if="undo.error.value" class="form-error" role="alert">{{ undo.error.value }}</p>
         <footer class="dialog-actions loop-dialog-actions">
           <button v-if="done.undoId" class="secondary-button" type="button" data-testid="notice-undo" @click="takeBack">{{ $t('撤销') }}</button>
-          <NoticeReplyButton :api="api" :application-id="done.applicationId" :notice="notice" @opened="emit('close')" />
+          <NoticeReplyButton :api="api" :application-id="done.applicationId" :notice="notice" :owed="owed" @opened="emit('close')" />
           <button v-if="!found" class="secondary-button" type="button" @click="another">{{ $t('再贴一条') }}</button>
           <button class="primary-button" type="submit" data-loop-initial-focus>{{ $t('完成') }}</button>
         </footer>
@@ -205,7 +205,7 @@ function pick(event: Event): void {
         <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
           :role-name="check.roleName.value" :round="check.round.value" :disabled="saving" v-model:offer="check.offer.value"
           :manual-as="check.manualAs.value" :manual-at="check.manualAt.value"
-          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" @time="check.setTime" @reply="reply" />
+          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" @cancel="check.pickCancel" @time="check.setTime" @reply="reply" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
           <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择邮件文件或截图，也可以直接粘贴、拖进来') }}</button>
         <button v-if="!found && !notice.trim()" class="loop-inline-action mail-update-connect" type="button" data-testid="mail-update-connect"

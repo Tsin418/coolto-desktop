@@ -39,7 +39,7 @@ export type MoveReading =
     span?: { index: number; end: number; words: string };
   };
 
-interface Mention { head: number; end: number; days: string[]; minutes: number[] | null; weekdayDiffers: boolean }
+export interface Mention { head: number; end: number; days: string[]; minutes: number[] | null; weekdayDiffers: boolean }
 
 /**
  * Which time of a notice is the old one and which the new one. Null when it says nothing of an old
@@ -126,7 +126,7 @@ function blankZones(text: string): string {
 }
 
 /** Every day and clock, a date together with the clock that stands right beside it. */
-function mentions(text: string, input: { sent: string; bodyStart: number }): Mention[] {
+export function mentions(text: string, input: { sent: string; bodyStart: number }): Mention[] {
   const stamped = (index: number): boolean => inMailStamp(text, input.bodyStart, index);
   const dates = readDateWords(text, input.sent).filter((item) => !stamped(item.index));
   const used = new Set<number>();

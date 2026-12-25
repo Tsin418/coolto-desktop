@@ -42,8 +42,10 @@ test("the Agent is refused once for a time that is still to be picked, also from
     deviceZone: ZONE, now: SLOT_NOW, kind: "event",
   });
   assert.deepEqual([found.problem, found.open], [null, true]);
+  // The mail names no zone, so a time in another one than that of this computer would be refused for that.
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const next = {
-    roundNumber: 1, interviewType: "other" as const, scheduledAt: "2026-12-29T09:00", timezone: ZONE,
+    roundNumber: 1, interviewType: "other" as const, scheduledAt: "2026-12-29T09:00", timezone: here,
     durationMinutes: null, locationOrLink: null, interviewer: null, status: "scheduled" as const,
   };
   const disputed = new Set<string>();

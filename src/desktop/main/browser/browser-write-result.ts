@@ -30,6 +30,8 @@ export interface WriteScriptResult {
   clicked?: boolean;
   reason?: string;
   options?: string[];
+  /** The order a masked date box asks for. */
+  mask?: string;
   /** The entry of a native list that would be chosen. */
   entry?: string;
   valueBefore?: string;

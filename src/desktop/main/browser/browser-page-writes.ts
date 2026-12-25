@@ -86,7 +86,8 @@ export class BrowserPageWrites {
   /** "Fill in this form" is about what is still missing: what the user, or the site, put there stays. */
   #assertNotTheirs(fillId: string, { ctx: { tabId }, label = "" }: { ctx: ActiveTabContext; label?: string | undefined }, held: string, text: string): void {
     const kept = held.trim();
-    if (!this.deps.oneFill?.() || !kept || text.includes(kept) || this.deps.fillLog.has(fillId, tabId)) return;
+    // A dial code alone is what the site put there; a number that brings its own code may take its place.
+    if (!this.deps.oneFill?.() || !kept || (/^\+\d{1,4}$/u.test(kept) && text.startsWith("+")) || text.includes(kept) || this.deps.fillLog.has(fillId, tabId)) return;
     this.deps.missed.kept(tabId, fillId, label, kept);
     throw new Error("这一项已经有内容，不是这次填的，没有改动。和我的资料不一致时，把这一项和两边的内容告诉用户，由用户决定。");
   }

@@ -34,6 +34,8 @@ export interface ReplyFacts {
   missing: readonly AskItem[];
   /** The user picked this time from several the employer offered. */
   picked?: boolean | undefined;
+  /** The employer asked to move: the interview time is agreed to, or the set one is asked to stay. */
+  moving?: "agree" | "keep" | undefined;
   /** Offer terms, only those the user wrote down and wants named; already worded for the language. */
   salary?: string | undefined;
   /** `YYYY-MM-DD` */

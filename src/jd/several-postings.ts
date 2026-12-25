@@ -20,7 +20,7 @@ const MAX_SHARED_LENGTH = 600;
 const MAX_HEADING_LENGTH = 200;
 /** "猎头Amy 10:22", "王HR 昨天 21:15": who sent a message and when, in a copied chat. */
 const SENDER = /^[\p{L}\p{N}_\-· ]{1,20}[\s:：]+(?:(?:\d{4}[-/年.])?\d{1,2}[-/月.]\d{1,2}日?\s+|(?:昨天|今天|前天|上午|下午|(?:星期|周).)\s*)*\d{1,2}:\d{2}(?::\d{2})?$/u;
-const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
+const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:校招|社招|实习|职位|岗位|文章)推荐|(?:推荐阅读|相关文章|热门文章)|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
 
 const BULLET = /^\s*[-•·●*]\s/u;
 /** A line that says how to send the application, not what a job asks for. */

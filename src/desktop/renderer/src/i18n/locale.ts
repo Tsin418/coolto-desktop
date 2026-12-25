@@ -43,6 +43,7 @@ import { oldPageNameMessages } from "./catalog-old-page-names.js";
 import { togetherMessages } from "./catalog-together.js";
 import { companySearchMessages } from "./catalog-company-search.js";
 import { slotMessages } from "./catalog-slots.js";
+import { looseEndMessages } from "./catalog-loose-ends.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -115,6 +116,7 @@ const messages: Record<string, string> = {
   ...fillPadMessages,
   ...togetherMessages,
   ...slotMessages,
+  ...looseEndMessages,
 };
 let storageListening = false;
 

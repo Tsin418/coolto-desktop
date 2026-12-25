@@ -26,5 +26,5 @@ body:has(.apply-sheet) .job-collected { z-index: 45; }
 body:has(.apply-notices:not(.in-chat)) .job-search-dock { bottom: calc(var(--queue-notices) - 4px); }
 /* This one can wait: it does not cover a dialog or the apply panel the person is working in. */
 .shell-notice.reminder-hint { width: max-content; }
-body:has(.dialog-backdrop, .apply-sheet) .reminder-hint { display: none; }
-body:has(.dialog-backdrop, .apply-sheet) .reminder-hint + .shell-notice { margin-block: 0; }
+body:has(.dialog-backdrop, .apply-sheet, .tracker-detail-panel) .reminder-hint { display: none; }
+body:has(.dialog-backdrop, .apply-sheet, .tracker-detail-panel) .reminder-hint + .shell-notice { margin-block: 0; }

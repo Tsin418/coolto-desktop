@@ -1,7 +1,7 @@
 /** Title, employer, place and pay at the top of a copied job page. Two candidates mean none. */
 import { payInPosting } from "../../apply/posting-delivery.js";
 import { employerNamedTwice, legalCompanyName, writesForSomebody } from "../posting-employer.js";
-import { isNoEmployer } from "../not-a-name.js";
+import { isNoEmployer, withoutCampaign } from "../not-a-name.js";
 import { labelledCompany, titleOnLine } from "../posting-identity.js";
 import { englishPlace } from "../posting-place-en.js";
 import { signedEmployer } from "../posting-signature.js";
@@ -50,7 +50,7 @@ export function pastedNames(lines: readonly string[], start: number, end: number
   const found = used?.company ?? besideTitle(lines, titled?.at) ?? (companyIn(lines, own, head, titled?.at, title)
     || signedBelow(lines) || signedEmployer(lines) || employerNamedTwice(own, title));
   // The page of an agency carries the agency's name; for whom it hires stays open.
-  const company = found && !AGENCY.test(found) && !isNoEmployer(found) && !found.includes(title || found + " ") && !writesForSomebody(own) ? found : "";
+  const company = found && !AGENCY.test(found) && !isNoEmployer(found) && !found.includes(title || found + " ") && !writesForSomebody(own) ? withoutCampaign(found) : "";
   return { title, titleAt: titled?.at, company, location: used?.location ?? placeIn(head), pay: payIn(head, own.slice(start)) };
 }
 
@@ -58,6 +58,9 @@ export function pastedNames(lines: readonly string[], start: number, end: number
 function roleOnLine(line: string): string | undefined {
   if (line.length > 100 || line.includes(">") || isPageButton(line) || RECRUITER.some((pattern) => pattern.test(line))) return undefined;
   const text = line.replace(/\s*-\s*job post$/iu, "");
+  // A label is not part of the title; a numbered line is one of several openings.
+  if (/^(?:position|job title|(?:岗位|职位)名称)\s*[:：]/iu.test(text)) return titleOnLine(text);
+  if (/^\d{1,2}\s*[.、．)）](?!\d)/u.test(text)) return undefined;
   const bare = withoutFacts(text) && text.includes(withoutFacts(text)) ? withoutFacts(text) : text;
   return isRoleName(bare) ? bare : titleOnLine(text);
 }

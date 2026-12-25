@@ -33,6 +33,12 @@ export const FIELD_FACTS_SCRIPT = `
     return cs.visibility !== 'hidden' && cs.display !== 'none';
   };
   const isSeen = (el) => hasSize(el) && !isClipped(el);
+  /** The box of a select component: what is typed there only searches its list. */
+  const choosesFromList = (el) => {
+    const asks = el.getAttribute('placeholder') || '';
+    if (el.tagName !== 'INPUT' || !/^\\s*(?:请选择|(?:please )?(?:select|choose)\\b(?!.*\\bfile))/i.test(asks) || /输入|填写|\\btype\\b|\\benter\\b/i.test(asks)) return false;
+    return [up(el), up(el) && up(up(el))].some((box) => box && /select|dropdown|cascader/i.test(String(box.getAttribute('class') || '')));
+  };
   /** The part of a component a person clicks, when its field exists only for the keyboard. */
   const visibleTrigger = (field) => {
     for (let box = up(field), depth = 0; box && depth < 3 && !otherFields(box, field, isOther); box = up(box), depth += 1) {
@@ -185,7 +191,7 @@ export const FIELD_FACTS_SCRIPT = `
       const drop = Array.from(box.querySelectorAll('*')).filter((item) =>
         isHint(item) || item === label || isStarOnly(item) || (isRemark(item) && !inside(el, item)) ||
         (isFloating(item) && floatingLayer(item) === item && !inside(el, item) && fitsMenu(item)));
-      return labelText(drop.reduce((rest, item) => rest.replace(labelText(item.innerText), ''), labelText(box.innerText)));
+      return labelText(drop.reduce((rest, item) => rest.replace(labelText(item.innerText), ''), seenText(box)));
     };
     if (el.tagName !== 'INPUT') return visibleText(el);
     if (!isChooser(el)) return '';

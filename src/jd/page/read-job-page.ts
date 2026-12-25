@@ -42,7 +42,9 @@ async function readPage(asked: URL, deps?: PublicHttpsDeps): Promise<JobPage> {
   const job = jobOn(page, fetched.url, fetched.cut);
   const jobs = jobsOnPage(page, fetched.url);
   const list = jobs.length > 0 && (!job?.title || structuredPostings(page.jsonLd).length > 1);
-  if (!list && job && (job.required.length || job.preferred.length)) {
+  // Sent on to another site that names no job, as a vendor's help page: that is not the job asked for.
+  const strayed = !job?.title && siteOf(asked) !== siteOf(fetched.url);
+  if (!list && !strayed && job && (job.required.length || job.preferred.length)) {
     if (fetched.cut && !job.complete) throw new Error(JOB_PAGE_PROBLEMS.size);
     return answerOf(job, page, linkOf(asked, fetched.url));
   }
@@ -154,6 +156,10 @@ async function framedJob(page: HtmlPage, base: URL, deps: PublicHttpsDeps | unde
   const inner = readHtmlPage(fetched.body);
   const job = fetched.kind !== "html" || fetched.cut ? undefined : jobOn(inner, fetched.url);
   return job && (job.required.length || job.preferred.length) ? answerOf(job, inner, "") : undefined;
+}
+
+function siteOf(url: URL): string {
+  return url.hostname.split(".").slice(/\.(?:com|net|org|gov|edu)\.[a-z]{2}$/u.test(url.hostname) ? -3 : -2).join(".");
 }
 
 /** The address the user gave, unless it was only a short form of another site's address. */
