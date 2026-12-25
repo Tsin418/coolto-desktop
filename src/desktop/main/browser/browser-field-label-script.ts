@@ -1,3 +1,4 @@
+import { BESIDE_NAME_SCRIPT } from "./browser-beside-name-script.js";
 import { CHOICE_QUESTION_SCRIPT } from "./browser-choice-question-script.js";
 
 /**
@@ -114,11 +115,12 @@ export const FIELD_LABEL_SCRIPT = `
   };
   /** "Drop a file here" tells how to answer and not what is asked. */
   const isFileHint = (text) => /^(?:or\\s|drop|drag|choose|select|click|browse|attach|max|accept|support|allowed|\\.?pdf|no file|拖|将|把|点击|单击|选择文件|支持|仅支持|格式|大小)/i.test(text);
-  const nameNode = (el, isOwn = isOther) => captionNode(el, isOwn, el.type === 'file' ? isFileHint : undefined);
+  const nameNode = (el, isOwn = isOther) => captionNode(el, isOwn, el.type === 'file' ? isFileHint : isUnit);
   const captionOf = (el, isOwn = isOther) => {
     const found = nameNode(el, isOwn);
     return found ? found.text : '';
   };
+  ${BESIDE_NAME_SCRIPT}
   const fieldCaption = (el) => {
     const type = el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
     const field = type ? !['button', 'submit', 'reset', 'image', 'checkbox', 'radio'].includes(type)
@@ -127,15 +129,19 @@ export const FIELD_LABEL_SCRIPT = `
     if (!field) return '';
     // An editor that is a page of its own is named by what stands before its frame.
     const frame = el.tagName === 'BODY' && el.ownerDocument.defaultView.frameElement;
-    return frame ? captionOf(frame) || textAround(frame) : captionOf(el) || textAround(el);
+    if (frame) return captionOf(frame) || textAround(frame);
+    const [head, after] = [headOf(el), wordsAfter(el)];
+    return head || (after && !isUnit(after) ? after : labelText([captionOf(el), after].join(' ')) || textAround(el));
   };
-  const namedBy = (el) => {
+  /** The words of the nodes an attribute points to, as aria-labelledby does. */
+  const pointedAt = (el, attribute) => {
     const root = el.getRootNode ? el.getRootNode() : el.ownerDocument;
     const byId = (id) => (root.getElementById && root.getElementById(id)) ||
       (el.ownerDocument.getElementById && el.ownerDocument.getElementById(id));
-    return (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean)
+    return (el.getAttribute(attribute) || '').split(/\\s+/).filter(Boolean)
       .map(byId).filter((node) => node && !inside(node, el)).map((node) => labelText(node.innerText)).filter(Boolean).join(' ');
   };
+  const namedBy = (el) => pointedAt(el, 'aria-labelledby');
   ${CHOICE_QUESTION_SCRIPT}
   /** What a label says without the answers of a list or menu that stands inside it. */
   const labelWithout = (label, el) => {

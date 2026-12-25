@@ -49,6 +49,16 @@ export class BrowserPageWrites {
     });
   }
 
+  /** A text the page cut, or one that stands under another question by now, is worse than none. */
+  public async takeBack(fillId: string): Promise<void> {
+    const { tabId, webContents } = this.deps.requireGranted();
+    const written = this.deps.fillLog.list(tabId).find((record) => record.fillId === fillId);
+    if (!written) return;
+    await sendGuardOf(webContents).arm("write");
+    await fillPageField(webContents, fillId, written.valueBefore);
+    this.deps.fillLog.forget(fillId, tabId);
+  }
+
   public async check(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
     const look = async () => {
       const { ctx } = await this.#field(fillId);

@@ -17,8 +17,10 @@ export async function readKnownFacts(sources: QuickFactSources, domain: string |
     sources.agentHarness.answers.list(domain ? { domain } : {}).catch(() => []),
   ]);
   const sections = experienceSections(experiences);
-  const entries = (id: string) => (sections.find((section) => section.id === id)?.groups ?? []).map((group) =>
-    Object.fromEntries(group.items.map((item) => [item.id.slice(item.id.lastIndexOf(":") + 1), item.value])));
+  const entries = (id: string): Array<Record<string, string>> => (sections.find((section) => section.id === id)?.groups ?? []).map((group) =>
+    ({ id: group.id, ...Object.fromEntries(group.items.map((item) => [item.id.slice(item.id.lastIndexOf(":") + 1), item.value])) }));
+  // Where no company is saved, the list for copying shows the title of the entry in its place.
+  const employed = new Set(experiences.filter((item) => item.organization?.trim()).map((item) => `experience:${item.id}`));
   const text = (value: string | null | undefined): string | undefined => value?.trim() || undefined;
   return {
     name: text(profile?.fullName), phone: text(profile?.phone), city: text(profile?.location),
@@ -26,7 +28,7 @@ export async function readKnownFacts(sources: QuickFactSources, domain: string |
     linkedin: text(profile?.linkedinUrl), github: text(profile?.githubUrl), website: text(profile?.personalWebsite),
     currentCompany: text(profile?.currentCompany), currentTitle: text(profile?.currentTitle),
     education: entries("education"),
-    work: entries("work").map(({ organization, ...rest }) => ({ ...rest, ...(organization ? { company: organization } : {}) })),
+    work: entries("work").map(({ id, organization, ...rest }) => ({ ...rest, ...(organization && employed.has(id!) ? { company: organization } : {}) })),
     answers: answers.map((entry) => ({ question: entry.questionKey, answer: entry.value })),
   };
 }

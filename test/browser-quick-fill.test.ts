@@ -14,8 +14,8 @@ const facts: KnownFacts = { name: "林晓然", email: "xiaoran@example.com", edu
 const field = (fillId: string, label: string, currentValue = ""): FormElementSummary =>
   ({ fillId, elementType: "input", inputType: "text", label, placeholder: "", required: false, currentValue });
 
-/** The operator with a page of plain text fields, whose writes go into the same log as real ones. */
-function setup(fields: FormElementSummary[], connected: boolean) {
+/** The operator with a page of plain text fields, whose writes go into the same log as real ones. `page`: what it makes of a value. */
+function setup(fields: FormElementSummary[], connected: boolean, page = (_fillId: string, value: string) => value) {
   const gate = new BrowserWriteAccessGate();
   const active = { tabId: "t", origin: "https://hr.example", webContents: {} };
   const operator = new BrowserPageOperatorImpl(gate, { resolve: () => active as never }, { start: async () => undefined },
@@ -28,8 +28,13 @@ function setup(fields: FormElementSummary[], connected: boolean) {
     fieldKind: async () => "text",
     fillField: async (fillId: string, value: string) => {
       assert.equal(operator.checkWriteAccess().ok, true, "only with the permission of the click");
-      fields.find((item) => item.fillId === fillId)!.currentValue = value;
+      const shown = fields.find((item) => item.fillId === fillId)!.currentValue = page(fillId, value);
       log.push(fillId);
+      return { label: "", shown, problem: "", newFields: 0 };
+    },
+    takeBack: async (fillId: string) => {
+      fields.find((item) => item.fillId === fillId)!.currentValue = "";
+      log.splice(log.indexOf(fillId), 1);
     },
     getFillLog: () => log.map((fillId) => ({ fillId })),
     readOpenFields: async () => [],
@@ -83,4 +88,40 @@ test("closing the notice about a waiting button keeps it counted", async () => {
   const reviewed = { action: "accepted" as const, acceptedCount: 1, rejectedCount: 0 };
   assert.deepEqual(withWaiting(reviewed, { text: "上传附件", count: 1 }).left, { count: 1, names: ["上传附件"] });
   assert.equal(withWaiting(reviewed, undefined).left, undefined);
+});
+
+test("a value the page cuts, and one that stands under another question by now, is taken back", async () => {
+  const fields = [field("a", "姓名"), field("b", "邮箱")];
+  const cut = setup(fields, false, (fillId, value) => fillId === "b" ? value.slice(0, 9) : value);
+  await cut.start();
+  assert.deepEqual(fields.map((item) => item.currentValue), ["林晓然", ""]);
+  assert.deepEqual(cut.reviews.map((open) => open.map((item) => item.label)), [["邮箱"]], "it is listed as still empty");
+  const later = [field("a", "姓名"), field("b", "邮箱")];
+  const moved = setup(later, false, (fillId, value) => {
+    if (fillId === "b") later[0]!.label = "推荐人";
+    return value;
+  });
+  await moved.start();
+  assert.deepEqual(later.map((item) => item.currentValue), ["", "xiaoran@example.com"]);
+  assert.deepEqual(moved.log, ["b"]);
+});
+
+test("a number or a month the page writes in its own way is the same answer", async () => {
+  const { showsWhole } = await import("../src/desktop/main/browser/browser-written-check.js");
+  for (const [text, shown] of [["+86 13800000000", "138 0000 0000"], ["13800000000", "138-0000-0000"], ["2024-07", "07/2024"], ["2024-07", "2024年7月"],
+    ["https://github.com/xr", "github.com/xr"], ["Xiaoran Lin", "XIAORAN LIN"]]) assert.equal(showsWhole(text!, shown!), true, shown);
+  for (const [text, shown] of [["+86 13800000000", "+86 1380000"], ["13800000000", "(138) 000-0000"], ["2024-07", "2024"], ["林晓然", ""]]) {
+    assert.equal(showsWhole(text!, shown!), false, shown);
+  }
+});
+
+test("an entry without a company of its own does not lend its title as one", async () => {
+  const { readKnownFacts } = await import("../src/desktop/main/browser/browser-quick-fill-facts.js");
+  const work = (id: string, title: string, organization: string | null) => ({ id, category: "work", status: "active", deletedAt: null, title, organization,
+    role: "工程师", startDate: "2024-07", endDate: null, currentRevision: null });
+  const known = await readKnownFacts({
+    profiles: { getUserProfile: async () => ({ fullName: "林晓然" }) }, agentHarness: { answers: { list: async () => [] } },
+    experiences: { searchExperiences: async () => ({ items: [work("1", "后台重构", null), work("2", "前端开发", "甲公司")], nextCursor: null }) },
+  } as never, undefined);
+  assert.deepEqual(known.work.map(({ company }) => company), [undefined, "甲公司"]);
 });

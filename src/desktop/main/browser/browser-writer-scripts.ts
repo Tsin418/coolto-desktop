@@ -122,6 +122,8 @@ ${FIELD_SEEN_SCRIPT}
     }
     const section = fact(() => sectionOf(el), '');
     if (section) summary.section = section;
+    const hint = fact(() => pointedAt(el, 'aria-describedby'), '');
+    if (hint && !isPrompt(hint) && hint !== summary.placeholder) summary.hint = hint.slice(0, 160);
     const problem = masked ? '' : fact(() => problemOf(el), '');
     if (problem) summary.problem = problem;
     return summary;

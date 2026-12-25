@@ -143,6 +143,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async fillField(fillId: string, value: string): Promise<FieldWriteOutcome> { return this.#writes.fill(fillId, value); }
   public async selectOption(fillId: string, value: string): Promise<FieldWriteOutcome> { return this.#writes.select(fillId, value); }
   public async setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome> { return this.#writes.check(fillId, checked); }
+  public takeBack(fillId: string): Promise<void> { return this.#writes.takeBack(fillId); }
 
   public async clickElement(fillId: string): Promise<PageClickOutcome> {
     const { ctx } = await this.#requireWritableField(fillId, "click");

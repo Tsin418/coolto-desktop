@@ -59,6 +59,8 @@ export interface FormElementSummary {
   optionCount?: number;
   /** Heading of the block, with its number when the page repeats the block. */
   section?: string;
+  /** What the page explains about the field. */
+  hint?: string;
   /** What the page itself says is wrong with the value. */
   problem?: string;
 }

@@ -22,6 +22,13 @@ export function changedAnswers(
   });
 }
 
+/** Whether a box shows the whole text, maybe without the country code or the "https://" at its start. */
+export function showsWhole(text: string, shown: string): boolean {
+  const month = /^(\d{4})-(\d{2})/u.exec(text);
+  const numbers = new Set((shown.match(/\d+/gu) ?? []).map(Number));
+  return plain(shown) !== "" && (plain(text).endsWith(plain(shown)) || !!month && numbers.has(Number(month[1])) && numbers.has(Number(month[2])));
+}
+
 /** Phone numbers and dates are regrouped by the page without becoming another answer. */
 function plain(value: string): string {
   return value.slice(0, 500).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, "");
