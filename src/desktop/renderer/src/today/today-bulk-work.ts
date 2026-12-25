@@ -40,7 +40,7 @@ export async function acceptWork(offer: ApplicationRecord): Promise<TodayDone> {
   const before = await saveOfferDecision(offer.id, "accepted");
   return {
     text: translateFormat("已记为接受 {company} 的 Offer，记得回复对方", { company: offer.companyName }),
-    undo: () => restoreOffer(offer.id, before),
+    undo: () => restoreOffer(offer.id, before, "accepted"),
   };
 }
 
@@ -51,7 +51,7 @@ export async function wrapUpWork(
   let closed = 0;
   const declined = await each(offers, async (item) => {
     const before = await saveOfferDecision(item.id, "declined");
-    steps.push(() => restoreOffer(item.id, before));
+    steps.push(() => restoreOffer(item.id, before, "declined"));
   });
   const canceled = await each(interviews, async ({ interview }) => {
     closed += await saveInterview(interview, "canceled");
