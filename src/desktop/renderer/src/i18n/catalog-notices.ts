@@ -12,12 +12,12 @@ export const noticesMessages: Record<string, string> = {
     "For example: Hi, this is Example Ltd. We would like to invite you to a video interview for the Data Analyst role on December 28 at 2:00 PM. Link: https://…",
   "交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。":
     "If the assistant reads it, the text is sent to the AI provider you set up. You can delete parts you do not want to send.",
-  "没有认出这是哪种通知，请交给助手来读。": "The kind of message is not clear. Let the assistant read it.",
-  "时间没有写清楚，或者不止一个，请交给助手来读。":
-    "The time is not clear, or there is more than one. Let the assistant read it.",
+  "没有认出这是哪种通知。可以交给助手来读，或者在「投递与面试」里自己记一下。": "The kind of message is not clear. Let the assistant read it, or record it yourself in Applications.",
+  "时间没有写清楚，或者不止一个。可以在上面的原文里只留下面试时间，也可以交给助手来读。":
+    "The time is not clear, or there is more than one. Keep only the interview time in the text above, or let the assistant read it.",
   "内容太长，请交给助手来读，或只留下通知本身。": "The text is too long. Let the assistant read it, or keep only the message itself.",
-  "通知里不止一轮面试，请交给助手确认是哪一场。":
-    "The message names more than one interview round. Let the assistant find out which one is meant.",
+  "通知里不止一轮面试。可以在上面的原文里只留下其中一场，存好后再贴另一场，也可以交给助手来读。":
+    "The message names more than one interview round. Keep one of them in the text above, save it and paste the other one after that, or let the assistant read it.",
   "认出了下面的内容，请对照原文核对。": "This is what was recognized. Compare it with the message.",
   "哪一条投递": "Which application",
   "选一条投递": "Choose an application",

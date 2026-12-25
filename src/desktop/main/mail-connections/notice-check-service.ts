@@ -28,6 +28,7 @@ import { roundChoices } from "./notice-round-choices.js";
 const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|这条投递已经拿到 Offer|原文里的截止时间)/u;
 const NO_WAY_BACK = /^投递状态不能从/u;
 const COMPUTED = "新时间是按记录里原来的时间推算的，请对照原文核对";
+const CHANGED_LATELY = "这场面试刚改过。如果就是按这条通知改的，请不要再保存一次";
 
 /**
  * Reads a pasted notice on this computer and saves it once the user has checked it in the dialog. No
@@ -68,8 +69,8 @@ export class NoticeCheckService {
     })) return { ...base, update: null, problem: null, known: true };
     const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
     try {
-      const { input, plan, rounds } = await this.#inputFor(reading, target, service.references, round, receivedAt);
-      const pick = plan.pick ? { pick: roundChoices(plan.pick, rounds, reading, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
+      const { input, plan } = await this.#inputFor(reading, target, service.references, round, receivedAt);
+      const pick = plan.pick ? { pick: roundChoices(plan.pick, reading, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
       // The user may have to choose another application, so the list stays.
       if (!input) return { ...base, ...pick, update: null, problem: plan.problem ?? null };
       const terms = reading.update.change === "offer"
@@ -84,7 +85,7 @@ export class NoticeCheckService {
       const stored = saved.find((item) => item.id === view.applicationId)?.offer;
       return {
         ...base, ...pick, problem: null,
-        update: { id: view.id, facts, warnings: [...warnings ?? [], ...plan.computed ? [COMPUTED] : []] },
+        update: { id: view.id, facts, warnings: [...warnings ?? [], ...plan.computed ? [COMPUTED] : [], ...plan.changedLately ? [CHANGED_LATELY] : []] },
         ...terms ? { offer: offerFields(stored ?? emptyOffer(), terms, view.deadline?.dueAt) } : {},
       };
     } catch (cause) {
@@ -104,12 +105,12 @@ export class NoticeCheckService {
   async #inputFor(
     { update: read, about }: NoticeReading, target: NoticeTarget, references: TrackerReferences,
     chosen: string | undefined, receivedAt: string | undefined,
-  ): Promise<{ input: MailUpdateInput | null; plan: RoundPlan; rounds: InterviewRound[] }> {
+  ): Promise<{ input: MailUpdateInput | null; plan: RoundPlan }> {
     const update = read!;
     if (!("applicationId" in target)) {
       const plan: RoundPlan = update.change === "interview_changed"
         ? updateForRounds(update, this.#context(about, [], references, chosen, receivedAt)) : { update };
-      return { input: plan.update && { ...plan.update, newApplication: target }, plan, rounds: [] };
+      return { input: plan.update && { ...plan.update, newApplication: target }, plan };
     }
     const rounds = await this.source.interviews.list(target.applicationId);
     const { status } = await this.source.applications.getApplication(target.applicationId);
@@ -117,7 +118,7 @@ export class NoticeCheckService {
     const testLater = update.change === "screening" && update.deadline && ["interviewing", "offer"].includes(status);
     const plan: RoundPlan = testLater ? { update: { ...update, change: "deadline_only" as const } }
       : updateForRounds(update, this.#context(about, rounds, references, chosen, receivedAt));
-    return { input: plan.update && { ...plan.update, applicationRef: references.application(target.applicationId) }, plan, rounds };
+    return { input: plan.update && { ...plan.update, applicationRef: references.application(target.applicationId) }, plan };
   }
 
   #context(

@@ -28,6 +28,7 @@ const fileError = ref<string>();
 const done = ref<NoticeSaveResult>();
 const connecting = ref(false);
 const picker = useTemplateRef<HTMLInputElement>("picker");
+const problem = useTemplateRef<HTMLElement>("problem");
 const focus = useLoopDialogFocus(leave);
 const check = useNoticeCheck(props.api, notice);
 const { view, error, ready, saving } = check;
@@ -39,6 +40,12 @@ onMounted(() => { if (props.found) notice.value = props.found.text; });
 
 // These appear together with their text, which a screen reader often does not read by itself.
 watch(recognized, (now) => { if (now) announce(translate("认出了下面的内容，请对照原文核对。")); });
+// With interviews to choose from, the reason would stand below what is on the screen.
+watch(error, async (now) => {
+  if (!now) return;
+  await nextTick();
+  problem.value?.scrollIntoView?.({ block: "center" });
+});
 watch(done, (now) => {
   if (now) announce(translateFormat("已更新“{company} · {role}”", { company: now.companyName, role: now.roleName }));
 });
@@ -155,7 +162,7 @@ function pick(event: Event): void {
           data-testid="mail-update-file" @change="pick" />
         <p v-if="notice.trim()" class="loop-field-note">{{ $t('交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
       </div>
-      <p v-if="fileError || error" class="form-error" role="alert">{{ fileError || error }}</p>
+      <p v-if="fileError || error" ref="problem" class="form-error" role="alert">{{ fileError || error }}</p>
       <footer class="dialog-actions loop-dialog-actions">
         <button class="secondary-button" type="button" @click="emit('close')">{{ $t('取消') }}</button>
         <button v-if="recognized" class="secondary-button" type="button" :disabled="saving" @click="emit('submit', notice.trim())">

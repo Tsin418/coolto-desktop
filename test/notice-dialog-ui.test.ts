@@ -124,16 +124,35 @@ test("a save that failed is read again, so the user can go on", async () => {
   await dialog.submit();
   assert.match(dialog.root.text, /投递记录已变化/u, "the reason stays");
   assert.match(dialog.root.text, /已经是这个状态/u, "and what is true now is shown");
+  assert.ok(dialog.root.byClass("form-error")[0]!.scrolled > 0, "it is brought into view, below a long list of interviews as well");
   assert.deepEqual(dialog.requests.at(-1), { text: NOTICE, target: { applicationId: "a1" } });
   assert.equal(dialog.button("保存").props.disabled, true);
+});
+
+test("a picked interview that is gone is asked about again, with nothing ready to save", async () => {
+  const option = { round: 2, interviewType: "video" as const, companyName: "星河科技", from: "2026-12-30T10:00", to: "2026-12-29T16:30" };
+  const before = { why: "unsure" as const, canceled: false, options: [{ ...option, value: "r1", round: 1 }, { ...option, value: "r2" }] };
+  const after = { why: "gone" as const, canceled: false, options: [{ ...option, value: "r2" }] };
+  let deleted = false;
+  const dialog = await open(({ round }) => deleted ? recognized({ applicationId: "a1" }, { pick: after, update: null })
+    : recognized({ applicationId: "a1" }, round ? { pick: before } : { pick: before, update: null }), "面试记录不存在");
+  await dialog.paste(NOTICE);
+  dialog.root.byTag("input").find((node) => node.props.value === "r1")!.props.onChange({});
+  await settle();
+  deleted = true;
+  await dialog.submit();
+  assert.match(dialog.root.text, /刚才选的那场面试已经删掉或结束了/u);
+  assert.equal(dialog.root.byClass("form-error").length, 0, "it is said once");
+  assert.equal(dialog.button("保存").props.disabled, true);
+  assert.equal(dialog.root.byTag("input").some((node) => node.props.checked), false);
 });
 
 test("where only the user can tell the interview, the choice is checked again and then saved", async () => {
   const pick = {
     why: "same_round" as const, canceled: false,
     options: [
-      { value: "r1", round: 1, companyName: "星河科技", from: "2026-12-28T14:00", to: "2026-12-29T16:30" },
-      { value: "new", round: null, companyName: "星河科技", from: null, to: "2026-12-29T16:30" },
+      { value: "r1", round: 1, interviewType: "video" as const, companyName: "星河科技", from: "2026-12-28T14:00", to: "2026-12-29T16:30" },
+      { value: "new", round: null, interviewType: null, companyName: "星河科技", from: null, to: "2026-12-29T16:30" },
     ],
   };
   const dialog = await open(({ round }) => recognized({ applicationId: "a1" }, round ? { pick } : { pick, update: null }));

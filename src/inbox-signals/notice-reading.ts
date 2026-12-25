@@ -5,9 +5,11 @@ import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-t
 import type { MailInterviewInput, MailUpdateInput, NewApplicationNames } from "./mail-update-types.js";
 import { instantsIn } from "./mail-zone-words.js";
 import { deadlineTitle, type NoticeLanguage } from "./notice-deadline.js";
+import { blankHowTo } from "./notice-how-to.js";
 import { noticeInterviewType, noticeKind, noticeRounds, noticeSentences, type NoticeKind } from "./notice-kind.js";
 import { readNoticeMove, type MoveDoubt, type NoticeMove } from "./notice-move.js";
 import { noticeNames } from "./notice-names.js";
+import { isCalledOff, isCanceledForSure, isSettled } from "./notice-settled.js";
 import { noticeDuration, noticeInterviewer, isStreetAddress, noticePlace } from "./notice-place.js";
 import { noticeShifts } from "./notice-shift.js";
 import { simplified } from "./simplified-text.js";
@@ -20,7 +22,13 @@ export interface NoticeReading {
   update: Omit<MailUpdateInput, "applicationRef" | "newApplication"> | null;
   names: Partial<NewApplicationNames>;
   /** Which interview a change or a cancellation is about, as far as the notice tells. */
-  about: { roundNumber?: number; days: string[]; move?: NoticeMove };
+  about: {
+    roundNumber?: number; days: string[]; move?: NoticeMove;
+    /** A written test, no talk. */
+    test?: boolean;
+    /** The times a cancellation names, `YYYY-MM-DDTHH:mm`. */
+    times?: string[];
+  };
   doubt: NoticeDoubt | null;
 }
 
@@ -57,11 +65,16 @@ export function readNotice(
   const appointments = events.filter((item) => !/入职|报到|到岗|\bstart date\b/iu.test(quoteOf(item) ?? ""));
   const written = simplified(own);
   const moved = readNoticeMove(written, { sent: newest.sent, bodyStart: newest.bodyStart - newest.start, end: signed, times });
-  let kind = noticeKind(sentences, events.length > 0 || moved !== null) ??
+  // "28日的面试取消，改到29日": both times are told, so it is no cancellation.
+  const told = moved?.doubt === null && moved.startsAt !== undefined && moved.move.from.days !== undefined;
+  let kind = noticeKind(sentences, events.length > 0 || moved !== null, told) ??
     (noticeKind(sentences, appointments.length > 0) === "offer" ? "offer" : null);
   // "原时间…新时间…" moves an interview without a word such as 改期.
   const move = kind === "invited" || kind === "changed" ? moved : null;
   if (move) kind = "changed";
+  const said = blankHowTo(written.slice(newest.bodyStart - newest.start));
+  // "想从28日改到29日，你看可以吗": the user learns that it is open, not that nothing was understood.
+  if (!kind && moved && moved.doubt !== "old" && !isSettled(said)) return unsure("open");
   if (!kind || kind === "rejected" && times.some((item) => item.deadline)) return unsure("kind");
 
   function quoteOf(time: Pick<MailTime, "index" | "end" | "words">): string | null {
@@ -71,9 +84,11 @@ export function readNotice(
   const rounds = noticeRounds(sentences);
   const roundNumber = rounds.length === 1 ? rounds[0] : undefined;
   if (roundNumber) about.roundNumber = roundNumber;
+  if (noticeInterviewType(sentences) === "assessment") about.test = true;
   // "二面改到周五，三面待定": which of them moves is not for a rule to say.
   if (rounds.length > 1 && (kind === "changed" || kind === "canceled")) return unsure("round");
   about.days = [...new Set(times.filter((item) => !item.deadline).flatMap((item) => item.days))];
+  if (kind === "canceled" && events.length > 0) about.times = [...new Set(events.flatMap(wallTimes))];
   const zoneOf = (time: MailTime) => zoneFields(time, input.deviceZone);
   const deadline = deadlineOf(times.filter((item) => item.deadline), { kind, body, quoteOf, zoneOf, language: input.language ?? "zh" });
   if (deadline === "unclear") return unsure("time");
@@ -82,12 +97,14 @@ export function readNotice(
   switch (kind) {
     case "rejected": return sure({ change: "rejected", evidenceQuotes });
     case "offer": return sure({ change: "offer", ...base });
-    case "canceled": return sure({ change: "interview_canceled", evidenceQuotes });
+    case "canceled": return isCanceledForSure(said) ? sure({ change: "interview_canceled", evidenceQuotes }) : unsure("open");
     case "confirmed": return sure({ change: "application_confirmed", evidenceQuotes });
     case "screening": return sure({ change: "screening", ...base });
     case "assessment": return deadline ? sure({ change: "screening", ...base }) : unsure("time");
     default: break;
   }
+  if (move?.doubt === "old" || move?.doubt === "ampm") return unsure(move.doubt);
+  if (kind === "changed" ? !isSettled(said) : isCalledOff(said)) return unsure("open");
   if (move && move.doubt) return unsure(move.doubt);
   const event = move ? move.time ?? null : onlyTime(events);
   // Without a new time of its own, the words that say by how much are what the new one rests on.
@@ -104,10 +121,10 @@ export function readNotice(
   const interviewer = noticeInterviewer(body);
   const duration = event?.duration ?? noticeDuration(body);
   // "地点：…路88号" says on site although no word of it does.
-  const said = noticeInterviewType(sentences);
+  const type = noticeInterviewType(sentences);
   const interview: MailInterviewInput = {
     ...startsAt ? { startsAt } : {}, timeQuote, ...zone,
-    interviewType: said === "other" && place && isStreetAddress(place) ? "onsite" : said, ...roundNumber ? { roundNumber } : {},
+    interviewType: type === "other" && place && isStreetAddress(place) ? "onsite" : type, ...roundNumber ? { roundNumber } : {},
     ...duration ? { durationMinutes: duration } : {},
     ...place ? { locationOrLink: place } : {}, ...interviewer ? { interviewer } : {},
   };

@@ -1,4 +1,5 @@
 import type { ApplicationOffer } from "../../../tracker/offer.js";
+import type { InterviewType } from "../../../tracker/child-types.js";
 import type { ApplicationStatus } from "../../../tracker/types.js";
 import type { NewApplicationNames } from "../../../inbox-signals/mail-update-types.js";
 
@@ -23,7 +24,7 @@ export interface NoticeApplicationView {
 /** `doubt`: why only the Agent can read this notice. */
 export type NoticeCheckView = {
   recognized: false;
-  doubt: "kind" | "time" | "length" | "round" | "old" | "sides" | "ampm";
+  doubt: "kind" | "time" | "length" | "round" | "old" | "sides" | "ampm" | "open";
 } | {
   recognized: true;
   /** Every saved application, those the notice names first. */
@@ -47,8 +48,9 @@ export type NoticeCheckView = {
 export interface NoticeRoundOption {
   /** The id of a saved interview, or "new". */
   value: string;
-  /** Null for "new" and for a written test. */
+  /** As the tracker shows it; null for "new". */
   round: number | null;
+  interviewType: InterviewType | null;
   companyName: string;
   /** The saved time, as a clock in this computer's zone; null when none was saved. */
   from: string | null;
@@ -57,7 +59,7 @@ export interface NoticeRoundOption {
 }
 
 export interface NoticeRoundPick {
-  why: "same_round" | "unsure" | "old_time";
+  why: "same_round" | "unsure" | "old_time" | "gone";
   canceled: boolean;
   /** Of a mail found in a mailbox: it arrived before the last change of one of these interviews. */
   older?: boolean;

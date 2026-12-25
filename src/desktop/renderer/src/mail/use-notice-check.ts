@@ -100,7 +100,9 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
       // What can be saved now may be something else, so it is read again; the reason stays.
       const run = latest += 1;
       await check(false);
-      if (run === latest) error.value ??= reason;
+      // That the picked interview is gone is what the question above the choices says by itself.
+      const gone = view.value?.recognized && view.value.pick?.why === "gone";
+      if (run === latest && !gone) error.value ??= reason;
       return undefined;
     } finally { saving.value = false; }
   }

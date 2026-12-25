@@ -33,7 +33,7 @@ export async function mailbox(options: FakeMailServerOptions = {}) {
   });
   const watch = open();
   return {
-    ...tracker, server, saved, notified, time, watch, open,
+    ...tracker, openDialog: tracker.open, server, saved, notified, time, watch, open,
     /** Connects and waits for the first look. */
     async connected() {
       const result = await watch.connect(ACCOUNT);

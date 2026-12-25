@@ -1,3 +1,4 @@
+import type { NoticeOldTime } from "../../../inbox-signals/notice-move.js";
 import type { NoticeReading } from "../../../inbox-signals/notice-reading.js";
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import type { InterviewRound } from "../../../tracker/child-types.js";
@@ -6,9 +7,12 @@ import { fits, savedDay, timedUpdate } from "./notice-round-time.js";
 
 export type NoticeUpdate = NonNullable<NoticeReading["update"]>;
 /** Why the user has to say which interview a notice is about. */
-export type RoundDoubt = "same_round" | "unsure" | "old_time";
+export type RoundDoubt = "same_round" | "unsure" | "old_time" | "gone";
 /** The interview the user picked: a saved one, or one that is not recorded yet. */
 export const NEW_ROUND = "new";
+const DAY = 86_400_000;
+/** An interview that runs late can still be put off. */
+const OVER_AFTER = 3 * 3_600_000;
 
 export interface RoundPick { why: RoundDoubt; rounds: InterviewRound[]; allowNew: boolean }
 export interface RoundPlan {
@@ -18,6 +22,8 @@ export interface RoundPlan {
   update: NoticeUpdate | null;
   /** The new time was worked out from the saved one, which the user should check. */
   computed?: boolean;
+  /** That one was changed a short while ago, maybe by this very notice. */
+  changedLately?: boolean;
   problem?: string;
 }
 
@@ -44,35 +50,37 @@ export function asNewInterview(update: NoticeUpdate): NoticeUpdate {
 export function updateForRounds(update: NoticeUpdate, context: RoundContext): RoundPlan {
   const { about, rounds } = context;
   const open = rounds.filter((round) => round.status === "scheduled");
+  // The interview the user picked was deleted or closed meanwhile: no other one takes its place unasked.
+  const gone = context.chosen !== undefined && context.chosen !== NEW_ROUND && !open.some((round) => round.id === context.chosen);
   if (update.change === "interview_changed" || update.change === "interview_canceled") {
     const canceled = update.change === "interview_canceled";
     if (open.length === 0) {
       if (canceled) throw new Error("「投递与面试」里没有这家公司的面试，不需要取消");
-      return asNew(update, context);
+      return gone ? choose(update, context, { why: "gone", rounds: [], allowNew: true }) : asNew(update, context);
     }
+    if (gone) return choose(update, context, { why: "gone", rounds: open, allowNew: !canceled });
     const numbered = about.roundNumber ? open.filter((round) => talkNumber(round, rounds) === about.roundNumber) : open;
-    const among = numbered.length > 0 ? numbered : open;
-    const from = about.move?.from;
-    if (!canceled && from && (from.days || from.minutes)) {
-      const zone = update.interview?.timezone ?? context.deviceZone;
-      let meant = numbered.filter((round) => fits(round, from, zone));
-      // Pasted again after it was saved: the round is at the new time already.
-      if (meant.length === 0) meant = numbered.filter((round) => atNewTime(round, update, context));
-      if (meant.length === 1) return toRound(update, meant[0]!, context);
-      return choose(update, context, { why: meant.length ? "unsure" : "old_time", rounds: meant.length ? meant : open, allowNew: true });
-    }
-    // A new time says nothing about the old one; a canceled interview is named by its day.
-    const meant = numbered.filter((round) => !canceled || about.days.length === 0 || !round.scheduledAt ||
-      about.days.includes(savedDay(round)));
-    if (meant.length === 1) return toRound(update, meant[0]!, context);
-    return choose(update, context, { why: "unsure", rounds: meant.length ? meant : among, allowNew: !canceled });
+    const from = canceled ? undefined : about.move?.from;
+    const byTime = from && (from.days || from.minutes) ? roundsAt(from, numbered, update, context) : undefined;
+    // Read again after it was saved: what is there already must not send another interview to that time.
+    const there = byTime || canceled ? undefined : numbered.find((round) => atNewTime(round, update, context));
+    if (there) return toRound(update, there, context);
+    const meant = byTime ?? numbered.filter((round) => isTest(round) === (about.test === true) && (canceled
+      ? isCanceled(round, context) : Boolean(about.roundNumber) || !isOver(round, context)));
+    // "28日的取消，30日的不变" names both.
+    const clear = meant.length === 1 && !(canceled && about.days.length > 1);
+    if (clear) return toRound(update, meant[0]!, context);
+    const why = byTime && meant.length === 0 && !open.some((round) => fits(round, from!, zoneOf(update, context))) ? "old_time" : "unsure";
+    return choose(update, context, {
+      why, rounds: meant.length ? meant : byTime || numbered.length === 0 ? open : numbered, allowNew: !canceled,
+    });
   }
   const { interview } = update;
   if (update.change !== "interview_invited" || !interview?.startsAt) return { update };
   const same = interview.roundNumber ? rounds.find((round) => talkNumber(round, rounds) === interview.roundNumber) : undefined;
   const untimed = same ?? (open.length === 1 && !interview.roundNumber ? open[0] : undefined);
   // The round was saved without its time, which this notice names.
-  if (untimed?.status === "scheduled" && !untimed.scheduledAt) {
+  if (!gone && untimed?.status === "scheduled" && !untimed.scheduledAt) {
     const { roundNumber: _number, interviewType, ...told } = interview;
     const known = { ...told, ...interviewType && interviewType !== "other" ? { interviewType } : {} };
     return { update: { ...update, change: "interview_changed", interview: { ...known, interviewRef: context.references.interview(untimed.id) } } };
@@ -85,17 +93,45 @@ export function updateForRounds(update: NoticeUpdate, context: RoundContext): Ro
   }
   // A second invitation without a round number may be the one still to come, at another time.
   const test = interview.interviewType === "assessment";
-  const ahead = interview.roundNumber ? [] : open.filter((round) => (round.interviewType === "assessment") === test &&
+  if (gone) return choose(update, context, { why: "gone", rounds: open.filter((round) => isTest(round) === test), allowNew: true });
+  const ahead = interview.roundNumber ? [] : open.filter((round) => isTest(round) === test &&
     round.scheduledAt && Date.parse(round.scheduledAt) > context.now);
   if (ahead.length > 0) return choose(update, context, { why: "same_round", rounds: ahead, allowNew: true });
   return { update: withFreeNumber(update, rounds) };
 }
 
 /** "一面" is the first talk, also when a written test was saved before it. Null for a test. */
-export function talkNumber(round: InterviewRound, rounds: readonly InterviewRound[]): number | null {
-  if (round.interviewType === "assessment") return null;
+function talkNumber(round: InterviewRound, rounds: readonly InterviewRound[]): number | null {
+  if (isTest(round)) return null;
   return round.roundNumber - rounds.filter((item) =>
     item.interviewType === "assessment" && item.roundNumber < round.roundNumber).length;
+}
+
+/** The saved interviews at the old time a notice names. */
+function roundsAt(from: NoticeOldTime, rounds: readonly InterviewRound[], update: NoticeUpdate, context: RoundContext): InterviewRound[] {
+  const at = rounds.filter((round) => fits(round, from, zoneOf(update, context)));
+  const exact = from.days?.length === 1 && from.minutes?.length === 1;
+  // Only a day or a clock can also be that of the test before the interview.
+  const meant = exact ? at : at.filter((round) => isTest(round) === (context.about.test === true));
+  // Pasted again after it was saved: the round is at the new time already.
+  return meant.length > 0 ? meant : rounds.filter((round) => atNewTime(round, update, context));
+}
+
+/** Whether a round fits the day and time a cancellation names; one that names none is about what is still to come. */
+function isCanceled(round: InterviewRound, context: RoundContext): boolean {
+  const { days, times, roundNumber } = context.about;
+  if (days.length === 0) return Boolean(roundNumber) || !isOver(round, context);
+  if (!round.scheduledAt) return true;
+  return days.includes(savedDay(round)) && (!times?.length ||
+    times.some((time) => resolveInstant(time, context.deviceZone) === resolveInstant(round.scheduledAt!, round.timezone)));
+}
+
+const isTest = (round: InterviewRound): boolean => round.interviewType === "assessment";
+const zoneOf = (update: NoticeUpdate, context: RoundContext): string => update.interview?.timezone ?? context.deviceZone;
+
+/** An interview nobody marked as done: news that names no old time is hardly about it. */
+function isOver(round: InterviewRound, { now, receivedAt }: RoundContext): boolean {
+  return round.scheduledAt !== null && Date.parse(round.scheduledAt) + OVER_AFTER < (receivedAt ? Date.parse(receivedAt) : now);
 }
 
 function choose(update: NoticeUpdate, context: RoundContext, pick: RoundPick): RoundPlan {
@@ -115,6 +151,7 @@ function toRound(update: NoticeUpdate, round: InterviewRound, context: RoundCont
   return {
     update: { ...update, change: "interview_changed", interview: { ...timed.interview, interviewRef } },
     computed: timed.computed,
+    changedLately: timed.computed && Date.parse(round.updatedAt) > Date.parse(round.createdAt) && context.now - Date.parse(round.updatedAt) < DAY,
   };
 }
 

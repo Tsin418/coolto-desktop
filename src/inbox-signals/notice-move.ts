@@ -5,8 +5,10 @@ import type { MailTime } from "./mail-times.js";
 import {
   OLD_BEFORE, FROM_BEFORE, FROM_AFTER, NEW_BEFORE, PUT_OFF_BEFORE, ITS_INTERVIEW,
   NEW_LABEL, LATER, PUT_OFF, OLD_AFTER, DAY_OF_MOVED, PUT_OFF_LATER,
-  IF_ASKED, CONTACT, OTHER_DAY, SAME_CLOCK,
+  IF_ASKED, ONLY_IF, CONTACT, OTHER_DAY, SAME_CLOCK, ARROW_AFTER, ARROW_BEFORE, CHANGE, NEW_AFTER, OTHER_HALF,
 } from "./notice-move-words.js";
+import { blankHowTo } from "./notice-how-to.js";
+import { movesOther } from "./notice-settled.js";
 import { noticeShift } from "./notice-shift.js";
 
 /** The old side of a moved interview, as far as the notice writes it. */
@@ -19,8 +21,11 @@ export interface NoticeMove {
   /** Minutes the interview moves by, when the new time is not written. */
   shift?: number;
 }
-/** `old`: only the old time; `sides`: which is which is not certain; `ampm`: morning or afternoon. */
-export type MoveDoubt = "old" | "sides" | "ampm";
+/**
+ * `old`: only the old time; `sides`: which is which is not certain; `ampm`: morning or afternoon;
+ * `open`: whether it moves, or to when, is not settled; `time`: something else than the interview moves.
+ */
+export type MoveDoubt = "old" | "sides" | "ampm" | "open" | "time";
 
 export type MoveReading =
   | { doubt: MoveDoubt }
@@ -44,26 +49,34 @@ export function readNoticeMove(
   text: string, input: { sent: string; bodyStart: number; end: number; times: readonly MailTime[] },
 ): MoveReading | null {
   // "from 2pm to 4:30pm" is a move, not a range; the mark keeps every position.
-  const source = text.slice(0, input.end)
-    .replace(/(\b(?:moved|rescheduled|changed|postponed|pushed back|brought forward|shifted)\b[^\n]{0,60}?) to\b/giu, "$1;to");
+  const source = blankHowTo(text.slice(0, input.end))
+    .replace(/(\b(?:moved?|rescheduled?|changed?|postponed|pushed back|brought forward|shifted)\b(?:(?!\.\s+[A-Z])[^\n]){0,60}?)(?<!\bdue) to\b/gu, "$1;to");
   // "请于12月26日18:00前回复" is no time of the interview.
   const due = input.times.filter((item) => item.deadline);
   const all = mentions(source, input).filter((item) => !due.some((time) => time.index < item.end && time.end > item.head));
   const shift = noticeShift(source);
   const sides = { old: [] as Mention[], new: [] as Mention[], other: [] as Mention[] };
+  const changes = CHANGE.test(source);
   all.forEach((item, index) => {
     const before = source.slice(Math.max(all[index - 1]?.end ?? 0, item.head - 48), item.head);
     const after = source.slice(item.end, Math.min(all[index + 1]?.head ?? source.length, item.end + 48));
-    const side = OLD_BEFORE.test(before) || FROM_BEFORE.test(before) && FROM_AFTER.test(after) ? "old"
-      : NEW_BEFORE.test(before) ? "new" : OLD_AFTER.test(after) || !item.minutes && DAY_OF_MOVED.test(after) ||
+    const side = OLD_BEFORE.test(before) || FROM_BEFORE.test(before) && FROM_AFTER.test(after) || changes && ARROW_AFTER.test(after) ||
+        /\bfrom\s*$/iu.test(before) && /;to\b[^.\n]*$/u.test(source.slice(0, item.head)) ? "old"
+      : NEW_BEFORE.test(before) || changes && ARROW_BEFORE.test(before) || NEW_AFTER.test(after) ? "new" : OLD_AFTER.test(after) || !item.minutes && DAY_OF_MOVED.test(after) ||
         PUT_OFF_BEFORE.test(before) && ITS_INTERVIEW.test(after) ? "old" : NEW_LABEL.test(before) ? "new"
       : item.minutes && putOffLater(source.slice(item.end, all[index + 1]?.head ?? source.length)) ? "old" : "other";
-    if (side === "other" && item.minutes && item.days.length === 0 && CONTACT.test(clauseAt(source, item.head))) return;
+    if (side === "other" && item.minutes && item.days.length === 0 && CONTACT.test(clauseAt(source, item.head) + after.split(/[，。；\n]/u)[0]!)) return;
     sides[side].push(item);
   });
   if (sides.new.length === 0 && PUT_OFF.test(source) && LATER.test(source)) return { doubt: "old" };
   if (sides.old.length === 0 && shift === null) return null;
-  if (shift === "unclear") return { doubt: "sides" };
+  if (shift === "unclear") return { doubt: "open" };
+  const between = (item: Mention): string => {
+    const before = Math.max(item.head - clauseAt(source, item.head).length, ...all.filter((other) => other.end <= item.head).map((other) => other.end));
+    return source.slice(before, item.head).split(/[，,]/u).at(-1)!;
+  };
+  if ([...sides.old, ...sides.new].some((item) => movesOther(between(item)))) return { doubt: "time" };
+  if (sides.new.some((item) => ONLY_IF.test(clauseAt(source, item.head)))) return { doubt: "open" };
   const days = only(sides.old.flatMap((item) => item.days.length ? [item.days.join(",")] : []));
   const clocks = only(sides.old.flatMap((item) => item.minutes ? [item.minutes.join(",")] : []));
   if (days === "several" || clocks === "several") return { doubt: "sides" };
@@ -72,6 +85,7 @@ export function readNoticeMove(
   if (sides.new.length === 0) {
     if (sides.other.some((item) => item.minutes)) return { doubt: "sides" };
     if (shift === null) return { doubt: "old" };
+    if (OTHER_HALF.test(source)) return { doubt: "open" };
     const known = oldDay && from.minutes?.length === 1;
     return { doubt: null, move: { from, shift }, ...known ? { startsAt: wall(oldDay, from.minutes![0]! + shift) } : {} };
   }
@@ -115,14 +129,14 @@ function mentions(text: string, input: { sent: string; bodyStart: number }): Men
   for (const clock of readClockWords(text)) {
     if (stamped(clock.index)) continue;
     const date = dates.find((item) => !used.has(item.index) && item.end <= clock.index && item.index >= previous &&
-      /^[日号]?[\s,()·-]*(?:at\s+)?$/iu.test(text.slice(item.end, clock.index))) ??
+      /^[日号]?(?:\s*\([一二三四五六日天]\))?[\s,()·-]*(?:at\s+)?$/iu.test(text.slice(item.end, clock.index))) ??
       dates.find((item) => !used.has(item.index) && item.index >= clock.end &&
         /^\s*(?:,|on\b)?\s*$/iu.test(text.slice(clock.end, item.index)));
     if (date) used.add(date.index);
     previous = Math.max(clock.end, date?.end ?? 0);
     found.push({
       head: Math.min(clock.index, date?.index ?? clock.index), end: previous, days: date?.days ?? [],
-      minutes: clock.minutes, weekdayDiffers: date?.weekdayDiffers === true,
+      minutes: clock.minutes, weekdayDiffers: date !== undefined && (date.weekdayDiffers === true || otherWeekday(text, date)),
     });
   }
   for (const date of dates) {
@@ -131,6 +145,12 @@ function mentions(text: string, input: { sent: string; bodyStart: number }): Men
     }
   }
   return found.sort((left, right) => left.head - right.head);
+}
+
+/** "12/29(二)", as Taiwanese mails write it. */
+function otherWeekday(text: string, { end, days }: { end: number; days: string[] }): boolean {
+  const weekday = /^\s*\(([一二三四五六日天])\)/u.exec(text.slice(end, end + 6))?.[1];
+  return weekday !== undefined && !days.some((day) => new Date(`${day}T00:00:00Z`).getUTCDay() === "日一二三四五六天".indexOf(weekday) % 7);
 }
 
 /** Of the rest of the sentence; "如需改期请联系我们" only offers it. */

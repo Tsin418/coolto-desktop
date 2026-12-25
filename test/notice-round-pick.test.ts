@@ -24,8 +24,8 @@ test("a second invitation at another time asks whether the interview moved, and 
   const asked = seen(await notices.check({ text: SECOND }));
   assert.deepEqual([asked.update, asked.problem, asked.pick!.why], [null, null, "same_round"]);
   assert.deepEqual(asked.pick!.options, [
-    { value: round.id, round: 1, companyName: "星河科技", from: "2026-12-28T14:00", to: "2026-12-29T16:30" },
-    { value: "new", round: null, companyName: "星河科技", from: null, to: "2026-12-29T16:30" },
+    { value: round.id, round: 1, interviewType: "video", companyName: "星河科技", from: "2026-12-28T14:00", to: "2026-12-29T16:30" },
+    { value: "new", round: null, interviewType: null, companyName: "星河科技", from: null, to: "2026-12-29T16:30" },
   ]);
   const moved = seen(await notices.check({ text: SECOND, round: round.id }));
   assert.equal(moved.update!.facts.find((item) => item.label === "时间")!.value, "2026-12-28 14:00 → 2026-12-29 16:30");

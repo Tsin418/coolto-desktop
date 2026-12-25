@@ -36,7 +36,7 @@ test("what is not certain says why, and never takes the old time for the new one
     ["【星河科技】原定12月28日14:00的面试改到次日16:30。", "sides"],
     ["【星河科技】面试推迟一小时，15:00开始。", "sides"],
     ["【星河科技】原定12月28日14:00的面试推迟一小时，现改为16:00。", "sides"],
-    ["Your interview has been moved forward by one hour.", "sides"],
+    ["Your interview has been moved forward by one hour.", "open"],
   ] as const) {
     assert.deepEqual([read(text).update, read(text).doubt], [null, doubt], text);
   }
