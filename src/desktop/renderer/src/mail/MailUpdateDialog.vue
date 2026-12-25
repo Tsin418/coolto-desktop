@@ -14,7 +14,7 @@ import MailboxConnectDialog from "./MailboxConnectDialog.vue";
 import NoticePicture from "./NoticePicture.vue";
 import NoticeReplyButton from "./NoticeReplyButton.vue";
 import NoticeResult from "./NoticeResult.vue";
-import { slotReply } from "./slot-reply";
+import { movedReply, slotReply } from "./slot-reply";
 import { useNoticeCheck } from "./use-notice-check";
 import { useNoticePicture } from "./use-notice-picture";
 import { useNoticeUndo } from "./use-notice-undo";
@@ -35,6 +35,7 @@ const connecting = ref(false);
 const replying = ref<ReplyRequest>();
 /** What the last save was of, for the line that says what comes next. */
 const saved = ref<"picked" | "booking" | "moved">();
+const owed = ref<ReplyRequest>();
 const picker = useTemplateRef<HTMLInputElement>("picker");
 const problem = useTemplateRef<HTMLElement>("problem");
 const focus = useLoopDialogFocus(leave);
@@ -77,8 +78,12 @@ async function save(): Promise<void> {
   const facts = view.value?.recognized ? view.value.update?.facts ?? [] : [];
   const kind = !offered ? undefined : facts.some((field) => field.label === "链接") ? "booking"
     : offered.kind === "move" ? "moved" : "picked";
+  const test = view.value?.manual?.kinds.includes("test") === true;
+  const answer = kind === "moved"
+    ? movedReply(offered!, { applicationId: check.choice.value, notice: notice.value, test }, check.manualAt.value) : undefined;
   done.value = await check.save();
   saved.value = done.value ? kind : undefined;
+  owed.value = answer;
   if (!done.value) return;
   // What stays on the list by mistake can be taken off there.
   undo.offer(props.api, done.value, props.found?.id);
@@ -182,7 +187,7 @@ function pick(event: Event): void {
         <p v-if="undo.error.value" class="form-error" role="alert">{{ undo.error.value }}</p>
         <footer class="dialog-actions loop-dialog-actions">
           <button v-if="done.undoId" class="secondary-button" type="button" data-testid="notice-undo" @click="takeBack">{{ $t('撤销') }}</button>
-          <NoticeReplyButton :api="api" :application-id="done.applicationId" :notice="notice" @opened="emit('close')" />
+          <NoticeReplyButton :api="api" :application-id="done.applicationId" :notice="notice" :owed="owed" @opened="emit('close')" />
           <button v-if="!found" class="secondary-button" type="button" @click="another">{{ $t('再贴一条') }}</button>
           <button class="primary-button" type="submit" data-loop-initial-focus>{{ $t('完成') }}</button>
         </footer>

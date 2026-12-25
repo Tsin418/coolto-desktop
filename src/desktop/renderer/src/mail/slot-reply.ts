@@ -17,3 +17,10 @@ export function slotReply(
     },
   };
 }
+
+/** The answer that is still owed after a move was saved: that the new time works. */
+export function movedReply(
+  choose: NoticeChooseView, about: { applicationId: string; notice: string; test: boolean }, at: string,
+): ReplyRequest {
+  return slotReply(choose, about, choose.options.find((item) => item.at === at) ?? { at }, false);
+}
