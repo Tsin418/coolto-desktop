@@ -4,17 +4,27 @@
 body { --queue-notices: 0px; --undo-bar: 0px; --job-notice: 0px; }
 body:has(.apply-notice) { --queue-notices: 54px; }
 body:has(.apply-notice + .apply-notice) { --queue-notices: 108px; }
-body:has(.tracker-action-bar, .today-view .today-done, .notice-undo:not(.in-chat)) { --undo-bar: 54px; }
+body:has(.tracker-action-bar, .today-view .today-done, .notice-undo:not(.in-chat), .job-search-picked) { --undo-bar: 54px; }
 body:has(.job-collected) { --job-notice: 58px; }
 
 .job-collected { bottom: calc(24px + var(--queue-notices) + var(--undo-bar)); }
 .job-collected.in-chat { top: calc(60px + var(--queue-notices)); bottom: auto; }
 /* The apply panel has its buttons at the bottom too: beside it, or above them where it fills the window. */
-body:has(.apply-sheet) .job-collected { left: calc((100vw - 560px) / 2); z-index: 45; max-width: calc(100vw - 592px); }
-@media (max-width: 880px) { body:has(.apply-sheet) .job-collected { bottom: 96px; left: 50%; max-width: calc(100vw - 32px); } }
+body:has(.apply-sheet) :is(.job-collected, .shell-notice) { left: calc((100vw - 560px) / 2); max-width: calc(100vw - 592px); }
+body:has(.apply-sheet) .job-collected { z-index: 45; }
+@media (max-width: 880px) {
+  body:has(.apply-sheet) :is(.job-collected, .shell-notice) { left: 50%; max-width: calc(100vw - 32px); }
+  body:has(.apply-sheet) { --sheet-foot: 96px; }
+  body:has(.apply-sheet .apply-company) { --sheet-foot: 166px; }
+  body:has(.apply-sheet) .job-collected { bottom: var(--sheet-foot); }
+  body:has(.apply-sheet) .shell-notice { bottom: calc(var(--sheet-foot) + var(--job-notice)); }
+}
 .shell-notice { bottom: calc(22px + var(--queue-notices) + var(--undo-bar) + var(--job-notice)); }
 .shell-notice.in-chat { top: calc(60px + var(--queue-notices) + var(--job-notice)); bottom: auto; }
 .shell-notice + .shell-notice { margin-block: 54px; }
-/* This one can wait: it does not cover a dialog the person is working in. */
+/* The bar of the ticked search results is at the foot of its list; the waiting queue does not lie on it. */
+body:has(.apply-notices:not(.in-chat)) .job-search-dock { bottom: calc(var(--queue-notices) - 4px); }
+/* This one can wait: it does not cover a dialog or the apply panel the person is working in. */
 .shell-notice.reminder-hint { width: max-content; }
-body:has(.dialog-backdrop) .reminder-hint { display: none; }
+body:has(.dialog-backdrop, .apply-sheet) .reminder-hint { display: none; }
+body:has(.dialog-backdrop, .apply-sheet) .reminder-hint + .shell-notice { margin-block: 0; }

@@ -19,6 +19,8 @@ export async function applyOneAfterAnother(run) {
     await app.until("the closed form", "!document.querySelector('.tracker-create-dialog')");
   }
   const before = await app.js(count);
+  // A small window, where a notice at the bottom once lay on the buttons of the panel.
+  await app.session.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 700, deviceScaleFactor: 0, mobile: false });
   await openPage(run, "today");
   await app.click({ css: "[data-testid=today-view] button", text: "连续投递" });
   const position = (index) => app.until(`job ${index} of the queue`,
@@ -32,6 +34,7 @@ export async function applyOneAfterAnother(run) {
   await app.click({ css: ".apply-queue button", text: "结束" });
   await app.until("the summary", "document.querySelector('[data-testid=apply-summary]')?.innerText.includes('投了 1 个，跳过 1 个')");
   await app.click({ css: "[data-testid=apply-summary] button", text: "关闭" });
+  await app.session.send("Emulation.clearDeviceMetricsOverride");
   const after = await app.js(count);
   if (after !== before + 1) throw new Error(`One was to be recorded: ${before} applications before, ${after} after`);
 }
