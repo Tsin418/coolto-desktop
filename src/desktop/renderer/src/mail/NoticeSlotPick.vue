@@ -19,10 +19,10 @@ const lead = computed(() => {
   if (spans.length && kind !== "window") return translateFormat("对方在等你选时间，点一个。{span} 这段只列了不冲突的整点。", { span: span.value });
   if (spans.length) {
     return translateFormat(options.length ? "对方给的是 {span}。下面是这段里不冲突的整点，点一个："
-      : "对方给的是 {span}，这段里都和已记的面试冲突。", { span: span.value });
+      : "对方给的是 {span}，除去已记的面试，没有排得开的时间了。", { span: span.value });
   }
-  return translate(kind === "zone" ? "原文的时间有两种算法，问清楚是哪一种，再点一个："
-    : "对方在等你选时间，点一个：");
+  return translate(kind === "zone" ? "原文的时间不止一种算法，问清楚是哪一种，再点一个："
+    : options.length === 1 ? "这个时间还没有定下来。合适就点它：" : "对方在等你选时间，点一个：");
 });
 const clash = ({ clash: found }: NoticeSlotOption): string => found ? translateFormat(
   found.overlaps ? "和{company}的面试时间重叠（{time}）" : "和{company}的面试间隔不到 30 分钟（{time}）",
@@ -44,7 +44,7 @@ const clash = ({ clash: found }: NoticeSlotOption): string => found ? translateF
         </button>
       </li>
     </ul>
-    <p v-if="choose.options.length">{{ $t('时间按你的电脑显示。') }}</p>
+    <p v-if="choose.options.some((option) => option.theirs)">{{ $t('时间按你的电脑显示。') }}</p>
     <p v-if="choose.unreadable">{{ $t('还有读不准的时间没有列出来，请对照原文。') }}</p>
     <p v-if="chosen">{{ $t('可以先存成面试；对方确认前，时间可能会变。') }}</p>
     <div v-if="choose.options.length" class="slot-replies">

@@ -32,6 +32,7 @@ const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|这条�
 const NO_WAY_BACK = /^投递状态不能从/u;
 const COMPUTED = "新时间是按记录里原来的时间推算的，请对照原文核对";
 const CHANGED_LATELY = "这场面试刚改过。如果就是按这条通知改的，请不要再保存一次";
+const CONVERTED = "原文写的是和格林尼治时间的时差，已换算成你电脑的时间，请核对";
 const COUNTED = {
   received: "截止时间是按收到消息的时间往后推算的，请对照原文核对",
   now: "不知道消息是什么时候收到的，截止时间从现在起算，请对照原文核对",
@@ -84,7 +85,9 @@ export class NoticeCheckService {
       // "明天下午方便来面试吗" is plainly about an interview; only its time is not settled.
       manual: { doubt: reading.partial?.subject && reading.doubt === "kind" ? "open" as const : reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
     };
-    const picked = offered ? await chooseView(offered, { ...this.source, applications: saved, now }) : undefined;
+    const picked = offered ? await chooseView(offered, {
+      ...this.source, applications: saved, now, applicationId: target && "applicationId" in target ? target.applicationId : undefined,
+    }) : undefined;
     const update = typed ? pickedUpdate(typedUpdate(reading.partial!, typed, language, offered), picked, typed.at)
       : reading.update;
     const base = { applications: choices(saved, company), names, target, ...form, ...picked ? { choose: picked } : {} };
@@ -107,8 +110,9 @@ export class NoticeCheckService {
       ...this.source, userTexts: () => [chat.text], pasted: true, ...typed ? { typed: true } : {}, ...sentOn ? { sentOn } : {}, ...undo ? { observe: (id) => undo.observe(id) } : {},
     });
     try {
-      const { input, plan } = await this.#inputFor({ ...reading, update }, target, service.references, round, receivedAt);
-      const pick = plan.pick ? { pick: roundChoices(plan.pick, reading, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
+      const read = { ...reading, update };
+      const { input, plan } = await this.#inputFor(read, target, service.references, round, receivedAt);
+      const pick = plan.pick ? { pick: roundChoices(plan.pick, read, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
       // The user may have to choose another application, so the list stays.
       if (!input) return { ...open, ...pick, update: null, problem: plan.problem ?? null };
       const terms = update.change === "offer"
@@ -124,7 +128,7 @@ export class NoticeCheckService {
       const added = [
         ...plan.computed ? [COMPUTED] : [], ...plan.changedLately ? [CHANGED_LATELY] : [],
         ...reading.about.estimated && view.deadline ? [COUNTED[reading.about.estimated]] : [], ...sentOn && !typed ? [SENT_DAY] : [],
-        ...picked && view.interview ? [PICKED] : [],
+        ...picked && view.interview ? [PICKED] : [], ...reading.about.converted && view.interview ? [CONVERTED] : [],
         ...offered?.estimated && view.booking ? [COUNTED[receivedAt ? "received" : "now"]] : [],
       ];
       return {

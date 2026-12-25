@@ -31,7 +31,8 @@ export type NoticeDoubtView = "kind" | "time" | "length" | "round" | "choose" | 
 /** One time the employer leaves to choose, on this computer's clock, `YYYY-MM-DDTHH:mm`. */
 export interface NoticeSlotOption {
   at: string;
-  minutes: number;
+  /** Only when the message tells how long it takes. */
+  minutes?: number;
   /** As the employer wrote it, when the message names a zone. */
   theirs?: string;
   /** A saved interview at the same time or close to it. */
