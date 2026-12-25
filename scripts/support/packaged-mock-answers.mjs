@@ -6,7 +6,8 @@ import { call, generateResume } from "./packaged-mock-resume.mjs";
 export const MAIL = interviewMail();
 export const ASK = {
   hello: "打包检查：请回一句话",
-  pdf: "打包检查：把附件里的工作经历导入我的经历",
+  // The app itself asks this for the first resume that is dropped into it.
+  pdf: "请把这份材料尽可能完整地沉淀到我的经历",
   docx: "打包检查：把附件里的项目经历导入我的经历",
   job: `打包检查：保存这个岗位\n${JOB}`,
   match: "打包检查：分析我和这个岗位的匹配度",
