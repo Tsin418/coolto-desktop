@@ -42,8 +42,8 @@ export const PRESS_SCRIPT = `
       item.getBoundingClientRect().width > 1 && !['BUTTON', 'A', 'INPUT'].includes(item.tagName));
     return child ? innermost(child) : el;
   };
-  /** What the mouse does before the click itself, on exactly this element. */
-  const pointAt = (el) => {
+  /** What the mouse does before the click itself, on exactly this element. False: it became another one under the mouse. */
+  const pointAt = (el, isChanged = () => false) => {
     const view = viewOf(el);
     const rect = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, view, detail: 1, button: 0,
@@ -52,12 +52,15 @@ export const PRESS_SCRIPT = `
       { ...at, buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
     const mouse = (type, buttons) => el.dispatchEvent(new view.MouseEvent(type, { ...at, buttons }));
     pointer('pointerover', 0); mouse('mouseover', 0); pointer('pointermove', 0); mouse('mousemove', 0);
+    // Some buttons say something else once the mouse is on them, and some act before the click.
+    if (el.isConnected && isChanged()) return false;
     pointer('pointerdown', 1);
     if (mouse('mousedown', 1)) {
       const target = el.closest('input,textarea,select,button,a[href],[tabindex],[contenteditable="true"]');
       if (target && !target.disabled) enterField(target);
     }
     pointer('pointerup', 0); mouse('mouseup', 0);
+    return true;
   };
   /** Tells the guard which click is the assistant's; the page may press other buttons of its own because of it. */
   const asOwn = (el, act) => {
