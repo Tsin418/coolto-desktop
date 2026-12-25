@@ -37,3 +37,18 @@ export function originOf(url: string): string {
 export function asOfForm(button: FormPageButton): FormPageButton {
   return button.around ? { ...button, around: { ...button.around, gone: true } } : button;
 }
+
+/** Seen this often at another address without a form, the user has gone elsewhere. */
+export const LOOKS_UNTIL_LEFT = 3;
+
+/** What the bar above the page says about the form. `local`: no model is connected. */
+export function viewOf(tab: FormOfTab, local: boolean): BrowserPageFormView {
+  const asksForNext = tab.notice === "next_by_hand" || tab.notice === "maybe_last";
+  // The user went elsewhere on the site. Back at the form the button is there to press again.
+  const gone = (asksForNext && (tab.awaits?.left ?? 0) >= LOOKS_UNTIL_LEFT) || (tab.notice === "other_site" && !tab.form);
+  const notice = gone ? null : tab.notice ?? null;
+  const isDone = notice === "ready" || notice === "local_none";
+  return { form: tab.form, notice, ...((notice && asksForNext) || notice === "ready" ? tab.next && { next: tab.next } : {}),
+    ...(isDone && tab.left?.count ? { left: tab.left } : {}), ...(isDone && local ? { local: true } : {}),
+    ...(tab.embedded ? { embedded: new URL(tab.embedded).hostname } : {}) };
+}

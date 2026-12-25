@@ -6,7 +6,7 @@ import {
   formStep, isAnotherPage, isLastLook, leadsOn, looksLikeApplicationForm, mayFollow, nextButton, saysSent, wordsOn,
   type FormPageFacts,
 } from "./browser-form-page.js";
-import { asOfForm, originOf, type FormOfTab } from "./browser-form-of-tab.js";
+import { asOfForm, LOOKS_UNTIL_LEFT, originOf, viewOf, type FormOfTab } from "./browser-form-of-tab.js";
 import { namesAnotherJob, startsOver } from "./browser-form-other.js";
 
 export interface FormGuidePorts {
@@ -21,8 +21,6 @@ export interface FormGuidePorts {
 }
 
 const LOOK_EVERY_MS = 2_000;
-/** Seen this often at another address without a form, the user has gone elsewhere. */
-const LOOKS_UNTIL_LEFT = 3;
 /** Longer than real forms are: a site that keeps showing pages must not use up the user's model. */
 export const MAX_FORM_PAGES = 10;
 
@@ -50,15 +48,7 @@ export class BrowserFormGuide {
   public view(): BrowserPageFormView | null {
     const page = this.ports.page();
     const tab = page && this.#tabs.get(page.tabId);
-    if (!tab) return null;
-    const asksForNext = tab.notice === "next_by_hand" || tab.notice === "maybe_last";
-    // The user went elsewhere on the site. Back at the form the button is there to press again.
-    const gone = (asksForNext && (tab.awaits?.left ?? 0) >= LOOKS_UNTIL_LEFT) || (tab.notice === "other_site" && !tab.form);
-    const notice = gone ? null : tab.notice ?? null;
-    return { form: tab.form, notice, ...((notice && asksForNext) || notice === "ready" ? tab.next && { next: tab.next } : {}),
-      ...((notice === "ready" || notice === "local_none") && tab.left?.count ? { left: tab.left } : {}),
-      ...((notice === "ready" || notice === "local_none") && this.ports.local?.() ? { local: true } : {}),
-      ...(tab.embedded ? { embedded: new URL(tab.embedded).hostname } : {}) };
+    return tab ? viewOf(tab, this.ports.local?.() === true) : null;
   }
 
   /** The tab and address of the form that is inside the open page. */
