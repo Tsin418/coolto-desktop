@@ -165,7 +165,9 @@ function reportHeight(): void {
       @previous="shell.findNext('previous')"
       @close="shell.closeFind()" />
     <BrowserFormBar v-if="canHandOffPage && state.pageForm?.notice" :notice="state.pageForm.notice"
-      :next="state.pageForm.next" @find="shell.showNextButton()" @fill="shell.fillPageForm()" @stop="shell.stopFill()" :ask-company="state.pageForm.askCompany" @record="shell.recordApplication($event)" @close="shell.dismissFormNotice()" />
+      :next="state.pageForm.next" :more="state.pageForm.more" :ask-company="state.pageForm.askCompany"
+      @find="shell.showNextButton()" @pressed="shell.goOnAfterPress()" @fill="shell.fillPageForm()" @stop="shell.stopFill()"
+      @record="shell.recordApplication($event)" @close="shell.dismissFormNotice()" />
     <BrowserJobPanel v-if="jobsOpen" :jobs="pageJobs" @close="pageJobs.close()"
       @open-job="shell.openJobInApp($event)" @analyze="shell.analyzePageInApp()" />
   </div>

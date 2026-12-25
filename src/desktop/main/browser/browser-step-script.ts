@@ -137,6 +137,7 @@ export const STEP_SCRIPT = `
     beside: (button) => safely(() => wordsBeside(button), ''),
     questions: (button, isGone) => safely(() => questionsAround(button, isGone), null),
     place: (button) => safely(() => placeOf(button), ''),
+    popupOf, amongFilters, cardOf,
     listsJobs: () => safely(() => Array.from(document.querySelectorAll('ul,ol,tbody,div,section')).slice(0, 1500).some((box) => listedIn(box) === 'jobs'), false),
   };
   })();

@@ -63,6 +63,13 @@ export interface FormElementSummary {
   problem?: string;
 }
 
+/** What the page tried on its own after a press or an answer, and was kept from. The address is page data. */
+export interface PageHeldBack {
+  /** Send a form, leave for another page, or open a new window. Handing in the application is `stopped`. */
+  what: "form" | "page" | "window";
+  address?: string;
+}
+
 /** What the page shows after a write. All texts are page data. */
 export interface FieldWriteOutcome {
   label: string;
@@ -76,6 +83,7 @@ export interface FieldWriteOutcome {
   offered?: string[];
   /** The page wanted to send the application because of the answer, and was held back. */
   stopped?: boolean;
+  held?: PageHeldBack;
 }
 
 /** A required question without an answer; `personal` ones are for the user alone. */
@@ -198,7 +206,7 @@ export interface BrowserPageOperator {
   selectOption(fillId: string, value: string): Promise<FieldWriteOutcome | void>;
   setChecked(fillId: string, checked: boolean): Promise<FieldWriteOutcome | void>;
   /** openedTabIds：点击期间页面新开的后台标签页（弹窗不会抢走当前标签页）；openedUrl：按链接打开了申请表。 */
-  clickElement(fillId: string): Promise<{ openedTabIds: string[]; openedUrl?: string; stopped?: boolean }>;
+  clickElement(fillId: string): Promise<{ openedTabIds: string[]; openedUrl?: string; stopped?: boolean; held?: PageHeldBack; /** What to say about a button that is the user's now. */ left?: string }>;
   scrollTo(fillId: string): Promise<void>;
   /**
    * B5: 向原生 `<input type=file>` 上传本地文件。弹出系统文件选择框让用户

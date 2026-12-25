@@ -2,6 +2,7 @@ import type {
   BrowserPageOperator,
   FieldWriteOutcome,
   FormElementSummary,
+  PageHeldBack,
   PageObservationNotes,
 } from "../../browser/types.js";
 
@@ -51,11 +52,17 @@ export function summariesToUntrustedText(
 /** The page tried to hand in the form on its own; said in every tool that can set this off. */
 export const STOPPED_NOTE = "网页随即想把申请送出去，已经拦下，没有送出。请告诉用户这一点，由用户自己核对并提交";
 
+const HELD_NOTES: Record<PageHeldBack["what"], string> = {
+  page: "网页随即想离开这一页，已经拦下，页面和已填的内容都还在",
+  window: "网页随即想打开新窗口，已经拦下", form: "网页随即想把页面上的表单送出去，已经拦下，没有送出",
+};
+
 /** Tells the model what the page really holds now, so it never reports a value that was not kept. */
 export function describeWrite(outcome: FieldWriteOutcome | void, wanted?: string): string {
   if (!outcome) return "";
   const notes: string[] = [];
   if (outcome.stopped) notes.push(STOPPED_NOTE);
+  if (outcome.held) notes.push(HELD_NOTES[outcome.held.what]);
   if (wanted !== undefined && readable(outcome.shown) !== readable(wanted)) {
     notes.push(`字段现在显示：${JSON.stringify(outcome.shown.slice(0, 300))}（页面数据），与写入的不同，请核对`);
   }

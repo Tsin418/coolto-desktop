@@ -64,6 +64,10 @@ export const browserJobsMessages: Record<string, string> = {
   "按钮在页面底部。": "The button is at the bottom of the page.",
   "按钮在弹出的窗口里。": "The button is in the small window on the page.",
   "找到按钮": "Find the button",
+  "助手没有替你点「{button}」。你在网页上点一下，它会接着做。": "The assistant did not press “{button}” for you. Press it on the page and it goes on.",
+  "网页上标出来的按钮，助手没有替你点。你点一下，它会接着做。": "The assistant did not press the framed button on the page. Press it and the assistant goes on.",
+  "另外还有 {count} 个按钮也等你点。": "{count} more {count|button waits|buttons wait} for you.",
+  "点好了，继续": "Done, go on",
   "填写完成。请检查整张表，再点网页上的提交；提交后记录这次投递。": "The form is filled in. Check all of it, then press submit on the page. Record the application afterwards.",
   "填写完成。请检查整张表，再点网页上的「{button}」送出；之后记录这次投递。":
     "The form is filled in. Check all of it, then press “{button}” on the page to send it. Record the application afterwards.",
@@ -76,6 +80,10 @@ export const browserJobsMessages: Record<string, string> = {
     "I checked this page. Please press “Next”, fill in the next page and let me check every answer. Stop when only submit is left, or when the page does not show whether another one follows; I press the button myself.\n{url}",
   "已经到了申请表的下一页：{title}\n{url}\n请接着填写这一页，已经有内容的不要改，填完让我逐项核对。提交由我自己点。":
     "This is the next page of the application form: {title}\n{url}\nPlease fill in this page, leave what is already filled in as it is, and let me check every answer. I press submit myself.",
+  "网页上的「{button}」我已经处理好了：{title}\n{url}\n请重新看一下现在的页面，接着做刚才没做完的，已经有内容的不要改。填了内容就让我逐项核对；提交由我自己点。":
+    "I took care of “{button}” on the page: {title}\n{url}\nPlease look at the page as it is now and go on with what was not finished, leaving what is already filled in as it is. If you fill anything in, let me check every answer. I press submit myself.",
+  "网页上标出来的按钮我已经处理好了：{title}\n{url}\n请重新看一下现在的页面，接着做刚才没做完的，已经有内容的不要改。填了内容就让我逐项核对；提交由我自己点。":
+    "I took care of the framed button on the page: {title}\n{url}\nPlease look at the page as it is now and go on with what was not finished, leaving what is already filled in as it is. If you fill anything in, let me check every answer. I press submit myself.",
   "投递的是岗位“{job}”。": "The job is “{job}”.",
   "需要上传简历时，用“{resume}”。": "If a resume has to be uploaded, use “{resume}”.",
   "需要上传简历时，先告诉我打算用哪一份。": "If a resume has to be uploaded, first tell me which one you would use.",

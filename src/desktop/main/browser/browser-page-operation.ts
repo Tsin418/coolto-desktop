@@ -16,10 +16,17 @@ export interface BrowserPageOperation {
   resolveActive(): ActiveTabContext;
 }
 
+/** What the forms of the window hear of the work on a page, and what they know about it. */
+export interface PageOperationForms extends Pick<WriteAccessLifecycle, "onNextLeft" | "onLeftToUser" | "onStopped" | "ledByUser" | "waitsOnPage"> {
+  onReviewed(outcome: ReviewOutcome): void;
+  /** Nothing is written any more. `more`: the next page is about to be. */
+  onFill?(more: boolean): void;
+}
+
 /** Everything that writes to a page, bound to the tabs of one browser window. */
 export function createPageOperation(
   host: BrowserWindowHost, presentation: BrowserWindowPresentation, emitters: BrowserWindowEmitters,
-  onReviewed: (outcome: ReviewOutcome) => void, onNextLeft?: () => void, onFill?: (more: boolean) => void,
+  forms: PageOperationForms,
 ): BrowserPageOperation {
   const gate = new BrowserWriteAccessGate();
   const resolveActive = (): ActiveTabContext => {
@@ -38,14 +45,23 @@ export function createPageOperation(
       emitters.emitFillProgress(operator.getFillLog(), false);
       review.written();
     },
-    onNextLeft,
+    onNextLeft: () => forms.onNextLeft?.(),
+    onLeftToUser: (context, button) => {
+      const marked = forms.onLeftToUser?.(context, button) ?? false;
+      // The chat that is at work here is the one to go on after the press.
+      if (marked) emitters.emitFillProgress(operator.getFillLog(), false, undefined, true);
+      return marked;
+    },
     // The check is on the page, so the browser comes forward with the form on it.
     onReview: (tabId) => {
       if (gate.snapshot().oneFill && tabId) { host.tabs?.select(tabId); host.focus(); }
-      onFill?.(false);
+      forms.onFill?.(false);
     },
-    onFillEnded: (more) => onFill?.(more),
+    onFillEnded: (more) => forms.onFill?.(more),
     onAttention: () => emitters.showApp?.(),
+    onStopped: () => forms.onStopped?.(),
+    ledByUser: (tabId) => forms.ledByUser?.(tabId) ?? false,
+    waitsOnPage: (tabId) => forms.waitsOnPage?.(tabId) ?? false,
   };
   const operator: BrowserPageOperatorImpl = new BrowserPageOperatorImpl(gate, {
     resolve: resolveActive,
@@ -62,7 +78,7 @@ export function createPageOperation(
     emitReviewDecision: emitters.emitReviewDecision,
     emitReviewComplete: emitters.emitReviewComplete,
     emitCaptchaDetected: emitters.emitCaptchaDetected,
-    onReviewed,
+    onReviewed: forms.onReviewed,
   });
   return { operator, review, resolveActive, originTracker: new BrowserActiveOriginTracker(gate, lifecycle.onRevoked) };
 }

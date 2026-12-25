@@ -16,6 +16,25 @@ export interface QuestionsAround {
   turns: "list" | "rows" | "options" | "calendar" | "pictures" | "guide" | "";
 }
 
+/** What the page shows the element to be. Facts read from the page; `safeClick` judges them. */
+export interface PressEvidence {
+  /** `choice`: a radio button, a checkbox, an option. `answer`: drawn answers under a question. `entry`: of what a field opened. */
+  part: "choice" | "answer" | "entry" | "field" | "day" | "page" | "tab" | "fold" | "filter" | "card" | "";
+  /** The question it answers, the name of the field, or what the card says. */
+  asked: string;
+  /** The answers beside it, where only their looks tell that they are answers. */
+  mates: string[];
+  /** Its window or panel holds things to choose from. */
+  picks: boolean;
+  /** Heading of its window, and the text fields in it. */
+  title: string;
+  typed: number;
+  /** "Cancel" here closes something and takes nothing back. */
+  closes: boolean;
+  /** It stands beside the filters of a list. */
+  filters: boolean;
+}
+
 /** type 为规范化后的 .type；typeAttribute 为页面声明的原始 type（旧调用方可不提供）。 */
 export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   typeAttribute?: string | null;
@@ -47,6 +66,8 @@ export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   /** What the page asks around the button. Missing when it could not be read. */
   around?: QuestionsAround | null | undefined;
   place?: ButtonPlace | undefined;
+  /** Missing when it could not be read. */
+  evidence?: PressEvidence | null | undefined;
   /** A link that opens another page. */
   leaves?: boolean;
   /** Buttons and links around it, or behind its label, that the same click sets off. */

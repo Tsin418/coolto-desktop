@@ -29,7 +29,7 @@ function setup(change: Partial<ClickTargetHint>) {
   const context = { tabId: "tab", origin: "https://hr.example", webContents: contents } as never;
   const log = new BrowserFillLog();
   const clicks = new BrowserPageClick({ resolve: () => context }, { around: async (_c: unknown, _t: unknown, _f: unknown, click: () => Promise<void>) => { await click(); return null; } } as never,
-    log, () => { state.left += 1; });
+    log, { onNextLeft: () => { state.left += 1; } });
   return { state, log, click: () => clicks.click(context, "next") };
 }
 

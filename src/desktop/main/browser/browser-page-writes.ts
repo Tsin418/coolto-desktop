@@ -2,10 +2,12 @@ import type { FieldWriteOutcome } from "../../../browser/types.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
 import { fillPageField, selectPageOption, setPageChecked, type WriteFieldMeta } from "./browser-content-writer.js";
 import type { BrowserFieldNames } from "./browser-field-state.js";
+import type { ListPickerHost } from "./browser-list-picker.js";
 import { readExactFieldValue } from "./browser-live-values.js";
 import type { BrowserMissedFields } from "./browser-missed-fields.js";
 import { urlOf, type BrowserPageClick } from "./browser-page-click.js";
 import type { ActiveTabContext } from "./browser-page-operator-ports.js";
+import { decidesNow } from "./browser-safe-clicks.js";
 import { sendGuardOf } from "./browser-send-guard.js";
 import { assertNothingPrivate, assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { actOnWhatWasSeen } from "./browser-write-result.js";
@@ -24,7 +26,7 @@ export interface PageWriteDeps {
   oneFill?(): boolean;
 }
 
-type EntryCheck = (entryId: string) => Promise<void>;
+type EntryCheck = ListPickerHost["check"];
 
 /** Puts answers into the fields of a page and notes them for the review. */
 export class BrowserPageWrites {
@@ -39,18 +41,21 @@ export class BrowserPageWrites {
 
   public select(fillId: string, value: string): Promise<FieldWriteOutcome> {
     assertNothingPrivate(value);
-    return this.#answer(fillId, (ctx, label) => selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx), label));
+    return this.#answer(fillId, (ctx, label) => {
+      if (decidesNow(label ?? "")) throw new Error(`user_decides：「${label!.slice(0, 60)}」要由用户自己决定，没有选择；请告诉用户在网页上自己选`);
+      return selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx), label);
+    });
   }
 
   public async check(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
     const look = async () => {
       const { ctx } = await this.deps.requireField(fillId);
       // Any element can call itself a checkbox; this one is pressed like a button.
-      return { ctx, seen: await this.deps.clicks.assertAllowed(ctx, fillId, !checked) };
+      return { ctx, seen: await this.deps.clicks.assertAllowed(ctx, fillId, checked ? "tick" : "untick") };
     };
     const first = await look();
     return this.#write(fillId, first.ctx, null, () => actOnWhatWasSeen(first, look,
-      ({ ctx, seen }) => setPageChecked(ctx.webContents, fillId, checked, seen)));
+      ({ ctx, seen }) => setPageChecked(ctx.webContents, fillId, checked, seen)), "answer");
   }
 
   async #answer(
@@ -72,10 +77,10 @@ export class BrowserPageWrites {
 
   /** Runs the write, during which the page may send nothing, and notes what it left behind. */
   async #write(
-    fillId: string, ctx: ActiveTabContext, exactBefore: string | null, write: () => Promise<WriteFieldMeta>,
+    fillId: string, ctx: ActiveTabContext, exactBefore: string | null, write: () => Promise<WriteFieldMeta>, mode: "write" | "answer" = "write",
   ): Promise<FieldWriteOutcome> {
     const guard = sendGuardOf(ctx.webContents);
-    await guard.arm("write");
+    await guard.arm(mode);
     const meta = await this.deps.missed.watch(ctx, fillId, write);
     const { elementType, label, valueBefore, valueAfter, problem, newFields, waiting, offered } = meta;
     this.deps.names.written(fillId);
@@ -84,17 +89,18 @@ export class BrowserPageWrites {
       valueBefore: elementType === "choice" ? valueBefore : exactBefore ?? valueBefore,
     }, ctx.tabId, urlOf(ctx.webContents));
     this.deps.onWritten(ctx.tabId);
-    const stopped = await guard.takeStopped();
+    const [stopped, held] = [await guard.takeStopped(), await guard.takeHeld()];
     return { label, shown: valueAfter, problem, newFields, ...(waiting ? { waiting } : {}), ...(offered ? { offered } : {}),
-      ...(stopped ? { stopped } : {}) };
+      ...(stopped ? { stopped } : {}), ...(held ? { held } : {}) };
   }
 
   /** What a list or calendar shows is judged like every click before it is pressed. */
   #entryCheck(ctx: ActiveTabContext): EntryCheck {
-    return async (entryId) => {
+    return async (entryId, use = "entry") => {
       await assertNotUserOnlyField(ctx.webContents, entryId);
-      await this.deps.clicks.assertAllowed(ctx, entryId);
+      await this.deps.clicks.assertAllowed(ctx, entryId, use);
       this.deps.requireGranted();
+      await sendGuardOf(ctx.webContents).arm("answer");
     };
   }
 }

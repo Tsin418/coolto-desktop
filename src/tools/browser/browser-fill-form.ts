@@ -73,8 +73,8 @@ async function fillOne(operator: BrowserPageOperator, { fillId, value, values, c
     // A second press would take the answer back.
     if (kind === "picked") return { label: "", notes: "页面上本来就选中了它，没有再点。" };
     // The click is judged like every other one.
-    const { stopped } = await operator.clickElement(fillId);
-    return { label: "", notes: stopped ? `${STOPPED_NOTE}。` : "" };
+    const { stopped, left } = await operator.clickElement(fillId);
+    return { label: "", notes: `${stopped ? `${STOPPED_NOTE}。` : ""}${left ? `${left}。` : ""}` };
   }
   if (values?.length) {
     if (kind !== "list") throw new Error("values 只用于多选下拉；这个字段请传 value");

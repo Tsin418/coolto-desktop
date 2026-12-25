@@ -30,6 +30,8 @@ export interface BrowserDesktopApi {
     records: BrowserFillRecordView[];
     reviewing: boolean;
     left?: BrowserFillLeftView[];
+    /** A button on the page waits for the user; this chat goes on after it. */
+    waits?: boolean;
   }) => void): () => void;
   onReviewDecision(listener: (payload: {
     fillId: string;

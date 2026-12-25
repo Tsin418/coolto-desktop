@@ -13,16 +13,20 @@ export type BrowserAppRequest =
  * What the bar below the toolbar says about an application form. `ready`: only the last button is left,
  * and it is the user's. `maybe_last`: the page does not say whether another one follows, so "next" may send
  * the form and is the user's too. `sent`: the page says that the application arrived; nothing is recorded by itself.
+ * `press_by_hand`: the assistant does not press this button, and goes on by itself once the user has.
  * `other_form`: the open form may belong to another application, so nothing is filled until the user asks.
  * `other_site`: the form of this job stands on another site than the one of the click. `waiting`: filling starts
  * by itself once the user gets to the form from this page.
  */
-export type BrowserFormNotice = "filling" | "continuing" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent" | "other_form" | "other_site" | "waiting";
+export type BrowserFormNotice = "filling" | "continuing" | "press_by_hand" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent"
+  | "other_form" | "other_site" | "waiting";
 export interface BrowserPageFormView {
   form: boolean;
   notice: BrowserFormNotice | null;
   /** The button the notice asks the user to press: what the page calls it, and where it stands. */
   next?: { text: string; place?: "top" | "middle" | "bottom" | "window" };
+  /** With `press_by_hand`: how many further buttons wait. */
+  more?: number;
   /** The other site whose frame holds the application form; it can only be filled on its own. */
   embedded?: string;
   /** Recording needs the name of the company, which the saved job lacks. */
@@ -76,4 +80,6 @@ export interface BrowserJobsShellApi {
   stopFill(): void;
   /** Scrolls to the button that the notice asks for and frames it for a moment. Presses nothing. */
   showNextButton(): void;
+  /** The user says that the button of the notice is dealt with: the chat goes on. */
+  goOnAfterPress(): void;
 }
