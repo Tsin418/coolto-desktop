@@ -55,3 +55,18 @@ test("a notice that names no company is named as before, from its first words", 
   Object.assign(host, { applications: [], titles: [] });
   assert.equal(await nameOf("您好，邀请您明天下午参加面试。"), undefined);
 });
+
+test("asking twice while the chat is being named opens one chat", async () => {
+  Object.assign(host, { applications: [], titles: [] });
+  let chats = 0;
+  const requests = useChatRequests({
+    createChat: async () => { chats += 1; return true; },
+    send: async () => undefined,
+    setError: () => undefined,
+  });
+  const mail = "您好，邀请您明天下午参加面试。";
+  await Promise.all([requests.startMailUpdate(mail), requests.startMailUpdate(mail)]);
+  assert.equal(chats, 1);
+  await requests.startMailUpdate(mail);
+  assert.equal(chats, 2, "a later one is asked as usual");
+});

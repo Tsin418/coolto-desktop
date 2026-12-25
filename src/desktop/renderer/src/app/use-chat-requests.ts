@@ -42,6 +42,9 @@ export function useChatRequests(deps: ChatRequestDependencies) {
     }
   }
 
+  /** Reading who a notice is from takes a moment, in which the button can be pressed again. */
+  let naming = false;
+
   return {
     startJdAction: (
       action: "generate" | "match",
@@ -55,8 +58,14 @@ export function useChatRequests(deps: ChatRequestDependencies) {
     /** The first line also tells the host that the rest of the message is a mail. */
     async startMailUpdate(mail: string): Promise<boolean> {
       const text = `${NOTICE_UPDATE_REQUESTS[appLocale.value === "en-US" ? 1 : 0]}\n\n${mail}`;
-      const label = await noticeChatLabel(mail);
-      return ask(label ? labelled(text, label) : text);
+      if (naming) return false;
+      naming = true;
+      try {
+        const label = await noticeChatLabel(mail);
+        return await ask(label ? labelled(text, label) : text);
+      } finally {
+        naming = false;
+      }
     },
   };
 }

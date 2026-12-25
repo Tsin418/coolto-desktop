@@ -205,3 +205,10 @@ test("the first page changes language with one press", async () => {
   const reason = knownTexts()["推荐它：国内可直接注册，按用量付费，价格低，支持 Coolto 需要的工具调用。"]!;
   assert.doesNotMatch(reason, /China/iu);
 });
+
+test("the language switch is only as wide as its two names", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../src/desktop/renderer/src/styles/connect-model.css", import.meta.url), "utf8");
+  // The card is a flex column, which stretches a child that only says justify-self.
+  assert.match(css, /\.first-run-language \{ align-self: flex-end; \}/u);
+});

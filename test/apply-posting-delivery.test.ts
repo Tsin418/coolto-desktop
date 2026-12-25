@@ -132,3 +132,16 @@ test("an English posting that quotes the subject gets the applicant's name in it
   assert.equal(read('Use the subject "Application for the Designer role - your name".').mailSubject, null);
   assert.equal(read("We work with the subject matter experts of the team.").mailSubject, null);
 });
+
+test("a quoted subject keeps its apostrophe, and a quoted word about something else is no subject", () => {
+  assert.equal(read("Apply with the subject 'Women's Health PM - your name'.").mailSubject,
+    "Women's Health PM - your name");
+  assert.equal(read("Apply with the subject \u2018Women\u2019s Health PM - your name\u2019.").mailSubject,
+    "Women\u2019s Health PM - your name");
+  assert.equal(read('We work with the subject "matter" experts daily.').mailSubject, null);
+  assert.equal(read('Candidates with the subject "Mathematics" in their degree are preferred.').mailSubject, null);
+  assert.equal(read("Send your CV with the subject 'Marketing Intern'.").mailSubject, "Marketing Intern");
+  assert.equal(read('Email jobs@a.com with "PM - your name" in the subject line.').mailSubject, "PM - your name");
+  assert.equal(read('Put "Data Intern | Full Name" in the email subject.').mailSubject, "Data Intern | Full Name");
+  assert.equal(read('Put "Job Ref 123" in the subject line.').mailSubject, null);
+});
