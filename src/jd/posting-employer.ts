@@ -82,6 +82,14 @@ export function employerBesideTitle(line: string): { employer: string; role: str
   return boxed && isRoleName(left) || EMPLOYER_END.test(employer) ? { employer, role } : undefined;
 }
 
+/** "Product Manager - Monzo": a plain name beside the title is the employer when the posting speaks of it. */
+export function employerSpokenOf(title: string, lines: readonly string[]): { employer: string; role: string } | undefined {
+  const [role = "", employer = "", ...more] = title.split(/\s+[-–—|｜@]\s+/u).map((part) => part.trim());
+  if (more.length || !isRoleName(role) || employer.length < 2 || isRoleName(employer) || NOBODY.test(employer) || JOB_SITE.test(employer)
+    || DEPARTMENT.test(employer) || NOT_EMPLOYER.test(employer) || ZH_PLACES.exec(employer)?.[0] === employer || headingKind(employer)) return undefined;
+  return lines.some((line) => !line.includes(title) && speaksOf(line, employer)) ? { employer, role } : undefined;
+}
+
 /** "蓝鲸科技 产品实习生" and "产品实习生 - 蓝鲸科技" in a list of openings: each line has its own employer. */
 export function entryEmployer(line: string): { employer: string; role: string } | undefined {
   const beside = employerBesideTitle(line);

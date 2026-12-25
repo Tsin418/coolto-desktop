@@ -3,7 +3,7 @@
  * candidates, or a name that could be anything, the field stays empty for the user to fill in.
  */
 import {
-  employerBesideTitle, employerNamedTwice, headlineEmployer, joinedEmployer, legalCompanyName, splitHiring, writesForSomebody,
+  employerBesideTitle, employerNamedTwice, employerSpokenOf, headlineEmployer, joinedEmployer, legalCompanyName, splitHiring, writesForSomebody,
 } from "./posting-employer.js";
 import { isEmployerName } from "./employer-words.js";
 import { readShortLine, SKILL, type ShortLine } from "./posting-short-line.js";
@@ -54,8 +54,9 @@ export function readJdTextHints(rawText: string): JdTextHints {
   const only = short && (!titles.length || whole?.includes(short.role)) ? short.role : whole;
   const stated = companyOf(lines, head, only) ?? short?.employer;
   const joined = stated || !only ? undefined : joinedEmployer(only);
-  const title = joined?.role ?? only;
-  const found = stated ?? joined?.employer ?? (writesForSomebody(lines) ? undefined : signedEmployer(lines) ?? loneName(head));
+  const spoken = stated || joined || !only ? undefined : employerSpokenOf(only, lines);
+  const title = joined?.role ?? spoken?.role ?? only;
+  const found = stated ?? spoken?.employer ?? joined?.employer ?? (writesForSomebody(lines) ? undefined : signedEmployer(lines) ?? loneName(head));
   // A page's own words can stand where a name would.
   const company = found && !isNoEmployer(found) && !(title && found.includes(title)) ? found : undefined;
   const place = placeOf(lines, head) ?? short?.place;
