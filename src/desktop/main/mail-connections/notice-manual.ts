@@ -17,12 +17,14 @@ export function manualKinds(reading: NoticeReading, companyNamed: boolean): Noti
 
 /** The update for a time the user typed; everything else is what the notice says. */
 export function typedUpdate(
-  { kind, evidence, interview }: PartialNotice, typed: { as: NoticeManualKind; at: string }, language: NoticeLanguage,
+  { kind, subject, evidence, interview }: PartialNotice, typed: { as: NoticeManualKind; at: string }, language: NoticeLanguage,
   offered?: SlotOffer | null,
 ): NonNullable<NoticeReading["update"]> {
   const evidenceQuotes = [evidence];
   if (typed.as === "booking") {
-    const title = language === "en" ? "Pick an interview time" : "选面试时间";
+    // A test to book is another task than a talk to book.
+    const test = kind === "assessment" || subject === "test";
+    const title = language === "en" ? test ? "Pick a test time" : "Pick an interview time" : test ? "选笔试时间" : "选面试时间";
     const booking = { title, link: offered!.link!, ...offered!.due ? { dueAt: offered!.due.dueAt } : {} };
     return { change: "deadline_only", evidenceQuotes, booking };
   }

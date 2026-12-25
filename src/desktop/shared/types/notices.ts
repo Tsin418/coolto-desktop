@@ -12,6 +12,8 @@ export interface NoticeCheckRequest {
   target?: NoticeTarget;
   /** The saved interview the user picked, or "new" for one that is not recorded yet. */
   round?: string;
+  /** The interview to call off beside the new arrangement, or "none"; left out, the only one that fits. */
+  cancel?: string;
   /** The time the user typed for a notice that tells none. `at`: `YYYY-MM-DDTHH:mm`, empty until typed. */
   manual?: { as: NoticeManualKind; at: string };
 }
@@ -39,9 +41,12 @@ export interface NoticeSlotOption {
   clash?: { company: string; at: string; overlaps: boolean };
 }
 
-/** The message leaves the time to the user: times to pick from, or a page to book on. */
+/** The message leaves the time to the user: times to pick from, a page to book on, or a move the other side asks for. */
 export interface NoticeChooseView {
-  kind: "times" | "window" | "zone" | "link";
+  kind: "times" | "window" | "zone" | "link" | "move";
+  /** Of a move: the saved time, which stays until the user agrees; and the days asked for without a clock. */
+  current?: string;
+  days?: string[];
   options: NoticeSlotOption[];
   /** The spans the employer named, when the options are hours taken from them. */
   spans: { from: string; to: string }[];
@@ -56,6 +61,14 @@ export interface NoticeChooseView {
 /** Offered when the words tell no time that can be trusted, but what the notice is about. */
 export interface NoticeManualView { doubt: NoticeDoubtView; kinds: NoticeManualKind[]; as: NoticeManualKind }
 
+/** The notice calls off an interview and arranges another; `value`: an id, "none", or "" while it is to be chosen. */
+export interface NoticeCallOff {
+  /** `only`: one fits and is ticked; `unsure`: several; `mismatch`: the time it names fits none. */
+  why: "only" | "unsure" | "mismatch";
+  value: string;
+  options: { id: string; round: number; interviewType: InterviewType; at: string | null }[];
+}
+
 /** `doubt`: why this notice cannot be read on this computer. */
 export type NoticeCheckView = {
   recognized: false;
@@ -64,6 +77,7 @@ export type NoticeCheckView = {
     applications: NoticeApplicationView[]; names: NewApplicationNames; target: NoticeTarget | null;
   };
   choose?: NoticeChooseView;
+  callOff?: NoticeCallOff;
 } | {
   recognized: true;
   /** The time shown is one the user types. */
@@ -85,6 +99,7 @@ export type NoticeCheckView = {
   /** Of a mail found in a mailbox: the application has all it says. */
   known?: boolean;
   choose?: NoticeChooseView;
+  callOff?: NoticeCallOff;
 };
 
 export interface NoticeRoundOption {

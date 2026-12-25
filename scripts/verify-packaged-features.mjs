@@ -23,6 +23,7 @@ import { MOCK_KEY, startMockModel } from "./support/packaged-mock-model.mjs";
 import { startJobSites } from "./support/packaged-job-sites.mjs";
 import { keepStartMenuShortcut } from "./support/start-menu-shortcut.mjs";
 import { mainPages } from "./support/packaged-checks/appearance.mjs";
+import { nothingCovers } from "./support/packaged-checks/covered.mjs";
 import { calendarFile, interviewFromMail, recordApplication, reminderDue, setReminder } from "./support/packaged-checks/applications.mjs";
 import { cardAfterReload, cardAfterRestart } from "./support/packaged-checks/approvals.mjs";
 import { clearData, exportData, restoreData, stored } from "./support/packaged-checks/backup.mjs";
@@ -99,6 +100,7 @@ try {
   await check("common answer saved", saveCommonAnswer);
   await check("fill window", fillWindow);
   await check("jobs applied for one after another", applyOneAfterAnother);
+  await check("no button under a notice", nothingCovers);
   await check("offer from a pasted notice", offerFromNotice);
   await check("applications from a pasted table", applicationsFromSheet);
   await check("wrap-up after an accepted offer", acceptOffer);

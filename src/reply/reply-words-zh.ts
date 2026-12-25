@@ -58,7 +58,11 @@ function planned(facts: ReplyFacts): string {
 type Body = (facts: ReplyFacts, mail: boolean) => string[];
 
 const BODIES: Readonly<Record<ReplyKind, Body>> = {
-  confirm: (facts) => [
+  confirm: (facts) => facts.moving ? [
+    facts.moving === "agree" ? `关于${job(facts)}的时间，改到${planned(facts)}没有问题，我会准时参加。`
+      : `关于${job(facts)}的时间，改后的时间我不太方便，能否仍按原来的安排，即${planned(facts)}进行？`,
+    "麻烦您了，谢谢！",
+  ] : [
     facts.picked ? `关于${job(facts)}的${round(facts)}时间，我选${planned(facts)}，届时准时参加。` :
     `收到${job(facts)}的${round(facts) === "笔试" ? "笔试" : "面试"}通知，我会准时参加${planned(facts)}。`,
     "期待交流，谢谢！",

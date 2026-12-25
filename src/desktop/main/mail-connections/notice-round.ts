@@ -169,7 +169,7 @@ function atNewTime(round: InterviewRound, update: NoticeUpdate, context: RoundCo
 }
 
 /** The number of the notice when it is free; otherwise the interview gets the next one. */
-function withFreeNumber(update: NoticeUpdate, rounds: readonly InterviewRound[]): NoticeUpdate {
+export function withFreeNumber(update: NoticeUpdate, rounds: readonly InterviewRound[]): NoticeUpdate {
   const { roundNumber, ...interview } = update.interview ?? {};
   return rounds.some((round) => round.roundNumber === roundNumber) ? { ...update, interview } : update;
 }

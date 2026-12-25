@@ -23,6 +23,7 @@ import "./styles/tracker-views.css";
 import "./styles/tracker-context.css";
 import "./styles/tracker-children.css";
 import "./styles/tracker-actions.css";
+import "./styles/tracker-short.css";
 import "./styles/apply-queue.css";
 import "./styles/bottom-notices.css";
 import "./styles/tracker-insights.css";

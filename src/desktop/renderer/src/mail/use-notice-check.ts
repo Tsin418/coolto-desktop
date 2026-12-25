@@ -21,6 +21,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   const roleName = ref("");
   /** The saved interview the user picked where the notice leaves it open; empty until then. */
   const round = ref("");
+  /** The interview to call off, once the user has said; until then the only one that fits. */
+  const cancel = ref("");
   /** The time the user types where the notice tells none, and what it is the time of. */
   const manualAs = ref("");
   const manualAt = ref("");
@@ -33,6 +35,7 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     // Another notice is about another application.
     choice.value = "";
     round.value = "";
+    cancel.value = "";
     manualAs.value = "";
     manualAt.value = "";
     view.value = undefined;
@@ -59,6 +62,7 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     try {
       const result = await api.mailConnections.checkNotice({
         text: text.value, ...target ? { target } : {}, ...!first && round.value ? { round: round.value } : {},
+        ...!first && cancel.value ? { cancel: cancel.value } : {},
         ...typed ? { manual: typed } : {},
       });
       if (run !== latest) return;
@@ -88,7 +92,7 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   }
 
   /** Another application has terms of its own stored. */
-  function choose(value: string): void { choice.value = value; round.value = ""; offer.value = undefined; schedule(0); }
+  function choose(value: string): void { choice.value = value; round.value = ""; cancel.value = ""; offer.value = undefined; schedule(0); }
   function pickRound(value: string): void { round.value = value; schedule(0); }
   function setTime(field: "as" | "at", value: string): void {
     // A time picked from the list is a time of a talk, also while "到链接里选" was shown.
@@ -101,6 +105,7 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     offer.value = undefined;
     schedule(field === "as" ? 0 : TYPING_PAUSE_MS);
   }
+  function pickCancel(value: string): void { cancel.value = value; schedule(0); }
   function rename(field: "companyName" | "roleName", value: string): void {
     (field === "companyName" ? companyName : roleName).value = value;
     schedule(TYPING_PAUSE_MS);
@@ -137,6 +142,6 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     !saving.value && !offerMissing());
   return {
     view, checking, saving, error, choice, companyName, roleName, round, offer, manualAs, manualAt,
-    ready, choose, pickRound, setTime, rename, save, recheck,
+    ready, choose, pickRound, pickCancel, setTime, rename, save, recheck,
   };
 }

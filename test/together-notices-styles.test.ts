@@ -30,7 +30,7 @@ test("a job just saved and a refused click stand above the waiting queue and the
 test("no notice lies on the buttons of the apply panel or of the ticked search results", async () => {
   const stack = await css("styles/bottom-notices.css");
   // The hint about reminders waits; a refused click stands beside the panel, or above its foot in a narrow window.
-  assert.match(stack, /body:has\(\.dialog-backdrop, \.apply-sheet\) \.reminder-hint \{ display: none; \}/);
+  assert.match(stack, /body:has\(\.dialog-backdrop, \.apply-sheet, \.tracker-detail-panel\) \.reminder-hint \{ display: none; \}/);
   assert.match(stack, /body:has\(\.apply-sheet\) :is\(\.job-collected, \.shell-notice\) \{ left: calc\(\(100vw - 560px\) \/ 2\);/);
   assert.match(stack, /body:has\(\.apply-sheet\) \.shell-notice \{ bottom: calc\(var\(--sheet-foot\) \+ var\(--job-notice\)\); \}/);
   assert.match(stack, /\.job-search-picked\) \{ --undo-bar: 54px; \}/);

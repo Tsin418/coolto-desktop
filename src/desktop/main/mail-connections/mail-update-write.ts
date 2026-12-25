@@ -25,7 +25,7 @@ export async function writeMailUpdate(
 ): Promise<ApplicationRecord> {
   const { view } = update;
   const { applications, interviews, interviewProposals, reminderProposals } = source;
-  for (const round of [view.interview?.current, view.finished]) {
+  for (const round of [view.interview?.current, view.finished, view.calledOff]) {
     if (round && !isDeepStrictEqual(await interviews.get(round.id), round)) throw changed();
   }
   const { applicationId } = view;
@@ -50,6 +50,12 @@ export async function writeMailUpdate(
       roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status: "completed",
     })).id);
   }
+  if (view.calledOff) {
+    const { id: roundId, roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = view.calledOff;
+    await interviewProposals.execute((await interviewProposals.prepareUpdate(roundId, {
+      roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status: "canceled",
+    })).id);
+  }
   if (view.interview) {
     const { current, next } = view.interview;
     await interviewProposals.execute((current ? await interviewProposals.prepareUpdate(current.id, next)
@@ -69,11 +75,22 @@ export async function writeMailUpdate(
       dueAt, link,
     })).id);
   }
+  for (const task of view.booked ?? []) await finishBooking(reminderProposals, application.id, task.id);
   if (offer) {
     const current = await applications.getApplication(application.id);
     await applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
   }
   return application;
+}
+
+/** As the user left it: one that was done or removed meanwhile stays so. */
+async function finishBooking(reminders: ReminderProposalService, applicationId: string, id: string): Promise<void> {
+  const task = (await reminders.list(applicationId)).find((item) => item.id === id);
+  if (task?.status !== "scheduled" && task?.status !== "delivered") return;
+  const { interviewRoundId, title, remindAt, deliveredAt } = task;
+  await reminders.execute((await reminders.prepareUpdate(id, {
+    interviewRoundId, title, remindAt, deliveredAt, status: "dismissed",
+  })).id);
 }
 
 /** By what is due: the hour of the reminder depends on when the notice was read. */

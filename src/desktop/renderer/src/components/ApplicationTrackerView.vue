@@ -130,53 +130,56 @@ function prepareInterview(): void {
         <Plus :size="15" aria-hidden="true" />{{ $t('记录投递') }}
       </button>
     </header>
-    <TrackerFilterBar :asset-title="asset?.title" :query="query"
-      :no-match="Boolean(tracker.applications.value.length) && !filtered.length"
-      @clear-asset="clearFilter" @clear-query="query = ''" />
+    <!-- In a low window this part scrolls as one; the header, the panel and the bars over it stay put. -->
+    <div class="tracker-main">
+      <TrackerFilterBar :asset-title="asset?.title" :query="query"
+        :no-match="Boolean(tracker.applications.value.length) && !filtered.length"
+        @clear-asset="clearFilter" @clear-query="query = ''" />
 
-    <div v-if="tracker.error.value || overview.error.value" class="tracker-error-banner" role="alert">
-      <span>{{ tracker.error.value || overview.error.value }}</span>
-      <button type="button" @click="refresh">{{ $t('重试') }}</button>
-    </div>
-    <div v-if="notice" class="tracker-error-banner" role="alert">
-      <span>{{ notice }}</span>
-      <button type="button" @click="notice = undefined">{{ $t('知道了') }}</button>
-    </div>
-    <div v-if="recovery.issues.value.length" class="tracker-error-banner" role="alert">
-      <span>{{ $tf('{count} 项投递修改需要处理', { count: recovery.issues.value.length }) }}</span>
-      <button type="button" @click="recovery.open.value = true">{{ $t('查看并处理') }}</button>
-    </div>
+      <div v-if="tracker.error.value || overview.error.value" class="tracker-error-banner" role="alert">
+        <span>{{ tracker.error.value || overview.error.value }}</span>
+        <button type="button" @click="refresh">{{ $t('重试') }}</button>
+      </div>
+      <div v-if="notice" class="tracker-error-banner" role="alert">
+        <span>{{ notice }}</span>
+        <button type="button" @click="notice = undefined">{{ $t('知道了') }}</button>
+      </div>
+      <div v-if="recovery.issues.value.length" class="tracker-error-banner" role="alert">
+        <span>{{ $tf('{count} 项投递修改需要处理', { count: recovery.issues.value.length }) }}</span>
+        <button type="button" @click="recovery.open.value = true">{{ $t('查看并处理') }}</button>
+      </div>
 
-    <ApplicationStatsBar :applications="tracker.applications.value"
-      :events="overview.snapshot.value.statusEvents" :interviews="overview.snapshot.value.interviews"
-      :reminders="overview.snapshot.value.reminders" />
-    <TrackerViewToolbar v-model:view="activeView" v-model:order="order"
-      :selecting="Boolean(selection.ids.value)" @select="toggleSelecting"
-      :importing="sheetBusy()" :empty="!tracker.applications.value.length"
-      @import="sheetOpen = true" @export="exportApplications(tracker.applications.value)" />
-    <SheetBatchBar @changed="page.tracker.refresh(); childrenChanged()" />
+      <ApplicationStatsBar :applications="tracker.applications.value"
+        :events="overview.snapshot.value.statusEvents" :interviews="overview.snapshot.value.interviews"
+        :reminders="overview.snapshot.value.reminders" />
+      <TrackerViewToolbar v-model:view="activeView" v-model:order="order"
+        :selecting="Boolean(selection.ids.value)" @select="toggleSelecting"
+        :importing="sheetBusy()" :empty="!tracker.applications.value.length"
+        @import="sheetOpen = true" @export="exportApplications(tracker.applications.value)" />
+      <SheetBatchBar @changed="page.tracker.refresh(); childrenChanged()" />
 
-    <ApplicationTrackerStage
-      :active-view="activeView"
-      :loading="tracker.loading.value"
-      :busy="tracker.busy.value"
-      :has-applications="Boolean(tracker.applications.value.length)"
-      :filtered="filtered"
-      :interviews="overview.snapshot.value.interviews"
-      :reminders="overview.snapshot.value.reminders"
-      :to-apply="toApply"
-      :chosen="selection.ids.value"
-      :applications-for="applicationsFor"
-      @open="openApplication"
-      @transition="statusChange.change"
-      @correct="statusChange.correct"
-      @dropped="dropApplication"
-      @apply="$emit('apply', $event)"
-      @apply-many="$emit('applyMany', $event)"
-      @record="record"
-      @open-job="openAsset('jd', $event)"
-      @compare-offers="comparing = true"
-    />
+      <ApplicationTrackerStage
+        :active-view="activeView"
+        :loading="tracker.loading.value"
+        :busy="tracker.busy.value"
+        :has-applications="Boolean(tracker.applications.value.length)"
+        :filtered="filtered"
+        :interviews="overview.snapshot.value.interviews"
+        :reminders="overview.snapshot.value.reminders"
+        :to-apply="toApply"
+        :chosen="selection.ids.value"
+        :applications-for="applicationsFor"
+        @open="openApplication"
+        @transition="statusChange.change"
+        @correct="statusChange.correct"
+        @dropped="dropApplication"
+        @apply="$emit('apply', $event)"
+        @apply-many="$emit('applyMany', $event)"
+        @record="record"
+        @open-job="openAsset('jd', $event)"
+        @compare-offers="comparing = true"
+      />
+    </div>
 
     <ApplicationDetailShell
       v-if="tracker.selected.value"

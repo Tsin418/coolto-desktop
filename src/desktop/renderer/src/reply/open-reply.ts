@@ -5,7 +5,11 @@ export interface ReplyRequest {
   interviewId?: string | undefined;
   kind?: ReplyKind | undefined;
   /** A time the employer offered and nothing is saved of yet; without `start`, none of `refused` fits. */
-  proposed?: { start?: number; refused?: ReplyTime[]; minutes: number; type: "video" | "assessment" | "other" } | undefined;
+  proposed?: {
+    start?: number; refused?: ReplyTime[]; minutes: number; type: "video" | "assessment" | "other";
+    /** `start` answers a request to move: the new time is agreed to, or `start` is the set one and is kept. */
+    moving?: "agree" | "keep";
+  } | undefined;
   /** The message that has just been saved and is answered now. */
   notice?: string | undefined;
 }
