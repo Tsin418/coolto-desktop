@@ -14,5 +14,5 @@ export const postingMessages: Record<string, string> = {
   "认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。": "Jobs found: {count}. Check them and save them together; open one to change it.",
   "其实是一个岗位": "This is one job",
   "另有 {count} 条相同的": "{count} more of the same",
-  "一次最多认 {max} 个，后面的没有读：存下这些后，把剩下的再贴一次。": "Up to {max} jobs are read at a time and the rest were not: save these, then paste the rest.",
+  "一次最多认 {max} 个；如果不止这些，存下后把剩下的再贴一次。": "Up to {max} jobs are read at a time. If there are more, save these, then paste the rest.",
 };

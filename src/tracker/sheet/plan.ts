@@ -6,8 +6,9 @@ import type { ApplicationStatus } from "../types.js";
 import { headingField, SHEET_FIELDS, type SheetColumn, type SheetField } from "./columns.js";
 import { companyKey, repeats, type CompanyKey } from "./company.js";
 import { dayText, momentDate, parseSheetMoment } from "./dates.js";
-import { unguardCell } from "./delimited.js";
+import { cut, unguardCell } from "./delimited.js";
 import { rowOffer } from "./offer-row.js";
+import { mergeRepeat } from "./repeated-rows.js";
 import { interviewKind, sheetMethod, sheetStatus } from "./words.js";
 
 export type SheetProblem =
@@ -89,41 +90,11 @@ export function planRows(
       savable: Boolean(companyName && roleName),
       chosen: !problems.some((problem) => LEFT_OUT.includes(problem)),
     };
-    if (repeated) mergeRepeat(repeated, row);
+    if (repeated) mergeRepeat(repeated, row, LEFT_OUT);
     else if (job) standing.push({ ...job, row });
     return row;
   });
   return planned;
-}
-
-/** How far an application got; a refusal closes it whatever came before. */
-const REACHED: Record<ApplicationStatus, number> = { applied: 0, no_response: 1, screening: 2, interviewing: 3, offer: 4, rejected: 5 };
-
-/** Two rows of one job: the one that got further is imported, with what only the other one says. */
-function mergeRepeat(standing: { row: PlannedRow }, later: PlannedRow): void {
-  const earlier = standing.row;
-  const further = REACHED[later.record.status] > REACHED[earlier.record.status];
-  // A repeat that says nothing new about where it stands adds nothing.
-  const news = later.record.note.split("\n").some((line) => line.startsWith("原状态：") && !earlier.record.note.split("\n").includes(line));
-  if (!further && !news) return;
-  const [kept, other] = further ? [later, earlier] : [earlier, later];
-  const lines = [...earlier.record.note.split("\n"), ...later.record.note.split("\n")].filter(Boolean);
-  const { record } = kept;
-  kept.record = {
-    ...record,
-    appliedAt: record.appliedAt ?? other.record.appliedAt,
-    targetUrl: record.targetUrl ?? other.record.targetUrl,
-    contact: record.contact ?? other.record.contact,
-    referralCode: record.referralCode ?? other.record.referralCode,
-    interview: record.interview ?? other.record.interview,
-    note: cut([...new Set(lines)].join("\n"), 4_000),
-  };
-  if (!further) return;
-  later.problems = later.problems.filter((problem) => problem !== "duplicate_in_table");
-  if (!earlier.problems.includes("duplicate_in_table")) earlier.problems.push("duplicate_in_table");
-  later.chosen = !later.problems.some((problem) => LEFT_OUT.includes(problem));
-  earlier.chosen = false;
-  standing.row = later;
 }
 
 /** A line of totals, or the headings once more where two tables were put together. */
@@ -204,11 +175,6 @@ function planRow(cells: Record<SheetField, string>, now: Date, picked?: Applicat
       note: cut(kept.join("\n"), 4_000),
     },
   };
-}
-
-/** Half an emoji is left out rather than stored as a broken character. */
-function cut(value: string, most: number): string {
-  return value.slice(0, most).replace(/[\uD800-\uDBFF]$/u, "");
 }
 
 function webAddress(value: string): string | null {

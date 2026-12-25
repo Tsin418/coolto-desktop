@@ -7,7 +7,7 @@ export type NoticeKind =
   | "rejected" | "offer" | "canceled" | "changed" | "invited" | "assessment" | "confirmed" | "screening";
 
 /** "如需改期请联系我们" is an offer of help, no news; "周五下午有空来面试吗" is no appointment yet. */
-const CONDITION = /[吗嘛么]$|有空|方便(?:的|时|吗|面试|参加|过来)|哪天|什么时候|\bare you (?:available|free)\b|如果|如需|如有|如您|如无|如未|如不|如遇|如因|如面试|(?:如|若)(?:推迟|改期|延期|提前|取消)|假如|倘若|若您?|万一|否则|是否|\b(?:if|should you|in case|unless|whether)\b/iu;
+const CONDITION = /[吗嘛么]$|有空|方便(?:的|时|吗|面试|参加|过来)|哪天|什么时候|\bare you (?:available|free)\b|如果|如需|如有|如您|如无|如未|如不|如遇|如因|如面试|(?:如|若)(?:推迟|改期|延期|提前|取消)|假如|倘若|若您?|万一|否则|是否|\b(?:if|should (?:you|your|we|it|th(?:e|is|at))|in (?:case|the event)|unless|whether)\b/iu;
 /** Events an applicant can visit; "现场面试" in their text is no invitation of the user. */
 const EVENT = /宣讲会|双选会|招聘会|直播|开放日|\b(?:career fair|info(?:rmation)? session|webinar|open day)\b/iu;
 /** Takes back something said before, which nobody can tell from this text alone. */
@@ -35,6 +35,8 @@ const REJECTED = new RegExp([
 ].join("|"), "iu");
 /** "暂不考虑录用您", but not "未录用者不另行通知", a rule for everybody. */
 const NOT_HIRED = /(?<!视为|视作|即|即为|表示|代表)(?:未|没有?|无法|不能|不予|不会|不再|不拟|暂不|不考虑|难以)(?:能够?|被|予以?|以|获得?|得到|考虑|打算|继续|最终|正式|再|给予|我司|我们|公司|对[您你])*(?:录用|录取|聘用)(?=[您你为了，,。！!；;\s]|担任|$)/u;
+/** "Please assume it was unsuccessful", "open until the position has been filled": what holds later, or for some. */
+const NOT_YET = /\b(?:assum\w+|presum\w+|consider(?:ed)?|treat(?:ed)?|deem(?:ed)?|take it that|may|might|could|would|only)\b[^,;]{0,80}\b(?:unsuccessful|not (?:been )?successful)\b|\b(?:until|once|when(?:ever)?|as soon as|after|before|by the time|in cases? where)\b[^,;]{0,60}\bhas (?:now |already )?been filled\b/iu;
 /** Nothing is decided yet. */
 const UNDECIDED = /[尚还仍](?:未|没)/u;
 /** "很遗憾没能联系上您" is about a call. */
@@ -136,7 +138,7 @@ export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean,
 const clauses = (sentence: string): string[] => sentence.split(/[，,]/u);
 
 function refuses(sentence: string): boolean {
-  return NOT_HIRED.test(sentence) && !UNDECIDED.test(sentence) || REJECTED.test(sentence) && !MISSED_CALL.test(sentence);
+  return NOT_HIRED.test(sentence) && !UNDECIDED.test(sentence) || REJECTED.test(sentence) && !MISSED_CALL.test(sentence) && !NOT_YET.test(sentence);
 }
 
 function withdraws(sentence: string): boolean {

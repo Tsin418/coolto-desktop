@@ -46,3 +46,26 @@ test("the row of a job that got further is the one imported, and keeps what the 
   assert.deepEqual([kept!.chosen, repeat!.chosen], [true, false]);
   assert.match(kept!.record.note, /一面[\s\S]*二面/u);
 });
+
+test("two rows of one job lose nothing, in whichever order they stand", () => {
+  const columns = ["company", "role", "status", "interviewAt", "salary", "contact", "note"] as const;
+  const plan = (...rows: string[][]) => planRows(rows, columns, [], new Date(NOW));
+  const chosen = (rows: ReturnType<typeof plan>) => {
+    const left = rows.filter((row) => row.chosen);
+    assert.equal(left.length, 1);
+    return left[0]!.record;
+  };
+  const first = ["北辰云", "后端", "一面", "2026-12-28 10:00", "", "", ""];
+  const second = ["北辰云", "后端", "二面", "2026-12-30 15:00", "30K", "王女士", "带作品集"];
+  for (const rows of [[first, second], [second, first]]) {
+    const record = chosen(plan(...rows));
+    assert.equal(record.interview?.at, new Date(2026, 11, 30, 15).toISOString());
+    assert.equal(record.contact, "王女士");
+    for (const said of ["2026-12-28 10:00", "薪资：30K", "带作品集"]) assert.ok(record.note.includes(said), said);
+  }
+  const quiet = chosen(plan(["北辰云", "后端", "已投递", "", "", "", ""], ["北辰云", "后端", "已投递", "", "30K", "王女士", "带作品集"]));
+  assert.deepEqual([quiet.contact, quiet.note.includes("薪资：30K")], ["王女士", true]);
+  // Looked at in one row, applied for in the other.
+  for (const rows of [[["北辰云", "后端", "感兴趣", "", "", "", ""], ["北辰云", "后端", "已投递", "", "", "", ""]],
+    [["北辰云", "后端", "已投递", "", "", "", ""], ["北辰云", "后端", "感兴趣", "", "", "", ""]]]) assert.equal(chosen(plan(...rows)).status, "applied");
+});

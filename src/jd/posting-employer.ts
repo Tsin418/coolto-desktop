@@ -1,5 +1,6 @@
 import { headingKind, isPageButton, isRoleName, withoutFacts, ZH_PLACES } from "./posting-vocabulary.js";
 import { hasBullet } from "./posting-lines.js";
+import { englishPlace } from "./posting-place-en.js";
 
 const LEGAL_ZH = /^[\p{Script=Han}\p{L}\p{N}（）()·&]{2,40}(?:有限责任公司|有限公司|股份公司|集团|事务所)(?:[（(][^()（）]{1,20}[)）])?(?:.{0,8}分公司)?$/u;
 const LEGAL_EN = /^\p{Lu}[\p{L}\p{N}&.,' -]{1,60}\b(?:Inc|Ltd|LLC|Limited|Corp|Corporation|GmbH|PLC|plc)\.?$/u;
@@ -82,12 +83,23 @@ export function employerBesideTitle(line: string): { employer: string; role: str
   return boxed && isRoleName(left) || EMPLOYER_END.test(employer) ? { employer, role } : undefined;
 }
 
-/** "Product Manager - Monzo": a plain name beside the title is the employer when the posting speaks of it. */
+/** What a job is about: "Backend Engineer - Python", "Product Manager - Growth". Teams are spoken of like companies. */
+const TEAM_OR_SKILL = /^(?:(?:the )?(?:growth|payments?|platform|infra(?:structure)?|security|mobile|web|front-?end|back-?end|full-?stack|core|ads|advertising|search|risk|fraud|compliance|logistics|enterprise|consumer|commercial|cloud|devops|analytics|insights|content|community|brand|partnerships?|pricing|identity|integrations?|monetization|retention|activation|onboarding|discovery|quality|trust (?:&|and) safety|developer experience|internal tools|e-?commerce|fintech|crypto|gaming|healthcare|education|r&d|ai|ml|nlp|llms?|machine learning|computer vision|python|java|javascript|typescript|kotlin|swift|golang|go|rust|ruby|php|scala|c\+\+|c#|\.net|react|vue|angular|node(?:\.?js)?|ios|android|flutter|kubernetes|docker|terraform|aws|gcp|azure|sql|spark|kafka|linux|contract|permanent|temporary|internship|graduate|junior|senior|lead|principal|staff|evenings?|weekends?|nights?|emea|apac|europe|global|international)(?: (?:team|squad|group|area))?)$/iu;
+const ABOUT_COMPANIES = "company|companies|business|start-?up|scale-?up|bank|platform|provider|firm|agency|studio|network|marketplace|app|organi[sz]ation|non-?profit|charity|leader|maker|manufacturer|publisher|retailer|brand";
+/** Said of an employer and hardly of a team, a skill or a town. */
+function introduces(line: string, name: string): boolean {
+  const word = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  if (/\p{Script=Han}/u.test(name)) return new RegExp(`${word}(?:成立|创立|创办|致力于|专注于|是(?:一家|国内|全球|全国|中国|领先|行业))`, "u").test(line);
+  return new RegExp(`(?:^|[.!?] )${word}(?:(?:,[^.]{2,60},)? (?:is|was) (?:an?|one of|the)\\b[^.]{0,60}\\b(?:${ABOUT_COMPANIES})\\b| (?:was |has )?(?:founded|raised|employs)\\b| is (?:hiring|backed|headquartered|an equal opportunity)\\b)`, "u").test(line)
+    || !TEAM_OR_SKILL.test(name) && englishPlace(name) === undefined && speaksOf(line, name) && !new RegExp(`(?:^|[.!?] )${word} is (?!an?\\b|the\\b)`, "u").test(line);
+}
+
+/** "Product Manager - Monzo": a plain name beside the title is the employer when the posting introduces it. */
 export function employerSpokenOf(title: string, lines: readonly string[]): { employer: string; role: string } | undefined {
   const [role = "", employer = "", ...more] = title.split(/\s+[-–—|｜@]\s+/u).map((part) => part.trim());
-  if (more.length || !isRoleName(role) || employer.length < 2 || isRoleName(employer) || NOBODY.test(employer) || JOB_SITE.test(employer)
+  if (more.length || /\b(?:team|squad|group|area)$/iu.test(employer) || !isRoleName(role) || employer.length < 2 || isRoleName(employer) || NOBODY.test(employer) || JOB_SITE.test(employer)
     || DEPARTMENT.test(employer) || NOT_EMPLOYER.test(employer) || ZH_PLACES.exec(employer)?.[0] === employer || headingKind(employer)) return undefined;
-  return lines.some((line) => !line.includes(title) && speaksOf(line, employer)) ? { employer, role } : undefined;
+  return lines.some((line) => !line.includes(title) && introduces(line, employer)) ? { employer, role } : undefined;
 }
 
 /** "蓝鲸科技 产品实习生" and "产品实习生 - 蓝鲸科技" in a list of openings: each line has its own employer. */

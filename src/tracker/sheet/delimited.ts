@@ -91,3 +91,8 @@ export function toCsv(rows: ReadonlyArray<readonly string[]>): string {
   };
   return rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
 }
+
+/** Half an emoji is left out rather than stored as a broken character. */
+export function cut(value: string, most: number): string {
+  return value.slice(0, most).replace(/[\uD800-\uDBFF]$/u, "");
+}

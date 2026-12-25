@@ -95,10 +95,11 @@ export function offeredTimes(own: string, times: readonly MailTime[], input: {
   return found;
 }
 
-/** "UTC+2": how far the written clock is ahead of the instant taken for it. */
+/** "UTC+2", "UTC+5:30": how far the written clock is ahead of the instant taken for it. */
 function offsetName(wall: string, instant: number): string {
-  const hours = (Date.parse(`${wall}Z`) - instant) / 3_600_000;
-  return `UTC${hours < 0 ? "-" : "+"}${Math.abs(hours)}`;
+  const ahead = Math.round((Date.parse(`${wall}Z`) - instant) / 60_000);
+  const [hours, minutes] = [Math.floor(Math.abs(ahead) / 60), Math.abs(ahead) % 60];
+  return `UTC${ahead < 0 ? "-" : "+"}${hours}${minutes ? `:${String(minutes).padStart(2, "0")}` : ""}`;
 }
 
 function meet(one: MailTime, other: MailTime, deviceZone: string): boolean {

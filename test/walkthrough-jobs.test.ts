@@ -36,3 +36,18 @@ test("a company beside the title is read when the posting speaks of it", () => {
   const team = ["Product Manager - Payments", "London", "Requirements", "- 3 years of Payments work"].join("\n");
   assert.equal(readJdTextHints(team).company, undefined);
 });
+
+test("a team, a skill or a town beside the title is no company, however the posting speaks of it", () => {
+  const read = (beside: string, said: string) =>
+    readJdTextHints([`Backend Engineer - ${beside}`, said, "Requirements", "- 3 years of backend work", "- SQL"].join("\n")).company;
+  for (const [beside, said] of [
+    ["Python", "We build payments. Python is our main language."], ["Python", "Python is a must for this role."],
+    ["Growth", "At Growth, we own activation."], ["Payments", "Join Payments and rebuild our checkout."],
+    ["Growth Team", "Growth Team is a group of twelve."], ["Berlin", "Berlin is our headquarters."], ["Berlin", "Join us at Berlin or Munich."],
+    ["Kubernetes", "Kubernetes runs all of our services."], ["Contract", "Contract is six months."], ["Remote", "Remote is fine."],
+  ] as const) assert.equal(read(beside, said), undefined, `${beside}: ${said}`);
+  for (const [beside, said] of [
+    ["Monzo", "Monzo is a bank that lives on your phone."], ["Fernway", "Fernway was founded in 2015."],
+    ["Fernway", "At Fernway, we help people move house."], ["Fernway", "Join Fernway and help people move house."],
+  ] as const) assert.equal(read(beside, said), beside, `${beside}: ${said}`);
+});
