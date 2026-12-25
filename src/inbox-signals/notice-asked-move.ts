@@ -22,13 +22,17 @@ export interface AskedMove {
 }
 
 const SENTENCE = /(?:[^。！!\n.?？]|\.(?!\s))+[?？]?/gu;
-const ZH_ASK = /能不能|能否|可不可以|可否|是否(?:可以|方便|能)|(?:可以|行|方便|合适|OK)[^。？?]{0,30}(?:吗|么|嘛)|您看|你看|哪(?:天|个时间)(?:可以|方便|合适)|行不行|好不好/iu;
+const ZH_ASK = /能不能|(?<!不)能[^，,。？?]{0,20}(?:吗|么|嘛|不(?=\s*[？?]?$))|能否|可不可以|可否|是否(?:可以|方便|能)|(?:可以|行|方便|合适|OK)[^。？?]{0,30}(?:吗|么|嘛)|您看|你看|哪(?:天|个时间)(?:可以|方便|合适)|行不行|好不好/iu;
 /** The last words before the time that is asked for. */
 const ZH_TO = /(?:提前|推迟|推后|延后|延期|改期|改|挪|调整|调|换|移|推)(?:一下)?(?:时间)?(?:到|至|成|为|在)/u;
 const EN_ASK = /\b(?:could|can|may|would|shall|is it possible|are you able|any chance)\b[^?]*?\b(?:push|move|mov|reschedul\w*|bring|change|shift|postpone)\b[^?]*?\b(?:to|until)\b/iu;
+/** "Could you do 4pm instead of 2pm on Dec 30?": here the time that is set comes last. */
+const EN_INSTEAD = /\b(?:could|can|would|will|are|is|does|do|(?:how|what) about)\b[^?]*?\binstead\b(?: of\b)?/iu;
 /** What the user wrote, and what is only offered in case. */
-const OWN_WISH = /我(?:能不能|能否|可不可以|可否|可以|想)|\b(?:can|could|may) I\b/iu;
+const OWN_WISH = /我(?:能|可不可以|可否|可以|想)|\b(?:can|could|may) I\b/iu;
 const IN_CASE = /如(?:果|需|有)|若|\b(?:if|should you|unless)\b/iu;
+/** Nobody is asked to come at four in the morning. */
+const [DAY_FROM, DAY_UNTIL] = [8 * 60, 20 * 60];
 /** Other things than the interview move too. */
 const OTHER = /截止|结果|反馈|入职|到岗|报到|提交|宣讲|到场|到达|签到|午餐|午饭|聚餐|薪[资酬]|\b(?:deadline|start date|results?|submission|onboarding|arrival|arrive|check[- ]?in|lunch|dinner|salary)\b/iu;
 const WORK = /面试|笔试|测评|面谈|[一二三四五初终群单]面|招聘|应聘|岗位|\bHR\b|\binterview\w*\b|\bassessment\b/iu;
@@ -47,7 +51,8 @@ export function readAskedMove(
     const plain = blankHowTo(simplified(plainTimeText(sentence)));
     const english = EN_ASK.exec(plain);
     const chinese = ZH_ASK.test(plain) ? ZH_TO.exec(plain) : null;
-    const marker = english ?? chinese;
+    const swapped = english ? null : EN_INSTEAD.exec(plain);
+    const marker = english ?? swapped ?? chinese;
     if (!marker || OWN_WISH.test(plain) || IN_CASE.test(plain) || OTHER.test(plain)) {
       before = [...before, ...mentions(plain, { sent, bodyStart: 0 })];
       continue;
@@ -58,7 +63,7 @@ export function readAskedMove(
     // "from 11am to 2pm" is no range here; the mark keeps every position.
     const text = english ? `${plain.slice(0, split - 3)};${plain.slice(split - 2)}` : plain;
     const all = mentions(text.slice(0, split) + sharedHalf(text.slice(split)), { sent, bodyStart: 0 });
-    const after = all.filter((item) => item.head >= split - 2);
+    const after = all.filter((item) => swapped ? item.end <= split : item.head >= split - 2);
     const old = all.filter((item) => !after.includes(item));
     return askedFrom(old.length ? old : before, after, sentence);
   }
@@ -80,8 +85,9 @@ function askedFrom(
   let day: string | null = days[0] ?? null;
   const proposed = after.map((item): AskedTime => {
     day = item.days[0] ?? day;
-    // Morning or afternoon not said: the user fills it in.
-    return { day, minutes: item.minutes?.length === 1 ? item.minutes[0]! : null };
+    // Morning or afternoon not said: only one of them can be meant, or the user fills it in.
+    const hours = item.minutes?.length === 2 ? item.minutes.filter((at) => at >= DAY_FROM && at <= DAY_UNTIL) : item.minutes;
+    return { day, minutes: hours?.length === 1 ? hours[0]! : null };
   });
   const same = (time: AskedTime): boolean => time.day === (days[0] ?? null) && from.minutes?.length === 1 && time.minutes === from.minutes[0];
   const news = proposed.filter((time) => (time.day || time.minutes !== null) && !same(time));

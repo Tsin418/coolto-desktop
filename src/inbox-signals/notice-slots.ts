@@ -42,7 +42,7 @@ const LONGEST = 6_000;
 const WORK = /面试|初试|复试|面谈|[一二三四初终群单]面|技术面|HR面|笔试|测评|招聘|应聘|岗位|职位|\bHR\b|\binterview\w*\b|\bassessment\b|\brecruit\w*\b|\bhiring\b/iu;
 /** Events an applicant can visit, and lessons about interviews. */
 const EVENT = /课程|培训班|辅导|训练营|宣讲会|双选会|招聘会|直播|开放日|\b(?:career fair|info(?:rmation)? session|webinar|open day)\b/iu;
-const BOOKING = /预约|场次|选择|挑选|\b(?:book|schedul\w*|pick|choose|select|slots?|availability)\b|calendly|cal\.com/iu;
+const BOOKING = /预约|场次|选择|挑选|重新(?:选|约|定)|选(?:一?个)?(?:新的?|合适的?|方便的?)?时间|\b(?:book|schedul\w*|pick|choose|select|slots?|availability)\b|calendly|cal\.com/iu;
 const MEETING = /\/\/(?:meeting\.tencent|[\w.]*zoom\.us\/(?:j|my)\/|teams\.(?:microsoft|live)\.com\/(?:l\/)?meet|meet\.google|vc\.feishu|[\w.]*webex\.com\/(?:meet|join))/iu;
 const SITE = /官网|介绍|简介|主页|\b(?:website|about us|careers?(?: page)?)\b/iu;
 const LINKS = /https:\/\/[^\s<>"'，。；、（）()【】《》]+/giu;

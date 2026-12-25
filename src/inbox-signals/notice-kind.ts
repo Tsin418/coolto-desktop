@@ -76,6 +76,11 @@ const HELP = /[，,]\s*(?:如|若)(?:果)?[您你]?[^，,]{0,24}(?:问题|疑问
 const LATER_WORD = /[，,]\s*(?:后续|之后|届时)?(?:如|若)(?:果)?有[^，,]{0,12}(?:安排|进展|消息|机会)[^，,]*(?:联系|通知|告知)[^，,]*$/u;
 /** "取消线上形式" or "取消…时间不变" drops a way of holding it, not the interview. */
 const STILL_ON = /取消(?:了)?(?:原定的?)?(?:线上|线下|视频|现场|电话)(?:面试)?的?(?:形式|方式|环节)|时间(?:保持|仍然?)?不变/u;
+/** "另一位候选人的面试取消了，您的面试仍在…", "the parking is cancelled, the interview is unchanged": something else is off. */
+const TAKES_PLACE = new RegExp([
+  "(?:面试|笔试|测评|初试|复试|[一二三四终群]面)[^，,。；;\\n]{0,8}(?:(?:仍|依然|依旧|还是)(?![^，,。；;\\n]{0,6}取消)|(?<!不再|无法|不能|未能|难以|没法|不会)(?:照常|照旧|如期)|不变|不受影响|不取消)",
+  "\\b(?:interview|assessment)\\b[^.,;\\n]{0,24}\\b(?:still (?:on|stands?|happening|taking place|going ahead)|unchanged|unaffected|not affected)\\b",
+].join("|"), "iu");
 /** "…，请回复是否参加": the time stands, only the answer is open. "是否方便" asks about the time itself. */
 const RSVP = /[，,]\s*(?:请|烦请|麻烦|收到后?请?|需)(?![^，,]*(?:时间|方便))[^，,]{0,80}(?:回复|告知|确认|反馈)[^，,]{0,8}是否(?:能够?|可以|会)?(?:按时|准时|如期)?(?:参加|出席|到场|参与)[^，,]*$/u;
 /** "请在12月27日前确认，否则视为放弃" makes no condition of what was said before it. */
@@ -109,7 +114,7 @@ export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean,
   if (answers[0] === "canceled") {
     if (moved) return "changed";
     // Another event is off, or "邀请您参加面试，原定的笔试取消": the interview takes place.
-    if (!interview && !test) return null;
+    if (!interview && !test || says(TAKES_PLACE)) return null;
     return timed && says(CHANGED) || interview && test ? null : "canceled";
   }
   if (answers[0]) return timed ? null : answers[0];

@@ -94,3 +94,45 @@ test("after a move is saved the reply that is owed agrees to the new time, typed
   assert.deepEqual([request.kind, request.proposed?.moving, request.proposed?.start],
     ["confirm", "agree", new Date("2026-12-31T10:00").getTime()]);
 });
+
+test("something else that is off calls no interview off that still stands", async () => {
+  for (const text of [
+    "云帆科技：另一位候选人的面试取消了，您的面试仍在12月30日14:00。",
+    "云帆科技: The parking reservation for your interview on Dec 30 at 2pm has been cancelled; the interview itself is unchanged.",
+    "云帆科技：12月30日的笔试取消，面试照常进行。",
+  ]) {
+    const { notices, rounds } = await world();
+    const view = await notices.check({ text });
+    assert.equal(view.recognized && Boolean(view.update), false, text);
+    assert.deepEqual(await rounds(), [TALK], text);
+  }
+});
+
+test("an interview that cannot take place as planned is still called off", async () => {
+  const { notices, rounds, save } = await world();
+  await save(await notices.check({ text: "云帆科技：因天气原因，12月30日的面试无法如期举行，现取消，敬请谅解。" }));
+  assert.deepEqual(await rounds(), [[1, "canceled", "2026-12-30T06:00:00.000Z"]]);
+});
+
+test("a cancellation with a page to choose a new time on is read in everyday words too", async () => {
+  const { notices, rounds, tasks, save } = await world();
+  await save(await notices.check({ text: "云帆科技：面试官临时出差，12月30日14:00的面试先取消，您可以在 https://hr.yunfan.example/s/9 重新选时间。" }));
+  assert.deepEqual(await rounds(), [[1, "canceled", "2026-12-30T06:00:00.000Z"]]);
+  assert.deepEqual(await tasks(), [["选面试时间", "scheduled"]]);
+});
+
+test("the usual ways to ask for another time list that time", () => {
+  const cases: [string, Array<[string | null, number | null]>][] = [
+    ["不好意思，30号下午两点能改到四点吗？", [["2026-12-30", 960]]],
+    ["我们能把面试从30号下午两点提前到上午十点吗？", [["2026-12-30", 600]]],
+    ["Would you be able to do 4pm instead of 2pm on Dec 30 for your interview?", [["2026-12-30", 960]]],
+    ["Could you do Dec 31 at 10am or 11am instead?", [["2026-12-31", 600], ["2026-12-31", 660]]],
+  ];
+  for (const [text, want] of cases) {
+    const asked = readAskedMove(text, { now: NOW, deviceZone: "Asia/Shanghai", pasted: true });
+    assert.deepEqual(asked?.proposed.map(({ day, minutes }) => [day, minutes]), want, text);
+  }
+  for (const text of ["您好，我能改到31号下午三点吗？", "这个岗位能提前到1月5日入职吗？"]) {
+    assert.equal(readAskedMove(text, { now: NOW, deviceZone: "Asia/Shanghai", pasted: true }), null, text);
+  }
+});
