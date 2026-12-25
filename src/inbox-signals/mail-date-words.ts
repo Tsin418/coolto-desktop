@@ -30,7 +30,7 @@ const PATTERNS: readonly [RegExp, (match: RegExpExecArray, sent: string) => stri
   [/(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})(?:\s*[日号])?(?!\d)/gu, (match, sent) => yearless(match[1], match[2], sent)],
   [/(?<!\d|\d[/.-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?!\d)/gu,
     (match) => [...day(match[3], match[1], match[2]), ...day(match[3], match[2], match[1])]],
-  [new RegExp(`\\b(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d|:|\\.\\d|\\s*[ap]\\.?m)(?:,?\\s+(\\d{4})(?!\\d))?`, "gu"),
+  [new RegExp(`\\b(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d|:\\d|\\.\\d|\\s*[ap]\\.?m)(?:,?\\s+(\\d{4})(?!\\d))?`, "gu"),
     (match, sent) => named(match[1]!, match[2], match[3], sent)],
   [new RegExp(`(?<![\\d:])(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH})\\b\\.?(?:,?\\s+(\\d{4})(?!\\d))?`, "gu"),
     (match, sent) => named(match[2]!, match[1], match[3], sent)],

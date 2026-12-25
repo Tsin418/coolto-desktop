@@ -60,6 +60,8 @@ export type MailUpdateNote =
   | "zone_not_stated" | "time_passed" | "company_not_named" | "several_applications"
   /** The Agent kept a time the host reads differently in the mail. */
   | "time_differs" | "place_not_in_mail" | "not_compared"
+  /** The words ask the user to pick a time. */
+  | "time_not_set"
   | "weekday_differs" | "date_unclear" | "clock_unclear" | "zone_unclear" | "several_times"
   /** "Tomorrow" in a message that does not say when it was sent. */
   | "day_from_today"

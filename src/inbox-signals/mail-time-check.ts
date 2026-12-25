@@ -4,6 +4,9 @@ import { addDays } from "./mail-date-words.js";
 import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-times.js";
 import type { MailUpdateNote } from "./mail-update-types.js";
 import { instantsIn, readZoneWords } from "./mail-zone-words.js";
+import { blankHowTo } from "./notice-how-to.js";
+import { asksToChoose, isOpenSpan } from "./notice-slot-words.js";
+import { simplified } from "./simplified-text.js";
 
 export interface MailTimeCheck {
   /** Why the value cannot come from these words; null when it fits or the words cannot be read. */
@@ -13,7 +16,10 @@ export interface MailTimeCheck {
   zoneStated: boolean;
   /** Minutes of a written range such as 14:00-15:00. */
   duration: number | null;
+  /** The words ask the user to pick the time, so none is settled yet. */
+  open?: boolean;
 }
+export const TIME_NOT_SET = "原文是在让你选时间（或只给了一段时间），面试时间还没定下来，请先问用户选哪个";
 export interface MailTimeInput {
   source: string;
   /** The words the time was read from; without them it is any time of the newest mail. */
@@ -79,8 +85,13 @@ export function checkMailTime(input: MailTimeInput): MailTimeCheck {
   const match = matches.find((item) => !item.ends) ?? matches[0]!;
   const others = all.filter((item) => item.index >= bodyStart &&
     item.minutes && !item.deadline && !item.ends && item.days.some((day) => day >= sent));
+  const duration = match.duration ?? durationToEnd(match, all);
+  const body = plain.slice(place.segment.bodyStart, place.segment.end);
+  // Kept apart from `problem`: the time was read right, but the user has yet to pick it.
+  const open = input.kind === "event" && (asksToChoose(blankHowTo(simplified(body))) ||
+    !/笔试|测评|assessment/iu.test(body) && isOpenSpan(duration, body));
   return {
-    problem: null, duration: match.duration ?? durationToEnd(match, all), zoneStated: match.zone !== null,
+    problem: null, duration, zoneStated: match.zone !== null, ...open ? { open } : {},
     notes: input.kind === "event" ? doubts(match, others, input, wall) : [],
   };
 }

@@ -26,6 +26,7 @@ const CHINESE_NUMBERS = new RegExp(
   `[${NUMERAL}]+(?=\\s*[年月日号])(?<!(?:周|星期|礼拜)[一二三四五六])|` +
   `(?<=(?:[上下中]午|午后|凌晨|傍晚|清晨|[早晚]上|早晨|[今明][早晚天]|[日号)]|(?:周|星期|礼拜)[一二三四五六日天])\\s?)[${NUMERAL}]+(?=\\s*[点时])|` +
   `(?<=(?:改|调整|变更|推迟|提前|延期|延后|挪|移|推)[到至为成]\\s?)[${NUMERAL}]+(?=\\s*点(?!\\s*[的点儿]))|` +
+  `(?<=[点时]半?\\s?[到至~—-]\\s?)[${NUMERAL}]+(?=\\s*[点时])|` +
   `(?<=[点时])[${NUMERAL}]+(?=\\s*分)`, "gu",
 );
 
@@ -101,6 +102,9 @@ function dateFor(
   const after = dates.find((item) => item.index >= clock.end);
   // "10:30 on 5 January": the date follows, unless this clock already belongs to one before it.
   const follows = after && after.index - clock.end <= 12 && DATE_AFTER.test(text.slice(clock.end, after.index));
+  // "Dec 28 at 10:00 AM, Dec 29 at 2:00 PM": the date written right before the clock is its own.
+  const tight = before && before.end > previousEnd && /^\s*(?:at|@)\s*$/iu.test(text.slice(before.end, clock.index));
+  if (tight) return before;
   const farther = follows && before && clock.index - before.end > after.index - clock.end;
   if (before && (!follows || before.end > previousEnd) && !farther && clock.index - before.end <= 80 &&
       (text.slice(before.end, clock.index).match(/\n/gu)?.length ?? 0) <= 4) return before;

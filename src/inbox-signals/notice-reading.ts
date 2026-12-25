@@ -3,7 +3,6 @@ import { looksLikeBulkMail } from "./mail-security.js";
 import { mailSegments } from "./mail-segments.js";
 import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-times.js";
 import type { MailInterviewInput, MailUpdateInput, NewApplicationNames } from "./mail-update-types.js";
-import { instantsIn } from "./mail-zone-words.js";
 import { chatText } from "./notice-chat-heads.js";
 import { countedDeadline } from "./notice-counted.js";
 import { deadlineTitle, type NoticeLanguage } from "./notice-deadline.js";
@@ -14,10 +13,12 @@ import { noticeNames } from "./notice-names.js";
 import { isCalledOff, isCanceledForSure, isReopened, isSettled } from "./notice-settled.js";
 import { evidence, partialNotice, type PartialNotice } from "./notice-partial.js";
 import { noticeShifts } from "./notice-shift.js";
+import { asksToChoose, isOpenSpan } from "./notice-slot-words.js";
+import { instantsIn } from "./mail-zone-words.js";
 import { simplified } from "./simplified-text.js";
 
 /** Why a notice goes to the Agent: what it says, or when, is not certain enough to save. */
-export type NoticeDoubt = "kind" | "time" | "length" | "round" | MoveDoubt;
+export type NoticeDoubt = "kind" | "time" | "length" | "round" | "choose" | MoveDoubt;
 
 export interface NoticeReading {
   /** The update but for the application it belongs to; null when there is a doubt. */
@@ -148,6 +149,8 @@ export function readNotice(
   const startsAt = move ? move.startsAt : wallTimes(event!)[0]!;
   const extras = partial.interview;
   const duration = event?.duration ?? extras.durationMinutes;
+  // "哪个时间方便", "pick a slot", "9:00-17:00": the interview waits for the user to say when.
+  if (asksToChoose(said) || about.test !== true && isOpenSpan(event?.duration, body)) return unsure("choose");
   const interview: MailInterviewInput = {
     ...startsAt ? { startsAt } : {}, timeQuote, ...zone,
     ...extras, ...duration ? { durationMinutes: duration } : {},
@@ -178,7 +181,11 @@ function onlyTime(events: readonly MailTime[]): MailTime | null {
 function zoneFields(time: MailTime, deviceZone: string): Pick<MailInterviewInput, "timezone" | "timezoneQuote"> | null {
   if (!time.zone) return {};
   const { meaning, words } = time.zone;
-  if (meaning.zones.length === 1 && meaning.offsets.length <= 1) return { timezone: meaning.zones[0]!, timezoneQuote: words };
+  // "14:00 CET" in summer is one of two times; the user says which.
+  if (meaning.zones.length === 1 && meaning.offsets.length <= 1) {
+    return wallTimes(time).every((wall) => instantsIn(wall, meaning).length === 1)
+      ? { timezone: meaning.zones[0]!, timezoneQuote: words } : null;
+  }
   const here = wallTimes(time).every((wall) =>
     instantsIn(wall, meaning).every((instant) => instant === resolveInstant(wall, deviceZone)));
   return meaning.zones.length === 0 && time.minutes && here ? { timezone: deviceZone, timezoneQuote: words } : null;

@@ -1,7 +1,7 @@
 import type { InterviewInput, InterviewRound, InterviewStatus } from "../tracker/child-types.js";
 import { isNamedTimeZone, resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
 import { readCalendarInviteStarts } from "./calendar-invite.js";
-import { checkMailTime } from "./mail-time-check.js";
+import { checkMailTime, TIME_NOT_SET } from "./mail-time-check.js";
 import { nextInterviewRound } from "./mail-tracker-rules.js";
 import { requireQuote } from "./mail-update-evidence.js";
 import type { MailUpdateInput, MailUpdateNote } from "./mail-update-types.js";
@@ -77,12 +77,13 @@ function mailTime(
     throw new Error("原文没有写明时区时不要猜 timezone 或时差；有写明时用 timezoneQuote 逐字给出原文");
   }
   // An invitation is exact; the words around it only add the length.
-  const differs = invited ? false : input.disputed(check.problem, `${timezone} ${startsAt} ${value.timeQuote}`);
+  const doubted = check.problem ?? (check.open ? TIME_NOT_SET : null);
+  const differs = invited ? false : input.disputed(doubted, `${timezone} ${startsAt} ${value.timeQuote}`);
   return {
     scheduledAt: startsAt.trim(), timezone, duration: check.duration,
     notes: [
       ...zoneKnown ? [] : ["zone_not_stated" as const],
-      ...differs ? ["time_differs" as const] : [],
+      ...differs ? [check.open ? "time_not_set" as const : "time_differs" as const] : [],
       ...invited ? [] : check.notes,
       ...instant < input.now && input.status === "scheduled" ? ["time_passed" as const] : [],
     ],
