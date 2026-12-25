@@ -41,9 +41,12 @@ export interface NoticeSlotOption {
   clash?: { company: string; at: string; overlaps: boolean };
 }
 
-/** The message leaves the time to the user: times to pick from, or a page to book on. */
+/** The message leaves the time to the user: times to pick from, a page to book on, or a move the other side asks for. */
 export interface NoticeChooseView {
-  kind: "times" | "window" | "zone" | "link";
+  kind: "times" | "window" | "zone" | "link" | "move";
+  /** Of a move: the saved time, which stays until the user agrees; and the days asked for without a clock. */
+  current?: string;
+  days?: string[];
   options: NoticeSlotOption[];
   /** The spans the employer named, when the options are hours taken from them. */
   spans: { from: string; to: string }[];

@@ -25,7 +25,7 @@ defineEmits<{
   choose: [value: string]; rename: [field: "companyName" | "roleName", value: string]; pick: [value: string];
   time: [field: "as" | "at", value: string];
   cancel: [value: string];
-  reply: [option: NoticeSlotOption | undefined];
+  reply: [option: NoticeSlotOption | undefined, keep?: boolean];
 }>();
 
 /** A saved time that the notice replaces, as "old → new". */
@@ -61,7 +61,9 @@ const canReply = computed(() => Boolean(props.choice) && props.choice !== NEW_AP
 /** Where every offered time is in the list, a field to type one in only repeats it. */
 const typing = computed(() => {
   const { choose } = props.view;
-  return !choose || Boolean(choose.link) || choose.unreadable || choose.spans.length > 0 || choose.options.length === 0;
+  // The days of a move have their own fields.
+  return !choose || Boolean(choose.link) || choose.unreadable || choose.spans.length > 0 ||
+    choose.options.length === 0 && !choose.days?.length;
 });
 const unnamed = computed(() => props.choice === NEW_APPLICATION && !(props.companyName.trim() && props.roleName.trim()));
 const stillToDo = computed(() => !props.choice ? "对照原文选好投递、填上时间，就能保存。"
@@ -97,7 +99,7 @@ const options = computed(() => [
     </div>
     <p v-if="unnamed && !manual">{{ $t('填上公司和岗位名就能保存') }}</p>
     <NoticeSlotPick v-if="view.choose" :choose="view.choose" :picked="manualAt" :disabled="disabled" :can-reply="canReply"
-      @pick="$emit('time', 'at', $event)" @reply="$emit('reply', $event)" />
+      @pick="$emit('time', 'at', $event)" @reply="(option, keep) => $emit('reply', option, keep)" />
     <NoticeManualTime v-if="manual && typing" :manual="manual" :as="manualAs" :at="manualAt" :disabled="disabled"
       @time="(field, value) => $emit('time', field, value)" />
     <NoticeCallOff v-if="view.callOff" :off="view.callOff" :disabled="disabled" @cancel="$emit('cancel', $event)" />
