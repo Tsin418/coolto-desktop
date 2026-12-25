@@ -34,7 +34,7 @@ export function pinnedHttpsFetch(
   });
 }
 
-function pinnedLookup(addresses: readonly string[]): NonNullable<RequestOptions["lookup"]> {
+export function pinnedLookup(addresses: readonly string[]): NonNullable<RequestOptions["lookup"]> {
   const records = addresses.map((address) => ({ address, family: isIP(address) }));
   return (_hostname, options, callback) => {
     const usable = records.filter((record) => !options.family || record.family === options.family);

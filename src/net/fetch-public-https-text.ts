@@ -123,9 +123,9 @@ function unreadableReason(response: Response): string | undefined {
   return undefined;
 }
 
-async function resolvePublicAddresses(
+export async function resolvePublicAddresses(
   hostname: string,
-  lookup: PublicHttpsLookup,
+  lookup: PublicHttpsLookup = defaultLookup,
 ): Promise<string[]> {
   const host = hostname.replace(/^\[|\]$/g, "");
   if (isIP(host)) {

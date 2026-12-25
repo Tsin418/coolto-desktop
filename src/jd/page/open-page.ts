@@ -71,7 +71,7 @@ function described(link: JobPageLink, shown: PageLink | undefined): OpenPageLink
   };
 }
 
-function pageOf(snapshot: PageSnapshot, links: readonly PageLink[]): { page: HtmlPage; url: URL } | undefined {
+export function pageOf(snapshot: PageSnapshot, links: readonly PageLink[]): { page: HtmlPage; url: URL } | undefined {
   let url: URL;
   try { url = new URL(snapshot.url); } catch { return undefined; }
   if (!/^https?:$/u.test(url.protocol)) return undefined;
