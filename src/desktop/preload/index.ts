@@ -165,6 +165,7 @@ const api: DesktopApi = {
     readMailFile: (bytes) => ipcRenderer.invoke("mail-connections:read-mail-file", bytes),
     checkNotice: (request) => ipcRenderer.invoke("mail-connections:check-notice", request),
     saveNotice: (updateId, offer) => ipcRenderer.invoke("mail-connections:save-notice", updateId, offer),
+    undoNotice: (undoId) => ipcRenderer.invoke("mail-connections:undo-notice", undoId),
   },
   mailboxes: mailboxesPreloadApi,
   calendar: calendarPreloadApi,

@@ -19,6 +19,7 @@ import { pasteMessages } from "./catalog-paste.js";
 import { walkMessages } from "./catalog-walk.js";
 import { leftoverMessages } from "./catalog-leftovers.js";
 import { rescheduleMessages } from "./catalog-reschedule.js";
+import { noticeUndoMessages } from "./catalog-notice-undo.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -43,4 +44,5 @@ export const mainlineMessages: Record<string, string> = {
   ...walkMessages,
   ...leftoverMessages,
   ...rescheduleMessages,
+  ...noticeUndoMessages,
 };

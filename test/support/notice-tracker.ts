@@ -3,6 +3,7 @@ import { JdSyncStore } from "../../src/desktop/main/jd-library/jd-sync-store.js"
 import { MailTrackerUpdateService } from "../../src/desktop/main/mail-connections/mail-tracker-update-service.js";
 import { NoticeCheckService } from "../../src/desktop/main/mail-connections/notice-check-service.js";
 import { noticeApplicationWriter } from "../../src/desktop/main/mail-connections/notice-application-writer.js";
+import { NoticeUndo } from "../../src/desktop/main/mail-connections/notice-undo.js";
 import { TrackerChatRecords } from "../../src/desktop/main/mail-connections/tracker-chat-records.js";
 import { InterviewProposalService } from "../../src/desktop/main/tracker/interview-proposal-service.js";
 import { InterviewSyncStore } from "../../src/desktop/main/tracker/interview-sync-store.js";
@@ -66,13 +67,14 @@ export async function noticeTracker(texts: string[], options: { now?: number; la
 export async function noticeDialog(texts: string[] = []) {
   const tracker = await noticeTracker(texts);
   const { interviews, reminders, jobs } = tracker;
+  const statusEvents = (id: string) => new StatusEventReader(tracker.store).list(id);
   const open = (applications: ApplicationSyncStore, now = () => NOW) => new NoticeCheckService({
     applications, interviews, deviceZone: ZONE, now,
     interviewProposals: new InterviewProposalService(interviews), reminderProposals: new ReminderProposalService(reminders),
     newApplications: noticeApplicationWriter({ jobs, applications }),
-    statusEvents: (id) => new StatusEventReader(tracker.store).list(id),
+    statusEvents, undo: new NoticeUndo(tracker.store, applications),
   });
-  return { ...tracker, notices: open(tracker.applications), open };
+  return { ...tracker, notices: open(tracker.applications), open, statusEvents };
 }
 
 export function cardOf(view: MailUpdateView) {

@@ -12,7 +12,7 @@ import type { ApplicationStatusEvent, InterviewRound } from "../../../tracker/ch
 import { emptyOffer, type ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import type {
-  NoticeApplicationView, NoticeCheckRequest, NoticeCheckView, NoticeSaveResult, NoticeTarget,
+  NoticeApplicationView, NoticeCheckRequest, NoticeCheckView, NoticeSaveResult, NoticeTarget, NoticeUndoResult,
 } from "../../shared/types/notices.js";
 import type { JdReader, JdWriter } from "../../../api/types.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
@@ -20,6 +20,7 @@ import { hostLanguage } from "../host-language.js";
 import type { ApplicationTrackerDetailService } from "../tracker/application-tracker-detail-service.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
 import { alreadyRecorded } from "./notice-known.js";
+import { NoticeUndo } from "./notice-undo.js";
 import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-tracker-update-service.js";
 import { asNewInterview, updateForRounds, type RoundContext, type RoundPlan } from "./notice-round.js";
 import { roundChoices } from "./notice-round-choices.js";
@@ -41,6 +42,7 @@ export class NoticeCheckService {
 
   public constructor(private readonly source: Omit<MailTrackerUpdateSource, "userTexts"> & {
     statusEvents?(applicationId: string): Promise<ApplicationStatusEvent[]>;
+    undo?: NoticeUndo;
   }) {}
 
   /** `receivedAt`: the text is a mail found in a mailbox, which may be one that was checked before. */
@@ -67,7 +69,10 @@ export class NoticeCheckService {
       reminders: (id) => this.source.reminderProposals.list(id), interviews: (id) => this.source.interviews.list(id),
       events: async (id) => await this.source.statusEvents?.(id) ?? [],
     })) return { ...base, update: null, problem: null, known: true };
-    const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
+    const { undo } = this.source;
+    const service = new MailTrackerUpdateService({
+      ...this.source, userTexts: () => [text], pasted: true, ...undo ? { observe: (id) => undo.observe(id) } : {},
+    });
     try {
       const { input, plan } = await this.#inputFor(reading, target, service.references, round, receivedAt);
       const pick = plan.pick ? { pick: roundChoices(plan.pick, reading, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
@@ -98,7 +103,13 @@ export class NoticeCheckService {
   public async save(updateId: string, offer?: ApplicationOffer): Promise<NoticeSaveResult> {
     if (!this.#latest) throw new Error("确认内容已失效，请重新检查");
     const { applicationId, companyName, roleName } = await this.#latest.execute(updateId, offer?.replyBy, offer);
-    return { applicationId: applicationId!, companyName, roleName };
+    return { applicationId: applicationId!, companyName, roleName, ...this.source.undo?.has(updateId) ? { undoId: updateId } : {} };
+  }
+
+  public async undo(undoId: string): Promise<NoticeUndoResult> {
+    const result = await this.source.undo?.undo(undoId) ?? { status: "gone" as const };
+    if (result.status === "undone") this.#latest?.forget(undoId);
+    return result;
   }
 
   /** No input while the user has to say which saved round it is, or when no time can be told. */
@@ -132,10 +143,13 @@ export class NoticeCheckService {
 
 export function noticeCheckService(stores: Omit<MailTrackerUpdateSource, "userTexts" | "newApplications" | "deviceZone" | "applications"> & {
   applications: ApplicationSyncStore; jds: JdReader & JdWriter; trackerDetail?: Pick<ApplicationTrackerDetailService, "get">;
+  /** Left out where nothing is saved, as by the look into the mailboxes. */
+  syncStore?: ConstructorParameters<typeof NoticeUndo>[0];
 }): NoticeCheckService {
-  const { trackerDetail } = stores;
+  const { trackerDetail, syncStore } = stores;
   return new NoticeCheckService({
     ...stores, ...trackerDetail ? { statusEvents: async (id) => (await trackerDetail.get(id)).statusEvents } : {},
+    ...syncStore ? { undo: new NoticeUndo(syncStore, stores.applications) } : {},
     newApplications: noticeApplicationWriter({ jobs: stores.jds, applications: stores.applications }),
     deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });

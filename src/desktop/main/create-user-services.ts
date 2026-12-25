@@ -207,7 +207,7 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       preferenceProposals,
       ...tracker,
       mailConnections,
-      notices: noticeCheckService({ applications, interviews, interviewProposals, reminderProposals, jds }),
+      notices: noticeCheckService({ applications, interviews, interviewProposals, reminderProposals, jds, syncStore }),
       onboarding,
       onboardingBrowser,
       material,

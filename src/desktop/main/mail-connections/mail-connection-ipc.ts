@@ -13,6 +13,7 @@ export const MAIL_CONNECTION_IPC_CHANNELS = [
   "mail-connections:connect", "mail-connections:disconnect",
   "mail-connections:cancel-connect", "mail-connections:save-client", "mail-connections:remove-client",
   "mail-connections:read-mail-file", "mail-connections:check-notice", "mail-connections:save-notice",
+  "mail-connections:undo-notice",
 ] as const;
 
 export function registerMailConnectionIpc(
@@ -58,6 +59,8 @@ export function registerMailConnectionIpc(
   ipcMain.handle("mail-connections:save-notice", async (_event, value: unknown, offer: unknown) =>
     (await services()).notices.save(requiredId(value, "updateId"),
       offer === undefined || offer === null ? undefined : parseOffer(offer)));
+  ipcMain.handle("mail-connections:undo-notice", async (_event, value: unknown) =>
+    (await services()).notices.undo(requiredId(value, "undoId")));
 }
 
 const MAX_NOTICE_LENGTH = 200_000;

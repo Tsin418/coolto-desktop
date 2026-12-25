@@ -46,6 +46,12 @@ export class StagedWrites {
     return [...staged.map((item) => structuredClone(item)), ...saved.filter((item) => !ids.has(item.entityId))];
   }
 
+  /** Each record that is written here: as it is saved now, and as it will be. */
+  public changes(): { before: LocalEntity | undefined; after: LocalEntity }[] {
+    return [...this.#records.values()].map(({ entity }) =>
+      ({ before: this.saved(entity.entityType, entity.entityId), after: structuredClone(entity) }));
+  }
+
   /** Throws when somebody else wrote one of these records meanwhile. */
   public assertUntouched(): void {
     for (const { entity, base } of this.#records.values()) {

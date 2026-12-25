@@ -65,6 +65,8 @@ export interface MailboxesDesktopApi {
   text(id: string): Promise<string>;
   /** Saved, or no notice at all: it does not come back. */
   dismiss(id: string): Promise<void>;
+  /** The save of this one was taken back: it is on the list again. */
+  restore(id: string): Promise<void>;
   onChanged(listener: () => void): () => void;
   /** A notification of the system was clicked. */
   onOpen(listener: () => void): () => void;

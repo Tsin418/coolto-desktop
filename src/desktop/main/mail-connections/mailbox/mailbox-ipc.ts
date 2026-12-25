@@ -9,7 +9,7 @@ import type { MailboxWatch } from "./mailbox-watch.js";
 
 export const MAILBOX_IPC_CHANNELS = [
   "mailboxes:state", "mailboxes:connect", "mailboxes:cancel-connect", "mailboxes:check", "mailboxes:disconnect",
-  "mailboxes:set-notify", "mailboxes:found", "mailboxes:text", "mailboxes:dismiss",
+  "mailboxes:set-notify", "mailboxes:found", "mailboxes:text", "mailboxes:dismiss", "mailboxes:restore",
 ] as const;
 
 /** A mailbox is due every 20 minutes; looking for due ones more often catches up after a sleep. */
@@ -40,6 +40,7 @@ export function registerMailboxIpc(ipcMain: IpcMain, window: BrowserWindow, serv
   ipcMain.handle("mailboxes:found", async () => (await watch()).found());
   ipcMain.handle("mailboxes:text", async (_event, id: unknown) => (await watch()).text(requiredId(id, "id")));
   ipcMain.handle("mailboxes:dismiss", async (_event, id: unknown) => (await watch()).dismiss(requiredId(id, "id")));
+  ipcMain.handle("mailboxes:restore", async (_event, id: unknown) => (await watch()).restore(requiredId(id, "id")));
 
   scheduleChecks(window, () => { void watch().then((current) => current.checkDue()).catch(() => undefined); }, LOOK_FOR_DUE_MS);
   window.once("closed", () => made?.watch.close());

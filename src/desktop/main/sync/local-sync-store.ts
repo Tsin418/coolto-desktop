@@ -131,6 +131,9 @@ export class LocalSyncStore {
     return result;
   }
 
+  /** What the `atomically` in progress is about to change; nothing outside of one. */
+  public pendingChanges() { return this.#staged()?.changes() ?? []; }
+
   public resolveCreateIdentity(
     entityType: SyncEntityType,
     idempotencyKey: string,

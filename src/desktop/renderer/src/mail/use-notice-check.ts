@@ -108,9 +108,11 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   }
 
   const withTerms = (): boolean => Boolean(view.value?.recognized && view.value.offer && offer.value);
+  /** Reads the same text again, such as after a save was taken back; what the user picked stays. */
+  const recheck = (): void => { round.value = ""; schedule(0); };
   /** A salary without its month or year cannot be saved. */
   const offerMissing = (): boolean => withTerms() && !offerOf(offer.value!);
   const ready = computed(() => Boolean(view.value?.recognized && view.value.update) && !checking.value &&
     !saving.value && !offerMissing());
-  return { view, checking, saving, error, choice, companyName, roleName, round, offer, ready, choose, pickRound, rename, save };
+  return { view, checking, saving, error, choice, companyName, roleName, round, offer, ready, choose, pickRound, rename, save, recheck };
 }
