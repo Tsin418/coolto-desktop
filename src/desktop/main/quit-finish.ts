@@ -25,6 +25,7 @@ const thisSystem: System = {
   kill: (pid) => { process.kill(pid); },
 };
 
+/** Only those that are kept on disk; the cookies of the others end with the app. */
 const sessions = new Set<Pick<Session, "cookies">>();
 let changes = 0;
 let saved = false;
@@ -33,7 +34,7 @@ const noteChange = (): void => { changes += 1; saved = false; };
 
 /** Call it before `ready`, so that no session is missed. */
 export function watchSessions(app: Pick<App, "on">): void {
-  app.on("session-created", (session) => { sessions.add(session); });
+  app.on("session-created", (session) => { if (session.isPersistent()) sessions.add(session); });
 }
 
 /** Cookies are the only data of the user that the network process holds; it writes them every 30 seconds. */
