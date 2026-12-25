@@ -17,7 +17,7 @@ export interface NoticeCheckRequest {
 }
 
 /** What a typed time is: a talk, a test at a fixed time, or the last moment to do something. */
-export type NoticeManualKind = "interview" | "test" | "due";
+export type NoticeManualKind = "interview" | "test" | "due" | "booking";
 
 export interface NoticeApplicationView {
   id: string;
@@ -26,7 +26,32 @@ export interface NoticeApplicationView {
   status: ApplicationStatus;
 }
 
-export type NoticeDoubtView = "kind" | "time" | "length" | "round" | "old" | "sides" | "ampm" | "open";
+export type NoticeDoubtView = "kind" | "time" | "length" | "round" | "choose" | "old" | "sides" | "ampm" | "open";
+
+/** One time the employer leaves to choose, on this computer's clock, `YYYY-MM-DDTHH:mm`. */
+export interface NoticeSlotOption {
+  at: string;
+  /** Only when the message tells how long it takes. */
+  minutes?: number;
+  /** As the employer wrote it, when the message names a zone. */
+  theirs?: string;
+  /** A saved interview at the same time or close to it. */
+  clash?: { company: string; at: string; overlaps: boolean };
+}
+
+/** The message leaves the time to the user: times to pick from, or a page to book on. */
+export interface NoticeChooseView {
+  kind: "times" | "window" | "zone" | "link";
+  options: NoticeSlotOption[];
+  /** The spans the employer named, when the options are hours taken from them. */
+  spans: { from: string; to: string }[];
+  /** Times the message names as full or taken back. */
+  off: string[];
+  link?: string;
+  /** The last moment to book: a clock of this computer, or a day. */
+  due?: string;
+  unreadable: boolean;
+}
 
 /** Offered when the words tell no time that can be trusted, but what the notice is about. */
 export interface NoticeManualView { doubt: NoticeDoubtView; kinds: NoticeManualKind[]; as: NoticeManualKind }
@@ -38,6 +63,7 @@ export type NoticeCheckView = {
   manual?: NoticeManualView & {
     applications: NoticeApplicationView[]; names: NewApplicationNames; target: NoticeTarget | null;
   };
+  choose?: NoticeChooseView;
 } | {
   recognized: true;
   /** The time shown is one the user types. */
@@ -58,6 +84,7 @@ export type NoticeCheckView = {
   problem: string | null;
   /** Of a mail found in a mailbox: the application has all it says. */
   known?: boolean;
+  choose?: NoticeChooseView;
 };
 
 export interface NoticeRoundOption {

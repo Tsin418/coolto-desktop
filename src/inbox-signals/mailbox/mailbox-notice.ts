@@ -11,6 +11,7 @@ import { looksLikeBulkMail } from "../mail-security.js";
 import { plainTimeText } from "../mail-times.js";
 import { AI_INTERVIEW } from "../notice-kind.js";
 import { readNotice } from "../notice-reading.js";
+import { readSlotOffer } from "../notice-slots.js";
 import { clearlyUnrelated } from "../unrelated-mail.js";
 
 export type MailNoticeKind = "interview" | "changed" | "canceled" | "test" | "offer" | "rejected";
@@ -28,6 +29,8 @@ export interface MailNotice {
   /** Days a cancellation names, or the old day of a moved interview. */
   days: string[];
   round?: number;
+  /** The user is asked to choose a time, which the check of the text lays out. */
+  choose?: boolean;
 }
 export interface NoticeClock { now: number; deviceZone: string; language: MailTextLanguage }
 
@@ -61,7 +64,7 @@ export function noticeText(mail: InboxMessagePayloadV1, companies: readonly stri
   }, clock), tells, clock);
   const notice = readMailNotice(text, clock);
   if (!notice) return null;
-  return notice.unclear && (!tells || bulk && !known) ? null : text;
+  return notice.unclear && (bulk && !known || !tells && !notice.choose) ? null : text;
 }
 
 /** Reads a text `noticeText` returned. Null for news that asks for nothing, and for what is over. */
@@ -74,6 +77,10 @@ export function readMailNotice(text: string, clock: NoticeClock): MailNotice | n
   };
   // "You passed the screening, pick a time for the interview" is an invitation without a time.
   if (!update || update.change === "screening" && !update.deadline) {
+    // Times to choose from, or a page to book one on, are news also under a plain subject.
+    if (!update && readSlotOffer(text, clock)) {
+      return { ...base, kind: about.test ? "test" : "interview", unclear: true, choose: true };
+    }
     const subject = /^(?:主题|Subject)[:：] ?(.*)$/mu.exec(text)?.[1] ?? "";
     if (!SUBJECT.test(subject)) return null;
     return { ...base, kind: kindOfSubject(subject), unclear: true };

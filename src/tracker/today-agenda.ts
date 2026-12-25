@@ -60,6 +60,8 @@ export interface TodayAgenda {
   later?: Pick<TodayInterview, "application" | "interview" | "start">;
   results: TodayResult[];
   reminders: TodayReminder[];
+  /** Interview times still to be booked on a page of the employer. */
+  booking: TodayReminder[];
   followUps: TodayFollowUp[];
   /** Those within a week, the first one first. */
   deadlines: TodayDeadline[];
@@ -79,7 +81,10 @@ export function todayAgenda(input: {
   const { detail, jobs, now } = input;
   const byId = new Map(input.applications.map((item) => [item.id, item]));
   const soon = (at: number) => at >= now && at < endOfDay(now, DAYS_AHEAD);
-  const due = deadlines(input.applications, detail.reminders).filter((item) => soon(item.at));
+  // A page to book a time on is listed by itself, from the day it came until it is done.
+  const booking = openReminders(byId, detail.reminders.filter((item) => item.link));
+  const others = detail.reminders.filter((item) => !item.link);
+  const due = deadlines(input.applications, others).filter((item) => soon(item.at));
   // A task listed with its deadline is not listed a second time as a reminder.
   const listed = new Set(due.map((item) => item.reminder?.id));
   const accepted = acceptedOffer(input.applications);
@@ -100,7 +105,8 @@ export function todayAgenda(input: {
       return [{ application, interview, reviewed: roundNotes(detail.notes, interview)
         .some((note) => Date.parse(note.createdAt) >= Date.parse(interview.scheduledAt!)) }];
     }).sort((left, right) => interviewEnd(right.interview) - interviewEnd(left.interview)),
-    reminders: dueReminders(byId, detail.reminders.filter((item) => !listed.has(item.id)), now),
+    reminders: dueReminders(byId, others.filter((item) => !listed.has(item.id)), now),
+    booking,
     // Nobody chases an answer once an offer is accepted; what was sent after that is a new search.
     followUps: input.applications.flatMap((application) => accepted && beforeAcceptance(application, accepted)
       ? [] : quietFollowUp(application, detail, input.days, now) ?? [])
@@ -133,6 +139,17 @@ function upcoming(
       ...(clash ? { clash: { application: clash.application, start: clash.start, overlaps: found.overlaps } } : {}),
     };
   });
+}
+
+function openReminders(
+  applications: ReadonlyMap<string, ApplicationRecord>, reminders: readonly Reminder[],
+): TodayReminder[] {
+  return reminders.flatMap((reminder) => {
+    const application = applications.get(reminder.applicationId);
+    if (!application || application.status === "rejected" ||
+      (reminder.status !== "scheduled" && reminder.status !== "delivered")) return [];
+    return [{ application, reminder, due: Date.parse(reminder.dueAt ?? reminder.remindAt), late: false }];
+  }).sort((left, right) => left.due - right.due);
 }
 
 /** Those due by the end of today, and those shown lately that nobody ticked off. */

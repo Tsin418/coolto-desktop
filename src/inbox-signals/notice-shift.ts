@@ -3,7 +3,7 @@ import { movesOther } from "./notice-settled.js";
 const CHINESE = /(推迟|延后|顺延|延期|推后|后延|后移|提前)(?:了)?\s*(半|[一二两三四五六七八九十]|\d{1,3})\s*个?(半)?\s*(分钟|小时|钟头|天|日|周|星期)/gu;
 const ENGLISH = /\b(pushed back|pushed|postponed|delayed|moved back|moved later|brought forward|moved up|moved earlier|moved forward)\b[^.\n]{0,30}?\bby\s+(half an|an?|one|two|three|\d{1,3})\s+(hour|minute|day|week)s?\b/giu;
 /** "请提前30分钟到场" and "提前1天通知" move nothing. */
-const NOT_A_MOVE = /^\s*(?:左右)?\s*(?:到|入场|进|登录|签到|调试|上线|候场|准备|通知|告知|提醒|电话|致电|短信|发送|回复|确认|联系|预约|测试|检查|打开|开放|开启|下载|安装|结束|公布|发布|出结果|交卷|需?重新|以上|以内|之内)/u;
+const NOT_A_MOVE = /^\s*(?:左右)?\s*(?:即|就|才)?(?:可以?|能|方可)?\s*(?:到|入场|进|登录|签到|调试|上线|候场|准备|通知|告知|提醒|电话|致电|短信|发送|回复|确认|联系|预约|测试|检查|打开|开放|开启|下载|安装|结束|公布|发布|出结果|交卷|需?重新|以上|以内|之内)/u;
 /** "推迟20分钟左右", "推迟半小时到一小时": no time comes out of these. */
 const ROUGHLY = /^\s*(?:左右|上下|多(?!谢)|(?:到|至|-|~|—|或)\s*(?:半|[一二两三四五六七八九十]|\d{1,3})\s*个?半?\s*(?:分钟|小时|钟头|天|日|周|星期)|or (?:so|more|two))/iu;
 const IF = /如|若|\b(?:if|should|unless)\b/iu;

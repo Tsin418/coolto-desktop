@@ -7,6 +7,8 @@ import { readZoneWords, type MailZoneWords } from "./mail-zone-words.js";
 export interface MailTime {
   index: number;
   end: number;
+  /** Where the clock stands, for one that takes its day from words farther in front. */
+  at: number;
   words: string;
   /** Empty when no date stands near the clock. */
   days: string[];
@@ -26,6 +28,7 @@ const CHINESE_NUMBERS = new RegExp(
   `[${NUMERAL}]+(?=\\s*[年月日号])(?<!(?:周|星期|礼拜)[一二三四五六])|` +
   `(?<=(?:[上下中]午|午后|凌晨|傍晚|清晨|[早晚]上|早晨|[今明][早晚天]|[日号)]|(?:周|星期|礼拜)[一二三四五六日天])\\s?)[${NUMERAL}]+(?=\\s*[点时])|` +
   `(?<=(?:改|调整|变更|推迟|提前|延期|延后|挪|移|推)[到至为成]\\s?)[${NUMERAL}]+(?=\\s*点(?!\\s*[的点儿]))|` +
+  `(?<=[点时]半?\\s?(?:[到至~—、-]|或者?|还是)\\s?)[${NUMERAL}]+(?=\\s*[点时])|` +
   `(?<=[点时])[${NUMERAL}]+(?=\\s*分)`, "gu",
 );
 
@@ -61,17 +64,24 @@ export function readMailTimes(text: string, sent: string, bodyStart = 0): MailTi
   const clocks = named(readClockWords(text));
   const zones = readZoneWords(text);
   const inBody = zones.filter((item) => item.index >= bodyStart);
-  const only = new Set(inBody.map((item) => JSON.stringify(item.meaning))).size === 1 ? inBody[0]! : null;
+  // "15:00（纽约时间02:00）": a zone in front of a time is not that of the ones before it, in brackets of no other.
+  const inBrackets = (zone: MailZoneWords): boolean => /[(（]\s*$/u.test(text.slice(0, zone.index));
+  const leads = new Set(zones.filter((zone) => (/时间|時間/u.test(zone.words) || inBrackets(zone)) &&
+    [...clocks, ...dates].some((item) => item.index >= zone.end && /^[^\S\n]*:?[^\S\n]*$/u.test(text.slice(zone.end, item.index)))));
+  const trailing = zones.filter((item) => !leads.has(item));
+  const only = new Set(inBody.map((item) => JSON.stringify(item.meaning))).size === 1
+    ? inBody.find((item) => !(leads.has(item) && inBrackets(item))) ?? null : null;
   const used = new Set<MailDateWords>();
   const times = clocks.map((clock, index): MailTime => {
-    const date = dateFor(text, dates, clock, clocks[index - 1]?.end ?? 0);
+    const date = dateFor(text, dates, clock, clocks[index - 1]?.end ?? 0, zones);
     if (date) used.add(date);
     const start = Math.min(clock.index, date?.index ?? clock.index);
-    const zone = zoneFor(text, zones, clock, clocks[index + 1]?.index ?? text.length)
-      ?? (clock.index >= bodyStart ? only : null);
-    const end = Math.max(clock.end, date?.end ?? 0, zone && zone.index < clock.end + 16 ? zone.end : 0);
+    const zone = zoneFor(text, { trailing, zones }, clock, clocks[index + 1]?.index ?? text.length, start)
+      ?? (clock.index >= bodyStart && !(only && clock.index < only.index && leads.has(only)) ? only : null);
+    const beside = zone && zone.index < Math.min(clock.end + 16, clocks[index + 1]?.index ?? text.length);
+    const end = Math.max(clock.end, date?.end ?? 0, beside ? zone.end : 0);
     return {
-      index: start, end, words: text.slice(start, end).replace(/\s+/gu, " ").trim().slice(0, 80),
+      index: start, end, at: clock.index, words: text.slice(start, end).replace(/\s+/gu, " ").trim().slice(0, 80),
       days: date?.days ?? [], minutes: clock.minutes, duration: clock.duration, zone,
       deadline: isDue(text, start, end), ends: ENDS_BEFORE.test(text.slice(Math.max(0, start - 16), start)),
       weekdayDiffers: date?.weekdayDiffers === true,
@@ -80,7 +90,7 @@ export function readMailTimes(text: string, sent: string, bodyStart = 0): MailTi
   for (const date of dates) {
     if (used.has(date)) continue;
     times.push({
-      index: date.index, end: date.end, words: text.slice(date.index, date.end), days: date.days,
+      index: date.index, end: date.end, at: date.index, words: text.slice(date.index, date.end), days: date.days,
       minutes: null, duration: null, zone: null, deadline: isDue(text, date.index, date.end), ends: false,
       weekdayDiffers: date.weekdayDiffers === true,
     });
@@ -95,12 +105,18 @@ export function wallTimes(time: MailTime): string[] {
 }
 
 function dateFor(
-  text: string, dates: readonly MailDateWords[], clock: MailClockWords, previousEnd: number,
+  text: string, dates: readonly MailDateWords[], clock: MailClockWords, previousEnd: number, zones: readonly MailZoneWords[],
 ): MailDateWords | undefined {
   const before = dates.filter((item) => item.end <= clock.index || item.index <= clock.index).at(-1);
   const after = dates.find((item) => item.index >= clock.end);
   // "10:30 on 5 January": the date follows, unless this clock already belongs to one before it.
-  const follows = after && after.index - clock.end <= 12 && DATE_AFTER.test(text.slice(clock.end, after.index));
+  // "1pm ET on January 5" too.
+  const zone = after && zones.find((item) => item.index >= clock.end && item.end <= after.index);
+  const gap = zone && ZONE_GAP.test(text.slice(clock.end, zone.index)) ? zone.end : clock.end;
+  const follows = after && after.index - gap <= 12 && DATE_AFTER.test(text.slice(gap, after.index).replace(/^\s*\)/u, ""));
+  // "Dec 28 at 10:00 AM, Dec 29 at 2:00 PM": the date written right before the clock is its own.
+  const tight = before && before.end > previousEnd && /^\s*(?:at|@)\s*$/iu.test(text.slice(before.end, clock.index));
+  if (tight) return before;
   const farther = follows && before && clock.index - before.end > after.index - clock.end;
   if (before && (!follows || before.end > previousEnd) && !farther && clock.index - before.end <= 80 &&
       (text.slice(before.end, clock.index).match(/\n/gu)?.length ?? 0) <= 4) return before;
@@ -108,13 +124,14 @@ function dateFor(
 }
 
 function zoneFor(
-  text: string, zones: readonly MailZoneWords[], clock: MailClockWords, nextClock: number,
+  text: string, { trailing, zones }: Record<"trailing" | "zones", readonly MailZoneWords[]>, clock: MailClockWords, nextClock: number, start: number,
 ): MailZoneWords | undefined {
-  const after = zones.find((item) => item.index >= clock.end - 1);
+  const after = trailing.find((item) => item.index >= clock.end - 1);
   if (after && after.index <= nextClock && after.index - clock.end <= 14 &&
       ZONE_GAP.test(text.slice(clock.end, after.index))) return after;
-  return zones.filter((item) => item.end <= clock.index && clock.index - item.end <= 6 &&
-    /^[\s,:()（）]*$/u.test(text.slice(item.end, clock.index))).at(-1);
+  // "纽约时间1月5日9:00": the zone may stand before the date too.
+  return [clock.index, start].map((from) => zones.filter((item) => item.end <= from && from - item.end <= 6 &&
+    /^[\s,:()（）]*$/u.test(text.slice(item.end, from))).at(-1)).find(Boolean);
 }
 
 function isDue(text: string, start: number, end: number): boolean {

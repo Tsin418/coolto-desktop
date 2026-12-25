@@ -30,7 +30,7 @@ const PATTERNS: readonly [RegExp, (match: RegExpExecArray, sent: string) => stri
   [/(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})(?:\s*[日号])?(?!\d)/gu, (match, sent) => yearless(match[1], match[2], sent)],
   [/(?<!\d|\d[/.-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?!\d)/gu,
     (match) => [...day(match[3], match[1], match[2]), ...day(match[3], match[2], match[1])]],
-  [new RegExp(`\\b(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d|:|\\.\\d|\\s*[ap]\\.?m)(?:,?\\s+(\\d{4})(?!\\d))?`, "gu"),
+  [new RegExp(`\\b(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d|:\\d|\\.\\d|\\s*[ap]\\.?m)(?:,?\\s+(\\d{4})(?!\\d))?`, "gu"),
     (match, sent) => named(match[1]!, match[2], match[3], sent)],
   [new RegExp(`(?<![\\d:])(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH})\\b\\.?(?:,?\\s+(\\d{4})(?!\\d))?`, "gu"),
     (match, sent) => named(match[2]!, match[1], match[3], sent)],
@@ -50,6 +50,8 @@ const PATTERNS: readonly [RegExp, (match: RegExpExecArray, sent: string) => stri
 /** "下周周四", "next week on Thursday" and "Thursday next week" name that week, not the coming Thursday. */
 const WEEKDAYS =
   /(下下|下|上|本|这)?个?(?:(?:周|星期|礼拜)的?\s*)??(?:周|星期|礼拜)([一二三四五六日天])|\b(?:(next|this|coming|last)\s+(week,?\s+(?:on\s+)?)?)?(sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|s|r|rs)?\b(?:\s+(?:of\s+)?(next|this|last)\s+week\b)?/giu;
+/** "元旦后第一个周二", "the first Tuesday of March": counted from a day that is not worked out here. */
+const COUNTED = /(?:第\s*[一二三四五1-5]\s*个?|后的|\b(?:first|second|third|fourth)\s)\s*$/iu;
 const OF_WEEK: Record<string, string> = { next: "下", coming: "下", this: "本", last: "上" };
 
 /** `sent` is the day the mail was sent, `YYYY-MM-DD`: "tomorrow" and a missing year count from it. */
@@ -74,7 +76,7 @@ export function readDateWords(text: string, sent: string): MailDateWords[] {
     const beside = found.find((item) => isGap(text.slice(end, item.index)) && item.index >= end ||
       isGap(text.slice(item.end, index)) && index >= item.end);
     if (!beside) {
-      found.push({ index, end, days: weekdayDays(weekday, which.toLowerCase(), sent) });
+      found.push({ index, end, days: COUNTED.test(text.slice(0, index)) ? [] : weekdayDays(weekday, which.toLowerCase(), sent) });
       continue;
     }
     const agreeing = beside.days.filter((item) => weekdayOf(item) === weekday);

@@ -73,6 +73,8 @@ export interface Reminder extends TrackerChildBase {
   deliveredAt: string | null;
   /** The time something is due, when the reminder was made for a deadline. */
   dueAt?: string | null;
+  /** The page to book an interview time on; only such a task has one. */
+  link?: string | null;
 }
 
 export interface ReminderInput {
@@ -83,6 +85,8 @@ export interface ReminderInput {
   deliveredAt?: string | null;
   /** Left out keeps what is stored. */
   dueAt?: string | null;
+  /** An https page; left out keeps what is stored. */
+  link?: string | null;
 }
 
 export type TrackerChildKind = "interview" | "note" | "reminder";

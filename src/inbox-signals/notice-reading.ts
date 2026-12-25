@@ -1,23 +1,24 @@
-import { resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
+import { wallTimeOf } from "../tracker/zoned-instant.js";
 import { looksLikeBulkMail } from "./mail-security.js";
 import { mailSegments } from "./mail-segments.js";
 import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-times.js";
 import type { MailInterviewInput, MailUpdateInput, NewApplicationNames } from "./mail-update-types.js";
-import { instantsIn } from "./mail-zone-words.js";
 import { chatText } from "./notice-chat-heads.js";
 import { countedDeadline } from "./notice-counted.js";
 import { deadlineTitle, type NoticeLanguage } from "./notice-deadline.js";
-import { blankHowTo } from "./notice-how-to.js";
+import { blankHowTo, isLastDayToChange } from "./notice-how-to.js";
 import { noticeInterviewType, noticeKind, noticeRounds, noticeSentences, type NoticeKind } from "./notice-kind.js";
 import { readNoticeMove, type MoveDoubt, type NoticeMove } from "./notice-move.js";
 import { noticeNames } from "./notice-names.js";
 import { isCalledOff, isCanceledForSure, isReopened, isSettled } from "./notice-settled.js";
 import { evidence, partialNotice, type PartialNotice } from "./notice-partial.js";
 import { noticeShifts } from "./notice-shift.js";
+import { asksToChoose, booksTest, isOpenSpan, isTentative } from "./notice-slot-words.js";
+import { instantsOf, onOwnClock, zoneFields } from "./notice-zone-fields.js";
 import { simplified } from "./simplified-text.js";
 
 /** Why a notice goes to the Agent: what it says, or when, is not certain enough to save. */
-export type NoticeDoubt = "kind" | "time" | "length" | "round" | MoveDoubt;
+export type NoticeDoubt = "kind" | "time" | "length" | "round" | "choose" | MoveDoubt;
 
 export interface NoticeReading {
   /** The update but for the application it belongs to; null when there is a doubt. */
@@ -30,6 +31,8 @@ export interface NoticeReading {
     test?: boolean;
     /** The times a cancellation names, `YYYY-MM-DDTHH:mm`. */
     times?: string[];
+    /** The time was written for another offset and is told on this computer's clock. */
+    converted?: boolean;
     /** The deadline was worked out: from when the message arrived, or from now. */
     estimated?: "received" | "now";
   };
@@ -75,7 +78,8 @@ export function readNotice(
   const sentences = noticeSentences(body);
   const own = plain.slice(newest.start, newest.end);
   const signed = signedOn(own);
-  const times = readMailTimes(own, newest.sent, newest.bodyStart - newest.start).filter((item) => item.index < signed);
+  const times = readMailTimes(own, newest.sent, newest.bodyStart - newest.start).filter((item) => item.index < signed &&
+    !(item.deadline && isLastDayToChange(simplified(own), item.index)));
   const events = times.filter((item) => item.minutes && !item.deadline && !item.ends);
   // "报到时间 1月5日 9:00" in an offer is the first day of work, no appointment that would cast doubt on it.
   const appointments = events.filter((item) => !/入职|报到|到岗|\bstart date\b/iu.test(quoteOf(item) ?? ""));
@@ -122,10 +126,12 @@ export function readNotice(
   switch (kind) {
     case "rejected": return sure({ change: "rejected", evidenceQuotes });
     case "offer": return sure({ change: "offer", ...base });
-    case "canceled": return isCanceledForSure(said) ? sure({ change: "interview_canceled", evidenceQuotes }) : unsure("open");
+    // "原面试取消，请从下面选一个新时间": what matters is the choice.
+    case "canceled": return asksToChoose(said) ? unsure("choose") : isCanceledForSure(said) ? sure({ change: "interview_canceled", evidenceQuotes }) : unsure("open");
     case "confirmed": return sure({ change: "application_confirmed", evidenceQuotes });
     case "screening": return sure({ change: "screening", ...base });
-    case "assessment": return due ? sure({ change: "screening", ...base }) : unsure("time");
+    // "18:00前预约笔试场次": until then a time is booked, the test itself comes later.
+    case "assessment": return due && booksTest(said) ? unsure("choose") : due ? sure({ change: "screening", ...base }) : unsure("time");
     default: break;
   }
   if (move?.doubt === "old" || move?.doubt === "ampm") return unsure(move.doubt);
@@ -135,21 +141,26 @@ export function readNotice(
   const last = events.at(-1);
   const answer = last && chat.heads.find((head) => head.line > lineOf(plain, newest.start + last.index));
   if (answer && isReopened(blankHowTo(simplified(text.split("\n").slice(answer.line).join("\n"))))) return unsure("open");
-  const event = move ? move.time ?? null : onlyTime(events);
+  const event = move ? move.time ?? null : onlyTime(events, input.deviceZone);
   // Without a new time of its own, the words that say by how much are what the new one rests on.
   const timeQuote = move ? (move.span ? quoteOf(move.time ?? move.span) : shiftQuote()) : event && quoteOf(event);
   // "12月28日的面试，入职体检 12月30日 9:00": the hour belongs to something else.
   const otherDay = !move && times.some((item) => !item.minutes && !item.deadline &&
     item.days.some((day) => day >= today && !event?.days.includes(day)));
   if (!move && !event || !timeQuote || otherDay || BESIDE.test(timeQuote)) return unsure("time");
-  const zone = event ? zoneOf(event) : {};
+  const converted = event && !move ? onOwnClock(event, input.deviceZone) : null;
+  const zone = event ? zoneOf(event) ?? converted : {};
   if (!zone) return unsure("time");
+  if (converted && zone === converted) about.converted = true;
   if (move) about.move = move.move;
-  const startsAt = move ? move.startsAt : wallTimes(event!)[0]!;
+  const startsAt = move ? move.startsAt : about.converted ? converted!.startsAt : wallTimes(event!)[0]!;
   const extras = partial.interview;
   const duration = event?.duration ?? extras.durationMinutes;
+  // "哪个时间方便", "pick a slot", "9:00-17:00": the interview waits for the user to say when.
+  if (isTentative(said)) return unsure("open");
+  if (asksToChoose(said) || about.test !== true && isOpenSpan(event?.duration, body)) return unsure("choose");
   const interview: MailInterviewInput = {
-    ...startsAt ? { startsAt } : {}, timeQuote, ...zone,
+    timeQuote, ...zone, ...startsAt ? { startsAt } : {},
     ...extras, ...duration ? { durationMinutes: duration } : {},
   };
   return sure({ change: kind === "changed" ? "interview_changed" : "interview_invited", ...base, interview });
@@ -166,22 +177,16 @@ function signedOn(text: string): number {
   return last > 0 && /^[\d\s年月日号./-]{6,}$/u.test(text.slice(last)) ? last : text.length;
 }
 
-/** The one time a notice names, however often; another time, day or clock beside it leaves it open. */
-function onlyTime(events: readonly MailTime[]): MailTime | null {
-  const [first] = events;
-  if (!first || events.some((item) => item.weekdayDiffers || item.minutes!.length !== 1 || item.days.length !== 1)) return null;
-  const values = new Set(events.flatMap(wallTimes));
-  return values.size === 1 ? events.find((item) => item.zone) ?? first : null;
-}
-
-/** A zone with one meaning; "CST", or an offset other than that of this computer, is left to the Agent. */
-function zoneFields(time: MailTime, deviceZone: string): Pick<MailInterviewInput, "timezone" | "timezoneQuote"> | null {
-  if (!time.zone) return {};
-  const { meaning, words } = time.zone;
-  if (meaning.zones.length === 1 && meaning.offsets.length <= 1) return { timezone: meaning.zones[0]!, timezoneQuote: words };
-  const here = wallTimes(time).every((wall) =>
-    instantsIn(wall, meaning).every((instant) => instant === resolveInstant(wall, deviceZone)));
-  return meaning.zones.length === 0 && time.minutes && here ? { timezone: deviceZone, timezoneQuote: words } : null;
+/** The one time a notice names, however often, also once per time zone; another one beside it leaves it open. */
+function onlyTime(events: readonly MailTime[], deviceZone: string): MailTime | null {
+  const zoned = events.find((item) => item.zone);
+  if (events.length === 0 || events.some((item) => item.weekdayDiffers || item.days.length !== 1)) return null;
+  if (events.every((item) => item.minutes!.length === 1) && new Set(events.flatMap(wallTimes)).size === 1) return zoned ?? events[0]!;
+  // "15:00（纽约时间02:00）": the clock of this computer comes first.
+  const exact = events.filter((item) => instantsOf(item, deviceZone).length === 1);
+  const at = exact[0] && instantsOf(exact[0], deviceZone)[0]!;
+  if (!zoned || at === undefined || !events.every((item) => instantsOf(item, deviceZone).includes(at))) return null;
+  return exact.find((item) => instantsOf({ ...item, zone: null }, deviceZone)[0] === at) ?? exact[0]!;
 }
 
 function deadlineOf(due: readonly MailTime[], input: {

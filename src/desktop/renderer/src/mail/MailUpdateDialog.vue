@@ -2,16 +2,19 @@
 import { CircleCheck, ClipboardPaste, FileText, MailPlus, X } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 
-import type { DesktopApi, NoticeSaveResult } from "@desktop/types";
+import type { DesktopApi, NoticeSaveResult, NoticeSlotOption } from "@desktop/types";
 import { useLoopDialogFocus } from "../agent-tasks/use-loop-dialog-focus";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { announce } from "../lib/announce";
+import type { ReplyRequest } from "../reply/open-reply";
+import ReplyDialog from "../reply/ReplyDialog.vue";
 import { mailFileText } from "./mail-file";
 import MailboxConnectDialog from "./MailboxConnectDialog.vue";
 import NoticePicture from "./NoticePicture.vue";
 import NoticeReplyButton from "./NoticeReplyButton.vue";
 import NoticeResult from "./NoticeResult.vue";
+import { refusedTimes } from "./refused-times";
 import { useNoticeCheck } from "./use-notice-check";
 import { useNoticePicture } from "./use-notice-picture";
 import { useNoticeUndo } from "./use-notice-undo";
@@ -28,6 +31,10 @@ const reading = ref(false);
 const fileError = ref<string>();
 const done = ref<NoticeSaveResult>();
 const connecting = ref(false);
+/** The reply to an offered time, above the dialog; closing it comes back with nothing lost. */
+const replying = ref<ReplyRequest>();
+/** What the last save was of, for the line that says what comes next. */
+const saved = ref<"picked" | "booking">();
 const picker = useTemplateRef<HTMLInputElement>("picker");
 const problem = useTemplateRef<HTMLElement>("problem");
 const focus = useLoopDialogFocus(leave);
@@ -66,7 +73,11 @@ function leave(): void {
 
 async function save(): Promise<void> {
   undone.value = undefined;
+  const offered = view.value?.choose;
+  const facts = view.value?.recognized ? view.value.update?.facts ?? [] : [];
+  const kind = !offered ? undefined : facts.some((field) => field.label === "链接") ? "booking" : "picked";
   done.value = await check.save();
+  saved.value = done.value ? kind : undefined;
   if (!done.value) return;
   // What stays on the list by mistake can be taken off there.
   undo.offer(props.api, done.value, props.found?.id);
@@ -87,6 +98,21 @@ async function another(): Promise<void> {
   notice.value = "";
   pictures.clear();
   done.value = undefined;
+  await focusInitial();
+}
+/** A reply about a time the employer offered, before or instead of saving it. */
+function reply(option: NoticeSlotOption | undefined): void {
+  const test = view.value?.manual?.kinds.includes("test");
+  replying.value = {
+    applicationId: check.choice.value, notice: notice.value, kind: option ? "confirm" : "times",
+    proposed: {
+      ...option ? { start: new Date(option.at).getTime() } : { refused: refusedTimes(view.value!.choose!) }, minutes: option?.minutes ?? 60,
+      type: test ? "assessment" : "other",
+    },
+  };
+}
+async function replied(): Promise<void> {
+  replying.value = undefined;
   await focusInitial();
 }
 /** The button that opened the other dialog went away with this one. */
@@ -140,7 +166,8 @@ function pick(event: Event): void {
 </script>
 
 <template>
-  <MailboxConnectDialog v-if="connecting" :api="api" @close="connected" />
+  <ReplyDialog v-if="replying" embedded :api="api" :request="replying" @close="replied" @check="replied" />
+  <MailboxConnectDialog v-else-if="connecting" :api="api" @close="connected" />
   <div v-else class="dialog-backdrop loop-dialog-backdrop" @mousedown.self="leave">
     <form ref="dialog" class="dialog-card loop-dialog app-scrollbar" role="dialog" aria-modal="true" aria-labelledby="mail-update-title"
       @submit.prevent="done ? emit('close') : recognized ? save() : emit('submit', notice.trim())" @keydown="focus.keydown"
@@ -155,6 +182,8 @@ function pick(event: Event): void {
       <template v-if="done">
         <p class="notice-done" role="status"><CircleCheck :size="18" aria-hidden="true" />
           <span>{{ $tf('已更新“{company} · {role}”', { company: done.companyName, role: done.roleName }) }}</span></p>
+        <p v-if="saved" class="notice-next">{{ $t(saved === 'booking' ? '已记到「今天」。约好后在那里填时间，就存成面试。'
+          : '已存成面试。对方确认前，时间可能会变。') }}</p>
         <p v-if="undo.error.value" class="form-error" role="alert">{{ undo.error.value }}</p>
         <footer class="dialog-actions loop-dialog-actions">
           <button v-if="done.undoId" class="secondary-button" type="button" data-testid="notice-undo" @click="takeBack">{{ $t('撤销') }}</button>
@@ -176,7 +205,7 @@ function pick(event: Event): void {
         <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
           :role-name="check.roleName.value" :round="check.round.value" :disabled="saving" v-model:offer="check.offer.value"
           :manual-as="check.manualAs.value" :manual-at="check.manualAt.value"
-          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" @time="check.setTime" />
+          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" @time="check.setTime" @reply="reply" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
           <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择邮件文件或截图，也可以直接粘贴、拖进来') }}</button>
         <button v-if="!found && !notice.trim()" class="loop-inline-action mail-update-connect" type="button" data-testid="mail-update-connect"
@@ -204,5 +233,6 @@ function pick(event: Event): void {
 .mail-update-connect { margin-top: -14px; }
 .notice-done { display: flex; align-items: center; gap: 8px; margin: 22px 0; }
 .notice-done svg { flex: none; color: var(--success); }
+.notice-next { margin: -10px 0 22px; color: var(--text-soft); font-size: .8125rem; }
 .mail-update-text.dragging { border-color: var(--border-strong); background: var(--surface); }
 </style>

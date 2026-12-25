@@ -22,9 +22,11 @@ export interface SlotRequest {
   minutes: number;
   /** Every interview that is written down, the one to be moved included. */
   interviews: readonly InterviewRound[];
+  /** Times that were offered and do not fit: they are not proposed back. */
+  refused?: readonly ReplyTime[] | undefined;
 }
 
-export function freeSlots({ now, zone, deviceZone, minutes, interviews }: SlotRequest): ReplyTime[] {
+export function freeSlots({ now, zone, deviceZone, minutes, interviews, refused = [] }: SlotRequest): ReplyTime[] {
   const busy = interviews.filter((item) => item.status === "scheduled");
   const found: ReplyTime[] = [];
   for (let ahead = 1; ahead <= 21 && found.length < WANTED; ahead += 1) {
@@ -39,10 +41,12 @@ export function freeSlots({ now, zone, deviceZone, minutes, interviews }: SlotRe
       const start = resolveInstant(`${day}T${clock}`, zone);
       const own = Number(wallTimeOf(new Date(start).toISOString(), deviceZone).slice(11, 13));
       if (own < 8 || own > 21) continue;
+      const end = start + minutes * 60_000;
+      if (refused.some((item) => start < item.end && item.start < end)) continue;
       const slot = { scheduledAt: new Date(start).toISOString(), timezone: zone, durationMinutes: minutes };
       // No application is excepted: the user cannot be in two rooms of one employer either.
       if (interviewClashes(slot, busy).length) continue;
-      found.push({ start, end: start + minutes * 60_000 });
+      found.push({ start, end });
       break;
     }
   }

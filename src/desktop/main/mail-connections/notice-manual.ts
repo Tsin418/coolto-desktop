@@ -1,5 +1,6 @@
 import { deadlineTitle, type NoticeLanguage } from "../../../inbox-signals/notice-deadline.js";
 import type { NoticeReading, PartialNotice } from "../../../inbox-signals/notice-reading.js";
+import type { SlotOffer } from "../../../inbox-signals/notice-slots.js";
 import type { NoticeManualKind } from "../../shared/types/notices.js";
 
 /** A refusal or a cancellation has no time to type. */
@@ -17,8 +18,14 @@ export function manualKinds(reading: NoticeReading, companyNamed: boolean): Noti
 /** The update for a time the user typed; everything else is what the notice says. */
 export function typedUpdate(
   { kind, evidence, interview }: PartialNotice, typed: { as: NoticeManualKind; at: string }, language: NoticeLanguage,
+  offered?: SlotOffer | null,
 ): NonNullable<NoticeReading["update"]> {
   const evidenceQuotes = [evidence];
+  if (typed.as === "booking") {
+    const title = language === "en" ? "Pick an interview time" : "选面试时间";
+    const booking = { title, link: offered!.link!, ...offered!.due ? { dueAt: offered!.due.dueAt } : {} };
+    return { change: "deadline_only", evidenceQuotes, booking };
+  }
   if (typed.as === "due") {
     const told = { clause: evidence, sentence: evidence };
     const title = deadlineTitle(kind ?? "screening", told, language) ?? (language === "en" ? "Reply to the employer" : "回复对方");

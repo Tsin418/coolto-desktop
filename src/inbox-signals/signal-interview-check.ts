@@ -4,7 +4,7 @@ import { resolveInstant, wallTimeOf } from "../tracker/zoned-instant.js";
 import { readCalendarInviteStarts } from "./calendar-invite.js";
 import { InboxMailEvents } from "./inbox-mail-events.js";
 import type { ExternalSignalV1 } from "./inbox-signal-types.js";
-import { checkMailTime } from "./mail-time-check.js";
+import { checkMailTime, TIME_NOT_SET } from "./mail-time-check.js";
 import { plainTimeText } from "./mail-times.js";
 import { textWithQuote } from "./mail-update-evidence.js";
 import type { MailUpdateNote } from "./mail-update-types.js";
@@ -74,7 +74,7 @@ export function signalInterviewNotes(input: {
   const guessed = !check.problem && !check.zoneStated && otherZone
     ? `邮件没有写明时区，timezone 不能填 ${next.timezone}；请先询问用户` : null;
   return [
-    ...notes, ...passed, ...doubt(check.problem ?? guessed, "time_differs"),
+    ...notes, ...passed, ...doubt(check.problem ?? guessed, "time_differs"), ...doubt(check.open ? TIME_NOT_SET : null, "time_not_set"),
     ...check.zoneStated || otherZone ? [] : ["zone_not_stated" as const], ...check.notes,
   ];
 }

@@ -13,6 +13,7 @@ export const MAIL_UPDATE_NOTES: Record<MailUpdateNote, string> = {
   time_differs: "这里的时间和原文对不上，请以原文为准核对。",
   place_not_in_mail: "这里的地点、链接或面试官没有出现在原文里，请核对。",
   not_compared: "这封邮件的本机副本已经没有了，无法再和原文核对。",
+  time_not_set: "原文是在让你选时间，这个时间可能还没定下来，请确认后再保存。",
   weekday_differs: "原文里的日期和星期几对不上，建议先向对方确认。",
   date_unclear: "原文里的日期可以有两种理解，请核对。",
   clock_unclear: "原文没有写明是上午还是下午，请核对。",

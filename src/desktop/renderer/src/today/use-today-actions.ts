@@ -8,6 +8,8 @@ import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { announce } from "../lib/announce";
 import { desktopApi } from "../lib/desktop-api";
+import type { TodayReminder } from "../../../../tracker/today-agenda.js";
+import { bookedWork } from "./booking-writes";
 import { acceptWork, followedUpWork, giveUpWork, wrapUpWork } from "./today-bulk-work";
 import { awaitOfferWork, missedWork, outcomeWork, type InterviewOutcome } from "./today-interview-work";
 import { saveNote, saveReminder } from "./today-writes";
@@ -124,6 +126,9 @@ export function useTodayActions(reload: () => Promise<void>) {
     run([...offers.map(({ id }) => id), ...interviews.map((item) => item.interview.id)],
       () => wrapUpWork(offers, interviews));
 
+  const bookInterview = (item: TodayReminder, at: string, rounds: readonly InterviewRound[]) =>
+    run([item.reminder.id], () => bookedWork(item.application, item.reminder, at, rounds));
+
   /** Opens a link or copies a number; nothing is saved. */
   async function use(work: () => Promise<unknown>, fallback: string): Promise<void> {
     error.value = undefined;
@@ -142,7 +147,7 @@ export function useTodayActions(reload: () => Promise<void>) {
     busy: shallowReadonly(busy), done: shallowReadonly(done), error: shallowReadonly(error),
     /** What was done, and its 撤销, may be waiting behind an error. */
     dismiss: () => { if (error.value) error.value = undefined; else done.value = undefined; },
-    acceptOffer, awaitOffer, finishInterview, finishReminder, giveUp, markFollowedUp, missInterview, mute, muteDeadline, snooze, undo,
+    acceptOffer, awaitOffer, bookInterview, finishInterview, finishReminder, giveUp, markFollowedUp, missInterview, mute, muteDeadline, snooze, undo,
     use, wrapUp, writeReview,
   };
 }

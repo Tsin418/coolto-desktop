@@ -16,7 +16,8 @@ import ReplyUncheckedNotice from "./ReplyUncheckedNotice.vue";
 import { useReply } from "./use-reply";
 import "./reply.css";
 
-const props = defineProps<{ api: DesktopApi; request: ReplyRequest }>();
+/** `embedded`: opened from another dialog, which has no chat to hand the text to. */
+const props = defineProps<{ api: DesktopApi; request: ReplyRequest; embedded?: boolean }>();
 const emit = defineEmits<{ close: []; revise: [text: string]; check: [] }>();
 const reply = useReply(props.api, props.request);
 const { data, error, kind, lang, length, to, body, subject, outdated, edited, rewrite, load } = reply;
@@ -70,7 +71,7 @@ const draft = () => act(async () => {
 const record = () => act(async () => {
   const sent = kind.value!;
   undos.set(sent, await recordReply(props.api, {
-    applicationId: props.request.applicationId, interviewId: reply.interview.value?.id ?? null, kind: sent, body: body.value,
+    applicationId: props.request.applicationId, interviewId: props.request.proposed ? null : reply.interview.value?.id ?? null, kind: sent, body: body.value,
   }));
   if (kind.value === sent) step.value = "recorded";
   announce(recordedText.value);
@@ -156,7 +157,7 @@ function leave(): void {
         </template>
       </div>
       <footer v-if="data && kind" class="dialog-actions loop-dialog-actions">
-        <button class="secondary-button reply-revise" type="button" data-testid="reply-revise"
+        <button v-if="!embedded" class="secondary-button reply-revise" type="button" data-testid="reply-revise"
           :title="$t('放进对话框，你写上想怎么改再发送，这时才用模型')" @click="revise">
           <Sparkles :size="14" aria-hidden="true" />{{ $t('让助手改') }}</button>
         <button v-if="length === 'mail'" class="secondary-button" type="button" data-testid="reply-draft" :disabled="saving"

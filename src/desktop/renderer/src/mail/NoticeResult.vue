@@ -2,7 +2,7 @@
 import { Info, TriangleAlert } from "@lucide/vue";
 import { computed } from "vue";
 
-import type { NoticeCheckView } from "@desktop/types";
+import type { NoticeCheckView, NoticeSlotOption } from "@desktop/types";
 import { approvalFieldValue } from "../app/approval-field-value";
 import DialogSelect from "../components/DialogSelect.vue";
 import OfferFields from "../components/OfferFields.vue";
@@ -12,6 +12,7 @@ import type { OfferForm } from "../tracker/offer-form";
 import { noticeTime } from "./notice-time";
 import NoticeManualTime from "./NoticeManualTime.vue";
 import NoticeRoundPick from "./NoticeRoundPick.vue";
+import NoticeSlotPick from "./NoticeSlotPick.vue";
 import { NEW_APPLICATION } from "./use-notice-check";
 
 const props = defineProps<{
@@ -22,6 +23,7 @@ const offer = defineModel<OfferForm | undefined>("offer");
 defineEmits<{
   choose: [value: string]; rename: [field: "companyName" | "roleName", value: string]; pick: [value: string];
   time: [field: "as" | "at", value: string];
+  reply: [option: NoticeSlotOption | undefined];
 }>();
 
 /** A saved time that the notice replaces, as "old → new". */
@@ -34,6 +36,7 @@ const DOUBTS = {
   kind: "没有认出这是哪种通知。可以交给助手来读，或者在「投递与面试」里自己记一下。",
   time: "时间没有写清楚，或者不止一个。可以在上面的原文里只留下面试时间，也可以交给助手来读。",
   length: "内容太长，请交给助手来读，或只留下通知本身。",
+  choose: "对方在等你选时间，还没有定下来。可以交给助手来读。",
   round: "通知里不止一轮面试。可以在上面的原文里只留下其中一场，存好后再贴另一场，也可以交给助手来读。",
   old: "只认出了原来的时间，没有新时间。收到新时间后再贴一次，或在上面的原文里补上新时间。",
   sides: "分不清哪个是原来的时间、哪个是新时间，所以没有改。可以在上面的原文里删掉旧时间、只留新时间，或点“交给助手识别”。",
@@ -43,7 +46,7 @@ const DOUBTS = {
 /** The short form, above fields the user can fill in right here. */
 const REASONS = {
   kind: "没有认出这是哪种通知。", time: "时间没有写清楚，或者不止一个。", length: "内容太长。",
-  round: "通知里不止一轮面试。", old: "只认出了原来的时间，没有新时间。", sides: "分不清哪个是原来的时间、哪个是新时间。",
+  choose: "对方在等你选时间。", round: "通知里不止一轮面试。", old: "只认出了原来的时间，没有新时间。", sides: "分不清哪个是原来的时间、哪个是新时间。",
   open: "看不出最后定在什么时间。", ampm: "新时间没有写上午还是下午。",
 } as const;
 /** More than this is easier to find by typing. */
@@ -51,6 +54,13 @@ const FILTER_FROM = 9;
 
 const found = computed(() => props.view.recognized ? props.view : props.view.manual);
 const manual = computed(() => props.view.manual);
+/** A saved application to write to; one that is only typed in has nothing to reply from yet. */
+const canReply = computed(() => Boolean(props.choice) && props.choice !== NEW_APPLICATION);
+/** Where every offered time is in the list, a field to type one in only repeats it. */
+const typing = computed(() => {
+  const { choose } = props.view;
+  return !choose || Boolean(choose.link) || choose.unreadable || choose.spans.length > 0 || choose.options.length === 0;
+});
 const unnamed = computed(() => props.choice === NEW_APPLICATION && !(props.companyName.trim() && props.roleName.trim()));
 const stillToDo = computed(() => !props.choice ? "对照原文选好投递、填上时间，就能保存。"
   : unnamed.value ? "对照原文填上公司、岗位和时间，就能保存。" : "对照原文在下面填上时间，就能保存。");
@@ -65,8 +75,8 @@ const options = computed(() => [
     <Info :size="15" aria-hidden="true" /><span>{{ $t(DOUBTS[view.doubt]) }}</span>
   </p>
   <section v-else class="notice-result">
-    <p v-if="manual" role="status">{{ $t(REASONS[manual.doubt]) }} {{ $t(stillToDo) }}</p>
-    <p v-else role="status">{{ $t('认出了下面的内容，请对照原文核对。') }}</p>
+    <p v-if="manual && !view.choose" role="status">{{ $t(REASONS[manual.doubt]) }} {{ $t(stillToDo) }}</p>
+    <p v-else-if="!view.choose" role="status">{{ $t('认出了下面的内容，请对照原文核对。') }}</p>
     <ul v-if="view.recognized && view.update?.warnings.length" class="approval-notes">
       <li v-for="warning in view.update.warnings" :key="warning">
         <TriangleAlert :size="14" aria-hidden="true" /><span>{{ $t(warning) }}</span></li>
@@ -84,7 +94,9 @@ const options = computed(() => [
           @input="$emit('rename', 'roleName', ($event.target as HTMLInputElement).value)"></label>
     </div>
     <p v-if="unnamed && !manual">{{ $t('填上公司和岗位名就能保存') }}</p>
-    <NoticeManualTime v-if="manual" :manual="manual" :as="manualAs" :at="manualAt" :disabled="disabled"
+    <NoticeSlotPick v-if="view.choose" :choose="view.choose" :picked="manualAt" :disabled="disabled" :can-reply="canReply"
+      @pick="$emit('time', 'at', $event)" @reply="$emit('reply', $event)" />
+    <NoticeManualTime v-if="manual && typing" :manual="manual" :as="manualAs" :at="manualAt" :disabled="disabled"
       @time="(field, value) => $emit('time', field, value)" />
     <template v-if="view.recognized">
     <NoticeRoundPick v-if="view.pick" :pick="view.pick" :value="round" :disabled="disabled" @pick="$emit('pick', $event)" />

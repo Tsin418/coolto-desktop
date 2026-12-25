@@ -2,6 +2,7 @@ import { readOfferTerms, type OfferTerms } from "../../../inbox-signals/notice-o
 import { mailUpdatePreview } from "../../../inbox-signals/mail-update-approval.js";
 import type { MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
 import { readNotice, type NoticeReading } from "../../../inbox-signals/notice-reading.js";
+import { readSlotOffer } from "../../../inbox-signals/notice-slots.js";
 import { chatText } from "../../../inbox-signals/notice-chat-heads.js";
 import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
@@ -21,6 +22,7 @@ import { alreadyRecorded } from "./notice-known.js";
 import { manualKinds, typedUpdate } from "./notice-manual.js";
 import { choices, namedIn } from "./notice-named.js";
 import type { NoticeUndo } from "./notice-undo.js";
+import { chooseView, PICKED, pickedUpdate, slotKinds } from "./notice-slot-view.js";
 import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-tracker-update-service.js";
 import { asNewInterview, updateForRounds, type RoundContext, type RoundPlan } from "./notice-round.js";
 import { roundChoices } from "./notice-round-choices.js";
@@ -30,6 +32,8 @@ const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|这条�
 const NO_WAY_BACK = /^投递状态不能从/u;
 const COMPUTED = "新时间是按记录里原来的时间推算的，请对照原文核对";
 const CHANGED_LATELY = "这场面试刚改过。如果就是按这条通知改的，请不要再保存一次";
+const CONVERTED = "原文写的是和格林尼治时间的时差，已换算成你电脑的时间，请核对";
+const STILL_THERE = "原来那场面试还在记录里。约好新时间后，把旧的那场改成取消";
 const COUNTED = {
   received: "截止时间是按收到消息的时间往后推算的，请对照原文核对",
   now: "不知道消息是什么时候收到的，截止时间从现在起算，请对照原文核对",
@@ -57,6 +61,9 @@ export class NoticeCheckService {
     const now = (this.source.now ?? Date.now)();
     const language = hostLanguage() === "en-US" ? "en" : "zh";
     const reading = readNotice(text, { now, deviceZone: this.source.deviceZone, language, receivedAt });
+    // "哪个时间方便": the times, or the page to book on, are for the user to choose from.
+    const offered = reading.update ? null
+      : readSlotOffer(text, { now, deviceZone: this.source.deviceZone, receivedAt, pasted: !receivedAt });
     // Without a time of its own the notice still says enough for one the user types.
     if (!reading.update && !reading.partial) return { recognized: false, doubt: reading.doubt ?? "kind" };
     // What the tracker is given leaves out who sent a chat message and when.
@@ -66,21 +73,30 @@ export class NoticeCheckService {
     const saved = (await savedApplications(this.source.applications)).filter((item) => !item.deletedAt);
     const { company, only } = namedIn(text, saved, reading.names);
     const names = { companyName: reading.names.companyName ?? "", roleName: reading.names.roleName ?? "" };
-    const kinds = reading.update ? [] : manualKinds(reading, company.length > 0);
+    const kinds = reading.update ? [] : offered ? slotKinds(offered, reading) : manualKinds(reading, company.length > 0);
     if (!reading.update && kinds.length === 0) return { recognized: false, doubt: reading.doubt ?? "kind" };
     // "您的面试改到周五" names no company; most likely it is one of the saved ones.
     const unknown = company.length === 0 && (names.companyName || saved.length === 0);
     const target = chosen ?? (only ? { applicationId: only.id } : unknown ? names : null);
-    const typed = !reading.update && manual && kinds.includes(manual.as) && manual.at ? manual : undefined;
+    // A page to book on is kept as a task, without anything to type.
+    const given = manual ?? (kinds[0] === "booking" ? { as: "booking" as const, at: "" } : undefined);
+    const typed = !reading.update && given && kinds.includes(given.as) && (given.at || given.as === "booking")
+      ? given : undefined;
     const form = reading.update ? {} : {
       // "明天下午方便来面试吗" is plainly about an interview; only its time is not settled.
-      manual: { doubt: reading.partial?.subject && reading.doubt === "kind" ? "open" as const : reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
+      manual: { doubt: (reading.partial?.subject || offered) && reading.doubt === "kind" ? "open" as const : reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
     };
-    const update = typed ? typedUpdate(reading.partial!, typed, language) : reading.update;
-    const base = { applications: choices(saved, company), names, target, ...form };
+    const picked = offered ? await chooseView(offered, {
+      ...this.source, applications: saved, now, applicationId: target && "applicationId" in target ? target.applicationId : undefined,
+    }) : undefined;
+    const update = typed ? pickedUpdate(typedUpdate(reading.partial!, typed, language, offered), picked, typed.at)
+      : reading.update;
+    const base = { applications: choices(saved, company), names, target, ...form, ...picked ? { choose: picked } : {} };
     const open = { recognized: true as const, ...base };
     // Nothing to show yet: the user has not typed the time.
-    if (!update) return { recognized: false, doubt: reading.doubt ?? "kind", manual: { ...base, ...form.manual! } };
+    if (!update) {
+      return { recognized: false, doubt: reading.doubt ?? "kind", manual: { ...base, ...form.manual! }, ...picked ? { choose: picked } : {} };
+    }
     if (!target || !("applicationId" in target) && !(target.companyName.trim() && target.roleName.trim())) {
       return { ...open, update: null, problem: null };
     }
@@ -95,8 +111,9 @@ export class NoticeCheckService {
       ...this.source, userTexts: () => [chat.text], pasted: true, ...typed ? { typed: true } : {}, ...sentOn ? { sentOn } : {}, ...undo ? { observe: (id) => undo.observe(id) } : {},
     });
     try {
-      const { input, plan } = await this.#inputFor({ ...reading, update }, target, service.references, round, receivedAt);
-      const pick = plan.pick ? { pick: roundChoices(plan.pick, reading, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
+      const read = { ...reading, update };
+      const { input, plan } = await this.#inputFor(read, target, service.references, round, receivedAt);
+      const pick = plan.pick ? { pick: roundChoices(plan.pick, read, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
       // The user may have to choose another application, so the list stays.
       if (!input) return { ...open, ...pick, update: null, problem: plan.problem ?? null };
       const terms = update.change === "offer"
@@ -109,9 +126,13 @@ export class NoticeCheckService {
       const facts = summary.slice(1, -1).filter(({ value }) =>
         value !== view.interview?.timeQuote && value !== "scheduled");
       const stored = saved.find((item) => item.id === view.applicationId)?.offer;
-      const added = [
+      const kept = view.booking && reading.partial?.kind === "canceled" && application
+        && (await this.source.interviews.list(application.id)).some((item) => item.status === "scheduled" && Date.parse(item.scheduledAt ?? "") > now);
+      const added = [...kept ? [STILL_THERE] : [],
         ...plan.computed ? [COMPUTED] : [], ...plan.changedLately ? [CHANGED_LATELY] : [],
         ...reading.about.estimated && view.deadline ? [COUNTED[reading.about.estimated]] : [], ...sentOn && !typed ? [SENT_DAY] : [],
+        ...picked && view.interview ? [PICKED] : [], ...reading.about.converted && view.interview ? [CONVERTED] : [],
+        ...offered?.estimated && view.booking ? [COUNTED[receivedAt ? "received" : "now"]] : [],
       ];
       return {
         ...open, ...pick, problem: null,

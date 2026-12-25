@@ -50,7 +50,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
       const upcoming = read.context.upcoming;
       slots.value = freeSlots({
         now, zone: upcoming?.timezone || deviceZone, deviceZone, minutes: upcoming?.durationMinutes ?? 60,
-        interviews: read.interviews,
+        interviews: read.interviews, refused: request.proposed?.refused,
       });
       asked.value = missingDetails(upcoming);
     } catch (cause: unknown) {
@@ -75,7 +75,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
         ...start === undefined ? {} : { start },
       },
       appliedAt: application.appliedAt ? Date.parse(application.appliedAt) : undefined,
-      slots: slots.value, zone: zone.value, missing: asked.value,
+      slots: slots.value, zone: zone.value, missing: asked.value, ...request.proposed?.start ? { picked: true } : {},
       salary: terms.salary ? (kind.value === "negotiate" ? offeredText : salaryText)(offer, lang.value) : "",
       wanted: wanted.value,
       startDate: terms.start ? offer?.startDate ?? "" : "",
@@ -102,7 +102,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
   const edited = computed(() => Object.keys(bodies).length > 0 || Object.keys(subjects).length > 0);
 
   return {
-    data, error, kind, lang, length, slots, asked, extendTo, wanted, terms, to, interview, zone, deviceZone, body, subject,
+    request, data, error, kind, lang, length, slots, asked, extendTo, wanted, terms, to, interview, zone, deviceZone, body, subject,
     outdated, edited, rewrite, load,
   };
 }

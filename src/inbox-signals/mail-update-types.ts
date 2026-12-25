@@ -20,6 +20,24 @@ export interface MailUpdateInput {
   finishedInterviewRef?: string;
   /** Something the user has to do by a certain time: finish a test, answer an offer, send papers. */
   deadline?: MailDeadlineInput;
+  /** A page the user is asked to book the time on, kept as a task. Never filled in by the Agent. */
+  booking?: MailBookingInput;
+}
+
+export interface MailBookingInput {
+  link: string;
+  title: string;
+  /** The last moment to book, `YYYY-MM-DD` or with a clock time, on this computer's clock. */
+  dueAt?: string;
+}
+
+export interface MailBooking {
+  title: string;
+  link: string;
+  dueAt: string | null;
+  dueText: string | null;
+  remindAt: string;
+  remindText: string;
 }
 
 export interface NewApplicationNames { companyName: string; roleName: string }
@@ -60,6 +78,8 @@ export type MailUpdateNote =
   | "zone_not_stated" | "time_passed" | "company_not_named" | "several_applications"
   /** The Agent kept a time the host reads differently in the mail. */
   | "time_differs" | "place_not_in_mail" | "not_compared"
+  /** The words ask the user to pick a time. */
+  | "time_not_set"
   | "weekday_differs" | "date_unclear" | "clock_unclear" | "zone_unclear" | "several_times"
   /** "Tomorrow" in a message that does not say when it was sent. */
   | "day_from_today"
@@ -82,9 +102,12 @@ export interface MailUpdateView {
   interview: { current: InterviewRound | null; next: InterviewInput; timeQuote: string | null } | null;
   finished: InterviewRound | null;
   deadline: MailDeadline | null;
+  booking?: MailBooking;
   /** Interviews with others at about the same time, as the card shows them. */
   clashes: string[];
   notes: MailUpdateNote[];
+  /** The zone of this computer, for the lines that say what a time of another zone is here. */
+  deviceZone?: string;
 }
 
 export interface MailApplicationMatch {

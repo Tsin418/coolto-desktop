@@ -79,7 +79,7 @@ function noticeRequest(value: unknown): NoticeCheckRequest {
 
 function typedTime(value: unknown): NonNullable<NoticeCheckRequest["manual"]> {
   const { as, at } = strictRecord(value, ["as", "at"], "时间");
-  if (as !== "interview" && as !== "test" && as !== "due") throw new Error("时间类型无效");
+  if (as !== "interview" && as !== "test" && as !== "due" && as !== "booking") throw new Error("时间类型无效");
   const real = typeof at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u.test(at) &&
     new Date(`${at}Z`).toJSON()?.startsWith(at);
   if (at !== "" && !real) throw new Error("时间无效");
