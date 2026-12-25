@@ -44,7 +44,10 @@ function clash(item: TodayReminder): string {
     : "";
 }
 function save(item: TodayReminder): void {
-  if (at.value) emit("book", item, at.value);
+  if (!at.value) return;
+  emit("book", item, at.value);
+  // Taken back, the row returns closed.
+  step.value = undefined;
 }
 </script>
 
