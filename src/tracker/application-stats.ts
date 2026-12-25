@@ -1,3 +1,4 @@
+import { channelOf } from "./application-channel.js";
 import type { ApplicationStatusEvent, InterviewRound } from "./child-types.js";
 import type { ApplicationDeliveryMethod } from "./delivery-method.js";
 import { standingStatusEvents } from "./status-history.js";
@@ -17,14 +18,21 @@ export interface ApplicationOutcome {
 
 export interface ApplicationGroup extends ApplicationOutcome {
   key: string;
-  /** A website, or how the application reached the employer. */
+  /** A job site or company, or how the application reached the employer. */
   site?: string;
   method?: ApplicationDeliveryMethod;
   /** Null: no resume was sent. */
   resume?: string | null;
 }
 
+/** Where the applications got to, and at which step the refused ones stopped. */
+export interface ApplicationFunnel {
+  tested: number;
+  refusedAfter: { resume: number; test: number; interview: number };
+}
+
 export interface ApplicationStats extends ApplicationOutcome {
+  funnel: ApplicationFunnel;
   thisWeek: number;
   /** Applications an employer moved or arranged an interview for this week, whenever they were sent. */
   heardThisWeek: number;
@@ -32,7 +40,10 @@ export interface ApplicationStats extends ApplicationOutcome {
   resumes: ApplicationGroup[];
 }
 
-interface Counted { application: ApplicationRecord; outcome: Omit<ApplicationOutcome, "total"> }
+interface Counted { application: ApplicationRecord; outcome: Omit<ApplicationOutcome, "total">; tested: boolean }
+
+const TEST_WORDS = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:assessment|coding (?:test|challenge))\b/iu;
+const TALK_WORDS = /面试|初试|复试|[一二三四终群]面|\binterview/iu;
 
 /** What came of the applications so far, from the records on this computer alone. */
 export function applicationStats(
@@ -47,14 +58,21 @@ export function applicationStats(
   // Many employers send the same test to everybody who applies.
   const met = new Set(rounds.filter((item) => item.interviewType !== "assessment")
     .map((item) => item.applicationId));
+  const sentTest = new Set(rounds.filter((item) => item.interviewType === "assessment").map((item) => item.applicationId));
   const counted = applications.map((application): Counted => {
-    const reached = reachedStatuses(application, history.get(application.id) ?? []);
+    const own = history.get(application.id) ?? [];
+    const reached = reachedStatuses(application, own);
     const offers = Number(reached.has("offer"));
-    const interviewed = Number(offers || reached.has("interviewing") || met.has(application.id));
+    const steps = standingStatusEvents(own);
+    // A test used to move an application on to 面试; only a talk makes it one.
+    const onlyTest = sentTest.has(application.id) || steps.some((step) => step.toStatus === "interviewing" &&
+      TEST_WORDS.test(step.reason ?? "") && !TALK_WORDS.test(step.reason ?? ""));
+    const interviewed = Number(offers || met.has(application.id) || reached.has("interviewing") && !onlyTest);
+    const tested = sentTest.has(application.id) || steps.some((step) => TEST_WORDS.test(step.reason ?? ""));
     const rejected = Number(reached.has("rejected"));
-    return { application, outcome: {
+    return { application, tested, outcome: {
       offers, interviewed, rejected,
-      replied: Number(interviewed || rejected || reached.has("screening") || answered.has(application.id)),
+      replied: Number(interviewed || tested || rejected || reached.has("screening") || answered.has(application.id)),
     } };
   });
   const [from, to] = weekOf(now);
@@ -65,8 +83,15 @@ export function applicationStats(
     // One that was over before this week was arranged before it, whenever it was written down.
     ...rounds.filter((item) => inWeek(item.createdAt) && !(item.scheduledAt && Date.parse(item.scheduledAt) < from)),
   ].map((item) => item.applicationId));
+  const refused = counted.filter(({ outcome }) => outcome.rejected);
+  const after = { interview: refused.filter(({ outcome }) => outcome.interviewed).length,
+    test: refused.filter((item) => !item.outcome.interviewed && item.tested).length };
   return {
     ...sum(counted),
+    funnel: {
+      tested: counted.filter((item) => item.tested).length,
+      refusedAfter: { ...after, resume: refused.length - after.interview - after.test },
+    },
     heardThisWeek: applications.filter((item) => heard.has(item.id)).length,
     // One whose date nobody knows belongs to no week; the day it was noted down says nothing about it.
     thisWeek: applications.filter((item) => item.appliedAt !== null && inWeek(item.appliedAt)).length,
@@ -116,20 +141,6 @@ function sum(items: readonly Counted[]): ApplicationOutcome {
     total: items.length, replied: count("replied"), interviewed: count("interviewed"),
     offers: count("offers"), rejected: count("rejected"),
   };
-}
-
-/** A person who passes the resume on is the channel, wherever the job itself is published. */
-const BY_PERSON = new Set<ApplicationDeliveryMethod>(["email_fill", "referral", "headhunter", "offline"]);
-
-function channelOf(application: ApplicationRecord) {
-  const { deliveryMethod: method, targetUrl } = application;
-  if (targetUrl && !BY_PERSON.has(method)) {
-    try {
-      const site = new URL(targetUrl).hostname.toLowerCase().replace(/^www\./u, "");
-      if (site) return { key: `site:${site}`, site };
-    } catch { /* counted by its method */ }
-  }
-  return { key: `method:${method}`, method };
 }
 
 function resumeOf(application: ApplicationRecord) {

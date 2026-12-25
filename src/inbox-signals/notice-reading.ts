@@ -4,13 +4,15 @@ import { mailSegments } from "./mail-segments.js";
 import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-times.js";
 import type { MailInterviewInput, MailUpdateInput, NewApplicationNames } from "./mail-update-types.js";
 import { instantsIn } from "./mail-zone-words.js";
+import { chatText } from "./notice-chat-heads.js";
+import { countedDeadline } from "./notice-counted.js";
 import { deadlineTitle, type NoticeLanguage } from "./notice-deadline.js";
 import { blankHowTo } from "./notice-how-to.js";
 import { noticeInterviewType, noticeKind, noticeRounds, noticeSentences, type NoticeKind } from "./notice-kind.js";
 import { readNoticeMove, type MoveDoubt, type NoticeMove } from "./notice-move.js";
 import { noticeNames } from "./notice-names.js";
 import { isCalledOff, isCanceledForSure, isSettled } from "./notice-settled.js";
-import { noticeDuration, noticeInterviewer, isStreetAddress, noticePlace } from "./notice-place.js";
+import { evidence, partialNotice, type PartialNotice } from "./notice-partial.js";
 import { noticeShifts } from "./notice-shift.js";
 import { simplified } from "./simplified-text.js";
 
@@ -28,9 +30,15 @@ export interface NoticeReading {
     test?: boolean;
     /** The times a cancellation names, `YYYY-MM-DDTHH:mm`. */
     times?: string[];
+    /** The deadline was worked out: from when the message arrived, or from now. */
+    estimated?: "received" | "now";
   };
+  /** Of a notice that was not understood: what can still be told, for a time the user types. */
+  partial?: PartialNotice;
   doubt: NoticeDoubt | null;
 }
+
+export type { PartialNotice };
 
 /** Longer texts are whole conversations or newsletters. */
 const LONGEST = 6_000;
@@ -41,18 +49,24 @@ const LONGEST_QUOTE = 300;
  * everything else is left to the Agent.
  */
 export function readNotice(
-  text: string, input: { now: number; deviceZone: string; language?: NoticeLanguage },
+  source: string, input: { now: number; deviceZone: string; language?: NoticeLanguage; receivedAt?: string | undefined },
 ): NoticeReading {
+  const wall = wallTimeOf(new Date(input.now).toISOString(), input.deviceZone);
+  const today = wall.slice(0, 10);
+  // Who sent a chat message and when is no time of an appointment.
+  const chat = chatText(source, today);
+  const { text } = chat;
   if (text.length > LONGEST) return { update: null, names: {}, about: { days: [] }, doubt: "length" };
   const names = noticeNames(text);
   const about: NoticeReading["about"] = { days: [] };
-  const unsure = (doubt: NoticeDoubt): NoticeReading => ({ update: null, names, about, doubt });
+  let partial: PartialNotice | undefined;
+  const unsure = (doubt: NoticeDoubt): NoticeReading => ({ update: null, names, about, doubt, ...partial ? { partial } : {} });
   const sure = (update: NonNullable<NoticeReading["update"]>): NoticeReading => ({ update, names, about, doubt: null });
   if (looksLikeBulkMail(text)) return unsure("kind");
-  const today = wallTimeOf(new Date(input.now).toISOString(), input.deviceZone).slice(0, 10);
   const plain = plainTimeText(text);
   // Only the newest mail of a chain is news; the ones below it were answered.
-  const newest = mailSegments(plain, today)[0]!;
+  const sentOn = chat.sentOn === "unclear" ? today : chat.sentOn;
+  const newest = mailSegments(plain, sentOn)[0]!;
   const lines = (from: number, to: number): string => text.split("\n")
     .slice(lineOf(plain, from), lineOf(plain, Math.max(from, to - 1)) + 1).join("\n");
   const body = lines(newest.bodyStart, newest.end);
@@ -74,6 +88,8 @@ export function readNotice(
   if (move) kind = "changed";
   const said = blankHowTo(written.slice(newest.bodyStart - newest.start));
   // "想从28日改到29日，你看可以吗": the user learns that it is open, not that nothing was understood.
+  partial = partialNotice(kind, sentences, body);
+  if (chat.sentOn === "unclear") return unsure("time");
   if (!kind && moved && moved.doubt !== "old" && !isSettled(said)) return unsure("open");
   if (!kind || kind === "rejected" && times.some((item) => item.deadline)) return unsure("kind");
 
@@ -92,15 +108,22 @@ export function readNotice(
   const zoneOf = (time: MailTime) => zoneFields(time, input.deviceZone);
   const deadline = deadlineOf(times.filter((item) => item.deadline), { kind, body, quoteOf, zoneOf, language: input.language ?? "zh" });
   if (deadline === "unclear") return unsure("time");
+  const counted = deadline ? null : countedDeadline({
+    kind, body, sentences, language: input.language ?? "zh", text: source, heads: chat.heads, now: wall,
+    header: plain.slice(newest.start, newest.bodyStart), sent: newest.sent, receivedAt: input.receivedAt, deviceZone: input.deviceZone,
+  });
+  if (counted === "unclear") return unsure("time");
+  if (counted) about.estimated = counted.from;
   const evidenceQuotes = [evidence(sentences.map((item) => item.text), kind)];
-  const base = { evidenceQuotes, ...deadline ? { deadline } : {} };
+  const due = deadline ?? counted?.deadline;
+  const base = { evidenceQuotes, ...due ? { deadline: due } : {} };
   switch (kind) {
     case "rejected": return sure({ change: "rejected", evidenceQuotes });
     case "offer": return sure({ change: "offer", ...base });
     case "canceled": return isCanceledForSure(said) ? sure({ change: "interview_canceled", evidenceQuotes }) : unsure("open");
     case "confirmed": return sure({ change: "application_confirmed", evidenceQuotes });
     case "screening": return sure({ change: "screening", ...base });
-    case "assessment": return deadline ? sure({ change: "screening", ...base }) : unsure("time");
+    case "assessment": return due ? sure({ change: "screening", ...base }) : unsure("time");
     default: break;
   }
   if (move?.doubt === "old" || move?.doubt === "ampm") return unsure(move.doubt);
@@ -117,16 +140,11 @@ export function readNotice(
   if (!zone) return unsure("time");
   if (move) about.move = move.move;
   const startsAt = move ? move.startsAt : wallTimes(event!)[0]!;
-  const place = noticePlace(body);
-  const interviewer = noticeInterviewer(body);
-  const duration = event?.duration ?? noticeDuration(body);
-  // "地点：…路88号" says on site although no word of it does.
-  const type = noticeInterviewType(sentences);
+  const extras = partial.interview;
+  const duration = event?.duration ?? extras.durationMinutes;
   const interview: MailInterviewInput = {
     ...startsAt ? { startsAt } : {}, timeQuote, ...zone,
-    interviewType: type === "other" && place && isStreetAddress(place) ? "onsite" : type, ...roundNumber ? { roundNumber } : {},
-    ...duration ? { durationMinutes: duration } : {},
-    ...place ? { locationOrLink: place } : {}, ...interviewer ? { interviewer } : {},
+    ...extras, ...duration ? { durationMinutes: duration } : {},
   };
   return sure({ change: kind === "changed" ? "interview_changed" : "interview_invited", ...base, interview });
 
@@ -174,14 +192,6 @@ function deadlineOf(due: readonly MailTime[], input: {
   const sentence = input.body.split(/[。\n]/u).find((item) => quote && item.includes(quote)) ?? quote ?? "";
   const title = deadlineTitle(input.kind, { clause: quote ?? "", sentence }, input.language);
   return quote && title ? { title, dueAt: [...values][0]!, timeQuote: quote, ...zone } : "unclear";
-}
-
-/** The shortest words that tell the news, to read on the card. */
-function evidence(sentences: readonly string[], kind: NoticeKind): string {
-  const tells = (item: string): boolean => noticeKind(noticeSentences(item), kind === "invited" || kind === "changed") === kind;
-  const single = sentences.flatMap((item) => item.split(/，|(?<=\p{Script=Han}),/u)).map((item) => item.trim()).find(tells) ?? sentences.find(tells)
-    ?? sentences.find((item) => /面试|笔试|测评|interview|assessment/iu.test(item)) ?? sentences[0]!;
-  return single.slice(0, LONGEST_QUOTE);
 }
 
 /** The clause around the words of a time, as the notice writes it. */

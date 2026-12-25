@@ -61,7 +61,7 @@ test("channels are websites, or the people who passed the resume on", () => {
     application("d", { deliveryMethod: "manual" }),
   ], [], [], NOW);
   assert.deepEqual(channels.map(({ site, method, total, replied }) => [site ?? method, total, replied]),
-    [["zhipin.com", 2, 1], ["manual", 1, 0], ["referral", 1, 0]]);
+    [["BOSS直聘", 2, 1], ["manual", 1, 0], ["referral", 1, 0]]);
 });
 
 test("resumes are told apart by the resume, not by its title; none is a group of its own", () => {
@@ -123,4 +123,23 @@ test("an application without a date of sending counts in no week", () => {
     { id: "b", appliedAt: new Date(now).toISOString(), createdAt: new Date(now).toISOString(), status: "applied", deliveryMethod: "other" },
   ] as never, [], [], now);
   assert.deepEqual([stats.total, stats.thisWeek], [2, 1]);
+});
+
+test("the funnel tells tests from talks, and after which step a refusal came", () => {
+  const sent = { applicationId: "a", status: "completed", interviewType: "assessment" } as InterviewRound;
+  const pushed = steps("b", "interviewing", "rejected").map((event, index) => index ? event
+    : { ...event, reason: "请于12月27日参加在线笔试" });
+  const stats = applicationStats([
+    application("a", { status: "rejected" }), application("b", { status: "rejected" }),
+    application("c", { status: "rejected" }), application("d", { status: "rejected" }),
+  ], [...steps("a", "interviewing", "rejected"), ...pushed, ...steps("d", "interviewing", "rejected")], [sent], NOW);
+  assert.deepEqual([stats.interviewed, stats.funnel.tested], [1, 2], "old records moved on by a test count right");
+  assert.deepEqual(stats.funnel.refusedAfter, { resume: 1, test: 2, interview: 1 });
+});
+
+test("a company's own page is told by the company, not by its address", () => {
+  const { channels } = applicationStats([
+    application("a", { deliveryMethod: "form_fill", targetUrl: "https://beichen.zhiye.com/jobs/1", companyName: "北辰科技" }),
+  ], [], [], NOW);
+  assert.deepEqual(channels.map(({ site }) => site), ["北辰科技"]);
 });

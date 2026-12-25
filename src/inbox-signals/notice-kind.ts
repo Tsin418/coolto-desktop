@@ -23,7 +23,7 @@ const PAST = new RegExp([
   "\\b(?:have|has) (?:passed|completed)\\b|\\bthank(?:s| you) for (?:interviewing|attending|meeting|speaking|joining|coming)\\b",
 ].join("|"), "iu");
 
-const INTERVIEW = /面试(?!官)|初试|复试|面谈|[一二三四终群初]面(?!试|之|积|议|向|对|板|包|部|料)|\binterview(?:s|ing)?\b/iu;
+const INTERVIEW = /面试(?!官)|初试|复试|面谈|(?:技术|业务|主管|部门|交叉|HR)面(?![试广对向板积议])|[一二三四终群初]面(?!试|之|积|议|向|对|板|包|部|料)|\binterview(?:s|ing)?\b/iu;
 const TEST = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:online|coding|skills?) (?:assessment|test|challenge)\b|\bassessment\b/iu;
 export const AI_INTERVIEW = /AI\s*(?:视频)?(?:面试|初面|面)|智能面试|\bAI(?:-based)? interview\b/iu;
 const REJECTED = new RegExp([

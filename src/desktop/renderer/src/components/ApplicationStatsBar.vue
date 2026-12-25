@@ -30,6 +30,14 @@ const summary = computed(() => {
     { label: "Offer", value: String(offers) },
   ];
 });
+const funnel = computed(() => {
+  const { total, replied, interviewed, offers, funnel: { tested } } = stats.value;
+  return [["投递", total], ["有回音", replied], ["笔试", tested], ["面试", interviewed], ["Offer", offers]] as const;
+});
+const refused = computed(() => {
+  const { resume, test, interview } = stats.value.funnel.refusedAfter;
+  return [["简历阶段", resume], ["笔试之后", test], ["面试之后", interview]].filter(([, count]) => count);
+});
 const tables = computed(() => [
   { title: "按渠道", rows: stats.value.channels, name: channelName },
   { title: "按简历", rows: stats.value.resumes, name: resumeName },
@@ -58,6 +66,13 @@ function resumeName(group: ApplicationGroup): string {
       <ChevronDown :size="14" :class="{ open }" aria-hidden="true" />
     </button>
     <div v-if="open" class="tracker-stats-tables app-scrollbar">
+      <div class="tracker-funnel">
+        <ol :aria-label="$t('求职漏斗')">
+          <li v-for="[label, count] in funnel" :key="label">{{ $t(label) }} <b>{{ count }}</b></li>
+        </ol>
+        <span v-if="refused.length">{{ $t('被拒') }} <b>{{ stats.rejected }}</b>{{ $t('：') }}<span
+          v-for="[label, count] in refused" :key="label" class="tracker-refused">{{ $t(String(label)) }} {{ count }}</span></span>
+      </div>
       <table v-for="table in tables" :key="table.title">
         <thead>
           <tr>

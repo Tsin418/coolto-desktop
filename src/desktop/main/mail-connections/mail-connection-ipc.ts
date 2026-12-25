@@ -63,15 +63,27 @@ export function registerMailConnectionIpc(
 const MAX_NOTICE_LENGTH = 200_000;
 
 function noticeRequest(value: unknown): NoticeCheckRequest {
-  const { text, target, round } = strictRecord(value, ["text", "target", "round"], "通知");
+  const { text, target, round, manual } = strictRecord(value, ["text", "target", "round", "manual"], "通知");
   if (typeof text !== "string" || text.length > MAX_NOTICE_LENGTH) throw new Error("通知内容无效");
-  const picked = round === undefined ? {} : { round: requiredId(round, "round") };
+  const picked = {
+    ...round === undefined ? {} : { round: requiredId(round, "round") },
+    ...manual === undefined ? {} : { manual: typedTime(manual) },
+  };
   if (target === undefined) return { text, ...picked };
   const fields = strictRecord(target, ["applicationId", "companyName", "roleName"], "投递");
   if (fields.applicationId !== undefined) {
     return { text, ...picked, target: { applicationId: requiredId(fields.applicationId, "applicationId") } };
   }
   return { text, ...picked, target: { companyName: shortText(fields.companyName), roleName: shortText(fields.roleName) } };
+}
+
+function typedTime(value: unknown): NonNullable<NoticeCheckRequest["manual"]> {
+  const { as, at } = strictRecord(value, ["as", "at"], "时间");
+  if (as !== "interview" && as !== "test" && as !== "due") throw new Error("时间类型无效");
+  const real = typeof at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u.test(at) &&
+    new Date(`${at}Z`).toJSON()?.startsWith(at);
+  if (at !== "" && !real) throw new Error("时间无效");
+  return { as, at: at as string };
 }
 
 function shortText(value: unknown): string {
