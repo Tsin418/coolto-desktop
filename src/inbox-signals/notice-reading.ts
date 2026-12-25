@@ -13,7 +13,7 @@ import { noticeNames } from "./notice-names.js";
 import { isCalledOff, isCanceledForSure, isReopened, isSettled } from "./notice-settled.js";
 import { evidence, partialNotice, type PartialNotice } from "./notice-partial.js";
 import { noticeShifts } from "./notice-shift.js";
-import { asksToChoose, isOpenSpan, isTentative } from "./notice-slot-words.js";
+import { asksToChoose, booksTest, isOpenSpan, isTentative } from "./notice-slot-words.js";
 import { instantsOf, onOwnClock, zoneFields } from "./notice-zone-fields.js";
 import { simplified } from "./simplified-text.js";
 
@@ -130,7 +130,8 @@ export function readNotice(
     case "canceled": return asksToChoose(said) ? unsure("choose") : isCanceledForSure(said) ? sure({ change: "interview_canceled", evidenceQuotes }) : unsure("open");
     case "confirmed": return sure({ change: "application_confirmed", evidenceQuotes });
     case "screening": return sure({ change: "screening", ...base });
-    case "assessment": return due ? sure({ change: "screening", ...base }) : unsure("time");
+    // "18:00前预约笔试场次": until then a time is booked, the test itself comes later.
+    case "assessment": return due && booksTest(said) ? unsure("choose") : due ? sure({ change: "screening", ...base }) : unsure("time");
     default: break;
   }
   if (move?.doubt === "old" || move?.doubt === "ampm") return unsure(move.doubt);

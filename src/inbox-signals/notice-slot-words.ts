@@ -37,6 +37,11 @@ export function asksToChoose(text: string): boolean {
   return asks >= 0 && !clauses.slice(asks + 1).some(agrees);
 }
 
+/** A place for a test is booked, not only a moment within its days found. */
+export function booksTest(text: string): boolean {
+  return asksToChoose(text) && /(?:预约|选择|挑选)[^，,。]{0,6}(?:场次|笔试|考试|测评)|\b(?:book|schedule|choose|pick|select)\b[^.\n]{0,30}\b(?:slot|time|date)\b/iu.test(text.replace(ADDRESS, "L"));
+}
+
 /** The message says itself that the choice is made. */
 export function isChosen(text: string): boolean {
   return text.split(/[，,。；;！!\n]|(?<=[？?])|\.(?=\s|$)/u).some((clause) => CHOSEN.test(clause) && !IF.test(clause) || agrees(clause));

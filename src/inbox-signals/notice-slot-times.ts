@@ -18,6 +18,8 @@ export interface OfferedTime {
 export interface OfferedTimes {
   times: OfferedTime[];
   windows: OfferedTime[];
+  /** Those that are full or taken back, epoch milliseconds. */
+  off: number[];
   /** One written time can be two: "14:00 CET" in summer. */
   zoneOpen: boolean;
   /** Something that looks like a time could not be told for sure. */
@@ -41,7 +43,7 @@ export function offeredTimes(own: string, times: readonly MailTime[], input: {
   now: number; deviceZone: string; test: boolean; gone: ReadonlySet<string>; told?: number | undefined;
 }): OfferedTimes {
   const { now, deviceZone, gone, told } = input;
-  const found: OfferedTimes = { times: [], windows: [], zoneOpen: false, unreadable: false };
+  const found: OfferedTimes = { times: [], windows: [], off: [], zoneOpen: false, unreadable: false };
   const longest = Math.max(told ?? 0, LONGEST_SLOT);
   const clocks = withDays(own, times.filter((item) => item.minutes && !item.deadline && !item.ends));
   const covered = new Set([...gone].map((wall) => wall.slice(0, 10)));
@@ -71,9 +73,9 @@ export function offeredTimes(own: string, times: readonly MailTime[], input: {
     const span = length && (joined || !input.test && length > (within ? told ?? USUAL : longest));
     for (const wall of wallTimes({ ...item, days, minutes: starts })) {
       covered.add(wall.slice(0, 10));
-      if (gone.has(wall)) continue;
       const { zone } = item;
       const instants = instantsOf({ ...item, days: [wall.slice(0, 10)], minutes: starts }, deviceZone);
+      if (gone.has(wall)) { found.off.push(...instants); continue; }
       if (instants.length === 0) found.unreadable = true;
       if (instants.length > 1) found.zoneOpen = true;
       const minutes = span ? told : length ?? told;

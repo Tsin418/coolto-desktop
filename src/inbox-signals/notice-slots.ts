@@ -25,6 +25,8 @@ export interface SlotOffer {
   /** At most six, the first one first. */
   times: OfferedTime[];
   windows: OfferedTime[];
+  /** Named as full or taken back, epoch milliseconds. */
+  off: number[];
   /** Where to book, or to choose among more. */
   link?: string;
   /** The last moment to book, on this computer's clock: `YYYY-MM-DDTHH:mm` or a day. */
@@ -86,8 +88,9 @@ export function readSlotOffer(
   if (!asks && !several && !open && !tentative && !found.zoneOpen) return null;
   const link = asks ? bookingLink(body) : undefined;
   const offer = {
-    times: found.times.slice(0, MOST_TIMES), windows: found.windows.slice(0, MOST_TIMES),
-    unreadable: found.unreadable || found.times.length > MOST_TIMES, ...link ? { link } : {},
+    times: found.times.slice(0, MOST_TIMES), windows: found.windows.slice(0, MOST_TIMES), off: found.off,
+    // A page to book on lists the times itself; a date beside it is no choice that went missing.
+    unreadable: found.unreadable && clocks.length > 0 || found.times.length > MOST_TIMES, ...link ? { link } : {},
   };
   const kindOf = found.zoneOpen || twice ? "zone" : found.times.length ? "times" : link ? "link" : found.windows.length ? "window" : null;
   if (!kindOf) return null;
