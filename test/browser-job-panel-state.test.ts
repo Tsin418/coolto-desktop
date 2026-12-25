@@ -170,3 +170,24 @@ test("a list that was saved while the panel was closed keeps its count, its stop
   await retried;
   assert.deepEqual(jobs.failures.value, []);
 });
+
+test("stopping ends the pages opened in the background, and they count as left out, not as failed", async () => {
+  const listed = ["1", "2", "3"].map((id) => ({ url: `https://jobs.example/${id}`, title: `Job ${id}`, facts: "", saved: false }));
+  const waiting: Array<() => void> = [];
+  let stops = 0;
+  const jobs = usePageJobs({
+    readPageJobs: async () => ({ readId: "r", jobs: listed }),
+    savePageJobs: ({ urls: [url] }: { urls: string[] }) => new Promise((done) => {
+      waiting.push(() => done({ items: [{ url: url!, state: "failed" }], reason: "已取消读取" }));
+    }),
+    stopPageReads: async () => { stops += 1; for (const answer of waiting.splice(0)) answer(); },
+  } as unknown as BrowserJobsShellApi, () => ({ id: "t", url: "https://jobs.example/list" } as BrowserTabState));
+  await jobs.toggle();
+  jobs.ticked.value = listed.map(({ url }) => url);
+  const saving = jobs.saveChosen();
+  jobs.stop();
+  await saving;
+  assert.equal(stops, 1);
+  assert.deepEqual(jobs.failures.value, []);
+  assert.deepEqual(jobs.message.value, { text: "已停下，还有 3 个没有存。", failed: false });
+});
