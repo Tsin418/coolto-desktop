@@ -24,7 +24,7 @@ export async function readFieldKind(contents: WebContents, fillId: string): Prom
   if (el.tagName === 'SELECT' || role === 'combobox' || el.hasAttribute('aria-haspopup') ||
     el.hasAttribute('aria-autocomplete')) return 'list';
   if (el.isContentEditable || el.tagName === 'TEXTAREA') return 'text';
-  if (el.tagName === 'INPUT' && !['button', 'submit', 'image', 'reset'].includes(type)) return el.readOnly ? 'list' : 'text';
+  if (el.tagName === 'INPUT' && !['button', 'submit', 'image', 'reset'].includes(type)) return el.readOnly || choosesFromList(el) ? 'list' : 'text';
   const answersHere = () => { try { return !!answerGroup(el); } catch (e) { return false; } };
   // Where all of them look picked, that says nothing: neither press nor claim it.
   const answer = () => !isPicked(el) ? 'button' : answersIn(answerGroup(el)).every(isPicked) ? 'action' : 'picked';

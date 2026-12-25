@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { matching, pickListOption, type ListPickerHost } from "../src/desktop/main/browser/browser-list-picker.js";
-import type { PageListView } from "../src/desktop/main/browser/browser-list-scripts.js";
+import { buildCloseListScript, type PageListView } from "../src/desktop/main/browser/browser-list-scripts.js";
 
 interface Widget {
   label?: string;
@@ -117,4 +117,28 @@ test("the answers themselves can make a question personal, and a trigger is judg
   const refused = widget({ entries: ["A"], trigger: true });
   refused.host.check = async () => { throw new Error("提交控件"); };
   await assert.rejects(pickListOption(refused.host, "f", "A"), /提交控件/u);
+});
+
+test("a country in a list of dialling codes is the entry that only adds the code", async () => {
+  const list = widget({ entries: ["United States +1", "Chile +56", "China +86"] });
+  await pickListOption(list.host, "f", "China");
+  assert.deepEqual(list.picked, ["China +86"]);
+  const entry = (text: string) => ({ id: text, text, column: 0, disabled: false });
+  assert.equal(matching([entry("China +86"), entry("China")], "China")?.id, "China", "the same text still wins");
+  assert.equal(matching([entry("China Macau +853")], "China"), null, "another place is not the same answer");
+});
+
+test("when nothing matches, the entries that hold the words are named first", async () => {
+  const entries = [...Array.from({ length: 60 }, (_, at) => `Republic ${at}`), "Korea, South"];
+  await assert.rejects(pickListOption(widget({ entries }).host, "f", "Korea"),
+    (error: Error) => /\["Korea, South",/u.test(error.message));
+});
+
+test("a list that says nothing was found and what to try has offered no answer", () => {
+  const source = /const NOTICE = (\/.*\/i);/u.exec(buildCloseListScript())![1]!;
+  const notice = new RegExp(source.slice(1, -2), "i");
+  for (const text of ["No location found. Try entering a different location", "No results found", "暂无数据"]) {
+    assert.ok(notice.test(text), text);
+  }
+  for (const text of ["No", "No, I am not", "No preference", "No experience. Willing to learn"]) assert.ok(!notice.test(text), text);
 });

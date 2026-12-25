@@ -54,12 +54,23 @@ export async function uploadFileInput(
     accept: probe.accept, multiple: probe.multiple,
   });
   if (paths.length === 0) return { cancelled: true };
+  // A file the host names itself is held against what the field says it takes: a photo field gets no resume.
+  if (registeredPaths?.length && takesPicturesOnly(probe.accept) && !paths.every((path) => PICTURE.test(path))) {
+    throw new Error("这个文件栏只收图片，没有上传；简历请选另一个文件栏");
+  }
   const result = await setFileInputFiles(contents, fillId, paths, expectedOrigin);
   return {
     cancelled: false,
     filenames: paths.map((path) => path.split(/[\\/]/u).pop() ?? path),
     fileCount: result.fileCount,
   };
+}
+
+const PICTURE = /\.(?:avif|bmp|gif|heic|jfif|jpe?g|png|svg|tiff?|webp)$/iu;
+
+function takesPicturesOnly(accept: string): boolean {
+  const kinds = accept.split(",").map((kind) => kind.trim()).filter(Boolean);
+  return kinds.length > 0 && kinds.every((kind) => /^image\//iu.test(kind) || PICTURE.test(kind));
 }
 
 export function buildFileFilters(accept: string): { name: string; extensions: string[] }[] {
@@ -97,16 +108,18 @@ export async function setFileInputFiles(
     }
     if (attrs.disabled !== undefined) throw new Error("目标文件输入框已禁用（element_disabled）");
     if (!mainFrameShows(contents, expected)) throw new Error(uploadReason("page_changed"));
-    await debuggerHandle.sendCommand("DOM.setFileInputFiles", { nodeId: node.nodeId, files: filePaths });
+    // Taken hold of first: many pages replace the input with the file's name the moment it is chosen.
     const resolved = await debuggerHandle.sendCommand("DOM.resolveNode", { nodeId: node.nodeId }) as { object?: { objectId?: string } };
     const objectId = resolved.object?.objectId;
     if (!objectId) throw new Error("无法获取文件输入框的 objectId");
+    await debuggerHandle.sendCommand("DOM.setFileInputFiles", { nodeId: node.nodeId, files: filePaths });
     // The command fires input and change itself; repeating them made sites upload the file twice.
     const chosen = await debuggerHandle.sendCommand("Runtime.callFunctionOn", {
       objectId, returnByValue: true,
       functionDeclaration: "function () { return { ok: true, fileCount: this.files ? this.files.length : 0 }; }",
     }) as EvaluateResult;
-    return { fileCount: readFileCount(chosen, filePaths.length) };
+    // A page that has taken the file over may empty the input again.
+    return { fileCount: readFileCount(chosen, filePaths.length) || filePaths.length };
   });
 }
 

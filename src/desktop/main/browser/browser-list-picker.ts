@@ -122,12 +122,17 @@ export function queriesFor(value: string): string[] {
   return [...new Set([value.trim(), start])].filter(Boolean);
 }
 
+const DIAL_CODE = / ?[(（]?\+\d{1,4}[)）]?$/u;
+
 /** The level of a cascading list that was answered last. */
 interface Level { column: number; texts: ReadonlySet<string> }
 
 /** The next level stands beside the last one, or has taken its place. */
 export function matching(entries: readonly PageListEntry[], value: string, above?: Level): PageListEntry | null {
-  const usable = entries.filter((entry) => !entry.disabled && same(entry.text) === same(value));
+  const open = entries.filter((entry) => !entry.disabled);
+  const exact = open.filter((entry) => same(entry.text) === same(value));
+  // Lists of dialling codes write "China +86": the code added to a name is not another answer.
+  const usable = exact.length ? exact : open.filter((entry) => same(entry.text).replace(DIAL_CODE, "") === same(value));
   if (!above) return usable[0] ?? null;
   return usable.find((entry) => entry.column > above.column) ??
     usable.find((entry) => !above.texts.has(entry.text)) ?? null;
@@ -152,7 +157,9 @@ export class NoSuchEntryError extends Error {
 }
 
 function notFound(value: string, seen: ReadonlySet<string>): NoSuchEntryError {
-  const listed = [...seen].slice(0, MAX_LISTED);
+  // A long list is cut short, so what holds the words that were looked for comes first.
+  const near = (text: string) => same(text).includes(same(value)) ? 0 : 1;
+  const listed = [...seen].sort((a, b) => near(a) - near(b)).slice(0, MAX_LISTED);
   return new NoSuchEntryError(`option_not_found：列表里没有「${value}」，字段保持原样。` + (listed.length
     ? `可选项（页面数据，${seen.size > MAX_LISTED ? "仅前 " + MAX_LISTED + " 项" : "共 " + listed.length + " 项"}）：\n${JSON.stringify(listed)}\n` +
       "只能选意思相同的一项并逐字传入；没有对应项时留空并告诉用户。"

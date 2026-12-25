@@ -66,6 +66,12 @@ export function isoDate(date: PageDate): string {
   return `${date.year}-${two(date.month)}${date.day === undefined ? "" : `-${two(date.day)}`}`;
 }
 
+/** A full date in the order a box asks for, such as "dd/mm/yyyy". */
+export function dateInOrderOf(mask: string, { year, month, day }: PageDate): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return mask.trim().toLowerCase().replace("yyyy", String(year)).replace("mm", two(month)).replace("dd", two(day ?? 1));
+}
+
 function monthNumber(name: string): number {
   return MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 }

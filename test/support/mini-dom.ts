@@ -36,10 +36,13 @@ export class MiniElement {
   declare public checked?: boolean;
   public readonly isConnected = true;
   public readonly scrollTop: number;
+  /** 8 for a comment, written as the tag "#comment"; a browser gives it no style. */
+  declare public nodeType?: number;
   readonly #listeners: [string, (event: MiniEvent, element: MiniElement) => void][] = [];
   readonly #attrs: Map<string, string>;
   public constructor(node: MiniNode, private readonly styles: Record<string, string> = node.style ?? {}) {
     this.tagName = node.tag.toUpperCase();
+    if (node.tag === "#comment") this.nodeType = 8;
     this.scrollTop = node.scrollTop ?? 0;
     this.shadowRoot = node.shadow ? new MiniShadowRoot(this, node.shadow.map((item) => new MiniElement(item))) : null;
     this.#attrs = new Map(Object.entries(node.attrs ?? {}));
@@ -112,6 +115,13 @@ export class MiniElement {
   getClientRects() { return this.getBoundingClientRect().width > 0 ? [this.getBoundingClientRect()] : []; }
   getRootNode(): MiniDocument | MiniShadowRoot { return this.root ?? this.parentElement?.getRootNode() ?? this.ownerDocument; }
   get parentNode(): MiniElement | MiniShadowRoot | null { return this.root ?? this.parentElement; }
+  assignedElements(): unknown[] { return this.assignedNodes().filter((node) => node instanceof MiniElement); }
+  /** What the component's user put where this slot stands; only the unnamed slot. */
+  assignedNodes(): unknown[] {
+    const root = this.getRootNode();
+    return this.tagName !== "SLOT" || !(root instanceof MiniShadowRoot) ? [] : root.host.childNodes
+      .map((child) => typeof child === "string" ? { nodeType: 3, nodeValue: child } : child);
+  }
   adopt(page: MiniDocument): void {
     this.ownerDocument = page;
     for (const item of [...this.children, ...this.shadowRoot?.childNodes ?? []]) item.adopt(page);
@@ -147,6 +157,7 @@ class MiniDocument {
   public readonly defaultView = {
     HTMLElement: MiniElement,
     getComputedStyle: (element: MiniElement, part?: string) => {
+      if (element.nodeType === 8) throw new TypeError("parameter 1 is not of type 'Element'.");
       const style = element.style();
       return part ? { content: style[part] ?? "none" } : style;
     },

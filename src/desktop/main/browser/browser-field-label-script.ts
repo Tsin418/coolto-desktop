@@ -27,13 +27,21 @@ export const FIELD_LABEL_SCRIPT = `
     !['checkbox', 'radio', 'file'].includes(el.type) ||
     // A plug-in hides the page's own list and draws another one beside it.
     el.tagName === 'SELECT' && isUndrawn(el);
-  /** Web components of this page; looked up once, because every field asks for its surroundings. */
+  /** Web components of this page, listed once under every node that holds them: asking each of them each time takes minutes. */
   let hosts = null;
   const hostsIn = (box) => {
-    const find = (root) => Array.from(root.querySelectorAll('*')).filter((el) => el.shadowRoot)
-      .flatMap((el) => [el, ...find(el.shadowRoot)]);
-    hosts = hosts || find(document);
-    return hosts.filter((host) => box.contains(host));
+    if (!hosts) {
+      hosts = new Map();
+      const find = (root) => {
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          if (!el.shadowRoot) continue;
+          for (let at = el; at; at = at.parentNode) { if (!hosts.has(at)) hosts.set(at, []); hosts.get(at).push(el); }
+          find(el.shadowRoot);
+        }
+      };
+      find(document);
+    }
+    return hosts.get(box) || [];
   };
   const fieldsIn = (box) => {
     const found = Array.from(box.querySelectorAll(FIELDS)).filter((item) => !isDecoy(item));
@@ -92,7 +100,7 @@ export const FIELD_LABEL_SCRIPT = `
         if (typeof node === 'string' || node.nodeType === 3) {
           const text = labelText(typeof node === 'string' ? node : node.nodeValue);
           if (hasWords(text) && !skip(text)) return { text, node: box, bare: true };
-        } else if (node.tagName !== 'STYLE' && node.tagName !== 'SCRIPT' && !isUndrawn(node) &&
+        } else if (node.nodeType !== 8 && node.tagName !== 'STYLE' && node.tagName !== 'SCRIPT' && !isUndrawn(node) &&
             !isAction(node) && !isAnswer(node) && !isField(node) && !isFloating(node)) {
           const text = seenText(node);
           if (/^H[1-6]$/.test(node.tagName) && !(el.type === 'file' && hasWords(text))) return null;
@@ -182,6 +190,12 @@ export const PLAIN_CONTROL_SCRIPT = `
     const pointer = (item) => !!item &&
       el.ownerDocument.defaultView.getComputedStyle(item).cursor === 'pointer';
     if (!pointer(el) || (pointer(el.parentElement) && !el.hasAttribute('tabindex'))) return false;
+    // What a web component draws inside a label or a button belongs to that, not to the reader.
+    for (let at = up(el); at && !el.hasAttribute('tabindex'); at = at.assignedSlot || up(at)) {
+      if (at.tagName === 'LABEL' || at.tagName === 'BUTTON') return false;
+    }
+    // A box around a web component's field: the field is listed by itself.
+    if (fieldsIn(el).length) return false;
     const own = labelText(el.innerText);
     // An arrow alone is named by its tooltip.
     const text = hasWords(own) ? own : labelText(el.getAttribute('title') || el.getAttribute('aria-label')) || own;

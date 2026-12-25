@@ -309,6 +309,10 @@ test("what the user or the site put into a field is not replaced; what this fill
     const error = await writes.fill("name", text).then(() => "", (cause: Error) => cause.message);
     return wrote ? "written" : error;
   };
+  // A dial code the site put in front of a phone number is not an answer yet.
+  assert.equal(await attempt("+31", "+86 13800000000"), "written");
+  assert.match(await attempt("+31", "13800000000"), /已经有内容/u);
+  assert.match(await attempt("+31 6 1234", "+86 13800000000"), /已经有内容/u);
   assert.match(await attempt("陈小雨", "王大明"), /已经有内容.*没有改动/u);
   assert.deepEqual(kept, ["t", "name", "姓名", "陈小雨"], "and the list for the user says so");
   assert.equal(await attempt("陈小雨", "王大明", { own: true }), "written");
