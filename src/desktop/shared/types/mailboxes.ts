@@ -1,6 +1,7 @@
 import type { ImapProblem } from "../../../inbox-signals/imap/imap-error.js";
 import type { MailboxInput, MailboxInputProblem, MailServiceId } from "../../../inbox-signals/mailbox/mail-services.js";
 import type { MailNoticeKind } from "../../../inbox-signals/mailbox/mailbox-notice.js";
+import type { NoticeUndoResult } from "./notices.js";
 
 export type { MailboxInput, MailNoticeKind, MailServiceId };
 export type MailboxProblem = ImapProblem;
@@ -65,6 +66,11 @@ export interface MailboxesDesktopApi {
   text(id: string): Promise<string>;
   /** Saved, or no notice at all: it does not come back. */
   dismiss(id: string): Promise<void>;
+  /**
+   * Takes back everything one save wrote, or nothing of it. `id`: the mail that was saved; it is on
+   * the list again afterwards, with any other the tracker knew only from that save.
+   */
+  undoNotice(undoId: string, id?: string): Promise<NoticeUndoResult>;
   onChanged(listener: () => void): () => void;
   /** A notification of the system was clicked. */
   onOpen(listener: () => void): () => void;

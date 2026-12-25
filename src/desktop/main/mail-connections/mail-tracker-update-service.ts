@@ -40,6 +40,8 @@ export interface MailTrackerUpdateSource {
   userTexts(): string[];
   /** The text was pasted as a notice, also when it reads like the user's own words. */
   pasted?: boolean;
+  /** Sees what a save is about to write, to take it back later; see NoticeUndo. */
+  observe?(updateId: string): () => void;
   deviceZone: string;
   now?: () => number;
 }
@@ -120,14 +122,23 @@ export class MailTrackerUpdateService {
     return structuredClone(update.view);
   }
 
+  /** After it was taken back, the same card saves nothing any more. */
+  public forget(id: string): void { this.#updates.delete(id); }
+
   /** The message a saved update came from, for the reply to it. */
   public noticeOf(id: string): string | undefined { return this.#updates.get(id)?.notice; }
 
   /** All of it in one transaction: a kill or a full disk must not leave half of a notice. */
   async #save(update: StoredUpdate, deadline: MailDeadline | null, offer: ApplicationOffer | undefined): Promise<void> {
-    const work = (): Promise<ApplicationRecord> => this.#write(update, deadline, offer);
+    let observed: (() => void) | undefined;
+    const work = async (): Promise<ApplicationRecord> => {
+      const written = await this.#write(update, deadline, offer);
+      observed = this.input.observe?.(update.view.id);
+      return written;
+    };
     const { applications } = this.input;
     const application = await (applications.atomically ? applications.atomically(work) : work());
+    observed?.();
     // Only now is a new application there.
     Object.assign(update.view, { applicationId: application.id, deadline });
     update.application = application;

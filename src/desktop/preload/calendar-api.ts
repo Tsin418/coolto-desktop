@@ -10,7 +10,7 @@ export const calendarPreloadApi: DesktopApi["calendar"] = {
   openSystemSettings: () => ipcRenderer.invoke("calendar:open-system-settings"),
   saveInterviewFile: (input) => ipcRenderer.invoke("calendar:save-interview-file", input),
   openInterviewFile: (input) => ipcRenderer.invoke("calendar:open-interview-file", input),
-  linkedInterviews: (id) => ipcRenderer.invoke("calendar:linked-interviews", id),
+  linkedInterviews: (id, since) => ipcRenderer.invoke("calendar:linked-interviews", id, since),
   releaseDeleted: (input) => ipcRenderer.invoke("calendar:release-deleted", input),
   onOpenInterview: (listener) => subscribeIpc("calendar:open-interview", listener),
 };

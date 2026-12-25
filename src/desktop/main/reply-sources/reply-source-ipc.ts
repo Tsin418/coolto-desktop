@@ -19,6 +19,8 @@ export function replySourcesWritten(): Promise<unknown> {
 export function registerReplySourceIpc(ipcMain: IpcMain, services: Pick<UserServicesResolver, "get" | "isOpen">): {
   /** Drops the entry of a deleted application together with `rest`; the result puts both back. */
   dropWith(applicationId: string, rest: Promise<() => Promise<void>>): Promise<() => Promise<void>>;
+  /** The message it came from was saved by mistake: a reply must not go to its sender. */
+  forget(applicationId: string): Promise<void>;
 } {
   let made: { owner: object; store: ReplySourceStore } | undefined;
   const current = async () => {
@@ -54,5 +56,6 @@ export function registerReplySourceIpc(ipcMain: IpcMain, services: Pick<UserServ
       ]);
       return async () => { await others(); await own?.().catch(() => undefined); };
     },
+    async forget(applicationId) { await (await current()).store.remove(applicationId); },
   };
 }

@@ -64,6 +64,11 @@ export function forgetCalendarFile(interviewId: string): void {
   if (gone !== undefined) write(rest);
 }
 
+/** The interviews a calendar has as a file, as far as the user has not said that it is dealt with. */
+export function calendarFiles(): string[] {
+  return Object.keys(read());
+}
+
 export function hasCalendarFile(interviewId: string): boolean {
   return read()[interviewId] !== undefined;
 }

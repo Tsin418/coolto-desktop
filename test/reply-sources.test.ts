@@ -98,6 +98,10 @@ test("deleting an application takes its address along, and undoing brings it bac
   await restore();
   assert.ok(others);
   assert.deepEqual(await call("get", "a"), source("hr@xinghe.com"));
+
+  // Its message was saved by mistake and undone.
+  await registered.forget("a");
+  assert.equal(await call("get", "a"), undefined);
   await rm(userData, { recursive: true, force: true });
 });
 

@@ -24,15 +24,17 @@ function recognized(target: NoticeTarget | null, over: Partial<Extract<NoticeChe
   };
 }
 
-async function open(answer: (request: NoticeCheckRequest) => NoticeCheckView | Promise<NoticeCheckView>, failure?: string) {
+async function open(
+  answer: (request: NoticeCheckRequest) => NoticeCheckView | Promise<NoticeCheckView>, failure?: string, undo?: object,
+) {
   const requests: NoticeCheckRequest[] = [];
   const saved: string[] = [];
   const sent: string[] = [];
   let closed = 0;
   const api = { mailConnections: {
     checkNotice: async (request: NoticeCheckRequest) => { requests.push(request); return answer(request); },
-    saveNotice: async (id: string) => { if (failure) throw new Error(failure); saved.push(id); return { applicationId: "a1", companyName: "星河科技", roleName: "数据分析师" }; },
-  } };
+    saveNotice: async (id: string) => { if (failure) throw new Error(failure); saved.push(id); return { applicationId: "a1", companyName: "星河科技", roleName: "数据分析师", ...undo ? { undoId: id } : {} }; },
+  }, mailboxes: undo, calendar: { linkedInterviews: async () => [] } };
   const url = pathToFileURL(`${process.cwd()}/src/desktop/renderer/src/mail/MailUpdateDialog.vue`).href;
   const { root } = mountSfc((await import(url)).default, {
     api, onSubmit: (text: string) => sent.push(text), onClose: () => { closed += 1; },
@@ -169,4 +171,24 @@ test("where only the user can tell the interview, the choice is checked again an
   assert.equal(dialog.button("保存").props.disabled, false);
   await dialog.submit();
   assert.deepEqual(dialog.saved, ["u1"]);
+});
+
+test("after Save the dialog offers 撤销, which brings the notice back to be saved again", async () => {
+  const undoneIds: string[] = [];
+  const dialog = await open(() => recognized({ applicationId: "a1" }), undefined, {
+    undoNotice: async (id: string) => {
+      undoneIds.push(id);
+      return { status: "undone", applicationId: "a1", removed: [], restored: [], revived: [] };
+    },
+  });
+  await dialog.paste(NOTICE);
+  await dialog.submit();
+  await dialog.button("撤销").props.onClick();
+  await settle();
+  assert.deepEqual(undoneIds, ["u1"]);
+  assert.match(dialog.root.text, /已撤销/u);
+  assert.equal(dialog.root.byTag("textarea").length, 1);
+  assert.deepEqual(dialog.buttons().slice(-3), ["取消", "交给助手识别", "保存"]);
+  await dialog.submit();
+  assert.deepEqual(dialog.saved, ["u1", "u1"]);
 });

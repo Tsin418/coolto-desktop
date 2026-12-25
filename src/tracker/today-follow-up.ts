@@ -1,5 +1,6 @@
 import type { ApplicationTrackerDetail } from "./child-types.js";
 import { interviewEnd, needsResult } from "./interview-reminders.js";
+import { standingStatusEvents } from "./status-history.js";
 import type { ApplicationRecord } from "./types.js";
 
 const DAY = 86_400_000;
@@ -36,7 +37,8 @@ export function quietFollowUp(
   const last = Math.max(...[
     Date.parse(application.appliedAt ?? application.createdAt), ...ends,
     // Giving up on it, and taking that back, is not news from the employer.
-    ...mine(detail.statusEvents).filter((event) => !event.correction && event.toStatus !== "no_response")
+    ...standingStatusEvents(mine(detail.statusEvents))
+      .filter((event) => !event.correction && event.toStatus !== "no_response")
       .map((event) => Date.parse(event.occurredAt)),
     // The user told how it went, "still waiting" included: ask again after the same time.
     ...interviews.filter((item) => item.status === "completed").map((item) => Date.parse(item.updatedAt)),

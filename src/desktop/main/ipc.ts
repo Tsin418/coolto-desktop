@@ -167,7 +167,7 @@ export function registerDesktopIpc(
   const replySources = registerReplySourceIpc(ipcMain, services);
   registerResumeDraftIpc(ipcMain, servicesForCurrentUser);
   registerMailConnectionIpc(ipcMain, servicesForCurrentUser);
-  registerMailboxIpc(ipcMain, window, services);
+  registerMailboxIpc(ipcMain, window, services, (applicationId) => replySources.forget(applicationId));
   registerCalendarIpc(ipcMain, servicesForCurrentUser);
   registerDeliveryResumeFileIpc(
     ipcMain,

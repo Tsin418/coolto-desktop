@@ -35,6 +35,7 @@ import { GmailInboxAdapter } from "../../inbox-signals/gmail-inbox-adapter.js";
 import { OutlookInboxAdapter } from "../../inbox-signals/outlook-inbox-adapter.js";
 import { QuietInboxCheck } from "../../inbox-signals/quiet-inbox-check.js";
 import { noticeCheckService } from "./mail-connections/notice-check-service.js";
+import { NoticeUndo } from "./mail-connections/notice-undo.js";
 import { createTrackerServices } from "./tracker/create-tracker-services.js";
 import { createElectronAgentHarness } from "./agent-task/create-electron-agent-harness.js";
 import { createAgentTaskRuntime } from "./agent-task/create-agent-task-runner.js";
@@ -207,7 +208,8 @@ export async function createUserServices(input: UserServicesFactoryInput): Promi
       preferenceProposals,
       ...tracker,
       mailConnections,
-      notices: noticeCheckService({ applications, interviews, interviewProposals, reminderProposals, jds }),
+      notices: noticeCheckService({ applications, interviews, interviewProposals, reminderProposals, jds,
+        undo: new NoticeUndo(syncStore, triggerSync, (jdId) => applyDrafts.hasText(jdId)) }),
       onboarding,
       onboardingBrowser,
       material,

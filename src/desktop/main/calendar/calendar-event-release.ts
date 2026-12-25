@@ -16,10 +16,10 @@ export class CalendarEventRelease {
     private readonly interviewExists: (interviewId: string) => boolean,
   ) {}
 
-  /** The application's interviews that have an event in the system calendar. */
-  public async linkedInterviews(applicationId: string): Promise<string[]> {
+  /** The application's interviews that have an event in the system calendar; `since`: written there after that time. */
+  public async linkedInterviews(applicationId: string, since?: string): Promise<string[]> {
     return (await this.links.list())
-      .filter((link) => link.applicationId === applicationId)
+      .filter((link) => link.applicationId === applicationId && (!since || Date.parse(link.updatedAt) >= Date.parse(since)))
       .map((link) => link.interviewId);
   }
 

@@ -66,4 +66,19 @@ export interface NoticeRoundPick {
   options: NoticeRoundOption[];
 }
 
-export interface NoticeSaveResult extends NewApplicationNames { applicationId: string }
+export interface NoticeSaveResult extends NewApplicationNames {
+  applicationId: string;
+  /** To take the save back with; left out when it wrote nothing that can be. */
+  undoId?: string;
+}
+
+/** What was changed after a notice was saved, so that it can no longer be taken back. */
+export type NoticeChangedPart = "status" | "application" | "interview" | "reminder" | "note" | "job" | "deleted";
+
+export type NoticeUndoResult =
+  /** The interviews that are gone again, that are back as before, and of those the ones that were called off. */
+  | { status: "undone"; applicationId: string; removed: string[]; restored: string[]; revived: string[] }
+  /** Something came after the save, so nothing was touched. */
+  | { status: "changed"; applicationId: string; parts: NoticeChangedPart[] }
+  /** Taken back already, or saved before the app was started again. */
+  | { status: "gone" };

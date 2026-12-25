@@ -9,13 +9,17 @@ import type { MailboxWatch } from "./mailbox-watch.js";
 
 export const MAILBOX_IPC_CHANNELS = [
   "mailboxes:state", "mailboxes:connect", "mailboxes:cancel-connect", "mailboxes:check", "mailboxes:disconnect",
-  "mailboxes:set-notify", "mailboxes:found", "mailboxes:text", "mailboxes:dismiss",
+  "mailboxes:set-notify", "mailboxes:found", "mailboxes:text", "mailboxes:dismiss", "mailboxes:undo-notice",
 ] as const;
 
 /** A mailbox is due every 20 minutes; looking for due ones more often catches up after a sleep. */
 const LOOK_FOR_DUE_MS = 5 * 60_000;
 
-export function registerMailboxIpc(ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "isOpen">): void {
+/** `forgetSender`: drops whom a reply for this application would go to. */
+export function registerMailboxIpc(
+  ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "isOpen">,
+  forgetSender: (applicationId: string) => Promise<void> = async () => undefined,
+): void {
   let made: { owner: object; watch: MailboxWatch } | undefined;
   const watch = async (): Promise<MailboxWatch> => {
     const owner = await services.get();
@@ -40,6 +44,16 @@ export function registerMailboxIpc(ipcMain: IpcMain, window: BrowserWindow, serv
   ipcMain.handle("mailboxes:found", async () => (await watch()).found());
   ipcMain.handle("mailboxes:text", async (_event, id: unknown) => (await watch()).text(requiredId(id, "id")));
   ipcMain.handle("mailboxes:dismiss", async (_event, id: unknown) => (await watch()).dismiss(requiredId(id, "id")));
+  // Of a pasted notice too: a mail about the same news may have left the list with its save.
+  ipcMain.handle("mailboxes:undo-notice", async (_event, value: unknown, id: unknown) => {
+    const undoId = requiredId(value, "undoId");
+    const found = id === undefined || id === null ? undefined : requiredId(id, "id");
+    const { notices } = await services.get();
+    const result = await (await watch()).takeBack(found, () => notices.undo(undoId));
+    // It is undone either way; the address is shown before anything is sent.
+    if (result.status === "undone") await forgetSender(result.applicationId).catch(() => undefined);
+    return result;
+  });
 
   scheduleChecks(window, () => { void watch().then((current) => current.checkDue()).catch(() => undefined); }, LOOK_FOR_DUE_MS);
   window.once("closed", () => made?.watch.close());

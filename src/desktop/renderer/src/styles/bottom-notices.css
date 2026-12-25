@@ -4,7 +4,7 @@
 body { --queue-notices: 0px; --undo-bar: 0px; --job-notice: 0px; }
 body:has(.apply-notice) { --queue-notices: 54px; }
 body:has(.apply-notice + .apply-notice) { --queue-notices: 108px; }
-body:has(.tracker-action-bar, .today-view .today-done) { --undo-bar: 54px; }
+body:has(.tracker-action-bar, .today-view .today-done, .notice-undo:not(.in-chat)) { --undo-bar: 54px; }
 body:has(.job-collected) { --job-notice: 58px; }
 
 .job-collected { bottom: calc(24px + var(--queue-notices) + var(--undo-bar)); }

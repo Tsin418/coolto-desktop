@@ -13,6 +13,7 @@ export const demoMailboxesApi: MailboxesDesktopApi = {
   found: async () => [],
   text: async () => "",
   dismiss: async () => undefined,
+  undoNotice: async () => ({ status: "gone" }),
   onChanged: () => () => undefined,
   onOpen: () => () => undefined,
 };

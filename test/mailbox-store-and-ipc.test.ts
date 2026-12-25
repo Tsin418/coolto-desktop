@@ -80,17 +80,28 @@ test("the page can pass on only what the fields hold, and never gets a code back
   ]) assert.throws(() => mailboxInput(value), Error, JSON.stringify(value));
 
   await new ElectronMailboxStore("https://api.example", "local", () => true).write(connected());
-  const handlers = new Map<string, (event: unknown, value?: unknown) => Promise<unknown>>();
+  const handlers = new Map<string, (event: unknown, ...values: unknown[]) => Promise<unknown>>();
   const window = { once: () => undefined, on: () => undefined, isDestroyed: () => false, webContents: { isDestroyed: () => false, send: () => undefined } };
-  const owner = { apiBaseUrl: "https://api.example", ownerId: "local", applications: { list: async () => ({ items: [] }) } };
+  const undone: unknown[] = [];
+  const outcomes: Record<string, object> = { u3: { status: "changed", applicationId: "a3", parts: ["note"] }, u4: { status: "undone", applicationId: "a4", removed: [], restored: [], revived: [] } };
+  const notices = { undo: async (id: string) => { undone.push(id); return outcomes[id] ?? { status: "gone" }; } };
+  const forgotten: string[] = [];
+  const owner = { notices, apiBaseUrl: "https://api.example", ownerId: "local", applications: { list: async () => ({ items: [] }) } };
   registerMailboxIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as never, window as never,
-    { get: async () => owner, isOpen: () => true } as never);
+    { get: async () => owner, isOpen: () => true } as never, async (id) => { forgotten.push(id); throw new Error("no key store"); });
   assert.deepEqual([...handlers.keys()].sort(), [...MAILBOX_IPC_CHANNELS].sort());
   const state = await handlers.get("mailboxes:state")!({});
   assert.deepEqual((state as any).mailboxes.map((item: any) => item.address), ["me@qq.com"]);
   assert.ok(!JSON.stringify(state).includes(CODE));
   await assert.rejects(handlers.get("mailboxes:set-notify")!({}, "yes"), /邮箱设置无效/u);
   await assert.rejects(handlers.get("mailboxes:text")!({}, { id: "m1" }));
+  const undo = handlers.get("mailboxes:undo-notice")!;
+  await assert.rejects(undo({}, { id: "u1" }));
+  await assert.rejects(undo({}, "u1", 1));
+  assert.deepEqual([await undo({}, "u1", undefined), await undo({}, "u2", "n1"), undone], [{ status: "gone" }, { status: "gone" }, ["u1", "u2"]]);
+  assert.equal((await undo({}, "u3") as any).status, "changed");
+  assert.deepEqual(forgotten, [], "the notice still counts, and so does its sender");
+  assert.deepEqual([await undo({}, "u4"), forgotten], [outcomes.u4, ["a4"]], "a reply must not go to whoever sent the wrong notice");
   await handlers.get("mailboxes:disconnect")!({}, "m1");
   assert.deepEqual(await files(), []);
 });

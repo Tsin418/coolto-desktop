@@ -26,7 +26,7 @@ export interface TodayDone {
   stays?: true;
 }
 /** Long enough to read it and to press 撤销; afterwards it would only cover the list. */
-const DONE_SHOWN_MS = 12_000;
+export const DONE_SHOWN_MS = 12_000;
 export type { InterviewOutcome };
 
 type Ended = Pick<TodayResult, "application" | "interview">;

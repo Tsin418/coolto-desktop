@@ -35,6 +35,8 @@ function fixture(access: CalendarAuthorizationStatus = "full_access", grants = t
 test("the event of a deleted interview is removed with its link; the others stay", async () => {
   const f = fixture();
   assert.deepEqual(await f.release.linkedInterviews("app-1"), ["round-1", "round-2"]);
+  f.links.set("round-2", { ...link("round-2"), updatedAt: "2026-12-03T08:00:00.000Z" });
+  assert.deepEqual(await f.release.linkedInterviews("app-1", "2026-12-02T00:00:00.000Z"), ["round-2"]);
   f.live.delete("round-1");
   assert.deepEqual(await f.release.releaseDeleted({ applicationId: "app-1", removeEvents: true }), { removed: 1, kept: 0 });
   assert.deepEqual([...f.links.keys()], ["round-2", "other"]);

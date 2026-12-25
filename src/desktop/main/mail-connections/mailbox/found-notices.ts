@@ -70,6 +70,13 @@ export function settle(state: SavedMailboxes, notices: readonly SavedNotice[], n
   }
 }
 
+/** Puts one back on the list, as if it had never been dealt with. */
+export function unsettle(state: SavedMailboxes, notice: SavedNotice): void {
+  const keys = new Set([notice.mail, ...keysOf(notice)]);
+  state.settled = state.settled.filter((item) => item.mailboxId !== notice.mailboxId || !keys.has(item.key));
+  state.found = [...state.found.filter((item) => item.id !== notice.id), notice];
+}
+
 function keysOf({ news }: Pick<SavedNotice, "news">): string[] { return news?.split(" ") ?? []; }
 
 /** The one earlier interview a change or a cancellation is about. With several, the user has to say. */
