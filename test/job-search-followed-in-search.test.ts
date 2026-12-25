@@ -119,3 +119,19 @@ test("a company that was never read, as after restoring a backup, is read once w
   assert.equal(boardRequests(sites.asked), 3, "not again and again");
 });
 
+
+test("once the network is back, the next search reads the companies again like every other source", async () => {
+  const made = await follower();
+  let offline = true;
+  const send = made.sites.fetch;
+  const fetcher = new PoliteJobFetcher(async (url, init) => {
+    if (offline) throw new TypeError("fetch failed");
+    return send(url, init);
+  }, { spacingMs: 0 });
+  const service = made.make(fetcher);
+  const lost = await service.search(QUERY, false, () => undefined);
+  assert.deepEqual(lost.sources.filter(({ followed }) => followed).map(({ state }) => state), ["failed", "failed", "failed"]);
+  offline = false;
+  const back = await service.search(QUERY, false, () => undefined);
+  assert.deepEqual(back.sources.filter(({ followed }) => followed).map(({ state }) => state), ["done", "done", "failed"]);
+});

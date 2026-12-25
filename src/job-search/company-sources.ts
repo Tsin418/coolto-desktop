@@ -2,6 +2,7 @@
 import type { CompanyBoards } from "./board-reader.js";
 import { JOB_BOARDS, type BoardPage } from "./boards/index.js";
 import type { FollowedCompany } from "./followed-companies.js";
+import { JobSourceError } from "./job-reader.js";
 import { keywordScore, namesRole, ONLY_IN_TEXT } from "./keywords.js";
 import { COMPANY_SITE, type JobSearchQuery, type JobSearchSource } from "./types.js";
 
@@ -59,7 +60,8 @@ export class CompanySources {
       search.signal.throwIfAborted();
       const reading = this.boards.reading(provider, sourceKey, asked);
       const page = await this.#told(id, reading.page, reading.at, search).catch((error: unknown) => {
-        this.#failed.set(id, { at: this.now(), error });
+        // Only an answer of the site is held against it; a lost connection is tried again, as for public sources.
+        if (!(error instanceof JobSourceError) || error.status !== undefined) this.#failed.set(id, { at: this.now(), error });
         search.onFailed(id, error);
         throw error;
       });
