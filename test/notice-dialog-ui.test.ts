@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import type { NoticeCheckRequest, NoticeCheckView, NoticeTarget } from "../src/desktop/shared/types.js";
 import { FakeNode, mountSfc, registerSfc, settle, stub } from "./support/tracker-sfc.js";
 
-registerSfc(["MailUpdateDialog", "NoticeResult"]);
+registerSfc(["MailUpdateDialog", "NoticeResult", "NoticeRoundPick"]);
 (globalThis as any).window ??= { coolto: {} };
 (globalThis as any).document ??= { querySelectorAll: () => [], activeElement: null };
 (globalThis as any).HTMLElement ??= class {};
@@ -126,4 +126,28 @@ test("a save that failed is read again, so the user can go on", async () => {
   assert.match(dialog.root.text, /已经是这个状态/u, "and what is true now is shown");
   assert.deepEqual(dialog.requests.at(-1), { text: NOTICE, target: { applicationId: "a1" } });
   assert.equal(dialog.button("保存").props.disabled, true);
+});
+
+test("where only the user can tell the interview, the choice is checked again and then saved", async () => {
+  const pick = {
+    why: "same_round" as const, canceled: false,
+    options: [
+      { value: "r1", round: 1, companyName: "星河科技", from: "2026-12-28T14:00", to: "2026-12-29T16:30" },
+      { value: "new", round: null, companyName: "星河科技", from: null, to: "2026-12-29T16:30" },
+    ],
+  };
+  const dialog = await open(({ round }) => recognized({ applicationId: "a1" }, round ? { pick } : { pick, update: null }));
+  await dialog.paste(NOTICE);
+  assert.match(dialog.root.text, /这一场改了时间/u);
+  assert.match(dialog.root.text, /另外一场面试/u);
+  assert.equal(dialog.button("保存").props.disabled, true);
+
+  const radios = dialog.root.byTag("input").filter((node) => node.props.type === "radio");
+  assert.equal(radios.length, 2);
+  radios[0]!.props.onChange({});
+  await settle();
+  assert.deepEqual(dialog.requests.at(-1), { text: NOTICE, target: { applicationId: "a1" }, round: "r1" });
+  assert.equal(dialog.button("保存").props.disabled, false);
+  await dialog.submit();
+  assert.deepEqual(dialog.saved, ["u1"]);
 });

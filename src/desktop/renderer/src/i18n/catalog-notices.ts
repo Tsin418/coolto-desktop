@@ -25,8 +25,6 @@ export const noticesMessages: Record<string, string> = {
   "已更新“{company} · {role}”": "Updated “{company} · {role}”",
   "再贴一条": "Paste another",
   // Why there is nothing to save
-  "通知和已经保存的面试对不上，请交给助手确认是哪一场":
-    "The message does not match the interviews you saved. Let the assistant find out which one is meant.",
   "「投递与面试」里已经是这个状态，没有需要更新的内容": "Your tracker already says so. There is nothing to update.",
   "「投递与面试」里的状态已经在这之后，不需要更新": "This application is already past that step. There is nothing to update.",
   "「投递与面试」里没有这家公司的面试，不需要取消": "Your tracker has no interview at this company to cancel.",

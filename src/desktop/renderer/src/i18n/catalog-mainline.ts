@@ -18,6 +18,7 @@ import { replyMessages } from "./catalog-replies.js";
 import { pasteMessages } from "./catalog-paste.js";
 import { walkMessages } from "./catalog-walk.js";
 import { leftoverMessages } from "./catalog-leftovers.js";
+import { rescheduleMessages } from "./catalog-reschedule.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -41,4 +42,5 @@ export const mainlineMessages: Record<string, string> = {
   ...pasteMessages,
   ...walkMessages,
   ...leftoverMessages,
+  ...rescheduleMessages,
 };

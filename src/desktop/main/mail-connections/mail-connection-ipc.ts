@@ -63,12 +63,15 @@ export function registerMailConnectionIpc(
 const MAX_NOTICE_LENGTH = 200_000;
 
 function noticeRequest(value: unknown): NoticeCheckRequest {
-  const { text, target } = strictRecord(value, ["text", "target"], "通知");
+  const { text, target, round } = strictRecord(value, ["text", "target", "round"], "通知");
   if (typeof text !== "string" || text.length > MAX_NOTICE_LENGTH) throw new Error("通知内容无效");
-  if (target === undefined) return { text };
+  const picked = round === undefined ? {} : { round: requiredId(round, "round") };
+  if (target === undefined) return { text, ...picked };
   const fields = strictRecord(target, ["applicationId", "companyName", "roleName"], "投递");
-  if (fields.applicationId !== undefined) return { text, target: { applicationId: requiredId(fields.applicationId, "applicationId") } };
-  return { text, target: { companyName: shortText(fields.companyName), roleName: shortText(fields.roleName) } };
+  if (fields.applicationId !== undefined) {
+    return { text, ...picked, target: { applicationId: requiredId(fields.applicationId, "applicationId") } };
+  }
+  return { text, ...picked, target: { companyName: shortText(fields.companyName), roleName: shortText(fields.roleName) } };
 }
 
 function shortText(value: unknown): string {

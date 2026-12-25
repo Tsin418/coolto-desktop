@@ -1,4 +1,5 @@
 import type { InterviewType } from "../tracker/child-types.js";
+import { simplified } from "./simplified-text.js";
 
 /** What a notice says, told from fixed phrases. Null when nothing, or more than one thing, fits. */
 export type NoticeKind =
@@ -53,12 +54,12 @@ const CANCELED = new RegExp([
 ].join("|"), "iu");
 /** "迟到视为取消面试" is a rule of the house. */
 const CANCEL_RULE = /视为|自动取消|资格|迟到|逾期|缺席|缺考|作弊|\b(?:late|no-show|automatically)\b/iu;
-const TIME_AHEAD = "(?:了)?\\s*[（(]?(?:\\d(?!\\d*号楼)|[今明]|大?后天|[本这下]*个?(?:周|星期|礼拜)[一二三四五六日天末]|上午|下午|中午|晚上|早上|[一二三四五六七八九十]+\\s*[月日号点])";
+const TIME_AHEAD = "(?:了)?\\s*[:：]?\\s*[（(]?(?:\\d(?!\\d*号楼)|[今明]|大?后天|次日|翌日|第二天|隔天|[本这下]*个?(?:周|星期|礼拜)[一二三四五六日天末]|上午|下午|中午|晚上|早上|[一二三四五六七八九十]+\\s*[月日号点])";
 /** A new time. "提前到场" and "形式改为线上" name none. */
 const CHANGED = new RegExp([
-  `(?:改|更改|修改|调整|变更|提前|推迟|延期|延后|顺延)(?:为|到|至|成|在)${TIME_AHEAD}`,
+  `(?:改|更改|修改|调整|变更|调|挪|提前|推迟|延期|延后|顺延)(?:为|到|至|成|在)${TIME_AHEAD}`,
   "(?<![不无勿]|不[可能得予再会]|无法)(?:改期|推迟|延期|延后|顺延)",
-  "\\bre-?schedul(?:e|ed|ing)\\b|\\bpostponed\\b|\\bmoved to\\b",
+  "\\bre-?schedul(?:e|ed|ing)\\b|\\bpostponed\\b|\\bmoved (?:to|from|back|up|earlier|later)\\b|\\bpushed back\\b|\\bbrought forward\\b",
 ].join("|"), "iu");
 /** Something else about an interview is new, which the saved one would not show. */
 const CHANGED_OTHERWISE = /改(?:为|到|至|成|在)|(?:调整|变更)(?:为|到|至)/u;
@@ -68,22 +69,26 @@ const CONFIRMED = new RegExp([
 ].join("|"), "iu");
 const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处于).{0,6}(?:筛选|评估|审核)|(?<![未没不]|[未没不]能)通过.{0,6}(?:简历)?(?:初筛|筛选|评估)|\bunder review\b|\breviewing your application\b/iu;
 
-export interface NoticeSentence { text: string; condition: boolean; past: boolean }
+/** `plain`: in simplified characters, to match; `text` is as written, to quote. */
+export interface NoticeSentence { text: string; plain: string; condition: boolean; past: boolean }
 
 /** The sentences of a notice; a comma stays inside its sentence. */
 export function noticeSentences(text: string): NoticeSentence[] {
   return text.split(/[。！？!?；;\n]+|\.(?=\s)/u).map((item) => item.trim()).filter(Boolean)
-    .map((item) => ({ text: item, condition: CONDITION.test(item), past: PAST.test(item) }));
+    .map((item) => {
+      const plain = simplified(item);
+      return { text: item, plain, condition: CONDITION.test(plain), past: PAST.test(plain) };
+    });
 }
 
 /** `timed`: the notice names a time for something that takes place. */
 export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean): NoticeKind | null {
-  const facts = sentences.filter((item) => !item.condition).map((item) => item.text);
+  const facts = sentences.filter((item) => !item.condition).map((item) => item.plain);
   const says = (pattern: RegExp): boolean => facts.some((item) => pattern.test(item));
   if (says(EVENT) || says(TAKEN_BACK) || says(NOT_THE_USER) || facts.some(withdraws)) return null;
   // "笔试已通过，邀请您参加面试": only what lies ahead tells which of the two it is.
   const ahead = sentences.filter((item) => !item.condition).flatMap((item) =>
-    item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
+    item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   const [interview, test] = [INTERVIEW.test(ahead), TEST.test(ahead)];
   const answers = ([["rejected", refuses], ["offer", offers], ["canceled", cancels]] as const)
     .filter(([, tells]) => facts.some(tells)).map(([kind]) => kind);
@@ -135,7 +140,7 @@ const TYPES: readonly [InterviewType, RegExp][] = [
 
 /** The kind of talk, by the words of the notice; the first in the list wins over how it is held. */
 export function noticeInterviewType(sentences: readonly NoticeSentence[]): InterviewType {
-  const text = sentences.flatMap((item) => item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
+  const text = sentences.flatMap((item) => item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   return TYPES.find(([, pattern]) => pattern.test(text))?.[0] ?? "other";
 }
 
@@ -148,6 +153,6 @@ const ROUNDS: readonly [number, RegExp][] = [
 
 /** The rounds a notice names. */
 export function noticeRounds(sentences: readonly NoticeSentence[]): number[] {
-  const text = sentences.flatMap((item) => item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
+  const text = sentences.flatMap((item) => item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   return ROUNDS.filter(([, pattern]) => pattern.test(text)).map(([round]) => round);
 }

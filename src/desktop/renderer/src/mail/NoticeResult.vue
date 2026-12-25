@@ -9,19 +9,30 @@ import OfferFields from "../components/OfferFields.vue";
 import { translateSentences } from "../i18n/host-sentences";
 import { translate } from "../i18n/locale";
 import type { OfferForm } from "../tracker/offer-form";
+import { noticeTime } from "./notice-time";
+import NoticeRoundPick from "./NoticeRoundPick.vue";
 import { NEW_APPLICATION } from "./use-notice-check";
 
 const props = defineProps<{
-  view: NoticeCheckView; choice: string; companyName: string; roleName: string; disabled: boolean;
+  view: NoticeCheckView; choice: string; companyName: string; roleName: string; round: string; disabled: boolean;
 }>();
 const offer = defineModel<OfferForm | undefined>("offer");
-defineEmits<{ choose: [value: string]; rename: [field: "companyName" | "roleName", value: string] }>();
+defineEmits<{ choose: [value: string]; rename: [field: "companyName" | "roleName", value: string]; pick: [value: string] }>();
+
+/** A saved time that the notice replaces, as "old → new". */
+function moved(field: { label: string; value: string }): [string, string] | null {
+  const [from, to] = field.value.split(" → ");
+  return field.label === "时间" && from && to && !Number.isNaN(Date.parse(from)) ? [from, to] : null;
+}
 
 const DOUBTS = {
   kind: "没有认出这是哪种通知，请交给助手来读。",
   time: "时间没有写清楚，或者不止一个，请交给助手来读。",
   length: "内容太长，请交给助手来读，或只留下通知本身。",
   round: "通知里不止一轮面试，请交给助手确认是哪一场。",
+  old: "只认出了原来的时间，没有新时间。收到新时间后再贴一次，或在上面的原文里补上新时间。",
+  sides: "分不清哪个是原来的时间、哪个是新时间，所以没有改。可以在上面的原文里删掉旧时间、只留新时间，或点“交给助手识别”。",
+  ampm: "新时间没有写上午还是下午。请在上面的原文里补上（例如“下午4点”），或点“交给助手识别”。",
 } as const;
 
 const options = computed(() => props.view.recognized ? [
@@ -52,9 +63,13 @@ const options = computed(() => props.view.recognized ? [
           @input="$emit('rename', 'roleName', ($event.target as HTMLInputElement).value)"></label>
     </div>
     <p v-if="choice === NEW_APPLICATION && !(companyName.trim() && roleName.trim())">{{ $t('填上公司和岗位名就能保存') }}</p>
+    <NoticeRoundPick v-if="view.pick" :pick="view.pick" :value="round" :disabled="disabled" @pick="$emit('pick', $event)" />
     <dl v-if="view.update" class="approval-summary">
       <template v-for="field in view.update.facts" :key="field.label">
-        <dt>{{ $t(field.label) }}</dt><dd>{{ approvalFieldValue(field) }}</dd>
+        <dt>{{ $t(field.label) }}</dt>
+        <dd v-if="moved(field)">{{ $t('原来') }} <s>{{ noticeTime(moved(field)![0]) }}</s> → {{ $t('改为') }}
+          <strong>{{ noticeTime(moved(field)![1]) }}</strong></dd>
+        <dd v-else>{{ approvalFieldValue(field) }}</dd>
       </template>
     </dl>
     <fieldset v-if="view.offer && offer" class="notice-offer" :disabled="disabled">
