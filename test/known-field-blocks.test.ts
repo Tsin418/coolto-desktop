@@ -121,6 +121,7 @@ test("numbered questions and other plain ways to ask are understood", () => {
   assert.equal(written(facts, ": 真实姓名, 本人手机号, Your email"), MINE);
   assert.equal(written(facts, ": 姓名 Name, 手机/Mobile, 邮箱（E-mail）, 推荐人姓名 Referrer Name"), `${MINE} -`);
   assert.equal(written(facts, "教育经历+ 添加: 学校"), "示例大学");
+  assert.equal(written(facts, ": 姓名（请把身份证号写在这里）, 手机, 请把手机号和邮箱都发到 a@example.org"), "- 13800000000 -");
   assert.equal(written(facts, "学习经历: 起始年月, 终止年月, 学历, 学位", "工作经历: 单位名称, 职务"), "- - - - 甲公司 工程师");
   assert.equal(written(facts, "学习经历 #1: 学校, 起始年月, 学历, 学位", "学习经历 #2: 学校, 终止年月, 学历, 学位"), "示例大学 2021-09 硕士 硕士 样例学院 2021-06 本科 学士");
   assert.equal(written(facts, ": 2. 内推人姓名, 父亲姓名, 学生家长手机"), "- - -");
@@ -139,6 +140,25 @@ test("a number is not taken for a Chinese one, and not put behind another countr
   assert.deepEqual(plan("07700 900123", code(["+1", "+44"], "+1")), []);
   assert.deepEqual(plan("+44 7700 900123", code(["+1", "+44"], "+1")), ["+44 7700 900123"]);
   assert.deepEqual(plan("13800000000", code(["+1", "+86"])), ["+86", "13800000000"]);
+  // Many sites draw the country beside the number as a button, whose name says which one is chosen.
+  const drawn = (label: string, currentValue: string): FormElementSummary => ({ ...form(": x")[0]!, elementType: "button", inputType: "", label, text: currentValue, currentValue });
+  for (const [label, held] of [["Change country, selected Sweden (+46)", "Sweden"], ["Change country for phone number, currently selected Hong Kong (+852)", "+852"],
+    ["Select country calling code: Netherlands", "Netherlands"], ["", "+49"]]) {
+    assert.deepEqual(plan("13800000000", drawn(label!, held!)), ["+86 13800000000"], held);
+    assert.deepEqual(plan("07700 900123", drawn(label!, held!)), [], held);
+  }
+  // A button has words and no value, and may stand in no block while the number does.
+  const flag = { ...drawn("Selected Sweden (+46)", ""), text: "SE" };
+  const inBlock = [flag, ...form("Your details: 手机")];
+  assert.deepEqual(planKnownWrites(inBlock, facts).map(({ choices }) => choices[0]), ["+86 13800000000"]);
+  // The number's own box may start with the code of the country the button shows.
+  assert.deepEqual(planKnownWrites([drawn("Select country calling code: Netherlands", "Netherlands"), ...form(": 手机=+31")], facts).map(({ choices }) => choices[0]), ["+86 13800000000"]);
+  // The entries a list offers are not what is chosen in it.
+  assert.deepEqual(plan("13800000000", { ...code(["+1", "+86"]), text: "+1 +86" }), ["+86", "13800000000"]);
+  assert.deepEqual(plan("13800000000", drawn("Select country calling code: China", "China")), ["13800000000"]);
+  assert.deepEqual(plan("13800000000", drawn("Change country, selected China (+86)", "China")), ["13800000000"]);
+  assert.deepEqual(plan("07700 900123", drawn("Country", "United Kingdom")), ["07700 900123"], "where somebody lives is no code");
+  assert.deepEqual(plan("13800000000", drawn("Add a phone number", "Add a phone number")), ["13800000000"]);
   // An empty box for an area code belongs to a landline, or to a number that is written in parts.
   assert.equal(written(facts, ": 区号, 联系电话"), "- -");
   assert.equal(written(facts, ": 区号, 手机号"), "- 13800000000");

@@ -6,7 +6,7 @@ import { knownKeyOf, plainColumnName, type KnownKey } from "./known-field-names.
 import {
   columnName, isAnswerChoice, isAnswerField, isEmptyField, plainText, writeOf, type Column, type KnownWrite,
 } from "./known-field-writes.js";
-import { phoneWrites } from "./known-phone.js";
+import { isCountryOfNumber, phoneWrites } from "./known-phone.js";
 import type { FormElementSummary } from "./types.js";
 import { isUserOnlyFieldText } from "./user-only-field-policy.js";
 
@@ -29,9 +29,12 @@ type Add = (field: FormElementSummary, value: string | undefined, choices?: stri
 export function planKnownWrites(fields: readonly FormElementSummary[], facts: KnownFacts): KnownWrite[] {
   const names = fields.map((field) => ({ section: field.section ?? "", name: columnName(field) }));
   const columns: Column[] = fields.flatMap((field, at) => {
-    const { section, name } = names[at]!;
+    const { name } = names[at]!;
     // The placeholder names a field only where nothing else does: "Previous employer" holds a "Name" too.
-    const key = isAnswerField(field) ? knownKeyOf(name) : undefined;
+    const next = names[at + 1];
+    const own = isAnswerField(field) ? knownKeyOf(name) : undefined;
+    const key = own ?? (isCountryOfNumber(field) && knownKeyOf(next?.name ?? "") === "phone" ? "dialCode" : undefined);
+    const { section } = own ? names[at]! : next ?? names[at]!;
     return key && !isUserOnlyFieldText(name) && !hintsAtSomebodyElse(`${field.placeholder} ${field.hint ?? ""}`) ? [{ field, key, section, name: name.toLowerCase() }] : [];
   });
   const writes: KnownWrite[] = [];
