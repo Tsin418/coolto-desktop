@@ -101,6 +101,7 @@ export async function startPackagedApp({ appPath, profile, netLog, env = {}, hos
       },
       /** Quits like the menu does, so that everything pending is written, and says how long it took. */
       async quit() {
+        await logIsWritten(session, base, netLog);
         const started = Date.now();
         if (MAC) child.kill("SIGTERM"); // Electron turns it into an ordinary quit.
         else {
@@ -163,6 +164,21 @@ function processesOf(mark) {
     { encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
   if (listed.status !== 0) throw new Error(`Cannot list the processes: ${listed.error?.message ?? listed.stderr}`);
   return listed.stdout.split(/\r?\n/u).filter((line) => line.includes(mark)).map((line) => line.trim().slice(0, 300));
+}
+
+/**
+ * The app ends its network process while it quits, and the last entries of the log are lost then.
+ * Entries are written in order: once this request is in the file, so is everything before it.
+ */
+async function logIsWritten(session, base, netLog) {
+  const { frameTree } = await session.send("Page.getFrameTree");
+  const url = `${base}/json/version?before-quit`;
+  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await sleep(50)) {
+    await session.send("Network.loadNetworkResource",
+      { frameId: frameTree.frame.id, url, options: { disableCache: true, includeCredentials: false } });
+    if ((await readFile(netLog, "utf8").catch(() => "")).includes(url)) return;
+  }
+  throw new Error(`The network log ${netLog} does not grow`);
 }
 
 /** Addresses the app's own network stack was asked for, without its internal schemes. */
