@@ -27,7 +27,7 @@ const calls: string[] = [];
 const renderer = "../src/desktop/renderer/src/";
 const { useHomeActions } = await import(`${renderer}app/home-actions.js`);
 
-function home() {
+function home(shell: object = {}) {
   calls.length = 0;
   return useHomeActions({
     current: ref({ id: "chat-1" }),
@@ -35,6 +35,7 @@ function home() {
       attachment: ref({ id: "file-1", filename: "简历.pdf" }), takeOff: async () => { calls.push("take off"); },
     },
     send: async (text: string) => { calls.push(`send ${text.slice(0, 8)}`); },
+    ...shell,
   } as never, { nextJob: () => undefined, refresh: async () => { calls.push("refresh"); } });
 }
 
@@ -60,6 +61,33 @@ test("a posting, or a file for somebody who has a resume already, stays attached
     assert.deepEqual(calls, [], JSON.stringify(change));
     Object.assign(state, back);
   }
+});
+
+test("a second resume handed over before the first is confirmed is not sent for organising again", async () => {
+  const api = (globalThis as unknown as { window: { coolto: Record<string, unknown> } }).window.coolto;
+  let waiting = 0;
+  api.agent = { pendingApprovals: async () => Array(waiting).fill({}) };
+  const actions = home();
+  await actions.takeDropped();
+  assert.equal(calls.length, 1);
+  waiting = 1;
+  await actions.takeDropped();
+  assert.equal(calls.length, 1, "sent again while its card waited");
+  // Refused or answered without saving anything: the next file is the first one again.
+  waiting = 0;
+  await actions.takeDropped();
+  assert.equal(calls.length, 2);
+});
+
+test("nor while the answer about the first one is still being written", async () => {
+  let answered = () => {};
+  const actions = home({ send: () => { calls.push("send"); return new Promise<void>((resolve) => { answered = resolve; }); } });
+  const first = actions.takeDropped();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await actions.takeDropped();
+  assert.deepEqual(calls, ["send"]);
+  answered();
+  await first;
 });
 
 test("a job description is not taken for a resume", () => {
