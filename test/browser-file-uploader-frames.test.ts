@@ -18,7 +18,8 @@ const frame = (documentURL: string, child: object, ...attributes: string[]) =>
   ({ nodeId: 90, nodeName: "IFRAME", attributes, contentDocument: { nodeId: 91, documentURL, children: [child] } });
 
 /** A page in Chromium's terms; frames of other processes have no contentDocument at all. */
-function page(children: object[], origin = SITE) {
+/** `replaced`: the page draws the file name in place of the input as soon as a file is chosen. */
+function page(children: object[], origin = SITE, replaced = false) {
   const sent: { method: string; params?: { nodeId?: number; files?: string[]; functionDeclaration?: string } }[] = [];
   let attached = false;
   const contents = {
@@ -28,7 +29,10 @@ function page(children: object[], origin = SITE) {
       sendCommand: async (method: string, params?: { nodeId?: number }) => {
         sent.push({ method, ...(params ? { params } : {}) });
         if (method === "DOM.getDocument") return { root: { nodeId: 1, documentURL: `${origin}/apply`, children } };
-        if (method === "DOM.resolveNode") return { object: { objectId: "o" } };
+        if (method === "DOM.resolveNode") {
+          if (replaced && sent.some((item) => item.method === "DOM.setFileInputFiles")) throw new Error("No node with given id found");
+          return { object: { objectId: "o" } };
+        }
         if (method === "Runtime.callFunctionOn") return { result: { value: { ok: true, fileCount: 1 } } };
         return {};
       },
@@ -51,6 +55,12 @@ test("a captcha frame of another site does not stop the upload to the page's own
   assert.equal(attached(), false);
   // Chromium fires input and change itself; a second change makes sites upload the file twice.
   assert.doesNotMatch(JSON.stringify(sent), /dispatchEvent/u);
+});
+
+test("a field that the page replaces once the file is in it is still reported as uploaded", async () => {
+  const { contents } = page([file("resume")], SITE, true);
+  assert.deepEqual(await uploadFileInput(contents, "resume", SITE, noPicker, ["/host/林晓然.pdf"]),
+    { cancelled: false, filenames: ["林晓然.pdf"], fileCount: 1 });
 });
 
 test("fields in the site's own frames and shadow roots are found", async () => {
@@ -76,4 +86,16 @@ test("a page that went to another site gets no file", async () => {
   const { contents, sent } = page([file("resume")], "https://evil.test");
   await assert.rejects(uploadFileInput(contents, "resume", SITE, noPicker, ["/host/a.pdf"]), /已跳转到其他网站/u);
   assert.equal(sent.some((item) => item.method === "DOM.setFileInputFiles"), false);
+});
+
+test("a resume never goes into a file field that takes pictures only", async () => {
+  for (const accept of [".jpg,.jpeg,.png,.webp", "image/*", "image/png, image/jpeg"]) {
+    const { contents, sent } = page([file("photo", "accept", accept)]);
+    await assert.rejects(uploadFileInput(contents, "photo", SITE, noPicker, ["/host/a.pdf"]), /只收图片/u);
+    assert.equal(sent.some((item) => item.method === "DOM.setFileInputFiles"), false);
+  }
+  for (const [accept, name] of [[".pdf,.jpg,.png", "a.pdf"], ["image/*", "photo.png"], ["", "a.pdf"]] as const) {
+    const { contents } = page([file("any", "accept", accept)]);
+    assert.equal((await uploadFileInput(contents, "any", SITE, noPicker, [`/host/${name}`])).cancelled, false, accept);
+  }
 });

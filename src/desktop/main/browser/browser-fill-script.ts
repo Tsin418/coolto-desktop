@@ -89,13 +89,18 @@ export function buildFillScript(fillId: string, value: string, offerSuggestions 
     if (type === 'password') return { ok: false, reason: 'password_forbidden' };
     if (type === 'file') return { ok: false, reason: 'file_input_use_upload_tool' };
     if (['checkbox', 'radio'].includes(type)) return { ok: false, reason: 'not_text_input' };
-    if (el.readOnly || (isClipped(el) && visibleTrigger(el))) return { ok: false, reason: 'opens_a_list' };
+    if (el.readOnly || choosesFromList(el) || (isClipped(el) && visibleTrigger(el))) return { ok: false, reason: 'opens_a_list' };
   }
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { ok: false, reason: 'element_disabled' };
   // A field that says it offers suggestions: its site often keeps only one that was picked from them.
   if (${offerSuggestions} && el.tagName === 'INPUT' && [el, up(el), up(el) && up(up(el))].some((near) => near &&
     /auto-?complete|typeahead|suggest|location-input/i.test(String(near.getAttribute('class') || '') + ' ' + el.id))) {
     return { ok: false, reason: 'offers_suggestions' };
+  }
+  // A masked box keeps the digits as they come, so a date is written in the order the box asks for.
+  const mask = el.getAttribute('placeholder') || '';
+  if (${/^\d{4}-\d{2}-\d{2}$/u.test(value)} && /^\s*(?:dd([-/. ])mm|mm([-/. ])dd)(?:\\1|\\2)yyyy\s*$/i.test(mask)) {
+    return { ok: false, reason: 'masked_date', mask };
   }
   const known = ${JSON.stringify(label ?? null)};
   const isSame = () => known === null || nameKey(fieldLabel(el).slice(0, 200)) === nameKey(known);

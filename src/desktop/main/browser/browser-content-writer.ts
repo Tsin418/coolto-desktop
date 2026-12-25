@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 
-import { parsePageDate } from "../../../browser/page-date.js";
+import { dateInOrderOf, parsePageDate } from "../../../browser/page-date.js";
 import type { FormElementSummary } from "../../../browser/types.js";
 import { browserSitePolicyForOrigin } from "../../../browser/site-policy-registry.js";
 import { tagAccessibleElements } from "./browser-accessibility-tagger.js";
@@ -78,10 +78,13 @@ export async function fillPageField(
         return null;
       }
     };
-    const type = (offer: boolean) => runPageScript<WriteScriptResult>(
-      contents, buildFillScript(fillId, outcome?.text ?? value, offer, label),
-    );
+    let text = outcome?.text ?? value;
+    const type = (offer: boolean) => runPageScript<WriteScriptResult>(contents, buildFillScript(fillId, text, offer, label));
     let result = await type(!date && value.trim() !== "");
+    if (result?.reason === "masked_date" && date?.day !== undefined) {
+      text = dateInOrderOf(String(result.mask ?? ""), date);
+      result = await type(false);
+    }
     const suggests = result?.reason === "offers_suggestions";
     if (suggests) {
       const suggested = await pick();
