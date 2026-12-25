@@ -114,10 +114,13 @@ export function useAppLifecycle(
       const found = initial.jdId ? await shell.desktopApi.apply.get(initial.jdId).catch(() => undefined) : undefined;
       const referral = found && referralFor(found.draft, found.referral);
       const record = { ...withChosenResume(initial, found?.draft.resume ?? null), ...referralFields(referral) };
-      shell.closeApply();
+      // The panel of the job recorded stays for a queue, which goes on to the next one.
+      if (!record.jdId || shell.applyingJobId.value !== record.jdId) shell.closeApply();
       const saved = await recordAtOnce(shell.desktopApi.applications, record);
-      if (saved) await shell.applicationRecorded(saved.applicationId, saved.name);
+      if (saved && record.jdId) await shell.recordedElsewhere(record.jdId, saved.applicationId, saved.name);
+      else if (saved) await shell.applicationRecorded(saved.applicationId, saved.name);
       else if (await mayLeaveDialogs()) {
+        shell.closeApply();
         shell.showTracker({ create: record });
         leaveDialogsBehind();
       }
