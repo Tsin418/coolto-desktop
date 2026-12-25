@@ -23,6 +23,7 @@ import { materialPreloadApi } from "./material-api.js";
 import { applyPreloadApi } from "./apply-api.js";
 import { fillPadPreloadApi } from "./fill-pad-api.js";
 import { originalFilesPreloadApi } from "./original-files-api.js";
+import { replySourcesPreloadApi } from "./reply-sources-api.js";
 import { jobAssetsPreloadApi } from "./job-assets-api.js";
 import { aiProviderPreloadApi } from "./ai-provider-api.js";
 
@@ -101,6 +102,7 @@ const api: DesktopApi = {
   answers: answersPreloadApi,
   material: materialPreloadApi,
   originalFiles: originalFilesPreloadApi,
+  replySources: replySourcesPreloadApi,
   applications: {
     list: (options) => ipcRenderer.invoke("applications:list", options),
     references: () => ipcRenderer.invoke("applications:references"),

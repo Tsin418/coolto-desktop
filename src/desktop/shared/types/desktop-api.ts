@@ -68,6 +68,7 @@ import type { SheetImportBatchesApi } from "./sheet-batches.js";
 import type { FillPadDesktopApi } from "./fill-pad.js";
 import type { MaterialApi } from "./material.js";
 import type { OriginalFilesDesktopApi } from "./original-files.js";
+import type { ReplySourcesDesktopApi } from "./reply-sources.js";
 import type { JobAssetsDesktopApi } from "./job-assets.js";
 import type { ApplyDesktopApi } from "./apply.js";
 
@@ -139,6 +140,7 @@ export interface DesktopApi {
   fillPad: FillPadDesktopApi;
   material: MaterialApi;
   originalFiles: OriginalFilesDesktopApi;
+  replySources: ReplySourcesDesktopApi;
   applications: {
     list(options?: ApplicationListOptions): Promise<ApplicationListResult>;
     references(): Promise<ApplicationReferenceOptions>;

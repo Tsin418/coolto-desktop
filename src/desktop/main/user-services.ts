@@ -9,6 +9,7 @@ import { quiesceUserAgentWork } from "./quiesce-user-agent-work.js";
 import { resetBrowserSessionScope } from "./browser/browser-session.js";
 import { searchStateWritten } from "./job-search/electron-search-state-store.js";
 import { sheetImportsWritten } from "./application-library/electron-sheet-import-batches.js";
+import { replySourcesWritten } from "./reply-sources/reply-source-ipc.js";
 import { mailboxesWritten } from "./mail-connections/mailbox/electron-mailbox-store.js";
 import { createUserServices } from "./create-user-services.js";
 import { closeFillPad } from "./fill-pad/fill-pad-signal.js";
@@ -91,7 +92,7 @@ export class UserServicesResolver {
       this.closing = current;
       await quiesceUserAgentWork(current);
       // A check of the followed companies or of a mailbox may be writing its result right now.
-      await Promise.all([searchStateWritten(), mailboxesWritten(), sheetImportsWritten()]);
+      await Promise.all([searchStateWritten(), mailboxesWritten(), sheetImportsWritten(), replySourcesWritten()]);
     });
   }
 
@@ -118,6 +119,6 @@ export class UserServicesResolver {
 
   /** Before a quit: the unfinished answer, and which records a table import made last. */
   public async flushPending(): Promise<void> {
-    await Promise.all([this.services?.agent.flushPending(), sheetImportsWritten()]);
+    await Promise.all([this.services?.agent.flushPending(), sheetImportsWritten(), replySourcesWritten()]);
   }
 }

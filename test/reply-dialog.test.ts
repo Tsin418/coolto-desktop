@@ -24,6 +24,7 @@ const api = {
   ], notes: [], reminders: [], statusEvents: [] }) },
   profile: { get: async () => ({ fullName: "李敏" }) },
   apply: {},
+  replySources: { get: async () => undefined },
   notes: {
     prepareCreate: async ({ value }: any) => ({ id: `create:${value.content}` }),
     prepareDelete: async (id: string) => ({ id: `delete:${id}` }),
