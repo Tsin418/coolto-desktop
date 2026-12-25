@@ -50,7 +50,11 @@ const LINKS = /https:\/\/[^\s<>"'，。；、（）()【】《》]+/giu;
 const EITHER = /^[\s,，)）场的]*(?:或者?|还是|\bor\b|\/)(?:\s*(?:on|at))?[\s(（]*$/iu;
 
 export function readSlotOffer(
-  source: string, input: { now: number; deviceZone: string; receivedAt?: string | undefined },
+  source: string, input: {
+    now: number; deviceZone: string; receivedAt?: string | undefined;
+    /** The user says that this is a notice about a job: it need not name an interview. */
+    pasted?: boolean;
+  },
 ): SlotOffer | null {
   const wall = wallTimeOf(new Date(input.now).toISOString(), input.deviceZone);
   const chat = chatText(source, wall);
@@ -59,7 +63,8 @@ export function readSlotOffer(
   const newest = mailSegments(plain, chat.sentOn)[0]!;
   const line = (index: number): number => plain.slice(0, index).split("\n").length - 1;
   const body = chat.text.split("\n").slice(line(newest.bodyStart), line(Math.max(newest.bodyStart, newest.end - 1)) + 1).join("\n");
-  if (!WORK.test(body)) return null;
+  const isWork = WORK.test(body);
+  if (!isWork && !input.pasted) return null;
   const sentences = noticeSentences(body);
   const kind = noticeKind(sentences, true);
   if (kind === "rejected" || kind === "offer" || sentences.some((item) => EVENT.test(item.plain))) return null;
@@ -93,7 +98,8 @@ export function readSlotOffer(
     unreadable: found.unreadable && clocks.length > 0 || found.times.length > MOST_TIMES, ...link ? { link } : {},
   };
   const kindOf = found.zoneOpen || twice ? "zone" : found.times.length ? "times" : link ? "link" : found.windows.length ? "window" : null;
-  if (!kindOf) return null;
+  // Without such a word only times to choose from tell what it is; a link could be about anything.
+  if (!kindOf || !isWork && !(asks && kindOf !== "link")) return null;
   const last = times.filter((item) => item.deadline && item.days.length === 1 && (item.minutes?.length ?? 1) === 1)[0];
   if (last) {
     const dueAt = last.minutes ? ownWall(wallTimes(last)[0]!, last, input.deviceZone) : last.days[0]!;

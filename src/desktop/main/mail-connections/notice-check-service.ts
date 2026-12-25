@@ -63,7 +63,7 @@ export class NoticeCheckService {
     const reading = readNotice(text, { now, deviceZone: this.source.deviceZone, language, receivedAt });
     // "哪个时间方便": the times, or the page to book on, are for the user to choose from.
     const offered = reading.update ? null
-      : readSlotOffer(text, { now, deviceZone: this.source.deviceZone, receivedAt });
+      : readSlotOffer(text, { now, deviceZone: this.source.deviceZone, receivedAt, pasted: !receivedAt });
     // Without a time of its own the notice still says enough for one the user types.
     if (!reading.update && !reading.partial) return { recognized: false, doubt: reading.doubt ?? "kind" };
     // What the tracker is given leaves out who sent a chat message and when.
@@ -84,7 +84,7 @@ export class NoticeCheckService {
       ? given : undefined;
     const form = reading.update ? {} : {
       // "明天下午方便来面试吗" is plainly about an interview; only its time is not settled.
-      manual: { doubt: reading.partial?.subject && reading.doubt === "kind" ? "open" as const : reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
+      manual: { doubt: (reading.partial?.subject || offered) && reading.doubt === "kind" ? "open" as const : reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
     };
     const picked = offered ? await chooseView(offered, {
       ...this.source, applications: saved, now, applicationId: target && "applicationId" in target ? target.applicationId : undefined,

@@ -160,3 +160,27 @@ test("a new time to book after a cancellation says that the old interview is sti
   await interview(saved.id, "2027-01-06T18:00");
   assert.equal((await warnings()).length, 1);
 });
+
+test("times to choose from are read without the word interview where the user pastes the notice, not in a mailbox", async () => {
+  const cases: [string, string][] = [
+    ["请从以下时段选一个：12月29日 10:00、12月29日 14:00、12月30日 16:00，回复我即可【星河科技】", "pick 2026-12-29T10:00, 2026-12-29T14:00, 2026-12-30T16:00"],
+    ["Please pick a slot that works for you: December 29, 9:00 AM - 5:00 PM.", "span 2026-12-29T09:00~2026-12-29T17:00"],
+    ["Hi Lan, are you available on Tuesday, Dec 29 at 2pm for a 45-minute call? If not, Wednesday 10am also works.", "pick 2026-12-29T14:00/45, 2026-12-30T10:00/45"],
+    // A page to book on may be about anything, and a time alone is no question.
+    ["请从以下页面选一个时间段：https://example.com/book/1", "none"],
+    ["12月29日 10:00、12月29日 14:00 停水", "none"],
+  ];
+  for (const [text, want] of cases) {
+    assert.equal(reading(text, undefined, true), want, text);
+    assert.equal(reading(text), "none", text);
+  }
+  assert.equal(reading("【星河科技】请从以下面试时间选一个：12月29日 10:00、12月30日 16:00"), "pick 2026-12-29T10:00, 2026-12-30T16:00");
+
+  const { notices, apply } = await noticeDialog();
+  await apply("星河科技");
+  const view = await notices.check({ text: cases[0]![0] });
+  assert.ok("choose" in view && view.choose);
+  assert.deepEqual(view.choose.options.map(({ at }) => at), ["2026-12-29T10:00", "2026-12-29T14:00", "2026-12-30T16:00"]);
+  const found = await notices.check({ text: cases[0]![0] }, "2026-12-24T01:00:00Z");
+  assert.ok(!("choose" in found && found.choose));
+});

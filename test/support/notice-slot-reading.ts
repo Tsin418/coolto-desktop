@@ -10,7 +10,7 @@ export const FRIDAY = Date.parse("2026-12-25T05:30:00Z");
  * What a message comes to on this computer's clock, in one line: "settled 2026-12-29T14:00/45",
  * "pick …, …", "span …~…", "book <link> by …", or "none".
  */
-export function reading(text: string, now = FRIDAY): string {
+export function reading(text: string, now = FRIDAY, pasted = false): string {
   const wall = (instant: number): string => wallTimeOf(new Date(instant).toISOString(), ZONE);
   const { update } = readNotice(text, { now, deviceZone: ZONE });
   if (update?.interview?.startsAt) {
@@ -18,7 +18,7 @@ export function reading(text: string, now = FRIDAY): string {
     return `settled ${wall(resolveInstant(startsAt, timezone ?? ZONE))}${durationMinutes ? `/${durationMinutes}` : ""}`;
   }
   if (update) return update.change;
-  const offer = readSlotOffer(text, { now, deviceZone: ZONE });
+  const offer = readSlotOffer(text, { now, deviceZone: ZONE, pasted });
   if (!offer) return "none";
   const long = (minutes: number | undefined): string => minutes ? `/${minutes}` : "";
   return [
