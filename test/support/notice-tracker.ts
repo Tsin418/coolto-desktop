@@ -68,13 +68,15 @@ export async function noticeDialog(texts: string[] = []) {
   const tracker = await noticeTracker(texts);
   const { interviews, reminders, jobs } = tracker;
   const statusEvents = (id: string) => new StatusEventReader(tracker.store).list(id);
+  /** Jobs the user has written a message for. */
+  const wroteFor = new Set<string>();
   const open = (applications: ApplicationSyncStore, now = () => NOW) => new NoticeCheckService({
     applications, interviews, deviceZone: ZONE, now,
     interviewProposals: new InterviewProposalService(interviews), reminderProposals: new ReminderProposalService(reminders),
     newApplications: noticeApplicationWriter({ jobs, applications }),
-    statusEvents, undo: new NoticeUndo(tracker.store, applications),
+    statusEvents, undo: new NoticeUndo(tracker.store, noop, async (id) => wroteFor.has(id)),
   });
-  return { ...tracker, notices: open(tracker.applications), open, statusEvents };
+  return { ...tracker, notices: open(tracker.applications), open, statusEvents, wroteFor };
 }
 
 export function cardOf(view: MailUpdateView) {

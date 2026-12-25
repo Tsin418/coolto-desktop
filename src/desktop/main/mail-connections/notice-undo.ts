@@ -4,22 +4,22 @@ import type { SyncEntityType } from "../../../sync/types.js";
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import type { NoticeChangedPart, NoticeUndoResult } from "../../shared/types/notices.js";
 import { applicationDeleteMutations } from "../application-library/application-delete-cascade.js";
-import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
+import { companionJob } from "../application-library/application-delete-undo.js";
 import { statusTransitionTo } from "../application-library/application-status-transition.js";
 import { toApplicationRecord } from "../application-library/application-sync-normalizer.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
 import type { EnqueueMutation, LocalEntity } from "../sync/local-sync-types.js";
 import { liveEntities } from "../sync/readable-records.js";
 
-type Storage = Pick<LocalSyncStore, "getEntity" | "listEntities" | "enqueueMany" | "pendingChanges">;
+type Storage = Pick<LocalSyncStore, "getEntity" | "listEntities" | "enqueueMany" | "pendingChanges" | "inTurn">;
 
 const CHILDREN = ["interview_round", "application_note", "reminder"] as const;
 const PARTS: Partial<Record<SyncEntityType, NoticeChangedPart>> = {
   application: "application", application_status_event: "status", interview_round: "interview",
   reminder: "reminder", application_note: "note", job_description: "job",
 };
-/** Only the latest saves can still be taken back; the button for one is gone after seconds. */
-const KEPT = 20;
+/** The screen offers the latest save only; one before it can still say why it stays. */
+const KEPT = 3;
 
 interface Saved {
   applicationId: string;
@@ -38,7 +38,9 @@ export class NoticeUndo {
 
   public constructor(
     private readonly store: Storage,
-    private readonly applications: Pick<ApplicationSyncStore, "atomically">,
+    private readonly changed: () => void,
+    /** True when the user has written something for a job that is kept outside of it. */
+    private readonly wroteFor: (jdId: string) => Promise<boolean> = async () => false,
   ) {}
 
   /** Called inside the transaction of a save, after its writes; the result is called once it is committed. */
@@ -68,11 +70,15 @@ export class NoticeUndo {
   async #undo(id: string): Promise<NoticeUndoResult> {
     const saved = this.#saved.get(id);
     if (!saved) return { status: "gone" };
-    const result = await this.applications.atomically(async (): Promise<NoticeUndoResult> => {
-      const { applicationId } = saved;
+    const { applicationId } = saved;
+    const brought = saved.written.find(({ before, after }) => !before && after.entityType === "job_description")?.after.entityId;
+    // As with any delete, a job stays that the user wrote a message for.
+    const job = brought && !await this.wroteFor(brought).catch(() => true) ? brought : undefined;
+    // Nothing waits in here: whatever is written after the check comes after the undo too.
+    const result = await this.store.inTurn((): NoticeUndoResult => {
       const parts = this.#changedSince(saved);
       if (parts.length) return { status: "changed", applicationId, parts };
-      this.store.enqueueMany(this.#back(saved));
+      this.store.enqueueMany(this.#back(saved, job));
       const interviews = saved.written.filter(({ after }) => after.entityType === "interview_round");
       const ids = (items: typeof interviews) => items.map(({ after }) => after.entityId);
       return {
@@ -83,7 +89,9 @@ export class NoticeUndo {
           before?.payload.status === "scheduled" && after.payload.status === "canceled")),
       };
     });
-    if (result.status === "undone") this.#saved.delete(id);
+    if (result.status !== "undone") return result;
+    this.#saved.delete(id);
+    this.changed();
     return result;
   }
 
@@ -109,15 +117,13 @@ export class NoticeUndo {
     return [...new Set(parts)];
   }
 
-  /** The writes that put it back. The status history stays and gets a correction. */
-  #back({ applicationId, written }: Saved): EnqueueMutation[] {
+  /** The writes that put it back. The status history stays and gets a correction. `job`: may go with a new application. */
+  #back({ applicationId, written }: Saved, job: string | undefined): EnqueueMutation[] {
     const createdAt = new Date().toISOString();
     const application = this.store.getEntity("application", applicationId)!;
     if (written.some(({ before, after }) => !before && after.entityType === "application")) {
-      const job = written.find(({ before, after }) => !before && after.entityType === "job_description"
-        && !this.#namedElsewhere(after.entityId, applicationId))?.after;
       return applicationDeleteMutations(this.store, application, createUuidV7(), createdAt,
-        job && this.store.getEntity("job_description", job.entityId));
+        job ? companionJob(this.store, application, job) : undefined);
     }
     return written.flatMap(({ before, after }): EnqueueMutation[] => {
       const { entityType, entityId } = after;
@@ -135,11 +141,6 @@ export class NoticeUndo {
         { toStatus: toApplicationRecord(before).status, correction: true });
       return [event!, { ...step!, localPayload: before.payload }];
     });
-  }
-
-  #namedElsewhere(jdId: string, applicationId: string): boolean {
-    return (["application", "resume"] as const).some((type) => liveEntities(this.store, type)
-      .some((item) => item.entityId !== applicationId && item.payload.jdId === jdId));
   }
 }
 

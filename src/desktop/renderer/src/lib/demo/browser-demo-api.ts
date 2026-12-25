@@ -63,7 +63,6 @@ export function createBrowserDemoApi(): DesktopApi {
       readMailFile: async () => { throw new Error("邮件文件无法读取"); },
       checkNotice: async () => ({ recognized: false, doubt: "kind" }),
       saveNotice: async () => { throw new Error("确认内容已失效，请重新检查"); },
-      undoNotice: async () => ({ status: "gone" }),
     },
     mailboxes: demoMailboxesApi,
     calendar: {

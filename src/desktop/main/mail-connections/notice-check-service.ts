@@ -20,7 +20,7 @@ import { hostLanguage } from "../host-language.js";
 import type { ApplicationTrackerDetailService } from "../tracker/application-tracker-detail-service.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
 import { alreadyRecorded } from "./notice-known.js";
-import { NoticeUndo } from "./notice-undo.js";
+import type { NoticeUndo } from "./notice-undo.js";
 import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-tracker-update-service.js";
 import { asNewInterview, updateForRounds, type RoundContext, type RoundPlan } from "./notice-round.js";
 import { roundChoices } from "./notice-round-choices.js";
@@ -144,12 +144,11 @@ export class NoticeCheckService {
 export function noticeCheckService(stores: Omit<MailTrackerUpdateSource, "userTexts" | "newApplications" | "deviceZone" | "applications"> & {
   applications: ApplicationSyncStore; jds: JdReader & JdWriter; trackerDetail?: Pick<ApplicationTrackerDetailService, "get">;
   /** Left out where nothing is saved, as by the look into the mailboxes. */
-  syncStore?: ConstructorParameters<typeof NoticeUndo>[0];
+  undo?: NoticeUndo;
 }): NoticeCheckService {
-  const { trackerDetail, syncStore } = stores;
+  const { trackerDetail } = stores;
   return new NoticeCheckService({
     ...stores, ...trackerDetail ? { statusEvents: async (id) => (await trackerDetail.get(id)).statusEvents } : {},
-    ...syncStore ? { undo: new NoticeUndo(syncStore, stores.applications) } : {},
     newApplications: noticeApplicationWriter({ jobs: stores.jds, applications: stores.applications }),
     deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });

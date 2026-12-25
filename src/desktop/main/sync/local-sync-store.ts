@@ -131,6 +131,16 @@ export class LocalSyncStore {
     return result;
   }
 
+  /**
+   * For what is checked and written at once, with no other write in between; it comes after what is
+   * being saved `atomically` now, so it must not be called from there.
+   */
+  public inTurn<T>(work: () => T): Promise<T> {
+    const run = this.#turn.then(work);
+    this.#turn = run.catch(() => undefined);
+    return run;
+  }
+
   /** What the `atomically` in progress is about to change; nothing outside of one. */
   public pendingChanges() { return this.#staged()?.changes() ?? []; }
 

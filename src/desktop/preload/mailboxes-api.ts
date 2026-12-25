@@ -13,7 +13,7 @@ export const mailboxesPreloadApi: DesktopApi["mailboxes"] = {
   found: () => ipcRenderer.invoke("mailboxes:found"),
   text: (id) => ipcRenderer.invoke("mailboxes:text", id),
   dismiss: (id) => ipcRenderer.invoke("mailboxes:dismiss", id),
-  restore: (id) => ipcRenderer.invoke("mailboxes:restore", id),
+  undoNotice: (undoId, id) => ipcRenderer.invoke("mailboxes:undo-notice", undoId, id),
   onChanged: (listener) => subscribeIpc("mailboxes:changed", listener),
   onOpen: (listener) => subscribeIpc("mailboxes:open", listener),
 };

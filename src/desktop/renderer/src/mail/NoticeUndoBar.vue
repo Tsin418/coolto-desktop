@@ -26,8 +26,12 @@ onBeforeUnmount(() => clearTimeout(timer));
 </template>
 
 <style>
+/* In the middle of the page like the bar of the page of today, not over the sidebar. */
+.main-workspace:has(> .notice-undo) { position: relative; }
 /* Above the message box of a chat, and clear of what the page shows at its bottom itself. */
 .main-workspace > .notice-undo.in-chat { inset: 60px 0 auto; }
 .main-workspace:has(.today-view .today-done, .tracker-view .today-done, .tracker-action-bar) > .notice-undo:not(.in-chat) { bottom: 76px; }
+/* Beside the open details of an application, whose own buttons are at their foot. */
+.main-workspace:has(.tracker-detail-panel) > .notice-undo:not(.in-chat) { z-index: 26; margin-left: 20px; max-width: max(260px, calc(100% - 470px)); }
 .notice-undo p { white-space: normal; }
 </style>

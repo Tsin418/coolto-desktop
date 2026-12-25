@@ -18,8 +18,8 @@ export interface CalendarDesktopApi {
   saveInterviewFile(input: CalendarInterviewRequest): Promise<{ outcome: "saved" | "canceled" }>;
   /** Hands an .ics file of the interview to the default calendar app. */
   openInterviewFile(input: CalendarInterviewRequest): Promise<void>;
-  /** The application's interviews that have an event in the system calendar. */
-  linkedInterviews(applicationId: string): Promise<string[]>;
+  /** The application's interviews that have an event in the system calendar; `since`: written there after that time. */
+  linkedInterviews(applicationId: string, since?: string): Promise<string[]>;
   /** After a delete: removes the events of interviews that are gone, and their links. */
   releaseDeleted(input: {
     applicationId: string; removeEvents: boolean;

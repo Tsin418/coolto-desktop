@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
-import { DealtNotices } from "../src/desktop/main/mail-connections/mailbox/found-notices.js";
-import type { SavedMailboxes } from "../src/desktop/main/mail-connections/mailbox/mailbox-state.js";
 import { NoticeUndo } from "../src/desktop/main/mail-connections/notice-undo.js";
 import type { LocalSyncStore } from "../src/desktop/main/sync/local-sync-store.js";
 import type { SyncEntityType } from "../src/sync/types.js";
@@ -11,6 +9,7 @@ import { emptyOffer } from "../src/tracker/offer.js";
 import { standingStatusEvents } from "../src/tracker/status-history.js";
 import type { ApplicationStatus } from "../src/tracker/types.js";
 import { NOW, noticeDialog } from "./support/notice-tracker.js";
+import { noop } from "./support/tracker-real-store.js";
 
 const KINDS: SyncEntityType[] = ["job_description", "application", "interview_round", "reminder", "application_note"];
 const OLD = "2026-12-28T14:00:00+08:00";
@@ -105,7 +104,7 @@ test("offer terms written by the user go back to what they were", async () => {
 test("an interview that a save marked as done is open again", async () => {
   const value = await world("interviewing", true);
   const before = everything(value.store);
-  const undo = new NoticeUndo(value.store, value.applications);
+  const undo = new NoticeUndo(value.store, noop);
   let keep!: () => void;
   await value.applications.atomically(async () => {
     const [round] = await value.interviews.list();
@@ -198,7 +197,96 @@ test("two presses take it back once, and a third finds nothing", async () => {
   await assert.rejects(value.notices.save(saved.undoId!), /确认内容已失效/u);
 });
 
-test("a quit or a full disk in the middle of an undo takes back nothing, and it can be tried again", async () => {
+/** The disk is full after this many records of the next transactions; undefined: it has room again. */
+function diskFullAfter(store: LocalSyncStore, records: number | undefined): void {
+  const database = Reflect.get(store, "database") as { exec(sql: string): void };
+  database.exec("DROP TRIGGER IF EXISTS disk_full; DROP TABLE IF EXISTS temp.room;");
+  if (records === undefined) return;
+  database.exec(`CREATE TEMP TABLE room (left INTEGER); INSERT INTO room VALUES (${records});
+    CREATE TEMP TRIGGER disk_full BEFORE INSERT ON sync_entities BEGIN
+      SELECT RAISE(ABORT, 'disk full') WHERE (SELECT left FROM room) = 0; UPDATE room SET left = left - 1; END;`);
+}
+
+test("a disk that is full at any record of an undo leaves the saved notice whole, and it can be tried again", async () => {
+  for (const [text, status, target] of [[CANCELED, "applied", undefined], [OFFER, "interviewing", undefined],
+    [INVITE, null, { companyName: "星河科技", roleName: "后端开发工程师" }]] as const) {
+    const value = await world(status, status !== null);
+    const before = everything(value.store);
+    const saved = await save(value, text, target);
+    const after = everything(value.store);
+    const events = await value.statusEvents(saved.applicationId);
+    for (let records = 0; ; records += 1) {
+      diskFullAfter(value.store, records);
+      const result = await value.notices.undo(saved.undoId!).catch((cause: Error) => cause);
+      diskFullAfter(value.store, undefined);
+      if (!(result instanceof Error)) {
+        assert.ok(records > 1, "an undo writes several records");
+        break;
+      }
+      assert.match(result.message, /disk full/u);
+      assert.deepEqual(everything(value.store), after);
+      assert.deepEqual(await value.statusEvents(saved.applicationId), events);
+    }
+    assert.deepEqual(everything(value.store), before);
+  }
+});
+
+test("what is written while an undo runs is never lost, at whatever moment it comes", async () => {
+  for (let moment = 0; moment < 16; moment += 1) {
+    const value = await world(null);
+    const saved = await save(value, INVITE, { companyName: "星河科技", roleName: "后端开发工程师" });
+    const undoing = value.notices.undo(saved.undoId!);
+    for (let step = 0; step < moment; step += 1) await null;
+    const note = await value.notes.create(saved.applicationId, { noteType: "general", content: "内推" }).catch(() => undefined);
+    const { status } = await undoing;
+    // Written before the undo it keeps the application; after it there is nothing to write on.
+    assert.deepEqual([status, (await value.notes.list()).length], note ? ["changed", 1] : ["undone", 0], `after ${moment} steps`);
+  }
+  for (let moment = 0; moment < 16; moment += 1) {
+    const value = await world("interviewing", true);
+    const [round] = await value.interviews.list();
+    const saved = await save(value, MOVED);
+    const undoing = value.notices.undo(saved.undoId!);
+    for (let step = 0; step < moment; step += 1) await null;
+    await value.interviews.update(round!.id, { ...round!, scheduledAt: "2026-12-30T09:00:00+08:00" });
+    assert.ok(["changed", "undone"].includes((await undoing).status));
+    assert.equal((await value.interviews.get(round!.id)).scheduledAt, "2026-12-30T01:00:00.000Z", `after ${moment} steps`);
+  }
+});
+
+test("reminders the user closed, or that came up before the save, are as they were", async () => {
+  for (const text of [MOVED, CANCELED, REJECTED]) {
+    const value = await world("interviewing", true);
+    const [round] = await value.interviews.list();
+    const add = (title: string, remindAt: string) =>
+      value.reminders.create(value.id, { interviewRoundId: round!.id, title, remindAt, status: "scheduled" });
+    const closed = await add("自己关掉的", "2026-12-28T12:00:00+08:00");
+    await value.reminders.update(closed.id, { ...closed, status: "canceled" });
+    await value.reminders.markDelivered((await add("弹过的", "2026-12-24T01:00:00Z")).id, "2026-12-24T01:00:01.000Z");
+    const before = everything(value.store);
+    const saved = await save(value, text);
+    assert.equal((await value.notices.undo(saved.undoId!)).status, "undone");
+    assert.deepEqual(everything(value.store), before);
+  }
+});
+
+test("the job of a new application stays when it was there before, or something else needs it", async () => {
+  const target = { companyName: "星河科技", roleName: "后端开发工程师" };
+  const jobs = async (value: World) => (await value.jobs.listJds({ limit: 10 })).items.length;
+  for (const use of ["saved before", "another application", "a message"] as const) {
+    const value = await world(null);
+    if (use === "saved before") await value.jobs.createJd({ title: target.roleName, company: target.companyName, rawText: "岗位描述" });
+    const saved = await save(value, INVITE, target);
+    const { jdId } = await value.applications.getApplication(saved.applicationId);
+    if (use === "a message") value.wroteFor.add(jdId!);
+    if (use === "another application") await value.applications.createApplication({ jdId, ...target, deliveryMethod: "manual", appliedAt: null });
+    assert.equal((await value.notices.undo(saved.undoId!)).status, "undone", use);
+    assert.equal(value.applications.exists(saved.applicationId), false);
+    assert.equal(await jobs(value), 1, use);
+  }
+});
+
+test("a write that fails outside of the database takes back nothing either", async () => {
   for (const [text, status, target] of [[INVITE, "applied", undefined],
     [INVITE, null, { companyName: "星河科技", roleName: "后端开发工程师" }]] as const) {
     const value = await world(status);
@@ -229,19 +317,4 @@ test("the answer names the interviews that went away, came back or moved", async
 test("a save that wrote nothing has nothing to take back", async () => {
   const value = await world("applied");
   assert.equal((await value.notices.undo("nothing")).status, "gone");
-});
-
-test("a mail that was saved and taken back is on the list again", () => {
-  const notice = { id: "n1", mailboxId: "m1", mail: "key", news: "news", subject: "面试", text: INVITE, receivedAt: "2026-12-24T01:00:00.000Z" };
-  const other = { ...notice, id: "n2", mail: "other", news: null };
-  const state = { notify: true, mailboxes: [{ id: "m1" }], found: [notice, other], settled: [] } as unknown as SavedMailboxes;
-  const dealt = new DealtNotices();
-  dealt.settle(state, [notice], NOW);
-  assert.deepEqual([state.found.map((item) => item.id), state.settled.length], [["n2"], 2]);
-  assert.equal(dealt.restore(state, "n1"), true);
-  assert.deepEqual([state.found.map((item) => item.id).sort(), state.settled], [["n1", "n2"], []]);
-  assert.equal(dealt.restore(state, "n1"), false, "once");
-  dealt.settle(state, [notice], NOW);
-  state.mailboxes = [];
-  assert.equal(dealt.restore(state, "n1"), false, "nothing comes back of a mailbox that was disconnected");
 });

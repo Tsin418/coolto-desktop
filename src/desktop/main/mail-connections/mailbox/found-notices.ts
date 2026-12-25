@@ -70,24 +70,11 @@ export function settle(state: SavedMailboxes, notices: readonly SavedNotice[], n
   }
 }
 
-/** What was taken off the list in this run, so that it can be put back when its save is taken back. */
-export class DealtNotices {
-  readonly #notices = new Map<string, SavedNotice>();
-
-  public settle(state: SavedMailboxes, notices: readonly SavedNotice[], now: number): void {
-    for (const notice of notices) this.#notices.set(notice.id, notice);
-    settle(state, notices, now);
-  }
-
-  public restore(state: SavedMailboxes, id: string): boolean {
-    const notice = this.#notices.get(id);
-    if (!notice || !state.mailboxes.some((item) => item.id === notice.mailboxId)) return false;
-    this.#notices.delete(id);
-    const keys = new Set([notice.mail, ...keysOf(notice)]);
-    state.settled = state.settled.filter((item) => item.mailboxId !== notice.mailboxId || !keys.has(item.key));
-    state.found = [...state.found.filter((item) => item.id !== id), notice];
-    return true;
-  }
+/** Puts one back on the list, as if it had never been dealt with. */
+export function unsettle(state: SavedMailboxes, notice: SavedNotice): void {
+  const keys = new Set([notice.mail, ...keysOf(notice)]);
+  state.settled = state.settled.filter((item) => item.mailboxId !== notice.mailboxId || !keys.has(item.key));
+  state.found = [...state.found.filter((item) => item.id !== notice.id), notice];
 }
 
 function keysOf({ news }: Pick<SavedNotice, "news">): string[] { return news?.split(" ") ?? []; }

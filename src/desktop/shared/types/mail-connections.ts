@@ -1,5 +1,5 @@
 import type { ApplicationOffer } from "../../../tracker/offer.js";
-import type { NoticeCheckRequest, NoticeCheckView, NoticeSaveResult, NoticeUndoResult } from "./notices.js";
+import type { NoticeCheckRequest, NoticeCheckView, NoticeSaveResult } from "./notices.js";
 
 export type MailConnectionProvider = "gmail" | "outlook";
 
@@ -54,6 +54,4 @@ export interface MailConnectionsDesktopApi {
   checkNotice(request: NoticeCheckRequest): Promise<NoticeCheckView>;
   /** Writes what the last check showed, after the user pressed Save. */
   saveNotice(updateId: string, offer?: ApplicationOffer): Promise<NoticeSaveResult>;
-  /** Takes back everything one save wrote, or nothing of it. */
-  undoNotice(undoId: string): Promise<NoticeUndoResult>;
 }

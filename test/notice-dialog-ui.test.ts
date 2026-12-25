@@ -34,8 +34,7 @@ async function open(
   const api = { mailConnections: {
     checkNotice: async (request: NoticeCheckRequest) => { requests.push(request); return answer(request); },
     saveNotice: async (id: string) => { if (failure) throw new Error(failure); saved.push(id); return { applicationId: "a1", companyName: "星河科技", roleName: "数据分析师", ...undo ? { undoId: id } : {} }; },
-    ...undo,
-  } };
+  }, mailboxes: undo, calendar: { linkedInterviews: async () => [] } };
   const url = pathToFileURL(`${process.cwd()}/src/desktop/renderer/src/mail/MailUpdateDialog.vue`).href;
   const { root } = mountSfc((await import(url)).default, {
     api, onSubmit: (text: string) => sent.push(text), onClose: () => { closed += 1; },
