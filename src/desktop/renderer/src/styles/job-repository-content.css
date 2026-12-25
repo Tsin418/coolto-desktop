@@ -91,6 +91,7 @@
 }
 
 .repository-section > .repository-section-empty,
+.repository-detail-scroll > .repository-section-empty,
 .repository-collapsible .repository-section-empty {
   padding: 10px 0;
   text-align: left;
