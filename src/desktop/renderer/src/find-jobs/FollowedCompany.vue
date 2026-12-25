@@ -15,14 +15,17 @@ const FIRST = 5;
 const shown = ref(FIRST);
 const jobs = computed(() => props.company.jobs.filter((job) => !job.dismissed)
   .sort((left, right) => Number(right.isNew) - Number(left.isNew)));
-const facts = computed(() => [
-  props.company.open === null ? "" : translateFormat("在招 {count} 个", { count: props.company.open }),
-  props.company.fitting > props.company.jobs.length
-    ? translateFormat("符合 {count} 个，列出 {shown} 个", { count: props.company.fitting, shown: jobs.value.length })
-    : translateFormat("符合 {count} 个", { count: jobs.value.length }),
-  props.company.checkedAt ? translateFormat("{time} 看过", { time: new Date(props.company.checkedAt)
-    .toLocaleString(localeCode(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) }) : "",
-].filter(Boolean).join(" · "));
+const facts = computed(() => {
+  if (!props.company.checkedAt) return translate("还没查看");
+  return [
+    props.company.open === null ? "" : translateFormat("在招 {count} 个", { count: props.company.open }),
+    props.company.fitting > props.company.jobs.length
+      ? translateFormat("符合 {count} 个，列出 {shown} 个", { count: props.company.fitting, shown: jobs.value.length })
+      : translateFormat("符合 {count} 个", { count: jobs.value.length }),
+    translateFormat("{time} 看过", { time: new Date(props.company.checkedAt)
+      .toLocaleString(localeCode(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) }),
+  ].filter(Boolean).join(" · ");
+});
 </script>
 
 <template>
@@ -43,6 +46,6 @@ const facts = computed(() => [
     <p v-if="company.problem" class="job-search-source-note" role="alert">{{ $tf('这次没读到：{reason}', { reason: $t(company.problem) }) }}</p>
     <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" hide-company
       :label="$tf('{company} 的岗位', { company: name })" @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
-    <p v-else-if="!company.problem" class="job-search-source-note">{{ $t('没有符合「只看」条件的岗位') }}</p>
+    <p v-else-if="!company.problem && company.checkedAt" class="job-search-source-note">{{ $t('没有符合「只看」条件的岗位') }}</p>
   </section>
 </template>

@@ -18,6 +18,8 @@ export interface SearchOptions {
   /** Ask again although the last answer is still fresh. */
   refresh?: boolean;
   signal?: AbortSignal;
+  /** The careers pages of followed companies, asked beside the public sources. */
+  companies?: readonly JobSearchSource[];
   onProgress?(snapshot: SearchSnapshot): void;
 }
 
@@ -42,17 +44,20 @@ export class JobSearch {
 
   public async run(query: JobSearchQuery, options: SearchOptions = {}): Promise<SearchSnapshot> {
     options.signal?.throwIfAborted();
-    const sources = this.sources(query.kind);
+    const sources = [...this.sources(query.kind), ...options.companies ?? []];
+    const own = new Set(options.companies?.map(({ id }) => id));
     const found = new Map<string, FoundJobs>();
     const reports = sources.map((source): SourceReport => {
       const reason = source.skip?.(query) ?? null;
       return {
         id: source.id, name: source.name, home: source.home, moreUrl: source.moreUrl?.(query) ?? null,
         state: reason ? "skipped" : "waiting", kept: 0, read: 0, total: null, message: reason, readAt: null,
+        ...(source.followed ? { followed: source.followed } : {}),
       };
     });
     const snapshot = (): SearchSnapshot => {
-      const read = [...found.values()].flatMap(({ jobs }) => jobs);
+      // First, so that of two equal listings the one on the company's own page stays.
+      const read = [...found].sort(([left], [right]) => Number(own.has(right)) - Number(own.has(left))).flatMap(([, { jobs }]) => jobs);
       const matches = matchJobs(read, query, this.now());
       const elsewhere = query.city.trim() ? Math.max(matchJobs(read, { ...query, city: "" }, this.now()).length - matches.length, 0) : 0;
       for (const report of reports) {
@@ -67,7 +72,8 @@ export class JobSearch {
       const report = reports[index]!;
       if (report.state === "skipped") return;
       try {
-        const answer = this.#ask(source, query, options.refresh ?? false);
+        const answer = source.followed ? { at: this.now(), found: source.search(query, this.fetcher.reader(source.hosts)) }
+          : this.#ask(source, query, options.refresh ?? false);
         let result = await answer.found;
         found.set(source.id, result);
         const alias = source.words && aliasOf(query.keyword, source.words);

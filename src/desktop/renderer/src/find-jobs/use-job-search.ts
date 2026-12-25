@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, reactive, shallowRef } from "vue";
 
 import type { DesktopApi, FoundJobView, JobSearchQuery, JobSearchResult, JobSiteLink } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
+import { COMPANY_SITE, FOLLOWED_SOURCES } from "../../../../job-search/types.js";
 import { type JobListFilter, shownJobs } from "./job-list-filter.js";
 
 /** The search form, its results and what the user narrows them to. */
@@ -73,8 +74,8 @@ export function useJobSearch(api: DesktopApi) {
     result.value = { ...result.value, jobs: result.value.jobs.map((job) => ids.includes(job.id) ? { ...job, ...change } : job) };
   }
 
-  const jobs = computed(() => shownJobs(result.value?.jobs ?? [], filter,
-    result.value?.sources.find(({ id }) => id === filter.source)?.name));
+  const jobs = computed(() => shownJobs(result.value?.jobs ?? [], filter, filter.source === FOLLOWED_SOURCES
+    ? COMPANY_SITE : result.value?.sources.find(({ id }) => id === filter.source)?.name));
   const hidden = computed(() => (result.value?.jobs ?? []).filter((job) => job.dismissed).length);
   return { form, filter, myYears, result, sites, searching, error, jobs, hidden, prepare, search, loadSites, patch };
 }

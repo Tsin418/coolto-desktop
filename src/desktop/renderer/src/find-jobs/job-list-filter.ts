@@ -18,7 +18,7 @@ export interface JobListFilter {
 export function shownJobs(jobs: readonly FoundJobView[], filter: JobListFilter, sourceName = "", now = Date.now()): FoundJobView[] {
   const since = filter.updated === "any" ? 0 : now - Number(filter.updated) * 86_400_000;
   const most = filter.years === "any" ? Number.POSITIVE_INFINITY : Number(filter.years);
-  return jobs.filter((job) => (filter.dismissed || !job.dismissed) && (!filter.source || job.sourceId === filter.source || job.alsoOn.includes(sourceName)) &&
+  return jobs.filter((job) => (filter.dismissed || !job.dismissed) && (!filter.source || job.sourceId === filter.source || job.sourceName === sourceName || job.alsoOn.includes(sourceName)) &&
     // A job without a date or without stated years stays: hiding it would look as if it was gone.
     (!since || !job.updatedAt || Date.parse(job.updatedAt) >= since) && (job.years === null || job.years <= most) &&
     paysEnough(job, filter.pay));
