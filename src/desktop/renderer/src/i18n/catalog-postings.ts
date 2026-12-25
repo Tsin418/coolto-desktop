@@ -15,5 +15,6 @@ export const postingMessages: Record<string, string> = {
   "其实是一个岗位": "This is one job",
   "另有 {count} 条相同的": "{count} more of the same",
   "这段文字太长，从最后一个“{title}”起没有读全：存下这些后，从它开始再贴一次。": "This text is too long and was cut off at the last “{title}”: save these, then paste again from there.",
-  "一次最多认 {max} 个；如果不止这些，存下后把剩下的再贴一次。": "Up to {max} jobs are read at a time. If there are more, save these, then paste the rest.",
+  "一次最多认 {max} 个，读到“{title}”为止；后面如果还有，存下这些后从它后面再贴一次。":
+    "At most {max} at a time, read up to “{title}”. If there are more after it, save these, then paste the rest.",
 };

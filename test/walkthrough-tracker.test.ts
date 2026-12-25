@@ -90,3 +90,25 @@ test("a row taken out of the preview repeats nothing any more", () => {
   assert.equal(plan([1])[0]!.chosen, true);
   assert.equal(plan([0])[1]!.chosen, true);
 });
+
+test("setting the status of a repeated row takes in that row only", () => {
+  const rows = [["青石软件", "后端", "已投递"], ["青石软件", "后端", "一面"]];
+  const plan = (statuses: [number, "applied" | "offer"][]) => planRows(rows, ["company", "role", "status"], [], new Date(NOW), { statuses: new Map(statuses) });
+  assert.deepEqual(plan([[1, "applied"]]).map((row) => row.chosen), [false, true]);
+  assert.deepEqual(plan([[0, "applied"]]).map((row) => row.chosen), [true, false]);
+  assert.deepEqual(plan([[0, "offer"], [1, "applied"]]).map((row) => row.chosen), [true, false]);
+});
+
+test("a row says when it takes in what the other one holds", () => {
+  const columns = ["company", "role", "status", "contact"] as const;
+  const plan = (first: string, second: string) => planRows([["甲一", "后端", "已投递", first], ["甲一", "后端", "一面", second]], columns, [], new Date(NOW));
+  assert.deepEqual(plan("王HR", "").map((row) => Boolean(row.gained)), [false, true]);
+  assert.deepEqual(plan("", "王HR").map((row) => Boolean(row.gained)), [false, false]);
+});
+
+test("what was done before an offer was declined stays in the calendar", async () => {
+  const { calendarReminders } = await import("../src/desktop/renderer/src/tracker/application-calendar.js" as string) as { calendarReminders(a: unknown[], b: unknown[]): unknown[] };
+  const declined = application({ offer: offer("declined") });
+  assert.equal(calendarReminders([declined], [task]).length, 0);
+  assert.equal(calendarReminders([declined], [{ ...task, status: "dismissed" }]).length, 1);
+});

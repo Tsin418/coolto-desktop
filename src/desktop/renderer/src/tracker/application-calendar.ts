@@ -29,11 +29,11 @@ export function calendarChildren<T extends { applicationId: string; status: stri
   return children.filter((item) => shown.has(item.applicationId) && item.status !== "canceled");
 }
 
-/** Without those an answered offer has settled. */
+/** Without those an answered offer has settled; what is over and done with stays. */
 export function calendarReminders(applications: ApplicationRecord[], reminders: Reminder[]): Reminder[] {
   const byId = new Map(applications.map((item) => [item.id, item]));
   return calendarChildren(applications, reminders)
-    .filter((item) => !answeredOffer(item, byId.get(item.applicationId)));
+    .filter((item) => item.status === "dismissed" || !answeredOffer(item, byId.get(item.applicationId)));
 }
 
 /** Without those a refusal has called off. */

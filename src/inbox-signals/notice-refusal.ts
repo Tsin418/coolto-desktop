@@ -31,6 +31,7 @@ const MISSED_CALL = /联系[不]?[上到]|接通|致电|回电|打电话|\b(?:re
 const NOT_YET = new RegExp([
   "(?:[未没]|没有)(?:能)?通过[^，,]{0,6}[的者](?!通知|消息|结果)|(?:视为|视作|视同|即为|默认|表示|代表|意味着).{0,8}[未没不]|(?:如|若)[^，,]{0,16}(?:未|没有?)(?:收到|接到|获得|得到|联系|回复|通知)",
   "\\b(?:assum\\w+|presum\\w+|consider(?:ed)?|treat(?:ed)?|deem(?:ed)?|take it that|means?|may|might|could|would|only)\\b[^,;]{0,80}\\b(?:unsuccessful|not (?:been )?(?:successful|selected|shortlisted|chosen))\\b",
+  "\\b(?:unless|otherwise|or else)\\b|\\bwithout (?:proof|evidence|it|them|this|that|these|those|an?|the|any|your (?!application|candidacy))\\b",
   "\\b(?:until|once|when(?:ever)?|as soon as|after|before|by the time|in cases? where)\\b[^,;]{0,60}\\bhas (?:now |already |since )?been filled\\b",
   "\\b(?:won['’]t|will not|not) (?:be )?(?:mov\\w+|proceed\\w*|progress\\w*|tak\\w+)\\b[^,;]{0,40}\\b(?:without|until|before|(?:any|late|incomplete)? ?applications|candidates|applicants|anyone|those)\\b",
 ].join("|"), "iu");

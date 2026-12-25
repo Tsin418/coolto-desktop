@@ -111,3 +111,18 @@ test("half an hour is thirty minutes", () => {
   assert.equal(noticeDuration("The interview lasts an hour and a half."), 90);
   assert.equal(noticeDuration("The interview lasts an hour."), 60);
 });
+
+test("what would happen without a paper or an answer is no refusal", () => {
+  for (const ask of [
+    "We are unable to offer you the position without proof of your right to work, so please upload it.",
+    "Please reply today, otherwise we will not be taking your application any further.",
+    "We cannot move your application forward unless you upload your transcript.",
+  ]) assert.notEqual(kind(`Thank you for your application to Contoso. ${ask}`), "rejected", ask);
+});
+
+test("what follows the date does not hide how long the interview takes", () => {
+  assert.equal(noticeDuration("Your 45-minute interview is on June 16, please join 10 minutes early. It starts at 14:00."), 45);
+  assert.equal(noticeDuration("Please allow 1 hour for your interview on Friday, arriving 15 minutes early."), 60);
+  assert.equal(noticeDuration("Your 30 minute interview is booked for Monday, within the next week."), 30);
+  assert.equal(noticeDuration("Your interview is on Tuesday, January 5, 2027 at 2:00 PM and takes 45 minutes."), 45);
+});
