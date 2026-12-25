@@ -42,7 +42,8 @@ export function createPageOperation(
       emitters.emitFillProgress([], false);
     },
     onWritten: () => {
-      emitters.emitFillProgress(operator.getFillLog(), false);
+      // The chat takes fields without an answer that writes them for a fill that has stopped.
+      if (!operator.fillConsent.fillsAlone()) emitters.emitFillProgress(operator.getFillLog(), false);
       review.written();
     },
     onNextLeft: () => forms.onNextLeft?.(),

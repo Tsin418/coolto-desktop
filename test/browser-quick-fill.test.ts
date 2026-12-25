@@ -28,12 +28,15 @@ function setup(fields: FormElementSummary[], connected: boolean, page = (_fillId
     fieldKind: async () => "text",
     fillField: async (fillId: string, value: string) => {
       assert.equal(operator.checkWriteAccess().ok, true, "only with the permission of the click");
-      const shown = fields.find((item) => item.fillId === fillId)!.currentValue = page(fillId, value);
+      const box = fields.find((item) => item.fillId === fillId);
+      if (!box) throw new Error("element_not_found");
+      const shown = box.currentValue = page(fillId, value);
       log.push(fillId);
       return { label: "", shown, problem: "", newFields: 0 };
     },
     takeBack: async (fillId: string) => {
-      fields.find((item) => item.fillId === fillId)!.currentValue = "";
+      const box = fields.find((item) => item.fillId === fillId);
+      if (box) box.currentValue = "";
       log.splice(log.indexOf(fillId), 1);
     },
     getFillLog: () => log.map((fillId) => ({ fillId })),
@@ -43,7 +46,7 @@ function setup(fields: FormElementSummary[], connected: boolean, page = (_fillId
   const quick = new BrowserQuickStart({ operator: () => operator, connected: () => connected, tell: (_notice, names) => told.push(...names) });
   quick.connect(async () => facts);
   const start = () => quick.start(operator.fillConsent.offer()!, {});
-  return { operator, fields, log, reviews, told, start };
+  return { operator, fields, log, reviews, told, start, active };
 }
 
 test("without a model the known fields are filled and the check lists what is still empty", async () => {
@@ -96,21 +99,25 @@ test("a value the page cuts, and one that stands under another question by now, 
   await cut.start();
   assert.deepEqual(fields.map((item) => item.currentValue), ["林晓然", ""]);
   assert.deepEqual(cut.reviews.map((open) => open.map((item) => item.label)), [["邮箱"]], "it is listed as still empty");
-  const later = [field("a", "姓名"), field("b", "邮箱")];
-  const moved = setup(later, false, (fillId, value) => {
-    if (fillId === "b") later[0]!.label = "推荐人";
-    return value;
-  });
-  await moved.start();
-  assert.deepEqual(later.map((item) => item.currentValue), ["", "xiaoran@example.com"]);
-  assert.deepEqual(moved.log, ["b"]);
+  for (const [label, stays] of [["推荐人", false], ["姓名（推荐人）", false], ["姓名 林晓然", true], ["姓名 ✓", true]] as const) {
+    const later = [field("a", "姓名"), field("b", "邮箱")];
+    const moved = setup(later, false, (fillId, value) => {
+      if (fillId === "b") later[0]!.label = label;
+      return value;
+    });
+    await moved.start();
+    assert.deepEqual(later.map((item) => item.currentValue), [stays ? "林晓然" : "", "xiaoran@example.com"], label);
+    assert.deepEqual(moved.log, stays ? ["a", "b"] : ["b"], label);
+  }
 });
 
 test("a number or a month the page writes in its own way is the same answer", async () => {
   const { showsWhole } = await import("../src/desktop/main/browser/browser-written-check.js");
-  for (const [text, shown] of [["+86 13800000000", "138 0000 0000"], ["13800000000", "138-0000-0000"], ["2024-07", "07/2024"], ["2024-07", "2024年7月"],
-    ["https://github.com/xr", "github.com/xr"], ["Xiaoran Lin", "XIAORAN LIN"]]) assert.equal(showsWhole(text!, shown!), true, shown);
-  for (const [text, shown] of [["+86 13800000000", "+86 1380000"], ["13800000000", "(138) 000-0000"], ["2024-07", "2024"], ["林晓然", ""]]) {
+  for (const [text, shown] of [["+86 13800000000", "138 0000 0000"], ["13800000000", "138-0000-0000"], ["2024-07", "07/2024"], ["2024-07", "2024年7月"], ["2024-07", "7/2024"], ["2021-09-01", "09/01/2021"],
+    ["https://github.com/xr", "github.com/xr"], ["Xiaoran Lin", "XIAORAN LIN"],
+    ["13800000000", "+86 138 0000 0000"], ["linkedin.com/in/xr", "https://www.linkedin.com/in/xr"]]) assert.equal(showsWhole(text!, shown!), true, shown);
+  for (const [text, shown] of [["+86 13800000000", "+86 1380000"], ["13800000000", "(138) 000-0000"], ["2024-07", "2024"], ["林晓然", ""],
+    ["Xiaoran Lin", "Lin"], ["+86 13800000000", "3800000000"], ["13800000000", "+31 13800000000"], ["2024-07", "2024-06-07"]]) {
     assert.equal(showsWhole(text!, shown!), false, shown);
   }
 });
@@ -124,4 +131,77 @@ test("an entry without a company of its own does not lend its title as one", asy
     experiences: { searchExperiences: async () => ({ items: [work("1", "后台重构", null), work("2", "前端开发", "甲公司")], nextCursor: null }) },
   } as never, undefined);
   assert.deepEqual(known.work.map(({ company }) => company), [undefined, "甲公司"]);
+});
+
+test("a page that is loaded anew while it is filled is filled again, and only what stands there is checked", async () => {
+  const fields = [field("a1", "姓名"), field("b1", "邮箱")];
+  let loads = 0;
+  const made = setup(fields, false, (fillId, value) => {
+    if (fillId === "b1" && !loads) { loads += 1; fields.splice(0, 2, field("a2", "姓名"), field("b2", "邮箱")); }
+    return value;
+  });
+  await made.start();
+  assert.deepEqual(fields.map((item) => item.currentValue), ["林晓然", "xiaoran@example.com"]);
+  assert.deepEqual(made.log, ["a2", "b2"]);
+  assert.equal(made.reviews.length, 1);
+});
+
+test("a page loaded anew before anything was filled is not taken for a form that asks for nothing known", async () => {
+  // The first write is lost with the page, and so is the reading that comes with the click.
+  const fields = [field("a1", "姓名"), field("b1", "邮箱")];
+  let loads = 0;
+  const made = setup(fields, false, (_fillId, value) => {
+    if (!loads) { loads += 1; fields.splice(0, 2, field("a2", "姓名"), field("b2", "邮箱")); throw new Error("页面已经换了"); }
+    return value;
+  });
+  const read = made.operator.tagElements.bind(made.operator);
+  let reads = 0;
+  made.operator.tagElements = async () => { reads += 1; if (reads === 1) throw new Error("页面已经换了"); return read(); };
+  await made.start();
+  assert.deepEqual(fields.map((item) => item.currentValue), ["林晓然", "xiaoran@example.com"]);
+  assert.equal(made.reviews.length, 1);
+  assert.deepEqual(made.told, []);
+});
+
+test("a box drawn anew with its value stays on the list to check", async () => {
+  const fields = [field("a1", "姓名"), field("b1", "邮箱")];
+  const made = setup(fields, false, (fillId, value) => {
+    if (fillId === "b1") fields[0]!.fillId = "a2";
+    return value;
+  });
+  await made.start();
+  assert.deepEqual(made.log, ["a1", "b1"], "the value is there, so it is not dropped silently");
+});
+
+test("looking at another tab holds the fill up, and it goes on when the user is back", async () => {
+  const fields = [field("a", "姓名"), field("b", "邮箱")];
+  const made = setup(fields, false, (fillId, value) => {
+    if (fillId === "a") { made.active.tabId = "other"; setTimeout(() => { made.active.tabId = "t"; }, 500); }
+    return value;
+  });
+  const done = made.start();
+  await new Promise((wait) => setTimeout(wait, 200));
+  assert.deepEqual(fields.map((item) => item.currentValue), ["林晓然", ""], "nothing is written while another tab is in front");
+  assert.deepEqual(await done, { chat: false });
+  assert.deepEqual(fields.map((item) => item.currentValue), ["林晓然", "xiaoran@example.com"]);
+  assert.equal(made.reviews.length, 1);
+});
+
+test("a fill that waits for its tab ends with the stop, and does not go on in another form", async () => {
+  const fields = [field("a", "姓名"), field("b", "邮箱")];
+  const made = setup(fields, true, (fillId, value) => { if (fillId === "a") made.active.tabId = "other"; return value; });
+  const done = made.start();
+  await new Promise((wait) => setTimeout(wait, 100));
+  made.operator.fillConsent.stop();
+  made.active.tabId = "t";
+  assert.deepEqual(await done, { chat: false });
+  assert.deepEqual(made.log, ["a"]);
+});
+
+test("the list says whose name is still empty", async () => {
+  const fields = [{ ...field("a", "姓名"), section: "基本信息" }, { ...field("c", "姓名"), section: "紧急联系人" }, { ...field("d", "自我评价"), required: true }, field("e", "身份证号")];
+  const { start, reviews } = setup(fields, false);
+  await start();
+  assert.deepEqual(reviews.map((open) => open.map(({ label, reason }) => [label, reason])), [[["紧急联系人 / 姓名", "empty"], ["自我评价", undefined]]],
+    "and calls required only what the page requires");
 });

@@ -143,6 +143,28 @@ test("a field that was on its way into the page when the user stopped is checked
   review.dispose();
 });
 
+test("a review waits for the field that is being written, so that it is on the list", async () => {
+  let finish = (): void => undefined;
+  const written: string[] = [];
+  const contents = { isDestroyed: () => false, isCrashed: () => false, getURL: () => FORM, mainFrame: undefined, executeJavaScript: async () => "", executeJavaScriptInIsolatedWorld: async () => "" };
+  const ctx = { tabId: "t", origin: "https://hr.example", webContents: contents };
+  const writes = new BrowserPageWrites({
+    clicks: {}, names: { written() {} }, oneFill: () => true, requireGranted: () => ctx, onWritten: () => undefined,
+    requireField: async () => ({ ctx, label: "姓名" }), fillLog: { has: () => false, record: (fillId: string) => { written.push(fillId); } },
+    missed: { isAnswered: () => false, watch: async () => { await new Promise<void>((done) => { finish = done; }); return { elementType: "input", label: "姓名", valueBefore: "", valueAfter: "林晓然" }; } },
+  } as never);
+  const write = writes.fill("name", "林晓然");
+  await new Promise((wait) => setTimeout(wait, 20));
+  let isSettled = false;
+  const settled = writes.settled()!.then(() => { isSettled = true; });
+  await new Promise((wait) => setTimeout(wait, 20));
+  assert.equal(isSettled, false);
+  finish();
+  await Promise.all([write, settled]);
+  assert.deepEqual(written, ["name"]);
+  assert.equal(writes.settled(), undefined, "with nothing under way the check opens at once");
+});
+
 test("what the form still asks is read before the stop, which ends reading too", async () => {
   const { chat, consent, stop, operator, write } = harness();
   const allowed: boolean[] = [];

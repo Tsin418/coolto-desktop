@@ -4,15 +4,18 @@ export const FIELD_SECTION_SCRIPT = `
     el.tagName !== 'H1' && /(?:^|[-_\\s])(?:title|heading|header)(?:$|[-_\\s])/i.test(String(el.className || ''));
   const asks = (box) => fieldsIn(box).slice(0, 2)
     .map((item) => labelText(fieldLabel(item)).replace(/\\d+/g, '')).join('|');
-  /** A repeated block of one question: counted only when no block of several says more. */
-  const loneAt = (at) => {
+  /** The blocks beside this one that ask the same. One question alone counts only when no block of several says more. */
+  const twinsOf = (at, isLone) => {
     const parent = at && up(at);
+    const fits = (item) => isLone ? fieldsIn(item).length === 1 : fieldsIn(item).length > 1;
     // One answer of a question is no block of its own.
-    if (!parent || at.tagName === 'LABEL' || fieldsIn(at).length !== 1 || !at.querySelector('label') ||
-      ['radio', 'checkbox'].includes(fieldsIn(at)[0].type)) return 0;
-    const same = Array.from(parent.children || []).filter((item) => item.tagName === at.tagName &&
-      String(item.className) === String(at.className) && fieldsIn(item).length === 1 && asks(item) === asks(at));
-    return same.length > 1 ? same.indexOf(at) + 1 : 0;
+    if (!parent || !fits(at) || isLone && (at.tagName === 'LABEL' || !at.querySelector('label') ||
+      ['radio', 'checkbox'].includes(fieldsIn(at)[0].type))) return [];
+    const like = Array.from(parent.children || []).filter((item) => item.tagName === at.tagName &&
+      String(item.className) === String(at.className) && fits(item));
+    const mine = like.length > 1 ? asks(at) : '';
+    const same = mine ? like.filter((item) => asks(item) === mine) : [];
+    return same.length > 1 ? same : [];
   };
   const isField = (el) => !!el.matches && el.matches(FIELDS) && !isDecoy(el);
   const holdsField = (el) => isField(el) || fieldsIn(el).length > 0;
@@ -51,30 +54,31 @@ export const FIELD_SECTION_SCRIPT = `
   /** The name a group of fields has for a screen reader. */
   const groupName = (box) => /^(?:group|region|tabpanel|form)$/.test(box.getAttribute('role') || '') || /^(?:FIELDSET|SECTION|FORM)$/.test(box.tagName)
     ? (namedBy(box) || labelText(box.getAttribute('aria-label'))).slice(0, 60) : '';
+  const titleBefore = (at) => {
+    for (let near = at.previousElementSibling; near; near = near.previousElementSibling) {
+      const text = labelText(near.innerText);
+      if (text && text.length <= 60 && !fieldsIn(near).length && (isHeading(near) || isTitleLine(near))) return text;
+    }
+    return '';
+  };
   /** Repeated blocks ask the same questions: the heading and the number of the block tell them apart. */
   const sectionOf = (el) => {
     let title = besideRows(el);
-    let index = 0;
-    let lone = 0;
+    let twins = [];
+    let lone = [];
     let at = el;
     for (let depth = 0; at && at.tagName !== 'BODY' && depth < 14 && !title; at = up(at), depth += 1) {
-      const parent = up(at);
-      if (!index && parent && depth > 0 && fieldsIn(at).length > 1) {
-        const twins = Array.from(parent.children || []).filter((item) => item.tagName === at.tagName &&
-          String(item.className) === String(at.className) && fieldsIn(item).length > 1);
-        const mine = twins.length > 1 ? asks(at) : '';
-        const same = mine ? twins.filter((item) => asks(item) === mine) : [];
-        if (same.length > 1) index = same.indexOf(at) + 1;
-      }
-      lone = lone || (depth > 0 ? loneAt(at) : 0);
-      for (let near = at.previousElementSibling; near && !title; near = near.previousElementSibling) {
-        const text = labelText(near.innerText);
-        if (text && text.length <= 60 && !fieldsIn(near).length && (isHeading(near) || isTitleLine(near))) title = text;
-      }
-      title = title || (at === el ? '' : groupName(at));
+      if (!twins.length && depth > 0) twins = twinsOf(at, false);
+      if (!lone.length && depth > 0) lone = twinsOf(at, true);
+      title = title || titleBefore(at) || (at === el ? '' : groupName(at));
     }
     // A heading inside the block ends the walk one step short of the block itself.
-    index = index || (title ? lone || loneAt(at) : 0);
+    const blocks = twins.length ? twins : !title ? [] : lone.length ? lone : twinsOf(at, true);
+    const own = blocks.find((item) => inside(el, item));
+    // "Applicant" and "Emergency contact" ask the same and are told apart by their titles.
+    const heading = own && titleBefore(own);
+    const same = heading ? blocks.filter((item) => titleBefore(item) === heading) : blocks;
+    const index = same.length > 1 ? same.indexOf(own) + 1 : 0;
     return [title, index && !new RegExp('(?:^|\\\\D)' + index + '$').test(title) ? '#' + index : '']
       .filter(Boolean).join(' ').slice(0, 80);
   };

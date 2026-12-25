@@ -70,3 +70,11 @@ test("a box in a table without words in its row is named by the head of its colu
   assert.deepEqual(listed(el("table", {}, heads("First name", "Last name"), line(2), heads("Manager", "City"), line(2))),
     ["/First name", "/Last name", "/Manager", "/City"]);
 });
+
+test("a block gets a number only when another one has its title as well", () => {
+  let count = 0;
+  const line = (name: string) => { const id = `p${count += 1}`; return el("p", {}, el("label", { for: id }, name), el("input", { id })); };
+  const people = (...titles: string[]) => listed(el("form", {}, ...titles.flatMap((title) => [el("h3", {}, title), line("姓名"), line("手机")])));
+  assert.deepEqual(people("基本信息", "紧急联系人"), ["基本信息/姓名", "基本信息/手机", "紧急联系人/姓名", "紧急联系人/手机"]);
+  assert.deepEqual(people("推荐人", "推荐人"), ["推荐人 #1/姓名", "推荐人 #1/手机", "推荐人 #2/姓名", "推荐人 #2/手机"]);
+});

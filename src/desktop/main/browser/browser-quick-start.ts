@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { resolveAiProviderConfig } from "../../../ai-provider-runtime.js";
 import { worksWithoutKey } from "../../../agent/provider-address.js";
 import type { KnownFacts } from "../../../browser/known-field-values.js";
@@ -27,6 +29,7 @@ export type QuickStarted = { chat: false } | { chat: true; ticket: string | unde
 /** Uses the click's permission for what needs no model, then ends in the review or hands the rest on. */
 export class BrowserQuickStart {
   #facts: KnownFactsSource | undefined;
+  #run = 0;
 
   public constructor(private readonly ports: QuickStartPorts) {}
 
@@ -38,23 +41,39 @@ export class BrowserQuickStart {
     const consent: BrowserFillConsent | undefined = operator?.fillConsent;
     if (!operator || !consent || !source || !consent.redeem(ticket, LOCAL_FILL)) return { chat: true, ticket };
     const connected = this.ports.connected();
+    const run = this.#run += 1;
     let result: Awaited<ReturnType<typeof quickFill>> | undefined;
     try {
       const origin = operator.activeWriteTarget()?.origin;
       const facts = await source(origin ? new URL(origin).hostname : undefined);
-      result = await quickFill(operator, { ...facts, referralCode: about.referralCode });
+      result = await quickFill(operator, { ...facts, referralCode: about.referralCode }, () => this.#ready(operator, run));
     } catch { /* A page that cannot be read is left to the assistant, which says why. */ }
+    // The user began anew, here or in another form.
+    if (run !== this.#run) return { chat: false };
     // The user stopped, or left the form: nothing goes on by itself.
     const over = consent.refusal() !== undefined || !operator.checkWriteAccess().ok;
-    if (!over && result && (!connected || !result.forAssistant)) {
-      if (operator.getFillLog().length) await this.#review(operator, result.empty);
-      else this.ports.tell("local_none", result.empty.map(({ label }) => label));
+    if (!over && (!connected || result && !result.forAssistant)) {
+      const empty = result?.empty ?? [];
+      if (operator.getFillLog().length) await this.#review(operator, empty);
+      else this.ports.tell("local_none", empty.map(({ label }) => label));
       consent.runEnded(LOCAL_FILL, false, undefined, "quiet");
       return { chat: false };
     }
     consent.runEnded(LOCAL_FILL, false, undefined, "quiet");
     if (over || !connected) return { chat: false };
     return { chat: true, ticket: consent.offerNext(about.jdId), ...(result?.filled ? { prefilled: result.filled } : {}) };
+  }
+
+  /** Nothing is written while the user looks at another tab; the fill goes on when they are back. */
+  async #ready(operator: BrowserPageOperatorImpl, run: number): Promise<boolean> {
+    for (;;) {
+      if (run !== this.#run) return false;
+      if (operator.checkWriteAccess().ok) return true;
+      const isAway = operator.isWriteAccessGranted() && !operator.isReviewing() && operator.fillConsent.refusal() === undefined &&
+        operator.activeWriteTarget()?.tabId !== operator.grantedTabId();
+      if (!isAway) return false;
+      await delay(250);
+    }
   }
 
   /** The review lists every field that is still empty, the required ones first. */

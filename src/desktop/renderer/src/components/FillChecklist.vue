@@ -23,7 +23,7 @@ async function show(fillId: string | undefined): Promise<void> {
 
 const REASONS = {
   open: "必填，还空着", missed: "没填上", changed: "网页改过，请核对", decide: "要你自己决定", kept: "原来就有内容，没有改",
-  yours: "只能你自己填",
+  yours: "只能你自己填", empty: "还空着",
 } as const;
 
 function why(item: BrowserFillLeftView): string {

@@ -1,13 +1,14 @@
 import type { WebContents } from "electron";
 
+import { isAnswerField, isEmptyField } from "../../../browser/known-field-writes.js";
 import type { OpenField, PageObservationNotes } from "../../../browser/types.js";
 import { isUserOnlyStatement } from "../../../browser/user-only-statement.js";
 import { isPersonalSummary, type RawFieldSummary } from "./browser-element-summary.js";
 
 const MAX_OPEN = 40;
 
-/** Required and personal questions without an answer. A group of choices counts as one question. */
-export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
+/** Required and personal questions without an answer. A group of choices counts as one question. `every`: also the fields nobody has to fill in. */
+export function openFieldsOf(fields: readonly RawFieldSummary[], every = false): OpenField[] {
   const open = new Map<string, OpenField & { choice: boolean }>();
   const answered = new Set<string>();
   const sections = new Map<string, Set<string>>();
@@ -25,18 +26,18 @@ export function openFieldsOf(fields: readonly RawFieldSummary[]): OpenField[] {
     const section = field.section ?? "";
     const name = clean(section && !question.includes(section) && (/#\d/u.test(section) || sections.get(clean(question))!.size > 1)
       ? `${section.slice(0, 30)} / ${question}` : question);
-    const has = isChoice ? field.checked : !!field.currentValue?.trim();
+    const has = isChoice ? field.checked : !isEmptyField(field);
     // One checked choice answers its group. A filled field says nothing about another of the same name.
     if (has) { if (isChoice) answered.add(name); }
     else {
       // A declaration to tick is the user's, like a personal question.
       const personal = isPersonalSummary(field) || isChoice && isUserOnlyStatement(question);
-      if (!field.required && !personal) continue;
+      if (!field.required && !personal && !(every && (field.inputType === "file" || isAnswerField(field)))) continue;
       const known = open.get(name);
       if (known && !known.reason) continue;
       open.set(name, { label: name, personal, choice: isChoice, fillId: known?.fillId ?? field.fillId,
         // A personal question the page does not require is listed too: it is still the user's to decide.
-        ...(field.required ? {} : { reason: "yours" as const }) });
+        ...(field.required ? {} : { reason: personal ? "yours" as const : "empty" as const }) });
     }
   }
   return [...open.values()].filter((field) => !field.choice || !answered.has(field.label))

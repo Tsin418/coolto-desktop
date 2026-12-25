@@ -60,6 +60,9 @@ export class BrowserFillConsent {
   /** Something may still be written on the form that is open now. Once the user has checked it, nothing is. */
   public writes(): boolean { return this.#onScreen(this.#ticket.waiting ?? (this.#reviewed ? undefined : this.#live())); }
 
+  /** This computer fills by itself, without an answer in a chat. */
+  public fillsAlone(): boolean { return this.#filling?.conversationId === LOCAL_FILL; }
+
   /** The answer that filled in the form is still being written, also after the user checked it. */
   public answering(): boolean { return this.#filling !== undefined; }
 

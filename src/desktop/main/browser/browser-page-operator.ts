@@ -209,6 +209,9 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.lifecycle.onReview?.(tabId);
     this.#accessState.changed();
     const start = async (open: readonly OpenField[]): Promise<void> => {
+      // What is on its way into the page when the user stops has to be checked too.
+      const writing = this.#writes.settled();
+      if (writing) await writing;
       if (this.gate.isReviewing()) await this.reviewStarter.start(this.#fillLog.list(tabId), this.#missed.addTo(open, tabId));
     };
     void (openFields instanceof Promise ? openFields.then(start) : start(openFields)).catch(() => {

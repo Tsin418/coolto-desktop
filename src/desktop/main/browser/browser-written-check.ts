@@ -22,11 +22,17 @@ export function changedAnswers(
   });
 }
 
-/** Whether a box shows the whole text, maybe without the country code or the "https://" at its start. */
+/** What a page leaves out or adds in front without making it another number or address. */
+const FRONT = /^(?:\+86(?=1[3-9]\d{9}$)|\+(?!86)\d{1,3}(?=\d{6,}$)|(?:https?)?(?:www)?)/u;
+
+/** Whether a box shows the whole text it was given, maybe in the page's own way of writing it. */
 export function showsWhole(text: string, shown: string): boolean {
-  const month = /^(\d{4})-(\d{2})/u.exec(text);
-  const numbers = new Set((shown.match(/\d+/gu) ?? []).map(Number));
-  return plain(shown) !== "" && (plain(text).endsWith(plain(shown)) || !!month && numbers.has(Number(month[1])) && numbers.has(Number(month[2])));
+  const [given, held] = [plain(text), plain(shown)];
+  // The parts of a date may come in another order.
+  const parts = (value: string): string => (value.match(/\d+/gu) ?? []).map(Number).sort((a, b) => a - b).join(" ");
+  if (/^\d{4}-\d{2}(?:-\d{2})?$/u.test(text)) return parts(shown) === parts(text);
+  // Another country's code in front of a number that came without one makes it somebody else's.
+  return held !== "" && (held === given || held === given.replace(FRONT, "") || held.replace(/^\+(?!86)\d*/u, "-").replace(FRONT, "") === given.replace(FRONT, ""));
 }
 
 /** Phone numbers and dates are regrouped by the page without becoming another answer. */

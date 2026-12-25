@@ -30,7 +30,11 @@ export async function waitForBrowserCondition(
     if (contents.isDestroyed()) throw new Error("等待期间浏览器标签页已关闭");
     const scriptTimeoutMs = Math.max(0, timeout - (Date.now() - started)) + SCRIPT_MARGIN_MS;
     const matched = await matches(contents, request, value, { timeoutMs: scriptTimeoutMs, signal })
-      .catch((error: unknown) => { throw waitError(error, timeout); });
+      .catch((error: unknown) => {
+        // What is waited for can come with the next page.
+        if (error instanceof PageScriptInterruptedError && error.reason === "replaced") return false;
+        throw waitError(error, timeout);
+      });
     if (request.kind === "network_idle") {
       idleSince = matched ? idleSince ?? Date.now() : undefined;
       if (idleSince && Date.now() - idleSince >= 500) return Date.now() - started;
