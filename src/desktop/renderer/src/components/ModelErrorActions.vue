@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import type { AiProviderPublicView } from "@desktop/types";
 
 import { modelErrorReason, type ModelErrorReason } from "../chat/model-error-kind";
@@ -42,6 +42,14 @@ function openSite(): void {
   if (site.value) void desktopApi.shell.openExternal(site.value);
 }
 
+const choices = ref<HTMLButtonElement[]>([]);
+/** The pressed button goes away; the keyboard moves on to the first of the services it brought up. */
+async function showAll(): Promise<void> {
+  all.value = true;
+  await nextTick();
+  choices.value?.[1]?.focus();
+}
+
 async function switchTo(baseUrl: string): Promise<void> {
   if (switching.value) return;
   switching.value = true;
@@ -63,9 +71,9 @@ async function switchTo(baseUrl: string): Promise<void> {
   </button>
   <button v-if="site" class="secondary-button" type="button" @click="openSite">{{ $t('去服务商网站查看') }}</button>
   <button v-if="reason === 'contextTooLong' && !noChat" class="secondary-button" type="button" @click="emit('newChat')">{{ $t('带上这句话开新对话') }}</button>
-  <button v-for="item in shown" :key="item.baseUrl" class="secondary-button" type="button" :disabled="switching" @click="switchTo(item.baseUrl)">
+  <button v-for="item in shown" :key="item.baseUrl" ref="choices" class="secondary-button" type="button" :disabled="switching" @click="switchTo(item.baseUrl)">
     {{ $tf('换 {name} 继续', { name: $t(providerName(item.baseUrl)) }) }}
   </button>
-  <button v-if="others.length > 1 && !all" class="secondary-button" type="button" aria-expanded="false" @click="all = true">{{ $t('其他服务') }}</button>
+  <button v-if="others.length > 1 && !all" class="secondary-button" type="button" aria-expanded="false" @click="showAll">{{ $t('其他服务') }}</button>
   <span v-if="failed" class="form-error" role="alert">{{ failed }}</span>
 </template>

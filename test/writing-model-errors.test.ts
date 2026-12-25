@@ -58,5 +58,8 @@ test("with several saved services only the one used last is offered until the ot
   root.byTag("button").find((button) => button.text.trim() === "其他服务")!.props.onClick({});
   await settle();
   assert.equal(switches().length, 3);
+  // The pressed button is gone: the keyboard is on the first service it brought up.
+  const offered = root.byTag("button").filter((button) => button.text.trim().endsWith("继续"));
+  assert.deepEqual(offered.map((button) => button.focused), [0, 1, 0]);
   unmount();
 });
