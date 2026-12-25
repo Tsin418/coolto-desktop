@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 
 import type { FoundJobView, JobSearchQuery, JobSearchResult } from "@desktop/types";
+import { COMPANY_SITE, FOLLOWED_SOURCES } from "../../../../job-search/types";
 import DialogSelect from "../components/DialogSelect.vue";
 import { translate, translateFormat } from "../i18n/locale";
 import FilteredOut from "./FilteredOut.vue";
@@ -49,7 +50,8 @@ const trouble = computed(() => sourceTrouble(props.result?.sources ?? []));
 const unread = computed(() => trouble.value.allFailed);
 /** How many are listed when every one of them was applied for already: nothing here is left to do. */
 const allApplied = computed(() => props.jobs.length && props.jobs.every((job) => job.applied) ? props.jobs.length : 0);
-const sourceName = computed(() => props.result?.sources.find(({ id }) => id === filter.value.source)?.name);
+const sourceName = computed(() => filter.value.source === FOLLOWED_SOURCES
+  ? COMPANY_SITE : props.result?.sources.find(({ id }) => id === filter.value.source)?.name);
 const updatedOptions = computed(() => [
   { value: "any", label: translate("不限更新时间") }, { value: "7", label: translate("7 天内更新") }, { value: "30", label: translate("30 天内更新") },
 ]);

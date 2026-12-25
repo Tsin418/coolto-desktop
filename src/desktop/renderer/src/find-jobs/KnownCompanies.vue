@@ -4,6 +4,7 @@ import { computed } from "vue";
 
 import type { KnownCompanyView } from "@desktop/types";
 import { localeCode } from "../i18n/locale";
+import { overseasFirst } from "./overseas-first";
 
 const props = defineProps<{ companies: readonly KnownCompanyView[]; checkedOn: string; busy: boolean; open: boolean }>();
 defineEmits<{ follow: [address: string] }>();
@@ -11,7 +12,7 @@ defineEmits<{ follow: [address: string] }>();
 const GROUPS = [
   { place: "china", label: "内地有岗位" }, { place: "hongkong", label: "香港有岗位" }, { place: "overseas", label: "海外为主" },
 ] as const;
-const groups = computed(() => GROUPS
+const groups = computed(() => overseasFirst(GROUPS, ({ place }) => place === "overseas")
   .map(({ place, label }) => ({ place, label, companies: props.companies.filter(({ hiresIn }) => hiresIn === place) }))
   .filter(({ companies }) => companies.length));
 const date = computed(() => new Date(`${props.checkedOn}T00:00:00`).toLocaleDateString(localeCode()));

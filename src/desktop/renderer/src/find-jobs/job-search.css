@@ -27,6 +27,7 @@
 .job-search-sites button:hover:not(:disabled) { background: var(--surface-strong); }
 .job-search-sites button:disabled { color: var(--muted-light); cursor: not-allowed; }
 .job-search-sites-label { margin-right: 2px; }
+.job-search-sites-first { color: var(--text-soft); }
 
 .job-search-body { min-width: 0; min-height: 0; flex: 1; display: grid; grid-template-columns: clamp(330px, 38vw, 480px) minmax(0, 1fr); }
 .job-search-list-pane { min-width: 0; min-height: 0; padding: 12px 12px 20px; border-right: 1px solid var(--border); overflow-y: auto; }

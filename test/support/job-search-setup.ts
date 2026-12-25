@@ -46,9 +46,9 @@ export function setup(replies: Parameters<typeof fakeJobSites>[0], page = "<html
   const changes: JobSearchState[] = [];
   const open = { value: true };
   const applications: Array<{ jdId: string | null; pendingConfirmation: boolean }> = [];
-  const make = () => new JobSearchService({
-    fetcher: sites.fetcher, search: new JobSearch(sites.fetcher, () => clock.now.getTime()),
-    boards: new CompanyBoards(sites.fetcher, async (url) => ({ url: new URL(url), body: page, cut: false }), () => clock.now.getTime()),
+  const make = (fetcher = sites.fetcher) => new JobSearchService({
+    fetcher, search: new JobSearch(fetcher, () => clock.now.getTime()),
+    boards: new CompanyBoards(fetcher, async (url) => ({ url: new URL(url), body: page, cut: false }), () => clock.now.getTime()),
     store: { read: async () => structuredClone(stored.value), write: async (state) => { stored.value = structuredClone(state); }, ...broken },
     library: jobs.library, applications: { listApplications: async () => ({ items: applications }) }, isOpen: () => open.value, onChanged: (state) => { changes.push(state); }, now: () => clock.now,
   });

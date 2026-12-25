@@ -3,6 +3,10 @@ export const JOB_KINDS = ["social", "campus", "remote"] as const;
 /** Experienced hires, graduates and interns, or work from anywhere. */
 export type JobKind = typeof JOB_KINDS[number];
 
+/** Where a job of a followed company is said to be listed, and the filter that names all of them. */
+export const COMPANY_SITE = "公司官网";
+export const FOLLOWED_SOURCES = "followed";
+
 export interface JobSearchQuery {
   keyword: string;
   /** As the user typed it, in Chinese or English; empty means anywhere. */
@@ -58,6 +62,8 @@ export interface JobSearchSource {
   skip?(query: JobSearchQuery): string | undefined;
   /** The language of the keyword it is asked with; left out when it is not asked with one. */
   words?: "zh" | "en";
+  /** A followed company's own careers page; it keeps its answers itself. */
+  followed?: true;
   /** `once`: a second wording of the same search, which may cost one request only. */
   search(query: JobSearchQuery, read: JobReader, options?: { once?: boolean }): Promise<FoundJobs>;
   /** The full text of a job whose search result is only a summary. */
@@ -71,6 +77,8 @@ export interface SourceReport {
   id: string;
   name: string;
   home: string;
+  /** A followed company's own careers page. */
+  followed?: true;
   moreUrl: string | null;
   state: "waiting" | "done" | "failed" | "skipped";
   /** Jobs of this source that answer the query. */
