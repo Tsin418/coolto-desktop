@@ -127,10 +127,12 @@ export class ApplicationProposalService {
     const baseline = this.#baseline(applicationId);
     const assets = await this.applications.assets.freeze(current, current);
     const alone = this.applications.jobGoingWith(applicationId, brought);
-    const job = alone && !await this.wroteFor(alone.id).catch(() => true) ? alone : undefined;
+    const wrote = alone && await this.wroteFor(alone.id).catch(() => undefined);
+    const job = wrote === false ? alone : undefined;
     return {
       ...this.#store({ ...baseline, assets, delete: true, withJob: job?.id }),
       ...job ? { job: { title: job.title, company: job.company } } : {},
+      ...wrote ? { keptJob: true as const } : {},
     };
   }
 

@@ -20,16 +20,17 @@ export interface ReplyData {
 }
 
 export async function readReplyData(
-  api: Pick<DesktopApi, "applications" | "tracker" | "profile" | "apply">, request: ReplyRequest, now: number,
+  api: Pick<DesktopApi, "applications" | "tracker" | "profile" | "apply" | "replySources">, request: ReplyRequest, now: number,
 ): Promise<ReplyData> {
   const application = await api.applications.get(request.applicationId);
-  const [detail, profile, posting, saved] = await Promise.all([
+  const [detail, profile, posting, saved, source] = await Promise.all([
     api.tracker.overview(),
     api.profile.get().catch(() => undefined),
     // Only the language is taken from it: the plain texts of a job are written in the job's.
     application.jdId ? api.apply.get(application.jdId).catch(() => undefined) : undefined,
     // Only for the names in a warning; the reply is written without them too.
     Promise.resolve().then(() => api.applications.list({ limit: 500 })).then((page) => page.items, () => []),
+    sourceFor(api, application.id, request.notice),
   ]);
   const own = detail.interviews.filter((item) => item.applicationId === application.id);
   const job = posting?.templates.web.body || `${application.companyName} ${application.roleName}`;
@@ -40,7 +41,7 @@ export async function readReplyData(
       application, interviews: own, interviewId: request.interviewId, answering: request.notice !== undefined, now,
     }),
     name: profile?.fullName?.trim() ?? "", phone: profile?.phone?.trim() ?? "",
-    source: sourceFor(application.id, request.notice),
+    source,
     lang: replyLanguage(request.notice ?? "", job),
   };
 }

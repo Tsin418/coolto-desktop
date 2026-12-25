@@ -10,6 +10,11 @@ export function isAgentRunCancelled(error: unknown): error is AgentRunCancelledE
   return error instanceof AgentRunCancelledError;
 }
 
+/** What a Stop makes a run throw: our own refusal, or the platform's AbortError from work it cut off. */
+export function isEndedByStop(error: unknown, stop: AbortSignal): boolean {
+  return isAgentRunCancelled(error) || (stop.aborted && (error as { name?: unknown } | null)?.name === "AbortError");
+}
+
 /**
  * The host run an agent currently serves. The host binds its per-run Stop
  * signal before setup starts, so a Stop during setup refuses the model call and

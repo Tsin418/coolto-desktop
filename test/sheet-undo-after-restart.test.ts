@@ -69,12 +69,13 @@ async function start(ownerId?: string) {
       const items = (await batches.list() as SheetImportBatch[]).find(({ id }) => id === batchId)?.items ?? [];
       const written: Promise<void>[] = [];
       let done = 0;
-      const { removed, gone, kept, failed } = await undoImport(items, ports, {
+      const { removed, gone, kept, failed, jobsKept } = await undoImport(items, ports, {
         stopped: () => done >= most, onProgress: (count) => { done = count; },
         onSettled: ({ id }) => { written.push(batches.forget(batchId, [id])); },
       });
       await Promise.all(written);
-      return { removed, gone, kept: kept.map(({ label }) => label), failed: failed.map(({ label }) => label) };
+      return { removed, gone, kept: kept.map(({ label }) => label), failed: failed.map(({ label }) => label),
+        ...jobsKept ? { jobsKept } : {} };
     },
     restart: () => { syncStore.close(); return start(space.ownerId); },
   };
@@ -173,7 +174,10 @@ test("a job stays when another application or a description was added to it, and
     await use(first, record);
     const used = without(await everything(first), { id: record.id });
     const second = await first.restart();
-    assert.equal((await second.undo(batch)).removed, 1);
+    const outcome = await second.undo(batch);
+    assert.equal(outcome.removed, 1);
+    // Said on the bar, or the user wonders why the job is still there.
+    assert.equal(outcome.jobsKept, name === "a message" ? 1 : undefined, name);
     assert.deepEqual(await everything(second), used, name);
     assert.deepEqual([...second.jds.savedJobIds()], [record.jdId], name);
   }

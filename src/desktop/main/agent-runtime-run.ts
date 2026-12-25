@@ -1,4 +1,4 @@
-import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
+import { isEndedByStop } from "../../agent/agent-run-signal.js";
 import { readConfig } from "../../config.js";
 import type { ResumeGenerationTraceStore } from "../../resume/performance/generation-trace-store.js";
 import type { AgentPromptInput, ConversationDetail, MessageAttachment } from "../shared/types.js";
@@ -120,8 +120,8 @@ export async function runAgentPrompt(options: {
     ));
   } catch (error) {
     keepSentMessage(context);
-    if (isAgentRunCancelled(error)) {
-      // Stopped before the model started: nothing ran, only the user's message was added.
+    if (isEndedByStop(error, stop)) {
+      // A Stop is not a failure: what is there is saved and shown as stopped.
       traces.recordStopReason(conversationId, "cancelled");
       return await saveOutcome(context, persistence, () => conversations.saveMessages(
         conversationId, context.agent.getMessages(), unsaved?.attachments, unsaved?.timestamp, undefined,

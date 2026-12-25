@@ -37,6 +37,13 @@ export async function askAgain(agent: Agent): Promise<void> {
   agent.state.messages = [...agent.state.messages.slice(0, -1), { ...last, content: unfinishedText(broken) }];
 }
 
+/** A request that broke off because the run was stopped has not failed: nothing is to be retried. */
+export function stoppedNotFailed(message: Extract<AgentMessage, { role: "assistant" }>, signal: AbortSignal): void {
+  if (message.stopReason !== "error" || !signal.aborted) return;
+  message.stopReason = "aborted";
+  delete message.errorMessage;
+}
+
 /** The text a failed answer had reached. */
 export function unfinishedText(message: Extract<AgentMessage, { role: "assistant" }>) {
   return message.content.filter((part) => part.type === "text" && part.text.trim() !== "");

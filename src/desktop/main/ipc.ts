@@ -25,6 +25,7 @@ import {
 } from "./application-library/application-ipc.js";
 import { APPLICATION_SHEET_IPC_CHANNELS, registerApplicationSheetIpc } from "./application-library/application-sheet-ipc.js";
 import { UserServicesResolver } from "./user-services.js";
+import { REPLY_SOURCE_IPC_CHANNELS, registerReplySourceIpc } from "./reply-sources/reply-source-ipc.js";
 import {
   JOB_ASSET_IPC_CHANNELS,
   registerJobAssetIpc,
@@ -110,7 +111,7 @@ export function registerDesktopIpc(
     ...CONVERSATION_AGENT_IPC_CHANNELS,
     ...RESUME_DRAFT_IPC_CHANNELS,
     ...LIBRARY_IPC_CHANNELS,
-    ...APPLICATION_IPC_CHANNELS, ...APPLICATION_SHEET_IPC_CHANNELS,
+    ...APPLICATION_IPC_CHANNELS, ...APPLICATION_SHEET_IPC_CHANNELS, ...REPLY_SOURCE_IPC_CHANNELS,
     ...JOB_ASSET_IPC_CHANNELS, ...JD_IPC_CHANNELS, PASTED_SOURCE_IPC_CHANNEL, ...APPLY_IPC_CHANNELS, ...JOB_SEARCH_IPC_CHANNELS, ...RESUME_MAINTENANCE_IPC_CHANNELS,
     ...EXPERIENCE_IPC_CHANNELS,
     ...TRACKER_CHILD_IPC_CHANNELS,
@@ -163,6 +164,7 @@ export function registerDesktopIpc(
   registerPrivacyIpc(ipcMain, privacyWiring.exportService);
   registerAiProviderIpc(ipcMain);
   registerApplicationSheetIpc(ipcMain, window, services);
+  const replySources = registerReplySourceIpc(ipcMain, services);
   registerResumeDraftIpc(ipcMain, servicesForCurrentUser);
   registerMailConnectionIpc(ipcMain, servicesForCurrentUser);
   registerMailboxIpc(ipcMain, window, services);
@@ -220,8 +222,8 @@ export function registerDesktopIpc(
     ipcMain,
     async () => (await servicesForCurrentUser()).applications,
     async () => (await servicesForCurrentUser()).applicationProposals,
-    async (applicationId) => (await servicesForCurrentUser())
-      .agentHarness.submissions.deleteByApplication(applicationId),
+    async (applicationId) => replySources.dropWith(applicationId,
+      (await servicesForCurrentUser()).agentHarness.submissions.deleteByApplication(applicationId)),
   );
   registerExperienceIpc(
     ipcMain,

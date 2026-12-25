@@ -28,12 +28,13 @@ const ended = computed(() => {
     return { parts, undo: created.length > 0, failed: failed.length > 0 };
   }
   if (batch?.phase === "undone") {
-    const { removed, gone, kept, failed } = batch.outcome;
+    const { removed, gone, kept, failed, jobsKept } = batch.outcome;
     const parts = [translateFormat("已撤销 {count} 条", { count: removed })];
     if (kept.length) parts.push(translateFormat("{count} 条导入后改过，留着没删：{label}", { count: kept.length, label: kept[0]!.label }));
     if (gone) parts.push(translateFormat("{count} 条之前已经删掉", { count: gone }));
     const rest = batch.total - removed - gone - kept.length;
     if (rest) parts.push(translateFormat("{count} 条没有撤销", { count: rest }));
+    if (jobsKept) parts.push(translateFormat("留下了 {count} 个岗位：你给它们写过话术", { count: jobsKept }));
     return { parts, undo: false, failed: failed.length > 0 };
   }
   return undefined;

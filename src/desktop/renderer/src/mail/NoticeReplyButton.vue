@@ -12,7 +12,7 @@ const emit = defineEmits<{ opened: [] }>();
 const answerable = ref(false);
 
 onMounted(async () => {
-  rememberSource(props.applicationId, props.notice);
+  void rememberSource(props.api, props.applicationId, props.notice);
   // A refusal asks for no answer, and neither does the receipt of an application.
   const status = await props.api.applications.get(props.applicationId).then((item) => item.status, () => undefined);
   answerable.value = status === "screening" || status === "interviewing" || status === "offer";

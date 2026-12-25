@@ -29,3 +29,13 @@ test("a calendar file is out of date once the time or place changed, or the inte
   memory.forgetCalendarFile("i");
   assert.equal(memory.staleCalendarFile({ ...interview, status: "canceled" }), undefined);
 });
+
+test("the place is not kept as written, and what an earlier version kept is replaced", () => {
+  memory.rememberCalendarFile({ ...interview, locationOrLink: "https://meet.example.com/j/1?pwd=abc" });
+  assert.ok(![...kept.values()].some((value) => value.includes("meet.example.com")));
+  kept.set("coolto-calendar-files", JSON.stringify({ i: JSON.stringify([Date.parse(interview.scheduledAt), 60, "线上"]) }));
+  assert.equal(memory.staleCalendarFile(interview), undefined, "the same as what was exported");
+  assert.ok(!kept.get("coolto-calendar-files")!.includes("线上"));
+  assert.equal(memory.staleCalendarFile({ ...interview, locationOrLink: "张江" }), "moved");
+  memory.forgetCalendarFile("i");
+});
