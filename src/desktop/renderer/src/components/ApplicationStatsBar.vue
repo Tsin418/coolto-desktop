@@ -2,7 +2,7 @@
 import { ChevronDown } from "@lucide/vue";
 import { computed, ref } from "vue";
 
-import type { ApplicationRecord, ApplicationStatusEvent, InterviewRound } from "@desktop/types";
+import type { ApplicationRecord, ApplicationStatusEvent, InterviewRound, Reminder } from "@desktop/types";
 import {
   applicationStats, MIN_FOR_RATE, rate, type ApplicationGroup,
 } from "../../../../tracker/application-stats";
@@ -14,11 +14,12 @@ const props = defineProps<{
   applications: ApplicationRecord[];
   events: ApplicationStatusEvent[];
   interviews: InterviewRound[];
+  reminders: Reminder[];
 }>();
 
 const open = ref(false);
 const stats = computed(() =>
-  applicationStats(props.applications, props.events, props.interviews, trackerNow.value));
+  applicationStats(props.applications, props.events, props.interviews, trackerNow.value, props.reminders));
 const summary = computed(() => {
   const { total, thisWeek, heardThisWeek, replied, interviewed, offers } = stats.value;
   return [
@@ -52,7 +53,7 @@ function cells(row: ApplicationGroup) {
   return [row.replied, row.interviewed].map((count) => ({ count, percent: rate(count, row.total) }));
 }
 function channelName(group: ApplicationGroup): string {
-  return group.site ?? deliveryLabel(group.method ?? "other");
+  return group.site ? translate(group.site) : deliveryLabel(group.method ?? "other");
 }
 function resumeName(group: ApplicationGroup): string {
   return group.resume === null ? translate("没有用到简历") : group.resume || translate("未命名简历");

@@ -1,5 +1,5 @@
 import { channelOf } from "./application-channel.js";
-import type { ApplicationStatusEvent, InterviewRound } from "./child-types.js";
+import type { ApplicationStatusEvent, InterviewRound, Reminder } from "./child-types.js";
 import type { ApplicationDeliveryMethod } from "./delivery-method.js";
 import { standingStatusEvents } from "./status-history.js";
 import type { ApplicationRecord, ApplicationStatus } from "./types.js";
@@ -42,7 +42,8 @@ export interface ApplicationStats extends ApplicationOutcome {
 
 interface Counted { application: ApplicationRecord; outcome: Omit<ApplicationOutcome, "total">; tested: boolean }
 
-const TEST_WORDS = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:assessment|coding (?:test|challenge))\b/iu;
+const TEST_WORDS = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:assessment|(?:coding|written|online) (?:test|challenge))\b/iu;
+const SAME_GO = 60_000;
 const TALK_WORDS = /面试|初试|复试|[一二三四终群]面|\binterview/iu;
 
 /** What came of the applications so far, from the records on this computer alone. */
@@ -51,6 +52,8 @@ export function applicationStats(
   events: readonly ApplicationStatusEvent[],
   interviews: readonly InterviewRound[],
   now = Date.now(),
+  /** "完成笔试", from a notice that gives a last day and no round, tells of a test as well. */
+  reminders: readonly Pick<Reminder, "applicationId" | "title" | "dueAt">[] = [],
 ): ApplicationStats {
   const history = grouped(events, (event) => event.applicationId);
   const rounds = interviews.filter((item) => item.status !== "canceled");
@@ -58,17 +61,21 @@ export function applicationStats(
   // Many employers send the same test to everybody who applies.
   const met = new Set(rounds.filter((item) => item.interviewType !== "assessment")
     .map((item) => item.applicationId));
-  const sentTest = new Set(rounds.filter((item) => item.interviewType === "assessment").map((item) => item.applicationId));
+  const tests = grouped(rounds.filter((item) => item.interviewType === "assessment"), (round) => round.applicationId);
+  const testDue = new Set(reminders.filter((item) => item.dueAt && TEST_WORDS.test(item.title)).map((item) => item.applicationId));
   const counted = applications.map((application): Counted => {
     const own = history.get(application.id) ?? [];
     const reached = reachedStatuses(application, own);
     const offers = Number(reached.has("offer"));
     const steps = standingStatusEvents(own);
-    // A test used to move an application on to 面试; only a talk makes it one.
-    const onlyTest = sentTest.has(application.id) || steps.some((step) => step.toStatus === "interviewing" &&
-      TEST_WORDS.test(step.reason ?? "") && !TALK_WORDS.test(step.reason ?? ""));
+    const sent = tests.get(application.id);
+    // A test used to move an application on to 面试, in the same go; only a talk makes it one, or the user who
+    // moves it there by hand later.
+    const byHand = (step: ApplicationStatusEvent) => sent!.every((round) => !step.reason && Date.parse(step.createdAt) - Date.parse(round.createdAt) > SAME_GO);
+    const onlyTest = sent ? !steps.some((step) => step.toStatus === "interviewing" && byHand(step))
+      : steps.some((step) => step.toStatus === "interviewing" && TEST_WORDS.test(step.reason ?? "") && !TALK_WORDS.test(step.reason ?? ""));
     const interviewed = Number(offers || met.has(application.id) || reached.has("interviewing") && !onlyTest);
-    const tested = sentTest.has(application.id) || steps.some((step) => TEST_WORDS.test(step.reason ?? ""));
+    const tested = Boolean(sent) || testDue.has(application.id) || steps.some((step) => TEST_WORDS.test(step.reason ?? ""));
     const rejected = Number(reached.has("rejected"));
     return { application, tested, outcome: {
       offers, interviewed, rejected,

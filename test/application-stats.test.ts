@@ -61,7 +61,7 @@ test("channels are websites, or the people who passed the resume on", () => {
     application("d", { deliveryMethod: "manual" }),
   ], [], [], NOW);
   assert.deepEqual(channels.map(({ site, method, total, replied }) => [site ?? method, total, replied]),
-    [["BOSS直聘", 2, 1], ["manual", 1, 0], ["referral", 1, 0]]);
+    [["BOSS 直聘", 2, 1], ["manual", 1, 0], ["referral", 1, 0]]);
 });
 
 test("resumes are told apart by the resume, not by its title; none is a group of its own", () => {
@@ -142,4 +142,22 @@ test("a company's own page is told by the company, not by its address", () => {
     application("a", { deliveryMethod: "form_fill", targetUrl: "https://beichen.zhiye.com/jobs/1", companyName: "北辰科技" }),
   ], [], [], NOW);
   assert.deepEqual(channels.map(({ site }) => site), ["北辰科技"]);
+});
+
+test("a test that only has a last day counts in the funnel, though the application stood at 筛选沟通 already", () => {
+  const due = (applicationId: string, title: string) => ({ applicationId, title, dueAt: "2026-12-27T10:00:00Z" });
+  const { funnel, interviewed } = applicationStats([
+    application("a", { status: "screening" }), application("b", { status: "screening" }), application("c", { status: "screening" }),
+  ], ["a", "b", "c"].flatMap((id) => steps(id, "screening")), [], NOW,
+  [due("a", "完成笔试 · 2026-12-27 18:00"), due("b", "Complete the written test · 2026-12-27 18:00"), due("c", "回复对方 · 2026-12-27")]);
+  assert.deepEqual([funnel.tested, interviewed], [2, 0]);
+});
+
+test("the user who moves an application to 面试 by hand after its test had an interview, noted down or not", () => {
+  const sent = (applicationId: string, createdAt: string) =>
+    ({ applicationId, status: "completed", interviewType: "assessment", createdAt }) as InterviewRound;
+  const moved = (applicationId: string) => steps(applicationId, "screening", "interviewing");
+  const { interviewed, funnel } = applicationStats([application("a", { status: "interviewing" }), application("b", { status: "interviewing" })],
+    [...moved("a"), ...moved("b")], [sent("a", "2026-12-22T04:00:00.000Z"), sent("b", new Date(NOW).toISOString())], NOW);
+  assert.deepEqual([interviewed, funnel.tested], [1, 2], "what was moved on together with the test, as Coolto used to do, still does not count");
 });
