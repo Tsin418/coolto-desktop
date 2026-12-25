@@ -35,7 +35,7 @@ test("in English the overseas ones come first; in Chinese the order stays", () =
   assert.equal(translate("公司官网"), "Company site");
   assert.equal(translate("还没查看"), "Not checked yet");
   assert.equal(translate("先填岗位关键词"), "Type a job title or keyword first");
-  assert.equal(translateFormat("{names} 等 {count} 家", { names: "Figma", count: 9 }), "Figma and more, 9 companies");
+  assert.equal(translateFormat("{names} 等 {count} 家", { names: "Figma", count: 9 }), "Figma… (9 in all)");
   setLocale("zh-CN");
   assert.deepEqual(overseasFirst(list, overseas), list);
 });
