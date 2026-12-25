@@ -8,6 +8,7 @@ import { desktopApi } from "../lib/desktop-api";
 import MailFoundNotices from "../mail/MailFoundNotices.vue";
 import { openReply } from "../reply/open-reply";
 import { trackerNow } from "../tracker/tracker-clock";
+import TodayBooking from "./TodayBooking.vue";
 import TodayDeadlines from "./TodayDeadlines.vue";
 import TodayDoneBar from "./TodayDoneBar.vue";
 import TodayCompanyNews from "./TodayCompanyNews.vue";
@@ -60,6 +61,7 @@ const step = computed(() => agenda.value &&
   nextStep(agenda.value, setup.value, data.value?.held.length ?? 0, trackerNow.value));
 
 const join = (url: string) => actions.use(() => desktopApi.shell.openExternal(url), "没能打开会议链接");
+const openLink = (url: string) => actions.use(() => desktopApi.shell.openExternal(url), "没能打开链接");
 const copy = (text: string) => actions.use(() => navigator.clipboard.writeText(text), "没能复制");
 const openPage = (url: string, tabId: string) =>
   actions.use(() => openPresentedBrowser(desktopApi, { url, tabId }), "没能打开页面");
@@ -112,6 +114,9 @@ function go(): void {
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"
           @join="join" @copy="copy" @mute="actions.mute" />
+        <TodayBooking :items="agenda.booking" :interviews="data!.detail.interviews" :busy="busy" :now="trackerNow"
+          @open="emit('openApplication', $event)" @finish="actions.finishReminder" @open-link="openLink"
+          @book="(item, at) => actions.bookInterview(item, at, data!.detail.interviews)" />
         <TodayDeadlines :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :muted="data!.muted" :busy="busy"
           @finish="actions.finishReminder" @mute="actions.muteDeadline" @apply="emit('apply', $event)"
           @apply-many="emit('applyMany', $event)" @open="emit('openApplication', $event)" />

@@ -4,6 +4,8 @@ export interface ReplyRequest {
   applicationId: string;
   interviewId?: string | undefined;
   kind?: ReplyKind | undefined;
+  /** A time the employer offered and nothing is saved of yet; without `start`, none of them fits. */
+  proposed?: { start?: number; minutes: number; type: "video" | "assessment" | "other" } | undefined;
   /** The message that has just been saved and is answered now. */
   notice?: string | undefined;
 }

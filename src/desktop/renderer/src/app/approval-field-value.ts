@@ -1,6 +1,7 @@
 import { PREFERENCE_KEY_LABELS, PREFERENCE_VALUE_LABELS } from "../../../../preference/preference-labels";
 import { DELIVERY_METHOD_LABELS } from "../../../../tracker/delivery-method";
 import { appLocale, localeCode, translate } from "../i18n/locale";
+import { ownTimeValue } from "./own-time-value";
 import { COMPOSED } from "./approval-composed-value";
 
 export { approvalItemTitle } from "./approval-composed-value";
@@ -57,6 +58,7 @@ export function approvalFieldValue(field: { label: string; value: string }): str
     return new Date(field.value).toLocaleString(localeCode(), { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
   }
   if (COUNTS.has(field.label) && appLocale.value !== "zh-CN") return field.value.replace(/ [条项]$/u, "");
+  if (field.label === "你的时间" || field.label === "截止（你的时间）") return ownTimeValue(field.value);
   const composed = COMPOSED[field.label];
   if (composed) return composed(field.value);
   const codes = CODES[field.label];

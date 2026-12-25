@@ -75,7 +75,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
         ...start === undefined ? {} : { start },
       },
       appliedAt: application.appliedAt ? Date.parse(application.appliedAt) : undefined,
-      slots: slots.value, zone: zone.value, missing: asked.value,
+      slots: slots.value, zone: zone.value, missing: asked.value, ...request.proposed?.start ? { picked: true } : {},
       salary: terms.salary ? (kind.value === "negotiate" ? offeredText : salaryText)(offer, lang.value) : "",
       wanted: wanted.value,
       startDate: terms.start ? offer?.startDate ?? "" : "",

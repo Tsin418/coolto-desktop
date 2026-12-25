@@ -42,13 +42,13 @@ export function deadlineFromMail(
   };
 }
 
-function remindAt(due: number, { deviceZone, now }: { deviceZone: string; now: number }): number {
+export function remindAt(due: number, { deviceZone, now }: { deviceZone: string; now: number }): number {
   const day = wallTimeOf(new Date(due).toISOString(), deviceZone).slice(0, 10);
   const morning = (value: string): number => resolveInstant(reminderDayTime(value), deviceZone);
   const choices = [morning(addDays(day, -1)), morning(day), due - 3 * HOUR];
   return choices.find((time) => time > now && time <= due - 3 * HOUR) ?? Math.max(due - HOUR / 2, now + 60_000);
 }
 
-function clockText(instant: number, timezone: string): string {
+export function clockText(instant: number, timezone: string): string {
   return `${wallTimeOf(new Date(instant).toISOString(), timezone).replace("T", " ")} (${timezone})`;
 }

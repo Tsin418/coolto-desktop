@@ -15,6 +15,7 @@ export function toReminder(entity: LocalEntity): Reminder {
     status: enumValue(entity.payload.status, STATUSES, "reminder.status"),
     deliveredAt: nullableDate(entity.payload.deliveredAt, "reminder.deliveredAt"),
     ...entity.payload.dueAt ? { dueAt: dateString(entity.payload.dueAt, "reminder.dueAt") } : {},
+    ...typeof entity.payload.link === "string" && entity.payload.link ? { link: entity.payload.link } : {},
   };
 }
 
@@ -28,8 +29,11 @@ export function reminderWritePayload(applicationId: string, input: ReminderInput
   }
   const dueAt = input.dueAt === undefined ? previous?.dueAt : input.dueAt;
   if (dueAt && !Number.isFinite(Date.parse(dueAt))) throw new Error("截止时间无效");
+  const link = input.link === undefined ? previous?.link : input.link;
+  if (link && !/^https:\/\/\S{1,2000}$/u.test(link)) throw new Error("链接应以 https 开头");
   return {
     ...dueAt ? { dueAt } : {},
+    ...link ? { link } : {},
     applicationId, interviewRoundId: input.interviewRoundId?.trim() || null,
     title, remindAt, status: input.status,
     deliveredAt: input.deliveredAt ?? null,

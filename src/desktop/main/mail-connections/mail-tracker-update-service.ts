@@ -1,13 +1,11 @@
-import { isDeepStrictEqual } from "node:util";
-
 import { uuidV7 } from "../../../agent-task/uuid-v7.js";
-import { assertNewInterview } from "../../../inbox-signals/mail-tracker-rules.js";
 import { deadlineFromMail } from "../../../inbox-signals/mail-update-deadline.js";
 import { requireQuote } from "../../../inbox-signals/mail-update-evidence.js";
 import { matchNotes, suspicionNotes } from "../../../inbox-signals/mail-update-notes.js";
 import type {
   MailDeadline, MailUpdateInput, MailUpdateNote, MailUpdateView, NoticeSource,
 } from "../../../inbox-signals/mail-update-types.js";
+import { bookingFromMail } from "../../../inbox-signals/mail-update-booking.js";
 import { countsFromToday, noticeSource } from "../../../inbox-signals/notice-source.js";
 import { savedApplications } from "../../../inbox-signals/saved-applications.js";
 import { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
@@ -16,13 +14,13 @@ import { localDay } from "../../../tracker/deadlines.js";
 import type { ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import { wallTimeOf } from "../../../tracker/zoned-instant.js";
-import { confirmedApplicationUpdate } from "../agent-task/inbox-signal-application-service.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import type { InterviewProposalService } from "../tracker/interview-proposal-service.js";
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderProposalService } from "../tracker/reminder-proposal-service.js";
 import { aboutTest, finishedRound, interviewChange, statusSteps } from "./mail-update-changes.js";
-import { assertNotRecorded, newSubject, reminderInput, sameTask, type UpdateSubject } from "./mail-update-records.js";
+import { newSubject, type UpdateSubject } from "./mail-update-records.js";
+import { bookingKnown, reminded, writeMailUpdate, type StoredUpdate } from "./mail-update-write.js";
 import type { NoticeApplicationWriter } from "./notice-application-writer.js";
 import { searchTracker, type TrackerSearchResult } from "./tracker-search.js";
 
@@ -49,9 +47,6 @@ export interface MailTrackerUpdateSource {
   deviceZone: string;
   now?: () => number;
 }
-
-/** `notice`: the message somebody sent that the update is read from, which may wait for an answer. */
-interface StoredUpdate { notice?: string | undefined; view: MailUpdateView; application: ApplicationRecord | null; done: boolean; running?: Promise<void> | undefined }
 
 /** Turns news about an application into one Tracker change that waits for the user's approval. */
 export class MailTrackerUpdateService {
@@ -90,8 +85,11 @@ export class MailTrackerUpdateService {
     const finished = finishedRound(value, rounds, this.references);
     const { deadline, notes: deadlineNotes } = value.deadline
       ? await this.#deadline(value.deadline, application?.id, reading) : { deadline: null, notes: [] };
+    const found = value.booking ? bookingFromMail(value.booking, reading) : null;
+    const booking = found && application && await bookingKnown(this.input.reminderProposals, application.id, found.booking.link)
+      ? null : found?.booking ?? null;
     const clearPendingConfirmation = value.change === "application_confirmed" && subject.pendingConfirmation;
-    if (application && !withTerms && statusPath.length === 0 && !interview && !finished && !deadline && !clearPendingConfirmation) {
+    if (application && !withTerms && statusPath.length === 0 && !interview && !finished && !deadline && !booking && !clearPendingConfirmation) {
       throw new Error(deadlineNotes.includes("deadline_passed")
         ? "这个截止时间已经过去，没有需要更新的内容" : "「投递与面试」里已经是这个状态，没有需要更新的内容");
     }
@@ -103,10 +101,10 @@ export class MailTrackerUpdateService {
       source, evidenceQuotes: value.evidenceQuotes.map((quote) => quote.trim()),
       currentStatus: subject.status, statusPath, clearPendingConfirmation,
       interview: interview && { current: interview.current, next: interview.next, timeQuote: interview.timeQuote },
-      finished, deadline, clashes,
+      deviceZone, finished, deadline, ...booking ? { booking } : {}, clashes,
       notes: this.#notes(source, [
         ...suspicionNotes(sources), ...namesGiven ? [] : matchNotes(sources, subject, saved, source),
-        ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes,
+        ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes, ...found?.notes ?? [],
       ]),
     };
     const notice = sources.find((text) => this.#sourceOf(text) !== "user");
@@ -136,7 +134,7 @@ export class MailTrackerUpdateService {
   async #save(update: StoredUpdate, deadline: MailDeadline | null, offer: ApplicationOffer | undefined): Promise<void> {
     let observed: (() => void) | undefined;
     const work = async (): Promise<ApplicationRecord> => {
-      const written = await this.#write(update, deadline, offer);
+      const written = await writeMailUpdate(this.input, update, deadline, offer);
       observed = this.input.observe?.(update.view.id);
       return written;
     };
@@ -149,65 +147,13 @@ export class MailTrackerUpdateService {
     update.done = true;
   }
 
-  async #write(update: StoredUpdate, deadline: MailDeadline | null, offer: ApplicationOffer | undefined): Promise<ApplicationRecord> {
-    const { view } = update;
-    const { applications, interviews, interviewProposals, reminderProposals } = this.input;
-    for (const round of [view.interview?.current, view.finished]) {
-      if (round && !isDeepStrictEqual(await interviews.get(round.id), round)) throw changed();
-    }
-    const { applicationId } = view;
-    if (applicationId && !isDeepStrictEqual(await applications.getApplication(applicationId), update.application)) throw changed();
-    // Checked again: another round may have been added while the card waited. No status moves then.
-    if (applicationId && view.interview && !view.interview.current) {
-      assertNewInterview(await interviews.list(applicationId), view.interview.next);
-    }
-    // Another card may have added it while this one waited.
-    if (!update.application) assertNotRecorded(view, await savedApplications(applications));
-    const application = update.application ?? await this.input.newApplications?.create(view, view.source === "mail");
-    if (!application) throw new Error("这里不能新建投递，请先在「投递与面试」里记录");
-    if (view.clearPendingConfirmation) {
-      await applications.updateApplication(application.id, confirmedApplicationUpdate(application));
-    }
-    for (const toStatus of view.statusPath) {
-      await applications.transitionApplication(application.id, { toStatus, reason: view.evidenceQuotes[0]!.slice(0, 500) });
-    }
-    if (view.finished) {
-      const { id: roundId, roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = view.finished;
-      await interviewProposals.execute((await interviewProposals.prepareUpdate(roundId, {
-        roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status: "completed",
-      })).id);
-    }
-    if (view.interview) {
-      const { current, next } = view.interview;
-      await interviewProposals.execute((current ? await interviewProposals.prepareUpdate(current.id, next)
-        : await interviewProposals.prepareCreate(application.id, next)).id);
-    }
-    // The same notice may have been confirmed somewhere else while this card waited.
-    if (deadline && !await this.#reminded(application.id, deadline)) {
-      await reminderProposals.execute((await reminderProposals.prepareCreate(application.id,
-        reminderInput(deadline, this.input.deviceZone))).id);
-    }
-    if (offer) {
-      const current = await applications.getApplication(application.id);
-      await applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
-    }
-    return application;
-  }
-
   async #deadline(
     value: NonNullable<MailUpdateInput["deadline"]>, applicationId: string | undefined,
     reading: Parameters<typeof deadlineFromMail>[1],
   ): Promise<{ deadline: MailDeadline | null; notes: MailUpdateNote[] }> {
     const found = deadlineFromMail(value, reading);
-    const known = applicationId && found.deadline && await this.#reminded(applicationId, found.deadline);
+    const known = applicationId && found.deadline && await reminded(this.input.reminderProposals, applicationId, found.deadline);
     return known ? { deadline: null, notes: [] } : found;
-  }
-
-  /** By what is due: the hour of the reminder depends on when the notice was read. */
-  async #reminded(applicationId: string, { dueAt, remindAt, title }: MailDeadline): Promise<boolean> {
-    return (await this.input.reminderProposals.list(applicationId)).some((item) => sameTask(item.title, title) &&
-      (item.dueAt ? Date.parse(item.dueAt) === Date.parse(dueAt)
-        : item.status === "scheduled" && Date.parse(item.remindAt) === Date.parse(remindAt)));
   }
 
   #sourceOf(text: string): NoticeSource {
@@ -247,4 +193,3 @@ function strongest(sources: readonly NoticeSource[]): NoticeSource {
   return (["mail", "message", "user"] as const).find((item) => sources.includes(item))!;
 }
 
-function changed(): Error { return new Error("投递记录已变化，请重新检查后再确认"); }

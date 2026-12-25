@@ -32,6 +32,8 @@ export interface ReplyFacts {
   slots: readonly ReplyTime[];
   zone: string;
   missing: readonly AskItem[];
+  /** The user picked this time from several the employer offered. */
+  picked?: boolean | undefined;
   /** Offer terms, only those the user wrote down and wants named; already worded for the language. */
   salary?: string | undefined;
   /** `YYYY-MM-DD` */

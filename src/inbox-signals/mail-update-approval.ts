@@ -1,5 +1,6 @@
 import type { ApprovalDraft, ApprovalPreview } from "../approvals/types.js";
 import { interviewFields } from "./inbox-action-approval.js";
+import { ownTimeFields } from "./mail-own-time.js";
 import { MAIL_UPDATE_NOTES } from "./mail-update-notes.js";
 import type { MailUpdateView, NoticeSource } from "./mail-update-types.js";
 
@@ -40,11 +41,19 @@ export function mailUpdatePreview(view: MailUpdateView): ApprovalPreview {
       ...view.finished ? [{ label: "已完成的轮次", value: String(view.finished.roundNumber) }] : [],
       ...view.interview?.timeQuote ? [{ label: TIME_LABELS[view.source], value: view.interview.timeQuote }] : [],
       ...view.interview ? interviewFields(view.interview).filter(({ value }) => value !== "—") : [],
+      // The card in the chat and the dialog for a pasted notice show the same lines.
+      ...ownTimeFields(view, view.deviceZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
       ...view.clashes.length > 0 ? [{ label: "时间相近的面试", value: view.clashes.join("\n") }] : [],
       ...view.deadline ? [
         { label: "待办", value: view.deadline.title },
         { label: "截止时间", value: view.deadline.dueText },
         { label: "提醒时间", value: view.deadline.remindText },
+      ] : [],
+      ...view.booking ? [
+        { label: "待办", value: view.booking.title },
+        { label: "链接", value: view.booking.link },
+        ...view.booking.dueText ? [{ label: "截止时间", value: view.booking.dueText }] : [],
+        { label: "提醒时间", value: view.booking.remindText },
       ] : [],
       {
         label: QUOTE_LABELS[view.source],

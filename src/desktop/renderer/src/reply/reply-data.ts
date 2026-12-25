@@ -33,17 +33,32 @@ export async function readReplyData(
     Promise.resolve().then(() => api.applications.list({ limit: 500 })).then((page) => page.items, () => []),
     sourceFor(api, application.id, request.notice),
   ]);
-  const own = detail.interviews.filter((item) => item.applicationId === application.id);
+  const own = request.proposed ? [proposedInterview(application.id, request.proposed)]
+    : detail.interviews.filter((item) => item.applicationId === application.id);
   const status = new Map(saved.map((item) => [item.id, item.status]));
   const job = posting?.templates.web.body || `${application.companyName} ${application.roleName}`;
   return {
     application, interviews: detail.interviews.filter((item) => !calledOff(item, status.get(item.applicationId), now)),
     names: new Map(saved.map((item) => [item.id, `${item.companyName} · ${item.roleName}`])),
     context: replyContext({
-      application, interviews: own, interviewId: request.interviewId, answering: request.notice !== undefined, now,
+      application, interviews: own, interviewId: request.proposed ? PROPOSED : request.interviewId,
+      answering: request.notice !== undefined, now,
     }),
     name: profile?.fullName?.trim() ?? "", phone: profile?.phone?.trim() ?? "",
     source,
     lang: replyLanguage(request.notice ?? "", job),
+  };
+}
+
+/** The id of the interview that stands for an offered time; it is not stored anywhere. */
+export const PROPOSED = "proposed";
+
+function proposedInterview(applicationId: string, offered: NonNullable<ReplyRequest["proposed"]>): InterviewRound {
+  return {
+    id: PROPOSED, applicationId, roundNumber: 1, interviewType: offered.type, status: "scheduled",
+    scheduledAt: offered.start ? new Date(offered.start).toISOString() : null,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, durationMinutes: offered.minutes,
+    locationOrLink: null, interviewer: null, entityVersion: 0, createdAt: "", updatedAt: "", deletedAt: null,
+    syncStatus: "clean",
   };
 }

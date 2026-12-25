@@ -8,7 +8,7 @@ import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-te
 const HOUR = 3_600_000;
 const PREPARE_WITHIN = 48 * HOUR;
 
-export type TodaySectionId = "results" | "held" | "reminders" | "followUps" | "wrapUp";
+export type TodaySectionId = "results" | "held" | "reminders" | "followUps" | "wrapUp" | "booking";
 export type TodayStepAction =
   | { kind: "join"; url: string }
   | { kind: "open"; applicationId: string; interviewId: string }
@@ -49,8 +49,8 @@ export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: numb
   // Then what cannot be caught up on after today or tomorrow; old results and reminders can wait a day.
   // Two interviews at one time are moved by writing to one employer, and the sooner the better.
   return (heldCount ? waitingForUser(agenda, heldCount) : undefined) ?? overlapping(agenda, endOfDay(now, 1), now) ??
-    closingSoon(agenda, now, byHand) ?? overlapping(agenda, Number.POSITIVE_INFINITY, now) ??
-    waitingForUser(agenda, heldCount) ?? leftOpen(agenda) ?? ahead(agenda, now, byHand) ?? (setup.hasApplications || setup.hasJobs
+    toBook(agenda, endOfDay(now, 1)) ?? closingSoon(agenda, now, byHand) ??
+    overlapping(agenda, Number.POSITIVE_INFINITY, now) ?? waitingForUser(agenda, heldCount) ?? toBook(agenda, Number.POSITIVE_INFINITY) ?? leftOpen(agenda) ?? ahead(agenda, now, byHand) ?? (setup.hasApplications || setup.hasJobs
     ? step("今天没有要处理的事", "可以再找几个合适的岗位。", "找岗位", { kind: "jobs" })
     : step("去找第一个岗位", "说说想找什么，或者粘贴一个岗位链接。", "找岗位", { kind: "jobs" }));
 }
@@ -79,6 +79,17 @@ function closingSoon(agenda: TodayAgenda, now: number, byHand: boolean): TodaySt
   const interview = agenda.interviews.find((item) => !item.prepared && item.start < until);
   if (interview && !(closing && closing.at < interview.start)) return prepareStep(interview, now, byHand);
   return closing && closing.at < until ? deadlineStep(closing, now) : undefined;
+}
+
+/** A time still to be booked; before `until` when its last day is that close. */
+function toBook({ booking }: TodayAgenda, until: number): TodayStep | undefined {
+  const first = booking?.find((item) => until === Number.POSITIVE_INFINITY || Boolean(item.reminder.dueAt) && item.due < until);
+  if (!first) return undefined;
+  return {
+    title: translate("还有面试时间要你去选"),
+    detail: translateFormat("{company} 让你自己选面试时间。", { company: first.application.companyName }),
+    button: translate("去看看"), action: { kind: "section", section: "booking" },
+  };
 }
 
 /** What already happened and only the user knows how it went. */

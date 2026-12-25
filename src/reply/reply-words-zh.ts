@@ -59,6 +59,7 @@ type Body = (facts: ReplyFacts, mail: boolean) => string[];
 
 const BODIES: Readonly<Record<ReplyKind, Body>> = {
   confirm: (facts) => [
+    facts.picked ? `关于${job(facts)}的${round(facts)}时间，我选${planned(facts)}，届时准时参加。` :
     `收到${job(facts)}的${round(facts) === "笔试" ? "笔试" : "面试"}通知，我会准时参加${planned(facts)}。`,
     "期待交流，谢谢！",
   ],

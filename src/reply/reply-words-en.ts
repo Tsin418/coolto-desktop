@@ -56,6 +56,7 @@ type Body = (facts: ReplyFacts, mail: boolean) => string[];
 
 const BODIES: Readonly<Record<ReplyKind, Body>> = {
   confirm: (facts) => [
+    facts.picked ? `Thank you for offering times for ${job(facts)}. I would like to take ${planned(facts)}, and I will be there.` :
     `Thank you for the invitation for ${job(facts)}. I confirm that I will attend ${planned(facts)}.`,
     "I look forward to it.",
   ],

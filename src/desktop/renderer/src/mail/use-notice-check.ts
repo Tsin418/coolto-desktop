@@ -54,7 +54,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     const run = latest;
     const target = first ? undefined : chosen();
     const manual = !first && (manualAs.value || manualAt.value) ? view.value?.manual : undefined;
-    const typed = manual ? { as: (manualAs.value || manual.as) as NoticeManualKind, at: manualAt.value.slice(0, 16) } : undefined;
+    const as = (manualAs.value || manual?.as) as NoticeManualKind;
+    const typed = manual ? { as, at: as === "booking" ? "" : manualAt.value.slice(0, 16) } : undefined;
     try {
       const result = await api.mailConnections.checkNotice({
         text: text.value, ...target ? { target } : {}, ...!first && round.value ? { round: round.value } : {},
@@ -90,6 +91,11 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   function choose(value: string): void { choice.value = value; round.value = ""; offer.value = undefined; schedule(0); }
   function pickRound(value: string): void { round.value = value; schedule(0); }
   function setTime(field: "as" | "at", value: string): void {
+    // A time picked from the list is a time of a talk, also while "到链接里选" was shown.
+    if (field === "at" && manualAs.value === "booking") manualAs.value = "";
+    if (field === "at" && !manualAs.value && view.value?.manual?.as === "booking") {
+      manualAs.value = view.value.manual.kinds.find((item) => item !== "booking") ?? "";
+    }
     (field === "as" ? manualAs : manualAt).value = value;
     round.value = "";
     offer.value = undefined;

@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import { MessageSquareReply, TriangleAlert } from "@lucide/vue";
+import { computed } from "vue";
+
+import type { NoticeChooseView, NoticeSlotOption } from "@desktop/types";
+import { clockOfDay } from "../app/own-time-value";
+import { translate, translateFormat } from "../i18n/locale";
+
+/** The times an employer leaves to choose from; the user picks, nothing is chosen for them. */
+const props = defineProps<{ choose: NoticeChooseView; picked: string; disabled: boolean; canReply: boolean }>();
+defineEmits<{ pick: [at: string]; reply: [option: NoticeSlotOption | undefined] }>();
+
+const chosen = computed(() => props.choose.options.find((item) => item.at === props.picked));
+const span = computed(() => props.choose.spans
+  .map(({ from, to }) => `${clockOfDay(from)}–${to.slice(11)}`).join(translate("、")));
+const lead = computed(() => {
+  const { kind, options, spans } = props.choose;
+  if (kind === "link") return translate("对方让你到链接里自己选时间。保存后记成一条待办，约好后在「今天」填时间。");
+  if (spans.length) {
+    return translateFormat(options.length ? "对方给的是 {span}。下面是这段里不冲突的整点，点一个："
+      : "对方给的是 {span}，这段里都和已记的面试冲突。", { span: span.value });
+  }
+  return translate(kind === "zone" ? "原文的时间有两种算法，问清楚是哪一种，再点一个："
+    : "对方在等你选时间，点一个：");
+});
+const clash = ({ clash: found }: NoticeSlotOption): string => found ? translateFormat(
+  found.overlaps ? "和{company}的面试时间重叠（{time}）" : "和{company}的面试间隔不到 30 分钟（{time}）",
+  { company: found.company, time: clockOfDay(found.at) }) : "";
+</script>
+
+<template>
+  <div class="slot-pick" data-testid="notice-slots">
+    <p role="status">{{ lead }}</p>
+    <p v-if="choose.due">{{ $tf('要在 {time} 前约好。', { time: clockOfDay(choose.due) }) }}</p>
+    <ul v-if="choose.options.length" :aria-label="$t('可选时间（按你电脑的时间）')">
+      <li v-for="(option, index) in choose.options" :key="`${option.at} ${index}`">
+        <button type="button" class="slot-option" :aria-pressed="picked === option.at" :disabled="disabled"
+          data-testid="notice-slot" @click="$emit('pick', option.at)">
+          <strong>{{ clockOfDay(option.at) }}</strong>
+          <span v-if="option.theirs">{{ $tf('对方写的：{time}', { time: option.theirs }) }}</span>
+          <span v-if="option.clash" class="slot-clash"><TriangleAlert :size="13" aria-hidden="true" />{{ clash(option) }}</span>
+          <span v-else>{{ $t('不冲突') }}</span>
+        </button>
+      </li>
+    </ul>
+    <p v-if="choose.options.length">{{ $t('时间按你的电脑显示。') }}</p>
+    <p v-if="choose.unreadable">{{ $t('还有读不准的时间没有列出来，请对照原文。') }}</p>
+    <p v-if="chosen">{{ $t('可以先存成面试；对方确认前，时间可能会变。') }}</p>
+    <div v-if="choose.options.length" class="slot-replies">
+      <template v-if="canReply">
+        <button v-if="chosen" type="button" class="small-secondary-button" :disabled="disabled" data-testid="notice-slot-confirm"
+          @click="$emit('reply', chosen)"><MessageSquareReply :size="14" aria-hidden="true" />{{ $t('写确认回复') }}</button>
+        <button type="button" class="small-secondary-button" :disabled="disabled" data-testid="notice-slot-none"
+          @click="$emit('reply', undefined)">{{ $t('都不合适，改个时间') }}</button>
+      </template>
+      <p v-else>{{ $t('记下这条投递后，才能在这里写回复。') }}</p>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.slot-pick { display: grid; gap: 8px; }
+.slot-pick p { margin: 0; color: var(--text-soft); font-size: .8125rem; }
+.slot-pick ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.slot-option { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; padding: 9px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--text); text-align: left;
+  font-size: .8125rem; cursor: pointer; }
+.slot-option[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.slot-option:hover:not(:disabled) { background: var(--surface); }
+.slot-option span { color: var(--text-soft); }
+.slot-option .slot-clash { display: inline-flex; align-items: center; gap: 4px; color: var(--warning); }
+.slot-replies { display: flex; flex-wrap: wrap; gap: 8px; }
+.slot-replies button { display: inline-flex; align-items: center; gap: 5px; }
+</style>

@@ -5,6 +5,7 @@ import type {
   InboxApplicationProposalView,
   InboxInterviewProposalView,
 } from "./inbox-action-types.js";
+import { OWN_TIME, ownTime } from "./mail-own-time.js";
 import { MAIL_UPDATE_NOTES } from "./mail-update-notes.js";
 
 export const INBOX_APPLICATION_UPDATE_ACTION = "inbox.application_update";
@@ -58,6 +59,7 @@ export function createInboxInterviewApprovalDraft(
         { label: "邮件主题", value: proposal.subject },
         { label: "判断把握", value: `${proposal.confidence}%` },
         ...interviewFields(proposal),
+        ...ownTimeLine(proposal),
       ],
       items: proposal.evidenceQuotes.map((quote, index) => ({
         title: `证据 ${index + 1}`, description: quote,
@@ -68,6 +70,11 @@ export function createInboxInterviewApprovalDraft(
       ],
     },
   };
+}
+
+function ownTimeLine({ current, next }: Pick<InboxInterviewProposalView, "current" | "next">): ApprovalPreviewField[] {
+  const value = next.scheduledAt ? ownTime(next, current, Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
+  return value ? [{ label: OWN_TIME, value }] : [];
 }
 
 /**
