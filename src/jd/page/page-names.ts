@@ -4,7 +4,7 @@
  */
 import type { HtmlPage } from "../../net/html-page.js";
 import { splitHiring, writesForSomebody } from "../posting-employer.js";
-import { isNoEmployer, isNoPlace } from "../not-a-name.js";
+import { isNoEmployer, isNoPlace, isSiteSection, withoutCampaign } from "../not-a-name.js";
 import { labelledCompany, readJdTextHints } from "../posting-identity.js";
 import { NOT_THE_EMPLOYER } from "../posting-signature.js";
 import { englishPlace } from "../posting-place-en.js";
@@ -36,11 +36,12 @@ export function pageNames(page: HtmlPage, adText: string, url: URL, posting: Str
   const layout = headLayout(lines);
   const system = systemNames(url, page.title, page.headings);
   const sure = layout?.strong ? layout : undefined;
-  const title = posting?.title ?? system.title ?? sure?.title ?? titleOf(page, url, posting, hints.title) ?? layout?.title;
+  const read = posting?.title ?? system.title ?? sure?.title ?? titleOf(page, url, posting, hints.title) ?? layout?.title;
+  const title = read && !isSiteSection(read) ? read : undefined;
   // A recruiting site of an agency carries the agency's name.
   const owner = writesForSomebody(lines) ? undefined : system.company ?? sure?.company;
   const found = owner ?? companyOf(page, adText, url, posting, title);
-  const company = found && !isNoEmployer(found) && !(title && found.includes(title)) ? found : undefined;
+  const company = found && !isNoEmployer(found) && !(title && found.includes(title)) ? withoutCampaign(found) : undefined;
   // The page's own data may say the same city more fully.
   const fuller = sure?.location && posting?.location && includesName(posting.location, sure.location);
   const place = (fuller ? posting.location : sure?.location) ?? placeOf(page, posting, hints.location) ?? layout?.location;

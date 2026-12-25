@@ -87,7 +87,7 @@ export function isRoleName(value: string): boolean {
   if (value.length < 2 || value.length > 80 || /[。！？；!?;]/u.test(value)) return false;
   if (/\p{Script=Han}/u.test(value)) {
     const han = simplified(value).replace(/\s+[A-Za-z][A-Za-z /&-]*$/u, "");
-    return han.length <= 30 && !/[，,：:]/u.test(han) && ZH_ROLE.test(han);
+    return han.length <= 30 && !/[，,：:]|^(?:工作)?人员$/u.test(han) && ZH_ROLE.test(han);
   }
   return /^(?:[A-Z]|[a-z][A-Z])/u.test(value) && !EN_ASKED.test(value) && value.split(/\s+/u).length <= 10 && EN_ROLE.test(value) && !EN_SENTENCE.test(value) && !EN_DUTY.test(value);
 }
