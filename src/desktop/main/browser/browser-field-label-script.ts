@@ -171,7 +171,9 @@ export const PLAIN_CONTROL_SCRIPT = `
     }
     return null;
   };
-  const isAddAction = (text) => text.length <= 30 && /^[+＋\\s]*(?:继续)?(?:添加|新增|增加|再加|展开|编辑|add\\b|new\\b|edit\\b|show more)/i.test(text);
+  const isAddAction = (text) => text.length <= 30 && (/^[+＋\\s]*(?:继续)?(?:添加|新增|增加|再加|展开|编辑|add\\b|new\\b|edit\\b|show more)/i.test(text) ||
+    // The usual buttons of a page, also where they are drawn from plain elements.
+    /^(?:[上下]一[步页]|继续填写|保存(?:草稿)?|暂存|收起|查看(?:全部|更多|详情|完整).{0,10}|加载更多|搜索|筛选|至今|(?:回到|返回)顶部|换一[批换]|next(?: step)?|previous|back|view (?:all|more).{0,20}|load more|search|present|back to top|中文|简体中文|english(?: \\([a-z]{2}\\))?)[^\\p{L}\\p{N}]*$/iu.test(text));
   /** A plain element that reacts to clicks: an entry of an open layer, a captioned field, or "+ Add". */
   const isPlainControl = (el) => {
     if (!['DIV', 'SPAN', 'LI', 'TD', 'P', 'A'].includes(el.tagName) || el.getAttribute('href') || el.getAttribute('role') ||
@@ -180,7 +182,9 @@ export const PLAIN_CONTROL_SCRIPT = `
     const pointer = (item) => !!item &&
       el.ownerDocument.defaultView.getComputedStyle(item).cursor === 'pointer';
     if (!pointer(el) || (pointer(el.parentElement) && !el.hasAttribute('tabindex'))) return false;
-    const text = labelText(el.innerText);
+    const own = labelText(el.innerText);
+    // An arrow alone is named by its tooltip.
+    const text = hasWords(own) ? own : labelText(el.getAttribute('title') || el.getAttribute('aria-label')) || own;
     return text.length <= 60 && (floatingLayer(el) ? !!text : isAddAction(text) || !!textAround(el));
   };
 `;

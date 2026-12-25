@@ -7,7 +7,7 @@ import { readExactFieldValue } from "./browser-live-values.js";
 import type { BrowserMissedFields } from "./browser-missed-fields.js";
 import { urlOf, type BrowserPageClick } from "./browser-page-click.js";
 import type { ActiveTabContext } from "./browser-page-operator-ports.js";
-import { decidesNow } from "./browser-safe-clicks.js";
+import { decidesNow } from "./browser-safe-answers.js";
 import { sendGuardOf } from "./browser-send-guard.js";
 import { assertNothingPrivate, assertNotUserOnlyField } from "./browser-user-only-fields.js";
 import { actOnWhatWasSeen } from "./browser-write-result.js";
@@ -34,14 +34,15 @@ export class BrowserPageWrites {
     assertNothingPrivate(value);
     // A last line break says nothing, and some pages send on it.
     const text = value.replace(/[\r\n]+$/u, "");
-    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, text, this.#entryCheck(ctx), label));
+    return this.#answer(fillId, (ctx, label) => fillPageField(ctx.webContents, fillId, text, this.#entryCheck(ctx, label), label));
   }
 
   public select(fillId: string, value: string): Promise<FieldWriteOutcome> {
     assertNothingPrivate(value);
-    return this.#answer(fillId, (ctx, label) => {
+    return this.#answer(fillId, async (ctx, label) => {
       if (decidesNow(label ?? "")) throw new Error(`user_decides：「${label!.slice(0, 60)}」要由用户自己决定，没有选择；请告诉用户在网页上自己选`);
-      return selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx), label);
+      await this.deps.clicks.assertChoosesOnly(ctx, fillId, label ?? "");
+      return selectPageOption(ctx.webContents, fillId, value, this.#entryCheck(ctx, label), label);
     });
   }
 
@@ -85,10 +86,10 @@ export class BrowserPageWrites {
   }
 
   /** What a list or calendar shows is judged like every click before it is pressed. */
-  #entryCheck(ctx: ActiveTabContext): EntryCheck {
+  #entryCheck(ctx: ActiveTabContext, label: string | undefined): EntryCheck {
     return async (entryId, use = "entry") => {
       await assertNotUserOnlyField(ctx.webContents, entryId);
-      await this.deps.clicks.assertAllowed(ctx, entryId, use);
+      await this.deps.clicks.assertAllowed(ctx, entryId, use, label);
       this.deps.requireGranted();
       await sendGuardOf(ctx.webContents).arm("answer");
     };

@@ -26,7 +26,7 @@ export const TYPE_SCRIPT = `
     return value ? el.ownerDocument.execCommand('insertText', false, value)
       : el.ownerDocument.execCommand('delete');
   };
-  const typeText = async (el, value, isSame = () => true) => {
+  const typeText = async (el, value, isSame = () => true, isDraft = false) => {
     enterField(el);
     // The question can change once the field is entered.
     if (!isSame()) throw new Error('changed');
@@ -60,7 +60,7 @@ export const TYPE_SCRIPT = `
       const before = el.value;
       let done = false;
       try { done = typed && insert(el, value); } catch (e) { done = false; }
-      if (!done || (lines(el.value) === lines(before) && lines(before) !== lines(value))) setInputValue(el, value);
+      if (!done || (lines(el.value) === lines(before) && lines(before) !== lines(value))) setInputValue(el, value, isDraft);
     }
     keyEvent(el, 'keyup', value);
   };
@@ -106,12 +106,14 @@ export function buildFillScript(fillId: string, value: string, offerSuggestions 
     const label = fieldLabel(el) || el.getAttribute('placeholder') || '';
     const elementType = el.isContentEditable ? 'contenteditable' : el.tagName === 'TEXTAREA' ? 'textarea' : 'input';
     const fields = fieldsIn(el.ownerDocument).length;
-    // In a chat box every line break can send a message.
-    const around = [el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('title'), up(el) && up(el).innerText].join(' ').slice(0, 400);
+    // In a chat box every line break can send a message, and on some pages so does leaving it.
+    const names = ['placeholder', 'aria-label', 'title'].map((name) => el.getAttribute(name)).join(' ');
+    const around = [names, up(el) && up(el).innerText].join(' ').slice(0, 400);
     const sendsLines = /(?:回车|enter)[^。.]{0,12}(?:发送|發送|send)|(?:发送|發送|send)[^。.]{0,8}(?:回车|enter)/i.test(around);
-    await typeText(el, sendsLines ? ${text}.replace(/\\s*\\n\\s*/g, ' ') : ${text}, isSame);
+    const isDraft = sendsLines || ['placeholder', 'aria-label', 'title'].some((name) => WRITES_TO.test(el.getAttribute(name) || ''));
+    await typeText(el, sendsLines ? ${text}.replace(/\\s*\\n\\s*/g, ' ') : ${text}, isSame, isDraft);
     await pause(30);
-    finishField(el);
+    if (!isDraft) finishField(el);
     await pause(120);
     el = findEl(${JSON.stringify(fillId)}) || el;
     return {

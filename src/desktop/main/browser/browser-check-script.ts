@@ -26,11 +26,11 @@ export function buildSetCheckedScript(fillId: string, checked: boolean, seen?: s
   if (seen !== null && seenOf(el) !== seen) return { ok: false, reason: 'changed' };
   if (before !== wanted) {
     if (!wanted && (type === 'radio' || role === 'radio')) return { ok: false, reason: 'radio_cannot_be_cleared' };
-    if (native) el.click(); else press(el);
+    if (native) asOwn(el, () => el.click()); else press(el);
     await pause(60);
     const label = native && labelNode(el);
     // Some components react only to a click on their label.
-    if (read() !== wanted && label && (seen === null || seenOf(el) === seen)) { label.click(); await pause(60); }
+    if (read() !== wanted && label && (seen === null || seenOf(el) === seen)) { asOwn(label, () => label.click()); await pause(60); }
     if (read() !== wanted) return { ok: false, reason: 'not_kept' };
   }
   const answer = fieldLabel(el);

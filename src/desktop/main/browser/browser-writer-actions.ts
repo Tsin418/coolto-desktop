@@ -96,7 +96,7 @@ export function buildClickScript(fillId: string, mode: "read" | "click", written
     pointAt(target);
     // Some buttons say something else once the mouse is on them.
     if (target.isConnected && isChanged()) return { ok: false, reason: 'changed', clicked: false };
-    if (target.isConnected) target.click();
+    if (target.isConnected) asOwn(target, () => target.click());
     return { ok: true };
   } catch (e) {
     return { ok: false, reason: (e && e.message) || 'click_failed' };
