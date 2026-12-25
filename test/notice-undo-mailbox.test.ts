@@ -53,6 +53,29 @@ test("a mail that left the list because a pasted notice said the same comes back
   });
 });
 
+test("the mail of an offer or a refusal comes back too, whatever the application was before", async () => {
+  const letters = {
+    offer: { subject: "【星河科技】录用通知", text: "您好，恭喜您通过全部面试，星河科技决定录用您为后端开发工程师。请在12月30日前回复。" },
+    rejection: { subject: "【星河科技】应聘结果通知", text: "您好，感谢您应聘星河科技的后端开发工程师岗位。很遗憾，您未能通过本次面试，祝您求职顺利。" },
+  };
+  for (const status of ["applied", "interviewing", "offer", "no_response"] as const) for (const [kind, letter] of Object.entries(letters)) {
+    if (status === "offer" && kind === "rejection") continue; // The notice dialog does not save that one.
+    const box = await mailbox({ mails: [mail({ uid: 2, from: "星河科技招聘 <hr@xinghe.example>", ...letter })] });
+    try {
+      const { id: applicationId } = await box.apply("星河科技", "后端开发工程师", status);
+      await box.connected();
+      const listed = await box.watch.found();
+      assert.equal(listed.length, 1, `${kind}, ${status}`);
+      const undoId = await save(box, await box.watch.text(listed[0]!.id));
+      await box.watch.dismiss(listed[0]!.id);
+      assert.equal((await box.watch.takeBack(listed[0]!.id, () => box.notices.undo(undoId))).status, "undone");
+      assert.equal((await box.applications.getApplication(applicationId)).status, status);
+      assert.deepEqual(lines(await box.watch.found()), lines(listed), `${kind}, ${status}`);
+      assert.deepEqual(lines(await box.watch.found()), lines(listed), `${kind}, ${status}, looked at again`);
+    } finally { await box.close(); }
+  }
+});
+
 test("one the user turned away stays away when something else is taken back", async () => {
   await withMail(async (box, id) => {
     await box.watch.dismiss(id);
