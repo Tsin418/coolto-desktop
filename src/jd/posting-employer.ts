@@ -19,9 +19,13 @@ const JOB_SITE = /^(?:linkedin|领英|indeed|glassdoor|ziprecruiter|monster|well
 const MAX_NAMES = 40;
 const NOT_A_NAME = /^(?:we|this|that|the|our|it|you|your|there|what|who|if|as|in|at|my|all|both|here|how|a|an)\b|\b(?:team|role|job|position|department|group|company|you|us|work|home|night|scale)$/iu;
 
+/** "招" that hires: not 招商, 招标 or 招行, and still 招商务经理 and 招行政前台. */
+export const HIRES = "诚聘|急聘|招聘|招募|诚招|急招|招(?!商(?!务)|标(?!注)|投(?!资|放|研)|募|待|租|行(?!政|业)|采(?!购)|聘|生(?!产|物|鲜))";
+const HIRES_WHOM = new RegExp(`^(.{0,24}?)(?:${HIRES})([^，,。；;！!]{2,30})`, "u");
+
 /** "山岚文化招新媒体编辑", "Northwind hiring Data Engineer in Singapore", "Engineer at Larkfield". */
 export function splitHiring(line: string): { employer: string; role: string } | undefined {
-  const zh = /^(.{0,24}?)(?:诚聘|急聘|招聘|招募|诚招|急招|招(?![商标投募待租行采聘]|生(?!产)))([^，,。；;！!]{2,30})/u.exec(line);
+  const zh = HIRES_WHOM.exec(line);
   if (zh && !RANK.test(zh[2]!) && !/[，,。：:]/u.test(zh[1]!)) {
     // A chat message goes on with the facts: "招 后端开发工程师 base上海 3-5年".
     const role = zh[2]!.split(/\s+(?=base\b|坐标|\d|(?:北京|上海|深圳|广州|杭州|成都|南京|武汉|香港)(?![\p{Script=Han}]{3}))/iu)[0]!

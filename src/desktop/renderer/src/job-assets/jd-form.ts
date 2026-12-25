@@ -65,6 +65,14 @@ export function jdFormOfPart(part: PostingPart, sourceUrl: string): JdFormModel 
   return { ...form, title: part.title, sourceUrl: form.sourceUrl || sourceUrl };
 }
 
+/** One of several jobs, with what the user corrected in it. */
+export interface ListedPart extends PostingPart { form?: JdFormModel }
+
+/** What a listed job will be saved with. */
+export function formOfListed(part: ListedPart): JdFormModel {
+  return part.form ?? jdFormOfPart(part, part.sourceUrl ?? "");
+}
+
 export function jdFormOfPage(page: JobPage): JdFormModel {
   return {
     rawText: page.rawText, title: page.title, company: page.company, location: page.location, sourceUrl: page.sourceUrl,

@@ -5,6 +5,7 @@
 import {
   employerBesideTitle, employerNamedTwice, headlineEmployer, joinedEmployer, legalCompanyName, splitHiring, writesForSomebody,
 } from "./posting-employer.js";
+import { isEmployerName } from "./employer-words.js";
 import { readShortLine, type ShortLine } from "./posting-short-line.js";
 import { signedEmployer } from "./posting-signature.js";
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
@@ -24,7 +25,7 @@ const HEAD_LINES = 24;
 /** Below these, a dash or a bar divides facts, not the title from its employer. */
 const TITLE_LINES = 3;
 const TITLE = "(?:招聘|应聘)?(?:职位|岗位)(?:名称)?|job title|position|role|title";
-const COMPANY = "(?:公司|企业)(?:名称|全称)?|招聘(?:单位|公司)|用人单位|company(?: name)?|employer";
+const COMPANY = "(?:所属)?(?:公司|企业)(?:名称|全称)?|招聘(?:单位|公司)|用人单位|company(?: name)?|employer";
 const PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|地点|城市|地址|(?:work |job |office )?location|place of work|workplace";
 /** These name their value even without a colon: beside them, or on the next line. */
 const FULL_TITLE = "(?:职位|岗位)名称|job title";
@@ -74,7 +75,11 @@ function shortLineOf(head: readonly string[]): ShortLine | undefined {
 function loneName(head: readonly string[]): string | undefined {
   // Registered names that did not settle it are left to the user.
   if (head.some((line) => legalCompanyName(line).length > 0)) return undefined;
-  const found = head.slice(0, TITLE_LINES + 2).filter((line) => EMPLOYER_NAME.test(line) && !isRoleName(line) && !/^(?:金融|信息|消费|企业|硬)?科技$/u.test(line));
+  const found = head.slice(0, TITLE_LINES + 2).flatMap((line) => {
+    // "飞鸟云科技 | 深圳" and "微光科技 上海 50-65K" say nothing else either.
+    const name = withoutFacts(line.replace(/^[【\[](.+)[】\]]$/u, "$1"));
+    return (EMPLOYER_NAME.test(name) || isEmployerName(name)) && !isRoleName(name) && !/^(?:金融|信息|消费|企业|硬)?科技$/u.test(name) ? [name] : [];
+  });
   return found.length === 1 ? found[0] : undefined;
 }
 
@@ -168,7 +173,8 @@ function placeOf(lines: readonly string[], head: readonly string[]): string | un
 
 /** A place in a line of short facts, never one inside a sentence. */
 function placeIn(line: string): string | undefined {
-  if (line.length > 80 || /[。！？；，]/u.test(line)) return undefined;
+  // "量子跃迁（北京）科技有限公司" is where a company is registered, not where the job is.
+  if (line.length > 80 || /[。！？；，]/u.test(line) || /有限(?:责任)?公司$/u.test(line)) return undefined;
   return ZH_PLACES.exec(line)?.[0] ?? englishPlace(line);
 }
 

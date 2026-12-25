@@ -8,7 +8,7 @@ import { isRoleName, withoutFacts, ZH_PLACES } from "./posting-vocabulary.js";
 import { hasRequirementSections } from "./requirement-lines.js";
 import { sharedOf, type PostingPart } from "./several-postings.js";
 
-const HEADING = /^[\s【\[📢🔥✨]*(?:本次|现)?(?:招聘|在招|开放|招募|热招|实习|校招)(?:的)?(?:岗位|职位)(?:如下|列表|包括|有)?\s*[】\]]?\s*[:：]?\s*|^(?:open (?:roles|positions)|we(?:'re| are) hiring)\s*[:：]\s*/iu;
+const HEADING = /^[\s【\[📢🔥✨]*(?:[一二三四五六七八九十]{1,3}、\s*)?(?:本次|现)?(?:招聘|在招|开放|招募|热招|实习|校招)(?:的)?(?:岗位|职位)(?:如下|列表|包括|有)?\s*[】\]]?\s*[:：]?\s*|^(?:open (?:roles|positions)|we(?:'re| are) hiring)\s*[:：]\s*/iu;
 /** How to apply, which holds for every job of the list. */
 const APPLY = /投递|简历|邮箱|邮件|网申|链接|截止|内推码|联系|报名|扫码|https?:|[\w.+-]+@[\w-]+\.\w+|\bapply\b|\bdeadline\b/iu;
 /** A line that announces openings without the word for "positions": "【内推】热招实习". */
@@ -19,6 +19,8 @@ const PLACE_LINE = /^\s*(?:工作|上班|办公)?(?:地点|地址|城市)\s*[:�
 const COMPANY_LINE = /^\s*(?:公司|企业)(?:名称|全称)?\s*[:：]/u;
 const SHARED_LENGTH = 600;
 const NAME_LENGTH = 40;
+/** A name is tried word by word; a longer line would hold the window still. */
+const LINE_LENGTH = 400;
 
 interface Entry { at: number; title: string; place: string | undefined; employer: string | undefined; facts: boolean }
 
@@ -63,6 +65,7 @@ function partsOf(lines: readonly string[], entries: readonly Entry[], heading: n
 
 /** "一、行业研究实习生（上海，2人）" and "2. 内容运营实习生 北京 200/天". */
 function entryOf(line: string, at: number): Entry | undefined {
+  if (line.length > LINE_LENGTH) return undefined;
   const text = withoutBullet(line).replace(/^(?:岗位|职位)[一二三四五六七八九十\d]*\s*[:：、]\s*/u, "").replace(/^[【\[]([^】\]]+)[】\]]/u, "$1 ");
   const [head = "", aside = ""] = /^([^（(：:|｜\t]+)(?:[（(]([^）)]*)[）)])?/u.exec(text)?.slice(1) ?? [];
   const beside = entryEmployer(head.trim());

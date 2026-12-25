@@ -2,6 +2,7 @@
  * Who a career page says it belongs to: the line of its recruiting system, its own headline, or the
  * footer it signs. The recruiting system and the job site are never the employer.
  */
+import { isEmployerName } from "./employer-words.js";
 import { isPageButton, headingKind, isRoleName, ZH_PLACES } from "./posting-vocabulary.js";
 
 /** Software that career pages run on, and sites that show the jobs of others. */
@@ -18,7 +19,8 @@ const NOBODY = /^(?:.*(?:某|我们|公司官网|团队)|(?:our|the|us|team|all|
 export function signedEmployer(lines: readonly string[]): string | undefined {
   const beside = lines.flatMap((line) => BESIDE_SYSTEM.exec(line)?.[1] ?? []);
   const headline = lines.flatMap((line) => line.split(/\s+[-–—|｜]\s+/u)).flatMap((part) => {
-    const found = HEADLINE.exec(part) ?? JOIN.exec(part) ?? CAREERS.exec(part);
+    const plain = /^(.{2,16})招聘$/u.exec(part);
+    const found = HEADLINE.exec(part) ?? (plain && isEmployerName(plain[1]!) ? plain : undefined) ?? JOIN.exec(part) ?? CAREERS.exec(part);
     return found ? found[1] ?? found[2] ?? [] : [];
   });
   for (const tier of [beside, headline]) {

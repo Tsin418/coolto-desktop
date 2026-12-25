@@ -25,7 +25,7 @@ test("title and place are read from the lines of short facts around them", () =>
     ["Backend Engineer, Payments\nLondon, UK\nApply", "Backend Engineer, Payments", "London, UK"],
     ["Marketing Coordinator (12-month contract)\nVancouver, BC, Canada", "Marketing Coordinator (12-month contract)", "Vancouver, BC, Canada"],
     ["岗位名称\t工作地点\t招聘人数\n数据治理工程师\t北京\t2", "数据治理工程师", "北京"],
-    ["我们在找产品总监，base上海，年薪80-120w", "", "上海"],
+    ["我们在找产品总监，base上海，年薪80-120w", "产品总监", "上海"],
   ] as const) assert.deepEqual(names(text), [title, "", place], text);
 });
 

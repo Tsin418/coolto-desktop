@@ -6,9 +6,8 @@ export const postingMessages: Record<string, string> = {
   "这个岗位已经不在了": "This job is not there any more",
   "没写公司": "No company",
   "没认出公司": "No company found",
-  "没认出公司，可以填上": "Not found; add it here",
-  "不要“{title}”": "Leave out “{title}”",
-  "不要这个": "Leave this one out",
-  "存下这个岗位": "Save this job",
+  "没认出，填上或按回车跳过": "Not found: add it or press Enter",
+  "认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。": "Jobs found: {count}. Check them and save them together; open one to change it.",
+  "其实是一个岗位": "This is one job",
   "另有 {count} 条相同的": "{count} more like this",
 };

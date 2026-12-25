@@ -1,8 +1,9 @@
 /** A text that holds several jobs, each with its own name and its own requirements. */
 import { listedPostings } from "./listed-postings.js";
-import { belongsToAJob, messagePostings } from "./message-postings.js";
+import { kindOf, layOut } from "./message-layout.js";
+import { belongsToAJob, messagePostings, nameOf } from "./message-postings.js";
 import { titleOnLine } from "./posting-identity.js";
-import { ASKED } from "./posting-lines.js";
+import { ASKED, atLabels } from "./posting-lines.js";
 import { readShortLine } from "./posting-short-line.js";
 import { hasRequirementSections, splitRequirementLines } from "./requirement-lines.js";
 
@@ -17,7 +18,8 @@ const MAX_PARTS = 30;
 /** What stands above the first job, such as the company, belongs to all of them unless it is long. */
 const MAX_SHARED_LENGTH = 600;
 const MAX_HEADING_LENGTH = 200;
-const MAX_TITLE_LENGTH = 60;
+/** "猎头Amy 10:22", "王HR 昨天 21:15": who sent a message and when, in a copied chat. */
+const SENDER = /^[\p{L}\p{N}_\-· ]{1,20}[\s:：]+(?:(?:\d{4}[-/年.])?\d{1,2}[-/月.]\d{1,2}日?\s+|(?:昨天|今天|前天|上午|下午|(?:星期|周).)\s*)*\d{1,2}:\d{2}(?::\d{2})?$/u;
 const OTHER_JOBS = /^(?:(?:相似|相关|更多|推荐|热门|其他|其它|在招|猜你喜欢的?)(?:的)?(?:职位|岗位)|看过.{0,12}还看了|(?:similar|related|more|other|recommended|latest) (?:jobs|roles|openings|positions|vacancies|opportunities)\b.{0,40}|people also viewed|you (?:may|might) also (?:like|be interested in).{0,30})[:：]?$/iu;
 
 const BULLET = /^\s*[-•·●*]\s/u;
@@ -32,7 +34,8 @@ export function isOtherJobsHeading(line: string): boolean {
 export function splitPostings(rawText: string): PostingPart[] {
   const all = rawText.replace(/\r\n?/gu, "\n").split("\n");
   const end = all.findIndex(isOtherJobsHeading);
-  const lines = (end < 0 ? all : all.slice(0, end)).filter((line, at, kept) => line.trim() || kept[at - 1]?.trim());
+  const lines = (end < 0 ? all : all.slice(0, end)).flatMap((line) => SENDER.test(line.trim()) ? [""] : atLabels(line))
+    .filter((line, at, kept) => line.trim() || kept[at - 1]?.trim());
   const sent = messagePostings(lines);
   if (sent.length) return sent;
   const described = describedPostings(lines);
@@ -65,11 +68,12 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
     || lines.slice(0, start).some((line) => Boolean(readShortLine(line)));
   // Pay, a link or a job's name above the first job is not something all of them share.
   const shared = !unnamed && above.length <= MAX_SHARED_LENGTH ? sharedOf(above) : "";
-  const owns = jobs.map(({ at }, index) => lines.slice(at, jobs[index + 1]?.at).join("\n").trim());
+  const blocks = layOut(lines, jobs.map(({ at }) => at), unnamed ? start : 0);
+  const owns = blocks.map(({ from }, index) => lines.slice(from, blocks[index + 1]?.from).join("\n").trim());
   const below = saidBelowAll(owns);
   const parts = jobs.map(({ title }, index) => ({ title,
-    text: [shared, owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
-  return [...(unnamed ? [{ title: firstLine(above), text: above }] : []), ...parts].slice(0, MAX_PARTS);
+    text: [sharedWith(shared, blocks[index]!.shared), owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
+  return [...(unnamed ? [{ title: nameOf(above.split("\n", 1)[0]!), text: above }] : []), ...parts].slice(0, MAX_PARTS);
 }
 
 export function sharedOf(above: string): string {
@@ -85,8 +89,10 @@ function saidBelowAll(owns: readonly string[]): string {
   return last.slice(from).join("\n").trim();
 }
 
-function firstLine(text: string): string {
-  return text.split("\n", 1)[0]!.replace(/^#{1,6} +|\*\*/gu, "").trim().slice(0, MAX_TITLE_LENGTH);
+/** Prose above the jobs holds for all of them; a company or a place only where the layout says so. */
+function sharedWith(above: string, stated: readonly string[]): string {
+  const prose = above.split("\n").filter((line) => !kindOf(line) && !stated.includes(line)).join("\n").trim();
+  return [stated.join("\n"), prose].filter(Boolean).join("\n");
 }
 
 function besideABullet(lines: readonly string[], at: number): boolean {

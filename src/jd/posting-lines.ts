@@ -20,7 +20,7 @@ const LONGEST_GAP = /[^\S\n]{40,}/gu;
 export function postingLines(rawText: string, keepHeadingMarks = false): string[] {
   const text = rawText.replace(/\r\n?/gu, "\n").replace(/[\u00a0\u3000]/gu, " ").replace(/[\u200b-\u200d\ufeff]/gu, "")
     .replace(LONGEST_GAP, (gap) => gap.slice(0, 40)).replace(/^#{1,6} +/gmu, keepHeadingMarks ? "## " : "").replace(/\*\*([^*\n]+)\*\*/gu, "$1");
-  return numbered(unwrapped(text.split("\n")).flatMap(atHeadings).flatMap(atNumbers)
+  return numbered(unwrapped(text.split("\n")).flatMap(atHeadings).flatMap(atLabels).flatMap(atNumbers)
     .map((line) => line.replace(/^ +| +$/gu, "").replace(/^\t+|\t+$/gu, "")).filter((line) => line.trim()));
 }
 
@@ -43,6 +43,18 @@ function unwrapped(lines: readonly string[]): string[] {
 function atHeadings(line: string): string[] {
   return line.replace(/(?<=[\s。；;！!）)])(\p{Script=Han}{2,12})(?=[:：])|(?<=[.;!?)] +)([A-Z][A-Za-z' &]{2,40})(?=:)/gu,
     (name: string) => headingKind(name) ? `\n${name}` : name).split("\n");
+}
+
+const LABEL = "(?:招聘|所属)?(?:岗位|职位|公司|企业)(?:名称)?|(?:工作|上班|办公)?(?:地点|城市|地址)|薪[资酬水](?:范围|待遇)?|待遇|(?:投递|岗位|职位|申请)?链接|经验|学历";
+const BOXED_LABEL = new RegExp(`[【\\[]\\s*(${LABEL})\\s*[】\\]]\\s*[:：]?\\s*(?=[^\\s【\\[])`, "gu");
+const INLINE_LABEL = new RegExp(`(?<=[\\s，,；;|｜])(?=(?:${LABEL})\\s*[:：])`, "gu");
+
+/** "【岗位】后端开发【公司】飞鸟云" and "岗位：后端开发 公司：飞鸟云" say one thing after another. */
+export function atLabels(line: string): string[] {
+  if (line.length > 400) return [line];
+  const parts = line.replace(BOXED_LABEL, "\n$1：").split(/\n/u).flatMap((part) => part.split(INLINE_LABEL))
+    .map((part) => part.replace(/[\s，,；;|｜]+$/u, "")).filter((part) => part.trim());
+  return parts.length > 1 ? parts : parts.length && BOXED_LABEL.test(line) ? parts : [line];
 }
 
 /** One paragraph often holds a whole numbered list: "1、…；2、…", or "1.… 2.… 3.…". */

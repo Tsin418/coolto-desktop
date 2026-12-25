@@ -19,7 +19,7 @@
 .jd-source-actions .secondary-button { min-height: 32px; }
 
 .jd-source-choices {
-  max-height: 208px;
+  max-height: 168px;
   margin: 0;
   padding: 4px;
   overflow-y: auto;
@@ -42,14 +42,9 @@
 .jd-source-choices button:hover:not(:disabled) { background: var(--surface-strong); }
 .jd-source-choices button[aria-pressed="true"] { background: var(--surface-strong); font-weight: 600; }
 
-.jd-field-missing input { border-color: var(--text-soft); border-style: dashed; }
-
-.jd-part { display: flex; align-items: center; gap: 4px; }
-.jd-source-choices .jd-part > button:first-child { min-width: 0; flex: 1; display: grid; gap: 2px; overflow-wrap: anywhere; }
-.jd-part-facts, .jd-part-link { color: var(--muted); font-size: 12px; font-weight: 400; }
-.jd-part-facts em { color: var(--text); font-style: normal; }
+.jd-parts { max-height: 260px; }
+.jd-parts em { color: var(--text); font-style: normal; }
 .jd-part-link { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.jd-source-choices .jd-part > .icon-button { width: 32px; flex: none; display: grid; place-items: center; }
 
 .jd-form-extract {
   min-height: 32px;

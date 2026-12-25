@@ -66,7 +66,8 @@ test("a list inside one paragraph is taken apart, decimals and versions are not"
 
 test("a posting with almost nothing in it yields nothing, not guesses", () => {
   assert.deepEqual(splitRequirementLines("招前端，15k，深圳"), { required: [], preferred: [] });
-  assert.deepEqual(readJdTextHints("招前端，15k，深圳"), {});
+  assert.deepEqual(readJdTextHints("招前端，15k，深圳"), { title: "前端", location: "深圳" });
+  assert.deepEqual(readJdTextHints("在吗，有个机会聊聊"), {});
   assert.deepEqual(splitRequirementLines("- 会 Vue\n- 会 TypeScript").required, ["会 Vue", "会 TypeScript"]);
 });
 

@@ -1,18 +1,17 @@
 import { ref } from "vue";
 
-import type { PostingPart } from "../../../../jd/several-postings.js";
 import { ipcErrorText } from "../app/ipc-error-text.js";
 import { translateFormat } from "../i18n/locale.js";
 import { announceSaved } from "../lib/announce-saved.js";
 import { desktopApi } from "../lib/desktop-api.js";
-import { jdFormOfPart, toJdFormInput } from "./jd-form.js";
+import { formOfListed, toJdFormInput, type ListedPart } from "./jd-form.js";
 
 /** Saves every job of a pasted text; one that is saved already is left alone, so a retry adds no double. */
 export function useSavePostings() {
   const saving = ref(false);
   const result = ref<string>();
 
-  async function save(parts: readonly PostingPart[]): Promise<{ saved: number; failed: number }> {
+  async function save(parts: readonly ListedPart[]): Promise<{ saved: number; failed: number }> {
     let saved = 0;
     let known = 0;
     const failures: unknown[] = [];
@@ -23,7 +22,7 @@ export function useSavePostings() {
     const mine = new Set<string>();
     for (const part of parts) {
       try {
-        const input = toJdFormInput(jdFormOfPart(part, part.sourceUrl ?? ""));
+        const input = toJdFormInput(formOfListed(part));
         const proposal = await desktopApi.jobAssets.prepareJdCreate({ ...input, sourceKind: part.sourceUrl ? "imported" : "pasted" });
         if (proposal.duplicate && !mine.has(proposal.duplicate.jdId)) { known += 1; continue; }
         mine.add((await desktopApi.jobAssets.executeJdProposal(proposal.id)).jdId);

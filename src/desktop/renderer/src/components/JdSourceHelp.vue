@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Globe, Link2 } from "@lucide/vue";
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
 
 import type { JobPageLink } from "@desktop/types";
-import type { PostingPart } from "../../../../jd/several-postings";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
+import type { ListedPart } from "../job-assets/jd-form";
 import { desktopApi } from "../lib/desktop-api";
 import BrowserCopyTip from "../paste-job/BrowserCopyTip.vue";
 import JdBatchChoices from "./JdBatchChoices.vue";
@@ -18,18 +18,22 @@ const props = defineProps<{
   failedLink?: string | undefined;
   browserHelps?: boolean;
   /** The jobs to choose from: links on a page, or parts of the text. */
-  choices: ReadonlyArray<PostingPart | JobPageLink>;
+  choices: ReadonlyArray<ListedPart | JobPageLink>;
   chosen?: number | undefined;
+  /** The texts of the parts that will not be saved. */
+  leftOut: ReadonlySet<string>;
   /** A new job with nothing in it yet: say how to take one over from the user's own browser. */
   tip?: boolean;
 }>();
-const emit = defineEmits<{ read: [url: string]; choose: [index: number]; drop: [index: number]; saved: []; done: []; opened: [] }>();
+const emit = defineEmits<{ read: [url: string]; choose: [index: number]; toggle: [index: number]; whole: []; saved: []; done: []; opened: [] }>();
 async function openInBrowser(url: string): Promise<void> {
   await openPresentedBrowser(desktopApi, { url });
   emit("opened");
 }
 const links = computed(() => props.choices.filter((choice): choice is JobPageLink => "url" in choice));
-const parts = computed(() => props.choices.filter((choice): choice is PostingPart => "text" in choice));
+const parts = computed(() => props.choices.filter((choice): choice is ListedPart => "text" in choice));
+const partChoices = useTemplateRef<{ focus(): void; save(): Promise<void> }>("partChoices");
+defineExpose({ focus: () => partChoices.value?.focus(), save: () => partChoices.value?.save() });
 </script>
 
 <template>
@@ -44,8 +48,8 @@ const parts = computed(() => props.choices.filter((choice): choice is PostingPar
       </button>
     </div>
     <JdBatchChoices v-if="links.length" :links="links" :reading="reading" @choose="emit('choose', $event)" @saved="emit('saved')" />
-    <JdPartChoices v-else-if="parts.length" :parts="parts" :chosen="chosen" :reading="reading"
-      @choose="emit('choose', $event)" @drop="emit('drop', $event)" @saved="emit('saved')" @done="emit('done')" />
+    <JdPartChoices v-else-if="parts.length" ref="partChoices" :parts="parts" :chosen="chosen" :left-out="leftOut" :reading="reading"
+      @choose="emit('choose', $event)" @toggle="emit('toggle', $event)" @whole="emit('whole')" @saved="emit('saved')" @done="emit('done')" />
   </div>
   <BrowserCopyTip v-else-if="tip" />
 </template>

@@ -51,7 +51,9 @@ const untouched = JSON.stringify(form.value);
 const typed = new Set<JdFormField>(props.jd
   ? ["title", "company", "location", "sourceUrl", "required", "preferred"] : []);
 const source = useJdSource(form, typed, !props.jd);
-const { reading, notice, failedLink, browserHelps, link, choices, chosen, rest } = source;
+const { reading, notice, failedLink, browserHelps, link, choices, chosen, leftOut, rest } = source;
+/** Several jobs and none of them open: the list has its own button, and the fields of one job are away. */
+const listing = computed(() => choices.value.length > 0 && chosen.value === undefined);
 if (props.parts?.length) source.resume(props.parts);
 /** The next job of a text appears by itself: a second Enter must not save it unread. */
 let unread = Boolean(props.parts?.length);
@@ -59,6 +61,7 @@ let unread = Boolean(props.parts?.length);
 let pasted = Boolean(props.seed || props.parts?.length);
 function submit(): void {
   if (props.proposal) return emit("confirm");
+  if (listing.value) return void help.value?.save();
   const sourceKind = source.kind(pasted);
   emit("save", { ...toJdFormInput(form.value), ...sourceKind ? { sourceKind } : {} }, rest.value);
 }
@@ -78,9 +81,10 @@ const pictures = ref<InstanceType<typeof JdPicture>>();
 const linkInput = ref<HTMLInputElement>();
 const titleInput = ref<HTMLInputElement>();
 const companyInput = ref<HTMLInputElement>();
+const help = ref<{ focus(): void; save(): void }>();
 const { original, closed, typedIn, fillFrom, onPaste, onRepeat, onDrop, useOriginal } = useJdTextInput({
   form, typed, source, editing: Boolean(props.jd), seed: props.seed,
-  pictures, textInput, titleInput, companyInput, saveButton,
+  pictures, textInput, titleInput, companyInput, saveButton, help,
 });
 const duplicate = computed(() => props.proposal?.duplicate);
 const count = computed(() => requirementCount(form.value));
@@ -96,7 +100,7 @@ const missing = computed(() => [
 const valid = computed(() => !missing.value.length);
 /** A list of links is saved row by row; the fields of one job have no part in it. */
 const links = computed(() => props.jd ? [] : pastedLinks(form.value.rawText));
-const companyNote = computed(() => form.value.company.trim() ? undefined : "没认出公司：填上好区分，直接按回车可跳过。");
+const fields = computed(() => !links.value.length && !listing.value);
 
 // The pressed button is disabled while saving and loses the focus, so each answer places it anew.
 // A duplicate is asked about in the same dialog: a second Enter must not save it.
@@ -109,7 +113,7 @@ watch(() => props.busy ? "busy" : duplicate.value ? "asked" : props.error ?? "fo
   unread = false;
 });
 watch(() => form.value.rawText, () => {
-  if (!props.jd) form.value = fillFromText(form.value, typed);
+  if (!props.jd) form.value = fillFromText(form.value, typed, source.whole.value ? [] : undefined);
 });
 
 /** A cleared field may be filled from the text again. */
@@ -168,6 +172,7 @@ function closeFromOutside(): void {
         <JdLinkList v-if="links.length" :links="links" @saved="emit('listed')" />
         <JdSourceHelp
           v-else
+          ref="help"
           :link="link"
           :reading="reading"
           :notice="notice"
@@ -175,22 +180,24 @@ function closeFromOutside(): void {
           :browser-helps="browserHelps"
           :choices="choices"
           :chosen="chosen"
+          :left-out="leftOut"
           :tip="!jd && !form.rawText.trim()"
           @read="fillFrom(source.read($event))"
           @choose="fillFrom(source.choose($event))"
-          @drop="fillFrom(source.drop($event))"
+          @toggle="source.toggle"
+          @whole="fillFrom(source.takeWhole())"
           @saved="emit('listed')"
           @done="emit('close')"
           @opened="leaveForBrowser"
         />
-        <div v-if="!links.length" class="tracker-form-grid jd-form-grid">
+        <div v-if="fields" class="tracker-form-grid jd-form-grid">
           <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
-          <label :class="{ 'jd-field-missing': valid && companyNote }"><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300"
-            :placeholder="valid && companyNote ? $t('没认出公司，可以填上') : undefined" @input="onInput('company')" /></label>
+          <label><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300"
+            :placeholder="valid && !jd ? $t('没认出，填上或按回车跳过') : undefined" @input="onInput('company')" /></label>
           <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" @input="onInput('location')" /></label>
           <label><span>{{ $t('岗位链接') }}</span><input ref="linkInput" v-model="form.sourceUrl" inputmode="url" maxlength="4096" placeholder="https://" @input="onInput('sourceUrl')" /></label>
         </div>
-        <details v-if="!links.length" class="tracker-form-more">
+        <details v-if="fields" class="tracker-form-more">
           <summary>{{ $t('岗位要求') }} · {{ requirementText }}</summary>
           <div class="tracker-form-stack">
             <label>
@@ -209,14 +216,14 @@ function closeFromOutside(): void {
       </template>
       <p v-if="shownError" class="tracker-dialog-error" role="alert">{{ shownError }}</p>
       <div class="dialog-actions">
-        <DialogMissing v-if="!proposal && !links.length" :missing="missing" :note="companyNote" />
+        <DialogMissing v-if="!proposal && fields" :missing="missing" />
         <button class="secondary-button" type="button" :disabled="busy" @click="proposal ? emit('back') : emit('close')">
           {{ proposal ? $t('返回修改') : links.length ? $t('关闭') : $t('取消') }}
         </button>
         <button v-if="proposal && duplicate" ref="existingButton" class="secondary-button" type="button" :disabled="busy" @click="emit('existing', duplicate.jdId)">
           {{ $t('打开已有岗位') }}
         </button>
-        <button v-if="!links.length" ref="saveButton" class="primary-button" type="submit" :disabled="busy || !valid">
+        <button v-if="fields" ref="saveButton" class="primary-button" type="submit" :disabled="busy || !valid">
           {{ busy ? $t('正在保存…') : proposal ? $t('仍然保存') : $t('保存') }}
         </button>
       </div>
