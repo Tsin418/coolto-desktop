@@ -155,7 +155,8 @@
   align-items: center;
   gap: 5px;
   font-size: 10px;
-  white-space: nowrap;
+  /* A time of another year goes to a second line; it is never cut off. */
+  overflow-wrap: anywhere;
 }
 .tracker-card-schedule svg { flex: none; }
 /* A title has two lines of the card to be read in; its date goes below it. */

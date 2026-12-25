@@ -1,4 +1,5 @@
 /** Applications as a table with the headings the import knows, so the file can come back. */
+import { calledOff } from "../called-off.js";
 import type { ApplicationNote, InterviewRound } from "../child-types.js";
 import { DELIVERY_METHOD_LABELS, type ApplicationDeliveryMethod } from "../delivery-method.js";
 import type { ApplicationRecord, ApplicationStatus } from "../types.js";
@@ -32,8 +33,9 @@ export function sheetExport(source: SheetExportSource, english: boolean, now = D
       .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
       .flatMap((note) => note.content.split("\n"));
     const place = written.find((text) => text.startsWith("地点："));
-    if (application.rejectionReason) written.push(`拒绝原因：${application.rejectionReason}`);
-    const met = shownInterview(interviews.get(application.id) ?? [], now);
+    if (application.rejectionReason) written.push(`${english ? "Rejection reason: " : "拒绝原因："}${application.rejectionReason}`);
+    const met = shownInterview((interviews.get(application.id) ?? [])
+      .filter((round) => !calledOff(round, application.status, now)), now);
     const method = application.deliveryMethod;
     const values: Record<SheetField, string> = {
       company: application.companyName,

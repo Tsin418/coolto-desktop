@@ -11,11 +11,14 @@ import { applicationStage } from "../tracker/application-board";
 import {
   buildApplicationCalendar,
   calendarChildren,
+  calendarInterviews,
   CALENDAR_WEEKDAYS,
   initialCalendarAnchor,
   shiftCalendarMonth,
 } from "../tracker/application-calendar";
 import { STATUS_LABELS } from "../tracker/application-labels";
+import { clockTime } from "../tracker/schedule-time";
+import { trackerNow } from "../tracker/tracker-clock";
 import ApplicationWeekAgenda from "./ApplicationWeekAgenda.vue";
 
 const props = defineProps<{ applications: ApplicationRecord[]; interviews: InterviewRound[]; reminders: Reminder[] }>();
@@ -23,7 +26,7 @@ defineEmits<{ open: [application: ApplicationRecord] }>();
 
 /** An interview without a time is not drawn; it only must not upset the order. */
 const NO_TIME = "1970-01-01T00:00:00.000Z";
-const shownInterviews = computed(() => calendarChildren(props.applications, props.interviews)
+const shownInterviews = computed(() => calendarInterviews(props.applications, props.interviews, trackerNow.value)
   .sort((left, right) => Date.parse(left.scheduledAt ?? NO_TIME) - Date.parse(right.scheduledAt ?? NO_TIME)));
 const shownReminders = computed(() => calendarChildren(props.applications, props.reminders)
   .sort((left, right) => Date.parse(left.remindAt) - Date.parse(right.remindAt)));
@@ -77,9 +80,6 @@ function subject(applicationId: string): string[] {
 function dayName(key: string): string {
   return dateFormat(localeCode(), { month: "long", day: "numeric", weekday: "long" }).format(new Date(`${key}T00:00:00`));
 }
-function timeOf(value: string): string {
-  return dateFormat(localeCode(), { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
-}
 </script>
 
 <template>
@@ -120,29 +120,29 @@ function timeOf(value: string): string {
             :key="application.id"
             type="button"
             :class="`stage-${applicationStage(application.status)}`"
-            :title="`${application.companyName} · ${application.roleName} · ${STATUS_LABELS[application.status]}`"
+            :title="[application.companyName, application.roleName, $t('投递日'), STATUS_LABELS[application.status]].join(' · ')"
             @click="$emit('open', application)"
           >
             <i aria-hidden="true" />
             <span>{{ application.companyName }}</span>
-            <small>{{ STATUS_LABELS[application.status] }}</small>
+            <small>{{ $t('投递日') }}</small>
           </button>
           <button
             v-for="item in interviewsOn.get(day.dateKey) ?? []"
             :key="item.id"
             type="button"
             class="calendar-child-event interview"
-            :title="[...subject(item.applicationId), $tf('第 {round} 轮面试', { round: item.roundNumber }), timeOf(item.scheduledAt!)].join(' · ')"
+            :title="[...subject(item.applicationId), $tf('第 {round} 轮面试', { round: item.roundNumber }), clockTime(item.scheduledAt!)].join(' · ')"
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
-          ><i aria-hidden="true" /><span>{{ subject(item.applicationId)[0] }} · {{ $tf('第 {round} 轮面试', { round: item.roundNumber }) }}</span><small>{{ timeOf(item.scheduledAt!) }}</small></button>
+          ><i aria-hidden="true" /><span>{{ subject(item.applicationId)[0] }} · {{ $tf('第 {round} 轮面试', { round: item.roundNumber }) }}</span><small>{{ clockTime(item.scheduledAt!) }}</small></button>
           <button
             v-for="item in remindersOn.get(day.dateKey) ?? []"
             :key="item.id"
             type="button"
             class="calendar-child-event reminder"
-            :title="[item.title, ...subject(item.applicationId), timeOf(item.remindAt)].join(' · ')"
+            :title="[item.title, ...subject(item.applicationId), clockTime(item.remindAt)].join(' · ')"
             @click="application(item.applicationId) && $emit('open', application(item.applicationId)!)"
-          ><i aria-hidden="true" /><span>{{ item.title }}</span><small>{{ timeOf(item.remindAt) }}</small></button>
+          ><i aria-hidden="true" /><span>{{ item.title }}</span><small>{{ clockTime(item.remindAt) }}</small></button>
           <button
             v-for="item in shownDeadlines.filter(value => localDay(value.at) === day.dateKey)"
             :key="item.key"
