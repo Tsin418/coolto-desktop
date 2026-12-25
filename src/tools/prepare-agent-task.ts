@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "@earendil-works/pi-ai";
 
 import { MAX_VALID_DAYS, taskExpiry } from "../agent-task/task-expiry.js";
+import { INSTEAD_OF_TASKS } from "../agent/prompt/task-rules.js";
 import type { ApprovalManager } from "../approvals/approval-manager.js";
 import type { JsonValue } from "../agent-task/json-types.js";
 import type { AgentTaskProposalService } from "../desktop/main/agent-task/agent-task-proposal-service.js";
@@ -31,6 +32,14 @@ function withoutKind(value: Record<string, unknown> = {}): Record<string, JsonVa
   return rest as Record<string, JsonValue>;
 }
 
+/** A periodic inbox check and a job search can no longer be set up, under any name. */
+function refuseRetiredEntry(value: { allowedActions: string[]; connectorPolicy?: Record<string, unknown> }): void {
+  if (value.connectorPolicy?.pollIntervalMinutes !== undefined ||
+      value.allowedActions.some((action) => /^\s*jobs\./u.test(action))) {
+    throw new Error(`现在不能新建定期查邮箱和自动找岗位的任务。请告诉用户：${INSTEAD_OF_TASKS}`);
+  }
+}
+
 export function createPrepareAgentTaskTool(input: {
   conversationId: string;
   proposals: AgentTaskProposalService;
@@ -47,6 +56,7 @@ export function createPrepareAgentTaskTool(input: {
     parameters,
     executionMode: "sequential",
     execute: async (_id, value) => {
+      refuseRetiredEntry(value);
       const proposal = input.proposals.prepare({
         conversationId: input.conversationId,
         goal: value.goal,

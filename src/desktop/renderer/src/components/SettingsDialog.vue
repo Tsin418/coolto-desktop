@@ -25,7 +25,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   toggleTheme: [];
-  openAgentTask: [taskId: string];
   openAgentTasks: [];
   restartTour: [];
 }>();
@@ -149,7 +148,6 @@ function keydown(event: KeyboardEvent): void {
             <div class="settings-pane-block">
               <MailConnectionsSettings
                 :api="api"
-                @started="emit('openAgentTask', $event)"
               />
               <CalendarSettings :api="api" />
             </div>

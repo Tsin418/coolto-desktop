@@ -20,7 +20,6 @@ export const settingsRepositoryMessages: Record<string, string> = {
   "添加原始简历": "Add original resume",
   "没有符合当前搜索或筛选条件的岗位": "No jobs match the current search or filters",
   "没有符合当前搜索或筛选条件的简历": "No resumes match the current search or filters",
-  "用此简历启动自动找岗": "Start an auto job search with this resume",
   "自动找岗": "Auto job search",
   "确认内容不是投递记录": "The confirmed content is not an application record",
   "确认内容不是删除结果": "The confirmed content is not a deletion result",

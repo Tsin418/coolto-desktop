@@ -11,7 +11,7 @@
 |------|------|------|
 | **Greenhouse** | Job Scout API 搜岗 | 通过 Greenhouse Job Board API 拉取公开职位列表，供搜索、去重、匹配与 Shortlist。 |
 | **Lever** | Job Scout API 搜岗 | 通过 Lever Postings API 拉取公开职位列表，用途同上。 |
-| **Ashby、SmartRecruiters、Workday、Workable、Recruitee、Personio、Teamtailor、Moka** | 公司招聘页搜岗 | 读取一家公司公开的在招岗位，用于「关注的公司」和自动找岗。Moka 上不少公司只允许自己的服务器读取，这时提示用户自己打开网页。 |
+| **Ashby、SmartRecruiters、Workday、Workable、Recruitee、Personio、Teamtailor、Moka** | 公司招聘页搜岗 | 读取一家公司公开的在招岗位，用于「关注的公司」和以前建好的自动找岗任务（现在不能再新建这类任务）。Moka 上不少公司只允许自己的服务器读取，这时提示用户自己打开网页。 |
 | **腾讯、滴滴、百度、国家大学生就业服务平台、Workable 全站、Himalayas、Jobicy、香港政府职位** | 「搜索岗位」页 | 只发送关键词和城市，由本机直接读取，不经过模型。 |
 
 以上来源在 2026-12-24 用真实请求读过一遍，之后可用 `npm run qa:job-sources` 复查。Greenhouse / Lever 等在本产品中是 **Job Scout 的授权搜岗来源**，用于发现与整理岗位线索。它们**不是** `recruiting-site-policy.ts` 中的 `verified` 投递站点，也**不得**写成已验收的一键投递目标。

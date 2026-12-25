@@ -38,7 +38,6 @@ const emit = defineEmits<{
   record: [initial: Partial<ApplicationCreateInput>, asset: TrackerAssetTarget];
   tracker: [asset: TrackerAssetTarget];
   delivery: [file: DeliveryResumeFile];
-  resumeLoop: [resume: JobRepositoryResume];
   openChat: [];
   resumesChanged: [change: ResumeChange];
 }>();
@@ -177,7 +176,6 @@ defineExpose({ addJob: jobs.openCreate });
       @record="(initial, asset) => $emit('record', initial, asset)"
       @tracker="(asset) => $emit('tracker', asset)"
       @open="(entry) => $emit('open', entry)"
-      @resume-loop="(resume) => $emit('resumeLoop', resume)"
       @delivery="(file) => $emit('delivery', file)"
       @rename-delivery="deliveryFiles.rename"
       @remove-delivery="deliveryFiles.remove"

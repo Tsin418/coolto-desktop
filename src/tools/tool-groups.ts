@@ -48,8 +48,6 @@ const GROUPS_OF_TOOL: Record<string, readonly ToolGroup[]> = {
   prepare_application_note: ["tracker"],
 
   prepare_agent_task: ["tasks"],
-  prepare_resume_job_loop: ["tasks"],
-  prepare_mail_schedule_loop: ["tasks"],
   list_mail_connections: ["tasks"],
 };
 

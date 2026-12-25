@@ -36,7 +36,6 @@ const {
   closeSettings,
   guardNavigation,
   openSettingsAt,
-  openTaskFromSettings,
   openTasksFromSettings,
   profileDialogOpen,
   profileRequest,
@@ -203,7 +202,6 @@ function restartTour(): void {
           @restart-tour="restartTour"
           @close="closeSettings"
           @toggle-theme="toggleTheme"
-          @open-agent-task="openTaskFromSettings"
           @open-agent-tasks="openTasksFromSettings"
         />
       </Transition>

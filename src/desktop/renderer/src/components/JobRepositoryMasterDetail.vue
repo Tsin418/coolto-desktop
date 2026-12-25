@@ -51,7 +51,6 @@ const emit = defineEmits<{
   record: [initial: Partial<ApplicationCreateInput>, asset: TrackerAssetTarget];
   tracker: [asset: TrackerAssetTarget];
   open: [entry: ResumeLibraryEntry];
-  resumeLoop: [resume: JobRepositoryResume];
   delivery: [file: DeliveryResumeFile];
   renameDelivery: [title: string, note: string];
   removeDelivery: [];
@@ -137,7 +136,6 @@ function trackResume(resume: JobRepositoryResume): void {
         @open="emit('open', $event)"
         @record="recordResume(selectedResume)"
         @tracker="trackResume(selectedResume)"
-        @automate="emit('resumeLoop', selectedResume)"
         @jd="emit('jdFromResume', $event)"
         @rename="emit('renameResume', resumeSubject(selectedResume))"
         @copy="emit('copyResume', resumeSubject(selectedResume))"
