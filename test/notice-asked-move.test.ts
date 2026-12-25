@@ -77,3 +77,8 @@ test("the reply agrees to the new time or asks to keep the old one", () => {
     ["en", "agree", /new time works/u], ["en", "keep", /Could we keep/u],
   ] as const) assert.match(writeReply("confirm", lang, "short", { ...facts, moving }).body, says);
 });
+
+test("a second hour said without morning or afternoon shares the word of the first", () => {
+  const asked = readAskedMove("之前约的29号上午十点，能不能改到30号下午两点或者三点？", { now: NOW, deviceZone: "Asia/Shanghai", pasted: true });
+  assert.deepEqual(asked?.proposed.map((time) => [time.day, time.minutes]), [["2026-12-30", 840], ["2026-12-30", 900]]);
+});

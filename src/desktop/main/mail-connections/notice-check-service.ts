@@ -68,8 +68,11 @@ export class NoticeCheckService {
     const input = { now, deviceZone: this.source.deviceZone, language, receivedAt, pasted: !receivedAt } as const;
     const first = readNotice(text, input);
     // "原面试取消，请另选时间": what takes its place is read on its own.
-    const rebooked = first.update?.change === "interview_canceled" || !first.update && first.partial?.kind === "canceled"
+    const unread = !first.update && !first.partial?.kind;
+    const found = first.update?.change === "interview_canceled" || unread || !first.update && first.partial?.kind === "canceled"
       ? readRebooking(text, input) : null;
+    // Where nothing was read at first, the cancellation itself has to name the interview.
+    const rebooked = found && (!unread || /面试|面谈|\binterview/iu.test(found.quote)) ? found : null;
     // "能不能提前到上午11点？" moves nothing until the user agrees.
     const asked = !first.update && !rebooked ? readAskedMove(text, input) : null;
     const reading = rebooked ? { ...rebooked.reading, names: first.names } : first;

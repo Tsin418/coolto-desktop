@@ -57,12 +57,17 @@ export function readAskedMove(
     const split = marker.index + marker[0].length;
     // "from 11am to 2pm" is no range here; the mark keeps every position.
     const text = english ? `${plain.slice(0, split - 3)};${plain.slice(split - 2)}` : plain;
-    const all = mentions(text, { sent, bodyStart: 0 });
+    const all = mentions(text.slice(0, split) + sharedHalf(text.slice(split)), { sent, bodyStart: 0 });
     const after = all.filter((item) => item.head >= split - 2);
     const old = all.filter((item) => !after.includes(item));
     return askedFrom(old.length ? old : before, after, sentence);
   }
   return null;
+}
+
+/** "下午两点或者三点": the second hour is of the same half of the day. */
+function sharedHalf(asked: string): string {
+  return asked.replace(/(下午|晚上|上午|早上)([^或还，,。]{1,8}点半?)(或者|或|还是)(?=[0-9一二两三四五六七八九十]{1,3}点)/gu, "$1$2$3$1");
 }
 
 function askedFrom(

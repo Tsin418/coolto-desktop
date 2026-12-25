@@ -85,3 +85,11 @@ test("other words about other times arrange nothing", () => {
     "【云帆科技】如您需要取消12月28日14:00的面试，请点击链接：https://hr.yunfan.example/c",
   ]) assert.equal(readRebooking(text, { now: NOW, deviceZone: "Asia/Shanghai", pasted: true }), null, text);
 });
+
+test("the old time need not be named for the cancellation and the new time to be read", async () => {
+  const { notices, rounds } = await world(OLD);
+  const view = ready(await notices.check({ text: "【云帆科技】您好，原定的后端开发工程师面试取消，请改为 1月8日 10:00 参加视频面试。" }));
+  assert.equal(view.callOff?.why, "only");
+  await notices.save(view.update!.id);
+  assert.deepEqual(await rounds(), [[1, "canceled", "2026-12-28T06:00:00.000Z"], [2, "scheduled", "2027-01-08T02:00:00.000Z"]]);
+});
