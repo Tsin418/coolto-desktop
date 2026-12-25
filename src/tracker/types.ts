@@ -204,6 +204,8 @@ export interface ApplicationWriteProposal {
 export interface ApplicationDeleteHandle {
   id: string;
   job?: { title: string; company: string };
+  /** That job stays, because the user wrote a message for it. */
+  keptJob?: true;
 }
 
 export interface ApplicationTombstone {

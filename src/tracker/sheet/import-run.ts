@@ -3,7 +3,8 @@ import type { SheetImportItem } from "../../desktop/shared/types/sheet-batches.j
 import type { ApplicationTrackerDetail } from "../child-types.js";
 import { recordStamp } from "../record-stamp.js";
 import {
-  APPLICATION_GONE, type ApplicationCreateInput, type ApplicationRecord, type ApplicationWriteProposal,
+  APPLICATION_GONE, type ApplicationCreateInput, type ApplicationDeleteHandle, type ApplicationRecord,
+  type ApplicationWriteProposal,
 } from "../types.js";
 import type { SheetRecord } from "./plan.js";
 
@@ -15,7 +16,7 @@ export interface SheetImportPorts {
     get(id: string): Promise<ApplicationRecord>;
     list(options: { jdId: string; limit: number }): Promise<{ items: readonly ApplicationRecord[] }>;
     prepareCreate(input: ApplicationCreateInput): Handle;
-    prepareDelete(applicationId: string, brought?: string): Handle;
+    prepareDelete(applicationId: string, brought?: string): Handle & Promise<Pick<ApplicationDeleteHandle, "keptJob">>;
     executeProposal: Run;
   };
   detail(applicationId: string): Promise<ApplicationTrackerDetail>;
@@ -101,6 +102,8 @@ export interface UndoOutcome {
   /** Changed since the import, so left as they are. */
   kept: ImportedApplication[];
   failed: ImportedApplication[];
+  /** Jobs that stayed behind their deleted records, for the messages the user wrote for them. */
+  jobsKept?: number;
 }
 
 export async function undoImport(
@@ -115,8 +118,11 @@ export async function undoImport(
       // An event in the calendar of the system would stay behind without its record.
       if (await stampOf(item.id, ports) !== item.stamp || await ports.inCalendar?.(item.id)) outcome.kept.push(item);
       else {
-        await ports.applications.executeProposal((await ports.applications.prepareDelete(item.id, item.job)).id);
+        const prepared = await ports.applications.prepareDelete(item.id, item.job);
+        await ports.applications.executeProposal(prepared.id);
         outcome.removed += 1;
+        // Only a job this import brought in would have gone with it.
+        if (item.job && prepared.keptJob) outcome.jobsKept = (outcome.jobsKept ?? 0) + 1;
       }
       control.onSettled?.(item);
     } catch (reason) {

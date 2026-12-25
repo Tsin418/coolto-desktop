@@ -27,8 +27,6 @@ export const stepsMessages: Record<string, string> = {
   "等 Offer，7 天后提醒我": "Waiting for the offer: remind me in 7 days",
   "问一下 Offer 的结果": "Ask about the offer",
   "{count} 天后提醒你问结果": "You will be reminded to ask in {count} {count|day|days}",
-  "已记为通过，{count} 天后提醒你问结果。撤销会一起撤回":
-    "Marked as passed. You will be reminded to ask in {count} {count|day|days}. Undo takes back both",
   "提前记结果": "Record the result early",
   "第 {round} 轮结果": "Round {round} result",
   "我自己去提交": "I will submit it myself",
