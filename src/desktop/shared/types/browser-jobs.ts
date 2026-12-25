@@ -39,6 +39,8 @@ export type BrowserFilledField = "company" | "sourceUrl" | "location" | "rawText
 export interface BrowserPageJobView {
   title: string;
   company: string;
+  /** The page named no company; it comes from jobs saved before. */
+  companyFrom?: "saved";
   location: string;
   requirementLines: number;
   notice?: string;
@@ -84,6 +86,8 @@ export interface BrowserJobsShellApi {
   savePageJob(input: BrowserSaveJobInput): Promise<BrowserSaveJobResult>;
   /** `fresh`: false for the further jobs of one click, which the host then treats as one batch. */
   savePageJobs(input: { readId: string; urls: string[]; fresh?: boolean; again?: boolean }): Promise<BrowserSaveJobsResult>;
+  /** Ends the pages being opened in the background for a list. */
+  stopPageReads?(): Promise<void>;
   openJobInApp(jdId: string): void;
   /** Hands the form on the page to the chat, which asks for permission before it writes. */
   fillPageForm(): void;

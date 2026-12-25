@@ -169,7 +169,7 @@ function closeFromOutside(): void {
           </p>
           <JdPicture v-if="!jd" ref="pictures" v-model="form.rawText" />
         </div>
-        <JdLinkList v-if="links.length" :links="links" @saved="emit('listed')" />
+        <JdLinkList v-if="links.length" :links="links" :read-at-once="pasted" @saved="emit('listed')" />
         <JdSourceHelp
           v-else
           ref="help"
@@ -186,6 +186,7 @@ function closeFromOutside(): void {
           @choose="fillFrom(source.choose($event))"
           @toggle="source.toggle"
           @whole="fillFrom(source.takeWhole())"
+          @cancel="source.cancel()"
           @saved="emit('listed')"
           @done="emit('close')"
           @opened="leaveForBrowser"

@@ -62,6 +62,7 @@ export const BROWSER_JOBS_CHANNELS = {
   read: "browser-jobs:read",
   save: "browser-jobs:save",
   saveList: "browser-jobs:save-list",
+  stopReading: "browser-jobs:stop-reading",
   openInApp: "browser-jobs:open-in-app",
   fillForm: "browser-jobs:fill-form",
   openFrame: "browser-jobs:open-frame",

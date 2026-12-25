@@ -76,7 +76,8 @@ async function formOf(link: JobPageLink, ports: JobLinkPorts): Promise<JdFormInp
     const page = await ports.read(link.url);
     if (page.jobs) throw new Error(page.notice);
     return {
-      title: page.title || link.title, company: page.company || link.company || null, location: page.location || link.location || null,
+      // A name filled in from saved jobs gives way to the one on the list.
+      title: page.title || link.title, company: (page.companyFrom ? link.company || page.company : page.company || link.company) || null, location: page.location || link.location || null,
       rawText: page.rawText, sourceUrl: page.sourceUrl || link.url, required: page.required, preferred: page.preferred,
       sourceKind: "imported",
     };

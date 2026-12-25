@@ -1,10 +1,11 @@
 import type { JdRecord, JdSearchOptions, JdSearchResult } from "../../../api/types.js";
 import type { PageSnapshot } from "../../../browser/types.js";
+import { companyOfSite } from "../../../jd/company-of-site.js";
 import { findDuplicateJd, jobUrlKey } from "../../../jd/duplicates.js";
 import type { JdFormInput } from "../../../jd/library-types.js";
 import type { JobPage } from "../../../jd/page/job-page-types.js";
 import { jobsInOpenPage, type OpenPageJobs, type OpenPageLink, type PageLink } from "../../../jd/page/open-page.js";
-import { needsAPerson } from "../../../jd/page/page-problem.js";
+import { needsAPerson, NoJobOnPageError } from "../../../jd/page/page-problem.js";
 import { oneAtATime, saveJobLinks } from "../../../jd/page/save-job-links.js";
 import type {
   BrowserPageJobsView, BrowserSaveJobInput, BrowserSaveJobResult, BrowserSaveJobsResult,
@@ -45,8 +46,9 @@ export class BrowserJobCapture {
     const { snapshot, links } = await this.ports.readPage();
     const found = jobsInOpenPage(snapshot, links);
     const saved = await this.#saved();
-    this.#reading = { id, ...found };
-    const { job } = found;
+    const remembered = found.job && !found.job.company ? companyOfSite(found.job.sourceUrl, saved) : null;
+    const job = found.job && remembered ? { ...found.job, company: remembered, companyFrom: "saved" as const } : found.job;
+    this.#reading = { id, ...found, ...(job ? { job } : {}) };
     const twin = job && savedJob(job, saved);
     const fills = job && twin ? missingFields(job, twin) : [];
     const known = new Set(saved.map((jd) => jobUrlKey(jd.sourceUrl)));
@@ -56,6 +58,7 @@ export class BrowserJobCapture {
         // The user may have corrected the names when saving, so only the missing ones come from the page.
         title: twin?.title || job.title, company: twin?.company || job.company, location: twin?.location || job.location,
         requirementLines: linesOf(job),
+        ...(job.companyFrom && !twin?.company ? { companyFrom: job.companyFrom } : {}),
         ...(job.notice ? { notice: job.notice } : {}), ...(twin ? { saved: { jdId: twin.id, completes: saysMore(job, twin), ...(fills.length ? { fills } : {}) } } : {}),
       } } : {}),
       jobs: found.jobs.map((link) => ({
@@ -114,7 +117,9 @@ export class BrowserJobCapture {
         // A site that asks for a sign-in or a check is not asked again and again.
         if (closed.has(host)) throw closed.get(host);
         return this.ports.readLink(url).catch((error: unknown) => {
-          if (needsAPerson(error)) closed.set(host, error);
+          // One page that stayed empty in the background says nothing about the others of its site.
+          const onlyThisPage = error instanceof NoJobOnPageError && error.problem === "script";
+          if (needsAPerson(error) && !onlyThisPage) closed.set(host, error);
           throw error;
         });
       },

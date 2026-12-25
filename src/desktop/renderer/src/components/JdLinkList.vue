@@ -1,15 +1,19 @@
 <script setup lang="ts">
 /** Several pasted links: what was read from each, and which of them to keep. */
 import { Globe, Link2 } from "@lucide/vue";
+import { onMounted } from "vue";
 
 import { MAX_PASTED_LINKS } from "../../../../jd/page/link-list";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { useJdLinks, type LinkRow } from "../job-assets/use-jd-links";
+import { OPENING_IN_BACKGROUND } from "../job-assets/use-job-page-opening";
 import { desktopApi } from "../lib/desktop-api";
 
-const props = defineProps<{ links: readonly string[] }>();
+/** `readAtOnce`: the links were pasted as a whole, so nothing is left for the user to start. */
+const props = defineProps<{ links: readonly string[]; readAtOnce?: boolean }>();
 const emit = defineEmits<{ saved: [] }>();
-const { rows, chosen, waiting, unticked, reading, saving, result, read, toggle, save } = useJdLinks(() => props.links, () => emit("saved"));
+const { rows, chosen, waiting, unticked, reading, saving, result, opening, read, cancel, toggle, save } = useJdLinks(() => props.links, () => emit("saved"));
+onMounted(() => { if (props.readAtOnce) void read(); });
 
 const nameOf = (row: LinkRow) => row.state === "unread" || !row.page?.title ? row.url
   : [row.page.title, row.page.company, row.page.location].filter(Boolean).join(" · ");
@@ -24,8 +28,10 @@ const STATES: Partial<Record<LinkRow["state"], string>> = { reading: "正在读�
       <li v-for="row in rows" :key="row.url" class="jd-batch-row">
         <input type="checkbox" :checked="row.state === 'read' && !unticked.has(row.url)" :disabled="saving || row.state !== 'read'"
           :aria-label="$tf('选中“{title}”', { title: nameOf(row) })" @change="toggle(row.url)" />
-        <span class="jd-link-text" :title="row.url">{{ nameOf(row) }}<small v-if="row.reason">{{ row.reason }}</small></span>
-        <span v-if="STATES[row.state]" class="jd-batch-state">{{ $t(STATES[row.state]!) }}</span>
+        <span class="jd-link-text" :title="row.url">{{ nameOf(row) }}<small v-if="row.reason">{{ row.reason }}</small>
+          <small v-else-if="row.page?.companyFrom">{{ $t('公司是按你之前存的岗位填的，请核对。') }}</small></span>
+        <span v-if="row.state === 'reading' && opening.has(row.url)" class="jd-batch-state">{{ $t('后台打开中…') }}</span>
+        <span v-else-if="STATES[row.state]" class="jd-batch-state">{{ $t(STATES[row.state]!) }}</span>
         <span v-else-if="row.reason" class="jd-batch-state failed">{{ row.state === 'unread' ? $t('没读成') : $t('没有存上') }}</span>
         <button v-if="row.state === 'unread'" class="secondary-button icon-label jd-link-open" type="button" data-testid="open-link"
           :aria-label="$tf('在内置浏览器打开 {url}', { url: row.url })" @click="openPresentedBrowser(desktopApi, { url: row.url })">
@@ -33,7 +39,9 @@ const STATES: Partial<Record<LinkRow["state"], string>> = { reading: "正在读�
         </button>
       </li>
     </ul>
+    <p v-if="reading && opening.size" class="jd-page-note" role="status">{{ $t(OPENING_IN_BACKGROUND) }}</p>
     <div class="jd-batch-actions">
+      <button v-if="reading" class="secondary-button" type="button" data-testid="cancel-links" @click="cancel">{{ $t('取消读取') }}</button>
       <button v-if="waiting.length" class="secondary-button icon-label" type="button" :disabled="reading || saving" data-testid="read-links" @click="read">
         <Link2 :size="14" aria-hidden="true" />{{ reading ? $t('正在读取…') : $tf('读取 {count} 个链接', { count: waiting.length }) }}
       </button>

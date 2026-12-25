@@ -1,10 +1,13 @@
 import { ipcRenderer } from "electron";
 
+import { subscribeIpc } from "./ipc-helpers.js";
 import type { JobAssetsDesktopApi } from "../shared/types/job-assets.js";
 
 export const jobAssetsPreloadApi: JobAssetsDesktopApi = {
   get: () => ipcRenderer.invoke("job-assets:get"),
   readJobPage: (url) => ipcRenderer.invoke("job-assets:read-job-page", url),
+  stopReadingJobPages: () => ipcRenderer.invoke("job-assets:stop-reading-job-pages"),
+  onJobPageOpening: (listener) => subscribeIpc("job-assets:job-page-opening", listener),
   pastedSource: (text) => ipcRenderer.invoke("job-assets:pasted-source", text),
   prepareJdCreate: (input) => ipcRenderer.invoke("job-assets:prepare-jd-create", input),
   prepareJdUpdate: (input) => ipcRenderer.invoke("job-assets:prepare-jd-update", input),

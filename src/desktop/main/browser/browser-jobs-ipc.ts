@@ -4,6 +4,7 @@ import type { ApplyDraft } from "../../../apply/apply-types.js";
 import { referralFor, companyReferral, type ReferredRecord } from "../../../apply/referral.js";
 import { readJobPage } from "../../../jd/page/read-job-page.js";
 import type { BrowserSaveJobInput } from "../../shared/types/browser-jobs.js";
+import type { JobPageReading } from "../jd-library/job-page-reading.js";
 import { appliedNames } from "./browser-applied-names.js";
 import { resumeForJob, type JobOfPages, type ResumeOfJob } from "./browser-current-job.js";
 import { jobsToApplyTo } from "./browser-home-jobs.js";
@@ -16,6 +17,7 @@ import type { BrowserWindowManager } from "./browser-window-manager.js";
 const MAX_NAME = 300;
 const CLICK_MS = 3_000;
 const MAX_SELECTED = 100;
+const PLAIN: JobPageReading = { read: (url) => readJobPage(url), stop: () => undefined };
 
 interface LibrarySources {
   jds: JobLibrary;
@@ -26,11 +28,11 @@ interface LibrarySources {
 type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "forms" | "abortFill">;
 
 export function registerBrowserJobsIpc(
-  ipcMain: IpcMain, manager: JobsHost, library: () => Promise<JobLibrary>, saved: () => void = () => undefined,
+  ipcMain: IpcMain, manager: JobsHost, library: () => Promise<JobLibrary>, saved: () => void = () => undefined, pages: JobPageReading = PLAIN,
 ): void {
   const C = BROWSER_JOBS_CHANNELS;
   const capture = new BrowserJobCapture({
-    readPage: () => manager.readOpenPage(), readLink: (url) => readJobPage(url), library,
+    readPage: () => manager.readOpenPage(), readLink: (url) => pages.read(url), library,
   });
   const handle = (channel: string, run: (input: unknown) => Promise<unknown>): void => {
     ipcMain.removeHandler(channel);
@@ -42,7 +44,15 @@ export function registerBrowserJobsIpc(
   handle(C.read, () => capture.read());
   // A list can fail half way, so what was saved before is told as well.
   handle(C.save, (input) => capture.saveJob(parseJob(input)).finally(saved));
-  handle(C.saveList, (input) => capture.saveJobs(parseList(input)).finally(saved));
+  // Closing the browser window ends the reading of the pages it asked for.
+  handle(C.saveList, (input) => {
+    const list = parseList(input);
+    const shell = manager.shellWebContents();
+    const stop = () => pages.stop();
+    shell?.once("destroyed", stop);
+    return capture.saveJobs(list).finally(() => { shell?.removeListener("destroyed", stop); saved(); });
+  });
+  handle(C.stopReading, async () => pages.stop());
   const on = (channel: string, run: (input: unknown) => void): void => {
     ipcMain.removeAllListeners(channel);
     ipcMain.on(channel, (event, input: unknown) => { if (event.sender === manager.shellWebContents()) run(input); });

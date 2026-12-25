@@ -193,3 +193,16 @@ test("one text for two cities is two jobs, and one text on two sites is one", as
   assert.equal((await capture.read()).job?.saved?.completes, false);
   assert.equal(saved.length, 2);
 });
+
+test("a page that stayed empty in the background does not keep the other pages of its site from being read", async () => {
+  const asked: string[] = [];
+  const { capture } = setup({ snapshot: snapshot({ url: `${SITE}/search?q=x`, title: "搜索结果", headings: [], text: "搜索结果" }), links: LIST }, async (url) => {
+    asked.push(url);
+    throw new NoJobOnPageError("script", { url, title: "", text: "" });
+  });
+  const view = await capture.read();
+  const urls = [1001, 1002, 1003, 1004].map((id) => `${SITE}/job/${id}.html`);
+  const { items } = await capture.saveJobs({ readId: view.readId, urls });
+  assert.deepEqual(items.map(({ state }) => state), ["card", "card", "card", "card"]);
+  assert.equal(asked.length, 4);
+});

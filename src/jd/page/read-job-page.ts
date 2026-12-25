@@ -163,7 +163,7 @@ function siteOf(url: URL): string {
 }
 
 /** The address the user gave, unless it was only a short form of another site's address. */
-function linkOf(asked: URL, final: URL): string {
+export function linkOf(asked: URL, final: URL): string {
   const same = asked.hostname.replace(/^www\./u, "") === final.hostname.replace(/^www\./u, "");
   const kept = new URL(same && asked.pathname.length > 1 ? asked : final);
   if (!same && asked.hash && !kept.hash) kept.hash = asked.hash;
