@@ -10,8 +10,9 @@ import {
   watch,
 } from "vue";
 
-import type { DialogSelectOption } from "./dialog-select-types";
+import { matchingOptions, type DialogSelectOption } from "./dialog-select-types";
 import { useAnchoredPopoverPosition } from "../composables/use-anchored-popover-position";
+import { isImeComposing } from "../lib/ime-keyboard";
 
 const props = withDefaults(defineProps<{
   modelValue: string;
@@ -21,6 +22,8 @@ const props = withDefaults(defineProps<{
   describedBy?: string | undefined;
   ariaLabel?: string;
   placeholder?: string;
+  /** For long lists: a field above the options to narrow them, with this hint in it. */
+  filter?: string | undefined;
 }>(), {
   placeholder: "",
 });
@@ -37,6 +40,9 @@ const focusedIndex = ref(-1);
 const byKey = ref(false);
 const listId = useId();
 
+const typed = ref("");
+const shown = computed(() => props.filter ? matchingOptions(props.options, typed.value) : props.options);
+const filterField = ref<HTMLInputElement>();
 const selected = computed(() => props.options.find((option) => option.value === props.modelValue));
 const triggerLabel = computed(() => selected.value?.label ?? props.placeholder);
 
@@ -49,6 +55,7 @@ watch(() => props.options, () => {
   if (!open.value) return;
   void nextTick(syncPosition);
 });
+watch(typed, () => { focusedIndex.value = shown.value.findIndex((option) => !option.disabled); }, { flush: "sync" });
 
 function onPointerDown(event: PointerEvent): void {
   if (!open.value || !event.isTrusted) return;
@@ -65,11 +72,14 @@ async function toggle(): Promise<void> {
     focusedIndex.value = -1;
     return;
   }
-  const current = props.options.findIndex((option) => option.value === props.modelValue);
-  focusedIndex.value = current >= 0 ? current : props.options.findIndex((option) => !option.disabled);
-  await nextTick();
+  typed.value = "";
+  const current = shown.value.findIndex((option) => option.value === props.modelValue);
+  focusedIndex.value = current >= 0 ? current : shown.value.findIndex((option) => !option.disabled);
   await nextTick();
   syncPosition();
+  // Out of sight and as long as all its choices until it has its place: nothing to focus or scroll before.
+  await nextTick();
+  filterField.value?.focus({ preventScroll: true });
   scrollFocusedIntoView();
 }
 
@@ -86,12 +96,12 @@ function pick(value: string): void {
 
 function moveFocus(delta: number): void {
   byKey.value = true;
-  const total = props.options.length;
+  const total = shown.value.length;
   if (!total) return;
   let index = focusedIndex.value < 0 ? 0 : focusedIndex.value;
   for (let step = 0; step < total; step += 1) {
     index = (index + delta + total) % total;
-    if (!props.options[index]?.disabled) break;
+    if (!shown.value[index]?.disabled) break;
   }
   focusedIndex.value = index;
   scrollFocusedIntoView();
@@ -117,8 +127,12 @@ function onTriggerKeydown(event: KeyboardEvent): void {
 }
 
 function onListKeydown(event: KeyboardEvent): void {
+  // Typing pinyin uses Enter and the arrows; a space, Home and End belong to the words.
+  const typing = Boolean(filterField.value) && event.target === filterField.value;
+  if (isImeComposing(event) || typing && [" ", "Home", "End"].includes(event.key)) return;
   if (event.key === "Tab") {
-    close(false);
+    // From the field in the menu, Tab goes on from where the select stands in the dialog.
+    close(typing);
     return;
   }
   if (event.key === "Escape") {
@@ -140,15 +154,15 @@ function onListKeydown(event: KeyboardEvent): void {
   if (event.key === "Home") {
     event.preventDefault();
     byKey.value = true;
-    focusedIndex.value = props.options.findIndex((option) => !option.disabled);
+    focusedIndex.value = shown.value.findIndex((option) => !option.disabled);
     scrollFocusedIntoView();
     return;
   }
   if (event.key === "End") {
     event.preventDefault();
     byKey.value = true;
-    for (let index = props.options.length - 1; index >= 0; index -= 1) {
-      if (!props.options[index]?.disabled) {
+    for (let index = shown.value.length - 1; index >= 0; index -= 1) {
+      if (!shown.value[index]?.disabled) {
         focusedIndex.value = index;
         break;
       }
@@ -158,7 +172,7 @@ function onListKeydown(event: KeyboardEvent): void {
   }
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
-    if (focusedIndex.value >= 0) pick(props.options[focusedIndex.value]!.value);
+    if (focusedIndex.value >= 0) pick(shown.value[focusedIndex.value]!.value);
   }
 }
 </script>
@@ -198,8 +212,12 @@ function onListKeydown(event: KeyboardEvent): void {
         tabindex="-1"
         @keydown="onListKeydown"
       >
+        <li v-if="filter" class="dialog-select-filter" role="presentation">
+          <input ref="filterField" v-model="typed" type="search" :placeholder="filter" :aria-label="filter" :aria-controls="listId"
+            :aria-activedescendant="focusedIndex >= 0 ? `${listId}-${focusedIndex}` : undefined">
+        </li>
         <li
-          v-for="(option, index) in options"
+          v-for="(option, index) in shown"
           :id="`${listId}-${index}`"
           :key="`${option.value}-${index}`"
           role="option"

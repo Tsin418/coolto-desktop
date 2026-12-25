@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Info, TriangleAlert } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
 import type { NoticeCheckView } from "@desktop/types";
 import { approvalFieldValue } from "../app/approval-field-value";
@@ -51,15 +51,12 @@ const FILTER_FROM = 9;
 
 const found = computed(() => props.view.recognized ? props.view : props.view.manual);
 const manual = computed(() => props.view.manual);
-const filter = ref("");
-const applications = computed(() => {
-  const words = filter.value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
-  return (found.value?.applications ?? []).filter((item) => item.id === props.choice ||
-    words.every((word) => `${item.companyName} ${item.roleName}`.toLowerCase().includes(word)));
-});
+const unnamed = computed(() => props.choice === NEW_APPLICATION && !(props.companyName.trim() && props.roleName.trim()));
+const stillToDo = computed(() => !props.choice ? "对照原文选好投递、填上时间，就能保存。"
+  : unnamed.value ? "对照原文填上公司、岗位和时间，就能保存。" : "对照原文在下面填上时间，就能保存。");
 const options = computed(() => [
-  ...applications.value.map((item) => ({ value: item.id, label: `${item.companyName} · ${item.roleName}` })),
-  { value: NEW_APPLICATION, label: translate("还没有记录，添加一条投递") },
+  ...(found.value?.applications ?? []).map((item) => ({ value: item.id, label: `${item.companyName} · ${item.roleName}` })),
+  { value: NEW_APPLICATION, label: translate("还没有记录，添加一条投递"), always: true },
 ]);
 </script>
 
@@ -68,18 +65,16 @@ const options = computed(() => [
     <Info :size="15" aria-hidden="true" /><span>{{ $t(DOUBTS[view.doubt]) }}</span>
   </p>
   <section v-else class="notice-result">
-    <p v-if="manual" role="status">{{ $t(REASONS[manual.doubt]) }} {{ $t('对照原文在下面填上时间，就能保存。') }}</p>
+    <p v-if="manual" role="status">{{ $t(REASONS[manual.doubt]) }} {{ $t(stillToDo) }}</p>
     <p v-else role="status">{{ $t('认出了下面的内容，请对照原文核对。') }}</p>
     <ul v-if="view.recognized && view.update?.warnings.length" class="approval-notes">
       <li v-for="warning in view.update.warnings" :key="warning">
         <TriangleAlert :size="14" aria-hidden="true" /><span>{{ $t(warning) }}</span></li>
     </ul>
-    <label v-if="(found?.applications.length ?? 0) >= FILTER_FROM"><span>{{ $t('筛选投递') }}</span>
-      <input v-model="filter" type="search" :disabled="disabled" data-testid="notice-filter"
-        :placeholder="$t('输入公司或岗位名')"></label>
     <label><span>{{ $t('哪一条投递') }}</span>
       <DialogSelect :model-value="choice" :options="options" :disabled="disabled" :aria-label="$t('哪一条投递')"
-        :placeholder="$t('选一条投递')" @update:model-value="$emit('choose', $event)" /></label>
+        :placeholder="$t('选一条投递')" :filter="options.length >= FILTER_FROM ? $t('输入公司或岗位名') : undefined"
+        @update:model-value="$emit('choose', $event)" /></label>
     <div v-if="choice === NEW_APPLICATION" class="loop-two-column">
       <label><span>{{ $t('公司') }}</span>
         <input :value="companyName" maxlength="200" :disabled="disabled" data-testid="notice-company"
@@ -88,7 +83,7 @@ const options = computed(() => [
         <input :value="roleName" maxlength="200" :disabled="disabled" data-testid="notice-role"
           @input="$emit('rename', 'roleName', ($event.target as HTMLInputElement).value)"></label>
     </div>
-    <p v-if="choice === NEW_APPLICATION && !(companyName.trim() && roleName.trim())">{{ $t('填上公司和岗位名就能保存') }}</p>
+    <p v-if="unnamed && !manual">{{ $t('填上公司和岗位名就能保存') }}</p>
     <NoticeManualTime v-if="manual" :manual="manual" :as="manualAs" :at="manualAt" :disabled="disabled"
       @time="(field, value) => $emit('time', field, value)" />
     <template v-if="view.recognized">

@@ -71,6 +71,27 @@
   box-shadow: var(--shadow-menu);
 }
 
+.dialog-select-filter {
+  position: sticky;
+  top: -5px;
+  z-index: 1;
+  margin: -5px -5px 4px;
+  padding: 6px 6px 5px;
+  background: var(--bg);
+}
+
+.dialog-select-filter input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
 .dialog-select-option {
   width: 100%;
   min-height: 36px;
