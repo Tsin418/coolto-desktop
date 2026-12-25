@@ -2,6 +2,7 @@
  * How a posting wants to be answered: the address, the wording of the subject and of the file
  * name, and the last day. Read by rules on this computer; what is not said clearly stays empty.
  */
+import { readShortLine } from "../jd/posting-short-line.js";
 import { plainTimeText, readMailTimes } from "../inbox-signals/mail-times.js";
 import { factsOf, namesPay } from "../jd/posting-vocabulary.js";
 import type { PostingDelivery } from "./apply-types.js";
@@ -32,9 +33,9 @@ export function emailsInPosting(rawText: string): string[] {
 export function payInPosting(rawText: string): string | null {
   for (const line of rawText.normalize("NFKC").replace(/[^\S\n]{2,}/gu, " ").split("\n").slice(0, 400)) {
     const labelled = /薪|待遇|工资|\b(?:pay|salary|compensation)\b/iu.test(line);
-    if (!namesPay(line) || (!labelled && line.length > 60)) continue;
+    if (!namesPay(line) || (!labelled && line.length > 60 && !readShortLine(line)?.pay)) continue;
     const pay = factsOf(line).find(namesPay)?.replace(/^(?:月薪|年薪|薪资|薪酬)\s*[:：]?\s*/u, "").trim();
-    if (pay && (labelled || /k|薪|面议|月|年|天|时|[$£€]/iu.test(pay))) return pay;
+    if (pay && (labelled || /k|薪|面议|月|年|天|时|[$£€]/iu.test(pay) || readShortLine(line)?.pay)) return pay;
   }
   return null;
 }

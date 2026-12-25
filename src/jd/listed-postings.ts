@@ -6,7 +6,7 @@ import { entryEmployer } from "./posting-employer.js";
 import { ASKED, hasBullet, withoutBullet } from "./posting-lines.js";
 import { isRoleName, withoutFacts, ZH_PLACES } from "./posting-vocabulary.js";
 import { hasRequirementSections } from "./requirement-lines.js";
-import type { PostingPart } from "./several-postings.js";
+import { sharedOf, type PostingPart } from "./several-postings.js";
 
 const HEADING = /^[\s【\[📢🔥✨]*(?:本次|现)?(?:招聘|在招|开放|招募|热招|实习|校招)(?:的)?(?:岗位|职位)(?:如下|列表|包括|有)?\s*[】\]]?\s*[:：]?\s*|^(?:open (?:roles|positions)|we(?:'re| are) hiring)\s*[:：]\s*/iu;
 /** How to apply, which holds for every job of the list. */
@@ -49,7 +49,7 @@ function partsOf(lines: readonly string[], entries: readonly Entry[], heading: n
   const closing = lines.findIndex((line, at) => at > last && APPLY.test(line));
   const end = closing < 0 ? lines.length : closing;
   const above = lines.slice(0, heading < 0 ? first : heading).join("\n").trim();
-  const shared = above.length <= SHARED_LENGTH ? above : "";
+  const shared = above.length <= SHARED_LENGTH ? sharedOf(above) : "";
   const below = lines.slice(end).join("\n").trim();
   return entries.map(({ at, title, place, employer }, index) => {
     const own = lines.slice(at, entries[index + 1]?.at ?? end).join("\n").trim();

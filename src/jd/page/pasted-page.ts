@@ -4,7 +4,7 @@
  * on this computer; what is not clear stays empty.
  */
 import { payInPosting } from "../../apply/posting-delivery.js";
-import { isPageButton, headingKind } from "../posting-vocabulary.js";
+import { isPageButton, isRoleName, headingKind } from "../posting-vocabulary.js";
 import { isOtherJobsHeading, splitPostings } from "../several-postings.js";
 import { simplified } from "../posting-traditional.js";
 import { pastedNames } from "./pasted-page-names.js";
@@ -42,7 +42,7 @@ export function isDescriptionHeading(line: string): boolean {
 export function readPastedPage(text: string): PastedJob | undefined {
   const lines = text.replace(/\r\n?/gu, "\n").replace(/[\u00a0\u3000]/gu, " ").replace(/[\u200b-\u200d\ufeff]/gu, "")
     .split("\n").map((line) => line.trim()).filter(Boolean);
-  const start = lines.findIndex((line, index) => isDescriptionHeading(line) && !isTab(lines, index));
+  const start = lines.findIndex((line, index) => isDescriptionHeading(line) && !isTab(lines, index) && !isPageTitle(lines, index));
   if (start < 0) return undefined;
   const closedAt = lines.findIndex((line, index) => index < start && line.length <= 60 && CLOSED.test(simplified(line)));
   // Below a closed job, what is described after "other jobs" is another one.
@@ -64,6 +64,13 @@ export function readPastedPage(text: string): PastedJob | undefined {
     rawText, title: names.title, company: names.company, location: names.location,
     ...(closedAt < 0 ? {} : { closed: lines[closedAt]! }),
   };
+}
+
+/** "职位详情" above the name of the job heads the page, not its description. */
+function isPageTitle(lines: readonly string[], at: number): boolean {
+  if (headingKind(lines[at]!.split(/[:：]/u)[0]!) !== "container") return false;
+  const next = lines.findIndex((line, index) => index > at && isDescriptionHeading(line));
+  return next > at && lines.slice(at + 1, Math.min(next, at + 6)).some((line) => isRoleName(line));
 }
 
 /** The tabs above a job name its parts again; no text follows such a name. */

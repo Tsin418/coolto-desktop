@@ -1,7 +1,9 @@
 /** A text that holds several jobs, each with its own name and its own requirements. */
 import { listedPostings } from "./listed-postings.js";
+import { belongsToAJob, messagePostings } from "./message-postings.js";
 import { titleOnLine } from "./posting-identity.js";
 import { ASKED } from "./posting-lines.js";
+import { readShortLine } from "./posting-short-line.js";
 import { hasRequirementSections, splitRequirementLines } from "./requirement-lines.js";
 
 export interface PostingPart {
@@ -31,6 +33,8 @@ export function splitPostings(rawText: string): PostingPart[] {
   const all = rawText.replace(/\r\n?/gu, "\n").split("\n");
   const end = all.findIndex(isOtherJobsHeading);
   const lines = (end < 0 ? all : all.slice(0, end)).filter((line, at, kept) => line.trim() || kept[at - 1]?.trim());
+  const sent = messagePostings(lines);
+  if (sent.length) return sent;
   const described = describedPostings(lines);
   return described.length ? described : listedPostings(lines);
 }
@@ -57,13 +61,19 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
   const above = lines.slice(0, start).join("\n").trim();
   // Duties and requirements above the first name are a job whose name was not recognized. It must
   // neither get lost nor lend its requirements to the others.
-  const unnamed = new Set(described.slice(0, start).filter((at) => at < start)).size > 1;
-  const shared = !unnamed && above.length <= MAX_SHARED_LENGTH ? above : "";
+  const unnamed = new Set(described.slice(0, start).filter((at) => at < start)).size > 1
+    || lines.slice(0, start).some((line) => Boolean(readShortLine(line)));
+  // Pay, a link or a job's name above the first job is not something all of them share.
+  const shared = !unnamed && above.length <= MAX_SHARED_LENGTH ? sharedOf(above) : "";
   const owns = jobs.map(({ at }, index) => lines.slice(at, jobs[index + 1]?.at).join("\n").trim());
   const below = saidBelowAll(owns);
   const parts = jobs.map(({ title }, index) => ({ title,
     text: [shared, owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
   return [...(unnamed ? [{ title: firstLine(above), text: above }] : []), ...parts].slice(0, MAX_PARTS);
+}
+
+export function sharedOf(above: string): string {
+  return above.split("\n").filter((line) => !belongsToAJob(line)).join("\n").trim();
 }
 
 /** How to apply, written once under the last job: it holds for all of them unless a job says its own. */

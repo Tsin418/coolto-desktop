@@ -3,6 +3,7 @@ import { payInPosting } from "../../apply/posting-delivery.js";
 import { legalCompanyName } from "../posting-employer.js";
 import { labelledCompany, titleOnLine } from "../posting-identity.js";
 import { englishPlace } from "../posting-place-en.js";
+import { signedEmployer } from "../posting-signature.js";
 import {
   factsOf, headingKind, isPageButton, isRoleName, namesPay, withoutFacts, ZH_PLACES,
 } from "../posting-vocabulary.js";
@@ -38,7 +39,7 @@ export function pastedNames(lines: readonly string[], start: number, end: number
   const titled = titleIn(lines, start);
   const head = lines.slice(titled?.at ?? Math.max(0, start - HEAD_LINES), start);
   const title = titled?.title ?? "";
-  const company = companyIn(lines, own, head, titled?.at, title) || signedBelow(lines) || "";
+  const company = companyIn(lines, own, head, titled?.at, title) || signedBelow(lines) || signedEmployer(lines) || "";
   return { title, titleAt: titled?.at, company, location: placeIn(head), pay: payIn(head, own.slice(start)) };
 }
 
