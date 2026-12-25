@@ -10,7 +10,7 @@ import { fieldNames } from "./filled-fields";
 const props = defineProps<{ jobs: ReturnType<typeof usePageJobs> }>();
 const emit = defineEmits<{ openJob: [jdId: string]; analyze: []; close: [] }>();
 const { busy, view, form, message, savedJob, listing, progress, added } = props.jobs;
-const fills = computed(() => added.value.length || message.value ? [] : view.value?.job?.saved?.fills ?? []);
+const fills = computed(() => added.value.length ? [] : view.value?.job?.saved?.fills ?? []);
 
 const panel = useTemplateRef<HTMLElement>("panel");
 const titleInput = useTemplateRef<HTMLInputElement>("titleInput");

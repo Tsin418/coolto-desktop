@@ -29,7 +29,7 @@ async function save(): Promise<void> {
   <form class="apply-company" data-testid="apply-link" @submit.prevent="save">
     <label :for="id">{{ $t('这个岗位没有申请页网址。粘贴在这里，或换一种投递方式。') }}</label>
     <div class="apply-row">
-      <input :id="id" v-model="link" type="text" inputmode="url" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="https://" />
+      <input :id="id" v-model="link" @input="error = ''" type="text" inputmode="url" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="https://" />
       <button class="secondary-button" type="submit" :disabled="saving || !link.trim()">{{ $t('保存网址') }}</button>
     </div>
     <p v-if="error" class="form-error" role="alert">{{ $t(error) }}</p>
