@@ -29,6 +29,9 @@ export const AI_INTERVIEW = /AI\s*(?:视频)?(?:面试|初面|面)|智能面试|
 const REJECTED = new RegExp([
   "遗憾.{0,40}(?:[未没无]|不[能再予合匹符]|差距|[招已]满|停止|关闭|其他(?:候选|人选))|[未没]能(?:够)?(?:进入|通过|入选)|(?:未|没有|没)通过(?:本次|此次|我司|我们的|简历|初|面试|笔试|测评|筛选|评估|审核|，|$)|(?:经历|背景|岗位|职位|需求|要求).{0,12}(?:暂不|不太?)(?:匹配|合适|符合)|不予录用",
   "\\bunfortunately\\b.{0,120}\\b(?:not|unable|cannot|other candidates|closed|filled)\\b|\\bregret to inform\\b|\\bnot (?:be )?(?:mov(?:e|ing)|proceed(?:ing)?) (?:forward|ahead|with)\\b|\\bdecided (?:not to|to (?:move|go) (?:forward|ahead) with other)\\b|\\b(?:with|pursue|selected|chosen) other candidates\\b",
+  "\\b(?:your application\\b.{0,60}|you (?:have |were )?(?:not )?(?:been )?)(?:unsuccessful|not (?:been )?successful)\\b",
+  "\\b(?:won['’]t|will not|not) be (?:moving forward|proceeding|progressing (?:with )?your|taking your application (?:any )?(?:further|forward))\\b|\\bwon['’]t (?:move forward|proceed|progress)\\b",
+  "\\b(?:unable|not (?:be )?(?:able|in a position)) to offer you (?:the|this|a) (?:position|role|job)\\b|\\b(?:position|role|vacancy) has (?:now |already )?been filled\\b",
 ].join("|"), "iu");
 /** "暂不考虑录用您", but not "未录用者不另行通知", a rule for everybody. */
 const NOT_HIRED = /(?<!视为|视作|即|即为|表示|代表)(?:未|没有?|无法|不能|不予|不会|不再|不拟|暂不|不考虑|难以)(?:能够?|被|予以?|以|获得?|得到|考虑|打算|继续|最终|正式|再|给予|我司|我们|公司|对[您你])*(?:录用|录取|聘用)(?=[您你为了，,。！!；;\s]|担任|$)/u;
