@@ -5,6 +5,7 @@
 import type { HtmlPage } from "../../net/html-page.js";
 import { splitHiring, writesForSomebody } from "../posting-employer.js";
 import { labelledCompany, readJdTextHints } from "../posting-identity.js";
+import { NOT_THE_EMPLOYER } from "../posting-signature.js";
 import { englishPlace } from "../posting-place-en.js";
 import { headingKind, isPageButton, isRoleName, withoutFacts, ZH_PLACES } from "../posting-vocabulary.js";
 import { stated, type StructuredPosting } from "./page-structured.js";
@@ -13,8 +14,6 @@ export interface PageNames { title?: string; company?: string; location?: string
 
 /** Names of sections and sites, never of one job. */
 const SECTION = /^(?:(?:our |all |current |open |available |latest )*(?:careers?|jobs?|vacanc(?:y|ies)|openings?|positions?|roles?|opportunit(?:y|ies)|job (?:details?|search|openings?|description))(?: at .*)?|(?:join|work with|about) (?:us|our team)|we(?:'|’)re hiring.*|(?:社会|校园|实习生?|人才|全部|在招|热招)*(?:招聘|职位|岗位)(?:详情|信息|列表|官网|中心|搜索)?|加入我们|诚聘英才|人才招聘|职位列表|home|search results?)$/iu;
-/** Software that career pages run on, and sites that show the jobs of others. */
-const NOT_THE_EMPLOYER = /greenhouse|\blever\b|workday|ashby|smartrecruiters|bamboohr|workable|teamtailor|personio|recruitee|icims|jobvite|taleo|successfactors|breezy|moka|北森|beisen|飞书|feishu|linkedin|indeed|glassdoor|monster|ziprecruiter|stepstone|totaljobs|直聘|智联|前程无忧|51job|猎聘|拉勾|脉脉|58同城|实习僧|应届生|牛客|招聘网|人才网|人才市场|求职|\bjobs?\b|talent ?(?:pool|hub|network)|recruit/iu;
 const SITE_WORDS = /(?:官方|正在|诚)?(?:社会|校园|人才)?招聘(?:官网|网站|平台|中心|信息|主页)?$|(?:招聘)?官(?:方)?网(?:站)?$|^(?:加入|关于)|(?:'s|’s)? (?:careers?|jobs?|hiring|recruitment|vacancies)(?: (?:page|site|portal))?$|^(?:careers?|jobs?|working|work) (?:at|with) |(?: company)? logo$|^at /giu;
 
 export function squeeze(value: string): string {

@@ -42,6 +42,10 @@
 .jd-source-choices button:hover:not(:disabled) { background: var(--surface-strong); }
 .jd-source-choices button[aria-pressed="true"] { background: var(--surface-strong); font-weight: 600; }
 
+.jd-parts { max-height: 260px; }
+.jd-parts em { color: var(--text); font-style: normal; }
+.jd-part-link { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 .jd-form-extract {
   min-height: 32px;
   align-self: flex-start;

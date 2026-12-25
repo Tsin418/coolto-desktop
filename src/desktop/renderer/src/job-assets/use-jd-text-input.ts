@@ -20,6 +20,8 @@ export function useJdTextInput(options: {
   titleInput: Ref<Focusable | null | undefined>;
   companyInput: Ref<Focusable | null | undefined>;
   saveButton: Ref<Focusable | null | undefined>;
+  /** Holds the list of several jobs with its own save button. */
+  help: Ref<Focusable | null | undefined>;
 }) {
   const { form, typed, source, editing, pictures } = options;
   /** The whole page, while only the job taken out of it is in the box. */
@@ -52,17 +54,18 @@ export function useJdTextInput(options: {
   async function focusNext(): Promise<void> {
     await nextTick();
     if (!form.value.rawText.trim()) options.textInput.value?.focus();
+    else if (source.choices.value.length && source.chosen.value === undefined) options.help.value?.focus();
     else if (!form.value.title.trim()) options.titleInput.value?.focus();
     else if (!form.value.company.trim()) options.companyInput.value?.focus();
     else options.saveButton.value?.focus();
   }
 
   /** The button that was pressed is gone or disabled afterwards, so the cursor goes on to what is next. */
-  async function fillFrom(action: Promise<void>): Promise<void> {
+  async function fillFrom(action: Promise<void> | void): Promise<void> {
     await action;
     await nextTick();
     if (source.choices.value.length && source.chosen.value === undefined) return;
-    if (form.value.rawText.trim()) (form.value.title.trim() ? options.saveButton : options.titleInput).value?.focus();
+    if (form.value.rawText.trim()) await focusNext();
   }
 
   /** After a whole posting is pasted, the cursor waits in the first name the text did not state. */
@@ -84,7 +87,8 @@ export function useJdTextInput(options: {
     if (seed?.fields && form.value.rawText.trim() === pasted.replace(/\r\n?/gu, "\n").trim()) apply(seed);
     if (!form.value.rawText.trim()) return;
     await nextTick();
-    if (!form.value.title.trim()) options.titleInput.value?.focus();
+    if (source.choices.value.length) options.help.value?.focus();
+    else if (!form.value.title.trim()) options.titleInput.value?.focus();
     else if (!form.value.company.trim()) options.companyInput.value?.focus();
   }
 

@@ -20,6 +20,7 @@ import { jdSourceLabel } from "../job-assets/jd-source-label";
 import { desktopApi } from "../lib/desktop-api";
 import { resumeHostLabel } from "../resume-workspace/resume-host-label";
 import { belowStandardReasons } from "../resume-workspace/resume-quality-mark";
+import AddCompanyButton from "./AddCompanyButton.vue";
 import JobRepositoryApplicationList from "./JobRepositoryApplicationList.vue";
 import JobRepositoryJdActions from "./JobRepositoryJdActions.vue";
 
@@ -71,6 +72,7 @@ function resumeEntryId(resumeId: string | null): string | undefined {
         <div>
           <h2>{{ jd.title }}</h2>
           <p v-if="jobSubtitle(jd) || jd.archived">{{ [jobSubtitle(jd), jd.archived ? $t('已归档') : ''].filter(Boolean).join(' · ') }}</p>
+          <AddCompanyButton v-if="!jd.company?.trim()" :key="jd.id" :jd-id="jd.id" :title="jd.title" />
         </div>
         <span
           v-if="assetSyncLabel(jd.syncStatus)"

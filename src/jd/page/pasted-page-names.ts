@@ -1,8 +1,9 @@
 /** Title, employer, place and pay at the top of a copied job page. Two candidates mean none. */
 import { payInPosting } from "../../apply/posting-delivery.js";
-import { legalCompanyName } from "../posting-employer.js";
+import { employerNamedTwice, legalCompanyName, writesForSomebody } from "../posting-employer.js";
 import { labelledCompany, titleOnLine } from "../posting-identity.js";
 import { englishPlace } from "../posting-place-en.js";
+import { signedEmployer } from "../posting-signature.js";
 import {
   factsOf, headingKind, isPageButton, isRoleName, namesPay, withoutFacts, ZH_PLACES,
 } from "../posting-vocabulary.js";
@@ -31,6 +32,9 @@ const CARD = /^(?:(?:公司|企业)(?:介绍|简介|信息|基本信息)|about t
 const HIRERS = /^(?:meet the (?:hiring )?team|job poster|职位发布者)$/iu;
 const PERSON = /(?:女士|先生|小姐)$/u;
 const LIST_MARK = /^(?:[-•·●*]|\d{1,2}\s*[、.．)）])/u;
+const AGENCY = /人才|猎头|人力资源|劳务|recruit(?:ment|ing)\b|staffing/iu;
+/** What may stand in the place of a name beside a city. */
+const TERMS = /^(?:.{0,6}(?:全职|兼职|实习|校招|社招|类|岗|部)|(?:full|part)[- ]time|contract|hybrid|remote|on[- ]?site|engineering|product|design|sales|marketing|operations)$/iu;
 const EMPLOYER_END = /(?:科技|网络|软件|信息|数据|智能|传媒|文化|教育|银行|证券|医疗|汽车|能源|集团|公司|Technologies|Labs?|Software|Systems|Inc\.?|Ltd\.?|LLC)$/u;
 
 export function pastedNames(lines: readonly string[], start: number, end: number): PastedNames {
@@ -38,7 +42,10 @@ export function pastedNames(lines: readonly string[], start: number, end: number
   const titled = titleIn(lines, start);
   const head = lines.slice(titled?.at ?? Math.max(0, start - HEAD_LINES), start);
   const title = titled?.title ?? "";
-  const company = companyIn(lines, own, head, titled?.at, title) || signedBelow(lines) || "";
+  const found = besideTitle(lines, titled?.at) ?? (companyIn(lines, own, head, titled?.at, title)
+    || signedBelow(lines) || signedEmployer(lines) || employerNamedTwice(own, title));
+  // The page of an agency carries the agency's name; for whom it hires stays open.
+  const company = found && !AGENCY.test(found) && !writesForSomebody(own) ? found : "";
   return { title, titleAt: titled?.at, company, location: placeIn(head), pay: payIn(head, own.slice(start)) };
 }
 
@@ -72,13 +79,14 @@ function titleIn(lines: readonly string[], start: number): { title: string; at: 
   if (found.length) return undefined;
   // A role the words do not give away still stands right above what it pays.
   const pay = lines.findIndex((line, index) => index > from && index < start && namesPay(line) && !withoutFacts(line));
-  const above = lines[pay - 1];
+  const at = placeOnLine(lines[pay - 1] ?? "") ? pay - 2 : pay - 1;
+  const above = at >= from ? lines[at] : undefined;
   return above && above.length <= 30 && !isPageButton(above) && !NOT_A_NAME.test(above) && !headingKind(above)
-    ? { title: above, at: pay - 1 } : undefined;
+    && !placeOnLine(above) ? { title: above, at } : undefined;
 }
 
 function placeOnLine(line: string): string | undefined {
-  if (line.length > 80 || /[。！？]/u.test(line)) return undefined;
+  if (line.length > 80 || /[。！？]|有限(?:责任)?公司$/u.test(line)) return undefined;
   return ZH_PLACES.exec(line)?.[0] ?? englishPlace(line) ?? /^(?:全国)?远程(?:办公)?$/u.exec(line)?.[0];
 }
 
@@ -97,6 +105,12 @@ function isName(value: string): boolean {
   return value.length >= 2 && value.length <= 40 && !LIST_MARK.test(value) && /\p{L}/u.test(value) && !NOT_A_NAME.test(value) && !SITE.test(value)
     && !SITE_MENU.test(value) && !isPageButton(value) && !isCompanyFact(value) && !headingKind(value) && !isRoleName(value) && factsOf(value).length === 0
     && ZH_PLACES.exec(value)?.[0] !== value && !englishPlace(value);
+}
+
+/** "Mapleleaf Insurance · Vancouver, BC · 2 weeks ago" right below the title. */
+function besideTitle(lines: readonly string[], titleAt: number | undefined): string | undefined {
+  const [name = "", place = ""] = titleAt === undefined ? [] : (lines[titleAt + 1] ?? "").split(/\s+·\s+/u);
+  return place && placeOnLine(place) && isName(name) && !TERMS.test(name) ? name : undefined;
 }
 
 /** The signs a page gives, strongest first. */

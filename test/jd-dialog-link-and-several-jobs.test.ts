@@ -107,8 +107,8 @@ test("a page with a list of jobs offers them, and the chosen one is read", async
 test("a text with several jobs mixes nothing: one is chosen, the others follow", async (t) => {
   const dialog = await open(t);
   await dialog.paste(SEVERAL);
-  assert.match(root.text, /这段文字里有 3 个岗位，请选一个/u);
-  assert.equal(root.byTag("input")[0]!.value || root.byTag("input")[0]!.props.value || "", "");
+  assert.match(root.text, /认出 3 个岗位/u);
+  assert.deepEqual(root.byTag("input").filter((input) => input.props.maxlength !== undefined), [], "no field of a job nobody chose");
   await dialog.press("测试工程师");
   dialog.submit();
   const [input, rest] = dialog.saved[0]!;

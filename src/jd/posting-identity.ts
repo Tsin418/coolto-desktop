@@ -5,6 +5,9 @@
 import {
   employerBesideTitle, employerNamedTwice, headlineEmployer, joinedEmployer, legalCompanyName, splitHiring, writesForSomebody,
 } from "./posting-employer.js";
+import { isEmployerName } from "./employer-words.js";
+import { readShortLine, SKILL, type ShortLine } from "./posting-short-line.js";
+import { signedEmployer } from "./posting-signature.js";
 import { hasBullet, postingLines, withoutBullet } from "./posting-lines.js";
 import { englishPlace } from "./posting-place-en.js";
 import {
@@ -22,7 +25,7 @@ const HEAD_LINES = 24;
 /** Below these, a dash or a bar divides facts, not the title from its employer. */
 const TITLE_LINES = 3;
 const TITLE = "(?:招聘|应聘)?(?:职位|岗位)(?:名称)?|job title|position|role|title";
-const COMPANY = "(?:公司|企业)(?:名称|全称)?|招聘(?:单位|公司)|用人单位|company(?: name)?|employer";
+const COMPANY = "(?:所属)?(?:公司|企业)(?:名称|全称)?|招聘(?:单位|公司)|用人单位|company(?: name)?|employer";
 const PLACE = "(?:工作|上班|办公)(?:地点|地址|城市)|地点|城市|地址|(?:work |job |office )?location|place of work|workplace";
 /** These name their value even without a colon: beside them, or on the next line. */
 const FULL_TITLE = "(?:职位|岗位)名称|job title";
@@ -42,13 +45,16 @@ export function labelledCompany(text: string): string | undefined {
 export function readJdTextHints(rawText: string): JdTextHints {
   const lines = postingLines(rawText);
   const head = headOf(lines);
+  const short = shortLineOf(head);
   const titles = titlesOf(lines, head);
-  const only = titles.length === 1 ? titles[0]! : undefined;
-  const stated = companyOf(lines, head, only);
+  // "飞鸟云 资深后端开发" read as one title holds the employer too.
+  const whole = titles.length === 1 ? titles[0]! : undefined;
+  const only = short && (!titles.length || whole?.includes(short.role)) ? short.role : whole;
+  const stated = companyOf(lines, head, only) ?? short?.employer;
   const joined = stated || !only ? undefined : joinedEmployer(only);
   const title = joined?.role ?? only;
-  const company = stated ?? joined?.employer;
-  const location = placeOf(lines, head);
+  const company = stated ?? joined?.employer ?? (writesForSomebody(lines) ? undefined : signedEmployer(lines) ?? loneName(head));
+  const location = placeOf(lines, head) ?? short?.place;
   const sourceUrl = /https?:\/\/[^\s<>"'，。；）)】]+/iu.exec(rawText)?.[0];
   return {
     ...(title ? { title } : {}), ...(company ? { company } : {}),
@@ -56,13 +62,37 @@ export function readJdTextHints(rawText: string): JdTextHints {
   };
 }
 
+/** The line near the top that names the job in passing, when there is exactly one. */
+function shortLineOf(head: readonly string[]): ShortLine | undefined {
+  const found = head.slice(0, TITLE_LINES + 1).flatMap((line) => {
+    const read = readShortLine(line);
+    return read && (read.employer || read.place || read.pay) ? [read] : [];
+  });
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** A company's name alone on a line near the top. */
+function loneName(head: readonly string[]): string | undefined {
+  // Registered names that did not settle it are left to the user.
+  if (head.some((line) => legalCompanyName(line).length > 0)) return undefined;
+  const found = head.slice(0, TITLE_LINES + 2).flatMap((line) => {
+    // "飞鸟云科技 | 深圳" and "微光科技 上海 50-65K" say nothing else either.
+    const name = withoutFacts(line.replace(/^[【\[](.+)[】\]]$/u, "$1"));
+    return (EMPLOYER_NAME.test(name) || isEmployerName(name)) && !isRoleName(name) && !/^(?:金融|信息|消费|企业|硬)?科技$/u.test(name) ? [name] : [];
+  });
+  return found.length === 1 ? found[0] : undefined;
+}
+
 /** What stands above the description: that is where a posting names itself. */
 function headOf(lines: readonly string[]): string[] {
-  const end = lines.findIndex((line) => {
-    const kind = headingKind(withoutBullet(line.split(/[:：\t]/u)[0]!));
-    return kind !== undefined && kind !== "field";
+  const kindOf = (line: string) => headingKind(withoutBullet(line.split(/[:：\t]/u)[0]!));
+  // "职位详情" above the name of the job heads the page: the description starts further down.
+  const titled = kindOf(lines[0] ?? "") === "container" && lines.slice(1, 6).some((line) => isRoleName(line));
+  const end = lines.findIndex((line, at) => {
+    const kind = kindOf(line);
+    return kind !== undefined && kind !== "field" && !(titled && at === 0);
   });
-  return lines.slice(0, end < 0 ? HEAD_LINES : Math.min(end, HEAD_LINES))
+  return lines.slice(titled ? 1 : 0, end < 0 ? HEAD_LINES : Math.min(end, HEAD_LINES))
     .filter((line) => line.length <= 160 && !isPageButton(line));
 }
 
@@ -70,7 +100,7 @@ function titlesOf(lines: readonly string[], head: readonly string[]): string[] {
   const named = labelled(lines, TITLE, FULL_TITLE).filter((value) => value.length <= 100 && !/[。！？!?]|\.$/u.test(value));
   if (named.length) return named;
   // A numbered role is one of several openings, not the title of this one.
-  const found = head.flatMap((line, index) => hasBullet(line) && listsRoles(lines) ? [] : rolesIn(line).map((role) => ({
+  const found = head.flatMap((line, index) => hasBullet(line) && listsRoles(lines) ? [] : rolesIn(line).filter((role) => !SKILL.test(role)).map((role) => ({
     role, facts: [line, head[index + 1] ?? ""].some((near) => factsOf(near).length > 0 || Boolean(placeIn(near))),
   })));
   const all = [...new Set(found.map(({ role }) => role))];
@@ -143,7 +173,8 @@ function placeOf(lines: readonly string[], head: readonly string[]): string | un
 
 /** A place in a line of short facts, never one inside a sentence. */
 function placeIn(line: string): string | undefined {
-  if (line.length > 80 || /[。！？；，]/u.test(line)) return undefined;
+  // "量子跃迁（北京）科技有限公司" is where a company is registered, not where the job is.
+  if (line.length > 80 || /[。！？；，]/u.test(line) || /有限(?:责任)?公司$/u.test(line)) return undefined;
   return ZH_PLACES.exec(line)?.[0] ?? englishPlace(line);
 }
 

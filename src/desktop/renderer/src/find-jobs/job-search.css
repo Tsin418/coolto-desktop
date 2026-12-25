@@ -35,7 +35,10 @@
 .job-search-views { width: fit-content; }
 .job-search-detail-empty { margin: 0; padding: 64px 24px; color: var(--muted); font-size: 12px; text-align: center; }
 
-.job-search-picked { position: sticky; top: -12px; z-index: 1; margin-top: 10px; padding: 8px 10px; border-radius: 9px; background: var(--surface-strong); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.job-search-list-pane { scroll-padding-bottom: 64px; }
+.job-search-dock { position: sticky; bottom: -20px; z-index: 1; }
+.job-search-dock:has(> *) { padding: 1px 0 8px; background: var(--bg); }
+.job-search-picked { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: var(--surface-strong); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
 .job-search-picked .small-primary-button { min-height: 28px; padding: 0 11px; border-radius: 7px; font-size: 12px; }
 .job-search-notice { margin: 10px 4px 0; color: var(--success); font-size: 12px; }
 .job-search-notice.failed { color: var(--danger); }
@@ -79,6 +82,7 @@
 .found-job-row { border-radius: 8px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 .found-job-row:hover { background: var(--surface-hover); }
 .found-job-row.active { background: var(--surface); }
+.found-job-same { padding: 0 0 4px 32px; font-size: 11px; }
 .found-job-row > input { width: 16px; height: 16px; margin: 13px 0 0 8px; accent-color: var(--text); }
 .found-job-open { min-width: 0; padding: 11px 10px; border-radius: 8px; background: transparent; color: var(--text); display: grid; gap: 3px; text-align: left; }
 .found-job-title { min-width: 0; display: flex; align-items: center; gap: 6px; }

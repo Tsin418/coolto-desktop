@@ -4,6 +4,7 @@ import type {
   ApplicationRecord, ApplicationTrackerDetail, HeldSubmissionView, JobRepositoryJd,
 } from "@desktop/types";
 import { isLoopbackAddress } from "../../../../agent/provider-address.js";
+import { jobHint } from "../../../../jd/job-hint.js";
 import { todayAgenda, type TodayJob } from "../../../../tracker/today-agenda.js";
 import { rankJobs } from "../apply/apply-priority";
 import { readDirection } from "../apply/read-direction";
@@ -103,6 +104,6 @@ async function read(): Promise<TodayData> {
 function toJob(jd: JobRepositoryJd): TodayJob {
   const { delivery } = jd as { delivery?: { deadline: string | null } };
   return {
-    id: jd.id, title: jd.title, company: jd.company, createdAt: jd.createdAt, deadline: delivery?.deadline ?? null,
+    id: jd.id, title: jd.title, company: jd.company, ...(jd.company ? {} : { hint: jobHint(jd) }), createdAt: jd.createdAt, deadline: delivery?.deadline ?? null,
   };
 }
