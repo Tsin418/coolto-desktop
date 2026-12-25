@@ -90,7 +90,7 @@ export class BrowserLeftFlow {
   /** "Done, go on", for a press that could not be seen. `clicked`: the app saw that click. */
   public goOnAfterPress(clicked: boolean): void {
     const tabId = this.ports.page()?.tabId;
-    if (tabId && this.first(tabId)) void this.#pressed(tabId, this.#buttons.drop(tabId), clicked);
+    if (tabId && this.first(tabId)) void this.#pressed(tabId, this.#buttons.dealtWith(tabId), clicked);
   }
 
   /** The user pressed what was left: the chat looks at the page again and goes on. */

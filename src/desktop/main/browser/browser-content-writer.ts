@@ -11,6 +11,7 @@ import { answerDoes } from "./browser-safe-answers.js";
 import { buildFillScript } from "./browser-fill-script.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { buildLazySectionsScript } from "./browser-lazy-sections-script.js";
+import { LeftAnswerError } from "./browser-left-notes.js";
 import { listPickerHost, NoSuchEntryError, pickListOption, type ListPickerHost, type PickedOption } from "./browser-list-picker.js";
 import { runPageScript } from "./browser-page-script.js";
 import { runWithBrowserTargetHighlight } from "./browser-target-highlight.js";
@@ -121,7 +122,7 @@ export async function selectPageOption(
     if (result?.reason === "judge_entry") {
       const entry = String(result.entry ?? "");
       if (answerDoes([entry], label ?? "")) {
-        throw new Error(`「${entry.slice(0, 40)}」不是答案，选它会直接投递、联系对方或删除内容，没有选择；请让用户自己操作`);
+        throw new LeftAnswerError(`「${entry.slice(0, 40)}」不是答案，选它会直接投递、联系对方或删除内容`);
       }
       result = await choose(entry);
     }

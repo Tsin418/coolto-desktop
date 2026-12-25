@@ -24,8 +24,8 @@ export interface BrowserPageFormView {
   form: boolean;
   notice: BrowserFormNotice | null;
   /** The button the notice asks the user to press: what the page calls it, and where it stands. */
-  next?: { text: string; place?: "top" | "middle" | "bottom" | "window" };
-  /** With `press_by_hand`: how many further buttons wait. */
+  next?: { text: string; place?: "top" | "middle" | "bottom" | "window"; /** No button but a question, and `text` is what it asks. */ answers?: boolean };
+  /** With `press_by_hand`: how many further buttons and questions wait. */
   more?: number;
   /** The other site whose frame holds the application form; it can only be filled on its own. */
   embedded?: string;

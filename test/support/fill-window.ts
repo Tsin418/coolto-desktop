@@ -1,8 +1,9 @@
 import { EventEmitter } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 
+import type { OpenField } from "../../src/browser/types.js";
 import "./browser-electron-stub.js";
-import { miniPage, type MiniEvent } from "./mini-dom.js";
+import { miniPage, type MiniElement, type MiniEvent, type MiniNode } from "./mini-dom.js";
 
 const { createPageOperation } = await import("../../src/desktop/main/browser/browser-page-operation.js");
 const { BrowserPageForms } = await import("../../src/desktop/main/browser/browser-page-forms.js");
@@ -19,8 +20,8 @@ export const FORM = "https://hr.example/career/apply?id=5";
 export interface HandedOver { intent?: string | undefined; button?: string | undefined; ticket?: string | undefined; show: boolean }
 
 /** One browser window with one tab, wired as in the app: the click, the chat that fills, and the buttons left to the user. */
-export function fillWindow(over: { jdId?: string } = {}) {
-  const draw = () => miniPage(...["就这份", "搞定", "职位列表"].map((text, i) => ({
+export function fillWindow(over: { jdId?: string; /** What stands on the page besides its buttons. */ page?: MiniNode[] } = {}) {
+  const draw = () => miniPage(...over.page ?? [], ...["就这份", "搞定", "职位列表"].map((text, i) => ({
     tag: "button", attrs: { type: "button", "data-fill-id": `b${i}` }, children: [text] })));
   const state = { url: FORM, page: draw(), tabId: "tab", jdId: over.jdId ?? "jd-1", facts: { form: true, notice: null as string | null } };
   const contents = Object.assign(new EventEmitter(), {
@@ -32,6 +33,8 @@ export function fillWindow(over: { jdId?: string } = {}) {
   const tabs = { activeTab: () => tab, allTabs: () => [tab], tab: (id: string) => id === state.tabId ? tab : undefined, select: () => undefined, trail: () => [state.url] };
   const handed: HandedOver[] = [];
   const shown: string[] = [];
+  /** What the list beside the chat says is left for the user, once the answers are checked. */
+  const listed: OpenField[] = [];
   let operation: ReturnType<typeof createPageOperation>;
   const forms = new BrowserPageForms({
     tabs: () => tabs as never, taken: () => false, mayWrite: () => operation.operator.checkWriteAccess().ok,
@@ -41,7 +44,7 @@ export function fillWindow(over: { jdId?: string } = {}) {
   });
   operation = createPageOperation(
     { tabs, window: undefined, focus: () => undefined } as never, { locale: "zh-CN", theme: "light" } as never,
-    { emitFillProgress() {}, emitReviewDecision() {}, emitReviewComplete() {}, emitCaptchaDetected() {}, showApp: () => { shown.push("app"); } } as never,
+    { emitFillProgress(_records: unknown, reviewing: boolean, open: readonly OpenField[] = []) { if (reviewing) listed.push(...open); }, emitReviewDecision() {}, emitReviewComplete() {}, emitCaptchaDetected() {}, showApp: () => { shown.push("app"); } } as never,
     forms.link(),
   );
   const { operator } = operation;
@@ -61,16 +64,14 @@ export function fillWindow(over: { jdId?: string } = {}) {
   const leave = (i: number, text = ["就这份", "搞定", "职位列表"][i]!) =>
     forms.leaveToUser({ tabId: state.tabId, origin: new URL(state.url).origin, webContents: contents as never }, { fillId: `b${i}`, text, place: "bottom" });
   /** A real press of the user. The window hears of it before the page does. */
-  const press = (i: number, { byUser = true, types = ["pointerdown", "click"] } = {}) => {
+  const pressOn = (element: MiniElement, { byUser = true, types = ["pointerdown", "click"] } = {}) => {
     if (byUser) contents.emit("before-mouse-event", {}, { type: "mouseDown", clickCount: 1 });
-    const { document } = state.page;
-    for (const type of types) {
-      document.querySelectorAll("button")[i]!.dispatchEvent(Object.assign(new document.defaultView.Event(type), { isTrusted: true }) as MiniEvent);
-    }
+    for (const type of types) element.dispatchEvent(Object.assign(new (state.page.document.defaultView.Event)(type), { isTrusted: true }) as MiniEvent);
   };
+  const press = (i: number, how?: Parameters<typeof pressOn>[1]) => pressOn(state.page.document.querySelector(`[data-fill-id="b${i}"]`)!, how);
   opened.push(() => { forms.closed(); operation.review.dispose(); });
   return {
-    state, contents, forms, operation, operator, consent: operator.fillConsent, chat, chatOf, handed, shown, arrive, leave, press, sync,
+    state, contents, forms, operation, operator, consent: operator.fillConsent, chat, chatOf, handed, shown, listed, arrive, leave, press, pressOn, sync,
     open: () => operator.checkWriteAccess().ok,
     /** The user clicks on "fill in this form" and the chat takes it up. */
     async start(stop = new AbortController()) {

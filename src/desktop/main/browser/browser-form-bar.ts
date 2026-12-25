@@ -18,7 +18,8 @@ export function formBarView(view: BrowserPageFormView | null, { writes, left, wa
   }
   // Once the page says that the application arrived, its buttons do not matter any more.
   if (left && view?.notice !== "sent") {
-    return { form: false, ...view, notice: "press_by_hand", next: { text: left.text, ...(left.place ? { place: left.place } : {}) }, more: left.count - 1 };
+    return { form: false, ...view, notice: "press_by_hand", more: left.count - 1,
+      next: { text: left.text, ...(left.place ? { place: left.place } : {}), ...(left.answers ? { answers: true } : {}) } };
   }
   return waits && !view?.form && !view?.notice ? { form: false, ...view, notice: "waiting" } : view;
 }

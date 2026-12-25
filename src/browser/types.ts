@@ -94,9 +94,10 @@ export interface OpenField {
   fillId?: string;
   /**
    * Without one: required and still empty. `yours`: only the user answers it. `missed`: could not be
-   * filled. `changed`: the page changed the answer after it was written.
+   * filled. `changed`: the page changed the answer after it was written. `decide`: the assistant leaves
+   * the answer to the user. `kept`: something else was there already, and stayed.
    */
-  reason?: "yours" | "missed" | "changed";
+  reason?: "yours" | "missed" | "changed" | "decide" | "kept";
   /** What the page shows now in a `changed` field; page data. */
   shown?: string;
 }

@@ -55,7 +55,10 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     private readonly lifecycle: WriteAccessLifecycle,
     private readonly filePicker: FilePicker,
   ) {
-    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, lifecycle);
+    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, {
+      onNextLeft: () => lifecycle.onNextLeft?.(), questionOf: (fillId) => this.#names.questionOf(fillId),
+      onLeftToUser: (ctx, button) => lifecycle.onLeftToUser?.(ctx, button.answers ? this.#missed.left(ctx.tabId, button) : button) ?? false,
+    });
     this.#writes = new BrowserPageWrites({
       clicks: this.#clicks, fillLog: this.#fillLog, missed: this.#missed, names: this.#names,
       requireGranted: () => this.#requireGranted(), oneFill: () => gate.snapshot().oneFill === true, requireField: (fillId) => this.#requireWritableField(fillId),

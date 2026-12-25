@@ -3,10 +3,16 @@ import type { WebContents } from "electron";
 import type { OpenField } from "../../../browser/types.js";
 import type { RawFieldSummary } from "./browser-element-summary.js";
 import { readFileFieldLabel } from "./browser-file-label.js";
+import { LeftAnswerError } from "./browser-left-notes.js";
+import type { LeftButton } from "./browser-page-operator-ports.js";
 
-interface Missed { tabId: string; fillId: string; label: string }
+interface Missed {
+  tabId: string; fillId: string; label: string; reason: "missed" | "decide" | "kept";
+  /** What a `kept` field held. */
+  held?: string;
+}
 
-/** Fields a write was tried on and failed, so the user is told to look at them. */
+/** Fields that were not filled in: the write failed, the answer is the user's, or there was one already. */
 export class BrowserMissedFields {
   #missed: Missed[] = [];
 
@@ -18,17 +24,35 @@ export class BrowserMissedFields {
       this.#drop(target.tabId, fillId);
       return result;
     } catch (error) {
-      const label = await readFileFieldLabel(target.webContents, fillId);
-      this.#drop(target.tabId, fillId);
-      this.#missed.push({ tabId: target.tabId, fillId, label });
+      // It is on the list already, as a question for the user.
+      if (error instanceof LeftAnswerError && error.told) throw error;
+      this.#note({ tabId: target.tabId, fillId, label: await readFileFieldLabel(target.webContents, fillId), reason: "missed" });
       throw error;
     }
+  }
+
+  /** The user is asked for this answer. Returns the same question, which leaves the list once it is dealt with. */
+  public left(tabId: string, question: LeftButton): LeftButton {
+    const { fillId, text } = question;
+    this.#note({ tabId, fillId, label: text, reason: "decide" });
+    return { ...question, answered: () => {
+      this.#missed = this.#missed.filter((item) => item.tabId !== tabId || item.reason !== "decide" || item.fillId !== fillId && item.label !== text);
+    } };
+  }
+
+  /** The field holds something that is not the assistant's, and stays as it is. */
+  public kept(tabId: string, fillId: string, label: string, held: string): void {
+    this.#note({ tabId, fillId, label, reason: "kept", held });
   }
 
   /** A field the page drew anew, or took away, is not missing any more when its question is answered or gone. */
   public compare(tabId: string, fields: readonly RawFieldSummary[]): void {
     this.#missed = this.#missed.flatMap((item) => {
-      if (item.tabId !== tabId || fields.some(({ fillId }) => fillId === item.fillId)) return [item];
+      if (item.tabId !== tabId) return [item];
+      const known = fields.find(({ fillId }) => fillId === item.fillId);
+      // The user has changed it meanwhile, so it says what the user wants.
+      if (item.held !== undefined && known && plain(known.currentValue) !== plain(item.held)) return [];
+      if (known) return [item];
       const same = fields.filter((field) => field.label === item.label || field.text === item.label);
       const open = same.find((field) => !field.currentValue?.trim());
       return same.length === 0 || same.some(({ checked }) => checked) || !open ? [] : [{ ...item, fillId: open.fillId }];
@@ -38,13 +62,15 @@ export class BrowserMissedFields {
   /** The unanswered questions, with the ones that could not be filled among them. */
   public addTo(open: readonly OpenField[], tabId: string | null): OpenField[] {
     const mine = this.#missed.filter((item) => item.tabId === tabId);
-    const failed = new Set(mine.map(({ fillId }) => fillId));
-    const listed = new Set(open.map(({ fillId }) => fillId));
+    const isSame = (field: OpenField, item: Missed): boolean => field.fillId === item.fillId ||
+      item.reason === "decide" && item.label !== "" && plain(field.label.split(" / ").at(-1)) === plain(item.label);
     return [
-      ...open.map((field) => !field.reason && !field.personal && field.fillId && failed.has(field.fillId)
-        ? { ...field, reason: "missed" as const } : field),
-      ...mine.filter(({ fillId }) => !listed.has(fillId))
-        .map(({ fillId, label }) => ({ fillId, label, personal: false, reason: "missed" as const })),
+      ...open.map((field) => {
+        const known = field.reason || field.personal ? undefined : mine.find((item) => isSame(field, item));
+        return known ? { ...field, reason: known.reason } : field;
+      }),
+      ...mine.filter((item) => !open.some((field) => isSame(field, item)))
+        .map(({ fillId, label, reason }) => ({ fillId, label, personal: false, reason })),
     ];
   }
 
@@ -52,7 +78,16 @@ export class BrowserMissedFields {
     this.#missed = tabId === null ? [] : this.#missed.filter((item) => item.tabId !== tabId);
   }
 
+  /** A question is on the list once, whichever of its answers was tried. */
+  #note(item: Missed): void {
+    this.#drop(item.tabId, item.fillId);
+    if (item.reason === "decide" && this.#missed.some((other) => other.reason === "decide" && other.tabId === item.tabId && other.label === item.label && item.label)) return;
+    this.#missed.push(item);
+  }
+
   #drop(tabId: string, fillId: string): void {
     this.#missed = this.#missed.filter((item) => item.tabId !== tabId || item.fillId !== fillId);
   }
 }
+
+function plain(text = ""): string { return text.slice(0, 500).replace(/[\s*＊✱]+/gu, ""); }

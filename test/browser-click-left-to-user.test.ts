@@ -79,7 +79,7 @@ test("an entry of a list is judged like every button before it is pressed", asyn
 
 test("choosing the resume that is sent is the user's where nothing else sends it", async () => {
   const select = el("select", { "data-fill-id": "f", "aria-label": "选择投递的简历" }, el("option", { value: "a" }, "中文简历"));
-  await assert.rejects(choose(select, "中文简历"), /user_decides.*没有别的发送按钮/u);
+  await assert.rejects(choose(select, "中文简历"), /left_to_user.*「选择投递的简历」.*没有别的发送按钮/u);
   const said = await choose(el("div", {}, select, el("button", {}, "投递")), "中文简历").then(() => "", (error: Error) => error.message);
-  assert.doesNotMatch(said, /user_decides/u);
+  assert.doesNotMatch(said, /left_to_user/u);
 });

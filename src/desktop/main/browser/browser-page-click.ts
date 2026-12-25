@@ -11,12 +11,12 @@ import { performPageClick, readClickTargetHint } from "./browser-press-writer.js
 import { sendGuardOf } from "./browser-send-guard.js";
 import { actOnWhatWasSeen } from "./browser-write-result.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
-import { heldNote, leftNote, refusesOnlyItsType } from "./browser-left-notes.js";
+import { heldNote, LeftAnswerError, leftAnswerNote, leftNote, refusesOnlyItsType, type LeftForUser } from "./browser-left-notes.js";
 import { whereItLeads } from "./browser-next-step.js";
-import { readableHint, shownBy } from "./browser-click-words.js";
+import { plainWords, readableHint, shownBy } from "./browser-click-words.js";
 import { hidesFromOthers } from "./browser-commit-words.js";
 import { asksFacts, choosingSends, setsState } from "./browser-safe-answers.js";
-import type { ActiveTabContext, ActiveTabResolver, WriteAccessLifecycle } from "./browser-page-operator-ports.js";
+import type { ActiveTabContext, ActiveTabResolver, LeftButton, WriteAccessLifecycle } from "./browser-page-operator-ports.js";
 import { safeClick, whyNotChoose, whyNotEntry, type SafeClick, type SafeKind } from "./browser-safe-clicks.js";
 import { asksFor } from "./browser-safe-words.js";
 import type { SendGuardMode } from "./browser-send-guard-script.js";
@@ -51,25 +51,30 @@ export class BrowserPageClick {
     private readonly tabs: ActiveTabResolver,
     private readonly choices: BrowserChoiceWatcher,
     private readonly fillLog: BrowserFillLog,
-    private readonly lifecycle: Pick<WriteAccessLifecycle, "onNextLeft" | "onLeftToUser"> = {},
+    private readonly lifecycle: Pick<WriteAccessLifecycle, "onNextLeft" | "onLeftToUser"> & { questionOf?(fillId: string): string } = {},
   ) {}
 
   /**
    * For an answer, such as an entry of a list. What opens another page is none, and would lose what is filled in.
-   * `label`: the name of the field whose list it is.
+   * `label`: the name of the field whose list it is, which is what gets framed: an entry is gone with its list.
    */
   public async assertAllowed(ctx: ActiveTabContext, fillId: string, use: AnswerUse = "entry", label = ""): Promise<string | undefined> {
     const hint = await this.#hintOf(ctx, fillId);
     this.#refuse(hint, ctx, fillId);
     const hides = use === "untick" ? hidesFromOthers(shownBy(readableHint(hint))) : "";
-    if (hides) throw new Error(`取消「${hides.slice(0, 40)}」会让别人看到用户的资料，要由用户自己决定，没有取消`);
+    if (hides) throw this.#left(hint, ctx, fillId, `取消「${hides.slice(0, 40)}」会让别人看到用户的资料，要由用户自己决定`, true);
     if ([hint, ...hint.reaches ?? []].some(({ leaves }) => leaves)) {
       throw new Error("leaves_page：这一项是打开另一个网页的链接，不是答案，没有点；点了会丢掉已经填好的内容");
     }
     const isMail = ctx.origin && browserSitePolicyForOrigin(ctx.origin);
     const why = use === "entry" && !isMail ? whyNotEntry(hint, label) : "";
-    if (why) throw new Error(leftNote({ ...this.#leave(hint, ctx, fillId), why }));
-    if (use !== "entry") this.#allow(hint, ctx, fillId, "answer");
+    if (why) throw new LeftAnswerError(why);
+    if (use !== "entry") {
+      const judged = this.#judge(hint, ctx);
+      if ("why" in judged) throw use === "opens" ? new LeftAnswerError(judged.why) : this.#left(hint, ctx, fillId, judged.why, true);
+      // "Next" is a known button, and no question that waits for the user.
+      if (judged.kind !== "answer" && judged.kind !== "mail") throw new Error("not_an_answer：这不是要回答的一项，没有点。确实要点它时改用 browser_click_element");
+    }
     return hint.seen;
   }
 
@@ -77,7 +82,13 @@ export class BrowserPageClick {
   public async assertChoosesOnly(ctx: ActiveTabContext, fillId: string, label: string): Promise<void> {
     if (!choosingSends(label, false) && !setsState(label) && asksFacts(label) || ctx.origin && browserSitePolicyForOrigin(ctx.origin)) return;
     const why = whyNotChoose(await this.#hintOf(ctx, fillId), label);
-    if (why) throw new Error(`user_decides：「${label.slice(0, 60)}」${why}，没有选择；请告诉用户在网页上自己选`);
+    if (why) throw new LeftAnswerError(why);
+  }
+
+  /** The question of this field is the user's: it is framed on the page, like a button that is left to them. */
+  public async leaveField(ctx: ActiveTabContext, fillId: string, label: string, why: string): Promise<Error> {
+    const hint = await readClickTargetHint(ctx.webContents, fillId).catch(() => null);
+    return this.#leftAnswer(ctx, { fillId, text: label, place: hint?.place }, why);
   }
 
   public async click(ctx: ActiveTabContext, fillId: string): Promise<PageClickOutcome> {
@@ -116,8 +127,7 @@ export class BrowserPageClick {
 
   async #hintOf(ctx: ActiveTabContext, fillId: string): Promise<ClickTargetHint> {
     const url = urlOf(ctx.webContents);
-    const open = this.choices.openField?.(ctx.tabId) ?? (this.#opener?.tabId === ctx.tabId ? this.#opener.fillId : null);
-    const hint = await readClickTargetHint(ctx.webContents, fillId, this.fillLog.writtenHere(ctx.tabId, url), open);
+    const hint = await readClickTargetHint(ctx.webContents, fillId, this.fillLog.writtenHere(ctx.tabId, url), this.#fieldOf(ctx.tabId));
     if (!hint) throw new Error("目标元素不存在（element_not_found）");
     return hint.around ? { ...hint, around: { ...hint.around, afterForm: this.fillLog.writtenOnSite(ctx.tabId, url) } } : hint;
   }
@@ -128,7 +138,7 @@ export class BrowserPageClick {
     if (guard.allow) return;
     // "Add" that the page forgot to tell from a submit button: known, and still the user's.
     if (refusesOnlyItsType(hint, ctx.origin)) {
-      throw new Error(leftNote({ ...this.#leave(hint, ctx, fillId), why: "网页把它做成了提交按钮，点了会连表单一起送出" }));
+      throw this.#left(hint, ctx, fillId, "网页把它做成了提交按钮，点了会连表单一起送出");
     }
     // Answers that still wait for a review come first; after it the form guide asks for this click.
     if (this.fillLog.list(ctx.tabId).length === 0 && whereItLeads(hint) !== "elsewhere") this.lifecycle.onNextLeft?.();
@@ -136,18 +146,47 @@ export class BrowserPageClick {
   }
 
   /** Only what is recognised is pressed. Mail sites have a list of their own for that. */
-  #allow(hint: ClickTargetHint, ctx: ActiveTabContext, fillId: string, wanted?: SafeKind): Allowed {
+  #judge(hint: ClickTargetHint, ctx: ActiveTabContext): Allowed | { why: string } {
     if (ctx.origin && browserSitePolicyForOrigin(ctx.origin)) return { kind: "mail" };
     const safe: SafeClick = safeClick(hint);
-    if (safe.kind && (!wanted || safe.kind === wanted)) return safe;
-    throw new Error(leftNote({ ...this.#leave(hint, ctx, fillId), why: safe.kind ? "它看起来不是要回答的一项" : safe.why }));
+    return safe.kind ? safe : { why: safe.why };
   }
 
-  #leave(hint: ClickTargetHint, ctx: ActiveTabContext, fillId: string): { text: string; place?: ClickTargetHint["place"]; marked: boolean } {
+  #allow(hint: ClickTargetHint, ctx: ActiveTabContext, fillId: string): Allowed {
+    const judged = this.#judge(hint, ctx);
+    if ("why" in judged) throw this.#left(hint, ctx, fillId, judged.why);
+    return judged;
+  }
+
+  #leave(hint: ClickTargetHint, ctx: ActiveTabContext, fillId: string): LeftForUser {
     const button = { fillId, text: shownBy(readableHint(hint))[0]?.slice(0, 60) ?? "", place: hint.place };
     return { ...button, marked: this.lifecycle.onLeftToUser?.(ctx, button) ?? false };
   }
+
+  /** Leaves it to the user. Of a question any answer will do, so the question is left and not this one answer. */
+  #left(hint: ClickTargetHint, ctx: ActiveTabContext, fillId: string, why: string, isAnswer = false): Error {
+    const { part = "", asked = "" } = hint.evidence ?? {};
+    if (!isAnswer && !["choice", "answer", "entry"].includes(part)) return new Error(leftNote({ ...this.#leave(hint, ctx, fillId), why }));
+    const field = part === "entry" ? this.#fieldOf(ctx.tabId) ?? fillId : fillId;
+    const text = this.lifecycle.questionOf?.(fillId) || onceIn(asked) || shownBy(readableHint({ ...hint, value: "" }))[0] || "";
+    // The reason names the question with everything that was read about it.
+    return this.#leftAnswer(ctx, { fillId: field, text, place: hint.place }, asked ? why.replace(plainWords(asked).slice(0, 60), text) : why);
+  }
+
+  #leftAnswer(ctx: ActiveTabContext, { text, ...field }: LeftButton, why: string): Error {
+    const question = { ...field, text: text.replace(/\s+/gu, " ").trim().slice(0, 60), answers: true };
+    const marked = this.lifecycle.onLeftToUser?.(ctx, question) ?? false;
+    return new LeftAnswerError(why, leftAnswerNote({ ...question, marked, why }), true);
+  }
+
+  /** The field whose list is open. */
+  #fieldOf(tabId: string): string | null {
+    return this.choices.openField?.(tabId) ?? (this.#opener?.tabId === tabId ? this.#opener.fillId : null);
+  }
 }
+
+/** The name of a question is often read in two ways that say the same. */
+const onceIn = (asked: string): string => asked.replace(/\s+/gu, " ").trim().replace(/^(.+?)(?: \1)+$/u, "$1");
 
 /** A page reacts to a press a moment later. */
 const ANSWERS_MS = 100;

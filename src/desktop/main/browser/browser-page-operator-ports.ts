@@ -21,7 +21,13 @@ export interface ReviewStarter {
   start(records: BrowserFieldWriteRecord[], openFields: readonly OpenField[]): Promise<void>;
 }
 /** A button the user is asked to press. Its words are page data. */
-export interface LeftButton { fillId: string; text: string; place?: ButtonPlace | undefined }
+export interface LeftButton {
+  fillId: string; text: string; place?: ButtonPlace | undefined;
+  /** Not a button but a question: done once the user has chosen an answer, whichever it is. `text` is what is asked. */
+  answers?: boolean;
+  /** The user has dealt with the question. */
+  answered?(): void;
+}
 export interface WriteAccessLifecycle {
   onGranted(): void;
   onRevoked(): void;

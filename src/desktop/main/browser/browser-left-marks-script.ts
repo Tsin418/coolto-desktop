@@ -1,10 +1,13 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
+import { DRAWN_BUTTONS_SCRIPT } from "./browser-drawn-buttons-script.js";
+import { LEFT_ANSWER_SCRIPT } from "./browser-left-answer-script.js";
 
 const KEY = "__coolto_left";
 const PRESS_KEY = "__coolto_left_press";
 
-export interface MarkedButton { id: string; text: string }
-/** What became of a button since it was marked. `at`: when the user began to press it last. `pressed`: and let go. */
+/** `answers`: a question, which is done once its answer is chosen, whichever it is. */
+export interface MarkedButton { id: string; text: string; answers?: boolean }
+/** What became of a button since it was marked. `at`: when the user began to press it last. `pressed`: and let go, or chose an answer. */
 export interface MarkState { id: string; found: boolean; at: number; pressed: boolean }
 /** The `count`th press on a marked button. */
 export interface MarkPress { id: string; at: number; count: number }
@@ -17,6 +20,8 @@ export interface MarkPress { id: string; at: number; count: number }
 export function buildMarkScript(buttons: readonly MarkedButton[]): string {
   return `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
+  ${buttons.some(({ answers }) => answers) ? LEFT_ANSWER_SCRIPT : ""}
+  ${DRAWN_BUTTONS_SCRIPT}
   const wanted = ${JSON.stringify(buttons)};
   const state = window[${JSON.stringify(KEY)}] || (window[${JSON.stringify(KEY)}] = {});
   const words = (el) => String(el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
@@ -25,7 +30,7 @@ export function buildMarkScript(buttons: readonly MarkedButton[]): string {
     if (!text) return null;
     const docs = [document];
     for (const frame of document.querySelectorAll('iframe')) { try { if (frame.contentDocument) docs.push(frame.contentDocument); } catch (e) { /* another site */ } }
-    const alike = docs.flatMap((doc) => Array.from(doc.querySelectorAll('button,a,[role="button"],input[type="button"]'))).filter((el) => isShown(el) && words(el) === text);
+    const alike = docs.flatMap((doc) => [...doc.querySelectorAll('button,a,[role="button"],input[type="button"]'), ...drawnButtons(doc, (said) => said === text)]).filter((el) => isShown(el) && words(el) === text);
     return alike.length === 1 ? alike[0] : null;
   };
   const unmark = (id) => {
@@ -34,28 +39,39 @@ export function buildMarkScript(buttons: readonly MarkedButton[]): string {
     delete state[id];
   };
   for (const id of Object.keys(state)) if (!wanted.some((button) => button.id === id)) unmark(id);
-  return wanted.map(({ id, text }) => {
+  return wanted.map(({ id, text, answers }) => {
     let el = findEl(id);
-    if (!el || !isShown(el)) el = redrawn(text) || el;
+    if ((!el || !isShown(el)) && !answers) el = redrawn(text) || el;
     const mark = state[id] || (state[id] = { at: 0, pressed: false });
     if (el && el !== mark.el) {
       if (mark.frame) mark.frame.cancel();
       mark.el = el;
       el.setAttribute('data-fill-id', id);
+      const asks = answers ? question.of(el) : { frame: el, touch: [el], chosenBy: [el] };
+      mark.shown = asks.frame;
+      if (answers && mark.first === undefined) mark.first = question.now(el);
       const look = { outline: '3px solid #356fca', outlineOffset: '2px' };
-      mark.frame = el.animate ? el.animate([look, look], { duration: 86400000 }) : null;
+      mark.frame = asks.frame.animate ? asks.frame.animate([look, look], { duration: 86400000 }) : null;
       const down = (event) => {
         if (!event.isTrusted || state[id] !== mark) return;
         mark.at = Date.now();
         const told = window[${JSON.stringify(PRESS_KEY)}];
         if (told) told.tell({ id, at: mark.at });
       };
-      el.addEventListener('pointerdown', down, true);
-      el.addEventListener('keydown', (event) => { if (['Enter', ' '].includes(event.key)) down(event); }, true);
-      // Enter in a field presses the button of its form without touching it.
-      el.addEventListener('click', (event) => { if (event.isTrusted) { down(event); mark.pressed = true; } }, true);
+      for (const part of asks.touch) {
+        part.addEventListener('pointerdown', down, true);
+        part.addEventListener('keydown', (event) => { if (answers || ['Enter', ' '].includes(event.key)) down(event); }, true);
+        // Enter in a field presses the button of its form without touching it.
+        part.addEventListener('click', (event) => { if (event.isTrusted) { down(event); if (asks.chosenBy.includes(part)) mark.pressed = true; } }, true);
+      }
     }
-    return { id, found: !!el && isShown(el), at: mark.at, pressed: mark.pressed };
+    if (answers && el) {
+      const now = question.now(el);
+      // Seen twice: a list passes through other values while the user moves in it.
+      if (now !== mark.first && now === mark.now && !question.isOpen(el)) mark.pressed = true;
+      mark.now = now;
+    }
+    return { id, found: !!el && (isShown(el) || isShown(mark.shown)), at: mark.at, pressed: mark.pressed };
   });
 })()`;
 }

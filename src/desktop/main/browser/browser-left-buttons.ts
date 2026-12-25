@@ -16,7 +16,7 @@ export interface LeftButtonsPorts {
   /** After every look, also when nothing changed. */
   looked(): void;
 }
-export interface LeftButtonView { text: string; place?: ButtonPlace | undefined; count: number }
+export interface LeftButtonView { text: string; place?: ButtonPlace | undefined; /** It is a question. */ answers?: boolean; count: number }
 
 interface LeftOnPage {
   contents: WebContents;
@@ -69,7 +69,7 @@ export class BrowserLeftButtons {
   /** The button to press next, and how many wait. */
   public first(tabId: string): LeftButtonView | undefined {
     const buttons = this.#tabs.get(tabId)?.buttons ?? [];
-    return buttons[0] && { text: buttons[0].text, place: buttons[0].place, count: buttons.length };
+    return buttons[0] && { text: buttons[0].text, place: buttons[0].place, ...(buttons[0].answers ? { answers: true } : {}), count: buttons.length };
   }
 
   /** Scrolls to it. */
@@ -90,6 +90,12 @@ export class BrowserLeftButtons {
     return page.buttons.at(-1)?.text ?? page.last;
   }
 
+  /** The user says that everything left here is dealt with. */
+  public dealtWith(tabId: string): string {
+    for (const button of this.#tabs.get(tabId)?.buttons ?? []) button.answered?.();
+    return this.drop(tabId);
+  }
+
   /** The user led the tab elsewhere by other means: what is gone from the page now was not pressed. */
   public elsewhere(tabId: string): void {
     this.lead.forget(tabId);
@@ -104,7 +110,7 @@ export class BrowserLeftButtons {
     const page = this.#tabs.get(tabId);
     if (!page) return;
     if (page.contents.isDestroyed()) { this.drop(tabId); return; }
-    const marks = await runPageScript<MarkState[] | null>(page.contents, buildMarkScript(page.buttons.map(({ fillId, text }) => ({ id: fillId, text }))))
+    const marks = await runPageScript<MarkState[] | null>(page.contents, buildMarkScript(page.buttons.map(({ fillId, text, answers }) => ({ id: fillId, text, ...(answers ? { answers } : {}) }))))
       .catch(() => null);
     if (!Array.isArray(marks) || this.#tabs.get(tabId) !== page) return;
     let pressed = false;
@@ -115,8 +121,11 @@ export class BrowserLeftButtons {
       if (mark.at && this.lead.pressed(tabId, mark.at)) page.pressed.add(button.fillId);
       const missed = mark.found ? 0 : (page.missed.get(button.fillId) ?? 0) + 1;
       page.missed.set(button.fillId, missed);
-      const isDone = page.pressed.has(button.fillId) && (mark.pressed || !mark.found);
+      // What is chosen from a list is pressed beside the field.
+      const isUsed = page.pressed.has(button.fillId) || button.answers === true && page.touched;
+      const isDone = isUsed && (mark.pressed || !mark.found && !button.answers);
       if (!isDone && missed < LOOKS_UNTIL_GONE) continue;
+      if (isDone) button.answered?.();
       // The user may also have closed the window it stood in.
       pressed ||= isDone || page.touched;
       page.buttons = page.buttons.filter((other) => other !== button);
@@ -153,7 +162,7 @@ export class BrowserLeftButtons {
       for (const wait of LOOK_AFTER_PRESS_MS) setTimeout(() => { void this.look(tabId); }, wait).unref?.();
     };
     const onMouse = (_event: unknown, mouse: { type: string }): void => { if (mouse.type === "mouseDown") onPress(); };
-    const onKey = (_event: unknown, input: { type: string; key?: string }): void => { if (/keydown/iu.test(input.type) && ["Enter", " "].includes(input.key ?? "")) onPress(); };
+    const onKey = (_event: unknown, input: { type: string; key?: string }): void => { if (/keydown/iu.test(input.type) && /^(?:Enter| |Arrow\w+)$/u.test(input.key ?? "")) onPress(); };
     // Another page is there. It came from the press of the last button, or has nothing to do with it.
     const onLeave = (): void => {
       page.last = (page.buttons.find(({ fillId }) => page.pressed.has(fillId)) ?? page.buttons[0])?.text ?? page.last;

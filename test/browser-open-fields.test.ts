@@ -25,7 +25,7 @@ test("the user is told which required questions are still open and which only th
     { label: "身份证号", personal: true },
   ]);
   const script = buildOverlayInjectScript([], "zh-CN", open);
-  assert.match(script, /还有 3 项必填要你自己完成：教育经历 #2 \/ 学校、是否服从调剂、身份证号/u);
+  assert.match(script, /还有 3 项要你自己完成：教育经历 #2 \/ 学校、是否服从调剂、身份证号/u);
   assert.match(buildOverlayInjectScript([], "en-US"), /const OPEN_TEXT = "";/u);
 });
 

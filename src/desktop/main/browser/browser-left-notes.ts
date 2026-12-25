@@ -15,6 +15,20 @@ const nextFor = ({ text, marked }: LeftForUser): string => (marked
   "先把这一页其余能做的做完；已经写入内容时照常调用 browser_start_review。不要重试，也不要用别的方式去点。" +
   `回复里告诉用户：要点哪个按钮${text ? `（原文「${text}」）` : ""}、为什么没有替他点、点完以后你会接着做什么`;
 
+/** An answer that is the user's to give. Whoever knows the field frames it, and tells the assistant how to go on. */
+export class LeftAnswerError extends Error {
+  public constructor(public readonly why: string, message = why, /** The user has been asked for it. */ public readonly told = false) { super(message); }
+}
+
+/** Why a question was not answered, and how the work goes on. `text`: what is asked. */
+export function leftAnswerNote({ text, place, marked, why }: LeftForUser & { why: string }): string {
+  const next = marked ? "网页上已经把这一项标了出来；用户选好以后，APP 会自动让你从现在的进度接着做，不用重新开始。"
+    : "请让用户自己在网页上选，选完回来说一声，你再从现在的进度接着做。";
+  return `left_to_user：没有替用户回答${text ? `「${text}」` : "这一项"}${place ? PLACES[place] : ""}。原因：${why}。${next}` +
+    "先把这一页其余能做的做完；已经写入内容时照常调用 browser_start_review。不要重试，也不要换一个选项去选。" +
+    `回复里告诉用户：哪一项要自己选${text ? `（原文「${text}」）` : ""}、为什么没有替他选、选完以后你会接着做什么`;
+}
+
 /** Why a button was not pressed, and how the work goes on. */
 export function leftNote(button: LeftForUser & { why: string }): string {
   return `left_to_user：没有点${named(button)}。原因：${button.why}。${nextFor(button)}`;

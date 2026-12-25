@@ -21,10 +21,14 @@ async function show(fillId: string | undefined): Promise<void> {
   if (fillId) gone.value = !await props.reveal(fillId);
 }
 
+const REASONS = {
+  open: "必填，还空着", missed: "没填上", changed: "网页改过，请核对", decide: "要你自己决定", kept: "原来就有内容，没有改",
+  yours: "只能你自己填",
+} as const;
+
 function why(item: BrowserFillLeftView): string {
   if (item.personal) return translate("只能你自己填");
-  if (item.reason === "changed") return translate("网页改过，请核对");
-  return translate(item.reason === "missed" ? "没填上" : "必填，还空着");
+  return translate(REASONS[item.reason ?? "open"] ?? REASONS.open);
 }
 
 function state(record: BrowserFillRecordView): string {

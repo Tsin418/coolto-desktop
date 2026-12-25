@@ -2,13 +2,13 @@ import type { WebContents } from "electron";
 
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { DRAWING_SCRIPT } from "./browser-arrow-icon.js";
+import { DRAWN_BUTTONS_SCRIPT, PAGE_BUTTONS } from "./browser-drawn-buttons-script.js";
 import { applicationFrame } from "./browser-embedded-form.js";
 import type { ButtonPlace, QuestionsAround } from "./browser-click-target.js";
 import type { FormPageFacts } from "./browser-form-page.js";
 import { STEP_SCRIPT } from "./browser-step-script.js";
 
 const TIMEOUT_MS = 2_000;
-export const PAGE_BUTTONS = 'button,input[type=submit],input[type=button],[role=button],a[class*="btn" i],a[class*="button" i]';
 
 /**
  * A quick look at fields, buttons and messages. Reads no answers and changes nothing. `closely` also
@@ -23,7 +23,7 @@ export async function readFormPage(contents: WebContents, closely = false): Prom
   return {
     ...(embedded ? { embedded } : {}),
     url: main.url, title: main.title, fields: pages.flatMap(({ fields }) => fields).slice(0, 200),
-    buttons: pages.flatMap(({ buttons }) => buttons).slice(0, 120), lines: pages.flatMap(({ lines }) => lines).slice(0, 80),
+    buttons: pages.flatMap(({ buttons }) => buttons).slice(0, 140), lines: pages.flatMap(({ lines }) => lines).slice(0, 80),
     hasPassword: pages.some(({ hasPassword }) => hasPassword), listsJobs: pages.some(({ listsJobs }) => listsJobs === true),
   };
 }
@@ -36,7 +36,7 @@ function pageOf(value: unknown): FormPageFacts | undefined {
     frames: Array.isArray(page.frames) ? page.frames.slice(0, 20).map((src) => textOf(src, 4_096)) : [],
     url: page.url.slice(0, 16_384), title: textOf(page.title, 500), hasPassword: page.hasPassword === true, listsJobs: page.listsJobs === true,
     fields: page.fields.slice(0, 400).map(recordOf).map(({ name, type }) => ({ name: textOf(name), type: textOf(type) })),
-    buttons: page.buttons.slice(0, 120).map(recordOf).map((button) => ({
+    buttons: page.buttons.slice(0, 140).map(recordOf).map((button) => ({
       tagName: textOf(button.tagName), type: optional(button.type), typeAttribute: optional(button.typeAttribute), role: optional(button.role),
       ariaLabel: textOf(button.ariaLabel), text: textOf(button.text), value: textOf(button.value), name: textOf(button.name),
       id: textOf(button.id), testId: textOf(button.testId), title: textOf(button.title), href: "", className: "", download: false,
@@ -71,6 +71,7 @@ const formPageScript = (closely: boolean): string => `(() => {
   if (document.readyState === 'loading') return null;
   ${closely ? STEP_SCRIPT : ""}
   ${DRAWING_SCRIPT}
+  ${DRAWN_BUTTONS_SCRIPT}
   const seen = (el) => { const box = el.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
   const clean = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
   // Many component libraries write the name beside the field, in no label element.
@@ -98,8 +99,8 @@ const formPageScript = (closely: boolean): string => `(() => {
     if (type === 'radio' || type === 'checkbox') { const key = type + ':' + (el.name || el.id); if (groups.has(key)) continue; groups.add(key); }
     fields.push({ name: nameOf(el), type });
   }
-  const buttons = Array.from(document.querySelectorAll('${PAGE_BUTTONS}'))
-    .filter(seen).slice(0, 120).map((el) => {
+  const drawn = drawnButtons(document, (text) => /下一|下页|继续|繼續|提交|\\b(?:next|continue|proceed|submit)\\b/i.test(text));
+  const buttons = [...Array.from(document.querySelectorAll('${PAGE_BUTTONS}')).filter(seen).slice(0, 120), ...drawn.filter(seen).slice(0, 20)].map((el) => {
       const typed = (el.tagName === 'BUTTON' || el.tagName === 'INPUT') && typeof el.type === 'string';
       const words = [el.innerText, el.value, el.getAttribute('aria-label'), el.title].join(' ');
       // A button that may carry nothing but an arrow: its icon is looked at too.
