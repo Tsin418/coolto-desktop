@@ -43,12 +43,12 @@
 .sheet-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--muted); font-size: 12px; }
 .sheet-summary label { display: inline-flex; align-items: center; gap: 6px; }
 .sheet-table { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
-.sheet-table table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
-.sheet-table th, .sheet-table td { min-width: 120px; padding: 4px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.sheet-table table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.sheet-table th, .sheet-table td { width: 132px; padding: 4px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .sheet-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); font-weight: 500; }
 .sheet-table th small, .sheet-table td small {
   display: block;
-  max-width: 180px;
+  max-width: 100%;
   padding: 2px 8px 0;
   overflow: hidden;
   color: var(--muted);
@@ -60,11 +60,23 @@
 .dialog-card .sheet-table input:not([type="checkbox"]) { padding: 0 8px; border-color: transparent; background: transparent; }
 .dialog-card .sheet-table input:not([type="checkbox"]):focus { border-color: var(--muted); background: var(--bg); }
 .dialog-card .sheet-table select { padding-left: 8px; }
-.sheet-table .sheet-tick { min-width: 0; width: 34px; padding: 8px; }
-.sheet-table th.sheet-note, .sheet-table td.sheet-note { min-width: 104px; }
+.sheet-table .sheet-tick { width: 34px; padding: 8px; }
+.sheet-table th.sheet-note, .sheet-table td.sheet-note { width: 96px; }
+.sheet-table th.sheet-col-appliedAt { width: 112px; }
+.sheet-table th.sheet-col-channel { width: 112px; }
+.sheet-table th.sheet-col-salary { width: 100px; }
+.sheet-table th.sheet-col-none { width: 100px; }
+.sheet-table th.sheet-col-status { width: 136px; }
+.dialog-card .sheet-table input:not([type="checkbox"]), .dialog-card .sheet-table select { width: 100%; min-width: 0; }
+.sheet-virtual { display: block; padding: 7px 8px 0; }
+.sheet-table th small.sheet-guessed { overflow: visible; color: var(--text); font-weight: 500; white-space: normal; }
+.sheet-table td small.sheet-offer { overflow: visible; color: var(--text); white-space: normal; }
 .sheet-note span { display: block; padding: 6px 4px 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .sheet-note span.blocking { color: var(--danger); }
 .sheet-table .unused input { color: var(--muted); }
+.dialog-card .sheet-table input.missing:not([type="checkbox"]) { border-color: var(--danger); }
+.sheet-gaps { flex: none; font-size: 12px; }
+.sheet-gaps p { margin: 0; }
 .sheet-table tr.unticked td { background: var(--surface); }
 .sheet-empty { padding: 16px; color: var(--muted); font-size: 12px; text-align: center; }
 .sheet-pages { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 12px; }

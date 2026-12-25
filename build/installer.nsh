@@ -11,6 +11,9 @@
     RMDir /r "$LOCALAPPDATA\${APP_PACKAGE_NAME}-updater"
     # The app registers coolto:// links for the user when it starts.
     DeleteRegKey HKCU "Software\Classes\coolto"
+    # "Start with the computer": Electron names the entry after the AppUserModelID.
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.coolto.app"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "com.coolto.app"
     ${if} $installMode == "all"
       SetShellVarContext all
     ${endif}

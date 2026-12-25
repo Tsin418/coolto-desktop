@@ -1,4 +1,5 @@
 import type { FoundNoticeView, MailNoticeKind } from "../../../shared/types/mailboxes.js";
+import { privateNoticeText } from "../../../../tracker/private-notice-text.js";
 import type { SystemNotice } from "../../system-notices.js";
 
 const TITLES: Record<MailNoticeKind, [string, string]> = {
@@ -12,8 +13,15 @@ const TITLES: Record<MailNoticeKind, [string, string]> = {
 const MOST_NAMES = 3;
 
 /** What the system shows after a look into the mailbox found something. */
-export function mailboxNoticeText(found: readonly FoundNoticeView[], language: "zh-CN" | "en-US"): SystemNotice {
+export function mailboxNoticeText(
+  found: readonly FoundNoticeView[], language: "zh-CN" | "en-US", hidden = false,
+): SystemNotice {
   const english = language === "en-US";
+  if (hidden) {
+    const at = found.length === 1 ? found[0]!.at : null;
+    const plain = privateNoticeText(at ?? undefined, language);
+    return { title: plain.title, body: plain.body || (english ? "Open Coolto to see it" : "打开 Coolto 查看") };
+  }
   const about = (item: FoundNoticeView): string => item.companyName || item.subject;
   const [only] = found;
   if (found.length === 1 && only) {

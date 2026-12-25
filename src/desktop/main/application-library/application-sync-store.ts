@@ -110,8 +110,8 @@ export class ApplicationSyncStore {
       entityId: identity.entityId,
       action: "create",
       expectedVersion: null,
-      payload: toApplicationCreatePayload(input, snapshots),
-      localPayload: assertReadable(buildLocalApplication(identity.entityId, input, snapshots, now)),
+      payload: { ...toApplicationCreatePayload(input, snapshots), ...offered(input) },
+      localPayload: assertReadable({ ...buildLocalApplication(identity.entityId, input, snapshots, now), ...offered(input) }),
       createdAt: now,
     };
     const writes = [...job ? [newJobMutation(job, now)] : [], creation];
@@ -231,4 +231,9 @@ function assertReadable(payload: Record<string, unknown>): Record<string, unknow
 function identityRequest(input: ApplicationCreateInput): Record<string, unknown> {
   const { idempotencyKey: _idempotencyKey, ...request } = input;
   return request;
+}
+
+/** An Offer that a table already told of. */
+function offered({ history }: ApplicationCreateInput): Record<string, unknown> {
+  return history?.offer ? { offer: history.offer } : {};
 }

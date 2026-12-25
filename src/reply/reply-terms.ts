@@ -14,3 +14,11 @@ export function salaryText(offer: ApplicationOffer | null | undefined, lang: Rep
   const months = offer.salaryPeriod === "month" && offer.salaryMonths ? `（${offer.salaryMonths} 薪）` : "";
   return `税前 ${amount}${unit}/${period}${months}`;
 }
+
+/** What a request for more starts from: the salary, else the year's package as stated. */
+export function offeredText(offer: ApplicationOffer | null | undefined, lang: ReplyLang): string {
+  const salary = salaryText(offer, lang);
+  if (salary || !offer || offer.totalPackage === null) return salary;
+  const amount = `${offer.currency} ${offer.totalPackage.toLocaleString("en-US")}`;
+  return lang === "en" ? `a total package of ${amount}` : `总包 ${amount}`;
+}

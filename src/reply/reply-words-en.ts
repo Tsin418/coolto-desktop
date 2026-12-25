@@ -25,7 +25,7 @@ export function writeEnglish(kind: ReplyKind, length: ReplyLength, facts: ReplyF
 
 const SUBJECTS: Readonly<Record<ReplyKind, string>> = {
   confirm: "Confirming the interview", times: "Interview time", ask: "Question about the interview", thanks: "Thank you",
-  follow_up: "Following up", accept: "Accepting the offer", extend: "Request to extend the offer deadline",
+  follow_up: "Following up", accept: "Accepting the offer", negotiate: "About the salary", extend: "Request to extend the offer deadline",
   decline: "About the offer", withdraw: "Withdrawing my application",
 };
 
@@ -98,6 +98,12 @@ const BODIES: Readonly<Record<ReplyKind, Body>> = {
       facts.startDate ? `The start date I have noted is ${dayText(facts.startDate, "en")}; please tell me if it needs to change.` : "",
     ].filter(Boolean).join(" "),
     "Please let me know the next steps. I look forward to joining.",
+  ],
+  negotiate: (facts) => [
+    `Thank you very much for the offer for ${job(facts)}. I'm looking forward to joining.`,
+    `${facts.salary ? `The offer I have noted is ${facts.salary}. ` : ""}Given the responsibilities of the role and my experience, ` +
+      `could we discuss the salary? Would ${facts.wanted?.trim() || "____"} be possible?`,
+    "I'm also happy to hear about other parts of the package that could change. Thank you, and I look forward to your reply.",
   ],
   extend: (facts) => [
     `Thank you very much for the offer for ${job(facts)}.`,

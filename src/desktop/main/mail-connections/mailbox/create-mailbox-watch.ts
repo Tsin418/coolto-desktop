@@ -8,6 +8,7 @@ import { electronSystemNotices } from "../../system-notices.js";
 import type { UserServices } from "../../user-services.js";
 import { noticeCheckService } from "../notice-check-service.js";
 import { ElectronMailboxStore } from "./electron-mailbox-store.js";
+import { noticesHidden } from "../../notice-privacy.js";
 import { mailboxNoticeText } from "./mailbox-notice-text.js";
 import { MailboxWatch } from "./mailbox-watch.js";
 
@@ -33,6 +34,6 @@ export function createMailboxWatch(
     companies: () => trackedCompanies(services.applications),
     clock,
     changed: () => input.send("mailboxes:changed"),
-    notify: (found) => show(mailboxNoticeText(found, hostLanguage()), () => input.send("mailboxes:open")),
+    notify: (found) => show(mailboxNoticeText(found, hostLanguage(), noticesHidden()), () => input.send("mailboxes:open")),
   });
 }

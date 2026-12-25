@@ -1,7 +1,7 @@
 import type { InterviewType } from "../tracker/child-types.js";
 
 export type ReplyKind =
-  "confirm" | "times" | "ask" | "thanks" | "follow_up" | "accept" | "extend" | "decline" | "withdraw";
+  "confirm" | "times" | "ask" | "thanks" | "follow_up" | "accept" | "negotiate" | "extend" | "decline" | "withdraw";
 export type ReplyLang = "zh" | "en";
 /** A line for a chat app or a text message, or a whole mail. */
 export type ReplyLength = "short" | "mail";
@@ -37,6 +37,8 @@ export interface ReplyFacts {
   /** `YYYY-MM-DD` */
   startDate?: string | undefined;
   replyBy?: string | undefined;
+  /** The pay the user hopes for, in their own words. */
+  wanted?: string | undefined;
   /** The later day asked for. */
   extendTo?: string | undefined;
 }

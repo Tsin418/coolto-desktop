@@ -3,7 +3,7 @@ import { SlidersHorizontal } from "@lucide/vue";
 import { computed, shallowRef } from "vue";
 
 import type { ApplicationRecord } from "@desktop/types";
-import { DEFAULT_FOLLOW_UP_DAYS, STALE_DAYS, type FollowUpDays, type TodayFollowUp } from "../../../../tracker/today-follow-up.js";
+import { arrivedTogether, DEFAULT_FOLLOW_UP_DAYS, STALE_DAYS, type FollowUpDays, type TodayFollowUp } from "../../../../tracker/today-follow-up.js";
 import { openReply } from "../reply/open-reply";
 import { followUpDays, setFollowUpDays } from "./follow-up-days";
 import TodaySection from "./TodaySection.vue";
@@ -25,7 +25,7 @@ function tick(id: string): void {
 function tickAll(): void {
   ticked.value = new Set(allTicked.value ? [] : props.items.map((item) => item.application.id));
   // What is ticked has to be on the screen.
-  if (ticked.value.size) all.value = true;
+  if (ticked.value.size) all.value = unfolded.value = true;
 }
 function followChosen(): void {
   emit("followed", chosen.value);
@@ -34,7 +34,11 @@ function followChosen(): void {
 
 const all = shallowRef(false);
 const adjusting = shallowRef(false);
-const shown = computed(() => all.value ? props.items : props.items.slice(0, SHOWN));
+/** Those that came in one go stay behind one line until asked for. */
+const split = computed(() => arrivedTogether(props.items));
+const unfolded = shallowRef(false);
+const listed = computed(() => unfolded.value ? [...split.value.apart, ...split.value.together] : split.value.apart);
+const shown = computed(() => all.value ? listed.value : listed.value.slice(0, SHOWN));
 /** A limit that hides every row must not hide the way to change it back. */
 const changed = computed(() => LIMITS.some(([key]) => followUpDays.value[key] !== DEFAULT_FOLLOW_UP_DAYS[key]));
 const stale = computed(() => props.items.filter((item) => item.stale).map((item) => item.application));
@@ -79,14 +83,23 @@ function change(key: keyof FollowUpDays, event: Event): void {
           @click="$emit('giveUp', [item.application])">{{ $t('标为无回应') }}</button>
       </div>
     </li>
+    <li v-if="split.together.length" class="today-row">
+      <div class="today-copy">
+        <p><span>{{ $tf('一次导入的 {count} 个旧投递还没有消息', { count: split.together.length }) }}</span></p>
+      </div>
+      <div class="today-actions">
+        <button type="button" class="small-secondary-button" data-testid="today-imported" :aria-expanded="unfolded"
+          @click="all = unfolded = !unfolded">{{ unfolded ? $t('收起') : $t('点开看看') }}</button>
+      </div>
+    </li>
     <template #more>
       <div v-if="items.length > 1" class="today-more">
         <button type="button" class="today-text-button" :aria-pressed="allTicked" @click="tickAll">
           {{ allTicked ? $t('取消全选') : $tf('全选 {count} 个', { count: items.length }) }}</button>
         <button v-if="chosen.length" type="button" class="small-primary-button" :disabled="busy.size > 0"
           @click="followChosen">{{ $tf('把选中的 {count} 个记为已跟进', { count: chosen.length }) }}</button>
-        <button v-if="items.length > SHOWN" type="button" class="today-text-button" @click="all = !all">
-          {{ all ? $t('收起') : $tf('再看 {count} 个', { count: items.length - SHOWN }) }}</button>
+        <button v-if="listed.length > SHOWN" type="button" class="today-text-button" @click="all = !all">
+          {{ all ? $t('收起') : $tf('再看 {count} 个', { count: listed.length - SHOWN }) }}</button>
         <button v-if="stale.length > 1" type="button" class="today-text-button" :disabled="busy.size > 0"
           @click="$emit('giveUp', stale)">
           {{ $tf('把 {days} 天以上没动静的 {count} 个都标为无回应', { days: STALE_DAYS, count: stale.length }) }}</button>

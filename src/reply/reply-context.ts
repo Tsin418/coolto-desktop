@@ -38,7 +38,7 @@ export function replyContext({ application, interviews, interviewId, answering, 
   // An application nobody has answered has no interview to arrange or ask about.
   const talking = Boolean(upcoming) || status === "screening" || status === "interviewing";
   const kinds: ReplyKind[] = [
-    ...offered ? ["accept", "extend", "decline"] as const : [],
+    ...offered ? ["accept", "negotiate", "extend", "decline"] as const : [],
     ...upcoming?.scheduledAt ? ["confirm"] as const : [],
     ...talking && open ? ["times"] as const : [],
     ...talking ? ["ask"] as const : [],
