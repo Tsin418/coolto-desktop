@@ -68,6 +68,20 @@ test("an interview invitation reaches a tracked application that is still 已投
   assert.doesNotMatch(value.transitions[0]!.reason, /Inbox signal|[0-9a-f]{8}-/u);
 });
 
+test("a mail about a written test only moves on to 筛选沟通, and never back from 面试", async () => {
+  const value = await setup("interview_invite", false, "【微光科技】在线笔试邀请");
+  const proposal = await value.service.prepare(value.signalId);
+  assert.equal(proposal.targetStatus, "screening");
+  await value.service.execute(proposal.id);
+  assert.deepEqual(value.transitions.map((item) => item.toStatus), ["screening"]);
+
+  const later = await setup("interview_invite", false, "【微光科技】在线笔试邀请");
+  later.application.status = "interviewing";
+  await assert.rejects(later.service.prepare(later.signalId), /已处于目标状态/u);
+  const refused = await setup("rejection", false, "【微光科技】笔试结果通知");
+  assert.equal((await refused.service.prepare(refused.signalId)).targetStatus, "rejected");
+});
+
 test("a mail cannot reopen an application that has ended", async () => {
   const value = await setup("interview_invite", false);
   value.application.status = "rejected";
@@ -86,7 +100,7 @@ test("Inbox Proposal rejects drift and unlinked signals", async () => {
   await assert.rejects(value.service.prepare(unlinked), /尚未可靠关联/u);
 });
 
-async function setup(kind: ExternalSignalKind, pendingConfirmation: boolean) {
+async function setup(kind: ExternalSignalKind, pendingConfirmation: boolean, subject: string = kind) {
   const harness = new AgentHarnessServices(
     "owner",
     new AgentHarnessStateRepository("owner", new MemoryAgentHarnessStatePersistence()),
@@ -134,7 +148,7 @@ async function setup(kind: ExternalSignalKind, pendingConfirmation: boolean) {
     },
   } as unknown as ApplicationSyncStore;
   const signalId = await recordSignal(
-    harness, task.id, kind, application.id, `mail-${kind}`,
+    harness, task.id, kind, application.id, `mail-${kind}`, subject,
   );
   const service = new InboxSignalApplicationService(
     "conversation", harness, applications,
@@ -152,6 +166,7 @@ async function recordSignal(
   kind: ExternalSignalKind,
   applicationId: string | null,
   dedupeKey: string,
+  subject: string = kind,
 ): Promise<string> {
   const event = await harness.events.enqueue({
     taskId, source: "mail", type: "mail.message_received",
@@ -162,7 +177,7 @@ async function recordSignal(
     taskId, eventId: event.id, provider: "gmail", connectionId: "gmail-1",
     direction: "received",
     sourceMessageId: dedupeKey, sourceMessageHash: "hash",
-    sender: "jobs@example.com", subject: kind,
+    sender: "jobs@example.com", subject,
     receivedAt: "2026-08-22T10:00:00Z", kind, confidence: 95,
     applicationId, rationale: "Explicit recruiting status message.",
     evidenceQuotes: [kind],
