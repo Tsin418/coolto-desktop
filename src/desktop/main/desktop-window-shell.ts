@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -13,6 +14,8 @@ import {
 import type { DesktopShellPrefs } from "../shared/types.js";
 import { parseDesktopShellPrefs, type StoredShellPrefs } from "./desktop-shell-prefs.js";
 import { hostText, onHostLanguageChanged } from "./host-language.js";
+import { loginItem } from "./login-item.js";
+import { setNoticesHidden } from "./notice-privacy.js";
 import { resetQuitFlush } from "./quit-flush.js";
 import { TRAY_ICON_PNG_1X, TRAY_ICON_PNG_2X } from "./tray-icon-data.js";
 import { askFirstClose, type WindowCloseRules } from "./window-close-dialogs.js";
@@ -36,6 +39,8 @@ export interface DesktopWindowShell extends WindowCloseRules {
   cancelQuit(): void;
   setAlwaysOnTop(value: boolean): Promise<DesktopShellPrefs>;
   setCloseToTray(value: boolean): Promise<DesktopShellPrefs>;
+  setHideNoticeNames(value: boolean): Promise<DesktopShellPrefs>;
+  setOpenAtLogin(value: boolean): DesktopShellPrefs;
   dispose(): void;
 }
 
@@ -43,6 +48,9 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
   let prefs = parseDesktopShellPrefs(undefined);
   let quitting = false;
   const path = join(app.getPath("userData"), "desktop-shell.json");
+  // Read at once: the first reminder may be shown before anything has been waited for.
+  setNoticesHidden(savedPrefs(path).hideNoticeNames === true);
+  const login = loginItem(app);
   const tray = new Tray(createTrayIcon());
   const show = (): void => {
     if (window.isDestroyed()) return;
@@ -71,9 +79,14 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
   });
   // Closing the window keeps every macOS app running; the Dock and Cmd+Q are how it ends.
   const mac = process.platform === "darwin";
-  const view = (): DesktopShellPrefs => ({
-    alwaysOnTop: prefs.alwaysOnTop, closeToTray: mac || prefs.closeToTray !== false,
-  });
+  const view = (): DesktopShellPrefs => {
+    const openAtLogin = login.enabled();
+    return {
+      alwaysOnTop: prefs.alwaysOnTop, closeToTray: mac || prefs.closeToTray !== false,
+      ...(prefs.hideNoticeNames ? { hideNoticeNames: true } : {}),
+      ...(openAtLogin === undefined ? {} : { openAtLogin }),
+    };
+  };
   const change = async (next: Partial<StoredShellPrefs>): Promise<DesktopShellPrefs> => {
     prefs = { ...prefs, ...next };
     await savePrefs(path, prefs);
@@ -92,6 +105,16 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
       return change({ alwaysOnTop: value });
     },
     setCloseToTray: (value) => change({ closeToTray: value }),
+    setHideNoticeNames: (value) => {
+      setNoticesHidden(value);
+      const { hideNoticeNames: _before, ...rest } = prefs;
+      prefs = rest;
+      return change(value ? { hideNoticeNames: true } : {});
+    },
+    setOpenAtLogin: (value) => {
+      login.set(value);
+      return view();
+    },
     closeQuits: () => !view().closeToTray,
     pageBlocksQuit: () => pageBlocksUnload(window),
     firstClose: () => {
@@ -107,6 +130,14 @@ export function attachDesktopWindowShell(window: BrowserWindow): DesktopWindowSh
       if (!tray.isDestroyed()) tray.destroy();
     },
   };
+}
+
+function savedPrefs(path: string): StoredShellPrefs {
+  try {
+    return parseDesktopShellPrefs(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return parseDesktopShellPrefs(undefined);
+  }
 }
 
 async function loadPrefs(path: string): Promise<StoredShellPrefs> {

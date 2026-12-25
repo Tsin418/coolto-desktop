@@ -18,6 +18,7 @@ import { runResumeRendererQa } from "./dev-resume-renderer-qa.js";
 import { initializeNativeProtection } from "./native-protection.js";
 import { CalendarDeepLinkRouter } from "./calendar/calendar-deep-link-router.js";
 import { appUserModelId } from "./app-identity.js";
+import { startedInBackground } from "./login-item.js";
 import { attachRendererCrashRecovery } from "./renderer-crash-recovery.js";
 import { askAfterRepeatedCrash } from "./window-close-dialogs.js";
 import { removeLeftoverTemporaryFiles } from "./leftover-temporary-files.js";
@@ -93,8 +94,10 @@ function createWindow(): void {
       event.preventDefault();
     }
   });
+  // Started with the computer it waits in the tray or the Dock until it is asked for.
+  const background = startedInBackground(app, process.platform, process.argv);
   window.once("ready-to-show", () => {
-    window.show();
+    if (!background) window.show();
     calendarDeepLinks.flush();
     const screenshotPath = app.isPackaged
       ? undefined

@@ -199,6 +199,8 @@ export function createBrowserDemoApi(): DesktopApi {
       desktopPrefs: async () => ({ alwaysOnTop: false, closeToTray: true }),
       setAlwaysOnTop: async (alwaysOnTop) => ({ alwaysOnTop, closeToTray: true }),
       setCloseToTray: async (closeToTray) => ({ alwaysOnTop: false, closeToTray }),
+      setHideNoticeNames: async (hideNoticeNames) => ({ alwaysOnTop: false, closeToTray: true, hideNoticeNames }),
+      setOpenAtLogin: async () => ({ alwaysOnTop: false, closeToTray: true }),
       setLanguage: async () => undefined,
     },
     data: {

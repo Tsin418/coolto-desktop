@@ -193,6 +193,7 @@ export function createUnavailableDesktopApi(): DesktopApi {
       quit: async () => undefined,
       desktopPrefs: async () => ({ alwaysOnTop: false, closeToTray: true }),
       setAlwaysOnTop: unavailable, setCloseToTray: unavailable,
+      setHideNoticeNames: unavailable, setOpenAtLogin: unavailable,
       setLanguage: async () => undefined,
     },
     data: {
