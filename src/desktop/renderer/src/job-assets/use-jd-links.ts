@@ -1,5 +1,5 @@
 /** Reads pasted job links one by one, says which could not be read, and saves the ticked ones. */
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, toRaw, watch } from "vue";
 
 import { sameJobUrl } from "../../../../jd/duplicates";
 import { MAX_PASTED_LINKS } from "../../../../jd/page/link-list";
@@ -100,7 +100,8 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
     const picked = chosen.value;
     const { prepareJdCreate, executeJdProposal } = desktopApi.jobAssets;
     const results = await saveJobLinks(picked.map((row) => ({ url: row.url, title: row.page!.title })), {
-      read: async (url) => found.get(url)!.page!,
+      // The page as it was read: what the list wraps around it cannot be sent to the app.
+      read: async (url) => toRaw(found.get(url)!.page!),
       prepare: prepareJdCreate, execute: executeJdProposal, stopped: () => closed,
       onResult: ({ url, state, reason }) => {
         const row = found.get(url)!;

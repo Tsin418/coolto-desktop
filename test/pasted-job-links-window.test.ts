@@ -10,7 +10,8 @@ const titles: Record<string, string> = { "https://a.example/1": "后端", "https
     if (url.endsWith("/3")) throw new Error("这个页面打不开");
     return { sourceUrl: url, title: titles[url], company: "星河", location: "", rawText: "正文", required: [], preferred: [] };
   },
-  prepareJdCreate: async (input: { sourceUrl: string }) => ({ id: input.sourceUrl, duplicate: null }),
+  // The window sends it to the app, which refuses anything that cannot be copied.
+  prepareJdCreate: async (input: { sourceUrl: string }) => structuredClone({ id: structuredClone(input).sourceUrl, duplicate: null }),
   executeJdProposal: async (id: string) => { executed.push(id); return { jdId: id }; },
 } } };
 
