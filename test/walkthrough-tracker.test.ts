@@ -4,6 +4,7 @@ import test from "node:test";
 import { applicationStats } from "../src/tracker/application-stats.js";
 import { silenced } from "../src/tracker/deadline-reminders.js";
 import { answeredOffer } from "../src/tracker/deadlines.js";
+import { planRows } from "../src/tracker/sheet/plan.js";
 import { todayAgenda } from "../src/tracker/today-agenda.js";
 
 const NOW = Date.parse("2026-12-25T10:00:00.000Z");
@@ -31,4 +32,17 @@ test("an answered offer leaves no interview time to pick", () => {
 test("a page to book an interview on is an answer of the employer", () => {
   const stats = applicationStats([application({ status: "applied" })], [], [], NOW, [booking]);
   assert.equal(stats.replied, 1);
+});
+
+test("the row of a job that got further is the one imported, and keeps what the other said", () => {
+  const columns = ["company", "role", "status", "link"] as const;
+  const [first, later] = planRows([["北辰云", "后端", "已沟通", "https://x.example/1"], ["北辰云", "后端", "一面", ""]], columns, []);
+  assert.deepEqual([first!.chosen, later!.chosen], [false, true]);
+  assert.deepEqual(first!.problems, ["duplicate_in_table"]);
+  assert.equal(later!.record.status, "interviewing");
+  assert.equal(later!.record.targetUrl, "https://x.example/1");
+  assert.match(later!.record.note, /已沟通[\s\S]*一面/u);
+  const [kept, repeat] = planRows([["北辰云", "后端", "一面", ""], ["北辰云", "后端", "二面", ""]], columns, []);
+  assert.deepEqual([kept!.chosen, repeat!.chosen], [true, false]);
+  assert.match(kept!.record.note, /一面[\s\S]*二面/u);
 });

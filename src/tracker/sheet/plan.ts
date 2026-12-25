@@ -61,9 +61,13 @@ export function planRows(
   const saved = new Map<string, CompanyKey[]>();
   for (const item of existing) added(saved, roleKey(item.roleName), companyKey(item.companyName));
   const seen = new Map<string, CompanyKey[]>();
-  return rows.map((cells, index) => {
+  /** The row that stands for each job of the table. */
+  const standing: { key: string; company: CompanyKey; row: PlannedRow }[] = [];
+  const planned: PlannedRow[] = rows.map((cells, index) => {
     const { record, problems } = planRow(cellsByField(cells, columns, options.headings), now, options.statuses?.get(index));
     const { companyName, roleName, appliedAt } = record;
+    let repeated: (typeof standing)[number] | undefined;
+    let job: { key: string; company: CompanyKey } | undefined;
     if (notARecord(companyName, roleName)) problems.push("not_a_record");
     else if (companyName && roleName) {
       const mine = companyKey(companyName);
@@ -72,16 +76,54 @@ export function planRows(
       const known = repeats(mine, saved.get(roleKey(roleName)) ?? []);
       const before = repeats(mine, seen.get(key) ?? []);
       if (known === "certain") problems.push("duplicate_saved");
-      if (before === "certain") problems.push("duplicate_in_table");
+      job = { key, company: mine };
+      if (before === "certain") {
+        problems.push("duplicate_in_table");
+        repeated = standing.find((item) => item.key === key && repeats(mine, [item.company]) === "certain");
+      }
       if (known !== "certain" && before !== "certain" && (known ?? before)) problems.push("maybe_duplicate");
       added(seen, key, mine);
     }
-    return {
+    const row: PlannedRow = {
       record, problems,
       savable: Boolean(companyName && roleName),
       chosen: !problems.some((problem) => LEFT_OUT.includes(problem)),
     };
+    if (repeated) mergeRepeat(repeated, row);
+    else if (job) standing.push({ ...job, row });
+    return row;
   });
+  return planned;
+}
+
+/** How far an application got; a refusal closes it whatever came before. */
+const REACHED: Record<ApplicationStatus, number> = { applied: 0, no_response: 1, screening: 2, interviewing: 3, offer: 4, rejected: 5 };
+
+/** Two rows of one job: the one that got further is imported, with what only the other one says. */
+function mergeRepeat(standing: { row: PlannedRow }, later: PlannedRow): void {
+  const earlier = standing.row;
+  const further = REACHED[later.record.status] > REACHED[earlier.record.status];
+  // A repeat that says nothing new about where it stands adds nothing.
+  const news = later.record.note.split("\n").some((line) => line.startsWith("原状态：") && !earlier.record.note.split("\n").includes(line));
+  if (!further && !news) return;
+  const [kept, other] = further ? [later, earlier] : [earlier, later];
+  const lines = [...earlier.record.note.split("\n"), ...later.record.note.split("\n")].filter(Boolean);
+  const { record } = kept;
+  kept.record = {
+    ...record,
+    appliedAt: record.appliedAt ?? other.record.appliedAt,
+    targetUrl: record.targetUrl ?? other.record.targetUrl,
+    contact: record.contact ?? other.record.contact,
+    referralCode: record.referralCode ?? other.record.referralCode,
+    interview: record.interview ?? other.record.interview,
+    note: cut([...new Set(lines)].join("\n"), 4_000),
+  };
+  if (!further) return;
+  later.problems = later.problems.filter((problem) => problem !== "duplicate_in_table");
+  if (!earlier.problems.includes("duplicate_in_table")) earlier.problems.push("duplicate_in_table");
+  later.chosen = !later.problems.some((problem) => LEFT_OUT.includes(problem));
+  earlier.chosen = false;
+  standing.row = later;
 }
 
 /** A line of totals, or the headings once more where two tables were put together. */
