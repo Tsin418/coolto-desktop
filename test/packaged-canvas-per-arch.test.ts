@@ -8,6 +8,8 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const { getMainFileMatchers, getNodeModuleFileMatcher } = require("../node_modules/app-builder-lib/out/fileMatcher.js");
 const { getConfig } = require("../node_modules/app-builder-lib/out/util/config/config.js");
+// The packager writes to the standard output, where the test runner reads the results.
+(require("../node_modules/builder-util/out/log.js") as { log: { stream: unknown } }).log.stream = process.stderr;
 const { missingFromTree } = await import(
   new URL("../scripts/support/packaged-runtime-modules.mjs", import.meta.url).href) as {
   missingFromTree(tree: string, options: { modules: string[]; canvas?: string }): Promise<string[]>;
