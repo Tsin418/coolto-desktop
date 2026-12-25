@@ -80,8 +80,11 @@ export function useTodayActions(reload: () => Promise<void>) {
   const missInterview = (item: Ended, reason: CancelReason) =>
     run([item.interview.id], () => missedWork(item, reason));
 
-  const awaitOffer = (applicationId: string, round: string) =>
-    run([round], () => awaitOfferWork(applicationId, round));
+  async function awaitOffer(applicationId: string, round: string): Promise<void> {
+    const passed = done.value;
+    // Not saved: what was recorded before can still be taken back.
+    if (!await run([round], () => awaitOfferWork(applicationId, round, passed?.undo))) done.value = passed;
+  }
 
   const writeReview = ({ application, interview }: TodayResult, content: string) => run([interview.id], async () => {
     await saveNote(application.id, { interviewRoundId: interview.id, noteType: "interview", content });
