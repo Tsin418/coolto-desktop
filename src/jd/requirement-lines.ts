@@ -123,7 +123,7 @@ function itemsOf(lines: readonly string[]): string[] {
 function isAside(line: string): boolean {
   const text = withoutBullet(line);
   // The last day to apply is a fact of the posting, not something it asks of the applicant.
-  if (/^(?:网申|投递|报名|申请)?截止(?:日期|时间)?\s*[:：]|^(?:application deadline|apply by|closing date)\s*[:：]/iu.test(text)) return true;
+  if (/^(?:网申|投递|报名|申请)?截止(?:日期|时间)?\s*[:：](?=.{0,20}(?:\d|招满|长期|即止))|^(?:application deadline|apply by|closing date)\s*[:：](?=.{0,20}\d)/iu.test(text)) return true;
   if (isPageButton(text) || /[?？]$|^[（(]?(?:yes|no|是|否|required|必填)[)）]?$/iu.test(text) || /©|版权所有|ICP\s*备|all rights reserved/iu.test(text)) return true;
   const facts = factsOf(text);
   return (facts.length > 1 || namesPay(text)) && !withoutFacts(text).replace(/[^\p{L}\p{N}]/gu, "")

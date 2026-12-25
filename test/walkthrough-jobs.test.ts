@@ -51,3 +51,19 @@ test("a team, a skill or a town beside the title is no company, however the post
     ["Fernway", "At Fernway, we help people move house."], ["Fernway", "Join Fernway and help people move house."],
   ] as const) assert.equal(read(beside, said), beside, `${beside}: ${said}`);
 });
+
+test("one role in two cities is two jobs, in one text and beside a saved one", () => {
+  const at = (company: string, city: string) => block(company, "产品经理").replace("岗位职责", `工作地点：${city}\n岗位职责`);
+  assert.equal(splitPostings([at("星河科技", "北京"), at("星河科技", "上海"), at("云帆网络", "深圳")].join("\n")).length, 3);
+  assert.equal(splitPostings([at("星河科技", "北京"), at("星河科技有限公司", "北京")].join("\n")).length, 0);
+  const saved = { id: "a", title: "产品经理", company: "星河科技", rawText: at("星河科技", "北京"), sourceUrl: null };
+  const now = (city: string, more = "") => findDuplicateJd({ title: "产品经理", company: "星河科技", sourceUrl: null,
+    rawText: at("星河科技", city).replace("- 有两年以上产品经验。", `- 有五年以上产品经验。${more}`) }, [saved]);
+  assert.equal(now("上海"), null);
+  assert.equal(now("北京")?.reason, "same_title_company");
+});
+
+test("only a last day with a day is left out of the requirements", () => {
+  const { required } = splitRequirementLines(pasted("- 投递截止：请附作品集链接，需熟悉 Figma"));
+  assert.ok(required.some((line) => line.includes("Figma")));
+});

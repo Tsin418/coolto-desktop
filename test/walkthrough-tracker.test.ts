@@ -10,7 +10,7 @@ import { todayAgenda } from "../src/tracker/today-agenda.js";
 const NOW = Date.parse("2026-12-25T10:00:00.000Z");
 const application = (over: Record<string, unknown> = {}) => ({ id: "a", companyName: "沧海支付", roleName: "后端", status: "offer",
   appliedAt: "2026-12-01T00:00:00.000Z", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z", offer: null, ...over }) as any;
-const offer = (decision: string) => ({ decision, replyBy: null });
+const offer = (decision: string) => ({ decision, replyBy: null, ...(decision === "pending" ? {} : { decidedAt: "2026-12-24T00:00:00.000Z" }) });
 const booking = { id: "r", applicationId: "a", title: "选面试时间", link: "https://x.example/book", dueAt: null,
   remindAt: "2026-12-26T01:00:00.000Z", createdAt: "2026-12-20T00:00:00.000Z", status: "scheduled" } as any;
 const task = { ...booking, id: "t", title: "交材料", link: null, dueAt: "2026-12-27T00:00:00.000Z", remindAt: "2026-12-25T01:00:00.000Z" };
@@ -68,4 +68,25 @@ test("two rows of one job lose nothing, in whichever order they stand", () => {
   // Looked at in one row, applied for in the other.
   for (const rows of [[["北辰云", "后端", "感兴趣", "", "", "", ""], ["北辰云", "后端", "已投递", "", "", "", ""]],
     [["北辰云", "后端", "已投递", "", "", "", ""], ["北辰云", "后端", "感兴趣", "", "", "", ""]]]) assert.equal(chosen(plan(...rows)).status, "applied");
+});
+
+test("what an employer asks for after the answer is still to do", () => {
+  const later = { createdAt: "2026-12-25T08:00:00.000Z" };
+  for (const decision of ["accepted", "declined"]) {
+    const closed = application({ offer: offer(decision) });
+    for (const item of [{ ...booking, ...later }, { ...task, ...later }]) {
+      assert.equal(answeredOffer(item, closed), false, `${decision}: ${item.title}`);
+      assert.equal(silenced(item, closed, new Set()), false);
+    }
+  }
+  // A page to hand in papers on came with the offer.
+  assert.equal(answeredOffer({ ...task, link: "https://x.example/papers" }, application({ offer: offer("accepted") })), false);
+});
+
+test("a row taken out of the preview repeats nothing any more", () => {
+  const rows = [["北辰云", "后端", "已投递"], ["北辰云", "后端", "一面"]];
+  const plan = (removed: number[]) => planRows(rows, ["company", "role", "status"], [], new Date(NOW), { removed: new Set(removed) });
+  assert.deepEqual(plan([]).map((row) => row.chosen), [false, true]);
+  assert.equal(plan([1])[0]!.chosen, true);
+  assert.equal(plan([0])[1]!.chosen, true);
 });

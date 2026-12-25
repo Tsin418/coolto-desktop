@@ -1,5 +1,6 @@
 import type { InterviewType } from "../tracker/child-types.js";
 import { blankHowTo } from "./notice-how-to.js";
+import { isRefused, NOT_HIRED } from "./notice-refusal.js";
 import { simplified } from "./simplified-text.js";
 
 /** What a notice says, told from fixed phrases. Null when nothing, or more than one thing, fits. */
@@ -26,21 +27,6 @@ const PAST = new RegExp([
 const INTERVIEW = /面试(?!官)|初试|复试|面谈|(?:技术|业务|主管|部门|交叉|HR)面(?![试广对向板积议])|[一二三四终群初]面(?!试|之|积|议|向|对|板|包|部|料)|\binterview(?:s|ing)?\b/iu;
 const TEST = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:online|coding|skills?) (?:assessment|test|challenge)\b|\bassessment\b/iu;
 export const AI_INTERVIEW = /AI\s*(?:视频)?(?:面试|初面|面)|智能面试|\bAI(?:-based)? interview\b/iu;
-const REJECTED = new RegExp([
-  "遗憾.{0,40}(?:[未没无]|不[能再予合匹符]|差距|[招已]满|停止|关闭|其他(?:候选|人选))|[未没]能(?:够)?(?:进入|通过|入选)|(?:未|没有|没)通过(?:本次|此次|我司|我们的|简历|初|面试|笔试|测评|筛选|评估|审核|，|$)|(?:经历|背景|岗位|职位|需求|要求).{0,12}(?:暂不|不太?)(?:匹配|合适|符合)|不予录用",
-  "\\bunfortunately\\b.{0,120}\\b(?:not|unable|cannot|other candidates|closed|filled)\\b|\\bregret to inform\\b|\\bnot (?:be )?(?:mov(?:e|ing)|proceed(?:ing)?) (?:forward|ahead|with)\\b|\\bdecided (?:not to|to (?:move|go) (?:forward|ahead) with other)\\b|\\b(?:with|pursue|selected|chosen) other candidates\\b",
-  "\\b(?:your application\\b.{0,60}|you (?:have |were )?(?:not )?(?:been )?)(?:unsuccessful|not (?:been )?successful)\\b",
-  "\\b(?:won['’]t|will not|not) be (?:moving forward|proceeding|progressing (?:with )?your|taking your application (?:any )?(?:further|forward))\\b|\\bwon['’]t (?:move forward|proceed|progress)\\b",
-  "\\b(?:unable|not (?:be )?(?:able|in a position)) to offer you (?:the|this|a) (?:position|role|job)\\b|\\b(?:position|role|vacancy) has (?:now |already )?been filled\\b",
-].join("|"), "iu");
-/** "暂不考虑录用您", but not "未录用者不另行通知", a rule for everybody. */
-const NOT_HIRED = /(?<!视为|视作|即|即为|表示|代表)(?:未|没有?|无法|不能|不予|不会|不再|不拟|暂不|不考虑|难以)(?:能够?|被|予以?|以|获得?|得到|考虑|打算|继续|最终|正式|再|给予|我司|我们|公司|对[您你])*(?:录用|录取|聘用)(?=[您你为了，,。！!；;\s]|担任|$)/u;
-/** "Please assume it was unsuccessful", "open until the position has been filled": what holds later, or for some. */
-const NOT_YET = /\b(?:assum\w+|presum\w+|consider(?:ed)?|treat(?:ed)?|deem(?:ed)?|take it that|may|might|could|would|only)\b[^,;]{0,80}\b(?:unsuccessful|not (?:been )?successful)\b|\b(?:until|once|when(?:ever)?|as soon as|after|before|by the time|in cases? where)\b[^,;]{0,60}\bhas (?:now |already )?been filled\b/iu;
-/** Nothing is decided yet. */
-const UNDECIDED = /[尚还仍](?:未|没)/u;
-/** "很遗憾没能联系上您" is about a call. */
-const MISSED_CALL = /联系[不]?[上到]|接通|致电|回电|打电话|\b(?:reach you|call|voicemail)\b/iu;
 const OFFER = new RegExp([
   "录用通知|录用意向|录取通知|决定[录聘]用|正式录用|(?<!未|没|没有|不)被(?:我司|我们|公司)?(?:录用|录取)|录用为|[录聘]用[您你](?:为|担任)|恭喜[您你]?录用|恭喜[您你].{0,10}获得.{0,8}offer|(?:发放|发出|发送).{0,10}(?:offer|录用)",
   "\\b(?:pleased|delighted|happy|excited|thrilled) to (?:offer you|extend)\\b|\\boffer letter\\b",
@@ -73,7 +59,7 @@ const CONFIRMED = new RegExp([
   "(?:已|成功)(?:经|成功)?(?:收到|接收|投递)|投递成功|感谢您?(?:的)?(?:投递|应聘|申请)",
   "\\b(?:received your application|thank(?:s| you) for (?:applying|your application)|application (?:has been |was )?(?:received|submitted))\\b",
 ].join("|"), "iu");
-const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处于).{0,6}(?:筛选|评估|审核)|(?<![未没不]|[未没不]能)通过.{0,6}(?:简历)?(?:初筛|筛选|评估)|\bunder review\b|\breviewing your application\b/iu;
+const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处于).{0,6}(?:筛选|评估|审核)|(?<![未没不]|[未没不]能)通过.{0,6}(?:简历)?(?:初筛|筛选|评估)|\bunder review\b|(?<!\b(?:after|on|upon|having|finished|completed) (?:carefully )?)\breviewing your application\b/iu;
 
 /** "…，如有疑问请联系HR" behind the news makes no condition of it, and "如需改期" there no change. */
 const HELP = /[，,]\s*(?:如|若)(?:果)?[您你]?[^，,]{0,24}(?:问题|疑问|疑义|不便|改期|改约|取消|调整|变动|冲突|帮助|咨询|特殊情况|不能|无法)[^，,]*[，,]?[^，,]*(?:联系|联络|致电|来电|咨询|回复|告知|沟通|拨打|点击|登录|访问|前往|操作|办理)[^，,]*$/u;
@@ -113,8 +99,8 @@ export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean,
     item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   // "抱歉，周二面试官没有时间" invites to nothing, but an interviewer beside an old and a new time does tell.
   const [interview, test] = [INTERVIEW.test(ahead) || moved && /面试官[^，,\n]{0,8}(?:出差|有事|请假|冲突|没|行程|临时|会议|时间)/u.test(ahead), TEST.test(ahead)];
-  const answers = ([["rejected", refuses], ["offer", offers], ["canceled", cancels]] as const)
-    .filter(([, tells]) => facts.some(tells)).map(([kind]) => kind);
+  const answers = ([["rejected", isRefused(facts)], ["offer", facts.some(offers)], ["canceled", facts.some(cancels)]] as const)
+    .filter(([, tells]) => tells).map(([kind]) => kind);
   if (answers.length > 1) return null;
   if (answers[0] === "canceled") {
     if (moved) return "changed";
@@ -136,10 +122,6 @@ export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean,
 }
 
 const clauses = (sentence: string): string[] => sentence.split(/[，,]/u);
-
-function refuses(sentence: string): boolean {
-  return NOT_HIRED.test(sentence) && !UNDECIDED.test(sentence) || REJECTED.test(sentence) && !MISSED_CALL.test(sentence) && !NOT_YET.test(sentence);
-}
 
 function withdraws(sentence: string): boolean {
   return WITHDRAWN.test(sentence) && !WITHDRAW_RULE.test(sentence);

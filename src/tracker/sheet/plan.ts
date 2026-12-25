@@ -51,6 +51,8 @@ export interface PlanOptions {
   headings?: readonly string[];
   /** The status the user picked, by row. */
   statuses?: ReadonlyMap<number, ApplicationStatus>;
+  /** Rows the user took out: another row of the same job no longer repeats them. */
+  removed?: ReadonlySet<number>;
 }
 
 export function planRows(
@@ -70,7 +72,7 @@ export function planRows(
     let repeated: (typeof standing)[number] | undefined;
     let job: { key: string; company: CompanyKey } | undefined;
     if (notARecord(companyName, roleName)) problems.push("not_a_record");
-    else if (companyName && roleName) {
+    else if (companyName && roleName && !options.removed?.has(index)) {
       const mine = companyKey(companyName);
       // The same job on another day is a second application, not a repeated row.
       const key = `${roleKey(roleName)}\n${appliedAt ? dayText(new Date(appliedAt)) : ""}`;

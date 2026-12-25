@@ -15,6 +15,7 @@ export const slotMessages: Record<string, string> = {
   "可选时间（按你电脑的时间）": "Times to choose from, on your clock",
   "时间按你的电脑显示。": "Times are shown on your clock.",
   "对方写的：{time}": "Written as {time}",
+  "对方写的：{time}，按 {offset} 算": "Written as {time}, taken as {offset}",
   "不冲突": "No clash",
   "还有读不准的时间没有列出来，请对照原文。": "Some times could not be read for sure and are not listed. Check the original.",
   "原来那场面试还在记录里。约好新时间后，把旧的那场改成取消": "The old interview is still in your records. Once you have booked a new time, mark it as cancelled",

@@ -13,6 +13,8 @@ export interface OfferedTime {
   minutes?: number;
   /** As the employer wrote it, when the message names a zone: "14:00 CET". */
   theirs?: string;
+  /** When that can be two times: the offset this one takes, "UTC+2". */
+  offset?: string;
 }
 
 export interface OfferedTimes {
@@ -81,8 +83,8 @@ export function offeredTimes(own: string, times: readonly MailTime[], input: {
       const minutes = span ? told : length ?? told;
       for (const instant of instants) {
         // "11:00 CET" in summer is two instants; each says which offset it takes.
-        const offset = instants.length > 1 ? ` (${offsetName(wall, instant)})` : "";
-        const offered = { instant, ...zone ? { theirs: `${wall.slice(11)} ${zone.words}${offset}` } : {}, ...minutes ? { minutes } : {} };
+        const offset = zone && instants.length > 1 ? { offset: offsetName(wall, instant) } : {};
+        const offered = { instant, ...zone ? { theirs: `${wall.slice(11)} ${zone.words}` } : {}, ...offset, ...minutes ? { minutes } : {} };
         const until = span ? instant + length! * 60_000 : undefined;
         if (until ? until > now : instant > now) (until ? found.windows : found.times).push({ ...offered, ...until ? { until } : {} });
       }
@@ -93,6 +95,12 @@ export function offeredTimes(own: string, times: readonly MailTime[], input: {
   found.times = unique(found.times);
   found.windows = unique(found.windows);
   return found;
+}
+
+/** "10:00 GMT - 11:00 GMT" is one span: the first of the two zones is blanked, and every other place stays. */
+export function withoutZoneInSpan(text: string): string {
+  return text.replace(/(\d(?:[ap]m)?)( ?[A-Z]{2,4})(?=[^\S\n]*(?:[-–—~]|to|until)[^\S\n]*\d{1,2}(?:[:.]\d{2})?\s?(?:[ap]\.?m\.?)?\2(?![A-Za-z+-]))/giu,
+    (whole, clock: string, zone: string) => /[ap]\.?m/iu.test(zone) ? whole : clock + " ".repeat(zone.length));
 }
 
 /** "UTC+2", "UTC+5:30": how far the written clock is ahead of the instant taken for it. */

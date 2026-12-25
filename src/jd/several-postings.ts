@@ -1,8 +1,9 @@
 /** A text that holds several jobs, each with its own name and its own requirements. */
+import { sameJobName } from "./duplicates.js";
 import { listedPostings } from "./listed-postings.js";
 import { kindOf, layOut, MAX_POSTINGS } from "./message-layout.js";
 import { belongsToAJob, messagePostings, nameOf } from "./message-postings.js";
-import { labelledCompany, titleOnLine } from "./posting-identity.js";
+import { labelledCompany, readJdTextHints, titleOnLine } from "./posting-identity.js";
 import { ASKED, atLabels } from "./posting-lines.js";
 import { readShortLine } from "./posting-short-line.js";
 import { hasRequirementSections, splitRequirementLines } from "./requirement-lines.js";
@@ -15,6 +16,8 @@ export interface PostingPart {
 }
 
 export { MAX_POSTINGS };
+/** What the box for a job description holds; the rest of a longer text is cut off when it is pasted. */
+export const LONGEST_TEXT = 50_000;
 /** What stands above the first job, such as the company, belongs to all of them unless it is long. */
 const MAX_SHARED_LENGTH = 600;
 const MAX_HEADING_LENGTH = 200;
@@ -74,10 +77,13 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
   const below = saidBelowAll(owns);
   const parts = jobs.map(({ title }, index) => ({ title,
     text: [sharedWith(shared, blocks[index]!.shared), owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
-  // Jobs of one name are several only when each says a company of its own.
+  // Jobs of one name are several only when each says a company, or a city of that company, of its own.
   if (oneName) {
     const companies = parts.map(({ text }) => labelledCompany(text));
-    if (companies.some((company) => !company) || new Set(companies).size < parts.length) return [];
+    const jobs = parts.map(({ title, text }, index) => ({ title, company: companies[index] ?? null, place: readJdTextHints(text).location ?? "" }));
+    const isTold = (job: typeof jobs[number], at: number): boolean =>
+      Boolean(job.company) && !jobs.some((other, index) => index < at && other.place === job.place && sameJobName(job, { ...other, title: job.title }));
+    if (!jobs.every(isTold)) return [];
   }
   return [...(unnamed ? [{ title: nameOf(above.split("\n", 1)[0]!), text: above }] : []), ...parts].slice(0, MAX_POSTINGS);
 }

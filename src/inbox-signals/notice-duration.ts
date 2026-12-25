@@ -18,7 +18,8 @@ const NUMBERS_EN: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three:
 
 function englishLengths(text: string): number[] {
   // "Tuesday, March 16, 2027": the commas of a date cut no sentence apart.
-  return text.replace(/\b((?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?),(?=\s)/giu, "$1")
+  return text.replace(/\b(?:a )?half(?:[ -]an?)?[ -]hour\b/giu, "30 minutes").replace(/\b(?:an hour and a half|one and a half hours)\b/giu, "90 minutes")
+    .replace(/\b((?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?),(?=\s)/giu, "$1")
     .split(/[,;!?\n]|\.(?=\s|$)/u).flatMap((clause) => !TALK_EN.test(clause) || OTHER_EN.test(clause) ? []
     : [...clause.matchAll(LENGTH_EN)].map(([, hours, rest, minutes]) => minutes ? Number(minutes)
       : (NUMBERS_EN[hours!.toLowerCase()] ?? Number(hours)) * 60 + Number(rest ?? 0)))

@@ -49,7 +49,8 @@ const clash = ({ clash: found }: NoticeSlotOption): string => found ? translateF
         <button type="button" class="slot-option" :aria-pressed="picked === option.at" :disabled="disabled"
           data-testid="notice-slot" @click="$emit('pick', option.at)">
           <strong>{{ clockOfDay(option.at) }}</strong>
-          <span v-if="option.theirs">{{ $tf('对方写的：{time}', { time: option.theirs }) }}</span>
+          <span v-if="option.theirs && option.offset">{{ $tf('对方写的：{time}，按 {offset} 算', { time: option.theirs, offset: option.offset }) }}</span>
+          <span v-else-if="option.theirs">{{ $tf('对方写的：{time}', { time: option.theirs }) }}</span>
           <span v-if="option.clash" class="slot-clash"><TriangleAlert :size="13" aria-hidden="true" />{{ clash(option) }}</span>
           <span v-else>{{ $t('不冲突') }}</span>
         </button>

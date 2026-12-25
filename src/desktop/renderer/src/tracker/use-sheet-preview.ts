@@ -75,7 +75,7 @@ export function useSheetPreview(existing: () => readonly ApplicationRecord[]) {
   }
 
   const planned = computed(() => planRows(cells.value, columns.value, existing(), new Date(),
-    { headings: headings.value, statuses: statuses.value }));
+    { headings: headings.value, statuses: statuses.value, removed: removed.value }));
   const rows = computed(() => planned.value.map((row, index) => ({
     ...row, index,
     ticked: row.savable && (ticks.value.get(index) ?? row.chosen),

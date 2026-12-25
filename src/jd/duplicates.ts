@@ -1,4 +1,5 @@
 import type { JdDuplicate } from "./library-types.js";
+import { readJdTextHints } from "./posting-identity.js";
 import { LEADING_CITY, TRAILING_CITY } from "./posting-vocabulary.js";
 import { splitRequirementLines } from "./requirement-lines.js";
 import { withoutTracking } from "./source.js";
@@ -40,7 +41,13 @@ export function findDuplicateJd(
     ?? sameText(others.filter((jd) => !elsewhere.has(jd)))
     ?? match("same_url", here.key ? others.find((jd) => jobUrlKey(jd.sourceUrl) === here.key && !anotherJobOfThePage(candidate, jd)) : undefined)
     ?? sameText([...elsewhere])
-    ?? match("same_title_company", others.find((jd) => sameJobName(candidate, jd)));
+    ?? match("same_title_company", others.find((jd) => sameJobName(candidate, jd) && !isElsewhere(candidate.rawText, jd.rawText)));
+}
+
+/** One role in two cities is two jobs, as far as both postings name their city. */
+function isElsewhere(left: string, right: string): boolean {
+  const [here, there] = [left, right].map((text) => squeeze(readJdTextHints(text).location ?? "").replace(/市$/u, ""));
+  return Boolean(here && there) && !here!.includes(there!) && !there!.includes(here!);
 }
 
 interface PageOfJob { key: string; host: string; page: string }

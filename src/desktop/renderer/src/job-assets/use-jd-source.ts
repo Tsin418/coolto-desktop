@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 
 import type { JobPageLink } from "@desktop/types";
-import { MAX_POSTINGS, splitPostings } from "../../../../jd/several-postings";
+import { LONGEST_TEXT, MAX_POSTINGS, splitPostings } from "../../../../jd/several-postings";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
@@ -39,7 +39,10 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     if (now && now !== failedLink.value) forget();
     else if (failedLink.value && !now) notice.value = failedLink.value = undefined;
   });
-  const found = computed<ListedPart[]>(() => enabled && !whole.value && !parts.value.length ? splitPostings(form.value.rawText) : parts.value);
+  const split = computed(() => enabled && !whole.value && !parts.value.length ? splitPostings(form.value.rawText) : []);
+  /** The box is full, so the last job of the text ends anywhere: it is left out, and named to be pasted again. */
+  const cutOff = computed(() => form.value.rawText.length >= LONGEST_TEXT && split.value.length > 2 ? split.value.at(-1)!.title : undefined);
+  const found = computed<ListedPart[]>(() => split.value.length ? (cutOff.value === undefined ? split.value : split.value.slice(0, -1)) : parts.value);
   /** The open job is listed, and saved with the others, as the form shows it. */
   const listed = computed(() => found.value.map((part, index) => index === chosen.value ? { ...part, form: form.value } : part));
   const choices = computed(() => links.value.length ? links.value : listed.value.length > 1 ? listed.value : []);
@@ -50,6 +53,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     if (title === undefined) {
       const said = translateFormat("认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。", { count: found.value.length });
       // What stands beyond the limit is not listed, and the user has to know.
+      if (cutOff.value !== undefined) return `${said} ${translateFormat("这段文字太长，从最后一个“{title}”起没有读全：存下这些后，从它开始再贴一次。", { title: cutOff.value })}`;
       return found.value.length < MAX_POSTINGS ? said
         : `${said} ${translateFormat("一次最多认 {max} 个；如果不止这些，存下后把剩下的再贴一次。", { max: MAX_POSTINGS })}`;
     }

@@ -32,12 +32,12 @@ export async function chooseView(offer: SlotOffer, input: {
   const interviews = (await input.interviews.list())
     .filter((item) => byId.has(item.applicationId) && !calledOff(item, byId.get(item.applicationId)!.status, now));
   const wall = (instant: number): string => wallTimeOf(new Date(instant).toISOString(), deviceZone);
-  const option = ({ instant, minutes, theirs }: OfferedTime): NoticeSlotOption => {
+  const option = ({ instant, minutes, theirs, offset }: OfferedTime): NoticeSlotOption => {
     const found = clashes(instant, minutes);
     const clash = found.find((item) => item.overlaps) ?? found[0];
     const other = clash && byId.get(clash.interview.applicationId)!;
     return {
-      at: wall(instant), ...minutes ? { minutes } : {}, ...theirs ? { theirs } : {},
+      at: wall(instant), ...minutes ? { minutes } : {}, ...theirs ? { theirs } : {}, ...offset ? { offset } : {},
       ...other ? { clash: { company: other.companyName, at: wall(Date.parse(clash.interview.scheduledAt!)), overlaps: clash.overlaps } } : {},
     };
   };

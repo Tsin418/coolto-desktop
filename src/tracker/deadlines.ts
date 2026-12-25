@@ -6,7 +6,7 @@ export interface DeadlineApplication {
   id: string;
   status: ApplicationStatus;
   updatedAt: string;
-  offer?: { replyBy: string | null; decision: string } | null | undefined;
+  offer?: { replyBy: string | null; decision: string; decidedAt?: string } | null | undefined;
 }
 
 export interface Deadline {
@@ -43,6 +43,8 @@ export function offerDeadline(application: DeadlineApplication): string | undefi
 
 /** The titles `notice-deadline.ts` gives the reminder to answer an offer. */
 const OFFER_REPLY = new Set(["回复录用通知", "Reply to the offer"]);
+/** Those `notice-manual.ts` gives the task to book a time. */
+const BOOKING = new Set(["选面试时间", "选笔试时间", "Pick an interview time", "Pick a test time"]);
 
 /**
  * A stored deadline reminder that has nothing left to say: the offer is answered, or the user wrote
@@ -52,9 +54,11 @@ export function answeredOffer(reminder: Reminder, application: DeadlineApplicati
   const offer = application?.offer;
   if (!offer) return false;
   // Nobody picks an interview time once the offer is answered, and a declined one asks for nothing.
-  if (offer.decision !== "pending" && reminder.link) return true;
+  // What came after the answer, such as a call about references, is still to do.
+  const before = Boolean(offer.decidedAt) && Date.parse(reminder.createdAt) <= Date.parse(offer.decidedAt!);
+  if (offer.decision !== "pending" && before && BOOKING.has(taskName(reminder))) return true;
   if (!reminder.dueAt) return false;
-  if (offer.decision === "declined") return true;
+  if (offer.decision === "declined" && before) return true;
   const reply = OFFER_REPLY.has(taskName(reminder));
   const sameDay = localDay(reminder.dueAt) === offer.replyBy;
   if (offer.decision !== "pending") return reply || sameDay;

@@ -84,14 +84,18 @@ export function employerBesideTitle(line: string): { employer: string; role: str
 }
 
 /** What a job is about: "Backend Engineer - Python", "Product Manager - Growth". Teams are spoken of like companies. */
-const TEAM_OR_SKILL = /^(?:(?:the )?(?:growth|payments?|platform|infra(?:structure)?|security|mobile|web|front-?end|back-?end|full-?stack|core|ads|advertising|search|risk|fraud|compliance|logistics|enterprise|consumer|commercial|cloud|devops|analytics|insights|content|community|brand|partnerships?|pricing|identity|integrations?|monetization|retention|activation|onboarding|discovery|quality|trust (?:&|and) safety|developer experience|internal tools|e-?commerce|fintech|crypto|gaming|healthcare|education|r&d|ai|ml|nlp|llms?|machine learning|computer vision|python|java|javascript|typescript|kotlin|swift|golang|go|rust|ruby|php|scala|c\+\+|c#|\.net|react|vue|angular|node(?:\.?js)?|ios|android|flutter|kubernetes|docker|terraform|aws|gcp|azure|sql|spark|kafka|linux|contract|permanent|temporary|internship|graduate|junior|senior|lead|principal|staff|evenings?|weekends?|nights?|emea|apac|europe|global|international)(?: (?:team|squad|group|area))?)$/iu;
+const TEAM_OR_SKILL = /^(?:(?:the )?(?:growth|payments?|platform|infra(?:structure)?|security|mobile|web|front-?end|back-?end|full-?stack|core|ads|advertising|search|risk|fraud|compliance|logistics|enterprise|consumer|commercial|cloud|devops|analytics|insights|content|community|brand|partnerships?|pricing|identity|integrations?|monetization|retention|activation|onboarding|discovery|quality|trust (?:&|and) safety|observability|reliability|checkout|early careers|developer experience|internal tools|e-?commerce|fintech|crypto|gaming|healthcare|education|r&d|ai|ml|nlp|llms?|machine learning|computer vision|python|java|javascript|typescript|kotlin|swift|golang|go|rust|ruby|php|scala|c\+\+|c#|\.net|react|vue|angular|node(?:\.?js)?|ios|android|flutter|kubernetes|docker|terraform|aws|gcp|azure|sql|spark|kafka|linux|contract|permanent|temporary|internship|graduate|junior|senior|lead|principal|staff|evenings?|weekends?|nights?|emea|apac|europe|global|international)(?: (?:team|squad|group|area))?)$/iu;
 const ABOUT_COMPANIES = "company|companies|business|start-?up|scale-?up|bank|platform|provider|firm|agency|studio|network|marketplace|app|organi[sz]ation|non-?profit|charity|leader|maker|manufacturer|publisher|retailer|brand";
 /** Said of an employer and hardly of a team, a skill or a town. */
 function introduces(line: string, name: string): boolean {
+  if (TEAM_OR_SKILL.test(name) || englishPlace(name) !== undefined) return false;
   const word = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   if (/\p{Script=Han}/u.test(name)) return new RegExp(`${word}(?:成立|创立|创办|致力于|专注于|是(?:一家|国内|全球|全国|中国|领先|行业))`, "u").test(line);
-  return new RegExp(`(?:^|[.!?] )${word}(?:(?:,[^.]{2,60},)? (?:is|was) (?:an?|one of|the)\\b[^.]{0,60}\\b(?:${ABOUT_COMPANIES})\\b| (?:was |has )?(?:founded|raised|employs)\\b| is (?:hiring|backed|headquartered|an equal opportunity)\\b)`, "u").test(line)
-    || !TEAM_OR_SKILL.test(name) && englishPlace(name) === undefined && speaksOf(line, name) && !new RegExp(`(?:^|[.!?] )${word} is (?!an?\\b|the\\b)`, "u").test(line);
+  return new RegExp([
+    `(?:^|[.!?] )${word}(?:,[^.]{2,60},)? (?:is|was) (?:an?|one of|the)\\b[^.]{0,60}\\b(?:${ABOUT_COMPANIES})\\b`,
+    `(?:^|[.!?] )${word} (?:(?:was |has )?(?:founded|raised|employs)|is (?:hiring|backed|headquartered|an equal opportunity))\\b`,
+    `\\bAt ${word},? (?:we|our|you)\\b|\\b[Jj]oin(?:ing)? ${word}(?! ?,? ?(?:the|a|our)\\b)|(?:^|[.!?] )${word}['’]s (?:mission|vision|values|products?|customers|culture|founders?)\\b`,
+  ].join("|"), "u").test(line);
 }
 
 /** "Product Manager - Monzo": a plain name beside the title is the employer when the posting introduces it. */

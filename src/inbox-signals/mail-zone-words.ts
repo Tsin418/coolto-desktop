@@ -19,7 +19,8 @@ const ABBREVIATIONS: Record<string, ZoneMeaning> = {
   MST: zone("America/Denver", -420), MDT: zone("America/Denver", -360), MT: zone("America/Denver"),
   PST: zone(LOS_ANGELES, -480), PDT: zone(LOS_ANGELES, -420), PT: zone(LOS_ANGELES),
   IST: { zones: [], offsets: [330, 60, 120] }, HKT: zone("Asia/Hong_Kong"), SGT: zone("Asia/Singapore"),
-  JST: zone("Asia/Tokyo"), KST: zone("Asia/Seoul"),
+  JST: zone("Asia/Tokyo"), KST: zone("Asia/Seoul"), MSK: zone("Europe/Moscow"), SAST: zone("Africa/Johannesburg"),
+  AWST: zone("Australia/Perth"), ACST: zone("Australia/Adelaide", 570), ACDT: zone("Australia/Adelaide", 630),
   AEST: zone("Australia/Sydney", 600), AEDT: zone("Australia/Sydney", 660), NZST: zone("Pacific/Auckland", 720), NZDT: zone("Pacific/Auckland", 780),
 };
 const PLACES: readonly [string, ZoneMeaning][] = [
@@ -34,8 +35,11 @@ const PLACES: readonly [string, ZoneMeaning][] = [
   ["toronto", zone("America/Toronto")], ["悉尼|sydney|melbourne", zone("Australia/Sydney")], ["dubai|迪拜", zone("Asia/Dubai")],
   ["india(?:n standard)?|印度", zone("Asia/Kolkata")],
 ];
-const OFFSET = /\b(?:GMT|UTC)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?(?!\d)|(?<=:\d{2}\s?)(\+)(\d{2}):?(\d{2})(?![\d:])/gu;
-const ABBREVIATION = new RegExp(`(?<![A-Za-z+/])(?:${Object.keys(ABBREVIATIONS).join("|")})(?![A-Za-z0-9+/-]|\\s*[+-]\\s*\\d|\\s+\\d{5}(?!\\d))`, "gu");
+/** "10:00 GMT - 11:00", "GMT - 6 January" and a list below "GMT" are no offsets. */
+const NO_OFFSET = "(?![-–] +(?:\\d{1,2}(?:[:.]\\d|\\s*(?:[ap]\\.?m|st|nd|rd|th|jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec|[月日/.]))))";
+const OFFSET = new RegExp(`\\b(?:GMT|UTC)[^\\S\\n]*${NO_OFFSET}([+-])[^\\S\\n]*(\\d{1,2})(?::?(\\d{2}))?(?!\\d)|` +
+  /(?<=:\d{2}\s?)(\+)(\d{2}):?(\d{2})(?![\d:])/u.source, "giu");
+const ABBREVIATION = new RegExp(`(?<![A-Za-z+/])(?:${Object.keys(ABBREVIATIONS).join("|")})(?![A-Za-z0-9+/-]|[^\\S\\n]*${NO_OFFSET}[+-][^\\S\\n]*\\d|\\s+\\d{5}(?!\\d))`, "gu");
 const PLACE = new RegExp(PLACES.map(([names]) => `((?<![a-z])(?:${names}))`).join("|"), "giu");
 const PLACE_TAIL = /^\s*(?:标准)?(?:时间|時間|time\b)/iu;
 /** Offsets that stand for one place all year; others are only an offset. */

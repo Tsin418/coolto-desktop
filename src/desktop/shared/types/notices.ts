@@ -37,6 +37,8 @@ export interface NoticeSlotOption {
   minutes?: number;
   /** As the employer wrote it, when the message names a zone. */
   theirs?: string;
+  /** When that can be two times: the offset this one takes, "UTC+2". */
+  offset?: string;
   /** A saved interview at the same time or close to it. */
   clash?: { company: string; at: string; overlaps: boolean };
 }

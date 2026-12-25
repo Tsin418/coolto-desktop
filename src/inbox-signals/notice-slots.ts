@@ -12,7 +12,7 @@ import { dueAfter, dueIn } from "./notice-due-in.js";
 import { noticeDuration } from "./notice-duration.js";
 import { blankHowTo } from "./notice-how-to.js";
 import { noticeKind, noticeSentences, noticeSubject } from "./notice-kind.js";
-import { offeredTimes, type OfferedTime } from "./notice-slot-times.js";
+import { offeredTimes, withoutZoneInSpan, type OfferedTime } from "./notice-slot-times.js";
 import { goneTimes, startOf } from "./notice-slot-gone.js";
 import { asksToChoose, isChosen, isOpenSpan, isTentative } from "./notice-slot-words.js";
 import { ownWall } from "./notice-zone-fields.js";
@@ -59,7 +59,7 @@ export function readSlotOffer(
   const wall = wallTimeOf(new Date(input.now).toISOString(), input.deviceZone);
   const chat = chatText(source, wall);
   if (chat.sentOn === "unclear" || chat.text.length > LONGEST || looksLikeBulkMail(chat.text)) return null;
-  const plain = plainTimeText(chat.text);
+  const plain = withoutZoneInSpan(plainTimeText(chat.text));
   const newest = mailSegments(plain, chat.sentOn)[0]!;
   const line = (index: number): number => plain.slice(0, index).split("\n").length - 1;
   const body = chat.text.split("\n").slice(line(newest.bodyStart), line(Math.max(newest.bodyStart, newest.end - 1)) + 1).join("\n");
